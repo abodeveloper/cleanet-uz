@@ -385,9 +385,29 @@ export class LedgerService {
   }): Promise<void> {
     const amount = Number(input.amount);
     if (!(amount > 0)) {
-      throw new BadRequestException("Inkassatsiya summasi musbat bo'lishi kerak");
+      throw new BadRequestException(
+        "Chiqariladigan summa musbat bo'lishi kerak",
+      );
     }
+    const companyId = this.tenantService.requireCompanyId();
     await this.dataSource.transaction(async (manager) => {
+      // Kassadagi mavjud naqddan ko'p pul chiqarib bo'lmaydi (naqd manfiyga
+      // tushmasin). Poygani oldini olish uchun tranzaksiya ichida tekshiramiz.
+      const row = await manager
+        .createQueryBuilder(LedgerEntry, 'l')
+        .select(
+          'COALESCE(SUM(CAST(l.debit AS DECIMAL) - CAST(l.credit AS DECIMAL)), 0)',
+          'bal',
+        )
+        .where('l.company_id = :companyId', { companyId })
+        .andWhere('l.account = :cash', { cash: LedgerAccount.CASH })
+        .getRawOne<{ bal: string }>();
+      const cash = Number(row?.bal ?? 0);
+      if (amount > cash + 0.01) {
+        throw new BadRequestException(
+          `Kassada bunchalik naqd yo'q. Hozir mavjud: ${cash.toFixed(2)} so'm`,
+        );
+      }
       await this.post(
         manager,
         {
@@ -395,13 +415,13 @@ export class LedgerService {
           refType: LedgerRefType.MANUAL,
           refId: null,
           occurredAt: input.occurredAt ?? new Date(),
-          note: input.note ?? 'Inkassatsiya',
+          note: input.note ?? 'Kassadan pul chiqarish',
           lines: [
             { account: LedgerAccount.BANK, debit: amount },
             { account: LedgerAccount.CASH, credit: amount },
           ],
         },
-        { createdById: input.createdById ?? null },
+        { companyId, createdById: input.createdById ?? null },
       );
     });
   }
