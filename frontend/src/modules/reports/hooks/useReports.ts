@@ -55,6 +55,7 @@ export function useSaveCashClose() {
           : 'finance.cashClose.toastSaved',
       );
     },
+    onError: appToast.fromError,
   });
 }
 
@@ -69,6 +70,7 @@ export function useReopenCashClose() {
       );
       appToast.success('finance.cashClose.toastReopened');
     },
+    onError: appToast.fromError,
   });
 }
 
@@ -84,6 +86,7 @@ export function useRecordEncashment(date: string) {
       );
       appToast.success('finance.cashClose.toastEncashed');
     },
+    onError: appToast.fromError,
   });
 }
 
