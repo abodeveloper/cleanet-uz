@@ -1,0 +1,298 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useAuthStore } from '@/stores/auth-store';
+import { LoadingState } from '@/components/common';
+import { DashboardLayout } from '@/components/layout/DashboardLayout';
+import { RoleRoute } from '@/components/layout/RoleRoute';
+import { LoginPage } from '@/pages/LoginPage';
+import { DashboardPage } from '@/pages/DashboardPage';
+import { OrdersPage } from '@/pages/OrdersPage';
+import { CreateOrderPage } from '@/pages/CreateOrderPage';
+import { OrderDetailPage } from '@/pages/OrderDetailPage';
+import { ItemDetailPage } from '@/pages/ItemDetailPage';
+import { TasksPage } from '@/pages/TasksPage';
+import { ReadyOrdersPage } from '@/pages/ReadyOrdersPage';
+import { IntakePage } from '@/pages/IntakePage';
+import { WarehousePage } from '@/pages/WarehousePage';
+import { MyWorkPage } from '@/pages/MyWorkPage';
+import { MyReportsPage } from '@/pages/MyReportsPage';
+import { MyPayPage } from '@/pages/me/MyPayPage';
+import { MyAccountSelfPage } from '@/pages/me/MyAccountSelfPage';
+import { MyWorkStatsPage } from '@/pages/me/MyWorkStatsPage';
+import { CustomerDetailPage } from '@/pages/CustomerDetailPage';
+import { CustomersPage } from '@/pages/CustomersPage';
+import { DebtorsPage } from '@/pages/DebtorsPage';
+import { IncomePage } from '@/pages/finance/IncomePage';
+import { ExpensesPage } from '@/pages/finance/ExpensesPage';
+import { PayrollPage } from '@/pages/PayrollPage';
+import { EmployeeAccountsPage } from '@/pages/EmployeeAccountsPage';
+import { EmployeeAccountDetailPage } from '@/pages/EmployeeAccountDetailPage';
+import { ReportsOverviewPage } from '@/pages/reports/ReportsOverviewPage';
+import { ReportsOrdersPage } from '@/pages/reports/ReportsOrdersPage';
+import { ReportsServicesPage } from '@/pages/reports/ReportsServicesPage';
+import { ReportsWorkforcePage } from '@/pages/reports/ReportsWorkforcePage';
+import { ReportsWorkerDetailPage } from '@/pages/reports/ReportsWorkerDetailPage';
+import { ReportsCustomersPage } from '@/pages/reports/ReportsCustomersPage';
+import { ReportsFinancePage } from '@/pages/reports/ReportsFinancePage';
+import { OperationsLogisticsPage } from '@/pages/operations/OperationsLogisticsPage';
+import { OperationsWorkshopPage } from '@/pages/operations/OperationsWorkshopPage';
+import { WaiversPage } from '@/pages/finance/WaiversPage';
+import { CashClosePage } from '@/pages/finance/CashClosePage';
+import { FinancialAuditPage } from '@/pages/finance/FinancialAuditPage';
+import { LedgerPage } from '@/pages/finance/LedgerPage';
+import { ServicesPage } from '@/pages/ServicesPage';
+import { UsersPage } from '@/pages/UsersPage';
+import { CompaniesPage } from '@/pages/CompaniesPage';
+import { CashHandoverPage } from '@/pages/CashHandoverPage';
+import { DriverMyCashPage } from '@/pages/DriverMyCashPage';
+import { SettingsPage } from '@/pages/SettingsPage';
+import { FollowUpsPage } from '@/pages/FollowUpsPage';
+import { PlatformAboutPage } from '@/pages/PlatformAboutPage';
+
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const token = useAuthStore((s) => s.token);
+  const [hydrated, setHydrated] = useState(() =>
+    useAuthStore.persist.hasHydrated(),
+  );
+
+  useEffect(() => {
+    const unsub = useAuthStore.persist.onFinishHydration(() => setHydrated(true));
+    return unsub;
+  }, []);
+
+  if (!hydrated) return <LoadingState />;
+  if (!token) return <Navigate to="/login" replace />;
+  return <>{children}</>;
+}
+
+function GuestRoute({ children }: { children: React.ReactNode }) {
+  const token = useAuthStore((s) => s.token);
+  const [hydrated, setHydrated] = useState(() =>
+    useAuthStore.persist.hasHydrated(),
+  );
+
+  useEffect(() => {
+    const unsub = useAuthStore.persist.onFinishHydration(() => setHydrated(true));
+    return unsub;
+  }, []);
+
+  if (!hydrated) return <LoadingState />;
+  if (token) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
+function GuardedPage({
+  path,
+  element,
+}: {
+  path: string;
+  element: React.ReactNode;
+}) {
+  return (
+    <RoleRoute pathname={path}>
+      {element}
+    </RoleRoute>
+  );
+}
+
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
+      <Route
+        path="/"
+        element={
+          <ProtectedRoute>
+            <DashboardLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<DashboardPage />} />
+        <Route
+          path="orders"
+          element={<GuardedPage path="/orders" element={<OrdersPage />} />}
+        />
+        <Route
+          path="orders/new"
+          element={<GuardedPage path="/orders/new" element={<CreateOrderPage />} />}
+        />
+        <Route
+          path="orders/:orderId/items/:itemId"
+          element={<GuardedPage path="/orders/items" element={<ItemDetailPage />} />}
+        />
+        <Route
+          path="orders/:id"
+          element={<GuardedPage path="/orders" element={<OrderDetailPage />} />}
+        />
+        <Route
+          path="ready-orders"
+          element={<GuardedPage path="/ready-orders" element={<ReadyOrdersPage />} />}
+        />
+        <Route
+          path="intake"
+          element={<GuardedPage path="/intake" element={<IntakePage />} />}
+        />
+        <Route
+          path="warehouse"
+          element={<GuardedPage path="/warehouse" element={<WarehousePage />} />}
+        />
+        <Route
+          path="tasks"
+          element={<GuardedPage path="/tasks" element={<TasksPage />} />}
+        />
+        <Route
+          path="my-work"
+          element={<GuardedPage path="/my-work" element={<MyWorkPage />} />}
+        />
+        <Route
+          path="my-pay"
+          element={<GuardedPage path="/my-pay" element={<MyPayPage />} />}
+        />
+        <Route
+          path="my-account"
+          element={
+            <GuardedPage path="/my-account" element={<MyAccountSelfPage />} />
+          }
+        />
+        <Route
+          path="my-stats"
+          element={
+            <GuardedPage path="/my-stats" element={<MyWorkStatsPage />} />
+          }
+        />
+        <Route
+          path="my-reports"
+          element={<GuardedPage path="/my-reports" element={<MyReportsPage />} />}
+        />
+        <Route
+          path="workflow"
+          element={<Navigate to="/tasks" replace />}
+        />
+        <Route
+          path="cash-handover"
+          element={<GuardedPage path="/cash-handover" element={<CashHandoverPage />} />}
+        />
+        <Route
+          path="my-cash"
+          element={<GuardedPage path="/my-cash" element={<DriverMyCashPage />} />}
+        />
+        <Route
+          path="follow-ups"
+          element={<GuardedPage path="/follow-ups" element={<FollowUpsPage />} />}
+        />
+        <Route
+          path="customers"
+          element={<GuardedPage path="/customers" element={<CustomersPage />} />}
+        />
+        <Route
+          path="customers/:id"
+          element={<GuardedPage path="/customers" element={<CustomerDetailPage />} />}
+        />
+        <Route
+          path="debtors"
+          element={<GuardedPage path="/debtors" element={<DebtorsPage />} />}
+        />
+        <Route path="finance" element={<Navigate to="/finance/income" replace />} />
+        <Route
+          path="finance/income"
+          element={<GuardedPage path="/finance" element={<IncomePage />} />}
+        />
+        <Route
+          path="finance/cash-close"
+          element={<GuardedPage path="/finance" element={<CashClosePage />} />}
+        />
+        <Route
+          path="finance/expenses"
+          element={<GuardedPage path="/finance/expenses" element={<ExpensesPage />} />}
+        />
+        <Route
+          path="finance/waivers"
+          element={<GuardedPage path="/finance" element={<WaiversPage />} />}
+        />
+        <Route
+          path="finance/audit"
+          element={
+            <GuardedPage path="/finance/audit" element={<FinancialAuditPage />} />
+          }
+        />
+        <Route
+          path="finance/ledger"
+          element={
+            <GuardedPage path="/finance/ledger" element={<LedgerPage />} />
+          }
+        />
+        <Route
+          path="payroll"
+          element={<GuardedPage path="/payroll" element={<PayrollPage />} />}
+        />
+        <Route
+          path="payroll/accounts"
+          element={<GuardedPage path="/payroll" element={<EmployeeAccountsPage />} />}
+        />
+        <Route
+          path="payroll/accounts/:workerId"
+          element={<GuardedPage path="/payroll" element={<EmployeeAccountDetailPage />} />}
+        />
+        <Route
+          path="reports/overview"
+          element={<GuardedPage path="/reports" element={<ReportsOverviewPage />} />}
+        />
+        <Route
+          path="reports/orders"
+          element={<GuardedPage path="/reports" element={<ReportsOrdersPage />} />}
+        />
+        <Route
+          path="reports/services"
+          element={<GuardedPage path="/reports" element={<ReportsServicesPage />} />}
+        />
+        <Route
+          path="reports/workforce"
+          element={<GuardedPage path="/reports" element={<ReportsWorkforcePage />} />}
+        />
+        <Route
+          path="reports/workforce/:workerId"
+          element={<GuardedPage path="/reports" element={<ReportsWorkerDetailPage />} />}
+        />
+        <Route
+          path="reports/customers"
+          element={<GuardedPage path="/reports" element={<ReportsCustomersPage />} />}
+        />
+        <Route
+          path="reports/finance"
+          element={<GuardedPage path="/reports" element={<ReportsFinancePage />} />}
+        />
+        <Route
+          path="operations/logistics"
+          element={
+            <GuardedPage path="/operations" element={<OperationsLogisticsPage />} />
+          }
+        />
+        <Route
+          path="operations/workshop"
+          element={
+            <GuardedPage path="/operations" element={<OperationsWorkshopPage />} />
+          }
+        />
+        <Route
+          path="services"
+          element={<GuardedPage path="/services" element={<ServicesPage />} />}
+        />
+        <Route
+          path="users"
+          element={<GuardedPage path="/users" element={<UsersPage />} />}
+        />
+        <Route
+          path="companies"
+          element={<GuardedPage path="/companies" element={<CompaniesPage />} />}
+        />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route path="platform" element={<PlatformAboutPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return <AppRoutes />;
+}

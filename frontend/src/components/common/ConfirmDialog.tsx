@@ -1,0 +1,70 @@
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { useTranslation } from '@/i18n';
+
+interface ConfirmDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description: string;
+  onConfirm: () => void;
+  isLoading?: boolean;
+  error?: string | null;
+  confirmLabel?: string;
+  confirmVariant?: 'destructive' | 'default';
+  confirmDisabled?: boolean;
+}
+
+export function ConfirmDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  onConfirm,
+  isLoading,
+  error,
+  confirmLabel,
+  confirmVariant = 'destructive',
+  confirmDisabled,
+}: ConfirmDialogProps) {
+  const { t } = useTranslation();
+
+  const label = confirmLabel ?? (isLoading ? t('common.actions.deleting') : t('common.delete.confirm'));
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isLoading}
+            onClick={() => onOpenChange(false)}
+          >
+            {t('common.actions.cancel')}
+          </Button>
+          <Button
+            type="button"
+            variant={confirmVariant}
+            disabled={isLoading || confirmDisabled}
+            onClick={onConfirm}
+          >
+            {label}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

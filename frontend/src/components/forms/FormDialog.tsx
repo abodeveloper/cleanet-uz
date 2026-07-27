@@ -1,0 +1,78 @@
+import type { ReactNode } from 'react';
+import type { FieldValues, UseFormReturn } from 'react-hook-form';
+import { AlertCircle } from 'lucide-react';
+import { Form } from '@/components/ui/form';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+
+interface FormDialogProps<T extends FieldValues> {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description?: string;
+  form: UseFormReturn<T>;
+  onSubmit: (data: T) => void | Promise<void>;
+  submitLabel?: string;
+  loadingLabel?: string;
+  isSubmitting?: boolean;
+  error?: string;
+  children: ReactNode;
+  className?: string;
+}
+
+export function FormDialog<T extends FieldValues>({
+  open,
+  onOpenChange,
+  title,
+  description,
+  form,
+  onSubmit,
+  submitLabel = 'Saqlash',
+  loadingLabel = 'Saqlanmoqda...',
+  isSubmitting = false,
+  error,
+  children,
+  className,
+}: FormDialogProps<T>) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className={className}>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          {description && <DialogDescription>{description}</DialogDescription>}
+        </DialogHeader>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="min-w-0 space-y-4">
+            {children}
+            {error && (
+              <Alert variant="destructive">
+                <AlertCircle className="size-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onOpenChange(false)}
+              >
+                Bekor qilish
+              </Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? loadingLabel : submitLabel}
+              </Button>
+            </DialogFooter>
+          </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -1,0 +1,526 @@
+export interface Order {
+  id: string;
+  orderNumber: number;
+  status: string;
+  priority?: string;
+  intakeReason?: 'pickup' | 'rework' | 'not_accepted' | null;
+  intakeDisposition?: 'storage' | 'rewash' | 'reschedule' | null;
+  totalAmount: string;
+  paidAmount: string;
+  createdAt: string;
+  hasPendingCash?: boolean;
+  hasPendingConfirmation?: boolean;
+  /** Kassada tasdiq kutayotgan naqd jami. */
+  pendingCashAmount?: string;
+  /** Kassada tasdiq kutayotgan Click jami. */
+  pendingClickAmount?: string;
+  /** Kassada tasdiq kutayotgan Terminal jami. */
+  pendingTerminalAmount?: string;
+  itemProgress?: {
+    total: number;
+    washing: number;
+    washed: number;
+    packaging: number;
+    packaged: number;
+  };
+  customer?: { fullName: string };
+}
+
+export interface OrderItem {
+  id: string;
+  shortId: string;
+  itemStatus: string;
+  area: string | null;
+  quantity?: number;
+  width?: string | null;
+  length?: string | null;
+  rackNumber?: string | null;
+  evidenceUrl?: string | null;
+  evidenceNote?: string | null;
+  defectPhotos?: string[] | null;
+  defectNote?: string | null;
+  serviceId?: string;
+  serviceName?: string;
+  unitType?: string | null;
+  unitPrice?: string | null;
+  service?: { name: string; unitType?: string; pricePerUnit?: string };
+  worker?: { fullName: string } | null;
+  washers?: {
+    workerId: string;
+    share: string;
+    isLead?: boolean;
+    approved?: boolean;
+    worker?: { fullName: string } | null;
+  }[];
+  packager?: { fullName: string } | null;
+  packagers?: {
+    workerId: string;
+    share: string;
+    isLead?: boolean;
+    approved?: boolean;
+    worker?: { fullName: string } | null;
+  }[];
+  isRewash?: boolean;
+}
+
+export interface DriverTaskItem {
+  id: string;
+  shortId: string;
+  itemStatus: string;
+  serviceId?: string;
+  serviceName?: string;
+  unitType?: string | null;
+  quantity?: number;
+  area?: string | null;
+  width?: string | null;
+  length?: string | null;
+  rackNumber?: string | null;
+  defectPhotos?: string[] | null;
+  defectNote?: string | null;
+}
+
+export interface DriverTask {
+  id: string;
+  orderNumber: number;
+  status: string;
+  priority: string;
+  phase: 'pickup' | 'delivery' | 'pickup-done';
+  notes: string | null;
+  driverNote?: string | null;
+  driverId: string | null;
+  deliveryDriverId: string | null;
+  isAssignedToMe: boolean;
+  itemCount: number;
+  createdAt?: string;
+  updatedAt?: string;
+  pickupScheduledAt?: string | null;
+  deliveryScheduledAt?: string | null;
+  deliveryNotes?: string | null;
+  totalAmount?: string;
+  paidAmount?: string;
+  /** Kechirilgan (waiver) summa — haqiqiy mijoz qarzini hisoblashda ayriladi. */
+  waivedAmount?: string;
+  /** Haydovchi yig'ib, hali kassaga topshirmagan naqd pul. */
+  pendingCashAmount?: string;
+  /** Kassada tasdiq kutayotgan Click. */
+  pendingClickAmount?: string;
+  /** Kassada tasdiq kutayotgan Terminal. */
+  pendingTerminalAmount?: string;
+  /** Kassada tasdiq kutayotgan barcha yetkazish to'lovlari (naqd+click+terminal). */
+  pendingConfirmationTotal?: string;
+  /** Kutilayotgan (tasdiqlanmagan) avans — haydovchi tahrirlashi/bekor qilishi mumkin. */
+  pendingAdvance?: {
+    id: string;
+    amount: string;
+    paymentMethod: string;
+    receiptUrl?: string | null;
+  } | null;
+  /** Buyurtmaga umuman avans olinganmi (tasdiqlangan yoki kutilayotgan). */
+  hasAdvance?: boolean;
+  /** Olingan avanslarning umumiy summasi. */
+  advanceTotal?: string;
+  pickedUpAt?: string | null;
+  completedAt?: string | null;
+  collectedPayment?: {
+    amount: string;
+    paymentMethod: string;
+    collectedAt: string;
+  } | null;
+  customer: {
+    id: string;
+    fullName: string;
+    phoneNumber: string | null;
+    address: string | null;
+    locationLat?: string | null;
+    locationLng?: string | null;
+  } | null;
+  items: DriverTaskItem[];
+}
+
+export interface QueueItem {
+  id: string;
+  shortId: string;
+  itemStatus: string;
+  orderNumber: number;
+  orderId: string;
+  orderPriority?: string;
+  orderNotes?: string | null;
+  customerFullName: string;
+  customerPhone?: string | null;
+  customerAddress: string | null;
+  serviceName: string;
+  serviceId: string;
+  unitType: string | null;
+  quantity: number;
+  area: string | null;
+  width: string | null;
+  length: string | null;
+  rackNumber: string | null;
+  workerName?: string | null;
+  washers?: WasherShare[];
+  pendingWashers?: WasherShare[];
+  leadWasherId?: string | null;
+  isMyWash?: boolean;
+  isMyPending?: boolean;
+  isLead?: boolean;
+  packagerName?: string | null;
+  packagers?: WasherShare[];
+  pendingPackagers?: WasherShare[];
+  leadPackagerId?: string | null;
+  isMyPackaging?: boolean;
+  isMyPendingPackaging?: boolean;
+  isPackLead?: boolean;
+  unitPrice?: string | null;
+  catalogUnitPrice?: string | null;
+  isRewash?: boolean;
+  rewashRequestedByName?: string | null;
+  rewashRequestedByRole?: string | null;
+  rewashReason?: string | null;
+  rewashCategory?: string | null;
+  rewashExtraCategories?: string[];
+  rewashPhotos?: string[] | null;
+  defectPhotos?: string[] | null;
+  defectNote?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+  // Qayta yuvish statistikasi (ish jurnalidan):
+  washCount?: number;
+  rewashCount?: number;
+  // "Bajarilgan" tarixidan (bajarilgan ish jurnali) kelgan yozuv maydonlari:
+  orderItemId?: string;
+  workLogStatus?: 'counted' | 'returned';
+  workLogRole?: 'washer' | 'packager';
+  workLogShare?: string;
+  completedAt?: string;
+}
+
+export interface WasherShare {
+  workerId: string;
+  workerName: string;
+  share: string;
+  isLead?: boolean;
+}
+
+/** Buyumning bitta yuvish/qadoqlash urinishi (ish jurnali yozuvi). */
+export interface ItemWorkLogEntry {
+  role: 'washer' | 'packager';
+  workerName: string;
+  status: 'counted' | 'returned';
+  share: string;
+  completedAt: string | null;
+  returnedAt: string | null;
+  returnedByName: string | null;
+  returnedByRole: string | null;
+  rewashReason: string | null;
+  rewashCategory: string | null;
+  rewashExtraCategories: string[];
+}
+
+/** Buyumning to'liq ma'lumoti va tarixi (admin buyum sahifasi uchun). */
+export interface ItemDetail {
+  id: string;
+  shortId: string;
+  itemStatus: string;
+  orderId: string;
+  orderNumber: number | null;
+  orderStatus: string | null;
+  customerFullName: string;
+  customerPhone: string | null;
+  serviceName: string;
+  unitType: string | null;
+  catalogUnitPrice: string | null;
+  quantity: number;
+  area: string | null;
+  width: string | null;
+  length: string | null;
+  unitPrice: string | null;
+  rackNumber: string | null;
+  isRewash: boolean;
+  rewashReason: string | null;
+  rewashCategory: string | null;
+  rewashExtraCategories: string[];
+  rewashPhotos: string[];
+  rewashRequestedByName: string | null;
+  rewashRequestedByRole: string | null;
+  defectNote: string | null;
+  defectPhotos: string[];
+  evidenceUrl: string | null;
+  evidenceNote: string | null;
+  washCount: number;
+  rewashCount: number;
+  washedAt: string | null;
+  packagedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  workerName: string | null;
+  packagerName: string | null;
+  washers: WasherShare[];
+  packagers: WasherShare[];
+  workLog: ItemWorkLogEntry[];
+  activityLogs: OrderActivityLog[];
+}
+
+/** Buyumning bir marta qayta yuvishga qaytarilishi (tarix modali uchun). */
+export interface RewashHistoryEntry {
+  returnedAt: string | null;
+  washedAt: string | null;
+  rewashReason: string | null;
+  rewashCategory: string | null;
+  rewashExtraCategories: string[];
+  returnedByRole: string | null;
+  returnedByName: string | null;
+  /** O'sha urinishni yuvgan yuvuvchi(lar) ismi. */
+  washers: string[];
+}
+
+export interface OperatorReadyOrder {
+  id: string;
+  orderNumber: number;
+  status: string;
+  priority: string;
+  totalAmount: string;
+  itemCount: number;
+  notes?: string | null;
+  deliveryScheduledAt?: string | null;
+  deliveryNotes?: string | null;
+  deliveryMode?: 'driver' | 'customer';
+  deliveryDriverId?: string | null;
+  deliveryDriverName?: string | null;
+  items?: {
+    id: string;
+    shortId: string;
+    itemStatus: string;
+    serviceName: string;
+    quantity: number;
+    area: string | null;
+    rackNumber: string | null;
+  }[];
+  customer: {
+    fullName: string;
+    phoneNumber: string | null;
+    address: string | null;
+    locationLat?: string | null;
+    locationLng?: string | null;
+  } | null;
+}
+
+export interface IntakeOrder {
+  id: string;
+  orderNumber: number;
+  status: string;
+  priority: string;
+  intakeReason: 'pickup' | 'rework' | 'not_accepted' | null;
+  intakeDisposition: 'storage' | 'rewash' | 'reschedule' | null;
+  itemCount: number;
+  notes?: string | null;
+  storageReason?: string | null;
+  expectedRetrievalAt?: string | null;
+  createdAt?: string | null;
+  driverName?: string | null;
+  items?: {
+    id: string;
+    shortId: string;
+    itemStatus: string;
+    serviceName: string;
+    quantity: number;
+    area: string | null;
+    width: string | null;
+    length: string | null;
+    isRewash: boolean;
+    defectNote: string | null;
+    defectPhotos: string[];
+    rewashReason: string | null;
+    rewashCategory: string | null;
+    rewashExtraCategories: string[];
+    rewashPhotos: string[];
+  }[];
+  customer: {
+    id: string;
+    fullName: string;
+    phoneNumber: string | null;
+    address: string | null;
+  } | null;
+}
+
+export interface WarehouseOrder {
+  id: string;
+  orderNumber: number;
+  status: string;
+  priority: string;
+  totalAmount: string;
+  itemCount: number;
+  notes?: string | null;
+  warehouseLocation?: string | null;
+  storageReason?: string | null;
+  storedAt?: string | null;
+  expectedRetrievalAt?: string | null;
+  storedByName?: string | null;
+  items?: {
+    id: string;
+    shortId: string;
+    itemStatus: string;
+    serviceName: string;
+    quantity: number;
+    area: string | null;
+    rackNumber: string | null;
+  }[];
+  customer: {
+    id: string;
+    fullName: string;
+    phoneNumber: string | null;
+    address: string | null;
+  } | null;
+}
+
+export interface WarehouseCounts {
+  overdue: number;
+  today: number;
+  upcoming: number;
+  total: number;
+}
+
+export interface OperatorReadyCounts {
+  unscheduled: number;
+  scheduled: number;
+  urgency: WarehouseCounts;
+}
+
+export interface DriverPhaseStagesSummary {
+  pool: number;
+  assigned: number;
+  en_route: number;
+}
+
+export interface DriverTaskStagesSummary {
+  pickup: DriverPhaseStagesSummary & { picked_up: number };
+  delivery: DriverPhaseStagesSummary & { delivered: number };
+}
+
+export interface TasksSummary {
+  pickupTasks: number;
+  pickupDoneTasks?: number;
+  deliveryTasks: number;
+  queueItems: number;
+  queuedItems?: number;
+  washingItems?: number;
+  packagingItems?: number;
+  doneItems?: number;
+  /** Bugun bajarilgan (washer/packager throughput). */
+  doneToday?: number;
+  /** Bugun yetkazilgan (driver). */
+  deliveredToday?: number;
+  /** Haydovchi yig'ib, kassaga hali topshirmagan naqd buyurtmalar soni. */
+  pendingCashCount?: number;
+  /** Haydovchi kassaga topshirishi kerak bo'lgan naqd jami. */
+  pendingCashAmount?: string;
+  driverStages?: DriverTaskStagesSummary;
+}
+
+export interface OrderActivityLog {
+  id: string;
+  activityType: string;
+  shortId: string | null;
+  fromStatus: string | null;
+  toStatus: string | null;
+  createdAt: string;
+  performedBy?: { fullName: string } | null;
+  performedByRole: string | null;
+  metadata: Record<string, unknown> | null;
+}
+
+export interface OrderPayment {
+  id: string;
+  amount: string;
+  paymentMethod: string;
+  status: string;
+  type?: string;
+  createdAt: string;
+  receiptUrl?: string | null;
+  collectedBy?: { fullName: string } | null;
+  confirmedBy?: { fullName: string } | null;
+  confirmedAt?: string | null;
+}
+
+export interface OrderDetail {
+  id: string;
+  orderNumber: number;
+  status: string;
+  priority: string;
+  intakeReason?: 'pickup' | 'rework' | 'not_accepted' | null;
+  intakeDisposition?: 'storage' | 'rewash' | 'reschedule' | null;
+  cancelReason?: string | null;
+  cancelledAt?: string | null;
+  subtotalAmount?: string;
+  totalAmount: string;
+  paidAmount: string;
+  waivedAmount?: string;
+  waiveReason?: string | null;
+  discountType?: string;
+  discountPercent?: string;
+  discountValue?: string;
+  servicePriceOverrides?: { serviceId: string; unitPrice: string; serviceName?: string | null }[] | null;
+  notes: string | null;
+  driverNote?: string | null;
+  pickupMode?: 'driver' | 'customer';
+  deliveryMode?: 'driver' | 'customer';
+  pickupScheduledAt: string | null;
+  deliveryScheduledAt: string | null;
+  deliveryNotes: string | null;
+  createdAt: string;
+  customer?: {
+    fullName: string;
+    phoneNumber: string;
+    debtBalance: string;
+    address?: string | null;
+    locationLat?: string | null;
+    locationLng?: string | null;
+  };
+  operator?: { fullName: string };
+  driverId?: string | null;
+  driver?: { fullName: string };
+  deliveryDriverId?: string | null;
+  deliveryDriver?: { fullName: string };
+  items: OrderItem[];
+  payments?: OrderPayment[];
+  activityLogs?: OrderActivityLog[];
+  subOrders?: { id: string; orderNumber: number }[];
+}
+
+export interface OrderFormService {
+  id: string;
+  name: string;
+  unitType: 'sq_meter' | 'piece' | 'kg';
+  pricePerUnit: string;
+}
+
+export interface OrderFormOption {
+  id: string;
+  fullName: string;
+  phoneNumber?: string;
+}
+
+export interface OrderFormData {
+  customers: OrderFormOption[];
+  services: OrderFormService[];
+  drivers: OrderFormOption[];
+  washers: OrderFormOption[];
+  packagers: OrderFormOption[];
+}
+
+export interface PickupLinePayload {
+  serviceId: string;
+  quantity: number;
+  width?: number;
+  length?: number;
+}
+
+export interface AssignDeliveryPayload {
+  deliveryDriverId?: string;
+  deliveryScheduledAt?: string;
+  deliveryNotes?: string;
+}
+
+/** Faqat frontend toast uchun — API ga yuborilmaydi. */
+export type AssignDeliveryMutationInput = AssignDeliveryPayload & {
+  toastIntent?: 'schedule' | 'update';
+};

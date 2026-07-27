@@ -1,0 +1,102 @@
+import { useFormContext, type FieldPath, type FieldValues } from 'react-hook-form';
+import {
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
+import { PhoneInput } from '@/components/ui/phone-input';
+import { MoneyInput } from '@/components/ui/money-input';
+import { useTranslation } from '@/i18n';
+
+interface FormInputProps<T extends FieldValues> {
+  name: FieldPath<T>;
+  label: string;
+  type?: string;
+  phone?: boolean;
+  money?: boolean;
+  placeholder?: string;
+  hint?: string;
+  className?: string;
+  disabled?: boolean;
+  minLength?: number;
+  step?: string;
+}
+
+export function FormInput<T extends FieldValues>({
+  name,
+  label,
+  type = 'text',
+  phone = false,
+  money = false,
+  placeholder,
+  hint,
+  className,
+  disabled,
+  minLength,
+  step,
+}: FormInputProps<T>) {
+  const { control } = useFormContext<T>();
+  const { t } = useTranslation();
+
+  return (
+    <FormField
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <FormItem className={className}>
+          <FormLabel>{label}</FormLabel>
+          <FormControl>
+            {phone ? (
+              <PhoneInput
+                placeholder={placeholder ?? t('common.fields.phonePlaceholder')}
+                disabled={disabled}
+                value={field.value ?? ''}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                name={field.name}
+                ref={field.ref}
+              />
+            ) : money ? (
+              <MoneyInput
+                placeholder={placeholder}
+                disabled={disabled}
+                value={field.value ?? ''}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                name={field.name}
+                ref={field.ref}
+              />
+            ) : type === 'password' ? (
+              <PasswordInput
+                placeholder={placeholder}
+                disabled={disabled}
+                minLength={minLength}
+                showPasswordLabel={t('common.actions.showPassword')}
+                hidePasswordLabel={t('common.actions.hidePassword')}
+                {...field}
+                value={field.value ?? ''}
+              />
+            ) : (
+              <Input
+                type={type}
+                placeholder={placeholder}
+                disabled={disabled}
+                minLength={minLength}
+                step={step}
+                {...field}
+                value={field.value ?? ''}
+              />
+            )}
+          </FormControl>
+          {hint && <FormDescription>{hint}</FormDescription>}
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}

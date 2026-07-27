@@ -1,0 +1,32 @@
+import { Controller, Get, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { UserRole } from '../../common/enums';
+import { OperationsService } from './operations.service';
+
+@ApiTags('Operatsiya')
+@ApiBearerAuth()
+@Controller('operations')
+@UseGuards(RolesGuard)
+export class OperationsController {
+  constructor(private readonly operationsService: OperationsService) {}
+
+  @Get('logistics')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.OPERATOR)
+  @ApiOperation({
+    summary: 'Logistika: haydovchilarning jonli holati (kimda nima bor)',
+  })
+  getLogistics() {
+    return this.operationsService.getLogistics();
+  }
+
+  @Get('workshop')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.OPERATOR)
+  @ApiOperation({
+    summary: 'Sex: yuvuvchi va qadoqlovchilarning jonli holati',
+  })
+  getWorkshop() {
+    return this.operationsService.getWorkshop();
+  }
+}

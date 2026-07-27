@@ -1,0 +1,371 @@
+import {
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+} from 'typeorm';
+import {
+  OrderLifecycleStatus,
+  OrderPriority,
+  OrderDiscountType,
+  OrderIntakeReason,
+  OrderLogisticsMode,
+} from '../common/enums';
+import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
+import { Customer } from './customer.entity';
+import { OrderItem } from './order-item.entity';
+import { Payment } from './payment.entity';
+import { User } from './user.entity';
+
+@Entity('orders')
+@Index(['companyId', 'orderNumber'], { unique: true })
+export class Order extends BaseTenantEntity {
+  @Column({ name: 'order_number', type: 'int' })
+  orderNumber: number;
+
+  @Column({ name: 'customer_id', type: 'uuid' })
+  customerId: string;
+
+  @ManyToOne(() => Customer, (customer) => customer.orders, {
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'customer_id' })
+  customer: Customer;
+
+  @Column({ name: 'operator_id', type: 'uuid', nullable: true })
+  operatorId: string | null;
+
+  @ManyToOne(() => User, (user) => user.operatorOrders, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'operator_id' })
+  operator: User | null;
+
+  @Column({ name: 'driver_id', type: 'uuid', nullable: true })
+  driverId: string | null;
+
+  @ManyToOne(() => User, (user) => user.driverOrders, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'driver_id' })
+  driver: User | null;
+
+  @Column({ name: 'delivery_driver_id', type: 'uuid', nullable: true })
+  deliveryDriverId: string | null;
+
+  @ManyToOne(() => User, (user) => user.deliveryOrders, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'delivery_driver_id' })
+  deliveryDriver: User | null;
+
+  @Column({
+    type: 'enum',
+    enum: OrderLifecycleStatus,
+    default: OrderLifecycleStatus.PENDING,
+  })
+  status: OrderLifecycleStatus;
+
+  @Column({
+    type: 'enum',
+    enum: OrderPriority,
+    default: OrderPriority.NORMAL,
+  })
+  priority: OrderPriority;
+
+  /** Olib kelish: haydovchi yoki mijoz o‘zi. */
+  @Column({
+    name: 'pickup_mode',
+    type: 'enum',
+    enum: OrderLogisticsMode,
+    default: OrderLogisticsMode.DRIVER,
+  })
+  pickupMode: OrderLogisticsMode;
+
+  /** Yetkazish: haydovchi yoki mijoz o‘zi. */
+  @Column({
+    name: 'delivery_mode',
+    type: 'enum',
+    enum: OrderLogisticsMode,
+    default: OrderLogisticsMode.DRIVER,
+  })
+  deliveryMode: OrderLogisticsMode;
+
+  /**
+   * Buyurtma hozir sexga qabul qilinishi kutilayotgan bo'lsa (PENDING_INTAKE),
+   * qaysi sababdan kelgani. Qabuldan keyin marshrutni belgilaydi. Aks holda null.
+   */
+  @Column({
+    name: 'intake_reason',
+    type: 'enum',
+    enum: OrderIntakeReason,
+    nullable: true,
+  })
+  intakeReason: OrderIntakeReason | null;
+
+  /**
+   * Haydovchi qaytarishda tanlagan taqdir (storage | rewash | reschedule).
+   * Qabulda oldindan tanlangan bo'ladi; admin o'zgartira oladi. Null = haydovchi
+   * bilmagan, admin hal qiladi. Qabuldan keyin tozalanadi.
+   */
+  @Column({
+    name: 'intake_disposition',
+    type: 'varchar',
+    length: 20,
+    nullable: true,
+  })
+  intakeDisposition: string | null;
+
+  /** Ixtiyoriy: haydovchi mijozdan olib kelishi rejalashtirilgan vaqt. */
+  @Column({ name: 'pickup_scheduled_at', type: 'timestamptz', nullable: true })
+  pickupScheduledAt: Date | null;
+
+  @Column({
+    name: 'delivery_scheduled_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  deliveryScheduledAt: Date | null;
+
+  /** Haydovchi buyurtmani olib kelgan (pickup qayd etilgan) vaqt. */
+  @Column({ name: 'picked_up_at', type: 'timestamptz', nullable: true })
+  pickedUpAt: Date | null;
+
+  /** Buyurtma mijozga yetkazib bo'lingan vaqt. */
+  @Column({ name: 'delivered_at', type: 'timestamptz', nullable: true })
+  deliveredAt: Date | null;
+
+  /** Buyurtma yakuniy COMPLETED holatiga o'tgan vaqt. */
+  @Column({ name: 'completed_at', type: 'timestamptz', nullable: true })
+  completedAt: Date | null;
+
+  @Column({ name: 'delivery_notes', type: 'text', nullable: true })
+  deliveryNotes: string | null;
+
+  /** Pickup (olib kelish) haqi qaysi payrollda to'langan — ikki marta to'lanmaydi. */
+  @Column({ name: 'pickup_payroll_id', type: 'uuid', nullable: true })
+  pickupPayrollId: string | null;
+
+  /** Delivery (yetkazish) haqi qaysi payrollda to'langan. */
+  @Column({ name: 'delivery_payroll_id', type: 'uuid', nullable: true })
+  deliveryPayrollId: string | null;
+
+  /** Operator komissiyasi/bonusi qaysi payrollda to'langan. */
+  @Column({ name: 'operator_payroll_id', type: 'uuid', nullable: true })
+  operatorPayrollId: string | null;
+
+  /**
+   * Buyurtma yaratilgandagi operator foizi / buyurtma haqi / minimal summa.
+   * Keyin sozlama o'zgarsa ham shu qiymatlar bilan hisoblanadi.
+   */
+  @Column({
+    name: 'operator_commission_percent',
+    type: 'decimal',
+    precision: 6,
+    scale: 3,
+    nullable: true,
+  })
+  operatorCommissionPercent: string | null;
+
+  @Column({
+    name: 'operator_per_order',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+  })
+  operatorPerOrder: string | null;
+
+  @Column({
+    name: 'operator_min_order_amount',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+  })
+  operatorMinOrderAmount: string | null;
+
+  /**
+   * Olib kelish yakunlangandagi haydovchi foizi (picked_up_at paytida).
+   * null = hali olinmagan yoki mijoz o‘zi olib kelgan.
+   */
+  @Column({
+    name: 'driver_pickup_percent',
+    type: 'decimal',
+    precision: 6,
+    scale: 3,
+    nullable: true,
+  })
+  driverPickupPercent: string | null;
+
+  /**
+   * Yetkazish yakunlangandagi haydovchi foizi (delivered_at paytida).
+   */
+  @Column({
+    name: 'driver_delivery_percent',
+    type: 'decimal',
+    precision: 6,
+    scale: 3,
+    nullable: true,
+  })
+  driverDeliveryPercent: string | null;
+
+  /**
+   * Olib kelish haydovchisi uchun izoh (manzilga qanday borish, mijoz haqida va h.k.).
+   * Faqat haydovchi va buyurtma tafsilotida ko'rinadi — yuvuvchi/qadoqlovchida emas.
+   */
+  @Column({ name: 'driver_note', type: 'text', nullable: true })
+  driverNote: string | null;
+
+  /** Buyurtmani bekor qilish sababi (majburiy — operator/admin kiritadi). */
+  @Column({ name: 'cancel_reason', type: 'text', nullable: true })
+  cancelReason: string | null;
+
+  /** Bekor qilingan vaqt. */
+  @Column({ name: 'cancelled_at', type: 'timestamptz', nullable: true })
+  cancelledAt: Date | null;
+
+  /** Bekor qilgan foydalanuvchi. */
+  @Column({ name: 'cancelled_by_id', type: 'uuid', nullable: true })
+  cancelledById: string | null;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'cancelled_by_id' })
+  cancelledBy: User | null;
+
+  /** Skladdagi joy/seksiya (masalan "A-3"). Qadoqlovchi kiritadi. */
+  @Column({
+    name: 'warehouse_location',
+    type: 'varchar',
+    length: 50,
+    nullable: true,
+  })
+  warehouseLocation: string | null;
+
+  /** Buyurtma skladga jismonan joylashtirilgan vaqt (qadoqlovchi tasdiqlagan). */
+  @Column({ name: 'stored_at', type: 'timestamptz', nullable: true })
+  storedAt: Date | null;
+
+  /** Skladga qo'yish sababi (mijoz ta'mir qilyapti va h.k.). */
+  @Column({ name: 'storage_reason', type: 'text', nullable: true })
+  storageReason: string | null;
+
+  /** Mijoz aytgan taxminiy olib berish sanasi (eslatma uchun). */
+  @Column({
+    name: 'expected_retrieval_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  expectedRetrievalAt: Date | null;
+
+  /** Skladga joylashtirgan qadoqlovchi. */
+  @Column({ name: 'stored_by_id', type: 'uuid', nullable: true })
+  storedById: string | null;
+
+  @ManyToOne(() => User, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'stored_by_id' })
+  storedBy: User | null;
+
+  @Column({
+    name: 'subtotal_amount',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  subtotalAmount: string;
+
+  @Column({
+    name: 'total_amount',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  totalAmount: string;
+
+  @Column({
+    name: 'paid_amount',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  paidAmount: string;
+
+  /**
+   * Buyurtma bo'yicha jami "kechib yuborilgan" (write-off) summa.
+   * Qarzga ham, daromadga ham qo'shilmaydi; qarz hisobidan ayiriladi.
+   */
+  @Column({
+    name: 'waived_amount',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  waivedAmount: string;
+
+  /** Oxirgi kechish izohi (to'liq tarix order_activity_logs da). */
+  @Column({ name: 'waive_reason', type: 'text', nullable: true })
+  waiveReason: string | null;
+
+  @Column({
+    name: 'discount_type',
+    type: 'enum',
+    enum: OrderDiscountType,
+    default: OrderDiscountType.NONE,
+  })
+  discountType: OrderDiscountType;
+
+  @Column({
+    name: 'discount_percent',
+    type: 'decimal',
+    precision: 5,
+    scale: 2,
+    default: 0,
+  })
+  discountPercent: string;
+
+  @Column({
+    name: 'discount_value',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  discountValue: string;
+
+  @Column({ name: 'service_price_overrides', type: 'jsonb', nullable: true })
+  servicePriceOverrides: { serviceId: string; unitPrice: string }[] | null;
+
+  @Column({ name: 'parent_order_id', type: 'uuid', nullable: true })
+  parentOrderId: string | null;
+
+  @ManyToOne(() => Order, (order) => order.subOrders, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'parent_order_id' })
+  parentOrder: Order | null;
+
+  @OneToMany(() => Order, (order) => order.parentOrder)
+  subOrders: Order[];
+
+  @Column({ type: 'text', nullable: true })
+  notes: string | null;
+
+  @OneToMany(() => OrderItem, (item) => item.order)
+  items: OrderItem[];
+
+  @OneToMany(() => Payment, (payment) => payment.order)
+  payments: Payment[];
+}

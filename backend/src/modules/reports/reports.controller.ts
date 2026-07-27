@@ -1,0 +1,232 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { UserRole } from '../../common/enums';
+import { DateRangeQueryDto } from '../../common/dto/date-range-query.dto';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
+import {
+  FinanceReportQueryDto,
+  IncomeQueryDto,
+} from './dto/finance-report-query.dto';
+import { CashCloseQueryDto } from './dto/cash-close-query.dto';
+import { SaveCashCloseDto } from './dto/save-cash-close.dto';
+import { EncashmentDto } from './dto/encashment.dto';
+import { FinancialAuditQueryDto } from './dto/financial-audit-query.dto';
+import { WorkforceLinesQueryDto } from './dto/workforce-lines-query.dto';
+import { ReportsService } from './reports.service';
+
+@ApiTags('Hisobotlar')
+@ApiBearerAuth()
+@Controller('reports')
+@UseGuards(RolesGuard)
+export class ReportsController {
+  constructor(private readonly reportsService: ReportsService) {}
+
+  @Get('dashboard')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.OPERATOR, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Bosh sahifa statistikasi' })
+  getDashboard() {
+    return this.reportsService.getDashboard();
+  }
+
+  @Get('finance/summary')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Moliya jamlanmasi: kirim, kechilgan, qarz' })
+  getFinanceSummary() {
+    return this.reportsService.getFinanceSummary();
+  }
+
+  @Get('finance/income')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: "Kirim: mijozlardan kelgan to'lovlar" })
+  getIncome(@Query() query: IncomeQueryDto) {
+    return this.reportsService.getIncome(query);
+  }
+
+  @Get('finance/income/recorders')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: "Kirimni kiritgan xodimlar ro'yxati (filtr uchun)" })
+  getIncomeRecorders() {
+    return this.reportsService.getIncomeRecorders();
+  }
+
+  @Get('finance/waivers')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: "Kechilgan summalar ro'yxati" })
+  getWaivers(@Query() query: FinanceReportQueryDto) {
+    return this.reportsService.getWaivers(query);
+  }
+
+  @Get('finance/cash-close')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({
+    summary:
+      'Kunlik kassa yopilishi: kirim (usul), chiqim, xodimga berilgan, kutilayotgan naqd',
+  })
+  getCashClose(@Query() query: CashCloseQueryDto) {
+    return this.reportsService.getCashClose(query);
+  }
+
+  @Put('finance/cash-close')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({
+    summary: 'Sanab topilgan naqdni saqlash yoki kunni yopish',
+  })
+  saveCashClose(@Body() dto: SaveCashCloseDto, @CurrentUser() user: AuthUser) {
+    return this.reportsService.saveCashClose(dto, user);
+  }
+
+  @Get('finance/audit')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: "Moliyaviy audit jurnali (tahrir/o'chirish/refund izlari)",
+  })
+  getFinancialAudit(@Query() query: FinancialAuditQueryDto) {
+    return this.reportsService.getFinancialAudit(query);
+  }
+
+  @Post('finance/cash-close/encashment')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({
+    summary: "Inkassatsiya: kassadan naqdni bank/seyfga o'tkazish",
+  })
+  recordEncashment(
+    @Body() dto: EncashmentDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.reportsService.recordEncashment(dto, user);
+  }
+
+  @Post('finance/cash-close/:date/reopen')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Yopilgan kunni qayta ochish (admin)' })
+  reopenCashClose(@Param('date') date: string, @CurrentUser() user: AuthUser) {
+    return this.reportsService.reopenCashClose(date, user);
+  }
+
+  // ─── Analitika ────────────────────────────────────────────────
+
+  @Get('overview')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: "Biznes sharhi: KPI + o'sish + trend" })
+  getOverview(@Query() query: DateRangeQueryDto) {
+    return this.reportsService.getOverview(query);
+  }
+
+  @Get('orders')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: 'Buyurtmalar tahlili: holat, bekor, rewash, yetkazish',
+  })
+  getOrdersReport(@Query() query: DateRangeQueryDto) {
+    return this.reportsService.getOrdersReport(query);
+  }
+
+  @Get('services')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Xizmatlar tahlili: hajm, daromad, ulush, rewash' })
+  getServicesReport(@Query() query: DateRangeQueryDto) {
+    return this.reportsService.getServicesReport(query);
+  }
+
+  @Get('customers')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: 'Mijozlar & sifat: akvizitsiya, top, qarz, qoniqish',
+  })
+  getCustomersReport(@Query() query: DateRangeQueryDto) {
+    return this.reportsService.getCustomersReport(query);
+  }
+
+  @Get('me/workforce')
+  @Roles(
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.DRIVER,
+    UserRole.OPERATOR,
+    UserRole.CASHIER,
+  )
+  @ApiOperation({
+    summary: "Xodimning o'z ish/KPI hisoboti (faqat current user)",
+  })
+  getMyWorkforce(
+    @Query() query: DateRangeQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.reportsService.getWorkforceDetail(user.userId, query);
+  }
+
+  @Get('me/workforce/lines')
+  @Roles(
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.DRIVER,
+    UserRole.OPERATOR,
+    UserRole.CASHIER,
+  )
+  @ApiOperation({
+    summary: "O'z ishi: kun/xizmat bo'yicha buyurtma qatorlari (modal)",
+  })
+  getMyWorkforceLines(
+    @Query() query: WorkforceLinesQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.reportsService.getWorkforceWorkLines(user.userId, query);
+  }
+
+  @Get('workforce')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Xodimlar: ish, rewash, haq (leaderboard)' })
+  getWorkforce(@Query() query: DateRangeQueryDto) {
+    return this.reportsService.getWorkforce(query);
+  }
+
+  @Get('workforce/:workerId/lines')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: "Xodim: kun/xizmat bo'yicha buyurtma qatorlari (modal)",
+  })
+  getWorkforceLines(
+    @Param('workerId') workerId: string,
+    @Query() query: WorkforceLinesQueryDto,
+  ) {
+    return this.reportsService.getWorkforceWorkLines(workerId, query);
+  }
+
+  @Get('workforce/:workerId')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Bitta xodim tafsiloti' })
+  getWorkforceDetail(
+    @Param('workerId') workerId: string,
+    @Query() query: DateRangeQueryDto,
+  ) {
+    return this.reportsService.getWorkforceDetail(workerId, query);
+  }
+
+  @Get('finance/pnl')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Foyda-zarar (P&L): daromad − xarajat = foyda' })
+  getPnl(@Query() query: DateRangeQueryDto) {
+    return this.reportsService.getPnl(query);
+  }
+
+  @Get('finance/cash-flow')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: 'Sof naqd-oqim (cash-basis): pul hisoblari bo\'yicha kirim/chiqim',
+  })
+  getCashFlow(@Query() query: DateRangeQueryDto) {
+    return this.reportsService.getCashFlow(query);
+  }
+}

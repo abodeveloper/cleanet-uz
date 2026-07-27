@@ -1,0 +1,96 @@
+// Biznes vaqt mintaqasi — O'zbekiston (Asia/Tashkent, UTC+5, DST yo'q).
+// Barcha bildirishnoma matnlaridagi sana/vaqt shu yerdan formatlanadi (bir xillik uchun).
+const BUSINESS_OFFSET_MS = 5 * 60 * 60 * 1000;
+
+// `date` tegishli biznes kunining boshini (Tashkent 00:00) UTC vaqtida qaytaradi.
+// Kun chegaralarini (bugun/kechikkan/kelgusi) biznes mintaqasida to'g'ri hisoblash uchun.
+export function businessDayStartUtc(date: Date): Date {
+  const bd = new Date(date.getTime() + BUSINESS_OFFSET_MS);
+  const startWallMs = Date.UTC(
+    bd.getUTCFullYear(),
+    bd.getUTCMonth(),
+    bd.getUTCDate(),
+    0,
+    0,
+    0,
+    0,
+  );
+  return new Date(startWallMs - BUSINESS_OFFSET_MS);
+}
+
+// `base` biznes kunining ertasiga, belgilangan soatga (biznes vaqti) mos UTC vaqtni qaytaradi.
+// Masalan: 13-iyul kuni yetkazilgan buyurtma → 14-iyul 10:00 (Tashkent) uchun UTC Date.
+// Bir kunda (biznes) yetkazilgan barcha buyurtmalar bir xil natijaga keladi (deterministik dedup).
+export function nextDayAtBusinessHour(base: Date, hour: number): Date {
+  const bd = new Date(base.getTime() + BUSINESS_OFFSET_MS);
+  const businessWallMs = Date.UTC(
+    bd.getUTCFullYear(),
+    bd.getUTCMonth(),
+    bd.getUTCDate() + 1,
+    hour,
+    0,
+    0,
+    0,
+  );
+  return new Date(businessWallMs - BUSINESS_OFFSET_MS);
+}
+
+const UZ_MONTHS = [
+  'yanvar',
+  'fevral',
+  'mart',
+  'aprel',
+  'may',
+  'iyun',
+  'iyul',
+  'avgust',
+  'sentabr',
+  'oktabr',
+  'noyabr',
+  'dekabr',
+];
+
+function toBusiness(date: Date): Date {
+  return new Date(date.getTime() + BUSINESS_OFFSET_MS);
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+// Faqat soat: "21:00".
+export function businessTime(date: Date): string {
+  const bd = toBusiness(date);
+  return `${pad(bd.getUTCHours())}:${pad(bd.getUTCMinutes())}`;
+}
+
+// "YYYY-MM-DD" (biznes mintaqasida) — kunlarni solishtirish uchun.
+export function businessDateKey(date: Date): string {
+  const bd = toBusiness(date);
+  return `${bd.getUTCFullYear()}-${pad(bd.getUTCMonth() + 1)}-${pad(bd.getUTCDate())}`;
+}
+
+// Biznes mintaqasidagi soat (0–23).
+export function businessHour(date: Date): number {
+  return toBusiness(date).getUTCHours();
+}
+
+// Odam o'qiydigan sana+soat: bugun/ertaga bo'lsa so'z bilan, aks holda sana bilan.
+// Masalan: "Bugun 21:00", "Ertaga 09:30", "12-iyul 21:00".
+export function businessDateTimeLabel(
+  date: Date,
+  now: Date = new Date(),
+): string {
+  const time = businessTime(date);
+  const target = businessDateKey(date);
+  const today = businessDateKey(now);
+  const tomorrow = businessDateKey(
+    new Date(now.getTime() + 24 * 60 * 60 * 1000),
+  );
+
+  if (target === today) return `Bugun ${time}`;
+  if (target === tomorrow) return `Ertaga ${time}`;
+
+  const bd = toBusiness(date);
+  return `${bd.getUTCDate()}-${UZ_MONTHS[bd.getUTCMonth()]} ${time}`;
+}

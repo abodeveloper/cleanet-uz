@@ -1,0 +1,195 @@
+import type { LucideIcon } from "lucide-react";
+import { AlertCircle, CheckCircle2, Inbox } from "lucide-react";
+import { useTranslation } from "@/i18n";
+import { Card, CardContent } from "@/components/ui/card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+
+interface PageHeaderProps {
+  title: string;
+  description?: string;
+  action?: React.ReactNode;
+  icon?: LucideIcon;
+}
+
+export function PageHeader({
+  title,
+  description,
+  action,
+  icon: Icon,
+}: PageHeaderProps) {
+  return (
+    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-center gap-3.5">
+        {Icon && (
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-teal-500/15 to-emerald-500/10 text-primary">
+            <Icon className="size-4" />
+          </div>
+        )}
+        <div className="min-w-0">
+          <h1 className="text-lg font-semibold tracking-tight sm:text-xl">
+            {title}
+          </h1>
+          {description && (
+            <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+              {description}
+            </p>
+          )}
+        </div>
+      </div>
+      {action && <div className="flex w-full shrink-0 sm:w-auto">{action}</div>}
+    </div>
+  );
+}
+
+interface StatCardProps {
+  label: string;
+  value: string | number;
+  icon?: LucideIcon;
+  trend?: string;
+  className?: string;
+}
+
+export function StatCard({
+  label,
+  value,
+  icon: Icon,
+  trend,
+  className,
+}: StatCardProps) {
+  return (
+    <Card
+      className={cn(
+        'bg-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-(--shadow-float)',
+        className,
+      )}
+    >
+      <CardContent className="p-3 sm:p-3.5">
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-xs font-medium text-muted-foreground">{label}</p>
+            <p className="truncate text-lg font-semibold tracking-tight tabular-nums">
+              {value}
+            </p>
+            {trend && (
+              <p className="text-[11px] font-medium text-primary/80">{trend}</p>
+            )}
+          </div>
+          {Icon && (
+            <div className="rounded-md bg-gradient-to-br from-teal-500/15 to-emerald-500/10 p-2 text-primary">
+              <Icon className="size-4" />
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function EmptyState({
+  title,
+  description,
+  action,
+  icon: Icon = Inbox,
+}: {
+  title: string;
+  description?: string;
+  action?: React.ReactNode;
+  icon?: LucideIcon;
+}) {
+  return (
+    <Card className="border-dashed border-border/70 bg-gradient-to-b from-card to-muted/25 shadow-[var(--shadow-card)]">
+      <CardContent className="flex flex-col items-center justify-center px-6 py-16 text-center sm:py-20">
+        <div className="relative mb-5">
+          <div className="absolute inset-0 -z-10 rounded-full bg-primary/10 blur-2xl" />
+          <div className="flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500/20 to-emerald-500/10 text-primary ring-1 ring-primary/15">
+            <Icon className="size-8" strokeWidth={1.75} />
+          </div>
+        </div>
+        <p className="text-lg font-semibold tracking-tight">{title}</p>
+        {description && (
+          <p className="mt-1.5 max-w-sm text-sm text-muted-foreground">
+            {description}
+          </p>
+        )}
+        {action && <div className="mt-6">{action}</div>}
+      </CardContent>
+    </Card>
+  );
+}
+
+export function LoadingState({ label }: { label?: string }) {
+  const { t } = useTranslation();
+  const text = label ?? t("common.loading");
+  return (
+    <Card>
+      <CardContent className="space-y-4 py-12">
+        <div className="flex items-center justify-center gap-3">
+          <div className="size-5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
+          <span className="text-sm text-muted-foreground">{text}</span>
+        </div>
+        <div className="mx-auto max-w-xs space-y-2">
+          <Skeleton className="h-3 w-full rounded-full" />
+          <Skeleton className="h-3 w-4/5 rounded-full" />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Ro'yxat/jadval ko'rinishidagi loading — bir nechta skeleton qatorlar bilan
+ * asl kontent tuzilishini taqlid qiladi (spinnerdan ko'ra silliqroq ko'rinadi).
+ */
+export function ListLoadingState({
+  rows = 6,
+  bare = false,
+}: {
+  rows?: number;
+  bare?: boolean;
+}) {
+  const skeletonRows = (
+    <div className="divide-y divide-border">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="flex items-center gap-4 px-4 py-3.5">
+          <Skeleton className="size-9 shrink-0 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-3.5 w-1/3 rounded-full" />
+            <Skeleton className="h-3 w-1/2 rounded-full" />
+          </div>
+          <Skeleton className="hidden h-3.5 w-20 rounded-full sm:block" />
+          <Skeleton className="h-7 w-16 rounded-md" />
+        </div>
+      ))}
+    </div>
+  );
+
+  if (bare) {
+    return skeletonRows;
+  }
+
+  return (
+    <Card className="overflow-hidden shadow-[var(--shadow-card)]">
+      <CardContent className="p-0">{skeletonRows}</CardContent>
+    </Card>
+  );
+}
+
+export function ErrorAlert({ message }: { message: string }) {
+  return (
+    <Alert variant="destructive">
+      <AlertCircle className="size-4" />
+      <AlertDescription>{message}</AlertDescription>
+    </Alert>
+  );
+}
+
+export function SuccessAlert({ message }: { message: string }) {
+  return (
+    <Alert variant="success">
+      <CheckCircle2 className="size-4" />
+      <AlertDescription>{message}</AlertDescription>
+    </Alert>
+  );
+}

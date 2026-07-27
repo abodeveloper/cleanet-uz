@@ -1,0 +1,123 @@
+import {
+  Phone,
+  ShoppingBag,
+  PackageCheck,
+  Archive,
+  Users,
+  PhoneCall,
+  Truck,
+  Clock,
+} from 'lucide-react';
+import { useAuthStore } from '@/stores/auth-store';
+import { useDashboardStats } from '@/modules/reports';
+import { useOperatorReadyCounts, useWarehouseCounts } from '@/modules/orders';
+import { useFollowUpCounts } from '@/modules/follow-ups';
+import { useTranslation } from '@/i18n';
+import {
+  DashboardHero,
+  MetricCard,
+  AttentionCard,
+  SectionHeading,
+  MyPayCard,
+} from './_components';
+import { MyReportsLink } from '@/pages/MyReportsPage';
+
+export function OperatorDashboard() {
+  const { t } = useTranslation();
+  const user = useAuthStore((s) => s.user);
+  const name = user?.fullName?.split(' ')[0] ?? '';
+
+  const stats = useDashboardStats(true).data;
+  const ready = useOperatorReadyCounts().data;
+  const warehouse = useWarehouseCounts().data;
+  const followUps = useFollowUpCounts().data;
+
+  const callbacksDue = (followUps?.overdue ?? 0) + (followUps?.today ?? 0);
+
+  return (
+    <div className="space-y-6">
+      <DashboardHero
+        title={t('dashboard.welcome.title', { name })}
+        subtitle={t('dashboard.operator.heroSubtitle')}
+        icon={Phone}
+        cta={{ to: '/orders/new', label: t('dashboard.actions.newOrder'), icon: Phone }}
+        secondaryCta={{ to: '/follow-ups', label: t('nav.followUps'), icon: PhoneCall }}
+        aside={
+          <div className="rounded-xl bg-white/10 px-6 py-4 text-center ring-1 ring-white/20">
+            <p className="text-4xl font-bold tabular-nums">{stats?.todayOrders ?? 0}</p>
+            <p className="mt-1 text-xs text-teal-50/90">
+              {t('dashboard.operator.todayOrders')}
+            </p>
+          </div>
+        }
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <MetricCard
+          label={t('dashboard.metric.ordersInProgress')}
+          value={stats?.pendingOrders ?? 0}
+          icon={ShoppingBag}
+          tone="blue"
+          to="/orders"
+        />
+        <MetricCard
+          label={t('dashboard.metric.readyToSchedule')}
+          value={ready?.unscheduled ?? 0}
+          icon={PackageCheck}
+          tone="teal"
+          to="/ready-orders"
+        />
+        <MetricCard
+          label={t('dashboard.metric.warehouse')}
+          value={warehouse?.total ?? 0}
+          icon={Archive}
+          tone="violet"
+          to="/warehouse"
+        />
+        <MetricCard
+          label={t('dashboard.stats.customers')}
+          value={stats?.totalCustomers ?? 0}
+          icon={Users}
+          tone="green"
+          to="/customers"
+        />
+      </div>
+
+      <div className="space-y-3">
+        <SectionHeading>{t('dashboard.myStats.title')}</SectionHeading>
+        <MyPayCard />
+        <MyReportsLink />
+      </div>
+
+      <div className="space-y-3">
+        <SectionHeading>{t('dashboard.section.attention')}</SectionHeading>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <AttentionCard
+            icon={Truck}
+            label={t('dashboard.attention.overdueDelivery')}
+            count={ready?.urgency.overdue ?? 0}
+            to="/ready-orders"
+            tone="red"
+            emptyLabel={t('dashboard.attention.onTrack')}
+          />
+          <AttentionCard
+            icon={Clock}
+            label={t('dashboard.attention.warehouseDue')}
+            count={warehouse?.overdue ?? 0}
+            to="/warehouse"
+            tone="amber"
+            emptyLabel={t('dashboard.attention.onTrack')}
+          />
+          <AttentionCard
+            icon={PhoneCall}
+            label={t('dashboard.attention.callbacksDue')}
+            count={callbacksDue}
+            to="/follow-ups"
+            tone="amber"
+            emptyLabel={t('dashboard.attention.noCallbacks')}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

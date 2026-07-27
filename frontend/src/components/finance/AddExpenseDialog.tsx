@@ -1,0 +1,273 @@
+import { useEffect, useState } from 'react';
+import { Loader2 } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { MoneyInput } from '@/components/ui/money-input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { ImageUpload } from '@/components/common';
+import {
+  useCreateExpense,
+  useExpensePayers,
+  useUpdateExpense,
+  useUploadReceipt,
+  type Expense,
+  type ExpensePaidBy,
+} from '@/modules/expenses';
+import { useAuthStore } from '@/stores/auth-store';
+import { useTranslation } from '@/i18n';
+import { useLabels } from '@/i18n/useLabels';
+import { toDatetimeLocalValue, fromDatetimeLocalValue } from '@/lib/format-date';
+
+const FIELD_ROLES = new Set(['driver', 'washer', 'packager']);
+
+interface AddExpenseDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Berilsa — tahrirlash rejimi. */
+  expense?: Expense | null;
+}
+
+export function AddExpenseDialog({ open, onOpenChange, expense }: AddExpenseDialogProps) {
+  const { t } = useTranslation();
+  const { expenseCategories, roles } = useLabels();
+  const role = useAuthStore((s) => s.user?.role);
+  const isField = !!role && FIELD_ROLES.has(role);
+  const createExpense = useCreateExpense();
+  const updateExpense = useUpdateExpense();
+  const uploadReceipt = useUploadReceipt();
+  const isEdit = !!expense;
+
+  // Ish haqi — faqat xodim hisobi / oylik orqali; qo'lda chiqim sifatida emas.
+  const selectableCategories = expenseCategories.filter(
+    (c) => c.value !== 'salary' || (isEdit && expense?.category === 'salary'),
+  );
+
+  const [amount, setAmount] = useState('');
+  const [category, setCategory] = useState('');
+  const [paidBy, setPaidBy] = useState<ExpensePaidBy>(
+    isField ? 'employee' : 'company_cash',
+  );
+  const [payerId, setPayerId] = useState('');
+  const [note, setNote] = useState('');
+  const [spentAt, setSpentAt] = useState(toDatetimeLocalValue(new Date().toISOString()));
+  const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
+
+  const needsPayerPicker = !isField;
+  const payerRequired = needsPayerPicker && paidBy === 'employee';
+  const payersQuery = useExpensePayers(open && payerRequired);
+  const payers = payersQuery.data ?? [];
+
+  // Ochilganda: tahrirlash bo'lsa — to'ldirish, aks holda — tozalash
+  useEffect(() => {
+    if (!open) return;
+    if (expense) {
+      setAmount(expense.amount);
+      setCategory(expense.category);
+      setPaidBy(expense.paidBy ?? (isField ? 'employee' : 'company_cash'));
+      setPayerId(expense.payerId ?? '');
+      setNote(expense.note ?? '');
+      setSpentAt(toDatetimeLocalValue(expense.spentAt));
+      setReceiptUrl(expense.receiptUrl);
+    } else {
+      setAmount('');
+      setCategory('');
+      setPaidBy(isField ? 'employee' : 'company_cash');
+      setPayerId('');
+      setNote('');
+      setSpentAt(toDatetimeLocalValue(new Date().toISOString()));
+      setReceiptUrl(null);
+    }
+  }, [open, expense, isField]);
+
+  const handleFile = (file: File | undefined) => {
+    if (!file) return;
+    uploadReceipt.mutate(file, { onSuccess: (url) => setReceiptUrl(url) });
+  };
+
+  const amountNum = Number(amount);
+  const isPending = createExpense.isPending || updateExpense.isPending;
+  const canSubmit =
+    amountNum > 0 &&
+    !!category &&
+    (!payerRequired || !!payerId) &&
+    !isPending &&
+    !uploadReceipt.isPending;
+
+  const submit = () => {
+    if (amountNum <= 0 || !category) return;
+    if (payerRequired && !payerId) return;
+    const input = {
+      amount: amountNum,
+      category,
+      paidBy,
+      ...(paidBy === 'employee' && payerId ? { payerId } : {}),
+      note: note.trim() || undefined,
+      receiptUrl: receiptUrl ?? undefined,
+      spentAt: fromDatetimeLocalValue(spentAt),
+    };
+    const onSuccess = () => onOpenChange(false);
+    if (isEdit && expense) {
+      updateExpense.mutate({ id: expense.id, input }, { onSuccess });
+    } else {
+      createExpense.mutate(input, { onSuccess });
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {isEdit ? t('expenses.form.editTitle') : t('expenses.form.title')}
+          </DialogTitle>
+          <DialogDescription>{t('expenses.form.description')}</DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label>{t('expenses.form.amount')}</Label>
+            <MoneyInput
+              value={amount}
+              onChange={setAmount}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>{t('expenses.form.category')}</Label>
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger>
+                <SelectValue placeholder={t('expenses.form.categoryPlaceholder')} />
+              </SelectTrigger>
+              <SelectContent>
+                {selectableCategories.map((c) => (
+                  <SelectItem key={c.value} value={c.value}>
+                    {c.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {t('expenses.form.salaryHint')}
+            </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>{t('expenses.form.paidBy')}</Label>
+            <Select
+              value={paidBy}
+              onValueChange={(v) => {
+                const next = v as ExpensePaidBy;
+                setPaidBy(next);
+                if (next !== 'employee') setPayerId('');
+              }}
+              disabled={isField}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="company_cash">
+                  {t('expenses.paidBy.company_cash')}
+                </SelectItem>
+                <SelectItem value="employee">
+                  {t('expenses.paidBy.employee')}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {paidBy === 'employee'
+                ? t('expenses.form.paidByEmployeeHint')
+                : t('expenses.form.paidByCashHint')}
+            </p>
+          </div>
+
+          {payerRequired ? (
+            <div className="space-y-1.5">
+              <Label>{t('expenses.form.payer')}</Label>
+              <Select value={payerId} onValueChange={setPayerId}>
+                <SelectTrigger>
+                  <SelectValue
+                    placeholder={t('expenses.form.payerPlaceholder')}
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {payers.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.fullName}
+                      {p.role
+                        ? ` · ${roles[p.role as keyof typeof roles] ?? p.role}`
+                        : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {payersQuery.isLoading ? (
+                <p className="text-xs text-muted-foreground">
+                  {t('common.loading')}
+                </p>
+              ) : payers.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {t('expenses.form.payerEmpty')}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="space-y-1.5">
+            <Label>{t('expenses.form.spentAt')}</Label>
+            <Input
+              type="datetime-local"
+              value={spentAt}
+              onChange={(e) => setSpentAt(e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>{t('expenses.form.note')}</Label>
+            <Textarea
+              placeholder={t('expenses.form.notePlaceholder')}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>{t('expenses.form.receipt')}</Label>
+            <ImageUpload
+              value={receiptUrl}
+              isUploading={uploadReceipt.isPending}
+              onFileSelected={handleFile}
+              onRemove={() => setReceiptUrl(null)}
+            />
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            {t('common.actions.cancel')}
+          </Button>
+          <Button onClick={submit} disabled={!canSubmit}>
+            {isPending && <Loader2 className="size-4 animate-spin" />}
+            {t('expenses.form.submit')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -1,0 +1,77 @@
+import {
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+} from 'typeorm';
+import { UserRole } from '../common/enums';
+import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
+import { Company } from './company.entity';
+import { Order } from './order.entity';
+import { OrderItem } from './order-item.entity';
+
+@Entity('users')
+@Index(['phone'], { unique: true })
+export class User extends BaseTenantEntity {
+  @Column({ name: 'full_name', length: 255 })
+  fullName: string;
+
+  @Column({ length: 20 })
+  phone: string;
+
+  @Column({ name: 'password_hash', length: 255 })
+  passwordHash: string;
+
+  @Column({ type: 'enum', enum: UserRole })
+  role: UserRole;
+
+  @Column({ name: 'is_active', default: true })
+  isActive: boolean;
+
+  /** Belgilangan oylik (oklad). Payroll'da davrga proporsional hisoblanadi. */
+  @Column({
+    name: 'monthly_salary',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  monthlySalary: string;
+
+  @Column({ name: 'avatar_url', type: 'varchar', length: 512, nullable: true })
+  avatarUrl: string | null;
+
+  /** Interfeys tili (masalan 'uz-Latn'). Har bir foydalanuvchi o'ziniki. */
+  @Column({
+    name: 'preferred_locale',
+    type: 'varchar',
+    length: 10,
+    nullable: true,
+  })
+  preferredLocale: string | null;
+
+  /** Mavzu rejimi: 'light' | 'dark' | 'system'. Har bir foydalanuvchi o'ziniki. */
+  @Column({ name: 'theme_mode', type: 'varchar', length: 10, nullable: true })
+  themeMode: string | null;
+
+  @ManyToOne(() => Company, (company) => company.users, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'company_id' })
+  declare company: Company;
+
+  @OneToMany(() => Order, (order) => order.driver)
+  driverOrders: Order[];
+
+  @OneToMany(() => Order, (order) => order.deliveryDriver)
+  deliveryOrders: Order[];
+
+  @OneToMany(() => Order, (order) => order.operator)
+  operatorOrders: Order[];
+
+  @OneToMany(() => OrderItem, (item) => item.worker)
+  washedItems: OrderItem[];
+
+  @OneToMany(() => OrderItem, (item) => item.packager)
+  packagedItems: OrderItem[];
+}

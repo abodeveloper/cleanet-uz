@@ -1,0 +1,85 @@
+import { Module } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { EventEmitterModule } from '@nestjs/event-emitter';
+import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+import { DatabaseModule } from './database/database.module';
+import { CompanySubscriptionGuard } from './common/guards/company-subscription.guard';
+import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
+import { RolesGuard } from './common/guards/roles.guard';
+import { TenantInterceptor } from './common/interceptors/tenant.interceptor';
+import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { AuthModule } from './modules/auth/auth.module';
+import { CompaniesModule } from './modules/companies/companies.module';
+import { UsersModule } from './modules/users/users.module';
+import { CustomersModule } from './modules/customers/customers.module';
+import { ServicesModule } from './modules/services/services.module';
+import { OrdersModule } from './modules/orders/orders.module';
+import { PaymentsModule } from './modules/payments/payments.module';
+import { SeedModule } from './modules/seed/seed.module';
+import { UploadsModule } from './modules/uploads/uploads.module';
+import { ReportsModule } from './modules/reports/reports.module';
+import { OperationsModule } from './modules/operations/operations.module';
+import { FollowUpsModule } from './modules/follow-ups/follow-ups.module';
+import { ExpensesModule } from './modules/expenses/expenses.module';
+import { PayrollModule } from './modules/payroll/payroll.module';
+import { LedgerModule } from './modules/ledger/ledger.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { CommonModule } from './common/common.module';
+
+@Module({
+  imports: [
+    ThrottlerModule.forRoot([{ ttl: 60000, limit: 300 }]),
+    EventEmitterModule.forRoot(),
+    ScheduleModule.forRoot(),
+    DatabaseModule,
+    CommonModule,
+    AuthModule,
+    CompaniesModule,
+    UsersModule,
+    CustomersModule,
+    ServicesModule,
+    OrdersModule,
+    PaymentsModule,
+    SeedModule,
+    UploadsModule,
+    ReportsModule,
+    OperationsModule,
+    FollowUpsModule,
+    ExpensesModule,
+    PayrollModule,
+    LedgerModule,
+    NotificationsModule,
+  ],
+  controllers: [AppController],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: CompanySubscriptionGuard,
+    },
+    {
+      provide: APP_FILTER,
+      useClass: HttpExceptionFilter,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: TenantInterceptor,
+    },
+  ],
+})
+export class AppModule {}

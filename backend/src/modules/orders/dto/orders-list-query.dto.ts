@@ -1,0 +1,141 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsEnum,
+  IsIn,
+  IsISO8601,
+  IsOptional,
+  IsUUID,
+  ValidateIf,
+} from 'class-validator';
+import { OrderLifecycleStatus, OrderPriority } from '../../../common/enums';
+import { SearchPaginationQueryDto } from '../../../common/dto/search-query.dto';
+import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
+
+export class OrdersListQueryDto extends SearchPaginationQueryDto {
+  @ApiPropertyOptional({ description: "Mijoz bo'yicha filtrlash" })
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
+
+  @ApiPropertyOptional({ enum: OrderLifecycleStatus })
+  @IsOptional()
+  @IsEnum(OrderLifecycleStatus)
+  status?: OrderLifecycleStatus;
+
+  @ApiPropertyOptional({ enum: OrderPriority })
+  @IsOptional()
+  @IsEnum(OrderPriority)
+  priority?: OrderPriority;
+
+  @ApiPropertyOptional({
+    enum: DateRangePeriod,
+    description: "Yaratilgan sana bo'yicha davr",
+  })
+  @IsOptional()
+  @IsEnum(DateRangePeriod)
+  period?: DateRangePeriod;
+
+  @ApiPropertyOptional({
+    description: 'Oraliq boshi (YYYY-MM-DD), period=custom uchun',
+  })
+  @ValidateIf(
+    (o: { period?: DateRangePeriod }) => o.period === DateRangePeriod.CUSTOM,
+  )
+  @IsISO8601()
+  dateFrom?: string;
+
+  @ApiPropertyOptional({
+    description: 'Oraliq oxiri (YYYY-MM-DD), period=custom uchun',
+  })
+  @ValidateIf(
+    (o: { period?: DateRangePeriod }) => o.period === DateRangePeriod.CUSTOM,
+  )
+  @IsISO8601()
+  dateTo?: string;
+}
+
+export class OperatorReadyQueryDto extends SearchPaginationQueryDto {
+  @ApiPropertyOptional({ enum: OrderPriority })
+  @IsOptional()
+  @IsEnum(OrderPriority)
+  priority?: OrderPriority;
+
+  @ApiPropertyOptional({
+    enum: ['unscheduled', 'scheduled'],
+    description:
+      'unscheduled = qadoqlangan (rejalashtirilmagan), scheduled = yetkazishga tayyor',
+  })
+  @IsOptional()
+  @IsIn(['unscheduled', 'scheduled'])
+  scheduled?: 'unscheduled' | 'scheduled';
+
+  @ApiPropertyOptional({
+    enum: ['overdue', 'today', 'upcoming'],
+    description: "Yetkazish muddati bo'yicha filtr (scheduled uchun)",
+  })
+  @IsOptional()
+  @IsIn(['overdue', 'today', 'upcoming'])
+  urgency?: 'overdue' | 'today' | 'upcoming';
+
+  @ApiPropertyOptional({
+    enum: DateRangePeriod,
+    description: "Yaratilgan sana bo'yicha davr",
+  })
+  @IsOptional()
+  @IsEnum(DateRangePeriod)
+  period?: DateRangePeriod;
+
+  @ApiPropertyOptional({
+    description: 'Oraliq boshi (YYYY-MM-DD), period=custom uchun',
+  })
+  @ValidateIf(
+    (o: { period?: DateRangePeriod }) => o.period === DateRangePeriod.CUSTOM,
+  )
+  @IsISO8601()
+  dateFrom?: string;
+
+  @ApiPropertyOptional({
+    description: 'Oraliq oxiri (YYYY-MM-DD), period=custom uchun',
+  })
+  @ValidateIf(
+    (o: { period?: DateRangePeriod }) => o.period === DateRangePeriod.CUSTOM,
+  )
+  @IsISO8601()
+  dateTo?: string;
+}
+
+export type IntakeIntent =
+  'pickup' | 'rework' | 'storage' | 'reschedule' | 'unknown';
+
+export class IntakeQueryDto extends SearchPaginationQueryDto {
+  @ApiPropertyOptional({
+    enum: ['pickup', 'rework', 'storage', 'reschedule', 'unknown'],
+    description: "Qabul niyati bo'yicha filtr",
+  })
+  @IsOptional()
+  @IsIn(['pickup', 'rework', 'storage', 'reschedule', 'unknown'])
+  intent?: IntakeIntent;
+}
+
+export type WarehouseUrgency = 'overdue' | 'today' | 'upcoming';
+
+export class WarehouseQueryDto extends SearchPaginationQueryDto {
+  @ApiPropertyOptional({
+    enum: [
+      OrderLifecycleStatus.PENDING_STORAGE,
+      OrderLifecycleStatus.IN_STORAGE,
+    ],
+    description: "Filtr: omborga qo'yish kutilmoqda yoki skladda",
+  })
+  @IsOptional()
+  @IsEnum(OrderLifecycleStatus)
+  status?: OrderLifecycleStatus;
+
+  @ApiPropertyOptional({
+    enum: ['overdue', 'today', 'upcoming'],
+    description: "Olib berish muddati bo'yicha filtr",
+  })
+  @IsOptional()
+  @IsIn(['overdue', 'today', 'upcoming'])
+  urgency?: WarehouseUrgency;
+}

@@ -1,0 +1,679 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import {
+  ArrowLeft,
+  Eye,
+  Pencil,
+  Phone,
+  ShoppingBag,
+  User,
+  Banknote,
+  Calendar,
+  CreditCard,
+  Coins,
+} from 'lucide-react';
+import { queryKeys } from '@/api';
+import {
+  updateCustomerSchema,
+  useCustomer,
+  useUpdateCustomer,
+  customerToFormValues,
+  DEFAULT_CUSTOMER_FORM_VALUES,
+  type UpdateCustomerFormData,
+} from '@/modules/customers';
+import type { Order } from '@/modules/orders';
+import { CustomerFormFields } from '@/components/customers/CustomerFormFields';
+import { CustomerSegmentBadge } from '@/components/customers/CustomerSegmentBadge';
+import {
+  PageHeader,
+  LoadingState,
+  ErrorAlert,
+  PaginatedListView,
+  ListToolbar,
+  IconActionButton,
+  SortableTableHead,
+  TableIndexHead,
+  TableIndexCell,
+  segmentTabsShell,
+  segmentTabsList,
+  segmentTabsTrigger,
+} from '@/components/common';
+import { useListFilters } from '@/hooks/useListFilters';
+import { useUrlTabs } from '@/hooks/useUrlTabs';
+import { Form } from '@/components/ui/form';
+import { Button } from '@/components/ui/button';
+import { StatusBadge } from '@/components/ui/badge';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { formatMoney } from '@/lib/utils';
+import { formatPhoneOrDash } from '@/lib/phone';
+import { formatCustomerSource } from '@/lib/customer-display';
+import { buildMapLink } from '@/lib/map-utils';
+import { getErrorMessage } from '@/lib/app-toast';
+import type { CustomerCallLog } from '@/modules/follow-ups';
+import { CallLogsTable } from '@/components/follow-ups/CallLogsTable';
+import { useTranslation, useFormatDate } from '@/i18n';
+import { useLabels } from '@/i18n/useLabels';
+import { useAuthStore } from '@/stores/auth-store';
+import { canManageCustomers, canCreateOrder } from '@/lib/role-access';
+import { CustomerDebtDialog } from '@/components/customers/CustomerDebtDialog';
+import { FinanceSummaryCard } from './finance/FinanceSummaryCard';
+import { useCustomerPayments, type CustomerPayment } from '@/modules/payments';
+import { cn } from '@/lib/utils';
+
+export function CustomerDetailPage() {
+  const { t } = useTranslation();
+  const { formatDate, formatDateTime } = useFormatDate();
+  const role = useAuthStore((s) => s.user?.role);
+  // Qarz to'lash / va'da sanasini belgilash — admin va kassir (moliya).
+  const canManageDebt = role === 'company_admin' || role === 'cashier';
+  // Mijozni tahrirlash — admin/operator; kassir faqat ko'radi.
+  const canEditCustomer = canManageCustomers(role);
+  // Yangi buyurtma yaratish — admin/operator; kassir yarata olmaydi.
+  const canCreate = canCreateOrder(role);
+  const [debtDialogOpen, setDebtDialogOpen] = useState(false);
+  const { orderStatus, orderStatusOptions, customerCallLogTypeOptions, paymentMethods } =
+    useLabels();
+  const paymentMethodLabel = (code: string) =>
+    paymentMethods.find((m) => m.value === code)?.label ?? code;
+  const navigate = useNavigate();
+  const { id } = useParams<{ id: string }>();
+  const { data: payments } = useCustomerPayments(id ?? '', canManageDebt && !!id);
+  const { data: customer, isLoading, error } = useCustomer(id);
+  const updateCustomer = useUpdateCustomer(id ?? '');
+  const orderFilters = useListFilters({ status: '' }, 300, {
+    defaultSortBy: 'createdAt',
+    defaultSortOrder: 'desc',
+  });
+  const callFilters = useListFilters({ type: '' }, 300, undefined, {
+    persistSearchInUrl: false,
+  });
+  const [tab, setTab] = useUrlTabs(
+    'tab',
+    ['profile', 'orders', 'payments', 'calls'] as const,
+    'profile',
+  );
+  const [editing, setEditing] = useState(false);
+
+  const form = useForm<UpdateCustomerFormData>({
+    resolver: zodResolver(updateCustomerSchema),
+    defaultValues: DEFAULT_CUSTOMER_FORM_VALUES,
+  });
+
+  useEffect(() => {
+    if (customer) {
+      form.reset(customerToFormValues(customer));
+    }
+  }, [customer, form]);
+
+  const handleSave = async (data: UpdateCustomerFormData) => {
+    await updateCustomer.mutateAsync(data);
+    setEditing(false);
+  };
+
+  if (isLoading) return <LoadingState />;
+
+  if (error || !customer) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4">
+        <ErrorAlert message={getErrorMessage(error) ?? t('customers.empty.title')} />
+        <Button variant="outline" asChild>
+          <Link to="/customers">
+            <ArrowLeft className="size-4" />
+            {t('common.actions.back')}
+          </Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const debt = Number(customer.debtBalance);
+  const totalPaid = (payments ?? [])
+    .filter((p) => p.status === 'completed')
+    .reduce((sum, p) => sum + Number(p.amount), 0);
+
+  return (
+    <div className="mx-auto space-y-6">
+      <PageHeader
+        title={customer.fullName}
+        description={t('customers.detail.description')}
+        icon={User}
+        action={
+          <div className="flex gap-2">
+            {tab === 'profile' && !editing && canEditCustomer && (
+              <Button variant="outline" onClick={() => setEditing(true)}>
+                <Pencil className="size-4" />
+                {t('customers.edit.title')}
+              </Button>
+            )}
+            <Button variant="outline" asChild>
+              <Link to="/customers">
+                <ArrowLeft className="size-4" />
+                {t('common.actions.back')}
+              </Link>
+            </Button>
+          </div>
+        }
+      />
+
+      {/* Profil sarlavhasi */}
+      <Card className="overflow-hidden shadow-(--shadow-card)">
+        <CardContent className="p-5">
+          <div className="flex flex-wrap items-start gap-4">
+            <div className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/10">
+              <User className="size-7" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-lg font-bold tracking-tight">{customer.fullName}</p>
+                <CustomerSegmentBadge segment={customer.segment} />
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
+                <a
+                  href={`tel:${customer.phoneNumber}`}
+                  className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
+                >
+                  <Phone className="size-3.5 text-primary" />
+                  {formatPhoneOrDash(customer.phoneNumber)}
+                </a>
+                {customer.phoneNumber2 && (
+                  <a
+                    href={`tel:${customer.phoneNumber2}`}
+                    className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
+                  >
+                    <Phone className="size-3.5 text-primary" />
+                    {formatPhoneOrDash(customer.phoneNumber2)}
+                  </a>
+                )}
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {formatCustomerSource(customer, t)}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" asChild>
+                <a href={`tel:${customer.phoneNumber}`}>
+                  <Phone className="size-4" />
+                  {t('common.actions.call')}
+                </a>
+              </Button>
+              {canCreate && (
+                <Button size="sm" asChild>
+                  <Link
+                    to={`/orders/new?customerId=${customer.id}&phone=${encodeURIComponent(customer.phoneNumber)}`}
+                  >
+                    <ShoppingBag className="size-4" />
+                    {t('nav.newOrder')}
+                  </Link>
+                </Button>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Statistika kartalari */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <FinanceSummaryCard
+          icon={Coins}
+          label={t('common.fields.debt')}
+          value={formatMoney(customer.debtBalance)}
+          tone={debt > 0 ? 'amber' : 'green'}
+          footer={
+            debt > 0 ? (
+              <div className="space-y-2">
+                {customer.debtDueAt && (
+                  <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Calendar className="size-3" />
+                    {formatDate(customer.debtDueAt)}
+                  </p>
+                )}
+                {canManageDebt && (
+                  <Button
+                    size="sm"
+                    className="h-7 w-full text-xs"
+                    onClick={() => setDebtDialogOpen(true)}
+                  >
+                    {t('customers.debt.repay')}
+                  </Button>
+                )}
+              </div>
+            ) : undefined
+          }
+        />
+        <FinanceSummaryCard
+          icon={Banknote}
+          label={t('customers.detail.totalPaid')}
+          value={formatMoney(totalPaid)}
+          tone="green"
+        />
+        <FinanceSummaryCard
+          icon={Calendar}
+          label={t('customers.detail.registeredAt')}
+          value={formatDate(customer.createdAt)}
+          tone="blue"
+        />
+      </div>
+
+      {canManageDebt && id && (
+        <CustomerDebtDialog
+          open={debtDialogOpen}
+          onOpenChange={setDebtDialogOpen}
+          customerId={id}
+          debt={debt}
+          debtDueAt={customer.debtDueAt}
+        />
+      )}
+
+      {customer.segment === 'blacklist' && (
+        <Alert variant="destructive">
+          <AlertDescription>{t('customers.blacklistWarning')}</AlertDescription>
+        </Alert>
+      )}
+
+      <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
+        <div className={segmentTabsShell}>
+          <TabsList className={segmentTabsList}>
+            <TabsTrigger value="profile" className={segmentTabsTrigger}>
+              <User className="size-4" />
+              {t('customers.tabs.profile')}
+            </TabsTrigger>
+            <TabsTrigger value="orders" className={segmentTabsTrigger}>
+              <ShoppingBag className="size-4" />
+              {t('customers.tabs.orders')}
+            </TabsTrigger>
+            <TabsTrigger value="payments" className={segmentTabsTrigger}>
+              <CreditCard className="size-4" />
+              {t('customers.tabs.payments')}
+            </TabsTrigger>
+            <TabsTrigger value="calls" className={segmentTabsTrigger}>
+              <Phone className="size-4" />
+              {t('customers.tabs.calls')}
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        <TabsContent value="profile" className="mt-4">
+          {editing ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t('customers.edit.title')}</CardTitle>
+                <CardDescription>{t('customers.edit.description')}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Form {...form}>
+                  <form
+                    onSubmit={form.handleSubmit(handleSave)}
+                    className="space-y-4"
+                  >
+                    <CustomerFormFields excludeCustomerId={customer.id} />
+                    <div className="flex gap-3 pt-2">
+                      <Button type="submit" disabled={updateCustomer.isPending}>
+                        {updateCustomer.isPending
+                          ? t('common.actions.saving')
+                          : t('common.actions.save')}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => {
+                          setEditing(false);
+                          form.reset(customerToFormValues(customer));
+                        }}
+                      >
+                        {t('common.actions.cancel')}
+                      </Button>
+                    </div>
+                  </form>
+                </Form>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle>{t('customers.detail.title')}</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {[
+                  [t('common.fields.fullName'), customer.fullName],
+                  [t('customers.fields.segment'), null],
+                  [t('common.fields.phone'), formatPhoneOrDash(customer.phoneNumber)],
+                  [
+                    t('customers.fields.phone2'),
+                    customer.phoneNumber2
+                      ? formatPhoneOrDash(customer.phoneNumber2)
+                      : t('common.empty.notProvided'),
+                  ],
+                  [
+                    t('common.fields.address'),
+                    customer.address ?? t('common.empty.notProvided'),
+                  ],
+                  [t('customers.fields.source'), formatCustomerSource(customer, t)],
+                ].map(([label, value]) => (
+                  <div
+                    key={String(label)}
+                    className="flex items-center justify-between gap-4 rounded-md bg-muted/50 px-4 py-3 text-sm"
+                  >
+                    <span className="text-muted-foreground">{label}</span>
+                    {label === t('customers.fields.segment') ? (
+                      <CustomerSegmentBadge segment={customer.segment} />
+                    ) : (
+                      <span className="text-right font-medium">{value}</span>
+                    )}
+                  </div>
+                ))}
+                {customer.locationLat && customer.locationLng ? (
+                  <div className="flex items-center justify-between gap-4 rounded-md bg-muted/50 px-4 py-3 text-sm">
+                    <span className="text-muted-foreground">{t('customers.location.title')}</span>
+                    <Button variant="link" size="sm" className="h-auto px-0" asChild>
+                      <a
+                        href={buildMapLink(
+                          Number(customer.locationLat),
+                          Number(customer.locationLng),
+                        )}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {t('customers.location.openInMaps')}
+                      </a>
+                    </Button>
+                  </div>
+                ) : null}
+                <Separator />
+                <div className="flex items-center justify-between gap-4 text-sm">
+                  <span className="text-muted-foreground">
+                    {t('customers.detail.updatedAt')}
+                  </span>
+                  <span className="font-medium">{formatDateTime(customer.updatedAt)}</span>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+
+        <TabsContent value="orders" className="mt-4 space-y-4">
+          <ListToolbar
+            search={orderFilters.search}
+            onSearchChange={orderFilters.setSearch}
+            searchPlaceholder={t('customers.orders.searchPlaceholder')}
+            filters={[
+              {
+                key: 'status',
+                label: t('customers.orders.filters.status'),
+                value: orderFilters.filters.status,
+                options: orderStatusOptions,
+                onChange: (value) => orderFilters.setFilter('status', value),
+              },
+            ]}
+            onClear={orderFilters.clearAll}
+            showClear={orderFilters.hasActiveFilters}
+          />
+          <PaginatedListView<Order>
+            queryKey={queryKeys.orders.byCustomer(customer.id)}
+            url="/orders"
+            params={{ customerId: customer.id, ...orderFilters.params }}
+            emptyTitle={t('customers.orders.empty')}
+            hasActiveFilters={orderFilters.hasActiveFilters}
+            onClearFilters={orderFilters.clearAll}
+            emptyAction={
+              canCreate ? (
+                <Button asChild>
+                  <Link to="/orders/new">{t('nav.newOrder')}</Link>
+                </Button>
+              ) : undefined
+            }
+          >
+            {(orders, { rowOffset }) => (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableIndexHead />
+                    <SortableTableHead
+                      label={t('orders.table.orderNumber')}
+                      column="orderNumber"
+                      sortBy={orderFilters.sortBy!}
+                      sortOrder={orderFilters.sortOrder!}
+                      onSort={orderFilters.toggleSort!}
+                    />
+                    <SortableTableHead
+                      label={t('common.fields.status')}
+                      column="status"
+                      sortBy={orderFilters.sortBy!}
+                      sortOrder={orderFilters.sortOrder!}
+                      onSort={orderFilters.toggleSort!}
+                    />
+                    <SortableTableHead
+                      label={t('common.fields.total')}
+                      column="totalAmount"
+                      sortBy={orderFilters.sortBy!}
+                      sortOrder={orderFilters.sortOrder!}
+                      onSort={orderFilters.toggleSort!}
+                    />
+                    <SortableTableHead
+                      label={t('common.fields.paid')}
+                      column="paidAmount"
+                      sortBy={orderFilters.sortBy!}
+                      sortOrder={orderFilters.sortOrder!}
+                      onSort={orderFilters.toggleSort!}
+                    />
+                    <SortableTableHead
+                      label={t('common.fields.createdAt')}
+                      column="createdAt"
+                      sortBy={orderFilters.sortBy!}
+                      sortOrder={orderFilters.sortOrder!}
+                      onSort={orderFilters.toggleSort!}
+                    />
+                    <TableHead className="text-right">
+                      {t('common.fields.actions')}
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {orders.map((order, index) => {
+                    const remaining =
+                      Number(order.totalAmount) - Number(order.paidAmount);
+                    return (
+                      <TableRow
+                        key={order.id}
+                        className="cursor-pointer"
+                        onClick={() => navigate(`/orders/${order.id}`)}
+                      >
+                        <TableIndexCell index={index} rowOffset={rowOffset} />
+                        <TableCell className="font-semibold text-primary">
+                          #{order.orderNumber}
+                        </TableCell>
+                        <TableCell>
+                          <StatusBadge
+                            status={order.status}
+                            labels={orderStatus}
+                          />
+                        </TableCell>
+                        <TableCell>{formatMoney(order.totalAmount)}</TableCell>
+                        <TableCell>
+                          <span
+                            className={
+                              remaining > 0
+                                ? 'text-amber-600'
+                                : 'text-emerald-600'
+                            }
+                          >
+                            {formatMoney(order.paidAmount)}
+                          </span>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                          {formatDateTime(order.createdAt)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <IconActionButton
+                            label={t('common.actions.view')}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/orders/${order.id}`);
+                            }}
+                          >
+                            <Eye className="size-4" />
+                          </IconActionButton>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </PaginatedListView>
+        </TabsContent>
+
+        <TabsContent value="payments" className="mt-4">
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">{t('customers.payments.title')}</CardTitle>
+              <CardDescription>{t('customers.payments.description')}</CardDescription>
+            </CardHeader>
+            <CardContent className="pt-0">
+              {!payments?.length ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  {t('customers.payments.empty')}
+                </p>
+              ) : (
+                <ul className="divide-y divide-border/60">
+                  {payments.map((p) => (
+                    <PaymentRow
+                      key={p.id}
+                      payment={p}
+                      onOpenOrder={() => navigate(`/orders/${p.orderId}`)}
+                      t={t}
+                      formatDateTime={formatDateTime}
+                      methodLabel={paymentMethodLabel}
+                    />
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="calls" className="mt-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button size="sm" asChild>
+              <Link
+                to={`/orders/new?customerId=${customer.id}&phone=${encodeURIComponent(customer.phoneNumber)}`}
+              >
+                <Phone className="size-4" />
+                {t('customers.calls.logCall')}
+              </Link>
+            </Button>
+          </div>
+          <ListToolbar
+            search={callFilters.search}
+            onSearchChange={callFilters.setSearch}
+            searchPlaceholder={t('customers.calls.searchPlaceholder')}
+            filters={[
+              {
+                key: 'type',
+                label: t('customers.calls.filters.type'),
+                value: callFilters.filters.type,
+                options: customerCallLogTypeOptions,
+                onChange: (value) => callFilters.setFilter('type', value),
+              },
+            ]}
+            onClear={callFilters.clearAll}
+            showClear={callFilters.hasActiveFilters}
+          />
+          <PaginatedListView<CustomerCallLog>
+            queryKey={[
+              ...queryKeys.followUps.customerLogs(customer.id, callFilters.params),
+            ]}
+            url={`/follow-ups/customer/${customer.id}/logs`}
+            params={callFilters.params}
+            emptyTitle={t('customers.calls.empty')}
+            hasActiveFilters={callFilters.hasActiveFilters}
+            onClearFilters={callFilters.clearAll}
+            emptyAction={
+              <Button size="sm" asChild>
+                <Link
+                  to={`/orders/new?customerId=${customer.id}&phone=${encodeURIComponent(customer.phoneNumber)}`}
+                >
+                  <Phone className="size-4" />
+                  {t('customers.calls.logCall')}
+                </Link>
+              </Button>
+            }
+          >
+            {(logs, { rowOffset }) => (
+              <CallLogsTable logs={logs} rowOffset={rowOffset} />
+            )}
+          </PaginatedListView>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
+function PaymentRow({
+  payment: p,
+  onOpenOrder,
+  t,
+  formatDateTime,
+  methodLabel,
+}: {
+  payment: CustomerPayment;
+  onOpenOrder: () => void;
+  t: (key: string, params?: Record<string, string | number>) => string;
+  formatDateTime: (value: string | Date) => string;
+  methodLabel: (code: string) => string;
+}) {
+  const isDebt = p.type === 'debt_repayment';
+  const isPending = p.status === 'pending';
+  return (
+    <li className="flex items-center gap-3 py-3">
+      <div
+        className={cn(
+          'flex size-9 shrink-0 items-center justify-center rounded-lg',
+          isDebt
+            ? 'bg-violet-100 text-violet-600 dark:bg-violet-950/40 dark:text-violet-400'
+            : 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400',
+        )}
+      >
+        {isDebt ? <Coins className="size-4" /> : <Banknote className="size-4" />}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenOrder}
+            className="text-sm font-medium text-primary hover:underline"
+          >
+            {isDebt ? t('customers.payments.debtLabel') : `#${p.orderNumber ?? '—'}`}
+          </button>
+          <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+            {methodLabel(p.paymentMethod)}
+          </span>
+          {isPending && (
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
+              {t('customers.payments.pending')}
+            </span>
+          )}
+        </div>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {formatDateTime(p.createdAt)}
+          {p.collectedByName ? ` · ${p.collectedByName}` : ''}
+        </p>
+      </div>
+      <span className="shrink-0 font-semibold tabular-nums text-emerald-600">
+        +{formatMoney(p.amount)}
+      </span>
+    </li>
+  );
+}

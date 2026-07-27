@@ -1,0 +1,441 @@
+import type { LucideIcon } from 'lucide-react';
+import {
+  LayoutDashboard,
+  ShoppingBag,
+  Users,
+  Wrench,
+  UserCog,
+  Settings,
+  Building2,
+  ClipboardList,
+  Banknote,
+  Coins,
+  CheckCircle2,
+  PackageCheck,
+  Archive,
+  Inbox,
+  Phone,
+  PhoneCall,
+  Wallet,
+  TrendingUp,
+  TrendingDown,
+  HandCoins,
+  BarChart3,
+  LineChart,
+  PackageSearch,
+  PieChart,
+  Layers,
+  UserRound,
+  CalendarCheck,
+  Activity,
+  Factory,
+  Truck,
+  ScrollText,
+  BookOpen,
+} from 'lucide-react';
+import type { UserRole } from '@/stores/auth-store';
+
+export type NavItem = {
+  to: string;
+  labelKey: string;
+  icon: LucideIcon;
+  /** Bu yo'llarda parent menyu active bo'lmasin */
+  excludeActivePaths?: string[];
+};
+
+/** Ochiladigan (collapsible) menyu guruhi — masalan "Moliya". */
+export type NavGroup = {
+  labelKey: string;
+  icon: LucideIcon;
+  children: NavItem[];
+};
+
+export type NavEntry = NavItem | NavGroup;
+
+export function isNavGroup(entry: NavEntry): entry is NavGroup {
+  return 'children' in entry;
+}
+
+export function isNavItemActive(
+  to: string,
+  pathname: string,
+  excludeActivePaths?: string[],
+): boolean {
+  if (
+    excludeActivePaths?.some(
+      (p) => pathname === p || pathname.startsWith(`${p}/`),
+    )
+  ) {
+    return false;
+  }
+  if (to === '/') return pathname === '/';
+  if (pathname === to) return true;
+  return pathname.startsWith(`${to}/`);
+}
+
+const FIELD_ROLES: UserRole[] = ['driver', 'washer', 'packager'];
+
+export function isFieldRole(role: UserRole | undefined): boolean {
+  return Boolean(role && FIELD_ROLES.includes(role));
+}
+
+/** Shaxsiy menyular (ish haqi / hisob / statistika) — field + operator + cashier */
+export function canAccessMyReports(role: UserRole | undefined): boolean {
+  return (
+    isFieldRole(role) || role === 'operator' || role === 'cashier'
+  );
+}
+
+export function canAccessMyPay(role: UserRole | undefined): boolean {
+  return canAccessMyReports(role);
+}
+
+export function canAccessMyAccountSelf(role: UserRole | undefined): boolean {
+  return canAccessMyReports(role);
+}
+
+export function canAccessMyStats(role: UserRole | undefined): boolean {
+  return canAccessMyReports(role);
+}
+
+export function canCreateOrder(role: UserRole | undefined): boolean {
+  return role === 'company_admin' || role === 'operator';
+}
+
+export function canManageCustomers(role: UserRole | undefined): boolean {
+  return role === 'company_admin' || role === 'operator';
+}
+
+/** Mijozlarni ko'rish (read): admin, operator + hisobchi (moliyaviy solishtirish uchun). */
+export function canViewCustomers(role: UserRole | undefined): boolean {
+  return canManageCustomers(role) || role === 'cashier';
+}
+
+export function canAccessFollowUps(role: UserRole | undefined): boolean {
+  return canManageCustomers(role);
+}
+
+export function canManageServices(role: UserRole | undefined): boolean {
+  return role === 'company_admin';
+}
+
+export function canManageUsers(role: UserRole | undefined): boolean {
+  return role === 'company_admin';
+}
+
+export function canAccessItemWorkflow(role: UserRole | undefined): boolean {
+  return (
+    role === 'driver' ||
+    role === 'washer' ||
+    role === 'packager' ||
+    role === 'company_admin'
+  );
+}
+
+/** Vazifalar doskasi — faqat sex/haydovchi. Operator /ready-orders ga yo'naltiriladi. */
+export function canAccessTasks(role: UserRole | undefined): boolean {
+  return isFieldRole(role) || role === 'company_admin';
+}
+
+export function canCloseOrder(role: UserRole | undefined): boolean {
+  // Buyurtmani ofisda to'lov qabul qilib yopish: admin, operator va hisobchi.
+  return (
+    role === 'company_admin' || role === 'operator' || role === 'cashier'
+  );
+}
+
+export function canAccessReadyOrders(role: UserRole | undefined): boolean {
+  // Tayyor buyurtmalar navbati: admin/operator boshqaradi, qadoqlovchi ko'radi.
+  // (Hisobchi bu navbatga kirmaydi.)
+  return (
+    role === 'company_admin' || role === 'operator' || role === 'packager'
+  );
+}
+
+/** Ombor (sklad): operator/admin boshqaradi, qadoqlovchi jismonan joylashtiradi. */
+export function canAccessWarehouse(role: UserRole | undefined): boolean {
+  return role === 'company_admin' || role === 'operator' || role === 'packager';
+}
+
+/** Sexga qabul qilish: admin va qadoqlovchi jismonan qabul qiladi. */
+export function canAccessIntake(role: UserRole | undefined): boolean {
+  return role === 'company_admin' || role === 'packager';
+}
+
+export function canAccessOperationsBoards(role: UserRole | undefined): boolean {
+  return role === 'company_admin' || role === 'operator';
+}
+
+export function canManageCashHandover(role: UserRole | undefined): boolean {
+  return role === 'company_admin' || role === 'cashier';
+}
+
+export function canAccessFinance(role: UserRole | undefined): boolean {
+  return role === 'company_admin' || role === 'cashier';
+}
+
+/** Qarz to'lash (repay-debt): admin va hisobchi. */
+export function canRepayDebt(role: UserRole | undefined): boolean {
+  return role === 'company_admin' || role === 'cashier';
+}
+
+/** Chiqim: admin, hisobchi va field rollar (o'ziniki). Operator moliyadan chiqarilgan. */
+export function canAccessExpenses(role: UserRole | undefined): boolean {
+  return (
+    role === 'company_admin' || role === 'cashier' || isFieldRole(role)
+  );
+}
+
+/** "Moliya" ochiladigan guruhi: Kassa, Kirim, Chiqim, Kechilgan summalar, Qarzdorliklar. */
+function financeNavGroup(role?: UserRole): NavGroup {
+  const children: NavItem[] = [
+    { to: '/cash-handover', labelKey: 'nav.cashHandover', icon: Banknote },
+    { to: '/finance/cash-close', labelKey: 'nav.cashClose', icon: CalendarCheck },
+    { to: '/finance/income', labelKey: 'nav.income', icon: TrendingUp },
+    { to: '/finance/expenses', labelKey: 'nav.expenses', icon: TrendingDown },
+    { to: '/finance/waivers', labelKey: 'nav.waivers', icon: HandCoins },
+    { to: '/debtors', labelKey: 'nav.debtors', icon: Coins },
+    { to: '/payroll', labelKey: 'nav.payroll', icon: Wallet, excludeActivePaths: ['/payroll/accounts'] },
+    { to: '/payroll/accounts', labelKey: 'nav.employeeAccounts', icon: HandCoins },
+  ];
+  // Defter balanslari + audit jurnali — faqat admin.
+  if (role === 'company_admin') {
+    children.push(
+      { to: '/finance/ledger', labelKey: 'nav.ledger', icon: BookOpen },
+      { to: '/finance/audit', labelKey: 'nav.financeAudit', icon: ScrollText },
+    );
+  }
+  return { labelKey: 'nav.finance', icon: Wallet, children };
+}
+
+/**
+ * Operatsiya: pipeline (qabul → sex → tayyor → ombor → logistika).
+ * Rolga qarab faqat ruxsat etilgan bandlar.
+ */
+function operationsNavGroup(role: UserRole): NavGroup {
+  const children: NavItem[] = [];
+
+  if (canAccessIntake(role)) {
+    children.push({ to: '/intake', labelKey: 'nav.intake', icon: Inbox });
+  }
+  if (canAccessOperationsBoards(role)) {
+    children.push({
+      to: '/operations/workshop',
+      labelKey: 'nav.operationsWorkshop',
+      icon: Factory,
+    });
+  }
+  if (canAccessReadyOrders(role)) {
+    children.push({
+      to: '/ready-orders',
+      labelKey: 'nav.readyOrders',
+      icon: PackageCheck,
+    });
+  }
+  if (canAccessWarehouse(role)) {
+    children.push({ to: '/warehouse', labelKey: 'nav.warehouse', icon: Archive });
+  }
+  if (canAccessOperationsBoards(role)) {
+    children.push({
+      to: '/operations/logistics',
+      labelKey: 'nav.operationsLogistics',
+      icon: Truck,
+    });
+  }
+
+  return {
+    labelKey: 'nav.operations',
+    icon: Activity,
+    children,
+  };
+}
+
+function reportsNavGroup(): NavGroup {
+  return {
+    labelKey: 'nav.reports',
+    icon: BarChart3,
+    children: [
+      { to: '/reports/overview', labelKey: 'nav.reportsOverview', icon: LineChart },
+      { to: '/reports/orders', labelKey: 'nav.reportsOrders', icon: PackageSearch },
+      { to: '/reports/services', labelKey: 'nav.reportsServices', icon: Layers },
+      { to: '/reports/workforce', labelKey: 'nav.reportsWorkforce', icon: Users },
+      { to: '/reports/customers', labelKey: 'nav.reportsCustomers', icon: UserRound },
+      { to: '/reports/finance', labelKey: 'nav.reportsFinance', icon: PieChart },
+    ],
+  };
+}
+
+export function canDeleteOrder(role: UserRole | undefined): boolean {
+  return role === 'company_admin' || role === 'operator';
+}
+
+export function canEditOrderDetails(role: UserRole | undefined): boolean {
+  return role === 'company_admin' || role === 'operator';
+}
+
+export function getNavItems(role: UserRole | undefined): NavEntry[] {
+  if (role === 'super_admin') {
+    return [
+      { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
+      { to: '/companies', labelKey: 'nav.companies', icon: Building2 },
+      { to: '/settings', labelKey: 'nav.settings', icon: Settings },
+    ];
+  }
+
+  if (isFieldRole(role)) {
+    const items: NavEntry[] = [
+      { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
+      { to: '/tasks', labelKey: 'nav.tasks', icon: ClipboardList },
+    ];
+
+    if (role === 'driver') {
+      items.push({ to: '/my-cash', labelKey: 'nav.myCash', icon: Banknote });
+    }
+
+    items.push(
+      { to: '/my-work', labelKey: 'nav.myWork', icon: CheckCircle2 },
+      { to: '/my-pay', labelKey: 'nav.myPay', icon: Wallet },
+      { to: '/my-account', labelKey: 'nav.myAccount', icon: HandCoins },
+      { to: '/my-stats', labelKey: 'nav.myStats', icon: Activity },
+    );
+
+    // Qadoqlovchi: pipeline Operatsiya guruhida.
+    if (role === 'packager') {
+      items.push(operationsNavGroup(role));
+    }
+
+    items.push(
+      { to: '/orders', labelKey: 'nav.orders', icon: ShoppingBag },
+      { to: '/finance/expenses', labelKey: 'nav.expenses', icon: TrendingDown },
+      { to: '/settings', labelKey: 'nav.settings', icon: Settings },
+    );
+
+    return items;
+  }
+
+  if (role === 'operator') {
+    return [
+      { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
+      { to: '/my-pay', labelKey: 'nav.myPay', icon: Wallet },
+      { to: '/my-account', labelKey: 'nav.myAccount', icon: HandCoins },
+      { to: '/my-stats', labelKey: 'nav.myStats', icon: Activity },
+      {
+        to: '/orders',
+        labelKey: 'nav.orders',
+        icon: ShoppingBag,
+        excludeActivePaths: ['/orders/new'],
+      },
+      { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
+      { to: '/follow-ups', labelKey: 'nav.followUps', icon: PhoneCall },
+      { to: '/customers', labelKey: 'nav.customers', icon: Users },
+      operationsNavGroup(role),
+      { to: '/settings', labelKey: 'nav.settings', icon: Settings },
+    ];
+  }
+
+  // Hisobchi: moliya domeni + buyurtma/mijozlarni faqat ko'rish.
+  if (role === 'cashier') {
+    return [
+      { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
+      { to: '/my-pay', labelKey: 'nav.myPay', icon: Wallet },
+      { to: '/my-account', labelKey: 'nav.myAccount', icon: HandCoins },
+      { to: '/my-stats', labelKey: 'nav.myStats', icon: Activity },
+      { to: '/orders', labelKey: 'nav.orders', icon: ShoppingBag },
+      { to: '/customers', labelKey: 'nav.customers', icon: Users },
+      financeNavGroup(),
+      { to: '/settings', labelKey: 'nav.settings', icon: Settings },
+    ];
+  }
+
+  // company_admin (va noma'lum rol fallback)
+  const items: NavEntry[] = [
+    { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
+    {
+      to: '/orders',
+      labelKey: 'nav.orders',
+      icon: ShoppingBag,
+      excludeActivePaths: ['/orders/new'],
+    },
+    { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
+    { to: '/follow-ups', labelKey: 'nav.followUps', icon: PhoneCall },
+    { to: '/customers', labelKey: 'nav.customers', icon: Users },
+    operationsNavGroup('company_admin'),
+  ];
+
+  if (canAccessFinance(role)) {
+    items.push(financeNavGroup('company_admin'));
+  }
+
+  if (role === 'company_admin') {
+    items.push(reportsNavGroup());
+  }
+
+  if (canManageServices(role)) {
+    items.push({ to: '/services', labelKey: 'nav.services', icon: Wrench });
+  }
+
+  if (canManageUsers(role)) {
+    items.push({ to: '/users', labelKey: 'nav.users', icon: UserCog });
+  }
+
+  items.push({ to: '/settings', labelKey: 'nav.settings', icon: Settings });
+
+  return items;
+}
+
+export function canAccessRoute(
+  role: UserRole | undefined,
+  pathname: string,
+): boolean {
+  if (!role) return false;
+  if (role === 'super_admin') {
+    return ['/', '/companies', '/settings', '/platform'].some(
+      (p) => pathname === p || (p !== '/' && pathname.startsWith(p)),
+    );
+  }
+
+  if (pathname === '/' || pathname === '/settings' || pathname === '/platform') {
+    return true;
+  }
+
+  // Buyum sahifasi (to'liq ma'lumot va tarix) — faqat admin.
+  if (pathname.startsWith('/orders/items')) {
+    return role === 'company_admin';
+  }
+
+  if (pathname.startsWith('/orders')) {
+    if (pathname === '/orders/new') return canCreateOrder(role);
+    return true;
+  }
+
+  if (pathname.startsWith('/workflow')) {
+    return canAccessTasks(role);
+  }
+  if (pathname.startsWith('/tasks')) return canAccessTasks(role);
+  if (pathname.startsWith('/ready-orders')) return canAccessReadyOrders(role);
+  if (pathname.startsWith('/intake')) return canAccessIntake(role);
+  if (pathname.startsWith('/warehouse')) return canAccessWarehouse(role);
+  if (pathname.startsWith('/my-work')) return isFieldRole(role);
+  if (pathname.startsWith('/my-pay')) return canAccessMyPay(role);
+  if (pathname.startsWith('/my-account')) return canAccessMyAccountSelf(role);
+  if (pathname.startsWith('/my-stats')) return canAccessMyStats(role);
+  if (pathname.startsWith('/my-reports')) return canAccessMyReports(role);
+  if (pathname.startsWith('/my-cash')) return role === 'driver';
+  if (pathname.startsWith('/cash-handover')) return canManageCashHandover(role);
+  if (pathname.startsWith('/finance/audit')) return role === 'company_admin';
+  if (pathname.startsWith('/finance/ledger')) return role === 'company_admin';
+  if (pathname.startsWith('/finance/expenses')) return canAccessExpenses(role);
+  if (pathname.startsWith('/finance')) return canAccessFinance(role);
+  if (pathname.startsWith('/payroll')) return canAccessFinance(role);
+  if (pathname.startsWith('/reports')) return role === 'company_admin';
+  if (pathname.startsWith('/operations')) {
+    return canAccessOperationsBoards(role);
+  }
+  if (pathname.startsWith('/debtors')) return canAccessFinance(role);
+  if (pathname.startsWith('/customers')) return canViewCustomers(role);
+  if (pathname.startsWith('/follow-ups')) return canAccessFollowUps(role);
+  if (pathname.startsWith('/services')) return canManageServices(role);
+  if (pathname.startsWith('/users')) return canManageUsers(role);
+
+  return false;
+}

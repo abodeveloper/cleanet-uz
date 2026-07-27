@@ -1,0 +1,61 @@
+import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
+import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
+import { User } from './user.entity';
+import { Expense } from './expense.entity';
+
+/** Qo'lda bonus yoki jarima (istalgan paytda). */
+export enum PayrollAdjustmentType {
+  BONUS = 'bonus',
+  PENALTY = 'penalty',
+}
+
+/**
+ * Xodim hisobiga darhol tushadigan tuzatish.
+ * BONUS — qoldiqni oshiradi (+ SALARY chiqim).
+ * PENALTY — qoldiqni kamaytiradi (alohida chiqim yo'q).
+ */
+@Entity('payroll_adjustments')
+@Index(['companyId', 'workerId'])
+export class PayrollAdjustment extends BaseTenantEntity {
+  @Column({ name: 'worker_id', type: 'uuid' })
+  workerId: string;
+
+  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'worker_id' })
+  worker: User;
+
+  @Column({
+    type: 'enum',
+    enum: PayrollAdjustmentType,
+    enumName: 'payroll_adjustments_type_enum',
+  })
+  type: PayrollAdjustmentType;
+
+  @Column({ type: 'decimal', precision: 14, scale: 2 })
+  amount: string;
+
+  @Column({ type: 'text', nullable: true })
+  note: string | null;
+
+  @Column({ name: 'recorded_at', type: 'timestamptz' })
+  recordedAt: Date;
+
+  @Column({ name: 'recorded_by_id', type: 'uuid', nullable: true })
+  recordedById: string | null;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'recorded_by_id' })
+  recordedBy: User | null;
+
+  /** Bonus uchun yaratilgan SALARY chiqim. */
+  @Column({ name: 'expense_id', type: 'uuid', nullable: true })
+  expenseId: string | null;
+
+  @ManyToOne(() => Expense, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'expense_id' })
+  expense: Expense | null;
+
+  /** Naqd bilan berilganda yozilgan to'lov (settlement). */
+  @Column({ name: 'payment_id', type: 'uuid', nullable: true })
+  paymentId: string | null;
+}

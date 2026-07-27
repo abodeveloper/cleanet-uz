@@ -1,0 +1,434 @@
+import { useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import { Pencil, Plus, TriangleAlert, Wrench, Trash2 } from 'lucide-react';
+import { queryKeys } from '@/api';
+import { useAuthStore } from '@/stores/auth-store';
+import {
+  createServiceSchema,
+  updateServiceSchema,
+  useCreateService,
+  useUpdateService,
+  useDeleteService,
+  type CreateServiceFormData,
+  type UpdateServiceFormData,
+  type Service,
+} from '@/modules/services';
+import { FormDialog, FormInput, FormSelect } from '@/components/forms';
+import { PageHeader, PaginatedListView, ListToolbar, ConfirmDialog, IconActionButton, SortableTableHead, TableIndexHead, TableIndexCell } from '@/components/common';
+import { useListFilters } from '@/hooks/useListFilters';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { formatMoney } from '@/lib/utils';
+import { useTranslation, useFormatDate } from '@/i18n';
+import { useLabels } from '@/i18n/useLabels';
+
+/** 0 tarif «belgilanmagan» degani — formada bo'sh ko'rsatiladi. */
+function rateFieldValue(rate: string) {
+  return Number(rate) > 0 ? String(rate) : '';
+}
+
+/** Tarif belgilanmagan bo'lsa xodimga haq hisoblanmaydi — ogohlantirib turadi. */
+function WorkerRate({ label, rate }: { label: string; rate: string }) {
+  const { t } = useTranslation();
+  const value = Number(rate) || 0;
+  return (
+    <div className="flex items-baseline gap-1 whitespace-nowrap">
+      <span className="text-muted-foreground">{label}:</span>
+      {value > 0 ? (
+        <span className="font-semibold tabular-nums">{formatMoney(value)}</span>
+      ) : (
+        <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
+          <TriangleAlert className="size-3" />
+          {t('payrollSettings.rateNotSet')}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function ServicesPage() {
+  const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
+  const { serviceUnits, serviceUnitOptions, activeFilterOptions } = useLabels();
+  const user = useAuthStore((s) => s.user);
+  const isAdmin = user?.role === 'company_admin';
+  const { search, setSearch, filters, setFilter, clearAll, hasActiveFilters, params, sortBy, sortOrder, toggleSort } =
+    useListFilters({ isActive: '' }, 300, { defaultSortBy: 'name', defaultSortOrder: 'asc' });
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editingId, setEditingId] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<Service | null>(null);
+
+  const createService = useCreateService();
+  const updateService = useUpdateService(editingId);
+  const deleteService = useDeleteService();
+
+  const createForm = useForm<CreateServiceFormData>({
+    resolver: zodResolver(createServiceSchema),
+    defaultValues: {
+      name: '',
+      pricePerUnit: '',
+      unitType: 'sq_meter',
+      washerRate: '',
+      packagerRate: '',
+    },
+  });
+
+  const editForm = useForm<UpdateServiceFormData>({
+    resolver: zodResolver(updateServiceSchema),
+    defaultValues: {
+      name: '',
+      pricePerUnit: '',
+      unitType: 'sq_meter',
+      washerRate: '',
+      packagerRate: '',
+      isActive: 'true',
+    },
+  });
+
+  const createUnit = createForm.watch('unitType');
+  const editUnit = editForm.watch('unitType');
+
+  const statusOptions = [
+    { value: 'true', label: t('common.status.active') },
+    { value: 'false', label: t('common.status.inactive') },
+  ];
+
+  const openCreate = () => {
+    createForm.reset({
+      name: '',
+      pricePerUnit: '',
+      unitType: 'sq_meter',
+      washerRate: '',
+      packagerRate: '',
+    });
+    setCreateOpen(true);
+  };
+
+  const openEdit = (service: Service) => {
+    setEditingId(service.id);
+    editForm.reset({
+      name: service.name,
+      pricePerUnit: String(service.pricePerUnit),
+      unitType: service.unitType,
+      washerRate: rateFieldValue(service.washerRate),
+      packagerRate: rateFieldValue(service.packagerRate),
+      isActive: service.isActive ? 'true' : 'false',
+    });
+    setEditOpen(true);
+  };
+
+  const handleCreate = async (data: CreateServiceFormData) => {
+    await createService.mutateAsync(data);
+    setCreateOpen(false);
+    createForm.reset();
+  };
+
+  const handleEdit = async (data: UpdateServiceFormData) => {
+    await updateService.mutateAsync(data);
+    setEditOpen(false);
+    setEditingId('');
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    await deleteService.mutateAsync(deleteTarget.id);
+    setDeleteTarget(null);
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={t('servicesPage.title')}
+        description={t('servicesPage.description')}
+        icon={Wrench}
+        action={
+          isAdmin ? (
+            <Button onClick={openCreate}>
+              <Plus size={16} />
+              {t('servicesPage.actions.new')}
+            </Button>
+          ) : undefined
+        }
+      />
+
+      <ListToolbar
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder={t('servicesPage.searchPlaceholder')}
+        filters={[
+          {
+            key: 'isActive',
+            label: t('servicesPage.filters.status'),
+            value: filters.isActive,
+            options: activeFilterOptions,
+            onChange: (value) => setFilter('isActive', value),
+          },
+        ]}
+        onClear={clearAll}
+        showClear={hasActiveFilters}
+      />
+
+      <PaginatedListView<Service>
+        queryKey={queryKeys.services.all}
+        url="/services"
+        params={params}
+        emptyTitle={t('servicesPage.empty.title')}
+        hasActiveFilters={hasActiveFilters}
+        onClearFilters={clearAll}
+      >
+        {(services, { rowOffset }) => (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableIndexHead />
+                <SortableTableHead
+                  label={t('common.fields.name')}
+                  column="name"
+                  sortBy={sortBy!}
+                  sortOrder={sortOrder!}
+                  onSort={toggleSort!}
+                />
+                <SortableTableHead
+                  label={t('common.fields.price')}
+                  column="pricePerUnit"
+                  sortBy={sortBy!}
+                  sortOrder={sortOrder!}
+                  onSort={toggleSort!}
+                />
+                <SortableTableHead
+                  label={t('common.fields.unit')}
+                  column="unitType"
+                  sortBy={sortBy!}
+                  sortOrder={sortOrder!}
+                  onSort={toggleSort!}
+                />
+                <TableHead>{t('servicesPage.fields.workerRates')}</TableHead>
+                <SortableTableHead
+                  label={t('common.fields.status')}
+                  column="isActive"
+                  sortBy={sortBy!}
+                  sortOrder={sortOrder!}
+                  onSort={toggleSort!}
+                />
+                <SortableTableHead
+                  label={t('common.fields.createdAt')}
+                  column="createdAt"
+                  sortBy={sortBy!}
+                  sortOrder={sortOrder!}
+                  onSort={toggleSort!}
+                />
+                {isAdmin && (
+                  <TableHead className="text-right">
+                    {t('common.fields.actions')}
+                  </TableHead>
+                )}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {services.map((s, index) => (
+                <TableRow
+                  key={s.id}
+                  className={isAdmin ? 'cursor-pointer' : undefined}
+                  onClick={isAdmin ? () => openEdit(s) : undefined}
+                >
+                  <TableIndexCell index={index} rowOffset={rowOffset} />
+                  <TableCell className="font-medium">{s.name}</TableCell>
+                  <TableCell className="font-semibold text-primary">
+                    {formatMoney(s.pricePerUnit)}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline">
+                      {serviceUnits[s.unitType] ?? s.unitType}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <div className="space-y-0.5 text-xs">
+                      <WorkerRate
+                        label={t('payrollSettings.washer')}
+                        rate={s.washerRate}
+                      />
+                      <WorkerRate
+                        label={t('payrollSettings.packager')}
+                        rate={s.packagerRate}
+                      />
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={s.isActive ? 'success' : 'muted'}>
+                      {s.isActive
+                        ? t('common.status.active')
+                        : t('common.status.inactive')}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                    {formatDateTime(s.createdAt)}
+                  </TableCell>
+                  {isAdmin && (
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1">
+                        <IconActionButton
+                          label={t('common.actions.edit')}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEdit(s);
+                          }}
+                        >
+                          <Pencil className="size-4" />
+                        </IconActionButton>
+                        <IconActionButton
+                          label={t('common.actions.delete')}
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteTarget(s);
+                          }}
+                        >
+                          <Trash2 className="size-4" />
+                        </IconActionButton>
+                      </div>
+                    </TableCell>
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </PaginatedListView>
+
+      <FormDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        title={t('servicesPage.actions.new')}
+        description={t('servicesPage.createDialog.description')}
+        form={createForm}
+        onSubmit={handleCreate}
+        isSubmitting={createService.isPending}
+        submitLabel={t('common.actions.save')}
+        loadingLabel={t('common.actions.saving')}
+      >
+        <FormInput<CreateServiceFormData>
+          name="name"
+          label={t('servicesPage.fields.name')}
+        />
+        <FormInput<CreateServiceFormData>
+          name="pricePerUnit"
+          label={t('servicesPage.fields.price')}
+          money
+        />
+        <FormSelect<CreateServiceFormData>
+          name="unitType"
+          label={t('servicesPage.fields.unitType')}
+          options={serviceUnitOptions}
+        />
+        <div className="space-y-3 border-t pt-4">
+          <div>
+            <p className="text-sm font-medium">
+              {t('servicesPage.fields.workerRates')}
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+              {t('servicesPage.fields.workerRatesHint', {
+                unit: serviceUnits[createUnit] ?? createUnit,
+              })}
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FormInput<CreateServiceFormData>
+              name="washerRate"
+              label={t('payrollSettings.washer')}
+              hint={`so'm/${serviceUnits[createUnit] ?? createUnit}`}
+              money
+            />
+            <FormInput<CreateServiceFormData>
+              name="packagerRate"
+              label={t('payrollSettings.packager')}
+              hint={`so'm/${serviceUnits[createUnit] ?? createUnit}`}
+              money
+            />
+          </div>
+        </div>
+      </FormDialog>
+
+      <FormDialog
+        open={editOpen}
+        onOpenChange={(open) => {
+          setEditOpen(open);
+          if (!open) setEditingId('');
+        }}
+        title={t('servicesPage.edit.title')}
+        description={t('servicesPage.edit.description')}
+        form={editForm}
+        onSubmit={handleEdit}
+        isSubmitting={updateService.isPending}
+        submitLabel={t('common.actions.save')}
+        loadingLabel={t('common.actions.saving')}
+      >
+        <FormInput<UpdateServiceFormData>
+          name="name"
+          label={t('servicesPage.fields.name')}
+        />
+        <FormInput<UpdateServiceFormData>
+          name="pricePerUnit"
+          label={t('servicesPage.fields.price')}
+          money
+        />
+        <FormSelect<UpdateServiceFormData>
+          name="unitType"
+          label={t('servicesPage.fields.unitType')}
+          options={serviceUnitOptions}
+        />
+        <div className="space-y-3 border-t pt-4">
+          <div>
+            <p className="text-sm font-medium">
+              {t('servicesPage.fields.workerRates')}
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+              {t('servicesPage.fields.workerRatesHint', {
+                unit: serviceUnits[editUnit] ?? editUnit,
+              })}
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FormInput<UpdateServiceFormData>
+              name="washerRate"
+              label={t('payrollSettings.washer')}
+              hint={`so'm/${serviceUnits[editUnit] ?? editUnit}`}
+              money
+            />
+            <FormInput<UpdateServiceFormData>
+              name="packagerRate"
+              label={t('payrollSettings.packager')}
+              hint={`so'm/${serviceUnits[editUnit] ?? editUnit}`}
+              money
+            />
+          </div>
+        </div>
+        <FormSelect<UpdateServiceFormData>
+          name="isActive"
+          label={t('common.fields.status')}
+          options={statusOptions}
+        />
+      </FormDialog>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title={t('servicesPage.delete.title')}
+        description={t('servicesPage.delete.description', {
+          name: deleteTarget?.name ?? '',
+        })}
+        onConfirm={handleDelete}
+        isLoading={deleteService.isPending}
+      />
+    </div>
+  );
+}

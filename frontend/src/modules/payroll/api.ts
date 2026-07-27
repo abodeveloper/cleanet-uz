@@ -1,0 +1,184 @@
+import { api } from '@/api';
+import type {
+  CompensationPlan,
+  PayrollDetail,
+  PayrollListItem,
+  PayrollPreview,
+  PayrollSettings,
+  WorkerSelfSummary,
+  EmployeeAccounts,
+  EmployeeAccountDetail,
+  PaymentType,
+  AdjustmentType,
+  WageType,
+  PayModel,
+  RewashPenaltyMode,
+  WorkerPayBreakdownApi,
+  ServiceRatesResult,
+} from './types';
+
+export interface RecordPaymentInput {
+  workerId: string;
+  amount: number;
+  type: PaymentType;
+  note?: string;
+  paidAt?: string;
+}
+
+export interface UpdatePaymentInput {
+  amount?: number;
+  type?: PaymentType;
+  note?: string;
+  paidAt?: string;
+}
+
+export interface UpdatePayrollSettingsInput {
+  payModel: PayrollSettings['payModel'];
+  washerPercent: number;
+  packagerPercent: number;
+  driverPickupPercent: number;
+  driverDeliveryPercent: number;
+  operatorCommissionPercent: number;
+  operatorPerOrder: number;
+  operatorMinOrderAmount: number;
+  rewashPenaltyMode: RewashPenaltyMode;
+  rewashPenaltyEnabled: boolean;
+  rewashPenaltyFixed: number;
+  rewashFreeQuota: number;
+  rewashRateThresholdPercent: number;
+  rewashSplitInternalWasherPercent: number;
+  rewashSplitClientWasherPercent: number;
+}
+
+export type UpdateServiceRatesInput = {
+  serviceId: string;
+  washerRate: number;
+  packagerRate: number;
+}[];
+
+export interface UpdateCompensationPlanInput {
+  wageType?: WageType;
+  baseMonthly?: number;
+  dailyRate?: number;
+  inheritRates?: boolean;
+  payModel?: PayModel | null;
+  percent?: number;
+  driverPickupPercent?: number;
+  driverDeliveryPercent?: number;
+  operatorCommissionPercent?: number;
+  operatorPerOrder?: number;
+  operatorMinOrderAmount?: number;
+  pendingBonus?: number;
+}
+
+export interface RecordAdjustmentInput {
+  workerId: string;
+  type: AdjustmentType;
+  amount: number;
+  note: string;
+  recordedAt?: string;
+  paidInCash?: boolean;
+}
+
+export const payrollApi = {
+  getSettings: () =>
+    api.get<PayrollSettings>('/payroll/settings').then((r) => r.data),
+
+  updateSettings: (data: UpdatePayrollSettingsInput) =>
+    api.put<PayrollSettings>('/payroll/settings', data).then((r) => r.data),
+
+  getServiceRates: () =>
+    api
+      .get<ServiceRatesResult>('/payroll/service-rates')
+      .then((r) => r.data),
+  updateServiceRates: (rates: UpdateServiceRatesInput) =>
+    api
+      .put<ServiceRatesResult>('/payroll/service-rates', { rates })
+      .then((r) => r.data),
+  getPlan: (workerId: string) =>
+    api
+      .get<CompensationPlan>(`/payroll/plans/${workerId}`)
+      .then((r) => r.data),
+
+  updatePlan: (workerId: string, data: UpdateCompensationPlanInput) =>
+    api
+      .put<CompensationPlan>(`/payroll/plans/${workerId}`, data)
+      .then((r) => r.data),
+
+  preview: (from: string, to: string, workerId?: string) =>
+    api
+      .get<PayrollPreview>('/payroll/preview', {
+        params: { from, to, ...(workerId ? { workerId } : {}) },
+      })
+      .then((r) => r.data),
+
+  workerBreakdown: (
+    workerId: string,
+    from: string,
+    to: string,
+    includePaid = true,
+  ) =>
+    api
+      .get<WorkerPayBreakdownApi>(`/payroll/workers/${workerId}/breakdown`, {
+        params: { from, to, includePaid },
+      })
+      .then((r) => r.data),
+
+  finalize: (from: string, to: string, workerId?: string) =>
+    api
+      .post<PayrollDetail>('/payroll/finalize', null, {
+        params: { from, to, ...(workerId ? { workerId } : {}) },
+      })
+      .then((r) => r.data),
+
+  voidPayroll: (id: string, reason: string) =>
+    api
+      .post<PayrollDetail>(`/payroll/${id}/void`, { reason })
+      .then((r) => r.data),
+
+  list: () => api.get<PayrollListItem[]>('/payroll').then((r) => r.data),
+
+  getOne: (id: string) =>
+    api.get<PayrollDetail>(`/payroll/${id}`).then((r) => r.data),
+
+  myPlan: () =>
+    api.get<CompensationPlan>('/payroll/me/plan').then((r) => r.data),
+
+  mySummary: (from: string, to: string) =>
+    api
+      .get<WorkerSelfSummary>('/payroll/me/summary', { params: { from, to } })
+      .then((r) => r.data),
+
+  myBreakdown: (from: string, to: string, includePaid = true) =>
+    api
+      .get<WorkerPayBreakdownApi>('/payroll/me/breakdown', {
+        params: { from, to, includePaid },
+      })
+      .then((r) => r.data),
+
+  myAccount: () =>
+    api.get<EmployeeAccountDetail>('/payroll/me/account').then((r) => r.data),
+
+  accounts: () =>
+    api.get<EmployeeAccounts>('/payroll/accounts').then((r) => r.data),
+
+  account: (workerId: string) =>
+    api
+      .get<EmployeeAccountDetail>(`/payroll/accounts/${workerId}`)
+      .then((r) => r.data),
+
+  recordPayment: (data: RecordPaymentInput) =>
+    api.post('/payroll/payments', data).then((r) => r.data),
+
+  recordAdjustment: (data: RecordAdjustmentInput) =>
+    api.post('/payroll/adjustments', data).then((r) => r.data),
+
+  deleteAdjustment: (id: string) =>
+    api.delete(`/payroll/adjustments/${id}`).then((r) => r.data),
+
+  updatePayment: (id: string, data: UpdatePaymentInput) =>
+    api.patch(`/payroll/payments/${id}`, data).then((r) => r.data),
+
+  deletePayment: (id: string) =>
+    api.delete(`/payroll/payments/${id}`).then((r) => r.data),
+};

@@ -1,0 +1,100 @@
+export interface ServicePriceOverride {
+  serviceId: string;
+  unitPrice: string;
+}
+
+export interface PricedItemInput {
+  serviceId?: string;
+  unitPrice?: string | null;
+  area?: string | null;
+  quantity?: number | null;
+}
+
+export interface PricedServiceInput {
+  pricePerUnit: string;
+  unitType: string;
+}
+
+export function resolveCatalogUnitPrice(
+  service: PricedServiceInput | undefined,
+  overrides?: ServicePriceOverride[] | null,
+  serviceId?: string,
+): number | null {
+  if (!service) return null;
+  if (overrides?.length && serviceId) {
+    const override = overrides.find((o) => o.serviceId === serviceId);
+    if (override?.unitPrice) {
+      return Number(override.unitPrice);
+    }
+  }
+  return Number(service.pricePerUnit);
+}
+
+export function resolveEffectiveUnitPrice(
+  item: PricedItemInput,
+  service: PricedServiceInput | undefined,
+  overrides?: ServicePriceOverride[] | null,
+): number | null {
+  // Xizmat-narx override'i (admin chegirmasi) buyum narxidan ustun turadi.
+  if (overrides?.length && item.serviceId) {
+    const override = overrides.find((o) => o.serviceId === item.serviceId);
+    if (override?.unitPrice) {
+      return Number(override.unitPrice);
+    }
+  }
+  if (item.unitPrice != null && item.unitPrice !== '') {
+    return Number(item.unitPrice);
+  }
+  return resolveCatalogUnitPrice(service, overrides, item.serviceId);
+}
+
+export function computeItemLineTotal(
+  item: PricedItemInput,
+  service: PricedServiceInput | undefined,
+  overrides?: ServicePriceOverride[] | null,
+): number | null {
+  if (!service) return null;
+
+  const unitPrice = resolveEffectiveUnitPrice(item, service, overrides);
+  if (unitPrice == null || Number.isNaN(unitPrice)) return null;
+
+  // sq_meter — maydon (m²), kg — vazn (kg): ikkalasi `area` maydonidagi kasrli
+  // o'lchovga narxni ko'paytiradi.
+  if (service.unitType === 'sq_meter' || service.unitType === 'kg') {
+    if (!item.area) return null;
+    const area = Number(item.area);
+    if (!area || Number.isNaN(area)) return null;
+    return area * unitPrice;
+  }
+
+  if (service.unitType === 'piece') {
+    return unitPrice * Math.max(1, item.quantity ?? 1);
+  }
+
+  return null;
+}
+
+export function hasCustomUnitPrice(
+  item: PricedItemInput,
+  service: PricedServiceInput | undefined,
+  overrides?: ServicePriceOverride[] | null,
+): boolean {
+  const catalog = resolveCatalogUnitPrice(service, overrides, item.serviceId);
+  const effective = resolveEffectiveUnitPrice(item, service, overrides);
+  if (catalog == null || effective == null) return false;
+  return Math.abs(catalog - effective) > 0.009;
+}
+
+export function isPricePending(
+  item: PricedItemInput,
+  service: PricedServiceInput | undefined,
+): boolean {
+  if (!service) return true;
+  if (service.unitType === 'sq_meter' || service.unitType === 'kg') {
+    return !item.area;
+  }
+  if (service.unitType === 'piece') {
+    return false;
+  }
+  return true;
+}

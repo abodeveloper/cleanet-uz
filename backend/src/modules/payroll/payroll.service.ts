@@ -1,0 +1,3844 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import {
+  Between,
+  DataSource,
+  In,
+  IsNull,
+  LessThanOrEqual,
+  MoreThanOrEqual,
+  Not,
+  Repository,
+} from 'typeorm';
+import { TenantService } from '../../common/services/tenant.service';
+import { AuthUser } from '../../common/interfaces/auth.interface';
+import {
+  ExpenseCategory,
+  ExpensePaidBy,
+  ExpenseStatus,
+  OrderLifecycleStatus,
+  PayrollRole,
+  ServiceUnitType,
+  UserRole,
+  WorkLogRole,
+  WorkLogStatus,
+  PayrollPaymentType,
+  LedgerRefType,
+  FinancialAuditAction,
+  FinancialAuditEntityType,
+} from '../../common/enums';
+import { LedgerService } from '../ledger/ledger.service';
+import { PeriodLockService } from '../../common/services/period-lock.service';
+import { FinancialAuditService } from '../../common/services/financial-audit.service';
+import { computeItemLineTotal } from '../../common/utils/order-pricing.util';
+import { roundMoney, sumMoney } from '../../common/utils/money.util';
+import {
+  PayModel,
+  PayrollSettings,
+  RewashPenaltyMode,
+} from '../../entities/payroll-settings.entity';
+import {
+  CompensationPlan,
+  WageType,
+} from '../../entities/compensation-plan.entity';
+import {
+  Payroll,
+  PayrollScope,
+  PayrollStatus,
+} from '../../entities/payroll.entity';
+import { PayrollEntry } from '../../entities/payroll-entry.entity';
+import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
+import { OrderItem } from '../../entities/order-item.entity';
+import { Service } from '../../entities/service.entity';
+import { Order } from '../../entities/order.entity';
+import { User } from '../../entities/user.entity';
+import { Expense } from '../../entities/expense.entity';
+import { EmployeePayment } from '../../entities/employee-payment.entity';
+import {
+  PayrollAdjustment,
+  PayrollAdjustmentType,
+} from '../../entities/payroll-adjustment.entity';
+import {
+  RecordEmployeePaymentDto,
+  RecordPayrollAdjustmentDto,
+  UpdateCompensationPlanDto,
+  UpdateEmployeePaymentDto,
+  UpdatePayrollSettingsDto,
+  UpdateServiceRatesDto,
+} from './dto/payroll.dto';
+
+/** Hisoblash uchun xodimning yechilgan stavkalari. */
+export interface ResolvedRates {
+  wageType: WageType;
+  baseMonthly: number;
+  dailyRate: number;
+  payModel: PayModel;
+  percent: number;
+  driverPickupPercent: number;
+  driverDeliveryPercent: number;
+  operatorCommissionPercent: number;
+  operatorPerOrder: number;
+  operatorMinOrderAmount: number;
+  pendingBonus: number;
+}
+
+/** Bitta xodimning davr bo'yicha to'liq haqi. */
+interface EmployeePay {
+  workerId: string;
+  workerName: string;
+  role: string;
+  baseAmount: number;
+  variableAmount: number;
+  bonusAmount: number;
+  penaltyAmount: number;
+  rewashCount: number;
+  workCount: number;
+  totalMeasure: number;
+  pickupCount: number;
+  deliveryCount: number;
+  orderCount: number;
+  workDays: number;
+  logIds: string[];
+  penaltyLogIds: string[];
+  /** Qayta yuvish jarimasi qatorlari (manba). */
+  penaltyLines: PenaltyLine[];
+  pickupOrderIds: string[];
+  deliveryOrderIds: string[];
+  operatorOrderIds: string[];
+  earned: number;
+}
+
+interface PenaltyLine {
+  workLogId: string;
+  orderId: string;
+  orderNumber: number;
+  serviceName: string;
+  /** Erkin matn izoh (rewashReason). */
+  reason: string | null;
+  /** Asosiy qayta yuvish turi (stain, odor, …). */
+  category: string | null;
+  /** Qo‘shimcha turlar. */
+  extraCategories: string[];
+  returnedAt: string;
+  share: number;
+  amount: number;
+  /** Qaysi sozlama rejimi bo‘yicha hisoblangan. */
+  ruleMode: RewashPenaltyMode;
+  ruleFixedAmount: number;
+  /** rate_threshold: xodimning davrdagi qayta yuvish foizi. */
+  workerRewashRate: number | null;
+  ruleThresholdPercent: number | null;
+  ruleFreeQuota: number | null;
+  returnedByRole: string | null;
+  returnedByName: string | null;
+  returnSource: 'client' | 'shop' | null;
+  /** true — yopilgan oylikdagi qotgan summa (joriy sozlama emas). */
+  locked: boolean;
+  /** Yopilgan oylik id (ochiq qatorlarda null). */
+  payrollId: string | null;
+  periodFrom: string | null;
+  periodTo: string | null;
+}
+
+const DAY_MS = 86_400_000;
+const BUSINESS_OFFSET_MS = 5 * 3_600_000; // UTC+5
+
+@Injectable()
+export class PayrollService {
+  constructor(
+    @InjectRepository(PayrollSettings)
+    private readonly settingsRepo: Repository<PayrollSettings>,
+    @InjectRepository(CompensationPlan)
+    private readonly planRepo: Repository<CompensationPlan>,
+    @InjectRepository(Payroll)
+    private readonly payrollRepo: Repository<Payroll>,
+    @InjectRepository(PayrollEntry)
+    private readonly entryRepo: Repository<PayrollEntry>,
+    @InjectRepository(OrderItemWorkLog)
+    private readonly workLogRepo: Repository<OrderItemWorkLog>,
+    @InjectRepository(OrderItem)
+    private readonly itemRepo: Repository<OrderItem>,
+    @InjectRepository(Order)
+    private readonly orderRepo: Repository<Order>,
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
+    @InjectRepository(Expense)
+    private readonly expenseRepo: Repository<Expense>,
+    @InjectRepository(EmployeePayment)
+    private readonly employeePaymentRepo: Repository<EmployeePayment>,
+    @InjectRepository(PayrollAdjustment)
+    private readonly adjustmentRepo: Repository<PayrollAdjustment>,
+    @InjectRepository(Service)
+    private readonly serviceRepo: Repository<Service>,
+    private readonly tenantService: TenantService,
+    private readonly dataSource: DataSource,
+    private readonly ledgerService: LedgerService,
+    private readonly periodLock: PeriodLockService,
+    private readonly audit: FinancialAuditService,
+  ) {}
+
+  // ─── Xodim hisobi (buxgalteriya) ──────────────────────────────
+
+  /** Istalgan paytda bonus/jarima. Bonusda default: naqd berilgan (to'lov ham yoziladi). */
+  async recordAdjustment(dto: RecordPayrollAdjustmentDto, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const worker = await this.userRepo.findOne({
+      where: { id: dto.workerId, companyId },
+    });
+    if (!worker) throw new NotFoundException('Xodim topilmadi');
+
+    const note = dto.note?.trim() || null;
+    if (!note || note.length < 2) {
+      throw new BadRequestException(
+        'Bonus/jarima uchun izoh majburiy (kamida 2 belgi)',
+      );
+    }
+
+    // Bonus: odatiy holatda naqd berildi (foydalanuvchi "bonus berdim" deb o'ylaydi).
+    const paidInCash =
+      dto.type === PayrollAdjustmentType.BONUS
+        ? dto.paidInCash !== false
+        : false;
+
+    const now = dto.recordedAt ? new Date(dto.recordedAt) : new Date();
+    await this.periodLock.assertOpen(now, 'bonus/jarima');
+
+    return this.dataSource.transaction(async (manager) => {
+      let expenseId: string | null = null;
+      let paymentId: string | null = null;
+
+      if (dto.type === PayrollAdjustmentType.BONUS) {
+        const expense = await manager.save(
+          manager.create(Expense, {
+            companyId,
+            amount: dto.amount.toFixed(2),
+            category: ExpenseCategory.SALARY,
+            note: `Bonus: ${worker.fullName} — ${note}`,
+            spentAt: now,
+            status: ExpenseStatus.APPROVED,
+            createdById: user.userId,
+            createdByRole: user.role,
+            reviewedById: user.userId,
+            reviewedAt: now,
+          }),
+        );
+        expenseId = expense.id;
+      }
+
+      if (paidInCash) {
+        const payment = await manager.save(
+          manager.create(EmployeePayment, {
+            companyId,
+            workerId: dto.workerId,
+            amount: dto.amount.toFixed(2),
+            type: PayrollPaymentType.SETTLEMENT,
+            paidAt: now,
+            note: `Bonus to'lovi: ${note}`,
+            recordedById: user.userId,
+          }),
+        );
+        paymentId = payment.id;
+      }
+
+      const adjustment = await manager.save(
+        manager.create(PayrollAdjustment, {
+          companyId,
+          workerId: dto.workerId,
+          type: dto.type,
+          amount: dto.amount.toFixed(2),
+          note,
+          recordedAt: now,
+          recordedById: user.userId,
+          expenseId,
+          paymentId,
+        }),
+      );
+
+      // Defter: BONUS — SALARY accrual (chiqim) + naqd berilsa xodim to'lovi;
+      // PENALTY — majburiyat/xarajatni kamaytirish.
+      if (expenseId) {
+        const expense = await manager.findOneByOrFail(Expense, {
+          id: expenseId,
+        });
+        await this.ledgerService.postSource(
+          manager,
+          LedgerService.deriveFromExpense(expense),
+          { createdById: user.userId },
+        );
+      }
+      if (paymentId) {
+        const payment = await manager.findOneByOrFail(EmployeePayment, {
+          id: paymentId,
+        });
+        await this.ledgerService.postSource(
+          manager,
+          LedgerService.deriveFromEmployeePayment(payment),
+          { createdById: user.userId },
+        );
+      }
+      await this.ledgerService.postSource(
+        manager,
+        LedgerService.deriveFromAdjustment(adjustment),
+        { createdById: user.userId },
+      );
+
+      return adjustment;
+    });
+  }
+
+  async deleteAdjustment(id: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    return this.dataSource.transaction(async (manager) => {
+      const adj = await manager.findOne(PayrollAdjustment, {
+        where: { id, companyId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!adj) throw new NotFoundException('Yozuv topilmadi');
+      await this.periodLock.assertOpen(adj.recordedAt, 'bonus/jarima');
+
+      if (adj.expenseId) {
+        await manager.update(
+          Expense,
+          { id: adj.expenseId, companyId },
+          {
+            status: ExpenseStatus.REJECTED,
+            rejectReason: "Bonus yozuvi o'chirildi",
+            reviewedById: user.userId,
+            reviewedAt: new Date(),
+          },
+        );
+        await this.ledgerService.reverseByRef(
+          manager,
+          LedgerRefType.EXPENSE,
+          adj.expenseId,
+          { createdById: user.userId, note: "Bonus o'chirildi (teskari)" },
+        );
+      }
+      if (adj.paymentId) {
+        await this.ledgerService.reverseByRef(
+          manager,
+          LedgerRefType.EMPLOYEE_PAYMENT,
+          adj.paymentId,
+          { createdById: user.userId, note: "Bonus to'lovi o'chirildi (teskari)" },
+        );
+        await manager.delete(EmployeePayment, {
+          id: adj.paymentId,
+          companyId,
+        });
+      }
+      // PENALTY tuzatishning teskarisi (bonusda derive null edi — no-op).
+      await this.ledgerService.reverseByRef(
+        manager,
+        LedgerRefType.PAYROLL_ADJUSTMENT,
+        adj.id,
+        { createdById: user.userId, note: "Jarima o'chirildi (teskari)" },
+      );
+      await this.audit.record(
+        {
+          entityType: FinancialAuditEntityType.PAYROLL_ADJUSTMENT,
+          entityId: adj.id,
+          action: FinancialAuditAction.DELETE,
+          actor: user,
+          snapshot: {
+            workerId: adj.workerId,
+            type: adj.type,
+            amount: adj.amount,
+            note: adj.note,
+            recordedAt: adj.recordedAt,
+          },
+        },
+        manager,
+      );
+      await manager.remove(adj);
+      return { ok: true };
+    });
+  }
+
+  /** Xodimga avans/to'lov yozish (qoldiqdan ayiriladi; qayta xarajat bo'lmaydi). */
+  async recordPayment(dto: RecordEmployeePaymentDto, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const worker = await this.userRepo.findOne({
+      where: { id: dto.workerId, companyId },
+    });
+    if (!worker) throw new NotFoundException('Xodim topilmadi');
+
+    const paidAt = dto.paidAt ? new Date(dto.paidAt) : new Date();
+    await this.periodLock.assertOpen(paidAt, "xodim to'lovi");
+
+    return this.dataSource.transaction(async (manager) => {
+      const payment = await manager.save(
+        manager.create(EmployeePayment, {
+          companyId,
+          workerId: dto.workerId,
+          amount: dto.amount.toFixed(2),
+          type: dto.type,
+          paidAt,
+          note: dto.note ?? null,
+          recordedById: user.userId,
+        }),
+      );
+
+      await this.reallocateWorkerReimbursements(
+        manager,
+        companyId,
+        dto.workerId,
+      );
+
+      // Defter: xodim majburiyatini kamaytiradi, kassadan chiqadi.
+      await this.ledgerService.postSource(
+        manager,
+        LedgerService.deriveFromEmployeePayment(payment),
+        { createdById: user.userId },
+      );
+
+      return payment;
+    });
+  }
+
+  /** To'lovni tahrirlash: yangilaydi va qaytarishlarni qayta taqsimlaydi. */
+  async updatePayment(
+    id: string,
+    dto: UpdateEmployeePaymentDto,
+    user: AuthUser,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+
+    return this.dataSource.transaction(async (manager) => {
+      const payment = await manager.findOne(EmployeePayment, {
+        where: { id, companyId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!payment) throw new NotFoundException("To'lov topilmadi");
+
+      // Joriy va (o'zgarsa) yangi sana yopilgan kunga tushmasin.
+      await this.periodLock.assertOpen(payment.paidAt, "xodim to'lovi");
+      if (dto.paidAt !== undefined) {
+        await this.periodLock.assertOpen(new Date(dto.paidAt), "xodim to'lovi");
+      }
+
+      if (dto.amount !== undefined) payment.amount = dto.amount.toFixed(2);
+      if (dto.type !== undefined) payment.type = dto.type;
+      if (dto.note !== undefined) payment.note = dto.note.trim() || null;
+      if (dto.paidAt !== undefined) payment.paidAt = new Date(dto.paidAt);
+
+      const saved = await manager.save(payment);
+
+      await this.reallocateWorkerReimbursements(
+        manager,
+        companyId,
+        saved.workerId,
+      );
+
+      // Defter yozuvini yangi summaga moslaymiz (teskari + qayta).
+      await this.ledgerService.reverseByRef(
+        manager,
+        LedgerRefType.EMPLOYEE_PAYMENT,
+        saved.id,
+        { note: "To'lov yangilandi (teskari)" },
+      );
+      await this.ledgerService.postSource(
+        manager,
+        LedgerService.deriveFromEmployeePayment(saved),
+      );
+
+      await this.audit.record(
+        {
+          entityType: FinancialAuditEntityType.EMPLOYEE_PAYMENT,
+          entityId: saved.id,
+          action: FinancialAuditAction.UPDATE,
+          actor: user,
+          snapshot: {
+            amount: saved.amount,
+            type: saved.type,
+            paidAt: saved.paidAt,
+            note: saved.note,
+          },
+        },
+        manager,
+      );
+
+      return saved;
+    });
+  }
+
+  /**
+   * Xodimning barcha to'lovlarini cho'ntak chiqimlariga FIFO qayta taqsimlaydi.
+   * Qisman to'lov qo'llab-quvvatlanadi (90 + 10 = 100).
+   */
+  private async reallocateWorkerReimbursements(
+    manager: DataSource['manager'],
+    companyId: string,
+    workerId: string,
+  ) {
+    const expenses = await manager.find(Expense, {
+      where: {
+        companyId,
+        payerId: workerId,
+        paidBy: ExpensePaidBy.EMPLOYEE,
+        status: ExpenseStatus.APPROVED,
+      },
+      order: { spentAt: 'ASC', createdAt: 'ASC' },
+    });
+
+    for (const expense of expenses) {
+      expense.reimbursedAmount = '0.00';
+      expense.reimbursedAt = null;
+      expense.reimbursementPaymentId = null;
+    }
+
+    const payments = await manager.find(EmployeePayment, {
+      where: { companyId, workerId },
+      order: { paidAt: 'ASC', createdAt: 'ASC' },
+    });
+
+    for (const payment of payments) {
+      let left = Number(payment.amount);
+      if (left <= 0.01) continue;
+
+      for (const expense of expenses) {
+        if (left <= 0.01) break;
+        const total = Number(expense.amount);
+        const already = Number(expense.reimbursedAmount) || 0;
+        const need = total - already;
+        if (need <= 0.01) continue;
+
+        const take = Math.min(need, left);
+        const next = already + take;
+        expense.reimbursedAmount = next.toFixed(2);
+        if (next >= total - 0.01) {
+          expense.reimbursedAt = payment.paidAt;
+          expense.reimbursementPaymentId = payment.id;
+        }
+        left -= take;
+      }
+    }
+
+    if (expenses.length) {
+      await manager.save(expenses);
+    }
+  }
+
+  async deletePayment(id: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+
+    return this.dataSource.transaction(async (manager) => {
+      const payment = await manager.findOne(EmployeePayment, {
+        where: { id, companyId },
+      });
+      if (!payment) throw new NotFoundException("To'lov topilmadi");
+      await this.periodLock.assertOpen(payment.paidAt, "xodim to'lovi");
+
+      const workerId = payment.workerId;
+      await this.ledgerService.reverseByRef(
+        manager,
+        LedgerRefType.EMPLOYEE_PAYMENT,
+        payment.id,
+        { note: "To'lov o'chirildi (teskari)" },
+      );
+      await this.audit.record(
+        {
+          entityType: FinancialAuditEntityType.EMPLOYEE_PAYMENT,
+          entityId: payment.id,
+          action: FinancialAuditAction.DELETE,
+          actor: user,
+          snapshot: {
+            workerId,
+            amount: payment.amount,
+            type: payment.type,
+            paidAt: payment.paidAt,
+            note: payment.note,
+          },
+        },
+        manager,
+      );
+      await manager.remove(payment);
+      await this.reallocateWorkerReimbursements(manager, companyId, workerId);
+      return { ok: true };
+    });
+  }
+
+  /**
+   * Barcha xodimlar hisobi.
+   * Qoldiq = ish haqi + barcha tasdiqlangan cho'ntak chiqimlari − berilgan pul.
+   * Qaytariladigan = hali qaytarilmagan qoldiq (amount − reimbursed_amount).
+   * Qoldiq > 0 → korxona qarzdor; < 0 → xodim qarzdor.
+   */
+  async getAccounts() {
+    const companyId = this.tenantService.requireCompanyId();
+
+    const [
+      accrualRows,
+      paidRows,
+      employeeExpenseRows,
+      unreimbursedRows,
+      adjustmentRows,
+      users,
+    ] = await Promise.all([
+      this.entryRepo
+        .createQueryBuilder('e')
+        .innerJoin('e.payroll', 'payroll')
+        .select('e.worker_id', 'workerId')
+        .addSelect(
+          'COALESCE(SUM(CAST(e.earned_amount AS DECIMAL)), 0)',
+          'total',
+        )
+        .where('e.company_id = :companyId', { companyId })
+        .andWhere('payroll.status = :status', {
+          status: PayrollStatus.FINALIZED,
+        })
+        .groupBy('e.worker_id')
+        .getRawMany<{ workerId: string; total: string }>(),
+      this.employeePaymentRepo
+        .createQueryBuilder('p')
+        .select('p.worker_id', 'workerId')
+        .addSelect('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'total')
+        .where('p.company_id = :companyId', { companyId })
+        .groupBy('p.worker_id')
+        .getRawMany<{ workerId: string; total: string }>(),
+      this.expenseRepo
+        .createQueryBuilder('e')
+        .select('e.payer_id', 'workerId')
+        .addSelect('COALESCE(SUM(CAST(e.amount AS DECIMAL)), 0)', 'total')
+        .where('e.company_id = :companyId', { companyId })
+        .andWhere('e.status = :status', { status: ExpenseStatus.APPROVED })
+        .andWhere('e.paid_by = :paidBy', { paidBy: ExpensePaidBy.EMPLOYEE })
+        .andWhere('e.payer_id IS NOT NULL')
+        .groupBy('e.payer_id')
+        .getRawMany<{ workerId: string; total: string }>(),
+      this.expenseRepo
+        .createQueryBuilder('e')
+        .select('e.payer_id', 'workerId')
+        .addSelect(
+          `COALESCE(SUM(
+              GREATEST(
+                CAST(e.amount AS DECIMAL) - CAST(COALESCE(e.reimbursed_amount, 0) AS DECIMAL),
+                0
+              )
+            ), 0)`,
+          'total',
+        )
+        .where('e.company_id = :companyId', { companyId })
+        .andWhere('e.status = :status', { status: ExpenseStatus.APPROVED })
+        .andWhere('e.paid_by = :paidBy', { paidBy: ExpensePaidBy.EMPLOYEE })
+        .andWhere('e.reimbursed_at IS NULL')
+        .andWhere('e.payer_id IS NOT NULL')
+        .groupBy('e.payer_id')
+        .getRawMany<{ workerId: string; total: string }>(),
+      this.adjustmentRepo
+        .createQueryBuilder('a')
+        .select('a.worker_id', 'workerId')
+        .addSelect(
+          `COALESCE(SUM(
+              CASE WHEN a.type = 'bonus' THEN CAST(a.amount AS DECIMAL)
+                   ELSE -CAST(a.amount AS DECIMAL) END
+            ), 0)`,
+          'total',
+        )
+        .where('a.company_id = :companyId', { companyId })
+        .groupBy('a.worker_id')
+        .getRawMany<{ workerId: string; total: string }>(),
+      this.userRepo.find({
+        where: { companyId },
+        select: ['id', 'fullName', 'role', 'isActive'],
+      }),
+    ]);
+
+    const accrualMap = new Map(
+      accrualRows.map((r) => [r.workerId, Number(r.total)]),
+    );
+    const paidMap = new Map(paidRows.map((r) => [r.workerId, Number(r.total)]));
+    const employeeExpenseMap = new Map(
+      employeeExpenseRows.map((r) => [r.workerId, Number(r.total)]),
+    );
+    const reimbursableMap = new Map(
+      unreimbursedRows.map((r) => [r.workerId, Number(r.total)]),
+    );
+    const adjustmentMap = new Map(
+      adjustmentRows.map((r) => [r.workerId, Number(r.total)]),
+    );
+
+    const rows = users
+      .filter(
+        (u) =>
+          u.isActive ||
+          accrualMap.has(u.id) ||
+          paidMap.has(u.id) ||
+          employeeExpenseMap.has(u.id) ||
+          adjustmentMap.has(u.id),
+      )
+      .map((u) => {
+        const accrued =
+          (accrualMap.get(u.id) ?? 0) + (adjustmentMap.get(u.id) ?? 0);
+        const employeeExpenses = employeeExpenseMap.get(u.id) ?? 0;
+        const reimbursable = reimbursableMap.get(u.id) ?? 0;
+        const paid = paidMap.get(u.id) ?? 0;
+        return {
+          workerId: u.id,
+          workerName: u.fullName,
+          role: u.role,
+          accrued: accrued.toFixed(2),
+          reimbursable: reimbursable.toFixed(2),
+          paid: paid.toFixed(2),
+          balance: (accrued + employeeExpenses - paid).toFixed(2),
+        };
+      })
+      .sort((a, b) => Number(b.balance) - Number(a.balance));
+
+    const totalOwed = rows.reduce(
+      (s, r) => s + Math.max(0, Number(r.balance)),
+      0,
+    );
+    return {
+      totalOwedToWorkers: totalOwed.toFixed(2),
+      rows,
+    };
+  }
+
+  /** Bitta xodim hisobi tafsiloti: hisoblangan/berilgan/qoldiq + tranzaksiyalar. */
+  async getAccount(workerId: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const worker = await this.userRepo.findOne({
+      where: { id: workerId, companyId },
+      select: ['id', 'fullName', 'role'],
+    });
+    if (!worker) throw new NotFoundException('Xodim topilmadi');
+
+    // Eski qisman to'lovlar uchun holatni to'g'rilash (90+10=100).
+    await this.dataSource.transaction(async (manager) => {
+      await this.reallocateWorkerReimbursements(manager, companyId, workerId);
+    });
+
+    const [entries, payments, employeeExpenses, adjustments] =
+      await Promise.all([
+        this.entryRepo.find({
+          where: { companyId, workerId },
+          relations: ['payroll'],
+        }),
+        this.employeePaymentRepo.find({
+          where: { companyId, workerId },
+          relations: ['recordedBy'],
+        }),
+        this.expenseRepo.find({
+          where: {
+            companyId,
+            payerId: workerId,
+            paidBy: ExpensePaidBy.EMPLOYEE,
+            status: ExpenseStatus.APPROVED,
+          },
+          order: { spentAt: 'ASC' },
+        }),
+        this.adjustmentRepo.find({
+          where: { companyId, workerId },
+          order: { recordedAt: 'DESC' },
+        }),
+      ]);
+
+    const finalizedEntries = entries.filter(
+      (e) => e.payroll?.status === PayrollStatus.FINALIZED,
+    );
+    const payrollAccrued = finalizedEntries.reduce(
+      (s, e) => s + Number(e.earnedAmount),
+      0,
+    );
+    const adjustmentNet = adjustments.reduce((s, a) => {
+      const n = Number(a.amount);
+      return a.type === PayrollAdjustmentType.BONUS ? s + n : s - n;
+    }, 0);
+    const accrued = payrollAccrued + adjustmentNet;
+    const remainingDue = (e: Expense) =>
+      Math.max(0, Number(e.amount) - (Number(e.reimbursedAmount) || 0));
+    const unreimbursedExpenses = employeeExpenses.filter(
+      (e) => !e.reimbursedAt && remainingDue(e) > 0.01,
+    );
+    const employeeExpenseTotal = employeeExpenses.reduce(
+      (s, e) => s + Number(e.amount),
+      0,
+    );
+    const reimbursable = unreimbursedExpenses.reduce(
+      (s, e) => s + remainingDue(e),
+      0,
+    );
+    const paid = payments.reduce((s, p) => s + Number(p.amount), 0);
+
+    const tx = [
+      ...finalizedEntries.map((e) => ({
+        id: e.id,
+        kind: 'accrual' as const,
+        amount: Number(e.earnedAmount).toFixed(2),
+        date: e.payroll?.periodTo ?? e.createdAt,
+        note: e.payroll
+          ? `${e.payroll.periodFrom.toISOString().slice(0, 10)} — ${e.payroll.periodTo.toISOString().slice(0, 10)}`
+          : (null as string | null),
+        payrollId: e.payrollId ?? e.payroll?.id ?? null,
+        periodFrom: e.payroll?.periodFrom ?? null,
+        periodTo: e.payroll?.periodTo ?? null,
+        baseAmount: e.baseAmount,
+        variableAmount: e.variableAmount,
+        bonusAmount: e.bonusAmount,
+        penaltyAmount: e.penaltyAmount,
+        rewashCount: e.rewashCount,
+      })),
+      ...adjustments.map((a) => ({
+        id: a.id,
+        kind:
+          a.type === PayrollAdjustmentType.BONUS
+            ? ('bonus' as const)
+            : ('penalty' as const),
+        amount: Number(a.amount).toFixed(2),
+        date: a.recordedAt,
+        note: a.note,
+        payrollId: null as string | null,
+        periodFrom: null as Date | null,
+        periodTo: null as Date | null,
+        baseAmount: null as string | null,
+        variableAmount: null as string | null,
+        bonusAmount: null as string | null,
+        penaltyAmount: null as string | null,
+        rewashCount: null as string | null,
+      })),
+      ...employeeExpenses.map((e) => ({
+        id: e.id,
+        kind: 'expense_due' as const,
+        amount: Number(e.amount).toFixed(2),
+        date: e.spentAt,
+        note: e.note,
+        payrollId: null as string | null,
+        periodFrom: null as Date | null,
+        periodTo: null as Date | null,
+        baseAmount: null as string | null,
+        variableAmount: null as string | null,
+        bonusAmount: null as string | null,
+        penaltyAmount: null as string | null,
+        rewashCount: null as string | null,
+      })),
+      ...payments.map((p) => ({
+        id: p.id,
+        kind:
+          p.type === PayrollPaymentType.ADVANCE
+            ? ('advance' as const)
+            : p.type === PayrollPaymentType.REIMBURSEMENT
+              ? ('reimbursement' as const)
+              : ('settlement' as const),
+        amount: Number(p.amount).toFixed(2),
+        date: p.paidAt,
+        note: p.note,
+        payrollId: null as string | null,
+        periodFrom: null as Date | null,
+        periodTo: null as Date | null,
+        baseAmount: null as string | null,
+        variableAmount: null as string | null,
+        bonusAmount: null as string | null,
+        penaltyAmount: null as string | null,
+        rewashCount: null as string | null,
+      })),
+    ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    return {
+      workerId,
+      workerName: worker.fullName,
+      role: worker.role,
+      accrued: accrued.toFixed(2),
+      reimbursable: reimbursable.toFixed(2),
+      paid: paid.toFixed(2),
+      balance: (accrued + employeeExpenseTotal - paid).toFixed(2),
+      unreimbursedExpenses: unreimbursedExpenses.map((e) => ({
+        id: e.id,
+        amount: remainingDue(e).toFixed(2),
+        category: e.category,
+        note: e.note,
+        spentAt: e.spentAt,
+      })),
+      transactions: tx,
+    };
+  }
+
+  // ─── Sozlamalar ───────────────────────────────────────────────
+
+  async getSettings() {
+    const companyId = this.tenantService.requireCompanyId();
+    let settings = await this.settingsRepo.findOne({ where: { companyId } });
+    if (!settings) {
+      settings = this.settingsRepo.create({ companyId });
+    }
+    return settings;
+  }
+
+  async updateSettings(dto: UpdatePayrollSettingsDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    let settings = await this.settingsRepo.findOne({ where: { companyId } });
+    if (!settings) settings = this.settingsRepo.create({ companyId });
+
+    if (dto.payModel !== undefined) settings.payModel = dto.payModel;
+    const num = (v?: number) => (v != null ? v.toFixed(2) : undefined);
+    const pct = (v?: number) => (v != null ? v.toFixed(3) : undefined);
+    if (dto.washerPercent !== undefined)
+      settings.washerPercent = pct(dto.washerPercent)!;
+    if (dto.packagerPercent !== undefined)
+      settings.packagerPercent = pct(dto.packagerPercent)!;
+    if (dto.driverPickupPercent !== undefined)
+      settings.driverPickupPercent = pct(dto.driverPickupPercent)!;
+    if (dto.driverDeliveryPercent !== undefined)
+      settings.driverDeliveryPercent = pct(dto.driverDeliveryPercent)!;
+    if (dto.operatorCommissionPercent !== undefined)
+      settings.operatorCommissionPercent = pct(dto.operatorCommissionPercent)!;
+    if (dto.operatorPerOrder !== undefined)
+      settings.operatorPerOrder = num(dto.operatorPerOrder)!;
+    if (dto.operatorMinOrderAmount !== undefined)
+      settings.operatorMinOrderAmount = num(dto.operatorMinOrderAmount)!;
+    if (dto.rewashPenaltyMode !== undefined)
+      settings.rewashPenaltyMode = dto.rewashPenaltyMode;
+    if (dto.rewashPenaltyEnabled !== undefined)
+      settings.rewashPenaltyEnabled = dto.rewashPenaltyEnabled;
+    if (dto.rewashPenaltyFixed !== undefined)
+      settings.rewashPenaltyFixed = num(dto.rewashPenaltyFixed)!;
+    if (dto.rewashFreeQuota !== undefined)
+      settings.rewashFreeQuota = Math.max(0, Math.floor(dto.rewashFreeQuota));
+    if (dto.rewashRateThresholdPercent !== undefined)
+      settings.rewashRateThresholdPercent = pct(
+        dto.rewashRateThresholdPercent,
+      )!;
+    if (dto.rewashSplitInternalWasherPercent !== undefined) {
+      settings.rewashSplitInternalWasherPercent = pct(
+        Math.min(100, Math.max(0, dto.rewashSplitInternalWasherPercent)),
+      )!;
+    }
+    if (dto.rewashSplitClientWasherPercent !== undefined) {
+      settings.rewashSplitClientWasherPercent = pct(
+        Math.min(100, Math.max(0, dto.rewashSplitClientWasherPercent)),
+      )!;
+    }
+
+    return this.settingsRepo.save(settings);
+  }
+
+  // ─── Kompensatsiya rejalari ───────────────────────────────────
+
+  /** Xodim rejasi (yo'q bo'lsa kompaniya default + oklad dan virtual). */
+  async getCompensationPlan(workerId: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const worker = await this.userRepo.findOne({
+      where: { id: workerId, companyId },
+    });
+    if (!worker) throw new NotFoundException('Xodim topilmadi');
+
+    const settings = await this.getSettings();
+    let plan = await this.planRepo.findOne({ where: { companyId, workerId } });
+    if (!plan) {
+      plan = this.planRepo.create({
+        companyId,
+        workerId,
+        wageType: WageType.MONTHLY,
+        baseMonthly: worker.monthlySalary ?? '0',
+        inheritRates: true,
+        operatorMinOrderAmount: settings.operatorMinOrderAmount ?? '0',
+      });
+    }
+
+    const resolved = this.resolveRates(worker, settings, plan);
+    return {
+      ...plan,
+      workerName: worker.fullName,
+      workerRole: worker.role,
+      resolved,
+      serviceRates: await this.resolveServiceRates(worker.role, resolved),
+    };
+  }
+
+  /**
+   * Admin uchun: barcha aktiv xizmatlar va ularning ishchi tariflari.
+   * `missing` — tarif belgilanmagan xizmatlar soni (ogohlantirish uchun).
+   */
+  async getServiceRates() {
+    const companyId = this.tenantService.requireCompanyId();
+    const services = await this.serviceRepo.find({
+      where: { companyId, isActive: true },
+      order: { name: 'ASC' },
+    });
+
+    const rows = services.map((s) => ({
+      serviceId: s.id,
+      serviceName: s.name,
+      unitType: s.unitType,
+      washerRate: Number(s.washerRate) || 0,
+      packagerRate: Number(s.packagerRate) || 0,
+    }));
+
+    return {
+      rows,
+      missing: rows.filter((r) => r.washerRate <= 0 || r.packagerRate <= 0)
+        .length,
+    };
+  }
+
+  /**
+   * Ko'p xizmat tarifini bir marta saqlash (sozlamalar sahifasidagi jadval).
+   * Boshqa kompaniyaning xizmati yuborilsa rad etiladi.
+   */
+  async updateServiceRates(dto: UpdateServiceRatesDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    if (!dto.rates.length) return this.getServiceRates();
+
+    const ids = [...new Set(dto.rates.map((r) => r.serviceId))];
+    const services = await this.serviceRepo.find({
+      where: { id: In(ids), companyId },
+    });
+    if (services.length !== ids.length) {
+      throw new NotFoundException('Xizmat topilmadi');
+    }
+
+    const byId = new Map(services.map((s) => [s.id, s]));
+    for (const row of dto.rates) {
+      const service = byId.get(row.serviceId);
+      if (!service) continue;
+      service.washerRate = row.washerRate.toFixed(2);
+      service.packagerRate = row.packagerRate.toFixed(2);
+    }
+
+    await this.serviceRepo.save([...byId.values()]);
+    return this.getServiceRates();
+  }
+
+  /**
+   * Xodim uchun xizmat kesimidagi tariflar ro'yxati.
+   * Faqat yuvuvchi/qadoqlovchi va faqat birlik narxi modelida.
+   */
+  private async resolveServiceRates(role: UserRole, rates: ResolvedRates) {
+    const isProduction =
+      role === UserRole.WASHER || role === UserRole.PACKAGER;
+    if (!isProduction || rates.payModel === PayModel.PERCENT) return [];
+
+    const companyId = this.tenantService.requireCompanyId();
+    const services = await this.serviceRepo.find({
+      where: { companyId, isActive: true },
+      order: { name: 'ASC' },
+    });
+
+    return services
+      .map((s) => ({
+        serviceId: s.id,
+        serviceName: s.name,
+        unitType: s.unitType,
+        rate:
+          Number(role === UserRole.PACKAGER ? s.packagerRate : s.washerRate) ||
+          0,
+      }))
+      .filter((r) => r.rate > 0);
+  }
+
+  async updateCompensationPlan(
+    workerId: string,
+    dto: UpdateCompensationPlanDto,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const worker = await this.userRepo.findOne({
+      where: { id: workerId, companyId },
+    });
+    if (!worker) throw new NotFoundException('Xodim topilmadi');
+
+    const settings = await this.getSettings();
+    let plan = await this.planRepo.findOne({ where: { companyId, workerId } });
+    if (!plan) {
+      plan = this.planRepo.create({
+        companyId,
+        workerId,
+        wageType: WageType.MONTHLY,
+        baseMonthly: worker.monthlySalary ?? '0',
+        inheritRates: true,
+        operatorMinOrderAmount: settings.operatorMinOrderAmount ?? '0',
+      });
+    }
+
+    const num = (v?: number) => (v != null ? v.toFixed(2) : undefined);
+    const pct = (v?: number) => (v != null ? v.toFixed(3) : undefined);
+
+    if (dto.wageType !== undefined) plan.wageType = dto.wageType;
+    if (dto.baseMonthly !== undefined) plan.baseMonthly = num(dto.baseMonthly)!;
+    if (dto.dailyRate !== undefined) plan.dailyRate = num(dto.dailyRate)!;
+    if (dto.inheritRates !== undefined) plan.inheritRates = dto.inheritRates;
+    if (dto.payModel !== undefined) plan.payModel = dto.payModel;
+    if (dto.percent !== undefined) plan.percent = pct(dto.percent)!;
+    if (dto.driverPickupPercent !== undefined)
+      plan.driverPickupPercent = pct(dto.driverPickupPercent)!;
+    if (dto.driverDeliveryPercent !== undefined)
+      plan.driverDeliveryPercent = pct(dto.driverDeliveryPercent)!;
+    if (dto.operatorCommissionPercent !== undefined)
+      plan.operatorCommissionPercent = pct(dto.operatorCommissionPercent)!;
+    if (dto.operatorPerOrder !== undefined)
+      plan.operatorPerOrder = num(dto.operatorPerOrder)!;
+    if (dto.operatorMinOrderAmount !== undefined)
+      plan.operatorMinOrderAmount = num(dto.operatorMinOrderAmount)!;
+    if (dto.pendingBonus !== undefined)
+      plan.pendingBonus = num(dto.pendingBonus)!;
+
+    const saved = await this.planRepo.save(plan);
+
+    // Oklad sync — Users sahifasi ham ishlayversin.
+    if (dto.baseMonthly !== undefined) {
+      worker.monthlySalary = saved.baseMonthly;
+      await this.userRepo.save(worker);
+    }
+
+    return {
+      ...saved,
+      workerName: worker.fullName,
+      workerRole: worker.role,
+      resolved: this.resolveRates(worker, settings, saved),
+    };
+  }
+
+  private resolveRates(
+    worker: User,
+    settings: PayrollSettings,
+    plan: CompensationPlan | null,
+  ): ResolvedRates {
+    const baseMonthly = plan
+      ? Number(plan.baseMonthly) || 0
+      : Number(worker.monthlySalary) || 0;
+    const inherit = plan?.inheritRates !== false;
+    const role = worker.role;
+
+    // Birlik tariflari (m²/dona/kg) endi xizmatning o'zida — bu yerda yo'q.
+    const companyPercent =
+      role === UserRole.PACKAGER
+        ? Number(settings.packagerPercent)
+        : Number(settings.washerPercent);
+
+    return {
+      wageType: plan?.wageType ?? WageType.MONTHLY,
+      baseMonthly,
+      dailyRate: Number(plan?.dailyRate) || 0,
+      payModel: !inherit && plan?.payModel ? plan.payModel : settings.payModel,
+      percent: inherit ? companyPercent : Number(plan?.percent) || 0,
+      driverPickupPercent: inherit
+        ? Number(settings.driverPickupPercent) || 0
+        : Number(plan?.driverPickupPercent) || 0,
+      driverDeliveryPercent: inherit
+        ? Number(settings.driverDeliveryPercent) || 0
+        : Number(plan?.driverDeliveryPercent) || 0,
+      operatorCommissionPercent: inherit
+        ? Number(settings.operatorCommissionPercent) || 0
+        : Number(plan?.operatorCommissionPercent) || 0,
+      operatorPerOrder: inherit
+        ? Number(settings.operatorPerOrder) || 0
+        : Number(plan?.operatorPerOrder) || 0,
+      operatorMinOrderAmount: plan
+        ? Number(plan.operatorMinOrderAmount) || 0
+        : Number(settings.operatorMinOrderAmount) || 0,
+      pendingBonus: Number(plan?.pendingBonus) || 0,
+    };
+  }
+
+  // ─── Baza oylik (davrga proporsional) ─────────────────────────
+
+  /** Belgilangan oylikni davr kunlariga proporsional hisoblaydi (oy = 28–31 kun). */
+  private prorateBase(
+    monthlySalary: number,
+    from: Date,
+    to: Date,
+    uncoveredDays?: number,
+  ): number {
+    if (monthlySalary <= 0) return 0;
+    const days =
+      uncoveredDays !== undefined
+        ? uncoveredDays
+        : Math.max(1, Math.round((to.getTime() - from.getTime()) / DAY_MS) + 1);
+    if (days <= 0) return 0;
+    const wall = new Date(from.getTime() + BUSINESS_OFFSET_MS);
+    const daysInMonth = new Date(
+      Date.UTC(wall.getUTCFullYear(), wall.getUTCMonth() + 1, 0),
+    ).getUTCDate();
+    const ratio = Math.min(days / daysInMonth, 1);
+    return monthlySalary * ratio;
+  }
+
+  private businessDayKey(d: Date): string {
+    const wall = new Date(d.getTime() + BUSINESS_OFFSET_MS);
+    return wall.toISOString().slice(0, 10);
+  }
+
+  /**
+   * Xodim bo'yicha yopilgan payroll oraliklari (baza qayta hisoblanmasligi uchun).
+   * Yakka yopish boshqa xodimlarning ochiq kunlariga ta'sir qilmaydi.
+   */
+  private async getFinalizedPeriodsByWorker(
+    companyId: string,
+  ): Promise<Map<string, { from: Date; to: Date }[]>> {
+    const rows = await this.entryRepo
+      .createQueryBuilder('e')
+      .innerJoin('e.payroll', 'p')
+      .select('e.worker_id', 'workerId')
+      .addSelect('p.period_from', 'periodFrom')
+      .addSelect('p.period_to', 'periodTo')
+      .where('e.company_id = :companyId', { companyId })
+      .andWhere('p.status = :status', { status: PayrollStatus.FINALIZED })
+      .getRawMany<{
+        workerId: string;
+        periodFrom: Date | string;
+        periodTo: Date | string;
+      }>();
+
+    const map = new Map<string, { from: Date; to: Date }[]>();
+    for (const r of rows) {
+      const list = map.get(r.workerId) ?? [];
+      list.push({
+        from: new Date(r.periodFrom),
+        to: new Date(r.periodTo),
+      });
+      map.set(r.workerId, list);
+    }
+    return map;
+  }
+
+  private isBusinessDayCovered(
+    dayKey: string,
+    closed: { from: Date; to: Date }[],
+  ): boolean {
+    for (const c of closed) {
+      const cf = this.businessDayKey(c.from);
+      const ct = this.businessDayKey(c.to);
+      if (dayKey >= cf && dayKey <= ct) return true;
+    }
+    return false;
+  }
+
+  /** [from, to] ichida hali yopilmagan kalendar kunlari soni. */
+  private countUncoveredBusinessDays(
+    from: Date,
+    to: Date,
+    closed: { from: Date; to: Date }[],
+  ): number {
+    if (!closed.length) {
+      return Math.max(
+        1,
+        Math.round((to.getTime() - from.getTime()) / DAY_MS) + 1,
+      );
+    }
+    const startKey = this.businessDayKey(from);
+    const endKey = this.businessDayKey(to);
+    let [y, m, d] = startKey.split('-').map(Number);
+    let n = 0;
+    for (;;) {
+      const key = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      if (key > endKey) break;
+      if (!this.isBusinessDayCovered(key, closed)) n += 1;
+      const next = new Date(Date.UTC(y, m - 1, d + 1));
+      y = next.getUTCFullYear();
+      m = next.getUTCMonth() + 1;
+      d = next.getUTCDate();
+    }
+    return n;
+  }
+
+  // ─── O'zgaruvchi haq (ledger + buyurtma) ──────────────────────
+
+  /**
+   * Xizmatning o'zida belgilangan tarif (so'm/m², so'm/dona yoki so'm/kg).
+   * 0 yoki belgilanmagan bo'lsa null — chaqiruvchi umumiy tarifga qaytadi.
+   */
+  private serviceRate(item: OrderItem, role: WorkLogRole): number | null {
+    const raw =
+      role === WorkLogRole.PACKAGER
+        ? item.service.packagerRate
+        : item.service.washerRate;
+    const rate = Number(raw) || 0;
+    return rate > 0 ? rate : null;
+  }
+
+  /**
+   * Ish yakunida saqlanadigan tarif/foiz snapshoti.
+   * Keyingi narx o'zgarishi eski ishlarga ta'sir qilmasin.
+   */
+  snapshotWorkCompletionRates(
+    worker: User,
+    settings: PayrollSettings,
+    plan: CompensationPlan | null,
+    service: Pick<Service, 'washerRate' | 'packagerRate'>,
+    role: WorkLogRole,
+  ): { unitRate: string | null; percent: string | null } {
+    const rates = this.resolveRates(worker, settings, plan);
+    if (rates.payModel === PayModel.PERCENT) {
+      return {
+        unitRate: null,
+        percent: Number(rates.percent || 0).toFixed(2),
+      };
+    }
+    const raw =
+      role === WorkLogRole.PACKAGER
+        ? service.packagerRate
+        : service.washerRate;
+    return {
+      unitRate: (Number(raw) || 0).toFixed(2),
+      percent: null,
+    };
+  }
+
+  /** Operator/haydovchi foizini buyurtmada muzlatish uchun. */
+  async getResolvedRatesForWorker(
+    workerId: string,
+  ): Promise<ResolvedRates | null> {
+    const companyId = this.tenantService.requireCompanyId();
+    const worker = await this.userRepo.findOne({
+      where: { id: workerId, companyId },
+    });
+    if (!worker) return null;
+    const settings = await this.getSettings();
+    const plan = await this.planRepo.findOne({
+      where: { companyId, workerId },
+    });
+    return this.resolveRates(worker, settings, plan);
+  }
+
+  /** Olib kelish yakunida haydovchi foizini buyurtmaga yozadi (bir marta). */
+  async freezeOrderPickupPercent(order: Order): Promise<void> {
+    if (order.driverPickupPercent != null || !order.driverId) return;
+    const rates = await this.getResolvedRatesForWorker(order.driverId);
+    order.driverPickupPercent = (rates?.driverPickupPercent ?? 0).toFixed(3);
+  }
+
+  /** Yetkazish yakunida haydovchi foizini buyurtmaga yozadi (bir marta). */
+  async freezeOrderDeliveryPercent(order: Order): Promise<void> {
+    if (order.driverDeliveryPercent != null || !order.deliveryDriverId) return;
+    const rates = await this.getResolvedRatesForWorker(order.deliveryDriverId);
+    order.driverDeliveryPercent = (
+      rates?.driverDeliveryPercent ?? 0
+    ).toFixed(3);
+  }
+
+  /**
+   * Hajm va haq. Avvalo work_log dagi muzlatilgan tarif/foiz;
+   * yo'q bo'lsa (eski yozuv) — joriy sozlamalar.
+   */
+  private logMeasureAndEarn(
+    item: OrderItem,
+    rates: ResolvedRates,
+    role: WorkLogRole,
+    snapshot?: Pick<OrderItemWorkLog, 'unitRate' | 'percent'> | null,
+  ): {
+    measure: number;
+    earned: number;
+    unitRate: number | null;
+    percent: number | null;
+  } {
+    const unit = item.service.unitType;
+    const isArea =
+      unit === ServiceUnitType.SQ_METER || unit === ServiceUnitType.KG;
+    const measure = isArea
+      ? Number(item.area) || 0
+      : Math.max(1, item.quantity ?? 1);
+
+    // 1) Muzlatilgan birlik tarifi
+    if (snapshot?.unitRate != null) {
+      const unitRate = Number(snapshot.unitRate) || 0;
+      return {
+        measure,
+        earned: measure * unitRate,
+        unitRate,
+        percent: null,
+      };
+    }
+
+    // 2) Muzlatilgan foiz
+    if (snapshot?.percent != null) {
+      const percent = Number(snapshot.percent) || 0;
+      const lineTotal = computeItemLineTotal(
+        item,
+        item.service,
+        item.order?.servicePriceOverrides,
+        item.serviceId,
+      );
+      return {
+        measure,
+        earned: (lineTotal * percent) / 100,
+        unitRate: null,
+        percent,
+      };
+    }
+
+    // 3) Eski yozuvlar — joriy sozlama (fallback)
+    if (rates.payModel === PayModel.PERCENT) {
+      const lineTotal = computeItemLineTotal(
+        item,
+        item.service,
+        item.order?.servicePriceOverrides,
+        item.serviceId,
+      );
+      return {
+        measure,
+        earned: (lineTotal * rates.percent) / 100,
+        unitRate: null,
+        percent: rates.percent,
+      };
+    }
+
+    const unitRate = this.serviceRate(item, role) ?? 0;
+    return {
+      measure,
+      earned: measure * unitRate,
+      unitRate: unitRate > 0 ? unitRate : null,
+      percent: null,
+    };
+  }
+
+  private emptyPay(id: string, name: string): EmployeePay {
+    return {
+      workerId: id,
+      workerName: name,
+      role: '',
+      baseAmount: 0,
+      variableAmount: 0,
+      bonusAmount: 0,
+      penaltyAmount: 0,
+      rewashCount: 0,
+      workCount: 0,
+      totalMeasure: 0,
+      pickupCount: 0,
+      deliveryCount: 0,
+      orderCount: 0,
+      workDays: 0,
+      logIds: [],
+      penaltyLogIds: [],
+      penaltyLines: [],
+      pickupOrderIds: [],
+      deliveryOrderIds: [],
+      operatorOrderIds: [],
+      earned: 0,
+    };
+  }
+
+  /**
+   * Davrdagi barcha xodimlarning to'liq haqi: baza + o'zgaruvchi + bonus − jarima.
+   * `includePaid=false` — yopish/preview: baza [from,to]; o'zgaruvchi/jarima esa
+   *   **to gacha barcha ochiq** (yopishdan keyin qolgan eski sanalar ham).
+   * `true` — hisobot: faqat [from,to] oralig‘idagi hammasi.
+   * `workerIds` — faqat shu xodimlar (yakka yopish).
+   */
+  private async computeEmployeePay(
+    from: Date,
+    to: Date,
+    includePaid = false,
+    workerIds?: string[],
+  ): Promise<EmployeePay[]> {
+    const companyId = this.tenantService.requireCompanyId();
+    const settings = await this.getSettings();
+    const workerFilter =
+      workerIds?.length ? new Set(workerIds) : null;
+    let users = await this.userRepo.find({ where: { companyId } });
+    if (workerFilter) {
+      users = users.filter((u) => workerFilter.has(u.id));
+    }
+    // Ish yozuvi / haydovchi uchun to'liq xarita kerak (filter qilinganda ham).
+    const allUsers = workerFilter
+      ? await this.userRepo.find({ where: { companyId } })
+      : users;
+    const userById = new Map(allUsers.map((u) => [u.id, u]));
+    const plans = await this.planRepo.find({ where: { companyId } });
+    const planByWorker = new Map(plans.map((p) => [p.workerId, p]));
+
+    const closedByWorker = includePaid
+      ? new Map<string, { from: Date; to: Date }[]>()
+      : await this.getFinalizedPeriodsByWorker(companyId);
+
+    const ratesByWorker = new Map<string, ResolvedRates>();
+    const resolveFor = (u: User) => {
+      let r = ratesByWorker.get(u.id);
+      if (!r) {
+        r = this.resolveRates(u, settings, planByWorker.get(u.id) ?? null);
+        ratesByWorker.set(u.id, r);
+      }
+      return r;
+    };
+
+    const byWorker = new Map<string, EmployeePay>();
+    const workDaysByWorker = new Map<string, Set<string>>();
+    const ensure = (id: string, name: string) => {
+      if (workerFilter && !workerFilter.has(id)) {
+        return this.emptyPay(id, name);
+      }
+      let e = byWorker.get(id);
+      if (!e) {
+        e = this.emptyPay(id, name);
+        byWorker.set(id, e);
+      }
+      return e;
+    };
+    const markDay = (workerId: string, at: Date | null | undefined) => {
+      if (!at) return;
+      if (workerFilter && !workerFilter.has(workerId)) return;
+      const key = this.businessDayKey(at);
+      const closed = closedByWorker.get(workerId) ?? [];
+      if (!includePaid && this.isBusinessDayCovered(key, closed)) {
+        return;
+      }
+      let set = workDaysByWorker.get(workerId);
+      if (!set) {
+        set = new Set();
+        workDaysByWorker.set(workerId, set);
+      }
+      set.add(key);
+    };
+
+    // 1) Yuvuvchi/qadoqlovchi — ish jurnalidan (COUNTED).
+    // Yopishda: to gacha barcha ochiq (yopilgan oralik ichida qolib ketganlar ham).
+    const logs = await this.workLogRepo.find({
+      where: {
+        companyId,
+        status: WorkLogStatus.COUNTED,
+        ...(includePaid
+          ? { completedAt: Between(from, to) }
+          : { paidAt: IsNull(), completedAt: LessThanOrEqual(to) }),
+      },
+      relations: ['worker'],
+    });
+    if (logs.length) {
+      const itemIds = [...new Set(logs.map((l) => l.orderItemId))];
+      const items = await this.itemRepo.find({
+        where: { id: In(itemIds), companyId },
+        relations: ['service', 'order'],
+      });
+      const itemById = new Map(items.map((i) => [i.id, i]));
+      for (const log of logs) {
+        const item = itemById.get(log.orderItemId);
+        if (!item?.service) continue;
+        const worker = userById.get(log.workerId) ?? log.worker;
+        if (!worker) continue;
+        const rates = resolveFor(worker);
+        const share = Number(log.share) || 0;
+        const { measure, earned } = this.logMeasureAndEarn(
+          item,
+          rates,
+          log.role,
+          log,
+        );
+        const e = ensure(log.workerId, worker.fullName);
+        e.variableAmount += earned * share;
+        e.workCount += share;
+        e.totalMeasure += measure * share;
+        e.logIds.push(log.id);
+        markDay(log.workerId, log.completedAt);
+      }
+    }
+
+    // 1b) Qayta yuvish jarimasi — kompaniya mode (xodim rejasidan emas).
+    await this.applyRewashPenalties(
+      from,
+      to,
+      includePaid,
+      settings,
+      ensure,
+      userById,
+      byWorker,
+    );
+
+    // 2) Haydovchi — safar foizi.
+    await this.addDriverVariable(
+      from,
+      to,
+      includePaid,
+      ensure,
+      markDay,
+      resolveFor,
+      userById,
+    );
+
+    // 3) Operator — komissiya / bonus (minimal summa sharti bilan).
+    await this.addOperatorVariable(
+      from,
+      to,
+      includePaid,
+      ensure,
+      markDay,
+      resolveFor,
+      userById,
+    );
+
+    // 4) Baza (oylik yoki kunlik) + bonus.
+    for (const u of users) {
+      // Yakka yopishda faolsiz xodim ham (ketgan ishchi) hisoblanadi.
+      const forceInclude = !!workerFilter?.has(u.id);
+      if (!u.isActive && !forceInclude) continue;
+      const rates = resolveFor(u);
+      const e = ensure(u.id, u.fullName);
+      e.role = u.role;
+
+      const closed = closedByWorker.get(u.id) ?? [];
+      const uncoveredBaseDays = includePaid
+        ? undefined
+        : this.countUncoveredBusinessDays(from, to, closed);
+
+      if (rates.wageType === WageType.DAILY && rates.dailyRate > 0) {
+        const days = workDaysByWorker.get(u.id)?.size ?? 0;
+        e.workDays = days;
+        e.baseAmount += rates.dailyRate * days;
+      } else if (rates.baseMonthly > 0) {
+        e.baseAmount += this.prorateBase(
+          rates.baseMonthly,
+          from,
+          to,
+          uncoveredBaseDays,
+        );
+      }
+
+      if (rates.pendingBonus > 0) {
+        e.bonusAmount += rates.pendingBonus;
+      }
+    }
+
+    for (const e of byWorker.values()) {
+      const u = userById.get(e.workerId);
+      if (u) {
+        e.role = u.role;
+        if (!e.workerName) e.workerName = u.fullName;
+      }
+      if (!e.workDays) e.workDays = workDaysByWorker.get(e.workerId)?.size ?? 0;
+      // Har bir komponentni tiyinga yaxlitlaymiz — shunda saqlangan qatorlar
+      // yig'indisi jami bilan aniq mos keladi (Σ round = round Σ), suzuvchi
+      // nuqta drifti bo'lmaydi.
+      e.baseAmount = roundMoney(e.baseAmount);
+      e.variableAmount = roundMoney(e.variableAmount);
+      e.bonusAmount = roundMoney(e.bonusAmount);
+      e.penaltyAmount = roundMoney(e.penaltyAmount);
+      e.earned = Math.max(
+        0,
+        roundMoney(
+          e.baseAmount + e.variableAmount + e.bonusAmount - e.penaltyAmount,
+        ),
+      );
+    }
+
+    return [...byWorker.values()]
+      .filter(
+        (e) =>
+          e.earned > 0 ||
+          e.baseAmount > 0 ||
+          e.variableAmount > 0 ||
+          e.bonusAmount > 0 ||
+          e.penaltyAmount > 0,
+      )
+      .sort((a, b) => b.earned - a.earned);
+  }
+
+  /**
+   * Kompaniya qayta yuvish jarimasi (faqat yuvuvchi/qadoqlovchi):
+   * - Ochiq (penaltyPayrollId null) — joriy sozlama; yopishda to gacha barcha ochiq;
+   * - Yopilgan (includePaid) — oylik entry.penaltyAmount (qotgan summa).
+   */
+  private async applyRewashPenalties(
+    from: Date,
+    to: Date,
+    includePaid: boolean,
+    settings: PayrollSettings,
+    ensure: (id: string, name: string) => EmployeePay,
+    userById: Map<string, User>,
+    byWorker: Map<string, EmployeePay>,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const amount = Number(settings.rewashPenaltyFixed) || 0;
+    const mode = settings.rewashPenaltyMode ?? RewashPenaltyMode.PER_RETURN;
+    const freeQuota = Math.max(0, Number(settings.rewashFreeQuota) || 0);
+    const thresholdPct = Number(settings.rewashRateThresholdPercent) || 0;
+
+    const allReturned = await this.workLogRepo.find({
+      where: {
+        companyId,
+        status: WorkLogStatus.RETURNED,
+        role: In([WorkLogRole.WASHER, WorkLogRole.PACKAGER]),
+        ...(includePaid
+          ? { returnedAt: Between(from, to) }
+          : {
+              returnedAt: LessThanOrEqual(to),
+              penaltyPayrollId: IsNull(),
+            }),
+      },
+      relations: ['worker', 'returnedBy'],
+      order: { returnedAt: 'ASC' },
+    });
+    if (!allReturned.length) return;
+
+    const openReturned = includePaid
+      ? allReturned.filter((l) => !l.penaltyPayrollId)
+      : allReturned;
+    const closedReturned = includePaid
+      ? allReturned.filter((l) => !!l.penaltyPayrollId)
+      : [];
+
+    if (closedReturned.length) {
+      await this.applyClosedRewashPenalties(
+        closedReturned,
+        settings,
+        ensure,
+        byWorker,
+      );
+    }
+
+    if (
+      !settings.rewashPenaltyEnabled ||
+      amount <= 0 ||
+      !openReturned.length
+    ) {
+      this.sortPenaltyLines(byWorker);
+      return;
+    }
+
+    /** workLogId → jarima summasi */
+    const chargeByLogId = new Map<string, number>();
+    const rateByWorker = new Map<string, number>();
+
+    if (mode === RewashPenaltyMode.FLAT_IF_ANY) {
+      /** Kamida N ta — faqat ochiq hodisalar bo‘yicha. */
+      const minCount = Math.max(1, Math.floor(Number(freeQuota) || 1));
+
+      const eventKeysByWorker = new Map<string, Set<string>>();
+      for (const log of openReturned) {
+        const at = log.returnedAt ?? log.completedAt;
+        const key = `${log.orderItemId}|${at.toISOString()}`;
+        const set = eventKeysByWorker.get(log.workerId) ?? new Set();
+        set.add(key);
+        eventKeysByWorker.set(log.workerId, set);
+      }
+
+      const openByWorker = new Map<string, OrderItemWorkLog[]>();
+      for (const log of openReturned) {
+        const list = openByWorker.get(log.workerId) ?? [];
+        list.push(log);
+        openByWorker.set(log.workerId, list);
+      }
+
+      for (const [workerId, openLogs] of openByWorker) {
+        const eventCount = eventKeysByWorker.get(workerId)?.size ?? 0;
+        if (eventCount < minCount) continue;
+
+        const worker = userById.get(workerId) ?? openLogs[0]?.worker;
+        if (!worker) continue;
+        const role = openLogs[0].role;
+        const hasClient = openLogs.some((l) =>
+          this.isClientRewashReturn(l.returnedByRole),
+        );
+        const split = this.resolveRewashSplit(settings, hasClient);
+        const rolePct =
+          role === WorkLogRole.WASHER ? split.washerPct : split.packagerPct;
+        const lineAmount =
+          Math.round(((amount * rolePct) / 100) * 100) / 100;
+
+        const e = ensure(workerId, worker.fullName);
+        e.penaltyAmount += lineAmount;
+        e.rewashCount += openLogs.reduce(
+          (s, l) => s + (Number(l.share) || 0),
+          0,
+        );
+        e.penaltyLogIds.push(...openLogs.map((l) => l.id));
+        openLogs.forEach((l, i) => {
+          chargeByLogId.set(l.id, i === 0 ? lineAmount : 0);
+        });
+      }
+    } else {
+      /**
+       * Ochiq jarima faqat ochiq hodisalar bo‘yicha — yopilganlar
+       * free_quota / rate_threshold limini «yeb» qo‘ymasligi kerak.
+       */
+      type RewashEvent = {
+        key: string;
+        returnedAt: Date;
+        openLogs: OrderItemWorkLog[];
+      };
+
+      const eventsByKey = new Map<string, RewashEvent>();
+      for (const log of openReturned) {
+        const at = log.returnedAt ?? log.completedAt;
+        const key = `${log.orderItemId}|${at.toISOString()}`;
+        let ev = eventsByKey.get(key);
+        if (!ev) {
+          ev = { key, returnedAt: at, openLogs: [] };
+          eventsByKey.set(key, ev);
+        }
+        ev.openLogs.push(log);
+      }
+
+      const events = [...eventsByKey.values()].sort(
+        (a, b) => a.returnedAt.getTime() - b.returnedAt.getTime(),
+      );
+
+      const freeKeys = new Set<string>();
+      if (mode === RewashPenaltyMode.FREE_QUOTA && freeQuota > 0) {
+        for (const ev of events.slice(0, freeQuota)) {
+          freeKeys.add(ev.key);
+        }
+      }
+
+      const allowedShareByWorker = new Map<string, number>();
+      if (mode === RewashPenaltyMode.RATE_THRESHOLD) {
+        const counted = await this.workLogRepo.find({
+          where: {
+            companyId,
+            status: WorkLogStatus.COUNTED,
+            role: In([WorkLogRole.WASHER, WorkLogRole.PACKAGER]),
+            ...(includePaid
+              ? { completedAt: Between(from, to) }
+              : {
+                  completedAt: LessThanOrEqual(to),
+                  payrollId: IsNull(),
+                }),
+          },
+          select: ['workerId', 'share'],
+        });
+        const countedShare = new Map<string, number>();
+        for (const log of counted) {
+          countedShare.set(
+            log.workerId,
+            (countedShare.get(log.workerId) ?? 0) + (Number(log.share) || 0),
+          );
+        }
+        const returnedShare = new Map<string, number>();
+        for (const log of openReturned) {
+          returnedShare.set(
+            log.workerId,
+            (returnedShare.get(log.workerId) ?? 0) + (Number(log.share) || 0),
+          );
+        }
+        const workerIds = new Set([
+          ...countedShare.keys(),
+          ...returnedShare.keys(),
+        ]);
+        for (const id of workerIds) {
+          const r = returnedShare.get(id) ?? 0;
+          const c = countedShare.get(id) ?? 0;
+          const denom = c + r;
+          rateByWorker.set(id, denom > 0 ? (r / denom) * 100 : 0);
+          // rate = r/(c+r) ≤ T%  ⇒  r ≤ c·T/(100−T) — shu chegaragacha bepul
+          const allowed =
+            thresholdPct >= 100
+              ? Number.POSITIVE_INFINITY
+              : thresholdPct <= 0
+                ? 0
+                : (c * thresholdPct) / (100 - thresholdPct);
+          allowedShareByWorker.set(id, allowed);
+        }
+
+        const cumShare = new Map<string, number>();
+        for (const ev of events) {
+          const stillWithin = ev.openLogs.every((l) => {
+            const allowed = allowedShareByWorker.get(l.workerId) ?? 0;
+            const cum = cumShare.get(l.workerId) ?? 0;
+            return cum < allowed;
+          });
+          if (stillWithin) freeKeys.add(ev.key);
+          for (const l of ev.openLogs) {
+            cumShare.set(
+              l.workerId,
+              (cumShare.get(l.workerId) ?? 0) + (Number(l.share) || 0),
+            );
+          }
+        }
+      }
+
+      for (const ev of events) {
+        if (freeKeys.has(ev.key)) continue;
+
+        const returnedByRole = ev.openLogs[0]?.returnedByRole ?? null;
+        const isClient = this.isClientRewashReturn(returnedByRole);
+        const split = this.resolveRewashSplit(settings, isClient);
+
+        this.distributeRewashEventAmount(
+          ev.openLogs,
+          amount,
+          split,
+          chargeByLogId,
+        );
+      }
+
+      // Xodim agregatlari.
+      for (const log of openReturned) {
+        const lineAmount = chargeByLogId.get(log.id);
+        if (lineAmount == null) continue;
+        const worker = userById.get(log.workerId) ?? log.worker;
+        if (!worker) continue;
+        const e = ensure(log.workerId, worker.fullName);
+        e.penaltyAmount += lineAmount;
+        e.rewashCount += Number(log.share) || 0;
+        e.penaltyLogIds.push(log.id);
+      }
+    }
+
+    if (!chargeByLogId.size) return;
+
+    const chargedLogs = openReturned.filter((l) => chargeByLogId.has(l.id));
+    const itemIds = [...new Set(chargedLogs.map((l) => l.orderItemId))];
+    const items = itemIds.length
+      ? await this.itemRepo.find({
+          where: { id: In(itemIds), companyId },
+          relations: ['service', 'order'],
+        })
+      : [];
+    const itemById = new Map(items.map((i) => [i.id, i]));
+
+    for (const log of chargedLogs) {
+      const e = byWorker.get(log.workerId);
+      if (!e) continue;
+      const item = itemById.get(log.orderItemId);
+      e.penaltyLines.push({
+        workLogId: log.id,
+        orderId: log.orderId,
+        orderNumber: item?.order?.orderNumber ?? 0,
+        serviceName: item?.service?.name ?? '—',
+        reason: log.rewashReason,
+        category: log.rewashCategory,
+        extraCategories: log.rewashExtraCategories ?? [],
+        returnedAt: (log.returnedAt ?? log.completedAt).toISOString(),
+        share: Number(log.share) || 0,
+        amount: chargeByLogId.get(log.id) ?? 0,
+        ruleMode: mode,
+        ruleFixedAmount: amount,
+        workerRewashRate: rateByWorker.has(log.workerId)
+          ? Math.round((rateByWorker.get(log.workerId) ?? 0) * 10) / 10
+          : null,
+        ruleThresholdPercent:
+          mode === RewashPenaltyMode.RATE_THRESHOLD ? thresholdPct : null,
+        ruleFreeQuota:
+          mode === RewashPenaltyMode.FREE_QUOTA
+            ? freeQuota
+            : mode === RewashPenaltyMode.FLAT_IF_ANY
+              ? Math.max(1, Math.floor(Number(freeQuota) || 1))
+              : null,
+        returnedByRole: log.returnedByRole ?? null,
+        returnedByName: log.returnedBy?.fullName ?? null,
+          returnSource: log.returnedByRole
+            ? this.isClientRewashReturn(log.returnedByRole)
+              ? 'client'
+              : 'shop'
+            : 'client',
+          locked: false,
+          payrollId: null,
+          periodFrom: null,
+          periodTo: null,
+        });
+      }
+
+    this.sortPenaltyLines(byWorker);
+  }
+
+  /** Yopilgan oylikdagi jarima — entry.penaltyAmount (joriy sozlama emas). */
+  private async applyClosedRewashPenalties(
+    closedLogs: OrderItemWorkLog[],
+    fallbackSettings: PayrollSettings,
+    ensure: (id: string, name: string) => EmployeePay,
+    byWorker: Map<string, EmployeePay>,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const payrollIds = [
+      ...new Set(
+        closedLogs
+          .map((l) => l.penaltyPayrollId)
+          .filter((id): id is string => !!id),
+      ),
+    ];
+    if (!payrollIds.length) return;
+
+    const [payrolls, entries] = await Promise.all([
+      this.payrollRepo.find({ where: { id: In(payrollIds), companyId } }),
+      this.entryRepo.find({
+        where: { payrollId: In(payrollIds), companyId },
+      }),
+    ]);
+    const payrollById = new Map(payrolls.map((p) => [p.id, p]));
+    const entryByKey = new Map(
+      entries.map((e) => [`${e.payrollId}:${e.workerId}`, e]),
+    );
+
+    const itemIds = [...new Set(closedLogs.map((l) => l.orderItemId))];
+    const items = itemIds.length
+      ? await this.itemRepo.find({
+          where: { id: In(itemIds), companyId },
+          relations: ['service', 'order'],
+        })
+      : [];
+    const itemById = new Map(items.map((i) => [i.id, i]));
+
+    type Group = {
+      payrollId: string;
+      workerId: string;
+      logs: OrderItemWorkLog[];
+    };
+    const groups = new Map<string, Group>();
+    for (const log of closedLogs) {
+      const pid = log.penaltyPayrollId!;
+      const key = `${pid}:${log.workerId}`;
+      let g = groups.get(key);
+      if (!g) {
+        g = { payrollId: pid, workerId: log.workerId, logs: [] };
+        groups.set(key, g);
+      }
+      g.logs.push(log);
+    }
+
+    for (const g of groups.values()) {
+      const entry = entryByKey.get(`${g.payrollId}:${g.workerId}`);
+      const totalPenalty = Number(entry?.penaltyAmount) || 0;
+      const payroll = payrollById.get(g.payrollId);
+      const worker = g.logs[0]?.worker;
+      if (!worker) continue;
+
+      const e = ensure(g.workerId, worker.fullName);
+      const totalShare = g.logs.reduce(
+        (s, l) => s + (Number(l.share) || 0),
+        0,
+      );
+
+      const ruleMode = (payroll?.rewashPenaltyMode ??
+        fallbackSettings.rewashPenaltyMode ??
+        RewashPenaltyMode.PER_RETURN) as RewashPenaltyMode;
+      const ruleFixed = Number(
+        payroll?.rewashPenaltyFixed ?? fallbackSettings.rewashPenaltyFixed,
+      ) || 0;
+      const ruleFree =
+        payroll?.rewashFreeQuota != null
+          ? payroll.rewashFreeQuota
+          : Number(fallbackSettings.rewashFreeQuota) || 0;
+      const ruleThr = Number(
+        payroll?.rewashRateThresholdPercent ??
+          fallbackSettings.rewashRateThresholdPercent,
+      ) || 0;
+
+      let remaining = totalPenalty;
+      for (let i = 0; i < g.logs.length; i++) {
+        const log = g.logs[i];
+        const share = Number(log.share) || 0;
+        const isLast = i === g.logs.length - 1;
+        let lineAmount = 0;
+        if (totalPenalty > 0 && totalShare > 0) {
+          if (isLast) {
+            lineAmount = Math.round(remaining * 100) / 100;
+          } else {
+            lineAmount =
+              Math.round(((totalPenalty * share) / totalShare) * 100) / 100;
+            remaining -= lineAmount;
+          }
+        }
+
+        e.penaltyAmount += lineAmount;
+        e.rewashCount += share;
+
+        const item = itemById.get(log.orderItemId);
+        e.penaltyLines.push({
+          workLogId: log.id,
+          orderId: log.orderId,
+          orderNumber: item?.order?.orderNumber ?? 0,
+          serviceName: item?.service?.name ?? '—',
+          reason: log.rewashReason,
+          category: log.rewashCategory,
+          extraCategories: log.rewashExtraCategories ?? [],
+          returnedAt: (log.returnedAt ?? log.completedAt).toISOString(),
+          share,
+          amount: lineAmount,
+          ruleMode,
+          ruleFixedAmount: ruleFixed,
+          workerRewashRate: null,
+          ruleThresholdPercent:
+            ruleMode === RewashPenaltyMode.RATE_THRESHOLD ? ruleThr : null,
+          ruleFreeQuota:
+            ruleMode === RewashPenaltyMode.FREE_QUOTA
+              ? ruleFree
+              : ruleMode === RewashPenaltyMode.FLAT_IF_ANY
+                ? Math.max(1, Math.floor(Number(ruleFree) || 1))
+                : null,
+          returnedByRole: log.returnedByRole ?? null,
+          returnedByName: log.returnedBy?.fullName ?? null,
+          returnSource: log.returnedByRole
+            ? this.isClientRewashReturn(log.returnedByRole)
+              ? 'client'
+              : 'shop'
+            : 'client',
+          locked: true,
+          payrollId: g.payrollId,
+          periodFrom: payroll?.periodFrom
+            ? new Date(payroll.periodFrom).toISOString()
+            : null,
+          periodTo: payroll?.periodTo
+            ? new Date(payroll.periodTo).toISOString()
+            : null,
+        });
+      }
+    }
+  }
+
+  private sortPenaltyLines(byWorker: Map<string, EmployeePay>) {
+    for (const e of byWorker.values()) {
+      e.penaltyLines.sort(
+        (a, b) =>
+          new Date(a.returnedAt).getTime() - new Date(b.returnedAt).getTime(),
+      );
+    }
+  }
+
+  /** Sex ichida (yuvuvchi/qadoqlovchi) topilgan — ichki; aks holda mijozdan. */
+  private isClientRewashReturn(returnedByRole: string | null): boolean {
+    if (!returnedByRole) return true;
+    return (
+      returnedByRole !== UserRole.WASHER &&
+      returnedByRole !== UserRole.PACKAGER
+    );
+  }
+
+  private resolveRewashSplit(
+    settings: PayrollSettings,
+    isClient: boolean,
+  ): { washerPct: number; packagerPct: number } {
+    const raw = isClient
+      ? Number(settings.rewashSplitClientWasherPercent)
+      : Number(settings.rewashSplitInternalWasherPercent);
+    const washerPct = Math.min(
+      100,
+      Math.max(0, Number.isFinite(raw) ? raw : isClient ? 60 : 100),
+    );
+    return { washerPct, packagerPct: 100 - washerPct };
+  }
+
+  /**
+   * Bitta qayta yuvish hodisasi summasini yuvuvchi/qadoqlovchi o'rtasida
+   * split qilib, har rol ichida share bo'yicha taqsimlaydi.
+   * Rol bo'sh bo'lsa — ulush ikkinchi rolga o'tadi (jami saqlanadi).
+   */
+  private distributeRewashEventAmount(
+    openLogs: OrderItemWorkLog[],
+    baseAmount: number,
+    split: { washerPct: number; packagerPct: number },
+    chargeByLogId: Map<string, number>,
+  ) {
+    const washers = openLogs.filter((l) => l.role === WorkLogRole.WASHER);
+    const packagers = openLogs.filter((l) => l.role === WorkLogRole.PACKAGER);
+
+    let washerPool = (baseAmount * split.washerPct) / 100;
+    let packagerPool = (baseAmount * split.packagerPct) / 100;
+
+    if (!washers.length && packagers.length) {
+      packagerPool = baseAmount;
+      washerPool = 0;
+    } else if (!packagers.length && washers.length) {
+      washerPool = baseAmount;
+      packagerPool = 0;
+    }
+
+    this.allocatePoolByShare(washers, washerPool, chargeByLogId);
+    this.allocatePoolByShare(packagers, packagerPool, chargeByLogId);
+  }
+
+  private allocatePoolByShare(
+    logs: OrderItemWorkLog[],
+    pool: number,
+    chargeByLogId: Map<string, number>,
+  ) {
+    if (!logs.length || pool <= 0) {
+      for (const l of logs) chargeByLogId.set(l.id, 0);
+      return;
+    }
+    const totalShare = logs.reduce((s, l) => s + (Number(l.share) || 0), 0);
+    if (totalShare <= 0) {
+      const each = Math.round((pool / logs.length) * 100) / 100;
+      let remaining = pool;
+      logs.forEach((l, i) => {
+        const amt =
+          i === logs.length - 1
+            ? Math.round(remaining * 100) / 100
+            : each;
+        chargeByLogId.set(l.id, amt);
+        remaining -= amt;
+      });
+      return;
+    }
+    let remaining = pool;
+    logs.forEach((l, i) => {
+      const share = Number(l.share) || 0;
+      let amt: number;
+      if (i === logs.length - 1) {
+        amt = Math.round(remaining * 100) / 100;
+      } else {
+        amt = Math.round(((pool * share) / totalShare) * 100) / 100;
+        remaining -= amt;
+      }
+      chargeByLogId.set(l.id, amt);
+    });
+  }
+
+  private mapPenaltyLines(lines: PenaltyLine[]) {
+    return lines.map((l) => ({
+      workLogId: l.workLogId,
+      orderId: l.orderId,
+      orderNumber: l.orderNumber,
+      serviceName: l.serviceName,
+      reason: l.reason,
+      category: l.category,
+      extraCategories: l.extraCategories ?? [],
+      returnedAt: l.returnedAt,
+      share: l.share.toFixed(4),
+      amount: l.amount.toFixed(2),
+      ruleMode: l.ruleMode,
+      ruleFixedAmount: l.ruleFixedAmount.toFixed(2),
+      workerRewashRate:
+        l.workerRewashRate != null ? l.workerRewashRate : null,
+      ruleThresholdPercent:
+        l.ruleThresholdPercent != null ? l.ruleThresholdPercent : null,
+      ruleFreeQuota: l.ruleFreeQuota != null ? l.ruleFreeQuota : null,
+      returnedByRole: l.returnedByRole,
+      returnedByName: l.returnedByName,
+      returnSource: l.returnSource,
+      locked: l.locked,
+      payrollId: l.payrollId,
+      periodFrom: l.periodFrom,
+      periodTo: l.periodTo,
+    }));
+  }
+
+  /** Yopilgan oylik uchun jarima manbasi (penaltyPayrollId + entry summa). */
+  private async loadPayrollPenaltyLines(
+    payrollId: string,
+    entries: { workerId: string; penaltyAmount: string | number }[],
+    snapshot: {
+      rewashPenaltyMode: string | null;
+      rewashPenaltyFixed: string | null;
+      rewashFreeQuota: number | null;
+      rewashRateThresholdPercent: string | null;
+    },
+    fallback: PayrollSettings,
+    period?: { from: Date | string | null; to: Date | string | null },
+  ): Promise<(PenaltyLine & { workerId: string; workerName: string })[]> {
+    const companyId = this.tenantService.requireCompanyId();
+    const mode = (snapshot.rewashPenaltyMode ??
+      fallback.rewashPenaltyMode ??
+      RewashPenaltyMode.PER_RETURN) as RewashPenaltyMode;
+    const amount =
+      Number(
+        snapshot.rewashPenaltyFixed ?? fallback.rewashPenaltyFixed,
+      ) || 0;
+    const freeQuota =
+      snapshot.rewashFreeQuota != null
+        ? snapshot.rewashFreeQuota
+        : Math.max(0, Number(fallback.rewashFreeQuota) || 0);
+    const thresholdPct =
+      Number(
+        snapshot.rewashRateThresholdPercent ??
+          fallback.rewashRateThresholdPercent,
+      ) || 0;
+    const periodFrom = period?.from
+      ? new Date(period.from).toISOString()
+      : null;
+    const periodTo = period?.to ? new Date(period.to).toISOString() : null;
+
+    const logs = await this.workLogRepo.find({
+      where: {
+        companyId,
+        penaltyPayrollId: payrollId,
+        status: WorkLogStatus.RETURNED,
+      },
+      relations: ['worker', 'returnedBy'],
+      order: { returnedAt: 'ASC' },
+    });
+    if (!logs.length) return [];
+
+    const itemIds = [...new Set(logs.map((l) => l.orderItemId))];
+    const items = await this.itemRepo.find({
+      where: { id: In(itemIds), companyId },
+      relations: ['service', 'order'],
+    });
+    const itemById = new Map(items.map((i) => [i.id, i]));
+
+    const penaltyByWorker = new Map(
+      entries.map((e) => [e.workerId, Number(e.penaltyAmount) || 0]),
+    );
+    const shareByWorker = new Map<string, number>();
+    for (const log of logs) {
+      shareByWorker.set(
+        log.workerId,
+        (shareByWorker.get(log.workerId) ?? 0) + (Number(log.share) || 0),
+      );
+    }
+
+    // Snapshot summasini ulushga proporsional taqsimlash (sozlama o‘zgargan bo‘lsa ham).
+    const result: (PenaltyLine & { workerId: string; workerName: string })[] =
+      [];
+    const remainingByWorker = new Map(penaltyByWorker);
+
+    for (let i = 0; i < logs.length; i++) {
+      const log = logs[i];
+      const item = itemById.get(log.orderItemId);
+      const share = Number(log.share) || 0;
+      const totalShare = shareByWorker.get(log.workerId) ?? 0;
+      const totalPenalty = penaltyByWorker.get(log.workerId) ?? 0;
+      const remaining = remainingByWorker.get(log.workerId) ?? 0;
+      const isLastForWorker =
+        logs.slice(i + 1).findIndex((l) => l.workerId === log.workerId) === -1;
+
+      let lineAmount = 0;
+      if (totalPenalty > 0 && totalShare > 0) {
+        if (isLastForWorker) {
+          lineAmount = remaining;
+        } else {
+          lineAmount =
+            Math.round(((totalPenalty * share) / totalShare) * 100) / 100;
+          remainingByWorker.set(log.workerId, remaining - lineAmount);
+        }
+      }
+
+      result.push({
+        workLogId: log.id,
+        orderId: log.orderId,
+        orderNumber: item?.order?.orderNumber ?? 0,
+        serviceName: item?.service?.name ?? '—',
+        reason: log.rewashReason,
+        category: log.rewashCategory,
+        extraCategories: log.rewashExtraCategories ?? [],
+        returnedAt: (log.returnedAt ?? log.completedAt).toISOString(),
+        share,
+        amount: lineAmount,
+        ruleMode: mode,
+        ruleFixedAmount: amount,
+        workerRewashRate: null,
+        ruleThresholdPercent:
+          mode === RewashPenaltyMode.RATE_THRESHOLD ? thresholdPct : null,
+        ruleFreeQuota:
+          mode === RewashPenaltyMode.FREE_QUOTA
+            ? freeQuota
+            : mode === RewashPenaltyMode.FLAT_IF_ANY
+              ? Math.max(1, Math.floor(Number(freeQuota) || 1))
+              : null,
+        returnedByRole: log.returnedByRole ?? null,
+        returnedByName: log.returnedBy?.fullName ?? null,
+        returnSource: log.returnedByRole
+          ? this.isClientRewashReturn(log.returnedByRole)
+            ? 'client'
+            : 'shop'
+          : 'client',
+        locked: true,
+        payrollId,
+        periodFrom,
+        periodTo,
+        workerId: log.workerId,
+        workerName: log.worker?.fullName ?? '',
+      });
+    }
+
+    return result;
+  }
+
+  private async addDriverVariable(
+    from: Date,
+    to: Date,
+    includePaid: boolean,
+    ensure: (id: string, name: string) => EmployeePay,
+    markDay: (workerId: string, at: Date | null | undefined) => void,
+    resolveFor: (u: User) => ResolvedRates,
+    userById: Map<string, User>,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+
+    const pickups = await this.orderRepo.find({
+      where: {
+        companyId,
+        ...(includePaid
+          ? { pickedUpAt: Between(from, to) }
+          : {
+              pickedUpAt: LessThanOrEqual(to),
+              pickupPayrollId: IsNull(),
+            }),
+      },
+      relations: ['driver'],
+    });
+    for (const o of pickups) {
+      if (!o.driverId) continue;
+      const worker = userById.get(o.driverId) ?? o.driver;
+      if (!worker) continue;
+      const pct =
+        o.driverPickupPercent != null
+          ? Number(o.driverPickupPercent)
+          : resolveFor(worker).driverPickupPercent;
+      if (pct <= 0) continue;
+      const e = ensure(o.driverId, worker.fullName);
+      e.variableAmount += ((Number(o.totalAmount) || 0) * pct) / 100;
+      e.pickupCount += 1;
+      e.pickupOrderIds.push(o.id);
+      markDay(o.driverId, o.pickedUpAt);
+    }
+
+    const deliveries = await this.orderRepo.find({
+      where: {
+        companyId,
+        ...(includePaid
+          ? { deliveredAt: Between(from, to) }
+          : {
+              deliveredAt: LessThanOrEqual(to),
+              deliveryPayrollId: IsNull(),
+            }),
+      },
+      relations: ['deliveryDriver'],
+    });
+    for (const o of deliveries) {
+      if (!o.deliveryDriverId) continue;
+      const worker = userById.get(o.deliveryDriverId) ?? o.deliveryDriver;
+      if (!worker) continue;
+      const pct =
+        o.driverDeliveryPercent != null
+          ? Number(o.driverDeliveryPercent)
+          : resolveFor(worker).driverDeliveryPercent;
+      if (pct <= 0) continue;
+      const e = ensure(o.deliveryDriverId, worker.fullName);
+      e.variableAmount += ((Number(o.totalAmount) || 0) * pct) / 100;
+      e.deliveryCount += 1;
+      e.deliveryOrderIds.push(o.id);
+      markDay(o.deliveryDriverId, o.deliveredAt);
+    }
+  }
+
+  private async addOperatorVariable(
+    from: Date,
+    to: Date,
+    includePaid: boolean,
+    ensure: (id: string, name: string) => EmployeePay,
+    markDay: (workerId: string, at: Date | null | undefined) => void,
+    resolveFor: (u: User) => ResolvedRates,
+    userById: Map<string, User>,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+
+    const orders = await this.orderRepo.find({
+      where: {
+        companyId,
+        operatorId: Not(IsNull()),
+        status: Not(OrderLifecycleStatus.CANCELLED),
+        ...(includePaid
+          ? { createdAt: Between(from, to) }
+          : {
+              createdAt: LessThanOrEqual(to),
+              operatorPayrollId: IsNull(),
+            }),
+      },
+      relations: ['operator'],
+    });
+    for (const o of orders) {
+      if (!o.operatorId) continue;
+      const worker = userById.get(o.operatorId) ?? o.operator;
+      if (!worker) continue;
+      const rates = resolveFor(worker);
+      const pct =
+        o.operatorCommissionPercent != null
+          ? Number(o.operatorCommissionPercent)
+          : rates.operatorCommissionPercent;
+      const perOrder =
+        o.operatorPerOrder != null
+          ? Number(o.operatorPerOrder)
+          : rates.operatorPerOrder;
+      const minAmount =
+        o.operatorMinOrderAmount != null
+          ? Number(o.operatorMinOrderAmount)
+          : rates.operatorMinOrderAmount;
+      if (pct <= 0 && perOrder <= 0) continue;
+
+      const total = Number(o.totalAmount) || 0;
+      if (minAmount > 0 && total < minAmount) {
+        continue;
+      }
+
+      const e = ensure(o.operatorId, worker.fullName);
+      e.variableAmount += (total * pct) / 100 + perOrder;
+      e.orderCount += 1;
+      e.operatorOrderIds.push(o.id);
+      markDay(o.operatorId, o.createdAt);
+    }
+  }
+
+  // ─── Hisobot uchun baholash ───────────────────────────────────
+
+  /** Hisobotlar uchun: davrdagi barcha xodim to'liq haqi (to'langan/to'lanmagan). */
+  async getWorkforceValuation(fromIso: string, toIso: string) {
+    const { from, to } = this.parsePeriod(fromIso, toIso);
+    const rows = await this.computeEmployeePay(from, to, true);
+    return rows.map((r) => ({
+      workerId: r.workerId,
+      workerName: r.workerName,
+      role: r.role,
+      workCount: r.workCount,
+      totalMeasure: r.totalMeasure,
+      earned: r.earned,
+      baseAmount: r.baseAmount,
+      variableAmount: r.variableAmount,
+      bonusAmount: r.bonusAmount,
+      penaltyAmount: r.penaltyAmount,
+      rewashCount: r.rewashCount,
+      pickupCount: r.pickupCount,
+      deliveryCount: r.deliveryCount,
+      orderCount: r.orderCount,
+    }));
+  }
+
+  /**
+   * Bitta xodimning davr bo'yicha to'liq pul tafsiloti:
+   * tarkib, baza izohi, qayta yuvish qatorlari, qo'lda bonus/jarima, avans/to'lovlar.
+   */
+  async getWorkerPayBreakdown(
+    workerId: string,
+    fromIso: string,
+    toIso: string,
+    includePaid = true,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { from, to } = this.parsePeriod(fromIso, toIso);
+
+    const worker = await this.userRepo.findOne({
+      where: { id: workerId, companyId },
+    });
+    if (!worker) throw new NotFoundException('Xodim topilmadi');
+
+    const [rows, settings, plan, adjustments, payments] = await Promise.all([
+      this.computeEmployeePay(from, to, includePaid),
+      this.getSettings(),
+      this.planRepo.findOne({ where: { companyId, workerId } }),
+      this.adjustmentRepo.find({
+        where: {
+          companyId,
+          workerId,
+          recordedAt: Between(from, to),
+        },
+        order: { recordedAt: 'DESC' },
+      }),
+      this.employeePaymentRepo.find({
+        where: {
+          companyId,
+          workerId,
+          paidAt: Between(from, to),
+        },
+        order: { paidAt: 'DESC' },
+      }),
+    ]);
+
+    const me = rows.find((r) => r.workerId === workerId);
+    const rates = this.resolveRates(worker, settings, plan);
+
+    const periodDays = Math.max(
+      1,
+      Math.round((to.getTime() - from.getTime()) / DAY_MS) + 1,
+    );
+    const wall = new Date(from.getTime() + BUSINESS_OFFSET_MS);
+    const daysInMonth = new Date(
+      Date.UTC(wall.getUTCFullYear(), wall.getUTCMonth() + 1, 0),
+    ).getUTCDate();
+
+    const baseAmount = me?.baseAmount ?? 0;
+    const variableAmount = me?.variableAmount ?? 0;
+    const payrollBonus = me?.bonusAmount ?? 0;
+    const rewashApplicable =
+      worker.role === UserRole.WASHER || worker.role === UserRole.PACKAGER;
+    const rewashPenalty = rewashApplicable ? (me?.penaltyAmount ?? 0) : 0;
+    const earned = me?.earned ?? 0;
+    const workDays = me?.workDays ?? 0;
+
+    const adjustmentBonus = adjustments
+      .filter((a) => a.type === PayrollAdjustmentType.BONUS)
+      .reduce((s, a) => s + Number(a.amount), 0);
+    const adjustmentPenalty = adjustments
+      .filter((a) => a.type === PayrollAdjustmentType.PENALTY)
+      .reduce((s, a) => s + Number(a.amount), 0);
+
+    const paidAdvance = payments
+      .filter((p) => p.type === PayrollPaymentType.ADVANCE)
+      .reduce((s, p) => s + Number(p.amount), 0);
+    const paidSettlement = payments
+      .filter((p) => p.type === PayrollPaymentType.SETTLEMENT)
+      .reduce((s, p) => s + Number(p.amount), 0);
+    const paidReimbursement = payments
+      .filter((p) => p.type === PayrollPaymentType.REIMBURSEMENT)
+      .reduce((s, p) => s + Number(p.amount), 0);
+
+    return {
+      from,
+      to,
+      workerId,
+      workerName: worker.fullName,
+      role: worker.role,
+      rewashApplicable,
+      composition: {
+        baseAmount: baseAmount.toFixed(2),
+        variableAmount: variableAmount.toFixed(2),
+        payrollBonus: payrollBonus.toFixed(2),
+        rewashPenalty: rewashPenalty.toFixed(2),
+        earned: earned.toFixed(2),
+        adjustmentBonus: adjustmentBonus.toFixed(2),
+        adjustmentPenalty: adjustmentPenalty.toFixed(2),
+        paidAdvance: paidAdvance.toFixed(2),
+        paidSettlement: paidSettlement.toFixed(2),
+        paidReimbursement: paidReimbursement.toFixed(2),
+      },
+      base: {
+        wageType: rates.wageType,
+        baseMonthly: rates.baseMonthly.toFixed(2),
+        dailyRate: rates.dailyRate.toFixed(2),
+        workDays,
+        periodDays,
+        daysInMonth,
+        prorateRatio:
+          rates.wageType === WageType.DAILY
+            ? null
+            : Math.min(periodDays / daysInMonth, 1).toFixed(4),
+      },
+      rewashPenaltyMode: rewashApplicable
+        ? (settings.rewashPenaltyMode ?? RewashPenaltyMode.PER_RETURN)
+        : null,
+      rewashPenaltyFixed: rewashApplicable ? settings.rewashPenaltyFixed : null,
+      rewashFreeQuota: rewashApplicable
+        ? (settings.rewashFreeQuota ?? 0)
+        : null,
+      rewashRateThresholdPercent: rewashApplicable
+        ? (settings.rewashRateThresholdPercent ?? '0')
+        : null,
+      rewashSplitInternalWasherPercent: rewashApplicable
+        ? (settings.rewashSplitInternalWasherPercent ?? '100')
+        : null,
+      rewashSplitClientWasherPercent: rewashApplicable
+        ? (settings.rewashSplitClientWasherPercent ?? '60')
+        : null,
+      rewashCount: rewashApplicable
+        ? (me?.rewashCount ?? 0).toFixed(2)
+        : '0.00',
+      penaltyLines: rewashApplicable
+        ? this.mapPenaltyLines(me?.penaltyLines ?? []).map((l) => ({
+            ...l,
+            workerId,
+            workerName: worker.fullName,
+          }))
+        : [],
+      adjustments: adjustments.map((a) => ({
+        id: a.id,
+        type: a.type,
+        amount: Number(a.amount).toFixed(2),
+        note: a.note,
+        recordedAt: a.recordedAt,
+        paidInCash: !!a.paymentId,
+      })),
+      payments: payments.map((p) => ({
+        id: p.id,
+        type: p.type,
+        amount: Number(p.amount).toFixed(2),
+        note: p.note,
+        paidAt: p.paidAt,
+      })),
+    };
+  }
+
+  /** Bitta xodimning xizmat kesimidagi ishi va haqi (variable). */
+  async getWorkerServiceBreakdown(
+    workerId: string,
+    fromIso: string,
+    toIso: string,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { from, to } = this.parsePeriod(fromIso, toIso);
+    const worker = await this.userRepo.findOne({
+      where: { id: workerId, companyId },
+    });
+    if (!worker) return [];
+    const settings = await this.getSettings();
+    const plan = await this.planRepo.findOne({
+      where: { companyId, workerId },
+    });
+    const rates = this.resolveRates(worker, settings, plan);
+
+    const logs = await this.workLogRepo.find({
+      where: { companyId, workerId, completedAt: Between(from, to) },
+    });
+    if (!logs.length) return [];
+
+    const itemIds = [...new Set(logs.map((l) => l.orderItemId))];
+    const items = await this.itemRepo.find({
+      where: { id: In(itemIds), companyId },
+      relations: ['service', 'order'],
+    });
+    const itemById = new Map(items.map((i) => [i.id, i]));
+
+    interface Acc {
+      serviceId: string;
+      serviceName: string;
+      unitType: string;
+      workCount: number;
+      itemCount: number;
+      measure: number;
+      rewashCount: number;
+      earned: number;
+      penalty: number;
+      /** Bir xil bo'lmasa — jadvalda ko'paytma yashiriladi (modalda batafsil). */
+      unitRateSample: number | null;
+      rateMixed: boolean;
+      percentSample: number | null;
+    }
+    const byService = new Map<string, Acc>();
+    const payModel = rates.payModel;
+
+    for (const log of logs) {
+      const item = itemById.get(log.orderItemId);
+      if (!item?.service) continue;
+      const key = item.serviceId;
+      const acc = byService.get(key) ?? {
+        serviceId: key,
+        serviceName: item.service.name,
+        unitType: item.service.unitType,
+        workCount: 0,
+        itemCount: 0,
+        measure: 0,
+        rewashCount: 0,
+        earned: 0,
+        penalty: 0,
+        unitRateSample: null,
+        rateMixed: false,
+        percentSample: null,
+      };
+      const share = Number(log.share) || 0;
+      if (log.status === WorkLogStatus.RETURNED) {
+        acc.rewashCount += share;
+        // Jarima kompaniya mode — tafsilotni oylik hisobida ko'ring.
+      } else {
+        const { measure, earned, unitRate, percent } = this.logMeasureAndEarn(
+          item,
+          rates,
+          log.role,
+          log,
+        );
+        acc.workCount += share;
+        acc.itemCount += 1;
+        acc.measure += measure * share;
+        acc.earned += earned * share;
+        if (unitRate != null) {
+          if (
+            acc.unitRateSample != null &&
+            Math.abs(acc.unitRateSample - unitRate) > 0.01
+          ) {
+            acc.rateMixed = true;
+          }
+          acc.unitRateSample ??= unitRate;
+        }
+        if (percent != null) {
+          if (
+            acc.percentSample != null &&
+            Math.abs(acc.percentSample - percent) > 0.01
+          ) {
+            acc.rateMixed = true;
+          }
+          acc.percentSample ??= percent;
+        }
+      }
+      byService.set(key, acc);
+    }
+
+    return [...byService.values()]
+      .map((a) => {
+        const denom = a.itemCount + a.rewashCount;
+        const unitRate =
+          !a.rateMixed && a.unitRateSample != null ? a.unitRateSample : null;
+        const percent =
+          !a.rateMixed && a.percentSample != null
+            ? a.percentSample
+            : payModel === PayModel.PERCENT && !a.rateMixed
+              ? rates.percent
+              : null;
+        return {
+          serviceId: a.serviceId,
+          serviceName: a.serviceName,
+          unitType: a.unitType,
+          workCount: a.workCount.toFixed(2),
+          itemCount: a.itemCount,
+          measure: a.measure.toFixed(2),
+          rewashCount: a.rewashCount,
+          rewashRate:
+            denom > 0 ? ((a.rewashCount / denom) * 100).toFixed(1) : '0.0',
+          earned: a.earned.toFixed(2),
+          penalty: a.penalty.toFixed(2),
+          payModel,
+          unitRate: unitRate != null ? unitRate.toFixed(2) : null,
+          percent,
+          rateMixed: a.rateMixed,
+        };
+      })
+      .sort((x, y) => Number(y.earned) - Number(x.earned));
+  }
+
+  /**
+   * Kunlik ish bo‘yicha haq (variable) — COUNTED loglar, ulush bilan.
+   * Asosiy oylik / jarima bu yerga kirmaydi.
+   */
+  async getWorkerDailyVariable(
+    workerId: string,
+    fromIso: string,
+    toIso: string,
+  ): Promise<{ day: string; earned: number }[]> {
+    const companyId = this.tenantService.requireCompanyId();
+    const { from, to } = this.parsePeriod(fromIso, toIso);
+    const worker = await this.userRepo.findOne({
+      where: { id: workerId, companyId },
+    });
+    if (!worker) return [];
+    const settings = await this.getSettings();
+    const plan = await this.planRepo.findOne({
+      where: { companyId, workerId },
+    });
+    const rates = this.resolveRates(worker, settings, plan);
+
+    const logs = await this.workLogRepo.find({
+      where: {
+        companyId,
+        workerId,
+        status: WorkLogStatus.COUNTED,
+        completedAt: Between(from, to),
+      },
+    });
+    if (!logs.length) return [];
+
+    const itemIds = [...new Set(logs.map((l) => l.orderItemId))];
+    const items = await this.itemRepo.find({
+      where: { id: In(itemIds), companyId },
+      relations: ['service', 'order'],
+    });
+    const itemById = new Map(items.map((i) => [i.id, i]));
+    const byDay = new Map<string, number>();
+
+    for (const log of logs) {
+      const item = itemById.get(log.orderItemId);
+      if (!item?.service || !log.completedAt) continue;
+      const share = Number(log.share) || 0;
+      const { earned } = this.logMeasureAndEarn(item, rates, log.role, log);
+      const day = this.businessDayKey(log.completedAt);
+      byDay.set(day, (byDay.get(day) ?? 0) + earned * share);
+    }
+
+    return [...byDay.entries()]
+      .map(([day, earned]) => ({
+        day,
+        earned: Number(earned.toFixed(2)),
+      }))
+      .sort((a, b) => a.day.localeCompare(b.day));
+  }
+
+  /**
+   * Haq manbai: bitta xodimning haqi QAYSI BUYURTMALARdan kelganini qaytaradi.
+   */
+  async getWorkerOrderBreakdown(
+    workerId: string,
+    role: string,
+    fromIso: string,
+    toIso: string,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { from, to } = this.parsePeriod(fromIso, toIso);
+    const worker = await this.userRepo.findOne({
+      where: { id: workerId, companyId },
+    });
+    if (!worker) {
+      return { totalEarned: '0.00', orders: [] };
+    }
+    const settings = await this.getSettings();
+    const plan = await this.planRepo.findOne({
+      where: { companyId, workerId },
+    });
+    const rates = this.resolveRates(worker, settings, plan);
+
+    interface OrderRow {
+      orderId: string;
+      orderNumber: number;
+      date: Date;
+      kind: 'service' | 'pickup' | 'delivery' | 'operator';
+      count: number;
+      earned: number;
+      measure: number;
+      unitType: string | null;
+      unitRate: number | null;
+      rateMixed: boolean;
+      baseAmount: number | null;
+      percent: number | null;
+      perOrder: number | null;
+    }
+    const rows: OrderRow[] = [];
+
+    if (role === 'washer' || role === 'packager') {
+      const logs = await this.workLogRepo.find({
+        where: {
+          companyId,
+          workerId,
+          status: WorkLogStatus.COUNTED,
+          completedAt: Between(from, to),
+        },
+      });
+      if (logs.length) {
+        const itemIds = [...new Set(logs.map((l) => l.orderItemId))];
+        const items = await this.itemRepo.find({
+          where: { id: In(itemIds), companyId },
+          relations: ['service', 'order'],
+        });
+        const itemById = new Map(items.map((i) => [i.id, i]));
+        const byOrder = new Map<string, OrderRow>();
+        for (const log of logs) {
+          const item = itemById.get(log.orderItemId);
+          if (!item?.service || !item.order) continue;
+          const share = Number(log.share) || 0;
+          const { measure, earned, unitRate: lineRate } = this.logMeasureAndEarn(
+            item,
+            rates,
+            log.role,
+            log,
+          );
+          const qty = measure * share;
+          const pay = earned * share;
+          const unitRate =
+            lineRate != null && measure > 0 ? lineRate : null;
+          const key = item.orderId;
+          let row = byOrder.get(key);
+          if (!row) {
+            row = {
+              orderId: key,
+              orderNumber: item.order.orderNumber,
+              date: log.completedAt,
+              kind: 'service' as const,
+              count: 0,
+              earned: 0,
+              measure: 0,
+              unitType: item.service.unitType as string,
+              unitRate,
+              rateMixed: false,
+              baseAmount: null,
+              percent:
+                log.percent != null
+                  ? Number(log.percent)
+                  : rates.payModel === PayModel.PERCENT
+                    ? rates.percent
+                    : null,
+              perOrder: null,
+            };
+            byOrder.set(key, row);
+          } else {
+            if (row.unitType !== item.service.unitType) {
+              row.unitType = null;
+              row.rateMixed = true;
+              row.unitRate = null;
+            } else if (
+              unitRate == null ||
+              row.unitRate == null ||
+              Math.abs(unitRate - row.unitRate) > 0.01
+            ) {
+              row.rateMixed = true;
+              row.unitRate = null;
+            }
+          }
+          row.count += 1;
+          row.earned += pay;
+          row.measure += qty;
+          if (new Date(log.completedAt) > new Date(row.date)) {
+            row.date = log.completedAt;
+          }
+        }
+        rows.push(...byOrder.values());
+      }
+    } else if (role === 'driver') {
+      const pickups = await this.orderRepo.find({
+        where: {
+          companyId,
+          driverId: workerId,
+          pickedUpAt: Between(from, to),
+        },
+        select: [
+          'id',
+          'orderNumber',
+          'totalAmount',
+          'pickedUpAt',
+          'driverPickupPercent',
+        ],
+      });
+      for (const o of pickups) {
+        const pct =
+          o.driverPickupPercent != null
+            ? Number(o.driverPickupPercent)
+            : rates.driverPickupPercent;
+        if (pct <= 0) continue;
+        const total = Number(o.totalAmount) || 0;
+        rows.push({
+          orderId: o.id,
+          orderNumber: o.orderNumber,
+          date: o.pickedUpAt!,
+          kind: 'pickup',
+          count: 1,
+          earned: (total * pct) / 100,
+          measure: 0,
+          unitType: null,
+          unitRate: null,
+          rateMixed: false,
+          baseAmount: total,
+          percent: pct,
+          perOrder: null,
+        });
+      }
+      const deliveries = await this.orderRepo.find({
+        where: {
+          companyId,
+          deliveryDriverId: workerId,
+          deliveredAt: Between(from, to),
+        },
+        select: [
+          'id',
+          'orderNumber',
+          'totalAmount',
+          'deliveredAt',
+          'driverDeliveryPercent',
+        ],
+      });
+      for (const o of deliveries) {
+        const pct =
+          o.driverDeliveryPercent != null
+            ? Number(o.driverDeliveryPercent)
+            : rates.driverDeliveryPercent;
+        if (pct <= 0) continue;
+        const total = Number(o.totalAmount) || 0;
+        rows.push({
+          orderId: o.id,
+          orderNumber: o.orderNumber,
+          date: o.deliveredAt!,
+          kind: 'delivery',
+          count: 1,
+          earned: (total * pct) / 100,
+          measure: 0,
+          unitType: null,
+          unitRate: null,
+          rateMixed: false,
+          baseAmount: total,
+          percent: pct,
+          perOrder: null,
+        });
+      }
+    } else if (role === 'operator') {
+      const orders = await this.orderRepo.find({
+        where: {
+          companyId,
+          operatorId: workerId,
+          status: Not(OrderLifecycleStatus.CANCELLED),
+          createdAt: Between(from, to),
+        },
+        select: [
+          'id',
+          'orderNumber',
+          'totalAmount',
+          'createdAt',
+          'operatorCommissionPercent',
+          'operatorPerOrder',
+          'operatorMinOrderAmount',
+        ],
+      });
+      for (const o of orders) {
+        const pct =
+          o.operatorCommissionPercent != null
+            ? Number(o.operatorCommissionPercent)
+            : rates.operatorCommissionPercent;
+        const perOrder =
+          o.operatorPerOrder != null
+            ? Number(o.operatorPerOrder)
+            : rates.operatorPerOrder;
+        const minAmount =
+          o.operatorMinOrderAmount != null
+            ? Number(o.operatorMinOrderAmount)
+            : rates.operatorMinOrderAmount;
+        if (pct <= 0 && perOrder <= 0) continue;
+        const total = Number(o.totalAmount) || 0;
+        if (minAmount > 0 && total < minAmount) {
+          continue;
+        }
+        rows.push({
+          orderId: o.id,
+          orderNumber: o.orderNumber,
+          date: o.createdAt,
+          kind: 'operator',
+          count: 1,
+          earned: (total * pct) / 100 + perOrder,
+          measure: 0,
+          unitType: null,
+          unitRate: null,
+          rateMixed: false,
+          baseAmount: total,
+          percent: pct > 0 ? pct : null,
+          perOrder: perOrder > 0 ? perOrder : null,
+        });
+      }
+    }
+
+    rows.sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
+    );
+    return {
+      totalEarned: rows.reduce((s, r) => s + r.earned, 0).toFixed(2),
+      orders: rows.map((r) => ({
+        orderId: r.orderId,
+        orderNumber: r.orderNumber,
+        date: r.date,
+        kind: r.kind,
+        count: r.count,
+        earned: r.earned.toFixed(2),
+        measure: r.measure > 0 ? r.measure.toFixed(2) : null,
+        unitType: r.unitType,
+        unitRate:
+          !r.rateMixed && r.unitRate != null ? r.unitRate.toFixed(2) : null,
+        baseAmount: r.baseAmount != null ? r.baseAmount.toFixed(2) : null,
+        percent: r.percent,
+        perOrder: r.perOrder != null ? r.perOrder.toFixed(2) : null,
+      })),
+    };
+  }
+
+  /**
+   * Drill-down: bitta kun yoki bitta xizmat bo'yicha haqiqiy ish qatorlari
+   * (buyurtma, hajm, tarif, haq). `rewash: true` — RETURNED yozuvlar.
+   */
+  async getWorkerWorkLines(
+    workerId: string,
+    fromIso: string,
+    toIso: string,
+    filter: {
+      day?: string;
+      serviceId?: string;
+      orderId?: string;
+      rewash?: boolean;
+    } = {},
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { from, to } = this.parsePeriod(fromIso, toIso);
+    const worker = await this.userRepo.findOne({
+      where: { id: workerId, companyId },
+    });
+    if (!worker) {
+      return { title: '', lines: [], totalEarned: '0.00', totalMeasure: '0.00' };
+    }
+    const settings = await this.getSettings();
+    const plan = await this.planRepo.findOne({
+      where: { companyId, workerId },
+    });
+    const rates = this.resolveRates(worker, settings, plan);
+    const isRewash = !!filter.rewash;
+
+    const logs = await this.workLogRepo.find({
+      where: {
+        companyId,
+        workerId,
+        status: isRewash ? WorkLogStatus.RETURNED : WorkLogStatus.COUNTED,
+        completedAt: Between(from, to),
+      },
+      relations: isRewash ? ['returnedBy'] : [],
+    });
+    if (!logs.length) {
+      return {
+        title: filter.day ?? filter.serviceId ?? '',
+        rewash: isRewash,
+        lines: [],
+        totalEarned: '0.00',
+        totalMeasure: '0.00',
+      };
+    }
+
+    const itemIds = [...new Set(logs.map((l) => l.orderItemId))];
+    const items = await this.itemRepo.find({
+      where: { id: In(itemIds), companyId },
+      relations: ['service', 'order'],
+    });
+    const itemById = new Map(items.map((i) => [i.id, i]));
+
+    type Line = {
+      orderId: string;
+      orderNumber: number;
+      orderItemId: string;
+      shortId: string;
+      date: Date;
+      serviceId: string;
+      serviceName: string;
+      unitType: string;
+      quantity: number;
+      width: string | null;
+      length: string | null;
+      area: string | null;
+      itemMeasure: number;
+      share: number;
+      measure: number;
+      unitRate: number | null;
+      percent: number | null;
+      earned: number;
+      rewashCategory: string | null;
+      returnedByRole: string | null;
+      returnedByName: string | null;
+      /** client = mijozdan; shop = sexda (yuvuvchi/qadoqlovchi). */
+      returnSource: 'client' | 'shop' | null;
+    };
+    const lines: Line[] = [];
+
+    for (const log of logs) {
+      const item = itemById.get(log.orderItemId);
+      if (!item?.service || !item.order) continue;
+      if (filter.serviceId && item.serviceId !== filter.serviceId) continue;
+      if (filter.orderId && item.orderId !== filter.orderId) continue;
+      if (filter.day && this.businessDayKey(log.completedAt) !== filter.day) {
+        continue;
+      }
+
+      const share = Number(log.share) || 0;
+      if (isRewash) {
+        const { measure } = this.logMeasureAndEarn(
+          item,
+          rates,
+          log.role,
+          log,
+        );
+        const returnedByRole = log.returnedByRole ?? null;
+        lines.push({
+          orderId: item.orderId,
+          orderNumber: item.order.orderNumber,
+          orderItemId: item.id,
+          shortId: item.shortId,
+          date: log.completedAt,
+          serviceId: item.serviceId,
+          serviceName: item.service.name,
+          unitType: item.service.unitType,
+          quantity: item.quantity,
+          width: item.width,
+          length: item.length,
+          area: item.area,
+          itemMeasure: measure,
+          share,
+          measure: measure * share,
+          unitRate: null,
+          percent: null,
+          earned: 0,
+          rewashCategory: log.rewashCategory ?? null,
+          returnedByRole,
+          returnedByName: log.returnedBy?.fullName ?? null,
+          returnSource: returnedByRole
+            ? this.isClientRewashReturn(returnedByRole)
+              ? 'client'
+              : 'shop'
+            : 'client',
+        });
+        continue;
+      }
+
+      const { measure, earned, unitRate, percent } = this.logMeasureAndEarn(
+        item,
+        rates,
+        log.role,
+        log,
+      );
+      const qty = measure * share;
+      const pay = earned * share;
+
+      lines.push({
+        orderId: item.orderId,
+        orderNumber: item.order.orderNumber,
+        orderItemId: item.id,
+        shortId: item.shortId,
+        date: log.completedAt,
+        serviceId: item.serviceId,
+        serviceName: item.service.name,
+        unitType: item.service.unitType,
+        quantity: item.quantity,
+        width: item.width,
+        length: item.length,
+        area: item.area,
+        itemMeasure: measure,
+        share,
+        measure: qty,
+        unitRate,
+        percent,
+        earned: pay,
+        rewashCategory: null,
+        returnedByRole: null,
+        returnedByName: null,
+        returnSource: null,
+      });
+    }
+
+    lines.sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
+    );
+
+    let title = '';
+    if (isRewash) {
+      title =
+        filter.serviceId && lines[0] ? lines[0].serviceName : 'rewash';
+    } else if (filter.day) title = filter.day;
+    else if (filter.serviceId && lines[0]) title = lines[0].serviceName;
+    else if (filter.orderId && lines[0]) {
+      title = String(lines[0].orderNumber);
+    }
+
+    return {
+      title,
+      day: filter.day ?? null,
+      serviceId: filter.serviceId ?? null,
+      orderId: filter.orderId ?? null,
+      rewash: isRewash,
+      payModel: rates.payModel,
+      lines: lines.map((l) => ({
+        orderId: l.orderId,
+        orderNumber: l.orderNumber,
+        orderItemId: l.orderItemId,
+        shortId: l.shortId,
+        date: l.date,
+        serviceId: l.serviceId,
+        serviceName: l.serviceName,
+        unitType: l.unitType,
+        quantity: l.quantity,
+        width: l.width,
+        length: l.length,
+        area: l.area,
+        itemMeasure: l.itemMeasure.toFixed(2),
+        share: l.share.toFixed(4),
+        sharePercent: Math.round(l.share * 1000) / 10,
+        measure: l.measure.toFixed(2),
+        unitRate: l.unitRate != null ? l.unitRate.toFixed(2) : null,
+        percent: l.percent,
+        earned: l.earned.toFixed(2),
+        rewashCategory: l.rewashCategory,
+        returnedByRole: l.returnedByRole,
+        returnedByName: l.returnedByName,
+        returnSource: l.returnSource,
+      })),
+      totalEarned: lines.reduce((s, l) => s + l.earned, 0).toFixed(2),
+      totalMeasure: lines.reduce((s, l) => s + l.measure, 0).toFixed(2),
+    };
+  }
+
+  // ─── Payroll: preview / finalize ──────────────────────────────
+
+  /** Jonli oldindan ko'rish (to'lanmagan o'zgaruvchi + davr bazasi). */
+  async preview(fromIso: string, toIso: string, workerId?: string) {
+    const { from, to } = this.parsePeriod(fromIso, toIso);
+    if (workerId) {
+      await this.requireWorker(workerId);
+    }
+    const rows = await this.computeEmployeePay(
+      from,
+      to,
+      false,
+      workerId ? [workerId] : undefined,
+    );
+    const total = rows.reduce((s, r) => s + r.earned, 0);
+    const settings = await this.getSettings();
+    const penaltyLines = rows.flatMap((r) =>
+      r.penaltyLines.map((l) => ({
+        ...this.mapPenaltyLines([l])[0],
+        workerId: r.workerId,
+        workerName: r.workerName,
+      })),
+    );
+    return {
+      from,
+      to,
+      scope: workerId ? PayrollScope.WORKER : PayrollScope.PERIOD,
+      workerId: workerId ?? null,
+      total: total.toFixed(2),
+      workerCount: rows.length,
+      rewashPenaltyMode:
+        settings.rewashPenaltyMode ?? RewashPenaltyMode.PER_RETURN,
+      rewashPenaltyFixed: settings.rewashPenaltyFixed,
+      rewashFreeQuota: settings.rewashFreeQuota ?? 0,
+      rewashRateThresholdPercent: settings.rewashRateThresholdPercent ?? '0',
+      rewashSplitInternalWasherPercent:
+        settings.rewashSplitInternalWasherPercent ?? '100',
+      rewashSplitClientWasherPercent:
+        settings.rewashSplitClientWasherPercent ?? '60',
+      penaltyLines,
+      rows: rows.map((r) => ({
+        workerId: r.workerId,
+        workerName: r.workerName,
+        role: r.role,
+        workCount: r.workCount.toFixed(2),
+        totalMeasure: r.totalMeasure.toFixed(2),
+        workDays: r.workDays,
+        baseAmount: r.baseAmount.toFixed(2),
+        variableAmount: r.variableAmount.toFixed(2),
+        bonusAmount: r.bonusAmount.toFixed(2),
+        penaltyAmount: r.penaltyAmount.toFixed(2),
+        rewashCount: r.rewashCount.toFixed(2),
+        earned: r.earned.toFixed(2),
+      })),
+    };
+  }
+
+  private async requireWorker(workerId: string): Promise<User> {
+    const companyId = this.tenantService.requireCompanyId();
+    const worker = await this.userRepo.findOne({
+      where: { id: workerId, companyId },
+    });
+    if (!worker) throw new NotFoundException('Xodim topilmadi');
+    return worker;
+  }
+
+  /** Payrollni yopish: snapshot + xarajat + to'langan belgilash. */
+  async finalize(
+    fromIso: string,
+    toIso: string,
+    user: AuthUser,
+    workerId?: string,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { from, to } = this.parsePeriod(fromIso, toIso);
+    const scope = workerId ? PayrollScope.WORKER : PayrollScope.PERIOD;
+
+    // SALARY chiqimi davr oxiriga (to) yoziladi — o'sha kun yopilgan bo'lsa bloklaymiz.
+    await this.periodLock.assertOpen(to, 'oylik');
+
+    let worker: User | null = null;
+    if (workerId) {
+      worker = await this.requireWorker(workerId);
+    } else {
+      // Davr yopish: faqat boshqa PERIOD yopishlar bilan kesishishni bloklash.
+      // Yakka yopishlar boshqa xodimlarni to'smaydi.
+      const overlap = await this.payrollRepo.findOne({
+        where: {
+          companyId,
+          status: PayrollStatus.FINALIZED,
+          scope: PayrollScope.PERIOD,
+          periodFrom: LessThanOrEqual(to),
+          periodTo: MoreThanOrEqual(from),
+        },
+        order: { periodFrom: 'DESC' },
+      });
+      if (overlap) {
+        const f = overlap.periodFrom.toISOString().slice(0, 10);
+        const tt = overlap.periodTo.toISOString().slice(0, 10);
+        throw new BadRequestException(
+          `Bu davr allaqachon yopilgan (${f} — ${tt}) bilan kesishadi. Bir davr ikki marta yopilmaydi.`,
+        );
+      }
+    }
+
+    const rows = await this.computeEmployeePay(
+      from,
+      to,
+      false,
+      workerId ? [workerId] : undefined,
+    );
+    if (!rows.length) {
+      throw new BadRequestException(
+        workerId
+          ? "Bu xodim uchun tanlangan davrda to'lanadigan haq topilmadi (allaqachon yopilgan bo'lishi mumkin)"
+          : "Bu davrda to'lanadigan haq topilmadi",
+      );
+    }
+    // Jami = yaxlitlangan qatorlar yig'indisi (Σ round). SALARY chiqimi va
+    // alohida payroll qatorlari bir xil bo'ladi (defter aniq mos keladi).
+    const total = sumMoney(rows.map((r) => r.earned));
+    if (total <= 0) {
+      throw new BadRequestException(
+        'Haq 0 — avval Sozlamalar → Ish haqi va oyliklarni kiriting',
+      );
+    }
+    const logIds = rows.flatMap((r) => r.logIds);
+    const penaltyLogIds = rows.flatMap((r) => r.penaltyLogIds);
+    const pickupOrderIds = rows.flatMap((r) => r.pickupOrderIds);
+    const deliveryOrderIds = rows.flatMap((r) => r.deliveryOrderIds);
+    const operatorOrderIds = rows.flatMap((r) => r.operatorOrderIds);
+    const lineCount =
+      logIds.length +
+      penaltyLogIds.length +
+      pickupOrderIds.length +
+      deliveryOrderIds.length +
+      operatorOrderIds.length;
+
+    const periodLabel = `${from.toISOString().slice(0, 10)} — ${to
+      .toISOString()
+      .slice(0, 10)}`;
+    const expenseNote =
+      scope === PayrollScope.WORKER && worker
+        ? `Yakka oylik: ${worker.fullName} (${periodLabel})`
+        : `Oylik: ${periodLabel}`;
+
+    const settings = await this.getSettings();
+
+    const payrollId = await this.dataSource.transaction(async (manager) => {
+      const now = new Date();
+      const expense = await manager.save(
+        manager.create(Expense, {
+          companyId,
+          amount: total.toFixed(2),
+          category: ExpenseCategory.SALARY,
+          note: expenseNote,
+          spentAt: to,
+          status: ExpenseStatus.APPROVED,
+          createdById: user.userId,
+          createdByRole: user.role,
+          reviewedById: user.userId,
+          reviewedAt: now,
+        }),
+      );
+
+      // Defter: ish haqi hisoblandi (Dr SALARY_EXPENSE, Cr EMPLOYEE_PAYABLE).
+      await this.ledgerService.postSource(
+        manager,
+        LedgerService.deriveFromExpense(expense),
+        { createdById: user.userId },
+      );
+
+      const payroll = await manager.save(
+        manager.create(Payroll, {
+          companyId,
+          periodFrom: from,
+          periodTo: to,
+          scope,
+          status: PayrollStatus.FINALIZED,
+          totalAmount: total.toFixed(2),
+          workLogCount: lineCount,
+          createdById: user.userId,
+          expenseId: expense.id,
+          rewashPenaltyMode:
+            settings.rewashPenaltyMode ?? RewashPenaltyMode.PER_RETURN,
+          rewashPenaltyFixed: settings.rewashPenaltyFixed,
+          rewashFreeQuota: settings.rewashFreeQuota ?? 0,
+          rewashRateThresholdPercent: settings.rewashRateThresholdPercent,
+        }),
+      );
+      for (const r of rows) {
+        await manager.save(
+          manager.create(PayrollEntry, {
+            companyId,
+            payrollId: payroll.id,
+            workerId: r.workerId,
+            role: (r.role || PayrollRole.WASHER) as PayrollRole,
+            workCount: r.workCount.toFixed(4),
+            totalMeasure: r.totalMeasure.toFixed(4),
+            baseAmount: r.baseAmount.toFixed(2),
+            variableAmount: r.variableAmount.toFixed(2),
+            bonusAmount: r.bonusAmount.toFixed(2),
+            penaltyAmount: r.penaltyAmount.toFixed(2),
+            rewashCount: r.rewashCount.toFixed(4),
+            earnedAmount: r.earned.toFixed(2),
+          }),
+        );
+      }
+
+      if (logIds.length) {
+        await manager.update(
+          OrderItemWorkLog,
+          { id: In(logIds), companyId },
+          { paidAt: now, payrollId: payroll.id },
+        );
+      }
+      if (penaltyLogIds.length) {
+        await manager.update(
+          OrderItemWorkLog,
+          { id: In(penaltyLogIds), companyId },
+          { penaltyPayrollId: payroll.id },
+        );
+      }
+      if (pickupOrderIds.length) {
+        await manager.update(
+          Order,
+          { id: In(pickupOrderIds), companyId },
+          { pickupPayrollId: payroll.id },
+        );
+      }
+      if (deliveryOrderIds.length) {
+        await manager.update(
+          Order,
+          { id: In(deliveryOrderIds), companyId },
+          { deliveryPayrollId: payroll.id },
+        );
+      }
+      if (operatorOrderIds.length) {
+        await manager.update(
+          Order,
+          { id: In(operatorOrderIds), companyId },
+          { operatorPayrollId: payroll.id },
+        );
+      }
+
+      // Pending bonus finalize dan keyin nolga.
+      const bonusWorkerIds = rows
+        .filter((r) => r.bonusAmount > 0)
+        .map((r) => r.workerId);
+      if (bonusWorkerIds.length) {
+        await manager.update(
+          CompensationPlan,
+          { companyId, workerId: In(bonusWorkerIds) },
+          { pendingBonus: '0.00' },
+        );
+      }
+
+      return payroll.id;
+    });
+
+    return this.getOne(payrollId);
+  }
+
+  /**
+   * Yopilgan oylikni revers qiladi: hisoblangan haqni ledgerdan chiqaradi,
+   * ish/buyurtma to'lov belgilarini bo'shatadi va SALARY xarajatini rad etadi.
+   * Snapshot o'chirilmaydi — audit uchun VOIDED holatida saqlanadi.
+   */
+  async voidPayroll(id: string, reason: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const cleanReason = reason.trim();
+    if (cleanReason.length < 3) {
+      throw new BadRequestException(
+        'Bekor qilish sababini kamida 3 ta belgi bilan kiriting',
+      );
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      const payroll = await manager.findOne(Payroll, {
+        where: { id, companyId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!payroll) throw new NotFoundException('Oylik topilmadi');
+      if (payroll.status !== PayrollStatus.FINALIZED) {
+        throw new BadRequestException(
+          'Faqat yopilgan oylikni bekor qilish mumkin',
+        );
+      }
+
+      await manager.update(
+        OrderItemWorkLog,
+        { companyId, payrollId: payroll.id },
+        { paidAt: null, payrollId: null },
+      );
+      await manager.update(
+        OrderItemWorkLog,
+        { companyId, penaltyPayrollId: payroll.id },
+        { penaltyPayrollId: null },
+      );
+      await manager.update(
+        Order,
+        { companyId, pickupPayrollId: payroll.id },
+        { pickupPayrollId: null },
+      );
+      await manager.update(
+        Order,
+        { companyId, deliveryPayrollId: payroll.id },
+        { deliveryPayrollId: null },
+      );
+      await manager.update(
+        Order,
+        { companyId, operatorPayrollId: payroll.id },
+        { operatorPayrollId: null },
+      );
+
+      const now = new Date();
+      if (payroll.expenseId) {
+        await manager.update(
+          Expense,
+          { id: payroll.expenseId, companyId },
+          {
+            status: ExpenseStatus.REJECTED,
+            rejectReason: `Oylik bekor qilindi: ${cleanReason}`,
+            reviewedById: user.userId,
+            reviewedAt: now,
+          },
+        );
+        // Defter: ish haqi accrual'ini teskari qilamiz.
+        await this.ledgerService.reverseByRef(
+          manager,
+          LedgerRefType.EXPENSE,
+          payroll.expenseId,
+          { createdById: user.userId, note: 'Oylik bekor qilindi (teskari)' },
+        );
+      }
+
+      payroll.status = PayrollStatus.VOIDED;
+      payroll.voidedAt = now;
+      payroll.voidedById = user.userId;
+      payroll.voidReason = cleanReason;
+      await manager.save(payroll);
+    });
+
+    return this.getOne(id);
+  }
+
+  async list() {
+    const companyId = this.tenantService.requireCompanyId();
+    const [payrolls, entryRows] = await Promise.all([
+      this.payrollRepo.find({
+        where: { companyId },
+        relations: ['createdBy', 'voidedBy'],
+        order: { createdAt: 'DESC' },
+      }),
+      this.entryRepo
+        .createQueryBuilder('e')
+        .leftJoin('e.worker', 'w')
+        .select('e.payroll_id', 'payrollId')
+        .addSelect('e.worker_id', 'workerId')
+        .addSelect('w.full_name', 'workerName')
+        .where('e.company_id = :companyId', { companyId })
+        .getRawMany<{
+          payrollId: string;
+          workerId: string;
+          workerName: string | null;
+        }>(),
+    ]);
+    const byPayroll = new Map<
+      string,
+      { workerIds: string[]; workerNames: string[] }
+    >();
+    for (const row of entryRows) {
+      let bucket = byPayroll.get(row.payrollId);
+      if (!bucket) {
+        bucket = { workerIds: [], workerNames: [] };
+        byPayroll.set(row.payrollId, bucket);
+      }
+      bucket.workerIds.push(row.workerId);
+      if (row.workerName) bucket.workerNames.push(row.workerName);
+    }
+    return payrolls.map((p) => {
+      const bucket = byPayroll.get(p.id);
+      return {
+        id: p.id,
+        periodFrom: p.periodFrom,
+        periodTo: p.periodTo,
+        scope: p.scope ?? PayrollScope.PERIOD,
+        status: p.status,
+        totalAmount: p.totalAmount,
+        workLogCount: p.workLogCount,
+        workerCount: bucket?.workerIds.length ?? 0,
+        workerIds: bucket?.workerIds ?? [],
+        workerNames: bucket?.workerNames ?? [],
+        createdByName: p.createdBy?.fullName ?? null,
+        voidedAt: p.voidedAt,
+        voidedByName: p.voidedBy?.fullName ?? null,
+        voidReason: p.voidReason,
+        createdAt: p.createdAt,
+      };
+    });
+  }
+
+  async getOne(id: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const payroll = await this.payrollRepo.findOne({
+      where: { id, companyId },
+      relations: ['createdBy', 'voidedBy', 'entries', 'entries.worker'],
+    });
+    if (!payroll) throw new NotFoundException('Oylik topilmadi');
+
+    const entries = (payroll.entries ?? []).map((e) => ({
+      workerId: e.workerId,
+      workerName: e.worker?.fullName ?? '',
+      role: e.role,
+      workCount: e.workCount,
+      totalMeasure: e.totalMeasure,
+      baseAmount: e.baseAmount,
+      variableAmount: e.variableAmount,
+      bonusAmount: e.bonusAmount,
+      penaltyAmount: e.penaltyAmount,
+      rewashCount: e.rewashCount,
+      earnedAmount: e.earnedAmount,
+    }));
+
+    const settings = await this.getSettings();
+    const snap = {
+      rewashPenaltyMode: payroll.rewashPenaltyMode,
+      rewashPenaltyFixed: payroll.rewashPenaltyFixed,
+      rewashFreeQuota: payroll.rewashFreeQuota,
+      rewashRateThresholdPercent: payroll.rewashRateThresholdPercent,
+    };
+    const penaltyRaw = await this.loadPayrollPenaltyLines(
+      id,
+      entries.map((e) => ({
+        workerId: e.workerId,
+        penaltyAmount: e.penaltyAmount,
+      })),
+      snap,
+      settings,
+      { from: payroll.periodFrom, to: payroll.periodTo },
+    );
+
+    return {
+      id: payroll.id,
+      periodFrom: payroll.periodFrom,
+      periodTo: payroll.periodTo,
+      scope: payroll.scope ?? PayrollScope.PERIOD,
+      status: payroll.status,
+      totalAmount: payroll.totalAmount,
+      workLogCount: payroll.workLogCount,
+      workerCount: entries.length,
+      workerIds: entries.map((e) => e.workerId),
+      workerNames: entries.map((e) => e.workerName).filter(Boolean),
+      createdByName: payroll.createdBy?.fullName ?? null,
+      voidedAt: payroll.voidedAt,
+      voidedByName: payroll.voidedBy?.fullName ?? null,
+      voidReason: payroll.voidReason,
+      createdAt: payroll.createdAt,
+      rewashPenaltyMode:
+        payroll.rewashPenaltyMode ??
+        settings.rewashPenaltyMode ??
+        RewashPenaltyMode.PER_RETURN,
+      rewashPenaltyFixed:
+        payroll.rewashPenaltyFixed ?? settings.rewashPenaltyFixed,
+      rewashFreeQuota:
+        payroll.rewashFreeQuota ?? settings.rewashFreeQuota ?? 0,
+      rewashRateThresholdPercent:
+        payroll.rewashRateThresholdPercent ??
+        settings.rewashRateThresholdPercent ??
+        '0',
+      rewashSplitInternalWasherPercent:
+        settings.rewashSplitInternalWasherPercent ?? '100',
+      rewashSplitClientWasherPercent:
+        settings.rewashSplitClientWasherPercent ?? '60',
+      penaltyLines: penaltyRaw.map((l) => ({
+        ...this.mapPenaltyLines([l])[0],
+        workerId: l.workerId,
+        workerName: l.workerName,
+      })),
+      entries,
+    };
+  }
+
+  /** Xodimning o'z statistikasi (dashboard uchun) — baza + o'zgaruvchi − jarima. */
+  async getWorkerSelfSummary(user: AuthUser, fromIso: string, toIso: string) {
+    const { from, to } = this.parsePeriod(fromIso, toIso);
+    const companyId = this.tenantService.requireCompanyId();
+
+    const all = await this.computeEmployeePay(from, to, true);
+    const me = all.find((e) => e.workerId === user.userId);
+
+    const returnedCount = await this.workLogRepo.count({
+      where: {
+        companyId,
+        workerId: user.userId,
+        status: WorkLogStatus.RETURNED,
+        returnedAt: Between(from, to),
+      },
+    });
+    const counted = me?.workCount ?? 0;
+    const rewashRate =
+      counted + returnedCount > 0
+        ? (returnedCount / (counted + returnedCount)) * 100
+        : 0;
+
+    return {
+      from,
+      to,
+      role:
+        user.role === UserRole.DRIVER
+          ? ('driver' as const)
+          : ('worker' as const),
+      workCount: counted.toFixed(2),
+      totalMeasure: (me?.totalMeasure ?? 0).toFixed(2),
+      earned: (me?.earned ?? 0).toFixed(2),
+      baseAmount: (me?.baseAmount ?? 0).toFixed(2),
+      variableAmount: (me?.variableAmount ?? 0).toFixed(2),
+      bonusAmount: (me?.bonusAmount ?? 0).toFixed(2),
+      penaltyAmount: (me?.penaltyAmount ?? 0).toFixed(2),
+      rewashRate: rewashRate.toFixed(1),
+      pickupCount: me?.pickupCount ?? 0,
+      deliveryCount: me?.deliveryCount ?? 0,
+      orderCount: me?.orderCount ?? 0,
+    };
+  }
+
+  private parsePeriod(fromIso: string, toIso: string) {
+    const from = new Date(fromIso);
+    const to = new Date(toIso);
+    if (isNaN(from.getTime()) || isNaN(to.getTime())) {
+      throw new BadRequestException("Sana noto'g'ri");
+    }
+    if (from > to) {
+      throw new BadRequestException(
+        "Davr boshi oxiridan katta bo'lmasligi kerak",
+      );
+    }
+    return { from, to };
+  }
+}

@@ -1,0 +1,501 @@
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import {
+  LogOut,
+  Menu,
+  MoreHorizontal,
+  ChevronsLeft,
+  ChevronsRight,
+  ChevronDown,
+} from 'lucide-react';
+import { useAuthStore } from '@/stores/auth-store';
+import { useCompanyBranding } from '@/modules/companies';
+import {
+  getNavItems,
+  isNavItemActive,
+  isNavGroup,
+  type NavItem,
+  type NavGroup,
+} from '@/lib/role-access';
+import {
+  useSidebarStore,
+} from '@/stores/sidebar-store';
+import { useTranslation } from '@/i18n';
+import { useLabels } from '@/i18n/useLabels';
+import { Button } from '@/components/ui/button';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import { HeaderPreferences } from '@/components/preferences';
+import { HeaderUserMenu } from '@/components/layout/HeaderUserMenu';
+import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { useNotificationStream } from '@/modules/notifications';
+import { SidebarBrand } from '@/components/common/SidebarBrand';
+import { PlatformBrand } from '@/components/common/PlatformBrand';
+import { UserAvatar } from '@/components/common/UserAvatar';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
+
+const TOPBAR_HEIGHT = 'box-border h-14 shrink-0 sm:h-16';
+const TOPBAR_ROW = `${TOPBAR_HEIGHT} flex items-center border-b`;
+
+function SidebarNavItem({
+  to,
+  labelKey,
+  icon: Icon,
+  excludeActivePaths,
+  collapsed,
+  onNavigate,
+}: NavItem & {
+  collapsed?: boolean;
+  onNavigate?: () => void;
+}) {
+  const { t } = useTranslation();
+  const label = t(labelKey);
+  const { pathname } = useLocation();
+  const isActive = isNavItemActive(to, pathname, excludeActivePaths);
+
+  const linkClassName = cn(
+    'relative flex items-center rounded-lg text-sm font-medium transition-colors',
+    collapsed ? 'w-full justify-center px-0 py-2.5' : 'gap-3 px-3 py-2',
+    isActive
+      ? 'bg-primary/10 font-medium text-sidebar-foreground'
+      : 'text-sidebar-foreground/55 hover:bg-sidebar-accent hover:text-sidebar-foreground',
+  );
+
+  const linkContent = (
+    <>
+      {isActive && !collapsed && (
+        <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary" />
+      )}
+      <Icon
+        className={cn(
+          'size-[18px] shrink-0',
+          isActive ? 'text-primary' : 'text-sidebar-foreground/50',
+        )}
+      />
+      {!collapsed && <span className="truncate">{label}</span>}
+    </>
+  );
+
+  if (!collapsed) {
+    return (
+      <NavLink to={to} end={to === '/'} onClick={onNavigate} className={linkClassName}>
+        {linkContent}
+      </NavLink>
+    );
+  }
+
+  return (
+    <div className="w-full">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <NavLink to={to} end={to === '/'} onClick={onNavigate} className={linkClassName}>
+            {linkContent}
+          </NavLink>
+        </TooltipTrigger>
+        <TooltipContent side="right" sideOffset={8}>
+          {label}
+        </TooltipContent>
+      </Tooltip>
+    </div>
+  );
+}
+
+function SidebarNavGroup({
+  group,
+  collapsed,
+  onNavigate,
+}: {
+  group: NavGroup;
+  collapsed?: boolean;
+  onNavigate?: () => void;
+}) {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const label = t(group.labelKey);
+  const { icon: Icon, children } = group;
+
+  const childActive = children.some((c) =>
+    isNavItemActive(c.to, pathname, c.excludeActivePaths),
+  );
+  const [open, setOpen] = useState(childActive);
+
+  useEffect(() => {
+    if (childActive) setOpen(true);
+  }, [childActive]);
+
+  // Yig'ilgan (icon-only) sidebarda guruh bolalarini alohida ikonalar sifatida ko'rsatamiz
+  if (collapsed) {
+    return (
+      <>
+        {children.map((child) => (
+          <SidebarNavItem
+            key={child.to}
+            {...child}
+            collapsed
+            onNavigate={onNavigate}
+          />
+        ))}
+      </>
+    );
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={cn(
+          'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+          childActive
+            ? 'text-sidebar-foreground'
+            : 'text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground',
+        )}
+      >
+        <Icon
+          className={cn(
+            'size-[18px] shrink-0',
+            childActive ? 'text-primary' : 'opacity-65',
+          )}
+        />
+        <span className="flex-1 truncate text-left">{label}</span>
+        <ChevronDown
+          className={cn(
+            'size-4 shrink-0 opacity-40 transition-transform',
+            open && 'rotate-180',
+          )}
+        />
+      </button>
+      {open && (
+        <div className="mt-0.5 ml-4 flex flex-col gap-0.5 border-l border-border/80 pl-3">
+          {children.map((child) => (
+            <SidebarNavItem
+              key={child.to}
+              {...child}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SidebarNav({
+  items,
+  collapsed,
+  onNavigate,
+}: {
+  items: ReturnType<typeof getNavItems>;
+  collapsed?: boolean;
+  onNavigate?: () => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <nav className={cn('flex flex-col gap-0.5', collapsed ? 'px-2' : 'px-3')}>
+      {!collapsed && (
+        <p className="mb-2.5 px-3 text-[11px] font-medium uppercase tracking-wide text-sidebar-foreground/40">
+          {t('nav.menu')}
+        </p>
+      )}
+      {items.map((item) =>
+        isNavGroup(item) ? (
+          <SidebarNavGroup
+            key={item.labelKey}
+            group={item}
+            collapsed={collapsed}
+            onNavigate={onNavigate}
+          />
+        ) : (
+          <SidebarNavItem
+            key={item.to}
+            {...item}
+            collapsed={collapsed}
+            onNavigate={onNavigate}
+          />
+        ),
+      )}
+    </nav>
+  );
+}
+
+function SidebarBody({
+  navItems,
+  user,
+  collapsed,
+  onNavigate,
+  onLogout,
+}: {
+  navItems: ReturnType<typeof getNavItems>;
+  user: ReturnType<typeof useAuthStore.getState>['user'];
+  collapsed?: boolean;
+  onNavigate?: () => void;
+  onLogout: () => void;
+}) {
+  const { t } = useTranslation();
+  const { roles } = useLabels();
+
+  return (
+    <div className="safe-top flex h-full min-h-0 flex-col bg-sidebar text-sidebar-foreground">
+      <div
+        className={cn(
+          TOPBAR_ROW,
+          'border-border/70',
+          collapsed ? 'justify-center px-2' : 'gap-2 px-4',
+        )}
+      >
+        <SidebarBrand collapsed={collapsed} user={user} />
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-4">
+        <SidebarNav
+          items={navItems}
+          collapsed={collapsed}
+          onNavigate={onNavigate}
+        />
+      </div>
+
+      <div
+        className={cn(
+          'shrink-0 space-y-2 border-t border-border/70',
+          collapsed ? 'p-2.5' : 'p-3',
+        )}
+      >
+        {collapsed ? (
+          <>
+            <div className="flex justify-center">
+              <UserAvatar
+                avatarUrl={user?.avatarUrl}
+                fullName={user?.fullName ?? ''}
+                className="size-8"
+                fallbackClassName="bg-sidebar-accent text-xs font-medium text-sidebar-foreground"
+              />
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="mx-auto flex size-8 text-sidebar-foreground/45 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+              onClick={onLogout}
+              title={t('common.logout')}
+            >
+              <LogOut className="size-4" />
+            </Button>
+            {user?.role !== 'super_admin' && (
+              <div className="border-t border-border/70 pt-2">
+                <PlatformBrand collapsed linkable />
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <div className="flex items-center gap-2.5 rounded-lg bg-sidebar-accent px-2.5 py-2">
+              <UserAvatar
+                avatarUrl={user?.avatarUrl}
+                fullName={user?.fullName ?? ''}
+                className="size-8"
+                fallbackClassName="bg-background text-xs font-medium text-sidebar-foreground"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-sidebar-foreground">
+                  {user?.fullName}
+                </p>
+                <p className="truncate text-xs text-sidebar-foreground/45">
+                  {user ? roles[user.role] ?? user.role : ''}
+                </p>
+              </div>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 w-full justify-start px-2.5 text-sidebar-foreground/45 hover:bg-sidebar-accent hover:text-sidebar-foreground"
+              onClick={onLogout}
+            >
+              <LogOut className="size-4" />
+              {t('common.logout')}
+            </Button>
+            {user?.role !== 'super_admin' && (
+              <div className="border-t border-border/70 pt-2">
+                <PlatformBrand compact linkable />
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function DashboardLayout() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { user, logout } = useAuthStore();
+  useCompanyBranding();
+  const { t } = useTranslation();
+  const collapsed = useSidebarStore((s) => s.collapsed);
+  const toggleSidebar = useSidebarStore((s) => s.toggle);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const navItems = getNavItems(user?.role);
+
+  // Real vaqt bildirishnoma oqimini (SSE) ochamiz — butun ilova bo'ylab bitta ulanish.
+  useNotificationStream();
+
+  const mobileTabs = navItems
+    .filter((i): i is NavItem => !isNavGroup(i))
+    .slice(0, 3);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      <aside
+        className={cn(
+          'fixed inset-y-0 left-0 z-40 hidden overflow-hidden border-r border-border transition-[width] duration-300 ease-in-out lg:block',
+          collapsed ? 'w-[72px]' : 'w-[248px]',
+        )}
+      >
+        <SidebarBody
+          navItems={navItems}
+          user={user}
+          collapsed={collapsed}
+          onLogout={handleLogout}
+        />
+      </aside>
+
+      <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+        <SheetContent
+          side="left"
+          className="w-[272px] border-0 bg-sidebar p-0 text-sidebar-foreground"
+        >
+          <SheetHeader className="sr-only">
+            <SheetTitle>{t('common.navigation')}</SheetTitle>
+          </SheetHeader>
+          <SidebarBody
+            navItems={navItems}
+            user={user}
+            onNavigate={() => setMenuOpen(false)}
+            onLogout={handleLogout}
+          />
+        </SheetContent>
+      </Sheet>
+
+      <div
+        className={cn(
+          'transition-[padding-left] duration-300 ease-in-out',
+          collapsed ? 'lg:pl-[72px]' : 'lg:pl-[248px]',
+        )}
+      >
+        <header className="safe-top sticky top-0 z-30 bg-header">
+          <div
+            className={cn(
+              TOPBAR_ROW,
+              'gap-2 border-border/70 px-4 sm:gap-3 sm:px-6',
+            )}
+          >
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-muted-foreground hover:text-foreground lg:hidden"
+              onClick={() => setMenuOpen(true)}
+              aria-label={t('common.openMenu')}
+            >
+              <Menu className="size-5" />
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="icon"
+              className="hidden text-muted-foreground hover:text-foreground lg:inline-flex"
+              onClick={toggleSidebar}
+              aria-label={
+                collapsed ? t('common.expandSidebar') : t('common.collapseSidebar')
+              }
+            >
+              {collapsed ? (
+                <ChevronsRight className="size-5" />
+              ) : (
+                <ChevronsLeft className="size-5" />
+              )}
+            </Button>
+
+            <div className="flex-1" />
+
+            <div className="flex items-center gap-1">
+              <HeaderPreferences className="hidden sm:flex" />
+
+              <NotificationBell />
+
+              <HeaderUserMenu onLogout={handleLogout} />
+            </div>
+          </div>
+        </header>
+
+        <main className="px-4 py-5 pb-28 sm:px-6 sm:py-6 lg:pb-8">
+          <Outlet />
+        </main>
+
+        <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-border/50 bg-card/95 px-4 py-2 backdrop-blur-md lg:hidden">
+          <div className="mx-auto flex max-w-md items-center justify-around">
+            {mobileTabs.map(({ to, labelKey, icon: Icon, excludeActivePaths }) => {
+              const isActive = isNavItemActive(
+                to,
+                location.pathname,
+                excludeActivePaths,
+              );
+              return (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={to === '/'}
+                  className="flex flex-1 flex-col items-center gap-0.5 py-1.5"
+                >
+                  <div
+                    className={cn(
+                      'flex size-10 items-center justify-center rounded-md transition-colors',
+                      isActive ? 'bg-primary/15 text-primary' : 'text-muted-foreground',
+                    )}
+                  >
+                    <Icon className="size-5" />
+                  </div>
+                  <span
+                    className={cn(
+                      'max-w-[64px] truncate text-[10px] font-medium',
+                      isActive ? 'text-primary' : 'text-muted-foreground',
+                    )}
+                  >
+                    {t(labelKey)}
+                  </span>
+                </NavLink>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              className="flex flex-1 flex-col items-center gap-0.5 py-1.5 text-muted-foreground"
+            >
+              <div className="flex size-10 items-center justify-center rounded-md">
+                <MoreHorizontal className="size-5" />
+              </div>
+              <span className="text-[10px] font-medium">{t('common.more')}</span>
+            </button>
+          </div>
+        </nav>
+      </div>
+    </div>
+  );
+}

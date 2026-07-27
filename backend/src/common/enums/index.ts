@@ -1,0 +1,443 @@
+export enum UserRole {
+  SUPER_ADMIN = 'super_admin',
+  COMPANY_ADMIN = 'company_admin',
+  OPERATOR = 'operator',
+  CASHIER = 'cashier',
+  DRIVER = 'driver',
+  WASHER = 'washer',
+  PACKAGER = 'packager',
+}
+
+export enum SubscriptionStatus {
+  TRIAL = 'trial',
+  ACTIVE = 'active',
+  SUSPENDED = 'suspended',
+  CANCELLED = 'cancelled',
+}
+
+export enum OrderDiscountType {
+  NONE = 'none',
+  PERCENT = 'percent',
+  AMOUNT = 'amount',
+}
+
+export enum OrderPriority {
+  NORMAL = 'normal',
+  EXPRESS = 'express',
+}
+
+/** Olib kelish / yetkazish: haydovchi yoki mijozning o‘zi. */
+export enum OrderLogisticsMode {
+  DRIVER = 'driver',
+  CUSTOMER = 'customer',
+}
+
+/** Buyum sexga qaysi sababdan kelgani — qabuldan keyin marshrutni belgilaydi. */
+export enum OrderIntakeReason {
+  /** Haydovchi mijozdan yangi olib keldi. */
+  PICKUP = 'pickup',
+  /** Yetkazishda qayta yuvishga qaytarildi. */
+  REWORK = 'rework',
+  /** Mijoz qabul qilmadi — haydovchi qaytarib keldi. */
+  NOT_ACCEPTED = 'not_accepted',
+}
+
+export enum OrderLifecycleStatus {
+  PENDING = 'pending',
+  IN_TRANSIT = 'in_transit',
+  QUEUED = 'queued',
+  WASHING = 'washing',
+  WASHED = 'washed',
+  PACKAGING = 'packaging',
+  PACKAGED = 'packaged',
+  /**
+   * Sexga keldi — admin/qadoqlovchi jismonan qabul qilishi kutilmoqda.
+   * Chiziqli oqimda emas — "hold" (olib kelish/qayta yuvish/qabul qilmadi kirish nuqtasi).
+   */
+  PENDING_INTAKE = 'pending_intake',
+  /** Omborga qo'yilishi kutilmoqda — qadoqlovchi jismonan skladga joylashi kerak. */
+  PENDING_STORAGE = 'pending_storage',
+  /** Skladda vaqtincha saqlanmoqda (mijoz keyinroq so'ragan). */
+  IN_STORAGE = 'in_storage',
+  READY_FOR_DELIVERY = 'ready_for_delivery',
+  OUT_FOR_DELIVERY = 'out_for_delivery',
+  COMPLETED = 'completed',
+  /** Buyurtma bekor qilingan (operator/admin) — terminal, bazadan o'chmaydi. */
+  CANCELLED = 'cancelled',
+}
+
+export enum ServiceUnitType {
+  SQ_METER = 'sq_meter',
+  PIECE = 'piece',
+  KG = 'kg',
+}
+
+export enum PaymentMethod {
+  CASH = 'cash',
+  CLICK = 'click',
+  TERMINAL = 'terminal',
+}
+
+export enum CustomerSegment {
+  NARX = 'narx',
+  SIFAT = 'sifat',
+  PREMIUM = 'premium',
+  BLACKLIST = 'blacklist',
+}
+
+export enum CustomerSource {
+  INSTAGRAM = 'instagram',
+  TELEGRAM = 'telegram',
+  REFERRAL = 'referral',
+  MANUAL = 'manual',
+}
+
+export enum CustomerFollowUpStatus {
+  PENDING = 'pending',
+  COMPLETED = 'completed',
+  CANCELLED = 'cancelled',
+  CONVERTED = 'converted',
+}
+
+export enum OperatorCallOutcome {
+  ORDER = 'order',
+  FOLLOW_UP = 'follow_up',
+  DECLINED = 'declined',
+}
+
+export enum CustomerCallLogType {
+  ORDER_CREATED = 'order_created',
+  FOLLOW_UP_SCHEDULED = 'follow_up_scheduled',
+  DECLINED = 'declined',
+  FOLLOW_UP_COMPLETED = 'follow_up_completed',
+  FOLLOW_UP_CANCELLED = 'follow_up_cancelled',
+  FOLLOW_UP_RESCHEDULED = 'follow_up_rescheduled',
+  FOLLOW_UP_NO_ORDER = 'follow_up_no_order',
+  FOLLOW_UP_DECLINED_AFTER_CALL = 'follow_up_declined_after_call',
+  FOLLOW_UP_UNREACHABLE = 'follow_up_unreachable',
+  QUALITY_SATISFIED = 'quality_satisfied',
+  QUALITY_NEUTRAL = 'quality_neutral',
+  QUALITY_COMPLAINT = 'quality_complaint',
+  QUALITY_UNREACHABLE = 'quality_unreachable',
+}
+
+export enum FollowUpCallResult {
+  NO_ORDER = 'no_order',
+  DECLINED = 'declined',
+  UNREACHABLE = 'unreachable',
+  OTHER = 'other',
+}
+
+/** Qo'ng'iroq turi — sotuv (qo'lda) yoki sifat nazorati (yetkazishdan keyin avtomatik). */
+export enum FollowUpKind {
+  SALES = 'sales',
+  QUALITY = 'quality',
+}
+
+/** Sifat qo'ng'irog'ida mijoz bahosi. */
+export enum CustomerSatisfaction {
+  SATISFIED = 'satisfied',
+  NEUTRAL = 'neutral',
+  DISSATISFIED = 'dissatisfied',
+}
+
+/** Sifat qo'ng'irog'i natijasi (operator kiritadi). */
+export enum QualityCallResult {
+  SATISFIED = 'satisfied',
+  NEUTRAL = 'neutral',
+  DISSATISFIED = 'dissatisfied',
+  UNREACHABLE = 'unreachable',
+}
+
+export enum PaymentStatus {
+  PENDING = 'pending',
+  COMPLETED = 'completed',
+  FAILED = 'failed',
+  REFUNDED = 'refunded',
+}
+
+export enum PaymentType {
+  /** Buyurtma yopilishida qabul qilingan to'lov. */
+  ORDER = 'order',
+  /** Olib kelish paytida mijozdan olingan avans (buyurtma yopilmaydi). */
+  ADVANCE = 'advance',
+  /** Keyinchalik qarzni yopish uchun to'lov. */
+  DEBT_REPAYMENT = 'debt_repayment',
+}
+
+/** Chiqim (xarajat) turlari. */
+export enum ExpenseCategory {
+  WATER = 'water',
+  ELECTRICITY = 'electricity',
+  GAS = 'gas',
+  RENT = 'rent',
+  SALARY = 'salary',
+  CHEMICALS = 'chemicals',
+  FUEL = 'fuel',
+  TRANSPORT = 'transport',
+  EQUIPMENT = 'equipment',
+  TAX = 'tax',
+  OTHER = 'other',
+}
+
+/** Chiqim tasdiqlash holati. Faqat approved moliyaga hisobga olinadi. */
+export enum ExpenseStatus {
+  PENDING = 'pending',
+  APPROVED = 'approved',
+  REJECTED = 'rejected',
+}
+
+/**
+ * Chiqimni kim to'lagan:
+ * - COMPANY_CASH — korxona kassasidan (darhol kassa chiqimi).
+ * - EMPLOYEE — xodim cho'ntaktan; tasdiqdan keyin korxona unga qarzdor (qaytarish).
+ */
+export enum ExpensePaidBy {
+  COMPANY_CASH = 'company_cash',
+  EMPLOYEE = 'employee',
+}
+
+export enum OrderActivityType {
+  ORDER_CREATED = 'order_created',
+  PICKUP_DRIVER_ASSIGNED = 'pickup_driver_assigned',
+  DELIVERY_DRIVER_ASSIGNED = 'delivery_driver_assigned',
+  ITEM_STATUS_CHANGED = 'item_status_changed',
+  WASHER_JOINED = 'washer_joined',
+  WASHER_JOIN_REQUESTED = 'washer_join_requested',
+  WASHER_REMOVED = 'washer_removed',
+  PACKAGER_JOINED = 'packager_joined',
+  PACKAGER_JOIN_REQUESTED = 'packager_join_requested',
+  PACKAGER_REMOVED = 'packager_removed',
+  PAYMENT_RECEIVED = 'payment_received',
+  PAYMENT_REFUNDED = 'payment_refunded',
+  AMOUNT_WAIVED = 'amount_waived',
+  DEBT_REPAID = 'debt_repaid',
+  PAYMENT_COLLECTED_BY_DRIVER = 'payment_collected_by_driver',
+  PAYMENT_HANDOVER_CONFIRMED = 'payment_handover_confirmed',
+  ORDER_CLOSED = 'order_closed',
+  ORDER_CANCELLED = 'order_cancelled',
+  ORDER_SPLIT = 'order_split',
+  ORDER_CLAIMED = 'order_claimed',
+  EN_ROUTE_CONFIRMED = 'en_route_confirmed',
+  PICKUP_ITEMS_RECORDED = 'pickup_items_recorded',
+  DELIVERY_STARTED = 'delivery_started',
+  DELIVERY_COMPLETED = 'delivery_completed',
+  ORDER_ITEM_CORRECTED = 'order_item_corrected',
+  ORDER_UPDATED = 'order_updated',
+  ORDER_ITEMS_ADDED = 'order_items_added',
+  ORDER_ITEM_REMOVED = 'order_item_removed',
+  STORAGE_REQUESTED = 'storage_requested',
+  RETURNED_FROM_DELIVERY = 'returned_from_delivery',
+  RETURNED_FOR_REWASH = 'returned_for_rewash',
+  INTAKE_PENDING = 'intake_pending',
+  INTAKE_CONFIRMED = 'intake_confirmed',
+  STORAGE_CONFIRMED = 'storage_confirmed',
+  STORAGE_UPDATED = 'storage_updated',
+  RETRIEVED_FROM_STORAGE = 'retrieved_from_storage',
+  CUSTOMER_DROPOFF_CONFIRMED = 'customer_dropoff_confirmed',
+  CUSTOMER_COLLECTED = 'customer_collected',
+  LOGISTICS_MODE_CHANGED = 'logistics_mode_changed',
+}
+
+export enum NotificationCategory {
+  ORDER = 'order',
+  TASK = 'task',
+  PAYMENT = 'payment',
+  WAREHOUSE = 'warehouse',
+  SYSTEM = 'system',
+}
+
+export enum NotificationChannel {
+  IN_APP = 'in_app',
+  SMS = 'sms',
+  TELEGRAM = 'telegram',
+}
+
+/** Bajarilgan ish jurnalidagi rol — yuvuvchi yoki qadoqlovchi. */
+export enum WorkLogRole {
+  WASHER = 'washer',
+  PACKAGER = 'packager',
+}
+
+/**
+ * Xodimga berilgan pul turi (buxgalteriya):
+ * - ADVANCE — avans (davr yopilishidan oldin berilgan).
+ * - SETTLEMENT — hisob-kitob (davr yopilgandan keyin qoldiqni to'lash).
+ * - REIMBURSEMENT — xodim cho'ntaktan to'lagan chiqimni qaytarish.
+ * Hammasi xodim hisobidan (qoldiqdan) ayiriladi; xarajat sifatida qayta
+ * yozilmaydi (SALARY xarajati faqat davr yopilganda hisoblanadi).
+ */
+export enum PayrollPaymentType {
+  ADVANCE = 'advance',
+  SETTLEMENT = 'settlement',
+  REIMBURSEMENT = 'reimbursement',
+}
+
+/**
+ * Payroll qatoridagi rol — buyum ishchilariga (washer/packager) qo'shimcha
+ * haydovchi (driver) ham kiradi. Haydovchi haqi buyurtma summasidan foiz.
+ */
+export enum PayrollRole {
+  WASHER = 'washer',
+  PACKAGER = 'packager',
+  DRIVER = 'driver',
+  OPERATOR = 'operator',
+  CASHIER = 'cashier',
+  COMPANY_ADMIN = 'company_admin',
+}
+
+/**
+ * Bajarilgan ish yozuvining holati:
+ * - COUNTED — ish yakunlandi va KPI'ga hisoblanadi.
+ * - RETURNED — buyum qayta yuvishga qaytdi; ish "Bajarilgan"da ko'rinadi, lekin
+ *   KPI'ga hisoblanmaydi.
+ */
+export enum WorkLogStatus {
+  COUNTED = 'counted',
+  RETURNED = 'returned',
+}
+
+/**
+ * Qayta yuvish asosiy sababi (chart/KPI uchun).
+ * Erkin matn (`rewash_reason`) — qo‘shimcha izoh.
+ */
+export enum RewashCategory {
+  STAIN = 'stain',
+  ODOR = 'odor',
+  INCOMPLETE = 'incomplete',
+  COLOR = 'color',
+  DAMAGE = 'damage',
+  MEASURE = 'measure',
+  PACKAGING = 'packaging',
+  OTHER = 'other',
+}
+
+export const REWASH_CATEGORIES: RewashCategory[] = [
+  RewashCategory.STAIN,
+  RewashCategory.ODOR,
+  RewashCategory.INCOMPLETE,
+  RewashCategory.COLOR,
+  RewashCategory.DAMAGE,
+  RewashCategory.MEASURE,
+  RewashCategory.PACKAGING,
+  RewashCategory.OTHER,
+];
+
+/**
+ * Buxgalteriya defteri (general ledger) hisoblari.
+ * Har pul harakati ikki tomonlama (debit/credit) yoziladi; hisob balansi
+ * shu hisobga tegishli debit − credit (yoki teskarisi, hisob turiga qarab).
+ *
+ * Faza 1 — cash-basis bilan mos (mavjud hisobotlar o'zgarmaydi):
+ * pul (cash/click/terminal) + daromad + chiqim + xodim majburiyati.
+ * Debitor (mijoz qarzi) memo sifatida `customers.debt_balance` da qoladi.
+ */
+export enum LedgerAccount {
+  /** Naqd sandiq (aktiv). */
+  CASH = 'cash',
+  /** Click/e-wallet qoldig'i (aktiv). */
+  CLICK = 'click',
+  /** Terminal/bank qoldig'i (aktiv). */
+  TERMINAL = 'terminal',
+  /** Bank/seyf: kassadan inkassatsiya qilingan naqd (aktiv). */
+  BANK = 'bank',
+  /** Xizmat daromadi (kirim) — cash-basis: to'lov tushganda tan olinadi. */
+  REVENUE = 'revenue',
+  /** Operatsion chiqim (suv, elektr, ijara, kimyo va h.k.) — xarajat. */
+  OPERATING_EXPENSE = 'operating_expense',
+  /** Ish haqi xarajati (accrual — payroll yopilganda) — xarajat. */
+  SALARY_EXPENSE = 'salary_expense',
+  /** Xodim oldidagi majburiyat (passiv): hisoblangan − berilgan. */
+  EMPLOYEE_PAYABLE = 'employee_payable',
+}
+
+/** Hisobning normal tomoni — balansni to'g'ri ishorada hisoblash uchun. */
+export enum LedgerNormalSide {
+  DEBIT = 'debit',
+  CREDIT = 'credit',
+}
+
+/** Har bir hisobning normal tomoni (aktiv/xarajat = debit; passiv/daromad = credit). */
+export const LEDGER_ACCOUNT_NORMAL_SIDE: Record<
+  LedgerAccount,
+  LedgerNormalSide
+> = {
+  [LedgerAccount.CASH]: LedgerNormalSide.DEBIT,
+  [LedgerAccount.CLICK]: LedgerNormalSide.DEBIT,
+  [LedgerAccount.TERMINAL]: LedgerNormalSide.DEBIT,
+  [LedgerAccount.BANK]: LedgerNormalSide.DEBIT,
+  [LedgerAccount.OPERATING_EXPENSE]: LedgerNormalSide.DEBIT,
+  [LedgerAccount.SALARY_EXPENSE]: LedgerNormalSide.DEBIT,
+  [LedgerAccount.REVENUE]: LedgerNormalSide.CREDIT,
+  [LedgerAccount.EMPLOYEE_PAYABLE]: LedgerNormalSide.CREDIT,
+};
+
+/** To'lov usulini pul hisobiga bog'laydi. */
+export const PAYMENT_METHOD_LEDGER_ACCOUNT: Record<PaymentMethod, LedgerAccount> =
+  {
+    [PaymentMethod.CASH]: LedgerAccount.CASH,
+    [PaymentMethod.CLICK]: LedgerAccount.CLICK,
+    [PaymentMethod.TERMINAL]: LedgerAccount.TERMINAL,
+  };
+
+/** Defter yozuvining moliyaviy hodisa turi (audit/filtr uchun). */
+export enum LedgerEntryType {
+  /** Buyurtma/avans/qarz to'lovi tasdiqlandi (pul tushdi). */
+  PAYMENT = 'payment',
+  /** To'lov qaytarildi (refund). */
+  REFUND = 'refund',
+  /** Operatsion chiqim tasdiqlandi. */
+  EXPENSE = 'expense',
+  /** Ish haqi hisoblandi (payroll yopildi). */
+  SALARY_ACCRUAL = 'salary_accrual',
+  /** Xodimga pul berildi (avans/hisob-kitob/qaytarish). */
+  EMPLOYEE_PAYMENT = 'employee_payment',
+  /** Bonus (qo'lda tuzatish). */
+  ADJUSTMENT = 'adjustment',
+  /** Inkassatsiya — kassadan naqd bank/seyfga o'tkazildi. */
+  ENCASHMENT = 'encashment',
+  /** Qo'lda tuzatish/ochilish qoldig'i. */
+  MANUAL = 'manual',
+}
+
+/** Defter yozuvi qaysi manba jadvalga bog'langani. */
+export enum LedgerRefType {
+  PAYMENT = 'payment',
+  EXPENSE = 'expense',
+  PAYROLL = 'payroll',
+  EMPLOYEE_PAYMENT = 'employee_payment',
+  PAYROLL_ADJUSTMENT = 'payroll_adjustment',
+  ORDER = 'order',
+  MANUAL = 'manual',
+}
+
+/** Moliyaviy audit jurnalidagi yozuv turi (qaysi jadval). */
+export enum FinancialAuditEntityType {
+  EXPENSE = 'expense',
+  EMPLOYEE_PAYMENT = 'employee_payment',
+  PAYROLL_ADJUSTMENT = 'payroll_adjustment',
+  PAYMENT = 'payment',
+}
+
+/** Moliyaviy audit jurnalidagi amal turi. */
+export enum FinancialAuditAction {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  APPROVE = 'approve',
+  REJECT = 'reject',
+  REFUND = 'refund',
+}
+
+export const ORDER_STATUS_FLOW: OrderLifecycleStatus[] = [
+  OrderLifecycleStatus.PENDING,
+  OrderLifecycleStatus.IN_TRANSIT,
+  OrderLifecycleStatus.QUEUED,
+  OrderLifecycleStatus.WASHING,
+  OrderLifecycleStatus.WASHED,
+  OrderLifecycleStatus.PACKAGING,
+  OrderLifecycleStatus.PACKAGED,
+  OrderLifecycleStatus.READY_FOR_DELIVERY,
+  OrderLifecycleStatus.OUT_FOR_DELIVERY,
+  OrderLifecycleStatus.COMPLETED,
+];

@@ -1,0 +1,41 @@
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+
+/** Sonli chip filtrlar — masalan muddat bo'yicha (Barchasi / Kechikkan / Bugun / Kelgusi). */
+export function FilterCountChips({
+  items,
+  activeValue,
+  onSelect,
+}: {
+  items: { value: string; label: string; count?: number }[];
+  activeValue: string;
+  onSelect: (value: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {items.map(({ value, label, count }) => {
+        const isActive = activeValue === value;
+        return (
+          <Button
+            key={value || 'all'}
+            size="sm"
+            variant={isActive ? 'default' : 'outline'}
+            onClick={() => onSelect(value)}
+          >
+            {label}
+            {count != null ? (
+              <span
+                className={cn(
+                  'ml-1.5 rounded-full px-1.5 text-xs font-medium tabular-nums',
+                  isActive ? 'bg-background/20' : 'bg-muted text-muted-foreground',
+                )}
+              >
+                {count}
+              </span>
+            ) : null}
+          </Button>
+        );
+      })}
+    </div>
+  );
+}

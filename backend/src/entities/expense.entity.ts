@@ -1,0 +1,109 @@
+import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
+import { ExpenseCategory, ExpensePaidBy, ExpenseStatus } from '../common/enums';
+import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
+import { User } from './user.entity';
+import { EmployeePayment } from './employee-payment.entity';
+
+@Entity('expenses')
+@Index(['companyId', 'status', 'createdAt'])
+@Index(['companyId', 'payerId', 'status'])
+export class Expense extends BaseTenantEntity {
+  @Column({ type: 'decimal', precision: 12, scale: 2 })
+  amount: string;
+
+  @Column({ type: 'enum', enum: ExpenseCategory })
+  category: ExpenseCategory;
+
+  @Column({ type: 'text', nullable: true })
+  note: string | null;
+
+  /** Chek/kvitansiya rasmi (ixtiyoriy). */
+  @Column({ name: 'receipt_url', type: 'text', nullable: true })
+  receiptUrl: string | null;
+
+  /** Chiqim sodir bo'lgan sana. */
+  @Column({ name: 'spent_at', type: 'timestamptz' })
+  spentAt: Date;
+
+  @Column({
+    type: 'enum',
+    enum: ExpenseStatus,
+    default: ExpenseStatus.PENDING,
+  })
+  status: ExpenseStatus;
+
+  /**
+   * Kim to'lagan: kassa yoki xodim cho'ntagi.
+   * Xodim to'lagan + tasdiqlangan → qaytarilmaguncha xodim balansiga qo'shiladi.
+   */
+  @Column({
+    name: 'paid_by',
+    type: 'enum',
+    enum: ExpensePaidBy,
+    default: ExpensePaidBy.COMPANY_CASH,
+  })
+  paidBy: ExpensePaidBy;
+
+  /** Cho'ntaktan to'lagan xodim (paidBy=employee). */
+  @Column({ name: 'payer_id', type: 'uuid', nullable: true })
+  payerId: string | null;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'payer_id' })
+  payer: User | null;
+
+  /** Korxona qaytargan vaqt (null = hali to'liq qaytarilmagan). */
+  @Column({ name: 'reimbursed_at', type: 'timestamptz', nullable: true })
+  reimbursedAt: Date | null;
+
+  /**
+   * Qisman/to'liq qaytarilgan summa (FIFO).
+   * reimbursedAmount >= amount bo'lsa reimbursedAt qo'yiladi.
+   */
+  @Column({
+    name: 'reimbursed_amount',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  reimbursedAmount: string;
+
+  /** Qaysi xodim to'lovi orqali to'liq yopilgan (oxirgi). */
+  @Column({ name: 'reimbursement_payment_id', type: 'uuid', nullable: true })
+  reimbursementPaymentId: string | null;
+
+  @ManyToOne(() => EmployeePayment, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'reimbursement_payment_id' })
+  reimbursementPayment: EmployeePayment | null;
+
+  @Column({ name: 'created_by_id', type: 'uuid', nullable: true })
+  createdById: string | null;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'created_by_id' })
+  createdBy: User | null;
+
+  /** Kim qo'shgani (rol) — audit uchun. */
+  @Column({
+    name: 'created_by_role',
+    type: 'varchar',
+    length: 50,
+    nullable: true,
+  })
+  createdByRole: string | null;
+
+  /** Admin (tasdiqlagan yoki rad etgan). status maydoni qaysi ekanini bildiradi. */
+  @Column({ name: 'reviewed_by_id', type: 'uuid', nullable: true })
+  reviewedById: string | null;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'reviewed_by_id' })
+  reviewedBy: User | null;
+
+  @Column({ name: 'reviewed_at', type: 'timestamptz', nullable: true })
+  reviewedAt: Date | null;
+
+  @Column({ name: 'reject_reason', type: 'text', nullable: true })
+  rejectReason: string | null;
+}

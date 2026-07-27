@@ -1,0 +1,74 @@
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { queryKeys } from '@/api';
+import { notificationsApi } from '../api/notifications.api';
+import type { NotificationPreferences } from '../types/notification.types';
+
+// O'qilmaganlar soni — qo'ng'iroq nishoni (badge) uchun. SSE uni real vaqtda yangilaydi,
+// lekin dastlabki qiymat va zaxira (fallback) uchun so'rov ham qilamiz.
+export function useUnreadCount() {
+  return useQuery({
+    queryKey: queryKeys.notifications.unreadCount,
+    queryFn: () => notificationsApi.unreadCount(),
+    staleTime: 30_000,
+  });
+}
+
+// Bildirishnomalar ro'yxati (infinite scroll, kursorli).
+export function useNotificationsList(enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.notifications.list,
+    queryFn: ({ pageParam }) =>
+      notificationsApi.list({ cursor: pageParam as string | undefined, limit: 20 }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    enabled,
+  });
+}
+
+export function useMarkNotificationRead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => notificationsApi.markRead(id),
+    onSuccess: (result) => {
+      queryClient.setQueryData(queryKeys.notifications.unreadCount, result.unreadCount);
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications.list });
+    },
+  });
+}
+
+export function useMarkAllNotificationsRead() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => notificationsApi.markAllRead(),
+    onSuccess: () => {
+      queryClient.setQueryData(queryKeys.notifications.unreadCount, 0);
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications.list });
+    },
+  });
+}
+
+// ---- Sozlamalar (admin) ----
+
+export function useNotificationSettings(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.notifications.settings,
+    queryFn: () => notificationsApi.getSettings(),
+    enabled,
+  });
+}
+
+export function useUpdateNotificationSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (preferences: NotificationPreferences) =>
+      notificationsApi.updateSettings(preferences),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.notifications.settings, data);
+    },
+  });
+}

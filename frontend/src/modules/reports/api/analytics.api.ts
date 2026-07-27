@@ -1,0 +1,599 @@
+import { api } from '@/api';
+
+export interface DateRangeParams {
+  period?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+function toParams(r: DateRangeParams): Record<string, string> {
+  const p: Record<string, string> = {};
+  if (r.period) p.period = r.period;
+  if (r.period === 'custom') {
+    if (r.dateFrom) p.dateFrom = r.dateFrom;
+    if (r.dateTo) p.dateTo = r.dateTo;
+  }
+  return p;
+}
+
+// ─── Overview ─────────────────────────────────────────────────
+
+export interface OverviewKpi {
+  revenue: string;
+  revenueGrowth: number | null;
+  profit: string;
+  profitGrowth: number | null;
+  margin: string;
+  expenses: string;
+  orders: number;
+  ordersGrowth: number | null;
+  completed: number;
+  completedGrowth: number | null;
+  avgCheck: string;
+  avgCheckGrowth: number | null;
+  newCustomers: number;
+  newCustomersGrowth: number | null;
+  debt: string;
+  totalItems: number;
+  expressShare: string;
+  repeatRate: string | null;
+  unpaid: string;
+  collectionRate: string | null;
+  wipOpen: number;
+}
+
+export interface OverviewTrendPoint {
+  day: string;
+  revenue: string;
+  orders: number;
+}
+
+export interface OverviewReport {
+  from: string;
+  to: string;
+  kpi: OverviewKpi;
+  trend: OverviewTrendPoint[];
+  topServices: { name: string; revenue: string }[];
+  topWorkers: { name: string; earned: string }[];
+  wipByStatus: { status: string; count: number }[];
+}
+
+// ─── Orders ───────────────────────────────────────────────────
+
+export interface OrdersReport {
+  from: string;
+  to: string;
+  statusCounts: { status: string; count: number }[];
+  created: number;
+  completed: number;
+  cancelled: {
+    count: number;
+    value: string;
+    reasons: { reason: string; count: number }[];
+  };
+  rewash: {
+    counted: number;
+    returned: number;
+    rate: string;
+    reasons: { reason: string; count: number }[];
+    byRole: { role: string; count: number }[];
+  };
+  stages: {
+    pickupLag: string;
+    wash: string;
+    package: string;
+    delivery: string;
+  };
+  byPriority: {
+    priority: string;
+    count: number;
+    revenue: string;
+    avgLeadTimeHours: string;
+  }[];
+  delivery: {
+    deliveredCount: number;
+    avgLeadTimeHours: string;
+    onTime: number;
+    late: number;
+    scheduledCount: number;
+    onTimeRate: string | null;
+  };
+  unpaid: string;
+  collectionRate: string | null;
+  wipOpen: number;
+  wipByStatus: { status: string; count: number }[];
+}
+
+// ─── Workforce ────────────────────────────────────────────────
+
+export type EmployeeRole =
+  | 'washer'
+  | 'packager'
+  | 'driver'
+  | 'operator'
+  | 'cashier'
+  | 'company_admin';
+
+export interface WorkforceRow {
+  workerId: string;
+  workerName: string;
+  role: EmployeeRole;
+  workCount: string;
+  totalMeasure: string;
+  measureSqm: string;
+  measureKg: string;
+  baseAmount: string;
+  variableAmount: string;
+  earned: string;
+  rewashRate: string;
+  itemsCounted: number;
+  itemsReturned: number;
+  pickupCount: number;
+  deliveryCount: number;
+  deliveryScheduled: number;
+  deliveryOnTime: number;
+  orderCount: number;
+  ordersCancelled: number;
+  revenueGenerated: string;
+  revenueDelivered: string;
+  onTimeRate: string | null;
+  pickupOnTimeRate: string | null;
+  cashCollected: string;
+  paymentsRecorded: number;
+  paymentsAmount: string;
+  ordersStored: number;
+}
+
+export interface WorkforceRoleSummaries {
+  washer: {
+    workerCount: number;
+    totalPay: string;
+    workShare: string;
+    itemsParticipated: number;
+    measureSqm: string;
+    measureKg: string;
+    avgRewashRate: string;
+  };
+  packager: {
+    workerCount: number;
+    totalPay: string;
+    workShare: string;
+    itemsParticipated: number;
+    measureSqm: string;
+    measureKg: string;
+    avgRewashRate: string;
+    ordersStored: number;
+  };
+  driver: {
+    workerCount: number;
+    totalPay: string;
+    pickups: number;
+    deliveries: number;
+    onTimeRate: string | null;
+    cashCollected: string;
+    revenueDelivered: string;
+  };
+  operator: {
+    workerCount: number;
+    totalPay: string;
+    ordersCreated: number;
+    ordersCancelled: number;
+    cancelRate: string;
+    revenue: string;
+  };
+  cashier: {
+    workerCount: number;
+    totalPay: string;
+    paymentsRecorded: number;
+    amount: string;
+  };
+}
+
+export interface WorkforceReport {
+  from: string;
+  to: string;
+  totalPay: string;
+  workerCount: number;
+  rows: WorkforceRow[];
+  roleSummaries: WorkforceRoleSummaries;
+}
+
+export interface WorkerServiceRow {
+  serviceId: string;
+  serviceName: string;
+  unitType: string;
+  workCount: string;
+  itemCount: number;
+  measure: string;
+  rewashCount: number;
+  rewashRate: string;
+  earned: string;
+  payModel?: 'per_unit' | 'percent';
+  unitRate?: string | null;
+  percent?: number | null;
+  /** Davr ichida tarif o'zgargan — ko'paytma yashiriladi. */
+  rateMixed?: boolean;
+}
+
+/** Kunlik multi-line chart: xizmat seriyalari. */
+export interface DailyMeasureByServiceBlock {
+  series: { key: string; name: string }[];
+  points: { day: string; [key: string]: string | number }[];
+}
+
+export type RoleScorecard =
+  | {
+      kind: 'washer';
+      itemsCounted: number;
+      itemsReturned: number;
+      rewashRate: string;
+      workShare: string;
+      avgShare?: string;
+      teamWorkPct?: string;
+      measureSqm: string;
+      measureKg: string;
+      measurePiece?: string;
+      avgSqmPerDay?: string;
+      avgKgPerDay?: string;
+      avgPiecePerDay?: string;
+      activeDays: number;
+      avgPerDay: string;
+      topRewashService?: {
+        serviceId: string;
+        serviceName: string;
+        count: number;
+      } | null;
+      topWorkService?: {
+        serviceId: string;
+        serviceName: string;
+        count: number;
+      } | null;
+    }
+  | {
+      kind: 'packager';
+      itemsCounted: number;
+      itemsReturned: number;
+      rewashRate: string;
+      workShare: string;
+      avgShare?: string;
+      teamWorkPct?: string;
+      measureSqm: string;
+      measureKg: string;
+      measurePiece?: string;
+      avgSqmPerDay?: string;
+      avgKgPerDay?: string;
+      avgPiecePerDay?: string;
+      activeDays: number;
+      avgPerDay: string;
+      ordersStored: number;
+      returnsInitiated: number;
+      topRewashService?: {
+        serviceId: string;
+        serviceName: string;
+        count: number;
+      } | null;
+      topWorkService?: {
+        serviceId: string;
+        serviceName: string;
+        count: number;
+      } | null;
+    }
+  | {
+      kind: 'operator';
+      ordersCreated: number;
+      ordersCancelled: number;
+      cancelRate: string;
+      revenue: string;
+      avgCheck: string;
+      followUps: number;
+      conversions: number;
+      conversionRate: string | null;
+      activeDays: number;
+      avgPerDay: string;
+    }
+  | {
+      kind: 'cashier';
+      paymentsRecorded: number;
+      amount: string;
+      confirmed: number;
+      confirmedAmount: string;
+      byMethod: { cash: string; click: string; terminal: string };
+    }
+  | {
+      kind: 'driver';
+      pickups: number;
+      deliveries: number;
+      onTime: number;
+      onTimeRate: string | null;
+      pickupOnTimeRate: string | null;
+      revenueDelivered: string;
+      cashCollected: string;
+      cashPayments: number;
+    }
+  | { kind: 'worker' };
+
+export interface WorkforceDetail {
+  from: string;
+  to: string;
+  workerId: string;
+  workerName: string | null;
+  role: EmployeeRole | '';
+  monthlySalary: string;
+  earned: string;
+  baseAmount: string;
+  variableAmount: string;
+  bonusAmount?: string;
+  penaltyAmount?: string;
+  workCount: string;
+  totalMeasure: string;
+  rewashRate: string;
+  returnedCount: number;
+  pickupCount: number;
+  deliveryCount: number;
+  activeDays: number;
+  avgPerDay: string;
+  /** Taqqoslash bazasi — oldingi teng uzunlikdagi davr. */
+  prevFrom?: string;
+  prevTo?: string;
+  earnedGrowth?: number | null;
+  workCountGrowth?: number | null;
+  totalMeasureGrowth?: number | null;
+  activeDaysGrowth?: number | null;
+  avgPerDayGrowth?: number | null;
+  /** O'sishi yaxshi emas — UI'da teskari rangda ko'rsatiladi. */
+  rewashRateGrowth?: number | null;
+  pickupCountGrowth?: number | null;
+  deliveryCountGrowth?: number | null;
+  serviceBreakdown: WorkerServiceRow[];
+  dailyTrend: {
+    day: string;
+    count: number;
+    measureSqm?: number;
+    measureKg?: number;
+    measurePiece?: number;
+    /** Kunlik ish bo‘yicha haq (variable). */
+    earned?: number;
+  }[];
+  /** m² / kg / dona xizmatlar: kunlik multi-line chart. */
+  dailyMeasureByService?: {
+    sq_meter: DailyMeasureByServiceBlock;
+    kg: DailyMeasureByServiceBlock;
+    piece: DailyMeasureByServiceBlock;
+  };
+  /** @deprecated dailyMeasureByService.sq_meter */
+  dailySqmByService?: DailyMeasureByServiceBlock;
+  rewashReasons: { reason: string; count: number }[];
+  scorecard: RoleScorecard;
+  sourceOrders: {
+    totalEarned: string;
+    orders: SourceOrder[];
+  };
+  payBreakdown?: import('@/modules/payroll').WorkerPayBreakdownApi;
+}
+
+export interface SourceOrder {
+  orderId: string;
+  orderNumber: number;
+  date: string;
+  kind: 'service' | 'pickup' | 'delivery' | 'operator';
+  count: number;
+  earned: string;
+  measure?: string | null;
+  unitType?: string | null;
+  unitRate?: string | null;
+  baseAmount?: string | null;
+  percent?: number | null;
+  perOrder?: string | null;
+}
+
+/** Kun yoki xizmat modalidagi bitta ish qatori. */
+export interface WorkerWorkLine {
+  orderId: string;
+  orderNumber: number;
+  orderItemId: string;
+  shortId: string;
+  date: string;
+  serviceId: string;
+  serviceName: string;
+  unitType: string;
+  quantity: number;
+  width: string | null;
+  length: string | null;
+  area: string | null;
+  /** To‘liq buyum o‘lchami (ulushsiz). */
+  itemMeasure: string;
+  share: string;
+  sharePercent: number;
+  measure: string;
+  unitRate: string | null;
+  percent: number | null;
+  earned: string;
+  /** RETURNED yozuvlarda sabab kodi. */
+  rewashCategory?: string | null;
+  returnedByRole?: string | null;
+  returnedByName?: string | null;
+  /** client = mijozdan; shop = sexda topilgan. */
+  returnSource?: 'client' | 'shop' | null;
+}
+
+export interface WorkerWorkLines {
+  title: string;
+  day: string | null;
+  serviceId: string | null;
+  orderId?: string | null;
+  rewash?: boolean;
+  payModel: 'per_unit' | 'percent';
+  lines: WorkerWorkLine[];
+  totalEarned: string;
+  totalMeasure: string;
+}
+
+// ─── Services ─────────────────────────────────────────────────
+
+export interface ServiceRow {
+  serviceId: string;
+  name: string;
+  unitType: string;
+  itemCount: number;
+  volume: string;
+  orderAmount: string;
+  revenue: string;
+  avgPrice: string;
+  share: string;
+  rewashRate: string;
+}
+
+export interface ServicesReport {
+  from: string;
+  to: string;
+  totalRevenue: string;
+  totalOrderAmount: string;
+  serviceCount: number;
+  rows: ServiceRow[];
+}
+
+// ─── Customers & Quality ──────────────────────────────────────
+
+export interface CustomersReport {
+  from: string;
+  to: string;
+  newCustomers: number;
+  totalCustomers: number;
+  repeatRate: string | null;
+  newOrders: number;
+  returningOrders: number;
+  segments: { segment: string; count: number }[];
+  sources: { source: string; count: number }[];
+  topCustomers: {
+    customerId: string;
+    name: string;
+    orders: number;
+    revenue: string;
+  }[];
+  debtAging: { current: string; d7: string; d30: string; d30plus: string };
+  topDebtors: {
+    customerId: string;
+    name: string;
+    phone: string | null;
+    balance: string;
+    dueAt: string | null;
+    bucket: 'current' | 'd7' | 'd30' | 'd30plus';
+  }[];
+  quality: {
+    total: number;
+    satisfied: number;
+    neutral: number;
+    dissatisfied: number;
+    complaints: number;
+    complaintRate: string | null;
+    satisfactionRate: string | null;
+  };
+  salesConversion: {
+    converted: number;
+    total: number;
+    rate: string | null;
+  };
+}
+
+// ─── Finance / P&L ────────────────────────────────────────────
+
+export interface PnlReport {
+  from: string;
+  to: string;
+  revenue: string;
+  totalExpenses: string;
+  profit: string;
+  margin: string;
+  expensesByCategory: { category: string; total: string }[];
+  incomeByMethod: { cash: string; click: string; terminal: string };
+  incomeByType: { type: string; total: string }[];
+  revenueByService: { name: string; revenue: string }[];
+  discounts: string;
+  debt: string;
+  cancelLoss: string;
+}
+
+export type CashFlowAccount =
+  | 'cash'
+  | 'click'
+  | 'terminal'
+  | 'bank';
+
+export interface CashFlowReport {
+  from: string;
+  to: string;
+  accounts: {
+    account: CashFlowAccount;
+    opening: string;
+    inflow: string;
+    outflow: string;
+    closing: string;
+  }[];
+  totals: {
+    opening: string;
+    inflow: string;
+    outflow: string;
+    closing: string;
+  };
+}
+
+export const analyticsApi = {
+  cashFlow: (r: DateRangeParams) =>
+    api
+      .get<CashFlowReport>('/reports/finance/cash-flow', { params: toParams(r) })
+      .then((res) => res.data),
+  overview: (r: DateRangeParams) =>
+    api
+      .get<OverviewReport>('/reports/overview', { params: toParams(r) })
+      .then((res) => res.data),
+  orders: (r: DateRangeParams) =>
+    api
+      .get<OrdersReport>('/reports/orders', { params: toParams(r) })
+      .then((res) => res.data),
+  services: (r: DateRangeParams) =>
+    api
+      .get<ServicesReport>('/reports/services', { params: toParams(r) })
+      .then((res) => res.data),
+  customers: (r: DateRangeParams) =>
+    api
+      .get<CustomersReport>('/reports/customers', { params: toParams(r) })
+      .then((res) => res.data),
+  workforce: (r: DateRangeParams) =>
+    api
+      .get<WorkforceReport>('/reports/workforce', { params: toParams(r) })
+      .then((res) => res.data),
+  workforceDetail: (workerId: string, r: DateRangeParams) =>
+    api
+      .get<WorkforceDetail>(`/reports/workforce/${workerId}`, {
+        params: toParams(r),
+      })
+      .then((res) => res.data),
+  myWorkforce: (r: DateRangeParams) =>
+    api
+      .get<WorkforceDetail>('/reports/me/workforce', { params: toParams(r) })
+      .then((res) => res.data),
+  workforceLines: (
+    workerId: string | 'me',
+    r: DateRangeParams & {
+      day?: string;
+      serviceId?: string;
+      orderId?: string;
+      rewash?: boolean;
+    },
+  ) => {
+    const params: Record<string, string> = { ...toParams(r) };
+    if (r.day) params.day = r.day;
+    if (r.serviceId) params.serviceId = r.serviceId;
+    if (r.orderId) params.orderId = r.orderId;
+    if (r.rewash) params.rewash = 'true';
+    const url =
+      workerId === 'me'
+        ? '/reports/me/workforce/lines'
+        : `/reports/workforce/${workerId}/lines`;
+    return api.get<WorkerWorkLines>(url, { params }).then((res) => res.data);
+  },
+  pnl: (r: DateRangeParams) =>
+    api
+      .get<PnlReport>('/reports/finance/pnl', { params: toParams(r) })
+      .then((res) => res.data),
+};

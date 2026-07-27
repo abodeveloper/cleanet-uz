@@ -1,0 +1,56 @@
+# ── Monorepo .gitignore (frontend + backend + mobile) ──
+
+# Bog'liqliklar
+node_modules/
+
+# Build natijalari
+dist/
+dist-ssr/
+build/
+web-build/
+*.tsbuildinfo
+
+# Muhit / maxfiy fayllar (env) — .example qoladi
+.env
+.env.local
+.env.*.local
+*.local
+
+# Backend: yuklangan fayllar (foydalanuvchi ma'lumoti — runtime)
+backend/uploads/
+.temp
+.tmp
+
+# Expo / mobile native
+.expo/
+expo-env.d.ts
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+*.pem
+
+# Loglar
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Testlar
+coverage/
+.nyc_output/
+
+# OS
+.DS_Store
+
+# Muharrirlar
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Claude lokal sozlamalari
+.claude/settings.local.json

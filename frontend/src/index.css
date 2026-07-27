@@ -1,0 +1,163 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-background: #e9ecef;
+  --color-foreground: #1a1f26;
+  --color-header: #ffffff;
+  --color-card: #ffffff;
+  --color-card-foreground: #1a1f26;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #1a1f26;
+  --color-primary: #14b8a6;
+  --color-primary-foreground: #042f2e;
+  --color-secondary: #e2e6ec;
+  --color-secondary-foreground: #1a1f26;
+  --color-muted: #e2e6ec;
+  --color-muted-foreground: #5c6570;
+  --color-accent: #ccfbf1;
+  --color-accent-foreground: #0f766e;
+  --color-destructive: #ef4444;
+  --color-destructive-foreground: #ffffff;
+  --color-border: rgb(0 0 0 / 0.08);
+  --color-input: rgb(0 0 0 / 0.06);
+  --color-ring: #2dd4bf;
+  --color-sidebar: #ffffff;
+  --color-sidebar-foreground: #1a1f26;
+  --color-sidebar-muted: #0f766e;
+  --color-sidebar-accent: #f3f5f7;
+  --color-success: #10b981;
+  --color-warning: #f59e0b;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
+  --shadow-soft: 0 12px 40px rgb(0 0 0 / 0.1);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.05), 0 8px 24px rgb(0 0 0 / 0.06);
+  --shadow-float: 0 16px 48px rgb(0 0 0 / 0.12);
+}
+
+.dark {
+  --color-background: #0d1117;
+  --color-foreground: #e6edf3;
+  --color-header: #161b22;
+  --color-card: #161b22;
+  --color-card-foreground: #e6edf3;
+  --color-popover: #1c2128;
+  --color-popover-foreground: #e6edf3;
+  --color-primary: #2dd4bf;
+  --color-primary-foreground: #042f2e;
+  --color-secondary: #21262d;
+  --color-secondary-foreground: #e6edf3;
+  --color-muted: #21262d;
+  --color-muted-foreground: #8b949e;
+  --color-accent: #134e4a;
+  --color-accent-foreground: #99f6e4;
+  --color-destructive: #f87171;
+  --color-destructive-foreground: #1a1f26;
+  --color-border: rgb(255 255 255 / 0.08);
+  --color-input: rgb(255 255 255 / 0.06);
+  --color-ring: #2dd4bf;
+  --color-sidebar: #0d1117;
+  --color-sidebar-foreground: #e6edf3;
+  --color-sidebar-muted: #2dd4bf;
+  --color-sidebar-accent: #161b22;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.2), 0 8px 24px rgb(0 0 0 / 0.25);
+  --shadow-float: 0 16px 48px rgb(0 0 0 / 0.4);
+}
+
+/* Login hero — doim to'q brand panel (theme sidebaridan mustaqil) */
+.login-hero {
+  --color-sidebar: #0c1a19;
+  --color-sidebar-foreground: #d1fae5;
+  --color-sidebar-muted: #5eead4;
+  --color-sidebar-accent: rgb(255 255 255 / 0.08);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+#root {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.table-scroll {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.table-scroll table {
+  min-width: 560px;
+}
+
+@media (max-width: 640px) {
+  .table-scroll::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 24px;
+    pointer-events: none;
+    background: linear-gradient(to left, var(--color-card), transparent);
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(0 0 0 / 0.15);
+  border-radius: 999px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: rgb(255 255 255 / 0.15);
+}
+
+/* Leaflet xarita to'liq ekranda butun maydonni egallashi uchun */
+.customer-map-wrapper:fullscreen,
+.customer-map-wrapper:-webkit-full-screen {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--color-background);
+  border-radius: 0;
+}
+
+.customer-map-wrapper:fullscreen .customer-map-container,
+.customer-map-wrapper:-webkit-full-screen .customer-map-container {
+  flex: 1 1 0%;
+  height: 100%;
+  min-height: 0;
+}

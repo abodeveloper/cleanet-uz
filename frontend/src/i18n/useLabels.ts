@@ -1,0 +1,166 @@
+import { useMemo } from 'react';
+import { useTranslation } from './useTranslation';
+import type { SubscriptionStatus } from '@/modules/companies/schemas/company.schema';
+
+export function useLabels() {
+  const { t } = useTranslation();
+
+  return useMemo(
+    () => ({
+      roles: {
+        super_admin: t('roles.super_admin'),
+        company_admin: t('roles.company_admin'),
+        operator: t('roles.operator'),
+        cashier: t('roles.cashier'),
+        driver: t('roles.driver'),
+        washer: t('roles.washer'),
+        packager: t('roles.packager'),
+      } as Record<string, string>,
+      orderStatus: {
+        pending: t('orderStatus.pending'),
+        in_transit: t('orderStatus.in_transit'),
+        queued: t('orderStatus.queued'),
+        washing: t('orderStatus.washing'),
+        washed: t('orderStatus.washed'),
+        packaging: t('orderStatus.packaging'),
+        packaged: t('orderStatus.packaged'),
+        pending_intake: t('orderStatus.pending_intake'),
+        pending_storage: t('orderStatus.pending_storage'),
+        in_storage: t('orderStatus.in_storage'),
+        ready_for_delivery: t('orderStatus.ready_for_delivery'),
+        out_for_delivery: t('orderStatus.out_for_delivery'),
+        completed: t('orderStatus.completed'),
+        cancelled: t('orderStatus.cancelled'),
+      } as Record<string, string>,
+      subscriptionStatus: {
+        trial: t('subscriptionStatus.trial'),
+        active: t('subscriptionStatus.active'),
+        suspended: t('subscriptionStatus.suspended'),
+        cancelled: t('subscriptionStatus.cancelled'),
+      } as Record<SubscriptionStatus, string>,
+      subscriptionStatusOptions: (
+        ['trial', 'active', 'suspended', 'cancelled'] as SubscriptionStatus[]
+      ).map((value) => ({
+        value,
+        label: t(`subscriptionStatus.${value}`),
+      })),
+      paymentMethods: [
+        { value: 'cash', label: t('payment.cash') },
+        { value: 'click', label: t('payment.click') },
+        { value: 'terminal', label: t('payment.terminal') },
+      ] as const,
+      expenseCategories: (
+        [
+          'water',
+          'electricity',
+          'gas',
+          'rent',
+          'salary',
+          'chemicals',
+          'fuel',
+          'transport',
+          'equipment',
+          'tax',
+          'other',
+        ] as const
+      ).map((value) => ({ value, label: t(`expenses.categories.${value}`) })),
+      expenseStatus: {
+        pending: t('expenses.status.pending'),
+        approved: t('expenses.status.approved'),
+        rejected: t('expenses.status.rejected'),
+      } as Record<string, string>,
+      serviceUnits: {
+        sq_meter: t('services.units.sqMeter'),
+        piece: t('services.units.piece'),
+        kg: t('services.units.kg'),
+      } as Record<string, string>,
+      rewashCategories: {
+        stain: t('rewashCategories.stain'),
+        odor: t('rewashCategories.odor'),
+        incomplete: t('rewashCategories.incomplete'),
+        color: t('rewashCategories.color'),
+        damage: t('rewashCategories.damage'),
+        measure: t('rewashCategories.measure'),
+        packaging: t('rewashCategories.packaging'),
+        other: t('rewashCategories.other'),
+      } as Record<string, string>,
+      serviceUnitOptions: [
+        { value: 'sq_meter', label: t('services.units.sqMeter') },
+        { value: 'piece', label: t('services.units.piece') },
+        { value: 'kg', label: t('services.units.kg') },
+      ],
+      orderStatusOptions: (
+        [
+          'pending',
+          'in_transit',
+          'queued',
+          'washing',
+          'washed',
+          'packaging',
+          'packaged',
+          'ready_for_delivery',
+          'out_for_delivery',
+          'completed',
+        ] as const
+      ).map((value) => ({
+        value,
+        label: t(`orderStatus.${value}`),
+      })),
+      orderPriorityOptions: (
+        ['normal', 'express'] as const
+      ).map((value) => ({
+        value,
+        label: t(`orderPriority.${value}`),
+      })),
+      followUpUrgencyFilterOptions: (
+        ['overdue', 'today', 'upcoming'] as const
+      ).map((value) => ({
+        value,
+        label: t(`followUps.filters.${value}`),
+      })),
+      followUpHistoryStatusOptions: (
+        ['completed', 'cancelled', 'converted'] as const
+      ).map((value) => ({
+        value,
+        label: t(`followUps.status.${value}`),
+      })),
+      customerCallLogTypeOptions: (
+        [
+          'order_created',
+          'follow_up_scheduled',
+          'declined',
+          'follow_up_completed',
+          'follow_up_cancelled',
+          'follow_up_rescheduled',
+          'follow_up_no_order',
+          'follow_up_declined_after_call',
+          'follow_up_unreachable',
+          'quality_satisfied',
+          'quality_neutral',
+          'quality_complaint',
+          'quality_unreachable',
+        ] as const
+      ).map((value) => ({
+        value,
+        label: t(`customers.calls.types.${value}`),
+      })),
+      creatableRoleOptions: (
+        ['operator', 'cashier', 'driver', 'washer', 'packager', 'company_admin'] as const
+      ).map((value) => ({
+        value,
+        label: t(`roles.${value}`),
+      })),
+      roleFilterOptions: (
+        ['operator', 'cashier', 'driver', 'washer', 'packager', 'company_admin'] as const
+      ).map((value) => ({
+        value,
+        label: t(`roles.${value}`),
+      })),
+      activeFilterOptions: [
+        { value: 'true', label: t('common.status.active') },
+        { value: 'false', label: t('common.status.inactive') },
+      ],
+    }),
+    [t],
+  );
+}

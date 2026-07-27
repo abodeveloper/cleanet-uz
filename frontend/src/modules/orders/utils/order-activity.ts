@@ -1,0 +1,277 @@
+import type { OrderActivityLog } from '@/modules/orders';
+import { formatMoney, formatSqMeterLabel } from '@/lib/utils';
+
+type StatusLabels = Record<string, string>;
+type RoleLabels = Record<string, string>;
+type TranslateFn = (key: string, params?: Record<string, string | number>) => string;
+
+function statusLabel(labels: StatusLabels, value: string | null | undefined) {
+  if (!value) return '—';
+  return labels[value] ?? value;
+}
+
+function methodLabel(t: TranslateFn, method: unknown): string {
+  if (!method) return '—';
+  const code = String(method);
+  const label = t(`payment.${code}`);
+  // t() bo'sh kalitni topmasa kalitni o'zini qaytaradi — shunda xom kodni ko'rsatamiz
+  return label === `payment.${code}` ? code : label;
+}
+
+export function formatCorrectionSnapshot(
+  snapshot: Record<string, unknown> | null | undefined,
+): string {
+  if (!snapshot) return '—';
+  const parts: string[] = [];
+  const dims = formatSqMeterLabel({
+    width: snapshot.width as string | number | null | undefined,
+    length: snapshot.length as string | number | null | undefined,
+    area: snapshot.area as string | number | null | undefined,
+  });
+  if (dims) parts.push(dims);
+  if (snapshot.quantity != null) {
+    parts.push(`${snapshot.quantity} dona`);
+  }
+  if (snapshot.unitPrice != null) {
+    parts.push(formatMoney(String(snapshot.unitPrice)));
+  }
+  if (snapshot.rackNumber != null && String(snapshot.rackNumber) !== '') {
+    parts.push(`javon: ${snapshot.rackNumber}`);
+  }
+  return parts.length ? parts.join(', ') : '—';
+}
+
+export function describeOrderActivity(
+  log: OrderActivityLog,
+  t: TranslateFn,
+  orderStatus: StatusLabels,
+): string {
+  const meta = log.metadata ?? {};
+
+  switch (log.activityType) {
+    case 'order_created':
+      return t('orderDetail.activity.orderCreated', {
+        count: Number(meta.itemCount ?? 0),
+      });
+    case 'pickup_driver_assigned':
+      if (!meta.driverName) {
+        return t('orderDetail.activity.pickupDriverRemoved');
+      }
+      if (meta.previousDriverName && meta.previousDriverId !== meta.driverId) {
+        return t('orderDetail.activity.pickupDriverReassigned', {
+          from: String(meta.previousDriverName),
+          to: String(meta.driverName),
+        });
+      }
+      return t('orderDetail.activity.pickupDriverAssigned', {
+        name: String(meta.driverName),
+      });
+    case 'delivery_driver_assigned':
+      if (!meta.driverName) {
+        return t('orderDetail.activity.deliveryDriverRemoved');
+      }
+      if (meta.previousDriverName && meta.previousDriverId !== meta.driverId) {
+        return t('orderDetail.activity.deliveryDriverReassigned', {
+          from: String(meta.previousDriverName),
+          to: String(meta.driverName),
+        });
+      }
+      return t('orderDetail.activity.deliveryDriverAssigned', {
+        name: String(meta.driverName),
+      });
+    case 'customer_dropoff_confirmed':
+      return t('orderDetail.activity.customerDropoffConfirmed', {
+        count: Number(meta.itemCount ?? 0),
+      });
+    case 'customer_collected':
+      return t('orderDetail.activity.customerCollected');
+    case 'logistics_mode_changed': {
+      const parts: string[] = [];
+      const pickup = meta.pickupMode as { from?: string; to?: string } | undefined;
+      const delivery = meta.deliveryMode as
+        | { from?: string; to?: string }
+        | undefined;
+      if (pickup?.to) {
+        parts.push(
+          t('orderDetail.activity.pickupModeChanged', {
+            to: t(
+              pickup.to === 'customer'
+                ? 'createOrder.logisticsMode.customerPickup'
+                : 'createOrder.logisticsMode.driver',
+            ),
+          }),
+        );
+      }
+      if (delivery?.to) {
+        parts.push(
+          t('orderDetail.activity.deliveryModeChanged', {
+            to: t(
+              delivery.to === 'customer'
+                ? 'createOrder.logisticsMode.customerDelivery'
+                : 'createOrder.logisticsMode.driver',
+            ),
+          }),
+        );
+      }
+      return parts.join(' · ') || t('orderDetail.activity.logisticsModeChanged');
+    }
+    case 'item_status_changed':
+      if (meta.isRewash) {
+        return t('orderDetail.activity.itemSentForRewash', {
+          shortId: log.shortId ?? '—',
+        });
+      }
+      // Legacy: qo'shilish hodisalari ilgari status o'zgarishi sifatida yozilgan
+      if (meta.washerJoined || log.fromStatus === log.toStatus) {
+        return t('orderDetail.activity.washerJoined', {
+          shortId: log.shortId ?? '—',
+          name: String(meta.washerName ?? log.performedBy?.fullName ?? '—'),
+        });
+      }
+      return t('orderDetail.activity.itemStatusChanged', {
+        shortId: log.shortId ?? '—',
+        from: statusLabel(orderStatus, log.fromStatus),
+        to: statusLabel(orderStatus, log.toStatus),
+      });
+    case 'washer_joined':
+      if (meta.washersUpdated) {
+        return t('orderDetail.activity.washersUpdated', {
+          shortId: log.shortId ?? '—',
+          count: Number(meta.washerCount ?? 0),
+        });
+      }
+      return t('orderDetail.activity.washerJoined', {
+        shortId: log.shortId ?? '—',
+        name: String(meta.washerName ?? '—'),
+      });
+    case 'washer_join_requested':
+      return t('orderDetail.activity.washerJoinRequested', {
+        shortId: log.shortId ?? '—',
+        name: String(meta.washerName ?? '—'),
+      });
+    case 'washer_removed':
+      return t('orderDetail.activity.washerRemoved', {
+        shortId: log.shortId ?? '—',
+        name: String(meta.washerName ?? '—'),
+      });
+    case 'packager_joined':
+      if (meta.packagersUpdated) {
+        return t('orderDetail.activity.packagersUpdated', {
+          shortId: log.shortId ?? '—',
+          count: Number(meta.packagerCount ?? 0),
+        });
+      }
+      return t('orderDetail.activity.packagerJoined', {
+        shortId: log.shortId ?? '—',
+        name: String(meta.packagerName ?? '—'),
+      });
+    case 'packager_join_requested':
+      return t('orderDetail.activity.packagerJoinRequested', {
+        shortId: log.shortId ?? '—',
+        name: String(meta.packagerName ?? '—'),
+      });
+    case 'packager_removed':
+      return t('orderDetail.activity.packagerRemoved', {
+        shortId: log.shortId ?? '—',
+        name: String(meta.packagerName ?? '—'),
+      });
+    case 'payment_received':
+      return t('orderDetail.activity.paymentReceived', {
+        amount: String(meta.amount ?? '0'),
+        method: methodLabel(t, meta.paymentMethod),
+      });
+    case 'debt_repaid':
+      return t('orderDetail.activity.debtRepaid', {
+        amount: String(meta.amount ?? '0'),
+        method: methodLabel(t, meta.paymentMethod),
+      });
+    case 'amount_waived':
+      return t('orderDetail.activity.amountWaived', {
+        amount: String(meta.amount ?? '0'),
+        reason: String(meta.reason ?? '—'),
+      });
+    case 'payment_collected_by_driver':
+      return t('orderDetail.activity.paymentCollectedByDriver', {
+        amount: String(meta.amount ?? '0'),
+        method: methodLabel(t, meta.paymentMethod),
+      });
+    case 'payment_handover_confirmed':
+      return t('orderDetail.activity.paymentHandoverConfirmed', {
+        amount: String(meta.amount ?? '0'),
+        driver: String(meta.driverName ?? '—'),
+      });
+    case 'order_closed':
+      return t('orderDetail.activity.orderClosed');
+    case 'order_split':
+      return t('orderDetail.activity.orderSplit', {
+        number: String(meta.subOrderNumber ?? '—'),
+        count: Number(meta.itemCount ?? 0),
+      });
+    case 'order_claimed':
+      return t('orderDetail.activity.orderClaimed');
+    case 'en_route_confirmed':
+      return t('orderDetail.activity.enRouteConfirmed');
+    case 'pickup_items_recorded':
+      return t('orderDetail.activity.pickupItemsRecorded', {
+        count: Number(meta.itemCount ?? 0),
+      });
+    case 'delivery_started':
+      return t('orderDetail.activity.deliveryStarted');
+    case 'delivery_completed':
+      return t('orderDetail.activity.deliveryCompleted');
+    case 'order_item_corrected':
+      return t('orderDetail.activity.itemCorrected', {
+        shortId: log.shortId ?? '—',
+      });
+    case 'order_updated':
+      return t('orderDetail.activity.orderUpdated');
+    case 'order_items_added':
+      return t('orderDetail.activity.orderItemsAdded', {
+        count: Number(meta.itemCount ?? 0),
+      });
+    case 'order_item_removed':
+      return t('orderDetail.activity.orderItemRemoved', {
+        shortId: log.shortId ?? '—',
+      });
+    case 'storage_requested':
+      return t('orderDetail.activity.storageRequested');
+    case 'returned_from_delivery':
+      return t('orderDetail.activity.returnedFromDelivery');
+    case 'storage_confirmed':
+      return t('orderDetail.activity.storageConfirmed', {
+        location: String(meta.warehouseLocation ?? '—'),
+      });
+    case 'storage_updated':
+      return t('orderDetail.activity.storageUpdated');
+    case 'retrieved_from_storage':
+      return t('orderDetail.activity.retrievedFromStorage');
+    case 'order_cancelled':
+      return t('orderDetail.activity.orderCancelled', {
+        reason: String(meta.reason ?? '—'),
+      });
+    case 'returned_for_rewash':
+      return t('orderDetail.activity.returnedForRewash');
+    case 'intake_pending':
+      return t('orderDetail.activity.intakePending');
+    case 'intake_confirmed':
+      return t('orderDetail.activity.intakeConfirmed');
+    default:
+      return log.activityType;
+  }
+}
+
+export function formatPerformer(
+  log: OrderActivityLog,
+  t: TranslateFn,
+  roles: RoleLabels,
+): string {
+  const name = log.performedBy?.fullName;
+  const role = log.performedByRole ? roles[log.performedByRole] : null;
+
+  if (name && role) {
+    return t('orderDetail.activity.performer', { name, role });
+  }
+  if (name) return name;
+  if (role) return role;
+  return t('orderDetail.activity.system');
+}

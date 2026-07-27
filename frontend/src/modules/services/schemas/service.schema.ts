@@ -1,0 +1,40 @@
+import { z } from 'zod';
+import { isNonNegativeNumber, isPositiveNumber } from '@/lib/number-format';
+import { requiredString } from '@/schemas/common';
+
+/** Ishchi tarifi — bo'sh qoldirilsa umumiy tarif ishlaydi. */
+const workerRate = z
+  .string()
+  .optional()
+  .refine((v) => !v || isNonNegativeNumber(v), {
+    message: "Tarif manfiy bo'lishi mumkin emas",
+  });
+
+const serviceFields = {
+  name: requiredString('Xizmat nomi kiritilishi shart'),
+  pricePerUnit: z
+    .string()
+    .min(1, 'Narx kiritilishi shart')
+    .refine(isPositiveNumber, {
+      message: "Narx musbat son bo'lishi kerak",
+    }),
+  unitType: z.enum(['sq_meter', 'piece', 'kg']),
+  washerRate: workerRate,
+  packagerRate: workerRate,
+};
+
+export const createServiceSchema = z.object(serviceFields);
+
+export const updateServiceSchema = z.object({
+  ...serviceFields,
+  isActive: z.enum(['true', 'false']),
+});
+
+export type CreateServiceFormData = z.infer<typeof createServiceSchema>;
+export type UpdateServiceFormData = z.infer<typeof updateServiceSchema>;
+
+export const UNIT_TYPE_OPTIONS = [
+  { value: 'sq_meter', label: 'm²' },
+  { value: 'piece', label: 'dona' },
+  { value: 'kg', label: 'kg' },
+] as const;

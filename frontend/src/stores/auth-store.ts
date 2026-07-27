@@ -1,0 +1,52 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { queryClient } from '@/providers/QueryProvider';
+
+export type UserRole =
+  | 'super_admin'
+  | 'company_admin'
+  | 'operator'
+  | 'cashier'
+  | 'driver'
+  | 'washer'
+  | 'packager';
+
+export interface AuthUser {
+  id: string;
+  fullName: string;
+  phone: string;
+  role: UserRole;
+  companyId: string;
+  companyName: string | null;
+  companyLogoUrl: string | null;
+  avatarUrl: string | null;
+  preferredLocale?: string | null;
+  themeMode?: string | null;
+}
+
+interface AuthState {
+  token: string | null;
+  user: AuthUser | null;
+  setAuth: (token: string, user: AuthUser) => void;
+  updateUser: (user: AuthUser) => void;
+  setToken: (token: string) => void;
+  logout: () => void;
+}
+
+export const useAuthStore = create<AuthState>()(
+  persist(
+    (set) => ({
+      token: null,
+      user: null,
+      setAuth: (token, user) => set({ token, user }),
+      updateUser: (user) => set({ user }),
+      setToken: (token) => set({ token }),
+      logout: () => {
+        void queryClient.cancelQueries();
+        queryClient.clear();
+        set({ token: null, user: null });
+      },
+    }),
+    { name: 'smartwash-auth' },
+  ),
+);

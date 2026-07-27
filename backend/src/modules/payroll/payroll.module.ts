@@ -1,0 +1,45 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { PayrollSettings } from '../../entities/payroll-settings.entity';
+import { CompensationPlan } from '../../entities/compensation-plan.entity';
+import { Payroll } from '../../entities/payroll.entity';
+import { PayrollEntry } from '../../entities/payroll-entry.entity';
+import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
+import { OrderItem } from '../../entities/order-item.entity';
+import { Order } from '../../entities/order.entity';
+import { User } from '../../entities/user.entity';
+import { Expense } from '../../entities/expense.entity';
+import { EmployeePayment } from '../../entities/employee-payment.entity';
+import { PayrollAdjustment } from '../../entities/payroll-adjustment.entity';
+import { Service } from '../../entities/service.entity';
+import { PayrollService } from './payroll.service';
+import { PayrollController } from './payroll.controller';
+import { LedgerModule } from '../ledger/ledger.module';
+import { PeriodLockModule } from '../../common/services/period-lock.module';
+import { FinancialAuditModule } from '../../common/services/financial-audit.module';
+
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([
+      PayrollSettings,
+      CompensationPlan,
+      Payroll,
+      PayrollEntry,
+      OrderItemWorkLog,
+      OrderItem,
+      Order,
+      User,
+      Expense,
+      EmployeePayment,
+      PayrollAdjustment,
+      Service,
+    ]),
+    LedgerModule,
+    PeriodLockModule,
+    FinancialAuditModule,
+  ],
+  controllers: [PayrollController],
+  providers: [PayrollService],
+  exports: [PayrollService],
+})
+export class PayrollModule {}

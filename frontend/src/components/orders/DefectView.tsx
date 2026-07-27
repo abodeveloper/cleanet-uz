@@ -1,0 +1,105 @@
+import { useState } from 'react';
+import Lightbox from 'yet-another-react-lightbox';
+import { Images, TriangleAlert } from 'lucide-react';
+import { mediaUrl } from '@/lib/media-url';
+import { useTranslation } from '@/i18n';
+import { cn } from '@/lib/utils';
+
+interface DefectViewProps {
+  photos?: string[] | null;
+  note?: string | null;
+  /**
+   * `block` — ixcham sariq ogohlantirish (yuvuvchi/qadoqlovchi kartalari uchun):
+   *   sarlavha + izoh + "N ta rasm" tugmasi. Rasmlar faqat bosilganda ochiladi.
+   * `inline` — kichik nusxalar (thumbnails) + izoh (dialog ichida).
+   */
+  variant?: 'block' | 'inline';
+  className?: string;
+  /** Blok sarlavhasi (standart: "Nuqson"). Qayta yuvish sababi uchun boshqacha beriladi. */
+  title?: string;
+}
+
+/**
+ * Buyum nuqsonini ko'rsatadi. Rasm(lar) chiroyli lightbox galereyada ochiladi.
+ * Nuqson bo'lmasa hech narsa render qilmaydi.
+ */
+export function DefectView({
+  photos,
+  note,
+  variant = 'block',
+  className,
+  title,
+}: DefectViewProps) {
+  const { t } = useTranslation();
+  const [index, setIndex] = useState<number | null>(null);
+  const pics = (photos ?? []).filter(Boolean);
+  if (!pics.length && !note) return null;
+
+  const slides = pics.map((p) => ({ src: mediaUrl(p) ?? '' }));
+
+  const lightbox = slides.length > 0 && (
+    <Lightbox
+      open={index !== null}
+      index={index ?? 0}
+      close={() => setIndex(null)}
+      slides={slides}
+    />
+  );
+
+  // Ixcham blok — rasmlar joy egallamaydi, "N ta rasm" tugmasi orqali ochiladi.
+  if (variant === 'block') {
+    return (
+      <div
+        className={cn(
+          'rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 dark:border-amber-800/50 dark:bg-amber-950/30',
+          className,
+        )}
+      >
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-amber-800 dark:text-amber-300">
+            <TriangleAlert className="size-4" />
+            {title ?? t('orderDetail.defect.title')}
+          </span>
+          {note && (
+            <span className="min-w-0 text-sm text-amber-900 dark:text-amber-100">
+              {note}
+            </span>
+          )}
+          {pics.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setIndex(0)}
+              className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-300/70 bg-amber-100/60 px-2 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-700/50 dark:bg-amber-900/30 dark:text-amber-200"
+            >
+              <Images className="size-3.5" />
+              {t('orderDetail.defect.viewPhotos', { count: pics.length })}
+            </button>
+          )}
+        </div>
+        {lightbox}
+      </div>
+    );
+  }
+
+  // Inline — thumbnaillar (dialog ichida joy muhim emas).
+  return (
+    <div className={cn('space-y-2', className)}>
+      {pics.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {pics.map((p, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => setIndex(i)}
+              className="size-16 overflow-hidden rounded-md border border-border/60 bg-muted transition-transform hover:scale-[1.03]"
+            >
+              <img src={mediaUrl(p) ?? ''} alt="" className="size-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+      {note && <p className="whitespace-pre-wrap text-sm">{note}</p>}
+      {lightbox}
+    </div>
+  );
+}

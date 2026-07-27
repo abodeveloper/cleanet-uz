@@ -1,0 +1,828 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/api';
+import { appToast } from '@/lib/app-toast';
+import { ordersApi } from '../api/orders.api';
+import type { CompletePaymentFormData, CreateOrderFormData } from '../schemas/order.schema';
+import type { UpdateOrderAdminFormData } from '../schemas/admin-order.schema';
+import type { AssignDeliveryMutationInput, PickupLinePayload } from '../types/order.types';
+
+function invalidateWorkflowQueries(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+  queryClient.invalidateQueries({ queryKey: queryKeys.orders.tasksSummary });
+  queryClient.invalidateQueries({ queryKey: ['orders', 'my-tasks'] });
+  queryClient.invalidateQueries({ queryKey: ['orders', 'work-queue'] });
+  queryClient.invalidateQueries({ queryKey: ['orders', 'operator-ready'] });
+  queryClient.invalidateQueries({ queryKey: ['orders', 'operator-ready-counts'] });
+  queryClient.invalidateQueries({ queryKey: ['orders', 'warehouse'] });
+  queryClient.invalidateQueries({ queryKey: ['orders', 'warehouse-counts'] });
+  queryClient.invalidateQueries({ queryKey: ['orders', 'intake'] });
+  queryClient.invalidateQueries({ queryKey: ['orders', 'intake-count'] });
+  queryClient.invalidateQueries({ queryKey: ['orders', 'delivery-urgency-counts'] });
+  queryClient.invalidateQueries({ queryKey: queryKeys.payments.pendingHandover });
+  queryClient.invalidateQueries({ queryKey: queryKeys.payments.myPendingHandover });
+  queryClient.invalidateQueries({ queryKey: ['operations'] });
+  // Moliya (Kirim/summary) — to'lov yaratadigan oqimlar yangilansin.
+  queryClient.invalidateQueries({ queryKey: ['reports', 'finance'] });
+}
+
+export function useTasksSummary(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.orders.tasksSummary,
+    queryFn: ordersApi.getTasksSummary,
+    enabled,
+  });
+}
+
+export function useOrder(id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.orders.detail(id ?? ''),
+    queryFn: () => ordersApi.getById(id!),
+    enabled: Boolean(id),
+  });
+}
+
+export function useOrderFormData() {
+  return useQuery({
+    queryKey: queryKeys.orders.formData,
+    queryFn: ordersApi.getFormData,
+  });
+}
+
+/** Buyumning qayta yuvish tarixi — modal ochilgandagina yuklanadi. */
+export function useItemRewashHistory(itemId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['orders', 'rewash-history', itemId],
+    queryFn: () => ordersApi.getRewashHistory(itemId),
+    enabled: enabled && !!itemId,
+  });
+}
+
+/** Buyumning to'liq ma'lumoti va tarixi (admin buyum sahifasi). */
+export function useItemDetail(itemId: string) {
+  return useQuery({
+    queryKey: ['orders', 'item-detail', itemId],
+    queryFn: () => ordersApi.getItemDetail(itemId),
+    enabled: !!itemId,
+  });
+}
+
+export function useCreateOrder() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: CreateOrderFormData) => ordersApi.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+      appToast.success('toast.orders.created');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useCompletePayment(orderId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: CompletePaymentFormData) =>
+      ordersApi.completePayment(orderId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.orders.detail(orderId),
+      });
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+      queryClient.invalidateQueries({ queryKey: ['reports', 'finance'] });
+      appToast.success('toast.orders.paymentClosed');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useSplitOrder(orderId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (readyItemIds: string[]) =>
+      ordersApi.split(orderId, readyItemIds),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.orders.detail(orderId),
+      });
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+      appToast.success('toast.orders.split');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useCancelOrder(orderId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (reason: string) => ordersApi.cancelOrder(orderId, reason),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.orders.detail(orderId),
+      });
+      appToast.success('toast.orders.cancelled');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useAssignDeliveryDriver(orderId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ toastIntent: _toastIntent, ...payload }: AssignDeliveryMutationInput) =>
+      ordersApi.assignDeliveryDriver(orderId, payload),
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.orders.detail(orderId),
+      });
+      invalidateWorkflowQueries(queryClient);
+      const toastKey =
+        variables.toastIntent === 'update'
+          ? 'toast.orders.deliveryDetailsUpdated'
+          : variables.toastIntent === 'schedule'
+            ? 'toast.orders.deliveryScheduled'
+            : 'toast.orders.deliveryDriverAssigned';
+      appToast.success(toastKey);
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useAssignPickupDriver(orderId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (driverId?: string) =>
+      ordersApi.assignPickupDriver(orderId, driverId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.orders.detail(orderId),
+      });
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.pickupDriverAssigned');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useConfirmCustomerDropOff(orderId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (lines: PickupLinePayload[]) =>
+      ordersApi.confirmCustomerDropOff(orderId, lines),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.orders.detail(orderId),
+      });
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.customerDropoffConfirmed');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useConfirmCustomerCollect(orderId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => ordersApi.confirmCustomerCollect(orderId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.orders.detail(orderId),
+      });
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.customerCollected');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useUpdateLogisticsMode(orderId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: {
+      pickupMode?: 'driver' | 'customer';
+      deliveryMode?: 'driver' | 'customer';
+    }) => ordersApi.updateLogisticsMode(orderId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.orders.detail(orderId),
+      });
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.logisticsModeUpdated');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useDeleteOrder() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => ordersApi.remove(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+      appToast.success('toast.orders.deleted');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useClaimPickup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.claimPickup(orderId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.claimed');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useConfirmEnRoute() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.confirmEnRoute(orderId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.enRoute');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useRecordPickupItems() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      lines,
+    }: {
+      orderId: string;
+      lines: PickupLinePayload[];
+    }) => ordersApi.recordPickupItems(orderId, lines),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.pickupSaved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useSetPickupItemEvidence() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      itemId,
+      photos,
+      note,
+    }: {
+      itemId: string;
+      photos?: string[];
+      note?: string;
+    }) => ordersApi.setPickupItemEvidence(itemId, { photos, note }),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.evidenceSaved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useCompletePickup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.completePickup(orderId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.pickupRecorded');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useStartDelivery() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.startDelivery(orderId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.deliveryStarted');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useCompleteDelivery() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      payment,
+    }: {
+      orderId: string;
+      payment: CompletePaymentFormData;
+    }) => ordersApi.completeDelivery(orderId, payment),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      // Barcha usullar (naqd/click/terminal) endi kassa tasdig'ini kutadi.
+      appToast.success('toast.orders.deliveryCompletedPending');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useMeasureAndWash() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      itemId,
+      width,
+      length,
+      area,
+      unitPrice,
+      additionalWasherIds,
+      leadWasherId,
+      shares,
+    }: {
+      itemId: string;
+      width?: number;
+      length?: number;
+      area?: number;
+      unitPrice?: number;
+      additionalWasherIds?: string[];
+      leadWasherId?: string;
+      shares?: { workerId: string; percent: number }[];
+    }) =>
+      ordersApi.measureAndWash(itemId, {
+        width,
+        length,
+        area,
+        unitPrice,
+        additionalWasherIds,
+        leadWasherId,
+        shares,
+      }),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.washStarted');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useJoinWash() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (itemId: string) => ordersApi.joinWash(itemId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.washRequested');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useApproveWasher() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ itemId, workerId }: { itemId: string; workerId: string }) =>
+      ordersApi.approveWasher(itemId, workerId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.washerApproved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useRejectWasher() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ itemId, workerId }: { itemId: string; workerId: string }) =>
+      ordersApi.rejectWasher(itemId, workerId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.washerRemoved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useSetWashers() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      itemId,
+      washerIds,
+      shares,
+    }: {
+      itemId: string;
+      washerIds: string[];
+      shares?: { workerId: string; percent: number }[];
+    }) => ordersApi.setWashers(itemId, washerIds, shares),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.washersUpdated');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useCompleteWash() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (itemId: string) => ordersApi.completeWash(itemId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.itemStatusUpdated');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useStartPackaging() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      itemId,
+      rackNumber,
+      additionalPackagerIds,
+      leadPackagerId,
+      shares,
+    }: {
+      itemId: string;
+      rackNumber?: string;
+      additionalPackagerIds?: string[];
+      leadPackagerId?: string;
+      shares?: { workerId: string; percent: number }[];
+    }) =>
+      ordersApi.startPackaging(itemId, {
+        rackNumber,
+        additionalPackagerIds,
+        leadPackagerId,
+        shares,
+      }),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.packagingStarted');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useCompletePackaging() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ itemId, rackNumber }: { itemId: string; rackNumber?: string }) =>
+      ordersApi.completePackaging(itemId, rackNumber),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.packaged');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useJoinPackaging() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (itemId: string) => ordersApi.joinPackaging(itemId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.washRequested');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useApprovePackager() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ itemId, workerId }: { itemId: string; workerId: string }) =>
+      ordersApi.approvePackager(itemId, workerId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.washerApproved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useRejectPackager() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ itemId, workerId }: { itemId: string; workerId: string }) =>
+      ordersApi.rejectPackager(itemId, workerId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.washerRemoved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useSetPackagers() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      itemId,
+      packagerIds,
+      shares,
+    }: {
+      itemId: string;
+      packagerIds: string[];
+      shares?: { workerId: string; percent: number }[];
+    }) => ordersApi.setPackagers(itemId, packagerIds, shares),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.washersUpdated');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useRewashItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      itemId,
+      category,
+      extraCategories,
+      note,
+      photos,
+    }: {
+      itemId: string;
+      category: string;
+      extraCategories?: string[];
+      note?: string;
+      photos?: string[];
+    }) =>
+      ordersApi.rewashItem(itemId, {
+        category,
+        extraCategories,
+        note,
+        photos,
+      }),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.rewash');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useCorrectOrderItem(orderId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      itemId,
+      ...data
+    }: {
+      itemId: string;
+      width?: number;
+      length?: number;
+      area?: number;
+      quantity?: number;
+      unitPrice?: number;
+      rackNumber?: string;
+      note?: string;
+    }) => ordersApi.correctOrderItem(itemId, data),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(orderId) });
+      appToast.success('toast.orders.itemCorrected');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useDeleteOrderItem(orderId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (itemId: string) => ordersApi.deleteOrderItem(itemId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(orderId) });
+      appToast.success('toast.orders.itemRemoved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useUpdateOrderAdmin(orderId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: UpdateOrderAdminFormData) =>
+      ordersApi.updateOrderAdmin(orderId, data),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(orderId) });
+      appToast.success('toast.orders.orderUpdated');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+// --- Ombor (sklad) ---
+
+export function useWarehouseOrders(params?: Record<string, unknown>) {
+  return useQuery({
+    queryKey: ['orders', 'warehouse', params ?? {}],
+    queryFn: () => ordersApi.getWarehouse(params),
+  });
+}
+
+export function useWarehouseCounts(params?: Record<string, unknown>) {
+  return useQuery({
+    queryKey: ['orders', 'warehouse-counts', params ?? {}],
+    queryFn: () => ordersApi.getWarehouseCounts(params),
+  });
+}
+
+export function useOperatorReadyCounts() {
+  return useQuery({
+    queryKey: ['orders', 'operator-ready-counts'],
+    queryFn: () => ordersApi.getOperatorReadyCounts(),
+  });
+}
+
+export function useDeliveryUrgencyCounts(
+  params?: Record<string, unknown>,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: ['orders', 'delivery-urgency-counts', params ?? {}],
+    queryFn: () => ordersApi.getDeliveryUrgencyCounts(params),
+    enabled,
+  });
+}
+
+export function useRequestStorage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      storageReason,
+      expectedRetrievalAt,
+    }: {
+      orderId: string;
+      storageReason?: string;
+      expectedRetrievalAt?: string;
+    }) => ordersApi.requestStorage(orderId, { storageReason, expectedRetrievalAt }),
+    onSuccess: (_data, variables) => {
+      invalidateWorkflowQueries(queryClient);
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.orders.detail(variables.orderId),
+      });
+      appToast.success('toast.orders.storageRequested');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useReturnToStorage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      ...data
+    }: {
+      orderId: string;
+      disposition?: 'storage' | 'rewash' | 'reschedule';
+      note?: string;
+      expectedRetrievalAt?: string;
+    }) => ordersApi.returnToStorage(orderId, data),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.returnedToStorage');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useReturnItemsForRewash() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      ...data
+    }: {
+      orderId: string;
+      itemIds: string[];
+      category: string;
+      extraCategories?: string[];
+      note?: string;
+      photos?: string[];
+    }) => ordersApi.returnItemsForRewash(orderId, data),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.returnedForRewash');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useIntakeOrders(params?: Record<string, unknown>) {
+  return useQuery({
+    queryKey: ['orders', 'intake', params ?? {}],
+    queryFn: () => ordersApi.getIntake(params),
+  });
+}
+
+export function useIntakeCount() {
+  return useQuery({
+    queryKey: ['orders', 'intake-count'],
+    queryFn: () => ordersApi.getIntakeCount(),
+  });
+}
+
+export function useConfirmIntake() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      ...data
+    }: {
+      orderId: string;
+      disposition?: 'storage' | 'rewash' | 'reschedule';
+      category?: string;
+      extraCategories?: string[];
+      note?: string;
+      expectedRetrievalAt?: string;
+    }) => ordersApi.confirmIntake(orderId, data),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.intakeConfirmed');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useConfirmStorage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      warehouseLocation,
+      expectedRetrievalAt,
+    }: {
+      orderId: string;
+      warehouseLocation: string;
+      expectedRetrievalAt?: string;
+    }) =>
+      ordersApi.confirmStorage(orderId, { warehouseLocation, expectedRetrievalAt }),
+    onSuccess: (_data, variables) => {
+      invalidateWorkflowQueries(queryClient);
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.orders.detail(variables.orderId),
+      });
+      appToast.success('toast.orders.storageConfirmed');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useUpdateStorage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      ...data
+    }: {
+      orderId: string;
+      warehouseLocation?: string;
+      storageReason?: string;
+      expectedRetrievalAt?: string;
+    }) => ordersApi.updateStorage(orderId, data),
+    onSuccess: (_data, variables) => {
+      invalidateWorkflowQueries(queryClient);
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.orders.detail(variables.orderId),
+      });
+      appToast.success('toast.orders.storageUpdated');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useAddOrderItems(orderId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (lines: PickupLinePayload[]) => ordersApi.addOrderItems(orderId, lines),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(orderId) });
+      appToast.success('toast.orders.itemsAdded');
+    },
+    onError: appToast.fromError,
+  });
+}

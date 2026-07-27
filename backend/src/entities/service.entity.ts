@@ -1,0 +1,46 @@
+import { Column, Entity, Index, OneToMany } from 'typeorm';
+import { ServiceUnitType } from '../common/enums';
+import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
+import { OrderItem } from './order-item.entity';
+
+@Entity('services')
+@Index(['companyId', 'name'], { unique: true })
+export class Service extends BaseTenantEntity {
+  @Column({ length: 255 })
+  name: string;
+
+  @Column({ name: 'price_per_unit', type: 'decimal', precision: 12, scale: 2 })
+  pricePerUnit: string;
+
+  @Column({ name: 'unit_type', type: 'enum', enum: ServiceUnitType })
+  unitType: ServiceUnitType;
+
+  /**
+   * Shu xizmat uchun yuvuvchiga to'lanadi (birligi xizmatning unitType'i:
+   * so'm/m², so'm/dona yoki so'm/kg). 0 — kompaniya/xodim umumiy tarifi ishlatiladi.
+   */
+  @Column({
+    name: 'washer_rate',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  washerRate: string;
+
+  /** Shu xizmat uchun qadoqlovchiga to'lanadi. 0 — umumiy tarif ishlatiladi. */
+  @Column({
+    name: 'packager_rate',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  packagerRate: string;
+
+  @Column({ name: 'is_active', default: true })
+  isActive: boolean;
+
+  @OneToMany(() => OrderItem, (item) => item.service)
+  orderItems: OrderItem[];
+}

@@ -1,0 +1,66 @@
+import { api } from '@/api';
+import type {
+  CreateCustomerFormData,
+  UpdateCustomerFormData,
+} from '../schemas/customer.schema';
+import type { Customer, Debtor, DebtorsSummary } from '../types/customer.types';
+import type { PaginatedResponse } from '@/api/types';
+
+function serializeCustomerPayload(
+  data: CreateCustomerFormData | UpdateCustomerFormData,
+) {
+  return {
+    fullName: data.fullName,
+    phoneNumber: data.phoneNumber,
+    phoneNumber2: data.phoneNumber2?.trim() || null,
+    address: data.address?.trim() || undefined,
+    locationLat: data.locationLat,
+    locationLng: data.locationLng,
+    segment: data.segment,
+    source: data.source,
+    sourceNote: data.sourceNote?.trim() || undefined,
+  };
+}
+
+export const customersApi = {
+  checkPhone: (phoneNumber: string, excludeId?: string) =>
+    api
+      .get<{
+        available: boolean;
+        customer?: {
+          id: string;
+          fullName: string;
+          phoneNumber: string;
+          phoneNumber2: string | null;
+          address: string | null;
+          segment: string;
+          source: string;
+          sourceNote: string | null;
+        };
+      }>('/customers/check-phone', { params: { phoneNumber, excludeId } })
+      .then((r) => r.data),
+
+  getById: (id: string) =>
+    api.get<Customer>(`/customers/${id}`).then((r) => r.data),
+
+  create: (data: CreateCustomerFormData) =>
+    api.post<Customer>('/customers', serializeCustomerPayload(data)).then((r) => r.data),
+
+  update: (id: string, data: UpdateCustomerFormData) =>
+    api.patch<Customer>(`/customers/${id}`, serializeCustomerPayload(data)).then((r) => r.data),
+
+  updateLocation: (id: string, data: { address?: string; locationLat?: number; locationLng?: number }) =>
+    api.patch(`/customers/${id}/location`, data).then((r) => r.data),
+
+  remove: (id: string) =>
+    api.delete(`/customers/${id}`).then((r) => r.data),
+
+  getDebtors: (params: Record<string, unknown>) =>
+    api.get<PaginatedResponse<Debtor>>('/customers/debtors', { params }).then((r) => r.data),
+
+  getDebtorsSummary: () =>
+    api.get<DebtorsSummary>('/customers/debtors/summary').then((r) => r.data),
+
+  updateDebtDue: (id: string, debtDueAt: string | null) =>
+    api.patch<Customer>(`/customers/${id}/debt-due`, { debtDueAt }).then((r) => r.data),
+};

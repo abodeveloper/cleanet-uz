@@ -1,0 +1,163 @@
+/** Forma va API uchun raqam stringini tozalash */
+export function sanitizeNumberInput(value: string): string {
+  let normalized = value.replace(/\s/g, '').replace(',', '.');
+  normalized = normalized.replace(/[^\d.]/g, '');
+
+  const dotIndex = normalized.indexOf('.');
+  if (dotIndex === -1) return normalized;
+
+  const intPart = normalized.slice(0, dotIndex);
+  const decPart = normalized.slice(dotIndex + 1).replace(/\./g, '').slice(0, 2);
+  return `${intPart}.${decPart}`;
+}
+
+export function toNumberValue(value: string | number): number | null {
+  if (typeof value === 'number') {
+    return Number.isNaN(value) ? null : value;
+  }
+
+  const sanitized = sanitizeNumberInput(value);
+  if (!sanitized || sanitized === '.') return null;
+
+  const num = Number(sanitized);
+  return Number.isNaN(num) ? null : num;
+}
+
+/**
+ * API/formadan kelgan qiymat: "5.00" → "5", "5.50" → "5.5".
+ * Inputga yuklash va blur da ishlatiladi.
+ */
+export function normalizeNumberInputValue(
+  value: string | number | null | undefined,
+): string {
+  if (value == null || value === '') return '';
+  const num = toNumberValue(typeof value === 'number' ? value : String(value));
+  if (num === null) return '';
+  if (Number.isInteger(num)) return String(num);
+  // 5.5, 5.25 — ortiqcha nol yo'q
+  return String(num);
+}
+
+/** Input ichida ko'rsatish: 12000 -> 12 000, 1400.5 -> 1 400,5 */
+export function formatNumberInputDisplay(raw: string): string {
+  if (!raw) return '';
+
+  const sanitized = sanitizeNumberInput(raw);
+  if (!sanitized) return '';
+
+  const [intPart, decPart = ''] = sanitized.split('.');
+  const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+  // Yozayotganda "5," saqlansin
+  if (!sanitized.includes('.')) return formattedInt;
+  if (decPart === '') return `${formattedInt},`;
+
+  // "5.00" → "5"; "5.50" → "5,5"; "5.10" → "5,1"
+  const trimmedDec = decPart.replace(/0+$/, '');
+  if (!trimmedDec) return formattedInt;
+  return `${formattedInt},${trimmedDec}`;
+}
+
+/** UI da ko'rsatish: 12000 -> 12 000 */
+export function formatNumber(value: string | number): string {
+  const num = toNumberValue(value);
+  if (num === null) return '0';
+
+  const isWhole = Number.isInteger(num);
+  const raw = isWhole ? String(num) : num.toFixed(2).replace(/\.?0+$/, '');
+  return formatNumberInputDisplay(sanitizeNumberInput(raw));
+}
+
+/**
+ * O‘lcham / vazn / maydon ko‘rsatish.
+ * "2.00" → "2", "2.50" → "2,5", bo‘sh → "".
+ */
+export function formatMeasureValue(
+  value: string | number | null | undefined,
+): string {
+  if (value == null || value === '') return '';
+  const num = toNumberValue(typeof value === 'number' ? value : String(value));
+  if (num === null) return '';
+  return formatNumber(num);
+}
+
+/**
+ * m² o‘lchami: "2 × 5 m · 10 m²" (ortiqcha .00 yo‘q).
+ */
+export function formatSqMeterLabel(opts: {
+  width?: string | number | null;
+  length?: string | number | null;
+  area?: string | number | null;
+}): string {
+  const parts: string[] = [];
+  const w = formatMeasureValue(opts.width);
+  const l = formatMeasureValue(opts.length);
+  const a = formatMeasureValue(opts.area);
+  if (w && l) parts.push(`${w} × ${l} m`);
+  if (a) parts.push(`${a} m²`);
+  return parts.join(' · ');
+}
+
+export function formatMoney(value: string | number): string {
+  const num = toNumberValue(value);
+  // NBSP — jadval tor bo‘lganda «12 000 so'm» qatorma-qator bo‘linib ketmasin.
+  const nbsp = '\u00A0';
+  const amount = formatNumber(num === null || !Number.isFinite(num) ? 0 : num).replace(
+    / /g,
+    nbsp,
+  );
+  return `${amount}${nbsp}so'm`;
+}
+
+/** Grafik o‘qi uchun qisqa raqam — tilga qarab (200 ming / 200 тыс / 200k). */
+export function formatCompactNumber(
+  value: number,
+  locale: 'uz-Latn' | 'uz-Cyrl' | 'ru' | 'en' = 'uz-Latn',
+): string {
+  if (!Number.isFinite(value)) return '0';
+  const abs = Math.abs(value);
+  const sign = value < 0 ? '−' : '';
+
+  const labels =
+    locale === 'en'
+      ? { thousand: 'k', million: 'M', decimal: '.' as const }
+      : locale === 'ru'
+        ? { thousand: 'тыс', million: 'млн', decimal: ',' as const }
+        : locale === 'uz-Cyrl'
+          ? { thousand: 'минг', million: 'млн', decimal: ',' as const }
+          : { thousand: 'ming', million: 'mln', decimal: ',' as const };
+
+  const formatScaled = (n: number, divisor: number) => {
+    const scaled = n / divisor;
+    const rounded =
+      Math.abs(scaled) >= 10
+        ? Math.round(scaled)
+        : Math.round(scaled * 10) / 10;
+    const raw = Number.isInteger(rounded)
+      ? String(rounded)
+      : rounded.toFixed(1);
+    return labels.decimal === ',' ? raw.replace('.', ',') : raw;
+  };
+
+  if (abs >= 1_000_000) {
+    return `${sign}${formatScaled(abs, 1_000_000)} ${labels.million}`.trim();
+  }
+  if (abs >= 1_000) {
+    const body = formatScaled(abs, 1_000);
+    // Inglizcha: 200k (bo‘shsiz); boshqa tillar: 200 ming
+    return locale === 'en'
+      ? `${sign}${body}${labels.thousand}`
+      : `${sign}${body} ${labels.thousand}`;
+  }
+  return `${sign}${formatNumber(abs)}`;
+}
+
+export function isPositiveNumber(value: string): boolean {
+  const num = toNumberValue(value);
+  return num !== null && num > 0;
+}
+
+export function isNonNegativeNumber(value: string): boolean {
+  const num = toNumberValue(value);
+  return num !== null && num >= 0;
+}

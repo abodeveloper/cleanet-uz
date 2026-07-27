@@ -1,0 +1,785 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsArray,
+  IsDateString,
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+  ValidateIf,
+  ValidateNested,
+} from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  OrderLifecycleStatus,
+  OrderPriority,
+  OrderDiscountType,
+  OrderLogisticsMode,
+  RewashCategory,
+} from '../../../common/enums';
+
+export class ServicePriceOverrideDto {
+  @ApiProperty()
+  @IsUUID()
+  serviceId: string;
+
+  @ApiProperty()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  unitPrice: number;
+}
+
+export class CreateOrderItemDto {
+  @ApiProperty()
+  @IsUUID()
+  serviceId: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  width?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  length?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  area?: number;
+
+  @ApiPropertyOptional({ default: 1, minimum: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  quantity?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  unitPrice?: number;
+}
+
+export class CreateOrderDto {
+  @ApiProperty()
+  @IsUUID()
+  customerId: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  driverId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Yetkazish haydovchisi (ixtiyoriy). Olib kelish haydovchisi bilan bir xil bo‘lishi mumkin.',
+  })
+  @IsOptional()
+  @IsUUID()
+  deliveryDriverId?: string;
+
+  @ApiPropertyOptional({
+    enum: OrderLogisticsMode,
+    default: OrderLogisticsMode.DRIVER,
+  })
+  @IsOptional()
+  @IsEnum(OrderLogisticsMode)
+  pickupMode?: OrderLogisticsMode;
+
+  @ApiPropertyOptional({
+    enum: OrderLogisticsMode,
+    default: OrderLogisticsMode.DRIVER,
+  })
+  @IsOptional()
+  @IsEnum(OrderLogisticsMode)
+  deliveryMode?: OrderLogisticsMode;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  notes?: string;
+
+  @ApiPropertyOptional({ description: 'Olib kelish haydovchisi uchun izoh' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  driverNote?: string;
+
+  @ApiPropertyOptional({
+    description: 'Ixtiyoriy: olib kelish rejalashtirilgan vaqt (ISO)',
+  })
+  @IsOptional()
+  @IsDateString()
+  pickupScheduledAt?: string;
+
+  @ApiPropertyOptional({ enum: OrderPriority, default: OrderPriority.NORMAL })
+  @IsOptional()
+  @IsEnum(OrderPriority)
+  priority?: OrderPriority;
+
+  @ApiPropertyOptional({ type: [CreateOrderItemDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CreateOrderItemDto)
+  items?: CreateOrderItemDto[];
+
+  @ApiPropertyOptional({
+    enum: OrderDiscountType,
+    default: OrderDiscountType.NONE,
+  })
+  @IsOptional()
+  @IsEnum(OrderDiscountType)
+  discountType?: OrderDiscountType;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  discountPercent?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100_000_000)
+  discountValue?: number;
+
+  @ApiPropertyOptional({ type: [ServicePriceOverrideDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ServicePriceOverrideDto)
+  servicePriceOverrides?: ServicePriceOverrideDto[];
+}
+
+export class UpdateOrderStatusDto {
+  @ApiProperty({ enum: OrderLifecycleStatus })
+  @IsEnum(OrderLifecycleStatus)
+  status: OrderLifecycleStatus;
+}
+
+export class UpdateItemStatusDto {
+  @ApiProperty({ enum: OrderLifecycleStatus })
+  @IsEnum(OrderLifecycleStatus)
+  status: OrderLifecycleStatus;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  rackNumber?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  evidenceUrl?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  evidenceNote?: string;
+
+  @ApiPropertyOptional({
+    description: 'Qayta yuvish sababi (sifatga shikoyat)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  rewashReason?: string;
+
+  @ApiPropertyOptional({ enum: RewashCategory })
+  @IsOptional()
+  @IsEnum(RewashCategory)
+  rewashCategory?: RewashCategory;
+
+  @ApiPropertyOptional({ type: [String], enum: RewashCategory })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(2)
+  @IsEnum(RewashCategory, { each: true })
+  rewashExtraCategories?: RewashCategory[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Qayta yuvish sababi rasmlari',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  rewashPhotos?: string[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  width?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  length?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  area?: number;
+}
+
+export class LookupShortIdDto {
+  @ApiProperty({ example: '1055-1' })
+  @IsString()
+  @IsNotEmpty()
+  shortId: string;
+}
+
+export class SplitOrderDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @IsUUID('4', { each: true })
+  readyItemIds: string[];
+}
+
+export class AssignDriverDto {
+  @ApiPropertyOptional({
+    description: "Bo'sh qoldirilsa — barcha haydovchilar havzasi",
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID()
+  driverId?: string | null;
+}
+
+export class AssignDeliveryDriverDto {
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsUUID()
+  deliveryDriverId?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsDateString()
+  deliveryScheduledAt?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  deliveryNotes?: string;
+}
+
+export class RequestStorageDto {
+  @ApiPropertyOptional({ description: "Skladga qo'yish sababi" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  storageReason?: string;
+
+  @ApiPropertyOptional({
+    description: 'Mijoz aytgan taxminiy olib berish sanasi',
+  })
+  @IsOptional()
+  @IsDateString()
+  expectedRetrievalAt?: string;
+}
+
+export class ReturnToStorageDto {
+  @ApiPropertyOptional({
+    enum: ['storage', 'rewash', 'reschedule'],
+    description:
+      "Haydovchi tanlagan taqdir (bilmasa — bo'sh, admin hal qiladi)",
+  })
+  @IsOptional()
+  @IsIn(['storage', 'rewash', 'reschedule'])
+  disposition?: 'storage' | 'rewash' | 'reschedule';
+
+  @ApiPropertyOptional({
+    description: 'Qaytarish izohi (mijoz qabul qilmadi va h.k.)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+
+  @ApiPropertyOptional({
+    description: 'Mijoz aytgan taxminiy keyingi yetkazish sanasi',
+  })
+  @IsOptional()
+  @IsDateString()
+  expectedRetrievalAt?: string;
+}
+
+export class ReturnItemsForRewashDto {
+  @ApiProperty({
+    type: [String],
+    description: 'Qayta yuvishga qaytariladigan buyum ID lari',
+  })
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsUUID('4', { each: true })
+  itemIds: string[];
+
+  @ApiProperty({ enum: RewashCategory, description: 'Asosiy kategoriya' })
+  @IsEnum(RewashCategory)
+  category: RewashCategory;
+
+  @ApiPropertyOptional({
+    type: [String],
+    enum: RewashCategory,
+    description: 'Qo‘shimcha kategoriyalar (max 2)',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(2)
+  @IsEnum(RewashCategory, { each: true })
+  extraCategories?: RewashCategory[];
+
+  @ApiPropertyOptional({ description: 'Qo‘shimcha izoh ("Boshqa"da majburiy)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+
+  @ApiPropertyOptional({ type: [String], description: 'Nuqson rasmlari (URL)' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  photos?: string[];
+}
+
+export class CancelOrderDto {
+  @ApiProperty({ description: 'Bekor qilish sababi (majburiy)' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(1000)
+  reason: string;
+}
+
+export class ConfirmIntakeDto {
+  @ApiPropertyOptional({
+    enum: ['storage', 'rewash', 'reschedule'],
+    description: 'Faqat "qabul qilmadi" uchun: buyum taqdiri',
+  })
+  @IsOptional()
+  @IsIn(['storage', 'rewash', 'reschedule'])
+  disposition?: 'storage' | 'rewash' | 'reschedule';
+
+  @ApiPropertyOptional({
+    enum: RewashCategory,
+    description: 'disposition=rewash bo‘lsa asosiy kategoriya',
+  })
+  @ValidateIf((o: ConfirmIntakeDto) => o.disposition === 'rewash')
+  @IsEnum(RewashCategory)
+  category?: RewashCategory;
+
+  @ApiPropertyOptional({ type: [String], enum: RewashCategory })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(2)
+  @IsEnum(RewashCategory, { each: true })
+  extraCategories?: RewashCategory[];
+
+  @ApiPropertyOptional({ description: 'Izoh (masalan qayta yuvish sababi)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+
+  @ApiPropertyOptional({
+    description: "Omborga qo'yishda taxminiy olib berish sanasi",
+  })
+  @IsOptional()
+  @IsDateString()
+  expectedRetrievalAt?: string;
+}
+
+export class ConfirmStorageDto {
+  @ApiProperty({ description: 'Skladdagi joy/seksiya (masalan "A-3")' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(50)
+  warehouseLocation: string;
+
+  @ApiPropertyOptional({
+    description: 'Mijoz aytgan taxminiy olib berish sanasi',
+  })
+  @IsOptional()
+  @IsDateString()
+  expectedRetrievalAt?: string;
+}
+
+export class UpdateStorageDto {
+  @ApiPropertyOptional({ description: 'Skladdagi joy/seksiya' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  warehouseLocation?: string;
+
+  @ApiPropertyOptional({ description: "Skladga qo'yish sababi" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  storageReason?: string;
+
+  @ApiPropertyOptional({
+    description: 'Yangilangan taxminiy olib berish sanasi',
+  })
+  @IsOptional()
+  @IsDateString()
+  expectedRetrievalAt?: string;
+}
+
+export class RecordPickupLineDto {
+  @ApiProperty()
+  @IsUUID()
+  serviceId: string;
+
+  @ApiProperty({ minimum: 1 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  quantity: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  width?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  length?: number;
+}
+
+export class RecordPickupItemsDto {
+  @ApiProperty({ type: [RecordPickupLineDto] })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => RecordPickupLineDto)
+  lines: RecordPickupLineDto[];
+}
+
+/** Olib kelishda buyumga nuqson: ko'p rasm + izoh (bo'sh massiv/izoh = tozalash). */
+export class PickupItemEvidenceDto {
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  @MaxLength(500, { each: true })
+  photos?: string[];
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  note?: string;
+}
+
+export class WorkerSharePercentDto {
+  @ApiProperty()
+  @IsUUID()
+  workerId!: string;
+
+  @ApiProperty({ description: 'Foiz (0–100). Barcha ulushlar yig‘indisi 100 bo‘lishi kerak.' })
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  percent!: number;
+}
+
+export class MeasureAndWashDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  width?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  length?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  area?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  unitPrice?: number;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('all', { each: true })
+  additionalWasherIds?: string[];
+
+  /** Faqat admin: yuvishni boshqa yuvuvchi nomidan boshlash. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  leadWasherId?: string;
+
+  /** Berilsa — teng bo‘lish o‘rniga qo‘lda foizlar (lead + yordamchilar). */
+  @ApiPropertyOptional({ type: [WorkerSharePercentDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => WorkerSharePercentDto)
+  shares?: WorkerSharePercentDto[];
+}
+
+export class SetWashersDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @IsUUID('all', { each: true })
+  washerIds: string[];
+
+  /** Berilsa — teng bo‘lish o‘rniga qo‘lda foizlar qo‘llanadi. */
+  @ApiPropertyOptional({ type: [WorkerSharePercentDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => WorkerSharePercentDto)
+  shares?: WorkerSharePercentDto[];
+}
+
+export class SetPackagersDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @IsUUID('all', { each: true })
+  packagerIds: string[];
+
+  @ApiPropertyOptional({ type: [WorkerSharePercentDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => WorkerSharePercentDto)
+  shares?: WorkerSharePercentDto[];
+}
+
+export class PackageItemDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  rackNumber?: string;
+}
+
+export class StartPackagingDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  rackNumber?: string;
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('all', { each: true })
+  additionalPackagerIds?: string[];
+
+  /** Faqat admin: qadoqlashni boshqa qadoqlovchi nomidan boshlash. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  leadPackagerId?: string;
+
+  /** Berilsa — teng bo‘lish o‘rniga qo‘lda foizlar (lead + yordamchilar). */
+  @ApiPropertyOptional({ type: [WorkerSharePercentDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => WorkerSharePercentDto)
+  shares?: WorkerSharePercentDto[];
+}
+
+export class RewashItemDto {
+  @ApiProperty({ enum: RewashCategory, description: 'Asosiy kategoriya' })
+  @IsEnum(RewashCategory)
+  category: RewashCategory;
+
+  @ApiPropertyOptional({
+    type: [String],
+    enum: RewashCategory,
+    description: 'Qo‘shimcha kategoriyalar (max 2)',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(2)
+  @IsEnum(RewashCategory, { each: true })
+  extraCategories?: RewashCategory[];
+
+  @ApiPropertyOptional({
+    description: 'Qo‘shimcha izoh ("Boshqa"da majburiy)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Qayta yuvish sababi rasmlari',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  photos?: string[];
+}
+
+export class CorrectOrderItemDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  width?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  length?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  area?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  quantity?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  unitPrice?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  rackNumber?: string;
+
+  @ApiPropertyOptional({ description: 'Tuzatish sababi' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+export class UpdateOrderAdminDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  notes?: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Olib kelish vaqti (ISO) yoki tozalash uchun null',
+  })
+  @IsOptional()
+  @ValidateIf((o: UpdateOrderAdminDto) => o.pickupScheduledAt !== null)
+  @IsDateString()
+  pickupScheduledAt?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  deliveryNotes?: string;
+
+  @ApiPropertyOptional({ description: 'Olib kelish haydovchisi uchun izoh' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  driverNote?: string;
+
+  @ApiPropertyOptional({ enum: OrderPriority })
+  @IsOptional()
+  @IsEnum(OrderPriority)
+  priority?: OrderPriority;
+
+  @ApiPropertyOptional({ enum: OrderDiscountType })
+  @IsOptional()
+  @IsEnum(OrderDiscountType)
+  discountType?: OrderDiscountType;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  discountPercent?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100_000_000)
+  discountValue?: number;
+
+  @ApiPropertyOptional({ type: [ServicePriceOverrideDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ServicePriceOverrideDto)
+  servicePriceOverrides?: ServicePriceOverrideDto[];
+}
+
+/** Olib kelish / yetkazish usulini keyinroq o‘zgartirish. */
+export class UpdateLogisticsModeDto {
+  @ApiPropertyOptional({ enum: OrderLogisticsMode })
+  @IsOptional()
+  @IsEnum(OrderLogisticsMode)
+  pickupMode?: OrderLogisticsMode;
+
+  @ApiPropertyOptional({ enum: OrderLogisticsMode })
+  @IsOptional()
+  @IsEnum(OrderLogisticsMode)
+  deliveryMode?: OrderLogisticsMode;
+}

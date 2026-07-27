@@ -1,0 +1,184 @@
+import {
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+} from 'typeorm';
+import { OrderLifecycleStatus } from '../common/enums';
+import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
+import { Order } from './order.entity';
+import { Service } from './service.entity';
+import { User } from './user.entity';
+import { OrderItemWasher } from './order-item-washer.entity';
+import { OrderItemPackager } from './order-item-packager.entity';
+
+@Entity('order_items')
+@Index(['companyId', 'shortId'], { unique: true })
+export class OrderItem extends BaseTenantEntity {
+  @Column({ name: 'order_id', type: 'uuid' })
+  orderId: string;
+
+  @ManyToOne(() => Order, (order) => order.items, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'order_id' })
+  order: Order;
+
+  @Column({ name: 'service_id', type: 'uuid' })
+  serviceId: string;
+
+  @ManyToOne(() => Service, (service) => service.orderItems, {
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'service_id' })
+  service: Service;
+
+  @Column({ name: 'short_id', length: 50 })
+  shortId: string;
+
+  @Column({ type: 'decimal', precision: 8, scale: 2, nullable: true })
+  width: string | null;
+
+  @Column({ type: 'decimal', precision: 8, scale: 2, nullable: true })
+  length: string | null;
+
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  area: string | null;
+
+  @Column({ type: 'int', default: 1 })
+  quantity: number;
+
+  @Column({
+    name: 'unit_price',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+  })
+  unitPrice: string | null;
+
+  @Column({
+    name: 'item_status',
+    type: 'enum',
+    enum: OrderLifecycleStatus,
+    default: OrderLifecycleStatus.PENDING,
+  })
+  itemStatus: OrderLifecycleStatus;
+
+  /** Asosiy (birinchi boshlagan) yuvuvchi. Barcha yuvuvchilar `washers` da. */
+  @Column({ name: 'worker_id', type: 'uuid', nullable: true })
+  workerId: string | null;
+
+  @ManyToOne(() => User, (user) => user.washedItems, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'worker_id' })
+  worker: User | null;
+
+  @OneToMany(() => OrderItemWasher, (washer) => washer.orderItem)
+  washers: OrderItemWasher[];
+
+  @Column({ name: 'packager_id', type: 'uuid', nullable: true })
+  packagerId: string | null;
+
+  @ManyToOne(() => User, (user) => user.packagedItems, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'packager_id' })
+  packager: User | null;
+
+  @OneToMany(() => OrderItemPackager, (packager) => packager.orderItem)
+  packagers: OrderItemPackager[];
+
+  @Column({ name: 'rack_number', type: 'varchar', length: 50, nullable: true })
+  rackNumber: string | null;
+
+  @Column({ name: 'is_rewash', default: false })
+  isRewash: boolean;
+
+  /** Qayta yuvishga qaytargan foydalanuvchi (qadoqlovchi yoki haydovchi). */
+  @Column({ name: 'rewash_requested_by_id', type: 'uuid', nullable: true })
+  rewashRequestedById: string | null;
+
+  @ManyToOne(() => User, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'rewash_requested_by_id' })
+  rewashRequestedBy: User | null;
+
+  /** Qaytargan foydalanuvchi roli (banner matni uchun: packager | driver). */
+  @Column({
+    name: 'rewash_requested_by_role',
+    type: 'varchar',
+    length: 30,
+    nullable: true,
+  })
+  rewashRequestedByRole: string | null;
+
+  /**
+   * Qayta yuvish asosiy kategoriyasi (chart uchun).
+   * Izoh `rewash_reason` da qoladi.
+   */
+  @Column({
+    name: 'rewash_category',
+    type: 'varchar',
+    length: 30,
+    nullable: true,
+  })
+  rewashCategory: string | null;
+
+  /** Qo‘shimcha kategoriyalar (0–2), asosiydan tashqari. */
+  @Column({
+    name: 'rewash_extra_categories',
+    type: 'jsonb',
+    default: () => "'[]'::jsonb",
+  })
+  rewashExtraCategories: string[];
+
+  /**
+   * Qayta yuvish sababi (yuvish sifatiga nisbatan shikoyat: "dog' ketmagan" va h.k.).
+   * Intake `defectNote` (olib kelishdagi mavjud nuqson) dan ALOHIDA — chalkashtirmaslik uchun.
+   */
+  @Column({ name: 'rewash_reason', type: 'text', nullable: true })
+  rewashReason: string | null;
+
+  /** Qayta yuvish sababi rasmlari (sifat muammosi dalili). Intake `defectPhotos` dan alohida. */
+  @Column({
+    name: 'rewash_photos',
+    type: 'jsonb',
+    default: () => "'[]'::jsonb",
+  })
+  rewashPhotos: string[];
+
+  @Column({ name: 'kpi_counted', default: false })
+  kpiCounted: boolean;
+
+  @Column({ name: 'evidence_url', type: 'text', nullable: true })
+  evidenceUrl: string | null;
+
+  @Column({ name: 'evidence_note', type: 'text', nullable: true })
+  evidenceNote: string | null;
+
+  /** Olib kelishda haydovchi qayd etgan nuqson rasmlari (ko'p). */
+  @Column({
+    name: 'defect_photos',
+    type: 'jsonb',
+    default: () => "'[]'::jsonb",
+  })
+  defectPhotos: string[];
+
+  /** Nuqson izohi (haydovchi). */
+  @Column({ name: 'defect_note', type: 'text', nullable: true })
+  defectNote: string | null;
+
+  /** Buyum yuvib bo'lingan vaqt (yuvuvchi "Bajarilgan" ro'yxati saralanadi). */
+  @Column({ name: 'washed_at', type: 'timestamptz', nullable: true })
+  washedAt: Date | null;
+
+  /** Buyum qadoqlab bo'lingan vaqt (qadoqlovchi "Bajarilgan" ro'yxati saralanadi). */
+  @Column({ name: 'packaged_at', type: 'timestamptz', nullable: true })
+  packagedAt: Date | null;
+}

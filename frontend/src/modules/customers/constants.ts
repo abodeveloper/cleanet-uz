@@ -1,0 +1,50 @@
+export const CUSTOMER_SEGMENTS = ['narx', 'sifat', 'premium', 'blacklist'] as const;
+export const CUSTOMER_SOURCES = ['instagram', 'telegram', 'referral', 'manual'] as const;
+
+export type CustomerSegment = (typeof CUSTOMER_SEGMENTS)[number];
+export type CustomerSource = (typeof CUSTOMER_SOURCES)[number];
+
+export const DEFAULT_CUSTOMER_FORM_VALUES = {
+  fullName: '',
+  phoneNumber: '',
+  phoneNumber2: '',
+  address: '',
+  locationLat: undefined as number | undefined,
+  locationLng: undefined as number | undefined,
+  segment: 'narx' as CustomerSegment,
+  source: 'instagram' as CustomerSource,
+  sourceNote: '',
+};
+
+export function customerToFormValues(customer: {
+  fullName: string;
+  phoneNumber: string;
+  phoneNumber2?: string | null;
+  address?: string | null;
+  locationLat?: string | number | null;
+  locationLng?: string | number | null;
+  segment: CustomerSegment;
+  source: CustomerSource;
+  sourceNote?: string | null;
+}) {
+  const lat =
+    customer.locationLat != null && customer.locationLat !== ''
+      ? Number(customer.locationLat)
+      : undefined;
+  const lng =
+    customer.locationLng != null && customer.locationLng !== ''
+      ? Number(customer.locationLng)
+      : undefined;
+
+  return {
+    fullName: customer.fullName,
+    phoneNumber: customer.phoneNumber,
+    phoneNumber2: customer.phoneNumber2 ?? '',
+    address: customer.address ?? '',
+    locationLat: Number.isFinite(lat) ? lat : undefined,
+    locationLng: Number.isFinite(lng) ? lng : undefined,
+    segment: customer.segment,
+    source: customer.source,
+    sourceNote: customer.sourceNote ?? '',
+  };
+}

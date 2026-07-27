@@ -1,0 +1,156 @@
+import { resources } from '@/i18n/resources';
+import type { Locale } from '@/i18n/types';
+
+const INTL_LOCALE: Record<Locale, string> = {
+  'uz-Latn': 'uz-Latn-UZ',
+  'uz-Cyrl': 'uz-Cyrl-UZ',
+  ru: 'ru-RU',
+  en: 'en-US',
+};
+
+/** Brauzer Intl o'zbek tilida noto'g'ri format berishi mumkin (masalan, "2026 M06 27"). */
+const MANUAL_LOCALES = new Set<Locale>(['uz-Latn', 'uz-Cyrl']);
+
+/**
+ * Biznes vaqt mintaqasi — O'zbekiston (Asia/Tashkent, UTC+5, DST yo'q).
+ * Backend bilan bir xil qat'iy ofset (BUSINESS_UTC_OFFSET_MINUTES).
+ * Sana brauzer mintaqasidan qat'i nazar shu mintaqada ko'rsatiladi/kiritiladi.
+ */
+const BUSINESS_UTC_OFFSET_MINUTES = 5 * 60;
+const BUSINESS_OFFSET_MS = BUSINESS_UTC_OFFSET_MINUTES * 60 * 1000;
+
+function parseDate(value: string | number | Date): Date | null {
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/**
+ * UTC instant'ni biznes mintaqasidagi "devor soati" ko'rinishiga o'giradi.
+ * Natijadagi Date'ning UTC getter'lari (getUTCHours va h.k.) Toshkent vaqtini beradi —
+ * brauzer mintaqasiga bog'liq emas.
+ */
+function toBusinessDate(date: Date): Date {
+  return new Date(date.getTime() + BUSINESS_OFFSET_MS);
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function formatTimePart(bd: Date, locale: Locale): string {
+  const hours = bd.getUTCHours();
+  const minutes = pad(bd.getUTCMinutes());
+
+  if (locale === 'en') {
+    const hour12 = hours % 12 || 12;
+    const ampm = hours < 12 ? 'AM' : 'PM';
+    return `${hour12}:${minutes} ${ampm}`;
+  }
+
+  return `${pad(hours)}:${minutes}`;
+}
+
+function formatManual(bd: Date, locale: Locale, withTime: boolean): string {
+  const months = resources[locale].date.months;
+  const day = bd.getUTCDate();
+  const month = months[bd.getUTCMonth()];
+  const year = bd.getUTCFullYear();
+
+  let result =
+    locale === 'en' ? `${month} ${day}, ${year}` : `${day} ${month} ${year}`;
+
+  if (withTime) {
+    result = `${result}, ${formatTimePart(bd, locale)}`;
+  }
+
+  return result;
+}
+
+export function formatDateValue(
+  value: string | number | Date,
+  locale: Locale,
+  options: { withTime?: boolean } = {},
+): string {
+  const date = parseDate(value);
+  if (!date) return '—';
+
+  const withTime = options.withTime ?? false;
+  const bd = toBusinessDate(date);
+
+  if (MANUAL_LOCALES.has(locale)) {
+    return formatManual(bd, locale, withTime);
+  }
+
+  const intlTag = INTL_LOCALE[locale];
+
+  try {
+    if (Intl.DateTimeFormat.supportedLocalesOf([intlTag]).length > 0) {
+      return new Intl.DateTimeFormat(
+        intlTag,
+        withTime
+          ? {
+              timeZone: 'UTC',
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            }
+          : {
+              timeZone: 'UTC',
+              year: 'numeric',
+              month: 'long',
+              day: 'numeric',
+            },
+      ).format(bd);
+    }
+  } catch {
+    // Intl fallback below
+  }
+
+  return formatManual(bd, locale, withTime);
+}
+
+/**
+ * `datetime-local` input uchun — UTC ISO qiymatni biznes mintaqasidagi
+ * "YYYY-MM-DDTHH:mm" ga aylantiradi (brauzer mintaqasidan mustaqil).
+ */
+export function toDatetimeLocalValue(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const date = parseDate(iso);
+  if (!date) return '';
+  const bd = toBusinessDate(date);
+  return `${bd.getUTCFullYear()}-${pad(bd.getUTCMonth() + 1)}-${pad(
+    bd.getUTCDate(),
+  )}T${pad(bd.getUTCHours())}:${pad(bd.getUTCMinutes())}`;
+}
+
+/**
+ * `datetime-local` input qiymatini ("YYYY-MM-DDTHH:mm", biznes mintaqasi deb qabul
+ * qilinadi) UTC ISO satriga aylantiradi. Backend'ga yuborish uchun.
+ * Bo'sh bo'lsa undefined qaytadi.
+ */
+export function fromDatetimeLocalValue(
+  value: string | null | undefined,
+): string | undefined {
+  if (!value) return undefined;
+  const match = value.match(
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/,
+  );
+  if (!match) {
+    // Kutilmagan format — oddiy parse (fallback)
+    const d = parseDate(value);
+    return d ? d.toISOString() : undefined;
+  }
+  const [, y, mo, d, h, mi, s] = match;
+  const utcMs =
+    Date.UTC(
+      Number(y),
+      Number(mo) - 1,
+      Number(d),
+      Number(h),
+      Number(mi),
+      s ? Number(s) : 0,
+    ) - BUSINESS_OFFSET_MS;
+  return new Date(utcMs).toISOString();
+}

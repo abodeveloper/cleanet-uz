@@ -1,0 +1,203 @@
+import {
+  BadRequestException,
+  Controller,
+  Post,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { diskStorage } from 'multer';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { TenantService } from '../../common/services/tenant.service';
+import { TenantContext } from '../../common/context/tenant.context';
+import { UserRole } from '../../common/enums';
+import {
+  buildAvatarUrl,
+  buildLogoFilename,
+  buildLogoUrl,
+  ensureUploadDir,
+} from '../../common/utils/upload-files.util';
+import { AuthService } from '../auth/auth.service';
+import { CompaniesService } from '../companies/companies.service';
+
+@ApiTags('Yuklash')
+@ApiBearerAuth()
+@Controller('uploads')
+@UseGuards(RolesGuard)
+export class UploadsController {
+  constructor(
+    private readonly companiesService: CompaniesService,
+    private readonly tenantService: TenantService,
+    private readonly authService: AuthService,
+  ) {}
+
+  @Post('evidence')
+  @Roles(
+    UserRole.DRIVER,
+    UserRole.COMPANY_ADMIN,
+    UserRole.OPERATOR,
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+  )
+  @ApiOperation({ summary: 'Dalil/chek rasmini yuklash' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: (_req, _file, cb) => {
+          cb(null, ensureUploadDir());
+        },
+        filename: (_req, file, cb) => {
+          cb(null, buildLogoFilename(file.originalname));
+        },
+      }),
+      limits: { fileSize: 5 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => {
+        if (!file.mimetype.startsWith('image/')) {
+          return cb(
+            new BadRequestException('Faqat rasm fayllari qabul qilinadi'),
+            false,
+          );
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  uploadEvidence(@UploadedFile() file: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('Rasm fayli topilmadi');
+    }
+    return { url: `/uploads/${file.filename}` };
+  }
+
+  @Post('logo')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Korxona logosini yuklash' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: (_req, _file, cb) => {
+          const companyId = TenantContext.getCompanyId();
+          if (!companyId) {
+            return cb(new BadRequestException('Korxona aniqlanmadi'), '');
+          }
+          cb(null, ensureUploadDir('logos', companyId));
+        },
+        filename: (_req, file, cb) => {
+          cb(null, buildLogoFilename(file.originalname));
+        },
+      }),
+      limits: { fileSize: 2 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => {
+        const allowed = [
+          'image/png',
+          'image/jpeg',
+          'image/webp',
+          'image/svg+xml',
+        ];
+        if (!allowed.includes(file.mimetype)) {
+          return cb(
+            new BadRequestException(
+              'Logo uchun PNG, JPG, WEBP yoki SVG formatidan foydalaning',
+            ),
+            false,
+          );
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  async uploadLogo(@UploadedFile() file: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('Logo fayli topilmadi');
+    }
+
+    const companyId = this.tenantService.requireCompanyId();
+    const logoUrl = buildLogoUrl(companyId, file.filename);
+    const company = await this.companiesService.updateMyLogo(logoUrl);
+
+    return {
+      url: logoUrl,
+      company,
+    };
+  }
+
+  @Post('avatar')
+  @ApiOperation({ summary: 'Profil rasmini yuklash' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: (_req, _file, cb) => {
+          const userId = TenantContext.getUserId();
+          if (!userId) {
+            return cb(new BadRequestException('Foydalanuvchi aniqlanmadi'), '');
+          }
+          cb(null, ensureUploadDir('avatars', userId));
+        },
+        filename: (_req, file, cb) => {
+          cb(null, buildLogoFilename(file.originalname));
+        },
+      }),
+      limits: { fileSize: 2 * 1024 * 1024 },
+      fileFilter: (_req, file, cb) => {
+        const allowed = ['image/png', 'image/jpeg', 'image/webp'];
+        if (!allowed.includes(file.mimetype)) {
+          return cb(
+            new BadRequestException(
+              'Rasm uchun PNG, JPG yoki WEBP formatidan foydalaning',
+            ),
+            false,
+          );
+        }
+        cb(null, true);
+      },
+    }),
+  )
+  async uploadAvatar(@UploadedFile() file: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('Rasm fayli topilmadi');
+    }
+
+    const userId = TenantContext.getUserId();
+    if (!userId) {
+      throw new BadRequestException('Foydalanuvchi aniqlanmadi');
+    }
+
+    const avatarUrl = buildAvatarUrl(userId, file.filename);
+    const result = await this.authService.updateAvatar(userId, avatarUrl);
+
+    return {
+      url: avatarUrl,
+      ...result,
+    };
+  }
+}

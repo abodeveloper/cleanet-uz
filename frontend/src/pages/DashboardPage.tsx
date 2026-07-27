@@ -1,0 +1,32 @@
+import { useAuthStore } from '@/stores/auth-store';
+import { SuperAdminDashboard } from './dashboard/SuperAdminDashboard';
+import { AdminDashboard } from './dashboard/AdminDashboard';
+import { OperatorDashboard } from './dashboard/OperatorDashboard';
+import { CashierDashboard } from './dashboard/CashierDashboard';
+import { DriverDashboard } from './dashboard/DriverDashboard';
+import { WasherDashboard } from './dashboard/WasherDashboard';
+import { PackagerDashboard } from './dashboard/PackagerDashboard';
+
+/** Rolga qarab mos maqsadli dashboardni ko'rsatadi. */
+export function DashboardPage() {
+  const role = useAuthStore((s) => s.user?.role);
+
+  switch (role) {
+    case 'super_admin':
+      return <SuperAdminDashboard />;
+    case 'company_admin':
+      return <AdminDashboard />;
+    case 'operator':
+      return <OperatorDashboard />;
+    case 'cashier':
+      return <CashierDashboard />;
+    case 'driver':
+      return <DriverDashboard />;
+    case 'washer':
+      return <WasherDashboard />;
+    case 'packager':
+      return <PackagerDashboard />;
+    default:
+      return null;
+  }
+}

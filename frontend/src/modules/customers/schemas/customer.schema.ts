@@ -1,0 +1,33 @@
+import { z } from 'zod';
+import { optionalPhoneSchema, phoneSchema, requiredString } from '@/schemas/common';
+import { CUSTOMER_SEGMENTS, CUSTOMER_SOURCES } from '../constants';
+
+const customerFields = {
+  fullName: requiredString("F.I.Sh kiritilishi shart"),
+  phoneNumber: phoneSchema,
+  phoneNumber2: optionalPhoneSchema,
+  address: z.string(),
+  locationLat: z.number().optional(),
+  locationLng: z.number().optional(),
+  segment: z.enum(CUSTOMER_SEGMENTS),
+  source: z.enum(CUSTOMER_SOURCES),
+  sourceNote: z.string(),
+};
+
+const withSourceValidation = <T extends z.ZodObject<typeof customerFields>>(schema: T) =>
+  schema.superRefine((data, ctx) => {
+    if (data.source === 'manual' && !data.sourceNote.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['sourceNote'],
+        message: "Qo'lda manba tanlanganda izoh kiritilishi shart",
+      });
+    }
+  });
+
+export const createCustomerSchema = withSourceValidation(z.object(customerFields));
+
+export const updateCustomerSchema = withSourceValidation(z.object(customerFields));
+
+export type CreateCustomerFormData = z.infer<typeof createCustomerSchema>;
+export type UpdateCustomerFormData = z.infer<typeof updateCustomerSchema>;

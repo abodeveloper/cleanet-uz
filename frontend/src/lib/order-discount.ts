@@ -1,0 +1,58 @@
+export interface OrderDiscountFields {
+  discountType?: string;
+  discountPercent?: string | null;
+  discountValue?: string | null;
+}
+
+export function resolveOrderDiscountInputs(order: OrderDiscountFields): {
+  percent: number;
+  amount: number;
+} {
+  let percent = Number(order.discountPercent ?? 0) || 0;
+
+  if (percent === 0 && order.discountType === 'percent') {
+    return {
+      percent: Number(order.discountValue ?? 0) || 0,
+      amount: 0,
+    };
+  }
+
+  if (percent === 0 && order.discountType === 'amount') {
+    return {
+      percent: 0,
+      amount: Number(order.discountValue ?? 0) || 0,
+    };
+  }
+
+  return {
+    percent,
+    amount: Number(order.discountValue ?? 0) || 0,
+  };
+}
+
+export function computeOrderDiscountBreakdown(
+  subtotal: number,
+  percent: number,
+  amount: number,
+) {
+  const percentDeduction = percent > 0 ? subtotal * (percent / 100) : 0;
+  const afterPercent = subtotal - percentDeduction;
+  const amountDeduction = amount > 0 ? Math.min(amount, afterPercent) : 0;
+  const total = Math.max(0, afterPercent - amountDeduction);
+
+  return { total, percentDeduction, amountDeduction };
+}
+
+export function hasOrderDiscountEnabled(order: {
+  discountType?: string;
+  discountPercent?: string | null;
+  discountValue?: string | null;
+  servicePriceOverrides?: { serviceId: string }[] | null;
+}): boolean {
+  const { percent, amount } = resolveOrderDiscountInputs(order);
+  return (
+    percent > 0 ||
+    amount > 0 ||
+    (order.servicePriceOverrides?.filter((row) => row.serviceId).length ?? 0) > 0
+  );
+}

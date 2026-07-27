@@ -1,0 +1,763 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Brackets, Repository } from 'typeorm';
+import {
+  CustomerCallLogType,
+  CustomerFollowUpStatus,
+  CustomerSatisfaction,
+  FollowUpCallResult,
+  FollowUpKind,
+  NotificationCategory,
+  OperatorCallOutcome,
+  OrderPriority,
+  QualityCallResult,
+} from '../../common/enums';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
+import { TenantService } from '../../common/services/tenant.service';
+import {
+  buildPaginatedResult,
+  resolvePagination,
+} from '../../common/dto/pagination.dto';
+import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
+import { businessDayStartUtc } from '../../common/utils/business-time.util';
+import { CustomersService } from '../customers/customers.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
+import { RoutedNotification } from '../notifications/notification.types';
+import { OrdersService } from '../orders/orders.service';
+import {
+  CompleteFollowUpDto,
+  CancelFollowUpDto,
+  CompleteQualityCallDto,
+  FollowUpsHistoryQueryDto,
+  FollowUpsQueueQueryDto,
+  HandleOperatorCallDto,
+  RescheduleFollowUpDto,
+} from './dto/follow-up.dto';
+import { CustomerCallLogsService } from './customer-call-logs.service';
+
+@Injectable()
+export class FollowUpsService {
+  constructor(
+    @InjectRepository(CustomerFollowUp)
+    private readonly followUpRepo: Repository<CustomerFollowUp>,
+    private readonly customersService: CustomersService,
+    private readonly ordersService: OrdersService,
+    private readonly tenantService: TenantService,
+    private readonly callLogsService: CustomerCallLogsService,
+    private readonly notifications: NotificationsService,
+    private readonly recipients: NotificationRecipientsService,
+  ) {}
+
+  async getQueue(query: FollowUpsQueueQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const filter = query.filter ?? 'all';
+    const kind = query.kind ?? FollowUpKind.SALES;
+
+    const qb = this.followUpRepo
+      .createQueryBuilder('followUp')
+      .leftJoinAndSelect('followUp.customer', 'customer')
+      .leftJoinAndSelect('followUp.operator', 'operator')
+      .leftJoinAndSelect('followUp.order', 'order')
+      .where('followUp.companyId = :companyId', { companyId })
+      .andWhere('followUp.kind = :kind', { kind })
+      .andWhere('followUp.status = :status', {
+        status: CustomerFollowUpStatus.PENDING,
+      });
+
+    const { todayStart, tomorrowStart } = this.businessDayBounds();
+
+    if (filter === 'overdue') {
+      qb.andWhere('followUp.scheduledAt < :todayStart', { todayStart });
+    } else if (filter === 'today') {
+      qb.andWhere(
+        'followUp.scheduledAt >= :todayStart AND followUp.scheduledAt < :tomorrowStart',
+        { todayStart, tomorrowStart },
+      );
+    } else if (filter === 'upcoming') {
+      qb.andWhere('followUp.scheduledAt >= :tomorrowStart', { tomorrowStart });
+    }
+
+    if (query.search?.trim()) {
+      const pattern = `%${query.search.trim()}%`;
+      qb.andWhere(
+        new Brackets((sub) => {
+          sub
+            .where('customer.fullName ILIKE :pattern', { pattern })
+            .orWhere('customer.phoneNumber ILIKE :pattern', { pattern })
+            .orWhere('followUp.notes ILIKE :pattern', { pattern });
+        }),
+      );
+    }
+
+    qb.orderBy('followUp.scheduledAt', 'ASC');
+
+    const { page, limit, skip } = resolvePagination(query);
+    const [items, total] = await qb.skip(skip).take(limit).getManyAndCount();
+
+    return {
+      ...buildPaginatedResult(
+        items.map((item) => this.mapQueueItem(item)),
+        total,
+        page,
+        limit,
+      ),
+      counts: await this.getQueueCounts(companyId, kind),
+    };
+  }
+
+  async getHistory(query: FollowUpsHistoryQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { page, limit, skip } = resolvePagination(query);
+
+    const qb = this.followUpRepo
+      .createQueryBuilder('followUp')
+      .leftJoinAndSelect('followUp.customer', 'customer')
+      .leftJoinAndSelect('followUp.operator', 'operator')
+      .leftJoinAndSelect('followUp.order', 'order')
+      .where('followUp.companyId = :companyId', { companyId })
+      .andWhere('followUp.kind = :kind', {
+        kind: query.kind ?? FollowUpKind.SALES,
+      })
+      .andWhere('followUp.status != :status', {
+        status: CustomerFollowUpStatus.PENDING,
+      });
+
+    if (query.status) {
+      qb.andWhere('followUp.status = :historyStatus', {
+        historyStatus: query.status,
+      });
+    }
+
+    if (query.search?.trim()) {
+      const pattern = `%${query.search.trim()}%`;
+      qb.andWhere(
+        new Brackets((sub) => {
+          sub
+            .where('customer.fullName ILIKE :pattern', { pattern })
+            .orWhere('customer.phoneNumber ILIKE :pattern', { pattern })
+            .orWhere('followUp.outcomeNote ILIKE :pattern', { pattern })
+            .orWhere('followUp.notes ILIKE :pattern', { pattern })
+            .orWhere('CAST(order.orderNumber AS TEXT) LIKE :pattern', {
+              pattern,
+            });
+        }),
+      );
+    }
+
+    qb.orderBy('followUp.completedAt', 'DESC', 'NULLS LAST').addOrderBy(
+      'followUp.updatedAt',
+      'DESC',
+    );
+
+    const [items, total] = await qb.skip(skip).take(limit).getManyAndCount();
+
+    return {
+      ...buildPaginatedResult(
+        items.map((item) => this.mapHistoryItem(item)),
+        total,
+        page,
+        limit,
+      ),
+      counts: await this.getHistoryCounts(
+        companyId,
+        query.kind ?? FollowUpKind.SALES,
+      ),
+    };
+  }
+
+  async handleOperatorCall(dto: HandleOperatorCallDto, user: AuthUser) {
+    if (!dto.customerId && !dto.newCustomer) {
+      throw new BadRequestException(
+        "Mijoz tanlanishi yoki yangi mijoz ma'lumotlari kiritilishi shart",
+      );
+    }
+    if (dto.customerId && dto.newCustomer) {
+      throw new BadRequestException(
+        'Mijoz va yangi mijoz bir vaqtda yuborilmasligi kerak',
+      );
+    }
+
+    const companyId = this.tenantService.requireCompanyId();
+    let customerId = dto.customerId;
+
+    if (!customerId && dto.newCustomer) {
+      const customer = await this.customersService.create(dto.newCustomer);
+      customerId = customer.id;
+    }
+
+    if (!customerId) {
+      throw new BadRequestException('Mijoz aniqlanmadi');
+    }
+
+    const customer = await this.customersService.findOne(customerId);
+
+    if (dto.followUpId) {
+      await this.assertPendingFollowUp(dto.followUpId, companyId);
+    }
+
+    switch (dto.outcome) {
+      case OperatorCallOutcome.ORDER: {
+        const order = await this.ordersService.create(
+          {
+            customerId,
+            driverId: dto.driverId,
+            deliveryDriverId: dto.deliveryDriverId,
+            pickupMode: dto.pickupMode,
+            deliveryMode: dto.deliveryMode,
+            notes: dto.notes,
+            driverNote: dto.driverNote,
+            pickupScheduledAt: dto.pickupScheduledAt,
+            priority: dto.priority ?? OrderPriority.NORMAL,
+            discountPercent: dto.discountPercent,
+            discountValue: dto.discountValue,
+            servicePriceOverrides: dto.servicePriceOverrides,
+          },
+          user,
+        );
+
+        if (dto.followUpId) {
+          await this.resolveFollowUp(
+            dto.followUpId,
+            companyId,
+            CustomerFollowUpStatus.CONVERTED,
+            {
+              orderId: order.id,
+              outcomeNote: dto.notes ?? null,
+            },
+          );
+        }
+
+        await this.callLogsService.log({
+          customerId,
+          operatorId: user.userId,
+          type: CustomerCallLogType.ORDER_CREATED,
+          phoneNumber: customer.phoneNumber,
+          notes: dto.notes ?? null,
+          orderId: order.id,
+          followUpId: dto.followUpId ?? null,
+        });
+
+        return {
+          outcome: OperatorCallOutcome.ORDER,
+          customerId,
+          order,
+        };
+      }
+
+      case OperatorCallOutcome.FOLLOW_UP: {
+        if (!dto.followUpScheduledAt) {
+          throw new BadRequestException(
+            "Qayta qo'ng'iroq vaqti kiritilishi shart",
+          );
+        }
+
+        const followUp = this.followUpRepo.create({
+          companyId,
+          customerId,
+          operatorId: user.userId,
+          scheduledAt: new Date(dto.followUpScheduledAt),
+          notes: dto.followUpNotes?.trim() || null,
+          status: CustomerFollowUpStatus.PENDING,
+        });
+        const saved = await this.followUpRepo.save(followUp);
+
+        if (dto.followUpId) {
+          await this.resolveFollowUp(
+            dto.followUpId,
+            companyId,
+            CustomerFollowUpStatus.COMPLETED,
+            { outcomeNote: dto.followUpNotes ?? 'Qayta rejalashtirildi' },
+          );
+        }
+
+        await this.callLogsService.log({
+          customerId,
+          operatorId: user.userId,
+          type: CustomerCallLogType.FOLLOW_UP_SCHEDULED,
+          phoneNumber: customer.phoneNumber,
+          notes: dto.followUpNotes ?? null,
+          followUpId: saved.id,
+          scheduledAt: saved.scheduledAt,
+        });
+
+        return {
+          outcome: OperatorCallOutcome.FOLLOW_UP,
+          customerId,
+          followUp: await this.findOneWithRelations(saved.id),
+        };
+      }
+
+      case OperatorCallOutcome.DECLINED: {
+        if (dto.followUpId) {
+          await this.resolveFollowUp(
+            dto.followUpId,
+            companyId,
+            CustomerFollowUpStatus.CANCELLED,
+            {
+              outcomeNote: dto.declinedNote ?? null,
+            },
+          );
+        }
+
+        await this.callLogsService.log({
+          customerId,
+          operatorId: user.userId,
+          type: CustomerCallLogType.DECLINED,
+          phoneNumber: customer.phoneNumber,
+          notes: dto.declinedNote ?? null,
+          followUpId: dto.followUpId ?? null,
+        });
+
+        return {
+          outcome: OperatorCallOutcome.DECLINED,
+          customerId,
+        };
+      }
+
+      default:
+        throw new BadRequestException("Noto'g'ri natija turi");
+    }
+  }
+
+  async complete(id: string, dto: CompleteFollowUpDto, userId: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const followUp = await this.assertPendingFollowUp(id, companyId);
+    await this.resolveFollowUp(
+      id,
+      companyId,
+      CustomerFollowUpStatus.COMPLETED,
+      {
+        outcomeNote: dto.outcomeNote,
+      },
+    );
+
+    const customer = await this.customersService.findOne(followUp.customerId);
+    await this.callLogsService.log({
+      customerId: followUp.customerId,
+      operatorId: userId,
+      type: this.mapFollowUpCallResult(dto.result),
+      phoneNumber: customer.phoneNumber,
+      notes: dto.outcomeNote,
+      followUpId: id,
+    });
+
+    return this.findOneWithRelations(id);
+  }
+
+  // Sifat baholash qo'ng'irog'ini yakunlash: mijoz bahosi + izoh yoziladi,
+  // norozilik bo'lsa admin/operatorga shikoyat bildirishnomasi yuboriladi.
+  async completeQuality(
+    id: string,
+    dto: CompleteQualityCallDto,
+    userId: string,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const followUp = await this.assertPendingFollowUp(id, companyId);
+    if (followUp.kind !== FollowUpKind.QUALITY) {
+      throw new BadRequestException("Bu sifat baholash qo'ng'irog'i emas");
+    }
+
+    const hasComplaint = dto.result === QualityCallResult.DISSATISFIED;
+    const note = dto.note?.trim() || null;
+
+    followUp.status = CustomerFollowUpStatus.COMPLETED;
+    followUp.completedAt = new Date();
+    followUp.satisfaction = this.satisfactionFromResult(dto.result);
+    followUp.hasComplaint = hasComplaint;
+    followUp.outcomeNote = note;
+    await this.followUpRepo.save(followUp);
+
+    const customer = await this.customersService.findOne(followUp.customerId);
+    await this.callLogsService.log({
+      customerId: followUp.customerId,
+      operatorId: userId,
+      type: this.mapQualityCallResult(dto.result),
+      phoneNumber: customer.phoneNumber,
+      notes: note,
+      orderId: followUp.orderId,
+      followUpId: id,
+    });
+
+    if (hasComplaint) {
+      await this.escalateComplaint(
+        companyId,
+        followUp,
+        customer.fullName,
+        note,
+      );
+    }
+
+    return this.findOneWithRelations(id);
+  }
+
+  // Sifat nazorati KPI: navbat (overdue/today/upcoming) + mamnunlik statistikasi.
+  async getQualityStats() {
+    const companyId = this.tenantService.requireCompanyId();
+    const queue = await this.getQueueCounts(companyId, FollowUpKind.QUALITY);
+
+    const rows = await this.followUpRepo
+      .createQueryBuilder('followUp')
+      .select('followUp.satisfaction', 'satisfaction')
+      .addSelect('COUNT(*)', 'count')
+      .where('followUp.companyId = :companyId', { companyId })
+      .andWhere('followUp.kind = :kind', { kind: FollowUpKind.QUALITY })
+      .andWhere('followUp.status = :status', {
+        status: CustomerFollowUpStatus.COMPLETED,
+      })
+      .groupBy('followUp.satisfaction')
+      .getRawMany<{
+        satisfaction: CustomerSatisfaction | null;
+        count: string;
+      }>();
+
+    let satisfied = 0;
+    let neutral = 0;
+    let dissatisfied = 0;
+    for (const row of rows) {
+      const value = Number(row.count);
+      if (row.satisfaction === CustomerSatisfaction.SATISFIED)
+        satisfied = value;
+      else if (row.satisfaction === CustomerSatisfaction.NEUTRAL)
+        neutral = value;
+      else if (row.satisfaction === CustomerSatisfaction.DISSATISFIED)
+        dissatisfied = value;
+    }
+
+    const rated = satisfied + neutral + dissatisfied;
+    const satisfactionRate = rated
+      ? Math.round((satisfied / rated) * 100)
+      : null;
+
+    return {
+      queue,
+      satisfied,
+      neutral,
+      dissatisfied,
+      rated,
+      satisfactionRate,
+    };
+  }
+
+  private async escalateComplaint(
+    companyId: string,
+    followUp: CustomerFollowUp,
+    customerName: string,
+    note: string | null,
+  ) {
+    const staff = await this.recipients.operatorsAndAdmins(companyId);
+    if (staff.length === 0) return;
+
+    const inApp: RoutedNotification[] = staff.map((recipientId) => ({
+      recipientId,
+      category: NotificationCategory.SYSTEM,
+      type: 'quality_complaint',
+      title: `Sifat bo'yicha shikoyat — ${customerName}`,
+      body: note ?? 'Mijoz xizmat sifatidan norozi.',
+      data: {
+        customerId: followUp.customerId,
+        followUpId: followUp.id,
+        orderId: followUp.orderId,
+        url: `/customers/${followUp.customerId}`,
+        msg: 'quality_complaint',
+        name: customerName,
+      },
+    }));
+
+    await this.notifications.deliver(companyId, inApp, [], null);
+  }
+
+  private satisfactionFromResult(
+    result: QualityCallResult,
+  ): CustomerSatisfaction | null {
+    switch (result) {
+      case QualityCallResult.SATISFIED:
+        return CustomerSatisfaction.SATISFIED;
+      case QualityCallResult.NEUTRAL:
+        return CustomerSatisfaction.NEUTRAL;
+      case QualityCallResult.DISSATISFIED:
+        return CustomerSatisfaction.DISSATISFIED;
+      default:
+        return null;
+    }
+  }
+
+  private mapQualityCallResult(result: QualityCallResult): CustomerCallLogType {
+    switch (result) {
+      case QualityCallResult.SATISFIED:
+        return CustomerCallLogType.QUALITY_SATISFIED;
+      case QualityCallResult.NEUTRAL:
+        return CustomerCallLogType.QUALITY_NEUTRAL;
+      case QualityCallResult.DISSATISFIED:
+        return CustomerCallLogType.QUALITY_COMPLAINT;
+      default:
+        return CustomerCallLogType.QUALITY_UNREACHABLE;
+    }
+  }
+
+  async cancel(id: string, dto: CancelFollowUpDto, userId: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const followUp = await this.assertPendingFollowUp(id, companyId);
+    await this.resolveFollowUp(
+      id,
+      companyId,
+      CustomerFollowUpStatus.CANCELLED,
+      {
+        outcomeNote: dto.outcomeNote ?? null,
+      },
+    );
+
+    const customer = await this.customersService.findOne(followUp.customerId);
+    await this.callLogsService.log({
+      customerId: followUp.customerId,
+      operatorId: userId,
+      type: CustomerCallLogType.FOLLOW_UP_CANCELLED,
+      phoneNumber: customer.phoneNumber,
+      notes: dto.outcomeNote ?? null,
+      followUpId: id,
+    });
+
+    return this.findOneWithRelations(id);
+  }
+
+  async reschedule(id: string, dto: RescheduleFollowUpDto, userId: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const followUp = await this.assertPendingFollowUp(id, companyId);
+    followUp.scheduledAt = new Date(dto.scheduledAt);
+    if (dto.notes !== undefined) {
+      followUp.notes = dto.notes?.trim() || null;
+    }
+    await this.followUpRepo.save(followUp);
+
+    const customer = await this.customersService.findOne(followUp.customerId);
+    await this.callLogsService.log({
+      customerId: followUp.customerId,
+      operatorId: userId,
+      type: CustomerCallLogType.FOLLOW_UP_RESCHEDULED,
+      phoneNumber: customer.phoneNumber,
+      notes: dto.notes ?? followUp.notes,
+      followUpId: id,
+      scheduledAt: followUp.scheduledAt,
+    });
+
+    return this.findOneWithRelations(id);
+  }
+
+  private mapFollowUpCallResult(
+    result: FollowUpCallResult,
+  ): CustomerCallLogType {
+    switch (result) {
+      case FollowUpCallResult.NO_ORDER:
+        return CustomerCallLogType.FOLLOW_UP_NO_ORDER;
+      case FollowUpCallResult.DECLINED:
+        return CustomerCallLogType.FOLLOW_UP_DECLINED_AFTER_CALL;
+      case FollowUpCallResult.UNREACHABLE:
+        return CustomerCallLogType.FOLLOW_UP_UNREACHABLE;
+      default:
+        return CustomerCallLogType.FOLLOW_UP_COMPLETED;
+    }
+  }
+
+  private async getQueueCounts(companyId: string, kind: FollowUpKind) {
+    const { todayStart, tomorrowStart } = this.businessDayBounds();
+
+    const base = this.followUpRepo
+      .createQueryBuilder('followUp')
+      .where('followUp.companyId = :companyId', { companyId })
+      .andWhere('followUp.kind = :kind', { kind })
+      .andWhere('followUp.status = :status', {
+        status: CustomerFollowUpStatus.PENDING,
+      });
+
+    const [overdue, today, upcoming, total] = await Promise.all([
+      base
+        .clone()
+        .andWhere('followUp.scheduledAt < :todayStart', { todayStart })
+        .getCount(),
+      base
+        .clone()
+        .andWhere(
+          'followUp.scheduledAt >= :todayStart AND followUp.scheduledAt < :tomorrowStart',
+          { todayStart, tomorrowStart },
+        )
+        .getCount(),
+      base
+        .clone()
+        .andWhere('followUp.scheduledAt >= :tomorrowStart', { tomorrowStart })
+        .getCount(),
+      base.clone().getCount(),
+    ]);
+
+    return { overdue, today, upcoming, total };
+  }
+
+  // Biznes mintaqasi (Tashkent) bo'yicha bugungi va ertangi kun boshini qaytaradi.
+  // Urgency (kechikkan/bugun/kelgusi) sof kun asosida hisoblanadi — soatga bog'liq emas.
+  private businessDayBounds() {
+    const now = new Date();
+    const todayStart = businessDayStartUtc(now);
+    const tomorrowStart = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
+    return { todayStart, tomorrowStart };
+  }
+
+  private async getHistoryCounts(companyId: string, kind: FollowUpKind) {
+    const countByStatus = async (status: CustomerFollowUpStatus) =>
+      this.followUpRepo.count({
+        where: { companyId, kind, status },
+      });
+
+    const [completed, cancelled, converted] = await Promise.all([
+      countByStatus(CustomerFollowUpStatus.COMPLETED),
+      countByStatus(CustomerFollowUpStatus.CANCELLED),
+      countByStatus(CustomerFollowUpStatus.CONVERTED),
+    ]);
+
+    return {
+      completed,
+      cancelled,
+      converted,
+      total: completed + cancelled + converted,
+    };
+  }
+
+  private mapHistoryItem(item: CustomerFollowUp) {
+    return {
+      id: item.id,
+      kind: item.kind,
+      status: item.status,
+      scheduledAt: item.scheduledAt,
+      completedAt: item.completedAt,
+      notes: item.notes,
+      outcomeNote: item.outcomeNote,
+      satisfaction: item.satisfaction,
+      hasComplaint: item.hasComplaint,
+      customer: item.customer
+        ? {
+            id: item.customer.id,
+            fullName: item.customer.fullName,
+            phoneNumber: item.customer.phoneNumber,
+            segment: item.customer.segment,
+          }
+        : null,
+      operator: item.operator
+        ? { id: item.operator.id, fullName: item.operator.fullName }
+        : null,
+      order: item.order
+        ? { id: item.order.id, orderNumber: item.order.orderNumber }
+        : null,
+      createdAt: item.createdAt,
+    };
+  }
+
+  private mapQueueItem(item: CustomerFollowUp) {
+    const scheduledAt = new Date(item.scheduledAt);
+    const { todayStart, tomorrowStart } = this.businessDayBounds();
+
+    let urgency: 'overdue' | 'today' | 'upcoming' = 'upcoming';
+    if (scheduledAt < todayStart) urgency = 'overdue';
+    else if (scheduledAt < tomorrowStart) urgency = 'today';
+
+    return {
+      id: item.id,
+      kind: item.kind,
+      scheduledAt: item.scheduledAt,
+      notes: item.notes,
+      urgency,
+      customer: item.customer
+        ? {
+            id: item.customer.id,
+            fullName: item.customer.fullName,
+            phoneNumber: item.customer.phoneNumber,
+            phoneNumber2: item.customer.phoneNumber2,
+            address: item.customer.address,
+            segment: item.customer.segment,
+          }
+        : null,
+      operator: item.operator
+        ? { id: item.operator.id, fullName: item.operator.fullName }
+        : null,
+      // Sifat qo'ng'irog'i uchun — qaysi buyurtma yetkazilganidan keyin.
+      order: item.order
+        ? {
+            id: item.order.id,
+            orderNumber: item.order.orderNumber,
+            deliveredAt: item.order.deliveredAt,
+          }
+        : null,
+      createdAt: item.createdAt,
+    };
+  }
+
+  private async findOneWithRelations(
+    id: string,
+    manager = this.followUpRepo.manager,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const followUp = await manager.findOne(CustomerFollowUp, {
+      where: { id, companyId },
+      relations: ['customer', 'operator', 'order'],
+    });
+    if (!followUp) {
+      throw new NotFoundException("Qayta qo'ng'iroq topilmadi");
+    }
+    return followUp;
+  }
+
+  private async assertPendingFollowUp(
+    id: string,
+    companyId: string,
+    manager = this.followUpRepo.manager,
+  ) {
+    const followUp = await manager.findOne(CustomerFollowUp, {
+      where: { id, companyId },
+    });
+    if (!followUp) {
+      throw new NotFoundException("Qayta qo'ng'iroq topilmadi");
+    }
+    if (followUp.status !== CustomerFollowUpStatus.PENDING) {
+      throw new BadRequestException(
+        "Bu qayta qo'ng'iroq allaqachon yakunlangan",
+      );
+    }
+    return followUp;
+  }
+
+  private async resolveFollowUp(
+    id: string,
+    companyId: string,
+    status: CustomerFollowUpStatus,
+    extra: { orderId?: string; outcomeNote?: string | null },
+    manager = this.followUpRepo.manager,
+  ) {
+    const followUp = await manager.findOne(CustomerFollowUp, {
+      where: { id, companyId },
+    });
+    if (!followUp) {
+      throw new NotFoundException("Qayta qo'ng'iroq topilmadi");
+    }
+    // Buyurtma event listener birinchi bo'lib convert qilishi mumkin — qayta urinish xato emas.
+    if (followUp.status !== CustomerFollowUpStatus.PENDING) {
+      if (
+        status === CustomerFollowUpStatus.CONVERTED &&
+        followUp.status === CustomerFollowUpStatus.CONVERTED &&
+        (!extra.orderId || followUp.orderId === extra.orderId)
+      ) {
+        return followUp;
+      }
+      throw new BadRequestException(
+        "Bu qayta qo'ng'iroq allaqachon yakunlangan",
+      );
+    }
+    followUp.status = status;
+    followUp.completedAt = new Date();
+    if (extra.orderId !== undefined) followUp.orderId = extra.orderId;
+    if (extra.outcomeNote !== undefined)
+      followUp.outcomeNote = extra.outcomeNote;
+    await manager.save(followUp);
+    return followUp;
+  }
+}

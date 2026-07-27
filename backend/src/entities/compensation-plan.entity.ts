@@ -1,0 +1,157 @@
+import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
+import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
+import { User } from './user.entity';
+import { PayModel } from './payroll-settings.entity';
+
+/** Baza maosh turi: oylik (proporsional) yoki kunlik. */
+export enum WageType {
+  MONTHLY = 'monthly',
+  DAILY = 'daily',
+}
+
+/**
+ * Xodimga biriktirilgan kompensatsiya rejasi.
+ * Kompaniya `payroll_settings` — default shablon;
+ * xodim rejasi — individual overr ide (stavka, min summa, jarima, bonus).
+ */
+@Entity('compensation_plans')
+@Index(['companyId', 'workerId'], { unique: true })
+export class CompensationPlan extends BaseTenantEntity {
+  @Column({ name: 'worker_id', type: 'uuid' })
+  workerId: string;
+
+  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'worker_id' })
+  worker: User;
+
+  @Column({
+    name: 'wage_type',
+    type: 'enum',
+    enum: WageType,
+    enumName: 'compensation_plans_wage_type_enum',
+    default: WageType.MONTHLY,
+  })
+  wageType: WageType;
+
+  /** Oylik baza (oklad). users.monthly_salary bilan sync qilinadi. */
+  @Column({
+    name: 'base_monthly',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  baseMonthly: string;
+
+  /** Kunlik stavka (wageType = daily). */
+  @Column({
+    name: 'daily_rate',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  dailyRate: string;
+
+  /**
+   * true — o'zgaruvchi stavkalar kompaniya sozlamasidan olinadi.
+   * false — quyidagi maydonlar ishlatiladi.
+   */
+  @Column({ name: 'inherit_rates', type: 'boolean', default: true })
+  inheritRates: boolean;
+
+  /** inherit_rates=false bo'lsa: per_unit | percent */
+  @Column({
+    name: 'pay_model',
+    type: 'enum',
+    enum: PayModel,
+    enumName: 'compensation_plans_pay_model_enum',
+    nullable: true,
+  })
+  payModel: PayModel | null;
+
+  // --- Yuvuvchi / qadoqlovchi (inherit_rates=false) ---
+  // Birlik tariflari xizmatda: services.washer_rate / services.packager_rate.
+  @Column({
+    name: 'percent',
+    type: 'decimal',
+    precision: 6,
+    scale: 3,
+    default: 0,
+  })
+  percent: string;
+
+  // --- Haydovchi ---
+  @Column({
+    name: 'driver_pickup_percent',
+    type: 'decimal',
+    precision: 6,
+    scale: 3,
+    default: 0,
+  })
+  driverPickupPercent: string;
+
+  @Column({
+    name: 'driver_delivery_percent',
+    type: 'decimal',
+    precision: 6,
+    scale: 3,
+    default: 0,
+  })
+  driverDeliveryPercent: string;
+
+  // --- Operator ---
+  @Column({
+    name: 'operator_commission_percent',
+    type: 'decimal',
+    precision: 6,
+    scale: 3,
+    default: 0,
+  })
+  operatorCommissionPercent: string;
+
+  @Column({
+    name: 'operator_per_order',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  operatorPerOrder: string;
+
+  /** Buyurtma summasi shu qiymatdan kam bo'lsa — operator haqi 0. */
+  @Column({
+    name: 'operator_min_order_amount',
+    type: 'decimal',
+    precision: 14,
+    scale: 2,
+    default: 0,
+  })
+  operatorMinOrderAmount: string;
+
+  /**
+   * Qayta yuvish (RETURNED) uchun hard fixed jarima (so'm).
+   * Har bir RETURNED ish yozuvi × ulush.
+   */
+  @Column({
+    name: 'rewash_penalty_fixed',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  rewashPenaltyFixed: string;
+
+  /**
+   * Keyingi oylik yopishda qo'shiladigan qo'lda bonus.
+   * Finalize dan keyin 0 ga tushadi.
+   */
+  @Column({
+    name: 'pending_bonus',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  pendingBonus: string;
+}

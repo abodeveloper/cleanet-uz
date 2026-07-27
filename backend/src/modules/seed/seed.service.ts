@@ -1,0 +1,255 @@
+import { Injectable, OnModuleInit } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import {
+  SubscriptionStatus,
+  UserRole,
+  ServiceUnitType,
+  CustomerSegment,
+  CustomerSource,
+} from '../../common/enums';
+import { AuthService } from '../auth/auth.service';
+import { Company } from '../../entities/company.entity';
+import { Service } from '../../entities/service.entity';
+import { User } from '../../entities/user.entity';
+import { Customer } from '../../entities/customer.entity';
+
+@Injectable()
+export class SeedService implements OnModuleInit {
+  constructor(
+    @InjectRepository(Company)
+    private readonly companyRepo: Repository<Company>,
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
+    @InjectRepository(Service)
+    private readonly serviceRepo: Repository<Service>,
+    @InjectRepository(Customer)
+    private readonly customerRepo: Repository<Customer>,
+    private readonly authService: AuthService,
+  ) {}
+
+  async onModuleInit() {
+    if (process.env.SEED_DATA !== 'true') {
+      return;
+    }
+    await this.seed();
+  }
+
+  async seed() {
+    let platformCompany = await this.companyRepo.findOne({
+      where: { name: 'SmartWash Platform' },
+    });
+
+    if (!platformCompany) {
+      platformCompany = await this.companyRepo.save(
+        this.companyRepo.create({
+          name: 'SmartWash Platform',
+          phone: '+998000000000',
+          subscriptionStatus: SubscriptionStatus.ACTIVE,
+        }),
+      );
+    }
+
+    const superAdminPhone = '+998900000001';
+    let superAdmin = await this.userRepo.findOne({
+      where: { phone: superAdminPhone },
+    });
+
+    if (!superAdmin) {
+      superAdmin = await this.userRepo.save(
+        this.userRepo.create({
+          companyId: platformCompany.id,
+          fullName: 'Super Admin',
+          phone: superAdminPhone,
+          passwordHash: await this.authService.hashPassword('admin123'),
+          role: UserRole.SUPER_ADMIN,
+        }),
+      );
+    }
+
+    let demoCompany = await this.companyRepo.findOne({
+      where: { name: 'Demo Gilam Yuvish' },
+    });
+
+    if (!demoCompany) {
+      demoCompany = await this.companyRepo.save(
+        this.companyRepo.create({
+          name: 'Demo Gilam Yuvish',
+          phone: '+998901112233',
+          subscriptionStatus: SubscriptionStatus.ACTIVE,
+        }),
+      );
+    }
+
+    const adminPhone = '+998901234567';
+    let companyAdmin = await this.userRepo.findOne({
+      where: { phone: adminPhone },
+    });
+
+    if (!companyAdmin) {
+      companyAdmin = await this.userRepo.save(
+        this.userRepo.create({
+          companyId: demoCompany.id,
+          fullName: 'Abbos Ibragimov',
+          phone: adminPhone,
+          passwordHash: await this.authService.hashPassword('admin123'),
+          role: UserRole.COMPANY_ADMIN,
+        }),
+      );
+    }
+
+    const demoUsers = [
+      {
+        fullName: 'Jasur Toshmatov',
+        phone: '+998901234568',
+        role: UserRole.OPERATOR,
+      },
+      {
+        fullName: 'Dilnoza Yusupova',
+        phone: '+998901234578',
+        role: UserRole.OPERATOR,
+      },
+      {
+        fullName: 'Sevara Karimova',
+        phone: '+998901234572',
+        role: UserRole.CASHIER,
+      },
+      {
+        fullName: 'Madina Aliyeva',
+        phone: '+998901234579',
+        role: UserRole.CASHIER,
+      },
+      {
+        fullName: 'Bekzod Ergashev',
+        phone: '+998901234569',
+        role: UserRole.DRIVER,
+      },
+      {
+        fullName: 'Sardor Nematov',
+        phone: '+998901234580',
+        role: UserRole.DRIVER,
+      },
+      {
+        fullName: 'Oybek Rahimov',
+        phone: '+998901234581',
+        role: UserRole.DRIVER,
+      },
+      {
+        fullName: 'Umid Qodirov',
+        phone: '+998901234570',
+        role: UserRole.WASHER,
+      },
+      {
+        fullName: 'Azizbek Usmonov',
+        phone: '+998901234582',
+        role: UserRole.WASHER,
+      },
+      {
+        fullName: 'Kamoljon Ismoilov',
+        phone: '+998901234583',
+        role: UserRole.WASHER,
+      },
+      {
+        fullName: 'Doston Mahmudov',
+        phone: '+998901234571',
+        role: UserRole.PACKAGER,
+      },
+      {
+        fullName: 'Nodira Soliyeva',
+        phone: '+998901234584',
+        role: UserRole.PACKAGER,
+      },
+      {
+        fullName: 'Farhod G‘aniyev',
+        phone: '+998901234585',
+        role: UserRole.PACKAGER,
+      },
+    ];
+
+    for (const u of demoUsers) {
+      const exists = await this.userRepo.findOne({
+        where: { phone: u.phone },
+      });
+      if (!exists) {
+        await this.userRepo.save(
+          this.userRepo.create({
+            companyId: demoCompany.id,
+            fullName: u.fullName,
+            phone: u.phone,
+            passwordHash: await this.authService.hashPassword('admin123'),
+            role: u.role,
+          }),
+        );
+      }
+    }
+
+    const services = [
+      {
+        name: 'Gilam yuvish',
+        pricePerUnit: '15000',
+        unitType: ServiceUnitType.SQ_METER,
+      },
+      {
+        name: "Ko'rpacha yuvish",
+        pricePerUnit: '50000',
+        unitType: ServiceUnitType.PIECE,
+      },
+      {
+        name: 'Parda yuvish',
+        pricePerUnit: '8000',
+        unitType: ServiceUnitType.KG,
+      },
+    ];
+
+    for (const s of services) {
+      const exists = await this.serviceRepo.findOne({
+        where: { companyId: demoCompany.id, name: s.name },
+      });
+      if (!exists) {
+        await this.serviceRepo.save(
+          this.serviceRepo.create({ ...s, companyId: demoCompany.id }),
+        );
+      }
+    }
+
+    const demoCustomers = [
+      {
+        fullName: 'Aziz Karimov',
+        phoneNumber: '+998901111111',
+        address: 'Toshkent sh., Chilonzor tumani, 12-kvartal',
+        segment: CustomerSegment.PREMIUM,
+        source: CustomerSource.INSTAGRAM,
+      },
+      {
+        fullName: 'Nodira Yusupova',
+        phoneNumber: '+998902222222',
+        address: 'Toshkent sh., Yunusobod tumani, 5-mavze',
+        segment: CustomerSegment.SIFAT,
+        source: CustomerSource.TELEGRAM,
+      },
+      {
+        fullName: 'Sardor Rahimov',
+        phoneNumber: '+998903333333',
+        address:
+          "Toshkent sh., Mirzo Ulug'bek tumani, Buyuk Ipak Yo'li ko'chasi",
+        segment: CustomerSegment.NARX,
+        source: CustomerSource.REFERRAL,
+      },
+    ];
+
+    for (const c of demoCustomers) {
+      const exists = await this.customerRepo.findOne({
+        where: { companyId: demoCompany.id, phoneNumber: c.phoneNumber },
+      });
+      if (!exists) {
+        await this.customerRepo.save(
+          this.customerRepo.create({ ...c, companyId: demoCompany.id }),
+        );
+      }
+    }
+
+    console.log("✅ Seed ma'lumotlari yuklandi");
+    console.log(`   Super Admin: ${superAdminPhone} / admin123`);
+    console.log(`   Company Admin: ${adminPhone} / admin123`);
+  }
+}

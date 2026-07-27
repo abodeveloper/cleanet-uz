@@ -1,0 +1,391 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type, Transform } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsEnum,
+  IsISO8601,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MinLength,
+  Min,
+  Max,
+  ValidateNested,
+} from 'class-validator';
+import { PayrollPaymentType } from '../../../common/enums';
+import {
+  PayModel,
+  RewashPenaltyMode,
+} from '../../../entities/payroll-settings.entity';
+import { WageType } from '../../../entities/compensation-plan.entity';
+import { PayrollAdjustmentType } from '../../../entities/payroll-adjustment.entity';
+
+export class UpdatePayrollSettingsDto {
+  @ApiPropertyOptional({ enum: PayModel })
+  @IsOptional()
+  @IsEnum(PayModel)
+  payModel?: PayModel;
+
+  @ApiPropertyOptional({ description: 'Foiz modeli: yuvuvchi ulushi (%)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  washerPercent?: number;
+
+  @ApiPropertyOptional({ description: 'Foiz modeli: qadoqlovchi ulushi (%)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  packagerPercent?: number;
+
+  @ApiPropertyOptional({
+    description: 'Haydovchi: olib kelish (pickup) foizi (%)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  driverPickupPercent?: number;
+
+  @ApiPropertyOptional({
+    description: 'Haydovchi: yetkazish (delivery) foizi (%)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  driverDeliveryPercent?: number;
+
+  @ApiPropertyOptional({
+    description: 'Operator: buyurtma summasidan komissiya (%)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  operatorCommissionPercent?: number;
+
+  @ApiPropertyOptional({
+    description: "Operator: har buyurtma uchun bonus (so'm)",
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  operatorPerOrder?: number;
+
+  @ApiPropertyOptional({
+    description: "Operator: minimal buyurtma summasi (kam bo'lsa haq 0)",
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  operatorMinOrderAmount?: number;
+
+  @ApiPropertyOptional({
+    description: 'Qayta yuvish jarimasi usuli (kompaniya)',
+    enum: RewashPenaltyMode,
+  })
+  @IsOptional()
+  @IsEnum(RewashPenaltyMode)
+  rewashPenaltyMode?: RewashPenaltyMode;
+
+  @ApiPropertyOptional({
+    description: 'Avtomatik qayta yuvish jarimasi yoqilganmi',
+  })
+  @IsOptional()
+  @IsBoolean()
+  rewashPenaltyEnabled?: boolean;
+
+  @ApiPropertyOptional({
+    description: "Qayta yuvish jarimasi summasi (so'm)",
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  rewashPenaltyFixed?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'free_quota: birinchi N ta bepul; flat_if_any: kamida N ta bo‘lsa bir marta jarima',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  rewashFreeQuota?: number;
+
+  @ApiPropertyOptional({
+    description: 'rate_threshold: foiz chegarasi (masalan 5)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  rewashRateThresholdPercent?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Sexda topilgan qayta yuvishda yuvuvchi ulushi % (qadoqlovchi = 100 − bu)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  rewashSplitInternalWasherPercent?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Mijozdan qaytgan qayta yuvishda yuvuvchi ulushi % (qadoqlovchi = 100 − bu)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  rewashSplitClientWasherPercent?: number;
+}
+
+/** Bitta xizmatning ishchi tarifi (birligi xizmatning unitType'idan olinadi). */
+export class ServiceWorkerRateDto {
+  @ApiProperty()
+  @IsUUID()
+  serviceId: string;
+
+  @ApiProperty({ description: "Yuvuvchiga shu xizmat uchun haq" })
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  washerRate: number;
+
+  @ApiProperty({ description: "Qadoqlovchiga shu xizmat uchun haq" })
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  packagerRate: number;
+}
+
+/** Ko'p xizmat tarifini bir marta saqlash. */
+export class UpdateServiceRatesDto {
+  @ApiProperty({ type: [ServiceWorkerRateDto] })
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => ServiceWorkerRateDto)
+  rates: ServiceWorkerRateDto[];
+}
+
+export class UpdateCompensationPlanDto {
+  @ApiPropertyOptional({ enum: WageType })
+  @IsOptional()
+  @IsEnum(WageType)
+  wageType?: WageType;
+
+  @ApiPropertyOptional({ description: 'Oylik baza (oklad)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  baseMonthly?: number;
+
+  @ApiPropertyOptional({ description: 'Kunlik stavka' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  dailyRate?: number;
+
+  @ApiPropertyOptional({
+    description: "true — o'zgaruvchi stavkalar kompaniya sozlamasidan",
+  })
+  @IsOptional()
+  @IsBoolean()
+  inheritRates?: boolean;
+
+  @ApiPropertyOptional({ enum: PayModel })
+  @IsOptional()
+  @IsEnum(PayModel)
+  payModel?: PayModel | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  percent?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  driverPickupPercent?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  driverDeliveryPercent?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  operatorCommissionPercent?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  operatorPerOrder?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  operatorMinOrderAmount?: number;
+
+  @ApiPropertyOptional({
+    description:
+      "Keyingi oylikda qo'shiladigan qo'lda bonus (eski; asosan hisobdan yozing)",
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  pendingBonus?: number;
+}
+
+export class RecordPayrollAdjustmentDto {
+  @ApiProperty()
+  @IsUUID()
+  workerId: string;
+
+  @ApiProperty({ enum: PayrollAdjustmentType })
+  @IsEnum(PayrollAdjustmentType)
+  type: PayrollAdjustmentType;
+
+  @ApiProperty({ description: "Summa (so'm)" })
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.01)
+  amount: number;
+
+  @ApiPropertyOptional({ description: 'Sabab / izoh' })
+  @IsOptional()
+  @IsString()
+  @MinLength(2)
+  note?: string;
+
+  @ApiPropertyOptional({ description: 'Sana (ISO)' })
+  @IsOptional()
+  @IsISO8601()
+  recordedAt?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "true (default bonus uchun) — naqd berilgan deb hisoblanadi, to'lov ham yoziladi",
+  })
+  @IsOptional()
+  @IsBoolean()
+  paidInCash?: boolean;
+}
+
+export class RecordEmployeePaymentDto {
+  @ApiProperty()
+  @IsUUID()
+  workerId: string;
+
+  @ApiProperty({ description: 'Berilgan summa' })
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.01)
+  amount: number;
+
+  @ApiProperty({ enum: PayrollPaymentType })
+  @IsEnum(PayrollPaymentType)
+  type: PayrollPaymentType;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  note?: string;
+
+  @ApiPropertyOptional({ description: "To'lov sanasi (ISO)" })
+  @IsOptional()
+  @IsISO8601()
+  paidAt?: string;
+}
+
+export class UpdateEmployeePaymentDto {
+  @ApiPropertyOptional({ description: 'Berilgan summa' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.01)
+  amount?: number;
+
+  @ApiPropertyOptional({ enum: PayrollPaymentType })
+  @IsOptional()
+  @IsEnum(PayrollPaymentType)
+  type?: PayrollPaymentType;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  note?: string;
+
+  @ApiPropertyOptional({ description: "To'lov sanasi (ISO)" })
+  @IsOptional()
+  @IsISO8601()
+  paidAt?: string;
+}
+
+export class PayrollPeriodQueryDto {
+  @ApiProperty({ description: 'Davr boshi (ISO)' })
+  @IsISO8601()
+  from: string;
+
+  @ApiProperty({ description: 'Davr oxiri (ISO)' })
+  @IsISO8601()
+  to: string;
+
+  /** Berilsa — faqat shu xodim (yakka yopish / preview). */
+  @ApiPropertyOptional({ description: 'Yakka xodim ID' })
+  @IsOptional()
+  @IsUUID()
+  workerId?: string;
+
+  /**
+   * true (default) — davrdagi barcha haq (yopilgani ham).
+   * false — faqat hali yopilmagan (yopish preview bilan bir xil).
+   */
+  @ApiPropertyOptional({ description: "Yopilgan ishlarni ham qo'shish" })
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (value === undefined || value === null || value === '') return undefined;
+    if (typeof value === 'boolean') return value;
+    return value === true || value === 'true' || value === '1';
+  })
+  @IsBoolean()
+  includePaid?: boolean;
+}
+
+export class VoidPayrollDto {
+  @ApiProperty({ description: 'Oylik yopilishini bekor qilish sababi' })
+  @IsString()
+  @MinLength(3)
+  reason: string;
+}

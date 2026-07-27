@@ -1,0 +1,44 @@
+import { api } from '@/api';
+import type {
+  NotificationsPage,
+  NotificationSettingsResponse,
+  NotificationPreferences,
+} from '../types/notification.types';
+
+export const notificationsApi = {
+  list: (params?: { cursor?: string; limit?: number; unreadOnly?: boolean }) =>
+    api
+      .get<NotificationsPage>('/notifications', {
+        params: {
+          cursor: params?.cursor,
+          limit: params?.limit,
+          unreadOnly: params?.unreadOnly ? 'true' : undefined,
+        },
+      })
+      .then((r) => r.data),
+
+  unreadCount: () =>
+    api
+      .get<{ unreadCount: number }>('/notifications/unread-count')
+      .then((r) => r.data.unreadCount),
+
+  markRead: (id: string) =>
+    api
+      .patch<{ unreadCount: number }>(`/notifications/${id}/read`)
+      .then((r) => r.data),
+
+  markAllRead: () =>
+    api
+      .patch<{ unreadCount: number }>('/notifications/read-all')
+      .then((r) => r.data),
+
+  getSettings: () =>
+    api
+      .get<NotificationSettingsResponse>('/notifications/settings')
+      .then((r) => r.data),
+
+  updateSettings: (preferences: NotificationPreferences) =>
+    api
+      .put<NotificationSettingsResponse>('/notifications/settings', { preferences })
+      .then((r) => r.data),
+};

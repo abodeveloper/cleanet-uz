@@ -1,0 +1,85 @@
+import { Monitor, Moon, Sun } from 'lucide-react';
+import { useThemeStore, type ThemeMode } from '@/stores/theme-store';
+import { useTranslation } from '@/i18n';
+import { useSavePreference } from '@/modules/auth';
+import { cn } from '@/lib/utils';
+
+const MODES: { value: ThemeMode; icon: typeof Sun; labelKey: string }[] = [
+  { value: 'light', icon: Sun, labelKey: 'theme.light' },
+  { value: 'dark', icon: Moon, labelKey: 'theme.dark' },
+  { value: 'system', icon: Monitor, labelKey: 'theme.system' },
+];
+
+interface ThemeModeSwitcherProps {
+  variant?: 'panel' | 'compact' | 'sidebar';
+  className?: string;
+}
+
+export function ThemeModeSwitcher({
+  variant = 'panel',
+  className,
+}: ThemeModeSwitcherProps) {
+  const { t } = useTranslation();
+  const theme = useThemeStore((s) => s.theme);
+  const setTheme = useThemeStore((s) => s.setTheme);
+  const savePreference = useSavePreference();
+  const applyTheme = (mode: ThemeMode) => {
+    setTheme(mode);
+    savePreference({ themeMode: mode });
+  };
+
+  if (variant === 'compact') {
+    const cycle: ThemeMode[] = ['light', 'dark', 'system'];
+    const next = cycle[(cycle.indexOf(theme) + 1) % cycle.length];
+    const activeMode = MODES.find((m) => m.value === theme) ?? MODES[2];
+    const ActiveIcon = activeMode.icon;
+
+    return (
+      <button
+        type="button"
+        onClick={() => applyTheme(next)}
+        title={t(activeMode.labelKey)}
+        className={cn(
+          'flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
+          className,
+        )}
+      >
+        <ActiveIcon className="size-4" />
+      </button>
+    );
+  }
+
+  return (
+    <div
+      className={cn(
+        'grid grid-cols-3 gap-1.5',
+        variant === 'sidebar' && 'gap-1',
+        className,
+      )}
+    >
+      {MODES.map(({ value, icon: Icon, labelKey }) => {
+        const active = theme === value;
+        return (
+          <button
+            key={value}
+            type="button"
+            onClick={() => applyTheme(value)}
+            className={cn(
+              'flex flex-col items-center gap-1.5 rounded-md px-2 py-2.5 text-[11px] font-medium transition-all',
+              variant === 'sidebar'
+                ? active
+                  ? 'bg-sidebar-muted/20 text-sidebar-foreground'
+                  : 'text-sidebar-foreground/50 hover:bg-sidebar-accent hover:text-sidebar-foreground'
+                : active
+                  ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
+                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground',
+            )}
+          >
+            <Icon className="size-4" />
+            <span className="leading-none">{t(labelKey)}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

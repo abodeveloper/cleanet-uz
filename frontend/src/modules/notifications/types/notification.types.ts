@@ -1,0 +1,63 @@
+export type NotificationCategory =
+  | 'order'
+  | 'task'
+  | 'payment'
+  | 'warehouse'
+  | 'system';
+
+export interface AppNotification {
+  id: string;
+  category: NotificationCategory;
+  type: string;
+  title: string;
+  body: string | null;
+  data: {
+    orderId?: string;
+    orderNumber?: number;
+    url?: string;
+    [key: string]: unknown;
+  } | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface NotificationsPage {
+  items: AppNotification[];
+  nextCursor: string | null;
+  unreadCount: number;
+}
+
+// SSE oqimidan keladigan xabar shakllari.
+export type NotificationStreamEvent =
+  | { kind: 'notification'; notification: AppNotification; unreadCount: number }
+  | { kind: 'unread'; unreadCount: number };
+
+// ---- Sozlamalar ----
+
+export type NotificationChannelKey = 'in_app' | 'sms' | 'telegram';
+export type NotificationAudience = 'staff' | 'customer';
+
+export interface NotificationExample {
+  /** Turg'un kalit — i18n tarjimasi uchun (`notificationSettings.examples.<id>`). */
+  id?: string;
+  text: string;
+  who: string;
+  when: string;
+}
+
+export interface NotificationTopicSetting {
+  key: string;
+  audience: NotificationAudience;
+  channels: NotificationChannelKey[];
+  examples: NotificationExample[];
+  values: Record<string, boolean>;
+}
+
+export interface NotificationSettingsResponse {
+  topics: NotificationTopicSetting[];
+}
+
+export type NotificationPreferences = Record<
+  string,
+  Partial<Record<NotificationChannelKey, boolean>>
+>;

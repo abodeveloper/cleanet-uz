@@ -1,0 +1,81 @@
+export const queryKeys = {
+  auth: {
+    profile: ['auth', 'profile'] as const,
+    company: ['auth', 'company'] as const,
+  },
+  customers: {
+    all: ['customers'] as const,
+    detail: (id: string) => ['customers', 'detail', id] as const,
+    phoneCheck: (phoneNumber: string, excludeId?: string) =>
+      ['customers', 'phone-check', phoneNumber, excludeId ?? ''] as const,
+    list: (page: number, params?: Record<string, unknown>) =>
+      ['customers', 'list', page, params] as const,
+  },
+  users: {
+    all: ['users'] as const,
+    list: (page: number, params?: Record<string, unknown>) =>
+      ['users', 'list', page, params] as const,
+    drivers: ['users', 'drivers'] as const,
+  },
+  services: {
+    all: ['services'] as const,
+    detail: (id: string) => ['services', 'detail', id] as const,
+    list: (page: number, params?: Record<string, unknown>) =>
+      ['services', 'list', page, params] as const,
+  },
+  orders: {
+    all: ['orders'] as const,
+    tasksSummary: ['orders', 'tasks-summary'] as const,
+    myTasks: (params?: Record<string, unknown>) =>
+      ['orders', 'my-tasks', params] as const,
+    workQueue: (params?: Record<string, unknown>) =>
+      ['orders', 'work-queue', params] as const,
+    byCustomer: (customerId: string) => ['orders', 'customer', customerId] as const,
+    list: (page: number, params?: Record<string, unknown>) =>
+      ['orders', 'list', page, params] as const,
+    detail: (id: string) => ['orders', 'detail', id] as const,
+    formData: ['orders', 'form-data'] as const,
+  },
+  payments: {
+    pendingHandover: ['payments', 'pending-handover'] as const,
+    myPendingHandover: ['payments', 'my-pending-handover'] as const,
+  },
+  companies: {
+    all: ['companies'] as const,
+    list: (page: number, params?: Record<string, unknown>) =>
+      ['companies', 'list', page, params] as const,
+    stats: ['companies', 'stats'] as const,
+    recent: ['companies', 'recent'] as const,
+  },
+  reports: {
+    dashboard: ['reports', 'dashboard'] as const,
+    financeSummary: ['reports', 'finance', 'summary'] as const,
+    waivers: ['reports', 'finance', 'waivers'] as const,
+  },
+  expenses: {
+    all: ['expenses'] as const,
+    summary: ['expenses', 'summary'] as const,
+    payers: ['expenses', 'payers'] as const,
+  },
+  notifications: {
+    all: ['notifications'] as const,
+    list: ['notifications', 'list'] as const,
+    unreadCount: ['notifications', 'unread-count'] as const,
+    settings: ['notifications', 'settings'] as const,
+  },
+  followUps: {
+    all: ['follow-ups'] as const,
+    counts: ['follow-ups', 'counts'] as const,
+    historyTotal: ['follow-ups', 'history-total'] as const,
+    historyCounts: ['follow-ups', 'history-counts'] as const,
+    queue: (filter?: string) => ['follow-ups', 'queue', filter ?? 'all'] as const,
+    qualityQueue: (filter?: string) =>
+      ['follow-ups', 'quality-queue', filter ?? 'all'] as const,
+    qualityStats: ['follow-ups', 'quality-stats'] as const,
+    history: ['follow-ups', 'history'] as const,
+    logs: (params?: Record<string, unknown>) => ['follow-ups', 'logs', params] as const,
+    logsCounts: ['follow-ups', 'logs-counts'] as const,
+    customerLogs: (customerId: string, params?: Record<string, unknown>) =>
+      ['follow-ups', 'customer-logs', customerId, params] as const,
+  },
+} as const;

@@ -1,0 +1,1784 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
+import {
+  OrderLifecycleStatus,
+  PaymentMethod,
+  PaymentStatus,
+  PaymentType,
+  OrderActivityType,
+  ServiceUnitType,
+  UserRole,
+  LedgerRefType,
+  LedgerEntryType,
+  FinancialAuditAction,
+  FinancialAuditEntityType,
+} from '../../common/enums';
+import { TenantService } from '../../common/services/tenant.service';
+import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
+import { AuthUser } from '../../common/interfaces/auth.interface';
+import { Company } from '../../entities/company.entity';
+import { Customer } from '../../entities/customer.entity';
+import { Order } from '../../entities/order.entity';
+import { OrderActivityLog } from '../../entities/order-activity-log.entity';
+import { OrderItem } from '../../entities/order-item.entity';
+import { Payment } from '../../entities/payment.entity';
+import {
+  CollectAdvanceDto,
+  CollectPaymentDto,
+  CompleteOrderDto,
+  CreatePaymentDto,
+  RefundPaymentDto,
+  RepayDebtDto,
+  TenderLineDto,
+} from './dto/payment.dto';
+import { PayrollService } from '../payroll/payroll.service';
+import { LedgerService } from '../ledger/ledger.service';
+import { FinancialAuditService } from '../../common/services/financial-audit.service';
+
+@Injectable()
+export class PaymentsService {
+  constructor(
+    @InjectRepository(Payment)
+    private readonly paymentRepo: Repository<Payment>,
+    @InjectRepository(Order)
+    private readonly orderRepo: Repository<Order>,
+    @InjectRepository(Customer)
+    private readonly customerRepo: Repository<Customer>,
+    @InjectRepository(OrderItem)
+    private readonly itemRepo: Repository<OrderItem>,
+    @InjectRepository(Company)
+    private readonly companyRepo: Repository<Company>,
+    private readonly tenantService: TenantService,
+    private readonly dataSource: DataSource,
+    private readonly activityLogService: OrderActivityLogService,
+    private readonly payrollService: PayrollService,
+    private readonly ledgerService: LedgerService,
+    private readonly audit: FinancialAuditService,
+  ) {}
+
+  /**
+   * To'lovni buxgalteriya defteriga yozadi (COMPLETED bo'lsa: pul hisobiga
+   * debit, daromadga credit). PENDING/boshqa holatlarda no-op. Chaqiruvchining
+   * tranzaksiya `manager`i ichida — pul o'zgarishi bilan atomar.
+   */
+  /**
+   * Buyurtma qatorini tranzaksiya davomida qulflaydi (FOR NO KEY UPDATE).
+   * `paidAmount` ni o'zgartiradigan har bir tranzaksiyada — uni O'QISHDAN OLDIN —
+   * chaqiriladi, shunda ikki bir vaqtli to'lov/refund bir-birini yo'qotmaydi
+   * (lost update). Relatsiyasiz (join yo'q) — pessimistik qulf xavfsiz.
+   */
+  private async lockOrderRow(
+    manager: DataSource['manager'],
+    orderId: string,
+    companyId: string,
+  ): Promise<void> {
+    await manager.findOne(Order, {
+      where: { id: orderId, companyId },
+      lock: { mode: 'for_no_key_update' },
+      select: { id: true },
+    });
+  }
+
+  private async postPaymentToLedger(
+    manager: DataSource['manager'],
+    payment: Payment,
+    userId?: string | null,
+  ): Promise<void> {
+    await this.ledgerService.postSource(
+      manager,
+      LedgerService.deriveFromPayment(payment),
+      { createdById: userId ?? payment.confirmedById ?? payment.recordedById },
+    );
+  }
+
+  /**
+   * To'lovning defter yozuvini joriy holatiga moslaydi (teskari + qayta).
+   * Refund/tuzatishda: REFUNDED bo'lsa derive null → yozuv olib tashlanadi;
+   * summa kamaytirilsa → kamaytirilgan summa qayta yoziladi.
+   */
+  private async syncPaymentLedger(
+    manager: DataSource['manager'],
+    payment: Payment,
+    userId?: string | null,
+  ): Promise<void> {
+    await this.ledgerService.reverseByRef(
+      manager,
+      LedgerRefType.PAYMENT,
+      payment.id,
+      {
+        createdById: userId,
+        note: 'Qaytarish (refund)',
+        entryType: LedgerEntryType.REFUND,
+      },
+    );
+    await this.postPaymentToLedger(manager, payment, userId);
+  }
+
+  findAll() {
+    const companyId = this.tenantService.requireCompanyId();
+    return this.paymentRepo.find({
+      where: { companyId },
+      relations: ['order', 'collectedBy', 'confirmedBy'],
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  /** Mijozning qarz to'lovlari tarixi (barcha buyurtmalari bo'yicha). */
+  findDebtPayments(customerId: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    return this.paymentRepo
+      .createQueryBuilder('payment')
+      .innerJoin('payment.order', 'order')
+      .leftJoinAndSelect('payment.confirmedBy', 'confirmedBy')
+      .where('payment.companyId = :companyId', { companyId })
+      .andWhere('payment.type = :type', { type: PaymentType.DEBT_REPAYMENT })
+      .andWhere('order.customer_id = :customerId', { customerId })
+      .orderBy('payment.createdAt', 'DESC')
+      .getMany();
+  }
+
+  /** Mijozning BARCHA to'lovlari (buyurtma to'lovlari + qarz to'lovlari). */
+  async findCustomerPayments(customerId: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const payments = await this.paymentRepo
+      .createQueryBuilder('payment')
+      .leftJoinAndSelect('payment.order', 'order')
+      .leftJoinAndSelect('payment.collectedBy', 'collectedBy')
+      .leftJoinAndSelect('payment.confirmedBy', 'confirmedBy')
+      .where('payment.companyId = :companyId', { companyId })
+      .andWhere('order.customer_id = :customerId', { customerId })
+      .orderBy('payment.createdAt', 'DESC')
+      .getMany();
+
+    return payments.map((p) => ({
+      id: p.id,
+      amount: p.amount,
+      paymentMethod: p.paymentMethod,
+      status: p.status,
+      type: p.type,
+      createdAt: p.createdAt,
+      orderId: p.orderId,
+      orderNumber: p.order?.orderNumber ?? null,
+      collectedByName: p.collectedBy?.fullName ?? null,
+      confirmedByName: p.confirmedBy?.fullName ?? null,
+    }));
+  }
+
+  /**
+   * Eski yozuvlar: haydovchi yig'gan PENDING to'lov paidAmount ga kirmagan —
+   * mijoz qarzdorlar ro'yxatida noto'g'ri chiqadi. paidAmount ni sinxronlab,
+   * qarz balansini qayta hisoblaydi. Idempotent (yangi oqimda no-op).
+   */
+  async syncLegacyPendingCredits(): Promise<{
+    fixedOrders: number;
+    fixedCustomers: number;
+  }> {
+    const companyId = this.tenantService.requireCompanyId();
+
+    return this.dataSource.transaction(async (manager) => {
+      const pending = await manager.find(Payment, {
+        where: {
+          companyId,
+          status: PaymentStatus.PENDING,
+        },
+        relations: ['order'],
+      });
+
+      const touchedCustomers = new Set<string>();
+      const orderById = new Map<string, Order>();
+      for (const payment of pending) {
+        if (!payment.order) continue;
+        orderById.set(payment.order.id, payment.order);
+      }
+
+      let fixedOrders = 0;
+      for (const order of orderById.values()) {
+        const collected = await this.sumCollectedPaymentAmounts(
+          manager,
+          order.id,
+          companyId,
+        );
+        if (Number(order.paidAmount) + 0.01 >= collected) continue;
+        order.paidAmount = collected.toFixed(2);
+        await manager.save(order);
+        touchedCustomers.add(order.customerId);
+        fixedOrders += 1;
+      }
+
+      for (const customerId of touchedCustomers) {
+        await this.recomputeCustomerDebt(manager, customerId);
+      }
+
+      return {
+        fixedOrders,
+        fixedCustomers: touchedCustomers.size,
+      };
+    });
+  }
+
+  findPendingHandovers() {
+    // Eski data: PENDING → paidAmount sinxroni (bir marta / idempotent)
+    // syncLegacyPendingCredits async — await qilingan findPendingHandovers da
+    return this.findPendingHandoversInternal();
+  }
+
+  private async findPendingHandoversInternal() {
+    await this.syncLegacyPendingCredits();
+
+    const companyId = this.tenantService.requireCompanyId();
+    return this.paymentRepo.find({
+      where: {
+        companyId,
+        status: PaymentStatus.PENDING,
+      },
+      relations: ['order', 'order.customer', 'collectedBy'],
+      order: { createdAt: 'ASC' },
+    });
+  }
+
+  /**
+   * Haydovchining o'zi yig'ib, hali kassaga topshirmagan / tasdiqlanmagan to'lovlari.
+   */
+  async findMyPendingHandovers(user: AuthUser) {
+    if (user.role !== UserRole.DRIVER) {
+      throw new ForbiddenException(
+        "Faqat haydovchi o'z topshirig'ini ko'ra oladi",
+      );
+    }
+
+    const companyId = this.tenantService.requireCompanyId();
+    return this.paymentRepo.find({
+      where: {
+        companyId,
+        collectedById: user.userId,
+        status: PaymentStatus.PENDING,
+      },
+      relations: ['order', 'order.customer', 'collectedBy'],
+      order: { createdAt: 'ASC' },
+    });
+  }
+
+  async create(dto: CreatePaymentDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    return this.dataSource.transaction(async (manager) => {
+      await this.lockOrderRow(manager, dto.orderId, companyId);
+      const order = await manager.findOne(Order, {
+        where: { id: dto.orderId, companyId },
+      });
+      if (!order) {
+        throw new NotFoundException('Buyurtma topilmadi');
+      }
+
+      const saved = await manager.save(
+        manager.create(Payment, {
+          companyId,
+          orderId: order.id,
+          amount: dto.amount.toFixed(2),
+          paymentMethod: dto.paymentMethod,
+          status: PaymentStatus.COMPLETED,
+        }),
+      );
+      await this.postPaymentToLedger(manager, saved);
+
+      order.paidAmount = (Number(order.paidAmount) + dto.amount).toFixed(2);
+      await manager.save(order);
+      return saved;
+    });
+  }
+
+  async collectFromCustomer(
+    orderId: string,
+    dto: CollectPaymentDto,
+    user: AuthUser,
+  ) {
+    if (user.role !== UserRole.DRIVER) {
+      throw new ForbiddenException(
+        "Faqat haydovchi mijozdan to'lov qabul qilishi mumkin",
+      );
+    }
+
+    const companyId = this.tenantService.requireCompanyId();
+
+    return this.dataSource.transaction(async (manager) => {
+      await this.lockOrderRow(manager, orderId, companyId);
+      const order = await manager.findOne(Order, {
+        where: { id: orderId, companyId },
+        relations: ['customer'],
+      });
+      if (!order) {
+        throw new NotFoundException('Buyurtma topilmadi');
+      }
+
+      if (
+        order.status !== OrderLifecycleStatus.OUT_FOR_DELIVERY &&
+        order.status !== OrderLifecycleStatus.COMPLETED
+      ) {
+        throw new BadRequestException(
+          "To'lovni faqat yetkazilgan buyurtma uchun qabul qilish mumkin",
+        );
+      }
+
+      // Complete any remaining OUT_FOR_DELIVERY items within the same transaction
+      await manager.update(
+        OrderItem,
+        {
+          orderId: order.id,
+          companyId,
+          itemStatus: OrderLifecycleStatus.OUT_FOR_DELIVERY,
+        },
+        { itemStatus: OrderLifecycleStatus.COMPLETED },
+      );
+
+      const items = await manager.find(OrderItem, {
+        where: { orderId: order.id, companyId },
+      });
+      const allDelivered = items.every(
+        (item) => item.itemStatus === OrderLifecycleStatus.COMPLETED,
+      );
+      if (!allDelivered) {
+        throw new BadRequestException('Avval yetkazishni yakunlang');
+      }
+
+      // Yetkazish haydovchisi — hisobotlar delivery_driver_id bo‘yicha.
+      if (!order.deliveryDriverId) {
+        order.deliveryDriverId = user.userId;
+      }
+
+      // Yetkazish vaqti majburiy — hisobot/payroll `delivered_at` bo‘yicha hisoblaydi.
+      // To‘lov bilan yopish oqimida avval bu maydon yozilmasdan qolardi.
+      const now = new Date();
+      if (order.status !== OrderLifecycleStatus.COMPLETED) {
+        order.status = OrderLifecycleStatus.COMPLETED;
+        order.completedAt = now;
+      }
+      const firstDelivery = !order.deliveredAt;
+      order.deliveredAt ??= now;
+      order.completedAt ??= order.deliveredAt;
+      if (firstDelivery) {
+        await this.payrollService.freezeOrderDeliveryPercent(order);
+      }
+      await manager.save(order);
+
+      const pendingExists = await manager.exists(Payment, {
+        where: {
+          orderId: order.id,
+          companyId,
+          status: PaymentStatus.PENDING,
+        },
+      });
+      if (pendingExists) {
+        throw new BadRequestException(
+          "Bu buyurtma uchun kutilayotgan to'lov allaqachon mavjud",
+        );
+      }
+
+      const paid = this.assertValidTenderLines(dto.lines);
+      const remaining =
+        Number(order.totalAmount) -
+        Number(order.paidAmount) -
+        Number(order.waivedAmount);
+      if (paid > remaining + 0.01) {
+        throw new BadRequestException(
+          `To'lov summasi qoldiq qarzdan (${remaining.toFixed(2)}) oshmasligi kerak`,
+        );
+      }
+
+      const waive = dto.waiveAmount ?? 0;
+      if (paid + waive > remaining + 0.01) {
+        throw new BadRequestException(
+          `To'lov va kechish summasi qoldiqdan (${remaining.toFixed(2)}) oshmasligi kerak`,
+        );
+      }
+
+      // Qoldiqning bir qismini kechish (write-off) — pul emas, darhol qo'llanadi
+      if (waive > 0) {
+        const company = await this.getCompanySettings(manager, companyId);
+        await this.applyWaiver(
+          manager,
+          order,
+          company,
+          waive,
+          dto.waiveReason,
+          remaining - paid,
+          user,
+        );
+      }
+
+      if (paid <= 0) {
+        // Qarzga qoldirish — to'lovsiz yopish; qolgan summa qarzga yoziladi
+        await this.closeAndRecordDebt(manager, order, user, dto.debtDueAt);
+        return manager.findOne(Order, {
+          where: { id: orderId },
+          relations: ['customer', 'payments', 'payments.collectedBy'],
+        });
+      }
+
+      // Haydovchi yig'gan BARCHA to'lovlar (naqd/click/terminal) kassa tasdig'ini
+      // kutadi — bu haydovchi majburiyati. Mijoz tomoni esa darhol yopiladi:
+      // paidAmount oshadi, faqat haqiqiy qoldiq mijoz qarzi bo'ladi.
+      const payments = await this.createTenderPayments(manager, {
+        order,
+        lines: dto.lines,
+        status: PaymentStatus.PENDING,
+        collectedById: user.userId,
+        recordedById: user.userId,
+      });
+
+      // Bitta yig'ish = bitta bildirishnoma (aralash bo'lsa ham). Tafsilot metada.
+      await this.activityLogService.log({
+        orderId: order.id,
+        activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
+        performedById: user.userId,
+        performedByRole: user.role,
+        metadata: {
+          amount: paid.toFixed(2),
+          pendingHandover: true,
+          tender: this.tenderMeta(dto.lines),
+          paymentIds: payments.map((p) => p.id),
+        },
+      });
+
+      // Mijoz qarzi: yig'ilgan summa darhol hisobdan tushadi (PENDING = haydovchi
+      // ↔ kassa, mijozga aloqasi yo'q). Buyurtma yopiladi, qoldiq bo'lsa qarz.
+      order.paidAmount = (Number(order.paidAmount) + paid).toFixed(2);
+      await this.closeAndRecordDebt(manager, order, user, dto.debtDueAt);
+
+      return manager.findOne(Order, {
+        where: { id: orderId },
+        relations: ['customer', 'payments', 'payments.collectedBy'],
+      });
+    });
+  }
+
+  /**
+   * Olib kelish paytida mijozdan avans qabul qilish (haydovchi).
+   * `collectFromCustomer`dan farqi: buyurtma YOPILMAYDI va buyumlar holati
+   * o'zgarmaydi — bu faqat qisman oldindan to'lov. paidAmount darhol oshadi
+   * (mijoz tomoni); kassa tasdig'i (`confirmHandover`) haydovchi majburiyati.
+   */
+  async collectAdvance(
+    orderId: string,
+    dto: CollectAdvanceDto,
+    user: AuthUser,
+  ) {
+    if (user.role !== UserRole.DRIVER) {
+      throw new ForbiddenException(
+        'Faqat haydovchi avans qabul qilishi mumkin',
+      );
+    }
+
+    const companyId = this.tenantService.requireCompanyId();
+
+    return this.dataSource.transaction(async (manager) => {
+      await this.lockOrderRow(manager, orderId, companyId);
+      const order = await manager.findOne(Order, {
+        where: { id: orderId, companyId },
+        relations: ['customer', 'items', 'items.service'],
+      });
+      if (!order) {
+        throw new NotFoundException('Buyurtma topilmadi');
+      }
+
+      // Faqat o'ziga tayinlangan olib kelish buyurtmasi uchun
+      if (order.driverId !== user.userId) {
+        throw new ForbiddenException('Bu buyurtma sizga tayinlanmagan');
+      }
+
+      // Avans faqat olib kelish oynasida: buyumlar kiritilgan, hali yetkazishga
+      // chiqmagan buyurtma uchun.
+      const ALLOWED = new Set<OrderLifecycleStatus>([
+        OrderLifecycleStatus.IN_TRANSIT,
+        OrderLifecycleStatus.QUEUED,
+      ]);
+      if (!ALLOWED.has(order.status)) {
+        throw new BadRequestException(
+          'Avansni faqat olib kelish paytida qabul qilish mumkin',
+        );
+      }
+      if (!order.items.length) {
+        throw new BadRequestException('Avval mijoz buyumlarini kiriting');
+      }
+
+      // Bir buyurtmaga bir vaqtda faqat bitta kutilayotgan naqd bo'lishi mumkin.
+      const pendingExists = await manager.exists(Payment, {
+        where: {
+          orderId: order.id,
+          companyId,
+          status: PaymentStatus.PENDING,
+        },
+      });
+      if (pendingExists) {
+        throw new BadRequestException(
+          "Bu buyurtma uchun kutilayotgan to'lov allaqachon mavjud",
+        );
+      }
+
+      this.assertAdvanceWithinTotal(order, dto.amount);
+
+      // Barcha usullar kassa tasdig'ini kutadi (haydovchi majburiyati), lekin
+      // mijoz tomoni darhol: paidAmount oshadi. Buyurtma statusi o'zgarmaydi.
+      const payment = await manager.save(
+        manager.create(Payment, {
+          companyId,
+          orderId: order.id,
+          amount: dto.amount.toFixed(2),
+          paymentMethod: dto.paymentMethod,
+          type: PaymentType.ADVANCE,
+          status: PaymentStatus.PENDING,
+          receiptUrl: dto.receiptUrl ?? null,
+          collectedById: user.userId,
+          recordedById: user.userId,
+        }),
+      );
+
+      order.paidAmount = (Number(order.paidAmount) + dto.amount).toFixed(2);
+      await manager.save(order);
+
+      await this.activityLogService.log({
+        orderId: order.id,
+        activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
+        performedById: user.userId,
+        performedByRole: user.role,
+        metadata: {
+          amount: dto.amount.toFixed(2),
+          paymentMethod: dto.paymentMethod,
+          advance: true,
+          pendingHandover: true,
+          receiptUrl: dto.receiptUrl ?? null,
+          paymentId: payment.id,
+        },
+      });
+
+      return manager.findOne(Order, {
+        where: { id: orderId },
+        relations: ['customer', 'payments', 'payments.collectedBy'],
+      });
+    });
+  }
+
+  /**
+   * Avans qoldiq summadan oshmasligini tekshiradi — faqat jami narx to'liq
+   * ma'lum bo'lganda (o'lchanmagan m² buyum yo'q). Aks holda narx aniq emas,
+   * avans erkin (istalgan summa).
+   * `excludeFromPaid` — tahrirda joriy avans allaqachon paidAmount da bo'lsa,
+   * uni vaqtincha ayirib qoldiqni to'g'ri hisoblash uchun.
+   */
+  private assertAdvanceWithinTotal(
+    order: Order,
+    amount: number,
+    excludeFromPaid = 0,
+  ) {
+    const totalKnown = (order.items ?? []).every(
+      (i) =>
+        !(
+          (i.service?.unitType === ServiceUnitType.SQ_METER ||
+            i.service?.unitType === ServiceUnitType.KG) &&
+          i.area == null
+        ),
+    );
+    if (totalKnown && Number(order.totalAmount) > 0) {
+      const room =
+        Number(order.totalAmount) - Number(order.paidAmount) + excludeFromPaid;
+      if (amount > room + 0.01) {
+        throw new BadRequestException(
+          `Avans qoldiq summadan (${room.toFixed(2)}) oshmasligi kerak`,
+        );
+      }
+    }
+  }
+
+  /**
+   * Kutilayotgan (tasdiqlanmagan) avansni yuklaydi va haydovchi egaligini
+   * hamda holatini tekshiradi. Faqat o'zi yig'gan, hali kassaga topshirilmagan
+   * avansni tahrirlash/bekor qilish mumkin.
+   */
+  private async loadEditableAdvance(
+    manager: DataSource['manager'],
+    paymentId: string,
+    companyId: string,
+    user: AuthUser,
+  ): Promise<Payment> {
+    if (user.role !== UserRole.DRIVER) {
+      throw new ForbiddenException(
+        'Faqat haydovchi avansni tahrirlashi mumkin',
+      );
+    }
+    // Order qatorini paidAmount o'qishdan OLDIN qulflaymiz (lost update yo'q).
+    const ref = await manager.findOne(Payment, {
+      where: { id: paymentId, companyId },
+      select: { id: true, orderId: true },
+    });
+    if (!ref) {
+      throw new NotFoundException("To'lov topilmadi");
+    }
+    await this.lockOrderRow(manager, ref.orderId, companyId);
+
+    const payment = await manager.findOne(Payment, {
+      where: { id: paymentId, companyId },
+      relations: ['order', 'order.items', 'order.items.service'],
+    });
+    if (!payment) {
+      throw new NotFoundException("To'lov topilmadi");
+    }
+    if (payment.type !== PaymentType.ADVANCE) {
+      throw new BadRequestException("Bu to'lov avans emas");
+    }
+    if (payment.collectedById !== user.userId) {
+      throw new ForbiddenException('Bu avans sizga tegishli emas');
+    }
+    if (payment.status !== PaymentStatus.PENDING) {
+      throw new BadRequestException("Tasdiqlangan avansni tahrirlab bo'lmaydi");
+    }
+    return payment;
+  }
+
+  /**
+   * Haydovchi kutilayotgan (kassaga topshirilmagan) avansini tahrirlaydi.
+   * Usuldan qat'i nazar avans kassa tasdig'igacha kutilayotgan holatda qoladi;
+   * click/terminal uchun chek (receiptUrl) yangilanishi mumkin.
+   */
+  async updateAdvance(
+    paymentId: string,
+    dto: CollectAdvanceDto,
+    user: AuthUser,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+
+    return this.dataSource.transaction(async (manager) => {
+      const payment = await this.loadEditableAdvance(
+        manager,
+        paymentId,
+        companyId,
+        user,
+      );
+      const order = payment.order;
+
+      const oldAmount = Number(payment.amount);
+      this.assertAdvanceWithinTotal(order, dto.amount, oldAmount);
+
+      payment.amount = dto.amount.toFixed(2);
+      payment.paymentMethod = dto.paymentMethod;
+      payment.receiptUrl = dto.receiptUrl ?? null;
+      await manager.save(payment);
+
+      const delta = dto.amount - oldAmount;
+      if (Math.abs(delta) > 0.001) {
+        order.paidAmount = (Number(order.paidAmount) + delta).toFixed(2);
+        await manager.save(order);
+      }
+
+      await this.activityLogService.log({
+        orderId: order.id,
+        activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
+        performedById: user.userId,
+        performedByRole: user.role,
+        metadata: {
+          amount: dto.amount.toFixed(2),
+          paymentMethod: dto.paymentMethod,
+          advance: true,
+          edited: true,
+          pendingHandover: true,
+          paymentId: payment.id,
+        },
+      });
+
+      return manager.findOne(Order, {
+        where: { id: order.id },
+        relations: ['customer', 'payments', 'payments.collectedBy'],
+      });
+    });
+  }
+
+  /**
+   * Haydovchi kutilayotgan (kassaga topshirilmagan) avansini bekor qiladi.
+   * Avans paidAmount ga allaqachon kiritilgan — bekor qilganda ayiriladi.
+   */
+  async cancelAdvance(paymentId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+
+    return this.dataSource.transaction(async (manager) => {
+      const payment = await this.loadEditableAdvance(
+        manager,
+        paymentId,
+        companyId,
+        user,
+      );
+      const order = payment.order;
+      const amount = payment.amount;
+
+      order.paidAmount = Math.max(
+        0,
+        Number(order.paidAmount) - Number(amount),
+      ).toFixed(2);
+      await manager.save(order);
+      await manager.remove(payment);
+
+      await this.activityLogService.log({
+        orderId: order.id,
+        activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
+        performedById: user.userId,
+        performedByRole: user.role,
+        metadata: {
+          amount,
+          advance: true,
+          cancelled: true,
+        },
+      });
+
+      return manager.findOne(Order, {
+        where: { id: order.id },
+        relations: ['customer', 'payments', 'payments.collectedBy'],
+      });
+    });
+  }
+
+  /**
+   * Buyurtmadagi yig'ilgan (PENDING + COMPLETED) to'lovlar yig'indisi.
+   * Mijoz tomoni uchun manba — kassa tasdig'idan mustaqil.
+   */
+  private async sumCollectedPaymentAmounts(
+    manager: DataSource['manager'],
+    orderId: string,
+    companyId: string,
+  ): Promise<number> {
+    const row = await manager
+      .createQueryBuilder(Payment, 'p')
+      .select('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'sum')
+      .where('p.order_id = :orderId', { orderId })
+      .andWhere('p.company_id = :companyId', { companyId })
+      .andWhere('p.status IN (:...statuses)', {
+        statuses: [PaymentStatus.PENDING, PaymentStatus.COMPLETED],
+      })
+      .getRawOne<{ sum: string }>();
+    return Number(row?.sum ?? 0);
+  }
+
+  /**
+   * Eski yozuv: PENDING to'lov paidAmount ga kiritilmagan bo'lsa — shu to'lov
+   * summasini qo'shadi. Yangi oqimda (yig'ishda allaqachon kiritilgan) — no-op.
+   * @returns true agar paidAmount oshirilgan bo'lsa
+   */
+  private async creditPaymentIfNeeded(
+    manager: DataSource['manager'],
+    order: Order,
+    payment: Payment,
+  ): Promise<boolean> {
+    const collected = await this.sumCollectedPaymentAmounts(
+      manager,
+      order.id,
+      order.companyId,
+    );
+    const paid = Number(order.paidAmount);
+    if (paid + 0.01 >= collected) {
+      return false;
+    }
+    const toAdd = Math.min(Number(payment.amount), collected - paid);
+    if (toAdd <= 0.01) {
+      return false;
+    }
+    order.paidAmount = (paid + toAdd).toFixed(2);
+    await manager.save(order);
+    return true;
+  }
+
+  /**
+   * Kassada tasdiqlangan to'lovni qo'llaydi.
+   * Yangi oqim: paidAmount haydovchi yig'ganda oshgan — qayta qo'shilmaydi.
+   * Eski PENDING: paidAmount hali oshmagan bo'lsa — bir marta kreditlanadi.
+   */
+  private async applyConfirmedPayment(
+    manager: DataSource['manager'],
+    payment: Payment,
+    user: AuthUser,
+  ) {
+    const order = payment.order;
+    const credited = await this.creditPaymentIfNeeded(manager, order, payment);
+
+    // Kassa tasdig'i — pul endi korxona hisobida: defterga yozamiz.
+    await this.postPaymentToLedger(manager, payment, user?.userId);
+
+    if (payment.type === PaymentType.ADVANCE) {
+      await this.activityLogService.log({
+        orderId: order.id,
+        activityType: OrderActivityType.PAYMENT_RECEIVED,
+        performedById: user?.userId ?? null,
+        performedByRole: user?.role ?? null,
+        metadata: {
+          amount: payment.amount,
+          paymentMethod: payment.paymentMethod,
+          advance: true,
+          legacyCredited: credited,
+        },
+      });
+      return;
+    }
+
+    const otherPending = await manager.exists(Payment, {
+      where: {
+        orderId: order.id,
+        companyId: order.companyId,
+        status: PaymentStatus.PENDING,
+      },
+    });
+
+    if (credited) {
+      await this.activityLogService.log({
+        orderId: order.id,
+        activityType: OrderActivityType.PAYMENT_RECEIVED,
+        performedById: user?.userId ?? null,
+        performedByRole: user?.role ?? null,
+        metadata: {
+          amount: payment.amount,
+          paymentMethod: payment.paymentMethod,
+          legacyCredited: true,
+        },
+      });
+    }
+
+    if (!otherPending) {
+      if (credited) {
+        // Eski yo'l: oxirgi tasdiqda mijoz tomoni yopiladi / qarz yangilanadi.
+        await this.closeAndRecordDebt(manager, order, user);
+        return;
+      }
+      // Yangi yo'l yoki backfill qilingan eski: paidAmount allaqachon to'g'ri.
+      // Eski yo'lda ORDER_CLOSED bo'lmasligi mumkin — bir marta yozamiz.
+      const alreadyClosed = await manager.exists(OrderActivityLog, {
+        where: {
+          orderId: order.id,
+          companyId: order.companyId,
+          activityType: OrderActivityType.ORDER_CLOSED,
+        },
+      });
+      if (!alreadyClosed) {
+        await this.closeAndRecordDebt(manager, order, user);
+      }
+      return;
+    }
+
+    if (credited) {
+      await this.recomputeCustomerDebt(manager, order.customerId);
+    }
+  }
+
+  /**
+   * Kassada bitta to'lovni qabul qilish.
+   * `acceptedAmount` berilsa (faqat naqd): qisman qabul — qoldiq yangi PENDING
+   * bo'lib haydovchida qoladi (mijoz qarzi emas).
+   */
+  async confirmHandover(
+    paymentId: string,
+    user: AuthUser,
+    acceptedAmount?: number,
+  ) {
+    if (
+      user.role !== UserRole.COMPANY_ADMIN &&
+      user.role !== UserRole.CASHIER
+    ) {
+      throw new ForbiddenException(
+        'Faqat admin yoki kassir naqd pulni qabul qilishni tasdiqlashi mumkin',
+      );
+    }
+
+    const companyId = this.tenantService.requireCompanyId();
+
+    return this.dataSource.transaction(async (manager) => {
+      const ref = await manager.findOne(Payment, {
+        where: { id: paymentId, companyId },
+        select: { id: true, orderId: true },
+      });
+      if (!ref) {
+        throw new NotFoundException("To'lov topilmadi");
+      }
+      await manager.findOne(Order, {
+        where: { id: ref.orderId, companyId },
+        lock: { mode: 'for_no_key_update' },
+      });
+
+      const payment = await manager.findOne(Payment, {
+        where: { id: paymentId, companyId },
+        relations: ['order', 'order.customer', 'collectedBy'],
+      });
+      if (!payment) {
+        throw new NotFoundException("To'lov topilmadi");
+      }
+      if (payment.status !== PaymentStatus.PENDING) {
+        throw new BadRequestException("Bu to'lov allaqachon tasdiqlangan");
+      }
+
+      const fullAmount = Number(payment.amount);
+      const accepted =
+        acceptedAmount != null ? Number(acceptedAmount) : fullAmount;
+
+      if (!(accepted > 0)) {
+        throw new BadRequestException("Qabul summasi musbat bo'lishi kerak");
+      }
+      if (accepted > fullAmount + 0.01) {
+        throw new BadRequestException(
+          `Qabul summasi kutilayotganidan (${fullAmount.toFixed(2)}) oshmasligi kerak`,
+        );
+      }
+
+      const isPartial = accepted + 0.01 < fullAmount;
+      if (isPartial && payment.paymentMethod !== PaymentMethod.CASH) {
+        throw new BadRequestException(
+          "Qisman qabul faqat naqd to'lov uchun mumkin",
+        );
+      }
+
+      let remainingAmount: string | null = null;
+      let remainderPaymentId: string | null = null;
+
+      if (isPartial) {
+        const remaining = Number((fullAmount - accepted).toFixed(2));
+        remainingAmount = remaining.toFixed(2);
+
+        // Joriy yozuv — qabul qilingan qism; qoldiq — yangi PENDING (haydovchi majburiyati).
+        payment.amount = accepted.toFixed(2);
+        const remainder = await manager.save(
+          manager.create(Payment, {
+            companyId,
+            orderId: payment.orderId,
+            amount: remainingAmount,
+            paymentMethod: payment.paymentMethod,
+            type: payment.type,
+            status: PaymentStatus.PENDING,
+            receiptUrl: null,
+            collectedById: payment.collectedById,
+            recordedById: payment.recordedById,
+            confirmedById: null,
+            confirmedAt: null,
+          }),
+        );
+        remainderPaymentId = remainder.id;
+      }
+
+      payment.status = PaymentStatus.COMPLETED;
+      payment.confirmedById = user.userId;
+      payment.confirmedAt = new Date();
+      await manager.save(payment);
+
+      await this.applyConfirmedPayment(manager, payment, user);
+
+      await this.activityLogService.log({
+        orderId: payment.orderId,
+        activityType: OrderActivityType.PAYMENT_HANDOVER_CONFIRMED,
+        performedById: user.userId,
+        performedByRole: user.role,
+        metadata: {
+          amount: payment.amount,
+          paymentMethod: payment.paymentMethod,
+          paymentId: payment.id,
+          driverId: payment.collectedById,
+          driverName: payment.collectedBy?.fullName ?? null,
+          advance: payment.type === PaymentType.ADVANCE,
+          partial: isPartial,
+          remainingAmount,
+          remainderPaymentId,
+        },
+      });
+
+      return manager.findOne(Payment, {
+        where: { id: paymentId },
+        relations: ['order', 'order.customer', 'collectedBy', 'confirmedBy'],
+      });
+    });
+  }
+
+  async confirmDriverHandover(driverId: string, user: AuthUser) {
+    if (
+      user.role !== UserRole.COMPANY_ADMIN &&
+      user.role !== UserRole.CASHIER
+    ) {
+      throw new ForbiddenException(
+        'Faqat admin yoki kassir naqd pulni qabul qilishni tasdiqlashi mumkin',
+      );
+    }
+
+    const companyId = this.tenantService.requireCompanyId();
+
+    return this.dataSource.transaction(async (manager) => {
+      const pending = await manager.find(Payment, {
+        where: {
+          companyId,
+          collectedById: driverId,
+          status: PaymentStatus.PENDING,
+        },
+        relations: ['order', 'order.customer', 'collectedBy'],
+      });
+
+      if (!pending.length) {
+        throw new BadRequestException(
+          "Bu haydovchida kutilayotgan to'lov yo'q",
+        );
+      }
+
+      let confirmed = 0;
+      let total = 0;
+
+      for (const payment of pending) {
+        // Buyurtmani qulflaymiz — barcha oqimlar avval buyurtmani qulflaydi
+        // (qulf tartibi bir xil). FOR NO KEY UPDATE — activity-log FK tekshiruvi
+        // (FOR KEY SHARE) bilan ziddiyatlashmaydi, shuning uchun osilmaydi.
+        await manager.findOne(Order, {
+          where: { id: payment.orderId, companyId },
+          lock: { mode: 'for_no_key_update' },
+        });
+
+        // Qulf olinmasidan oldin boshqa (yakka) tasdiqlash allaqachon bajargan
+        // bo'lishi mumkin — holatni qaytadan tekshiramiz (ikki marta qo'llanmasin).
+        const fresh = await manager.findOne(Payment, {
+          where: { id: payment.id, companyId },
+          select: { id: true, status: true },
+        });
+        if (!fresh || fresh.status !== PaymentStatus.PENDING) {
+          continue;
+        }
+
+        payment.status = PaymentStatus.COMPLETED;
+        payment.confirmedById = user.userId;
+        payment.confirmedAt = new Date();
+        await manager.save(payment);
+
+        await this.applyConfirmedPayment(manager, payment, user);
+
+        await this.activityLogService.log({
+          orderId: payment.orderId,
+          activityType: OrderActivityType.PAYMENT_HANDOVER_CONFIRMED,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            amount: payment.amount,
+            paymentMethod: payment.paymentMethod,
+            paymentId: payment.id,
+            driverId,
+            driverName: payment.collectedBy?.fullName ?? null,
+            advance: payment.type === PaymentType.ADVANCE,
+            bulk: true,
+          },
+        });
+
+        confirmed += 1;
+        total += Number(payment.amount);
+      }
+
+      if (!confirmed) {
+        throw new BadRequestException(
+          "Bu haydovchida kutilayotgan to'lov yo'q",
+        );
+      }
+      return { confirmed, total: total.toFixed(2) };
+    });
+  }
+
+  async completeOrder(orderId: string, dto: CompleteOrderDto, user?: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+
+    return this.dataSource.transaction(async (manager) => {
+      await this.lockOrderRow(manager, orderId, companyId);
+      const order = await manager.findOne(Order, {
+        where: { id: orderId, companyId },
+        relations: ['customer'],
+      });
+      if (!order) {
+        throw new NotFoundException('Buyurtma topilmadi');
+      }
+
+      if (order.status !== OrderLifecycleStatus.OUT_FOR_DELIVERY) {
+        throw new BadRequestException(
+          "Buyurtmani yopish uchun barcha buyumlar mijozga yetkazilgan bo'lishi kerak",
+        );
+      }
+
+      const undelivered = await manager.find(OrderItem, {
+        where: { orderId: order.id, companyId },
+      });
+      const allDelivered = undelivered.every(
+        (item) => item.itemStatus === OrderLifecycleStatus.COMPLETED,
+      );
+      if (!allDelivered) {
+        throw new BadRequestException(
+          "Buyurtmani yopish uchun barcha buyumlar yetkazilgan bo'lishi kerak",
+        );
+      }
+
+      const pendingExists = await manager.exists(Payment, {
+        where: {
+          orderId: order.id,
+          companyId,
+          status: PaymentStatus.PENDING,
+        },
+      });
+      if (pendingExists) {
+        throw new BadRequestException(
+          "Haydovchi to'lov qabul qilgan — avval kassada tasdiqlang",
+        );
+      }
+
+      const paid = this.assertValidTenderLines(dto.lines);
+      const remaining =
+        Number(order.totalAmount) -
+        Number(order.paidAmount) -
+        Number(order.waivedAmount);
+      if (paid > remaining + 0.01) {
+        throw new BadRequestException(
+          `To'lov summasi qoldiq qarzdan (${remaining.toFixed(2)}) oshmasligi kerak`,
+        );
+      }
+
+      const waive = dto.waiveAmount ?? 0;
+      if (paid + waive > remaining + 0.01) {
+        throw new BadRequestException(
+          `To'lov va kechish summasi qoldiqdan (${remaining.toFixed(2)}) oshmasligi kerak`,
+        );
+      }
+
+      if (waive > 0) {
+        const company = await this.getCompanySettings(manager, companyId);
+        await this.applyWaiver(
+          manager,
+          order,
+          company,
+          waive,
+          dto.waiveReason,
+          remaining - paid,
+          user,
+        );
+      }
+
+      if (paid <= 0) {
+        // To'liq qarzga yopish
+        await this.closeAndRecordDebt(manager, order, user, dto.debtDueAt);
+      } else {
+        // Ofisda to'lov darhol tasdiqlangan (COMPLETED) — kassa tasdig'i kerak
+        // emas. Aralash to'lovda har bir usul alohida yozuv bo'ladi, buyurtma
+        // esa bir marta yopiladi.
+        await this.createTenderPayments(manager, {
+          order,
+          lines: dto.lines,
+          status: PaymentStatus.COMPLETED,
+          recordedById: user?.userId ?? null,
+          confirmedById: user?.userId ?? null,
+          confirmedAt: new Date(),
+        });
+        await this.finalizePayment(
+          manager,
+          order,
+          paid,
+          user,
+          dto.lines.length === 1 ? dto.lines[0].paymentMethod : undefined,
+          dto.debtDueAt,
+        );
+      }
+
+      return manager.findOne(Order, {
+        where: { id: orderId },
+        relations: ['customer', 'payments'],
+      });
+    });
+  }
+
+  /**
+   * To'lovni qaytarish (refund) — kassir/admin.
+   *  • COMPLETED to'lov: to'liq (status=REFUNDED, defterdan olib tashlanadi) yoki
+   *    qisman (asl yozuv kamayadi, qaytarilgan qism alohida REFUNDED yozuv).
+   *  • PENDING to'lov (haydovchi hali topshirmagan): faqat to'liq bekor — kassaga
+   *    tushmagani uchun defterda yo'q; haydovchi mijozga pulni qaytaradi.
+   * Har holatda `paidAmount` kamayadi va mijoz qarzi qayta hisoblanadi.
+   */
+  async refundPayment(paymentId: string, dto: RefundPaymentDto, user: AuthUser) {
+    if (
+      user.role !== UserRole.COMPANY_ADMIN &&
+      user.role !== UserRole.CASHIER
+    ) {
+      throw new ForbiddenException(
+        "Faqat admin yoki kassir to'lovni qaytarishi mumkin",
+      );
+    }
+    const reason = dto.reason?.trim();
+    if (!reason) {
+      throw new BadRequestException('Qaytarish sababi majburiy');
+    }
+    const companyId = this.tenantService.requireCompanyId();
+
+    return this.dataSource.transaction(async (manager) => {
+      const payment = await manager.findOne(Payment, {
+        where: { id: paymentId, companyId },
+        relations: ['order'],
+      });
+      if (!payment) throw new NotFoundException("To'lov topilmadi");
+      const order = payment.order;
+      // Buyurtma qatorini qulflab, paidAmount ustidagi poygani oldini olamiz.
+      await manager.findOne(Order, {
+        where: { id: order.id, companyId },
+        lock: { mode: 'for_no_key_update' },
+      });
+
+      if (payment.status === PaymentStatus.REFUNDED) {
+        throw new BadRequestException("Bu to'lov allaqachon qaytarilgan");
+      }
+      if (payment.status === PaymentStatus.FAILED) {
+        throw new BadRequestException("Muvaffaqiyatsiz to'lovni qaytarib bo'lmaydi");
+      }
+
+      const full = Number(payment.amount);
+      const refundAmount = dto.amount != null ? Number(dto.amount) : full;
+      if (!(refundAmount > 0)) {
+        throw new BadRequestException("Qaytarish summasi musbat bo'lishi kerak");
+      }
+      if (refundAmount > full + 0.01) {
+        throw new BadRequestException(
+          `Qaytarish summasi to'lovdan (${full.toFixed(2)}) oshmasligi kerak`,
+        );
+      }
+      const isPartial = refundAmount + 0.01 < full;
+
+      if (payment.status === PaymentStatus.PENDING) {
+        if (isPartial) {
+          throw new BadRequestException(
+            "Kutilayotgan (tasdiqlanmagan) to'lovni qisman qaytarib bo'lmaydi",
+          );
+        }
+        // Kassaga tushmagan — defterda yo'q. Faqat yozuv va paidAmount.
+        payment.status = PaymentStatus.REFUNDED;
+        await manager.save(payment);
+      } else {
+        // COMPLETED
+        if (isPartial) {
+          // Asl yozuv kamayadi (COMPLETED qoladi), qaytarilgan qism alohida.
+          payment.amount = (full - refundAmount).toFixed(2);
+          await manager.save(payment);
+          await this.syncPaymentLedger(manager, payment, user.userId);
+          await manager.save(
+            manager.create(Payment, {
+              companyId,
+              orderId: order.id,
+              amount: refundAmount.toFixed(2),
+              paymentMethod: payment.paymentMethod,
+              type: payment.type,
+              status: PaymentStatus.REFUNDED,
+              confirmedById: user.userId,
+              confirmedAt: new Date(),
+              recordedById: user.userId,
+            }),
+          );
+        } else {
+          // To'liq: yozuv REFUNDED bo'ladi, defter yozuvi teskari qilinadi.
+          payment.status = PaymentStatus.REFUNDED;
+          await manager.save(payment);
+          await this.syncPaymentLedger(manager, payment, user.userId);
+        }
+      }
+
+      order.paidAmount = Math.max(
+        0,
+        Number(order.paidAmount) - refundAmount,
+      ).toFixed(2);
+      await manager.save(order);
+
+      await this.activityLogService.log({
+        orderId: order.id,
+        activityType: OrderActivityType.PAYMENT_REFUNDED,
+        performedById: user.userId,
+        performedByRole: user.role,
+        metadata: {
+          amount: refundAmount.toFixed(2),
+          paymentMethod: payment.paymentMethod,
+          partial: isPartial,
+          reason,
+        },
+      });
+
+      await this.audit.record(
+        {
+          entityType: FinancialAuditEntityType.PAYMENT,
+          entityId: payment.id,
+          action: FinancialAuditAction.REFUND,
+          actor: user,
+          note: reason,
+          snapshot: {
+            orderId: order.id,
+            refundAmount: refundAmount.toFixed(2),
+            paymentMethod: payment.paymentMethod,
+            partial: isPartial,
+          },
+        },
+        manager,
+      );
+
+      // Qarz buyurtmalardan qayta hisoblanadi (yopilgan buyurtmalar uchun).
+      await this.recomputeCustomerDebt(manager, order.customerId);
+
+      return manager.findOne(Order, {
+        where: { id: order.id },
+        relations: ['customer', 'payments', 'payments.collectedBy'],
+      });
+    });
+  }
+
+  /**
+   * Mijoz qarzini to'lash (ofisda). Summa eng eski to'lanmagan yopilgan
+   * buyurtmalardan boshlab (FIFO) taqsimlanadi: har biriga to'lov yozuvi
+   * yaratiladi, paidAmount oshadi, so'ng qarz qayta hisoblanadi.
+   */
+  async repayDebt(customerId: string, dto: RepayDebtDto, user: AuthUser) {
+    if (
+      user.role !== UserRole.CASHIER &&
+      user.role !== UserRole.COMPANY_ADMIN
+    ) {
+      throw new ForbiddenException(
+        "Faqat kassir yoki admin qarz to'lovini qabul qiladi",
+      );
+    }
+
+    const companyId = this.tenantService.requireCompanyId();
+
+    return this.dataSource.transaction(async (manager) => {
+      const customer = await manager.findOne(Customer, {
+        where: { id: customerId, companyId },
+      });
+      if (!customer) throw new NotFoundException('Mijoz topilmadi');
+
+      const debt = Number(customer.debtBalance);
+      if (debt <= 0) {
+        throw new BadRequestException("Bu mijozda qarz yo'q");
+      }
+
+      let amount = dto.amount;
+      if (amount > debt + 0.01) {
+        throw new BadRequestException(
+          `To'lov summasi qarzdan (${debt.toFixed(2)}) oshmasligi kerak`,
+        );
+      }
+
+      // Qarzning bir qismini kechish (write-off) — to'lovdan keyingi qoldiqdan
+      const waive = dto.waiveAmount ?? 0;
+      if (amount <= 0 && waive <= 0) {
+        throw new BadRequestException(
+          "To'lov yoki kechish summasi kiritilishi kerak",
+        );
+      }
+      if (amount + waive > debt + 0.01) {
+        throw new BadRequestException(
+          `To'lov va kechish summasi qarzdan (${debt.toFixed(2)}) oshmasligi kerak`,
+        );
+      }
+      let waiveReason = '';
+      if (waive > 0) {
+        const company = await this.getCompanySettings(manager, companyId);
+        waiveReason = this.resolveWaiverReason(
+          company,
+          waive,
+          debt - amount,
+          dto.waiveReason,
+        );
+      }
+
+      // FIFO: eng eski to'lanmagan yopilgan buyurtmalar. Qatorlarni qulflaymiz —
+      // shu mijoz bo'yicha bir vaqtli qarz to'lovi/refund lost update bermaydi.
+      const orders = await manager.find(Order, {
+        where: {
+          customerId,
+          companyId,
+          status: OrderLifecycleStatus.COMPLETED,
+        },
+        order: { createdAt: 'ASC' },
+        lock: { mode: 'for_no_key_update' },
+      });
+
+      const allocations: { orderId: string; amount: string }[] = [];
+      for (const order of orders) {
+        if (amount <= 0.01) break;
+        const orderRemaining =
+          Number(order.totalAmount) -
+          Number(order.paidAmount) -
+          Number(order.waivedAmount);
+        if (orderRemaining <= 0.01) continue;
+
+        const alloc = Math.min(orderRemaining, amount);
+        order.paidAmount = (Number(order.paidAmount) + alloc).toFixed(2);
+        await manager.save(order);
+
+        const debtPayment = await manager.save(
+          manager.create(Payment, {
+            companyId,
+            orderId: order.id,
+            amount: alloc.toFixed(2),
+            paymentMethod: dto.paymentMethod,
+            status: PaymentStatus.COMPLETED,
+            type: PaymentType.DEBT_REPAYMENT,
+            confirmedById: user.userId,
+            confirmedAt: new Date(),
+            recordedById: user.userId,
+          }),
+        );
+        await this.postPaymentToLedger(manager, debtPayment, user.userId);
+
+        await this.activityLogService.log({
+          orderId: order.id,
+          activityType: OrderActivityType.DEBT_REPAID,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            amount: alloc.toFixed(2),
+            paymentMethod: dto.paymentMethod,
+          },
+        });
+
+        allocations.push({ orderId: order.id, amount: alloc.toFixed(2) });
+        amount -= alloc;
+      }
+
+      // Qolgan kechish summasini to'lovdan keyingi qoldiqli buyurtmalarga FIFO taqsimlaymiz
+      let waiveLeft = waive;
+      const waived: { orderId: string; amount: string }[] = [];
+      for (const order of orders) {
+        if (waiveLeft <= 0.01) break;
+        const orderRemaining =
+          Number(order.totalAmount) -
+          Number(order.paidAmount) -
+          Number(order.waivedAmount);
+        if (orderRemaining <= 0.01) continue;
+
+        const chunk = Math.min(orderRemaining, waiveLeft);
+        await this.recordOrderWaiver(manager, order, chunk, waiveReason, user);
+        waived.push({ orderId: order.id, amount: chunk.toFixed(2) });
+        waiveLeft -= chunk;
+      }
+
+      const newDebt = await this.recomputeCustomerDebt(manager, customerId);
+
+      return {
+        customerId,
+        paid: (dto.amount - Math.max(0, amount)).toFixed(2),
+        waived: (waive - Math.max(0, waiveLeft)).toFixed(2),
+        debtBalance: newDebt,
+        allocations,
+      };
+    });
+  }
+
+  /**
+   * Tender qatorlarini tekshiradi va jami summani qaytaradi.
+   *  • Har bir usul faqat bir marta (naqd+naqd emas, naqd+click bo'ladi).
+   *  • Har bir qator summasi musbat.
+   * Bo'sh massiv = to'lovsiz (jami 0).
+   */
+  private assertValidTenderLines(lines: TenderLineDto[]): number {
+    const seen = new Set<string>();
+    let sum = 0;
+    for (const line of lines) {
+      if (seen.has(line.paymentMethod)) {
+        throw new BadRequestException(
+          "Har bir to'lov usuli faqat bir marta ishlatilishi mumkin",
+        );
+      }
+      seen.add(line.paymentMethod);
+      if (!(line.amount > 0)) {
+        throw new BadRequestException("To'lov summasi musbat bo'lishi kerak");
+      }
+      sum += line.amount;
+    }
+    return Number(sum.toFixed(2));
+  }
+
+  /**
+   * Tender qatorlaridan `Payment` yozuvlarini yaratadi (aralash to'lovda bir
+   * nechta). Naqd qatorda chek saqlanmaydi.
+   */
+  private async createTenderPayments(
+    manager: DataSource['manager'],
+    opts: {
+      order: Order;
+      lines: TenderLineDto[];
+      status: PaymentStatus;
+      type?: PaymentType;
+      collectedById?: string | null;
+      recordedById?: string | null;
+      confirmedById?: string | null;
+      confirmedAt?: Date | null;
+    },
+  ): Promise<Payment[]> {
+    const rows = opts.lines.map((line) =>
+      manager.create(Payment, {
+        companyId: opts.order.companyId,
+        orderId: opts.order.id,
+        amount: line.amount.toFixed(2),
+        paymentMethod: line.paymentMethod,
+        status: opts.status,
+        type: opts.type ?? PaymentType.ORDER,
+        receiptUrl:
+          line.paymentMethod === PaymentMethod.CASH
+            ? null
+            : (line.receiptUrl ?? null),
+        collectedById: opts.collectedById ?? null,
+        recordedById: opts.recordedById ?? null,
+        confirmedById: opts.confirmedById ?? null,
+        confirmedAt: opts.confirmedAt ?? null,
+      }),
+    );
+    const saved = await manager.save(rows);
+    // COMPLETED yozuvlarni darhol defterga (PENDING → derive null, no-op).
+    for (const p of saved) {
+      await this.postPaymentToLedger(manager, p);
+    }
+    return saved;
+  }
+
+  /** Bildirishnoma uchun tender tafsilotini tayyorlaydi. */
+  private tenderMeta(lines: TenderLineDto[]) {
+    return lines.map((line) => ({
+      method: line.paymentMethod,
+      amount: line.amount.toFixed(2),
+      hasReceipt:
+        line.paymentMethod !== PaymentMethod.CASH && !!line.receiptUrl,
+    }));
+  }
+
+  private async finalizePayment(
+    manager: DataSource['manager'],
+    order: Order,
+    paid: number,
+    user?: AuthUser,
+    paymentMethod?: string,
+    debtDueAt?: string,
+  ) {
+    order.paidAmount = (Number(order.paidAmount) + paid).toFixed(2);
+
+    await this.activityLogService.log({
+      orderId: order.id,
+      activityType: OrderActivityType.PAYMENT_RECEIVED,
+      performedById: user?.userId ?? null,
+      performedByRole: user?.role ?? null,
+      metadata: {
+        amount: paid.toFixed(2),
+        paymentMethod: paymentMethod ?? null,
+      },
+    });
+
+    // Aralash to'lovda bir buyurtmaga bir nechta to'lov bo'ladi. Buyurtmani
+    // faqat boshqa kutilayotgan (PENDING) to'lov qolmaganda — ya'ni oxirgi qism
+    // tasdiqlangach — YOPAMIZ (ORDER_CLOSED bir marta). Chaqiruvchi shu to'lovni
+    // allaqachon COMPLETED qilib qo'ygan bo'lishi kerak.
+    const otherPending = await manager.exists(Payment, {
+      where: {
+        orderId: order.id,
+        companyId: order.companyId,
+        status: PaymentStatus.PENDING,
+      },
+    });
+    if (otherPending) {
+      // Hali kutilayotgan qism bor: to'langan summani saqlab, qarzni yangilaymiz,
+      // lekin buyurtmani hali yopmaymiz.
+      await manager.save(order);
+      await this.recomputeCustomerDebt(manager, order.customerId);
+      return;
+    }
+
+    await this.closeAndRecordDebt(manager, order, user, debtDueAt);
+  }
+
+  /**
+   * Buyurtmani yopadi (COMPLETED), tarixga yozadi va qolgan summa (agar bo'lsa)
+   * mijoz qarziga aylanishini ta'minlaydi (qarz qayta hisoblanadi).
+   * To'lovsiz ("qarzga qoldirish") va to'lov bilan yopishda ham ishlatiladi.
+   * `debtDueAt` — qarz qolsa mijozning qaytarish va'da sanasi (ixtiyoriy).
+   */
+  async closeAndRecordDebt(
+    manager: DataSource['manager'],
+    order: Order,
+    user?: AuthUser,
+    debtDueAt?: string,
+  ) {
+    const remaining =
+      Number(order.totalAmount) -
+      Number(order.paidAmount) -
+      Number(order.waivedAmount);
+
+    order.status = OrderLifecycleStatus.COMPLETED;
+    order.completedAt ??= new Date();
+    // Yopilish = mijozga topshirilgan; delivered_at bo‘sh qolmasin.
+    const firstDelivery = !order.deliveredAt;
+    order.deliveredAt ??= order.completedAt;
+    if (firstDelivery) {
+      await this.payrollService.freezeOrderDeliveryPercent(order);
+    }
+    await manager.save(order);
+
+    await this.activityLogService.log({
+      orderId: order.id,
+      activityType: OrderActivityType.ORDER_CLOSED,
+      performedById: user?.userId ?? null,
+      performedByRole: user?.role ?? null,
+      metadata: {
+        totalAmount: order.totalAmount,
+        paidAmount: order.paidAmount,
+        waivedAmount: order.waivedAmount,
+        debt: remaining > 0 ? remaining.toFixed(2) : '0',
+        debtDueAt: remaining > 0 ? (debtDueAt ?? null) : null,
+      },
+    });
+
+    // Qarz balansi buyurtmalardan qayta hisoblanadi (yagona manba)
+    await this.recomputeCustomerDebt(manager, order.customerId);
+
+    // Qarz qolsa va va'da sanasi berilgan bo'lsa — mijozga yozamiz
+    if (remaining > 0 && debtDueAt) {
+      await manager.update(
+        Customer,
+        { id: order.customerId },
+        { debtDueAt: new Date(debtDueAt) },
+      );
+    }
+  }
+
+  /** Korxona sozlamalarini (kechish chegaralari uchun) yuklaydi. */
+  private async getCompanySettings(
+    manager: DataSource['manager'],
+    companyId: string,
+  ): Promise<Company> {
+    const company = await manager.findOne(Company, {
+      where: { id: companyId },
+    });
+    if (!company) {
+      throw new NotFoundException('Korxona topilmadi');
+    }
+    return company;
+  }
+
+  /**
+   * Kechish summasini korxona sozlamalariga qarshi tekshiradi va yakuniy izohni
+   * qaytaradi (chegaradan kichik summa uchun avtomatik izoh). Qoidabuzarlikda
+   * `BadRequestException` tashlaydi.
+   *
+   * @param maxWaivable — kechish mumkin bo'lgan yuqori chegara (qarzga aylanadigan
+   *   summa); kechish undan oshib ketmasligi uchun.
+   */
+  private resolveWaiverReason(
+    company: Company,
+    waiveAmount: number,
+    maxWaivable: number,
+    waiveReason?: string,
+  ): string {
+    const max = Number(company.waiverMaxAmount);
+    if (max <= 0) {
+      throw new BadRequestException("Bu korxonada kechib yuborish o'chirilgan");
+    }
+    if (waiveAmount > max + 0.01) {
+      throw new BadRequestException(
+        `Kechish summasi ruxsat etilgan maksimaldan (${max.toFixed(2)}) oshmasligi kerak`,
+      );
+    }
+    if (waiveAmount > maxWaivable + 0.01) {
+      throw new BadRequestException(
+        `Kechish summasi qoldiqdan (${maxWaivable.toFixed(2)}) oshmasligi kerak`,
+      );
+    }
+
+    const threshold = Number(company.waiverCommentThreshold);
+    const reason = (waiveReason ?? '').trim();
+    if (waiveAmount > threshold + 0.01) {
+      if (!reason) {
+        throw new BadRequestException('Kechish uchun izoh kiritilishi shart');
+      }
+      return reason;
+    }
+    return reason || `Kichik summa (${waiveAmount.toFixed(2)} so'm) kechildi`;
+  }
+
+  /**
+   * Bitta buyurtma qoldig'ining bir qismini "kechib yuboradi" (write-off).
+   * Kechilgan summa qarzga ham, daromadga ham qo'shilmaydi.
+   */
+  private async applyWaiver(
+    manager: DataSource['manager'],
+    order: Order,
+    company: Company,
+    waiveAmount: number | undefined,
+    waiveReason: string | undefined,
+    maxWaivable: number,
+    user?: AuthUser,
+  ): Promise<void> {
+    if (!waiveAmount || waiveAmount <= 0) {
+      return;
+    }
+
+    const reason = this.resolveWaiverReason(
+      company,
+      waiveAmount,
+      maxWaivable,
+      waiveReason,
+    );
+
+    await this.recordOrderWaiver(manager, order, waiveAmount, reason, user);
+  }
+
+  /** Buyurtmaga kechilgan summani yozadi va tarixga qo'shadi. */
+  private async recordOrderWaiver(
+    manager: DataSource['manager'],
+    order: Order,
+    waiveAmount: number,
+    reason: string,
+    user?: AuthUser,
+  ): Promise<void> {
+    order.waivedAmount = (Number(order.waivedAmount) + waiveAmount).toFixed(2);
+    order.waiveReason = reason;
+    await manager.save(order);
+
+    await this.activityLogService.log({
+      orderId: order.id,
+      activityType: OrderActivityType.AMOUNT_WAIVED,
+      performedById: user?.userId ?? null,
+      performedByRole: user?.role ?? null,
+      metadata: {
+        amount: waiveAmount.toFixed(2),
+        reason,
+      },
+    });
+  }
+
+  /**
+   * Mijozning qarz balansini uning buyurtmalaridan qayta hisoblaydi:
+   * debtBalance = Σ (yopilgan buyurtmalar bo'yicha total − paid − waived).
+   * paidAmount ga haydovchi yig'gan (PENDING) summalar ham kiradi — ular
+   * mijoz qarzi emas, haydovchi → kassa majburiyati.
+   */
+  private async recomputeCustomerDebt(
+    manager: DataSource['manager'],
+    customerId: string,
+  ): Promise<string> {
+    const row = await manager
+      .createQueryBuilder(Order, 'o')
+      .select(
+        'COALESCE(SUM(GREATEST(CAST(o.total_amount AS DECIMAL) - CAST(o.paid_amount AS DECIMAL) - CAST(o.waived_amount AS DECIMAL), 0)), 0)',
+        'debt',
+      )
+      .where('o.customer_id = :customerId', { customerId })
+      .andWhere('o.status = :status', {
+        status: OrderLifecycleStatus.COMPLETED,
+      })
+      .getRawOne<{ debt: string }>();
+
+    const debt = Number(row?.debt ?? 0).toFixed(2);
+    // Qarz to'liq to'langanda va'da sanasi ham tozalanadi
+    await manager.update(
+      Customer,
+      { id: customerId },
+      Number(debt) <= 0
+        ? { debtBalance: debt, debtDueAt: null }
+        : { debtBalance: debt },
+    );
+    return debt;
+  }
+
+  /** Tranzaksiyadan tashqari chaqirish uchun (masalan yetkazish yakunlangach). */
+  async syncCustomerDebt(customerId: string): Promise<string> {
+    return this.recomputeCustomerDebt(this.dataSource.manager, customerId);
+  }
+}

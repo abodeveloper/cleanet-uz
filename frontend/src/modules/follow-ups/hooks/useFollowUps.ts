@@ -1,0 +1,166 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/api';
+import { appToast } from '@/lib/app-toast';
+import { followUpsApi } from '../api/follow-ups.api';
+import type {
+  FollowUpCallResult,
+  QualityCallResult,
+} from '../types/follow-up.types';
+import type { OperatorCallFormData } from '../schemas/operator-call.schema';
+
+export function useFollowUpCounts() {
+  return useQuery({
+    queryKey: queryKeys.followUps.counts,
+    queryFn: () => followUpsApi.getQueue({ page: 1, limit: 1 }),
+    select: (response) => response.counts,
+  });
+}
+
+export function useQualityStats() {
+  return useQuery({
+    queryKey: queryKeys.followUps.qualityStats,
+    queryFn: () => followUpsApi.getQualityStats(),
+  });
+}
+
+export function useCallLogsCounts() {
+  return useQuery({
+    queryKey: queryKeys.followUps.logsCounts,
+    queryFn: () => followUpsApi.getAllLogs({ page: 1, limit: 1 }),
+    select: (response) => response.counts?.total ?? response.meta.total,
+  });
+}
+
+export function useFollowUpHistoryTotal() {
+  return useQuery({
+    queryKey: queryKeys.followUps.historyTotal,
+    queryFn: () => followUpsApi.getHistory({ page: 1, limit: 1 }),
+    select: (response) => response.counts?.total ?? response.meta.total,
+  });
+}
+
+export function useFollowUpHistoryCounts() {
+  return useQuery({
+    queryKey: queryKeys.followUps.historyCounts,
+    queryFn: () => followUpsApi.getHistory({ page: 1, limit: 1 }),
+    select: (response) => response.counts,
+  });
+}
+
+export function useCustomerCallLogs(
+  customerId: string | undefined,
+  params?: Record<string, string | number | undefined>,
+) {
+  return useQuery({
+    queryKey: queryKeys.followUps.customerLogs(customerId ?? '', params),
+    queryFn: () => followUpsApi.getCustomerLogs(customerId!, params),
+    enabled: Boolean(customerId),
+  });
+}
+
+export function useHandleOperatorCall() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: OperatorCallFormData) => followUpsApi.handleCall(data),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.followUps.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers.all });
+      if (result.customerId) {
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.followUps.customerLogs(result.customerId),
+        });
+      }
+
+      if (result.outcome === 'order') {
+        appToast.success('toast.orders.created');
+      } else if (result.outcome === 'follow_up') {
+        appToast.success('toast.followUps.scheduled');
+      } else {
+        appToast.success('toast.followUps.declined');
+      }
+    },
+    onError: (error) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.followUps.all });
+      appToast.fromError(error);
+    },
+  });
+}
+
+export function useCompleteFollowUp() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      id,
+      result,
+      note,
+    }: {
+      id: string;
+      result: FollowUpCallResult;
+      note: string;
+    }) => followUpsApi.complete(id, result, note),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.followUps.all });
+      appToast.success('toast.followUps.completed');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useCompleteQualityCall() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      id,
+      result,
+      note,
+    }: {
+      id: string;
+      result: QualityCallResult;
+      note?: string;
+    }) => followUpsApi.completeQuality(id, result, note),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.followUps.all });
+      appToast.success('toast.followUps.completed');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useCancelFollowUp() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, note }: { id: string; note?: string }) =>
+      followUpsApi.cancel(id, note),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.followUps.all });
+      appToast.success('toast.followUps.cancelled');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useRescheduleFollowUp() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      id,
+      scheduledAt,
+      notes,
+    }: {
+      id: string;
+      scheduledAt: string;
+      notes?: string;
+    }) => followUpsApi.reschedule(id, scheduledAt, notes),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.followUps.all });
+      appToast.success('toast.followUps.rescheduled');
+    },
+    onError: appToast.fromError,
+  });
+}

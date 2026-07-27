@@ -1,0 +1,58 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ServicesListQueryDto } from './dto/services-list-query.dto';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { UserRole } from '../../common/enums';
+import { CreateServiceDto, UpdateServiceDto } from './dto/service.dto';
+import { ServicesService } from './services.service';
+
+@ApiTags('Xizmatlar')
+@ApiBearerAuth()
+@Controller('services')
+@UseGuards(RolesGuard)
+export class ServicesController {
+  constructor(private readonly servicesService: ServicesService) {}
+
+  @Get()
+  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  findAll(@Query() query: ServicesListQueryDto) {
+    return this.servicesService.findAll(query);
+  }
+
+  @Get(':id')
+  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN, UserRole.DRIVER)
+  findOne(@Param('id') id: string) {
+    return this.servicesService.findOne(id);
+  }
+
+  @Post()
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: "Yangi xizmat turi qo'shish" })
+  create(@Body() dto: CreateServiceDto) {
+    return this.servicesService.create(dto);
+  }
+
+  @Patch(':id')
+  @Roles(UserRole.COMPANY_ADMIN)
+  update(@Param('id') id: string, @Body() dto: UpdateServiceDto) {
+    return this.servicesService.update(id, dto);
+  }
+
+  @Delete(':id')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: "Xizmatni o'chirish" })
+  remove(@Param('id') id: string) {
+    return this.servicesService.remove(id);
+  }
+}

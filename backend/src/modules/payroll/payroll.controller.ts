@@ -1,0 +1,275 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Roles } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { UserRole } from '../../common/enums';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
+import {
+  PayrollPeriodQueryDto,
+  RecordEmployeePaymentDto,
+  RecordPayrollAdjustmentDto,
+  UpdateCompensationPlanDto,
+  UpdateEmployeePaymentDto,
+  UpdatePayrollSettingsDto,
+  UpdateServiceRatesDto,
+  VoidPayrollDto,
+} from './dto/payroll.dto';
+import { PayrollService } from './payroll.service';
+
+@ApiTags('Ish haqi')
+@ApiBearerAuth()
+@Controller('payroll')
+@UseGuards(RolesGuard)
+export class PayrollController {
+  constructor(private readonly payrollService: PayrollService) { }
+
+  @Get('settings')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Ish haqi sozlamalari' })
+  getSettings() {
+    return this.payrollService.getSettings();
+  }
+
+  @Put('settings')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Ish haqi sozlamalarini yangilash' })
+  updateSettings(@Body() dto: UpdatePayrollSettingsDto) {
+    return this.payrollService.updateSettings(dto);
+  }
+
+  @Get('service-rates')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Xizmat bo‘yicha ishchi tariflari' })
+  getServiceRates() {
+    return this.payrollService.getServiceRates();
+  }
+
+  @Put('service-rates')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Xizmat tariflarini birdan saqlash' })
+  updateServiceRates(@Body() dto: UpdateServiceRatesDto) {
+    return this.payrollService.updateServiceRates(dto);
+  }
+
+  @Get('plans/:workerId')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Xodim kompensatsiya rejasi' })
+  getPlan(@Param('workerId') workerId: string) {
+    return this.payrollService.getCompensationPlan(workerId);
+  }
+
+  @Put('plans/:workerId')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Xodim kompensatsiya rejasini yangilash' })
+  updatePlan(
+    @Param('workerId') workerId: string,
+    @Body() dto: UpdateCompensationPlanDto,
+  ) {
+    return this.payrollService.updateCompensationPlan(workerId, dto);
+  }
+
+  @Get('preview')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: "Davr bo'yicha oldindan hisoblash (to'lanmagan)" })
+  preview(@Query() query: PayrollPeriodQueryDto) {
+    return this.payrollService.preview(query.from, query.to, query.workerId);
+  }
+
+  @Get('workers/:workerId/breakdown')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({
+    summary: 'Xodim pul tafsiloti (baza, jarima manbasi, avans…)',
+  })
+  workerBreakdown(
+    @Param('workerId') workerId: string,
+    @Query() query: PayrollPeriodQueryDto,
+  ) {
+    // Default: davrdagi to'liq haq. Yopish preview uchun includePaid=false.
+    const includePaid = query.includePaid !== false;
+    return this.payrollService.getWorkerPayBreakdown(
+      workerId,
+      query.from,
+      query.to,
+      includePaid,
+    );
+  }
+
+  @Post('finalize')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: 'Oylikni yopish — davr yoki yakka xodim (xarajat yaraladi)',
+  })
+  finalize(
+    @Query() query: PayrollPeriodQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.payrollService.finalize(
+      query.from,
+      query.to,
+      user,
+      query.workerId,
+    );
+  }
+
+  @Post(':id/void')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Yopilgan oylikni audit bilan bekor qilish' })
+  voidPayroll(
+    @Param('id') id: string,
+    @Body() dto: VoidPayrollDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.payrollService.voidPayroll(id, dto.reason, user);
+  }
+
+  @Get('me/plan')
+  @Roles(
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.DRIVER,
+    UserRole.OPERATOR,
+    UserRole.CASHIER,
+  )
+  @ApiOperation({ summary: "Xodimning o'z kompensatsiya rejasi (tariflar)" })
+  myPlan(@CurrentUser() user: AuthUser) {
+    return this.payrollService.getCompensationPlan(user.userId);
+  }
+
+  @Get('me/summary')
+  @Roles(
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.DRIVER,
+    UserRole.OPERATOR,
+    UserRole.CASHIER,
+  )
+  @ApiOperation({ summary: "Xodimning o'z statistikasi (dashboard)" })
+  mySummary(
+    @Query() query: PayrollPeriodQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.payrollService.getWorkerSelfSummary(user, query.from, query.to);
+  }
+
+  @Get('me/breakdown')
+  @Roles(
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.DRIVER,
+    UserRole.OPERATOR,
+    UserRole.CASHIER,
+  )
+  @ApiOperation({
+    summary: "Xodimning o'z ish haqi tafsiloti (faqat current user)",
+  })
+  myBreakdown(
+    @Query() query: PayrollPeriodQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const includePaid = query.includePaid !== false;
+    return this.payrollService.getWorkerPayBreakdown(
+      user.userId,
+      query.from,
+      query.to,
+      includePaid,
+    );
+  }
+
+  @Get('me/account')
+  @Roles(
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.DRIVER,
+    UserRole.OPERATOR,
+    UserRole.CASHIER,
+  )
+  @ApiOperation({ summary: "Xodimning o'z hisobi (faqat current user)" })
+  myAccount(@CurrentUser() user: AuthUser) {
+    return this.payrollService.getAccount(user.userId);
+  }
+
+  @Get('accounts')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Xodim hisoblari: hisoblangan − berilgan = qoldiq' })
+  getAccounts() {
+    return this.payrollService.getAccounts();
+  }
+
+  @Get('accounts/:workerId')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Bitta xodim hisobi tafsiloti' })
+  getAccount(@Param('workerId') workerId: string) {
+    return this.payrollService.getAccount(workerId);
+  }
+
+  @Post('payments')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: "Xodimga avans/to'lov yozish" })
+  recordPayment(
+    @Body() dto: RecordEmployeePaymentDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.payrollService.recordPayment(dto, user);
+  }
+
+  @Post('adjustments')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Istalgan paytda bonus yoki jarima yozish' })
+  recordAdjustment(
+    @Body() dto: RecordPayrollAdjustmentDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.payrollService.recordAdjustment(dto, user);
+  }
+
+  @Delete('adjustments/:id')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: "Bonus/jarima yozuvini o'chirish" })
+  deleteAdjustment(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.payrollService.deleteAdjustment(id, user);
+  }
+
+  @Patch('payments/:id')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: "To'lov yozuvini tahrirlash" })
+  updatePayment(
+    @Param('id') id: string,
+    @Body() dto: UpdateEmployeePaymentDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.payrollService.updatePayment(id, dto, user);
+  }
+
+  @Delete('payments/:id')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: "To'lov yozuvini o'chirish" })
+  deletePayment(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.payrollService.deletePayment(id, user);
+  }
+
+  @Get()
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: "Yopilgan oyliklar ro'yxati" })
+  list() {
+    return this.payrollService.list();
+  }
+
+  @Get(':id')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Oylik tafsiloti' })
+  getOne(@Param('id') id: string) {
+    return this.payrollService.getOne(id);
+  }
+}

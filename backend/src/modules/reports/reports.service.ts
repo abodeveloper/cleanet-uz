@@ -1,0 +1,3780 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Between, Brackets, In, Repository } from 'typeorm';
+import {
+  CustomerCallLogType,
+  CustomerFollowUpStatus,
+  ExpenseCategory,
+  ExpensePaidBy,
+  ExpenseStatus,
+  FinancialAuditEntityType,
+  FollowUpKind,
+  LedgerAccount,
+  OrderActivityType,
+  OrderLifecycleStatus,
+  PaymentStatus,
+  UserRole,
+  WorkLogStatus,
+  ServiceUnitType,
+} from '../../common/enums';
+import { TenantService } from '../../common/services/tenant.service';
+import {
+  buildPaginatedResult,
+  resolvePagination,
+} from '../../common/dto/pagination.dto';
+import {
+  resolveDateRange,
+  type DateRange,
+} from '../../common/utils/date-range.util';
+import {
+  DateRangePeriod,
+  DateRangeQueryDto,
+} from '../../common/dto/date-range-query.dto';
+import {
+  FinanceReportQueryDto,
+  IncomeQueryDto,
+} from './dto/finance-report-query.dto';
+import { Customer } from '../../entities/customer.entity';
+import { CustomerCallLog } from '../../entities/customer-call-log.entity';
+import { OrderActivityLog } from '../../entities/order-activity-log.entity';
+import { OrderItem } from '../../entities/order-item.entity';
+import { Order } from '../../entities/order.entity';
+import { Payment } from '../../entities/payment.entity';
+import { Expense } from '../../entities/expense.entity';
+import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
+import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
+import { User } from '../../entities/user.entity';
+import { EmployeePayment } from '../../entities/employee-payment.entity';
+import { CashCloseRecord } from '../../entities/cash-close-record.entity';
+import { Service } from '../../entities/service.entity';
+import { PayrollService } from '../payroll/payroll.service';
+import { LedgerService } from '../ledger/ledger.service';
+import { FinancialAuditService } from '../../common/services/financial-audit.service';
+import { CashCloseQueryDto } from './dto/cash-close-query.dto';
+import { SaveCashCloseDto } from './dto/save-cash-close.dto';
+import { EncashmentDto } from './dto/encashment.dto';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
+
+/** Biznes vaqt mintaqasi (UTC+5) bo'yicha kunlik guruhlash uchun SQL ifodasi. */
+const BUSINESS_DAY = "to_char(%COL% + interval '5 hours', 'YYYY-MM-DD')";
+
+/** Daromad kuni — kassa yopilishi bilan bir xil (tasdiq → yaratilgan). */
+const PAYMENT_AT = 'COALESCE(p.confirmed_at, p.created_at)';
+
+/** Sotuv qo'ng'irog'idan buyurtmaga aylangan (muvaffaqiyat). */
+const SALES_CONVERTED_TYPES = [CustomerCallLogType.ORDER_CREATED];
+
+/** Sotuv qo'ng'irog'i yakuni — buyurtmasiz (muvaffaqiyatsiz). */
+const SALES_FAILED_TYPES = [
+  CustomerCallLogType.DECLINED,
+  CustomerCallLogType.FOLLOW_UP_NO_ORDER,
+  CustomerCallLogType.FOLLOW_UP_DECLINED_AFTER_CALL,
+  CustomerCallLogType.FOLLOW_UP_UNREACHABLE,
+  CustomerCallLogType.FOLLOW_UP_CANCELLED,
+];
+
+@Injectable()
+export class ReportsService {
+  constructor(
+    @InjectRepository(Order)
+    private readonly orderRepo: Repository<Order>,
+    @InjectRepository(Customer)
+    private readonly customerRepo: Repository<Customer>,
+    @InjectRepository(Payment)
+    private readonly paymentRepo: Repository<Payment>,
+    @InjectRepository(OrderItem)
+    private readonly itemRepo: Repository<OrderItem>,
+    @InjectRepository(OrderActivityLog)
+    private readonly activityRepo: Repository<OrderActivityLog>,
+    @InjectRepository(Expense)
+    private readonly expenseRepo: Repository<Expense>,
+    @InjectRepository(OrderItemWorkLog)
+    private readonly workLogRepo: Repository<OrderItemWorkLog>,
+    @InjectRepository(CustomerFollowUp)
+    private readonly followUpRepo: Repository<CustomerFollowUp>,
+    @InjectRepository(CustomerCallLog)
+    private readonly callLogRepo: Repository<CustomerCallLog>,
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
+    @InjectRepository(EmployeePayment)
+    private readonly employeePaymentRepo: Repository<EmployeePayment>,
+    @InjectRepository(CashCloseRecord)
+    private readonly cashCloseRepo: Repository<CashCloseRecord>,
+    @InjectRepository(Service)
+    private readonly serviceRepo: Repository<Service>,
+    private readonly tenantService: TenantService,
+    private readonly payrollService: PayrollService,
+    private readonly ledgerService: LedgerService,
+    private readonly financialAudit: FinancialAuditService,
+  ) {}
+
+  /** Moliyaviy audit jurnali (oxirgi amallar; ixtiyoriy tur bo'yicha filtr). */
+  async getFinancialAudit(query: {
+    entityType?: FinancialAuditEntityType;
+    limit?: number;
+  }) {
+    const rows = await this.financialAudit.findRecent(
+      query.entityType,
+      query.limit ?? 100,
+    );
+    return rows.map((r) => ({
+      id: r.id,
+      entityType: r.entityType,
+      entityId: r.entityId,
+      action: r.action,
+      actorId: r.actorId,
+      actorName: r.actor?.fullName ?? null,
+      actorRole: r.actorRole,
+      note: r.note,
+      snapshot: r.snapshot,
+      createdAt: r.createdAt,
+    }));
+  }
+
+  // ─── Analitika: umumiy yordamchilar ───────────────────────────
+
+  /** Davrni aniqlaydi (berilmasa default period) va oldingi teng davrni qaytaradi. */
+  private resolveAnalyticsRange(
+    query: DateRangeQueryDto,
+    fallback: DateRangePeriod,
+  ): { range: DateRange; prev: DateRange } {
+    const range =
+      resolveDateRange(query) ?? resolveDateRange({ period: fallback })!;
+    const span = range.to.getTime() - range.from.getTime();
+    const prev: DateRange = {
+      from: new Date(range.from.getTime() - span - 1),
+      to: new Date(range.from.getTime() - 1),
+    };
+    return { range, prev };
+  }
+
+  /** O'sish foizi: (joriy − oldingi) / oldingi × 100. Oldingi 0 bo'lsa null. */
+  private growth(current: number, previous: number): number | null {
+    // Oldingi davrda taqqoslash uchun ma'lumot bo'lmasa, o'sish % ma'nosiz — null
+    // (frontend "pill"ni yashiradi). Chalg'ituvchi "+100%" ko'rsatilmaydi.
+    if (previous <= 0) return null;
+    return ((current - previous) / previous) * 100;
+  }
+
+  private async sumPayments(
+    companyId: string,
+    range: DateRange,
+  ): Promise<number> {
+    const row = await this.paymentRepo
+      .createQueryBuilder('p')
+      .select('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'total')
+      .where('p.company_id = :companyId', { companyId })
+      .andWhere('p.status = :paymentStatus', {
+        paymentStatus: PaymentStatus.COMPLETED,
+      })
+      .andWhere(`${PAYMENT_AT} BETWEEN :from AND :to`, {
+        from: range.from,
+        to: range.to,
+      })
+      .getRawOne<{ total: string }>();
+    return Number(row?.total ?? 0);
+  }
+
+  /**
+   * To'lov summasini buyurtma qatorlari ulushiga qarab xizmatlarga taqsimlaydi.
+   * P&L / overview "daromad" KPI bilan bir xil bazadan (COMPLETED + PAYMENT_AT).
+   */
+  private async sumPaymentRevenueByService(
+    companyId: string,
+    range: DateRange,
+    limit = 8,
+    opts?: { includeZero?: boolean },
+  ): Promise<{ name: string; revenue: string }[]> {
+    const paid = await this.paymentRevenueByServiceRows(companyId, range);
+    if (!opts?.includeZero) {
+      return paid.slice(0, limit).map((r) => ({
+        name: r.name,
+        revenue: r.revenue.toFixed(2),
+      }));
+    }
+
+    const services = await this.serviceRepo.find({
+      where: { companyId },
+      select: ['id', 'name'],
+      order: { name: 'ASC' },
+    });
+    const revById = new Map(paid.map((r) => [r.serviceId, r]));
+    const merged = services.map((s) => {
+      const row = revById.get(s.id);
+      revById.delete(s.id);
+      return {
+        name: s.name,
+        revenue: (row?.revenue ?? 0).toFixed(2),
+      };
+    });
+    // Katalogda yo‘q, lekin davrda to‘lov bo‘lgan xizmatlar (o‘chirilgan va hokazo).
+    for (const row of revById.values()) {
+      merged.push({ name: row.name, revenue: row.revenue.toFixed(2) });
+    }
+    merged.sort((a, b) => Number(b.revenue) - Number(a.revenue));
+    return limit > 0 ? merged.slice(0, limit) : merged;
+  }
+
+  private async paymentRevenueByServiceRows(
+    companyId: string,
+    range: DateRange,
+  ): Promise<
+    { serviceId: string; name: string; unitType: string; revenue: number }[]
+  > {
+    const measureExpr =
+      "CASE WHEN s.unit_type IN ('sq_meter','kg') THEN COALESCE(i.area,0) ELSE i.quantity END";
+    const itemAmount = `(${measureExpr} * COALESCE(i.unit_price, 0))`;
+    const share = `CASE WHEN CAST(o.total_amount AS DECIMAL) > 0
+      THEN ${itemAmount} / CAST(o.total_amount AS DECIMAL)
+      ELSE 0 END`;
+
+    const rows = await this.paymentRepo
+      .createQueryBuilder('p')
+      .innerJoin('p.order', 'o')
+      .innerJoin('o.items', 'i')
+      .innerJoin('i.service', 's')
+      .select('s.id', 'serviceId')
+      .addSelect('s.name', 'name')
+      .addSelect('s.unit_type', 'unitType')
+      .addSelect(
+        `COALESCE(SUM(CAST(p.amount AS DECIMAL) * (${share})), 0)`,
+        'revenue',
+      )
+      .where('p.company_id = :companyId', { companyId })
+      .andWhere('p.status = :paymentStatus', {
+        paymentStatus: PaymentStatus.COMPLETED,
+      })
+      .andWhere(`${PAYMENT_AT} BETWEEN :from AND :to`, {
+        from: range.from,
+        to: range.to,
+      })
+      .groupBy('s.id')
+      .addGroupBy('s.name')
+      .addGroupBy('s.unit_type')
+      .orderBy('revenue', 'DESC')
+      .getRawMany<{
+        serviceId: string;
+        name: string;
+        unitType: string;
+        revenue: string;
+      }>();
+
+    return rows.map((r) => ({
+      serviceId: r.serviceId,
+      name: r.name,
+      unitType: r.unitType,
+      revenue: Number(r.revenue),
+    }));
+  }
+
+  /** Yakunlangan buyurtmalarda undirilmagan qoldiq va undirish foizi. */
+  private async completedCollectionStats(companyId: string, range: DateRange) {
+    const unpaidExpr = `GREATEST(
+      CAST(o.total_amount AS DECIMAL)
+        - CAST(o.paid_amount AS DECIMAL)
+        - CAST(COALESCE(o.waived_amount, 0) AS DECIMAL),
+      0
+    )`;
+    const row = await this.orderRepo
+      .createQueryBuilder('o')
+      .select('COALESCE(SUM(CAST(o.total_amount AS DECIMAL)), 0)', 'orderTotal')
+      .addSelect('COALESCE(SUM(CAST(o.paid_amount AS DECIMAL)), 0)', 'paid')
+      .addSelect(`COALESCE(SUM(${unpaidExpr}), 0)`, 'unpaid')
+      .where('o.company_id = :companyId', { companyId })
+      .andWhere('o.status = :status', {
+        status: OrderLifecycleStatus.COMPLETED,
+      })
+      .andWhere('o.completed_at BETWEEN :from AND :to', {
+        from: range.from,
+        to: range.to,
+      })
+      .getRawOne<{ orderTotal: string; paid: string; unpaid: string }>();
+
+    const orderTotal = Number(row?.orderTotal ?? 0);
+    const paid = Number(row?.paid ?? 0);
+    const unpaid = Number(row?.unpaid ?? 0);
+    const billable = paid + unpaid;
+    return {
+      unpaid,
+      paid,
+      orderTotal,
+      collectionRate:
+        billable > 0
+          ? ((paid / billable) * 100).toFixed(1)
+          : (null as string | null),
+    };
+  }
+
+  private async sumExpenses(
+    companyId: string,
+    range: DateRange,
+  ): Promise<number> {
+    const row = await this.expenseRepo
+      .createQueryBuilder('e')
+      .select('COALESCE(SUM(CAST(e.amount AS DECIMAL)), 0)', 'total')
+      .where('e.company_id = :companyId', { companyId })
+      .andWhere('e.status = :status', { status: ExpenseStatus.APPROVED })
+      .andWhere('e.spent_at BETWEEN :from AND :to', {
+        from: range.from,
+        to: range.to,
+      })
+      .getRawOne<{ total: string }>();
+    return Number(row?.total ?? 0);
+  }
+
+  async getDashboard() {
+    const companyId = this.tenantService.requireCompanyId();
+
+    const [orders, completedOrders, customers, revenueResult, washedItems] =
+      await Promise.all([
+        this.orderRepo.count({ where: { companyId } }),
+        this.orderRepo.count({
+          where: {
+            companyId,
+            status: OrderLifecycleStatus.COMPLETED,
+          },
+        }),
+        this.customerRepo.count({ where: { companyId } }),
+        this.paymentRepo
+          .createQueryBuilder('p')
+          .select('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'total')
+          .where('p.company_id = :companyId', { companyId })
+          .andWhere('p.status = :paymentStatus', {
+            paymentStatus: PaymentStatus.COMPLETED,
+          })
+          .getRawOne<{ total: string }>(),
+        // KPI: yakunlangan (kpiCounted) buyumlar. Qayta yuvishga qaytganda
+        // kpiCounted=false bo'ladi; qayta sifatli yuvilganda yana true bo'ladi.
+        this.itemRepo.count({
+          where: { companyId, kpiCounted: true },
+        }),
+      ]);
+
+    const revenue = Number(revenueResult?.total ?? 0);
+
+    const debtResult = await this.customerRepo
+      .createQueryBuilder('c')
+      .select('COALESCE(SUM(c.debt_balance), 0)', 'total')
+      .where('c.company_id = :companyId', { companyId })
+      .getRawOne<{ total: string }>();
+
+    // Jami kechib yuborilgan (write-off) summa
+    const waivedResult = await this.orderRepo
+      .createQueryBuilder('o')
+      .select('COALESCE(SUM(CAST(o.waived_amount AS DECIMAL)), 0)', 'total')
+      .where('o.company_id = :companyId', { companyId })
+      .getRawOne<{ total: string }>();
+
+    const pendingOrders = await this.orderRepo.count({
+      where: [
+        { companyId, status: OrderLifecycleStatus.PENDING },
+        { companyId, status: OrderLifecycleStatus.IN_TRANSIT },
+        { companyId, status: OrderLifecycleStatus.QUEUED },
+        { companyId, status: OrderLifecycleStatus.WASHING },
+        { companyId, status: OrderLifecycleStatus.PACKAGED },
+        { companyId, status: OrderLifecycleStatus.READY_FOR_DELIVERY },
+      ],
+    });
+
+    // Bugungi ko'rsatkichlar (biznes vaqt mintaqasida) — dashboard "bugun" kartalari uchun.
+    const today = resolveDateRange({ period: DateRangePeriod.TODAY })!;
+    const [todayOrders, todayCompleted, todayNewCustomers, todayRevenueRow] =
+      await Promise.all([
+        this.orderRepo.count({
+          where: { companyId, createdAt: Between(today.from, today.to) },
+        }),
+        this.orderRepo.count({
+          where: {
+            companyId,
+            status: OrderLifecycleStatus.COMPLETED,
+            completedAt: Between(today.from, today.to),
+          },
+        }),
+        this.customerRepo.count({
+          where: { companyId, createdAt: Between(today.from, today.to) },
+        }),
+        this.paymentRepo
+          .createQueryBuilder('p')
+          .select('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'total')
+          .where('p.company_id = :companyId', { companyId })
+          .andWhere('p.status = :paymentStatus', {
+            paymentStatus: PaymentStatus.COMPLETED,
+          })
+          .andWhere(`${PAYMENT_AT} BETWEEN :from AND :to`, {
+            from: today.from,
+            to: today.to,
+          })
+          .getRawOne<{ total: string }>(),
+      ]);
+
+    return {
+      totalOrders: orders,
+      completedOrders,
+      pendingOrders,
+      totalCustomers: customers,
+      totalRevenue: revenue.toFixed(2),
+      totalDebt: debtResult?.total ?? '0',
+      totalWaived: Number(waivedResult?.total ?? 0).toFixed(2),
+      washerKpiItems: washedItems,
+      todayOrders,
+      todayCompleted,
+      todayNewCustomers,
+      todayRevenue: Number(todayRevenueRow?.total ?? 0).toFixed(2),
+    };
+  }
+
+  /**
+   * Moliya sahifasi uchun jamlanma: kirim (to'lovlar), kechilgan summalar,
+   * qarz va kechishlar soni.
+   */
+  async getFinanceSummary() {
+    const companyId = this.tenantService.requireCompanyId();
+
+    const [
+      revenueRow,
+      methodRows,
+      waivedRow,
+      debtRow,
+      waiverCount,
+      expenseRow,
+    ] = await Promise.all([
+      this.paymentRepo
+        .createQueryBuilder('p')
+        .select('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'total')
+        .where('p.company_id = :companyId', { companyId })
+        .andWhere('p.status = :paymentStatus', {
+          paymentStatus: PaymentStatus.COMPLETED,
+        })
+        .getRawOne<{ total: string }>(),
+      this.paymentRepo
+        .createQueryBuilder('p')
+        .select('p.payment_method', 'method')
+        .addSelect('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'total')
+        .where('p.company_id = :companyId', { companyId })
+        .andWhere('p.status = :paymentStatus', {
+          paymentStatus: PaymentStatus.COMPLETED,
+        })
+        .groupBy('p.payment_method')
+        .getRawMany<{ method: string; total: string }>(),
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select('COALESCE(SUM(CAST(o.waived_amount AS DECIMAL)), 0)', 'total')
+        .where('o.company_id = :companyId', { companyId })
+        .getRawOne<{ total: string }>(),
+      this.customerRepo
+        .createQueryBuilder('c')
+        .select('COALESCE(SUM(c.debt_balance), 0)', 'total')
+        .where('c.company_id = :companyId', { companyId })
+        .getRawOne<{ total: string }>(),
+      this.activityRepo.count({
+        where: { companyId, activityType: OrderActivityType.AMOUNT_WAIVED },
+      }),
+      this.expenseRepo
+        .createQueryBuilder('e')
+        .select('COALESCE(SUM(CAST(e.amount AS DECIMAL)), 0)', 'total')
+        .where('e.company_id = :companyId', { companyId })
+        .andWhere('e.status = :status', { status: ExpenseStatus.APPROVED })
+        .getRawOne<{ total: string }>(),
+    ]);
+
+    const byMethod = { cash: '0.00', click: '0.00', terminal: '0.00' };
+    for (const row of methodRows) {
+      if (row.method in byMethod) {
+        byMethod[row.method as keyof typeof byMethod] = Number(
+          row.total ?? 0,
+        ).toFixed(2);
+      }
+    }
+
+    const revenue = Number(revenueRow?.total ?? 0);
+    const expenses = Number(expenseRow?.total ?? 0);
+
+    return {
+      totalRevenue: revenue.toFixed(2),
+      totalWaived: Number(waivedRow?.total ?? 0).toFixed(2),
+      totalDebt: Number(debtRow?.total ?? 0).toFixed(2),
+      waiverCount,
+      revenueByMethod: byMethod,
+      totalExpenses: expenses.toFixed(2),
+      netProfit: (revenue - expenses).toFixed(2),
+    };
+  }
+
+  /**
+   * Kirim — mijozlardan kelgan to'lovlar ro'yxati (buyurtma, mijoz, summa,
+   * usul, holat, kim yiqqani va sana bilan).
+   */
+  async getIncome(query: IncomeQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { page, limit, skip } = resolvePagination(query);
+    const dateRange = resolveDateRange(query);
+
+    const baseQb = () => {
+      const qb = this.paymentRepo
+        .createQueryBuilder('p')
+        .innerJoin('p.order', 'order')
+        .leftJoin('order.customer', 'customer')
+        .leftJoin('p.collectedBy', 'collectedBy')
+        .leftJoin('p.recordedBy', 'recordedBy')
+        .leftJoin('p.confirmedBy', 'confirmedBy')
+        .where('p.company_id = :companyId', { companyId });
+      if (query.recordedById) {
+        qb.andWhere('p.recorded_by_id = :recordedById', {
+          recordedById: query.recordedById,
+        });
+      }
+      if (query.paymentMethod) {
+        qb.andWhere('p.payment_method = :paymentMethod', {
+          paymentMethod: query.paymentMethod,
+        });
+      }
+      if (dateRange) {
+        qb.andWhere(`${PAYMENT_AT} BETWEEN :dateFrom AND :dateTo`, {
+          dateFrom: dateRange.from,
+          dateTo: dateRange.to,
+        });
+      }
+      if (query.search?.trim()) {
+        const pattern = `%${query.search.trim()}%`;
+        qb.andWhere(
+          new Brackets((sub) => {
+            sub
+              .where('customer.full_name ILIKE :pattern', { pattern })
+              .orWhere('CAST(order.order_number AS TEXT) LIKE :pattern', {
+                pattern,
+              });
+          }),
+        );
+      }
+      return qb;
+    };
+
+    const total = await baseQb().getCount();
+
+    const rows = await baseQb()
+      .select([
+        'p.id AS id',
+        'p.amount AS amount',
+        'p.payment_method AS "paymentMethod"',
+        'p.status AS status',
+        'p.created_at AS "createdAt"',
+        'order.id AS "orderId"',
+        'order.order_number AS "orderNumber"',
+        'customer.full_name AS "customerName"',
+        'collectedBy.full_name AS "collectedByName"',
+        'recordedBy.full_name AS "recordedByName"',
+        'confirmedBy.full_name AS "confirmedByName"',
+        'p.confirmed_at AS "confirmedAt"',
+      ])
+      .orderBy('p.created_at', 'DESC')
+      .limit(limit)
+      .offset(skip)
+      .getRawMany<{
+        id: string;
+        amount: string;
+        paymentMethod: string;
+        status: string;
+        createdAt: Date;
+        orderId: string;
+        orderNumber: number;
+        customerName: string | null;
+        collectedByName: string | null;
+        recordedByName: string | null;
+        confirmedByName: string | null;
+        confirmedAt: Date | null;
+      }>();
+
+    const data = rows.map((r) => ({
+      id: r.id,
+      orderId: r.orderId,
+      orderNumber: r.orderNumber,
+      customerName: r.customerName,
+      amount: Number(r.amount).toFixed(2),
+      paymentMethod: r.paymentMethod,
+      status: r.status,
+      collectedByName: r.collectedByName,
+      recordedByName: r.recordedByName,
+      confirmedByName: r.confirmedByName,
+      confirmedAt: r.confirmedAt,
+      createdAt: r.createdAt,
+    }));
+
+    return buildPaginatedResult(data, total, page, limit);
+  }
+
+  /** Kirimni kiritgan noyob xodimlar ro'yxati (Kirim filtri uchun). */
+  async getIncomeRecorders() {
+    const companyId = this.tenantService.requireCompanyId();
+    return this.paymentRepo
+      .createQueryBuilder('p')
+      .innerJoin('p.recordedBy', 'u')
+      .where('p.company_id = :companyId', { companyId })
+      .select(['u.id AS id', 'u.full_name AS "fullName"', 'u.role AS role'])
+      .distinct(true)
+      .orderBy('u.full_name', 'ASC')
+      .getRawMany<{ id: string; fullName: string; role: string }>();
+  }
+
+  /**
+   * Kechilgan (write-off) summalar ro'yxati — har bir kechish hodisasi
+   * buyurtma, mijoz, summa, izoh va kim kechgani bilan.
+   */
+  async getWaivers(query: FinanceReportQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { page, limit, skip } = resolvePagination(query);
+    const dateRange = resolveDateRange(query);
+
+    const baseQb = () => {
+      const qb = this.activityRepo
+        .createQueryBuilder('log')
+        .innerJoin('log.order', 'order')
+        .leftJoin('order.customer', 'customer')
+        .leftJoin('log.performedBy', 'performedBy')
+        .where('log.company_id = :companyId', { companyId })
+        .andWhere('log.activity_type = :type', {
+          type: OrderActivityType.AMOUNT_WAIVED,
+        });
+      if (dateRange) {
+        qb.andWhere('log.created_at BETWEEN :dateFrom AND :dateTo', {
+          dateFrom: dateRange.from,
+          dateTo: dateRange.to,
+        });
+      }
+      if (query.search?.trim()) {
+        const pattern = `%${query.search.trim()}%`;
+        qb.andWhere(
+          new Brackets((sub) => {
+            sub
+              .where('customer.full_name ILIKE :pattern', { pattern })
+              .orWhere('CAST(order.order_number AS TEXT) LIKE :pattern', {
+                pattern,
+              });
+          }),
+        );
+      }
+      return qb;
+    };
+
+    const total = await baseQb().getCount();
+
+    const rows = await baseQb()
+      .select([
+        'log.id AS id',
+        'log.created_at AS "createdAt"',
+        'log.metadata AS metadata',
+        'log.performed_by_role AS "performedByRole"',
+        'order.id AS "orderId"',
+        'order.order_number AS "orderNumber"',
+        'customer.full_name AS "customerName"',
+        'performedBy.full_name AS "performedByName"',
+      ])
+      .orderBy('log.created_at', 'DESC')
+      .limit(limit)
+      .offset(skip)
+      .getRawMany<{
+        id: string;
+        createdAt: Date;
+        metadata: { amount?: string; reason?: string } | null;
+        performedByRole: string | null;
+        orderId: string;
+        orderNumber: number;
+        customerName: string | null;
+        performedByName: string | null;
+      }>();
+
+    const data = rows.map((r) => ({
+      id: r.id,
+      orderId: r.orderId,
+      orderNumber: r.orderNumber,
+      customerName: r.customerName,
+      amount: Number(r.metadata?.amount ?? 0).toFixed(2),
+      reason: r.metadata?.reason ?? null,
+      performedByName: r.performedByName,
+      performedByRole: r.performedByRole,
+      createdAt: r.createdAt,
+    }));
+
+    return buildPaginatedResult(data, total, page, limit);
+  }
+
+  // ═══ ANALITIKA (Hisobotlar) ═══════════════════════════════════
+
+  private enumerateBusinessDays(range: DateRange): string[] {
+    const DAY = 86_400_000;
+    const OFFSET = 5 * 3_600_000; // UTC+5
+    const days: string[] = [];
+    let t = range.from.getTime();
+    const end = range.to.getTime();
+    let guard = 0;
+    while (t <= end && guard < 800) {
+      days.push(new Date(t + OFFSET).toISOString().slice(0, 10));
+      t += DAY;
+      guard += 1;
+    }
+    return days;
+  }
+
+  /**
+   * Biznes sharhi: davr KPI'lari (daromad, foyda, buyurtma, o'rtacha chek, yangi
+   * mijoz, qarz) + oldingi davrga nisbatan o'sish % + kunlik trend.
+   */
+  async getOverview(query: DateRangeQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { range, prev } = this.resolveAnalyticsRange(
+      query,
+      DateRangePeriod.LAST30,
+    );
+
+    const countOrders = (r: DateRange) =>
+      this.orderRepo
+        .createQueryBuilder('o')
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.created_at BETWEEN :from AND :to', {
+          from: r.from,
+          to: r.to,
+        })
+        .getCount();
+    const countCustomers = (r: DateRange) =>
+      this.customerRepo.count({
+        where: { companyId, createdAt: Between(r.from, r.to) },
+      });
+
+    const completedStats = (r: DateRange) =>
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select('COUNT(*)', 'count')
+        .addSelect('COALESCE(SUM(CAST(o.total_amount AS DECIMAL)), 0)', 'total')
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.status = :status', {
+          status: OrderLifecycleStatus.COMPLETED,
+        })
+        .andWhere('o.completed_at BETWEEN :from AND :to', {
+          from: r.from,
+          to: r.to,
+        })
+        .getRawOne<{ count: string; total: string }>();
+
+    const [
+      revenue,
+      prevRevenue,
+      expenses,
+      prevExpenses,
+      orders,
+      prevOrders,
+      newCustomers,
+      prevNewCustomers,
+      completedRow,
+      prevCompletedRow,
+      debtRow,
+    ] = await Promise.all([
+      this.sumPayments(companyId, range),
+      this.sumPayments(companyId, prev),
+      this.sumExpenses(companyId, range),
+      this.sumExpenses(companyId, prev),
+      countOrders(range),
+      countOrders(prev),
+      countCustomers(range),
+      countCustomers(prev),
+      completedStats(range),
+      completedStats(prev),
+      this.customerRepo
+        .createQueryBuilder('c')
+        .select('COALESCE(SUM(c.debt_balance), 0)', 'total')
+        .where('c.company_id = :companyId', { companyId })
+        .getRawOne<{ total: string }>(),
+    ]);
+
+    const profit = revenue - expenses;
+    const prevProfit = prevRevenue - prevExpenses;
+    const completed = Number(completedRow?.count ?? 0);
+    const prevCompleted = Number(prevCompletedRow?.count ?? 0);
+    const completedTotal = Number(completedRow?.total ?? 0);
+    const prevCompletedTotal = Number(prevCompletedRow?.total ?? 0);
+    const avgCheck = completed > 0 ? completedTotal / completed : 0;
+    const prevAvgCheck =
+      prevCompleted > 0 ? prevCompletedTotal / prevCompleted : 0;
+    const margin = revenue > 0 ? (profit / revenue) * 100 : 0;
+
+    // Kunlik trend (daromad + buyurtma soni).
+    const [revByDay, ordByDay] = await Promise.all([
+      this.paymentRepo
+        .createQueryBuilder('p')
+        .select(BUSINESS_DAY.replace('%COL%', PAYMENT_AT), 'day')
+        .addSelect('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'total')
+        .where('p.company_id = :companyId', { companyId })
+        .andWhere('p.status = :paymentStatus', {
+          paymentStatus: PaymentStatus.COMPLETED,
+        })
+        .andWhere(`${PAYMENT_AT} BETWEEN :from AND :to`, {
+          from: range.from,
+          to: range.to,
+        })
+        .groupBy('day')
+        .getRawMany<{ day: string; total: string }>(),
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select(BUSINESS_DAY.replace('%COL%', 'o.created_at'), 'day')
+        .addSelect('COUNT(*)', 'count')
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.created_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .groupBy('day')
+        .getRawMany<{ day: string; count: string }>(),
+    ]);
+
+    const revMap = new Map(revByDay.map((r) => [r.day, Number(r.total)]));
+    const ordMap = new Map(ordByDay.map((r) => [r.day, Number(r.count)]));
+    const trend = this.enumerateBusinessDays(range).map((day) => ({
+      day,
+      revenue: (revMap.get(day) ?? 0).toFixed(2),
+      orders: ordMap.get(day) ?? 0,
+    }));
+
+    // Qo'shimcha: jami buyum, express ulushi, takroriylik, top xizmat/xodim, undirish, WIP.
+    const [
+      itemsRow,
+      expressRow,
+      repeatRow,
+      topServices,
+      valuation,
+      collection,
+      wipRows,
+    ] = await Promise.all([
+      this.itemRepo
+        .createQueryBuilder('i')
+        .innerJoin('i.order', 'o')
+        .select('COUNT(i.id)', 'count')
+        .where('i.company_id = :companyId', { companyId })
+        .andWhere('o.created_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .andWhere('o.status != :cancelled', {
+          cancelled: OrderLifecycleStatus.CANCELLED,
+        })
+        .getRawOne<{ count: string }>(),
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select('COUNT(*)', 'total')
+        .addSelect("COUNT(*) FILTER (WHERE o.priority = 'express')", 'express')
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.created_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .andWhere('o.status != :cancelled', {
+          cancelled: OrderLifecycleStatus.CANCELLED,
+        })
+        .getRawOne<{ total: string; express: string }>(),
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select('COUNT(*)', 'total')
+        .addSelect(
+          `COUNT(*) FILTER (WHERE EXISTS (
+              SELECT 1 FROM orders prev
+              WHERE prev.customer_id = o.customer_id
+                AND prev.company_id = o.company_id
+                AND prev.id <> o.id
+                AND prev.status != 'cancelled'
+                AND prev.created_at < o.created_at
+            ))`,
+          'returning',
+        )
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.created_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .andWhere('o.status != :cancelled', {
+          cancelled: OrderLifecycleStatus.CANCELLED,
+        })
+        .getRawOne<{ total: string; returning: string }>(),
+      this.sumPaymentRevenueByService(companyId, range, 0, {
+        includeZero: true,
+      }),
+      this.payrollService.getWorkforceValuation(
+        range.from.toISOString(),
+        range.to.toISOString(),
+      ),
+      this.completedCollectionStats(companyId, range),
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select('o.status', 'status')
+        .addSelect('COUNT(*)', 'count')
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.status NOT IN (:...done)', {
+          done: [
+            OrderLifecycleStatus.COMPLETED,
+            OrderLifecycleStatus.CANCELLED,
+          ],
+        })
+        .groupBy('o.status')
+        .getRawMany<{ status: string; count: string }>(),
+    ]);
+
+    const totalItems = Number(itemsRow?.count ?? 0);
+    const expressTotal = Number(expressRow?.total ?? 0);
+    const expressCount = Number(expressRow?.express ?? 0);
+    const repeatTotal = Number(repeatRow?.total ?? 0);
+    const repeatReturning = Number(repeatRow?.returning ?? 0);
+    const wipByStatus = wipRows.map((r) => ({
+      status: r.status,
+      count: Number(r.count),
+    }));
+    const wipOpen = wipByStatus.reduce((s, r) => s + r.count, 0);
+
+    // Top xodimlar (rollarni jamlagan holda).
+    const byWorker = new Map<string, { name: string; earned: number }>();
+    for (const v of valuation) {
+      const agg = byWorker.get(v.workerId) ?? { name: v.workerName, earned: 0 };
+      agg.earned += v.earned;
+      byWorker.set(v.workerId, agg);
+    }
+    const topWorkers = [...byWorker.values()]
+      .sort((a, b) => b.earned - a.earned)
+      .slice(0, 5)
+      .map((w) => ({ name: w.name, earned: w.earned.toFixed(2) }));
+
+    return {
+      from: range.from,
+      to: range.to,
+      kpi: {
+        revenue: revenue.toFixed(2),
+        revenueGrowth: this.growth(revenue, prevRevenue),
+        profit: profit.toFixed(2),
+        profitGrowth: this.growth(profit, prevProfit),
+        margin: margin.toFixed(1),
+        expenses: expenses.toFixed(2),
+        orders,
+        ordersGrowth: this.growth(orders, prevOrders),
+        completed,
+        completedGrowth: this.growth(completed, prevCompleted),
+        avgCheck: avgCheck.toFixed(2),
+        avgCheckGrowth: this.growth(avgCheck, prevAvgCheck),
+        newCustomers,
+        newCustomersGrowth: this.growth(newCustomers, prevNewCustomers),
+        debt: Number(debtRow?.total ?? 0).toFixed(2),
+        totalItems,
+        expressShare:
+          expressTotal > 0
+            ? ((expressCount / expressTotal) * 100).toFixed(1)
+            : '0.0',
+        repeatRate:
+          repeatTotal > 0
+            ? ((repeatReturning / repeatTotal) * 100).toFixed(1)
+            : null,
+        unpaid: collection.unpaid.toFixed(2),
+        collectionRate: collection.collectionRate,
+        wipOpen,
+      },
+      trend,
+      topServices,
+      topWorkers,
+      wipByStatus,
+    };
+  }
+
+  /**
+   * Buyurtmalar tahlili: holat taqsimoti, bekor qilinganlar (soni, qiymati,
+   * sabablari), rewash foizi, yetkazish samaradorligi.
+   */
+  async getOrdersReport(query: DateRangeQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { range } = this.resolveAnalyticsRange(query, DateRangePeriod.LAST30);
+
+    const statusRows = await this.orderRepo
+      .createQueryBuilder('o')
+      .select('o.status', 'status')
+      .addSelect('COUNT(*)', 'count')
+      .where('o.company_id = :companyId', { companyId })
+      .andWhere('o.created_at BETWEEN :from AND :to', {
+        from: range.from,
+        to: range.to,
+      })
+      .groupBy('o.status')
+      .getRawMany<{ status: string; count: string }>();
+    const statusCounts = statusRows.map((r) => ({
+      status: r.status,
+      count: Number(r.count),
+    }));
+
+    const [createdCount, completedRow, cancelledRow, cancelReasonRows] =
+      await Promise.all([
+        this.orderRepo
+          .createQueryBuilder('o')
+          .where('o.company_id = :companyId', { companyId })
+          .andWhere('o.created_at BETWEEN :from AND :to', {
+            from: range.from,
+            to: range.to,
+          })
+          .getCount(),
+        this.orderRepo
+          .createQueryBuilder('o')
+          .select('COUNT(*)', 'count')
+          .where('o.company_id = :companyId', { companyId })
+          .andWhere('o.status = :status', {
+            status: OrderLifecycleStatus.COMPLETED,
+          })
+          .andWhere('o.completed_at BETWEEN :from AND :to', {
+            from: range.from,
+            to: range.to,
+          })
+          .getRawOne<{ count: string }>(),
+        this.orderRepo
+          .createQueryBuilder('o')
+          .select('COUNT(*)', 'count')
+          .addSelect(
+            'COALESCE(SUM(CAST(o.total_amount AS DECIMAL)), 0)',
+            'value',
+          )
+          .where('o.company_id = :companyId', { companyId })
+          .andWhere('o.cancelled_at BETWEEN :from AND :to', {
+            from: range.from,
+            to: range.to,
+          })
+          .getRawOne<{ count: string; value: string }>(),
+        this.orderRepo
+          .createQueryBuilder('o')
+          .select('COALESCE(o.cancel_reason, :none)', 'reason')
+          .addSelect('COUNT(*)', 'count')
+          .where('o.company_id = :companyId', { companyId })
+          .andWhere('o.cancelled_at BETWEEN :from AND :to', {
+            from: range.from,
+            to: range.to,
+          })
+          .setParameter('none', '—')
+          .groupBy('o.cancel_reason')
+          .orderBy('count', 'DESC')
+          .limit(10)
+          .getRawMany<{ reason: string; count: string }>(),
+      ]);
+
+    // Rewash foizi: RETURNED / (COUNTED + RETURNED), completedAt davr ichida.
+    const rewashRows = await this.workLogRepo
+      .createQueryBuilder('w')
+      .select('w.status', 'status')
+      .addSelect('COUNT(*)', 'count')
+      .where('w.company_id = :companyId', { companyId })
+      .andWhere('w.completed_at BETWEEN :from AND :to', {
+        from: range.from,
+        to: range.to,
+      })
+      .groupBy('w.status')
+      .getRawMany<{ status: string; count: string }>();
+    let counted = 0;
+    let returned = 0;
+    for (const r of rewashRows) {
+      if ((r.status as WorkLogStatus) === WorkLogStatus.COUNTED)
+        counted = Number(r.count);
+      if ((r.status as WorkLogStatus) === WorkLogStatus.RETURNED)
+        returned = Number(r.count);
+    }
+    const rewashRate =
+      counted + returned > 0 ? (returned / (counted + returned)) * 100 : 0;
+
+    const hoursDiff = (a: string, b: string) =>
+      `EXTRACT(EPOCH FROM (${a} - ${b})) / 3600`;
+    const avgHours = (a: string, b: string) => `AVG(${hoursDiff(a, b)})`;
+
+    const [
+      deliveryRow,
+      pickupLagRow,
+      stageRow,
+      priorityRows,
+      reasonRows,
+      byRoleRows,
+      onTimeRow,
+    ] = await Promise.all([
+      // Yetkazish samaradorligi.
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select('COUNT(*)', 'count')
+        .addSelect(
+          `COALESCE(${avgHours('o.delivered_at', 'o.created_at')}, 0)`,
+          'avgHours',
+        )
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.delivered_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .getRawOne<{ count: string; avgHours: string }>(),
+      // Qabul (pickup) kechikishi.
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select(
+          `COALESCE(${avgHours('o.picked_up_at', 'o.created_at')}, 0)`,
+          'lag',
+        )
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.picked_up_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .getRawOne<{ lag: string }>(),
+      // Ishlab chiqarish bosqichlari — har bosqich o'z voqeasi vaqti bo'yicha.
+      this.itemRepo
+        .createQueryBuilder('i')
+        .innerJoin('i.order', 'o')
+        .select(
+          `COALESCE(AVG(${hoursDiff('i.washed_at', 'o.picked_up_at')}) FILTER (WHERE i.washed_at IS NOT NULL AND o.picked_up_at IS NOT NULL AND i.washed_at BETWEEN :from AND :to), 0)`,
+          'wash',
+        )
+        .addSelect(
+          `COALESCE(AVG(${hoursDiff('i.packaged_at', 'i.washed_at')}) FILTER (WHERE i.packaged_at IS NOT NULL AND i.washed_at IS NOT NULL AND i.packaged_at BETWEEN :from AND :to), 0)`,
+          'pack',
+        )
+        .addSelect(
+          `COALESCE(AVG(${hoursDiff('o.delivered_at', 'i.packaged_at')}) FILTER (WHERE o.delivered_at IS NOT NULL AND i.packaged_at IS NOT NULL AND o.delivered_at BETWEEN :from AND :to), 0)`,
+          'deliver',
+        )
+        .where('i.company_id = :companyId', { companyId })
+        .setParameter('from', range.from)
+        .setParameter('to', range.to)
+        .getRawOne<{ wash: string; pack: string; deliver: string }>(),
+      // Express vs Normal (bekor qilinganlar chiqariladi).
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select('o.priority', 'priority')
+        .addSelect('COUNT(*)', 'count')
+        .addSelect(
+          'COALESCE(SUM(CAST(o.total_amount AS DECIMAL)), 0)',
+          'revenue',
+        )
+        .addSelect(
+          `COALESCE(${avgHours('o.delivered_at', 'o.created_at')}, 0)`,
+          'avgLead',
+        )
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.created_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .andWhere('o.status != :cancelled', {
+          cancelled: OrderLifecycleStatus.CANCELLED,
+        })
+        .groupBy('o.priority')
+        .getRawMany<{
+          priority: string;
+          count: string;
+          revenue: string;
+          avgLead: string;
+        }>(),
+      // Rewash sabablari (asosiy kategoriya).
+      this.workLogRepo
+        .createQueryBuilder('w')
+        .select(
+          'COALESCE(NULLIF(w.rewash_category, :empty), :none)',
+          'reason',
+        )
+        .addSelect('COUNT(*)', 'count')
+        .where('w.company_id = :companyId', { companyId })
+        .andWhere('w.status = :st', { st: WorkLogStatus.RETURNED })
+        .andWhere('w.completed_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .setParameter('empty', '')
+        .setParameter('none', '—')
+        .groupBy('w.rewash_category')
+        .orderBy('count', 'DESC')
+        .limit(8)
+        .getRawMany<{ reason: string; count: string }>(),
+      // Kim qaytargan (rol).
+      this.workLogRepo
+        .createQueryBuilder('w')
+        .select('COALESCE(w.returned_by_role, :none)', 'role')
+        .addSelect('COUNT(*)', 'count')
+        .where('w.company_id = :companyId', { companyId })
+        .andWhere('w.status = :st', { st: WorkLogStatus.RETURNED })
+        .andWhere('w.completed_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .setParameter('none', '—')
+        .groupBy('w.returned_by_role')
+        .getRawMany<{ role: string; count: string }>(),
+      // O'z vaqtida yetkazish.
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select('COUNT(*)', 'total')
+        .addSelect(
+          'COUNT(*) FILTER (WHERE o.delivered_at <= o.delivery_scheduled_at)',
+          'onTime',
+        )
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.delivered_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .andWhere('o.delivery_scheduled_at IS NOT NULL')
+        .getRawOne<{ total: string; onTime: string }>(),
+    ]);
+
+    const onTimeTotal = Number(onTimeRow?.total ?? 0);
+    const onTime = Number(onTimeRow?.onTime ?? 0);
+
+    const [collection, wipRows] = await Promise.all([
+      this.completedCollectionStats(companyId, range),
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select('o.status', 'status')
+        .addSelect('COUNT(*)', 'count')
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.status NOT IN (:...done)', {
+          done: [
+            OrderLifecycleStatus.COMPLETED,
+            OrderLifecycleStatus.CANCELLED,
+          ],
+        })
+        .groupBy('o.status')
+        .orderBy('count', 'DESC')
+        .getRawMany<{ status: string; count: string }>(),
+    ]);
+
+    const wipByStatus = wipRows.map((r) => ({
+      status: r.status,
+      count: Number(r.count),
+    }));
+
+    return {
+      from: range.from,
+      to: range.to,
+      statusCounts,
+      created: createdCount,
+      completed: Number(completedRow?.count ?? 0),
+      cancelled: {
+        count: Number(cancelledRow?.count ?? 0),
+        value: Number(cancelledRow?.value ?? 0).toFixed(2),
+        reasons: cancelReasonRows.map((r) => ({
+          reason: r.reason,
+          count: Number(r.count),
+        })),
+      },
+      rewash: {
+        counted,
+        returned,
+        rate: rewashRate.toFixed(1),
+        reasons: reasonRows.map((r) => ({
+          reason: r.reason,
+          count: Number(r.count),
+        })),
+        byRole: byRoleRows.map((r) => ({
+          role: r.role,
+          count: Number(r.count),
+        })),
+      },
+      stages: {
+        pickupLag: Number(pickupLagRow?.lag ?? 0).toFixed(1),
+        wash: Number(stageRow?.wash ?? 0).toFixed(1),
+        package: Number(stageRow?.pack ?? 0).toFixed(1),
+        delivery: Number(stageRow?.deliver ?? 0).toFixed(1),
+      },
+      byPriority: priorityRows.map((r) => ({
+        priority: r.priority,
+        count: Number(r.count),
+        revenue: Number(r.revenue).toFixed(2),
+        avgLeadTimeHours: Number(r.avgLead).toFixed(1),
+      })),
+      delivery: {
+        deliveredCount: Number(deliveryRow?.count ?? 0),
+        avgLeadTimeHours: Number(deliveryRow?.avgHours ?? 0).toFixed(1),
+        onTime,
+        late: onTimeTotal - onTime,
+        scheduledCount: onTimeTotal,
+        onTimeRate:
+          onTimeTotal > 0 ? ((onTime / onTimeTotal) * 100).toFixed(1) : null,
+      },
+      unpaid: collection.unpaid.toFixed(2),
+      collectionRate: collection.collectionRate,
+      wipOpen: wipByStatus.reduce((s, r) => s + r.count, 0),
+      wipByStatus,
+    };
+  }
+
+  /** Xodimlar bo'yicha: ish + sifat + haq + rolga xos KPI (leaderboard). */
+  async getWorkforce(query: DateRangeQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { range } = this.resolveAnalyticsRange(
+      query,
+      DateRangePeriod.THIS_MONTH,
+    );
+    const fromIso = range.from.toISOString();
+    const toIso = range.to.toISOString();
+    const between = { from: range.from, to: range.to };
+
+    const valuation = await this.payrollService.getWorkforceValuation(
+      fromIso,
+      toIso,
+    );
+
+    const [
+      countRows,
+      measureRows,
+      pickupRows,
+      deliveryRows,
+      cashRows,
+      operatorRows,
+      cashierRows,
+      storedRows,
+    ] = await Promise.all([
+      this.workLogRepo
+        .createQueryBuilder('w')
+        .select('w.worker_id', 'workerId')
+        .addSelect('w.role', 'role')
+        .addSelect('w.status', 'status')
+        .addSelect('COUNT(*)', 'count')
+        .where('w.company_id = :companyId', { companyId })
+        .andWhere('w.completed_at BETWEEN :from AND :to', between)
+        .groupBy('w.worker_id')
+        .addGroupBy('w.role')
+        .addGroupBy('w.status')
+        .getRawMany<{
+          workerId: string;
+          role: string;
+          status: string;
+          count: string;
+        }>(),
+      // Hajm — birlik bo'yicha alohida (m² va kg aralashtirilmaydi).
+      this.workLogRepo
+        .createQueryBuilder('w')
+        .innerJoin(OrderItem, 'i', 'i.id = w.order_item_id')
+        .innerJoin('i.service', 's')
+        .select('w.worker_id', 'workerId')
+        .addSelect('w.role', 'role')
+        .addSelect('s.unit_type', 'unitType')
+        .addSelect(
+          `COALESCE(SUM(
+            CASE
+              WHEN s.unit_type IN ('sq_meter','kg') THEN COALESCE(i.area,0)
+              ELSE i.quantity
+            END * COALESCE(w.share,1)
+          ), 0)`,
+          'measure',
+        )
+        .where('w.company_id = :companyId', { companyId })
+        .andWhere('w.status = :st', { st: WorkLogStatus.COUNTED })
+        .andWhere('w.completed_at BETWEEN :from AND :to', between)
+        .groupBy('w.worker_id')
+        .addGroupBy('w.role')
+        .addGroupBy('s.unit_type')
+        .getRawMany<{
+          workerId: string;
+          role: string;
+          unitType: string;
+          measure: string;
+        }>(),
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select('o.driver_id', 'workerId')
+        .addSelect('COUNT(*)', 'count')
+        .addSelect(
+          'COUNT(*) FILTER (WHERE o.pickup_scheduled_at IS NOT NULL)',
+          'scheduled',
+        )
+        .addSelect(
+          `COUNT(*) FILTER (WHERE o.pickup_scheduled_at IS NOT NULL AND o.picked_up_at <= o.pickup_scheduled_at)`,
+          'onTime',
+        )
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.driver_id IS NOT NULL')
+        .andWhere('o.picked_up_at BETWEEN :from AND :to', between)
+        .groupBy('o.driver_id')
+        .getRawMany<{
+          workerId: string;
+          count: string;
+          scheduled: string;
+          onTime: string;
+        }>(),
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select('o.delivery_driver_id', 'workerId')
+        .addSelect('COUNT(*)', 'count')
+        .addSelect(
+          'COALESCE(SUM(CAST(o.total_amount AS DECIMAL)), 0)',
+          'revenue',
+        )
+        .addSelect(
+          'COUNT(*) FILTER (WHERE o.delivery_scheduled_at IS NOT NULL)',
+          'scheduled',
+        )
+        .addSelect(
+          `COUNT(*) FILTER (WHERE o.delivery_scheduled_at IS NOT NULL AND o.delivered_at <= o.delivery_scheduled_at)`,
+          'onTime',
+        )
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.delivery_driver_id IS NOT NULL')
+        .andWhere('o.delivered_at BETWEEN :from AND :to', between)
+        .groupBy('o.delivery_driver_id')
+        .getRawMany<{
+          workerId: string;
+          count: string;
+          revenue: string;
+          scheduled: string;
+          onTime: string;
+        }>(),
+      this.paymentRepo
+        .createQueryBuilder('p')
+        .select('p.collected_by_id', 'workerId')
+        .addSelect('COUNT(*)', 'count')
+        .addSelect('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'amount')
+        .where('p.company_id = :companyId', { companyId })
+        .andWhere('p.collected_by_id IS NOT NULL')
+        .andWhere('p.status = :paymentStatus', {
+          paymentStatus: PaymentStatus.COMPLETED,
+        })
+        .andWhere(`${PAYMENT_AT} BETWEEN :from AND :to`, between)
+        .groupBy('p.collected_by_id')
+        .getRawMany<{ workerId: string; count: string; amount: string }>(),
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select('o.operator_id', 'workerId')
+        .addSelect('COUNT(*)', 'created')
+        .addSelect(
+          "COUNT(*) FILTER (WHERE o.status = 'cancelled')",
+          'cancelled',
+        )
+        .addSelect(
+          "COALESCE(SUM(CAST(o.total_amount AS DECIMAL)) FILTER (WHERE o.status != 'cancelled'), 0)",
+          'revenue',
+        )
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.operator_id IS NOT NULL')
+        .andWhere('o.created_at BETWEEN :from AND :to', between)
+        .groupBy('o.operator_id')
+        .getRawMany<{
+          workerId: string;
+          created: string;
+          cancelled: string;
+          revenue: string;
+        }>(),
+      this.paymentRepo
+        .createQueryBuilder('p')
+        .select('p.recorded_by_id', 'workerId')
+        .addSelect('COUNT(*)', 'count')
+        .addSelect('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'amount')
+        .where('p.company_id = :companyId', { companyId })
+        .andWhere('p.recorded_by_id IS NOT NULL')
+        .andWhere('p.status = :paymentStatus', {
+          paymentStatus: PaymentStatus.COMPLETED,
+        })
+        .andWhere(`${PAYMENT_AT} BETWEEN :from AND :to`, between)
+        .groupBy('p.recorded_by_id')
+        .getRawMany<{ workerId: string; count: string; amount: string }>(),
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select('o.stored_by_id', 'workerId')
+        .addSelect('COUNT(*)', 'count')
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.stored_by_id IS NOT NULL')
+        .andWhere('o.stored_at BETWEEN :from AND :to', between)
+        .groupBy('o.stored_by_id')
+        .getRawMany<{ workerId: string; count: string }>(),
+    ]);
+
+    const rewashMap = new Map<string, { counted: number; returned: number }>();
+    for (const r of countRows) {
+      const key = `${r.workerId}:${r.role}`;
+      const agg = rewashMap.get(key) ?? { counted: 0, returned: 0 };
+      if ((r.status as WorkLogStatus) === WorkLogStatus.COUNTED)
+        agg.counted += Number(r.count);
+      if ((r.status as WorkLogStatus) === WorkLogStatus.RETURNED)
+        agg.returned += Number(r.count);
+      rewashMap.set(key, agg);
+    }
+
+    const measureMap = new Map<string, { sqm: number; kg: number }>();
+    for (const r of measureRows) {
+      const key = `${r.workerId}:${r.role}`;
+      const agg = measureMap.get(key) ?? { sqm: 0, kg: 0 };
+      const m = Number(r.measure);
+      if (r.unitType === 'sq_meter') agg.sqm += m;
+      else if (r.unitType === 'kg') agg.kg += m;
+      measureMap.set(key, agg);
+    }
+
+    const pickupMap = new Map(
+      pickupRows.map((r) => [
+        r.workerId,
+        {
+          count: Number(r.count),
+          scheduled: Number(r.scheduled),
+          onTime: Number(r.onTime),
+        },
+      ]),
+    );
+    const deliveryMap = new Map(
+      deliveryRows.map((r) => [
+        r.workerId,
+        {
+          count: Number(r.count),
+          revenue: Number(r.revenue),
+          scheduled: Number(r.scheduled),
+          onTime: Number(r.onTime),
+        },
+      ]),
+    );
+    const cashMap = new Map(
+      cashRows.map((r) => [
+        r.workerId,
+        { count: Number(r.count), amount: Number(r.amount) },
+      ]),
+    );
+    const operatorMap = new Map(
+      operatorRows.map((r) => [
+        r.workerId,
+        {
+          created: Number(r.created),
+          cancelled: Number(r.cancelled),
+          revenue: Number(r.revenue),
+        },
+      ]),
+    );
+    const cashierMap = new Map(
+      cashierRows.map((r) => [
+        r.workerId,
+        { count: Number(r.count), amount: Number(r.amount) },
+      ]),
+    );
+    const storedMap = new Map(
+      storedRows.map((r) => [r.workerId, Number(r.count)]),
+    );
+
+    // Barcha faol xodimlar — faqat ish haqi > 0 bo‘lganlar emas (solishtirish uchun).
+    const staffRoles = [
+      UserRole.WASHER,
+      UserRole.PACKAGER,
+      UserRole.DRIVER,
+      UserRole.OPERATOR,
+      UserRole.CASHIER,
+      UserRole.COMPANY_ADMIN,
+    ];
+    const staff = await this.userRepo.find({
+      where: { companyId, isActive: true, role: In(staffRoles) },
+      select: ['id', 'fullName', 'role'],
+      order: { fullName: 'ASC' },
+    });
+
+    const valuationMap = new Map(valuation.map((v) => [v.workerId, v]));
+
+    const rows = staff.map((u) => {
+      const v = valuationMap.get(u.id);
+      const rw = rewashMap.get(`${u.id}:${u.role}`) ?? {
+        counted: 0,
+        returned: 0,
+      };
+      const denom = rw.counted + rw.returned;
+      const pickup = pickupMap.get(u.id);
+      const delivery = deliveryMap.get(u.id);
+      const cash = cashMap.get(u.id);
+      const op = operatorMap.get(u.id);
+      const cashReg = cashierMap.get(u.id);
+      const pickupCount = pickup?.count ?? v?.pickupCount ?? 0;
+      const deliveryCount = delivery?.count ?? v?.deliveryCount ?? 0;
+      const deliveryScheduled = delivery?.scheduled ?? 0;
+      const deliveryOnTime = delivery?.onTime ?? 0;
+      const pickupScheduled = pickup?.scheduled ?? 0;
+      const pickupOnTime = pickup?.onTime ?? 0;
+      const measure = measureMap.get(`${u.id}:${u.role}`) ?? { sqm: 0, kg: 0 };
+      return {
+        workerId: u.id,
+        workerName: u.fullName,
+        role: u.role,
+        workCount: (v?.workCount ?? 0).toFixed(2),
+        totalMeasure: (v?.totalMeasure ?? 0).toFixed(2),
+        measureSqm: measure.sqm.toFixed(2),
+        measureKg: measure.kg.toFixed(2),
+        baseAmount: (v?.baseAmount ?? 0).toFixed(2),
+        variableAmount: (v?.variableAmount ?? 0).toFixed(2),
+        earned: (v?.earned ?? 0).toFixed(2),
+        rewashRate:
+          denom > 0 ? ((rw.returned / denom) * 100).toFixed(1) : '0.0',
+        itemsCounted: rw.counted,
+        itemsReturned: rw.returned,
+        pickupCount,
+        deliveryCount,
+        deliveryScheduled,
+        deliveryOnTime,
+        orderCount: op?.created ?? v?.orderCount ?? 0,
+        ordersCancelled: op?.cancelled ?? 0,
+        revenueGenerated: (op?.revenue ?? 0).toFixed(2),
+        revenueDelivered: (delivery?.revenue ?? 0).toFixed(2),
+        onTimeRate:
+          deliveryScheduled > 0
+            ? ((deliveryOnTime / deliveryScheduled) * 100).toFixed(1)
+            : null,
+        pickupOnTimeRate:
+          pickupScheduled > 0
+            ? ((pickupOnTime / pickupScheduled) * 100).toFixed(1)
+            : null,
+        cashCollected: (cash?.amount ?? 0).toFixed(2),
+        paymentsRecorded: cashReg?.count ?? 0,
+        paymentsAmount: (cashReg?.amount ?? 0).toFixed(2),
+        ordersStored: storedMap.get(u.id) ?? 0,
+      };
+    });
+
+    // Faol ishi yoki haqi borlar oldinda.
+    rows.sort((a, b) => {
+      const ea = Number(a.earned);
+      const eb = Number(b.earned);
+      if (eb !== ea) return eb - ea;
+      return a.workerName.localeCompare(b.workerName, 'uz');
+    });
+
+    const roleSummaries = this.buildRoleSummaries(rows);
+
+    const activeWorkerIds = new Set(
+      rows
+        .filter(
+          (r) =>
+            Number(r.earned) > 0 ||
+            Number(r.workCount) > 0 ||
+            r.pickupCount > 0 ||
+            r.deliveryCount > 0 ||
+            r.orderCount > 0 ||
+            r.paymentsRecorded > 0 ||
+            r.ordersStored > 0 ||
+            Number(r.cashCollected) > 0,
+        )
+        .map((r) => r.workerId),
+    );
+
+    return {
+      from: range.from,
+      to: range.to,
+      totalPay: valuation.reduce((s, v) => s + v.earned, 0).toFixed(2),
+      workerCount:
+        activeWorkerIds.size || new Set(valuation.map((v) => v.workerId)).size,
+      rows,
+      roleSummaries,
+    };
+  }
+
+  /** Rol bo'yicha jami KPI — biznes egasi uchun qisqa ko'rinish. */
+  private buildRoleSummaries(
+    rows: Array<{
+      role: string;
+      earned: string;
+      workCount: string;
+      measureSqm: string;
+      measureKg: string;
+      itemsCounted: number;
+      itemsReturned: number;
+      pickupCount: number;
+      deliveryCount: number;
+      deliveryScheduled: number;
+      deliveryOnTime: number;
+      orderCount: number;
+      ordersCancelled: number;
+      revenueGenerated: string;
+      revenueDelivered: string;
+      cashCollected: string;
+      paymentsRecorded: number;
+      paymentsAmount: string;
+      ordersStored: number;
+    }>,
+  ) {
+    const byRole = <T>(role: string, fn: (rs: typeof rows) => T): T =>
+      fn(rows.filter((r) => r.role === role));
+
+    const avgRewash = (rs: typeof rows) => {
+      const counted = rs.reduce((s, r) => s + r.itemsCounted, 0);
+      const returned = rs.reduce((s, r) => s + r.itemsReturned, 0);
+      const denom = counted + returned;
+      return denom > 0 ? ((returned / denom) * 100).toFixed(1) : '0.0';
+    };
+
+    const sumPay = (rs: typeof rows) =>
+      rs.reduce((s, r) => s + Number(r.earned), 0).toFixed(2);
+
+    const sumMeasure = (rs: typeof rows) => ({
+      measureSqm: rs.reduce((s, r) => s + Number(r.measureSqm), 0).toFixed(2),
+      measureKg: rs.reduce((s, r) => s + Number(r.measureKg), 0).toFixed(2),
+    });
+
+    return {
+      washer: byRole('washer', (rs) => ({
+        workerCount: rs.length,
+        totalPay: sumPay(rs),
+        /** Ulush yig‘indisi ≈ jami yakunlangan buyum (birgalikda 0.5+0.5=1). */
+        workShare: rs.reduce((s, r) => s + Number(r.workCount), 0).toFixed(2),
+        /** Har bir xodim ishtirok etgan buyumlar (butun son; birgalikda ham 1). */
+        itemsParticipated: rs.reduce((s, r) => s + r.itemsCounted, 0),
+        ...sumMeasure(rs),
+        avgRewashRate: avgRewash(rs),
+      })),
+      packager: byRole('packager', (rs) => ({
+        workerCount: rs.length,
+        totalPay: sumPay(rs),
+        workShare: rs.reduce((s, r) => s + Number(r.workCount), 0).toFixed(2),
+        itemsParticipated: rs.reduce((s, r) => s + r.itemsCounted, 0),
+        ...sumMeasure(rs),
+        avgRewashRate: avgRewash(rs),
+        ordersStored: rs.reduce((s, r) => s + r.ordersStored, 0),
+      })),
+      driver: byRole('driver', (rs) => {
+        const scheduled = rs.reduce((s, r) => s + r.deliveryScheduled, 0);
+        const onTime = rs.reduce((s, r) => s + r.deliveryOnTime, 0);
+        return {
+          workerCount: rs.length,
+          totalPay: sumPay(rs),
+          pickups: rs.reduce((s, r) => s + r.pickupCount, 0),
+          deliveries: rs.reduce((s, r) => s + r.deliveryCount, 0),
+          onTimeRate:
+            scheduled > 0 ? ((onTime / scheduled) * 100).toFixed(1) : null,
+          cashCollected: rs
+            .reduce((s, r) => s + Number(r.cashCollected), 0)
+            .toFixed(2),
+          revenueDelivered: rs
+            .reduce((s, r) => s + Number(r.revenueDelivered), 0)
+            .toFixed(2),
+        };
+      }),
+      operator: byRole('operator', (rs) => {
+        const created = rs.reduce((s, r) => s + r.orderCount, 0);
+        const cancelled = rs.reduce((s, r) => s + r.ordersCancelled, 0);
+        return {
+          workerCount: rs.length,
+          totalPay: sumPay(rs),
+          ordersCreated: created,
+          ordersCancelled: cancelled,
+          cancelRate:
+            created > 0 ? ((cancelled / created) * 100).toFixed(1) : '0.0',
+          revenue: rs
+            .reduce((s, r) => s + Number(r.revenueGenerated), 0)
+            .toFixed(2),
+        };
+      }),
+      cashier: byRole('cashier', (rs) => ({
+        workerCount: rs.length,
+        totalPay: sumPay(rs),
+        paymentsRecorded: rs.reduce((s, r) => s + r.paymentsRecorded, 0),
+        amount: rs.reduce((s, r) => s + Number(r.paymentsAmount), 0).toFixed(2),
+      })),
+    };
+  }
+
+  /** Bitta xodim tafsiloti: ish, hajm, rewash, haq, faol kunlar. */
+  /**
+   * Oldingi teng uzunlikdagi davr ko'rsatkichlari — o'sish/kamayish foizi uchun.
+   * Faqat taqqoslashga kerak bo'lgan yig'ma raqamlar olinadi (kesimlar emas).
+   */
+  private async workforcePrevSnapshot(
+    workerId: string,
+    companyId: string,
+    prev: DateRange,
+  ) {
+    const [valuation, countRows, activeDaysRow] = await Promise.all([
+      this.payrollService
+        .getWorkforceValuation(prev.from.toISOString(), prev.to.toISOString())
+        .then((rows) => rows.filter((v) => v.workerId === workerId)),
+      this.workLogRepo
+        .createQueryBuilder('w')
+        .select('w.status', 'status')
+        .addSelect('COUNT(*)', 'count')
+        .where('w.company_id = :companyId', { companyId })
+        .andWhere('w.worker_id = :workerId', { workerId })
+        .andWhere('w.completed_at BETWEEN :from AND :to', {
+          from: prev.from,
+          to: prev.to,
+        })
+        .groupBy('w.status')
+        .getRawMany<{ status: string; count: string }>(),
+      this.workLogRepo
+        .createQueryBuilder('w')
+        .select(
+          `COUNT(DISTINCT ${BUSINESS_DAY.replace('%COL%', 'w.completed_at')})`,
+          'days',
+        )
+        .where('w.company_id = :companyId', { companyId })
+        .andWhere('w.worker_id = :workerId', { workerId })
+        .andWhere('w.status = :st', { st: WorkLogStatus.COUNTED })
+        .andWhere('w.completed_at BETWEEN :from AND :to', {
+          from: prev.from,
+          to: prev.to,
+        })
+        .getRawOne<{ days: string }>(),
+    ]);
+
+    let counted = 0;
+    let returned = 0;
+    for (const r of countRows) {
+      if ((r.status as WorkLogStatus) === WorkLogStatus.COUNTED)
+        counted = Number(r.count);
+      if ((r.status as WorkLogStatus) === WorkLogStatus.RETURNED)
+        returned = Number(r.count);
+    }
+    const denom = counted + returned;
+    const workCount = valuation.reduce((s, v) => s + v.workCount, 0);
+    const activeDays = Number(activeDaysRow?.days ?? 0);
+
+    return {
+      earned: valuation.reduce((s, v) => s + v.earned, 0),
+      workCount,
+      totalMeasure: valuation.reduce((s, v) => s + v.totalMeasure, 0),
+      pickupCount: valuation.reduce((s, v) => s + v.pickupCount, 0),
+      deliveryCount: valuation.reduce((s, v) => s + v.deliveryCount, 0),
+      activeDays,
+      avgPerDay: activeDays > 0 ? workCount / activeDays : 0,
+      rewashRate: denom > 0 ? (returned / denom) * 100 : 0,
+    };
+  }
+
+  /**
+   * Kun yoki xizmat qatoriga bosganda — buyurtma/hajm/haq tafsiloti (modal).
+   */
+  async getWorkforceWorkLines(
+    workerId: string,
+    query: {
+      period?: DateRangePeriod;
+      dateFrom?: string;
+      dateTo?: string;
+      day?: string;
+      serviceId?: string;
+      orderId?: string;
+      rewash?: boolean;
+    },
+  ) {
+    const { range } = this.resolveAnalyticsRange(
+      query,
+      DateRangePeriod.THIS_MONTH,
+    );
+    return this.payrollService.getWorkerWorkLines(
+      workerId,
+      range.from.toISOString(),
+      range.to.toISOString(),
+      {
+        day: query.day,
+        serviceId: query.serviceId,
+        orderId: query.orderId,
+        rewash: query.rewash,
+      },
+    );
+  }
+
+  async getWorkforceDetail(workerId: string, query: DateRangeQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { range, prev } = this.resolveAnalyticsRange(
+      query,
+      DateRangePeriod.THIS_MONTH,
+    );
+
+    const valuation = (
+      await this.payrollService.getWorkforceValuation(
+        range.from.toISOString(),
+        range.to.toISOString(),
+      )
+    ).filter((v) => v.workerId === workerId);
+
+    const [countRows, activeDaysRow, trendRows, measureByServiceRows, reasonRows, serviceBreakdown, dailyVariableRows] =
+      await Promise.all([
+        this.workLogRepo
+          .createQueryBuilder('w')
+          .select('w.status', 'status')
+          .addSelect('COUNT(*)', 'count')
+          .where('w.company_id = :companyId', { companyId })
+          .andWhere('w.worker_id = :workerId', { workerId })
+          .andWhere('w.completed_at BETWEEN :from AND :to', {
+            from: range.from,
+            to: range.to,
+          })
+          .groupBy('w.status')
+          .getRawMany<{ status: string; count: string }>(),
+        this.workLogRepo
+          .createQueryBuilder('w')
+          .select(
+            `COUNT(DISTINCT ${BUSINESS_DAY.replace('%COL%', 'w.completed_at')})`,
+            'days',
+          )
+          .where('w.company_id = :companyId', { companyId })
+          .andWhere('w.worker_id = :workerId', { workerId })
+          .andWhere('w.status = :st', { st: WorkLogStatus.COUNTED })
+          .andWhere('w.completed_at BETWEEN :from AND :to', {
+            from: range.from,
+            to: range.to,
+          })
+          .getRawOne<{ days: string }>(),
+        // Kunlik unumdorlik: dona + m² + kg.
+        this.workLogRepo
+          .createQueryBuilder('w')
+          .leftJoin(OrderItem, 'i', 'i.id = w.order_item_id')
+          .leftJoin('i.service', 's')
+          .select(BUSINESS_DAY.replace('%COL%', 'w.completed_at'), 'day')
+          .addSelect('COUNT(*)', 'count')
+          .addSelect(
+            `COALESCE(SUM(COALESCE(i.area,0) * COALESCE(w.share,1)) FILTER (
+              WHERE s.unit_type = 'sq_meter'
+            ), 0)`,
+            'measureSqm',
+          )
+          .addSelect(
+            `COALESCE(SUM(COALESCE(i.area,0) * COALESCE(w.share,1)) FILTER (
+              WHERE s.unit_type = 'kg'
+            ), 0)`,
+            'measureKg',
+          )
+          .addSelect(
+            `COALESCE(SUM(
+              GREATEST(COALESCE(i.quantity, 1), 1) * COALESCE(w.share, 1)
+            ) FILTER (
+              WHERE s.unit_type = 'piece'
+            ), 0)`,
+            'measurePiece',
+          )
+          .where('w.company_id = :companyId', { companyId })
+          .andWhere('w.worker_id = :workerId', { workerId })
+          .andWhere('w.status = :st', { st: WorkLogStatus.COUNTED })
+          .andWhere('w.completed_at BETWEEN :from AND :to', {
+            from: range.from,
+            to: range.to,
+          })
+          .groupBy('day')
+          .getRawMany<{
+            day: string;
+            count: string;
+            measureSqm: string;
+            measureKg: string;
+            measurePiece: string;
+          }>(),
+        // Kunlik hajm — xizmat × birlik (m² / kg / dona multi-line).
+        this.workLogRepo
+          .createQueryBuilder('w')
+          .innerJoin(OrderItem, 'i', 'i.id = w.order_item_id')
+          .innerJoin('i.service', 's')
+          .select(BUSINESS_DAY.replace('%COL%', 'w.completed_at'), 'day')
+          .addSelect('s.id', 'serviceId')
+          .addSelect('s.name', 'serviceName')
+          .addSelect('s.unit_type', 'unitType')
+          .addSelect(
+            `COALESCE(SUM(
+              CASE
+                WHEN s.unit_type = 'piece'
+                  THEN GREATEST(COALESCE(i.quantity, 1), 1) * COALESCE(w.share, 1)
+                ELSE COALESCE(i.area, 0) * COALESCE(w.share, 1)
+              END
+            ), 0)`,
+            'measure',
+          )
+          .where('w.company_id = :companyId', { companyId })
+          .andWhere('w.worker_id = :workerId', { workerId })
+          .andWhere('w.status = :st', { st: WorkLogStatus.COUNTED })
+          .andWhere('w.completed_at BETWEEN :from AND :to', {
+            from: range.from,
+            to: range.to,
+          })
+          .andWhere('s.unit_type IN (:...units)', {
+            units: [
+              ServiceUnitType.SQ_METER,
+              ServiceUnitType.KG,
+              ServiceUnitType.PIECE,
+            ],
+          })
+          .groupBy('day')
+          .addGroupBy('s.id')
+          .addGroupBy('s.name')
+          .addGroupBy('s.unit_type')
+          .getRawMany<{
+            day: string;
+            serviceId: string;
+            serviceName: string;
+            unitType: string;
+            measure: string;
+          }>(),
+        // Rewash sabablari (asosiy kategoriya, RETURNED yozuvlar).
+        this.workLogRepo
+          .createQueryBuilder('w')
+          .select(
+            'COALESCE(NULLIF(w.rewash_category, :empty), :none)',
+            'reason',
+          )
+          .addSelect('COUNT(*)', 'count')
+          .where('w.company_id = :companyId', { companyId })
+          .andWhere('w.worker_id = :workerId', { workerId })
+          .andWhere('w.status = :st', { st: WorkLogStatus.RETURNED })
+          .andWhere('w.completed_at BETWEEN :from AND :to', {
+            from: range.from,
+            to: range.to,
+          })
+          .setParameter('empty', '')
+          .setParameter('none', '—')
+          .groupBy('w.rewash_category')
+          .orderBy('count', 'DESC')
+          .limit(8)
+          .getRawMany<{ reason: string; count: string }>(),
+        // Xizmat kesimi (haq bilan — PayrollService'dan).
+        this.payrollService.getWorkerServiceBreakdown(
+          workerId,
+          range.from.toISOString(),
+          range.to.toISOString(),
+        ),
+        this.payrollService.getWorkerDailyVariable(
+          workerId,
+          range.from.toISOString(),
+          range.to.toISOString(),
+        ),
+      ]);
+
+    let counted = 0;
+    let returned = 0;
+    for (const r of countRows) {
+      if ((r.status as WorkLogStatus) === WorkLogStatus.COUNTED)
+        counted = Number(r.count);
+      if ((r.status as WorkLogStatus) === WorkLogStatus.RETURNED)
+        returned = Number(r.count);
+    }
+    const denom = counted + returned;
+    const activeDays = Number(activeDaysRow?.days ?? 0);
+    const totalWork = valuation.reduce((s, v) => s + v.workCount, 0);
+
+    const rawNum = (row: Record<string, unknown>, ...keys: string[]) => {
+      for (const k of keys) {
+        const v = row[k];
+        if (v !== undefined && v !== null && v !== '') return Number(v);
+      }
+      return 0;
+    };
+    const trendMap = new Map(
+      trendRows.map((r) => {
+        const row = r as Record<string, unknown>;
+        return [
+          String(r.day),
+          {
+            count: rawNum(row, 'count'),
+            measureSqm: rawNum(row, 'measureSqm', 'measuresqm'),
+            measureKg: rawNum(row, 'measureKg', 'measurekg'),
+            measurePiece: rawNum(row, 'measurePiece', 'measurepiece'),
+          },
+        ] as const;
+      }),
+    );
+    const earnedByDay = new Map(
+      dailyVariableRows.map((r) => [r.day, r.earned] as const),
+    );
+    const dailyTrend = this.enumerateBusinessDays(range).map((day) => {
+      const row = trendMap.get(day);
+      return {
+        day,
+        count: row?.count ?? 0,
+        measureSqm: Number((row?.measureSqm ?? 0).toFixed(2)),
+        measureKg: Number((row?.measureKg ?? 0).toFixed(2)),
+        measurePiece: Number((row?.measurePiece ?? 0).toFixed(2)),
+        earned: Number((earnedByDay.get(day) ?? 0).toFixed(2)),
+      };
+    });
+
+    const catalogServices = await this.serviceRepo.find({
+      where: { companyId, isActive: true },
+      select: ['id', 'name', 'unitType'],
+      order: { name: 'ASC' },
+    });
+
+    const normalizeUnit = (r: Record<string, unknown>) => ({
+      day: String(r.day ?? ''),
+      serviceId: String(r.serviceId ?? r.serviceid ?? ''),
+      serviceName: String(r.serviceName ?? r.servicename ?? ''),
+      unitType: String(r.unitType ?? r.unit_type ?? r.unittype ?? ''),
+      measure: String(r.measure ?? '0'),
+    });
+    const measureRows = measureByServiceRows.map((r) =>
+      normalizeUnit(r as Record<string, unknown>),
+    );
+
+    const dailyMeasureByService = {
+      sq_meter: this.buildDailyMeasureByService(
+        range,
+        measureRows.filter((r) => r.unitType === ServiceUnitType.SQ_METER),
+        catalogServices.filter((s) => s.unitType === ServiceUnitType.SQ_METER),
+      ),
+      kg: this.buildDailyMeasureByService(
+        range,
+        measureRows.filter((r) => r.unitType === ServiceUnitType.KG),
+        catalogServices.filter((s) => s.unitType === ServiceUnitType.KG),
+      ),
+      piece: this.buildDailyMeasureByService(
+        range,
+        measureRows.filter((r) => r.unitType === ServiceUnitType.PIECE),
+        catalogServices.filter((s) => s.unitType === ServiceUnitType.PIECE),
+      ),
+    };
+    /** Orqaga mos: eski frontend kaliti. */
+    const dailySqmByService = dailyMeasureByService.sq_meter;
+
+    const worker = await this.userRepo.findOne({
+      where: { id: workerId, companyId },
+      select: ['id', 'fullName', 'role', 'monthlySalary'],
+    });
+    const role = worker?.role ?? valuation[0]?.role ?? '';
+    const [scorecard, sourceOrders, payBreakdown, before] = await Promise.all([
+      this.roleScorecard(workerId, role, range),
+      this.payrollService.getWorkerOrderBreakdown(
+        workerId,
+        role,
+        range.from.toISOString(),
+        range.to.toISOString(),
+      ),
+      this.payrollService.getWorkerPayBreakdown(
+        workerId,
+        range.from.toISOString(),
+        range.to.toISOString(),
+      ),
+      this.workforcePrevSnapshot(workerId, companyId, prev),
+    ]);
+
+    const earned = valuation.reduce((s, v) => s + v.earned, 0);
+    const totalMeasure = valuation.reduce((s, v) => s + v.totalMeasure, 0);
+    const pickupCount = valuation.reduce((s, v) => s + v.pickupCount, 0);
+    const deliveryCount = valuation.reduce((s, v) => s + v.deliveryCount, 0);
+    const rewashRate = denom > 0 ? (returned / denom) * 100 : 0;
+    const avgPerDay = activeDays > 0 ? totalWork / activeDays : 0;
+
+    return {
+      from: range.from,
+      to: range.to,
+      workerId,
+      workerName: worker?.fullName ?? valuation[0]?.workerName ?? null,
+      role,
+      monthlySalary: Number(worker?.monthlySalary ?? 0).toFixed(2),
+      earned: earned.toFixed(2),
+      baseAmount: valuation.reduce((s, v) => s + v.baseAmount, 0).toFixed(2),
+      variableAmount: valuation
+        .reduce((s, v) => s + v.variableAmount, 0)
+        .toFixed(2),
+      bonusAmount: valuation.reduce((s, v) => s + v.bonusAmount, 0).toFixed(2),
+      penaltyAmount: valuation
+        .reduce((s, v) => s + v.penaltyAmount, 0)
+        .toFixed(2),
+      workCount: totalWork.toFixed(2),
+      totalMeasure: totalMeasure.toFixed(2),
+      rewashRate: rewashRate.toFixed(1),
+      returnedCount: returned,
+      pickupCount,
+      deliveryCount,
+      activeDays,
+      avgPerDay: avgPerDay.toFixed(1),
+      prevFrom: prev.from,
+      prevTo: prev.to,
+      earnedGrowth: this.growth(earned, before.earned),
+      workCountGrowth: this.growth(totalWork, before.workCount),
+      totalMeasureGrowth: this.growth(totalMeasure, before.totalMeasure),
+      activeDaysGrowth: this.growth(activeDays, before.activeDays),
+      avgPerDayGrowth: this.growth(avgPerDay, before.avgPerDay),
+      rewashRateGrowth: this.growth(rewashRate, before.rewashRate),
+      pickupCountGrowth: this.growth(pickupCount, before.pickupCount),
+      deliveryCountGrowth: this.growth(deliveryCount, before.deliveryCount),
+      serviceBreakdown,
+      dailyTrend,
+      dailyMeasureByService,
+      dailySqmByService,
+      rewashReasons: reasonRows.map((r) => ({
+        reason: r.reason,
+        count: Number(r.count),
+      })),
+      scorecard,
+      sourceOrders,
+      payBreakdown,
+    };
+  }
+
+  /**
+   * Kunlik hajm — xizmat kesimi (multi-line chart).
+   * Katalogdagi aktiv xizmatlar 0 bo‘lsa ham legendda chiqadi.
+   * 12 dan oshsa: eng ko‘p 11 + «other».
+   */
+  private buildDailyMeasureByService(
+    range: DateRange,
+    rows: {
+      day: string;
+      serviceId: string;
+      serviceName: string;
+      measure: string;
+    }[],
+    catalog: { id: string; name: string }[] = [],
+  ): {
+    series: { key: string; name: string }[];
+    points: { day: string; [key: string]: string | number }[];
+  } {
+    const totals = new Map<string, { name: string; total: number }>();
+
+    for (const s of catalog) {
+      totals.set(s.id, { name: s.name, total: 0 });
+    }
+    for (const r of rows) {
+      const m = Number(r.measure) || 0;
+      const prev = totals.get(r.serviceId);
+      if (prev) {
+        prev.total += m;
+        if (!prev.name && r.serviceName) prev.name = r.serviceName;
+      } else {
+        totals.set(r.serviceId, {
+          name: r.serviceName || '—',
+          total: m,
+        });
+      }
+    }
+
+    const ranked = [...totals.entries()]
+      .map(([id, v]) => ({ id, name: v.name, total: v.total }))
+      .sort((a, b) => {
+        if (b.total !== a.total) return b.total - a.total;
+        return a.name.localeCompare(b.name, 'uz');
+      });
+
+    const MAX = 12;
+    const top =
+      ranked.length > MAX ? ranked.slice(0, MAX - 1) : ranked;
+    const rest = ranked.length > MAX ? ranked.slice(MAX - 1) : [];
+    const topIds = new Set(top.map((s) => s.id));
+    const otherKey = '_other';
+
+    const series: { key: string; name: string }[] = top.map((s) => ({
+      key: s.id,
+      name: s.name,
+    }));
+    if (rest.length) {
+      series.push({ key: otherKey, name: 'other' });
+    }
+
+    type DayVals = Record<string, number>;
+    const byDay = new Map<string, DayVals>();
+    for (const r of rows) {
+      const m = Number(r.measure) || 0;
+      if (m <= 0) continue;
+      const key = topIds.has(r.serviceId)
+        ? r.serviceId
+        : rest.length
+          ? otherKey
+          : null;
+      if (!key) continue;
+      let dayMap = byDay.get(r.day);
+      if (!dayMap) {
+        dayMap = {};
+        byDay.set(r.day, dayMap);
+      }
+      dayMap[key] = (dayMap[key] ?? 0) + m;
+    }
+
+    const points = this.enumerateBusinessDays(range).map((day) => {
+      const vals = byDay.get(day) ?? {};
+      const point: { day: string; [key: string]: string | number } = { day };
+      for (const s of series) {
+        // 0 ham aniq yoziladi — legend va chiziq ko‘rinsin.
+        point[s.key] = Number((vals[s.key] ?? 0).toFixed(2));
+      }
+      return point;
+    });
+
+    return { series, points };
+  }
+
+  /** Rolga xos KPI. Frontend rol bo'yicha ko'rsatadi. */
+  private async roleScorecard(
+    workerId: string,
+    role: string,
+    range: DateRange,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const between = { from: range.from, to: range.to };
+
+    if (role === 'washer' || role === 'packager') {
+      const [workRow, daysRow, storedRow, returnsRow, topRewashRow, topWorkRow] =
+        await Promise.all([
+        this.workLogRepo
+          .createQueryBuilder('w')
+          .leftJoin(OrderItem, 'i', 'i.id = w.order_item_id')
+          .leftJoin('i.service', 's')
+          .select(
+            `COUNT(*) FILTER (WHERE w.status = '${WorkLogStatus.COUNTED}')`,
+            'counted',
+          )
+          .addSelect(
+            `COUNT(*) FILTER (WHERE w.status = '${WorkLogStatus.RETURNED}')`,
+            'returned',
+          )
+          .addSelect(
+            `COALESCE(SUM(COALESCE(w.share,1)) FILTER (
+              WHERE w.status = '${WorkLogStatus.COUNTED}'
+            ), 0)`,
+            'workShare',
+          )
+          .addSelect(
+            `COALESCE(AVG(COALESCE(w.share,1)) FILTER (
+              WHERE w.status = '${WorkLogStatus.COUNTED}'
+            ), 0)`,
+            'avgShare',
+          )
+          .addSelect(
+            `COUNT(*) FILTER (
+              WHERE w.status = '${WorkLogStatus.COUNTED}'
+                AND COALESCE(w.share, 1) < 0.999
+            )`,
+            'teamCount',
+          )
+          .addSelect(
+            `COALESCE(SUM(COALESCE(i.area,0) * COALESCE(w.share,1)) FILTER (
+              WHERE w.status = '${WorkLogStatus.COUNTED}' AND s.unit_type = 'sq_meter'
+            ), 0)`,
+            'measureSqm',
+          )
+          .addSelect(
+            `COALESCE(SUM(COALESCE(i.area,0) * COALESCE(w.share,1)) FILTER (
+              WHERE w.status = '${WorkLogStatus.COUNTED}' AND s.unit_type = 'kg'
+            ), 0)`,
+            'measureKg',
+          )
+          .addSelect(
+            `COALESCE(SUM(
+              GREATEST(COALESCE(i.quantity, 1), 1) * COALESCE(w.share, 1)
+            ) FILTER (
+              WHERE w.status = '${WorkLogStatus.COUNTED}' AND s.unit_type = 'piece'
+            ), 0)`,
+            'measurePiece',
+          )
+          .where('w.company_id = :companyId', { companyId })
+          .andWhere('w.worker_id = :workerId', { workerId })
+          .andWhere('w.role = :role', { role })
+          .andWhere('w.completed_at BETWEEN :from AND :to', between)
+          .getRawOne<{
+            counted: string;
+            returned: string;
+            workShare: string;
+            avgShare: string;
+            teamCount: string;
+            measureSqm: string;
+            measureKg: string;
+            measurePiece: string;
+          }>(),
+        this.workLogRepo
+          .createQueryBuilder('w')
+          .select(
+            `COUNT(DISTINCT ${BUSINESS_DAY.replace('%COL%', 'w.completed_at')})`,
+            'days',
+          )
+          .where('w.company_id = :companyId', { companyId })
+          .andWhere('w.worker_id = :workerId', { workerId })
+          .andWhere('w.role = :role', { role })
+          .andWhere('w.status = :st', { st: WorkLogStatus.COUNTED })
+          .andWhere('w.completed_at BETWEEN :from AND :to', between)
+          .getRawOne<{ days: string }>(),
+        role === 'packager'
+          ? this.orderRepo
+              .createQueryBuilder('o')
+              .select('COUNT(*)', 'count')
+              .where('o.company_id = :companyId', { companyId })
+              .andWhere('o.stored_by_id = :workerId', { workerId })
+              .andWhere('o.stored_at BETWEEN :from AND :to', between)
+              .getRawOne<{ count: string }>()
+          : Promise.resolve(null),
+        role === 'packager'
+          ? this.workLogRepo
+              .createQueryBuilder('w')
+              .select('COUNT(*)', 'count')
+              .where('w.company_id = :companyId', { companyId })
+              .andWhere('w.returned_by_id = :workerId', { workerId })
+              .andWhere('w.status = :st', { st: WorkLogStatus.RETURNED })
+              .andWhere('w.returned_at BETWEEN :from AND :to', between)
+              .getRawOne<{ count: string }>()
+          : Promise.resolve(null),
+        this.workLogRepo
+          .createQueryBuilder('w')
+          .innerJoin(OrderItem, 'i', 'i.id = w.order_item_id')
+          .innerJoin('i.service', 's')
+          .select('s.id', 'serviceId')
+          .addSelect('s.name', 'serviceName')
+          .addSelect('COUNT(*)', 'count')
+          .where('w.company_id = :companyId', { companyId })
+          .andWhere('w.worker_id = :workerId', { workerId })
+          .andWhere('w.role = :role', { role })
+          .andWhere('w.status = :st', { st: WorkLogStatus.RETURNED })
+          .andWhere('w.completed_at BETWEEN :from AND :to', between)
+          .groupBy('s.id')
+          .addGroupBy('s.name')
+          .orderBy('count', 'DESC')
+          .limit(1)
+          .getRawOne<{
+            serviceId: string;
+            serviceName: string;
+            count: string;
+          }>(),
+        this.workLogRepo
+          .createQueryBuilder('w')
+          .innerJoin(OrderItem, 'i', 'i.id = w.order_item_id')
+          .innerJoin('i.service', 's')
+          .select('s.id', 'serviceId')
+          .addSelect('s.name', 'serviceName')
+          .addSelect('COUNT(*)', 'count')
+          .where('w.company_id = :companyId', { companyId })
+          .andWhere('w.worker_id = :workerId', { workerId })
+          .andWhere('w.role = :role', { role })
+          .andWhere('w.status = :st', { st: WorkLogStatus.COUNTED })
+          .andWhere('w.completed_at BETWEEN :from AND :to', between)
+          .groupBy('s.id')
+          .addGroupBy('s.name')
+          .orderBy('count', 'DESC')
+          .limit(1)
+          .getRawOne<{
+            serviceId: string;
+            serviceName: string;
+            count: string;
+          }>(),
+      ]);
+      const counted = Number(workRow?.counted ?? 0);
+      const returned = Number(workRow?.returned ?? 0);
+      const denom = counted + returned;
+      const activeDays = Number(daysRow?.days ?? 0);
+      const teamCount = Number(workRow?.teamCount ?? 0);
+      const measureSqm = Number(workRow?.measureSqm ?? 0);
+      const measureKg = Number(workRow?.measureKg ?? 0);
+      const measurePiece = Number(workRow?.measurePiece ?? 0);
+      const pickTopService = (
+        row: {
+          serviceId?: string;
+          serviceid?: string;
+          serviceName?: string;
+          servicename?: string;
+          count: string;
+        } | null | undefined,
+      ) =>
+        row && Number(row.count) > 0
+          ? {
+              serviceId: String(row.serviceId ?? row.serviceid ?? ''),
+              serviceName: String(
+                row.serviceName ?? row.servicename ?? '—',
+              ),
+              count: Number(row.count),
+            }
+          : null;
+      const topRewash = pickTopService(topRewashRow);
+      const topWork = pickTopService(topWorkRow);
+      const base = {
+        itemsCounted: counted,
+        itemsReturned: returned,
+        rewashRate: denom > 0 ? ((returned / denom) * 100).toFixed(1) : '0.0',
+        workShare: Number(workRow?.workShare ?? 0).toFixed(2),
+        avgShare: Number(workRow?.avgShare ?? 0).toFixed(2),
+        teamWorkPct:
+          counted > 0 ? ((teamCount / counted) * 100).toFixed(1) : '0.0',
+        measureSqm: measureSqm.toFixed(2),
+        measureKg: measureKg.toFixed(2),
+        measurePiece: measurePiece.toFixed(2),
+        avgSqmPerDay:
+          activeDays > 0 ? (measureSqm / activeDays).toFixed(1) : '0.0',
+        avgKgPerDay:
+          activeDays > 0 ? (measureKg / activeDays).toFixed(1) : '0.0',
+        avgPiecePerDay:
+          activeDays > 0 ? (measurePiece / activeDays).toFixed(1) : '0.0',
+        activeDays,
+        avgPerDay: activeDays > 0 ? (counted / activeDays).toFixed(1) : '0.0',
+        topRewashService: topRewash,
+        topWorkService: topWork,
+      };
+      if (role === 'packager') {
+        return {
+          kind: 'packager' as const,
+          ...base,
+          ordersStored: Number(storedRow?.count ?? 0),
+          returnsInitiated: Number(returnsRow?.count ?? 0),
+        };
+      }
+      return { kind: 'washer' as const, ...base };
+    }
+
+    if (role === 'operator') {
+      const [ordersRow, followUpRow, daysRow] = await Promise.all([
+        this.orderRepo
+          .createQueryBuilder('o')
+          .select('COUNT(*)', 'created')
+          .addSelect(
+            "COUNT(*) FILTER (WHERE o.status != 'cancelled')",
+            'active',
+          )
+          .addSelect(
+            "COUNT(*) FILTER (WHERE o.status = 'cancelled')",
+            'cancelled',
+          )
+          .addSelect(
+            "COALESCE(SUM(CAST(o.total_amount AS DECIMAL)) FILTER (WHERE o.status != 'cancelled'), 0)",
+            'revenue',
+          )
+          .where('o.company_id = :companyId', { companyId })
+          .andWhere('o.operator_id = :workerId', { workerId })
+          .andWhere('o.created_at BETWEEN :from AND :to', between)
+          .getRawOne<{
+            created: string;
+            active: string;
+            cancelled: string;
+            revenue: string;
+          }>(),
+        this.callLogRepo
+          .createQueryBuilder('l')
+          .select(
+            `COUNT(*) FILTER (WHERE l.type = '${CustomerCallLogType.ORDER_CREATED}')`,
+            'converted',
+          )
+          .addSelect(
+            `COUNT(*) FILTER (
+              WHERE l.type = '${CustomerCallLogType.ORDER_CREATED}'
+                 OR l.type IN (${SALES_FAILED_TYPES.map((t) => `'${t}'`).join(',')})
+            )`,
+            'total',
+          )
+          .where('l.company_id = :companyId', { companyId })
+          .andWhere('l.operator_id = :workerId', { workerId })
+          .andWhere('l.created_at BETWEEN :from AND :to', between)
+          .andWhere(
+            `l.type IN (${[...SALES_CONVERTED_TYPES, ...SALES_FAILED_TYPES].map((t) => `'${t}'`).join(',')})`,
+          )
+          .getRawOne<{ total: string; converted: string }>(),
+        this.orderRepo
+          .createQueryBuilder('o')
+          .select(
+            `COUNT(DISTINCT ${BUSINESS_DAY.replace('%COL%', 'o.created_at')})`,
+            'days',
+          )
+          .where('o.company_id = :companyId', { companyId })
+          .andWhere('o.operator_id = :workerId', { workerId })
+          .andWhere('o.created_at BETWEEN :from AND :to', between)
+          .getRawOne<{ days: string }>(),
+      ]);
+      const created = Number(ordersRow?.created ?? 0);
+      const active = Number(ordersRow?.active ?? 0);
+      const cancelled = Number(ordersRow?.cancelled ?? 0);
+      const revenue = Number(ordersRow?.revenue ?? 0);
+      const fuTotal = Number(followUpRow?.total ?? 0);
+      const converted = Number(followUpRow?.converted ?? 0);
+      const activeDays = Number(daysRow?.days ?? 0);
+      return {
+        kind: 'operator' as const,
+        ordersCreated: created,
+        ordersCancelled: cancelled,
+        cancelRate:
+          created > 0 ? ((cancelled / created) * 100).toFixed(1) : '0.0',
+        revenue: revenue.toFixed(2),
+        avgCheck: active > 0 ? (revenue / active).toFixed(2) : '0.00',
+        followUps: fuTotal,
+        conversions: converted,
+        conversionRate:
+          fuTotal > 0 ? ((converted / fuTotal) * 100).toFixed(1) : null,
+        activeDays,
+        avgPerDay: activeDays > 0 ? (created / activeDays).toFixed(1) : '0.0',
+      };
+    }
+
+    if (role === 'cashier') {
+      const [row, methodRows] = await Promise.all([
+        this.paymentRepo
+          .createQueryBuilder('p')
+          .select(
+            'COUNT(*) FILTER (WHERE p.recorded_by_id = :workerId)',
+            'recorded',
+          )
+          .addSelect(
+            'COALESCE(SUM(CAST(p.amount AS DECIMAL)) FILTER (WHERE p.recorded_by_id = :workerId), 0)',
+            'recordedAmount',
+          )
+          .addSelect(
+            'COUNT(*) FILTER (WHERE p.confirmed_by_id = :workerId)',
+            'confirmed',
+          )
+          .addSelect(
+            'COALESCE(SUM(CAST(p.amount AS DECIMAL)) FILTER (WHERE p.confirmed_by_id = :workerId), 0)',
+            'confirmedAmount',
+          )
+          .where('p.company_id = :companyId', { companyId })
+          .andWhere('p.status = :paymentStatus', {
+            paymentStatus: PaymentStatus.COMPLETED,
+          })
+          .andWhere(
+            '(p.recorded_by_id = :workerId OR p.confirmed_by_id = :workerId)',
+          )
+          .andWhere(`${PAYMENT_AT} BETWEEN :from AND :to`, between)
+          .setParameter('workerId', workerId)
+          .getRawOne<{
+            recorded: string;
+            recordedAmount: string;
+            confirmed: string;
+            confirmedAmount: string;
+          }>(),
+        this.paymentRepo
+          .createQueryBuilder('p')
+          .select('p.payment_method', 'method')
+          .addSelect('COUNT(*)', 'count')
+          .addSelect('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'amount')
+          .where('p.company_id = :companyId', { companyId })
+          .andWhere('p.status = :paymentStatus', {
+            paymentStatus: PaymentStatus.COMPLETED,
+          })
+          .andWhere('p.recorded_by_id = :workerId', { workerId })
+          .andWhere(`${PAYMENT_AT} BETWEEN :from AND :to`, between)
+          .groupBy('p.payment_method')
+          .getRawMany<{ method: string; count: string; amount: string }>(),
+      ]);
+      const byMethod = { cash: '0.00', click: '0.00', terminal: '0.00' };
+      for (const m of methodRows) {
+        if (m.method in byMethod) {
+          byMethod[m.method as keyof typeof byMethod] = Number(
+            m.amount,
+          ).toFixed(2);
+        }
+      }
+      return {
+        kind: 'cashier' as const,
+        paymentsRecorded: Number(row?.recorded ?? 0),
+        amount: Number(row?.recordedAmount ?? 0).toFixed(2),
+        confirmed: Number(row?.confirmed ?? 0),
+        confirmedAmount: Number(row?.confirmedAmount ?? 0).toFixed(2),
+        byMethod,
+      };
+    }
+
+    if (role === 'driver') {
+      const [pickupRow, deliveryRow, cashRow] = await Promise.all([
+        this.orderRepo
+          .createQueryBuilder('o')
+          .select('COUNT(*)', 'count')
+          .addSelect(
+            'COUNT(*) FILTER (WHERE o.pickup_scheduled_at IS NOT NULL)',
+            'scheduled',
+          )
+          .addSelect(
+            `COUNT(*) FILTER (WHERE o.pickup_scheduled_at IS NOT NULL AND o.picked_up_at <= o.pickup_scheduled_at)`,
+            'onTime',
+          )
+          .where('o.company_id = :companyId', { companyId })
+          .andWhere('o.driver_id = :workerId', { workerId })
+          .andWhere('o.picked_up_at BETWEEN :from AND :to', between)
+          .getRawOne<{ count: string; scheduled: string; onTime: string }>(),
+        this.orderRepo
+          .createQueryBuilder('o')
+          .select('COUNT(*)', 'count')
+          .addSelect(
+            'COUNT(*) FILTER (WHERE o.delivery_scheduled_at IS NOT NULL)',
+            'scheduled',
+          )
+          .addSelect(
+            `COUNT(*) FILTER (WHERE o.delivery_scheduled_at IS NOT NULL AND o.delivered_at <= o.delivery_scheduled_at)`,
+            'onTime',
+          )
+          .addSelect(
+            'COALESCE(SUM(CAST(o.total_amount AS DECIMAL)), 0)',
+            'revenue',
+          )
+          .where('o.company_id = :companyId', { companyId })
+          .andWhere('o.delivery_driver_id = :workerId', { workerId })
+          .andWhere('o.delivered_at BETWEEN :from AND :to', between)
+          .getRawOne<{
+            count: string;
+            scheduled: string;
+            onTime: string;
+            revenue: string;
+          }>(),
+        this.paymentRepo
+          .createQueryBuilder('p')
+          .select('COUNT(*)', 'count')
+          .addSelect('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'amount')
+          .where('p.company_id = :companyId', { companyId })
+          .andWhere('p.collected_by_id = :workerId', { workerId })
+          .andWhere('p.status = :paymentStatus', {
+            paymentStatus: PaymentStatus.COMPLETED,
+          })
+          .andWhere(`${PAYMENT_AT} BETWEEN :from AND :to`, between)
+          .getRawOne<{ count: string; amount: string }>(),
+      ]);
+      const pickups = Number(pickupRow?.count ?? 0);
+      const pickupScheduled = Number(pickupRow?.scheduled ?? 0);
+      const pickupOnTime = Number(pickupRow?.onTime ?? 0);
+      const deliveries = Number(deliveryRow?.count ?? 0);
+      const deliveryScheduled = Number(deliveryRow?.scheduled ?? 0);
+      const deliveryOnTime = Number(deliveryRow?.onTime ?? 0);
+      return {
+        kind: 'driver' as const,
+        pickups,
+        deliveries,
+        onTime: deliveryOnTime,
+        onTimeRate:
+          deliveryScheduled > 0
+            ? ((deliveryOnTime / deliveryScheduled) * 100).toFixed(1)
+            : null,
+        pickupOnTimeRate:
+          pickupScheduled > 0
+            ? ((pickupOnTime / pickupScheduled) * 100).toFixed(1)
+            : null,
+        revenueDelivered: Number(deliveryRow?.revenue ?? 0).toFixed(2),
+        cashCollected: Number(cashRow?.amount ?? 0).toFixed(2),
+        cashPayments: Number(cashRow?.count ?? 0),
+      };
+    }
+
+    return { kind: 'worker' as const };
+  }
+
+  /** Xizmatlar tahlili: hajm/sifat (yakunlangan) + to'lov daromadi (kassa bilan bir xil). */
+  async getServicesReport(query: DateRangeQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { range } = this.resolveAnalyticsRange(query, DateRangePeriod.LAST30);
+
+    const measureExpr =
+      "CASE WHEN s.unit_type IN ('sq_meter','kg') THEN COALESCE(i.area,0) ELSE i.quantity END";
+
+    const [accrualRows, rewashRows, paidRows] = await Promise.all([
+      this.itemRepo
+        .createQueryBuilder('i')
+        .innerJoin('i.service', 's')
+        .innerJoin('i.order', 'o')
+        .select('s.id', 'serviceId')
+        .addSelect('s.name', 'name')
+        .addSelect('s.unit_type', 'unitType')
+        .addSelect('COUNT(i.id)', 'itemCount')
+        .addSelect(`COALESCE(SUM(${measureExpr}), 0)`, 'volume')
+        .addSelect(
+          `COALESCE(SUM(${measureExpr} * COALESCE(i.unit_price,0)), 0)`,
+          'orderAmount',
+        )
+        .where('i.company_id = :companyId', { companyId })
+        .andWhere('o.completed_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .andWhere('o.status = :completed', {
+          completed: OrderLifecycleStatus.COMPLETED,
+        })
+        .groupBy('s.id')
+        .addGroupBy('s.name')
+        .addGroupBy('s.unit_type')
+        .getRawMany<{
+          serviceId: string;
+          name: string;
+          unitType: string;
+          itemCount: string;
+          volume: string;
+          orderAmount: string;
+        }>(),
+      this.workLogRepo
+        .createQueryBuilder('w')
+        .innerJoin(OrderItem, 'i', 'i.id = w.order_item_id')
+        .select('i.service_id', 'serviceId')
+        .addSelect('w.status', 'status')
+        .addSelect('COUNT(*)', 'count')
+        .where('w.company_id = :companyId', { companyId })
+        .andWhere('w.completed_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .groupBy('i.service_id')
+        .addGroupBy('w.status')
+        .getRawMany<{ serviceId: string; status: string; count: string }>(),
+      this.paymentRevenueByServiceRows(companyId, range),
+    ]);
+
+    const rewashByService = new Map<
+      string,
+      { counted: number; returned: number }
+    >();
+    for (const r of rewashRows) {
+      const agg = rewashByService.get(r.serviceId) ?? {
+        counted: 0,
+        returned: 0,
+      };
+      if ((r.status as WorkLogStatus) === WorkLogStatus.COUNTED)
+        agg.counted += Number(r.count);
+      if ((r.status as WorkLogStatus) === WorkLogStatus.RETURNED)
+        agg.returned += Number(r.count);
+      rewashByService.set(r.serviceId, agg);
+    }
+
+    const paidMap = new Map(paidRows.map((r) => [r.serviceId, r]));
+    const accrualMap = new Map(accrualRows.map((r) => [r.serviceId, r]));
+
+    const catalog = await this.serviceRepo.find({
+      where: { companyId },
+      select: ['id', 'name', 'unitType'],
+      order: { name: 'ASC' },
+    });
+    const serviceIds = new Set([
+      ...catalog.map((s) => s.id),
+      ...accrualMap.keys(),
+      ...paidMap.keys(),
+    ]);
+    const catalogById = new Map(catalog.map((s) => [s.id, s]));
+
+    const totalPaid = paidRows.reduce((s, r) => s + r.revenue, 0);
+    const totalOrderAmount = accrualRows.reduce(
+      (s, r) => s + Number(r.orderAmount),
+      0,
+    );
+
+    const services = [...serviceIds]
+      .map((serviceId) => {
+        const accrual = accrualMap.get(serviceId);
+        const paid = paidMap.get(serviceId);
+        const cat = catalogById.get(serviceId);
+        const revenue = paid?.revenue ?? 0;
+        const orderAmount = Number(accrual?.orderAmount ?? 0);
+        const volume = Number(accrual?.volume ?? 0);
+        const rw = rewashByService.get(serviceId) ?? {
+          counted: 0,
+          returned: 0,
+        };
+        const denom = rw.counted + rw.returned;
+        return {
+          serviceId,
+          name: paid?.name ?? accrual?.name ?? cat?.name ?? '—',
+          unitType:
+            paid?.unitType ?? accrual?.unitType ?? cat?.unitType ?? 'piece',
+          itemCount: Number(accrual?.itemCount ?? 0),
+          volume: volume.toFixed(2),
+          orderAmount: orderAmount.toFixed(2),
+          revenue: revenue.toFixed(2),
+          avgPrice: volume > 0 ? (orderAmount / volume).toFixed(2) : '0.00',
+          share:
+            totalPaid > 0 ? ((revenue / totalPaid) * 100).toFixed(1) : '0.0',
+          rewashRate:
+            denom > 0 ? ((rw.returned / denom) * 100).toFixed(1) : '0.0',
+        };
+      })
+      .sort((a, b) => Number(b.revenue) - Number(a.revenue));
+
+    return {
+      from: range.from,
+      to: range.to,
+      totalRevenue: totalPaid.toFixed(2),
+      totalOrderAmount: totalOrderAmount.toFixed(2),
+      serviceCount: services.length,
+      rows: services,
+    };
+  }
+
+  /** Mijozlar va sifat: akvizitsiya, segment/manba, top mijoz, qarz aging, qoniqish. */
+  async getCustomersReport(query: DateRangeQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { range } = this.resolveAnalyticsRange(query, DateRangePeriod.LAST30);
+
+    const [
+      newCustomers,
+      totalCustomers,
+      segmentRows,
+      sourceRows,
+      topRows,
+      newVsReturning,
+      agingRow,
+      qualityRows,
+      complaintRow,
+      salesConvRow,
+      topDebtorRows,
+    ] = await Promise.all([
+      this.customerRepo.count({
+        where: { companyId, createdAt: Between(range.from, range.to) },
+      }),
+      this.customerRepo.count({ where: { companyId } }),
+      this.customerRepo
+        .createQueryBuilder('c')
+        .select('c.segment', 'segment')
+        .addSelect('COUNT(*)', 'count')
+        .where('c.company_id = :companyId', { companyId })
+        .groupBy('c.segment')
+        .getRawMany<{ segment: string; count: string }>(),
+      this.customerRepo
+        .createQueryBuilder('c')
+        .select('c.source', 'source')
+        .addSelect('COUNT(*)', 'count')
+        .where('c.company_id = :companyId', { companyId })
+        .groupBy('c.source')
+        .getRawMany<{ source: string; count: string }>(),
+      // Top mijozlar (davrdagi buyurtma summasi bo'yicha).
+      this.orderRepo
+        .createQueryBuilder('o')
+        .innerJoin('o.customer', 'c')
+        .select('c.id', 'customerId')
+        .addSelect('c.full_name', 'name')
+        .addSelect('COUNT(o.id)', 'orders')
+        .addSelect(
+          'COALESCE(SUM(CAST(o.total_amount AS DECIMAL)), 0)',
+          'revenue',
+        )
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.created_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .andWhere('o.status != :cancelled', {
+          cancelled: OrderLifecycleStatus.CANCELLED,
+        })
+        .groupBy('c.id')
+        .addGroupBy('c.full_name')
+        .orderBy('revenue', 'DESC')
+        .limit(8)
+        .getRawMany<{
+          customerId: string;
+          name: string;
+          orders: string;
+          revenue: string;
+        }>(),
+      // Davrdagi buyurtmalar: birinchi marta vs oldin ham buyurtma bergan mijoz.
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select(
+          `COUNT(*) FILTER (WHERE NOT EXISTS (
+            SELECT 1 FROM orders prev
+            WHERE prev.customer_id = o.customer_id
+              AND prev.company_id = o.company_id
+              AND prev.id <> o.id
+              AND prev.status != 'cancelled'
+              AND prev.created_at < o.created_at
+          ))`,
+          'newOrders',
+        )
+        .addSelect(
+          `COUNT(*) FILTER (WHERE EXISTS (
+            SELECT 1 FROM orders prev
+            WHERE prev.customer_id = o.customer_id
+              AND prev.company_id = o.company_id
+              AND prev.id <> o.id
+              AND prev.status != 'cancelled'
+              AND prev.created_at < o.created_at
+          ))`,
+          'returningOrders',
+        )
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.created_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .andWhere('o.status != :cancelled', {
+          cancelled: OrderLifecycleStatus.CANCELLED,
+        })
+        .getRawOne<{ newOrders: string; returningOrders: string }>(),
+      // Qarz aging (snapshot).
+      this.customerRepo
+        .createQueryBuilder('c')
+        .select(
+          'COALESCE(SUM(c.debt_balance) FILTER (WHERE c.debt_due_at IS NULL OR c.debt_due_at >= now()), 0)',
+          'current',
+        )
+        .addSelect(
+          "COALESCE(SUM(c.debt_balance) FILTER (WHERE c.debt_due_at < now() AND c.debt_due_at >= now() - interval '7 days'), 0)",
+          'd7',
+        )
+        .addSelect(
+          "COALESCE(SUM(c.debt_balance) FILTER (WHERE c.debt_due_at < now() - interval '7 days' AND c.debt_due_at >= now() - interval '30 days'), 0)",
+          'd30',
+        )
+        .addSelect(
+          "COALESCE(SUM(c.debt_balance) FILTER (WHERE c.debt_due_at < now() - interval '30 days'), 0)",
+          'd30plus',
+        )
+        .where('c.company_id = :companyId', { companyId })
+        .andWhere('c.debt_balance > 0')
+        .getRawOne<{
+          current: string;
+          d7: string;
+          d30: string;
+          d30plus: string;
+        }>(),
+      // Sifat qo'ng'irog'i natijalari (davrdagi yakunlangan).
+      this.followUpRepo
+        .createQueryBuilder('f')
+        .select('f.satisfaction', 'satisfaction')
+        .addSelect('COUNT(*)', 'count')
+        .where('f.company_id = :companyId', { companyId })
+        .andWhere('f.kind = :kind', { kind: FollowUpKind.QUALITY })
+        .andWhere('f.status = :st', { st: CustomerFollowUpStatus.COMPLETED })
+        .andWhere('f.completed_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .groupBy('f.satisfaction')
+        .getRawMany<{ satisfaction: string | null; count: string }>(),
+      this.followUpRepo
+        .createQueryBuilder('f')
+        .select('COUNT(*)', 'total')
+        .addSelect('COUNT(*) FILTER (WHERE f.has_complaint)', 'complaints')
+        .where('f.company_id = :companyId', { companyId })
+        .andWhere('f.kind = :kind', { kind: FollowUpKind.QUALITY })
+        .andWhere('f.status = :st', { st: CustomerFollowUpStatus.COMPLETED })
+        .andWhere('f.completed_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .getRawOne<{ total: string; complaints: string }>(),
+      // Sotuv konversiyasi — operator qo'ng'iroq jurnalidan (haqiqiy natijalar).
+      this.callLogRepo
+        .createQueryBuilder('l')
+        .select(
+          `COUNT(*) FILTER (WHERE l.type = '${CustomerCallLogType.ORDER_CREATED}')`,
+          'converted',
+        )
+        .addSelect(
+          `COUNT(*) FILTER (WHERE l.type IN (${SALES_FAILED_TYPES.map((t) => `'${t}'`).join(',')}))`,
+          'failed',
+        )
+        .where('l.company_id = :companyId', { companyId })
+        .andWhere('l.created_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .andWhere(
+          `l.type IN (${[...SALES_CONVERTED_TYPES, ...SALES_FAILED_TYPES].map((t) => `'${t}'`).join(',')})`,
+        )
+        .getRawOne<{ converted: string; failed: string }>(),
+      // Top qarzdorlar (joriy holat).
+      this.customerRepo
+        .createQueryBuilder('c')
+        .select('c.id', 'customerId')
+        .addSelect('c.full_name', 'name')
+        .addSelect('c.phone_number', 'phone')
+        .addSelect('c.debt_balance', 'balance')
+        .addSelect('c.debt_due_at', 'dueAt')
+        .where('c.company_id = :companyId', { companyId })
+        .andWhere('c.debt_balance > 0')
+        .orderBy('c.debt_balance', 'DESC')
+        .limit(8)
+        .getRawMany<{
+          customerId: string;
+          name: string;
+          phone: string | null;
+          balance: string;
+          dueAt: Date | null;
+        }>(),
+    ]);
+
+    const newOrders = Number(newVsReturning?.newOrders ?? 0);
+    const returningOrders = Number(newVsReturning?.returningOrders ?? 0);
+    const ordersTotal = newOrders + returningOrders;
+
+    const qualityDist = { satisfied: 0, neutral: 0, dissatisfied: 0 };
+    let ratedTotal = 0;
+    for (const r of qualityRows) {
+      const key = r.satisfaction as keyof typeof qualityDist;
+      if (key in qualityDist) {
+        qualityDist[key] = Number(r.count);
+        ratedTotal += Number(r.count);
+      }
+    }
+    const qualityCallsTotal = Number(complaintRow?.total ?? 0);
+
+    const converted = Number(salesConvRow?.converted ?? 0);
+    const failed = Number(salesConvRow?.failed ?? 0);
+    const salesTotal = converted + failed;
+
+    return {
+      from: range.from,
+      to: range.to,
+      newCustomers,
+      totalCustomers,
+      repeatRate:
+        ordersTotal > 0
+          ? ((returningOrders / ordersTotal) * 100).toFixed(1)
+          : null,
+      newOrders,
+      returningOrders,
+      segments: segmentRows.map((r) => ({
+        segment: r.segment,
+        count: Number(r.count),
+      })),
+      sources: sourceRows.map((r) => ({
+        source: r.source,
+        count: Number(r.count),
+      })),
+      topCustomers: topRows.map((r) => ({
+        customerId: r.customerId,
+        name: r.name,
+        orders: Number(r.orders),
+        revenue: Number(r.revenue).toFixed(2),
+      })),
+      debtAging: {
+        current: Number(agingRow?.current ?? 0).toFixed(2),
+        d7: Number(agingRow?.d7 ?? 0).toFixed(2),
+        d30: Number(agingRow?.d30 ?? 0).toFixed(2),
+        d30plus: Number(agingRow?.d30plus ?? 0).toFixed(2),
+      },
+      topDebtors: topDebtorRows.map((r) => {
+        const due = r.dueAt ? new Date(r.dueAt) : null;
+        const now = Date.now();
+        let bucket: 'current' | 'd7' | 'd30' | 'd30plus' = 'current';
+        if (due) {
+          const ms = now - due.getTime();
+          if (ms > 30 * 24 * 3600 * 1000) bucket = 'd30plus';
+          else if (ms > 7 * 24 * 3600 * 1000) bucket = 'd30';
+          else if (ms > 0) bucket = 'd7';
+        }
+        return {
+          customerId: r.customerId,
+          name: r.name,
+          phone: r.phone,
+          balance: Number(r.balance).toFixed(2),
+          dueAt: due?.toISOString() ?? null,
+          bucket,
+        };
+      }),
+      quality: {
+        total: qualityCallsTotal,
+        satisfied: qualityDist.satisfied,
+        neutral: qualityDist.neutral,
+        dissatisfied: qualityDist.dissatisfied,
+        complaints: Number(complaintRow?.complaints ?? 0),
+        complaintRate:
+          qualityCallsTotal > 0
+            ? (
+                (Number(complaintRow?.complaints ?? 0) / qualityCallsTotal) *
+                100
+              ).toFixed(1)
+            : null,
+        satisfactionRate:
+          ratedTotal > 0
+            ? ((qualityDist.satisfied / ratedTotal) * 100).toFixed(1)
+            : null,
+      },
+      salesConversion: {
+        converted,
+        total: salesTotal,
+        rate:
+          salesTotal > 0 ? ((converted / salesTotal) * 100).toFixed(1) : null,
+      },
+    };
+  }
+
+  /**
+   * Sof naqd-oqim (cash-flow) — defterdan, TOZA cash-basis. Pul hisoblari
+   * (naqd/click/terminal/bank) bo'yicha boshlang'ich qoldiq + kirim − chiqim =
+   * yakuniy qoldiq. P&L (aralash bazis, accrual xarajat) dan farqli — bu faqat
+   * haqiqiy pul harakati.
+   */
+  async getCashFlow(query: DateRangeQueryDto) {
+    const { range } = this.resolveAnalyticsRange(
+      query,
+      DateRangePeriod.THIS_MONTH,
+    );
+    const flow = await this.ledgerService.getCashFlow(range.from, range.to);
+    return { from: range.from, to: range.to, ...flow };
+  }
+
+  /** Foyda-zarar (P&L): daromad − xarajat (kategoriya) = foyda; kirim usullari. */
+  async getPnl(query: DateRangeQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { range } = this.resolveAnalyticsRange(
+      query,
+      DateRangePeriod.THIS_MONTH,
+    );
+
+    const [
+      revenue,
+      expenseRows,
+      methodRows,
+      debtRow,
+      cancelRow,
+      typeRows,
+      discountRow,
+      revenueByService,
+    ] = await Promise.all([
+      this.sumPayments(companyId, range),
+      this.expenseRepo
+        .createQueryBuilder('e')
+        .select('e.category', 'category')
+        .addSelect('COALESCE(SUM(CAST(e.amount AS DECIMAL)), 0)', 'total')
+        .where('e.company_id = :companyId', { companyId })
+        .andWhere('e.status = :status', { status: ExpenseStatus.APPROVED })
+        .andWhere('e.spent_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .groupBy('e.category')
+        .getRawMany<{ category: string; total: string }>(),
+      this.paymentRepo
+        .createQueryBuilder('p')
+        .select('p.payment_method', 'method')
+        .addSelect('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'total')
+        .where('p.company_id = :companyId', { companyId })
+        .andWhere('p.status = :paymentStatus', {
+          paymentStatus: PaymentStatus.COMPLETED,
+        })
+        .andWhere(`${PAYMENT_AT} BETWEEN :from AND :to`, {
+          from: range.from,
+          to: range.to,
+        })
+        .groupBy('p.payment_method')
+        .getRawMany<{ method: string; total: string }>(),
+      this.customerRepo
+        .createQueryBuilder('c')
+        .select('COALESCE(SUM(c.debt_balance), 0)', 'total')
+        .where('c.company_id = :companyId', { companyId })
+        .getRawOne<{ total: string }>(),
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select('COALESCE(SUM(CAST(o.total_amount AS DECIMAL)), 0)', 'total')
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.cancelled_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .getRawOne<{ total: string }>(),
+      // Kirim turi bo'yicha (order/advance/debt).
+      this.paymentRepo
+        .createQueryBuilder('p')
+        .select('p.type', 'type')
+        .addSelect('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'total')
+        .where('p.company_id = :companyId', { companyId })
+        .andWhere('p.status = :paymentStatus', {
+          paymentStatus: PaymentStatus.COMPLETED,
+        })
+        .andWhere(`${PAYMENT_AT} BETWEEN :from AND :to`, {
+          from: range.from,
+          to: range.to,
+        })
+        .groupBy('p.type')
+        .getRawMany<{ type: string; total: string }>(),
+      // Berilgan chegirmalar (bekor qilinganlar chiqariladi).
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select('COALESCE(SUM(CAST(o.discount_value AS DECIMAL)), 0)', 'total')
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.created_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .andWhere('o.status != :cancelled', {
+          cancelled: OrderLifecycleStatus.CANCELLED,
+        })
+        .getRawOne<{ total: string }>(),
+      this.sumPaymentRevenueByService(companyId, range, 0, {
+        includeZero: true,
+      }),
+    ]);
+
+    const incomeByType = typeRows.map((r) => ({
+      type: r.type,
+      total: Number(r.total).toFixed(2),
+    }));
+
+    const expensesByCategory = expenseRows.map((r) => ({
+      category: r.category,
+      total: Number(r.total).toFixed(2),
+    }));
+    const totalExpenses = expenseRows.reduce((s, r) => s + Number(r.total), 0);
+
+    const byMethod = { cash: '0.00', click: '0.00', terminal: '0.00' };
+    for (const r of methodRows) {
+      if (r.method in byMethod) {
+        byMethod[r.method as keyof typeof byMethod] = Number(r.total).toFixed(
+          2,
+        );
+      }
+    }
+
+    const profit = revenue - totalExpenses;
+    return {
+      from: range.from,
+      to: range.to,
+      revenue: revenue.toFixed(2),
+      totalExpenses: totalExpenses.toFixed(2),
+      profit: profit.toFixed(2),
+      margin: (revenue > 0 ? (profit / revenue) * 100 : 0).toFixed(1),
+      expensesByCategory,
+      incomeByMethod: byMethod,
+      incomeByType,
+      revenueByService,
+      discounts: Number(discountRow?.total ?? 0).toFixed(2),
+      debt: Number(debtRow?.total ?? 0).toFixed(2),
+      cancelLoss: Number(cancelRow?.total ?? 0).toFixed(2),
+    };
+  }
+
+  /**
+   * Kunlik kassa yopilishi (Z-report tipidagi o'qish).
+   * Kirim kuni: COALESCE(confirmed_at, created_at) — haydovchi topshirig'i
+   * tasdiqlangan kunga, ofis to'lovi yaratilgan kunga tushadi.
+   */
+  async getCashClose(query: CashCloseQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const range = resolveDateRange(
+      query.date
+        ? {
+            period: DateRangePeriod.CUSTOM,
+            dateFrom: query.date,
+            dateTo: query.date,
+          }
+        : { period: DateRangePeriod.TODAY },
+    )!;
+
+    const dayLabel = (query.date ?? range.from.toISOString()).slice(0, 10);
+    // Biznes kunini ofset bilan aniqroq olish
+    const businessDay = new Date(range.from.getTime() + 5 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+
+    const [
+      methodRows,
+      typeRows,
+      cashInRow,
+      payments,
+      expenseTotalRow,
+      expenses,
+      salaryRows,
+      salaryPayments,
+      pendingRows,
+      pendingList,
+      closeRecord,
+    ] = await Promise.all([
+      this.paymentRepo
+        .createQueryBuilder('p')
+        .select('p.payment_method', 'method')
+        .addSelect('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'total')
+        .addSelect('COUNT(*)', 'count')
+        .where('p.company_id = :companyId', { companyId })
+        .andWhere('p.status = :st', { st: PaymentStatus.COMPLETED })
+        .andWhere(`${PAYMENT_AT} BETWEEN :from AND :to`, {
+          from: range.from,
+          to: range.to,
+        })
+        .groupBy('p.payment_method')
+        .getRawMany<{ method: string; total: string; count: string }>(),
+
+      this.paymentRepo
+        .createQueryBuilder('p')
+        .select('p.type', 'type')
+        .addSelect('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'total')
+        .where('p.company_id = :companyId', { companyId })
+        .andWhere('p.status = :st', { st: PaymentStatus.COMPLETED })
+        .andWhere(`${PAYMENT_AT} BETWEEN :from AND :to`, {
+          from: range.from,
+          to: range.to,
+        })
+        .groupBy('p.type')
+        .getRawMany<{ type: string; total: string }>(),
+
+      this.paymentRepo
+        .createQueryBuilder('p')
+        .select('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'total')
+        .where('p.company_id = :companyId', { companyId })
+        .andWhere('p.status = :st', { st: PaymentStatus.COMPLETED })
+        .andWhere('p.payment_method = :cash', { cash: 'cash' })
+        .andWhere(`${PAYMENT_AT} BETWEEN :from AND :to`, {
+          from: range.from,
+          to: range.to,
+        })
+        .getRawOne<{ total: string }>(),
+
+      this.paymentRepo
+        .createQueryBuilder('p')
+        .innerJoin('p.order', 'o')
+        .leftJoin('o.customer', 'c')
+        .leftJoin('p.recordedBy', 'rb')
+        .leftJoin('p.confirmedBy', 'cb')
+        .select([
+          'p.id AS id',
+          'p.amount AS amount',
+          'p.payment_method AS "paymentMethod"',
+          'p.type AS type',
+          'p.created_at AS "createdAt"',
+          'p.confirmed_at AS "confirmedAt"',
+          'o.order_number AS "orderNumber"',
+          'c.full_name AS "customerName"',
+          'rb.full_name AS "recordedByName"',
+          'cb.full_name AS "confirmedByName"',
+        ])
+        .where('p.company_id = :companyId', { companyId })
+        .andWhere('p.status = :st', { st: PaymentStatus.COMPLETED })
+        .andWhere(`${PAYMENT_AT} BETWEEN :from AND :to`, {
+          from: range.from,
+          to: range.to,
+        })
+        .orderBy(PAYMENT_AT, 'DESC')
+        .limit(200)
+        .getRawMany<{
+          id: string;
+          amount: string;
+          paymentMethod: string;
+          type: string;
+          createdAt: Date;
+          confirmedAt: Date | null;
+          orderNumber: number;
+          customerName: string | null;
+          recordedByName: string | null;
+          confirmedByName: string | null;
+        }>(),
+
+      this.expenseRepo
+        .createQueryBuilder('e')
+        .select('COALESCE(SUM(CAST(e.amount AS DECIMAL)), 0)', 'total')
+        .where('e.company_id = :companyId', { companyId })
+        .andWhere('e.status = :st', { st: ExpenseStatus.APPROVED })
+        // Oylik (SALARY) — accrual/P&L; kassadan chiqim emas.
+        // Xodim cho'ntagi (employee) — kassa chiqimi emas; qaytarish employee_payments da.
+        .andWhere('e.category != :salary', { salary: ExpenseCategory.SALARY })
+        .andWhere('(e.paid_by IS NULL OR e.paid_by = :companyCash)', {
+          companyCash: ExpensePaidBy.COMPANY_CASH,
+        })
+        .andWhere('e.spent_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .getRawOne<{ total: string }>(),
+
+      this.expenseRepo
+        .createQueryBuilder('e')
+        .leftJoin('e.createdBy', 'u')
+        .select([
+          'e.id AS id',
+          'e.amount AS amount',
+          'e.category AS category',
+          'e.note AS note',
+          'e.spent_at AS "spentAt"',
+          'u.full_name AS "createdByName"',
+        ])
+        .where('e.company_id = :companyId', { companyId })
+        .andWhere('e.status = :st', { st: ExpenseStatus.APPROVED })
+        .andWhere('e.category != :salary', { salary: ExpenseCategory.SALARY })
+        .andWhere('(e.paid_by IS NULL OR e.paid_by = :companyCash)', {
+          companyCash: ExpensePaidBy.COMPANY_CASH,
+        })
+        .andWhere('e.spent_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .orderBy('e.spent_at', 'DESC')
+        .limit(100)
+        .getRawMany<{
+          id: string;
+          amount: string;
+          category: string;
+          note: string | null;
+          spentAt: Date;
+          createdByName: string | null;
+        }>(),
+
+      this.employeePaymentRepo
+        .createQueryBuilder('ep')
+        .select('ep.type', 'type')
+        .addSelect('COALESCE(SUM(CAST(ep.amount AS DECIMAL)), 0)', 'total')
+        .addSelect('COUNT(*)', 'count')
+        .where('ep.company_id = :companyId', { companyId })
+        .andWhere('ep.paid_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .groupBy('ep.type')
+        .getRawMany<{ type: string; total: string; count: string }>(),
+
+      this.employeePaymentRepo
+        .createQueryBuilder('ep')
+        .innerJoin('ep.worker', 'w')
+        .leftJoin('ep.recordedBy', 'rb')
+        .select([
+          'ep.id AS id',
+          'ep.amount AS amount',
+          'ep.type AS type',
+          'ep.paid_at AS "paidAt"',
+          'ep.note AS note',
+          'w.full_name AS "workerName"',
+          'rb.full_name AS "recordedByName"',
+        ])
+        .where('ep.company_id = :companyId', { companyId })
+        .andWhere('ep.paid_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .orderBy('ep.paid_at', 'DESC')
+        .limit(100)
+        .getRawMany<{
+          id: string;
+          amount: string;
+          type: string;
+          paidAt: Date;
+          note: string | null;
+          workerName: string;
+          recordedByName: string | null;
+        }>(),
+
+      this.paymentRepo
+        .createQueryBuilder('p')
+        .select('p.payment_method', 'method')
+        .addSelect('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'total')
+        .addSelect('COUNT(*)', 'count')
+        .where('p.company_id = :companyId', { companyId })
+        .andWhere('p.status = :st', { st: PaymentStatus.PENDING })
+        .groupBy('p.payment_method')
+        .getRawMany<{ method: string; total: string; count: string }>(),
+
+      this.paymentRepo
+        .createQueryBuilder('p')
+        .innerJoin('p.order', 'o')
+        .leftJoin('o.customer', 'c')
+        .leftJoin('p.collectedBy', 'cl')
+        .select([
+          'p.id AS id',
+          'p.amount AS amount',
+          'p.payment_method AS "paymentMethod"',
+          'p.created_at AS "createdAt"',
+          'o.order_number AS "orderNumber"',
+          'c.full_name AS "customerName"',
+          'cl.full_name AS "collectedByName"',
+        ])
+        .where('p.company_id = :companyId', { companyId })
+        .andWhere('p.status = :st', { st: PaymentStatus.PENDING })
+        .orderBy('p.created_at', 'ASC')
+        .limit(100)
+        .getRawMany<{
+          id: string;
+          amount: string;
+          paymentMethod: string;
+          createdAt: Date;
+          orderNumber: number;
+          customerName: string | null;
+          collectedByName: string | null;
+        }>(),
+
+      this.cashCloseRepo.findOne({
+        where: { companyId, businessDate: businessDay || dayLabel },
+        relations: ['closedBy'],
+      }),
+    ]);
+
+    const incomeByMethod = { cash: '0.00', click: '0.00', terminal: '0.00' };
+    const incomeCountByMethod = { cash: 0, click: 0, terminal: 0 };
+    let totalIncome = 0;
+    for (const r of methodRows) {
+      const amt = Number(r.total);
+      totalIncome += amt;
+      if (r.method in incomeByMethod) {
+        incomeByMethod[r.method as keyof typeof incomeByMethod] =
+          amt.toFixed(2);
+        incomeCountByMethod[r.method as keyof typeof incomeCountByMethod] =
+          Number(r.count);
+      }
+    }
+
+    const incomeByType = typeRows.map((r) => ({
+      type: r.type,
+      total: Number(r.total).toFixed(2),
+    }));
+
+    const cashIn = Number(cashInRow?.total ?? 0);
+    const expensesTotal = Number(expenseTotalRow?.total ?? 0);
+
+    let salaryPaid = 0;
+    const salaryByType = { advance: '0.00', settlement: '0.00' };
+    for (const r of salaryRows) {
+      const amt = Number(r.total);
+      salaryPaid += amt;
+      if (r.type in salaryByType) {
+        salaryByType[r.type as keyof typeof salaryByType] = amt.toFixed(2);
+      }
+    }
+
+    // Kun boshidagi kassa qoldig'i (kechagi kun oxirigacha defter CASH balansi)
+    // va shu kungi inkassatsiya — kassa endi ketma-ket (carry-forward).
+    const [openingBalance, encashmentTotal] = await Promise.all([
+      this.ledgerService.accountBalanceAsOf(LedgerAccount.CASH, range.from),
+      this.ledgerService.encashmentTotalBetween(range.from, range.to),
+    ]);
+
+    const netCashExpected =
+      openingBalance + cashIn - expensesTotal - salaryPaid - encashmentTotal;
+
+    let pendingCount = 0;
+    let pendingTotal = 0;
+    const pendingByMethod = { cash: '0.00', click: '0.00', terminal: '0.00' };
+    for (const r of pendingRows) {
+      pendingCount += Number(r.count);
+      pendingTotal += Number(r.total);
+      if (r.method in pendingByMethod) {
+        pendingByMethod[r.method as keyof typeof pendingByMethod] = Number(
+          r.total,
+        ).toFixed(2);
+      }
+    }
+
+    return {
+      date: businessDay || dayLabel,
+      from: range.from,
+      to: range.to,
+      incomeByMethod,
+      incomeCountByMethod,
+      incomeByType,
+      totalIncome: totalIncome.toFixed(2),
+      openingBalance: openingBalance.toFixed(2),
+      cashIn: cashIn.toFixed(2),
+      expensesTotal: expensesTotal.toFixed(2),
+      salaryPaid: salaryPaid.toFixed(2),
+      salaryByType,
+      encashmentTotal: encashmentTotal.toFixed(2),
+      netCashExpected: netCashExpected.toFixed(2),
+      pending: {
+        count: pendingCount,
+        total: pendingTotal.toFixed(2),
+        byMethod: pendingByMethod,
+      },
+      payments: payments.map((p) => ({
+        id: p.id,
+        orderNumber: p.orderNumber,
+        customerName: p.customerName,
+        amount: Number(p.amount).toFixed(2),
+        paymentMethod: p.paymentMethod,
+        type: p.type,
+        createdAt: p.createdAt,
+        confirmedAt: p.confirmedAt,
+        recordedByName: p.recordedByName,
+        confirmedByName: p.confirmedByName,
+      })),
+      expenses: expenses.map((e) => ({
+        id: e.id,
+        amount: Number(e.amount).toFixed(2),
+        category: e.category,
+        note: e.note,
+        spentAt: e.spentAt,
+        createdByName: e.createdByName,
+      })),
+      salaryPayments: salaryPayments.map((s) => ({
+        id: s.id,
+        amount: Number(s.amount).toFixed(2),
+        type: s.type,
+        paidAt: s.paidAt,
+        note: s.note,
+        workerName: s.workerName,
+        recordedByName: s.recordedByName,
+      })),
+      pendingPayments: pendingList.map((p) => ({
+        id: p.id,
+        orderNumber: p.orderNumber,
+        customerName: p.customerName,
+        amount: Number(p.amount).toFixed(2),
+        paymentMethod: p.paymentMethod,
+        createdAt: p.createdAt,
+        collectedByName: p.collectedByName,
+      })),
+      record: closeRecord
+        ? {
+            id: closeRecord.id,
+            countedCash: Number(closeRecord.countedCash).toFixed(2),
+            openingBalance: closeRecord.openingBalance
+              ? Number(closeRecord.openingBalance).toFixed(2)
+              : null,
+            expectedCash: closeRecord.expectedCash
+              ? Number(closeRecord.expectedCash).toFixed(2)
+              : null,
+            cashIn: closeRecord.cashIn
+              ? Number(closeRecord.cashIn).toFixed(2)
+              : null,
+            expensesTotal: closeRecord.expensesTotal
+              ? Number(closeRecord.expensesTotal).toFixed(2)
+              : null,
+            salaryPaid: closeRecord.salaryPaid
+              ? Number(closeRecord.salaryPaid).toFixed(2)
+              : null,
+            difference: closeRecord.difference
+              ? Number(closeRecord.difference).toFixed(2)
+              : null,
+            note: closeRecord.note,
+            closedAt: closeRecord.closedAt,
+            closedByName: closeRecord.closedBy?.fullName ?? null,
+            isClosed: !!closeRecord.closedAt,
+          }
+        : null,
+    };
+  }
+
+  /**
+   * Sanab topilgan naqdni saqlash / kunni yopish.
+   * close=true — snapshot + closed_at. Yopilgan kunda faqat admin qayta ochishi mumkin.
+   */
+  async saveCashClose(dto: SaveCashCloseDto, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const businessDate = dto.date;
+
+    const snapshot = await this.getCashClose({ date: businessDate });
+    const counted = Number(dto.countedCash);
+    if (!Number.isFinite(counted) || counted < 0) {
+      throw new BadRequestException("Sanab topilgan summa noto'g'ri");
+    }
+
+    let record = await this.cashCloseRepo.findOne({
+      where: { companyId, businessDate },
+      relations: ['closedBy'],
+    });
+
+    if (record?.closedAt) {
+      throw new BadRequestException(
+        'Bu kun allaqachon yopilgan. Avval qayta oching.',
+      );
+    }
+
+    const countedStr = counted.toFixed(2);
+    const note = dto.note?.trim() || null;
+
+    if (!record) {
+      record = this.cashCloseRepo.create({
+        companyId,
+        businessDate,
+        countedCash: countedStr,
+        note,
+      });
+    } else {
+      record.countedCash = countedStr;
+      record.note = note;
+    }
+
+    if (dto.close) {
+      const expected = Number(snapshot.netCashExpected);
+      record.expectedCash = expected.toFixed(2);
+      record.openingBalance = snapshot.openingBalance;
+      record.cashIn = snapshot.cashIn;
+      record.expensesTotal = snapshot.expensesTotal;
+      record.salaryPaid = snapshot.salaryPaid;
+      record.difference = (counted - expected).toFixed(2);
+      record.closedAt = new Date();
+      record.closedById = user.userId;
+    }
+
+    await this.cashCloseRepo.save(record);
+    return this.getCashClose({ date: businessDate });
+  }
+
+  /**
+   * Inkassatsiya — kassadan naqdni bank/seyfga o'tkazish (kassa qoldig'ini
+   * kamaytiradi). Defterga Dr BANK, Cr CASH yoziladi. Kunlik kassa yopish
+   * hisobidan chiqim sifatida ko'rinadi.
+   */
+  async recordEncashment(dto: EncashmentDto, user: AuthUser) {
+    await this.ledgerService.recordEncashment({
+      amount: dto.amount,
+      note: dto.note?.trim() || null,
+      createdById: user.userId,
+    });
+    return this.getCashClose({});
+  }
+
+  /** Yopilgan kunni qayta ochish (faqat admin). */
+  async reopenCashClose(date: string, user: AuthUser) {
+    if (user.role !== UserRole.COMPANY_ADMIN) {
+      throw new BadRequestException(
+        'Kassani qayta ochish faqat administrator uchun',
+      );
+    }
+    const companyId = this.tenantService.requireCompanyId();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      throw new BadRequestException("Sana YYYY-MM-DD formatida bo'lishi kerak");
+    }
+
+    const record = await this.cashCloseRepo.findOne({
+      where: { companyId, businessDate: date },
+    });
+    if (!record) {
+      throw new BadRequestException('Bu kun uchun yozuv topilmadi');
+    }
+    if (!record.closedAt) {
+      throw new BadRequestException('Bu kun hali yopilmagan');
+    }
+
+    record.closedAt = null;
+    record.closedById = null;
+    record.expectedCash = null;
+    record.cashIn = null;
+    record.expensesTotal = null;
+    record.salaryPaid = null;
+    record.difference = null;
+    await this.cashCloseRepo.save(record);
+
+    return this.getCashClose({ date });
+  }
+}

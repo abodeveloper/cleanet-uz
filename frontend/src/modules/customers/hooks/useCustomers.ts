@@ -1,0 +1,92 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/api';
+import { appToast } from '@/lib/app-toast';
+import { customersApi } from '../api/customers.api';
+import type {
+  CreateCustomerFormData,
+  UpdateCustomerFormData,
+} from '../schemas/customer.schema';
+
+export function useCustomer(id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.customers.detail(id ?? ''),
+    queryFn: () => customersApi.getById(id!),
+    enabled: Boolean(id),
+  });
+}
+
+export function useCreateCustomer() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: CreateCustomerFormData) => customersApi.create(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers.all });
+      appToast.success('toast.customers.created');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useUpdateCustomer(id: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: UpdateCustomerFormData) => customersApi.update(id, data),
+    onSuccess: (customer) => {
+      queryClient.setQueryData(queryKeys.customers.detail(id), customer);
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers.all });
+      appToast.success('toast.customers.updated');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useUpdateCustomerLocation(customerId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (data: { address?: string; locationLat?: number; locationLng?: number }) =>
+      customersApi.updateLocation(customerId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.myTasks() });
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers.detail(customerId) });
+      appToast.success('toast.customers.locationUpdated');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useDeleteCustomer() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: string) => customersApi.remove(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers.all });
+      appToast.success('toast.customers.deleted');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useDebtorsSummary() {
+  return useQuery({
+    queryKey: ['customers', 'debtors', 'summary'],
+    queryFn: customersApi.getDebtorsSummary,
+  });
+}
+
+export function useUpdateDebtDue(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (debtDueAt: string | null) => customersApi.updateDebtDue(id, debtDueAt),
+    onSuccess: (customer) => {
+      queryClient.setQueryData(queryKeys.customers.detail(id), customer);
+      queryClient.invalidateQueries({ queryKey: ['customers', 'debtors'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers.all });
+      appToast.success('toast.customers.dueDateUpdated');
+    },
+    onError: appToast.fromError,
+  });
+}

@@ -1,0 +1,36 @@
+import type { CustomerSegment, CustomerSource } from '../constants';
+
+export interface Customer {
+  id: string;
+  fullName: string;
+  phoneNumber: string;
+  phoneNumber2: string | null;
+  address: string | null;
+  locationLat: string | null;
+  locationLng: string | null;
+  segment: CustomerSegment;
+  source: CustomerSource;
+  sourceNote: string | null;
+  debtBalance: string;
+  debtDueAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Debtor {
+  id: string;
+  fullName: string;
+  phoneNumber: string;
+  phoneNumber2: string | null;
+  debtBalance: string;
+  debtDueAt: string | null;
+  overdue: boolean;
+  unpaidOrders: number;
+}
+
+export interface DebtorsSummary {
+  totalDebt: string;
+  debtorCount: number;
+  overdueCount: number;
+  overdueAmount: string;
+}
