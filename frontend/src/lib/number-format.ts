@@ -58,14 +58,17 @@ export function formatNumberInputDisplay(raw: string): string {
   return `${formattedInt},${trimmedDec}`;
 }
 
-/** UI da ko'rsatish: 12000 -> 12 000 */
+/** UI da ko'rsatish: 12000 -> 12 000, -343800 -> −343 800 */
 export function formatNumber(value: string | number): string {
   const num = toNumberValue(value);
   if (num === null) return '0';
 
-  const isWhole = Number.isInteger(num);
-  const raw = isWhole ? String(num) : num.toFixed(2).replace(/\.?0+$/, '');
-  return formatNumberInputDisplay(sanitizeNumberInput(raw));
+  // Minus belgisini alohida saqlaymiz — sanitizeNumberInput uni o'chiradi.
+  const sign = num < 0 ? '−' : '';
+  const abs = Math.abs(num);
+  const isWhole = Number.isInteger(abs);
+  const raw = isWhole ? String(abs) : abs.toFixed(2).replace(/\.?0+$/, '');
+  return sign + formatNumberInputDisplay(sanitizeNumberInput(raw));
 }
 
 /**
