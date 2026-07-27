@@ -1242,8 +1242,15 @@ export const uzLatn = {
     },
     ledger: {
       title: 'Pul qoldiqlari',
-      description:
-        'Barcha pulingiz qayerda va qancha: naqd, Click, terminal, bank/seyf hamda xodimlarga qarzingiz.',
+      description: 'Hozir qancha va qayerda pulingiz bor.',
+      total: 'Jami pul',
+      totalHint: 'Naqd, Click, terminal va bankdagi pulingiz — jami',
+      moneyTitle: 'Pul hisoblari',
+      owedTitle: 'Qarzlar',
+      owedNote: 'Bu — sizning pulingiz emas: to‘lashingiz kerak bo‘lgan qarz.',
+      customerDebt: 'Mijozlar qarzi',
+      reportsHint: 'Daromad, xarajat va foydani «Hisobotlar → Foyda-zarar»da ko‘ring.',
+      empty: 'Hali pul harakati yo‘q.',
       rebuild: 'Qayta hisoblash',
       rebuildHint:
         'Barcha to‘lov va xarajatlardan qoldiqlarni qaytadan sanaydi. Odatda kerak emas — faqat biror raqam noto‘g‘ri ko‘rinsa bosing.',

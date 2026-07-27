@@ -1,158 +1,176 @@
-import { BookOpen, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react';
+import {
+  Wallet,
+  Banknote,
+  Smartphone,
+  CreditCard,
+  Landmark,
+  HandCoins,
+  Users,
+  RefreshCw,
+  CheckCircle2,
+  AlertTriangle,
+} from 'lucide-react';
 import {
   useLedgerBalances,
   useLedgerReconcile,
   useLedgerRebuild,
+  useFinanceSummary,
   type LedgerAccount,
-  type LedgerBalance,
 } from '@/modules/reports';
 import { PageHeader, LoadingState } from '@/components/common';
+import { FinanceSummaryCard } from '@/pages/finance/FinanceSummaryCard';
+import { SectionHeading } from '@/pages/dashboard/_components';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn, formatMoney } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 
-const GROUPS: { key: string; accounts: LedgerAccount[] }[] = [
-  { key: 'assets', accounts: ['cash', 'click', 'terminal', 'bank'] },
-  { key: 'income', accounts: ['revenue'] },
-  { key: 'expense', accounts: ['operating_expense', 'salary_expense'] },
-  { key: 'liability', accounts: ['employee_payable'] },
+const MONEY_ACCOUNTS: {
+  account: Exclude<LedgerAccount, 'revenue' | 'operating_expense' | 'salary_expense' | 'employee_payable'>;
+  icon: typeof Banknote;
+  tone: 'green' | 'blue' | 'violet' | 'teal';
+}[] = [
+  { account: 'cash', icon: Banknote, tone: 'green' },
+  { account: 'click', icon: Smartphone, tone: 'blue' },
+  { account: 'terminal', icon: CreditCard, tone: 'violet' },
+  { account: 'bank', icon: Landmark, tone: 'teal' },
 ];
 
 export function LedgerPage() {
   const { t } = useTranslation();
   const { data: balances, isLoading } = useLedgerBalances();
   const { data: reconcile } = useLedgerReconcile();
+  const { data: summary } = useFinanceSummary();
   const rebuild = useLedgerRebuild();
 
-  const byAccount = new Map<LedgerAccount, LedgerBalance>(
-    (balances ?? []).map((b) => [b.account, b]),
+  const balanceOf = (account: LedgerAccount) =>
+    Number(balances?.find((b) => b.account === account)?.balance ?? 0);
+
+  const totalMoney = MONEY_ACCOUNTS.reduce(
+    (sum, m) => sum + balanceOf(m.account),
+    0,
   );
+  const owedToWorkers = balanceOf('employee_payable');
+  const owedByCustomers = Number(summary?.totalDebt ?? 0);
+  const hasDebts = owedToWorkers > 0 || owedByCustomers > 0;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={t('finance.ledger.title')}
         description={t('finance.ledger.description')}
-        icon={BookOpen}
-        action={
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => rebuild.mutate()}
-            disabled={rebuild.isPending}
-          >
-            <RefreshCw
-              className={cn('size-4', rebuild.isPending && 'animate-spin')}
-            />
-            {t('finance.ledger.rebuild')}
-          </Button>
-        }
+        icon={Wallet}
       />
-
-      {reconcile && (
-        <div
-          className={cn(
-            'flex items-center gap-2 rounded-xl px-4 py-3 text-sm',
-            reconcile.ok
-              ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200'
-              : 'bg-red-100 text-red-900 dark:bg-red-950/50 dark:text-red-200',
-          )}
-        >
-          {reconcile.ok ? (
-            <CheckCircle2 className="size-4 shrink-0" />
-          ) : (
-            <AlertTriangle className="size-4 shrink-0" />
-          )}
-          <span className="font-medium">
-            {reconcile.ok
-              ? t('finance.ledger.reconcileOk')
-              : t('finance.ledger.reconcileDrift')}
-          </span>
-        </div>
-      )}
 
       {isLoading ? (
         <LoadingState />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {GROUPS.map((group) => (
-            <Card key={group.key}>
-              <CardContent className="p-4">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {t(`finance.ledger.group.${group.key}`)}
+        <>
+          {/* Jami pul — asosiy karta */}
+          <Card className="overflow-hidden border-teal-200/70 bg-gradient-to-br from-teal-50 to-emerald-50/60 dark:border-teal-900/50 dark:from-teal-950/50 dark:to-emerald-950/30">
+            <CardContent className="flex items-center gap-4 p-5 sm:p-6">
+              <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white shadow-sm">
+                <Wallet className="size-6" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-teal-800/80 dark:text-teal-200/80">
+                  {t('finance.ledger.total')}
                 </p>
-                <div className="space-y-2">
-                  {group.accounts.map((acc) => {
-                    const row = byAccount.get(acc);
-                    return (
-                      <div
-                        key={acc}
-                        className="flex items-center justify-between gap-3"
-                      >
-                        <span className="text-sm text-foreground/80">
-                          {t(`finance.ledger.account.${acc}`)}
-                        </span>
-                        <span className="font-semibold tabular-nums">
-                          {formatMoney(row?.balance ?? '0')}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
+                <p className="mt-0.5 text-2xl font-bold tabular-nums tracking-tight text-teal-950 dark:text-teal-100 sm:text-3xl">
+                  {formatMoney(totalMoney)}
+                </p>
+                <p className="mt-1 text-xs text-teal-800/60 dark:text-teal-200/60">
+                  {t('finance.ledger.totalHint')}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
 
-      {/* Rekonsilyatsiya tafsiloti — nomuvofiqlik bo'lsa */}
-      {reconcile && !reconcile.ok && (
-        <Card>
-          <CardContent className="overflow-x-auto p-0">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th className="px-4 py-2 font-medium">
-                    {t('finance.ledger.colAccount')}
-                  </th>
-                  <th className="px-4 py-2 text-right font-medium">
-                    {t('finance.ledger.colLedger')}
-                  </th>
-                  <th className="px-4 py-2 text-right font-medium">
-                    {t('finance.ledger.colLegacy')}
-                  </th>
-                  <th className="px-4 py-2 text-right font-medium">
-                    {t('finance.ledger.colDiff')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {reconcile.checks.map((c) => (
-                  <tr key={c.label} className="border-b last:border-0">
-                    <td className="px-4 py-2.5">{c.label}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">
-                      {formatMoney(c.ledger)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">
-                      {formatMoney(c.legacy)}
-                    </td>
-                    <td
-                      className={cn(
-                        'px-4 py-2.5 text-right font-semibold tabular-nums',
-                        Number(c.diff) === 0
-                          ? 'text-muted-foreground'
-                          : 'text-red-600 dark:text-red-400',
-                      )}
-                    >
-                      {formatMoney(c.diff)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </CardContent>
-        </Card>
+          {/* Pul hisoblari */}
+          <div className="space-y-3">
+            <SectionHeading>{t('finance.ledger.moneyTitle')}</SectionHeading>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {MONEY_ACCOUNTS.map((m) => (
+                <FinanceSummaryCard
+                  key={m.account}
+                  icon={m.icon}
+                  label={t(`finance.ledger.account.${m.account}`)}
+                  value={formatMoney(balanceOf(m.account))}
+                  tone={m.tone}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Qarzlar — faqat bor bo'lsa */}
+          {hasDebts && (
+            <div className="space-y-3">
+              <SectionHeading>{t('finance.ledger.owedTitle')}</SectionHeading>
+              <p className="text-xs text-muted-foreground">
+                {t('finance.ledger.owedNote')}
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {owedToWorkers > 0 && (
+                  <FinanceSummaryCard
+                    icon={HandCoins}
+                    label={t('finance.ledger.account.employee_payable')}
+                    value={formatMoney(owedToWorkers)}
+                    tone="amber"
+                  />
+                )}
+                {owedByCustomers > 0 && (
+                  <FinanceSummaryCard
+                    icon={Users}
+                    label={t('finance.ledger.customerDebt')}
+                    value={formatMoney(owedByCustomers)}
+                    tone="blue"
+                  />
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Hisobotlarga yo'naltirish */}
+          <p className="text-xs text-muted-foreground">
+            {t('finance.ledger.reportsHint')}
+          </p>
+
+          {/* Admin: hisob to'g'riligi + qayta hisoblash (kichik, pastda) */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+            {reconcile && (
+              <span
+                className={cn(
+                  'inline-flex items-center gap-1.5 text-xs font-medium',
+                  reconcile.ok
+                    ? 'text-emerald-600 dark:text-emerald-400'
+                    : 'text-red-600 dark:text-red-400',
+                )}
+              >
+                {reconcile.ok ? (
+                  <CheckCircle2 className="size-3.5" />
+                ) : (
+                  <AlertTriangle className="size-3.5" />
+                )}
+                {reconcile.ok
+                  ? t('finance.ledger.reconcileOk')
+                  : t('finance.ledger.reconcileDrift')}
+              </span>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground"
+              onClick={() => rebuild.mutate()}
+              disabled={rebuild.isPending}
+            >
+              <RefreshCw
+                className={cn('size-3.5', rebuild.isPending && 'animate-spin')}
+              />
+              {t('finance.ledger.rebuild')}
+            </Button>
+          </div>
+        </>
       )}
     </div>
   );

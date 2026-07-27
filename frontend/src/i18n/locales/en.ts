@@ -1223,8 +1223,15 @@ export const en: TranslationSchema = {
     },
     ledger: {
       title: 'Money balances',
-      description:
-        'Where all your money is and how much: cash, Click, terminal, bank/safe, and what you owe employees.',
+      description: 'How much money you have right now and where.',
+      total: 'Total money',
+      totalHint: 'Your money in cash, Click, terminal and bank — combined',
+      moneyTitle: 'Money accounts',
+      owedTitle: 'Debts',
+      owedNote: 'This is not your money: it is what you owe.',
+      customerDebt: 'Owed by customers',
+      reportsHint: 'See income, expenses and profit in “Reports → Profit & loss”.',
+      empty: 'No money movement yet.',
       rebuild: 'Recalculate',
       rebuildHint:
         'Recounts balances from all payments and expenses. Usually not needed — only click if a number looks wrong.',
