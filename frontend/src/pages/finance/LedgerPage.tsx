@@ -67,19 +67,19 @@ export function LedgerPage() {
       ) : (
         <>
           {/* Jami pul — asosiy karta */}
-          <Card className="overflow-hidden border-teal-200/70 bg-gradient-to-br from-teal-50 to-emerald-50/60 dark:border-teal-900/50 dark:from-teal-950/50 dark:to-emerald-950/30">
+          <Card className="overflow-hidden border-primary/25 bg-gradient-to-br from-primary/10 to-primary/5 dark:border-primary/30 dark:from-primary/15 dark:to-primary/5">
             <CardContent className="flex items-center gap-4 p-5 sm:p-6">
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white shadow-sm">
+              <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[#002a30] text-white shadow-sm dark:bg-primary dark:text-primary-foreground">
                 <Wallet className="size-6" />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-medium text-teal-800/80 dark:text-teal-200/80">
+                <p className="text-sm font-medium text-foreground/70">
                   {t('finance.ledger.total')}
                 </p>
-                <p className="mt-0.5 text-2xl font-bold tabular-nums tracking-tight text-teal-950 dark:text-teal-100 sm:text-3xl">
+                <p className="mt-0.5 text-2xl font-bold tabular-nums tracking-tight text-foreground sm:text-3xl">
                   {formatMoney(totalMoney)}
                 </p>
-                <p className="mt-1 text-xs text-teal-800/60 dark:text-teal-200/60">
+                <p className="mt-1 text-xs text-muted-foreground">
                   {t('finance.ledger.totalHint')}
                 </p>
               </div>

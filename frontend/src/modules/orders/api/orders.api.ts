@@ -253,9 +253,15 @@ export const ordersApi = {
   split: (orderId: string, readyItemIds: string[]) =>
     api.post(`/orders/${orderId}/split`, { readyItemIds }).then((r) => r.data),
 
-  cancelOrder: (orderId: string, reason: string) =>
+  cancelOrder: (
+    orderId: string,
+    data: { category: string; reason: string },
+  ) =>
     api
-      .post<OrderDetail>(`/orders/${orderId}/cancel`, { reason: reason.trim() })
+      .post<OrderDetail>(`/orders/${orderId}/cancel`, {
+        category: data.category,
+        reason: data.reason.trim(),
+      })
       .then((r) => r.data),
 
   // --- Sexga qabul qilish (intake) ---

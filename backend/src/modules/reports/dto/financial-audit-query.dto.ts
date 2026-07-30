@@ -1,19 +1,29 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, Max, Min } from 'class-validator';
-import { FinancialAuditEntityType } from '../../../common/enums';
+import { ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
+import { IsEnum, IsOptional, IsUUID } from 'class-validator';
+import { SearchPaginationQueryDto } from '../../../common/dto/search-query.dto';
+import { DateRangeQueryDto } from '../../../common/dto/date-range-query.dto';
+import {
+  FinancialAuditAction,
+  FinancialAuditEntityType,
+} from '../../../common/enums';
 
-export class FinancialAuditQueryDto {
+/** Moliyaviy audit jurnali: qidiruv + sahifalash + vaqt oralig'i + filtrlar. */
+export class FinancialAuditQueryDto extends IntersectionType(
+  SearchPaginationQueryDto,
+  DateRangeQueryDto,
+) {
   @ApiPropertyOptional({ enum: FinancialAuditEntityType })
   @IsOptional()
   @IsEnum(FinancialAuditEntityType)
   entityType?: FinancialAuditEntityType;
 
-  @ApiPropertyOptional({ description: 'Nechta yozuv (max 200)', default: 100 })
+  @ApiPropertyOptional({ enum: FinancialAuditAction })
   @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(200)
-  limit?: number;
+  @IsEnum(FinancialAuditAction)
+  action?: FinancialAuditAction;
+
+  @ApiPropertyOptional({ description: 'Ijrochi user id' })
+  @IsOptional()
+  @IsUUID()
+  actorId?: string;
 }

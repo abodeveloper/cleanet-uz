@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -236,7 +237,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
             <DialogTitle>{t('tasks.warehouse.storeTitle')}</DialogTitle>
             <DialogDescription>{t('tasks.warehouse.storeHint')}</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3">
+          <DialogBody className="grid gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t('tasks.warehouse.reasonLabel')}
@@ -258,7 +259,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
                 onChange={(e) => setExpectedRetrievalAt(e.target.value)}
               />
             </div>
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setStorageOpen(false)}>
               {t('common.actions.cancel')}
@@ -287,7 +288,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
               {isScheduled ? t('tasks.operator.editHint') : t('tasks.operator.scheduleHint')}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3">
+          <DialogBody className="grid gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t('tasks.operator.scheduleLabel')}
@@ -326,7 +327,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
                 onChange={(e) => setNotes(e.target.value)}
               />
             </div>
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
               {t('common.actions.cancel')}

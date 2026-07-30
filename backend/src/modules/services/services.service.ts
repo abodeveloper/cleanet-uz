@@ -6,7 +6,9 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { DomainAuditAction, DomainAuditEntityType } from '../../common/enums';
 import { TenantService } from '../../common/services/tenant.service';
+import { DomainAuditService } from '../../common/services/domain-audit.service';
 import {
   buildPaginatedResult,
   resolvePagination,
@@ -24,7 +26,19 @@ export class ServicesService {
     @InjectRepository(Service)
     private readonly serviceRepo: Repository<Service>,
     private readonly tenantService: TenantService,
+    private readonly domainAudit: DomainAuditService,
   ) {}
+
+  private serviceSnapshot(service: Service): Record<string, unknown> {
+    return {
+      name: service.name,
+      pricePerUnit: service.pricePerUnit,
+      unitType: service.unitType,
+      washerRate: service.washerRate,
+      packagerRate: service.packagerRate,
+      isActive: service.isActive,
+    };
+  }
 
   findAll(query: ServicesListQueryDto) {
     const companyId = this.tenantService.requireCompanyId();
@@ -91,11 +105,19 @@ export class ServicesService {
       washerRate: (dto.washerRate ?? 0).toString(),
       packagerRate: (dto.packagerRate ?? 0).toString(),
     });
-    return this.serviceRepo.save(service);
+    const saved = await this.serviceRepo.save(service);
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.SERVICE,
+      entityId: saved.id,
+      action: DomainAuditAction.CREATE,
+      snapshot: { after: this.serviceSnapshot(saved) },
+    });
+    return saved;
   }
 
   async update(id: string, dto: UpdateServiceDto) {
     const service = await this.findOne(id);
+    const before = this.serviceSnapshot(service);
     if (dto.pricePerUnit !== undefined) {
       service.pricePerUnit = dto.pricePerUnit.toString();
     }
@@ -110,7 +132,14 @@ export class ServicesService {
       unitType: dto.unitType ?? service.unitType,
       isActive: dto.isActive ?? service.isActive,
     });
-    return this.serviceRepo.save(service);
+    const saved = await this.serviceRepo.save(service);
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.SERVICE,
+      entityId: saved.id,
+      action: DomainAuditAction.UPDATE,
+      snapshot: { before, after: this.serviceSnapshot(saved) },
+    });
+    return saved;
   }
 
   async remove(id: string) {
@@ -123,7 +152,14 @@ export class ServicesService {
         "Buyurtmalarda ishlatilgan xizmatni o'chirib bo'lmaydi",
       );
     }
+    const snapshot = this.serviceSnapshot(service);
     await this.serviceRepo.remove(service);
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.SERVICE,
+      entityId: id,
+      action: DomainAuditAction.DELETE,
+      snapshot: { before: snapshot },
+    });
     return { success: true };
   }
 }

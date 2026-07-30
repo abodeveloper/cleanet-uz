@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -183,7 +184,7 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
               {t('followUps.quality.feedback.description')}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4">
+          <DialogBody className="grid gap-4">
             <div className="grid gap-2 sm:grid-cols-3">
               {QUALITY_CALL_RESULTS.map((value) => (
                 <button
@@ -213,7 +214,7 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
                 rows={3}
               />
             </div>
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => closeFeedback(false)}>
               {t('common.actions.cancel')}
@@ -241,7 +242,7 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
               {t('followUps.reschedule.description')}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3">
+          <DialogBody className="grid gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t('operatorCall.fields.scheduledAt')}
@@ -252,7 +253,7 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
                 onChange={(e) => setScheduledAt(e.target.value)}
               />
             </div>
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRescheduleOpen(false)}>
               {t('common.actions.cancel')}

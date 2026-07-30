@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/badge';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -291,7 +292,7 @@ export function CompaniesPage() {
             </DialogDescription>
           </DialogHeader>
           {createdCredentials && (
-            <div className="space-y-2 text-sm">
+            <DialogBody className="space-y-2 text-sm">
               {[
                 [t('common.fields.company'), createdCredentials.companyName],
                 [t('companies.credentialsDialog.adminLabel'), createdCredentials.adminFullName],
@@ -306,7 +307,7 @@ export function CompaniesPage() {
                   <strong className="text-primary">{value}</strong>
                 </div>
               ))}
-            </div>
+            </DialogBody>
           )}
           <DialogFooter>
             <Button onClick={() => setCredentialsOpen(false)}>

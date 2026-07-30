@@ -54,6 +54,7 @@ import { Input } from '@/components/ui/input';
 import { MoneyInput } from '@/components/ui/money-input';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -744,7 +745,7 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
             <DialogTitle>{t('tasks.confirm.rewashTitle')}</DialogTitle>
             <DialogDescription>{t('tasks.confirm.rewashDesc')}</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3">
+          <DialogBody className="grid gap-3">
             <RewashCategoryFields
               category={rewashCategory}
               extraCategories={rewashExtra}
@@ -759,7 +760,7 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
               </label>
               <MultiImageUpload value={rewashPhotos} onChange={setRewashPhotos} />
             </div>
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmRewash(false)}>
               {t('common.actions.cancel')}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -66,7 +67,7 @@ export function RecordAdjustmentDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t('payroll.adjustment.title')}</DialogTitle>
           <DialogDescription>
@@ -74,7 +75,7 @@ export function RecordAdjustmentDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <DialogBody className="space-y-4">
           <div>
             <Label className="mb-1.5">{t('payroll.adjustment.type')}</Label>
             <Select
@@ -134,7 +135,7 @@ export function RecordAdjustmentDialog({
               </span>
             </label>
           ) : null}
-        </div>
+        </DialogBody>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

@@ -1,4 +1,11 @@
-import { useId, useCallback, type ReactNode } from "react";
+import {
+  useId,
+  useCallback,
+  useEffect,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import {
   Area,
   AreaChart,
@@ -123,7 +130,7 @@ export function ChartCard({
   className?: string;
 }) {
   return (
-    <Card className={cn(CHART_PALETTE, className)}>
+    <Card className={cn(CHART_PALETTE, "min-w-0 overflow-hidden", className)}>
       <CardHeader className="flex-row items-start justify-between gap-2 space-y-0 pb-3">
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-1.5">
@@ -136,7 +143,7 @@ export function ChartCard({
         </div>
         {action}
       </CardHeader>
-      <CardContent>{children}</CardContent>
+      <CardContent className="min-w-0 overflow-hidden">{children}</CardContent>
     </Card>
   );
 }
@@ -149,7 +156,79 @@ export function ChartEmpty({ label }: { label: string }) {
   );
 }
 
+/** Kategoriya + son — tartiblangan ro‘yxat (bar o‘rniga). */
+export function RankedList({
+  items,
+  formatValue = (n) => String(n),
+  maxRows = 8,
+  includeZero = false,
+}: {
+  items: { label: string; value: number; colorVar?: string }[];
+  formatValue?: (n: number) => string;
+  maxRows?: number;
+  /** 0 qiymatli qatorlarni ham ko‘rsatish. */
+  includeZero?: boolean;
+}) {
+  const rows = [...items]
+    .filter((r) => (includeZero ? r.value >= 0 : r.value > 0))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, maxRows);
+  if (!rows.length) return null;
+  const total = rows.reduce((s, r) => s + Math.max(r.value, 0), 0);
+  const max = Math.max(...rows.map((r) => r.value), 1);
+  return (
+    <ol className="space-y-3">
+      {rows.map((r, i) => {
+        const pct = total > 0 ? (r.value / total) * 100 : 0;
+        const widthPct =
+          r.value > 0 ? Math.max((r.value / max) * 100, 4) : 0;
+        const color = r.colorVar ?? SERIES[i % SERIES.length];
+        return (
+          <li key={`${r.label}-${i}`} className="space-y-1.5">
+            <div className="flex items-baseline gap-2 text-sm">
+              <span
+                className="mt-0.5 size-2.5 shrink-0 rounded-full"
+                style={{ backgroundColor: color }}
+              />
+              <span className="w-5 shrink-0 tabular-nums text-muted-foreground">
+                {i + 1}.
+              </span>
+              <span
+                className="min-w-0 flex-1 truncate font-medium"
+                title={r.label}
+              >
+                {r.label}
+              </span>
+              <span className="shrink-0 tabular-nums text-muted-foreground">
+                {pct.toFixed(0)}%
+              </span>
+              <span className="shrink-0 text-right font-semibold tabular-nums">
+                {formatValue(r.value)}
+              </span>
+            </div>
+            <div className="ml-[1.875rem] h-1.5 overflow-hidden rounded-full bg-muted/60">
+              <div
+                className="h-full rounded-full transition-[width]"
+                style={{
+                  width: `${widthPct}%`,
+                  backgroundColor: color,
+                }}
+              />
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 // ─── Themed tooltip ───────────────────────────────────────────
+
+const CHART_TOOLTIP_WRAPPER_STYLE: CSSProperties = {
+  zIndex: 50,
+  outline: "none",
+  pointerEvents: "none",
+};
 
 interface TooltipProps {
   active?: boolean;
@@ -174,12 +253,13 @@ function ChartTooltip({
 }: TooltipProps) {
   if (!active || !payload?.length) return null;
   const lbl = payload[0]?.payload?.label ?? payload[0]?.payload?.day ?? label;
+  const title = labelFormatter(String(lbl ?? ""));
   const multi = payload.length > 1;
   return (
-    <div className="rounded-lg border border-border/70 bg-popover px-3 py-2 shadow-lg">
-      <div className="text-[11px] text-muted-foreground">
-        {labelFormatter(String(lbl ?? ""))}
-      </div>
+    <div className="rounded-lg border border-border bg-card px-3 py-2 text-card-foreground shadow-lg">
+      {title ? (
+        <div className="text-[11px] text-muted-foreground">{title}</div>
+      ) : null}
       {multi ? (
         <ul className="mt-1.5 space-y-1">
           {payload.map((p) => (
@@ -204,7 +284,8 @@ function ChartTooltip({
         <div className="mt-0.5 flex items-center justify-between gap-4 text-sm">
           {payload[0].name &&
           payload[0].name !== "value" &&
-          payload[0].name !== payload[0].dataKey ? (
+          payload[0].name !== payload[0].dataKey &&
+          payload[0].name !== String(lbl ?? "") ? (
             <span className="text-muted-foreground">{payload[0].name}</span>
           ) : null}
           <span className="font-semibold tabular-nums">
@@ -273,6 +354,7 @@ export function TrendChart({
         />
         <Tooltip
           cursor={{ stroke: "var(--chart-grid)", strokeWidth: 1 }}
+          wrapperStyle={CHART_TOOLTIP_WRAPPER_STYLE}
           content={
             <ChartTooltip
               valueFormatter={formatValue}
@@ -365,6 +447,7 @@ export function MultiLineChart({
         />
         <Tooltip
           cursor={{ stroke: "var(--chart-grid)", strokeWidth: 1 }}
+          wrapperStyle={CHART_TOOLTIP_WRAPPER_STYLE}
           content={
             <ChartTooltip
               valueFormatter={formatValue}
@@ -378,8 +461,7 @@ export function MultiLineChart({
           iconSize={8}
         />
         {series.map((s, i) => {
-          const color =
-            SERIES_HEX[(i + colorOffset) % SERIES_HEX.length];
+          const color = SERIES_HEX[(i + colorOffset) % SERIES_HEX.length];
           return (
             <Line
               key={s.key}
@@ -436,6 +518,18 @@ function truncateTick(max = 16) {
   };
 }
 
+function useIsNarrow(breakpointPx = 640) {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(`(max-width: ${breakpointPx - 1}px)`);
+    const apply = () => setNarrow(mq.matches);
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, [breakpointPx]);
+  return narrow;
+}
+
 export function HBarChart({
   items,
   formatValue = (n) => String(n),
@@ -445,34 +539,122 @@ export function HBarChart({
   formatValue?: (n: number) => string;
   maxRows?: number;
 }) {
+  const narrow = useIsNarrow();
   const rows = items.slice(0, maxRows);
   if (!rows.length) return null;
+
+  // Mobil: Recharts Y-axis + LabelList sig‘maydi — RankedList ixchamroq.
+  if (narrow) {
+    return (
+      <RankedList
+        items={rows}
+        formatValue={formatValue}
+        maxRows={maxRows}
+        includeZero
+      />
+    );
+  }
+
   const height = Math.max(rows.length * 40, 80);
+  return (
+    <div className="h-full w-full min-w-0 max-w-full">
+      <ResponsiveContainer width="100%" height={height}>
+        <BarChart
+          data={rows}
+          layout="vertical"
+          margin={{ top: 0, right: 64, left: 4, bottom: 0 }}
+          barCategoryGap={10}
+        >
+          <XAxis type="number" hide />
+          <YAxis
+            type="category"
+            dataKey="label"
+            width={120}
+            tickLine={false}
+            axisLine={false}
+            tick={truncateTick(18)}
+          />
+          <Tooltip
+            cursor={{ fill: "var(--chart-grid)", opacity: 0.4 }}
+            wrapperStyle={CHART_TOOLTIP_WRAPPER_STYLE}
+            content={<ChartTooltip valueFormatter={formatValue} />}
+          />
+          <Bar
+            dataKey="value"
+            radius={[6, 6, 6, 6]}
+            barSize={18}
+            minPointSize={3}
+          >
+            {rows.map((r, i) => (
+              <Cell key={i} fill={r.colorVar ?? SERIES[i % SERIES.length]} />
+            ))}
+            <LabelList
+              dataKey="value"
+              position="right"
+              formatter={(v: unknown) => formatValue(Number(v))}
+              fill="var(--chart-ink)"
+              fontSize={11}
+              fontWeight={600}
+            />
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** Vertikal ustunlar (sinab ko‘rish / kam kategoriya). */
+export function VBarChart({
+  items,
+  formatValue = (n) => String(n),
+  height = 260,
+}: {
+  items: BarItem[];
+  formatValue?: (n: number) => string;
+  height?: number;
+}) {
+  const rows = items.filter((r) => r.value >= 0);
+  if (!rows.length) return null;
   return (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart
         data={rows}
-        layout="vertical"
-        margin={{ top: 0, right: 56, left: 8, bottom: 0 }}
-        barCategoryGap={10}
+        margin={{ top: 28, right: 8, left: 4, bottom: 48 }}
+        barCategoryGap="28%"
       >
-        <XAxis type="number" hide />
-        <YAxis
-          type="category"
+        <CartesianGrid
+          vertical={false}
+          stroke="var(--chart-grid)"
+          strokeDasharray="3 6"
+        />
+        <XAxis
           dataKey="label"
-          width={120}
           tickLine={false}
           axisLine={false}
-          tick={truncateTick(18)}
+          interval={0}
+          tick={{ fontSize: 11, fill: "var(--chart-axis)" }}
+          angle={-28}
+          textAnchor="end"
+          height={56}
+        />
+        <YAxis
+          tickLine={false}
+          axisLine={false}
+          width={40}
+          tick={{ fontSize: 11, fill: "var(--chart-axis)" }}
+          tickFormatter={(n: number) =>
+            Number.isInteger(n) ? String(n) : n.toFixed(1)
+          }
         />
         <Tooltip
-          cursor={{ fill: "var(--chart-grid)", opacity: 0.4 }}
+          cursor={{ fill: "var(--chart-grid)", opacity: 0.35 }}
+          wrapperStyle={CHART_TOOLTIP_WRAPPER_STYLE}
           content={<ChartTooltip valueFormatter={formatValue} />}
         />
         <Bar
           dataKey="value"
-          radius={[6, 6, 6, 6]}
-          barSize={18}
+          radius={[8, 8, 0, 0]}
+          maxBarSize={48}
           minPointSize={3}
         >
           {rows.map((r, i) => (
@@ -480,7 +662,7 @@ export function HBarChart({
           ))}
           <LabelList
             dataKey="value"
-            position="right"
+            position="top"
             formatter={(v: unknown) => formatValue(Number(v))}
             fill="var(--chart-ink)"
             fontSize={11}
@@ -507,6 +689,8 @@ export function DonutChart({
   formatValue = (n) => String(n),
   size = 168,
   compact = false,
+  legendBelow = false,
+  legendIncludeZero = false,
 }: {
   slices: DonutSlice[];
   centerLabel?: string;
@@ -515,33 +699,55 @@ export function DonutChart({
   /** Faqat maxsus joylar uchun (masalan: orders WIP). */
   size?: number;
   compact?: boolean;
+  /** Tor kartochkalarda legend doim pastga. Mobilida baribir pastga tushadi. */
+  legendBelow?: boolean;
+  /** 0 qiymatli qatorlar ham legendda. */
+  legendIncludeZero?: boolean;
 }) {
   const total = slices.reduce((s, x) => s + x.value, 0);
   const data = slices.filter((s) => s.value > 0);
+  const legendSlices = legendIncludeZero ? slices : data;
   const outer = size === 168 ? 78 : Math.round(size * 0.46);
   const inner = size === 168 ? 54 : Math.round(size * 0.32);
   const large = size > 168;
   return (
-    <div className="flex flex-wrap items-center gap-6">
+    <div
+      className={cn(
+        "flex w-full min-w-0 flex-col items-center gap-4",
+        !legendBelow && "sm:flex-row sm:flex-wrap sm:items-center sm:gap-5",
+      )}
+    >
       <div
-        className={cn("relative shrink-0", large && "isolate")}
+        className="relative isolate shrink-0"
         style={{ width: size, height: size }}
       >
-        {large && (centerValue || centerLabel) ? (
+        {centerValue || centerLabel ? (
           <div className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center text-center">
             {centerValue && (
-              <span className="max-w-[8rem] truncate text-lg font-semibold tabular-nums">
+              <span
+                className={cn(
+                  "truncate font-semibold tabular-nums",
+                  large ? "max-w-[8rem] text-lg" : "max-w-[6.5rem] text-sm",
+                )}
+              >
                 {centerValue}
               </span>
             )}
             {centerLabel && (
-              <span className="mt-0.5 max-w-[8rem] truncate text-[11px] leading-tight text-muted-foreground">
+              <span
+                className={cn(
+                  "mt-0.5 truncate leading-tight text-muted-foreground",
+                  large
+                    ? "max-w-[8rem] text-[11px]"
+                    : "max-w-[6.5rem] text-[10px]",
+                )}
+              >
                 {centerLabel}
               </span>
             )}
           </div>
         ) : null}
-        <div className={cn(large && "relative z-10 size-full")}>
+        <div className="relative z-10 size-full">
           <ResponsiveContainer width={size} height={size}>
             <PieChart>
               <Pie
@@ -563,72 +769,45 @@ export function DonutChart({
                 ))}
               </Pie>
               <Tooltip
-                wrapperStyle={
-                  large ? { zIndex: 40, outline: "none" } : undefined
-                }
-                content={
-                  <ChartTooltip
-                    valueFormatter={formatValue}
-                  />
-                }
+                wrapperStyle={CHART_TOOLTIP_WRAPPER_STYLE}
+                content={<ChartTooltip valueFormatter={formatValue} />}
               />
             </PieChart>
           </ResponsiveContainer>
         </div>
-        {!large && (centerValue || centerLabel) ? (
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-            {centerValue && (
-              <span className="max-w-[6.5rem] truncate text-sm font-semibold tabular-nums">
-                {centerValue}
-              </span>
-            )}
-            {centerLabel && (
-              <span className="mt-0.5 max-w-[6.5rem] truncate text-[10px] text-muted-foreground">
-                {centerLabel}
-              </span>
-            )}
-          </div>
-        ) : null}
       </div>
       <div
         className={cn(
-          "min-w-0 flex-1",
-          compact ? "space-y-0.5" : "space-y-2",
+          "w-full min-w-0 flex-1 overflow-hidden",
+          compact ? "space-y-1.5" : "space-y-2",
         )}
       >
-        {slices.map((s, i) => {
+        {legendSlices.map((s, i) => {
           const pct = total > 0 ? (s.value / total) * 100 : 0;
+          const colorIdx = slices.indexOf(s);
           return (
             <div
-              key={i}
+              key={`${s.label}-${i}`}
               className={cn(
-                "flex items-center",
-                compact
-                  ? "min-w-0 gap-1.5 text-[11px] leading-snug"
-                  : "gap-2.5 text-sm",
+                "grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 text-sm",
+                compact && "leading-snug",
               )}
             >
               <span
-                className={cn(
-                  "shrink-0 rounded-full",
-                  compact ? "size-2" : "size-2.5",
-                )}
+                className="size-2.5 shrink-0 rounded-full"
                 style={{
-                  backgroundColor: s.colorVar ?? SERIES[i % SERIES.length],
+                  backgroundColor:
+                    s.colorVar ??
+                    SERIES[(colorIdx >= 0 ? colorIdx : i) % SERIES.length],
                 }}
               />
-              <span className="min-w-0 flex-1 truncate text-muted-foreground">
+              <span className="truncate text-muted-foreground" title={s.label}>
                 {s.label}
               </span>
-              <span className="text-xs tabular-nums text-muted-foreground">
+              <span className="tabular-nums text-muted-foreground">
                 {pct.toFixed(0)}%
               </span>
-              <span
-                className={cn(
-                  "text-right font-semibold tabular-nums",
-                  compact ? "w-10 shrink-0" : "w-24",
-                )}
-              >
+              <span className="min-w-[1.5rem] text-right font-semibold tabular-nums">
                 {formatValue(s.value)}
               </span>
             </div>

@@ -17,6 +17,7 @@ export type NotificationTopicKey =
   | 'followup'
   | 'quality'
   | 'debt'
+  | 'security'
   // Mijozlar (tashqi)
   | 'customer_pickup'
   | 'customer_delivery'
@@ -205,7 +206,7 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
       {
         text: 'Sizga buyurtmani yetkazish tayinlandi',
         who: 'Tayinlangan haydovchi',
-        when: 'Yetkazish haydovchisi biriktirilganda',
+        when: 'Operator buyurtma tayyor bo‘lgach yetkazishni rejalashtirganda',
       },
       {
         text: "Yetkazish vaqti o'zgardi",
@@ -380,6 +381,25 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     ],
   },
   {
+    key: 'security',
+    audience: 'staff',
+    channels: STAFF_CHANNELS,
+    examples: [
+      {
+        id: 'security_new_device',
+        text: 'Yangi qurilmadan kirish',
+        who: 'Admin',
+        when: 'Xodim tanishmagan qurilmadan tizimga kirganda',
+      },
+      {
+        id: 'security_login_bruteforce',
+        text: 'Ko‘p marta noto‘g‘ri kirish',
+        who: 'Admin',
+        when: '15 daqiqada 5+ muvaffaqiyatsiz login urinishi',
+      },
+    ],
+  },
+  {
     key: 'customer_ready',
     audience: 'customer',
     channels: CUSTOMER_CHANNELS,
@@ -470,6 +490,9 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   quality_complaint: 'quality',
 
   debt_reminder: 'debt',
+
+  security_new_device: 'security',
+  security_login_bruteforce: 'security',
 };
 
 export function topicForType(type: string): NotificationTopicKey | null {

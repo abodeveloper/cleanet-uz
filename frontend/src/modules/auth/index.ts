@@ -18,6 +18,9 @@ export {
   useChangePassword,
   useMyCompany,
   useUpdateMyCompany,
+  useTelegramLinkStatus,
+  useCreateTelegramLink,
+  useUnlinkTelegram,
 } from './hooks/useAuthMutations';
 export { useUploadUserAvatar, useRemoveUserAvatar } from './hooks/useUserAvatar';
 export { useSavePreference } from './hooks/usePreferences';

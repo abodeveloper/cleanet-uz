@@ -20,6 +20,22 @@ export class Company {
   @Column({ type: 'varchar', length: 20, nullable: true })
   phone: string | null;
 
+  /**
+   * Mijozlar uchun aloqa telefoni (Telegram bot «Aloqa»).
+   * `phone` — tizim/korxona asosiy raqami; bu — mijozlarga ko‘rsatiladigan alohida raqam.
+   */
+  @Column({
+    name: 'customer_phone',
+    type: 'varchar',
+    length: 20,
+    nullable: true,
+  })
+  customerPhone: string | null;
+
+  /** Korxona manzili (mijoz botida aloqa uchun). */
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  address: string | null;
+
   @Column({
     name: 'subscription_status',
     type: 'enum',
@@ -66,6 +82,50 @@ export class Company {
    */
   @Column({ name: 'quality_call_enabled', type: 'boolean', default: true })
   qualityCallEnabled: boolean;
+
+  /**
+   * Audit jurnallarini saqlash muddati (kun). Minimum 30.
+   * Cron har korxona uchun shu qiymat bo‘yicha eski yozuvlarni o‘chiradi.
+   */
+  @Column({ name: 'audit_retention_days', type: 'int', default: 365 })
+  auditRetentionDays: number;
+
+  /**
+   * Ixtiyoriy korxona mijoz boti. Sozlanganda mijozlar shu botdan foydalanadi;
+   * xodimlar platforma (SmartWash) botida qoladi.
+   */
+  @Column({
+    name: 'telegram_bot_token',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  telegramBotToken: string | null;
+
+  @Column({
+    name: 'telegram_bot_username',
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+  })
+  telegramBotUsername: string | null;
+
+  /** Telegram setMyDescription — mijoz boti bio matni (max 512). */
+  @Column({
+    name: 'telegram_bot_description',
+    type: 'varchar',
+    length: 512,
+    nullable: true,
+  })
+  telegramBotDescription: string | null;
+
+  @Column({
+    name: 'telegram_webhook_secret',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  telegramWebhookSecret: string | null;
 
   @OneToMany(() => User, (user) => user.company)
   users: User[];

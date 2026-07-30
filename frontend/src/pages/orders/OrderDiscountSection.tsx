@@ -113,7 +113,7 @@ export function OrderDiscountSection({ services }: OrderDiscountSectionProps) {
       <label className="flex cursor-pointer items-center gap-3">
         <input
           type="checkbox"
-          className="size-4 rounded accent-teal-600"
+          className="size-4 rounded accent-primary"
           {...register('discountEnabled')}
         />
         <span className="font-medium">{t('createOrder.discount.enable')}</span>

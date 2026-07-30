@@ -118,7 +118,8 @@ export function useCancelOrder(orderId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (reason: string) => ordersApi.cancelOrder(orderId, reason),
+    mutationFn: (data: { category: string; reason: string }) =>
+      ordersApi.cancelOrder(orderId, data),
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
       queryClient.invalidateQueries({

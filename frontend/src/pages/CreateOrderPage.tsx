@@ -367,7 +367,7 @@ export function CreateOrderPage() {
                           <label className="flex cursor-pointer items-center gap-3">
                             <input
                               type="checkbox"
-                              className="size-4 rounded accent-teal-600"
+                              className="size-4 rounded accent-primary"
                               checked={sameAsPickupDriver}
                               onChange={(e) => {
                                 const checked = e.target.checked;

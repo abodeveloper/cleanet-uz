@@ -12,6 +12,9 @@ import { resolveCorsPolicy, isOriginAllowed } from './config/cors.config';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
+  // Reverse proxy ortidagi haqiqiy klient IP (X-Forwarded-For).
+  app.set('trust proxy', 1);
+
   // Xavfsizlik sarlavhalari. Bu API (HTML app emas), shuning uchun:
   //  • contentSecurityPolicy o'chirilgan — Swagger UI (/api/docs) ni buzmaslik uchun.
   //  • crossOriginResourcePolicy: cross-origin — /uploads rasmlari frontend

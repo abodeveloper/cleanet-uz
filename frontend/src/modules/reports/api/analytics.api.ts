@@ -70,13 +70,14 @@ export interface OrdersReport {
     count: number;
     value: string;
     reasons: { reason: string; count: number }[];
+    fromStatuses?: { status: string; count: number }[];
   };
   rewash: {
     counted: number;
     returned: number;
     rate: string;
     reasons: { reason: string; count: number }[];
-    byRole: { role: string; count: number }[];
+    bySource: { source: string; count: number }[];
   };
   stages: {
     pickupLag: string;
@@ -290,6 +291,8 @@ export type RoleScorecard =
       conversionRate: string | null;
       activeDays: number;
       avgPerDay: string;
+      callsTotal: number;
+      callOutcomes: { type: string; count: number }[];
     }
   | {
       kind: 'cashier';
@@ -309,6 +312,8 @@ export type RoleScorecard =
       revenueDelivered: string;
       cashCollected: string;
       cashPayments: number;
+      activeDays: number;
+      avgPerDay: string;
     }
   | { kind: 'worker' };
 
@@ -344,6 +349,17 @@ export interface WorkforceDetail {
   rewashRateGrowth?: number | null;
   pickupCountGrowth?: number | null;
   deliveryCountGrowth?: number | null;
+  /** Operator — ochilgan buyurtmalar o‘sishi. */
+  ordersCreatedGrowth?: number | null;
+  /** Operator — buyurtmalar summasi o‘sishi. */
+  revenueGrowth?: number | null;
+  /** Operator — sotuv konversiyasi o‘sishi. */
+  conversionRateGrowth?: number | null;
+  /** Operator — bekor foizi o‘sishi (past bo‘lishi yaxshi). */
+  cancelRateGrowth?: number | null;
+  cashCollectedGrowth?: number | null;
+  onTimeRateGrowth?: number | null;
+  tripsGrowth?: number | null;
   serviceBreakdown: WorkerServiceRow[];
   dailyTrend: {
     day: string;
@@ -351,7 +367,16 @@ export interface WorkforceDetail {
     measureSqm?: number;
     measureKg?: number;
     measurePiece?: number;
-    /** Kunlik ish bo‘yicha haq (variable). */
+    /** Operator — kunlik ochilgan buyurtmalar summasi (grafik). */
+    revenue?: number;
+    /** Operator — shu kuni yetkazilgan buyurtmalar soni. */
+    completedCount?: number;
+    /** Operator — shu kuni yetkazilgan buyurtmalar summasi (haq bilan bir xil sana). */
+    completedRevenue?: number;
+    /** Haydovchi — kunlik olib kelish / yetkazish. */
+    pickups?: number;
+    deliveries?: number;
+    /** Kunlik ish bo‘yicha haq (variable) — yetkazilgan kun. */
     earned?: number;
   }[];
   /** m² / kg / dona xizmatlar: kunlik multi-line chart. */
@@ -426,6 +451,57 @@ export interface WorkerWorkLines {
   lines: WorkerWorkLine[];
   totalEarned: string;
   totalMeasure: string;
+}
+
+/** Operator — kunlik ochilgan buyurtmalar (modal). */
+export interface OperatorDayOrder {
+  orderId: string;
+  orderNumber: number;
+  date: string;
+  status: string;
+  totalAmount: string;
+  earned?: string;
+  percent?: number | null;
+  perOrder?: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+}
+
+export interface OperatorDayOrders {
+  day: string;
+  count: number;
+  openedCount?: number;
+  deliveredCount?: number;
+  totalAmount: string;
+  openedAmount?: string;
+  totalEarned?: string;
+  /** Asosiy ro‘yxat (yetkazilgan; yo‘q bo‘lsa ochilgan). */
+  orders: OperatorDayOrder[];
+  opened?: OperatorDayOrder[];
+  delivered?: OperatorDayOrder[];
+}
+
+/** Haydovchi — kunlik reys. */
+export interface DriverDayTrip {
+  orderId: string;
+  orderNumber: number;
+  date: string;
+  status: string;
+  kind: 'pickup' | 'delivery';
+  totalAmount: string;
+  earned?: string;
+  percent?: number | null;
+  customerName: string | null;
+  customerPhone: string | null;
+}
+
+export interface DriverDayTrips {
+  day: string;
+  count: number;
+  pickups: number;
+  deliveries: number;
+  totalEarned: string;
+  trips: DriverDayTrip[];
 }
 
 // ─── Services ─────────────────────────────────────────────────
@@ -504,13 +580,40 @@ export interface PnlReport {
   totalExpenses: string;
   profit: string;
   margin: string;
-  expensesByCategory: { category: string; total: string }[];
+  expensesByCategory: {
+    category: string;
+    total: string;
+    percentOfRevenue?: string;
+  }[];
   incomeByMethod: { cash: string; click: string; terminal: string };
   incomeByType: { type: string; total: string }[];
   revenueByService: { name: string; revenue: string }[];
   discounts: string;
   debt: string;
   cancelLoss: string;
+  completed: {
+    count: number;
+    amount: string;
+  };
+  /**
+   * Ish jarayoni: yetkazilgan summa = 100%.
+   * Tarif ulushi (haydovchi/yuvuvchi/…) + operatsion chiqim + qolgan.
+   */
+  structure: {
+    base: string;
+    byRole: {
+      driver: { amount: string; percent: string };
+      washer: { amount: string; percent: string };
+      packager: { amount: string; percent: string };
+      operator: { amount: string; percent: string };
+    };
+    labor: string;
+    laborPercent: string;
+    operating: string;
+    operatingPercent: string;
+    remaining: string;
+    remainingPercent: string;
+  };
 }
 
 export type CashFlowAccount =
@@ -591,6 +694,30 @@ export const analyticsApi = {
         ? '/reports/me/workforce/lines'
         : `/reports/workforce/${workerId}/lines`;
     return api.get<WorkerWorkLines>(url, { params }).then((res) => res.data);
+  },
+  operatorDayOrders: (
+    workerId: string | 'me',
+    r: DateRangeParams & { day: string },
+  ) => {
+    const params: Record<string, string> = { ...toParams(r), day: r.day };
+    const url =
+      workerId === 'me'
+        ? '/reports/me/workforce/orders'
+        : `/reports/workforce/${workerId}/orders`;
+    return api
+      .get<OperatorDayOrders>(url, { params })
+      .then((res) => res.data);
+  },
+  driverDayTrips: (
+    workerId: string | 'me',
+    r: DateRangeParams & { day: string },
+  ) => {
+    const params: Record<string, string> = { ...toParams(r), day: r.day };
+    const url =
+      workerId === 'me'
+        ? '/reports/me/workforce/trips'
+        : `/reports/workforce/${workerId}/trips`;
+    return api.get<DriverDayTrips>(url, { params }).then((res) => res.data);
   },
   pnl: (r: DateRangeParams) =>
     api

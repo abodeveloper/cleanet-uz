@@ -177,6 +177,8 @@ export enum ExpenseCategory {
   TRANSPORT = 'transport',
   EQUIPMENT = 'equipment',
   TAX = 'tax',
+  /** Xodim / jamoa ovqatlanishi (oshxona, yetkazib berish va hokazo). */
+  FOOD = 'food',
   OTHER = 'other',
 }
 
@@ -324,6 +326,39 @@ export const REWASH_CATEGORIES: RewashCategory[] = [
 ];
 
 /**
+ * Buyurtmani bekor qilish sababi (hisobot/KPI).
+ * Erkin matn (`cancel_reason`) — qo‘shimcha izoh (har doim majburiy).
+ */
+export enum CancelReasonCategory {
+  /** Mijoz kerak emas dedi / o‘ylab ko‘rdi (har qanday bosqich). */
+  CUSTOMER_REFUSED = 'customer_refused',
+  /** Narx, o‘lchovdan keyin yoki topshirishda kelishmovchilik. */
+  PRICE = 'price',
+  /** Muddat, kun yoki shoshilinchlik mos kelmadi. */
+  SCHEDULE = 'schedule',
+  /** Telefon / uyda yo‘q — olib kelish yoki yetkazishda. */
+  NO_CONTACT = 'no_contact',
+  /** Noto‘g‘ri kiritilgan yoki dublikat. */
+  ENTRY_ERROR = 'entry_error',
+  /** Manzil, zona, kirish — olib kelish/yetkazish imkonsiz. */
+  LOGISTICS = 'logistics',
+  /** Natijadan norozi (ko‘pincha topshirishda: dog‘, hid, shikast). */
+  QUALITY = 'quality',
+  OTHER = 'other',
+}
+
+export const CANCEL_REASON_CATEGORIES: CancelReasonCategory[] = [
+  CancelReasonCategory.CUSTOMER_REFUSED,
+  CancelReasonCategory.PRICE,
+  CancelReasonCategory.SCHEDULE,
+  CancelReasonCategory.NO_CONTACT,
+  CancelReasonCategory.ENTRY_ERROR,
+  CancelReasonCategory.LOGISTICS,
+  CancelReasonCategory.QUALITY,
+  CancelReasonCategory.OTHER,
+];
+
+/**
  * Buxgalteriya defteri (general ledger) hisoblari.
  * Har pul harakati ikki tomonlama (debit/credit) yoziladi; hisob balansi
  * shu hisobga tegishli debit − credit (yoki teskarisi, hisob turiga qarab).
@@ -427,6 +462,39 @@ export enum FinancialAuditAction {
   APPROVE = 'approve',
   REJECT = 'reject',
   REFUND = 'refund',
+}
+
+/** Konfiguratsiya / mijoz auditi (domain) — qaysi obyekt. */
+export enum DomainAuditEntityType {
+  COMPANY = 'company',
+  SERVICE = 'service',
+  PAYROLL_SETTINGS = 'payroll_settings',
+  COMPENSATION_PLAN = 'compensation_plan',
+  CUSTOMER = 'customer',
+}
+
+/** Domain audit amali. */
+export enum DomainAuditAction {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+}
+
+/**
+ * Xavfsizlik auditi hodisalari: autentifikatsiya, parol, xodim boshqaruvi.
+ * Append-only jurnal — kim, qachon, qayerdan (IP/UA).
+ */
+export enum SecurityAuditEvent {
+  LOGIN_SUCCESS = 'login_success',
+  LOGIN_FAILURE = 'login_failure',
+  PASSWORD_CHANGE = 'password_change',
+  PASSWORD_RESET_REQUEST = 'password_reset_request',
+  PASSWORD_RESET_SUCCESS = 'password_reset_success',
+  PASSWORD_RESET_FAILURE = 'password_reset_failure',
+  USER_CREATED = 'user_created',
+  USER_UPDATED = 'user_updated',
+  USER_DELETED = 'user_deleted',
+  USER_PASSWORD_RESET = 'user_password_reset',
 }
 
 export const ORDER_STATUS_FLOW: OrderLifecycleStatus[] = [

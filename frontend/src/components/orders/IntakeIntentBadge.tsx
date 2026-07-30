@@ -45,7 +45,7 @@ const INTENT_STYLE: Record<IntakeIntent, string> = {
   pickup: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200',
   rework: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200',
   storage: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200',
-  reschedule: 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-200',
+  reschedule: 'bg-primary/10 text-primary',
   unknown: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-200',
 };
 

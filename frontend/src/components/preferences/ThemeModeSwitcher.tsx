@@ -1,7 +1,15 @@
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Check, Monitor, Moon, Sun } from 'lucide-react';
 import { useThemeStore, type ThemeMode } from '@/stores/theme-store';
 import { useTranslation } from '@/i18n';
 import { useSavePreference } from '@/modules/auth';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 
 const MODES: { value: ThemeMode; icon: typeof Sun; labelKey: string }[] = [
@@ -11,7 +19,7 @@ const MODES: { value: ThemeMode; icon: typeof Sun; labelKey: string }[] = [
 ];
 
 interface ThemeModeSwitcherProps {
-  variant?: 'panel' | 'compact' | 'sidebar';
+  variant?: 'panel' | 'compact' | 'sidebar' | 'dropdown';
   className?: string;
 }
 
@@ -28,6 +36,42 @@ export function ThemeModeSwitcher({
     savePreference({ themeMode: mode });
   };
 
+  if (variant === 'dropdown') {
+    const activeMode = MODES.find((m) => m.value === theme) ?? MODES[2];
+    const ActiveIcon = activeMode.icon;
+
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            title={t(activeMode.labelKey)}
+            className={cn('rounded-md text-muted-foreground', className)}
+          >
+            <ActiveIcon className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-44">
+          <DropdownMenuLabel>{t('theme.title')}</DropdownMenuLabel>
+          {MODES.map(({ value, icon: Icon, labelKey }) => (
+            <DropdownMenuItem
+              key={value}
+              onClick={() => applyTheme(value)}
+              className="justify-between"
+            >
+              <span className="flex items-center gap-2">
+                <Icon className="size-4" />
+                {t(labelKey)}
+              </span>
+              {theme === value && <Check className="size-4 text-primary" />}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
   if (variant === 'compact') {
     const cycle: ThemeMode[] = ['light', 'dark', 'system'];
     const next = cycle[(cycle.indexOf(theme) + 1) % cycle.length];
@@ -40,7 +84,7 @@ export function ThemeModeSwitcher({
         onClick={() => applyTheme(next)}
         title={t(activeMode.labelKey)}
         className={cn(
-          'flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
+          'flex size-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
           className,
         )}
       >

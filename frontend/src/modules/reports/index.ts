@@ -17,7 +17,6 @@ export {
   useSaveCashClose,
   useReopenCashClose,
   useRecordEncashment,
-  useFinancialAudit,
 } from './hooks/useReports';
 export type {
   LedgerAccount,
@@ -49,6 +48,10 @@ export type {
   DailyMeasureByServiceBlock,
   WorkerWorkLine,
   WorkerWorkLines,
+  OperatorDayOrder,
+  OperatorDayOrders,
+  DriverDayTrip,
+  DriverDayTrips,
   RoleScorecard,
   EmployeeRole,
   SourceOrder,
@@ -65,6 +68,8 @@ export {
   useWorkforceDetail,
   useMyWorkforceDetail,
   useWorkforceWorkLines,
+  useOperatorDayOrders,
+  useDriverDayTrips,
   usePnlReport,
   useCashFlowReport,
 } from './hooks/useAnalytics';

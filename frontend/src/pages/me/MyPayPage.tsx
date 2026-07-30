@@ -173,14 +173,12 @@ export function MyPayPage() {
             {showRewash ? t('myPay.formulaRewash') : t('myPay.formula')}
           </p>
 
-          <div className="max-w-md">
-            <CompensationPlanCard
-              plan={plan}
-              roleLabel={
-                data.role ? (roles[data.role] ?? data.role) : undefined
-              }
-            />
-          </div>
+          <CompensationPlanCard
+            plan={plan}
+            roleLabel={
+              data.role ? (roles[data.role] ?? data.role) : undefined
+            }
+          />
 
           <WorkerServiceBreakdown
             rows={data.serviceBreakdown ?? []}

@@ -24,6 +24,7 @@ import { SaveCashCloseDto } from './dto/save-cash-close.dto';
 import { EncashmentDto } from './dto/encashment.dto';
 import { FinancialAuditQueryDto } from './dto/financial-audit-query.dto';
 import { WorkforceLinesQueryDto } from './dto/workforce-lines-query.dto';
+import { OperatorDayOrdersQueryDto } from './dto/operator-day-orders-query.dto';
 import { ReportsService } from './reports.service';
 
 @ApiTags('Hisobotlar')
@@ -185,6 +186,30 @@ export class ReportsController {
     return this.reportsService.getWorkforceWorkLines(user.userId, query);
   }
 
+  @Get('me/workforce/orders')
+  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: 'Operator: kunlik ochilgan buyurtmalar (modal)',
+  })
+  getMyOperatorDayOrders(
+    @Query() query: OperatorDayOrdersQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.reportsService.getOperatorDayOrders(user.userId, query);
+  }
+
+  @Get('me/workforce/trips')
+  @Roles(UserRole.DRIVER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: 'Haydovchi: kunlik reyslar — olib kelish / yetkazish (modal)',
+  })
+  getMyDriverDayTrips(
+    @Query() query: OperatorDayOrdersQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.reportsService.getDriverDayTrips(user.userId, query);
+  }
+
   @Get('workforce')
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Xodimlar: ish, rewash, haq (leaderboard)' })
@@ -202,6 +227,30 @@ export class ReportsController {
     @Query() query: WorkforceLinesQueryDto,
   ) {
     return this.reportsService.getWorkforceWorkLines(workerId, query);
+  }
+
+  @Get('workforce/:workerId/orders')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: 'Operator: kunlik ochilgan buyurtmalar (modal)',
+  })
+  getOperatorDayOrders(
+    @Param('workerId') workerId: string,
+    @Query() query: OperatorDayOrdersQueryDto,
+  ) {
+    return this.reportsService.getOperatorDayOrders(workerId, query);
+  }
+
+  @Get('workforce/:workerId/trips')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: 'Haydovchi: kunlik reyslar (modal)',
+  })
+  getDriverDayTrips(
+    @Param('workerId') workerId: string,
+    @Query() query: OperatorDayOrdersQueryDto,
+  ) {
+    return this.reportsService.getDriverDayTrips(workerId, query);
   }
 
   @Get('workforce/:workerId')

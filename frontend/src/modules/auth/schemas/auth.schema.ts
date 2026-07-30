@@ -46,11 +46,31 @@ export const companySettingsSchema = z
       .refine((val) => !val || phoneSchema.safeParse(val).success, {
         message: "Telefon +998XXXXXXXXX formatida bo'lishi kerak",
       }),
-    // Kechib yuborish (write-off) sozlamalari
+    customerPhone: z
+      .string()
+      .refine((val) => !val || phoneSchema.safeParse(val).success, {
+        message: "Telefon +998XXXXXXXXX formatida bo'lishi kerak",
+      }),
+    address: z.string().max(500).optional(),
     waiverMaxAmount: nonNegativeMoney("To'g'ri summa kiriting"),
     waiverCommentThreshold: nonNegativeMoney("To'g'ri summa kiriting"),
-    // Yetkazishdan keyingi sifat baholash qo'ng'irog'i
     qualityCallEnabled: z.boolean(),
+    auditRetentionDays: z
+      .string()
+      .refine(
+        (val) => {
+          const n = Number(val);
+          return Number.isInteger(n) && n >= 30 && n <= 3650;
+        },
+        { message: '30–3650 kun oralig‘ida butun son kiriting' },
+      ),
+    telegramBotUsername: z.string().optional(),
+    telegramBotDescription: z
+      .string()
+      .max(512, 'Description 512 belgidan oshmasligi kerak')
+      .optional(),
+    telegramBotToken: z.string().optional(),
+    telegramWebhookSecret: z.string().optional(),
   })
   .refine(
     (data) =>

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -39,14 +40,14 @@ export function RejectExpenseDialog({ expense, onClose }: RejectExpenseDialogPro
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-1.5">
+        <DialogBody className="space-y-1.5">
           <Label>{t('expenses.rejectReasonLabel')}</Label>
           <Textarea
             placeholder={t('expenses.rejectReasonPlaceholder')}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
-        </div>
+        </DialogBody>
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>

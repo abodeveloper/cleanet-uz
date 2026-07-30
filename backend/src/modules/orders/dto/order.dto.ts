@@ -25,6 +25,7 @@ import {
   OrderDiscountType,
   OrderLogisticsMode,
   RewashCategory,
+  CancelReasonCategory,
 } from '../../../common/enums';
 
 export class ServicePriceOverrideDto {
@@ -370,7 +371,16 @@ export class ReturnItemsForRewashDto {
 }
 
 export class CancelOrderDto {
-  @ApiProperty({ description: 'Bekor qilish sababi (majburiy)' })
+  @ApiProperty({
+    enum: CancelReasonCategory,
+    description: 'Bekor qilish turi (majburiy)',
+  })
+  @IsEnum(CancelReasonCategory)
+  category: CancelReasonCategory;
+
+  @ApiProperty({
+    description: 'Bekor qilish izohi (majburiy)',
+  })
   @IsString()
   @IsNotEmpty()
   @MaxLength(1000)

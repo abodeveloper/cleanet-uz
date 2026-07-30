@@ -7,7 +7,6 @@ import {
   ExpenseCategory,
   ExpensePaidBy,
   ExpenseStatus,
-  FinancialAuditEntityType,
   FollowUpKind,
   LedgerAccount,
   OrderActivityType,
@@ -34,6 +33,7 @@ import {
   FinanceReportQueryDto,
   IncomeQueryDto,
 } from './dto/finance-report-query.dto';
+import { FinancialAuditQueryDto } from './dto/financial-audit-query.dto';
 import { Customer } from '../../entities/customer.entity';
 import { CustomerCallLog } from '../../entities/customer-call-log.entity';
 import { OrderActivityLog } from '../../entities/order-activity-log.entity';
@@ -108,27 +108,24 @@ export class ReportsService {
     private readonly financialAudit: FinancialAuditService,
   ) {}
 
-  /** Moliyaviy audit jurnali (oxirgi amallar; ixtiyoriy tur bo'yicha filtr). */
-  async getFinancialAudit(query: {
-    entityType?: FinancialAuditEntityType;
-    limit?: number;
-  }) {
-    const rows = await this.financialAudit.findRecent(
-      query.entityType,
-      query.limit ?? 100,
-    );
-    return rows.map((r) => ({
-      id: r.id,
-      entityType: r.entityType,
-      entityId: r.entityId,
-      action: r.action,
-      actorId: r.actorId,
-      actorName: r.actor?.fullName ?? null,
-      actorRole: r.actorRole,
-      note: r.note,
-      snapshot: r.snapshot,
-      createdAt: r.createdAt,
-    }));
+  /** Moliyaviy audit jurnali (qidiruv, filtr, sahifalash). */
+  async getFinancialAudit(query: FinancialAuditQueryDto) {
+    const result = await this.financialAudit.findPaginated(query);
+    return {
+      ...result,
+      data: result.data.map((r) => ({
+        id: r.id,
+        entityType: r.entityType,
+        entityId: r.entityId,
+        action: r.action,
+        actorId: r.actorId,
+        actorName: r.actor?.fullName ?? null,
+        actorRole: r.actorRole,
+        note: r.note,
+        snapshot: r.snapshot,
+        createdAt: r.createdAt,
+      })),
+    };
   }
 
   // ─── Analitika: umumiy yordamchilar ───────────────────────────
@@ -148,11 +145,30 @@ export class ReportsService {
     return { range, prev };
   }
 
-  /** O'sish foizi: (joriy − oldingi) / oldingi × 100. Oldingi 0 bo'lsa null. */
+  /** O'sish foizi: (joriy − oldingi) / oldingi × 100. */
   private growth(current: number, previous: number): number | null {
-    // Oldingi davrda taqqoslash uchun ma'lumot bo'lmasa, o'sish % ma'nosiz — null
-    // (frontend "pill"ni yashiradi). Chalg'ituvchi "+100%" ko'rsatilmaydi.
-    if (previous <= 0) return null;
+    if (!Number.isFinite(current) || !Number.isFinite(previous)) return null;
+    if (previous < 0) return null;
+    // Oldingi davr 0: joriy ham 0 → solishtirish yo'q; joriy > 0 → +100%.
+    if (previous === 0) {
+      if (current === 0) return null;
+      return 100;
+    }
+    return ((current - previous) / previous) * 100;
+  }
+
+  /**
+   * Foizli KPI (bekor %, konversiya, rewash): 0% ham haqiqiy baza.
+   * `hadSample` — oldingi davrda solishtirish uchun yetarli hodisa borligi.
+   */
+  private rateGrowth(
+    current: number,
+    previous: number,
+    hadSample: boolean,
+  ): number | null {
+    if (!hadSample) return null;
+    if (!Number.isFinite(current) || !Number.isFinite(previous)) return null;
+    if (previous === 0) return current === 0 ? 0 : 100;
     return ((current - previous) / previous) * 100;
   }
 
@@ -1000,7 +1016,13 @@ export class ReportsService {
       count: Number(r.count),
     }));
 
-    const [createdCount, completedRow, cancelledRow, cancelReasonRows] =
+    const [
+      createdCount,
+      completedRow,
+      cancelledRow,
+      cancelReasonRows,
+      cancelFromStatusRows,
+    ] =
       await Promise.all([
         this.orderRepo
           .createQueryBuilder('o')
@@ -1037,7 +1059,10 @@ export class ReportsService {
           .getRawOne<{ count: string; value: string }>(),
         this.orderRepo
           .createQueryBuilder('o')
-          .select('COALESCE(o.cancel_reason, :none)', 'reason')
+          .select(
+            'COALESCE(o.cancel_reason_category, :none)',
+            'category',
+          )
           .addSelect('COUNT(*)', 'count')
           .where('o.company_id = :companyId', { companyId })
           .andWhere('o.cancelled_at BETWEEN :from AND :to', {
@@ -1045,10 +1070,27 @@ export class ReportsService {
             to: range.to,
           })
           .setParameter('none', '—')
-          .groupBy('o.cancel_reason')
+          .groupBy('o.cancel_reason_category')
           .orderBy('count', 'DESC')
           .limit(10)
-          .getRawMany<{ reason: string; count: string }>(),
+          .getRawMany<{ category: string; count: string }>(),
+        this.orderRepo
+          .createQueryBuilder('o')
+          .select(
+            'COALESCE(o.cancelled_from_status, :none)',
+            'status',
+          )
+          .addSelect('COUNT(*)', 'count')
+          .where('o.company_id = :companyId', { companyId })
+          .andWhere('o.cancelled_at BETWEEN :from AND :to', {
+            from: range.from,
+            to: range.to,
+          })
+          .setParameter('none', '—')
+          .groupBy('o.cancelled_from_status')
+          .orderBy('count', 'DESC')
+          .limit(12)
+          .getRawMany<{ status: string; count: string }>(),
       ]);
 
     // Rewash foizi: RETURNED / (COUNTED + RETURNED), completedAt davr ichida.
@@ -1084,7 +1126,7 @@ export class ReportsService {
       stageRow,
       priorityRows,
       reasonRows,
-      byRoleRows,
+      bySourceRows,
       onTimeRow,
     ] = await Promise.all([
       // Yetkazish samaradorligi.
@@ -1182,10 +1224,18 @@ export class ReportsService {
         .orderBy('count', 'DESC')
         .limit(8)
         .getRawMany<{ reason: string; count: string }>(),
-      // Kim qaytargan (rol).
+      // Qayerdan qaytgan (so‘rovchi roliga qarab: yetkazish vs sex).
       this.workLogRepo
         .createQueryBuilder('w')
-        .select('COALESCE(w.returned_by_role, :none)', 'role')
+        .innerJoin('w.orderItem', 'oi')
+        .select(
+          `CASE
+            WHEN oi.rewash_requested_by_role = 'driver' THEN 'delivery'
+            WHEN oi.rewash_requested_by_role IN ('packager', 'company_admin') THEN 'workshop'
+            ELSE 'other'
+          END`,
+          'source',
+        )
         .addSelect('COUNT(*)', 'count')
         .where('w.company_id = :companyId', { companyId })
         .andWhere('w.status = :st', { st: WorkLogStatus.RETURNED })
@@ -1193,9 +1243,14 @@ export class ReportsService {
           from: range.from,
           to: range.to,
         })
-        .setParameter('none', '—')
-        .groupBy('w.returned_by_role')
-        .getRawMany<{ role: string; count: string }>(),
+        .groupBy(
+          `CASE
+            WHEN oi.rewash_requested_by_role = 'driver' THEN 'delivery'
+            WHEN oi.rewash_requested_by_role IN ('packager', 'company_admin') THEN 'workshop'
+            ELSE 'other'
+          END`,
+        )
+        .getRawMany<{ source: string; count: string }>(),
       // O'z vaqtida yetkazish.
       this.orderRepo
         .createQueryBuilder('o')
@@ -1249,7 +1304,11 @@ export class ReportsService {
         count: Number(cancelledRow?.count ?? 0),
         value: Number(cancelledRow?.value ?? 0).toFixed(2),
         reasons: cancelReasonRows.map((r) => ({
-          reason: r.reason,
+          reason: r.category,
+          count: Number(r.count),
+        })),
+        fromStatuses: cancelFromStatusRows.map((r) => ({
+          status: r.status,
           count: Number(r.count),
         })),
       },
@@ -1261,8 +1320,8 @@ export class ReportsService {
           reason: r.reason,
           count: Number(r.count),
         })),
-        byRole: byRoleRows.map((r) => ({
-          role: r.role,
+        bySource: bySourceRows.map((r) => ({
+          source: r.source,
           count: Number(r.count),
         })),
       },
@@ -1855,6 +1914,262 @@ export class ReportsService {
     );
   }
 
+  /**
+   * Operator — kunlik jadval drill-down:
+   * - yetkazilgan (COMPLETED) — haq shu yerda;
+   * - ochilgan — shu kuni yaratilganlar (kontekst).
+   */
+  async getOperatorDayOrders(
+    workerId: string,
+    query: {
+      period?: DateRangePeriod;
+      dateFrom?: string;
+      dateTo?: string;
+      day: string;
+    },
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { range } = this.resolveAnalyticsRange(
+      query,
+      DateRangePeriod.THIS_MONTH,
+    );
+    const dayCreated = BUSINESS_DAY.replace('%COL%', 'o.created_at');
+    const dayCompleted = BUSINESS_DAY.replace('%COL%', 'o.completed_at');
+
+    const selectOrderCols = (qb: ReturnType<typeof this.orderRepo.createQueryBuilder>) =>
+      qb
+        .leftJoin('o.customer', 'c')
+        .select('o.id', 'orderId')
+        .addSelect('o.order_number', 'orderNumber')
+        .addSelect('o.status', 'status')
+        .addSelect('o.total_amount', 'totalAmount')
+        .addSelect('c.full_name', 'customerName')
+        .addSelect('c.phone_number', 'customerPhone');
+
+    type RawOrder = {
+      orderId: string;
+      orderNumber: string;
+      date: Date;
+      status: string;
+      totalAmount: string;
+      customerName: string | null;
+      customerPhone: string | null;
+    };
+
+    const [openedRows, deliveredRows, breakdown] = await Promise.all([
+      selectOrderCols(this.orderRepo.createQueryBuilder('o'))
+        .addSelect('o.created_at', 'date')
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.operator_id = :workerId', { workerId })
+        .andWhere('o.created_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .andWhere(`${dayCreated} = :day`, { day: query.day })
+        .orderBy('o.created_at', 'DESC')
+        .getRawMany<RawOrder>(),
+      selectOrderCols(this.orderRepo.createQueryBuilder('o'))
+        .addSelect('o.completed_at', 'date')
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.operator_id = :workerId', { workerId })
+        .andWhere('o.status = :completed', {
+          completed: OrderLifecycleStatus.COMPLETED,
+        })
+        .andWhere('o.completed_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .andWhere(`${dayCompleted} = :day`, { day: query.day })
+        .orderBy('o.completed_at', 'DESC')
+        .getRawMany<RawOrder>(),
+      this.payrollService.getWorkerOrderBreakdown(
+        workerId,
+        'operator',
+        range.from.toISOString(),
+        range.to.toISOString(),
+      ),
+    ]);
+
+    const earnedByOrder = new Map(
+      breakdown.orders.map((o) => [o.orderId, o] as const),
+    );
+
+    const mapRow = (r: RawOrder) => {
+      const pay = earnedByOrder.get(r.orderId);
+      return {
+        orderId: r.orderId,
+        orderNumber: Number(r.orderNumber),
+        date: r.date,
+        status: r.status,
+        totalAmount: Number(r.totalAmount || 0).toFixed(2),
+        earned: pay?.earned ?? '0.00',
+        percent: pay?.percent ?? null,
+        perOrder: pay?.perOrder ?? null,
+        customerName: r.customerName,
+        customerPhone: r.customerPhone,
+      };
+    };
+
+    const opened = openedRows.map(mapRow);
+    const delivered = deliveredRows.map(mapRow);
+
+    // Asosiy `orders` — yetkazilganlar (haq); bo‘sh bo‘lsa ochilganlar (kontekst).
+    const orders = delivered.length ? delivered : opened;
+    const totalAmount = delivered
+      .reduce((s, o) => s + Number(o.totalAmount), 0);
+    const totalEarned = delivered.reduce((s, o) => s + Number(o.earned), 0);
+    const openedAmount = opened
+      .filter((o) => o.status !== OrderLifecycleStatus.CANCELLED)
+      .reduce((s, o) => s + Number(o.totalAmount), 0);
+
+    return {
+      day: query.day,
+      count: orders.length,
+      openedCount: opened.length,
+      deliveredCount: delivered.length,
+      totalAmount: totalAmount.toFixed(2),
+      openedAmount: openedAmount.toFixed(2),
+      totalEarned: totalEarned.toFixed(2),
+      orders,
+      opened,
+      delivered,
+    };
+  }
+
+  /**
+   * Haydovchi — kunlik jadvaldan reyslar (olib kelish / yetkazish).
+   */
+  async getDriverDayTrips(
+    workerId: string,
+    query: {
+      period?: DateRangePeriod;
+      dateFrom?: string;
+      dateTo?: string;
+      day: string;
+    },
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const { range } = this.resolveAnalyticsRange(
+      query,
+      DateRangePeriod.THIS_MONTH,
+    );
+    const dayPickup = BUSINESS_DAY.replace('%COL%', 'o.picked_up_at');
+    const dayDelivery = BUSINESS_DAY.replace('%COL%', 'o.delivered_at');
+
+    const [pickupRows, deliveryRows, breakdown] = await Promise.all([
+      this.orderRepo
+        .createQueryBuilder('o')
+        .leftJoin('o.customer', 'c')
+        .select('o.id', 'orderId')
+        .addSelect('o.order_number', 'orderNumber')
+        .addSelect('o.picked_up_at', 'date')
+        .addSelect('o.status', 'status')
+        .addSelect('o.total_amount', 'totalAmount')
+        .addSelect('c.full_name', 'customerName')
+        .addSelect('c.phone_number', 'customerPhone')
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.driver_id = :workerId', { workerId })
+        .andWhere('o.picked_up_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .andWhere(`${dayPickup} = :day`, { day: query.day })
+        .orderBy('o.picked_up_at', 'DESC')
+        .getRawMany<{
+          orderId: string;
+          orderNumber: string;
+          date: Date;
+          status: string;
+          totalAmount: string;
+          customerName: string | null;
+          customerPhone: string | null;
+        }>(),
+      this.orderRepo
+        .createQueryBuilder('o')
+        .leftJoin('o.customer', 'c')
+        .select('o.id', 'orderId')
+        .addSelect('o.order_number', 'orderNumber')
+        .addSelect('o.delivered_at', 'date')
+        .addSelect('o.status', 'status')
+        .addSelect('o.total_amount', 'totalAmount')
+        .addSelect('c.full_name', 'customerName')
+        .addSelect('c.phone_number', 'customerPhone')
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.delivery_driver_id = :workerId', { workerId })
+        .andWhere('o.delivered_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .andWhere(`${dayDelivery} = :day`, { day: query.day })
+        .orderBy('o.delivered_at', 'DESC')
+        .getRawMany<{
+          orderId: string;
+          orderNumber: string;
+          date: Date;
+          status: string;
+          totalAmount: string;
+          customerName: string | null;
+          customerPhone: string | null;
+        }>(),
+      this.payrollService.getWorkerOrderBreakdown(
+        workerId,
+        'driver',
+        range.from.toISOString(),
+        range.to.toISOString(),
+      ),
+    ]);
+
+    const earnedByOrderKind = new Map(
+      breakdown.orders.map((o) => [`${o.kind}:${o.orderId}`, o] as const),
+    );
+
+    const trips = [
+      ...pickupRows.map((r) => {
+        const pay = earnedByOrderKind.get(`pickup:${r.orderId}`);
+        return {
+          orderId: r.orderId,
+          orderNumber: Number(r.orderNumber),
+          date: r.date,
+          status: r.status,
+          kind: 'pickup' as const,
+          totalAmount: Number(r.totalAmount || 0).toFixed(2),
+          earned: pay?.earned ?? '0.00',
+          percent: pay?.percent ?? null,
+          customerName: r.customerName,
+          customerPhone: r.customerPhone,
+        };
+      }),
+      ...deliveryRows.map((r) => {
+        const pay = earnedByOrderKind.get(`delivery:${r.orderId}`);
+        return {
+          orderId: r.orderId,
+          orderNumber: Number(r.orderNumber),
+          date: r.date,
+          status: r.status,
+          kind: 'delivery' as const,
+          totalAmount: Number(r.totalAmount || 0).toFixed(2),
+          earned: pay?.earned ?? '0.00',
+          percent: pay?.percent ?? null,
+          customerName: r.customerName,
+          customerPhone: r.customerPhone,
+        };
+      }),
+    ].sort(
+      (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime(),
+    );
+
+    const totalEarned = trips.reduce((s, t) => s + Number(t.earned), 0);
+
+    return {
+      day: query.day,
+      count: trips.length,
+      pickups: pickupRows.length,
+      deliveries: deliveryRows.length,
+      totalEarned: totalEarned.toFixed(2),
+      trips,
+    };
+  }
+
   async getWorkforceDetail(workerId: string, query: DateRangeQueryDto) {
     const companyId = this.tenantService.requireCompanyId();
     const { range, prev } = this.resolveAnalyticsRange(
@@ -2128,7 +2443,227 @@ export class ReportsService {
     const pickupCount = valuation.reduce((s, v) => s + v.pickupCount, 0);
     const deliveryCount = valuation.reduce((s, v) => s + v.deliveryCount, 0);
     const rewashRate = denom > 0 ? (returned / denom) * 100 : 0;
-    const avgPerDay = activeDays > 0 ? totalWork / activeDays : 0;
+    let avgPerDay = activeDays > 0 ? totalWork / activeDays : 0;
+    let finalActiveDays = activeDays;
+    let finalDailyTrend = dailyTrend;
+    let ordersCreatedGrowth: number | null = null;
+    let revenueGrowth: number | null = null;
+    let conversionRateGrowth: number | null = null;
+    let cancelRateGrowth: number | null = null;
+    let operatorActiveDaysGrowth: number | null = null;
+    let operatorAvgPerDayGrowth: number | null = null;
+    let cashCollectedGrowth: number | null = null;
+    let onTimeRateGrowth: number | null = null;
+    let tripsGrowth: number | null = null;
+
+    if (role === 'operator' && scorecard.kind === 'operator') {
+      finalActiveDays = scorecard.activeDays;
+      avgPerDay = Number(scorecard.avgPerDay);
+
+      const [orderDailyRows, completedDailyRows] = await Promise.all([
+        this.orderRepo
+          .createQueryBuilder('o')
+          .select(BUSINESS_DAY.replace('%COL%', 'o.created_at'), 'day')
+          .addSelect('COUNT(*)', 'count')
+          .addSelect(
+            "COALESCE(SUM(CAST(o.total_amount AS DECIMAL)) FILTER (WHERE o.status != 'cancelled'), 0)",
+            'revenue',
+          )
+          .where('o.company_id = :companyId', { companyId })
+          .andWhere('o.operator_id = :workerId', { workerId })
+          .andWhere('o.created_at BETWEEN :from AND :to', {
+            from: range.from,
+            to: range.to,
+          })
+          .groupBy('day')
+          .getRawMany<{ day: string; count: string; revenue: string }>(),
+        // Haq / summa — yetkazilgan (COMPLETED) kuniga.
+        this.orderRepo
+          .createQueryBuilder('o')
+          .select(BUSINESS_DAY.replace('%COL%', 'o.completed_at'), 'day')
+          .addSelect('COUNT(*)', 'count')
+          .addSelect(
+            'COALESCE(SUM(CAST(o.total_amount AS DECIMAL)), 0)',
+            'revenue',
+          )
+          .where('o.company_id = :companyId', { companyId })
+          .andWhere('o.operator_id = :workerId', { workerId })
+          .andWhere('o.status = :completed', {
+            completed: OrderLifecycleStatus.COMPLETED,
+          })
+          .andWhere('o.completed_at BETWEEN :from AND :to', {
+            from: range.from,
+            to: range.to,
+          })
+          .groupBy('day')
+          .getRawMany<{ day: string; count: string; revenue: string }>(),
+      ]);
+
+      const orderDayMap = new Map(
+        orderDailyRows.map((r) => [
+          String(r.day),
+          {
+            count: Number(r.count),
+            revenue: Number(r.revenue),
+          },
+        ]),
+      );
+      const completedDayMap = new Map(
+        completedDailyRows.map((r) => [
+          String(r.day),
+          {
+            count: Number(r.count),
+            revenue: Number(r.revenue),
+          },
+        ]),
+      );
+
+      finalDailyTrend = this.enumerateBusinessDays(range).map((day) => {
+        const opened = orderDayMap.get(day);
+        const completed = completedDayMap.get(day);
+        return {
+          day,
+          count: opened?.count ?? 0,
+          measureSqm: 0,
+          measureKg: 0,
+          measurePiece: 0,
+          // Grafiklar: ochilgan kun summasi.
+          revenue: Number((opened?.revenue ?? 0).toFixed(2)),
+          // Jadval: yetkazilgan kun summasi (haq bilan bir xil sana).
+          completedCount: completed?.count ?? 0,
+          completedRevenue: Number((completed?.revenue ?? 0).toFixed(2)),
+          earned: Number((earnedByDay.get(day) ?? 0).toFixed(2)),
+        };
+      });
+
+      const prevScorecard = await this.roleScorecard(workerId, role, prev);
+      if (prevScorecard.kind === 'operator') {
+        ordersCreatedGrowth = this.growth(
+          scorecard.ordersCreated,
+          prevScorecard.ordersCreated,
+        );
+        revenueGrowth = this.growth(
+          Number(scorecard.revenue),
+          Number(prevScorecard.revenue),
+        );
+        const conv =
+          scorecard.conversionRate != null
+            ? Number(scorecard.conversionRate)
+            : null;
+        const prevConv =
+          prevScorecard.conversionRate != null
+            ? Number(prevScorecard.conversionRate)
+            : null;
+        conversionRateGrowth =
+          conv != null && prevConv != null
+            ? this.rateGrowth(conv, prevConv, prevScorecard.followUps > 0)
+            : null;
+        cancelRateGrowth = this.rateGrowth(
+          Number(scorecard.cancelRate),
+          Number(prevScorecard.cancelRate),
+          prevScorecard.ordersCreated > 0,
+        );
+        operatorActiveDaysGrowth = this.growth(
+          scorecard.activeDays,
+          prevScorecard.activeDays,
+        );
+        operatorAvgPerDayGrowth = this.growth(
+          Number(scorecard.avgPerDay),
+          Number(prevScorecard.avgPerDay),
+        );
+      }
+    }
+
+    if (role === 'driver' && scorecard.kind === 'driver') {
+      finalActiveDays = scorecard.activeDays;
+      avgPerDay = Number(scorecard.avgPerDay);
+
+      const dayPickup = BUSINESS_DAY.replace('%COL%', 'o.picked_up_at');
+      const dayDelivery = BUSINESS_DAY.replace('%COL%', 'o.delivered_at');
+      const [pickupDailyRows, deliveryDailyRows] = await Promise.all([
+        this.orderRepo
+          .createQueryBuilder('o')
+          .select(dayPickup, 'day')
+          .addSelect('COUNT(*)', 'count')
+          .where('o.company_id = :companyId', { companyId })
+          .andWhere('o.driver_id = :workerId', { workerId })
+          .andWhere('o.picked_up_at BETWEEN :from AND :to', {
+            from: range.from,
+            to: range.to,
+          })
+          .groupBy('day')
+          .getRawMany<{ day: string; count: string }>(),
+        this.orderRepo
+          .createQueryBuilder('o')
+          .select(dayDelivery, 'day')
+          .addSelect('COUNT(*)', 'count')
+          .where('o.company_id = :companyId', { companyId })
+          .andWhere('o.delivery_driver_id = :workerId', { workerId })
+          .andWhere('o.delivered_at BETWEEN :from AND :to', {
+            from: range.from,
+            to: range.to,
+          })
+          .groupBy('day')
+          .getRawMany<{ day: string; count: string }>(),
+      ]);
+
+      const pickupMap = new Map(
+        pickupDailyRows.map((r) => [String(r.day), Number(r.count)] as const),
+      );
+      const deliveryMap = new Map(
+        deliveryDailyRows.map(
+          (r) => [String(r.day), Number(r.count)] as const,
+        ),
+      );
+
+      finalDailyTrend = this.enumerateBusinessDays(range).map((day) => {
+        const pickups = pickupMap.get(day) ?? 0;
+        const deliveries = deliveryMap.get(day) ?? 0;
+        return {
+          day,
+          count: pickups + deliveries,
+          pickups,
+          deliveries,
+          measureSqm: 0,
+          measureKg: 0,
+          measurePiece: 0,
+          earned: Number((earnedByDay.get(day) ?? 0).toFixed(2)),
+        };
+      });
+
+      const prevScorecard = await this.roleScorecard(workerId, role, prev);
+      if (prevScorecard.kind === 'driver') {
+        const trips = scorecard.pickups + scorecard.deliveries;
+        const prevTrips = prevScorecard.pickups + prevScorecard.deliveries;
+        tripsGrowth = this.growth(trips, prevTrips);
+        cashCollectedGrowth = this.growth(
+          Number(scorecard.cashCollected),
+          Number(prevScorecard.cashCollected),
+        );
+        const onTime =
+          scorecard.onTimeRate != null ? Number(scorecard.onTimeRate) : null;
+        const prevOnTime =
+          prevScorecard.onTimeRate != null
+            ? Number(prevScorecard.onTimeRate)
+            : null;
+        onTimeRateGrowth =
+          onTime != null && prevOnTime != null
+            ? this.rateGrowth(
+                onTime,
+                prevOnTime,
+                prevScorecard.deliveries > 0,
+              )
+            : null;
+        operatorActiveDaysGrowth = this.growth(
+          scorecard.activeDays,
+          prevScorecard.activeDays,
+        );
+        operatorAvgPerDayGrowth = this.growth(
+          Number(scorecard.avgPerDay),
+          Number(prevScorecard.avgPerDay),
+        );
+      }
+    }
 
     return {
       from: range.from,
@@ -2152,20 +2687,34 @@ export class ReportsService {
       returnedCount: returned,
       pickupCount,
       deliveryCount,
-      activeDays,
+      activeDays: finalActiveDays,
       avgPerDay: avgPerDay.toFixed(1),
       prevFrom: prev.from,
       prevTo: prev.to,
       earnedGrowth: this.growth(earned, before.earned),
       workCountGrowth: this.growth(totalWork, before.workCount),
       totalMeasureGrowth: this.growth(totalMeasure, before.totalMeasure),
-      activeDaysGrowth: this.growth(activeDays, before.activeDays),
-      avgPerDayGrowth: this.growth(avgPerDay, before.avgPerDay),
-      rewashRateGrowth: this.growth(rewashRate, before.rewashRate),
+      activeDaysGrowth:
+        operatorActiveDaysGrowth ??
+        this.growth(finalActiveDays, before.activeDays),
+      avgPerDayGrowth:
+        operatorAvgPerDayGrowth ?? this.growth(avgPerDay, before.avgPerDay),
+      rewashRateGrowth: this.rateGrowth(
+        rewashRate,
+        before.rewashRate,
+        before.workCount > 0 || before.activeDays > 0,
+      ),
       pickupCountGrowth: this.growth(pickupCount, before.pickupCount),
       deliveryCountGrowth: this.growth(deliveryCount, before.deliveryCount),
+      ordersCreatedGrowth,
+      revenueGrowth,
+      conversionRateGrowth,
+      cancelRateGrowth,
+      cashCollectedGrowth,
+      onTimeRateGrowth,
+      tripsGrowth,
       serviceBreakdown,
-      dailyTrend,
+      dailyTrend: finalDailyTrend,
       dailyMeasureByService,
       dailySqmByService,
       rewashReasons: reasonRows.map((r) => ({
@@ -2482,7 +3031,8 @@ export class ReportsService {
     }
 
     if (role === 'operator') {
-      const [ordersRow, followUpRow, daysRow] = await Promise.all([
+      const [ordersRow, followUpRow, daysRow, callOutcomeRows] =
+        await Promise.all([
         this.orderRepo
           .createQueryBuilder('o')
           .select('COUNT(*)', 'created')
@@ -2537,6 +3087,16 @@ export class ReportsService {
           .andWhere('o.operator_id = :workerId', { workerId })
           .andWhere('o.created_at BETWEEN :from AND :to', between)
           .getRawOne<{ days: string }>(),
+        this.callLogRepo
+          .createQueryBuilder('l')
+          .select('l.type', 'type')
+          .addSelect('COUNT(*)', 'count')
+          .where('l.company_id = :companyId', { companyId })
+          .andWhere('l.operator_id = :workerId', { workerId })
+          .andWhere('l.created_at BETWEEN :from AND :to', between)
+          .groupBy('l.type')
+          .orderBy('count', 'DESC')
+          .getRawMany<{ type: string; count: string }>(),
       ]);
       const created = Number(ordersRow?.created ?? 0);
       const active = Number(ordersRow?.active ?? 0);
@@ -2545,6 +3105,11 @@ export class ReportsService {
       const fuTotal = Number(followUpRow?.total ?? 0);
       const converted = Number(followUpRow?.converted ?? 0);
       const activeDays = Number(daysRow?.days ?? 0);
+      const callOutcomes = callOutcomeRows.map((r) => ({
+        type: r.type,
+        count: Number(r.count),
+      }));
+      const callsTotal = callOutcomes.reduce((s, x) => s + x.count, 0);
       return {
         kind: 'operator' as const,
         ordersCreated: created,
@@ -2559,6 +3124,8 @@ export class ReportsService {
           fuTotal > 0 ? ((converted / fuTotal) * 100).toFixed(1) : null,
         activeDays,
         avgPerDay: activeDays > 0 ? (created / activeDays).toFixed(1) : '0.0',
+        callsTotal,
+        callOutcomes,
       };
     }
 
@@ -2630,7 +3197,10 @@ export class ReportsService {
     }
 
     if (role === 'driver') {
-      const [pickupRow, deliveryRow, cashRow] = await Promise.all([
+      const dayPickup = BUSINESS_DAY.replace('%COL%', 'o.picked_up_at');
+      const dayDelivery = BUSINESS_DAY.replace('%COL%', 'o.delivered_at');
+      const [pickupRow, deliveryRow, cashRow, pickupDayRows, deliveryDayRows] =
+        await Promise.all([
         this.orderRepo
           .createQueryBuilder('o')
           .select('COUNT(*)', 'count')
@@ -2681,6 +3251,22 @@ export class ReportsService {
           })
           .andWhere(`${PAYMENT_AT} BETWEEN :from AND :to`, between)
           .getRawOne<{ count: string; amount: string }>(),
+        this.orderRepo
+          .createQueryBuilder('o')
+          .select(dayPickup, 'day')
+          .where('o.company_id = :companyId', { companyId })
+          .andWhere('o.driver_id = :workerId', { workerId })
+          .andWhere('o.picked_up_at BETWEEN :from AND :to', between)
+          .groupBy('day')
+          .getRawMany<{ day: string }>(),
+        this.orderRepo
+          .createQueryBuilder('o')
+          .select(dayDelivery, 'day')
+          .where('o.company_id = :companyId', { companyId })
+          .andWhere('o.delivery_driver_id = :workerId', { workerId })
+          .andWhere('o.delivered_at BETWEEN :from AND :to', between)
+          .groupBy('day')
+          .getRawMany<{ day: string }>(),
       ]);
       const pickups = Number(pickupRow?.count ?? 0);
       const pickupScheduled = Number(pickupRow?.scheduled ?? 0);
@@ -2688,6 +3274,11 @@ export class ReportsService {
       const deliveries = Number(deliveryRow?.count ?? 0);
       const deliveryScheduled = Number(deliveryRow?.scheduled ?? 0);
       const deliveryOnTime = Number(deliveryRow?.onTime ?? 0);
+      const activeDays = new Set([
+        ...pickupDayRows.map((r) => String(r.day)),
+        ...deliveryDayRows.map((r) => String(r.day)),
+      ]).size;
+      const trips = pickups + deliveries;
       return {
         kind: 'driver' as const,
         pickups,
@@ -2704,6 +3295,8 @@ export class ReportsService {
         revenueDelivered: Number(deliveryRow?.revenue ?? 0).toFixed(2),
         cashCollected: Number(cashRow?.amount ?? 0).toFixed(2),
         cashPayments: Number(cashRow?.count ?? 0),
+        activeDays,
+        avgPerDay: activeDays > 0 ? (trips / activeDays).toFixed(1) : '0.0',
       };
     }
 
@@ -3167,6 +3760,8 @@ export class ReportsService {
       typeRows,
       discountRow,
       revenueByService,
+      completedRow,
+      valuation,
     ] = await Promise.all([
       this.sumPayments(companyId, range),
       this.expenseRepo
@@ -3240,6 +3835,23 @@ export class ReportsService {
       this.sumPaymentRevenueByService(companyId, range, 0, {
         includeZero: true,
       }),
+      this.orderRepo
+        .createQueryBuilder('o')
+        .select('COUNT(*)', 'count')
+        .addSelect('COALESCE(SUM(CAST(o.total_amount AS DECIMAL)), 0)', 'total')
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.status = :status', {
+          status: OrderLifecycleStatus.COMPLETED,
+        })
+        .andWhere('o.completed_at BETWEEN :from AND :to', {
+          from: range.from,
+          to: range.to,
+        })
+        .getRawOne<{ count: string; total: string }>(),
+      this.payrollService.getWorkforceValuation(
+        range.from.toISOString(),
+        range.to.toISOString(),
+      ),
     ]);
 
     const incomeByType = typeRows.map((r) => ({
@@ -3247,11 +3859,48 @@ export class ReportsService {
       total: Number(r.total).toFixed(2),
     }));
 
-    const expensesByCategory = expenseRows.map((r) => ({
-      category: r.category,
-      total: Number(r.total).toFixed(2),
-    }));
     const totalExpenses = expenseRows.reduce((s, r) => s + Number(r.total), 0);
+    /** Jarayon xarajati — oylik yopish (SALARY) emas, ovqat/kimyo va h.k. */
+    const operating = expenseRows
+      .filter((r) => r.category !== ExpenseCategory.SALARY)
+      .reduce((s, r) => s + Number(r.total), 0);
+
+    const completedCount = Number(completedRow?.count ?? 0);
+    const completedAmount = Number(completedRow?.total ?? 0);
+
+    const roleTotals: Record<string, number> = {
+      driver: 0,
+      washer: 0,
+      packager: 0,
+      operator: 0,
+    };
+    for (const v of valuation) {
+      if (v.role in roleTotals) {
+        roleTotals[v.role] += Number(v.variableAmount) || 0;
+      }
+    }
+    const labor =
+      roleTotals.driver +
+      roleTotals.washer +
+      roleTotals.packager +
+      roleTotals.operator;
+    const remaining = completedAmount - labor - operating;
+
+    /** Foizlar yetkazilgan buyurtmalar summasiga nisbatan (jarayon). */
+    const pctOfBase = (amount: number) =>
+      completedAmount > 0
+        ? ((amount / completedAmount) * 100).toFixed(1)
+        : '0.0';
+
+    const expensesByCategory = expenseRows.map((r) => {
+      const total = Number(r.total);
+      return {
+        category: r.category,
+        total: total.toFixed(2),
+        percentOfRevenue:
+          revenue > 0 ? ((total / revenue) * 100).toFixed(1) : '0.0',
+      };
+    });
 
     const byMethod = { cash: '0.00', click: '0.00', terminal: '0.00' };
     for (const r of methodRows) {
@@ -3263,13 +3912,21 @@ export class ReportsService {
     }
 
     const profit = revenue - totalExpenses;
+    const margin =
+      revenue > 0 ? ((profit / revenue) * 100).toFixed(1) : '0.0';
+
+    const roleRow = (role: keyof typeof roleTotals) => ({
+      amount: roleTotals[role].toFixed(2),
+      percent: pctOfBase(roleTotals[role]),
+    });
+
     return {
       from: range.from,
       to: range.to,
       revenue: revenue.toFixed(2),
       totalExpenses: totalExpenses.toFixed(2),
       profit: profit.toFixed(2),
-      margin: (revenue > 0 ? (profit / revenue) * 100 : 0).toFixed(1),
+      margin,
       expensesByCategory,
       incomeByMethod: byMethod,
       incomeByType,
@@ -3277,6 +3934,30 @@ export class ReportsService {
       discounts: Number(discountRow?.total ?? 0).toFixed(2),
       debt: Number(debtRow?.total ?? 0).toFixed(2),
       cancelLoss: Number(cancelRow?.total ?? 0).toFixed(2),
+      completed: {
+        count: completedCount,
+        amount: completedAmount.toFixed(2),
+      },
+      /**
+       * Ish jarayoni: yetkazilgan summa = 100%.
+       * Tarif bo‘yicha xodim ulushi + operatsion chiqim (ovqat va h.k.) + qolgan.
+       * Oylik yopish / naqd to‘lov emas — jarayonda topilgan/yo‘qotilgan.
+       */
+      structure: {
+        base: completedAmount.toFixed(2),
+        byRole: {
+          driver: roleRow('driver'),
+          washer: roleRow('washer'),
+          packager: roleRow('packager'),
+          operator: roleRow('operator'),
+        },
+        labor: labor.toFixed(2),
+        laborPercent: pctOfBase(labor),
+        operating: operating.toFixed(2),
+        operatingPercent: pctOfBase(operating),
+        remaining: remaining.toFixed(2),
+        remainingPercent: pctOfBase(remaining),
+      },
     };
   }
 

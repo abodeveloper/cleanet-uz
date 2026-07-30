@@ -17,10 +17,32 @@ interface AuthTokenResponse {
   user: AuthUser;
 }
 
+interface CompanyTelegramBotHealth {
+  status:
+    | 'disabled'
+    | 'ok'
+    | 'mismatch'
+    | 'missing_url'
+    | 'no_public_url'
+    | 'error';
+  detail: string | null;
+  telegramUrl: string | null;
+  lastErrorMessage: string | null;
+}
+
+interface CompanyTelegramBotSync {
+  webhookOk: boolean | null;
+  commandsOk: boolean | null;
+  descriptionOk: boolean | null;
+  message: string | null;
+}
+
 interface CompanyProfile {
   id: string;
   name: string;
   phone: string | null;
+  customerPhone?: string | null;
+  address?: string | null;
   logoUrl: string | null;
   subscriptionStatus: string;
   isActive: boolean;
@@ -28,7 +50,21 @@ interface CompanyProfile {
   waiverMaxAmount: string;
   waiverCommentThreshold: string;
   qualityCallEnabled: boolean;
+  auditRetentionDays: number;
+  telegramCustomerBotEnabled?: boolean;
+  telegramBotUsername?: string | null;
+  telegramBotDescription?: string | null;
+  telegramBotTokenConfigured?: boolean;
+  telegramBotTokenHint?: string | null;
+  telegramWebhookSecretConfigured?: boolean;
+  telegramWebhookSecretHint?: string | null;
+  telegramWebhookPath?: string | null;
+  telegramWebhookUrl?: string | null;
+  telegramBotDeepLink?: string | null;
+  telegramBotHealth?: CompanyTelegramBotHealth | null;
+  telegramBotSync?: CompanyTelegramBotSync | null;
 }
+
 
 export const authApi = {
   login: (data: LoginFormData) =>
@@ -46,15 +82,91 @@ export const authApi = {
   getMyCompany: () =>
     api.get<CompanyProfile>('/companies/me').then((r) => r.data),
 
-  updateMyCompany: (data: CompanySettingsFormData) =>
+  updateMyCompany: (data: CompanySettingsFormData) => {
+    const body: Record<string, unknown> = {
+      name: data.name,
+      phone: data.phone || null,
+      customerPhone: data.customerPhone || null,
+      address: data.address?.trim() || null,
+      waiverMaxAmount: Number(data.waiverMaxAmount) || 0,
+      waiverCommentThreshold: Number(data.waiverCommentThreshold) || 0,
+      qualityCallEnabled: data.qualityCallEnabled,
+      auditRetentionDays: Number(data.auditRetentionDays) || 365,
+      telegramBotUsername: data.telegramBotUsername ?? '',
+      telegramBotDescription: data.telegramBotDescription ?? '',
+    };
+    if (data.telegramBotToken?.trim()) {
+      body.telegramBotToken = data.telegramBotToken.trim();
+    }
+    if (data.telegramWebhookSecret?.trim()) {
+      body.telegramWebhookSecret = data.telegramWebhookSecret.trim();
+    }
+    // Username bo‘sh = mijoz botini o‘chirish
+    if (!(data.telegramBotUsername ?? '').trim()) {
+      body.telegramBotToken = '';
+      body.telegramWebhookSecret = '';
+      body.telegramBotDescription = '';
+    }
+    return api.patch<CompanyProfile>('/companies/me', body).then((r) => r.data);
+  },
+
+  getTelegramLinkStatus: () =>
     api
-      .patch<CompanyProfile>('/companies/me', {
-        name: data.name,
-        phone: data.phone || null,
-        waiverMaxAmount: Number(data.waiverMaxAmount) || 0,
-        waiverCommentThreshold: Number(data.waiverCommentThreshold) || 0,
-        qualityCallEnabled: data.qualityCallEnabled,
-      })
+      .get<{
+        telegramLinked: boolean;
+        telegramChatId: string | null;
+        telegramUsername: string | null;
+        botUsername: string | null;
+        deepLink: string | null;
+      }>('/telegram/link-status')
+      .then((r) => r.data),
+
+  createTelegramLink: () =>
+    api
+      .post<{
+        token: string;
+        deepLink: string | null;
+        expiresAt: string;
+        telegramLinked: boolean;
+        telegramChatId: string | null;
+        telegramUsername: string | null;
+        botUsername: string | null;
+      }>('/telegram/link')
+      .then((r) => r.data),
+
+  unlinkTelegram: () =>
+    api.delete<{ success: boolean }>('/telegram/link').then((r) => r.data),
+
+  requestPasswordReset: (phone: string) =>
+    api
+      .post<{
+        sent: boolean;
+        channel: string | null;
+        message: string;
+        expiresInSeconds: number;
+        resendInSeconds: number;
+      }>('/auth/password-reset/request', { phone })
+      .then((r) => r.data),
+
+  verifyPasswordReset: (data: { phone: string; code: string }) =>
+    api
+      .post<{
+        verified: boolean;
+        expiresInSeconds: number;
+        message: string;
+      }>('/auth/password-reset/verify', data)
+      .then((r) => r.data),
+
+  confirmPasswordReset: (data: {
+    phone: string;
+    code: string;
+    newPassword: string;
+  }) =>
+    api
+      .post<{ success: boolean; message: string }>(
+        '/auth/password-reset/confirm',
+        data,
+      )
       .then((r) => r.data),
 };
 

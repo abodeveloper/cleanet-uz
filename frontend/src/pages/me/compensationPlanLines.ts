@@ -3,10 +3,16 @@ import { formatMoney } from '@/lib/utils';
 
 type TFn = (key: string, params?: Record<string, string | number>) => string;
 
-/** Xodim ish haqi rejasi — oddiy matn qatorlari. */
+export type PlanWorkKind = 'percent' | 'fixed' | 'service' | 'info';
+
+export interface PlanWorkItem {
+  text: string;
+  kind: PlanWorkKind;
+}
+
+/** Xodim ish haqi rejasi — oddiy matn qatorlari (asosiy + ish). */
 export function compensationPlanLines(plan: CompensationPlan, t: TFn): string[] {
   const r = plan.resolved;
-  const role = plan.workerRole;
   const lines: string[] = [];
 
   if (r.wageType === 'daily') {
@@ -19,35 +25,8 @@ export function compensationPlanLines(plan: CompensationPlan, t: TFn): string[] 
     lines.push(t('myReports.planNoBase'));
   }
 
-  if (role === 'washer' || role === 'packager') {
-    if (r.payModel === 'percent' && r.percent > 0) {
-      lines.push(t('myReports.planPercent', { pct: r.percent }));
-    } else if (plan.serviceRates?.length) {
-      // Tarif har xizmatda alohida — quyidagi ro'yxatda ko'rsatiladi.
-      lines.push(t('myReports.planByService'));
-    }
-  } else if (role === 'driver') {
-    if (r.driverPickupPercent > 0)
-      lines.push(
-        t('myReports.planPickupPct', { pct: r.driverPickupPercent }),
-      );
-    if (r.driverDeliveryPercent > 0)
-      lines.push(
-        t('myReports.planDeliveryPct', { pct: r.driverDeliveryPercent }),
-      );
-  } else if (role === 'operator') {
-    if (r.operatorCommissionPercent > 0)
-      lines.push(
-        t('myReports.planOpCommission', {
-          pct: r.operatorCommissionPercent,
-        }),
-      );
-    if (r.operatorPerOrder > 0)
-      lines.push(
-        t('myReports.planOpPerOrder', {
-          amount: formatMoney(r.operatorPerOrder),
-        }),
-      );
+  for (const item of compensationPlanWorkItems(plan, t)) {
+    lines.push(item.text);
   }
 
   if (lines.length <= 1 && r.baseMonthly <= 0 && r.dailyRate <= 0) {
@@ -55,4 +34,71 @@ export function compensationPlanLines(plan: CompensationPlan, t: TFn): string[] 
   }
 
   return lines;
+}
+
+/** Faqat ish bo‘yicha tariflar — ikon turi bilan. */
+export function compensationPlanWorkItems(
+  plan: CompensationPlan,
+  t: TFn,
+): PlanWorkItem[] {
+  const r = plan.resolved;
+  const role = plan.workerRole;
+  const items: PlanWorkItem[] = [];
+
+  if (role === 'washer' || role === 'packager') {
+    if (r.payModel === 'percent' && r.percent > 0) {
+      items.push({
+        text: t('myReports.planPercent', { pct: r.percent }),
+        kind: 'percent',
+      });
+    } else if (plan.serviceRates?.length) {
+      items.push({
+        text: t('myReports.planByService'),
+        kind: 'service',
+      });
+    }
+  } else if (role === 'driver') {
+    if (r.driverPickupPercent > 0) {
+      items.push({
+        text: t('myReports.planPickupPct', { pct: r.driverPickupPercent }),
+        kind: 'percent',
+      });
+    }
+    if (r.driverDeliveryPercent > 0) {
+      items.push({
+        text: t('myReports.planDeliveryPct', { pct: r.driverDeliveryPercent }),
+        kind: 'percent',
+      });
+    }
+  } else if (role === 'operator') {
+    if (r.operatorCommissionPercent > 0) {
+      items.push({
+        text: t('myReports.planOpCommission', {
+          pct: r.operatorCommissionPercent,
+        }),
+        kind: 'percent',
+      });
+    }
+    if (r.operatorPerOrder > 0) {
+      items.push({
+        text: t('myReports.planOpPerOrder', {
+          amount: formatMoney(r.operatorPerOrder),
+        }),
+        kind: 'fixed',
+      });
+    }
+  }
+
+  if (
+    items.length === 0 &&
+    r.baseMonthly <= 0 &&
+    r.dailyRate <= 0
+  ) {
+    items.push({
+      text: t('myReports.planAskAdmin'),
+      kind: 'info',
+    });
+  }
+
+  return items;
 }

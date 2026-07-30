@@ -16,7 +16,7 @@ import {
   type UserItem,
 } from '@/modules/users';
 import { FormDialog, FormInput, FormSelect } from '@/components/forms';
-import { PageHeader, PaginatedListView, ListToolbar, ConfirmDialog, IconActionButton, SortableTableHead, UserAvatar, TableIndexHead, TableIndexCell, DateRangeFilter, DateRangeChips } from '@/components/common';
+import { PageHeader, PaginatedListView, ListToolbar, ConfirmDialog, IconActionButton, SortableTableHead, UserAvatar, TableIndexHead, TableIndexCell, DateRangeFilter, DateRangeChips, TelegramLinkCell } from '@/components/common';
 import { CompensationPlanDialog } from '@/components/payroll/CompensationPlanDialog';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
@@ -32,6 +32,8 @@ import {
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { formatPhoneOrDash } from '@/lib/phone';
+import { roleToneClass } from '@/lib/role-tone';
+import { cn } from '@/lib/utils';
 
 export function UsersPage() {
   const { t } = useTranslation();
@@ -214,6 +216,7 @@ export function UsersPage() {
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
                 />
+                <TableHead>{t('common.fields.telegram')}</TableHead>
                 <SortableTableHead
                   label={t('common.fields.createdAt')}
                   column="createdAt"
@@ -243,16 +246,29 @@ export function UsersPage() {
                       <span className="font-medium">{u.fullName}</span>
                     </div>
                   </TableCell>
-                  <TableCell>{formatPhoneOrDash(u.phone)}</TableCell>
+                  <TableCell className="whitespace-nowrap tabular-nums">
+                    {formatPhoneOrDash(u.phone)}
+                  </TableCell>
                   <TableCell>
-                    <Badge variant="outline">
+                    <span
+                      className={cn(
+                        'inline-flex rounded-full px-2 py-0.5 text-xs font-medium',
+                        roleToneClass(u.role),
+                      )}
+                    >
                       {roles[u.role] ?? u.role}
-                    </Badge>
+                    </span>
                   </TableCell>
                   <TableCell>
                     <Badge variant={u.isActive ? 'success' : 'danger'}>
                       {u.isActive ? t('common.status.active') : t('common.status.inactive')}
                     </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <TelegramLinkCell
+                      linked={Boolean(u.telegramChatId)}
+                      username={u.telegramUsername}
+                    />
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                     {formatDateTime(u.createdAt)}

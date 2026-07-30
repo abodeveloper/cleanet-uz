@@ -33,6 +33,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -188,7 +189,7 @@ function FollowUpCard({ item }: { item: FollowUpQueueItem }) {
             <DialogTitle>{t('followUps.complete.title')}</DialogTitle>
             <DialogDescription>{t('followUps.complete.description')}</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4">
+          <DialogBody className="grid gap-4">
             <div className="grid gap-2 sm:grid-cols-2">
               {FOLLOW_UP_CALL_RESULTS.map((value) => (
                 <button
@@ -217,7 +218,7 @@ function FollowUpCard({ item }: { item: FollowUpQueueItem }) {
                 rows={3}
               />
             </div>
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCompleteOpen(false)}>
               {t('common.actions.cancel')}
@@ -243,7 +244,7 @@ function FollowUpCard({ item }: { item: FollowUpQueueItem }) {
             <DialogTitle>{t('followUps.reschedule.title')}</DialogTitle>
             <DialogDescription>{t('followUps.reschedule.description')}</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3">
+          <DialogBody className="grid gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t('operatorCall.fields.scheduledAt')}
@@ -260,7 +261,7 @@ function FollowUpCard({ item }: { item: FollowUpQueueItem }) {
               </label>
               <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
             </div>
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRescheduleOpen(false)}>
               {t('common.actions.cancel')}

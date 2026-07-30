@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -158,7 +159,7 @@ export function WasherManagerDialog({
           <DialogDescription>{t(`${tkey}.editDesc`)}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <DialogBody className="space-y-4">
           <div className="space-y-1.5">
             <p className="text-xs font-medium text-muted-foreground">
               {t(isPack ? 'orderDetail.fields.packagers' : 'orderDetail.fields.washers')}
@@ -235,7 +236,7 @@ export function WasherManagerDialog({
               onEqualize={() => setPercents(equalPercents(teamIds))}
             />
           )}
-        </div>
+        </DialogBody>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

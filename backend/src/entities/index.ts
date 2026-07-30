@@ -3,6 +3,14 @@ export { User } from './user.entity';
 export { Customer } from './customer.entity';
 export { CustomerFollowUp } from './customer-follow-up.entity';
 export { CustomerCallLog } from './customer-call-log.entity';
+export {
+  CustomerLocationUpdate,
+  CustomerLocationSource,
+} from './customer-location-update.entity';
+export { TelegramBotSession } from './telegram-bot-session.entity';
+export { TelegramLinkToken } from './telegram-link-token.entity';
+export { AuthOtpCode, AuthOtpPurpose } from './auth-otp-code.entity';
+export { PlatformSettings } from './platform-settings.entity';
 export { Service } from './service.entity';
 export { Order } from './order.entity';
 export { OrderItem } from './order-item.entity';
@@ -20,3 +28,5 @@ export { EmployeePayment } from './employee-payment.entity';
 export { CashCloseRecord } from './cash-close-record.entity';
 export { LedgerEntry } from './ledger-entry.entity';
 export { FinancialAuditLog } from './financial-audit-log.entity';
+export { SecurityAuditLog } from './security-audit-log.entity';
+export { DomainAuditLog } from './domain-audit-log.entity';

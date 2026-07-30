@@ -66,8 +66,10 @@ import {
 } from "@/components/orders/IntakeIntentBadge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -240,11 +242,11 @@ function StatusStepper({
                   className={cn(
                     "flex size-8 items-center justify-center rounded-full border-2 bg-background text-xs font-bold transition-all",
                     done
-                      ? "border-teal-500 bg-teal-500 text-white"
+                      ? "border-primary bg-primary text-primary-foreground"
                       : holdActive
                         ? "border-amber-500 bg-amber-500 text-white"
                         : active
-                          ? "border-teal-500 text-teal-600 dark:text-teal-400"
+                          ? "border-primary text-primary"
                           : "border-border text-muted-foreground/40",
                   )}
                 >
@@ -262,7 +264,7 @@ function StatusStepper({
                     holdActive
                       ? "font-semibold text-amber-700 dark:text-amber-400"
                       : active
-                        ? "font-semibold text-teal-700 dark:text-teal-400"
+                        ? "font-semibold text-primary"
                         : done
                           ? "text-muted-foreground"
                           : "text-muted-foreground/40",
@@ -276,7 +278,7 @@ function StatusStepper({
                 <div
                   className={cn(
                     "mt-4 h-0.5 flex-1",
-                    done ? "bg-teal-500" : "bg-border",
+                    done ? "bg-primary" : "bg-border",
                   )}
                 />
               )}
@@ -317,7 +319,7 @@ function InfoRow({
 export function OrderDetailPage() {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  const { orderStatus } = useLabels();
+  const { orderStatus, cancelReasonCategories } = useLabels();
   const user = useAuthStore((s) => s.user);
   const showCloseOrder = canCloseOrder(user?.role);
   // Operatsion buyurtma amallari (haydovchi tayinlash, split) — admin/operator.
@@ -361,6 +363,7 @@ export function OrderDetailPage() {
   const [addItemsOpen, setAddItemsOpen] = useState(false);
   const [customerDropOffOpen, setCustomerDropOffOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelCategory, setCancelCategory] = useState("");
   const [cancelReason, setCancelReason] = useState("");
   const [logisticsConfirm, setLogisticsConfirm] = useState<
     | { kind: "pickupMode"; next: "driver" | "customer" }
@@ -493,9 +496,13 @@ export function OrderDetailPage() {
     order.status !== "cancelled";
 
   const handleCancelOrder = async () => {
-    if (!cancelReason.trim()) return;
-    await cancelOrder.mutateAsync(cancelReason);
+    if (!cancelCategory || !cancelReason.trim()) return;
+    await cancelOrder.mutateAsync({
+      category: cancelCategory,
+      reason: cancelReason.trim(),
+    });
     setCancelOpen(false);
+    setCancelCategory("");
     setCancelReason("");
   };
   const driverOptions =
@@ -588,11 +595,25 @@ export function OrderDetailPage() {
                 <p className="font-semibold text-destructive">
                   {t("orderDetail.cancel.banner")}
                 </p>
-                {order.cancelReason && (
+                {order.cancelledFromStatus ? (
                   <p className="text-muted-foreground">
-                    {t("orderDetail.cancel.reasonLabel")}: {order.cancelReason}
+                    {t("orderDetail.cancel.fromStatus")}:{" "}
+                    {orderStatus[order.cancelledFromStatus] ??
+                      order.cancelledFromStatus}
                   </p>
-                )}
+                ) : null}
+                {order.cancelReasonCategory ? (
+                  <p className="text-muted-foreground">
+                    {t("orderDetail.cancel.categoryLabel")}:{" "}
+                    {cancelReasonCategories[order.cancelReasonCategory] ??
+                      order.cancelReasonCategory}
+                  </p>
+                ) : null}
+                {order.cancelReason ? (
+                  <p className="text-muted-foreground">
+                    {t("orderDetail.cancel.noteLabel")}: {order.cancelReason}
+                  </p>
+                ) : null}
               </div>
             </div>
           ) : (
@@ -1127,7 +1148,7 @@ export function OrderDetailPage() {
                           ].includes(item.itemStatus) && (
                             <input
                               type="checkbox"
-                              className="h-4 w-4 rounded accent-teal-600"
+                              className="h-4 w-4 rounded accent-primary"
                               checked={selectedReady.includes(item.id)}
                               onChange={() => toggleReadyItem(item.id)}
                             />
@@ -1491,7 +1512,7 @@ export function OrderDetailPage() {
               {t("orderDetail.pickupDialog.description")}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2">
+          <DialogBody className="space-y-2">
             <label className="text-sm font-medium" htmlFor="pickupDriver">
               {t("orderDetail.pickupDialog.driverLabel")}
             </label>
@@ -1508,7 +1529,7 @@ export function OrderDetailPage() {
                 </option>
               ))}
             </select>
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPickupOpen(false)}>
               {t("common.actions.cancel")}
@@ -1537,7 +1558,7 @@ export function OrderDetailPage() {
               {t("orderDetail.deliveryDialog.description")}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-2">
+          <DialogBody className="space-y-2">
             <label className="text-sm font-medium" htmlFor="deliveryDriver">
               {t("orderDetail.deliveryDialog.driverLabel")}
             </label>
@@ -1574,7 +1595,7 @@ export function OrderDetailPage() {
               value={deliveryNotes}
               onChange={(e) => setDeliveryNotes(e.target.value)}
             />
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeliveryOpen(false)}>
               {t("common.actions.cancel")}
@@ -1756,26 +1777,75 @@ export function OrderDetailPage() {
         />
       )}
 
-      <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
+      <Dialog
+        open={cancelOpen}
+        onOpenChange={(open) => {
+          setCancelOpen(open);
+          if (!open) {
+            setCancelCategory("");
+            setCancelReason("");
+          }
+        }}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("orderDetail.cancel.title")}</DialogTitle>
             <DialogDescription>
-              {t("orderDetail.cancel.hint")}
+              {t("orderDetail.cancel.hint", {
+                status: orderStatus[order.status] ?? order.status,
+              })}
             </DialogDescription>
           </DialogHeader>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">
-              {t("orderDetail.cancel.reasonLabel")}
-            </label>
-            <Textarea
-              rows={3}
-              autoFocus
-              placeholder={t("orderDetail.cancel.reasonPlaceholder")}
-              value={cancelReason}
-              onChange={(e) => setCancelReason(e.target.value)}
-            />
-          </div>
+          <DialogBody className="space-y-4">
+            <div className="space-y-2">
+              <Label>{t("orderDetail.cancel.categoryLabel")}</Label>
+              <div className="max-h-72 space-y-2 overflow-y-auto p-1">
+                {(
+                  [
+                    "customer_refused",
+                    "price",
+                    "schedule",
+                    "no_contact",
+                    "entry_error",
+                    "logistics",
+                    "quality",
+                    "other",
+                  ] as const
+                ).map((value) => {
+                  const selected = cancelCategory === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setCancelCategory(value)}
+                      className={cn(
+                        "w-full rounded-lg border px-3 py-2.5 text-left transition-colors",
+                        selected
+                          ? "border-primary bg-primary/5 ring-1 ring-primary"
+                          : "border-border hover:bg-muted/40",
+                      )}
+                    >
+                      <p className="text-sm font-medium">
+                        {cancelReasonCategories[value] ?? value}
+                      </p>
+                      <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+                        {t(`cancelReasonHints.${value}`)}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>{t("orderDetail.cancel.noteRequired")}</Label>
+              <Textarea
+                rows={3}
+                placeholder={t("orderDetail.cancel.reasonPlaceholder")}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+              />
+            </div>
+          </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCancelOpen(false)}>
               {t("common.actions.cancel")}
@@ -1783,7 +1853,11 @@ export function OrderDetailPage() {
             <Button
               variant="destructive"
               onClick={() => void handleCancelOrder()}
-              disabled={!cancelReason.trim() || cancelOrder.isPending}
+              disabled={
+                !cancelCategory ||
+                !cancelReason.trim() ||
+                cancelOrder.isPending
+              }
             >
               {cancelOrder.isPending
                 ? t("common.actions.saving")
@@ -1844,7 +1918,7 @@ export function OrderDetailPage() {
                 : ""}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
+          <DialogBody className="space-y-3">
             {(evidenceView?.defectPhotos?.length ?? 0) === 0 && (
               <p className="rounded-lg border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
                 {t("orderDetail.evidenceDialog.noPhoto")}
@@ -1860,7 +1934,7 @@ export function OrderDetailPage() {
                 {t("orderDetail.evidenceDialog.noNote")}
               </p>
             )}
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEvidenceView(null)}>
               {t("common.actions.close")}

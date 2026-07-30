@@ -45,7 +45,7 @@ export function OperatorDashboard() {
         aside={
           <div className="rounded-xl bg-white/10 px-6 py-4 text-center ring-1 ring-white/20">
             <p className="text-4xl font-bold tabular-nums">{stats?.todayOrders ?? 0}</p>
-            <p className="mt-1 text-xs text-teal-50/90">
+            <p className="mt-1 text-xs text-white/80">
               {t('dashboard.operator.todayOrders')}
             </p>
           </div>

@@ -20,10 +20,10 @@ export function PageHeader({
   icon: Icon,
 }: PageHeaderProps) {
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       <div className="flex min-w-0 items-center gap-3.5">
         {Icon && (
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-teal-500/15 to-emerald-500/10 text-primary">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary/15 to-primary/5 text-primary">
             <Icon className="size-4" />
           </div>
         )}
@@ -38,7 +38,11 @@ export function PageHeader({
           )}
         </div>
       </div>
-      {action && <div className="flex w-full shrink-0 sm:w-auto">{action}</div>}
+      {action && (
+        <div className="flex w-full min-w-0 shrink-0 flex-col items-stretch gap-2 sm:w-auto sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+          {action}
+        </div>
+      )}
     </div>
   );
 }
@@ -77,7 +81,7 @@ export function StatCard({
             )}
           </div>
           {Icon && (
-            <div className="rounded-md bg-gradient-to-br from-teal-500/15 to-emerald-500/10 p-2 text-primary">
+            <div className="rounded-md bg-gradient-to-br from-primary/15 to-primary/5 p-2 text-primary">
               <Icon className="size-4" />
             </div>
           )}
@@ -103,7 +107,7 @@ export function EmptyState({
       <CardContent className="flex flex-col items-center justify-center px-6 py-16 text-center sm:py-20">
         <div className="relative mb-5">
           <div className="absolute inset-0 -z-10 rounded-full bg-primary/10 blur-2xl" />
-          <div className="flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-500/20 to-emerald-500/10 text-primary ring-1 ring-primary/15">
+          <div className="flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary ring-1 ring-primary/15">
             <Icon className="size-8" strokeWidth={1.75} />
           </div>
         </div>

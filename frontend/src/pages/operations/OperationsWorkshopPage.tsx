@@ -24,6 +24,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -269,31 +270,33 @@ function AssignWorkerDialog({
               : t('operations.workshop.assignWashTitle')}
           </DialogTitle>
         </DialogHeader>
-        {item ? (
-          <p className="text-sm text-muted-foreground">
-            {t('operations.orderNum', { number: item.orderNumber })}
-            {item.shortId ? ` · ${item.shortId}` : ''}
-            {' · '}
-            {item.serviceName}
-          </p>
-        ) : null}
-        <div>
-          <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-            {t('operations.workshop.assignWorkerLabel')}
-          </label>
-          <select
-            value={workerId}
-            onChange={(e) => setWorkerId(e.target.value)}
-            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
-          >
-            <option value="">{t('common.options.unselected')}</option>
-            {options.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.fullName}
-              </option>
-            ))}
-          </select>
-        </div>
+        <DialogBody className="space-y-3">
+          {item ? (
+            <p className="text-sm text-muted-foreground">
+              {t('operations.orderNum', { number: item.orderNumber })}
+              {item.shortId ? ` · ${item.shortId}` : ''}
+              {' · '}
+              {item.serviceName}
+            </p>
+          ) : null}
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+              {t('operations.workshop.assignWorkerLabel')}
+            </label>
+            <select
+              value={workerId}
+              onChange={(e) => setWorkerId(e.target.value)}
+              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm"
+            >
+              <option value="">{t('common.options.unselected')}</option>
+              {options.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.fullName}
+                </option>
+              ))}
+            </select>
+          </div>
+        </DialogBody>
         <DialogFooter>
           <Button
             type="button"

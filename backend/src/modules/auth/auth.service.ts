@@ -10,9 +10,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
 import { deleteLocalUpload } from '../../common/utils/upload-files.util';
-import { UserRole } from '../../common/enums';
+import { SecurityAuditEvent, UserRole } from '../../common/enums';
 import { User } from '../../entities/user.entity';
 import { CompanyAccessService } from '../../common/services/company-access.service';
+import { SecurityAuditService } from '../../common/services/security-audit.service';
+import { SecurityAlertService } from '../../common/services/security-alert.service';
+import type { ClientRequestMeta } from '../../common/utils/request-meta.util';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
@@ -25,6 +28,8 @@ export class AuthService {
     private readonly userRepo: Repository<User>,
     private readonly jwtService: JwtService,
     private readonly companyAccess: CompanyAccessService,
+    private readonly securityAudit: SecurityAuditService,
+    private readonly securityAlert: SecurityAlertService,
   ) {}
 
   private formatUser(user: User) {
@@ -39,6 +44,8 @@ export class AuthService {
       avatarUrl: user.avatarUrl ?? null,
       preferredLocale: user.preferredLocale ?? null,
       themeMode: user.themeMode ?? null,
+      telegramLinked: Boolean(user.telegramChatId),
+      telegramUsername: user.telegramUsername ?? null,
     };
   }
 
@@ -51,26 +58,108 @@ export class AuthService {
     });
   }
 
-  async login(dto: LoginDto) {
+  async login(dto: LoginDto, meta: ClientRequestMeta) {
     const user = await this.userRepo.findOne({
       where: { phone: dto.phone },
       relations: ['company'],
     });
 
-    if (!user || !user.isActive) {
+    if (!user) {
+      await this.securityAudit.record({
+        event: SecurityAuditEvent.LOGIN_FAILURE,
+        success: false,
+        companyId: null,
+        phoneAttempt: dto.phone,
+        meta,
+        metadata: { reason: 'user_not_found' },
+      });
+      throw new UnauthorizedException("Telefon yoki parol noto'g'ri");
+    }
+
+    if (!user.isActive) {
+      await this.securityAudit.record({
+        event: SecurityAuditEvent.LOGIN_FAILURE,
+        success: false,
+        companyId: user.companyId,
+        actorId: user.id,
+        actorRole: user.role,
+        phoneAttempt: dto.phone,
+        meta,
+        metadata: { reason: 'inactive' },
+      });
+      await this.securityAlert.maybeNotifyBruteforce({
+        companyId: user.companyId,
+        phoneAttempt: dto.phone,
+        meta,
+      });
       throw new UnauthorizedException("Telefon yoki parol noto'g'ri");
     }
 
     const isValid = await bcrypt.compare(dto.password, user.passwordHash);
     if (!isValid) {
+      await this.securityAudit.record({
+        event: SecurityAuditEvent.LOGIN_FAILURE,
+        success: false,
+        companyId: user.companyId,
+        actorId: user.id,
+        actorRole: user.role,
+        phoneAttempt: dto.phone,
+        meta,
+        metadata: { reason: 'wrong_password' },
+      });
+      await this.securityAlert.maybeNotifyBruteforce({
+        companyId: user.companyId,
+        phoneAttempt: dto.phone,
+        meta,
+      });
       throw new UnauthorizedException("Telefon yoki parol noto'g'ri");
     }
 
     if (user.role !== UserRole.SUPER_ADMIN && user.companyId) {
-      await this.companyAccess.assertAccess(user.companyId);
+      try {
+        await this.companyAccess.assertAccess(user.companyId);
+      } catch (err) {
+        await this.securityAudit.record({
+          event: SecurityAuditEvent.LOGIN_FAILURE,
+          success: false,
+          companyId: user.companyId,
+          actorId: user.id,
+          actorRole: user.role,
+          phoneAttempt: dto.phone,
+          meta,
+          metadata: { reason: 'company_blocked' },
+        });
+        throw err;
+      }
     }
 
     const token = await this.signToken(user);
+
+    const newDevice = await this.securityAudit.isNewDeviceLogin(
+      user.id,
+      meta.userAgent,
+    );
+
+    await this.securityAudit.record({
+      event: SecurityAuditEvent.LOGIN_SUCCESS,
+      success: true,
+      companyId: user.companyId,
+      actorId: user.id,
+      actorRole: user.role,
+      phoneAttempt: dto.phone,
+      meta,
+      metadata: { newDevice },
+    });
+
+    if (newDevice && user.companyId) {
+      await this.securityAlert.notifyNewDeviceLogin({
+        companyId: user.companyId,
+        userId: user.id,
+        userName: user.fullName,
+        phone: user.phone,
+        meta,
+      });
+    }
 
     return {
       accessToken: token,
@@ -152,7 +241,11 @@ export class AuthService {
     return this.formatUser(saved);
   }
 
-  async changePassword(userId: string, dto: ChangePasswordDto) {
+  async changePassword(
+    userId: string,
+    dto: ChangePasswordDto,
+    meta: ClientRequestMeta,
+  ) {
     if (dto.newPassword !== dto.confirmPassword) {
       throw new BadRequestException('Yangi parollar mos kelmadi');
     }
@@ -178,6 +271,16 @@ export class AuthService {
 
     user.passwordHash = await this.hashPassword(dto.newPassword);
     await this.userRepo.save(user);
+
+    await this.securityAudit.record({
+      event: SecurityAuditEvent.PASSWORD_CHANGE,
+      success: true,
+      companyId: user.companyId,
+      actorId: user.id,
+      actorRole: user.role,
+      phoneAttempt: user.phone,
+      meta,
+    });
 
     return { message: 'Parol muvaffaqiyatli yangilandi' };
   }

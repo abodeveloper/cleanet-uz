@@ -1,4 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import {
   NotificationCategory,
   NotificationChannel,
@@ -10,15 +12,24 @@ import {
 } from '../../common/enums';
 import { OrderActivityEvent } from '../../common/events/order-activity.event';
 import { businessDateTimeLabel } from '../../common/utils/business-time.util';
+import { Company } from '../../entities/company.entity';
 import { Order } from '../../entities/order.entity';
 import { NotificationRecipientsService } from './notification-recipients.service';
 import { RoutedNotification, RoutingResult } from './notification.types';
+import { COPY } from '../telegram-bot/telegram-copy';
+import { notificationEmoji } from './notification-emoji';
 
 // Domain hodisani -> kim xabar olishi va qanday matn ekanligiga aylantiradi.
 // Yangi qoida qo'shish = quyidagi switch'ga case qo'shish.
 @Injectable()
 export class NotificationRouterService {
-  constructor(private readonly recipients: NotificationRecipientsService) {}
+  private companyNameCache = new Map<string, string>();
+
+  constructor(
+    private readonly recipients: NotificationRecipientsService,
+    @InjectRepository(Company)
+    private readonly companyRepo: Repository<Company>,
+  ) {}
 
   async resolve(
     event: OrderActivityEvent,
@@ -90,9 +101,9 @@ export class NotificationRouterService {
         break;
       }
 
-      // Haydovchi mijozga olishga yo'lga chiqdi -> mijozga SMS.
+      // Haydovchi mijozga olishga yo'lga chiqdi -> mijozga SMS/Telegram.
       case OrderActivityType.EN_ROUTE_CONFIRMED: {
-        this.notifyCustomer(
+        await this.notifyCustomer(
           result,
           order,
           `Haydovchimiz #${n} buyurtmangizni olish uchun yo'lga chiqdi.`,
@@ -223,23 +234,16 @@ export class NotificationRouterService {
           : null;
         const driverChanged = prevDriverId !== order.deliveryDriverId;
         const timeChanged = !!prevScheduled && prevScheduled !== curScheduled;
+        // Birinchi marta yetkazish rejalashtirilmoqda (qadoqlangandan keyin).
+        // Yaratishdagi oldindan haydovchi tanlovi bu yerga kelmaydi.
+        const isInitialSchedule = event.metadata?.isInitialSchedule === true;
+        const firstSchedule = !prevScheduled && !!curScheduled;
         const whenStr = order.deliveryScheduledAt
           ? businessDateTimeLabel(order.deliveryScheduledAt)
           : null;
 
         if (order.deliveryDriverId) {
-          if (driverChanged) {
-            // Yangi haydovchi tayinlandi.
-            this.add(result, order.deliveryDriverId, {
-              category: NotificationCategory.TASK,
-              type: event.activityType,
-              title: `Sizga buyurtmani yetkazish tayinlandi — #${n}`,
-              body: whenStr ? `Vaqt: ${whenStr}` : null,
-              data: this.d(order, 'delivery_assigned', {
-                scheduledAt: curScheduled,
-              }),
-            });
-          } else if (timeChanged) {
+          if (timeChanged && !driverChanged && !isInitialSchedule) {
             // Xuddi shu haydovchi, faqat yetkazish vaqti o'zgardi.
             this.add(result, order.deliveryDriverId, {
               category: NotificationCategory.TASK,
@@ -250,19 +254,33 @@ export class NotificationRouterService {
                 scheduledAt: curScheduled,
               }),
             });
+          } else if (driverChanged || isInitialSchedule || firstSchedule) {
+            // Yangi haydovchi, yoki operator birinchi marta yetkazishni rejalashtirdi
+            // (hatto haydovchi buyurtma yaratilganda oldindan tanlangan bo'lsa ham).
+            this.add(result, order.deliveryDriverId, {
+              category: NotificationCategory.TASK,
+              type: event.activityType,
+              title: `Sizga buyurtmani yetkazish tayinlandi — #${n}`,
+              body: whenStr ? `Vaqt: ${whenStr}` : null,
+              data: this.d(order, 'delivery_assigned', {
+                scheduledAt: curScheduled,
+              }),
+            });
           }
         }
 
-        // Mijozga SMS: vaqt o'zgarganda yangi vaqtni, birinchi rejalashtirishda tayyorlikni bildiramiz.
-        if (timeChanged) {
-          this.notifyCustomer(
+        // Mijozga SMS/Telegram: vaqt o'zgarganda yangi vaqtni, birinchi
+        // rejalashtirishda (buyurtma tayyor) xabar. Yaratishdagi oldindan
+        // tanlovda yuborilmaydi.
+        if (timeChanged && !isInitialSchedule) {
+          await this.notifyCustomer(
             result,
             order,
             `#${n} buyurtmangiz yetkazish vaqti yangilandi${whenStr ? ': ' + whenStr : ''}.`,
             'customer_delivery',
           );
-        } else if (!prevScheduled) {
-          this.notifyCustomer(
+        } else if (isInitialSchedule || firstSchedule) {
+          await this.notifyCustomer(
             result,
             order,
             `Hurmatli mijoz, #${n} buyurtmangiz yetkazishga tayyor.`,
@@ -272,9 +290,9 @@ export class NotificationRouterService {
         break;
       }
 
-      // Haydovchi yetkazishga chiqdi -> mijozga SMS.
+      // Haydovchi yetkazishga chiqdi -> mijozga SMS/Telegram.
       case OrderActivityType.DELIVERY_STARTED: {
-        this.notifyCustomer(
+        await this.notifyCustomer(
           result,
           order,
           `Buyurtmangiz #${n} yetkazish uchun yo'lga chiqdi.`,
@@ -373,7 +391,7 @@ export class NotificationRouterService {
           title: `Buyurtma yopildi — #${n}`,
           data: this.d(order, 'order_closed'),
         });
-        this.notifyCustomer(
+        await this.notifyCustomer(
           result,
           order,
           `#${n} buyurtmangiz yakunlandi. Xizmatimizdan foydalanganingiz uchun rahmat!`,
@@ -625,21 +643,60 @@ export class NotificationRouterService {
     }
   }
 
-  private notifyCustomer(
+  private async notifyCustomer(
     result: RoutingResult,
     order: Order,
     text: string,
     topic: string,
   ) {
-    const phone = order.customer?.phoneNumber;
+    const customer = order.customer;
+    if (!customer) return;
+
+    const companyName = await this.resolveCompanyName(order.companyId);
+    const companyPrefix = companyName ? `[${companyName}] ` : '';
+    const smsBody = `${companyPrefix}${text}`;
+
+    if (customer.telegramChatId) {
+      result.outbound.push({
+        channel: NotificationChannel.TELEGRAM,
+        topic,
+        to: customer.telegramChatId,
+        text: COPY.notify(
+          companyName,
+          text,
+          null,
+          notificationEmoji({ topic }),
+        ),
+        meta: {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          audience: 'customer',
+        },
+      });
+      return;
+    }
+
+    const phone = customer.phoneNumber;
     if (!phone) return;
     result.outbound.push({
       channel: NotificationChannel.SMS,
       topic,
       to: phone,
-      text,
+      text: smsBody,
       meta: { orderId: order.id, orderNumber: order.orderNumber },
     });
+  }
+
+  private async resolveCompanyName(companyId: string): Promise<string | null> {
+    const cached = this.companyNameCache.get(companyId);
+    if (cached !== undefined) return cached;
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: ['id', 'name'],
+    });
+    const name = company?.name ?? null;
+    if (name) this.companyNameCache.set(companyId, name);
+    return name;
   }
 
   private orderData(order: Order): Record<string, unknown> {

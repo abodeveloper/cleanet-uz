@@ -1,0 +1,56 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/api';
+import { appToast } from '@/lib/app-toast';
+import {
+  platformSettingsApi,
+  type UpdatePlatformSettingsPayload,
+} from './api';
+
+export function usePlatformSettings(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.platform.settings,
+    queryFn: platformSettingsApi.get,
+    enabled,
+  });
+}
+
+export function usePlatformTelegramStatus(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.platform.telegramStatus,
+    queryFn: platformSettingsApi.telegramStatus,
+    enabled,
+    refetchInterval: enabled ? 30_000 : false,
+  });
+}
+
+export function useUpdatePlatformSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: UpdatePlatformSettingsPayload) =>
+      platformSettingsApi.update(data),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.platform.settings, data);
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.platform.telegramStatus,
+      });
+      appToast.success('settings.platform.saved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useSyncTelegramCommands() {
+  return useMutation({
+    mutationFn: () => platformSettingsApi.syncCommands(),
+    onSuccess: () => appToast.success('settings.platform.commandsSynced'),
+    onError: appToast.fromError,
+  });
+}
+
+export function useSendTelegramTest() {
+  return useMutation({
+    mutationFn: () => platformSettingsApi.sendTest(),
+    onSuccess: () => appToast.success('settings.platform.testSent'),
+    onError: appToast.fromError,
+  });
+}

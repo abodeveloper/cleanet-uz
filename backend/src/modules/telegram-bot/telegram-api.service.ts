@@ -1,0 +1,368 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { UserRole } from '../../common/enums';
+import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import { getTelegramBotRuntime } from './telegram-bot-context';
+import { BTN } from './telegram-copy';
+import { staffBotCaps } from './telegram-role';
+
+export type TelegramInlineButton = {
+  text: string;
+  callback_data?: string;
+  url?: string;
+};
+
+/** Telegram Bot API o'ralmasi. Runtime kontekst (ALS) yoki aniq token. */
+@Injectable()
+export class TelegramApiService {
+  private readonly logger = new Logger(TelegramApiService.name);
+
+  constructor(private readonly platform: PlatformSettingsService) {}
+
+  async getToken(): Promise<string | null> {
+    const runtime = getTelegramBotRuntime();
+    if (runtime?.token) return runtime.token;
+    return (await this.platform.getTelegramConfig()).token;
+  }
+
+  async getBotUsername(): Promise<string | null> {
+    const runtime = getTelegramBotRuntime();
+    if (runtime?.botUsername) return runtime.botUsername;
+    return (await this.platform.getTelegramConfig()).botUsername;
+  }
+
+  async getWebhookSecret(): Promise<string | null> {
+    return (await this.platform.getTelegramConfig()).webhookSecret;
+  }
+
+  private async callApi(
+    method: string,
+    body?: Record<string, unknown>,
+    tokenOverride?: string | null,
+  ): Promise<{ ok: boolean; result?: unknown; description?: string }> {
+    const token = tokenOverride ?? (await this.getToken());
+    if (!token) {
+      return { ok: false, description: 'Token sozlanmagan' };
+    }
+    try {
+      const res = await fetch(
+        `https://api.telegram.org/bot${token}/${method}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body ?? {}),
+        },
+      );
+      const json = (await res.json()) as {
+        ok: boolean;
+        result?: unknown;
+        description?: string;
+      };
+      if (!json.ok) {
+        this.logger.error(
+          `Telegram ${method}: ${json.description ?? res.status}`,
+        );
+      }
+      return json;
+    } catch (err) {
+      this.logger.error(`Telegram ${method} xato: ${String(err)}`);
+      return { ok: false, description: String(err) };
+    }
+  }
+
+  async sendMessage(
+    chatId: string,
+    text: string,
+    options?: {
+      replyMarkup?: Record<string, unknown>;
+      parseMode?: 'HTML' | 'Markdown' | null;
+      token?: string | null;
+    },
+  ): Promise<void> {
+    const body: Record<string, unknown> = { chat_id: chatId, text };
+    if (options?.replyMarkup) body.reply_markup = options.replyMarkup;
+    const parseMode =
+      options?.parseMode === null
+        ? undefined
+        : (options?.parseMode ?? 'HTML');
+    if (parseMode) body.parse_mode = parseMode;
+    const result = await this.callApi('sendMessage', body, options?.token);
+    if (!result.ok && !result.description?.includes('Token')) {
+      this.logger.warn(`sendMessage muvaffaqiyatsiz: ${result.description}`);
+    }
+  }
+
+  async sendLocation(
+    chatId: string,
+    latitude: number,
+    longitude: number,
+  ): Promise<void> {
+    const result = await this.callApi('sendLocation', {
+      chat_id: chatId,
+      latitude,
+      longitude,
+    });
+    if (!result.ok && !result.description?.includes('Token')) {
+      this.logger.warn(`sendLocation muvaffaqiyatsiz: ${result.description}`);
+    }
+  }
+
+  async answerCallbackQuery(
+    callbackQueryId: string,
+    text?: string,
+  ): Promise<void> {
+    await this.callApi('answerCallbackQuery', {
+      callback_query_id: callbackQueryId,
+      text,
+    });
+  }
+
+  async setMyCommands(
+    commands: { command: string; description: string }[],
+    tokenOverride?: string | null,
+  ): Promise<boolean> {
+    const result = await this.callApi(
+      'setMyCommands',
+      { commands },
+      tokenOverride,
+    );
+    return result.ok;
+  }
+
+  async setWebhook(
+    url: string,
+    secretToken: string,
+    tokenOverride?: string | null,
+  ): Promise<{ ok: boolean; description?: string }> {
+    const result = await this.callApi(
+      'setWebhook',
+      {
+        url,
+        secret_token: secretToken,
+        drop_pending_updates: false,
+        allowed_updates: ['message', 'edited_message', 'callback_query'],
+      },
+      tokenOverride,
+    );
+    return { ok: result.ok, description: result.description };
+  }
+
+  async deleteWebhook(
+    tokenOverride?: string | null,
+  ): Promise<{ ok: boolean; description?: string }> {
+    const result = await this.callApi(
+      'deleteWebhook',
+      { drop_pending_updates: false },
+      tokenOverride,
+    );
+    return { ok: result.ok, description: result.description };
+  }
+
+  async setMyDescription(
+    description: string,
+    tokenOverride?: string | null,
+  ): Promise<{ ok: boolean; description?: string }> {
+    const result = await this.callApi(
+      'setMyDescription',
+      { description: description.slice(0, 512) },
+      tokenOverride,
+    );
+    return { ok: result.ok, description: result.description };
+  }
+
+  async setMyShortDescription(
+    shortDescription: string,
+    tokenOverride?: string | null,
+  ): Promise<{ ok: boolean; description?: string }> {
+    const result = await this.callApi(
+      'setMyShortDescription',
+      { short_description: shortDescription.slice(0, 120) },
+      tokenOverride,
+    );
+    return { ok: result.ok, description: result.description };
+  }
+
+  async setMyName(
+    name: string,
+    tokenOverride?: string | null,
+  ): Promise<{ ok: boolean; description?: string }> {
+    const result = await this.callApi(
+      'setMyName',
+      { name: name.trim().slice(0, 64) },
+      tokenOverride,
+    );
+    return { ok: result.ok, description: result.description };
+  }
+
+  /**
+   * Bot profil rasmini yangilash (JPG/PNG tavsiya).
+   * Telegram InputProfilePhotoStatic — multipart + attach://
+   */
+  async setMyProfilePhoto(
+    filePath: string,
+    tokenOverride?: string | null,
+  ): Promise<{ ok: boolean; description?: string }> {
+    const token = tokenOverride ?? (await this.getToken());
+    if (!token) {
+      return { ok: false, description: 'Token sozlanmagan' };
+    }
+    try {
+      const { readFile } = await import('fs/promises');
+      const { basename } = await import('path');
+      const buf = await readFile(filePath);
+      const filename = basename(filePath) || 'logo.jpg';
+      const form = new FormData();
+      form.append(
+        'photo',
+        JSON.stringify({ type: 'static', photo: 'attach://logo' }),
+      );
+      form.append(
+        'logo',
+        new Blob([new Uint8Array(buf)], {
+          type: filename.toLowerCase().endsWith('.png')
+            ? 'image/png'
+            : 'image/jpeg',
+        }),
+        filename.toLowerCase().endsWith('.png') ? 'logo.png' : 'logo.jpg',
+      );
+      const res = await fetch(
+        `https://api.telegram.org/bot${token}/setMyProfilePhoto`,
+        { method: 'POST', body: form },
+      );
+      const json = (await res.json()) as {
+        ok: boolean;
+        description?: string;
+      };
+      if (!json.ok) {
+        this.logger.error(
+          `Telegram setMyProfilePhoto: ${json.description ?? res.status}`,
+        );
+      }
+      return { ok: json.ok, description: json.description };
+    } catch (err) {
+      this.logger.error(`setMyProfilePhoto xato: ${String(err)}`);
+      return { ok: false, description: String(err) };
+    }
+  }
+
+  async removeMyProfilePhoto(
+    tokenOverride?: string | null,
+  ): Promise<{ ok: boolean; description?: string }> {
+    const result = await this.callApi(
+      'removeMyProfilePhoto',
+      {},
+      tokenOverride,
+    );
+    return { ok: result.ok, description: result.description };
+  }
+
+  async getWebhookInfo(
+    tokenOverride?: string | null,
+  ): Promise<Record<string, unknown> | null> {
+    const result = await this.callApi('getWebhookInfo', {}, tokenOverride);
+    if (!result.ok || !result.result || typeof result.result !== 'object') {
+      return null;
+    }
+    return result.result as Record<string, unknown>;
+  }
+
+  async getMe(
+    tokenOverride?: string | null,
+  ): Promise<{ username?: string; first_name?: string } | null> {
+    const result = await this.callApi('getMe', {}, tokenOverride);
+    if (!result.ok || !result.result || typeof result.result !== 'object') {
+      return null;
+    }
+    return result.result as { username?: string; first_name?: string };
+  }
+
+  contactKeyboard(buttonText = BTN.SHARE_CONTACT): Record<string, unknown> {
+    const label = buttonText.startsWith('📱')
+      ? buttonText
+      : `📱 ${buttonText}`;
+    return {
+      keyboard: [[{ text: label, request_contact: true }]],
+      resize_keyboard: true,
+      one_time_keyboard: true,
+      input_field_placeholder: 'Telefon raqamingizni ulashing…',
+    };
+  }
+
+  staffReplyKeyboard(role?: UserRole | null): Record<string, unknown> {
+    const caps = staffBotCaps(role ?? UserRole.OPERATOR);
+    const keyboard: { text: string; request_location?: boolean }[][] = [];
+
+    if (caps.location) {
+      keyboard.push([{ text: `📍 ${BTN.STAFF_LOCATION}` }]);
+    }
+
+    const mid: { text: string }[] = [];
+    if (caps.status) mid.push({ text: `📦 ${BTN.STATUS}` });
+    if (caps.search) mid.push({ text: `🔎 ${BTN.SEARCH}` });
+    if (mid.length) keyboard.push(mid);
+
+    keyboard.push([
+      { text: `📖 ${BTN.HELP}` },
+      { text: `↩️ ${BTN.CANCEL}` },
+    ]);
+
+    return {
+      keyboard,
+      resize_keyboard: true,
+      is_persistent: true,
+      input_field_placeholder: 'Buyruq yoki menyu…',
+    };
+  }
+
+  staffLocationPromptKeyboard(): Record<string, unknown> {
+    return {
+      keyboard: [
+        [
+          {
+            text: `📍 ${BTN.SEND_LOCATION}`,
+            request_location: true,
+          },
+        ],
+        [{ text: `↩️ ${BTN.CANCEL}` }],
+      ],
+      resize_keyboard: true,
+      one_time_keyboard: true,
+      input_field_placeholder: 'Joylashuv yuboring yoki forward…',
+    };
+  }
+
+  customerReplyKeyboard(): Record<string, unknown> {
+    return {
+      keyboard: [
+        [{ text: `📦 ${BTN.MY_ORDERS}` }],
+        [
+          {
+            text: `📍 ${BTN.SHARE_LOCATION}`,
+            request_location: true,
+          },
+          { text: `📞 ${BTN.COMPANY_INFO}` },
+        ],
+        [{ text: `📖 ${BTN.HELP}` }],
+      ],
+      resize_keyboard: true,
+      is_persistent: true,
+      input_field_placeholder: 'Buyurtma, joylashuv yoki yordam…',
+    };
+  }
+
+  inlineKeyboard(rows: TelegramInlineButton[][]): Record<string, unknown> {
+    return {
+      inline_keyboard: rows.map((row) =>
+        row.map((btn) => {
+          const out: Record<string, string> = { text: btn.text };
+          if (btn.url) out.url = btn.url;
+          else if (btn.callback_data) out.callback_data = btn.callback_data;
+          return out;
+        }),
+      ),
+    };
+  }
+
+  removeKeyboard(): Record<string, unknown> {
+    return { remove_keyboard: true };
+  }
+}

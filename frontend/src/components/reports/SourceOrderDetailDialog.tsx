@@ -148,7 +148,7 @@ export function SourceOrderDetailDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-lg">
+      <DialogContent className="gap-0 p-0 sm:max-w-lg">
         <DialogHeader className="space-y-1.5 border-b border-border px-4 py-4 sm:px-6">
           <DialogTitle>
             {t('myPay.sourceDetailTitle', { n: order.orderNumber })}
@@ -156,7 +156,7 @@ export function SourceOrderDetailDialog({
           <DialogDescription>{t('myPay.sourceDetailHint')}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-0 px-4 py-2 sm:px-6">
+        <div className="-mx-0 max-h-[min(70vh,calc(100dvh-12rem))] space-y-0 overflow-y-auto px-4 py-2 sm:px-6">
           {rows.map((row) => (
             <div
               key={row.label}

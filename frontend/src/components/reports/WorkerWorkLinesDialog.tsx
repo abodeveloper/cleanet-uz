@@ -119,8 +119,8 @@ export function WorkerWorkLinesDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(
-          'flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 max-sm:p-0',
-          'sm:max-w-[min(96vw,72rem)] sm:overflow-hidden',
+          'flex max-h-[calc(100%-2rem)] flex-col gap-0 overflow-hidden p-0',
+          'sm:max-w-[min(96vw,72rem)]',
         )}
       >
         <DialogHeader className="shrink-0 space-y-1.5 border-b border-border px-4 py-4 sm:px-6">

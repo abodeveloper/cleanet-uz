@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -181,77 +182,79 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
               {t('tasks.intake.dispositionHint')}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
-            {(
-              [
-                { value: 'storage', icon: Inbox },
-                { value: 'rewash', icon: RefreshCw },
-                { value: 'reschedule', icon: Truck },
-              ] as { value: Disposition; icon: typeof Inbox }[]
-            ).map(({ value, icon: Icon }) => {
-              const selected = disposition === value;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setDisposition(value)}
-                  className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
-                    selected
-                      ? 'border-primary bg-primary/5'
-                      : 'border-border hover:bg-muted/50'
-                  }`}
-                >
-                  <Icon className="size-4 shrink-0 text-muted-foreground" />
-                  <span>
-                    <span className="font-medium">
-                      {t(`tasks.intake.disposition.${value}.label`)}
+          <DialogBody className="grid gap-3">
+            <div className="grid gap-2">
+              {(
+                [
+                  { value: 'storage', icon: Inbox },
+                  { value: 'rewash', icon: RefreshCw },
+                  { value: 'reschedule', icon: Truck },
+                ] as { value: Disposition; icon: typeof Inbox }[]
+              ).map(({ value, icon: Icon }) => {
+                const selected = disposition === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setDisposition(value)}
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
+                      selected
+                        ? 'border-primary bg-primary/5'
+                        : 'border-border hover:bg-muted/50'
+                    }`}
+                  >
+                    <Icon className="size-4 shrink-0 text-muted-foreground" />
+                    <span>
+                      <span className="font-medium">
+                        {t(`tasks.intake.disposition.${value}.label`)}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {t(`tasks.intake.disposition.${value}.hint`)}
+                      </span>
                     </span>
-                    <span className="block text-xs text-muted-foreground">
-                      {t(`tasks.intake.disposition.${value}.hint`)}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          {disposition === 'rewash' ? (
-            <RewashCategoryFields
-              category={category}
-              extraCategories={extraCategories}
-              note={note}
-              onCategoryChange={setCategory}
-              onExtraChange={setExtraCategories}
-              onNoteChange={setNote}
-            />
-          ) : (
-            <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('tasks.warehouse.returnNoteLabel')}
-              </label>
-              <Textarea
-                rows={2}
-                placeholder={
-                  disposition === 'storage'
-                    ? t('tasks.warehouse.reasonPlaceholder')
-                    : t('tasks.warehouse.returnNotePlaceholder')
-                }
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
+                  </button>
+                );
+              })}
             </div>
-          )}
-          {disposition === 'storage' && (
-            <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('tasks.warehouse.expectedLabel')}
-              </label>
-              <Input
-                type="datetime-local"
-                value={expectedAt}
-                onChange={(e) => setExpectedAt(e.target.value)}
+            {disposition === 'rewash' ? (
+              <RewashCategoryFields
+                category={category}
+                extraCategories={extraCategories}
+                note={note}
+                onCategoryChange={setCategory}
+                onExtraChange={setExtraCategories}
+                onNoteChange={setNote}
               />
-            </div>
-          )}
+            ) : (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  {t('tasks.warehouse.returnNoteLabel')}
+                </label>
+                <Textarea
+                  rows={2}
+                  placeholder={
+                    disposition === 'storage'
+                      ? t('tasks.warehouse.reasonPlaceholder')
+                      : t('tasks.warehouse.returnNotePlaceholder')
+                  }
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </div>
+            )}
+            {disposition === 'storage' && (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  {t('tasks.warehouse.expectedLabel')}
+                </label>
+                <Input
+                  type="datetime-local"
+                  value={expectedAt}
+                  onChange={(e) => setExpectedAt(e.target.value)}
+                />
+              </div>
+            )}
+          </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDispositionOpen(false)}>
               {t('common.actions.cancel')}

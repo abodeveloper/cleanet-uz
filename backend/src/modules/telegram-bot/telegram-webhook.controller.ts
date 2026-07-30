@@ -1,0 +1,103 @@
+import {
+  Body,
+  Controller,
+  Headers,
+  HttpCode,
+  NotFoundException,
+  Param,
+  Post,
+  Query,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ApiExcludeController } from '@nestjs/swagger';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Throttle } from '@nestjs/throttler';
+import { Repository } from 'typeorm';
+import { Public } from '../../common/decorators/roles.decorator';
+import { Company } from '../../entities/company.entity';
+import { companyHasCustomerBot } from '../companies/company-telegram.util';
+import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import {
+  companyBotKey,
+  platformBotKey,
+  telegramBotAls,
+  type TelegramBotRuntime,
+} from './telegram-bot-context';
+import { TelegramBotService } from './telegram-bot.service';
+import type { TgUpdate } from './telegram.types';
+
+@ApiExcludeController()
+@Controller('telegram')
+export class TelegramWebhookController {
+  constructor(
+    private readonly bot: TelegramBotService,
+    private readonly platform: PlatformSettingsService,
+    @InjectRepository(Company)
+    private readonly companyRepo: Repository<Company>,
+  ) {}
+
+  /** SmartWash platforma boti (xodim + default mijoz). */
+  @Public()
+  @Post('webhook')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60_000, limit: 120 } })
+  async webhook(
+    @Body() body: TgUpdate,
+    @Headers('x-telegram-bot-api-secret-token') headerSecret?: string,
+    @Query('token') queryToken?: string,
+  ) {
+    const cfg = await this.platform.getTelegramConfig();
+    if (!cfg.webhookSecret || !cfg.token) {
+      throw new UnauthorizedException('Webhook secret sozlanmagan');
+    }
+    const provided = headerSecret || queryToken;
+    if (!provided || provided !== cfg.webhookSecret) {
+      throw new UnauthorizedException('Webhook secret noto‘g‘ri');
+    }
+
+    const runtime: TelegramBotRuntime = {
+      botKey: platformBotKey(),
+      companyId: null,
+      token: cfg.token,
+      botUsername: cfg.botUsername,
+      kind: 'platform',
+    };
+    void telegramBotAls.run(runtime, () => this.bot.handleUpdate(body));
+    return { ok: true };
+  }
+
+  /** Korxona mijoz boti. */
+  @Public()
+  @Post('webhook/company/:companyId')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60_000, limit: 120 } })
+  async companyWebhook(
+    @Param('companyId') companyId: string,
+    @Body() body: TgUpdate,
+    @Headers('x-telegram-bot-api-secret-token') headerSecret?: string,
+    @Query('token') queryToken?: string,
+  ) {
+    const company = await this.companyRepo.findOne({ where: { id: companyId } });
+    if (!company || !companyHasCustomerBot(company)) {
+      throw new NotFoundException('Korxona boti sozlanmagan');
+    }
+    const expected = company.telegramWebhookSecret?.trim();
+    if (!expected) {
+      throw new UnauthorizedException('Webhook secret sozlanmagan');
+    }
+    const provided = headerSecret || queryToken;
+    if (!provided || provided !== expected) {
+      throw new UnauthorizedException('Webhook secret noto‘g‘ri');
+    }
+
+    const runtime: TelegramBotRuntime = {
+      botKey: companyBotKey(company.id),
+      companyId: company.id,
+      token: company.telegramBotToken!.trim(),
+      botUsername: company.telegramBotUsername?.trim() ?? null,
+      kind: 'company',
+    };
+    void telegramBotAls.run(runtime, () => this.bot.handleUpdate(body));
+    return { ok: true };
+  }
+}

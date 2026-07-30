@@ -24,7 +24,7 @@ const INTENT_CHIP: Record<IntakeIntent, string> = {
   storage:
     'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300',
   reschedule:
-    'bg-teal-100 text-teal-700 dark:bg-teal-950/50 dark:text-teal-300',
+    'bg-primary/10 text-primary',
   unknown: 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
 };
 

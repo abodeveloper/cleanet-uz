@@ -18,6 +18,17 @@ export function isLocalUploadPath(
   return Boolean(url && url.startsWith('/uploads/'));
 }
 
+/** `/uploads/...` → absolut fayl yo‘li (yo‘q bo‘lsa null). */
+export function resolveLocalUploadPath(
+  url: string | null | undefined,
+): string | null {
+  if (!isLocalUploadPath(url)) return null;
+  const relative = url.replace(/^\//, '');
+  if (!relative.startsWith('uploads/')) return null;
+  const filePath = join(process.cwd(), relative);
+  return existsSync(filePath) ? filePath : null;
+}
+
 export function deleteLocalUpload(url: string | null | undefined) {
   if (!isLocalUploadPath(url)) return;
 

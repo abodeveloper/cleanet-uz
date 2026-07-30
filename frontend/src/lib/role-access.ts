@@ -32,6 +32,9 @@ import {
   Truck,
   ScrollText,
   BookOpen,
+  Shield,
+  Settings2,
+  History,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
@@ -198,14 +201,53 @@ function financeNavGroup(role?: UserRole): NavGroup {
     { to: '/payroll', labelKey: 'nav.payroll', icon: Wallet, excludeActivePaths: ['/payroll/accounts'] },
     { to: '/payroll/accounts', labelKey: 'nav.employeeAccounts', icon: HandCoins },
   ];
-  // Defter balanslari + audit jurnali — faqat admin.
+  // Defter balanslari — faqat admin. Moliyaviy audit → Audit guruhiga ko‘chirildi.
   if (role === 'company_admin') {
     children.push(
       { to: '/finance/ledger', labelKey: 'nav.ledger', icon: BookOpen },
-      { to: '/finance/audit', labelKey: 'nav.financeAudit', icon: ScrollText },
     );
   }
   return { labelKey: 'nav.finance', icon: Wallet, children };
+}
+
+/** Nazorat jurnali: xavfsizlik, moliya, foydalanuvchilar, buyurtmalar — faqat admin. */
+function auditNavGroup(): NavGroup {
+  return {
+    labelKey: 'nav.audit',
+    icon: History,
+    children: [
+      {
+        to: '/audit/security',
+        labelKey: 'nav.auditSecurity',
+        icon: Shield,
+      },
+      {
+        to: '/audit/finance',
+        labelKey: 'nav.auditFinance',
+        icon: ScrollText,
+      },
+      {
+        to: '/audit/users',
+        labelKey: 'nav.auditUsers',
+        icon: UserCog,
+      },
+      {
+        to: '/audit/orders',
+        labelKey: 'nav.auditOrders',
+        icon: ShoppingBag,
+      },
+      {
+        to: '/audit/settings',
+        labelKey: 'nav.auditSettings',
+        icon: Settings2,
+      },
+      {
+        to: '/audit/customers',
+        labelKey: 'nav.auditCustomers',
+        icon: Users,
+      },
+    ],
+  };
 }
 
 /**
@@ -368,6 +410,7 @@ export function getNavItems(role: UserRole | undefined): NavEntry[] {
 
   if (role === 'company_admin') {
     items.push(reportsNavGroup());
+    items.push(auditNavGroup());
   }
 
   if (canManageServices(role)) {
@@ -422,7 +465,9 @@ export function canAccessRoute(
   if (pathname.startsWith('/my-reports')) return canAccessMyReports(role);
   if (pathname.startsWith('/my-cash')) return role === 'driver';
   if (pathname.startsWith('/cash-handover')) return canManageCashHandover(role);
+  if (pathname.startsWith('/audit')) return role === 'company_admin';
   if (pathname.startsWith('/finance/audit')) return role === 'company_admin';
+  if (pathname.startsWith('/security/audit')) return role === 'company_admin';
   if (pathname.startsWith('/finance/ledger')) return role === 'company_admin';
   if (pathname.startsWith('/finance/expenses')) return canAccessExpenses(role);
   if (pathname.startsWith('/finance')) return canAccessFinance(role);

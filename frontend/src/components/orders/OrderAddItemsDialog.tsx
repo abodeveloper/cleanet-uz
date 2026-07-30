@@ -8,6 +8,7 @@ import type { OrderFormService } from '@/modules/orders/types/order.types';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -76,14 +77,15 @@ export function OrderAddItemsDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <PickupLinesEditor
-          lines={lines}
-          services={services}
-          onChange={setLines}
-          disabled={mutation.isPending}
-          hideHeader
-        />
-
+        <DialogBody>
+          <PickupLinesEditor
+            lines={lines}
+            services={services}
+            onChange={setLines}
+            disabled={mutation.isPending}
+            hideHeader
+          />
+        </DialogBody>
         <DialogFooter>
           <Button
             type="button"

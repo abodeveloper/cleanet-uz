@@ -7,6 +7,7 @@ import { Order } from '../../entities/order.entity';
 import { User } from '../../entities/user.entity';
 import { Customer } from '../../entities/customer.entity';
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
+import { Company } from '../../entities/company.entity';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
 import { NotificationSettingsService } from './notification-settings.service';
@@ -19,9 +20,11 @@ import { NotificationDispatcher } from './channels/notification-dispatcher.servi
 import { EXTERNAL_CHANNELS } from './channels/notification-channel.interface';
 import { SmsChannel } from './channels/sms.channel';
 import { TelegramChannel } from './channels/telegram.channel';
+import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
 
 @Module({
   imports: [
+    PlatformSettingsModule,
     TypeOrmModule.forFeature([
       Notification,
       NotificationReminder,
@@ -30,6 +33,7 @@ import { TelegramChannel } from './channels/telegram.channel';
       User,
       Customer,
       CustomerFollowUp,
+      Company,
     ]),
   ],
   controllers: [NotificationsController],

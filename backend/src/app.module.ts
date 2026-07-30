@@ -27,7 +27,10 @@ import { ExpensesModule } from './modules/expenses/expenses.module';
 import { PayrollModule } from './modules/payroll/payroll.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
+import { TelegramBotModule } from './modules/telegram-bot/telegram-bot.module';
+import { PlatformSettingsModule } from './modules/platform-settings/platform-settings.module';
 import { CommonModule } from './common/common.module';
+import { SecurityAuditModule } from './common/services/security-audit.module';
 
 @Module({
   imports: [
@@ -36,6 +39,7 @@ import { CommonModule } from './common/common.module';
     ScheduleModule.forRoot(),
     DatabaseModule,
     CommonModule,
+    SecurityAuditModule,
     AuthModule,
     CompaniesModule,
     UsersModule,
@@ -52,6 +56,8 @@ import { CommonModule } from './common/common.module';
     PayrollModule,
     LedgerModule,
     NotificationsModule,
+    PlatformSettingsModule,
+    TelegramBotModule,
   ],
   controllers: [AppController],
   providers: [

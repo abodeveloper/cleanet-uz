@@ -3,6 +3,7 @@ import { ArrowRight, CircleHelp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -234,81 +235,83 @@ export function StatusGlossaryDialog({
           <DialogDescription>{t(`statusGlossary.${variant}.intro`)}</DialogDescription>
         </DialogHeader>
 
-        {variant === 'order' && (
-          <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-            {ORDER_STATUS_FLOW.map((status, index) => (
-              <span key={status} className="inline-flex items-center gap-1.5">
-                {index > 0 && <ArrowRight className="size-3 shrink-0 opacity-50" />}
-                <span className="font-medium text-foreground">
-                  {orderStatus[status]}
+        <DialogBody className="space-y-4">
+          {variant === 'order' && (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+              {ORDER_STATUS_FLOW.map((status, index) => (
+                <span key={status} className="inline-flex items-center gap-1.5">
+                  {index > 0 && <ArrowRight className="size-3 shrink-0 opacity-50" />}
+                  <span className="font-medium text-foreground">
+                    {orderStatus[status]}
+                  </span>
                 </span>
-              </span>
-            ))}
-          </div>
-        )}
-
-        {variant === 'intake' && (
-          <div className="space-y-3 rounded-lg border bg-muted/30 p-3 text-sm">
-            <ul className="space-y-2 text-muted-foreground">
-              {INTAKE_INTENTS.map(({ key, reason, disposition }) => (
-                <li key={key} className="flex flex-wrap items-center gap-2">
-                  <IntakeIntentBadge reason={reason} disposition={disposition} />
-                  <span>{t(`statusGlossary.intake.${key}`)}</span>
-                </li>
               ))}
-            </ul>
-          </div>
-        )}
+            </div>
+          )}
 
-        {variant === 'driver' && (
-          <div className="space-y-3 rounded-lg border bg-muted/30 p-3 text-sm">
-            <p className="font-medium">{t('statusGlossary.driver.tabsTitle')}</p>
-            <ul className="space-y-2 text-muted-foreground">
-              <li>
-                <span className="font-medium text-foreground">
-                  {t('tasks.driver.tabs.pickupPool')}
-                </span>
-                {' — '}
-                {t('statusGlossary.driver.tabPool')}
-              </li>
-              <li>
-                <span className="font-medium text-foreground">
-                  {t('tasks.driver.tabs.pickupAssigned')}
-                </span>
-                {' — '}
-                {t('statusGlossary.driver.tabAssigned')}
-              </li>
-              <li>
-                <span className="font-medium text-foreground">
-                  {t('tasks.driver.tabs.pickupEnRoute')}
-                </span>
-                {' — '}
-                {t('statusGlossary.driver.tabEnRoute')}
-              </li>
-              <li>
-                <span className="font-medium text-foreground">
-                  {t('tasks.driver.tabs.pickupPickedUp')}
-                </span>
-                {' — '}
-                {t('statusGlossary.driver.tabDone')}
-              </li>
-            </ul>
-          </div>
-        )}
+          {variant === 'intake' && (
+            <div className="space-y-3 rounded-lg border bg-muted/30 p-3 text-sm">
+              <ul className="space-y-2 text-muted-foreground">
+                {INTAKE_INTENTS.map(({ key, reason, disposition }) => (
+                  <li key={key} className="flex flex-wrap items-center gap-2">
+                    <IntakeIntentBadge reason={reason} disposition={disposition} />
+                    <span>{t(`statusGlossary.intake.${key}`)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
-        <ul className="space-y-4">
-          {entries.map((entry) => (
-            <li
-              key={`${variant}-${entry.badgeStatus}-${entry.label}`}
-              className="flex gap-3 rounded-lg border p-3"
-            >
-              <div className="shrink-0 pt-0.5">
-                <StatusBadge status={entry.badgeStatus} labels={{ [entry.badgeStatus]: entry.label }} />
-              </div>
-              <p className="text-sm text-muted-foreground">{entry.description}</p>
-            </li>
-          ))}
-        </ul>
+          {variant === 'driver' && (
+            <div className="space-y-3 rounded-lg border bg-muted/30 p-3 text-sm">
+              <p className="font-medium">{t('statusGlossary.driver.tabsTitle')}</p>
+              <ul className="space-y-2 text-muted-foreground">
+                <li>
+                  <span className="font-medium text-foreground">
+                    {t('tasks.driver.tabs.pickupPool')}
+                  </span>
+                  {' — '}
+                  {t('statusGlossary.driver.tabPool')}
+                </li>
+                <li>
+                  <span className="font-medium text-foreground">
+                    {t('tasks.driver.tabs.pickupAssigned')}
+                  </span>
+                  {' — '}
+                  {t('statusGlossary.driver.tabAssigned')}
+                </li>
+                <li>
+                  <span className="font-medium text-foreground">
+                    {t('tasks.driver.tabs.pickupEnRoute')}
+                  </span>
+                  {' — '}
+                  {t('statusGlossary.driver.tabEnRoute')}
+                </li>
+                <li>
+                  <span className="font-medium text-foreground">
+                    {t('tasks.driver.tabs.pickupPickedUp')}
+                  </span>
+                  {' — '}
+                  {t('statusGlossary.driver.tabDone')}
+                </li>
+              </ul>
+            </div>
+          )}
+
+          <ul className="space-y-4">
+            {entries.map((entry) => (
+              <li
+                key={`${variant}-${entry.badgeStatus}-${entry.label}`}
+                className="flex gap-3 rounded-lg border p-3"
+              >
+                <div className="shrink-0 pt-0.5">
+                  <StatusBadge status={entry.badgeStatus} labels={{ [entry.badgeStatus]: entry.label }} />
+                </div>
+                <p className="text-sm text-muted-foreground">{entry.description}</p>
+              </li>
+            ))}
+          </ul>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

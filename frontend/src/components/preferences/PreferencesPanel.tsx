@@ -34,7 +34,7 @@ export function HeaderPreferences({ className }: { className?: string }) {
   return (
     <div className={cn('flex items-center gap-0.5', className)}>
       <LanguageSwitcher variant="default" className="px-2" />
-      <ThemeModeSwitcher variant="compact" />
+      <ThemeModeSwitcher variant="dropdown" />
     </div>
   );
 }

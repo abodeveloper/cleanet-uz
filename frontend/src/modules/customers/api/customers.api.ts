@@ -43,6 +43,30 @@ export const customersApi = {
   getById: (id: string) =>
     api.get<Customer>(`/customers/${id}`).then((r) => r.data),
 
+  getLocationHistory: (id: string) =>
+    api
+      .get<
+        {
+          id: string;
+          locationLat: string;
+          locationLng: string;
+          source: 'erp' | 'telegram_staff' | 'telegram_customer';
+          actorUserId: string | null;
+          actorName: string | null;
+          actorRole:
+            | 'super_admin'
+            | 'company_admin'
+            | 'operator'
+            | 'cashier'
+            | 'driver'
+            | 'washer'
+            | 'packager'
+            | null;
+          createdAt: string;
+        }[]
+      >(`/customers/${id}/location-history`)
+      .then((r) => r.data),
+
   create: (data: CreateCustomerFormData) =>
     api.post<Customer>('/customers', serializeCustomerPayload(data)).then((r) => r.data),
 

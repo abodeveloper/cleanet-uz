@@ -22,6 +22,8 @@ export interface AuthUser {
   avatarUrl: string | null;
   preferredLocale?: string | null;
   themeMode?: string | null;
+  telegramLinked?: boolean;
+  telegramUsername?: string | null;
 }
 
 interface AuthState {

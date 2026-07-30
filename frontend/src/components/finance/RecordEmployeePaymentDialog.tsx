@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -137,7 +138,7 @@ export function RecordEmployeePaymentDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <DialogBody className="space-y-4">
           <div className="space-y-1.5">
             <Label>{t('payroll.accounts.type')}</Label>
             <Select value={type} onValueChange={(v) => setType(v as PaymentType)}>
@@ -174,7 +175,7 @@ export function RecordEmployeePaymentDialog({
               placeholder={t('payroll.accounts.note')}
             />
           </div>
-        </div>
+        </DialogBody>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

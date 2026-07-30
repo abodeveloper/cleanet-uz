@@ -245,10 +245,37 @@ export function describeOrderActivity(
       return t('orderDetail.activity.storageUpdated');
     case 'retrieved_from_storage':
       return t('orderDetail.activity.retrievedFromStorage');
-    case 'order_cancelled':
+    case 'order_cancelled': {
+      const category = meta.category ? String(meta.category) : null;
+      const fromStatus = meta.fromStatus ? String(meta.fromStatus) : null;
+      const reason = meta.reason ? String(meta.reason) : null;
+      const categoryLabel = category
+        ? (() => {
+            const key = `cancelReasonCategories.${category}`;
+            const label = t(key);
+            return label === key ? category : label;
+          })()
+        : null;
       return t('orderDetail.activity.orderCancelled', {
-        reason: String(meta.reason ?? '—'),
+        fromStatus: fromStatus
+          ? t('orderDetail.activity.orderCancelledFrom', {
+              status: statusLabel(orderStatus, fromStatus),
+            })
+          : '',
+        category: categoryLabel
+          ? t('orderDetail.activity.orderCancelledCategory', {
+              category: categoryLabel,
+            })
+          : '',
+        reason: reason
+          ? t('orderDetail.activity.orderCancelledNote', { reason })
+          : !category && !fromStatus
+            ? t('orderDetail.activity.orderCancelledNote', {
+                reason: String(meta.reason ?? '—'),
+              })
+            : '',
       });
+    }
     case 'returned_for_rewash':
       return t('orderDetail.activity.returnedForRewash');
     case 'intake_pending':

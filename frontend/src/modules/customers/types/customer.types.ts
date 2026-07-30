@@ -13,6 +13,11 @@ export interface Customer {
   sourceNote: string | null;
   debtBalance: string;
   debtDueAt: string | null;
+  telegramChatId?: string | null;
+  telegramUsername?: string | null;
+  telegramLinkedPhone?: string | null;
+  lastLocationSource?: 'erp' | 'telegram_staff' | 'telegram_customer' | null;
+  lastLocationAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }

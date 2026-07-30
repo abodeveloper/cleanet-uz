@@ -448,7 +448,9 @@ export interface OrderDetail {
   priority: string;
   intakeReason?: 'pickup' | 'rework' | 'not_accepted' | null;
   intakeDisposition?: 'storage' | 'rewash' | 'reschedule' | null;
+  cancelReasonCategory?: string | null;
   cancelReason?: string | null;
+  cancelledFromStatus?: string | null;
   cancelledAt?: string | null;
   subtotalAmount?: string;
   totalAmount: string;

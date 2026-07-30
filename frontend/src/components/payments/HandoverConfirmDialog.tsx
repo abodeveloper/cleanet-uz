@@ -78,7 +78,7 @@ export function HandoverConfirmDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
+      <DialogContent className="gap-0 p-0 sm:max-w-md">
         <div
           className={cn(
             'flex items-start gap-3 border-b px-5 py-4',
@@ -118,7 +118,7 @@ export function HandoverConfirmDialog({
           </DialogHeader>
         </div>
 
-        <div className="space-y-4 px-5 py-4">
+        <div className="max-h-[min(70vh,calc(100dvh-12rem))] space-y-4 overflow-y-auto px-5 py-4">
           {isCash ? (
             <>
               <div className="space-y-2">
@@ -202,7 +202,7 @@ export function HandoverConfirmDialog({
           )}
         </div>
 
-        <DialogFooter className="border-t bg-muted/15 px-5 py-4">
+        <DialogFooter className="mx-0 mb-0 rounded-b-lg border-t bg-muted/15 px-5 py-4">
           <Button
             type="button"
             variant="outline"

@@ -75,7 +75,68 @@ export function useUpdateMyCompany() {
           companyLogoUrl: data.logoUrl ?? null,
         });
       }
-      appToast.success('toast.auth.companyUpdated');
+      const syncMsg = data.telegramBotSync?.message;
+      if (syncMsg) {
+        if (data.telegramBotSync?.webhookOk === false) {
+          appToast.error(syncMsg);
+        } else {
+          appToast.success(syncMsg);
+        }
+      } else {
+        appToast.success('toast.auth.companyUpdated');
+      }
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useTelegramLinkStatus() {
+  return useQuery({
+    queryKey: queryKeys.auth.telegramLink,
+    queryFn: authApi.getTelegramLinkStatus,
+  });
+}
+
+export function useCreateTelegramLink() {
+  const queryClient = useQueryClient();
+  const updateUser = useAuthStore((s) => s.updateUser);
+  const user = useAuthStore((s) => s.user);
+
+  return useMutation({
+    mutationFn: () => authApi.createTelegramLink(),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.auth.telegramLink, {
+        telegramLinked: data.telegramLinked,
+        telegramChatId: data.telegramChatId,
+        telegramUsername: data.telegramUsername,
+        botUsername: data.botUsername,
+        deepLink: data.deepLink,
+      });
+      if (user) {
+        updateUser({
+          ...user,
+          telegramLinked: data.telegramLinked,
+          telegramUsername: data.telegramUsername,
+        });
+      }
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useUnlinkTelegram() {
+  const queryClient = useQueryClient();
+  const updateUser = useAuthStore((s) => s.updateUser);
+  const user = useAuthStore((s) => s.user);
+
+  return useMutation({
+    mutationFn: () => authApi.unlinkTelegram(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.auth.telegramLink });
+      if (user) {
+        updateUser({ ...user, telegramLinked: false, telegramUsername: null });
+      }
+      appToast.success('settings.telegram.unlinked');
     },
     onError: appToast.fromError,
   });

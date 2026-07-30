@@ -26,6 +26,7 @@ import {
   ChartCard,
   HBarChart,
   DonutChart,
+  RankedList,
   ChartEmpty,
   SERIES,
 } from "@/components/charts";
@@ -46,7 +47,8 @@ import { CsvExportButton } from "@/components/common/CsvExportButton";
 
 export function ReportsOrdersPage() {
   const { t } = useTranslation();
-  const { orderStatus, roles, rewashCategories } = useLabels();
+  const { orderStatus, rewashCategories, cancelReasonCategories } =
+    useLabels();
   const [range, setRange] = useState<DateRangeValue>({
     period: "last30",
     dateFrom: "",
@@ -54,13 +56,19 @@ export function ReportsOrdersPage() {
   });
   const { data, isLoading } = useOrdersReport(range);
 
-  const statusItems =
+  const statusSlices =
     data?.statusCounts
       .map((s) => ({
         label: orderStatus[s.status] ?? s.status,
         value: s.count,
       }))
-      .sort((a, b) => b.value - a.value) ?? [];
+      .filter((s) => s.value > 0)
+      .sort((a, b) => b.value - a.value)
+      .map((s, i) => ({
+        ...s,
+        colorVar: SERIES[i % SERIES.length],
+      })) ?? [];
+  const statusTotal = statusSlices.reduce((sum, s) => sum + s.value, 0);
 
   const stageItems = data
     ? [
@@ -88,15 +96,18 @@ export function ReportsOrdersPage() {
     : [];
   const stagesHaveData = stageItems.some((s) => s.value > 0);
 
-  const reasonItems =
-    data?.rewash.reasons.map((r) => ({
-      label:
-        r.reason === "—"
-          ? "—"
-          : (rewashCategories[r.reason] ?? r.reason),
-      value: r.count,
-      colorVar: "var(--c6)",
-    })) ?? [];
+  const reasonSlices =
+    data?.rewash.reasons
+      .map((r, i) => ({
+        label:
+          r.reason === "—"
+            ? "—"
+            : (rewashCategories[r.reason] ?? r.reason),
+        value: r.count,
+        colorVar: SERIES[i % SERIES.length],
+      }))
+      .filter((s) => s.value > 0) ?? [];
+  const reasonTotal = reasonSlices.reduce((sum, s) => sum + s.value, 0);
 
   const onTimeSlices = data
     ? [
@@ -113,6 +124,32 @@ export function ReportsOrdersPage() {
       ]
     : [];
   const hasOnTimeData = (data?.delivery.scheduledCount ?? 0) > 0;
+
+  const rewashSourceCount = new Map(
+    data?.rewash.bySource.map((r) => [r.source, r.count]) ?? [],
+  );
+  const rewashSourceSlices = [
+    {
+      key: "workshop",
+      label: t("reports.orders.rewashSourceWorkshop"),
+      colorVar: "var(--c3)",
+    },
+    {
+      key: "delivery",
+      label: t("reports.orders.rewashSourceDelivery"),
+      colorVar: "var(--c5)",
+    },
+    {
+      key: "other",
+      label: t("reports.orders.rewashSourceOther"),
+      colorVar: "var(--c6)",
+    },
+  ].map((s) => ({
+    label: s.label,
+    value: rewashSourceCount.get(s.key) ?? 0,
+    colorVar: s.colorVar,
+  }));
+  const hasRewashSource = rewashSourceSlices.some((s) => s.value > 0);
 
   const wipCountByStatus = new Map(
     data?.wipByStatus.map((s) => [s.status, s.count]) ?? [],
@@ -131,7 +168,7 @@ export function ReportsOrdersPage() {
         description={t("reports.orders.description")}
         icon={PackageSearch}
         action={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-stretch">
             <DateRangeFilter
               value={range}
               onChange={setRange}
@@ -228,23 +265,59 @@ export function ReportsOrdersPage() {
           </div>
 
           {/* Holat / bekor */}
+          <ChartCard title={t("reports.orders.statusDistribution")}>
+            {statusSlices.length ? (
+              <DonutChart
+                slices={statusSlices}
+                centerValue={String(statusTotal)}
+                centerLabel={t("common.fields.total")}
+              />
+            ) : (
+              <ChartEmpty label={t("reports.empty")} />
+            )}
+          </ChartCard>
+
           <div className="grid gap-4 lg:grid-cols-2">
-            <ChartCard title={t("reports.orders.statusDistribution")}>
-              {statusItems.length ? (
-                <HBarChart items={statusItems} maxRows={12} />
-              ) : (
-                <ChartEmpty label={t("reports.empty")} />
-              )}
-            </ChartCard>
             <ChartCard title={t("reports.orders.cancelReasons")}>
               {data.cancelled.reasons.length ? (
-                <HBarChart
+                <RankedList
                   items={data.cancelled.reasons.map((r) => ({
-                    label: r.reason,
+                    label:
+                      cancelReasonCategories[r.reason] ??
+                      (r.reason === "—"
+                        ? t("reports.orders.legacyCancelReason")
+                        : r.reason),
                     value: r.count,
-                    colorVar: "var(--c6)",
                   }))}
                   maxRows={8}
+                />
+              ) : (
+                <ChartEmpty label={t("reports.orders.noCancellations")} />
+              )}
+            </ChartCard>
+            <ChartCard title={t("reports.orders.cancelFromStatus")}>
+              {(data.cancelled.fromStatuses?.length ?? 0) > 0 ? (
+                <DonutChart
+                  slices={(data.cancelled.fromStatuses ?? [])
+                    .map((r) => ({
+                      label:
+                        orderStatus[r.status] ??
+                        (r.status === "—" ? "—" : r.status),
+                      value: r.count,
+                    }))
+                    .filter((s) => s.value > 0)
+                    .sort((a, b) => b.value - a.value)
+                    .map((s, i) => ({
+                      ...s,
+                      colorVar: SERIES[i % SERIES.length],
+                    }))}
+                  centerValue={String(
+                    (data.cancelled.fromStatuses ?? []).reduce(
+                      (sum, r) => sum + r.count,
+                      0,
+                    ),
+                  )}
+                  centerLabel={t("common.fields.total")}
                 />
               ) : (
                 <ChartEmpty label={t("reports.orders.noCancellations")} />
@@ -275,42 +348,44 @@ export function ReportsOrdersPage() {
                 )}
               </ChartCard>
               <ChartCard title={t("reports.orders.priorityTitle")}>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t("reports.orders.priority")}</TableHead>
-                      <TableHead className="text-right">
-                        {t("reports.orders.count")}
-                      </TableHead>
-                      <TableHead className="text-right">
-                        {t("reports.orders.avgLeadTime")}
-                      </TableHead>
-                      <TableHead className="text-right">
-                        {t("reports.kpi.revenue")}
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {data.byPriority.map((p) => (
-                      <TableRow key={p.priority}>
-                        <TableCell className="font-medium">
-                          {t(`orderPriority.${p.priority}`)}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {p.count}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums text-muted-foreground">
-                          {t("reports.orders.hours", {
-                            hours: p.avgLeadTimeHours,
-                          })}
-                        </TableCell>
-                        <TableCell className="text-right font-semibold tabular-nums">
-                          {formatMoney(p.revenue)}
-                        </TableCell>
+                <div className="w-full min-w-0 overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{t("reports.orders.priority")}</TableHead>
+                        <TableHead className="text-right">
+                          {t("reports.orders.count")}
+                        </TableHead>
+                        <TableHead className="text-right whitespace-nowrap">
+                          {t("reports.orders.avgLeadTime")}
+                        </TableHead>
+                        <TableHead className="text-right">
+                          {t("reports.kpi.revenue")}
+                        </TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                    </TableHeader>
+                    <TableBody>
+                      {data.byPriority.map((p) => (
+                        <TableRow key={p.priority}>
+                          <TableCell className="font-medium">
+                            {t(`orderPriority.${p.priority}`)}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums">
+                            {p.count}
+                          </TableCell>
+                          <TableCell className="text-right tabular-nums text-muted-foreground whitespace-nowrap">
+                            {t("reports.orders.hours", {
+                              hours: p.avgLeadTimeHours,
+                            })}
+                          </TableCell>
+                          <TableCell className="text-right font-semibold tabular-nums whitespace-nowrap">
+                            {formatMoney(p.revenue)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
               </ChartCard>
             </div>
             {hasWip ? (
@@ -386,24 +461,31 @@ export function ReportsOrdersPage() {
                 title={t("reports.orders.rewashReasons")}
                 className="lg:col-span-1"
               >
-                {reasonItems.length ? (
-                  <HBarChart items={reasonItems} maxRows={6} />
+                {reasonSlices.length ? (
+                  <DonutChart
+                    slices={reasonSlices}
+                    centerValue={String(reasonTotal)}
+                    centerLabel={t("common.fields.total")}
+                    legendBelow
+                  />
                 ) : (
                   <ChartEmpty label={t("reports.workforce.noRewash")} />
                 )}
               </ChartCard>
               <ChartCard
-                title={t("reports.orders.whoReturned")}
+                title={t("reports.orders.returnedFrom")}
                 className="lg:col-span-1"
+                hint={t("reports.hints.returnedFrom")}
               >
-                {data.rewash.byRole.length ? (
-                  <HBarChart
-                    items={data.rewash.byRole.map((r) => ({
-                      label: roles[r.role] ?? r.role,
-                      value: r.count,
-                      colorVar: "var(--c3)",
-                    }))}
-                    maxRows={5}
+                {hasRewashSource ? (
+                  <DonutChart
+                    slices={rewashSourceSlices}
+                    centerValue={String(
+                      rewashSourceSlices.reduce((sum, s) => sum + s.value, 0),
+                    )}
+                    centerLabel={t("common.fields.total")}
+                    legendBelow
+                    legendIncludeZero
                   />
                 ) : (
                   <ChartEmpty label={t("reports.workforce.noRewash")} />
@@ -419,6 +501,8 @@ export function ReportsOrdersPage() {
                     slices={onTimeSlices}
                     centerValue={`${data.delivery.onTimeRate}%`}
                     centerLabel={t("reports.orders.onTime")}
+                    legendBelow
+                    legendIncludeZero
                   />
                 ) : (
                   <ChartEmpty label={t("reports.empty")} />

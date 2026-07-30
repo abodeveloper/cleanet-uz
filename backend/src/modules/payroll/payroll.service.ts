@@ -30,10 +30,13 @@ import {
   LedgerRefType,
   FinancialAuditAction,
   FinancialAuditEntityType,
+  DomainAuditAction,
+  DomainAuditEntityType,
 } from '../../common/enums';
 import { LedgerService } from '../ledger/ledger.service';
 import { PeriodLockService } from '../../common/services/period-lock.service';
 import { FinancialAuditService } from '../../common/services/financial-audit.service';
+import { DomainAuditService } from '../../common/services/domain-audit.service';
 import { computeItemLineTotal } from '../../common/utils/order-pricing.util';
 import { roundMoney, sumMoney } from '../../common/utils/money.util';
 import {
@@ -179,7 +182,50 @@ export class PayrollService {
     private readonly ledgerService: LedgerService,
     private readonly periodLock: PeriodLockService,
     private readonly audit: FinancialAuditService,
+    private readonly domainAudit: DomainAuditService,
   ) {}
+
+  private payrollSettingsSnapshot(
+    settings: PayrollSettings,
+  ): Record<string, unknown> {
+    return {
+      payModel: settings.payModel,
+      washerPercent: settings.washerPercent,
+      packagerPercent: settings.packagerPercent,
+      driverPickupPercent: settings.driverPickupPercent,
+      driverDeliveryPercent: settings.driverDeliveryPercent,
+      operatorCommissionPercent: settings.operatorCommissionPercent,
+      operatorPerOrder: settings.operatorPerOrder,
+      operatorMinOrderAmount: settings.operatorMinOrderAmount,
+      rewashPenaltyMode: settings.rewashPenaltyMode,
+      rewashPenaltyEnabled: settings.rewashPenaltyEnabled,
+      rewashPenaltyFixed: settings.rewashPenaltyFixed,
+      rewashFreeQuota: settings.rewashFreeQuota,
+      rewashRateThresholdPercent: settings.rewashRateThresholdPercent,
+      rewashSplitInternalWasherPercent: settings.rewashSplitInternalWasherPercent,
+      rewashSplitClientWasherPercent: settings.rewashSplitClientWasherPercent,
+    };
+  }
+
+  private compensationPlanSnapshot(
+    plan: CompensationPlan,
+  ): Record<string, unknown> {
+    return {
+      workerId: plan.workerId,
+      wageType: plan.wageType,
+      baseMonthly: plan.baseMonthly,
+      dailyRate: plan.dailyRate,
+      inheritRates: plan.inheritRates,
+      payModel: plan.payModel,
+      percent: plan.percent,
+      driverPickupPercent: plan.driverPickupPercent,
+      driverDeliveryPercent: plan.driverDeliveryPercent,
+      operatorCommissionPercent: plan.operatorCommissionPercent,
+      operatorPerOrder: plan.operatorPerOrder,
+      operatorMinOrderAmount: plan.operatorMinOrderAmount,
+      pendingBonus: plan.pendingBonus,
+    };
+  }
 
   // ─── Xodim hisobi (buxgalteriya) ──────────────────────────────
 
@@ -420,6 +466,14 @@ export class PayrollService {
         await this.periodLock.assertOpen(new Date(dto.paidAt), "xodim to'lovi");
       }
 
+      const before = {
+        workerId: payment.workerId,
+        amount: payment.amount,
+        type: payment.type,
+        paidAt: payment.paidAt,
+        note: payment.note,
+      };
+
       if (dto.amount !== undefined) payment.amount = dto.amount.toFixed(2);
       if (dto.type !== undefined) payment.type = dto.type;
       if (dto.note !== undefined) payment.note = dto.note.trim() || null;
@@ -452,10 +506,14 @@ export class PayrollService {
           action: FinancialAuditAction.UPDATE,
           actor: user,
           snapshot: {
-            amount: saved.amount,
-            type: saved.type,
-            paidAt: saved.paidAt,
-            note: saved.note,
+            before,
+            after: {
+              workerId: saved.workerId,
+              amount: saved.amount,
+              type: saved.type,
+              paidAt: saved.paidAt,
+              note: saved.note,
+            },
           },
         },
         manager,
@@ -871,6 +929,9 @@ export class PayrollService {
     const companyId = this.tenantService.requireCompanyId();
     let settings = await this.settingsRepo.findOne({ where: { companyId } });
     if (!settings) settings = this.settingsRepo.create({ companyId });
+    const before = settings.id
+      ? this.payrollSettingsSnapshot(settings)
+      : null;
 
     if (dto.payModel !== undefined) settings.payModel = dto.payModel;
     const num = (v?: number) => (v != null ? v.toFixed(2) : undefined);
@@ -912,7 +973,17 @@ export class PayrollService {
       )!;
     }
 
-    return this.settingsRepo.save(settings);
+    const saved = await this.settingsRepo.save(settings);
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.PAYROLL_SETTINGS,
+      entityId: saved.id,
+      action: before ? DomainAuditAction.UPDATE : DomainAuditAction.CREATE,
+      snapshot: {
+        before,
+        after: this.payrollSettingsSnapshot(saved),
+      },
+    });
+    return saved;
   }
 
   // ─── Kompensatsiya rejalari ───────────────────────────────────
@@ -994,8 +1065,27 @@ export class PayrollService {
     for (const row of dto.rates) {
       const service = byId.get(row.serviceId);
       if (!service) continue;
+      const before = {
+        name: service.name,
+        washerRate: service.washerRate,
+        packagerRate: service.packagerRate,
+      };
       service.washerRate = row.washerRate.toFixed(2);
       service.packagerRate = row.packagerRate.toFixed(2);
+      await this.domainAudit.record({
+        entityType: DomainAuditEntityType.SERVICE,
+        entityId: service.id,
+        action: DomainAuditAction.UPDATE,
+        note: 'service_rates',
+        snapshot: {
+          before,
+          after: {
+            name: service.name,
+            washerRate: service.washerRate,
+            packagerRate: service.packagerRate,
+          },
+        },
+      });
     }
 
     await this.serviceRepo.save([...byId.values()]);
@@ -1041,6 +1131,7 @@ export class PayrollService {
 
     const settings = await this.getSettings();
     let plan = await this.planRepo.findOne({ where: { companyId, workerId } });
+    const isNew = !plan;
     if (!plan) {
       plan = this.planRepo.create({
         companyId,
@@ -1051,6 +1142,7 @@ export class PayrollService {
         operatorMinOrderAmount: settings.operatorMinOrderAmount ?? '0',
       });
     }
+    const before = isNew ? null : this.compensationPlanSnapshot(plan);
 
     const num = (v?: number) => (v != null ? v.toFixed(2) : undefined);
     const pct = (v?: number) => (v != null ? v.toFixed(3) : undefined);
@@ -1075,6 +1167,19 @@ export class PayrollService {
       plan.pendingBonus = num(dto.pendingBonus)!;
 
     const saved = await this.planRepo.save(plan);
+
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.COMPENSATION_PLAN,
+      entityId: saved.id,
+      action: isNew ? DomainAuditAction.CREATE : DomainAuditAction.UPDATE,
+      note: worker.fullName,
+      snapshot: {
+        before,
+        after: this.compensationPlanSnapshot(saved),
+        workerId,
+        workerName: worker.fullName,
+      },
+    });
 
     // Oklad sync — Users sahifasi ham ishlayversin.
     if (dto.baseMonthly !== undefined) {
@@ -1411,6 +1516,10 @@ export class PayrollService {
 
   /**
    * Davrdagi barcha xodimlarning to'liq haqi: baza + o'zgaruvchi + bonus − jarima.
+   *
+   * O'zgaruvchi haq (yuvish/qadoqlash, haydovchi foizi, operator) — faqat
+   * **COMPLETED** buyurtmalar; davr sanasi = `order.completedAt`.
+   *
    * `includePaid=false` — yopish/preview: baza [from,to]; o'zgaruvchi/jarima esa
    *   **to gacha barcha ochiq** (yopishdan keyin qolgan eski sanalar ham).
    * `true` — hisobot: faqat [from,to] oralig‘idagi hammasi.
@@ -1481,19 +1590,36 @@ export class PayrollService {
       set.add(key);
     };
 
-    // 1) Yuvuvchi/qadoqlovchi — ish jurnalidan (COUNTED).
-    // Yopishda: to gacha barcha ochiq (yopilgan oralik ichida qolib ketganlar ham).
-    const logs = await this.workLogRepo.find({
-      where: {
-        companyId,
-        status: WorkLogStatus.COUNTED,
-        ...(includePaid
-          ? { completedAt: Between(from, to) }
-          : { paidAt: IsNull(), completedAt: LessThanOrEqual(to) }),
-      },
-      relations: ['worker'],
-    });
+    // 1) Yuvuvchi/qadoqlovchi — faqat COMPLETED buyurtmalar (completedAt).
+    const logQb = this.workLogRepo
+      .createQueryBuilder('log')
+      .innerJoinAndSelect('log.worker', 'worker')
+      .innerJoin(Order, 'ord', 'ord.id = log.orderId')
+      .where('log.companyId = :companyId', { companyId })
+      .andWhere('log.status = :logStatus', {
+        logStatus: WorkLogStatus.COUNTED,
+      })
+      .andWhere('ord.status = :orderStatus', {
+        orderStatus: OrderLifecycleStatus.COMPLETED,
+      })
+      .andWhere('ord.completedAt IS NOT NULL');
+    if (includePaid) {
+      logQb.andWhere('ord.completedAt BETWEEN :from AND :to', { from, to });
+    } else {
+      logQb
+        .andWhere('log.paidAt IS NULL')
+        .andWhere('ord.completedAt <= :to', { to });
+    }
+    const logs = await logQb.getMany();
     if (logs.length) {
+      const orderIds = [...new Set(logs.map((l) => l.orderId))];
+      const completedOrders = await this.orderRepo.find({
+        where: { id: In(orderIds), companyId },
+        select: ['id', 'completedAt'],
+      });
+      const completedAtByOrder = new Map(
+        completedOrders.map((o) => [o.id, o.completedAt]),
+      );
       const itemIds = [...new Set(logs.map((l) => l.orderItemId))];
       const items = await this.itemRepo.find({
         where: { id: In(itemIds), companyId },
@@ -1518,7 +1644,7 @@ export class PayrollService {
         e.workCount += share;
         e.totalMeasure += measure * share;
         e.logIds.push(log.id);
-        markDay(log.workerId, log.completedAt);
+        markDay(log.workerId, completedAtByOrder.get(log.orderId));
       }
     }
 
@@ -1623,8 +1749,11 @@ export class PayrollService {
 
   /**
    * Kompaniya qayta yuvish jarimasi (faqat yuvuvchi/qadoqlovchi):
+   * - Sex ichidagi va mijozdan qaytgan — yetkazilganmi-yo‘qmi farqi yo‘q;
    * - Ochiq (penaltyPayrollId null) — joriy sozlama; yopishda to gacha barcha ochiq;
    * - Yopilgan (includePaid) — oylik entry.penaltyAmount (qotgan summa).
+   *
+   * Eslatma: ish bo‘yicha haq faqat COMPLETED buyurtmalar uchun; jarima alohida.
    */
   private async applyRewashPenalties(
     from: Date,
@@ -1770,6 +1899,7 @@ export class PayrollService {
 
       const allowedShareByWorker = new Map<string, number>();
       if (mode === RewashPenaltyMode.RATE_THRESHOLD) {
+        // Denominator: bajarilgan ish (yetkazilganmi-yo‘qmi — jarima uchun muhim emas).
         const counted = await this.workLogRepo.find({
           where: {
             companyId,
@@ -2332,20 +2462,23 @@ export class PayrollService {
   ) {
     const companyId = this.tenantService.requireCompanyId();
 
+    // Olib kelish foizi — buyurtma COMPLETED bo‘lganda (summa aniq).
     const pickups = await this.orderRepo.find({
       where: {
         companyId,
+        status: OrderLifecycleStatus.COMPLETED,
+        driverId: Not(IsNull()),
         ...(includePaid
-          ? { pickedUpAt: Between(from, to) }
+          ? { completedAt: Between(from, to) }
           : {
-              pickedUpAt: LessThanOrEqual(to),
+              completedAt: LessThanOrEqual(to),
               pickupPayrollId: IsNull(),
             }),
       },
       relations: ['driver'],
     });
     for (const o of pickups) {
-      if (!o.driverId) continue;
+      if (!o.driverId || !o.completedAt) continue;
       const worker = userById.get(o.driverId) ?? o.driver;
       if (!worker) continue;
       const pct =
@@ -2357,23 +2490,26 @@ export class PayrollService {
       e.variableAmount += ((Number(o.totalAmount) || 0) * pct) / 100;
       e.pickupCount += 1;
       e.pickupOrderIds.push(o.id);
-      markDay(o.driverId, o.pickedUpAt);
+      markDay(o.driverId, o.completedAt);
     }
 
+    // Yetkazish foizi — xuddi shu COMPLETED / completedAt.
     const deliveries = await this.orderRepo.find({
       where: {
         companyId,
+        status: OrderLifecycleStatus.COMPLETED,
+        deliveryDriverId: Not(IsNull()),
         ...(includePaid
-          ? { deliveredAt: Between(from, to) }
+          ? { completedAt: Between(from, to) }
           : {
-              deliveredAt: LessThanOrEqual(to),
+              completedAt: LessThanOrEqual(to),
               deliveryPayrollId: IsNull(),
             }),
       },
       relations: ['deliveryDriver'],
     });
     for (const o of deliveries) {
-      if (!o.deliveryDriverId) continue;
+      if (!o.deliveryDriverId || !o.completedAt) continue;
       const worker = userById.get(o.deliveryDriverId) ?? o.deliveryDriver;
       if (!worker) continue;
       const pct =
@@ -2385,7 +2521,7 @@ export class PayrollService {
       e.variableAmount += ((Number(o.totalAmount) || 0) * pct) / 100;
       e.deliveryCount += 1;
       e.deliveryOrderIds.push(o.id);
-      markDay(o.deliveryDriverId, o.deliveredAt);
+      markDay(o.deliveryDriverId, o.completedAt);
     }
   }
 
@@ -2404,18 +2540,18 @@ export class PayrollService {
       where: {
         companyId,
         operatorId: Not(IsNull()),
-        status: Not(OrderLifecycleStatus.CANCELLED),
+        status: OrderLifecycleStatus.COMPLETED,
         ...(includePaid
-          ? { createdAt: Between(from, to) }
+          ? { completedAt: Between(from, to) }
           : {
-              createdAt: LessThanOrEqual(to),
+              completedAt: LessThanOrEqual(to),
               operatorPayrollId: IsNull(),
             }),
       },
       relations: ['operator'],
     });
     for (const o of orders) {
-      if (!o.operatorId) continue;
+      if (!o.operatorId || !o.completedAt) continue;
       const worker = userById.get(o.operatorId) ?? o.operator;
       if (!worker) continue;
       const rates = resolveFor(worker);
@@ -2442,7 +2578,7 @@ export class PayrollService {
       e.variableAmount += (total * pct) / 100 + perOrder;
       e.orderCount += 1;
       e.operatorOrderIds.push(o.id);
-      markDay(o.operatorId, o.createdAt);
+      markDay(o.operatorId, o.completedAt);
     }
   }
 
@@ -2641,9 +2777,16 @@ export class PayrollService {
     });
     const rates = this.resolveRates(worker, settings, plan);
 
-    const logs = await this.workLogRepo.find({
-      where: { companyId, workerId, completedAt: Between(from, to) },
-    });
+    const logs = await this.workLogRepo
+      .createQueryBuilder('log')
+      .innerJoin(Order, 'ord', 'ord.id = log.orderId')
+      .where('log.companyId = :companyId', { companyId })
+      .andWhere('log.workerId = :workerId', { workerId })
+      .andWhere('ord.status = :orderStatus', {
+        orderStatus: OrderLifecycleStatus.COMPLETED,
+      })
+      .andWhere('ord.completedAt BETWEEN :from AND :to', { from, to })
+      .getMany();
     if (!logs.length) return [];
 
     const itemIds = [...new Set(logs.map((l) => l.orderItemId))];
@@ -2759,8 +2902,8 @@ export class PayrollService {
   }
 
   /**
-   * Kunlik ish bo‘yicha haq (variable) — COUNTED loglar, ulush bilan.
-   * Asosiy oylik / jarima bu yerga kirmaydi.
+   * Kunlik ish bo‘yicha haq (variable) — faqat COMPLETED buyurtmalar
+   * (`order.completedAt` kuni). Asosiy oylik / jarima bu yerga kirmaydi.
    */
   async getWorkerDailyVariable(
     workerId: string,
@@ -2778,15 +2921,126 @@ export class PayrollService {
       where: { companyId, workerId },
     });
     const rates = this.resolveRates(worker, settings, plan);
+    const byDay = new Map<string, number>();
 
-    const logs = await this.workLogRepo.find({
-      where: {
-        companyId,
-        workerId,
-        status: WorkLogStatus.COUNTED,
-        completedAt: Between(from, to),
-      },
-    });
+    if (worker.role === UserRole.OPERATOR) {
+      const orders = await this.orderRepo.find({
+        where: {
+          companyId,
+          operatorId: workerId,
+          status: OrderLifecycleStatus.COMPLETED,
+          completedAt: Between(from, to),
+        },
+        select: [
+          'id',
+          'totalAmount',
+          'completedAt',
+          'operatorCommissionPercent',
+          'operatorPerOrder',
+          'operatorMinOrderAmount',
+        ],
+      });
+      for (const o of orders) {
+        if (!o.completedAt) continue;
+        const pct =
+          o.operatorCommissionPercent != null
+            ? Number(o.operatorCommissionPercent)
+            : rates.operatorCommissionPercent;
+        const perOrder =
+          o.operatorPerOrder != null
+            ? Number(o.operatorPerOrder)
+            : rates.operatorPerOrder;
+        const minAmount =
+          o.operatorMinOrderAmount != null
+            ? Number(o.operatorMinOrderAmount)
+            : rates.operatorMinOrderAmount;
+        if (pct <= 0 && perOrder <= 0) continue;
+        const total = Number(o.totalAmount) || 0;
+        if (minAmount > 0 && total < minAmount) continue;
+        const earned = (total * pct) / 100 + perOrder;
+        const day = this.businessDayKey(o.completedAt);
+        byDay.set(day, (byDay.get(day) ?? 0) + earned);
+      }
+      return [...byDay.entries()]
+        .map(([day, earned]) => ({
+          day,
+          earned: Number(earned.toFixed(2)),
+        }))
+        .sort((a, b) => a.day.localeCompare(b.day));
+    }
+
+    if (worker.role === UserRole.DRIVER) {
+      const [pickups, deliveries] = await Promise.all([
+        this.orderRepo.find({
+          where: {
+            companyId,
+            driverId: workerId,
+            status: OrderLifecycleStatus.COMPLETED,
+            completedAt: Between(from, to),
+          },
+          select: [
+            'id',
+            'totalAmount',
+            'completedAt',
+            'driverPickupPercent',
+          ],
+        }),
+        this.orderRepo.find({
+          where: {
+            companyId,
+            deliveryDriverId: workerId,
+            status: OrderLifecycleStatus.COMPLETED,
+            completedAt: Between(from, to),
+          },
+          select: [
+            'id',
+            'totalAmount',
+            'completedAt',
+            'driverDeliveryPercent',
+          ],
+        }),
+      ]);
+      for (const o of pickups) {
+        if (!o.completedAt) continue;
+        const pct =
+          o.driverPickupPercent != null
+            ? Number(o.driverPickupPercent)
+            : rates.driverPickupPercent;
+        if (pct <= 0) continue;
+        const earned = ((Number(o.totalAmount) || 0) * pct) / 100;
+        const day = this.businessDayKey(o.completedAt);
+        byDay.set(day, (byDay.get(day) ?? 0) + earned);
+      }
+      for (const o of deliveries) {
+        if (!o.completedAt) continue;
+        const pct =
+          o.driverDeliveryPercent != null
+            ? Number(o.driverDeliveryPercent)
+            : rates.driverDeliveryPercent;
+        if (pct <= 0) continue;
+        const earned = ((Number(o.totalAmount) || 0) * pct) / 100;
+        const day = this.businessDayKey(o.completedAt);
+        byDay.set(day, (byDay.get(day) ?? 0) + earned);
+      }
+      return [...byDay.entries()]
+        .map(([day, earned]) => ({
+          day,
+          earned: Number(earned.toFixed(2)),
+        }))
+        .sort((a, b) => a.day.localeCompare(b.day));
+    }
+
+    const logs = await this.workLogRepo
+      .createQueryBuilder('log')
+      .innerJoin(Order, 'ord', 'ord.id = log.orderId')
+      .where('log.companyId = :companyId', { companyId })
+      .andWhere('log.workerId = :workerId', { workerId })
+      .andWhere('log.status = :status', { status: WorkLogStatus.COUNTED })
+      .andWhere('ord.status = :orderStatus', {
+        orderStatus: OrderLifecycleStatus.COMPLETED,
+      })
+      .andWhere('ord.completedAt BETWEEN :from AND :to', { from, to })
+      .getMany();
     if (!logs.length) return [];
 
     const itemIds = [...new Set(logs.map((l) => l.orderItemId))];
@@ -2795,14 +3049,22 @@ export class PayrollService {
       relations: ['service', 'order'],
     });
     const itemById = new Map(items.map((i) => [i.id, i]));
-    const byDay = new Map<string, number>();
+    const orderIds = [...new Set(logs.map((l) => l.orderId))];
+    const orders = await this.orderRepo.find({
+      where: { id: In(orderIds), companyId },
+      select: ['id', 'completedAt'],
+    });
+    const completedAtByOrder = new Map(
+      orders.map((o) => [o.id, o.completedAt]),
+    );
 
     for (const log of logs) {
       const item = itemById.get(log.orderItemId);
-      if (!item?.service || !log.completedAt) continue;
+      const at = completedAtByOrder.get(log.orderId);
+      if (!item?.service || !at) continue;
       const share = Number(log.share) || 0;
       const { earned } = this.logMeasureAndEarn(item, rates, log.role, log);
-      const day = this.businessDayKey(log.completedAt);
+      const day = this.businessDayKey(at);
       byDay.set(day, (byDay.get(day) ?? 0) + earned * share);
     }
 
@@ -2855,14 +3117,17 @@ export class PayrollService {
     const rows: OrderRow[] = [];
 
     if (role === 'washer' || role === 'packager') {
-      const logs = await this.workLogRepo.find({
-        where: {
-          companyId,
-          workerId,
-          status: WorkLogStatus.COUNTED,
-          completedAt: Between(from, to),
-        },
-      });
+      const logs = await this.workLogRepo
+        .createQueryBuilder('log')
+        .innerJoin(Order, 'ord', 'ord.id = log.orderId')
+        .where('log.companyId = :companyId', { companyId })
+        .andWhere('log.workerId = :workerId', { workerId })
+        .andWhere('log.status = :status', { status: WorkLogStatus.COUNTED })
+        .andWhere('ord.status = :orderStatus', {
+          orderStatus: OrderLifecycleStatus.COMPLETED,
+        })
+        .andWhere('ord.completedAt BETWEEN :from AND :to', { from, to })
+        .getMany();
       if (logs.length) {
         const itemIds = [...new Set(logs.map((l) => l.orderItemId))];
         const items = await this.itemRepo.find({
@@ -2870,10 +3135,19 @@ export class PayrollService {
           relations: ['service', 'order'],
         });
         const itemById = new Map(items.map((i) => [i.id, i]));
+        const orderIds = [...new Set(logs.map((l) => l.orderId))];
+        const completedMeta = await this.orderRepo.find({
+          where: { id: In(orderIds), companyId },
+          select: ['id', 'completedAt', 'orderNumber'],
+        });
+        const completedAtByOrder = new Map(
+          completedMeta.map((o) => [o.id, o.completedAt]),
+        );
         const byOrder = new Map<string, OrderRow>();
         for (const log of logs) {
           const item = itemById.get(log.orderItemId);
-          if (!item?.service || !item.order) continue;
+          const completedAt = completedAtByOrder.get(log.orderId);
+          if (!item?.service || !item.order || !completedAt) continue;
           const share = Number(log.share) || 0;
           const { measure, earned, unitRate: lineRate } = this.logMeasureAndEarn(
             item,
@@ -2891,7 +3165,7 @@ export class PayrollService {
             row = {
               orderId: key,
               orderNumber: item.order.orderNumber,
-              date: log.completedAt,
+              date: completedAt,
               kind: 'service' as const,
               count: 0,
               earned: 0,
@@ -2926,9 +3200,6 @@ export class PayrollService {
           row.count += 1;
           row.earned += pay;
           row.measure += qty;
-          if (new Date(log.completedAt) > new Date(row.date)) {
-            row.date = log.completedAt;
-          }
         }
         rows.push(...byOrder.values());
       }
@@ -2937,13 +3208,14 @@ export class PayrollService {
         where: {
           companyId,
           driverId: workerId,
-          pickedUpAt: Between(from, to),
+          status: OrderLifecycleStatus.COMPLETED,
+          completedAt: Between(from, to),
         },
         select: [
           'id',
           'orderNumber',
           'totalAmount',
-          'pickedUpAt',
+          'completedAt',
           'driverPickupPercent',
         ],
       });
@@ -2952,12 +3224,12 @@ export class PayrollService {
           o.driverPickupPercent != null
             ? Number(o.driverPickupPercent)
             : rates.driverPickupPercent;
-        if (pct <= 0) continue;
+        if (pct <= 0 || !o.completedAt) continue;
         const total = Number(o.totalAmount) || 0;
         rows.push({
           orderId: o.id,
           orderNumber: o.orderNumber,
-          date: o.pickedUpAt!,
+          date: o.completedAt,
           kind: 'pickup',
           count: 1,
           earned: (total * pct) / 100,
@@ -2974,13 +3246,14 @@ export class PayrollService {
         where: {
           companyId,
           deliveryDriverId: workerId,
-          deliveredAt: Between(from, to),
+          status: OrderLifecycleStatus.COMPLETED,
+          completedAt: Between(from, to),
         },
         select: [
           'id',
           'orderNumber',
           'totalAmount',
-          'deliveredAt',
+          'completedAt',
           'driverDeliveryPercent',
         ],
       });
@@ -2989,12 +3262,12 @@ export class PayrollService {
           o.driverDeliveryPercent != null
             ? Number(o.driverDeliveryPercent)
             : rates.driverDeliveryPercent;
-        if (pct <= 0) continue;
+        if (pct <= 0 || !o.completedAt) continue;
         const total = Number(o.totalAmount) || 0;
         rows.push({
           orderId: o.id,
           orderNumber: o.orderNumber,
-          date: o.deliveredAt!,
+          date: o.completedAt,
           kind: 'delivery',
           count: 1,
           earned: (total * pct) / 100,
@@ -3012,14 +3285,14 @@ export class PayrollService {
         where: {
           companyId,
           operatorId: workerId,
-          status: Not(OrderLifecycleStatus.CANCELLED),
-          createdAt: Between(from, to),
+          status: OrderLifecycleStatus.COMPLETED,
+          completedAt: Between(from, to),
         },
         select: [
           'id',
           'orderNumber',
           'totalAmount',
-          'createdAt',
+          'completedAt',
           'operatorCommissionPercent',
           'operatorPerOrder',
           'operatorMinOrderAmount',
@@ -3043,10 +3316,11 @@ export class PayrollService {
         if (minAmount > 0 && total < minAmount) {
           continue;
         }
+        if (!o.completedAt) continue;
         rows.push({
           orderId: o.id,
           orderNumber: o.orderNumber,
-          date: o.createdAt,
+          date: o.completedAt,
           kind: 'operator',
           count: 1,
           earned: (total * pct) / 100 + perOrder,
@@ -3304,20 +3578,112 @@ export class PayrollService {
 
   // ─── Payroll: preview / finalize ──────────────────────────────
 
+  /**
+   * Yetkazilmagan (COMPLETED emas) buyurtmalardagi ochiq ish —
+   * oylik yopishga kirmaydi, keyingi davrga qoladi.
+   */
+  private async getPendingCompletionStats(
+    to: Date,
+    workerId?: string,
+  ): Promise<{
+    orderCount: number;
+    workLogCount: number;
+    pickupOrderCount: number;
+    deliveryOrderCount: number;
+    operatorOrderCount: number;
+  }> {
+    const companyId = this.tenantService.requireCompanyId();
+    const openStatuses = Not(
+      In([OrderLifecycleStatus.COMPLETED, OrderLifecycleStatus.CANCELLED]),
+    );
+
+    const workLogQb = this.workLogRepo
+      .createQueryBuilder('log')
+      .innerJoin(Order, 'ord', 'ord.id = log.orderId')
+      .where('log.companyId = :companyId', { companyId })
+      .andWhere('log.status = :status', { status: WorkLogStatus.COUNTED })
+      .andWhere('log.paidAt IS NULL')
+      .andWhere('log.completedAt <= :to', { to })
+      .andWhere(
+        '(ord.status != :completed OR ord.completedAt IS NULL)',
+        { completed: OrderLifecycleStatus.COMPLETED },
+      );
+    if (workerId) {
+      workLogQb.andWhere('log.workerId = :workerId', { workerId });
+    }
+    const pendingLogs = await workLogQb
+      .select(['log.id', 'log.orderId'])
+      .getMany();
+
+    const [pickups, deliveries, operators] = await Promise.all([
+      this.orderRepo.find({
+        where: {
+          companyId,
+          ...(workerId ? { driverId: workerId } : { driverId: Not(IsNull()) }),
+          pickupPayrollId: IsNull(),
+          pickedUpAt: LessThanOrEqual(to),
+          status: openStatuses,
+        },
+        select: ['id'],
+      }),
+      this.orderRepo.find({
+        where: {
+          companyId,
+          ...(workerId
+            ? { deliveryDriverId: workerId }
+            : { deliveryDriverId: Not(IsNull()) }),
+          deliveryPayrollId: IsNull(),
+          status: openStatuses,
+        },
+        select: ['id'],
+      }),
+      this.orderRepo.find({
+        where: {
+          companyId,
+          ...(workerId
+            ? { operatorId: workerId }
+            : { operatorId: Not(IsNull()) }),
+          operatorPayrollId: IsNull(),
+          createdAt: LessThanOrEqual(to),
+          status: openStatuses,
+        },
+        select: ['id'],
+      }),
+    ]);
+
+    const orderIds = new Set<string>([
+      ...pendingLogs.map((l) => l.orderId),
+      ...pickups.map((o) => o.id),
+      ...deliveries.map((o) => o.id),
+      ...operators.map((o) => o.id),
+    ]);
+
+    return {
+      orderCount: orderIds.size,
+      workLogCount: pendingLogs.length,
+      pickupOrderCount: pickups.length,
+      deliveryOrderCount: deliveries.length,
+      operatorOrderCount: operators.length,
+    };
+  }
+
   /** Jonli oldindan ko'rish (to'lanmagan o'zgaruvchi + davr bazasi). */
   async preview(fromIso: string, toIso: string, workerId?: string) {
     const { from, to } = this.parsePeriod(fromIso, toIso);
     if (workerId) {
       await this.requireWorker(workerId);
     }
-    const rows = await this.computeEmployeePay(
-      from,
-      to,
-      false,
-      workerId ? [workerId] : undefined,
-    );
+    const [rows, settings, pendingCompletion] = await Promise.all([
+      this.computeEmployeePay(
+        from,
+        to,
+        false,
+        workerId ? [workerId] : undefined,
+      ),
+      this.getSettings(),
+      this.getPendingCompletionStats(to, workerId),
+    ]);
     const total = rows.reduce((s, r) => s + r.earned, 0);
-    const settings = await this.getSettings();
     const penaltyLines = rows.flatMap((r) =>
       r.penaltyLines.map((l) => ({
         ...this.mapPenaltyLines([l])[0],
@@ -3332,6 +3698,7 @@ export class PayrollService {
       workerId: workerId ?? null,
       total: total.toFixed(2),
       workerCount: rows.length,
+      pendingCompletion,
       rewashPenaltyMode:
         settings.rewashPenaltyMode ?? RewashPenaltyMode.PER_RETURN,
       rewashPenaltyFixed: settings.rewashPenaltyFixed,

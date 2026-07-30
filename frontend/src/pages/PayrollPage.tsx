@@ -17,6 +17,7 @@ import {
   UserRound,
   Calculator,
   ListChecks,
+  Info,
 } from 'lucide-react';
 import { PageHeader, ConfirmDialog, ListToolbar } from '@/components/common';
 import { FinanceSummaryCard } from '@/pages/finance/FinanceSummaryCard';
@@ -48,6 +49,7 @@ import {
 } from '@/components/ui/table';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -374,8 +376,20 @@ export function PayrollPage() {
         }
       />
 
+      <div className="flex gap-3 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3.5 py-3 text-sm text-sky-950 dark:text-sky-100">
+        <Info className="mt-0.5 size-4 shrink-0 text-sky-600 dark:text-sky-400" />
+        <div className="min-w-0 space-y-0.5">
+          <p className="font-medium leading-snug">
+            {t('payroll.completedOnlyTitle')}
+          </p>
+          <p className="text-xs leading-relaxed opacity-90">
+            {t('payroll.completedOnlyRule')}
+          </p>
+        </div>
+      </div>
+
       {/* Yo‘riqnoma */}
-      <div className="overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-teal-500/[0.08] via-card to-emerald-500/[0.06] shadow-[var(--shadow-card)]">
+      <div className="overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/[0.08] via-card to-primary/[0.04] shadow-[var(--shadow-card)]">
         <div className="border-b border-border/40 px-4 py-3 sm:px-5">
           <p className="text-sm font-medium tracking-tight">
             {t('payroll.guide.title')}
@@ -600,6 +614,35 @@ export function PayrollPage() {
           <p className="text-xs text-muted-foreground">
             {t('payroll.close.leftoverHint')}
           </p>
+
+          {(preview.data?.pendingCompletion?.orderCount ?? 0) > 0 ? (
+            <div className="flex gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-950 dark:text-amber-100">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <div className="min-w-0 space-y-1">
+                <p>
+                  {t('payroll.close.pendingCompletion', {
+                    orders: String(preview.data!.pendingCompletion!.orderCount),
+                  })}
+                </p>
+                <p className="text-xs opacity-80">
+                  {t('payroll.close.pendingCompletionDetail', {
+                    workLogs: String(
+                      preview.data!.pendingCompletion!.workLogCount,
+                    ),
+                    pickups: String(
+                      preview.data!.pendingCompletion!.pickupOrderCount,
+                    ),
+                    deliveries: String(
+                      preview.data!.pendingCompletion!.deliveryOrderCount,
+                    ),
+                    operators: String(
+                      preview.data!.pendingCompletion!.operatorOrderCount,
+                    ),
+                  })}
+                </p>
+              </div>
+            </div>
+          ) : null}
 
           {isWorkerMode && !workerId ? (
             <p className="text-sm text-muted-foreground">
@@ -1178,7 +1221,7 @@ function PayrollDetailDialog({
           if (!o && !detailWorker && !voidOpen) onClose();
         }}
       >
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{periodTitle}</DialogTitle>
             {periodDesc ? (
@@ -1186,107 +1229,109 @@ function PayrollDetailDialog({
             ) : null}
           </DialogHeader>
 
-          {isLoading || !data ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              {t('common.loading')}
-            </p>
-          ) : (
-            <div className="space-y-1">
-              {data.status === 'voided' ? (
-                <div className="mb-3 rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
-                  <p className="font-medium">{t('payroll.void.banner')}</p>
-                  <p className="mt-0.5 text-red-700/80 dark:text-red-300/80">
-                    {t('payroll.void.reason', {
-                      reason:
-                        data.voidReason ?? t('payroll.void.reasonMissing'),
-                    })}
-                    {data.voidedByName ? ` · ${data.voidedByName}` : ''}
-                  </p>
-                </div>
-              ) : null}
-
-              <div className="flex items-start gap-3 py-2.5">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
-                  <Wallet className="size-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm text-muted-foreground">
-                      {t('payroll.close.total')}
-                    </p>
-                    <p className="shrink-0 text-sm font-semibold tabular-nums">
-                      {formatMoney(data.totalAmount)}
+          <DialogBody>
+            {isLoading || !data ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                {t('common.loading')}
+              </p>
+            ) : (
+              <div className="space-y-1">
+                {data.status === 'voided' ? (
+                  <div className="mb-3 rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
+                    <p className="font-medium">{t('payroll.void.banner')}</p>
+                    <p className="mt-0.5 text-red-700/80 dark:text-red-300/80">
+                      {t('payroll.void.reason', {
+                        reason:
+                          data.voidReason ?? t('payroll.void.reasonMissing'),
+                      })}
+                      {data.voidedByName ? ` · ${data.voidedByName}` : ''}
                     </p>
                   </div>
+                ) : null}
+
+                <div className="flex items-start gap-3 py-2.5">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                    <Wallet className="size-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm text-muted-foreground">
+                        {t('payroll.close.total')}
+                      </p>
+                      <p className="shrink-0 text-sm font-semibold tabular-nums">
+                        {formatMoney(data.totalAmount)}
+                      </p>
+                    </div>
+                  </div>
                 </div>
-              </div>
 
-              <div className="divide-y divide-border/50">
-                {data.entries.map((e) => {
-                  const parts: string[] = [];
-                  if (Number(e.baseAmount) > 0) {
-                    parts.push(
-                      `${t('payroll.table.base')} ${formatMoney(e.baseAmount)}`,
-                    );
-                  }
-                  if (Number(e.variableAmount) > 0) {
-                    parts.push(
-                      `${t('payroll.table.variable')} ${formatMoney(e.variableAmount)}`,
-                    );
-                  }
-                  if (Number(e.bonusAmount) > 0) {
-                    parts.push(
-                      `${t('payroll.table.bonus')} ${formatMoney(e.bonusAmount)}`,
-                    );
-                  }
-                  if (Number(e.penaltyAmount) > 0) {
-                    parts.push(
-                      `${t('payroll.table.penalty')} −${formatMoney(e.penaltyAmount)}`,
-                    );
-                  }
+                <div className="divide-y divide-border/50">
+                  {data.entries.map((e) => {
+                    const parts: string[] = [];
+                    if (Number(e.baseAmount) > 0) {
+                      parts.push(
+                        `${t('payroll.table.base')} ${formatMoney(e.baseAmount)}`,
+                      );
+                    }
+                    if (Number(e.variableAmount) > 0) {
+                      parts.push(
+                        `${t('payroll.table.variable')} ${formatMoney(e.variableAmount)}`,
+                      );
+                    }
+                    if (Number(e.bonusAmount) > 0) {
+                      parts.push(
+                        `${t('payroll.table.bonus')} ${formatMoney(e.bonusAmount)}`,
+                      );
+                    }
+                    if (Number(e.penaltyAmount) > 0) {
+                      parts.push(
+                        `${t('payroll.table.penalty')} −${formatMoney(e.penaltyAmount)}`,
+                      );
+                    }
 
-                  return (
-                    <button
-                      key={`${e.workerId}-${e.role}`}
-                      type="button"
-                      className="-mx-1 flex w-[calc(100%+0.5rem)] items-start gap-3 rounded-lg px-1 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
-                      onClick={() =>
-                        setDetailWorker({
-                          id: e.workerId,
-                          name: e.workerName,
-                        })
-                      }
-                    >
-                      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400">
-                        <UsersRound className="size-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-medium leading-snug">
-                              {e.workerName}
-                            </p>
-                            <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-                              {roles[e.role] ?? e.role}
-                              {parts.length > 0
-                                ? ` · ${parts.join(' · ')}`
-                                : ''}
-                            </p>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1 pt-0.5">
-                            <span className="text-sm tabular-nums">
-                              {formatMoney(e.earnedAmount)}
-                            </span>
-                            <ChevronRight className="size-3.5 text-muted-foreground/60" />
+                    return (
+                      <button
+                        key={`${e.workerId}-${e.role}`}
+                        type="button"
+                        className="-mx-1 flex w-[calc(100%+0.5rem)] items-start gap-3 rounded-lg px-1 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
+                        onClick={() =>
+                          setDetailWorker({
+                            id: e.workerId,
+                            name: e.workerName,
+                          })
+                        }
+                      >
+                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400">
+                          <UsersRound className="size-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium leading-snug">
+                                {e.workerName}
+                              </p>
+                              <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                                {roles[e.role] ?? e.role}
+                                {parts.length > 0
+                                  ? ` · ${parts.join(' · ')}`
+                                  : ''}
+                              </p>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1 pt-0.5">
+                              <span className="text-sm tabular-nums">
+                                {formatMoney(e.earnedAmount)}
+                              </span>
+                              <ChevronRight className="size-3.5 text-muted-foreground/60" />
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </DialogBody>
 
           {data && data.status === 'finalized' ? (
             <DialogFooter className="gap-2 sm:justify-between">
@@ -1341,14 +1386,14 @@ function PayrollDetailDialog({
             <DialogTitle>{t('payroll.void.title')}</DialogTitle>
             <DialogDescription>{t('payroll.void.body')}</DialogDescription>
           </DialogHeader>
-          <div>
+          <DialogBody>
             <Input
               value={voidReason}
               onChange={(event) => setVoidReason(event.target.value)}
               placeholder={t('payroll.void.reasonPlaceholder')}
               autoFocus
             />
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button
               type="button"

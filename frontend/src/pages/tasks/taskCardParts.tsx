@@ -19,6 +19,7 @@ import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -484,8 +485,14 @@ export function DriverLocationDialog({
           <DialogDescription>{t('tasks.driver.updateLocationDesc')}</DialogDescription>
         </DialogHeader>
         <FormProvider {...locationForm}>
-          <form onSubmit={(e) => { e.preventDefault(); void locationForm.handleSubmit(onSubmit)(); }}>
-            <div className="space-y-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void locationForm.handleSubmit(onSubmit)();
+            }}
+            className="flex min-h-0 flex-1 flex-col gap-4"
+          >
+            <DialogBody className="space-y-4">
               <div>
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">
                   {t('common.fields.address')}
@@ -500,8 +507,8 @@ export function DriverLocationDialog({
                 lngName="locationLng"
                 addressName="address"
               />
-            </div>
-            <DialogFooter className="mt-4">
+            </DialogBody>
+            <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 {t('common.actions.cancel')}
               </Button>

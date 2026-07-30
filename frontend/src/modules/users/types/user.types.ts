@@ -6,5 +6,7 @@ export interface UserItem {
   isActive: boolean;
   avatarUrl: string | null;
   monthlySalary: string;
+  telegramChatId: string | null;
+  telegramUsername: string | null;
   createdAt: string;
 }

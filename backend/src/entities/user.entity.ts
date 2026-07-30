@@ -56,6 +56,25 @@ export class User extends BaseTenantEntity {
   @Column({ name: 'theme_mode', type: 'varchar', length: 10, nullable: true })
   themeMode: string | null;
 
+  /** Telegram bot chat_id (platforma botiga bog'langanda). */
+  @Column({
+    name: 'telegram_chat_id',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+    unique: true,
+  })
+  telegramChatId: string | null;
+
+  /** Telegram @username (ixtiyoriy; foydalanuvchi o‘zgartirishi mumkin). */
+  @Column({
+    name: 'telegram_username',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  telegramUsername: string | null;
+
   @ManyToOne(() => Company, (company) => company.users, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'company_id' })
   declare company: Company;

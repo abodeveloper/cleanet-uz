@@ -1,5 +1,9 @@
 export { WorkerScorecard } from './WorkerScorecard';
 export { WorkerProductivityCharts } from './WorkerProductivityCharts';
+export { OperatorProductivityCharts } from './OperatorProductivityCharts';
+export { OperatorDayOrdersDialog } from './OperatorDayOrdersDialog';
+export { DriverProductivityCharts } from './DriverProductivityCharts';
+export { DriverDayTripsDialog } from './DriverDayTripsDialog';
 export { WorkerSourceOrders } from './WorkerSourceOrders';
 export { SourceOrderDetailDialog } from './SourceOrderDetailDialog';
 export { WorkerServiceBreakdown } from './WorkerServiceBreakdown';

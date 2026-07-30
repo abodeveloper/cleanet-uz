@@ -80,6 +80,32 @@ export function useWorkforceWorkLines(
   });
 }
 
+export function useOperatorDayOrders(
+  workerId: string | 'me' | undefined,
+  range: DateRangeParams,
+  day: string | null,
+) {
+  return useQuery({
+    queryKey: [KEY, 'operator-day-orders', workerId, range, day],
+    queryFn: () =>
+      analyticsApi.operatorDayOrders(workerId!, { ...range, day: day! }),
+    enabled: !!workerId && !!day,
+  });
+}
+
+export function useDriverDayTrips(
+  workerId: string | 'me' | undefined,
+  range: DateRangeParams,
+  day: string | null,
+) {
+  return useQuery({
+    queryKey: [KEY, 'driver-day-trips', workerId, range, day],
+    queryFn: () =>
+      analyticsApi.driverDayTrips(workerId!, { ...range, day: day! }),
+    enabled: !!workerId && !!day,
+  });
+}
+
 export function usePnlReport(range: DateRangeParams) {
   return useQuery({
     queryKey: [KEY, 'pnl', range],

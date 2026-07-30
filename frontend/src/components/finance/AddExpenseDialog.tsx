@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -139,7 +140,7 @@ export function AddExpenseDialog({ open, onOpenChange, expense }: AddExpenseDial
           <DialogDescription>{t('expenses.form.description')}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <DialogBody className="space-y-4">
           <div className="space-y-1.5">
             <Label>{t('expenses.form.amount')}</Label>
             <MoneyInput
@@ -256,7 +257,7 @@ export function AddExpenseDialog({ open, onOpenChange, expense }: AddExpenseDial
               onRemove={() => setReceiptUrl(null)}
             />
           </div>
-        </div>
+        </DialogBody>
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

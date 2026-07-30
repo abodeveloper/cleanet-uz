@@ -61,6 +61,7 @@ export function useLabels() {
           'transport',
           'equipment',
           'tax',
+          'food',
           'other',
         ] as const
       ).map((value) => ({ value, label: t(`expenses.categories.${value}`) })),
@@ -83,6 +84,16 @@ export function useLabels() {
         measure: t('rewashCategories.measure'),
         packaging: t('rewashCategories.packaging'),
         other: t('rewashCategories.other'),
+      } as Record<string, string>,
+      cancelReasonCategories: {
+        customer_refused: t('cancelReasonCategories.customer_refused'),
+        price: t('cancelReasonCategories.price'),
+        schedule: t('cancelReasonCategories.schedule'),
+        no_contact: t('cancelReasonCategories.no_contact'),
+        entry_error: t('cancelReasonCategories.entry_error'),
+        logistics: t('cancelReasonCategories.logistics'),
+        quality: t('cancelReasonCategories.quality'),
+        other: t('cancelReasonCategories.other'),
       } as Record<string, string>,
       serviceUnitOptions: [
         { value: 'sq_meter', label: t('services.units.sqMeter') },

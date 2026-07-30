@@ -313,6 +313,13 @@ export function WorkerScorecard({
             icon={Truck}
             tone="blue"
             hint={t('reports.workforce.compareTripsSub')}
+            sub={
+              sc.activeDays != null
+                ? t('reports.workforce.activeDaysSub', {
+                    count: sc.activeDays,
+                  })
+                : undefined
+            }
           />
         </div>
       </div>

@@ -20,8 +20,14 @@ import { CustomersListQueryDto } from './dto/customers-list-query.dto';
 import { DebtorsQueryDto } from './dto/debtors-query.dto';
 import { TenantService } from '../../common/services/tenant.service';
 import { Customer } from '../../entities/customer.entity';
+import { CustomerLocationUpdate, CustomerLocationSource } from '../../entities/customer-location-update.entity';
 import { Order } from '../../entities/order.entity';
-import { OrderLifecycleStatus } from '../../common/enums';
+import {
+  DomainAuditAction,
+  DomainAuditEntityType,
+  OrderLifecycleStatus,
+} from '../../common/enums';
+import { DomainAuditService } from '../../common/services/domain-audit.service';
 import { CreateCustomerDto, UpdateCustomerDto } from './dto/customer.dto';
 import { PaymentsService } from '../payments/payments.service';
 
@@ -32,10 +38,29 @@ export class CustomersService {
     private readonly customerRepo: Repository<Customer>,
     @InjectRepository(Order)
     private readonly orderRepo: Repository<Order>,
+    @InjectRepository(CustomerLocationUpdate)
+    private readonly locationAuditRepo: Repository<CustomerLocationUpdate>,
     private readonly tenantService: TenantService,
+    private readonly domainAudit: DomainAuditService,
     @Inject(forwardRef(() => PaymentsService))
     private readonly paymentsService: PaymentsService,
   ) {}
+
+  private customerSnapshot(customer: Customer): Record<string, unknown> {
+    return {
+      fullName: customer.fullName,
+      phoneNumber: customer.phoneNumber,
+      phoneNumber2: customer.phoneNumber2,
+      address: customer.address,
+      segment: customer.segment,
+      source: customer.source,
+      sourceNote: customer.sourceNote,
+      locationLat: customer.locationLat,
+      locationLng: customer.locationLng,
+      debtDueAt: customer.debtDueAt?.toISOString?.() ?? customer.debtDueAt,
+      debtBalance: customer.debtBalance,
+    };
+  }
 
   /** Qarzdorlar ro'yxati (qarz > 0), va'da sanasi va muddati o'tgan belgisi bilan. */
   async findDebtors(query: DebtorsQueryDto) {
@@ -162,9 +187,17 @@ export class CustomersService {
       where: { id, companyId },
     });
     if (!customer) throw new NotFoundException('Mijoz topilmadi');
+    const before = this.customerSnapshot(customer);
     customer.debtDueAt = debtDueAt ? new Date(debtDueAt) : null;
-    await this.customerRepo.save(customer);
-    return customer;
+    const saved = await this.customerRepo.save(customer);
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.CUSTOMER,
+      entityId: saved.id,
+      action: DomainAuditAction.UPDATE,
+      note: 'debt_due',
+      snapshot: { before, after: this.customerSnapshot(saved) },
+    });
+    return saved;
   }
 
   findAll(query: CustomersListQueryDto) {
@@ -234,7 +267,44 @@ export class CustomersService {
     if (!customer) {
       throw new NotFoundException('Mijoz topilmadi');
     }
-    return customer;
+    const lastLoc = await this.locationAuditRepo.findOne({
+      where: { customerId: customer.id, companyId },
+      order: { createdAt: 'DESC' },
+    });
+    return {
+      ...customer,
+      lastLocationSource: lastLoc?.source ?? null,
+      lastLocationAt: lastLoc?.createdAt?.toISOString() ?? null,
+    };
+  }
+
+  async getLocationHistory(id: string, limit = 50) {
+    const companyId = this.tenantService.requireCompanyId();
+    const customer = await this.customerRepo.findOne({
+      where: { id, companyId },
+      select: ['id'],
+    });
+    if (!customer) {
+      throw new NotFoundException('Mijoz topilmadi');
+    }
+
+    const rows = await this.locationAuditRepo.find({
+      where: { customerId: id, companyId },
+      relations: ['actorUser'],
+      order: { createdAt: 'DESC' },
+      take: Math.min(100, Math.max(1, limit)),
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      locationLat: row.locationLat,
+      locationLng: row.locationLng,
+      source: row.source,
+      actorUserId: row.actorUserId,
+      actorName: row.actorUser?.fullName ?? null,
+      actorRole: row.actorUser?.role ?? null,
+      createdAt: row.createdAt.toISOString(),
+    }));
   }
 
   async checkPhoneAvailability(phoneNumber: string, excludeId?: string) {
@@ -272,7 +342,7 @@ export class CustomersService {
     };
   }
 
-  async create(dto: CreateCustomerDto) {
+  async create(dto: CreateCustomerDto, actorUserId?: string | null) {
     const companyId = this.tenantService.requireCompanyId();
     this.assertSourceNote(dto.source, dto.sourceNote);
 
@@ -295,12 +365,33 @@ export class CustomersService {
       locationLat: dto.locationLat?.toString() ?? null,
       locationLng: dto.locationLng?.toString() ?? null,
     });
-    return this.customerRepo.save(customer);
+    const saved = await this.customerRepo.save(customer);
+    await this.recordLocationIfPresent(
+      saved,
+      CustomerLocationSource.ERP,
+      actorUserId ?? null,
+    );
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.CUSTOMER,
+      entityId: saved.id,
+      action: DomainAuditAction.CREATE,
+      snapshot: { after: this.customerSnapshot(saved) },
+    });
+    return saved;
   }
 
-  async update(id: string, dto: UpdateCustomerDto) {
-    const customer = await this.findOne(id);
-    const companyId = customer.companyId;
+  async update(
+    id: string,
+    dto: UpdateCustomerDto,
+    actorUserId?: string | null,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const customer = await this.customerRepo.findOne({
+      where: { id, companyId },
+    });
+    if (!customer) {
+      throw new NotFoundException('Mijoz topilmadi');
+    }
 
     if (dto.phoneNumber && dto.phoneNumber !== customer.phoneNumber) {
       const exists = await this.customerRepo.findOne({
@@ -315,6 +406,10 @@ export class CustomersService {
     const rawSourceNote =
       dto.sourceNote !== undefined ? dto.sourceNote : customer.sourceNote;
     this.assertSourceNote(nextSource, rawSourceNote ?? undefined);
+
+    const before = this.customerSnapshot(customer);
+    const prevLat = customer.locationLat;
+    const prevLng = customer.locationLng;
 
     if (dto.fullName !== undefined) customer.fullName = dto.fullName;
     if (dto.phoneNumber !== undefined) customer.phoneNumber = dto.phoneNumber;
@@ -336,28 +431,116 @@ export class CustomersService {
       customer.locationLng = dto.locationLng?.toString() ?? null;
     }
 
-    return this.customerRepo.save(customer);
+    const saved = await this.customerRepo.save(customer);
+    await this.recordLocationIfChanged(
+      saved,
+      prevLat,
+      prevLng,
+      CustomerLocationSource.ERP,
+      actorUserId ?? null,
+    );
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.CUSTOMER,
+      entityId: saved.id,
+      action: DomainAuditAction.UPDATE,
+      snapshot: { before, after: this.customerSnapshot(saved) },
+    });
+    return saved;
   }
 
   async updateLocation(
     id: string,
     dto: { address?: string; locationLat?: number; locationLng?: number },
+    actorUserId?: string | null,
   ) {
     const companyId = this.tenantService.requireCompanyId();
     const customer = await this.customerRepo.findOne({
       where: { id, companyId },
     });
     if (!customer) throw new NotFoundException('Mijoz topilmadi');
+
+    const before = this.customerSnapshot(customer);
+    const prevLat = customer.locationLat;
+    const prevLng = customer.locationLng;
+
     if (dto.address !== undefined) customer.address = dto.address || null;
     if (dto.locationLat !== undefined)
       customer.locationLat = dto.locationLat?.toString() ?? null;
     if (dto.locationLng !== undefined)
       customer.locationLng = dto.locationLng?.toString() ?? null;
-    return this.customerRepo.save(customer);
+    const saved = await this.customerRepo.save(customer);
+
+    await this.recordLocationIfChanged(
+      saved,
+      prevLat,
+      prevLng,
+      CustomerLocationSource.ERP,
+      actorUserId ?? null,
+    );
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.CUSTOMER,
+      entityId: saved.id,
+      action: DomainAuditAction.UPDATE,
+      note: 'location',
+      snapshot: { before, after: this.customerSnapshot(saved) },
+    });
+    return saved;
+  }
+
+  /** Lokatsiya bor bo‘lsa — tarixga yozadi (create). */
+  private async recordLocationIfPresent(
+    customer: Customer,
+    source: CustomerLocationSource,
+    actorUserId: string | null,
+  ): Promise<void> {
+    if (!customer.locationLat || !customer.locationLng) return;
+    await this.locationAuditRepo.save(
+      this.locationAuditRepo.create({
+        companyId: customer.companyId,
+        customerId: customer.id,
+        locationLat: customer.locationLat,
+        locationLng: customer.locationLng,
+        source,
+        actorUserId,
+      }),
+    );
+  }
+
+  /** Koordinata o‘zgarganda (va ikkalasi ham bo‘lsa) tarixga yozadi. */
+  private async recordLocationIfChanged(
+    customer: Customer,
+    prevLat: string | null,
+    prevLng: string | null,
+    source: CustomerLocationSource,
+    actorUserId: string | null,
+  ): Promise<void> {
+    if (!customer.locationLat || !customer.locationLng) return;
+    if (
+      customer.locationLat === prevLat &&
+      customer.locationLng === prevLng
+    ) {
+      return;
+    }
+    await this.locationAuditRepo.save(
+      this.locationAuditRepo.create({
+        companyId: customer.companyId,
+        customerId: customer.id,
+        locationLat: customer.locationLat,
+        locationLng: customer.locationLng,
+        source,
+        actorUserId,
+      }),
+    );
   }
 
   async remove(id: string) {
-    const customer = await this.findOne(id);
+    const companyId = this.tenantService.requireCompanyId();
+    const customer = await this.customerRepo.findOne({
+      where: { id, companyId },
+    });
+    if (!customer) {
+      throw new NotFoundException('Mijoz topilmadi');
+    }
     const orderCount = await this.customerRepo.manager.count(Order, {
       where: { customerId: id, companyId: customer.companyId },
     });
@@ -366,7 +549,14 @@ export class CustomersService {
         "Buyurtmalari bor mijozni o'chirib bo'lmaydi",
       );
     }
+    const snapshot = this.customerSnapshot(customer);
     await this.customerRepo.remove(customer);
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.CUSTOMER,
+      entityId: id,
+      action: DomainAuditAction.DELETE,
+      snapshot: { before: snapshot },
+    });
     return { success: true };
   }
 

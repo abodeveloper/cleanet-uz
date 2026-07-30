@@ -9,6 +9,7 @@ import {
   HBarChart,
   DonutChart,
   ChartEmpty,
+  SERIES,
 } from '@/components/charts';
 import {
   Table,
@@ -22,6 +23,7 @@ import { useCustomersReport } from '@/modules/reports';
 import { formatMoney } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import { CsvExportButton } from '@/components/common/CsvExportButton';
+import { CUSTOMER_SEGMENTS } from '@/modules/customers/constants';
 
 function bucketLabel(
   t: (key: string) => string,
@@ -42,12 +44,14 @@ export function ReportsCustomersPage() {
   });
   const { data, isLoading } = useCustomersReport(range);
 
-  const segmentSlices =
-    data?.segments.map((s, i) => ({
-      label: t(`customerSegment.${s.segment}`),
-      value: s.count,
-      colorVar: `var(--c${(i % 8) + 1})`,
-    })) ?? [];
+  const segmentCountByKey = new Map(
+    data?.segments.map((s) => [s.segment, s.count]) ?? [],
+  );
+  const segmentSlices = CUSTOMER_SEGMENTS.map((segment, i) => ({
+    label: t(`customerSegment.${segment}`),
+    value: segmentCountByKey.get(segment) ?? 0,
+    colorVar: SERIES[i % SERIES.length],
+  }));
 
   const sourceBars =
     data?.sources
@@ -85,7 +89,7 @@ export function ReportsCustomersPage() {
         description={t('reports.customers.description')}
         icon={Users}
         action={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-stretch">
             <DateRangeFilter value={range} onChange={setRange} variant="solid" />
             <CsvExportButton
               filename={`mijozlar-${String(data?.from ?? '').slice(0, 10) || 'davr'}`}
@@ -153,19 +157,25 @@ export function ReportsCustomersPage() {
             </div>
             <div className="grid gap-4 lg:grid-cols-3">
               <ChartCard title={t('reports.customers.bySegment')}>
-                {segmentSlices.some((s) => s.value > 0) ? <DonutChart slices={segmentSlices} /> : <ChartEmpty label={t('reports.empty')} />}
+                {data ? (
+                  <DonutChart slices={segmentSlices} legendBelow legendIncludeZero />
+                ) : (
+                  <ChartEmpty label={t('reports.empty')} />
+                )}
               </ChartCard>
               <ChartCard title={t('reports.customers.bySource')}>
                 {sourceBars.length ? <HBarChart items={sourceBars} maxRows={6} /> : <ChartEmpty label={t('reports.empty')} />}
               </ChartCard>
               <ChartCard title={t('reports.customers.newVsReturning')}>
-                {newVsReturning.some((s) => s.value > 0) ? (
+                {data ? (
                   <DonutChart
                     slices={newVsReturning}
                     centerValue={
                       data.repeatRate != null ? `${data.repeatRate}%` : '—'
                     }
                     centerLabel={t('reports.customers.repeat')}
+                    legendBelow
+                    legendIncludeZero
                   />
                 ) : (
                   <ChartEmpty label={t('reports.empty')} />

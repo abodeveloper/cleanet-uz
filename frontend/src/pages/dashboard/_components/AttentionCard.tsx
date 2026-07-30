@@ -12,7 +12,7 @@ const toneClasses: Record<MetricTone, string> = {
   red: 'bg-red-100 text-red-600 dark:bg-red-950/40 dark:text-red-400',
   blue: 'bg-sky-100 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400',
   violet: 'bg-violet-100 text-violet-600 dark:bg-violet-950/40 dark:text-violet-400',
-  teal: 'bg-teal-100 text-teal-600 dark:bg-teal-950/40 dark:text-teal-400',
+  teal: 'bg-primary/10 text-primary',
 };
 
 export interface AttentionCardProps {

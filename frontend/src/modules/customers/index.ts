@@ -16,6 +16,7 @@ export type {
 } from './schemas/customer.schema';
 export {
   useCustomer,
+  useCustomerLocationHistory,
   useCreateCustomer,
   useUpdateCustomer,
   useUpdateCustomerLocation,

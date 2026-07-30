@@ -317,8 +317,8 @@ export function CashClosePage() {
               {/* Sanab solishtirish + yopish */}
               <div className="space-y-3">
                 {isClosed && data.record && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-teal-100 px-4 py-3 text-sm dark:bg-teal-950/50">
-                    <div className="flex items-center gap-2 text-teal-950 dark:text-teal-100">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-primary/10 px-4 py-3 text-sm">
+                    <div className="flex items-center gap-2 text-foreground">
                       <Lock className="size-4 shrink-0" />
                       <span>
                         {t("finance.cashClose.closedBanner", {
@@ -694,9 +694,9 @@ const formulaTone: Record<
     value: "text-amber-900 dark:text-amber-300",
   },
   primary: {
-    box: "bg-teal-100 dark:bg-teal-950/50",
-    label: "text-teal-900/80 dark:text-teal-200/80",
-    value: "text-teal-950 dark:text-teal-200",
+    box: "bg-primary/10",
+    label: "text-foreground/70",
+    value: "text-foreground",
   },
 };
 

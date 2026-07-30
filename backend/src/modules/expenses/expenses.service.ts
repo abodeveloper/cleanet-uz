@@ -199,6 +199,8 @@ export class ExpensesService {
       await this.periodLock.assertOpen(new Date(dto.spentAt), 'chiqim');
     }
 
+    const before = this.expenseSnapshot(expense);
+
     if (dto.amount !== undefined) expense.amount = dto.amount.toFixed(2);
     if (dto.category !== undefined) expense.category = dto.category;
     if (dto.note !== undefined) expense.note = dto.note.trim() || null;
@@ -239,7 +241,10 @@ export class ExpensesService {
           entityId: expense.id,
           action: FinancialAuditAction.UPDATE,
           actor: user,
-          snapshot: this.expenseSnapshot(expense),
+          snapshot: {
+            before,
+            after: this.expenseSnapshot(expense),
+          },
         },
         manager,
       );

@@ -1,6 +1,7 @@
-import { Column, Entity, Index, OneToMany } from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { CustomerSegment, CustomerSource } from '../common/enums';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
+import { Company } from './company.entity';
 import { Order } from './order.entity';
 
 @Entity('customers')
@@ -70,6 +71,38 @@ export class Customer extends BaseTenantEntity {
   /** Mijoz qarzni qaytarishga va'da qilgan sana (ixtiyoriy). */
   @Column({ name: 'debt_due_at', type: 'timestamptz', nullable: true })
   debtDueAt: Date | null;
+
+  /** Telegram bot chat_id (platforma botiga bog'langanda). */
+  @Column({
+    name: 'telegram_chat_id',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+    unique: true,
+  })
+  telegramChatId: string | null;
+
+  /** Telegram @username (ixtiyoriy; foydalanuvchi o‘zgartirishi mumkin). */
+  @Column({
+    name: 'telegram_username',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  telegramUsername: string | null;
+
+  /** Bog‘lashda ulashilgan telefon (kontakt / yozilgan raqam). */
+  @Column({
+    name: 'telegram_linked_phone',
+    type: 'varchar',
+    length: 20,
+    nullable: true,
+  })
+  telegramLinkedPhone: string | null;
+
+  @ManyToOne(() => Company, { onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'company_id' })
+  company: Company;
 
   @OneToMany(() => Order, (order) => order.customer)
   orders: Order[];

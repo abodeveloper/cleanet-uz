@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -60,7 +61,7 @@ export function EncashmentDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
+        <DialogBody className="space-y-3">
           <div>
             <Label className="mb-1.5 block">
               {t('finance.cashClose.encashAmountLabel')}
@@ -82,7 +83,7 @@ export function EncashmentDialog({
               placeholder={t('finance.cashClose.encashNotePlaceholder')}
             />
           </div>
-        </div>
+        </DialogBody>
 
         <DialogFooter>
           <Button

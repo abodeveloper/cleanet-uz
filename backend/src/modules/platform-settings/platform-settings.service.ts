@@ -1,0 +1,119 @@
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { PlatformSettings } from '../../entities/platform-settings.entity';
+import { UpdatePlatformSettingsDto } from './dto/update-platform-settings.dto';
+
+const ROW_ID = 'default';
+
+export type TelegramPlatformConfig = {
+  token: string | null;
+  botUsername: string | null;
+  webhookSecret: string | null;
+};
+
+@Injectable()
+export class PlatformSettingsService {
+  private cache: { value: PlatformSettings; expiresAt: number } | null = null;
+  private readonly cacheTtlMs = 30_000;
+
+  constructor(
+    @InjectRepository(PlatformSettings)
+    private readonly repo: Repository<PlatformSettings>,
+    private readonly config: ConfigService,
+  ) {}
+
+  async getOrCreate(): Promise<PlatformSettings> {
+    if (this.cache && this.cache.expiresAt > Date.now()) {
+      return this.cache.value;
+    }
+    let row = await this.repo.findOne({ where: { id: ROW_ID } });
+    if (!row) {
+      row = await this.repo.save(this.repo.create({ id: ROW_ID }));
+    }
+    this.cache = { value: row, expiresAt: Date.now() + this.cacheTtlMs };
+    return row;
+  }
+
+  /** Token/secret ni maskalab qaytaradi (UI uchun). */
+  async getPublicView() {
+    const row = await this.getOrCreate();
+    const envFallback = this.envTelegram();
+    const token = row.telegramBotToken || envFallback.token;
+    const username = row.telegramBotUsername || envFallback.botUsername;
+    const secret = row.telegramWebhookSecret || envFallback.webhookSecret;
+
+    return {
+      telegramBotUsername: username,
+      telegramBotTokenConfigured: Boolean(token),
+      telegramBotTokenHint: token ? this.mask(token) : null,
+      telegramWebhookSecretConfigured: Boolean(secret),
+      telegramWebhookSecretHint: secret ? this.mask(secret) : null,
+      usingEnvFallback: !row.telegramBotToken && Boolean(envFallback.token),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
+  async update(dto: UpdatePlatformSettingsDto) {
+    const row = await this.getOrCreate();
+
+    if (dto.telegramBotUsername !== undefined) {
+      const u = dto.telegramBotUsername?.trim().replace(/^@/, '') || null;
+      row.telegramBotUsername = u;
+    }
+    if (dto.telegramBotToken !== undefined) {
+      const t = dto.telegramBotToken?.trim() || null;
+      // Bo'sh string — o'chirish; undefined emas, lekin "unchanged" uchun null yubormaymiz
+      if (dto.telegramBotToken === '') {
+        row.telegramBotToken = null;
+      } else if (t && !t.includes('•') && !t.includes('*')) {
+        row.telegramBotToken = t;
+      }
+    }
+    if (dto.telegramWebhookSecret !== undefined) {
+      if (dto.telegramWebhookSecret === '') {
+        row.telegramWebhookSecret = null;
+      } else {
+        const s = dto.telegramWebhookSecret.trim();
+        if (s && !s.includes('•') && !s.includes('*')) {
+          row.telegramWebhookSecret = s;
+        }
+      }
+    }
+
+    const saved = await this.repo.save(row);
+    this.cache = null;
+    return this.getPublicView();
+  }
+
+  /** Runtime: DB birinchi, env zaxira. */
+  async getTelegramConfig(): Promise<TelegramPlatformConfig> {
+    const row = await this.getOrCreate();
+    const env = this.envTelegram();
+    return {
+      token: row.telegramBotToken?.trim() || env.token,
+      botUsername: row.telegramBotUsername?.trim() || env.botUsername,
+      webhookSecret: row.telegramWebhookSecret?.trim() || env.webhookSecret,
+    };
+  }
+
+  invalidateCache() {
+    this.cache = null;
+  }
+
+  private envTelegram(): TelegramPlatformConfig {
+    return {
+      token: this.config.get<string>('TELEGRAM_BOT_TOKEN')?.trim() || null,
+      botUsername:
+        this.config.get<string>('TELEGRAM_BOT_USERNAME')?.trim() || null,
+      webhookSecret:
+        this.config.get<string>('TELEGRAM_WEBHOOK_SECRET')?.trim() || null,
+    };
+  }
+
+  private mask(value: string): string {
+    if (value.length <= 8) return '••••••••';
+    return `${'•'.repeat(Math.min(12, value.length - 4))}${value.slice(-4)}`;
+  }
+}

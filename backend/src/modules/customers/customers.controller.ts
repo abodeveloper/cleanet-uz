@@ -14,6 +14,8 @@ import { CustomersListQueryDto } from './dto/customers-list-query.dto';
 import { DebtorsQueryDto, UpdateDebtDueDto } from './dto/debtors-query.dto';
 import { CheckCustomerPhoneQueryDto } from './dto/check-customer-phone-query.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserRole } from '../../common/enums';
 import { CustomersService } from './customers.service';
@@ -67,6 +69,20 @@ export class CustomersController {
     return this.customersService.updateDebtDue(id, dto.debtDueAt);
   }
 
+  // NestJS 11 (path-to-regexp v8): `:id/...` GET marshrutlari `:id` dan OLDIN bo‘lishi shart,
+  // aks holda `location-history` hech qachon map bo‘lmaydi.
+  @Get(':id/location-history')
+  @Roles(
+    UserRole.OPERATOR,
+    UserRole.COMPANY_ADMIN,
+    UserRole.DRIVER,
+    UserRole.CASHIER,
+  )
+  @ApiOperation({ summary: 'Mijoz lokatsiya yangilanishlari tarixi' })
+  getLocationHistory(@Param('id') id: string) {
+    return this.customersService.getLocationHistory(id);
+  }
+
   @Get(':id')
   @Roles(
     UserRole.OPERATOR,
@@ -81,8 +97,8 @@ export class CustomersController {
   @Post()
   @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Yangi mijoz yaratish' })
-  create(@Body() dto: CreateCustomerDto) {
-    return this.customersService.create(dto);
+  create(@Body() dto: CreateCustomerDto, @CurrentUser() user: AuthUser) {
+    return this.customersService.create(dto, user.userId);
   }
 
   @Patch(':id/location')
@@ -91,14 +107,19 @@ export class CustomersController {
   updateLocation(
     @Param('id') id: string,
     @Body() dto: UpdateCustomerLocationDto,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.customersService.updateLocation(id, dto);
+    return this.customersService.updateLocation(id, dto, user.userId);
   }
 
   @Patch(':id')
   @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
-  update(@Param('id') id: string, @Body() dto: UpdateCustomerDto) {
-    return this.customersService.update(id, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateCustomerDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.customersService.update(id, dto, user.userId);
   }
 
   @Delete(':id')

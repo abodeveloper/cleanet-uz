@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -226,7 +227,7 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
               {t('tasks.warehouse.confirmHint')}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3">
+          <DialogBody className="grid gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t('tasks.warehouse.locationLabel')}
@@ -247,7 +248,7 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
                 onChange={(e) => setConfirmExpected(e.target.value)}
               />
             </div>
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmOpen(false)}>
               {t('common.actions.cancel')}
@@ -271,7 +272,7 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
             <DialogTitle>{t('tasks.warehouse.updateTitle')}</DialogTitle>
             <DialogDescription>{t('tasks.warehouse.updateHint')}</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3">
+          <DialogBody className="grid gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t('tasks.warehouse.locationLabel')}
@@ -303,7 +304,7 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
                 onChange={(e) => setEditReason(e.target.value)}
               />
             </div>
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setUpdateOpen(false)}>
               {t('common.actions.cancel')}
@@ -329,7 +330,7 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
               {t('tasks.warehouse.scheduleHint')}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3">
+          <DialogBody className="grid gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t('tasks.operator.scheduleLabel')}
@@ -368,7 +369,7 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
                 onChange={(e) => setDeliveryNotes(e.target.value)}
               />
             </div>
-          </div>
+          </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setScheduleOpen(false)}>
               {t('common.actions.cancel')}

@@ -17,7 +17,7 @@ import {
 import { FormDialog } from '@/components/forms';
 import { CustomerFormFields } from '@/components/customers/CustomerFormFields';
 import { CustomerSegmentBadge } from '@/components/customers/CustomerSegmentBadge';
-import { PageHeader, PaginatedListView, ListToolbar, ConfirmDialog, IconActionButton, SortableTableHead, TableIndexHead, TableIndexCell, DateRangeFilter, DateRangeChips } from '@/components/common';
+import { PageHeader, PaginatedListView, ListToolbar, ConfirmDialog, IconActionButton, SortableTableHead, TableIndexHead, TableIndexCell, DateRangeFilter, DateRangeChips, TelegramLinkCell } from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
 import {
@@ -178,6 +178,7 @@ export function CustomersPage() {
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
                 />
+                <TableHead>{t('common.fields.telegram')}</TableHead>
                 <SortableTableHead
                   label={t('common.fields.debt')}
                   column="debtBalance"
@@ -217,6 +218,13 @@ export function CustomersPage() {
                   </TableCell>
                   <TableCell className="max-w-[180px] truncate text-sm text-muted-foreground">
                     {formatCustomerSource(c, t)}
+                  </TableCell>
+                  <TableCell>
+                    <TelegramLinkCell
+                      linked={Boolean(c.telegramChatId)}
+                      username={c.telegramUsername}
+                      linkedPhone={c.telegramLinkedPhone}
+                    />
                   </TableCell>
                   <TableCell>
                     <span

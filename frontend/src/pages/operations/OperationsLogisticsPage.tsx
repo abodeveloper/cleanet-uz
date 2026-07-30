@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -180,30 +181,32 @@ function AssignDriverDialog({
                 : t("operations.logistics.assignDelivery")}
           </DialogTitle>
         </DialogHeader>
-        {target ? (
-          <p className="text-sm text-muted-foreground">
-            {t("operations.orderNum", { number: target.order.orderNumber })}
-            {" · "}
-            {target.order.customerName}
-          </p>
-        ) : null}
-        <div>
-          <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-            {t("operations.logistics.assignDriverLabel")}
-          </label>
-          <select
-            className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-            value={driverId}
-            onChange={(e) => setDriverId(e.target.value)}
-          >
-            <option value="">{t("common.options.unselected")}</option>
-            {formData?.drivers.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.fullName}
-              </option>
-            ))}
-          </select>
-        </div>
+        <DialogBody className="space-y-3">
+          {target ? (
+            <p className="text-sm text-muted-foreground">
+              {t("operations.orderNum", { number: target.order.orderNumber })}
+              {" · "}
+              {target.order.customerName}
+            </p>
+          ) : null}
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+              {t("operations.logistics.assignDriverLabel")}
+            </label>
+            <select
+              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              value={driverId}
+              onChange={(e) => setDriverId(e.target.value)}
+            >
+              <option value="">{t("common.options.unselected")}</option>
+              {formData?.drivers.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.fullName}
+                </option>
+              ))}
+            </select>
+          </div>
+        </DialogBody>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>
             {t("common.actions.cancel")}

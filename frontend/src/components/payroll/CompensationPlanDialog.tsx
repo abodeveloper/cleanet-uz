@@ -3,7 +3,9 @@ import { Button } from '@/components/ui/button';
 import { MoneyInput } from '@/components/ui/money-input';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogDescription,
@@ -132,7 +134,7 @@ export function CompensationPlanDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t('compensationPlan.title')}</DialogTitle>
           <DialogDescription>
@@ -142,152 +144,160 @@ export function CompensationPlanDialog({
         </DialogHeader>
 
         {isLoading || !form ? (
-          <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+          <DialogBody>
+            <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+          </DialogBody>
         ) : (
-          <div className="space-y-5">
-            <div>
-              <p className="mb-2 text-sm font-medium">
-                {t('compensationPlan.wageType')}
+          <>
+            <DialogBody className="space-y-5">
+              <p className="rounded-lg border border-sky-500/25 bg-sky-500/10 px-3 py-2 text-xs leading-relaxed text-sky-950 dark:text-sky-100">
+                {t('compensationPlan.completedOnlyNote')}
               </p>
-              <div className="grid grid-cols-2 gap-2">
-                {(['monthly', 'daily'] as WageType[]).map((wt) => (
-                  <button
-                    key={wt}
-                    type="button"
-                    onClick={() => set({ wageType: wt })}
-                    className={`rounded-lg border px-3 py-2 text-sm ${
-                      form.wageType === wt
-                        ? 'border-primary bg-primary/5 ring-1 ring-primary'
-                        : 'border-border hover:bg-muted/40'
-                    }`}
-                  >
-                    {wt === 'monthly'
-                      ? t('compensationPlan.monthly')
-                      : t('compensationPlan.daily')}
-                  </button>
-                ))}
-              </div>
-            </div>
 
-            {form.wageType === 'monthly' ? (
-              <Field
-                label={t('compensationPlan.baseMonthly')}
-                suffix="so'm"
-                value={form.baseMonthly}
-                onChange={(v) => set({ baseMonthly: v })}
-              />
-            ) : (
-              <Field
-                label={t('compensationPlan.dailyRate')}
-                suffix="so'm"
-                value={form.dailyRate}
-                onChange={(v) => set({ dailyRate: v })}
-              />
-            )}
-
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="mt-1"
-                checked={form.inheritRates}
-                onChange={(e) => set({ inheritRates: e.target.checked })}
-              />
-              <span>
-                <span className="font-medium">
-                  {t('compensationPlan.inheritRates')}
-                </span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">
-                  {t('compensationPlan.inheritRatesHint')}
-                </span>
-              </span>
-            </label>
-
-            {!form.inheritRates && showUnit ? (
-              <div className="space-y-3 border-t pt-4">
+              <div>
+                <p className="mb-2 text-sm font-medium">
+                  {t('compensationPlan.wageType')}
+                </p>
                 <div className="grid grid-cols-2 gap-2">
-                  {(['per_unit', 'percent'] as PayModel[]).map((pm) => (
+                  {(['monthly', 'daily'] as WageType[]).map((wt) => (
                     <button
-                      key={pm}
+                      key={wt}
                       type="button"
-                      onClick={() => set({ payModel: pm })}
+                      onClick={() => set({ wageType: wt })}
                       className={`rounded-lg border px-3 py-2 text-sm ${
-                        form.payModel === pm
+                        form.wageType === wt
                           ? 'border-primary bg-primary/5 ring-1 ring-primary'
                           : 'border-border hover:bg-muted/40'
                       }`}
                     >
-                      {pm === 'per_unit'
-                        ? t('payrollSettings.model.perUnit')
-                        : t('payrollSettings.model.percent')}
+                      {wt === 'monthly'
+                        ? t('compensationPlan.monthly')
+                        : t('compensationPlan.daily')}
                     </button>
                   ))}
                 </div>
-                {form.payModel === 'percent' ? (
-                  <Field
-                    label={t('compensationPlan.percent')}
-                    suffix="%"
-                    value={form.percent}
-                    onChange={(v) => set({ percent: v })}
-                  />
-                ) : (
-                  <p className="rounded-lg border border-border/60 bg-muted/40 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
-                    {t('compensationPlan.unitRatesOnService')}
-                  </p>
-                )}
               </div>
-            ) : null}
 
-            {!form.inheritRates && showDriver ? (
-              <div className="grid gap-3 border-t pt-4 sm:grid-cols-2">
+              {form.wageType === 'monthly' ? (
                 <Field
-                  label={t('payrollSettings.driverPickup')}
-                  suffix="%"
-                  value={form.driverPickupPercent}
-                  onChange={(v) => set({ driverPickupPercent: v })}
-                />
-                <Field
-                  label={t('payrollSettings.driverDelivery')}
-                  suffix="%"
-                  value={form.driverDeliveryPercent}
-                  onChange={(v) => set({ driverDeliveryPercent: v })}
-                />
-              </div>
-            ) : null}
-
-            {showOperator ? (
-              <div className="space-y-3 border-t pt-4">
-                {!form.inheritRates ? (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Field
-                      label={t('payrollSettings.operatorCommission')}
-                      suffix="%"
-                      value={form.operatorCommissionPercent}
-                      onChange={(v) => set({ operatorCommissionPercent: v })}
-                    />
-                    <Field
-                      label={t('payrollSettings.operatorPerOrder')}
-                      value={form.operatorPerOrder}
-                      onChange={(v) => set({ operatorPerOrder: v })}
-                    />
-                  </div>
-                ) : null}
-                <Field
-                  label={t('compensationPlan.minOrderAmount')}
+                  label={t('compensationPlan.baseMonthly')}
                   suffix="so'm"
-                  value={form.operatorMinOrderAmount}
-                  onChange={(v) => set({ operatorMinOrderAmount: v })}
+                  value={form.baseMonthly}
+                  onChange={(v) => set({ baseMonthly: v })}
                 />
-                <p className="text-xs text-muted-foreground">
-                  {t('compensationPlan.minOrderAmountHint')}
-                </p>
-              </div>
-            ) : null}
+              ) : (
+                <Field
+                  label={t('compensationPlan.dailyRate')}
+                  suffix="so'm"
+                  value={form.dailyRate}
+                  onChange={(v) => set({ dailyRate: v })}
+                />
+              )}
 
-            <p className="rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-              {t('compensationPlan.bonusHint')}
-            </p>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={form.inheritRates}
+                  onChange={(e) => set({ inheritRates: e.target.checked })}
+                />
+                <span>
+                  <span className="font-medium">
+                    {t('compensationPlan.inheritRates')}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    {t('compensationPlan.inheritRatesHint')}
+                  </span>
+                </span>
+              </label>
 
-            <div className="flex justify-end gap-2">
+              {!form.inheritRates && showUnit ? (
+                <div className="space-y-3 border-t pt-4">
+                  <div className="grid grid-cols-2 gap-2">
+                    {(['per_unit', 'percent'] as PayModel[]).map((pm) => (
+                      <button
+                        key={pm}
+                        type="button"
+                        onClick={() => set({ payModel: pm })}
+                        className={`rounded-lg border px-3 py-2 text-sm ${
+                          form.payModel === pm
+                            ? 'border-primary bg-primary/5 ring-1 ring-primary'
+                            : 'border-border hover:bg-muted/40'
+                        }`}
+                      >
+                        {pm === 'per_unit'
+                          ? t('payrollSettings.model.perUnit')
+                          : t('payrollSettings.model.percent')}
+                      </button>
+                    ))}
+                  </div>
+                  {form.payModel === 'percent' ? (
+                    <Field
+                      label={t('compensationPlan.percent')}
+                      suffix="%"
+                      value={form.percent}
+                      onChange={(v) => set({ percent: v })}
+                    />
+                  ) : (
+                    <p className="rounded-lg border border-border/60 bg-muted/40 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
+                      {t('compensationPlan.unitRatesOnService')}
+                    </p>
+                  )}
+                </div>
+              ) : null}
+
+              {!form.inheritRates && showDriver ? (
+                <div className="grid gap-3 border-t pt-4 sm:grid-cols-2">
+                  <Field
+                    label={t('payrollSettings.driverPickup')}
+                    suffix="%"
+                    value={form.driverPickupPercent}
+                    onChange={(v) => set({ driverPickupPercent: v })}
+                  />
+                  <Field
+                    label={t('payrollSettings.driverDelivery')}
+                    suffix="%"
+                    value={form.driverDeliveryPercent}
+                    onChange={(v) => set({ driverDeliveryPercent: v })}
+                  />
+                </div>
+              ) : null}
+
+              {showOperator ? (
+                <div className="space-y-3 border-t pt-4">
+                  {!form.inheritRates ? (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Field
+                        label={t('payrollSettings.operatorCommission')}
+                        suffix="%"
+                        value={form.operatorCommissionPercent}
+                        onChange={(v) => set({ operatorCommissionPercent: v })}
+                      />
+                      <Field
+                        label={t('payrollSettings.operatorPerOrder')}
+                        value={form.operatorPerOrder}
+                        onChange={(v) => set({ operatorPerOrder: v })}
+                      />
+                    </div>
+                  ) : null}
+                  <Field
+                    label={t('compensationPlan.minOrderAmount')}
+                    suffix="so'm"
+                    value={form.operatorMinOrderAmount}
+                    onChange={(v) => set({ operatorMinOrderAmount: v })}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {t('compensationPlan.minOrderAmountHint')}
+                  </p>
+                </div>
+              ) : null}
+
+              <p className="rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                {t('compensationPlan.bonusHint')}
+              </p>
+            </DialogBody>
+
+            <DialogFooter>
               <Button variant="outline" onClick={() => onOpenChange(false)}>
                 {t('common.actions.cancel')}
               </Button>
@@ -296,8 +306,8 @@ export function CompensationPlanDialog({
                   ? t('common.actions.saving')
                   : t('common.actions.save')}
               </Button>
-            </div>
-          </div>
+            </DialogFooter>
+          </>
         )}
       </DialogContent>
     </Dialog>

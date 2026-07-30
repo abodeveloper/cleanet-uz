@@ -56,6 +56,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -651,6 +652,7 @@ export function DriverTaskCard({
             <DialogTitle>{t('tasks.driver.returnDialogTitle')}</DialogTitle>
             <DialogDescription>{t('tasks.driver.returnDispositionHint')}</DialogDescription>
           </DialogHeader>
+          <DialogBody className="grid gap-3">
           <div className="grid gap-2">
             {(
               [
@@ -775,6 +777,7 @@ export function DriverTaskCard({
               />
             </div>
           )}
+          </DialogBody>
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setReturnStorageOpen(false)}>
@@ -976,7 +979,7 @@ export function DriverTaskCard({
               {t('tasks.driver.defectDialogDesc', { item: evidenceItem?.shortId ?? '' })}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
+          <DialogBody className="space-y-3">
             <div className="space-y-1.5">
               <label className="text-sm font-medium">{t('tasks.driver.defectPhotos')}</label>
               <MultiImageUpload value={defectPhotos} onChange={setDefectPhotos} />
@@ -988,7 +991,7 @@ export function DriverTaskCard({
               placeholder={t('tasks.driver.defectNotePlaceholder')}
               rows={3}
             />
-          </div>
+          </DialogBody>
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setEvidenceItem(null)}>
               {t('common.actions.cancel')}

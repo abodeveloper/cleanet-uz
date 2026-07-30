@@ -4,7 +4,6 @@ import { appToast } from '@/lib/app-toast';
 import {
   reportsApi,
   type EncashmentPayload,
-  type FinancialAuditEntityType,
   type SaveCashClosePayload,
 } from '../api/reports.api';
 
@@ -90,12 +89,3 @@ export function useRecordEncashment(date: string) {
   });
 }
 
-export function useFinancialAudit(params?: {
-  entityType?: FinancialAuditEntityType;
-  limit?: number;
-}) {
-  return useQuery({
-    queryKey: ['reports', 'finance', 'audit', params ?? {}],
-    queryFn: () => reportsApi.getFinancialAudit(params),
-  });
-}

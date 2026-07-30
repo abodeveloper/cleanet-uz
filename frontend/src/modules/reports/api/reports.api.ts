@@ -196,11 +196,4 @@ export const reportsApi = {
     api
       .post<CashCloseReport>('/reports/finance/cash-close/encashment', payload)
       .then((r) => r.data),
-  getFinancialAudit: (params?: {
-    entityType?: FinancialAuditEntityType;
-    limit?: number;
-  }) =>
-    api
-      .get<FinancialAuditRow[]>('/reports/finance/audit', { params })
-      .then((r) => r.data),
 };

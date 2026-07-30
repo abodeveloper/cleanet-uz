@@ -15,6 +15,14 @@ export function useCustomer(id: string | undefined) {
   });
 }
 
+export function useCustomerLocationHistory(id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.customers.locationHistory(id ?? ''),
+    queryFn: () => customersApi.getLocationHistory(id!),
+    enabled: Boolean(id),
+  });
+}
+
 export function useCreateCustomer() {
   const queryClient = useQueryClient();
 
@@ -36,6 +44,9 @@ export function useUpdateCustomer(id: string) {
     onSuccess: (customer) => {
       queryClient.setQueryData(queryKeys.customers.detail(id), customer);
       queryClient.invalidateQueries({ queryKey: queryKeys.customers.all });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.customers.locationHistory(id),
+      });
       appToast.success('toast.customers.updated');
     },
     onError: appToast.fromError,
@@ -51,6 +62,9 @@ export function useUpdateCustomerLocation(customerId: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.myTasks() });
       queryClient.invalidateQueries({ queryKey: queryKeys.customers.detail(customerId) });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.customers.locationHistory(customerId),
+      });
       appToast.success('toast.customers.locationUpdated');
     },
     onError: appToast.fromError,

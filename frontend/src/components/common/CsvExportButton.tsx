@@ -1,5 +1,6 @@
 import { Download } from 'lucide-react';
 import { Button, type ButtonProps } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import {
   downloadExcelTable,
   formatPeriodLabel,
@@ -43,7 +44,10 @@ export function CsvExportButton({
       type="button"
       variant={variant}
       size={size}
-      className={className}
+      className={cn(
+        'h-auto min-h-10 w-full self-stretch sm:w-auto',
+        className,
+      )}
       disabled={disabled || rows.length === 0}
       onClick={() =>
         downloadExcelTable({

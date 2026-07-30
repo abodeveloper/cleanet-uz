@@ -146,6 +146,14 @@ export interface PayrollPreview {
   workerId?: string | null;
   total: string;
   workerCount: number;
+  /** Yetkazilmagan buyurtmalardagi ochiq ish — bu yopishga kirmaydi. */
+  pendingCompletion?: {
+    orderCount: number;
+    workLogCount: number;
+    pickupOrderCount: number;
+    deliveryOrderCount: number;
+    operatorOrderCount: number;
+  };
   rewashPenaltyMode?: RewashPenaltyMode;
   rewashPenaltyFixed?: string;
   rewashSplitInternalWasherPercent?: string;

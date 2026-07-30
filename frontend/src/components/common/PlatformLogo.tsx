@@ -11,7 +11,7 @@ export function PlatformLogo({ className, iconClassName }: PlatformLogoProps) {
   return (
     <div
       className={cn(
-        'flex shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-teal-400 to-emerald-500 shadow-lg shadow-teal-900/30',
+        'flex shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-primary to-[#0f9f3f] shadow-lg shadow-[rgb(0_42_48_/0.3)]',
         className,
       )}
       aria-hidden

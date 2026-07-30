@@ -30,6 +30,8 @@ import {
   businessDateTimeLabel,
   businessHour,
 } from '../../common/utils/business-time.util';
+import { COPY } from '../telegram-bot/telegram-copy';
+import { notificationEmoji } from './notification-emoji';
 
 // Tezkor buyurtma qancha vaqt olinmasa eslatma beriladi.
 const EXPRESS_WAIT_MINUTES = 20;
@@ -145,15 +147,29 @@ export class NotificationSchedulerService {
     }));
 
     const outbound: RoutedOutbound[] = [];
-    if (customer.phoneNumber) {
+    const debtSms =
+      stage === 'prior'
+        ? `Hurmatli mijoz, qarzingizni (${amount}) to'lash muddati ertaga tugaydi.`
+        : `Hurmatli mijoz, bugun qarzingizni (${amount}) to'lash muddati.`;
+    if (customer.telegramChatId) {
+      outbound.push({
+        channel: NotificationChannel.TELEGRAM,
+        topic: 'customer_debt',
+        to: customer.telegramChatId,
+        text: COPY.notify(
+          null,
+          debtSms,
+          null,
+          notificationEmoji({ type: 'debt_reminder', topic: 'customer_debt' }),
+        ),
+        meta: { customerId: customer.id, audience: 'customer' },
+      });
+    } else if (customer.phoneNumber) {
       outbound.push({
         channel: NotificationChannel.SMS,
         topic: 'customer_debt',
         to: customer.phoneNumber,
-        text:
-          stage === 'prior'
-            ? `Hurmatli mijoz, qarzingizni (${amount}) to'lash muddati ertaga tugaydi.`
-            : `Hurmatli mijoz, bugun qarzingizni (${amount}) to'lash muddati.`,
+        text: debtSms,
         meta: { customerId: customer.id },
       });
     }
@@ -418,16 +434,36 @@ export class NotificationSchedulerService {
     }));
 
     const outbound: RoutedOutbound[] = [];
-    const phone = order.customer?.phoneNumber;
-    if (phone) {
+    const readySms =
+      stage === 'prior'
+        ? `Hurmatli mijoz, #${n} buyurtmangiz ertaga topshirishga tayyor bo'ladi.`
+        : `Hurmatli mijoz, #${n} buyurtmangizni bugun olib ketishingiz mumkin.`;
+    if (order.customer?.telegramChatId) {
+      outbound.push({
+        channel: NotificationChannel.TELEGRAM,
+        topic: 'customer_ready',
+        to: order.customer.telegramChatId,
+        text: COPY.notify(
+          null,
+          readySms,
+          null,
+          notificationEmoji({
+            type: 'order_packaged',
+            topic: 'customer_ready',
+          }),
+        ),
+        meta: {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          audience: 'customer',
+        },
+      });
+    } else if (order.customer?.phoneNumber) {
       outbound.push({
         channel: NotificationChannel.SMS,
         topic: 'customer_ready',
-        to: phone,
-        text:
-          stage === 'prior'
-            ? `Hurmatli mijoz, #${n} buyurtmangiz ertaga topshirishga tayyor bo'ladi.`
-            : `Hurmatli mijoz, #${n} buyurtmangizni bugun olib ketishingiz mumkin.`,
+        to: order.customer.phoneNumber,
+        text: readySms,
         meta: { orderId: order.id, orderNumber: order.orderNumber },
       });
     }

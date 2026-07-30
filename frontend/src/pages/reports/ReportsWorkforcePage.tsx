@@ -153,7 +153,7 @@ export function ReportsWorkforcePage() {
         description={t('reports.workforce.description')}
         icon={Users}
         action={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-stretch">
             <DateRangeFilter value={range} onChange={setRange} variant="solid" />
             <CsvExportButton
               filename={`xodimlar-${String(data?.from ?? '').slice(0, 10) || 'davr'}`}

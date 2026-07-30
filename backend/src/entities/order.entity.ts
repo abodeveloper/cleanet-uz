@@ -222,9 +222,27 @@ export class Order extends BaseTenantEntity {
   @Column({ name: 'driver_note', type: 'text', nullable: true })
   driverNote: string | null;
 
-  /** Buyurtmani bekor qilish sababi (majburiy — operator/admin kiritadi). */
+  /** Buyurtmani bekor qilish turi (hisobot uchun). */
+  @Column({
+    name: 'cancel_reason_category',
+    type: 'varchar',
+    length: 30,
+    nullable: true,
+  })
+  cancelReasonCategory: string | null;
+
+  /** Buyurtmani bekor qilish sababi / izoh. */
   @Column({ name: 'cancel_reason', type: 'text', nullable: true })
   cancelReason: string | null;
+
+  /** Bekor qilingan paytdagi holat (cancelled ga o‘tishdan oldin). */
+  @Column({
+    name: 'cancelled_from_status',
+    type: 'varchar',
+    length: 40,
+    nullable: true,
+  })
+  cancelledFromStatus: string | null;
 
   /** Bekor qilingan vaqt. */
   @Column({ name: 'cancelled_at', type: 'timestamptz', nullable: true })

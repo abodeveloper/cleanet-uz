@@ -16,6 +16,10 @@ import { applyListSort } from '../../common/utils/list-sort.util';
 import { resolveDateRange } from '../../common/utils/date-range.util';
 import { UsersListQueryDto } from './dto/users-list-query.dto';
 import { TenantService } from '../../common/services/tenant.service';
+import { SecurityAuditService } from '../../common/services/security-audit.service';
+import { SecurityAuditEvent } from '../../common/enums';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
+import type { ClientRequestMeta } from '../../common/utils/request-meta.util';
 import { User } from '../../entities/user.entity';
 import {
   CompensationPlan,
@@ -32,6 +36,7 @@ export class UsersService {
     private readonly planRepo: Repository<CompensationPlan>,
     private readonly tenantService: TenantService,
     private readonly authService: AuthService,
+    private readonly securityAudit: SecurityAuditService,
   ) {}
 
   findAll(query: UsersListQueryDto) {
@@ -48,6 +53,8 @@ export class UsersService {
         'user.isActive',
         'user.avatarUrl',
         'user.monthlySalary',
+        'user.telegramChatId',
+        'user.telegramUsername',
         'user.createdAt',
       ])
       .where('user.companyId = :companyId', { companyId });
@@ -114,7 +121,11 @@ export class UsersService {
     return user;
   }
 
-  async create(dto: CreateUserDto) {
+  async create(
+    dto: CreateUserDto,
+    actor: AuthUser,
+    meta: ClientRequestMeta,
+  ) {
     const companyId = this.tenantService.requireCompanyId();
     const exists = await this.userRepo.findOne({
       where: { phone: dto.phone },
@@ -137,19 +148,50 @@ export class UsersService {
     });
     const saved = await this.userRepo.save(user);
     await this.syncPlanBase(saved.companyId, saved.id, saved.monthlySalary);
+
+    await this.securityAudit.record({
+      event: SecurityAuditEvent.USER_CREATED,
+      success: true,
+      companyId,
+      actorId: actor.userId,
+      actorRole: actor.role,
+      targetUserId: saved.id,
+      phoneAttempt: saved.phone,
+      meta,
+      metadata: {
+        fullName: saved.fullName,
+        role: saved.role,
+        phone: saved.phone,
+      },
+    });
+
     const { passwordHash: _, ...result } = saved;
     return result;
   }
 
-  async update(id: string, dto: UpdateUserDto) {
+  async update(
+    id: string,
+    dto: UpdateUserDto,
+    actor: AuthUser,
+    meta: ClientRequestMeta,
+  ) {
     const companyId = this.tenantService.requireCompanyId();
     const user = await this.userRepo.findOne({ where: { id, companyId } });
     if (!user) {
       throw new NotFoundException('Xodim topilmadi');
     }
 
+    const before = {
+      fullName: user.fullName,
+      phone: user.phone,
+      role: user.role,
+      isActive: user.isActive,
+    };
+
+    let passwordReset = false;
     if (dto.password) {
       user.passwordHash = await this.authService.hashPassword(dto.password);
+      passwordReset = true;
       delete dto.password;
     }
 
@@ -171,6 +213,48 @@ export class UsersService {
     if (monthlySalary != null) {
       await this.syncPlanBase(companyId, saved.id, saved.monthlySalary);
     }
+
+    const changes: Record<string, { from: unknown; to: unknown }> = {};
+    if (before.fullName !== saved.fullName) {
+      changes.fullName = { from: before.fullName, to: saved.fullName };
+    }
+    if (before.phone !== saved.phone) {
+      changes.phone = { from: before.phone, to: saved.phone };
+    }
+    if (before.role !== saved.role) {
+      changes.role = { from: before.role, to: saved.role };
+    }
+    if (before.isActive !== saved.isActive) {
+      changes.isActive = { from: before.isActive, to: saved.isActive };
+    }
+
+    if (passwordReset) {
+      await this.securityAudit.record({
+        event: SecurityAuditEvent.USER_PASSWORD_RESET,
+        success: true,
+        companyId,
+        actorId: actor.userId,
+        actorRole: actor.role,
+        targetUserId: saved.id,
+        phoneAttempt: saved.phone,
+        meta,
+      });
+    }
+
+    if (Object.keys(changes).length > 0) {
+      await this.securityAudit.record({
+        event: SecurityAuditEvent.USER_UPDATED,
+        success: true,
+        companyId,
+        actorId: actor.userId,
+        actorRole: actor.role,
+        targetUserId: saved.id,
+        phoneAttempt: saved.phone,
+        meta,
+        metadata: { changes },
+      });
+    }
+
     const { passwordHash: _, ...result } = saved;
     return result;
   }
@@ -196,7 +280,12 @@ export class UsersService {
     await this.planRepo.save(plan);
   }
 
-  async remove(id: string, currentUserId: string) {
+  async remove(
+    id: string,
+    currentUserId: string,
+    actor: AuthUser,
+    meta: ClientRequestMeta,
+  ) {
     if (id === currentUserId) {
       throw new BadRequestException("O'zingizni o'chirib bo'lmaydi");
     }
@@ -205,7 +294,26 @@ export class UsersService {
     if (!user) {
       throw new NotFoundException('Xodim topilmadi');
     }
+
+    const snapshot = {
+      fullName: user.fullName,
+      phone: user.phone,
+      role: user.role,
+    };
+
     await this.userRepo.remove(user);
+
+    await this.securityAudit.record({
+      event: SecurityAuditEvent.USER_DELETED,
+      success: true,
+      companyId,
+      actorId: actor.userId,
+      actorRole: actor.role,
+      phoneAttempt: snapshot.phone,
+      meta,
+      metadata: snapshot,
+    });
+
     return { success: true };
   }
 }

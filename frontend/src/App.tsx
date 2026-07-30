@@ -40,6 +40,11 @@ import { WaiversPage } from '@/pages/finance/WaiversPage';
 import { CashClosePage } from '@/pages/finance/CashClosePage';
 import { FinancialAuditPage } from '@/pages/finance/FinancialAuditPage';
 import { LedgerPage } from '@/pages/finance/LedgerPage';
+import { SecurityAuditPage } from '@/pages/security/SecurityAuditPage';
+import { UsersAuditPage } from '@/pages/audit/UsersAuditPage';
+import { OrdersAuditPage } from '@/pages/audit/OrdersAuditPage';
+import { SettingsAuditPage } from '@/pages/audit/SettingsAuditPage';
+import { CustomersAuditPage } from '@/pages/audit/CustomersAuditPage';
 import { ServicesPage } from '@/pages/ServicesPage';
 import { UsersPage } from '@/pages/UsersPage';
 import { CompaniesPage } from '@/pages/CompaniesPage';
@@ -211,8 +216,46 @@ function AppRoutes() {
         />
         <Route
           path="finance/audit"
+          element={<Navigate to="/audit/finance" replace />}
+        />
+        <Route
+          path="security/audit"
+          element={<Navigate to="/audit/security" replace />}
+        />
+        <Route
+          path="audit/security"
           element={
-            <GuardedPage path="/finance/audit" element={<FinancialAuditPage />} />
+            <GuardedPage path="/audit" element={<SecurityAuditPage />} />
+          }
+        />
+        <Route
+          path="audit/finance"
+          element={
+            <GuardedPage path="/audit" element={<FinancialAuditPage />} />
+          }
+        />
+        <Route
+          path="audit/users"
+          element={
+            <GuardedPage path="/audit" element={<UsersAuditPage />} />
+          }
+        />
+        <Route
+          path="audit/orders"
+          element={
+            <GuardedPage path="/audit" element={<OrdersAuditPage />} />
+          }
+        />
+        <Route
+          path="audit/settings"
+          element={
+            <GuardedPage path="/audit" element={<SettingsAuditPage />} />
+          }
+        />
+        <Route
+          path="audit/customers"
+          element={
+            <GuardedPage path="/audit" element={<CustomersAuditPage />} />
           }
         />
         <Route

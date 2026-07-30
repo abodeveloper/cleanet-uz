@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -65,7 +66,7 @@ export function RefundDialog({ open, onOpenChange, payment }: RefundDialogProps)
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
+        <DialogBody className="space-y-3">
           <div>
             <Label className="mb-1.5 block">
               {t('orderDetail.pricing.refundAmountLabel')}
@@ -92,7 +93,7 @@ export function RefundDialog({ open, onOpenChange, payment }: RefundDialogProps)
               rows={2}
             />
           </div>
-        </div>
+        </DialogBody>
 
         <DialogFooter>
           <Button

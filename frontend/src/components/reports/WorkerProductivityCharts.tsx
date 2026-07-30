@@ -268,6 +268,9 @@ export function WorkerProductivityCharts({
             ) : (
               <ChartEmpty label={t('reports.empty')} />
             )}
+            <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+              {t('myReports.completedOnlyPayHint')}
+            </p>
           </ChartCard>
         ) : (
           <RewashReasonsCard

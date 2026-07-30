@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import {
   ArrowLeft,
   Eye,
+  MapPin,
   Pencil,
   Phone,
   ShoppingBag,
@@ -18,6 +19,7 @@ import { queryKeys } from '@/api';
 import {
   updateCustomerSchema,
   useCustomer,
+  useCustomerLocationHistory,
   useUpdateCustomer,
   customerToFormValues,
   DEFAULT_CUSTOMER_FORM_VALUES,
@@ -36,6 +38,7 @@ import {
   SortableTableHead,
   TableIndexHead,
   TableIndexCell,
+  TelegramLinkCell,
   segmentTabsShell,
   segmentTabsList,
   segmentTabsTrigger,
@@ -44,7 +47,7 @@ import { useListFilters } from '@/hooks/useListFilters';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { Form } from '@/components/ui/form';
 import { Button } from '@/components/ui/button';
-import { StatusBadge } from '@/components/ui/badge';
+import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Separator } from '@/components/ui/separator';
@@ -92,6 +95,7 @@ export function CustomerDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { data: payments } = useCustomerPayments(id ?? '', canManageDebt && !!id);
   const { data: customer, isLoading, error } = useCustomer(id);
+  const { data: locationHistory = [] } = useCustomerLocationHistory(id);
   const updateCustomer = useUpdateCustomer(id ?? '');
   const orderFilters = useListFilters({ status: '' }, 300, {
     defaultSortBy: 'createdAt',
@@ -361,6 +365,22 @@ export function CustomerDetailPage() {
                     customer.address ?? t('common.empty.notProvided'),
                   ],
                   [t('customers.fields.source'), formatCustomerSource(customer, t)],
+                  [
+                    t('customers.fields.telegram'),
+                    customer.telegramChatId
+                      ? t('customers.telegram.linked')
+                      : t('customers.telegram.notLinked'),
+                  ],
+                  ...(customer.lastLocationSource
+                    ? ([
+                        [
+                          t('customers.fields.lastLocationSource'),
+                          t(
+                            `customers.locationSource.${customer.lastLocationSource}`,
+                          ),
+                        ],
+                      ] as [string, string][])
+                    : []),
                 ].map(([label, value]) => (
                   <div
                     key={String(label)}
@@ -369,6 +389,12 @@ export function CustomerDetailPage() {
                     <span className="text-muted-foreground">{label}</span>
                     {label === t('customers.fields.segment') ? (
                       <CustomerSegmentBadge segment={customer.segment} />
+                    ) : label === t('customers.fields.telegram') ? (
+                      <TelegramLinkCell
+                        linked={Boolean(customer.telegramChatId)}
+                        username={customer.telegramUsername}
+                        linkedPhone={customer.telegramLinkedPhone}
+                      />
                     ) : (
                       <span className="text-right font-medium">{value}</span>
                     )}
@@ -391,6 +417,62 @@ export function CustomerDetailPage() {
                     </Button>
                   </div>
                 ) : null}
+                <Separator />
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <MapPin className="size-4 text-primary" />
+                    <h3 className="text-sm font-semibold">
+                      {t('customers.locationHistory.title')}
+                    </h3>
+                  </div>
+                  {locationHistory.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      {t('customers.locationHistory.empty')}
+                    </p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {locationHistory.map((row) => (
+                        <li
+                          key={row.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/50 px-4 py-3 text-sm"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="font-medium">
+                                {row.actorName ??
+                                  t('customers.locationHistory.customerSelf')}
+                              </p>
+                              {row.actorRole ? (
+                                <Badge variant="secondary" className="font-normal">
+                                  {t(
+                                    `roles.${row.actorRole}` as 'roles.driver',
+                                  )}
+                                </Badge>
+                              ) : null}
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              {t(`customers.locationSource.${row.source}`)}
+                              {' · '}
+                              {formatDateTime(row.createdAt)}
+                            </p>
+                          </div>
+                          <Button variant="link" size="sm" className="h-auto px-0" asChild>
+                            <a
+                              href={buildMapLink(
+                                Number(row.locationLat),
+                                Number(row.locationLng),
+                              )}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {t('customers.location.openInMaps')}
+                            </a>
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
                 <Separator />
                 <div className="flex items-center justify-between gap-4 text-sm">
                   <span className="text-muted-foreground">

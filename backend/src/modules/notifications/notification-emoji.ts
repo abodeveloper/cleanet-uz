@@ -1,0 +1,80 @@
+/**
+ * In-app Lucide ikonkalariga mos Telegram emoji.
+ * Frontend: NotificationBell TYPE_ICON bilan sinxron tuting.
+ */
+const TYPE_EMOJI: Record<string, string> = {
+  // Yangi buyurtma
+  order_created: '📋',
+  order_claimed: '✅',
+  express_waiting: '⚡',
+  // Olib kelish
+  pickup_driver_assigned: '🚚',
+  pickup_reminder: '⏰',
+  // Yuvish
+  pickup_items_recorded: '💧',
+  order_items_added: '📦',
+  item_rewash: '🔄',
+  washer_join_requested: '👤',
+  washer_joined: '👥',
+  // Qadoqlash
+  item_washed: '📦',
+  packager_join_requested: '👤',
+  packager_joined: '👥',
+  order_packaged: '✅',
+  // Yetkazish
+  delivery_driver_assigned: '🚚',
+  delivery_rescheduled: '📅',
+  delivery_reminder: '⏰',
+  delivery_completed: '✅',
+  returned_from_delivery: '↩️',
+  // To'lovlar
+  payment_received: '💰',
+  payment_collected_by_driver: '🤝',
+  payment_handover_confirmed: '✔️',
+  debt_repaid: '🪙',
+  amount_waived: '٪',
+  order_closed: '✅',
+  // Ombor
+  storage_requested: '📭',
+  storage_confirmed: '🏭',
+  storage_retrieval_prior: '📅',
+  storage_retrieval_today: '📅',
+  // Qayta qo'ng'iroq / sifat
+  followup_reminder: '📞',
+  quality_call_reminder: '✨',
+  quality_complaint: '⚠️',
+  // Qarz
+  debt_reminder: '📅',
+  // Xavfsizlik
+  security_new_device: '🔐',
+  security_login_bruteforce: '🚨',
+};
+
+const TOPIC_EMOJI: Record<string, string> = {
+  customer_debt: '💳',
+  customer_ready: '🧺',
+  customer_pickup: '🚚',
+  customer_delivery: '🚚',
+  customer_status: '📦',
+};
+
+const CATEGORY_EMOJI: Record<string, string> = {
+  order: '📦',
+  task: '🚚',
+  payment: '💰',
+  warehouse: '🏭',
+  system: '🔔',
+};
+
+/** Bildirishnoma turi / mavzu / kategoriya bo‘yicha emoji. */
+export function notificationEmoji(params: {
+  type?: string | null;
+  topic?: string | null;
+  category?: string | null;
+}): string {
+  const { type, topic, category } = params;
+  if (type && TYPE_EMOJI[type]) return TYPE_EMOJI[type];
+  if (topic && TOPIC_EMOJI[topic]) return TOPIC_EMOJI[topic];
+  if (category && CATEGORY_EMOJI[category]) return CATEGORY_EMOJI[category];
+  return '🔔';
+}

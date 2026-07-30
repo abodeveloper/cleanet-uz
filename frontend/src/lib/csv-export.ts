@@ -48,13 +48,13 @@ export function downloadExcelTable(opts: {
   const head = headers
     .map(
       (h) =>
-        `<th style="background:#0f766e;color:#fff;padding:8px 10px;text-align:left;border:1px solid #0d9488;">${escapeHtml(h)}</th>`,
+        `<th style="background:#002a30;color:#fff;padding:8px 10px;text-align:left;border:1px solid #14d34b;">${escapeHtml(h)}</th>`,
     )
     .join('');
 
   const body = rows
     .map((row, i) => {
-      const bg = i % 2 === 0 ? '#ffffff' : '#f0fdfa';
+      const bg = i % 2 === 0 ? '#ffffff' : '#f0fdf4';
       const cells = headers
         .map((h) => {
           const raw = row[h];
@@ -62,7 +62,7 @@ export function downloadExcelTable(opts: {
           const isNumber =
             typeof raw === 'number' ||
             (typeof raw === 'string' && /^-?\d+(\.\d+)?$/.test(raw.trim()));
-          return `<td style="padding:7px 10px;border:1px solid #ccfbf1;${isNumber ? 'text-align:right;font-variant-numeric:tabular-nums;' : ''}">${escapeHtml(display)}</td>`;
+          return `<td style="padding:7px 10px;border:1px solid #dcfce7;${isNumber ? 'text-align:right;font-variant-numeric:tabular-nums;' : ''}">${escapeHtml(display)}</td>`;
         })
         .join('');
       return `<tr style="background:${bg};">${cells}</tr>`;
@@ -76,8 +76,8 @@ export function downloadExcelTable(opts: {
 <!-- Excel UTF-8 -->
 <style>
   body { font-family: Arial, sans-serif; }
-  h1 { font-size: 16px; margin: 0 0 4px; color: #134e4a; }
-  p { font-size: 12px; margin: 0 0 12px; color: #54716c; }
+  h1 { font-size: 16px; margin: 0 0 4px; color: #002a30; }
+  p { font-size: 12px; margin: 0 0 12px; color: #4a6569; }
   table { border-collapse: collapse; }
 </style>
 </head>

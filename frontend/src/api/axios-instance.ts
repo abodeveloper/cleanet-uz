@@ -10,9 +10,11 @@ export const api = axios.create({
 
 api.interceptors.request.use((config) => {
   const requestUrl = String(config.url ?? '');
-  const isLoginRequest = requestUrl.includes('/auth/login');
+  const isPublicAuth =
+    requestUrl.includes('/auth/login') ||
+    requestUrl.includes('/auth/password-reset');
   const token = useAuthStore.getState().token;
-  if (token && !isLoginRequest) {
+  if (token && !isPublicAuth) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
@@ -31,10 +33,12 @@ api.interceptors.response.use(
 
     const status = error.response.status as number;
     const requestUrl = String(error.config?.url ?? '');
-    const isLoginRequest = requestUrl.includes('/auth/login');
+    const isPublicAuth =
+      requestUrl.includes('/auth/login') ||
+      requestUrl.includes('/auth/password-reset');
     const hasSession = Boolean(useAuthStore.getState().token);
 
-    if (hasSession && !isLoginRequest && status === 401) {
+    if (hasSession && !isPublicAuth && status === 401) {
       useAuthStore.getState().logout();
       if (!window.location.pathname.startsWith('/login')) {
         window.location.href = '/login';

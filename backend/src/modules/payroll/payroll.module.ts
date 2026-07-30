@@ -17,6 +17,7 @@ import { PayrollController } from './payroll.controller';
 import { LedgerModule } from '../ledger/ledger.module';
 import { PeriodLockModule } from '../../common/services/period-lock.module';
 import { FinancialAuditModule } from '../../common/services/financial-audit.module';
+import { DomainAuditModule } from '../../common/services/domain-audit.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { FinancialAuditModule } from '../../common/services/financial-audit.modu
     LedgerModule,
     PeriodLockModule,
     FinancialAuditModule,
+    DomainAuditModule,
   ],
   controllers: [PayrollController],
   providers: [PayrollService],

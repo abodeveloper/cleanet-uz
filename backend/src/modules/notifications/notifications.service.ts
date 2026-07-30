@@ -1,12 +1,20 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThan, Repository } from 'typeorm';
+import { In, LessThan, Repository } from 'typeorm';
+import { NotificationChannel } from '../../common/enums';
+import { Company } from '../../entities/company.entity';
 import { Notification } from '../../entities/notification.entity';
+import { User } from '../../entities/user.entity';
 import { NotificationStreamService } from './notification-stream.service';
 import { NotificationDispatcher } from './channels/notification-dispatcher.service';
 import { NotificationSettingsService } from './notification-settings.service';
-import { NotificationTopicKey } from './notification-topics';
+import {
+  NotificationTopicKey,
+  topicForType,
+} from './notification-topics';
 import { RoutedNotification, RoutedOutbound } from './notification.types';
+import { COPY } from '../telegram-bot/telegram-copy';
+import { notificationEmoji } from './notification-emoji';
 
 interface ListParams {
   limit: number;
@@ -19,6 +27,10 @@ export class NotificationsService {
   constructor(
     @InjectRepository(Notification)
     private readonly repo: Repository<Notification>,
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
+    @InjectRepository(Company)
+    private readonly companyRepo: Repository<Company>,
     private readonly stream: NotificationStreamService,
     private readonly dispatcher: NotificationDispatcher,
     private readonly settings: NotificationSettingsService,
@@ -104,6 +116,7 @@ export class NotificationsService {
       if (!(await this.settings.isTypeEnabled(companyId, routed.type)))
         continue;
       await this.createInApp(companyId, routed, actorId);
+      await this.maybeSendStaffTelegram(companyId, routed, actorId);
     }
     for (const message of outbound) {
       const enabled = await this.settings.isEnabled(
@@ -114,6 +127,56 @@ export class NotificationsService {
       if (!enabled) continue;
       await this.dispatcher.dispatch({ ...message, companyId });
     }
+  }
+
+  /** Xodimda telegram_chat_id va mavzu TELEGRAM yoqilgan bo'lsa — yuboradi. */
+  private async maybeSendStaffTelegram(
+    companyId: string,
+    routed: RoutedNotification,
+    actorId?: string | null,
+  ): Promise<void> {
+    if (actorId && routed.recipientId === actorId) return;
+    const topic = topicForType(routed.type);
+    if (!topic) return;
+    const enabled = await this.settings.isEnabled(
+      companyId,
+      topic,
+      NotificationChannel.TELEGRAM,
+    );
+    if (!enabled) return;
+
+    const user = await this.userRepo.findOne({
+      where: { id: routed.recipientId },
+      select: ['id', 'telegramChatId'],
+    });
+    if (!user?.telegramChatId) return;
+
+    const company = await this.companyRepo.findOne({
+      where: { id: companyId },
+      select: ['id', 'name'],
+    });
+    const body = COPY.notify(
+      company?.name ?? null,
+      routed.title,
+      routed.body,
+      notificationEmoji({
+        type: routed.type,
+        category: routed.category,
+        topic,
+      }),
+    );
+
+    await this.dispatcher.dispatch({
+      channel: NotificationChannel.TELEGRAM,
+      to: user.telegramChatId,
+      text: body,
+      companyId,
+      meta: {
+        recipientId: routed.recipientId,
+        type: routed.type,
+        topic,
+      },
+    });
   }
 
   private async createInApp(

@@ -1841,9 +1841,10 @@ export class OrdersService implements OnModuleInit {
     if (order.status === OrderLifecycleStatus.CANCELLED) {
       throw new BadRequestException('Buyurtma allaqachon bekor qilingan');
     }
-    const reason = dto.reason?.trim();
-    if (!reason) {
-      throw new BadRequestException('Bekor qilish sababi majburiy');
+
+    const note = dto.reason?.trim() ?? '';
+    if (!note) {
+      throw new BadRequestException('Bekor qilish izohi majburiy');
     }
 
     // Yig'ilgan pul (avans va h.k.) bo'lsa — bekor qilishdan oldin qaytarilishi
@@ -1854,8 +1855,11 @@ export class OrdersService implements OnModuleInit {
       );
     }
 
+    const fromStatus = order.status;
+    order.cancelReasonCategory = dto.category;
+    order.cancelReason = note || null;
+    order.cancelledFromStatus = fromStatus;
     order.status = OrderLifecycleStatus.CANCELLED;
-    order.cancelReason = reason;
     order.cancelledAt = new Date();
     order.cancelledById = user.userId;
 
@@ -1873,7 +1877,11 @@ export class OrdersService implements OnModuleInit {
       activityType: OrderActivityType.ORDER_CANCELLED,
       performedById: user.userId,
       performedByRole: user.role,
-      metadata: { reason },
+      metadata: {
+        category: dto.category,
+        reason: note || null,
+        fromStatus,
+      },
     });
 
     return this.findOne(order.id);
@@ -2026,6 +2034,14 @@ export class OrdersService implements OnModuleInit {
       return persistedOrder;
     });
 
+    // Yetkazish haydovchisi yaratishda oldindan saqlanishi mumkin (keyinroq
+    // rejalashtirish uchun), lekin DELIVERY_DRIVER_ASSIGNED yuborilmaydi —
+    // buyurtma hali tayyor emas; bildirishnoma operator yetkazishni
+    // rejalashtirganda (assignDeliveryDriver) chiqadi.
+    const deliveryDriver = savedOrder.deliveryDriverId
+      ? await this.findUserSummary(savedOrder.deliveryDriverId)
+      : null;
+
     await this.activityLogService.log({
       orderId: savedOrder.id,
       activityType: OrderActivityType.ORDER_CREATED,
@@ -2035,6 +2051,8 @@ export class OrdersService implements OnModuleInit {
         itemCount: (dto.items ?? []).length,
         orderNumber: savedOrder.orderNumber,
         priority: savedOrder.priority,
+        deliveryDriverId: savedOrder.deliveryDriverId,
+        deliveryDriverName: deliveryDriver?.fullName ?? null,
       },
     });
 
@@ -2048,22 +2066,6 @@ export class OrdersService implements OnModuleInit {
         metadata: {
           driverId: savedOrder.driverId,
           driverName: driver?.fullName ?? null,
-        },
-      });
-    }
-
-    if (savedOrder.deliveryDriverId) {
-      const deliveryDriver = await this.findUserSummary(
-        savedOrder.deliveryDriverId,
-      );
-      await this.activityLogService.log({
-        orderId: savedOrder.id,
-        activityType: OrderActivityType.DELIVERY_DRIVER_ASSIGNED,
-        performedById: user.userId,
-        performedByRole: user.role,
-        metadata: {
-          driverId: savedOrder.deliveryDriverId,
-          driverName: deliveryDriver?.fullName ?? null,
         },
       });
     }
@@ -2182,11 +2184,17 @@ export class OrdersService implements OnModuleInit {
       );
     }
 
+    const previousStatus = order.status;
     const previousDriverId = order.deliveryDriverId;
     const previousDriver = previousDriverId
       ? await this.findUserSummary(previousDriverId)
       : null;
     const previousScheduledAt = order.deliveryScheduledAt;
+    // Birinchi marta yetkazishga chiqarilayotganmi (yaratishdagi oldindan
+    // tanlov emas — operator rejalashtirishi). Shu paytda haydovchiga xabar ketadi.
+    // (OUT_FOR_DELIVERY/COMPLETED yuqorida rad etilgan — TS tip toraytiradi.)
+    const isInitialSchedule =
+      previousStatus !== OrderLifecycleStatus.READY_FOR_DELIVERY;
 
     // PATCH semantikasi: faqat yuborilgan maydonlar o'zgaradi. deliveryDriverId
     // yuborilmasa (undefined) — mavjud haydovchi saqlanadi (vaqtni tahrirlaganда yo'qolib ketmaydi).
@@ -2250,8 +2258,12 @@ export class OrdersService implements OnModuleInit {
       });
     }
 
-    const driver = dto.deliveryDriverId
-      ? await this.findUserSummary(dto.deliveryDriverId)
+    const resolvedDriverId =
+      dto.deliveryDriverId !== undefined
+        ? dto.deliveryDriverId
+        : order.deliveryDriverId;
+    const driver = resolvedDriverId
+      ? await this.findUserSummary(resolvedDriverId)
       : null;
     await this.activityLogService.log({
       orderId: order.id,
@@ -2259,15 +2271,25 @@ export class OrdersService implements OnModuleInit {
       performedById: user?.userId ?? null,
       performedByRole: user?.role ?? null,
       metadata: {
-        driverId: dto.deliveryDriverId ?? null,
+        driverId: resolvedDriverId ?? null,
         driverName: driver?.fullName ?? null,
         previousDriverId,
         previousDriverName: previousDriver?.fullName ?? null,
         previousScheduledAt: previousScheduledAt
           ? previousScheduledAt.toISOString()
           : null,
-        deliveryScheduledAt: dto.deliveryScheduledAt ?? null,
-        deliveryNotes: dto.deliveryNotes ?? null,
+        previousStatus,
+        isInitialSchedule,
+        deliveryScheduledAt:
+          dto.deliveryScheduledAt !== undefined
+            ? dto.deliveryScheduledAt
+            : order.deliveryScheduledAt
+              ? order.deliveryScheduledAt.toISOString()
+              : null,
+        deliveryNotes:
+          dto.deliveryNotes !== undefined
+            ? dto.deliveryNotes
+            : order.deliveryNotes,
       },
     });
 
