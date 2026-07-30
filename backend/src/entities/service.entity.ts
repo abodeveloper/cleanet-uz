@@ -38,6 +38,18 @@ export class Service extends BaseTenantEntity {
   })
   packagerRate: string;
 
+  /**
+   * Joyida yuvuvchiga to'lanadi. 0 — washer_rate ga fallback.
+   */
+  @Column({
+    name: 'on_site_washer_rate',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  onSiteWasherRate: string;
+
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
 

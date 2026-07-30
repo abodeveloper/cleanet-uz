@@ -64,6 +64,8 @@ function validateDiscountFields(
 export const createOrderSchema = z
   .object({
     customerId: requiredString('Mijoz tanlanishi shart'),
+    fulfillmentMode: z.enum(['workshop', 'on_site']),
+    onSiteWasherId: z.string(),
     pickupMode: z.enum(['driver', 'customer']),
     deliveryMode: z.enum(['driver', 'customer']),
     driverId: z.string(),

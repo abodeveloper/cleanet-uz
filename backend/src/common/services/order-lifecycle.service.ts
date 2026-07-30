@@ -62,6 +62,11 @@ export class OrderLifecycleService {
         OrderLifecycleStatus.WASHING,
         OrderLifecycleStatus.QUEUED,
       ],
+      on_site_washer: [
+        OrderLifecycleStatus.IN_TRANSIT,
+        OrderLifecycleStatus.WASHING,
+        OrderLifecycleStatus.COMPLETED,
+      ],
       company_admin: ORDER_STATUS_FLOW,
       super_admin: ORDER_STATUS_FLOW,
     };

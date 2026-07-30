@@ -232,6 +232,13 @@ function DriverHandoverCard({ payments }: { payments: PendingHandoverPayment[] }
 
   const driverId = payments[0]?.collectedBy?.id ?? '';
   const driverName = payments[0]?.collectedBy?.fullName ?? '—';
+  const collectorRole = payments[0]?.collectedBy?.role;
+  const roleLabel =
+    collectorRole === 'on_site_washer'
+      ? t('cashHandover.collectorRole.on_site_washer')
+      : collectorRole === 'driver'
+        ? t('cashHandover.collectorRole.driver')
+        : null;
   const total = payments.reduce((sum, p) => sum + Number(p.amount), 0);
   const cashTotal = payments
     .filter((p) => p.paymentMethod === 'cash')
@@ -264,6 +271,11 @@ function DriverHandoverCard({ payments }: { payments: PendingHandoverPayment[] }
               </div>
               <div className="min-w-0">
                 <CardTitle className="truncate text-base sm:text-lg">{driverName}</CardTitle>
+                {roleLabel ? (
+                  <Badge variant="muted" className="mt-1 font-normal">
+                    {roleLabel}
+                  </Badge>
+                ) : null}
                 <p className="mt-0.5 text-sm text-muted-foreground">
                   {t('cashHandover.driverMeta', {
                     orders: String(orderGroups.length),

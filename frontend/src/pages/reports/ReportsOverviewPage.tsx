@@ -37,6 +37,11 @@ import { formatMoney } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import { CsvExportButton } from "@/components/common/CsvExportButton";
+import {
+  FulfillmentModeFilterSelect,
+  type FulfillmentModeFilter,
+} from "@/components/reports/FulfillmentModeFilterSelect";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export function ReportsOverviewPage() {
   const { t } = useTranslation();
@@ -46,7 +51,12 @@ export function ReportsOverviewPage() {
     dateFrom: "",
     dateTo: "",
   });
-  const { data, isLoading } = useOverviewReport(range);
+  const [fulfillmentMode, setFulfillmentMode] =
+    useState<FulfillmentModeFilter>("");
+  const { data, isLoading } = useOverviewReport({
+    ...range,
+    fulfillmentMode,
+  });
 
   const k = data?.kpi;
   const revTrend =
@@ -70,6 +80,10 @@ export function ReportsOverviewPage() {
         icon={LineChart}
         action={
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-stretch">
+            <FulfillmentModeFilterSelect
+              value={fulfillmentMode}
+              onChange={setFulfillmentMode}
+            />
             <DateRangeFilter
               value={range}
               onChange={setRange}
@@ -103,6 +117,54 @@ export function ReportsOverviewPage() {
         <LoadingState />
       ) : (
         <div className="space-y-6">
+          {data.byFulfillmentMode ? (
+            <div className="space-y-3">
+              <SectionHeading>
+                {t("reports.fulfillmentFilter.splitTitle")}
+              </SectionHeading>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    ["workshop", data.byFulfillmentMode.workshop],
+                    ["on_site", data.byFulfillmentMode.on_site],
+                  ] as const
+                ).map(([key, row]) => (
+                  <Card key={key}>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-base">
+                        {t(`fulfillmentMode.${key}`)}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="grid grid-cols-3 gap-2 text-sm">
+                      <div>
+                        <p className="text-muted-foreground">
+                          {t("reports.fulfillmentFilter.created")}
+                        </p>
+                        <p className="font-semibold tabular-nums">{row.created}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">
+                          {t("reports.fulfillmentFilter.completed")}
+                        </p>
+                        <p className="font-semibold tabular-nums">
+                          {row.completed}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">
+                          {t("reports.fulfillmentFilter.revenue")}
+                        </p>
+                        <p className="font-semibold tabular-nums">
+                          {formatMoney(row.completedRevenue)}
+                        </p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           {/* Moliya */}
           <div className="space-y-3">
             <SectionHeading>{t("reports.sections.finance")}</SectionHeading>

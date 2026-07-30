@@ -2,6 +2,9 @@ export interface Order {
   id: string;
   orderNumber: number;
   status: string;
+  fulfillmentMode: 'workshop' | 'on_site';
+  onSiteWasherId?: string | null;
+  onSiteWasher?: { id: string; fullName: string; phone?: string | null } | null;
   priority?: string;
   intakeReason?: 'pickup' | 'rework' | 'not_accepted' | null;
   intakeDisposition?: 'storage' | 'rewash' | 'reschedule' | null;
@@ -74,6 +77,7 @@ export interface DriverTaskItem {
   area?: string | null;
   width?: string | null;
   length?: string | null;
+  unitPrice?: string | null;
   rackNumber?: string | null;
   defectPhotos?: string[] | null;
   defectNote?: string | null;
@@ -87,6 +91,7 @@ export interface DriverTask {
   phase: 'pickup' | 'delivery' | 'pickup-done';
   notes: string | null;
   driverNote?: string | null;
+  onSiteNote?: string | null;
   driverId: string | null;
   deliveryDriverId: string | null;
   isAssignedToMe: boolean;
@@ -94,6 +99,7 @@ export interface DriverTask {
   createdAt?: string;
   updatedAt?: string;
   pickupScheduledAt?: string | null;
+  onSiteScheduledAt?: string | null;
   deliveryScheduledAt?: string | null;
   deliveryNotes?: string | null;
   totalAmount?: string;
@@ -135,6 +141,31 @@ export interface DriverTask {
     locationLng?: string | null;
   } | null;
   items: DriverTaskItem[];
+}
+
+export interface OnSiteTaskItem extends DriverTaskItem {
+  service?: {
+    id: string;
+    name: string;
+    unitType: string;
+    pricePerUnit: string;
+  } | null;
+}
+
+export interface OnSiteTask extends Omit<DriverTask, 'phase' | 'items'> {
+  phase: 'on_site';
+  fulfillmentMode: 'on_site';
+  onSiteWasherId: string | null;
+  operatorName?: string | null;
+  washers?: WasherShare[];
+  pendingWashers?: WasherShare[];
+  leadWasherId?: string | null;
+  isMyWash?: boolean;
+  isMyPending?: boolean;
+  isLead?: boolean;
+  isAssignedToMe?: boolean;
+  items: OnSiteTaskItem[];
+  payments?: OrderPayment[];
 }
 
 export interface QueueItem {
@@ -414,6 +445,14 @@ export interface TasksSummary {
   /** Haydovchi kassaga topshirishi kerak bo'lgan naqd jami. */
   pendingCashAmount?: string;
   driverStages?: DriverTaskStagesSummary;
+  onSiteTasks?: number;
+  onSiteStages?: {
+    pool: number;
+    assigned: number;
+    en_route: number;
+    working: number;
+    done: number;
+  };
 }
 
 export interface OrderActivityLog {
@@ -445,6 +484,9 @@ export interface OrderDetail {
   id: string;
   orderNumber: number;
   status: string;
+  fulfillmentMode?: 'workshop' | 'on_site';
+  onSiteWasherId?: string | null;
+  onSiteWasher?: { id: string; fullName: string; phone?: string | null } | null;
   priority: string;
   intakeReason?: 'pickup' | 'rework' | 'not_accepted' | null;
   intakeDisposition?: 'storage' | 'rewash' | 'reschedule' | null;
@@ -463,9 +505,11 @@ export interface OrderDetail {
   servicePriceOverrides?: { serviceId: string; unitPrice: string; serviceName?: string | null }[] | null;
   notes: string | null;
   driverNote?: string | null;
+  onSiteNote?: string | null;
   pickupMode?: 'driver' | 'customer';
   deliveryMode?: 'driver' | 'customer';
   pickupScheduledAt: string | null;
+  onSiteScheduledAt?: string | null;
   deliveryScheduledAt: string | null;
   deliveryNotes: string | null;
   createdAt: string;
@@ -499,6 +543,7 @@ export interface OrderFormOption {
   id: string;
   fullName: string;
   phoneNumber?: string;
+  phone?: string;
 }
 
 export interface OrderFormData {
@@ -507,6 +552,7 @@ export interface OrderFormData {
   drivers: OrderFormOption[];
   washers: OrderFormOption[];
   packagers: OrderFormOption[];
+  onSiteWashers: OrderFormOption[];
 }
 
 export interface PickupLinePayload {
@@ -514,6 +560,7 @@ export interface PickupLinePayload {
   quantity: number;
   width?: number;
   length?: number;
+  unitPrice?: number;
 }
 
 export interface AssignDeliveryPayload {

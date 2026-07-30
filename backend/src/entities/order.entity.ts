@@ -12,6 +12,7 @@ import {
   OrderDiscountType,
   OrderIntakeReason,
   OrderLogisticsMode,
+  OrderFulfillmentMode,
 } from '../common/enums';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { Customer } from './customer.entity';
@@ -63,6 +64,38 @@ export class Order extends BaseTenantEntity {
   })
   @JoinColumn({ name: 'delivery_driver_id' })
   deliveryDriver: User | null;
+
+  /** Sex yoki joyida yuvish. */
+  @Column({
+    name: 'fulfillment_mode',
+    type: 'enum',
+    enum: OrderFulfillmentMode,
+    default: OrderFulfillmentMode.WORKSHOP,
+  })
+  fulfillmentMode: OrderFulfillmentMode;
+
+  /** Joyida yuvuvchi (faqat fulfillment_mode = on_site). */
+  @Column({ name: 'on_site_washer_id', type: 'uuid', nullable: true })
+  onSiteWasherId: string | null;
+
+  @ManyToOne(() => User, (user) => user.onSiteOrders, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'on_site_washer_id' })
+  onSiteWasher: User | null;
+
+  /** Joyida tashrif rejalashtirilgan vaqt. */
+  @Column({
+    name: 'on_site_scheduled_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  onSiteScheduledAt: Date | null;
+
+  /** Joyida yuvuvchi uchun izoh (manzil, qavat va h.k.). */
+  @Column({ name: 'on_site_note', type: 'text', nullable: true })
+  onSiteNote: string | null;
 
   @Column({
     type: 'enum',

@@ -6,7 +6,7 @@ Ushbu loyiha gilam va parda yuvish korxonalarini to'liq avtomatlashtirish uchun 
 ## 2. Texnologik Stek (Tech Stack)
 - **Backend:** NestJS, TypeScript, TypeORM, PostgreSQL.
 - **Frontend (Web):** React, Vite, TypeScript, Tailwind CSS, Shadcn UI, Zustand.
-- **Mobile (App):** Hozircha ishlatilmaydi — barcha rollar (operator, haydovchi, yuvuvchi, qadoqlovchi) web interfeys orqali ishlaydi.
+- **Mobile (App):** Hozircha ishlatilmaydi — barcha rollar (operator, haydovchi, sex yuvuvchi, joyida yuvuvchi, qadoqlovchi) web interfeys orqali ishlaydi.
 - **Qo'shimcha vositalar:** JWT (Auth), Swagger (API Docs), Bcrypt (Parollar), Docker (DB uchun).
 
 ## 3. Asosiy Arxitektura va Xavfsizlik Qoidalari (Core Rules)
@@ -21,11 +21,13 @@ Ushbu loyiha gilam va parda yuvish korxonalarini to'liq avtomatlashtirish uchun 
 3. `OPERATOR`: Buyurtma qabul qiladi, yetkazish vaqtini belgilaydi, haydovchilarni tayinlaydi, to'lov va yopish.
 4. `DRIVER`: Olib ketish va yetkazib berish vazifalarini bajaradi, mijozda xizmat miqdorini kiritadi.
 5. `WASHER`: Sexda o'lcham oladi, yuvish jarayonini boshqaradi.
-6. `PACKAGER`: Qadoqlash yoki qayta yuvishga yuborish.
+6. `ON_SITE_WASHER`: Joyida (mijoz manzilida) yuvish — sex oqimidan alohida.
+7. `PACKAGER`: Qadoqlash yoki qayta yuvishga yuborish.
 
 ## 5. Asosiy Jadvallar
-- **Order:** `driver_id` (olib ketish), `delivery_driver_id` (yetkazish), `priority` (normal/express), `delivery_scheduled_at`, `delivery_notes`, `status`, moliyaviy maydonlar.
+- **Order:** `fulfillment_mode` (`workshop` | `on_site`), `driver_id` (olib ketish), `delivery_driver_id` (yetkazish), `on_site_washer_id` (joyida), `on_site_scheduled_at`, `on_site_note`, `priority` (normal/express), `delivery_scheduled_at`, `delivery_notes`, `status`, moliyaviy maydonlar.
 - **OrderItem:** `short_id`, `item_status`, `worker_id`, `packager_id`, `rack_number`, `evidence_url`.
+- **Service:** `washer_rate`, `packager_rate`, `on_site_washer_rate` (joyida ish haqi; 0 bo‘lsa `washer_rate` fallback).
 
 ## 6. To'liq Ish Oqimi (Lifecycle v3)
 
@@ -64,6 +66,17 @@ Ushbu loyiha gilam va parda yuvish korxonalarini to'liq avtomatlashtirish uchun 
 ### Bosqich 7 — Operator: buyurtmani yopish
 - Buyurtma `out_for_delivery` va barcha buyumlar `completed` bo'lganda to'lov qabul qilinadi va buyurtma yopiladi.
 
+### Parallel oqim — Joyida yuvish (`fulfillment_mode=on_site`)
+Sex / haydovchi / qadoqlash zanjiriga **aralashmaydi** (driver tasks, work queue, ops board, operator-ready faqat `workshop`).
+
+1. Operator `/orders/new` da **Joyida** tanlaydi (`PENDING`). Ixtiyoriy: `on_site_washer_id`, `on_site_scheduled_at` (vaqt), `on_site_note` (izoh). Sex maydonlari (haydovchi/yetkazish) yashirinadi.
+2. Joyida yuvuvchi `/tasks` da: ochiq navbat → `claim` → yo‘lda (`confirm-en-route` → `IN_TRANSIT`) → ishni boshlash (xizmat/o‘lcham + ixtiyoriy yordamchilar/ulush → `WASHING`) → tugatish (`COMPLETED`, ixtiyoriy to‘lov).
+3. Bir nechta yuvuvchi (sexdagi kabi): lead + `join` so‘rovi → tasdiq → foiz ulushi (`order_item_washers`, work log `on_site_washer`).
+4. Operator buyurtmada yuvuvchini tayinlaydi/o‘zgartiradi: `PATCH /orders/:id/on-site-washer`.
+5. Naqd: haydovchi kabi `PENDING` handover → `/my-cash`. Ish haqi: `on_site_washer_rate` + work logs.
+
+**API:** `GET /orders/my-tasks?phase=on_site&stage=...`, `POST .../on-site/claim|confirm-en-route|start-work|join|complete`, `PATCH/DELETE/PUT .../on-site/washers`.
+
 ## 7. Inline UI modeli (v3)
 Barcha jarayon amallari **`/tasks`** sahifasida rol bo'yicha ko'rinadi. Alohida `/workflow` skaner sahifasi **yo'q** (`/workflow` → `/tasks` ga yo'naltiriladi).
 
@@ -72,16 +85,20 @@ Barcha jarayon amallari **`/tasks`** sahifasida rol bo'yicha ko'rinadi. Alohida 
 | Driver | Olib ketish / Yetkazib berish | claim, yo'lda, qabul qilish, yetkazish |
 | Washer | Navbat | o'lchash, yuvish boshlash/tugatish |
 | Packager | Navbat | qadoqlash, qayta yuvish |
+| On-site washer | Joyida (ochiq / mening) | claim, yo'lda, ishni boshlash, tugatish (+ Telegram: navbat / claim / yo'lda / tugatish yoki deep-link `/tasks`) |
 | Operator | Tayyor buyurtmalar | yetkazish vaqti, haydovchi tayinlash |
 
 **APIlar:**
 - `GET /orders/my-tasks?phase=pickup|delivery` — haydovchi vazifalari
+- `GET /orders/my-tasks?phase=on_site` — joyida yuvuvchi vazifalari (`stage=pool|assigned|en_route|working|done`)
 - `POST /orders/:id/claim`, `confirm-en-route`, `pickup-items`, `start-delivery`, `complete-delivery`
+- `POST /orders/:id/on-site/claim|confirm-en-route|start-work|join|complete`, `PATCH /orders/:id/on-site-washer`
+- `PATCH/DELETE/PUT /orders/:id/on-site/washers` — joyida jamoa (tasdiq / olib tashlash / ulush)
 - `GET /orders/items/queue` — yuvuvchi (`queued`) yoki qadoqlovchi (`washed`)
 - `PATCH /orders/items/:itemId/measure-and-wash`, `complete-wash`, `package`
 - `POST /orders/items/:itemId/rewash`
 - `GET /orders/operator-ready` — qadoqlangan buyurtmalar
-- `GET /orders/tasks/summary` — `pickupTasks`, `deliveryTasks`, `queueItems`
+- `GET /orders/tasks/summary` — `pickupTasks`, `deliveryTasks`, `queueItems`, `onSiteTasks`
 
 ## 8. Statuslar
 ```
@@ -94,11 +111,13 @@ PENDING → IN_TRANSIT → QUEUED → WASHING → WASHED → PACKAGED → READY_
 | Washer | `queued→washing` (o'lcham bilan), `washing→washed` |
 | Packager | `washed→packaged`, qayta yuvish (`→washing`) |
 | Driver (delivery) | `ready_for_delivery→out_for_delivery`, `out_for_delivery→completed` |
+| On-site washer | `pending→in_transit→washing→completed` (sex statuslarini o‘tkazib yuboradi) |
 | Operator | buyurtma yaratish, yetkazish rejalashtirish, to'lov va yopish |
 
 ## 9. Edge Cases
 - **Tezkor buyurtma:** `priority=express` — haydovchi navbatida yuqoriroq ko'rinadi.
 - **Haydovchi biriktirilmasa:** barcha haydovchilar ko'radi, birinchi `claim` qilgan oladi.
+- **Joyida yuvuvchi biriktirilmasa:** ochiq navbat — birinchi `claim` oladi.
 - **Qayta yuvish:** `washed` dan `washing` ga qaytarish.
 - **Split order:** Qisman yetkazib berish — tayyor buyumlar sub-buyurtmaga ajratiladi.
 - **Qarz:** Qisman to'lov `Customer.debt_balance` ga yoziladi.
@@ -107,7 +126,13 @@ PENDING → IN_TRANSIT → QUEUED → WASHING → WASHED → PACKAGED → READY_
 ## 10. Web Sahifalar
 | Sahifa | Rollar | Vazifa |
 |--------|--------|--------|
-| `/orders/new` | Operator, Admin | Buyurtma (mijoz, prioritet, ixtiyoriy haydovchi) |
+| `/orders/new` | Operator, Admin | Buyurtma: Sex yoki Joyida; joyida — `on_site_washer_id` / `on_site_scheduled_at` / `on_site_note` |
 | `/orders/:id` | Operator, Admin | Yetkazish, to'lov, split, tarix |
 | `/warehouse` | Operator, Admin, Qadoqlovchi | Ombor: skladga joylashtirish, chiqarish, ma'lumot yangilash |
 | `/tasks` | Barcha ishlab chiqarish rollari | Inline jarayon amallari |
+| `/reports` | Admin, Operator | Operatsion hisobotlar — filtrlarda `fulfillmentMode` (Sex / Joyida) ajratiladi |
+
+## 11. Telegram bot (xodim)
+Platforma botida xodim bog‘langach rol bo‘yicha menyu ochiladi.
+- **Joyida yuvuvchi:** «Ochiq navbat» / «Mening vazifalarim»; amallar: claim, yo‘lda, tugatish; ishni boshlash (o‘lcham) — web `/tasks` deep-link (`FRONTEND_URL/tasks`).
+- **Lokatsiya:** operator, admin, haydovchi, joyida yuvuvchi.

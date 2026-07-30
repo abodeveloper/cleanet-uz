@@ -14,6 +14,7 @@ import {
   FollowUpKind,
   NotificationCategory,
   NotificationChannel,
+  OrderFulfillmentMode,
   OrderLifecycleStatus,
   OrderPriority,
   UserRole,
@@ -224,11 +225,24 @@ export class NotificationSchedulerService {
   ): Promise<void> {
     const label = formatRemaining(minutesLeft);
     const recipientIds = new Set<string>();
-    const isOpen = !order.driverId;
-    if (order.driverId) {
+    const isOnSite =
+      order.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
+    const isOpen = isOnSite ? !order.onSiteWasherId : !order.driverId;
+
+    if (isOnSite) {
+      if (order.onSiteWasherId) {
+        recipientIds.add(order.onSiteWasherId);
+      } else {
+        for (const id of await this.recipients.byRole(
+          order.companyId,
+          UserRole.ON_SITE_WASHER,
+        )) {
+          recipientIds.add(id);
+        }
+      }
+    } else if (order.driverId) {
       recipientIds.add(order.driverId);
     } else {
-      // Ochiq buyurtma (haydovchi biriktirilmagan) — barcha haydovchilar ko'rsin.
       for (const id of await this.recipients.byRole(
         order.companyId,
         UserRole.DRIVER,
@@ -247,18 +261,26 @@ export class NotificationSchedulerService {
     const body = isOpen
       ? `Ochiq buyurtma · Belgilangan vaqt: ${whenStr}`
       : `Belgilangan vaqt: ${whenStr}`;
+    const titlePrefix = isOnSite ? 'Tashrifgacha' : 'Olib kelishgacha';
     const inApp: RoutedNotification[] = [...recipientIds].map(
       (recipientId) => ({
         recipientId,
         category: NotificationCategory.TASK,
         type: 'pickup_reminder',
-        title: `Olib kelishgacha ${label} qoldi — #${order.orderNumber}`,
+        title: `${titlePrefix} ${label} qoldi — #${order.orderNumber}`,
         body,
-        data: {
+          data: {
           orderId: order.id,
           orderNumber: order.orderNumber,
           url: `/orders/${order.id}`,
-          msg: isOpen ? 'pickup_reminder_open' : 'pickup_reminder',
+          fulfillmentMode: order.fulfillmentMode,
+          msg: isOnSite
+            ? isOpen
+              ? 'onsite_reminder_open'
+              : 'onsite_reminder'
+            : isOpen
+              ? 'pickup_reminder_open'
+              : 'pickup_reminder',
           minutes: Math.round(minutesLeft),
           scheduledAt: order.pickupScheduledAt!.toISOString(),
         },
@@ -545,18 +567,20 @@ export class NotificationSchedulerService {
       where: {
         priority: OrderPriority.EXPRESS,
         status: OrderLifecycleStatus.PENDING,
-        driverId: IsNull(),
         createdAt: LessThanOrEqual(cutoff),
       },
     });
 
     for (const order of orders) {
+      const isOnSite =
+        order.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
+      if (isOnSite ? order.onSiteWasherId : order.driverId) continue;
       if (!(await this.claim(order.companyId, `express:${order.id}`))) continue;
 
       const recipientIds = new Set<string>();
       for (const id of await this.recipients.byRole(
         order.companyId,
-        UserRole.DRIVER,
+        isOnSite ? UserRole.ON_SITE_WASHER : UserRole.DRIVER,
       )) {
         recipientIds.add(id);
       }
@@ -572,13 +596,18 @@ export class NotificationSchedulerService {
           recipientId,
           category: NotificationCategory.TASK,
           type: 'express_waiting',
-          title: `Tezkor buyurtma hali olinmadi — #${order.orderNumber}`,
-          body: 'Buyurtmani tezroq olib keling.',
+          title: isOnSite
+            ? `Tezkor joyida yuvish hali olinmadi — #${order.orderNumber}`
+            : `Tezkor buyurtma hali olinmadi — #${order.orderNumber}`,
+          body: isOnSite
+            ? 'Joyida yuvish vazifasini tezroq oling.'
+            : 'Buyurtmani tezroq olib keling.',
           data: {
             orderId: order.id,
             orderNumber: order.orderNumber,
             url: `/orders/${order.id}`,
-            msg: 'express_waiting',
+            fulfillmentMode: order.fulfillmentMode,
+            msg: isOnSite ? 'express_waiting_onsite' : 'express_waiting',
           },
         }),
       );

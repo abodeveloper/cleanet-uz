@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
-import { OrderLifecycleStatus, UserRole } from '../../common/enums';
+import { OrderLifecycleStatus, UserRole, OrderFulfillmentMode } from '../../common/enums';
 import { TenantService } from '../../common/services/tenant.service';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
@@ -54,26 +54,28 @@ export class OperationsService {
       select: ['id', 'fullName', 'phone', 'isActive'],
     });
 
-    const activeOrders = await this.orderRepo.find({
-      where: [
-        {
-          companyId,
-          status: In([
-            OrderLifecycleStatus.PENDING,
-            OrderLifecycleStatus.IN_TRANSIT,
-          ]),
-        },
-        {
-          companyId,
-          status: In([
-            OrderLifecycleStatus.READY_FOR_DELIVERY,
-            OrderLifecycleStatus.OUT_FOR_DELIVERY,
-          ]),
-        },
-      ],
-      relations: ['customer'],
-      order: { updatedAt: 'DESC' },
-    });
+    const activeOrders = (
+      await this.orderRepo.find({
+        where: [
+          {
+            companyId,
+            status: In([
+              OrderLifecycleStatus.PENDING,
+              OrderLifecycleStatus.IN_TRANSIT,
+            ]),
+          },
+          {
+            companyId,
+            status: In([
+              OrderLifecycleStatus.READY_FOR_DELIVERY,
+              OrderLifecycleStatus.OUT_FOR_DELIVERY,
+            ]),
+          },
+        ],
+        relations: ['customer'],
+        order: { updatedAt: 'DESC' },
+      })
+    ).filter((o) => o.fulfillmentMode !== OrderFulfillmentMode.ON_SITE);
 
     type OrderCard = {
       id: string;
@@ -318,6 +320,9 @@ export class OperationsService {
       .leftJoinAndSelect('item.packagers', 'ip')
       .leftJoinAndSelect('ip.worker', 'ipWorker')
       .where('item.companyId = :companyId', { companyId })
+      .andWhere('order.fulfillmentMode = :workshopMode', {
+        workshopMode: OrderFulfillmentMode.WORKSHOP,
+      })
       .andWhere('item.itemStatus IN (:...statuses)', {
         statuses: [
           OrderLifecycleStatus.QUEUED,

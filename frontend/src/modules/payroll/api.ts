@@ -54,6 +54,7 @@ export type UpdateServiceRatesInput = {
   serviceId: string;
   washerRate: number;
   packagerRate: number;
+  onSiteWasherRate?: number;
 }[];
 
 export interface UpdateCompensationPlanInput {

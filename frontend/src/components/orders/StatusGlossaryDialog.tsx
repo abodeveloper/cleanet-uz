@@ -20,6 +20,7 @@ export type StatusGlossaryVariant =
   | 'order'
   | 'intake'
   | 'driver'
+  | 'on_site'
   | 'washer'
   | 'packager'
   | 'operator'
@@ -116,6 +117,31 @@ function buildDriverEntries(t: (key: string) => string): GlossaryEntry[] {
   ];
 }
 
+function buildOnSiteEntries(t: (key: string) => string): GlossaryEntry[] {
+  return [
+    {
+      badgeStatus: 'pending',
+      label: t('tasks.onSite.stages.pool'),
+      description: t('statusGlossary.on_site.pending'),
+    },
+    {
+      badgeStatus: 'in_transit',
+      label: t('tasks.onSite.stages.en_route'),
+      description: t('statusGlossary.on_site.in_transit'),
+    },
+    {
+      badgeStatus: 'washing',
+      label: t('tasks.onSite.stages.working'),
+      description: t('statusGlossary.on_site.washing'),
+    },
+    {
+      badgeStatus: 'completed',
+      label: t('tasks.onSite.stages.done'),
+      description: t('statusGlossary.on_site.completed'),
+    },
+  ];
+}
+
 function buildWasherEntries(t: (key: string) => string): GlossaryEntry[] {
   return [
     {
@@ -194,6 +220,8 @@ function getEntries(
       return []; // Faqat qabul niyatlari ko'rsatiladi (status ro'yxati emas).
     case 'driver':
       return buildDriverEntries(t);
+    case 'on_site':
+      return buildOnSiteEntries(t);
     case 'washer':
       return buildWasherEntries(t);
     case 'packager':
@@ -295,6 +323,21 @@ export function StatusGlossaryDialog({
                   {t('statusGlossary.driver.tabDone')}
                 </li>
               </ul>
+            </div>
+          )}
+
+          {variant === 'on_site' && (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+              {(['pending', 'in_transit', 'washing', 'completed'] as const).map(
+                (status, index) => (
+                  <span key={status} className="inline-flex items-center gap-1.5">
+                    {index > 0 && <ArrowRight className="size-3 shrink-0 opacity-50" />}
+                    <span className="font-medium text-foreground">
+                      {orderStatus[status]}
+                    </span>
+                  </span>
+                ),
+              )}
             </div>
           )}
 

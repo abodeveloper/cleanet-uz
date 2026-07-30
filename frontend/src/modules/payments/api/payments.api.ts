@@ -8,7 +8,7 @@ export interface PendingHandoverPayment {
   status: string;
   createdAt: string;
   receiptUrl?: string | null;
-  collectedBy?: { id: string; fullName: string } | null;
+  collectedBy?: { id: string; fullName: string; role?: string } | null;
   order: {
     id: string;
     orderNumber: number;

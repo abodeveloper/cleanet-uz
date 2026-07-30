@@ -171,6 +171,23 @@ export function useAssignPickupDriver(orderId: string) {
   });
 }
 
+export function useAssignOnSiteWasher(orderId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (onSiteWasherId?: string | null) =>
+      ordersApi.assignOnSiteWasher(orderId, onSiteWasherId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.orders.detail(orderId),
+      });
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.onSiteWasherAssigned');
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useConfirmCustomerDropOff(orderId: string) {
   const queryClient = useQueryClient();
 
@@ -336,6 +353,143 @@ export function useCompleteDelivery() {
       invalidateWorkflowQueries(queryClient);
       // Barcha usullar (naqd/click/terminal) endi kassa tasdig'ini kutadi.
       appToast.success('toast.orders.deliveryCompletedPending');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useClaimOnSite() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.claimOnSite(orderId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.claimed');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useConfirmOnSiteEnRoute() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.confirmOnSiteEnRoute(orderId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.enRoute');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useStartOnSiteWork() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      lines,
+      additionalWasherIds,
+      shares,
+    }: {
+      orderId: string;
+      lines: PickupLinePayload[];
+      additionalWasherIds?: string[];
+      shares?: { workerId: string; percent: number }[];
+    }) =>
+      ordersApi.startOnSiteWork(orderId, {
+        lines,
+        additionalWasherIds,
+        shares,
+      }),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.washStarted');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useJoinOnSite() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.joinOnSite(orderId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.washRequested');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useApproveOnSiteWasher() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      workerId,
+    }: {
+      orderId: string;
+      workerId: string;
+    }) => ordersApi.approveOnSiteWasher(orderId, workerId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.washerApproved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useRejectOnSiteWasher() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      workerId,
+    }: {
+      orderId: string;
+      workerId: string;
+    }) => ordersApi.rejectOnSiteWasher(orderId, workerId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.washerRemoved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useSetOnSiteWashers() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      washerIds,
+      shares,
+    }: {
+      orderId: string;
+      washerIds: string[];
+      shares?: { workerId: string; percent: number }[];
+    }) => ordersApi.setOnSiteWashers(orderId, washerIds, shares),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.washersUpdated');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useCompleteOnSite() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      payment,
+    }: {
+      orderId: string;
+      payment?: CompletePaymentFormData;
+    }) => ordersApi.completeOnSite(orderId, payment),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.itemStatusUpdated');
     },
     onError: appToast.fromError,
   });

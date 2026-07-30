@@ -18,6 +18,7 @@ export const servicesApi = {
         unitType: data.unitType,
         washerRate: toNumberValue(data.washerRate ?? '') ?? 0,
         packagerRate: toNumberValue(data.packagerRate ?? '') ?? 0,
+        onSiteWasherRate: toNumberValue(data.onSiteWasherRate ?? '') ?? 0,
       })
       .then((r) => r.data),
 
@@ -29,6 +30,7 @@ export const servicesApi = {
         unitType: data.unitType,
         washerRate: toNumberValue(data.washerRate ?? '') ?? 0,
         packagerRate: toNumberValue(data.packagerRate ?? '') ?? 0,
+        onSiteWasherRate: toNumberValue(data.onSiteWasherRate ?? '') ?? 0,
         isActive: data.isActive === 'true',
       })
       .then((r) => r.data),

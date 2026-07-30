@@ -4,6 +4,7 @@ export interface DateRangeParams {
   period?: string;
   dateFrom?: string;
   dateTo?: string;
+  fulfillmentMode?: 'workshop' | 'on_site' | '';
 }
 
 function toParams(r: DateRangeParams): Record<string, string> {
@@ -13,6 +14,7 @@ function toParams(r: DateRangeParams): Record<string, string> {
     if (r.dateFrom) p.dateFrom = r.dateFrom;
     if (r.dateTo) p.dateTo = r.dateTo;
   }
+  if (r.fulfillmentMode) p.fulfillmentMode = r.fulfillmentMode;
   return p;
 }
 
@@ -56,6 +58,11 @@ export interface OverviewReport {
   topServices: { name: string; revenue: string }[];
   topWorkers: { name: string; earned: string }[];
   wipByStatus: { status: string; count: number }[];
+  byFulfillmentMode?: {
+    workshop: { created: number; completed: number; completedRevenue: string };
+    on_site: { created: number; completed: number; completedRevenue: string };
+  };
+  fulfillmentMode?: 'workshop' | 'on_site' | null;
 }
 
 // ─── Orders ───────────────────────────────────────────────────
@@ -103,6 +110,11 @@ export interface OrdersReport {
   collectionRate: string | null;
   wipOpen: number;
   wipByStatus: { status: string; count: number }[];
+  byFulfillmentMode?: {
+    workshop: { created: number; completed: number; completedRevenue: string };
+    on_site: { created: number; completed: number; completedRevenue: string };
+  };
+  fulfillmentMode?: 'workshop' | 'on_site' | null;
 }
 
 // ─── Workforce ────────────────────────────────────────────────
@@ -113,7 +125,8 @@ export type EmployeeRole =
   | 'driver'
   | 'operator'
   | 'cashier'
-  | 'company_admin';
+  | 'company_admin'
+  | 'on_site_washer';
 
 export interface WorkforceRow {
   workerId: string;

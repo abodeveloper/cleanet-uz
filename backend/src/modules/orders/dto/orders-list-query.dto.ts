@@ -7,7 +7,7 @@ import {
   IsUUID,
   ValidateIf,
 } from 'class-validator';
-import { OrderLifecycleStatus, OrderPriority } from '../../../common/enums';
+import { OrderLifecycleStatus, OrderPriority, OrderFulfillmentMode } from '../../../common/enums';
 import { SearchPaginationQueryDto } from '../../../common/dto/search-query.dto';
 import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
 
@@ -26,6 +26,11 @@ export class OrdersListQueryDto extends SearchPaginationQueryDto {
   @IsOptional()
   @IsEnum(OrderPriority)
   priority?: OrderPriority;
+
+  @ApiPropertyOptional({ enum: OrderFulfillmentMode })
+  @IsOptional()
+  @IsEnum(OrderFulfillmentMode)
+  fulfillmentMode?: OrderFulfillmentMode;
 
   @ApiPropertyOptional({
     enum: DateRangePeriod,

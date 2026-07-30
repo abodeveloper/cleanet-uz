@@ -35,14 +35,14 @@ import { useLabels } from '@/i18n/useLabels';
 import { normalizeNumberInputValue } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
 
-type RateField = 'washerRate' | 'packagerRate';
+type RateField = 'washerRate' | 'packagerRate' | 'onSiteWasherRate';
 type RateEdits = Record<string, Partial<Record<RateField, string>>>;
 
 const rateToInput = (value: number) =>
   value > 0 ? normalizeNumberInputValue(value) : '';
 
 const rateValue = (edits: RateEdits, row: ServiceRateRow, field: RateField) =>
-  edits[row.serviceId]?.[field] ?? rateToInput(row[field]);
+  edits[row.serviceId]?.[field] ?? rateToInput(Number(row[field]) || 0);
 
 type FormState = {
   payModel: PayModel;
@@ -222,17 +222,20 @@ function ServiceRatesPanel({
         </p>
       ) : (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <table className="w-full min-w-[520px] text-sm">
+          <table className="w-full min-w-[680px] text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/70 text-left text-xs text-muted-foreground">
                 <th className="px-3.5 py-2.5 font-medium">
                   {t('payrollSettings.serviceRatesService')}
                 </th>
-                <th className="w-[28%] px-3.5 py-2.5 font-medium">
+                <th className="w-[22%] px-3.5 py-2.5 font-medium">
                   {t('payrollSettings.washer')}
                 </th>
-                <th className="w-[28%] px-3.5 py-2.5 font-medium">
+                <th className="w-[22%] px-3.5 py-2.5 font-medium">
                   {t('payrollSettings.packager')}
+                </th>
+                <th className="w-[22%] px-3.5 py-2.5 font-medium">
+                  {t('payrollSettings.onSiteWasher')}
                 </th>
               </tr>
             </thead>
@@ -267,6 +270,15 @@ function ServiceRatesPanel({
                         value={rateValue(edits, row, 'packagerRate')}
                         onChange={(v) =>
                           onChange(row.serviceId, 'packagerRate', v)
+                        }
+                      />
+                    </td>
+                    <td className="px-3.5 py-2">
+                      <RateCell
+                        unit={unit}
+                        value={rateValue(edits, row, 'onSiteWasherRate')}
+                        onChange={(v) =>
+                          onChange(row.serviceId, 'onSiteWasherRate', v)
                         }
                       />
                     </td>
@@ -344,11 +356,22 @@ export function PayrollRatesTab() {
       const washerRate = Number(rateValue(rateEdits, row, 'washerRate')) || 0;
       const packagerRate =
         Number(rateValue(rateEdits, row, 'packagerRate')) || 0;
+      const onSiteWasherRate =
+        Number(rateValue(rateEdits, row, 'onSiteWasherRate')) || 0;
       const unchanged =
-        washerRate === row.washerRate && packagerRate === row.packagerRate;
+        washerRate === row.washerRate &&
+        packagerRate === row.packagerRate &&
+        onSiteWasherRate === (row.onSiteWasherRate ?? 0);
       return unchanged
         ? []
-        : [{ serviceId: row.serviceId, washerRate, packagerRate }];
+        : [
+            {
+              serviceId: row.serviceId,
+              washerRate,
+              packagerRate,
+              onSiteWasherRate,
+            },
+          ];
     });
 
   const handleSave = async () => {

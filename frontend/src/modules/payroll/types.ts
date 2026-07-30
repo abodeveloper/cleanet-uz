@@ -63,6 +63,7 @@ export interface ServiceRateRow {
   unitType: 'sq_meter' | 'piece' | 'kg';
   washerRate: number;
   packagerRate: number;
+  onSiteWasherRate: number;
 }
 
 export interface ServiceRatesResult {

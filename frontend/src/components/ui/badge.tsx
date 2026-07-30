@@ -59,6 +59,11 @@ export function StatusBadge({
     driver_delivery_scheduled: 'warning',
     driver_delivery_en_route: 'default',
     driver_delivery_done: 'success',
+    pool: 'muted',
+    assigned: 'warning',
+    en_route: 'default',
+    working: 'default',
+    done: 'success',
   };
   return (
     <Badge variant={map[status] ?? 'outline'} className="w-fit whitespace-nowrap">

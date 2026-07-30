@@ -171,6 +171,15 @@ export class ServiceWorkerRateDto {
   @IsNumber()
   @Min(0)
   packagerRate: number;
+
+  @ApiPropertyOptional({
+    description: 'Joyida yuvuvchiga shu xizmat uchun haq (0 bo‘lsa washerRate fallback)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  onSiteWasherRate?: number;
 }
 
 /** Ko'p xizmat tarifini bir marta saqlash. */

@@ -10,6 +10,7 @@ import {
   FollowUpKind,
   LedgerAccount,
   OrderActivityType,
+  OrderFulfillmentMode,
   OrderLifecycleStatus,
   PaymentStatus,
   UserRole,
@@ -29,6 +30,7 @@ import {
   DateRangePeriod,
   DateRangeQueryDto,
 } from '../../common/dto/date-range-query.dto';
+import { ReportsQueryDto } from './dto/reports-query.dto';
 import {
   FinanceReportQueryDto,
   IncomeQueryDto,
@@ -143,6 +145,89 @@ export class ReportsService {
       to: new Date(range.from.getTime() - 1),
     };
     return { range, prev };
+  }
+
+  /** Buyurtma QB ga fulfillmentMode filtrini qo‘llash. */
+  private applyFulfillmentMode(
+    qb: { andWhere: (sql: string, params?: object) => unknown },
+    mode: OrderFulfillmentMode | undefined,
+    alias = 'o',
+  ) {
+    if (mode) {
+      qb.andWhere(`${alias}.fulfillment_mode = :fulfillmentMode`, {
+        fulfillmentMode: mode,
+      });
+    }
+  }
+
+  /**
+   * WIP: filtr bo‘lmasa faqat sex (workshop) — joyida `washing` sex navbatini buzmasin.
+   * Filtr bo‘lsa shu rejim.
+   */
+  private applyWipFulfillmentScope(
+    qb: { andWhere: (sql: string, params?: object) => unknown },
+    mode: OrderFulfillmentMode | undefined,
+    alias = 'o',
+  ) {
+    if (mode) {
+      this.applyFulfillmentMode(qb, mode, alias);
+    } else {
+      qb.andWhere(`${alias}.fulfillment_mode = :wipWorkshopMode`, {
+        wipWorkshopMode: OrderFulfillmentMode.WORKSHOP,
+      });
+    }
+  }
+
+  /** Sex vs Joyida: yaratilgan / yakunlangan / summa (davr ichida). */
+  private async fulfillmentModeBreakdown(
+    companyId: string,
+    range: DateRange,
+  ) {
+    const rows = await this.orderRepo
+      .createQueryBuilder('o')
+      .select('o.fulfillment_mode', 'mode')
+      .addSelect('COUNT(*)', 'created')
+      .addSelect(
+        `COUNT(*) FILTER (WHERE o.status = :completed)`,
+        'completed',
+      )
+      .addSelect(
+        `COALESCE(SUM(CAST(o.total_amount AS DECIMAL)) FILTER (WHERE o.status = :completed AND o.completed_at BETWEEN :from AND :to), 0)`,
+        'completedRevenue',
+      )
+      .where('o.company_id = :companyId', { companyId })
+      .andWhere('o.created_at BETWEEN :from AND :to', {
+        from: range.from,
+        to: range.to,
+      })
+      .setParameter('completed', OrderLifecycleStatus.COMPLETED)
+      .groupBy('o.fulfillment_mode')
+      .getRawMany<{
+        mode: string;
+        created: string;
+        completed: string;
+        completedRevenue: string;
+      }>();
+
+    const empty = {
+      created: 0,
+      completed: 0,
+      completedRevenue: '0.00',
+    };
+    const out = {
+      workshop: { ...empty },
+      on_site: { ...empty },
+    };
+    for (const r of rows) {
+      const key =
+        r.mode === OrderFulfillmentMode.ON_SITE ? 'on_site' : 'workshop';
+      out[key] = {
+        created: Number(r.created),
+        completed: Number(r.completed),
+        completedRevenue: Number(r.completedRevenue).toFixed(2),
+      };
+    }
+    return out;
   }
 
   /** O'sish foizi: (joriy − oldingi) / oldingi × 100. */
@@ -359,11 +444,16 @@ export class ReportsService {
             paymentStatus: PaymentStatus.COMPLETED,
           })
           .getRawOne<{ total: string }>(),
-        // KPI: yakunlangan (kpiCounted) buyumlar. Qayta yuvishga qaytganda
-        // kpiCounted=false bo'ladi; qayta sifatli yuvilganda yana true bo'ladi.
-        this.itemRepo.count({
-          where: { companyId, kpiCounted: true },
-        }),
+        // KPI: faqat sex buyumlari — joyida washing sex KPI ni buzmasin
+        this.itemRepo
+          .createQueryBuilder('i')
+          .innerJoin('i.order', 'o')
+          .where('i.company_id = :companyId', { companyId })
+          .andWhere('i.kpi_counted = true')
+          .andWhere('o.fulfillment_mode = :workshop', {
+            workshop: OrderFulfillmentMode.WORKSHOP,
+          })
+          .getCount(),
       ]);
 
     const revenue = Number(revenueResult?.total ?? 0);
@@ -381,16 +471,35 @@ export class ReportsService {
       .where('o.company_id = :companyId', { companyId })
       .getRawOne<{ total: string }>();
 
-    const pendingOrders = await this.orderRepo.count({
-      where: [
-        { companyId, status: OrderLifecycleStatus.PENDING },
-        { companyId, status: OrderLifecycleStatus.IN_TRANSIT },
-        { companyId, status: OrderLifecycleStatus.QUEUED },
-        { companyId, status: OrderLifecycleStatus.WASHING },
-        { companyId, status: OrderLifecycleStatus.PACKAGED },
-        { companyId, status: OrderLifecycleStatus.READY_FOR_DELIVERY },
-      ],
-    });
+    const openStatuses = [
+      OrderLifecycleStatus.PENDING,
+      OrderLifecycleStatus.IN_TRANSIT,
+      OrderLifecycleStatus.QUEUED,
+      OrderLifecycleStatus.WASHING,
+      OrderLifecycleStatus.PACKAGED,
+      OrderLifecycleStatus.READY_FOR_DELIVERY,
+    ];
+
+    const [pendingWorkshop, pendingOnSite] = await Promise.all([
+      this.orderRepo
+        .createQueryBuilder('o')
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.status IN (:...openStatuses)', { openStatuses })
+        .andWhere('o.fulfillment_mode = :mode', {
+          mode: OrderFulfillmentMode.WORKSHOP,
+        })
+        .getCount(),
+      this.orderRepo
+        .createQueryBuilder('o')
+        .where('o.company_id = :companyId', { companyId })
+        .andWhere('o.status IN (:...openStatuses)', { openStatuses })
+        .andWhere('o.fulfillment_mode = :mode', {
+          mode: OrderFulfillmentMode.ON_SITE,
+        })
+        .getCount(),
+    ]);
+
+    const pendingOrders = pendingWorkshop + pendingOnSite;
 
     // Bugungi ko'rsatkichlar (biznes vaqt mintaqasida) — dashboard "bugun" kartalari uchun.
     const today = resolveDateRange({ period: DateRangePeriod.TODAY })!;
@@ -427,6 +536,8 @@ export class ReportsService {
       totalOrders: orders,
       completedOrders,
       pendingOrders,
+      pendingWorkshop,
+      pendingOnSite,
       totalCustomers: customers,
       totalRevenue: revenue.toFixed(2),
       totalDebt: debtResult?.total ?? '0',
@@ -734,29 +845,32 @@ export class ReportsService {
    * Biznes sharhi: davr KPI'lari (daromad, foyda, buyurtma, o'rtacha chek, yangi
    * mijoz, qarz) + oldingi davrga nisbatan o'sish % + kunlik trend.
    */
-  async getOverview(query: DateRangeQueryDto) {
+  async getOverview(query: ReportsQueryDto) {
     const companyId = this.tenantService.requireCompanyId();
     const { range, prev } = this.resolveAnalyticsRange(
       query,
       DateRangePeriod.LAST30,
     );
+    const mode = query.fulfillmentMode;
 
-    const countOrders = (r: DateRange) =>
-      this.orderRepo
+    const countOrders = (r: DateRange) => {
+      const qb = this.orderRepo
         .createQueryBuilder('o')
         .where('o.company_id = :companyId', { companyId })
         .andWhere('o.created_at BETWEEN :from AND :to', {
           from: r.from,
           to: r.to,
-        })
-        .getCount();
+        });
+      this.applyFulfillmentMode(qb, mode);
+      return qb.getCount();
+    };
     const countCustomers = (r: DateRange) =>
       this.customerRepo.count({
         where: { companyId, createdAt: Between(r.from, r.to) },
       });
 
-    const completedStats = (r: DateRange) =>
-      this.orderRepo
+    const completedStats = (r: DateRange) => {
+      const qb = this.orderRepo
         .createQueryBuilder('o')
         .select('COUNT(*)', 'count')
         .addSelect('COALESCE(SUM(CAST(o.total_amount AS DECIMAL)), 0)', 'total')
@@ -767,8 +881,10 @@ export class ReportsService {
         .andWhere('o.completed_at BETWEEN :from AND :to', {
           from: r.from,
           to: r.to,
-        })
-        .getRawOne<{ count: string; total: string }>();
+        });
+      this.applyFulfillmentMode(qb, mode);
+      return qb.getRawOne<{ count: string; total: string }>();
+    };
 
     const [
       revenue,
@@ -812,6 +928,17 @@ export class ReportsService {
     const margin = revenue > 0 ? (profit / revenue) * 100 : 0;
 
     // Kunlik trend (daromad + buyurtma soni).
+    const ordByDayQb = this.orderRepo
+      .createQueryBuilder('o')
+      .select(BUSINESS_DAY.replace('%COL%', 'o.created_at'), 'day')
+      .addSelect('COUNT(*)', 'count')
+      .where('o.company_id = :companyId', { companyId })
+      .andWhere('o.created_at BETWEEN :from AND :to', {
+        from: range.from,
+        to: range.to,
+      });
+    this.applyFulfillmentMode(ordByDayQb, mode);
+
     const [revByDay, ordByDay] = await Promise.all([
       this.paymentRepo
         .createQueryBuilder('p')
@@ -827,17 +954,7 @@ export class ReportsService {
         })
         .groupBy('day')
         .getRawMany<{ day: string; total: string }>(),
-      this.orderRepo
-        .createQueryBuilder('o')
-        .select(BUSINESS_DAY.replace('%COL%', 'o.created_at'), 'day')
-        .addSelect('COUNT(*)', 'count')
-        .where('o.company_id = :companyId', { companyId })
-        .andWhere('o.created_at BETWEEN :from AND :to', {
-          from: range.from,
-          to: range.to,
-        })
-        .groupBy('day')
-        .getRawMany<{ day: string; count: string }>(),
+      ordByDayQb.groupBy('day').getRawMany<{ day: string; count: string }>(),
     ]);
 
     const revMap = new Map(revByDay.map((r) => [r.day, Number(r.total)]));
@@ -849,6 +966,71 @@ export class ReportsService {
     }));
 
     // Qo'shimcha: jami buyum, express ulushi, takroriylik, top xizmat/xodim, undirish, WIP.
+    const itemsQb = this.itemRepo
+      .createQueryBuilder('i')
+      .innerJoin('i.order', 'o')
+      .select('COUNT(i.id)', 'count')
+      .where('i.company_id = :companyId', { companyId })
+      .andWhere('o.created_at BETWEEN :from AND :to', {
+        from: range.from,
+        to: range.to,
+      })
+      .andWhere('o.status != :cancelled', {
+        cancelled: OrderLifecycleStatus.CANCELLED,
+      });
+    this.applyFulfillmentMode(itemsQb, mode);
+
+    const expressQb = this.orderRepo
+      .createQueryBuilder('o')
+      .select('COUNT(*)', 'total')
+      .addSelect("COUNT(*) FILTER (WHERE o.priority = 'express')", 'express')
+      .where('o.company_id = :companyId', { companyId })
+      .andWhere('o.created_at BETWEEN :from AND :to', {
+        from: range.from,
+        to: range.to,
+      })
+      .andWhere('o.status != :cancelled', {
+        cancelled: OrderLifecycleStatus.CANCELLED,
+      });
+    this.applyFulfillmentMode(expressQb, mode);
+
+    const repeatQb = this.orderRepo
+      .createQueryBuilder('o')
+      .select('COUNT(*)', 'total')
+      .addSelect(
+        `COUNT(*) FILTER (WHERE EXISTS (
+              SELECT 1 FROM orders prev
+              WHERE prev.customer_id = o.customer_id
+                AND prev.company_id = o.company_id
+                AND prev.id <> o.id
+                AND prev.status != 'cancelled'
+                AND prev.created_at < o.created_at
+            ))`,
+        'returning',
+      )
+      .where('o.company_id = :companyId', { companyId })
+      .andWhere('o.created_at BETWEEN :from AND :to', {
+        from: range.from,
+        to: range.to,
+      })
+      .andWhere('o.status != :cancelled', {
+        cancelled: OrderLifecycleStatus.CANCELLED,
+      });
+    this.applyFulfillmentMode(repeatQb, mode);
+
+    const wipQb = this.orderRepo
+      .createQueryBuilder('o')
+      .select('o.status', 'status')
+      .addSelect('COUNT(*)', 'count')
+      .where('o.company_id = :companyId', { companyId })
+      .andWhere('o.status NOT IN (:...done)', {
+        done: [
+          OrderLifecycleStatus.COMPLETED,
+          OrderLifecycleStatus.CANCELLED,
+        ],
+      });
+    this.applyWipFulfillmentScope(wipQb, mode);
+
     const [
       itemsRow,
       expressRow,
@@ -857,56 +1039,11 @@ export class ReportsService {
       valuation,
       collection,
       wipRows,
+      byFulfillmentMode,
     ] = await Promise.all([
-      this.itemRepo
-        .createQueryBuilder('i')
-        .innerJoin('i.order', 'o')
-        .select('COUNT(i.id)', 'count')
-        .where('i.company_id = :companyId', { companyId })
-        .andWhere('o.created_at BETWEEN :from AND :to', {
-          from: range.from,
-          to: range.to,
-        })
-        .andWhere('o.status != :cancelled', {
-          cancelled: OrderLifecycleStatus.CANCELLED,
-        })
-        .getRawOne<{ count: string }>(),
-      this.orderRepo
-        .createQueryBuilder('o')
-        .select('COUNT(*)', 'total')
-        .addSelect("COUNT(*) FILTER (WHERE o.priority = 'express')", 'express')
-        .where('o.company_id = :companyId', { companyId })
-        .andWhere('o.created_at BETWEEN :from AND :to', {
-          from: range.from,
-          to: range.to,
-        })
-        .andWhere('o.status != :cancelled', {
-          cancelled: OrderLifecycleStatus.CANCELLED,
-        })
-        .getRawOne<{ total: string; express: string }>(),
-      this.orderRepo
-        .createQueryBuilder('o')
-        .select('COUNT(*)', 'total')
-        .addSelect(
-          `COUNT(*) FILTER (WHERE EXISTS (
-              SELECT 1 FROM orders prev
-              WHERE prev.customer_id = o.customer_id
-                AND prev.company_id = o.company_id
-                AND prev.id <> o.id
-                AND prev.status != 'cancelled'
-                AND prev.created_at < o.created_at
-            ))`,
-          'returning',
-        )
-        .where('o.company_id = :companyId', { companyId })
-        .andWhere('o.created_at BETWEEN :from AND :to', {
-          from: range.from,
-          to: range.to,
-        })
-        .andWhere('o.status != :cancelled', {
-          cancelled: OrderLifecycleStatus.CANCELLED,
-        })
-        .getRawOne<{ total: string; returning: string }>(),
+      itemsQb.getRawOne<{ count: string }>(),
+      expressQb.getRawOne<{ total: string; express: string }>(),
+      repeatQb.getRawOne<{ total: string; returning: string }>(),
       this.sumPaymentRevenueByService(companyId, range, 0, {
         includeZero: true,
       }),
@@ -915,19 +1052,8 @@ export class ReportsService {
         range.to.toISOString(),
       ),
       this.completedCollectionStats(companyId, range),
-      this.orderRepo
-        .createQueryBuilder('o')
-        .select('o.status', 'status')
-        .addSelect('COUNT(*)', 'count')
-        .where('o.company_id = :companyId', { companyId })
-        .andWhere('o.status NOT IN (:...done)', {
-          done: [
-            OrderLifecycleStatus.COMPLETED,
-            OrderLifecycleStatus.CANCELLED,
-          ],
-        })
-        .groupBy('o.status')
-        .getRawMany<{ status: string; count: string }>(),
+      wipQb.groupBy('o.status').getRawMany<{ status: string; count: string }>(),
+      this.fulfillmentModeBreakdown(companyId, range),
     ]);
 
     const totalItems = Number(itemsRow?.count ?? 0);
@@ -989,6 +1115,8 @@ export class ReportsService {
       topServices,
       topWorkers,
       wipByStatus,
+      byFulfillmentMode,
+      fulfillmentMode: mode ?? null,
     };
   }
 
@@ -996,11 +1124,12 @@ export class ReportsService {
    * Buyurtmalar tahlili: holat taqsimoti, bekor qilinganlar (soni, qiymati,
    * sabablari), rewash foizi, yetkazish samaradorligi.
    */
-  async getOrdersReport(query: DateRangeQueryDto) {
+  async getOrdersReport(query: ReportsQueryDto) {
     const companyId = this.tenantService.requireCompanyId();
     const { range } = this.resolveAnalyticsRange(query, DateRangePeriod.LAST30);
+    const mode = query.fulfillmentMode;
 
-    const statusRows = await this.orderRepo
+    const statusQb = this.orderRepo
       .createQueryBuilder('o')
       .select('o.status', 'status')
       .addSelect('COUNT(*)', 'count')
@@ -1008,13 +1137,81 @@ export class ReportsService {
       .andWhere('o.created_at BETWEEN :from AND :to', {
         from: range.from,
         to: range.to,
-      })
+      });
+    this.applyFulfillmentMode(statusQb, mode);
+    const statusRows = await statusQb
       .groupBy('o.status')
       .getRawMany<{ status: string; count: string }>();
     const statusCounts = statusRows.map((r) => ({
       status: r.status,
       count: Number(r.count),
     }));
+
+    const createdQb = this.orderRepo
+      .createQueryBuilder('o')
+      .where('o.company_id = :companyId', { companyId })
+      .andWhere('o.created_at BETWEEN :from AND :to', {
+        from: range.from,
+        to: range.to,
+      });
+    this.applyFulfillmentMode(createdQb, mode);
+
+    const completedQb = this.orderRepo
+      .createQueryBuilder('o')
+      .select('COUNT(*)', 'count')
+      .where('o.company_id = :companyId', { companyId })
+      .andWhere('o.status = :status', {
+        status: OrderLifecycleStatus.COMPLETED,
+      })
+      .andWhere('o.completed_at BETWEEN :from AND :to', {
+        from: range.from,
+        to: range.to,
+      });
+    this.applyFulfillmentMode(completedQb, mode);
+
+    const cancelledQb = this.orderRepo
+      .createQueryBuilder('o')
+      .select('COUNT(*)', 'count')
+      .addSelect(
+        'COALESCE(SUM(CAST(o.total_amount AS DECIMAL)), 0)',
+        'value',
+      )
+      .where('o.company_id = :companyId', { companyId })
+      .andWhere('o.cancelled_at BETWEEN :from AND :to', {
+        from: range.from,
+        to: range.to,
+      });
+    this.applyFulfillmentMode(cancelledQb, mode);
+
+    const cancelReasonQb = this.orderRepo
+      .createQueryBuilder('o')
+      .select(
+        'COALESCE(o.cancel_reason_category, :none)',
+        'category',
+      )
+      .addSelect('COUNT(*)', 'count')
+      .where('o.company_id = :companyId', { companyId })
+      .andWhere('o.cancelled_at BETWEEN :from AND :to', {
+        from: range.from,
+        to: range.to,
+      })
+      .setParameter('none', '—');
+    this.applyFulfillmentMode(cancelReasonQb, mode);
+
+    const cancelFromQb = this.orderRepo
+      .createQueryBuilder('o')
+      .select(
+        'COALESCE(o.cancelled_from_status, :none)',
+        'status',
+      )
+      .addSelect('COUNT(*)', 'count')
+      .where('o.company_id = :companyId', { companyId })
+      .andWhere('o.cancelled_at BETWEEN :from AND :to', {
+        from: range.from,
+        to: range.to,
+      })
+      .setParameter('none', '—');
+    this.applyFulfillmentMode(cancelFromQb, mode);
 
     const [
       createdCount,
@@ -1024,69 +1221,15 @@ export class ReportsService {
       cancelFromStatusRows,
     ] =
       await Promise.all([
-        this.orderRepo
-          .createQueryBuilder('o')
-          .where('o.company_id = :companyId', { companyId })
-          .andWhere('o.created_at BETWEEN :from AND :to', {
-            from: range.from,
-            to: range.to,
-          })
-          .getCount(),
-        this.orderRepo
-          .createQueryBuilder('o')
-          .select('COUNT(*)', 'count')
-          .where('o.company_id = :companyId', { companyId })
-          .andWhere('o.status = :status', {
-            status: OrderLifecycleStatus.COMPLETED,
-          })
-          .andWhere('o.completed_at BETWEEN :from AND :to', {
-            from: range.from,
-            to: range.to,
-          })
-          .getRawOne<{ count: string }>(),
-        this.orderRepo
-          .createQueryBuilder('o')
-          .select('COUNT(*)', 'count')
-          .addSelect(
-            'COALESCE(SUM(CAST(o.total_amount AS DECIMAL)), 0)',
-            'value',
-          )
-          .where('o.company_id = :companyId', { companyId })
-          .andWhere('o.cancelled_at BETWEEN :from AND :to', {
-            from: range.from,
-            to: range.to,
-          })
-          .getRawOne<{ count: string; value: string }>(),
-        this.orderRepo
-          .createQueryBuilder('o')
-          .select(
-            'COALESCE(o.cancel_reason_category, :none)',
-            'category',
-          )
-          .addSelect('COUNT(*)', 'count')
-          .where('o.company_id = :companyId', { companyId })
-          .andWhere('o.cancelled_at BETWEEN :from AND :to', {
-            from: range.from,
-            to: range.to,
-          })
-          .setParameter('none', '—')
+        createdQb.getCount(),
+        completedQb.getRawOne<{ count: string }>(),
+        cancelledQb.getRawOne<{ count: string; value: string }>(),
+        cancelReasonQb
           .groupBy('o.cancel_reason_category')
           .orderBy('count', 'DESC')
           .limit(10)
           .getRawMany<{ category: string; count: string }>(),
-        this.orderRepo
-          .createQueryBuilder('o')
-          .select(
-            'COALESCE(o.cancelled_from_status, :none)',
-            'status',
-          )
-          .addSelect('COUNT(*)', 'count')
-          .where('o.company_id = :companyId', { companyId })
-          .andWhere('o.cancelled_at BETWEEN :from AND :to', {
-            from: range.from,
-            to: range.to,
-          })
-          .setParameter('none', '—')
+        cancelFromQb
           .groupBy('o.cancelled_from_status')
           .orderBy('count', 'DESC')
           .limit(12)
@@ -1271,22 +1414,27 @@ export class ReportsService {
     const onTimeTotal = Number(onTimeRow?.total ?? 0);
     const onTime = Number(onTimeRow?.onTime ?? 0);
 
-    const [collection, wipRows] = await Promise.all([
+    const [collection, wipRows, byFulfillmentMode] = await Promise.all([
       this.completedCollectionStats(companyId, range),
-      this.orderRepo
-        .createQueryBuilder('o')
-        .select('o.status', 'status')
-        .addSelect('COUNT(*)', 'count')
-        .where('o.company_id = :companyId', { companyId })
-        .andWhere('o.status NOT IN (:...done)', {
-          done: [
-            OrderLifecycleStatus.COMPLETED,
-            OrderLifecycleStatus.CANCELLED,
-          ],
-        })
-        .groupBy('o.status')
-        .orderBy('count', 'DESC')
-        .getRawMany<{ status: string; count: string }>(),
+      (() => {
+        const wipQb = this.orderRepo
+          .createQueryBuilder('o')
+          .select('o.status', 'status')
+          .addSelect('COUNT(*)', 'count')
+          .where('o.company_id = :companyId', { companyId })
+          .andWhere('o.status NOT IN (:...done)', {
+            done: [
+              OrderLifecycleStatus.COMPLETED,
+              OrderLifecycleStatus.CANCELLED,
+            ],
+          });
+        this.applyWipFulfillmentScope(wipQb, mode);
+        return wipQb
+          .groupBy('o.status')
+          .orderBy('count', 'DESC')
+          .getRawMany<{ status: string; count: string }>();
+      })(),
+      this.fulfillmentModeBreakdown(companyId, range),
     ]);
 
     const wipByStatus = wipRows.map((r) => ({
@@ -1350,6 +1498,8 @@ export class ReportsService {
       collectionRate: collection.collectionRate,
       wipOpen: wipByStatus.reduce((s, r) => s + r.count, 0),
       wipByStatus,
+      byFulfillmentMode,
+      fulfillmentMode: mode ?? null,
     };
   }
 
@@ -1761,6 +1911,14 @@ export class ReportsService {
         /** Ulush yig‘indisi ≈ jami yakunlangan buyum (birgalikda 0.5+0.5=1). */
         workShare: rs.reduce((s, r) => s + Number(r.workCount), 0).toFixed(2),
         /** Har bir xodim ishtirok etgan buyumlar (butun son; birgalikda ham 1). */
+        itemsParticipated: rs.reduce((s, r) => s + r.itemsCounted, 0),
+        ...sumMeasure(rs),
+        avgRewashRate: avgRewash(rs),
+      })),
+      on_site_washer: byRole('on_site_washer', (rs) => ({
+        workerCount: rs.length,
+        totalPay: sumPay(rs),
+        workShare: rs.reduce((s, r) => s + Number(r.workCount), 0).toFixed(2),
         itemsParticipated: rs.reduce((s, r) => s + r.itemsCounted, 0),
         ...sumMeasure(rs),
         avgRewashRate: avgRewash(rs),

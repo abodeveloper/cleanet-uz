@@ -47,10 +47,10 @@ export class PaymentsController {
   }
 
   @Get('my-pending-handover')
-  @Roles(UserRole.DRIVER)
+  @Roles(UserRole.DRIVER, UserRole.ON_SITE_WASHER)
   @ApiOperation({
     summary:
-      "Haydovchining o'zi yig'gan, kassaga topshirilishi / tasdiqlanishi kutilayotgan to'lovlar",
+      "Haydovchi/joyida yuvuvchining o'zi yig'gan, kassaga topshirilishi kutilayotgan to'lovlar",
   })
   findMyPendingHandovers(@CurrentUser() user: AuthUser) {
     return this.paymentsService.findMyPendingHandovers(user);
@@ -63,7 +63,7 @@ export class PaymentsController {
   }
 
   @Post('orders/:orderId/collect')
-  @Roles(UserRole.DRIVER)
+  @Roles(UserRole.DRIVER, UserRole.ON_SITE_WASHER)
   @ApiOperation({
     summary:
       "Mijozdan to'lov qabul qilish (naqd — kassaga topshirish kutiladi)",

@@ -4,6 +4,7 @@ import { AdminDashboard } from './dashboard/AdminDashboard';
 import { OperatorDashboard } from './dashboard/OperatorDashboard';
 import { CashierDashboard } from './dashboard/CashierDashboard';
 import { DriverDashboard } from './dashboard/DriverDashboard';
+import { OnSiteWasherDashboard } from './dashboard/OnSiteWasherDashboard';
 import { WasherDashboard } from './dashboard/WasherDashboard';
 import { PackagerDashboard } from './dashboard/PackagerDashboard';
 
@@ -22,6 +23,8 @@ export function DashboardPage() {
       return <CashierDashboard />;
     case 'driver':
       return <DriverDashboard />;
+    case 'on_site_washer':
+      return <OnSiteWasherDashboard />;
     case 'washer':
       return <WasherDashboard />;
     case 'packager':

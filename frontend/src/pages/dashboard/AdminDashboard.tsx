@@ -100,7 +100,11 @@ export function AdminDashboard() {
             value={stats?.pendingOrders ?? 0}
             icon={ShoppingBag}
             tone="blue"
-            sub={t('dashboard.metric.todaySub', { count: stats?.todayOrders ?? 0 })}
+            sub={
+              stats?.pendingWorkshop != null || stats?.pendingOnSite != null
+                ? `${t('fulfillmentMode.workshop')}: ${stats?.pendingWorkshop ?? 0} · ${t('fulfillmentMode.on_site')}: ${stats?.pendingOnSite ?? 0}`
+                : t('dashboard.metric.todaySub', { count: stats?.todayOrders ?? 0 })
+            }
             to="/orders"
           />
           <MetricCard

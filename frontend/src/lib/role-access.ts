@@ -76,7 +76,7 @@ export function isNavItemActive(
   return pathname.startsWith(`${to}/`);
 }
 
-const FIELD_ROLES: UserRole[] = ['driver', 'washer', 'packager'];
+const FIELD_ROLES: UserRole[] = ['driver', 'on_site_washer', 'washer', 'packager'];
 
 export function isFieldRole(role: UserRole | undefined): boolean {
   return Boolean(role && FIELD_ROLES.includes(role));
@@ -129,6 +129,7 @@ export function canManageUsers(role: UserRole | undefined): boolean {
 export function canAccessItemWorkflow(role: UserRole | undefined): boolean {
   return (
     role === 'driver' ||
+    role === 'on_site_washer' ||
     role === 'washer' ||
     role === 'packager' ||
     role === 'company_admin'
@@ -330,7 +331,7 @@ export function getNavItems(role: UserRole | undefined): NavEntry[] {
       { to: '/tasks', labelKey: 'nav.tasks', icon: ClipboardList },
     ];
 
-    if (role === 'driver') {
+    if (role === 'driver' || role === 'on_site_washer') {
       items.push({ to: '/my-cash', labelKey: 'nav.myCash', icon: Banknote });
     }
 
@@ -463,7 +464,9 @@ export function canAccessRoute(
   if (pathname.startsWith('/my-account')) return canAccessMyAccountSelf(role);
   if (pathname.startsWith('/my-stats')) return canAccessMyStats(role);
   if (pathname.startsWith('/my-reports')) return canAccessMyReports(role);
-  if (pathname.startsWith('/my-cash')) return role === 'driver';
+  if (pathname.startsWith('/my-cash')) {
+    return role === 'driver' || role === 'on_site_washer';
+  }
   if (pathname.startsWith('/cash-handover')) return canManageCashHandover(role);
   if (pathname.startsWith('/audit')) return role === 'company_admin';
   if (pathname.startsWith('/finance/audit')) return role === 'company_admin';

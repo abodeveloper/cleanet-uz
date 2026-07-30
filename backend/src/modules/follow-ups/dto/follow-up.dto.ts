@@ -24,6 +24,7 @@ import {
   OperatorCallOutcome,
   OrderPriority,
   OrderLogisticsMode,
+  OrderFulfillmentMode,
   FollowUpCallResult,
   QualityCallResult,
 } from '../../../common/enums';
@@ -50,6 +51,27 @@ export class HandleOperatorCallDto {
   @IsOptional()
   @IsUUID()
   followUpId?: string;
+
+  @ApiPropertyOptional({
+    enum: OrderFulfillmentMode,
+    default: OrderFulfillmentMode.WORKSHOP,
+  })
+  @ValidateIf(
+    (dto: HandleOperatorCallDto) => dto.outcome === OperatorCallOutcome.ORDER,
+  )
+  @IsOptional()
+  @IsEnum(OrderFulfillmentMode)
+  fulfillmentMode?: OrderFulfillmentMode;
+
+  @ApiPropertyOptional({
+    description: 'Joyida yuvuvchi (faqat fulfillmentMode=on_site)',
+  })
+  @ValidateIf(
+    (dto: HandleOperatorCallDto) => dto.outcome === OperatorCallOutcome.ORDER,
+  )
+  @IsOptional()
+  @IsUUID()
+  onSiteWasherId?: string;
 
   @ApiPropertyOptional()
   @ValidateIf(
@@ -119,6 +141,25 @@ export class HandleOperatorCallDto {
   @IsOptional()
   @IsDateString()
   pickupScheduledAt?: string;
+
+  @ApiPropertyOptional({ description: 'Joyida yuvuvchi uchun izoh' })
+  @ValidateIf(
+    (dto: HandleOperatorCallDto) => dto.outcome === OperatorCallOutcome.ORDER,
+  )
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  onSiteNote?: string;
+
+  @ApiPropertyOptional({
+    description: 'Ixtiyoriy: joyida tashrif vaqti (ISO)',
+  })
+  @ValidateIf(
+    (dto: HandleOperatorCallDto) => dto.outcome === OperatorCallOutcome.ORDER,
+  )
+  @IsOptional()
+  @IsDateString()
+  onSiteScheduledAt?: string;
 
   @ApiPropertyOptional({ enum: OrderPriority })
   @ValidateIf(

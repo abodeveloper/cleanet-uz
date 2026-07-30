@@ -38,6 +38,7 @@ const FIELD_ROLES: UserRole[] = [
   UserRole.DRIVER,
   UserRole.WASHER,
   UserRole.PACKAGER,
+  UserRole.ON_SITE_WASHER,
 ];
 
 @Injectable()

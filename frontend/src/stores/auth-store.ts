@@ -8,6 +8,7 @@ export type UserRole =
   | 'operator'
   | 'cashier'
   | 'driver'
+  | 'on_site_washer'
   | 'washer'
   | 'packager';
 

@@ -18,6 +18,11 @@ const ROLE_ITEM_TRANSITIONS: Partial<
     [OrderLifecycleStatus.WASHED]: OrderLifecycleStatus.PACKAGING,
     [OrderLifecycleStatus.PACKAGING]: OrderLifecycleStatus.PACKAGED,
   },
+  [UserRole.ON_SITE_WASHER]: {
+    [OrderLifecycleStatus.PENDING]: OrderLifecycleStatus.IN_TRANSIT,
+    [OrderLifecycleStatus.IN_TRANSIT]: OrderLifecycleStatus.WASHING,
+    [OrderLifecycleStatus.WASHING]: OrderLifecycleStatus.COMPLETED,
+  },
 };
 
 export function getNextItemStatusForRole(

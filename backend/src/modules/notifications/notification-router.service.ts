@@ -5,6 +5,7 @@ import {
   NotificationCategory,
   NotificationChannel,
   OrderActivityType,
+  OrderFulfillmentMode,
   OrderLifecycleStatus,
   OrderPriority,
   PaymentMethod,
@@ -38,13 +39,37 @@ export class NotificationRouterService {
     const result: RoutingResult = { inApp: [], outbound: [] };
     const n = order.orderNumber;
     const companyId = order.companyId;
+    const isOnSite = order.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
 
     switch (event.activityType) {
       // ===== Buyurtma yaratish / olib kelish =====
 
-      // Ochiq (haydovchisiz) buyurtma -> barcha haydovchilar. Biriktirilgan bo'lsa
-      // PICKUP_DRIVER_ASSIGNED alohida xabar beradi (takror bo'lmasin).
+      // Ochiq buyurtma: sex → haydovchilar; joyida → joyida yuvuvchilar.
+      // Biriktirilgan bo'lsa alohida ASSIGNED xabari bor (takror bo'lmasin).
       case OrderActivityType.ORDER_CREATED: {
+        if (isOnSite) {
+          if (order.onSiteWasherId) break;
+          const washers = await this.recipients.byRole(
+            companyId,
+            UserRole.ON_SITE_WASHER,
+          );
+          const express = order.priority === OrderPriority.EXPRESS;
+          this.addAll(result, washers, {
+            category: NotificationCategory.TASK,
+            type: event.activityType,
+            title: express
+              ? `⚡ Tezkor joyida yuvish — #${n}`
+              : `Yangi joyida yuvish — #${n}`,
+            body: express
+              ? 'Tezkor buyurtma — imkon qadar tez qabul qilib oling.'
+              : 'Joyida yuvish uchun ochiq. Vazifani oling.',
+            data: this.d(
+              order,
+              express ? 'onsite_order_open_express' : 'onsite_order_open',
+            ),
+          });
+          break;
+        }
         if (order.driverId) break;
         const drivers = await this.recipients.byRole(
           companyId,
@@ -69,6 +94,27 @@ export class NotificationRouterService {
       }
 
       case OrderActivityType.PICKUP_DRIVER_ASSIGNED: {
+        if (isOnSite) {
+          // Legacy yozuvlar — yangi ON_SITE_WASHER_ASSIGNED ga o'tkazilgan
+          if (order.onSiteWasherId) {
+            const express = order.priority === OrderPriority.EXPRESS;
+            this.add(result, order.onSiteWasherId, {
+              category: NotificationCategory.TASK,
+              type: event.activityType,
+              title: express
+                ? `⚡ Sizga tezkor joyida yuvish tayinlandi — #${n}`
+                : `Sizga joyida yuvish tayinlandi — #${n}`,
+              body: express
+                ? 'Tezkor — mijoz manziliga tezroq boring.'
+                : 'Mijoz manzilida yuvish uchun tashrif buyuring.',
+              data: this.d(
+                order,
+                express ? 'onsite_assigned_express' : 'onsite_assigned',
+              ),
+            });
+          }
+          break;
+        }
         if (order.driverId) {
           const express = order.priority === OrderPriority.EXPRESS;
           this.add(result, order.driverId, {
@@ -89,25 +135,53 @@ export class NotificationRouterService {
         break;
       }
 
-      // Ochiq buyurtmani haydovchi oldi -> operator/admin xabardor bo'ladi.
+      case OrderActivityType.ON_SITE_WASHER_ASSIGNED: {
+        if (order.onSiteWasherId) {
+          const express = order.priority === OrderPriority.EXPRESS;
+          this.add(result, order.onSiteWasherId, {
+            category: NotificationCategory.TASK,
+            type: event.activityType,
+            title: express
+              ? `⚡ Sizga tezkor joyida yuvish tayinlandi — #${n}`
+              : `Sizga joyida yuvish tayinlandi — #${n}`,
+            body: express
+              ? 'Tezkor — mijoz manziliga tezroq boring.'
+              : 'Mijoz manzilida yuvish uchun tashrif buyuring.',
+            data: this.d(
+              order,
+              express ? 'onsite_assigned_express' : 'onsite_assigned',
+            ),
+          });
+        }
+        break;
+      }
+
+      // Ochiq buyurtmani xodim oldi -> operator/admin xabardor bo'ladi.
       case OrderActivityType.ORDER_CLAIMED: {
         const staff = await this.recipients.operatorsAndAdmins(companyId);
         this.addAll(result, staff, {
           category: NotificationCategory.ORDER,
           type: event.activityType,
-          title: `Haydovchi buyurtmani qabul qildi — #${n}`,
-          data: this.d(order, 'order_claimed'),
+          title: isOnSite
+            ? `Joyida yuvuvchi buyurtmani oldi — #${n}`
+            : `Haydovchi buyurtmani qabul qildi — #${n}`,
+          data: this.d(order, isOnSite ? 'onsite_order_claimed' : 'order_claimed'),
         });
         break;
       }
 
-      // Haydovchi mijozga olishga yo'lga chiqdi -> mijozga SMS/Telegram.
-      case OrderActivityType.EN_ROUTE_CONFIRMED: {
+      // Yo'lga chiqdi -> mijozga SMS/Telegram.
+      case OrderActivityType.EN_ROUTE_CONFIRMED:
+      case OrderActivityType.ON_SITE_EN_ROUTE: {
         await this.notifyCustomer(
           result,
           order,
-          `Haydovchimiz #${n} buyurtmangizni olish uchun yo'lga chiqdi.`,
-          'customer_pickup',
+          isOnSite || event.activityType === OrderActivityType.ON_SITE_EN_ROUTE
+            ? `Yuvuvchimiz #${n} buyurtmangiz uchun tashrifga yo'lga chiqdi.`
+            : `Haydovchimiz #${n} buyurtmangizni olish uchun yo'lga chiqdi.`,
+          isOnSite || event.activityType === OrderActivityType.ON_SITE_EN_ROUTE
+            ? 'customer_onsite_visit'
+            : 'customer_pickup',
         );
         break;
       }
@@ -129,8 +203,9 @@ export class NotificationRouterService {
         break;
       }
 
-      // Mavjud buyurtmaga yangi buyumlar qo'shildi -> yuvuvchilar.
+      // Mavjud buyurtmaga yangi buyumlar qo'shildi -> yuvuvchilar (faqat sex).
       case OrderActivityType.ORDER_ITEMS_ADDED: {
+        if (isOnSite) break;
         const washers = await this.recipients.byRole(
           companyId,
           UserRole.WASHER,
@@ -306,8 +381,10 @@ export class NotificationRouterService {
         this.addAll(result, staff, {
           category: NotificationCategory.ORDER,
           type: event.activityType,
-          title: `Buyurtma yetkazildi — #${n}`,
-          data: this.d(order, 'delivery_completed'),
+          title: isOnSite
+            ? `Joyida yuvish yakunlandi — #${n}`
+            : `Buyurtma yetkazildi — #${n}`,
+          data: this.d(order, isOnSite ? 'onsite_completed' : 'delivery_completed'),
         });
         break;
       }
@@ -404,9 +481,14 @@ export class NotificationRouterService {
       //  • Naqd — jismonan kassaga topshirish kutilmoqda.
       //  • Click/Terminal — pul allaqachon o'tgan, faqat tasdiqlash kutilmoqda.
       //  • Aralash (bir nechta usul) — yig'ma bitta xabar (tender tafsiloti bilan).
-      case OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER: {
+      case OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER:
+      case OrderActivityType.PAYMENT_COLLECTED_BY_ON_SITE_WASHER: {
         const staff = await this.recipients.financeStaffAndAdmins(companyId);
         const tender = this.tenderLines(event);
+        const onSitePayment =
+          isOnSite ||
+          event.activityType ===
+            OrderActivityType.PAYMENT_COLLECTED_BY_ON_SITE_WASHER;
 
         let title: string;
         let body: string;
@@ -422,12 +504,13 @@ export class NotificationRouterService {
           const anyCash = tender.some(
             (t) => (t.method as PaymentMethod) === PaymentMethod.CASH,
           );
-          title = `Haydovchi mijozdan aralash to'lov oldi — #${n}`;
+          const who = onSitePayment ? 'Joyida yuvuvchi' : 'Haydovchi';
+          title = `${who} mijozdan aralash to'lov oldi — #${n}`;
           // Aralash to'lovda HAR BIR qism alohida tasdiqlanishi kerak; naqd bo'lsa
-          // uni haydovchi jismonan kassaga topshiradi.
+          // uni xodim jismonan kassaga topshiradi.
           body = `${breakdown}. ${
             anyCash
-              ? "Har bir to'lovni kassada tasdiqlang; naqd pulni haydovchi topshiradi."
+              ? "Har bir to'lovni kassada tasdiqlang; naqd pulni xodim topshiradi."
               : "Har bir to'lovni tekshirib tasdiqlang."
           }`;
         } else {
@@ -440,10 +523,11 @@ export class NotificationRouterService {
             ? single.hasReceipt
             : !!this.metaStr(event, 'receiptUrl');
           const what = isAdvance ? 'avans' : "to'lov";
+          const who = onSitePayment ? 'Joyida yuvuvchi' : 'Haydovchi';
 
           title = isCash
-            ? `Haydovchi mijozdan naqd ${what} oldi — #${n}`
-            : `Haydovchi mijozdan ${what} oldi (${this.paymentMethodLabel(method)}) — #${n}`;
+            ? `${who} mijozdan naqd ${what} oldi — #${n}`
+            : `${who} mijozdan ${what} oldi (${this.paymentMethodLabel(method)}) — #${n}`;
           body = isCash
             ? 'Kassaga topshirilishini tasdiqlang.'
             : hasReceipt
@@ -461,9 +545,10 @@ export class NotificationRouterService {
         break;
       }
 
-      // To'lov kassada tasdiqlandi -> o'sha haydovchiga.
+      // To'lov kassada tasdiqlandi -> o'sha yig'uvchiga.
       case OrderActivityType.PAYMENT_HANDOVER_CONFIRMED: {
-        const driverId = this.metaId(event, 'driverId');
+        const driverId =
+          this.metaId(event, 'collectedById') ?? this.metaId(event, 'driverId');
         if (driverId) {
           const method = this.metaStr(event, 'paymentMethod');
           const isCash = method === PaymentMethod.CASH;
@@ -704,6 +789,7 @@ export class NotificationRouterService {
       orderId: order.id,
       orderNumber: order.orderNumber,
       url: `/orders/${order.id}`,
+      fulfillmentMode: order.fulfillmentMode,
     };
   }
 

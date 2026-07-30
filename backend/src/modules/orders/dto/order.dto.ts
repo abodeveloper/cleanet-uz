@@ -24,6 +24,7 @@ import {
   OrderPriority,
   OrderDiscountType,
   OrderLogisticsMode,
+  OrderFulfillmentMode,
   RewashCategory,
   CancelReasonCategory,
 } from '../../../common/enums';
@@ -82,6 +83,21 @@ export class CreateOrderDto {
   @IsUUID()
   customerId: string;
 
+  @ApiPropertyOptional({
+    enum: OrderFulfillmentMode,
+    default: OrderFulfillmentMode.WORKSHOP,
+  })
+  @IsOptional()
+  @IsEnum(OrderFulfillmentMode)
+  fulfillmentMode?: OrderFulfillmentMode;
+
+  @ApiPropertyOptional({
+    description: 'Joyida yuvuvchi (faqat fulfillmentMode=on_site)',
+  })
+  @IsOptional()
+  @IsUUID()
+  onSiteWasherId?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()
@@ -123,11 +139,26 @@ export class CreateOrderDto {
   driverNote?: string;
 
   @ApiPropertyOptional({
+    description: 'Joyida yuvuvchi uchun izoh (faqat on_site)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  onSiteNote?: string;
+
+  @ApiPropertyOptional({
     description: 'Ixtiyoriy: olib kelish rejalashtirilgan vaqt (ISO)',
   })
   @IsOptional()
   @IsDateString()
   pickupScheduledAt?: string;
+
+  @ApiPropertyOptional({
+    description: 'Ixtiyoriy: joyida tashrif vaqti (ISO)',
+  })
+  @IsOptional()
+  @IsDateString()
+  onSiteScheduledAt?: string;
 
   @ApiPropertyOptional({ enum: OrderPriority, default: OrderPriority.NORMAL })
   @IsOptional()
@@ -271,6 +302,16 @@ export class AssignDriverDto {
   @IsOptional()
   @IsUUID()
   driverId?: string | null;
+}
+
+export class AssignOnSiteWasherDto {
+  @ApiPropertyOptional({
+    description: "Bo'sh qoldirilsa — ochiq navbat (claim)",
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID()
+  onSiteWasherId?: string | null;
 }
 
 export class AssignDeliveryDriverDto {
@@ -483,6 +524,15 @@ export class RecordPickupLineDto {
   @Type(() => Number)
   @IsNumber()
   length?: number;
+
+  @ApiPropertyOptional({
+    description: 'Kelishilgan birlik narxi (bo‘sh bo‘lsa katalog narxi)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  unitPrice?: number;
 }
 
 export class RecordPickupItemsDto {
@@ -521,6 +571,28 @@ export class WorkerSharePercentDto {
   @Min(0)
   @Max(100)
   percent!: number;
+}
+
+/** Joyida ishni boshlash: buyumlar + ixtiyoriy yordamchi yuvuvchilar. */
+export class StartOnSiteWorkDto {
+  @ApiProperty({ type: [RecordPickupLineDto] })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => RecordPickupLineDto)
+  lines: RecordPickupLineDto[];
+
+  @ApiPropertyOptional({ type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('all', { each: true })
+  additionalWasherIds?: string[];
+
+  @ApiPropertyOptional({ type: [WorkerSharePercentDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => WorkerSharePercentDto)
+  shares?: WorkerSharePercentDto[];
 }
 
 export class MeasureAndWashDto {
@@ -746,6 +818,21 @@ export class UpdateOrderAdminDto {
   @IsString()
   @MaxLength(1000)
   driverNote?: string;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Joyida tashrif vaqti (ISO) yoki tozalash uchun null',
+  })
+  @IsOptional()
+  @ValidateIf((o: UpdateOrderAdminDto) => o.onSiteScheduledAt !== null)
+  @IsDateString()
+  onSiteScheduledAt?: string | null;
+
+  @ApiPropertyOptional({ description: 'Joyida yuvuvchi uchun izoh' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  onSiteNote?: string;
 
   @ApiPropertyOptional({ enum: OrderPriority })
   @IsOptional()

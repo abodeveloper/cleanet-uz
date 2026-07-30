@@ -7,6 +7,8 @@ export interface Service {
   washerRate: string;
   /** Qadoqlovchiga shu xizmat uchun haq. '0' — umumiy tarif ishlatiladi. */
   packagerRate: string;
+  /** Joyida yuvuvchiga haq. '0' — washerRate fallback. */
+  onSiteWasherRate: string;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;

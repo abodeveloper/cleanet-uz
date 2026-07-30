@@ -80,6 +80,7 @@ export function ServicesPage() {
       unitType: 'sq_meter',
       washerRate: '',
       packagerRate: '',
+      onSiteWasherRate: '',
     },
   });
 
@@ -91,6 +92,7 @@ export function ServicesPage() {
       unitType: 'sq_meter',
       washerRate: '',
       packagerRate: '',
+      onSiteWasherRate: '',
       isActive: 'true',
     },
   });
@@ -110,6 +112,7 @@ export function ServicesPage() {
       unitType: 'sq_meter',
       washerRate: '',
       packagerRate: '',
+      onSiteWasherRate: '',
     });
     setCreateOpen(true);
   };
@@ -122,6 +125,7 @@ export function ServicesPage() {
       unitType: service.unitType,
       washerRate: rateFieldValue(service.washerRate),
       packagerRate: rateFieldValue(service.packagerRate),
+      onSiteWasherRate: rateFieldValue(service.onSiteWasherRate),
       isActive: service.isActive ? 'true' : 'false',
     });
     setEditOpen(true);
@@ -261,6 +265,10 @@ export function ServicesPage() {
                         label={t('payrollSettings.packager')}
                         rate={s.packagerRate}
                       />
+                      <WorkerRate
+                        label={t('roles.on_site_washer')}
+                        rate={s.onSiteWasherRate}
+                      />
                     </div>
                   </TableCell>
                   <TableCell>
@@ -354,6 +362,12 @@ export function ServicesPage() {
               hint={`so'm/${serviceUnits[createUnit] ?? createUnit}`}
               money
             />
+            <FormInput<CreateServiceFormData>
+              name="onSiteWasherRate"
+              label={t('roles.on_site_washer')}
+              hint={`so'm/${serviceUnits[createUnit] ?? createUnit}`}
+              money
+            />
           </div>
         </div>
       </FormDialog>
@@ -407,6 +421,12 @@ export function ServicesPage() {
             <FormInput<UpdateServiceFormData>
               name="packagerRate"
               label={t('payrollSettings.packager')}
+              hint={`so'm/${serviceUnits[editUnit] ?? editUnit}`}
+              money
+            />
+            <FormInput<UpdateServiceFormData>
+              name="onSiteWasherRate"
+              label={t('roles.on_site_washer')}
               hint={`so'm/${serviceUnits[editUnit] ?? editUnit}`}
               money
             />

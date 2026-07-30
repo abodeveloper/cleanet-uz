@@ -4,6 +4,8 @@ export interface DashboardStats {
   totalOrders: number;
   completedOrders: number;
   pendingOrders: number;
+  pendingWorkshop?: number;
+  pendingOnSite?: number;
   totalCustomers: number;
   totalRevenue: string;
   totalDebt: string;

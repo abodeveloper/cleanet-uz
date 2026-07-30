@@ -35,7 +35,7 @@ import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { toDatetimeLocalValue, fromDatetimeLocalValue } from '@/lib/format-date';
 
-const FIELD_ROLES = new Set(['driver', 'washer', 'packager']);
+const FIELD_ROLES = new Set(['driver', 'on_site_washer', 'washer', 'packager']);
 
 interface AddExpenseDialogProps {
   open: boolean;

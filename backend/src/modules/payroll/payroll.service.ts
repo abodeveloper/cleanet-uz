@@ -1036,6 +1036,7 @@ export class PayrollService {
       unitType: s.unitType,
       washerRate: Number(s.washerRate) || 0,
       packagerRate: Number(s.packagerRate) || 0,
+      onSiteWasherRate: Number(s.onSiteWasherRate) || 0,
     }));
 
     return {
@@ -1069,9 +1070,13 @@ export class PayrollService {
         name: service.name,
         washerRate: service.washerRate,
         packagerRate: service.packagerRate,
+        onSiteWasherRate: service.onSiteWasherRate,
       };
       service.washerRate = row.washerRate.toFixed(2);
       service.packagerRate = row.packagerRate.toFixed(2);
+      if (row.onSiteWasherRate != null) {
+        service.onSiteWasherRate = row.onSiteWasherRate.toFixed(2);
+      }
       await this.domainAudit.record({
         entityType: DomainAuditEntityType.SERVICE,
         entityId: service.id,
@@ -1083,6 +1088,7 @@ export class PayrollService {
             name: service.name,
             washerRate: service.washerRate,
             packagerRate: service.packagerRate,
+            onSiteWasherRate: service.onSiteWasherRate,
           },
         },
       });
@@ -1098,7 +1104,9 @@ export class PayrollService {
    */
   private async resolveServiceRates(role: UserRole, rates: ResolvedRates) {
     const isProduction =
-      role === UserRole.WASHER || role === UserRole.PACKAGER;
+      role === UserRole.WASHER ||
+      role === UserRole.PACKAGER ||
+      role === UserRole.ON_SITE_WASHER;
     if (!isProduction || rates.payModel === PayModel.PERCENT) return [];
 
     const companyId = this.tenantService.requireCompanyId();
@@ -1108,14 +1116,22 @@ export class PayrollService {
     });
 
     return services
-      .map((s) => ({
-        serviceId: s.id,
-        serviceName: s.name,
-        unitType: s.unitType,
-        rate:
-          Number(role === UserRole.PACKAGER ? s.packagerRate : s.washerRate) ||
-          0,
-      }))
+      .map((s) => {
+        let rate = 0;
+        if (role === UserRole.PACKAGER) rate = Number(s.packagerRate) || 0;
+        else if (role === UserRole.ON_SITE_WASHER) {
+          rate =
+            Number(s.onSiteWasherRate) > 0
+              ? Number(s.onSiteWasherRate)
+              : Number(s.washerRate) || 0;
+        } else rate = Number(s.washerRate) || 0;
+        return {
+          serviceId: s.id,
+          serviceName: s.name,
+          unitType: s.unitType,
+          rate,
+        };
+      })
       .filter((r) => r.rate > 0);
   }
 
@@ -1348,7 +1364,11 @@ export class PayrollService {
     const raw =
       role === WorkLogRole.PACKAGER
         ? item.service.packagerRate
-        : item.service.washerRate;
+        : role === WorkLogRole.ON_SITE_WASHER
+          ? Number(item.service.onSiteWasherRate) > 0
+            ? item.service.onSiteWasherRate
+            : item.service.washerRate
+          : item.service.washerRate;
     const rate = Number(raw) || 0;
     return rate > 0 ? rate : null;
   }
@@ -1361,7 +1381,7 @@ export class PayrollService {
     worker: User,
     settings: PayrollSettings,
     plan: CompensationPlan | null,
-    service: Pick<Service, 'washerRate' | 'packagerRate'>,
+    service: Pick<Service, 'washerRate' | 'packagerRate' | 'onSiteWasherRate'>,
     role: WorkLogRole,
   ): { unitRate: string | null; percent: string | null } {
     const rates = this.resolveRates(worker, settings, plan);
@@ -1374,7 +1394,11 @@ export class PayrollService {
     const raw =
       role === WorkLogRole.PACKAGER
         ? service.packagerRate
-        : service.washerRate;
+        : role === WorkLogRole.ON_SITE_WASHER
+          ? Number(service.onSiteWasherRate) > 0
+            ? service.onSiteWasherRate
+            : service.washerRate
+          : service.washerRate;
     return {
       unitRate: (Number(raw) || 0).toFixed(2),
       percent: null,
@@ -1774,7 +1798,11 @@ export class PayrollService {
       where: {
         companyId,
         status: WorkLogStatus.RETURNED,
-        role: In([WorkLogRole.WASHER, WorkLogRole.PACKAGER]),
+        role: In([
+          WorkLogRole.WASHER,
+          WorkLogRole.PACKAGER,
+          WorkLogRole.ON_SITE_WASHER,
+        ]),
         ...(includePaid
           ? { returnedAt: Between(from, to) }
           : {
@@ -1904,7 +1932,11 @@ export class PayrollService {
           where: {
             companyId,
             status: WorkLogStatus.COUNTED,
-            role: In([WorkLogRole.WASHER, WorkLogRole.PACKAGER]),
+            role: In([
+          WorkLogRole.WASHER,
+          WorkLogRole.PACKAGER,
+          WorkLogRole.ON_SITE_WASHER,
+        ]),
             ...(includePaid
               ? { completedAt: Between(from, to) }
               : {
@@ -2662,7 +2694,9 @@ export class PayrollService {
     const variableAmount = me?.variableAmount ?? 0;
     const payrollBonus = me?.bonusAmount ?? 0;
     const rewashApplicable =
-      worker.role === UserRole.WASHER || worker.role === UserRole.PACKAGER;
+      worker.role === UserRole.WASHER ||
+      worker.role === UserRole.PACKAGER ||
+      worker.role === UserRole.ON_SITE_WASHER;
     const rewashPenalty = rewashApplicable ? (me?.penaltyAmount ?? 0) : 0;
     const earned = me?.earned ?? 0;
     const workDays = me?.workDays ?? 0;
@@ -3116,7 +3150,11 @@ export class PayrollService {
     }
     const rows: OrderRow[] = [];
 
-    if (role === 'washer' || role === 'packager') {
+    if (
+      role === 'washer' ||
+      role === 'packager' ||
+      role === 'on_site_washer'
+    ) {
       const logs = await this.workLogRepo
         .createQueryBuilder('log')
         .innerJoin(Order, 'ord', 'ord.id = log.orderId')

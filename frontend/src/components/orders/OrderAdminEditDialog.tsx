@@ -25,7 +25,10 @@ function orderToAdminDefaults(order: OrderDetail): UpdateOrderAdminFormData {
 
   return {
     notes: order.notes ?? '',
-    driverNote: order.driverNote ?? '',
+    driverNote:
+      order.fulfillmentMode === 'on_site'
+        ? (order.onSiteNote ?? order.driverNote ?? '')
+        : (order.driverNote ?? ''),
     deliveryNotes: order.deliveryNotes ?? '',
     priority: order.priority === 'express' ? 'express' : 'normal',
     discountEnabled: hasOrderDiscountEnabled(order),
@@ -94,14 +97,24 @@ export function OrderAdminEditDialog({
       />
       <FormTextarea
         name="driverNote"
-        label={t('createOrder.fields.driverNote')}
-        placeholder={t('createOrder.fields.driverNotePlaceholder')}
+        label={
+          order.fulfillmentMode === 'on_site'
+            ? t('createOrder.fields.onSiteNote')
+            : t('createOrder.fields.driverNote')
+        }
+        placeholder={
+          order.fulfillmentMode === 'on_site'
+            ? t('createOrder.fields.onSiteNotePlaceholder')
+            : t('createOrder.fields.driverNotePlaceholder')
+        }
       />
-      <FormTextarea
-        name="deliveryNotes"
-        label={t('orderDetail.deliveryDialog.notesLabel')}
-        placeholder={t('tasks.operator.deliveryNotes')}
-      />
+      {order.fulfillmentMode !== 'on_site' ? (
+        <FormTextarea
+          name="deliveryNotes"
+          label={t('orderDetail.deliveryDialog.notesLabel')}
+          placeholder={t('tasks.operator.deliveryNotes')}
+        />
+      ) : null}
       <OrderDiscountSection services={services} />
     </FormDialog>
   );

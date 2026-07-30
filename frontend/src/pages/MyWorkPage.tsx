@@ -13,6 +13,7 @@ import {
 } from './tasks/TaskTabStyles';
 import { DriverTasksList } from './tasks/DriverTasksList';
 import { WorkQueueStagePanel } from './tasks/WorkQueueStagePanel';
+import { OnSiteTasksList } from './tasks/OnSiteTasksList';
 
 function DriverMyWorkView() {
   const { t } = useTranslation();
@@ -81,6 +82,20 @@ function WasherMyWorkView() {
   );
 }
 
+function OnSiteMyWorkView() {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={t('myWork.title')}
+        description={t('tasks.onSite.description')}
+        icon={ClipboardList}
+      />
+      <OnSiteTasksList stage="done" empty={t('tasks.onSite.empty.done')} />
+    </div>
+  );
+}
+
 function PackagerMyWorkView() {
   const { t } = useTranslation();
 
@@ -104,6 +119,7 @@ export function MyWorkPage() {
   }
 
   if (role === 'driver') return <DriverMyWorkView />;
+  if (role === 'on_site_washer') return <OnSiteMyWorkView />;
   if (role === 'washer') return <WasherMyWorkView />;
   return <PackagerMyWorkView />;
 }

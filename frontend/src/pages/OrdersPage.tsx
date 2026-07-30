@@ -58,7 +58,7 @@ export function OrdersPage() {
     sortOrder,
     toggleSort,
   } = useListFilters(
-    { status: "", priority: "", period: "", dateFrom: "", dateTo: "" },
+    { status: "", priority: "", fulfillmentMode: "", period: "", dateFrom: "", dateTo: "" },
     300,
     { defaultSortBy: "createdAt", defaultSortOrder: "desc" },
   );
@@ -122,6 +122,16 @@ export function OrdersPage() {
             options: orderPriorityOptions,
             onChange: (value) => setFilter("priority", value),
           },
+          {
+            key: "fulfillmentMode",
+            label: t("orders.filters.fulfillmentMode"),
+            value: filters.fulfillmentMode,
+            options: [
+              { value: "workshop", label: t("fulfillmentMode.workshop") },
+              { value: "on_site", label: t("fulfillmentMode.on_site") },
+            ],
+            onChange: (value) => setFilter("fulfillmentMode", value),
+          },
         ]}
         onClear={clearAll}
         showClear={hasActiveFilters}
@@ -164,6 +174,7 @@ export function OrdersPage() {
                   onSort={toggleSort!}
                 />
                 <TableHead>{t("orders.table.priority")}</TableHead>
+                <TableHead>{t("orders.table.fulfillmentMode")}</TableHead>
                 <SortableTableHead
                   label={t("common.fields.status")}
                   column="status"
@@ -234,6 +245,11 @@ export function OrdersPage() {
                           {t("orderPriority.normal")}
                         </Badge>
                       )}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={order.fulfillmentMode === "on_site" ? "success" : "muted"}>
+                        {t(`fulfillmentMode.${order.fulfillmentMode ?? "workshop"}`)}
+                      </Badge>
                     </TableCell>
                     <TableCell>
                       <OrderStatusCell order={order} />

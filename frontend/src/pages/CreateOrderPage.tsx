@@ -92,6 +92,7 @@ export function CreateOrderPage() {
   const lookupPhone = useWatch({ control: form.control, name: 'lookupPhone' });
   const customerId = useWatch({ control: form.control, name: 'customerId' });
   const outcome = useWatch({ control: form.control, name: 'outcome' });
+  const fulfillmentMode = useWatch({ control: form.control, name: 'fulfillmentMode' });
   const driverId = useWatch({ control: form.control, name: 'driverId' });
   const sameAsPickupDriver = useWatch({
     control: form.control,
@@ -167,6 +168,13 @@ export function CreateOrderPage() {
   const drivers = [
     { value: '', label: t('createOrder.fields.driverPool') },
     ...(formData?.drivers.map((d) => ({ value: d.id, label: d.fullName })) ?? []),
+  ];
+  const onSiteWashers = [
+    { value: '', label: t('createOrder.fields.onSiteWasherPool') },
+    ...(formData?.onSiteWashers.map((worker) => ({
+      value: worker.id,
+      label: worker.fullName,
+    })) ?? []),
   ];
 
   const hasExistingCustomer = Boolean(customerId);
@@ -292,7 +300,11 @@ export function CreateOrderPage() {
                 <Card>
                   <CardHeader>
                     <CardTitle>{t('createOrder.sections.basicInfo')}</CardTitle>
-                    <CardDescription>{t('createOrder.sections.basicInfoHintV3')}</CardDescription>
+                    <CardDescription>
+                      {fulfillmentMode === 'on_site'
+                        ? t('createOrder.sections.basicInfoHintOnSite')
+                        : t('createOrder.sections.basicInfoHintV3')}
+                    </CardDescription>
                   </CardHeader>
                   <CardContent className="grid gap-4">
                     <FormSelect<OperatorCallFormData>
@@ -303,97 +315,133 @@ export function CreateOrderPage() {
                         { value: 'express', label: t('orderPriority.express') },
                       ]}
                     />
-                    <FormSelect<OperatorCallFormData>
-                      name="pickupMode"
-                      label={t('createOrder.fields.pickupMode')}
-                      options={[
-                        {
-                          value: 'driver',
-                          label: t('createOrder.logisticsMode.driver'),
-                        },
-                        {
-                          value: 'customer',
-                          label: t('createOrder.logisticsMode.customerPickup'),
-                        },
-                      ]}
-                    />
-                    <FormSelect<OperatorCallFormData>
-                      name="deliveryMode"
-                      label={t('createOrder.fields.deliveryMode')}
-                      options={[
-                        {
-                          value: 'driver',
-                          label: t('createOrder.logisticsMode.driver'),
-                        },
-                        {
-                          value: 'customer',
-                          label: t('createOrder.logisticsMode.customerDelivery'),
-                        },
-                      ]}
-                    />
-                    {pickupMode === 'driver' ? (
+                    <div className="space-y-2">
+                      <label className="text-sm font-medium">
+                        {t('createOrder.fields.fulfillmentMode')}
+                      </label>
+                      <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted p-1">
+                        {(['workshop', 'on_site'] as const).map((mode) => (
+                          <Button
+                            key={mode}
+                            type="button"
+                            variant={fulfillmentMode === mode ? 'default' : 'ghost'}
+                            onClick={() => form.setValue('fulfillmentMode', mode)}
+                          >
+                            {t(`fulfillmentMode.${mode}`)}
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+                    {fulfillmentMode === 'on_site' ? (
                       <>
                         <FormSearchableSelect<OperatorCallFormData>
-                          name="driverId"
-                          label={t('createOrder.fields.pickupDriver')}
-                          options={drivers}
+                          name="onSiteWasherId"
+                          label={t('createOrder.fields.onSiteWasher')}
+                          options={onSiteWashers}
                         />
                         <div>
                           <label className="mb-1 block text-sm font-medium">
-                            {t('createOrder.fields.pickupScheduledAt')}
+                            {t('createOrder.fields.onSiteScheduledAt')}
                           </label>
                           <Input
                             type="datetime-local"
-                            value={form.watch('pickupScheduledAt')}
+                            value={form.watch('onSiteScheduledAt')}
                             onChange={(e) =>
-                              form.setValue('pickupScheduledAt', e.target.value)
+                              form.setValue('onSiteScheduledAt', e.target.value)
                             }
                           />
                         </div>
                         <FormTextarea<OperatorCallFormData>
-                          name="driverNote"
-                          label={t('createOrder.fields.driverNote')}
-                          placeholder={t('createOrder.fields.driverNotePlaceholder')}
+                          name="onSiteNote"
+                          label={t('createOrder.fields.onSiteNote')}
+                          placeholder={t(
+                            'createOrder.fields.onSiteNotePlaceholder',
+                          )}
                         />
                       </>
                     ) : (
-                      <p className="text-sm text-muted-foreground">
-                        {t('createOrder.fields.customerPickupHint')}
-                      </p>
-                    )}
-                    {deliveryMode === 'driver' ? (
                       <>
+                        <FormSelect<OperatorCallFormData>
+                          name="pickupMode"
+                          label={t('createOrder.fields.pickupMode')}
+                          options={[
+                            { value: 'driver', label: t('createOrder.logisticsMode.driver') },
+                            { value: 'customer', label: t('createOrder.logisticsMode.customerPickup') },
+                          ]}
+                        />
+                        <FormSelect<OperatorCallFormData>
+                          name="deliveryMode"
+                          label={t('createOrder.fields.deliveryMode')}
+                          options={[
+                            { value: 'driver', label: t('createOrder.logisticsMode.driver') },
+                            { value: 'customer', label: t('createOrder.logisticsMode.customerDelivery') },
+                          ]}
+                        />
                         {pickupMode === 'driver' ? (
-                          <label className="flex cursor-pointer items-center gap-3">
-                            <input
-                              type="checkbox"
-                              className="size-4 rounded accent-primary"
-                              checked={sameAsPickupDriver}
-                              onChange={(e) => {
-                                const checked = e.target.checked;
-                                form.setValue('sameAsPickupDriver', checked);
-                                if (checked) {
-                                  form.setValue('deliveryDriverId', driverId ?? '');
-                                }
-                              }}
+                          <>
+                            <FormSearchableSelect<OperatorCallFormData>
+                              name="driverId"
+                              label={t('createOrder.fields.pickupDriver')}
+                              options={drivers}
                             />
-                            <span className="text-sm font-medium">
-                              {t('createOrder.fields.sameAsPickupDriver')}
-                            </span>
-                          </label>
-                        ) : null}
-                        {pickupMode !== 'driver' || !sameAsPickupDriver ? (
-                          <FormSearchableSelect<OperatorCallFormData>
-                            name="deliveryDriverId"
-                            label={t('createOrder.fields.deliveryDriver')}
-                            options={drivers}
-                          />
-                        ) : null}
+                            <div>
+                              <label className="mb-1 block text-sm font-medium">
+                                {t('createOrder.fields.pickupScheduledAt')}
+                              </label>
+                              <Input
+                                type="datetime-local"
+                                value={form.watch('pickupScheduledAt')}
+                                onChange={(e) =>
+                                  form.setValue('pickupScheduledAt', e.target.value)
+                                }
+                              />
+                            </div>
+                            <FormTextarea<OperatorCallFormData>
+                              name="driverNote"
+                              label={t('createOrder.fields.driverNote')}
+                              placeholder={t('createOrder.fields.driverNotePlaceholder')}
+                            />
+                          </>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">
+                            {t('createOrder.fields.customerPickupHint')}
+                          </p>
+                        )}
+                        {deliveryMode === 'driver' ? (
+                          <>
+                            {pickupMode === 'driver' ? (
+                              <label className="flex cursor-pointer items-center gap-3">
+                                <input
+                                  type="checkbox"
+                                  className="size-4 rounded accent-primary"
+                                  checked={sameAsPickupDriver}
+                                  onChange={(e) => {
+                                    const checked = e.target.checked;
+                                    form.setValue('sameAsPickupDriver', checked);
+                                    if (checked) {
+                                      form.setValue('deliveryDriverId', driverId ?? '');
+                                    }
+                                  }}
+                                />
+                                <span className="text-sm font-medium">
+                                  {t('createOrder.fields.sameAsPickupDriver')}
+                                </span>
+                              </label>
+                            ) : null}
+                            {pickupMode !== 'driver' || !sameAsPickupDriver ? (
+                              <FormSearchableSelect<OperatorCallFormData>
+                                name="deliveryDriverId"
+                                label={t('createOrder.fields.deliveryDriver')}
+                                options={drivers}
+                              />
+                            ) : null}
+                          </>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">
+                            {t('createOrder.fields.customerDeliveryHint')}
+                          </p>
+                        )}
                       </>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">
-                        {t('createOrder.fields.customerDeliveryHint')}
-                      </p>
                     )}
                     <FormTextarea<OperatorCallFormData>
                       name="notes"

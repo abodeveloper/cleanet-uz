@@ -36,6 +36,7 @@ export class ServicesService {
       unitType: service.unitType,
       washerRate: service.washerRate,
       packagerRate: service.packagerRate,
+      onSiteWasherRate: service.onSiteWasherRate,
       isActive: service.isActive,
     };
   }
@@ -104,6 +105,7 @@ export class ServicesService {
       unitType: dto.unitType,
       washerRate: (dto.washerRate ?? 0).toString(),
       packagerRate: (dto.packagerRate ?? 0).toString(),
+      onSiteWasherRate: (dto.onSiteWasherRate ?? 0).toString(),
     });
     const saved = await this.serviceRepo.save(service);
     await this.domainAudit.record({
@@ -126,6 +128,9 @@ export class ServicesService {
     }
     if (dto.packagerRate !== undefined) {
       service.packagerRate = dto.packagerRate.toString();
+    }
+    if (dto.onSiteWasherRate !== undefined) {
+      service.onSiteWasherRate = dto.onSiteWasherRate.toString();
     }
     Object.assign(service, {
       name: dto.name ?? service.name,

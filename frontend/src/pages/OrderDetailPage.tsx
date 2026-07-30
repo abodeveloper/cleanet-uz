@@ -40,6 +40,7 @@ import {
   useCancelOrder,
   useAssignDeliveryDriver,
   useAssignPickupDriver,
+  useAssignOnSiteWasher,
   useConfirmCustomerCollect,
   useUpdateLogisticsMode,
   useOrderFormData,
@@ -337,6 +338,7 @@ export function OrderDetailPage() {
   const cancelOrder = useCancelOrder(id ?? "");
   const assignDeliveryDriver = useAssignDeliveryDriver(id ?? "");
   const assignPickupDriver = useAssignPickupDriver(id ?? "");
+  const assignOnSiteWasher = useAssignOnSiteWasher(id ?? "");
   const confirmCustomerCollect = useConfirmCustomerCollect(id ?? "");
   const updateLogisticsMode = useUpdateLogisticsMode(id ?? "");
   const deleteOrderItem = useDeleteOrderItem(id ?? "");
@@ -347,7 +349,9 @@ export function OrderDetailPage() {
   const [splitOpen, setSplitOpen] = useState(false);
   const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [pickupOpen, setPickupOpen] = useState(false);
+  const [onSiteWasherOpen, setOnSiteWasherOpen] = useState(false);
   const [pickupDriverId, setPickupDriverId] = useState("");
+  const [onSiteWasherId, setOnSiteWasherId] = useState("");
   const [deliveryDriverId, setDeliveryDriverId] = useState("");
   const [deliveryScheduledAt, setDeliveryScheduledAt] = useState("");
   const [deliveryNotes, setDeliveryNotes] = useState("");
@@ -461,33 +465,45 @@ export function OrderDetailPage() {
   );
   const canAssignDelivery =
     canManageOrderFlow &&
+    (order.fulfillmentMode ?? "workshop") !== "on_site" &&
     (order.deliveryMode ?? "driver") === "driver" &&
     allPackaged &&
     order.status !== "completed";
   const canAssignPickup =
     canManageOrderFlow &&
+    (order.fulfillmentMode ?? "workshop") !== "on_site" &&
     (order.pickupMode ?? "driver") === "driver" &&
     (order.status === "pending" ||
       (order.status === "in_transit" && order.items.length === 0));
   const canConfirmCustomerDropOff =
     canManageOrderFlow &&
+    (order.fulfillmentMode ?? "workshop") !== "on_site" &&
     (order.pickupMode ?? "driver") === "customer" &&
     order.status === "pending" &&
     order.items.length === 0;
   const canConfirmCustomerCollect =
     canManageOrderFlow &&
+    (order.fulfillmentMode ?? "workshop") !== "on_site" &&
     (order.deliveryMode ?? "driver") === "customer" &&
     (order.status === "packaged" || order.status === "ready_for_delivery") &&
     allPackaged;
   const canChangePickupMode =
     canManageOrderFlow &&
+    (order.fulfillmentMode ?? "workshop") !== "on_site" &&
     (order.status === "pending" ||
       (order.status === "in_transit" && order.items.length === 0));
   const canChangeDeliveryMode =
     canManageOrderFlow &&
+    (order.fulfillmentMode ?? "workshop") !== "on_site" &&
     order.status !== "completed" &&
     order.status !== "cancelled" &&
     order.status !== "out_for_delivery";
+  const isOnSite = (order.fulfillmentMode ?? "workshop") === "on_site";
+  const canAssignOnSiteWasher =
+    canManageOrderFlow &&
+    isOnSite &&
+    (order.status === "pending" ||
+      (order.status === "in_transit" && order.items.length === 0));
   const canEditOrder =
     canEditOrderDetails(user?.role) && order.status !== "completed";
   const canCancelOrder =
@@ -507,6 +523,11 @@ export function OrderDetailPage() {
   };
   const driverOptions =
     formData?.drivers.map((d) => ({ value: d.id, label: d.fullName })) ?? [];
+  const onSiteWasherOptions =
+    formData?.onSiteWashers?.map((w) => ({
+      value: w.id,
+      label: w.fullName,
+    })) ?? [];
 
   const handleAssignDelivery = async () => {
     const isScheduled =
@@ -529,9 +550,20 @@ export function OrderDetailPage() {
     setPickupDriverId("");
   };
 
+  const handleAssignOnSiteWasher = async () => {
+    await assignOnSiteWasher.mutateAsync(onSiteWasherId || null);
+    setOnSiteWasherOpen(false);
+    setOnSiteWasherId("");
+  };
+
   const openPickupDialog = () => {
     setPickupDriverId(order.driverId ?? "");
     setPickupOpen(true);
+  };
+
+  const openOnSiteWasherDialog = () => {
+    setOnSiteWasherId(order.onSiteWasherId ?? "");
+    setOnSiteWasherOpen(true);
   };
 
   const openDeliveryDialog = () => {
@@ -795,13 +827,19 @@ export function OrderDetailPage() {
                 }
               />
             )}
-            {order.driverNote && (
+            {(order.onSiteNote || order.driverNote) && (
               <InfoRow
                 icon={Truck}
-                label={t("createOrder.fields.driverNote")}
+                label={
+                  isOnSite
+                    ? t("createOrder.fields.onSiteNote")
+                    : t("createOrder.fields.driverNote")
+                }
                 value={
                   <span className="text-muted-foreground">
-                    {order.driverNote}
+                    {isOnSite
+                      ? order.onSiteNote || order.driverNote
+                      : order.driverNote}
                   </span>
                 }
               />
@@ -831,7 +869,24 @@ export function OrderDetailPage() {
                 }
               />
             )}
-            {order.driver ? (
+            <InfoRow
+              icon={Truck}
+              label={t("orderDetail.fields.fulfillmentMode")}
+              value={t(`fulfillmentMode.${order.fulfillmentMode ?? "workshop"}`)}
+            />
+            {isOnSite ? (
+              <InfoRow
+                icon={User}
+                label={t("createOrder.fields.onSiteWasher")}
+                value={
+                  order.onSiteWasher?.fullName ?? (
+                    <span className="text-muted-foreground">
+                      {t("tasks.onSite.unassigned")}
+                    </span>
+                  )
+                }
+              />
+            ) : order.driver ? (
               <InfoRow
                 icon={Truck}
                 label={t("orderDetail.fields.pickupDriver")}
@@ -854,26 +909,36 @@ export function OrderDetailPage() {
                 }
               />
             ) : null}
-            {order.pickupScheduledAt && (
+            {(isOnSite
+              ? order.onSiteScheduledAt || order.pickupScheduledAt
+              : order.pickupScheduledAt) && (
               <InfoRow
                 icon={Calendar}
-                label={t("tasks.fields.pickupAt")}
-                value={formatDateTime(order.pickupScheduledAt)}
+                label={
+                  isOnSite
+                    ? t("tasks.fields.visitAt")
+                    : t("tasks.fields.pickupAt")
+                }
+                value={formatDateTime(
+                  (isOnSite
+                    ? order.onSiteScheduledAt || order.pickupScheduledAt
+                    : order.pickupScheduledAt)!,
+                )}
               />
             )}
-            {order.deliveryDriver ? (
+            {!isOnSite && order.deliveryDriver ? (
               <InfoRow
                 icon={Truck}
                 label={t("orderDetail.fields.deliveryDriver")}
                 value={order.deliveryDriver.fullName}
               />
-            ) : (order.deliveryMode ?? "driver") === "customer" ? (
+            ) : !isOnSite && (order.deliveryMode ?? "driver") === "customer" ? (
               <InfoRow
                 icon={User}
                 label={t("orderDetail.fields.deliveryMode")}
                 value={t("createOrder.logisticsMode.customerDelivery")}
               />
-            ) : canAssignDelivery ? (
+            ) : !isOnSite && canAssignDelivery ? (
               <InfoRow
                 icon={Truck}
                 label={t("orderDetail.fields.deliveryDriver")}
@@ -956,6 +1021,14 @@ export function OrderDetailPage() {
               {t("orderDetail.actions.customerDropoff")}
             </Button>
           ) : null}
+          {canAssignOnSiteWasher && (
+            <Button variant="outline" onClick={openOnSiteWasherDialog}>
+              <UserPlus size={16} />
+              {order.onSiteWasher
+                ? t("orderDetail.actions.changeOnSiteWasher")
+                : t("orderDetail.actions.assignOnSiteWasher")}
+            </Button>
+          )}
           {canAssignPickup && (
             <Button variant="outline" onClick={openPickupDialog}>
               <Package size={16} />
@@ -1541,6 +1614,57 @@ export function OrderDetailPage() {
               {assignPickupDriver.isPending
                 ? t("common.actions.saving")
                 : t("orderDetail.pickupDialog.submit")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={onSiteWasherOpen} onOpenChange={setOnSiteWasherOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {order.onSiteWasher
+                ? t("orderDetail.onSiteDialog.changeTitle")
+                : t("orderDetail.onSiteDialog.title")}
+            </DialogTitle>
+            <DialogDescription>
+              {t("orderDetail.onSiteDialog.description")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody className="space-y-2">
+            <label className="text-sm font-medium" htmlFor="onSiteWasher">
+              {t("createOrder.fields.onSiteWasher")}
+            </label>
+            <select
+              id="onSiteWasher"
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              value={onSiteWasherId}
+              onChange={(e) => setOnSiteWasherId(e.target.value)}
+            >
+              <option value="">
+                {t("createOrder.fields.onSiteWasherPool")}
+              </option>
+              {onSiteWasherOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </DialogBody>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setOnSiteWasherOpen(false)}
+            >
+              {t("common.actions.cancel")}
+            </Button>
+            <Button
+              onClick={() => void handleAssignOnSiteWasher()}
+              disabled={assignOnSiteWasher.isPending}
+            >
+              {assignOnSiteWasher.isPending
+                ? t("common.actions.saving")
+                : t("orderDetail.onSiteDialog.submit")}
             </Button>
           </DialogFooter>
         </DialogContent>

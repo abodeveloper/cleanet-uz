@@ -85,6 +85,9 @@ export class User extends BaseTenantEntity {
   @OneToMany(() => Order, (order) => order.deliveryDriver)
   deliveryOrders: Order[];
 
+  @OneToMany(() => Order, (order) => order.onSiteWasher)
+  onSiteOrders: Order[];
+
   @OneToMany(() => Order, (order) => order.operator)
   operatorOrders: Order[];
 

@@ -18,6 +18,7 @@ import {
   LedgerEntryType,
   FinancialAuditAction,
   FinancialAuditEntityType,
+  OrderFulfillmentMode,
 } from '../../common/enums';
 import { TenantService } from '../../common/services/tenant.service';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
@@ -246,9 +247,12 @@ export class PaymentsService {
    * Haydovchining o'zi yig'ib, hali kassaga topshirmagan / tasdiqlanmagan to'lovlari.
    */
   async findMyPendingHandovers(user: AuthUser) {
-    if (user.role !== UserRole.DRIVER) {
+    if (
+      user.role !== UserRole.DRIVER &&
+      user.role !== UserRole.ON_SITE_WASHER
+    ) {
       throw new ForbiddenException(
-        "Faqat haydovchi o'z topshirig'ini ko'ra oladi",
+        "Faqat haydovchi yoki joyida yuvuvchi o'z topshirig'ini ko'ra oladi",
       );
     }
 
@@ -297,9 +301,12 @@ export class PaymentsService {
     dto: CollectPaymentDto,
     user: AuthUser,
   ) {
-    if (user.role !== UserRole.DRIVER) {
+    if (
+      user.role !== UserRole.DRIVER &&
+      user.role !== UserRole.ON_SITE_WASHER
+    ) {
       throw new ForbiddenException(
-        "Faqat haydovchi mijozdan to'lov qabul qilishi mumkin",
+        "Faqat haydovchi yoki joyida yuvuvchi mijozdan to'lov qabul qilishi mumkin",
       );
     }
 
@@ -315,12 +322,26 @@ export class PaymentsService {
         throw new NotFoundException('Buyurtma topilmadi');
       }
 
+      const isOnSite =
+        order.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
+      if (isOnSite && user.role !== UserRole.ON_SITE_WASHER) {
+        throw new ForbiddenException(
+          'Joyida yuvish to‘lovini faqat joyida yuvuvchi qabul qiladi',
+        );
+      }
+      if (!isOnSite && user.role !== UserRole.DRIVER) {
+        throw new ForbiddenException(
+          "Faqat haydovchi mijozdan to'lov qabul qilishi mumkin",
+        );
+      }
+
       if (
         order.status !== OrderLifecycleStatus.OUT_FOR_DELIVERY &&
-        order.status !== OrderLifecycleStatus.COMPLETED
+        order.status !== OrderLifecycleStatus.COMPLETED &&
+        !(isOnSite && order.status === OrderLifecycleStatus.WASHING)
       ) {
         throw new BadRequestException(
-          "To'lovni faqat yetkazilgan buyurtma uchun qabul qilish mumkin",
+          "To'lovni faqat yetkazilgan yoki joyida yakunlangan buyurtma uchun qabul qilish mumkin",
         );
       }
 
@@ -335,6 +356,18 @@ export class PaymentsService {
         { itemStatus: OrderLifecycleStatus.COMPLETED },
       );
 
+      if (isOnSite) {
+        await manager.update(
+          OrderItem,
+          {
+            orderId: order.id,
+            companyId,
+            itemStatus: OrderLifecycleStatus.WASHING,
+          },
+          { itemStatus: OrderLifecycleStatus.COMPLETED },
+        );
+      }
+
       const items = await manager.find(OrderItem, {
         where: { orderId: order.id, companyId },
       });
@@ -342,11 +375,15 @@ export class PaymentsService {
         (item) => item.itemStatus === OrderLifecycleStatus.COMPLETED,
       );
       if (!allDelivered) {
-        throw new BadRequestException('Avval yetkazishni yakunlang');
+        throw new BadRequestException(
+          isOnSite
+            ? 'Avval joyida ishni yakunlang'
+            : 'Avval yetkazishni yakunlang',
+        );
       }
 
       // Yetkazish haydovchisi — hisobotlar delivery_driver_id bo‘yicha.
-      if (!order.deliveryDriverId) {
+      if (!isOnSite && !order.deliveryDriverId) {
         order.deliveryDriverId = user.userId;
       }
 
@@ -360,7 +397,7 @@ export class PaymentsService {
       const firstDelivery = !order.deliveredAt;
       order.deliveredAt ??= now;
       order.completedAt ??= order.deliveredAt;
-      if (firstDelivery) {
+      if (firstDelivery && !isOnSite) {
         await this.payrollService.freezeOrderDeliveryPercent(order);
       }
       await manager.save(order);
@@ -433,7 +470,9 @@ export class PaymentsService {
       // Bitta yig'ish = bitta bildirishnoma (aralash bo'lsa ham). Tafsilot metada.
       await this.activityLogService.log({
         orderId: order.id,
-        activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
+        activityType: isOnSite
+          ? OrderActivityType.PAYMENT_COLLECTED_BY_ON_SITE_WASHER
+          : OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
         performedById: user.userId,
         performedByRole: user.role,
         metadata: {
@@ -441,6 +480,11 @@ export class PaymentsService {
           pendingHandover: true,
           tender: this.tenderMeta(dto.lines),
           paymentIds: payments.map((p) => p.id),
+          collectedById: user.userId,
+          collectedByRole: user.role,
+          fulfillmentMode: isOnSite
+            ? OrderFulfillmentMode.ON_SITE
+            : OrderFulfillmentMode.WORKSHOP,
         },
       });
 
@@ -975,6 +1019,10 @@ export class PaymentsService {
           amount: payment.amount,
           paymentMethod: payment.paymentMethod,
           paymentId: payment.id,
+          collectedById: payment.collectedById,
+          collectedByName: payment.collectedBy?.fullName ?? null,
+          collectedByRole: payment.collectedBy?.role ?? null,
+          // Eski kassa UI uchun fallback
           driverId: payment.collectedById,
           driverName: payment.collectedBy?.fullName ?? null,
           advance: payment.type === PaymentType.ADVANCE,
@@ -1015,7 +1063,7 @@ export class PaymentsService {
 
       if (!pending.length) {
         throw new BadRequestException(
-          "Bu haydovchida kutilayotgan to'lov yo'q",
+          "Bu xodimda kutilayotgan to'lov yo'q",
         );
       }
 
@@ -1057,6 +1105,9 @@ export class PaymentsService {
             amount: payment.amount,
             paymentMethod: payment.paymentMethod,
             paymentId: payment.id,
+            collectedById: driverId,
+            collectedByName: payment.collectedBy?.fullName ?? null,
+            collectedByRole: payment.collectedBy?.role ?? null,
             driverId,
             driverName: payment.collectedBy?.fullName ?? null,
             advance: payment.type === PaymentType.ADVANCE,
@@ -1070,7 +1121,7 @@ export class PaymentsService {
 
       if (!confirmed) {
         throw new BadRequestException(
-          "Bu haydovchida kutilayotgan to'lov yo'q",
+          "Bu xodimda kutilayotgan to'lov yo'q",
         );
       }
       return { confirmed, total: total.toFixed(2) };

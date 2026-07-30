@@ -44,6 +44,10 @@ import { WIP_OPEN_STATUSES } from "@/lib/order-status-flow";
 import { useTranslation } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import { CsvExportButton } from "@/components/common/CsvExportButton";
+import {
+  FulfillmentModeFilterSelect,
+  type FulfillmentModeFilter,
+} from "@/components/reports/FulfillmentModeFilterSelect";
 
 export function ReportsOrdersPage() {
   const { t } = useTranslation();
@@ -54,7 +58,12 @@ export function ReportsOrdersPage() {
     dateFrom: "",
     dateTo: "",
   });
-  const { data, isLoading } = useOrdersReport(range);
+  const [fulfillmentMode, setFulfillmentMode] =
+    useState<FulfillmentModeFilter>("");
+  const { data, isLoading } = useOrdersReport({
+    ...range,
+    fulfillmentMode,
+  });
 
   const statusSlices =
     data?.statusCounts
@@ -169,6 +178,10 @@ export function ReportsOrdersPage() {
         icon={PackageSearch}
         action={
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-stretch">
+            <FulfillmentModeFilterSelect
+              value={fulfillmentMode}
+              onChange={setFulfillmentMode}
+            />
             <DateRangeFilter
               value={range}
               onChange={setRange}

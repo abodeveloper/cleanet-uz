@@ -21,6 +21,7 @@ const serviceFields = {
   unitType: z.enum(['sq_meter', 'piece', 'kg']),
   washerRate: workerRate,
   packagerRate: workerRate,
+  onSiteWasherRate: workerRate,
 };
 
 export const createServiceSchema = z.object(serviceFields);

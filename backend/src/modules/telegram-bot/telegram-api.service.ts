@@ -291,6 +291,13 @@ export class TelegramApiService {
     const caps = staffBotCaps(role ?? UserRole.OPERATOR);
     const keyboard: { text: string; request_location?: boolean }[][] = [];
 
+    if (caps.onSiteTasks) {
+      keyboard.push([
+        { text: `📋 ${BTN.ON_SITE_POOL}` },
+        { text: `🧺 ${BTN.ON_SITE_MY_TASKS}` },
+      ]);
+    }
+
     if (caps.location) {
       keyboard.push([{ text: `📍 ${BTN.STAFF_LOCATION}` }]);
     }

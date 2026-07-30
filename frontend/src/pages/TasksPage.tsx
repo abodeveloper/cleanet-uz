@@ -32,6 +32,7 @@ import {
 } from './tasks/TaskTabStyles';
 import { TaskSubTabTrigger } from './tasks/TaskSubTabTrigger';
 import { DriverTasksList } from './tasks/DriverTasksList';
+import { OnSiteTasksList } from './tasks/OnSiteTasksList';
 import {
   QueueItemCard,
 } from './tasks/TaskCards';
@@ -40,6 +41,7 @@ import type { StatusGlossaryVariant } from '@/components/orders/StatusGlossaryDi
 
 const WASHER_TABS = ['queued', 'washing', 'done'] as const;
 const PACKAGER_TABS = ['queue', 'packaging', 'done'] as const;
+const ON_SITE_TABS = ['pool', 'assigned', 'en_route', 'working', 'done'] as const;
 
 function TasksPageHeader({
   title,
@@ -268,6 +270,47 @@ function WasherTasksView() {
   );
 }
 
+function OnSiteTasksView() {
+  const { t } = useTranslation();
+  const [stage, setStage] = useUrlTabs('stage', ON_SITE_TABS, 'pool');
+  const { data: tasksSummary } = useTasksSummary();
+  const stages = ON_SITE_TABS.map((value) => ({
+    value,
+    label: t(`tasks.onSite.stages.${value}`),
+    empty: t(`tasks.onSite.empty.${value}`),
+    count: tasksSummary?.onSiteStages?.[value],
+  }));
+
+  return (
+    <div className="space-y-6">
+      <TasksPageHeader
+        title={t('tasks.onSite.title')}
+        description={t('tasks.onSite.description')}
+        glossaryVariant="on_site"
+      />
+      <Tabs value={stage} onValueChange={(v) => setStage(v as typeof stage)}>
+        <div className={taskMainTabsShell}>
+          <TabsList className={taskMainTabsList}>
+            {stages.map(({ value, label, count }) => (
+              <TabsTrigger key={value} value={value} className={taskMainTabsTrigger}>
+                {label}
+                {typeof count === 'number' && (
+                  <span className={taskMainTabsCountBadge}>{count}</span>
+                )}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+        {stages.map(({ value, empty }) => (
+          <TabsContent key={value} value={value} className="mt-5 space-y-4">
+            <OnSiteTasksList stage={value} empty={empty} />
+          </TabsContent>
+        ))}
+      </Tabs>
+    </div>
+  );
+}
+
 function PackagerTasksView() {
   const { t } = useTranslation();
   const [tab, setTab] = useUrlTabs('tab', PACKAGER_TABS, 'queue');
@@ -376,6 +419,7 @@ export function TasksPage() {
   const role = user?.role;
 
   if (role === 'driver') return <DriverTasksView />;
+  if (role === 'on_site_washer') return <OnSiteTasksView />;
   if (role === 'washer') return <WasherTasksView />;
   if (role === 'packager') return <PackagerTasksView />;
   if (role === 'operator') return <Navigate to="/ready-orders" replace />;

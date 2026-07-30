@@ -26,6 +26,7 @@ import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
   AssignDriverDto,
+  AssignOnSiteWasherDto,
   AssignDeliveryDriverDto,
   CorrectOrderItemDto,
   CreateOrderDto,
@@ -36,6 +37,7 @@ import {
   RecordPickupItemsDto,
   RewashItemDto,
   SetWashersDto,
+  StartOnSiteWorkDto,
   SetPackagersDto,
   StartPackagingDto,
   SplitOrderDto,
@@ -73,13 +75,19 @@ export class OrdersController {
     UserRole.DRIVER,
     UserRole.WASHER,
     UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
   )
   findAll(@Query() query: OrdersListQueryDto) {
     return this.ordersService.findAll(query);
   }
 
   @Get('tasks/summary')
-  @Roles(UserRole.DRIVER, UserRole.WASHER, UserRole.PACKAGER)
+  @Roles(
+    UserRole.DRIVER,
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
+  )
   @ApiOperation({ summary: 'Faol vazifalar soni (dashboard)' })
   getTasksSummary(@CurrentUser() user: AuthUser) {
     return this.ordersService.getTasksSummary(user);
@@ -130,9 +138,10 @@ export class OrdersController {
   }
 
   @Get('my-tasks')
-  @Roles(UserRole.DRIVER)
+  @Roles(UserRole.DRIVER, UserRole.ON_SITE_WASHER)
   @ApiOperation({
-    summary: 'Haydovchi vazifalari (olib kelish yoki yetkazish)',
+    summary:
+      'Haydovchi / joyida yuvuvchi vazifalari (pickup, delivery yoki on_site)',
   })
   findMyTasks(
     @CurrentUser() user: AuthUser,
@@ -168,6 +177,7 @@ export class OrdersController {
     UserRole.DRIVER,
     UserRole.WASHER,
     UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
   )
   @ApiOperation({ summary: "Buyurtma formasi uchun rol bo'yicha ma'lumotlar" })
   getFormData(@CurrentUser() user: AuthUser) {
@@ -211,6 +221,7 @@ export class OrdersController {
     UserRole.DRIVER,
     UserRole.WASHER,
     UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
   )
   findOne(@Param('id') id: string) {
     return this.ordersService.findOne(id);
@@ -266,6 +277,17 @@ export class OrdersController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.ordersService.assignDriver(id, dto, user);
+  }
+
+  @Patch(':id/on-site-washer')
+  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Joyida yuvuvchini tayinlash / o‘zgartirish' })
+  assignOnSiteWasher(
+    @Param('id') id: string,
+    @Body() dto: AssignOnSiteWasherDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.assignOnSiteWasher(id, dto, user);
   }
 
   @Patch(':id/delivery-driver')
@@ -346,6 +368,96 @@ export class OrdersController {
       return this.paymentsService.collectFromCustomer(id, dto.payment, user);
     }
     return this.ordersService.completeDelivery(id, user);
+  }
+
+  @Post(':id/on-site/claim')
+  @Roles(UserRole.ON_SITE_WASHER)
+  @ApiOperation({ summary: 'Joyida yuvish buyurtmasini olish' })
+  claimOnSite(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.ordersService.claimOnSite(id, user);
+  }
+
+  @Post(':id/on-site/confirm-en-route')
+  @Roles(UserRole.ON_SITE_WASHER)
+  @ApiOperation({ summary: "Joyida yuvish: yo'lga chiqish" })
+  confirmOnSiteEnRoute(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.confirmOnSiteEnRoute(id, user);
+  }
+
+  @Post(':id/on-site/start-work')
+  @Roles(UserRole.ON_SITE_WASHER)
+  @ApiOperation({ summary: 'Joyida yuvish: buyumlar va ishni boshlash' })
+  startOnSiteWork(
+    @Param('id') id: string,
+    @Body() dto: StartOnSiteWorkDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.startOnSiteWork(id, dto, user);
+  }
+
+  @Post(':id/on-site/join')
+  @Roles(UserRole.ON_SITE_WASHER)
+  @ApiOperation({ summary: "Joyida yuvishga qo'shilish so'rovi" })
+  joinOnSite(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.ordersService.joinOnSite(id, user);
+  }
+
+  @Patch(':id/on-site/washers/:workerId/approve')
+  @Roles(UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: "Joyida qo'shilish so'rovini tasdiqlash" })
+  approveOnSiteWasher(
+    @Param('id') id: string,
+    @Param('workerId') workerId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.approveOnSiteWasher(id, workerId, user);
+  }
+
+  @Delete(':id/on-site/washers/:workerId')
+  @Roles(UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Joyida yuvuvchini olib tashlash / so‘rovni rad etish' })
+  rejectOnSiteWasher(
+    @Param('id') id: string,
+    @Param('workerId') workerId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.rejectOnSiteWasher(id, workerId, user);
+  }
+
+  @Put(':id/on-site/washers')
+  @Roles(UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Joyida faol yuvuvchilar ro‘yxatini belgilash' })
+  setOnSiteWashers(
+    @Param('id') id: string,
+    @Body() dto: SetWashersDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.setOnSiteWashers(
+      id,
+      dto.washerIds,
+      user,
+      dto.shares,
+    );
+  }
+
+  @Post(':id/on-site/complete')
+  @Roles(UserRole.ON_SITE_WASHER)
+  @ApiOperation({
+    summary: "Joyida yuvishni yakunlash (ixtiyoriy to'lov bilan)",
+  })
+  async completeOnSite(
+    @Param('id') id: string,
+    @Body() dto: CompleteDeliveryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const order = await this.ordersService.completeOnSite(id, user);
+    if (dto.payment) {
+      return this.paymentsService.collectFromCustomer(id, dto.payment, user);
+    }
+    return order;
   }
 
   @Post(':id/customer-dropoff')
@@ -496,8 +608,11 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/correction')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
-  @ApiOperation({ summary: "Buyum o'lcham/narxini tuzatish (operator/admin)" })
+  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN, UserRole.ON_SITE_WASHER)
+  @ApiOperation({
+    summary:
+      "Buyum o'lcham/narxini tuzatish (operator/admin yoki joyida yuvuvchi)",
+  })
   correctOrderItem(
     @Param('itemId') itemId: string,
     @Body() dto: CorrectOrderItemDto,

@@ -37,6 +37,9 @@ export const BTN = {
   /** Xodim: mijoz lokatsiyasini yangilash oqimini boshlash */
   STAFF_LOCATION: 'Mijoz lokatsiyasi',
   SEND_LOCATION: 'Hozirgi joylashuv',
+  /** Joyida yuvuvchi */
+  ON_SITE_POOL: 'Ochiq navbat',
+  ON_SITE_MY_TASKS: 'Mening vazifalarim',
 } as const;
 
 export const COPY = {
@@ -45,6 +48,10 @@ export const COPY = {
     const bullets: string[] = [
       bullet('Bildirishnomalar shu chatga keladi'),
     ];
+    if (caps.onSiteTasks) {
+      bullets.push(bullet('«Ochiq navbat» / «Mening vazifalarim» — joyida ish'));
+      bullets.push(bullet('Olish → yo‘lda → tugatish (yoki web /tasks)'));
+    }
     if (caps.location) {
       bullets.push(bullet('«Mijoz lokatsiyasi» — manzilni yangilash'));
     }
@@ -70,6 +77,10 @@ export const COPY = {
   staffWelcome: (fullName: string, role: UserRole) => {
     const caps = staffBotCaps(role);
     const bullets: string[] = [];
+    if (caps.onSiteTasks) {
+      bullets.push(bullet('«Ochiq navbat» — ochiq joyida buyurtmalar'));
+      bullets.push(bullet('«Mening vazifalarim» — claim / yo‘lda / tugatish'));
+    }
     if (caps.location) {
       bullets.push(bullet('«Mijoz lokatsiyasi» — manzilni yangilash'));
     }
@@ -188,6 +199,16 @@ export const COPY = {
       title('📖', `${ROLE_LABEL_UZ[role]} — yo‘riqnoma`),
       '',
     ];
+    if (caps.onSiteTasks) {
+      sections.push(
+        title('🧺', 'Joyida vazifalar'),
+        bullet('«Ochiq navbat» — tayinlanmagan buyurtmalar'),
+        bullet('«Mening vazifalarim» — sizniki'),
+        bullet('Olish → Yo‘ldaman → (webda ishni boshlash) → Tugatish'),
+        bullet('To‘liq forma (o‘lcham/to‘lov) — web /tasks'),
+        '',
+      );
+    }
     if (caps.location) {
       sections.push(
         title('📍', 'Lokatsiya'),
@@ -221,6 +242,22 @@ export const COPY = {
     );
     return sections.join('\n');
   },
+
+  onSitePoolEmpty: () =>
+    [
+      title('📋', 'Ochiq navbat'),
+      '',
+      'Hozircha ochiq joyida buyurtma yo‘q.',
+      muted('Yangi buyurtma chiqgach shu yerda ko‘rinadi.'),
+    ].join('\n'),
+
+  onSiteMyTasksEmpty: () =>
+    [
+      title('🧺', 'Mening vazifalarim'),
+      '',
+      'Hozircha sizga biriktirilgan faol vazifa yo‘q.',
+      muted('Ochiq navbatdan yangi buyurtma oling.'),
+    ].join('\n'),
 
   /** Tugma bosilgach — nima qilishni tushuntirish */
   staffAskLocation: () =>

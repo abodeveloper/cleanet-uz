@@ -21,6 +21,7 @@ export type PickupLine = {
   quantity: string;
   width: string;
   length: string;
+  unitPrice: string;
 };
 
 /** Lokal qator id — HTTP (LAN) kontekstida crypto.randomUUID yo'q bo'lishi mumkin. */
@@ -51,6 +52,7 @@ export function createPickupLine(): PickupLine {
     quantity: '1',
     width: '',
     length: '',
+    unitPrice: '',
   };
 }
 
@@ -70,6 +72,8 @@ interface PickupLinesEditorProps {
   onChange: (lines: PickupLine[]) => void;
   disabled?: boolean;
   hideHeader?: boolean;
+  /** Joyida yuvish — «olib kelish / sex» matnlari o‘rniga tashrif matnlari. */
+  variant?: 'pickup' | 'on_site';
 }
 
 export function PickupLinesEditor({
@@ -78,9 +82,11 @@ export function PickupLinesEditor({
   onChange,
   disabled,
   hideHeader,
+  variant = 'pickup',
 }: PickupLinesEditorProps) {
   const { t } = useTranslation();
   const { serviceUnits } = useLabels();
+  const copyKey = variant === 'on_site' ? 'tasks.onSite.lines' : 'tasks.pickup';
 
   const totalItems = useMemo(() => countTotalItems(lines), [lines]);
   const validLineCount = lines.filter((l) => l.serviceId).length;
@@ -120,9 +126,18 @@ export function PickupLinesEditor({
                   </Label>
                   <SearchableSelect
                     value={line.serviceId}
-                    onValueChange={(value) =>
-                      updateLine(line.id, { serviceId: value, width: '', length: '' })
-                    }
+                    onValueChange={(value) => {
+                      const next = getService(services, value);
+                      updateLine(line.id, {
+                        serviceId: value,
+                        width: '',
+                        length: '',
+                        unitPrice:
+                          variant === 'on_site' && next?.pricePerUnit
+                            ? String(Number(next.pricePerUnit) || '')
+                            : line.unitPrice,
+                      });
+                    }}
                     options={services.map((s) => ({
                       value: s.id,
                       label: `${s.name} (${serviceUnits[s.unitType]})`,
@@ -136,19 +151,33 @@ export function PickupLinesEditor({
                   />
                 </div>
 
-                <div className="w-full max-w-[8rem] space-y-1.5">
-                  <Label className="text-xs font-medium text-foreground">
-                    {t('createOrder.fields.quantity')}
-                  </Label>
-                  <MoneyInput
-                    value={line.quantity}
-                    onChange={(v) => updateLine(line.id, { quantity: v })}
-                    disabled={disabled}
-                  />
+                <div className="grid min-w-0 grid-cols-2 gap-2">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium text-foreground">
+                      {t('createOrder.fields.quantity')}
+                    </Label>
+                    <MoneyInput
+                      value={line.quantity}
+                      onChange={(v) => updateLine(line.id, { quantity: v })}
+                      disabled={disabled}
+                    />
+                  </div>
+                  {variant === 'on_site' && (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-medium text-foreground">
+                        {t('createOrder.item.unitPrice')}
+                      </Label>
+                      <MoneyInput
+                        value={line.unitPrice}
+                        onChange={(v) => updateLine(line.id, { unitPrice: v })}
+                        disabled={disabled}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {isSqMeter && (
-                  <NestedFieldSubsection hint={t('tasks.pickup.optionalMeasure')}>
+                  <NestedFieldSubsection hint={t(`${copyKey}.optionalMeasure`)}>
                     <div className="grid min-w-0 grid-cols-2 gap-2">
                       <div className="space-y-1.5">
                         <Label className="text-xs font-medium text-foreground">
@@ -187,7 +216,7 @@ export function PickupLinesEditor({
 
       {validLineCount > 0 && (
         <NestedFieldSummary>
-          {t('tasks.pickup.totalItems', { count: totalItems })}
+          {t(`${copyKey}.totalItems`, { count: totalItems })}
         </NestedFieldSummary>
       )}
     </>
@@ -200,8 +229,8 @@ export function PickupLinesEditor({
   return (
     <NestedFieldList>
       <NestedFieldListHeader
-        title={t('tasks.pickup.recordTitle')}
-        description={t('tasks.pickup.recordHint')}
+        title={t(`${copyKey}.recordTitle`)}
+        description={t(`${copyKey}.recordHint`)}
       />
       {items}
     </NestedFieldList>
@@ -216,5 +245,9 @@ export function buildPickupPayload(lines: PickupLine[]) {
       quantity: Number(l.quantity) || 1,
       width: l.width ? Number(l.width) : undefined,
       length: l.length ? Number(l.length) : undefined,
+      unitPrice:
+        l.unitPrice !== '' && Number.isFinite(Number(l.unitPrice))
+          ? Number(l.unitPrice)
+          : undefined,
     }));
 }

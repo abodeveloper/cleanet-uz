@@ -36,6 +36,12 @@ export class CreateServiceDto {
   @IsNumber()
   @Min(0)
   packagerRate?: number;
+
+  @ApiPropertyOptional({ description: 'Joyida yuvuvchiga shu xizmat uchun haq' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  onSiteWasherRate?: number;
 }
 
 export class UpdateServiceDto {
@@ -66,6 +72,12 @@ export class UpdateServiceDto {
   @IsNumber()
   @Min(0)
   packagerRate?: number;
+
+  @ApiPropertyOptional({ description: 'Joyida yuvuvchiga shu xizmat uchun haq' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  onSiteWasherRate?: number;
 
   @ApiPropertyOptional()
   @IsOptional()

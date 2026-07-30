@@ -19,6 +19,7 @@ import {
   FinanceReportQueryDto,
   IncomeQueryDto,
 } from './dto/finance-report-query.dto';
+import { ReportsQueryDto } from './dto/reports-query.dto';
 import { CashCloseQueryDto } from './dto/cash-close-query.dto';
 import { SaveCashCloseDto } from './dto/save-cash-close.dto';
 import { EncashmentDto } from './dto/encashment.dto';
@@ -121,7 +122,7 @@ export class ReportsController {
   @Get('overview')
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Biznes sharhi: KPI + o'sish + trend" })
-  getOverview(@Query() query: DateRangeQueryDto) {
+  getOverview(@Query() query: ReportsQueryDto) {
     return this.reportsService.getOverview(query);
   }
 
@@ -130,7 +131,7 @@ export class ReportsController {
   @ApiOperation({
     summary: 'Buyurtmalar tahlili: holat, bekor, rewash, yetkazish',
   })
-  getOrdersReport(@Query() query: DateRangeQueryDto) {
+  getOrdersReport(@Query() query: ReportsQueryDto) {
     return this.reportsService.getOrdersReport(query);
   }
 

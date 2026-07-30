@@ -30,6 +30,7 @@ const ALL_COMPANY_ROLES = [
   UserRole.DRIVER,
   UserRole.WASHER,
   UserRole.PACKAGER,
+  UserRole.ON_SITE_WASHER,
 ];
 
 @ApiTags('Chiqimlar')

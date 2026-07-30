@@ -4,6 +4,8 @@ export const ROLE_TONE: Record<string, string> = {
   packager: 'bg-primary/10 text-primary',
   driver:
     'bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300',
+  on_site_washer:
+    'bg-cyan-100 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300',
   operator:
     'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
   cashier:

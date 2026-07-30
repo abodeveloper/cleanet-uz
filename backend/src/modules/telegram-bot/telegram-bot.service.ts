@@ -12,6 +12,7 @@ import { Order } from '../../entities/order.entity';
 import { User } from '../../entities/user.entity';
 import { TelegramApiService } from './telegram-api.service';
 import { TelegramLinkService } from './telegram-link.service';
+import { TelegramOnSiteTasksService } from './telegram-onsite-tasks.service';
 import { TelegramSessionService } from './telegram-session.service';
 import { COPY, BTN } from './telegram-copy';
 import {
@@ -54,6 +55,7 @@ export class TelegramBotService {
     private readonly api: TelegramApiService,
     private readonly sessions: TelegramSessionService,
     private readonly links: TelegramLinkService,
+    private readonly onSiteTasks: TelegramOnSiteTasksService,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
     @InjectRepository(Customer)
@@ -115,6 +117,8 @@ export class TelegramBotService {
       { command: 'buyurtmalar', description: 'Mening buyurtmalarim (mijoz)' },
       { command: 'status', description: 'Buyurtma holati (xodim)' },
       { command: 'mijoz', description: 'Mijoz qidirish (xodim)' },
+      { command: 'navbat', description: 'Joyida ochiq navbat (yuvuvchi)' },
+      { command: 'vazifalar', description: 'Joyida mening vazifalarim' },
       { command: 'bekor', description: 'Joriy amalni bekor qilish' },
     ]);
   }
@@ -174,6 +178,20 @@ export class TelegramBotService {
     }
     if (text === `📍 ${BTN.STAFF_LOCATION}`) {
       await this.handleStaffLocationStart(chatId);
+      return;
+    }
+    if (
+      text === '/navbat' ||
+      text === `📋 ${BTN.ON_SITE_POOL}`
+    ) {
+      await this.handleOnSitePool(chatId);
+      return;
+    }
+    if (
+      text === '/vazifalar' ||
+      text === `🧺 ${BTN.ON_SITE_MY_TASKS}`
+    ) {
+      await this.handleOnSiteMyTasks(chatId);
       return;
     }
 
@@ -865,6 +883,17 @@ export class TelegramBotService {
     const data = cb.data ?? '';
     await this.api.answerCallbackQuery(cb.id, '✅');
 
+    if (
+      data === 'os_pool' ||
+      data === 'os_mine' ||
+      data.startsWith('os_claim:') ||
+      data.startsWith('os_route:') ||
+      data.startsWith('os_done:')
+    ) {
+      await this.handleOnSiteCallback(chatId, data);
+      return;
+    }
+
     if (data.startsWith('pick_co:')) {
       const customerId = data.slice('pick_co:'.length);
       const customer = await this.customerRepo.findOne({
@@ -1321,6 +1350,80 @@ export class TelegramBotService {
     );
   }
 
+
+  private async handleOnSitePool(chatId: string): Promise<void> {
+    const staff = await this.findStaff(chatId);
+    if (!staff) {
+      await this.api.sendMessage(chatId, COPY.staffOnly());
+      return;
+    }
+    if (!staffBotCaps(staff.role).onSiteTasks) {
+      await this.api.sendMessage(chatId, COPY.featureDenied(), {
+        replyMarkup: this.staffKeyboard(staff),
+      });
+      return;
+    }
+    await this.onSiteTasks.sendPool(chatId, staff);
+  }
+
+  private async handleOnSiteMyTasks(chatId: string): Promise<void> {
+    const staff = await this.findStaff(chatId);
+    if (!staff) {
+      await this.api.sendMessage(chatId, COPY.staffOnly());
+      return;
+    }
+    if (!staffBotCaps(staff.role).onSiteTasks) {
+      await this.api.sendMessage(chatId, COPY.featureDenied(), {
+        replyMarkup: this.staffKeyboard(staff),
+      });
+      return;
+    }
+    await this.onSiteTasks.sendMyTasks(chatId, staff);
+  }
+
+  private async handleOnSiteCallback(
+    chatId: string,
+    data: string,
+  ): Promise<void> {
+    const staff = await this.findStaff(chatId);
+    if (!staff) {
+      await this.api.sendMessage(chatId, COPY.staffOnly());
+      return;
+    }
+    if (!staffBotCaps(staff.role).onSiteTasks) {
+      await this.api.sendMessage(chatId, COPY.featureDenied(), {
+        replyMarkup: this.staffKeyboard(staff),
+      });
+      return;
+    }
+    if (data === 'os_pool') {
+      await this.onSiteTasks.sendPool(chatId, staff);
+      return;
+    }
+    if (data === 'os_mine') {
+      await this.onSiteTasks.sendMyTasks(chatId, staff);
+      return;
+    }
+    if (data.startsWith('os_claim:')) {
+      await this.onSiteTasks.claim(chatId, staff, data.slice('os_claim:'.length));
+      return;
+    }
+    if (data.startsWith('os_route:')) {
+      await this.onSiteTasks.confirmEnRoute(
+        chatId,
+        staff,
+        data.slice('os_route:'.length),
+      );
+      return;
+    }
+    if (data.startsWith('os_done:')) {
+      await this.onSiteTasks.complete(
+        chatId,
+        staff,
+        data.slice('os_done:'.length),
+      );
+    }
+  }
 
   private staffKeyboard(staff: User | null | undefined) {
     return this.api.staffReplyKeyboard(staff?.role);

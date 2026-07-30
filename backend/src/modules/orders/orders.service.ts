@@ -30,6 +30,7 @@ import {
   WorkLogRole,
   WorkLogStatus,
   OrderLogisticsMode,
+  OrderFulfillmentMode,
   RewashCategory,
 } from '../../common/enums';
 import {
@@ -74,6 +75,7 @@ import { CompensationPlan } from '../../entities/compensation-plan.entity';
 import { PayrollSettings } from '../../entities/payroll-settings.entity';
 import {
   AssignDriverDto,
+  AssignOnSiteWasherDto,
   AssignDeliveryDriverDto,
   CorrectOrderItemDto,
   CreateOrderDto,
@@ -82,6 +84,7 @@ import {
   PickupItemEvidenceDto,
   StartPackagingDto,
   RecordPickupItemsDto,
+  StartOnSiteWorkDto,
   RewashItemDto,
   SplitOrderDto,
   UpdateItemStatusDto,
@@ -396,7 +399,7 @@ export class OrdersService implements OnModuleInit {
   ): Promise<void> {
     const companyId = item.companyId;
     const rows =
-      role === WorkLogRole.WASHER
+      role === WorkLogRole.WASHER || role === WorkLogRole.ON_SITE_WASHER
         ? await manager.find(OrderItemWasher, {
             where: { orderItemId: item.id, companyId, approved: true },
             select: ['workerId', 'share'],
@@ -728,18 +731,42 @@ export class OrdersService implements OnModuleInit {
         drivers: [],
         washers: [],
         packagers: [],
+        onSiteWashers: [],
       };
     }
 
     if (user.role === UserRole.WASHER || user.role === UserRole.PACKAGER) {
-      return { customers: [], services, drivers: [], washers, packagers };
+      return {
+        customers: [],
+        services,
+        drivers: [],
+        washers,
+        packagers,
+        onSiteWashers: [],
+      };
+    }
+
+    if (user.role === UserRole.ON_SITE_WASHER) {
+      const onSiteWashers = await this.userRepo.find({
+        where: { companyId, role: UserRole.ON_SITE_WASHER, isActive: true },
+        select: ['id', 'fullName', 'phone'],
+        order: { fullName: 'ASC' },
+      });
+      return {
+        customers: [],
+        services,
+        drivers: [],
+        washers: [],
+        packagers: [],
+        onSiteWashers: onSiteWashers.filter((u) => u.id !== user.userId),
+      };
     }
 
     if (
       user.role === UserRole.OPERATOR ||
       user.role === UserRole.COMPANY_ADMIN
     ) {
-      const [customers, drivers] = await Promise.all([
+      const [customers, drivers, onSiteWashers] = await Promise.all([
         this.customerRepo.find({
           where: { companyId },
           select: ['id', 'fullName', 'phoneNumber', 'address'],
@@ -750,9 +777,21 @@ export class OrdersService implements OnModuleInit {
           select: ['id', 'fullName', 'phone'],
           order: { fullName: 'ASC' },
         }),
+        this.userRepo.find({
+          where: { companyId, role: UserRole.ON_SITE_WASHER, isActive: true },
+          select: ['id', 'fullName', 'phone'],
+          order: { fullName: 'ASC' },
+        }),
       ]);
 
-      return { customers, services, drivers, washers, packagers };
+      return {
+        customers,
+        services,
+        drivers,
+        washers,
+        packagers,
+        onSiteWashers,
+      };
     }
 
     throw new ForbiddenException("Bu ma'lumot uchun ruxsat yo'q");
@@ -767,6 +806,7 @@ export class OrdersService implements OnModuleInit {
       .leftJoinAndSelect('order.customer', 'customer')
       .leftJoinAndSelect('order.driver', 'driver')
       .leftJoinAndSelect('order.deliveryDriver', 'deliveryDriver')
+      .leftJoinAndSelect('order.onSiteWasher', 'onSiteWasher')
       .leftJoinAndSelect('order.operator', 'operator')
       .where('order.companyId = :companyId', { companyId });
 
@@ -782,6 +822,12 @@ export class OrdersService implements OnModuleInit {
 
     if (query.priority) {
       qb.andWhere('order.priority = :priority', { priority: query.priority });
+    }
+
+    if (query.fulfillmentMode) {
+      qb.andWhere('order.fulfillmentMode = :fulfillmentMode', {
+        fulfillmentMode: query.fulfillmentMode,
+      });
     }
 
     const dateRange = resolveDateRange(query);
@@ -893,6 +939,10 @@ export class OrdersService implements OnModuleInit {
   }
 
   async findMyDriverTasks(user: AuthUser, query: DriverTasksQueryDto) {
+    if (query.phase === 'on_site') {
+      return this.findMyOnSiteTasks(user, query);
+    }
+
     if (user.role !== UserRole.DRIVER) {
       throw new ForbiddenException("Bu ro'yxat faqat haydovchilar uchun");
     }
@@ -1186,7 +1236,10 @@ export class OrdersService implements OnModuleInit {
       .leftJoinAndSelect('item.worker', 'worker')
       .leftJoinAndSelect('item.packager', 'packager')
       .leftJoinAndSelect('item.rewashRequestedBy', 'rewashRequestedBy')
-      .where('item.companyId = :companyId', { companyId });
+      .where('item.companyId = :companyId', { companyId })
+      .andWhere('order.fulfillmentMode = :workshopMode', {
+        workshopMode: OrderFulfillmentMode.WORKSHOP,
+      });
 
     let historyStage = false;
 
@@ -1674,17 +1727,29 @@ export class OrdersService implements OnModuleInit {
 
     if (user.role === UserRole.WASHER) {
       return Promise.all([
-        this.itemRepo.count({
-          where: { companyId, itemStatus: OrderLifecycleStatus.QUEUED },
-        }),
-        this.itemRepo.count({
-          where: {
-            companyId,
-            itemStatus: OrderLifecycleStatus.WASHING,
-            workerId: user.userId,
-          },
-        }),
-        // "Bajarilgan" — bajarilgan ish jurnalidan (qaytganlar ham sanaladi).
+        this.itemRepo
+          .createQueryBuilder('item')
+          .innerJoin('item.order', 'order')
+          .where('item.companyId = :companyId', { companyId })
+          .andWhere('item.itemStatus = :status', {
+            status: OrderLifecycleStatus.QUEUED,
+          })
+          .andWhere('order.fulfillmentMode = :mode', {
+            mode: OrderFulfillmentMode.WORKSHOP,
+          })
+          .getCount(),
+        this.itemRepo
+          .createQueryBuilder('item')
+          .innerJoin('item.order', 'order')
+          .where('item.companyId = :companyId', { companyId })
+          .andWhere('item.itemStatus = :status', {
+            status: OrderLifecycleStatus.WASHING,
+          })
+          .andWhere('item.workerId = :workerId', { workerId: user.userId })
+          .andWhere('order.fulfillmentMode = :mode', {
+            mode: OrderFulfillmentMode.WORKSHOP,
+          })
+          .getCount(),
         this.workLogRepo
           .createQueryBuilder('log')
           .where('log.companyId = :companyId', { companyId })
@@ -1710,23 +1775,72 @@ export class OrdersService implements OnModuleInit {
       }));
     }
 
+    if (user.role === UserRole.ON_SITE_WASHER) {
+      return Promise.all([
+        this.countOnSiteTasks(user.userId, 'pool'),
+        this.countOnSiteTasks(user.userId, 'assigned'),
+        this.countOnSiteTasks(user.userId, 'en_route'),
+        this.countOnSiteTasks(user.userId, 'working'),
+        this.countOnSiteTasks(user.userId, 'done'),
+        this.dataSource
+          .getRepository(Payment)
+          .createQueryBuilder('payment')
+          .select('COUNT(*)', 'cnt')
+          .addSelect('COALESCE(SUM(payment.amount), 0)', 'amt')
+          .where('payment.companyId = :companyId', { companyId })
+          .andWhere('payment.status = :status', {
+            status: PaymentStatus.PENDING,
+          })
+          .andWhere('payment.collectedById = :workerId', {
+            workerId: user.userId,
+          })
+          .getRawOne<{ cnt: string; amt: string }>(),
+      ]).then(([pool, assigned, enRoute, working, done, pendingHandover]) => ({
+        pickupTasks: 0,
+        pickupDoneTasks: 0,
+        deliveryTasks: 0,
+        queueItems: pool + assigned + enRoute + working,
+        onSiteTasks: pool + assigned + enRoute + working,
+        pendingCashCount: Number(pendingHandover?.cnt ?? 0),
+        pendingCashAmount: Number(pendingHandover?.amt ?? 0).toFixed(2),
+        onSiteStages: {
+          pool,
+          assigned,
+          en_route: enRoute,
+          working,
+          done,
+        },
+      }));
+    }
+
     if (user.role === UserRole.PACKAGER) {
       return Promise.all([
-        this.itemRepo.count({
-          where: { companyId, itemStatus: OrderLifecycleStatus.WASHED },
-        }),
         this.itemRepo
           .createQueryBuilder('item')
+          .innerJoin('item.order', 'order')
+          .where('item.companyId = :companyId', { companyId })
+          .andWhere('item.itemStatus = :status', {
+            status: OrderLifecycleStatus.WASHED,
+          })
+          .andWhere('order.fulfillmentMode = :mode', {
+            mode: OrderFulfillmentMode.WORKSHOP,
+          })
+          .getCount(),
+        this.itemRepo
+          .createQueryBuilder('item')
+          .innerJoin('item.order', 'order')
           .where('item.companyId = :companyId', { companyId })
           .andWhere('item.itemStatus = :status', {
             status: OrderLifecycleStatus.PACKAGING,
+          })
+          .andWhere('order.fulfillmentMode = :mode', {
+            mode: OrderFulfillmentMode.WORKSHOP,
           })
           .andWhere(
             'EXISTS (SELECT 1 FROM order_item_packagers oip WHERE oip.order_item_id = item.id AND oip.worker_id = :workerId AND oip.approved = true)',
             { workerId: user.userId },
           )
           .getCount(),
-        // "Bajarilgan" — bajarilgan ish jurnalidan (qaytganlar ham sanaladi).
         this.workLogRepo
           .createQueryBuilder('log')
           .where('log.companyId = :companyId', { companyId })
@@ -1767,6 +1881,7 @@ export class OrdersService implements OnModuleInit {
         'customer',
         'driver',
         'deliveryDriver',
+        'onSiteWasher',
         'operator',
         'items',
         'items.service',
@@ -1829,7 +1944,7 @@ export class OrdersService implements OnModuleInit {
    * chiqib ketadi (buyum holatlari bo'yicha filtr).
    */
   async cancelOrder(id: string, dto: CancelOrderDto, user: AuthUser) {
-    this.assertCanCorrectOrder(user); // operator yoki admin
+    await this.assertCanCorrectOrder(user); // operator yoki admin
     const companyId = this.tenantService.requireCompanyId();
     const order = await this.loadOrderWithItems(id);
 
@@ -1967,16 +2082,42 @@ export class OrdersService implements OnModuleInit {
           unitPrice: entry.unitPrice.toFixed(2),
         })) ?? null;
 
-      const pickupMode = dto.pickupMode ?? OrderLogisticsMode.DRIVER;
-      const deliveryMode = dto.deliveryMode ?? OrderLogisticsMode.DRIVER;
-      const driverId =
-        pickupMode === OrderLogisticsMode.CUSTOMER
+      const fulfillmentMode =
+        dto.fulfillmentMode ?? OrderFulfillmentMode.WORKSHOP;
+      const isOnSite = fulfillmentMode === OrderFulfillmentMode.ON_SITE;
+
+      const pickupMode = isOnSite
+        ? OrderLogisticsMode.DRIVER
+        : (dto.pickupMode ?? OrderLogisticsMode.DRIVER);
+      const deliveryMode = isOnSite
+        ? OrderLogisticsMode.DRIVER
+        : (dto.deliveryMode ?? OrderLogisticsMode.DRIVER);
+      const driverId = isOnSite
+        ? null
+        : pickupMode === OrderLogisticsMode.CUSTOMER
           ? null
           : (dto.driverId ?? null);
-      const deliveryDriverId =
-        deliveryMode === OrderLogisticsMode.CUSTOMER
+      const deliveryDriverId = isOnSite
+        ? null
+        : deliveryMode === OrderLogisticsMode.CUSTOMER
           ? null
           : (dto.deliveryDriverId ?? null);
+
+      let onSiteWasherId: string | null = null;
+      if (isOnSite && dto.onSiteWasherId) {
+        const washer = await manager.findOne(User, {
+          where: {
+            id: dto.onSiteWasherId,
+            companyId,
+            role: UserRole.ON_SITE_WASHER,
+            isActive: true,
+          },
+        });
+        if (!washer) {
+          throw new BadRequestException('Joyida yuvuvchi topilmadi');
+        }
+        onSiteWasherId = washer.id;
+      }
 
       const operatorRates =
         await this.payrollService.getResolvedRatesForWorker(user.userId);
@@ -1988,11 +2129,19 @@ export class OrdersService implements OnModuleInit {
         operatorId: user.userId,
         driverId,
         deliveryDriverId,
+        fulfillmentMode,
+        onSiteWasherId,
         pickupMode,
         deliveryMode,
         pickupScheduledAt:
-          pickupMode === OrderLogisticsMode.DRIVER && dto.pickupScheduledAt
+          !isOnSite &&
+          pickupMode === OrderLogisticsMode.DRIVER &&
+          dto.pickupScheduledAt
             ? new Date(dto.pickupScheduledAt)
+            : null,
+        onSiteScheduledAt:
+          isOnSite && (dto.onSiteScheduledAt || dto.pickupScheduledAt)
+            ? new Date(dto.onSiteScheduledAt ?? dto.pickupScheduledAt!)
             : null,
         status: OrderLifecycleStatus.PENDING,
         priority: dto.priority ?? OrderPriority.NORMAL,
@@ -2008,10 +2157,14 @@ export class OrdersService implements OnModuleInit {
         discountValue,
         servicePriceOverrides,
         notes: dto.notes ?? null,
-        driverNote:
-          pickupMode === OrderLogisticsMode.DRIVER
+        driverNote: !isOnSite
+          ? pickupMode === OrderLogisticsMode.DRIVER
             ? dto.driverNote?.trim() || null
-            : null,
+            : null
+          : null,
+        onSiteNote: isOnSite
+          ? (dto.onSiteNote ?? dto.driverNote)?.trim() || null
+          : null,
         operatorCommissionPercent: operatorRates
           ? operatorRates.operatorCommissionPercent.toFixed(3)
           : '0.000',
@@ -2051,6 +2204,7 @@ export class OrdersService implements OnModuleInit {
         itemCount: (dto.items ?? []).length,
         orderNumber: savedOrder.orderNumber,
         priority: savedOrder.priority,
+        fulfillmentMode: savedOrder.fulfillmentMode,
         deliveryDriverId: savedOrder.deliveryDriverId,
         deliveryDriverName: deliveryDriver?.fullName ?? null,
       },
@@ -2066,6 +2220,23 @@ export class OrdersService implements OnModuleInit {
         metadata: {
           driverId: savedOrder.driverId,
           driverName: driver?.fullName ?? null,
+        },
+      });
+    }
+
+    if (savedOrder.onSiteWasherId) {
+      const washer = await this.findUserSummary(savedOrder.onSiteWasherId);
+      await this.activityLogService.log({
+        orderId: savedOrder.id,
+        activityType: OrderActivityType.ON_SITE_WASHER_ASSIGNED,
+        performedById: user.userId,
+        performedByRole: user.role,
+        metadata: {
+          onSiteWasherId: savedOrder.onSiteWasherId,
+          onSiteWasherName: washer?.fullName ?? null,
+          previousOnSiteWasherId: null,
+          previousOnSiteWasherName: null,
+          fulfillmentMode: OrderFulfillmentMode.ON_SITE,
         },
       });
     }
@@ -2126,6 +2297,84 @@ export class OrdersService implements OnModuleInit {
         driverName: driver?.fullName ?? null,
         previousDriverId,
         previousDriverName: previousDriver?.fullName ?? null,
+      },
+    });
+
+    return this.findOne(id);
+  }
+
+  async assignOnSiteWasher(
+    id: string,
+    dto: AssignOnSiteWasherDto,
+    user?: AuthUser,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.orderRepo.findOne({
+      where: { id, companyId },
+      relations: ['items'],
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+
+    if (order.fulfillmentMode !== OrderFulfillmentMode.ON_SITE) {
+      throw new BadRequestException(
+        'Joyida yuvuvchini faqat joyida yuvish buyurtmasiga tayinlash mumkin',
+      );
+    }
+
+    const canReassign =
+      order.status === OrderLifecycleStatus.PENDING ||
+      (order.status === OrderLifecycleStatus.IN_TRANSIT &&
+        (order.items?.length ?? 0) === 0);
+
+    if (!canReassign) {
+      throw new BadRequestException(
+        "Joyida yuvuvchini faqat ish boshlanishidan oldin o'zgartirish mumkin",
+      );
+    }
+
+    if (dto.onSiteWasherId) {
+      const washer = await this.userRepo.findOne({
+        where: {
+          id: dto.onSiteWasherId,
+          companyId,
+          role: UserRole.ON_SITE_WASHER,
+          isActive: true,
+        },
+      });
+      if (!washer) {
+        throw new BadRequestException('Joyida yuvuvchi topilmadi');
+      }
+    }
+
+    const previousId = order.onSiteWasherId;
+    const previous = previousId
+      ? await this.findUserSummary(previousId)
+      : null;
+
+    order.onSiteWasherId = dto.onSiteWasherId ?? null;
+    delete (order as { onSiteWasher?: unknown }).onSiteWasher;
+    if (
+      !dto.onSiteWasherId &&
+      order.status === OrderLifecycleStatus.IN_TRANSIT
+    ) {
+      order.status = OrderLifecycleStatus.PENDING;
+    }
+    await this.orderRepo.save(order);
+
+    const washer = dto.onSiteWasherId
+      ? await this.findUserSummary(dto.onSiteWasherId)
+      : null;
+    await this.activityLogService.log({
+      orderId: id,
+      activityType: OrderActivityType.ON_SITE_WASHER_ASSIGNED,
+      performedById: user?.userId ?? null,
+      performedByRole: user?.role ?? null,
+      metadata: {
+        onSiteWasherId: dto.onSiteWasherId ?? null,
+        onSiteWasherName: washer?.fullName ?? null,
+        previousOnSiteWasherId: previousId,
+        previousOnSiteWasherName: previous?.fullName ?? null,
+        fulfillmentMode: OrderFulfillmentMode.ON_SITE,
       },
     });
 
@@ -3236,6 +3485,9 @@ export class OrdersService implements OnModuleInit {
       .leftJoinAndSelect('order.items', 'items')
       .leftJoinAndSelect('items.service', 'service')
       .where('order.companyId = :companyId', { companyId })
+      .andWhere('order.fulfillmentMode = :workshopMode', {
+        workshopMode: OrderFulfillmentMode.WORKSHOP,
+      })
       .andWhere('order.status IN (:...statuses)', { statuses });
 
     if (query.priority) {
@@ -3332,6 +3584,11 @@ export class OrdersService implements OnModuleInit {
       where: { id: orderId, companyId },
     });
     if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
+      throw new BadRequestException(
+        'Bu buyurtma joyida yuvish — haydovchi olib kelishi yo‘q',
+      );
+    }
     if (order.pickupMode === OrderLogisticsMode.CUSTOMER) {
       throw new BadRequestException(
         'Bu buyurtmada olib kelishni mijozning o‘zi qiladi',
@@ -3554,7 +3811,7 @@ export class OrdersService implements OnModuleInit {
     dto: RecordPickupItemsDto,
     user: AuthUser,
   ) {
-    this.assertCanCorrectOrder(user);
+    await this.assertCanCorrectOrder(user);
 
     const companyId = this.tenantService.requireCompanyId();
     const order = await this.orderRepo.findOne({
@@ -3618,12 +3875,15 @@ export class OrdersService implements OnModuleInit {
 
       for (let i = 0; i < count; i++) {
         itemIndex += 1;
-        const resolvedUnitPrice = resolveItemUnitPrice(
-          { unitPrice: null },
-          service,
-          order.servicePriceOverrides,
-          service.id,
-        );
+        const resolvedUnitPrice =
+          line.unitPrice != null && line.unitPrice >= 0
+            ? line.unitPrice
+            : resolveItemUnitPrice(
+                { unitPrice: null },
+                service,
+                order.servicePriceOverrides,
+                service.id,
+              );
         newItems.push(
           this.itemRepo.create({
             companyId,
@@ -3748,7 +4008,7 @@ export class OrdersService implements OnModuleInit {
     dto: RecordPickupItemsDto,
     user: AuthUser,
   ) {
-    this.assertCanCorrectOrder(user);
+    await this.assertCanCorrectOrder(user);
     const companyId = this.tenantService.requireCompanyId();
     const order = await this.orderRepo.findOne({
       where: { id: orderId, companyId },
@@ -3804,7 +4064,7 @@ export class OrdersService implements OnModuleInit {
    * Mijoz o‘zi olib ketadi: READY_FOR_DELIVERY dan to‘g‘ridan-to‘g‘ri COMPLETED.
    */
   async confirmCustomerCollect(orderId: string, user: AuthUser) {
-    this.assertCanCorrectOrder(user);
+    await this.assertCanCorrectOrder(user);
     const companyId = this.tenantService.requireCompanyId();
     const order = await this.orderRepo.findOne({
       where: { id: orderId, companyId },
@@ -3882,7 +4142,7 @@ export class OrdersService implements OnModuleInit {
     dto: UpdateLogisticsModeDto,
     user: AuthUser,
   ) {
-    this.assertCanCorrectOrder(user);
+    await this.assertCanCorrectOrder(user);
     if (dto.pickupMode === undefined && dto.deliveryMode === undefined) {
       throw new BadRequestException('Kamida bitta usul yuborilishi kerak');
     }
@@ -4867,15 +5127,44 @@ export class OrdersService implements OnModuleInit {
     }
   }
 
-  private assertCanCorrectOrder(user: AuthUser) {
+  private async assertCanCorrectOrder(
+    user: AuthUser,
+    order?: {
+      id?: string;
+      status: OrderLifecycleStatus;
+      fulfillmentMode?: OrderFulfillmentMode;
+      onSiteWasherId?: string | null;
+    },
+  ) {
     if (
-      user.role !== UserRole.COMPANY_ADMIN &&
-      user.role !== UserRole.OPERATOR
+      user.role === UserRole.COMPANY_ADMIN ||
+      user.role === UserRole.OPERATOR
     ) {
-      throw new ForbiddenException(
-        'Faqat operator yoki korxona admini tahrirlashi mumkin',
-      );
+      return;
     }
+    if (
+      user.role === UserRole.ON_SITE_WASHER &&
+      order &&
+      order.fulfillmentMode === OrderFulfillmentMode.ON_SITE &&
+      order.status === OrderLifecycleStatus.WASHING
+    ) {
+      if (order.onSiteWasherId === user.userId) return;
+      if (order.id) {
+        const companyId = this.tenantService.requireCompanyId();
+        const viaJoin = await this.itemWasherRepo
+          .createQueryBuilder('w')
+          .innerJoin('w.orderItem', 'item')
+          .where('w.companyId = :companyId', { companyId })
+          .andWhere('w.workerId = :workerId', { workerId: user.userId })
+          .andWhere('w.approved = true')
+          .andWhere('item.orderId = :orderId', { orderId: order.id })
+          .getExists();
+        if (viaJoin) return;
+      }
+    }
+    throw new ForbiddenException(
+      'Faqat operator, korxona admini yoki biriktirilgan joyida yuvuvchi tahrirlashi mumkin',
+    );
   }
 
   async correctOrderItem(
@@ -4883,8 +5172,6 @@ export class OrdersService implements OnModuleInit {
     dto: CorrectOrderItemDto,
     user: AuthUser,
   ) {
-    this.assertCanCorrectOrder(user);
-
     const hasChange =
       dto.width !== undefined ||
       dto.length !== undefined ||
@@ -4902,7 +5189,16 @@ export class OrdersService implements OnModuleInit {
       relations: ['order', 'service'],
     });
     if (!item) throw new NotFoundException('Buyum topilmadi');
+    await this.assertCanCorrectOrder(user, item.order);
     this.assertAdminCanEditOrder(item.order);
+
+    // Joyida yuvuvchi javon raqamini o‘zgartirmaydi
+    if (
+      user.role === UserRole.ON_SITE_WASHER &&
+      dto.rackNumber !== undefined
+    ) {
+      throw new ForbiddenException('Joyida yuvishda javon raqami yo‘q');
+    }
 
     const before = {
       width: item.width,
@@ -4973,7 +5269,7 @@ export class OrdersService implements OnModuleInit {
   }
 
   async deleteOrderItem(itemId: string, user: AuthUser) {
-    this.assertCanCorrectOrder(user);
+    await this.assertCanCorrectOrder(user);
 
     const companyId = this.tenantService.requireCompanyId();
     const item = await this.itemRepo.findOne({
@@ -5026,7 +5322,7 @@ export class OrdersService implements OnModuleInit {
     dto: UpdateOrderAdminDto,
     user: AuthUser,
   ) {
-    this.assertCanCorrectOrder(user);
+    await this.assertCanCorrectOrder(user);
 
     const companyId = this.tenantService.requireCompanyId();
     const order = await this.orderRepo.findOne({
@@ -5046,15 +5342,41 @@ export class OrdersService implements OnModuleInit {
       changes.deliveryNotes = order.deliveryNotes;
     }
     if (dto.driverNote !== undefined) {
-      order.driverNote = dto.driverNote.trim() || null;
-      changes.driverNote = order.driverNote;
+      if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
+        order.onSiteNote = dto.driverNote.trim() || null;
+        changes.onSiteNote = order.onSiteNote;
+      } else {
+        order.driverNote = dto.driverNote.trim() || null;
+        changes.driverNote = order.driverNote;
+      }
+    }
+    if (dto.onSiteNote !== undefined) {
+      order.onSiteNote = dto.onSiteNote.trim() || null;
+      changes.onSiteNote = order.onSiteNote;
     }
     if (dto.pickupScheduledAt !== undefined) {
-      order.pickupScheduledAt = dto.pickupScheduledAt
-        ? new Date(dto.pickupScheduledAt)
+      if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
+        order.onSiteScheduledAt = dto.pickupScheduledAt
+          ? new Date(dto.pickupScheduledAt)
+          : null;
+        changes.onSiteScheduledAt = order.onSiteScheduledAt
+          ? order.onSiteScheduledAt.toISOString()
+          : null;
+      } else {
+        order.pickupScheduledAt = dto.pickupScheduledAt
+          ? new Date(dto.pickupScheduledAt)
+          : null;
+        changes.pickupScheduledAt = order.pickupScheduledAt
+          ? order.pickupScheduledAt.toISOString()
+          : null;
+      }
+    }
+    if (dto.onSiteScheduledAt !== undefined) {
+      order.onSiteScheduledAt = dto.onSiteScheduledAt
+        ? new Date(dto.onSiteScheduledAt)
         : null;
-      changes.pickupScheduledAt = order.pickupScheduledAt
-        ? order.pickupScheduledAt.toISOString()
+      changes.onSiteScheduledAt = order.onSiteScheduledAt
+        ? order.onSiteScheduledAt.toISOString()
         : null;
     }
     if (dto.priority !== undefined) {
@@ -5099,6 +5421,903 @@ export class OrdersService implements OnModuleInit {
     return this.findOne(orderId);
   }
 
+  // ─── Joyida yuvish (on-site) ─────────────────────────────────
+
+  async findMyOnSiteTasks(user: AuthUser, query: DriverTasksQueryDto) {
+    if (user.role !== UserRole.ON_SITE_WASHER) {
+      throw new ForbiddenException(
+        "Bu ro'yxat faqat joyida yuvuvchilar uchun",
+      );
+    }
+
+    const companyId = this.tenantService.requireCompanyId();
+    const { page, limit, skip } = resolvePagination(query);
+    const stage = this.normalizeOnSiteStage(query.stage);
+
+    const qb = this.orderRepo
+      .createQueryBuilder('order')
+      .leftJoinAndSelect('order.customer', 'customer')
+      .leftJoinAndSelect('order.operator', 'operator')
+      .leftJoinAndSelect('order.items', 'items')
+      .leftJoinAndSelect('items.service', 'service')
+      .leftJoinAndSelect('order.payments', 'payments')
+      .where('order.companyId = :companyId', { companyId });
+
+    this.applyOnSiteTasksStageFilter(qb, user.userId, stage);
+
+    if (query.search?.trim()) {
+      const pattern = `%${query.search.trim()}%`;
+      qb.andWhere(
+        new Brackets((sub) => {
+          sub
+            .where('customer.fullName ILIKE :pattern', { pattern })
+            .orWhere('CAST(order.orderNumber AS TEXT) LIKE :pattern', {
+              pattern,
+            });
+        }),
+      );
+    }
+
+    const isDone = stage === 'done';
+    const doneDateRange = isDone ? resolveDateRange(query) : null;
+    if (isDone) {
+      if (doneDateRange) {
+        qb.andWhere('order.completedAt BETWEEN :dateFrom AND :dateTo', {
+          dateFrom: doneDateRange.from,
+          dateTo: doneDateRange.to,
+        });
+      }
+      qb.orderBy('order.completedAt', 'DESC', 'NULLS LAST');
+    } else if (stage === 'pool' || stage === 'assigned') {
+      qb.orderBy('order.pickupScheduledAt', 'ASC', 'NULLS LAST')
+        .addOrderBy('order.priority', 'DESC')
+        .addOrderBy('order.createdAt', 'ASC');
+    } else {
+      qb.orderBy('order.priority', 'DESC').addOrderBy('order.createdAt', 'ASC');
+    }
+
+    qb.skip(skip).take(limit);
+
+    const [data, total] = await qb.getManyAndCount();
+
+    type WasherEntry = {
+      workerId: string;
+      workerName: string;
+      share: string;
+      isLead: boolean;
+    };
+    const activeByOrder = new Map<string, WasherEntry[]>();
+    const pendingByOrder = new Map<string, WasherEntry[]>();
+    const itemIds = data.flatMap((o) => (o.items ?? []).map((i) => i.id));
+    if (itemIds.length > 0) {
+      const washerRows = await this.itemWasherRepo.find({
+        where: { orderItemId: In(itemIds), companyId },
+        relations: ['worker'],
+      });
+      const itemToOrder = new Map<string, string>();
+      for (const order of data) {
+        for (const item of order.items ?? []) {
+          itemToOrder.set(item.id, order.id);
+        }
+      }
+      const seenActive = new Map<string, Set<string>>();
+      const seenPending = new Map<string, Set<string>>();
+      for (const row of washerRows) {
+        const orderId = itemToOrder.get(row.orderItemId);
+        if (!orderId) continue;
+        const target = row.approved ? activeByOrder : pendingByOrder;
+        const seen = row.approved ? seenActive : seenPending;
+        const ids = seen.get(orderId) ?? new Set<string>();
+        if (ids.has(row.workerId)) continue;
+        ids.add(row.workerId);
+        seen.set(orderId, ids);
+        const list = target.get(orderId) ?? [];
+        list.push({
+          workerId: row.workerId,
+          workerName: row.worker?.fullName ?? '',
+          share: row.share,
+          isLead: row.isLead,
+        });
+        target.set(orderId, list);
+      }
+    }
+
+    return buildPaginatedResult(
+      data.map((order) => {
+        const washers = activeByOrder.get(order.id) ?? [];
+        const pendingWashers = pendingByOrder.get(order.id) ?? [];
+        const lead =
+          washers.find((w) => w.isLead) ??
+          (order.onSiteWasherId
+            ? washers.find((w) => w.workerId === order.onSiteWasherId)
+            : undefined);
+        return {
+          id: order.id,
+          orderNumber: order.orderNumber,
+          status: order.status,
+          priority: order.priority,
+          phase: 'on_site' as const,
+          fulfillmentMode: order.fulfillmentMode,
+          notes: order.notes,
+          driverNote: order.driverNote,
+          onSiteNote: order.onSiteNote,
+          onSiteWasherId: order.onSiteWasherId,
+          operatorName: order.operator?.fullName ?? null,
+          isAssignedToMe: order.onSiteWasherId === user.userId,
+          washers,
+          pendingWashers,
+          leadWasherId: lead?.workerId ?? order.onSiteWasherId ?? null,
+          isMyWash: washers.some((w) => w.workerId === user.userId),
+          isMyPending: pendingWashers.some((w) => w.workerId === user.userId),
+          isLead:
+            order.onSiteWasherId === user.userId ||
+            lead?.workerId === user.userId,
+          createdAt: order.createdAt,
+          updatedAt: order.updatedAt,
+          pickupScheduledAt: order.pickupScheduledAt,
+          onSiteScheduledAt: order.onSiteScheduledAt,
+          totalAmount: order.totalAmount,
+          paidAmount: order.paidAmount,
+          waivedAmount: order.waivedAmount,
+          customer: order.customer
+            ? {
+                id: order.customer.id,
+                fullName: order.customer.fullName,
+                phoneNumber: order.customer.phoneNumber,
+                address: order.customer.address,
+                locationLat: order.customer.locationLat,
+                locationLng: order.customer.locationLng,
+              }
+            : null,
+          items: (order.items ?? []).map((item) => ({
+            id: item.id,
+            shortId: item.shortId,
+            itemStatus: item.itemStatus,
+            quantity: item.quantity,
+            width: item.width,
+            length: item.length,
+            area: item.area,
+            unitPrice: item.unitPrice,
+            service: item.service
+              ? {
+                  id: item.service.id,
+                  name: item.service.name,
+                  unitType: item.service.unitType,
+                  pricePerUnit: item.service.pricePerUnit,
+                }
+              : null,
+          })),
+          payments: order.payments ?? [],
+        };
+      }),
+      total,
+      page,
+      limit,
+    );
+  }
+
+  async claimOnSite(orderId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, companyId },
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    if (order.fulfillmentMode !== OrderFulfillmentMode.ON_SITE) {
+      throw new BadRequestException('Bu buyurtma joyida yuvish emas');
+    }
+    if (order.status !== OrderLifecycleStatus.PENDING) {
+      throw new BadRequestException(
+        'Faqat kutilayotgan buyurtmani olish mumkin',
+      );
+    }
+    if (order.onSiteWasherId && order.onSiteWasherId !== user.userId) {
+      throw new ForbiddenException(
+        'Buyurtma boshqa joyida yuvuvchiga tayinlangan',
+      );
+    }
+    if (order.onSiteWasherId === user.userId) return this.findOne(orderId);
+
+    const result = await this.orderRepo.update(
+      {
+        id: orderId,
+        companyId,
+        status: OrderLifecycleStatus.PENDING,
+        onSiteWasherId: IsNull(),
+        fulfillmentMode: OrderFulfillmentMode.ON_SITE,
+      },
+      { onSiteWasherId: user.userId },
+    );
+
+    if (!result.affected) {
+      const fresh = await this.orderRepo.findOne({
+        where: { id: orderId, companyId },
+      });
+      if (fresh?.onSiteWasherId && fresh.onSiteWasherId !== user.userId) {
+        throw new ForbiddenException(
+          'Buyurtma boshqa joyida yuvuvchiga tayinlangan',
+        );
+      }
+      if (fresh?.onSiteWasherId === user.userId) return this.findOne(orderId);
+      throw new BadRequestException(
+        'Faqat kutilayotgan buyurtmani olish mumkin',
+      );
+    }
+
+    await this.activityLogService.log({
+      orderId,
+      activityType: OrderActivityType.ORDER_CLAIMED,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: { fulfillmentMode: OrderFulfillmentMode.ON_SITE },
+    });
+
+    return this.findOne(orderId);
+  }
+
+  async confirmOnSiteEnRoute(orderId: string, user: AuthUser) {
+    const order = await this.getOrderForOnSiteAction(orderId, user);
+    if (order.status !== OrderLifecycleStatus.PENDING) {
+      throw new BadRequestException(
+        "Buyurtma allaqachon yo'lda yoki keyingi bosqichda",
+      );
+    }
+    if (!order.onSiteWasherId) {
+      order.onSiteWasherId = user.userId;
+    }
+
+    order.status = OrderLifecycleStatus.IN_TRANSIT;
+    await this.orderRepo.save(order);
+
+    await this.activityLogService.log({
+      orderId,
+      activityType: OrderActivityType.ON_SITE_EN_ROUTE,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: { fulfillmentMode: OrderFulfillmentMode.ON_SITE },
+    });
+
+    return this.findOne(orderId);
+  }
+
+  /**
+   * Joyida ishni boshlash: buyumlar + o‘lcham → WASHING.
+   * Lead + ixtiyoriy yordamchilar `order_item_washers` ga yoziladi.
+   */
+  async startOnSiteWork(
+    orderId: string,
+    dto: StartOnSiteWorkDto,
+    user: AuthUser,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.getOrderForOnSiteLeadAction(orderId, user);
+
+    if (order.status !== OrderLifecycleStatus.IN_TRANSIT) {
+      throw new BadRequestException("Avval yo'lga chiqishni tasdiqlang");
+    }
+    if (!dto.lines?.length) {
+      throw new BadRequestException('Kamida bitta xizmat qatorini kiriting');
+    }
+
+    const existing = await this.itemRepo.find({
+      where: { orderId, companyId },
+    });
+    if (
+      existing.some(
+        (i) =>
+          i.itemStatus !== OrderLifecycleStatus.PENDING &&
+          i.itemStatus !== OrderLifecycleStatus.IN_TRANSIT &&
+          i.itemStatus !== OrderLifecycleStatus.WASHING,
+      )
+    ) {
+      throw new BadRequestException('Buyurtma buyumlari allaqachon yakunlangan');
+    }
+    if (existing.length) {
+      await this.itemRepo.remove(existing);
+    }
+
+    const fullOrder = await this.orderRepo.findOne({
+      where: { id: orderId, companyId },
+    });
+    if (!fullOrder) throw new NotFoundException('Buyurtma topilmadi');
+
+    const leadId = fullOrder.onSiteWasherId ?? user.userId;
+    const helperIds = await this.resolveOnSiteWasherIds(
+      (dto.additionalWasherIds ?? []).filter((id) => id !== leadId),
+      companyId,
+    );
+
+    const newItems = await this.createItemsFromPickupLines(
+      fullOrder,
+      dto.lines,
+      0,
+      OrderLifecycleStatus.WASHING,
+    );
+    for (const item of newItems) {
+      item.workerId = leadId;
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.save(newItems);
+      for (const item of newItems) {
+        await manager.save(
+          manager.create(OrderItemWasher, {
+            companyId,
+            orderItemId: item.id,
+            workerId: leadId,
+            isLead: true,
+            approved: true,
+            share: '1',
+          }),
+        );
+        for (const helperId of helperIds) {
+          await manager.save(
+            manager.create(OrderItemWasher, {
+              companyId,
+              orderItemId: item.id,
+              workerId: helperId,
+              isLead: false,
+              approved: true,
+              share: '1',
+            }),
+          );
+        }
+        if (dto.shares?.length) {
+          await this.applyWasherShares(item.id, dto.shares, manager);
+        } else {
+          await this.recomputeWasherShares(item.id, manager);
+        }
+      }
+      await manager.update(
+        Order,
+        { id: orderId, companyId },
+        { status: OrderLifecycleStatus.WASHING, onSiteWasherId: leadId },
+      );
+    });
+
+    await this.recalculateOrderTotal(orderId);
+
+    await this.activityLogService.log({
+      orderId,
+      activityType: OrderActivityType.ORDER_ITEMS_ADDED,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        fulfillmentMode: OrderFulfillmentMode.ON_SITE,
+        itemCount: newItems.length,
+        helperCount: helperIds.length,
+      },
+    });
+
+    for (const helperId of helperIds) {
+      const helper = await this.findUserSummary(helperId);
+      await this.activityLogService.log({
+        orderId,
+        activityType: OrderActivityType.WASHER_JOINED,
+        performedById: user.userId,
+        performedByRole: user.role,
+        metadata: {
+          workerId: helperId,
+          washerName: helper?.fullName ?? null,
+          assignedByLead: true,
+          fulfillmentMode: OrderFulfillmentMode.ON_SITE,
+        },
+      });
+    }
+
+    return this.findOne(orderId);
+  }
+
+  /** Boshqa joyida yuvuvchi ishga qo‘shilish so‘rovi (barcha WASHING buyumlar). */
+  async joinOnSite(orderId: string, user: AuthUser) {
+    if (user.role !== UserRole.ON_SITE_WASHER) {
+      throw new ForbiddenException("Faqat joyida yuvuvchi qo'shila oladi");
+    }
+
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, companyId },
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    if (order.fulfillmentMode !== OrderFulfillmentMode.ON_SITE) {
+      throw new BadRequestException('Bu buyurtma joyida yuvish emas');
+    }
+    if (order.status !== OrderLifecycleStatus.WASHING) {
+      throw new BadRequestException(
+        "Faqat ish jarayonidagi buyurtmaga qo'shilish mumkin",
+      );
+    }
+    if (order.onSiteWasherId === user.userId) {
+      throw new BadRequestException('Siz allaqachon asosiy yuvuvchisiz');
+    }
+
+    const items = await this.itemRepo.find({
+      where: {
+        orderId,
+        companyId,
+        itemStatus: OrderLifecycleStatus.WASHING,
+      },
+    });
+    if (!items.length) {
+      throw new BadRequestException('Yuvilayotgan buyum topilmadi');
+    }
+
+    const existing = await this.itemWasherRepo.findOne({
+      where: {
+        orderItemId: In(items.map((i) => i.id)),
+        workerId: user.userId,
+        companyId,
+      },
+    });
+    if (existing) {
+      throw new BadRequestException(
+        existing.approved
+          ? 'Siz allaqachon bu buyurtmani yuvyapsiz'
+          : "Sizning so'rovingiz allaqachon yuborilgan, tasdiq kutilmoqda",
+      );
+    }
+
+    await this.itemWasherRepo.save(
+      items.map((item) =>
+        this.itemWasherRepo.create({
+          companyId,
+          orderItemId: item.id,
+          workerId: user.userId,
+          isLead: false,
+          approved: false,
+          share: '0',
+        }),
+      ),
+    );
+
+    const joiner = await this.findUserSummary(user.userId);
+    await this.activityLogService.log({
+      orderId,
+      activityType: OrderActivityType.WASHER_JOIN_REQUESTED,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        washerName: joiner?.fullName ?? null,
+        leadWasherId: order.onSiteWasherId,
+        fulfillmentMode: OrderFulfillmentMode.ON_SITE,
+      },
+    });
+
+    return this.findOne(orderId);
+  }
+
+  async approveOnSiteWasher(
+    orderId: string,
+    workerId: string,
+    user: AuthUser,
+  ) {
+    const { order, companyId, items } =
+      await this.assertOnSiteWasherManager(orderId, user);
+
+    const rows = await this.itemWasherRepo.find({
+      where: {
+        orderItemId: In(items.map((i) => i.id)),
+        workerId,
+        companyId,
+      },
+    });
+    if (!rows.length) {
+      throw new NotFoundException("Qo'shilish so'rovi topilmadi");
+    }
+    if (rows.every((r) => r.approved)) {
+      throw new BadRequestException('Bu yuvuvchi allaqachon tasdiqlangan');
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      for (const row of rows) {
+        if (!row.approved) {
+          row.approved = true;
+          await manager.save(row);
+        }
+        await this.recomputeWasherShares(row.orderItemId, manager);
+      }
+    });
+
+    const washer = await this.findUserSummary(workerId);
+    await this.activityLogService.log({
+      orderId: order.id,
+      activityType: OrderActivityType.WASHER_JOINED,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        workerId,
+        washerName: washer?.fullName ?? null,
+        fulfillmentMode: OrderFulfillmentMode.ON_SITE,
+      },
+    });
+
+    return this.findOne(orderId);
+  }
+
+  async rejectOnSiteWasher(
+    orderId: string,
+    workerId: string,
+    user: AuthUser,
+  ) {
+    const { order, companyId, items } =
+      await this.assertOnSiteWasherManager(orderId, user);
+
+    if (workerId === order.onSiteWasherId) {
+      throw new BadRequestException("Asosiy yuvuvchini olib tashlab bo'lmaydi");
+    }
+
+    const rows = await this.itemWasherRepo.find({
+      where: {
+        orderItemId: In(items.map((i) => i.id)),
+        workerId,
+        companyId,
+      },
+    });
+    if (!rows.length) throw new NotFoundException('Yuvuvchi topilmadi');
+    if (rows.some((r) => r.isLead)) {
+      throw new BadRequestException("Asosiy yuvuvchini olib tashlab bo'lmaydi");
+    }
+
+    const wasPending = rows.some((r) => !r.approved);
+    await this.dataSource.transaction(async (manager) => {
+      for (const row of rows) {
+        await manager.delete(OrderItemWasher, { id: row.id });
+        await this.recomputeWasherShares(row.orderItemId, manager);
+      }
+    });
+
+    const washer = await this.findUserSummary(workerId);
+    await this.activityLogService.log({
+      orderId: order.id,
+      activityType: OrderActivityType.WASHER_REMOVED,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        washerName: washer?.fullName ?? null,
+        wasPending,
+        fulfillmentMode: OrderFulfillmentMode.ON_SITE,
+      },
+    });
+
+    return this.findOne(orderId);
+  }
+
+  async setOnSiteWashers(
+    orderId: string,
+    workerIds: string[],
+    user: AuthUser,
+    shares?: { workerId: string; percent: number }[],
+  ) {
+    const { order, companyId, items } =
+      await this.assertOnSiteWasherManager(orderId, user);
+
+    const leadId = order.onSiteWasherId;
+    const validIds = await this.resolveOnSiteWasherIds(
+      workerIds.filter((id) => id !== leadId),
+      companyId,
+    );
+    const targetActive = new Set<string>(validIds);
+    if (leadId) targetActive.add(leadId);
+
+    await this.dataSource.transaction(async (manager) => {
+      for (const item of items) {
+        const rows = await manager.find(OrderItemWasher, {
+          where: { orderItemId: item.id, companyId },
+        });
+        const existingById = new Map(rows.map((r) => [r.workerId, r]));
+
+        for (const row of rows) {
+          if (row.isLead) continue;
+          if (!targetActive.has(row.workerId)) {
+            await manager.delete(OrderItemWasher, { id: row.id });
+          }
+        }
+        for (const workerId of targetActive) {
+          const existing = existingById.get(workerId);
+          if (!existing) {
+            await manager.save(
+              manager.create(OrderItemWasher, {
+                companyId,
+                orderItemId: item.id,
+                workerId,
+                isLead: workerId === leadId,
+                approved: true,
+                share: '1',
+              }),
+            );
+          } else if (!existing.approved) {
+            existing.approved = true;
+            await manager.save(existing);
+          }
+        }
+        if (shares?.length) {
+          await this.applyWasherShares(item.id, shares, manager);
+        } else {
+          await this.recomputeWasherShares(item.id, manager);
+        }
+      }
+    });
+
+    await this.activityLogService.log({
+      orderId: order.id,
+      activityType: OrderActivityType.WASHER_JOINED,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        washersUpdated: true,
+        washerCount: targetActive.size,
+        sharesManual: Boolean(shares?.length),
+        fulfillmentMode: OrderFulfillmentMode.ON_SITE,
+      },
+    });
+
+    return this.findOne(orderId);
+  }
+
+  async completeOnSite(orderId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.getOrderForOnSiteParticipantAction(orderId, user);
+
+    if (order.status !== OrderLifecycleStatus.WASHING) {
+      throw new BadRequestException('Avval ishni boshlang (buyumlarni kiriting)');
+    }
+
+    const items = await this.itemRepo.find({
+      where: { orderId, companyId },
+      relations: ['service'],
+    });
+    if (!items.length) {
+      throw new BadRequestException('Avval buyumlarni kiriting');
+    }
+
+    const completedAt = new Date();
+    const leadId = order.onSiteWasherId ?? user.userId;
+
+    await this.dataSource.transaction(async (manager) => {
+      for (const item of items) {
+        const activeCount = await manager.count(OrderItemWasher, {
+          where: { orderItemId: item.id, companyId, approved: true },
+        });
+        if (activeCount === 0) {
+          await manager.save(
+            manager.create(OrderItemWasher, {
+              companyId,
+              orderItemId: item.id,
+              workerId: leadId,
+              isLead: true,
+              approved: true,
+              share: '1',
+            }),
+          );
+        }
+        item.itemStatus = OrderLifecycleStatus.COMPLETED;
+        item.workerId = leadId;
+        await manager.save(item);
+        await this.recordWorkCompletions(
+          manager,
+          item,
+          WorkLogRole.ON_SITE_WASHER,
+        );
+      }
+
+      await manager.update(
+        Order,
+        { id: orderId, companyId },
+        {
+          status: OrderLifecycleStatus.COMPLETED,
+          completedAt,
+          deliveredAt: completedAt,
+          pickedUpAt: order.pickedUpAt ?? completedAt,
+        },
+      );
+    });
+
+    await this.activityLogService.log({
+      orderId,
+      activityType: OrderActivityType.ON_SITE_COMPLETED,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: { fulfillmentMode: OrderFulfillmentMode.ON_SITE },
+    });
+
+    const fresh = await this.findOne(orderId);
+    const remaining =
+      Number(fresh.totalAmount) -
+      Number(fresh.paidAmount) -
+      Number(fresh.waivedAmount ?? 0);
+    if (remaining > 0) {
+      await this.paymentsService.syncCustomerDebt(fresh.customerId);
+      await this.activityLogService.log({
+        orderId,
+        activityType: OrderActivityType.ORDER_CLOSED,
+        performedById: user.userId,
+        performedByRole: user.role,
+        metadata: {
+          totalAmount: fresh.totalAmount,
+          paidAmount: fresh.paidAmount,
+          debt: remaining.toFixed(2),
+        },
+      });
+    }
+
+    return fresh;
+  }
+
+  private async resolveOnSiteWasherIds(
+    ids: string[],
+    companyId: string,
+  ): Promise<string[]> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return [];
+    const users = await this.userRepo.find({
+      where: {
+        id: In(unique),
+        companyId,
+        role: UserRole.ON_SITE_WASHER,
+        isActive: true,
+      },
+      select: ['id'],
+    });
+    return users.map((u) => u.id);
+  }
+
+  /** Lead (tayinlangan) yoki admin — start / claim oqimi. */
+  private async getOrderForOnSiteLeadAction(orderId: string, user: AuthUser) {
+    return this.getOrderForOnSiteAction(orderId, user, 'lead');
+  }
+
+  /** Lead yoki tasdiqlangan yordamchi — yakunlash. */
+  private async getOrderForOnSiteParticipantAction(
+    orderId: string,
+    user: AuthUser,
+  ) {
+    return this.getOrderForOnSiteAction(orderId, user, 'participant');
+  }
+
+  private async getOrderForOnSiteAction(
+    orderId: string,
+    user: AuthUser,
+    mode: 'lead' | 'participant' = 'lead',
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, companyId },
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    if (order.fulfillmentMode !== OrderFulfillmentMode.ON_SITE) {
+      throw new BadRequestException('Bu buyurtma joyida yuvish emas');
+    }
+
+    if (!order.onSiteWasherId || order.onSiteWasherId === user.userId) {
+      return order;
+    }
+
+    if (mode === 'participant') {
+      const viaJoin = await this.itemWasherRepo
+        .createQueryBuilder('w')
+        .innerJoin('w.orderItem', 'item')
+        .where('w.companyId = :companyId', { companyId })
+        .andWhere('w.workerId = :workerId', { workerId: user.userId })
+        .andWhere('w.approved = true')
+        .andWhere('item.orderId = :orderId', { orderId })
+        .getExists();
+      if (viaJoin) return order;
+    }
+
+    throw new ForbiddenException('Bu vazifa sizga tayinlanmagan');
+  }
+
+  private async assertOnSiteWasherManager(orderId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, companyId },
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    if (order.fulfillmentMode !== OrderFulfillmentMode.ON_SITE) {
+      throw new BadRequestException('Bu buyurtma joyida yuvish emas');
+    }
+    if (order.status !== OrderLifecycleStatus.WASHING) {
+      throw new BadRequestException(
+        'Yuvuvchilarni faqat ish jarayonida boshqarish mumkin',
+      );
+    }
+
+    const items = await this.itemRepo.find({
+      where: {
+        orderId,
+        companyId,
+        itemStatus: OrderLifecycleStatus.WASHING,
+      },
+    });
+    if (!items.length) {
+      throw new BadRequestException('Yuvilayotgan buyum topilmadi');
+    }
+
+    if (user.role === UserRole.COMPANY_ADMIN) {
+      return { order, companyId, items };
+    }
+    if (
+      user.role === UserRole.ON_SITE_WASHER &&
+      order.onSiteWasherId === user.userId
+    ) {
+      return { order, companyId, items };
+    }
+
+    throw new ForbiddenException(
+      'Faqat asosiy joyida yuvuvchi yoki admin yuvuvchilarni boshqara oladi',
+    );
+  }
+
+  private normalizeOnSiteStage(
+    stage?: string,
+  ): 'pool' | 'assigned' | 'en_route' | 'working' | 'done' {
+    if (
+      stage === 'assigned' ||
+      stage === 'en_route' ||
+      stage === 'working' ||
+      stage === 'done'
+    ) {
+      return stage;
+    }
+    return 'pool';
+  }
+
+  private applyOnSiteTasksStageFilter(
+    qb: SelectQueryBuilder<Order>,
+    userId: string,
+    stage: 'pool' | 'assigned' | 'en_route' | 'working' | 'done',
+  ): void {
+    qb.andWhere('order.fulfillmentMode = :onSiteMode', {
+      onSiteMode: OrderFulfillmentMode.ON_SITE,
+    });
+
+    if (stage === 'done') {
+      qb.andWhere('order.onSiteWasherId = :washerId', {
+        washerId: userId,
+      }).andWhere('order.status = :status', {
+        status: OrderLifecycleStatus.COMPLETED,
+      });
+      return;
+    }
+
+    if (stage === 'working') {
+      // Barcha kompaniya joyida WASHING buyurtmalari — boshqalar qo'shilishi uchun
+      qb.andWhere('order.status = :status', {
+        status: OrderLifecycleStatus.WASHING,
+      });
+      return;
+    }
+
+    if (stage === 'en_route') {
+      qb.andWhere('order.onSiteWasherId = :washerId', {
+        washerId: userId,
+      }).andWhere('order.status = :status', {
+        status: OrderLifecycleStatus.IN_TRANSIT,
+      });
+      return;
+    }
+
+    qb.andWhere('order.status = :status', {
+      status: OrderLifecycleStatus.PENDING,
+    });
+    if (stage === 'pool') {
+      qb.andWhere('order.onSiteWasherId IS NULL');
+    } else {
+      qb.andWhere('order.onSiteWasherId = :washerId', { washerId: userId });
+    }
+  }
+
+  private countOnSiteTasks(
+    userId: string,
+    stage: 'pool' | 'assigned' | 'en_route' | 'working' | 'done',
+  ): Promise<number> {
+    const companyId = this.tenantService.requireCompanyId();
+    const qb = this.orderRepo
+      .createQueryBuilder('order')
+      .where('order.companyId = :companyId', { companyId });
+    this.applyOnSiteTasksStageFilter(qb, userId, stage);
+    return qb.getCount();
+  }
+
   private async getOrderForDriverAction(
     orderId: string,
     user: AuthUser,
@@ -5109,6 +6328,12 @@ export class OrdersService implements OnModuleInit {
       where: { id: orderId, companyId },
     });
     if (!order) throw new NotFoundException('Buyurtma topilmadi');
+
+    if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
+      throw new BadRequestException(
+        'Bu buyurtma joyida yuvish — haydovchi amallari qo‘llanmaydi',
+      );
+    }
 
     if (phase === 'pickup') {
       if (order.driverId && order.driverId !== user.userId) {
@@ -5669,10 +6894,11 @@ export class OrdersService implements OnModuleInit {
     phase: 'pickup' | 'delivery';
     stage?: string;
   } {
-    let phase = query.phase ?? 'pickup';
+    let phase: 'pickup' | 'delivery' = 'pickup';
+    if (query.phase === 'delivery') phase = 'delivery';
     let stage = query.stage;
 
-    if (phase === 'pickup-done') {
+    if (query.phase === 'pickup-done') {
       phase = 'pickup';
       stage = 'picked_up';
     }
@@ -5706,6 +6932,9 @@ export class OrdersService implements OnModuleInit {
     phase: 'pickup' | 'delivery',
     stage?: string,
   ): void {
+    qb.andWhere('order.fulfillmentMode = :workshopMode', {
+      workshopMode: OrderFulfillmentMode.WORKSHOP,
+    });
     if (phase === 'pickup') {
       const pickupStage = this.normalizePickupStage(stage);
       qb.andWhere('order.pickupMode = :pickupMode', {

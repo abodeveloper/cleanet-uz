@@ -51,15 +51,23 @@ export const followUpsApi = {
     }
 
     if (data.outcome === 'order') {
-      payload.pickupMode = data.pickupMode;
-      payload.deliveryMode = data.deliveryMode;
-      if (data.pickupMode === 'driver') {
+      payload.fulfillmentMode = data.fulfillmentMode;
+      if (data.fulfillmentMode === 'on_site') {
+        payload.onSiteWasherId = data.onSiteWasherId || undefined;
+        payload.onSiteNote = data.onSiteNote?.trim() || undefined;
+        payload.onSiteScheduledAt =
+          fromDatetimeLocalValue(data.onSiteScheduledAt) || undefined;
+      } else {
+        payload.pickupMode = data.pickupMode;
+        payload.deliveryMode = data.deliveryMode;
+      }
+      if (data.fulfillmentMode === 'workshop' && data.pickupMode === 'driver') {
         payload.driverId = data.driverId || undefined;
         payload.driverNote = data.driverNote?.trim() || undefined;
         payload.pickupScheduledAt =
           fromDatetimeLocalValue(data.pickupScheduledAt) || undefined;
       }
-      if (data.deliveryMode === 'driver') {
+      if (data.fulfillmentMode === 'workshop' && data.deliveryMode === 'driver') {
         const deliveryDriverId =
           data.sameAsPickupDriver && data.pickupMode === 'driver'
             ? data.driverId

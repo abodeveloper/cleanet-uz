@@ -205,6 +205,8 @@ export class FollowUpsService {
         const order = await this.ordersService.create(
           {
             customerId,
+            fulfillmentMode: dto.fulfillmentMode,
+            onSiteWasherId: dto.onSiteWasherId,
             driverId: dto.driverId,
             deliveryDriverId: dto.deliveryDriverId,
             pickupMode: dto.pickupMode,
@@ -212,6 +214,8 @@ export class FollowUpsService {
             notes: dto.notes,
             driverNote: dto.driverNote,
             pickupScheduledAt: dto.pickupScheduledAt,
+            onSiteNote: dto.onSiteNote,
+            onSiteScheduledAt: dto.onSiteScheduledAt,
             priority: dto.priority ?? OrderPriority.NORMAL,
             discountPercent: dto.discountPercent,
             discountValue: dto.discountValue,

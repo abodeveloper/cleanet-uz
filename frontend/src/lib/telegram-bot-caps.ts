@@ -7,6 +7,7 @@ export type TelegramBotCaps = {
   status: boolean;
   search: boolean;
   platform: boolean;
+  onSiteTasks: boolean;
 };
 
 export function telegramBotCaps(role: UserRole | undefined | null): TelegramBotCaps {
@@ -18,6 +19,7 @@ export function telegramBotCaps(role: UserRole | undefined | null): TelegramBotC
         status: true,
         search: false,
         platform: true,
+        onSiteTasks: false,
       };
     case 'company_admin':
     case 'operator':
@@ -27,6 +29,7 @@ export function telegramBotCaps(role: UserRole | undefined | null): TelegramBotC
         status: true,
         search: true,
         platform: false,
+        onSiteTasks: false,
       };
     case 'driver':
       return {
@@ -35,6 +38,7 @@ export function telegramBotCaps(role: UserRole | undefined | null): TelegramBotC
         status: true,
         search: true,
         platform: false,
+        onSiteTasks: false,
       };
     case 'cashier':
       return {
@@ -43,6 +47,7 @@ export function telegramBotCaps(role: UserRole | undefined | null): TelegramBotC
         status: true,
         search: true,
         platform: false,
+        onSiteTasks: false,
       };
     case 'washer':
     case 'packager':
@@ -52,6 +57,16 @@ export function telegramBotCaps(role: UserRole | undefined | null): TelegramBotC
         status: true,
         search: false,
         platform: false,
+        onSiteTasks: false,
+      };
+    case 'on_site_washer':
+      return {
+        notify: true,
+        location: true,
+        status: true,
+        search: false,
+        platform: false,
+        onSiteTasks: true,
       };
     default:
       return {
@@ -60,6 +75,7 @@ export function telegramBotCaps(role: UserRole | undefined | null): TelegramBotC
         status: false,
         search: false,
         platform: false,
+        onSiteTasks: false,
       };
   }
 }
@@ -72,6 +88,7 @@ export function telegramBenefitKeys(
   | 'settings.telegram.benefitStatus'
   | 'settings.telegram.benefitSearch'
   | 'settings.telegram.benefitPlatform'
+  | 'settings.telegram.benefitOnSiteTasks'
 > {
   const caps = telegramBotCaps(role);
   const keys: ReturnType<typeof telegramBenefitKeys> = [];
@@ -80,5 +97,6 @@ export function telegramBenefitKeys(
   if (caps.status) keys.push('settings.telegram.benefitStatus');
   if (caps.search) keys.push('settings.telegram.benefitSearch');
   if (caps.platform) keys.push('settings.telegram.benefitPlatform');
+  if (caps.onSiteTasks) keys.push('settings.telegram.benefitOnSiteTasks');
   return keys;
 }

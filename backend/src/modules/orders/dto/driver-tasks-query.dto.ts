@@ -7,14 +7,15 @@ export class DriverTasksQueryDto extends IntersectionType(
   SearchPaginationQueryDto,
   DateRangeQueryDto,
 ) {
-  @ApiPropertyOptional({ enum: ['pickup', 'delivery', 'pickup-done'] })
+  @ApiPropertyOptional({ enum: ['pickup', 'delivery', 'pickup-done', 'on_site'] })
   @IsOptional()
-  @IsIn(['pickup', 'delivery', 'pickup-done'])
-  phase?: 'pickup' | 'delivery' | 'pickup-done';
+  @IsIn(['pickup', 'delivery', 'pickup-done', 'on_site'])
+  phase?: 'pickup' | 'delivery' | 'pickup-done' | 'on_site';
 
   /**
    * pickup: pool | assigned | en_route | picked_up
    * delivery: pool | assigned | en_route | delivered
+   * on_site: pool | assigned | en_route | working | done
    */
   @ApiPropertyOptional({
     enum: [
@@ -26,6 +27,8 @@ export class DriverTasksQueryDto extends IntersectionType(
       'scheduled',
       'delivering',
       'pending',
+      'working',
+      'done',
     ],
   })
   @IsOptional()
@@ -38,6 +41,8 @@ export class DriverTasksQueryDto extends IntersectionType(
     'scheduled',
     'delivering',
     'pending',
+    'working',
+    'done',
   ])
   stage?:
     | 'pool'
@@ -47,7 +52,9 @@ export class DriverTasksQueryDto extends IntersectionType(
     | 'delivered'
     | 'scheduled'
     | 'delivering'
-    | 'pending';
+    | 'pending'
+    | 'working'
+    | 'done';
 
   @ApiPropertyOptional({
     enum: ['overdue', 'today', 'upcoming'],

@@ -110,7 +110,8 @@ export function CompensationPlanDialog({
     setForm((prev) => (prev ? { ...prev, ...patch } : prev));
 
   const role = data?.workerRole;
-  const showUnit = role === 'washer' || role === 'packager';
+  const showUnit =
+    role === 'washer' || role === 'packager' || role === 'on_site_washer';
   const showDriver = role === 'driver';
   const showOperator = role === 'operator';
 

@@ -50,14 +50,46 @@ const TYPE_TO_MSG: Record<string, string> = {
 // Bildirishnomani joriy tilda chizadi. Backend `data.msg` (xabar kaliti) va xom
 // parametrlarni beradi; bu yerda tarjima + tilga mos formatlash bo'ladi.
 // `msg` bo'lmasa (eski yozuv yoki mijoz xabari) — saqlangan matn ko'rsatiladi.
+// Eski joyida xabarlar `new_order_open` kaliti bilan saqlangan — fulfillmentMode
+// yoki matndan aniqlab to'g'ri kalitga o'tkazamiz.
+function resolveNotifMsg(
+  n: AppNotification,
+  rawMsg: string | null,
+): string | null {
+  let msg = rawMsg;
+  const data = n.data ?? {};
+  const mode = data.fulfillmentMode;
+  const isOnSite =
+    mode === 'on_site' ||
+    (typeof n.title === 'string' && /joyida yuvish/i.test(n.title)) ||
+    (typeof n.body === 'string' && /joyida yuvish/i.test(n.body));
+
+  if (isOnSite && msg) {
+    const remap: Record<string, string> = {
+      new_order_open: 'onsite_order_open',
+      new_order_open_express: 'onsite_order_open_express',
+      pickup_assigned: 'onsite_assigned',
+      pickup_assigned_express: 'onsite_assigned_express',
+      order_claimed: 'onsite_order_claimed',
+      pickup_reminder: 'onsite_reminder',
+      pickup_reminder_open: 'onsite_reminder_open',
+      delivery_completed: 'onsite_completed',
+      express_waiting: 'express_waiting_onsite',
+    };
+    msg = remap[msg] ?? msg;
+  }
+  return msg;
+}
+
 export function useRenderNotification() {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
 
   return (n: AppNotification): RenderedNotification => {
     const data = n.data ?? {};
-    const msg =
+    const rawMsg =
       (typeof data.msg === 'string' ? data.msg : null) ?? TYPE_TO_MSG[n.type] ?? null;
+    const msg = resolveNotifMsg(n, rawMsg);
     if (!msg) {
       return { title: n.title, body: n.body };
     }

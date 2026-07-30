@@ -138,6 +138,7 @@ export class PayrollController {
   @Roles(
     UserRole.WASHER,
     UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
     UserRole.DRIVER,
     UserRole.OPERATOR,
     UserRole.CASHIER,
@@ -151,6 +152,7 @@ export class PayrollController {
   @Roles(
     UserRole.WASHER,
     UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
     UserRole.DRIVER,
     UserRole.OPERATOR,
     UserRole.CASHIER,
@@ -167,6 +169,7 @@ export class PayrollController {
   @Roles(
     UserRole.WASHER,
     UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
     UserRole.DRIVER,
     UserRole.OPERATOR,
     UserRole.CASHIER,
@@ -191,6 +194,7 @@ export class PayrollController {
   @Roles(
     UserRole.WASHER,
     UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
     UserRole.DRIVER,
     UserRole.OPERATOR,
     UserRole.CASHIER,

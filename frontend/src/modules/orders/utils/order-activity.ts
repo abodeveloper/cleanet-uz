@@ -47,6 +47,10 @@ export function describeOrderActivity(
   orderStatus: StatusLabels,
 ): string {
   const meta = log.metadata ?? {};
+  const isOnSite =
+    meta.fulfillmentMode === 'on_site' ||
+    'onSiteWasherId' in meta ||
+    'onSiteWasherName' in meta;
 
   switch (log.activityType) {
     case 'order_created':
@@ -54,6 +58,24 @@ export function describeOrderActivity(
         count: Number(meta.itemCount ?? 0),
       });
     case 'pickup_driver_assigned':
+    case 'on_site_washer_assigned':
+      if (isOnSite || log.activityType === 'on_site_washer_assigned') {
+        if (!meta.onSiteWasherName) {
+          return t('orderDetail.activity.onSiteWasherRemoved');
+        }
+        if (
+          meta.previousOnSiteWasherName &&
+          meta.previousOnSiteWasherId !== meta.onSiteWasherId
+        ) {
+          return t('orderDetail.activity.onSiteWasherReassigned', {
+            from: String(meta.previousOnSiteWasherName),
+            to: String(meta.onSiteWasherName),
+          });
+        }
+        return t('orderDetail.activity.onSiteWasherAssigned', {
+          name: String(meta.onSiteWasherName),
+        });
+      }
       if (!meta.driverName) {
         return t('orderDetail.activity.pickupDriverRemoved');
       }
@@ -191,15 +213,28 @@ export function describeOrderActivity(
         reason: String(meta.reason ?? '—'),
       });
     case 'payment_collected_by_driver':
-      return t('orderDetail.activity.paymentCollectedByDriver', {
-        amount: String(meta.amount ?? '0'),
-        method: methodLabel(t, meta.paymentMethod),
-      });
+    case 'payment_collected_by_on_site_washer':
+      return t(
+        isOnSite || log.activityType === 'payment_collected_by_on_site_washer'
+          ? 'orderDetail.activity.paymentCollectedByOnSite'
+          : 'orderDetail.activity.paymentCollectedByDriver',
+        {
+          amount: String(meta.amount ?? '0'),
+          method: methodLabel(t, meta.paymentMethod),
+        },
+      );
     case 'payment_handover_confirmed':
-      return t('orderDetail.activity.paymentHandoverConfirmed', {
-        amount: String(meta.amount ?? '0'),
-        driver: String(meta.driverName ?? '—'),
-      });
+      return t(
+        isOnSite || meta.collectedByRole === 'on_site_washer'
+          ? 'orderDetail.activity.paymentHandoverConfirmedOnSite'
+          : 'orderDetail.activity.paymentHandoverConfirmed',
+        {
+          amount: String(meta.amount ?? '0'),
+          driver: String(
+            meta.collectedByName ?? meta.driverName ?? '—',
+          ),
+        },
+      );
     case 'order_closed':
       return t('orderDetail.activity.orderClosed');
     case 'order_split':
@@ -208,9 +243,18 @@ export function describeOrderActivity(
         count: Number(meta.itemCount ?? 0),
       });
     case 'order_claimed':
-      return t('orderDetail.activity.orderClaimed');
+      return t(
+        isOnSite
+          ? 'orderDetail.activity.onSiteClaimed'
+          : 'orderDetail.activity.orderClaimed',
+      );
     case 'en_route_confirmed':
-      return t('orderDetail.activity.enRouteConfirmed');
+    case 'on_site_en_route':
+      return t(
+        isOnSite || log.activityType === 'on_site_en_route'
+          ? 'orderDetail.activity.onSiteEnRoute'
+          : 'orderDetail.activity.enRouteConfirmed',
+      );
     case 'pickup_items_recorded':
       return t('orderDetail.activity.pickupItemsRecorded', {
         count: Number(meta.itemCount ?? 0),
@@ -218,7 +262,12 @@ export function describeOrderActivity(
     case 'delivery_started':
       return t('orderDetail.activity.deliveryStarted');
     case 'delivery_completed':
-      return t('orderDetail.activity.deliveryCompleted');
+    case 'on_site_completed':
+      return t(
+        isOnSite || log.activityType === 'on_site_completed'
+          ? 'orderDetail.activity.onSiteCompleted'
+          : 'orderDetail.activity.deliveryCompleted',
+      );
     case 'order_item_corrected':
       return t('orderDetail.activity.itemCorrected', {
         shortId: log.shortId ?? '—',
@@ -226,9 +275,14 @@ export function describeOrderActivity(
     case 'order_updated':
       return t('orderDetail.activity.orderUpdated');
     case 'order_items_added':
-      return t('orderDetail.activity.orderItemsAdded', {
-        count: Number(meta.itemCount ?? 0),
-      });
+      return t(
+        isOnSite
+          ? 'orderDetail.activity.onSiteItemsAdded'
+          : 'orderDetail.activity.orderItemsAdded',
+        {
+          count: Number(meta.itemCount ?? 0),
+        },
+      );
     case 'order_item_removed':
       return t('orderDetail.activity.orderItemRemoved', {
         shortId: log.shortId ?? '—',

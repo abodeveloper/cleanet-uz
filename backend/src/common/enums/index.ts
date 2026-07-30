@@ -6,6 +6,14 @@ export enum UserRole {
   DRIVER = 'driver',
   WASHER = 'washer',
   PACKAGER = 'packager',
+  /** Joyida (mijoz uyida) yuvish. */
+  ON_SITE_WASHER = 'on_site_washer',
+}
+
+/** Buyurtma bajarilish joyi: sex yoki mijoz manzilida. */
+export enum OrderFulfillmentMode {
+  WORKSHOP = 'workshop',
+  ON_SITE = 'on_site',
 }
 
 export enum SubscriptionStatus {
@@ -239,6 +247,14 @@ export enum OrderActivityType {
   CUSTOMER_DROPOFF_CONFIRMED = 'customer_dropoff_confirmed',
   CUSTOMER_COLLECTED = 'customer_collected',
   LOGISTICS_MODE_CHANGED = 'logistics_mode_changed',
+  /** Joyida yuvuvchi tayinlandi / o‘zgartirildi. */
+  ON_SITE_WASHER_ASSIGNED = 'on_site_washer_assigned',
+  /** Joyida yuvuvchi mijozga yo‘lga chiqdi. */
+  ON_SITE_EN_ROUTE = 'on_site_en_route',
+  /** Joyida yuvish yakunlandi. */
+  ON_SITE_COMPLETED = 'on_site_completed',
+  /** Joyida yuvuvchi mijozdan to‘lov oldi (kassa tasdig‘i kutadi). */
+  PAYMENT_COLLECTED_BY_ON_SITE_WASHER = 'payment_collected_by_on_site_washer',
 }
 
 export enum NotificationCategory {
@@ -259,6 +275,7 @@ export enum NotificationChannel {
 export enum WorkLogRole {
   WASHER = 'washer',
   PACKAGER = 'packager',
+  ON_SITE_WASHER = 'on_site_washer',
 }
 
 /**
@@ -282,6 +299,7 @@ export enum PayrollPaymentType {
 export enum PayrollRole {
   WASHER = 'washer',
   PACKAGER = 'packager',
+  ON_SITE_WASHER = 'on_site_washer',
   DRIVER = 'driver',
   OPERATOR = 'operator',
   CASHIER = 'cashier',

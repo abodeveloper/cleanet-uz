@@ -38,16 +38,21 @@ export const ordersApi = {
   create: (data: CreateOrderFormData) => {
     const payload: Record<string, unknown> = {
       customerId: data.customerId,
-      pickupMode: data.pickupMode,
-      deliveryMode: data.deliveryMode,
+      fulfillmentMode: data.fulfillmentMode,
       notes: data.notes || undefined,
       priority: data.priority,
     };
-    if (data.pickupMode === 'driver') {
+    if (data.fulfillmentMode === 'on_site') {
+      payload.onSiteWasherId = data.onSiteWasherId || undefined;
+    } else {
+      payload.pickupMode = data.pickupMode;
+      payload.deliveryMode = data.deliveryMode;
+    }
+    if (data.fulfillmentMode === 'workshop' && data.pickupMode === 'driver') {
       payload.driverId = data.driverId || undefined;
       payload.driverNote = data.driverNote?.trim() || undefined;
     }
-    if (data.deliveryMode === 'driver') {
+    if (data.fulfillmentMode === 'workshop' && data.deliveryMode === 'driver') {
       const deliveryDriverId =
         data.sameAsPickupDriver && data.pickupMode === 'driver'
           ? data.driverId
@@ -111,6 +116,49 @@ export const ordersApi = {
     api
       .post(`/orders/${orderId}/complete-delivery`, {
         payment: buildPaymentPayload(data),
+      })
+      .then((r) => r.data),
+
+  claimOnSite: (orderId: string) =>
+    api.post(`/orders/${orderId}/on-site/claim`).then((r) => r.data),
+
+  confirmOnSiteEnRoute: (orderId: string) =>
+    api.post(`/orders/${orderId}/on-site/confirm-en-route`).then((r) => r.data),
+
+  startOnSiteWork: (
+    orderId: string,
+    data: {
+      lines: PickupLinePayload[];
+      additionalWasherIds?: string[];
+      shares?: { workerId: string; percent: number }[];
+    },
+  ) =>
+    api.post(`/orders/${orderId}/on-site/start-work`, data).then((r) => r.data),
+
+  joinOnSite: (orderId: string) =>
+    api.post(`/orders/${orderId}/on-site/join`).then((r) => r.data),
+
+  approveOnSiteWasher: (orderId: string, workerId: string) =>
+    api
+      .patch(`/orders/${orderId}/on-site/washers/${workerId}/approve`)
+      .then((r) => r.data),
+
+  rejectOnSiteWasher: (orderId: string, workerId: string) =>
+    api.delete(`/orders/${orderId}/on-site/washers/${workerId}`).then((r) => r.data),
+
+  setOnSiteWashers: (
+    orderId: string,
+    washerIds: string[],
+    shares?: { workerId: string; percent: number }[],
+  ) =>
+    api
+      .put(`/orders/${orderId}/on-site/washers`, { washerIds, shares })
+      .then((r) => r.data),
+
+  completeOnSite: (orderId: string, payment?: CompletePaymentFormData) =>
+    api
+      .post(`/orders/${orderId}/on-site/complete`, {
+        payment: payment ? buildPaymentPayload(payment) : undefined,
       })
       .then((r) => r.data),
 
@@ -219,6 +267,13 @@ export const ordersApi = {
   assignPickupDriver: (orderId: string, driverId?: string) =>
     api
       .patch(`/orders/${orderId}/driver`, { driverId: driverId ? driverId : null })
+      .then((r) => r.data),
+
+  assignOnSiteWasher: (orderId: string, onSiteWasherId?: string | null) =>
+    api
+      .patch(`/orders/${orderId}/on-site-washer`, {
+        onSiteWasherId: onSiteWasherId || null,
+      })
       .then((r) => r.data),
 
   confirmCustomerDropOff: (orderId: string, lines: PickupLinePayload[]) =>
@@ -403,10 +458,14 @@ export const ordersApi = {
   updateOrderAdmin: (orderId: string, data: UpdateOrderAdminFormData) => {
     const payload: Record<string, unknown> = {
       notes: data.notes || undefined,
-      driverNote: data.driverNote?.trim() || undefined,
       deliveryNotes: data.deliveryNotes || undefined,
       priority: data.priority,
     };
+
+    // Admin dialogda bitta maydon — backend fulfillmentMode bo‘yicha ajratadi
+    if (data.driverNote?.trim()) {
+      payload.driverNote = data.driverNote.trim();
+    }
 
     Object.assign(payload, buildDiscountPayload(data));
 
