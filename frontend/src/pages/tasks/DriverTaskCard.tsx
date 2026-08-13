@@ -6,6 +6,7 @@ import {
   MapPin,
   Phone,
   RefreshCw,
+  Clock,
   CheckCircle2,
   Package,
   Truck,
@@ -33,7 +34,8 @@ import {
   useReturnToStorage,
   useReturnItemsForRewash,
 } from '@/modules/orders';
-import { TimeCountdownBadge, ImageUpload, MultiImageUpload } from '@/components/common';
+import { TimeCountdownBadge, ImageUpload, MultiImageUpload, ElapsedTimeBadge } from '@/components/common';
+import { resolveDriverCompletedMinutes, formatDurationMinutes } from '@/lib/stage-duration';
 import { CustomerLocationLinks } from '@/components/customers/CustomerLocationLinks';
 import { WaiverFields } from '@/components/orders/WaiverFields';
 import { TenderLinesInput } from '@/components/orders/TenderLinesInput';
@@ -159,6 +161,11 @@ export function DriverTaskCard({
   const readOnly =
     (phase === 'pickup' && stage === 'picked_up') ||
     (phase === 'delivery' && stage === 'delivered');
+  const completedMinutes = readOnly
+    ? resolveDriverCompletedMinutes(task, phase)
+    : null;
+  const durationContext =
+    task.stageDurationKind ?? (phase === 'pickup' ? 'pickup' : 'delivery');
   const pickupPayload = buildPickupPayload(lines);
   const canSubmitPickup = pickupPayload.length > 0;
 
@@ -361,6 +368,18 @@ export function DriverTaskCard({
               !deliveryCompleted && (
                 <TimeCountdownBadge targetAt={task.deliveryScheduledAt} />
               )}
+            {readOnly && completedMinutes != null ? (
+              <ElapsedTimeBadge
+                completedMinutes={completedMinutes}
+                mode="completed"
+                context={durationContext}
+              />
+            ) : task.stageStartedAt || task.stageElapsedMinutes != null ? (
+              <ElapsedTimeBadge
+                startedAt={task.stageStartedAt}
+                elapsedMinutes={task.stageElapsedMinutes}
+              />
+            ) : null}
             <PriorityBadge priority={task.priority} />
             <StatusBadge status={displayStatusKey} labels={driverTaskStatus} />
           </div>
@@ -411,6 +430,24 @@ export function DriverTaskCard({
             icon={CheckCircle2}
             label={t('tasks.driver.pickedUpAt')}
             value={formatDateTime(task.pickedUpAt)}
+          />
+        )}
+        {readOnly && completedMinutes != null && (
+          <InfoRow
+            icon={Clock}
+            label={
+              phase === 'pickup'
+                ? t('tasks.timing.pickupDurationLabel')
+                : t('tasks.timing.deliveryDurationLabel')
+            }
+            value={t(
+              phase === 'pickup'
+                ? 'tasks.timing.pickupCompleted'
+                : 'tasks.timing.deliveryCompleted',
+              {
+                time: formatDurationMinutes(completedMinutes, t),
+              },
+            )}
           />
         )}
         {phase === 'delivery' && task.deliveryScheduledAt && (

@@ -33,6 +33,12 @@ export function useLabels() {
         completed: t('orderStatus.completed'),
         cancelled: t('orderStatus.cancelled'),
       } as Record<string, string>,
+      orderStatusOnSite: {
+        pending: t('orderStatusOnSite.pending'),
+        in_transit: t('orderStatusOnSite.in_transit'),
+        washing: t('orderStatusOnSite.washing'),
+        completed: t('orderStatusOnSite.completed'),
+      } as Record<string, string>,
       subscriptionStatus: {
         trial: t('subscriptionStatus.trial'),
         active: t('subscriptionStatus.active'),

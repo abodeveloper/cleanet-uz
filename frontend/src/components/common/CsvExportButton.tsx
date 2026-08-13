@@ -45,7 +45,7 @@ export function CsvExportButton({
       variant={variant}
       size={size}
       className={cn(
-        'h-auto min-h-10 w-full self-stretch sm:w-auto',
+        'w-full sm:w-auto',
         className,
       )}
       disabled={disabled || rows.length === 0}

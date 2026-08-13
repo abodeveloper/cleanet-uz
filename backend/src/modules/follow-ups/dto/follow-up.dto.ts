@@ -286,6 +286,15 @@ export class FollowUpsQueueQueryDto extends SearchPaginationQueryDto {
   @IsOptional()
   @IsEnum(FollowUpKind)
   kind?: FollowUpKind;
+
+  @ApiPropertyOptional({
+    enum: OrderFulfillmentMode,
+    description:
+      'Sifat navbati: bog‘langan buyurtma bajarish turi (sales uchun e’tiborsiz)',
+  })
+  @IsOptional()
+  @IsEnum(OrderFulfillmentMode)
+  fulfillmentMode?: OrderFulfillmentMode;
 }
 
 export class FollowUpsHistoryQueryDto extends SearchPaginationQueryDto {

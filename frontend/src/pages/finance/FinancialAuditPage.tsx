@@ -10,25 +10,22 @@ import {
   UserRound,
   Wallet,
 } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import type { LucideIcon,
+} from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import type {
   FinancialAuditEntityType,
-  FinancialAuditRow,
-} from '@/modules/reports';
+  FinancialAuditRow } from '@/modules/reports';
 import {
   PageHeader,
   PaginatedListView,
   ListToolbar,
-  DateRangeFilter,
-  DateRangeChips,
-  TableIndexHead,
+  DateRangeFilter, TableIndexHead,
   TableIndexCell,
   AuditDetailLine,
   AuditDetailStack,
   AuditChangeValue,
-  AuditCsvExportButton,
-} from '@/components/common';
+  AuditCsvExportButton } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import {
   Table,
@@ -74,8 +71,7 @@ const actionTone: Record<FinancialAuditRow['action'], string> = {
   delete: 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400',
   approve: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400',
   reject: 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400',
-  refund: 'bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-400',
-};
+  refund: 'bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-400'};
 
 const SNAPSHOT_FIELD_KEYS = [
   'amount',
@@ -101,8 +97,7 @@ const FIELD_ICONS: Record<string, LucideIcon> = {
   paidBy: UserRound,
   paymentMethod: Wallet,
   note: StickyNote,
-  empty: ScrollText,
-};
+  empty: ScrollText};
 
 function financeLineIcon(key: string): LucideIcon {
   return FIELD_ICONS[key] ?? ArrowLeftRight;
@@ -111,8 +106,7 @@ function financeLineIcon(key: string): LucideIcon {
 function FinanceDetailCell({
   lines,
   note,
-  noteLabel,
-}: {
+  noteLabel}: {
   lines: AuditSummaryLine[];
   note?: string;
   noteLabel: string;
@@ -187,41 +181,35 @@ export function FinancialAuditPage() {
     setFilters,
     params,
     hasActiveFilters,
-    clearAll,
-  } = useListFilters({
+    clearAll} = useListFilters({
     entityType: '',
     action: '',
     actorId: '',
     period: '',
     dateFrom: '',
-    dateTo: '',
-  });
+    dateTo: ''});
 
   const { data: usersPage } = useQuery({
     queryKey: ['finance', 'audit', 'actors'],
     queryFn: () =>
       api
         .get<{ data: UserItem[] }>('/users', {
-          params: { limit: 100, page: 1 },
-        })
+          params: { limit: 100, page: 1 }})
         .then((r) => r.data),
-    staleTime: 5 * 60 * 1000,
-  });
+    staleTime: 5 * 60 * 1000});
 
   const actorOptions = useMemo(
     () =>
       (usersPage?.data ?? []).map((u) => ({
         value: u.id,
-        label: u.fullName,
-      })),
+        label: u.fullName})),
     [usersPage],
   );
 
   const dateRangeValue = {
     period: filters.period,
     dateFrom: filters.dateFrom,
-    dateTo: filters.dateTo,
-  };
+    dateTo: filters.dateTo};
 
   const fieldLabel = (key: string) => {
     const i18nKey = `finance.audit.fields.${key}`;
@@ -247,8 +235,7 @@ export function FinancialAuditPage() {
         const label = t(key);
         return label === key ? v : label;
       },
-      formatDateTime,
-    });
+      formatDateTime});
 
   return (
     <div className="space-y-6">
@@ -280,8 +267,7 @@ export function FinancialAuditPage() {
               ),
               [t('finance.audit.colActor')]: row.actorName ?? '',
               [t('finance.audit.colNote')]: row.note ?? '',
-              [t('finance.audit.colDate')]: formatDateTime(row.createdAt),
-            })}
+              [t('finance.audit.colDate')]: formatDateTime(row.createdAt)})}
           />
         }
       />
@@ -303,34 +289,27 @@ export function FinancialAuditPage() {
             label: t('finance.audit.colActor'),
             value: filters.actorId,
             options: actorOptions,
-            onChange: (value) => setFilter('actorId', value),
-          },
+            onChange: (value) => setFilter('actorId', value)},
           {
             key: 'entityType',
             label: t('finance.audit.colEntity'),
             value: filters.entityType,
             options: ENTITY_TYPES.map((type) => ({
               value: type,
-              label: t(`finance.audit.entity.${type}`),
-            })),
-            onChange: (value) => setFilter('entityType', value),
-          },
+              label: t(`finance.audit.entity.${type}`)})),
+            onChange: (value) => setFilter('entityType', value)},
           {
             key: 'action',
             label: t('finance.audit.colAction'),
             value: filters.action,
             options: ACTIONS.map((action) => ({
               value: action,
-              label: t(`finance.audit.action.${action}`),
-            })),
-            onChange: (value) => setFilter('action', value),
-          },
+              label: t(`finance.audit.action.${action}`)})),
+            onChange: (value) => setFilter('action', value)},
         ]}
         onClear={clearAll}
         showClear={hasActiveFilters}
       />
-
-      <DateRangeChips value={dateRangeValue} onChange={setFilters} />
 
       <PaginatedListView<FinancialAuditRow>
         queryKey={['reports', 'finance', 'audit', params]}
@@ -468,8 +447,7 @@ function AuditDetailPanel({
   note,
   entityId,
   fieldLabel,
-  formatValue,
-}: {
+  formatValue}: {
   view: ReturnType<typeof parseAuditSnapshot>;
   note?: string;
   entityId: string;
@@ -491,8 +469,7 @@ function AuditDetailPanel({
               {formatValue(c.key, c.to)}
             </span>
           </span>
-        ),
-      }))
+        )}))
     : SNAPSHOT_FIELD_KEYS.filter((key) => view.fields[key] != null && view.fields[key] !== '')
         .map((key) => ({
           key,
@@ -500,8 +477,7 @@ function AuditDetailPanel({
             <span className="tabular-nums font-medium">
               {formatValue(key, view.fields[key])}
             </span>
-          ),
-        }));
+          )}));
 
   return (
     <div className="space-y-2 text-sm">

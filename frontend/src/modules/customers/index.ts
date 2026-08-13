@@ -17,6 +17,7 @@ export type {
 export {
   useCustomer,
   useCustomerLocationHistory,
+  useCustomerDebtDueHistory,
   useCreateCustomer,
   useUpdateCustomer,
   useUpdateCustomerLocation,

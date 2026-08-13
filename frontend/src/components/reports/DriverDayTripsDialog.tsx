@@ -25,6 +25,8 @@ import {
 } from '@/modules/reports';
 import { cn, formatMoney } from '@/lib/utils';
 import { useTranslation, useFormatDate } from '@/i18n';
+import { TableEmpty } from '@/components/charts';
+import { Truck } from 'lucide-react';
 
 interface DriverDayTripsDialogProps {
   open: boolean;
@@ -87,15 +89,13 @@ export function DriverDayTripsDialog({
               {t('common.error.generic')}
             </p>
           ) : trips.length === 0 ? (
-            <p className="px-6 py-10 text-center text-sm text-muted-foreground">
-              {t('reports.empty')}
-            </p>
+            <TableEmpty label={t('reports.empty')} icon={Truck} />
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t('reports.workforce.order')}</TableHead>
-                  <TableHead>{t('reports.workforce.date')}</TableHead>
+                  <TableHead>{t('reports.workforce.dateTrip')}</TableHead>
                   <TableHead>{t('myReports.driverTripKind')}</TableHead>
                   <TableHead>{t('common.fields.customer')}</TableHead>
                   <TableHead className="text-right">

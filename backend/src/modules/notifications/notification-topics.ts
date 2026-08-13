@@ -471,6 +471,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   delivery_completed: 'delivery',
   returned_from_delivery: 'delivery',
   returned_for_rewash: 'delivery',
+  on_site_rewash_requested: 'pickup',
 
   payment_received: 'payments',
   order_closed: 'payments',

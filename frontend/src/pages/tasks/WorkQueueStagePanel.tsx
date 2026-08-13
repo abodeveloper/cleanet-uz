@@ -1,4 +1,5 @@
-import { PaginatedListView, ListToolbar, DateRangeFilter, DateRangeChips } from '@/components/common';
+import { PaginatedListView, ListToolbar, DateRangeFilter,
+} from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
 import { queryKeys } from '@/api';
 import type { QueueItem } from '@/modules/orders';
@@ -7,8 +8,7 @@ import { QueueItemCard } from './TaskCards';
 
 export function WorkQueueStagePanel({
   stage,
-  empty,
-}: {
+  empty}: {
   stage: string;
   empty: string;
 }) {
@@ -17,13 +17,11 @@ export function WorkQueueStagePanel({
   const isHistory = stage === 'done';
   const filters = useListFilters({ period: '', dateFrom: '', dateTo: '' }, 300, undefined, {
     persistSearchInUrl: true,
-    keyPrefix: `wq-${stage}-`,
-  });
+    keyPrefix: `wq-${stage}-`});
   const dateRangeValue = {
     period: filters.filters.period,
     dateFrom: filters.filters.dateFrom,
-    dateTo: filters.filters.dateTo,
-  };
+    dateTo: filters.filters.dateTo};
 
   return (
     <div className="space-y-4">
@@ -39,9 +37,6 @@ export function WorkQueueStagePanel({
         onClear={filters.clearAll}
         showClear={filters.hasActiveFilters}
       />
-      {isHistory && (
-        <DateRangeChips value={dateRangeValue} onChange={filters.setFilters} />
-      )}
       <PaginatedListView<QueueItem>
         bare
         queryKey={queryKeys.orders.workQueue({ ...filters.params, stage })}

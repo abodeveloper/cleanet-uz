@@ -8,8 +8,7 @@ import {
 } from 'lucide-react';
 import {
   PageHeader,
-  LoadingState,
-  DateRangeActiveBanner,
+  LoadingState
 } from '@/components/common';
 import {
   DateRangeFilter,
@@ -42,8 +41,7 @@ export function MyPayPage() {
   const [range, setRange] = useState<DateRangeValue>({
     period: 'thisMonth',
     dateFrom: '',
-    dateTo: '',
-  });
+    dateTo: ''});
 
   const workforce = useMyWorkforceDetail(range);
   const planQ = useMyCompensationPlan();
@@ -81,13 +79,11 @@ export function MyPayPage() {
     ? pay.base.wageType === 'daily'
       ? t('payBreakdown.baseDailyHint', {
           rate: formatMoney(pay.base.dailyRate),
-          days: pay.base.workDays,
-        })
+          days: pay.base.workDays})
       : t('payBreakdown.baseMonthlyHint', {
           monthly: formatMoney(pay.base.baseMonthly),
           periodDays: pay.base.periodDays,
-          daysInMonth: pay.base.daysInMonth,
-        })
+          daysInMonth: pay.base.daysInMonth})
     : undefined;
 
   const loading =
@@ -105,14 +101,7 @@ export function MyPayPage() {
           <DateRangeFilter value={range} onChange={setRange} variant="solid" />
         }
       />
-
-      <DateRangeActiveBanner
-        value={range}
-        onClear={() => setRange({ period: '', dateFrom: '', dateTo: '' })}
-        className="mb-4"
-      />
-
-      {loading ? (
+{loading ? (
         <LoadingState />
       ) : (
         <div className="space-y-6">
@@ -153,8 +142,7 @@ export function MyPayPage() {
                           `payrollSettings.rewashModes.${pay.rewashPenaltyMode}`,
                         ),
                         amount: formatMoney(pay.rewashPenaltyFixed ?? 0),
-                        count: pay.rewashCount ?? '0',
-                      })
+                        count: pay.rewashCount ?? '0'})
                     : t('myPay.penaltyHint')
                 }
               />

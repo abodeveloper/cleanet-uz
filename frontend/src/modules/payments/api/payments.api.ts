@@ -94,8 +94,9 @@ export const paymentsApi = {
     customerId: string,
     data: {
       amount: number;
-      paymentMethod: string;
+      paymentMethod?: string;
       waiveAmount?: number;
+      waiveType?: string;
       waiveReason?: string;
     },
   ) =>

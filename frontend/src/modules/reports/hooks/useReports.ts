@@ -22,6 +22,13 @@ export function useFinanceSummary() {
   });
 }
 
+export function useWaiverCharts(params: Record<string, string>) {
+  return useQuery({
+    queryKey: [...queryKeys.reports.waivers, 'charts', params],
+    queryFn: () => reportsApi.getWaiverCharts(params),
+  });
+}
+
 export function useIncomeRecorders() {
   return useQuery({
     queryKey: ['reports', 'finance', 'income', 'recorders'],

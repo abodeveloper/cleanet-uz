@@ -411,6 +411,72 @@ export class ReturnItemsForRewashDto {
   photos?: string[];
 }
 
+/** Joyida yakunlangan buyurtmani qayta yuvishga ochish (to‘lov yo‘q). */
+export class RequestOnSiteRewashDto {
+  @ApiProperty({
+    enum: ['all', 'items'],
+    description:
+      'all — qayta tashrif (buyumni yuvuvchi joyida belgilaydi); items — operator oldindan tanlaydi',
+  })
+  @IsIn(['all', 'items'])
+  scope: 'all' | 'items';
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'scope=items bo‘lsa majburiy',
+  })
+  @ValidateIf((o: RequestOnSiteRewashDto) => o.scope === 'items')
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsUUID('4', { each: true })
+  itemIds?: string[];
+
+  @ApiProperty({ description: 'Qayta yuvishga boradigan joyida yuvuvchi' })
+  @IsUUID()
+  onSiteWasherId: string;
+
+  @ApiProperty({ enum: RewashCategory, description: 'Asosiy kategoriya' })
+  @IsEnum(RewashCategory)
+  category: RewashCategory;
+
+  @ApiPropertyOptional({
+    type: [String],
+    enum: RewashCategory,
+    description: 'Qo‘shimcha kategoriyalar (max 2)',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(2)
+  @IsEnum(RewashCategory, { each: true })
+  extraCategories?: RewashCategory[];
+
+  @ApiPropertyOptional({ description: 'Qo‘shimcha izoh ("Boshqa"da majburiy)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+
+  @ApiPropertyOptional({ type: [String], description: 'Nuqson rasmlari (URL)' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  photos?: string[];
+}
+
+export class StartOnSiteRewashWorkDto {
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Qayta yuvish buyumlari — operator oldindan tanlamagan bo‘lsa majburiy',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsUUID('4', { each: true })
+  itemIds?: string[];
+}
+
 export class CancelOrderDto {
   @ApiProperty({
     enum: CancelReasonCategory,
@@ -573,14 +639,44 @@ export class WorkerSharePercentDto {
   percent!: number;
 }
 
-/** Joyida ishni boshlash: buyumlar + ixtiyoriy yordamchi yuvuvchilar. */
-export class StartOnSiteWorkDto {
-  @ApiProperty({ type: [RecordPickupLineDto] })
+/**
+ * Joyida ishni boshlash qatori: xizmat + ixtiyoriy shu qator (buyumlar) uchun jamoa.
+ * Berilmasa — StartOnSiteWorkDto dagi umumiy additionalWasherIds/shares ishlatiladi.
+ */
+export class OnSiteStartLineDto extends RecordPickupLineDto {
+  @ApiPropertyOptional({
+    description: 'Shu qator buyumlari uchun asosiy yuvuvchi (bo‘sh = buyurtma lead)',
+  })
+  @IsOptional()
+  @IsUUID()
+  leadWasherId?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Shu qator buyumlari uchun yordamchi yuvuvchilar',
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('all', { each: true })
+  additionalWasherIds?: string[];
+
+  @ApiPropertyOptional({ type: [WorkerSharePercentDto] })
+  @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => RecordPickupLineDto)
-  lines: RecordPickupLineDto[];
+  @Type(() => WorkerSharePercentDto)
+  shares?: WorkerSharePercentDto[];
+}
 
+/** Joyida ishni boshlash: buyumlar + ixtiyoriy yordamchi yuvuvchilar. */
+export class StartOnSiteWorkDto {
+  @ApiProperty({ type: [OnSiteStartLineDto] })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => OnSiteStartLineDto)
+  lines: OnSiteStartLineDto[];
+
+  /** Barcha qatorlarga fallback (qatorda jamoa berilmaganda). */
   @ApiPropertyOptional({ type: [String] })
   @IsOptional()
   @IsArray()
@@ -647,6 +743,15 @@ export class SetWashersDto {
   @IsArray()
   @IsUUID('all', { each: true })
   washerIds: string[];
+
+  /**
+   * Shu buyum asosiy yuvuvchisi. Berilsa — lead almashtiriladi;
+   * eski lead washerIds da bo‘lmasa buyumdan olib tashlanadi.
+   */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  leadWasherId?: string;
 
   /** Berilsa — teng bo‘lish o‘rniga qo‘lda foizlar qo‘llanadi. */
   @ApiPropertyOptional({ type: [WorkerSharePercentDto] })

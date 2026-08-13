@@ -110,15 +110,20 @@ export class OperatorReadyQueryDto extends SearchPaginationQueryDto {
 }
 
 export type IntakeIntent =
-  'pickup' | 'rework' | 'storage' | 'reschedule' | 'unknown';
+  | 'pickup'
+  | 'rework'
+  | 'returned'
+  | 'storage'
+  | 'reschedule'
+  | 'unknown';
 
 export class IntakeQueryDto extends SearchPaginationQueryDto {
   @ApiPropertyOptional({
-    enum: ['pickup', 'rework', 'storage', 'reschedule', 'unknown'],
+    enum: ['pickup', 'rework', 'returned', 'storage', 'reschedule', 'unknown'],
     description: "Qabul niyati bo'yicha filtr",
   })
   @IsOptional()
-  @IsIn(['pickup', 'rework', 'storage', 'reschedule', 'unknown'])
+  @IsIn(['pickup', 'rework', 'returned', 'storage', 'reschedule', 'unknown'])
   intent?: IntakeIntent;
 }
 

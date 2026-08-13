@@ -9,6 +9,22 @@ export const ru: TranslationSchema = {
     reasonLabel: 'Комментарий к списанию',
     reasonPlaceholder: 'Почему списывается?',
     exceeds: 'Сумма списания не должна превышать {{max}}',
+    types: {
+      threshold: 'В пределах лимита',
+      uncollectible: 'Не удалось взыскать',
+      goodwill: 'Добровольное списание',
+      quality: 'Качество / жалоба',
+      error: 'Ошибка начисления',
+      other: 'Другое',
+    },
+    typeHints: {
+      threshold: 'Небольшое списание в пределах лимита без комментария',
+      uncollectible: 'Не удалось получить деньги с клиента',
+      goodwill: 'Списано намеренно для клиента',
+      quality: 'Из‑за качества или жалобы',
+      error: 'Неверный расчёт или ошибка ввода',
+      other: 'Другая причина — комментарий обязателен',
+    },
   },
   common: {
     brand: {
@@ -217,6 +233,7 @@ export const ru: TranslationSchema = {
       deliveryCompletedPaid: 'Доставлено и оплата получена',
       deliveryCompletedPending: 'Оплата записана. Ожидает подтверждения в кассе',
       washStarted: 'Стирка начата',
+      onSiteRewashRequested: 'Заказ открыт на перестирку',
       washJoined: 'Вы присоединились к стирке',
       washRequested: 'Запрос на присоединение отправлен',
       washerApproved: 'Мойщик подтверждён',
@@ -450,10 +467,56 @@ export const ru: TranslationSchema = {
       all: 'Все',
       workshopHint: 'Цех (WIP только цех)',
       onSiteHint: 'Выездная мойка',
-      splitTitle: 'Цех vs Выезд',
+      opsHint:
+        'Только метрики заказов, услуг и сотрудников. Прибыль и расходы — на странице «Прибыль-убыток», по всей компании.',
+      opsHintShort: 'Только рабочие показатели — не прибыль',
+      splitTitle: 'Цех и выезд',
+      splitNote:
+        'Сравнение двух потоков. Доход, расход и прибыль ниже — по всей компании.',
       created: 'Создано',
       completed: 'Завершено',
       revenue: 'Сумма завершённых',
+      paidRevenue: 'Оплата (касса)',
+      completionRate: 'Завершено: {{rate}}%',
+    },
+    channelScope: {
+      all: 'Все',
+      workshop: 'Мойка в цехе',
+      on_site: 'Выездная мойка',
+      hintAll:
+        'Цех и выездная мойка показаны вместе. Откройте вкладку, чтобы смотреть один поток.',
+      hintWorkshop:
+        'Только цех: от забора до доставки — с мойкой и упаковкой.',
+      hintOnSite:
+        'Только выездная мойка: работа у клиента. Очереди цеха и доставки здесь нет.',
+    },
+    channelViews: {
+      allTitle: 'Общие показатели',
+      allIntro:
+        'Итоги и сравнение цеха с выездной мойкой. Подробности — на соответствующих вкладках.',
+      allSplitHint: 'Объём заказов по потоку (не прибыль).',
+      allCta:
+        '«Мойка в цехе» — цеховой поток; «Выездная мойка» — работа на выезде.',
+      workshopTitle: 'Поток цеха',
+      workshopIntro:
+        'Забор → мойка → упаковка → доставка. Выездные заказы не включены.',
+      workshopWip: 'Открытые заказы цеха',
+      onSiteTitle: 'Выездная мойка',
+      onSiteIntro:
+        'Короткий поток: в пути → работа у клиента → готово. Без упаковки и доставки.',
+      onSiteOpen: 'В работе',
+      onSiteCycle: 'Средний цикл',
+      onSiteFlow: 'Статусы выезда',
+      onSiteOpenByStep: 'Открыто по шагам',
+      onSiteStatusPending: 'Ожидание',
+      onSiteStatusTransit: 'В пути',
+      onSiteStatusWashing: 'У клиента',
+      workforceOnSiteTitle: 'Выездные мойщики',
+      workforceOnSiteIntro:
+        'Только выездные мойщики. Цеховые мойщик, упаковщик и водитель здесь не показаны.',
+      workforceWorkshopTitle: 'Команда цеха',
+      workforceWorkshopIntro:
+        'Мойщик, упаковщик, водитель и оператор. Выездного мойщика здесь нет.',
     },
     sections: {
       finance: 'Финансы',
@@ -498,6 +561,8 @@ export const ru: TranslationSchema = {
       onTimeRate: 'Процент вовремя среди доставок с плановым временем.',
       avgLeadTime: 'Средние часы от создания до доставки.',
       cancelLoss: 'Сумма отменённых заказов.',
+      totalWaived:
+        'Суммы, списанные (не взысканные) за выбранный период. Это не расход — недополученный доход за уже выполненную работу.',
       returnedFrom:
         'Откуда пришёл запрос на перестирку: цех (упаковка) или доставка/клиент. Запрос водителя — доставка; упаковщик или админ — цех.',
       margin: 'Прибыль ÷ доход × 100.',
@@ -537,7 +602,8 @@ export const ru: TranslationSchema = {
     },
     overview: {
       title: 'Ключевые показатели',
-      description: 'Финансы, заказы и изменения',
+      description:
+        'Финансы, заказы и сравнение цеха с выездной мойкой одним взглядом',
       revenueTrend: 'Тренд дохода',
       ordersTrend: 'Тренд заказов',
       totalItems: 'Всего изделий',
@@ -546,13 +612,14 @@ export const ru: TranslationSchema = {
       topWorkers: 'Топ сотрудники',
       unpaid: 'Не собрано',
       collectionRate: 'Инкассация %',
-      wipOpen: 'Открыто (WIP)',
+      wipOpen: 'Открыто (цех WIP)',
       operations: 'Операции',
-      wipByStatus: 'Открытые заказы (текущие)',
+      wipByStatus: 'Открытые заказы (цех)',
     },
     orders: {
       title: 'Анализ заказов',
-      description: 'Статус, отмены, перестирка, доставка',
+      description:
+        'Статусы, отмены и качество — общие или по отдельному потоку',
       created: 'Создано',
       completed: 'Завершено',
       cancelled: 'Отменено',
@@ -586,13 +653,14 @@ export const ru: TranslationSchema = {
       returnedFrom: 'Откуда вернули',
       rewashSourceWorkshop: 'Цех (упаковка)',
       rewashSourceDelivery: 'Доставка / клиент',
+      rewashSourceOnSite: 'Мойка на месте',
       rewashSourceOther: 'Неизвестно',
       onTimeDelivery: 'Доставка вовремя',
       rewashReasons: 'Причины перестирки',
     },
     services: {
       title: 'Анализ услуг',
-      description: 'Завершённые заказы и оплаты: объём, доход, доля и качество',
+      description: 'Объём, оплаты и качество по услугам — общие или по потоку',
       totalRevenue: 'Оплата',
       totalOrderAmount: 'Сумма заказа',
       serviceCount: 'Кол-во услуг',
@@ -613,8 +681,13 @@ export const ru: TranslationSchema = {
     },
     workforce: {
       title: 'Сотрудники',
-      description: 'Каждая роль отдельно: кто сколько сделал, качество и оплата',
-      detailDescription: 'Зарплата и источники за период',
+      description:
+        'Работа, качество и оплата — общие, команда цеха или выездные мойщики',
+      payCompanyWideNote:
+        'При выбранном потоке зарплата скрыта — оклад по каналам не делится. Только рабочие показатели.',
+      payHiddenWhenFiltered:
+        'Зарплата видна только во вкладке «Все» — по всей компании.',
+      detailDescription: 'Зарплата и источники работы за выбранный период',
       leaderboard: 'Таблица рейтинга',
       totalPay: 'Всего оплата',
       workerCount: 'Кол-во сотрудников',
@@ -645,6 +718,7 @@ export const ru: TranslationSchema = {
       avgPerDay: '{{count}}/день',
       avgPerDayLabel: 'В среднем изделий в день',
       returnedCount: '{{count}} вернулось на перестирку',
+      returnedCountOnSite: '{{count}} перестирк(и)',
       itemsCounted: 'Завершённые изделия',
       itemsReturned: 'Вернулось на перестирку',
       teamWork: 'Командная работа',
@@ -659,6 +733,7 @@ export const ru: TranslationSchema = {
       itemsPerDay: 'Изделий в день',
       rewashReasons: 'Причины перестирки',
       noRewash: 'Нет возвращённых изделий',
+      noRewashOnSite: 'Нет позиций на перестирку',
       base: 'Базовый оклад',
       variable: 'Сдельная оплата',
       salary: 'Фиксированный оклад',
@@ -716,6 +791,7 @@ export const ru: TranslationSchema = {
       hintItemsParticipated:
         'Слева — сколько изделий трогал (целое число), справа — сумма долей (например 10/7.10). Если 3 человека стирали один ковёр — каждому 1; оплата и м²/кг делятся по доле.',
       hintRewash: 'Какая доля выстиранных изделий вернулась на перестирку. Ниже — лучше.',
+      hintRewashOnSite: 'Какая доля выполненной работы открыта на перестирку. Ниже — лучше.',
       hintMeasure: 'м² и кг считаются отдельно — не складываются.',
       hintMeasureSqm: 'Площадь по услугам в квадратных метрах (с учётом доли).',
       hintMeasureKg: 'Вес по услугам в килограммах (с учётом доли).',
@@ -740,6 +816,13 @@ export const ru: TranslationSchema = {
       sourceTitle: 'Из каких заказов пришла оплата',
       order: 'Заказ',
       date: 'Дата',
+      dateCompleted: 'Дата выполнения',
+      dateRewash: 'Дата перестирки',
+      dateRewashOnSite: 'Дата открытия',
+      dateWorkDay: 'Рабочий день',
+      dateEarned: 'Дата начисления',
+      dateCreated: 'Дата создания',
+      dateTrip: 'Дата рейса',
       srcService: '{{count}} изделий',
       src_pickup: 'Забор',
       src_delivery: 'Доставка',
@@ -749,11 +832,15 @@ export const ru: TranslationSchema = {
       linesServiceTitle: '{{name}} — из каких заказов',
       linesOrderTitle: 'Заказ #{{n}} — изделия',
       linesRewashTitle: 'Вещи, возвращённые на перестирку',
+      linesRewashTitleOnSite: 'Позиции на перестирку',
       linesRewashServiceTitle: '{{name}} — возвраты на перестирку',
+      linesRewashServiceTitleOnSite: '{{name}} — перестирка',
       linesHint:
         'Каждая вещь: размер, ваша доля и объём/оплата по этой доле.',
       linesRewashHint:
         'Заказы и вещи, возвращённые на перестирку: причина, откуда (клиент/цех) и дата.',
+      linesRewashHintOnSite:
+        'Позиции, открытые на перестирку: причина, кто открыл и дата.',
       linesCount: '{{count}} записей',
       item: 'Вещь',
       dimensions: 'Размер',
@@ -761,16 +848,22 @@ export const ru: TranslationSchema = {
       yourVolume: 'Ваш объём',
       rewashReason: 'Причина',
       returnSource: 'Откуда',
+      returnSourceOnSite: 'Кто открыл',
       returnFromClient: 'От клиента',
       returnFromShop: 'Найдено в цехе',
+      returnOpenedOnSite: 'Перестирка открыта',
       returnedBy: 'Вернул: {{who}}',
+      openedBy: 'Открыл: {{who}}',
       itemVolume: 'Всего {{value}} {{unit}}',
       rowHint: 'Нажмите для деталей',
       rateMixed: 'Разные тарифы',
     },
     customers: {
       title: 'Клиенты и качество',
-      description: 'Привлечение, лояльность, долги и удовлетворённость',
+      description:
+        'Новые клиенты, повторные покупки, удовлетворённость и долг',
+      crmCompanyWideNote:
+        'Новые клиенты, сегменты, источники и долг — по всей компании. Повторные заказы и активные клиенты — по выбранному потоку.',
       acquisition: 'Привлечение',
       newCustomers: 'Новые клиенты',
       totalCustomers: 'Всего клиентов (текущее состояние)',
@@ -810,12 +903,17 @@ export const ru: TranslationSchema = {
     },
     finance: {
       title: 'Прибыль-убыток (P&L)',
-      description: 'Доход − расход = прибыль',
+      description: 'Доход, расход и чистая прибыль — по всей компании',
       pnlBasisNote:
-        'Прибыль-убыток сравнивает доход и расходы. Для реального движения денег (сколько пришло и ушло) см. «Движение денег» ниже.',
+        'Здесь сравниваются доход и расходы. Для реального движения денег смотрите «Движение денег» ниже.',
+      companyWideNote:
+        'Отчёт по всей компании. Оплаты цеха и выезда сравниваются ниже; прибыль общая (расходы по каналам не делятся).',
+      revenueByChannel: 'Доход: цех и выезд',
+      revenueByChannelNote:
+        'Только сравнение оплат (касса) — это не чистая прибыль.',
       cashFlowTitle: 'Движение денег',
       cashFlowNote:
-        'Реальное движение денег по счёту: деньги на начало + пришло − ушло = осталось.',
+        'По каждому счёту: остаток на начало + пришло − ушло = остаток на конец.',
       cashFlowOpening: 'Начало',
       cashFlowInflow: 'Пришло',
       cashFlowOutflow: 'Ушло',
@@ -825,8 +923,15 @@ export const ru: TranslationSchema = {
       revenueByService: 'Оплата (услуга)',
       incomeByType: 'Доход (тип)',
       discounts: 'Скидки',
-      type: { order: 'Заказ', advance: 'Аванс', debt: 'Погашение долга' },
+      type: {
+        order: 'Заказ',
+        advance: 'Аванс',
+        debt: 'Погашение долга',
+        debt_repayment: 'Погашение долга',
+      },
       cancelLoss: 'Отменённые заказы',
+      totalWaived: 'Списанная сумма',
+      waiversDetail: 'Подробнее →',
       structureTitle: 'Структура процесса',
       structureNote:
         'Сумма доставленных заказов = 100%. Доля по тарифам сотрудников (не закрытие зарплаты) + расходы процесса (питание и т.д.) + остаток компании.',
@@ -837,7 +942,7 @@ export const ru: TranslationSchema = {
         'Доставленные за период заказы — проценты от этой суммы.',
       structureLabor: 'Доля сотрудников',
       structureLaborHint:
-        'По тарифу: водитель, мойщик, упаковщик, оператор — даже без закрытия зарплаты.',
+        'По тарифу: водитель, мойщик, упаковщик, оператор, выездной мойщик — даже без закрытия зарплаты.',
       structureOperating: 'Расходы процесса',
       structureOperatingHint:
         'Питание, химия, топливо и прочие утверждённые расходы (без закрытия зарплаты).',
@@ -855,6 +960,7 @@ export const ru: TranslationSchema = {
       roleWasher: 'Мойщик',
       rolePackager: 'Упаковщик',
       roleOperator: 'Оператор',
+      roleOnSiteWasher: 'Выездной мойщик',
     },
   },
   payBreakdown: {
@@ -963,6 +1069,8 @@ export const ru: TranslationSchema = {
       balance: 'Остаток',
       balanceHint: 'Плюс = компания должна. Минус = сотрудник перебрал.',
       date: 'Дата',
+      dateTx: 'Дата операции',
+      dateExpense: 'Дата расхода',
       pay: 'Выплата',
       companyOwes: 'компания должна',
       workerOwes: 'сотрудник должен',
@@ -1095,6 +1203,7 @@ export const ru: TranslationSchema = {
       mode: 'Режим: {{mode}} · ставка {{amount}}',
       empty: 'В этом периоде штрафов за перестирку нет',
       date: 'Дата',
+      dateReturned: 'Дата перестирки',
       order: 'Заказ',
       service: 'Услуга',
       reason: 'Причина',
@@ -1291,8 +1400,14 @@ export const ru: TranslationSchema = {
       empty: 'Списаний нет',
       order: 'Заказ',
       amount: 'Сумма',
+      type: 'Тип',
+      typeUnset: 'Не указан',
       reason: 'Причина',
       performedBy: 'Кто списал',
+      chartByType: 'По типу',
+      chartByTypeHint: 'Списанные суммы по типам с учётом текущих фильтров',
+      chartByMonth: 'По месяцам',
+      chartByMonthHint: 'Помесячные списания с учётом текущих фильтров',
     },
     ledger: {
       title: 'Остатки денег',
@@ -1452,6 +1567,7 @@ export const ru: TranslationSchema = {
         order: 'Заказ',
         advance: 'Аванс клиента',
         debt: 'Погашение долга',
+        debt_repayment: 'Погашение долга',
       },
     },
   },
@@ -1619,6 +1735,10 @@ export const ru: TranslationSchema = {
   fulfillmentMode: {
     workshop: 'Мойка в цехе',
     on_site: 'Мойка на месте',
+    short: {
+      workshop: 'Цех',
+      on_site: 'На месте',
+    },
   },
   orderStatus: {
     pending: 'Ожидает забора',
@@ -1636,8 +1756,19 @@ export const ru: TranslationSchema = {
     completed: 'Доставлен',
     cancelled: 'Отменён',
   },
+  orderStatusOnSite: {
+    pending: 'Очередь / назначен',
+    in_transit: 'В пути',
+    washing: 'В работе',
+    completed: 'Выполнено',
+  },
   statusGlossary: {
     button: 'О статусах',
+    orders: {
+      title: 'Статусы заказов',
+      intro:
+        'Цех и мойка на месте — разные цепочки. Текст в колонке «Статус» зависит от типа исполнения (например, завершение: Доставлено vs Выполнено).',
+    },
     intake: {
       title: 'Приём в цех (почему вернулось)',
       intro: 'С какой целью изделие попало в цех и куда его направят дальше.',
@@ -1722,6 +1853,24 @@ export const ru: TranslationSchema = {
       approved: 'Администратор подтвердил расход, и он добавлен в общие расходы.',
       rejected: 'Администратор отклонил расход (указывается причина).',
     },
+    waiver: {
+      button: 'О типах',
+      title: 'Типы списания',
+      intro:
+        'Каждая списанная сумма относится к одному из типов по причине. Типы используются в отчётах и фильтрах.',
+      threshold:
+        'Небольшой остаток в пределах лимита без комментария при оплате — система списывает автоматически. Это не добровольное списание при закрытии долга.',
+      uncollectible:
+        'Не удалось взыскать с клиента или клиент не найден — выбирается при закрытии долга.',
+      goodwill:
+        'Взыскать можно было, но сумму списали намеренно для клиента (лояльность, скидка, жест доброй воли).',
+      quality:
+        'Списано из‑за проблемы с качеством или жалобы клиента.',
+      error:
+        'Списано для исправления неверного начисления, ошибки ввода или другой внутренней ошибки.',
+      other:
+        'Другая причина, не входящая в список выше — комментарий обязателен.',
+    },
   },
   subscriptionStatus: {
     trial: 'Пробный',
@@ -1738,6 +1887,25 @@ export const ru: TranslationSchema = {
       entered: 'Введено',
       receiptHint: 'Чек click/терминал — необязательно',
       emptyHint: 'Закрытие без оплаты — остаток спишется в долг.',
+    },
+    leftover: {
+      title: 'Остаток: {{amount}}',
+      choose: 'Как закрыть остаток?',
+      asDebt: 'Оставить в долг',
+      asDebtHint: 'Клиент оплатит позже',
+      asWaiver: 'Списать',
+      asWaiverHint: '{{amount}} будет списано (не взыскивается)',
+      waiverTooLarge:
+        'Лимит списания по заказу {{max}} (осталось {{room}}) — для этого остатка только долг',
+      waiverDisabled: 'Списание отключено — доступен только долг',
+    },
+    collect: {
+      modeCollect: 'Деньги получены',
+      modeCollectHint: 'Принято наличными, Click или терминалом',
+      modeNone: 'Деньги не получены',
+      modeNoneHint: '{{amount}} — долг или списание',
+      noneBanner:
+        'Сейчас деньги не получены. {{amount}} уйдёт в долг или будет списано — в кассу сдавать нечего.',
     },
   },
   services: {
@@ -2319,6 +2487,7 @@ export const ru: TranslationSchema = {
       changePickupDriver: 'Изменить водителя на забор',
       assignOnSiteWasher: 'Назначить выездного мойщика',
       changeOnSiteWasher: 'Изменить выездного мойщика',
+      requestOnSiteRewash: 'Перестирка',
       customerDropoff: 'Клиент принёс',
       customerCollect: 'Клиент забрал',
       customerCollecting: 'Подтверждение...',
@@ -2374,6 +2543,8 @@ export const ru: TranslationSchema = {
       onSiteClaimed: 'Выездной мойщик взял заказ',
       onSiteEnRoute: 'Выездной мойщик едет к клиенту',
       onSiteCompleted: 'Выездная мойка завершена',
+      onSiteRewashRequested: 'Открыто на перестирку — {{count}} шт. (без оплаты)',
+      onSiteRewashStarted: 'Перестирка начата — {{count}} шт.',
       onSiteItemsAdded: 'Работа на месте начата — внесено изделий: {{count}}',
       paymentCollectedByOnSite: 'Выездной мойщик принял оплату: {{amount}} ({{method}})',
       paymentHandoverConfirmedOnSite: 'Наличные приняты в кассе: {{amount}} (мойщик: {{driver}})',
@@ -2569,6 +2740,23 @@ export const ru: TranslationSchema = {
       description:
         'Выберите мойщика или оставьте общую очередь — задачу сможет взять любой выездной мойщик.',
       submit: 'Назначить',
+    },
+    onSiteRewash: {
+      title: 'Открыть на перестирку',
+      description:
+        'Открывает завершённый выездной заказ на перестирку. Новый заказ не создаётся, доплата не берётся.',
+      noPayment: 'Дополнительная оплата с клиента не берётся.',
+      scopeLabel: 'Что открыть?',
+      scopeAll: 'Позиции неизвестны (мойщик на месте)',
+      scopeItems: 'Я знаю позиции',
+      selectItems: 'Позиции для перестирки',
+      washerPlaceholder: 'Выберите выездного мойщика',
+      submit: 'Отправить на перестирку',
+      activeBannerTitle: 'Идёт перестирка',
+      activeBannerBody: 'Открыто {{count}} поз. на перестирку',
+      activeBannerPendingBody: 'Визит на перестирку открыт — позиции выберет мойщик на месте',
+      scopeAllHint: 'Позиции пока не выбираются. Мойщик отметит их у клиента.',
+      scopeItemsHint: 'Вы уже знаете позиции — отметьте их сейчас.',
     },
     deliveryDialog: {
       title: 'Назначить водителя доставки',
@@ -2782,15 +2970,35 @@ export const ru: TranslationSchema = {
         claim: 'Взять задачу',
         enRoute: 'Подтвердить выезд',
         startWork: 'Начать работу',
+        startRewashWork: 'Начать перестирку',
         complete: 'Завершить',
         completeWithoutPayment: 'Завершить без оплаты',
         completeWithPayment: 'Завершить с оплатой',
         join: 'Присоединиться к мойке',
       },
+      rewashBannerTitle: 'Перестирка',
+      rewashBannerBody: 'Жалоба клиента — без доплаты.',
+      rewashBannerPendingBody: 'Позиции неизвестны. На месте выберите, что перестирывать.',
+      rewashSelect: {
+        title: 'Позиции для перестирки',
+        description: 'Отметьте, какие позиции нужно перестирать. Только они попадут в KPI/штраф.',
+      },
       startDialog: {
         title: 'Начать мойку на месте',
-        description: 'Укажите услуги, количество и размеры перед началом',
+        description:
+          'Укажите услуги, количество и размеры. Для каждой строки услуги можно назначить отдельного основного мойщика и помощников.',
       },
+      lineLead: 'Основной мойщик строки',
+      lineLeadDefault: 'Основной мойщик заказа (по умолчанию)',
+      lineHelpers: 'Помощники строки',
+      perLineWashersHint:
+        'Если пусто — для строки используется основной мойщик заказа. Ковры и мебель можно отдать разным командам.',
+      itemWashers: 'Команда',
+      itemWashersEditDesc:
+        'Укажите, кто мыл это изделие. Основного мойщика можно сменить — того, кто не участвовал, уберите из команды (не нужно ставить 0%).',
+      itemLead: 'Основной мойщик изделия',
+      itemLeadChangeHint:
+        'Если сменить основного мойщика и не оставить прежнего в помощниках, он будет удалён с этого изделия.',
       lines: {
         recordTitle: 'Услуги для мойки на месте',
         recordHint: 'Укажите услугу, количество и при необходимости размеры',
@@ -2885,7 +3093,7 @@ export const ru: TranslationSchema = {
       clickToConfirm: 'Click — подтверждение кассы',
       terminalToConfirm: 'Terminal — подтверждение кассы',
       nonCashToConfirm: 'Click/терминал ожидает подтверждения',
-      paymentDialogTitle: 'Принять оплату у клиента',
+      paymentDialogTitle: 'Завершить и принять оплату',
       paymentDialogDescription: 'Завершить доставку и записать оплату',
       paymentSubmitting: 'Сохранение...',
       cashHandoverHint: 'При выборе наличных нужно сдать деньги в кассу офиса',
@@ -2965,6 +3173,18 @@ export const ru: TranslationSchema = {
       description: 'Проверьте физически вещи, привезённые водителем, и примите их.',
       searchPlaceholder: '№ заказа или клиент...',
       empty: 'Нет заказов, ожидающих приёма',
+      tab: {
+        all: 'Все',
+        pickup: 'Новый забор',
+        rework: 'Перестирка',
+        returned: 'Вернулось с доставки',
+      },
+      tabHint: {
+        all: 'Все заказы, ожидающие приёма — на карточке указана причина.',
+        pickup: 'Водитель привёз новые вещи от клиента — проверьте и нажмите «Принял».',
+        rework: 'Проблема с качеством или нужна перестирка — проверьте и примите.',
+        returned: 'Клиент не принял или не был дома — подтвердите дальнейшее действие при приёме.',
+      },
       acceptAction: 'Принял',
       broughtBy: 'Привёз: {{name}}',
       notAcceptedReason: 'Не принял: {{reason}}',
@@ -3120,7 +3340,7 @@ export const ru: TranslationSchema = {
       savePickupItems: 'Сохранить позиции',
       editPickupItems: 'Изменить',
       startDelivery: 'Начать доставку',
-      collectPayment: 'Принять оплату',
+      collectPayment: 'Завершить с оплатой',
       confirmDelivery: 'Подтвердить доставку',
       completeDelivery: 'Доставлено',
       completeDeliveryWithPayment: 'Доставлено и оплата',
@@ -3159,6 +3379,28 @@ export const ru: TranslationSchema = {
       completePackagingDesc: 'Отметить это изделие как упакованное? Номер стеллажа сохранится.',
       joinPackagingTitle: 'Отправить запрос на присоединение?',
       joinPackagingDesc: 'Ваш запрос будет отправлен основному упаковщику. После подтверждения вы войдёте в число упаковщиков, а KPI разделится поровну.',
+      intakePickupTitle: 'Принять вещи?',
+      intakePickupDesc:
+        '{{order}} · {{customer}} — вы физически проверили вещи? Они попадут в очередь стирки.',
+      intakeReworkTitle: 'Принять на перестирку?',
+      intakeReworkDesc:
+        '{{order}} · {{customer}} — вещь вернётся в очередь перестирки.',
+      intakeNotAcceptedTitle: 'Подтвердить приём?',
+      intakeNotAcceptedDesc:
+        '{{order}} · {{customer}} ({{intent}}). Выбранное действие: {{disposition}}.',
+    },
+    timing: {
+      elapsed: '{{time}} назад',
+      completedIn: 'Выполнено за {{time}}',
+      pickupCompleted: 'Забор: {{time}}',
+      deliveryCompleted: 'Доставка: {{time}}',
+      washCompleted: 'Стирка: {{time}}',
+      packCompleted: 'Упаковка: {{time}}',
+      queueWait: 'В очереди: {{time}}',
+      pickupDurationLabel: 'Длительность забора',
+      deliveryDurationLabel: 'Длительность доставки',
+      washDurationLabel: 'Длительность стирки',
+      packDurationLabel: 'Длительность упаковки',
     },
     washers: {
       lead: 'основной',
@@ -3166,10 +3408,12 @@ export const ru: TranslationSchema = {
       selectPlaceholder: 'Выберите мойщиков',
       countLabel: 'Мойщики ({{count}} чел.)',
       myShare: 'Ваша доля',
+      myShareByItem: 'Ваша доля (по изделиям)',
       pendingRequests: 'Запросы на присоединение',
       approve: 'Подтвердить',
       reject: 'Отклонить',
-      edit: 'Редактировать мойщиков',
+      edit: 'Команда',
+      editAll: 'Команда всех изделий',
       editTitle: 'Редактировать мойщиков',
       editDesc: 'Отметьте помощников-мойщиков этого предмета. Основной мойщик сохраняется всегда. Сумма долей должна быть 100%.',
       requestPending: 'Ваш запрос ожидает подтверждения',
@@ -3375,10 +3619,30 @@ export const ru: TranslationSchema = {
       currentDebt: 'Текущий долг',
       amount: 'Сумма оплаты',
       payFull: 'Оплатить полностью',
+      waiveAll: 'Списать всё',
       history: 'История погашений',
       confirmPay: 'Принять оплату',
+      confirmWaive: 'Подтвердить списание',
       dueDate: 'Дата возврата',
       dueDateHint: 'Когда вернёт остаток долга? (необязательно)',
+      dueHistory: 'История даты возврата',
+      dueHistoryHint: 'Кто и когда менял дату возврата',
+      dueHistoryEmpty: 'Изменений даты пока нет',
+      dueCleared: 'Очищено',
+      dueSource: {
+        manual: 'Вручную',
+        order_close: 'При закрытии заказа',
+        debt_cleared: 'При полном погашении долга',
+      },
+      modeCollect: 'Принять оплату',
+      modeCollectHint: 'Наличными, Click или терминалом',
+      modeWaive: 'Списать',
+      modeWaiveHint: '{{amount}} будет списано (в пределах лимита)',
+      modeWaiveHintAdmin: '{{amount}} — админ: можно сверх лимита',
+      modeWaiveBlocked:
+        'Лимит списания {{max}} — для этого долга только оплата или админ',
+      waiveBanner: 'Оплата не принимается. {{amount}} будет списано.',
+      waiveType: 'Тип списания',
     },
     actions: { new: 'Новый клиент' },
     empty: { title: 'Клиентов нет' },
@@ -3745,7 +4009,7 @@ export const ru: TranslationSchema = {
       notConfigured: 'Ещё не задан',
       envFallback:
         'Сейчас используются значения из окружения сервера (.env). Сохраните их здесь, чтобы управлять из панели.',
-      saved: 'Настройки Telegram-бота сохранены',
+      saved: 'Настройки платформы сохранены',
       healthTitle: 'Состояние подключения',
       webhookUrl: 'Webhook URL',
       webhookErrors: 'Последняя ошибка',
@@ -3757,6 +4021,31 @@ export const ru: TranslationSchema = {
       testSent: 'Тестовое сообщение отправлено',
       healthHint:
         'Для теста сначала привяжите Telegram в Профиле. Webhook должен указывать на ngrok или production URL.',
+      aiTitle: 'AI-помощник (Gemini)',
+      aiDescription:
+        'Помощник, который объясняет систему сотрудникам. Ключ берётся в Google AI Studio.',
+      geminiKey: 'API-ключ Gemini',
+      geminiKeyHint:
+        'Обновляется только при вводе нового ключа. Полный ключ никогда не возвращается.',
+      geminiKeyPlaceholder: 'Введите ключ AIza...',
+      geminiModel: 'Модель',
+      geminiModelHint:
+        'Рекомендуется: gemini-1.5-flash или gemini-2.0-flash. Если не работает — укажите модель из AI Studio → Rate Limit. При исчерпании free limit нужен новый Project или Billing.',
+      geminiEnvFallback:
+        'Сейчас используется GEMINI_API_KEY из окружения сервера (.env). Сохраните здесь для управления из панели.',
+      saveAi: 'Сохранить настройки AI',
+      aiTest: 'Проверить подключение',
+      aiTesting: 'Проверка...',
+      aiTestOk: 'Подключение Gemini успешно',
+      clearGeminiKey: 'Удалить ключ',
+      logsTitle: 'Журнал вопросов AI',
+      logsHint:
+        'Последние вопросы (сокращены). Популярные темы помогают улучшить базу знаний.',
+      logsTotal: 'Всего: {{count}}',
+      logsFailed: 'Ошибки: {{count}}',
+      logsSuccessRate: 'Успех: {{rate}}%',
+      logsEmpty: 'Вопросов пока нет',
+      logsTop: 'Чаще всего спрашивают',
     },
     profile: {
       title: 'Личный профиль',
@@ -3833,7 +4122,8 @@ export const ru: TranslationSchema = {
         description:
           'Настройки списания части остатка при оплате. Максимум 0 отключает списание.',
         maxLabel: 'Максимальная сумма списания',
-        maxHint: 'Наибольшая сумма, которую можно списать за раз. 0 = отключено.',
+        maxHint:
+          'Общий лимит списания на один заказ (сумма всех списаний). 0 = отключено.',
         thresholdLabel: 'Порог списания без комментария',
         thresholdHint:
           'Списания до этой суммы не требуют комментария. Для больших сумм комментарий обязателен.',
@@ -4007,6 +4297,10 @@ export const ru: TranslationSchema = {
     onsite_order_open_express: { title: '⚡ Срочная выездная мойка — #{{n}}', body: 'Срочный заказ — примите как можно быстрее.' },
     onsite_assigned: { title: 'Вам назначена выездная мойка — #{{n}}', body: 'Приезжайте к клиенту для мойки.' },
     onsite_assigned_express: { title: '⚡ Вам назначена срочная выездная мойка — #{{n}}', body: 'Срочно — скорее отправляйтесь к клиенту.' },
+    onsite_rewash_requested: {
+      title: 'Нужна перестирка — #{{n}}',
+      body: 'Жалоба клиента: {{itemCount}} поз. открыто на перестирку. Без оплаты.',
+    },
     onsite_order_claimed: { title: 'Выездной мойщик взял заказ — #{{n}}' },
     onsite_completed: { title: 'Выездная мойка завершена — #{{n}}' },
     onsite_reminder: { title: 'До визита {{remaining}} — #{{n}}', body: 'Назначенное время: {{when}}' },
@@ -4055,5 +4349,141 @@ export const ru: TranslationSchema = {
     express_waiting_onsite: { title: 'Срочная выездная мойка ещё не принята — #{{n}}', body: 'Скорее возьмите задачу выездной мойки.' },
     debt_prior: { title: 'Срок долга клиента завтра — {{name}}', body: 'Долг: {{amount}} сум · Тел: {{phone}}' },
     debt_today: { title: 'Срок долга клиента сегодня — {{name}}', body: 'Долг: {{amount}} сум · Тел: {{phone}}' },
+  },
+  assistant: {
+    title: 'AI-помощник',
+    subtitle: 'Спросите о системе',
+    open: 'Открыть AI-помощника',
+    close: 'Закрыть',
+    welcome:
+      'Напишите вопрос — объясню, как работает страница, или покажу текущие цифры вашей компании.',
+    placeholder: 'Введите вопрос...',
+    send: 'Отправить',
+    thinking: 'Готовим ответ...',
+    linksTitle: 'Открыть',
+    newChat: 'Новый чат',
+    history: 'Чаты',
+    historyOpen: 'Открыть предыдущие чаты',
+    historyHint: 'Последние 24 часа на этом устройстве (до 10).',
+    historyEmpty: 'Пока нет сохранённых чатов. Напишите вопрос — появится здесь.',
+    untitled: 'Чат',
+    deleteChat: 'Удалить',
+    justNow: 'Сейчас',
+    minutesAgo: '{{n}} мин назад',
+    hoursAgo: '{{n}} ч назад',
+    yesterday: 'Вчера',
+    errorGeneric: 'Не удалось получить ответ. Попробуйте позже.',
+    pageHelp: 'О странице',
+    pageHelpPrompt:
+      'Какова задача страницы «{{title}}» ({{path}}), как она работает и какие действия здесь выполняют?{{descriptionExtra}} Кратко для моей роли.',
+    pageHelpDescriptionExtra: ' Описание страницы: {{description}}.',
+    quick: {
+      whatIsThis: 'Для чего эта страница?',
+      myRole: 'Что может делать моя роль?',
+      howto: 'С чего начать?',
+    },
+    help: {
+      open: 'Что можно спросить?',
+      eyebrow: 'Помощник сотрудника',
+      title: 'Что умеет AI-помощник',
+      lead:
+        'Это не общая справка, а помощник сотрудника: объясняет экран и читает живые данные в рамках ваших прав. Не создаёт заказы, не принимает оплату, не меняет настройки.',
+      askCta: 'В поле',
+      examplesTitle: 'Выберите вопрос',
+      examplesHint:
+        'Вопрос попадёт в поле ввода. Если нужен номер или имя — допишите и отправьте.',
+      limitsTitle: 'Ограничения',
+      limits: {
+        noActions: 'Ничего не изменяет — только читает и объясняет.',
+        phoneMasked:
+          'Поиск по телефону доступен (admin/кассир/оператор). В ответе полный номер не показывается, только ***4567.',
+        numbersFromErp:
+          'Цифры берутся из ERP. AI не придумывает суммы и количества.',
+      },
+      capabilities: {
+        explain: {
+          title: 'Как устроена система',
+          body: 'Зачем эта страница, что значит статус, какие кнопки доступны вашей роли.',
+        },
+        live: {
+          title: 'Сегодня на полу',
+          body: 'Открытые заказы, приход, расход, долг — те же цифры, что в отчётах, но языком вопроса.',
+        },
+        lookup: {
+          title: 'Конкретный заказ или клиент',
+          body: 'Номер заказа, имя или телефон клиента. Шаблон попадёт в поле — настоящее значение вписываете вы.',
+        },
+      },
+      groups: {
+        guide: 'Страница и роль',
+        floor: 'Цех и доставка',
+        money: 'Касса и долг',
+        lookup: 'Точный поиск',
+        myWork: 'Моя очередь',
+        reports: 'Отчёт',
+      },
+      examples: {
+        pageHow: {
+          ask: 'Что делается на этой странице и какие кнопки относятся ко мне?',
+          hint: 'Назначение текущего экрана и шаги по роли.',
+        },
+        roleHow: {
+          ask: 'Что я могу делать в своей роли, а что только admin?',
+          hint: 'Чтобы не перепутать границы доступа.',
+        },
+        todayFloor: {
+          ask: 'Сколько заказов открыто сегодня и что сейчас в цехе и на доставке?',
+          hint: 'Дневной поток и открытая очередь одним вопросом.',
+        },
+        lateDelivery: {
+          ask: 'Есть ли заказы с просроченной доставкой и сколько открыты дольше 7 дней?',
+          hint: 'Задержки без обхода доски.',
+        },
+        pendingExpense: {
+          ask: 'Сколько расходов ждут подтверждения и кто их внёс?',
+          hint: 'Сводка перед утверждением admin/кассиром.',
+        },
+        todayCash: {
+          ask: 'Сколько прихода сегодня в кассе и какими способами?',
+          hint: 'Наличные / Click / терминал за день.',
+        },
+        topDebt: {
+          ask: 'Кто крупнейшие должники и сколько просрочено?',
+          hint: 'Клиенты первой очереди на взыскание.',
+        },
+        orderWhere: {
+          ask: 'В каком статусе #___ и есть ли остаток к оплате?',
+          hint: 'Вместо ___ напишите реальный номер заказа.',
+        },
+        orderWhyLate: {
+          ask: 'Почему #___ ещё не доставлен?',
+          hint: 'Вместо ___ напишите реальный номер заказа.',
+        },
+        customerByName: {
+          ask: 'Какой долг у клиента ___ и не прошёл ли срок обещания?',
+          hint: 'Вместо ___ напишите имя клиента.',
+        },
+        customerByPhone: {
+          ask: 'Кто клиент +998 ___ и есть ли долг?',
+          hint: 'Вместо ___ напишите телефон; в ответе только ***4567.',
+        },
+        myQueue: {
+          ask: 'Сколько у меня задач сейчас и сколько закрыл сегодня?',
+          hint: 'Очередь водителя / мойщика / упаковщика.',
+        },
+        myMonth: {
+          ask: 'Сколько работы за этот месяц и какая начисленная оплата?',
+          hint: 'Личный KPI — чужие цифры не видны.',
+        },
+        monthOverview: {
+          ask: 'Какие выручка, прибыль и средний чек за 30 дней?',
+          hint: 'Обзор бизнеса для admin, с динамикой.',
+        },
+        customerQuality: {
+          ask: 'Как доля новых клиентов и повторных заказов, много ли жалоб?',
+          hint: 'Привлечение + звонки качества.',
+        },
+      },
+    },
   },
 };

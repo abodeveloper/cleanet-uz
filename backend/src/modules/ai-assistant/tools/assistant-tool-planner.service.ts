@@ -1,0 +1,288 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
+import { ExpenseStatus, UserRole } from '../../../common/enums';
+import type { AuthUser } from '../../../common/interfaces/auth.interface';
+import { GeminiClient, type GeminiTurn } from '../gemini.client';
+import { ASSISTANT_DATA_PERIODS } from './assistant-tool.types';
+import {
+  ASSISTANT_TOOL_DEFINITIONS,
+  toolsForRole,
+} from './assistant-tool.definitions';
+import { extractOrderRef, extractPhoneQuery } from './assistant-message.util';
+import type {
+  AssistantDataToolName,
+  AssistantToolCall,
+  AssistantToolParams,
+  AssistantToolPlan,
+} from './assistant-tool.types';
+
+const VALID_TOOL_NAMES = new Set<string>(
+  ASSISTANT_TOOL_DEFINITIONS.map((t) => t.name),
+);
+
+@Injectable()
+export class AssistantToolPlannerService {
+  private readonly logger = new Logger(AssistantToolPlannerService.name);
+
+  constructor(private readonly gemini: GeminiClient) {}
+
+  /**
+   * Savol uchun ma'lumot tool'lari kerakligini aniqlaydi.
+   * Xato bo‘lsa — faqat qo‘llanma rejimiga qaytadi.
+   */
+  async plan(
+    message: string,
+    user: AuthUser,
+    apiKey: string,
+    model: string,
+    history: GeminiTurn[] = [],
+  ): Promise<AssistantToolPlan> {
+    if (!user.companyId) {
+      return { needsData: false, tools: [] };
+    }
+
+    const role = user.role;
+    const available = toolsForRole(role);
+    if (available.length === 0) {
+      return { needsData: false, tools: [] };
+    }
+
+    const toolList = available
+      .map(
+        (t) =>
+          `- ${t.name}: ${t.description}${t.defaultPeriod ? ` (default davr: ${t.defaultPeriod})` : ''}`,
+      )
+      .join('\n');
+
+    const systemInstruction = `
+Siz SmartWash ERP savol tahlilchisisiz.
+Vazifa: xodim savoli uchun LIVE ma'lumot kerakmi yoki faqat tizim qo‘llanmasi yetadimi?
+
+QOIDALAR:
+1) Faqat JSON qaytaring: {"needsData": boolean, "tools": [{"name": "...", "params": {"period": "...", "orderRef": "...", "customerSearch": "...", "overdueOnly": true/false, "limit": 5, "expenseStatus": "pending|approved|rejected"}}]}
+2) «Qanday qilish», «nima degani», «qayerda», «kim qiladi» — odatda needsData=false.
+3) «Nechta», «qancha», «bugun», «statistika», «hisobot», «qarz», «kirim», «vazifalarim» — needsData=true.
+4) Buyurtma raqami (#123) yoki «123-buyurtma holati/kechikmoqda» — order_lookup + params.orderRef.
+5) «Kimning qarzi ko‘p», «qarzdorlar» — debtors_summary yoki debtors_top.
+6) Mijoz ismi yoki telefon — customer_lookup (kartochka) yoki customer_debt_search (faqat qarz). params.customerSearch.
+7) «Chiqimlar», «tasdiq kutayotgan chiqim», «xarajatlar» — expenses_summary yoki expenses_period.
+8) «Ochiq buyurtmalar», «kechikkan yetkazish», «navbatda ko‘p» — pending_orders.
+9) «Mijozlar statistikasi», «yangi mijozlar», «sifat qo‘ng‘iroqlari» — customers_report (admin).
+10) Faqat quyidagi tool nomlaridan foydalaning. Maksimum 3 ta tool.
+11) period qiymati: ${ASSISTANT_DATA_PERIODS.join(', ')}.
+12) Rol: ${role} — ruxsatsiz tool tanlamang.
+13) Savol oldingi suhbat davomi bo‘lsa («a kechagisi-chi?», «yana ko‘rsat») —
+    mavzuni suhbatdan oling va shunga mos tool/period tanlang.
+`.trim();
+
+    const priorContext = this.formatHistory(history);
+    const userText = `
+Mavjud tool'lar:
+${toolList}
+${priorContext ? `\nOldingi suhbat (kontekst):\n${priorContext}\n` : ''}
+Xodim savoli:
+${message.trim()}
+`.trim();
+
+    try {
+      const result = await this.gemini.generateJson({
+        apiKey,
+        model,
+        systemInstruction,
+        userText,
+      });
+      return this.mergeWithLookupHints(
+        this.parsePlan(result.data),
+        message,
+        role,
+      );
+    } catch (err) {
+      this.logger.warn(
+        `Tool reja xato — kalit so‘z zaxirasi: ${err instanceof Error ? err.message : err}`,
+      );
+      return this.fallbackPlan(message, role);
+    }
+  }
+
+  /**
+   * Reja modeli javob bermaganda (kvota/timeout) ishlaydigan aniq zaxira.
+   *
+   * Bunda AI «ma'lumot yo‘q» deb sahifaga yo‘naltirib qo‘ymasligi uchun eng
+   * keng tarqalgan ma'lumot savollari kalit so‘z bo‘yicha aniqlanadi.
+   * Model ataylab «needsData=false» degan holatda ISHLAMAYDI — u yerda
+   * savol haqiqatan qo‘llanma savoli bo‘ladi («qarzni qanday yopaman?»).
+   */
+  private fallbackPlan(message: string, role: UserRole): AssistantToolPlan {
+    const text = message.toLowerCase();
+    const allowed = new Set(toolsForRole(role).map((t) => t.name));
+
+    const rules: Array<[RegExp, AssistantDataToolName[]]> = [
+      [
+        /qarzdor|qarzi ko|eng katta qarz|muddati o|overdue/,
+        ['debtors_summary', 'debtors_top'],
+      ],
+      [/chiqim|xarajat|harajat|sarf/, ['expenses_summary']],
+      [/kirim|tushum|daromad|pul tushdi/, ['finance_income_period']],
+      [/ochiq buyurtma|kechikkan|navbatda|kechikayotgan/, ['pending_orders']],
+      [/vazifa|topshiriq|navbatim/, ['tasks_summary']],
+      [
+        /mening ish|ish statistika|kpi|qancha ishladim|ish haqim qancha/,
+        ['my_work_stats'],
+      ],
+      [/bugun|kunlik|hozir qancha|nechta buyurtma/, ['dashboard_summary']],
+      [/moliya|foyda|sof foyda|balans/, ['finance_summary']],
+    ];
+
+    const tools: AssistantToolCall[] = [];
+    for (const [pattern, names] of rules) {
+      if (!pattern.test(text)) continue;
+      for (const name of names) {
+        if (allowed.has(name) && !tools.some((t) => t.name === name)) {
+          tools.push({ name });
+        }
+      }
+      if (tools.length >= 2) break;
+    }
+
+    const withHints = this.mergeWithLookupHints(
+      { needsData: tools.length > 0, tools: tools.slice(0, 2) },
+      message,
+      role,
+    );
+    return { ...withHints, failed: true };
+  }
+
+  /** Oxirgi bir necha xabar — reja uchun qisqartirilgan kontekst. */
+  private formatHistory(history: GeminiTurn[]): string {
+    return history
+      .slice(-4)
+      .filter((t) => t.text?.trim())
+      .map(
+        (t) =>
+          `${t.role === 'assistant' ? 'Yordamchi' : 'Xodim'}: ${t.text
+            .trim()
+            .replace(/\s+/g, ' ')
+            .slice(0, 240)}`,
+      )
+      .join('\n');
+  }
+
+  /**
+   * Model chiqishi ishonchsiz manba: nom va har bir parametr tipi/qiymati
+   * tekshiriladi. Aks holda o‘ylab topilgan qiymat (masalan expenseStatus)
+   * to‘g‘ridan-to‘g‘ri SQL so‘roviga tushib xato beradi.
+   */
+  private parsePlan(raw: unknown): AssistantToolPlan {
+    if (!raw || typeof raw !== 'object') {
+      return { needsData: false, tools: [] };
+    }
+    const obj = raw as Record<string, unknown>;
+    if (!obj.needsData) {
+      return { needsData: false, tools: [] };
+    }
+
+    const toolsRaw = Array.isArray(obj.tools) ? obj.tools : [];
+    const tools: AssistantToolCall[] = [];
+
+    for (const item of toolsRaw.slice(0, 3)) {
+      if (!item || typeof item !== 'object') continue;
+      const row = item as Record<string, unknown>;
+      const name = this.asText(row.name);
+      if (!VALID_TOOL_NAMES.has(name)) {
+        if (name) this.logger.warn(`Reja noma’lum tool tanladi: ${name}`);
+        continue;
+      }
+      tools.push({
+        name: name as AssistantDataToolName,
+        params: this.sanitizeParams(row.params),
+      });
+    }
+
+    return { needsData: tools.length > 0, tools };
+  }
+
+  /** Model JSON dagi qiymat har qanday tipda bo‘lishi mumkin. */
+  private asText(value: unknown): string {
+    return typeof value === 'string' ? value.trim() : '';
+  }
+
+  private sanitizeParams(raw: unknown): AssistantToolParams | undefined {
+    if (!raw || typeof raw !== 'object') return undefined;
+    const row = raw as Record<string, unknown>;
+    const params: AssistantToolParams = {};
+
+    const period = this.asText(row.period);
+    if ((ASSISTANT_DATA_PERIODS as string[]).includes(period)) {
+      params.period = period as DateRangePeriod;
+    }
+
+    const status = this.asText(row.expenseStatus).toLowerCase();
+    if ((Object.values(ExpenseStatus) as string[]).includes(status)) {
+      params.expenseStatus = status as AssistantToolParams['expenseStatus'];
+    }
+
+    const orderRef = this.asText(row.orderRef);
+    if (orderRef && orderRef.length <= 64) params.orderRef = orderRef;
+
+    const search = this.asText(row.customerSearch);
+    if (search.length >= 2) params.customerSearch = search.slice(0, 64);
+
+    if (typeof row.overdueOnly === 'boolean') {
+      params.overdueOnly = row.overdueOnly;
+    }
+
+    const limit = Number(row.limit);
+    if (Number.isFinite(limit)) {
+      params.limit = Math.min(Math.max(Math.trunc(limit), 1), 10);
+    }
+
+    return Object.keys(params).length > 0 ? params : undefined;
+  }
+
+  /** Savolda buyurtma raqami yoki telefon bo‘lsa — mos tool qo‘shiladi. */
+  private mergeWithLookupHints(
+    plan: AssistantToolPlan,
+    message: string,
+    role: UserRole,
+  ): AssistantToolPlan {
+    let next = this.mergeToolHint(plan, role, 'order_lookup', {
+      orderRef: extractOrderRef(message) ?? undefined,
+    });
+    next = this.mergeToolHint(next, role, 'customer_lookup', {
+      customerSearch: extractPhoneQuery(message) ?? undefined,
+    });
+    return next;
+  }
+
+  private mergeToolHint(
+    plan: AssistantToolPlan,
+    role: UserRole,
+    name: AssistantToolCall['name'],
+    params: AssistantToolCall['params'],
+  ): AssistantToolPlan {
+    const value = Object.values(params ?? {}).find(
+      (v) => typeof v === 'string' && v.trim(),
+    );
+    if (!value) return plan;
+
+    const allowed = toolsForRole(role).some((t) => t.name === name);
+    if (!allowed) return plan;
+
+    const has = plan.tools.some((t) => t.name === name);
+    if (has) {
+      return {
+        ...plan,
+        needsData: true,
+        // Regexdan olingan qiymat (aniq raqam/telefon) model taxminidan ustun.
+        tools: plan.tools.map((t) =>
+          t.name === name ? { ...t, params: { ...t.params, ...params } } : t,
+        ),
+      };
+    }
+
+    return {
+      needsData: true,
+      tools: [{ name, params }, ...plan.tools].slice(0, 3),
+    };
+  }
+}

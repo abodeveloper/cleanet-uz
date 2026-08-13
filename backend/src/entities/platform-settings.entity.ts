@@ -36,6 +36,24 @@ export class PlatformSettings {
   })
   telegramWebhookSecret: string | null;
 
+  /** Google Gemini API kaliti (AI yordamchi). */
+  @Column({
+    name: 'gemini_api_key',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  geminiApiKey: string | null;
+
+  /** Masalan: gemini-2.5-flash */
+  @Column({
+    name: 'gemini_model',
+    type: 'varchar',
+    length: 80,
+    nullable: true,
+  })
+  geminiModel: string | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

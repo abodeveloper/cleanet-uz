@@ -1,9 +1,12 @@
 import type { LucideIcon } from "lucide-react";
-import { AlertCircle, CheckCircle2, Inbox } from "lucide-react";
+import { AlertCircle, CheckCircle2, CircleHelp, Inbox } from "lucide-react";
+import { useLocation } from "react-router-dom";
 import { useTranslation } from "@/i18n";
+import { useAssistantUiStore } from "@/stores/assistant-ui-store";
 import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 interface PageHeaderProps {
@@ -11,6 +14,15 @@ interface PageHeaderProps {
   description?: string;
   action?: React.ReactNode;
   icon?: LucideIcon;
+  /** false = sahifa yordam tugmasini yashirish */
+  showHelp?: boolean;
+  /**
+   * Yordam tugmasi matni. Default: «Sahifa haqida».
+   * Maxsus matn kerak bo‘lsa qo‘lda bering.
+   */
+  helpLabel?: string;
+  /** AI ga yuboriladigan boshlang‘ich savol (ixtiyoriy). */
+  helpPrompt?: string;
 }
 
 export function PageHeader({
@@ -18,7 +30,46 @@ export function PageHeader({
   description,
   action,
   icon: Icon,
+  showHelp = true,
+  helpLabel,
+  helpPrompt,
 }: PageHeaderProps) {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const openChat = useAssistantUiStore((s) => s.openChat);
+
+  const helpButtonLabel = helpLabel ?? t('assistant.pageHelp');
+  const helpButtonPrompt =
+    helpPrompt ??
+    t('assistant.pageHelpPrompt', {
+      title,
+      path: pathname,
+      descriptionExtra: description?.trim()
+        ? t('assistant.pageHelpDescriptionExtra', {
+            description: description.trim(),
+          })
+        : '',
+    });
+
+  const helpButton = showHelp ? (
+    <Button
+      type="button"
+      variant="outline"
+      onClick={() => openChat(helpButtonPrompt)}
+    >
+      <CircleHelp />
+      {helpButtonLabel}
+    </Button>
+  ) : null;
+
+  const actions =
+    helpButton || action ? (
+      <div className="flex w-full min-w-0 shrink-0 flex-col items-stretch gap-2 sm:w-auto sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+        {helpButton}
+        {action}
+      </div>
+    ) : null;
+
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       <div className="flex min-w-0 items-center gap-3.5">
@@ -38,11 +89,7 @@ export function PageHeader({
           )}
         </div>
       </div>
-      {action && (
-        <div className="flex w-full min-w-0 shrink-0 flex-col items-stretch gap-2 sm:w-auto sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-          {action}
-        </div>
-      )}
+      {actions}
     </div>
   );
 }

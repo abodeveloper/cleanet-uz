@@ -1,0 +1,132 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { AiAssistantLog } from '../../entities/ai-assistant-log.entity';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
+import { redactPii } from './tools/assistant-message.util';
+
+export type LogAskInput = {
+  user: AuthUser;
+  message: string;
+  pagePath?: string | null;
+  locale?: string | null;
+  success: boolean;
+  model?: string | null;
+  latencyMs?: number | null;
+  sources?: string[] | null;
+  answer?: string | null;
+  retrievalMode?: string | null;
+  errorMessage?: string | null;
+};
+
+@Injectable()
+export class AiAssistantLogService {
+  private readonly logger = new Logger(AiAssistantLogService.name);
+
+  constructor(
+    @InjectRepository(AiAssistantLog)
+    private readonly repo: Repository<AiAssistantLog>,
+  ) {}
+
+  async logAsk(input: LogAskInput): Promise<void> {
+    try {
+      const row = this.repo.create({
+        companyId: input.user.companyId,
+        userId: input.user.userId || input.user.sub,
+        userRole: input.user.role,
+        pagePath: input.pagePath?.slice(0, 200) || null,
+        locale: input.locale?.slice(0, 20) || null,
+        message: redactPii(input.message.trim()).slice(0, 500),
+        success: input.success,
+        model: input.model?.slice(0, 80) || null,
+        latencyMs: input.latencyMs ?? null,
+        sources: input.sources?.length ? input.sources : null,
+        answer: redactPii(input.answer?.trim() ?? '').slice(0, 4000) || null,
+        retrievalMode: input.retrievalMode?.slice(0, 20) || null,
+        errorMessage: input.errorMessage?.slice(0, 500) || null,
+      });
+      await this.repo.save(row);
+    } catch (err) {
+      // Log yozilmasa asosiy so‘rov buzilmasin
+      this.logger.warn(`AI log saqlanmadi: ${String(err)}`);
+    }
+  }
+
+  /**
+   * Jonli ma'lumot ishlatilgan javob korxonaning biznes ma'lumotini
+   * (qarzdor ismi, summa, buyurtma tafsiloti) o‘z ichiga oladi. Jurnal
+   * platforma super adminiga ochiq — shuning uchun bunday javob matni
+   * ko‘rsatilmaydi; sifatni baholash uchun qolgan metama'lumot yetarli.
+   */
+  private hasTenantData(sources: string[] | null): boolean {
+    return (sources ?? []).some((s) => s.startsWith('data:'));
+  }
+
+  async listRecent(limit = 50) {
+    const take = Math.min(Math.max(limit, 1), 100);
+    const rows = await this.repo.find({
+      order: { createdAt: 'DESC' },
+      take,
+    });
+    return rows.map((r) => {
+      const hidden = this.hasTenantData(r.sources);
+      return {
+        id: r.id,
+        companyId: r.companyId,
+        userId: r.userId,
+        userRole: r.userRole,
+        pagePath: r.pagePath,
+        locale: r.locale,
+        message: r.message,
+        success: r.success,
+        model: r.model,
+        latencyMs: r.latencyMs,
+        sources: r.sources,
+        answer: hidden ? null : r.answer,
+        answerHidden: hidden,
+        retrievalMode: r.retrievalMode,
+        errorMessage: r.errorMessage,
+        createdAt: r.createdAt.toISOString(),
+      };
+    });
+  }
+
+  async stats() {
+    const total = await this.repo.count();
+    const failed = await this.repo.count({ where: { success: false } });
+
+    const topRaw = await this.repo
+      .createQueryBuilder('l')
+      .select('LOWER(l.message)', 'message')
+      .addSelect('COUNT(*)', 'count')
+      .where('l.success = true')
+      .groupBy('LOWER(l.message)')
+      .orderBy('count', 'DESC')
+      .limit(15)
+      .getRawMany<{ message: string; count: string }>();
+
+    const byPage = await this.repo
+      .createQueryBuilder('l')
+      .select("COALESCE(l.page_path, '—')", 'pagePath')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('l.page_path')
+      .orderBy('count', 'DESC')
+      .limit(15)
+      .getRawMany<{ pagePath: string; count: string }>();
+
+    return {
+      total,
+      failed,
+      successRate:
+        total === 0 ? 100 : Math.round(((total - failed) / total) * 1000) / 10,
+      topMessages: topRaw.map((r) => ({
+        message: r.message,
+        count: Number(r.count),
+      })),
+      byPage: byPage.map((r) => ({
+        pagePath: r.pagePath,
+        count: Number(r.count),
+      })),
+    };
+  }
+}

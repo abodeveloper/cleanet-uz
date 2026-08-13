@@ -11,11 +11,13 @@ import {
   HandCoins,
   Percent,
   Factory,
+  MapPin,
+  PackageCheck,
+  Banknote,
 } from "lucide-react";
 import {
   PageHeader,
-  LoadingState,
-  DateRangeActiveBanner,
+  LoadingState
 } from "@/components/common";
 import {
   DateRangeFilter,
@@ -31,17 +33,29 @@ import {
   RankedList,
   ChartEmpty,
 } from "@/components/charts";
-import { Boxes, Zap, Repeat } from "lucide-react";
+import { Boxes, Zap, Repeat,
+} from "lucide-react";
 import { useOverviewReport } from "@/modules/reports";
-import { formatMoney } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import { CsvExportButton } from "@/components/common/CsvExportButton";
-import {
-  FulfillmentModeFilterSelect,
-  type FulfillmentModeFilter,
-} from "@/components/reports/FulfillmentModeFilterSelect";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+
+const FULFILLMENT_SPLIT = [
+  {
+    key: "workshop" as const,
+    icon: Factory,
+    accent: "border-l-emerald-500",
+    iconClass:
+      "bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400"},
+  {
+    key: "on_site" as const,
+    icon: MapPin,
+    accent: "border-l-indigo-500",
+    iconClass:
+      "bg-indigo-100 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400"},
+] as const;
 
 export function ReportsOverviewPage() {
   const { t } = useTranslation();
@@ -49,14 +63,8 @@ export function ReportsOverviewPage() {
   const [range, setRange] = useState<DateRangeValue>({
     period: "last30",
     dateFrom: "",
-    dateTo: "",
-  });
-  const [fulfillmentMode, setFulfillmentMode] =
-    useState<FulfillmentModeFilter>("");
-  const { data, isLoading } = useOverviewReport({
-    ...range,
-    fulfillmentMode,
-  });
+    dateTo: ""});
+  const { data, isLoading } = useOverviewReport(range);
 
   const k = data?.kpi;
   const revTrend =
@@ -68,8 +76,7 @@ export function ReportsOverviewPage() {
     data?.wipByStatus
       .map((s) => ({
         label: orderStatus[s.status] ?? s.status,
-        value: s.count,
-      }))
+        value: s.count}))
       .sort((a, b) => b.value - a.value) ?? [];
 
   return (
@@ -79,11 +86,7 @@ export function ReportsOverviewPage() {
         description={t("reports.overview.description")}
         icon={LineChart}
         action={
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-stretch">
-            <FulfillmentModeFilterSelect
-              value={fulfillmentMode}
-              onChange={setFulfillmentMode}
-            />
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
             <DateRangeFilter
               value={range}
               onChange={setRange}
@@ -99,21 +102,13 @@ export function ReportsOverviewPage() {
                 data?.trend.map((row) => ({
                   Sana: row.day,
                   Daromad: row.revenue,
-                  Buyurtmalar: row.orders,
-                })) ?? []
+                  Buyurtmalar: row.orders})) ?? []
               }
             />
           </div>
         }
       />
-
-      <DateRangeActiveBanner
-        value={range}
-        onClear={() => setRange({ period: "", dateFrom: "", dateTo: "" })}
-        className="mb-4"
-      />
-
-      {isLoading || !k ? (
+{isLoading || !k ? (
         <LoadingState />
       ) : (
         <div className="space-y-6">
@@ -122,45 +117,119 @@ export function ReportsOverviewPage() {
               <SectionHeading>
                 {t("reports.fulfillmentFilter.splitTitle")}
               </SectionHeading>
+              <p className="text-xs text-muted-foreground">
+                {t("reports.fulfillmentFilter.splitNote")}
+              </p>
               <div className="grid gap-3 sm:grid-cols-2">
-                {(
-                  [
-                    ["workshop", data.byFulfillmentMode.workshop],
-                    ["on_site", data.byFulfillmentMode.on_site],
-                  ] as const
-                ).map(([key, row]) => (
-                  <Card key={key}>
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-base">
-                        {t(`fulfillmentMode.${key}`)}
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="grid grid-cols-3 gap-2 text-sm">
-                      <div>
-                        <p className="text-muted-foreground">
-                          {t("reports.fulfillmentFilter.created")}
-                        </p>
-                        <p className="font-semibold tabular-nums">{row.created}</p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground">
-                          {t("reports.fulfillmentFilter.completed")}
-                        </p>
-                        <p className="font-semibold tabular-nums">
-                          {row.completed}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground">
-                          {t("reports.fulfillmentFilter.revenue")}
-                        </p>
-                        <p className="font-semibold tabular-nums">
-                          {formatMoney(row.completedRevenue)}
-                        </p>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
+                {FULFILLMENT_SPLIT.map(
+                  ({ key, icon: Icon, accent, iconClass }) => {
+                    const row = data.byFulfillmentMode![key];
+                    const created = Number(row.created) || 0;
+                    const completed = Number(row.completed) || 0;
+                    const rate =
+                      created > 0
+                        ? Math.min(100, Math.round((completed / created) * 100))
+                        : 0;
+                    const metrics = [
+                      {
+                        label: t("reports.fulfillmentFilter.created"),
+                        value: String(row.created),
+                        icon: ShoppingBag},
+                      {
+                        label: t("reports.fulfillmentFilter.completed"),
+                        value: String(row.completed),
+                        icon: PackageCheck},
+                      {
+                        label: t("reports.fulfillmentFilter.revenue"),
+                        value: formatMoney(row.completedRevenue),
+                        icon: Banknote,
+                        wide: true},
+                      ...(row.paidRevenue != null
+                        ? [
+                            {
+                              label: t("reports.fulfillmentFilter.paidRevenue"),
+                              value: formatMoney(row.paidRevenue),
+                              icon: Wallet,
+                              wide: true as const},
+                          ]
+                        : []),
+                    ] as const;
+
+                    return (
+                      <Card
+                        key={key}
+                        className={cn("overflow-hidden border-l-[3px]", accent)}
+                      >
+                        <CardContent className="space-y-3 p-3.5 sm:p-4">
+                          <div className="flex items-center gap-2.5">
+                            <div
+                              className={cn(
+                                "flex size-9 shrink-0 items-center justify-center rounded-md",
+                                iconClass,
+                              )}
+                            >
+                              <Icon className="size-4" aria-hidden />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-semibold leading-5">
+                                {t(`fulfillmentMode.${key}`)}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {t("reports.fulfillmentFilter.completionRate", {
+                                  rate})}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div
+                            className="h-1.5 overflow-hidden rounded-full bg-muted/70"
+                            role="progressbar"
+                            aria-valuenow={rate}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                          >
+                            <div
+                              className={cn(
+                                "h-full rounded-full transition-[width]",
+                                key === "on_site"
+                                  ? "bg-indigo-500"
+                                  : "bg-emerald-500",
+                              )}
+                              style={{ width: `${rate}%` }}
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            {metrics.map((m) => (
+                              <div
+                                key={m.label}
+                                className={cn(
+                                  "rounded-lg bg-muted/40 px-2.5 py-2",
+                                  "wide" in m &&
+                                    m.wide &&
+                                    "col-span-2 sm:col-span-1",
+                                )}
+                              >
+                                <div className="flex items-center gap-1 text-muted-foreground">
+                                  <m.icon
+                                    className="size-3 shrink-0"
+                                    aria-hidden
+                                  />
+                                  <p className="truncate text-[11px] font-medium leading-4">
+                                    {m.label}
+                                  </p>
+                                </div>
+                                <p className="mt-1 truncate text-sm font-semibold tabular-nums leading-5">
+                                  {m.value}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    );
+                  },
+                )}
               </div>
             </div>
           ) : null}
@@ -356,8 +425,7 @@ export function ReportsOverviewPage() {
                   <HBarChart
                     items={data.topServices.map((s) => ({
                       label: s.name,
-                      value: Number(s.revenue),
-                    }))}
+                      value: Number(s.revenue)}))}
                     formatValue={(n) => formatMoney(n)}
                     maxRows={data.topServices.length}
                   />
@@ -374,8 +442,7 @@ export function ReportsOverviewPage() {
               <RankedList
                 items={data.topWorkers.map((w) => ({
                   label: w.name,
-                  value: Number(w.earned),
-                }))}
+                  value: Number(w.earned)}))}
                 formatValue={(n) => formatMoney(n)}
                 maxRows={8}
               />

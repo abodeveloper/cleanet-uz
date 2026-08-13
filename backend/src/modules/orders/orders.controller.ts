@@ -48,6 +48,8 @@ import {
   RequestStorageDto,
   ReturnToStorageDto,
   ReturnItemsForRewashDto,
+  RequestOnSiteRewashDto,
+  StartOnSiteRewashWorkDto,
   ConfirmIntakeDto,
   CancelOrderDto,
   ConfirmStorageDto,
@@ -116,7 +118,7 @@ export class OrdersController {
 
   @Get('intake/counts')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.PACKAGER)
-  @ApiOperation({ summary: 'Qabul qilish navbati soni (badge)' })
+  @ApiOperation({ summary: 'Qabul qilish navbati sonlari (badge va tab)' })
   getIntakeCount() {
     return this.ordersService.getIntakeCount();
   }
@@ -460,6 +462,33 @@ export class OrdersController {
     return order;
   }
 
+  @Post(':id/on-site/request-rewash')
+  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary:
+      'Yakunlangan joyida buyurtmani qayta yuvishga ochish (to‘lov olinmaydi)',
+  })
+  requestOnSiteRewash(
+    @Param('id') id: string,
+    @Body() dto: RequestOnSiteRewashDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.requestOnSiteRewash(id, dto, user);
+  }
+
+  @Post(':id/on-site/start-rewash-work')
+  @Roles(UserRole.ON_SITE_WASHER)
+  @ApiOperation({
+    summary: 'Joyida qayta yuvish ishini boshlash (buyumlar allaqachon bor)',
+  })
+  startOnSiteRewashWork(
+    @Param('id') id: string,
+    @Body() dto: StartOnSiteRewashWorkDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.startOnSiteRewashWork(id, user, dto);
+  }
+
   @Post(':id/customer-dropoff')
   @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
   @ApiOperation({
@@ -656,14 +685,14 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/join-wash')
-  @Roles(UserRole.WASHER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Yuvishga qo'shilish uchun so'rov yuborish" })
   joinWash(@Param('itemId') itemId: string, @CurrentUser() user: AuthUser) {
     return this.ordersService.joinWash(itemId, user);
   }
 
   @Patch('items/:itemId/washers/:workerId/approve')
-  @Roles(UserRole.WASHER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary: "Qo'shilish so'rovini tasdiqlash (asosiy yuvuvchi/admin)",
   })
@@ -676,7 +705,7 @@ export class OrdersController {
   }
 
   @Delete('items/:itemId/washers/:workerId')
-  @Roles(UserRole.WASHER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Yuvuvchini olib tashlash / so'rovni rad etish" })
   rejectWasher(
     @Param('itemId') itemId: string,
@@ -687,7 +716,7 @@ export class OrdersController {
   }
 
   @Put('items/:itemId/washers')
-  @Roles(UserRole.WASHER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary: "Faol yuvuvchilar ro'yxatini belgilash (tahrirlash)",
   })
@@ -696,7 +725,13 @@ export class OrdersController {
     @Body() dto: SetWashersDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.setWashers(itemId, dto.washerIds, user, dto.shares);
+    return this.ordersService.setWashers(
+      itemId,
+      dto.washerIds,
+      user,
+      dto.shares,
+      dto.leadWasherId,
+    );
   }
 
   @Patch('items/:itemId/complete-wash')

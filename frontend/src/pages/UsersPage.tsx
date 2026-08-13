@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Pencil, Plus, UserCog, Trash2, Ban, CircleCheck, Wallet } from 'lucide-react';
+import { Pencil, Plus, UserCog, Trash2, Ban, CircleCheck, Wallet,
+} from 'lucide-react';
 import { queryKeys } from '@/api';
 import { useAuthStore } from '@/stores/auth-store';
 import {
@@ -13,10 +14,9 @@ import {
   useToggleUserActive,
   type CreateUserFormData,
   type UpdateUserFormData,
-  type UserItem,
-} from '@/modules/users';
+  type UserItem } from '@/modules/users';
 import { FormDialog, FormInput, FormSelect } from '@/components/forms';
-import { PageHeader, PaginatedListView, ListToolbar, ConfirmDialog, IconActionButton, SortableTableHead, UserAvatar, TableIndexHead, TableIndexCell, DateRangeFilter, DateRangeChips, TelegramLinkCell } from '@/components/common';
+import { PageHeader, PaginatedListView, ListToolbar, ConfirmDialog, IconActionButton, SortableTableHead, UserAvatar, TableIndexHead, TableIndexCell, DateRangeFilter, TelegramLinkCell } from '@/components/common';
 import { CompensationPlanDialog } from '@/components/payroll/CompensationPlanDialog';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
@@ -68,9 +68,7 @@ export function UsersPage() {
       phone: '',
       password: '',
       role: 'operator',
-      monthlySalary: '',
-    },
-  });
+      monthlySalary: ''}});
 
   const editForm = useForm<UpdateUserFormData>({
     resolver: zodResolver(updateUserSchema),
@@ -80,9 +78,7 @@ export function UsersPage() {
       password: '',
       role: 'operator',
       isActive: 'true',
-      monthlySalary: '',
-    },
-  });
+      monthlySalary: ''}});
 
   const statusOptions = [
     { value: 'true', label: t('common.status.active') },
@@ -100,8 +96,7 @@ export function UsersPage() {
       monthlySalary:
         user.monthlySalary && Number(user.monthlySalary) > 0
           ? String(Number(user.monthlySalary))
-          : '',
-    });
+          : ''});
     setEditOpen(true);
   };
 
@@ -127,8 +122,7 @@ export function UsersPage() {
     if (!blockTarget) return;
     await toggleActive.mutateAsync({
       id: blockTarget.id,
-      isActive: !blockTarget.isActive,
-    });
+      isActive: !blockTarget.isActive});
     setBlockTarget(null);
   };
 
@@ -159,21 +153,17 @@ export function UsersPage() {
             label: t('users.filters.role'),
             value: filters.role,
             options: roleFilterOptions,
-            onChange: (value) => setFilter('role', value),
-          },
+            onChange: (value) => setFilter('role', value)},
           {
             key: 'isActive',
             label: t('users.filters.status'),
             value: filters.isActive,
             options: activeFilterOptions,
-            onChange: (value) => setFilter('isActive', value),
-          },
+            onChange: (value) => setFilter('isActive', value)},
         ]}
         onClear={clearAll}
         showClear={hasActiveFilters}
       />
-
-      <DateRangeChips value={dateRangeValue} onChange={setFilters} />
 
       <PaginatedListView<UserItem>
         queryKey={queryKeys.users.all}
@@ -249,10 +239,10 @@ export function UsersPage() {
                   <TableCell className="whitespace-nowrap tabular-nums">
                     {formatPhoneOrDash(u.phone)}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="whitespace-nowrap">
                     <span
                       className={cn(
-                        'inline-flex rounded-full px-2 py-0.5 text-xs font-medium',
+                        'inline-flex w-max shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium',
                         roleToneClass(u.role),
                       )}
                     >
@@ -264,7 +254,7 @@ export function UsersPage() {
                       {u.isActive ? t('common.status.active') : t('common.status.inactive')}
                     </Badge>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="whitespace-nowrap">
                     <TelegramLinkCell
                       linked={Boolean(u.telegramChatId)}
                       username={u.telegramUsername}
@@ -417,8 +407,7 @@ export function UsersPage() {
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         title={t('users.delete.title')}
         description={t('users.delete.description', {
-          name: deleteTarget?.fullName ?? '',
-        })}
+          name: deleteTarget?.fullName ?? ''})}
         onConfirm={handleDelete}
         isLoading={deleteUser.isPending}
       />

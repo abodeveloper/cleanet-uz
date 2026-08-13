@@ -59,8 +59,18 @@ export interface OverviewReport {
   topWorkers: { name: string; earned: string }[];
   wipByStatus: { status: string; count: number }[];
   byFulfillmentMode?: {
-    workshop: { created: number; completed: number; completedRevenue: string };
-    on_site: { created: number; completed: number; completedRevenue: string };
+    workshop: {
+      created: number;
+      completed: number;
+      completedRevenue: string;
+      paidRevenue?: string;
+    };
+    on_site: {
+      created: number;
+      completed: number;
+      completedRevenue: string;
+      paidRevenue?: string;
+    };
   };
   fulfillmentMode?: 'workshop' | 'on_site' | null;
 }
@@ -111,8 +121,18 @@ export interface OrdersReport {
   wipOpen: number;
   wipByStatus: { status: string; count: number }[];
   byFulfillmentMode?: {
-    workshop: { created: number; completed: number; completedRevenue: string };
-    on_site: { created: number; completed: number; completedRevenue: string };
+    workshop: {
+      created: number;
+      completed: number;
+      completedRevenue: string;
+      paidRevenue?: string;
+    };
+    on_site: {
+      created: number;
+      completed: number;
+      completedRevenue: string;
+      paidRevenue?: string;
+    };
   };
   fulfillmentMode?: 'workshop' | 'on_site' | null;
 }
@@ -168,6 +188,15 @@ export interface WorkforceRoleSummaries {
     measureKg: string;
     avgRewashRate: string;
   };
+  on_site_washer: {
+    workerCount: number;
+    totalPay: string;
+    workShare: string;
+    itemsParticipated: number;
+    measureSqm: string;
+    measureKg: string;
+    avgRewashRate: string;
+  };
   packager: {
     workerCount: number;
     totalPay: string;
@@ -208,6 +237,8 @@ export interface WorkforceReport {
   to: string;
   totalPay: string;
   workerCount: number;
+  /** Rejim filtri yoqilganda haq ko‘rsatilmaydi (kompaniya darajasi). */
+  payCompanyWide?: boolean;
   rows: WorkforceRow[];
   roleSummaries: WorkforceRoleSummaries;
 }
@@ -601,9 +632,13 @@ export interface PnlReport {
   incomeByMethod: { cash: string; click: string; terminal: string };
   incomeByType: { type: string; total: string }[];
   revenueByService: { name: string; revenue: string }[];
+  /** To‘lov daromadi — Sex / Joyida taqqoslash (foyda emas). */
+  revenueByFulfillmentMode?: { workshop: string; on_site: string };
   discounts: string;
   debt: string;
   cancelLoss: string;
+  /** Tanlangan davrda kechilgan summa (yo‘qotilgan daromad). */
+  totalWaived: string;
   completed: {
     count: number;
     amount: string;
@@ -619,6 +654,7 @@ export interface PnlReport {
       washer: { amount: string; percent: string };
       packager: { amount: string; percent: string };
       operator: { amount: string; percent: string };
+      on_site_washer?: { amount: string; percent: string };
     };
     labor: string;
     laborPercent: string;

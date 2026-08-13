@@ -22,6 +22,7 @@ import {
   OrderLifecycleStatus,
   PaymentMethod,
   UserRole,
+  WaiverType,
 } from '../../common/enums';
 import { AuthUser } from '../../common/interfaces/auth.interface';
 
@@ -199,6 +200,7 @@ beforeAll(async () => {
     { freezeOrderDeliveryPercent: async () => undefined } as any,
     ledgerService,
     auditService,
+    { record: async () => undefined } as any,
   );
 }, 60000);
 
@@ -293,7 +295,12 @@ describe('PaymentsService.repayDebt', () => {
 
     const res = await service.repayDebt(
       customer.id,
-      { amount: 60, waiveAmount: 40, paymentMethod: PaymentMethod.CASH },
+      {
+        amount: 60,
+        waiveAmount: 40,
+        waiveType: WaiverType.GOODWILL,
+        paymentMethod: PaymentMethod.CASH,
+      },
       cashier,
     );
 
@@ -319,10 +326,47 @@ describe('PaymentsService.repayDebt', () => {
     await expect(
       service.repayDebt(
         customer.id,
-        { amount: 0, waiveAmount: 500, paymentMethod: PaymentMethod.CASH },
+        { amount: 0, waiveAmount: 500, waiveType: WaiverType.UNCOLLECTIBLE, paymentMethod: PaymentMethod.CASH },
         cashier,
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('buyurtma bo‘yicha jami kechish limetini hisoblaydi', async () => {
+    const { customer, orders } = await seed({
+      customerDebt: 140,
+      waiverMaxAmount: 100,
+      waiverCommentThreshold: 100,
+      orders: [{ total: 200, waived: 60 }],
+    });
+
+    // Qolgan ruxsat 40 — 50 ni rad etadi
+    await expect(
+      service.repayDebt(
+        customer.id,
+        { amount: 0, waiveAmount: 50, waiveType: WaiverType.UNCOLLECTIBLE, paymentMethod: PaymentMethod.CASH },
+        cashier,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    // 40 ruxsat etiladi
+    const res = await service.repayDebt(
+      customer.id,
+      {
+        amount: 0,
+        waiveAmount: 40,
+        waiveType: WaiverType.GOODWILL,
+        paymentMethod: PaymentMethod.CASH,
+      },
+      cashier,
+    );
+    expect(res.waived).toBe('40.00');
+    expect(res.debtBalance).toBe('100.00');
+
+    const o1 = await ds
+      .getRepository(Order)
+      .findOneByOrFail({ id: orders[0].id });
+    expect(o1.waivedAmount).toBe('100.00');
   });
 
   it("kassir yoki admin bo'lmagan rolni rad etadi", async () => {

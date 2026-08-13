@@ -94,6 +94,13 @@ export class FollowUpsService {
       );
     }
 
+    // Sifat navbati — bog‘langan buyurtma fulfillmentMode.
+    if (query.fulfillmentMode && kind === FollowUpKind.QUALITY) {
+      qb.andWhere('order.fulfillmentMode = :fulfillmentMode', {
+        fulfillmentMode: query.fulfillmentMode,
+      });
+    }
+
     qb.orderBy('followUp.scheduledAt', 'ASC');
 
     const { page, limit, skip } = resolvePagination(query);
@@ -651,7 +658,11 @@ export class FollowUpsService {
         ? { id: item.operator.id, fullName: item.operator.fullName }
         : null,
       order: item.order
-        ? { id: item.order.id, orderNumber: item.order.orderNumber }
+        ? {
+            id: item.order.id,
+            orderNumber: item.order.orderNumber,
+            fulfillmentMode: item.order.fulfillmentMode ?? 'workshop',
+          }
         : null,
       createdAt: item.createdAt,
     };
@@ -690,6 +701,7 @@ export class FollowUpsService {
             id: item.order.id,
             orderNumber: item.order.orderNumber,
             deliveredAt: item.order.deliveredAt,
+            fulfillmentMode: item.order.fulfillmentMode ?? 'workshop',
           }
         : null,
       createdAt: item.createdAt,

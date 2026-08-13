@@ -1,5 +1,5 @@
 import { queryKeys } from '@/api';
-import { DateRangeChips, DateRangeFilter, ListToolbar, PaginatedListView } from '@/components/common';
+import { DateRangeFilter, ListToolbar, PaginatedListView } from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
 import { useTranslation } from '@/i18n';
 import type { OnSiteTask } from '@/modules/orders';
@@ -45,9 +45,6 @@ export function OnSiteTasksList({
         onClear={filters.clearAll}
         showClear={filters.hasActiveFilters}
       />
-      {isHistory && (
-        <DateRangeChips value={dateRangeValue} onChange={filters.setFilters} />
-      )}
       <PaginatedListView<OnSiteTask>
         bare
         queryKey={queryKeys.orders.myTasks(params)}

@@ -23,6 +23,17 @@ export function useCustomerLocationHistory(id: string | undefined) {
   });
 }
 
+export function useCustomerDebtDueHistory(
+  id: string | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.customers.debtDueHistory(id ?? ''),
+    queryFn: () => customersApi.getDebtDueHistory(id!),
+    enabled: Boolean(id) && enabled,
+  });
+}
+
 export function useCreateCustomer() {
   const queryClient = useQueryClient();
 
@@ -99,6 +110,9 @@ export function useUpdateDebtDue(id: string) {
       queryClient.setQueryData(queryKeys.customers.detail(id), customer);
       queryClient.invalidateQueries({ queryKey: ['customers', 'debtors'] });
       queryClient.invalidateQueries({ queryKey: queryKeys.customers.all });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.customers.debtDueHistory(id),
+      });
       appToast.success('toast.customers.dueDateUpdated');
     },
     onError: appToast.fromError,

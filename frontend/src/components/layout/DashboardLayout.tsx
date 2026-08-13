@@ -32,6 +32,7 @@ import {
 import { HeaderPreferences } from '@/components/preferences';
 import { HeaderUserMenu } from '@/components/layout/HeaderUserMenu';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
+import { AiAssistantWidget } from '@/components/ai/AiAssistantWidget';
 import { useNotificationStream } from '@/modules/notifications';
 import { SidebarBrand } from '@/components/common/SidebarBrand';
 import { PlatformBrand } from '@/components/common/PlatformBrand';
@@ -448,6 +449,8 @@ export function DashboardLayout() {
         <main className="px-4 py-5 pb-28 sm:px-6 sm:py-6 lg:pb-8">
           <Outlet />
         </main>
+
+        <AiAssistantWidget />
 
         <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-border/50 bg-card/95 px-4 py-2 backdrop-blur-md lg:hidden">
           <div className="mx-auto flex max-w-md items-center justify-around">

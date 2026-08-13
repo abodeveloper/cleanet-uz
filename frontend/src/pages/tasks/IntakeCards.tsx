@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Inbox, RefreshCw, Truck, PackageCheck, User } from 'lucide-react';
 import { type IntakeOrder, useConfirmIntake } from '@/modules/orders';
+import { ConfirmDialog } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -23,7 +24,7 @@ import {
 } from '@/components/orders/RewashCategoryFields';
 import type { RewashCategory } from '@/modules/orders/rewash-categories';
 import { formatRewashDisplay } from '@/modules/orders/format-rewash';
-import { IntakeIntentBadge } from '@/components/orders/IntakeIntentBadge';
+import { IntakeIntentBadge, resolveIntakeIntent } from '@/components/orders/IntakeIntentBadge';
 import { PriorityBadge } from './TaskCards';
 import { formatPhoneOrDash } from '@/lib/phone';
 import { toDatetimeLocalValue } from '@/lib/format-date';
@@ -39,7 +40,10 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   const confirmIntake = useConfirmIntake();
 
   const reason = order.intakeReason;
+  const intakeIntent = resolveIntakeIntent(reason, order.intakeDisposition);
+  const [simpleConfirmOpen, setSimpleConfirmOpen] = useState(false);
   const [dispositionOpen, setDispositionOpen] = useState(false);
+  const [dispositionConfirmOpen, setDispositionConfirmOpen] = useState(false);
   const [disposition, setDisposition] = useState<Disposition>('storage');
   const [note, setNote] = useState('');
   const [category, setCategory] = useState<RewashCategory | ''>('');
@@ -47,8 +51,8 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   const [expectedAt, setExpectedAt] = useState('');
 
   const handleAccept = async () => {
-    // pickup/rework — to'g'ridan-to'g'ri qabul.
     await confirmIntake.mutateAsync({ orderId: order.id });
+    setSimpleConfirmOpen(false);
   };
 
   const handleAcceptNotAccepted = async () => {
@@ -65,8 +69,26 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
       expectedRetrievalAt:
         disposition === 'storage' ? expectedAt || undefined : undefined,
     });
+    setDispositionConfirmOpen(false);
     setDispositionOpen(false);
   };
+
+  const orderLabel = `#${order.orderNumber}`;
+  const customerLabel = order.customer?.fullName ?? '—';
+  const simpleConfirmTitle =
+    reason === 'rework'
+      ? t('tasks.confirm.intakeReworkTitle')
+      : t('tasks.confirm.intakePickupTitle');
+  const simpleConfirmDesc =
+    reason === 'rework'
+      ? t('tasks.confirm.intakeReworkDesc', {
+          order: orderLabel,
+          customer: customerLabel,
+        })
+      : t('tasks.confirm.intakePickupDesc', {
+          order: orderLabel,
+          customer: customerLabel,
+        });
 
   return (
     <Card
@@ -159,13 +181,11 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
         ) : (
           <Button
             size="sm"
-            onClick={() => void handleAccept()}
+            onClick={() => setSimpleConfirmOpen(true)}
             disabled={confirmIntake.isPending}
           >
             <PackageCheck className="mr-1 size-4" />
-            {confirmIntake.isPending
-              ? t('common.actions.saving')
-              : t('tasks.intake.acceptAction')}
+            {t('tasks.intake.acceptAction')}
           </Button>
         )}
         <Button size="sm" variant="outline" asChild>
@@ -260,20 +280,53 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
               {t('common.actions.cancel')}
             </Button>
             <Button
-              onClick={() => void handleAcceptNotAccepted()}
+              onClick={() => {
+                if (
+                  disposition === 'rewash' &&
+                  !canSubmitRewash(category, note)
+                ) {
+                  return;
+                }
+                setDispositionConfirmOpen(true);
+              }}
               disabled={
-                confirmIntake.isPending ||
-                (disposition === 'rewash' &&
-                  !canSubmitRewash(category, note))
+                disposition === 'rewash' && !canSubmitRewash(category, note)
               }
             >
-              {confirmIntake.isPending
-                ? t('common.actions.saving')
-                : t('tasks.intake.acceptAction')}
+              {t('tasks.intake.acceptAction')}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={simpleConfirmOpen}
+        onOpenChange={setSimpleConfirmOpen}
+        title={simpleConfirmTitle}
+        description={simpleConfirmDesc}
+        onConfirm={() => void handleAccept()}
+        isLoading={confirmIntake.isPending}
+        confirmLabel={t('tasks.intake.acceptAction')}
+        confirmVariant="default"
+      />
+
+      <ConfirmDialog
+        open={dispositionConfirmOpen}
+        onOpenChange={setDispositionConfirmOpen}
+        title={t('tasks.confirm.intakeNotAcceptedTitle')}
+        description={t('tasks.confirm.intakeNotAcceptedDesc', {
+          order: orderLabel,
+          customer: customerLabel,
+          disposition: t(`tasks.intake.disposition.${disposition}.label`),
+          intent: intakeIntent
+            ? t(`tasks.intake.intent.${intakeIntent}`)
+            : t('tasks.intake.intent.unknown'),
+        })}
+        onConfirm={() => void handleAcceptNotAccepted()}
+        isLoading={confirmIntake.isPending}
+        confirmLabel={t('tasks.intake.acceptAction')}
+        confirmVariant="default"
+      />
     </Card>
   );
 }

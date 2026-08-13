@@ -16,15 +16,12 @@ import {
   PaginatedListView,
   ListToolbar,
   ConfirmDialog,
-  DateRangeFilter,
-  DateRangeChips,
-  TimeCountdownBadge,
+  DateRangeFilter, TimeCountdownBadge,
   FilterCountChips,
   segmentTabsShell,
   segmentTabsList,
   segmentTabsTrigger,
-  segmentTabsCountBadge,
-} from '@/components/common';
+  segmentTabsCountBadge } from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
 import { CustomerSegmentBadge } from '@/components/customers/CustomerSegmentBadge';
 import { Button } from '@/components/ui/button';
@@ -115,8 +112,7 @@ function FollowUpCard({ item }: { item: FollowUpQueueItem }) {
             </p>
             <p className="mt-2 text-sm font-medium">
               {t('followUps.scheduledAt', {
-                date: formatDateTime(item.scheduledAt),
-              })}
+                date: formatDateTime(item.scheduledAt)})}
             </p>
             {item.notes ? (
               <p className="mt-2 text-sm text-muted-foreground">{item.notes}</p>
@@ -314,32 +310,32 @@ export function FollowUpsPage() {
     operatorId: '',
     period: '',
     dateFrom: '',
-    dateTo: '',
-  });
+    dateTo: ''});
   const queueFilters = useListFilters({ filter: '' }, 300, undefined, {
-    searchParam: 'qsearch',
-  });
-  const qualityFilters = useListFilters({ filter: '' }, 300, undefined, {
-    searchParam: 'qcsearch',
-  });
+    searchParam: 'qsearch'});
+  const qualityFilters = useListFilters(
+    { filter: '', fulfillmentMode: '' },
+    300,
+    undefined,
+    {
+      searchParam: 'qcsearch'},
+  );
 
   const allDateRange = {
     period: allFilters.filters.period,
     dateFrom: allFilters.filters.dateFrom,
-    dateTo: allFilters.filters.dateTo,
-  };
+    dateTo: allFilters.filters.dateTo};
   const { data: operators } = useOperatorOptions();
 
   const queueParams = {
     ...queueFilters.params,
-    filter: queueFilters.filters.filter || undefined,
-  };
+    filter: queueFilters.filters.filter || undefined};
 
   const qualityParams = {
     ...qualityFilters.params,
     kind: 'quality',
     filter: qualityFilters.filters.filter || undefined,
-  };
+    fulfillmentMode: qualityFilters.filters.fulfillmentMode || undefined};
   const qualityCounts = qualityStats?.queue;
 
   return (
@@ -397,21 +393,17 @@ export function FollowUpsPage() {
                 label: t('customers.calls.filters.type'),
                 value: allFilters.filters.type,
                 options: customerCallLogTypeOptions,
-                onChange: (value) => allFilters.setFilter('type', value),
-              },
+                onChange: (value) => allFilters.setFilter('type', value)},
               {
                 key: 'operatorId',
                 label: t('customers.calls.filters.operator'),
                 value: allFilters.filters.operatorId,
                 options: (operators ?? []).map((op) => ({ value: op.id, label: op.fullName })),
-                onChange: (value) => allFilters.setFilter('operatorId', value),
-              },
+                onChange: (value) => allFilters.setFilter('operatorId', value)},
             ]}
             onClear={allFilters.clearAll}
             showClear={allFilters.hasActiveFilters}
           />
-
-          <DateRangeChips value={allDateRange} onChange={allFilters.setFilters} />
 
           <PaginatedListView<CompanyCallLog>
             queryKey={[...queryKeys.followUps.logs(allFilters.params)]}
@@ -455,8 +447,7 @@ export function FollowUpsPage() {
                 ? filterKey === 'all'
                   ? counts.total
                   : counts[filterKey]
-                : undefined,
-            }))}
+                : undefined}))}
           />
 
           <PaginatedListView<FollowUpQueueItem>
@@ -520,6 +511,18 @@ export function FollowUpsPage() {
             search={qualityFilters.search}
             onSearchChange={qualityFilters.setSearch}
             searchPlaceholder={t('followUps.searchPlaceholder')}
+            filters={[
+              {
+                key: 'fulfillmentMode',
+                label: t('orders.filters.fulfillmentMode'),
+                value: qualityFilters.filters.fulfillmentMode,
+                options: [
+                  { value: 'workshop', label: t('fulfillmentMode.workshop') },
+                  { value: 'on_site', label: t('fulfillmentMode.on_site') },
+                ],
+                onChange: (value) =>
+                  qualityFilters.setFilter('fulfillmentMode', value)},
+            ]}
             onClear={qualityFilters.clearAll}
             showClear={qualityFilters.hasActiveFilters}
           />
@@ -534,8 +537,7 @@ export function FollowUpsPage() {
                 ? filterKey === 'all'
                   ? qualityCounts.total
                   : qualityCounts[filterKey]
-                : undefined,
-            }))}
+                : undefined}))}
           />
 
           <PaginatedListView<FollowUpQueueItem>

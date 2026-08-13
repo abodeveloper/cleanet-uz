@@ -1,4 +1,10 @@
+export {
+  ChannelScopeTabs,
+  channelScopeToFulfillmentMode,
+  type ChannelScope,
+} from './ChannelScopeTabs';
 export { WorkerScorecard } from './WorkerScorecard';
+export { WorkerDetailStats } from './WorkerDetailStats';
 export { WorkerProductivityCharts } from './WorkerProductivityCharts';
 export { OperatorProductivityCharts } from './OperatorProductivityCharts';
 export { OperatorDayOrdersDialog } from './OperatorDayOrdersDialog';

@@ -80,9 +80,8 @@ export function DateRangeFilter({
 
   const isActive = Boolean(value.period);
   const isSolid = variant === 'solid';
-  // solid: mobilda bir qator (davr · sanalar), desktoda 2 qator — Excel yonida tor joy.
   const showRangeHint =
-    isSolid && isActive && value.period !== 'custom' && !!rangeText;
+    isActive && value.period !== 'custom' && !!rangeText;
 
   return (
     <div className="w-full min-w-0 sm:w-auto">
@@ -92,31 +91,32 @@ export function DateRangeFilter({
           type="button"
           variant={isSolid ? 'outline' : 'ghost'}
           className={cn(
-            'w-full justify-start gap-2 font-normal transition-colors',
+            'h-10 w-full justify-start gap-2 font-normal transition-colors',
             'focus-visible:ring-2 focus-visible:ring-ring/40',
             isSolid
-              ? cn(
-                  'h-auto min-h-11 px-3 py-2.5',
-                  'sm:min-h-10 sm:min-w-[9.5rem] sm:max-w-[15rem] sm:px-2.5 sm:py-1.5',
-                )
+              ? 'px-2.5 sm:w-auto'
               : cn(
-                  'h-11 rounded-md bg-muted/80 px-4 text-sm hover:bg-muted focus:bg-card dark:bg-muted',
-                  'sm:min-w-[10rem] sm:max-w-[14rem]',
+                  'rounded-md bg-muted/80 px-3 text-sm hover:bg-muted focus:bg-card dark:bg-muted',
+                  'sm:w-auto',
                 ),
             !isActive && 'text-muted-foreground',
           )}
-          title={rangeText ?? fieldLabel}
+          title={
+            showRangeHint
+              ? `${label}: ${rangeText}`
+              : (rangeText ?? fieldLabel ?? label)
+          }
         >
           {isSolid ? (
             <span
               className={cn(
-                'flex size-7 shrink-0 items-center justify-center rounded-md sm:size-6',
+                'flex size-6 shrink-0 items-center justify-center rounded-md',
                 isActive
                   ? 'bg-primary/10 text-primary'
                   : 'bg-muted text-muted-foreground',
               )}
             >
-              <CalendarDays className="size-4 sm:size-3.5" strokeWidth={2} />
+              <CalendarDays className="size-3.5" strokeWidth={2} />
             </span>
           ) : (
             <CalendarDays
@@ -124,26 +124,39 @@ export function DateRangeFilter({
               strokeWidth={2}
             />
           )}
-          {isSolid ? (
-            <span className="flex min-w-0 flex-1 items-baseline gap-1.5 text-left sm:flex-col sm:items-start sm:gap-0">
-              <span className="truncate text-sm font-medium leading-5 sm:text-xs sm:leading-4">
+          {showRangeHint ? (
+            <span className="flex min-w-0 flex-1 items-center gap-2">
+              <span
+                className={cn(
+                  'min-w-0 truncate rounded-md px-1.5 py-0.5 text-xs font-medium',
+                  isSolid
+                    ? 'bg-muted/80 text-foreground'
+                    : 'bg-background/60 text-foreground',
+                )}
+              >
                 {label}
               </span>
-              {showRangeHint ? (
-                <span className="truncate text-xs tabular-nums leading-5 text-muted-foreground sm:mt-px sm:text-[10px] sm:leading-3">
-                  <span className="text-muted-foreground/50 sm:hidden">·</span>{' '}
-                  {rangeText}
-                </span>
-              ) : null}
+              <span
+                className="h-3.5 w-px shrink-0 bg-border"
+                aria-hidden
+              />
+              <span className="shrink-0 tabular-nums text-sm font-medium tracking-tight text-foreground">
+                {rangeText}
+              </span>
             </span>
           ) : (
-            <span className="min-w-0 flex-1 truncate text-left text-sm">
+            <span
+              className={cn(
+                'min-w-0 flex-1 truncate text-left text-sm',
+                isSolid && 'font-medium',
+              )}
+            >
               {label}
             </span>
           )}
           <ChevronDown
             className={cn(
-              'size-4 shrink-0 text-muted-foreground/80 transition-transform duration-200 sm:size-3.5',
+              'size-3.5 shrink-0 text-muted-foreground/80 transition-transform duration-200',
               open && 'rotate-180',
             )}
           />

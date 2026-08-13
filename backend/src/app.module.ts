@@ -29,6 +29,7 @@ import { LedgerModule } from './modules/ledger/ledger.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { TelegramBotModule } from './modules/telegram-bot/telegram-bot.module';
 import { PlatformSettingsModule } from './modules/platform-settings/platform-settings.module';
+import { AiAssistantModule } from './modules/ai-assistant/ai-assistant.module';
 import { CommonModule } from './common/common.module';
 import { SecurityAuditModule } from './common/services/security-audit.module';
 
@@ -58,6 +59,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     NotificationsModule,
     PlatformSettingsModule,
     TelegramBotModule,
+    AiAssistantModule,
   ],
   controllers: [AppController],
   providers: [

@@ -166,14 +166,18 @@ export function useRepayDebt(customerId: string) {
   return useMutation({
     mutationFn: (data: {
       amount: number;
-      paymentMethod: string;
+      paymentMethod?: string;
       waiveAmount?: number;
+      waiveType?: string;
       waiveReason?: string;
     }) => paymentsApi.repayDebt(customerId, data),
     onSuccess: () => {
       invalidatePaymentQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ['payments', 'debt', customerId] });
       queryClient.invalidateQueries({ queryKey: ['customers'] });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.customers.debtDueHistory(customerId),
+      });
       appToast.success('toast.payments.debtRepaid');
     },
     onError: appToast.fromError,

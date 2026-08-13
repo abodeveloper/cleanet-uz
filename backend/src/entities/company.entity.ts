@@ -51,8 +51,8 @@ export class Company {
   logoUrl: string | null;
 
   /**
-   * Bir marta "kechib yuborish" (write-off) mumkin bo'lgan qat'iy maksimal summa.
-   * 0 = kechish umuman o'chirilgan.
+   * Bir marta emas — **bitta buyurtma** uchun jami "kechib yuborish" (write-off)
+   * maksimali (`waived_amount` yig‘indisi). 0 = kechish umuman o'chirilgan.
    */
   @Column({
     name: 'waiver_max_amount',

@@ -35,6 +35,7 @@ import {
 } from '@/modules/follow-ups';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { FulfillmentModeBadge } from '@/components/orders/FulfillmentModeBadge';
 
 // Kartochka chap chekkasidagi yupqa rangli aksent — statusni bildiradi.
 function accentClass(urgency: FollowUpQueueItem['urgency'], locked: boolean) {
@@ -113,6 +114,7 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
                     number: item.order.orderNumber,
                   })}
                 </Link>
+                <FulfillmentModeBadge mode={item.order.fulfillmentMode} short />
                 {item.order.deliveredAt ? (
                   <span className="text-muted-foreground">
                     {t('followUps.quality.deliveredAt', {

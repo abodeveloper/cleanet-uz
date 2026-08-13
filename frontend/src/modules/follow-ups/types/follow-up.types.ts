@@ -35,7 +35,12 @@ export type FollowUpQueueItem = {
     segment: CustomerSegment;
   } | null;
   operator: { id: string; fullName: string } | null;
-  order: { id: string; orderNumber: number; deliveredAt: string | null } | null;
+  order: {
+    id: string;
+    orderNumber: number;
+    deliveredAt: string | null;
+    fulfillmentMode?: 'workshop' | 'on_site';
+  } | null;
   createdAt: string;
 };
 
@@ -76,7 +81,11 @@ export type FollowUpHistoryItem = {
     segment: CustomerSegment;
   } | null;
   operator: { id: string; fullName: string } | null;
-  order: { id: string; orderNumber: number } | null;
+  order: {
+    id: string;
+    orderNumber: number;
+    fulfillmentMode?: 'workshop' | 'on_site';
+  } | null;
   createdAt: string;
 };
 

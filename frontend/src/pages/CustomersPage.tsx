@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Plus, Users, Eye, Trash2 } from 'lucide-react';
+import { Plus, Users, Eye, Trash2,
+} from 'lucide-react';
 import { queryKeys } from '@/api';
 import {
   createCustomerSchema,
@@ -12,12 +13,11 @@ import {
   CUSTOMER_SEGMENTS,
   CUSTOMER_SOURCES,
   type CreateCustomerFormData,
-  type Customer,
-} from '@/modules/customers';
+  type Customer } from '@/modules/customers';
 import { FormDialog } from '@/components/forms';
 import { CustomerFormFields } from '@/components/customers/CustomerFormFields';
 import { CustomerSegmentBadge } from '@/components/customers/CustomerSegmentBadge';
-import { PageHeader, PaginatedListView, ListToolbar, ConfirmDialog, IconActionButton, SortableTableHead, TableIndexHead, TableIndexCell, DateRangeFilter, DateRangeChips, TelegramLinkCell } from '@/components/common';
+import { PageHeader, PaginatedListView, ListToolbar, ConfirmDialog, IconActionButton, SortableTableHead, TableIndexHead, TableIndexCell, DateRangeFilter, TelegramLinkCell } from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
 import {
@@ -56,8 +56,7 @@ export function CustomersPage() {
   const deleteCustomer = useDeleteCustomer();
   const form = useForm<CreateCustomerFormData>({
     resolver: zodResolver(createCustomerSchema),
-    defaultValues: DEFAULT_CUSTOMER_FORM_VALUES,
-  });
+    defaultValues: DEFAULT_CUSTOMER_FORM_VALUES});
 
   const openCreate = () => {
     form.reset(DEFAULT_CUSTOMER_FORM_VALUES);
@@ -103,34 +102,27 @@ export function CustomersPage() {
             label: t('customers.filters.debt'),
             value: filters.hasDebt,
             options: [{ value: 'true', label: t('customers.filters.withDebt') }],
-            onChange: (value) => setFilter('hasDebt', value),
-          },
+            onChange: (value) => setFilter('hasDebt', value)},
           {
             key: 'segment',
             label: t('customers.filters.segment'),
             value: filters.segment,
             options: CUSTOMER_SEGMENTS.map((value) => ({
               value,
-              label: t(`customerSegment.${value}`),
-            })),
-            onChange: (value) => setFilter('segment', value),
-          },
+              label: t(`customerSegment.${value}`)})),
+            onChange: (value) => setFilter('segment', value)},
           {
             key: 'source',
             label: t('customers.filters.source'),
             value: filters.source,
             options: CUSTOMER_SOURCES.map((value) => ({
               value,
-              label: t(`customerSource.${value}`),
-            })),
-            onChange: (value) => setFilter('source', value),
-          },
+              label: t(`customerSource.${value}`)})),
+            onChange: (value) => setFilter('source', value)},
         ]}
         onClear={clearAll}
         showClear={hasActiveFilters}
       />
-
-      <DateRangeChips value={dateRangeValue} onChange={setFilters} />
 
       <PaginatedListView<Customer>
         queryKey={queryKeys.customers.all}
@@ -219,7 +211,7 @@ export function CustomersPage() {
                   <TableCell className="max-w-[180px] truncate text-sm text-muted-foreground">
                     {formatCustomerSource(c, t)}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="whitespace-nowrap">
                     <TelegramLinkCell
                       linked={Boolean(c.telegramChatId)}
                       username={c.telegramUsername}
@@ -291,8 +283,7 @@ export function CustomersPage() {
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         title={t('customers.delete.title')}
         description={t('customers.delete.description', {
-          name: deleteTarget?.fullName ?? '',
-        })}
+          name: deleteTarget?.fullName ?? ''})}
         onConfirm={handleDelete}
         isLoading={deleteCustomer.isPending}
       />

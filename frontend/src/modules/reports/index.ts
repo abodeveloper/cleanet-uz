@@ -2,6 +2,7 @@ export type {
   DashboardStats,
   FinanceSummary,
   WaiverRecord,
+  WaiverCharts,
   IncomeRecord,
   IncomeRecorder,
   CashCloseReport,
@@ -12,6 +13,7 @@ export type {
 export {
   useDashboardStats,
   useFinanceSummary,
+  useWaiverCharts,
   useIncomeRecorders,
   useCashClose,
   useSaveCashClose,

@@ -112,7 +112,7 @@ function PeriodGroupBlock({
             </span>
           </div>
           {modeLabel ? (
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+            <p className="mt-0.5 text-xs leading-snug break-words text-muted-foreground">
               {modeLabel}
               {group.ruleFixedAmount != null && Number(group.ruleFixedAmount) > 0
                 ? ` · ${formatMoney(group.ruleFixedAmount)}`
@@ -147,7 +147,7 @@ function PenaltyLinesTable({ lines }: { lines: PayrollPenaltyLine[] }) {
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead className="h-9 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {t('payroll.penalties.date')}
+              {t('payroll.penalties.dateReturned')}
             </TableHead>
             <TableHead className="h-9 text-xs font-medium uppercase tracking-wide text-muted-foreground">
               {t('payroll.penalties.order')}
@@ -182,13 +182,13 @@ function PenaltyLinesTable({ lines }: { lines: PayrollPenaltyLine[] }) {
                   `#${line.orderNumber || '—'}`
                 )}
               </TableCell>
-              <TableCell className="max-w-40 truncate py-2 text-sm font-medium">
+              <TableCell className="min-w-[8rem] py-2 text-sm font-medium leading-snug break-words">
                 {line.serviceName}
               </TableCell>
-              <TableCell className="max-w-52 py-2">
+              <TableCell className="min-w-[8rem] py-2">
                 <PenaltyReasonCell line={line} showLocked={false} />
               </TableCell>
-              <TableCell className="max-w-44 py-2">
+              <TableCell className="min-w-[11rem] py-2">
                 <RewashReturnSourceCell
                   returnSource={line.returnSource}
                   returnedByRole={line.returnedByRole}
@@ -226,7 +226,7 @@ function PenaltyLinesList({ lines }: { lines: PayrollPenaltyLine[] }) {
               ) : (
                 <span className="font-medium">#{line.orderNumber || '—'}</span>
               )}
-              <p className="mt-0.5 truncate">{line.serviceName}</p>
+              <p className="mt-0.5 break-words leading-snug">{line.serviceName}</p>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {formatDateTime(line.returnedAt)}
               </p>

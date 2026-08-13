@@ -26,6 +26,8 @@ import {
 } from '@/modules/reports';
 import { cn, formatMoney } from '@/lib/utils';
 import { useTranslation, useFormatDate } from '@/i18n';
+import { TableEmpty } from '@/components/charts';
+import { ShoppingBag } from 'lucide-react';
 
 interface OperatorDayOrdersDialogProps {
   open: boolean;
@@ -41,11 +43,13 @@ function OrdersTable({
   linkOrders,
   onNavigate,
   showEarned,
+  dateLabelKey,
 }: {
   orders: OperatorDayOrder[];
   linkOrders: boolean;
   onNavigate: () => void;
   showEarned: boolean;
+  dateLabelKey: string;
 }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
@@ -55,7 +59,7 @@ function OrdersTable({
       <TableHeader>
         <TableRow>
           <TableHead>{t('reports.workforce.order')}</TableHead>
-          <TableHead>{t('reports.workforce.date')}</TableHead>
+          <TableHead>{t(dateLabelKey)}</TableHead>
           <TableHead>{t('common.fields.customer')}</TableHead>
           <TableHead>{t('common.fields.status')}</TableHead>
           <TableHead className="text-right">
@@ -179,9 +183,7 @@ export function OperatorDayOrdersDialog({
               {t('common.error.generic')}
             </p>
           ) : !hasDelivered && !hasOpened ? (
-            <p className="px-6 py-10 text-center text-sm text-muted-foreground">
-              {t('reports.empty')}
-            </p>
+            <TableEmpty label={t('reports.empty')} icon={ShoppingBag} />
           ) : (
             <>
               {hasDelivered ? (
@@ -199,6 +201,7 @@ export function OperatorDayOrdersDialog({
                     linkOrders={linkOrders}
                     onNavigate={() => onOpenChange(false)}
                     showEarned
+                    dateLabelKey="reports.workforce.dateCompleted"
                   />
                 </section>
               ) : null}
@@ -218,6 +221,7 @@ export function OperatorDayOrdersDialog({
                     linkOrders={linkOrders}
                     onNavigate={() => onOpenChange(false)}
                     showEarned={false}
+                    dateLabelKey="reports.workforce.dateCreated"
                   />
                 </section>
               ) : null}

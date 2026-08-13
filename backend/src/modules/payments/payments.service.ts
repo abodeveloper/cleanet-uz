@@ -19,6 +19,9 @@ import {
   FinancialAuditAction,
   FinancialAuditEntityType,
   OrderFulfillmentMode,
+  DomainAuditAction,
+  DomainAuditEntityType,
+  WaiverType,
 } from '../../common/enums';
 import { TenantService } from '../../common/services/tenant.service';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
@@ -41,6 +44,7 @@ import {
 import { PayrollService } from '../payroll/payroll.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { FinancialAuditService } from '../../common/services/financial-audit.service';
+import { DomainAuditService } from '../../common/services/domain-audit.service';
 
 @Injectable()
 export class PaymentsService {
@@ -61,6 +65,7 @@ export class PaymentsService {
     private readonly payrollService: PayrollService,
     private readonly ledgerService: LedgerService,
     private readonly audit: FinancialAuditService,
+    private readonly domainAudit: DomainAuditService,
   ) {}
 
   /**
@@ -444,6 +449,7 @@ export class PaymentsService {
           dto.waiveReason,
           remaining - paid,
           user,
+          dto.waiveType,
         );
       }
 
@@ -1200,6 +1206,7 @@ export class PaymentsService {
           dto.waiveReason,
           remaining - paid,
           user,
+          dto.waiveType,
         );
       }
 
@@ -1407,6 +1414,9 @@ export class PaymentsService {
           `To'lov summasi qarzdan (${debt.toFixed(2)}) oshmasligi kerak`,
         );
       }
+      if (amount > 0.01 && !dto.paymentMethod) {
+        throw new BadRequestException("To'lov usuli tanlanishi shart");
+      }
 
       // Qarzning bir qismini kechish (write-off) — to'lovdan keyingi qoldiqdan
       const waive = dto.waiveAmount ?? 0;
@@ -1420,14 +1430,36 @@ export class PaymentsService {
           `To'lov va kechish summasi qarzdan (${debt.toFixed(2)}) oshmasligi kerak`,
         );
       }
+
+      const isAdmin = user.role === UserRole.COMPANY_ADMIN;
       let waiveReason = '';
+      let company: Company | null = null;
+      let waiveType: WaiverType | undefined;
+
       if (waive > 0) {
-        const company = await this.getCompanySettings(manager, companyId);
-        waiveReason = this.resolveWaiverReason(
+        if (!dto.waiveType) {
+          throw new BadRequestException('Kechish turi tanlanishi shart');
+        }
+        if (dto.waiveType === WaiverType.THRESHOLD) {
+          throw new BadRequestException(
+            '«Limit ichida» turi faqat to‘lovdagi kichik kechish uchun — qarz yopishda boshqa tur tanlang',
+          );
+        }
+        waiveType = dto.waiveType;
+        company = await this.getCompanySettings(manager, companyId);
+        const max = Number(company.waiverMaxAmount);
+        // Admin limitdan tashqari (hatto kechish o‘chirilgan bo‘lsa ham) kechira oladi
+        if (!isAdmin && max <= 0) {
+          throw new BadRequestException(
+            "Bu korxonada kechib yuborish o'chirilgan",
+          );
+        }
+        waiveReason = this.resolveWaiverComment(
           company,
           waive,
-          debt - amount,
           dto.waiveReason,
+          waiveType,
+          { requireTypeComment: true },
         );
       }
 
@@ -1461,7 +1493,7 @@ export class PaymentsService {
             companyId,
             orderId: order.id,
             amount: alloc.toFixed(2),
-            paymentMethod: dto.paymentMethod,
+            paymentMethod: dto.paymentMethod!,
             status: PaymentStatus.COMPLETED,
             type: PaymentType.DEBT_REPAYMENT,
             confirmedById: user.userId,
@@ -1486,9 +1518,10 @@ export class PaymentsService {
         amount -= alloc;
       }
 
-      // Qolgan kechish summasini to'lovdan keyingi qoldiqli buyurtmalarga FIFO taqsimlaymiz
+      // Qolgan kechish — har buyurtma uchun jami limit (admin — limitsiz)
       let waiveLeft = waive;
       const waived: { orderId: string; amount: string }[] = [];
+      const waiverMax = company ? Number(company.waiverMaxAmount) : 0;
       for (const order of orders) {
         if (waiveLeft <= 0.01) break;
         const orderRemaining =
@@ -1497,10 +1530,31 @@ export class PaymentsService {
           Number(order.waivedAmount);
         if (orderRemaining <= 0.01) continue;
 
-        const chunk = Math.min(orderRemaining, waiveLeft);
-        await this.recordOrderWaiver(manager, order, chunk, waiveReason, user);
+        const orderRoom = isAdmin
+          ? Number.POSITIVE_INFINITY
+          : waiverMax - Number(order.waivedAmount);
+        if (orderRoom <= 0.01) continue;
+
+        const chunk = Math.min(orderRemaining, waiveLeft, orderRoom);
+        if (chunk <= 0.01) continue;
+
+        await this.recordOrderWaiver(
+          manager,
+          order,
+          chunk,
+          waiveReason,
+          user,
+          waiveType,
+        );
         waived.push({ orderId: order.id, amount: chunk.toFixed(2) });
         waiveLeft -= chunk;
+      }
+
+      if (waive > 0.01 && waiveLeft > 0.01) {
+        throw new BadRequestException(
+          `Kechishni to‘liq qo‘llab bo‘lmadi — buyurtmalar bo‘yicha kechish limeti yetarli emas ` +
+            `(so‘ralgan ${waive.toFixed(2)}, qo‘llanilmagan ${waiveLeft.toFixed(2)})`,
+        );
       }
 
       const newDebt = await this.recomputeCustomerDebt(manager, customerId);
@@ -1679,14 +1733,66 @@ export class PaymentsService {
     // Qarz balansi buyurtmalardan qayta hisoblanadi (yagona manba)
     await this.recomputeCustomerDebt(manager, order.customerId);
 
-    // Qarz qolsa va va'da sanasi berilgan bo'lsa — mijozga yozamiz
+    // Qarz qolsa va va'da sanasi berilgan bo'lsa — mijozga yozamiz (audit bilan)
     if (remaining > 0 && debtDueAt) {
-      await manager.update(
-        Customer,
-        { id: order.customerId },
-        { debtDueAt: new Date(debtDueAt) },
+      await this.applyCustomerDebtDue(
+        manager,
+        order.customerId,
+        new Date(debtDueAt),
+        {
+          actor: user,
+          source: 'order_close',
+          orderId: order.id,
+        },
       );
     }
+  }
+
+  /**
+   * Mijoz qaytarish sanasini yangilaydi (faqat o‘zgarsa) va domain auditga yozadi.
+   */
+  private async applyCustomerDebtDue(
+    manager: DataSource['manager'],
+    customerId: string,
+    nextDue: Date | null,
+    opts: {
+      actor?: AuthUser | null;
+      source: 'order_close' | 'debt_cleared';
+      orderId?: string;
+    },
+  ): Promise<void> {
+    const customer = await manager.findOne(Customer, {
+      where: { id: customerId },
+      select: ['id', 'debtDueAt'],
+    });
+    if (!customer) return;
+
+    const prev = customer.debtDueAt;
+    const same =
+      (prev == null && nextDue == null) ||
+      (prev != null &&
+        nextDue != null &&
+        prev.getTime() === nextDue.getTime());
+    if (same) return;
+
+    await manager.update(Customer, { id: customerId }, { debtDueAt: nextDue });
+
+    await this.domainAudit.record(
+      {
+        entityType: DomainAuditEntityType.CUSTOMER,
+        entityId: customerId,
+        action: DomainAuditAction.UPDATE,
+        actor: opts.actor,
+        note: 'debt_due',
+        snapshot: {
+          before: { debtDueAt: prev?.toISOString() ?? null },
+          after: { debtDueAt: nextDue?.toISOString() ?? null },
+          source: opts.source,
+          ...(opts.orderId ? { orderId: opts.orderId } : {}),
+        },
+      },
+      manager,
+    );
   }
 
   /** Korxona sozlamalarini (kechish chegaralari uchun) yuklaydi. */
@@ -1708,22 +1814,28 @@ export class PaymentsService {
    * qaytaradi (chegaradan kichik summa uchun avtomatik izoh). Qoidabuzarlikda
    * `BadRequestException` tashlaydi.
    *
-   * @param maxWaivable — kechish mumkin bo'lgan yuqori chegara (qarzga aylanadigan
-   *   summa); kechish undan oshib ketmasligi uchun.
+   * Limit **butun buyurtma** bo‘yicha: `alreadyWaivedOnOrder + waiveAmount ≤ waiverMaxAmount`.
    */
   private resolveWaiverReason(
     company: Company,
     waiveAmount: number,
     maxWaivable: number,
     waiveReason?: string,
+    alreadyWaivedOnOrder = 0,
+    waiveType?: WaiverType,
   ): string {
     const max = Number(company.waiverMaxAmount);
     if (max <= 0) {
       throw new BadRequestException("Bu korxonada kechib yuborish o'chirilgan");
     }
-    if (waiveAmount > max + 0.01) {
+
+    const prior = Math.max(0, alreadyWaivedOnOrder);
+    const orderRoom = max - prior;
+    if (waiveAmount > orderRoom + 0.01) {
       throw new BadRequestException(
-        `Kechish summasi ruxsat etilgan maksimaldan (${max.toFixed(2)}) oshmasligi kerak`,
+        `Bu buyurtma uchun kechish maksimali ${max.toFixed(2)}. ` +
+          `Allaqachon kechilgan: ${prior.toFixed(2)}. ` +
+          `Qolgan ruxsat: ${Math.max(0, orderRoom).toFixed(2)}`,
       );
     }
     if (waiveAmount > maxWaivable + 0.01) {
@@ -1732,8 +1844,63 @@ export class PaymentsService {
       );
     }
 
-    const threshold = Number(company.waiverCommentThreshold);
+    return this.resolveWaiverComment(company, waiveAmount, waiveReason, waiveType);
+  }
+
+  /**
+   * Izoh / avtomatik izoh.
+   * `requireTypeComment` (qarz to‘lash): tur majburiy mantiq — `other` da izoh shart;
+   * boshqa turlarda izoh ixtiyoriy (turning o‘zi yetarli).
+   */
+  private resolveWaiverComment(
+    company: Company,
+    waiveAmount: number,
+    waiveReason?: string,
+    waiveType?: WaiverType,
+    opts?: { requireTypeComment?: boolean },
+  ): string {
     const reason = (waiveReason ?? '').trim();
+    const typeLabels: Record<WaiverType, string> = {
+      [WaiverType.THRESHOLD]: 'Limit ichida',
+      [WaiverType.UNCOLLECTIBLE]: 'Mijozdan pul olib bo‘lmadi',
+      [WaiverType.GOODWILL]: 'Ixtiyoriy kechish',
+      [WaiverType.QUALITY]: 'Sifat / shikoyat',
+      [WaiverType.ERROR]: 'Xato hisob',
+      [WaiverType.OTHER]: 'Boshqa',
+    };
+
+    if (opts?.requireTypeComment) {
+      if (!waiveType) {
+        throw new BadRequestException('Kechish turi tanlanishi shart');
+      }
+      if (waiveType === WaiverType.OTHER && !reason) {
+        throw new BadRequestException('«Boshqa» turi uchun izoh majburiy');
+      }
+      const label = typeLabels[waiveType];
+      return reason ? `${label}: ${reason}` : label;
+    }
+
+    const threshold = Number(company.waiverCommentThreshold);
+    if (waiveType) {
+      if (waiveType === WaiverType.OTHER && !reason) {
+        throw new BadRequestException('«Boshqa» turi uchun izoh majburiy');
+      }
+      if (
+        waiveAmount > threshold + 0.01 &&
+        !reason &&
+        waiveType === WaiverType.OTHER
+      ) {
+        throw new BadRequestException('Kechish uchun izoh kiritilishi shart');
+      }
+      const label = typeLabels[waiveType];
+      if (reason) return `${label}: ${reason}`;
+      if (waiveAmount > threshold + 0.01) {
+        // Katta summa — tur yetarli (other dan tashqari)
+        return label;
+      }
+      return label;
+    }
+
     if (waiveAmount > threshold + 0.01) {
       if (!reason) {
         throw new BadRequestException('Kechish uchun izoh kiritilishi shart');
@@ -1746,6 +1913,7 @@ export class PaymentsService {
   /**
    * Bitta buyurtma qoldig'ining bir qismini "kechib yuboradi" (write-off).
    * Kechilgan summa qarzga ham, daromadga ham qo'shilmaydi.
+   * Korxona limeti buyurtma bo‘yicha jami (`waivedAmount + yangi`) bilan tekshiriladi.
    */
   private async applyWaiver(
     manager: DataSource['manager'],
@@ -1755,6 +1923,7 @@ export class PaymentsService {
     waiveReason: string | undefined,
     maxWaivable: number,
     user?: AuthUser,
+    waiveType?: WaiverType,
   ): Promise<void> {
     if (!waiveAmount || waiveAmount <= 0) {
       return;
@@ -1765,9 +1934,24 @@ export class PaymentsService {
       waiveAmount,
       maxWaivable,
       waiveReason,
+      Number(order.waivedAmount),
+      waiveType,
     );
 
-    await this.recordOrderWaiver(manager, order, waiveAmount, reason, user);
+    // Tur tanlanmagan + izohsiz limit ichida → alohida «threshold» (goodwill emas)
+    const threshold = Number(company.waiverCommentThreshold);
+    const effectiveType =
+      waiveType ??
+      (waiveAmount <= threshold + 0.01 ? WaiverType.THRESHOLD : undefined);
+
+    await this.recordOrderWaiver(
+      manager,
+      order,
+      waiveAmount,
+      reason,
+      user,
+      effectiveType,
+    );
   }
 
   /** Buyurtmaga kechilgan summani yozadi va tarixga qo'shadi. */
@@ -1777,6 +1961,7 @@ export class PaymentsService {
     waiveAmount: number,
     reason: string,
     user?: AuthUser,
+    waiveType?: WaiverType,
   ): Promise<void> {
     order.waivedAmount = (Number(order.waivedAmount) + waiveAmount).toFixed(2);
     order.waiveReason = reason;
@@ -1790,6 +1975,7 @@ export class PaymentsService {
       metadata: {
         amount: waiveAmount.toFixed(2),
         reason,
+        ...(waiveType ? { waiveType } : {}),
       },
     });
   }
@@ -1818,13 +2004,40 @@ export class PaymentsService {
 
     const debt = Number(row?.debt ?? 0).toFixed(2);
     // Qarz to'liq to'langanda va'da sanasi ham tozalanadi
-    await manager.update(
-      Customer,
-      { id: customerId },
-      Number(debt) <= 0
-        ? { debtBalance: debt, debtDueAt: null }
-        : { debtBalance: debt },
-    );
+    if (Number(debt) <= 0) {
+      const customer = await manager.findOne(Customer, {
+        where: { id: customerId },
+        select: ['id', 'debtDueAt'],
+      });
+      const prevDue = customer?.debtDueAt ?? null;
+      await manager.update(
+        Customer,
+        { id: customerId },
+        { debtBalance: debt, debtDueAt: null },
+      );
+      if (prevDue) {
+        await this.domainAudit.record(
+          {
+            entityType: DomainAuditEntityType.CUSTOMER,
+            entityId: customerId,
+            action: DomainAuditAction.UPDATE,
+            note: 'debt_due',
+            snapshot: {
+              before: { debtDueAt: prevDue.toISOString() },
+              after: { debtDueAt: null },
+              source: 'debt_cleared',
+            },
+          },
+          manager,
+        );
+      }
+    } else {
+      await manager.update(
+        Customer,
+        { id: customerId },
+        { debtBalance: debt },
+      );
+    }
     return debt;
   }
 

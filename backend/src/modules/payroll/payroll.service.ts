@@ -3426,15 +3426,25 @@ export class PayrollService {
     const rates = this.resolveRates(worker, settings, plan);
     const isRewash = !!filter.rewash;
 
-    const logs = await this.workLogRepo.find({
-      where: {
-        companyId,
-        workerId,
+    const logsQb = this.workLogRepo
+      .createQueryBuilder('w')
+      .where('w.company_id = :companyId', { companyId })
+      .andWhere('w.worker_id = :workerId', { workerId })
+      .andWhere('w.status = :status', {
         status: isRewash ? WorkLogStatus.RETURNED : WorkLogStatus.COUNTED,
-        completedAt: Between(from, to),
-      },
-      relations: isRewash ? ['returnedBy'] : [],
-    });
+      });
+    if (isRewash) {
+      // Qayta yuvish — e'lon qilingan sana (returned_at), eski yuvish kuni emas
+      logsQb
+        .leftJoinAndSelect('w.returnedBy', 'returnedBy')
+        .andWhere(
+          'COALESCE(w.returned_at, w.completed_at) BETWEEN :from AND :to',
+          { from, to },
+        );
+    } else {
+      logsQb.andWhere('w.completed_at BETWEEN :from AND :to', { from, to });
+    }
+    const logs = await logsQb.getMany();
     if (!logs.length) {
       return {
         title: filter.day ?? filter.serviceId ?? '',
@@ -3484,7 +3494,9 @@ export class PayrollService {
       if (!item?.service || !item.order) continue;
       if (filter.serviceId && item.serviceId !== filter.serviceId) continue;
       if (filter.orderId && item.orderId !== filter.orderId) continue;
-      if (filter.day && this.businessDayKey(log.completedAt) !== filter.day) {
+      const lineDate =
+        isRewash ? (log.returnedAt ?? log.completedAt) : log.completedAt;
+      if (filter.day && this.businessDayKey(lineDate) !== filter.day) {
         continue;
       }
 
@@ -3502,7 +3514,7 @@ export class PayrollService {
           orderNumber: item.order.orderNumber,
           orderItemId: item.id,
           shortId: item.shortId,
-          date: log.completedAt,
+          date: lineDate,
           serviceId: item.serviceId,
           serviceName: item.service.name,
           unitType: item.service.unitType,

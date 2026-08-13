@@ -33,6 +33,8 @@ import { cn, formatMoney, formatMeasureValue, formatNumber, formatSqMeterLabel }
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { Badge } from '@/components/ui/badge';
+import { TableEmpty } from '@/components/charts';
+import { ListChecks } from 'lucide-react';
 
 export type WorkLinesFilter =
   | { day: string; serviceId?: undefined; orderId?: undefined; rewash?: undefined }
@@ -50,6 +52,8 @@ interface WorkerWorkLinesDialogProps {
   filter: WorkLinesFilter;
   /** Self-view: buyurtma linkini o‘chirish. */
   linkOrders?: boolean;
+  /** Joyida yuvuvchi — sex/mijoz terminlari o‘rniga */
+  rewashVariant?: 'workshop' | 'on_site';
 }
 
 function formatLineDimensions(
@@ -79,10 +83,12 @@ export function WorkerWorkLinesDialog({
   range,
   filter,
   linkOrders = true,
+  rewashVariant = 'workshop',
 }: WorkerWorkLinesDialogProps) {
   const { t } = useTranslation();
   const { formatDate, formatDateTime } = useFormatDate();
   const { serviceUnits, rewashCategories } = useLabels();
+  const onSite = rewashVariant === 'on_site';
 
   const isRewash = !!filter && 'rewash' in filter && filter.rewash === true;
 
@@ -94,10 +100,19 @@ export function WorkerWorkLinesDialog({
 
   const title = isRewash
     ? filter?.serviceId
-      ? t('reports.workforce.linesRewashServiceTitle', {
-          name: data?.title && data.title !== 'rewash' ? data.title : '…',
-        })
-      : t('reports.workforce.linesRewashTitle')
+      ? t(
+          onSite
+            ? 'reports.workforce.linesRewashServiceTitleOnSite'
+            : 'reports.workforce.linesRewashServiceTitle',
+          {
+            name: data?.title && data.title !== 'rewash' ? data.title : '…',
+          },
+        )
+      : t(
+          onSite
+            ? 'reports.workforce.linesRewashTitleOnSite'
+            : 'reports.workforce.linesRewashTitle',
+        )
     : filter?.day != null
       ? t('reports.workforce.linesDayTitle', {
           date: formatDate(filter.day),
@@ -127,7 +142,11 @@ export function WorkerWorkLinesDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
             {isRewash
-              ? t('reports.workforce.linesRewashHint')
+              ? t(
+                  onSite
+                    ? 'reports.workforce.linesRewashHintOnSite'
+                    : 'reports.workforce.linesRewashHint',
+                )
               : t('reports.workforce.linesHint')}
           </DialogDescription>
         </DialogHeader>
@@ -142,9 +161,7 @@ export function WorkerWorkLinesDialog({
               {t('common.error.generic')}
             </p>
           ) : !data?.lines.length ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              {t('reports.empty')}
-            </p>
+            <TableEmpty label={t('reports.empty')} icon={ListChecks} />
           ) : (
             <div className="overflow-hidden rounded-xl border border-border">
               <Table className="min-w-[44rem]">
@@ -170,7 +187,11 @@ export function WorkerWorkLinesDialog({
                     ) : null}
                     {isRewash ? (
                       <TableHead className="whitespace-nowrap">
-                        {t('reports.workforce.returnSource')}
+                        {t(
+                          onSite
+                            ? 'reports.workforce.returnSourceOnSite'
+                            : 'reports.workforce.returnSource',
+                        )}
                       </TableHead>
                     ) : null}
                     <TableHead className="min-w-[9rem] whitespace-nowrap">
@@ -187,7 +208,13 @@ export function WorkerWorkLinesDialog({
                       </TableHead>
                     ) : null}
                     <TableHead className="whitespace-nowrap">
-                      {t('payroll.accounts.date')}
+                      {t(
+                        isRewash
+                          ? onSite
+                            ? 'reports.workforce.dateRewashOnSite'
+                            : 'reports.workforce.dateRewash'
+                          : 'reports.workforce.dateCompleted',
+                      )}
                     </TableHead>
                     {!isRewash ? (
                       <TableHead className="min-w-[7.5rem] whitespace-nowrap text-right">
@@ -238,26 +265,24 @@ export function WorkerWorkLinesDialog({
                           />
                         </TableCell>
                         {showService ? (
-                          <TableCell className="max-w-40 py-2.5 text-sm">
-                            <span
-                              className="line-clamp-2 font-medium leading-snug"
-                              title={line.serviceName}
-                            >
+                          <TableCell className="min-w-[8rem] py-2.5 text-sm">
+                            <span className="font-medium leading-snug break-words">
                               {line.serviceName}
                             </span>
                           </TableCell>
                         ) : null}
                         {isRewash ? (
-                          <TableCell className="max-w-48 py-2.5">
+                          <TableCell className="min-w-[8rem] py-2.5">
                             <RewashReasonBadge label={reason} />
                           </TableCell>
                         ) : null}
                         {isRewash ? (
-                          <TableCell className="max-w-44 py-2.5">
+                          <TableCell className="min-w-[11rem] py-2.5">
                             <RewashReturnSourceCell
                               returnSource={line.returnSource}
                               returnedByRole={line.returnedByRole}
                               returnedByName={line.returnedByName}
+                              variant={rewashVariant}
                             />
                           </TableCell>
                         ) : null}

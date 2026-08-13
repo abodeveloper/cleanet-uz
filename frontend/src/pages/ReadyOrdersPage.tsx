@@ -1,18 +1,16 @@
-import { PackageCheck } from 'lucide-react';
+import { PackageCheck,
+} from 'lucide-react';
 import type { OperatorReadyOrder, WarehouseCounts } from '@/modules/orders';
 import { useOperatorReadyCounts } from '@/modules/orders';
 import {
   PageHeader,
   PaginatedListView,
   ListToolbar,
-  DateRangeFilter,
-  DateRangeChips,
-  FilterCountChips,
+  DateRangeFilter, FilterCountChips,
   segmentTabsShell,
   segmentTabsList,
   segmentTabsTrigger,
-  segmentTabsCountBadge,
-} from '@/components/common';
+  segmentTabsCountBadge } from '@/components/common';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useListFilters } from '@/hooks/useListFilters';
@@ -36,8 +34,7 @@ function UnscheduledList() {
   const dateRangeValue = {
     period: filters.filters.period,
     dateFrom: filters.filters.dateFrom,
-    dateTo: filters.filters.dateTo,
-  };
+    dateTo: filters.filters.dateTo};
   const params = { ...filters.params, scheduled: 'unscheduled' };
 
   return (
@@ -55,13 +52,11 @@ function UnscheduledList() {
             label: t('orders.filters.priority'),
             value: filters.filters.priority,
             options: orderPriorityOptions,
-            onChange: (value) => filters.setFilter('priority', value),
-          },
+            onChange: (value) => filters.setFilter('priority', value)},
         ]}
         onClear={filters.clearAll}
         showClear={filters.hasActiveFilters}
       />
-      <DateRangeChips value={dateRangeValue} onChange={filters.setFilters} />
       <PaginatedListView<OperatorReadyOrder>
         bare
         queryKey={['orders', 'operator-ready', params]}
@@ -106,8 +101,7 @@ function ScheduledList({ counts }: { counts?: WarehouseCounts }) {
             label: t('orders.filters.priority'),
             value: filters.filters.priority,
             options: orderPriorityOptions,
-            onChange: (value) => filters.setFilter('priority', value),
-          },
+            onChange: (value) => filters.setFilter('priority', value)},
         ]}
         onClear={filters.clearAll}
         showClear={filters.hasActiveFilters}
@@ -122,8 +116,7 @@ function ScheduledList({ counts }: { counts?: WarehouseCounts }) {
             ? key === 'all'
               ? counts.total
               : counts[key]
-            : undefined,
-        }))}
+            : undefined}))}
       />
       <PaginatedListView<OperatorReadyOrder>
         bare
@@ -155,13 +148,11 @@ export function ReadyOrdersPage() {
     {
       value: 'unscheduled' as const,
       label: t('tasks.operator.tabUnscheduled'),
-      count: counts?.unscheduled,
-    },
+      count: counts?.unscheduled},
     {
       value: 'scheduled' as const,
       label: t('tasks.operator.tabScheduled'),
-      count: counts?.scheduled,
-    },
+      count: counts?.scheduled},
   ];
 
   return (

@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../stores/auth-store';
+import { AiAssistantFab } from '../components/AiAssistantFab';
 
 const roleLabels: Record<string, string> = {
   driver: 'Haydovchi',
@@ -79,6 +80,8 @@ export default function HomeScreen() {
       >
         <Text style={styles.logoutText}>Chiqish</Text>
       </Pressable>
+
+      <AiAssistantFab />
     </View>
   );
 }

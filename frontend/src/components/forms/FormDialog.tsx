@@ -43,6 +43,15 @@ export function FormDialog<T extends FieldValues>({
   children,
   className,
 }: FormDialogProps<T>) {
+  const formError =
+    typeof form.formState.errors.root?.message === 'string'
+      ? form.formState.errors.root.message
+      : typeof form.formState.errors.lines?.message === 'string'
+        ? form.formState.errors.lines.message
+        : typeof form.formState.errors.waiveReason?.message === 'string'
+          ? form.formState.errors.waiveReason.message
+          : error;
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={className}>
@@ -59,10 +68,10 @@ export function FormDialog<T extends FieldValues>({
             </DialogHeader>
             <DialogBody className="min-w-0 space-y-4">
               {children}
-              {error && (
+              {formError && (
                 <Alert variant="destructive">
                   <AlertCircle className="size-4" />
-                  <AlertDescription>{error}</AlertDescription>
+                  <AlertDescription>{formError}</AlertDescription>
                 </Alert>
               )}
             </DialogBody>

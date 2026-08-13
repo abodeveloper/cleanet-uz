@@ -35,18 +35,26 @@ export interface WaiverRecord {
   id: string;
   orderId: string;
   orderNumber: number;
+  fulfillmentMode?: 'workshop' | 'on_site';
   customerName: string | null;
   amount: string;
   reason: string | null;
+  waiveType: string | null;
   performedByName: string | null;
   performedByRole: string | null;
   createdAt: string;
+}
+
+export interface WaiverCharts {
+  byType: { type: string; total: string; count: number }[];
+  byMonth: { month: string; total: string; count: number }[];
 }
 
 export interface IncomeRecord {
   id: string;
   orderId: string;
   orderNumber: number;
+  fulfillmentMode?: 'workshop' | 'on_site';
   customerName: string | null;
   amount: string;
   paymentMethod: string;
@@ -176,6 +184,10 @@ export const reportsApi = {
     api.get<DashboardStats>('/reports/dashboard').then((r) => r.data),
   getFinanceSummary: () =>
     api.get<FinanceSummary>('/reports/finance/summary').then((r) => r.data),
+  getWaiverCharts: (params?: Record<string, string>) =>
+    api
+      .get<WaiverCharts>('/reports/finance/waivers/charts', { params })
+      .then((r) => r.data),
   getIncomeRecorders: () =>
     api
       .get<IncomeRecorder[]>('/reports/finance/income/recorders')

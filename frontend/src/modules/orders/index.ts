@@ -70,6 +70,8 @@ export {
   useClaimOnSite,
   useConfirmOnSiteEnRoute,
   useStartOnSiteWork,
+  useStartOnSiteRewashWork,
+  useRequestOnSiteRewash,
   useJoinOnSite,
   useApproveOnSiteWasher,
   useRejectOnSiteWasher,

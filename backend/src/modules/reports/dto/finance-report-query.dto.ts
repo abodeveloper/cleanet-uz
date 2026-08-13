@@ -1,14 +1,37 @@
 import { ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsUUID } from 'class-validator';
+import { IsEnum, IsIn, IsOptional, IsUUID } from 'class-validator';
 import { SearchPaginationQueryDto } from '../../../common/dto/search-query.dto';
 import { DateRangeQueryDto } from '../../../common/dto/date-range-query.dto';
-import { PaymentMethod } from '../../../common/enums';
+import {
+  OrderFulfillmentMode,
+  PaymentMethod,
+  WaiverType,
+} from '../../../common/enums';
 
 /** Moliya hisobotlari (kirim, kechirimlar) uchun qidiruv + sahifalash + vaqt oralig'i. */
 export class FinanceReportQueryDto extends IntersectionType(
   SearchPaginationQueryDto,
   DateRangeQueryDto,
-) {}
+) {
+  @ApiPropertyOptional({
+    enum: OrderFulfillmentMode,
+    description: 'Barcha | sex (workshop) | joyida (on_site)',
+  })
+  @IsOptional()
+  @IsEnum(OrderFulfillmentMode)
+  fulfillmentMode?: OrderFulfillmentMode;
+}
+
+/** Kechilgan summalar — kechish turi bo‘yicha filtr. */
+export class WaiversQueryDto extends FinanceReportQueryDto {
+  @ApiPropertyOptional({
+    enum: [...Object.values(WaiverType), 'none'],
+    description: 'Kechish turi | none = turi ko‘rsatilmagan',
+  })
+  @IsOptional()
+  @IsIn([...Object.values(WaiverType), 'none'])
+  waiveType?: WaiverType | 'none';
+}
 
 /** Kirim ro'yxati uchun qo'shimcha filtrlar. */
 export class IncomeQueryDto extends FinanceReportQueryDto {

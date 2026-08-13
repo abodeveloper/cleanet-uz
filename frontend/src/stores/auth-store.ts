@@ -47,6 +47,9 @@ export const useAuthStore = create<AuthState>()(
       logout: () => {
         void queryClient.cancelQueries();
         queryClient.clear();
+        void import('@/stores/assistant-ui-store').then((mod) => {
+          mod.useAssistantUiStore.getState().clearAll();
+        });
         set({ token: null, user: null });
       },
     }),

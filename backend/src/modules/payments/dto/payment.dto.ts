@@ -9,11 +9,12 @@ import {
   IsUUID,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { PaymentMethod } from '../../../common/enums';
+import { PaymentMethod, WaiverType } from '../../../common/enums';
 
 /**
  * Bitta "tender" qatori — to'lovning bitta usul bilan berilgan qismi.
@@ -70,7 +71,13 @@ export class WaiverFieldsDto {
   @Min(0)
   waiveAmount?: number;
 
-  // Kechish izohi — korxona chegarasidan katta summa kechilsa majburiy
+  /** Kechish turi — summa > 0 bo‘lsa (qarz to‘lashda) majburiy. */
+  @ApiPropertyOptional({ enum: WaiverType })
+  @IsOptional()
+  @IsEnum(WaiverType)
+  waiveType?: WaiverType;
+
+  // Kechish izohi — `other` turida yoki korxona chegarasidan katta summada
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
@@ -175,7 +182,9 @@ export class RepayDebtDto extends WaiverFieldsDto {
   @Min(0)
   amount: number;
 
-  @ApiProperty({ enum: PaymentMethod })
+  /** To‘lov bo‘lsa majburiy; faqat kechishda ixtiyoriy. */
+  @ApiPropertyOptional({ enum: PaymentMethod })
+  @ValidateIf((o: RepayDebtDto) => Number(o.amount) > 0)
   @IsEnum(PaymentMethod)
-  paymentMethod: PaymentMethod;
+  paymentMethod?: PaymentMethod;
 }

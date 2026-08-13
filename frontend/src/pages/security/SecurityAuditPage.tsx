@@ -16,25 +16,20 @@ import { useQuery } from '@tanstack/react-query';
 import type {
   SecurityAuditCategory,
   SecurityAuditEvent,
-  SecurityAuditRow,
-} from '@/modules/security/types';
+  SecurityAuditRow } from '@/modules/security/types';
 import {
   SECURITY_AUDIT_EVENTS,
   SECURITY_AUTH_EVENTS,
-  SECURITY_USER_EVENTS,
-} from '@/modules/security/types';
+  SECURITY_USER_EVENTS } from '@/modules/security/types';
 import {
   PageHeader,
   PaginatedListView,
   ListToolbar,
-  DateRangeFilter,
-  DateRangeChips,
-  TableIndexHead,
+  DateRangeFilter, TableIndexHead,
   TableIndexCell,
   AuditDetailLine,
   AuditDetailStack,
-  AuditCsvExportButton,
-} from '@/components/common';
+  AuditCsvExportButton } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import {
   Table,
@@ -72,8 +67,7 @@ const eventTone: Record<SecurityAuditEvent, string> = {
   user_deleted:
     'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400',
   user_password_reset:
-    'bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-400',
-};
+    'bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-400'};
 
 type Translate = (key: string, params?: Record<string, string>) => string;
 
@@ -159,14 +153,12 @@ function buildSummary(row: SecurityAuditRow, t: Translate): {
         : null,
     changes: changeKeys.length
       ? changeKeys.map((k) => fieldLabel(k, t)).join(', ')
-      : null,
-  };
+      : null};
 }
 
 function DetailCell({
   row,
-  t,
-}: {
+  t}: {
   row: SecurityAuditRow;
   t: Translate;
 }) {
@@ -207,8 +199,7 @@ function DetailCell({
 function SourceIconLine({
   icon: Icon,
   children,
-  mono,
-}: {
+  mono}: {
   icon: typeof Globe;
   children: ReactNode;
   mono?: boolean;
@@ -222,8 +213,7 @@ function SourceIconLine({
 
 function SourceCell({
   ip,
-  userAgent,
-}: {
+  userAgent}: {
   ip: string | null;
   userAgent: string | null;
 }) {
@@ -260,8 +250,7 @@ function eventsForCategory(category: SecurityAuditCategory): SecurityAuditEvent[
 export function SecurityAuditPage({
   category = 'auth',
   titleKey = 'security.audit.title',
-  descriptionKey = 'security.audit.description',
-}: SecurityAuditPageProps = {}) {
+  descriptionKey = 'security.audit.description'}: SecurityAuditPageProps = {}) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
   const { roles } = useLabels();
@@ -276,21 +265,18 @@ export function SecurityAuditPage({
     setFilters,
     params,
     hasActiveFilters,
-    clearAll,
-  } = useListFilters({
+    clearAll} = useListFilters({
     event: '',
     actorId: '',
     success: '',
     period: '',
     dateFrom: '',
-    dateTo: '',
-  });
+    dateTo: ''});
 
   const listParams = useMemo(
     () => ({
       ...params,
-      ...(category !== 'all' ? { category } : {}),
-    }),
+      ...(category !== 'all' ? { category } : {})}),
     [params, category],
   );
 
@@ -299,26 +285,22 @@ export function SecurityAuditPage({
     queryFn: () =>
       api
         .get<{ data: UserItem[] }>('/users', {
-          params: { limit: 100, page: 1 },
-        })
+          params: { limit: 100, page: 1 }})
         .then((r) => r.data),
-    staleTime: 5 * 60 * 1000,
-  });
+    staleTime: 5 * 60 * 1000});
 
   const actorOptions = useMemo(
     () =>
       (usersPage?.data ?? []).map((u) => ({
         value: u.id,
-        label: u.fullName,
-      })),
+        label: u.fullName})),
     [usersPage],
   );
 
   const dateRangeValue = {
     period: filters.period,
     dateFrom: filters.dateFrom,
-    dateTo: filters.dateTo,
-  };
+    dateTo: filters.dateTo};
 
   return (
     <div className="space-y-6">
@@ -350,8 +332,7 @@ export function SecurityAuditPage({
                 : t('security.audit.result.fail'),
               [t('security.audit.colActor')]: row.actorName ?? '',
               [t('security.audit.colIp')]: row.ipAddress ?? '',
-              [t('security.audit.colDate')]: formatDateTime(row.createdAt),
-            })}
+              [t('security.audit.colDate')]: formatDateTime(row.createdAt)})}
           />
         }
       />
@@ -373,18 +354,15 @@ export function SecurityAuditPage({
             label: t('security.audit.colActor'),
             value: filters.actorId,
             options: actorOptions,
-            onChange: (value) => setFilter('actorId', value),
-          },
+            onChange: (value) => setFilter('actorId', value)},
           {
             key: 'event',
             label: t('security.audit.colEvent'),
             value: filters.event,
             options: eventOptions.map((event) => ({
               value: event,
-              label: t(`security.audit.event.${event}`),
-            })),
-            onChange: (value) => setFilter('event', value),
-          },
+              label: t(`security.audit.event.${event}`)})),
+            onChange: (value) => setFilter('event', value)},
           {
             key: 'success',
             label: t('security.audit.colResult'),
@@ -393,14 +371,11 @@ export function SecurityAuditPage({
               { value: 'true', label: t('security.audit.result.ok') },
               { value: 'false', label: t('security.audit.result.fail') },
             ],
-            onChange: (value) => setFilter('success', value),
-          },
+            onChange: (value) => setFilter('success', value)},
         ]}
         onClear={clearAll}
         showClear={hasActiveFilters}
       />
-
-      <DateRangeChips value={dateRangeValue} onChange={setFilters} />
 
       <PaginatedListView<SecurityAuditRow>
         queryKey={['security', 'audit', category, listParams]}
@@ -536,8 +511,7 @@ function DetailField({
   icon: Icon,
   label,
   children,
-  className,
-}: {
+  className}: {
   icon?: typeof Globe;
   label: string;
   children: ReactNode;

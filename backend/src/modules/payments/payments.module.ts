@@ -13,6 +13,7 @@ import { PaymentsService } from './payments.service';
 import { PayrollModule } from '../payroll/payroll.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { FinancialAuditModule } from '../../common/services/financial-audit.module';
+import { DomainAuditModule } from '../../common/services/domain-audit.module';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { FinancialAuditModule } from '../../common/services/financial-audit.modu
     PayrollModule,
     LedgerModule,
     FinancialAuditModule,
+    DomainAuditModule,
   ],
   controllers: [PaymentsController],
   providers: [PaymentsService, OrderActivityLogService],

@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
-import { TrendingUp, Banknote, Smartphone, CreditCard } from 'lucide-react';
+import { TrendingUp, Banknote, Smartphone, CreditCard,
+} from 'lucide-react';
 import { useFinanceSummary, useIncomeRecorders, type IncomeRecord } from '@/modules/reports';
-import { PageHeader, PaginatedListView, ListToolbar, DateRangeFilter, DateRangeChips, TableIndexHead, TableIndexCell } from '@/components/common';
+import { PageHeader, PaginatedListView, ListToolbar, DateRangeFilter, TableIndexHead, TableIndexCell } from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
 import { StatusBadge } from '@/components/ui/badge';
 import {
@@ -16,6 +17,7 @@ import { formatMoney } from '@/lib/utils';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { StatusGlossaryDialog } from '@/components/orders/StatusGlossaryDialog';
+import { FulfillmentModeBadge } from '@/components/orders/FulfillmentModeBadge';
 import { FinanceSummaryCard } from './FinanceSummaryCard';
 
 export function IncomePage() {
@@ -25,7 +27,13 @@ export function IncomePage() {
   const { data: summary } = useFinanceSummary();
   const { data: recorders } = useIncomeRecorders();
   const { search, setSearch, filters, setFilter, setFilters, params, hasActiveFilters, clearAll } =
-    useListFilters({ recordedById: '', paymentMethod: '', period: '', dateFrom: '', dateTo: '' });
+    useListFilters({
+      recordedById: '',
+      paymentMethod: '',
+      fulfillmentMode: '',
+      period: '',
+      dateFrom: '',
+      dateTo: ''});
   const dateRangeValue = { period: filters.period, dateFrom: filters.dateFrom, dateTo: filters.dateTo };
 
   const methodLabel = (method: string) =>
@@ -35,8 +43,7 @@ export function IncomePage() {
     pending: t('finance.income.status.pending'),
     completed: t('finance.income.status.completed'),
     failed: t('finance.income.status.failed'),
-    refunded: t('finance.income.status.refunded'),
-  };
+    refunded: t('finance.income.status.refunded')};
 
   return (
     <div className="space-y-6">
@@ -85,21 +92,26 @@ export function IncomePage() {
             label: t('finance.income.method'),
             value: filters.paymentMethod,
             options: paymentMethods.map((m) => ({ value: m.value, label: m.label })),
-            onChange: (value) => setFilter('paymentMethod', value),
-          },
+            onChange: (value) => setFilter('paymentMethod', value)},
           {
             key: 'recordedById',
             label: t('finance.income.recordedBy'),
             value: filters.recordedById,
             options: (recorders ?? []).map((r) => ({ value: r.id, label: r.fullName })),
-            onChange: (value) => setFilter('recordedById', value),
-          },
+            onChange: (value) => setFilter('recordedById', value)},
+          {
+            key: 'fulfillmentMode',
+            label: t('orders.filters.fulfillmentMode'),
+            value: filters.fulfillmentMode,
+            options: [
+              { value: 'workshop', label: t('fulfillmentMode.workshop') },
+              { value: 'on_site', label: t('fulfillmentMode.on_site') },
+            ],
+            onChange: (value) => setFilter('fulfillmentMode', value)},
         ]}
         onClear={clearAll}
         showClear={hasActiveFilters}
       />
-
-      <DateRangeChips value={dateRangeValue} onChange={setFilters} />
 
       <PaginatedListView<IncomeRecord>
         queryKey={['reports', 'finance', 'income', params]}
@@ -115,6 +127,7 @@ export function IncomePage() {
               <TableRow>
                 <TableIndexHead />
                 <TableHead>{t('finance.waivers.order')}</TableHead>
+                <TableHead>{t('orders.table.fulfillmentMode')}</TableHead>
                 <TableHead>{t('common.fields.customer')}</TableHead>
                 <TableHead>{t('finance.income.amount')}</TableHead>
                 <TableHead>{t('finance.income.method')}</TableHead>
@@ -136,6 +149,9 @@ export function IncomePage() {
                     >
                       #{r.orderNumber}
                     </Link>
+                  </TableCell>
+                  <TableCell>
+                    <FulfillmentModeBadge mode={r.fulfillmentMode} short />
                   </TableCell>
                   <TableCell>{r.customerName ?? '—'}</TableCell>
                   <TableCell>

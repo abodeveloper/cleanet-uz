@@ -11,21 +11,19 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import type { LucideIcon,
+} from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import {
   PageHeader,
   PaginatedListView,
   ListToolbar,
-  DateRangeFilter,
-  DateRangeChips,
-  TableIndexHead,
+  DateRangeFilter, TableIndexHead,
   TableIndexCell,
   AuditDetailLine,
   AuditDetailStack,
   AuditChangeValue,
-  AuditCsvExportButton,
-} from '@/components/common';
+  AuditCsvExportButton } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import {
   Table,
@@ -86,16 +84,14 @@ const actionTone: Record<DomainAuditAction, string> = {
   create:
     'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400',
   update: 'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-400',
-  delete: 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400',
-};
+  delete: 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400'};
 
 const ENTITY_ICONS: Record<DomainAuditEntityType, LucideIcon> = {
   company: Building2,
   service: Wrench,
   payroll_settings: Settings2,
   compensation_plan: UserRound,
-  customer: Users,
-};
+  customer: Users};
 
 type Props = {
   category: 'settings' | 'customers';
@@ -107,8 +103,7 @@ type Props = {
 function DomainDetailCell({
   lines,
   note,
-  noteLabel,
-}: {
+  noteLabel}: {
   lines: AuditSummaryLine[];
   note?: string | null;
   noteLabel: string;
@@ -162,8 +157,7 @@ function DomainDetailPanel({
   note,
   entityId,
   fieldLabel,
-  formatValue,
-}: {
+  formatValue}: {
   view: ReturnType<typeof parseAuditSnapshot>;
   note?: string | null;
   entityId: string;
@@ -179,8 +173,7 @@ function DomainDetailPanel({
             from={formatValue(c.key, c.from)}
             to={formatValue(c.key, c.to)}
           />
-        ),
-      }))
+        )}))
     : Object.entries(view.fields)
         .filter(([, v]) => v != null && v !== '')
         .slice(0, 12)
@@ -190,8 +183,7 @@ function DomainDetailPanel({
             <span className="font-medium tabular-nums">
               {formatValue(key, value)}
             </span>
-          ),
-        }));
+          )}));
 
   return (
     <div className="space-y-2 text-sm">
@@ -237,8 +229,7 @@ export function DomainAuditPage({
   category,
   titleKey,
   descriptionKey,
-  icon: Icon = Settings2,
-}: Props) {
+  icon: Icon = Settings2}: Props) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
   const { roles } = useLabels();
@@ -254,15 +245,13 @@ export function DomainAuditPage({
     setFilters,
     params,
     hasActiveFilters,
-    clearAll,
-  } = useListFilters({
+    clearAll} = useListFilters({
     entityType: '',
     action: '',
     actorId: '',
     period: '',
     dateFrom: '',
-    dateTo: '',
-  });
+    dateTo: ''});
 
   const listParams = useMemo(
     () => ({ ...params, category }),
@@ -274,26 +263,22 @@ export function DomainAuditPage({
     queryFn: () =>
       api
         .get<{ data: UserItem[] }>('/users', {
-          params: { limit: 100, page: 1 },
-        })
+          params: { limit: 100, page: 1 }})
         .then((r) => r.data),
-    staleTime: 5 * 60 * 1000,
-  });
+    staleTime: 5 * 60 * 1000});
 
   const actorOptions = useMemo(
     () =>
       (usersPage?.data ?? []).map((u) => ({
         value: u.id,
-        label: u.fullName,
-      })),
+        label: u.fullName})),
     [usersPage],
   );
 
   const dateRangeValue = {
     period: filters.period,
     dateFrom: filters.dateFrom,
-    dateTo: filters.dateTo,
-  };
+    dateTo: filters.dateTo};
 
   const fieldLabel = (key: string) => {
     const i18nKey = `auditHub.domain.fields.${key}`;
@@ -337,8 +322,7 @@ export function DomainAuditPage({
               ),
               [t('auditHub.domain.colActor')]: row.actorName ?? '',
               [t('finance.audit.colNote')]: row.note ?? '',
-              [t('auditHub.domain.colDate')]: formatDateTime(row.createdAt),
-            })}
+              [t('auditHub.domain.colDate')]: formatDateTime(row.createdAt)})}
           />
         }
       />
@@ -360,34 +344,27 @@ export function DomainAuditPage({
             label: t('auditHub.domain.colActor'),
             value: filters.actorId,
             options: actorOptions,
-            onChange: (value) => setFilter('actorId', value),
-          },
+            onChange: (value) => setFilter('actorId', value)},
           {
             key: 'entityType',
             label: t('auditHub.domain.colEntity'),
             value: filters.entityType,
             options: entityTypes.map((type) => ({
               value: type,
-              label: t(`auditHub.domain.entity.${type}`),
-            })),
-            onChange: (value) => setFilter('entityType', value),
-          },
+              label: t(`auditHub.domain.entity.${type}`)})),
+            onChange: (value) => setFilter('entityType', value)},
           {
             key: 'action',
             label: t('auditHub.domain.colAction'),
             value: filters.action,
             options: ACTIONS.map((action) => ({
               value: action,
-              label: t(`auditHub.domain.action.${action}`),
-            })),
-            onChange: (value) => setFilter('action', value),
-          },
+              label: t(`auditHub.domain.action.${action}`)})),
+            onChange: (value) => setFilter('action', value)},
         ]}
         onClear={clearAll}
         showClear={hasActiveFilters}
       />
-
-      <DateRangeChips value={dateRangeValue} onChange={setFilters} />
 
       <PaginatedListView<DomainAuditRow>
         queryKey={['audit', 'domain', category, listParams]}

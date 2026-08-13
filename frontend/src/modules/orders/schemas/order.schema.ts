@@ -86,7 +86,20 @@ export type CreateOrderFormData = z.infer<typeof createOrderSchema>;
 /**
  * To'lov formasi sxemasi. `commentThreshold` — korxonaning izohsiz kechish
  * chegarasi; undan katta summa kechilsa izoh majburiy bo'ladi.
+ *
+ * Qator summasi 0 bo'lishi mumkin (qarzga qoldirish) — yuborishda filtrlanadi.
  */
+const tenderLineFormSchema = z.object({
+  paymentMethod: z.enum(['cash', 'click', 'terminal']),
+  amount: z
+    .string()
+    .refine(
+      (v) => v.trim() === '' || (isNonNegativeNumber(v) && Number(v) >= 0),
+      { message: "To'g'ri summa kiriting" },
+    ),
+  receiptUrl: z.string().nullish(),
+});
+
 export const tenderLineSchema = z.object({
   paymentMethod: z.enum(['cash', 'click', 'terminal']),
   amount: z
@@ -98,13 +111,13 @@ export const tenderLineSchema = z.object({
   receiptUrl: z.string().nullish(),
 });
 
-export type TenderLineData = z.infer<typeof tenderLineSchema>;
+export type TenderLineData = z.infer<typeof tenderLineFormSchema>;
 
 export function makeCompletePaymentSchema(commentThreshold = 0) {
   return z
     .object({
-      // Aralash to'lov: usullar bo'yicha qatorlar. Bo'sh = to'lovsiz (qarzga).
-      lines: z.array(tenderLineSchema),
+      // Aralash to'lov: usullar bo'yicha qatorlar. Bo'sh / 0 = to'lovsiz (qarzga).
+      lines: z.array(tenderLineFormSchema),
       debtDueAt: z.string().optional(),
       waiveAmount: z.string().optional(),
       waiveReason: z.string().optional(),

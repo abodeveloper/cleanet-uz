@@ -1,0 +1,92 @@
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
+import { Type } from 'class-transformer';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export class AssistantTurnDto {
+  @ApiProperty({ enum: ['user', 'assistant'] })
+  @IsIn(['user', 'assistant'])
+  role: 'user' | 'assistant';
+
+  @ApiProperty({ description: 'Xabar matni' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(2000)
+  text: string;
+}
+
+export class AssistantPageDto {
+  @ApiProperty({ example: '/tasks', description: 'Sahifa yo‘li' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  href: string;
+
+  @ApiProperty({ example: 'Vazifalar', description: 'Menyudagi nomi' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(60)
+  label: string;
+}
+
+export class AskAssistantDto {
+  @ApiProperty({
+    example: 'Buyurtmani yetkazishga qanday tayyorlayman?',
+    description: 'Xodim savoli (max 1000 belgi)',
+  })
+  @IsString()
+  @MinLength(2)
+  @MaxLength(1000)
+  message: string;
+
+  @ApiPropertyOptional({
+    example: '/orders',
+    description: 'Joriy sahifa yo‘li (kontekst)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  pagePath?: string;
+
+  @ApiPropertyOptional({
+    example: 'uz-latn',
+    description: 'Javob tili (uz-latn, uz-cyrl, ru, en)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  locale?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Oldingi suhbat (multi-turn kontekst, oxirgi bir nechta xabar)',
+    type: [AssistantTurnDto],
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(8)
+  @ValidateNested({ each: true })
+  @Type(() => AssistantTurnDto)
+  history?: AssistantTurnDto[];
+
+  @ApiPropertyOptional({
+    description:
+      'Foydalanuvchi menyusidagi sahifalar (sidebar bilan bir manbadan). ' +
+      'Server rolga qarab qayta filtrlaydi; berilmasa serverdagi zaxira ro‘yxat ishlatiladi.',
+    type: [AssistantPageDto],
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(40)
+  @ValidateNested({ each: true })
+  @Type(() => AssistantPageDto)
+  pages?: AssistantPageDto[];
+}

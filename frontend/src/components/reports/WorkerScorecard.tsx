@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   CalendarDays,
   Package,
@@ -13,21 +14,58 @@ import {
   Boxes,
 } from 'lucide-react';
 import { MetricCard, SectionHeading, WorkCountShareValue } from '@/pages/dashboard/_components';
+import { GrowthPill } from '@/components/charts';
 import type { RoleScorecard } from '@/modules/reports';
 import { formatMoney, formatNumber } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 
+/** Oldingi davrga nisbatan o‘sish — WorkforceDetail growth maydonlari. */
+export type WorkerScorecardGrowth = {
+  workCountGrowth?: number | null;
+  totalMeasureGrowth?: number | null;
+  activeDaysGrowth?: number | null;
+  avgPerDayGrowth?: number | null;
+  rewashRateGrowth?: number | null;
+  pickupCountGrowth?: number | null;
+  deliveryCountGrowth?: number | null;
+  ordersCreatedGrowth?: number | null;
+  revenueGrowth?: number | null;
+  conversionRateGrowth?: number | null;
+  cancelRateGrowth?: number | null;
+  cashCollectedGrowth?: number | null;
+  onTimeRateGrowth?: number | null;
+  tripsGrowth?: number | null;
+};
+
+function withGrowth(
+  text: ReactNode | undefined,
+  growth: number | null | undefined,
+  invert?: boolean,
+): ReactNode | undefined {
+  if (growth == null && (text == null || text === '')) return text;
+  if (growth == null) return text;
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+      {text != null && text !== '' ? <span>{text}</span> : null}
+      <GrowthPill value={growth} invert={invert} />
+    </div>
+  );
+}
+
 export function WorkerScorecard({
   scorecard,
+  growth,
   onRewashClick,
   onTopRewashClick,
 }: {
   scorecard: RoleScorecard;
+  growth?: WorkerScorecardGrowth;
   onRewashClick?: () => void;
   onTopRewashClick?: (serviceId: string) => void;
 }) {
   const { t } = useTranslation();
   const sc = scorecard;
+  const g = growth ?? {};
 
   if (sc.kind === 'washer' || sc.kind === 'packager') {
     return (
@@ -48,9 +86,10 @@ export function WorkerScorecard({
             }
             icon={Package}
             tone="blue"
-            sub={t('reports.workforce.activeDaysSub', {
-              count: sc.activeDays,
-            })}
+            sub={withGrowth(
+              t('reports.workforce.activeDaysSub', { count: sc.activeDays }),
+              g.workCountGrowth,
+            )}
             hint={t('reports.workforce.hintItemsParticipated')}
           />
           <MetricCard
@@ -58,9 +97,13 @@ export function WorkerScorecard({
             value={`${sc.rewashRate}%`}
             icon={ShieldAlert}
             tone="violet"
-            sub={t('reports.workforce.returnedCount', {
-              count: sc.itemsReturned,
-            })}
+            sub={withGrowth(
+              t('reports.workforce.returnedCount', {
+                count: sc.itemsReturned,
+              }),
+              g.rewashRateGrowth,
+              true,
+            )}
             hint={t('reports.workforce.hintRewash')}
             onClick={
               sc.itemsReturned > 0 && onRewashClick
@@ -73,18 +116,22 @@ export function WorkerScorecard({
             value={sc.avgPerDay}
             icon={CalendarDays}
             tone="teal"
-            sub={t('reports.workforce.activeDaysSub', { count: sc.activeDays })}
+            sub={withGrowth(
+              t('reports.workforce.activeDaysSub', { count: sc.activeDays }),
+              g.avgPerDayGrowth,
+            )}
           />
           <MetricCard
             label={t('reports.workforce.measureSqm')}
             value={formatNumber(sc.measureSqm)}
             icon={TrendingUp}
             tone="green"
-            sub={
+            sub={withGrowth(
               sc.avgSqmPerDay
                 ? t('myReports.avgPerDaySub', { value: sc.avgSqmPerDay })
-                : undefined
-            }
+                : undefined,
+              g.totalMeasureGrowth,
+            )}
             hint={t('reports.workforce.hintMeasureSqm')}
           />
           <MetricCard
@@ -175,21 +222,26 @@ export function WorkerScorecard({
             value={sc.ordersCreated}
             icon={ShoppingBag}
             tone="blue"
-            sub={t('reports.workforce.cancelledSub', {
-              count: sc.ordersCancelled,
-            })}
+            sub={withGrowth(
+              t('reports.workforce.cancelledSub', {
+                count: sc.ordersCancelled,
+              }),
+              g.ordersCreatedGrowth,
+            )}
           />
           <MetricCard
             label={t('reports.workforce.cancelRate')}
             value={`${sc.cancelRate}%`}
             icon={Receipt}
             tone="violet"
+            sub={withGrowth(undefined, g.cancelRateGrowth, true)}
           />
           <MetricCard
             label={t('reports.workforce.revenueGenerated')}
             value={formatMoney(sc.revenue)}
             icon={TrendingUp}
             tone="green"
+            sub={withGrowth(undefined, g.revenueGrowth)}
           />
           <MetricCard
             label={t('reports.kpi.avgCheck')}
@@ -206,17 +258,23 @@ export function WorkerScorecard({
             }
             icon={PhoneCall}
             tone="violet"
-            sub={t('reports.customers.conversionSub', {
-              converted: sc.conversions,
-              total: sc.followUps,
-            })}
+            sub={withGrowth(
+              t('reports.customers.conversionSub', {
+                converted: sc.conversions,
+                total: sc.followUps,
+              }),
+              g.conversionRateGrowth,
+            )}
           />
           <MetricCard
             label={t('reports.workforce.avgPerDayLabel')}
             value={sc.avgPerDay}
             icon={CalendarDays}
             tone="blue"
-            sub={t('reports.workforce.activeDaysSub', { count: sc.activeDays })}
+            sub={withGrowth(
+              t('reports.workforce.activeDaysSub', { count: sc.activeDays }),
+              g.avgPerDayGrowth,
+            )}
           />
         </div>
       </div>
@@ -269,19 +327,21 @@ export function WorkerScorecard({
             value={sc.pickups}
             icon={Package}
             tone="blue"
-            sub={
+            sub={withGrowth(
               sc.pickupOnTimeRate != null
                 ? t('reports.workforce.pickupOnTimeSub', {
                     rate: sc.pickupOnTimeRate,
                   })
-                : undefined
-            }
+                : undefined,
+              g.pickupCountGrowth,
+            )}
           />
           <MetricCard
             label={t('dashboard.myStats.deliveries')}
             value={sc.deliveries}
             icon={Truck}
             tone="teal"
+            sub={withGrowth(undefined, g.deliveryCountGrowth)}
           />
           <MetricCard
             label={t('reports.orders.onTimeRate')}
@@ -291,6 +351,7 @@ export function WorkerScorecard({
             icon={Timer}
             tone="green"
             hint={t('reports.hints.onTimeRate')}
+            sub={withGrowth(undefined, g.onTimeRateGrowth)}
           />
           <MetricCard
             label={t('reports.workforce.revenueDelivered')}
@@ -303,9 +364,12 @@ export function WorkerScorecard({
             value={formatMoney(sc.cashCollected)}
             icon={Wallet}
             tone="green"
-            sub={t('reports.workforce.cashPaymentsSub', {
-              count: sc.cashPayments,
-            })}
+            sub={withGrowth(
+              t('reports.workforce.cashPaymentsSub', {
+                count: sc.cashPayments,
+              }),
+              g.cashCollectedGrowth,
+            )}
           />
           <MetricCard
             label={t('reports.workforce.compareTrips')}
@@ -313,13 +377,14 @@ export function WorkerScorecard({
             icon={Truck}
             tone="blue"
             hint={t('reports.workforce.compareTripsSub')}
-            sub={
+            sub={withGrowth(
               sc.activeDays != null
                 ? t('reports.workforce.activeDaysSub', {
                     count: sc.activeDays,
                   })
-                : undefined
-            }
+                : undefined,
+              g.tripsGrowth,
+            )}
           />
         </div>
       </div>

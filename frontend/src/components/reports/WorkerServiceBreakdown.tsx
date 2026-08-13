@@ -16,6 +16,8 @@ import {
   WorkerWorkLinesDialog,
   type WorkLinesFilter,
 } from '@/components/reports/WorkerWorkLinesDialog';
+import { TableEmpty } from '@/components/charts';
+import { Layers } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 
@@ -35,13 +37,14 @@ export function WorkerServiceBreakdown({
   const [filter, setFilter] = useState<WorkLinesFilter>(null);
   const canDrill = !!workerId && !!range;
 
-  if (rows.length === 0) return null;
-
   return (
     <div className="space-y-3">
       <SectionHeading>{t('reports.workforce.byService')}</SectionHeading>
       <Card>
         <CardContent className="p-0">
+          {rows.length === 0 ? (
+            <TableEmpty label={t('reports.empty')} icon={Layers} />
+          ) : (
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -122,6 +125,7 @@ export function WorkerServiceBreakdown({
               })}
             </TableBody>
           </Table>
+          )}
         </CardContent>
       </Card>
 

@@ -1,0 +1,367 @@
+import { UserRole } from '../../../common/enums';
+import { sanitizePromptText } from './assistant-message.util';
+import type {
+  AssistantDataToolName,
+  AssistantNavLink,
+  AssistantToolResult,
+} from './assistant-tool.types';
+
+const ALL_COMPANY: UserRole[] = [
+  UserRole.COMPANY_ADMIN,
+  UserRole.OPERATOR,
+  UserRole.CASHIER,
+  UserRole.DRIVER,
+  UserRole.WASHER,
+  UserRole.PACKAGER,
+  UserRole.ON_SITE_WASHER,
+];
+
+const ADMIN_OP_CASH: UserRole[] = [
+  UserRole.COMPANY_ADMIN,
+  UserRole.OPERATOR,
+  UserRole.CASHIER,
+];
+
+const ADMIN_CASH: UserRole[] = [UserRole.COMPANY_ADMIN, UserRole.CASHIER];
+const ADMIN_OP: UserRole[] = [UserRole.COMPANY_ADMIN, UserRole.OPERATOR];
+const FIELD: UserRole[] = [
+  UserRole.DRIVER,
+  UserRole.WASHER,
+  UserRole.PACKAGER,
+  UserRole.ON_SITE_WASHER,
+];
+
+type PageDef = { href: string; label: string; roles: UserRole[] };
+
+const PAGES: PageDef[] = [
+  {
+    href: '/',
+    label: 'Bosh sahifa',
+    roles: [...ALL_COMPANY, UserRole.SUPER_ADMIN],
+  },
+  { href: '/orders', label: 'Buyurtmalar', roles: ALL_COMPANY },
+  { href: '/orders/new', label: 'Yangi buyurtma', roles: ADMIN_OP },
+  { href: '/customers', label: 'Mijozlar', roles: ADMIN_OP_CASH },
+  { href: '/debtors', label: 'Qarzdorlar', roles: ADMIN_CASH },
+  {
+    href: '/tasks',
+    label: 'Vazifalar',
+    roles: [UserRole.COMPANY_ADMIN, ...FIELD],
+  },
+  {
+    href: '/intake',
+    label: 'Qabul qilish',
+    roles: [UserRole.COMPANY_ADMIN, UserRole.PACKAGER],
+  },
+  {
+    href: '/ready-orders',
+    label: 'Tayyor buyurtmalar',
+    roles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR, UserRole.PACKAGER],
+  },
+  {
+    href: '/warehouse',
+    label: 'Ombor',
+    roles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR, UserRole.PACKAGER],
+  },
+  {
+    href: '/operations/workshop',
+    label: 'Ishxona',
+    roles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR],
+  },
+  {
+    href: '/operations/logistics',
+    label: 'Logistika',
+    roles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR],
+  },
+  { href: '/finance/income', label: 'Kirim', roles: ADMIN_CASH },
+  {
+    href: '/finance/expenses',
+    label: 'Chiqim',
+    roles: [UserRole.COMPANY_ADMIN, UserRole.CASHIER, ...FIELD],
+  },
+  { href: '/finance/waivers', label: 'Kechilgan summalar', roles: ADMIN_CASH },
+  { href: '/finance/cash-close', label: 'Kunlik yopish', roles: ADMIN_CASH },
+  { href: '/cash-handover', label: 'Kassa', roles: ADMIN_CASH },
+  { href: '/payroll', label: 'Ish haqi', roles: ADMIN_CASH },
+  {
+    href: '/payroll/accounts',
+    label: 'Xodim hisoblari',
+    roles: ADMIN_CASH,
+  },
+  {
+    href: '/reports/services',
+    label: 'Xizmatlar hisoboti',
+    roles: [UserRole.COMPANY_ADMIN],
+  },
+  {
+    href: '/reports/workforce',
+    label: 'Xodimlar hisoboti',
+    roles: [UserRole.COMPANY_ADMIN],
+  },
+  {
+    href: '/finance/ledger',
+    label: 'Pul qoldiqlari',
+    roles: [UserRole.COMPANY_ADMIN],
+  },
+  { href: '/services', label: 'Xizmatlar', roles: [UserRole.COMPANY_ADMIN] },
+  { href: '/users', label: 'Xodimlar', roles: [UserRole.COMPANY_ADMIN] },
+  { href: '/audit', label: 'Nazorat jurnali', roles: [UserRole.COMPANY_ADMIN] },
+  { href: '/follow-ups', label: 'Qo‘ng‘iroqlar', roles: ADMIN_OP },
+  {
+    href: '/reports/overview',
+    label: 'Hisobot',
+    roles: [UserRole.COMPANY_ADMIN],
+  },
+  {
+    href: '/reports/orders',
+    label: 'Buyurtmalar hisoboti',
+    roles: [UserRole.COMPANY_ADMIN],
+  },
+  {
+    href: '/reports/customers',
+    label: 'Mijozlar hisoboti',
+    roles: [UserRole.COMPANY_ADMIN],
+  },
+  {
+    href: '/reports/finance',
+    label: 'Foyda va zarar',
+    roles: [UserRole.COMPANY_ADMIN],
+  },
+  {
+    href: '/my-stats',
+    label: 'Ish statistikasi',
+    roles: [...FIELD, UserRole.OPERATOR, UserRole.CASHIER],
+  },
+  { href: '/my-work', label: 'Bajarilgan ishlarim', roles: FIELD },
+  {
+    href: '/my-cash',
+    label: 'Mening naqdim',
+    roles: [UserRole.DRIVER, UserRole.ON_SITE_WASHER],
+  },
+  {
+    href: '/my-account',
+    label: 'Hisobim',
+    roles: [...FIELD, UserRole.OPERATOR, UserRole.CASHIER],
+  },
+  // DIQQAT: /my-reports bu yerda YO‘Q — u marshrut sifatida ochiladi, lekin
+  // hech kimning menyusida turmaydi. Menyuda yo‘q sahifani AI aytmasligi kerak.
+  {
+    href: '/my-pay',
+    label: 'Ish haqim',
+    roles: [...FIELD, UserRole.OPERATOR, UserRole.CASHIER],
+  },
+  {
+    href: '/settings',
+    label: 'Sozlamalar',
+    roles: [...ALL_COMPANY, UserRole.SUPER_ADMIN],
+  },
+  { href: '/companies', label: 'Korxonalar', roles: [UserRole.SUPER_ADMIN] },
+];
+
+const TOOL_PAGES: Partial<Record<AssistantDataToolName, string[]>> = {
+  dashboard_summary: ['/'],
+  finance_summary: ['/finance/income', '/finance/expenses'],
+  overview_stats: ['/reports/overview'],
+  orders_report: ['/reports/orders', '/orders'],
+  my_work_stats: ['/my-stats'],
+  tasks_summary: ['/tasks', '/ready-orders'],
+  order_lookup: ['/orders'],
+  debtors_summary: ['/debtors'],
+  debtors_top: ['/debtors'],
+  customer_debt_search: ['/debtors', '/customers'],
+  customer_lookup: ['/customers'],
+  finance_income_period: ['/finance/income'],
+  expenses_summary: ['/finance/expenses'],
+  expenses_period: ['/finance/expenses'],
+  customers_report: ['/reports/customers'],
+  pending_orders: ['/orders', '/operations/workshop'],
+};
+
+const PREFIX_TO_HREF: Record<string, string> = {
+  '/': '/',
+  '/orders': '/orders',
+  '/orders/new': '/orders/new',
+  '/customers': '/customers',
+  '/debtors': '/debtors',
+  '/tasks': '/tasks',
+  '/intake': '/intake',
+  '/ready-orders': '/ready-orders',
+  '/warehouse': '/warehouse',
+  '/operations': '/operations/workshop',
+  '/finance': '/finance/income',
+  '/finance/expenses': '/finance/expenses',
+  '/finance/waivers': '/finance/waivers',
+  '/finance/ledger': '/finance/ledger',
+  '/cash-handover': '/cash-handover',
+  '/payroll': '/payroll',
+  '/services': '/services',
+  '/users': '/users',
+  '/audit': '/audit',
+  '/follow-ups': '/follow-ups',
+  '/reports': '/reports/overview',
+  '/settings': '/settings',
+  '/companies': '/companies',
+  '/my-stats': '/my-stats',
+  '/my-work': '/my-work',
+  '/my-pay': '/my-pay',
+  '/my-cash': '/my-cash',
+  '/my-account': '/my-account',
+  '/my-reports': '/my-reports',
+};
+
+function pageByHref(href: string): PageDef | undefined {
+  return PAGES.find((p) => p.href === href);
+}
+
+export function canOpenAssistantHref(role: UserRole, href: string): boolean {
+  const path = href.split('?')[0];
+  if (path.startsWith('/orders/') && path !== '/orders/new') {
+    return ALL_COMPANY.includes(role);
+  }
+  if (path.startsWith('/customers/') && path !== '/customers') {
+    return ADMIN_OP_CASH.includes(role);
+  }
+  if (path.startsWith('/my-cash')) {
+    return role === UserRole.DRIVER || role === UserRole.ON_SITE_WASHER;
+  }
+  const page = pageByHref(path);
+  if (page) return page.roles.includes(role);
+  const prefix = Object.keys(PREFIX_TO_HREF)
+    .filter((p) => p !== '/' && path.startsWith(p))
+    .sort((a, b) => b.length - a.length)[0];
+  if (prefix) {
+    const mapped = pageByHref(PREFIX_TO_HREF[prefix]);
+    return mapped ? mapped.roles.includes(role) : false;
+  }
+  return (
+    path === '/' &&
+    (ALL_COMPANY.includes(role) || role === UserRole.SUPER_ADMIN)
+  );
+}
+
+/**
+ * Rol ocha oladigan BARCHA sahifalar — AI promptiga yuboriladigan yagona
+ * sahifa lug‘ati.
+ *
+ * Buni «Ochish» tugmalari bilan aralashtirmang: tugmalar faqat haqiqiy
+ * ma'lumot manbasidan yig‘iladi, bu ro‘yxat esa modelga «qaysi sahifalar
+ * umuman bor» degan asosni beradi. Ro‘yxatsiz model nomlarni taxminan
+ * yozadi yoki mavjud bo‘lmagan sahifani o‘ylab topadi.
+ */
+export function pagesForRole(role: UserRole): AssistantNavLink[] {
+  return PAGES.filter((page) => page.roles.includes(role)).map((page) => ({
+    href: page.href,
+    label: page.label,
+    kind: 'page' as const,
+  }));
+}
+
+/**
+ * Model ishlatishi mumkin bo‘lgan sahifa nomlarini aniqlaydi.
+ *
+ * Asosiy manba — mijoz yuborgan menyu (sidebar bilan bir joydan hisoblangan:
+ * rol, til va platformaga to‘g‘ri keladi). Mijoz ma'lumoti ishonchsiz, shuning
+ * uchun har bir yo‘l serverda rol bo‘yicha qayta tekshiriladi, nom tozalanadi,
+ * dublikat va tashqi URL tashlanadi. Ro‘yxat kelmasa yoki hammasi rad etilsa —
+ * serverdagi zaxira ishlatiladi.
+ */
+export function resolveAvailablePages(
+  role: UserRole,
+  incoming?: Array<{ href?: string; label?: string }> | null,
+): AssistantNavLink[] {
+  const pages: AssistantNavLink[] = [];
+  const seen = new Set<string>();
+
+  for (const page of incoming ?? []) {
+    const href = page?.href?.trim() ?? '';
+    if (!href.startsWith('/') || href.startsWith('//')) continue;
+    if (seen.has(href)) continue;
+    if (!canOpenAssistantHref(role, href)) continue;
+
+    const label = sanitizePromptText(page?.label, 60);
+    if (!label) continue;
+
+    seen.add(href);
+    pages.push({ href, label, kind: 'page' });
+  }
+
+  return pages.length > 0 ? pages : pagesForRole(role);
+}
+
+export function orderNavLink(
+  id: string,
+  orderNumber: number,
+): AssistantNavLink {
+  return {
+    href: `/orders/${id}`,
+    label: `Buyurtma #${orderNumber}`,
+    kind: 'order',
+  };
+}
+
+export function customerNavLink(id: string, name: string): AssistantNavLink {
+  // Ism promptga ham tushadi — struktura belgilari olib tashlanadi.
+  const label =
+    name
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\x00-\x1f\x7f`*_#>|\\]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim() || 'Mijoz';
+  return {
+    href: `/customers/${id}`,
+    label: label.length > 28 ? `${label.slice(0, 26)}…` : label,
+    kind: 'customer',
+  };
+}
+
+function pageLink(href: string): AssistantNavLink | null {
+  const page = pageByHref(href);
+  if (!page) return null;
+  return { href: page.href, label: page.label, kind: 'page' };
+}
+
+function dedupe(links: AssistantNavLink[]): AssistantNavLink[] {
+  const seen = new Set<string>();
+  const out: AssistantNavLink[] = [];
+  for (const link of links) {
+    if (!link.href.startsWith('/') || seen.has(link.href)) continue;
+    seen.add(link.href);
+    out.push(link);
+  }
+  return out;
+}
+
+/**
+ * Javob ostidagi «Ochish» tugmalari.
+ *
+ * FAQAT ishlatilgan ma'lumot manbasidan yig‘iladi: topilgan buyurtma/mijoz va
+ * shu tool tegishli bo‘lgan sahifa. Ilgari bilim bo‘limlari, joriy sahifa va
+ * savoldagi kalit so‘zlardan ham tugma yasalardi — natijada javobda umuman
+ * tilga olinmagan («Bosh sahifa») yoki foydalanuvchi ayni turgan sahifa
+ * chiqib, chalkashlik tug‘dirardi. Sahifa nomlari endi javob matnining
+ * o‘zida bosiladi, shuning uchun bu taxminlar keraksiz.
+ */
+export function collectAssistantLinks(opts: {
+  role: UserRole;
+  toolResults: AssistantToolResult[];
+}): AssistantNavLink[] {
+  const { role, toolResults } = opts;
+  const collected: AssistantNavLink[] = [];
+
+  for (const result of toolResults) {
+    if (!result.ok) continue;
+    if (result.links?.length) collected.push(...result.links);
+    for (const href of TOOL_PAGES[result.name] ?? []) {
+      const link = pageLink(href);
+      if (link) collected.push(link);
+    }
+  }
+
+  const filtered = dedupe(collected).filter((l) =>
+    canOpenAssistantHref(role, l.href),
+  );
+
+  const entities = filtered.filter((l) => l.kind !== 'page');
+  const pages = filtered.filter((l) => l.kind === 'page');
+  return [...entities.slice(0, 4), ...pages.slice(0, 3)].slice(0, 6);
+}

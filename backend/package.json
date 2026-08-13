@@ -6,7 +6,10 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
+    "prebuild": "npm run test:ai-sync",
     "build": "nest build",
+    "test:ai-sync": "jest --runInBand \"src/modules/ai-assistant/.*-sync\\.spec\\.ts$\"",
+    "test:knowledge": "jest --runInBand src/modules/ai-assistant/knowledge/knowledge-sync.spec.ts",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",

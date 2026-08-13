@@ -24,7 +24,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { TrendingUp, TrendingDown } from "lucide-react";
+import { Inbox, Table2, TrendingUp, TrendingDown, type LucideIcon } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -130,7 +130,13 @@ export function ChartCard({
   className?: string;
 }) {
   return (
-    <Card className={cn(CHART_PALETTE, "min-w-0 overflow-hidden", className)}>
+    <Card
+      className={cn(
+        CHART_PALETTE,
+        "flex h-full min-w-0 flex-col overflow-hidden",
+        className,
+      )}
+    >
       <CardHeader className="flex-row items-start justify-between gap-2 space-y-0 pb-3">
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-1.5">
@@ -143,15 +149,57 @@ export function ChartCard({
         </div>
         {action}
       </CardHeader>
-      <CardContent className="min-w-0 overflow-hidden">{children}</CardContent>
+      <CardContent className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        {children}
+      </CardContent>
     </Card>
   );
 }
 
-export function ChartEmpty({ label }: { label: string }) {
+export function ChartEmpty({
+  label,
+  description,
+  icon: Icon = Inbox,
+}: {
+  label: string;
+  description?: string;
+  icon?: LucideIcon;
+}) {
   return (
-    <div className="flex h-44 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border/60 bg-muted/20 px-4 text-center">
-      <p className="text-sm text-muted-foreground">{label}</p>
+    <div className="flex min-h-44 w-full flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border/60 bg-gradient-to-b from-muted/30 to-muted/10 px-4 py-8 text-center">
+      <div className="relative">
+        <div className="absolute inset-0 -z-10 rounded-full bg-muted-foreground/10 blur-xl" />
+        <div className="flex size-11 items-center justify-center rounded-2xl bg-gradient-to-br from-muted to-background text-muted-foreground shadow-sm ring-1 ring-border/70">
+          <Icon className="size-5" strokeWidth={1.75} aria-hidden />
+        </div>
+      </div>
+      <div className="space-y-0.5">
+        <p className="text-sm font-medium text-foreground/80">{label}</p>
+        {description ? (
+          <p className="max-w-[16rem] text-xs leading-relaxed text-muted-foreground">
+            {description}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Jadval / ro‘yxat bo‘sh — ChartEmpty bilan bir xil uslub, card ichida. */
+export function TableEmpty({
+  label,
+  description,
+  icon: Icon = Table2,
+  className,
+}: {
+  label: string;
+  description?: string;
+  icon?: LucideIcon;
+  className?: string;
+}) {
+  return (
+    <div className={cn("px-4 py-5 sm:px-6", className)}>
+      <ChartEmpty label={label} description={description} icon={Icon} />
     </div>
   );
 }
@@ -613,13 +661,18 @@ export function VBarChart({
   formatValue?: (n: number) => string;
   height?: number;
 }) {
+  const { locale } = useTranslation();
+  const tickFormatter = useCallback(
+    (n: number) => formatCompactNumber(n, locale),
+    [locale],
+  );
   const rows = items.filter((r) => r.value >= 0);
   if (!rows.length) return null;
   return (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart
         data={rows}
-        margin={{ top: 28, right: 8, left: 4, bottom: 48 }}
+        margin={{ top: 28, right: 12, left: 4, bottom: 48 }}
         barCategoryGap="28%"
       >
         <CartesianGrid
@@ -640,11 +693,9 @@ export function VBarChart({
         <YAxis
           tickLine={false}
           axisLine={false}
-          width={40}
+          width={locale === "en" ? 40 : 58}
           tick={{ fontSize: 11, fill: "var(--chart-axis)" }}
-          tickFormatter={(n: number) =>
-            Number.isInteger(n) ? String(n) : n.toFixed(1)
-          }
+          tickFormatter={tickFormatter}
         />
         <Tooltip
           cursor={{ fill: "var(--chart-grid)", opacity: 0.35 }}
@@ -690,7 +741,7 @@ export function DonutChart({
   size = 168,
   compact = false,
   legendBelow = false,
-  legendIncludeZero = false,
+  legendIncludeZero = true,
 }: {
   slices: DonutSlice[];
   centerLabel?: string;
@@ -701,7 +752,7 @@ export function DonutChart({
   compact?: boolean;
   /** Tor kartochkalarda legend doim pastga. Mobilida baribir pastga tushadi. */
   legendBelow?: boolean;
-  /** 0 qiymatli qatorlar ham legendda. */
+  /** 0 qiymatli qatorlar ham legendda (default: true). */
   legendIncludeZero?: boolean;
 }) {
   const total = slices.reduce((s, x) => s + x.value, 0);
@@ -722,13 +773,14 @@ export function DonutChart({
         style={{ width: size, height: size }}
       >
         {centerValue || centerLabel ? (
-          <div className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center text-center">
+          <div className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center px-3 text-center">
             {centerValue && (
               <span
                 className={cn(
-                  "truncate font-semibold tabular-nums",
-                  large ? "max-w-[8rem] text-lg" : "max-w-[6.5rem] text-sm",
+                  "w-full max-w-[85%] truncate font-semibold tabular-nums leading-tight",
+                  large ? "text-base" : "text-xs sm:text-sm",
                 )}
+                title={centerValue}
               >
                 {centerValue}
               </span>
@@ -736,11 +788,10 @@ export function DonutChart({
             {centerLabel && (
               <span
                 className={cn(
-                  "mt-0.5 truncate leading-tight text-muted-foreground",
-                  large
-                    ? "max-w-[8rem] text-[11px]"
-                    : "max-w-[6.5rem] text-[10px]",
+                  "mt-0.5 w-full max-w-[85%] truncate leading-tight text-muted-foreground",
+                  large ? "text-[11px]" : "text-[10px]",
                 )}
+                title={centerLabel}
               >
                 {centerLabel}
               </span>
@@ -778,36 +829,49 @@ export function DonutChart({
       </div>
       <div
         className={cn(
-          "w-full min-w-0 flex-1 overflow-hidden",
-          compact ? "space-y-1.5" : "space-y-2",
+          "grid w-full min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_2.75rem_minmax(5.5rem,auto)] items-center gap-x-2.5 overflow-hidden",
+          compact ? "gap-y-1.5" : "gap-y-2",
         )}
       >
         {legendSlices.map((s, i) => {
           const pct = total > 0 ? (s.value / total) * 100 : 0;
           const colorIdx = slices.indexOf(s);
+          const isZero = s.value <= 0;
+          const rowClass = cn(
+            "text-sm",
+            compact && "leading-snug",
+            isZero && "opacity-55",
+          );
           return (
-            <div
-              key={`${s.label}-${i}`}
-              className={cn(
-                "grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 text-sm",
-                compact && "leading-snug",
-              )}
-            >
+            <div key={`${s.label}-${i}`} className="contents">
               <span
-                className="size-2.5 shrink-0 rounded-full"
+                className={cn("size-2.5 shrink-0 self-center rounded-full", rowClass)}
                 style={{
                   backgroundColor:
                     s.colorVar ??
                     SERIES[(colorIdx >= 0 ? colorIdx : i) % SERIES.length],
                 }}
               />
-              <span className="truncate text-muted-foreground" title={s.label}>
+              <span
+                className={cn("truncate text-muted-foreground", rowClass)}
+                title={s.label}
+              >
                 {s.label}
               </span>
-              <span className="tabular-nums text-muted-foreground">
+              <span
+                className={cn(
+                  "text-right tabular-nums text-muted-foreground",
+                  rowClass,
+                )}
+              >
                 {pct.toFixed(0)}%
               </span>
-              <span className="min-w-[1.5rem] text-right font-semibold tabular-nums">
+              <span
+                className={cn(
+                  "text-right font-semibold tabular-nums",
+                  rowClass,
+                )}
+              >
                 {formatValue(s.value)}
               </span>
             </div>

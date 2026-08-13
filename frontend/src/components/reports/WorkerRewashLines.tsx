@@ -8,6 +8,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { TableEmpty } from '@/components/charts';
+import { RotateCcw } from 'lucide-react';
 import {
   useWorkforceWorkLines,
   type DateRangeParams,
@@ -46,19 +48,23 @@ function formatLineDimensions(
   );
 }
 
-/** Davr ichidagi qayta yuvishga qaytgan buyurtma/buyumlar — pastdagi jadval. */
+/** Davr ichidagi qayta yuvish buyumlari — pastdagi jadval. */
 export function WorkerRewashLines({
   workerId,
   range,
   linkOrders = true,
+  /** Joyida yuvuvchi — sex/mijoz terminlari o‘rniga ochish matnlari */
+  variant = 'workshop',
 }: {
   workerId: string | 'me' | undefined;
   range: DateRangeParams;
   linkOrders?: boolean;
+  variant?: 'workshop' | 'on_site';
 }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
   const { rewashCategories } = useLabels();
+  const onSite = variant === 'on_site';
 
   const { data, isLoading, isError } = useWorkforceWorkLines(
     workerId,
@@ -72,10 +78,18 @@ export function WorkerRewashLines({
     <div id={REWASH_LINES_SECTION_ID} className="scroll-mt-6 space-y-3">
       <div>
         <SectionHeading>
-          {t('reports.workforce.linesRewashTitle')}
+          {t(
+            onSite
+              ? 'reports.workforce.linesRewashTitleOnSite'
+              : 'reports.workforce.linesRewashTitle',
+          )}
         </SectionHeading>
         <p className="mt-1 text-xs text-muted-foreground">
-          {t('reports.workforce.linesRewashHint')}
+          {t(
+            onSite
+              ? 'reports.workforce.linesRewashHintOnSite'
+              : 'reports.workforce.linesRewashHint',
+          )}
         </p>
       </div>
       <Card>
@@ -89,9 +103,14 @@ export function WorkerRewashLines({
               {t('common.error.generic')}
             </p>
           ) : lines.length === 0 ? (
-            <p className="px-6 py-8 text-center text-sm text-muted-foreground">
-              {t('reports.workforce.noRewash')}
-            </p>
+            <TableEmpty
+              label={t(
+                onSite
+                  ? 'reports.workforce.noRewashOnSite'
+                  : 'reports.workforce.noRewash',
+              )}
+              icon={RotateCcw}
+            />
           ) : (
             <div className="max-h-96 overflow-auto">
               <Table className="min-w-[40rem]">
@@ -110,13 +129,21 @@ export function WorkerRewashLines({
                       {t('reports.workforce.rewashReason')}
                     </TableHead>
                     <TableHead className="h-10 whitespace-nowrap text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                      {t('reports.workforce.returnSource')}
+                      {t(
+                        onSite
+                          ? 'reports.workforce.returnSourceOnSite'
+                          : 'reports.workforce.returnSource',
+                      )}
                     </TableHead>
                     <TableHead className="h-10 min-w-36 whitespace-nowrap text-xs font-medium uppercase tracking-wide text-muted-foreground">
                       {t('reports.workforce.dimensions')}
                     </TableHead>
                     <TableHead className="h-10 whitespace-nowrap text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                      {t('payroll.accounts.date')}
+                      {t(
+                        onSite
+                          ? 'reports.workforce.dateRewashOnSite'
+                          : 'reports.workforce.dateRewash',
+                      )}
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -151,22 +178,20 @@ export function WorkerRewashLines({
                             link={linkOrders}
                           />
                         </TableCell>
-                        <TableCell className="max-w-44 py-2.5 text-sm">
-                          <span
-                            className="line-clamp-2 font-medium leading-snug"
-                            title={line.serviceName}
-                          >
+                        <TableCell className="min-w-[8rem] py-2.5 text-sm">
+                          <span className="font-medium leading-snug break-words">
                             {line.serviceName}
                           </span>
                         </TableCell>
-                        <TableCell className="max-w-48 py-2.5">
+                        <TableCell className="min-w-[8rem] py-2.5">
                           <RewashReasonBadge label={reason} />
                         </TableCell>
-                        <TableCell className="max-w-44 py-2.5">
+                        <TableCell className="min-w-[11rem] py-2.5">
                           <RewashReturnSourceCell
                             returnSource={line.returnSource}
                             returnedByRole={line.returnedByRole}
                             returnedByName={line.returnedByName}
+                            variant={variant}
                           />
                         </TableCell>
                         <TableCell className="py-2.5 text-sm">

@@ -3,10 +3,7 @@ import { queryKeys } from '@/api';
 import {
   PaginatedListView,
   ListToolbar,
-  DateRangeFilter,
-  DateRangeChips,
-  FilterCountChips,
-} from '@/components/common';
+  DateRangeFilter, FilterCountChips } from '@/components/common';
 import type { DriverTask } from '@/modules/orders';
 import { useDeliveryUrgencyCounts } from '@/modules/orders';
 import { useTranslation } from '@/i18n';
@@ -17,8 +14,7 @@ const URGENCY_FILTERS = ['all', 'overdue', 'today', 'upcoming'] as const;
 export function DriverTasksList({
   phase,
   stage,
-  empty,
-}: {
+  empty}: {
   phase: 'pickup' | 'delivery';
   stage?: string;
   empty: string;
@@ -41,8 +37,7 @@ export function DriverTasksList({
   const dateRangeValue = {
     period: filters.filters.period,
     dateFrom: filters.filters.dateFrom,
-    dateTo: filters.filters.dateTo,
-  };
+    dateTo: filters.filters.dateTo};
 
   // Chip sonlari — muddatdan mustaqil (faqat phase/stage bo'yicha)
   const { data: counts } = useDeliveryUrgencyCounts(
@@ -64,9 +59,6 @@ export function DriverTasksList({
         onClear={filters.clearAll}
         showClear={filters.hasActiveFilters}
       />
-      {isHistory && (
-        <DateRangeChips value={dateRangeValue} onChange={filters.setFilters} />
-      )}
       {showUrgency && (
         <FilterCountChips
           activeValue={filters.filters.urgency}
@@ -78,8 +70,7 @@ export function DriverTasksList({
               ? key === 'all'
                 ? counts.total
                 : counts[key]
-              : undefined,
-          }))}
+              : undefined}))}
         />
       )}
       <PaginatedListView<DriverTask>

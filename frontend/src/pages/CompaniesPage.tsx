@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Building2, Plus, Settings } from 'lucide-react';
+import { Building2, Plus, Settings,
+} from 'lucide-react';
 import { queryKeys } from '@/api';
 import { formatPhoneOrDash } from '@/lib/phone';
 import {
@@ -11,10 +12,10 @@ import {
   useUpdateCompanyStatus,
   type CreateCompanyFormData,
   type Company,
-  type UpdateCompanyStatusFormData,
-} from '@/modules/companies';
+  type UpdateCompanyStatusFormData } from '@/modules/companies';
 import { FormDialog, FormInput, FormSelect } from '@/components/forms';
-import { PageHeader, PaginatedListView, ListToolbar, IconActionButton, SortableTableHead, TableIndexHead, TableIndexCell, DateRangeFilter, DateRangeChips } from '@/components/common';
+import { PageHeader, PaginatedListView, ListToolbar, IconActionButton, SortableTableHead, TableIndexHead, TableIndexCell, DateRangeFilter,
+} from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/badge';
@@ -72,14 +73,11 @@ export function CompaniesPage() {
       subscriptionStatus: 'trial',
       adminFullName: '',
       adminPhone: '',
-      adminPassword: '',
-    },
-  });
+      adminPassword: ''}});
 
   const statusForm = useForm<UpdateCompanyStatusFormData>({
     resolver: zodResolver(updateCompanyStatusSchema),
-    defaultValues: { subscriptionStatus: 'active' },
-  });
+    defaultValues: { subscriptionStatus: 'active' }});
 
   const handleCreate = async (data: CreateCompanyFormData) => {
     const result = await createCompany.mutateAsync(data);
@@ -87,8 +85,7 @@ export function CompaniesPage() {
       companyName: result.company.name,
       adminFullName: result.initialAdmin.fullName,
       phone: result.initialAdmin.phone,
-      password: result.initialAdmin.temporaryPassword,
-    });
+      password: result.initialAdmin.temporaryPassword});
     createForm.reset();
     setCreateOpen(false);
     setCredentialsOpen(true);
@@ -131,14 +128,11 @@ export function CompaniesPage() {
             label: t('companies.filters.subscription'),
             value: filters.subscriptionStatus,
             options: subscriptionStatusOptions,
-            onChange: (value) => setFilter('subscriptionStatus', value),
-          },
+            onChange: (value) => setFilter('subscriptionStatus', value)},
         ]}
         onClear={clearAll}
         showClear={hasActiveFilters}
       />
-
-      <DateRangeChips value={dateRangeValue} onChange={setFilters} />
 
       <PaginatedListView<Company>
         queryKey={queryKeys.companies.all}

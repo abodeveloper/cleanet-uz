@@ -58,6 +58,39 @@ export function formatNumberInputDisplay(raw: string): string {
   return `${formattedInt},${trimmedDec}`;
 }
 
+/** Bo‘shliqlar hisobga olinmaydi — kursorni formatdan keyin tiklash uchun. */
+function isNumberInputCaretChar(ch: string): boolean {
+  return /\d/.test(ch) || ch === ',' || ch === '.';
+}
+
+/** Formatlangan matnda caret oldidagi raqam/,/. soni. */
+export function countNumberInputCaretChars(
+  formatted: string,
+  caret: number,
+): number {
+  let count = 0;
+  const end = Math.max(0, Math.min(caret, formatted.length));
+  for (let i = 0; i < end; i++) {
+    if (isNumberInputCaretChar(formatted[i]!)) count++;
+  }
+  return count;
+}
+
+/** Significant char soniga mos caret indeksi (formatlangan matnda). */
+export function caretFromNumberInputCharCount(
+  formatted: string,
+  count: number,
+): number {
+  if (count <= 0) return 0;
+  let seen = 0;
+  for (let i = 0; i < formatted.length; i++) {
+    if (!isNumberInputCaretChar(formatted[i]!)) continue;
+    seen++;
+    if (seen >= count) return i + 1;
+  }
+  return formatted.length;
+}
+
 /** UI da ko'rsatish: 12000 -> 12 000, -343800 -> −343 800 */
 export function formatNumber(value: string | number): string {
   const num = toNumberValue(value);

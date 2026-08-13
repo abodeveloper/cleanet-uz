@@ -1,0 +1,39 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { AiAssistantLog } from '../../entities/ai-assistant-log.entity';
+import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
+import { ReportsModule } from '../reports/reports.module';
+import { OrdersModule } from '../orders/orders.module';
+import { CustomersModule } from '../customers/customers.module';
+import { ExpensesModule } from '../expenses/expenses.module';
+import { AiAssistantController } from './ai-assistant.controller';
+import { AiAssistantService } from './ai-assistant.service';
+import { AiAssistantLogService } from './ai-assistant-log.service';
+import { AssistantAnswerCacheService } from './assistant-answer-cache.service';
+import { GeminiClient } from './gemini.client';
+import { KnowledgeRetrieverService } from './knowledge-retriever.service';
+import { AssistantDataToolsService } from './tools/assistant-data-tools.service';
+import { AssistantToolPlannerService } from './tools/assistant-tool-planner.service';
+
+@Module({
+  imports: [
+    PlatformSettingsModule,
+    ReportsModule,
+    OrdersModule,
+    CustomersModule,
+    ExpensesModule,
+    TypeOrmModule.forFeature([AiAssistantLog]),
+  ],
+  controllers: [AiAssistantController],
+  providers: [
+    AiAssistantService,
+    AiAssistantLogService,
+    AssistantAnswerCacheService,
+    GeminiClient,
+    KnowledgeRetrieverService,
+    AssistantDataToolsService,
+    AssistantToolPlannerService,
+  ],
+  exports: [AiAssistantService],
+})
+export class AiAssistantModule {}

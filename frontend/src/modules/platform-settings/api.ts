@@ -7,6 +7,10 @@ export interface PlatformSettingsView {
   telegramWebhookSecretConfigured: boolean;
   telegramWebhookSecretHint: string | null;
   usingEnvFallback: boolean;
+  geminiApiKeyConfigured: boolean;
+  geminiApiKeyHint: string | null;
+  geminiModel: string;
+  usingGeminiEnvFallback: boolean;
   updatedAt: string;
 }
 
@@ -14,6 +18,8 @@ export interface UpdatePlatformSettingsPayload {
   telegramBotToken?: string;
   telegramBotUsername?: string;
   telegramWebhookSecret?: string;
+  geminiApiKey?: string;
+  geminiModel?: string;
 }
 
 export interface PlatformTelegramStatus {

@@ -312,6 +312,27 @@ export function canDeleteOrder(role: UserRole | undefined): boolean {
   return role === 'company_admin' || role === 'operator';
 }
 
+/**
+ * Buyurtmalar ro‘yxati: maydon roli uchun majburiy bajarish turi.
+ * null — filtr yo‘q (admin/operator/cashier — hammasi).
+ */
+export function ordersFulfillmentScope(
+  role: UserRole | undefined,
+): 'on_site' | 'workshop' | null {
+  if (role === 'on_site_washer') return 'on_site';
+  if (role === 'driver' || role === 'washer' || role === 'packager') {
+    return 'workshop';
+  }
+  return null;
+}
+
+/** Admin/operator/cashier — jadvalda «Bajarish turi» filtrini ko‘rsatish. */
+export function canFilterOrdersByFulfillmentMode(
+  role: UserRole | undefined,
+): boolean {
+  return ordersFulfillmentScope(role) === null;
+}
+
 export function canEditOrderDetails(role: UserRole | undefined): boolean {
   return role === 'company_admin' || role === 'operator';
 }

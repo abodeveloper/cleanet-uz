@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Eye, Plus, ShoppingBag, Trash2, Zap } from "lucide-react";
+import { Eye, Plus, ShoppingBag, Trash2, Zap,
+} from "lucide-react";
 import { queryKeys } from "@/api";
 import { type Order, useDeleteOrder } from "@/modules/orders";
 import { useAuthStore } from "@/stores/auth-store";
-import { canCreateOrder, canDeleteOrder } from "@/lib/role-access";
+import { canCreateOrder, canDeleteOrder, ordersFulfillmentScope, canFilterOrdersByFulfillmentMode } from "@/lib/role-access";
 import {
   PageHeader,
   PaginatedListView,
@@ -14,13 +15,16 @@ import {
   SortableTableHead,
   TableIndexHead,
   TableIndexCell,
-  DateRangeFilter,
-  DateRangeChips,
+  DateRangeFilter
 } from "@/components/common";
 import { useListFilters } from "@/hooks/useListFilters";
 import { Button } from "@/components/ui/button";
 import { OrderStatusCell } from "@/components/orders/OrderStatusCell";
 import { OrderAttentionCell } from "@/components/orders/OrderAttentionCell";
+import {
+  FulfillmentModeBadge,
+  fulfillmentRowAccentClass,
+} from "@/components/orders/FulfillmentModeBadge";
 import { StatusGlossaryDialog } from "@/components/orders/StatusGlossaryDialog";
 import {
   Table,
@@ -34,15 +38,22 @@ import { Badge } from "@/components/ui/badge";
 import { cn, formatMoney } from "@/lib/utils";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
+import {
+  ON_SITE_ORDER_STATUS_FLOW,
+  ORDER_STATUS_FLOW,
+} from "@/lib/order-status-flow";
+import { buildOrderStatusFilterOptions } from "@/lib/order-status-labels";
 
 export function OrdersPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  const { orderStatusOptions, orderPriorityOptions } = useLabels();
+  const { orderStatus, orderStatusOnSite, orderPriorityOptions } = useLabels();
   const user = useAuthStore((s) => s.user);
   const showCreate = canCreateOrder(user?.role);
   const showDelete = canDeleteOrder(user?.role);
+  const fulfillmentScope = ordersFulfillmentScope(user?.role);
+  const showFulfillmentFilter = canFilterOrdersByFulfillmentMode(user?.role);
   const [deleteTarget, setDeleteTarget] = useState<Order | null>(null);
   const deleteOrder = useDeleteOrder();
   const {
@@ -56,12 +67,73 @@ export function OrdersPage() {
     params,
     sortBy,
     sortOrder,
-    toggleSort,
-  } = useListFilters(
+    toggleSort} = useListFilters(
     { status: "", priority: "", fulfillmentMode: "", period: "", dateFrom: "", dateTo: "" },
     300,
     { defaultSortBy: "createdAt", defaultSortOrder: "desc" },
   );
+
+  const effectiveFulfillmentMode =
+    fulfillmentScope ?? (filters.fulfillmentMode || undefined);
+
+  const statusFilterOptions = useMemo(
+    () =>
+      buildOrderStatusFilterOptions(
+        effectiveFulfillmentMode,
+        orderStatus,
+        orderStatusOnSite,
+        ORDER_STATUS_FLOW,
+        ON_SITE_ORDER_STATUS_FLOW,
+      ),
+    [effectiveFulfillmentMode, orderStatus, orderStatusOnSite],
+  );
+
+  const listParams = useMemo(() => {
+    if (!fulfillmentScope) return params;
+    return { ...params, fulfillmentMode: fulfillmentScope };
+  }, [params, fulfillmentScope]);
+
+  const toolbarFilters = useMemo(() => {
+    const base = [
+      {
+        key: "status",
+        label: t("orders.filters.status"),
+        value: filters.status,
+        options: statusFilterOptions,
+        onChange: (value: string) => setFilter("status", value)},
+      {
+        key: "priority",
+        label: t("orders.filters.priority"),
+        value: filters.priority,
+        options: orderPriorityOptions,
+        onChange: (value: string) => setFilter("priority", value)},
+    ];
+    if (!showFulfillmentFilter) return base;
+    return [
+      ...base,
+      {
+        key: "fulfillmentMode",
+        label: t("orders.filters.fulfillmentMode"),
+        value: filters.fulfillmentMode,
+        options: [
+          { value: "workshop", label: t("fulfillmentMode.workshop") },
+          { value: "on_site", label: t("fulfillmentMode.on_site") },
+        ],
+        onChange: (value: string) => {
+          setFilters({ fulfillmentMode: value, status: "" });
+        }},
+    ];
+  }, [
+    t,
+    filters.status,
+    filters.priority,
+    filters.fulfillmentMode,
+    statusFilterOptions,
+    orderPriorityOptions,
+    showFulfillmentFilter,
+    setFilter,
+    setFilters,
+  ]);
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -72,8 +144,7 @@ export function OrdersPage() {
   const dateRangeValue = {
     period: filters.period,
     dateFrom: filters.dateFrom,
-    dateTo: filters.dateTo,
-  };
+    dateTo: filters.dateTo};
 
   return (
     <div className="space-y-6">
@@ -83,7 +154,15 @@ export function OrdersPage() {
         icon={ShoppingBag}
         action={
           <div className="flex flex-wrap gap-2">
-            <StatusGlossaryDialog variant="order" />
+            <StatusGlossaryDialog
+              variant={
+                fulfillmentScope === "on_site"
+                  ? "on_site"
+                  : fulfillmentScope === "workshop"
+                    ? "order"
+                    : "orders"
+              }
+            />
             {showCreate ? (
               <Button asChild>
                 <Link to="/orders/new">
@@ -107,42 +186,15 @@ export function OrdersPage() {
             label={t("common.dateFilter.byCreated")}
           />
         }
-        filters={[
-          {
-            key: "status",
-            label: t("orders.filters.status"),
-            value: filters.status,
-            options: orderStatusOptions,
-            onChange: (value) => setFilter("status", value),
-          },
-          {
-            key: "priority",
-            label: t("orders.filters.priority"),
-            value: filters.priority,
-            options: orderPriorityOptions,
-            onChange: (value) => setFilter("priority", value),
-          },
-          {
-            key: "fulfillmentMode",
-            label: t("orders.filters.fulfillmentMode"),
-            value: filters.fulfillmentMode,
-            options: [
-              { value: "workshop", label: t("fulfillmentMode.workshop") },
-              { value: "on_site", label: t("fulfillmentMode.on_site") },
-            ],
-            onChange: (value) => setFilter("fulfillmentMode", value),
-          },
-        ]}
+        filters={toolbarFilters}
         onClear={clearAll}
         showClear={hasActiveFilters}
       />
 
-      <DateRangeChips value={dateRangeValue} onChange={setFilters} />
-
       <PaginatedListView<Order>
         queryKey={queryKeys.orders.all}
         url="/orders"
-        params={params}
+        params={listParams}
         emptyTitle={t("orders.empty.title")}
         hasActiveFilters={hasActiveFilters}
         onClearFilters={clearAll}
@@ -226,6 +278,7 @@ export function OrdersPage() {
                         ? "bg-destructive/10 hover:bg-destructive/15 dark:bg-destructive/15 dark:hover:bg-destructive/20"
                         : order.priority === "express" &&
                             "bg-warning/10 hover:bg-warning/15 dark:bg-warning/15 dark:hover:bg-warning/20",
+                      fulfillmentRowAccentClass(order.fulfillmentMode),
                     )}
                     onClick={() => navigate(`/orders/${order.id}`)}
                   >
@@ -247,9 +300,10 @@ export function OrdersPage() {
                       )}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={order.fulfillmentMode === "on_site" ? "success" : "muted"}>
-                        {t(`fulfillmentMode.${order.fulfillmentMode ?? "workshop"}`)}
-                      </Badge>
+                      <FulfillmentModeBadge
+                        mode={order.fulfillmentMode}
+                        short
+                      />
                     </TableCell>
                     <TableCell>
                       <OrderStatusCell order={order} />
@@ -312,8 +366,7 @@ export function OrdersPage() {
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         title={t("orders.delete.title")}
         description={t("orders.delete.description", {
-          number: deleteTarget?.orderNumber ?? "",
-        })}
+          number: deleteTarget?.orderNumber ?? ""})}
         onConfirm={handleDelete}
         isLoading={deleteOrder.isPending}
       />

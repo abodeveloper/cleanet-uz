@@ -9,6 +9,7 @@ export type RewashPenaltyMode =
 export type WorkRole =
   | 'washer'
   | 'packager'
+  | 'on_site_washer'
   | 'driver'
   | 'operator'
   | 'cashier'

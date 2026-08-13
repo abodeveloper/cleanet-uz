@@ -83,6 +83,15 @@ export class CustomersController {
     return this.customersService.getLocationHistory(id);
   }
 
+  @Get(':id/debt-due-history')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER, UserRole.OPERATOR)
+  @ApiOperation({
+    summary: 'Qarz qaytarish sanasi o‘zgarishlari (kim / qachon)',
+  })
+  getDebtDueHistory(@Param('id') id: string) {
+    return this.customersService.getDebtDueHistory(id);
+  }
+
   @Get(':id')
   @Roles(
     UserRole.OPERATOR,

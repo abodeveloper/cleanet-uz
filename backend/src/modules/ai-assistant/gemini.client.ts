@@ -1,0 +1,528 @@
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+
+export type GeminiTurn = {
+  role: 'user' | 'assistant';
+  text: string;
+};
+
+export type GeminiGenerateInput = {
+  apiKey: string;
+  model: string;
+  systemInstruction: string;
+  userText: string;
+  /** Oldingi suhbat (ixtiyoriy) — multi-turn kontekst uchun. */
+  history?: GeminiTurn[];
+};
+
+export type GeminiGenerateResult = {
+  text: string;
+  model: string;
+  tried: string[];
+};
+
+export type GeminiJsonResult = {
+  data: unknown;
+  model: string;
+  tried: string[];
+};
+
+type GeminiErrorBody = {
+  error?: {
+    message?: string;
+    status?: string;
+    code?: number;
+  };
+};
+
+/** Static zaxira — faqat listModels bo‘sh qaytsa. */
+const STATIC_FALLBACK_MODELS = [
+  'gemini-2.0-flash',
+  'gemini-2.0-flash-lite',
+  'gemini-1.5-flash',
+  'gemini-1.5-flash-8b',
+  'gemini-1.5-flash-latest',
+  'gemini-flash-latest',
+  'gemini-flash-lite-latest',
+] as const;
+
+/** Embedding modeli — semantik qidiruv uchun. */
+const EMBEDDING_MODEL = 'text-embedding-004';
+
+/** Tarmoq kutish chegaralari (ms) — osilib qolgan so‘rov UI ni bloklamasin. */
+const TIMEOUT_LIST_MODELS = 8_000;
+const TIMEOUT_EMBED = 10_000;
+const TIMEOUT_GENERATE = 25_000;
+const TIMEOUT_GENERATE_JSON = 12_000;
+
+/** Bitta so‘rovda sinaladigan maksimal model soni va umumiy vaqt byudjeti. */
+const MAX_MODEL_ATTEMPTS = 4;
+const MODEL_LOOP_BUDGET_MS = 40_000;
+
+/** listModels keshi — har generate uchun qayta so‘ralmasin. */
+const MODELS_CACHE_TTL_MS = 10 * 60_000;
+const MODELS_CACHE_TTL_EMPTY_MS = 30_000;
+
+@Injectable()
+export class GeminiClient {
+  private readonly logger = new Logger(GeminiClient.name);
+
+  /** apiKey → model ro‘yxati (TTL bilan) + parallel so‘rovlarni birlashtirish. */
+  private readonly modelsCache = new Map<
+    string,
+    { models: string[]; expiresAt: number }
+  >();
+  private readonly modelsInflight = new Map<string, Promise<string[]>>();
+
+  /**
+   * 1) Sozlangan model
+   * 2) Google listModels dagi Flash (lite emas) modeller
+   * 3) Static zaxira
+   */
+  async generateText(
+    input: GeminiGenerateInput,
+  ): Promise<GeminiGenerateResult> {
+    const preferred = this.normalizeModel(input.model);
+    const available = await this.listGenerateModels(input.apiKey);
+    const candidates = this.buildCandidateModels(preferred, available);
+
+    if (candidates.length === 0) {
+      throw new ServiceUnavailableException(
+        'Gemini kaliti model ro‘yxatini bermadi. Kalitni qayta yarating yoki AI Studio da Billing yoqing.',
+      );
+    }
+
+    const tried: string[] = [];
+    const errors: string[] = [];
+    const deadline = Date.now() + MODEL_LOOP_BUDGET_MS;
+
+    for (const model of candidates) {
+      if (tried.length > 0 && Date.now() > deadline) {
+        errors.push('vaqt byudjeti tugadi');
+        break;
+      }
+      tried.push(model);
+      const attempt = await this.tryGenerate({ ...input, model });
+      if (attempt.ok) {
+        if (model !== preferred) {
+          this.logger.warn(
+            `Gemini: "${preferred}" ishlamadi, ishlagan model: "${model}"`,
+          );
+        }
+        return { text: attempt.text, model, tried };
+      }
+
+      const short = `${model}: ${attempt.status} ${this.shortMsg(attempt.message)}`;
+      errors.push(short);
+      this.logger.warn(`Gemini model xato — ${short}`);
+
+      if (attempt.status === 401 || attempt.status === 403) {
+        throw new ServiceUnavailableException(
+          'Gemini API kaliti noto‘g‘ri yoki ruxsat yo‘q. Yangi kalit yarating va qayta saqlang.',
+        );
+      }
+    }
+
+    const summary = errors.slice(0, 4).join(' | ');
+    const has429 = errors.some((e) => e.includes(': 429 '));
+    const hasKeyIssue = errors.some(
+      (e) => e.includes('API key') || e.includes(': 400 '),
+    );
+
+    let advice =
+      'AI Studio da yangi Project ochib yangi key oling yoki Billing yoqing.';
+    if (has429) {
+      advice =
+        'Free tier kvotasi (project bo‘yicha) tugagan yoki 0. Yangi Google Project + yangi key yoki Billing majburiy — yangi key shu project ichida yetarli emas.';
+    } else if (hasKeyIssue) {
+      advice = 'Kalit yoki model nomi noto‘g‘ri. To‘liq yangi key saqlang.';
+    }
+
+    throw new ServiceUnavailableException(
+      `Hech qaysi Gemini model javob bermadi. Sinab ko‘rildi (${tried.length}): ${tried.slice(0, 6).join(', ')}${tried.length > 6 ? '…' : ''}. ${summary}. ${advice}`,
+    );
+  }
+
+  /** JSON javob — tool rejalashtirish va strukturali chiqish uchun. */
+  async generateJson(input: GeminiGenerateInput): Promise<GeminiJsonResult> {
+    const preferred = this.normalizeModel(input.model);
+    const available = await this.listGenerateModels(input.apiKey);
+    const candidates = this.buildCandidateModels(preferred, available);
+
+    if (candidates.length === 0) {
+      throw new ServiceUnavailableException(
+        'Gemini kaliti model ro‘yxatini bermadi.',
+      );
+    }
+
+    const tried: string[] = [];
+    const errors: string[] = [];
+
+    // Reja qadami ixtiyoriy, lekin u yiqilsa javob raqamsiz qoladi.
+    // Sozlangan model kvotaga tiqilsa keyingisi ishlashi uchun 3 ta urinish —
+    // ko‘prog‘i foydalanuvchini bekorga kuttiradi (zaxira reja baribir bor).
+    for (const model of candidates.slice(0, 3)) {
+      tried.push(model);
+      const attempt = await this.tryGenerateJson({ ...input, model });
+      if (attempt.ok) {
+        return { data: attempt.data, model, tried };
+      }
+      errors.push(
+        `${model}: ${attempt.status} ${this.shortMsg(attempt.message)}`,
+      );
+      if (attempt.status === 401 || attempt.status === 403) {
+        throw new ServiceUnavailableException(
+          'Gemini API kaliti noto‘g‘ri yoki ruxsat yo‘q.',
+        );
+      }
+    }
+
+    throw new ServiceUnavailableException(
+      `Gemini JSON javob bermadi: ${errors.slice(0, 3).join(' | ')}`,
+    );
+  }
+
+  /**
+   * Kalit uchun mavjud modellar. Natija keshlanadi (TTL) — har generate
+   * oldidan Google ga qo‘shimcha so‘rov ketmasin. Bo‘sh natija qisqa keshlanadi.
+   */
+  async listGenerateModels(apiKey: string): Promise<string[]> {
+    const cached = this.modelsCache.get(apiKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.models;
+    }
+
+    const inflight = this.modelsInflight.get(apiKey);
+    if (inflight) return inflight;
+
+    const promise = this.fetchGenerateModels(apiKey)
+      .then((models) => {
+        // Kalit almashsa eski yozuvlar to‘planib qolmasin.
+        if (this.modelsCache.size > 4) this.modelsCache.clear();
+        this.modelsCache.set(apiKey, {
+          models,
+          expiresAt:
+            Date.now() +
+            (models.length > 0
+              ? MODELS_CACHE_TTL_MS
+              : MODELS_CACHE_TTL_EMPTY_MS),
+        });
+        return models;
+      })
+      .finally(() => {
+        this.modelsInflight.delete(apiKey);
+      });
+
+    this.modelsInflight.set(apiKey, promise);
+    return promise;
+  }
+
+  private async fetchGenerateModels(apiKey: string): Promise<string[]> {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
+    try {
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(TIMEOUT_LIST_MODELS),
+      });
+      const raw = (await response.json().catch(() => null)) as {
+        models?: Array<{
+          name?: string;
+          supportedGenerationMethods?: string[];
+        }>;
+        error?: { message?: string };
+      } | null;
+
+      if (!response.ok) {
+        this.logger.warn(
+          `listModels HTTP ${response.status}: ${raw?.error?.message || ''}`,
+        );
+        return [];
+      }
+
+      return (raw?.models ?? [])
+        .filter((m) =>
+          (m.supportedGenerationMethods ?? []).includes('generateContent'),
+        )
+        .map((m) => this.normalizeModel(m.name || ''))
+        .filter(Boolean);
+    } catch (err) {
+      this.logger.error('listModels xato', err);
+      return [];
+    }
+  }
+
+  /**
+   * Matnlar uchun embedding vektorlarini qaytaradi (semantik qidiruv).
+   * Xato bo‘lsa bo‘sh massiv — chaqiruvchi leksik qidiruvga qaytadi.
+   */
+  async embedTexts(
+    apiKey: string,
+    texts: string[],
+    taskType: 'RETRIEVAL_DOCUMENT' | 'RETRIEVAL_QUERY' = 'RETRIEVAL_DOCUMENT',
+  ): Promise<number[][]> {
+    if (texts.length === 0) return [];
+    const model = `models/${EMBEDDING_MODEL}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/${model}:batchEmbedContents?key=${encodeURIComponent(apiKey)}`;
+
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        signal: AbortSignal.timeout(TIMEOUT_EMBED),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requests: texts.map((text) => ({
+            model,
+            content: { parts: [{ text }] },
+            taskType,
+          })),
+        }),
+      });
+
+      const raw = (await response.json().catch(() => null)) as {
+        embeddings?: Array<{ values?: number[] }>;
+        error?: { message?: string };
+      } | null;
+
+      if (!response.ok) {
+        this.logger.warn(
+          `embed HTTP ${response.status}: ${raw?.error?.message || ''}`,
+        );
+        return [];
+      }
+
+      const out = (raw?.embeddings ?? []).map((e) => e.values ?? []);
+      if (out.length !== texts.length || out.some((v) => v.length === 0)) {
+        this.logger.warn('embed: vektorlar soni mos kelmadi yoki bo‘sh');
+        return [];
+      }
+      return out;
+    } catch (err) {
+      this.logger.error('embed xato', err);
+      return [];
+    }
+  }
+
+  async embedText(
+    apiKey: string,
+    text: string,
+    taskType: 'RETRIEVAL_DOCUMENT' | 'RETRIEVAL_QUERY' = 'RETRIEVAL_QUERY',
+  ): Promise<number[] | null> {
+    const [vec] = await this.embedTexts(apiKey, [text], taskType);
+    return vec ?? null;
+  }
+
+  private async tryGenerate(
+    input: GeminiGenerateInput,
+  ): Promise<
+    { ok: true; text: string } | { ok: false; status: number; message: string }
+  > {
+    const model = encodeURIComponent(input.model);
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(input.apiKey)}`;
+
+    const contents = [
+      ...(input.history ?? []).map((turn) => ({
+        role: turn.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: turn.text }],
+      })),
+      { role: 'user', parts: [{ text: input.userText }] },
+    ];
+
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        signal: AbortSignal.timeout(TIMEOUT_GENERATE),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: input.systemInstruction }],
+          },
+          contents,
+          generationConfig: {
+            temperature: 0.4,
+            maxOutputTokens: 2048,
+          },
+        }),
+      });
+    } catch (err) {
+      const timedOut = this.isTimeout(err);
+      this.logger.error(
+        timedOut ? 'Gemini javob bermadi (timeout)' : 'Gemini tarmoq xatosi',
+        err,
+      );
+      return {
+        ok: false,
+        status: 0,
+        message: timedOut ? 'Vaqt tugadi (timeout)' : 'Tarmoq xatosi',
+      };
+    }
+
+    const raw = (await response.json().catch(() => null)) as
+      | (GeminiErrorBody & {
+          candidates?: Array<{
+            content?: { parts?: Array<{ text?: string }> };
+          }>;
+        })
+      | null;
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        status: response.status,
+        message: raw?.error?.message || response.statusText,
+      };
+    }
+
+    const text = raw?.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text || '')
+      .join('')
+      .trim();
+
+    if (!text) {
+      return { ok: false, status: 502, message: 'Bo‘sh javob' };
+    }
+
+    return { ok: true, text };
+  }
+
+  private async tryGenerateJson(
+    input: GeminiGenerateInput,
+  ): Promise<
+    { ok: true; data: unknown } | { ok: false; status: number; message: string }
+  > {
+    const model = encodeURIComponent(input.model);
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(input.apiKey)}`;
+
+    const contents = [
+      ...(input.history ?? []).map((turn) => ({
+        role: turn.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: turn.text }],
+      })),
+      { role: 'user', parts: [{ text: input.userText }] },
+    ];
+
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        signal: AbortSignal.timeout(TIMEOUT_GENERATE_JSON),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: input.systemInstruction }],
+          },
+          contents,
+          generationConfig: {
+            temperature: 0.1,
+            maxOutputTokens: 512,
+            responseMimeType: 'application/json',
+          },
+        }),
+      });
+    } catch (err) {
+      const timedOut = this.isTimeout(err);
+      this.logger.error(
+        timedOut ? 'Gemini JSON timeout' : 'Gemini JSON tarmoq xatosi',
+        err,
+      );
+      return {
+        ok: false,
+        status: 0,
+        message: timedOut ? 'Vaqt tugadi (timeout)' : 'Tarmoq xatosi',
+      };
+    }
+
+    const raw = (await response.json().catch(() => null)) as
+      | (GeminiErrorBody & {
+          candidates?: Array<{
+            content?: { parts?: Array<{ text?: string }> };
+          }>;
+        })
+      | null;
+
+    if (!response.ok) {
+      return {
+        ok: false,
+        status: response.status,
+        message: raw?.error?.message || response.statusText,
+      };
+    }
+
+    const text = raw?.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text || '')
+      .join('')
+      .trim();
+
+    if (!text) {
+      return { ok: false, status: 502, message: 'Bo‘sh JSON javob' };
+    }
+
+    try {
+      return { ok: true, data: JSON.parse(text) };
+    } catch {
+      return { ok: false, status: 502, message: 'JSON parse xato' };
+    }
+  }
+
+  private buildCandidateModels(
+    preferred: string,
+    available: string[],
+  ): string[] {
+    const scored = available
+      .map((name) => ({ name, score: this.modelPreferScore(name) }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map((x) => x.name);
+
+    // Prefer: configured → high-score available → rest available (cap) → static
+    const list = [
+      preferred,
+      ...scored,
+      ...available.slice(0, 12),
+      ...STATIC_FALLBACK_MODELS,
+    ];
+
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const m of list) {
+      const n = this.normalizeModel(m);
+      if (!n || seen.has(n)) continue;
+      seen.add(n);
+      out.push(n);
+      if (out.length >= MAX_MODEL_ATTEMPTS) break;
+    }
+    return out;
+  }
+
+  private isTimeout(err: unknown): boolean {
+    return (
+      err instanceof Error &&
+      (err.name === 'TimeoutError' || err.name === 'AbortError')
+    );
+  }
+
+  /** Sifat uchun: to‘liq flash > flash-lite > pro. Embedding/rasm/tts chetlanadi. */
+  private modelPreferScore(name: string): number {
+    const n = name.toLowerCase();
+    if (n.includes('embedding') || n.includes('image') || n.includes('tts')) {
+      return 0;
+    }
+    if (n.includes('flash-lite') || n.includes('flash_lite')) return 85;
+    if (n.includes('flash')) return 100;
+    if (n.includes('pro')) return 30;
+    return 10;
+  }
+
+  private normalizeModel(name: string): string {
+    return name
+      .trim()
+      .replace(/^models\//i, '')
+      .replace(/^model\//i, '');
+  }
+
+  private shortMsg(msg: string): string {
+    return msg.replace(/\s+/g, ' ').slice(0, 100);
+  }
+}

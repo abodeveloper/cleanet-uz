@@ -9,6 +9,22 @@ export const en: TranslationSchema = {
     reasonLabel: 'Waiver note',
     reasonPlaceholder: 'Why is it being waived?',
     exceeds: 'Waiver amount must not exceed {{max}}',
+    types: {
+      threshold: 'Within limit',
+      uncollectible: 'Uncollectible',
+      goodwill: 'Goodwill waiver',
+      quality: 'Quality / complaint',
+      error: 'Billing error',
+      other: 'Other',
+    },
+    typeHints: {
+      threshold: 'Small waiver under the no-comment limit',
+      uncollectible: 'Could not collect from the customer',
+      goodwill: 'Waived intentionally for the customer',
+      quality: 'Due to quality issue or complaint',
+      error: 'Incorrect charge or data entry error',
+      other: 'Other reason — note required',
+    },
   },
   common: {
     brand: {
@@ -217,6 +233,7 @@ export const en: TranslationSchema = {
       deliveryCompletedPaid: 'Delivered and payment received',
       deliveryCompletedPending: 'Payment recorded. Awaiting office confirmation',
       washStarted: 'Wash started',
+      onSiteRewashRequested: 'Order opened for rewash',
       washJoined: 'You joined the wash',
       washRequested: 'Join request sent',
       washerApproved: 'Washer approved',
@@ -450,10 +467,56 @@ export const en: TranslationSchema = {
       all: 'All',
       workshopHint: 'Workshop (WIP workshop only)',
       onSiteHint: 'On-site wash',
-      splitTitle: 'Workshop vs On-site',
+      opsHint:
+        'Order, service, and workforce metrics only. Profit and expenses are on Profit & loss — company-wide.',
+      opsHintShort: 'Work metrics only — not profit',
+      splitTitle: 'Workshop and on-site',
+      splitNote:
+        'Compare the two flows. Revenue, expenses, and profit below are company-wide.',
       created: 'Created',
       completed: 'Completed',
       revenue: 'Completed revenue',
+      paidRevenue: 'Paid (cash-in)',
+      completionRate: 'Completion: {{rate}}%',
+    },
+    channelScope: {
+      all: 'All',
+      workshop: 'Workshop wash',
+      on_site: 'On-site wash',
+      hintAll:
+        'Workshop and on-site wash are shown together. Open a tab to focus on one flow.',
+      hintWorkshop:
+        'Workshop flow only: from pickup to delivery, including wash and packing.',
+      hintOnSite:
+        'On-site wash only: work at the customer location. No workshop queue or delivery here.',
+    },
+    channelViews: {
+      allTitle: 'Overview metrics',
+      allIntro:
+        'Totals and a workshop vs on-site comparison. Details are on those tabs.',
+      allSplitHint: 'Order volume per flow (not profit).',
+      allCta:
+        'Open «Workshop wash» for the plant flow; «On-site wash» for field work.',
+      workshopTitle: 'Workshop flow',
+      workshopIntro:
+        'Pickup → wash → pack → delivery. On-site orders are not included.',
+      workshopWip: 'Open workshop orders',
+      onSiteTitle: 'On-site wash',
+      onSiteIntro:
+        'Short flow: en route → work at customer → done. No pack or delivery KPIs.',
+      onSiteOpen: 'In progress',
+      onSiteCycle: 'Avg cycle',
+      onSiteFlow: 'On-site statuses',
+      onSiteOpenByStep: 'Open by step',
+      onSiteStatusPending: 'Queued',
+      onSiteStatusTransit: 'En route',
+      onSiteStatusWashing: 'At customer',
+      workforceOnSiteTitle: 'On-site washers',
+      workforceOnSiteIntro:
+        'On-site washers only. Workshop washer, packager, and driver are not shown here.',
+      workforceWorkshopTitle: 'Workshop team',
+      workforceWorkshopIntro:
+        'Washer, packager, driver, and operator. On-site washer is not shown here.',
     },
     sections: {
       finance: 'Finance',
@@ -498,6 +561,8 @@ export const en: TranslationSchema = {
       onTimeRate: 'On-time % among deliveries that had a scheduled time.',
       avgLeadTime: 'Average hours from created to delivered.',
       cancelLoss: 'Total amount of cancelled orders.',
+      totalWaived:
+        'Amounts waived (not collected) in the selected period. Not an expense — lost revenue for work already done.',
       returnedFrom:
         'Where the rewash request came from: workshop (packing) or delivery/customer. Driver request → delivery; packager or admin → workshop.',
       margin: 'Profit ÷ revenue × 100.',
@@ -537,7 +602,8 @@ export const en: TranslationSchema = {
     },
     overview: {
       title: 'Key metrics',
-      description: 'Finance, orders and changes',
+      description:
+        'Finance, orders, and a side-by-side view of workshop vs on-site wash',
       revenueTrend: 'Revenue trend',
       ordersTrend: 'Orders trend',
       totalItems: 'Total items',
@@ -546,13 +612,14 @@ export const en: TranslationSchema = {
       topWorkers: 'Top workers',
       unpaid: 'Uncollected',
       collectionRate: 'Collection %',
-      wipOpen: 'Open (WIP)',
+      wipOpen: 'Open (workshop WIP)',
       operations: 'Operations',
-      wipByStatus: 'Open orders (current)',
+      wipByStatus: 'Open orders (workshop)',
     },
     orders: {
       title: 'Orders analysis',
-      description: 'Status, cancellations, rewash, delivery',
+      description:
+        'Order status, cancellations, and quality — overall or by flow',
       created: 'Created',
       completed: 'Completed',
       cancelled: 'Cancelled',
@@ -586,13 +653,15 @@ export const en: TranslationSchema = {
       returnedFrom: 'Where returned from',
       rewashSourceWorkshop: 'Workshop (packing)',
       rewashSourceDelivery: 'Delivery / customer',
+      rewashSourceOnSite: 'On-site wash',
       rewashSourceOther: 'Unknown',
       onTimeDelivery: 'On-time delivery',
       rewashReasons: 'Rewash reasons',
     },
     services: {
       title: 'Services analysis',
-      description: 'Completed orders and payments: volume, revenue, share and quality',
+      description:
+        'Volume, payments, and quality by service — overall or by flow',
       totalRevenue: 'Payment revenue',
       totalOrderAmount: 'Order amount',
       serviceCount: 'Services',
@@ -613,8 +682,13 @@ export const en: TranslationSchema = {
     },
     workforce: {
       title: 'Workforce',
-      description: 'Each role separately: who worked how much, quality, and pay',
-      detailDescription: 'Pay and work sources for the period',
+      description:
+        'Work, quality, and pay — overall, workshop team, or on-site washers',
+      payCompanyWideNote:
+        'When a flow is selected, pay is hidden — base salary is not split by channel. Work metrics only.',
+      payHiddenWhenFiltered:
+        'Pay is shown only in the «All» view — company-wide.',
+      detailDescription: 'Pay and work sources for the selected period',
       leaderboard: 'Leaderboard',
       totalPay: 'Total pay',
       workerCount: 'Workers',
@@ -645,6 +719,7 @@ export const en: TranslationSchema = {
       avgPerDay: '{{count}}/day',
       avgPerDayLabel: 'Avg items per day',
       returnedCount: '{{count}} returned for rewash',
+      returnedCountOnSite: '{{count}} rewash(es)',
       itemsCounted: 'Items completed',
       itemsReturned: 'Returned for rewash',
       teamWork: 'Team work',
@@ -659,6 +734,7 @@ export const en: TranslationSchema = {
       itemsPerDay: 'Items per day',
       rewashReasons: 'Rewash reasons',
       noRewash: 'No returned items',
+      noRewashOnSite: 'No rewash items',
       base: 'Base salary',
       variable: 'Piece-rate pay',
       salary: 'Fixed salary',
@@ -716,6 +792,7 @@ export const en: TranslationSchema = {
       hintItemsParticipated:
         'Left: items touched (whole count), right: sum of shares (e.g. 10/7.10). If 3 people wash one carpet — each gets 1; pay and m²/kg are split by share.',
       hintRewash: 'What share of washed items returned for rewash. Lower is better.',
+      hintRewashOnSite: 'Percent of completed work opened for rewash. Lower is better.',
       hintMeasure: 'm² and kg are counted separately — never added together.',
       hintMeasureSqm: 'Washed area for square-meter services (share-weighted).',
       hintMeasureKg: 'Washed weight for kilogram services (share-weighted).',
@@ -738,6 +815,13 @@ export const en: TranslationSchema = {
       sourceTitle: 'Which orders the pay came from',
       order: 'Order',
       date: 'Date',
+      dateCompleted: 'Completed on',
+      dateRewash: 'Rewash date',
+      dateRewashOnSite: 'Opened on',
+      dateWorkDay: 'Work day',
+      dateEarned: 'Pay date',
+      dateCreated: 'Created on',
+      dateTrip: 'Trip date',
       srcService: '{{count}} items',
       src_pickup: 'Pickup',
       src_delivery: 'Delivery',
@@ -747,11 +831,15 @@ export const en: TranslationSchema = {
       linesServiceTitle: '{{name}} — where it came from',
       linesOrderTitle: 'Order #{{n}} — items',
       linesRewashTitle: 'Items returned for rewash',
+      linesRewashTitleOnSite: 'Rewash items',
       linesRewashServiceTitle: '{{name}} — returned for rewash',
+      linesRewashServiceTitleOnSite: '{{name}} — rewash',
       linesHint:
         'Each item: dimensions, your share, and volume/pay for that share.',
       linesRewashHint:
         'Orders and items returned for rewash: reason, source (customer/shop), and date.',
+      linesRewashHintOnSite:
+        'Items opened for rewash: reason, who opened it, and date.',
       linesCount: '{{count}} rows',
       item: 'Item',
       dimensions: 'Size',
@@ -759,16 +847,22 @@ export const en: TranslationSchema = {
       yourVolume: 'Your volume',
       rewashReason: 'Reason',
       returnSource: 'Source',
+      returnSourceOnSite: 'Opened by',
       returnFromClient: 'From customer',
       returnFromShop: 'Found in shop',
+      returnOpenedOnSite: 'Rewash opened',
       returnedBy: 'Returned by: {{who}}',
+      openedBy: 'Opened by: {{who}}',
       itemVolume: 'Total {{value}} {{unit}}',
       rowHint: 'Click for details',
       rateMixed: 'Mixed rates',
     },
     customers: {
       title: 'Customers & Quality',
-      description: 'Acquisition, loyalty, debt and satisfaction',
+      description:
+        'New customers, repeat purchases, satisfaction, and debt',
+      crmCompanyWideNote:
+        'New customers, segments, sources, and debt are company-wide. Repeat orders and top customers follow the selected flow.',
       acquisition: 'Acquisition',
       newCustomers: 'New customers',
       totalCustomers: 'Total customers (current)',
@@ -808,12 +902,17 @@ export const en: TranslationSchema = {
     },
     finance: {
       title: 'Profit & loss (P&L)',
-      description: 'Revenue − expenses = profit',
+      description: 'Revenue, expenses, and net profit — company-wide',
       pnlBasisNote:
-        'Profit & loss compares income and expenses. For the actual money movement (how much came in and went out), see “Money movement” below.',
+        'Here income and expenses are compared. For actual cash in and out, see “Money movement” below.',
+      companyWideNote:
+        'This report covers the whole company. Workshop and on-site payment revenue is compared below; profit is shared (expenses are not split by channel).',
+      revenueByChannel: 'Revenue: workshop vs on-site',
+      revenueByChannelNote:
+        'Payment (cash-in) comparison only — this is not net profit.',
       cashFlowTitle: 'Money movement',
       cashFlowNote:
-        'Actual money movement per account: cash at start + came in − went out = left.',
+        'Per account: opening balance + in − out = closing balance.',
       cashFlowOpening: 'Start',
       cashFlowInflow: 'In',
       cashFlowOutflow: 'Out',
@@ -823,8 +922,15 @@ export const en: TranslationSchema = {
       revenueByService: 'Payment (service)',
       incomeByType: 'Income (type)',
       discounts: 'Discounts',
-      type: { order: 'Order', advance: 'Advance', debt: 'Debt repayment' },
+      type: {
+        order: 'Order',
+        advance: 'Advance',
+        debt: 'Debt repayment',
+        debt_repayment: 'Debt repayment',
+      },
       cancelLoss: 'Cancelled orders',
+      totalWaived: 'Waived amount',
+      waiversDetail: 'Details →',
       structureTitle: 'Work process structure',
       structureNote:
         'Completed order amount = 100%. Worker tariff shares (not payroll close) + process expenses (meals, etc.) + company remainder.',
@@ -835,7 +941,7 @@ export const en: TranslationSchema = {
         'Orders delivered in the period — percentages are vs this amount.',
       structureLabor: 'Worker share',
       structureLaborHint:
-        'By tariff: driver, washer, packager, operator — accrued even if not closed.',
+        'By tariff: driver, washer, packager, operator, on-site washer — accrued even if not closed.',
       structureOperating: 'Process expenses',
       structureOperatingHint:
         'Meals, chemicals, fuel and other approved costs (excluding payroll close).',
@@ -853,6 +959,7 @@ export const en: TranslationSchema = {
       roleWasher: 'Washer',
       rolePackager: 'Packager',
       roleOperator: 'Operator',
+      roleOnSiteWasher: 'On-site washer',
     },
   },
   payBreakdown: {
@@ -961,6 +1068,8 @@ export const en: TranslationSchema = {
       balance: 'Balance',
       balanceHint: 'Positive = company owes. Negative = employee overpaid.',
       date: 'Date',
+      dateTx: 'Transaction date',
+      dateExpense: 'Expense date',
       pay: 'Pay',
       companyOwes: 'company owes',
       workerOwes: 'employee owes',
@@ -1093,6 +1202,7 @@ export const en: TranslationSchema = {
       mode: 'Mode: {{mode}} · rate {{amount}}',
       empty: 'No rewash penalties in this period',
       date: 'Date',
+      dateReturned: 'Rewash date',
       order: 'Order',
       service: 'Service',
       reason: 'Reason',
@@ -1289,8 +1399,14 @@ export const en: TranslationSchema = {
       empty: 'No waived amounts',
       order: 'Order',
       amount: 'Amount',
+      type: 'Type',
+      typeUnset: 'Unspecified',
       reason: 'Reason',
       performedBy: 'Waived by',
+      chartByType: 'By type',
+      chartByTypeHint: 'Waived amounts broken down by type for the current filters',
+      chartByMonth: 'By month',
+      chartByMonthHint: 'Monthly waived totals for the current filters',
     },
     ledger: {
       title: 'Money balances',
@@ -1450,6 +1566,7 @@ export const en: TranslationSchema = {
         order: 'Order',
         advance: 'Customer advance',
         debt: 'Debt repayment',
+        debt_repayment: 'Debt repayment',
       },
     },
   },
@@ -1617,6 +1734,10 @@ export const en: TranslationSchema = {
   fulfillmentMode: {
     workshop: 'Workshop wash',
     on_site: 'On-site wash',
+    short: {
+      workshop: 'Workshop',
+      on_site: 'On-site',
+    },
   },
   orderStatus: {
     pending: 'Awaiting pickup',
@@ -1634,8 +1755,19 @@ export const en: TranslationSchema = {
     completed: 'Delivered',
     cancelled: 'Cancelled',
   },
+  orderStatusOnSite: {
+    pending: 'Queued / assigned',
+    in_transit: 'En route',
+    washing: 'In progress',
+    completed: 'Completed',
+  },
   statusGlossary: {
     button: 'About statuses',
+    orders: {
+      title: 'Order statuses',
+      intro:
+        'Workshop and on-site washing use separate flows. The Holat/Status column label depends on fulfillment type (e.g. completed: Delivered vs Done).',
+    },
     intake: {
       title: 'Workshop intake (why it came back)',
       intro: 'Why each item arrived at the workshop and where it goes next.',
@@ -1720,6 +1852,24 @@ export const en: TranslationSchema = {
       approved: 'Admin approved the expense and it was added to total expenses.',
       rejected: 'Admin rejected the expense (a reason is shown).',
     },
+    waiver: {
+      button: 'About types',
+      title: 'Waiver types',
+      intro:
+        'Each waived amount belongs to one of these types by reason. Types are used in reports and filters.',
+      threshold:
+        'A small leftover under the no-comment limit during payment — applied automatically. Not the same as a goodwill write-off when closing debt.',
+      uncollectible:
+        'Could not collect from the customer or the customer was not found — chosen when closing debt.',
+      goodwill:
+        'Collection was possible, but the amount was waived intentionally for the customer (loyalty, discount, goodwill).',
+      quality:
+        'Waived due to a quality issue or customer complaint.',
+      error:
+        'Waived to correct a wrong charge, data entry mistake, or other internal error.',
+      other:
+        'Any other reason not listed above — a note is required.',
+    },
   },
   subscriptionStatus: {
     trial: 'Trial',
@@ -1736,6 +1886,25 @@ export const en: TranslationSchema = {
       entered: 'Entered',
       receiptHint: 'Click/terminal receipt — optional',
       emptyHint: 'Closing without payment — the remainder becomes debt.',
+    },
+    leftover: {
+      title: 'Remainder: {{amount}}',
+      choose: 'How should we handle the remainder?',
+      asDebt: 'Leave as debt',
+      asDebtHint: 'Customer pays later',
+      asWaiver: 'Waive',
+      asWaiverHint: '{{amount}} will be waived (not collected)',
+      waiverTooLarge:
+        'Order waiver limit {{max}} (remaining allowance {{room}}) — only debt for this remainder',
+      waiverDisabled: 'Waiver is disabled — only debt is allowed',
+    },
+    collect: {
+      modeCollect: 'Payment received',
+      modeCollectHint: 'Collected via cash, Click, or terminal',
+      modeNone: 'No payment',
+      modeNoneHint: '{{amount}} — debt or waiver',
+      noneBanner:
+        'No money collected now. {{amount}} becomes debt or is waived — nothing to hand over to cash.',
     },
   },
   services: {
@@ -2317,6 +2486,7 @@ export const en: TranslationSchema = {
       changePickupDriver: 'Change pickup driver',
       assignOnSiteWasher: 'Assign on-site washer',
       changeOnSiteWasher: 'Change on-site washer',
+      requestOnSiteRewash: 'Rewash',
       customerDropoff: 'Customer dropped off',
       customerCollect: 'Customer collected',
       customerCollecting: 'Confirming...',
@@ -2372,6 +2542,8 @@ export const en: TranslationSchema = {
       onSiteClaimed: 'On-site washer claimed the order',
       onSiteEnRoute: 'On-site washer is en route to the customer',
       onSiteCompleted: 'On-site wash completed',
+      onSiteRewashRequested: 'Opened for rewash — {{count}} item(s) (no charge)',
+      onSiteRewashStarted: 'Rewash work started — {{count}} item(s)',
       onSiteItemsAdded: 'On-site work started — {{count}} item(s) recorded',
       paymentCollectedByOnSite: 'On-site washer collected payment: {{amount}} ({{method}})',
       paymentHandoverConfirmedOnSite: 'Cash received at cashier: {{amount}} (washer: {{driver}})',
@@ -2567,6 +2739,23 @@ export const en: TranslationSchema = {
       description:
         'Select a washer or leave the open queue so any on-site washer can claim the job.',
       submit: 'Assign',
+    },
+    onSiteRewash: {
+      title: 'Open for rewash',
+      description:
+        'Opens a completed on-site order for a rewash visit. No new order and no extra charge.',
+      noPayment: 'No additional payment is collected from the customer.',
+      scopeLabel: 'What to open?',
+      scopeAll: 'Items unknown (washer selects on site)',
+      scopeItems: 'I know the items',
+      scopeAllHint: 'Items are not selected yet. The washer marks them at the customer location.',
+      scopeItemsHint: 'You already know which item(s) — select them now.',
+      selectItems: 'Items to rewash',
+      washerPlaceholder: 'Select on-site washer',
+      submit: 'Send for rewash',
+      activeBannerTitle: 'Rewash in progress',
+      activeBannerBody: '{{count}} item(s) opened for rewash',
+      activeBannerPendingBody: 'Rewash visit opened — washer will select items on site',
     },
     deliveryDialog: {
       title: 'Assign delivery driver',
@@ -2778,15 +2967,35 @@ export const en: TranslationSchema = {
         claim: 'Claim task',
         enRoute: 'Confirm en route',
         startWork: 'Start work',
+        startRewashWork: 'Start rewash',
         complete: 'Complete',
         completeWithoutPayment: 'Complete without payment',
         completeWithPayment: 'Complete with payment',
         join: 'Join wash',
       },
+      rewashBannerTitle: 'Rewash',
+      rewashBannerBody: 'Customer complaint — no extra charge.',
+      rewashBannerPendingBody: 'Items unknown. Go on site and select which item(s) to rewash.',
+      rewashSelect: {
+        title: 'Items to rewash',
+        description: 'Select which item(s) need rewashing. Only those count for KPI/penalty.',
+      },
       startDialog: {
         title: 'Start on-site wash',
-        description: 'Record services, quantities, and dimensions before starting',
+        description:
+          'Enter services, quantities, and dimensions. You can assign a different lead washer and helpers per service line.',
       },
+      lineLead: 'Line lead washer',
+      lineLeadDefault: 'Order lead washer (default)',
+      lineHelpers: 'Line helpers',
+      perLineWashersHint:
+        'If left empty, the order lead is used for that line. You can assign carpets and furniture to different teams.',
+      itemWashers: 'Team',
+      itemWashersEditDesc:
+        'Choose who washed this item. You can change the lead washer — remove anyone who did not participate (no need to set 0%).',
+      itemLead: 'Item lead washer',
+      itemLeadChangeHint:
+        'If you change the lead to someone else and do not keep the previous lead as a helper, they leave this item.',
       lines: {
         recordTitle: 'Services for on-site wash',
         recordHint: 'Enter service, quantity, and measurements if needed',
@@ -2881,7 +3090,7 @@ export const en: TranslationSchema = {
       clickToConfirm: 'Click — cashier confirmation',
       terminalToConfirm: 'Terminal — cashier confirmation',
       nonCashToConfirm: 'Click/terminal awaiting confirmation',
-      paymentDialogTitle: 'Collect payment from customer',
+      paymentDialogTitle: 'Complete and collect payment',
       paymentDialogDescription: 'Complete delivery and record payment',
       paymentSubmitting: 'Saving...',
       cashHandoverHint: 'If cash is selected, you must hand the money to the office cashier',
@@ -2961,6 +3170,18 @@ export const en: TranslationSchema = {
       description: 'Physically check the items the driver brought and accept them.',
       searchPlaceholder: 'Order # or customer...',
       empty: 'No orders awaiting acceptance',
+      tab: {
+        all: 'All',
+        pickup: 'New pickup',
+        rework: 'Rewash',
+        returned: 'Returned from delivery',
+      },
+      tabHint: {
+        all: 'All orders awaiting intake — each card shows the reason badge.',
+        pickup: 'The driver brought new items from the customer — check and tap «Accepted».',
+        rework: 'Quality issue or rewash needed — inspect and accept.',
+        returned: 'The customer declined or was not home — confirm disposition at intake.',
+      },
       acceptAction: 'Accepted',
       broughtBy: 'Brought by: {{name}}',
       notAcceptedReason: 'Declined: {{reason}}',
@@ -3116,7 +3337,7 @@ export const en: TranslationSchema = {
       savePickupItems: 'Save items',
       editPickupItems: 'Edit',
       startDelivery: 'Start delivery',
-      collectPayment: 'Collect payment',
+      collectPayment: 'Complete with payment',
       confirmDelivery: 'Confirm delivery',
       completeDelivery: 'Delivered',
       completeDeliveryWithPayment: 'Delivered & payment',
@@ -3155,6 +3376,28 @@ export const en: TranslationSchema = {
       completePackagingDesc: 'Mark this item as packaged? The rack number is saved.',
       joinPackagingTitle: 'Send a join request?',
       joinPackagingDesc: 'Your request will be sent to the lead packager. Once approved, you join the packagers and KPI is split equally.',
+      intakePickupTitle: 'Accept these items?',
+      intakePickupDesc:
+        '{{order}} · {{customer}} — have you physically checked the items? They will go to the wash queue.',
+      intakeReworkTitle: 'Accept for rewash?',
+      intakeReworkDesc:
+        '{{order}} · {{customer}} — the item will return to the rewash queue.',
+      intakeNotAcceptedTitle: 'Confirm intake?',
+      intakeNotAcceptedDesc:
+        '{{order}} · {{customer}} ({{intent}}). Chosen disposition: {{disposition}}.',
+    },
+    timing: {
+      elapsed: '{{time}} elapsed',
+      completedIn: 'Completed in {{time}}',
+      pickupCompleted: 'Pickup: {{time}}',
+      deliveryCompleted: 'Delivery: {{time}}',
+      washCompleted: 'Wash: {{time}}',
+      packCompleted: 'Packaging: {{time}}',
+      queueWait: 'In queue: {{time}}',
+      pickupDurationLabel: 'Pickup duration',
+      deliveryDurationLabel: 'Delivery duration',
+      washDurationLabel: 'Wash duration',
+      packDurationLabel: 'Packaging duration',
     },
     washers: {
       lead: 'lead',
@@ -3162,10 +3405,12 @@ export const en: TranslationSchema = {
       selectPlaceholder: 'Select washers',
       countLabel: 'Washers ({{count}})',
       myShare: 'Your share',
+      myShareByItem: 'Your share (by item)',
       pendingRequests: 'Join requests',
       approve: 'Approve',
       reject: 'Reject',
-      edit: 'Edit washers',
+      edit: 'Team',
+      editAll: 'All items team',
       editTitle: 'Edit washers',
       editDesc: 'Select the helper washers for this item. The lead washer is always kept. Shares must total 100%.',
       requestPending: 'Your join request is awaiting approval',
@@ -3371,10 +3616,30 @@ export const en: TranslationSchema = {
       currentDebt: 'Current debt',
       amount: 'Payment amount',
       payFull: 'Pay in full',
+      waiveAll: 'Waive all',
       history: 'Repayment history',
       confirmPay: 'Accept payment',
+      confirmWaive: 'Confirm waiver',
       dueDate: 'Due date',
       dueDateHint: 'When will they pay the remaining debt? (optional)',
+      dueHistory: 'Due date history',
+      dueHistoryHint: 'Who changed the due date and when',
+      dueHistoryEmpty: 'No due date changes yet',
+      dueCleared: 'Cleared',
+      dueSource: {
+        manual: 'Manual',
+        order_close: 'On order close',
+        debt_cleared: 'When debt fully paid',
+      },
+      modeCollect: 'Collect payment',
+      modeCollectHint: 'Via cash, Click, or terminal',
+      modeWaive: 'Write off',
+      modeWaiveHint: '{{amount}} will be waived (within limit)',
+      modeWaiveHintAdmin: '{{amount}} — admin can waive beyond the limit',
+      modeWaiveBlocked:
+        'Waiver limit is {{max}} — only payment or an admin for this debt',
+      waiveBanner: 'No payment collected. {{amount}} will be waived.',
+      waiveType: 'Waiver type',
     },
     actions: { new: 'New customer' },
     empty: { title: 'No customers' },
@@ -3741,7 +4006,7 @@ export const en: TranslationSchema = {
       notConfigured: 'Not set yet',
       envFallback:
         'Values are currently loaded from the server environment (.env). Save them here to manage them in the panel.',
-      saved: 'Telegram bot settings saved',
+      saved: 'Platform settings saved',
       healthTitle: 'Connection status',
       webhookUrl: 'Webhook URL',
       webhookErrors: 'Last error',
@@ -3753,6 +4018,31 @@ export const en: TranslationSchema = {
       testSent: 'Test message sent',
       healthHint:
         'Link Telegram in Profile first for the test message. Webhook must point to ngrok or production URL.',
+      aiTitle: 'AI assistant (Gemini)',
+      aiDescription:
+        'In-app helper that explains the system to staff. Get a key from Google AI Studio.',
+      geminiKey: 'Gemini API key',
+      geminiKeyHint:
+        'Updated only when you enter a new key. The full key is never returned.',
+      geminiKeyPlaceholder: 'Enter AIza... key',
+      geminiModel: 'Model',
+      geminiModelHint:
+        'Recommended: gemini-1.5-flash or gemini-2.0-flash. If it fails, use a model name from AI Studio → Rate Limit. If free quota is out, create a new Project or enable Billing.',
+      geminiEnvFallback:
+        'Currently using GEMINI_API_KEY from the server environment (.env). Save here to manage it in the panel.',
+      saveAi: 'Save AI settings',
+      aiTest: 'Test connection',
+      aiTesting: 'Testing...',
+      aiTestOk: 'Gemini connection succeeded',
+      clearGeminiKey: 'Clear key',
+      logsTitle: 'AI question log',
+      logsHint:
+        'Recent questions (truncated). Top topics help improve the knowledge base.',
+      logsTotal: 'Total: {{count}}',
+      logsFailed: 'Failed: {{count}}',
+      logsSuccessRate: 'Success: {{rate}}%',
+      logsEmpty: 'No questions yet',
+      logsTop: 'Most asked',
     },
     profile: {
       title: 'Personal profile',
@@ -3829,7 +4119,8 @@ export const en: TranslationSchema = {
         description:
           'Settings for waiving a part of the remaining balance at payment. Max 0 disables waiving.',
         maxLabel: 'Maximum waiver amount',
-        maxHint: 'The largest amount that can be waived at once. 0 = disabled.',
+        maxHint:
+          'Total waiver limit per order (sum of all waivers). 0 = disabled.',
         thresholdLabel: 'No-note waiver threshold',
         thresholdHint:
           'Waivers up to this amount need no note. Larger amounts require a note.',
@@ -4003,6 +4294,14 @@ export const en: TranslationSchema = {
     onsite_order_open_express: { title: '⚡ Express on-site wash — #{{n}}', body: 'Express order — claim it as soon as possible.' },
     onsite_assigned: { title: 'On-site wash assigned to you — #{{n}}', body: 'Visit the customer address for washing.' },
     onsite_assigned_express: { title: '⚡ Express on-site wash assigned — #{{n}}', body: 'Express — go to the customer sooner.' },
+    onsite_rewash_requested: {
+      title: 'Rewash needed — #{{n}}',
+      body: 'Customer complaint: {{itemCount}} item(s) opened for rewash. No charge.',
+    },
+    onsite_rewash_requested: {
+      title: 'Rewash needed — #{{n}}',
+      body: 'Customer complaint: {{itemCount}} item(s) opened for rewash. No charge.',
+    },
     onsite_order_claimed: { title: 'On-site washer claimed the order — #{{n}}' },
     onsite_completed: { title: 'On-site wash completed — #{{n}}' },
     onsite_reminder: { title: '{{remaining}} until visit — #{{n}}', body: 'Scheduled time: {{when}}' },
@@ -4051,5 +4350,141 @@ export const en: TranslationSchema = {
     express_waiting_onsite: { title: 'Express on-site wash not taken yet — #{{n}}', body: 'Claim the on-site wash task quickly.' },
     debt_prior: { title: 'Customer debt due tomorrow — {{name}}', body: 'Debt: {{amount}} UZS · Tel: {{phone}}' },
     debt_today: { title: 'Customer debt due today — {{name}}', body: 'Debt: {{amount}} UZS · Tel: {{phone}}' },
+  },
+  assistant: {
+    title: 'AI assistant',
+    subtitle: 'Ask about the system',
+    open: 'Open AI assistant',
+    close: 'Close',
+    welcome:
+      'Ask a question — I will explain this page or read live numbers from your company.',
+    placeholder: 'Type your question...',
+    send: 'Send',
+    thinking: 'Preparing an answer...',
+    linksTitle: 'Open',
+    newChat: 'New chat',
+    history: 'Chats',
+    historyOpen: 'View previous chats',
+    historyHint: 'Last 24 hours on this device (up to 10).',
+    historyEmpty: 'No saved chats yet. Ask a question — it will appear here.',
+    untitled: 'Chat',
+    deleteChat: 'Delete',
+    justNow: 'Just now',
+    minutesAgo: '{{n}} min ago',
+    hoursAgo: '{{n}} h ago',
+    yesterday: 'Yesterday',
+    errorGeneric: 'Could not get an answer. Please try again later.',
+    pageHelp: 'About this page',
+    pageHelpPrompt:
+      'What is the purpose of the «{{title}}» page ({{path}}), how does it work, and what tasks are done here?{{descriptionExtra}} Explain briefly for my role.',
+    pageHelpDescriptionExtra: ' Page description: {{description}}.',
+    quick: {
+      whatIsThis: 'What is this page for?',
+      myRole: 'What can my role do?',
+      howto: 'How do I get started?',
+    },
+    help: {
+      open: 'What can I ask?',
+      eyebrow: 'Staff helper',
+      title: 'What the AI assistant can do',
+      lead:
+        'This is a staff helper, not a generic FAQ: it explains the screen and reads live data within your permissions. It does not create orders, take payments, or change settings.',
+      askCta: 'To input',
+      examplesTitle: 'Pick a question',
+      examplesHint:
+        'The question is placed in the input. Fill in a number or name if needed, then send.',
+      limitsTitle: 'Limits',
+      limits: {
+        noActions: 'It never changes data — it only reads and explains.',
+        phoneMasked:
+          'Phone lookup is allowed (admin/cashier/operator). The full number is not shown in the answer, only ***4567.',
+        numbersFromErp:
+          'Figures come from ERP. The AI does not invent amounts or counts.',
+      },
+      capabilities: {
+        explain: {
+          title: 'How the system works',
+          body: 'What this page is for, what a status means, which buttons your role can use.',
+        },
+        live: {
+          title: 'Today on the floor',
+          body: 'Open orders, income, expenses, debt — the same numbers as reports, in question form.',
+        },
+        lookup: {
+          title: 'A specific order or customer',
+          body: 'Order number, customer name or phone. The template goes into the input — you type the real value.',
+        },
+      },
+      groups: {
+        guide: 'Page and role',
+        floor: 'Workshop and delivery',
+        money: 'Cash and debt',
+        lookup: 'Exact lookup',
+        myWork: 'My queue',
+        reports: 'Reports',
+      },
+      examples: {
+        pageHow: {
+          ask: 'What is done on this page and which buttons are mine?',
+          hint: 'Purpose of the current screen and steps for your role.',
+        },
+        roleHow: {
+          ask: 'What can I do in my role, and what is admin-only?',
+          hint: 'So access limits are not mixed up.',
+        },
+        todayFloor: {
+          ask: 'How many orders opened today, and what is in wash and delivery now?',
+          hint: 'Daily flow plus open queue in one question.',
+        },
+        lateDelivery: {
+          ask: 'Are any deliveries past due, and how many have been open over 7 days?',
+          hint: 'See delays without walking the board.',
+        },
+        pendingExpense: {
+          ask: 'How much expense is waiting for approval, and who entered it?',
+          hint: 'Summary before admin/cashier approval.',
+        },
+        todayCash: {
+          ask: 'How much came into the till today, and by which method?',
+          hint: 'Cash / Click / terminal for the day.',
+        },
+        topDebt: {
+          ask: 'Who are the largest debtors, and how much is overdue?',
+          hint: 'First customers to collect from.',
+        },
+        orderWhere: {
+          ask: 'What status is #___ in, and is there a remaining balance?',
+          hint: 'Replace ___ with a real order number.',
+        },
+        orderWhyLate: {
+          ask: 'Why has #___ not been delivered yet?',
+          hint: 'Replace ___ with a real order number.',
+        },
+        customerByName: {
+          ask: 'How much does customer ___ owe, and is the promise date past?',
+          hint: 'Replace ___ with the customer name.',
+        },
+        customerByPhone: {
+          ask: 'Who is the customer at +998 ___, and do they have debt?',
+          hint: 'Replace ___ with the phone; the answer shows only ***4567.',
+        },
+        myQueue: {
+          ask: 'How many tasks do I have now, and how many did I finish today?',
+          hint: 'Driver / washer / packager queue.',
+        },
+        myMonth: {
+          ask: 'How much work this month, and what pay was calculated?',
+          hint: 'Personal KPI — other staff are not shown.',
+        },
+        monthOverview: {
+          ask: 'What were revenue, profit, and average check over 30 days?',
+          hint: 'Admin business overview, with growth.',
+        },
+        customerQuality: {
+          ask: 'How are new vs returning customers, and are complaints high?',
+          hint: 'Acquisition plus quality calls.',
+        },
+      },
+    },
   },
 };

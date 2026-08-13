@@ -70,7 +70,7 @@ export function SourceOrderDetailDialog({
       ),
     },
     {
-      label: t('reports.workforce.date'),
+      label: t('reports.workforce.dateEarned'),
       value: (
         <span className="tabular-nums text-muted-foreground">
           {formatDateTime(order.date)}

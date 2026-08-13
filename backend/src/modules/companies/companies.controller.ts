@@ -45,6 +45,7 @@ export class CompaniesController {
     UserRole.OPERATOR,
     UserRole.DRIVER,
     UserRole.WASHER,
+    UserRole.ON_SITE_WASHER,
     UserRole.PACKAGER,
   )
   @ApiOperation({ summary: 'Korxona brendi (logo va nom)' })

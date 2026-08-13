@@ -77,8 +77,7 @@ export function RewashReasonBadge({ label }: { label: string }) {
   return (
     <Badge
       variant="warning"
-      className="max-w-full truncate rounded-md px-2 py-0.5 font-normal"
-      title={label}
+      className="h-auto max-w-full whitespace-normal rounded-md px-2 py-0.5 text-left font-normal leading-snug"
     >
       {label}
     </Badge>

@@ -15,19 +15,15 @@ import {
   useExpenseSummary,
   useApproveExpense,
   useDeleteExpense,
-  type Expense,
-} from '@/modules/expenses';
+  type Expense } from '@/modules/expenses';
 import {
   PageHeader,
   PaginatedListView,
   ListToolbar,
   ConfirmDialog,
   IconActionButton,
-  DateRangeFilter,
-  DateRangeChips,
-  TableIndexHead,
-  TableIndexCell,
-} from '@/components/common';
+  DateRangeFilter, TableIndexHead,
+  TableIndexCell } from '@/components/common';
 import { AddExpenseDialog } from '@/components/finance/AddExpenseDialog';
 import { RejectExpenseDialog } from '@/components/finance/RejectExpenseDialog';
 import { useListFilters } from '@/hooks/useListFilters';
@@ -51,8 +47,7 @@ import { FinanceSummaryCard } from './FinanceSummaryCard';
 const STATUS_VARIANT: Record<string, 'warning' | 'success' | 'danger'> = {
   pending: 'warning',
   approved: 'success',
-  rejected: 'danger',
-};
+  rejected: 'danger'};
 
 export function ExpensesPage() {
   const { t } = useTranslation();
@@ -84,8 +79,7 @@ export function ExpensesPage() {
   const dateRangeValue = {
     period: filters.filters.period,
     dateFrom: filters.filters.dateFrom,
-    dateTo: filters.filters.dateTo,
-  };
+    dateTo: filters.filters.dateTo};
 
   const categoryLabel = (value: string) =>
     expenseCategories.find((c) => c.value === value)?.label ?? value;
@@ -143,24 +137,19 @@ export function ExpensesPage() {
               value: filters.filters.status,
               options: ['pending', 'approved', 'rejected'].map((s) => ({
                 value: s,
-                label: expenseStatus[s],
-              })),
-              onChange: (v) => filters.setFilter('status', v),
-            },
+                label: expenseStatus[s]})),
+              onChange: (v) => filters.setFilter('status', v)},
             {
               key: 'category',
               label: t('expenses.filters.category'),
               value: filters.filters.category,
               options: expenseCategories.map((c) => ({ value: c.value, label: c.label })),
-              onChange: (v) => filters.setFilter('category', v),
-            },
+              onChange: (v) => filters.setFilter('category', v)},
           ]}
           onClear={filters.clearAll}
           showClear={filters.hasActiveFilters}
         />
       )}
-
-      {canManage && <DateRangeChips value={dateRangeValue} onChange={filters.setFilters} />}
 
       <PaginatedListView<Expense>
         queryKey={['expenses', 'list', filters.params]}
@@ -324,8 +313,7 @@ export function ExpensesPage() {
         onOpenChange={(v) => { if (!v) setDeleteTarget(null); }}
         title={t('expenses.deleteTitle')}
         description={t('expenses.deleteDesc', {
-          amount: formatMoney(deleteTarget?.amount ?? '0'),
-        })}
+          amount: formatMoney(deleteTarget?.amount ?? '0')})}
         isLoading={remove.isPending}
         onConfirm={() => {
           if (!deleteTarget) return;
@@ -341,11 +329,9 @@ export function ExpensesPage() {
           approveTarget?.paidBy === 'employee'
             ? t('expenses.approveDescEmployee', {
                 amount: formatMoney(approveTarget?.amount ?? '0'),
-                name: approveTarget?.payerName ?? approveTarget?.createdByName ?? '',
-              })
+                name: approveTarget?.payerName ?? approveTarget?.createdByName ?? ''})
             : t('expenses.approveDesc', {
-                amount: formatMoney(approveTarget?.amount ?? '0'),
-              })
+                amount: formatMoney(approveTarget?.amount ?? '0')})
         }
         confirmLabel={t('expenses.approve')}
         confirmVariant="default"

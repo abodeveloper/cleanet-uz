@@ -8,11 +8,17 @@ export const queryKeys = {
     settings: ['platform', 'settings'] as const,
     telegramStatus: ['platform', 'telegram-status'] as const,
   },
+  aiAssistant: {
+    logs: ['ai-assistant', 'logs'] as const,
+    stats: ['ai-assistant', 'stats'] as const,
+  },
   customers: {
     all: ['customers'] as const,
     detail: (id: string) => ['customers', 'detail', id] as const,
     locationHistory: (id: string) =>
       ['customers', 'location-history', id] as const,
+    debtDueHistory: (id: string) =>
+      ['customers', 'debt-due-history', id] as const,
     phoneCheck: (phoneNumber: string, excludeId?: string) =>
       ['customers', 'phone-check', phoneNumber, excludeId ?? ''] as const,
     list: (page: number, params?: Record<string, unknown>) =>

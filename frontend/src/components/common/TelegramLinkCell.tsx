@@ -21,7 +21,10 @@ export function TelegramLinkCell({
 
   if (!linked) {
     return (
-      <Badge variant="muted" className={cn('font-normal', className)}>
+      <Badge
+        variant="muted"
+        className={cn('w-max shrink-0 whitespace-nowrap font-normal', className)}
+      >
         {t('settings.telegram.notLinked')}
       </Badge>
     );
@@ -29,7 +32,10 @@ export function TelegramLinkCell({
 
   return (
     <div className={cn('flex flex-col items-start gap-1', className)}>
-      <Badge variant="success" className="font-normal">
+      <Badge
+        variant="success"
+        className="w-max shrink-0 whitespace-nowrap font-normal"
+      >
         {t('settings.telegram.linked')}
       </Badge>
       {handle ? (

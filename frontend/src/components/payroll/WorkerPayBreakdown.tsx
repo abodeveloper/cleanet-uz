@@ -7,6 +7,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { MetricCard, SectionHeading } from '@/pages/dashboard/_components';
+import { GrowthPill } from '@/components/charts';
 import { cn, formatMoney } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import { rewashApplicableForRole } from '@/modules/payroll';
@@ -55,10 +56,17 @@ type Props = {
   className?: string;
   /** Qo‘shimcha metric (masalan faol kunlar) */
   trailing?: ReactNode;
+  /** Oldingi davrga nisbatan haq o‘sishi. */
+  earnedGrowth?: number | null;
 };
 
 /** Hisobot / tafsilot — faqat davrda hisoblangan ish haqi. */
-export function WorkerPayBreakdown({ data, className, trailing }: Props) {
+export function WorkerPayBreakdown({
+  data,
+  className,
+  trailing,
+  earnedGrowth,
+}: Props) {
   const { t } = useTranslation();
   const c = data.composition;
   const b = data.base;
@@ -114,6 +122,11 @@ export function WorkerPayBreakdown({ data, className, trailing }: Props) {
           value={formatMoney(c.earned)}
           icon={Wallet}
           tone="green"
+          sub={
+            earnedGrowth != null ? (
+              <GrowthPill value={earnedGrowth} />
+            ) : undefined
+          }
         />
         <MetricCard
           label={t('payBreakdown.base')}

@@ -4,6 +4,7 @@ import {
   TrendChart,
   DonutChart,
   ChartEmpty,
+  TableEmpty,
   MultiLineChart,
   SERIES,
 } from '@/components/charts';
@@ -302,15 +303,13 @@ export function WorkerProductivityCharts({
           <Card>
             <CardContent className="p-0">
               {activeDays.length === 0 ? (
-                <p className="px-6 py-8 text-center text-sm text-muted-foreground">
-                  {t('reports.empty')}
-                </p>
+                <TableEmpty label={t('reports.empty')} />
               ) : (
                 <div className="max-h-80 overflow-y-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>{t('payroll.accounts.date')}</TableHead>
+                        <TableHead>{t('reports.workforce.dateWorkDay')}</TableHead>
                         <TableHead className="text-right">
                           {t('myReports.colItems')}
                         </TableHead>

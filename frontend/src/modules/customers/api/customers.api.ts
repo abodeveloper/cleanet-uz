@@ -67,6 +67,23 @@ export const customersApi = {
       >(`/customers/${id}/location-history`)
       .then((r) => r.data),
 
+  getDebtDueHistory: (id: string) =>
+    api
+      .get<
+        {
+          id: string;
+          createdAt: string;
+          source: string | null;
+          orderId: string | null;
+          beforeDueAt: string | null;
+          afterDueAt: string | null;
+          actorId: string | null;
+          actorName: string | null;
+          actorRole: string | null;
+        }[]
+      >(`/customers/${id}/debt-due-history`)
+      .then((r) => r.data),
+
   create: (data: CreateCustomerFormData) =>
     api.post<Customer>('/customers', serializeCustomerPayload(data)).then((r) => r.data),
 

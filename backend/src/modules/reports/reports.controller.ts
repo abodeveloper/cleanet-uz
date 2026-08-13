@@ -16,8 +16,8 @@ import { UserRole } from '../../common/enums';
 import { DateRangeQueryDto } from '../../common/dto/date-range-query.dto';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
-  FinanceReportQueryDto,
   IncomeQueryDto,
+  WaiversQueryDto,
 } from './dto/finance-report-query.dto';
 import { ReportsQueryDto } from './dto/reports-query.dto';
 import { CashCloseQueryDto } from './dto/cash-close-query.dto';
@@ -63,10 +63,19 @@ export class ReportsController {
     return this.reportsService.getIncomeRecorders();
   }
 
+  @Get('finance/waivers/charts')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({
+    summary: 'Kechilgan summalar: tur va oy bo‘yicha grafik ma’lumotlari',
+  })
+  getWaiverCharts(@Query() query: WaiversQueryDto) {
+    return this.reportsService.getWaiverCharts(query);
+  }
+
   @Get('finance/waivers')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
   @ApiOperation({ summary: "Kechilgan summalar ro'yxati" })
-  getWaivers(@Query() query: FinanceReportQueryDto) {
+  getWaivers(@Query() query: WaiversQueryDto) {
     return this.reportsService.getWaivers(query);
   }
 
@@ -138,7 +147,7 @@ export class ReportsController {
   @Get('services')
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Xizmatlar tahlili: hajm, daromad, ulush, rewash' })
-  getServicesReport(@Query() query: DateRangeQueryDto) {
+  getServicesReport(@Query() query: ReportsQueryDto) {
     return this.reportsService.getServicesReport(query);
   }
 
@@ -147,7 +156,7 @@ export class ReportsController {
   @ApiOperation({
     summary: 'Mijozlar & sifat: akvizitsiya, top, qarz, qoniqish',
   })
-  getCustomersReport(@Query() query: DateRangeQueryDto) {
+  getCustomersReport(@Query() query: ReportsQueryDto) {
     return this.reportsService.getCustomersReport(query);
   }
 
@@ -155,6 +164,7 @@ export class ReportsController {
   @Roles(
     UserRole.WASHER,
     UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
     UserRole.DRIVER,
     UserRole.OPERATOR,
     UserRole.CASHIER,
@@ -173,6 +183,7 @@ export class ReportsController {
   @Roles(
     UserRole.WASHER,
     UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
     UserRole.DRIVER,
     UserRole.OPERATOR,
     UserRole.CASHIER,
@@ -214,7 +225,7 @@ export class ReportsController {
   @Get('workforce')
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Xodimlar: ish, rewash, haq (leaderboard)' })
-  getWorkforce(@Query() query: DateRangeQueryDto) {
+  getWorkforce(@Query() query: ReportsQueryDto) {
     return this.reportsService.getWorkforce(query);
   }
 
@@ -267,7 +278,7 @@ export class ReportsController {
   @Get('finance/pnl')
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Foyda-zarar (P&L): daromad − xarajat = foyda' })
-  getPnl(@Query() query: DateRangeQueryDto) {
+  getPnl(@Query() query: ReportsQueryDto) {
     return this.reportsService.getPnl(query);
   }
 

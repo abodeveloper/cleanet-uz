@@ -1,24 +1,58 @@
+import { useMemo } from 'react';
 import { Inbox } from 'lucide-react';
 import type { IntakeOrder } from '@/modules/orders';
-import { PageHeader, PaginatedListView, ListToolbar } from '@/components/common';
+import { useIntakeCount } from '@/modules/orders';
+import {
+  PageHeader,
+  PaginatedListView,
+  ListToolbar,
+  segmentTabsShell,
+  segmentTabsList,
+  segmentTabsTrigger,
+  segmentTabsCountBadge,
+} from '@/components/common';
 import { StatusGlossaryDialog } from '@/components/orders/StatusGlossaryDialog';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useListFilters } from '@/hooks/useListFilters';
+import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useTranslation } from '@/i18n';
 import { IntakeCard } from './tasks/IntakeCards';
 
-const INTENT_FILTERS = [
-  'pickup',
-  'rework',
-  'storage',
-  'reschedule',
-  'unknown',
-] as const;
+const INTAKE_TABS = ['all', 'pickup', 'rework', 'returned'] as const;
+type IntakeTab = (typeof INTAKE_TABS)[number];
 
 export function IntakePage() {
   const { t } = useTranslation();
-  const filters = useListFilters({ intent: '' }, 300, undefined, {
+  const [tab, setTab] = useUrlTabs('tab', INTAKE_TABS, 'all');
+  const { data: counts } = useIntakeCount();
+  const filters = useListFilters({}, 300, undefined, {
     persistSearchInUrl: true,
   });
+
+  const listParams = useMemo(() => {
+    if (tab === 'all') return filters.params;
+    return { ...filters.params, intent: tab };
+  }, [filters.params, tab]);
+
+  const tabs: { value: IntakeTab; label: string; count?: number }[] = [
+    { value: 'all', label: t('tasks.intake.tab.all'), count: counts?.count },
+    { value: 'pickup', label: t('tasks.intake.tab.pickup'), count: counts?.pickup },
+    { value: 'rework', label: t('tasks.intake.tab.rework'), count: counts?.rework },
+    {
+      value: 'returned',
+      label: t('tasks.intake.tab.returned'),
+      count: counts?.returned,
+    },
+  ];
+
+  const tabHintKey =
+    tab === 'pickup'
+      ? 'tasks.intake.tabHint.pickup'
+      : tab === 'rework'
+        ? 'tasks.intake.tabHint.rework'
+        : tab === 'returned'
+          ? 'tasks.intake.tabHint.returned'
+          : 'tasks.intake.tabHint.all';
 
   return (
     <div className="space-y-6">
@@ -28,30 +62,38 @@ export function IntakePage() {
         icon={Inbox}
         action={<StatusGlossaryDialog variant="intake" />}
       />
+
+      <div className="space-y-2">
+        <div className={segmentTabsShell}>
+          <Tabs value={tab} onValueChange={(v) => setTab(v as IntakeTab)}>
+            <TabsList className={segmentTabsList}>
+              {tabs.map(({ value, label, count }) => (
+                <TabsTrigger key={value} value={value} className={segmentTabsTrigger}>
+                  {label}
+                  {typeof count === 'number' && (
+                    <span className={segmentTabsCountBadge}>{count}</span>
+                  )}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </div>
+        <p className="text-xs text-muted-foreground">{t(tabHintKey)}</p>
+      </div>
+
       <ListToolbar
         search={filters.search}
         onSearchChange={filters.setSearch}
         searchPlaceholder={t('tasks.intake.searchPlaceholder')}
-        filters={[
-          {
-            key: 'intent',
-            label: t('tasks.intake.intentFilter'),
-            value: filters.filters.intent,
-            options: INTENT_FILTERS.map((intent) => ({
-              value: intent,
-              label: t(`tasks.intake.intent.${intent}`),
-            })),
-            onChange: (value) => filters.setFilter('intent', value),
-          },
-        ]}
         onClear={filters.clearAll}
         showClear={filters.hasActiveFilters}
       />
+
       <PaginatedListView<IntakeOrder>
         bare
-        queryKey={['orders', 'intake', filters.params]}
+        queryKey={['orders', 'intake', listParams]}
         url="/orders/intake"
-        params={filters.params}
+        params={listParams}
         emptyTitle={t('tasks.intake.empty')}
         hasActiveFilters={filters.hasActiveFilters}
         onClearFilters={filters.clearAll}

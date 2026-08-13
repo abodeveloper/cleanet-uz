@@ -19,6 +19,7 @@ import {
   User,
   Bot,
   Loader2,
+  Sparkles,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
@@ -46,6 +47,7 @@ import {
   useSyncTelegramCommands,
   useSendTelegramTest,
 } from '@/modules/platform-settings';
+import { useTestAssistant, useAiAssistantLogs, useAiAssistantLogStats } from '@/modules/ai-assistant';
 import { useUploadCompanyLogo, useRemoveCompanyLogo } from '@/modules/companies';
 import { FormInput, FormTextarea } from '@/components/forms';
 import { PageHeader, CompanyLogo, UserAvatar } from '@/components/common';
@@ -195,9 +197,18 @@ export function SettingsPage() {
   const updatePlatform = useUpdatePlatformSettings();
   const syncCommands = useSyncTelegramCommands();
   const sendTelegramTest = useSendTelegramTest();
+  const testAssistant = useTestAssistant();
+  const { data: aiLogs } = useAiAssistantLogs(
+    isSuperAdmin && tab === 'platform',
+  );
+  const { data: aiStats } = useAiAssistantLogStats(
+    isSuperAdmin && tab === 'platform',
+  );
   const [platformToken, setPlatformToken] = useState('');
   const [platformUsername, setPlatformUsername] = useState('');
   const [platformSecret, setPlatformSecret] = useState('');
+  const [geminiKey, setGeminiKey] = useState('');
+  const [geminiModel, setGeminiModel] = useState('gemini-1.5-flash');
   const logoInputRef = useRef<HTMLInputElement>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
@@ -266,6 +277,8 @@ export function SettingsPage() {
       setPlatformUsername(platformSettings.telegramBotUsername ?? '');
       setPlatformToken('');
       setPlatformSecret('');
+      setGeminiKey('');
+      setGeminiModel(platformSettings.geminiModel || 'gemini-1.5-flash');
     }
   }, [platformSettings]);
 
@@ -327,6 +340,19 @@ export function SettingsPage() {
     });
     setPlatformToken('');
     setPlatformSecret('');
+  };
+
+  const handleAiSave = async () => {
+    await updatePlatform.mutateAsync({
+      geminiModel: geminiModel.trim() || 'gemini-1.5-flash',
+      ...(geminiKey.trim() ? { geminiApiKey: geminiKey.trim() } : {}),
+    });
+    setGeminiKey('');
+  };
+
+  const handleClearGeminiKey = async () => {
+    await updatePlatform.mutateAsync({ geminiApiKey: '' });
+    setGeminiKey('');
   };
 
   return (
@@ -972,6 +998,187 @@ export function SettingsPage() {
                   <p className="text-xs text-muted-foreground">
                     {t('settings.platform.healthHint')}
                   </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="mt-5">
+              <SectionHeader
+                icon={Sparkles}
+                title={t('settings.platform.aiTitle')}
+                description={t('settings.platform.aiDescription')}
+              />
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-sm font-medium" htmlFor="gemini-key">
+                      {t('settings.platform.geminiKey')}
+                    </label>
+                    {platformSettings?.geminiApiKeyConfigured ? (
+                      <Badge variant="success">
+                        {t('settings.platform.configured')}
+                      </Badge>
+                    ) : (
+                      <Badge variant="muted">
+                        {t('settings.platform.notConfigured')}
+                      </Badge>
+                    )}
+                  </div>
+                  <PasswordInput
+                    id="gemini-key"
+                    autoComplete="off"
+                    placeholder={
+                      platformSettings?.geminiApiKeyHint ??
+                      t('settings.platform.geminiKeyPlaceholder')
+                    }
+                    value={geminiKey}
+                    onChange={(e) => setGeminiKey(e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {t('settings.platform.geminiKeyHint')}
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium" htmlFor="gemini-model">
+                    {t('settings.platform.geminiModel')}
+                  </label>
+                  <Input
+                    id="gemini-model"
+                    placeholder="gemini-1.5-flash"
+                    value={geminiModel}
+                    onChange={(e) => setGeminiModel(e.target.value)}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {t('settings.platform.geminiModelHint')}
+                  </p>
+                </div>
+
+                {platformSettings?.usingGeminiEnvFallback && (
+                  <p className="rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                    {t('settings.platform.geminiEnvFallback')}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    disabled={updatePlatform.isPending}
+                    onClick={() => void handleAiSave()}
+                  >
+                    {updatePlatform.isPending
+                      ? t('common.actions.saving')
+                      : t('settings.platform.saveAi')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={
+                      testAssistant.isPending ||
+                      !platformSettings?.geminiApiKeyConfigured
+                    }
+                    onClick={() => testAssistant.mutate()}
+                  >
+                    {testAssistant.isPending
+                      ? t('settings.platform.aiTesting')
+                      : t('settings.platform.aiTest')}
+                  </Button>
+                  {platformSettings?.geminiApiKeyConfigured &&
+                    !platformSettings.usingGeminiEnvFallback && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={updatePlatform.isPending}
+                        onClick={() => void handleClearGeminiKey()}
+                      >
+                        {t('settings.platform.clearGeminiKey')}
+                      </Button>
+                    )}
+                </div>
+
+                {testAssistant.isSuccess && testAssistant.data?.answer && (
+                  <p className="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+                    {testAssistant.data.answer}
+                  </p>
+                )}
+
+                <Separator className="my-2" />
+
+                <div className="space-y-3">
+                  <h3 className="text-sm font-semibold">
+                    {t('settings.platform.logsTitle')}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {t('settings.platform.logsHint')}
+                  </p>
+                  {aiStats && (
+                    <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
+                      <span>
+                        {t('settings.platform.logsTotal', {
+                          count: aiStats.total,
+                        })}
+                      </span>
+                      <span>
+                        {t('settings.platform.logsFailed', {
+                          count: aiStats.failed,
+                        })}
+                      </span>
+                      <span>
+                        {t('settings.platform.logsSuccessRate', {
+                          rate: aiStats.successRate,
+                        })}
+                      </span>
+                    </div>
+                  )}
+                  {aiStats && aiStats.topMessages.length > 0 && (
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium">
+                        {t('settings.platform.logsTop')}
+                      </p>
+                      <ul className="space-y-1 text-xs text-muted-foreground">
+                        {aiStats.topMessages.slice(0, 5).map((row) => (
+                          <li key={row.message} className="truncate">
+                            ({row.count}) {row.message}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-lg border border-border/60 p-2">
+                    {!aiLogs?.length ? (
+                      <p className="px-1 py-2 text-xs text-muted-foreground">
+                        {t('settings.platform.logsEmpty')}
+                      </p>
+                    ) : (
+                      aiLogs.map((log) => (
+                        <div
+                          key={log.id}
+                          className="rounded-md bg-muted/40 px-2 py-1.5 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium text-foreground">
+                              {log.userRole || '—'} · {log.pagePath || '—'}
+                            </span>
+                            <span
+                              className={
+                                log.success
+                                  ? 'text-emerald-600'
+                                  : 'text-destructive'
+                              }
+                            >
+                              {log.success ? 'OK' : 'ERR'}
+                              {log.latencyMs != null
+                                ? ` · ${log.latencyMs}ms`
+                                : ''}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 line-clamp-2 text-muted-foreground">
+                            {log.message}
+                          </p>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
               </CardContent>
             </Card>

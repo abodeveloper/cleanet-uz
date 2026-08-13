@@ -123,6 +123,26 @@ export class DomainAuditService {
     return maskAuditSnapshot(snapshot) ?? snapshot;
   }
 
+  /** Bitta entity + note bo‘yicha chronologiya (masalan, qarz muddati). */
+  async findByEntityNote(
+    entityType: DomainAuditEntityType,
+    entityId: string,
+    note: string,
+    limit = 50,
+  ): Promise<DomainAuditLog[]> {
+    const companyId = this.tenantService.requireCompanyId();
+    return this.auditRepo
+      .createQueryBuilder('a')
+      .leftJoinAndSelect('a.actor', 'actor')
+      .where('a.companyId = :companyId', { companyId })
+      .andWhere('a.entityType = :entityType', { entityType })
+      .andWhere('a.entityId = :entityId', { entityId })
+      .andWhere('a.note = :note', { note })
+      .orderBy('a.createdAt', 'DESC')
+      .take(Math.min(Math.max(limit, 1), 100))
+      .getMany();
+  }
+
   async findPaginated(
     query: DomainAuditListQuery,
   ): Promise<PaginatedResult<DomainAuditLog>> {

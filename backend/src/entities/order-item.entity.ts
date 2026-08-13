@@ -181,4 +181,16 @@ export class OrderItem extends BaseTenantEntity {
   /** Buyum qadoqlab bo'lingan vaqt (qadoqlovchi "Bajarilgan" ro'yxati saralanadi). */
   @Column({ name: 'packaged_at', type: 'timestamptz', nullable: true })
   packagedAt: Date | null;
+
+  /** Navbatga tushgan vaqt (QUEUED). */
+  @Column({ name: 'queued_at', type: 'timestamptz', nullable: true })
+  queuedAt: Date | null;
+
+  /** Yuvish boshlangan vaqt. */
+  @Column({ name: 'washing_started_at', type: 'timestamptz', nullable: true })
+  washingStartedAt: Date | null;
+
+  /** Qadoqlash boshlangan vaqt. */
+  @Column({ name: 'packaging_started_at', type: 'timestamptz', nullable: true })
+  packagingStartedAt: Date | null;
 }

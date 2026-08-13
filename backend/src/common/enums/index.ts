@@ -173,6 +173,24 @@ export enum PaymentType {
   DEBT_REPAYMENT = 'debt_repayment',
 }
 
+/**
+ * Kechish (write-off) sababi turi — hisobot va audit uchun.
+ * - threshold: izohsiz limit ichidagi kichik kechish (tizim)
+ * - uncollectible: mijozdan pul olib bo‘lmadi
+ * - goodwill: ixtiyoriy / mijoz uchun kechish
+ * - quality: sifat / shikoyat
+ * - error: xato hisob
+ * - other: boshqa (izoh majburiy)
+ */
+export enum WaiverType {
+  THRESHOLD = 'threshold',
+  UNCOLLECTIBLE = 'uncollectible',
+  GOODWILL = 'goodwill',
+  QUALITY = 'quality',
+  ERROR = 'error',
+  OTHER = 'other',
+}
+
 /** Chiqim (xarajat) turlari. */
 export enum ExpenseCategory {
   WATER = 'water',
@@ -253,6 +271,8 @@ export enum OrderActivityType {
   ON_SITE_EN_ROUTE = 'on_site_en_route',
   /** Joyida yuvish yakunlandi. */
   ON_SITE_COMPLETED = 'on_site_completed',
+  /** Joyida yakunlangan buyurtma qayta yuvishga ochildi. */
+  ON_SITE_REWASH_REQUESTED = 'on_site_rewash_requested',
   /** Joyida yuvuvchi mijozdan to‘lov oldi (kassa tasdig‘i kutadi). */
   PAYMENT_COLLECTED_BY_ON_SITE_WASHER = 'payment_collected_by_on_site_washer',
 }

@@ -22,6 +22,8 @@ import {
   WorkerWorkLinesDialog,
   type WorkLinesFilter,
 } from '@/components/reports/WorkerWorkLinesDialog';
+import { TableEmpty } from '@/components/charts';
+import { ShoppingBag } from 'lucide-react';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 
@@ -60,8 +62,6 @@ export function WorkerSourceOrders({
   const [linesFilter, setLinesFilter] = useState<WorkLinesFilter>(null);
   const canDrillItems = !!workerId && !!range;
 
-  if (orders.length === 0) return null;
-
   const openOrder = (o: SourceOrder) => {
     if (o.kind === 'service' && canDrillItems) {
       setLinesFilter({ orderId: o.orderId });
@@ -75,9 +75,11 @@ export function WorkerSourceOrders({
       <div>
         <div className="flex items-center justify-between gap-3">
           <SectionHeading>{t('reports.workforce.sourceTitle')}</SectionHeading>
-          <span className="text-sm font-semibold tabular-nums">
-            {formatMoney(totalEarned)}
-          </span>
+          {orders.length > 0 ? (
+            <span className="text-sm font-semibold tabular-nums">
+              {formatMoney(totalEarned)}
+            </span>
+          ) : null}
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
           {t('myPay.sourceHint')}
@@ -85,65 +87,69 @@ export function WorkerSourceOrders({
       </div>
       <Card>
         <CardContent className="p-0">
-          <div className="max-h-96 overflow-y-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="h-10 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    {t('reports.workforce.order')}
-                  </TableHead>
-                  <TableHead className="h-10 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    {t('reports.workforce.date')}
-                  </TableHead>
-                  <TableHead className="h-10 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    {t('reports.workforce.work')}
-                  </TableHead>
-                  <TableHead className="h-10 text-right text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    {t('reports.workforce.pay')}
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {orders.map((o) => (
-                  <TableRow
-                    key={`${o.orderId}-${o.kind}`}
-                    className={cn(
-                      'cursor-pointer transition-colors hover:bg-muted/40',
-                    )}
-                    onClick={() => openOrder(o)}
-                    title={t('reports.workforce.rowHint')}
-                  >
-                    <TableCell
-                      className="py-2.5"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <OrderNumberChip
-                        orderId={o.orderId}
-                        orderNumber={o.orderNumber}
-                        link={linkOrders}
-                      />
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap py-2.5 text-xs tabular-nums text-muted-foreground">
-                      {formatDateTime(o.date)}
-                    </TableCell>
-                    <TableCell className="py-2.5 text-sm font-medium">
-                      {o.kind === 'service'
-                        ? t('reports.workforce.srcService', {
-                            count: o.count,
-                          })
-                        : t(`reports.workforce.src_${o.kind}`)}
-                    </TableCell>
-                    <TableCell className="py-2.5">
-                      <PayAmountWithCalc
-                        earned={o.earned}
-                        calc={orderCalc(o, serviceUnits)}
-                      />
-                    </TableCell>
+          {orders.length === 0 ? (
+            <TableEmpty label={t('reports.empty')} icon={ShoppingBag} />
+          ) : (
+            <div className="max-h-96 overflow-y-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="h-10 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      {t('reports.workforce.order')}
+                    </TableHead>
+                    <TableHead className="h-10 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      {t('reports.workforce.dateEarned')}
+                    </TableHead>
+                    <TableHead className="h-10 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      {t('reports.workforce.work')}
+                    </TableHead>
+                    <TableHead className="h-10 text-right text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      {t('reports.workforce.pay')}
+                    </TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+                </TableHeader>
+                <TableBody>
+                  {orders.map((o) => (
+                    <TableRow
+                      key={`${o.orderId}-${o.kind}`}
+                      className={cn(
+                        'cursor-pointer transition-colors hover:bg-muted/40',
+                      )}
+                      onClick={() => openOrder(o)}
+                      title={t('reports.workforce.rowHint')}
+                    >
+                      <TableCell
+                        className="py-2.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <OrderNumberChip
+                          orderId={o.orderId}
+                          orderNumber={o.orderNumber}
+                          link={linkOrders}
+                        />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap py-2.5 text-xs tabular-nums text-muted-foreground">
+                        {formatDateTime(o.date)}
+                      </TableCell>
+                      <TableCell className="py-2.5 text-sm font-medium">
+                        {o.kind === 'service'
+                          ? t('reports.workforce.srcService', {
+                              count: o.count,
+                            })
+                          : t(`reports.workforce.src_${o.kind}`)}
+                      </TableCell>
+                      <TableCell className="py-2.5">
+                        <PayAmountWithCalc
+                          earned={o.earned}
+                          calc={orderCalc(o, serviceUnits)}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </CardContent>
       </Card>
 

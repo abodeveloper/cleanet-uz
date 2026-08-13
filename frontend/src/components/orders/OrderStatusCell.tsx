@@ -1,15 +1,17 @@
 import type { Order } from '@/modules/orders';
-import { StatusBadge } from '@/components/ui/badge';
+import { OrderStatusBadge } from '@/components/orders/OrderStatusBadge';
 import { resolveProductStatus } from '@/components/orders/IntakeIntentBadge';
 import { useTranslation } from '@/i18n';
 import type { TranslationParams } from '@/i18n/types';
-import { useLabels } from '@/i18n/useLabels';
 import { cn } from '@/lib/utils';
 
 function itemProgressText(
   order: Order,
   t: (key: string, params?: TranslationParams) => string,
 ): string | null {
+  // Joyida — sex progress (qadoqlash va h.k.) ko‘rsatilmaydi
+  if ((order.fulfillmentMode ?? 'workshop') === 'on_site') return null;
+
   const p = order.itemProgress;
   if (!p || p.total === 0) return null;
 
@@ -53,7 +55,8 @@ function itemProgressText(
 
 /**
  * Holat = mahsulot haqiqati (lifecycle).
- * `pending_intake` o'rniga sababga qarab queued/packaged ko'rsatiladi.
+ * Joyida buyurtmada sex matnlari o‘rniga orderStatusOnSite ishlatiladi.
+ * `pending_intake` o'rniga sababga qarab queued/packaged ko'rsatiladi (faqat sex).
  */
 export function OrderStatusCell({
   order,
@@ -63,17 +66,22 @@ export function OrderStatusCell({
   className?: string;
 }) {
   const { t } = useTranslation();
-  const { orderStatus } = useLabels();
-  const productStatus = resolveProductStatus(
-    order.status,
-    order.intakeReason,
-    order.intakeDisposition,
-  );
+  const isOnSite = (order.fulfillmentMode ?? 'workshop') === 'on_site';
+  const productStatus = isOnSite
+    ? order.status
+    : resolveProductStatus(
+        order.status,
+        order.intakeReason,
+        order.intakeDisposition,
+      );
   const progress = itemProgressText(order, t);
 
   return (
     <div className={cn('flex min-w-0 flex-col items-start gap-0.5', className)}>
-      <StatusBadge status={productStatus} labels={orderStatus} />
+      <OrderStatusBadge
+        status={productStatus}
+        fulfillmentMode={order.fulfillmentMode}
+      />
       {progress ? (
         <span className="text-xs leading-snug text-muted-foreground">{progress}</span>
       ) : null}

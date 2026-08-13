@@ -6,11 +6,17 @@ import { PlatformSettings } from '../../entities/platform-settings.entity';
 import { UpdatePlatformSettingsDto } from './dto/update-platform-settings.dto';
 
 const ROW_ID = 'default';
+const DEFAULT_GEMINI_MODEL = 'gemini-2.0-flash';
 
 export type TelegramPlatformConfig = {
   token: string | null;
   botUsername: string | null;
   webhookSecret: string | null;
+};
+
+export type GeminiPlatformConfig = {
+  apiKey: string | null;
+  model: string;
 };
 
 @Injectable()
@@ -44,6 +50,11 @@ export class PlatformSettingsService {
     const username = row.telegramBotUsername || envFallback.botUsername;
     const secret = row.telegramWebhookSecret || envFallback.webhookSecret;
 
+    const geminiEnv = this.envGemini();
+    const geminiKey = row.geminiApiKey || geminiEnv.apiKey;
+    const geminiModel =
+      row.geminiModel?.trim() || geminiEnv.model || DEFAULT_GEMINI_MODEL;
+
     return {
       telegramBotUsername: username,
       telegramBotTokenConfigured: Boolean(token),
@@ -51,6 +62,11 @@ export class PlatformSettingsService {
       telegramWebhookSecretConfigured: Boolean(secret),
       telegramWebhookSecretHint: secret ? this.mask(secret) : null,
       usingEnvFallback: !row.telegramBotToken && Boolean(envFallback.token),
+      geminiApiKeyConfigured: Boolean(geminiKey),
+      geminiApiKeyHint: geminiKey ? this.mask(geminiKey) : null,
+      geminiModel,
+      usingGeminiEnvFallback:
+        !row.geminiApiKey && Boolean(geminiEnv.apiKey),
       updatedAt: row.updatedAt.toISOString(),
     };
   }
@@ -81,8 +97,22 @@ export class PlatformSettingsService {
         }
       }
     }
+    if (dto.geminiApiKey !== undefined) {
+      if (dto.geminiApiKey === '') {
+        row.geminiApiKey = null;
+      } else {
+        const k = dto.geminiApiKey.trim();
+        if (k && !k.includes('•') && !k.includes('*')) {
+          row.geminiApiKey = k;
+        }
+      }
+    }
+    if (dto.geminiModel !== undefined) {
+      const m = dto.geminiModel?.trim() || null;
+      row.geminiModel = m;
+    }
 
-    const saved = await this.repo.save(row);
+    await this.repo.save(row);
     this.cache = null;
     return this.getPublicView();
   }
@@ -98,6 +128,17 @@ export class PlatformSettingsService {
     };
   }
 
+  /** Runtime: DB birinchi, env zaxira. */
+  async getGeminiConfig(): Promise<GeminiPlatformConfig> {
+    const row = await this.getOrCreate();
+    const env = this.envGemini();
+    return {
+      apiKey: row.geminiApiKey?.trim() || env.apiKey,
+      model:
+        row.geminiModel?.trim() || env.model || DEFAULT_GEMINI_MODEL,
+    };
+  }
+
   invalidateCache() {
     this.cache = null;
   }
@@ -109,6 +150,13 @@ export class PlatformSettingsService {
         this.config.get<string>('TELEGRAM_BOT_USERNAME')?.trim() || null,
       webhookSecret:
         this.config.get<string>('TELEGRAM_WEBHOOK_SECRET')?.trim() || null,
+    };
+  }
+
+  private envGemini(): { apiKey: string | null; model: string | null } {
+    return {
+      apiKey: this.config.get<string>('GEMINI_API_KEY')?.trim() || null,
+      model: this.config.get<string>('GEMINI_MODEL')?.trim() || null,
     };
   }
 

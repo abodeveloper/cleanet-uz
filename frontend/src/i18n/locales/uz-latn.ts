@@ -7,6 +7,22 @@ export const uzLatn = {
     reasonLabel: 'Kechish izohi',
     reasonPlaceholder: 'Nima uchun kechilyapti?',
     exceeds: 'Kechish summasi {{max}} dan oshmasligi kerak',
+    types: {
+      threshold: 'Limit ichida',
+      uncollectible: 'Pul olib bo‘lmadi',
+      goodwill: 'Ixtiyoriy kechish',
+      quality: 'Sifat / shikoyat',
+      error: 'Xato hisob',
+      other: 'Boshqa',
+    },
+    typeHints: {
+      threshold: 'Izohsiz limit ichidagi kichik kechish',
+      uncollectible: 'Mijozdan undirib bo‘lmadi yoki topilmadi',
+      goodwill: 'Mijoz uchun ataylab kechildi',
+      quality: 'Sifat muammosi yoki shikoyat sababli',
+      error: 'Noto‘g‘ri hisob yoki xato yozuv',
+      other: 'Boshqa sabab — izoh majburiy',
+    },
   },
   common: {
     brand: {
@@ -215,6 +231,7 @@ export const uzLatn = {
       deliveryCompletedPaid: 'Yetkazildi va to\'lov qabul qilindi',
       deliveryCompletedPending: 'To\'lov qabul qilindi. Kassada tasdiqlanishini kuting',
       washStarted: 'Yuvish boshlandi',
+      onSiteRewashRequested: 'Buyurtma qayta yuvishga ochildi',
       washJoined: 'Siz yuvishga qo\'shildingiz',
       washRequested: 'Qo\'shilish so\'rovi yuborildi',
       washerApproved: 'Yuvuvchi tasdiqlandi',
@@ -449,10 +466,56 @@ export const uzLatn = {
       all: 'Barchasi',
       workshopHint: 'Sex (WIP faqat sex)',
       onSiteHint: 'Joyida yuvish',
-      splitTitle: 'Sex vs Joyida',
+      opsHint:
+        'Faqat buyurtma, xizmat va xodim ko‘rsatkichlari. Foyda va xarajat — «Foyda va zarar» sahifasida, butun kompaniya bo‘yicha.',
+      opsHintShort: 'Faqat ish ko‘rsatkichlari — foyda emas',
+      splitTitle: 'Sexda va joyida',
+      splitNote:
+        'Ikki oqimni solishtirish. Pastdagi daromad, xarajat va foyda — butun kompaniya bo‘yicha.',
       created: 'Yaratilgan',
       completed: 'Yakunlangan',
       revenue: 'Yakunlangan summa',
+      paidRevenue: 'To‘lov (kassa)',
+      completionRate: 'Yakunlash: {{rate}}%',
+    },
+    channelScope: {
+      all: 'Umumiy',
+      workshop: 'Sexda yuvish',
+      on_site: 'Joyida yuvish',
+      hintAll:
+        'Sexda va joyida yuvish birgalikda ko‘rsatiladi. Alohida oqim uchun tegishli tabni tanlang.',
+      hintWorkshop:
+        'Faqat sex oqimi: olib ketishdan yetkazishgacha — yuvish va qadoqlash bilan.',
+      hintOnSite:
+        'Faqat joyida yuvish: mijoz manzilida ish. Sexdagi navbat va yetkazish bu yerda yo‘q.',
+    },
+    channelViews: {
+      allTitle: 'Umumiy ko‘rsatkichlar',
+      allIntro:
+        'Jami natijalar va sex bilan joyida yuvishni solishtirish. Batafsil ma’lumot — tegishli tabda.',
+      allSplitHint: 'Har bir oqimning buyurtma hajmi (foyda emas).',
+      allCta:
+        'Sex oqimi uchun «Sexda yuvish», joyida uchun «Joyida yuvish» tabini oching.',
+      workshopTitle: 'Sex oqimi',
+      workshopIntro:
+        'Olib ketish → sexda yuvish → qadoqlash → yetkazish. Joyida buyurtmalar bu yerda yo‘q.',
+      workshopWip: 'Sexdagi ochiq buyurtmalar',
+      onSiteTitle: 'Joyida yuvish',
+      onSiteIntro:
+        'Qisqa oqim: yo‘lda → mijozda ish → yakun. Sex, qadoqlash va yetkazish ko‘rsatkichlari yo‘q.',
+      onSiteOpen: 'Jarayondagi',
+      onSiteCycle: 'O‘rtacha sikl',
+      onSiteFlow: 'Joyida holatlar',
+      onSiteOpenByStep: 'Ochiq bosqichlar',
+      onSiteStatusPending: 'Navbat',
+      onSiteStatusTransit: 'Yo‘lda',
+      onSiteStatusWashing: 'Mijozda ish',
+      workforceOnSiteTitle: 'Joyida yuvuvchilar',
+      workforceOnSiteIntro:
+        'Faqat joyida yuvuvchilar. Sexdagi yuvuvchi, qadoqlovchi va haydovchi bu yerda ko‘rinmaydi.',
+      workforceWorkshopTitle: 'Sex jamoasi',
+      workforceWorkshopIntro:
+        'Sex yuvuvchi, qadoqlovchi, haydovchi va operator. Joyida yuvuvchi bu yerda ko‘rinmaydi.',
     },
     sections: {
       finance: 'Moliya',
@@ -501,6 +564,8 @@ export const uzLatn = {
         'Vaqti belgilangan yetkazishlar ichida o‘z vaqtida yetkazilganlar foizi.',
       avgLeadTime: 'Buyurtma ochilganidan yetkazilgunicha o‘rtacha soat.',
       cancelLoss: 'Bekor qilingan buyurtmalarning umumiy summasi.',
+      totalWaived:
+        'Tanlangan davrda mijozdan olinmay, kechib yuborilgan summa. Bu xarajat emas — qoplamasdan qolgan daromad (ish qilingan, pul kelmagan).',
       returnedFrom:
         'Qayta yuvish so‘rovi qayerdan kelgani: sex (qadoqlash) yoki yetkazish/mijoz. Haydovchi so‘ragan — yetkazish; qadoqlovchi yoki admin — sex.',
       margin: 'Foydaning daromadga nisbati (foizda).',
@@ -549,7 +614,8 @@ export const uzLatn = {
     },
     overview: {
       title: 'Asosiy ko‘rsatkichlar',
-      description: 'Moliya, buyurtmalar va o‘zgarishlar',
+      description:
+        'Moliyaviy holat, buyurtmalar va sex bilan joyida yuvishni bir qarashda solishtiring',
       revenueTrend: 'Kunlik daromad',
       ordersTrend: 'Kunlik buyurtmalar',
       totalItems: 'Jami buyum',
@@ -558,13 +624,14 @@ export const uzLatn = {
       topWorkers: 'Eng ko‘p ishlagan xodimlar',
       unpaid: 'Undirilmagan summa',
       collectionRate: 'To‘lov yig‘ilishi',
-      wipOpen: 'Ochiq buyurtmalar',
+      wipOpen: 'Ochiq buyurtmalar (sex)',
       operations: 'Ish jarayoni',
-      wipByStatus: 'Ochiq buyurtmalar holati',
+      wipByStatus: 'Ochiq buyurtmalar holati (sex)',
     },
     orders: {
       title: 'Buyurtmalar tahlili',
-      description: 'Holat, bekorlar, qayta yuvish va yetkazib berish',
+      description:
+        'Buyurtmalar holati, bekorlar va sifat — umumiy yoki alohida oqim bo‘yicha',
       created: 'Ochilgan',
       completed: 'Yakunlangan',
       cancelled: 'Bekor qilingan',
@@ -598,13 +665,15 @@ export const uzLatn = {
       returnedFrom: 'Qayerdan qaytgan',
       rewashSourceWorkshop: 'Sex (qadoqlash)',
       rewashSourceDelivery: 'Yetkazish / mijoz',
+      rewashSourceOnSite: 'Joyida yuvish',
       rewashSourceOther: 'Noma’lum',
       onTimeDelivery: "O'z vaqtida yetkazish",
       rewashReasons: 'Qayta yuvish sabablari',
     },
     services: {
       title: 'Xizmatlar tahlili',
-      description: 'Yakunlangan buyurtmalar va to‘lovlar: hajm, summa va sifat',
+      description:
+        'Xizmatlar bo‘yicha hajm, to‘lov va sifat — umumiy yoki alohida oqim bo‘yicha',
       totalRevenue: 'Kelgan to‘lov',
       totalOrderAmount: 'Buyurtma summasi',
       serviceCount: 'Xizmatlar soni',
@@ -625,8 +694,13 @@ export const uzLatn = {
     },
     workforce: {
       title: 'Xodimlar',
-      description: 'Har lavozim alohida: kim qancha ishlagan, sifati qanday, qancha olgan',
-      detailDescription: 'Davrdagi ish haqi va ish manbalari',
+      description:
+        'Xodimlar ishi, sifat va haq — umumiy, sex jamoasi yoki joyida yuvuvchilar',
+      payCompanyWideNote:
+        'Oqim tanlanganda ish haqi yashiriladi — oylik kanalga bo‘linmaydi. Faqat ish ko‘rsatkichlari ko‘rsatiladi.',
+      payHiddenWhenFiltered:
+        'Ish haqi faqat «Umumiy» ko‘rinishida chiqadi — butun kompaniya bo‘yicha.',
+      detailDescription: 'Tanlangan davrdagi ish haqi va ish manbalari',
       leaderboard: 'Reyting jadvali',
       totalPay: 'Jami ish haqi',
       workerCount: 'Xodimlar soni',
@@ -657,6 +731,7 @@ export const uzLatn = {
       avgPerDay: '{{count}}/kun',
       avgPerDayLabel: 'Kuniga o‘rtacha buyum',
       returnedCount: '{{count}} qayta yuvishga qaytgan',
+      returnedCountOnSite: '{{count}} ta qayta yuvish',
       itemsCounted: 'Yakunlangan buyumlar',
       itemsReturned: 'Qayta yuvishga qaytgan',
       teamWork: 'Jamoa ishi',
@@ -671,6 +746,7 @@ export const uzLatn = {
       itemsPerDay: 'Kuniga yakunlangan buyumlar',
       rewashReasons: 'Qayta yuvish sabablari',
       noRewash: "Qaytarilgan buyum yo'q",
+      noRewashOnSite: "Qayta yuvish buyumi yo'q",
       base: 'Asosiy oylik',
       variable: 'Ish bo‘yicha haq',
       salary: 'Belgilangan oylik',
@@ -728,6 +804,7 @@ export const uzLatn = {
       hintItemsParticipated:
         'Chapda — nechta buyumga qo‘l urgani (butun son), o‘ngda — ulush yig‘indisi (masalan 10/7.10). Bir gilamni 3 kishi yuvsa — har kimga 1; haq va m²/kg ulushga bo‘linadi.',
       hintRewash: 'Yuvilgan buyumlarning necha foizi qayta yuvishga qaytgan. Past bo‘lsa — yaxshi.',
+      hintRewashOnSite: 'Bajarilgan ishning necha foizi qayta yuvishga ochilgan. Past bo‘lsa — yaxshi.',
       hintMeasure: 'm² va kg alohida hisoblanadi — bir-biriga qo‘shilmaydi.',
       hintMeasureSqm: 'Kvadrat metr xizmatlar bo‘yicha yuvilgan maydon (ulushga bo‘lingan).',
       hintMeasureKg: 'Kilogramm xizmatlar bo‘yicha yuvilgan vazn (ulushga bo‘lingan).',
@@ -750,6 +827,13 @@ export const uzLatn = {
       sourceTitle: "Qaysi buyurtmadan haq kelgani",
       order: 'Buyurtma',
       date: 'Sana',
+      dateCompleted: 'Bajarilgan sana',
+      dateRewash: 'Qayta yuvish sanasi',
+      dateRewashOnSite: 'Ochilgan sana',
+      dateWorkDay: 'Ish kuni',
+      dateEarned: 'Haq sanasi',
+      dateCreated: 'Yaratilgan sana',
+      dateTrip: 'Reys sanasi',
       srcService: '{{count}} buyum',
       src_pickup: 'Olib kelish',
       src_delivery: 'Yetkazib berish',
@@ -759,11 +843,15 @@ export const uzLatn = {
       linesServiceTitle: '{{name}} — qayerdan kelgan',
       linesOrderTitle: 'Buyurtma #{{n}} — buyumlar',
       linesRewashTitle: 'Qayta yuvishga qaytgan buyumlar',
+      linesRewashTitleOnSite: 'Qayta yuvish buyumlari',
       linesRewashServiceTitle: '{{name}} — qayta yuvishga qaytganlar',
+      linesRewashServiceTitleOnSite: '{{name}} — qayta yuvish',
       linesHint:
         'Har bir buyum: o‘lchami, sizning ulushingiz va shu ulush bo‘yicha hajm/haq.',
       linesRewashHint:
         'Qayta yuvishga qaytarilgan buyurtma va buyumlar: sababi, qayerdan (mijoz/sex) va sanasi.',
+      linesRewashHintOnSite:
+        'Qayta yuvishga ochilgan buyumlar: sababi, kim ochgani va sanasi.',
       linesCount: '{{count}} ta yozuv',
       item: 'Buyum',
       dimensions: 'O‘lcham',
@@ -771,16 +859,22 @@ export const uzLatn = {
       yourVolume: 'Sizning hajmingiz',
       rewashReason: 'Sabab',
       returnSource: 'Qayerdan',
+      returnSourceOnSite: 'Kim ochgan',
       returnFromClient: 'Mijozdan',
       returnFromShop: 'Sexda topilgan',
+      returnOpenedOnSite: 'Qayta yuvish ochilgan',
       returnedBy: 'Qaytargan: {{who}}',
+      openedBy: 'Ochgan: {{who}}',
       itemVolume: 'Jami {{value}} {{unit}}',
       rowHint: 'Batafsil uchun bosing',
       rateMixed: 'Turli tariflar',
     },
     customers: {
       title: 'Mijozlar va sifat',
-      description: 'Yangi mijozlar, qaytib kelish, qarz va qoniqish',
+      description:
+        'Yangi mijozlar, takroriy xarid, qoniqish va qarz holati',
+      crmCompanyWideNote:
+        'Yangi mijozlar, segment, manba va qarz — butun kompaniya bo‘yicha. Takroriy buyurtma va faol mijozlar — tanlangan oqim bo‘yicha.',
       acquisition: 'Yangi mijozlar',
       newCustomers: 'Yangi mijozlar',
       totalCustomers: 'Jami mijozlar (hozir)',
@@ -820,12 +914,17 @@ export const uzLatn = {
     },
     finance: {
       title: 'Foyda va zarar',
-      description: 'Daromad minus xarajat — foyda',
+      description: 'Daromad, xarajat va sof foyda — butun kompaniya bo‘yicha',
       pnlBasisNote:
-        'Foyda-zarar — daromad va xarajatlarni solishtiradi. Ammo pulning haqiqiy harakati (qancha kirdi-chiqdi) uchun pastdagi «Pul harakati»ga qarang.',
+        'Bu yerda daromad va xarajatlar solishtiriladi. Haqiqiy pul kirimi–chiqimi uchun pastdagi «Pul harakati»ga qarang.',
+      companyWideNote:
+        'Hisobot butun kompaniya uchun. Sex va joyida oqimlarining to‘lov daromadi pastda solishtiriladi; foyda umumiy (xarajatlar kanalga bo‘linmagan).',
+      revenueByChannel: 'Daromad: Sex va joyida',
+      revenueByChannelNote:
+        'Faqat kassaga kelgan to‘lovlar bo‘yicha solishtirish — bu sof foyda emas.',
       cashFlowTitle: 'Pul harakati',
       cashFlowNote:
-        'Har hisob bo‘yicha haqiqiy pul harakati: kun boshidagi pul + kirgan − chiqqan = qolgan.',
+        'Har hisob bo‘yicha: boshidagi qoldiq + kirim − chiqim = oxirgi qoldiq.',
       cashFlowOpening: 'Boshi',
       cashFlowInflow: 'Kirdi',
       cashFlowOutflow: 'Chiqdi',
@@ -835,8 +934,15 @@ export const uzLatn = {
       revenueByService: 'Xizmatlar bo‘yicha to‘lov',
       incomeByType: 'Kirim turi bo‘yicha',
       discounts: 'Chegirmalar',
-      type: { order: 'Buyurtma', advance: 'Avans', debt: "Qarz to'lash" },
+      type: {
+        order: 'Buyurtma',
+        advance: 'Avans',
+        debt: "Qarz to'lash",
+        debt_repayment: "Qarz to'lash",
+      },
       cancelLoss: 'Bekor qilingan buyurtmalar',
+      totalWaived: 'Kechilgan summa',
+      waiversDetail: 'Batafsil →',
       structureTitle: 'Ish jarayoni tuzilmasi',
       structureNote:
         'Yetkazilgan buyurtmalar summasi = 100%. Tarif bo‘yicha xodim ulushi (oylik yopish emas) + jarayondagi xarajatlar (ovqat va h.k.) + korxonaga qolgan.',
@@ -847,7 +953,7 @@ export const uzLatn = {
         'Davrda mijozga yetkazilgan buyurtmalar soni va summasi — foizlar shu summaga nisbatan.',
       structureLabor: 'Xodimlar ulushi',
       structureLaborHint:
-        'Tarif bo‘yicha: haydovchi, yuvuvchi, qadoqlovchi, operator — hali yopilmasa ham hisoblanadi.',
+        'Tarif bo‘yicha: haydovchi, yuvuvchi, qadoqlovchi, operator, joyida yuvuvchi — hali yopilmasa ham hisoblanadi.',
       structureOperating: 'Jarayon xarajatlari',
       structureOperatingHint:
         'Ovqatlanish, kimyo, yoqilg‘i va boshqa tasdiqlangan chiqimlar (oylik yopishdan tashqari).',
@@ -865,6 +971,7 @@ export const uzLatn = {
       roleWasher: 'Yuvuvchi',
       rolePackager: 'Qadoqlovchi',
       roleOperator: 'Operator',
+      roleOnSiteWasher: 'Joyida yuvuvchi',
     },
   },
   payBreakdown: {
@@ -976,6 +1083,8 @@ export const uzLatn = {
       balanceHint:
         'Musbat — korxona xodimga qarzdor. Manfiy — xodimga ortiqcha to‘langan.',
       date: 'Sana',
+      dateTx: 'Operatsiya sanasi',
+      dateExpense: 'Xarajat sanasi',
       pay: "To'lov",
       companyOwes: 'Korxona qarzdor',
       workerOwes: 'Xodim qarzdor',
@@ -1109,6 +1218,7 @@ export const uzLatn = {
       mode: 'Rejim: {{mode}} · summa {{amount}}',
       empty: 'Bu davrda qayta yuvish jarimasi yo‘q',
       date: 'Sana',
+      dateReturned: 'Qayta yuvish sanasi',
       order: 'Buyurtma',
       service: 'Xizmat',
       reason: 'Sabab',
@@ -1307,8 +1417,14 @@ export const uzLatn = {
       empty: 'Kechilgan summalar yo\'q',
       order: 'Buyurtma',
       amount: 'Summa',
+      type: 'Tur',
+      typeUnset: 'Belgilanmagan',
       reason: 'Izoh',
       performedBy: 'Kim kechdi',
+      chartByType: 'Tur bo‘yicha',
+      chartByTypeHint: 'Tanlangan filtrlar bo‘yicha kechilgan summaning turlar kesimi',
+      chartByMonth: 'Oy bo‘yicha',
+      chartByMonthHint: 'Tanlangan filtrlar bo‘yicha oylik kechilgan summa',
     },
     ledger: {
       title: 'Pul qoldiqlari',
@@ -1469,6 +1585,7 @@ export const uzLatn = {
         order: 'Buyurtma',
         advance: 'Avans (mijoz)',
         debt: 'Qarz to‘lash',
+        debt_repayment: 'Qarz to‘lash',
       },
     },
   },
@@ -1636,6 +1753,10 @@ export const uzLatn = {
   fulfillmentMode: {
     workshop: 'Sexda yuvish',
     on_site: 'Joyida yuvish',
+    short: {
+      workshop: 'Sex',
+      on_site: 'Joyida',
+    },
   },
   orderStatus: {
     pending: 'Olib kelish kutilmoqda',
@@ -1653,8 +1774,19 @@ export const uzLatn = {
     completed: 'Yetkazildi',
     cancelled: 'Bekor qilindi',
   },
+  orderStatusOnSite: {
+    pending: 'Navbat / tayinlangan',
+    in_transit: "Yo'lda",
+    washing: 'Ish jarayonida',
+    completed: 'Bajarilgan',
+  },
   statusGlossary: {
     button: 'Holatlar haqida',
+    orders: {
+      title: 'Buyurtma holatlari',
+      intro:
+        'Sexda va joyida yuvish — alohida oqimlar. Jadvaldagi Holat matni bajarish turiga qarab chiqadi (masalan, yakun: Yetkazildi vs Bajarilgan).',
+    },
     intake: {
       title: 'Sexga qabul niyati (nega qaytdi)',
       intro: 'Har bir buyum qanday maqsadda sexga kelgani va keyin qayerga yo\'naltirilishi.',
@@ -1739,6 +1871,24 @@ export const uzLatn = {
       approved: 'Korxona rahbari xarajatni tasdiqladi va u umumiy chiqimga qo\'shildi.',
       rejected: 'Korxona rahbari xarajatni rad etdi (sabab ko\'rsatilgan bo\'ladi).',
     },
+    waiver: {
+      button: 'Turlar haqida',
+      title: 'Kechish turlari',
+      intro:
+        'Har bir kechilgan summa sababiga qarab quyidagi turlardan biriga tegishli. Tur hisobot va filtr uchun ishlatiladi.',
+      threshold:
+        'To‘lovda izohsiz limit ichidagi kichik qoldiq — tizim avtomatik kechadi. Qarz yopishdagi ixtiyoriy kechish emas.',
+      uncollectible:
+        'Mijozdan pul undirib bo‘lmadi yoki mijoz topilmadi — qarzdorlik yopilganda shu tur tanlanadi.',
+      goodwill:
+        'Pul undirish mumkin edi, lekin mijoz uchun ataylab kechildi (sodiqlik, chegirma, yaxshi munosabat).',
+      quality:
+        'Sifat muammosi yoki mijoz shikoyati sababli kechildi.',
+      error:
+        'Noto‘g‘ri hisob, xato yozuv yoki boshqa ichki xato tuzatilishi uchun kechildi.',
+      other:
+        'Yuqoridagilarga kirmaydigan sabab — izoh majburiy.',
+    },
   },
   subscriptionStatus: {
     trial: 'Sinov',
@@ -1755,6 +1905,25 @@ export const uzLatn = {
       entered: 'Kiritildi',
       receiptHint: 'Click yoki bank terminali cheki — ixtiyoriy',
       emptyHint: 'To\'lovsiz yopiladi — qolgan summa qarzga yoziladi.',
+    },
+    leftover: {
+      title: 'Qoldiq: {{amount}}',
+      choose: 'Qoldiqni qanday yopamiz?',
+      asDebt: 'Qarzga qoldirish',
+      asDebtHint: 'Mijoz keyinroq to‘laydi',
+      asWaiver: 'Kechish',
+      asWaiverHint: '{{amount}} kechiladi (to‘lov hisoblanmaydi)',
+      waiverTooLarge:
+        'Buyurtma kechish limeti {{max}} (qolgan ruxsat {{room}}) — bu qoldiq uchun faqat qarz mumkin',
+      waiverDisabled: 'Kechish o‘chirilgan — faqat qarz mumkin',
+    },
+    collect: {
+      modeCollect: 'Pul olindi',
+      modeCollectHint: 'Naqd, Click yoki terminal orqali qabul qilindi',
+      modeNone: 'Pul olinmadi',
+      modeNoneHint: '{{amount}} — qarz yoki kechish',
+      noneBanner:
+        'Hozir pul olinmadi. {{amount}} qarzga yoziladi yoki kechiladi — kassaga topshirish yo‘q.',
     },
   },
   services: {
@@ -2338,6 +2507,7 @@ export const uzLatn = {
       changePickupDriver: 'Olib kelish haydovchisini o\'zgartirish',
       assignOnSiteWasher: 'Joyida yuvuvchini tayinlash',
       changeOnSiteWasher: 'Joyida yuvuvchini o\'zgartirish',
+      requestOnSiteRewash: 'Qayta yuvish',
       customerDropoff: 'Mijoz olib keldi',
       customerCollect: 'Mijoz olib ketdi',
       customerCollecting: 'Tasdiqlanmoqda...',
@@ -2393,6 +2563,9 @@ export const uzLatn = {
       onSiteClaimed: 'Joyida yuvuvchi buyurtmani oldi',
       onSiteEnRoute: 'Joyida yuvuvchi mijozga yo\'lda',
       onSiteCompleted: 'Joyida yuvish yakunlandi',
+      onSiteRewashRequested:
+        'Qayta yuvishga ochildi — {{count}} ta buyum (to‘lov yo‘q)',
+      onSiteRewashStarted: 'Qayta yuvish ishi boshlandi — {{count}} ta buyum',
       onSiteItemsAdded: 'Joyida ish boshlandi — {{count}} ta buyum kiritildi',
       paymentCollectedByOnSite: 'Joyida yuvuvchi mijozdan to\'lov qabul qildi: {{amount}} ({{method}})',
       paymentHandoverConfirmedOnSite: 'Kassada naqd pul qabul qilindi: {{amount}} (yuvuvchi: {{driver}})',
@@ -2589,6 +2762,23 @@ export const uzLatn = {
       description:
         'Aniq yuvuvchini tanlang yoki ochiq navbatda qoldiring — istalgan joyida yuvuvchi olishi mumkin.',
       submit: 'Tayinlash',
+    },
+    onSiteRewash: {
+      title: 'Qayta yuvishga ochish',
+      description:
+        'Yakunlangan joyida buyurtmani qayta yuvish uchun ochadi. Yangi buyurtma yaratilmaydi, qo‘shimcha to‘lov olinmaydi.',
+      noPayment: 'Mijozdan qo‘shimcha to‘lov olinmaydi.',
+      scopeLabel: 'Nima ochiladi?',
+      scopeAll: 'Aniq buyum noma\'lum (yuvuvchi joyida)',
+      scopeItems: 'Ayrim buyumlarni bilaman',
+      selectItems: 'Qayta yuviladigan buyumlar',
+      washerPlaceholder: 'Joyida yuvuvchini tanlang',
+      submit: 'Qayta yuvishga yuborish',
+      activeBannerTitle: 'Qayta yuvish jarayonida',
+      activeBannerBody: '{{count}} ta buyum qayta yuvishga ochilgan',
+      activeBannerPendingBody: 'Qayta tashrif ochilgan — aniq buyumlarni yuvuvchi joyida belgilaydi',
+      scopeAllHint: 'Buyumlar hali tanlanmaydi. Yuvuvchi mijozda borib qaysi buyum ekanini belgilaydi.',
+      scopeItemsHint: 'Qaysi buyum(lar) ekanini bilasiz — hozir belgilang.',
     },
     deliveryDialog: {
       title: 'Yetkazish haydovchisini tayinlash',
@@ -2803,15 +2993,35 @@ export const uzLatn = {
         claim: 'Vazifani olish',
         enRoute: 'Yo‘lga chiqishni tasdiqlash',
         startWork: 'Ishni boshlash',
+        startRewashWork: 'Qayta yuvishni boshlash',
         complete: 'Yakunlash',
         completeWithoutPayment: 'To‘lovsiz yakunlash',
         completeWithPayment: 'To‘lov bilan yakunlash',
         join: 'Yuvishga qo‘shilish',
       },
+      rewashBannerTitle: 'Qayta yuvish',
+      rewashBannerBody: 'Mijoz shikoyati — qo‘shimcha to‘lov olinmaydi.',
+      rewashBannerPendingBody: 'Aniq buyum noma\'lum. Yo\'lga chiqing, joyida qaysi buyum(lar)ni tanlang.',
+      rewashSelect: {
+        title: 'Qayta yuviladigan buyumlar',
+        description: 'Joyida ko\'rib, qaysi buyum(lar)ni qayta yuvish kerakligini belgilang. Faqat shular KPI/jarimaga tushadi.',
+      },
       startDialog: {
         title: 'Joyida yuvishni boshlash',
-        description: 'Boshlashdan oldin xizmat, miqdor va o‘lchamlarni kiriting',
+        description:
+          'Xizmat, miqdor va o‘lchamlarni kiriting. Har bir xizmat qatori uchun alohida asosiy yuvuvchi va yordamchilarni belgilashingiz mumkin.',
       },
+      lineLead: 'Qator asosiy yuvuvchisi',
+      lineLeadDefault: 'Buyurtma asosiy yuvuvchisi (standart)',
+      lineHelpers: 'Qator yordamchilari',
+      perLineWashersHint:
+        'Bo‘sh qoldirilsa — buyurtma asosiy yuvuvchisi shu qatorlarga ham biriktiriladi. Gilam va mebel kabi turli buyumlarni turli jamoaga berishingiz mumkin.',
+      itemWashers: 'Jamoa',
+      itemWashersEditDesc:
+        'Shu buyumni kim yuvganini belgilang. Asosiy yuvuvchini almashtirish mumkin — yuvmagan xodimni jamoadan butunlay olib tashlang (0% qilish shart emas).',
+      itemLead: 'Buyum asosiy yuvuvchisi',
+      itemLeadChangeHint:
+        'Asosiy yuvuvchini boshqa xodimga o‘zgartirsangiz, avvalgisi yordamchilar ro‘yxatida bo‘lmasa bu buyumdan chiqib ketadi.',
       lines: {
         recordTitle: 'Joyida yuviladigan xizmatlar',
         recordHint: 'Xizmat, miqdor va kerak bo\'lsa o\'lchamni kiriting',
@@ -2906,7 +3116,7 @@ export const uzLatn = {
       clickToConfirm: 'Click to‘lovi — kassa tasdig\'i',
       terminalToConfirm: 'Bank terminali — kassa tasdig\'i',
       nonCashToConfirm: 'Click yoki bank terminali tasdiq kutmoqda',
-      paymentDialogTitle: 'Mijozdan to\'lov qabul qilish',
+      paymentDialogTitle: 'Yakunlash va to‘lovni qabul qilish',
       paymentDialogDescription: 'Yetkazishni yakunlash va to\'lovni qayd etish',
       paymentSubmitting: 'Saqlanmoqda...',
       cashHandoverHint: 'Naqd pul tanlansa, pulni korxona kassasiga topshirishingiz kerak bo\'ladi',
@@ -2986,6 +3196,18 @@ export const uzLatn = {
       description: 'Haydovchi keltirgan buyumlarni jismonan tekshirib qabul qiling.',
       searchPlaceholder: 'Buyurtma № yoki mijoz...',
       empty: 'Qabul qilinishi kutilayotgan buyurtma yo\'q',
+      tab: {
+        all: 'Barchasi',
+        pickup: 'Yangi olib kelindi',
+        rework: 'Qayta yuvish',
+        returned: 'Yetkazishdan qaytdi',
+      },
+      tabHint: {
+        all: 'Barcha qabul kutilayotgan buyurtmalar — sabab bo\'yicha badge bilan ajratilgan.',
+        pickup: 'Haydovchi mijozdan yangi olib keldi — tekshirib «Qabul qildim» bosing.',
+        rework: 'Sifat muammosi yoki qayta yuvish kerak — tekshirib qabul qiling.',
+        returned: 'Mijoz qabul qilmadi yoki uyda yo\'q edi — qabulda taqdirni tasdiqlang.',
+      },
       acceptAction: 'Qabul qildim',
       broughtBy: 'Keltirdi: {{name}}',
       notAcceptedReason: 'Qabul qilmadi: {{reason}}',
@@ -3141,7 +3363,7 @@ export const uzLatn = {
       savePickupItems: 'Buyumlarni saqlash',
       editPickupItems: 'O\'zgartirish',
       startDelivery: 'Yetkazishni boshlash',
-      collectPayment: 'To\'lovni qabul qilish',
+      collectPayment: 'To‘lov bilan yakunlash',
       confirmDelivery: 'Yetkazishni tasdiqlash',
       completeDelivery: 'Yetkazildi',
       completeDeliveryWithPayment: 'Yetkazildi va to\'lov',
@@ -3180,6 +3402,28 @@ export const uzLatn = {
       completePackagingDesc: 'Bu buyumni qadoqlangan deb belgilaysizmi? Javon raqami saqlanadi.',
       joinPackagingTitle: 'Qo\'shilish so\'rovini yuborasizmi?',
       joinPackagingDesc: 'So\'rovingiz asosiy qadoqlovchiga yuboriladi. U tasdiqlagach, siz qadoqlovchilar qatoriga qo\'shilasiz va ish ulushi teng bo\'linadi.',
+      intakePickupTitle: 'Buyumni qabul qilasizmi?',
+      intakePickupDesc:
+        '{{order}} · {{customer}} — buyumlarni jismonan tekshirdingizmi? Yuvish navbatiga tushadi.',
+      intakeReworkTitle: 'Qayta yuvishga qabul qilasizmi?',
+      intakeReworkDesc:
+        '{{order}} · {{customer}} — buyum qayta yuvish navbatiga qaytadi.',
+      intakeNotAcceptedTitle: 'Qabulni tasdiqlaysizmi?',
+      intakeNotAcceptedDesc:
+        '{{order}} · {{customer}} ({{intent}}). Tanlangan taqdir: {{disposition}}.',
+    },
+    timing: {
+      elapsed: '{{time}} dan beri',
+      completedIn: '{{time}} da bajarildi',
+      pickupCompleted: 'Olib kelish: {{time}}',
+      deliveryCompleted: 'Yetkazish: {{time}}',
+      washCompleted: 'Yuvish: {{time}}',
+      packCompleted: 'Qadoqlash: {{time}}',
+      queueWait: 'Navbatda: {{time}}',
+      pickupDurationLabel: 'Olib kelish davomiyligi',
+      deliveryDurationLabel: 'Yetkazish davomiyligi',
+      washDurationLabel: 'Yuvish davomiyligi',
+      packDurationLabel: 'Qadoqlash davomiyligi',
     },
     washers: {
       lead: 'asosiy',
@@ -3187,10 +3431,12 @@ export const uzLatn = {
       selectPlaceholder: 'Yuvuvchilarni tanlang',
       countLabel: 'Yuvuvchilar ({{count}} kishi)',
       myShare: 'Sizning ulushingiz',
+      myShareByItem: 'Sizning ulushingiz (buyumlar bo‘yicha)',
       pendingRequests: 'Qo\'shilish so\'rovlari',
       approve: 'Tasdiqlash',
       reject: 'Rad etish',
-      edit: 'Yuvuvchilarni tahrirlash',
+      edit: 'Jamoa',
+      editAll: 'Barcha buyumlar jamoasi',
       editTitle: 'Yuvuvchilarni tahrirlash',
       editDesc: 'Bu buyumni yuvayotgan yordamchi yuvuvchilarni belgilang. Asosiy yuvuvchi doim saqlanadi. Ulushlar yig‘indisi 100% bo‘lishi kerak.',
       requestPending: 'Qo\'shilish so\'rovingiz tasdiq kutmoqda',
@@ -3398,10 +3644,30 @@ export const uzLatn = {
       currentDebt: 'Joriy qarz',
       amount: 'To\'lov summasi',
       payFull: 'To\'liq to\'lash',
+      waiveAll: 'Hammasini kechish',
       history: 'Qarz to\'lovlari tarixi',
       confirmPay: 'To\'lovni qabul qilish',
+      confirmWaive: 'Kechishni tasdiqlash',
       dueDate: 'Qaytarish sanasi',
       dueDateHint: 'Qolgan qarzni qachon qaytaradi? (ixtiyoriy)',
+      dueHistory: 'Qaytarish sanasi tarixi',
+      dueHistoryHint: 'Kim qachon qaytarish sanasini o‘zgartirgani',
+      dueHistoryEmpty: 'Hali sana o‘zgarishi yo‘q',
+      dueCleared: 'Tozalandi',
+      dueSource: {
+        manual: 'Qo‘lda',
+        order_close: 'Buyurtma yopilganda',
+        debt_cleared: 'Qarz to‘liq to‘langanda',
+      },
+      modeCollect: 'To‘lov qabul qilish',
+      modeCollectHint: 'Naqd, Click yoki terminal orqali',
+      modeWaive: 'Kechib yuborish',
+      modeWaiveHint: '{{amount}} kechiladi (limit ichida)',
+      modeWaiveHintAdmin: '{{amount}} — admin: limitdan tashqari ham mumkin',
+      modeWaiveBlocked:
+        'Kechish limeti {{max}} — bu qarz uchun faqat to‘lov yoki admin',
+      waiveBanner: 'To‘lov olinmaydi. {{amount}} kechiladi.',
+      waiveType: 'Kechish turi',
     },
     actions: { new: 'Yangi mijoz' },
     empty: { title: "Mijozlar yo'q" },
@@ -3769,7 +4035,7 @@ export const uzLatn = {
       notConfigured: 'Hali kiritilmagan',
       envFallback:
         'Hozircha server muhitidagi (.env) qiymatlar ishlatilmoqda. Bu yerga saqlab, boshqaruvni paneldan olib boring.',
-      saved: 'Telegram bot sozlamalari saqlandi',
+      saved: 'Platforma sozlamalari saqlandi',
       healthTitle: 'Ulanish holati',
       webhookUrl: 'Webhook URL',
       webhookErrors: 'Oxirgi xato',
@@ -3781,6 +4047,31 @@ export const uzLatn = {
       testSent: 'Test xabar yuborildi',
       healthHint:
         'Test xabar uchun avval Profil orqali Telegramni bog‘lang. Webhook ngrok/production URL bo‘lishi kerak.',
+      aiTitle: 'AI yordamchi (Gemini)',
+      aiDescription:
+        'Xodimlar uchun tizimni tushuntiruvchi yordamchi. Kalit Google AI Studio dan olinadi.',
+      geminiKey: 'Gemini API kaliti',
+      geminiKeyHint:
+        'Faqat yangi kalit kiritilganda yangilanadi. To‘liq kalit hech qachon qaytarilmaydi.',
+      geminiKeyPlaceholder: 'AIza... kalitini kiriting',
+      geminiModel: 'Model',
+      geminiModelHint:
+        'Tavsiya: gemini-1.5-flash yoki gemini-2.0-flash. Ishlamasa AI Studio → Rate Limit dagi model nomini yozing. Free limit tugasa yangi Project yoki Billing kerak.',
+      geminiEnvFallback:
+        'Hozircha server muhitidagi (.env) GEMINI_API_KEY ishlatilmoqda. Bu yerga saqlab, boshqaruvni paneldan olib boring.',
+      saveAi: 'AI sozlamalarini saqlash',
+      aiTest: 'Ulanishni sinash',
+      aiTesting: 'Sinov...',
+      aiTestOk: 'Gemini ulanishi muvaffaqiyatli',
+      clearGeminiKey: 'Kalitni o‘chirish',
+      logsTitle: 'AI savollar jurnali',
+      logsHint:
+        'So‘nggi savollar (matn qisqartirilgan). Ko‘p so‘ralgan mavzular bilim bazasini yaxshilash uchun.',
+      logsTotal: 'Jami: {{count}}',
+      logsFailed: 'Xato: {{count}}',
+      logsSuccessRate: 'Muvaffaqiyat: {{rate}}%',
+      logsEmpty: 'Hali savol yo‘q',
+      logsTop: 'Eng ko‘p so‘ralgan',
     },
     profile: {
       title: 'Shaxsiy profil',
@@ -3857,7 +4148,8 @@ export const uzLatn = {
         description:
           "To'lovda qoldiqning bir qismini kechish sozlamalari. Maksimal 0 bo'lsa — kechish o'chiriladi.",
         maxLabel: 'Kechish uchun maksimal summa',
-        maxHint: "Bir marta kechish mumkin bo'lgan eng ko'p summa. 0 = o'chirilgan.",
+        maxHint:
+          'Bitta buyurtma uchun jami kechish limeti (barcha kechishlar yig‘indisi). 0 = o‘chirilgan.',
         thresholdLabel: 'Izohsiz kechish chegarasi',
         thresholdHint:
           "Shu summagacha kechilsa izoh so'ralmaydi. Undan ko'p summa uchun izoh majburiy.",
@@ -4032,6 +4324,10 @@ export const uzLatn = {
     onsite_order_open_express: { title: '⚡ Tezkor joyida yuvish — #{{n}}', body: 'Tezkor buyurtma — imkon qadar tez qabul qilib oling.' },
     onsite_assigned: { title: 'Sizga joyida yuvish tayinlandi — #{{n}}', body: 'Mijoz manzilida yuvish uchun tashrif buyuring.' },
     onsite_assigned_express: { title: '⚡ Sizga tezkor joyida yuvish tayinlandi — #{{n}}', body: 'Tezkor — mijoz manziliga tezroq boring.' },
+    onsite_rewash_requested: {
+      title: 'Qayta yuvish kerak — #{{n}}',
+      body: 'Mijoz shikoyati: {{itemCount}} ta buyum qayta yuvishga ochildi. To‘lov olinmaydi.',
+    },
     onsite_order_claimed: { title: 'Joyida yuvuvchi buyurtmani oldi — #{{n}}' },
     onsite_completed: { title: 'Joyida yuvish yakunlandi — #{{n}}' },
     onsite_reminder: { title: 'Tashrifgacha {{remaining}} qoldi — #{{n}}', body: 'Belgilangan vaqt: {{when}}' },
@@ -4080,6 +4376,144 @@ export const uzLatn = {
     express_waiting_onsite: { title: 'Tezkor joyida yuvish hali olinmadi — #{{n}}', body: 'Joyida yuvish vazifasini tezroq oling.' },
     debt_prior: { title: 'Mijoz qarzi muddati ertaga — {{name}}', body: 'Qarz: {{amount}} so\'m · Tel: {{phone}}' },
     debt_today: { title: 'Mijoz qarzi muddati bugun — {{name}}', body: 'Qarz: {{amount}} so\'m · Tel: {{phone}}' },
+  },
+  assistant: {
+    title: 'AI yordamchi',
+    subtitle: 'Tizim haqida savol bering',
+    open: 'AI yordamchini ochish',
+    close: 'Yopish',
+    welcome:
+      'Savol yozing — sahifa qanday ishlashini tushuntiraman yoki korxonangizdagi hozirgi raqamlarni aytaman.',
+    placeholder: 'Savolingizni yozing...',
+    send: 'Yuborish',
+    thinking: 'Javob tayyorlanmoqda...',
+    linksTitle: 'Ochish',
+    newChat: 'Yangi suhbat',
+    history: 'Suhbatlar',
+    historyOpen: 'Eski suhbatlarni ko‘rish',
+    historyHint: 'Oxirgi 24 soat, shu qurilmada (10 tagacha).',
+    historyEmpty:
+      'Hali saqlangan suhbat yo‘q. Savol yozing — keyin shu yerda chiqadi.',
+    untitled: 'Suhbat',
+    deleteChat: 'O‘chirish',
+    justNow: 'Hozir',
+    minutesAgo: '{{n}} daqiqa oldin',
+    hoursAgo: '{{n}} soat oldin',
+    yesterday: 'Kecha',
+    errorGeneric: 'Javob olishda xatolik yuz berdi. Keyinroq qayta urinib ko‘ring.',
+    pageHelp: 'Sahifa haqida',
+    pageHelpPrompt:
+      '«{{title}}» sahifasi ({{path}}) ning vazifasi nima, qanday ishlaydi va bu yerda qanday ishlar bajariladi?{{descriptionExtra}} Rolimga qarab qisqa tushuntiring.',
+    pageHelpDescriptionExtra: ' Sahifa tavsifi: {{description}}.',
+    quick: {
+      whatIsThis: 'Bu sahifa nima uchun?',
+      myRole: 'Mening rolim nima qila oladi?',
+      howto: 'Qanday boshlayman?',
+    },
+    help: {
+      open: 'Nima so‘rash mumkin?',
+      eyebrow: 'Xodim yordamchisi',
+      title: 'AI yordamchi nima qila oladi',
+      lead:
+        'Bu chat tizim qo‘llanmasi emas, xodim yordamchisi: sahifani tushuntiradi va ruxsatingizdagi jonli ma’lumotni o‘qiydi. Buyurtma yozmaydi, to‘lov olmaydi, sozlamani o‘zgartirmaydi.',
+      askCta: 'Maydonga',
+      examplesTitle: 'Savol tanlang',
+      examplesHint:
+        'Savol yozish maydoniga tushadi. Raqam yoki ism bo‘lsa — o‘zingiz to‘ldirasiz, keyin yuborasiz.',
+      limitsTitle: 'Cheklovlar',
+      limits: {
+        noActions:
+          'Amal bajarmaydi — faqat o‘qiydi va tushuntiradi.',
+        phoneMasked:
+          'Telefon bo‘yicha qidirish mumkin (admin/kassir/operator). Javobda to‘liq raqam chiqmaydi, faqat ***4567.',
+        numbersFromErp:
+          'Raqamlar ERP dan keladi. AI o‘zi summa yoki son uydirmaydi.',
+      },
+      capabilities: {
+        explain: {
+          title: 'Tizimni tushuntirish',
+          body: 'Sahifa nima uchun, status nima degani, sizning rolingiz qaysi tugmalarni bosishi mumkin.',
+        },
+        live: {
+          title: 'Bugungi holat',
+          body: 'Ochiq buyurtmalar, kirim, chiqim, qarz — xuddi hisobotdagi raqamlar, lekin savol tilida.',
+        },
+        lookup: {
+          title: 'Aniq buyurtma yoki mijoz',
+          body: 'Buyurtma raqami, mijoz ismi yoki telefoni. Namuna maydonga tushadi — haqiqiy qiymatni o‘zingiz yozasiz.',
+        },
+      },
+      groups: {
+        guide: 'Sahifa va rol',
+        floor: 'Sex va yetkazish',
+        money: 'Kassa va qarz',
+        lookup: 'Aniq qidiruv',
+        myWork: 'Mening navbatim',
+        reports: 'Hisobot',
+      },
+      examples: {
+        pageHow: {
+          ask: 'Shu sahifada nima qilinadi va qaysi tugmalar menga tegishli?',
+          hint: 'Joriy ekran vazifasi va rolga mos qadamlar.',
+        },
+        roleHow: {
+          ask: 'Mening rolimda nima qila olaman, nima esa admin ishi?',
+          hint: 'Ruxsat chegarasini chalkashtirmaslik uchun.',
+        },
+        todayFloor: {
+          ask: 'Bugun nechta buyurtma ochildi, hozir sexda va yetkazishda nima turibdi?',
+          hint: 'Kunlik oqim + ochiq navbat bir savolda.',
+        },
+        lateDelivery: {
+          ask: 'Yetkazish vaqti o‘tgan buyurtmalar bormi, nechtasi 7 kundan oshgan?',
+          hint: 'Kechikishni tezkor ko‘rish — doskaga qaramasdan.',
+        },
+        pendingExpense: {
+          ask: 'Tasdiq kutayotgan chiqimlar qancha va kim kiritgan?',
+          hint: 'Admin/kassir tasdiqlash oldidan jamlanma.',
+        },
+        todayCash: {
+          ask: 'Bugun kassaga qancha kirim tushdi, qaysi usulda?',
+          hint: 'Naqd / Click / terminal bo‘yicha kunlik kirim.',
+        },
+        topDebt: {
+          ask: 'Eng katta qarzdorlar kim, muddati o‘tganlari qancha?',
+          hint: 'Undirish uchun birinchi navbatdagi mijozlar.',
+        },
+        orderWhere: {
+          ask: '#___ hozir qaysi holatda, to‘lov qoldig‘i bormi?',
+          hint: '___ o‘rniga haqiqiy buyurtma raqamini yozing.',
+        },
+        orderWhyLate: {
+          ask: '#___ nima uchun hali yetkazilmagan?',
+          hint: '___ o‘rniga haqiqiy buyurtma raqamini yozing.',
+        },
+        customerByName: {
+          ask: '___ ismli mijozning qarzi qancha, va’da sanasi o‘tganmi?',
+          hint: '___ o‘rniga mijoz ismini yozing.',
+        },
+        customerByPhone: {
+          ask: '+998 ___ raqamli mijoz kim, qarzi bormi?',
+          hint: '___ o‘rniga telefonni yozing; javobda faqat ***4567 ko‘rinadi.',
+        },
+        myQueue: {
+          ask: 'Hozir mening vazifalarim nechta, bugun nechtasini yopdim?',
+          hint: 'Haydovchi/yuvuvchi/qadoqlovchi navbati.',
+        },
+        myMonth: {
+          ask: 'Bu oyda nechta ish qildim va hisoblangan haqim qancha?',
+          hint: 'Shaxsiy KPI — boshqa xodimlar ko‘rinmaydi.',
+        },
+        monthOverview: {
+          ask: 'Oxirgi 30 kunda daromad, foyda va o‘rtacha chek qanday?',
+          hint: 'Admin biznes sharhi, o‘sish bilan.',
+        },
+        customerQuality: {
+          ask: 'Yangi mijozlar va takroriy buyurtma ulushi qanday, shikoyat ko‘pmi?',
+          hint: 'Akvizitsiya + sifat qo‘ng‘iroqlari.',
+        },
+      },
+    },
   },
 };
 

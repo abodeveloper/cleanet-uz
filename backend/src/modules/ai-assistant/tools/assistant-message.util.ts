@@ -1,0 +1,85 @@
+/** Savoldan buyurtma raqamini ajratib oladi (#452, «452-buyurtma» va h.k.). */
+export function extractOrderRef(message: string): string | null {
+  const text = message.trim();
+  if (!text) return null;
+
+  const uuidMatch = text.match(
+    /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i,
+  );
+  if (uuidMatch) return uuidMatch[0];
+
+  const hashMatch = text.match(/#\s*(\d{2,8})\b/);
+  if (hashMatch) return hashMatch[1];
+
+  const orderWordMatch = text.match(
+    /(?:buyurtma|order)\s*[#№]?\s*(\d{2,8})\b/i,
+  );
+  if (orderWordMatch) return orderWordMatch[1];
+
+  const numberedOrderMatch = text.match(
+    /\b(\d{2,8})\s*[- ]?(?:raqamli|nom)?\s*buyurtma/i,
+  );
+  if (numberedOrderMatch) return numberedOrderMatch[1];
+
+  return null;
+}
+
+/**
+ * O‘zbekiston mobil raqami: +998XXXXXXXXX yoki 9XXXXXXXX.
+ * Qisqa buyurtma raqamlari (2–8 raqam) telefon deb olinmaydi.
+ */
+export function extractPhoneQuery(message: string): string | null {
+  const text = message.trim();
+  if (!text) return null;
+
+  const intl = text.match(
+    /(?:\+?998[\s-]?)(\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2})/,
+  );
+  if (intl) {
+    return `998${intl[1].replace(/\D/g, '')}`;
+  }
+
+  const local = text.match(/(?<!\d)(9\d{8})(?!\d)/);
+  if (local) return local[1];
+
+  return null;
+}
+
+/**
+ * Promptga tushadigan tashqi matnni (baza yozuvi, mijoz menyusi) tozalaydi:
+ * markdown/boshqaruv belgilari olib tashlanadi va bitta qatorga siqiladi —
+ * aks holda u modelga «ko‘rsatma» yoki alohida bo‘lim bo‘lib ko‘rinishi mumkin.
+ * Bo‘sh natija uchun '' qaytaradi.
+ */
+export function sanitizePromptText(value: unknown, max = 60): string {
+  const raw =
+    typeof value === 'string'
+      ? value
+      : typeof value === 'number'
+        ? String(value)
+        : '';
+  const clean = raw
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x1f\x7f]+/g, ' ')
+    .replace(/[`*_#>|\\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!clean) return '';
+  return clean.length > max ? `${clean.slice(0, max)}…` : clean;
+}
+
+export function maskPhone(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length < 4) return '****';
+  return `***${digits.slice(-4)}`;
+}
+
+/** Log va AI javobida to‘liq telefonni yashirish. */
+export function redactPii(text: string): string {
+  if (!text) return text;
+  return text
+    .replace(/\+?998[\s-]?\d{2}[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/g, (m) =>
+      maskPhone(m),
+    )
+    .replace(/(?<!\d)9\d{8}(?!\d)/g, (m) => maskPhone(m));
+}

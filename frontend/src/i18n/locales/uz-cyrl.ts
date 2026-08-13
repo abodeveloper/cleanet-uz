@@ -9,6 +9,22 @@ export const uzCyrl: TranslationSchema = {
     reasonLabel: 'Кечиш изоҳи',
     reasonPlaceholder: 'Нима учун кечиляпти?',
     exceeds: 'Кечиш суммаси {{max}} дан ошмаслиги керак',
+    types: {
+      threshold: 'Лимит ичида',
+      uncollectible: 'Пул олиб бўлмади',
+      goodwill: 'Ихтиёрий кечиш',
+      quality: 'Сифат / шикоят',
+      error: 'Хато ҳисоб',
+      other: 'Бошқа',
+    },
+    typeHints: {
+      threshold: 'Изоҳсиз лимит ичидаги кичик кечиш',
+      uncollectible: 'Мижоздан ундириб бўлмади ёки топилмади',
+      goodwill: 'Мижоз учун атайлаб кечилди',
+      quality: 'Сифат муаммоси ёки шикоят сабабли',
+      error: 'Нотўғри ҳисоб ёки хато ёзув',
+      other: 'Бошқа сабаб — изоҳ мажбурий',
+    },
   },
   common: {
     brand: {
@@ -217,6 +233,7 @@ export const uzCyrl: TranslationSchema = {
       deliveryCompletedPaid: 'Етказилди ва тўлов қабул қилинди',
       deliveryCompletedPending: 'Тўлов қабул қилинди. Кассада тасдиқланишини кутинг',
       washStarted: 'Ювиш бошланди',
+      onSiteRewashRequested: 'Буюртма қайта ювишга очилди',
       washJoined: 'Сиз ювишга қўшилдингиз',
       washRequested: 'Қўшилиш сўрови юборилди',
       washerApproved: 'Ювувчи тасдиқланди',
@@ -451,10 +468,56 @@ export const uzCyrl: TranslationSchema = {
       all: 'Барчаси',
       workshopHint: 'Сех (WIP фақат сех)',
       onSiteHint: 'Жойида ювиш',
-      splitTitle: 'Сех vs Жойида',
+      opsHint:
+        'Фақат буюртма, хизмат ва ходим кўрсаткичлари. Фойда ва харажат — «Фойда ва зарар» саҳифасида, бутун корхона бўйича.',
+      opsHintShort: 'Фақат иш кўрсаткичлари — фойда эмас',
+      splitTitle: 'Сехда ва жойида',
+      splitNote:
+        'Икки оқимни солиштириш. Пастдаги даромад, харажат ва фойда — бутун корхона бўйича.',
       created: 'Яратилган',
       completed: 'Якунланган',
       revenue: 'Якунланган сумма',
+      paidRevenue: 'Тўлов (касса)',
+      completionRate: 'Якунлаш: {{rate}}%',
+    },
+    channelScope: {
+      all: 'Умумий',
+      workshop: 'Сехда ювиш',
+      on_site: 'Жойида ювиш',
+      hintAll:
+        'Сехда ва жойида ювиш биргаликда кўрсатилади. Алоҳида оқим учун тегишли табни танланг.',
+      hintWorkshop:
+        'Фақат сех оқими: олиб кетишдан етказишгача — ювиш ва қадоқлаш билан.',
+      hintOnSite:
+        'Фақат жойида ювиш: мижоз манзилида иш. Сехдаги навбат ва етказиш бу ерда йўқ.',
+    },
+    channelViews: {
+      allTitle: 'Умумий кўрсаткичлар',
+      allIntro:
+        'Жами натижалар ва сех билан жойида ювишни солиштириш. Батафсил маълумот — тегишли табда.',
+      allSplitHint: 'Ҳар бир оқимнинг буюртма ҳажми (фойда эмас).',
+      allCta:
+        'Сех оқими учун «Сехда ювиш», жойида учун «Жойида ювиш» табини очинг.',
+      workshopTitle: 'Сех оқими',
+      workshopIntro:
+        'Олиб кетиш → сехда ювиш → қадоқлаш → етказиш. Жойида буюртмалар бу ерда йўқ.',
+      workshopWip: 'Сехдаги очиқ буюртмалар',
+      onSiteTitle: 'Жойида ювиш',
+      onSiteIntro:
+        'Қисқа оқим: йўлда → мижозда иш → якун. Сех, қадоқлаш ва етказиш кўрсаткичлари йўқ.',
+      onSiteOpen: 'Жараёндаги',
+      onSiteCycle: 'Ўртача цикл',
+      onSiteFlow: 'Жойида ҳолатлар',
+      onSiteOpenByStep: 'Очиқ босқичлар',
+      onSiteStatusPending: 'Навбат',
+      onSiteStatusTransit: 'Йўлда',
+      onSiteStatusWashing: 'Мижозда иш',
+      workforceOnSiteTitle: 'Жойида ювувчилар',
+      workforceOnSiteIntro:
+        'Фақат жойида ювувчилар. Сехдаги ювувчи, қадоқловчи ва ҳайдовчи бу ерда кўринмайди.',
+      workforceWorkshopTitle: 'Сех жамоаси',
+      workforceWorkshopIntro:
+        'Сех ювувчи, қадоқловчи, ҳайдовчи ва оператор. Жойида ювувчи бу ерда кўринмайди.',
     },
     sections: {
       finance: 'Молия',
@@ -503,6 +566,8 @@ export const uzCyrl: TranslationSchema = {
         'Вақти белгиланган етказишлар ичида ўз вақтида етказилганлар фоизи.',
       avgLeadTime: 'Буюртма очилганидан етказилгунча ўртача соат.',
       cancelLoss: 'Бекор қилинган буюртмаларнинг умумий суммаси.',
+      totalWaived:
+        'Танланган даврда мижоздан олинмай, кечиб юборилган сумма. Бу харажат эмас — қопламасдан қолган даромад (иш қилинган, пул келмаган).',
       returnedFrom:
         'Қайта ювиш сўрови қаердан келгани: цех (қадоқлаш) ёки етказиш/мижоз. Ҳайдовчи сўраган — етказиш; қадоқловчи ёки админ — цех.',
       margin: 'Фойданинг даромадга нисбати (фоизда).',
@@ -548,7 +613,8 @@ export const uzCyrl: TranslationSchema = {
     },
     overview: {
       title: 'Асосий кўрсаткичлар',
-      description: 'Молия, буюртмалар ва ўзгаришлар',
+      description:
+        'Молиявий ҳолат, буюртмалар ва сех билан жойида ювишни бир қарашда солиштиринг',
       revenueTrend: 'Кунлик даромад',
       ordersTrend: 'Кунлик буюртмалар',
       totalItems: 'Жами буюм',
@@ -557,13 +623,14 @@ export const uzCyrl: TranslationSchema = {
       topWorkers: 'Энг кўп ишлаган ходимлар',
       unpaid: 'Ундирилмаган сумма',
       collectionRate: 'Тўлов йиғилиши',
-      wipOpen: 'Очиқ буюртмалар',
+      wipOpen: 'Очиқ буюртмалар (сех)',
       operations: 'Иш жараёни',
-      wipByStatus: 'Очиқ буюртмалар ҳолати',
+      wipByStatus: 'Очиқ буюртмалар ҳолати (сех)',
     },
     orders: {
       title: 'Буюртмалар таҳлили',
-      description: 'Ҳолат, бекорлар, қайта ювиш ва етказиб бериш',
+      description:
+        'Буюртмалар ҳолати, бекорлар ва сифат — умумий ёки алоҳида оқим бўйича',
       created: 'Очилган',
       completed: 'Якунланган',
       cancelled: 'Бекор қилинган',
@@ -597,13 +664,14 @@ export const uzCyrl: TranslationSchema = {
       returnedFrom: 'Қаердан қайтган',
       rewashSourceWorkshop: 'Цех (қадоқлаш)',
       rewashSourceDelivery: 'Етказиш / мижоз',
+      rewashSourceOnSite: 'Жойида ювиш',
       rewashSourceOther: 'Номаълум',
       onTimeDelivery: 'Ўз вақтида етказиш',
       rewashReasons: 'Қайта ювиш сабаблари',
     },
     services: {
       title: 'Хизматлар таҳлили',
-      description: 'Якунланган буюртмалар ва тўловлар: ҳажм, сумма ва сифат',
+      description: 'Хизматлар бўйича ҳажм, тўлов ва сифат — умумий ёки алоҳида оқим бўйича',
       totalRevenue: 'Келган тўлов',
       totalOrderAmount: 'Буюртма суммаси',
       serviceCount: 'Хизматлар сони',
@@ -624,8 +692,13 @@ export const uzCyrl: TranslationSchema = {
     },
     workforce: {
       title: 'Ходимлар',
-      description: 'Ҳар лавозим алоҳида: ким қанча ишлаган, сифати қандай, қанча олган',
-      detailDescription: 'Даврдаги иш ҳақи ва иш манбалари',
+      description:
+        'Ходимлар иши, сифат ва ҳақ — умумий, сех жамоаси ёки жойида ювувчилар',
+      payCompanyWideNote:
+        'Оқим танланганда иш ҳақи яширилади — ойлик каналга бўлинмайди. Фақат иш кўрсаткичлари кўрсатилади.',
+      payHiddenWhenFiltered:
+        'Иш ҳақи фақат «Умумий» кўринишида чиқади — бутун корхона бўйича.',
+      detailDescription: 'Танланган даврдаги иш ҳақи ва иш манбалари',
       leaderboard: 'Рейтинг жадвали',
       totalPay: 'Жами иш ҳақи',
       workerCount: 'Ходимлар сони',
@@ -656,6 +729,7 @@ export const uzCyrl: TranslationSchema = {
       avgPerDay: '{{count}}/кун',
       avgPerDayLabel: 'Кунига ўртача буюм',
       returnedCount: '{{count}} қайта ювишга қайтган',
+      returnedCountOnSite: '{{count}} та қайта ювиш',
       itemsCounted: 'Якунланган буюмлар',
       itemsReturned: 'Қайта ювишга қайтган',
       teamWork: 'Жамоа иши',
@@ -670,6 +744,7 @@ export const uzCyrl: TranslationSchema = {
       itemsPerDay: 'Кунига якунланган буюмлар',
       rewashReasons: 'Қайта ювиш сабаблари',
       noRewash: 'Қайтарилган буюм йўқ',
+      noRewashOnSite: 'Қайта ювиш буюми йўқ',
       base: 'Асосий ойлик',
       variable: 'Иш бўйича ҳақ',
       salary: 'Белгиланган ойлик',
@@ -727,6 +802,7 @@ export const uzCyrl: TranslationSchema = {
       hintItemsParticipated:
         'Чапда — нечта буюмга қўл ургани (бутун сон), ўнгда — улуш йиғиндиси (масалан 10/7.10). Бир гиламни 3 киши ювса — ҳар кимга 1; ҳақ ва м²/кг улушга бўлинади.',
       hintRewash: 'Ювилган буюмларнинг неча фоизи қайта ювишга қайтган. Паст бўлса — яхши.',
+      hintRewashOnSite: 'Бажарилган ишнинг неча фоизи қайта ювишга очилган. Паст бўлса — яхши.',
       hintMeasure: 'м² ва кг алоҳида ҳисобланади — бир-бирига қўшилмайди.',
       hintMeasureSqm: 'Квадрат метр хизматлар бўйича ювилган майдон (улушга бўлинган).',
       hintMeasureKg: 'Килограмм хизматлар бўйича ювилган вазн (улушга бўлинган).',
@@ -749,6 +825,13 @@ export const uzCyrl: TranslationSchema = {
       sourceTitle: 'Қайси буюртмадан ҳақ келгани',
       order: 'Буюртма',
       date: 'Сана',
+      dateCompleted: 'Бажарилган сана',
+      dateRewash: 'Қайта ювиш санаси',
+      dateRewashOnSite: 'Очилган сана',
+      dateWorkDay: 'Иш куни',
+      dateEarned: 'Ҳақ санаси',
+      dateCreated: 'Яратилган сана',
+      dateTrip: 'Рейс санаси',
       srcService: '{{count}} буюм',
       src_pickup: 'Олиб келиш',
       src_delivery: 'Етказиб бериш',
@@ -758,11 +841,15 @@ export const uzCyrl: TranslationSchema = {
       linesServiceTitle: '{{name}} — қаердан келгани',
       linesOrderTitle: 'Буюртма #{{n}} — буюмлар',
       linesRewashTitle: 'Қайта ювишга қайтган буюмлар',
+      linesRewashTitleOnSite: 'Қайта ювиш буюмлари',
       linesRewashServiceTitle: '{{name}} — қайта ювишга қайтганлар',
+      linesRewashServiceTitleOnSite: '{{name}} — қайта ювиш',
       linesHint:
         'Ҳар бир буюм: ўлчами, сизнинг улушингиз ва шу улуш бўйича ҳажм/ҳақ.',
       linesRewashHint:
         'Қайта ювишга қайтарилган буюртма ва буюмлар: сабаби, қаердан (мижоз/сех) ва санаси.',
+      linesRewashHintOnSite:
+        'Қайта ювишга очилган буюмлар: сабаби, ким очгани ва санаси.',
       linesCount: '{{count}} та ёзув',
       item: 'Буюм',
       dimensions: 'Ўлчам',
@@ -770,16 +857,22 @@ export const uzCyrl: TranslationSchema = {
       yourVolume: 'Сизнинг ҳажмингиз',
       rewashReason: 'Сабаб',
       returnSource: 'Қаердан',
+      returnSourceOnSite: 'Ким очган',
       returnFromClient: 'Мижоздан',
       returnFromShop: 'Сехда топилган',
+      returnOpenedOnSite: 'Қайта ювиш очилган',
       returnedBy: 'Қайтарган: {{who}}',
+      openedBy: 'Очган: {{who}}',
       itemVolume: 'Жами {{value}} {{unit}}',
       rowHint: 'Батафсил учун босинг',
       rateMixed: 'Турли тарифлар',
     },
     customers: {
       title: 'Мижозлар ва сифат',
-      description: 'Янги мижозлар, қайтиб келиш, қарз ва қониқиш',
+      description:
+        'Янги мижозлар, такрорий харид, қониқиш ва қарз ҳолати',
+      crmCompanyWideNote:
+        'Янги мижозлар, сегмент, манба ва қарз — бутун корхона бўйича. Такрорий буюртма ва фаол мижозлар — танланган оқим бўйича.',
       acquisition: 'Янги мижозлар',
       newCustomers: 'Янги мижозлар',
       totalCustomers: 'Жами мижозлар (ҳозир)',
@@ -819,12 +912,17 @@ export const uzCyrl: TranslationSchema = {
     },
     finance: {
       title: 'Фойда ва зарар',
-      description: 'Даромад минус харажат — фойда',
+      description: 'Даромад, харажат ва соф фойда — бутун корхона бўйича',
       pnlBasisNote:
-        'Фойда-зарар — даромад ва харажатларни солиштиради. Аммо пулнинг ҳақиқий ҳаракати (қанча кирди-чиқди) учун пастдаги «Пул ҳаракати»га қаранг.',
+        'Бу ерда даромад ва харажатлар солиштирилади. Ҳақиқий пул кирими–чиқими учун пастдаги «Пул ҳаракати»га қаранг.',
+      companyWideNote:
+        'Ҳисобот бутун корхона учун. Сех ва жойида оқимларининг тўлов даромади пастда солиштирилади; фойда умумий (харажатлар каналга бўлинмаган).',
+      revenueByChannel: 'Даромад: Сех ва жойида',
+      revenueByChannelNote:
+        'Фақат кассага келган тўловлар бўйича солиштириш — бу соф фойда эмас.',
       cashFlowTitle: 'Пул ҳаракати',
       cashFlowNote:
-        'Ҳар ҳисоб бўйича ҳақиқий пул ҳаракати: кун бошидаги пул + кирган − чиққан = қолган.',
+        'Ҳар ҳисоб бўйича: бошидаги қолдиқ + кирим − чиқим = охирги қолдиқ.',
       cashFlowOpening: 'Боши',
       cashFlowInflow: 'Кирди',
       cashFlowOutflow: 'Чиқди',
@@ -834,8 +932,15 @@ export const uzCyrl: TranslationSchema = {
       revenueByService: 'Хизматлар бўйича тўлов',
       incomeByType: 'Кирим тури бўйича',
       discounts: 'Чегирмалар',
-      type: { order: 'Буюртма', advance: 'Аванс', debt: 'Қарз тўлаш' },
+      type: {
+        order: 'Буюртма',
+        advance: 'Аванс',
+        debt: 'Қарз тўлаш',
+        debt_repayment: 'Қарз тўлаш',
+      },
       cancelLoss: 'Бекор қилинган буюртмалар',
+      totalWaived: 'Кечилган сумма',
+      waiversDetail: 'Батафсил →',
       structureTitle: 'Иш жараёни тузилмаси',
       structureNote:
         'Етказилган буюртмалар суммаси = 100%. Тариф бўйича ходим улуши (ойлик ёпиш эмас) + жараён харажатлари (овқат ва ҳ.к.) + корхонага қолган.',
@@ -846,7 +951,7 @@ export const uzCyrl: TranslationSchema = {
         'Даврда мижозга етказилган буюртмалар — фоизлар шу суммага нисбатан.',
       structureLabor: 'Ходимлар улуши',
       structureLaborHint:
-        'Тариф бўйича: ҳайдовчи, ювувчи, қадоқловчи, оператор — ҳали ёпилмаса ҳам.',
+        'Тариф бўйича: ҳайдовчи, ювувчи, қадоқловчи, оператор, жойида ювувчи — ҳали ёпилмаса ҳам.',
       structureOperating: 'Жараён харажатлари',
       structureOperatingHint:
         'Овқатланиш, кимё, ёқилғи ва бошқа тасдиқланган чиқимлар (ойлик ёпишдан ташқари).',
@@ -864,6 +969,7 @@ export const uzCyrl: TranslationSchema = {
       roleWasher: 'Ювувчи',
       rolePackager: 'Қадоқловчи',
       roleOperator: 'Оператор',
+      roleOnSiteWasher: 'Жойида ювувчи',
     },
   },
   payBreakdown: {
@@ -974,6 +1080,8 @@ export const uzCyrl: TranslationSchema = {
       balanceHint:
         'Мусбат — корхона ходимга қарздор. Манфий — ходимга ортиқча тўланган.',
       date: 'Сана',
+      dateTx: 'Операция санаси',
+      dateExpense: 'Харажат санаси',
       pay: 'Тўлов',
       companyOwes: 'Корхона қарздор',
       workerOwes: 'Ходим қарздор',
@@ -1107,6 +1215,7 @@ export const uzCyrl: TranslationSchema = {
       mode: 'Режим: {{mode}} · тариф {{amount}}',
       empty: 'Бу даврда қайта ювиш жаримаси йўқ',
       date: 'Сана',
+      dateReturned: 'Қайта ювиш санаси',
       order: 'Буюртма',
       service: 'Хизмат',
       reason: 'Сабаб',
@@ -1303,8 +1412,14 @@ export const uzCyrl: TranslationSchema = {
       empty: 'Кечилган суммалар йўқ',
       order: 'Буюртма',
       amount: 'Сумма',
+      type: 'Тур',
+      typeUnset: 'Белгиланмаган',
       reason: 'Изоҳ',
       performedBy: 'Ким кечди',
+      chartByType: 'Тур бўйича',
+      chartByTypeHint: 'Танланган фильтрлар бўйича кечилган сумманинг турлар кесими',
+      chartByMonth: 'Ой бўйича',
+      chartByMonthHint: 'Танланган фильтрлар бўйича ойлик кечилган сумма',
     },
     ledger: {
       title: 'Пул қолдиқлари',
@@ -1465,6 +1580,7 @@ export const uzCyrl: TranslationSchema = {
         order: 'Буюртма',
         advance: 'Аванс (мижоз)',
         debt: 'Қарз тўлаш',
+        debt_repayment: 'Қарз тўлаш',
       },
     },
   },
@@ -1632,6 +1748,10 @@ export const uzCyrl: TranslationSchema = {
   fulfillmentMode: {
     workshop: 'Сехда ювиш',
     on_site: 'Жойида ювиш',
+    short: {
+      workshop: 'Сех',
+      on_site: 'Жойида',
+    },
   },
   orderStatus: {
     pending: 'Олиб келиш кутилмоқда',
@@ -1649,8 +1769,19 @@ export const uzCyrl: TranslationSchema = {
     completed: 'Етказилди',
     cancelled: 'Бекор қилинди',
   },
+  orderStatusOnSite: {
+    pending: 'Навбат / тайинланган',
+    in_transit: 'Йўлда',
+    washing: 'Иш жараёнида',
+    completed: 'Бажарилган',
+  },
   statusGlossary: {
     button: 'Ҳолатлар ҳақида',
+    orders: {
+      title: 'Буюртма ҳолатлари',
+      intro:
+        'Сехда ва жойида ювиш — алоҳида оқимлар. Жадвалдаги Ҳолат матни бажариш турига қараб чиқади (масалан, якун: Етказилди vs Бажарилган).',
+    },
     intake: {
       title: 'Сехга қабул нияти (нега қайтди)',
       intro: 'Ҳар бир буюм қандай мақсадда сехга келгани ва кейин қаерга йўналтирилиши.',
@@ -1735,6 +1866,24 @@ export const uzCyrl: TranslationSchema = {
       approved: 'Админ харажатни тасдиқлади ва у умумий чиқимга қўшилди.',
       rejected: 'Админ харажатни рад этди (сабаб кўрсатилган бўлади).',
     },
+    waiver: {
+      button: 'Турлар ҳақида',
+      title: 'Кечиш турлари',
+      intro:
+        'Ҳар бир кечилган сумма сабабига қараб қуйидаги турлардан бирига тегишли. Тур ҳисобот ва фильтр учун ишлатилади.',
+      threshold:
+        'Тўловда изоҳсиз лимит ичидаги кичик қолдиқ — тизим автоматик кечади. Қарз ёпишдаги ихтиёрий кечиш эмас.',
+      uncollectible:
+        'Мижоздан пул ундириб бўлмади ёки мижоз топилмади — қарздорлик ёпилганда шу тур танланади.',
+      goodwill:
+        'Пул ундириш мумкин эди, лекин мижоз учун атайлаб кечилди (содиқлик, чегирма, яхши муносабат).',
+      quality:
+        'Сифат муаммоси ёки мижоз шикояти сабабли кечилди.',
+      error:
+        'Нотўғри ҳисоб, хато ёзув ёки бошқа ички хато тузатилиши учун кечилди.',
+      other:
+        'Юқоридагиларга кирмайдиган сабаб — изоҳ мажбурий.',
+    },
   },
   subscriptionStatus: {
     trial: 'Синов',
@@ -1751,6 +1900,25 @@ export const uzCyrl: TranslationSchema = {
       entered: 'Киритилди',
       receiptHint: 'Click ёки банк терминали чеки — ихтиёрий',
       emptyHint: 'Тўловсиз ёпилади — қолган сумма қарзга ёзилади.',
+    },
+    leftover: {
+      title: 'Қолдиқ: {{amount}}',
+      choose: 'Қолдиқни қандай ёпамиз?',
+      asDebt: 'Қарзга қолдириш',
+      asDebtHint: 'Мижоз кейинроқ тўлайди',
+      asWaiver: 'Кечиш',
+      asWaiverHint: '{{amount}} кечилади (тўлов ҳисобланмайди)',
+      waiverTooLarge:
+        'Буюртма кечиш лимити {{max}} (қолган рухсат {{room}}) — бу қолдиқ учун фақат қарз мумкин',
+      waiverDisabled: 'Кечиш ўчирилган — фақат қарз мумкин',
+    },
+    collect: {
+      modeCollect: 'Пул олинди',
+      modeCollectHint: 'Нақд, Click ёки терминал орқали қабул қилинди',
+      modeNone: 'Пул олинмади',
+      modeNoneHint: '{{amount}} — қарз ёки кечиш',
+      noneBanner:
+        'Ҳозир пул олинмади. {{amount}} қарзга ёзилади ёки кечилади — кассага топшириш йўқ.',
     },
   },
   services: {
@@ -2332,6 +2500,7 @@ export const uzCyrl: TranslationSchema = {
       changePickupDriver: 'Олиб келиш ҳайдовчисини ўзгартириш',
       assignOnSiteWasher: 'Жойида ювувчини тайинлаш',
       changeOnSiteWasher: 'Жойида ювувчини ўзгартириш',
+      requestOnSiteRewash: 'Қайта ювиш',
       customerDropoff: 'Мижоз олиб келди',
       customerCollect: 'Мижоз олиб кетди',
       customerCollecting: 'Тасдиқланмоқда...',
@@ -2387,6 +2556,8 @@ export const uzCyrl: TranslationSchema = {
       onSiteClaimed: 'Жойида ювувчи буюртмани олди',
       onSiteEnRoute: 'Жойида ювувчи мижозга йўлда',
       onSiteCompleted: 'Жойида ювиш якунланди',
+      onSiteRewashRequested: 'Қайта ювишга очилди — {{count}} та буюм (тўлов йўқ)',
+      onSiteRewashStarted: 'Қайта ювиш иши бошланди — {{count}} та буюм',
       onSiteItemsAdded: 'Жойида иш бошланди — {{count}} та буюм киритилди',
       paymentCollectedByOnSite: 'Жойида ювувчи мижоздан тўлов қабул қилди: {{amount}} ({{method}})',
       paymentHandoverConfirmedOnSite: 'Кассада нақд пул қабул қилинди: {{amount}} (ювувчи: {{driver}})',
@@ -2582,6 +2753,23 @@ export const uzCyrl: TranslationSchema = {
       description:
         'Аниқ ювувчини танланг ёки очиқ навбатда қолдиринг — исталган жойида ювувчи олиши мумкин.',
       submit: 'Тайинлаш',
+    },
+    onSiteRewash: {
+      title: 'Қайта ювишга очиш',
+      description:
+        'Якунланган жойида буюртмани қайта ювиш учун очади. Янги буюртма яратилмайди, қўшимча тўлов олинмайди.',
+      noPayment: 'Мижоздан қўшимча тўлов олинмайди.',
+      scopeLabel: 'Нима очилади?',
+      scopeAll: 'Аниқ буюм номаълум (ювувчи жойида)',
+      scopeItems: 'Айрим буюмларни биламан',
+      selectItems: 'Қайта ювиладиган буюмлар',
+      washerPlaceholder: 'Жойида ювувчини танланг',
+      submit: 'Қайта ювишга юбориш',
+      activeBannerTitle: 'Қайта ювиш жараёнида',
+      activeBannerBody: '{{count}} та буюм қайта ювишга очилган',
+      activeBannerPendingBody: 'Қайта ташриф очилган — аниқ буюмларни ювувчи жойида белгилайди',
+      scopeAllHint: 'Буюмлар ҳали танланмайди. Ювувчи мижозда бориб қайси буюм эканини белгилайди.',
+      scopeItemsHint: 'Қайси буюм(лар) эканини биласиз — ҳозир белгиланг.',
     },
     deliveryDialog: {
       title: 'Етказиш ҳайдовчисини тайинлаш',
@@ -2795,15 +2983,35 @@ export const uzCyrl: TranslationSchema = {
         claim: 'Вазифани олиш',
         enRoute: 'Йўлга чиқишни тасдиқлаш',
         startWork: 'Ишни бошлаш',
+        startRewashWork: 'Қайта ювишни бошлаш',
         complete: 'Якунлаш',
         completeWithoutPayment: 'Тўловсиз якунлаш',
         completeWithPayment: 'Тўлов билан якунлаш',
         join: 'Ювишга қўшилиш',
       },
+      rewashBannerTitle: 'Қайта ювиш',
+      rewashBannerBody: 'Мижоз шикояти — қўшимча тўлов олинмайди.',
+      rewashBannerPendingBody: 'Аниқ буюм номаълум. Йўлга чиқинг, жойида қайси буюм(лар)ни танланг.',
+      rewashSelect: {
+        title: 'Қайта ювиладиган буюмлар',
+        description: 'Жойида кўриб, қайси буюм(лар)ни қайта ювиш кераклигини белгиланг. Фақат шулар KPI/жаримаға тушади.',
+      },
       startDialog: {
         title: 'Жойида ювишни бошлаш',
-        description: 'Бошлашдан олдин хизмат, миқдор ва ўлчамларни киритинг',
+        description:
+          'Хизмат, миқдор ва ўлчамларни киритинг. Ҳар бир хизмат қатори учун алоҳида асосий ювувчи ва ёрдамчиларни белгилашингиз мумкин.',
       },
+      lineLead: 'Қатор асосий ювувчиси',
+      lineLeadDefault: 'Буюртма асосий ювувчиси (стандарт)',
+      lineHelpers: 'Қатор ёрдамчилари',
+      perLineWashersHint:
+        'Бўш қолдирилса — буюртма асосий ювувчиси шу қаторларга ҳам бириктирилади. Гилам ва мебель каби турли буюмларни турли жамоага беришингиз мумкин.',
+      itemWashers: 'Жамоа',
+      itemWashersEditDesc:
+        'Шу буюмни ким ювганини белгиланг. Асосий ювувчини алмаштириш мумкин — ювмаган ходимни жамоадан бутунлай олиб ташланг (0% қилиш шарт эмас).',
+      itemLead: 'Буюм асосий ювувчиси',
+      itemLeadChangeHint:
+        'Асосий ювувчини бошқа ходимга ўзгартирсангиз, аввалгиси ёрдамчилар рўйхатида бўлмаса бу буюмдан чиқиб кетади.',
       lines: {
         recordTitle: 'Жойида ювиладиган хизматлар',
         recordHint: 'Хизмат, миқдор ва керак бўлса ўлчамни киритинг',
@@ -2898,7 +3106,7 @@ export const uzCyrl: TranslationSchema = {
       clickToConfirm: 'Click — касса тасдиғи',
       terminalToConfirm: 'Банк терминали — касса тасдиғи',
       nonCashToConfirm: 'Click/терминал тасдиқ кутмоқда',
-      paymentDialogTitle: 'Мижоздан тўлов қабул қилиш',
+      paymentDialogTitle: 'Якунлаш ва тўловни қабул қилиш',
       paymentDialogDescription: 'Етказишни якунлаш ва тўловни қайд этиш',
       paymentSubmitting: 'Сақланмоқда...',
       cashHandoverHint: 'Нақд пул танланса, пулни корхона кассасига топширишингиз керак',
@@ -2978,6 +3186,18 @@ export const uzCyrl: TranslationSchema = {
       description: 'Ҳайдовчи келтирган буюмларни жисмонан текшириб қабул қилинг.',
       searchPlaceholder: 'Буюртма № ёки мижоз...',
       empty: 'Қабул қилиниши кутилаётган буюртма йўқ',
+      tab: {
+        all: 'Барчаси',
+        pickup: 'Янги олиб келинди',
+        rework: 'Қайта ювиш',
+        returned: 'Етказишдан қайтди',
+      },
+      tabHint: {
+        all: 'Қабул кутилаётган барча буюртмалар — сабаб badge билан кўрсатилган.',
+        pickup: 'Ҳайдовчи мижоздан янги олиб келди — текшириб «Қабул қилдим» босинг.',
+        rework: 'Сифат муаммоси ёки қайта ювиш керак — текшириб қабул қилинг.',
+        returned: 'Мижоз қабул қилмади ёки уйда йўқ эди — қабулда тақдирни тасдиқланг.',
+      },
       acceptAction: 'Қабул қилдим',
       broughtBy: 'Келтирди: {{name}}',
       notAcceptedReason: 'Қабул қилмади: {{reason}}',
@@ -3133,7 +3353,7 @@ export const uzCyrl: TranslationSchema = {
       savePickupItems: 'Буюмларни сақлаш',
       editPickupItems: 'Ўзгартириш',
       startDelivery: 'Етказишни бошлаш',
-      collectPayment: 'Тўловни қабул қилиш',
+      collectPayment: 'Тўлов билан якунлаш',
       confirmDelivery: 'Етказишни тасдиқлаш',
       completeDelivery: 'Етказилди',
       completeDeliveryWithPayment: 'Етказилди ва тўлов',
@@ -3172,6 +3392,28 @@ export const uzCyrl: TranslationSchema = {
       completePackagingDesc: 'Бу буюмни қадоқланган деб белгилайсизми? Жавон рақами сақланади.',
       joinPackagingTitle: 'Қўшилиш сўровини юборасизми?',
       joinPackagingDesc: 'Сўровингиз асосий қадоқловчига юборилади. У тасдиқлагач, сиз қадоқловчилар қаторига қўшиласиз ва иш улуши тенг бўлинади.',
+      intakePickupTitle: 'Буюмни қабул қиласизми?',
+      intakePickupDesc:
+        '{{order}} · {{customer}} — буюмларни жисмонан текширдингизми? Ювиш навбатига тушади.',
+      intakeReworkTitle: 'Қайта ювишга қабул қиласизми?',
+      intakeReworkDesc:
+        '{{order}} · {{customer}} — буюм қайта ювиш навбатига қайтади.',
+      intakeNotAcceptedTitle: 'Қабулни тасдиқлайсизми?',
+      intakeNotAcceptedDesc:
+        '{{order}} · {{customer}} ({{intent}}). Танланган тақдир: {{disposition}}.',
+    },
+    timing: {
+      elapsed: '{{time}} дан бери',
+      completedIn: '{{time}} да бажарилди',
+      pickupCompleted: 'Олиб келиш: {{time}}',
+      deliveryCompleted: 'Етказиш: {{time}}',
+      washCompleted: 'Ювиш: {{time}}',
+      packCompleted: 'Қадоқлаш: {{time}}',
+      queueWait: 'Навбатда: {{time}}',
+      pickupDurationLabel: 'Олиб келиш давомийлиги',
+      deliveryDurationLabel: 'Етказиш давомийлиги',
+      washDurationLabel: 'Ювиш давомийлиги',
+      packDurationLabel: 'Қадоқлаш давомийлиги',
     },
     washers: {
       lead: 'асосий',
@@ -3179,10 +3421,12 @@ export const uzCyrl: TranslationSchema = {
       selectPlaceholder: 'Ювувчиларни танланг',
       countLabel: 'Ювувчилар ({{count}} киши)',
       myShare: 'Сизнинг улушингиз',
+      myShareByItem: 'Сизнинг улушингиз (буюмлар бўйича)',
       pendingRequests: 'Қўшилиш сўровлари',
       approve: 'Тасдиқлаш',
       reject: 'Рад этиш',
-      edit: 'Ювувчиларни таҳрирлаш',
+      edit: 'Жамоа',
+      editAll: 'Барча буюмлар жамоаси',
       editTitle: 'Ювувчиларни таҳрирлаш',
       editDesc: 'Бу буюмни ювётган ёрдамчи ювувчиларни белгиланг. Асосий ювувчи доим сақланади. Улушлар йиғиндиси 100% бўлиши керак.',
       requestPending: 'Қўшилиш сўровингиз тасдиқ кутмоқда',
@@ -3389,10 +3633,30 @@ export const uzCyrl: TranslationSchema = {
       currentDebt: 'Жорий қарз',
       amount: 'Тўлов суммаси',
       payFull: 'Тўлиқ тўлаш',
+      waiveAll: 'Ҳаммасини кечиш',
       history: 'Қарз тўловлари тарихи',
       confirmPay: 'Тўловни қабул қилиш',
+      confirmWaive: 'Кечишни тасдиқлаш',
       dueDate: 'Қайтариш санаси',
       dueDateHint: 'Қолган қарзни қачон қайтаради? (ихтиёрий)',
+      dueHistory: 'Қайтариш санаси тарихи',
+      dueHistoryHint: 'Ким қачон қайтариш санасини ўзгартиргани',
+      dueHistoryEmpty: 'Ҳали сана ўзгариши йўқ',
+      dueCleared: 'Тозаланди',
+      dueSource: {
+        manual: 'Қўлда',
+        order_close: 'Буюртма ёпилганда',
+        debt_cleared: 'Қарз тўлиқ тўланганда',
+      },
+      modeCollect: 'Тўлов қабул қилиш',
+      modeCollectHint: 'Нақд, Click ёки терминал орқали',
+      modeWaive: 'Кечиб юбориш',
+      modeWaiveHint: '{{amount}} кечилади (лимит ичида)',
+      modeWaiveHintAdmin: '{{amount}} — админ: лимитдан ташқари ҳам мумкин',
+      modeWaiveBlocked:
+        'Кечиш лимити {{max}} — бу қарз учун фақат тўлов ёки админ',
+      waiveBanner: 'Тўлов олинмайди. {{amount}} кечилади.',
+      waiveType: 'Кечиш тури',
     },
     actions: { new: 'Янги мижоз' },
     empty: { title: 'Мижозлар йўқ' },
@@ -3760,7 +4024,7 @@ export const uzCyrl: TranslationSchema = {
       notConfigured: 'Ҳали киритилмаган',
       envFallback:
         'Ҳозирча сервер муҳитидаги (.env) қийматлар ишлатилмоқда. Шу ерга сақлаб, бошқарувни панелдан олиб боринг.',
-      saved: 'Telegram бот созламалари сақланди',
+      saved: 'Платформа созламалари сақланди',
       healthTitle: 'Уланиш ҳолати',
       webhookUrl: 'Webhook URL',
       webhookErrors: 'Охирги хато',
@@ -3772,6 +4036,31 @@ export const uzCyrl: TranslationSchema = {
       testSent: 'Тест хабар юборилди',
       healthHint:
         'Тест учун аввал Профил орқали Telegramни боғланг. Webhook ngrok/production URL бўлиши керак.',
+      aiTitle: 'AI ёрдамчи (Gemini)',
+      aiDescription:
+        'Ходимлар учун тизимни тушунтирувчи ёрдамчи. Калит Google AI Studio дан олинади.',
+      geminiKey: 'Gemini API калити',
+      geminiKeyHint:
+        'Фақат янги калит киритилганда янгиланади. Тўлиқ калит қайтарилмайди.',
+      geminiKeyPlaceholder: 'AIza... калитини киритинг',
+      geminiModel: 'Модел',
+      geminiModelHint:
+        'Тавсия: gemini-1.5-flash ёки gemini-2.0-flash. Ишламаса AI Studio → Rate Limit даги модел номини ёзинг. Free limit тугаса янги Project ёки Billing керак.',
+      geminiEnvFallback:
+        'Ҳозирча сервер муҳитидаги (.env) GEMINI_API_KEY ишлатилмоқда. Шу ерга сақлаб, бошқарувни панелдан олиб боринг.',
+      saveAi: 'AI созламаларини сақлаш',
+      aiTest: 'Уланишни синаш',
+      aiTesting: 'Синов...',
+      aiTestOk: 'Gemini уланиши муваффақиятли',
+      clearGeminiKey: 'Калитни ўчириш',
+      logsTitle: 'AI саволлар журнали',
+      logsHint:
+        'Сўнгги саволлар (матн қисқартирилган). Кўп сўралган мавзулар билим базасини яхшилаш учун.',
+      logsTotal: 'Жами: {{count}}',
+      logsFailed: 'Хато: {{count}}',
+      logsSuccessRate: 'Муваффақият: {{rate}}%',
+      logsEmpty: 'Ҳали савол йўқ',
+      logsTop: 'Энг кўп сўралган',
     },
     profile: {
       title: 'Шахсий профил',
@@ -3848,7 +4137,8 @@ export const uzCyrl: TranslationSchema = {
         description:
           "Тўловда қолдиқнинг бир қисмини кечиш созламалари. Максимал 0 бўлса — кечиш ўчирилади.",
         maxLabel: 'Кечиш учун максимал сумма',
-        maxHint: "Бир марта кечиш мумкин бўлган энг кўп сумма. 0 = ўчирилган.",
+        maxHint:
+          'Битта буюртма учун жами кечиш лимити (барча кечишлар йиғиндиси). 0 = ўчирилган.',
         thresholdLabel: 'Изоҳсиз кечиш чегараси',
         thresholdHint:
           "Шу суммагача кечилса изоҳ сўралмайди. Ундан кўп сумма учун изоҳ мажбурий.",
@@ -4023,6 +4313,10 @@ export const uzCyrl: TranslationSchema = {
     onsite_order_open_express: { title: '⚡ Тезкор жойида ювиш — #{{n}}', body: 'Тезкор буюртма — имкон қадар тез қабул қилиб олинг.' },
     onsite_assigned: { title: 'Сизга жойида ювиш тайинланди — #{{n}}', body: 'Мижоз манзилида ювиш учун ташриф буюринг.' },
     onsite_assigned_express: { title: '⚡ Сизга тезкор жойида ювиш тайинланди — #{{n}}', body: 'Тезкор — мижоз манзилига тезроқ боринг.' },
+    onsite_rewash_requested: {
+      title: 'Қайта ювиш керак — #{{n}}',
+      body: 'Мижоз шикояти: {{itemCount}} та буюм қайта ювишга очилди. Тўлов олинмайди.',
+    },
     onsite_order_claimed: { title: 'Жойида ювувчи буюртмани олди — #{{n}}' },
     onsite_completed: { title: 'Жойида ювиш якунланди — #{{n}}' },
     onsite_reminder: { title: 'Ташрифгача {{remaining}} қолди — #{{n}}', body: 'Белгиланган вақт: {{when}}' },
@@ -4071,5 +4365,143 @@ export const uzCyrl: TranslationSchema = {
     express_waiting_onsite: { title: 'Тезкор жойида ювиш ҳали олинмади — #{{n}}', body: 'Жойида ювиш вазифасини тезроқ олинг.' },
     debt_prior: { title: 'Мижоз қарзи муддати эртага — {{name}}', body: 'Қарз: {{amount}} сўм · Тел: {{phone}}' },
     debt_today: { title: 'Мижоз қарзи муддати бугун — {{name}}', body: 'Қарз: {{amount}} сўм · Тел: {{phone}}' },
+  },
+  assistant: {
+    title: 'AI ёрдамчи',
+    subtitle: 'Тизим ҳақида савол беринг',
+    open: 'AI ёрдамчини очиш',
+    close: 'Ёпиш',
+    welcome:
+      'Савол ёзинг — саҳифа қандай ишлашини тушунтираман ёки корхонангиздаги ҳозирги рақамларни айтаман.',
+    placeholder: 'Саволингизни ёзинг...',
+    send: 'Юбориш',
+    thinking: 'Жавоб тайёрланмоқда...',
+    linksTitle: 'Очиш',
+    newChat: 'Янги суҳбат',
+    history: 'Суҳбатлар',
+    historyOpen: 'Эски суҳбатларни кўриш',
+    historyHint: 'Охирги 24 соат, шу қурилмада (10 тагача).',
+    historyEmpty:
+      'Ҳали сақланган суҳбат йўқ. Савол ёзинг — кейин шу ерда чиқади.',
+    untitled: 'Суҳбат',
+    deleteChat: 'Ўчириш',
+    justNow: 'Ҳозир',
+    minutesAgo: '{{n}} дақиқа олдин',
+    hoursAgo: '{{n}} соат олдин',
+    yesterday: 'Кеча',
+    errorGeneric: 'Жавоб олишда хатолик юз берди. Кейинроқ қайта уриниб кўринг.',
+    pageHelp: 'Саҳифа ҳақида',
+    pageHelpPrompt:
+      '«{{title}}» саҳифаси ({{path}}) нинг вазифаси нима, қандай ишлайди ва бу ерда қандай ишлар бажарилади?{{descriptionExtra}} Ролимга қараб қисқа тушунтиринг.',
+    pageHelpDescriptionExtra: ' Саҳифа тавсифи: {{description}}.',
+    quick: {
+      whatIsThis: 'Бу саҳифа нима учун?',
+      myRole: 'Менинг ролим нима қила олади?',
+      howto: 'Қандай бошлайман?',
+    },
+    help: {
+      open: 'Нима сўраш мумкин?',
+      eyebrow: 'Ходим ёрдамчиси',
+      title: 'AI ёрдамчи нима қила олади',
+      lead:
+        'Бу чат тизим қўлланмаси эмас, ходим ёрдамчиси: саҳифани тушунтиради ва рухсатингиздаги жонли маълумотни ўқийди. Буюртма ёзмайди, тўлов олмайди, созламани ўзгартирмайди.',
+      askCta: 'Майдонга',
+      examplesTitle: 'Савол танланг',
+      examplesHint:
+        'Савол ёзиш майдонига тушади. Рақам ёки исм бўлса — ўзингиз тўлдирасиз, кейин юборасиз.',
+      limitsTitle: 'Чекловлар',
+      limits: {
+        noActions:
+          'Амал бажармайди — фақат ўқийди ва тушунтиради.',
+        phoneMasked:
+          'Телефон бўйича қидириш мумкин (admin/кассир/оператор). Жавобда тўлиқ рақам чиқмайди, фақат ***4567.',
+        numbersFromErp:
+          'Рақамлар ERP дан келади. AI ўзи сумма ёки сон уйдирмайди.',
+      },
+      capabilities: {
+        explain: {
+          title: 'Тизимни тушунтириш',
+          body: 'Саҳифа нима учун, статус нима дегани, сизнинг ролингиз қайси тугмаларни босиши мумкин.',
+        },
+        live: {
+          title: 'Бугунги ҳолат',
+          body: 'Очиқ буюртмалар, кирим, чиқим, қарз — худди ҳисоботдаги рақамлар, лекин савол тилида.',
+        },
+        lookup: {
+          title: 'Аниқ буюртма ёки мижоз',
+          body: 'Буюртма рақами, мижоз исми ёки телефони. Намуна майдонга тушади — ҳақиқий қийматни ўзингиз ёзасиз.',
+        },
+      },
+      groups: {
+        guide: 'Саҳифа ва рол',
+        floor: 'Цех ва етказиш',
+        money: 'Касса ва қарз',
+        lookup: 'Аниқ қидирув',
+        myWork: 'Менинг навбатим',
+        reports: 'Ҳисобот',
+      },
+      examples: {
+        pageHow: {
+          ask: 'Шу саҳифада нима қилинади ва қайси тугмалар менга тегишли?',
+          hint: 'Жорий экран вазифаси ва ролга мос қадамлар.',
+        },
+        roleHow: {
+          ask: 'Менинг ролимда нима қила оламан, нима эса admin иши?',
+          hint: 'Рухсат чегарасини чалкаштирмаслик учун.',
+        },
+        todayFloor: {
+          ask: 'Бугун нечта буюртма очилди, ҳозир цехда ва етказишда нима турибди?',
+          hint: 'Кунлик оқим + очиқ навбат бир саволда.',
+        },
+        lateDelivery: {
+          ask: 'Етказиш вақти ўтган буюртмалар борми, нечтаси 7 кундан ошган?',
+          hint: 'Кечикишни тезкор кўриш — доскага қарамасдан.',
+        },
+        pendingExpense: {
+          ask: 'Тасдиқ кутаётган чиқимлар қанча ва ким киритган?',
+          hint: 'Admin/кассир тасдиқлаш олдидан жамланма.',
+        },
+        todayCash: {
+          ask: 'Бугун кассага қанча кирим тушди, қайси усулда?',
+          hint: 'Нақд / Click / терминал бўйича кунлик кирим.',
+        },
+        topDebt: {
+          ask: 'Энг катта қарздорлар ким, муддати ўтганлари қанча?',
+          hint: 'Ундириш учун биринчи навбатдаги мижозлар.',
+        },
+        orderWhere: {
+          ask: '#___ ҳозир қайси ҳолатда, тўлов қолдиғи борми?',
+          hint: '___ ўрнига ҳақиқий буюртма рақамини ёзинг.',
+        },
+        orderWhyLate: {
+          ask: '#___ нима учун ҳали етказилмаган?',
+          hint: '___ ўрнига ҳақиқий буюртма рақамини ёзинг.',
+        },
+        customerByName: {
+          ask: '___ исмли мижознинг қарзи қанча, ваъда санаси ўтганми?',
+          hint: '___ ўрнига мижоз исмини ёзинг.',
+        },
+        customerByPhone: {
+          ask: '+998 ___ рақамли мижоз ким, қарзи борми?',
+          hint: '___ ўрнига телефонни ёзинг; жавобда фақат ***4567 кўринади.',
+        },
+        myQueue: {
+          ask: 'Ҳозир менинг вазифаларим нечта, бугун нечтасини ёпдим?',
+          hint: 'Ҳайдовчи/ювувчи/қадоқловчи навбати.',
+        },
+        myMonth: {
+          ask: 'Бу ойда нечта иш қилдим ва ҳисобланган ҳақим қанча?',
+          hint: 'Шахсий KPI — бошқа ходимлар кўринмайди.',
+        },
+        monthOverview: {
+          ask: 'Охирги 30 кунда даромад, фойда ва ўртача чек қандай?',
+          hint: 'Admin бизнес шарҳи, ўсиш билан.',
+        },
+        customerQuality: {
+          ask: 'Янги мижозлар ва такрорий буюртма улуши қандай, шикоят кўпми?',
+          hint: 'Аквизиция + сифат қўнғироқлари.',
+        },
+      },
+    },
   },
 };

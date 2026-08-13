@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { OrderLifecycleStatus, UserRole, OrderFulfillmentMode } from '../../common/enums';
+import { elapsedMinutesSince } from '../../common/utils/stage-timing.util';
 import { TenantService } from '../../common/services/tenant.service';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
@@ -364,10 +365,15 @@ export class OperationsService {
       extras: Partial<ItemCard> = {},
     ): ItemCard => {
       const updatedAt = item.updatedAt.toISOString();
-      const durationMinutes = Math.max(
-        0,
-        Math.round((now - item.updatedAt.getTime()) / 60_000),
-      );
+      const stageStart =
+        item.itemStatus === OrderLifecycleStatus.WASHING
+          ? item.washingStartedAt ?? item.updatedAt
+          : item.itemStatus === OrderLifecycleStatus.PACKAGING
+            ? item.packagingStartedAt ?? item.updatedAt
+            : item.itemStatus === OrderLifecycleStatus.WASHED
+              ? item.washedAt ?? item.updatedAt
+              : item.queuedAt ?? item.updatedAt;
+      const durationMinutes = elapsedMinutesSince(stageStart, now) ?? 0;
       const active =
         item.itemStatus === OrderLifecycleStatus.WASHING ||
         item.itemStatus === OrderLifecycleStatus.PACKAGING;

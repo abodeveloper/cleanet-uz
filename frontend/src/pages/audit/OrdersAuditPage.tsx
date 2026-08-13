@@ -1,20 +1,18 @@
 import { useMemo, useState, Fragment } from 'react';
-import { ChevronDown, ClipboardList } from 'lucide-react';
+import { ChevronDown, ClipboardList,
+} from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   PageHeader,
   PaginatedListView,
   ListToolbar,
-  DateRangeFilter,
-  DateRangeChips,
-  TableIndexHead,
+  DateRangeFilter, TableIndexHead,
   TableIndexCell,
   AuditDetailLine,
   AuditDetailStack,
   AuditChangeValue,
-  AuditCsvExportButton,
-} from '@/components/common';
+  AuditCsvExportButton } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import {
   Table,
@@ -105,8 +103,7 @@ function toActivityLog(row: OrderActivityAuditRow): OrderActivityLog {
       ? { fullName: row.performedByName }
       : null,
     performedByRole: row.performedByRole,
-    metadata: row.metadata,
-  };
+    metadata: row.metadata};
 }
 
 function activityTypeLabel(type: string, t: (key: string) => string): string {
@@ -118,8 +115,7 @@ function activityTypeLabel(type: string, t: (key: string) => string): string {
 function OrderDetailCell({
   row,
   t,
-  orderStatus,
-}: {
+  orderStatus}: {
   row: OrderActivityAuditRow;
   t: (key: string, params?: Record<string, string | number>) => string;
   orderStatus: Record<string, string>;
@@ -149,8 +145,7 @@ function OrderDetailCell({
 }
 
 function OrderMetadataPanel({
-  metadata,
-}: {
+  metadata}: {
   metadata: Record<string, unknown> | null;
 }) {
   const { t } = useTranslation();
@@ -201,40 +196,34 @@ export function OrdersAuditPage() {
     setFilters,
     params,
     hasActiveFilters,
-    clearAll,
-  } = useListFilters({
+    clearAll} = useListFilters({
     activityType: '',
     performedById: '',
     period: '',
     dateFrom: '',
-    dateTo: '',
-  });
+    dateTo: ''});
 
   const { data: usersPage } = useQuery({
     queryKey: ['audit', 'orders', 'actors'],
     queryFn: () =>
       api
         .get<{ data: UserItem[] }>('/users', {
-          params: { limit: 100, page: 1 },
-        })
+          params: { limit: 100, page: 1 }})
         .then((r) => r.data),
-    staleTime: 5 * 60 * 1000,
-  });
+    staleTime: 5 * 60 * 1000});
 
   const actorOptions = useMemo(
     () =>
       (usersPage?.data ?? []).map((u) => ({
         value: u.id,
-        label: u.fullName,
-      })),
+        label: u.fullName})),
     [usersPage],
   );
 
   const dateRangeValue = {
     period: filters.period,
     dateFrom: filters.dateFrom,
-    dateTo: filters.dateTo,
-  };
+    dateTo: filters.dateTo};
 
   return (
     <div className="space-y-6">
@@ -266,8 +255,7 @@ export function OrdersAuditPage() {
                 t,
               ),
               [t('auditHub.orders.colActor')]: row.performedByName ?? '',
-              [t('auditHub.orders.colDate')]: formatDateTime(row.createdAt),
-            })}
+              [t('auditHub.orders.colDate')]: formatDateTime(row.createdAt)})}
           />
         }
       />
@@ -289,24 +277,19 @@ export function OrdersAuditPage() {
             label: t('auditHub.orders.colActor'),
             value: filters.performedById,
             options: actorOptions,
-            onChange: (value) => setFilter('performedById', value),
-          },
+            onChange: (value) => setFilter('performedById', value)},
           {
             key: 'activityType',
             label: t('auditHub.orders.colType'),
             value: filters.activityType,
             options: ORDER_ACTIVITY_TYPES.map((type) => ({
               value: type,
-              label: activityTypeLabel(type, t),
-            })),
-            onChange: (value) => setFilter('activityType', value),
-          },
+              label: activityTypeLabel(type, t)})),
+            onChange: (value) => setFilter('activityType', value)},
         ]}
         onClear={clearAll}
         showClear={hasActiveFilters}
       />
-
-      <DateRangeChips value={dateRangeValue} onChange={setFilters} />
 
       <PaginatedListView<OrderActivityAuditRow>
         queryKey={['audit', 'orders', params]}

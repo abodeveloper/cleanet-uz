@@ -180,6 +180,18 @@ export class CustomersService {
     };
   }
 
+  private sameDebtDue(
+    a: Date | string | null | undefined,
+    b: Date | string | null | undefined,
+  ): boolean {
+    const toMs = (v: Date | string | null | undefined): number | null => {
+      if (v == null || v === '') return null;
+      const d = v instanceof Date ? v : new Date(v);
+      return Number.isNaN(d.getTime()) ? null : d.getTime();
+    };
+    return toMs(a) === toMs(b);
+  }
+
   /** Qarz qaytarish va'da sanasini belgilash yoki tozalash. */
   async updateDebtDue(id: string, debtDueAt: string | null | undefined) {
     const companyId = this.tenantService.requireCompanyId();
@@ -187,17 +199,62 @@ export class CustomersService {
       where: { id, companyId },
     });
     if (!customer) throw new NotFoundException('Mijoz topilmadi');
+    const nextDue = debtDueAt ? new Date(debtDueAt) : null;
+    if (this.sameDebtDue(customer.debtDueAt, nextDue)) {
+      return customer;
+    }
     const before = this.customerSnapshot(customer);
-    customer.debtDueAt = debtDueAt ? new Date(debtDueAt) : null;
+    customer.debtDueAt = nextDue;
     const saved = await this.customerRepo.save(customer);
     await this.domainAudit.record({
       entityType: DomainAuditEntityType.CUSTOMER,
       entityId: saved.id,
       action: DomainAuditAction.UPDATE,
       note: 'debt_due',
-      snapshot: { before, after: this.customerSnapshot(saved) },
+      snapshot: {
+        before,
+        after: this.customerSnapshot(saved),
+        source: 'manual',
+      },
     });
     return saved;
+  }
+
+  /** Qaytarish sanasi o‘zgarishlari (kim / qachon / oldin→keyin). */
+  async getDebtDueHistory(id: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const exists = await this.customerRepo.exists({
+      where: { id, companyId },
+    });
+    if (!exists) throw new NotFoundException('Mijoz topilmadi');
+
+    const logs = await this.domainAudit.findByEntityNote(
+      DomainAuditEntityType.CUSTOMER,
+      id,
+      'debt_due',
+      50,
+    );
+
+    return logs.map((log) => {
+      const snap = (log.snapshot ?? {}) as Record<string, unknown>;
+      const before = (snap.before ?? {}) as Record<string, unknown>;
+      const after = (snap.after ?? {}) as Record<string, unknown>;
+      return {
+        id: log.id,
+        createdAt: log.createdAt,
+        source:
+          typeof snap.source === 'string' ? snap.source : null,
+        orderId:
+          typeof snap.orderId === 'string' ? snap.orderId : null,
+        beforeDueAt:
+          before.debtDueAt == null ? null : String(before.debtDueAt),
+        afterDueAt:
+          after.debtDueAt == null ? null : String(after.debtDueAt),
+        actorId: log.actorId,
+        actorName: log.actor?.fullName ?? null,
+        actorRole: log.actorRole,
+      };
+    });
   }
 
   findAll(query: CustomersListQueryDto) {

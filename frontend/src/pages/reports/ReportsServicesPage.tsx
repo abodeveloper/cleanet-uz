@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState } from "react";
 import {
   Layers,
   Wallet,
@@ -8,12 +8,24 @@ import {
   RotateCcw,
   Receipt,
   TrendingUp,
-} from 'lucide-react';
-import { PageHeader, LoadingState, DateRangeActiveBanner } from '@/components/common';
-import { DateRangeFilter, type DateRangeValue } from '@/components/common/DateRangeFilter';
-import { MetricCard, SectionHeading } from '@/pages/dashboard/_components';
-import { ChartCard, HBarChart, DonutChart, ChartEmpty } from '@/components/charts';
-import { Card, CardContent } from '@/components/ui/card';
+} from "lucide-react";
+import {
+  PageHeader,
+  LoadingState
+} from "@/components/common";
+import {
+  DateRangeFilter,
+  type DateRangeValue,
+} from "@/components/common/DateRangeFilter";
+import { MetricCard, SectionHeading } from "@/pages/dashboard/_components";
+import {
+  ChartCard,
+  HBarChart,
+  DonutChart,
+  ChartEmpty,
+  TableEmpty,
+} from "@/components/charts";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -21,22 +33,30 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@/components/ui/table';
-import { useServicesReport } from '@/modules/reports';
-import { formatMoney } from '@/lib/utils';
-import { useTranslation } from '@/i18n';
-import { useLabels } from '@/i18n/useLabels';
-import { CsvExportButton } from '@/components/common/CsvExportButton';
+} from "@/components/ui/table";
+import { useServicesReport } from "@/modules/reports";
+import { formatMoney } from "@/lib/utils";
+import { useTranslation } from "@/i18n";
+import { useLabels } from "@/i18n/useLabels";
+import { CsvExportButton } from "@/components/common/CsvExportButton";
+import {
+  ChannelScopeTabs,
+  channelScopeToFulfillmentMode,
+  type ChannelScope,
+} from "@/components/reports/ChannelScopeTabs";
 
 export function ReportsServicesPage() {
   const { t } = useTranslation();
   const { serviceUnits } = useLabels();
   const [range, setRange] = useState<DateRangeValue>({
-    period: 'last30',
-    dateFrom: '',
-    dateTo: '',
-  });
-  const { data, isLoading } = useServicesReport(range);
+    period: "last30",
+    dateFrom: "",
+    dateTo: ""});
+  const [channelScope, setChannelScope] = useState<ChannelScope>("all");
+  const fulfillmentMode = channelScopeToFulfillmentMode(channelScope);
+  const { data, isLoading } = useServicesReport({
+    ...range,
+    fulfillmentMode});
 
   const serviceStats = useMemo(() => {
     if (!data) return null;
@@ -57,40 +77,42 @@ export function ReportsServicesPage() {
   const revenueBars =
     data?.rows.map((r) => ({
       label: r.name,
-      value: Number(r.revenue),
-    })) ?? [];
+      value: Number(r.revenue)})) ?? [];
 
   const shareSlices =
     data?.rows.map((r, i) => ({
       label: r.name,
       value: Number(r.revenue),
-      colorVar: `var(--c${(i % 8) + 1})`,
-    })) ?? [];
+      colorVar: `var(--c${(i % 8) + 1})`})) ?? [];
 
   return (
     <div>
       <PageHeader
-        title={t('reports.services.title')}
-        description={t('reports.services.description')}
+        title={t("reports.services.title")}
+        description={t("reports.services.description")}
         icon={Layers}
         action={
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-stretch">
-            <DateRangeFilter value={range} onChange={setRange} variant="solid" />
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+            <DateRangeFilter
+              value={range}
+              onChange={setRange}
+              variant="solid"
+            />
             <CsvExportButton
-              filename={`xizmatlar-${String(data?.from ?? '').slice(0, 10) || 'davr'}`}
+              filename={`xizmatlar-${String(data?.from ?? "").slice(0, 10) || "davr"}`}
               title="Xizmatlar hisoboti"
               from={data?.from}
               to={data?.to}
               headers={[
-                'Xizmat',
-                'Buyumlar',
-                'Hajm',
-                'Birlik',
+                "Xizmat",
+                "Buyumlar",
+                "Hajm",
+                "Birlik",
                 "O'rtacha narx",
-                'Buyurtma',
+                "Buyurtma",
                 "To'lov",
-                'Ulush %',
-                'Qayta yuvish %',
+                "Ulush %",
+                "Qayta yuvish %",
               ]}
               rows={
                 data?.rows.map((row) => ({
@@ -101,18 +123,16 @@ export function ReportsServicesPage() {
                   "O'rtacha narx": row.avgPrice,
                   Buyurtma: row.orderAmount,
                   "To'lov": row.revenue,
-                  'Ulush %': row.share,
-                  'Qayta yuvish %': row.rewashRate,
-                })) ?? []
+                  "Ulush %": row.share,
+                  "Qayta yuvish %": row.rewashRate})) ?? []
               }
             />
           </div>
         }
       />
-
-      <DateRangeActiveBanner
-        value={range}
-        onClear={() => setRange({ period: '', dateFrom: '', dateTo: '' })}
+<ChannelScopeTabs
+        value={channelScope}
+        onChange={setChannelScope}
         className="mb-4"
       />
 
@@ -121,69 +141,69 @@ export function ReportsServicesPage() {
       ) : (
         <div className="space-y-6">
           <div className="space-y-3">
-            <SectionHeading>{t('reports.sections.servicesKpi')}</SectionHeading>
+            <SectionHeading>{t("reports.sections.servicesKpi")}</SectionHeading>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               <MetricCard
-                label={t('reports.services.totalRevenue')}
+                label={t("reports.services.totalRevenue")}
                 value={formatMoney(data.totalRevenue)}
                 icon={Wallet}
                 tone="green"
-                hint={t('reports.hints.servicesRevenue')}
+                hint={t("reports.hints.servicesRevenue")}
               />
               <MetricCard
-                label={t('reports.services.totalOrderAmount')}
+                label={t("reports.services.totalOrderAmount")}
                 value={formatMoney(data.totalOrderAmount)}
                 icon={Receipt}
                 tone="teal"
-                hint={t('reports.hints.orderAmount')}
+                hint={t("reports.hints.orderAmount")}
               />
               <MetricCard
-                label={t('reports.services.serviceCount')}
+                label={t("reports.services.serviceCount")}
                 value={data.serviceCount}
                 icon={Boxes}
                 tone="blue"
-                hint={t('reports.hints.serviceCount')}
+                hint={t("reports.hints.serviceCount")}
               />
               <MetricCard
-                label={t('reports.services.totalItems')}
+                label={t("reports.services.totalItems")}
                 value={serviceStats.totalItems}
                 icon={ShoppingBag}
                 tone="blue"
-                hint={t('reports.hints.servicesItems')}
+                hint={t("reports.hints.servicesItems")}
               />
               <MetricCard
-                label={t('reports.services.avgTicket')}
+                label={t("reports.services.avgTicket")}
                 value={formatMoney(serviceStats.avgTicket)}
                 icon={TrendingUp}
                 tone="violet"
-                hint={t('reports.hints.servicesAvgTicket')}
+                hint={t("reports.hints.servicesAvgTicket")}
               />
               <MetricCard
-                label={t('reports.services.topShare')}
+                label={t("reports.services.topShare")}
                 value={
                   serviceStats.top
                     ? `${Number(serviceStats.top.share).toFixed(0)}%`
-                    : t('reports.hints.na')
+                    : t("reports.hints.na")
                 }
                 icon={Percent}
                 tone="amber"
                 sub={serviceStats.top?.name}
-                hint={t('reports.hints.servicesTopShare')}
+                hint={t("reports.hints.servicesTopShare")}
               />
               <MetricCard
-                label={t('reports.workforce.rewash')}
+                label={t("reports.workforce.rewash")}
                 value={
                   serviceStats.avgRewash != null
                     ? `${Number(serviceStats.avgRewash.toFixed(1))}%`
-                    : t('reports.hints.na')
+                    : t("reports.hints.na")
                 }
                 icon={RotateCcw}
                 tone="violet"
-                hint={t('reports.hints.rewashRate')}
+                hint={t("reports.hints.rewashRate")}
               />
               <MetricCard
-                label={t('reports.services.topService')}
-                value={serviceStats.top?.name ?? '—'}
+                label={t("reports.services.topService")}
+                value={serviceStats.top?.name ?? "—"}
                 icon={Layers}
                 tone="green"
                 sub={
@@ -191,15 +211,15 @@ export function ReportsServicesPage() {
                     ? formatMoney(serviceStats.top.revenue)
                     : undefined
                 }
-                hint={t('reports.hints.servicesTop')}
+                hint={t("reports.hints.servicesTop")}
               />
             </div>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
             <ChartCard
-              title={t('reports.services.revenueByService')}
-              hint={t('reports.hints.revenueByService')}
+              title={t("reports.services.revenueByService")}
+              hint={t("reports.hints.revenueByService")}
             >
               {revenueBars.length ? (
                 <HBarChart
@@ -208,78 +228,73 @@ export function ReportsServicesPage() {
                   maxRows={revenueBars.length}
                 />
               ) : (
-                <ChartEmpty label={t('reports.empty')} />
+                <ChartEmpty label={t("reports.empty")} />
               )}
             </ChartCard>
             <ChartCard
-              title={t('reports.services.revenueShare')}
-              hint={t('reports.hints.revenueByService')}
+              title={t("reports.services.revenueShare")}
+              hint={t("reports.hints.revenueByService")}
             >
               {shareSlices.some((s) => s.value > 0) ? (
                 <DonutChart
                   slices={shareSlices}
                   centerValue={formatMoney(data.totalRevenue)}
-                  centerLabel={t('reports.services.paid')}
+                  centerLabel={t("reports.services.paid")}
                   formatValue={(n) => formatMoney(n)}
                 />
               ) : (
-                <ChartEmpty label={t('reports.empty')} />
+                <ChartEmpty label={t("reports.empty")} />
               )}
             </ChartCard>
           </div>
 
           <div className="space-y-3">
-            <SectionHeading>{t('reports.services.breakdown')}</SectionHeading>
+            <SectionHeading>{t("reports.services.breakdown")}</SectionHeading>
             <Card>
               <CardContent className="p-0">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t('reports.services.service')}</TableHead>
-                      <TableHead className="text-right">
-                        {t('reports.services.items')}
-                      </TableHead>
-                      <TableHead className="text-right">
-                        {t('reports.services.volume')}
-                      </TableHead>
-                      <TableHead className="text-right">
-                        {t('reports.services.avgPrice')}
-                      </TableHead>
-                      <TableHead className="text-right">
-                        {t('reports.services.orderAmount')}
-                      </TableHead>
-                      <TableHead className="text-right">
-                        {t('reports.services.paid')}
-                      </TableHead>
-                      <TableHead className="text-right">
-                        {t('reports.services.share')}
-                      </TableHead>
-                      <TableHead className="text-right">
-                        {t('reports.workforce.rewash')}
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {data.rows.length === 0 ? (
+                {data.rows.length === 0 ? (
+                  <TableEmpty label={t("reports.empty")} icon={Layers} />
+                ) : (
+                  <Table>
+                    <TableHeader>
                       <TableRow>
-                        <TableCell
-                          colSpan={8}
-                          className="py-10 text-center text-sm text-muted-foreground"
-                        >
-                          {t('reports.empty')}
-                        </TableCell>
+                        <TableHead>{t("reports.services.service")}</TableHead>
+                        <TableHead className="text-right">
+                          {t("reports.services.items")}
+                        </TableHead>
+                        <TableHead className="text-right">
+                          {t("reports.services.volume")}
+                        </TableHead>
+                        <TableHead className="text-right">
+                          {t("reports.services.avgPrice")}
+                        </TableHead>
+                        <TableHead className="text-right">
+                          {t("reports.services.orderAmount")}
+                        </TableHead>
+                        <TableHead className="text-right">
+                          {t("reports.services.paid")}
+                        </TableHead>
+                        <TableHead className="text-right">
+                          {t("reports.services.share")}
+                        </TableHead>
+                        <TableHead className="text-right">
+                          {t("reports.workforce.rewash")}
+                        </TableHead>
                       </TableRow>
-                    ) : (
-                      data.rows.map((r) => (
+                    </TableHeader>
+                    <TableBody>
+                      {data.rows.map((r) => (
                         <TableRow key={r.serviceId}>
-                          <TableCell className="font-medium">{r.name}</TableCell>
+                          <TableCell className="font-medium">
+                            {r.name}
+                          </TableCell>
                           <TableCell className="text-right tabular-nums">
                             {r.itemCount}
                           </TableCell>
                           <TableCell className="text-right tabular-nums">
-                            {Number(r.volume).toLocaleString()}{' '}
+                            {Number(r.volume).toLocaleString()}{" "}
                             <span className="text-xs text-muted-foreground">
-                              {serviceUnits[r.unitType] ?? ''}
+                              {serviceUnits[r.unitType] ?? ""}
                             </span>
                           </TableCell>
                           <TableCell className="text-right tabular-nums">
@@ -298,10 +313,10 @@ export function ReportsServicesPage() {
                             {r.rewashRate}%
                           </TableCell>
                         </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
               </CardContent>
             </Card>
           </div>

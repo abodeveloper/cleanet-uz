@@ -14,6 +14,7 @@ export { DateRangeFilter, type DateRangeValue } from './DateRangeFilter';
 export { DateRangeChips } from './DateRangeChips';
 export { DateRangeActiveBanner } from './DateRangeActiveBanner';
 export { TimeCountdownBadge, useCountdown } from './TimeCountdownBadge';
+export { ElapsedTimeBadge, ElapsedTimeText } from './ElapsedTimeBadge';
 export { FilterCountChips } from './FilterCountChips';
 export { ConfirmDialog } from './ConfirmDialog';
 export { IconActionButton } from './IconActionButton';

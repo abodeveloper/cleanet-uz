@@ -16,6 +16,8 @@ import {
 } from '@/modules/orders';
 import { Button } from '@/components/ui/button';
 import { Badge, StatusBadge } from '@/components/ui/badge';
+import { ElapsedTimeText } from '@/components/common';
+import { resolveItemProcessMinutes } from '@/lib/stage-duration';
 import { Input } from '@/components/ui/input';
 import {
   Dialog,
@@ -220,7 +222,9 @@ export function ItemsSummary({
         {t('tasks.fields.items')} ({items.length})
       </p>
       <ul className="space-y-2">
-        {items.map((item) => (
+        {items.map((item) => {
+          const process = resolveItemProcessMinutes(item);
+          return (
           <li
             key={item.id}
             className="flex flex-wrap items-center justify-between gap-2 text-sm"
@@ -232,11 +236,20 @@ export function ItemsSummary({
               {' · '}
               <span className="text-muted-foreground">{formatItemMeasure(item, t)}</span>
             </span>
-            {showStatus && (
-              <StatusBadge status={item.itemStatus} labels={orderStatus} />
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {showStatus && process.minutes != null && process.kind ? (
+                <ElapsedTimeText
+                  completedMinutes={process.minutes}
+                  context={process.kind}
+                />
+              ) : null}
+              {showStatus && (
+                <StatusBadge status={item.itemStatus} labels={orderStatus} />
+              )}
+            </div>
           </li>
-        ))}
+        );
+        })}
       </ul>
     </div>
   );

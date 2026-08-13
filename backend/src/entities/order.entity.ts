@@ -177,6 +177,30 @@ export class Order extends BaseTenantEntity {
   @Column({ name: 'completed_at', type: 'timestamptz', nullable: true })
   completedAt: Date | null;
 
+  /** Olib kelish: haydovchi yo'lga chiqqan vaqt. */
+  @Column({ name: 'pickup_en_route_at', type: 'timestamptz', nullable: true })
+  pickupEnRouteAt: Date | null;
+
+  /** Yetkazish: haydovchi yo'lga chiqqan vaqt. */
+  @Column({ name: 'delivery_en_route_at', type: 'timestamptz', nullable: true })
+  deliveryEnRouteAt: Date | null;
+
+  /** Olib kelish haydovchisi tayinlangan vaqt. */
+  @Column({
+    name: 'pickup_driver_assigned_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  pickupDriverAssignedAt: Date | null;
+
+  /** Yetkazish haydovchisi tayinlangan vaqt. */
+  @Column({
+    name: 'delivery_driver_assigned_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  deliveryDriverAssignedAt: Date | null;
+
   @Column({ name: 'delivery_notes', type: 'text', nullable: true })
   deliveryNotes: string | null;
 

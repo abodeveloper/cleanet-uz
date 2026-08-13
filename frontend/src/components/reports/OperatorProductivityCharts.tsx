@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   ChartCard,
   TrendChart,
   DonutChart,
   ChartEmpty,
+  TableEmpty,
   SERIES,
 } from '@/components/charts';
 import {
@@ -52,13 +53,6 @@ export function OperatorProductivityCharts({
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const canDrill = !!workerId && !!range;
 
-  const callTypeLabel = useMemo(() => {
-    const map = new Map(
-      customerCallLogTypeOptions.map((o) => [o.value, o.label]),
-    );
-    return (type: string) => map.get(type) ?? type;
-  }, [customerCallLogTypeOptions]);
-
   const activeDays = dailyTrend.filter(
     (d) =>
       d.count > 0 ||
@@ -92,9 +86,12 @@ export function OperatorProductivityCharts({
   const avgRevenue =
     activeDays.length > 0 ? totalRevenue / activeDays.length : 0;
 
-  const callSlices = scorecard.callOutcomes.map((r, i) => ({
-    label: callTypeLabel(r.type),
-    value: r.count,
+  const callCountByType = new Map(
+    scorecard.callOutcomes.map((r) => [r.type, r.count]),
+  );
+  const callSlices = customerCallLogTypeOptions.map((opt, i) => ({
+    label: opt.label,
+    value: callCountByType.get(opt.value) ?? 0,
     colorVar: SERIES[i % SERIES.length],
   }));
   const callTotal = scorecard.callsTotal;
@@ -168,7 +165,7 @@ export function OperatorProductivityCharts({
             total: callTotal,
           })}
         >
-          {callSlices.length ? (
+          {callTotal > 0 ? (
             <DonutChart
               slices={callSlices}
               centerValue={String(callTotal)}
@@ -188,15 +185,13 @@ export function OperatorProductivityCharts({
         <Card>
           <CardContent className="p-0">
             {activeDays.length === 0 ? (
-              <p className="px-6 py-8 text-center text-sm text-muted-foreground">
-                {t('reports.empty')}
-              </p>
+              <TableEmpty label={t('reports.empty')} />
             ) : (
               <div className="max-h-80 overflow-y-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>{t('payroll.accounts.date')}</TableHead>
+                      <TableHead>{t('reports.workforce.dateWorkDay')}</TableHead>
                       <TableHead className="text-right">
                         {t('reports.orders.created')}
                       </TableHead>

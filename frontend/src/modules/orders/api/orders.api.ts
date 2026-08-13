@@ -18,6 +18,7 @@ import type {
   ItemDetail,
   TasksSummary,
   IntakeOrder,
+  IntakeCounts,
   WarehouseOrder,
   WarehouseCounts,
   OperatorReadyCounts,
@@ -135,6 +136,42 @@ export const ordersApi = {
   ) =>
     api.post(`/orders/${orderId}/on-site/start-work`, data).then((r) => r.data),
 
+  startOnSiteRewashWork: (
+    orderId: string,
+    data?: { itemIds?: string[] },
+  ) =>
+    api
+      .post(`/orders/${orderId}/on-site/start-rewash-work`, {
+        itemIds: data?.itemIds?.length ? data.itemIds : undefined,
+      })
+      .then((r) => r.data),
+
+  requestOnSiteRewash: (
+    orderId: string,
+    data: {
+      scope: 'all' | 'items';
+      itemIds?: string[];
+      onSiteWasherId: string;
+      category: string;
+      extraCategories?: string[];
+      note?: string;
+      photos?: string[];
+    },
+  ) =>
+    api
+      .post(`/orders/${orderId}/on-site/request-rewash`, {
+        scope: data.scope,
+        itemIds: data.scope === 'items' ? data.itemIds : undefined,
+        onSiteWasherId: data.onSiteWasherId,
+        category: data.category,
+        extraCategories: data.extraCategories?.length
+          ? data.extraCategories
+          : undefined,
+        note: data.note?.trim() || undefined,
+        photos: data.photos?.length ? data.photos : undefined,
+      })
+      .then((r) => r.data),
+
   joinOnSite: (orderId: string) =>
     api.post(`/orders/${orderId}/on-site/join`).then((r) => r.data),
 
@@ -188,9 +225,14 @@ export const ordersApi = {
     itemId: string,
     washerIds: string[],
     shares?: { workerId: string; percent: number }[],
+    leadWasherId?: string,
   ) =>
     api
-      .put(`/orders/items/${itemId}/washers`, { washerIds, shares })
+      .put(`/orders/items/${itemId}/washers`, {
+        washerIds,
+        shares,
+        leadWasherId,
+      })
       .then((r) => r.data),
 
   completeWash: (itemId: string) =>
@@ -326,7 +368,7 @@ export const ordersApi = {
       .then((r) => r.data),
 
   getIntakeCount: () =>
-    api.get<{ count: number }>('/orders/intake/counts').then((r) => r.data),
+    api.get<IntakeCounts>('/orders/intake/counts').then((r) => r.data),
 
   confirmIntake: (
     orderId: string,

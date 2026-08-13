@@ -268,6 +268,10 @@ export function describeOrderActivity(
           ? 'orderDetail.activity.onSiteCompleted'
           : 'orderDetail.activity.deliveryCompleted',
       );
+    case 'on_site_rewash_requested':
+      return t('orderDetail.activity.onSiteRewashRequested', {
+        count: Number(meta.itemCount ?? 0),
+      });
     case 'order_item_corrected':
       return t('orderDetail.activity.itemCorrected', {
         shortId: log.shortId ?? '—',
@@ -275,6 +279,11 @@ export function describeOrderActivity(
     case 'order_updated':
       return t('orderDetail.activity.orderUpdated');
     case 'order_items_added':
+      if (meta.isRewash) {
+        return t('orderDetail.activity.onSiteRewashStarted', {
+          count: Number(meta.itemCount ?? 0),
+        });
+      }
       return t(
         isOnSite
           ? 'orderDetail.activity.onSiteItemsAdded'

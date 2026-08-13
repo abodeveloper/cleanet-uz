@@ -156,6 +156,28 @@ export class NotificationRouterService {
         break;
       }
 
+      case OrderActivityType.ON_SITE_REWASH_REQUESTED: {
+        if (order.onSiteWasherId) {
+          const pending = event.metadata?.itemSelectionPending === true;
+          const count = Number(event.metadata?.itemCount ?? 0);
+          this.add(result, order.onSiteWasherId, {
+            category: NotificationCategory.TASK,
+            type: event.activityType,
+            title: `Qayta yuvish kerak — #${n}`,
+            body: pending
+              ? 'Mijoz shikoyati: qayta tashrif. Joyida qaysi buyum ekanini belgilang. To‘lov olinmaydi.'
+              : count > 0
+                ? `Mijoz shikoyati: ${count} ta buyum qayta yuvishga ochildi. To‘lov olinmaydi.`
+                : 'Mijoz shikoyati: buyurtma qayta yuvishga ochildi. To‘lov olinmaydi.',
+            data: this.d(order, 'onsite_rewash_requested', {
+              itemCount: count,
+              itemSelectionPending: pending,
+            }),
+          });
+        }
+        break;
+      }
+
       // Ochiq buyurtmani xodim oldi -> operator/admin xabardor bo'ladi.
       case OrderActivityType.ORDER_CLAIMED: {
         const staff = await this.recipients.operatorsAndAdmins(companyId);

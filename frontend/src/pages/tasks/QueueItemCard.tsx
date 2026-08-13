@@ -26,7 +26,8 @@ import {
   useRewashItem,
   useOrderFormData,
 } from '@/modules/orders';
-import { MultiImageUpload } from '@/components/common';
+import { MultiImageUpload, ElapsedTimeBadge } from '@/components/common';
+import { resolveItemProcessMinutes, formatDurationMinutes } from '@/lib/stage-duration';
 import { DefectView } from '@/components/orders/DefectView';
 import {
   RewashCategoryFields,
@@ -242,6 +243,32 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="font-mono text-base">{item.shortId}</CardTitle>
           <div className="flex flex-wrap gap-2">
+            {!isHistoryItem && (item.stageStartedAt || item.stageElapsedMinutes != null) ? (
+              <ElapsedTimeBadge
+                startedAt={item.stageStartedAt}
+                elapsedMinutes={item.stageElapsedMinutes}
+              />
+            ) : null}
+            {(isHistoryItem || isWorkLogEntry) &&
+            (item.completedDurationMinutes != null ||
+              resolveItemProcessMinutes(item).minutes != null) ? (
+              <ElapsedTimeBadge
+                completedMinutes={
+                  item.completedDurationMinutes ??
+                  resolveItemProcessMinutes(item).minutes!
+                }
+                mode="completed"
+                context={
+                  (item.stageDurationKind as
+                    | 'wash'
+                    | 'pack'
+                    | 'pickup'
+                    | 'delivery'
+                    | undefined) ??
+                  (item.workLogRole === 'packager' ? 'pack' : 'wash')
+                }
+              />
+            ) : null}
             {item.orderPriority === 'express' && <PriorityBadge priority="express" />}
             {isWorkLogEntry && item.workLogStatus ? (
               <WorkLogBadge status={item.workLogStatus} />
@@ -359,7 +386,33 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
               value={formatDateTime(item.completedAt)}
             />
           )}
-          {!isWorkLogEntry && isHistoryItem && item.updatedAt && (
+          {(isWorkLogEntry || isHistoryItem) && (() => {
+            const mins =
+              item.completedDurationMinutes ??
+              resolveItemProcessMinutes(item).minutes;
+            if (mins == null) return null;
+            const ctx =
+              item.stageDurationKind ??
+              (item.workLogRole === 'packager' ? 'pack' : 'wash');
+            const labelKey =
+              ctx === 'pack'
+                ? 'tasks.timing.packDurationLabel'
+                : 'tasks.timing.washDurationLabel';
+            const valueKey =
+              ctx === 'pack'
+                ? 'tasks.timing.packCompleted'
+                : 'tasks.timing.washCompleted';
+            return (
+              <InfoRow
+                icon={Clock}
+                label={t(labelKey)}
+                value={t(valueKey, {
+                  time: formatDurationMinutes(mins, t),
+                })}
+              />
+            );
+          })()}
+          {!isWorkLogEntry && isHistoryItem && item.updatedAt && item.completedDurationMinutes == null && (
             <InfoRow
               icon={Clock}
               label={t('customers.detail.updatedAt')}

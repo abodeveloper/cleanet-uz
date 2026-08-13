@@ -349,10 +349,19 @@ export function useCompleteDelivery() {
       orderId: string;
       payment: CompletePaymentFormData;
     }) => ordersApi.completeDelivery(orderId, payment),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       invalidateWorkflowQueries(queryClient);
-      // Barcha usullar (naqd/click/terminal) endi kassa tasdig'ini kutadi.
-      appToast.success('toast.orders.deliveryCompletedPending');
+      const paid = (vars.payment.lines ?? []).reduce(
+        (s, l) => s + (Number(l.amount) || 0),
+        0,
+      );
+      if (paid > 0.01) {
+        // Naqd/click/terminal — kassa tasdig'ini kutadi
+        appToast.success('toast.orders.deliveryCompletedPending');
+      } else {
+        // To'lovsiz / qarzga — kassa kutmaydi
+        appToast.success('toast.orders.deliveryCompleted');
+      }
     },
     onError: appToast.fromError,
   });
@@ -404,6 +413,45 @@ export function useStartOnSiteWork() {
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
       appToast.success('toast.orders.washStarted');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useStartOnSiteRewashWork() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      itemIds,
+    }: {
+      orderId: string;
+      itemIds?: string[];
+    }) => ordersApi.startOnSiteRewashWork(orderId, { itemIds }),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.washStarted');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useRequestOnSiteRewash(orderId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: {
+      scope: 'all' | 'items';
+      itemIds?: string[];
+      onSiteWasherId: string;
+      category: string;
+      extraCategories?: string[];
+      note?: string;
+      photos?: string[];
+    }) => ordersApi.requestOnSiteRewash(orderId, data),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ['orders', orderId] });
+      appToast.success('toast.orders.onSiteRewashRequested');
     },
     onError: appToast.fromError,
   });
@@ -579,11 +627,13 @@ export function useSetWashers() {
       itemId,
       washerIds,
       shares,
+      leadWasherId,
     }: {
       itemId: string;
       washerIds: string[];
       shares?: { workerId: string; percent: number }[];
-    }) => ordersApi.setWashers(itemId, washerIds, shares),
+      leadWasherId?: string;
+    }) => ordersApi.setWashers(itemId, washerIds, shares, leadWasherId),
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
       appToast.success('toast.orders.washersUpdated');

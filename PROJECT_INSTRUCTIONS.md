@@ -70,8 +70,8 @@ Ushbu loyiha gilam va parda yuvish korxonalarini to'liq avtomatlashtirish uchun 
 Sex / haydovchi / qadoqlash zanjiriga **aralashmaydi** (driver tasks, work queue, ops board, operator-ready faqat `workshop`).
 
 1. Operator `/orders/new` da **Joyida** tanlaydi (`PENDING`). Ixtiyoriy: `on_site_washer_id`, `on_site_scheduled_at` (vaqt), `on_site_note` (izoh). Sex maydonlari (haydovchi/yetkazish) yashirinadi.
-2. Joyida yuvuvchi `/tasks` da: ochiq navbat → `claim` → yo‘lda (`confirm-en-route` → `IN_TRANSIT`) → ishni boshlash (xizmat/o‘lcham + ixtiyoriy yordamchilar/ulush → `WASHING`) → tugatish (`COMPLETED`, ixtiyoriy to‘lov).
-3. Bir nechta yuvuvchi (sexdagi kabi): lead + `join` so‘rovi → tasdiq → foiz ulushi (`order_item_washers`, work log `on_site_washer`).
+2. Joyida yuvuvchi `/tasks` da: ochiq navbat → `claim` → yo‘lda (`confirm-en-route` → `IN_TRANSIT`) → ishni boshlash (xizmat/o‘lcham; **har qator** uchun ixtiyoriy `leadWasherId` + yordamchilar → `WASHING`) → tugatish (`COMPLETED`, ixtiyoriy to‘lov).
+3. Bir nechta yuvuvchi **buyum darajasida** (`order_item_washers`): qator lead + `join-wash` / `PUT .../items/:id/washers`; buyurtma lead barcha buyumlarni ham boshqara oladi. Ulush foizi buyum bo‘yicha (work log `on_site_washer`).
 4. Operator buyurtmada yuvuvchini tayinlaydi/o‘zgartiradi: `PATCH /orders/:id/on-site-washer`.
 5. Naqd: haydovchi kabi `PENDING` handover → `/my-cash`. Ish haqi: `on_site_washer_rate` + work logs.
 

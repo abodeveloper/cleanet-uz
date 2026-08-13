@@ -19,4 +19,21 @@ export class UpdatePlatformSettingsDto {
   @IsString()
   @MaxLength(255)
   telegramWebhookSecret?: string;
+
+  @ApiPropertyOptional({
+    description: 'Gemini API key; bo‘sh string = o‘chirish',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  geminiApiKey?: string;
+
+  @ApiPropertyOptional({
+    example: 'gemini-2.5-flash',
+    description: 'Gemini model nomi (bo‘sh = default)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  geminiModel?: string;
 }

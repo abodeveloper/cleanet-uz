@@ -11,8 +11,7 @@ import {
   PageHeader,
   PaginatedListView,
   ListToolbar,
-  DateRangeFilter,
-  DateRangeChips,
+  DateRangeFilter
 } from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
 import { useUrlTabs, useDriverTaskTabs } from '@/hooks/useUrlTabs';
@@ -46,8 +45,7 @@ const ON_SITE_TABS = ['pool', 'assigned', 'en_route', 'working', 'done'] as cons
 function TasksPageHeader({
   title,
   description,
-  glossaryVariant,
-}: {
+  glossaryVariant}: {
   title: string;
   description: string;
   glossaryVariant: StatusGlossaryVariant;
@@ -167,8 +165,7 @@ function DriverTasksView() {
 function TaskStagePanel({
   stage,
   empty,
-  withDateFilter,
-}: {
+  withDateFilter}: {
   stage: string;
   empty: string;
   withDateFilter: boolean;
@@ -183,8 +180,7 @@ function TaskStagePanel({
   const dateRangeValue = {
     period: filters.filters.period,
     dateFrom: filters.filters.dateFrom,
-    dateTo: filters.filters.dateTo,
-  };
+    dateTo: filters.filters.dateTo};
 
   return (
     <div className="space-y-4">
@@ -200,9 +196,6 @@ function TaskStagePanel({
         onClear={filters.clearAll}
         showClear={filters.hasActiveFilters}
       />
-      {withDateFilter && (
-        <DateRangeChips value={dateRangeValue} onChange={filters.setFilters} />
-      )}
       <PaginatedListView<QueueItem>
         bare
         queryKey={queryKeys.orders.workQueue({ ...filters.params, stage })}
@@ -278,8 +271,7 @@ function OnSiteTasksView() {
     value,
     label: t(`tasks.onSite.stages.${value}`),
     empty: t(`tasks.onSite.empty.${value}`),
-    count: tasksSummary?.onSiteStages?.[value],
-  }));
+    count: tasksSummary?.onSiteStages?.[value]}));
 
   return (
     <div className="space-y-6">
@@ -322,22 +314,19 @@ function PackagerTasksView() {
       icon: Package,
       label: t('tasks.queue.tabPackagingQueue'),
       empty: t('tasks.queue.emptyPackagingQueue'),
-      count: tasksSummary?.queueItems,
-    },
+      count: tasksSummary?.queueItems},
     {
       value: 'packaging' as const,
       icon: Loader2,
       label: t('tasks.queue.tabPackaging'),
       empty: t('tasks.queue.emptyPackaging'),
-      count: tasksSummary?.packagingItems,
-    },
+      count: tasksSummary?.packagingItems},
     {
       value: 'done' as const,
       icon: CheckCircle2,
       label: t('tasks.queue.tabDone'),
       empty: t('tasks.queue.emptyDone'),
-      count: tasksSummary?.doneItems,
-    },
+      count: tasksSummary?.doneItems},
   ];
 
   return (

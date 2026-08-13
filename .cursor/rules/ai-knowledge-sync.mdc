@@ -1,0 +1,36 @@
+---
+description: AI yordamchi bilim bazasini kod bilan sinxron tutish shartnomasi (enum/marshrut/rol o'zgarsa)
+globs: backend/src/common/enums/index.ts,frontend/src/App.tsx,backend/src/modules/ai-assistant/**
+alwaysApply: false
+---
+
+# AI yordamchi bilim bazasi ↔ kod sinxronligi
+
+Loyihada `modules/ai-assistant` — xodimga tizimni tushuntiruvchi ichki AI yordamchi bor.
+Uning bilim bazasi kod bilan sinxron bo'lishi SHART. Ikki qatlam:
+
+## 1) Faktlar — koddan AVTOMATIK (qo'l tegmaydi)
+`backend/src/modules/ai-assistant/knowledge/system-facts.ts` `common/enums` dan
+(`Object.values`) status/rol/to'lov/chiqim/birlik/rewash/cancel kodlarini chiqaradi va
+har AI so'roviga qo'shadi. Enum'ga qiymat qo'shsang — ro'yxat o'zi yangilanadi.
+👉 Bu blokni QO'LDA yozma, hardcode qilma. Yangi kategoriya enum bo'lsa, uni
+`SYSTEM_FACT_GROUPS` ga `Object.values(...)` bilan qo'sh.
+
+## 2) Tushuntirishlar — QO'LDA (`knowledge/index.ts`)
+`KNOWLEDGE_SECTIONS` — o'zbekcha prose (nima, qanday, nima uchun). Kodda bu matn yo'q,
+shuning uchun avtomatik generatsiya qilinmaydi.
+
+## Majburiy qoida
+Quyidagilardan birini o'zgartirsang — `knowledge/index.ts` dagi tegishli bo'limni ham yangila:
+- `OrderLifecycleStatus`, `UserRole`, `OrderFulfillmentMode`, `ExpenseStatus`,
+  `ExpensePaidBy`, `PaymentMethod` (yangi kodni tushuntir)
+- `frontend/src/App.tsx` yangi marshrut (menus-pages bo'limiga qo'sh)
+
+## Guard (drift'ni ushlaydi)
+`knowledge/knowledge-sync.spec.ts` yuqoridagilar tushuntirilmasa TESTNI QIZIL qiladi.
+`npm run build` (prebuild) va `npm test` da ishlaydi. Tekshirish: `npm run test:knowledge`.
+Test qizil bo'lsa — u aynan qaysi kod/marshrut yetishmayotganini ko'rsatadi; o'shani hujjatla.
+
+## Boshqa eslatmalar
+- Retrieval: semantik (Gemini embedding) + leksik gibrid; interfeys matnlari o'zbekcha.
+- Model default `gemini-2.0-flash`; flash > flash-lite (sifat uchun).

@@ -81,6 +81,13 @@ export interface DriverTaskItem {
   rackNumber?: string | null;
   defectPhotos?: string[] | null;
   defectNote?: string | null;
+  washedAt?: string | null;
+  packagedAt?: string | null;
+  queuedAt?: string | null;
+  washingStartedAt?: string | null;
+  packagingStartedAt?: string | null;
+  processDurationMinutes?: number | null;
+  processDurationKind?: 'wash' | 'pack' | 'queue' | null;
 }
 
 export interface DriverTask {
@@ -126,6 +133,7 @@ export interface DriverTask {
   /** Olingan avanslarning umumiy summasi. */
   advanceTotal?: string;
   pickedUpAt?: string | null;
+  deliveredAt?: string | null;
   completedAt?: string | null;
   collectedPayment?: {
     amount: string;
@@ -141,6 +149,10 @@ export interface DriverTask {
     locationLng?: string | null;
   } | null;
   items: DriverTaskItem[];
+  stageStartedAt?: string | null;
+  stageElapsedMinutes?: number | null;
+  completedDurationMinutes?: number | null;
+  stageDurationKind?: 'pickup' | 'delivery' | 'wash' | 'pack' | 'queue' | null;
 }
 
 export interface OnSiteTaskItem extends DriverTaskItem {
@@ -150,6 +162,15 @@ export interface OnSiteTaskItem extends DriverTaskItem {
     unitType: string;
     pricePerUnit: string;
   } | null;
+  isRewash?: boolean;
+  rewashCategory?: string | null;
+  rewashReason?: string | null;
+  washers?: WasherShare[];
+  pendingWashers?: WasherShare[];
+  leadWasherId?: string | null;
+  isMyWash?: boolean;
+  isMyPending?: boolean;
+  isLead?: boolean;
 }
 
 export interface OnSiteTask extends Omit<DriverTask, 'phase' | 'items'> {
@@ -164,6 +185,8 @@ export interface OnSiteTask extends Omit<DriverTask, 'phase' | 'items'> {
   isMyPending?: boolean;
   isLead?: boolean;
   isAssignedToMe?: boolean;
+  /** Operator buyum tanlamagan — yuvuvchi joyida belgilashi kerak */
+  rewashVisitPendingSelection?: boolean;
   items: OnSiteTaskItem[];
   payments?: OrderPayment[];
 }
@@ -223,6 +246,10 @@ export interface QueueItem {
   workLogRole?: 'washer' | 'packager';
   workLogShare?: string;
   completedAt?: string;
+  stageStartedAt?: string | null;
+  stageElapsedMinutes?: number | null;
+  completedDurationMinutes?: number | null;
+  stageDurationKind?: 'pickup' | 'delivery' | 'wash' | 'pack' | 'queue' | null;
 }
 
 export interface WasherShare {
@@ -333,6 +360,13 @@ export interface OperatorReadyOrder {
     locationLat?: string | null;
     locationLng?: string | null;
   } | null;
+}
+
+export interface IntakeCounts {
+  count: number;
+  pickup: number;
+  rework: number;
+  returned: number;
 }
 
 export interface IntakeOrder {
@@ -561,6 +595,11 @@ export interface PickupLinePayload {
   width?: number;
   length?: number;
   unitPrice?: number;
+  /** Joyida: shu qator buyumlari asosiy yuvuvchisi */
+  leadWasherId?: string;
+  /** Joyida: shu qator yordamchilari */
+  additionalWasherIds?: string[];
+  shares?: { workerId: string; percent: number }[];
 }
 
 export interface AssignDeliveryPayload {
