@@ -6,8 +6,8 @@ import {
   ChartEmpty,
   TableEmpty,
   MultiLineChart,
-  SERIES,
 } from '@/components/charts';
+import { SERIES } from '@/components/charts/palette';
 import {
   Table,
   TableBody,

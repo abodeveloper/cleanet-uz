@@ -25,6 +25,10 @@ export const uzLatn = {
     },
   },
   common: {
+    yes: 'Ha',
+    no: "Yo'q",
+    notSet: "Kiritilmagan",
+    error: { generic: "Ma'lumotni yuklab bo'lmadi" },
     brand: {
       name: 'SmartWash ERP',
       shortName: 'SmartWash',
@@ -35,6 +39,7 @@ export const uzLatn = {
     actions: {
       save: 'Saqlash',
       saving: 'Saqlanmoqda...',
+      copy: 'Nusxalash',
       updating: 'Yangilanmoqda...',
       creating: 'Yaratilmoqda...',
       cancel: 'Bekor qilish',
@@ -55,6 +60,7 @@ export const uzLatn = {
       showPassword: "Parolni ko'rsatish",
       hidePassword: 'Parolni yashirish',
       confirm: 'Tasdiqlash',
+      select: 'Tanlang',
     },
     fields: {
       phone: 'Telefon',
@@ -119,7 +125,9 @@ export const uzLatn = {
       placeholder: 'Qidirish...',
       noResults: 'Natija topilmadi',
     },
+    sort: { title: 'Saralash', asc: 'O\'sish', desc: 'Kamayish', hint: 'Bir xil ustunni qayta bosing — tartib teskarisiga o\'giriladi.' },
     filters: {
+      title: 'Filtrlar',
       all: '{{label}}: barchasi',
       clear: 'Filtrlarni tozalash',
     },
@@ -165,7 +173,10 @@ export const uzLatn = {
     navigation: 'Navigatsiya',
   },
   toast: {
-    error: { generic: 'Xatolik yuz berdi' },
+    error: {
+      generic: 'Xatolik yuz berdi',
+      network: "Server bilan bog'lanib bo'lmadi. Internetni tekshiring.",
+    },
     payroll: {
       settingsSaved: 'Ish haqi tariflari saqlandi',
       planSaved: 'Ish haqi rejasi saqlandi',
@@ -209,6 +220,7 @@ export const uzLatn = {
       returnedForRewash: 'Buyum(lar) qayta yuvishga qaytarildi',
       cancelled: 'Buyurtma bekor qilindi',
       intakeConfirmed: 'Qabul qilindi',
+      intakeLocationUpdated: 'Sexdagi joy yangilandi',
       storageConfirmed: 'Buyurtma omborga joylashtirildi',
       storageUpdated: 'Ombor ma\'lumotlari yangilandi',
       itemStatusUpdated: 'Buyum holati yangilandi',
@@ -221,7 +233,9 @@ export const uzLatn = {
       customerCollected: 'Mijoz buyurtmani olib ketdi',
       logisticsModeUpdated: 'Olib kelish / yetkazish usuli yangilandi',
       claimed: 'Buyurtma sizga biriktirildi',
+      claimReleased: 'Egallash bekor qilindi',
       enRoute: 'Yo\'lda ekanligingiz qayd etildi',
+      enRouteUndone: '«Yo\'lda» bekor qilindi',
       pickupRecorded: 'Buyumlar qabul qilindi va yuvish navbatiga qo\'shildi',
       pickupSaved: 'Buyumlar saqlandi',
       evidenceSaved: 'Nuqson isboti saqlandi',
@@ -231,6 +245,12 @@ export const uzLatn = {
       deliveryCompletedPaid: 'Yetkazildi va to\'lov qabul qilindi',
       deliveryCompletedPending: 'To\'lov qabul qilindi. Kassada tasdiqlanishini kuting',
       washStarted: 'Yuvish boshlandi',
+      washStartUndone: 'Yuvish bekor qilindi',
+      washCompleteUndone: '«Yuvildi» bekor qilindi',
+      washJoinCancelled: 'Qo\'shilish bekor qilindi',
+      packagingStartUndone: 'Qadoqlash bekor qilindi',
+      packagingCompleteUndone: '«Qadoqlandi» bekor qilindi',
+      packagingJoinCancelled: 'Qo\'shilish bekor qilindi',
       onSiteRewashRequested: 'Buyurtma qayta yuvishga ochildi',
       washJoined: 'Siz yuvishga qo\'shildingiz',
       washRequested: 'Qo\'shilish so\'rovi yuborildi',
@@ -268,7 +288,22 @@ export const uzLatn = {
       approved: 'Chiqim tasdiqlandi',
       rejected: 'Chiqim rad etildi',
     },
+    subscription: {
+      invoiceUpdated: "To'lov yozuvi tuzatildi",
+      invoiceCancelled: "To'lov bekor qilindi",
+      renewed: 'Obuna uzaytirildi',
+      updated: "Obuna sozlamalari yangilandi",
+      suspended: "Obuna to'xtatildi",
+      resumed: 'Obuna tiklandi',
+      cancelled: 'Obuna bekor qilindi',
+    },
     companies: {
+      adminCreated: 'Rahbar tayinlandi',
+      adminPasswordReset: 'Yangi parol yaratildi',
+      updated: "Korxona ma'lumotlari yangilandi",
+      archived: 'Korxona arxivlandi',
+      restored: 'Korxona arxivdan qaytarildi',
+      deleted: "Korxona o'chirildi",
       created: 'Korxona yaratildi',
       statusUpdated: 'Korxona holati yangilandi',
     },
@@ -285,13 +320,15 @@ export const uzLatn = {
     },
   },
   nav: {
+    platformAudit: 'Platforma jurnali',
+    platformAuditShort: 'Jurnal',
     menu: 'Menyu',
     dashboard: 'Bosh sahifa',
     orders: 'Buyurtmalar',
-    intake: 'Qabul qilish',
+    intake: 'Sexga qabul',
     readyOrders: 'Tayyor buyurtmalar',
     warehouse: 'Ombor',
-    tasks: 'Vazifalar',
+    tasks: 'Mening vazifalarim',
     myWork: 'Bajarilgan ishlarim',
     myPay: 'Ish haqim',
     myAccount: 'Hisobim',
@@ -335,9 +372,9 @@ export const uzLatn = {
     reportsWorkforce: 'Xodimlar',
     reportsCustomers: 'Mijozlar va sifat',
     reportsFinance: 'Foyda va zarar',
-    operations: 'Operatsiya',
+    operations: 'Ish jarayoni',
     operationsLogistics: 'Logistika',
-    operationsWorkshop: 'Ishxona',
+    operationsWorkshop: 'Sex',
   },
   operations: {
     empty: "Ma'lumot yo'q",
@@ -401,7 +438,7 @@ export const uzLatn = {
       reassignSubmit: 'Saqlash',
       assignDriverLabel: 'Haydovchi',
       refreshedAt: 'Yangilandi: {{time}}',
-      autoRefreshHint: 'Har 30 soniyada yangilanadi',
+      autoRefreshHint: 'Real vaqtda yangilanadi',
       noDrivers: 'Faol haydovchi yo‘q',
       noActiveOrders: 'Hozir faol buyurtma yo‘q',
       queueEmpty: 'Navbat bo‘sh',
@@ -411,9 +448,33 @@ export const uzLatn = {
       phasePickup: 'Olib kelish',
       phaseDelivery: 'Yetkazish',
       callCustomer: 'Qo‘ng‘iroq',
+      idleReady: 'Buyurtma olishga tayyor',
+      idleAllBusy: 'Hamma haydovchi band',
+      orphanClear: 'Haydovchisi yo‘q buyurtma yo‘q',
+      orphanBusy: 'Haydovchi tayinlash kerak',
+      hints: {
+        busiestLabel:
+          'Hozir eng ko‘p faol buyurtmasi bor haydovchi. Olib kelish va yetkazish birga sanaladi.',
+        idleDriversLabel:
+          'Hozir birorta ham buyurtma biriktirilmagan haydovchilar — yangi olib kelish yoki yetkazishga tayyor.',
+        orphanLabel:
+          'Haydovchi biriktirilgan, lekin u faol ro‘yxatda yo‘q (o‘chirilgan yoki roli o‘zgargan), yoki yo‘lda lekin haydovchi belgilanmagan.',
+        driversBusy:
+          'Kamida bitta olib kelish yoki yetkazish biriktirilgan haydovchilar. Pastda band va bo‘sh soni.',
+        pickupPool:
+          'Haydovchiga hali biriktirilmagan yoki haydovchisi topilmagan olib kelishlar.',
+        pickupEnRoute:
+          'Haydovchi mijozga ketayotgan olib kelishlar. Pastda tayinlangan, hali yo‘lga chiqmaganlar.',
+        deliveryEnRoute:
+          'Haydovchi mijozga ketayotgan yetkazishlar. Pastda tayinlangan, hali yo‘lga chiqmaganlar.',
+        deliveryPool:
+          'Haydovchiga hali biriktirilmagan yoki haydovchisi topilmagan yetkazishlar.',
+        overdue:
+          'Muddat o‘tib ketgan olib kelish va yetkazishlar. Pastda qaysi oqim kechikkani.',
+      },
     },
     workshop: {
-      title: 'Ishxona',
+      title: 'Sex',
       description:
         'Yuvish va qadoqlash: kim ishlayapti, navbatda nima turibdi.',
       washQueued: 'Yuvish navbati',
@@ -439,14 +500,21 @@ export const uzLatn = {
       queueEmpty: 'Navbat bo‘sh',
       activeItems: '{{count}} ta buyum',
       rewash: 'Qayta yuvish',
+      location: 'Joy: {{value}}',
+      rack: 'Javon: {{value}}',
       lead: 'Asosiy',
       rewashCount: 'Qayta yuvish',
       stuckCount: 'Uzoq turganlar',
+      stuckHint: '{{count}} ta buyum navbatda haddan ortiq turib qoldi',
       stuckBadge: 'Uzoq',
       busiestWasher: 'Eng band yuvuvchi',
       busiestPackager: 'Eng band qadoqlovchi',
       activeOrdersShort: '{{count}} ta',
       loadHintIdle: 'Hamma bo‘sh',
+      rewashClear: 'Qayta yuvish yo‘q',
+      rewashBusy: 'Jamoada qayta yuvilmoqda',
+      stuckClear: 'Uzoq turgan yo‘q',
+      stuckBusy: 'Navbatda haddan oshgan',
       durationMinutes: '{{count}} daq',
       durationHours: '{{count}} soat',
       shareLabel: 'Ulush {{share}}',
@@ -457,6 +525,23 @@ export const uzLatn = {
       assignWorkerLabel: 'Xodim',
       assignSubmit: 'Boshlash',
       refreshedAt: 'Yangilandi: {{time}}',
+      hints: {
+        rewashCount:
+          'Joriy ishda qayta yuvishga qaytgan buyumlar — nuqson yoki sifat sababli yana yuviladi.',
+        stuckCount:
+          'Navbatda 3 soatdan yoki ishda 1,5 soatdan oshgan buyumlar. E’tibor berish kerak.',
+        busiestWasher:
+          'Hozir eng katta ish hajmidagi yuvuvchi: avvalo m²/kg/dona × ulush, keyin buyum soni, teng bo‘lsa asosiy (yulduzcha).',
+        busiestPackager:
+          'Hozir eng katta ish hajmidagi qadoqlovchi: avvalo o‘lcham × ulush, keyin buyum soni, teng bo‘lsa asosiy (yulduzcha).',
+        washQueued:
+          'Yuvish hali boshlanmagan buyumlar — jamoaga biriktirish kutilmoqda.',
+        washing:
+          'Hozir yuvilayotgan buyumlar. Pastda ishlayotgan va bo‘sh yuvuvchilar soni.',
+        packQueued: 'Yuvilgan, qadoqlashni kutayotgan buyumlar.',
+        packaging:
+          'Hozir qadoqlanayotgan buyumlar. Pastda ishlayotgan va bo‘sh qadoqlovchilar soni.',
+      },
     },
   },
   reports: {
@@ -1318,13 +1403,11 @@ export const uzLatn = {
     driverPickup: 'Olib kelish',
     driverDelivery: 'Yetkazish',
     operator: 'Operator',
-    operatorHint:
-      'O‘zi yaratgan buyurtmalardan foiz va/yoki har buyurtma mukofoti — faqat yetkazilganda hisoblanadi.',
+    operatorHint: 'Operator o‘zi yaratgan buyurtmalardan foiz va/yoki har buyurtma uchun belgilangan haq oladi. Ikkalasi ham faqat buyurtma mijozga yetkazilgandan keyin hisoblanadi.',
     operatorCommission: 'Foizli haq',
-    operatorPerOrder: 'Har buyurtma',
-    operatorMinOrder: 'Minimal summa',
-    operatorMinOrderHint:
-      'Shu summadan kam bo‘lsa haq 0. 0 = cheklov yo‘q.',
+    operatorPerOrder: 'Har buyurtmaga',
+    operatorMinOrder: 'Eng kam buyurtma summasi',
+    operatorMinOrderHint: 'Chegara buyurtmaning umumiy summasiga qo‘llanadi. Buyurtma shundan arzon bo‘lsa, operatorga o‘sha buyurtma uchun na foiz, na har buyurtma haqi yoziladi. 0 — chegara yo‘q.',
     rewashPenalty: 'Qayta yuvish jarimasi',
     rewashPenaltyHint:
       'Faqat yuvuvchi va qadoqlovchiga. Summa rollar o‘rtasida foiz bo‘yicha bo‘linadi.',
@@ -1372,9 +1455,8 @@ export const uzLatn = {
     unitRatesOnService:
       'Yuvuvchi va qadoqlovchi tariflari har xizmatda alohida belgilanadi — «Xizmatlar» bo‘limida. Bu yerda faqat foiz modeli uchun ulush kiritiladi.',
     percent: 'Foiz ulushi',
-    minOrderAmount: 'Minimal buyurtma summasi',
-    minOrderAmountHint:
-      "Operator: shu summadan kam buyurtmalar uchun haq 0.",
+    minOrderAmount: 'Eng kam buyurtma summasi',
+    minOrderAmountHint: 'Faqat operator uchun: buyurtmaning umumiy summasi shundan kam bo‘lsa, o‘sha buyurtmadan haq yozilmaydi. 0 — chegara yo‘q.',
     pendingBonus: 'Kutilayotgan mukofot',
     pendingBonusHint: 'Keyingi ish haqi yopishiga qo‘shiladi, so‘ng nolga tushadi.',
     bonusHint:
@@ -1716,7 +1798,7 @@ export const uzLatn = {
     incomplete: 'To‘liq tozalanmagan',
     color: 'Rang muammosi',
     damage: 'Shikast / yirtiq',
-    measure: 'O‘lcham xato',
+    measure: 'Noto‘g‘ri o‘lcham',
     packaging: 'Qadoq / topshirish',
     other: 'Boshqa',
   },
@@ -1909,21 +1991,29 @@ export const uzLatn = {
     leftover: {
       title: 'Qoldiq: {{amount}}',
       choose: 'Qoldiqni qanday yopamiz?',
+      splitHint:
+        'Qisman kechish mumkin — qolgani avtomatik qarzga yoziladi.',
+      willWaive: 'Kechiladi',
+      willDebt: 'Qarzga',
+      waiveAmountLabel: 'Kechish summasi',
+      waiveCapHint: 'Maksimal kechish: {{max}}',
+      waiveAll: 'Hammasini kechish',
+      allToDebt: 'Hammasini qarzga',
       asDebt: 'Qarzga qoldirish',
       asDebtHint: 'Mijoz keyinroq to‘laydi',
       asWaiver: 'Kechish',
       asWaiverHint: '{{amount}} kechiladi (to‘lov hisoblanmaydi)',
       waiverTooLarge:
-        'Buyurtma kechish limeti {{max}} (qolgan ruxsat {{room}}) — bu qoldiq uchun faqat qarz mumkin',
+        'Buyurtma kechish limiti {{max}} (qolgan ruxsat {{room}}) — bu qoldiq uchun faqat qarz mumkin',
       waiverDisabled: 'Kechish o‘chirilgan — faqat qarz mumkin',
     },
     collect: {
       modeCollect: 'Pul olindi',
       modeCollectHint: 'Naqd, Click yoki terminal orqali qabul qilindi',
       modeNone: 'Pul olinmadi',
-      modeNoneHint: '{{amount}} — qarz yoki kechish',
+      modeNoneHint: 'Mijoz hozir to‘lamaydi — {{amount}} qarz yoki kechish',
       noneBanner:
-        'Hozir pul olinmadi. {{amount}} qarzga yoziladi yoki kechiladi — kassaga topshirish yo‘q.',
+        'Hozir pul olinmadi — kassaga topshirish yo‘q. Pastda {{amount}} ni qarzga qoldiring, keching yoki ikkalasini birga bo‘ling.',
     },
   },
   services: {
@@ -1953,6 +2043,9 @@ export const uzLatn = {
       'noyabr',
       'dekabr',
     ],
+    today: 'Bugun',
+    yesterday: 'Kecha',
+    tomorrow: 'Ertaga',
   },
   login: {
     hero: {
@@ -2008,6 +2101,7 @@ export const uzLatn = {
       forgotResend: 'Kodni qayta yuborish',
       forgotResendIn: '{{time}} dan keyin qayta yuborish',
       forgotOrLogin: 'Parolingizni esladingizmi?',
+      forgotChangePhone: 'Raqamni o‘zgartirish',
       submitting: 'Kirish...',
       submit: 'Tizimga kirish',
       companyTitle: 'Korxonani tanlang',
@@ -2018,6 +2112,17 @@ export const uzLatn = {
   orderPriority: {
     normal: 'Oddiy',
     express: 'Tezkor',
+  },
+  orderHighlight: {
+    cancelled: 'Bekor qilingan buyurtma',
+    express: 'Tezkor buyurtma',
+  },
+  orderDeadline: {
+    overdue: 'Kechikkan',
+    today: 'Bugun',
+    promisedAt: 'Va’da muddati',
+    promisedAtHint: 'Mijoz qachongacha kutayotgani — Bugun/Kechikkan shundan chiqadi',
+    promisedAtPlaceholder: 'Masalan: bugun kechqurun yoki ertaga',
   },
   customerSegment: {
     narx: 'Narx',
@@ -2039,15 +2144,75 @@ export const uzLatn = {
     superAdmin: {
       title: 'Platforma boshqaruvchisi paneli',
       description: 'Barcha SaaS mijozlarini boshqaring',
+      heroSubtitle: 'Portfolio, obuna holati va platforma sog‘lig‘ini bir nuqtadan kuzating',
+      section: {
+        attention: 'Nazorat navbati',
+        portfolio: 'Portfolio ko‘rsatkichlari',
+        health: 'Platforma holati',
+      },
+      attention: {
+        noAdmin: 'Rahbari yo‘q korxona',
+        grace: 'Imtiyozli muhlatda',
+        expiringSoon: 'Obuna yakunlanmoqda',
+        expired: 'Obuna muddati tugagan',
+        suspended: 'Vaqtincha to‘xtatilgan',
+        cancelled: 'Obuna bekor qilingan',
+        archived: 'Arxivdagi korxonalar',
+        purgeReady: 'O‘chirishga tayyor',
+        none: 'Nazoratda muammo yo‘q',
+      },
       stats: {
-        totalCompanies: 'Jami korxonalar',
+        mrrAtRisk: 'Xavf ostidagi daromad',
+        newThisPeriod: 'Yangi mijozlar',
+        totalCompanies: 'Barcha korxonalar',
         activeSubscriptions: 'Faol obunalar',
         trialCount: '{{count}} ta sinov rejimida',
-        trial: 'Sinov rejimida',
+        trial: 'Sinov davridagilar',
+        unlimited: 'Cheksiz obuna',
         platform: 'Platforma',
+        mrr: 'Oylik takroriy daromad',
+        paidThisPeriod: 'Davr ichidagi tushum',
+        invoiceCount: '{{count}} ta muvaffaqiyatli to‘lov',
+      },
+      hints: {
+        mrrAtRisk:
+          'Muddati tugayotgan va imtiyozli muhlatdagi korxonalarning oylik to‘lovi — to‘lov kelmasa shu summa yo‘qoladi',
+        mrr: 'Faol va sinovdagi korxonalarning kelishilgan oylik to‘lovi yig‘indisi',
+        paidThisPeriod: 'Tanlangan davrda platformaga tushgan obuna to‘lovlari',
+      },
+      period: {
+        days: '{{count}} kun',
+      },
+      charts: {
+        companiesCreated: 'Yangi qo‘shilgan korxonalar',
+        payments: 'Obuna tushumlari',
+        distribution: 'Obuna holatlari',
+        empty: 'Bu davrda ma’lumot yo‘q',
+      },
+      worklist: {
+        title: 'Bugungi ish navbati',
+        reason: 'Sabab',
+        empty: 'Hozircha ish navbati bo‘sh',
+        reasons: {
+          no_admin: 'Rahbari yo‘q',
+          purge_ready: 'O‘chirishga tayyor',
+          expired: 'Obuna muddati tugagan',
+          grace: 'Imtiyozli muddatda',
+          suspended: 'Vaqtincha to‘xtatilgan',
+          expiring: 'Obuna yakunlanmoqda',
+        },
       },
       recentCompanies: {
-        title: "So'nggi korxonalar",
+        title: 'Yaqinda qo‘shilganlar',
+      },
+      health: {
+        telegram: 'Telegram bot',
+        ai: 'Sun’iy intellekt',
+        warnDays: 'Ogohlantirish muddati',
+        graceDays: 'Imtiyozli muddat',
+        ok: 'Ulangan',
+        missing: 'Hali ulanmagan',
+        daysValue: '{{count}} kun',
       },
     },
     welcome: {
@@ -2068,12 +2233,6 @@ export const uzLatn = {
       title: 'Yangi buyurtma ochish',
       description: 'Mijoz buyurtmasini qabul qiling va haydovchiga tayinlang',
       button: 'Buyurtma yaratish',
-    },
-    fieldWorkflow: {
-      label: 'Ishlab chiqarish',
-      title: 'Buyumni qayta ishlash',
-      description: 'Qisqa ID kiriting va buyum holatini yangilang (masalan: 1055-1)',
-      button: 'Qisqa ID kiritish',
     },
     fieldTasks: {
       driverLabel: 'Mening vazifalarim',
@@ -2122,21 +2281,116 @@ export const uzLatn = {
     },
     section: {
       finance: 'Moliya',
-      operations: 'Ishlab chiqarish',
+      operations: 'Ish jarayoni',
       attention: "E'tibor talab qiladi",
       revenueByMethod: "To'lov usullari bo'yicha kirim",
       deliveryUrgency: 'Yetkazish shoshilinchligi',
     },
     myStats: {
       title: 'Mening statistikam (shu oy)',
-      doneThisMonth: 'Bajarilgan ish',
-      volume: 'Hajm (m²/dona)',
+      doneThisMonth: 'Ish ulushi',
+      volume: 'Hajm',
       quality: 'Sifat',
+      rewashRateSub: 'Qayta yuvish: {{rate}}',
       rewashHint: 'Qayta yuvishga qaytgan',
       estEarnings: 'Taxminiy haq',
       estHint: "Davr yopilguncha o'zgarishi mumkin",
       pickups: 'Olib kelgan',
       deliveries: 'Yetkazgan',
+    },
+    myStatsHints: {
+      doneThisMonth:
+        'Bu buyumlar soni emas. Shu oy yakunlangan ishlardagi sizning ulushingiz yig‘indisi. Jamoa bilan ishlagan bo‘lsangiz, faqat o‘z ulushingiz qo‘shiladi: to‘liq ish = 1, yarim = 0.5.',
+      volume:
+        'Shu oy yuvilgan yoki qadoqlangan buyumlarning hajmi — m², dona va kg alohida ko‘rsatiladi, bir-biriga qo‘shilmaydi.',
+      quality:
+        'Yuqori foiz — yaxshi. Ishingiz necha foizi qayta yuvishsiz o‘tgan. Pastda qayta yuvish foizi ko‘rsatiladi.',
+      estEarnings:
+        'Joriy davr bo‘yicha taxminiy ish haqi. Davr yopilganda yakuniy summa aniqlanadi.',
+      pickups: 'Shu oyda bajarilgan olib kelish safarlari soni.',
+      deliveries: 'Shu oyda bajarilgan yetkazish safarlari soni.',
+      baseAmount: 'Oylik bazaviy ish haqi (stavka).',
+      variableAmount:
+        'Bajarilgan ish, safar yoki buyurtma foizi bo‘yicha o‘zgaruvchi haq.',
+    },
+    metricHints: {
+      queue:
+        'Sexda yuvish navbatida turgan buyumlar. «Ish navbati» sahifasida ko‘rasiz.',
+      inProgress:
+        'Hozir yuvilayotgan buyumlar — siz yoki jamoangiz ustida.',
+      washedToday:
+        'Bugun siz yakunlagan yuvish ishlar soni (ish jurnaliga yozilgan).',
+      totalDone:
+        'Barcha vaqt davomida siz hisobga olingan yuvish ishlari.',
+      packagingQueue: 'Qadoqlash navbatidagi buyumlar.',
+      packagedToday: 'Bugun siz qadoqlab tugatgan buyumlar.',
+      readyOrders: 'Yetkazish vaqti belgilangan tayyor buyurtmalar.',
+      warehousePending: 'Omborga joylashtirishni kutayotgan buyurtmalar.',
+      pickup:
+        'Olib kelish vazifalari: chapda sizga tayinlangan (yo‘lda ham), o‘ngda jami ochiq (navbat + tayinlangan).',
+      delivery:
+        'Yetkazish vazifalari: chapda sizga tayinlangan (yo‘lda ham), o‘ngda jami ochiq (navbat + tayinlangan).',
+      urgent:
+        'Muddati o‘tgan yetkazish vazifalari — darhol bajarish kerak.',
+      deliveredToday:
+        'Bugun mijozga topshirilgan buyurtmalar soni.',
+      overdue:
+        'Yetkazish vaqti o‘tib ketgan buyurtmalar (navbatdagi va sizga tayinlangan).',
+      today:
+        'Bugun yetkazish kerak bo‘lgan buyurtmalar.',
+      upcoming:
+        'Ertaga va keyingi kunlarda yetkazish rejalashtirilgan buyurtmalar.',
+      packagingInProgress: 'Hozir qadoqlanayotgan buyumlar.',
+      ordersInProgress:
+        'Yakunlanmagan, jarayondagi buyurtmalar (sex va joyida).',
+      readyToSchedule:
+        'Tayyor, lekin yetkazish vaqti hali belgilanmagan buyurtmalar.',
+      warehouse: 'Omborda saqlanayotgan buyurtmalar.',
+      customers: 'Ro‘yxatdagi jami mijozlar soni.',
+      todayOrders: 'Bugun ochilgan buyurtmalar soni.',
+      completedToday: 'Bugun mijozga topshirilgan (yakunlangan) buyurtmalar.',
+      washedItems: 'Bugungi yuvish KPI — yuvilgan buyumlar soni.',
+      todayIncome: 'Bugun tasdiqlangan to‘lovlar yig‘indisi.',
+      netProfit: 'Kirim minus chiqim — joriy davr bo‘yicha sof foyda.',
+      totalDebt: 'Mijozlarning to‘lanmagan qarzlari jami.',
+      overdueDebtors: 'Muddati o‘tgan qarzi bor mijozlar soni.',
+      expenses: 'Tasdiqlangan chiqimlar yig‘indisi.',
+      revenueCash: 'Naqd to‘lovlar bo‘yicha kirim.',
+      revenueClick: 'Click orqali kelgan to‘lovlar.',
+      revenueTerminal: 'Bank terminali orqali to‘lovlar.',
+      waivers: 'Kechirilgan (uzilgan) qarz summasi.',
+      onSitePool: 'Navbatdagi joyida yuvish vazifalari — hali biriktirilmagan.',
+      onSiteAssigned: 'Sizga tayinlangan joyida yuvish vazifalari.',
+      onSiteEnRoute: 'Mijoz manziliga yo‘ldagi vazifalar.',
+      onSiteWorking: 'Mijozda hozir bajarilayotgan vazifalar.',
+      onSiteDone: 'Yakunlangan, lekin hali yopilmagan vazifalar.',
+    },
+    attentionHints: {
+      pendingCashHandover:
+        'Mijozdan olingan naqd pul hali kassaga topshirilmagan. «Mening kassam» sahifasida topshiring.',
+      overdueDelivery:
+        'Yetkazish muddati o‘tgan buyurtmalar soni.',
+      todayDelivery:
+        'Bugun yetkazish kerak bo‘lgan buyurtmalar soni.',
+      pendingIntake:
+        'Sexga qabul qilinmagan buyurtmalar — «Qabul» sahifasida kutmoqda.',
+      pendingStorage:
+        'Omborga joylashtirilishi kerak buyurtmalar.',
+      packagingQueue:
+        'Qadoqlash navbatidagi buyumlar — sizning ish navbatingiz.',
+      pendingHandover:
+        'Haydovchi yoki xodim kassaga topshirishi kutayotgan naqd to‘lovlar.',
+      pendingExpenses:
+        'Korxona rahbari tasdig‘i kutayotgan chiqimlar.',
+      debtors: 'Qarzi qolgan mijozlar soni va summasi.',
+      overdueDebtors:
+        'To‘lov muddati o‘tgan qarzi bor mijozlar.',
+      warehouseDue:
+        'Ombordan olish muddati o‘tgan buyurtmalar.',
+      callbacksDue:
+        'Bugun yoki muddati o‘tgan qayta qo‘ng‘iroqlar.',
+      readyToSchedule:
+        'Tayyor, lekin yetkazish vaqti belgilanmagan buyurtmalar.',
     },
     metric: {
       todayIncome: 'Bugungi kirim',
@@ -2154,6 +2408,7 @@ export const uzLatn = {
       delivery: 'Yetkazish',
       urgent: 'Shoshilinch',
       deliveredToday: 'Bugun yetkazilgan',
+      mineAndTotal: 'Mening / jami',
       overdue: "Muddati o'tgan",
       today: 'Bugun',
       upcoming: 'Keyingi',
@@ -2194,13 +2449,16 @@ export const uzLatn = {
     title: 'Buyurtmalar',
     description: "Barcha buyurtmalar ro'yxati va holati",
     searchPlaceholder: 'Buyurtma № yoki mijoz nomi...',
-    filters: { status: 'Holat', priority: 'Ustuvorlik', fulfillmentMode: 'Bajarish turi' },
+    filters: { status: 'Holat', priority: 'Tezkor / oddiy', fulfillmentMode: 'Bajarish turi' },
     empty: { title: "Buyurtmalar yo'q" },
-    table: { orderNumber: 'Buyurtma raqami', priority: 'Ustuvorlik', fulfillmentMode: 'Bajarish turi', attention: "E'tibor" },
+    table: { orderNumber: 'Buyurtma raqami', priority: 'Tezkor / oddiy', fulfillmentMode: 'Bajarish turi', attention: "E'tibor" },
     pendingCash: 'Naqd kassaga topshirilmadi',
     pendingCashHint: 'Mijozdan olingan naqd pul hali korxona kassasiga topshirilmagan',
     pendingConfirmation: 'To\'lov tasdiqlanmagan',
     pendingConfirmationHint: 'Naqdsiz to\'lov (Click yoki bank terminali) qabul qilindi — kassa tasdig\'i kutilmoqda',
+    payment: {
+      unpriced: 'Hisob yo\'q',
+    },
     attention: {
       title: 'Kassa tasdig\'i',
       hint: 'Haydovchi yig\'gan to\'lovlar hali kassada tasdiqlanmagan',
@@ -2225,12 +2483,12 @@ export const uzLatn = {
   createOrder: {
     title: 'Yangi buyurtma',
     description: "Mijoz va buyumlar ma'lumotlarini kiriting",
-    descriptionV3: 'Mijoz, manzil va prioritetni kiriting. Buyumlar haydovchi mijozda qabul qilganda kiritiladi.',
+    descriptionV3: 'Mijoz, manzil va tezkor / oddiy belgini kiriting. Buyumlar haydovchi mijozda qabul qilganda kiritiladi.',
     sections: {
       basicInfo: "Asosiy ma'lumotlar",
       basicInfoHint: 'Mijozni tanlang, kerak bo\'lsa haydovchi va izoh qoldiring',
-      basicInfoHintV3: 'Mijoz, prioritet va ixtiyoriy haydovchilarni tanlang',
-      basicInfoHintOnSite: 'Mijoz, prioritet va ixtiyoriy joyida yuvuvchini tanlang',
+      basicInfoHintV3: 'Mijoz, tezkor / oddiy va ixtiyoriy haydovchilarni tanlang',
+      basicInfoHintOnSite: 'Mijoz, tezkor / oddiy va ixtiyoriy joyida yuvuvchini tanlang',
       discount: 'Chegirma',
       discountHint: 'Foiz, summa va xizmat narxi chegirmalarini bir vaqtda qo\'llash mumkin',
       items: 'Buyumlar',
@@ -2248,11 +2506,16 @@ export const uzLatn = {
       driverNotePlaceholder: 'Masalan: 3-qavat, eshik oldida, qo\'ng\'iroq qiling...',
       pickupDriver: 'Olib kelish haydovchisi',
       deliveryDriver: 'Yetkazish haydovchisi',
-      sameAsPickupDriver: 'Eltib beruvchi ham shu haydovchi',
+      sameAsPickupDriver: 'Yetkazuvchi ham shu haydovchi',
       driverPool: 'Barcha haydovchilar (biriktirilmasa)',
       pickupScheduledAt: 'Olib kelish vaqti (ixtiyoriy)',
       onSiteScheduledAt: 'Tashrif vaqti (ixtiyoriy)',
-      priority: 'Prioritet',
+      priority: 'Tezkor / oddiy',
+      priorityReason: 'Tezkor sababi',
+      priorityReasonPlaceholder: 'Masalan: mijoz telefon qildi, bugun kerak...',
+      priorityReasonHint: 'Ixtiyoriy — xodimlar nima uchun shoshilishini ko‘radi',
+      promisedAt: 'Va’da muddati',
+      promisedAtHint: 'Qachongacha tayyor/yetkazilishi kerak (Bugun/Kechikkan shundan)',
       fulfillmentMode: 'Bajarish turi',
       onSiteWasher: 'Joyida yuvuvchi',
       onSiteWasherPool: 'Umumiy navbat (biriktirilmagan)',
@@ -2292,7 +2555,7 @@ export const uzLatn = {
       amountLabel: 'Chegirma summasi',
       serviceHint: 'Kelishilgan narxni xizmat bo\'yicha kiriting. Haydovchi qabul qilganda shu narx qo\'llanadi.',
       customPrice: 'Kelishilgan narx',
-      catalogPrice: 'Bazadagi narx: {{price}}',
+      catalogPrice: 'Tizimdagi narx: {{price}}',
       addServicePrice: 'Xizmat narxi qo\'shish',
     },
     empty: {
@@ -2355,6 +2618,7 @@ export const uzLatn = {
     },
     timeUntil: {
       now: 'Hozir',
+      underMinute: '1 daqiqadan kam',
       mins: '{{n}} daqiqa',
       hours: '{{n}} soat',
       hoursMin: '{{h}} soat {{m}} daqiqa',
@@ -2471,10 +2735,33 @@ export const uzLatn = {
     openHint: 'Buyum ma\'lumoti va tarixini ko\'rish',
     washedAt: 'Yuvilgan vaqti',
     packagedAt: 'Qadoqlangan vaqti',
-    attemptsTitle: 'Yuvish / qadoqlash urinishlari',
-    timelineTitle: 'Buyum tarixi',
+    queuedAt: 'Navbatga tushgan',
+    washingStartedAt: 'Yuvish boshlangan',
+    packagingStartedAt: 'Qadoqlash boshlangan',
+    attemptsTitle: 'Ish seanslari',
+    attemptsHint:
+      'Birga yakunlangan yuvish yoki qadoqlash — bitta seans. Qayta yuvishda eski seans «qayta yuvishga qaytdi» deb qoladi.',
+    timelineTitle: 'Amallar tarixi',
+    timelineHint:
+      'Shu buyumga bog‘liq barcha hodisalar: status, qayta yuvish, tuzatish, jamoa — kim va qachon.',
+    teamTitle: 'Ish jamoasi',
+    teamHint: 'Bu buyumni birga yuvgan / qadoqlagan xodimlar (joriy jamoa).',
+    washTeam: 'Yuvish jamoasi',
+    packTeam: 'Qadoqlash jamoasi',
+    teamEmpty: 'Hali biriktirilmagan',
+    sessionWash: 'Yuvish seansi',
+    sessionPack: 'Qadoqlash seansi',
+    alertsTitle: 'Diqqat talab qiladigan holatlar',
+    rewashActiveTitle: 'Hozir qayta yuvishda',
+    rewashRequestedBy: 'Qayta yuvishga yuborgan: {{who}}',
+    rewashCountLabel: 'Qayta yuvishlar',
+    rewashCountValue: '{{count}} marta',
+    rewashHistoryHint:
+      'Har bir qaytarilish: sabab, kim yuvgan edi va kim qayta yuvishga yuborgan.',
+    evidenceTitle: 'Dalil',
   },
   orderDetail: {
+    nextStep: 'Keyingisi: {{step}}',
     title: 'Buyurtma #{{number}}',
     messages: {
       closedSuccess: 'Buyurtma muvaffaqiyatli yopildi',
@@ -2485,6 +2772,39 @@ export const uzLatn = {
       orderInfo: "Buyurtma ma'lumotlari",
       items: 'Buyumlar',
       activity: 'Amallar tarixi',
+    },
+    emptyItems: 'Hali buyum qo\'shilmagan',
+    stageTiming: {
+      title: 'Bosqichlar bo\'yicha vaqt',
+      received: 'Buyurtma olindi',
+      pickupWait: 'Olib kelish kutilmoqda',
+      pickupWaitDone: 'Olib kelishni kutish',
+      pickupEnRoute: 'Olib kelish yo\'lida',
+      pickup: 'Olib kelindi',
+      visitWait: 'Tashrif kutilmoqda',
+      visitWaitDone: 'Tashrifni kutish',
+      visitEnRoute: 'Tashrif yo\'lida',
+      visitArrived: 'Yetib kelindi',
+      workshop: 'Sex · {{count}} ta buyum',
+      washQueue: 'Yuvish navbati',
+      wash: 'Yuvish',
+      packQueue: 'Qadoqlash navbati',
+      pack: 'Qadoqlash',
+      deliveryWait: 'Yetkazish navbati',
+      deliveryEnRoute: 'Yetkazilmoqda',
+      delivery: 'Yetkazildi',
+      completed: 'Yopildi',
+      total: 'Jami',
+      ongoing: '{{time}} (davom etmoqda)',
+      now: 'hozir',
+      avgMax: 'o\'rt. {{avg}} · max {{max}}',
+      avgOnly: 'o\'rt. {{avg}}',
+      ongoingCount: '{{count}} ta jarayonda',
+      itemsLinkHint: 'Har bir buyumning batafsil vaqti:',
+      itemsLink: 'Buyumlar',
+      dwell: '{{time}} turdi',
+      showMore: 'Yana {{count}} ta yozuv',
+      showLess: 'Yig\'ish',
     },
     customer: {
       debt: 'Qarz: {{amount}}',
@@ -2516,12 +2836,26 @@ export const uzLatn = {
       switchToCustomerDelivery: 'Mijoz o‘zi olib ketadi',
       switchToDriverDelivery: 'Haydovchi eltib beradi',
     },
+    rowActions: {
+      assign: 'Tayinlash',
+      change: "O'zgartirish",
+    },
+    task: {
+      dropoffTitle: 'Mijoz buyumlarni olib keldimi?',
+      dropoffHint: 'Tasdiqlasangiz, buyumlar yuvish navbatiga tushadi.',
+      collectTitle: 'Mijoz buyurtmani olib ketdimi?',
+      collectHint: 'Tasdiqlasangiz, buyurtma yakunlanadi.',
+      closeTitle: 'Buyurtmani yopish',
+      closeHint: 'To‘lovni qabul qilib, buyurtmani yakunlang.',
+    },
     fields: {
       subtotal: 'Oraliq summa',
       discount: 'Chegirma',
       unitPrice: 'Birlik narxi',
       lineTotal: 'Buyum summasi',
       rack: 'Javon',
+      physicalLocations: 'Joylar',
+      dryingLocation: 'Quritish joyi',
       evidence: 'Dalil',
       evidenceView: 'Ko\'rish',
       evidencePhotos: '{{count}} ta rasm',
@@ -2534,9 +2868,17 @@ export const uzLatn = {
       pickupMode: 'Olib kelish',
       deliveryMode: 'Yetkazish',
       fulfillmentMode: 'Bajarish turi',
+      intakeLocation: 'Sexdagi joy',
+    },
+    /** Jadval/kartada — bosqich aniq ko‘rinsin (sozlamadagi qisqa nom emas). */
+    physicalLocationLabels: {
+      intake_location: 'Sexdagi qabul joyi',
+      drying_location: 'Quritishdagi joy',
+      packaging_rack: 'Qadoqlash javoni',
+      warehouse_location: 'Ombor joyi',
     },
     cancel: {
-      button: 'Bekor qilish',
+      button: 'Buyurtmani bekor qilish',
       title: 'Buyurtmani bekor qilish',
       hint: 'Buyurtma «{{status}}» holatidan bekor qilinadi (o‘chirilmaydi). Sabab turini tanlang.',
       categoryLabel: 'Sabab turi',
@@ -2548,6 +2890,32 @@ export const uzLatn = {
       fromStatus: 'Bekor qilingan holat',
       confirm: 'Ha, bekor qilish',
       banner: 'Buyurtma bekor qilingan',
+    },
+    changeFields: {
+      notes: 'Izoh',
+      deliveryNotes: 'Yetkazish izohi',
+      driverNote: 'Haydovchiga izoh',
+      onSiteNote: 'Joyida yuvish izohi',
+      pickupScheduledAt: 'Olib kelish vaqti',
+      onSiteScheduledAt: 'Joyida yuvish vaqti',
+      deliveryScheduledAt: 'Yetkazish vaqti',
+      expectedRetrievalAt: 'Olib berish sanasi',
+      priority: 'Tezkor / oddiy',
+      priorityReason: 'Tezkor sababi',
+      promisedAt: 'Va’da muddati',
+      discountType: 'Chegirma turi',
+      discountPercent: 'Chegirma foizi',
+      discountValue: 'Chegirma summasi',
+      servicePriceOverrides: 'Xizmat narxlari',
+      totalAmount: 'Jami summa',
+      intakeLocation: 'Sexdagi joy',
+      warehouseLocation: 'Ombor joyi',
+      storageReason: 'Omborga qo\u2019yish sababi',
+      rackNumber: 'Javon raqami',
+      defectNote: 'Nuqson izohi',
+      defectPhotos: 'Nuqson rasmlari',
+      pickupMode: 'Olib kelish usuli',
+      deliveryMode: 'Yetkazish usuli',
     },
     activity: {
       empty: 'Hozircha amallar qayd etilmagan',
@@ -2606,6 +2974,9 @@ export const uzLatn = {
       deliveryCompleted: 'Buyurtma mijozga yetkazildi',
       itemCorrected: '{{shortId}} buyumi tuzatildi',
       orderUpdated: 'Buyurtma ma\'lumotlari yangilandi',
+      priorityChangedExpress: 'Buyurtma tezkor qilindi{{reason}}',
+      priorityChangedNormal: 'Tezkor belgi olib tashlandi',
+      priorityChangedReason: ' · sabab: {{reason}}',
       orderItemsAdded: '{{count}} ta buyum qo\'shildi',
       orderItemRemoved: '{{shortId}} buyumi o\'chirildi',
       storageRequested: 'Buyurtma omborga qo\'yishga yuborildi',
@@ -2616,6 +2987,7 @@ export const uzLatn = {
       returnedForRewash: 'Buyum(lar) qayta yuvishga qaytarildi',
       intakePending: 'Sexga keldi — qabul qilinishi kutilmoqda',
       intakeConfirmed: 'Sexga qabul qilindi',
+      orderStatusChanged: 'Buyurtma holati: {{from}} → {{to}}',
       orderCancelled:
         'Buyurtma bekor qilindi{{fromStatus}}{{category}}{{reason}}',
       orderCancelledFrom: ' · holat: {{status}}',
@@ -2641,8 +3013,8 @@ export const uzLatn = {
     pricing: {
       title: 'Narx tafsilotlari',
       pendingMeasure: 'O\'lcham kutilmoqda',
-      catalogHint: 'Katalog narxi: {{price}}{{unit}}',
-      catalogPrice: 'Katalog: {{price}}',
+      catalogHint: 'Tizimdagi narx: {{price}}{{unit}}',
+      catalogPrice: 'Tizimdagi narx: {{price}}',
       agreedPrice: 'Kelishilgan narx',
       washedPrice: 'Yuvish narxi',
       perSqm: '/ m²',
@@ -2672,6 +3044,11 @@ export const uzLatn = {
         completed: 'Tasdiqlangan',
         refunded: 'Qaytarilgan',
       },
+    },
+    intakeLocation: {
+      title: 'Sexdagi joyni o\u2019zgartirish',
+      description:
+        'Buyumlar boshqa joyga ko\u2019chirilgan bo\u2019lsa, yangi joyni yozing \u2014 keyin izlab yurilmasin.',
     },
     evidenceDialog: {
       title: 'Nuqson isboti',
@@ -2736,15 +3113,34 @@ export const uzLatn = {
     },
     correction: {
       editOrder: 'Buyurtmani tahrirlash',
-      editItem: 'Buyumni tahrirlash',
+      editItem: "O'lcham va narx",
       deleteItem: 'Buyumni o\'chirish',
-      itemTitle: '{{shortId}} buyumini tuzatish',
-      itemDescription: 'O\'lcham, narx yoki javon raqamidagi xatolarni tuzating. Holat o\'zgarmaydi.',
+      itemTitle: '{{shortId}} — o\'lcham va narx',
+      itemDescription: 'O\'lchov yoki birlik narxini tuzating. Holat o\'zgarmaydi.',
       orderTitle: 'Buyurtmani tahrirlash',
-      orderDescription: 'Izoh, prioritet va chegirma sozlamalarini yangilang.',
+      orderDescription: 'Izoh, tezkor / oddiy belgi va chegirma sozlamalarini yangilang.',
+      scheduleTitle: 'Muddat va tezkor / oddiy',
+      scheduleDescription: 'Va’da qilingan muddat va tezkor belgi.',
+      notesTitle: 'Izohlar',
+      notesDescription: 'Ichki izoh, haydovchi va yetkazish eslatmalari.',
+      discountTitle: 'Chegirma',
+      discountDescription: 'Foiz, summa yoki kelishilgan xizmat narxi.',
+      defectEditTitle: '{{shortId}} — nuqson',
+      defectEditDescription: 'Mijoz oldidagi nuqsonni rasm va izoh bilan qayd eting.',
+      rackTitle: '{{shortId}} — javon',
+      rackDescription: 'Qadoqlash javoni raqamini tuzating.',
+      addDefect: 'Nuqson qo\'shish',
+      editDefect: 'Nuqsonni tahrirlash',
+      editRack: 'Javon raqami',
       reason: 'Tuzatish sababi',
       reasonPlaceholder: 'Masalan: haydovchi o\'lchamni noto\'g\'ri kiritgan',
       calculatedArea: '{{area}} m²',
+      defectTitle: 'Nuqson',
+      defectHint: 'Mijoz oldidagi nuqsonni rasm va izoh bilan qayd eting.',
+      defectPhotos: 'Nuqson rasmlari',
+      defectPhotoHint: 'Bir nechta rasm yuklashingiz mumkin — ixtiyoriy',
+      defectNotePlaceholder: 'Izoh: qanday nuqson bor? (masalan: yirtiq, dog\', rang o\'chgan)',
+      noChanges: 'Kamida bitta maydonni o\'zgartiring',
       submit: 'Saqlash',
       submitting: 'Saqlanmoqda...',
     },
@@ -2753,6 +3149,8 @@ export const uzLatn = {
       changeTitle: 'Olib kelish haydovchisini o\'zgartirish',
       description:
         'Aniq haydovchini tanlang yoki barcha haydovchilar havzasini qoldiring — vazifani istalgan haydovchi qabul qilishi mumkin.',
+      editDescription:
+        'Haydovchi olib keladimi yoki mijoz o‘zi olib keladimi — shu yerda tanlanadi.',
       driverLabel: 'Olib kelish haydovchisi',
       submit: 'Tayinlash',
     },
@@ -2785,6 +3183,10 @@ export const uzLatn = {
       changeTitle: 'Yetkazish haydovchisini o\'zgartirish',
       description:
         'Barcha buyumlar qadoqlangach, yetkazib berish uchun haydovchini tanlang. Buyumlar «yetkazishga tayyor» holatiga o\'tadi.',
+      editDescription:
+        'Haydovchi eltib beradimi yoki mijoz o‘zi olib ketadimi — shu yerda tanlanadi.',
+      driverLaterHint:
+        'Haydovchini buyumlar qadoqlangandan keyin tayinlaysiz.',
       driverLabel: 'Yetkazish haydovchisi',
       scheduleLabel: 'Yetkazish vaqti',
       notesLabel: 'Mijoz bilan kelishilgan izoh',
@@ -3031,6 +3433,7 @@ export const uzLatn = {
       editItem: {
         title: 'Buyum narxini tahrirlash',
         description: '{{name}} — yuvish narxi va o\'lchamni yangilang',
+        action: 'O\'lcham va narxni tahrirlash',
       },
       paymentDialog: {
         title: 'Yakunlash va to‘lovni qabul qilish',
@@ -3176,6 +3579,7 @@ export const uzLatn = {
       scheduledDriverUnassigned: 'Haydovchi: tayinlanmagan',
       scheduledNotes: 'Izoh: {{text}}',
       editDialogTitle: 'Yetkazish ma\'lumotlarini tahrirlash',
+      editSchedule: 'Yetkazish rejasini o\'zgartirish',
       itemsTitle: 'Qadoqlangan buyumlar',
     },
     rewashReturn: {
@@ -3192,7 +3596,7 @@ export const uzLatn = {
       submit: 'Qayta yuvishga yuborish',
     },
     intake: {
-      title: 'Sexga qabul qilish',
+      title: 'Sexga qabul',
       description: 'Haydovchi keltirgan buyumlarni jismonan tekshirib qabul qiling.',
       searchPlaceholder: 'Buyurtma № yoki mijoz...',
       empty: 'Qabul qilinishi kutilayotgan buyurtma yo\'q',
@@ -3209,6 +3613,9 @@ export const uzLatn = {
         returned: 'Mijoz qabul qilmadi yoki uyda yo\'q edi — qabulda taqdirni tasdiqlang.',
       },
       acceptAction: 'Qabul qildim',
+      locationLabel: 'Sexdagi joy',
+      locationPlaceholder: "Masalan: 2-blok, 5-qator",
+      locationHint: 'Buyumlarni qayerga qo\u2019yganingizni yozing \u2014 keyin topish oson bo\u2019ladi',
       broughtBy: 'Keltirdi: {{name}}',
       notAcceptedReason: 'Qabul qilmadi: {{reason}}',
       intentFilter: 'Sabab',
@@ -3284,13 +3691,13 @@ export const uzLatn = {
       scheduleAction: 'Yetkazishni rejalashtirish',
       scheduleTitle: 'Ombordan yetkazishni rejalashtirish',
       scheduleHint: 'Buyurtma ombordan chiqariladi. Yetkazish vaqti va haydovchini belgilang.',
-      updateAction: 'Ma\'lumotni yangilash',
+      updateAction: 'Ombor ma\'lumotini yangilash',
       updateTitle: 'Ombor ma\'lumotini yangilash',
       updateHint: 'Joy, taxminiy sana yoki sababni o\'zgartiring.',
     },
     workLog: {
-      counted: 'Hisoblandi',
-      returned: 'Qayta yuvishga qaytdi · ish ulushi hisoblanmadi',
+      counted: 'Ish hisoblandi',
+      returned: 'Ish hisoblanmadi — qayta yuvishga tushdi',
       completedAt: 'Bajarilgan vaqti',
     },
     queue: {
@@ -3312,6 +3719,9 @@ export const uzLatn = {
       emptyPackaging: 'Qadoqlanayotgan buyum yo\'q',
       descriptionWasher: 'Yuvilishi kerak, yuvilayotgan va tugatilgan buyumlar',
       descriptionPackager: 'Qadoqlash kerak va tayyor buyumlar',
+      sectionMyActive: 'Mening ishim',
+      sectionJoinable: 'Qo‘shilish mumkin',
+      sectionJoinableHint: 'Boshqa xodim boshlagan — siz ham qo‘shilishingiz mumkin.',
       rewashBannerByPackager: 'Bu buyumni qadoqlovchi {{name}} qayta yuvishga qaytardi',
       rewashBannerByDriver: 'Bu buyum mijozdan qaytdi — haydovchi {{name}} qayta yuvishga yubordi',
       rewashBannerByPerson: 'Bu buyumni {{name}} qayta yuvishga qaytardi',
@@ -3332,15 +3742,18 @@ export const uzLatn = {
       rewashHistoryNoReason: 'Sabab ko\'rsatilmagan',
       rewashHistoryEmpty: 'Qayta yuvish tarixi yo\'q',
       rewashHint: 'Avvalgi o\'lchamlar saqlangan — tekshirib yuvishni boshlang',
-      driverMeasureHint: 'Haydovchi o\'lchami — kerak bo\'lsa tuzating',
+      driverMeasureHint: 'Qabulda kiritilgan o\'lcham — noto\'g\'ri bo\'lsa to\'g\'rilang',
       sectionQueued: 'Yuvilishi kerak',
       sectionWashing: 'Yuvilmoqda',
-      washHint: 'O\'lchamni kiriting va yuvishni boshlang',
+      washHint: 'Yuvishni boshlash',
+      washHintDesc: 'O\'lcham va narxni tekshirib, kerak bo\'lsa to\'g\'rilang va yuvishni boshlang',
       washingHint: 'Yuvish tugagach «Yuvildi deb belgilash» tugmasini bosing',
       joinWashHint: 'Bu buyumni boshqa yuvuvchi yuvyapti. Siz ham qo\'shilishingiz mumkin.',
       packageHint: 'Qadoqlashni boshlang (javon raqami yakunlashda kiritiladi)',
       packagingHint: 'Qadoqlab bo\'lgach, javon raqamini kiriting va «Qadoqlandi deb belgilash» tugmasini bosing',
       joinPackagingHint: 'Bu buyumni boshqa qadoqlovchi qadoqlayapti. Siz ham qo\'shilishingiz mumkin.',
+      dryingLocationPlaceholder: 'Masalan: 2-qator, devor yonida',
+      unitPriceAboveAgreed: 'Kelishilgan narxdan ({{price}}) yuqori kiritib bo\'lmaydi',
     },
     fields: {
       items: 'Buyumlar',
@@ -3361,7 +3774,7 @@ export const uzLatn = {
       markEnRouteDelivery: 'Yetkazish uchun yo\'lga chiqish',
       completePickup: 'Olib kelindi',
       savePickupItems: 'Buyumlarni saqlash',
-      editPickupItems: 'O\'zgartirish',
+      editPickupItems: 'Buyumlarni o\'zgartirish',
       startDelivery: 'Yetkazishni boshlash',
       collectPayment: 'To‘lov bilan yakunlash',
       confirmDelivery: 'Yetkazishni tasdiqlash',
@@ -3372,12 +3785,20 @@ export const uzLatn = {
       startWash: 'Yuvishni boshlash',
       joinWash: 'Yuvishga qo\'shilish',
       completeWash: 'Yuvildi deb belgilash',
+      undoWashStart: 'Yuvishni bekor qilish',
+      undoWashComplete: '«Yuvildi»ni bekor qilish',
+      cancelWashJoin: 'Qo\'shilishni bekor qilish',
       package: 'Qadoqlash',
       startPackaging: 'Qadoqlashni boshlash',
       completePackaging: 'Qadoqlandi deb belgilash',
+      undoPackagingStart: 'Qadoqlashni bekor qilish',
+      undoPackagingComplete: '«Qadoqlandi»ni bekor qilish',
+      cancelPackagingJoin: 'Qo\'shilishni bekor qilish',
       joinPackaging: 'Qadoqlashga qo\'shilish',
       rewash: 'Qayta yuvish',
-      updateLocation: 'Lokatsiyani yangilash',
+      updateLocation: 'Mijoz manzilini yangilash',
+      releaseClaim: 'Egallashni bekor qilish',
+      undoEnRoute: '«Yo\'lda»ni bekor qilish',
     },
     confirm: {
       claimTitle: 'Buyurtmani olasizmi?',
@@ -3386,6 +3807,12 @@ export const uzLatn = {
       enRouteDesc: 'Mijoz manziliga yo\'lga chiqqaningizni tasdiqlang.',
       startDeliveryTitle: 'Yetkazishni boshlaysizmi?',
       startDeliveryDesc: 'Bu buyurtmani yetkazishga yo\'lga chiqdingizmi?',
+      completePickupTitle: 'Olib kelinganini tasdiqlaysizmi?',
+      completePickupDesc:
+        'Buyumlar sexga olib kelingan deb belgilanadi. Davom etasizmi?',
+      completeOnSiteTitle: 'Ishni to\'lovsiz yakunlaysizmi?',
+      completeOnSiteDesc:
+        'Joyida yuvish yakunlanadi, to\'lov keyinroq qabul qilinishi mumkin.',
       completeWashTitle: 'Yuvish tugadimi?',
       completeWashDesc: 'Bu buyumni yuvilgan deb belgilaysizmi?',
       rewashTitle: 'Qayta yuvishga yuborasizmi?',
@@ -3402,6 +3829,30 @@ export const uzLatn = {
       completePackagingDesc: 'Bu buyumni qadoqlangan deb belgilaysizmi? Javon raqami saqlanadi.',
       joinPackagingTitle: 'Qo\'shilish so\'rovini yuborasizmi?',
       joinPackagingDesc: 'So\'rovingiz asosiy qadoqlovchiga yuboriladi. U tasdiqlagach, siz qadoqlovchilar qatoriga qo\'shilasiz va ish ulushi teng bo\'linadi.',
+      undoWashStartTitle: 'Yuvishni bekor qilasizmi?',
+      undoWashStartDesc:
+        'Buyum yana navbatga qaytadi. Jamoa va yuvish sessiyasi bekor qilinadi; o\'lcham saqlanadi.',
+      undoWashCompleteTitle: '«Yuvildi»ni bekor qilasizmi?',
+      undoWashCompleteDesc:
+        'Buyum yana «yuvilmoqda» holatiga qaytadi. Ish hisobi o\'chiriladi.',
+      cancelWashJoinTitle: 'Qo\'shilishni bekor qilasizmi?',
+      cancelWashJoinDesc:
+        'Siz bu buyum jamoasidan chiqasiz yoki kutilayotgan so\'rovingiz olib tashlanadi.',
+      undoPackagingStartTitle: 'Qadoqlashni bekor qilasizmi?',
+      undoPackagingStartDesc:
+        'Buyum yana «yuvildi» holatiga qaytadi. Qadoqlash jamoasi bekor qilinadi.',
+      undoPackagingCompleteTitle: '«Qadoqlandi»ni bekor qilasizmi?',
+      undoPackagingCompleteDesc:
+        'Buyum yana «qadoqlanmoqda» holatiga qaytadi. Ish hisobi o\'chiriladi.',
+      cancelPackagingJoinTitle: 'Qo\'shilishni bekor qilasizmi?',
+      cancelPackagingJoinDesc:
+        'Siz bu buyum qadoqlash jamoasidan chiqasiz yoki kutilayotgan so\'rovingiz olib tashlanadi.',
+      releaseClaimTitle: 'Egallashni bekor qilasizmi?',
+      releaseClaimDesc:
+        'Buyurtma yana umumiy navbatga qaytadi — boshqa haydovchi olishi mumkin.',
+      undoEnRouteTitle: '«Yo\'lda»ni bekor qilasizmi?',
+      undoEnRouteDesc:
+        'Buyurtma yana «kutilyapti» holatiga qaytadi. Buyumlar hali yozilmagan bo\'lishi kerak.',
       intakePickupTitle: 'Buyumni qabul qilasizmi?',
       intakePickupDesc:
         '{{order}} · {{customer}} — buyumlarni jismonan tekshirdingizmi? Yuvish navbatiga tushadi.',
@@ -3413,17 +3864,27 @@ export const uzLatn = {
         '{{order}} · {{customer}} ({{intent}}). Tanlangan taqdir: {{disposition}}.',
     },
     timing: {
-      elapsed: '{{time}} dan beri',
+      elapsed: '{{time}}dan beri',
+      elapsedEnRoute: '{{time}}dan beri',
+      elapsedPickupWait: '{{time}}dan beri',
+      elapsedDeliveryWait: '{{time}}dan beri',
+      elapsedWash: '{{time}}dan beri',
+      elapsedPack: '{{time}}dan beri',
+      elapsedQueue: '{{time}}dan beri',
+      untilPickup: 'Olib kelishgacha {{time}}',
+      untilDelivery: 'Yetkazishgacha {{time}}',
+      latePickup: 'Olib kelish {{time}} kechikdi',
+      lateDelivery: 'Yetkazish {{time}} kechikdi',
       completedIn: '{{time}} da bajarildi',
-      pickupCompleted: 'Olib kelish: {{time}}',
-      deliveryCompleted: 'Yetkazish: {{time}}',
-      washCompleted: 'Yuvish: {{time}}',
-      packCompleted: 'Qadoqlash: {{time}}',
-      queueWait: 'Navbatda: {{time}}',
-      pickupDurationLabel: 'Olib kelish davomiyligi',
-      deliveryDurationLabel: 'Yetkazish davomiyligi',
-      washDurationLabel: 'Yuvish davomiyligi',
-      packDurationLabel: 'Qadoqlash davomiyligi',
+      pickupCompleted: 'Olib kelindi · {{time}}',
+      deliveryCompleted: 'Yetkazildi · {{time}}',
+      washCompleted: 'Yuvildi · {{time}}',
+      packCompleted: 'Qadoqlandi · {{time}}',
+      queueWait: 'Navbatda · {{time}}',
+      pickupDurationLabel: 'Olib kelishga sarflangan vaqt',
+      deliveryDurationLabel: 'Yetkazishga sarflangan vaqt',
+      washDurationLabel: 'Yuvishga sarflangan vaqt',
+      packDurationLabel: 'Qadoqlashga sarflangan vaqt',
     },
     washers: {
       lead: 'asosiy',
@@ -3435,7 +3896,7 @@ export const uzLatn = {
       pendingRequests: 'Qo\'shilish so\'rovlari',
       approve: 'Tasdiqlash',
       reject: 'Rad etish',
-      edit: 'Jamoa',
+      edit: 'Jamoani tahrirlash',
       editAll: 'Barcha buyumlar jamoasi',
       editTitle: 'Yuvuvchilarni tahrirlash',
       editDesc: 'Bu buyumni yuvayotgan yordamchi yuvuvchilarni belgilang. Asosiy yuvuvchi doim saqlanadi. Ulushlar yig‘indisi 100% bo‘lishi kerak.',
@@ -3583,6 +4044,7 @@ export const uzLatn = {
     searchPlaceholder: 'Ism, telefon yoki manzil...',
     filters: { debt: 'Qarz', withDebt: 'Faqat qarzli', segment: 'Mijoz turi', source: 'Manba' },
     fields: {
+      debt: 'Qarz',
       phone2: 'Qo\'shimcha telefon',
       phone2Hint: 'Ixtiyoriy',
       addressPlaceholder: 'Masalan: 3-qavat, eshik oldida...',
@@ -3614,8 +4076,10 @@ export const uzLatn = {
       phoneChecking: 'Telefon tekshirilmoqda...',
     },
     location: {
+      pickOnMap: 'Xaritada belgilash',
+      pickHint: 'Xaritada kerakli joyni bosing yoki markerni torting. Manzil bo‘yicha ham qidirsa bo‘ladi.',
       title: 'Joylashuv',
-      hint: 'Xaritada bosing, markerni torting, manzil qidiring yoki joriy joylashuvni oling. Haydovchi navigatsiya uchun.',
+      hint: 'Xaritada bosing, markerni torting, manzil qidiring yoki joriy joylashuvni oling. Haydovchi navigatsiyasi uchun.',
       findByAddress: 'Manzil bo\'yicha topish',
       currentLocation: 'Joriy joylashuv',
       locating: 'Joylashuv aniqlanmoqda...',
@@ -3627,6 +4091,7 @@ export const uzLatn = {
       fullscreenError: 'To\'liq ekran ochilmadi',
       openInMaps: 'Xaritada ochish',
       navigate: 'Navigatsiya',
+      edit: 'Manzilni yangilash',
       coords: '{{lat}}, {{lng}}',
       resolvedAddress: 'Aniqlangan manzil: {{address}}',
       empty: 'Joylashuv belgilanmagan',
@@ -3665,7 +4130,7 @@ export const uzLatn = {
       modeWaiveHint: '{{amount}} kechiladi (limit ichida)',
       modeWaiveHintAdmin: '{{amount}} — admin: limitdan tashqari ham mumkin',
       modeWaiveBlocked:
-        'Kechish limeti {{max}} — bu qarz uchun faqat to‘lov yoki admin',
+        'Kechish limiti {{max}} — bu qarz uchun faqat to‘lov yoki admin',
       waiveBanner: 'To‘lov olinmaydi. {{amount}} kechiladi.',
       waiveType: 'Kechish turi',
     },
@@ -3783,6 +4248,9 @@ export const uzLatn = {
     fields: {
       monthlySalary: 'Belgilangan oylik',
       monthlySalaryHint: "Ixtiyoriy. «Ish haqi»da davrga mutanosib qo'shiladi. 0 = belgilanmagan.",
+      telephonyExtension: 'Ichki raqam (telefoniya)',
+      telephonyExtensionHint:
+        "Ixtiyoriy. IP telefoniyadagi ichki raqam — kiruvchi qo'ng'iroq shu xodimga bog'lanadi.",
     },
     empty: { title: "Xodimlar yo'q" },
     createDialog: { description: "Kirish ma'lumotlarini kiriting" },
@@ -3804,21 +4272,383 @@ export const uzLatn = {
       activateDescription: '{{name}} xodimini qayta faollashtirasizmi?',
     },
   },
+  subscription: {
+    invoice: {
+      edit: 'Tuzatish',
+      cancel: 'Bekor qilish',
+      cancelled: 'Bekor qilingan',
+      editTitle: "To'lov yozuvini tuzatish",
+      periodLocked:
+        "Davr o'zgartirilmaydi — u obuna muddati bilan bog'langan. Davr xato bo'lsa yozuvni bekor qilib, qaytadan kiriting.",
+      cancelTitle: "To'lovni bekor qilish",
+      cancelDescription:
+        "{{amount}} yozuvi bekor qilinadi va obuna muddati {{date}} ga qaytariladi. Yozuv jurnalda ko'rinib turadi, o'chirilmaydi.",
+      cancelConfirm: 'Bekor qilish',
+    },
+    states: {
+      trial: 'Sinov muddati',
+      active: 'Obuna faol',
+      expiring_soon: 'Muddat tugayapti',
+      grace: 'Muddat tugadi — imtiyozli muhlat',
+      expired: "Muddat tugagan — faqat ko'rish",
+      suspended: "To'xtatilgan — faqat ko'rish",
+      cancelled: 'Bekor qilingan',
+      archived: 'Arxivlangan',
+    },
+    locked: { title: "Obuna muddati tugagan" },
+    tab: 'Obuna',
+    unlimited: 'Cheksiz',
+    daysLeft: '{{days}} kun qoldi',
+    expiredAgo: "{{days}} kun o'tdi",
+    banner: {
+      staffNotice:
+        "Korxona obunasi tugagan — tizim faqat ko'rish rejimida. Rahbaringizga murojaat qiling.",
+      contact: 'Aloqa',
+    },
+    blocked: {
+      title: 'Amal bajarilmadi',
+      hint: "Obuna muddati tugagani uchun yozuv amallari vaqtincha to'xtatilgan. Ma'lumotlarni ko'rish ochiq qoladi.",
+      contactTitle: "To'lov uchun aloqa",
+    },
+    fields: {
+      expiresAt: 'Tugash sanasi',
+      startedAt: 'Boshlangan',
+      monthlyFee: "Oylik to'lov",
+      totalPaid: "Jami to'langan",
+      period: 'Davr',
+      paidAt: "To'langan sana",
+      amount: 'Summa',
+    },
+    detail: {
+      addTimeHint: 'Yangi davr mavjud muddat ustiga qo\u2019shiladi.',
+      unlimitedWithSaved: 'Muddatsiz \u00b7 to\u2019lov {{date}} gacha saqlangan',
+      frozenLine: 'Muddat muzlatilgan \u00b7 tiklanganda {{days}} kun qaytadi',
+      frozenNoDays: 'Muddat muzlatilgan \u00b7 saqlanadigan kun yo\u2019q',
+      addTime: "Muddat qo'shish",
+      setTime: 'Muddat belgilash',
+      otherActions: 'Boshqa amallar',
+      noExpiry: 'Muddatsiz — korxona cheksiz ishlaydi',
+      activeLine: '{{date}} gacha · {{days}} kun qoldi',
+      expiredLine: "{{date}} kuni tugagan · {{days}} kun o'tdi",
+      setTimeHint:
+        "Hozir muddat yo'q. Quyidagi tugmani bossangiz bugundan boshlab muddat qo'yiladi.",
+      description: "Obuna muddati, to'lovlar va boshqaruv",
+      actions: 'Obuna amallari',
+      invoices: "To'lovlar tarixi",
+      noInvoices: "Hali to'lov qayd etilmagan",
+    },
+    actions: {
+      revokeUnlimited: 'Cheksizni bekor qilish',
+      renew: 'Obunani uzaytirish',
+      confirmRenew: "Uzaytirish va to'lovni qayd etish",
+      makeUnlimited: 'Cheksiz qilish',
+      suspend: "To'xtatish",
+      resume: 'Tiklash',
+      cancel: 'Shartnomani bekor qilish',
+    },
+    renew: {
+      daysRow: 'Kun',
+      monthsRow: 'Oy',
+      plus_day: '+{{count}} kun',
+      plus_month: '+{{count}} oy',
+      plusMonths: '+{{count}} oy',
+      newDate: 'Yangi muddat: {{date}}',
+      currentDate: 'Hozirgi muddat: {{date}}',
+      period: 'Uzaytirish muddati',
+      months: '{{count}} oy',
+      customDate: 'Aniq sana',
+      stacksHint:
+        "Yangi muddat mavjud tugash sanasi ({{date}}) ustiga qo'shiladi — qolgan kunlar yo'qolmaydi.",
+    },
+    methods: {
+      cash: 'Naqd',
+      card: 'Karta',
+      bank_transfer: "Bank o'tkazmasi",
+      payme: 'Payme',
+      click: 'Click',
+      other: 'Boshqa',
+    },
+    confirm: {
+      reasonLabel: 'Sabab (ixtiyoriy)',
+      reasonPlaceholder: 'Korxona rahbariga shu matn boradi',
+      limited: {
+        descriptionWithDate:
+          "Korxona to'lov qilingan {{date}} sanasiga qaytadi. Qayta to'lov talab qilinmaydi.",
+        confirm: 'Bekor qilish',
+        title: 'Cheksizlikni bekor qilish',
+        description:
+          "Korxona saqlangan to'lov sanasiga qaytadi. Sana o'tib ketgan bo'lsa obuna darhol tugagan holatga o'tadi.",
+      },
+      suspend: {
+        confirm: "To'xtatish",
+        title: "Obunani to'xtatish",
+        description:
+          "Korxona tizimni faqat ko'rish rejimida ishlatadi: yangi buyurtma va to'lov qabul qilinmaydi. Ma'lumotlar saqlanadi.",
+      },
+      resume: {
+        confirm: 'Tiklash',
+        title: 'Obunani tiklash',
+        description: 'Korxona tizimdan to‘liq foydalanishni davom ettiradi.',
+      },
+      cancel: {
+        confirm: 'Ha, bekor qilinsin',
+        title: 'Shartnomani bekor qilish',
+        description:
+          "Korxona tizimga umuman kira olmaydi. Bu jiddiy qadam — faqat shartnoma tugaganda ishlating.",
+      },
+      unlimited: {
+        confirm: 'Cheksiz qilish',
+        title: 'Cheksiz obuna',
+        description:
+          "Muddat olib tashlanadi: korxona tizimdan muddatsiz foydalanadi va ogohlantirish chiqmaydi.",
+      },
+    },
+    settings: {
+      loadFailed: "Obuna ma'lumotini yuklab bo'lmadi. Sahifani yangilang yoki platforma bilan bog'laning.",
+      contactTitle: "To'lov va obuna bo'yicha aloqa",
+      contactHint:
+        "Muddatni faqat platforma uzaytiradi. Uzaytirish uchun quyidagi raqamlarga murojaat qiling.",
+    },
+  },
+  platformAudit: {
+    notes: {
+      delete: 'Korxona o‘chirildi',
+      archive: 'Arxivlandi',
+      restore: 'Arxivdan qaytarildi',
+      update: 'Sozlama o‘zgardi',
+      platform_update: 'Platforma rekvizitlarini tuzatdi',
+      renew: 'Obuna uzaytirildi',
+      suspend: 'Obuna to‘xtatildi',
+      resume: 'Obuna tiklandi',
+      cancel: 'Shartnoma bekor qilindi',
+      invoice_update: 'To‘lov yozuvi tuzatildi',
+      invoice_cancel: 'To‘lov bekor qilindi',
+      admin_created: 'Rahbar tayinlandi',
+      admin_password_reset: 'Rahbar paroli tiklandi',
+      telegram_resync: 'Telegram bot qayta sozlandi',
+      logo: 'Logo yangilandi',
+      logo_removed: 'Logo olib tashlandi',
+    },
+    title: 'Platforma jurnali',
+    description:
+      'Korxonalar va obunalar bo‘yicha platforma amallari: kim, qachon, nimani o‘zgartirgani.',
+    searchPlaceholder: 'Korxona, izoh yoki ijrochi…',
+    empty: 'Hozircha platforma amali yo‘q',
+    deleted: 'o‘chirilgan',
+  },
   companies: {
+    purge: {
+      ready:
+        "Arxivda {{days}} kundan beri — ma'lumotlari bilan o'chirish mumkin.",
+      countdown:
+        "Arxivda {{days}} kundan beri. Ma'lumotlari bilan o'chirish uchun yana {{left}} kun.",
+    },
+    editTitle: "Korxona ma'lumotlarini tuzatish",
+    detail: {
+      profileTitle: "Korxona ma'lumotlari",
+      pageDescription:
+        'Korxonaning holati, faolligi va joriy sozlamalari shu sahifada jamlangan.',
+      noAdmin: 'Rahbar ko‘rsatilmagan',
+      remaining: 'Qolgan muddat',
+      notFound: 'Korxona topilmadi',
+      notFoundHint:
+        "Korxona o'chirilgan bo'lishi mumkin. Ro'yxatga qaytib qayta tanlang.",
+      billingEditTitle: 'Obuna shartlarini tuzatish',
+      billingEditHint:
+        "Kelishilgan oylik narx, imtiyozli muhlat va izoh. Bo'sh qoldirilsa platforma sozlamasi ishlaydi.",
+      billingTitle: 'Obuna shartlari',
+      billingNote: 'Platforma izohi',
+      tabs: {
+        overview: 'Umumiy ko‘rinish',
+        subscription: 'Obuna boshqaruvi',
+      },
+    },
+    overview: {
+      readOnlyHint:
+        'Korxona rahbarining joriy sozlamalari. O‘zgartirish faqat ularning «Sozlamalar» bo‘limida amalga oshiriladi.',
+      retentionEyebrow: 'Ma’lumot saqlash',
+      retentionTitle: 'Jurnallar va tarix muddati',
+      workRulesEyebrow: 'Ish tartibi',
+      workRulesTitle: 'Jarayon qoidalari',
+      intakeRolesLabel: 'Sexga qabul huquqi',
+      intakeRolesAdminOnly: 'faqat rahbar',
+      fieldRulesLabel: 'Maydonlar rejimi',
+      financeEyebrow: 'Moliya',
+      financeTitle: 'Moliya va kechish qoidalari',
+      integrationsEyebrow: 'Tashqi xizmatlar',
+      usersEyebrow: 'Jamoa',
+      retentionDescription:
+        'Nazorat jurnali, buyurtma tarixi va qo‘ng‘iroq yozuvlari qancha saqlanishini ko‘rsatadi.',
+      retentionDays: '{{days}} kun',
+      retentionUnlimited: 'Cheklangan muddat',
+      orderHistoryUnlimited: 'Cheksiz saqlanadi',
+      recordingRetention: 'Qo‘ng‘iroq yozuvlari',
+      workRulesDescription:
+        'Sexdagi qabul, maydonlar va rollar bo‘yicha joriy tartib.',
+      defaultPackager: 'Standart: qadoqlovchi',
+      graceDays: 'Imtiyozli muhlat',
+      integrationsTitle: 'Ulangan xizmatlar',
+      telephony: 'IP telefoniya',
+      telephonyCredentials: 'API kalitlari',
+      configured: 'Tayyor',
+      notConfigured: 'To‘liq emas',
+      enabled: 'Yoqilgan',
+      disabled: 'O‘chirilgan',
+      webhookStatus: 'Telegram webhook',
+      webhookOk: 'Webhook ulandi',
+      usersTitle: 'Xodimlar tarkibi',
+      usersDescription:
+        'Jamoa necha kishidan iboratligi va rollar bo‘yicha qanday taqsimlanganini ko‘rsatadi.',
+      totalUsers: 'Jami xodimlar',
+      activeUsersLabel: 'Faol xodimlar',
+      telegramLinked: 'Telegram ulangan',
+      activeUsers: '{{count}} ta faol',
+      lastUpdated: 'So‘nggi yangilanish',
+      metaTitle: 'Profil tafsilotlari',
+      notificationsEyebrow: 'Bildirishnomalar',
+      notificationsTitle: 'Mavzular sozlamasi',
+      notificationsDescription:
+        'Korxona standartlardan qancha mavzuni o‘zgartirganini ko‘rsatadi.',
+      notificationsCustomized: 'O‘zgartirilgan mavzular',
+      notificationsCustomizedCount: '{{count}} / {{total}}',
+      notificationsDefault: 'Standart holat',
+      notificationsDisabled: 'O‘chirilgan kanallar',
+      notificationsDisabledCount: '{{count}} ta',
+      notificationsAllOn: 'Hammasi yoniq',
+      alertsTitle: 'Diqqat talab qiladi',
+      activityEyebrow: 'Faollik',
+      activityTitle: 'Oxirgi faollik',
+      activityDescription:
+        'Korxonada oxirgi buyurtma va tizimga kirish vaqtlari.',
+      lastOrder: 'Oxirgi buyurtma',
+      lastLogin: 'Oxirgi kirish',
+      noActivity: 'Hali yo‘q',
+      auditEyebrow: 'Nazorat',
+      auditTitle: 'Sozlamalar o‘zgarishi',
+      auditDescription:
+        'So‘nggi o‘zgarishlar — batafsil ko‘rish uchun qatorni bosing.',
+      auditEmpty: 'Hali sozlama o‘zgarishi yozilmagan.',
+      auditUnknownActor: 'Noma’lum',
+      auditChangedFields: 'O‘zgargan: {{fields}}',
+      auditMoreFields: 'Yana {{count}} ta maydon',
+      auditNoDiff: 'Batafsil o‘zgarish yozilmagan.',
+      auditView: 'Batafsil',
+      auditOpenHint: 'Batafsil ko‘rish uchun bosing',
+      auditDefaultValue: 'standart',
+      auditAdminOnly: 'faqat rahbar',
+      auditDialogTitle: 'O‘zgarish tafsiloti',
+      auditDialogDescription:
+        'Kim nimani nimadan nimaga o‘zgartirgani.',
+      alerts: {
+        subscription_expired: {
+          title: 'Obuna muddati tugagan',
+          description: 'Korxona to‘liq ishlamaydi — muddatni uzaytirish kerak.',
+        },
+        subscription_grace: {
+          title: 'Imtiyozli muhlat',
+          description: 'Muddat o‘tgan, lekin hali imtiyozli kunlar ichida.',
+        },
+        subscription_expiring: {
+          title: 'Muddat yaqinlashmoqda',
+          description: 'Obuna tez orada tugaydi — to‘lovni eslatish foydali.',
+        },
+        subscription_suspended: {
+          title: 'Obuna to‘xtatilgan',
+          description: 'Korxona faqat ko‘rish rejimida ishlaydi.',
+        },
+        subscription_cancelled: {
+          title: 'Shartnoma bekor qilingan',
+          description: 'Kirish yopiq — tiklash alohida qaror talab qiladi.',
+        },
+        telegram_health: {
+          title: 'Telegram botda muammo',
+          description: 'Webhook yoki bot sozlamasini tekshirish kerak.',
+        },
+        telephony_incomplete: {
+          title: 'Telefoniya to‘liq emas',
+          description: 'Yoqilgan, lekin API kalitlari hali sozlanmagan.',
+        },
+        archive_purge_ready: {
+          title: 'Tozalashga tayyor',
+          description: 'Arxiv muddati o‘tgan — ma’lumotlari bilan o‘chirish mumkin.',
+        },
+        archive_active: {
+          title: 'Korxona arxivlangan',
+          description: 'Xodimlar kira olmaydi, ma’lumotlar saqlanib turibdi.',
+        },
+      },
+    },
+    archivedNotice:
+      "Korxona arxivlangan: xodimlar tizimga kira olmaydi, ma'lumotlar saqlanib turibdi.",
+    view: { label: "Ko'rinish", active: 'Faol korxonalar', archived: 'Arxiv', cleanup: 'Tozalashga tayyor', all: 'Barchasi' },
+    confirm: {
+      archive: {
+        title: 'Korxonani arxivlash',
+        description:
+          "{{name}} arxivlanadi: xodimlar tizimga kira olmaydi, korxona ro'yxatdan yashiriladi. Buyurtmalar, to'lovlar va hisobotlar saqlanib qoladi — istalgan vaqtda qaytarish mumkin.",
+        confirm: 'Arxivlash',
+      },
+      restore: {
+        title: 'Arxivdan qaytarish',
+        description:
+          '{{name}} yana faol bo\'ladi va xodimlar tizimga kira oladi.',
+        confirm: 'Qaytarish',
+      },
+      delete: {
+        exportFirst: "Avval ma'lumotlarni yuklab oling",
+        typeName:
+          "Bu amalni QAYTARIB BO'LMAYDI. Tasdiqlash uchun korxona nomini aynan yozing: {{name}}",
+        title: "Korxonani o'chirish",
+        description:
+          "{{name}} butunlay o'chiriladi va uni qaytarib bo'lmaydi. Bu korxonada buyurtma, mijoz va to'lov yo'q — shuning uchun o'chirish mumkin.",
+        confirm: "Butunlay o'chirish",
+      },
+    },
     title: 'Korxonalar',
     description: 'SaaS mijozlari (tenant) boshqaruvi',
     searchPlaceholder: 'Korxona nomi yoki telefon...',
-    filters: { subscription: 'Obuna' },
-    actions: { new: 'Yangi korxona', changeStatus: 'Holat' },
+    filters: {
+      grace: 'Imtiyozli muhlatda',
+      admin: 'Rahbar',
+      noAdmin: 'Rahbari yo‘q',
+      subscription: 'Obuna',
+      expiry: 'Muddat',
+      expiringSoon: 'Muddati yaqin',
+      unlimited: 'Cheksiz',
+      expired: "Muddati o'tgan",
+    },
+    admin: {
+      credentialsTitle: 'Kirish ma’lumotlari',
+      missing: 'Rahbar tayinlanmagan',
+      createAction: 'Rahbar tayinlash',
+      createTitle: 'Korxonaga rahbar tayinlash',
+      createHint:
+        'Rahbarsiz korxonaga hech kim kira olmaydi. Parol bo‘sh qoldirilsa avtomatik yaratiladi va bir marta ko‘rsatiladi.',
+      resetAction: 'Parolni tiklash',
+      resetTitle: 'Rahbar parolini tiklash',
+      resetHint:
+        '{{name}} uchun yangi vaqtinchalik parol yaratiladi. Eski parol ishlamay qoladi va yangisi faqat bir marta ko‘rsatiladi.',
+    },
+    actions: {
+      export: "Ma'lumotlarni yuklab olish",
+      archive: 'Arxivlash',
+      restore: 'Arxivdan qaytarish',
+      delete: "O'chirish",
+      new: 'Yangi korxona', manage: 'Obunani boshqarish'
+    },
     empty: { title: "Korxonalar yo'q" },
     createDialog: {
+      trialHint:
+        "Korxona sinov muddati bilan ochiladi. Muddatni keyin korxona sahifasida uzaytirasiz.",
       description: "Korxona va birinchi rahbar ma'lumotlarini kiriting",
       adminSection: 'Korxona rahbari',
     },
     fields: {
+      customerPhone: 'Mijozlar uchun telefon',
+      trialPeriod: 'Sinov muddati',
       adminName: 'Rahbar ismi',
       adminPhone: 'Rahbar telefoni',
-      adminPasswordHint: "Parol (bo'sh: rahbar123)",
+      adminPasswordHint: "Parol (bo'sh bo'lsa avtomatik yaratiladi)",
     },
     statusDialog: { newStatus: 'Yangi holat' },
     credentialsDialog: {
@@ -3852,7 +4682,9 @@ export const uzLatn = {
       colDate: 'Vaqt',
       entity: {
         company: 'Korxona',
+        subscription: 'Obuna',
         service: 'Xizmat',
+        user: 'Xodim',
         payroll_settings: 'Ish haqi sozlamalari',
         compensation_plan: 'Xodim tarifi',
         customer: 'Mijoz',
@@ -3863,6 +4695,28 @@ export const uzLatn = {
         delete: 'O‘chirildi',
       },
       fields: {
+        subscriptionStatus: 'Obuna holati',
+        subscriptionExpiresAt: 'Muddat tugashi',
+        isUnlimited: 'Cheksiz rejim',
+        suspendedAt: "To'xtatilgan sana",
+        graceDays: 'Imtiyozli muhlat (kun)',
+        monthlyFee: "Oylik to'lov",
+        billingNote: 'Platforma izohi',
+        actionPermissions: 'Amal huquqlari',
+        fieldRules: 'Maydon qoidalari',
+        waiverMaxAmount: 'Maksimal kechish summasi',
+        waiverCommentThreshold: 'Izohsiz kechish chegarasi',
+        orderHistoryRetentionDays: 'Buyurtma tarixi saqlash (kun)',
+        recordingRetentionDays: 'Yozuvlar saqlash (kun)',
+        telegramBotUsername: 'Bot username',
+        telegramBotToken: 'Bot tokeni',
+        telegramBotDescription: 'Bot tavsifi',
+        telegramWebhookSecret: 'Webhook siri',
+        amount: 'Summa',
+        method: "To'lov usuli",
+        paidAt: "To'langan sana",
+        note: 'Izoh',
+        status: 'Holat',
         name: 'Nom',
         phone: 'Telefon',
         customerPhone: 'Mijoz telefoni',
@@ -3902,7 +4756,9 @@ export const uzLatn = {
       colDate: 'Vaqt',
       activity: {
         order_created: 'Yaratildi',
+        order_status_changed: 'Holat o‘zgardi',
         order_updated: 'Yangilandi',
+        priority_changed: 'Tezkor / oddiy o‘zgardi',
         order_items_added: 'Buyum qo‘shildi',
         order_item_removed: 'Buyum o‘chirildi',
         order_item_corrected: 'Buyum tuzatildi',
@@ -3986,7 +4842,7 @@ export const uzLatn = {
         password_change: 'Parol o‘zgartirildi',
         password_reset_request: 'Parol tiklash so‘rovi',
         password_reset_success: 'Parol tiklandi',
-        password_reset_failure: 'Parol tiklash xato',
+        password_reset_failure: 'Parol tiklanmadi',
         user_created: 'Xodim yaratildi',
         user_updated: 'Xodim tahrirlandi',
         user_deleted: 'Xodim o‘chirildi',
@@ -4001,6 +4857,53 @@ export const uzLatn = {
       },
     },
   },
+  telephonyCalls: {
+    tab: 'Telefoniya',
+    description:
+      "IP telefoniyadan avtomatik yozilgan qo'ng'iroqlar. Operator qo'lda kiritmaydi.",
+    searchPlaceholder: "Raqam yoki mijoz ismi bo'yicha qidirish",
+    unknownCustomer: 'Notanish raqam',
+    hasRecording: 'Suhbat yozuvi bor',
+    direction: { incoming: 'Kiruvchi', outgoing: 'Chiquvchi', internal: 'Ichki' },
+    status: {
+      ringing: 'Chalinmoqda',
+      answered: 'Javob berilgan',
+      missed: 'Javobsiz',
+      busy: 'Band',
+      cancelled: 'Bekor qilingan',
+      failed: 'Amalga oshmadi',
+    },
+    recording: {
+      listen: 'Tinglash',
+      play: 'Ijro etish',
+      pause: "To'xtatish",
+      loading: 'Yozuv yuklanmoqda…',
+      speed: 'Tezlik',
+      back: '{{n}} soniya orqaga',
+      forward: '{{n}} soniya oldinga',
+      download: 'Yuklab olish',
+      loadFailed: 'Yozuvni yuklab bo‘lmadi',
+      downloading: 'Yuklanmoqda… {{n}}%',
+      preparing: 'To‘lqin chizilmoqda…',
+      hint: 'To‘lqinning istalgan joyiga bosing. Probel — ijro/pauza, ← → — 10 soniya sakrash.',
+    },
+    table: {
+      direction: "Yo'nalish",
+      number: 'Raqam',
+      customer: 'Mijoz',
+      operator: 'Xodim',
+      status: 'Holat',
+      duration: 'Davomiyligi',
+      startedAt: 'Boshlangan vaqti',
+      recording: 'Yozuv',
+      extension: 'ichki {{n}}',
+    },
+    empty: {
+      title: "Hozircha qo'ng'iroq yo'q",
+      description:
+        "Telefoniya sozlangach, qo'ng'iroqlar shu yerda avtomatik ko'rinadi.",
+    },
+  },
   settings: {
     title: 'Sozlamalar',
     description: "Profil, parol va korxona ma'lumotlarini boshqaring",
@@ -4010,14 +4913,96 @@ export const uzLatn = {
       companyUpdated: "Korxona ma'lumotlari yangilandi",
     },
     tabs: {
+      platformRules: 'Obuna qoidalari',
       profile: 'Profil',
       password: 'Parol',
       telegram: 'Telegram',
       appearance: "Ko'rinish",
       company: 'Korxona',
+      customerBot: 'Mijoz boti',
+      workRules: 'Ish qoidalari',
+      retention: 'Jurnal muddati',
+      platformBot: 'Telegram bot',
+      platformContacts: 'Aloqa',
+      platformAi: 'AI yordamchi',
+      telephony: 'Telefoniya',
+    },
+    groups: {
+      personal: 'Shaxsiy',
+      company: 'Korxona',
+      integrations: 'Integratsiyalar',
       platform: 'Platforma',
     },
+    telephony: {
+      title: 'IP telefoniya',
+      description:
+        'Kiruvchi qo‘ng‘iroqlar avtomatik yozib boriladi va mijoz kartochkasiga bog‘lanadi.',
+      provider: 'Provayder',
+      providerHint:
+        'Kalitlar provayder shaxsiy kabinetidan olinadi. Zadarma: my.zadarma.com/api',
+      apiKey: 'API kalit',
+      apiKeyPlaceholder: 'Kabinetdagi kalit',
+      apiSecret: 'API secret',
+      apiSecretPlaceholder: 'Secretni kiriting',
+      apiSecretHint:
+        'Bo‘sh qoldirsangiz, joriy secret o‘zgarmaydi. Saqlangandan keyin u qayta ko‘rsatilmaydi.',
+      configured: 'Kiritilgan',
+      notConfigured: 'Hali kiritilmagan',
+      enabled: 'Telefoniyani yoqish',
+      enabledHint: 'O‘chirilganda qo‘ng‘iroqlar qabul qilinmaydi',
+      saved: 'Telefoniya sozlamalari saqlandi',
+      webhookTitle: 'Webhook manzili',
+      webhookHint:
+        'Shu manzilni provayder kabinetidagi webhook maydoniga qo‘ying. Manzil maxfiy — uni tarqatmang.',
+      webhookNotReady:
+        'Manzil birinchi saqlashdan keyin yaratiladi. Kalitlarni kiritib, saqlang.',
+      urlCopied: 'Manzil nusxalandi',
+      urlCopyFailed: 'Nusxalab bo‘lmadi — manzilni qo‘lda belgilab oling',
+      importTitle: 'Eski qo‘ng‘iroqlarni tortib olish',
+      importHint:
+        'Server har soatda oxirgi kunlarni provayder tarixi bilan o‘zi solishtiradi. Bu tugma esa oxirgi bir oylik tarixni bir yo‘la tiklaydi — telefoniya endi ulanganda yoki server bir muddat o‘chib turganda asqotadi.',
+      importAction: 'Tarixni tortib olish',
+      importing: 'Tortib olinmoqda…',
+      importResult:
+        'Provayderda {{fetched}} ta qo‘ng‘iroq topildi: {{created}} tasi yangi qo‘shildi, {{updated}} tasi to‘ldirildi.',
+      stepsTitle: 'Ulash tartibi',
+      step1: 'Provayder kabinetidan API kalit va secret oling',
+      step2: 'Shu yerga kiriting, telefoniyani yoqing va saqlang',
+      step3: 'Yuqoridagi webhook manzilini provayder kabinetiga qo‘ying',
+      step4: 'Xodimlarga ichki raqam biriktiring (Xodimlar bo‘limida)',
+    },
     platform: {
+      subscriptionRulesTitle: 'Obuna qoidalari',
+      subscriptionRulesDescription:
+        "Muddat, ogohlantirish va foydalanilmayotgan korxonalarni tozalash siyosati",
+      rules: {
+        subscriptionTrialDays: {
+          label: 'Sinov muddati (kun)',
+          hint: "Yangi korxonaga standart beriladigan muddat. Yaratishda o'zgartirish mumkin.",
+        },
+        subscriptionWarnDays: {
+          label: 'Ogohlantirish (kun)',
+          hint: "Tugashiga shuncha kun qolganda korxona rahbariga banner va xabar boradi.",
+        },
+        subscriptionGraceDays: {
+          label: 'Imtiyozli muhlat (kun)',
+          hint: "Muddat tugagach shuncha kun ish TO'XTAMAYDI, faqat qizil ogohlantirish chiqadi.",
+        },
+        autoArchiveDays: {
+          label: 'Avtomatik arxivlash (kun)',
+          hint: "Muddati tugagan korxona shuncha kundan keyin o'zi arxivlanadi. 0 = o'chirilgan.",
+        },
+        purgeAfterDays: {
+          label: 'Arxivda saqlash (kun)',
+          hint: "Arxivda shuncha kun turgach «tozalashga tayyor» ro'yxatiga tushadi.",
+        },
+        platformAuditRetentionDays: {
+          label: 'Platforma jurnali (kun)',
+          hint: '0 = cheksiz saqlanadi. Obuna amallari va platforma o‘zgarishlari shu muddat bilan boshqariladi — korxonaning audit sozlamasi ularga ta’sir qilmaydi.',
+        },
+        deleteNever:
+          "O'chirish HECH QACHON avtomatik bajarilmaydi: tizim faqat arxivlaydi va tozalash navbatini ko'rsatadi. Ma'lumotni o'chirishni har doim siz tasdiqlaysiz.",
+      },
       title: 'Telegram bot',
       description:
         'SmartWash platformasining yagona boti. Token va username BotFather orqali olinadi.',
@@ -4059,6 +5044,9 @@ export const uzLatn = {
         'Tavsiya: gemini-1.5-flash yoki gemini-2.0-flash. Ishlamasa AI Studio → Rate Limit dagi model nomini yozing. Free limit tugasa yangi Project yoki Billing kerak.',
       geminiEnvFallback:
         'Hozircha server muhitidagi (.env) GEMINI_API_KEY ishlatilmoqda. Bu yerga saqlab, boshqaruvni paneldan olib boring.',
+      aiLogRetentionDays: 'Savollar jurnali (kun)',
+      aiLogRetentionDaysHint:
+        'Shundan eski yozuvlar har kecha avtomatik o‘chiriladi. 0 = cheksiz saqlanadi. Standart 7 kun.',
       saveAi: 'AI sozlamalarini saqlash',
       aiTest: 'Ulanishni sinash',
       aiTesting: 'Sinov...',
@@ -4067,11 +5055,48 @@ export const uzLatn = {
       logsTitle: 'AI savollar jurnali',
       logsHint:
         'So‘nggi savollar (matn qisqartirilgan). Ko‘p so‘ralgan mavzular bilim bazasini yaxshilash uchun.',
-      logsTotal: 'Jami: {{count}}',
-      logsFailed: 'Xato: {{count}}',
-      logsSuccessRate: 'Muvaffaqiyat: {{rate}}%',
+      logsSearchPlaceholder: 'Savol, korxona, muallif yoki sahifa bo‘yicha qidirish',
+      logsRetentionNote: 'Yozuvlar {{days}} kundan keyin avtomatik o‘chiriladi.',
+      logsRetentionUnlimited: 'Yozuvlar cheksiz saqlanadi.',
+      logsTotal: 'Jami savol',
+      logsFailed: 'Xatolar',
+      logsSuccessRate: 'Muvaffaqiyat',
       logsEmpty: 'Hali savol yo‘q',
       logsTop: 'Eng ko‘p so‘ralgan',
+      logsTopHint: 'Muvaffaqiyatli javob berilgan savollar',
+      logsByPage: 'Qaysi sahifadan so‘ralgan',
+      logsByPageHint: 'Savol berilgan paytdagi sahifa',
+      logsRecent: 'So‘nggi savollar',
+      logsRecentHint: 'Eng yangisi yuqorida',
+      logsColMessage: 'Savol',
+      logsColPage: 'Sahifa',
+      logsColUser: 'Savol muallifi',
+      logsColRole: 'Rol',
+      logsColModel: 'Model',
+      logsColLatency: 'Kechikish',
+      logsColStatus: 'Holat',
+      logsColAnswer: 'Javob',
+      logsStatusOk: 'Javob berildi',
+      logsStatusFailed: 'Xato',
+      logsAnswer: 'Javobni ko‘rish',
+      logsAnswerDialogTitle: 'Savol va javob',
+      logsAnswerDialogHint: 'AI yordamchi bergan javob va savol konteksti',
+      logsAnswerSection: 'AI javobi',
+      logsAnswerHidden: 'Javobda korxona ma’lumoti bor — matn ko‘rsatilmaydi',
+      contactsTitle: 'Platforma aloqasi',
+      contactsDescription:
+        '«Platforma» sahifasida ko‘rinadigan telefon, Telegram, Instagram va boshqa aloqa ma’lumotlari.',
+      supportPhone: 'Texnik yordam telefoni',
+      salesPhone: 'Savdo bo‘limi telefoni',
+      contactTelegram: 'Telegram aloqa',
+      contactTelegramHint: 'Bot emas — mijozlar uchun aloqa kanali (@ yoki username)',
+      contactEmail: 'Elektron pochta',
+      contactInstagram: 'Instagram',
+      contactFacebook: 'Facebook',
+      contactWebsite: 'Veb-sayt',
+      platformVersion: 'Versiya',
+      contactsHint: 'Bo‘sh qoldirilgan maydon «Platforma» sahifasida ko‘rinmaydi.',
+      saveContacts: 'Aloqa ma’lumotlarini saqlash',
     },
     profile: {
       title: 'Shaxsiy profil',
@@ -4088,13 +5113,16 @@ export const uzLatn = {
     },
     telegram: {
       title: 'Telegram bog‘lash',
-      description: 'Shaxsiy Telegramingizni SmartWash botiga ulang. Korxona mijoz boti — pastda.',
+      description: 'Shaxsiy Telegramingizni SmartWash botiga ulang — ishga oid bildirishnomalar shu chatga keladi.',
+      descriptionPlatform:
+        'Shaxsiy Telegramingizni platforma botiga ulang — test xabar shu chatga keladi.',
       benefitsTitle: 'Siz uchun nima ochiladi',
       benefitNotify: 'Ishga oid bildirishnomalar shu chatga keladi',
       benefitLocation: 'Mijoz joylashuvini bot orqali yangilash',
       benefitStatus: 'Buyurtma holatini tezkor ko‘rish',
       benefitSearch: 'Mijozni telefon yoki ism bilan qidirish',
-      benefitPlatform: 'Bot test xabari va platforma tekshiruvi',
+      benefitPlatform: 'Bot test xabari shu chatga keladi',
+      benefitBotHealth: 'Bot va webhook holatini tekshirish',
       benefitOnSiteTasks: 'Joyida: ochiq navbat, olish, yo‘lda, tugatish',
       statusLabel: 'Bog‘lanish holati',
       statusLinkedHint: 'Akkauntingiz botga ulangan',
@@ -4121,15 +5149,10 @@ export const uzLatn = {
     },
     company: {
       title: 'Korxona sozlamalari',
-      description: 'Profil, operatsiya sozlamalari. Mijoz boti — Telegram bo‘limida.',
+      description: 'Korxona rekvizitlari, ish qoidalari va integratsiyalar',
       profileTitle: 'Korxona profili',
-      profileDescription: 'Nom, telefon, logo va obuna ma\'lumoti',
-      operationsTitle: 'Operatsiya sozlamalari',
-      operationsDescription:
-        "To'lov kechishi, sifat qo'ng'irog'i va nazorat jurnali saqlash muddati",
+      profileDescription: 'Nom, telefon, logo va manzil',
       registeredAt: "Ro'yxatdan o'tgan",
-      subscriptionReadOnly:
-        "Obuna holatini faqat platforma boshqaruvchisi o'zgartira oladi",
       phone: 'Korxona telefoni',
       customerPhone: 'Mijozlar uchun telefon',
       customerPhoneHint:
@@ -4137,6 +5160,9 @@ export const uzLatn = {
       address: 'Korxona manzili',
       addressHint: 'Mijoz botidagi «Aloqa» bo‘limida ko‘rinadi',
       submit: 'Korxonani saqlash',
+      workRulesSubmit: 'Qoidalarni saqlash',
+      workRulesDescription:
+        'Sexdagi qabul, maydonlar va rollar bo\'yicha joriy tartib.',
       logo: 'Korxona logosi',
       logoHint: 'PNG yoki JPG (Telegram profil uchun). WEBP/SVG faqat ERP da. Maksimal 2 MB.',
       logoUpload: 'Logo yuklash',
@@ -4149,7 +5175,7 @@ export const uzLatn = {
           "To'lovda qoldiqning bir qismini kechish sozlamalari. Maksimal 0 bo'lsa — kechish o'chiriladi.",
         maxLabel: 'Kechish uchun maksimal summa',
         maxHint:
-          'Bitta buyurtma uchun jami kechish limeti (barcha kechishlar yig‘indisi). 0 = o‘chirilgan.',
+          'Bitta buyurtma uchun jami kechish limiti (barcha kechishlar yig‘indisi). 0 = o‘chirilgan.',
         thresholdLabel: 'Izohsiz kechish chegarasi',
         thresholdHint:
           "Shu summagacha kechilsa izoh so'ralmaydi. Undan ko'p summa uchun izoh majburiy.",
@@ -4159,11 +5185,62 @@ export const uzLatn = {
         description:
           "Yoniq bo'lsa — har yetkazilgan buyurtma uchun ertasi kuni mijozga sifat baholash qo'ng'irog'i avtomatik rejalashtiriladi.",
       },
-      auditRetention: {
-        title: 'Nazorat jurnalini saqlash',
+      fieldRules: {
+        title: 'Buyum qayerga qo\'yilganini yozib borish',
         description:
-          'Xavfsizlik, moliya, sozlamalar, mijozlar va buyurtma nazorat yozuvlari shu muddatdan keyin avtomatik o‘chiriladi. Tozalash har kuni soat 03:00 da (server vaqti) ishlaydi.',
-        label: 'Saqlash muddati (kun)',
+          'Har bosqichda «qayerga qo\'yildi» degan savolni yoqing yoki o\'chiring. Kichik sexda hamma narsa ko\'z oldida — kerak emas; kattasida joysiz buyumni topib bo\'lmaydi.',
+        modes: {
+          off: 'So\u2019ralmaydi',
+          optional: 'Ixtiyoriy',
+          required: 'Majburiy',
+        },
+        fields: {
+          intake_location: {
+            label: 'Sexdagi joy',
+            hint: 'Qabulda: buyurtma sexning qaysi qismiga qo\'yildi',
+          },
+          drying_location: {
+            label: 'Quritish joyi',
+            hint: 'Yuvish tugagach: buyum quritishga qayerga qo\'yildi',
+          },
+          packaging_rack: {
+            label: 'Qadoqlash javoni',
+            hint: 'Qadoqlash yakunida: buyum qaysi javonga qo\'yildi',
+          },
+          warehouse_location: {
+            label: 'Ombor joyi',
+            hint: 'Omborga joylashtirishda: buyurtma omborning qaysi qismida',
+          },
+        },
+      },
+      intakeRoles: {
+        title: 'Sexga qabulni kim qiladi',
+        description:
+          "Haydovchi keltirgan buyumlarni jismonan qabul qilib, tizimda tasdiqlaydigan xodimlar. Korxona rahbari doim qila oladi.",
+        alwaysOn: 'Doim ruxsatli',
+      },
+      warehouseRoles: {
+        title: 'Omborga kim qo\'yadi',
+        description:
+          "Buyurtmani omborga jismonan joylashtiradigan xodimlar. Operator omborni boshqaradi, lekin qo'yish huquqi alohida. Korxona rahbari doim qila oladi.",
+      },
+      actionPermissions: {
+        alwaysOn: 'Doim ruxsatli',
+        allInRole: 'Barcha xodimlar',
+        onlySelected: 'Faqat tanlanganlar',
+        scopeAll: 'Barcha xodimlar',
+        scopeSelected: 'Tanlangan: {{count}}',
+        noStaff: 'Bu rolda faol xodim yo\'q',
+      },
+      orderHistoryRetention: {
+        label: 'Buyurtma tarixi (kun)',
+        hint: '0 — cheksiz saqlanadi (tavsiya etiladi). Tarix nizoda dalil bo\u2019ladi.',
+      },
+      auditRetention: {
+        title: 'Jurnallarni saqlash muddati',
+        description:
+          'Nazorat yozuvlari va buyurtma tarixi qancha saqlanishini belgilaydi. Muddati o‘tganini tizim har kuni soat 03:00 da (server vaqti) avtomatik o‘chiradi.',
+        label: 'Nazorat jurnali (kun)',
         hint: 'Minimum 30, maksimum 3650 kun. Standart: 365.',
       },
       customerBot: {
@@ -4175,7 +5252,6 @@ export const uzLatn = {
         statusOn: 'Yoqilgan',
         statusOff: 'O‘chirilgan',
         submit: 'Botni saqlash',
-        moveHint: 'Mijoz boti sozlamasi — Telegram bo‘limida.',
         username: 'Bot username',
         usernameHint: 'Masalan: NavoiyGilamBot — oldida @ shart emas',
         botDescription: 'Bot description',
@@ -4208,33 +5284,323 @@ export const uzLatn = {
     },
   },
   platformAbout: {
-    title: 'SmartWash ERP',
-    description: 'Platforma haqida ma\'lumot va aloqa',
-    openHint: 'Batafsil ma\'lumot uchun bosing',
-    aboutTitle: 'Loyiha haqida',
+    title: 'SmartWash',
+    description: 'Gilam va yumshoq mebel yuvish korxonalari uchun boshqaruv tizimi',
+    openHint: 'SmartWash haqida va aloqa',
+    heroEyebrow: 'Yuvish korxonalari uchun ERP',
+    heroHeadline: 'Butun korxonani bitta tizimdan boshqaring',
+    heroLead:
+      'Mijoz murojaatidan yakuniy to‘lovgacha — buyurtmalar, sex, logistika, kassa va jamoa bir joyda. Har bir qadam yozib boriladi, har bir so‘m hisobotga tushadi.',
+    ctaTelegram: 'Telegramda yozish',
+    ctaCall: 'Qo‘ng‘iroq qilish',
+    ctaEmail: 'Xat yuborish',
+    ctaAllContacts: 'Barcha aloqa kanallari',
+    principlesLabel: 'Ish tamoyillari',
+    principle: {
+      traceability: 'Har bir buyum qabuldan topshirishgacha kuzatiladi',
+      roles: 'Har bir xodim faqat o‘z vazifasini ko‘radi',
+      connected: 'Sex, logistika va moliya bitta zanjirda ishlaydi',
+    },
+    stat: {
+      modes: {
+        label: 'Ish rejimi',
+        hint: 'Sexda yuvish va mijoz manzilida yuvish',
+      },
+      roles: {
+        label: 'Xodim roli',
+        hint: 'Rahbardan joyida yuvuvchigacha',
+      },
+      modules: {
+        label: 'Ish bo‘limi',
+        hint: 'Buyurtmadan hisobotgacha',
+      },
+      languages: {
+        label: 'Interfeys tili',
+        hint: 'O‘zbek (lotin, kirill), rus, ingliz',
+      },
+    },
+    aboutEyebrow: 'Mahsulot',
+    aboutTitle: 'Yuvish biznesining o‘z tilida yozilgan tizim',
     aboutText:
-      'SmartWash ERP — buyurtmalar, mijozlar, xodimlar, xizmatlar va moliyani bitta tizimda boshqarish imkonini beruvchi bulutli SaaS yechimidir. Ko\'p korxona (multi-tenant) arxitekturasida xavfsiz ishlaydi.',
-    featuresTitle: 'Asosiy imkoniyatlar',
-    feature1: 'Buyurtmalar va yetkazib berish jarayoni',
-    feature2: 'Mijozlar va to\'lovlar boshqaruvi',
-    feature3: 'Xodimlar, rollar va korxona sozlamalari',
-    feature4: 'Xizmatlar narxlari va hisobotlar',
-    contactsTitle: 'Ishonch telefonlari',
-    contactsDescription: 'Savollar yoki texnik yordam uchun biz bilan bog\'laning',
-    supportLabel: 'Texnik yordam',
-    supportPhone: '+998 71 200 12 34',
-    salesLabel: 'Savdo bo\'limi',
-    salesPhone: '+998 90 123 45 67',
+      'SmartWash gilam va yumshoq mebel yuvish korxonalarining real ish oqimiga moslashtirilgan. Mijoz murojaatidan boshlab olib kelish, sexda yuvish va qadoqlash, yetkazish hamda to‘lovgacha — har bir bosqich tizimda o‘z o‘rniga ega.',
+    aboutTextExtra:
+      'Operator, haydovchi, yuvuvchi, qadoqlovchi va kassir o‘z vazifasiga mos ekranda ishlaydi. Rahbar esa buyurtmalar, pul oqimi va jamoa yukini bitta oynadan ko‘radi — daftar, ortiqcha qo‘ng‘iroq va taxminlarsiz.',
+    benefitsEyebrow: 'Afzalliklar',
+    benefitsTitle: 'Nima uchun SmartWash',
+    benefitsSubtitle:
+      'Kundalik tartibsizlik o‘rniga — aniq jarayon, shaffof nazorat va ishonchli hisobot.',
+    benefit: {
+      orders: {
+        title: 'Buyurtmalar nazorat ostida',
+        description:
+          'Qaysi buyum qayerda, qachon tayyor bo‘ladi, kim javobgar — bitta manzarada. Kechikish va chalkashlik kamayadi.',
+      },
+      team: {
+        title: 'Jamoa bir maromda ishlaydi',
+        description:
+          'Har bir rol o‘z vazifasini aniq ko‘radi. Ish taqsimoti tiniq, bosqichlar bir-biriga ulanadi.',
+      },
+      money: {
+        title: 'Moliya shaffof',
+        description:
+          'To‘lovlar, qarz, kassa topshirig‘i, chiqim va ish haqi — kunlik va oylik hisobotlar ishonchli asosda.',
+      },
+      help: {
+        title: 'Yordam qo‘l ostida',
+        description:
+          'Ichki AI yordamchi va to‘g‘ridan-to‘g‘ri aloqa kanallari. Savol tug‘ilganda javob tez va aniq.',
+      },
+    },
+    modesEyebrow: 'Ish rejimlari',
+    modesTitle: 'Buyurtma qanday oqadi',
+    modesSubtitle:
+      'Korxona ikki xil ishlashi mumkin — tizim ikkala rejimni ham to‘liq qo‘llab-quvvatlaydi.',
+    mode: {
+      workshop: {
+        tab: 'Sexda yuvish',
+        badge: 'To‘liq zanjir',
+        summary:
+          'Buyum mijozdan olinadi, sexda yuviladi va tayyor holida qaytariladi.',
+        step: {
+          s1: {
+            title: 'Buyurtma ochiladi',
+            description:
+              'Mijoz, xizmat, hajm va muddat belgilanadi. Shoshilinch bo‘lsa — Express belgisi.',
+          },
+          s2: {
+            title: 'Olib kelish va qabul',
+            description:
+              'Haydovchi manzilga chiqadi yoki mijoz o‘zi keltiradi. Sex buyumlarni sanab qabul qiladi.',
+          },
+          s3: {
+            title: 'Yuvish',
+            description:
+              'Yuvuvchi navbatdan buyumni oladi. Har bir urinish va sarflangan vaqt yozib boriladi.',
+          },
+          s4: {
+            title: 'Qadoqlash va ombor',
+            description:
+              'Qadoqlovchi javon raqamini belgilaydi. Mijoz keyinroq so‘rasa — buyum omborga qo‘yiladi.',
+          },
+          s5: {
+            title: 'Yetkazish va to‘lov',
+            description:
+              'Tayyor buyurtma yetkaziladi yoki mijoz olib ketadi, to‘lov kassada tasdiqlanadi.',
+          },
+        },
+      },
+      onsite: {
+        tab: 'Joyida yuvish',
+        badge: 'Manzilga chiqib',
+        summary:
+          'Yuvuvchi mijoz manzilida ishlaydi — sex zanjiri ishlatilmaydi.',
+        step: {
+          s1: {
+            title: 'Buyurtma joyida rejimida ochiladi',
+            description:
+              'Manzil va vaqt kelishiladi, vazifa ochiq navbatga tushadi.',
+          },
+          s2: {
+            title: 'Yuvuvchi vazifani oladi',
+            description:
+              'Ochiq navbatdan vazifa olinadi va «yo‘lda» belgisi qo‘yiladi.',
+          },
+          s3: {
+            title: 'Manzilda yuvish',
+            description:
+              'Ish mijoz manzilida bajariladi, hajm va natija tizimga kiritiladi.',
+          },
+          s4: {
+            title: 'Yakun va naqd',
+            description:
+              'Buyurtma yopiladi; yig‘ilgan naqd keyin kassaga topshiriladi.',
+          },
+        },
+      },
+    },
+    rolesEyebrow: 'Jamoa',
+    rolesTitle: 'Har kim o‘z ekranida ishlaydi',
+    rolesSubtitle:
+      'Ortiqcha tugma yo‘q: xodim faqat o‘z vazifasini ko‘radi, rahbar butun manzarani ko‘radi.',
+    role: {
+      admin: {
+        title: 'Korxona rahbari',
+        description:
+          'Buyurtmalar, moliya, xodimlar va sozlamalar — to‘liq ko‘rinish hamda yakuniy qaror.',
+      },
+      operator: {
+        title: 'Operator',
+        description:
+          'Buyurtma ochadi, mijoz kartasini yuritadi, muddat va qayta qo‘ng‘iroqlarni nazorat qiladi.',
+      },
+      cashier: {
+        title: 'Kassir',
+        description:
+          'To‘lovlarni qabul qiladi, kassa topshirig‘ini tasdiqlaydi, chiqim va qarzni kuzatadi.',
+      },
+      driver: {
+        title: 'Haydovchi',
+        description:
+          'Olib kelish va yetkazish vazifalarini bajaradi, yig‘ilgan naqdni kassaga topshiradi.',
+      },
+      washer: {
+        title: 'Yuvuvchi',
+        description:
+          'Yuvish navbatini ko‘radi, ishni boshlaydi va yakunlaydi — har bir urinish yozib boriladi.',
+      },
+      packager: {
+        title: 'Qadoqlovchi',
+        description:
+          'Sexga qabul qiladi, qadoqlaydi, javon raqamini beradi va omborga joylashtiradi.',
+      },
+      onsite: {
+        title: 'Joyida yuvuvchi',
+        description:
+          'Mijoz manzilida yuvadi: ochiq vazifani oladi, yo‘lga chiqadi va ishni joyida yakunlaydi.',
+      },
+    },
+    capabilitiesEyebrow: 'Imkoniyatlar',
+    capabilitiesTitle: 'Tizim imkoniyatlari',
+    capabilitiesSubtitle:
+      'Korxonaning kundalik ishini to‘liq qamrab oluvchi vositalar to‘plami.',
+    capability: {
+      orders: {
+        title: 'Buyurtmalar va mijozlar',
+        description:
+          'Buyurtma ochish, mijoz kartasi, muddat va qarz, tezkor buyurtmalar, sifat nazorati qo‘ng‘iroqlari.',
+      },
+      production: {
+        title: 'Sex jarayonlari',
+        description:
+          'Qabul, yuvish navbati, qadoqlash va ombor. Har bir buyum holati va ish tarixi yuritiladi.',
+      },
+      logistics: {
+        title: 'Logistika',
+        description:
+          'Olib kelish va yetkazish vazifalari, tayyor buyurtmalar, sex holati — real vaqt nazorati.',
+      },
+      finance: {
+        title: 'Moliya va hisobotlar',
+        description:
+          'To‘lovlar, kassa, chiqimlar, ish haqi va tahliliy hisobotlar bitta tizimda.',
+      },
+      team: {
+        title: 'Xodimlar va huquqlar',
+        description:
+          'Rollar bo‘yicha ish taqsimoti. Kim qaysi amalni bajarishi korxona sozlamasidan belgilanadi.',
+      },
+      comms: {
+        title: 'Bildirishnomalar',
+        description:
+          'Muhim hodisalar — yangi buyurtma, vazifa, tayyor holat — kerakli xodimga avtomatik yetkaziladi.',
+      },
+      telegram: {
+        title: 'Telegram integratsiyasi',
+        description:
+          'Xodimlar va mijozlar uchun botlar: buyurtma holati, manzil yangilash va xabarlar.',
+      },
+      telephony: {
+        title: 'Telefoniya',
+        description:
+          'Kiruvchi qo‘ng‘iroqlarni yozib olish va mijoz kartasiga bog‘lash.',
+      },
+      ai: {
+        title: 'AI yordamchi',
+        description:
+          'Sahifalar, rollar va jarayonlar bo‘yicha savolga tizim ichida javob beradi.',
+      },
+      security: {
+        title: 'Nazorat jurnali',
+        description:
+          'Buyurtma tarixi va o‘zgarishlar yozuvi — kim, nimani, qachon o‘zgartirgani.',
+      },
+      settings: {
+        title: 'Korxona sozlamalari',
+        description:
+          'Xizmat narxlari, ish qoidalari, majburiy maydonlar va bildirishnoma turlari — korxona o‘zi belgilaydi.',
+      },
+      languages: {
+        title: 'Ko‘p tilli interfeys',
+        description:
+          'O‘zbek (lotin va kirill), rus, ingliz. Har bir xodim o‘ziga qulay tilni tanlaydi.',
+      },
+    },
+    trustEyebrow: 'Ishonch',
+    trustTitle: 'Ma’lumot xavfsizligi va nazorat',
+    trustSubtitle:
+      'Kim nima qilgani yozib boriladi, ruxsatlar esa korxona qoidasiga bo‘ysunadi.',
+    trust: {
+      isolation: {
+        title: 'Korxona ma’lumoti ajratilgan',
+        description:
+          'Har bir korxona ma’lumoti alohida yuritiladi — xodim faqat o‘z korxonasi doirasida ishlaydi.',
+      },
+      permissions: {
+        title: 'Amal huquqlari sozlanadi',
+        description:
+          'Kim qabul qiladi, kim kassani yopadi — «Ish qoidalari»da belgilanadi va server darajasida tekshiriladi.',
+      },
+      audit: {
+        title: 'Nazorat jurnali',
+        description:
+          'Kim, nimani, nimadan nimaga o‘zgartirgani saqlanadi — bahsli holatda dalil bo‘ladi.',
+      },
+      retention: {
+        title: 'Saqlash muddati sizda',
+        description:
+          'Buyurtma tarixi va nazorat jurnalining saqlanish muddati alohida sozlanadi; standart holatda cheksiz.',
+      },
+    },
+    faqEyebrow: 'Savol-javob',
+    faqTitle: 'Ko‘p so‘raladigan savollar',
+    faqSubtitle: 'Tizimni joriy qilishdan oldin eng ko‘p beriladigan savollar.',
+    faq: {
+      q1: {
+        question: 'Ma’lumotlarimizni boshqa korxona ko‘radimi?',
+        answer:
+          'Yo‘q. Har bir korxona ma’lumoti alohida ajratilgan; foydalanuvchi faqat o‘z korxonasidagi buyurtma, mijoz va moliyani ko‘radi.',
+      },
+      q2: {
+        question: 'Kim qaysi amalni bajarishini o‘zimiz belgilay olamizmi?',
+        answer:
+          'Ha. «Sozlamalar → Ish qoidalari»da har bir amal uchun rollar tanlanadi. Korxona rahbari esa har doim ruxsatli bo‘ladi.',
+      },
+      q3: {
+        question: 'Xodimlar telefondan foydalana oladimi?',
+        answer:
+          'Ha. Interfeys telefon ekraniga moslashgan, muhim hodisalar esa Telegram bot orqali xodim va mijozga yetib boradi.',
+      },
+      q4: {
+        question: 'Sexsiz, mijoz manzilida ishlasak-chi?',
+        answer:
+          'Joyida yuvish rejimi aynan shuning uchun: vazifa ochiq navbatga tushadi, yuvuvchi manzilda yakunlaydi, yig‘ilgan naqd keyin kassaga topshiriladi.',
+      },
+      q5: {
+        question: 'Eski buyurtmalar qancha saqlanadi?',
+        answer:
+          'Standart holatda cheksiz. Korxona xohlasa, buyurtma tarixi va nazorat jurnali uchun saqlash muddatini alohida belgilaydi.',
+      },
+    },
+    contactsEyebrow: 'Aloqa',
+    contactsTitle: 'Biz bilan bog‘laning',
+    contactsDescription:
+      'Demo, joriy etish yoki texnik yordam — savolingizni yozing, jamoamiz javob beradi.',
+    supportLabel: 'Qo‘llab-quvvatlash',
+    salesLabel: 'Savdo',
     telegramLabel: 'Telegram',
-    telegramHandle: '@smartwash_uz',
     emailLabel: 'Elektron pochta',
-    email: 'support@smartwash.uz',
+    instagramLabel: 'Instagram',
+    facebookLabel: 'Facebook',
+    websiteLabel: 'Veb-sayt',
+    copyLabel: 'Nusxalash',
+    copiedLabel: 'Nusxalandi',
+    noContacts: 'Aloqa ma’lumotlari tez orada qo‘shiladi',
     hoursLabel: 'Ish vaqti',
     hoursValue: 'Dushanba – Juma, 09:00 – 18:00',
     versionLabel: 'Versiya',
-    versionValue: '1.0.0',
   },
   notifications: {
+    categories: { order: 'Buyurtma', task: 'Vazifa', payment: 'To\'lov', warehouse: 'Ombor', system: 'Tizim' },
     title: 'Bildirishnomalar',
     ariaLabel: 'Bildirishnomalar',
     empty: 'Hozircha bildirishnoma yo\'q',
@@ -4253,12 +5619,18 @@ export const uzLatn = {
     description: 'Qaysi bildirishnomalar va qaysi kanal orqali borishini boshqaring',
     save: 'Saqlash',
     saved: 'Sozlamalar saqlandi',
-    providerHint: 'SMS va Telegram real yuborish uchun provayder keyinroq ulanadi.',
+    providerHint: 'Telegram xabarlarini SmartWash boti yetkazadi — xodimlarga ham, mijozlarga ham (korxona o‘z mijoz botini ulagan bo‘lsa, mijozlarga o‘sha bot yozadi). SMS hozircha yuborilmaydi: provayder ulanmagan.',
     audiences: { staff: 'Xodimlar', customer: 'Mijozlar' },
-    channels: { in_app: 'Ilovada', sms: 'SMS', telegram: 'Telegram' },
+    channels: {
+      in_app: 'Ilovada',
+      push: 'Telefonga bildirishnoma',
+      sms: 'SMS',
+      telegram: 'Telegram',
+    },
     topics: {
       new_order: 'Yangi buyurtma',
       pickup: 'Olib kelish',
+      on_site: 'Joyida yuvish',
       intake: 'Sexga qabul qilish',
       wash_queue: 'Yuvish navbati',
       packaging: 'Qadoqlash',
@@ -4267,17 +5639,100 @@ export const uzLatn = {
       payments: 'To\'lov va kassa',
       warehouse: 'Ombor',
       followup: 'Qayta qo\'ng\'iroq',
+      quality: 'Sifat nazorati',
       customer_pickup: 'Olib kelish xabari',
+      customer_onsite_visit: 'Mijozga: tashrif xabari',
       customer_delivery: 'Yetkazish xabarlari',
       customer_ready: 'Yakunlash va topshirish',
       debt: 'Qarz muddati',
       customer_debt: 'Mijozga: qarz muddati',
       security: 'Xavfsizlik',
+      subscription: 'Obuna',
     },
     notification: 'Bildirishnoma',
     who: 'Kimga',
     when: 'Qachon yuboriladi?',
     examples: {
+      open_order: {
+        text: 'Yangi ochiq buyurtma',
+        who: 'Barcha haydovchilar',
+        when: 'Haydovchisiz (ochiq) oddiy buyurtma yaratilganda',
+      },
+      open_order_express: {
+        text: '⚡ Tezkor ochiq buyurtma (oddiydan ajralib turadi)',
+        who: 'Barcha haydovchilar',
+        when: 'Haydovchisiz tezkor (express) buyurtma yaratilganda',
+      },
+      order_claimed: {
+        text: 'Haydovchi buyurtmani oldi',
+        who: 'Operator va rahbar',
+        when: 'Haydovchi ochiq buyurtmani o\'ziga olganda',
+      },
+      onsite_open: {
+        text: 'Yangi ochiq joyida yuvish',
+        who: 'Barcha joyida yuvuvchilar',
+        when: 'Yuvuvchisiz (ochiq) joyida yuvish buyurtmasi yaratilganda',
+      },
+      onsite_claimed: {
+        text: 'Joyida yuvuvchi buyurtmani oldi',
+        who: 'Operator va rahbar',
+        when: 'Yuvuvchi ochiq joyida yuvishni o\'ziga olganda',
+      },
+      express_waiting: {
+        text: 'Tezkor buyurtma hali olinmadi',
+        who: 'Barcha haydovchilar va operator',
+        when: 'Tezkor buyurtma 20 daqiqadan beri olinmay turganda',
+      },
+      priority_changed_express: {
+        text: 'Buyurtma tezkor qilindi',
+        who: 'Joriy bosqich xodimlari va operator',
+        when: 'Operator/admin ochiq buyurtmani tezkorga o‘tkazganda',
+      },
+      express_stuck_wash: {
+        text: 'Tezkor yuvish kutmoqda',
+        who: 'Yuvuvchilar va operator',
+        when: 'Tezkor buyurtma sexda ~45 daqiqadan beri siljimayotganda',
+      },
+      express_stuck_pack: {
+        text: 'Tezkor qadoqlash kutmoqda',
+        who: 'Qadoqlovchilar va operator',
+        when: 'Tezkor buyurtma qadoqlashda ~45 daqiqadan beri siljimayotganda',
+      },
+      express_stuck_ready: {
+        text: 'Tezkor yetkazish kutmoqda',
+        who: 'Operator va rahbar',
+        when: 'Tezkor buyurtma tayyor holatda ~45 daqiqadan beri turib qolganda',
+      },
+      pickup_assigned: {
+        text: 'Sizga buyurtmani olib kelish tayinlandi',
+        who: 'Tayinlangan haydovchi',
+        when: 'Operator haydovchini biriktirganda',
+      },
+      pickup_reminder: {
+        text: 'Olib kelish vaqti yaqinlashdi (qancha qolgani bilan)',
+        who: 'Haydovchi va operator',
+        when: 'Belgilangan vaqtga ~1 soat va ~15 daqiqa qolganda',
+      },
+      onsite_assigned: {
+        text: 'Sizga joyida yuvish tayinlandi',
+        who: 'Tayinlangan joyida yuvuvchi',
+        when: 'Operator joyida yuvuvchini biriktirganda',
+      },
+      onsite_reminder: {
+        text: 'Tashrif vaqti yaqinlashdi (qancha qolgani bilan)',
+        who: 'Joyida yuvuvchi va operator',
+        when: 'Belgilangan vaqtga ~1 soat va ~15 daqiqa qolganda',
+      },
+      onsite_rewash_requested: {
+        text: 'Mijoz shikoyati: qayta yuvish kerak',
+        who: 'Tayinlangan joyida yuvuvchi',
+        when: 'Yakunlangan joyida yuvish qayta yuvishga ochilganda',
+      },
+      onsite_completed: {
+        text: 'Joyida yuvish yakunlandi',
+        who: 'Operator va rahbar',
+        when: 'Yuvuvchi mijoz manzilida ishni yakunlaganda',
+      },
       intake_pickup: {
         text: 'Sexga buyurtma keldi — qabul qiling',
         who: 'Rahbar va qadoqlovchi',
@@ -4293,6 +5748,11 @@ export const uzLatn = {
         who: 'Rahbar va qadoqlovchi',
         when: 'Haydovchi mijozdan qaytarib kelganda',
       },
+      items_queued: {
+        text: 'Yuvish navbatiga yangi buyumlar tushdi',
+        who: 'Yuvuvchilar',
+        when: 'Haydovchi mijozdan buyumlarni qabul qilganda',
+      },
       rewash_driver: {
         text: 'Siz yuvgan buyum mijozdan qaytdi — haydovchi qayta yuvishga yubordi',
         who: 'Buyumni yuvgan yuvuvchi',
@@ -4303,10 +5763,240 @@ export const uzLatn = {
         who: 'Buyumni yuvgan yuvuvchi',
         when: 'Qadoqlovchi qadoqlash paytida qayta yuvishga yuborganda',
       },
+      items_added: {
+        text: 'Buyurtmaga yangi buyumlar qo\'shildi',
+        who: 'Yuvuvchilar',
+        when: 'Mavjud buyurtmaga yangi buyum qo\'shilganda',
+      },
+      washer_join_requested: {
+        text: 'Yuvuvchi qo\'shilishni so\'radi',
+        who: 'Asosiy yuvuvchi',
+        when: 'Boshqa yuvuvchi shu buyumga qo\'shilishni so\'raganda',
+      },
+      washer_joined: {
+        text: 'Siz yuvishga qo\'shildingiz',
+        who: 'Qo\'shilgan yuvuvchi',
+        when: 'Asosiy yuvuvchi sizni qo\'shganda yoki so\'rovingiz tasdiqlanganda',
+      },
+      item_washed: {
+        text: 'Buyum qadoqlashga tayyor',
+        who: 'Qadoqlovchilar',
+        when: 'Buyum yuvilib bo\'lganda',
+      },
+      packager_join_requested: {
+        text: 'Qadoqlovchi qo\'shilishni so\'radi',
+        who: 'Asosiy qadoqlovchi',
+        when: 'Boshqa qadoqlovchi shu buyumga qo\'shilishni so\'raganda',
+      },
+      packager_joined: {
+        text: 'Siz qadoqlashga qo\'shildingiz',
+        who: 'Qo\'shilgan qadoqlovchi',
+        when: 'Asosiy qadoqlovchi sizni qo\'shganda yoki so\'rovingiz tasdiqlanganda',
+      },
+      order_packaged: {
+        text: 'Buyurtma tayyor — yetkazishni rejalashtiring',
+        who: 'Operator va rahbar',
+        when: 'Buyurtmaning barcha buyumlari qadoqlanganda',
+      },
+      delivery_assigned: {
+        text: 'Sizga buyurtmani yetkazish tayinlandi',
+        who: 'Tayinlangan haydovchi',
+        when: 'Operator buyurtma tayyor bo‘lgach yetkazishni rejalashtirganda',
+      },
+      delivery_rescheduled: {
+        text: 'Yetkazish vaqti o\'zgardi',
+        who: 'Tayinlangan haydovchi',
+        when: 'Operator yetkazish vaqtini o\'zgartirganda',
+      },
+      delivery_reminder: {
+        text: 'Yetkazish vaqti yaqinlashdi (qancha qolgani bilan)',
+        who: 'Haydovchi va operator',
+        when: 'Belgilangan vaqtga ~1 soat va ~15 daqiqa qolganda',
+      },
+      delivery_completed: {
+        text: 'Buyurtma yetkazildi',
+        who: 'Operator va rahbar',
+        when: 'Haydovchi buyurtmani yetkazib bo\'lganda',
+      },
+      returned_from_delivery: {
+        text: 'Buyurtma yetkazishdan qaytdi',
+        who: 'Operator va rahbar',
+        when: 'Buyurtma yetkazib bo\'lmay qaytarilganda',
+      },
       returned_for_rewash: {
         text: 'Buyum(lar) qayta yuvishga qaytdi',
         who: 'Operator va rahbar',
         when: 'Mijoz ba\'zi buyumlarni qayta yuvishga qaytarganda',
+      },
+      payment_received: {
+        text: 'To\'lov qabul qilindi',
+        who: 'Hisobchi va rahbar',
+        when: 'Buyurtma uchun to\'lov qabul qilinganda',
+      },
+      payment_collected_driver: {
+        text: 'Haydovchi mijozdan to\'lov oldi',
+        who: 'Hisobchi va rahbar',
+        when: 'Haydovchi mijozdan to\'lovni qabul qilganda',
+      },
+      payment_collected_onsite: {
+        text: 'Joyida yuvuvchi mijozdan to\'lov oldi',
+        who: 'Hisobchi va rahbar',
+        when: 'Joyida yuvuvchi mijozdan to\'lovni qabul qilganda',
+      },
+      handover_confirmed: {
+        text: 'Topshirgan naqd pulingiz qabul qilindi',
+        who: 'Naqdni topshirgan haydovchi',
+        when: 'Kassa haydovchidan naqd pulni qabul qilganda',
+      },
+      debt_repaid: {
+        text: 'Qarz to\'landi',
+        who: 'Hisobchi va rahbar',
+        when: 'Mijoz qarzini to\'laganda',
+      },
+      amount_waived: {
+        text: 'Qoldiq summa kechib yuborildi',
+        who: 'Hisobchi va rahbar',
+        when: 'Operator qoldiq summani kechib yuborganda',
+      },
+      order_closed: {
+        text: 'Buyurtma yopildi',
+        who: 'Operator, hisobchi va rahbar',
+        when: 'Buyurtma to\'liq yopilganda',
+      },
+      storage_requested: {
+        text: 'Buyurtmani omborga joylashtiring',
+        who: 'Qadoqlovchilar',
+        when: 'Buyurtmani omborga qo\'yish so\'ralganda',
+      },
+      storage_confirmed: {
+        text: 'Buyurtma omborga joylandi',
+        who: 'Operator va rahbar',
+        when: 'Qadoqlovchi buyurtmani omborga joylashtirganda',
+      },
+      storage_retrieval_prior: {
+        text: 'Ertaga topshirish kerak',
+        who: 'Operator va rahbar',
+        when: 'Ombordan topshirish sanasidan bir kun oldin',
+      },
+      storage_retrieval_today: {
+        text: 'Bugun topshirish kerak',
+        who: 'Operator va rahbar',
+        when: 'Ombordan topshirish kuni ertalab',
+      },
+      followup_reminder: {
+        text: 'Qayta qo\'ng\'iroq vaqti keldi',
+        who: 'Mas\'ul operator va rahbar',
+        when: 'Rejalashtirilgan qayta qo\'ng\'iroq vaqti kelganda',
+      },
+      quality_call_reminder: {
+        text: 'Sifat baholash qo\'ng\'irog\'i vaqti keldi',
+        who: 'Operator va rahbar',
+        when: 'Buyurtma yetkazilgach, ertasi kuni belgilangan vaqtda',
+      },
+      quality_complaint: {
+        text: 'Sifat bo\'yicha shikoyat keldi',
+        who: 'Operator va rahbar',
+        when: 'Mijoz sifat qo\'ng\'irog\'ida norozilik bildirganda',
+      },
+      debt_reminder_prior: {
+        text: 'Mijoz qarzi muddati ertaga',
+        who: 'Hisobchi va rahbar',
+        when: 'Qarz to\'lash muddatidan bir kun oldin',
+      },
+      debt_reminder_today: {
+        text: 'Mijoz qarzi muddati bugun',
+        who: 'Hisobchi va rahbar',
+        when: 'Qarz to\'lash muddati kelgan kuni ertalab',
+      },
+      customer_pickup_en_route: {
+        text: 'Haydovchimiz buyurtmangizni olishga chiqdi',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Haydovchi mijozga yo\'lga chiqqanda',
+      },
+      customer_onsite_en_route: {
+        text: 'Yuvuvchimiz tashrifga yo\'lga chiqdi',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Joyida yuvuvchi mijozga yo\'lga chiqqanda',
+      },
+      customer_delivery_ready: {
+        text: 'Buyurtmangiz yetkazishga tayyor',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Yetkazish rejalashtirilganda',
+      },
+      customer_delivery_en_route: {
+        text: 'Buyurtmangiz yetkazish uchun yo\'lga chiqdi',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Haydovchi yetkazishga chiqqanda',
+      },
+      customer_delivery_rescheduled: {
+        text: 'Yetkazish vaqti yangilandi',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Yetkazish vaqti o\'zgartirilganda',
+      },
+      security_new_device: {
+        text: 'Yangi qurilmadan kirish',
+        who: 'Rahbar',
+        when: 'Xodim tanishmagan qurilmadan tizimga kirganda',
+      },
+      security_login_bruteforce: {
+        text: 'Ko‘p marta noto‘g‘ri kirish',
+        who: 'Rahbar',
+        when: '15 daqiqada 5+ muvaffaqiyatsiz login urinishi',
+      },
+      subscription_expiring: {
+        text: 'Obuna muddati tugayapti (7, 3 va 1 kun qolganda)',
+        who: 'Korxona rahbari',
+        when: 'Obuna tugashiga 7, 3 va 1 kun qolganda',
+      },
+      subscription_expired: {
+        text: 'Obuna muddati tugadi — tizim faqat ko\'rish rejimida',
+        who: 'Korxona rahbari',
+        when: 'Muddat va imtiyozli muhlat tugaganda',
+      },
+      subscription_renewed: {
+        text: 'Obuna uzaytirildi (yangi muddat bilan)',
+        who: 'Korxona rahbari',
+        when: 'Platforma to\'lovni qayd etib muddatni uzaytirganda',
+      },
+      subscription_suspended: {
+        text: 'Obuna to\'xtatildi',
+        who: 'Korxona rahbari',
+        when: 'Platforma obunani qo\'lda to\'xtatganda',
+      },
+      subscription_resumed: {
+        text: 'Obuna tiklandi — tizim to\'liq ishlaydi',
+        who: 'Korxona rahbari',
+        when: 'Platforma to\'xtatilgan obunani tiklaganda',
+      },
+      subscription_cancelled: {
+        text: 'Obuna bekor qilindi — kirish yopildi',
+        who: 'Korxona rahbari',
+        when: 'Platforma shartnomani bekor qilganda',
+      },
+      customer_order_closed: {
+        text: 'Buyurtmangiz yakunlandi — rahmat!',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Buyurtma to\'liq yopilganda',
+      },
+      customer_storage_prior: {
+        text: 'Buyurtmangiz ertaga topshirishga tayyor bo\'ladi',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Ombordan topshirishga bir kun qolganda',
+      },
+      customer_storage_today: {
+        text: 'Buyurtmangizni bugun olib ketishingiz mumkin',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Ombordan topshirish kuni',
+      },
+      customer_debt_prior: {
+        text: 'Qarz to\'lash muddatingiz ertaga tugaydi',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Qarz muddatidan bir kun oldin',
+      },
+      customer_debt_today: {
+        text: 'Bugun qarzni to\'lash muddati',
+        who: 'Mijoz (SMS/Telegram)',
+        when: 'Qarz muddati kelgan kuni',
       },
     },
   },
@@ -4374,6 +6064,22 @@ export const uzLatn = {
     quality_complaint: { title: 'Sifat bo\'yicha shikoyat — {{name}}', body: 'Mijoz xizmat sifatidan norozi.' },
     express_waiting: { title: 'Tezkor buyurtma hali olinmadi — #{{n}}', body: 'Buyurtmani tezroq olib keling.' },
     express_waiting_onsite: { title: 'Tezkor joyida yuvish hali olinmadi — #{{n}}', body: 'Joyida yuvish vazifasini tezroq oling.' },
+    priority_changed_express: {
+      title: '⚡ Buyurtma tezkor qilindi — #{{n}}',
+      body: 'Birinchi qilinishi kerak.{{reason}}',
+    },
+    express_stuck_wash: {
+      title: '⚡ Tezkor yuvish kutmoqda — #{{n}}',
+      body: 'Tezkor buyurtma — yuvishni birinchi qiling.',
+    },
+    express_stuck_pack: {
+      title: '⚡ Tezkor qadoqlash kutmoqda — #{{n}}',
+      body: 'Tezkor buyurtma — qadoqlashni birinchi qiling.',
+    },
+    express_stuck_ready: {
+      title: '⚡ Tezkor yetkazish kutmoqda — #{{n}}',
+      body: 'Tezkor buyurtma tayyor — yetkazishni tezroq rejalashtiring.',
+    },
     debt_prior: { title: 'Mijoz qarzi muddati ertaga — {{name}}', body: 'Qarz: {{amount}} so\'m · Tel: {{phone}}' },
     debt_today: { title: 'Mijoz qarzi muddati bugun — {{name}}', body: 'Qarz: {{amount}} so\'m · Tel: {{phone}}' },
   },
@@ -4513,6 +6219,45 @@ export const uzLatn = {
           hint: 'Akvizitsiya + sifat qo‘ng‘iroqlari.',
         },
       },
+    },
+  },
+  mobile: {
+    list: {
+      backToTop: 'Yuqoriga',
+    },
+    tabLabels: { tasks: 'Vazifalar', myWork: 'Ishlarim', myCash: 'Naqd pul', followUps: 'Qo\'ng\'iroq', dashboard: 'Bosh sahifa' },
+    orderTabs: { summary: 'Ma\'lumot', items: 'Buyumlar', history: 'Tarix' },
+    tabs: { more: 'Yana' },
+    common: {
+      retry: 'Qayta urinish',
+      offline: "Internet aloqasi yo'q",
+      offlineHint: "Ko'rsatilayotgan ma'lumot eski bo'lishi mumkin.",
+      loadFailed: "Ma'lumotni yuklab bo'lmadi",
+      comingSoon: 'Bu bo\u2018lim mobil ilovada tayyorlanmoqda',
+      comingSoonHint: 'Hozircha uni web versiyada oching.',
+    },
+    login: { submit: 'Kirish', failed: "Telefon yoki parol noto'g'ri" },
+    home: {
+      greeting: 'Salom, {{name}}',
+      overview: 'Bugungi holat',
+    },
+    camera: {
+      permissionHint: 'Rasm olish uchun kameraga ruxsat bering.',
+    },
+    more: {
+      title: 'Yana',
+      logoutConfirm: 'Hisobdan chiqasizmi?',
+      logoutHint: "Keyingi safar telefon va parol qayta so'raladi.",
+      accountSection: 'Hisob',
+      accountHint: 'Profil, ko‘rinish va sozlamalar',
+      frequent: 'Tez-tez',
+    },
+    appearance: {
+      theme: 'Mavzu',
+      light: "Yorug'",
+      dark: "To'q",
+      system: "Tizim bo'yicha",
+      language: 'Til',
     },
   },
 };

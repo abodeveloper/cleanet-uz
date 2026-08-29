@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import {
@@ -15,6 +15,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { loginSchema, useLogin, type LoginFormData, authApi } from '@/modules/auth';
 import { Form } from '@/components/ui/form';
 import {
@@ -108,7 +109,11 @@ export function LoginPage() {
   const title =
     mode === 'login'
       ? t('login.form.title')
-      : t('login.form.forgotTitle');
+      : mode === 'forgot-otp'
+        ? t('login.form.forgotCode')
+        : mode === 'forgot-password'
+          ? t('login.form.forgotNewPassword')
+          : t('login.form.forgotTitle');
   const description =
     mode === 'login'
       ? t('login.form.description')
@@ -410,9 +415,8 @@ function ForgotPasswordPanel({
   const [resendIn, setResendIn] = useState(60);
   const [timerKey, setTimerKey] = useState(0);
 
-  useEffect(() => {
-    setPhone(initialPhone);
-  }, [initialPhone]);
+  // Kirish shaklida kiritilgan raqam bu yerga ko'chadi.
+  useOnValueChange(initialPhone, setPhone);
 
   const requestCode = async () => {
     setSubmitting(true);
@@ -549,6 +553,7 @@ function ForgotPasswordPanel({
         timerKey={timerKey}
         onResend={requestCode}
         onSubmit={handleVerify}
+        onChangePhone={() => onModeChange('forgot-request')}
         onBack={onBackToLogin}
       />
     );
@@ -562,6 +567,7 @@ function ForgotPasswordPanel({
       onConfirmPasswordChange={setConfirmPassword}
       submitting={submitting}
       onSubmit={handleResetPassword}
+      onBackToCode={() => onModeChange('forgot-otp')}
       onBack={onBackToLogin}
     />
   );
@@ -594,6 +600,7 @@ function ForgotOtpForm({
   timerKey,
   onResend,
   onSubmit,
+  onChangePhone,
   onBack,
 }: {
   phone: string;
@@ -606,17 +613,24 @@ function ForgotOtpForm({
   timerKey: number;
   onResend: () => Promise<void>;
   onSubmit: (e: FormEvent) => void;
+  onChangePhone: () => void;
   onBack: () => void;
 }) {
   const { t } = useTranslation();
   const [expireLeft, setExpireLeft] = useState(expiresInSeconds);
   const [resendLeft, setResendLeft] = useState(resendInSeconds);
   const [resending, setResending] = useState(false);
+  const autoVerifyKey = useRef<string | null>(null);
 
-  useEffect(() => {
-    setExpireLeft(expiresInSeconds);
-    setResendLeft(resendInSeconds);
-  }, [timerKey, expiresInSeconds, resendInSeconds]);
+  // Yangi kod so'ralganda taymerlar qaytadan boshlanadi.
+  useOnValueChange(
+    [timerKey, expiresInSeconds, resendInSeconds].join('|'),
+    () => {
+      setExpireLeft(expiresInSeconds);
+      setResendLeft(resendInSeconds);
+      autoVerifyKey.current = null;
+    },
+  );
 
   useEffect(() => {
     if (expireLeft <= 0) return;
@@ -633,6 +647,19 @@ function ForgotOtpForm({
   const expired = expireLeft <= 0;
   const canResend = resendLeft <= 0 && !submitting && !resending;
 
+  useEffect(() => {
+    if (code.length < OTP_LENGTH) {
+      autoVerifyKey.current = null;
+      return;
+    }
+    if (expired || submitting) return;
+    const key = `${phone}:${code}`;
+    if (autoVerifyKey.current === key) return;
+    autoVerifyKey.current = key;
+    const form = document.getElementById('forgot-otp-form') as HTMLFormElement | null;
+    form?.requestSubmit();
+  }, [code, expired, submitting, phone]);
+
   const handleResend = async () => {
     if (!canResend) return;
     setResending(true);
@@ -644,7 +671,7 @@ function ForgotOtpForm({
   };
 
   return (
-    <form onSubmit={onSubmit} className="space-y-6">
+    <form id="forgot-otp-form" onSubmit={onSubmit} className="space-y-6">
       <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 px-3.5 py-3">
         <div className="min-w-0">
           <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
@@ -653,6 +680,13 @@ function ForgotOtpForm({
           <p className="mt-0.5 truncate text-sm font-semibold tabular-nums text-card-foreground">
             {phone}
           </p>
+          <button
+            type="button"
+            onClick={onChangePhone}
+            className="mt-1 text-xs font-medium text-primary transition-colors hover:text-primary/80"
+          >
+            {t('login.form.forgotChangePhone')}
+          </button>
         </div>
         <span
           className={cn(
@@ -677,7 +711,10 @@ function ForgotOtpForm({
         <OtpInput
           length={OTP_LENGTH}
           value={code}
-          onChange={onCodeChange}
+          onChange={(next) => {
+            if (next !== code) autoVerifyKey.current = null;
+            onCodeChange(next);
+          }}
           disabled={submitting || expired}
           autoFocus
           aria-label={t('login.form.forgotCode')}
@@ -746,6 +783,7 @@ function ForgotNewPasswordForm({
   onConfirmPasswordChange,
   submitting,
   onSubmit,
+  onBackToCode,
   onBack,
 }: {
   newPassword: string;
@@ -754,6 +792,7 @@ function ForgotNewPasswordForm({
   onConfirmPasswordChange: (v: string) => void;
   submitting: boolean;
   onSubmit: (e: FormEvent) => void;
+  onBackToCode: () => void;
   onBack: () => void;
 }) {
   const { t } = useTranslation();
@@ -832,7 +871,18 @@ function ForgotNewPasswordForm({
             t('login.form.forgotConfirm')
           )}
         </Button>
-        <ForgotFooter onBack={onBack} />
+        <div className="space-y-2">
+          <p className="text-center text-sm text-muted-foreground">
+            <button
+              type="button"
+              onClick={onBackToCode}
+              className="font-medium text-primary transition-colors hover:text-primary/80"
+            >
+              {t('common.actions.back')}
+            </button>
+          </p>
+          <ForgotFooter onBack={onBack} />
+        </div>
       </div>
     </form>
   );

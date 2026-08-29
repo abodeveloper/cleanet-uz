@@ -101,6 +101,9 @@ interface EmployeePay {
   rewashCount: number;
   workCount: number;
   totalMeasure: number;
+  measureSqm: number;
+  measureKg: number;
+  measurePiece: number;
   pickupCount: number;
   deliveryCount: number;
   orderCount: number;
@@ -1524,6 +1527,9 @@ export class PayrollService {
       rewashCount: 0,
       workCount: 0,
       totalMeasure: 0,
+      measureSqm: 0,
+      measureKg: 0,
+      measurePiece: 0,
       pickupCount: 0,
       deliveryCount: 0,
       orderCount: 0,
@@ -1664,9 +1670,14 @@ export class PayrollService {
           log,
         );
         const e = ensure(log.workerId, worker.fullName);
+        const weighted = measure * share;
         e.variableAmount += earned * share;
         e.workCount += share;
-        e.totalMeasure += measure * share;
+        e.totalMeasure += weighted;
+        const unit = item.service.unitType;
+        if (unit === ServiceUnitType.SQ_METER) e.measureSqm += weighted;
+        else if (unit === ServiceUnitType.KG) e.measureKg += weighted;
+        else if (unit === ServiceUnitType.PIECE) e.measurePiece += weighted;
         e.logIds.push(log.id);
         markDay(log.workerId, completedAtByOrder.get(log.orderId));
       }
@@ -4233,6 +4244,9 @@ export class PayrollService {
           : ('worker' as const),
       workCount: counted.toFixed(2),
       totalMeasure: (me?.totalMeasure ?? 0).toFixed(2),
+      measureSqm: (me?.measureSqm ?? 0).toFixed(2),
+      measureKg: (me?.measureKg ?? 0).toFixed(2),
+      measurePiece: (me?.measurePiece ?? 0).toFixed(2),
       earned: (me?.earned ?? 0).toFixed(2),
       baseAmount: (me?.baseAmount ?? 0).toFixed(2),
       variableAmount: (me?.variableAmount ?? 0).toFixed(2),

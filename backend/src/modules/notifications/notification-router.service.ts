@@ -398,6 +398,8 @@ export class NotificationRouterService {
         break;
       }
 
+      // Joyida yuvishda yetkazish bosqichi yo'q — ish mijoz manzilida yakunlanadi.
+      case OrderActivityType.ON_SITE_COMPLETED:
       case OrderActivityType.DELIVERY_COMPLETED: {
         const staff = await this.recipients.operatorsAndAdmins(companyId);
         this.addAll(result, staff, {
@@ -697,11 +699,8 @@ export class NotificationRouterService {
       // ===== Ombor =====
 
       case OrderActivityType.STORAGE_REQUESTED: {
-        const packagers = await this.recipients.byRole(
-          companyId,
-          UserRole.PACKAGER,
-        );
-        this.addAll(result, packagers, {
+        const receivers = await this.recipients.warehouseReceivers(companyId);
+        this.addAll(result, receivers, {
           category: NotificationCategory.WAREHOUSE,
           type: event.activityType,
           title: `Omborga joylashtirish kerak — #${n}`,
@@ -718,6 +717,39 @@ export class NotificationRouterService {
           type: event.activityType,
           title: `Buyurtma omborga joylandi — #${n}`,
           data: this.d(order, 'storage_confirmed'),
+        });
+        break;
+      }
+
+      case OrderActivityType.PRIORITY_CHANGED: {
+        const toPriority = this.metaChangeTo(event, 'priority');
+        const reason =
+          this.metaStr(event, 'note') ||
+          (typeof event.metadata?.note === 'string'
+            ? event.metadata.note
+            : null);
+        // Faqat tezkorga o‘tkazilganda shovqin — oddiyga qaytishda xodimlarni
+        // bezovta qilmaymiz (jurnal yetarli).
+        if (toPriority !== OrderPriority.EXPRESS) break;
+
+        const recipientIds = new Set<string>(
+          await this.recipients.operatorsAndAdmins(companyId),
+        );
+        for (const id of await this.priorityChangeRecipients(order)) {
+          recipientIds.add(id);
+        }
+        // Belgilagan odamga o‘zi haqida xabar kerak emas.
+        if (event.performedById) recipientIds.delete(event.performedById);
+
+        const reasonPart = reason?.trim() ? ` Sabab: ${reason.trim()}` : '';
+        this.addAll(result, [...recipientIds], {
+          category: NotificationCategory.TASK,
+          type: event.activityType,
+          title: `⚡ Buyurtma tezkor qilindi — #${n}`,
+          body: `Birinchi qilinishi kerak.${reasonPart}`.trim(),
+          data: this.d(order, 'priority_changed_express', {
+            reason: reasonPart,
+          }),
         });
         break;
       }
@@ -840,6 +872,118 @@ export class NotificationRouterService {
   private metaStr(event: OrderActivityEvent, key: string): string | null {
     const value = event.metadata?.[key];
     return typeof value === 'string' && value ? value : null;
+  }
+
+  /** `metadata.changes.<field>.to` — prioritet o‘zgarishi uchun. */
+  private metaChangeTo(
+    event: OrderActivityEvent,
+    field: string,
+  ): string | null {
+    const changes = event.metadata?.changes;
+    if (!changes || typeof changes !== 'object') return null;
+    const row = (changes as Record<string, unknown>)[field];
+    if (!row || typeof row !== 'object') return null;
+    const to = (row as Record<string, unknown>).to;
+    return typeof to === 'string' && to ? to : null;
+  }
+
+  /**
+   * Tezkor qilinganda joriy bosqichdagi xodimlar — og‘zaki aytish o‘rniga.
+   * Hali biriktirilmagan ochiq ishda — shu rolning hammasi.
+   */
+  private async priorityChangeRecipients(order: Order): Promise<string[]> {
+    const companyId = order.companyId;
+    const status = order.status;
+    const isOnSite = order.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
+    const ids = new Set<string>();
+
+    const add = (id: string | null | undefined) => {
+      if (id) ids.add(id);
+    };
+
+    if (isOnSite) {
+      if (order.onSiteWasherId) add(order.onSiteWasherId);
+      else {
+        for (const id of await this.recipients.byRole(
+          companyId,
+          UserRole.ON_SITE_WASHER,
+        )) {
+          ids.add(id);
+        }
+      }
+      return [...ids];
+    }
+
+    if (
+      status === OrderLifecycleStatus.PENDING ||
+      status === OrderLifecycleStatus.IN_TRANSIT
+    ) {
+      if (order.driverId) add(order.driverId);
+      else {
+        for (const id of await this.recipients.byRole(
+          companyId,
+          UserRole.DRIVER,
+        )) {
+          ids.add(id);
+        }
+      }
+      return [...ids];
+    }
+
+    if (
+      status === OrderLifecycleStatus.QUEUED ||
+      status === OrderLifecycleStatus.WASHING
+    ) {
+      for (const item of order.items ?? []) {
+        add(item.workerId);
+      }
+      if (ids.size === 0) {
+        for (const id of await this.recipients.byRole(
+          companyId,
+          UserRole.WASHER,
+        )) {
+          ids.add(id);
+        }
+      }
+      return [...ids];
+    }
+
+    if (
+      status === OrderLifecycleStatus.WASHED ||
+      status === OrderLifecycleStatus.PACKAGING ||
+      status === OrderLifecycleStatus.PACKAGED
+    ) {
+      for (const item of order.items ?? []) {
+        add(item.packagerId);
+      }
+      if (ids.size === 0) {
+        for (const id of await this.recipients.byRole(
+          companyId,
+          UserRole.PACKAGER,
+        )) {
+          ids.add(id);
+        }
+      }
+      return [...ids];
+    }
+
+    if (
+      status === OrderLifecycleStatus.READY_FOR_DELIVERY ||
+      status === OrderLifecycleStatus.OUT_FOR_DELIVERY
+    ) {
+      if (order.deliveryDriverId) add(order.deliveryDriverId);
+      else {
+        for (const id of await this.recipients.byRole(
+          companyId,
+          UserRole.DRIVER,
+        )) {
+          ids.add(id);
+        }
+      }
+      return [...ids];
+    }
+
+    return [...ids];
   }
 
   private paymentMethodLabel(method: string | null): string {

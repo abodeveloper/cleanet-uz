@@ -48,6 +48,25 @@ export function formatPhoneOrDash(value: string | null | undefined): string {
   return formatPhoneDisplay(value) || value;
 }
 
+/**
+ * IP telefoniyadan kelgan raqam. U tashqi raqam ham, ichki (qisqa) raqam ham
+ * bo'lishi mumkin, shuning uchun O'zbekiston formatiga majburan solinmaydi:
+ * `101` dan «+998 10 1» chiqib ketardi.
+ *
+ * Formatlash faqat haqiqiy O'zbekiston raqamiga qo'llanadi — ichki raqam va
+ * chet el raqami o'zi kelgan holida ko'rsatiladi.
+ */
+export function formatCallNumber(value: string | null | undefined): string {
+  if (!value) return '—';
+
+  const digits = value.replace(/\D/g, '');
+  const isUzNumber =
+    digits.length === UZ_PHONE_DIGITS_LENGTH ||
+    (digits.length === UZ_PHONE_DIGITS_LENGTH + 3 && digits.startsWith('998'));
+
+  return isUzNumber ? formatPhoneDisplay(value) : value;
+}
+
 export function toTelHref(phone: string | null | undefined): string | null {
   if (!phone) return null;
   const normalized = normalizePhone(phone);

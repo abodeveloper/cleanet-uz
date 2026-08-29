@@ -54,6 +54,135 @@ export class PlatformSettings {
   })
   geminiModel: string | null;
 
+  /**
+   * Obuna muddati tugagach beriladigan imtiyozli muhlat (kun). Bu davrda
+   * tizim to'liq ishlaydi, faqat qizil ogohlantirish chiqadi.
+   * Korxona darajasida `companies.grace_days` bilan bekor qilinadi.
+   */
+  @Column({ name: 'subscription_grace_days', type: 'int', default: 3 })
+  subscriptionGraceDays: number;
+
+  /** Tugashiga necha kun qolganda ogohlantirish boshlansin. */
+  @Column({ name: 'subscription_warn_days', type: 'int', default: 7 })
+  subscriptionWarnDays: number;
+
+  /**
+   * Muddati tugagan korxona necha kundan keyin avtomatik arxivlanadi.
+   * 0 = avtomatik arxivlash o'chirilgan.
+   */
+  @Column({ name: 'auto_archive_days', type: 'int', default: 90 })
+  autoArchiveDays: number;
+
+  /**
+   * Arxivda shuncha kun turgan korxona «tozalashga tayyor» deb belgilanadi.
+   * Bu FAQAT ro'yxatga tushiradi — o'chirishni har doim odam tasdiqlaydi.
+   */
+  @Column({ name: 'purge_after_days', type: 'int', default: 365 })
+  purgeAfterDays: number;
+
+  /**
+   * Platforma dalillari (obuna amallari va super admin qilgan o'zgarishlar)
+   * necha kun saqlanadi. **0 = cheksiz** — standart holat.
+   *
+   * Ataylab korxonaning `audit_retention_days` idan ALOHIDA: aks holda mijoz
+   * o'z sozlamasini pasaytirib, platformaning to'lov/obuna dalilini o'chirib
+   * yuborardi. Nizoda kimning gapi to'g'ri ekanini shu yozuvlar hal qiladi.
+   */
+  @Column({ name: 'platform_audit_retention_days', type: 'int', default: 0 })
+  platformAuditRetentionDays: number;
+
+  /**
+   * AI savollar jurnali necha kun saqlanadi. **0 = cheksiz.**
+   * Standart 7 kun — tahlil uchun yetarli, bazani to‘ldirmaydi.
+   */
+  @Column({ name: 'ai_assistant_log_retention_days', type: 'int', default: 7 })
+  aiAssistantLogRetentionDays: number;
+
+  /** Yangi korxonaga beriladigan sinov muddati (kun). */
+  @Column({ name: 'subscription_trial_days', type: 'int', default: 14 })
+  subscriptionTrialDays: number;
+
+  /** /platform sahifasi — texnik yordam telefoni */
+  @Column({
+    name: 'support_phone',
+    type: 'varchar',
+    length: 50,
+    nullable: true,
+  })
+  supportPhone: string | null;
+
+  /** /platform sahifasi — savdo telefoni */
+  @Column({
+    name: 'sales_phone',
+    type: 'varchar',
+    length: 50,
+    nullable: true,
+  })
+  salesPhone: string | null;
+
+  /** /platform sahifasi — Telegram aloqa (bot emas) */
+  @Column({
+    name: 'contact_telegram',
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+  })
+  contactTelegram: string | null;
+
+  /** /platform sahifasi — elektron pochta */
+  @Column({
+    name: 'contact_email',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  contactEmail: string | null;
+
+  /** /platform sahifasi — Instagram (@ yoki URL) */
+  @Column({
+    name: 'contact_instagram',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  contactInstagram: string | null;
+
+  /** /platform sahifasi — Facebook (@ yoki URL) */
+  @Column({
+    name: 'contact_facebook',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  contactFacebook: string | null;
+
+  /** /platform sahifasi — veb-sayt URL */
+  @Column({
+    name: 'contact_website',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  contactWebsite: string | null;
+
+  /** Legacy: ish vaqti endi i18n da statik, API orqali o‘zgarmaydi */
+  @Column({
+    name: 'working_hours',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  workingHours: string | null;
+
+  /** /platform sahifasi — versiya */
+  @Column({
+    name: 'platform_version',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
+  platformVersion: string | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

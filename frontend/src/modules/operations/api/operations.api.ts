@@ -7,6 +7,9 @@ export type LogisticsOrderCard = {
   orderNumber: number;
   status: string;
   priority: string;
+  priorityReason?: string | null;
+  promisedAt?: string | null;
+  deadlineAt?: string | null;
   customerName: string;
   customerPhone: string | null;
   address: string | null;
@@ -73,9 +76,18 @@ export type WorkshopItemCard = {
   itemStatus: string;
   isRewash: boolean;
   priority: string;
+  priorityReason?: string | null;
+  promisedAt?: string | null;
+  deliveryScheduledAt?: string | null;
+  deadlineAt?: string | null;
+  urgency?: 'overdue' | 'today' | 'upcoming' | null;
   updatedAt: string;
   durationMinutes: number;
   isStuck: boolean;
+  /** Sexdagi joy, quritish joyi va javon raqami. */
+  intakeLocation: string | null;
+  dryingLocation: string | null;
+  rackNumber: string | null;
   isLead?: boolean;
   share?: string | null;
   workerIds?: string[];

@@ -1,37 +1,65 @@
 import { Link, useParams } from 'react-router-dom';
+import type { ReactNode } from 'react';
 import {
   ArrowLeft,
-  History,
-  Package,
-  Droplets,
   Archive,
-  Ruler,
-  User,
-  RefreshCw,
   CheckCircle2,
-  Clock,
+  Droplets,
+  ExternalLink,
+  History,
+  MapPin,
+  Package,
+  Phone,
+  RefreshCw,
+  Ruler,
+  Sun,
+  TriangleAlert,
+  Users,
+  Wallet,
 } from 'lucide-react';
-import { useItemDetail } from '@/modules/orders';
+import {
+  useItemDetail,
+  useItemRewashHistory,
+  formatShortId,
+  type ItemDetail,
+} from '@/modules/orders';
+import {
+  collectItemPhysicalLocations,
+  physicalLocationLabelKey,
+  type PhysicalLocationCode,
+} from '@/modules/orders/utils/physical-locations';
+import type { WasherShare } from '@/modules/orders/types/order.types';
+import {
+  formatWorkShare,
+  groupItemWorkSessions,
+  type ItemWorkSession,
+} from '@/modules/orders/utils/item-work-sessions';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
 import { OrderActivityTimeline } from '@/components/orders/OrderActivityTimeline';
+import { ItemStageTimeline } from '@/components/orders/OrderStageTimeline';
 import { DefectView } from '@/components/orders/DefectView';
+import { RewashHistoryList } from '@/components/orders/RewashHistoryList';
+import { LeadStar } from '@/components/orders/TeamShareList';
 import { RewashBadge } from '@/pages/tasks/TaskCards';
 import { formatRewashDisplay } from '@/modules/orders/format-rewash';
+import { UserAvatar } from '@/components/common';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
-import { formatMoney, formatMeasureValue, formatSqMeterLabel } from '@/lib/utils';
+import { mediaUrl } from '@/lib/media-url';
+import {
+  formatMoney,
+  formatMeasureValue,
+  formatSqMeterLabel,
+  cn,
+} from '@/lib/utils';
+import { formatPhoneOrDash } from '@/lib/phone';
 
-function measureText(item: {
-  unitType: string | null;
-  quantity: number;
-  area: string | null;
-  width: string | null;
-  length: string | null;
-}): string {
-  if (item.unitType === 'piece') return `${item.quantity} dona`;
+function measureText(item: ItemDetail): string {
+  if (item.unitType === 'piece') {
+    return `${item.quantity} dona`;
+  }
   if (item.unitType === 'kg') {
     const kg = formatMeasureValue(item.area);
     return kg ? `${kg} kg` : '—';
@@ -45,21 +73,239 @@ function measureText(item: {
   );
 }
 
-function InfoRow({
+function FactChip({
   icon: Icon,
   label,
   value,
 }: {
-  icon: typeof User;
+  icon: typeof Ruler;
   label: string;
-  value: React.ReactNode;
+  value: ReactNode;
+}) {
+  if (value == null || value === '' || value === '—') return null;
+  return (
+    <div className="flex min-w-0 items-start gap-2.5 rounded-xl border border-border/70 bg-card px-3 py-2.5">
+      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+        <Icon className="size-3.5" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          {label}
+        </p>
+        <p className="mt-0.5 text-sm font-semibold leading-snug text-foreground">
+          {value}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function TeamMemberRow({
+  member,
+  leadLabel,
+}: {
+  member: WasherShare;
+  leadLabel: string;
+}) {
+  const share = formatWorkShare(member.share);
+  return (
+    <li className="flex items-center gap-2.5">
+      <UserAvatar
+        fullName={member.workerName}
+        className="size-9"
+        fallbackClassName="bg-primary/15 text-xs font-semibold text-primary"
+      />
+      <div className="min-w-0 flex-1">
+        <p className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-sm font-medium">
+            {member.workerName}
+          </span>
+          {member.isLead ? <LeadStar label={leadLabel} /> : null}
+        </p>
+        {share ? (
+          <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
+            {share}
+          </p>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+function TeamCard({
+  title,
+  icon: Icon,
+  members,
+  emptyLabel,
+  leadLabel,
+  tone,
+}: {
+  title: string;
+  icon: typeof Droplets;
+  members: WasherShare[];
+  emptyLabel: string;
+  leadLabel: string;
+  tone: 'wash' | 'pack';
 }) {
   return (
-    <div className="flex items-start gap-2 py-1 text-sm">
-      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-      <span className="text-muted-foreground">{label}:</span>
-      <span className="font-medium">{value}</span>
-    </div>
+    <Card
+      className={cn(
+        'overflow-hidden',
+        tone === 'wash' && 'border-sky-200/80 dark:border-sky-900/50',
+        tone === 'pack' && 'border-emerald-200/80 dark:border-emerald-900/50',
+      )}
+    >
+      <CardHeader className="pb-2">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+          <span
+            className={cn(
+              'flex size-8 items-center justify-center rounded-lg',
+              tone === 'wash' &&
+                'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
+              tone === 'pack' &&
+                'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
+            )}
+          >
+            <Icon className="size-3.5" />
+          </span>
+          {title}
+          {members.length > 0 ? (
+            <Badge variant="muted" className="ml-auto h-5 px-1.5 text-[10px]">
+              {members.length}
+            </Badge>
+          ) : null}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {members.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{emptyLabel}</p>
+        ) : (
+          <ul className="space-y-3">
+            {members.map((m) => (
+              <TeamMemberRow
+                key={m.workerId}
+                member={m}
+                leadLabel={leadLabel}
+              />
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function WorkSessionCard({
+  session,
+  formatDateTime,
+  roleLabel,
+}: {
+  session: ItemWorkSession;
+  formatDateTime: (iso: string) => string;
+  roleLabel: (role: string | null) => string;
+}) {
+  const { t } = useTranslation();
+  const { rewashCategories } = useLabels();
+  const isWash = session.role === 'washer';
+  const rewashText = formatRewashDisplay(rewashCategories, {
+    category: session.rewashCategory,
+    extraCategories: session.rewashExtraCategories,
+    note: session.rewashReason,
+  });
+
+  return (
+    <li
+      className={cn(
+        'rounded-xl border p-3.5',
+        session.status === 'returned'
+          ? 'border-amber-200/90 bg-amber-50/40 dark:border-amber-800/40 dark:bg-amber-950/20'
+          : 'border-border/70 bg-card',
+      )}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span
+            className={cn(
+              'flex size-8 items-center justify-center rounded-lg',
+              isWash
+                ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300'
+                : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
+            )}
+          >
+            {isWash ? (
+              <Droplets className="size-3.5" />
+            ) : (
+              <Package className="size-3.5" />
+            )}
+          </span>
+          <div>
+            <p className="text-sm font-semibold">
+              {isWash
+                ? t('itemDetail.sessionWash')
+                : t('itemDetail.sessionPack')}
+            </p>
+            {session.completedAt ? (
+              <p className="text-xs tabular-nums text-muted-foreground">
+                {formatDateTime(session.completedAt)}
+              </p>
+            ) : null}
+          </div>
+        </div>
+        {session.status === 'returned' ? (
+          <Badge variant="warning" className="gap-1">
+            <RefreshCw className="size-3" />
+            {t('tasks.workLog.returned')}
+          </Badge>
+        ) : (
+          <Badge variant="success" className="gap-1">
+            <CheckCircle2 className="size-3" />
+            {t('tasks.workLog.counted')}
+          </Badge>
+        )}
+      </div>
+
+      <ul className="mt-3 space-y-2 border-t border-border/50 pt-3">
+        {session.workers.map((w, i) => {
+          const share = formatWorkShare(w.share);
+          return (
+            <li key={`${w.workerName}-${i}`} className="flex items-center gap-2">
+              <UserAvatar
+                fullName={w.workerName}
+                className="size-7"
+                fallbackClassName="bg-muted text-[10px] font-semibold"
+              />
+              <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                {w.workerName}
+              </span>
+              {share ? (
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {share}
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+
+      {session.status === 'returned' &&
+      (rewashText || session.returnedByName) ? (
+        <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">
+          {rewashText}
+          {session.returnedByName ? (
+            <span>
+              {rewashText ? ' · ' : ''}
+              {t('tasks.queue.rewashHistoryBy', {
+                who: `${session.returnedByName}${
+                  session.returnedByRole
+                    ? ` · ${roleLabel(session.returnedByRole)}`
+                    : ''
+                }`,
+              })}
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+    </li>
   );
 }
 
@@ -69,6 +315,12 @@ export function ItemDetailPage() {
   const { formatDateTime } = useFormatDate();
   const { orderStatus, serviceUnits, roles, rewashCategories } = useLabels();
   const { data: item, isLoading, isError } = useItemDetail(itemId ?? '');
+  const showRewashHistory =
+    !!item && ((item.rewashCount ?? 0) > 0 || item.isRewash);
+  const {
+    data: rewashHistory,
+    isLoading: rewashHistoryLoading,
+  } = useItemRewashHistory(itemId ?? '', showRewashHistory);
 
   if (isLoading) {
     return (
@@ -96,31 +348,55 @@ export function ItemDetailPage() {
   }
 
   const backTo = `/orders/${item.orderId}`;
-  const roleLabel = (r: string | null) => (r ? roles[r] ?? r : '');
+  const roleLabel = (r: string | null) => (r ? (roles[r] ?? r) : '');
+  const sessions = groupItemWorkSessions(item.workLog);
+  const washers = [...item.washers].sort(
+    (a, b) => Number(b.isLead) - Number(a.isLead) || Number(b.share) - Number(a.share),
+  );
+  const packagers = [...item.packagers].sort(
+    (a, b) => Number(b.isLead) - Number(a.isLead) || Number(b.share) - Number(a.share),
+  );
+  const locationEntries = collectItemPhysicalLocations(item, {
+    itemStatus: item.itemStatus,
+  });
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+    <div className="w-full space-y-6">
+      {/* Header — OrderDetail bilan bir xil back tugma */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+        <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-mono text-2xl font-bold tracking-tight">
-              {item.shortId}
+            <h1 className="whitespace-nowrap font-mono text-xl font-bold tracking-tight sm:text-2xl">
+              {formatShortId(item.shortId)}
             </h1>
             <StatusBadge status={item.itemStatus} labels={orderStatus} />
-            {item.isRewash && <RewashBadge itemStatus={item.itemStatus} />}
+            {item.isRewash ? <RewashBadge itemStatus={item.itemStatus} /> : null}
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {item.serviceName}
-            {item.unitType ? ` · ${serviceUnits[item.unitType] ?? ''}` : ''}
-            {' · '}
-            <Link to={backTo} className="text-primary hover:underline">
+          <p className="text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">{item.serviceName}</span>
+            {item.unitType ? (
+              <span> · {serviceUnits[item.unitType] ?? ''}</span>
+            ) : null}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <Link to={backTo} className="font-medium text-primary hover:underline">
               {t('itemDetail.orderLink', { number: item.orderNumber ?? '' })}
             </Link>
-            {item.customerFullName ? ` · ${item.customerFullName}` : ''}
-          </p>
+            {item.customerFullName ? (
+              <span className="inline-flex items-center gap-1">
+                <Users className="size-3.5" />
+                {item.customerFullName}
+              </span>
+            ) : null}
+            {item.customerPhone ? (
+              <span className="inline-flex items-center gap-1 tabular-nums">
+                <Phone className="size-3.5" />
+                {formatPhoneOrDash(item.customerPhone)}
+              </span>
+            ) : null}
+          </div>
         </div>
-        <Button variant="outline" asChild>
+        <Button variant="outline" asChild className="w-full sm:w-auto">
           <Link to={backTo}>
             <ArrowLeft size={16} />
             {t('common.actions.back')}
@@ -128,163 +404,237 @@ export function ItemDetailPage() {
         </Button>
       </div>
 
-      {/* Info */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">{t('itemDetail.infoTitle')}</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-x-8 gap-y-1 sm:grid-cols-2">
-          <InfoRow icon={Ruler} label={t('tasks.fields.dimensions')} value={measureText(item)} />
-          <InfoRow
-            icon={Package}
-            label={t('orderDetail.fields.unitPrice')}
-            value={item.unitPrice ? formatMoney(item.unitPrice) : '—'}
+      {/* Tezkor faktlar — vaqtlar stage timeline da */}
+      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        <FactChip
+          icon={Ruler}
+          label={t('tasks.fields.dimensions')}
+          value={measureText(item)}
+        />
+        <FactChip
+          icon={Wallet}
+          label={t('orderDetail.fields.unitPrice')}
+          value={item.unitPrice ? formatMoney(item.unitPrice) : null}
+        />
+        {locationEntries.map((entry) => (
+          <FactChip
+            key={entry.code}
+            icon={itemLocationIcon(entry.code)}
+            label={t(physicalLocationLabelKey(entry.code))}
+            value={entry.value}
           />
-          {item.rackNumber && (
-            <InfoRow icon={Archive} label={t('orderDetail.fields.rack')} value={item.rackNumber} />
-          )}
-          {(item.rewashCount ?? 0) > 0 && (
-            <InfoRow
-              icon={RefreshCw}
-              label={t('tasks.queue.washCountLabel')}
-              value={t('tasks.queue.washCountValue', { count: item.washCount })}
-            />
-          )}
-          {item.washedAt && (
-            <InfoRow icon={Clock} label={t('itemDetail.washedAt')} value={formatDateTime(item.washedAt)} />
-          )}
-          {item.packagedAt && (
-            <InfoRow icon={Clock} label={t('itemDetail.packagedAt')} value={formatDateTime(item.packagedAt)} />
-          )}
-          {item.washers.length > 0 && (
-            <InfoRow
-              icon={Droplets}
-              label={t('orderDetail.fields.washer')}
-              value={item.washers
-                .map((w) => (w.isLead ? `${w.workerName} (${t('tasks.washers.lead')})` : w.workerName))
-                .join(', ')}
-            />
-          )}
-          {item.packagers.length > 0 && (
-            <InfoRow
-              icon={Package}
-              label={t('orderDetail.fields.packager')}
-              value={item.packagers
-                .map((p) => (p.isLead ? `${p.workerName} (${t('tasks.washers.lead')})` : p.workerName))
-                .join(', ')}
-            />
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Defect / rewash reason */}
-      {((item.defectPhotos?.length ?? 0) > 0 || !!item.defectNote) && (
-        <DefectView photos={item.defectPhotos} note={item.defectNote} />
-      )}
-      {item.isRewash &&
-        ((item.rewashPhotos?.length ?? 0) > 0 ||
-          !!item.rewashCategory ||
-          !!item.rewashReason) && (
-          <DefectView
-            photos={item.rewashPhotos}
-            note={formatRewashDisplay(rewashCategories, {
-              category: item.rewashCategory,
-              extraCategories: item.rewashExtraCategories,
-              note: item.rewashReason,
+        ))}
+        {(item.washCount ?? 0) > 0 ? (
+          <FactChip
+            icon={Droplets}
+            label={t('tasks.queue.washCountLabel')}
+            value={t('tasks.queue.washCountValue', {
+              count: item.washCount,
             })}
-            title={t('tasks.queue.rewashReasonTitle')}
           />
-        )}
+        ) : null}
+        {(item.rewashCount ?? 0) > 0 ? (
+          <FactChip
+            icon={RefreshCw}
+            label={t('itemDetail.rewashCountLabel')}
+            value={t('itemDetail.rewashCountValue', {
+              count: item.rewashCount,
+            })}
+          />
+        ) : null}
+      </div>
 
-      {/* Wash / package attempts */}
-      {item.workLog.length > 0 && (
+      {/* Joriy ogohlantirishlar — nuqson / qayta yuvish / dalil */}
+      {(item.isRewash ||
+        (item.defectPhotos?.length ?? 0) > 0 ||
+        !!item.defectNote ||
+        !!item.evidenceUrl ||
+        !!item.evidenceNote) && (
+        <section className="space-y-3">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            <TriangleAlert className="size-4 text-amber-600" />
+            {t('itemDetail.alertsTitle')}
+          </h2>
+
+          {item.isRewash ? (
+            <div className="space-y-1.5">
+              <DefectView
+                photos={item.rewashPhotos}
+                note={
+                  formatRewashDisplay(rewashCategories, {
+                    category: item.rewashCategory,
+                    extraCategories: item.rewashExtraCategories,
+                    note: item.rewashReason,
+                  }) || t('tasks.queue.rewashHistoryNoReason')
+                }
+                title={t('itemDetail.rewashActiveTitle')}
+              />
+              {item.rewashRequestedByName || item.rewashRequestedByRole ? (
+                <p className="px-1 text-xs text-muted-foreground">
+                  {t('itemDetail.rewashRequestedBy', {
+                    who: [
+                      item.rewashRequestedByName,
+                      item.rewashRequestedByRole
+                        ? roles[item.rewashRequestedByRole] ??
+                          item.rewashRequestedByRole
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · '),
+                  })}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          {((item.defectPhotos?.length ?? 0) > 0 || !!item.defectNote) && (
+            <DefectView photos={item.defectPhotos} note={item.defectNote} />
+          )}
+
+          {(item.evidenceUrl || item.evidenceNote) && (
+            <div className="rounded-xl border border-border/70 bg-card px-4 py-3">
+              <p className="text-sm font-semibold">
+                {t('itemDetail.evidenceTitle')}
+              </p>
+              {item.evidenceNote ? (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {item.evidenceNote}
+                </p>
+              ) : null}
+              {item.evidenceUrl ? (
+                <a
+                  href={mediaUrl(item.evidenceUrl) ?? '#'}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+                >
+                  <ExternalLink className="size-3.5" />
+                  {t('orderDetail.fields.evidenceView')}
+                </a>
+              ) : null}
+            </div>
+          )}
+        </section>
+      )}
+
+      <ItemStageTimeline item={item} />
+
+      {/* Jamoa — birga ishlaganlar bir kartada */}
+      <section className="space-y-3">
+        <div className="flex items-center gap-2">
+          <Users className="size-4 text-primary" />
+          <h2 className="text-base font-semibold">{t('itemDetail.teamTitle')}</h2>
+        </div>
+        <p className="text-sm text-muted-foreground">{t('itemDetail.teamHint')}</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TeamCard
+            title={t('itemDetail.washTeam')}
+            icon={Droplets}
+            members={washers}
+            emptyLabel={t('itemDetail.teamEmpty')}
+            leadLabel={t('tasks.washers.lead')}
+            tone="wash"
+          />
+          <TeamCard
+            title={t('itemDetail.packTeam')}
+            icon={Package}
+            members={packagers}
+            emptyLabel={t('itemDetail.teamEmpty')}
+            leadLabel={t('tasks.washers.lead')}
+            tone="pack"
+          />
+        </div>
+      </section>
+
+      {/* Ish seanslari — guruhlangan */}
+      {sessions.length > 0 ? (
         <Card>
-          <CardHeader className="pb-3">
+          <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-base">
-              <RefreshCw className="size-4 text-primary" />
+              <History className="size-4 text-primary" />
               {t('itemDetail.attemptsTitle')}
             </CardTitle>
+            <p className="text-sm font-normal text-muted-foreground">
+              {t('itemDetail.attemptsHint')}
+            </p>
           </CardHeader>
-          <CardContent className="space-y-2">
-            {item.workLog.map((l, i) => {
-              const rewashText = formatRewashDisplay(rewashCategories, {
-                category: l.rewashCategory,
-                extraCategories: l.rewashExtraCategories,
-                note: l.rewashReason,
-              });
-              return (
-              <div
-                key={i}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm"
-              >
-                <div className="flex items-center gap-2">
-                  {l.role === 'washer' ? (
-                    <Droplets className="size-4 text-muted-foreground" />
-                  ) : (
-                    <Package className="size-4 text-muted-foreground" />
-                  )}
-                  <span className="font-medium">{l.workerName}</span>
-                  <span className="text-muted-foreground">
-                    ·{' '}
-                    {l.role === 'washer'
-                      ? t('orderDetail.fields.washer')
-                      : t('orderDetail.fields.packager')}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  {l.status === 'returned' ? (
-                    <Badge variant="warning" className="gap-1">
-                      <RefreshCw className="size-3" />
-                      {t('tasks.workLog.returned')}
-                    </Badge>
-                  ) : (
-                    <Badge variant="success" className="gap-1">
-                      <CheckCircle2 className="size-3" />
-                      {t('tasks.workLog.counted')}
-                    </Badge>
-                  )}
-                  {l.completedAt && (
-                    <span className="text-xs text-muted-foreground">
-                      {formatDateTime(l.completedAt)}
-                    </span>
-                  )}
-                </div>
-                {l.status === 'returned' && (rewashText || l.returnedByName) && (
-                  <div className="w-full text-xs text-muted-foreground">
-                    {rewashText && <span>{rewashText}</span>}
-                    {l.returnedByName && (
-                      <span>
-                        {rewashText ? ' · ' : ''}
-                        {t('tasks.queue.rewashHistoryBy', {
-                          who: `${l.returnedByName}${
-                            l.returnedByRole ? ` · ${roleLabel(l.returnedByRole)}` : ''
-                          }`,
-                        })}
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
-              );
-            })}
+          <CardContent>
+            <ol className="space-y-3">
+              {sessions.map((session) => (
+                <WorkSessionCard
+                  key={session.key}
+                  session={session}
+                  formatDateTime={formatDateTime}
+                  roleLabel={roleLabel}
+                />
+              ))}
+            </ol>
           </CardContent>
         </Card>
-      )}
+      ) : null}
 
-      <Separator />
+      {/* Qayta yuvish tarixi — har bir qaytarilish alohida */}
+      {showRewashHistory ? (
+        <Card className="border-orange-200/80 dark:border-orange-900/40">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <RefreshCw className="size-4 text-orange-600" />
+              {t('tasks.queue.rewashHistoryTitle')}
+              {(item.rewashCount ?? 0) > 0 ? (
+                <Badge variant="muted" className="ml-auto h-5 px-1.5 text-[10px]">
+                  {item.rewashCount}
+                </Badge>
+              ) : null}
+            </CardTitle>
+            <p className="text-sm font-normal text-muted-foreground">
+              {t('itemDetail.rewashHistoryHint')}
+            </p>
+          </CardHeader>
+          <CardContent>
+            <RewashHistoryList
+              entries={rewashHistory}
+              isLoading={rewashHistoryLoading}
+            />
+          </CardContent>
+        </Card>
+      ) : null}
 
-      {/* Activity timeline */}
+      {/* Amallar tarixi — buyumga bog‘liq barcha hodisalar */}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2 text-base">
             <History className="size-4 text-primary" />
             {t('itemDetail.timelineTitle')}
+            {(item.activityLogs?.length ?? 0) > 0 ? (
+              <Badge variant="muted" className="ml-auto h-5 px-1.5 text-[10px]">
+                {item.activityLogs.length}
+              </Badge>
+            ) : null}
           </CardTitle>
+          <p className="text-sm font-normal text-muted-foreground">
+            {t('itemDetail.timelineHint')}
+          </p>
         </CardHeader>
         <CardContent>
-          <OrderActivityTimeline logs={item.activityLogs} />
+          <OrderActivityTimeline
+            logs={item.activityLogs}
+            initialVisible={0}
+          />
         </CardContent>
       </Card>
     </div>
   );
+}
+
+function itemLocationIcon(code: PhysicalLocationCode) {
+  switch (code) {
+    case 'intake_location':
+      return MapPin;
+    case 'drying_location':
+      return Sun;
+    case 'packaging_rack':
+      return Archive;
+    default:
+      return MapPin;
+  }
 }

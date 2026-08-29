@@ -1,32 +1,91 @@
 import { UserRole } from '../../common/enums';
 
 export type StaffBotCaps = {
+  /** Ishga oid bildirishnomalar shu chatga keladimi */
+  notify: boolean;
   location: boolean;
   status: boolean;
   search: boolean;
   /** Joyida yuvuvchi: ochiq navbat / mening vazifalarim */
   onSiteTasks: boolean;
+  /** Platforma boshqaruvchisi: test xabar va bot sog‘ligi */
+  platform: boolean;
 };
 
-/** Role bo‘yicha bot imkoniyatlari. */
+/**
+ * Role bo‘yicha bot imkoniyatlari.
+ *
+ * Super admin korxonaga tegishli emas: unga buyurtma/mijoz so‘rovlari ham,
+ * ishga oid bildirishnomalar ham bormaydi (ikkalasi ham company_id bo‘yicha
+ * ishlaydi). Unga faqat platforma test xabari keladi.
+ */
 export function staffBotCaps(role: UserRole): StaffBotCaps {
   switch (role) {
     case UserRole.SUPER_ADMIN:
-      return { location: false, status: true, search: false, onSiteTasks: false };
+      return {
+        notify: false,
+        location: false,
+        status: false,
+        search: false,
+        onSiteTasks: false,
+        platform: true,
+      };
     case UserRole.COMPANY_ADMIN:
     case UserRole.OPERATOR:
-      return { location: true, status: true, search: true, onSiteTasks: false };
+      return {
+        notify: true,
+        location: true,
+        status: true,
+        search: true,
+        onSiteTasks: false,
+        platform: false,
+      };
     case UserRole.DRIVER:
-      return { location: true, status: true, search: true, onSiteTasks: false };
+      return {
+        notify: true,
+        location: true,
+        status: true,
+        search: true,
+        onSiteTasks: false,
+        platform: false,
+      };
     case UserRole.CASHIER:
-      return { location: false, status: true, search: true, onSiteTasks: false };
+      return {
+        notify: true,
+        location: false,
+        status: true,
+        search: true,
+        onSiteTasks: false,
+        platform: false,
+      };
     case UserRole.WASHER:
     case UserRole.PACKAGER:
-      return { location: false, status: true, search: false, onSiteTasks: false };
+      return {
+        notify: true,
+        location: false,
+        status: true,
+        search: false,
+        onSiteTasks: false,
+        platform: false,
+      };
     case UserRole.ON_SITE_WASHER:
-      return { location: true, status: true, search: false, onSiteTasks: true };
+      return {
+        notify: true,
+        location: true,
+        status: true,
+        search: false,
+        onSiteTasks: true,
+        platform: false,
+      };
     default:
-      return { location: false, status: true, search: false, onSiteTasks: false };
+      return {
+        notify: true,
+        location: false,
+        status: true,
+        search: false,
+        onSiteTasks: false,
+        platform: false,
+      };
   }
 }
 

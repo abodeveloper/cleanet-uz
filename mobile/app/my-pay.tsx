@@ -1,441 +1,229 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Coins, Gift, TrendingUp, TriangleAlert, Wallet } from 'lucide-react-native';
+import { useState } from 'react';
+import { View } from 'react-native';
 import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
+  compensationPlanWorkItems,
+  rewashApplicableForRole,
+  useMyCompensationPlan,
+  useMyPayBreakdown,
+} from '@/modules/payroll';
+import { useMyWorkforceDetail } from '@/modules/reports';
+import {
+  Badge,
+  Card,
+  CardHeader,
+  FilterBar,
+  Screen,
+  ScreenHeader,
+  SkeletonList,
+  StatRow,
   Text,
-  View,
-} from 'react-native';
-import { useRouter } from 'expo-router';
-import { api } from '../lib/api';
+} from '~/components/ui';
+import { PenaltyGroups } from '~/features/payroll/PenaltyGroups';
+import { useLabels, useTranslation } from '~/i18n';
+import { formatMoney, formatNumber } from '~/lib/format';
 
-type PeriodKey = 'thisMonth' | 'lastMonth';
-
-interface SourceOrder {
-  orderId: string;
-  orderNumber: number;
-  date: string;
-  kind: 'service' | 'pickup' | 'delivery' | 'operator';
-  count: number;
-  earned: string;
-  measure?: string | null;
-  unitType?: string | null;
-  unitRate?: string | null;
-  baseAmount?: string | null;
-  percent?: number | null;
-  perOrder?: string | null;
-}
-
-interface ServiceRow {
-  serviceId: string;
-  serviceName: string;
-  itemCount: number;
-  earned: string;
-  measure?: string;
-  unitType?: string;
-  unitRate?: string | null;
-  payModel?: 'per_unit' | 'percent';
-  percent?: number | null;
-}
-
-interface WorkforceDetail {
-  earned: string;
-  baseAmount: string;
-  variableAmount: string;
-  penaltyAmount?: string;
-  role: string;
-  serviceBreakdown?: ServiceRow[];
-  sourceOrders?: { totalEarned: string; orders: SourceOrder[] };
-  payBreakdown?: {
-    composition?: {
-      earned?: string;
-      baseAmount?: string;
-      variableAmount?: string;
-      rewashPenalty?: string;
-    };
-  };
-}
-
-const SOURCE_KIND: Record<SourceOrder['kind'], string> = {
-  service: 'Ish',
-  pickup: 'Olib kelish',
-  delivery: 'Yetkazish',
-  operator: 'Buyurtma komissiyasi',
-};
-
-interface ServiceRate {
-  serviceId: string;
-  serviceName: string;
-  unitType: 'sq_meter' | 'piece' | 'kg';
-  rate: number;
-}
-
-const UNIT_LABEL: Record<ServiceRate['unitType'], string> = {
-  sq_meter: 'm²',
-  piece: 'dona',
-  kg: 'kg',
-};
-
-interface CompPlan {
-  workerName?: string;
-  workerRole: string;
-  serviceRates?: ServiceRate[];
-  resolved: {
-    wageType: string;
-    dailyRate: string;
-    baseMonthly: string;
-    payModel?: string;
-    percent?: string;
-    driverPickupPercent?: string;
-    driverDeliveryPercent?: string;
-    operatorCommissionPercent?: string;
-    operatorPerOrder?: string;
-  };
-}
-
-function formatMoney(v: string | number) {
-  const n = Number(v);
-  if (Number.isNaN(n)) return String(v);
-  return `${n.toLocaleString('uz-UZ')} so‘m`;
-}
-
-function formatNum(v: string | number) {
-  const n = Number(v);
-  if (Number.isNaN(n)) return String(v);
-  return n.toLocaleString('uz-UZ');
-}
-
-function unitCalc(
-  measure?: string | number | null,
-  unitRate?: string | number | null,
-  unit?: string,
-): string | null {
-  const m = Number(measure);
-  const r = Number(unitRate);
-  if (!(m > 0) || !(r > 0)) return null;
-  return `${formatNum(m)}${unit ? ` ${unit}` : ''} × ${formatNum(r)}`;
-}
-
-function percentCalc(
-  base?: string | number | null,
-  percent?: number | null,
-  perOrder?: string | number | null,
-): string | null {
-  const b = Number(base) || 0;
-  const p = Number(percent) || 0;
-  const f = Number(perOrder) || 0;
-  if (p <= 0 && f <= 0) return null;
-  const parts: string[] = [];
-  if (p > 0 && b > 0) parts.push(`${formatNum(b)} × ${formatNum(p)}%`);
-  if (f > 0) parts.push(formatNum(f));
-  return parts.join(' + ') || null;
-}
-
-function planLines(plan: CompPlan): string[] {
-  const r = plan.resolved;
-  const lines: string[] = [];
-  if (r.wageType === 'daily') {
-    lines.push(`Kunlik stavka: ${formatMoney(r.dailyRate)}`);
-  } else if (Number(r.baseMonthly) > 0) {
-    lines.push(`Oylik asos: ${formatMoney(r.baseMonthly)}`);
-  } else {
-    lines.push('Asosiy oklad belgilanmagan');
-  }
-  const role = plan.workerRole;
-  if (role === 'washer' || role === 'packager') {
-    if (r.payModel === 'percent' && Number(r.percent) > 0) {
-      lines.push(`Buyurtmadan ${r.percent}%`);
-    } else if (plan.serviceRates?.length) {
-      lines.push('Har xizmat uchun alohida tarif');
-    }
-  } else if (role === 'driver') {
-    if (Number(r.driverPickupPercent) > 0)
-      lines.push(`Olib kelish: ${r.driverPickupPercent}%`);
-    if (Number(r.driverDeliveryPercent) > 0)
-      lines.push(`Yetkazish: ${r.driverDeliveryPercent}%`);
-  } else if (role === 'operator') {
-    if (Number(r.operatorCommissionPercent) > 0)
-      lines.push(`Komissiya: ${r.operatorCommissionPercent}%`);
-    if (Number(r.operatorPerOrder) > 0)
-      lines.push(`Har buyurtma: ${formatMoney(r.operatorPerOrder ?? 0)}`);
-  }
-  return lines;
-}
-
+/**
+ * «Ish haqim» — faqat davrda hisoblangan summa va u qanday chiqqani.
+ * Qoldiq/avans «Hisobim» da: ikkalasini aralashtirish xodimni chalg'itadi
+ * (web'dagi bilan bir xil ajratish).
+ */
 export default function MyPayScreen() {
-  const router = useRouter();
-  const [period, setPeriod] = useState<PeriodKey>('thisMonth');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [workforce, setWorkforce] = useState<WorkforceDetail | null>(null);
-  const [plan, setPlan] = useState<CompPlan | null>(null);
+  const { t } = useTranslation();
+  const labels = useLabels();
+  // Ikki tayyor davr o'rniga to'liq oraliq — web'da ham shunday.
+  // «O'tgan chorak» kabi savol telefonda ham tez-tez chiqadi.
+  const [range, setRange] = useState({
+    period: 'thisMonth',
+    dateFrom: '',
+    dateTo: '',
+  });
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [wf, pl] = await Promise.all([
-        api.get<WorkforceDetail>('/reports/me/workforce', {
-          params: { period },
-        }),
-        api.get<CompPlan>('/payroll/me/plan'),
-      ]);
-      setWorkforce(wf.data);
-      setPlan(pl.data);
-    } catch {
-      setError("Ma'lumot yuklanmadi.");
-    } finally {
-      setLoading(false);
-    }
-  }, [period]);
+  const workforce = useMyWorkforceDetail(range);
+  const plan = useMyCompensationPlan();
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const data = workforce.data;
 
-  const c = workforce?.payBreakdown?.composition;
-  const earned = Number(c?.earned ?? workforce?.earned ?? 0);
-  const base = Number(c?.baseAmount ?? workforce?.baseAmount ?? 0);
-  const variable = Number(c?.variableAmount ?? workforce?.variableAmount ?? 0);
-  const rewash = Number(c?.rewashPenalty ?? workforce?.penaltyAmount ?? 0);
-  const lines = plan ? planLines(plan) : [];
-  const serviceRates = plan?.serviceRates ?? [];
-  const services = (workforce?.serviceBreakdown ?? [])
-    .filter((s) => Number(s.earned) > 0)
+  /*
+   * `payBreakdown` har doim ham kelmaydi (eski davrlar, ba'zi rollar).
+   * Web u yo'q bo'lganda alohida endpointdan oladi — mobil buni
+   * qilmagani uchun ekranda hamma narsa 0 bo'lib turardi.
+   */
+  const fromIso = data?.from ? `${String(data.from).slice(0, 10)}T00:00:00` : '';
+  const toIso = data?.to ? `${String(data.to).slice(0, 10)}T23:59:59` : '';
+  const fallback = useMyPayBreakdown(
+    fromIso,
+    toIso,
+    Boolean(fromIso && toIso && !data?.payBreakdown),
+  );
+
+  const pay = data?.payBreakdown ?? fallback.data;
+  const composition = pay?.composition;
+  const earned = Number(composition?.earned ?? data?.earned ?? 0);
+  const base = Number(composition?.baseAmount ?? data?.baseAmount ?? 0);
+  const variable = Number(
+    composition?.variableAmount ?? data?.variableAmount ?? 0,
+  );
+  const rewashPenalty = Number(
+    composition?.rewashPenalty ?? data?.penaltyAmount ?? 0,
+  );
+  const bonus = Number(composition?.payrollBonus ?? data?.bonusAmount ?? 0);
+
+  const penaltyLines = rewashApplicableForRole(
+    pay?.role ?? data?.role,
+    pay?.rewashApplicable,
+  )
+    ? (pay?.penaltyLines ?? [])
+    : [];
+
+  const services = (data?.serviceBreakdown ?? [])
+    .filter((row) => Number(row.earned) > 0)
     .sort((a, b) => Number(b.earned) - Number(a.earned));
-  const orders = workforce?.sourceOrders?.orders ?? [];
+  const sourceOrders = data?.sourceOrders?.orders ?? [];
 
   return (
-    <View style={styles.container}>
-      <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={styles.back}>← Orqaga</Text>
-        </Pressable>
-        <Text style={styles.title}>Ish haqim</Text>
-      </View>
+    <>
+      <ScreenHeader title={t('nav.myPay')} />
 
-      <View style={styles.periodRow}>
-        {(
-          [
-            { key: 'thisMonth', label: 'Shu oy' },
-            { key: 'lastMonth', label: "O'tgan oy" },
-          ] as const
-        ).map((p) => (
-          <Pressable
-            key={p.key}
-            style={[styles.periodChip, period === p.key && styles.periodActive]}
-            onPress={() => setPeriod(p.key)}
-          >
-            <Text
-              style={[
-                styles.periodText,
-                period === p.key && styles.periodTextActive,
-              ]}
-            >
-              {p.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <Screen
+        onRefresh={() => void workforce.refetch()}
+        refreshing={workforce.isRefetching}
+      >
+        <FilterBar
+          dateRange={range}
+          onDateRangeChange={setRange}
+          dateLabel={t('common.dateFilter.byDone')}
+        />
 
-      {loading ? (
-        <ActivityIndicator style={{ marginTop: 48 }} color="#0f766e" />
-      ) : error ? (
-        <View style={styles.errorBox}>
-          <Text style={styles.errorText}>{error}</Text>
-          <Pressable style={styles.retry} onPress={() => void load()}>
-            <Text style={styles.retryText}>Qayta yuklash</Text>
-          </Pressable>
-        </View>
-      ) : (
-        <ScrollView contentContainerStyle={styles.scroll}>
-          <View style={styles.hero}>
-            <Text style={styles.heroLabel}>Shu davrda ishlab topgan</Text>
-            <Text style={styles.heroValue}>{formatMoney(earned)}</Text>
-            <Text style={styles.heroHint}>
-              Hisob qoldig‘i emas — formula bo‘yicha hisoblangan
-            </Text>
-          </View>
-
-          <View style={styles.card}>
-            <Row label="Asosiy" value={formatMoney(base)} />
-            <Row label="O‘zgaruvchan" value={`+ ${formatMoney(variable)}`} />
-            {rewash > 0 ? (
-              <Row label="Qayta yuvish" value={`− ${formatMoney(rewash)}`} />
-            ) : null}
-            <Row label="Jami" value={formatMoney(earned)} bold />
-          </View>
-
-          <Text style={styles.section}>Qanday hisoblanadi</Text>
-          <View style={styles.card}>
-            {lines.map((line) => (
-              <Text key={line} style={styles.planLine}>
-                • {line}
+        {workforce.isLoading || (!pay && fallback.isLoading) ? (
+          <SkeletonList count={3} />
+        ) : (
+          <>
+            <Card tone="primary">
+              <Text variant="label" tone="muted">
+                {t('myReports.earned')}
               </Text>
-            ))}
-          </View>
+              <Text variant="display" tone="primary" adjustsFontSizeToFit numberOfLines={1}>
+                {formatMoney(earned)}
+              </Text>
+              <Text variant="caption" tone="muted">
+                {t('myReports.earnedHint')}
+              </Text>
+            </Card>
 
-          {serviceRates.length > 0 ? (
-            <>
-              <Text style={styles.section}>Xizmat bo‘yicha tariflar</Text>
-              <View style={styles.card}>
-                {serviceRates.map((r) => (
-                  <Row
-                    key={r.serviceId}
-                    label={r.serviceName}
-                    value={`${formatMoney(r.rate)}/${UNIT_LABEL[r.unitType]}`}
+            <Card>
+              <CardHeader title={t('myReports.sectionPay')} icon={Wallet} />
+              <StatRow
+                label={t('payBreakdown.base')}
+                value={formatMoney(base)}
+                icon={Coins}
+              />
+              <StatRow
+                label={t('payBreakdown.variable')}
+                value={`+ ${formatMoney(variable)}`}
+                icon={TrendingUp}
+                tone="success"
+              />
+              {rewashPenalty > 0 ? (
+                <StatRow
+                  label={t('payBreakdown.rewashPenalty')}
+                  value={`− ${formatMoney(rewashPenalty)}`}
+                  icon={TriangleAlert}
+                  tone="destructive"
+                />
+              ) : null}
+              {bonus > 0 ? (
+                <StatRow
+                  label={t('payBreakdown.payrollBonus')}
+                  value={`+ ${formatMoney(bonus)}`}
+                  icon={Gift}
+                  tone="success"
+                />
+              ) : null}
+              <View className="mt-2 border-t border-divider pt-2">
+                <StatRow
+                  label={t('common.fields.total')}
+                  value={formatMoney(earned)}
+                  tone="primary"
+                />
+              </View>
+              <Text variant="caption" tone="muted">
+                {t('myReports.payPeriodNote')}
+              </Text>
+            </Card>
+
+            {plan.data ? (
+              <Card>
+                <CardHeader
+                  title={t('myReports.sectionPay')}
+                  subtitle={labels.roles[plan.data.workerRole] ?? undefined}
+                />
+                {compensationPlanWorkItems(plan.data, t).map((item) => (
+                  <Text key={item.text} variant="body" className="py-1">
+                    • {item.text}
+                  </Text>
+                ))}
+                {(plan.data.serviceRates ?? []).length > 0 ? (
+                  <View className="mt-2 border-t border-divider pt-2">
+                    {(plan.data.serviceRates ?? []).map((rate) => (
+                      <StatRow
+                        key={rate.serviceId}
+                        label={rate.serviceName}
+                        value={`${formatMoney(rate.rate)} / ${
+                          labels.serviceUnits[rate.unitType] ?? rate.unitType
+                        }`}
+                      />
+                    ))}
+                  </View>
+                ) : null}
+              </Card>
+            ) : null}
+
+            {services.length > 0 ? (
+              <Card>
+                <CardHeader title={t('myReports.sectionWork')} />
+                {services.map((row) => (
+                  <StatRow
+                    key={row.serviceId}
+                    label={`${row.serviceName} · ${formatNumber(row.itemCount)}`}
+                    value={formatMoney(row.earned)}
                   />
                 ))}
-              </View>
-            </>
-          ) : null}
+              </Card>
+            ) : null}
 
-          {services.length > 0 ? (
-            <>
-              <Text style={styles.section}>Qaysi xizmatdan qancha haq</Text>
-              <View style={styles.card}>
-                {services.map((s) => (
-                  <Row
-                    key={s.serviceId}
-                    label={`${s.serviceName} · ${s.itemCount} dona`}
-                    value={formatMoney(s.earned)}
-                  />
+            {penaltyLines.length > 0 ? (
+              <PenaltyGroups lines={penaltyLines} />
+            ) : null}
+
+            {sourceOrders.length > 0 ? (
+              <Card>
+                <CardHeader title={t('nav.orders')} />
+                {sourceOrders.slice(0, 20).map((order) => (
+                  <View
+                    key={`${order.orderId}-${order.kind}`}
+                    className="flex-row items-center justify-between gap-2 py-1.5"
+                  >
+                    <View className="flex-1 flex-row items-center gap-2">
+                      <Text variant="body" tone="muted">
+                        #{order.orderNumber}
+                      </Text>
+                      <Badge
+                        label={
+                          order.kind === 'service'
+                            ? t('common.fields.service')
+                            : t(`reports.workforce.src_${order.kind}`)
+                        }
+                      />
+                    </View>
+                    <Text variant="bodyStrong">{formatMoney(order.earned)}</Text>
+                  </View>
                 ))}
-              </View>
-            </>
-          ) : null}
-
-          {orders.length > 0 ? (
-            <>
-              <Text style={styles.section}>Qaysi buyurtmadan haq kelgan</Text>
-              <View style={styles.card}>
-                {orders.map((o) => {
-                  // Xizmat: faqat bitta buyum bo‘lsa ko‘paytma; aks holda jami summa.
-                  const calc =
-                    o.kind === 'service'
-                      ? o.count === 1
-                        ? unitCalc(
-                            o.measure,
-                            o.unitRate,
-                            o.unitType ? UNIT_LABEL[o.unitType] : undefined,
-                          )
-                        : null
-                      : percentCalc(o.baseAmount, o.percent, o.perOrder);
-                  return (
-                    <Row
-                      key={`${o.orderId}-${o.kind}`}
-                      label={`#${o.orderNumber} · ${SOURCE_KIND[o.kind]}${
-                        o.kind === 'service' ? ` (${o.count} dona)` : ''
-                      }`}
-                      value={formatMoney(o.earned)}
-                      hint={calc}
-                    />
-                  );
-                })}
-              </View>
-            </>
-          ) : null}
-        </ScrollView>
-      )}
-    </View>
+              </Card>
+            ) : null}
+          </>
+        )}
+      </Screen>
+    </>
   );
 }
-
-function Row({
-  label,
-  value,
-  hint,
-  bold,
-}: {
-  label: string;
-  value: string;
-  hint?: string | null;
-  bold?: boolean;
-}) {
-  return (
-    <View style={styles.row}>
-      <Text style={[styles.rowLabel, bold && styles.bold]}>{label}</Text>
-      <View style={styles.rowRight}>
-        <Text style={[styles.rowValue, bold && styles.bold]}>{value}</Text>
-        {hint ? <Text style={styles.rowHint}>{hint}</Text> : null}
-      </View>
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f1f5f9' },
-  topBar: { paddingHorizontal: 20, paddingTop: 52, paddingBottom: 8 },
-  back: { color: '#0f766e', fontWeight: '600', marginBottom: 10 },
-  title: { fontSize: 22, fontWeight: '700', color: '#0f172a' },
-  periodRow: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 20,
-    marginBottom: 8,
-  },
-  periodChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-  },
-  periodActive: { backgroundColor: '#0f766e', borderColor: '#0f766e' },
-  periodText: { color: '#475569', fontWeight: '600', fontSize: 13 },
-  periodTextActive: { color: '#fff' },
-  scroll: { padding: 20, paddingBottom: 48 },
-  hero: {
-    backgroundColor: '#0f766e',
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 16,
-  },
-  heroLabel: {
-    color: 'rgba(204,251,241,0.9)',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  heroValue: { color: '#fff', fontSize: 28, fontWeight: '800', marginTop: 4 },
-  heroHint: { marginTop: 10, color: 'rgba(204,251,241,0.75)', fontSize: 12 },
-  section: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#64748b',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-    marginBottom: 10,
-  },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    gap: 12,
-    marginBottom: 20,
-  },
-  planLine: { color: '#0f172a', fontSize: 14, lineHeight: 20 },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 12,
-  },
-  rowLabel: { color: '#64748b', flex: 1, fontSize: 13 },
-  rowRight: { alignItems: 'flex-end', maxWidth: '55%' },
-  rowValue: { color: '#0f172a', fontWeight: '600' },
-  rowHint: { color: '#94a3b8', fontSize: 11, marginTop: 2 },
-  bold: { fontWeight: '800', color: '#0f172a' },
-  errorBox: { padding: 24, alignItems: 'center', gap: 12 },
-  errorText: { color: '#b91c1c', textAlign: 'center' },
-  retry: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: '#0f766e',
-    borderRadius: 10,
-  },
-  retryText: { color: '#fff', fontWeight: '600' },
-});

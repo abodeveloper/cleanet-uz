@@ -12,6 +12,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/roles.decorator';
+import { AllowWhenLocked } from '../../common/decorators/subscription.decorator';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { extractRequestMeta } from '../../common/utils/request-meta.util';
 import { AuthOtpService } from './auth-otp.service';
@@ -86,6 +87,7 @@ export class AuthController {
 
   @ApiBearerAuth()
   @Get('me')
+  @AllowWhenLocked()
   @ApiOperation({ summary: 'Joriy foydalanuvchi profili' })
   getMe(@CurrentUser() user: AuthUser) {
     return this.authService.getMe(user.userId);

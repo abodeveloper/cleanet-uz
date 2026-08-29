@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
 import { useAuthStore } from '@/stores/auth-store';
-import { queryClient } from '@/providers/QueryProvider';
+import { queryClient } from '@/lib/query-client';
 import { authApi } from '../api/auth.api';
 import type {
   CompanySettingsFormData,
@@ -68,6 +68,9 @@ export function useUpdateMyCompany() {
     mutationFn: (data: CompanySettingsFormData) => authApi.updateMyCompany(data),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKeys.auth.company, data);
+      // Amal huquqlari menyu va sahifa ruxsatlarini boshqaradi — branding
+      // keshi yangilanmasa, rahbar o'z o'zgarishini ko'rmaydi.
+      queryClient.invalidateQueries({ queryKey: ['company-branding'] });
       if (user) {
         updateUser({
           ...user,

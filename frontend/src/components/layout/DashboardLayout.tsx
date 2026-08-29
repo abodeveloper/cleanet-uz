@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LogOut,
@@ -8,8 +8,9 @@ import {
   ChevronsRight,
   ChevronDown,
 } from 'lucide-react';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { useAuthStore } from '@/stores/auth-store';
-import { useCompanyBranding } from '@/modules/companies';
+import { useCompanyBranding, useCompanyPermissions, useCompanyAllowedActions } from '@/modules/companies';
 import {
   getNavItems,
   isNavItemActive,
@@ -17,6 +18,11 @@ import {
   type NavItem,
   type NavGroup,
 } from '@/lib/role-access';
+import {
+  useNavBadges,
+  type NavBadge,
+  type NavBadges,
+} from '@/lib/use-nav-badges';
 import {
   useSidebarStore,
 } from '@/stores/sidebar-store';
@@ -33,7 +39,9 @@ import { HeaderPreferences } from '@/components/preferences';
 import { HeaderUserMenu } from '@/components/layout/HeaderUserMenu';
 import { NotificationBell } from '@/components/notifications/NotificationBell';
 import { AiAssistantWidget } from '@/components/ai/AiAssistantWidget';
-import { useNotificationStream } from '@/modules/notifications';
+import { SubscriptionBanner } from '@/components/subscription/SubscriptionBanner';
+import { SubscriptionBlockDialog } from '@/components/subscription/SubscriptionBlockDialog';
+import { useRealtimeStream } from '@/modules/notifications';
 import { SidebarBrand } from '@/components/common/SidebarBrand';
 import { PlatformBrand } from '@/components/common/PlatformBrand';
 import { UserAvatar } from '@/components/common/UserAvatar';
@@ -46,15 +54,63 @@ import { cn } from '@/lib/utils';
 
 const TOPBAR_HEIGHT = 'box-border h-14 shrink-0 sm:h-16';
 const TOPBAR_ROW = `${TOPBAR_HEIGHT} flex items-center border-b`;
+const MOBILE_TAB_COUNT = 3;
+
+/** Pastki panel uchun qisqa yorliq (masalan «Platforma jurnali» → «Jurnal»). */
+function mobileNavLabel(
+  labelKey: string,
+  t: (key: string) => string,
+): string {
+  const shortKey = `${labelKey}Short`;
+  const short = t(shortKey);
+  return short !== shortKey ? short : t(labelKey);
+}
+
+function NavCountBadge({
+  badge,
+  collapsed,
+}: {
+  badge: NavBadge;
+  collapsed?: boolean;
+}) {
+  if (badge.count <= 0) return null;
+
+  if (collapsed) {
+    return (
+      <span
+        className={cn(
+          'absolute right-2 top-1.5 size-2 rounded-full ring-2 ring-sidebar',
+          badge.overdue ? 'bg-destructive' : 'bg-primary',
+        )}
+      />
+    );
+  }
+
+  return (
+    <span
+      className={cn(
+        'ml-auto min-w-5 shrink-0 rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold tabular-nums',
+        badge.overdue
+          ? 'bg-destructive/15 text-destructive'
+          : 'bg-primary/10 text-primary',
+      )}
+    >
+      {badge.count > 99 ? '99+' : badge.count}
+    </span>
+  );
+}
 
 function SidebarNavItem({
   to,
   labelKey,
   icon: Icon,
   excludeActivePaths,
+  badgeKey,
+  badges,
   collapsed,
   onNavigate,
 }: NavItem & {
+  badges?: NavBadges;
   collapsed?: boolean;
   onNavigate?: () => void;
 }) {
@@ -62,6 +118,7 @@ function SidebarNavItem({
   const label = t(labelKey);
   const { pathname } = useLocation();
   const isActive = isNavItemActive(to, pathname, excludeActivePaths);
+  const badge = badgeKey ? badges?.[badgeKey] : undefined;
 
   const linkClassName = cn(
     'relative flex items-center rounded-lg text-sm font-medium transition-colors',
@@ -83,6 +140,7 @@ function SidebarNavItem({
         )}
       />
       {!collapsed && <span className="truncate">{label}</span>}
+      {badge && <NavCountBadge badge={badge} collapsed={collapsed} />}
     </>
   );
 
@@ -112,10 +170,12 @@ function SidebarNavItem({
 
 function SidebarNavGroup({
   group,
+  badges,
   collapsed,
   onNavigate,
 }: {
   group: NavGroup;
+  badges?: NavBadges;
   collapsed?: boolean;
   onNavigate?: () => void;
 }) {
@@ -129,9 +189,23 @@ function SidebarNavGroup({
   );
   const [open, setOpen] = useState(childActive);
 
-  useEffect(() => {
-    if (childActive) setOpen(true);
-  }, [childActive]);
+  // Guruh yopiq turganda bolalarning badge'lari ko'rinmaydi — yig'indini
+  // guruh sarlavhasida ko'rsatamiz.
+  const groupBadge = useMemo(() => {
+    const own = children
+      .map((c) => (c.badgeKey ? badges?.[c.badgeKey] : undefined))
+      .filter((b): b is NavBadge => Boolean(b));
+    if (!own.length) return undefined;
+    return {
+      count: own.reduce((sum, b) => sum + b.count, 0),
+      overdue: own.some((b) => b.overdue),
+    };
+  }, [children, badges]);
+
+  // Guruh ichidagi sahifa ochilsa — guruh ham ochiladi.
+  useOnValueChange(childActive, (active) => {
+    if (active) setOpen(true);
+  });
 
   // Yig'ilgan (icon-only) sidebarda guruh bolalarini alohida ikonalar sifatida ko'rsatamiz
   if (collapsed) {
@@ -141,6 +215,7 @@ function SidebarNavGroup({
           <SidebarNavItem
             key={child.to}
             {...child}
+            badges={badges}
             collapsed
             onNavigate={onNavigate}
           />
@@ -168,6 +243,7 @@ function SidebarNavGroup({
           )}
         />
         <span className="flex-1 truncate text-left">{label}</span>
+        {!open && groupBadge && <NavCountBadge badge={groupBadge} />}
         <ChevronDown
           className={cn(
             'size-4 shrink-0 opacity-40 transition-transform',
@@ -176,11 +252,12 @@ function SidebarNavGroup({
         />
       </button>
       {open && (
-        <div className="mt-0.5 ml-4 flex flex-col gap-0.5 border-l border-border/80 pl-3">
+        <div className="mt-0.5 ml-4 flex flex-col gap-0.5 border-l border-divider pl-3">
           {children.map((child) => (
             <SidebarNavItem
               key={child.to}
               {...child}
+              badges={badges}
               onNavigate={onNavigate}
             />
           ))}
@@ -200,6 +277,7 @@ function SidebarNav({
   onNavigate?: () => void;
 }) {
   const { t } = useTranslation();
+  const badges = useNavBadges();
 
   return (
     <nav className={cn('flex flex-col gap-0.5', collapsed ? 'px-2' : 'px-3')}>
@@ -213,6 +291,7 @@ function SidebarNav({
           <SidebarNavGroup
             key={item.labelKey}
             group={item}
+            badges={badges}
             collapsed={collapsed}
             onNavigate={onNavigate}
           />
@@ -220,6 +299,7 @@ function SidebarNav({
           <SidebarNavItem
             key={item.to}
             {...item}
+            badges={badges}
             collapsed={collapsed}
             onNavigate={onNavigate}
           />
@@ -250,7 +330,7 @@ function SidebarBody({
       <div
         className={cn(
           TOPBAR_ROW,
-          'border-border/70',
+          'border-divider',
           collapsed ? 'justify-center px-2' : 'gap-2 px-4',
         )}
       >
@@ -267,7 +347,7 @@ function SidebarBody({
 
       <div
         className={cn(
-          'shrink-0 space-y-2 border-t border-border/70',
+          'shrink-0 space-y-2 border-t border-divider',
           collapsed ? 'p-2.5' : 'p-3',
         )}
       >
@@ -291,7 +371,7 @@ function SidebarBody({
               <LogOut className="size-4" />
             </Button>
             {user?.role !== 'super_admin' && (
-              <div className="border-t border-border/70 pt-2">
+              <div className="border-t border-divider pt-2">
                 <PlatformBrand collapsed linkable />
               </div>
             )}
@@ -324,7 +404,7 @@ function SidebarBody({
               {t('common.logout')}
             </Button>
             {user?.role !== 'super_admin' && (
-              <div className="border-t border-border/70 pt-2">
+              <div className="border-t border-divider pt-2">
                 <PlatformBrand compact linkable />
               </div>
             )}
@@ -340,22 +420,23 @@ export function DashboardLayout() {
   const location = useLocation();
   const { user, logout } = useAuthStore();
   useCompanyBranding();
+  const perms = useCompanyPermissions();
+  const allowedActions = useCompanyAllowedActions();
   const { t } = useTranslation();
   const collapsed = useSidebarStore((s) => s.collapsed);
   const toggleSidebar = useSidebarStore((s) => s.toggle);
   const [menuOpen, setMenuOpen] = useState(false);
-  const navItems = getNavItems(user?.role);
+  const navItems = getNavItems(user?.role, perms, allowedActions);
 
   // Real vaqt bildirishnoma oqimini (SSE) ochamiz — butun ilova bo'ylab bitta ulanish.
-  useNotificationStream();
+  useRealtimeStream();
 
   const mobileTabs = navItems
     .filter((i): i is NavItem => !isNavGroup(i))
-    .slice(0, 3);
+    .slice(0, MOBILE_TAB_COUNT);
 
-  useEffect(() => {
-    setMenuOpen(false);
-  }, [location.pathname]);
+  // Sahifa almashsa mobil menyu yopiladi.
+  useOnValueChange(location.pathname, () => setMenuOpen(false));
 
   const handleLogout = () => {
     logout();
@@ -366,7 +447,7 @@ export function DashboardLayout() {
     <div className="min-h-screen bg-background">
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-40 hidden overflow-hidden border-r border-border transition-[width] duration-300 ease-in-out lg:block',
+          'fixed inset-y-0 left-0 z-40 hidden overflow-hidden border-r border-divider transition-[width] duration-300 ease-in-out lg:block',
           collapsed ? 'w-[72px]' : 'w-[248px]',
         )}
       >
@@ -405,7 +486,7 @@ export function DashboardLayout() {
           <div
             className={cn(
               TOPBAR_ROW,
-              'gap-2 border-border/70 px-4 sm:gap-3 sm:px-6',
+              'gap-2 border-divider px-4 sm:gap-3 sm:px-6',
             )}
           >
             <Button
@@ -446,30 +527,43 @@ export function DashboardLayout() {
           </div>
         </header>
 
+        {/* Obuna ogohlantirishi — kontentdan ustunda, e'tibordan chetda qolmasin. */}
+        <SubscriptionBanner />
+
         <main className="px-4 py-5 pb-28 sm:px-6 sm:py-6 lg:pb-8">
           <Outlet />
         </main>
 
+        <SubscriptionBlockDialog />
+
         <AiAssistantWidget />
 
-        <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-border/50 bg-card/95 px-4 py-2 backdrop-blur-md lg:hidden">
-          <div className="mx-auto flex max-w-md items-center justify-around">
+        <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-divider bg-card/95 px-2 py-1.5 backdrop-blur-md lg:hidden">
+          <div
+            className="mx-auto grid max-w-md gap-0"
+            style={{
+              gridTemplateColumns: `repeat(${mobileTabs.length + 1}, minmax(0, 1fr))`,
+            }}
+          >
             {mobileTabs.map(({ to, labelKey, icon: Icon, excludeActivePaths }) => {
               const isActive = isNavItemActive(
                 to,
                 location.pathname,
                 excludeActivePaths,
               );
+              const label = mobileNavLabel(labelKey, t);
               return (
                 <NavLink
                   key={to}
                   to={to}
                   end={to === '/'}
-                  className="flex flex-1 flex-col items-center gap-0.5 py-1.5"
+                  aria-label={label}
+                  title={t(labelKey)}
+                  className="flex min-w-0 flex-col items-center gap-0.5 px-1 py-1"
                 >
                   <div
                     className={cn(
-                      'flex size-10 items-center justify-center rounded-md transition-colors',
+                      'flex size-9 items-center justify-center rounded-md transition-colors',
                       isActive ? 'bg-primary/15 text-primary' : 'text-muted-foreground',
                     )}
                   >
@@ -477,11 +571,11 @@ export function DashboardLayout() {
                   </div>
                   <span
                     className={cn(
-                      'max-w-[64px] truncate text-[10px] font-medium',
+                      'w-full min-w-0 truncate text-center text-[10px] font-medium leading-tight',
                       isActive ? 'text-primary' : 'text-muted-foreground',
                     )}
                   >
-                    {t(labelKey)}
+                    {label}
                   </span>
                 </NavLink>
               );
@@ -489,12 +583,15 @@ export function DashboardLayout() {
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
-              className="flex flex-1 flex-col items-center gap-0.5 py-1.5 text-muted-foreground"
+              aria-label={t('common.more')}
+              className="flex min-w-0 flex-col items-center gap-0.5 px-1 py-1 text-muted-foreground"
             >
-              <div className="flex size-10 items-center justify-center rounded-md">
+              <div className="flex size-9 items-center justify-center rounded-md">
                 <MoreHorizontal className="size-5" />
               </div>
-              <span className="text-[10px] font-medium">{t('common.more')}</span>
+              <span className="w-full min-w-0 truncate text-center text-[10px] font-medium leading-tight">
+                {t('common.more')}
+              </span>
             </button>
           </div>
         </nav>

@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AiAssistantLog } from '../../entities/ai-assistant-log.entity';
+import { Company } from '../../entities/company.entity';
+import { User } from '../../entities/user.entity';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
 import { ReportsModule } from '../reports/reports.module';
 import { OrdersModule } from '../orders/orders.module';
@@ -22,7 +24,7 @@ import { AssistantToolPlannerService } from './tools/assistant-tool-planner.serv
     OrdersModule,
     CustomersModule,
     ExpensesModule,
-    TypeOrmModule.forFeature([AiAssistantLog]),
+    TypeOrmModule.forFeature([AiAssistantLog, Company, User]),
   ],
   controllers: [AiAssistantController],
   providers: [

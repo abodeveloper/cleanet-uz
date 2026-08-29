@@ -19,6 +19,10 @@ export default defineConfig({
       '/api': {
         target: apiTarget,
         changeOrigin: true,
+        // Backend `trust proxy` bilan ishlaydi va IP ni X-Forwarded-For dan
+        // oladi. Prod'da uni nginx qo'yadi; lokal ishlashda esa proxy qo'ymasa
+        // jurnalga IP tushmasdi. `xfwd` shu farqni yo'q qiladi.
+        xfwd: true,
         rewrite: (p) => p.replace(/^\/api/, ''),
       },
       '/uploads': {

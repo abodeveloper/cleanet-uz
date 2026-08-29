@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { ImageUp, Loader2, X } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
 import { useUploadPaymentReceipt } from '@/modules/payments';
@@ -29,7 +29,9 @@ export function MultiImageUpload({
   // Joriy qiymatni ref'da ushlaymiz — bir nechta yuklash paralel tugaganda
   // eng oxirgi ro'yxatga qo'shish uchun (stale closure'dan qochish).
   const valueRef = useRef(value);
-  valueRef.current = value;
+  useEffect(() => {
+    valueRef.current = value;
+  });
 
   const atMax = value.length >= max;
 

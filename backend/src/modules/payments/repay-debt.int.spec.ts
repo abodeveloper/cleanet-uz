@@ -332,7 +332,7 @@ describe('PaymentsService.repayDebt', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('buyurtma bo‘yicha jami kechish limetini hisoblaydi', async () => {
+  it('buyurtma bo‘yicha jami kechish limitini hisoblaydi', async () => {
     const { customer, orders } = await seed({
       customerDebt: 140,
       waiverMaxAmount: 100,

@@ -72,17 +72,21 @@ export function FinanceSummaryCard({
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-1">
-              <p className="min-w-0 truncate text-xs font-medium leading-5 text-muted-foreground">
+              <span className="min-w-0 truncate text-xs font-medium text-muted-foreground">
                 {label}
-              </p>
-              {hint ? <MetricHint text={hint} /> : null}
+              </span>
+              {hint ? (
+                <span className="inline-flex shrink-0">
+                  <MetricHint text={hint} />
+                </span>
+              ) : null}
             </div>
             <p
               className={cn(
-                'mt-0.5 truncate leading-6 tabular-nums tracking-tight',
+                'mt-1 break-words leading-snug tabular-nums tracking-tight',
                 empty
                   ? 'text-sm font-medium text-muted-foreground'
-                  : 'text-lg font-semibold',
+                  : 'text-base font-semibold sm:text-lg',
               )}
             >
               {display}

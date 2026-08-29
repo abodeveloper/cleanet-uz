@@ -8,7 +8,7 @@ export function resolveOrderDiscountInputs(order: OrderDiscountFields): {
   percent: number;
   amount: number;
 } {
-  let percent = Number(order.discountPercent ?? 0) || 0;
+  const percent = Number(order.discountPercent ?? 0) || 0;
 
   if (percent === 0 && order.discountType === 'percent') {
     return {

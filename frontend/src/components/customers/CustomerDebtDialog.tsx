@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { CalendarClock, Eraser } from 'lucide-react';
 import {
   Dialog,
@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { Button } from '@/components/ui/button';
 import { MoneyInput } from '@/components/ui/money-input';
 import { cn, formatMoney } from '@/lib/utils';
@@ -60,21 +61,21 @@ export function CustomerDebtDialog({
   const [waiveType, setWaiveType] = useState<WaiverTypeId | ''>('');
   const [waiveReason, setWaiveReason] = useState('');
 
-  useEffect(() => {
-    if (open) {
-      setAmount('');
-      setMethod('cash');
-      setDue(toDatetimeLocalValue(debtDueAt ?? null));
-      setLeftoverMode('debt');
-      setWaiveType('');
-      setWaiveReason('');
-    }
-  }, [open, debtDueAt]);
+  // Dialog ochilganda forma tozalanadi.
+  useOnValueChange(open, (isOpen) => {
+    if (!isOpen) return;
+    setAmount('');
+    setMethod('cash');
+    setDue(toDatetimeLocalValue(debtDueAt ?? null));
+    setLeftoverMode('debt');
+    setWaiveType('');
+    setWaiveReason('');
+  });
 
   const numAmount = Number(amount) || 0;
   const leftover = Math.max(0, debt - numAmount);
 
-  // Admin: har qanday qoldiqni kechira oladi; kassir: buyurtma limeti ichida
+  // Admin: har qanday qoldiqni kechira oladi; kassir: buyurtma limiti ichida
   const canWaiveLeftover =
     leftover > 0.01 &&
     (isAdmin ||

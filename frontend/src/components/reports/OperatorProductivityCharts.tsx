@@ -5,8 +5,8 @@ import {
   DonutChart,
   ChartEmpty,
   TableEmpty,
-  SERIES,
 } from '@/components/charts';
+import { SERIES } from '@/components/charts/palette';
 import {
   Table,
   TableBody,

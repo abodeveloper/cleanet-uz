@@ -111,6 +111,20 @@ export class Order extends BaseTenantEntity {
   })
   priority: OrderPriority;
 
+  /**
+   * Tezkor belgisining sababi (mijoz telefon qildi, bugun kerak, …).
+   * Faqat `express` da ma’noli; oddiyga qaytsa tozalanadi.
+   */
+  @Column({ name: 'priority_reason', type: 'varchar', length: 500, nullable: true })
+  priorityReason: string | null;
+
+  /**
+   * Mijozga va’da qilingan muddat (tayyor / yetkazish).
+   * Yetkazish rejasidan oldin ham «Bugun / Kechikkan» shu yerdan chiqadi.
+   */
+  @Column({ name: 'promised_at', type: 'timestamptz', nullable: true })
+  promisedAt: Date | null;
+
   /** Olib kelish: haydovchi yoki mijoz o‘zi. */
   @Column({
     name: 'pickup_mode',
@@ -312,6 +326,19 @@ export class Order extends BaseTenantEntity {
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'cancelled_by_id' })
   cancelledBy: User | null;
+
+  /**
+   * Sexdagi joy — qabulda kiritiladi (buyurtma darajasida, chunki haydovchi
+   * bir bog'lamni bir joyga qo'yadi). Rejimi korxona sozlamasidan:
+   * `field_rules.intake_location` (o'chirilgan / ixtiyoriy / majburiy).
+   */
+  @Column({
+    name: 'intake_location',
+    type: 'varchar',
+    length: 50,
+    nullable: true,
+  })
+  intakeLocation: string | null;
 
   /** Skladdagi joy/seksiya (masalan "A-3"). Qadoqlovchi kiritadi. */
   @Column({

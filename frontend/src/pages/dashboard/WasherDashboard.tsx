@@ -9,7 +9,6 @@ import { useAuthStore } from '@/stores/auth-store';
 import { useTasksSummary } from '@/modules/orders';
 import { useTranslation } from '@/i18n';
 import { DashboardHero, MetricCard, MyEarningsCards, SectionHeading } from './_components';
-import { MyReportsLink } from '@/pages/MyReportsPage';
 
 export function WasherDashboard() {
   const { t } = useTranslation();
@@ -31,6 +30,7 @@ export function WasherDashboard() {
         <MetricCard
           label={t('dashboard.metric.queue')}
           value={tasks?.queuedItems ?? 0}
+          hint={t('dashboard.metricHints.queue')}
           icon={ListChecks}
           tone="blue"
           to="/tasks"
@@ -38,6 +38,7 @@ export function WasherDashboard() {
         <MetricCard
           label={t('dashboard.metric.inProgress')}
           value={tasks?.washingItems ?? 0}
+          hint={t('dashboard.metricHints.inProgress')}
           icon={Droplets}
           tone="teal"
           to="/tasks"
@@ -45,12 +46,14 @@ export function WasherDashboard() {
         <MetricCard
           label={t('dashboard.metric.washedToday')}
           value={tasks?.doneToday ?? 0}
+          hint={t('dashboard.metricHints.washedToday')}
           icon={CheckCircle2}
           tone="green"
         />
         <MetricCard
           label={t('dashboard.metric.totalDone')}
           value={tasks?.doneItems ?? 0}
+          hint={t('dashboard.metricHints.totalDone')}
           icon={Sparkles}
           tone="violet"
         />
@@ -59,7 +62,6 @@ export function WasherDashboard() {
       <div className="space-y-3">
         <SectionHeading>{t('dashboard.myStats.title')}</SectionHeading>
         <MyEarningsCards />
-        <MyReportsLink />
       </div>
     </div>
   );

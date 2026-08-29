@@ -1,7 +1,7 @@
 /** Asosiy segment tablar (Vazifalar, Qayta qo'ng'iroqlar, Mijoz va h.k.) */
 
 export const segmentTabsShell =
-  'rounded-xl border border-border bg-card p-1.5 shadow-[var(--shadow-card)] dark:border-border/80 dark:bg-muted/40';
+  'rounded-xl border border-border/35 bg-card p-1.5 shadow-[var(--shadow-card)] dark:border-border/50 dark:bg-muted/40';
 
 export const segmentTabsList =
   'h-auto w-full flex-col gap-1 bg-transparent p-0 sm:flex-row';

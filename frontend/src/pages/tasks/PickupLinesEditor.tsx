@@ -12,49 +12,9 @@ import {
   NestedFieldSummary,
 } from '@/components/common/NestedFieldList';
 import { SearchableSelect } from '@/components/ui/searchable-select';
+import { createPickupLine, type PickupLine } from './pickup-lines';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
-
-export type PickupLine = {
-  id: string;
-  serviceId: string;
-  quantity: string;
-  width: string;
-  length: string;
-  unitPrice: string;
-};
-
-/** Lokal qator id — HTTP (LAN) kontekstida crypto.randomUUID yo'q bo'lishi mumkin. */
-function createLineId(): string {
-  const c = globalThis.crypto;
-  if (typeof c?.randomUUID === 'function') {
-    try {
-      return c.randomUUID();
-    } catch {
-      // non-secure context (masalan http://192.168.x.x)
-    }
-  }
-  if (typeof c?.getRandomValues === 'function') {
-    const bytes = new Uint8Array(16);
-    c.getRandomValues(bytes);
-    bytes[6] = (bytes[6]! & 0x0f) | 0x40;
-    bytes[8] = (bytes[8]! & 0x3f) | 0x80;
-    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-  }
-  return `line-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-export function createPickupLine(): PickupLine {
-  return {
-    id: createLineId(),
-    serviceId: '',
-    quantity: '1',
-    width: '',
-    length: '',
-    unitPrice: '',
-  };
-}
 
 function getService(services: OrderFormService[], serviceId: string) {
   return services.find((s) => s.id === serviceId);
@@ -119,68 +79,72 @@ export function PickupLinesEditor({
               canRemove={!disabled && lines.length > 1}
               removeLabel={t('createOrder.item.remove')}
             >
-              <div className="min-w-0 space-y-3">
-                <div className="min-w-0 space-y-1.5">
-                  <Label className="text-xs font-medium text-foreground">
-                    {t('common.fields.service')}
-                  </Label>
-                  <SearchableSelect
-                    value={line.serviceId}
-                    onValueChange={(value) => {
-                      const next = getService(services, value);
-                      updateLine(line.id, {
-                        serviceId: value,
-                        width: '',
-                        length: '',
-                        unitPrice:
-                          variant === 'on_site' && next?.pricePerUnit
-                            ? String(Number(next.pricePerUnit) || '')
-                            : line.unitPrice,
-                      });
-                    }}
-                    options={services.map((s) => ({
-                      value: s.id,
-                      label: `${s.name} (${serviceUnits[s.unitType]})`,
-                      keywords: s.name,
-                    }))}
-                    placeholder={t('common.options.unselected')}
-                    searchPlaceholder={t('common.search.placeholder')}
-                    emptyMessage={t('common.search.noResults')}
-                    disabled={disabled}
-                    className="min-w-0"
-                  />
-                </div>
-
-                <div className="grid min-w-0 grid-cols-2 gap-2">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-medium text-foreground">
+              <div className="flex min-w-0 flex-col gap-3">
+                {/* Xizmat + Miqdor — bir qator, yarim-yarim (kichik ekranda ustma-ust) */}
+                {/* Desktop: yarim-yarim. Tor ekran (mobil brauzer): ustma-ust. */}
+                <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <Label className="block text-xs font-medium text-foreground">
+                      {t('common.fields.service')}
+                    </Label>
+                    <SearchableSelect
+                      value={line.serviceId}
+                      onValueChange={(value) => {
+                        const next = getService(services, value);
+                        updateLine(line.id, {
+                          serviceId: value,
+                          width: '',
+                          length: '',
+                          unitPrice:
+                            variant === 'on_site' && next?.pricePerUnit
+                              ? String(Number(next.pricePerUnit) || '')
+                              : line.unitPrice,
+                        });
+                      }}
+                      options={services.map((s) => ({
+                        value: s.id,
+                        label: `${s.name} (${serviceUnits[s.unitType]})`,
+                        keywords: s.name,
+                      }))}
+                      placeholder={t('common.options.unselected')}
+                      searchPlaceholder={t('common.search.placeholder')}
+                      emptyMessage={t('common.search.noResults')}
+                      disabled={disabled}
+                      className="min-w-0 w-full"
+                    />
+                  </div>
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <Label className="block text-xs font-medium text-foreground">
                       {t('createOrder.fields.quantity')}
                     </Label>
                     <MoneyInput
                       value={line.quantity}
                       onChange={(v) => updateLine(line.id, { quantity: v })}
                       disabled={disabled}
+                      className="w-full"
                     />
                   </div>
-                  {variant === 'on_site' && (
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium text-foreground">
-                        {t('createOrder.item.unitPrice')}
-                      </Label>
-                      <MoneyInput
-                        value={line.unitPrice}
-                        onChange={(v) => updateLine(line.id, { unitPrice: v })}
-                        disabled={disabled}
-                      />
-                    </div>
-                  )}
                 </div>
+
+                {variant === 'on_site' && (
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <Label className="block text-xs font-medium text-foreground">
+                      {t('createOrder.item.unitPrice')}
+                    </Label>
+                    <MoneyInput
+                      value={line.unitPrice}
+                      onChange={(v) => updateLine(line.id, { unitPrice: v })}
+                      disabled={disabled}
+                      className="w-full"
+                    />
+                  </div>
+                )}
 
                 {isSqMeter && (
                   <NestedFieldSubsection hint={t(`${copyKey}.optionalMeasure`)}>
-                    <div className="grid min-w-0 grid-cols-2 gap-2">
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-medium text-foreground">
+                    <div className="grid min-w-0 grid-cols-2 gap-3">
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <Label className="block text-xs font-medium text-foreground">
                           {t('createOrder.fields.width')}
                         </Label>
                         <MoneyInput
@@ -188,10 +152,11 @@ export function PickupLinesEditor({
                           value={line.width}
                           onChange={(v) => updateLine(line.id, { width: v })}
                           disabled={disabled}
+                          className="w-full"
                         />
                       </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-medium text-foreground">
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <Label className="block text-xs font-medium text-foreground">
                           {t('createOrder.fields.length')}
                         </Label>
                         <MoneyInput
@@ -199,6 +164,7 @@ export function PickupLinesEditor({
                           value={line.length}
                           onChange={(v) => updateLine(line.id, { length: v })}
                           disabled={disabled}
+                          className="w-full"
                         />
                       </div>
                     </div>
@@ -235,19 +201,4 @@ export function PickupLinesEditor({
       {items}
     </NestedFieldList>
   );
-}
-
-export function buildPickupPayload(lines: PickupLine[]) {
-  return lines
-    .filter((l) => l.serviceId)
-    .map((l) => ({
-      serviceId: l.serviceId,
-      quantity: Number(l.quantity) || 1,
-      width: l.width ? Number(l.width) : undefined,
-      length: l.length ? Number(l.length) : undefined,
-      unitPrice:
-        l.unitPrice !== '' && Number.isFinite(Number(l.unitPrice))
-          ? Number(l.unitPrice)
-          : undefined,
-    }));
 }

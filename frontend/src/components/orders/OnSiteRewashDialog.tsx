@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CheckCircle2, HelpCircle, ListChecks } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { RewashCategoryFields } from '@/components/orders/RewashCategoryFields';
 import { Button } from '@/components/ui/button';
 import {
@@ -18,6 +19,7 @@ import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import type { RewashCategory } from '@/modules/orders/rewash-categories';
 import type { OrderItem } from '@/modules/orders';
+import { formatShortId } from '@/modules/orders/utils/short-id';
 
 type Scope = 'all' | 'items';
 
@@ -75,15 +77,16 @@ export function OnSiteRewashDialog({
   const [extra, setExtra] = useState<RewashCategory[]>([]);
   const [note, setNote] = useState('');
 
-  useEffect(() => {
-    if (!open) return;
+  // Dialog ochilganda forma boshlang'ich holatga qaytadi.
+  useOnValueChange(open, (isOpen) => {
+    if (!isOpen) return;
     setScope('all');
     setItemIds([]);
     setWasherId(defaultWasherId);
     setCategory('');
     setExtra([]);
     setNote('');
-  }, [open, defaultWasherId]);
+  });
 
   const completedItems = useMemo(
     () => items.filter((i) => i.itemStatus === 'completed'),
@@ -187,8 +190,8 @@ export function OnSiteRewashDialog({
                         }`}
                       >
                         <span>
-                          <span className="font-mono text-xs text-muted-foreground">
-                            {item.shortId}
+                          <span className="whitespace-nowrap font-mono text-xs text-muted-foreground">
+                            {formatShortId(item.shortId)}
                           </span>
                           {' · '}
                           {item.service?.name ?? '—'}

@@ -7,6 +7,7 @@ export type NotificationTopicKey =
   // Xodimlar (ichki)
   | 'new_order'
   | 'pickup'
+  | 'on_site'
   | 'intake'
   | 'wash_queue'
   | 'packaging'
@@ -18,8 +19,10 @@ export type NotificationTopicKey =
   | 'quality'
   | 'debt'
   | 'security'
+  | 'subscription'
   // Mijozlar (tashqi)
   | 'customer_pickup'
+  | 'customer_onsite_visit'
   | 'customer_delivery'
   | 'customer_ready'
   | 'customer_debt';
@@ -47,6 +50,9 @@ export interface NotificationTopic {
 
 const STAFF_CHANNELS: NotificationChannel[] = [
   NotificationChannel.IN_APP,
+  // Push — mobil ilovadagi xodimga. Mijozga push yo'q: u ilovadan
+  // foydalanmaydi, unga SMS/Telegram ketadi.
+  NotificationChannel.PUSH,
   NotificationChannel.SMS,
   NotificationChannel.TELEGRAM,
 ];
@@ -62,24 +68,64 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: STAFF_CHANNELS,
     examples: [
       {
+        id: 'open_order',
         text: 'Yangi ochiq buyurtma',
         who: 'Barcha haydovchilar',
         when: 'Haydovchisiz (ochiq) oddiy buyurtma yaratilganda',
       },
       {
+        id: 'open_order_express',
         text: '⚡ Tezkor ochiq buyurtma (oddiydan ajralib turadi)',
         who: 'Barcha haydovchilar',
         when: 'Haydovchisiz tezkor (express) buyurtma yaratilganda',
       },
       {
+        id: 'order_claimed',
         text: 'Haydovchi buyurtmani oldi',
-        who: 'Operator va admin',
+        who: 'Operator va rahbar',
         when: "Haydovchi ochiq buyurtmani o'ziga olganda",
       },
       {
+        id: 'onsite_open',
+        text: 'Yangi ochiq joyida yuvish',
+        who: 'Barcha joyida yuvuvchilar',
+        when: "Yuvuvchisiz (ochiq) joyida yuvish buyurtmasi yaratilganda",
+      },
+      {
+        id: 'onsite_claimed',
+        text: 'Joyida yuvuvchi buyurtmani oldi',
+        who: 'Operator va rahbar',
+        when: "Yuvuvchi ochiq joyida yuvishni o'ziga olganda",
+      },
+      {
+        id: 'express_waiting',
         text: 'Tezkor buyurtma hali olinmadi',
         who: 'Barcha haydovchilar va operator',
         when: 'Tezkor buyurtma 20 daqiqadan beri olinmay turganda',
+      },
+      {
+        id: 'priority_changed_express',
+        text: 'Buyurtma tezkor qilindi',
+        who: 'Joriy bosqich xodimlari va operator',
+        when: 'Operator/admin ochiq buyurtmani tezkorga o‘tkazganda',
+      },
+      {
+        id: 'express_stuck_wash',
+        text: 'Tezkor yuvish kutmoqda',
+        who: 'Yuvuvchilar va operator',
+        when: 'Tezkor buyurtma sexda ~45 daqiqadan beri siljimayotganda',
+      },
+      {
+        id: 'express_stuck_pack',
+        text: 'Tezkor qadoqlash kutmoqda',
+        who: 'Qadoqlovchilar va operator',
+        when: 'Tezkor buyurtma qadoqlashda ~45 daqiqadan beri siljimayotganda',
+      },
+      {
+        id: 'express_stuck_ready',
+        text: 'Tezkor yetkazish kutmoqda',
+        who: 'Operator va rahbar',
+        when: 'Tezkor buyurtma tayyor holatda ~45 daqiqadan beri turib qolganda',
       },
     ],
   },
@@ -89,14 +135,47 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: STAFF_CHANNELS,
     examples: [
       {
+        id: 'pickup_assigned',
         text: 'Sizga buyurtmani olib kelish tayinlandi',
         who: 'Tayinlangan haydovchi',
         when: 'Operator haydovchini biriktirganda',
       },
       {
+        id: 'pickup_reminder',
         text: 'Olib kelish vaqti yaqinlashdi (qancha qolgani bilan)',
         who: 'Haydovchi va operator',
         when: 'Belgilangan vaqtga ~1 soat va ~15 daqiqa qolganda',
+      },
+    ],
+  },
+  {
+    key: 'on_site',
+    audience: 'staff',
+    channels: STAFF_CHANNELS,
+    examples: [
+      {
+        id: 'onsite_assigned',
+        text: 'Sizga joyida yuvish tayinlandi',
+        who: 'Tayinlangan joyida yuvuvchi',
+        when: 'Operator joyida yuvuvchini biriktirganda',
+      },
+      {
+        id: 'onsite_reminder',
+        text: 'Tashrif vaqti yaqinlashdi (qancha qolgani bilan)',
+        who: 'Joyida yuvuvchi va operator',
+        when: 'Belgilangan vaqtga ~1 soat va ~15 daqiqa qolganda',
+      },
+      {
+        id: 'onsite_rewash_requested',
+        text: 'Mijoz shikoyati: qayta yuvish kerak',
+        who: 'Tayinlangan joyida yuvuvchi',
+        when: "Yakunlangan joyida yuvish qayta yuvishga ochilganda",
+      },
+      {
+        id: 'onsite_completed',
+        text: 'Joyida yuvish yakunlandi',
+        who: 'Operator va rahbar',
+        when: 'Yuvuvchi mijoz manzilida ishni yakunlaganda',
       },
     ],
   },
@@ -108,19 +187,19 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
       {
         id: 'intake_pickup',
         text: 'Sexga buyurtma keldi — qabul qiling',
-        who: 'Admin va qadoqlovchi',
+        who: 'Rahbar va qadoqlovchi',
         when: 'Haydovchi mijozdan olib kelib sexga topshirganda',
       },
       {
         id: 'intake_rework',
         text: 'Qayta yuvishga buyum keldi — qabul qiling',
-        who: 'Admin va qadoqlovchi',
+        who: 'Rahbar va qadoqlovchi',
         when: 'Haydovchi buyumni qayta yuvishga qaytarganda',
       },
       {
         id: 'intake_not_accepted',
         text: 'Mijoz qabul qilmadi — qaytdi, qabul qiling',
-        who: 'Admin va qadoqlovchi',
+        who: 'Rahbar va qadoqlovchi',
         when: 'Haydovchi mijozdan qaytarib kelganda',
       },
     ],
@@ -131,6 +210,7 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: STAFF_CHANNELS,
     examples: [
       {
+        id: 'items_queued',
         text: 'Yuvish navbatiga yangi buyumlar tushdi',
         who: 'Yuvuvchilar',
         when: 'Haydovchi mijozdan buyumlarni qabul qilganda',
@@ -148,16 +228,19 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: 'Qadoqlovchi qadoqlash paytida qayta yuvishga yuborganda',
       },
       {
+        id: 'items_added',
         text: "Buyurtmaga yangi buyumlar qo'shildi",
         who: 'Yuvuvchilar',
         when: "Mavjud buyurtmaga yangi buyum qo'shilganda",
       },
       {
+        id: 'washer_join_requested',
         text: "Yuvuvchi qo'shilishni so'radi",
         who: 'Asosiy yuvuvchi',
         when: "Boshqa yuvuvchi shu buyumga qo'shilishni so'raganda",
       },
       {
+        id: 'washer_joined',
         text: "Siz yuvishga qo'shildingiz",
         who: "Qo'shilgan yuvuvchi",
         when: "Asosiy yuvuvchi sizni qo'shganda yoki so'rovingiz tasdiqlanganda",
@@ -170,16 +253,19 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: STAFF_CHANNELS,
     examples: [
       {
+        id: 'item_washed',
         text: 'Buyum qadoqlashga tayyor',
         who: 'Qadoqlovchilar',
         when: "Buyum yuvilib bo'lganda",
       },
       {
+        id: 'packager_join_requested',
         text: "Qadoqlovchi qo'shilishni so'radi",
         who: 'Asosiy qadoqlovchi',
         when: "Boshqa qadoqlovchi shu buyumga qo'shilishni so'raganda",
       },
       {
+        id: 'packager_joined',
         text: "Siz qadoqlashga qo'shildingiz",
         who: "Qo'shilgan qadoqlovchi",
         when: "Asosiy qadoqlovchi sizni qo'shganda yoki so'rovingiz tasdiqlanganda",
@@ -192,8 +278,9 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: STAFF_CHANNELS,
     examples: [
       {
+        id: 'order_packaged',
         text: 'Buyurtma tayyor — yetkazishni rejalashtiring',
-        who: 'Operator va admin',
+        who: 'Operator va rahbar',
         when: 'Buyurtmaning barcha buyumlari qadoqlanganda',
       },
     ],
@@ -204,34 +291,39 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: STAFF_CHANNELS,
     examples: [
       {
+        id: 'delivery_assigned',
         text: 'Sizga buyurtmani yetkazish tayinlandi',
         who: 'Tayinlangan haydovchi',
         when: 'Operator buyurtma tayyor bo‘lgach yetkazishni rejalashtirganda',
       },
       {
+        id: 'delivery_rescheduled',
         text: "Yetkazish vaqti o'zgardi",
         who: 'Tayinlangan haydovchi',
         when: "Operator yetkazish vaqtini o'zgartirganda",
       },
       {
+        id: 'delivery_reminder',
         text: 'Yetkazish vaqti yaqinlashdi (qancha qolgani bilan)',
         who: 'Haydovchi va operator',
         when: 'Belgilangan vaqtga ~1 soat va ~15 daqiqa qolganda',
       },
       {
+        id: 'delivery_completed',
         text: 'Buyurtma yetkazildi',
-        who: 'Operator va admin',
+        who: 'Operator va rahbar',
         when: "Haydovchi buyurtmani yetkazib bo'lganda",
       },
       {
+        id: 'returned_from_delivery',
         text: 'Buyurtma yetkazishdan qaytdi',
-        who: 'Operator va admin',
+        who: 'Operator va rahbar',
         when: "Buyurtma yetkazib bo'lmay qaytarilganda",
       },
       {
         id: 'returned_for_rewash',
         text: 'Buyum(lar) qayta yuvishga qaytdi',
-        who: 'Operator va admin',
+        who: 'Operator va rahbar',
         when: "Mijoz ba'zi buyumlarni qayta yuvishga qaytarganda",
       },
     ],
@@ -242,33 +334,45 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: STAFF_CHANNELS,
     examples: [
       {
+        id: 'payment_received',
         text: "To'lov qabul qilindi",
-        who: 'Hisobchi va admin',
+        who: 'Hisobchi va rahbar',
         when: "Buyurtma uchun to'lov qabul qilinganda",
       },
       {
+        id: 'payment_collected_driver',
         text: "Haydovchi mijozdan to'lov oldi",
-        who: 'Hisobchi va admin',
+        who: 'Hisobchi va rahbar',
         when: "Haydovchi mijozdan to'lovni qabul qilganda",
       },
       {
+        id: 'payment_collected_onsite',
+        text: "Joyida yuvuvchi mijozdan to'lov oldi",
+        who: 'Hisobchi va rahbar',
+        when: "Joyida yuvuvchi mijozdan to'lovni qabul qilganda",
+      },
+      {
+        id: 'handover_confirmed',
         text: 'Topshirgan naqd pulingiz qabul qilindi',
         who: 'Naqdni topshirgan haydovchi',
         when: 'Kassa haydovchidan naqd pulni qabul qilganda',
       },
       {
+        id: 'debt_repaid',
         text: "Qarz to'landi",
-        who: 'Hisobchi va admin',
+        who: 'Hisobchi va rahbar',
         when: "Mijoz qarzini to'laganda",
       },
       {
+        id: 'amount_waived',
         text: 'Qoldiq summa kechib yuborildi',
-        who: 'Hisobchi va admin',
+        who: 'Hisobchi va rahbar',
         when: 'Operator qoldiq summani kechib yuborganda',
       },
       {
+        id: 'order_closed',
         text: 'Buyurtma yopildi',
-        who: 'Operator, hisobchi va admin',
+        who: 'Operator, hisobchi va rahbar',
         when: "Buyurtma to'liq yopilganda",
       },
     ],
@@ -279,24 +383,28 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: STAFF_CHANNELS,
     examples: [
       {
+        id: 'storage_requested',
         text: 'Buyurtmani omborga joylashtiring',
         who: 'Qadoqlovchilar',
         when: "Buyurtmani omborga qo'yish so'ralganda",
       },
       {
+        id: 'storage_confirmed',
         text: 'Buyurtma omborga joylandi',
-        who: 'Operator va admin',
+        who: 'Operator va rahbar',
         when: 'Qadoqlovchi buyurtmani omborga joylashtirganda',
       },
       {
+        id: 'storage_retrieval_prior',
         text: 'Ertaga topshirish kerak',
-        who: 'Operator va admin',
-        when: 'Skladdan topshirish sanasidan bir kun oldin',
+        who: 'Operator va rahbar',
+        when: 'Ombordan topshirish sanasidan bir kun oldin',
       },
       {
+        id: 'storage_retrieval_today',
         text: 'Bugun topshirish kerak',
-        who: 'Operator va admin',
-        when: 'Skladdan topshirish kuni ertalab',
+        who: 'Operator va rahbar',
+        when: 'Ombordan topshirish kuni ertalab',
       },
     ],
   },
@@ -306,8 +414,9 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: STAFF_CHANNELS,
     examples: [
       {
+        id: 'followup_reminder',
         text: "Qayta qo'ng'iroq vaqti keldi",
-        who: "Mas'ul operator va admin",
+        who: "Mas'ul operator va rahbar",
         when: "Rejalashtirilgan qayta qo'ng'iroq vaqti kelganda",
       },
     ],
@@ -318,13 +427,15 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: STAFF_CHANNELS,
     examples: [
       {
+        id: 'quality_call_reminder',
         text: "Sifat baholash qo'ng'irog'i vaqti keldi",
-        who: 'Operator va admin',
+        who: 'Operator va rahbar',
         when: 'Buyurtma yetkazilgach, ertasi kuni belgilangan vaqtda',
       },
       {
+        id: 'quality_complaint',
         text: "Sifat bo'yicha shikoyat keldi",
-        who: 'Operator va admin',
+        who: 'Operator va rahbar',
         when: "Mijoz sifat qo'ng'irog'ida norozilik bildirganda",
       },
     ],
@@ -335,13 +446,15 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: STAFF_CHANNELS,
     examples: [
       {
+        id: 'debt_reminder_prior',
         text: 'Mijoz qarzi muddati ertaga',
-        who: 'Hisobchi va admin',
+        who: 'Hisobchi va rahbar',
         when: "Qarz to'lash muddatidan bir kun oldin",
       },
       {
+        id: 'debt_reminder_today',
         text: 'Mijoz qarzi muddati bugun',
-        who: 'Hisobchi va admin',
+        who: 'Hisobchi va rahbar',
         when: "Qarz to'lash muddati kelgan kuni ertalab",
       },
     ],
@@ -352,9 +465,23 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: CUSTOMER_CHANNELS,
     examples: [
       {
+        id: 'customer_pickup_en_route',
         text: 'Haydovchimiz buyurtmangizni olishga chiqdi',
         who: 'Mijoz (SMS/Telegram)',
         when: "Haydovchi mijozga yo'lga chiqqanda",
+      },
+    ],
+  },
+  {
+    key: 'customer_onsite_visit',
+    audience: 'customer',
+    channels: CUSTOMER_CHANNELS,
+    examples: [
+      {
+        id: 'customer_onsite_en_route',
+        text: "Yuvuvchimiz tashrifga yo'lga chiqdi",
+        who: 'Mijoz (SMS/Telegram)',
+        when: "Joyida yuvuvchi mijozga yo'lga chiqqanda",
       },
     ],
   },
@@ -364,16 +491,19 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: CUSTOMER_CHANNELS,
     examples: [
       {
+        id: 'customer_delivery_ready',
         text: 'Buyurtmangiz yetkazishga tayyor',
         who: 'Mijoz (SMS/Telegram)',
         when: 'Yetkazish rejalashtirilganda',
       },
       {
+        id: 'customer_delivery_en_route',
         text: "Buyurtmangiz yetkazish uchun yo'lga chiqdi",
         who: 'Mijoz (SMS/Telegram)',
         when: 'Haydovchi yetkazishga chiqqanda',
       },
       {
+        id: 'customer_delivery_rescheduled',
         text: 'Yetkazish vaqti yangilandi',
         who: 'Mijoz (SMS/Telegram)',
         when: "Yetkazish vaqti o'zgartirilganda",
@@ -388,14 +518,58 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
       {
         id: 'security_new_device',
         text: 'Yangi qurilmadan kirish',
-        who: 'Admin',
+        who: 'Rahbar',
         when: 'Xodim tanishmagan qurilmadan tizimga kirganda',
       },
       {
         id: 'security_login_bruteforce',
         text: 'Ko‘p marta noto‘g‘ri kirish',
-        who: 'Admin',
+        who: 'Rahbar',
         when: '15 daqiqada 5+ muvaffaqiyatsiz login urinishi',
+      },
+    ],
+  },
+  {
+    key: 'subscription',
+    audience: 'staff',
+    // SMS yo'q: obuna xabari korxona rahbariga, u tizim/Telegramda bo'ladi.
+    channels: [NotificationChannel.IN_APP, NotificationChannel.TELEGRAM],
+    examples: [
+      {
+        id: 'subscription_expiring',
+        text: 'Obuna muddati tugayapti (7, 3 va 1 kun qolganda)',
+        who: 'Korxona rahbari',
+        when: "Obuna tugashiga 7, 3 va 1 kun qolganda",
+      },
+      {
+        id: 'subscription_expired',
+        text: "Obuna muddati tugadi — tizim faqat ko'rish rejimida",
+        who: 'Korxona rahbari',
+        when: "Muddat va imtiyozli muhlat tugaganda",
+      },
+      {
+        id: 'subscription_renewed',
+        text: "Obuna uzaytirildi (yangi muddat bilan)",
+        who: 'Korxona rahbari',
+        when: "Platforma to'lovni qayd etib muddatni uzaytirganda",
+      },
+      {
+        id: 'subscription_suspended',
+        text: "Obuna to'xtatildi",
+        who: 'Korxona rahbari',
+        when: "Platforma obunani qo'lda to'xtatganda",
+      },
+      {
+        id: 'subscription_resumed',
+        text: "Obuna tiklandi — tizim to'liq ishlaydi",
+        who: 'Korxona rahbari',
+        when: "Platforma to'xtatilgan obunani tiklaganda",
+      },
+      {
+        id: 'subscription_cancelled',
+        text: 'Obuna bekor qilindi — kirish yopildi',
+        who: 'Korxona rahbari',
+        when: 'Platforma shartnomani bekor qilganda',
       },
     ],
   },
@@ -405,19 +579,22 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: CUSTOMER_CHANNELS,
     examples: [
       {
+        id: 'customer_order_closed',
         text: 'Buyurtmangiz yakunlandi — rahmat!',
         who: 'Mijoz (SMS/Telegram)',
         when: "Buyurtma to'liq yopilganda",
       },
       {
+        id: 'customer_storage_prior',
         text: "Buyurtmangiz ertaga topshirishga tayyor bo'ladi",
         who: 'Mijoz (SMS/Telegram)',
-        when: 'Skladdan topshirishga bir kun qolganda',
+        when: 'Ombordan topshirishga bir kun qolganda',
       },
       {
+        id: 'customer_storage_today',
         text: 'Buyurtmangizni bugun olib ketishingiz mumkin',
         who: 'Mijoz (SMS/Telegram)',
-        when: 'Skladdan topshirish kuni',
+        when: 'Ombordan topshirish kuni',
       },
     ],
   },
@@ -427,11 +604,13 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: CUSTOMER_CHANNELS,
     examples: [
       {
+        id: 'customer_debt_prior',
         text: "Qarz to'lash muddatingiz ertaga tugaydi",
         who: 'Mijoz (SMS/Telegram)',
         when: 'Qarz muddatidan bir kun oldin',
       },
       {
+        id: 'customer_debt_today',
         text: "Bugun qarzni to'lash muddati",
         who: 'Mijoz (SMS/Telegram)',
         when: 'Qarz muddati kelgan kuni',
@@ -447,9 +626,18 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   order_created: 'new_order',
   order_claimed: 'new_order',
   express_waiting: 'new_order',
+  priority_changed: 'new_order',
+  express_stuck_wash: 'new_order',
+  express_stuck_pack: 'new_order',
+  express_stuck_ready: 'new_order',
 
   pickup_driver_assigned: 'pickup',
   pickup_reminder: 'pickup',
+
+  on_site_washer_assigned: 'on_site',
+  on_site_reminder: 'on_site',
+  on_site_rewash_requested: 'on_site',
+  on_site_completed: 'on_site',
 
   intake_pending: 'intake',
 
@@ -471,11 +659,11 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   delivery_completed: 'delivery',
   returned_from_delivery: 'delivery',
   returned_for_rewash: 'delivery',
-  on_site_rewash_requested: 'pickup',
 
   payment_received: 'payments',
   order_closed: 'payments',
   payment_collected_by_driver: 'payments',
+  payment_collected_by_on_site_washer: 'payments',
   payment_handover_confirmed: 'payments',
   debt_repaid: 'payments',
   amount_waived: 'payments',
@@ -494,6 +682,13 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
 
   security_new_device: 'security',
   security_login_bruteforce: 'security',
+
+  subscription_expiring: 'subscription',
+  subscription_expired: 'subscription',
+  subscription_renewed: 'subscription',
+  subscription_suspended: 'subscription',
+  subscription_resumed: 'subscription',
+  subscription_cancelled: 'subscription',
 };
 
 export function topicForType(type: string): NotificationTopicKey | null {

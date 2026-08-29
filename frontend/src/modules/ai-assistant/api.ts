@@ -1,4 +1,4 @@
-import { api } from '@/api';
+import { api, type PaginatedResponse } from '@/api';
 
 export interface AssistantTurn {
   role: 'user' | 'assistant';
@@ -46,7 +46,9 @@ export interface TestAssistantResponse {
 export interface AiAssistantLogRow {
   id: string;
   companyId: string | null;
+  companyName: string | null;
   userId: string | null;
+  userName: string | null;
   userRole: string | null;
   pagePath: string | null;
   locale: string | null;
@@ -89,9 +91,11 @@ export const aiAssistantApi = {
       })
       .then((r) => r.data),
 
-  logs: (limit = 40) =>
+  logs: (params?: Record<string, string | number | undefined>) =>
     api
-      .get<AiAssistantLogRow[]>('/ai/assistant/logs', { params: { limit } })
+      .get<PaginatedResponse<AiAssistantLogRow>>('/ai/assistant/logs', {
+        params,
+      })
       .then((r) => r.data),
 
   logStats: () =>

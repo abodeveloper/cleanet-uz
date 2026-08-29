@@ -1,8 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Brackets, Repository } from 'typeorm';
+import { Brackets, EntityManager, Repository } from 'typeorm';
 import { OrderActivityType, OrderLifecycleStatus } from '../enums';
+import { TenantContext } from '../context/tenant.context';
 import { TenantService } from './tenant.service';
 import { OrderActivityLog } from '../../entities/order-activity-log.entity';
 import {
@@ -49,9 +50,18 @@ export class OrderActivityLogService {
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
-  async log(input: LogOrderActivityInput) {
+  /**
+   * Buyurtma faoliyatini yozadi.
+   *
+   * `manager` berilsa — yozuv biznes tranzaksiyasining ichida bo'ladi. Aks
+   * holda tranzaksiya orqaga qaytsa jurnalda soxta yozuv qolib ketardi.
+   */
+  async log(input: LogOrderActivityInput, manager?: EntityManager) {
     const companyId = this.tenantService.requireCompanyId();
-    const entry = this.logRepo.create({
+    const repo = manager
+      ? manager.getRepository(OrderActivityLog)
+      : this.logRepo;
+    const entry = repo.create({
       companyId,
       orderId: input.orderId,
       orderItemId: input.orderItemId ?? null,
@@ -61,9 +71,12 @@ export class OrderActivityLogService {
       toStatus: input.toStatus ?? null,
       performedById: input.performedById ?? null,
       performedByRole: input.performedByRole ?? null,
+      // So'rov kontekstidan — har bir chaqiruv joyiga qo'lda uzatilmaydi.
+      ipAddress: TenantContext.getIpAddress(),
+      userAgent: TenantContext.getUserAgent(),
       metadata: input.metadata ?? null,
     });
-    const saved = await this.logRepo.save(entry);
+    const saved = await repo.save(entry);
 
     const event: OrderActivityEvent = {
       companyId,
@@ -82,22 +95,29 @@ export class OrderActivityLogService {
     return saved;
   }
 
-  findByOrderId(orderId: string) {
+  /**
+   * Buyurtma tafsilotidagi tarix.
+   * IP/qurilma OLIB TASHLANADI — bu sahifa barcha rollarga ochiq, texnik iz
+   * esa faqat rahbarga («Nazorat jurnali → Buyurtmalar») ko'rinishi kerak.
+   */
+  async findByOrderId(orderId: string) {
     const companyId = this.tenantService.requireCompanyId();
-    return this.logRepo.find({
+    const rows = await this.logRepo.find({
       where: { orderId, companyId },
       relations: ['performedBy'],
       order: { createdAt: 'DESC' },
     });
+    return rows.map(({ ipAddress: _ip, userAgent: _ua, ...rest }) => rest);
   }
 
-  findByItemId(orderItemId: string) {
+  async findByItemId(orderItemId: string) {
     const companyId = this.tenantService.requireCompanyId();
-    return this.logRepo.find({
+    const rows = await this.logRepo.find({
       where: { orderItemId, companyId },
       relations: ['performedBy'],
       order: { createdAt: 'DESC' },
     });
+    return rows.map(({ ipAddress: _ip, userAgent: _ua, ...rest }) => rest);
   }
 
   /** Korxona bo‘yicha buyurtma activity jurnali (audit sahifasi). */

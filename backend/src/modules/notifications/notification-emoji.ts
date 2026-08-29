@@ -7,9 +7,18 @@ const TYPE_EMOJI: Record<string, string> = {
   order_created: '📋',
   order_claimed: '✅',
   express_waiting: '⚡',
+  priority_changed: '⚡',
+  express_stuck_wash: '⚡',
+  express_stuck_pack: '⚡',
+  express_stuck_ready: '⚡',
   // Olib kelish
   pickup_driver_assigned: '🚚',
   pickup_reminder: '⏰',
+  // Joyida yuvish
+  on_site_washer_assigned: '🧽',
+  on_site_reminder: '⏰',
+  on_site_rewash_requested: '🔄',
+  on_site_completed: '✅',
   // Yuvish
   pickup_items_recorded: '💧',
   order_items_added: '📦',
@@ -30,6 +39,7 @@ const TYPE_EMOJI: Record<string, string> = {
   // To'lovlar
   payment_received: '💰',
   payment_collected_by_driver: '🤝',
+  payment_collected_by_on_site_washer: '🤝',
   payment_handover_confirmed: '✔️',
   debt_repaid: '🪙',
   amount_waived: '٪',
@@ -48,6 +58,13 @@ const TYPE_EMOJI: Record<string, string> = {
   // Xavfsizlik
   security_new_device: '🔐',
   security_login_bruteforce: '🚨',
+  // Obuna
+  subscription_expiring: '⏳',
+  subscription_expired: '⛔',
+  subscription_renewed: '♻️',
+  subscription_suspended: '⏸️',
+  subscription_resumed: '▶️',
+  subscription_cancelled: '🚫',
 };
 
 const TOPIC_EMOJI: Record<string, string> = {

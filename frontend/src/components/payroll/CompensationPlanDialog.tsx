@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { Button } from '@/components/ui/button';
 import { MoneyInput } from '@/components/ui/money-input';
 import {
@@ -83,28 +84,29 @@ export function CompensationPlanDialog({
   const update = useUpdateCompensationPlan(workerId ?? '');
   const [form, setForm] = useState<FormState | null>(null);
 
-  useEffect(() => {
-    if (!data) return;
+  // Serverdan reja kelganda forma to'ldiriladi.
+  useOnValueChange(data, (plan) => {
+    if (!plan) return;
     setForm({
-      wageType: data.wageType ?? 'monthly',
-      baseMonthly: normalizeNumberInputValue(data.baseMonthly),
-      dailyRate: normalizeNumberInputValue(data.dailyRate),
-      inheritRates: data.inheritRates !== false,
-      payModel: data.payModel ?? data.resolved?.payModel ?? 'per_unit',
-      percent: normalizeNumberInputValue(data.percent),
-      driverPickupPercent: normalizeNumberInputValue(data.driverPickupPercent),
+      wageType: plan.wageType ?? 'monthly',
+      baseMonthly: normalizeNumberInputValue(plan.baseMonthly),
+      dailyRate: normalizeNumberInputValue(plan.dailyRate),
+      inheritRates: plan.inheritRates !== false,
+      payModel: plan.payModel ?? plan.resolved?.payModel ?? 'per_unit',
+      percent: normalizeNumberInputValue(plan.percent),
+      driverPickupPercent: normalizeNumberInputValue(plan.driverPickupPercent),
       driverDeliveryPercent: normalizeNumberInputValue(
-        data.driverDeliveryPercent,
+        plan.driverDeliveryPercent,
       ),
       operatorCommissionPercent: normalizeNumberInputValue(
-        data.operatorCommissionPercent,
+        plan.operatorCommissionPercent,
       ),
-      operatorPerOrder: normalizeNumberInputValue(data.operatorPerOrder),
+      operatorPerOrder: normalizeNumberInputValue(plan.operatorPerOrder),
       operatorMinOrderAmount: normalizeNumberInputValue(
-        data.operatorMinOrderAmount,
+        plan.operatorMinOrderAmount,
       ),
     });
-  }, [data]);
+  });
 
   const set = (patch: Partial<FormState>) =>
     setForm((prev) => (prev ? { ...prev, ...patch } : prev));

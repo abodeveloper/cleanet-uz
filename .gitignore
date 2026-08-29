@@ -54,3 +54,6 @@ coverage/
 
 # Claude lokal sozlamalari
 .claude/settings.local.json
+
+# Suhbat yozuvlari — shaxsiy maʼlumot, repoga tushmasin
+backend/storage/

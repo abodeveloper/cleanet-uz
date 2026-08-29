@@ -182,7 +182,7 @@ export function DriverMyCashPage() {
             const orderTotal = group.reduce((s, p) => s + Number(p.amount), 0);
             return (
               <Card key={first.order.id} className="overflow-hidden shadow-[var(--shadow-card)]">
-                <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 border-b bg-muted/20 p-4 sm:p-5">
+                <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 bg-muted/20 p-4 sm:p-5">
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <CardTitle className="text-base">

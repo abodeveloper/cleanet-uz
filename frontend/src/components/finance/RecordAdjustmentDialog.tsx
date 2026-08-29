@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   Dialog,
@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { Button } from '@/components/ui/button';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Label } from '@/components/ui/label';
@@ -43,13 +44,14 @@ export function RecordAdjustmentDialog({
   const [note, setNote] = useState('');
   const [paidInCash, setPaidInCash] = useState(true);
 
-  useEffect(() => {
-    if (!open) return;
+  // Dialog ochilganda forma tozalanadi.
+  useOnValueChange(open, (isOpen) => {
+    if (!isOpen) return;
     setAmount('');
     setType('bonus');
     setNote('');
     setPaidInCash(true);
-  }, [open]);
+  });
 
   const handleSubmit = async () => {
     const n = Number(amount);

@@ -15,10 +15,8 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { OrderNumberChip } from '@/components/reports/WorkLineCells';
-import {
-  formatPercentCalc,
-  PayAmountWithCalc,
-} from '@/components/reports/PayAmountWithCalc';
+import { PayAmountWithCalc } from '@/components/reports/PayAmountWithCalc';
+import { formatPercentCalc } from '@/components/reports/pay-calc';
 import {
   useOperatorDayOrders,
   type DateRangeParams,
@@ -99,7 +97,7 @@ function OrdersTable({
               </TableCell>
               <TableCell>
                 <Badge
-                  variant="secondary"
+                  variant="muted"
                   className={cn(
                     'font-normal',
                     o.status === 'cancelled' &&

@@ -2,6 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { UserRole } from '../../common/enums';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import type { CompanyActionCode } from '../../common/permissions/action-permissions';
+import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
 import { User } from '../../entities/user.entity';
 
 // Rol bo'yicha qabul qiluvchilarni aniqlaydi. Router ham, scheduler ham shu servisdan foydalanadi (DRY).
@@ -10,6 +13,7 @@ export class NotificationRecipientsService {
   constructor(
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    private readonly companyPermissions: CompanyPermissionsService,
   ) {}
 
   async byRole(companyId: string, role: UserRole): Promise<string[]> {
@@ -50,9 +54,43 @@ export class NotificationRecipientsService {
     return this.byRole(companyId, UserRole.COMPANY_ADMIN);
   }
 
-  // Sexga qabul qilish — admin va qadoqlovchi (sexda doim bo'ladi).
-  intakeReceivers(companyId: string): Promise<string[]> {
-    return this.byRoles(companyId, [UserRole.COMPANY_ADMIN, UserRole.PACKAGER]);
+  /**
+   * Amal huquqi bo'yicha qabul qiluvchilar — rollar + ixtiyoriy userIds filtri.
+   */
+  async byAction(companyId: string, action: CompanyActionCode): Promise<string[]> {
+    const roles = await this.companyPermissions.rolesFor(companyId, action);
+    const users = await this.userRepo.find({
+      where: { companyId, role: In(roles), isActive: true },
+      select: ['id', 'role'],
+    });
+    const filtered: string[] = [];
+    for (const user of users) {
+      if (
+        await this.companyPermissions.can(
+          companyId,
+          user.id,
+          user.role,
+          action,
+        )
+      ) {
+        filtered.push(user.id);
+      }
+    }
+    return filtered;
+  }
+
+  /**
+   * Sexga qabul qilish — rollar korxona sozlamasidan olinadi (endpoint guardi
+   * bilan bir manba). Aks holda yangi ruxsat berilgan xodimga «sexga buyum
+   * keldi» xabari bormay qolardi.
+   */
+  async intakeReceivers(companyId: string): Promise<string[]> {
+    return this.byAction(companyId, COMPANY_ACTIONS.INTAKE_CONFIRM);
+  }
+
+  /** Omborga joylashtirish — xuddi shu model. */
+  async warehouseReceivers(companyId: string): Promise<string[]> {
+    return this.byAction(companyId, COMPANY_ACTIONS.WAREHOUSE_PLACE);
   }
 
   // Foydalanuvchi ismini id bo'yicha oladi (bildirishnoma matnida ishlatiladi).

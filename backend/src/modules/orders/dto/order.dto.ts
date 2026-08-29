@@ -165,6 +165,22 @@ export class CreateOrderDto {
   @IsEnum(OrderPriority)
   priority?: OrderPriority;
 
+  @ApiPropertyOptional({
+    description: 'Tezkor belgisining sababi (ixtiyoriy, faqat express)',
+    maxLength: 500,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  priorityReason?: string;
+
+  @ApiPropertyOptional({
+    description: 'Mijozga va’da qilingan muddat (ISO)',
+  })
+  @IsOptional()
+  @IsDateString()
+  promisedAt?: string;
+
   @ApiPropertyOptional({ type: [CreateOrderItemDto] })
   @IsOptional()
   @IsArray()
@@ -220,6 +236,12 @@ export class UpdateItemStatusDto {
   @IsString()
   @MaxLength(50)
   rackNumber?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  dryingLocation?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -524,6 +546,16 @@ export class ConfirmIntakeDto {
   @MaxLength(500)
   note?: string;
 
+  /**
+   * Buyurtma sexning qaysi joyiga qo'yildi.
+   * Majburiyligi korxona sozlamasidan (`field_rules.intake_location`).
+   */
+  @ApiPropertyOptional({ description: 'Sexdagi joy (masalan "2-blok, 5-qator")' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  intakeLocation?: string;
+
   @ApiPropertyOptional({
     description: "Omborga qo'yishda taxminiy olib berish sanasi",
   })
@@ -532,12 +564,25 @@ export class ConfirmIntakeDto {
   expectedRetrievalAt?: string;
 }
 
-export class ConfirmStorageDto {
-  @ApiProperty({ description: 'Skladdagi joy/seksiya (masalan "A-3")' })
+export class UpdateIntakeLocationDto {
+  /**
+   * Yangi joy. Rejim «majburiy» bo'lsa bo'sh bo'lishi mumkin emas,
+   * «ixtiyoriy» bo'lsa bo'sh yuborish joyni tozalaydi.
+   */
+  @ApiPropertyOptional({ description: 'Sexdagi joy (masalan "2-blok, 5-qator")' })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(50)
-  warehouseLocation: string;
+  intakeLocation?: string;
+}
+
+export class ConfirmStorageDto {
+  /** Majburiyligi korxona sozlamasidan (`field_rules.warehouse_location`). */
+  @ApiPropertyOptional({ description: 'Skladdagi joy/seksiya (masalan "A-3")' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  warehouseLocation?: string;
 
   @ApiPropertyOptional({
     description: 'Mijoz aytgan taxminiy olib berish sanasi',
@@ -784,6 +829,16 @@ export class PackageItemDto {
   rackNumber?: string;
 }
 
+export class CompleteWashDto {
+  @ApiPropertyOptional({
+    description: 'Quritish joyi — majburiyligi korxona sozlamasidan',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  dryingLocation?: string;
+}
+
 export class StartPackagingDto {
   @ApiPropertyOptional()
   @IsOptional()
@@ -894,6 +949,23 @@ export class CorrectOrderItemDto {
   @IsString()
   @MaxLength(500)
   note?: string;
+
+  @ApiPropertyOptional({ description: 'Nuqson izohi (bo‘sh = tozalash)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  defectNote?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Nuqson rasmlari (bo‘sh massiv = tozalash)',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  @MaxLength(500, { each: true })
+  defectPhotos?: string[];
 }
 
 export class UpdateOrderAdminDto {
@@ -943,6 +1015,26 @@ export class UpdateOrderAdminDto {
   @IsOptional()
   @IsEnum(OrderPriority)
   priority?: OrderPriority;
+
+  @ApiPropertyOptional({
+    description: 'Tezkor belgisining sababi (ixtiyoriy). Oddiyga qaytsa tozalanadi.',
+    maxLength: 500,
+    nullable: true,
+  })
+  @IsOptional()
+  @ValidateIf((o: UpdateOrderAdminDto) => o.priorityReason !== null)
+  @IsString()
+  @MaxLength(500)
+  priorityReason?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description: 'Mijozga va’da qilingan muddat (ISO) yoki tozalash uchun null',
+  })
+  @IsOptional()
+  @ValidateIf((o: UpdateOrderAdminDto) => o.promisedAt !== null)
+  @IsDateString()
+  promisedAt?: string | null;
 
   @ApiPropertyOptional({ enum: OrderDiscountType })
   @IsOptional()

@@ -38,6 +38,7 @@ describe('AssistantDataToolsService', () => {
     userId: 'u1',
     role: UserRole.COMPANY_ADMIN,
     companyId: 'c1',
+    fullName: 'Admin',
   };
 
   beforeEach(() => {

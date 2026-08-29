@@ -1,0 +1,320 @@
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { CalendarClock, PackageCheck, Truck } from "lucide-react-native";
+import { useCallback, useState } from "react";
+import { View } from "react-native";
+import type { OperatorReadyOrder } from "@/modules/orders";
+import { resolveOrderHighlightTone } from "@/modules/orders/utils/order-highlight";
+import {
+  useAssignDeliveryDriver,
+  useOperatorReadyCounts,
+  useOrderFormData,
+} from "@/modules/orders";
+import {
+  Badge,
+  Button,
+  Card,
+  DateField,
+  FilterBar,
+  FilterChips,
+  InfiniteList,
+  ScreenHeader,
+  SearchField,
+  Select,
+  Sheet,
+  StatRow,
+  Text,
+  TextField,
+} from "~/components/ui";
+import { useLabels, useFormatDate, useTranslation } from "~/i18n";
+import { formatMoney } from "~/lib/format";
+import { fromPickedDate } from "~/lib/format-date";
+import { useListFilters } from "~/lib/use-list-filters";
+import { OrderHighlightStrip } from "~/features/orders/OrderHighlightStrip";
+import { useInfiniteList } from "~/lib/use-infinite-list";
+import { useRouteFilterSeed } from "~/lib/use-route-filter-seed";
+
+const URGENCY_FILTERS = ["all", "overdue", "today", "upcoming"] as const;
+
+/** Tayyor buyurtmalar — yetkazishni rejalashtirish navbati. */
+export default function ReadyOrdersScreen() {
+  const { t } = useTranslation();
+  const labels = useLabels();
+  const [tab, setTab] = useState<"unscheduled" | "scheduled">("unscheduled");
+  const { data: counts } = useOperatorReadyCounts();
+
+  // Ikki navbatning filtrlari web'dagi kabi farq qiladi: rejalashtirilmaganda
+  // yaratilgan sana, rejalashtirilganda esa yetkazish shoshilinchligi muhim.
+  const filters = useListFilters(
+    { priority: "", urgency: "" },
+    { withDateRange: true },
+  );
+
+  const routeParams = useLocalSearchParams<{
+    tab?: string;
+    urgency?: string;
+  }>();
+  const setFilter = filters.setFilter;
+  useRouteFilterSeed(
+    [routeParams.tab ?? "", routeParams.urgency ?? ""].join("|"),
+    useCallback(() => {
+      if (
+        routeParams.tab === "scheduled" ||
+        routeParams.tab === "unscheduled"
+      ) {
+        setTab(routeParams.tab);
+      }
+      if (typeof routeParams.urgency === "string" && routeParams.urgency) {
+        setFilter("urgency", routeParams.urgency);
+        if (routeParams.tab !== "unscheduled") setTab("scheduled");
+      }
+    }, [routeParams.tab, routeParams.urgency, setFilter]),
+  );
+
+  const params = {
+    ...filters.params,
+    ...(tab === "unscheduled" ? { urgency: undefined } : {}),
+    scheduled: tab,
+  };
+
+  const list = useInfiniteList<OperatorReadyOrder>(
+    ["orders", "operator-ready"],
+    "/orders/operator-ready",
+    { params },
+  );
+
+  return (
+    <>
+      <ScreenHeader
+        title={t("tasks.operator.title")}
+        subtitle={t("tasks.operator.description")}
+      />
+
+      <View className="gap-3 bg-background px-4 pb-2 pt-3">
+        <SearchField
+          value={filters.search}
+          onChangeText={filters.setSearch}
+          placeholder={t("tasks.operator.searchPlaceholder")}
+        />
+        <FilterBar
+          dateRange={tab === "unscheduled" ? filters.dateRange : undefined}
+          onDateRangeChange={
+            tab === "unscheduled" ? filters.setDateRange : undefined
+          }
+          dateLabel={t("common.dateFilter.byCreated")}
+          groups={[
+            {
+              key: "priority",
+              label: t("orders.filters.priority"),
+              value: filters.filters.priority,
+              options: (["normal", "express"] as const).map((value) => ({
+                value,
+                label: labels.orderPriority[value],
+              })),
+            },
+          ]}
+          onGroupChange={(key, value) =>
+            filters.setFilter(key as "priority", value)
+          }
+          onClear={filters.clearAll}
+          hasActive={filters.hasActiveFilters}
+        />
+        <FilterChips<"unscheduled" | "scheduled">
+          value={tab}
+          onChange={setTab}
+          options={[
+            {
+              value: "unscheduled",
+              label: t("tasks.operator.tabUnscheduled"),
+              count: counts?.unscheduled,
+            },
+            {
+              value: "scheduled",
+              label: t("tasks.operator.tabScheduled"),
+              count: counts?.scheduled,
+            },
+          ]}
+        />
+        {tab === "scheduled" ? (
+          <FilterChips
+            value={filters.filters.urgency}
+            onChange={(value) => filters.setFilter("urgency", value)}
+            options={URGENCY_FILTERS.map((key) => ({
+              value: key === "all" ? "" : key,
+              label: t(`tasks.warehouse.filters.${key}`),
+              count:
+                key === "all" ? counts?.urgency.total : counts?.urgency[key],
+            }))}
+          />
+        ) : null}
+      </View>
+
+      <View className="flex-1 bg-background">
+        <InfiniteList<OperatorReadyOrder>
+          items={list.items}
+          total={list.total}
+          isLoading={list.isLoading}
+          isRefetching={list.isRefetching}
+          isFetchingNextPage={list.isFetchingNextPage}
+          error={list.error}
+          onEndReached={list.loadMore}
+          onRefresh={() => void list.refetch()}
+          keyExtractor={(order) => order.id}
+          renderItem={(order) => <ReadyOrderCard order={order} />}
+          emptyIcon={PackageCheck}
+          emptyTitle={
+            tab === "scheduled"
+              ? t("tasks.operator.emptyScheduled")
+              : t("tasks.operator.emptyUnscheduled")
+          }
+          hasActiveFilters={filters.hasActiveFilters}
+          onClearFilters={filters.clearAll}
+        />
+      </View>
+    </>
+  );
+}
+
+function ReadyOrderCard({ order }: { order: OperatorReadyOrder }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const { formatDateTime } = useFormatDate();
+  const { data: formData } = useOrderFormData();
+  const assign = useAssignDeliveryDriver(order.id);
+
+  const [open, setOpen] = useState(false);
+  const [scheduledAt, setScheduledAt] = useState<Date | null>(
+    order.deliveryScheduledAt ? new Date(order.deliveryScheduledAt) : null,
+  );
+  const [driverId, setDriverId] = useState(order.deliveryDriverId ?? "");
+  const [notes, setNotes] = useState(order.deliveryNotes ?? "");
+
+  const isScheduled = Boolean(order.deliveryScheduledAt);
+
+  const cardTone = resolveOrderHighlightTone({
+    priority: order.priority,
+    status: order.status,
+  });
+
+  return (
+    <>
+      <Card tone={cardTone} onPress={() => router.push(`/orders/${order.id}`)}>
+        <OrderHighlightStrip
+          priority={order.priority}
+          status={order.status}
+          priorityReason={order.priorityReason}
+        />
+        <View className="flex-row items-start justify-between gap-3">
+          <View className="flex-1 gap-1">
+            <Text variant="subheading">#{order.orderNumber}</Text>
+            <Text variant="body" numberOfLines={1}>
+              {order.customer?.fullName ?? "—"}
+            </Text>
+            {order.customer?.address ? (
+              <Text variant="caption" tone="muted" numberOfLines={2}>
+                {order.customer.address}
+              </Text>
+            ) : null}
+          </View>
+          <Text variant="subheading">{formatMoney(order.totalAmount)}</Text>
+        </View>
+
+        <View className="mt-2">
+          <StatRow
+            label={t("tasks.fields.items")}
+            value={String(order.itemCount)}
+          />
+          {order.deliveryScheduledAt ? (
+            <StatRow
+              label={t("tasks.operator.scheduleLabel")}
+              value={formatDateTime(order.deliveryScheduledAt)}
+              icon={CalendarClock}
+            />
+          ) : null}
+          {order.deliveryDriverName ? (
+            <StatRow
+              label={t("common.fields.driver")}
+              value={order.deliveryDriverName}
+              icon={Truck}
+            />
+          ) : null}
+        </View>
+
+        {isScheduled ? (
+          <Badge label={t("tasks.operator.scheduledTitle")} tone="success" />
+        ) : null}
+
+        <Button
+          label={
+            isScheduled
+              ? t("tasks.operator.saveDelivery")
+              : t("tasks.operator.scheduleDelivery")
+          }
+          size="lg"
+          fullWidth
+          haptic="medium"
+          className="mt-2"
+          onPress={() => setOpen(true)}
+        />
+      </Card>
+
+      <Sheet
+        visible={open}
+        onClose={() => setOpen(false)}
+        title={
+          isScheduled
+            ? t("tasks.operator.editDialogTitle")
+            : t("tasks.operator.scheduleDelivery")
+        }
+        subtitle={t("tasks.operator.scheduleHint")}
+        scrollable
+      >
+        <DateField
+          label={t("tasks.operator.scheduleLabel")}
+          mode="datetime"
+          value={scheduledAt ?? new Date()}
+          onChange={setScheduledAt}
+        />
+
+        <Select
+          label={t("common.fields.driver")}
+          value={driverId}
+          onChange={setDriverId}
+          options={(formData?.drivers ?? []).map((driver) => ({
+            value: driver.id,
+            label: driver.fullName,
+          }))}
+        />
+
+        <TextField
+          label={t("common.fields.notes")}
+          placeholder={t("tasks.operator.deliveryNotes")}
+          value={notes}
+          onChangeText={setNotes}
+          multiline
+        />
+
+        <Button
+          label={t("common.actions.save")}
+          size="lg"
+          fullWidth
+          haptic="success"
+          loading={assign.isPending}
+          disabled={!scheduledAt}
+          onPress={() =>
+            assign.mutate(
+              {
+                deliveryDriverId: driverId || undefined,
+                deliveryScheduledAt: scheduledAt
+                  ? fromPickedDate(scheduledAt)
+                  : undefined,
+                deliveryNotes: notes.trim() || undefined,
+                toastIntent: isScheduled ? "update" : "schedule",
+              },
+              { onSuccess: () => setOpen(false) },
+            )
+          }
+        />
+      </Sheet>
+    </>
+  );
+}

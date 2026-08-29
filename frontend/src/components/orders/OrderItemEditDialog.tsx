@@ -37,7 +37,6 @@ export function OrderItemEditDialog({
       length: item.length ?? '',
       quantity: String(item.quantity ?? 1),
       unitPrice: item.unitPrice ?? '',
-      rackNumber: item.rackNumber ?? '',
       note: '',
     },
   });
@@ -53,10 +52,9 @@ export function OrderItemEditDialog({
       length: item.length ?? '',
       quantity: String(item.quantity ?? 1),
       unitPrice: item.unitPrice ?? '',
-      rackNumber: item.rackNumber ?? '',
       note: '',
     });
-  }, [open, item, form]);
+  }, [open, item, form, isKg]);
 
   const onSubmit = async (data: CorrectOrderItemFormData) => {
     const payload: {
@@ -65,7 +63,6 @@ export function OrderItemEditDialog({
       area?: number;
       quantity?: number;
       unitPrice?: number;
-      rackNumber?: string;
       note?: string;
     } = {};
 
@@ -77,7 +74,6 @@ export function OrderItemEditDialog({
       if (lengthValue != null) payload.length = lengthValue;
       if (area != null) payload.area = area;
     } else if (isKg) {
-      // kg xizmatda `width` maydoni vazn (kg) sifatida ishlatiladi → `area`.
       const weight = toNumberValue(data.width);
       if (weight != null) payload.area = weight;
     } else {
@@ -88,14 +84,22 @@ export function OrderItemEditDialog({
     const unitPrice = toNumberValue(data.unitPrice);
     if (unitPrice != null) payload.unitPrice = unitPrice;
 
-    if (data.rackNumber.trim()) {
-      payload.rackNumber = data.rackNumber.trim();
-    } else if (item.rackNumber) {
-      payload.rackNumber = '';
-    }
-
     if (data.note.trim()) {
       payload.note = data.note.trim();
+    }
+
+    const hasMeasurePayload =
+      payload.width !== undefined ||
+      payload.length !== undefined ||
+      payload.area !== undefined ||
+      payload.quantity !== undefined ||
+      payload.unitPrice !== undefined;
+
+    if (!hasMeasurePayload) {
+      form.setError('width', {
+        message: t('orderDetail.correction.noChanges'),
+      });
+      return;
     }
 
     await correctItem.mutateAsync({ itemId: item.id, ...payload });
@@ -156,10 +160,6 @@ export function OrderItemEditDialog({
         name="unitPrice"
         label={t('orderDetail.fields.unitPrice')}
         money
-      />
-      <FormInput
-        name="rackNumber"
-        label={t('orderDetail.fields.rack')}
       />
       <FormTextarea
         name="note"

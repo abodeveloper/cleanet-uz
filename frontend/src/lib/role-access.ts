@@ -1,4 +1,10 @@
 import type { LucideIcon } from 'lucide-react';
+import type {
+  ActionPermissions,
+  AllowedActions,
+  CompanyActionCode,
+} from '@/modules/companies/action-permissions';
+import { canDoAction as checkAction } from '@/modules/companies/action-permissions';
 import {
   LayoutDashboard,
   ShoppingBag,
@@ -38,12 +44,20 @@ import {
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
+/**
+ * Menyu badge manbai.
+ * - `intake` / `ready` / `warehouse` — «Ish jarayoni» navbatlari (muddati o'tgani qizil).
+ * - `tasks` — maydon xodimining «Mening vazifalarim» ochiq ishlar soni.
+ */
+export type NavBadgeKey = 'intake' | 'ready' | 'warehouse' | 'tasks';
+
 export type NavItem = {
   to: string;
   labelKey: string;
   icon: LucideIcon;
   /** Bu yo'llarda parent menyu active bo'lmasin */
   excludeActivePaths?: string[];
+  badgeKey?: NavBadgeKey;
 };
 
 /** Ochiladigan (collapsible) menyu guruhi — masalan "Moliya". */
@@ -126,6 +140,17 @@ export function canManageUsers(role: UserRole | undefined): boolean {
   return role === 'company_admin';
 }
 
+export type { ActionPermissions, AllowedActions, CompanyActionCode };
+
+export function canDoAction(
+  role: UserRole | undefined,
+  action: CompanyActionCode,
+  perms?: ActionPermissions,
+  allowedActions?: AllowedActions,
+): boolean {
+  return checkAction(action, allowedActions, role, perms);
+}
+
 export function canAccessItemWorkflow(role: UserRole | undefined): boolean {
   return (
     role === 'driver' ||
@@ -156,14 +181,23 @@ export function canAccessReadyOrders(role: UserRole | undefined): boolean {
   );
 }
 
-/** Ombor (sklad): operator/admin boshqaradi, qadoqlovchi jismonan joylashtiradi. */
-export function canAccessWarehouse(role: UserRole | undefined): boolean {
-  return role === 'company_admin' || role === 'operator' || role === 'packager';
+/** Ombor: operator/admin doim; qolganlari sozlamadan. */
+export function canAccessWarehouse(
+  role: UserRole | undefined,
+  allowedActions?: AllowedActions,
+  perms?: ActionPermissions,
+): boolean {
+  if (role === 'company_admin' || role === 'operator') return true;
+  return canDoAction(role, 'warehouse_place', perms, allowedActions);
 }
 
-/** Sexga qabul qilish: admin va qadoqlovchi jismonan qabul qiladi. */
-export function canAccessIntake(role: UserRole | undefined): boolean {
-  return role === 'company_admin' || role === 'packager';
+/** Sexga qabul qilish — rollar korxona sozlamasidan. */
+export function canAccessIntake(
+  role: UserRole | undefined,
+  perms?: ActionPermissions,
+  allowedActions?: AllowedActions,
+): boolean {
+  return canDoAction(role, 'intake_confirm', perms, allowedActions);
 }
 
 export function canAccessOperationsBoards(role: UserRole | undefined): boolean {
@@ -255,11 +289,20 @@ function auditNavGroup(): NavGroup {
  * Operatsiya: pipeline (qabul → sex → tayyor → ombor → logistika).
  * Rolga qarab faqat ruxsat etilgan bandlar.
  */
-function operationsNavGroup(role: UserRole): NavGroup {
+function operationsNavGroup(
+  role: UserRole,
+  perms?: ActionPermissions,
+  allowedActions?: AllowedActions,
+): NavGroup {
   const children: NavItem[] = [];
 
-  if (canAccessIntake(role)) {
-    children.push({ to: '/intake', labelKey: 'nav.intake', icon: Inbox });
+  if (canAccessIntake(role, perms, allowedActions)) {
+    children.push({
+      to: '/intake',
+      labelKey: 'nav.intake',
+      icon: Inbox,
+      badgeKey: 'intake',
+    });
   }
   if (canAccessOperationsBoards(role)) {
     children.push({
@@ -273,10 +316,16 @@ function operationsNavGroup(role: UserRole): NavGroup {
       to: '/ready-orders',
       labelKey: 'nav.readyOrders',
       icon: PackageCheck,
+      badgeKey: 'ready',
     });
   }
-  if (canAccessWarehouse(role)) {
-    children.push({ to: '/warehouse', labelKey: 'nav.warehouse', icon: Archive });
+  if (canAccessWarehouse(role, allowedActions, perms)) {
+    children.push({
+      to: '/warehouse',
+      labelKey: 'nav.warehouse',
+      icon: Archive,
+      badgeKey: 'warehouse',
+    });
   }
   if (canAccessOperationsBoards(role)) {
     children.push({
@@ -337,11 +386,16 @@ export function canEditOrderDetails(role: UserRole | undefined): boolean {
   return role === 'company_admin' || role === 'operator';
 }
 
-export function getNavItems(role: UserRole | undefined): NavEntry[] {
+export function getNavItems(
+  role: UserRole | undefined,
+  perms?: ActionPermissions,
+  allowedActions?: AllowedActions,
+): NavEntry[] {
   if (role === 'super_admin') {
     return [
       { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
       { to: '/companies', labelKey: 'nav.companies', icon: Building2 },
+      { to: '/platform/audit', labelKey: 'nav.platformAudit', icon: ScrollText },
       { to: '/settings', labelKey: 'nav.settings', icon: Settings },
     ];
   }
@@ -349,7 +403,12 @@ export function getNavItems(role: UserRole | undefined): NavEntry[] {
   if (isFieldRole(role)) {
     const items: NavEntry[] = [
       { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
-      { to: '/tasks', labelKey: 'nav.tasks', icon: ClipboardList },
+      {
+        to: '/tasks',
+        labelKey: 'nav.tasks',
+        icon: ClipboardList,
+        badgeKey: 'tasks',
+      },
     ];
 
     if (role === 'driver' || role === 'on_site_washer') {
@@ -365,7 +424,7 @@ export function getNavItems(role: UserRole | undefined): NavEntry[] {
 
     // Qadoqlovchi: pipeline Operatsiya guruhida.
     if (role === 'packager') {
-      items.push(operationsNavGroup(role));
+      items.push(operationsNavGroup(role, perms, allowedActions));
     }
 
     items.push(
@@ -392,7 +451,7 @@ export function getNavItems(role: UserRole | undefined): NavEntry[] {
       { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
       { to: '/follow-ups', labelKey: 'nav.followUps', icon: PhoneCall },
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
-      operationsNavGroup(role),
+      operationsNavGroup(role, perms, allowedActions),
       { to: '/settings', labelKey: 'nav.settings', icon: Settings },
     ];
   }
@@ -423,7 +482,7 @@ export function getNavItems(role: UserRole | undefined): NavEntry[] {
     { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
     { to: '/follow-ups', labelKey: 'nav.followUps', icon: PhoneCall },
     { to: '/customers', labelKey: 'nav.customers', icon: Users },
-    operationsNavGroup('company_admin'),
+    operationsNavGroup('company_admin', perms, allowedActions),
   ];
 
   if (canAccessFinance(role)) {
@@ -451,6 +510,8 @@ export function getNavItems(role: UserRole | undefined): NavEntry[] {
 export function canAccessRoute(
   role: UserRole | undefined,
   pathname: string,
+  perms?: ActionPermissions,
+  allowedActions?: AllowedActions,
 ): boolean {
   if (!role) return false;
   if (role === 'super_admin') {
@@ -478,8 +539,10 @@ export function canAccessRoute(
   }
   if (pathname.startsWith('/tasks')) return canAccessTasks(role);
   if (pathname.startsWith('/ready-orders')) return canAccessReadyOrders(role);
-  if (pathname.startsWith('/intake')) return canAccessIntake(role);
-  if (pathname.startsWith('/warehouse')) return canAccessWarehouse(role);
+  if (pathname.startsWith('/intake')) return canAccessIntake(role, perms, allowedActions);
+  if (pathname.startsWith('/warehouse')) {
+    return canAccessWarehouse(role, allowedActions, perms);
+  }
   if (pathname.startsWith('/my-work')) return isFieldRole(role);
   if (pathname.startsWith('/my-pay')) return canAccessMyPay(role);
   if (pathname.startsWith('/my-account')) return canAccessMyAccountSelf(role);

@@ -5,6 +5,7 @@ import {
   IsInt,
   IsNotEmpty,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Max,
@@ -59,6 +60,42 @@ export class UpdateCompanyProfileDto {
   @IsOptional()
   @IsBoolean()
   qualityCallEnabled?: boolean;
+
+  /**
+   * Sozlanadigan amal huquqlari: `{ "intake_confirm": ["packager", "washer"] }`.
+   * Noma'lum amal/rol servisda tashlanadi; korxona rahbari doim qo'shiladi.
+   */
+  @ApiPropertyOptional({
+    description: "Amal huquqlari — amal kodi bo'yicha rollar ro'yxati",
+    example: { intake_confirm: ['packager', 'washer'] },
+  })
+  @IsOptional()
+  @IsObject()
+  actionPermissions?: Record<string, string[]>;
+
+  /**
+   * «Jismoniy joy» maydonlarining rejimi:
+   * `{ "intake_location": "required", "packaging_rack": "off" }`.
+   */
+  @ApiPropertyOptional({
+    description: 'Maydon rejimlari — off | optional | required',
+    example: { intake_location: 'required', packaging_rack: 'off' },
+  })
+  @IsOptional()
+  @IsObject()
+  fieldRules?: Record<string, string>;
+
+  /**
+   * Buyurtma tarixi necha kun saqlanadi. **0 = cheksiz** (standart).
+   * Nazorat jurnallaridan alohida — tarix nizoda dalil bo'ladi.
+   */
+  @ApiPropertyOptional({ minimum: 0, maximum: 3650, default: 0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(3650)
+  orderHistoryRetentionDays?: number;
 
   /** Audit jurnallarini saqlash muddati (kun). Min 30, max 3650. */
   @ApiPropertyOptional({ minimum: 30, maximum: 3650, default: 365 })

@@ -74,6 +74,8 @@ export const createOrderSchema = z
     notes: z.string(),
     driverNote: z.string(),
     priority: z.enum(['normal', 'express']),
+    priorityReason: z.string(),
+    promisedAt: z.string(),
     discountEnabled: z.boolean(),
     discountPercent: z.string(),
     discountAmount: z.string(),

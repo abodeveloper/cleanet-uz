@@ -45,9 +45,14 @@ export const BTN = {
 export const COPY = {
   staffLinked: (fullName: string, role: UserRole) => {
     const caps = staffBotCaps(role);
-    const bullets: string[] = [
-      bullet('Bildirishnomalar shu chatga keladi'),
-    ];
+    const bullets: string[] = [];
+    if (caps.notify) {
+      bullets.push(bullet('Bildirishnomalar shu chatga keladi'));
+    }
+    if (caps.platform) {
+      bullets.push(bullet('Platforma test xabari shu chatga keladi'));
+      bullets.push(bullet('Bot va webhook holati — Sozlamalar → Platforma'));
+    }
     if (caps.onSiteTasks) {
       bullets.push(bullet('«Ochiq navbat» / «Mening vazifalarim» — joyida ish'));
       bullets.push(bullet('Olish → yo‘lda → tugatish (yoki web /tasks)'));
@@ -77,6 +82,10 @@ export const COPY = {
   staffWelcome: (fullName: string, role: UserRole) => {
     const caps = staffBotCaps(role);
     const bullets: string[] = [];
+    if (caps.platform) {
+      bullets.push(bullet('Platforma test xabari shu chatga keladi'));
+      bullets.push(bullet('Bot va webhook holati — Sozlamalar → Platforma'));
+    }
     if (caps.onSiteTasks) {
       bullets.push(bullet('«Ochiq navbat» — ochiq joyida buyurtmalar'));
       bullets.push(bullet('«Mening vazifalarim» — claim / yo‘lda / tugatish'));
@@ -90,7 +99,7 @@ export const COPY = {
     if (caps.search) {
       bullets.push(bullet('Mijoz qidirish — joriy lokatsiya / yangilash'));
     }
-    if (bullets.length === 0) {
+    if (bullets.length === 0 && caps.notify) {
       bullets.push(bullet('Bildirishnomalar shu yerga keladi'));
     }
     return [
@@ -235,11 +244,19 @@ export const COPY = {
         '',
       );
     }
-    sections.push(
-      bullet('Bildirishnomalar shu chatga keladi'),
-      '',
-      muted('/bekor — joriy amalni to‘xtatish'),
-    );
+    if (caps.platform) {
+      sections.push(
+        title('🛠', 'Platforma'),
+        bullet('Test xabar — Sozlamalar → Platforma → «Test xabar»'),
+        bullet('Bot va webhook holati o‘sha sahifada ko‘rinadi'),
+        bullet('Buyurtma va mijoz so‘rovlari korxona xodimlari uchun'),
+        '',
+      );
+    }
+    if (caps.notify) {
+      sections.push(bullet('Bildirishnomalar shu chatga keladi'), '');
+    }
+    sections.push(muted('/bekor — joriy amalni to‘xtatish'));
     return sections.join('\n');
   },
 

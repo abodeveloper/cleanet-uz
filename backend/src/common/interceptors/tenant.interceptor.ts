@@ -6,14 +6,19 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Observable } from 'rxjs';
+import type { Request } from 'express';
 import { TenantContext } from '../context/tenant.context';
+import { extractRequestMeta } from '../utils/request-meta.util';
 import { UserRole } from '../enums';
 import { AuthUser } from '../interfaces/auth.interface';
 
 @Injectable()
 export class TenantInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    const user = context.switchToHttp().getRequest<{ user?: AuthUser }>().user;
+    const request = context
+      .switchToHttp()
+      .getRequest<Request & { user?: AuthUser }>();
+    const user = request.user;
 
     if (!user) {
       return next.handle();
@@ -23,12 +28,16 @@ export class TenantInterceptor implements NestInterceptor {
       throw new UnauthorizedException('Korxona identifikatori topilmadi');
     }
 
+    const { ipAddress, userAgent } = extractRequestMeta(request);
+
     return new Observable((observer) => {
       TenantContext.run(
         {
           companyId: user.companyId,
           userId: user.userId,
           role: user.role,
+          ipAddress,
+          userAgent,
         },
         () => {
           next.handle().subscribe({

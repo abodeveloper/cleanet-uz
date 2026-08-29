@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -17,7 +18,7 @@ import { resolveDateRange } from '../../common/utils/date-range.util';
 import { UsersListQueryDto } from './dto/users-list-query.dto';
 import { TenantService } from '../../common/services/tenant.service';
 import { SecurityAuditService } from '../../common/services/security-audit.service';
-import { SecurityAuditEvent } from '../../common/enums';
+import { SecurityAuditEvent, UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import type { ClientRequestMeta } from '../../common/utils/request-meta.util';
 import { User } from '../../entities/user.entity';
@@ -55,9 +56,15 @@ export class UsersService {
         'user.monthlySalary',
         'user.telegramChatId',
         'user.telegramUsername',
+        'user.telephonyExtension',
         'user.createdAt',
       ])
-      .where('user.companyId = :companyId', { companyId });
+      .where('user.companyId = :companyId', { companyId })
+      // Platforma hisobi (agar shu korxonada bo'lsa) xodimlar ro'yxatiga
+      // kirmaydi — u korxonaning xodimi emas.
+      .andWhere('user.role != :platformRole', {
+        platformRole: UserRole.SUPER_ADMIN,
+      });
 
     if (query.role) {
       qb.andWhere('user.role = :role', { role: query.role });
@@ -112,6 +119,7 @@ export class UsersService {
         'isActive',
         'avatarUrl',
         'monthlySalary',
+        'telephonyExtension',
         'createdAt',
       ],
     });
@@ -121,12 +129,25 @@ export class UsersService {
     return user;
   }
 
-  async create(
-    dto: CreateUserDto,
-    actor: AuthUser,
-    meta: ClientRequestMeta,
-  ) {
+  /**
+   * Korxona ichida faqat korxona rollari beriladi.
+   *
+   * DTO ham buni tekshiradi, lekin qoida bitta joyda qolib ketmasin: rol
+   * bilan ishlaydigan har qanday yangi yo'l (import, seed, boshqa servis)
+   * shu tekshiruvdan o'tsin. `super_admin` — platforma roli: uni korxona
+   * rahbari bera olsa, o'ziga platforma huquqini ochib olardi.
+   */
+  private assertCompanyRole(role: UserRole): void {
+    if (role === UserRole.SUPER_ADMIN) {
+      throw new ForbiddenException(
+        "Bu rolni korxona ichida tayinlab bo'lmaydi",
+      );
+    }
+  }
+
+  async create(dto: CreateUserDto, actor: AuthUser, meta: ClientRequestMeta) {
     const companyId = this.tenantService.requireCompanyId();
+    this.assertCompanyRole(dto.role);
     const exists = await this.userRepo.findOne({
       where: { phone: dto.phone },
     });
@@ -176,10 +197,13 @@ export class UsersService {
     meta: ClientRequestMeta,
   ) {
     const companyId = this.tenantService.requireCompanyId();
+    if (dto.role !== undefined) this.assertCompanyRole(dto.role);
     const user = await this.userRepo.findOne({ where: { id, companyId } });
     if (!user) {
       throw new NotFoundException('Xodim topilmadi');
     }
+    // Platforma hisobiga korxona ichidan tegib bo'lmaydi.
+    this.assertCompanyRole(user.role);
 
     const before = {
       fullName: user.fullName,
@@ -206,8 +230,26 @@ export class UsersService {
       }
     }
 
+    // Ichki raqam korxona ichida yagona bo'lishi shart — aks holda kiruvchi
+    // qo'ng'iroq qaysi xodimga tegishli ekani noaniq bo'lib qoladi.
+    const extension = dto.telephonyExtension?.trim();
+    if (extension && extension !== user.telephonyExtension) {
+      const extensionTaken = await this.userRepo.findOne({
+        where: { companyId, telephonyExtension: extension },
+        select: ['id', 'fullName'],
+      });
+      if (extensionTaken) {
+        throw new ConflictException(
+          `Bu ichki raqam allaqachon band: ${extensionTaken.fullName}`,
+        );
+      }
+    }
+
     const { monthlySalary, ...rest } = dto;
     Object.assign(user, rest);
+    if (dto.telephonyExtension !== undefined) {
+      user.telephonyExtension = extension || null;
+    }
     if (monthlySalary != null) user.monthlySalary = monthlySalary.toFixed(2);
     const saved = await this.userRepo.save(user);
     if (monthlySalary != null) {

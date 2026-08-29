@@ -1,4 +1,6 @@
 import { api } from '@/api';
+import type { StoredActionPermissions } from '@/modules/companies/action-permissions';
+import { serializeActionForm } from '@/modules/companies/action-permissions';
 import type { AuthUser } from '@/stores/auth-store';
 import type {
   CompanySettingsFormData,
@@ -51,6 +53,7 @@ interface CompanyProfile {
   waiverCommentThreshold: string;
   qualityCallEnabled: boolean;
   auditRetentionDays: number;
+  orderHistoryRetentionDays?: number;
   telegramCustomerBotEnabled?: boolean;
   telegramBotUsername?: string | null;
   telegramBotDescription?: string | null;
@@ -63,6 +66,10 @@ interface CompanyProfile {
   telegramBotDeepLink?: string | null;
   telegramBotHealth?: CompanyTelegramBotHealth | null;
   telegramBotSync?: CompanyTelegramBotSync | null;
+  /** Saqlangan amal huquqlari (xom holda — rahbarsiz). */
+  actionPermissions?: StoredActionPermissions;
+  /** Saqlangan maydon rejimlari (xom holda). */
+  fieldRules?: Record<string, string>;
 }
 
 
@@ -91,7 +98,13 @@ export const authApi = {
       waiverMaxAmount: Number(data.waiverMaxAmount) || 0,
       waiverCommentThreshold: Number(data.waiverCommentThreshold) || 0,
       qualityCallEnabled: data.qualityCallEnabled,
+      actionPermissions: {
+        intake_confirm: serializeActionForm(data.intakePermissions),
+        warehouse_place: serializeActionForm(data.warehousePermissions),
+      },
+      fieldRules: data.fieldRules,
       auditRetentionDays: Number(data.auditRetentionDays) || 365,
+      orderHistoryRetentionDays: Number(data.orderHistoryRetentionDays) || 0,
       telegramBotUsername: data.telegramBotUsername ?? '',
       telegramBotDescription: data.telegramBotDescription ?? '',
     };

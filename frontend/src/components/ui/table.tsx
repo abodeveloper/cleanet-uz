@@ -1,8 +1,22 @@
 import { cn } from '@/lib/utils';
+import type { LucideIcon } from 'lucide-react';
 
-export function Table({ className, ...props }: React.HTMLAttributes<HTMLTableElement>) {
+export function Table({
+  className,
+  inset,
+  ...props
+}: React.HTMLAttributes<HTMLTableElement> & {
+  /** Kartaning ichida: tashqi chiziq o‘rniga yumshoq fon. */
+  inset?: boolean;
+}) {
   return (
-    <div className="table-scroll relative w-full overflow-auto">
+    <div
+      className={cn(
+        'table-scroll relative w-full overflow-auto',
+        inset &&
+          'overflow-hidden rounded-xl border-x border-foreground/10 [&_thead]:bg-muted/70 [&_thead_tr]:border-b [&_thead_tr]:border-foreground/12 [&_tbody_tr]:border-b [&_tbody_tr]:border-foreground/10 [&_tbody_tr:last-child]:border-b',
+      )}
+    >
       <table
         className={cn('w-full caption-bottom text-sm', className)}
         {...props}
@@ -18,7 +32,7 @@ export function TableHeader({
   return (
     <thead
       className={cn(
-        'bg-muted/50 [&_tr]:border-b [&_tr]:border-border/50',
+        'bg-muted/40 [&_tr]:border-b [&_tr]:border-divider',
         className,
       )}
       {...props}
@@ -33,7 +47,7 @@ export function TableBody({
   return (
     <tbody
       className={cn(
-        '[&_tr:last-child]:border-0 [&_tr]:border-b [&_tr]:border-border/40',
+        '[&_tr:last-child]:border-0 [&_tr]:border-b [&_tr]:border-divider/80',
         className,
       )}
       {...props}
@@ -68,6 +82,29 @@ export function TableHead({
       )}
       {...props}
     />
+  );
+}
+
+/** Ustun nomi + ikonka — sarlavha o‘rtada, tepaga yopishmaydi. */
+export function TableHeadLabel({
+  icon: Icon,
+  children,
+  align = 'start',
+}: {
+  icon: LucideIcon;
+  children: React.ReactNode;
+  align?: 'start' | 'end';
+}) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5',
+        align === 'end' && 'w-full justify-end',
+      )}
+    >
+      <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+      {children}
+    </span>
   );
 }
 

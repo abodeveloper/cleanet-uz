@@ -6,26 +6,16 @@ import {
   Truck,
   Wallet,
 } from 'lucide-react';
-import { useMyPayrollSummary } from '@/modules/payroll';
+import { monthToDateRange, useMyPayrollSummary, formatWorkerMeasureBreakdown, formatWorkShareCount, formatQualityScore, formatRewashRateOneDecimal } from '@/modules/payroll';
 import { formatMoney } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import { MetricCard } from './MetricCard';
 
-function monthStartIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01T00:00:00`;
-}
-function nowIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-    d.getDate(),
-  ).padStart(2, '0')}T23:59:59`;
-}
-
 /** Xodimning shu oylik shaxsiy ko'rsatkichlari: bajarilgan ish, hajm, sifat, taxminiy haq. */
 export function MyEarningsCards() {
   const { t } = useTranslation();
-  const { data } = useMyPayrollSummary(monthStartIso(), nowIso());
+  const period = monthToDateRange();
+  const { data } = useMyPayrollSummary(period.from, period.to);
 
   const earned = data ? formatMoney(data.earned) : '—';
 
@@ -36,12 +26,14 @@ export function MyEarningsCards() {
         <MetricCard
           label={t('dashboard.myStats.pickups')}
           value={data.pickupCount}
+          hint={t('dashboard.myStatsHints.pickups')}
           icon={Package}
           tone="blue"
         />
         <MetricCard
           label={t('dashboard.myStats.deliveries')}
           value={data.deliveryCount}
+          hint={t('dashboard.myStatsHints.deliveries')}
           icon={Truck}
           tone="teal"
         />
@@ -49,6 +41,7 @@ export function MyEarningsCards() {
           label={t('dashboard.myStats.estEarnings')}
           value={earned}
           sub={t('dashboard.myStats.estHint')}
+          hint={t('dashboard.myStatsHints.estEarnings')}
           icon={Wallet}
           tone="violet"
         />
@@ -56,35 +49,58 @@ export function MyEarningsCards() {
     );
   }
 
-  const workCount = data?.workCount ?? '0';
-  const measure = data ? Number(data.totalMeasure).toLocaleString() : '0';
-  const rewash = data ? `${Number(data.rewashRate).toFixed(1)}%` : '—';
+  const workCount = formatWorkShareCount(data?.workCount);
+  const measure = formatWorkerMeasureBreakdown(data, {
+    sqMeter: t('services.units.sqMeter'),
+    piece: t('services.units.piece'),
+    kg: t('services.units.kg'),
+  });
+  const rewashRate = data ? Number(data.rewashRate) : null;
+  const qualityScore = formatQualityScore(rewashRate);
+  const qualityTone =
+    rewashRate == null
+      ? 'teal'
+      : rewashRate <= 5
+        ? 'green'
+        : rewashRate <= 15
+          ? 'amber'
+          : 'red';
 
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <MetricCard
         label={t('dashboard.myStats.doneThisMonth')}
         value={workCount}
+        hint={t('dashboard.myStatsHints.doneThisMonth')}
         icon={CheckCircle2}
         tone="green"
       />
       <MetricCard
         label={t('dashboard.myStats.volume')}
         value={measure}
+        hint={t('dashboard.myStatsHints.volume')}
         icon={Ruler}
         tone="blue"
       />
       <MetricCard
         label={t('dashboard.myStats.quality')}
-        value={rewash}
-        sub={t('dashboard.myStats.rewashHint')}
+        value={qualityScore}
+        sub={
+          rewashRate != null
+            ? t('dashboard.myStats.rewashRateSub', {
+                rate: formatRewashRateOneDecimal(rewashRate),
+              })
+            : undefined
+        }
+        hint={t('dashboard.myStatsHints.quality')}
         icon={ShieldCheck}
-        tone="teal"
+        tone={qualityTone}
       />
       <MetricCard
         label={t('dashboard.myStats.estEarnings')}
         value={earned}
         sub={t('dashboard.myStats.estHint')}
+        hint={t('dashboard.myStatsHints.estEarnings')}
         icon={Wallet}
         tone="violet"
       />

@@ -17,16 +17,8 @@ export interface PricedServiceInput {
 
 export function resolveCatalogUnitPrice(
   service: PricedServiceInput | undefined,
-  overrides?: ServicePriceOverride[] | null,
-  serviceId?: string,
 ): number | null {
   if (!service) return null;
-  if (overrides?.length && serviceId) {
-    const override = overrides.find((o) => o.serviceId === serviceId);
-    if (override?.unitPrice) {
-      return Number(override.unitPrice);
-    }
-  }
   return Number(service.pricePerUnit);
 }
 
@@ -45,7 +37,7 @@ export function resolveEffectiveUnitPrice(
   if (item.unitPrice != null && item.unitPrice !== '') {
     return Number(item.unitPrice);
   }
-  return resolveCatalogUnitPrice(service, overrides, item.serviceId);
+  return resolveCatalogUnitPrice(service);
 }
 
 export function computeItemLineTotal(
@@ -79,10 +71,39 @@ export function hasCustomUnitPrice(
   service: PricedServiceInput | undefined,
   overrides?: ServicePriceOverride[] | null,
 ): boolean {
-  const catalog = resolveCatalogUnitPrice(service, overrides, item.serviceId);
+  const catalog = resolveCatalogUnitPrice(service);
   const effective = resolveEffectiveUnitPrice(item, service, overrides);
   if (catalog == null || effective == null) return false;
   return Math.abs(catalog - effective) > 0.009;
+}
+
+/** Qabulda kelishilgan xizmat narxi (servicePriceOverrides). */
+export function resolveAgreedUnitPrice(
+  serviceId: string | undefined,
+  overrides?: ServicePriceOverride[] | null,
+): number | null {
+  if (!serviceId || !overrides?.length) return null;
+  const override = overrides.find((o) => o.serviceId === serviceId);
+  if (!override?.unitPrice) return null;
+  const price = Number(override.unitPrice);
+  return Number.isFinite(price) ? price : null;
+}
+
+export function isUnitPriceAboveAgreed(
+  unitPrice: string | number | null | undefined,
+  serviceId: string | undefined,
+  overrides?: ServicePriceOverride[] | null,
+): boolean {
+  const agreed = resolveAgreedUnitPrice(serviceId, overrides);
+  if (agreed == null) return false;
+  const raw =
+    typeof unitPrice === 'string'
+      ? unitPrice.trim() === ''
+        ? null
+        : Number(unitPrice)
+      : unitPrice;
+  if (raw == null || !Number.isFinite(raw)) return false;
+  return raw > agreed + 0.009;
 }
 
 export function isPricePending(

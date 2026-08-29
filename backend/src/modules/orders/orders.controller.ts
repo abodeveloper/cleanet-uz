@@ -21,6 +21,9 @@ import { WorkQueueQueryDto } from './dto/work-queue-query.dto';
 import { DriverTasksQueryDto } from './dto/driver-tasks-query.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { RequiresAction } from '../../common/decorators/requires-action.decorator';
+import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
@@ -33,6 +36,7 @@ import {
   LookupShortIdDto,
   MeasureAndWashDto,
   PackageItemDto,
+  CompleteWashDto,
   PickupItemEvidenceDto,
   RecordPickupItemsDto,
   RewashItemDto,
@@ -53,6 +57,7 @@ import {
   ConfirmIntakeDto,
   CancelOrderDto,
   ConfirmStorageDto,
+  UpdateIntakeLocationDto,
   UpdateStorageDto,
 } from './dto/order.dto';
 import { CompleteDeliveryDto } from './dto/complete-delivery.dto';
@@ -62,7 +67,7 @@ import { PaymentsService } from '../payments/payments.service';
 @ApiTags('Buyurtmalar')
 @ApiBearerAuth()
 @Controller('orders')
-@UseGuards(RolesGuard)
+@UseGuards(RolesGuard, ActionPermissionGuard)
 export class OrdersController {
   constructor(
     private readonly ordersService: OrdersService,
@@ -109,34 +114,66 @@ export class OrdersController {
     return this.ordersService.getOperatorReadyCounts();
   }
 
+  @Get('ops-counts')
+  @Roles(
+    UserRole.COMPANY_ADMIN,
+    UserRole.OPERATOR,
+    UserRole.PACKAGER,
+    UserRole.WASHER,
+  )
+  @ApiOperation({
+    summary: "«Ish jarayoni» menyusi badge'lari — kutayotgan ish sonlari",
+  })
+  getOpsQueueCounts(@CurrentUser() user: AuthUser) {
+    return this.ordersService.getOpsQueueCounts(user);
+  }
+
   @Get('intake')
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.PACKAGER)
-  @ApiOperation({ summary: 'Sexga qabul qilish navbati — PENDING_INTAKE' })
+  @RequiresAction(COMPANY_ACTIONS.INTAKE_CONFIRM)
+  @ApiOperation({
+    summary: 'Sexga qabul qilish navbati — PENDING_INTAKE (sozlanadigan rollar)',
+  })
   findIntake(@Query() query: IntakeQueryDto) {
     return this.ordersService.findIntakeQueue(query);
   }
 
   @Get('intake/counts')
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.PACKAGER)
+  @RequiresAction(COMPANY_ACTIONS.INTAKE_CONFIRM)
   @ApiOperation({ summary: 'Qabul qilish navbati sonlari (badge va tab)' })
   getIntakeCount() {
     return this.ordersService.getIntakeCount();
   }
 
   @Get('warehouse')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN, UserRole.PACKAGER)
+  @Roles(
+    UserRole.OPERATOR,
+    UserRole.COMPANY_ADMIN,
+    UserRole.PACKAGER,
+    UserRole.WASHER,
+  )
   @ApiOperation({
     summary: 'Ombor (sklad) navbati — kutilmoqda va skladdagilar',
   })
-  findWarehouse(@Query() query: WarehouseQueryDto) {
-    return this.ordersService.findWarehouseQueue(query);
+  findWarehouse(
+    @Query() query: WarehouseQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.findWarehouseQueue(query, user);
   }
 
   @Get('warehouse/counts')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN, UserRole.PACKAGER)
+  @Roles(
+    UserRole.OPERATOR,
+    UserRole.COMPANY_ADMIN,
+    UserRole.PACKAGER,
+    UserRole.WASHER,
+  )
   @ApiOperation({ summary: "Ombor: olib berish muddati bo'yicha sonlar" })
-  getWarehouseCounts(@Query() query: WarehouseQueryDto) {
-    return this.ordersService.getWarehouseCounts(query);
+  getWarehouseCounts(
+    @Query() query: WarehouseQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.getWarehouseCounts(query, user);
   }
 
   @Get('my-tasks')
@@ -310,11 +347,25 @@ export class OrdersController {
     return this.ordersService.claimPickup(id, user);
   }
 
+  @Post(':id/release-claim')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: 'Egallashni bekor qilish (xato bosilganda)' })
+  releaseClaim(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.ordersService.releaseClaim(id, user);
+  }
+
   @Post(':id/confirm-en-route')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: "Yo'lga chiqishni tasdiqlash" })
   confirmEnRoute(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.ordersService.confirmEnRoute(id, user);
+  }
+
+  @Post(':id/undo-en-route')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: '«Yo‘lda»ni bekor qilish (buyum yozilmagan bo‘lsa)' })
+  undoEnRoute(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.ordersService.undoEnRoute(id, user);
   }
 
   @Post(':id/pickup-items')
@@ -561,9 +612,9 @@ export class OrdersController {
   }
 
   @Post(':id/confirm-intake')
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.PACKAGER)
+  @RequiresAction(COMPANY_ACTIONS.INTAKE_CONFIRM)
   @ApiOperation({
-    summary: 'Sexga qabul qilishni tasdiqlash (admin/qadoqlovchi)',
+    summary: 'Sexga qabul qilishni tasdiqlash (rollar sozlamadan)',
   })
   confirmIntake(
     @Param('id') id: string,
@@ -573,10 +624,23 @@ export class OrdersController {
     return this.ordersService.confirmIntake(id, dto, user);
   }
 
-  @Post(':id/confirm-storage')
-  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
+  @Patch(':id/intake-location')
+  @RequiresAction(COMPANY_ACTIONS.INTAKE_CONFIRM)
   @ApiOperation({
-    summary: 'Skladga joyladim — joyni kiritib tasdiqlash (qadoqlovchi)',
+    summary: "Sexdagi joyni o'zgartirish (buyumlar boshqa joyga ko'chsa)",
+  })
+  updateIntakeLocation(
+    @Param('id') id: string,
+    @Body() dto: UpdateIntakeLocationDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.updateIntakeLocation(id, dto, user);
+  }
+
+  @Post(':id/confirm-storage')
+  @RequiresAction(COMPANY_ACTIONS.WAREHOUSE_PLACE)
+  @ApiOperation({
+    summary: 'Skladga joyladim — joyni kiritib tasdiqlash (sozlanadigan rollar)',
   })
   confirmStorage(
     @Param('id') id: string,
@@ -736,8 +800,42 @@ export class OrdersController {
 
   @Patch('items/:itemId/complete-wash')
   @Roles(UserRole.WASHER, UserRole.COMPANY_ADMIN)
-  completeWash(@Param('itemId') itemId: string, @CurrentUser() user: AuthUser) {
-    return this.ordersService.completeWash(itemId, user);
+  completeWash(
+    @Param('itemId') itemId: string,
+    @Body() dto: CompleteWashDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.completeWash(itemId, dto, user);
+  }
+
+  @Post('items/:itemId/undo-wash-start')
+  @Roles(UserRole.WASHER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Yuvishni bekor qilish (xato boshlash)' })
+  undoWashStart(
+    @Param('itemId') itemId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.undoItemAction(itemId, user, 'wash_start');
+  }
+
+  @Post('items/:itemId/undo-wash-complete')
+  @Roles(UserRole.WASHER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: '«Yuvildi» belgisini bekor qilish' })
+  undoWashComplete(
+    @Param('itemId') itemId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.undoItemAction(itemId, user, 'wash_complete');
+  }
+
+  @Post('items/:itemId/cancel-wash-join')
+  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'O‘z qo‘shilish so‘rovini / a’zoligini bekor qilish' })
+  cancelWashJoin(
+    @Param('itemId') itemId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.cancelOwnWashJoin(itemId, user);
   }
 
   @Patch('items/:itemId/start-packaging')
@@ -749,6 +847,36 @@ export class OrdersController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.ordersService.startPackaging(itemId, dto, user);
+  }
+
+  @Post('items/:itemId/undo-packaging-start')
+  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Qadoqlashni bekor qilish (xato boshlash)' })
+  undoPackagingStart(
+    @Param('itemId') itemId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.undoItemAction(itemId, user, 'pack_start');
+  }
+
+  @Post('items/:itemId/undo-packaging-complete')
+  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: '«Qadoqlandi» belgisini bekor qilish' })
+  undoPackagingComplete(
+    @Param('itemId') itemId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.undoItemAction(itemId, user, 'pack_complete');
+  }
+
+  @Post('items/:itemId/cancel-packaging-join')
+  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'O‘z qadoqlash qo‘shilishini bekor qilish' })
+  cancelPackagingJoin(
+    @Param('itemId') itemId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.cancelOwnPackagingJoin(itemId, user);
   }
 
   @Patch('items/:itemId/join-packaging')

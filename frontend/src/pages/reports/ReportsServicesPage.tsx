@@ -39,11 +39,11 @@ import { formatMoney } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import { CsvExportButton } from "@/components/common/CsvExportButton";
+import { ChannelScopeTabs } from "@/components/reports/ChannelScopeTabs";
 import {
-  ChannelScopeTabs,
   channelScopeToFulfillmentMode,
   type ChannelScope,
-} from "@/components/reports/ChannelScopeTabs";
+} from "@/components/reports/channel-scope";
 
 export function ReportsServicesPage() {
   const { t } = useTranslation();

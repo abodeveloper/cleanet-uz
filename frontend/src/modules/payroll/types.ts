@@ -324,6 +324,9 @@ export interface WorkerSelfSummary {
   role: 'worker' | 'driver';
   workCount: string;
   totalMeasure: string;
+  measureSqm: string;
+  measureKg: string;
+  measurePiece: string;
   earned: string;
   baseAmount: string;
   variableAmount: string;

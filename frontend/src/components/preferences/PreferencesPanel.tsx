@@ -17,7 +17,7 @@ export function PreferencesPanel({ className }: PreferencesPanelProps) {
           <p className="text-sm font-medium">{t('locale.title')}</p>
           <p className="text-xs text-muted-foreground">{t('locale.description')}</p>
         </div>
-        <LanguageSwitcher variant="default" className="w-full justify-start" />
+        <LanguageSwitcher variant="panel" />
       </div>
       <div className="space-y-3">
         <div>

@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { LeadStar } from '@/components/orders/TeamShareList';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import {
@@ -64,9 +65,16 @@ export function TeamShareFields({
             key={row.workerId}
             className="flex items-center justify-between gap-3"
           >
-            <span className="min-w-0 flex-1 truncate text-sm">
-              {row.fullName}
-              {row.isLead ? ` (${t('tasks.washers.lead')})` : ''}
+            <span className="flex min-w-0 flex-1 items-center gap-1.5">
+              <span
+                className={cn(
+                  'truncate text-sm',
+                  row.isLead && 'font-medium',
+                )}
+              >
+                {row.fullName}
+              </span>
+              {row.isLead ? <LeadStar /> : null}
             </span>
             <div className="flex items-center gap-1.5">
               <Input
@@ -97,5 +105,3 @@ export function TeamShareFields({
     </div>
   );
 }
-
-export { sharesSumOk, percentSum };

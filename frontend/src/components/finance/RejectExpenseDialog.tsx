@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   Dialog,
@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -26,9 +27,10 @@ export function RejectExpenseDialog({ expense, onClose }: RejectExpenseDialogPro
   const reject = useRejectExpense();
   const [reason, setReason] = useState('');
 
-  useEffect(() => {
-    if (expense) setReason('');
-  }, [expense]);
+  // Yangi chiqim tanlanganda sabab tozalanadi.
+  useOnValueChange(expense, (next) => {
+    if (next) setReason('');
+  });
 
   return (
     <Dialog open={expense !== null} onOpenChange={(v) => { if (!v) onClose(); }}>

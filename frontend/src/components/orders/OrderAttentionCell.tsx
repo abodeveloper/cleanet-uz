@@ -2,10 +2,16 @@ import type { Order } from '@/modules/orders';
 import {
   resolveIntakeIntent,
   type IntakeIntent,
-} from '@/components/orders/IntakeIntentBadge';
+} from '@/components/orders/intake-intent';
 import { PendingPaymentBreakdown } from '@/components/orders/PendingPaymentBreakdown';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { canAccessIntake } from '@/lib/role-access';
+import {
+  useCompanyAllowedActions,
+  useCompanyPermissions,
+} from '@/modules/companies';
+import { useAuthStore } from '@/stores/auth-store';
 import { HelpCircle, Inbox, PackagePlus, RefreshCw, Truck } from 'lucide-react';
 
 const INTENT_ICON: Record<IntakeIntent, typeof PackagePlus> = {
@@ -63,7 +69,12 @@ function IntakeHoldLine({ order }: { order: Order }) {
  * Mahsulot Holatidan ajratilgan.
  */
 export function OrderAttentionCell({ order }: { order: Order }) {
-  const hasIntake = order.status === 'pending_intake';
+  const role = useAuthStore((s) => s.user?.role);
+  const perms = useCompanyPermissions();
+  const allowedActions = useCompanyAllowedActions();
+  const canSeeIntake = canAccessIntake(role, perms, allowedActions);
+
+  const hasIntake = canSeeIntake && order.status === 'pending_intake';
   const hasPayment =
     Number(order.pendingCashAmount ?? 0) > 0 ||
     Number(order.pendingClickAmount ?? 0) > 0 ||

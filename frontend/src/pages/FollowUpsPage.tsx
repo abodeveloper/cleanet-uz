@@ -56,6 +56,8 @@ import {
   type CompanyCallLog,
 } from '@/modules/follow-ups';
 import { CallLogsTable } from '@/components/follow-ups/CallLogsTable';
+import { TelephonyCallsTable } from '@/components/telephony/TelephonyCallsTable';
+import type { TelephonyCall } from '@/modules/telephony';
 import { QualityCallCard } from '@/components/follow-ups/QualityCallCard';
 import { FinanceSummaryCard } from './finance/FinanceSummaryCard';
 import { useTranslation } from '@/i18n';
@@ -298,9 +300,10 @@ export function FollowUpsPage() {
   const { customerCallLogTypeOptions } = useLabels();
   const [section, setSection] = useUrlTabs(
     'section',
-    ['all', 'queue', 'quality'] as const,
+    ['all', 'queue', 'quality', 'telephony'] as const,
     'all',
   );
+  const telephonyFilters = useListFilters({ direction: '', status: '' });
   const { data: counts } = useFollowUpCounts();
   const { data: qualityStats } = useQualityStats();
   const { data: logsTotal } = useCallLogsCounts();
@@ -377,6 +380,10 @@ export function FollowUpsPage() {
               {qualityCounts ? (
                 <span className={segmentTabsCountBadge}>{qualityCounts.total}</span>
               ) : null}
+            </TabsTrigger>
+            <TabsTrigger value="telephony" className={segmentTabsTrigger}>
+              <PhoneCall className="size-4" />
+              {t('telephonyCalls.tab')}
             </TabsTrigger>
           </TabsList>
         </div>
@@ -558,6 +565,59 @@ export function FollowUpsPage() {
                   <QualityCallCard key={item.id} item={item} />
                 ))}
               </div>
+            )}
+          </PaginatedListView>
+        </TabsContent>
+
+        <TabsContent value="telephony" className="mt-4 space-y-4">
+          <p className="text-sm text-muted-foreground">
+            {t('telephonyCalls.description')}
+          </p>
+
+          <ListToolbar
+            search={telephonyFilters.search}
+            onSearchChange={telephonyFilters.setSearch}
+            searchPlaceholder={t('telephonyCalls.searchPlaceholder')}
+            filters={[
+              {
+                key: 'direction',
+                label: t('telephonyCalls.table.direction'),
+                value: telephonyFilters.filters.direction,
+                options: [
+                  { value: 'incoming', label: t('telephonyCalls.direction.incoming') },
+                  { value: 'outgoing', label: t('telephonyCalls.direction.outgoing') },
+                  { value: 'internal', label: t('telephonyCalls.direction.internal') },
+                ],
+                onChange: (value) =>
+                  telephonyFilters.setFilter('direction', value)},
+              {
+                key: 'status',
+                label: t('telephonyCalls.table.status'),
+                value: telephonyFilters.filters.status,
+                options: [
+                  { value: 'answered', label: t('telephonyCalls.status.answered') },
+                  { value: 'missed', label: t('telephonyCalls.status.missed') },
+                  { value: 'busy', label: t('telephonyCalls.status.busy') },
+                  { value: 'cancelled', label: t('telephonyCalls.status.cancelled') },
+                  { value: 'failed', label: t('telephonyCalls.status.failed') },
+                ],
+                onChange: (value) => telephonyFilters.setFilter('status', value)},
+            ]}
+            onClear={telephonyFilters.clearAll}
+            showClear={telephonyFilters.hasActiveFilters}
+          />
+
+          <PaginatedListView<TelephonyCall>
+            queryKey={[...queryKeys.telephony.calls(telephonyFilters.params)]}
+            url="/telephony/calls"
+            params={telephonyFilters.params}
+            emptyTitle={t('telephonyCalls.empty.title')}
+            emptyDescription={t('telephonyCalls.empty.description')}
+            hasActiveFilters={telephonyFilters.hasActiveFilters}
+            onClearFilters={telephonyFilters.clearAll}
+          >
+            {(calls, { rowOffset }) => (
+              <TelephonyCallsTable calls={calls} rowOffset={rowOffset} />
             )}
           </PaginatedListView>
         </TabsContent>

@@ -20,14 +20,6 @@ export function useTestAssistant() {
   });
 }
 
-export function useAiAssistantLogs(enabled: boolean) {
-  return useQuery({
-    queryKey: queryKeys.aiAssistant.logs,
-    queryFn: () => aiAssistantApi.logs(40),
-    enabled,
-  });
-}
-
 export function useAiAssistantLogStats(enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.aiAssistant.stats,

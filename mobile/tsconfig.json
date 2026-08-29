@@ -1,6 +1,30 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
-    "strict": true
-  }
+    "strict": true,
+    "skipLibCheck": true,
+    "paths": {
+      "~/*": ["./src/*"],
+      "@/modules/*": ["../frontend/src/modules/*"],
+      "@/schemas/*": ["../frontend/src/schemas/*"],
+      "@/api/types": ["../frontend/src/api/types"],
+      "@/api": ["./src/api/index"],
+      "@/api/*": ["./src/api/*"],
+      "@/i18n": ["./src/i18n/index"],
+      "@/i18n/*": ["./src/i18n/*"],
+      "@/lib/*": ["./src/lib/*"],
+      "@/stores/*": ["./src/stores/*"],
+      "@/components/*": ["./src/components/*"],
+      "shared-locales/*": ["../frontend/src/i18n/locales/*"],
+      "lucide-react": ["./node_modules/lucide-react-native"]
+    }
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts",
+    "nativewind-env.d.ts"
+  ],
+  "exclude": ["node_modules"]
 }

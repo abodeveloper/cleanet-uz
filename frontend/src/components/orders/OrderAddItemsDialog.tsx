@@ -16,11 +16,11 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useTranslation } from '@/i18n';
+import { PickupLinesEditor } from '@/pages/tasks/PickupLinesEditor';
 import {
-  PickupLinesEditor,
   buildPickupPayload,
   createPickupLine,
-} from '@/pages/tasks/PickupLinesEditor';
+} from '@/pages/tasks/pickup-lines';
 
 interface OrderAddItemsDialogProps {
   order: OrderDetail;

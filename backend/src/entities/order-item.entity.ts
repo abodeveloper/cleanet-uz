@@ -95,6 +95,10 @@ export class OrderItem extends BaseTenantEntity {
   @Column({ name: 'rack_number', type: 'varchar', length: 50, nullable: true })
   rackNumber: string | null;
 
+  /** Quritish joyi — yuvish yakunida (`field_rules.drying_location`). */
+  @Column({ name: 'drying_location', type: 'varchar', length: 50, nullable: true })
+  dryingLocation: string | null;
+
   @Column({ name: 'is_rewash', default: false })
   isRewash: boolean;
 

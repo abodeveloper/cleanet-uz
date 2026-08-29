@@ -1,24 +1,25 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Building2, Plus, Settings,
+import { Building2, Plus, Settings, User,
 } from 'lucide-react';
 import { queryKeys } from '@/api';
 import { formatPhoneOrDash } from '@/lib/phone';
 import {
   createCompanySchema,
-  updateCompanyStatusSchema,
   useCreateCompany,
-  useUpdateCompanyStatus,
   type CreateCompanyFormData,
-  type Company,
-  type UpdateCompanyStatusFormData } from '@/modules/companies';
+  type Company } from '@/modules/companies';
+import { SubscriptionExpiryCell } from '@/components/subscription/SubscriptionExpiryCell';
+import { TRIAL_DAY_OPTIONS } from '@/modules/subscription';
 import { FormDialog, FormInput, FormSelect } from '@/components/forms';
 import { PageHeader, PaginatedListView, ListToolbar, IconActionButton, SortableTableHead, TableIndexHead, TableIndexCell, DateRangeFilter,
 } from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
-import { StatusBadge } from '@/components/ui/badge';
+import { Badge, StatusBadge } from '@/components/ui/badge';
+import { formatMoney } from '@/lib/utils';
 import {
   Dialog,
   DialogBody,
@@ -42,19 +43,40 @@ import { useLabels } from '@/i18n/useLabels';
 export function CompaniesPage() {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  const { subscriptionStatus, subscriptionStatusOptions } = useLabels();
+  const { subscriptionState, subscriptionStatusOptions } = useLabels();
   const { search, setSearch, filters, setFilter, setFilters, clearAll, hasActiveFilters, params, sortBy, sortOrder, toggleSort } =
     useListFilters(
-      { subscriptionStatus: '', period: '', dateFrom: '', dateTo: '' },
+      {
+        subscriptionStatus: '',
+        expiry: '',
+        admin: '',
+        archived: 'all',
+        period: '',
+        dateFrom: '',
+        dateTo: '',
+      },
       300,
       { defaultSortBy: 'createdAt', defaultSortOrder: 'desc' },
     );
 
+  const archivedView = filters.archived || 'all';
+  const listParams = { ...params, archived: archivedView };
+  const hasActiveListFilters =
+    hasActiveFilters &&
+    !(
+      archivedView === 'all' &&
+      !search.trim() &&
+      !filters.subscriptionStatus &&
+      !filters.expiry &&
+      !filters.admin &&
+      !filters.period &&
+      !filters.dateFrom &&
+      !filters.dateTo
+    );
+
   const dateRangeValue = { period: filters.period, dateFrom: filters.dateFrom, dateTo: filters.dateTo };
   const [createOpen, setCreateOpen] = useState(false);
-  const [statusOpen, setStatusOpen] = useState(false);
   const [credentialsOpen, setCredentialsOpen] = useState(false);
-  const [selected, setSelected] = useState<Company | null>(null);
   const [createdCredentials, setCreatedCredentials] = useState<{
     companyName: string;
     adminFullName: string;
@@ -62,22 +84,18 @@ export function CompaniesPage() {
     password: string;
   } | null>(null);
 
+  const navigate = useNavigate();
   const createCompany = useCreateCompany();
-  const updateStatus = useUpdateCompanyStatus();
 
   const createForm = useForm<CreateCompanyFormData>({
     resolver: zodResolver(createCompanySchema),
     defaultValues: {
       name: '',
       phone: '',
-      subscriptionStatus: 'trial',
+      trialDays: '14',
       adminFullName: '',
       adminPhone: '',
       adminPassword: ''}});
-
-  const statusForm = useForm<UpdateCompanyStatusFormData>({
-    resolver: zodResolver(updateCompanyStatusSchema),
-    defaultValues: { subscriptionStatus: 'active' }});
 
   const handleCreate = async (data: CreateCompanyFormData) => {
     const result = await createCompany.mutateAsync(data);
@@ -89,18 +107,6 @@ export function CompaniesPage() {
     createForm.reset();
     setCreateOpen(false);
     setCredentialsOpen(true);
-  };
-
-  const openStatusModal = (company: Company) => {
-    setSelected(company);
-    statusForm.reset({ subscriptionStatus: company.subscriptionStatus });
-    setStatusOpen(true);
-  };
-
-  const handleStatusSave = async (data: UpdateCompanyStatusFormData) => {
-    if (!selected) return;
-    await updateStatus.mutateAsync({ id: selected.id, data });
-    setStatusOpen(false);
   };
 
   return (
@@ -129,17 +135,45 @@ export function CompaniesPage() {
             value: filters.subscriptionStatus,
             options: subscriptionStatusOptions,
             onChange: (value) => setFilter('subscriptionStatus', value)},
+          {
+            key: 'expiry',
+            label: t('companies.filters.expiry'),
+            value: filters.expiry,
+            options: [
+              { value: 'expiring', label: t('companies.filters.expiringSoon') },
+              { value: 'grace', label: t('companies.filters.grace') },
+              { value: 'expired', label: t('companies.filters.expired') },
+              { value: 'unlimited', label: t('subscription.unlimited') },
+            ],
+            onChange: (value) => setFilter('expiry', value)},
+          {
+            key: 'admin',
+            label: t('companies.filters.admin'),
+            value: filters.admin,
+            options: [{ value: 'none', label: t('companies.filters.noAdmin') }],
+            onChange: (value) => setFilter('admin', value)},
+          {
+            key: 'archived',
+            label: t('companies.view.label'),
+            value: archivedView,
+            options: [
+              { value: 'hide', label: t('companies.view.active') },
+              { value: 'only', label: t('companies.view.archived') },
+              { value: 'cleanup', label: t('companies.view.cleanup') },
+              { value: 'all', label: t('companies.view.all') },
+            ],
+            onChange: (value) => setFilter('archived', value)},
         ]}
         onClear={clearAll}
-        showClear={hasActiveFilters}
+        showClear={hasActiveListFilters}
       />
 
       <PaginatedListView<Company>
         queryKey={queryKeys.companies.all}
         url="/companies"
-        params={params}
+        params={listParams}
         emptyTitle={t('companies.empty.title')}
-        hasActiveFilters={hasActiveFilters}
+        hasActiveFilters={hasActiveListFilters}
         onClearFilters={clearAll}
         emptyAction={
           <Button onClick={() => setCreateOpen(true)}>
@@ -166,9 +200,26 @@ export function CompaniesPage() {
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
                 />
+                <TableHead>{t('companies.fields.adminName')}</TableHead>
+                <TableHead className="whitespace-nowrap text-right">
+                  {t('nav.orders')}
+                </TableHead>
+                <TableHead className="whitespace-nowrap text-right">
+                  {t('nav.users')}
+                </TableHead>
+                <TableHead className="whitespace-nowrap text-right">
+                  {t('subscription.fields.monthlyFee')}
+                </TableHead>
                 <SortableTableHead
                   label={t('common.fields.status')}
                   column="subscriptionStatus"
+                  sortBy={sortBy!}
+                  sortOrder={sortOrder!}
+                  onSort={toggleSort!}
+                />
+                <SortableTableHead
+                  label={t('subscription.fields.expiresAt')}
+                  column="subscriptionExpiresAt"
                   sortBy={sortBy!}
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
@@ -187,12 +238,57 @@ export function CompaniesPage() {
               {companies.map((company, index) => (
                 <TableRow key={company.id}>
                   <TableIndexCell index={index} rowOffset={rowOffset} />
-                  <TableCell className="font-semibold">{company.name}</TableCell>
-                  <TableCell>{formatPhoneOrDash(company.phone)}</TableCell>
+                  <TableCell className="max-w-[14rem] font-semibold">
+                    <span className="block truncate" title={company.name}>
+                      {company.name}
+                    </span>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    {formatPhoneOrDash(company.phone)}
+                  </TableCell>
+                  <TableCell className="max-w-[10rem]">
+                    {company.primaryAdmin ? (
+                      <span className="inline-flex min-w-0 items-center gap-2">
+                        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                          <User className="size-3.5" />
+                        </span>
+                        <span
+                          className="truncate text-sm font-medium"
+                          title={company.primaryAdmin.fullName}
+                        >
+                          {company.primaryAdmin.fullName}
+                        </span>
+                      </span>
+                    ) : (
+                      // «—» muammoni yashiradi: rahbarsiz korxonaga hech kim
+                      // kira olmaydi, buni ro'yxatdan ko'rinib turishi kerak.
+                      <Badge variant="danger" className="font-normal">
+                        {t('companies.filters.noAdmin')}
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right tabular-nums text-sm">
+                    {company.usagePreview?.orders ?? 0}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right tabular-nums text-sm">
+                    {company.usagePreview?.users ?? 0}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right tabular-nums text-sm">
+                    {company.monthlyFee ? formatMoney(company.monthlyFee) : '—'}
+                  </TableCell>
                   <TableCell>
                     <StatusBadge
-                      status={company.subscriptionStatus}
-                      labels={subscriptionStatus}
+                      status={company.state}
+                      labels={subscriptionState}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <SubscriptionExpiryCell
+                      expiresAt={company.subscriptionExpiresAt}
+                      isUnlimited={company.isUnlimited}
+                      // Arxivda muddat kuchda emas — «31 kun qoldi» deb
+                      // ko'rsatish yolg'on bo'lardi.
+                      archived={!company.isActive}
                     />
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
@@ -200,8 +296,8 @@ export function CompaniesPage() {
                   </TableCell>
                   <TableCell className="text-right">
                     <IconActionButton
-                      label={t('companies.actions.changeStatus')}
-                      onClick={() => openStatusModal(company)}
+                      label={t('companies.actions.manage')}
+                      onClick={() => navigate(`/companies/${company.id}`)}
                     >
                       <Settings className="size-4" />
                     </IconActionButton>
@@ -234,10 +330,16 @@ export function CompaniesPage() {
           phone
         />
         <FormSelect<CreateCompanyFormData>
-          name="subscriptionStatus"
-          label={t('common.fields.subscriptionStatus')}
-          options={subscriptionStatusOptions}
+          name="trialDays"
+          label={t('companies.fields.trialPeriod')}
+          options={TRIAL_DAY_OPTIONS.map((days) => ({
+            value: String(days),
+            label: t('subscription.renew.plus_day', { count: days }).replace('+', ''),
+          }))}
         />
+        <p className="rounded-md bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
+          {t('companies.createDialog.trialHint')}
+        </p>
         <div className="rounded-md border border-border bg-muted/30 p-4">
           <p className="mb-3 text-sm font-semibold">
             {t('companies.createDialog.adminSection')}
@@ -259,22 +361,6 @@ export function CompaniesPage() {
             />
           </div>
         </div>
-      </FormDialog>
-
-      <FormDialog
-        open={statusOpen}
-        onOpenChange={setStatusOpen}
-        title={t('common.fields.subscriptionStatus')}
-        description={selected?.name}
-        form={statusForm}
-        onSubmit={handleStatusSave}
-        isSubmitting={updateStatus.isPending}
-      >
-        <FormSelect<UpdateCompanyStatusFormData>
-          name="subscriptionStatus"
-          label={t('companies.statusDialog.newStatus')}
-          options={subscriptionStatusOptions}
-        />
       </FormDialog>
 
       <Dialog open={credentialsOpen} onOpenChange={setCredentialsOpen}>

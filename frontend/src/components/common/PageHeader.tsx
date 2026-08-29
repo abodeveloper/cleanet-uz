@@ -12,6 +12,16 @@ import { cn } from "@/lib/utils";
 interface PageHeaderProps {
   title: string;
   description?: string;
+  /**
+   * Sarlavha ostidagi kichik meta — masalan «Yangilandi: Bugun 16:48».
+   * Tugmalar qatoriga qo‘yilmasin: u yerda «Sahifa haqida» bilan aralashib ketadi.
+   */
+  meta?: React.ReactNode;
+  /**
+   * Sahifa amallari — «Sahifa haqida» tugmasi yonida turadi.
+   * Standart o'lchamdagi `<Button>` bering: `size="sm"` bersangiz yonidagi
+   * yordam tugmasidan past bo'lib qoladi va sarlavha qatori qiyshayadi.
+   */
   action?: React.ReactNode;
   icon?: LucideIcon;
   /** false = sahifa yordam tugmasini yashirish */
@@ -28,6 +38,7 @@ interface PageHeaderProps {
 export function PageHeader({
   title,
   description,
+  meta,
   action,
   icon: Icon,
   showHelp = true,
@@ -56,8 +67,9 @@ export function PageHeader({
       type="button"
       variant="outline"
       onClick={() => openChat(helpButtonPrompt)}
+      className="w-full justify-center gap-2 sm:w-auto"
     >
-      <CircleHelp />
+      <CircleHelp className="size-4 shrink-0" />
       {helpButtonLabel}
     </Button>
   ) : null;
@@ -87,6 +99,11 @@ export function PageHeader({
               {description}
             </p>
           )}
+          {meta ? (
+            <p className="mt-1 text-[11px] leading-4 text-muted-foreground/80">
+              {meta}
+            </p>
+          ) : null}
         </div>
       </div>
       {actions}
@@ -96,7 +113,8 @@ export function PageHeader({
 
 interface StatCardProps {
   label: string;
-  value: string | number;
+  // Odatda matn/raqam, lekin ba'zan holat belgisi (Badge) ham qo'yiladi.
+  value: React.ReactNode;
   icon?: LucideIcon;
   trend?: string;
   className?: string;
@@ -192,14 +210,48 @@ export function LoadingState({ label }: { label?: string }) {
 /**
  * Ro'yxat/jadval ko'rinishidagi loading — bir nechta skeleton qatorlar bilan
  * asl kontent tuzilishini taqlid qiladi (spinnerdan ko'ra silliqroq ko'rinadi).
+ *
+ * `table` — jadval (Card ichidagi qatorlar).
+ * `cards` — alohida Card kartochkalar (`PaginatedListView bare`).
  */
 export function ListLoadingState({
-  rows = 6,
+  rows = 5,
   bare = false,
+  variant = 'table',
 }: {
   rows?: number;
   bare?: boolean;
+  variant?: 'table' | 'cards';
 }) {
+  if (variant === 'cards') {
+    return (
+      <div className="space-y-4">
+        {Array.from({ length: rows }).map((_, i) => (
+          <Card key={i} className="overflow-hidden shadow-[var(--shadow-card)]">
+            <CardContent className="space-y-4 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <Skeleton className="h-5 w-28 rounded-md" />
+                <div className="flex gap-2">
+                  <Skeleton className="h-6 w-16 rounded-full" />
+                  <Skeleton className="h-6 w-20 rounded-full" />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-2/5 rounded-full" />
+                <Skeleton className="h-3.5 w-1/3 rounded-full" />
+              </div>
+              <Skeleton className="h-4 w-24 rounded-full" />
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Skeleton className="h-8 w-24 rounded-md" />
+                <Skeleton className="h-8 w-20 rounded-md" />
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+    );
+  }
+
   const skeletonRows = (
     <div className="divide-y divide-border">
       {Array.from({ length: rows }).map((_, i) => (

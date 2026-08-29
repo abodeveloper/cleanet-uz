@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -11,6 +11,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -304,43 +305,44 @@ export function PayrollRatesTab() {
 
   const rateRows = serviceRates?.rows ?? [];
 
-  useEffect(() => {
-    if (data) {
+  // Serverdan sozlamalar kelganda forma to'ldiriladi.
+  useOnValueChange(data, (settings) => {
+    if (settings) {
       setForm({
-        payModel: data.payModel,
-        washerPercent: normalizeNumberInputValue(data.washerPercent),
-        packagerPercent: normalizeNumberInputValue(data.packagerPercent),
+        payModel: settings.payModel,
+        washerPercent: normalizeNumberInputValue(settings.washerPercent),
+        packagerPercent: normalizeNumberInputValue(settings.packagerPercent),
         driverPickupPercent: normalizeNumberInputValue(
-          data.driverPickupPercent,
+          settings.driverPickupPercent,
         ),
         driverDeliveryPercent: normalizeNumberInputValue(
-          data.driverDeliveryPercent,
+          settings.driverDeliveryPercent,
         ),
         operatorCommissionPercent: normalizeNumberInputValue(
-          data.operatorCommissionPercent,
+          settings.operatorCommissionPercent,
         ),
-        operatorPerOrder: normalizeNumberInputValue(data.operatorPerOrder),
+        operatorPerOrder: normalizeNumberInputValue(settings.operatorPerOrder),
         operatorMinOrderAmount: normalizeNumberInputValue(
-          data.operatorMinOrderAmount,
+          settings.operatorMinOrderAmount,
         ),
-        rewashPenaltyMode: data.rewashPenaltyMode ?? 'per_return',
-        rewashPenaltyEnabled: data.rewashPenaltyEnabled ?? false,
-        rewashPenaltyFixed: normalizeNumberInputValue(data.rewashPenaltyFixed),
+        rewashPenaltyMode: settings.rewashPenaltyMode ?? 'per_return',
+        rewashPenaltyEnabled: settings.rewashPenaltyEnabled ?? false,
+        rewashPenaltyFixed: normalizeNumberInputValue(settings.rewashPenaltyFixed),
         rewashFreeQuota: normalizeNumberInputValue(
-          String(data.rewashFreeQuota ?? 0),
+          String(settings.rewashFreeQuota ?? 0),
         ),
         rewashRateThresholdPercent: normalizeNumberInputValue(
-          data.rewashRateThresholdPercent,
+          settings.rewashRateThresholdPercent,
         ),
         rewashSplitInternalWasherPercent: normalizeNumberInputValue(
-          data.rewashSplitInternalWasherPercent ?? '100',
+          settings.rewashSplitInternalWasherPercent ?? '100',
         ),
         rewashSplitClientWasherPercent: normalizeNumberInputValue(
-          data.rewashSplitClientWasherPercent ?? '60',
+          settings.rewashSplitClientWasherPercent ?? '60',
         ),
       });
     }
-  }, [data]);
+  });
 
   const set = (patch: Partial<FormState>) =>
     setForm((prev) => ({ ...prev, ...patch }));

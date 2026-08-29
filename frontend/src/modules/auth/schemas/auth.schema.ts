@@ -38,6 +38,17 @@ const nonNegativeMoney = (message: string) =>
     { message },
   );
 
+const actionRoleGrantSchema = z.object({
+  role: z.enum(['packager', 'washer']),
+  enabled: z.boolean(),
+  scope: z.enum(['all', 'selected']),
+  userIds: z.array(z.string()),
+});
+
+const actionPermissionSchema = z.object({
+  grants: z.array(actionRoleGrantSchema),
+});
+
 export const companySettingsSchema = z
   .object({
     name: requiredString('Korxona nomi kiritilishi shart'),
@@ -55,6 +66,26 @@ export const companySettingsSchema = z
     waiverMaxAmount: nonNegativeMoney("To'g'ri summa kiriting"),
     waiverCommentThreshold: nonNegativeMoney("To'g'ri summa kiriting"),
     qualityCallEnabled: z.boolean(),
+    /** Sexga qabul — rollar va ixtiyoriy tanlangan xodimlar. */
+    intakePermissions: actionPermissionSchema,
+    /** Omborga joylashtirish — rollar va ixtiyoriy tanlangan xodimlar. */
+    warehousePermissions: actionPermissionSchema,
+    /** «Jismoniy joy» maydonlarining rejimi. */
+    fieldRules: z.object({
+      intake_location: z.enum(['off', 'optional', 'required']),
+      drying_location: z.enum(['off', 'optional', 'required']),
+      packaging_rack: z.enum(['off', 'optional', 'required']),
+      warehouse_location: z.enum(['off', 'optional', 'required']),
+    }),
+    /** Buyurtma tarixi saqlash muddati. Bo'sh yoki 0 = cheksiz. */
+    orderHistoryRetentionDays: z.string().refine(
+      (val) => {
+        if (!val.trim()) return true;
+        const n = Number(val);
+        return Number.isInteger(n) && n >= 0 && n <= 3650;
+      },
+      { message: '0–3650 kun oralig‘ida butun son kiriting (0 — cheksiz)' },
+    ),
     auditRetentionDays: z
       .string()
       .refine(

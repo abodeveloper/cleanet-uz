@@ -7,16 +7,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTranslation } from "@/i18n";
 import { cn } from "@/lib/utils";
-
-/** Hisobot kanali: umumiy | sex | joyida */
-export type ChannelScope = "all" | "workshop" | "on_site";
-
-/** API `fulfillmentMode` ga moslash. */
-export function channelScopeToFulfillmentMode(
-  scope: ChannelScope,
-): "" | "workshop" | "on_site" {
-  return scope === "all" ? "" : scope;
-}
+import type { ChannelScope } from "./channel-scope";
 
 interface ChannelScopeTabsProps {
   value: ChannelScope;

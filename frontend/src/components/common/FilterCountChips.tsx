@@ -12,7 +12,7 @@ export function FilterCountChips({
   onSelect: (value: string) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="-mx-1 flex gap-2 overflow-x-auto overscroll-x-contain px-1 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
       {items.map(({ value, label, count }) => {
         const isActive = activeValue === value;
         return (
@@ -20,6 +20,7 @@ export function FilterCountChips({
             key={value || 'all'}
             size="sm"
             variant={isActive ? 'default' : 'outline'}
+            className="shrink-0 sm:shrink"
             onClick={() => onSelect(value)}
           >
             {label}

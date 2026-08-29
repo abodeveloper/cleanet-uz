@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Dialog,
   DialogBody,
@@ -8,9 +8,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { Button } from '@/components/ui/button';
 import { SearchableMultiSelect } from '@/components/ui/searchable-multi-select';
 import { TeamShareFields } from '@/components/orders/TeamShareFields';
+import { TeamShareList } from '@/components/orders/TeamShareList';
 import {
   equalPercents,
   sharesSumOk,
@@ -97,15 +99,15 @@ export function WasherManagerDialog({
   const [selection, setSelection] = useState<string[]>([]);
   const [percents, setPercents] = useState<PercentMap>({});
 
-  useEffect(() => {
-    if (!open) return;
+  // Faqat ochilganda (yoki boshqa buyumga o'tilganda) init — tahrir
+  // jarayonida ro'yxat qayta tiklanmasin.
+  useOnValueChange(open ? itemId : null, (key) => {
+    if (key === null) return;
     const helpers = active.filter((w) => !w.isLead).map((w) => w.workerId);
     setSelection(helpers);
     const teamIds = [...(lead ? [lead.workerId] : []), ...helpers];
     setPercents(percentsFromRows(teamIds, washers));
-    // Faqat ochilganda init — tahrir jarayonida reset qilmaslik
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, itemId]);
+  });
 
   const options = washerOptions.filter((o) => o.id !== lead?.workerId);
 
@@ -164,20 +166,15 @@ export function WasherManagerDialog({
             <p className="text-xs font-medium text-muted-foreground">
               {t(isPack ? 'orderDetail.fields.packagers' : 'orderDetail.fields.washers')}
             </p>
-            <div className="flex flex-wrap gap-1.5">
-              {active.map((w) => (
-                <span
-                  key={w.workerId}
-                  className="rounded-full border border-border bg-muted/40 px-3 py-1 text-xs"
-                >
-                  {w.worker?.fullName ?? '—'}
-                  {w.isLead ? ` (${t('tasks.washers.lead')})` : ''}
-                  {w.share != null && w.share !== ''
-                    ? ` · ${shareToPercent(w.share)}%`
-                    : ''}
-                </span>
-              ))}
-            </div>
+            <TeamShareList
+              members={active.map((w) => ({
+                workerId: w.workerId,
+                worker: w.worker,
+                share: w.share ?? '0',
+                isLead: w.isLead,
+                approved: w.approved,
+              }))}
+            />
           </div>
 
           {pending.length > 0 && (

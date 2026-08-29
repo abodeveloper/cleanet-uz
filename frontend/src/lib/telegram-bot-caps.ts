@@ -12,11 +12,14 @@ export type TelegramBotCaps = {
 
 export function telegramBotCaps(role: UserRole | undefined | null): TelegramBotCaps {
   switch (role) {
+    // Super admin korxonaga tegishli emas: buyurtma/mijoz so‘rovlari ham,
+    // ishga oid bildirishnomalar ham company_id bo‘yicha ishlaydi. Unga
+    // faqat platforma test xabari keladi.
     case 'super_admin':
       return {
-        notify: true,
+        notify: false,
         location: false,
-        status: true,
+        status: false,
         search: false,
         platform: true,
         onSiteTasks: false,
@@ -88,6 +91,7 @@ export function telegramBenefitKeys(
   | 'settings.telegram.benefitStatus'
   | 'settings.telegram.benefitSearch'
   | 'settings.telegram.benefitPlatform'
+  | 'settings.telegram.benefitBotHealth'
   | 'settings.telegram.benefitOnSiteTasks'
 > {
   const caps = telegramBotCaps(role);
@@ -96,7 +100,10 @@ export function telegramBenefitKeys(
   if (caps.location) keys.push('settings.telegram.benefitLocation');
   if (caps.status) keys.push('settings.telegram.benefitStatus');
   if (caps.search) keys.push('settings.telegram.benefitSearch');
-  if (caps.platform) keys.push('settings.telegram.benefitPlatform');
+  if (caps.platform) {
+    keys.push('settings.telegram.benefitPlatform');
+    keys.push('settings.telegram.benefitBotHealth');
+  }
   if (caps.onSiteTasks) keys.push('settings.telegram.benefitOnSiteTasks');
   return keys;
 }

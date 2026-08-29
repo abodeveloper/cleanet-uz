@@ -25,6 +25,8 @@ interface FormInputProps<T extends FieldValues> {
   disabled?: boolean;
   minLength?: number;
   step?: string;
+  /** Brauzer avtoto'ldirishi: token/secret maydonlarida "off" beriladi. */
+  autoComplete?: string;
 }
 
 export function FormInput<T extends FieldValues>({
@@ -39,6 +41,7 @@ export function FormInput<T extends FieldValues>({
   disabled,
   minLength,
   step,
+  autoComplete,
 }: FormInputProps<T>) {
   const { control } = useFormContext<T>();
   const { t } = useTranslation();
@@ -76,6 +79,7 @@ export function FormInput<T extends FieldValues>({
                 placeholder={placeholder}
                 disabled={disabled}
                 minLength={minLength}
+                autoComplete={autoComplete}
                 showPasswordLabel={t('common.actions.showPassword')}
                 hidePasswordLabel={t('common.actions.hidePassword')}
                 {...field}
@@ -88,6 +92,7 @@ export function FormInput<T extends FieldValues>({
                 disabled={disabled}
                 minLength={minLength}
                 step={step}
+                autoComplete={autoComplete}
                 {...field}
                 value={field.value ?? ''}
               />

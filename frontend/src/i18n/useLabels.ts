@@ -45,6 +45,17 @@ export function useLabels() {
         suspended: t('subscriptionStatus.suspended'),
         cancelled: t('subscriptionStatus.cancelled'),
       } as Record<SubscriptionStatus, string>,
+      /** Hisoblangan obuna holati (ro'yxat va karta bir xil nom ishlatsin). */
+      subscriptionState: {
+        trial: t('subscription.states.trial'),
+        active: t('subscription.states.active'),
+        expiring_soon: t('subscription.states.expiring_soon'),
+        grace: t('subscription.states.grace'),
+        expired: t('subscription.states.expired'),
+        suspended: t('subscription.states.suspended'),
+        cancelled: t('subscription.states.cancelled'),
+        archived: t('subscription.states.archived'),
+      } as Record<string, string>,
       subscriptionStatusOptions: (
         ['trial', 'active', 'suspended', 'cancelled'] as SubscriptionStatus[]
       ).map((value) => ({

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import {
@@ -6,14 +6,19 @@ import {
   Building2,
   CalendarDays,
   Check,
+  ClipboardList,
   Coins,
-  CreditCard,
+  History,
+  MapPin,
   ImagePlus,
   KeyRound,
   Link2,
   Palette,
+  CalendarClock,
+  PhoneCall,
   Settings,
   ShieldCheck,
+  Archive,
   Trash2,
   Unlink,
   User,
@@ -40,32 +45,41 @@ import {
   type PasswordChangeFormData,
   type CompanySettingsFormData,
 } from '@/modules/auth';
-import {
-  usePlatformSettings,
-  usePlatformTelegramStatus,
-  useUpdatePlatformSettings,
-  useSyncTelegramCommands,
-  useSendTelegramTest,
-} from '@/modules/platform-settings';
-import { useTestAssistant, useAiAssistantLogs, useAiAssistantLogStats } from '@/modules/ai-assistant';
 import { useUploadCompanyLogo, useRemoveCompanyLogo } from '@/modules/companies';
 import { FormInput, FormTextarea } from '@/components/forms';
-import { PageHeader, CompanyLogo, UserAvatar } from '@/components/common';
+import { PageHeader, CompanyLogo, SectionHeader, UserAvatar } from '@/components/common';
+import {
+  PlatformAiTab,
+  PlatformBotTab,
+  PlatformContactsTab,
+} from '@/components/platform';
 import { Form } from '@/components/ui/form';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { StatusBadge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { PasswordInput } from '@/components/ui/password-input';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { SubscriptionSettingsPanel } from '@/components/subscription/SubscriptionSettingsPanel';
+import { PlatformSubscriptionRulesTab } from '@/components/platform/PlatformSubscriptionRulesTab';
 import { NotificationSettingsTab } from '@/components/notifications/NotificationSettingsTab';
+import { TelephonySettingsTab } from '@/components/telephony/TelephonySettingsTab';
 import { PayrollRatesTab } from '@/components/payroll/PayrollRatesTab';
-import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { PreferencesPanel } from '@/components/preferences';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
+import type { FieldMode } from '@/lib/field-rules';
+import {
+  emptyActionForm,
+  type StoredActionPermissions,
+} from '@/modules/companies/action-permissions';
+import { ActionPermissionSettingsCard } from '@/components/settings/ActionPermissionSettingsCard';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { telegramBenefitKeys } from '@/lib/telegram-bot-caps';
 
@@ -73,33 +87,15 @@ import { telegramBenefitKeys } from '@/lib/telegram-bot-caps';
 const settingsNavList =
   'flex w-full gap-1 overflow-x-auto rounded-xl bg-card p-1.5 shadow-[var(--shadow-card)] lg:w-52 lg:shrink-0 lg:flex-col lg:overflow-visible lg:p-2';
 
+// «Platforma» bitta tab edi — endi uchta. Eski havola boshlang'ich tabga
+// tashlab yubormasin.
+const LEGACY_TAB_ALIASES = { platform: 'platform-bot' } as const;
+
+const settingsNavGroup =
+  'hidden px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/70 first:pt-1 lg:block';
+
 const settingsNavItem =
   'group flex min-h-9 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground dark:text-foreground/60 dark:hover:bg-white/5 dark:hover:text-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm lg:w-full lg:justify-start';
-
-// Ikonka chipli bo'lim sarlavhasi (barcha tablar bir xil ko'rinishda).
-function SectionHeader({
-  icon: Icon,
-  title,
-  description,
-}: {
-  icon: LucideIcon;
-  title: string;
-  description?: string;
-}) {
-  return (
-    <CardHeader>
-      <div className="flex items-start gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-          <Icon className="size-[18px]" />
-        </span>
-        <div className="min-w-0">
-          <CardTitle>{title}</CardTitle>
-          {description && <CardDescription className="mt-1">{description}</CardDescription>}
-        </div>
-      </div>
-    </CardHeader>
-  );
-}
 
 // Label/qiymat qatori (rol, korxona, obuna va h.k.).
 function InfoLine({
@@ -146,10 +142,31 @@ function UploadField({
   );
 }
 
+/** «Jismoniy joy» maydonlari — backend katalogining oynasi. */
+const LOCATION_FIELDS = [
+  'intake_location',
+  'drying_location',
+  'packaging_rack',
+  'warehouse_location',
+] as const;
+
+/** Saqlangan rejimlardan forma qiymatini oladi; yo'q bo'lsa — backend defaulti. */
+function readFieldRules(
+  stored?: Record<string, string>,
+): Record<(typeof LOCATION_FIELDS)[number], FieldMode> {
+  return {
+    intake_location: (stored?.intake_location as FieldMode) ?? 'required',
+    drying_location: (stored?.drying_location as FieldMode) ?? 'required',
+    packaging_rack: (stored?.packaging_rack as FieldMode) ?? 'required',
+    warehouse_location:
+      (stored?.warehouse_location as FieldMode) ?? 'required',
+  };
+}
+
 export function SettingsPage() {
   const { t } = useTranslation();
   const { formatDate } = useFormatDate();
-  const { roles, subscriptionStatus } = useLabels();
+  const { roles } = useLabels();
   const user = useAuthStore((s) => s.user);
   const isCompanyAdmin = user?.role === 'company_admin';
   const isSuperAdmin = user?.role === 'super_admin';
@@ -160,13 +177,32 @@ export function SettingsPage() {
         'telegram',
         'appearance',
         'company',
+        'work-rules',
+        'retention',
         'payroll',
         'notifications',
+        'subscription',
+        'customer-bot',
+        'telephony',
       ] as const)
     : isSuperAdmin
-      ? (['profile', 'password', 'telegram', 'appearance', 'platform'] as const)
+      ? ([
+          'profile',
+          'password',
+          'telegram',
+          'appearance',
+          'platform-bot',
+          'platform-contacts',
+          'platform-rules',
+          'platform-ai',
+        ] as const)
       : (['profile', 'password', 'telegram', 'appearance'] as const);
-  const [tab, setTab] = useUrlTabs('tab', settingsTabs, 'profile');
+  const [tab, setTab] = useUrlTabs(
+    'tab',
+    settingsTabs,
+    'profile',
+    LEGACY_TAB_ALIASES,
+  );
 
   const updateProfile = useUpdateProfile();
   const changePassword = useChangePassword();
@@ -190,25 +226,6 @@ export function SettingsPage() {
   )
     .replace(/^@/, '')
     .trim();
-  const { data: platformSettings } = usePlatformSettings(isSuperAdmin);
-  const { data: telegramHealth } = usePlatformTelegramStatus(
-    isSuperAdmin && tab === 'platform',
-  );
-  const updatePlatform = useUpdatePlatformSettings();
-  const syncCommands = useSyncTelegramCommands();
-  const sendTelegramTest = useSendTelegramTest();
-  const testAssistant = useTestAssistant();
-  const { data: aiLogs } = useAiAssistantLogs(
-    isSuperAdmin && tab === 'platform',
-  );
-  const { data: aiStats } = useAiAssistantLogStats(
-    isSuperAdmin && tab === 'platform',
-  );
-  const [platformToken, setPlatformToken] = useState('');
-  const [platformUsername, setPlatformUsername] = useState('');
-  const [platformSecret, setPlatformSecret] = useState('');
-  const [geminiKey, setGeminiKey] = useState('');
-  const [geminiModel, setGeminiModel] = useState('gemini-1.5-flash');
   const logoInputRef = useRef<HTMLInputElement>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
@@ -239,7 +256,16 @@ export function SettingsPage() {
       waiverMaxAmount: '',
       waiverCommentThreshold: '',
       qualityCallEnabled: true,
+      intakePermissions: emptyActionForm(),
+      warehousePermissions: emptyActionForm(undefined, 'warehouse_place'),
+      fieldRules: {
+        intake_location: 'required',
+        drying_location: 'required',
+        packaging_rack: 'required',
+        warehouse_location: 'required',
+      },
       auditRetentionDays: '365',
+      orderHistoryRetentionDays: '0',
       telegramBotUsername: '',
       telegramBotDescription: '',
       telegramBotToken: '',
@@ -263,7 +289,19 @@ export function SettingsPage() {
         waiverMaxAmount: companyInfo.waiverMaxAmount ?? '',
         waiverCommentThreshold: companyInfo.waiverCommentThreshold ?? '',
         qualityCallEnabled: companyInfo.qualityCallEnabled ?? true,
+        intakePermissions: emptyActionForm(
+          companyInfo.actionPermissions as StoredActionPermissions,
+          'intake_confirm',
+        ),
+        warehousePermissions: emptyActionForm(
+          companyInfo.actionPermissions as StoredActionPermissions,
+          'warehouse_place',
+        ),
+        fieldRules: readFieldRules(companyInfo.fieldRules),
         auditRetentionDays: String(companyInfo.auditRetentionDays ?? 365),
+        orderHistoryRetentionDays: String(
+          companyInfo.orderHistoryRetentionDays ?? 0,
+        ),
         telegramBotUsername: companyInfo.telegramBotUsername ?? '',
         telegramBotDescription: companyInfo.telegramBotDescription ?? '',
         telegramBotToken: '',
@@ -271,16 +309,6 @@ export function SettingsPage() {
       });
     }
   }, [companyInfo, companyForm]);
-
-  useEffect(() => {
-    if (platformSettings) {
-      setPlatformUsername(platformSettings.telegramBotUsername ?? '');
-      setPlatformToken('');
-      setPlatformSecret('');
-      setGeminiKey('');
-      setGeminiModel(platformSettings.geminiModel || 'gemini-1.5-flash');
-    }
-  }, [platformSettings]);
 
   const handleProfileSave = async (data: ProfileFormData) => {
     await updateProfile.mutateAsync(data);
@@ -320,40 +348,15 @@ export function SettingsPage() {
   const isLoading =
     (tab === 'profile' && (updateProfile.isPending || uploadAvatar.isPending || removeAvatar.isPending)) ||
     (tab === 'password' && changePassword.isPending) ||
-    ((tab === 'company' || tab === 'telegram') && updateCompany.isPending) ||
-    (tab === 'platform' && updatePlatform.isPending);
+    ((tab === 'company' ||
+      tab === 'work-rules' ||
+      tab === 'retention' ||
+      tab === 'customer-bot') &&
+      updateCompany.isPending);
 
   const isTelegramLinkBusy =
     createTelegramLink.isPending || unlinkTelegram.isPending;
-  const isCustomerBotSaving = updateCompany.isPending && tab === 'telegram';
-
-  const handlePlatformSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await updatePlatform.mutateAsync({
-      telegramBotUsername: platformUsername,
-      ...(platformToken.trim()
-        ? { telegramBotToken: platformToken.trim() }
-        : {}),
-      ...(platformSecret.trim()
-        ? { telegramWebhookSecret: platformSecret.trim() }
-        : {}),
-    });
-    setPlatformToken('');
-    setPlatformSecret('');
-  };
-
-  const handleAiSave = async () => {
-    await updatePlatform.mutateAsync({
-      geminiModel: geminiModel.trim() || 'gemini-1.5-flash',
-      ...(geminiKey.trim() ? { geminiApiKey: geminiKey.trim() } : {}),
-    });
-    setGeminiKey('');
-  };
-
-  const handleClearGeminiKey = async () => {
-    await updatePlatform.mutateAsync({ geminiApiKey: '' });
-    setGeminiKey('');
-  };
+  const isCustomerBotSaving = updateCompany.isPending && tab === 'customer-bot';
 
   return (
     <div className="mx-auto max-w-full space-y-6">
@@ -369,6 +372,11 @@ export function SettingsPage() {
         className="flex flex-col gap-5 lg:flex-row lg:items-start lg:gap-5"
       >
         <TabsList className={settingsNavList}>
+          {(isCompanyAdmin || isSuperAdmin) && (
+            <span role="presentation" className={settingsNavGroup}>
+              {t('settings.groups.personal')}
+            </span>
+          )}
           <TabsTrigger value="profile" className={settingsNavItem}>
             <User className="size-4 shrink-0" />
             {t('settings.tabs.profile')}
@@ -386,9 +394,26 @@ export function SettingsPage() {
             {t('settings.tabs.appearance')}
           </TabsTrigger>
           {isCompanyAdmin && (
+            <span role="presentation" className={settingsNavGroup}>
+              {t('settings.groups.company')}
+            </span>
+          )}
+          {isCompanyAdmin && (
             <TabsTrigger value="company" className={settingsNavItem}>
               <Building2 className="size-4 shrink-0" />
               {t('settings.tabs.company')}
+            </TabsTrigger>
+          )}
+          {isCompanyAdmin && (
+            <TabsTrigger value="work-rules" className={settingsNavItem}>
+              <ClipboardList className="size-4 shrink-0" />
+              {t('settings.tabs.workRules')}
+            </TabsTrigger>
+          )}
+          {isCompanyAdmin && (
+            <TabsTrigger value="retention" className={settingsNavItem}>
+              <History className="size-4 shrink-0" />
+              {t('settings.tabs.retention')}
             </TabsTrigger>
           )}
           {isCompanyAdmin && (
@@ -403,10 +428,56 @@ export function SettingsPage() {
               {t('notificationSettings.tab')}
             </TabsTrigger>
           )}
-          {isSuperAdmin && (
-            <TabsTrigger value="platform" className={settingsNavItem}>
+          {isCompanyAdmin && (
+            <TabsTrigger value="subscription" className={settingsNavItem}>
+              <CalendarClock className="size-4 shrink-0" />
+              {t('subscription.tab')}
+            </TabsTrigger>
+          )}
+          {isCompanyAdmin && (
+            <span role="presentation" className={settingsNavGroup}>
+              {t('settings.groups.integrations')}
+            </span>
+          )}
+          {isCompanyAdmin && (
+            <TabsTrigger value="customer-bot" className={settingsNavItem}>
               <Bot className="size-4 shrink-0" />
-              {t('settings.tabs.platform')}
+              {t('settings.tabs.customerBot')}
+            </TabsTrigger>
+          )}
+          {isCompanyAdmin && (
+            <TabsTrigger value="telephony" className={settingsNavItem}>
+              <PhoneCall className="size-4 shrink-0" />
+              {t('settings.tabs.telephony')}
+            </TabsTrigger>
+          )}
+          {isSuperAdmin && (
+            <span role="presentation" className={settingsNavGroup}>
+              {t('settings.groups.platform')}
+            </span>
+          )}
+          {isSuperAdmin && (
+            <TabsTrigger value="platform-bot" className={settingsNavItem}>
+              <Bot className="size-4 shrink-0" />
+              {t('settings.tabs.platformBot')}
+            </TabsTrigger>
+          )}
+          {isSuperAdmin && (
+            <TabsTrigger value="platform-rules" className={settingsNavItem}>
+              <CalendarClock className="size-4 shrink-0" />
+              {t('settings.tabs.platformRules')}
+            </TabsTrigger>
+          )}
+          {isSuperAdmin && (
+            <TabsTrigger value="platform-contacts" className={settingsNavItem}>
+              <PhoneCall className="size-4 shrink-0" />
+              {t('settings.tabs.platformContacts')}
+            </TabsTrigger>
+          )}
+          {isSuperAdmin && (
+            <TabsTrigger value="platform-ai" className={settingsNavItem}>
+              <Sparkles className="size-4 shrink-0" />
+              {t('settings.tabs.platformAi')}
             </TabsTrigger>
           )}
         </TabsList>
@@ -512,12 +583,16 @@ export function SettingsPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="telegram" className="mt-0 space-y-5">
+        <TabsContent value="telegram" className="mt-0">
           <Card>
             <SectionHeader
               icon={Link2}
               title={t('settings.telegram.title')}
-              description={t('settings.telegram.description')}
+              description={t(
+                isSuperAdmin
+                  ? 'settings.telegram.descriptionPlatform'
+                  : 'settings.telegram.description',
+              )}
             />
             <CardContent className="space-y-5">
               <div className="space-y-2.5">
@@ -642,8 +717,93 @@ export function SettingsPage() {
               </ol>
             </CardContent>
           </Card>
+        </TabsContent>
 
-          {isCompanyAdmin && (
+        <TabsContent value="password" className="mt-0">
+          <Card>
+            <SectionHeader
+              icon={KeyRound}
+              title={t('settings.password.title')}
+              description={t('settings.password.description')}
+            />
+            <CardContent>
+              <Form {...passwordForm}>
+                <form
+                  onSubmit={passwordForm.handleSubmit(handlePasswordSave)}
+                  className="space-y-4"
+                >
+                  <FormInput<PasswordChangeFormData>
+                    name="currentPassword"
+                    label={t('settings.password.current')}
+                    type="password"
+                  />
+                  <FormInput<PasswordChangeFormData>
+                    name="newPassword"
+                    label={t('settings.password.new')}
+                    type="password"
+                    hint={t('common.validation.passwordMinLength')}
+                  />
+                  <FormInput<PasswordChangeFormData>
+                    name="confirmPassword"
+                    label={t('settings.password.confirm')}
+                    type="password"
+                  />
+                  <Button type="submit" disabled={isLoading}>
+                    {isLoading
+                      ? t('common.actions.updating')
+                      : t('settings.password.submit')}
+                  </Button>
+                </form>
+              </Form>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="appearance" className="mt-0">
+          <Card>
+            <SectionHeader
+              icon={Palette}
+              title={t('settings.preferences.title')}
+              description={t('settings.preferences.description')}
+            />
+            <CardContent>
+              <PreferencesPanel />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {isSuperAdmin && (
+          <TabsContent value="platform-bot" className="mt-0">
+            <PlatformBotTab />
+          </TabsContent>
+        )}
+
+        {isSuperAdmin && (
+          <TabsContent value="platform-rules" className="mt-0">
+            <PlatformSubscriptionRulesTab />
+          </TabsContent>
+        )}
+
+        {isSuperAdmin && (
+          <TabsContent value="platform-contacts" className="mt-0">
+            <PlatformContactsTab />
+          </TabsContent>
+        )}
+
+        {isSuperAdmin && (
+          <TabsContent value="platform-ai" className="mt-0">
+            <PlatformAiTab />
+          </TabsContent>
+        )}
+
+        {isCompanyAdmin && (
+          <TabsContent value="subscription" className="mt-0">
+            <SubscriptionSettingsPanel />
+          </TabsContent>
+        )}
+
+        {isCompanyAdmin && (
+          <TabsContent value="customer-bot" className="mt-0">
             <Card>
               <SectionHeader
                 icon={Bot}
@@ -786,402 +946,6 @@ export function SettingsPage() {
                 </Form>
               </CardContent>
             </Card>
-          )}
-        </TabsContent>
-
-        <TabsContent value="password" className="mt-0">
-          <Card>
-            <SectionHeader
-              icon={KeyRound}
-              title={t('settings.password.title')}
-              description={t('settings.password.description')}
-            />
-            <CardContent>
-              <Form {...passwordForm}>
-                <form
-                  onSubmit={passwordForm.handleSubmit(handlePasswordSave)}
-                  className="space-y-4"
-                >
-                  <FormInput<PasswordChangeFormData>
-                    name="currentPassword"
-                    label={t('settings.password.current')}
-                    type="password"
-                  />
-                  <FormInput<PasswordChangeFormData>
-                    name="newPassword"
-                    label={t('settings.password.new')}
-                    type="password"
-                    hint={t('common.validation.passwordMinLength')}
-                  />
-                  <FormInput<PasswordChangeFormData>
-                    name="confirmPassword"
-                    label={t('settings.password.confirm')}
-                    type="password"
-                  />
-                  <Button type="submit" disabled={isLoading}>
-                    {isLoading
-                      ? t('common.actions.updating')
-                      : t('settings.password.submit')}
-                  </Button>
-                </form>
-              </Form>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="appearance" className="mt-0">
-          <Card>
-            <SectionHeader
-              icon={Palette}
-              title={t('settings.preferences.title')}
-              description={t('settings.preferences.description')}
-            />
-            <CardContent>
-              <PreferencesPanel />
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {isSuperAdmin && (
-          <TabsContent value="platform" className="mt-0">
-            <Card>
-              <SectionHeader
-                icon={Bot}
-                title={t('settings.platform.title')}
-                description={t('settings.platform.description')}
-              />
-              <CardContent>
-                <form onSubmit={handlePlatformSave} className="space-y-4">
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium" htmlFor="tg-username">
-                      {t('settings.platform.botUsername')}
-                    </label>
-                    <Input
-                      id="tg-username"
-                      placeholder="SmartWashBot"
-                      value={platformUsername}
-                      onChange={(e) => setPlatformUsername(e.target.value)}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t('settings.platform.botUsernameHint')}
-                    </p>
-                  </div>
-
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="text-sm font-medium" htmlFor="tg-token">
-                        {t('settings.platform.botToken')}
-                      </label>
-                      {platformSettings?.telegramBotTokenConfigured ? (
-                        <Badge variant="success">
-                          {t('settings.platform.configured')}
-                        </Badge>
-                      ) : (
-                        <Badge variant="muted">
-                          {t('settings.platform.notConfigured')}
-                        </Badge>
-                      )}
-                    </div>
-                    <PasswordInput
-                      id="tg-token"
-                      autoComplete="off"
-                      placeholder={
-                        platformSettings?.telegramBotTokenHint ??
-                        t('settings.platform.tokenPlaceholder')
-                      }
-                      value={platformToken}
-                      onChange={(e) => setPlatformToken(e.target.value)}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t('settings.platform.botTokenHint')}
-                    </p>
-                  </div>
-
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="text-sm font-medium" htmlFor="tg-secret">
-                        {t('settings.platform.webhookSecret')}
-                      </label>
-                      {platformSettings?.telegramWebhookSecretConfigured ? (
-                        <Badge variant="success">
-                          {t('settings.platform.configured')}
-                        </Badge>
-                      ) : (
-                        <Badge variant="muted">
-                          {t('settings.platform.notConfigured')}
-                        </Badge>
-                      )}
-                    </div>
-                    <PasswordInput
-                      id="tg-secret"
-                      autoComplete="off"
-                      placeholder={
-                        platformSettings?.telegramWebhookSecretHint ??
-                        t('settings.platform.secretPlaceholder')
-                      }
-                      value={platformSecret}
-                      onChange={(e) => setPlatformSecret(e.target.value)}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t('settings.platform.webhookSecretHint')}
-                    </p>
-                  </div>
-
-                  {platformSettings?.usingEnvFallback && (
-                    <p className="rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
-                      {t('settings.platform.envFallback')}
-                    </p>
-                  )}
-
-                  <Button type="submit" disabled={updatePlatform.isPending}>
-                    {updatePlatform.isPending
-                      ? t('common.actions.saving')
-                      : t('common.actions.save')}
-                  </Button>
-                </form>
-
-                <Separator className="my-6" />
-
-                <div className="space-y-3">
-                  <h3 className="text-sm font-semibold">
-                    {t('settings.platform.healthTitle')}
-                  </h3>
-                  <div className="space-y-2 rounded-lg bg-muted/40 px-4 py-3 text-sm">
-                    <div className="flex justify-between gap-3">
-                      <span className="text-muted-foreground">
-                        {t('settings.platform.webhookUrl')}
-                      </span>
-                      <span className="max-w-[60%] truncate text-right font-medium">
-                        {telegramHealth?.webhook?.url || '—'}
-                      </span>
-                    </div>
-                    <div className="flex justify-between gap-3">
-                      <span className="text-muted-foreground">
-                        {t('settings.platform.webhookErrors')}
-                      </span>
-                      <span className="text-right font-medium">
-                        {telegramHealth?.webhook?.lastErrorMessage ||
-                          t('settings.platform.noErrors')}
-                      </span>
-                    </div>
-                    <div className="flex justify-between gap-3">
-                      <span className="text-muted-foreground">
-                        {t('settings.platform.botLive')}
-                      </span>
-                      <span className="font-medium">
-                        {telegramHealth?.bot?.username
-                          ? `@${telegramHealth.bot.username}`
-                          : '—'}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={syncCommands.isPending}
-                      onClick={() => syncCommands.mutate()}
-                    >
-                      {t('settings.platform.syncCommands')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={sendTelegramTest.isPending}
-                      onClick={() => sendTelegramTest.mutate()}
-                    >
-                      {t('settings.platform.sendTest')}
-                    </Button>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {t('settings.platform.healthHint')}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="mt-5">
-              <SectionHeader
-                icon={Sparkles}
-                title={t('settings.platform.aiTitle')}
-                description={t('settings.platform.aiDescription')}
-              />
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="text-sm font-medium" htmlFor="gemini-key">
-                      {t('settings.platform.geminiKey')}
-                    </label>
-                    {platformSettings?.geminiApiKeyConfigured ? (
-                      <Badge variant="success">
-                        {t('settings.platform.configured')}
-                      </Badge>
-                    ) : (
-                      <Badge variant="muted">
-                        {t('settings.platform.notConfigured')}
-                      </Badge>
-                    )}
-                  </div>
-                  <PasswordInput
-                    id="gemini-key"
-                    autoComplete="off"
-                    placeholder={
-                      platformSettings?.geminiApiKeyHint ??
-                      t('settings.platform.geminiKeyPlaceholder')
-                    }
-                    value={geminiKey}
-                    onChange={(e) => setGeminiKey(e.target.value)}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {t('settings.platform.geminiKeyHint')}
-                  </p>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-sm font-medium" htmlFor="gemini-model">
-                    {t('settings.platform.geminiModel')}
-                  </label>
-                  <Input
-                    id="gemini-model"
-                    placeholder="gemini-1.5-flash"
-                    value={geminiModel}
-                    onChange={(e) => setGeminiModel(e.target.value)}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {t('settings.platform.geminiModelHint')}
-                  </p>
-                </div>
-
-                {platformSettings?.usingGeminiEnvFallback && (
-                  <p className="rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
-                    {t('settings.platform.geminiEnvFallback')}
-                  </p>
-                )}
-
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    disabled={updatePlatform.isPending}
-                    onClick={() => void handleAiSave()}
-                  >
-                    {updatePlatform.isPending
-                      ? t('common.actions.saving')
-                      : t('settings.platform.saveAi')}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={
-                      testAssistant.isPending ||
-                      !platformSettings?.geminiApiKeyConfigured
-                    }
-                    onClick={() => testAssistant.mutate()}
-                  >
-                    {testAssistant.isPending
-                      ? t('settings.platform.aiTesting')
-                      : t('settings.platform.aiTest')}
-                  </Button>
-                  {platformSettings?.geminiApiKeyConfigured &&
-                    !platformSettings.usingGeminiEnvFallback && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        disabled={updatePlatform.isPending}
-                        onClick={() => void handleClearGeminiKey()}
-                      >
-                        {t('settings.platform.clearGeminiKey')}
-                      </Button>
-                    )}
-                </div>
-
-                {testAssistant.isSuccess && testAssistant.data?.answer && (
-                  <p className="rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-                    {testAssistant.data.answer}
-                  </p>
-                )}
-
-                <Separator className="my-2" />
-
-                <div className="space-y-3">
-                  <h3 className="text-sm font-semibold">
-                    {t('settings.platform.logsTitle')}
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    {t('settings.platform.logsHint')}
-                  </p>
-                  {aiStats && (
-                    <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                      <span>
-                        {t('settings.platform.logsTotal', {
-                          count: aiStats.total,
-                        })}
-                      </span>
-                      <span>
-                        {t('settings.platform.logsFailed', {
-                          count: aiStats.failed,
-                        })}
-                      </span>
-                      <span>
-                        {t('settings.platform.logsSuccessRate', {
-                          rate: aiStats.successRate,
-                        })}
-                      </span>
-                    </div>
-                  )}
-                  {aiStats && aiStats.topMessages.length > 0 && (
-                    <div className="space-y-1">
-                      <p className="text-xs font-medium">
-                        {t('settings.platform.logsTop')}
-                      </p>
-                      <ul className="space-y-1 text-xs text-muted-foreground">
-                        {aiStats.topMessages.slice(0, 5).map((row) => (
-                          <li key={row.message} className="truncate">
-                            ({row.count}) {row.message}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  <div className="max-h-48 space-y-1.5 overflow-y-auto rounded-lg border border-border/60 p-2">
-                    {!aiLogs?.length ? (
-                      <p className="px-1 py-2 text-xs text-muted-foreground">
-                        {t('settings.platform.logsEmpty')}
-                      </p>
-                    ) : (
-                      aiLogs.map((log) => (
-                        <div
-                          key={log.id}
-                          className="rounded-md bg-muted/40 px-2 py-1.5 text-xs"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium text-foreground">
-                              {log.userRole || '—'} · {log.pagePath || '—'}
-                            </span>
-                            <span
-                              className={
-                                log.success
-                                  ? 'text-emerald-600'
-                                  : 'text-destructive'
-                              }
-                            >
-                              {log.success ? 'OK' : 'ERR'}
-                              {log.latencyMs != null
-                                ? ` · ${log.latencyMs}ms`
-                                : ''}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 line-clamp-2 text-muted-foreground">
-                            {log.message}
-                          </p>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
           </TabsContent>
         )}
 
@@ -1200,27 +964,12 @@ export function SettingsPage() {
                   />
                   <CardContent className="space-y-6">
                     {companyInfo && (
-                      <div className="space-y-1.5">
-                        <div className="divide-y divide-border/50 overflow-hidden rounded-xl bg-muted/40">
-                          <InfoLine
-                            icon={CreditCard}
-                            label={t('common.fields.subscriptionStatus')}
-                            value={
-                              <StatusBadge
-                                status={companyInfo.subscriptionStatus}
-                                labels={subscriptionStatus}
-                              />
-                            }
-                          />
-                          <InfoLine
-                            icon={CalendarDays}
-                            label={t('settings.company.registeredAt')}
-                            value={formatDate(companyInfo.createdAt)}
-                          />
-                        </div>
-                        <p className="px-1 text-xs text-muted-foreground">
-                          {t('settings.company.subscriptionReadOnly')}
-                        </p>
+                      <div className="divide-y divide-border/50 overflow-hidden rounded-xl bg-muted/40">
+                        <InfoLine
+                          icon={CalendarDays}
+                          label={t('settings.company.registeredAt')}
+                          value={formatDate(companyInfo.createdAt)}
+                        />
                       </div>
                     )}
 
@@ -1300,114 +1049,212 @@ export function SettingsPage() {
                   </CardContent>
                 </Card>
 
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading
+                    ? t('common.actions.saving')
+                    : t('settings.company.submit')}
+                </Button>
+              </form>
+            </Form>
+          </TabsContent>
+        )}
+
+        {isCompanyAdmin && (
+          <TabsContent value="work-rules" className="mt-0">
+            <Form {...companyForm}>
+              <form
+                onSubmit={companyForm.handleSubmit(handleCompanySave)}
+                className="space-y-5"
+              >
                 <Card>
                   <SectionHeader
-                    icon={Coins}
-                    title={t('settings.company.operationsTitle')}
-                    description={t('settings.company.operationsDescription')}
+                    icon={ShieldCheck}
+                    title={t('settings.company.intakeRoles.title')}
+                    description={t('settings.company.intakeRoles.description')}
                   />
-                  <CardContent className="space-y-6">
-                    <div className="space-y-4 rounded-xl border border-border/60 bg-muted/20 p-4">
-                      <div className="space-y-1">
-                        <p className="text-sm font-medium">
-                          {t('settings.company.waiver.title')}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {t('settings.company.waiver.description')}
-                        </p>
-                      </div>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <FormInput<CompanySettingsFormData>
-                          name="waiverMaxAmount"
-                          label={t('settings.company.waiver.maxLabel')}
-                          hint={t('settings.company.waiver.maxHint')}
-                          money
+                  <CardContent>
+                    <Controller
+                      control={companyForm.control}
+                      name="intakePermissions"
+                      render={({ field }) => (
+                        <ActionPermissionSettingsCard
+                          value={field.value}
+                          onChange={field.onChange}
                         />
-                        <FormInput<CompanySettingsFormData>
-                          name="waiverCommentThreshold"
-                          label={t('settings.company.waiver.thresholdLabel')}
-                          hint={t('settings.company.waiver.thresholdHint')}
-                          money
-                        />
-                      </div>
-                    </div>
+                      )}
+                    />
+                  </CardContent>
+                </Card>
 
-                    <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
+                <Card>
+                  <SectionHeader
+                    icon={Archive}
+                    title={t('settings.company.warehouseRoles.title')}
+                    description={t('settings.company.warehouseRoles.description')}
+                  />
+                  <CardContent>
+                    <Controller
+                      control={companyForm.control}
+                      name="warehousePermissions"
+                      render={({ field }) => (
+                        <ActionPermissionSettingsCard
+                          value={field.value}
+                          onChange={field.onChange}
+                        />
+                      )}
+                    />
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <SectionHeader
+                    icon={MapPin}
+                    title={t('settings.company.fieldRules.title')}
+                    description={t('settings.company.fieldRules.description')}
+                  />
+                  <CardContent>
+                    <Controller
+                      control={companyForm.control}
+                      name="fieldRules"
+                      render={({ field }) => (
+                        <div className="space-y-3">
+                          {LOCATION_FIELDS.map((code) => (
+                            <div
+                              key={code}
+                              className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                            >
+                              <div className="min-w-0 space-y-1">
+                                <p className="text-sm font-medium leading-snug">
+                                  {t(
+                                    `settings.company.fieldRules.fields.${code}.label`,
+                                  )}
+                                </p>
+                                <p className="text-xs leading-relaxed text-muted-foreground">
+                                  {t(
+                                    `settings.company.fieldRules.fields.${code}.hint`,
+                                  )}
+                                </p>
+                              </div>
+                              <Select
+                                value={field.value[code]}
+                                onValueChange={(mode) =>
+                                  field.onChange({
+                                    ...field.value,
+                                    [code]: mode as FieldMode,
+                                  })
+                                }
+                              >
+                                <SelectTrigger className="w-full sm:w-44">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {(
+                                    ['off', 'optional', 'required'] as const
+                                  ).map((mode) => (
+                                    <SelectItem key={mode} value={mode}>
+                                      {t(
+                                        `settings.company.fieldRules.modes.${mode}`,
+                                      )}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    />
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <SectionHeader
+                    icon={PhoneCall}
+                    title={t('settings.company.qualityCall.title')}
+                    description={t('settings.company.qualityCall.description')}
+                    action={
                       <Controller
                         control={companyForm.control}
                         name="qualityCallEnabled"
                         render={({ field }) => (
-                          <div className="flex items-start justify-between gap-4">
-                            <div className="space-y-1">
-                              <p className="text-sm font-medium">
-                                {t('settings.company.qualityCall.title')}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                {t('settings.company.qualityCall.description')}
-                              </p>
-                            </div>
-                            <Switch
-                              checked={field.value}
-                              onCheckedChange={field.onChange}
-                            />
-                          </div>
+                          <Switch
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                          />
                         )}
                       />
-                    </div>
+                    }
+                  />
+                </Card>
 
-                    <div className="space-y-4 rounded-xl border border-border/60 bg-muted/20 p-4">
-                      <div className="space-y-1">
-                        <p className="text-sm font-medium">
-                          {t('settings.company.auditRetention.title')}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {t('settings.company.auditRetention.description')}
-                        </p>
-                      </div>
+                <Card>
+                  <SectionHeader
+                    icon={Coins}
+                    title={t('settings.company.waiver.title')}
+                    description={t('settings.company.waiver.description')}
+                  />
+                  <CardContent>
+                    <div className="grid gap-4 sm:grid-cols-2">
                       <FormInput<CompanySettingsFormData>
-                        name="auditRetentionDays"
-                        label={t('settings.company.auditRetention.label')}
-                        hint={t('settings.company.auditRetention.hint')}
-                        type="number"
+                        name="waiverMaxAmount"
+                        label={t('settings.company.waiver.maxLabel')}
+                        hint={t('settings.company.waiver.maxHint')}
+                        money
+                      />
+                      <FormInput<CompanySettingsFormData>
+                        name="waiverCommentThreshold"
+                        label={t('settings.company.waiver.thresholdLabel')}
+                        hint={t('settings.company.waiver.thresholdHint')}
+                        money
                       />
                     </div>
-
-                    <Button type="submit" disabled={isLoading}>
-                      {isLoading
-                        ? t('common.actions.saving')
-                        : t('settings.company.submit')}
-                    </Button>
                   </CardContent>
                 </Card>
 
-                <button
-                  type="button"
-                  onClick={() => setTab('telegram')}
-                  className="flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-border/80 bg-muted/20 px-4 py-3.5 text-left transition-colors hover:border-primary/40 hover:bg-primary/5"
-                >
-                  <div className="flex items-start gap-3">
-                    <Bot className="mt-0.5 size-4 shrink-0 text-primary" />
-                    <div className="space-y-0.5">
-                      <p className="text-sm font-medium text-foreground">
-                        {t('settings.company.customerBot.title')}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {t('settings.company.customerBot.moveHint')}
-                      </p>
-                    </div>
-                  </div>
-                  <Badge
-                    variant={
-                      companyInfo?.telegramCustomerBotEnabled
-                        ? 'success'
-                        : 'muted'
-                    }
-                  >
-                    {companyInfo?.telegramCustomerBotEnabled
-                      ? t('settings.company.customerBot.statusOn')
-                      : t('settings.company.customerBot.statusOff')}
-                  </Badge>
-                </button>
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading
+                    ? t('common.actions.saving')
+                    : t('settings.company.workRulesSubmit')}
+                </Button>
+              </form>
+            </Form>
+          </TabsContent>
+        )}
+
+        {isCompanyAdmin && (
+          <TabsContent value="retention" className="mt-0">
+            <Form {...companyForm}>
+              <form
+                onSubmit={companyForm.handleSubmit(handleCompanySave)}
+                className="space-y-5"
+              >
+                <Card>
+                  <SectionHeader
+                    icon={History}
+                    title={t('settings.company.auditRetention.title')}
+                    description={t('settings.company.auditRetention.description')}
+                  />
+                  <CardContent className="space-y-4">
+                    <FormInput<CompanySettingsFormData>
+                      name="auditRetentionDays"
+                      label={t('settings.company.auditRetention.label')}
+                      hint={t('settings.company.auditRetention.hint')}
+                      type="number"
+                    />
+                    <FormInput<CompanySettingsFormData>
+                      name="orderHistoryRetentionDays"
+                      label={t('settings.company.orderHistoryRetention.label')}
+                      hint={t('settings.company.orderHistoryRetention.hint')}
+                      type="number"
+                    />
+                  </CardContent>
+                </Card>
+
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading
+                    ? t('common.actions.saving')
+                    : t('common.actions.save')}
+                </Button>
               </form>
             </Form>
           </TabsContent>
@@ -1431,6 +1278,12 @@ export function SettingsPage() {
                 <NotificationSettingsTab active={tab === 'notifications'} />
               </CardContent>
             </Card>
+          </TabsContent>
+        )}
+
+        {isCompanyAdmin && (
+          <TabsContent value="telephony" className="mt-0">
+            <TelephonySettingsTab />
           </TabsContent>
         )}
         </div>

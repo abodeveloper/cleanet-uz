@@ -5,18 +5,22 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#ffffff",
+      "dark": {
+        "backgroundColor": "#002a30"
+      }
     },
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSCameraUsageDescription": "Nuqsonli gilam uchun dalil rasmini olish uchun kamera kerak",
-        "NSPhotoLibraryUsageDescription": "Dalil rasmini tanlash uchun galereyaga kirish kerak"
+        "NSCameraUsageDescription": "Qisqa ID ni skanerlash va nuqsonli buyum uchun dalil rasmini olish uchun kamera kerak",
+        "NSPhotoLibraryUsageDescription": "Dalil rasmini tanlash uchun galereyaga kirish kerak",
+        "NSLocationWhenInUseUsageDescription": "Mijoz manzilini joriy joylashuv orqali belgilash uchun"
       }
     },
     "android": {
@@ -25,20 +29,46 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "androidStatusBar": {
+      "barStyle": "dark-content",
+      "backgroundColor": "#00000000",
+      "translucent": true
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "scheme": "smartwash",
+    "experiments": {
+      "typedRoutes": true
+    },
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "expo-font",
+      "expo-splash-screen",
       [
         "expo-image-picker",
         {
           "photosPermission": "Dalil rasmini tanlash uchun galereyaga kirish kerak",
           "cameraPermission": "Nuqsonli gilam uchun dalil rasmini olish uchun kamera kerak"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#14d34b"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Mijoz manzilini joriy joylashuv orqali belgilash uchun"
         }
       ]
     ]

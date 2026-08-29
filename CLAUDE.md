@@ -79,6 +79,206 @@ menyudagi har bir sahifa lug'atda bo'lsin.
 Ikkala guard ham `npm run build` (prebuild) va `npm test` da ishlaydi —
 sinxronlik buzilgan kod build'dan o'tmaydi.
 
+## Korxona sozlaydigan amal huquqlari (MUHIM)
+
+Ba'zi amallarda rollar ro'yxati **korxona sozlamasidan** olinadi — turli
+korxonada ish turlicha taqsimlanadi (sexga qabulni birida qadoqlovchi, birida
+yuvuvchi qiladi).
+
+**Yagona manba:** `backend/src/common/permissions/action-permissions.ts`
+(`COMPANY_ACTION_CATALOG`). Har amalda `defaultRoles` (sozlanmagan korxona) va
+`assignableRoles` (sozlamada tanlash mumkin bo'lgan rollar). **Korxona rahbari
+har doim ruxsatli** — u ro'yxatda saqlanmaydi, `resolveActionRoles` qo'shadi.
+Saqlash: `companies.action_permissions` (JSONB). Bo'sh massiv = «faqat rahbar»,
+kalitning yo'qligi = «default rollar».
+
+**Yangi amal qo'shsang, TO'RTALASINI ham ulash shart** (aks holda ruxsat yarim
+ishlaydi):
+1. Endpoint — `@Roles(...)` o'rniga `@RequiresAction(...)` + controllerda
+   `ActionPermissionGuard`. Menyuni yashirish himoya EMAS.
+2. Frontend menyu/marshrut — `lib/role-access.ts` (`canDoAction`, perms
+   parametri `/companies/branding` dan keladi).
+3. Bildirishnoma qabul qiluvchilari — `notification-recipients.service.ts`
+   (`companyPermissions.rolesFor`), aks holda ruxsat berilgan xodimga xabar
+   bormaydi.
+4. AI bilim bazasi — `knowledge/index.ts` da «kim qila oladi» matni.
+
+Sozlamalar UI: «Sozlamalar → Ish qoidalari». O'zgarish domain audit'ga tushadi.
+
+## Sozlanadigan «jismoniy joy» maydonlari (MUHIM)
+
+Buyum uch nuqtada qo'lma-qo'l o'tadi va har birida «qayerga qo'yildi» so'raladi.
+Bu hamma korxonaga kerak emas, shuning uchun har maydonning rejimi sozlanadi:
+**o'chirilgan / ixtiyoriy / majburiy**.
+
+**Yagona manba:** `backend/src/common/settings/field-rules.ts`
+(`COMPANY_FIELD_DEFAULTS`). Saqlash: `companies.field_rules` (JSONB).
+Defaultlar bugungi xatti-harakat: `intake_location` — off (yangi),
+`packaging_rack` va `warehouse_location` — required.
+
+- Sexdagi joy — `orders.intake_location`, qabulda, **buyurtma** darajasida.
+- Javon raqami — `order_items.rack_number`, qadoqlash yakunida, **buyum** darajasida.
+- Ombor joyi — `orders.warehouse_location`, omborga joylashtirishda.
+
+**Qoida:** majburiylikni servisda `companyFieldRules.normalize(...)` hal qiladi,
+DTO'da emas — `@IsNotEmpty` qo'ysang sozlama ishlamay qoladi. Frontend faqat
+ko'rsatadi/yashiradi (`lib/field-rules.ts`), qaror har doim serverda.
+
+## Buyurtma tarixi (jurnal) — yozish qoidalari (MUHIM)
+
+`order_activity_logs` — nizoda dalil bo'ladigan yozuv. Har bir yozuv uch savolga
+javob bersin: **KIM, NIMANI, NIMADAN NIMAGA.**
+
+- **Status o'zgarishi qo'lda yozilmaydi.** Buyum darajasida `moveOrderItems`,
+  buyurtma darajasida `syncOrderStatus` avtomatik yozadi (`ORDER_STATUS_CHANGED`,
+  `fromStatus`/`toStatus` bilan). `syncOrderStatus(orderId, user)` — aktyorni
+  uzatishni unutma, aks holda «kim» noma'lum qoladi.
+- **O'zgarishlar yagona shaklda:** `metadata.changes = { maydon: { from, to } }`,
+  `common/utils/field-diff.util.ts` dagi `diffFields` orqali. Faqat yangi
+  qiymatni yozma — tarixdan foyda qolmaydi. Frontend uni bitta umumiy renderer
+  bilan chizadi (`utils/order-changes.ts`), maydon nomlari
+  `orderDetail.changeFields.*` dan.
+- **Hodisa turi aniq bo'lsin.** Mijoz qabul qilmagani `RETURNED_FROM_DELIVERY`,
+  qayta yuvishga qaytgani `RETURNED_FOR_REWASH` — ularni `INTAKE_PENDING` deb
+  yozma (shu xato tufayli bildirishnoma shoxlari o'lik qolgan edi).
+- **Tranzaksiya:** biznes o'zgarishi tranzaksiyada bo'lsa `log(input, manager)`
+  bilan yoz — aks holda rollback'da soxta yozuv qoladi.
+- **Saqlash:** buyurtma tarixi `order_history_retention_days` bilan boshqariladi,
+  standart **0 = cheksiz**. Nazorat jurnallarining `audit_retention_days` idan
+  ataylab alohida.
+
+- **IP/qurilma qo'lda uzatilmaydi.** `TenantInterceptor` uni so'rov boshida
+  `TenantContext` ga qo'yadi, `log()` o'zi o'qiydi. Ular **faqat** admin
+  «Nazorat jurnali → Buyurtmalar» sahifasida ko'rinadi — `findByOrderId`
+  ularni javobdan olib tashlaydi, chunki buyurtma tafsiloti hamma rolga ochiq.
+
+**Guard:** `notification-activity-coverage.spec.ts` — bildirishnoma routeri
+kutayotgan hodisa haqiqatan yozilishini tekshiradi (o'lik shox bo'lmasin).
+
+## Bildirishnoma mavzulari — to'liqlik qoidasi (MUHIM)
+
+Har bir yuboriladigan bildirishnoma «Sozlamalar → Bildirishnomalar» sahifasidagi
+biror **mavzuga** tegishli bo'lishi SHART (`notification-topics.ts`).
+
+Mavzuga bog'lanmagan tur ikki joyda o'lik qoladi: korxona uni o'chira olmaydi va
+`maybeSendStaffTelegram` uni Telegramga **umuman yubormaydi**
+(`topicForType` null qaytarsa darhol chiqib ketadi).
+
+**Yangi bildirishnoma qo'shsang, uchalasini ham qil:**
+1. `TOPIC_BY_TYPE` ga `type → mavzu` qo'sh (mos mavzu bo'lmasa yangisini yarat).
+2. Mavzuning `examples` ro'yxatiga tavsif qo'sh. **`id` majburiy** — tarjima shu
+   kalitga bog'lanadi (`notificationSettings.examples.<id>`).
+3. **To'rtala tilda** yoz (`i18n/locales/*`): yangi mavzu uchun
+   `notificationSettings.topics.<key>`, har bir misol uchun
+   `notificationSettings.examples.<id>.{text,who,when}`.
+   Ikonka: `NotificationBell.tsx` `TYPE_ICON`, emoji: `notification-emoji.ts`.
+
+**`t()` da `defaultValue` YO'Q.** Loyihaning i18n'i o'z implementatsiyasi
+(`i18n/useTranslation.ts`) — tarjima topilmasa **kalitning o'zini** qaytaradi.
+`t(key, { defaultValue })` yozish zaxira bermaydi, ekranda xom kalit chiqadi
+(«notificationSettings.topics.quality» shu sababli ko'rinib qolgan edi).
+Zaxira kerak bo'lsa qiymatni kalit bilan solishtir.
+
+**Guard:** `notification-topics-coverage.spec.ts` — (a) routerdagi har bir
+`type: event.activityType` shoxi, aniq yozilgan `type: '...'` va mijozga
+yuboriladigan `customer_*` mavzular xaritada borligini, (b) har bir misolda `id`
+borligini, (c) **to'rtala lokal faylda** mavzu nomi va misol tarjimasi borligini
+tekshiradi.
+
+**Kanal holati:** Telegram real ishlaydi (platforma/korxona boti). SMS —
+`sms.channel.ts` hozircha faqat log qiladi, provayder ulanmagan.
+
+## Platforma (super admin) tomoni — MUHIM
+
+**Platformaning o'z korxonasi mijoz EMAS.** Super admin ham bir korxonaga
+biriktirilgan (`users.company_id` majburiy), lekin u SaaS mijozi emas:
+ro'yxat, statistika, MRR va trendlarga kirmaydi, arxivlash/o'chirish esa
+umuman taqiqlangan (u bilan birga super admin hisobi ham o'chib ketardi).
+Belgisi ustunda saqlanmaydi — **super admin qaysi korxonada bo'lsa, o'sha
+korxona platformaniki**: `common/services/platform-tenant.service.ts`
+(`applyCustomerScope` / `isPlatform`). Yangi «mijozlar bo'yicha» so'rov
+yozsang, shu scope'ni qo'sh.
+
+**`super_admin` rolini korxona ichidan berib bo'lmaydi.** Rol ro'yxati
+`COMPANY_ASSIGNABLE_ROLES` (enum'dan hosil bo'ladi) bilan qulflangan — aks
+holda korxona rahbari o'ziga platforma huquqini ochib olardi. Guard:
+`modules/users/user-role-guard.spec.ts`.
+
+**Platforma paneli raqamlari bitta sof funksiyadan.** `platform-portfolio.ts`
+(`buildPortfolio`) — kartalar, doiraviy diagramma va ish navbati SHU yerdan
+chiqadi va hammasi **hisoblangan holat** (`resolveSubscription`) bo'yicha
+sanaladi, xom `subscription_status` bo'yicha emas. Yangi ko'rsatkich qo'shsang
+shu funksiyaga qo'sh, alohida `COUNT(*)` yozma — ilgari shu sababdan bitta
+ekranda «4 faol» va «3 faol» yonma-yon turardi.
+
+**Rahbarsiz korxona — o'lik korxona.** Unga hech kim kira olmaydi va ichidan
+tuzatib bo'lmaydi, shuning uchun rahbar tayinlash/parol tiklash faqat
+platformada: `POST /companies/:id/admins`,
+`POST /companies/:id/admins/reset-password`. Panelda alohida karta va
+`/companies?admin=none` filtri bor.
+
+**Jurnalning yashash muddati ikki xil.** `domain_audit_logs` ilgari faqat
+`companies.audit_retention_days` bo'yicha tozalanardi — ya'ni MIJOZ o'z
+muddatini pasaytirib, platformaning to'lov/obuna dalilini o'chirib yubora
+olardi. Endi «platforma dalili» (`entity_type = 'subscription'` YOKI
+`actor_role = 'super_admin'`) alohida `platform_settings.
+platform_audit_retention_days` bilan boshqariladi, **standart 0 = cheksiz**.
+Korxonaning o'z sozlama tarixi esa o'z muddati bo'yicha qoladi. Guard:
+`common/services/audit-retention.spec.ts`.
+
+**Platforma izlari `/platform/audit` da ko'rinadi.** Korxona ichidagi «Nazorat
+jurnali» tenant bilan chegaralangan, shuning uchun korxona ochish/arxivlash/
+o'chirish va obuna amallari alohida sahifada. Jurnaldagi `note` — ichki kod,
+UI'da `platformAudit.notes.*` orqali o'zbekchaga o'giriladi (yangi kod
+qo'shsang tarjimasini ham qo'sh).
+
+## Mobil ilova ↔ web ulashilgan qatlami (MUHIM)
+
+`mobile/` — Expo (SDK 54) + expo-router + NativeWind. Unda **web bilan
+ulashilgan domen qatlami** ishlatiladi: `frontend/src/modules/*` (axios
+chaqiruvlari, zod sxemalari, tiplar, react-query hooklari) va
+`frontend/src/i18n/locales` (tarjimalar). Nusxa YO'Q — Metro aliaslari
+orqali o'sha fayllarning o'zi bog'lanadi (`mobile/metro.config.js`).
+
+**Amaliy oqibati:** backend shartnomasi yoki menyu o'zgarsa, web va mobil
+BIR VAQTDA yangilanadi. Modulga o'zgartirish kiritayotganda ikkala
+platformani ham nazarda tuting.
+
+- `mobile/src/lib/role-access.ts` — `frontend/src/lib/role-access.ts` ning
+  re-eksporti. Sidebarga qo'shilgan yangi band mobil «Yana» ro'yxatida
+  o'z-o'zidan chiqadi; mobil marshrutlari ham web yo'llari bilan bir xil
+  yozilgan (`/my-pay`, `/debtors`, `/cash-handover` ...).
+- Platformaga bog'liq qismlar mobil `src/` da: axios mijozi (SecureStore
+  token'i), toast, i18n do'koni, dizayn tizimi.
+- **Ikki fayl mobilda import qilinmaydi** (web'ga bog'langan):
+  `modules/auth/hooks/useAuthMutations.ts` va
+  `modules/notifications/hooks/useRealtimeStream.ts`. Ularni chiqaradigan
+  barellar o'rniga chuqur import ishlatiladi.
+- Yangi tarjima kaliti **to'rtala tilga** qo'shiladi; mobil-only matnlar
+  `mobile.*` bo'limida. Guard: `mobile/npm run check:i18n`.
+
+**Push bildirishnoma — to'rtinchi kanal.** `NotificationChannel.PUSH` mobil
+ilovaga boradi (`notifications/channels/push.channel.ts`, `user_push_tokens`).
+U ham mavzu sozlamasiga bo'ysunadi, ya'ni yangi bildirishnoma qo'shganda
+«Bildirishnoma mavzulari» qoidasi push'ga ham taalluqli. Mijozga push yo'q —
+u ilovadan foydalanmaydi.
+
+Batafsil: `mobile/AGENTS.md`.
+
+**Ulashilgan qatlam UI'ga bog'lanmasin.** `modules/*` dagi fayl web
+komponentini import qilsa (masalan `@/components/ui/badge`), mobil uni
+o'qiy olmaydi. Shu sababli sof ma'lumot/mantiq alohida faylga ajratiladi
+va web ustiga o'z uslubini qo'yadi — namunalar:
+`modules/reports/waiver-type-ids.ts` va
+`modules/notifications/notification-icons.ts`.
+
+## Buyruqlar (mobile/)
+- `npm start` — Metro
+- `npm run check` — i18n guard + TypeScript
+- `npm run bundle:check` — iOS/Android bundle'ini haqiqatan yig'ib ko'rish
+- `./scripts/web-preview.sh` — ilovani web'ga eksport qilib, brauzerda
+  ko'rish/suratga olish (faqat vizual tekshirish uchun)
+
 ## Buyruqlar (backend/)
 - `npm run start:dev` — ishga tushirish
 - `npm test` — testlar (`.int.spec` chetlanadi)

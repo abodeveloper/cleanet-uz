@@ -17,7 +17,7 @@ import { useLabels } from '@/i18n/useLabels';
 import {
   compensationPlanWorkItems,
   type PlanWorkKind,
-} from '@/pages/me/compensationPlanLines';
+} from '@/modules/payroll';
 
 const WORK_ICONS: Record<PlanWorkKind, LucideIcon> = {
   percent: Percent,

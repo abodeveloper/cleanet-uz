@@ -23,6 +23,9 @@ export interface UseListFiltersOptions {
   keyPrefix?: string;
 }
 
+/** Sortlash so'ralmaganda — hook baribir chaqiriladi, natijasi tashlanadi. */
+const NO_SORT: ListSortOptions = { defaultSortBy: '' };
+
 export function useListFilters<T extends Record<string, string>>(
   defaultFilters: T,
   debounceMs = 300,
@@ -34,7 +37,10 @@ export function useListFilters<T extends Record<string, string>>(
   const searchParam = keyPrefix + (options?.searchParam ?? SEARCH_PARAM);
   const urlKey = useCallback((key: string) => keyPrefix + key, [keyPrefix]);
   const [searchParams, setSearchParams] = useSearchParams();
-  const sort = sortOptions ? useListSort(sortOptions) : null;
+  // Hook har doim chaqiriladi (shartli chaqiruv — hook qoidalarini buzadi),
+  // natija esa sortlash so'ralgan bo'lsagina ishlatiladi.
+  const sortState = useListSort(sortOptions ?? NO_SORT);
+  const sort = sortOptions ? sortState : null;
   const skipUrlToLocalSync = useRef(false);
 
   const filterKeySignature = Object.keys(defaultFilters).sort().join(',');
@@ -98,7 +104,7 @@ export function useListFilters<T extends Record<string, string>>(
       },
       { replace: true },
     );
-  }, [debouncedSearch, search, setSearchParams, persistSearchInUrl]);
+  }, [debouncedSearch, search, setSearchParams, persistSearchInUrl, searchParam]);
 
   const setFilter = useCallback(
     <K extends keyof T>(key: K, value: T[K]) => {
@@ -152,7 +158,14 @@ export function useListFilters<T extends Record<string, string>>(
       },
       { replace: true },
     );
-  }, [filterKeys, setSearchParams, sortOptions, persistSearchInUrl, urlKey]);
+  }, [
+    filterKeys,
+    setSearchParams,
+    sortOptions,
+    persistSearchInUrl,
+    urlKey,
+    searchParam,
+  ]);
 
   const hasActiveFilters = useMemo(() => {
     if (search.trim()) return true;

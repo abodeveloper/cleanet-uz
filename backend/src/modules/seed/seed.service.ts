@@ -36,27 +36,29 @@ export class SeedService implements OnModuleInit {
   }
 
   async seed() {
-    let platformCompany = await this.companyRepo.findOne({
-      where: { name: 'SmartWash Platform' },
+    // Korxona NOMI bo'yicha qidirmaymiz: nom o'zgartirilishi mumkin va
+    // shunda seed keyingi ishga tushishda «yo'q ekan» deb yangisini
+    // yaratardi — bazada rahbari yo'q ikkinchi korxona paydo bo'lardi.
+    // Barqaror kalit — foydalanuvchi telefoni (u unikal).
+    const superAdminPhone = '+998900000001';
+    const superAdmin = await this.userRepo.findOne({
+      where: { phone: superAdminPhone },
     });
 
-    if (!platformCompany) {
-      platformCompany = await this.companyRepo.save(
+    const platformCompany =
+      (superAdmin?.companyId
+        ? await this.companyRepo.findOne({ where: { id: superAdmin.companyId } })
+        : null) ??
+      (await this.companyRepo.save(
         this.companyRepo.create({
           name: 'SmartWash Platform',
           phone: '+998000000000',
           subscriptionStatus: SubscriptionStatus.ACTIVE,
         }),
-      );
-    }
-
-    const superAdminPhone = '+998900000001';
-    let superAdmin = await this.userRepo.findOne({
-      where: { phone: superAdminPhone },
-    });
+      ));
 
     if (!superAdmin) {
-      superAdmin = await this.userRepo.save(
+      await this.userRepo.save(
         this.userRepo.create({
           companyId: platformCompany.id,
           fullName: 'Super Admin',
@@ -67,27 +69,25 @@ export class SeedService implements OnModuleInit {
       );
     }
 
-    let demoCompany = await this.companyRepo.findOne({
-      where: { name: 'Demo Gilam Yuvish' },
+    const adminPhone = '+998901234567';
+    const companyAdmin = await this.userRepo.findOne({
+      where: { phone: adminPhone },
     });
 
-    if (!demoCompany) {
-      demoCompany = await this.companyRepo.save(
+    const demoCompany =
+      (companyAdmin?.companyId
+        ? await this.companyRepo.findOne({ where: { id: companyAdmin.companyId } })
+        : null) ??
+      (await this.companyRepo.save(
         this.companyRepo.create({
           name: 'Demo Gilam Yuvish',
           phone: '+998901112233',
           subscriptionStatus: SubscriptionStatus.ACTIVE,
         }),
-      );
-    }
-
-    const adminPhone = '+998901234567';
-    let companyAdmin = await this.userRepo.findOne({
-      where: { phone: adminPhone },
-    });
+      ));
 
     if (!companyAdmin) {
-      companyAdmin = await this.userRepo.save(
+      await this.userRepo.save(
         this.userRepo.create({
           companyId: demoCompany.id,
           fullName: 'Abbos Ibragimov',

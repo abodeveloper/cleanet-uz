@@ -41,6 +41,8 @@ import { appToast } from "@/lib/app-toast";
 import { cn } from "@/lib/utils";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { PriorityBadge } from "@/pages/tasks/taskCardParts";
+import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
+import { spotlightClass } from "./spotlight-card";
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -272,7 +274,11 @@ function OrderChip({
           >
             {t("operations.orderNum", { number: order.orderNumber })}
           </Link>
-          <PriorityBadge priority={order.priority} />
+          <PriorityBadge
+            priority={order.priority}
+            reason={order.priorityReason}
+          />
+          <DeadlineBadge urgency={order.urgency} />
           <Badge
             variant="outline"
             className={cn(
@@ -336,38 +342,26 @@ function OrderChip({
         ) : null}
       </div>
 
-      {(order.customerPhone || canAssign) && (
+      {canAssign ? (
         <div className="flex items-center gap-1.5 border-t border-border bg-muted/40 px-2 py-1.5">
-          {order.customerPhone ? (
-            <a
-              href={`tel:${order.customerPhone}`}
-              className="inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-background text-[11px] font-medium text-sky-700 shadow-sm ring-1 ring-border transition-colors hover:bg-sky-50 dark:text-sky-300 dark:hover:bg-sky-950/40"
-              title={order.customerPhone}
-            >
-              <Phone className="size-3.5" />
-              {t("operations.logistics.callCustomer")}
-            </a>
-          ) : null}
-          {canAssign ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="secondary"
-              className="h-8 flex-1 gap-1.5 text-[11px]"
-              onClick={() => onAssign?.(order)}
-            >
-              {isReassign ? (
-                <Replace className="size-3.5" />
-              ) : (
-                <UserPlus className="size-3.5" />
-              )}
-              {isReassign
-                ? t("operations.logistics.reassign")
-                : t("operations.logistics.assign")}
-            </Button>
-          ) : null}
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            className="h-8 w-full gap-1.5 text-[11px]"
+            onClick={() => onAssign?.(order)}
+          >
+            {isReassign ? (
+              <Replace className="size-3.5" />
+            ) : (
+              <UserPlus className="size-3.5" />
+            )}
+            {isReassign
+              ? t("operations.logistics.reassign")
+              : t("operations.logistics.assign")}
+          </Button>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -575,22 +569,27 @@ export function OperationsLogisticsPage() {
 
   const { summary, drivers, unassigned } = data;
 
+  const busiestName =
+    summary.busiestDriverOrders > 0 && summary.busiestDriverName
+      ? summary.busiestDriverName
+      : "—";
+  const busiestHasPerson = busiestName !== "—";
+  const idleReady = summary.driversIdle > 0;
+
   return (
     <div className="space-y-6">
       <PageHeader
         title={t("operations.logistics.title")}
         description={t("operations.logistics.description")}
+        meta={refreshedLabel}
         action={
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={() => refetch()}
             disabled={isFetching}
           >
-            <RefreshCw
-              className={cn("mr-1.5 size-4", isFetching && "animate-spin")}
-            />
+            <RefreshCw className={cn(isFetching && "animate-spin")} />
             {t("operations.refresh")}
           </Button>
         }
@@ -600,15 +599,25 @@ export function OperationsLogisticsPage() {
         <MetricCard
           label={t("operations.logistics.busiestLabel")}
           value={
-            summary.busiestDriverOrders > 0 && summary.busiestDriverName
-              ? summary.busiestDriverName
-              : "—"
+            busiestHasPerson ? (
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sky-100 text-xs font-semibold text-sky-800 dark:bg-sky-950/60 dark:text-sky-200">
+                  {initials(busiestName)}
+                </span>
+                <span className="min-w-0 truncate text-base font-semibold leading-snug tracking-tight">
+                  {busiestName}
+                </span>
+              </span>
+            ) : (
+              "—"
+            )
           }
           icon={Gauge}
-          tone="blue"
-          className="ring-1 ring-sky-500/25"
+          tone={busiestHasPerson ? "blue" : "default"}
+          hint={t("operations.logistics.hints.busiestLabel")}
+          className={spotlightClass(busiestHasPerson ? "info" : "ok")}
           sub={
-            summary.busiestDriverOrders > 0
+            busiestHasPerson
               ? t("operations.logistics.activeOrdersShort", {
                   count: summary.busiestDriverOrders,
                 })
@@ -619,23 +628,31 @@ export function OperationsLogisticsPage() {
           label={t("operations.logistics.idleDriversLabel")}
           value={summary.driversIdle}
           icon={UserRound}
-          tone="green"
-          className="ring-1 ring-emerald-500/25"
-          sub={t("operations.logistics.busyCount", {
-            count: summary.driversBusy,
-          })}
+          tone={idleReady ? "green" : "default"}
+          hint={t("operations.logistics.hints.idleDriversLabel")}
+          className={spotlightClass(idleReady ? "success" : "ok")}
+          sub={
+            summary.driversTotal === 0
+              ? t("operations.logistics.noDrivers")
+              : idleReady
+                ? t("operations.logistics.idleReady")
+                : t("operations.logistics.idleAllBusy")
+          }
         />
         <MetricCard
           label={t("operations.logistics.orphanLabel")}
           value={summary.orphanCount}
           icon={TriangleAlert}
           tone={summary.orphanCount > 0 ? "red" : "default"}
-          className={
+          hint={t("operations.logistics.hints.orphanLabel")}
+          className={spotlightClass(
+            summary.orphanCount > 0 ? "danger" : "ok",
+          )}
+          sub={
             summary.orphanCount > 0
-              ? "ring-1 ring-red-500/30"
-              : "ring-1 ring-border/80"
+              ? t("operations.logistics.orphanBusy")
+              : t("operations.logistics.orphanClear")
           }
-          sub={refreshedLabel ?? t("operations.logistics.autoRefreshHint")}
         />
       </div>
 
@@ -645,6 +662,7 @@ export function OperationsLogisticsPage() {
           value={`${summary.driversBusy} / ${summary.driversTotal}`}
           icon={Users}
           tone="blue"
+          hint={t("operations.logistics.hints.driversBusy")}
           sub={
             <DriverStatusPills
               busy={summary.driversBusy}
@@ -657,12 +675,14 @@ export function OperationsLogisticsPage() {
           value={summary.pickupPool}
           icon={CircleDashed}
           tone="amber"
+          hint={t("operations.logistics.hints.pickupPool")}
         />
         <MetricCard
           label={t("operations.logistics.pickupEnRoute")}
           value={summary.pickupEnRoute}
           icon={Navigation}
           tone="teal"
+          hint={t("operations.logistics.hints.pickupEnRoute")}
           sub={t("operations.logistics.assignedSub", {
             count: summary.pickupAssigned,
           })}
@@ -672,6 +692,7 @@ export function OperationsLogisticsPage() {
           value={summary.deliveryEnRoute}
           icon={Truck}
           tone="violet"
+          hint={t("operations.logistics.hints.deliveryEnRoute")}
           sub={t("operations.logistics.assignedSub", {
             count: summary.deliveryAssigned,
           })}
@@ -681,6 +702,7 @@ export function OperationsLogisticsPage() {
           value={summary.overdue}
           icon={TriangleAlert}
           tone={summary.overdue > 0 ? "red" : "default"}
+          hint={t("operations.logistics.hints.overdue")}
           sub={
             <OverduePills
               pickup={summary.overduePickup}

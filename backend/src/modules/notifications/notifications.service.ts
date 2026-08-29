@@ -5,8 +5,9 @@ import { NotificationChannel } from '../../common/enums';
 import { Company } from '../../entities/company.entity';
 import { Notification } from '../../entities/notification.entity';
 import { User } from '../../entities/user.entity';
-import { NotificationStreamService } from './notification-stream.service';
+import { RealtimeStreamService } from '../../common/services/realtime-stream.service';
 import { NotificationDispatcher } from './channels/notification-dispatcher.service';
+import { PushChannel } from './channels/push.channel';
 import { NotificationSettingsService } from './notification-settings.service';
 import {
   NotificationTopicKey,
@@ -31,9 +32,10 @@ export class NotificationsService {
     private readonly userRepo: Repository<User>,
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
-    private readonly stream: NotificationStreamService,
+    private readonly stream: RealtimeStreamService,
     private readonly dispatcher: NotificationDispatcher,
     private readonly settings: NotificationSettingsService,
+    private readonly push: PushChannel,
   ) {}
 
   // ---- O'qish (controller) ----
@@ -88,7 +90,7 @@ export class NotificationsService {
       await this.repo.save(notification);
     }
     const unreadCount = await this.unreadCount(companyId, userId);
-    this.stream.push(userId, { kind: 'unread', unreadCount });
+    this.stream.pushToUser(userId, { kind: 'unread', unreadCount });
     return { unreadCount };
   }
 
@@ -97,7 +99,7 @@ export class NotificationsService {
       { companyId, recipientId: userId, isRead: false },
       { isRead: true, readAt: new Date() },
     );
-    this.stream.push(userId, { kind: 'unread', unreadCount: 0 });
+    this.stream.pushToUser(userId, { kind: 'unread', unreadCount: 0 });
     return { unreadCount: 0 };
   }
 
@@ -202,10 +204,40 @@ export class NotificationsService {
     const saved = await this.repo.save(entity);
 
     const unreadCount = await this.unreadCount(companyId, routed.recipientId);
-    this.stream.push(routed.recipientId, {
+    this.stream.pushToUser(routed.recipientId, {
       kind: 'notification',
       notification: this.toDto(saved),
       unreadCount,
+    });
+
+    await this.sendPush(companyId, routed);
+  }
+
+  /**
+   * Mobil ilovaga push. SSE faqat ilova ochiq turganda ishlaydi — xodim
+   * telefonni cho'ntagiga solganda xabar push orqali yetadi.
+   *
+   * Mavzu sozlamasi in-app dan alohida: korxona push'ni o'chirib qo'yishi
+   * mumkin (`notification-topics.ts` dagi `push` kanali).
+   */
+  private async sendPush(
+    companyId: string,
+    routed: RoutedNotification,
+  ): Promise<void> {
+    const topic = topicForType(routed.type);
+    if (topic) {
+      const enabled = await this.settings.isEnabled(
+        companyId,
+        topic,
+        NotificationChannel.PUSH,
+      );
+      if (!enabled) return;
+    }
+
+    await this.push.sendToUser(routed.recipientId, {
+      title: routed.title,
+      body: routed.body,
+      data: routed.data,
     });
   }
 

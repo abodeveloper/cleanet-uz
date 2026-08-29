@@ -32,8 +32,8 @@ import {
   DonutChart,
   RankedList,
   ChartEmpty,
-  SERIES,
 } from "@/components/charts";
+import { SERIES } from '@/components/charts/palette';
 import {
   Table,
   TableBody,
@@ -53,11 +53,11 @@ import {
 import { useTranslation } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import { CsvExportButton } from "@/components/common/CsvExportButton";
+import { ChannelScopeTabs } from "@/components/reports/ChannelScopeTabs";
 import {
-  ChannelScopeTabs,
   channelScopeToFulfillmentMode,
   type ChannelScope,
-} from "@/components/reports/ChannelScopeTabs";
+} from "@/components/reports/channel-scope";
 
 const ON_SITE_OPEN = ["pending", "in_transit", "washing"] as const;
 

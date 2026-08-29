@@ -10,16 +10,106 @@ export enum UserRole {
   ON_SITE_WASHER = 'on_site_washer',
 }
 
+/**
+ * Korxona ichida tayinlash mumkin bo'lgan rollar.
+ *
+ * `super_admin` ATAYLAB yo'q: u platforma roli va korxona ichidan
+ * berilmasligi kerak. Aks holda korxona rahbari o'ziga super admin ochib,
+ * boshqa korxonalarning ma'lumotiga va platforma sozlamalariga kirib olardi
+ * (huquqni oshirish). Ro'yxat enum'dan chiqariladi — yangi rol qo'shilsa
+ * o'zi qo'shiladi, super admin esa hech qachon kirmaydi.
+ */
+export const COMPANY_ASSIGNABLE_ROLES = Object.values(UserRole).filter(
+  (role) => role !== UserRole.SUPER_ADMIN,
+) as Exclude<UserRole, UserRole.SUPER_ADMIN>[];
+
 /** Buyurtma bajarilish joyi: sex yoki mijoz manzilida. */
 export enum OrderFulfillmentMode {
   WORKSHOP = 'workshop',
   ON_SITE = 'on_site',
 }
 
+/**
+ * Obunaning **ma'muriy niyati** — super admin qo'li bilan qo'yiladi
+ * (`companies.subscription_status`). Haqiqiy kirish huquqi bundan emas,
+ * niyat + `subscription_expires_at` dan hisoblanadi:
+ * `common/subscription/subscription-access.ts`.
+ */
 export enum SubscriptionStatus {
   TRIAL = 'trial',
   ACTIVE = 'active',
   SUSPENDED = 'suspended',
+  CANCELLED = 'cancelled',
+}
+
+/**
+ * Obunaning **hisoblangan** holati — `SubscriptionStatus` va muddat sanasidan
+ * chiqadi, bazada saqlanmaydi. Bitta manba: `resolveSubscription`.
+ */
+export enum SubscriptionState {
+  /** Sinov muddati davom etmoqda. */
+  TRIAL = 'trial',
+  /** To'lovli obuna, muddat hali uzoq (yoki cheksiz). */
+  ACTIVE = 'active',
+  /** Muddat tugashiga ogohlantirish oynasi qadar kun qoldi. */
+  EXPIRING_SOON = 'expiring_soon',
+  /** Muddat o'tdi, lekin imtiyozli muhlat (grace) ichida — ish to'xtamaydi. */
+  GRACE = 'grace',
+  /** Muddat ham, imtiyozli muhlat ham tugadi. */
+  EXPIRED = 'expired',
+  /** Super admin qo'lda to'xtatgan. */
+  SUSPENDED = 'suspended',
+  /** Shartnoma bekor qilingan — terminal holat. */
+  CANCELLED = 'cancelled',
+  /**
+   * Korxona arxivlangan: mijoz ishlashni to'xtatgan. Kirish yopiq, lekin
+   * barcha ma'lumot saqlanadi va istalgan vaqtda qaytarish mumkin
+   * (`companies.is_active = false`).
+   */
+  ARCHIVED = 'archived',
+}
+
+/**
+ * Obuna holatining tizimga ta'siri. Enforcement (guard) **faqat** shunga
+ * qaraydi — holat kodlarini guard ichida takror sanab chiqma.
+ */
+export enum SubscriptionAccessMode {
+  /** Hamma narsa ochiq. */
+  FULL = 'full',
+  /** Faqat o'qish: GET ochiq, yozuv so'rovlari 402 bilan to'xtaydi. */
+  READ_ONLY = 'read_only',
+  /** Hamma so'rov yopiq (oq ro'yxatdan tashqari). */
+  BLOCKED = 'blocked',
+}
+
+/** Ogohlantirish darajasi — UI banneri **faqat** shunga qaraydi. */
+export enum SubscriptionSeverity {
+  NONE = 'none',
+  INFO = 'info',
+  WARNING = 'warning',
+  CRITICAL = 'critical',
+}
+
+/**
+ * Obuna to'lovi usuli — pul **platforma** hisobiga tushadi. Korxona kassasidagi
+ * `PaymentMethod` bilan aralashtirma: bu SaaS to'lovi, u mijoz to'lovi.
+ */
+export enum SubscriptionPaymentMethod {
+  CASH = 'cash',
+  CARD = 'card',
+  BANK_TRANSFER = 'bank_transfer',
+  PAYME = 'payme',
+  CLICK = 'click',
+  OTHER = 'other',
+}
+
+/** Obuna hisob-fakturasi holati. */
+export enum SubscriptionInvoiceStatus {
+  /** To'langan — davr kuchda. */
+  PAID = 'paid',
+  /** Hisob berilgan, pul hali kelmagan. */
+  PENDING = 'pending',
+  /** Bekor qilingan (xato kiritilgan yozuv). */
   CANCELLED = 'cancelled',
 }
 
@@ -227,6 +317,12 @@ export enum ExpensePaidBy {
 
 export enum OrderActivityType {
   ORDER_CREATED = 'order_created',
+  /**
+   * Buyurtmaning umumiy holati o'zgardi (buyumlardan avtomatik hisoblanadi).
+   * Buyum darajasidagi ITEM_STATUS_CHANGED dan alohida: bu «buyurtma endi
+   * qaysi bosqichda» degan savolga javob beradi.
+   */
+  ORDER_STATUS_CHANGED = 'order_status_changed',
   PICKUP_DRIVER_ASSIGNED = 'pickup_driver_assigned',
   DELIVERY_DRIVER_ASSIGNED = 'delivery_driver_assigned',
   ITEM_STATUS_CHANGED = 'item_status_changed',
@@ -252,6 +348,11 @@ export enum OrderActivityType {
   DELIVERY_COMPLETED = 'delivery_completed',
   ORDER_ITEM_CORRECTED = 'order_item_corrected',
   ORDER_UPDATED = 'order_updated',
+  /**
+   * Prioritet o‘zgardi (oddiy ↔ tezkor). Alohida tur — bildirishnoma
+   * ORDER_UPDATED shovqiniga aralashmasin, joriy bosqich xodimlari bilishi uchun.
+   */
+  PRIORITY_CHANGED = 'priority_changed',
   ORDER_ITEMS_ADDED = 'order_items_added',
   ORDER_ITEM_REMOVED = 'order_item_removed',
   STORAGE_REQUESTED = 'storage_requested',
@@ -287,6 +388,8 @@ export enum NotificationCategory {
 
 export enum NotificationChannel {
   IN_APP = 'in_app',
+  /** Mobil ilova push xabari (Expo). Faqat xodimlarga. */
+  PUSH = 'push',
   SMS = 'sms',
   TELEGRAM = 'telegram',
 }
@@ -505,6 +608,7 @@ export enum FinancialAuditAction {
 /** Konfiguratsiya / mijoz auditi (domain) — qaysi obyekt. */
 export enum DomainAuditEntityType {
   COMPANY = 'company',
+  SUBSCRIPTION = 'subscription',
   SERVICE = 'service',
   PAYROLL_SETTINGS = 'payroll_settings',
   COMPENSATION_PLAN = 'compensation_plan',
@@ -533,6 +637,34 @@ export enum SecurityAuditEvent {
   USER_UPDATED = 'user_updated',
   USER_DELETED = 'user_deleted',
   USER_PASSWORD_RESET = 'user_password_reset',
+}
+
+/**
+ * IP telefoniya provayderi. Har korxona o'zinikini tanlaydi — yadro kod
+ * provayderdan mustaqil, farq faqat adapterda (`modules/telephony/providers`).
+ */
+export enum TelephonyProviderKind {
+  ZADARMA = 'zadarma',
+}
+
+/** Qo'ng'iroq yo'nalishi. */
+export enum CallDirection {
+  /** Tashqaridan korxonaga. */
+  INCOMING = 'incoming',
+  /** Korxonadan tashqariga. */
+  OUTGOING = 'outgoing',
+  /** Xodimdan xodimga (ichki raqamlar orasida). */
+  INTERNAL = 'internal',
+}
+
+/** Qo'ng'iroq holati. `RINGING` — hali tugamagan. */
+export enum CallStatus {
+  RINGING = 'ringing',
+  ANSWERED = 'answered',
+  MISSED = 'missed',
+  BUSY = 'busy',
+  CANCELLED = 'cancelled',
+  FAILED = 'failed',
 }
 
 export const ORDER_STATUS_FLOW: OrderLifecycleStatus[] = [

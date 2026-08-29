@@ -224,6 +224,8 @@ export class FollowUpsService {
             onSiteNote: dto.onSiteNote,
             onSiteScheduledAt: dto.onSiteScheduledAt,
             priority: dto.priority ?? OrderPriority.NORMAL,
+            priorityReason: dto.priorityReason,
+            promisedAt: dto.promisedAt,
             discountPercent: dto.discountPercent,
             discountValue: dto.discountValue,
             servicePriceOverrides: dto.servicePriceOverrides,

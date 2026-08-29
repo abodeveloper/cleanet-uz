@@ -162,6 +162,7 @@ export function CustomersPage() {
                   sortBy={sortBy!}
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
+                  className="whitespace-nowrap"
                 />
                 <SortableTableHead
                   label={t('customers.fields.source')}
@@ -200,7 +201,7 @@ export function CustomersPage() {
                   <TableCell>
                     <CustomerSegmentBadge segment={c.segment} />
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="whitespace-nowrap">
                     <div className="text-sm">
                       <p>{formatPhoneOrDash(c.phoneNumber)}</p>
                       {c.phoneNumber2 && (
@@ -218,7 +219,7 @@ export function CustomersPage() {
                       linkedPhone={c.telegramLinkedPhone}
                     />
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="whitespace-nowrap">
                     <span
                       className={
                         Number(c.debtBalance) > 0

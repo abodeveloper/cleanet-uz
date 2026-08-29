@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { queryClient } from '@/providers/QueryProvider';
+import { queryClient } from '@/lib/query-client';
 
 export type UserRole =
   | 'super_admin'

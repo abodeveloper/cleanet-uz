@@ -1,4 +1,4 @@
-import { randomBytes } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -7,10 +7,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import {
   DomainAuditAction,
   DomainAuditEntityType,
+  SubscriptionSeverity,
+  SecurityAuditEvent,
+  SubscriptionState,
   SubscriptionStatus,
   UserRole,
 } from '../../common/enums';
@@ -18,18 +21,42 @@ import {
   buildPaginatedResult,
   resolvePagination,
 } from '../../common/dto/pagination.dto';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { TenantService } from '../../common/services/tenant.service';
 import { DomainAuditService } from '../../common/services/domain-audit.service';
-import { syncCompanyActiveFlag } from '../../common/utils/company-access.util';
+import { CompanyAccessService } from '../../common/services/company-access.service';
+import { PlatformTenantService } from '../../common/services/platform-tenant.service';
+import { SecurityAuditService } from '../../common/services/security-audit.service';
+import type { ClientRequestMeta } from '../../common/utils/request-meta.util';
+import { businessDayEndUtc } from '../../common/utils/business-time.util';
 import { resolveDateRange } from '../../common/utils/date-range.util';
-import { deleteLocalUpload, resolveLocalUploadPath } from '../../common/utils/upload-files.util';
+import { diffFields, hasChanges } from '../../common/utils/field-diff.util';
+import { resolveSubscription } from '../../common/subscription/subscription-access';
+import {
+  deleteLocalUpload,
+  resolveLocalUploadPath,
+} from '../../common/utils/upload-files.util';
 import { applyIlikeSearch } from '../../common/utils/list-search.util';
 import { applyListSort } from '../../common/utils/list-sort.util';
 import { Company } from '../../entities/company.entity';
+import {
+  resolveAllActionRoles,
+  resolveAllowedActions,
+  sanitizeActionPermissions,
+} from '../../common/permissions/action-permissions';
+import {
+  resolveAllFieldModes,
+  sanitizeFieldRules,
+} from '../../common/settings/field-rules';
 import { User } from '../../entities/user.entity';
 import { AuthService } from '../auth/auth.service';
+import { NotificationSettingsService } from '../notifications/notification-settings.service';
 import { TelegramApiService } from '../telegram-bot/telegram-api.service';
 import { CreateCompanyDto, UpdateCompanyDto } from './dto/company.dto';
+import {
+  CreateCompanyAdminDto,
+  ResetCompanyAdminPasswordDto,
+} from './dto/company-admin.dto';
 import { UpdateCompanyProfileDto } from './dto/company-profile.dto';
 import { CompaniesListQueryDto } from './dto/companies-list-query.dto';
 import {
@@ -39,15 +66,28 @@ import {
 
 type TelegramBotHealth = {
   status:
-    | 'disabled'
-    | 'ok'
-    | 'mismatch'
-    | 'missing_url'
-    | 'no_public_url'
-    | 'error';
+    'disabled' | 'ok' | 'mismatch' | 'missing_url' | 'no_public_url' | 'error';
   detail: string | null;
   telegramUrl: string | null;
   lastErrorMessage: string | null;
+};
+
+export type OverviewAlertSeverity = 'critical' | 'warning' | 'info';
+
+export type OverviewAlertCode =
+  | 'subscription_expired'
+  | 'subscription_grace'
+  | 'subscription_expiring'
+  | 'subscription_suspended'
+  | 'subscription_cancelled'
+  | 'telegram_health'
+  | 'telephony_incomplete'
+  | 'archive_purge_ready'
+  | 'archive_active';
+
+export type OverviewAlert = {
+  code: OverviewAlertCode;
+  severity: OverviewAlertSeverity;
 };
 
 type TelegramBotSyncResult = {
@@ -59,7 +99,38 @@ type TelegramBotSyncResult = {
   message: string | null;
 };
 
-const DEFAULT_ADMIN_PASSWORD = 'admin123';
+/**
+ * Vaqtinchalik parol — har korxonaga o'zinikidan.
+ *
+ * Ilgari hamma yangi rahbarga bir xil `admin123` berilardi: bitta korxonada
+ * parol almashtirilmasa, uni bilgan odam boshqa korxonaga ham kirib ko'rardi.
+ * Parol yaratilgandan keyin bir marta ko'rsatiladi va saqlanmaydi (faqat hash).
+ * Chalkashadigan belgilar (0/O, 1/l/I) ataylab yo'q — telefonda aytish oson.
+ */
+const TEMP_PASSWORD_ALPHABET =
+  'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+
+function generateTemporaryPassword(length = 10): string {
+  const bytes = randomBytes(length);
+  let out = '';
+  for (let i = 0; i < length; i += 1) {
+    out += TEMP_PASSWORD_ALPHABET[bytes[i] % TEMP_PASSWORD_ALPHABET.length];
+  }
+  return out;
+}
+
+/**
+ * Sirning nazorat jurnaliga tushadigan ko'rinishi.
+ *
+ * Token/secret qiymati jurnalga tushmasligi kerak (jurnal super adminga
+ * qaytadi va uzoq saqlanadi), lekin «almashtirildi» degan fakt ko'rinishi
+ * shart — shuning uchun qaytarib bo'lmaydigan qisqa barmoq izi yoziladi.
+ */
+function secretFingerprint(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  return `••••${createHash('sha256').update(trimmed).digest('hex').slice(0, 8)}`;
+}
 
 export interface CreateCompanyResult {
   company: Company;
@@ -71,6 +142,12 @@ export interface CreateCompanyResult {
     temporaryPassword: string;
   };
 }
+
+/** Korxonaning birinchi faol rahbari (yaratilgan vaqt bo'yicha). */
+export type PrimaryAdminContact = {
+  fullName: string;
+  phone: string;
+};
 
 @Injectable()
 export class CompaniesService {
@@ -86,6 +163,10 @@ export class CompaniesService {
     private readonly tenantService: TenantService,
     private readonly telegramApi: TelegramApiService,
     private readonly domainAudit: DomainAuditService,
+    private readonly companyAccess: CompanyAccessService,
+    private readonly platformTenant: PlatformTenantService,
+    private readonly securityAudit: SecurityAuditService,
+    private readonly notificationSettings: NotificationSettingsService,
   ) {}
 
   private companyAuditSnapshot(company: Company): Record<string, unknown> {
@@ -99,24 +180,122 @@ export class CompaniesService {
       waiverCommentThreshold: company.waiverCommentThreshold,
       qualityCallEnabled: company.qualityCallEnabled,
       auditRetentionDays: company.auditRetentionDays,
+      orderHistoryRetentionDays: company.orderHistoryRetentionDays,
+      actionPermissions: company.actionPermissions,
+      fieldRules: company.fieldRules,
       telegramBotUsername: company.telegramBotUsername,
       telegramBotDescription: company.telegramBotDescription,
-      telegramBotToken: company.telegramBotToken,
-      telegramWebhookSecret: company.telegramWebhookSecret,
+      // Sir qiymatlar jurnalga XOM holda yozilmaydi: `getOverview` bu
+      // snapshotni super adminga qaytaradi, jurnal esa yillab saqlanadi.
+      // Barmoq izi tokenni oshkor qilmaydi, lekin almashtirilgani ko'rinadi.
+      telegramBotToken: secretFingerprint(company.telegramBotToken),
+      telegramWebhookSecret: secretFingerprint(company.telegramWebhookSecret),
     };
   }
 
-  findAll(query: CompaniesListQueryDto) {
+  async findAll(query: CompaniesListQueryDto) {
     const { page, limit, skip } = resolvePagination(query);
+    const warnDays = await this.companyAccess.getWarnDays();
 
-    const qb = this.companyRepo.createQueryBuilder('company');
+    const qb = this.companyRepo.createQueryBuilder('company').select([
+      // Ro'yxatga faqat kerakli ustunlar. Xom entity qaytarilsa javobda har
+      // bir korxonaning bot tokeni va telefoniya kalitlari ham ketardi —
+      // ular hech qachon brauzerga chiqmasligi kerak.
+      'company.id',
+      'company.name',
+      'company.phone',
+      'company.logoUrl',
+      'company.subscriptionStatus',
+      'company.isActive',
+      'company.subscriptionExpiresAt',
+      'company.isUnlimited',
+      'company.suspendedAt',
+      'company.graceDays',
+      'company.archivedAt',
+      'company.monthlyFee',
+      'company.createdAt',
+    ]);
+
+    // Platformaning o'z korxonasi mijoz emas — ro'yxatda ko'rinmaydi.
+    await this.platformTenant.applyCustomerScope(qb, 'company');
 
     applyIlikeSearch(qb, query.search, ['company.name', 'company.phone']);
+
+    // Arxivlangan korxona standart ro'yxatda ko'rinmaydi — ular endi mijoz
+    // emas, lekin ma'lumoti saqlanib turadi.
+    if (query.archived === 'only') {
+      qb.andWhere('company.isActive = false');
+    } else if (query.archived === 'cleanup') {
+      // Arxivda saqlash muddatini o'tab bo'lganlar — tozalash navbati.
+      const { purgeAfterDays } = await this.companyAccess.getRetention();
+      const threshold = new Date(
+        Date.now() - purgeAfterDays * 24 * 60 * 60 * 1000,
+      );
+      qb.andWhere('company.isActive = false').andWhere(
+        'company.archivedAt <= :purgeThreshold',
+        { purgeThreshold: threshold },
+      );
+    } else if (query.archived !== 'all') {
+      qb.andWhere('company.isActive = true');
+    }
 
     if (query.subscriptionStatus) {
       qb.andWhere('company.subscriptionStatus = :subscriptionStatus', {
         subscriptionStatus: query.subscriptionStatus,
       });
+    }
+
+    if (query.expiry) {
+      const now = new Date();
+      // Qoida `resolveSubscription` bilan bir xil bo'lishi shart: bayroq
+      // yoqilgan YOKI sana umuman yo'q — ikkalasi ham cheksiz. Aks holda
+      // ro'yxat «Cheksiz» deb ko'rsatgan korxona cheksizlar filtriga tushmaydi.
+      const UNLIMITED =
+        '(company.isUnlimited = true OR company.subscriptionExpiresAt IS NULL)';
+      const LIMITED =
+        '(company.isUnlimited = false AND company.subscriptionExpiresAt IS NOT NULL)';
+
+      // Imtiyozli muhlat korxonaga xos bo'lishi mumkin (`grace_days`),
+      // shuning uchun chegara SQL'da har bir qator uchun hisoblanadi —
+      // `resolveSubscription` bilan bir xil qoida.
+      const GRACE_END =
+        "company.subscriptionExpiresAt + (COALESCE(company.graceDays, :defaultGraceDays) || ' days')::interval";
+      const defaultGraceDays = (await this.companyAccess.getDefaults()).graceDays;
+
+      if (query.expiry === 'unlimited') {
+        qb.andWhere(UNLIMITED);
+      } else if (query.expiry === 'grace') {
+        // Muddati o'tgan, lekin muhlat hali tugamagan — ish davom etyapti.
+        qb.andWhere(LIMITED)
+          .andWhere('company.subscriptionExpiresAt < :now', { now })
+          .andWhere(`${GRACE_END} > :now`, { now, defaultGraceDays });
+      } else if (query.expiry === 'expired') {
+        // Muhlat ham tugagan — tizim faqat ko'rish rejimida.
+        qb.andWhere(LIMITED).andWhere(`${GRACE_END} <= :now`, {
+          now,
+          defaultGraceDays,
+        });
+      } else {
+        // Ogohlantirish oynasi ichida: muddati hali bor, lekin yaqin.
+        qb.andWhere(LIMITED).andWhere(
+          'company.subscriptionExpiresAt BETWEEN :now AND :warnUntil',
+          { now, warnUntil: this.warnUntil(now, warnDays) },
+        );
+      }
+    }
+
+    if (query.admin === 'none') {
+      // Faol rahbari yo'q korxona — hech kim tizimga kira olmaydi, super
+      // admin uni ko'rib, rahbar tayinlashi kerak.
+      qb.andWhere(
+        `NOT EXISTS (
+           SELECT 1 FROM "users" u
+           WHERE u.company_id = company.id
+             AND u.role = :adminRole
+             AND u.is_active = true
+         )`,
+        { adminRole: UserRole.COMPANY_ADMIN },
+      );
     }
 
     const dateRange = resolveDateRange(query);
@@ -135,6 +314,7 @@ export class CompaniesService {
         name: 'company.name',
         phone: 'company.phone',
         subscriptionStatus: 'company.subscriptionStatus',
+        subscriptionExpiresAt: 'company.subscriptionExpiresAt',
         createdAt: 'company.createdAt',
       },
       { column: 'company.createdAt', direction: 'DESC' },
@@ -142,22 +322,106 @@ export class CompaniesService {
 
     qb.skip(skip).take(limit);
 
-    return qb
-      .getManyAndCount()
-      .then(([data, total]) => buildPaginatedResult(data, total, page, limit));
+    const [data, total] = await qb.getManyAndCount();
+
+    // Ro'yxatdagi «Holat» — XOM ustun emas, HISOBLANGAN holat. Arxivlanganlik,
+    // muddat tugashi va to'xtatilganlik turli ustunlarda yotadi; ularni
+    // ro'yxatda qaytadan birlashtirish ikki xil haqiqat yaratadi va sahifa
+    // bilan ro'yxat bir-biriga zid ko'rsata boshlaydi.
+    const defaults = await this.companyAccess.getDefaults();
+    const companyIds = data.map((c) => c.id);
+    const [admins, usagePreview] = await Promise.all([
+      this.findPrimaryAdmins(companyIds),
+      this.getUsagePreview(companyIds),
+    ]);
+    const rows = data.map((company) => ({
+      ...company,
+      state: resolveSubscription(company, defaults).state,
+      primaryAdmin: admins.get(company.id) ?? null,
+      usagePreview: usagePreview.get(company.id) ?? { orders: 0, users: 0 },
+    }));
+
+    return buildPaginatedResult(rows, total, page, limit);
   }
 
-  async getStats() {
-    const [total, active, trial] = await Promise.all([
-      this.companyRepo.count(),
-      this.companyRepo.count({
-        where: { subscriptionStatus: SubscriptionStatus.ACTIVE },
-      }),
-      this.companyRepo.count({
-        where: { subscriptionStatus: SubscriptionStatus.TRIAL },
-      }),
-    ]);
-    return { total, active, trial };
+  /** Ro‘yxat uchun engil preview — faqat buyurtma va xodim soni. */
+  private async getUsagePreview(
+    companyIds: string[],
+  ): Promise<Map<string, { orders: number; users: number }>> {
+    const map = new Map<string, { orders: number; users: number }>();
+    if (companyIds.length === 0) return map;
+
+    for (const id of companyIds) {
+      map.set(id, { orders: 0, users: 0 });
+    }
+
+    const [orderRows, userRows] = (await Promise.all([
+      this.dataSource.query(
+        `SELECT company_id AS id, COUNT(*)::int AS count
+         FROM "orders"
+         WHERE company_id = ANY($1::uuid[])
+         GROUP BY company_id`,
+        [companyIds],
+      ),
+      this.dataSource.query(
+        `SELECT company_id AS id, COUNT(*)::int AS count
+         FROM "users"
+         WHERE company_id = ANY($1::uuid[])
+         GROUP BY company_id`,
+        [companyIds],
+      ),
+    ])) as [
+      Array<{ id: string; count: number }>,
+      Array<{ id: string; count: number }>,
+    ];
+
+    for (const row of orderRows) {
+      const current = map.get(row.id) ?? { orders: 0, users: 0 };
+      current.orders = Number(row.count) || 0;
+      map.set(row.id, current);
+    }
+    for (const row of userRows) {
+      const current = map.get(row.id) ?? { orders: 0, users: 0 };
+      current.users = Number(row.count) || 0;
+      map.set(row.id, current);
+    }
+
+    return map;
+  }
+
+  /**
+   * Har korxonaning birinchi faol rahbarini qaytaradi (yaratilgan vaqt bo'yicha).
+   * Ro'yxat va super admin kartasi shu ma'lumotdan foydalanadi.
+   */
+  async findPrimaryAdmins(
+    companyIds: string[],
+  ): Promise<Map<string, PrimaryAdminContact>> {
+    if (companyIds.length === 0) return new Map();
+
+    const users = await this.userRepo.find({
+      where: {
+        companyId: In(companyIds),
+        role: UserRole.COMPANY_ADMIN,
+        isActive: true,
+      },
+      select: ['companyId', 'fullName', 'phone', 'createdAt'],
+      order: { createdAt: 'ASC' },
+    });
+
+    const map = new Map<string, PrimaryAdminContact>();
+    for (const user of users) {
+      if (!user.companyId || map.has(user.companyId)) continue;
+      map.set(user.companyId, {
+        fullName: user.fullName,
+        phone: user.phone,
+      });
+    }
+    return map;
+  }
+
+  /** Ogohlantirish oynasining oxirgi nuqtasi. */
+  private warnUntil(now: Date, warnDays = 7): Date {
+    return new Date(now.getTime() + warnDays * 24 * 60 * 60 * 1000);
   }
 
   async findOne(id: string) {
@@ -171,10 +435,13 @@ export class CompaniesService {
   async findMyCompany() {
     const companyId = this.tenantService.requireCompanyId();
     const company = await this.findOne(companyId);
-    return this.toCompanyProfileView(company, await this.probeTelegramHealth(company));
+    return this.toCompanyProfileView(
+      company,
+      await this.probeTelegramHealth(company),
+    );
   }
 
-  async getBranding() {
+  async getBranding(user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
     const company = await this.findOne(companyId);
     return {
@@ -182,6 +449,16 @@ export class CompaniesService {
       logoUrl: company.logoUrl,
       waiverMaxAmount: company.waiverMaxAmount,
       waiverCommentThreshold: company.waiverCommentThreshold,
+      // Menyu va sahifa ruxsatlari uchun — hisoblangan holda (rahbar ichida).
+      actionPermissions: resolveAllActionRoles(company.actionPermissions),
+      // Joriy foydalanuvchi bajara oladigan amallar (userIds filtri bilan).
+      allowedActions: resolveAllowedActions(
+        user.userId,
+        user.role,
+        company.actionPermissions,
+      ),
+      // Maydon rejimlari — dialoglarda maydonni ko'rsatish/majburlash uchun.
+      fieldRules: resolveAllFieldModes(company.fieldRules),
     };
   }
 
@@ -224,6 +501,21 @@ export class CompaniesService {
       company.auditRetentionDays = dto.auditRetentionDays;
     }
 
+    if (dto.orderHistoryRetentionDays !== undefined) {
+      company.orderHistoryRetentionDays = dto.orderHistoryRetentionDays;
+    }
+
+    if (dto.actionPermissions !== undefined) {
+      // Noma'lum amal/rol tashlanadi; bo'sh ro'yxat = defaultga qaytish.
+      company.actionPermissions = sanitizeActionPermissions(
+        dto.actionPermissions,
+      );
+    }
+
+    if (dto.fieldRules !== undefined) {
+      company.fieldRules = sanitizeFieldRules(dto.fieldRules);
+    }
+
     if (dto.telegramBotUsername !== undefined) {
       company.telegramBotUsername =
         dto.telegramBotUsername?.trim().replace(/^@/, '') || null;
@@ -254,10 +546,7 @@ export class CompaniesService {
     }
 
     // Username bo‘sh = bot o‘chiriladi — description ham tozalanadi
-    if (
-      dto.telegramBotUsername !== undefined &&
-      !company.telegramBotUsername
-    ) {
+    if (dto.telegramBotUsername !== undefined && !company.telegramBotUsername) {
       company.telegramBotDescription = null;
     }
 
@@ -280,15 +569,25 @@ export class CompaniesService {
     const saved = await this.companyRepo.save(company);
     const hasBot = companyHasCustomerBot(saved);
 
-    await this.domainAudit.record({
-      entityType: DomainAuditEntityType.COMPANY,
-      entityId: saved.id,
-      action: DomainAuditAction.UPDATE,
-      snapshot: { before, after: this.companyAuditSnapshot(saved) },
-    });
+    // Sozlamalar bir nechta bo'limga bo'lingan, lekin forma bitta —
+    // «Saqlash» bosilgani hali o'zgarish degani emas. Faqat haqiqiy
+    // o'zgarish yoziladi va u `changes` shaklida ko'rinadi.
+    const after = this.companyAuditSnapshot(saved);
+    const changes = diffFields(before, after);
+    if (hasChanges(changes)) {
+      await this.domainAudit.record({
+        entityType: DomainAuditEntityType.COMPANY,
+        entityId: saved.id,
+        action: DomainAuditAction.UPDATE,
+        snapshot: { before, after, changes },
+      });
+    }
 
     // Bot yoqilganda yoki o‘zgarganda — mijozlar qayta bog‘lashi kerak
-    if (hasBot && (!hadBot || dto.telegramBotToken || dto.telegramBotUsername)) {
+    if (
+      hasBot &&
+      (!hadBot || dto.telegramBotToken || dto.telegramBotUsername)
+    ) {
       await this.clearCustomerTelegramLinks(saved.id);
     }
     if (!hasBot && hadBot) {
@@ -409,14 +708,12 @@ export class CompaniesService {
     );
 
     const contactBits = [
-      (company.customerPhone?.trim() || company.phone?.trim())
+      company.customerPhone?.trim() || company.phone?.trim()
         ? `Tel: ${(company.customerPhone?.trim() || company.phone?.trim())!}`
         : null,
       company.address?.trim() ? `Manzil: ${company.address.trim()}` : null,
     ].filter(Boolean);
-    const contactHint = contactBits.length
-      ? ` ${contactBits.join('. ')}.`
-      : '';
+    const contactHint = contactBits.length ? ` ${contactBits.join('. ')}.` : '';
     const customDesc = company.telegramBotDescription?.trim() || '';
     const botDescription =
       customDesc ||
@@ -561,10 +858,7 @@ export class CompaniesService {
     };
   }
 
-  private toCompanyProfileView(
-    company: Company,
-    health?: TelegramBotHealth,
-  ) {
+  private toCompanyProfileView(company: Company, health?: TelegramBotHealth) {
     const hasBot = companyHasCustomerBot(company);
     const token = company.telegramBotToken?.trim() || null;
     const secret = company.telegramWebhookSecret?.trim() || null;
@@ -581,7 +875,11 @@ export class CompaniesService {
       waiverMaxAmount: company.waiverMaxAmount,
       waiverCommentThreshold: company.waiverCommentThreshold,
       qualityCallEnabled: company.qualityCallEnabled,
+      // Xom holda (rahbarsiz) — sozlamalar formasi aynan shu qiymatni ko'rsatadi.
+      actionPermissions: company.actionPermissions ?? {},
+      fieldRules: company.fieldRules ?? {},
       auditRetentionDays: company.auditRetentionDays,
+      orderHistoryRetentionDays: company.orderHistoryRetentionDays,
       createdAt: company.createdAt,
       updatedAt: company.updatedAt,
       telegramCustomerBotEnabled: hasBot,
@@ -664,18 +962,37 @@ export class CompaniesService {
     }
 
     const temporaryPassword =
-      dto.adminPassword?.trim() || DEFAULT_ADMIN_PASSWORD;
+      dto.adminPassword?.trim() || generateTemporaryPassword();
     const adminFullName = dto.adminFullName?.trim() || `${dto.name} Admin`;
     const passwordHash = await this.authService.hashPassword(temporaryPassword);
+
+    const now = new Date();
+    const isTrial =
+      (dto.subscriptionStatus ?? SubscriptionStatus.TRIAL) ===
+      SubscriptionStatus.TRIAL;
+    // Sinov muddati super admin tanlaydi: bir korxonaga 3 kun, boshqasiga
+    // bir oy berish odatiy hol. Tanlanmasa — platforma sozlamasidagi qiymat.
+    const trialDays =
+      dto.trialDays ?? (await this.companyAccess.getTrialDays());
 
     return this.dataSource.transaction(async (manager) => {
       const company = manager.create(Company, {
         name: dto.name,
         phone: dto.phone ?? null,
         subscriptionStatus: dto.subscriptionStatus,
-        isActive: dto.subscriptionStatus
-          ? syncCompanyActiveFlag(dto.subscriptionStatus)
-          : true,
+        subscriptionStartedAt: now,
+        // Sinov holatida ochilgan korxonaga darhol muddat qo'yiladi — aks holda
+        // «sinov» nomi bilan cheksiz ishlab ketadi. To'lovli qilib ochilsa
+        // muddatni super admin uzaytirish orqali beradi.
+        subscriptionExpiresAt:
+          isTrial && trialDays > 0
+            ? businessDayEndUtc(
+                new Date(now.getTime() + trialDays * 24 * 60 * 60 * 1000),
+              )
+            : null,
+        // Muddatsiz ochilgan korxona (sinov 0 yoki to'lovli) — cheksiz rejim.
+        isUnlimited: !isTrial || trialDays === 0,
+        isActive: true,
       });
       const savedCompany = await manager.save(company);
 
@@ -702,14 +1019,676 @@ export class CompaniesService {
     });
   }
 
-  async update(id: string, dto: UpdateCompanyDto) {
-    const company = await this.findOne(id);
-    Object.assign(company, dto);
+  /**
+   * Korxonada ish ma'lumoti bormi — o'chirish mumkinligini shu hal qiladi.
+   * Xizmatlar/sozlamalar hisobga olinmaydi: ular konfiguratsiya, biznes yozuvi emas.
+   */
+  async getUsage(companyId: string) {
+    const count = async (table: string): Promise<number> => {
+      const rows = (await this.dataSource.query(
+        `SELECT COUNT(*)::int AS c FROM "${table}" WHERE company_id = $1`,
+        [companyId],
+      )) as Array<{ c: number }>;
+      return rows[0]?.c ?? 0;
+    };
 
-    if (dto.subscriptionStatus !== undefined) {
-      company.isActive = syncCompanyActiveFlag(dto.subscriptionStatus);
+    const [orders, customers, payments, expenses, users] = await Promise.all([
+      count('orders'),
+      count('customers'),
+      count('payments'),
+      count('expenses'),
+      count('users'),
+    ]);
+
+    const company = await this.findOne(companyId);
+    const { purgeAfterDays } = await this.companyAccess.getRetention();
+    const daysArchived = company.archivedAt
+      ? Math.floor(
+          (Date.now() - company.archivedAt.getTime()) / (24 * 60 * 60 * 1000),
+        )
+      : null;
+    const eligible = await this.isPurgeEligible(company);
+
+    return {
+      orders,
+      customers,
+      payments,
+      expenses,
+      // Korxona yaratilganda rahbar avtomatik ochiladi — u «ish ma'lumoti» emas.
+      users,
+      hasBusinessData: orders + customers + payments + expenses > 0,
+      archivedAt: company.archivedAt,
+      daysArchived,
+      purgeAfterDays,
+      // Ma'lumotlari bilan o'chirish mumkinmi (arxiv muddati o'tganmi).
+      canPurge: eligible.ok,
+      purgeBlockedReason: eligible.reason ?? null,
+    };
+  }
+
+  /**
+   * Super admin korxona kartochkasi — faqat ko'rish uchun aggregatsiya.
+   * Maxfiy token/kalitlar ochiq qaytmaydi (`toCompanyProfileView` qoidalari).
+   */
+  async getOverview(companyId: string) {
+    const company = await this.findOne(companyId);
+    const [
+      usage,
+      primaryAdminMap,
+      health,
+      userStats,
+      defaults,
+      notifications,
+      activity,
+      recentSettingsChanges,
+    ] = await Promise.all([
+      this.getUsage(companyId),
+      this.findPrimaryAdmins([companyId]),
+      this.probeTelegramHealth(company),
+      this.getUserStats(companyId),
+      this.companyAccess.getDefaults(),
+      this.notificationSettings.getOverviewSummary(companyId),
+      this.getActivityTimestamps(companyId),
+      this.domainAudit.findRecentForCompany(companyId, 8),
+    ]);
+
+    const profileView = this.toCompanyProfileView(company, health);
+    const telephonyCredentialsConfigured = Boolean(
+      company.telephonyApiKey?.trim() && company.telephonyApiSecret?.trim(),
+    );
+
+    const subscription = resolveSubscription(company, {
+      graceDays: company.graceDays ?? defaults.graceDays,
+      warnDays: defaults.warnDays,
+    });
+
+    const alerts = this.buildOverviewAlerts({
+      subscription,
+      usage,
+      telegram: {
+        enabled: profileView.telegramCustomerBotEnabled,
+        health: profileView.telegramBotHealth,
+      },
+      telephony: {
+        enabled: company.telephonyEnabled,
+        credentialsConfigured: telephonyCredentialsConfigured,
+      },
+    });
+
+    return {
+      profile: {
+        id: company.id,
+        name: company.name,
+        logoUrl: company.logoUrl,
+        phone: company.phone,
+        customerPhone: company.customerPhone,
+        address: company.address,
+        isActive: company.isActive,
+        archivedAt: company.archivedAt,
+        createdAt: company.createdAt,
+        updatedAt: company.updatedAt,
+        primaryAdmin: primaryAdminMap.get(companyId) ?? null,
+      },
+      usage,
+      settings: {
+        retention: {
+          auditDays: company.auditRetentionDays,
+          orderHistoryDays: company.orderHistoryRetentionDays,
+          recordingDays: company.recordingRetentionDays,
+        },
+        workRules: {
+          actionPermissions: resolveAllActionRoles(company.actionPermissions),
+          fieldRules: resolveAllFieldModes(company.fieldRules),
+        },
+        finance: {
+          waiverMaxAmount: company.waiverMaxAmount,
+          waiverCommentThreshold: company.waiverCommentThreshold,
+        },
+        quality: {
+          qualityCallEnabled: company.qualityCallEnabled,
+        },
+        notifications,
+      },
+      integrations: {
+        telegram: {
+          enabled: profileView.telegramCustomerBotEnabled,
+          username: profileView.telegramBotUsername,
+          health: profileView.telegramBotHealth,
+          tokenConfigured: profileView.telegramBotTokenConfigured,
+          webhookUrl: profileView.telegramWebhookUrl,
+        },
+        telephony: {
+          enabled: company.telephonyEnabled,
+          provider: company.telephonyProvider,
+          credentialsConfigured: telephonyCredentialsConfigured,
+          webhookConfigured: Boolean(company.telephonyWebhookToken),
+          recordingRetentionDays: company.recordingRetentionDays,
+        },
+      },
+      users: userStats,
+      alerts,
+      activity,
+      recentSettingsChanges: recentSettingsChanges.map((row) => ({
+        id: row.id,
+        entityType: row.entityType,
+        entityId: row.entityId,
+        action: row.action,
+        actorName: row.actor?.fullName ?? null,
+        actorRole: row.actorRole,
+        note: row.note,
+        snapshot: row.snapshot,
+        createdAt: row.createdAt,
+      })),
+      platformDefaults: {
+        graceDays: defaults.graceDays,
+      },
+      companyGraceDays: company.graceDays,
+    };
+  }
+
+  private async getActivityTimestamps(companyId: string) {
+    type LastAtRow = { lastAt: Date | string | null };
+    const [orderRows, loginRows] = (await Promise.all([
+      this.dataSource.query(
+        `SELECT MAX(created_at) AS "lastAt" FROM "orders" WHERE company_id = $1`,
+        [companyId],
+      ),
+      this.dataSource.query(
+        `SELECT MAX(created_at) AS "lastAt"
+         FROM "security_audit_logs"
+         WHERE company_id = $1
+           AND event = 'login_success'
+           AND success = true`,
+        [companyId],
+      ),
+    ])) as [LastAtRow[], LastAtRow[]];
+
+    return {
+      lastOrderAt: orderRows[0]?.lastAt ?? null,
+      lastLoginAt: loginRows[0]?.lastAt ?? null,
+    };
+  }
+
+  private buildOverviewAlerts(input: {
+    subscription: ReturnType<typeof resolveSubscription>;
+    usage: Awaited<ReturnType<CompaniesService['getUsage']>>;
+    telegram: {
+      enabled: boolean;
+      health: TelegramBotHealth | null;
+    };
+    telephony: {
+      enabled: boolean;
+      credentialsConfigured: boolean;
+    };
+  }): OverviewAlert[] {
+    const alerts: OverviewAlert[] = [];
+    const { subscription, usage, telegram, telephony } = input;
+
+    if (subscription.state === SubscriptionState.ARCHIVED) {
+      alerts.push({
+        code: usage.canPurge ? 'archive_purge_ready' : 'archive_active',
+        severity: usage.canPurge ? 'warning' : 'info',
+      });
+    } else if (subscription.state === SubscriptionState.CANCELLED) {
+      alerts.push({ code: 'subscription_cancelled', severity: 'critical' });
+    } else if (subscription.state === SubscriptionState.EXPIRED) {
+      alerts.push({ code: 'subscription_expired', severity: 'critical' });
+    } else if (subscription.state === SubscriptionState.SUSPENDED) {
+      alerts.push({ code: 'subscription_suspended', severity: 'warning' });
+    } else if (subscription.state === SubscriptionState.GRACE) {
+      alerts.push({ code: 'subscription_grace', severity: 'warning' });
+    } else if (
+      subscription.state === SubscriptionState.EXPIRING_SOON ||
+      subscription.severity === SubscriptionSeverity.WARNING ||
+      subscription.severity === SubscriptionSeverity.CRITICAL
+    ) {
+      alerts.push({ code: 'subscription_expiring', severity: 'warning' });
     }
 
-    return this.companyRepo.save(company);
+    if (
+      telegram.enabled &&
+      telegram.health &&
+      telegram.health.status !== 'ok' &&
+      telegram.health.status !== 'disabled'
+    ) {
+      alerts.push({ code: 'telegram_health', severity: 'warning' });
+    }
+
+    if (telephony.enabled && !telephony.credentialsConfigured) {
+      alerts.push({ code: 'telephony_incomplete', severity: 'warning' });
+    }
+
+    return alerts;
+  }
+
+  private async getUserStats(companyId: string) {
+    const users = await this.userRepo.find({
+      where: { companyId },
+      select: ['role', 'isActive', 'telegramChatId'],
+    });
+
+    const byRole: Record<string, number> = {};
+    let active = 0;
+    let telegramLinked = 0;
+
+    for (const user of users) {
+      byRole[user.role] = (byRole[user.role] ?? 0) + 1;
+      if (user.isActive) active += 1;
+      if (user.telegramChatId) telegramLinked += 1;
+    }
+
+    return {
+      total: users.length,
+      active,
+      byRole,
+      telegramLinked,
+    };
+  }
+
+  /**
+   * Korxonaning barcha ish ma'lumotini bitta JSON'ga yig'adi.
+   *
+   * Tozalashdan OLDIN nusxa olish uchun: mijozning buyurtma va to'lov tarixini
+   * qaytarib bo'lmaydigan tarzda o'chirishdan avval unga (yoki o'zimizga)
+   * nusxa qolishi kerak. Arxivlangan korxonada ham ishlaydi.
+   */
+  async exportData(companyId: string) {
+    const company = await this.findOne(companyId);
+
+    const table = async <T>(sql: string): Promise<T[]> =>
+      await this.dataSource.query(sql, [companyId]);
+
+    const [orders, orderItems, customers, payments, expenses, users, invoices] =
+      await Promise.all([
+        table(
+          `SELECT * FROM "orders" WHERE company_id = $1 ORDER BY created_at`,
+        ),
+        table(
+          `SELECT i.* FROM "order_items" i
+           JOIN "orders" o ON o.id = i.order_id
+           WHERE o.company_id = $1 ORDER BY i.created_at`,
+        ),
+        table(
+          `SELECT * FROM "customers" WHERE company_id = $1 ORDER BY created_at`,
+        ),
+        table(
+          `SELECT * FROM "payments" WHERE company_id = $1 ORDER BY created_at`,
+        ),
+        table(
+          `SELECT * FROM "expenses" WHERE company_id = $1 ORDER BY created_at`,
+        ),
+        // Parol xeshi eksportga tushmasin.
+        table(
+          `SELECT id, full_name, phone, role, is_active, created_at
+           FROM "users" WHERE company_id = $1 ORDER BY created_at`,
+        ),
+        table(
+          `SELECT * FROM "subscription_invoices" WHERE company_id = $1 ORDER BY period_end`,
+        ),
+      ]);
+
+    return {
+      exportedAt: new Date().toISOString(),
+      company: {
+        id: company.id,
+        name: company.name,
+        phone: company.phone,
+        address: company.address,
+        createdAt: company.createdAt,
+        archivedAt: company.archivedAt,
+      },
+      counts: {
+        orders: orders.length,
+        orderItems: orderItems.length,
+        customers: customers.length,
+        payments: payments.length,
+        expenses: expenses.length,
+        users: users.length,
+        subscriptionInvoices: invoices.length,
+      },
+      orders,
+      orderItems,
+      customers,
+      payments,
+      expenses,
+      users,
+      subscriptionInvoices: invoices,
+    };
+  }
+
+  /**
+   * Ma'lumotli korxonani o'chirish mumkinmi.
+   *
+   * Shart: arxivlangan bo'lishi va arxivda saqlash muddatini o'tagan bo'lishi.
+   * Bu — mijoz ketgandan keyingi tozalash yo'li, adashib bosishdan himoya.
+   */
+  private async isPurgeEligible(
+    company: Company,
+  ): Promise<{ ok: boolean; reason?: string }> {
+    if (company.isActive) {
+      return {
+        ok: false,
+        reason:
+          "Korxona arxivlanmagan. Ma'lumotlari bilan o'chirish uchun avval arxivlang — saqlash muddati o'tgach o'chirish mumkin bo'ladi.",
+      };
+    }
+
+    const { purgeAfterDays } = await this.companyAccess.getRetention();
+    const archivedAt = company.archivedAt;
+    if (!archivedAt) {
+      return { ok: false, reason: "Arxivlangan sana noma'lum" };
+    }
+
+    const daysArchived = Math.floor(
+      (Date.now() - archivedAt.getTime()) / (24 * 60 * 60 * 1000),
+    );
+    if (daysArchived < purgeAfterDays) {
+      const left = purgeAfterDays - daysArchived;
+      return {
+        ok: false,
+        reason: `Korxona arxivda ${daysArchived} kun turibdi. Ma'lumotlari bilan o'chirish uchun yana ${left} kun kutish kerak (saqlash muddati ${purgeAfterDays} kun).`,
+      };
+    }
+
+    return { ok: true };
+  }
+
+  /**
+   * Arxivlash — mijoz ishlashni to'xtatgan.
+   *
+   * Ma'lumot butunlay saqlanadi va qaytarish mumkin. Kirish yopiladi
+   * (`is_active = false` → `resolveSubscription` uni bloklaydi), korxona
+   * standart ro'yxatdan yashiriladi.
+   */
+  async archive(id: string, actor: AuthUser, archived: boolean) {
+    const company = await this.findOne(id);
+    await this.assertNotPlatform(company, 'arxivlash');
+    if (company.isActive !== archived) {
+      // Allaqachon kerakli holatda — qayta yozmaymiz.
+      return company;
+    }
+
+    company.isActive = !archived;
+    // Tozalash muddati shu sanadan sanaladi.
+    company.archivedAt = archived ? new Date() : null;
+    const saved = await this.companyRepo.save(company);
+    this.companyAccess.invalidate(id);
+
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.COMPANY,
+      entityId: id,
+      action: DomainAuditAction.UPDATE,
+      actor,
+      note: archived ? 'archive' : 'restore',
+      snapshot: { name: company.name, archived },
+      companyId: id,
+    });
+
+    return saved;
+  }
+
+  /**
+   * Korxonaga rahbar tayinlash (super admin).
+   *
+   * Rahbari yo'q korxonaga hech kim kira olmaydi — xodim qo'shish ham,
+   * sozlash ham rahbar orqali bo'ladi. Shu sababli tuzatish yo'li faqat
+   * platformada bo'lishi kerak.
+   */
+  async createCompanyAdmin(
+    companyId: string,
+    dto: CreateCompanyAdminDto,
+    actor: AuthUser,
+    meta: ClientRequestMeta,
+  ) {
+    const company = await this.findOne(companyId);
+    const phone = dto.phone.trim();
+
+    const exists = await this.userRepo.findOne({ where: { phone } });
+    if (exists) {
+      throw new ConflictException(
+        "Bu telefon raqam boshqa foydalanuvchida ro'yxatdan o'tgan",
+      );
+    }
+
+    const temporaryPassword =
+      dto.password?.trim() || generateTemporaryPassword();
+    const user = await this.userRepo.save(
+      this.userRepo.create({
+        companyId: company.id,
+        fullName: dto.fullName?.trim() || `${company.name} rahbari`,
+        phone,
+        passwordHash: await this.authService.hashPassword(temporaryPassword),
+        role: UserRole.COMPANY_ADMIN,
+        isActive: true,
+      }),
+    );
+
+    await this.securityAudit.record({
+      event: SecurityAuditEvent.USER_CREATED,
+      success: true,
+      companyId: company.id,
+      actorId: actor.userId,
+      actorRole: actor.role,
+      targetUserId: user.id,
+      phoneAttempt: user.phone,
+      meta,
+      metadata: { fullName: user.fullName, role: user.role, byPlatform: true },
+    });
+
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.COMPANY,
+      entityId: company.id,
+      action: DomainAuditAction.UPDATE,
+      actor,
+      note: 'admin_created',
+      snapshot: { fullName: user.fullName, phone: user.phone },
+      companyId: company.id,
+    });
+
+    return {
+      id: user.id,
+      fullName: user.fullName,
+      phone: user.phone,
+      temporaryPassword,
+    };
+  }
+
+  /**
+   * Rahbar parolini tiklash (super admin).
+   *
+   * Korxona rahbari parolini unutsa va SMS/Telegram orqali tiklay olmasa —
+   * platformadan boshqa yo'l qolmaydi. Yangi parol bir marta ko'rsatiladi.
+   */
+  async resetCompanyAdminPassword(
+    companyId: string,
+    dto: ResetCompanyAdminPasswordDto,
+    actor: AuthUser,
+    meta: ClientRequestMeta,
+  ) {
+    const company = await this.findOne(companyId);
+
+    const admin = dto.userId
+      ? await this.userRepo.findOne({
+          where: {
+            id: dto.userId,
+            companyId: company.id,
+            role: UserRole.COMPANY_ADMIN,
+          },
+        })
+      : await this.userRepo.findOne({
+          where: {
+            companyId: company.id,
+            role: UserRole.COMPANY_ADMIN,
+            isActive: true,
+          },
+          order: { createdAt: 'ASC' },
+        });
+
+    if (!admin) {
+      throw new NotFoundException('Korxonada faol rahbar topilmadi');
+    }
+
+    const temporaryPassword =
+      dto.password?.trim() || generateTemporaryPassword();
+    admin.passwordHash = await this.authService.hashPassword(temporaryPassword);
+    // Bloklangan rahbarga parol tiklanmaydi: uni avval faollashtirish kerak,
+    // aks holda «parol berdim, baribir kira olmayapti» degan holat chiqadi.
+    if (!admin.isActive) {
+      throw new BadRequestException(
+        'Rahbar hisobi bloklangan — avval uni faollashtirish kerak',
+      );
+    }
+    await this.userRepo.save(admin);
+
+    await this.securityAudit.record({
+      event: SecurityAuditEvent.USER_PASSWORD_RESET,
+      success: true,
+      companyId: company.id,
+      actorId: actor.userId,
+      actorRole: actor.role,
+      targetUserId: admin.id,
+      phoneAttempt: admin.phone,
+      meta,
+      metadata: { byPlatform: true },
+    });
+
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.COMPANY,
+      entityId: company.id,
+      action: DomainAuditAction.UPDATE,
+      actor,
+      note: 'admin_password_reset',
+      snapshot: { fullName: admin.fullName, phone: admin.phone },
+      companyId: company.id,
+    });
+
+    return {
+      id: admin.id,
+      fullName: admin.fullName,
+      phone: admin.phone,
+      temporaryPassword,
+    };
+  }
+
+  /**
+   * Platformaning o'z korxonasiga tegib bo'lmaydi.
+   *
+   * U super admin hisobini saqlaydi: arxivlash uni bloklangan holatga
+   * tushiradi, o'chirish esa super adminni ham o'chirib yuboradi va
+   * platformaga kirishning imkoni qolmaydi (qaytarib bo'lmaydigan xato).
+   */
+  private async assertNotPlatform(
+    company: Company,
+    action: string,
+  ): Promise<void> {
+    if (await this.platformTenant.isPlatform(company.id)) {
+      throw new BadRequestException(
+        `«${company.name}» — platformaning o'z korxonasi, uni ${action} mumkin emas.`,
+      );
+    }
+  }
+
+  /**
+   * Korxonani butunlay o'chirish — FAQAT ish ma'lumoti bo'lmaganda.
+   *
+   * Noto'g'ri kiritilgan (xato nom, dubl, sinov) korxonalar uchun. Ichida
+   * buyurtma, mijoz, to'lov yoki chiqim bo'lsa o'chirilmaydi: bu yozuvlar
+   * nizoda va hisobotda kerak bo'ladi, ularni yo'qotib bo'lmaydi —
+   * bunday korxona arxivlanadi.
+   */
+  async remove(id: string, actor: AuthUser, confirmName?: string) {
+    const company = await this.findOne(id);
+    await this.assertNotPlatform(company, "o'chirish");
+    const usage = await this.getUsage(id);
+
+    if (usage.hasBusinessData) {
+      // Ma'lumotli korxonani o'chirish — ATAYLAB og'ir yo'l: u faqat
+      // arxivda saqlash muddatini o'tab bo'lgan bo'lsa va super admin
+      // korxona nomini qo'lda yozib tasdiqlasa mumkin.
+      const eligible = await this.isPurgeEligible(company);
+      if (!eligible.ok) {
+        throw new BadRequestException(eligible.reason);
+      }
+      if (confirmName?.trim() !== company.name) {
+        throw new BadRequestException(
+          `Tasdiqlash uchun korxona nomini aynan yozing: «${company.name}»`,
+        );
+      }
+    }
+
+    // Iz o'chib ketmasin: yozuv maqsad korxonaga emas, amalni bajargan
+    // platformaga yoziladi — aks holda korxona bilan birga o'chib ketardi.
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.COMPANY,
+      entityId: id,
+      action: DomainAuditAction.DELETE,
+      actor,
+      note: 'delete',
+      snapshot: { name: company.name, phone: company.phone, usage },
+      companyId: actor.companyId ?? id,
+    });
+
+    await this.dataSource.transaction(async (manager) => {
+      // Ko'p tenant jadvalida `companies` ga FK yo'q — shunchaki `company_id`
+      // ustuni bor. Qo'lda yozilgan ro'yxat vaqt o'tishi bilan eskiradi va
+      // jimgina yetim qatorlar qoldiradi, shuning uchun jadvallar sxemadan
+      // o'qiladi. Bu faqat bo'sh korxonada ishlaydi (yuqorida tekshirilgan).
+      const tables = (await manager.query(
+        `SELECT table_name FROM information_schema.columns
+         WHERE column_name = 'company_id' AND table_schema = 'public'`,
+      )) as Array<{ table_name: string }>;
+
+      for (const { table_name } of tables) {
+        await manager.query(
+          `DELETE FROM "${table_name}" WHERE company_id = $1`,
+          [id],
+        );
+      }
+
+      await manager.query(`DELETE FROM "companies" WHERE id = $1`, [id]);
+    });
+
+    this.companyAccess.invalidate(id);
+    this.logger.warn(`Korxona o'chirildi: ${company.name} (${id})`);
+
+    return { deleted: true, name: company.name };
+  }
+
+  async update(id: string, dto: UpdateCompanyDto, actor?: AuthUser) {
+    const company = await this.findOne(id);
+    const before = this.companyAuditSnapshot(company);
+
+    if (dto.name !== undefined) company.name = dto.name;
+    if (dto.phone !== undefined) company.phone = dto.phone?.trim() || null;
+    if (dto.customerPhone !== undefined) {
+      company.customerPhone = dto.customerPhone?.trim() || null;
+    }
+    if (dto.address !== undefined) {
+      company.address = dto.address?.trim() || null;
+    }
+    if (dto.subscriptionStatus !== undefined) {
+      company.subscriptionStatus = dto.subscriptionStatus;
+    }
+
+    // `isActive` ataylab sinxronlanmaydi: u arxivlash uchun alohida richag,
+    // obuna holati esa muddat bilan birga hisoblanadi.
+    const saved = await this.companyRepo.save(company);
+    this.companyAccess.invalidate(id);
+
+    const after = this.companyAuditSnapshot(company);
+    const changes = diffFields(before, after);
+    if (hasChanges(changes)) {
+      await this.domainAudit.record({
+        entityType: DomainAuditEntityType.COMPANY,
+        entityId: id,
+        action: DomainAuditAction.UPDATE,
+        actor,
+        note: 'platform_update',
+        snapshot: { before, after, changes },
+        companyId: id,
+      });
+    }
+
+    return saved;
   }
 }

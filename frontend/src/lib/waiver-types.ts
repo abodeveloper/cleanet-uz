@@ -9,32 +9,14 @@ import {
 } from 'lucide-react';
 import type { BadgeProps } from '@/components/ui/badge';
 
-export type WaiverTypeId =
-  | 'threshold'
-  | 'uncollectible'
-  | 'goodwill'
-  | 'quality'
-  | 'error'
-  | 'other';
+export {
+  WAIVER_TYPE_IDS,
+  WAIVER_TYPE_MANUAL_IDS,
+  isWaiverTypeId,
+} from '@/modules/reports/waiver-type-ids';
+export type { WaiverTypeId } from '@/modules/reports/waiver-type-ids';
 
-/** Hisobot filtr / badge — barcha turlar. */
-export const WAIVER_TYPE_IDS: WaiverTypeId[] = [
-  'threshold',
-  'uncollectible',
-  'goodwill',
-  'quality',
-  'error',
-  'other',
-];
-
-/** Qarz yopishda qo‘lda tanlanadigan turlar (threshold tizimniki). */
-export const WAIVER_TYPE_MANUAL_IDS: Exclude<WaiverTypeId, 'threshold'>[] = [
-  'uncollectible',
-  'goodwill',
-  'quality',
-  'error',
-  'other',
-];
+import type { WaiverTypeId } from '@/modules/reports/waiver-type-ids';
 
 export const WAIVER_TYPE_META: Record<
   WaiverTypeId,
@@ -47,7 +29,3 @@ export const WAIVER_TYPE_META: Record<
   error: { icon: AlertTriangle, variant: 'warning' },
   other: { icon: CircleHelp, variant: 'outline' },
 };
-
-export function isWaiverTypeId(value: string | null | undefined): value is WaiverTypeId {
-  return !!value && (WAIVER_TYPE_IDS as string[]).includes(value);
-}

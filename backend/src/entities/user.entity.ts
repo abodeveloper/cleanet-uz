@@ -66,6 +66,18 @@ export class User extends BaseTenantEntity {
   })
   telegramChatId: string | null;
 
+  /**
+   * IP telefoniyadagi ichki raqam (masalan `101`). Kiruvchi qo'ng'iroq shu
+   * orqali xodimga bog'lanadi — provayder faqat ichki raqamni yuboradi.
+   */
+  @Column({
+    name: 'telephony_extension',
+    type: 'varchar',
+    length: 20,
+    nullable: true,
+  })
+  telephonyExtension: string | null;
+
   /** Telegram @username (ixtiyoriy; foydalanuvchi o‘zgartirishi mumkin). */
   @Column({
     name: 'telegram_username',

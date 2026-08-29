@@ -21,6 +21,8 @@ interface ConfirmDialogProps {
   confirmLabel?: string;
   confirmVariant?: 'destructive' | 'default';
   confirmDisabled?: boolean;
+  /** Tasdiqdan oldin to'ldiriladigan qo'shimcha maydonlar (masalan joy). */
+  children?: React.ReactNode;
 }
 
 export function ConfirmDialog({
@@ -34,6 +36,7 @@ export function ConfirmDialog({
   confirmLabel,
   confirmVariant = 'destructive',
   confirmDisabled,
+  children,
 }: ConfirmDialogProps) {
   const { t } = useTranslation();
 
@@ -46,9 +49,12 @@ export function ConfirmDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        {error ? (
-          <DialogBody>
-            <p className="text-sm text-destructive">{error}</p>
+        {children || error ? (
+          <DialogBody className="space-y-3">
+            {children}
+            {error ? (
+              <p className="text-sm text-destructive">{error}</p>
+            ) : null}
           </DialogBody>
         ) : null}
         <DialogFooter>

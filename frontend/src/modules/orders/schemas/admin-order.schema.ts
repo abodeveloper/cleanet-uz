@@ -6,13 +6,13 @@ const servicePriceOverrideSchema = z.object({
   unitPrice: z.string(),
 });
 
+/** Buyum o'lchami / birlik narxi tuzatish — nuqson va javon boshqa forma. */
 export const correctOrderItemSchema = z
   .object({
     width: z.string(),
     length: z.string(),
     quantity: z.string(),
     unitPrice: z.string(),
-    rackNumber: z.string(),
     note: z.string(),
   })
   .superRefine((data, ctx) => {
@@ -21,12 +21,11 @@ export const correctOrderItemSchema = z
       (data.length && isNonNegativeNumber(data.length));
     const hasQuantity = data.quantity && isNonNegativeNumber(data.quantity);
     const hasPrice = data.unitPrice && isNonNegativeNumber(data.unitPrice);
-    const hasRack = data.rackNumber.trim().length > 0;
 
-    if (!hasMeasure && !hasQuantity && !hasPrice && !hasRack) {
+    if (!hasMeasure && !hasQuantity && !hasPrice) {
       ctx.addIssue({
         code: 'custom',
-        message: 'Kamida bitta maydonni o\'zgartiring',
+        message: "Kamida bitta maydonni o'zgartiring",
         path: ['width'],
       });
     }
@@ -34,13 +33,30 @@ export const correctOrderItemSchema = z
     if (data.unitPrice && !isNonNegativeNumber(data.unitPrice)) {
       ctx.addIssue({
         code: 'custom',
-        message: 'To\'g\'ri narx kiriting',
+        message: "To'g'ri narx kiriting",
         path: ['unitPrice'],
       });
     }
   });
 
 export type CorrectOrderItemFormData = z.infer<typeof correctOrderItemSchema>;
+
+export const correctOrderItemDefectSchema = z.object({
+  defectNote: z.string(),
+  defectPhotos: z.array(z.string()),
+});
+
+export type CorrectOrderItemDefectFormData = z.infer<
+  typeof correctOrderItemDefectSchema
+>;
+
+export const correctOrderItemRackSchema = z.object({
+  rackNumber: z.string(),
+});
+
+export type CorrectOrderItemRackFormData = z.infer<
+  typeof correctOrderItemRackSchema
+>;
 
 function validateDiscountFields(
   data: {
@@ -82,7 +98,7 @@ function validateDiscountFields(
   if (data.discountAmount && !isNonNegativeNumber(data.discountAmount)) {
     ctx.addIssue({
       code: 'custom',
-      message: 'Chegirma summasini kiriting',
+      message: "Chegirma summasini kiriting",
       path: ['discountAmount'],
     });
   }
@@ -102,6 +118,8 @@ export const updateOrderAdminSchema = z
     driverNote: z.string(),
     deliveryNotes: z.string(),
     priority: z.enum(['normal', 'express']),
+    priorityReason: z.string(),
+    promisedAt: z.string(),
     discountEnabled: z.boolean(),
     discountPercent: z.string(),
     discountAmount: z.string(),
@@ -110,3 +128,6 @@ export const updateOrderAdminSchema = z
   .superRefine(validateDiscountFields);
 
 export type UpdateOrderAdminFormData = z.infer<typeof updateOrderAdminSchema>;
+
+/** Admin tahriri qisman yuboriladi — bo‘limlar bir-birini o‘chirib yubormasin. */
+export type UpdateOrderAdminPayload = Partial<UpdateOrderAdminFormData>;

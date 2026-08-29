@@ -3,7 +3,7 @@ import { fromDatetimeLocalValue } from '@/lib/format-date';
 import { buildDiscountPayload } from '../lib/discount-payload';
 import { buildPaymentPayload } from '../lib/payment-payload';
 import type { CompletePaymentFormData, CreateOrderFormData } from '../schemas/order.schema';
-import type { UpdateOrderAdminFormData } from '../schemas/admin-order.schema';
+import type { UpdateOrderAdminPayload } from '../schemas/admin-order.schema';
 import type { PaginatedResponse } from '@/api/types';
 import type {
   AssignDeliveryPayload,
@@ -22,6 +22,7 @@ import type {
   WarehouseOrder,
   WarehouseCounts,
   OperatorReadyCounts,
+  OpsQueueCounts,
 } from '../types/order.types';
 
 export const ordersApi = {
@@ -42,6 +43,11 @@ export const ordersApi = {
       fulfillmentMode: data.fulfillmentMode,
       notes: data.notes || undefined,
       priority: data.priority,
+      priorityReason:
+        data.priority === 'express'
+          ? data.priorityReason?.trim() || undefined
+          : undefined,
+      promisedAt: fromDatetimeLocalValue(data.promisedAt) || undefined,
     };
     if (data.fulfillmentMode === 'on_site') {
       payload.onSiteWasherId = data.onSiteWasherId || undefined;
@@ -84,6 +90,9 @@ export const ordersApi = {
       .get<PaginatedResponse<OperatorReadyOrder>>('/orders/operator-ready', { params })
       .then((r) => r.data),
 
+  getOpsQueueCounts: () =>
+    api.get<OpsQueueCounts>('/orders/ops-counts').then((r) => r.data),
+
   getOperatorReadyCounts: () =>
     api
       .get<OperatorReadyCounts>('/orders/operator-ready/counts')
@@ -92,8 +101,14 @@ export const ordersApi = {
   claimPickup: (orderId: string) =>
     api.post(`/orders/${orderId}/claim`).then((r) => r.data),
 
+  releaseClaim: (orderId: string) =>
+    api.post(`/orders/${orderId}/release-claim`).then((r) => r.data),
+
   confirmEnRoute: (orderId: string) =>
     api.post(`/orders/${orderId}/confirm-en-route`).then((r) => r.data),
+
+  undoEnRoute: (orderId: string) =>
+    api.post(`/orders/${orderId}/undo-en-route`).then((r) => r.data),
 
   recordPickupItems: (orderId: string, lines: PickupLinePayload[]) =>
     api.post(`/orders/${orderId}/pickup-items`, { lines }).then((r) => r.data),
@@ -235,8 +250,17 @@ export const ordersApi = {
       })
       .then((r) => r.data),
 
-  completeWash: (itemId: string) =>
-    api.patch(`/orders/items/${itemId}/complete-wash`).then((r) => r.data),
+  completeWash: (itemId: string, data?: { dryingLocation?: string }) =>
+    api.patch(`/orders/items/${itemId}/complete-wash`, data).then((r) => r.data),
+
+  undoWashStart: (itemId: string) =>
+    api.post(`/orders/items/${itemId}/undo-wash-start`).then((r) => r.data),
+
+  undoWashComplete: (itemId: string) =>
+    api.post(`/orders/items/${itemId}/undo-wash-complete`).then((r) => r.data),
+
+  cancelWashJoin: (itemId: string) =>
+    api.post(`/orders/items/${itemId}/cancel-wash-join`).then((r) => r.data),
 
   startPackaging: (
     itemId: string,
@@ -269,6 +293,21 @@ export const ordersApi = {
   completePackaging: (itemId: string, rackNumber?: string) =>
     api
       .patch(`/orders/items/${itemId}/complete-packaging`, { rackNumber })
+      .then((r) => r.data),
+
+  undoPackagingStart: (itemId: string) =>
+    api
+      .post(`/orders/items/${itemId}/undo-packaging-start`)
+      .then((r) => r.data),
+
+  undoPackagingComplete: (itemId: string) =>
+    api
+      .post(`/orders/items/${itemId}/undo-packaging-complete`)
+      .then((r) => r.data),
+
+  cancelPackagingJoin: (itemId: string) =>
+    api
+      .post(`/orders/items/${itemId}/cancel-packaging-join`)
       .then((r) => r.data),
 
   rewashItem: (
@@ -378,10 +417,12 @@ export const ordersApi = {
       extraCategories?: string[];
       note?: string;
       expectedRetrievalAt?: string;
+      intakeLocation?: string;
     },
   ) =>
     api
       .post(`/orders/${orderId}/confirm-intake`, {
+        intakeLocation: data.intakeLocation?.trim() || undefined,
         disposition: data.disposition,
         category: data.category,
         extraCategories: data.extraCategories?.length
@@ -454,12 +495,19 @@ export const ordersApi = {
 
   confirmStorage: (
     orderId: string,
-    data: { warehouseLocation: string; expectedRetrievalAt?: string },
+    data: { warehouseLocation?: string; expectedRetrievalAt?: string },
   ) =>
     api
       .post(`/orders/${orderId}/confirm-storage`, {
-        warehouseLocation: data.warehouseLocation.trim(),
+        warehouseLocation: data.warehouseLocation?.trim() || undefined,
         expectedRetrievalAt: fromDatetimeLocalValue(data.expectedRetrievalAt),
+      })
+      .then((r) => r.data),
+
+  updateIntakeLocation: (orderId: string, intakeLocation: string) =>
+    api
+      .patch(`/orders/${orderId}/intake-location`, {
+        intakeLocation: intakeLocation.trim() || undefined,
       })
       .then((r) => r.data),
 
@@ -491,25 +539,42 @@ export const ordersApi = {
       unitPrice?: number;
       rackNumber?: string;
       note?: string;
+      defectNote?: string;
+      defectPhotos?: string[];
     },
   ) => api.patch(`/orders/items/${itemId}/correction`, data).then((r) => r.data),
 
   deleteOrderItem: (itemId: string) =>
     api.delete(`/orders/items/${itemId}`).then((r) => r.data),
 
-  updateOrderAdmin: (orderId: string, data: UpdateOrderAdminFormData) => {
-    const payload: Record<string, unknown> = {
-      notes: data.notes || undefined,
-      deliveryNotes: data.deliveryNotes || undefined,
-      priority: data.priority,
-    };
+  updateOrderAdmin: (orderId: string, data: UpdateOrderAdminPayload) => {
+    const payload: Record<string, unknown> = {};
 
-    // Admin dialogda bitta maydon — backend fulfillmentMode bo‘yicha ajratadi
-    if (data.driverNote?.trim()) {
-      payload.driverNote = data.driverNote.trim();
+    if (data.notes !== undefined) payload.notes = data.notes;
+    if (data.deliveryNotes !== undefined) payload.deliveryNotes = data.deliveryNotes;
+    // Bo‘sh qator ham yuboriladi — izohni tozalash uchun.
+    if (data.driverNote !== undefined) payload.driverNote = data.driverNote;
+    if (data.priority !== undefined) {
+      payload.priority = data.priority;
+      payload.priorityReason =
+        data.priority === 'express'
+          ? data.priorityReason?.trim() || null
+          : null;
     }
-
-    Object.assign(payload, buildDiscountPayload(data));
+    if (data.promisedAt !== undefined) {
+      payload.promisedAt = fromDatetimeLocalValue(data.promisedAt) || null;
+    }
+    if (data.discountEnabled !== undefined) {
+      Object.assign(
+        payload,
+        buildDiscountPayload({
+          discountEnabled: data.discountEnabled,
+          discountPercent: data.discountPercent ?? '',
+          discountAmount: data.discountAmount ?? '',
+          servicePriceOverrides: data.servicePriceOverrides ?? [],
+        }),
+      );
+    }
 
     return api.patch<OrderDetail>(`/orders/${orderId}/admin-details`, payload).then((r) => r.data);
   },

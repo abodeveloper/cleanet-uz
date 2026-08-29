@@ -63,6 +63,7 @@ export function AdminDashboard() {
               icon={TrendingUp}
               label={t('dashboard.metric.todayIncome')}
               value={formatMoney(stats?.todayRevenue ?? 0)}
+              hint={t('dashboard.metricHints.todayIncome')}
               tone="green"
             />
           </Link>
@@ -70,6 +71,7 @@ export function AdminDashboard() {
             icon={Wallet}
             label={t('dashboard.metric.netProfit')}
             value={formatMoney(finance?.netProfit ?? 0)}
+            hint={t('dashboard.metricHints.netProfit')}
             tone="teal"
           />
           <Link to="/finance/expenses" className="block">
@@ -77,6 +79,7 @@ export function AdminDashboard() {
               icon={TrendingDown}
               label={t('dashboard.metric.expenses')}
               value={formatMoney(finance?.totalExpenses ?? 0)}
+              hint={t('dashboard.metricHints.expenses')}
               tone="red"
             />
           </Link>
@@ -85,6 +88,7 @@ export function AdminDashboard() {
               icon={Coins}
               label={t('dashboard.metric.totalDebt')}
               value={formatMoney(finance?.totalDebt ?? 0)}
+              hint={t('dashboard.metricHints.totalDebt')}
               tone="amber"
             />
           </Link>
@@ -98,6 +102,7 @@ export function AdminDashboard() {
           <MetricCard
             label={t('dashboard.metric.ordersInProgress')}
             value={stats?.pendingOrders ?? 0}
+            hint={t('dashboard.metricHints.ordersInProgress')}
             icon={ShoppingBag}
             tone="blue"
             sub={
@@ -110,18 +115,21 @@ export function AdminDashboard() {
           <MetricCard
             label={t('dashboard.metric.completedToday')}
             value={stats?.todayCompleted ?? 0}
+            hint={t('dashboard.metricHints.completedToday')}
             icon={CheckCircle2}
             tone="green"
           />
           <MetricCard
             label={t('dashboard.metric.washedItems')}
             value={stats?.washerKpiItems ?? 0}
+            hint={t('dashboard.metricHints.washedItems')}
             icon={Sparkles}
             tone="teal"
           />
           <MetricCard
             label={t('dashboard.stats.customers')}
             value={stats?.totalCustomers ?? 0}
+            hint={t('dashboard.metricHints.customers')}
             icon={Users}
             tone="violet"
             sub={t('dashboard.metric.todaySub', { count: stats?.todayNewCustomers ?? 0 })}
@@ -138,6 +146,7 @@ export function AdminDashboard() {
             icon={Inbox}
             label={t('dashboard.attention.pendingIntake')}
             count={intakeCount}
+            hint={t('dashboard.attentionHints.pendingIntake')}
             to="/intake"
             tone="amber"
             emptyLabel={t('dashboard.attention.noIntake')}
@@ -147,6 +156,7 @@ export function AdminDashboard() {
             label={t('dashboard.attention.pendingHandover')}
             count={handoverCount}
             amount={formatMoney(handoverSum)}
+            hint={t('dashboard.attentionHints.pendingHandover')}
             to="/cash-handover"
             tone="amber"
             emptyLabel={t('dashboard.attention.allSettled')}
@@ -156,6 +166,7 @@ export function AdminDashboard() {
             label={t('dashboard.attention.pendingExpenses')}
             count={expenses?.pendingCount ?? 0}
             amount={formatMoney(expenses?.pendingAmount ?? 0)}
+            hint={t('dashboard.attentionHints.pendingExpenses')}
             to="/finance/expenses"
             tone="amber"
             emptyLabel={t('dashboard.attention.noPending')}
@@ -165,6 +176,7 @@ export function AdminDashboard() {
             label={t('dashboard.attention.overdueDebtors')}
             count={debtors?.overdueCount ?? 0}
             amount={formatMoney(debtors?.overdueAmount ?? 0)}
+            hint={t('dashboard.attentionHints.overdueDebtors')}
             to="/debtors"
             tone="red"
             emptyLabel={t('dashboard.attention.noDebtors')}

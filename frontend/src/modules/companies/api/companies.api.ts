@@ -1,30 +1,74 @@
 import { api } from '@/api';
 import type {
+  CompanyAdminFormData,
   CreateCompanyFormData,
-  UpdateCompanyStatusFormData,
+  EditCompanyFormData,
 } from '../schemas/company.schema';
 import type {
   Company,
-  CompanyStats,
+  CompanyAdminCredentials,
+  CompanyOverview,
   CreateCompanyResponse,
 } from '../types/company.types';
 
 export const companiesApi = {
-  getStats: () =>
-    api.get<CompanyStats>('/companies/stats').then((r) => r.data),
-
   create: (data: CreateCompanyFormData) =>
     api
       .post<CreateCompanyResponse>('/companies', {
         name: data.name,
         phone: data.phone || undefined,
-        subscriptionStatus: data.subscriptionStatus,
+        trialDays: Number(data.trialDays),
         adminFullName: data.adminFullName || undefined,
         adminPhone: data.adminPhone,
         adminPassword: data.adminPassword || undefined,
       })
       .then((r) => r.data),
 
-  updateStatus: (id: string, data: UpdateCompanyStatusFormData) =>
-    api.patch<Company>(`/companies/${id}`, data).then((r) => r.data),
+  update: (id: string, data: EditCompanyFormData) =>
+    api
+      .patch<Company>(`/companies/${id}`, {
+        name: data.name,
+        phone: data.phone?.trim() ?? '',
+      })
+      .then((r) => r.data),
+
+  getOverview: (id: string) =>
+    api.get<CompanyOverview>(`/companies/${id}/overview`).then((r) => r.data),
+
+  /** Rahbarsiz qolgan korxonaga rahbar tayinlash (faqat platforma). */
+  createAdmin: (id: string, data: CompanyAdminFormData) =>
+    api
+      .post<CompanyAdminCredentials>(`/companies/${id}/admins`, {
+        phone: data.phone,
+        fullName: data.fullName?.trim() || undefined,
+        password: data.password?.trim() || undefined,
+      })
+      .then((r) => r.data),
+
+  /** Rahbar parolini tiklash — yangi parol bir marta qaytariladi. */
+  resetAdminPassword: (id: string, password?: string) =>
+    api
+      .post<CompanyAdminCredentials>(`/companies/${id}/admins/reset-password`, {
+        password: password?.trim() || undefined,
+      })
+      .then((r) => r.data),
+
+  /** Butun ish ma'lumoti — tozalashdan oldin nusxa olish uchun. */
+  exportData: (id: string) =>
+    api
+      .get<Blob>(`/companies/${id}/export`, { responseType: 'blob' })
+      .then((r) => r.data),
+
+  archive: (id: string) =>
+    api.post<Company>(`/companies/${id}/archive`, {}).then((r) => r.data),
+
+  restore: (id: string) =>
+    api.post<Company>(`/companies/${id}/restore`, {}).then((r) => r.data),
+
+  remove: (id: string, confirmName?: string) =>
+    api
+      .delete<{ deleted: boolean; name: string }>(`/companies/${id}`, {
+        params: confirmName ? { confirmName } : undefined,
+      })
+      .then((r) => r.data),
 };

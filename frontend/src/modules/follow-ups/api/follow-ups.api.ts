@@ -76,6 +76,11 @@ export const followUpsApi = {
       }
       payload.notes = data.notes || undefined;
       payload.priority = data.priority;
+      if (data.priority === 'express' && data.priorityReason?.trim()) {
+        payload.priorityReason = data.priorityReason.trim();
+      }
+      const promised = fromDatetimeLocalValue(data.promisedAt);
+      if (promised) payload.promisedAt = promised;
       const { discountType: _discountType, ...discount } = buildDiscountPayload(data);
       Object.assign(payload, discount);
     }

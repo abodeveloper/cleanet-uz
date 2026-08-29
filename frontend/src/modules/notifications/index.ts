@@ -3,6 +3,7 @@ export type {
   NotificationCategory,
   NotificationsPage,
   NotificationStreamEvent,
+  OpsStreamTopic,
   NotificationSettingsResponse,
   NotificationTopicSetting,
   NotificationChannelKey,
@@ -18,5 +19,5 @@ export {
   useNotificationSettings,
   useUpdateNotificationSettings,
 } from './hooks/useNotifications';
-export { useNotificationStream } from './hooks/useNotificationStream';
+export { useRealtimeStream } from './hooks/useRealtimeStream';
 export { useRenderNotification } from './lib/render-notification';

@@ -45,6 +45,10 @@ const TYPE_TO_MSG: Record<string, string> = {
   quality_call_reminder: 'quality_call_reminder',
   quality_complaint: 'quality_complaint',
   express_waiting: 'express_waiting',
+  priority_changed: 'priority_changed_express',
+  express_stuck_wash: 'express_stuck_wash',
+  express_stuck_pack: 'express_stuck_pack',
+  express_stuck_ready: 'express_stuck_ready',
 };
 
 // Bildirishnomani joriy tilda chizadi. Backend `data.msg` (xabar kaliti) va xom

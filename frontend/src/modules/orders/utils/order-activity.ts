@@ -1,5 +1,6 @@
 import type { OrderActivityLog } from '@/modules/orders';
 import { formatMoney, formatSqMeterLabel } from '@/lib/utils';
+import { formatShortId } from '@/modules/orders/utils/short-id';
 
 type StatusLabels = Record<string, string>;
 type RoleLabels = Record<string, string>;
@@ -140,61 +141,61 @@ export function describeOrderActivity(
     case 'item_status_changed':
       if (meta.isRewash) {
         return t('orderDetail.activity.itemSentForRewash', {
-          shortId: log.shortId ?? '—',
+          shortId: formatShortId(log.shortId ?? '—'),
         });
       }
       // Legacy: qo'shilish hodisalari ilgari status o'zgarishi sifatida yozilgan
       if (meta.washerJoined || log.fromStatus === log.toStatus) {
         return t('orderDetail.activity.washerJoined', {
-          shortId: log.shortId ?? '—',
+          shortId: formatShortId(log.shortId ?? '—'),
           name: String(meta.washerName ?? log.performedBy?.fullName ?? '—'),
         });
       }
       return t('orderDetail.activity.itemStatusChanged', {
-        shortId: log.shortId ?? '—',
+        shortId: formatShortId(log.shortId ?? '—'),
         from: statusLabel(orderStatus, log.fromStatus),
         to: statusLabel(orderStatus, log.toStatus),
       });
     case 'washer_joined':
       if (meta.washersUpdated) {
         return t('orderDetail.activity.washersUpdated', {
-          shortId: log.shortId ?? '—',
+          shortId: formatShortId(log.shortId ?? '—'),
           count: Number(meta.washerCount ?? 0),
         });
       }
       return t('orderDetail.activity.washerJoined', {
-        shortId: log.shortId ?? '—',
+        shortId: formatShortId(log.shortId ?? '—'),
         name: String(meta.washerName ?? '—'),
       });
     case 'washer_join_requested':
       return t('orderDetail.activity.washerJoinRequested', {
-        shortId: log.shortId ?? '—',
+        shortId: formatShortId(log.shortId ?? '—'),
         name: String(meta.washerName ?? '—'),
       });
     case 'washer_removed':
       return t('orderDetail.activity.washerRemoved', {
-        shortId: log.shortId ?? '—',
+        shortId: formatShortId(log.shortId ?? '—'),
         name: String(meta.washerName ?? '—'),
       });
     case 'packager_joined':
       if (meta.packagersUpdated) {
         return t('orderDetail.activity.packagersUpdated', {
-          shortId: log.shortId ?? '—',
+          shortId: formatShortId(log.shortId ?? '—'),
           count: Number(meta.packagerCount ?? 0),
         });
       }
       return t('orderDetail.activity.packagerJoined', {
-        shortId: log.shortId ?? '—',
+        shortId: formatShortId(log.shortId ?? '—'),
         name: String(meta.packagerName ?? '—'),
       });
     case 'packager_join_requested':
       return t('orderDetail.activity.packagerJoinRequested', {
-        shortId: log.shortId ?? '—',
+        shortId: formatShortId(log.shortId ?? '—'),
         name: String(meta.packagerName ?? '—'),
       });
     case 'packager_removed':
       return t('orderDetail.activity.packagerRemoved', {
-        shortId: log.shortId ?? '—',
+        shortId: formatShortId(log.shortId ?? '—'),
         name: String(meta.packagerName ?? '—'),
       });
     case 'payment_received':
@@ -274,10 +275,24 @@ export function describeOrderActivity(
       });
     case 'order_item_corrected':
       return t('orderDetail.activity.itemCorrected', {
-        shortId: log.shortId ?? '—',
+        shortId: formatShortId(log.shortId ?? '—'),
       });
     case 'order_updated':
       return t('orderDetail.activity.orderUpdated');
+    case 'priority_changed': {
+      const to = (meta.changes as { priority?: { to?: string } } | undefined)
+        ?.priority?.to;
+      const reason =
+        typeof meta.note === 'string' && meta.note.trim()
+          ? t('orderDetail.activity.priorityChangedReason', {
+              reason: meta.note.trim(),
+            })
+          : '';
+      if (to === 'express') {
+        return t('orderDetail.activity.priorityChangedExpress', { reason });
+      }
+      return t('orderDetail.activity.priorityChangedNormal');
+    }
     case 'order_items_added':
       if (meta.isRewash) {
         return t('orderDetail.activity.onSiteRewashStarted', {
@@ -294,7 +309,7 @@ export function describeOrderActivity(
       );
     case 'order_item_removed':
       return t('orderDetail.activity.orderItemRemoved', {
-        shortId: log.shortId ?? '—',
+        shortId: formatShortId(log.shortId ?? '—'),
       });
     case 'storage_requested':
       return t('orderDetail.activity.storageRequested');
@@ -345,6 +360,11 @@ export function describeOrderActivity(
       return t('orderDetail.activity.intakePending');
     case 'intake_confirmed':
       return t('orderDetail.activity.intakeConfirmed');
+    case 'order_status_changed':
+      return t('orderDetail.activity.orderStatusChanged', {
+        from: statusLabel(orderStatus, log.fromStatus),
+        to: statusLabel(orderStatus, log.toStatus),
+      });
     default:
       return log.activityType;
   }

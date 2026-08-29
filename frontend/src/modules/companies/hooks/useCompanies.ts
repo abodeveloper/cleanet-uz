@@ -3,17 +3,10 @@ import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
 import { companiesApi } from '../api/companies.api';
 import type {
+  CompanyAdminFormData,
   CreateCompanyFormData,
-  UpdateCompanyStatusFormData,
+  EditCompanyFormData,
 } from '../schemas/company.schema';
-
-export function useCompanyStats(enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.companies.stats,
-    queryFn: companiesApi.getStats,
-    enabled,
-  });
-}
 
 export function useCreateCompany() {
   const queryClient = useQueryClient();
@@ -22,27 +15,89 @@ export function useCreateCompany() {
     mutationFn: (data: CreateCompanyFormData) => companiesApi.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.companies.all });
+      queryClient.invalidateQueries({ queryKey: ['platform', 'dashboard'] });
       appToast.success('toast.companies.created');
     },
     onError: appToast.fromError,
   });
 }
 
-export function useUpdateCompanyStatus() {
+export function useCompanyOverview(id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.companies.overview(id ?? ''),
+    queryFn: () => companiesApi.getOverview(id as string),
+    enabled: Boolean(id),
+  });
+}
+
+/** Korxona ustidagi amallar — ro'yxat, statistika va kartani birga yangilaydi. */
+function useCompanyMutation<TVars, TData = unknown>(
+  companyId: string,
+  fn: (vars: TVars) => Promise<TData>,
+  successKey: string,
+) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({
-      id,
-      data,
-    }: {
-      id: string;
-      data: UpdateCompanyStatusFormData;
-    }) => companiesApi.updateStatus(id, data),
+    mutationFn: fn,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.companies.all });
-      appToast.success('toast.companies.statusUpdated');
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.subscription.company(companyId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.companies.overview(companyId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: ['platform', 'dashboard'],
+      });
+      appToast.success(successKey);
     },
     onError: appToast.fromError,
   });
+}
+
+export function useUpdateCompany(id: string) {
+  return useCompanyMutation(
+    id,
+    (data: EditCompanyFormData) => companiesApi.update(id, data),
+    'toast.companies.updated',
+  );
+}
+
+/**
+ * Rahbar tayinlash / parolini tiklash — natijada vaqtinchalik parol keladi va
+ * u faqat bir marta ko'rsatiladi, shuning uchun chaqiruvchi uni saqlab qoladi.
+ */
+export function useCreateCompanyAdmin(id: string) {
+  return useCompanyMutation(
+    id,
+    (data: CompanyAdminFormData) => companiesApi.createAdmin(id, data),
+    'toast.companies.adminCreated',
+  );
+}
+
+export function useResetCompanyAdminPassword(id: string) {
+  return useCompanyMutation(
+    id,
+    (password?: string) => companiesApi.resetAdminPassword(id, password),
+    'toast.companies.adminPasswordReset',
+  );
+}
+
+export function useArchiveCompany(id: string) {
+  return useCompanyMutation(id, () => companiesApi.archive(id), 'toast.companies.archived');
+}
+
+export function useRestoreCompany(id: string) {
+  return useCompanyMutation(id, () => companiesApi.restore(id), 'toast.companies.restored');
+}
+
+export function useDeleteCompany(id: string) {
+  return useCompanyMutation(
+    id,
+    // Ma'lumotli korxonani o'chirishda server nomni tasdiqlashni talab qiladi.
+    (confirmName?: string) => companiesApi.remove(id, confirmName),
+    'toast.companies.deleted',
+  );
 }

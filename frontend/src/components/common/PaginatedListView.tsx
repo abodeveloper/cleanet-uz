@@ -53,7 +53,9 @@ export function PaginatedListView<T>({
   }
 
   if (isLoading && !data.length) {
-    return <ListLoadingState bare={bare} rows={limit <= 10 ? limit : 6} />;
+    return (
+      <ListLoadingState bare={bare} rows={5} variant={bare ? 'cards' : 'table'} />
+    );
   }
 
   if (!data.length) {

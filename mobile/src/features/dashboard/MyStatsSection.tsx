@@ -1,0 +1,155 @@
+import { useRouter } from 'expo-router';
+import {
+  CheckCircle2,
+  Coins,
+  Package,
+  Ruler,
+  ShieldCheck,
+  TrendingUp,
+  Truck,
+  Wallet,
+} from 'lucide-react-native';
+import { View } from 'react-native';
+import { monthToDateRange, useMyPayrollSummary, formatWorkerMeasureBreakdown, formatWorkShareCount, formatQualityScore, formatRewashRateOneDecimal } from '@/modules/payroll';
+import { MetricCard, MetricGrid } from '~/components/ui';
+import { SectionLabel } from '~/features/dashboard/HeroActionCard';
+import { useTranslation } from '~/i18n';
+import { formatMoney, formatNumber } from '~/lib/format';
+
+/**
+ * Xodimning shu oylik shaxsiy ko'rsatkichlari — web'dagi
+ * `MyPayCard` / `MyEarningsCards` bilan bir xil ma'lumot.
+ *
+ * `variant`:
+ *  - `pay`  — operator/kassir: taxminiy haq = baza + o'zgaruvchi
+ *  - `work` — maydon xodimi: bajarilgan ish, hajm, sifat, taxminiy haq
+ *    (haydovchida hajm/sifat o'rniga safar soni — haqi safardan hisoblanadi)
+ */
+export function MyStatsSection({
+  variant = 'work',
+}: {
+  variant?: 'pay' | 'work';
+}) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const period = monthToDateRange();
+  const { data } = useMyPayrollSummary(period.from, period.to);
+
+  const openMyPay = () => router.push('/my-pay');
+  const earned = data ? formatMoney(data.earned) : '—';
+  const measureBreakdown = formatWorkerMeasureBreakdown(data, {
+    sqMeter: t('services.units.sqMeter'),
+    piece: t('services.units.piece'),
+    kg: t('services.units.kg'),
+  });
+
+  return (
+    <View className="gap-2">
+      <SectionLabel>{t('dashboard.myStats.title')}</SectionLabel>
+      <MetricGrid>
+        {variant === 'pay' ? (
+          <>
+            <MetricCard
+              label={t('dashboard.myStats.estEarnings')}
+              value={earned}
+              hint={t('dashboard.myStats.estHint')}
+              tooltip={t('dashboard.myStatsHints.estEarnings')}
+              icon={Wallet}
+              tone="success"
+              onPress={openMyPay}
+            />
+            <MetricCard
+              label={t('reports.workforce.base')}
+              value={data ? formatMoney(data.baseAmount) : '—'}
+              tooltip={t('dashboard.myStatsHints.baseAmount')}
+              icon={Coins}
+              tone="primary"
+              onPress={openMyPay}
+            />
+            <MetricCard
+              label={t('reports.workforce.variable')}
+              value={data ? formatMoney(data.variableAmount) : '—'}
+              tooltip={t('dashboard.myStatsHints.variableAmount')}
+              icon={TrendingUp}
+              onPress={openMyPay}
+            />
+          </>
+        ) : data?.role === 'driver' ? (
+          <>
+            <MetricCard
+              label={t('dashboard.myStats.pickups')}
+              value={formatNumber(data.pickupCount)}
+              tooltip={t('dashboard.myStatsHints.pickups')}
+              icon={Package}
+              tone="primary"
+            />
+            <MetricCard
+              label={t('dashboard.myStats.deliveries')}
+              value={formatNumber(data.deliveryCount)}
+              tooltip={t('dashboard.myStatsHints.deliveries')}
+              icon={Truck}
+            />
+            <MetricCard
+              label={t('dashboard.myStats.estEarnings')}
+              value={earned}
+              hint={t('dashboard.myStats.estHint')}
+              tooltip={t('dashboard.myStatsHints.estEarnings')}
+              icon={Wallet}
+              tone="success"
+              onPress={openMyPay}
+            />
+          </>
+        ) : (
+          <>
+            <MetricCard
+              label={t('dashboard.myStats.doneThisMonth')}
+              value={formatWorkShareCount(data?.workCount)}
+              tooltip={t('dashboard.myStatsHints.doneThisMonth')}
+              icon={CheckCircle2}
+              tone="success"
+              onPress={() => router.push('/my-stats')}
+            />
+            <MetricCard
+              label={t('dashboard.myStats.volume')}
+              value={measureBreakdown}
+              tooltip={t('dashboard.myStatsHints.volume')}
+              icon={Ruler}
+              tone="primary"
+              onPress={() => router.push('/my-stats')}
+            />
+            <MetricCard
+              label={t('dashboard.myStats.quality')}
+              value={data ? formatQualityScore(data.rewashRate) : '—'}
+              hint={
+                data
+                  ? t('dashboard.myStats.rewashRateSub', {
+                      rate: formatRewashRateOneDecimal(data.rewashRate),
+                    })
+                  : undefined
+              }
+              tooltip={t('dashboard.myStatsHints.quality')}
+              icon={ShieldCheck}
+              tone={
+                data && Number(data.rewashRate) > 5
+                  ? Number(data.rewashRate) > 15
+                    ? 'destructive'
+                    : 'warning'
+                  : 'success'
+              }
+              onPress={() => router.push('/my-stats')}
+            />
+            <MetricCard
+              label={t('dashboard.myStats.estEarnings')}
+              value={earned}
+              hint={t('dashboard.myStats.estHint')}
+              tooltip={t('dashboard.myStatsHints.estEarnings')}
+              icon={Wallet}
+              tone="success"
+              onPress={openMyPay}
+            />
+          </>
+        )}
+      </MetricGrid>
+    </View>
+  );
+}

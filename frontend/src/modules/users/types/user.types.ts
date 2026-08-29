@@ -8,5 +8,7 @@ export interface UserItem {
   monthlySalary: string;
   telegramChatId: string | null;
   telegramUsername: string | null;
+  /** IP telefoniyadagi ichki raqam (masalan '101'). */
+  telephonyExtension: string | null;
   createdAt: string;
 }

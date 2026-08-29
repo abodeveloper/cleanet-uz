@@ -27,6 +27,10 @@ export const ru: TranslationSchema = {
     },
   },
   common: {
+    yes: 'Да',
+    no: 'Нет',
+    notSet: 'Не указано',
+    error: { generic: 'Не удалось загрузить данные' },
     brand: {
       name: 'SmartWash ERP',
       shortName: 'SmartWash',
@@ -37,6 +41,7 @@ export const ru: TranslationSchema = {
     actions: {
       save: 'Сохранить',
       saving: 'Сохранение...',
+      copy: 'Копировать',
       updating: 'Обновление...',
       creating: 'Создание...',
       cancel: 'Отмена',
@@ -57,6 +62,7 @@ export const ru: TranslationSchema = {
       showPassword: 'Показать пароль',
       hidePassword: 'Скрыть пароль',
       confirm: 'Подтвердить',
+      select: 'Выберите',
     },
     fields: {
       phone: 'Телефон',
@@ -121,7 +127,9 @@ export const ru: TranslationSchema = {
       placeholder: 'Поиск...',
       noResults: 'Ничего не найдено',
     },
+    sort: { title: 'Сортировка', asc: 'По возрастанию', desc: 'По убыванию', hint: 'Нажмите тот же столбец ещё раз — порядок изменится на обратный.' },
     filters: {
+      title: 'Фильтры',
       all: '{{label}}: все',
       clear: 'Сбросить фильтры',
     },
@@ -167,12 +175,15 @@ export const ru: TranslationSchema = {
     navigation: 'Навигация',
   },
   toast: {
-    error: { generic: 'Произошла ошибка' },
+    error: {
+      generic: 'Произошла ошибка',
+      network: 'Не удалось связаться с сервером. Проверьте интернет.',
+    },
     payroll: {
       settingsSaved: 'Ставки зарплаты сохранены',
       planSaved: 'План компенсации сохранён',
       finalized: 'Период закрыт. Теперь выплатите в «Счета сотрудников».',
-      workerFinalized: 'Сотрудник закрыт. Теперь выплатите в «Счета сотрудников».',
+      workerFinalized: 'Период по сотруднику закрыт. Теперь выплатите в «Счета сотрудников».',
       voided: 'Закрытие зарплаты отменено',
       paymentSaved: 'Выплата записана',
       paymentUpdated: 'Выплата обновлена',
@@ -211,6 +222,7 @@ export const ru: TranslationSchema = {
       returnedForRewash: 'Предмет(ы) возвращены на перестирку',
       cancelled: 'Заказ отменён',
       intakeConfirmed: 'Принято',
+      intakeLocationUpdated: 'Место в цехе обновлено',
       storageConfirmed: 'Заказ размещён на складе',
       storageUpdated: 'Данные склада обновлены',
       itemStatusUpdated: 'Статус позиции обновлён',
@@ -223,7 +235,9 @@ export const ru: TranslationSchema = {
       customerCollected: 'Клиент забрал заказ',
       logisticsModeUpdated: 'Способ забора / доставки обновлён',
       claimed: 'Заказ принят',
+      claimReleased: 'Взятие отменено',
       enRoute: 'В пути подтверждено',
+      enRouteUndone: '«В пути» отменено',
       pickupRecorded: 'Позиции приняты и добавлены в очередь стирки',
       pickupSaved: 'Позиции сохранены',
       evidenceSaved: 'Свидетельство дефекта сохранено',
@@ -233,6 +247,12 @@ export const ru: TranslationSchema = {
       deliveryCompletedPaid: 'Доставлено и оплата получена',
       deliveryCompletedPending: 'Оплата записана. Ожидает подтверждения в кассе',
       washStarted: 'Стирка начата',
+      washStartUndone: 'Стирка отменена',
+      washCompleteUndone: '«Выстирано» отменено',
+      washJoinCancelled: 'Присоединение отменено',
+      packagingStartUndone: 'Упаковка отменена',
+      packagingCompleteUndone: '«Упаковано» отменено',
+      packagingJoinCancelled: 'Присоединение отменено',
       onSiteRewashRequested: 'Заказ открыт на перестирку',
       washJoined: 'Вы присоединились к стирке',
       washRequested: 'Запрос на присоединение отправлен',
@@ -270,7 +290,22 @@ export const ru: TranslationSchema = {
       approved: 'Расход подтверждён',
       rejected: 'Расход отклонён',
     },
+    subscription: {
+      invoiceUpdated: 'Запись об оплате исправлена',
+      invoiceCancelled: 'Оплата отменена',
+      renewed: 'Подписка продлена',
+      updated: 'Настройки подписки обновлены',
+      suspended: 'Подписка приостановлена',
+      resumed: 'Подписка возобновлена',
+      cancelled: 'Подписка отменена',
+    },
     companies: {
+      adminCreated: 'Руководитель назначен',
+      adminPasswordReset: 'Новый пароль создан',
+      updated: 'Данные компании обновлены',
+      archived: 'Компания отправлена в архив',
+      restored: 'Компания возвращена из архива',
+      deleted: 'Компания удалена',
       created: 'Компания создана',
       statusUpdated: 'Статус компании обновлён',
     },
@@ -287,13 +322,15 @@ export const ru: TranslationSchema = {
     },
   },
   nav: {
+    platformAudit: 'Журнал платформы',
+    platformAuditShort: 'Журнал',
     menu: 'Меню',
     dashboard: 'Главная',
     orders: 'Заказы',
-    intake: 'Приём',
+    intake: 'Приём в цех',
     readyOrders: 'Готовые заказы',
     warehouse: 'Склад',
-    tasks: 'Задачи',
+    tasks: 'Мои задачи',
     myWork: 'Мои выполненные работы',
     myPay: 'Моя зарплата',
     myAccount: 'Мой счёт',
@@ -403,7 +440,7 @@ export const ru: TranslationSchema = {
       reassignSubmit: 'Сохранить',
       assignDriverLabel: 'Водитель',
       refreshedAt: 'Обновлено: {{time}}',
-      autoRefreshHint: 'Обновляется каждые 30 секунд',
+      autoRefreshHint: 'Обновляется в реальном времени',
       noDrivers: 'Нет активных водителей',
       noActiveOrders: 'Сейчас нет активных заказов',
       queueEmpty: 'Очередь пуста',
@@ -413,6 +450,30 @@ export const ru: TranslationSchema = {
       phasePickup: 'Забор',
       phaseDelivery: 'Доставка',
       callCustomer: 'Позвонить',
+      idleReady: 'Готовы взять заказ',
+      idleAllBusy: 'Все водители заняты',
+      orphanClear: 'Нет заказов без водителя',
+      orphanBusy: 'Нужно назначить водителя',
+      hints: {
+        busiestLabel:
+          'Водитель с наибольшим числом активных заказов. Забор и доставка считаются вместе.',
+        idleDriversLabel:
+          'Водители без заказов — готовы к новому забору или доставке.',
+        orphanLabel:
+          'Назначен водитель, которого нет в активном списке (удалён или сменилась роль), либо в пути без водителя.',
+        driversBusy:
+          'Водители хотя бы с одним забором или доставкой. Ниже — занятые и свободные.',
+        pickupPool:
+          'Заборы ещё не назначенные водителю или чей водитель не найден в списке.',
+        pickupEnRoute:
+          'Заборы, где водитель едет к клиенту. Ниже — назначенные, ещё не выехавшие.',
+        deliveryEnRoute:
+          'Доставки, где водитель едет к клиенту. Ниже — назначенные, ещё не выехавшие.',
+        deliveryPool:
+          'Доставки ещё не назначенные водителю или чей водитель не найден в списке.',
+        overdue:
+          'Заборы и доставки с просроченным сроком. Ниже — какой поток опоздал.',
+      },
     },
     workshop: {
       title: 'Цех',
@@ -440,14 +501,21 @@ export const ru: TranslationSchema = {
       queueEmpty: 'Очередь пуста',
       activeItems: '{{count}} поз.',
       rewash: 'Повторная мойка',
+      location: 'Место: {{value}}',
+      rack: 'Полка: {{value}}',
       lead: 'Ведущий',
       rewashCount: 'Повторная мойка',
       stuckCount: 'Долго в очереди',
+      stuckHint: 'Позиций слишком долго в очереди: {{count}}',
       stuckBadge: 'Долго',
       busiestWasher: 'Самый занятый мойщик',
       busiestPackager: 'Самый занятый упаковщик',
       activeOrdersShort: '{{count}} поз.',
       loadHintIdle: 'Все свободны',
+      rewashClear: 'Повторной мойки нет',
+      rewashBusy: 'Сейчас на повторной мойке',
+      stuckClear: 'Никто не задержан',
+      stuckBusy: 'Слишком долго в очереди',
       durationMinutes: '{{count}} мин',
       durationHours: '{{count}} ч',
       shareLabel: 'Доля {{share}}',
@@ -458,6 +526,23 @@ export const ru: TranslationSchema = {
       assignWorkerLabel: 'Сотрудник',
       assignSubmit: 'Начать',
       refreshedAt: 'Обновлено: {{time}}',
+      hints: {
+        rewashCount:
+          'Позиции, вернувшиеся на повторную мойку из‑за дефекта или качества.',
+        stuckCount:
+          'Позиции дольше 3 часов в очереди или 1,5 часа в работе. Нужно внимание.',
+        busiestWasher:
+          'Мойщик с наибольшим объёмом работы: сначала размер (м²/кг/шт × доля), потом число позиций, при равенстве — ведущий (звезда).',
+        busiestPackager:
+          'Упаковщик с наибольшим объёмом работы: сначала размер × доля, потом число позиций, при равенстве — ведущий (звезда).',
+        washQueued:
+          'Позиции, мойка которых ещё не начата — ждут назначения.',
+        washing:
+          'Позиции, которые сейчас моются. Ниже — сколько мойщиков заняты и свободны.',
+        packQueued: 'Помытые позиции, ожидающие упаковки.',
+        packaging:
+          'Позиции, которые сейчас упаковываются. Ниже — сколько упаковщиков заняты и свободны.',
+      },
     },
   },
   reports: {
@@ -522,7 +607,7 @@ export const ru: TranslationSchema = {
       finance: 'Финансы',
       business: 'Заказы и клиенты',
       volume: 'Объём',
-      throughput: 'Время цикла и приоритет',
+      throughput: 'Время цикла: срочный и обычный',
       quality: 'Качество и доставка',
       pnl: 'Прибыль-убыток',
       risk: 'Риск',
@@ -642,8 +727,8 @@ export const ru: TranslationSchema = {
       stageWash: 'Мойка',
       stagePackage: 'Упаковка',
       stageDelivery: 'Доставка',
-      priorityTitle: 'Express vs обычный',
-      priority: 'Приоритет',
+      priorityTitle: 'Срочный и обычный',
+      priority: 'Срочный / обычный',
       count: 'Кол-во',
       onTimeRate: 'Вовремя %',
       onTime: 'Вовремя',
@@ -1303,12 +1388,11 @@ export const ru: TranslationSchema = {
     driverPickup: 'Забор',
     driverDelivery: 'Доставка',
     operator: 'Оператор',
-    operatorHint:
-      'Комиссия % и/или бонус за заказ — начисляется только после доставки.',
-    operatorCommission: 'Комиссия',
-    operatorPerOrder: 'За заказ',
-    operatorMinOrder: 'Мин. сумма',
-    operatorMinOrderHint: 'Ниже суммы → без оплаты. 0 = без лимита.',
+    operatorHint: 'Оператор получает процент с созданных им заказов и/или фиксированную сумму за каждый заказ. И то и другое начисляется только после доставки заказа клиенту.',
+    operatorCommission: 'Процент',
+    operatorPerOrder: 'За каждый заказ',
+    operatorMinOrder: 'Минимальная сумма заказа',
+    operatorMinOrderHint: 'Порог сравнивается с общей суммой заказа. Если заказ дешевле, оператору за него не начисляется ни процент, ни фиксированная сумма. 0 — порога нет.',
     rewashPenalty: 'Штраф за перемыв',
     rewashPenaltyHint:
       'Только мойщик и упаковщик. Сумма делится по долям ролей.',
@@ -1357,7 +1441,7 @@ export const ru: TranslationSchema = {
       'Тарифы мойщика и упаковщика задаются у каждой услуги в разделе «Услуги». Здесь указывается только доля для процентной модели.',
     percent: 'Доля в процентах',
     minOrderAmount: 'Минимальная сумма заказа',
-    minOrderAmountHint: 'Оператор: заказы ниже суммы дают 0.',
+    minOrderAmountHint: 'Только для оператора: если общая сумма заказа меньше, за этот заказ начисления нет. 0 — порога нет.',
     pendingBonus: 'Ручной бонус',
     pendingBonusHint: 'Добавляется при следующем закрытии, затем обнуляется.',
     bonusHint:
@@ -1891,6 +1975,14 @@ export const ru: TranslationSchema = {
     leftover: {
       title: 'Остаток: {{amount}}',
       choose: 'Как закрыть остаток?',
+      splitHint:
+        'Можно списать часть — остаток автоматически уйдёт в долг.',
+      willWaive: 'Списать',
+      willDebt: 'В долг',
+      waiveAmountLabel: 'Сумма списания',
+      waiveCapHint: 'Макс. списание: {{max}}',
+      waiveAll: 'Списать всё',
+      allToDebt: 'Всё в долг',
       asDebt: 'Оставить в долг',
       asDebtHint: 'Клиент оплатит позже',
       asWaiver: 'Списать',
@@ -1903,9 +1995,9 @@ export const ru: TranslationSchema = {
       modeCollect: 'Деньги получены',
       modeCollectHint: 'Принято наличными, Click или терминалом',
       modeNone: 'Деньги не получены',
-      modeNoneHint: '{{amount}} — долг или списание',
+      modeNoneHint: 'Клиент сейчас не платит — {{amount}} в долг или списание',
       noneBanner:
-        'Сейчас деньги не получены. {{amount}} уйдёт в долг или будет списано — в кассу сдавать нечего.',
+        'Деньги не получены — в кассу сдавать нечего. Ниже оставьте {{amount}} в долг, спишите или разделите оба варианта.',
     },
   },
   services: {
@@ -1935,6 +2027,9 @@ export const ru: TranslationSchema = {
       'ноября',
       'декабря',
     ],
+    today: 'Сегодня',
+    yesterday: 'Вчера',
+    tomorrow: 'Завтра',
   },
   login: {
     hero: {
@@ -1988,6 +2083,7 @@ export const ru: TranslationSchema = {
       forgotResend: 'Отправить код снова',
       forgotResendIn: 'Повтор через {{time}}',
       forgotOrLogin: 'Вспомнили пароль?',
+      forgotChangePhone: 'Изменить номер',
       submitting: 'Вход...',
       submit: 'Войти в систему',
       companyTitle: 'Выберите компанию',
@@ -1998,6 +2094,17 @@ export const ru: TranslationSchema = {
   orderPriority: {
     normal: 'Обычный',
     express: 'Срочный',
+  },
+  orderHighlight: {
+    cancelled: 'Отменённый заказ',
+    express: 'Срочный заказ',
+  },
+  orderDeadline: {
+    overdue: 'Просрочено',
+    today: 'Сегодня',
+    promisedAt: 'Обещанный срок',
+    promisedAtHint: 'К какому сроку клиент ждёт — Сегодня/Просрочено берутся отсюда',
+    promisedAtPlaceholder: 'Например: сегодня вечером или завтра',
   },
   customerSegment: {
     narx: 'Цена',
@@ -2017,17 +2124,77 @@ export const ru: TranslationSchema = {
   },
   dashboard: {
     superAdmin: {
-      title: 'Панель Super Admin',
+      title: 'Панель супер-администратора',
       description: 'Управление всеми SaaS-клиентами',
+      heroSubtitle: 'Портфель, статусы подписок и здоровье платформы — в одной точке',
+      section: {
+        attention: 'Очередь контроля',
+        portfolio: 'Показатели портфеля',
+        health: 'Состояние платформы',
+      },
+      attention: {
+        noAdmin: 'Компании без руководителя',
+        grace: 'В льготном периоде',
+        expiringSoon: 'Подписка заканчивается',
+        expired: 'Срок подписки истёк',
+        suspended: 'Временно приостановлено',
+        cancelled: 'Подписка отменена',
+        archived: 'Архивные компании',
+        purgeReady: 'Готово к удалению',
+        none: 'Контроль без замечаний',
+      },
       stats: {
-        totalCompanies: 'Всего компаний',
+        mrrAtRisk: 'Доход под риском',
+        newThisPeriod: 'Новые клиенты',
+        totalCompanies: 'Все компании',
         activeSubscriptions: 'Активные подписки',
         trialCount: '{{count}} на пробном периоде',
         trial: 'На пробном периоде',
+        unlimited: 'Бессрочная подписка',
         platform: 'Платформа',
+        mrr: 'Ежемесячный повторяющийся доход',
+        paidThisPeriod: 'Поступления за период',
+        invoiceCount: '{{count}} успешных платежей',
+      },
+      hints: {
+        mrrAtRisk:
+          'Ежемесячные платежи компаний с истекающим сроком и в льготном периоде — эта сумма пропадёт без оплаты',
+        mrr: 'Сумма согласованных ежемесячных платежей активных и пробных компаний',
+        paidThisPeriod: 'Платежи за подписку, поступившие на платформу за выбранный период',
+      },
+      period: {
+        days: '{{count}} дн.',
+      },
+      charts: {
+        companiesCreated: 'Новые подключения',
+        payments: 'Поступления по подписке',
+        distribution: 'Статусы подписок',
+        empty: 'Нет данных за период',
+      },
+      worklist: {
+        title: 'Очередь на сегодня',
+        reason: 'Причина',
+        empty: 'Очередь пока пуста',
+        reasons: {
+          no_admin: 'Без руководителя',
+          purge_ready: 'Готово к удалению',
+          expired: 'Срок подписки истёк',
+          grace: 'В льготном периоде',
+          suspended: 'Временно приостановлено',
+          expiring: 'Подписка заканчивается',
+        },
       },
       recentCompanies: {
-        title: 'Последние компании',
+        title: 'Недавно добавленные',
+      },
+      health: {
+        telegram: 'Telegram-бот',
+        ai: 'Искусственный интеллект',
+        warnDays: 'Срок предупреждения',
+        graceDays: 'Льготный срок',
+        ok: 'Подключено',
+        missing: 'Ещё не подключено',
+        daysValue: '{{count}} дн.',
       },
     },
     welcome: {
@@ -2048,12 +2215,6 @@ export const ru: TranslationSchema = {
       title: 'Создать новый заказ',
       description: 'Примите заказ клиента и назначьте водителя',
       button: 'Создать заказ',
-    },
-    fieldWorkflow: {
-      label: 'Производство',
-      title: 'Обработка позиции',
-      description: 'Введите короткий ID и обновите статус (напр. 1055-1)',
-      button: 'Ввести короткий ID',
     },
     fieldTasks: {
       driverLabel: 'Мои задачи',
@@ -2102,21 +2263,104 @@ export const ru: TranslationSchema = {
     },
     section: {
       finance: 'Финансы',
-      operations: 'Производство',
+      operations: 'Операции',
       attention: 'Требует внимания',
       revenueByMethod: 'Доход по способам оплаты',
       deliveryUrgency: 'Срочность доставки',
     },
     myStats: {
       title: 'Моя статистика (этот месяц)',
-      doneThisMonth: 'Выполнено работ',
-      volume: 'Объём (м²/шт)',
+      doneThisMonth: 'Доля работ',
+      volume: 'Объём',
       quality: 'Качество',
+      rewashRateSub: 'Перестирка: {{rate}}',
       rewashHint: 'Вернулось на перемойку',
       estEarnings: 'Примерная оплата',
       estHint: 'Может измениться до закрытия периода',
       pickups: 'Заборов',
       deliveries: 'Доставок',
+    },
+    myStatsHints: {
+      doneThisMonth:
+        'Не количество изделий. Сумма ваших долей в работах, завершённых в этом месяце. В команде считается только ваша часть: полная работа = 1, половина = 0.5.',
+      volume:
+        'Объём вымытых или упакованных изделий за месяц — м², штуки и кг показываются отдельно, не суммируются.',
+      quality:
+        'Чем выше — тем лучше. Доля работ без перемойки. Процент перемойки указан ниже.',
+      estEarnings:
+        'Примерная оплата за текущий период. Финальная сумма определяется при закрытии периода.',
+      pickups: 'Количество заборов за этот месяц.',
+      deliveries: 'Количество доставок за этот месяц.',
+      baseAmount: 'Месячный базовый оклад (ставка).',
+      variableAmount:
+        'Переменная оплата за работу, поездки или процент с заказов.',
+    },
+    metricHints: {
+      queue:
+        'Изделия в очереди на стирку в цехе. Смотрите на странице «Очередь работ».',
+      inProgress:
+        'Изделия, которые сейчас стираются — у вас или вашей команды.',
+      washedToday:
+        'Количество стирок, завершённых вами сегодня (по журналу работ).',
+      totalDone:
+        'Все стирки, учтённые за вас за всё время.',
+      packagingQueue: 'Изделия в очереди на упаковку.',
+      packagedToday: 'Изделия, упакованные вами сегодня.',
+      readyOrders: 'Готовые заказы с назначенным временем доставки.',
+      warehousePending: 'Заказы, ожидающие размещения на складе.',
+      pickup:
+        'Задачи на забор: слева — назначенные вам (в пути тоже), справа — все открытые (очередь + назначенные).',
+      delivery:
+        'Задачи на доставку: слева — назначенные вам (в пути тоже), справа — все открытые (очередь + назначенные).',
+      urgent: 'Просроченные доставки — требуют срочного выполнения.',
+      deliveredToday: 'Заказы, доставленные клиентам сегодня.',
+      overdue:
+        'Доставки с просроченным сроком (очередь + назначенные вам).',
+      today: 'Доставки, запланированные на сегодня.',
+      upcoming: 'Доставки, запланированные на завтра и позже.',
+      packagingInProgress: 'Изделия, которые сейчас упаковываются.',
+      ordersInProgress:
+        'Незавершённые заказы в работе (цех и на месте).',
+      readyToSchedule:
+        'Готовые заказы без назначенного времени доставки.',
+      warehouse: 'Заказы на складе.',
+      customers: 'Всего клиентов в базе.',
+      todayOrders: 'Заказы, созданные сегодня.',
+      completedToday: 'Заказы, завершённые сегодня.',
+      washedItems: 'KPI стирки за сегодня — количество изделий.',
+      todayIncome: 'Сумма подтверждённых платежей за сегодня.',
+      netProfit: 'Доход минус расходы — чистая прибыль за период.',
+      totalDebt: 'Общая неоплаченная задолженность клиентов.',
+      overdueDebtors: 'Клиенты с просроченным долгом.',
+      expenses: 'Сумма утверждённых расходов.',
+      revenueCash: 'Доход от наличных платежей.',
+      revenueClick: 'Доход от платежей Click.',
+      revenueTerminal: 'Доход от терминальных платежей.',
+      waivers: 'Сумма списанного (прощённого) долга.',
+      onSitePool: 'Задачи на стирку на месте в очереди — не назначены.',
+      onSiteAssigned: 'Назначенные вам задачи на месте.',
+      onSiteEnRoute: 'Задачи в пути к клиенту.',
+      onSiteWorking: 'Задачи в работе у клиента.',
+      onSiteDone: 'Завершённые, но ещё не закрытые задачи.',
+    },
+    attentionHints: {
+      pendingCashHandover:
+        'Наличные от клиентов ещё не сданы в кассу. Оформите на «Моя касса».',
+      overdueDelivery: 'Количество заказов с просроченной доставкой.',
+      todayDelivery: 'Количество доставок на сегодня.',
+      pendingIntake:
+        'Заказы, ожидающие приёма в цех — страница «Приём».',
+      pendingStorage: 'Заказы, которые нужно разместить на складе.',
+      packagingQueue: 'Изделия в вашей очереди на упаковку.',
+      pendingHandover:
+        'Наличные, ожидающие подтверждения кассиром.',
+      pendingExpenses: 'Расходы, ожидающие подтверждения руководителя.',
+      debtors: 'Клиенты с непогашенным долгом.',
+      overdueDebtors: 'Клиенты с просроченным долгом.',
+      warehouseDue: 'Заказы с просроченным сроком выдачи со склада.',
+      callbacksDue: 'Повторные звонки на сегодня или просроченные.',
+      readyToSchedule:
+        'Готовые заказы без назначенного времени доставки.',
     },
     metric: {
       todayIncome: 'Доход за сегодня',
@@ -2134,6 +2378,7 @@ export const ru: TranslationSchema = {
       delivery: 'Доставка',
       urgent: 'Срочно',
       deliveredToday: 'Доставлено сегодня',
+      mineAndTotal: 'Мои / всего',
       overdue: 'Просрочено',
       today: 'Сегодня',
       upcoming: 'Предстоящие',
@@ -2174,13 +2419,16 @@ export const ru: TranslationSchema = {
     title: 'Заказы',
     description: 'Список всех заказов и их статусы',
     searchPlaceholder: '№ заказа или имя клиента...',
-    filters: { status: 'Статус', priority: 'Приоритет', fulfillmentMode: 'Выполнение' },
+    filters: { status: 'Статус', priority: 'Срочный / обычный', fulfillmentMode: 'Выполнение' },
     empty: { title: 'Заказов нет' },
-    table: { orderNumber: 'Номер заказа', priority: 'Приоритет', fulfillmentMode: 'Выполнение', attention: 'Внимание' },
+    table: { orderNumber: 'Номер заказа', priority: 'Срочный / обычный', fulfillmentMode: 'Выполнение', attention: 'Внимание' },
     pendingCash: 'Наличные не сданы в кассу',
     pendingCashHint: 'Наличные, полученные от клиента, ещё не сданы в кассу предприятия',
     pendingConfirmation: 'Платёж не подтверждён',
     pendingConfirmationHint: 'Безналичный платёж (Click/терминал) принят — ожидает подтверждения кассой',
+    payment: {
+      unpriced: 'Счёт не выставлен',
+    },
     attention: {
       title: 'Подтверждение кассы',
       hint: 'Платежи, собранные водителем, ещё не подтверждены кассой',
@@ -2205,14 +2453,14 @@ export const ru: TranslationSchema = {
   createOrder: {
     title: 'Новый заказ',
     description: 'Введите данные клиента и предметов',
-    descriptionV3: 'Клиент, адрес и приоритет. Позиции вводятся при приёме у клиента.',
+    descriptionV3: 'Клиент, адрес и признак срочный / обычный. Позиции вводятся при приёме у клиента.',
     sections: {
       basicInfo: 'Основная информация',
       basicInfoHint: 'Выберите клиента, при необходимости укажите водителя и комментарий',
-      basicInfoHintV3: 'Клиент, приоритет и необязательные водители',
-      basicInfoHintOnSite: 'Клиент, приоритет и необязательный выездной мойщик',
+      basicInfoHintV3: 'Клиент, срочный / обычный и необязательные водители',
+      basicInfoHintOnSite: 'Клиент, срочный / обычный и необязательный выездной мойщик',
       discount: 'Скидка',
-      discountHint: 'Foiz, summa va xizmat narxi chegirmalarini bir vaqtda qo\'llash mumkin',
+      discountHint: 'Процент, сумма и скидки на услуги можно применять одновременно',
       items: 'Предметы',
       itemsHint: 'Для каждого предмета укажите услугу и размеры',
     },
@@ -2232,7 +2480,12 @@ export const ru: TranslationSchema = {
       driverPool: 'Все водители (если не назначен)',
       pickupScheduledAt: 'Время забора (необязательно)',
       onSiteScheduledAt: 'Время визита (необязательно)',
-      priority: 'Приоритет',
+      priority: 'Срочный / обычный',
+      priorityReason: 'Причина срочности',
+      priorityReasonPlaceholder: 'Например: клиент позвонил, нужно сегодня...',
+      priorityReasonHint: 'Необязательно — сотрудники увидят, почему срочно',
+      promisedAt: 'Обещанный срок',
+      promisedAtHint: 'К какому сроку готово/доставить (Сегодня/Просрочено отсюда)',
       fulfillmentMode: 'Формат выполнения',
       onSiteWasher: 'Выездной мойщик',
       onSiteWasherPool: 'Общая очередь (не назначен)',
@@ -2272,7 +2525,7 @@ export const ru: TranslationSchema = {
       amountLabel: 'Сумма скидки',
       serviceHint: 'Введите согласованные цены. Применяются при приёме у клиента.',
       customPrice: 'Согласованная цена',
-      catalogPrice: 'Цена в базе: {{price}}',
+      catalogPrice: 'Цена в системе: {{price}}',
       addServicePrice: 'Добавить цену услуги',
     },
     empty: {
@@ -2335,6 +2588,7 @@ export const ru: TranslationSchema = {
     },
     timeUntil: {
       now: 'Сейчас',
+      underMinute: 'менее 1 мин',
       mins: '{{n}} мин',
       hours: '{{n}} ч',
       hoursMin: '{{h}} ч {{m}} мин',
@@ -2451,10 +2705,33 @@ export const ru: TranslationSchema = {
     openHint: 'Открыть данные и историю изделия',
     washedAt: 'Время стирки',
     packagedAt: 'Время упаковки',
-    attemptsTitle: 'Попытки стирки / упаковки',
-    timelineTitle: 'История изделия',
+    queuedAt: 'В очереди с',
+    washingStartedAt: 'Начало стирки',
+    packagingStartedAt: 'Начало упаковки',
+    attemptsTitle: 'Рабочие сессии',
+    attemptsHint:
+      'Стирка или упаковка, завершённые вместе — одна сессия. После перестирки прежняя остаётся как «вернулось на перестирку».',
+    timelineTitle: 'История действий',
+    timelineHint:
+      'Все события по изделию: статус, перестирка, правки, команда — кто и когда.',
+    teamTitle: 'Команда',
+    teamHint: 'Кто вместе стирал / упаковывал это изделие (текущая команда).',
+    washTeam: 'Команда стирки',
+    packTeam: 'Команда упаковки',
+    teamEmpty: 'Пока не назначены',
+    sessionWash: 'Сессия стирки',
+    sessionPack: 'Сессия упаковки',
+    alertsTitle: 'Требует внимания',
+    rewashActiveTitle: 'Сейчас на перестирке',
+    rewashRequestedBy: 'Отправил на перестирку: {{who}}',
+    rewashCountLabel: 'Перестирки',
+    rewashCountValue: '{{count}} раз',
+    rewashHistoryHint:
+      'Каждый возврат: причина, кто стирал и кто отправил на перестирку.',
+    evidenceTitle: 'Доказательство',
   },
   orderDetail: {
+    nextStep: 'Далее: {{step}}',
     title: 'Заказ #{{number}}',
     messages: {
       closedSuccess: 'Заказ успешно закрыт',
@@ -2465,6 +2742,39 @@ export const ru: TranslationSchema = {
       orderInfo: 'Информация о заказе',
       items: 'Предметы',
       activity: 'История действий',
+    },
+    emptyItems: 'Позиции ещё не добавлены',
+    stageTiming: {
+      title: 'Время по этапам',
+      received: 'Заказ принят',
+      pickupWait: 'Ожидает забора',
+      pickupWaitDone: 'Ожидание забора',
+      pickupEnRoute: 'Едет забрать',
+      pickup: 'Привезли',
+      visitWait: 'Ожидает выезда',
+      visitWaitDone: 'Ожидание выезда',
+      visitEnRoute: 'Мастер в пути',
+      visitArrived: 'Прибыл',
+      workshop: 'Цех · {{count}} изд.',
+      washQueue: 'Очередь на стирку',
+      wash: 'Стирка',
+      packQueue: 'Очередь на упаковку',
+      pack: 'Упаковка',
+      deliveryWait: 'Ожидание доставки',
+      deliveryEnRoute: 'Доставляется',
+      delivery: 'Доставлено',
+      completed: 'Закрыт',
+      total: 'Итого',
+      ongoing: '{{time}} (идёт)',
+      now: 'сейчас',
+      avgMax: 'ср. {{avg}} · max {{max}}',
+      avgOnly: 'ср. {{avg}}',
+      ongoingCount: '{{count}} в процессе',
+      itemsLinkHint: 'Время по каждому изделию:',
+      itemsLink: 'Изделия',
+      dwell: 'простоял {{time}}',
+      showMore: 'Ещё {{count}} записей',
+      showLess: 'Свернуть',
     },
     customer: {
       debt: 'Долг: {{amount}}',
@@ -2496,12 +2806,26 @@ export const ru: TranslationSchema = {
       switchToCustomerDelivery: 'Клиент заберёт сам',
       switchToDriverDelivery: 'Доставит водитель',
     },
+    rowActions: {
+      assign: 'Назначить',
+      change: 'Изменить',
+    },
+    task: {
+      dropoffTitle: 'Клиент принёс вещи?',
+      dropoffHint: 'После подтверждения вещи попадут в очередь стирки.',
+      collectTitle: 'Клиент забрал заказ?',
+      collectHint: 'После подтверждения заказ будет завершён.',
+      closeTitle: 'Закрыть заказ',
+      closeHint: 'Примите оплату и завершите заказ.',
+    },
     fields: {
       subtotal: 'Промежуточная сумма',
       discount: 'Скидка',
       unitPrice: 'Цена за единицу',
       lineTotal: 'Сумма позиции',
       rack: 'Стеллаж',
+      physicalLocations: 'Места',
+      dryingLocation: 'Место сушки',
       evidence: 'Доказательство',
       evidenceView: 'Открыть',
       evidencePhotos: '{{count}} фото',
@@ -2514,9 +2838,16 @@ export const ru: TranslationSchema = {
       pickupMode: 'Забор',
       deliveryMode: 'Доставка',
       fulfillmentMode: 'Формат выполнения',
+      intakeLocation: 'Место в цехе',
+    },
+    physicalLocationLabels: {
+      intake_location: 'Место приёмки в цехе',
+      drying_location: 'Место сушки',
+      packaging_rack: 'Полка после упаковки',
+      warehouse_location: 'Место на складе',
     },
     cancel: {
-      button: 'Отменить',
+      button: 'Отменить заказ',
       title: 'Отменить заказ',
       hint: 'Заказ будет отменён из статуса «{{status}}» (не удалён). Выберите тип причины.',
       categoryLabel: 'Тип причины',
@@ -2528,6 +2859,32 @@ export const ru: TranslationSchema = {
       fromStatus: 'Отменено из статуса',
       confirm: 'Да, отменить',
       banner: 'Заказ отменён',
+    },
+    changeFields: {
+      notes: 'Примечание',
+      deliveryNotes: 'Примечание к доставке',
+      driverNote: 'Примечание водителю',
+      onSiteNote: 'Примечание к мойке на месте',
+      pickupScheduledAt: 'Время забора',
+      onSiteScheduledAt: 'Время мойки на месте',
+      deliveryScheduledAt: 'Время доставки',
+      expectedRetrievalAt: 'Дата выдачи',
+      priority: 'Срочный / обычный',
+      priorityReason: 'Причина срочности',
+      promisedAt: 'Обещанный срок',
+      discountType: 'Тип скидки',
+      discountPercent: 'Процент скидки',
+      discountValue: 'Сумма скидки',
+      servicePriceOverrides: 'Цены услуг',
+      totalAmount: 'Итого',
+      intakeLocation: 'Место в цехе',
+      warehouseLocation: 'Место на складе',
+      storageReason: 'Причина размещения',
+      rackNumber: 'Номер полки',
+      defectNote: 'Примечание о дефекте',
+      defectPhotos: 'Фото дефекта',
+      pickupMode: 'Способ забора',
+      deliveryMode: 'Способ доставки',
     },
     activity: {
       empty: 'Действия пока не зафиксированы',
@@ -2585,6 +2942,9 @@ export const ru: TranslationSchema = {
       deliveryCompleted: 'Заказ доставлен клиенту',
       itemCorrected: 'Позиция {{shortId}} исправлена',
       orderUpdated: 'Данные заказа обновлены',
+      priorityChangedExpress: 'Заказ отмечен как срочный{{reason}}',
+      priorityChangedNormal: 'Метка срочности снята',
+      priorityChangedReason: ' · причина: {{reason}}',
       orderItemsAdded: 'Добавлено предметов: {{count}}',
       orderItemRemoved: 'Предмет {{shortId}} удалён',
       storageRequested: 'Заказ отправлен на склад',
@@ -2595,6 +2955,7 @@ export const ru: TranslationSchema = {
       returnedForRewash: 'Вещь(и) возвращены на перестирку',
       intakePending: 'Прибыло в цех — ожидает приёма',
       intakeConfirmed: 'Принято в цех',
+      orderStatusChanged: 'Статус заказа: {{from}} → {{to}}',
       orderCancelled: 'Заказ отменён{{fromStatus}}{{category}}{{reason}}',
       orderCancelledFrom: ' · статус: {{status}}',
       orderCancelledCategory: ' · причина: {{category}}',
@@ -2619,8 +2980,8 @@ export const ru: TranslationSchema = {
     pricing: {
       title: 'Детализация цены',
       pendingMeasure: 'Ожидается замер',
-      catalogHint: 'Цена в каталоге: {{price}}{{unit}}',
-      catalogPrice: 'Каталог: {{price}}',
+      catalogHint: 'Цена в системе: {{price}}{{unit}}',
+      catalogPrice: 'Цена в системе: {{price}}',
       agreedPrice: 'Согласованная цена',
       washedPrice: 'Цена после стирки',
       perSqm: '/ м²',
@@ -2650,6 +3011,11 @@ export const ru: TranslationSchema = {
         completed: 'Подтверждён',
         refunded: 'Возвращён',
       },
+    },
+    intakeLocation: {
+      title: 'Изменить место в цехе',
+      description:
+        'Если вещи перенесли в другое место, укажите новое — чтобы потом не искать.',
     },
     evidenceDialog: {
       title: 'Свидетельство дефекта',
@@ -2714,15 +3080,34 @@ export const ru: TranslationSchema = {
     },
     correction: {
       editOrder: 'Редактировать заказ',
-      editItem: 'Редактировать позицию',
+      editItem: 'Размер и цена',
       deleteItem: 'Удалить позицию',
-      itemTitle: 'Исправить позицию {{shortId}}',
-      itemDescription: 'Исправьте размер, цену или номер стеллажа. Статус не изменится.',
+      itemTitle: '{{shortId}} — размер и цена',
+      itemDescription: 'Исправьте размер или цену за единицу. Статус не изменится.',
       orderTitle: 'Редактировать заказ',
-      orderDescription: 'Обновите примечания, приоритет и скидки.',
+      orderDescription: 'Обновите примечания, срочный / обычный и скидки.',
+      scheduleTitle: 'Срок и срочный / обычный',
+      scheduleDescription: 'Обещанный срок и срочная отметка.',
+      notesTitle: 'Примечания',
+      notesDescription: 'Внутренняя заметка, водителю и по доставке.',
+      discountTitle: 'Скидка',
+      discountDescription: 'Процент, сумма или согласованная цена услуги.',
+      defectEditTitle: '{{shortId}} — дефект',
+      defectEditDescription: 'Зафиксируйте дефект у клиента с фото и примечанием.',
+      rackTitle: '{{shortId}} — стеллаж',
+      rackDescription: 'Исправьте номер стеллажа упаковки.',
+      addDefect: 'Добавить дефект',
+      editDefect: 'Изменить дефект',
+      editRack: 'Номер стеллажа',
       reason: 'Причина исправления',
       reasonPlaceholder: 'Например: водитель неверно указал размер',
       calculatedArea: '{{area}} m²',
+      defectTitle: 'Дефект',
+      defectHint: 'Зафиксируйте дефект у клиента с фото и примечанием.',
+      defectPhotos: 'Фото дефекта',
+      defectPhotoHint: 'Можно загрузить несколько фото — необязательно',
+      defectNotePlaceholder: 'Примечание: какой дефект? (например: разрыв, пятно, выцветший цвет)',
+      noChanges: 'Измените хотя бы одно поле',
       submit: 'Сохранить',
       submitting: 'Сохранение...',
     },
@@ -2731,6 +3116,8 @@ export const ru: TranslationSchema = {
       changeTitle: 'Изменить водителя на забор',
       description:
         'Выберите конкретного водителя или оставьте общий пул — задачу сможет принять любой водитель.',
+      editDescription:
+        'Заберёт водитель или клиент принесёт сам — выбирается здесь.',
       driverLabel: 'Водитель на забор',
       submit: 'Назначить',
     },
@@ -2763,6 +3150,10 @@ export const ru: TranslationSchema = {
       changeTitle: 'Изменить водителя доставки',
       description:
         'Все предметы упакованы. Выберите водителя для доставки. Статус изменится на «готово к доставке».',
+      editDescription:
+        'Доставит водитель или клиент заберёт сам — выбирается здесь.',
+      driverLaterHint:
+        'Водителя можно назначить после упаковки всех предметов.',
       driverLabel: 'Водитель доставки',
       scheduleLabel: 'Время доставки',
       notesLabel: 'Заметки по договорённости с клиентом',
@@ -3008,6 +3399,7 @@ export const ru: TranslationSchema = {
       editItem: {
         title: 'Изменить цену изделия',
         description: '{{name}} — обновите цену мойки и размеры',
+        action: 'Изменить размер и цену',
       },
       paymentDialog: {
         title: 'Завершение и приём оплаты',
@@ -3153,6 +3545,7 @@ export const ru: TranslationSchema = {
       scheduledDriverUnassigned: 'Водитель: не назначен',
       scheduledNotes: 'Заметка: {{text}}',
       editDialogTitle: 'Изменить данные доставки',
+      editSchedule: 'Изменить план доставки',
       itemsTitle: 'Упакованные предметы',
     },
     rewashReturn: {
@@ -3186,6 +3579,9 @@ export const ru: TranslationSchema = {
         returned: 'Клиент не принял или не был дома — подтвердите дальнейшее действие при приёме.',
       },
       acceptAction: 'Принял',
+      locationLabel: 'Место в цехе',
+      locationPlaceholder: 'Например: блок 2, ряд 5',
+      locationHint: 'Укажите, куда положили вещи — потом будет легко найти',
       broughtBy: 'Привёз: {{name}}',
       notAcceptedReason: 'Не принял: {{reason}}',
       intentFilter: 'Причина',
@@ -3261,13 +3657,13 @@ export const ru: TranslationSchema = {
       scheduleAction: 'Запланировать доставку',
       scheduleTitle: 'Запланировать доставку со склада',
       scheduleHint: 'Заказ будет забран со склада. Укажите время доставки и водителя.',
-      updateAction: 'Обновить данные',
+      updateAction: 'Обновить данные склада',
       updateTitle: 'Обновить данные склада',
       updateHint: 'Измените место, дату или причину.',
     },
     workLog: {
-      counted: 'Засчитано',
-      returned: 'Вернулось на повторную стирку · KPI не засчитан',
+      counted: 'Работа учтена',
+      returned: 'Работа не учтена — на перестирку',
       completedAt: 'Время выполнения',
     },
     queue: {
@@ -3289,6 +3685,9 @@ export const ru: TranslationSchema = {
       emptyPackaging: 'Нет упаковываемых изделий',
       descriptionWasher: 'Нужно постирать, стирается и завершённые предметы',
       descriptionPackager: 'Нужна упаковка и готовые предметы',
+      sectionMyActive: 'Моя работа',
+      sectionJoinable: 'Можно присоединиться',
+      sectionJoinableHint: 'Начал другой сотрудник — вы тоже можете присоединиться.',
       rewashBannerByPackager: 'Упаковщик {{name}} вернул изделие на перестирку',
       rewashBannerByDriver: 'Изделие вернулось от клиента — водитель {{name}} отправил на перестирку',
       rewashBannerByPerson: '{{name}} вернул изделие на перестирку',
@@ -3309,15 +3708,18 @@ export const ru: TranslationSchema = {
       rewashHistoryNoReason: 'Причина не указана',
       rewashHistoryEmpty: 'Истории перестирок нет',
       rewashHint: 'Предыдущие размеры сохранены — проверьте и начните стирку',
-      driverMeasureHint: 'Замер водителя — при необходимости исправьте',
+      driverMeasureHint: 'Замер при приёме — исправьте, если неверный',
       sectionQueued: 'Нужно постирать',
       sectionWashing: 'Стирается',
-      washHint: 'Введите размеры и начните стирку',
+      washHint: 'Стирку начать',
+      washHintDesc: 'Проверьте размеры и цену, при необходимости исправьте и начните стирку',
       washingHint: 'После стирки нажмите «Отметить как выстиранное»',
       joinWashHint: 'Этот предмет стирает другой мойщик. Вы тоже можете присоединиться.',
       packageHint: 'Начните упаковку (номер стеллажа вводится при завершении)',
       packagingHint: 'После упаковки введите номер стеллажа и нажмите «Отметить как упакованное»',
       joinPackagingHint: 'Этот предмет упаковывает другой упаковщик. Вы тоже можете присоединиться.',
+      dryingLocationPlaceholder: 'Например: 2-й ряд, у стены',
+      unitPriceAboveAgreed: 'Нельзя указать цену выше согласованной ({{price}})',
     },
     fields: {
       items: 'Позиции',
@@ -3338,7 +3740,7 @@ export const ru: TranslationSchema = {
       markEnRouteDelivery: 'Выехать на доставку',
       completePickup: 'Забрано',
       savePickupItems: 'Сохранить позиции',
-      editPickupItems: 'Изменить',
+      editPickupItems: 'Изменить позиции',
       startDelivery: 'Начать доставку',
       collectPayment: 'Завершить с оплатой',
       confirmDelivery: 'Подтвердить доставку',
@@ -3349,12 +3751,20 @@ export const ru: TranslationSchema = {
       startWash: 'Начать стирку',
       joinWash: 'Присоединиться к стирке',
       completeWash: 'Отметить как выстиранное',
+      undoWashStart: 'Отменить стирку',
+      undoWashComplete: 'Отменить «выстирано»',
+      cancelWashJoin: 'Отменить присоединение',
       package: 'Упаковать',
       startPackaging: 'Начать упаковку',
       completePackaging: 'Отметить как упакованное',
+      undoPackagingStart: 'Отменить упаковку',
+      undoPackagingComplete: 'Отменить «упаковано»',
+      cancelPackagingJoin: 'Отменить присоединение',
       joinPackaging: 'Присоединиться к упаковке',
       rewash: 'Повторная стирка',
-      updateLocation: 'Обновить локацию',
+      updateLocation: 'Обновить адрес клиента',
+      releaseClaim: 'Отменить взятие',
+      undoEnRoute: 'Отменить «в пути»',
     },
     confirm: {
       claimTitle: 'Взять заказ?',
@@ -3363,6 +3773,12 @@ export const ru: TranslationSchema = {
       enRouteDesc: 'Подтвердите, что вы едете к клиенту.',
       startDeliveryTitle: 'Начать доставку?',
       startDeliveryDesc: 'Подтвердите, что вы начали доставку этого заказа.',
+      completePickupTitle: 'Подтвердить «забрано»?',
+      completePickupDesc:
+        'Позиции будут отмечены как доставленные в цех. Продолжить?',
+      completeOnSiteTitle: 'Завершить работу без оплаты?',
+      completeOnSiteDesc:
+        'Выездная мойка будет завершена; оплату можно принять позже.',
       completeWashTitle: 'Стирка завершена?',
       completeWashDesc: 'Отметить этот предмет как выстиранный и готовый к упаковке?',
       rewashTitle: 'Отправить на повторную стирку?',
@@ -3379,6 +3795,30 @@ export const ru: TranslationSchema = {
       completePackagingDesc: 'Отметить это изделие как упакованное? Номер стеллажа сохранится.',
       joinPackagingTitle: 'Отправить запрос на присоединение?',
       joinPackagingDesc: 'Ваш запрос будет отправлен основному упаковщику. После подтверждения вы войдёте в число упаковщиков, а KPI разделится поровну.',
+      undoWashStartTitle: 'Отменить стирку?',
+      undoWashStartDesc:
+        'Изделие вернётся в очередь. Команда и сессия стирки сбрасываются; размеры сохраняются.',
+      undoWashCompleteTitle: 'Отменить «выстирано»?',
+      undoWashCompleteDesc:
+        'Изделие вернётся в статус «стирается». Запись в журнале работ удаляется.',
+      cancelWashJoinTitle: 'Отменить присоединение?',
+      cancelWashJoinDesc:
+        'Вы выйдете из команды или ваш ожидающий запрос будет снят.',
+      undoPackagingStartTitle: 'Отменить упаковку?',
+      undoPackagingStartDesc:
+        'Изделие вернётся в статус «выстирано». Команда упаковки сбрасывается.',
+      undoPackagingCompleteTitle: 'Отменить «упаковано»?',
+      undoPackagingCompleteDesc:
+        'Изделие вернётся в статус «упаковывается». Запись в журнале работ удаляется.',
+      cancelPackagingJoinTitle: 'Отменить присоединение?',
+      cancelPackagingJoinDesc:
+        'Вы выйдете из команды упаковки или ваш ожидающий запрос будет снят.',
+      releaseClaimTitle: 'Отменить взятие?',
+      releaseClaimDesc:
+        'Заказ вернётся в общий пул — его сможет взять другой водитель.',
+      undoEnRouteTitle: 'Отменить «в пути»?',
+      undoEnRouteDesc:
+        'Заказ вернётся в ожидание. Позиции ещё не должны быть записаны.',
       intakePickupTitle: 'Принять вещи?',
       intakePickupDesc:
         '{{order}} · {{customer}} — вы физически проверили вещи? Они попадут в очередь стирки.',
@@ -3391,16 +3831,26 @@ export const ru: TranslationSchema = {
     },
     timing: {
       elapsed: '{{time}} назад',
+      elapsedEnRoute: '{{time}} назад',
+      elapsedPickupWait: '{{time}} назад',
+      elapsedDeliveryWait: '{{time}} назад',
+      elapsedWash: '{{time}} назад',
+      elapsedPack: '{{time}} назад',
+      elapsedQueue: '{{time}} назад',
+      untilPickup: 'До забора {{time}}',
+      untilDelivery: 'До доставки {{time}}',
+      latePickup: 'Забор опоздал на {{time}}',
+      lateDelivery: 'Доставка опоздала на {{time}}',
       completedIn: 'Выполнено за {{time}}',
-      pickupCompleted: 'Забор: {{time}}',
-      deliveryCompleted: 'Доставка: {{time}}',
-      washCompleted: 'Стирка: {{time}}',
-      packCompleted: 'Упаковка: {{time}}',
-      queueWait: 'В очереди: {{time}}',
-      pickupDurationLabel: 'Длительность забора',
-      deliveryDurationLabel: 'Длительность доставки',
-      washDurationLabel: 'Длительность стирки',
-      packDurationLabel: 'Длительность упаковки',
+      pickupCompleted: 'Забрано · {{time}}',
+      deliveryCompleted: 'Доставлено · {{time}}',
+      washCompleted: 'Выстирано · {{time}}',
+      packCompleted: 'Упаковано · {{time}}',
+      queueWait: 'В очереди · {{time}}',
+      pickupDurationLabel: 'Время на забор',
+      deliveryDurationLabel: 'Время на доставку',
+      washDurationLabel: 'Время стирки',
+      packDurationLabel: 'Время упаковки',
     },
     washers: {
       lead: 'основной',
@@ -3412,7 +3862,7 @@ export const ru: TranslationSchema = {
       pendingRequests: 'Запросы на присоединение',
       approve: 'Подтвердить',
       reject: 'Отклонить',
-      edit: 'Команда',
+      edit: 'Изменить команду',
       editAll: 'Команда всех изделий',
       editTitle: 'Редактировать мойщиков',
       editDesc: 'Отметьте помощников-мойщиков этого предмета. Основной мойщик сохраняется всегда. Сумма долей должна быть 100%.',
@@ -3558,6 +4008,7 @@ export const ru: TranslationSchema = {
     searchPlaceholder: 'Имя, телефон или адрес...',
     filters: { debt: 'Долг', withDebt: 'Только с долгом', segment: 'Тип', source: 'Источник' },
     fields: {
+      debt: 'Долг',
       phone2: 'Доп. телефон',
       phone2Hint: 'Необязательно',
       addressPlaceholder: 'Например: 3-й этаж, у двери...',
@@ -3589,6 +4040,8 @@ export const ru: TranslationSchema = {
       phoneChecking: 'Проверка номера...',
     },
     location: {
+      pickOnMap: 'Отметить на карте',
+      pickHint: 'Нажмите нужное место на карте или перетащите маркер. Также можно найти по адресу.',
       title: 'Местоположение',
       hint: 'Нажмите на карту, перетащите маркер, найдите адрес или используйте текущее местоположение.',
       findByAddress: 'Найти по адресу',
@@ -3602,6 +4055,7 @@ export const ru: TranslationSchema = {
       fullscreenError: 'Не удалось открыть полный экран',
       openInMaps: 'Открыть на карте',
       navigate: 'Маршрут',
+      edit: 'Изменить адрес',
       coords: '{{lat}}, {{lng}}',
       resolvedAddress: 'Определённый адрес: {{address}}',
       empty: 'Точка не указана',
@@ -3758,6 +4212,9 @@ export const ru: TranslationSchema = {
     fields: {
       monthlySalary: 'Оклад',
       monthlySalaryHint: 'Необязательно. В расчёте начисляется пропорционально периоду. 0 = не задан.',
+      telephonyExtension: 'Внутренний номер (телефония)',
+      telephonyExtensionHint:
+        'Необязательно. Внутренний номер в IP-телефонии — входящий звонок привяжется к этому сотруднику.',
     },
     empty: { title: 'Сотрудников нет' },
     createDialog: { description: 'Введите данные для входа' },
@@ -3779,21 +4236,379 @@ export const ru: TranslationSchema = {
       activateDescription: 'Снова активировать сотрудника {{name}}?',
     },
   },
+  subscription: {
+    invoice: {
+      edit: 'Исправить',
+      cancel: 'Отменить',
+      cancelled: 'Отменён',
+      editTitle: 'Исправить запись об оплате',
+      periodLocked:
+        'Период не меняется — он связан со сроком подписки. Если период неверный, отмените запись и внесите заново.',
+      cancelTitle: 'Отменить оплату',
+      cancelDescription:
+        'Запись на {{amount}} будет отменена, срок подписки вернётся к {{date}}. Запись остаётся в журнале, она не удаляется.',
+      cancelConfirm: 'Отменить оплату',
+    },
+    states: {
+      trial: 'Пробный период',
+      active: 'Подписка активна',
+      expiring_soon: 'Срок истекает',
+      grace: 'Срок истёк — льготный период',
+      expired: 'Срок истёк — только просмотр',
+      suspended: 'Приостановлена — только просмотр',
+      cancelled: 'Отменена',
+      archived: 'В архиве',
+    },
+    locked: { title: 'Срок подписки истёк' },
+    tab: 'Подписка',
+    unlimited: 'Бессрочная',
+    daysLeft: 'Осталось {{days}} дн.',
+    expiredAgo: 'Истёк {{days}} дн. назад',
+    banner: {
+      staffNotice:
+        'Подписка компании истекла — система работает только на просмотр. Обратитесь к руководителю.',
+      contact: 'Контакты',
+    },
+    blocked: {
+      title: 'Действие не выполнено',
+      hint: 'Из-за истечения подписки операции записи временно остановлены. Просмотр данных остаётся доступным.',
+      contactTitle: 'Контакты для оплаты',
+    },
+    fields: {
+      expiresAt: 'Дата окончания',
+      startedAt: 'Начало',
+      monthlyFee: 'Ежемесячная оплата',
+      totalPaid: 'Всего оплачено',
+      period: 'Период',
+      paidAt: 'Дата оплаты',
+      amount: 'Сумма',
+    },
+    detail: {
+      addTimeHint: 'Новый период добавляется к текущему сроку.',
+      unlimitedWithSaved: 'Бессрочно · оплата сохранена до {{date}}',
+      frozenLine: 'Срок заморожен · при возобновлении вернётся {{days}} дн.',
+      frozenNoDays: 'Срок заморожен · сохранять нечего',
+      addTime: 'Продлить срок',
+      setTime: 'Задать срок',
+      otherActions: 'Другие действия',
+      noExpiry: 'Бессрочно — компания работает без ограничения по времени',
+      activeLine: 'до {{date}} · осталось {{days}} дн.',
+      expiredLine: 'истёк {{date}} · прошло {{days}} дн.',
+      setTimeHint:
+        'Сейчас срок не задан. Нажмите кнопку ниже — срок начнётся с сегодняшнего дня.',
+      description: 'Срок подписки, платежи и управление',
+      actions: 'Действия с подпиской',
+      invoices: 'История платежей',
+      noInvoices: 'Платежи ещё не зарегистрированы',
+    },
+    actions: {
+      revokeUnlimited: 'Отменить бессрочность',
+      renew: 'Продлить подписку',
+      confirmRenew: 'Продлить и записать платёж',
+      makeUnlimited: 'Сделать бессрочной',
+      suspend: 'Приостановить',
+      resume: 'Возобновить',
+      cancel: 'Расторгнуть договор',
+    },
+    renew: {
+      daysRow: 'Дни',
+      monthsRow: 'Месяцы',
+      plus_day: '+{{count}} дн.',
+      plus_month: '+{{count}} мес.',
+      plusMonths: '+{{count}} мес.',
+      newDate: 'Новый срок: {{date}}',
+      currentDate: 'Текущий срок: {{date}}',
+      period: 'Срок продления',
+      months: '{{count}} мес.',
+      customDate: 'Точная дата',
+      stacksHint:
+        'Новый срок добавляется к текущей дате окончания ({{date}}) — оставшиеся дни не сгорают.',
+    },
+    methods: {
+      cash: 'Наличные',
+      card: 'Карта',
+      bank_transfer: 'Банковский перевод',
+      payme: 'Payme',
+      click: 'Click',
+      other: 'Другое',
+    },
+    confirm: {
+      reasonLabel: 'Причина (необязательно)',
+      reasonPlaceholder: 'Этот текст увидит руководитель компании',
+      limited: {
+        descriptionWithDate:
+          'Компания вернётся к оплаченной дате {{date}}. Повторная оплата не требуется.',
+        confirm: 'Отменить',
+        title: 'Отменить бессрочность',
+        description:
+          'Компания вернётся к сохранённой дате оплаты. Если дата уже прошла, подписка сразу станет истёкшей.',
+      },
+      suspend: {
+        confirm: 'Приостановить',
+        title: 'Приостановить подписку',
+        description:
+          'Компания сможет только просматривать данные: новые заказы и платежи приниматься не будут. Данные сохраняются.',
+      },
+      resume: {
+        confirm: 'Возобновить',
+        title: 'Возобновить подписку',
+        description: 'Компания продолжит пользоваться системой в полном объёме.',
+      },
+      cancel: {
+        confirm: 'Да, расторгнуть',
+        title: 'Расторгнуть договор',
+        description:
+          'Компания полностью потеряет доступ к системе. Это серьёзный шаг — используйте только при расторжении договора.',
+      },
+      unlimited: {
+        confirm: 'Сделать бессрочной',
+        title: 'Бессрочная подписка',
+        description:
+          'Срок будет снят: компания пользуется системой без ограничения по времени и без предупреждений.',
+      },
+    },
+    settings: {
+      loadFailed: 'Не удалось загрузить данные подписки. Обновите страницу или свяжитесь с платформой.',
+      contactTitle: 'Контакты по оплате и подписке',
+      contactHint:
+        'Срок продлевает только платформа. Для продления обратитесь по указанным контактам.',
+    },
+  },
+  platformAudit: {
+    notes: {
+      delete: 'Компания удалена',
+      archive: 'Архивирована',
+      restore: 'Возвращена из архива',
+      update: 'Изменена настройка',
+      platform_update: 'Платформа исправила реквизиты',
+      renew: 'Подписка продлена',
+      suspend: 'Подписка приостановлена',
+      resume: 'Подписка возобновлена',
+      cancel: 'Договор расторгнут',
+      invoice_update: 'Платёж исправлен',
+      invoice_cancel: 'Платёж отменён',
+      admin_created: 'Назначен руководитель',
+      admin_password_reset: 'Сброшен пароль руководителя',
+      telegram_resync: 'Telegram-бот перенастроен',
+      logo: 'Логотип обновлён',
+      logo_removed: 'Логотип удалён',
+    },
+    title: 'Журнал платформы',
+    description:
+      'Действия платформы по компаниям и подпискам: кто, когда и что изменил.',
+    searchPlaceholder: 'Компания, заметка или исполнитель…',
+    empty: 'Пока нет действий платформы',
+    deleted: 'удалена',
+  },
   companies: {
+    purge: {
+      ready: 'В архиве {{days}} дн. — можно удалить вместе с данными.',
+      countdown:
+        'В архиве {{days}} дн. До удаления вместе с данными осталось {{left}} дн.',
+    },
+    editTitle: 'Исправить данные компании',
+    detail: {
+      profileTitle: 'Данные компании',
+      pageDescription:
+        'Статус, активность и текущие настройки компании собраны на этой странице.',
+      noAdmin: 'Руководитель не указан',
+      remaining: 'Остаток срока',
+      notFound: 'Компания не найдена',
+      notFoundHint:
+        'Возможно, компания удалена. Вернитесь к списку и выберите заново.',
+      billingEditTitle: 'Изменить условия подписки',
+      billingEditHint:
+        'Согласованная месячная цена, льготный срок и заметка. Пустое поле — берётся настройка платформы.',
+      billingTitle: 'Условия подписки',
+      billingNote: 'Заметка платформы',
+      tabs: {
+        overview: 'Обзор',
+        subscription: 'Подписка',
+      },
+    },
+    overview: {
+      readOnlyHint:
+        'Текущие настройки администратора компании. Изменить их можно только в разделе «Настройки».',
+      retentionEyebrow: 'Хранение данных',
+      retentionTitle: 'Срок хранения журналов',
+      workRulesEyebrow: 'Процесс',
+      workRulesTitle: 'Правила работы',
+      intakeRolesLabel: 'Право приёмки',
+      intakeRolesAdminOnly: 'только руководитель',
+      fieldRulesLabel: 'Режим полей',
+      financeEyebrow: 'Финансы',
+      financeTitle: 'Финансы и списания',
+      integrationsEyebrow: 'Внешние сервисы',
+      usersEyebrow: 'Команда',
+      retentionDescription:
+        'Срок хранения журнала контроля, истории заказов и записей звонков.',
+      retentionDays: '{{days}} дн.',
+      retentionUnlimited: 'Ограниченный срок',
+      orderHistoryUnlimited: 'Хранится без ограничений',
+      recordingRetention: 'Записи звонков',
+      workRulesDescription:
+        'Текущий порядок приёмки, полей и ролей в цехе.',
+      defaultPackager: 'По умолчанию: упаковщик',
+      graceDays: 'Льготный период',
+      integrationsTitle: 'Подключённые сервисы',
+      telephony: 'IP-телефония',
+      telephonyCredentials: 'API-ключи',
+      configured: 'Готово',
+      notConfigured: 'Не полностью',
+      enabled: 'Включено',
+      disabled: 'Выключено',
+      webhookStatus: 'Telegram webhook',
+      webhookOk: 'Webhook подключён',
+      usersTitle: 'Состав команды',
+      usersDescription:
+        'Показывает численность команды и распределение сотрудников по ролям.',
+      totalUsers: 'Всего сотрудников',
+      activeUsersLabel: 'Активных',
+      telegramLinked: 'Telegram привязан',
+      activeUsers: '{{count}} активных',
+      lastUpdated: 'Последнее обновление',
+      metaTitle: 'Детали профиля',
+      notificationsEyebrow: 'Уведомления',
+      notificationsTitle: 'Настройки тем',
+      notificationsDescription:
+        'Сколько тем компания изменила относительно стандартов.',
+      notificationsCustomized: 'Изменённые темы',
+      notificationsCustomizedCount: '{{count}} / {{total}}',
+      notificationsDefault: 'Стандарт',
+      notificationsDisabled: 'Отключённые каналы',
+      notificationsDisabledCount: '{{count}}',
+      notificationsAllOn: 'Все включены',
+      alertsTitle: 'Требует внимания',
+      activityEyebrow: 'Активность',
+      activityTitle: 'Последняя активность',
+      activityDescription: 'Время последнего заказа и входа сотрудников.',
+      lastOrder: 'Последний заказ',
+      lastLogin: 'Последний вход',
+      noActivity: 'Пока нет',
+      auditEyebrow: 'Контроль',
+      auditTitle: 'Изменения настроек',
+      auditDescription:
+        'Последние изменения — нажмите строку для подробного просмотра.',
+      auditEmpty: 'Изменений настроек пока нет.',
+      auditUnknownActor: 'Неизвестно',
+      auditChangedFields: 'Изменено: {{fields}}',
+      auditMoreFields: 'Ещё {{count}} полей',
+      auditNoDiff: 'Подробные изменения не записаны.',
+      auditView: 'Подробнее',
+      auditOpenHint: 'Нажмите, чтобы открыть',
+      auditDefaultValue: 'по умолчанию',
+      auditAdminOnly: 'только руководитель',
+      auditDialogTitle: 'Детали изменения',
+      auditDialogDescription: 'Кто что изменил — со старого на новое.',
+      alerts: {
+        subscription_expired: {
+          title: 'Подписка истекла',
+          description: 'Компания не работает полностью — нужно продлить срок.',
+        },
+        subscription_grace: {
+          title: 'Льготный период',
+          description: 'Срок истёк, но ещё действует льготный период.',
+        },
+        subscription_expiring: {
+          title: 'Срок скоро истекает',
+          description: 'Подписка заканчивается — полезно напомнить об оплате.',
+        },
+        subscription_suspended: {
+          title: 'Подписка приостановлена',
+          description: 'Компания работает только в режиме просмотра.',
+        },
+        subscription_cancelled: {
+          title: 'Договор отменён',
+          description: 'Доступ закрыт — восстановление требует отдельного решения.',
+        },
+        telegram_health: {
+          title: 'Проблема с Telegram-ботом',
+          description: 'Проверьте webhook или настройки бота.',
+        },
+        telephony_incomplete: {
+          title: 'Телефония неполная',
+          description: 'Включена, но API-ключи ещё не настроены.',
+        },
+        archive_purge_ready: {
+          title: 'Готово к очистке',
+          description: 'Срок архива истёк — можно удалить вместе с данными.',
+        },
+        archive_active: {
+          title: 'Компания в архиве',
+          description: 'Сотрудники не входят; данные сохранены.',
+        },
+      },
+    },
+    archivedNotice:
+      'Компания в архиве: сотрудники не могут войти, данные сохраняются.',
+    view: { label: 'Показать', active: 'Активные компании', archived: 'Архив', cleanup: 'Готовы к очистке', all: 'Все' },
+    confirm: {
+      archive: {
+        title: 'Отправить компанию в архив',
+        description:
+          '{{name}} уйдёт в архив: сотрудники не смогут войти, компания скроется из списка. Заказы, платежи и отчёты сохранятся — вернуть можно в любой момент.',
+        confirm: 'В архив',
+      },
+      restore: {
+        title: 'Вернуть из архива',
+        description: '{{name}} снова станет активной, сотрудники смогут входить.',
+        confirm: 'Вернуть',
+      },
+      delete: {
+        exportFirst: 'Сначала скачайте данные',
+        typeName:
+          'Это действие НЕОБРАТИМО. Для подтверждения введите название компании точно: {{name}}',
+        title: 'Удалить компанию',
+        description:
+          '{{name}} будет удалена безвозвратно. В этой компании нет заказов, клиентов и платежей — поэтому удаление возможно.',
+        confirm: 'Удалить навсегда',
+      },
+    },
     title: 'Компании',
     description: 'Управление SaaS-клиентами (tenant)',
     searchPlaceholder: 'Название или телефон компании...',
-    filters: { subscription: 'Подписка' },
-    actions: { new: 'Новая компания', changeStatus: 'Статус' },
+    filters: {
+      grace: 'В льготном периоде',
+      admin: 'Руководитель',
+      noAdmin: 'Без руководителя',
+      subscription: 'Подписка',
+      expiry: 'Срок',
+      expiringSoon: 'Срок истекает',
+      unlimited: 'Бессрочно',
+      expired: 'Срок истёк',
+    },
+    admin: {
+      credentialsTitle: 'Данные для входа',
+      missing: 'Руководитель не назначен',
+      createAction: 'Назначить руководителя',
+      createTitle: 'Назначить руководителя компании',
+      createHint:
+        'В компанию без руководителя никто не может войти. Если пароль не указан, он будет создан автоматически и показан один раз.',
+      resetAction: 'Сбросить пароль',
+      resetTitle: 'Сброс пароля руководителя',
+      resetHint:
+        'Для {{name}} будет создан новый временный пароль. Старый перестанет работать, новый показывается только один раз.',
+    },
+    actions: {
+      export: 'Скачать данные',
+      archive: 'В архив',
+      restore: 'Вернуть из архива',
+      delete: 'Удалить',
+      new: 'Новая компания', manage: 'Управление подпиской'
+    },
     empty: { title: 'Компаний нет' },
     createDialog: {
+      trialHint:
+        'Компания создаётся с пробным периодом. Срок продлевается позже на странице компании.',
       description: 'Введите данные компании и первого админа',
       adminSection: 'Админ компании',
     },
     fields: {
+      customerPhone: 'Телефон для клиентов',
+      trialPeriod: 'Пробный период',
       adminName: 'Имя админа',
       adminPhone: 'Телефон админа',
-      adminPasswordHint: 'Пароль (пусто: admin123)',
+      adminPasswordHint: 'Пароль (пусто — создастся автоматически)',
     },
     statusDialog: { newStatus: 'Новый статус' },
     credentialsDialog: {
@@ -3827,7 +4642,9 @@ export const ru: TranslationSchema = {
       colDate: 'Время',
       entity: {
         company: 'Компания',
+        subscription: 'Подписка',
         service: 'Услуга',
+        user: 'Сотрудник',
         payroll_settings: 'Настройки зарплаты',
         compensation_plan: 'Тариф сотрудника',
         customer: 'Клиент',
@@ -3838,6 +4655,28 @@ export const ru: TranslationSchema = {
         delete: 'Удалено',
       },
       fields: {
+        subscriptionStatus: 'Статус подписки',
+        subscriptionExpiresAt: 'Окончание срока',
+        isUnlimited: 'Безлимитный режим',
+        suspendedAt: 'Дата приостановки',
+        graceDays: 'Льготный срок (дней)',
+        monthlyFee: 'Месячная плата',
+        billingNote: 'Заметка платформы',
+        actionPermissions: 'Права на действия',
+        fieldRules: 'Правила полей',
+        waiverMaxAmount: 'Максимальное списание',
+        waiverCommentThreshold: 'Порог списания без комментария',
+        orderHistoryRetentionDays: 'Хранение истории заказа (дней)',
+        recordingRetentionDays: 'Хранение записей (дней)',
+        telegramBotUsername: 'Username бота',
+        telegramBotToken: 'Токен бота',
+        telegramBotDescription: 'Описание бота',
+        telegramWebhookSecret: 'Секрет вебхука',
+        amount: 'Сумма',
+        method: 'Способ оплаты',
+        paidAt: 'Дата оплаты',
+        note: 'Заметка',
+        status: 'Статус',
         name: 'Название',
         phone: 'Телефон',
         customerPhone: 'Телефон клиента',
@@ -3876,7 +4715,9 @@ export const ru: TranslationSchema = {
       colDate: 'Время',
       activity: {
         order_created: 'Создан',
+        order_status_changed: 'Статус изменён',
         order_updated: 'Обновлён',
+        priority_changed: 'Срочный / обычный изменён',
         order_items_added: 'Позиция добавлена',
         order_item_removed: 'Позиция удалена',
         order_item_corrected: 'Позиция исправлена',
@@ -3975,6 +4816,57 @@ export const ru: TranslationSchema = {
       },
     },
   },
+  telephonyCalls: {
+    tab: 'Телефония',
+    description:
+      'Звонки, записанные автоматически из IP-телефонии. Оператор ничего не вводит вручную.',
+    searchPlaceholder: 'Поиск по номеру или имени клиента',
+    unknownCustomer: 'Неизвестный номер',
+    hasRecording: 'Есть запись разговора',
+    direction: {
+      incoming: 'Входящий',
+      outgoing: 'Исходящий',
+      internal: 'Внутренний',
+    },
+    status: {
+      ringing: 'Звонит',
+      answered: 'Отвечен',
+      missed: 'Пропущен',
+      busy: 'Занято',
+      cancelled: 'Отменён',
+      failed: 'Не состоялся',
+    },
+    recording: {
+      listen: 'Прослушать',
+      play: 'Воспроизвести',
+      pause: 'Пауза',
+      loading: 'Загрузка записи…',
+      speed: 'Скорость',
+      back: 'На {{n}} секунд назад',
+      forward: 'На {{n}} секунд вперёд',
+      download: 'Скачать',
+      loadFailed: 'Не удалось загрузить запись',
+      downloading: 'Загрузка… {{n}}%',
+      preparing: 'Строим форму волны…',
+      hint: 'Нажмите в любом месте волны. Пробел — воспроизведение/пауза, ← → — перемотка на 10 секунд.',
+    },
+    table: {
+      direction: 'Направление',
+      number: 'Номер',
+      customer: 'Клиент',
+      operator: 'Сотрудник',
+      status: 'Статус',
+      duration: 'Длительность',
+      startedAt: 'Начало',
+      recording: 'Запись',
+      extension: 'внутр. {{n}}',
+    },
+    empty: {
+      title: 'Пока нет звонков',
+      description:
+        'После настройки телефонии звонки появятся здесь автоматически.',
+    },
+  },
   settings: {
     title: 'Настройки',
     description: 'Управление профилем, паролем и данными компании',
@@ -3984,14 +4876,96 @@ export const ru: TranslationSchema = {
       companyUpdated: 'Данные компании обновлены',
     },
     tabs: {
+      platformRules: 'Правила подписки',
       profile: 'Профиль',
       password: 'Пароль',
       telegram: 'Telegram',
       appearance: 'Внешний вид',
       company: 'Компания',
+      customerBot: 'Бот клиентов',
+      workRules: 'Правила работы',
+      retention: 'Срок журналов',
+      platformBot: 'Telegram-бот',
+      platformContacts: 'Контакты',
+      platformAi: 'AI-ассистент',
+      telephony: 'Телефония',
+    },
+    groups: {
+      personal: 'Личное',
+      company: 'Компания',
+      integrations: 'Интеграции',
       platform: 'Платформа',
     },
+    telephony: {
+      title: 'IP телефония',
+      description:
+        'Входящие звонки записываются автоматически и связываются с карточкой клиента.',
+      provider: 'Провайдер',
+      providerHint:
+        'Ключи выдаются в личном кабинете провайдера. Zadarma: my.zadarma.com/api',
+      apiKey: 'API ключ',
+      apiKeyPlaceholder: 'Ключ из кабинета',
+      apiSecret: 'API secret',
+      apiSecretPlaceholder: 'Введите secret',
+      apiSecretHint:
+        'Если оставить пустым, текущий secret не изменится. После сохранения он больше не показывается.',
+      configured: 'Задан',
+      notConfigured: 'Ещё не задан',
+      enabled: 'Включить телефонию',
+      enabledHint: 'При выключении звонки не принимаются',
+      saved: 'Настройки телефонии сохранены',
+      webhookTitle: 'Адрес webhook',
+      webhookHint:
+        'Укажите этот адрес в поле webhook в кабинете провайдера. Адрес секретный — не распространяйте его.',
+      webhookNotReady:
+        'Адрес создаётся после первого сохранения. Введите ключи и сохраните.',
+      urlCopied: 'Адрес скопирован',
+      urlCopyFailed: 'Не удалось скопировать — выделите адрес вручную',
+      importTitle: 'Загрузить прошлые звонки',
+      importHint:
+        'Сервер каждый час сам сверяет последние дни с историей провайдера. Эта кнопка восстанавливает историю за последний месяц сразу — пригодится, когда телефония только подключена или сервер какое-то время был недоступен.',
+      importAction: 'Загрузить историю',
+      importing: 'Загружаем…',
+      importResult:
+        'У провайдера найдено звонков: {{fetched}}. Добавлено новых: {{created}}, дополнено: {{updated}}.',
+      stepsTitle: 'Порядок подключения',
+      step1: 'Получите API ключ и secret в кабинете провайдера',
+      step2: 'Введите их здесь, включите телефонию и сохраните',
+      step3: 'Укажите webhook-адрес выше в кабинете провайдера',
+      step4: 'Назначьте сотрудникам внутренние номера (раздел «Сотрудники»)',
+    },
     platform: {
+      subscriptionRulesTitle: 'Правила подписки',
+      subscriptionRulesDescription:
+        'Сроки, предупреждения и политика очистки неиспользуемых компаний',
+      rules: {
+        subscriptionTrialDays: {
+          label: 'Пробный период (дн.)',
+          hint: 'Срок по умолчанию для новой компании. При создании можно изменить.',
+        },
+        subscriptionWarnDays: {
+          label: 'Предупреждение (дн.)',
+          hint: 'За столько дней до конца руководителю компании придёт баннер и уведомление.',
+        },
+        subscriptionGraceDays: {
+          label: 'Льготный период (дн.)',
+          hint: 'После окончания работа НЕ останавливается ещё столько дней, показывается красное предупреждение.',
+        },
+        autoArchiveDays: {
+          label: 'Автоархивация (дн.)',
+          hint: 'Компания с истёкшим сроком уходит в архив через столько дней. 0 = отключено.',
+        },
+        purgeAfterDays: {
+          label: 'Хранение в архиве (дн.)',
+          hint: 'После стольких дней в архиве компания попадает в очередь на очистку.',
+        },
+        platformAuditRetentionDays: {
+          label: 'Журнал платформы (дней)',
+          hint: '0 = хранится бессрочно. Действия по подпискам и платформе управляются этим сроком — настройка аудита компании на них не влияет.',
+        },
+        deleteNever:
+          'Удаление НИКОГДА не выполняется автоматически: система только архивирует и показывает очередь на очистку. Удаление данных всегда подтверждаете вы.',
+      },
       title: 'Telegram-бот',
       description:
         'Единый бот SmartWash для всех компаний. Токен и имя берутся в BotFather.',
@@ -4033,6 +5007,9 @@ export const ru: TranslationSchema = {
         'Рекомендуется: gemini-1.5-flash или gemini-2.0-flash. Если не работает — укажите модель из AI Studio → Rate Limit. При исчерпании free limit нужен новый Project или Billing.',
       geminiEnvFallback:
         'Сейчас используется GEMINI_API_KEY из окружения сервера (.env). Сохраните здесь для управления из панели.',
+      aiLogRetentionDays: 'Журнал вопросов (дней)',
+      aiLogRetentionDaysHint:
+        'Записи старше этого срока удаляются каждую ночь. 0 = хранить бессрочно. По умолчанию 7 дней.',
       saveAi: 'Сохранить настройки AI',
       aiTest: 'Проверить подключение',
       aiTesting: 'Проверка...',
@@ -4041,11 +5018,48 @@ export const ru: TranslationSchema = {
       logsTitle: 'Журнал вопросов AI',
       logsHint:
         'Последние вопросы (сокращены). Популярные темы помогают улучшить базу знаний.',
-      logsTotal: 'Всего: {{count}}',
-      logsFailed: 'Ошибки: {{count}}',
-      logsSuccessRate: 'Успех: {{rate}}%',
+      logsSearchPlaceholder: 'Поиск по вопросу, компании, автору или странице',
+      logsRetentionNote: 'Записи автоматически удаляются через {{days}} дней.',
+      logsRetentionUnlimited: 'Записи хранятся бессрочно.',
+      logsTotal: 'Всего вопросов',
+      logsFailed: 'Ошибки',
+      logsSuccessRate: 'Успешных',
       logsEmpty: 'Вопросов пока нет',
       logsTop: 'Чаще всего спрашивают',
+      logsTopHint: 'Вопросы с успешным ответом',
+      logsByPage: 'С какой страницы спросили',
+      logsByPageHint: 'Страница в момент вопроса',
+      logsRecent: 'Последние вопросы',
+      logsRecentHint: 'Сначала новые',
+      logsColMessage: 'Вопрос',
+      logsColPage: 'Страница',
+      logsColUser: 'Автор',
+      logsColRole: 'Роль',
+      logsColModel: 'Модель',
+      logsColLatency: 'Задержка',
+      logsColStatus: 'Статус',
+      logsColAnswer: 'Ответ',
+      logsStatusOk: 'Ответ дан',
+      logsStatusFailed: 'Ошибка',
+      logsAnswer: 'Показать ответ',
+      logsAnswerDialogTitle: 'Вопрос и ответ',
+      logsAnswerDialogHint: 'Ответ AI-помощника и контекст вопроса',
+      logsAnswerSection: 'Ответ AI',
+      logsAnswerHidden: 'В ответе есть данные компании — текст скрыт',
+      contactsTitle: 'Контакты платформы',
+      contactsDescription:
+        'Телефоны, Telegram, Instagram и другие контакты на странице «Платформа».',
+      supportPhone: 'Телефон техподдержки',
+      salesPhone: 'Телефон отдела продаж',
+      contactTelegram: 'Telegram для связи',
+      contactTelegramHint: 'Не бот — канал связи для клиентов (@ или username)',
+      contactEmail: 'Email',
+      contactInstagram: 'Instagram',
+      contactFacebook: 'Facebook',
+      contactWebsite: 'Веб-сайт',
+      platformVersion: 'Версия',
+      contactsHint: 'Пустые поля не отображаются на странице «Платформа».',
+      saveContacts: 'Сохранить контакты',
     },
     profile: {
       title: 'Личный профиль',
@@ -4062,13 +5076,16 @@ export const ru: TranslationSchema = {
     },
     telegram: {
       title: 'Привязка Telegram',
-      description: 'Подключите личный Telegram к боту SmartWash. Бот клиентов компании — ниже.',
+      description: 'Подключите личный Telegram к боту SmartWash — рабочие уведомления придут в этот чат.',
+      descriptionPlatform:
+        'Подключите личный Telegram к боту платформы — тестовые сообщения придут в этот чат.',
       benefitsTitle: 'Что откроется для вас',
       benefitNotify: 'Рабочие уведомления приходят в этот чат',
       benefitLocation: 'Обновление локации клиентов через бота',
       benefitStatus: 'Быстрый просмотр статуса заказа',
       benefitSearch: 'Поиск клиента по телефону или имени',
-      benefitPlatform: 'Тестовое сообщение и проверка бота',
+      benefitPlatform: 'Тестовые сообщения бота приходят в этот чат',
+      benefitBotHealth: 'Проверка состояния бота и вебхука',
       benefitOnSiteTasks: 'На месте: открытая очередь, взять, в пути, завершить',
       statusLabel: 'Статус привязки',
       statusLinkedHint: 'Аккаунт подключён к боту',
@@ -4095,15 +5112,10 @@ export const ru: TranslationSchema = {
     },
     company: {
       title: 'Настройки компании',
-      description: 'Профиль и операционные настройки. Бот клиентов — во вкладке Telegram.',
+      description: 'Реквизиты компании, правила работы и интеграции',
       profileTitle: 'Профиль компании',
-      profileDescription: 'Название, телефон, логотип и подписка',
-      operationsTitle: 'Операционные настройки',
-      operationsDescription:
-        'Списание остатка, звонок качества и срок хранения журнала контроля',
+      profileDescription: 'Название, телефон, логотип и адрес',
       registeredAt: 'Зарегистрирована',
-      subscriptionReadOnly:
-        'Статус подписки может изменить только Super Admin',
       phone: 'Телефон компании',
       customerPhone: 'Телефон для клиентов',
       customerPhoneHint:
@@ -4111,6 +5123,9 @@ export const ru: TranslationSchema = {
       address: 'Адрес компании',
       addressHint: 'Показывается в разделе «Контакты» клиентского бота',
       submit: 'Сохранить компанию',
+      workRulesSubmit: 'Сохранить правила',
+      workRulesDescription:
+        'Приём в цехе, правила полей и распределение ролей.',
       logo: 'Логотип компании',
       logoHint: 'PNG или JPG (для профиля Telegram). WEBP/SVG только в ERP. До 2 МБ.',
       logoUpload: 'Загрузить логотип',
@@ -4133,11 +5148,62 @@ export const ru: TranslationSchema = {
         description:
           'Если включено — для каждого доставленного заказа на следующий день автоматически планируется звонок клиенту для оценки качества.',
       },
-      auditRetention: {
-        title: 'Хранение журнала контроля',
+      fieldRules: {
+        title: 'Фиксация места хранения',
         description:
-          'Записи журнала контроля по безопасности, финансам, настройкам, клиентам и заказам автоматически удаляются по истечении этого срока. Очистка выполняется каждый день в 03:00 (время сервера).',
-        label: 'Срок хранения (дней)',
+          'Включите или отключите запрос места на каждом этапе. В небольшом цехе всё на виду — не нужно; в крупном без места вещь не найти.',
+        modes: {
+          off: 'Не спрашивать',
+          optional: 'Необязательно',
+          required: 'Обязательно',
+        },
+        fields: {
+          intake_location: {
+            label: 'Место в цехе',
+            hint: 'При приёме: куда в цехе положили заказ',
+          },
+          drying_location: {
+            label: 'Место сушки',
+            hint: 'После стирки: куда положили вещь сохнуть',
+          },
+          packaging_rack: {
+            label: 'Полка упаковки',
+            hint: 'В конце упаковки: на какую полку положили вещь',
+          },
+          warehouse_location: {
+            label: 'Место на складе',
+            hint: 'При размещении: в какой части склада находится заказ',
+          },
+        },
+      },
+      intakeRoles: {
+        title: 'Кто принимает в цех',
+        description:
+          'Сотрудники, которые физически принимают привезённые водителем вещи и подтверждают приём в системе. Руководитель может всегда.',
+        alwaysOn: 'Всегда разрешено',
+      },
+      warehouseRoles: {
+        title: 'Кто размещает на складе',
+        description:
+          'Сотрудники, которые физически размещают заказы на складе. Оператор управляет складом, но право размещения настраивается отдельно. Руководитель может всегда.',
+      },
+      actionPermissions: {
+        alwaysOn: 'Всегда разрешено',
+        allInRole: 'Все сотрудники роли',
+        onlySelected: 'Только выбранные',
+        scopeAll: 'Все сотрудники',
+        scopeSelected: 'Выбрано: {{count}}',
+        noStaff: 'Нет активных сотрудников в этой роли',
+      },
+      orderHistoryRetention: {
+        label: 'История заказов (дней)',
+        hint: '0 — хранить бессрочно (рекомендуется). История служит доказательством в спорах.',
+      },
+      auditRetention: {
+        title: 'Сроки хранения журналов',
+        description:
+          'Сколько хранятся записи журнала контроля и история заказов. Устаревшие записи система удаляет каждый день в 03:00 (время сервера).',
+        label: 'Журнал контроля (дней)',
         hint: 'Минимум 30, максимум 3650 дней. По умолчанию: 365.',
       },
       customerBot: {
@@ -4149,7 +5215,6 @@ export const ru: TranslationSchema = {
         statusOn: 'Включён',
         statusOff: 'Выключен',
         submit: 'Сохранить бота',
-        moveHint: 'Настройки бота клиентов — во вкладке Telegram.',
         username: 'Username бота',
         usernameHint: 'Например: NavoiyGilamBot — без @',
         botDescription: 'Описание бота',
@@ -4181,33 +5246,323 @@ export const ru: TranslationSchema = {
     },
   },
   platformAbout: {
-    title: 'SmartWash ERP',
-    description: 'Информация о платформе и контакты',
-    openHint: 'Нажмите для подробностей',
-    aboutTitle: 'О проекте',
+    title: 'SmartWash',
+    description: 'Система управления для чистки ковров и мягкой мебели',
+    openHint: 'О SmartWash и контакты',
+    heroEyebrow: 'ERP для клининговых компаний',
+    heroHeadline: 'Управляйте всей компанией из одной системы',
+    heroLead:
+      'От обращения клиента до финальной оплаты — заказы, цех, логистика, касса и команда в одном месте. Каждый шаг фиксируется, каждая сумма попадает в отчёт.',
+    ctaTelegram: 'Написать в Telegram',
+    ctaCall: 'Позвонить',
+    ctaEmail: 'Написать письмо',
+    ctaAllContacts: 'Все каналы связи',
+    principlesLabel: 'Принципы работы',
+    principle: {
+      traceability: 'Каждое изделие прослеживается от приёмки до выдачи',
+      roles: 'Каждый сотрудник видит только свою задачу',
+      connected: 'Цех, логистика и финансы работают одной цепочкой',
+    },
+    stat: {
+      modes: {
+        label: 'Режима работы',
+        hint: 'Стирка в цехе и работа на адресе клиента',
+      },
+      roles: {
+        label: 'Ролей сотрудников',
+        hint: 'От руководителя до мастера на выезде',
+      },
+      modules: {
+        label: 'Рабочих блоков',
+        hint: 'От заказа до аналитики',
+      },
+      languages: {
+        label: 'Языка интерфейса',
+        hint: 'Узбекский (латиница, кириллица), русский, английский',
+      },
+    },
+    aboutEyebrow: 'Продукт',
+    aboutTitle: 'Система на языке вашего бизнеса',
     aboutText:
-      'SmartWash ERP — облачное SaaS-решение для управления заказами, клиентами, сотрудниками, услугами и финансами в одной системе. Работает на безопасной multi-tenant архитектуре.',
-    featuresTitle: 'Основные возможности',
-    feature1: 'Заказы и процесс доставки',
-    feature2: 'Управление клиентами и платежами',
-    feature3: 'Сотрудники, роли и настройки компании',
-    feature4: 'Цены на услуги и отчёты',
-    contactsTitle: 'Горячие линии',
-    contactsDescription: 'Свяжитесь с нами по вопросам или технической поддержке',
-    supportLabel: 'Техническая поддержка',
-    supportPhone: '+998 71 200 12 34',
-    salesLabel: 'Отдел продаж',
-    salesPhone: '+998 90 123 45 67',
+      'SmartWash адаптирован под реальный рабочий поток компаний по чистке ковров и мягкой мебели. От обращения клиента до забора, стирки и упаковки в цехе, доставки и оплаты — у каждого этапа есть своё место в системе.',
+    aboutTextExtra:
+      'Оператор, водитель, стиральщик, упаковщик и кассир работают в экранах под свою роль. Руководитель видит заказы, денежный поток и загрузку команды в одном окне — без тетрадей, лишних звонков и догадок.',
+    benefitsEyebrow: 'Преимущества',
+    benefitsTitle: 'Почему SmartWash',
+    benefitsSubtitle:
+      'Вместо ежедневной суеты — чёткий процесс, прозрачный контроль и надёжная отчётность.',
+    benefit: {
+      orders: {
+        title: 'Заказы под контролем',
+        description:
+          'Где изделие, когда будет готово, кто отвечает — одна ясная картина. Меньше задержек и путаницы.',
+      },
+      team: {
+        title: 'Команда работает в одном ритме',
+        description:
+          'Каждая роль ясно видит свою работу. Обязанности распределены, этапы связаны между собой.',
+      },
+      money: {
+        title: 'Прозрачные финансы',
+        description:
+          'Платежи, долг, сдача кассы, расходы и зарплата — дневные и месячные отчёты, которым можно доверять.',
+      },
+      help: {
+        title: 'Поддержка рядом',
+        description:
+          'Встроенный AI-помощник и прямые каналы связи. Возник вопрос — ответ быстрый и точный.',
+      },
+    },
+    modesEyebrow: 'Режимы работы',
+    modesTitle: 'Как движется заказ',
+    modesSubtitle:
+      'Компания может работать двумя способами — система полностью поддерживает оба режима.',
+    mode: {
+      workshop: {
+        tab: 'Стирка в цехе',
+        badge: 'Полная цепочка',
+        summary:
+          'Изделие забирают у клиента, стирают в цехе и возвращают готовым.',
+        step: {
+          s1: {
+            title: 'Заказ открывается',
+            description:
+              'Клиент, услуга, объём и срок. Если срочно — отметка Express.',
+          },
+          s2: {
+            title: 'Забор и приёмка',
+            description:
+              'Водитель выезжает на адрес или клиент привозит сам. Цех принимает изделия по счёту.',
+          },
+          s3: {
+            title: 'Стирка',
+            description:
+              'Стиральщик берёт изделие из очереди. Каждая попытка и затраченное время фиксируются.',
+          },
+          s4: {
+            title: 'Упаковка и склад',
+            description:
+              'Упаковщик указывает номер полки. Если клиент просит позже — изделие уходит на склад.',
+          },
+          s5: {
+            title: 'Доставка и оплата',
+            description:
+              'Готовый заказ доставляют или клиент забирает сам, оплата подтверждается в кассе.',
+          },
+        },
+      },
+      onsite: {
+        tab: 'Чистка на адресе',
+        badge: 'С выездом',
+        summary:
+          'Мастер работает на адресе клиента — цеховая цепочка не используется.',
+        step: {
+          s1: {
+            title: 'Заказ открывается в режиме выезда',
+            description:
+              'Согласуются адрес и время, задача попадает в открытую очередь.',
+          },
+          s2: {
+            title: 'Мастер берёт задачу',
+            description:
+              'Задача берётся из открытой очереди и отмечается статусом «в пути».',
+          },
+          s3: {
+            title: 'Чистка на адресе',
+            description:
+              'Работа выполняется у клиента, объём и результат вносятся в систему.',
+          },
+          s4: {
+            title: 'Завершение и наличные',
+            description:
+              'Заказ закрывается; собранная наличность позже сдаётся в кассу.',
+          },
+        },
+      },
+    },
+    rolesEyebrow: 'Команда',
+    rolesTitle: 'У каждого свой экран',
+    rolesSubtitle:
+      'Ничего лишнего: сотрудник видит только свою задачу, руководитель — всю картину.',
+    role: {
+      admin: {
+        title: 'Руководитель компании',
+        description:
+          'Заказы, финансы, сотрудники и настройки — полная картина и окончательное решение.',
+      },
+      operator: {
+        title: 'Оператор',
+        description:
+          'Создаёт заказы, ведёт карточку клиента, контролирует сроки и повторные звонки.',
+      },
+      cashier: {
+        title: 'Кассир',
+        description:
+          'Принимает оплату, подтверждает сдачу кассы, следит за расходами и долгом.',
+      },
+      driver: {
+        title: 'Водитель',
+        description:
+          'Выполняет задачи забора и доставки, сдаёт собранную наличность в кассу.',
+      },
+      washer: {
+        title: 'Стиральщик',
+        description:
+          'Видит очередь стирки, начинает и завершает работу — каждая попытка фиксируется.',
+      },
+      packager: {
+        title: 'Упаковщик',
+        description:
+          'Принимает в цех, упаковывает, присваивает номер полки и размещает на складе.',
+      },
+      onsite: {
+        title: 'Мастер на выезде',
+        description:
+          'Работает на адресе клиента: берёт открытую задачу, выезжает и завершает работу на месте.',
+      },
+    },
+    capabilitiesEyebrow: 'Возможности',
+    capabilitiesTitle: 'Возможности системы',
+    capabilitiesSubtitle:
+      'Набор инструментов, охватывающий ежедневную работу компании.',
+    capability: {
+      orders: {
+        title: 'Заказы и клиенты',
+        description:
+          'Создание заказа, карточка клиента, срок и долг, срочные заказы, звонки контроля качества.',
+      },
+      production: {
+        title: 'Процессы цеха',
+        description:
+          'Приёмка, очередь стирки, упаковка и склад. Статус каждого изделия и история работ.',
+      },
+      logistics: {
+        title: 'Логистика',
+        description:
+          'Задачи забора и доставки, готовые заказы, состояние цеха — контроль в реальном времени.',
+      },
+      finance: {
+        title: 'Финансы и отчёты',
+        description:
+          'Платежи, касса, расходы, зарплата и аналитические отчёты в одной системе.',
+      },
+      team: {
+        title: 'Сотрудники и права',
+        description:
+          'Распределение работы по ролям. Кто какое действие выполняет — задаёт сама компания.',
+      },
+      comms: {
+        title: 'Уведомления',
+        description:
+          'Важные события — новый заказ, задача, готовность — автоматически доходят до нужного сотрудника.',
+      },
+      telegram: {
+        title: 'Интеграция Telegram',
+        description:
+          'Боты для сотрудников и клиентов: статус заказа, обновление адреса и сообщения.',
+      },
+      telephony: {
+        title: 'Телефония',
+        description:
+          'Запись входящих звонков и привязка к карточке клиента.',
+      },
+      ai: {
+        title: 'AI-помощник',
+        description:
+          'Отвечает на вопросы о страницах, ролях и процессах прямо внутри системы.',
+      },
+      security: {
+        title: 'Журнал контроля',
+        description:
+          'История заказа и запись изменений — кто, что и когда изменил.',
+      },
+      settings: {
+        title: 'Настройки компании',
+        description:
+          'Цены услуг, рабочие правила, обязательные поля и типы уведомлений — компания задаёт сама.',
+      },
+      languages: {
+        title: 'Многоязычный интерфейс',
+        description:
+          'Узбекский (латиница и кириллица), русский, английский. Каждый сотрудник выбирает удобный язык.',
+      },
+    },
+    trustEyebrow: 'Доверие',
+    trustTitle: 'Безопасность данных и контроль',
+    trustSubtitle:
+      'Действия фиксируются, а права доступа подчиняются правилам вашей компании.',
+    trust: {
+      isolation: {
+        title: 'Данные компании изолированы',
+        description:
+          'Данные каждой компании ведутся отдельно — сотрудник работает только в пределах своей компании.',
+      },
+      permissions: {
+        title: 'Права на действия настраиваются',
+        description:
+          'Кто принимает, кто закрывает кассу — задаётся в «Рабочих правилах» и проверяется на сервере.',
+      },
+      audit: {
+        title: 'Журнал контроля',
+        description:
+          'Сохраняется, кто, что и с какого значения на какое изменил — доказательство в спорной ситуации.',
+      },
+      retention: {
+        title: 'Срок хранения за вами',
+        description:
+          'Срок хранения истории заказов и журнала контроля настраивается отдельно; по умолчанию — бессрочно.',
+      },
+    },
+    faqEyebrow: 'Вопрос-ответ',
+    faqTitle: 'Частые вопросы',
+    faqSubtitle: 'То, что чаще всего спрашивают перед внедрением системы.',
+    faq: {
+      q1: {
+        question: 'Видят ли наши данные другие компании?',
+        answer:
+          'Нет. Данные каждой компании изолированы; пользователь видит заказы, клиентов и финансы только своей компании.',
+      },
+      q2: {
+        question: 'Можем ли мы сами задавать, кто какое действие выполняет?',
+        answer:
+          'Да. В разделе «Настройки → Рабочие правила» для каждого действия выбираются роли. У руководителя компании доступ есть всегда.',
+      },
+      q3: {
+        question: 'Могут ли сотрудники работать с телефона?',
+        answer:
+          'Да. Интерфейс адаптирован под экран телефона, а важные события приходят сотруднику и клиенту через Telegram-бот.',
+      },
+      q4: {
+        question: 'А если мы работаем без цеха, на адресе клиента?',
+        answer:
+          'Для этого есть режим чистки на выезде: задача попадает в открытую очередь, мастер завершает работу на адресе, а наличные позже сдаются в кассу.',
+      },
+      q5: {
+        question: 'Сколько хранятся старые заказы?',
+        answer:
+          'По умолчанию — бессрочно. При желании компания отдельно задаёт срок хранения истории заказов и журнала контроля.',
+      },
+    },
+    contactsEyebrow: 'Контакты',
+    contactsTitle: 'Свяжитесь с нами',
+    contactsDescription:
+      'Демонстрация, внедрение или техподдержка — напишите вопрос, наша команда ответит.',
+    supportLabel: 'Поддержка',
+    salesLabel: 'Продажи',
     telegramLabel: 'Telegram',
-    telegramHandle: '@smartwash_uz',
     emailLabel: 'Email',
-    email: 'support@smartwash.uz',
+    instagramLabel: 'Instagram',
+    facebookLabel: 'Facebook',
+    websiteLabel: 'Веб-сайт',
+    copyLabel: 'Скопировать',
+    copiedLabel: 'Скопировано',
+    noContacts: 'Контактные данные скоро будут добавлены',
     hoursLabel: 'Время работы',
     hoursValue: 'Понедельник – Пятница, 09:00 – 18:00',
     versionLabel: 'Версия',
-    versionValue: '1.0.0',
   },
   notifications: {
+    categories: { order: 'Заказ', task: 'Задача', payment: 'Оплата', warehouse: 'Склад', system: 'Система' },
     title: 'Уведомления',
     ariaLabel: 'Уведомления',
     empty: 'Уведомлений пока нет',
@@ -4226,12 +5581,18 @@ export const ru: TranslationSchema = {
     description: 'Управляйте тем, какие уведомления и по какому каналу отправлять',
     save: 'Сохранить',
     saved: 'Настройки сохранены',
-    providerHint: 'Для реальной отправки SMS и Telegram провайдер будет подключён позже.',
+    providerHint: 'Сообщения в Telegram доставляет бот SmartWash — и сотрудникам, и клиентам (если компания подключила свой клиентский бот, клиентам пишет он). SMS пока не отправляются: провайдер не подключён.',
     audiences: { staff: 'Сотрудники', customer: 'Клиенты' },
-    channels: { in_app: 'В приложении', sms: 'SMS', telegram: 'Telegram' },
+    channels: {
+      in_app: 'В приложении',
+      push: 'Push на телефон',
+      sms: 'SMS',
+      telegram: 'Telegram',
+    },
     topics: {
       new_order: 'Новый заказ',
       pickup: 'Забор',
+      on_site: 'Мойка на месте',
       intake: 'Приём в цех',
       wash_queue: 'Очередь на стирку',
       packaging: 'Упаковка',
@@ -4240,31 +5601,119 @@ export const ru: TranslationSchema = {
       payments: 'Оплата и касса',
       warehouse: 'Склад',
       followup: 'Перезвон',
+      quality: 'Контроль качества',
       customer_pickup: 'Уведомление о заборе',
+      customer_onsite_visit: 'Клиенту: сообщение о визите',
       customer_delivery: 'Сообщения о доставке',
       customer_ready: 'Завершение и выдача',
       debt: 'Срок долга',
       customer_debt: 'Клиенту: срок долга',
       security: 'Безопасность',
+      subscription: 'Подписка',
     },
     notification: 'Уведомление',
     who: 'Кому',
     when: 'Когда отправляется?',
     examples: {
+      open_order: {
+        text: 'Новый открытый заказ',
+        who: 'Все водители',
+        when: 'Когда создан обычный заказ без водителя (открытый)',
+      },
+      open_order_express: {
+        text: '⚡ Срочный открытый заказ (выделяется среди обычных)',
+        who: 'Все водители',
+        when: 'Когда создан срочный (экспресс) заказ без водителя',
+      },
+      order_claimed: {
+        text: 'Водитель взял заказ',
+        who: 'Оператор и руководитель',
+        when: 'Когда водитель взял открытый заказ',
+      },
+      onsite_open: {
+        text: 'Новая открытая мойка на месте',
+        who: 'Все мойщики на месте',
+        when: 'Когда создан заказ на мойку на месте без мойщика (открытый)',
+      },
+      onsite_claimed: {
+        text: 'Мойщик взял заказ',
+        who: 'Оператор и руководитель',
+        when: 'Когда мойщик взял открытый заказ на мойку на месте',
+      },
+      express_waiting: {
+        text: 'Срочный заказ ещё не взят',
+        who: 'Все водители и оператор',
+        when: 'Когда срочный заказ не взят уже 20 минут',
+      },
+      priority_changed_express: {
+        text: 'Заказ отмечен как срочный',
+        who: 'Сотрудники текущего этапа и оператор',
+        when: 'Когда оператор/админ отмечает открытый заказ как срочный',
+      },
+      express_stuck_wash: {
+        text: 'Срочная стирка ждёт',
+        who: 'Мойщики и оператор',
+        when: 'Когда срочный заказ ~45 минут без движения на стирке',
+      },
+      express_stuck_pack: {
+        text: 'Срочная упаковка ждёт',
+        who: 'Упаковщики и оператор',
+        when: 'Когда срочный заказ ~45 минут без движения на упаковке',
+      },
+      express_stuck_ready: {
+        text: 'Срочная доставка ждёт',
+        who: 'Оператор и руководитель',
+        when: 'Когда готовый срочный заказ ~45 минут без планирования доставки',
+      },
+      pickup_assigned: {
+        text: 'Вам назначен забор заказа',
+        who: 'Назначенный водитель',
+        when: 'Когда оператор назначил водителя',
+      },
+      pickup_reminder: {
+        text: 'Приближается время забора (с остатком времени)',
+        who: 'Водитель и оператор',
+        when: 'За ~1 час и ~15 минут до назначенного времени',
+      },
+      onsite_assigned: {
+        text: 'Вам назначена мойка на месте',
+        who: 'Назначенный мойщик на месте',
+        when: 'Когда оператор назначил мойщика на месте',
+      },
+      onsite_reminder: {
+        text: 'Приближается время визита (с остатком времени)',
+        who: 'Мойщик на месте и оператор',
+        when: 'За ~1 час и ~15 минут до назначенного времени',
+      },
+      onsite_rewash_requested: {
+        text: 'Жалоба клиента: нужна перестирка',
+        who: 'Назначенный мойщик на месте',
+        when: 'Когда завершённая мойка на месте открыта на перестирку',
+      },
+      onsite_completed: {
+        text: 'Мойка на месте завершена',
+        who: 'Оператор и руководитель',
+        when: 'Когда мойщик завершил работу по адресу клиента',
+      },
       intake_pickup: {
         text: 'Заказ поступил в цех — примите',
-        who: 'Админ и упаковщик',
+        who: 'Руководитель и упаковщик',
         when: 'Когда водитель привёз вещи от клиента в цех',
       },
       intake_rework: {
         text: 'Вещь на перестирку — примите',
-        who: 'Админ и упаковщик',
+        who: 'Руководитель и упаковщик',
         when: 'Когда водитель вернул вещь на перестирку',
       },
       intake_not_accepted: {
         text: 'Клиент не принял — возврат, примите',
-        who: 'Админ и упаковщик',
+        who: 'Руководитель и упаковщик',
         when: 'Когда водитель вернул вещи от клиента',
+      },
+      items_queued: {
+        text: 'В очередь на стирку поступили новые вещи',
+        who: 'Стиральщики',
+        when: 'Когда водитель принял вещи у клиента',
       },
       rewash_driver: {
         text: 'Постиранная вами вещь вернулась от клиента — водитель отправил на перестирку',
@@ -4276,10 +5725,240 @@ export const ru: TranslationSchema = {
         who: 'Стиральщик, стиравший вещь',
         when: 'Когда упаковщик отправил вещь на перестирку при упаковке',
       },
+      items_added: {
+        text: 'В заказ добавлены новые вещи',
+        who: 'Стиральщики',
+        when: 'Когда в существующий заказ добавлена новая вещь',
+      },
+      washer_join_requested: {
+        text: 'Стиральщик просит присоединиться',
+        who: 'Основной стиральщик',
+        when: 'Когда другой стиральщик просит присоединиться к этой вещи',
+      },
+      washer_joined: {
+        text: 'Вы присоединились к стирке',
+        who: 'Присоединившийся стиральщик',
+        when: 'Когда основной стиральщик добавил вас или ваш запрос подтверждён',
+      },
+      item_washed: {
+        text: 'Вещь готова к упаковке',
+        who: 'Упаковщики',
+        when: 'Когда вещь постирана',
+      },
+      packager_join_requested: {
+        text: 'Упаковщик просит присоединиться',
+        who: 'Основной упаковщик',
+        when: 'Когда другой упаковщик просит присоединиться к этой вещи',
+      },
+      packager_joined: {
+        text: 'Вы присоединились к упаковке',
+        who: 'Присоединившийся упаковщик',
+        when: 'Когда основной упаковщик добавил вас или ваш запрос подтверждён',
+      },
+      order_packaged: {
+        text: 'Заказ готов — запланируйте доставку',
+        who: 'Оператор и руководитель',
+        when: 'Когда упакованы все вещи заказа',
+      },
+      delivery_assigned: {
+        text: 'Вам назначена доставка заказа',
+        who: 'Назначенный водитель',
+        when: 'Когда оператор запланировал доставку готового заказа',
+      },
+      delivery_rescheduled: {
+        text: 'Время доставки изменилось',
+        who: 'Назначенный водитель',
+        when: 'Когда оператор изменил время доставки',
+      },
+      delivery_reminder: {
+        text: 'Приближается время доставки (с остатком времени)',
+        who: 'Водитель и оператор',
+        when: 'За ~1 час и ~15 минут до назначенного времени',
+      },
+      delivery_completed: {
+        text: 'Заказ доставлен',
+        who: 'Оператор и руководитель',
+        when: 'Когда водитель доставил заказ',
+      },
+      returned_from_delivery: {
+        text: 'Заказ вернулся с доставки',
+        who: 'Оператор и руководитель',
+        when: 'Когда заказ не удалось доставить и его вернули',
+      },
       returned_for_rewash: {
         text: 'Вещи вернулись на перестирку',
-        who: 'Оператор и админ',
+        who: 'Оператор и руководитель',
         when: 'Когда клиент вернул часть вещей на перестирку',
+      },
+      payment_received: {
+        text: 'Оплата принята',
+        who: 'Бухгалтер и руководитель',
+        when: 'Когда принята оплата за заказ',
+      },
+      payment_collected_driver: {
+        text: 'Водитель принял оплату от клиента',
+        who: 'Бухгалтер и руководитель',
+        when: 'Когда водитель принял оплату от клиента',
+      },
+      payment_collected_onsite: {
+        text: 'Мойщик на месте принял оплату от клиента',
+        who: 'Бухгалтер и руководитель',
+        when: 'Когда мойщик на месте принял оплату от клиента',
+      },
+      handover_confirmed: {
+        text: 'Сданные вами наличные приняты',
+        who: 'Водитель, сдавший наличные',
+        when: 'Когда касса приняла наличные от водителя',
+      },
+      debt_repaid: {
+        text: 'Долг погашен',
+        who: 'Бухгалтер и руководитель',
+        when: 'Когда клиент погасил свой долг',
+      },
+      amount_waived: {
+        text: 'Остаток суммы списан',
+        who: 'Бухгалтер и руководитель',
+        when: 'Когда оператор списал остаток суммы',
+      },
+      order_closed: {
+        text: 'Заказ закрыт',
+        who: 'Оператор, бухгалтер и руководитель',
+        when: 'Когда заказ полностью закрыт',
+      },
+      storage_requested: {
+        text: 'Разместите заказ на складе',
+        who: 'Упаковщики',
+        when: 'Когда запрошено размещение заказа на складе',
+      },
+      storage_confirmed: {
+        text: 'Заказ размещён на складе',
+        who: 'Оператор и руководитель',
+        when: 'Когда упаковщик разместил заказ на складе',
+      },
+      storage_retrieval_prior: {
+        text: 'Завтра нужно выдать',
+        who: 'Оператор и руководитель',
+        when: 'За день до даты выдачи со склада',
+      },
+      storage_retrieval_today: {
+        text: 'Сегодня нужно выдать',
+        who: 'Оператор и руководитель',
+        when: 'Утром в день выдачи со склада',
+      },
+      followup_reminder: {
+        text: 'Пора перезвонить',
+        who: 'Ответственный оператор и руководитель',
+        when: 'Когда наступило запланированное время перезвона',
+      },
+      quality_call_reminder: {
+        text: 'Пора сделать звонок по качеству',
+        who: 'Оператор и руководитель',
+        when: 'На следующий день после доставки заказа, в назначенное время',
+      },
+      quality_complaint: {
+        text: 'Поступила жалоба на качество',
+        who: 'Оператор и руководитель',
+        when: 'Когда клиент выразил недовольство во время звонка по качеству',
+      },
+      debt_reminder_prior: {
+        text: 'Срок долга клиента — завтра',
+        who: 'Бухгалтер и руководитель',
+        when: 'За день до срока погашения долга',
+      },
+      debt_reminder_today: {
+        text: 'Срок долга клиента — сегодня',
+        who: 'Бухгалтер и руководитель',
+        when: 'Утром в день наступления срока долга',
+      },
+      customer_pickup_en_route: {
+        text: 'Наш водитель выехал за вашим заказом',
+        who: 'Клиент (SMS/Telegram)',
+        when: 'Когда водитель выехал к клиенту',
+      },
+      customer_onsite_en_route: {
+        text: 'Наш мойщик выехал на визит',
+        who: 'Клиент (SMS/Telegram)',
+        when: 'Когда мойщик на месте выехал к клиенту',
+      },
+      customer_delivery_ready: {
+        text: 'Ваш заказ готов к доставке',
+        who: 'Клиент (SMS/Telegram)',
+        when: 'Когда запланирована доставка',
+      },
+      customer_delivery_en_route: {
+        text: 'Ваш заказ выехал на доставку',
+        who: 'Клиент (SMS/Telegram)',
+        when: 'Когда водитель выехал на доставку',
+      },
+      customer_delivery_rescheduled: {
+        text: 'Время доставки обновлено',
+        who: 'Клиент (SMS/Telegram)',
+        when: 'Когда изменено время доставки',
+      },
+      security_new_device: {
+        text: 'Вход с нового устройства',
+        who: 'Руководитель',
+        when: 'Когда сотрудник вошёл в систему с незнакомого устройства',
+      },
+      security_login_bruteforce: {
+        text: 'Много неверных попыток входа',
+        who: 'Руководитель',
+        when: '5+ неудачных попыток входа за 15 минут',
+      },
+      subscription_expiring: {
+        text: 'Подписка заканчивается (за 7, 3 и 1 день)',
+        who: 'Руководитель компании',
+        when: 'За 7, 3 и 1 день до окончания подписки',
+      },
+      subscription_expired: {
+        text: 'Срок подписки истёк — система только для просмотра',
+        who: 'Руководитель компании',
+        when: 'Когда истёк срок и льготный период',
+      },
+      subscription_renewed: {
+        text: 'Подписка продлена (с новым сроком)',
+        who: 'Руководитель компании',
+        when: 'Когда платформа зафиксировала оплату и продлила срок',
+      },
+      subscription_suspended: {
+        text: 'Подписка приостановлена',
+        who: 'Руководитель компании',
+        when: 'Когда платформа вручную приостановила подписку',
+      },
+      subscription_resumed: {
+        text: 'Подписка возобновлена — система работает полностью',
+        who: 'Руководитель компании',
+        when: 'Когда платформа возобновляет приостановленную подписку',
+      },
+      subscription_cancelled: {
+        text: 'Подписка отменена — доступ закрыт',
+        who: 'Руководитель компании',
+        when: 'Когда платформа расторгает договор',
+      },
+      customer_order_closed: {
+        text: 'Ваш заказ завершён — спасибо!',
+        who: 'Клиент (SMS/Telegram)',
+        when: 'Когда заказ полностью закрыт',
+      },
+      customer_storage_prior: {
+        text: 'Ваш заказ будет готов к выдаче завтра',
+        who: 'Клиент (SMS/Telegram)',
+        when: 'За день до выдачи со склада',
+      },
+      customer_storage_today: {
+        text: 'Вы можете забрать заказ сегодня',
+        who: 'Клиент (SMS/Telegram)',
+        when: 'В день выдачи со склада',
+      },
+      customer_debt_prior: {
+        text: 'Срок оплаты долга истекает завтра',
+        who: 'Клиент (SMS/Telegram)',
+        when: 'За день до срока долга',
+      },
+      customer_debt_today: {
+        text: 'Сегодня срок оплаты долга',
+        who: 'Клиент (SMS/Telegram)',
+        when: 'В день наступления срока долга',
       },
     },
   },
@@ -4347,6 +6026,22 @@ export const ru: TranslationSchema = {
     quality_complaint: { title: 'Жалоба на качество — {{name}}', body: 'Клиент недоволен качеством услуги.' },
     express_waiting: { title: 'Срочный заказ ещё не принят — #{{n}}', body: 'Заберите заказ быстрее.' },
     express_waiting_onsite: { title: 'Срочная выездная мойка ещё не принята — #{{n}}', body: 'Скорее возьмите задачу выездной мойки.' },
+    priority_changed_express: {
+      title: '⚡ Заказ отмечен как срочный — #{{n}}',
+      body: 'Нужно сделать первым.{{reason}}',
+    },
+    express_stuck_wash: {
+      title: '⚡ Срочная стирка ждёт — #{{n}}',
+      body: 'Срочный заказ — стирайте первым.',
+    },
+    express_stuck_pack: {
+      title: '⚡ Срочная упаковка ждёт — #{{n}}',
+      body: 'Срочный заказ — упакуйте первым.',
+    },
+    express_stuck_ready: {
+      title: '⚡ Срочная доставка ждёт — #{{n}}',
+      body: 'Срочный заказ готов — скорее запланируйте доставку.',
+    },
     debt_prior: { title: 'Срок долга клиента завтра — {{name}}', body: 'Долг: {{amount}} сум · Тел: {{phone}}' },
     debt_today: { title: 'Срок долга клиента сегодня — {{name}}', body: 'Долг: {{amount}} сум · Тел: {{phone}}' },
   },
@@ -4396,7 +6091,7 @@ export const ru: TranslationSchema = {
       limits: {
         noActions: 'Ничего не изменяет — только читает и объясняет.',
         phoneMasked:
-          'Поиск по телефону доступен (admin/кассир/оператор). В ответе полный номер не показывается, только ***4567.',
+          'Поиск по телефону доступен (администратор/кассир/оператор). В ответе полный номер не показывается, только ***4567.',
         numbersFromErp:
           'Цифры берутся из ERP. AI не придумывает суммы и количества.',
       },
@@ -4428,7 +6123,7 @@ export const ru: TranslationSchema = {
           hint: 'Назначение текущего экрана и шаги по роли.',
         },
         roleHow: {
-          ask: 'Что я могу делать в своей роли, а что только admin?',
+          ask: 'Что я могу делать в своей роли, а что только администратор?',
           hint: 'Чтобы не перепутать границы доступа.',
         },
         todayFloor: {
@@ -4441,7 +6136,7 @@ export const ru: TranslationSchema = {
         },
         pendingExpense: {
           ask: 'Сколько расходов ждут подтверждения и кто их внёс?',
-          hint: 'Сводка перед утверждением admin/кассиром.',
+          hint: 'Сводка перед утверждением администратором/кассиром.',
         },
         todayCash: {
           ask: 'Сколько прихода сегодня в кассе и какими способами?',
@@ -4477,13 +6172,49 @@ export const ru: TranslationSchema = {
         },
         monthOverview: {
           ask: 'Какие выручка, прибыль и средний чек за 30 дней?',
-          hint: 'Обзор бизнеса для admin, с динамикой.',
+          hint: 'Обзор бизнеса для администратора, с динамикой.',
         },
         customerQuality: {
           ask: 'Как доля новых клиентов и повторных заказов, много ли жалоб?',
           hint: 'Привлечение + звонки качества.',
         },
       },
+    },
+  },
+  mobile: {
+    list: {
+      backToTop: 'Наверх',
+    },
+    tabLabels: { tasks: 'Задачи', myWork: 'Работа', myCash: 'Наличные', followUps: 'Звонки', dashboard: 'Главная' },
+    orderTabs: { summary: 'Данные', items: 'Позиции', history: 'История' },
+    tabs: { more: 'Ещё' },
+    common: {
+      retry: 'Повторить',
+      offline: 'Нет интернета',
+      offlineHint: 'Показанные данные могут быть устаревшими.',
+      loadFailed: 'Не удалось загрузить данные',
+      comingSoon: 'Раздел готовится для мобильного приложения',
+      comingSoonHint: 'Пока откройте его в веб-версии.',
+    },
+    login: { submit: 'Войти', failed: 'Неверный телефон или пароль' },
+    home: { greeting: 'Здравствуйте, {{name}}', overview: 'Сегодня' },
+    camera: {
+      permissionHint: 'Разрешите доступ к камере, чтобы сделать фото.',
+    },
+    more: {
+      title: 'Ещё',
+      logoutConfirm: 'Выйти из аккаунта?',
+      logoutHint: 'В следующий раз потребуется снова ввести телефон и пароль.',
+      accountSection: 'Аккаунт',
+      accountHint: 'Профиль, оформление и настройки',
+      frequent: 'Часто',
+    },
+    appearance: {
+      theme: 'Тема',
+      light: 'Светлая',
+      dark: 'Тёмная',
+      system: 'Как в системе',
+      language: 'Язык',
     },
   },
 };

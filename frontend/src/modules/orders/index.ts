@@ -20,6 +20,7 @@ export type {
   WarehouseOrder,
   WarehouseCounts,
   OperatorReadyCounts,
+  OpsQueueCounts,
   PickupLinePayload,
   AssignDeliveryPayload,
 } from './types/order.types';
@@ -32,6 +33,8 @@ export {
 } from './schemas/order.schema';
 export {
   correctOrderItemSchema,
+  correctOrderItemDefectSchema,
+  correctOrderItemRackSchema,
   updateOrderAdminSchema,
 } from './schemas/admin-order.schema';
 export type {
@@ -41,7 +44,10 @@ export type {
 } from './schemas/order.schema';
 export type {
   CorrectOrderItemFormData,
+  CorrectOrderItemDefectFormData,
+  CorrectOrderItemRackFormData,
   UpdateOrderAdminFormData,
+  UpdateOrderAdminPayload,
 } from './schemas/admin-order.schema';
 export {
   useOrder,
@@ -61,7 +67,9 @@ export {
   useConfirmCustomerCollect,
   useUpdateLogisticsMode,
   useClaimPickup,
+  useReleaseClaim,
   useConfirmEnRoute,
+  useUndoEnRoute,
   useRecordPickupItems,
   useSetPickupItemEvidence,
   useCompletePickup,
@@ -83,8 +91,14 @@ export {
   useRejectWasher,
   useSetWashers,
   useCompleteWash,
+  useUndoWashStart,
+  useUndoWashComplete,
+  useCancelWashJoin,
   useStartPackaging,
   useCompletePackaging,
+  useUndoPackagingStart,
+  useUndoPackagingComplete,
+  useCancelPackagingJoin,
   useJoinPackaging,
   useApprovePackager,
   useRejectPackager,
@@ -97,6 +111,7 @@ export {
   useWarehouseOrders,
   useWarehouseCounts,
   useOperatorReadyCounts,
+  useOpsQueueCounts,
   useDeliveryUrgencyCounts,
   useRequestStorage,
   useReturnToStorage,
@@ -105,6 +120,7 @@ export {
   useIntakeCount,
   useConfirmIntake,
   useConfirmStorage,
+  useUpdateIntakeLocation,
   useUpdateStorage,
 } from './hooks/useOrders';
 export {
@@ -113,3 +129,23 @@ export {
   formatPerformer,
 } from './utils/order-activity';
 export { calculateItemArea } from './utils/order-calculations';
+export { formatShortId } from './utils/short-id';
+export {
+  resolveOrderPaymentDisplay,
+  orderPaidAmountTextClass,
+} from './utils/order-payment-display';
+export type {
+  OrderPaymentDisplay,
+  OrderPaymentDisplayState,
+} from './utils/order-payment-display';
+export {
+  collectItemPhysicalLocations,
+  collectOrderPhysicalLocations,
+  formatPhysicalLocationLine,
+  physicalLocationLabelKey,
+  type PhysicalLocationCode,
+  type PhysicalLocationEntry,
+} from './utils/physical-locations';
+export { getDriverPhaseOpenCounts } from './utils/driver-open-counts';
+export { resolveOpenTasksCount } from './utils/nav-tasks-count';
+export * from './order-actions';

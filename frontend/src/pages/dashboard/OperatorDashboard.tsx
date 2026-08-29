@@ -20,7 +20,6 @@ import {
   SectionHeading,
   MyPayCard,
 } from './_components';
-import { MyReportsLink } from '@/pages/MyReportsPage';
 
 export function OperatorDashboard() {
   const { t } = useTranslation();
@@ -56,6 +55,7 @@ export function OperatorDashboard() {
         <MetricCard
           label={t('dashboard.metric.ordersInProgress')}
           value={stats?.pendingOrders ?? 0}
+          hint={t('dashboard.metricHints.ordersInProgress')}
           icon={ShoppingBag}
           tone="blue"
           to="/orders"
@@ -63,6 +63,7 @@ export function OperatorDashboard() {
         <MetricCard
           label={t('dashboard.metric.readyToSchedule')}
           value={ready?.unscheduled ?? 0}
+          hint={t('dashboard.metricHints.readyToSchedule')}
           icon={PackageCheck}
           tone="teal"
           to="/ready-orders"
@@ -70,6 +71,7 @@ export function OperatorDashboard() {
         <MetricCard
           label={t('dashboard.metric.warehouse')}
           value={warehouse?.total ?? 0}
+          hint={t('dashboard.metricHints.warehouse')}
           icon={Archive}
           tone="violet"
           to="/warehouse"
@@ -77,6 +79,7 @@ export function OperatorDashboard() {
         <MetricCard
           label={t('dashboard.stats.customers')}
           value={stats?.totalCustomers ?? 0}
+          hint={t('dashboard.metricHints.customers')}
           icon={Users}
           tone="green"
           to="/customers"
@@ -86,7 +89,6 @@ export function OperatorDashboard() {
       <div className="space-y-3">
         <SectionHeading>{t('dashboard.myStats.title')}</SectionHeading>
         <MyPayCard />
-        <MyReportsLink />
       </div>
 
       <div className="space-y-3">
@@ -96,6 +98,7 @@ export function OperatorDashboard() {
             icon={Truck}
             label={t('dashboard.attention.overdueDelivery')}
             count={ready?.urgency.overdue ?? 0}
+            hint={t('dashboard.attentionHints.overdueDelivery')}
             to="/ready-orders"
             tone="red"
             emptyLabel={t('dashboard.attention.onTrack')}
@@ -104,6 +107,7 @@ export function OperatorDashboard() {
             icon={Clock}
             label={t('dashboard.attention.warehouseDue')}
             count={warehouse?.overdue ?? 0}
+            hint={t('dashboard.attentionHints.warehouseDue')}
             to="/warehouse"
             tone="amber"
             emptyLabel={t('dashboard.attention.onTrack')}
@@ -112,6 +116,7 @@ export function OperatorDashboard() {
             icon={PhoneCall}
             label={t('dashboard.attention.callbacksDue')}
             count={callbacksDue}
+            hint={t('dashboard.attentionHints.callbacksDue')}
             to="/follow-ups"
             tone="amber"
             emptyLabel={t('dashboard.attention.noCallbacks')}

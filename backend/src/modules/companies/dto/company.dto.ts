@@ -1,9 +1,13 @@
+import { Type } from 'class-transformer';
 import {
   IsEnum,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
+  Min,
   MinLength,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -27,6 +31,17 @@ export class CreateCompanyDto {
   @IsEnum(SubscriptionStatus)
   subscriptionStatus?: SubscriptionStatus;
 
+  @ApiPropertyOptional({
+    description:
+      'Sinov muddati (kun). Berilmasa platforma sozlamasidagi qiymat. 0 = muddatsiz sinov.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(365)
+  trialDays?: number;
+
   @ApiPropertyOptional({ description: 'Birinchi korxona admini ismi' })
   @IsOptional()
   @IsString()
@@ -40,7 +55,8 @@ export class CreateCompanyDto {
   adminPhone: string;
 
   @ApiPropertyOptional({
-    description: "Bo'sh qoldirilsa standart parol: admin123",
+    description:
+      "Bo'sh qoldirilsa vaqtinchalik parol avtomatik yaratiladi va javobda bir marta qaytariladi",
   })
   @IsOptional()
   @IsString()
@@ -65,4 +81,16 @@ export class UpdateCompanyDto {
   @IsOptional()
   @IsEnum(SubscriptionStatus)
   subscriptionStatus?: SubscriptionStatus;
+
+  @ApiPropertyOptional({ description: 'Mijozlar uchun aloqa telefoni' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  customerPhone?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  address?: string;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { HandCoins, Wallet, UsersRound, Coins, ChevronRight } from 'lucide-react';
 import {
@@ -8,6 +8,7 @@ import {
   TableIndexHead,
   TableIndexCell,
 } from '@/components/common';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { FinanceSummaryCard } from '@/pages/finance/FinanceSummaryCard';
 import {
   Table,
@@ -92,9 +93,11 @@ export function EmployeeAccountsPage() {
   const rowOffset = (safePage - 1) * limit;
   const pagedRows = filteredRows.slice(rowOffset, rowOffset + limit);
 
-  useEffect(() => {
-    setPage(1);
-  }, [search, roleFilter, balanceFilter, limit]);
+  // Filtr yoki sahifa hajmi o'zgarsa — birinchi sahifaga qaytamiz.
+  useOnValueChange(
+    [search, roleFilter, balanceFilter, limit].join('|'),
+    () => setPage(1),
+  );
 
   const totalPaid = allRows.reduce((s, r) => s + Number(r.paid), 0);
   const hasFilters = !!search || !!roleFilter || !!balanceFilter;

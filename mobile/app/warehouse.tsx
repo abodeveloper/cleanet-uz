@@ -1,0 +1,476 @@
+import { useRouter } from 'expo-router';
+import {
+  Archive,
+  MapPin,
+  Package,
+  PackageCheck,
+  Pencil,
+  Truck,
+} from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import {
+  useCompanyAllowedActions,
+  useCompanyFieldRules,
+  useCompanyPermissions,
+} from '@/modules/companies/hooks/useCompanyBranding';
+import { canAccessWarehouse, canDoAction } from '@/lib/role-access';
+import type { WarehouseOrder } from '@/modules/orders';
+import {
+  useAssignDeliveryDriver,
+  useConfirmStorage,
+  useOrderFormData,
+  useUpdateStorage,
+  useWarehouseCounts,
+} from '@/modules/orders';
+import { queryKeys } from '~/api';
+import {
+  ActionRow,
+  Badge,
+  Button,
+  Card,
+  DatetimeField,
+  FilterBar,
+  FilterChips,
+  InfiniteList,
+  ScreenHeader,
+  SearchField,
+  Select,
+  Sheet,
+  StatRow,
+  Text,
+  TextField,
+} from '~/components/ui';
+import { useFormatDate, useTranslation } from '~/i18n';
+import { isFieldRequired, isFieldVisible } from '~/lib/field-rules';
+import {
+  fromDatetimeLocalValue,
+  toDatetimeLocalValue,
+} from '~/lib/format-date';
+import { useInfiniteList } from '~/lib/use-infinite-list';
+import { useListFilters } from '~/lib/use-list-filters';
+import { useCurrentRole } from '~/stores/auth-store';
+import { useThemeColors } from '~/theme/ThemeProvider';
+
+const URGENCY_FILTERS = ['', 'overdue', 'today', 'upcoming'] as const;
+
+/** Ombor — vaqtincha saqlashga qo'yilgan buyurtmalar va joylashtirish. */
+export default function WarehouseScreen() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const role = useCurrentRole();
+  const allowedActions = useCompanyAllowedActions();
+  const perms = useCompanyPermissions();
+  const canView = canAccessWarehouse(role, allowedActions, perms);
+  const canPlace = canDoAction(
+    role,
+    'warehouse_place',
+    undefined,
+    allowedActions,
+  );
+
+  useEffect(() => {
+    if (allowedActions === undefined && role && role !== 'company_admin') return;
+    if (!canView) router.replace('/');
+  }, [allowedActions, canView, role, router]);
+
+  if (!canView) return null;
+  // Operator/admin barcha holatlarni ko'radi; joylashtiruvchi faqat kutilayotganlarni.
+  const showPendingOnly =
+    role !== 'operator' && role !== 'company_admin' && canPlace;
+  const filters = useListFilters<{ status: string; urgency: string }>({
+    status: '',
+    urgency: '',
+  });
+
+  const statusParam = showPendingOnly
+    ? 'pending_storage'
+    : filters.filters.status || undefined;
+  const { data: counts } = useWarehouseCounts(
+    statusParam ? { status: statusParam } : undefined,
+    canView,
+  );
+
+  const list = useInfiniteList<WarehouseOrder>(
+    queryKeys.orders.all,
+    '/orders/warehouse',
+    {
+      params: {
+        ...filters.params,
+        ...(showPendingOnly ? { status: 'pending_storage' } : {}),
+      },
+    },
+  );
+
+  // Qadoqlovchida status filtr emas — rol chegarasi; «faol filtr» faqat
+  // qidiruv va shoshilinchlikdan hisoblansin.
+  const hasActiveFilters = showPendingOnly
+    ? Boolean(filters.search.trim()) || Boolean(filters.filters.urgency)
+    : filters.hasActiveFilters;
+  const clearFilters = () => {
+    filters.clearAll();
+  };
+
+  return (
+    <>
+      <ScreenHeader
+        title={t('tasks.warehouse.title')}
+        subtitle={t('tasks.warehouse.description')}
+      />
+
+      <View className="gap-3 bg-background px-4 pb-2 pt-3">
+        <SearchField
+          value={filters.search}
+          onChangeText={filters.setSearch}
+          placeholder={t('tasks.warehouse.searchPlaceholder')}
+        />
+        {!showPendingOnly ? (
+          <FilterBar
+            groups={[
+              {
+                key: 'status',
+                label: t('common.fields.status'),
+                value: filters.filters.status,
+                options: [
+                  { value: '', label: t('tasks.warehouse.filterAll') },
+                  {
+                    value: 'pending_storage',
+                    label: t('orderStatus.pending_storage'),
+                  },
+                  {
+                    value: 'in_storage',
+                    label: t('orderStatus.in_storage'),
+                  },
+                ],
+              },
+            ]}
+            onGroupChange={(key, value) =>
+              filters.setFilter(key as 'status' | 'urgency', value)
+            }
+            onClear={clearFilters}
+            hasActive={hasActiveFilters}
+          />
+        ) : null}
+        <FilterChips
+          value={filters.filters.urgency}
+          onChange={(value) => filters.setFilter('urgency', value)}
+          options={URGENCY_FILTERS.map((key) => ({
+            value: key,
+            label: t(
+              key === ''
+                ? 'tasks.warehouse.filters.all'
+                : `tasks.warehouse.filters.${key}`,
+            ),
+            count:
+              key === ''
+                ? counts?.total
+                : counts?.[key as 'overdue' | 'today' | 'upcoming'],
+          }))}
+        />
+      </View>
+
+      <View className="flex-1 bg-background">
+        <InfiniteList<WarehouseOrder>
+          items={list.items}
+          total={list.total}
+          isLoading={list.isLoading}
+          isRefetching={list.isRefetching}
+          isFetchingNextPage={list.isFetchingNextPage}
+          error={list.error}
+          onEndReached={list.loadMore}
+          onRefresh={() => void list.refetch()}
+          keyExtractor={(order) => order.id}
+          renderItem={(order) => <WarehouseCard order={order} />}
+          emptyIcon={Archive}
+          emptyTitle={t('tasks.warehouse.empty')}
+          hasActiveFilters={hasActiveFilters}
+          onClearFilters={clearFilters}
+        />
+      </View>
+    </>
+  );
+}
+
+function WarehouseCard({ order }: { order: WarehouseOrder }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const colors = useThemeColors();
+  const { formatDate, formatDateTime } = useFormatDate();
+  const role = useCurrentRole();
+  const allowedActions = useCompanyAllowedActions();
+  const canPlace = canDoAction(
+    role,
+    'warehouse_place',
+    undefined,
+    allowedActions,
+  );
+  const fieldRules = useCompanyFieldRules();
+  const confirmStorage = useConfirmStorage();
+  const updateStorage = useUpdateStorage();
+  const assignDelivery = useAssignDeliveryDriver(order.id);
+  const { data: formData } = useOrderFormData();
+
+  const [sheet, setSheet] = useState<null | 'confirm' | 'update' | 'schedule'>(
+    null,
+  );
+  const [location, setLocation] = useState('');
+  const [reason, setReason] = useState('');
+  const [expectedAt, setExpectedAt] = useState('');
+  const [driverId, setDriverId] = useState('');
+  const [scheduledAt, setScheduledAt] = useState('');
+  const [deliveryNotes, setDeliveryNotes] = useState('');
+
+  useEffect(() => {
+    if (!sheet) return;
+    setLocation(order.warehouseLocation ?? '');
+    setReason(order.storageReason ?? '');
+    setExpectedAt(toDatetimeLocalValue(order.expectedRetrievalAt ?? null));
+    setDriverId('');
+    setScheduledAt('');
+    setDeliveryNotes('');
+  }, [sheet, order]);
+
+  const locationVisible = isFieldVisible('warehouse_location', fieldRules);
+  const locationRequired = isFieldRequired('warehouse_location', fieldRules);
+  const awaitingPlacement = order.status === 'pending_storage';
+
+  return (
+    <>
+      <Card
+        tone={awaitingPlacement ? 'warning' : 'default'}
+        onPress={() => router.push(`/orders/${order.id}`)}
+      >
+        <View className="flex-row items-start justify-between gap-3">
+          <View className="flex-1 gap-1">
+            <Text variant="subheading">#{order.orderNumber}</Text>
+            <Text variant="body" numberOfLines={1}>
+              {order.customer?.fullName ?? '—'}
+            </Text>
+          </View>
+          {order.warehouseLocation ? (
+            <View className="flex-row items-center gap-1">
+              <MapPin size={13} color={colors.mutedForeground} />
+              <Text variant="caption" tone="muted">
+                {order.warehouseLocation}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View className="mt-2">
+          <StatRow
+            label={t('tasks.fields.items')}
+            value={String(order.itemCount)}
+            icon={Package}
+          />
+          {/* Tarjima to'liq jumla («Omborga qo'yildi: {{date}}»), shuning
+              uchun sana o'rniga bo'sh qiymat berib kesish o'rniga uni
+              to'g'ridan-to'g'ri qatorga chiqaramiz. */}
+          {order.storedAt ? (
+            <Text variant="caption" tone="muted">
+              {t('tasks.warehouse.storedAt', {
+                date: formatDate(order.storedAt),
+              })}
+            </Text>
+          ) : null}
+          {order.expectedRetrievalAt ? (
+            <Text variant="caption" tone="muted">
+              {t('tasks.warehouse.expectedAt', {
+                date: formatDate(order.expectedRetrievalAt),
+              })}
+            </Text>
+          ) : null}
+          {order.storedByName ? (
+            <Text variant="caption" tone="muted">
+              {t('tasks.warehouse.storedBy', { name: order.storedByName })}
+            </Text>
+          ) : null}
+          {order.storageReason ? (
+            <StatRow
+              label={t('tasks.warehouse.reasonLabel')}
+              value={order.storageReason}
+            />
+          ) : null}
+        </View>
+
+        {awaitingPlacement ? (
+          <Badge label={t('tasks.warehouse.awaitingPackager')} tone="warning" />
+        ) : null}
+
+        <ActionRow>
+          {awaitingPlacement && canPlace ? (
+            <Button
+              label={t('tasks.warehouse.confirmAction')}
+              icon={PackageCheck}
+              fullWidth
+              haptic="success"
+              onPress={() => setSheet('confirm')}
+            />
+          ) : (
+            <>
+              {/* Ombordagi buyurtma o'z-o'zidan chiqmaydi — yetkazishni
+                  shu yerdan rejalashtiriladi, aks holda operator uni
+                  boshqa ekrandan qidirishga majbur bo'ladi. */}
+              <Button
+                label={t('tasks.warehouse.scheduleAction')}
+                icon={Truck}
+                className="flex-1"
+                haptic="medium"
+                onPress={() => setSheet('schedule')}
+              />
+              <Button
+                label={t('tasks.warehouse.updateAction')}
+                icon={Pencil}
+                variant="outline"
+                className="flex-1"
+                onPress={() => setSheet('update')}
+              />
+            </>
+          )}
+        </ActionRow>
+      </Card>
+
+      <Sheet
+        visible={sheet === 'confirm'}
+        onClose={() => setSheet(null)}
+        title={t('tasks.warehouse.confirmTitle')}
+        subtitle={t('tasks.warehouse.confirmHint')}
+        scrollable
+      >
+        {locationVisible ? (
+          <TextField
+            label={t('tasks.warehouse.locationLabel')}
+            placeholder={t('tasks.warehouse.locationPlaceholder')}
+            value={location}
+            onChangeText={setLocation}
+            required={locationRequired}
+          />
+        ) : null}
+
+        <DatetimeField
+          label={t('tasks.warehouse.expectedLabel')}
+          value={expectedAt}
+          onChange={setExpectedAt}
+        />
+
+        <Button
+          label={t('tasks.warehouse.confirmSubmit')}
+          size="lg"
+          fullWidth
+          haptic="success"
+          loading={confirmStorage.isPending}
+          disabled={locationRequired && !location.trim()}
+          onPress={() =>
+            confirmStorage.mutate(
+              {
+                orderId: order.id,
+                warehouseLocation: location.trim() || undefined,
+                expectedRetrievalAt:
+                  fromDatetimeLocalValue(expectedAt) ?? undefined,
+              },
+              { onSuccess: () => setSheet(null) },
+            )
+          }
+        />
+      </Sheet>
+
+      <Sheet
+        visible={sheet === 'update'}
+        onClose={() => setSheet(null)}
+        title={t('tasks.warehouse.updateTitle')}
+        subtitle={t('tasks.warehouse.updateHint')}
+        scrollable
+      >
+        <TextField
+          label={t('tasks.warehouse.locationLabel')}
+          placeholder={t('tasks.warehouse.locationPlaceholder')}
+          value={location}
+          onChangeText={setLocation}
+        />
+        <DatetimeField
+          label={t('tasks.warehouse.expectedLabel')}
+          value={expectedAt}
+          onChange={setExpectedAt}
+        />
+        <TextField
+          label={t('tasks.warehouse.reasonLabel')}
+          placeholder={t('tasks.warehouse.reasonPlaceholder')}
+          value={reason}
+          onChangeText={setReason}
+          multiline
+        />
+
+        <Button
+          label={t('common.actions.save')}
+          size="lg"
+          fullWidth
+          haptic="success"
+          loading={updateStorage.isPending}
+          onPress={() =>
+            updateStorage.mutate(
+              {
+                orderId: order.id,
+                warehouseLocation: location.trim() || undefined,
+                storageReason: reason.trim() || undefined,
+                expectedRetrievalAt:
+                  fromDatetimeLocalValue(expectedAt) ?? undefined,
+              },
+              { onSuccess: () => setSheet(null) },
+            )
+          }
+        />
+      </Sheet>
+
+      <Sheet
+        visible={sheet === 'schedule'}
+        onClose={() => setSheet(null)}
+        title={t('tasks.warehouse.scheduleTitle')}
+        subtitle={t('tasks.warehouse.scheduleHint')}
+        scrollable
+      >
+        <DatetimeField
+          label={t('tasks.operator.scheduleLabel')}
+          value={scheduledAt}
+          onChange={setScheduledAt}
+        />
+        <Select
+          label={t('common.fields.driver')}
+          value={driverId}
+          onChange={setDriverId}
+          options={(formData?.drivers ?? []).map((driver) => ({
+            value: driver.id,
+            label: driver.fullName,
+          }))}
+        />
+        <TextField
+          label={t('common.fields.notes')}
+          placeholder={t('tasks.operator.deliveryNotes')}
+          value={deliveryNotes}
+          onChangeText={setDeliveryNotes}
+          multiline
+        />
+
+        <Button
+          label={t('common.actions.save')}
+          size="lg"
+          fullWidth
+          haptic="success"
+          loading={assignDelivery.isPending}
+          disabled={!scheduledAt}
+          onPress={() =>
+            assignDelivery.mutate(
+              {
+                deliveryDriverId: driverId || undefined,
+                deliveryScheduledAt:
+                  fromDatetimeLocalValue(scheduledAt) ?? undefined,
+                deliveryNotes: deliveryNotes.trim() || undefined,
+                toastIntent: 'schedule',
+              },
+              { onSuccess: () => setSheet(null) },
+            )
+          }
+        />
+      </Sheet>
+    </>
+  );
+}

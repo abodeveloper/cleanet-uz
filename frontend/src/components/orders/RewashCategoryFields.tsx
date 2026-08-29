@@ -129,12 +129,3 @@ export function RewashCategoryFields({
     </div>
   );
 }
-
-export function canSubmitRewash(
-  category: RewashCategory | '',
-  note: string,
-): boolean {
-  if (!category) return false;
-  if (category === 'other' && !note.trim()) return false;
-  return true;
-}

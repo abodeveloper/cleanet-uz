@@ -6,6 +6,8 @@ export interface Order {
   onSiteWasherId?: string | null;
   onSiteWasher?: { id: string; fullName: string; phone?: string | null } | null;
   priority?: string;
+  priorityReason?: string | null;
+  promisedAt?: string | null;
   intakeReason?: 'pickup' | 'rework' | 'not_accepted' | null;
   intakeDisposition?: 'storage' | 'rewash' | 'reschedule' | null;
   totalAmount: string;
@@ -26,7 +28,16 @@ export interface Order {
     packaging: number;
     packaged: number;
   };
-  customer?: { fullName: string };
+  /**
+   * Ro'yxat javobida mijozning to'liq yozuvi keladi (`...order` spread).
+   * Telefon/manzil tezkor amallar uchun kerak, shuning uchun tipda ham bor.
+   */
+  customer?: {
+    id?: string;
+    fullName: string;
+    phoneNumber?: string;
+    address?: string | null;
+  };
 }
 
 export interface OrderItem {
@@ -38,6 +49,8 @@ export interface OrderItem {
   width?: string | null;
   length?: string | null;
   rackNumber?: string | null;
+  dryingLocation?: string | null;
+  intakeLocation?: string | null;
   evidenceUrl?: string | null;
   evidenceNote?: string | null;
   defectPhotos?: string[] | null;
@@ -64,6 +77,11 @@ export interface OrderItem {
     worker?: { fullName: string } | null;
   }[];
   isRewash?: boolean;
+  washedAt?: string | null;
+  packagedAt?: string | null;
+  queuedAt?: string | null;
+  washingStartedAt?: string | null;
+  packagingStartedAt?: string | null;
 }
 
 export interface DriverTaskItem {
@@ -95,6 +113,8 @@ export interface DriverTask {
   orderNumber: number;
   status: string;
   priority: string;
+  /** Tezkor buyurtma sababi — xodim nima uchun shoshilayotganini ko'radi. */
+  priorityReason?: string | null;
   phase: 'pickup' | 'delivery' | 'pickup-done';
   notes: string | null;
   driverNote?: string | null;
@@ -184,7 +204,6 @@ export interface OnSiteTask extends Omit<DriverTask, 'phase' | 'items'> {
   isMyWash?: boolean;
   isMyPending?: boolean;
   isLead?: boolean;
-  isAssignedToMe?: boolean;
   /** Operator buyum tanlamagan — yuvuvchi joyida belgilashi kerak */
   rewashVisitPendingSelection?: boolean;
   items: OnSiteTaskItem[];
@@ -210,6 +229,9 @@ export interface QueueItem {
   width: string | null;
   length: string | null;
   rackNumber: string | null;
+  dryingLocation?: string | null;
+  /** Buyurtmaning sexdagi joyi (javon bo'lmaganda ko'rsatiladi). */
+  intakeLocation?: string | null;
   workerName?: string | null;
   washers?: WasherShare[];
   pendingWashers?: WasherShare[];
@@ -226,6 +248,7 @@ export interface QueueItem {
   isPackLead?: boolean;
   unitPrice?: string | null;
   catalogUnitPrice?: string | null;
+  servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
   isRewash?: boolean;
   rewashRequestedByName?: string | null;
   rewashRequestedByRole?: string | null;
@@ -293,6 +316,9 @@ export interface ItemDetail {
   length: string | null;
   unitPrice: string | null;
   rackNumber: string | null;
+  dryingLocation?: string | null;
+  /** Buyurtmaning sexdagi joyi. */
+  intakeLocation?: string | null;
   isRewash: boolean;
   rewashReason: string | null;
   rewashCategory: string | null;
@@ -306,7 +332,10 @@ export interface ItemDetail {
   evidenceNote: string | null;
   washCount: number;
   rewashCount: number;
+  queuedAt?: string | null;
+  washingStartedAt?: string | null;
   washedAt: string | null;
+  packagingStartedAt?: string | null;
   packagedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -336,8 +365,11 @@ export interface OperatorReadyOrder {
   orderNumber: number;
   status: string;
   priority: string;
+  priorityReason?: string | null;
+  promisedAt?: string | null;
   totalAmount: string;
   itemCount: number;
+  servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
   notes?: string | null;
   deliveryScheduledAt?: string | null;
   deliveryNotes?: string | null;
@@ -347,11 +379,19 @@ export interface OperatorReadyOrder {
   items?: {
     id: string;
     shortId: string;
+    serviceId?: string;
     itemStatus: string;
     serviceName: string;
+    unitType?: string | null;
+    servicePricePerUnit?: string | null;
+    unitPrice?: string | null;
     quantity: number;
     area: string | null;
+    width?: string | null;
+    length?: string | null;
     rackNumber: string | null;
+    dryingLocation?: string | null;
+    intakeLocation?: string | null;
   }[];
   customer: {
     fullName: string;
@@ -374,9 +414,12 @@ export interface IntakeOrder {
   orderNumber: number;
   status: string;
   priority: string;
+  /** Tezkor buyurtma sababi — xodim nima uchun shoshilayotganini ko'radi. */
+  priorityReason?: string | null;
   intakeReason: 'pickup' | 'rework' | 'not_accepted' | null;
   intakeDisposition: 'storage' | 'rewash' | 'reschedule' | null;
   itemCount: number;
+  servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
   notes?: string | null;
   storageReason?: string | null;
   expectedRetrievalAt?: string | null;
@@ -385,8 +428,12 @@ export interface IntakeOrder {
   items?: {
     id: string;
     shortId: string;
+    serviceId?: string;
     itemStatus: string;
     serviceName: string;
+    unitType?: string | null;
+    servicePricePerUnit?: string | null;
+    unitPrice?: string | null;
     quantity: number;
     area: string | null;
     width: string | null;
@@ -412,8 +459,11 @@ export interface WarehouseOrder {
   orderNumber: number;
   status: string;
   priority: string;
+  /** Tezkor buyurtma sababi — xodim nima uchun shoshilayotganini ko'radi. */
+  priorityReason?: string | null;
   totalAmount: string;
   itemCount: number;
+  servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
   notes?: string | null;
   warehouseLocation?: string | null;
   storageReason?: string | null;
@@ -423,11 +473,19 @@ export interface WarehouseOrder {
   items?: {
     id: string;
     shortId: string;
+    serviceId?: string;
     itemStatus: string;
     serviceName: string;
+    unitType?: string | null;
+    servicePricePerUnit?: string | null;
+    unitPrice?: string | null;
     quantity: number;
     area: string | null;
+    width?: string | null;
+    length?: string | null;
     rackNumber: string | null;
+    dryingLocation?: string | null;
+    intakeLocation?: string | null;
   }[];
   customer: {
     id: string;
@@ -442,6 +500,20 @@ export interface WarehouseCounts {
   today: number;
   upcoming: number;
   total: number;
+}
+
+/** «Ish jarayoni» menyusidagi navbat badge'lari. */
+export interface OpsQueueCounts {
+  /** Sexga qabul kutayotgan buyurtmalar (PENDING_INTAKE). */
+  intake: number;
+  /** Yetkazishi rejalashtirilmagan tayyor buyurtmalar (PACKAGED). */
+  ready: number;
+  /** Rejalashtirilgan, lekin muddati o'tgan yetkazishlar. */
+  readyOverdue: number;
+  /** Omborga joylashtirish kutayotganlar (PENDING_STORAGE). */
+  warehouse: number;
+  /** Ombordan olib berish muddati o'tganlar. */
+  warehouseOverdue: number;
 }
 
 export interface OperatorReadyCounts {
@@ -522,8 +594,14 @@ export interface OrderDetail {
   onSiteWasherId?: string | null;
   onSiteWasher?: { id: string; fullName: string; phone?: string | null } | null;
   priority: string;
+  /** Tezkor belgisining sababi (faqat express). */
+  priorityReason?: string | null;
+  /** Mijozga va’da qilingan muddat. */
+  promisedAt?: string | null;
   intakeReason?: 'pickup' | 'rework' | 'not_accepted' | null;
   intakeDisposition?: 'storage' | 'rewash' | 'reschedule' | null;
+  /** Sexdagi joy — qabulda kiritiladi (rejimi korxona sozlamasidan). */
+  intakeLocation?: string | null;
   cancelReasonCategory?: string | null;
   cancelReason?: string | null;
   cancelledFromStatus?: string | null;
@@ -547,7 +625,13 @@ export interface OrderDetail {
   deliveryScheduledAt: string | null;
   deliveryNotes: string | null;
   createdAt: string;
+  pickedUpAt?: string | null;
+  deliveredAt?: string | null;
+  completedAt?: string | null;
+  pickupEnRouteAt?: string | null;
+  deliveryEnRouteAt?: string | null;
   customer?: {
+    id: string;
     fullName: string;
     phoneNumber: string;
     debtBalance: string;

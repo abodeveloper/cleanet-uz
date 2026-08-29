@@ -9,7 +9,7 @@ import {
   Banknote,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
-import { useTasksSummary, useDeliveryUrgencyCounts } from '@/modules/orders';
+import { useTasksSummary, useDeliveryUrgencyCounts, getDriverPhaseOpenCounts } from '@/modules/orders';
 import { formatMoney } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import {
@@ -18,8 +18,8 @@ import {
   AttentionCard,
   SectionHeading,
   MyEarningsCards,
+  WorkCountShareValue,
 } from './_components';
-import { MyReportsLink } from '@/pages/MyReportsPage';
 
 export function DriverDashboard() {
   const { t } = useTranslation();
@@ -42,6 +42,8 @@ export function DriverDashboard() {
     (deliveryPoolUrgency?.today ?? 0) + (deliveryAssignedUrgency?.today ?? 0);
   const pendingCashCount = tasks?.pendingCashCount ?? 0;
   const pendingCashAmount = tasks?.pendingCashAmount ?? '0';
+  const pickupCounts = getDriverPhaseOpenCounts(tasks?.driverStages?.pickup);
+  const deliveryCounts = getDriverPhaseOpenCounts(tasks?.driverStages?.delivery);
 
   return (
     <div className="space-y-6">
@@ -55,14 +57,28 @@ export function DriverDashboard() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
           label={t('dashboard.metric.pickup')}
-          value={tasks?.pickupTasks ?? 0}
+          value={
+            <WorkCountShareValue
+              count={pickupCounts.mine}
+              share={pickupCounts.total}
+            />
+          }
+          sub={t('dashboard.metric.mineAndTotal')}
+          hint={t('dashboard.metricHints.pickup')}
           icon={Package}
           tone="blue"
           to="/tasks"
         />
         <MetricCard
           label={t('dashboard.metric.delivery')}
-          value={tasks?.deliveryTasks ?? 0}
+          value={
+            <WorkCountShareValue
+              count={deliveryCounts.mine}
+              share={deliveryCounts.total}
+            />
+          }
+          sub={t('dashboard.metric.mineAndTotal')}
+          hint={t('dashboard.metricHints.delivery')}
           icon={Truck}
           tone="teal"
           to="/tasks?phase=delivery"
@@ -70,6 +86,7 @@ export function DriverDashboard() {
         <MetricCard
           label={t('dashboard.metric.urgent')}
           value={overdueDelivery}
+          hint={t('dashboard.metricHints.urgent')}
           icon={TriangleAlert}
           tone="red"
           to="/tasks?phase=delivery"
@@ -77,6 +94,7 @@ export function DriverDashboard() {
         <MetricCard
           label={t('dashboard.metric.deliveredToday')}
           value={tasks?.deliveredToday ?? 0}
+          hint={t('dashboard.metricHints.deliveredToday')}
           icon={CheckCircle2}
           tone="green"
         />
@@ -85,7 +103,6 @@ export function DriverDashboard() {
       <div className="space-y-3">
         <SectionHeading>{t('dashboard.myStats.title')}</SectionHeading>
         <MyEarningsCards />
-        <MyReportsLink />
       </div>
 
       <div className="space-y-3">
@@ -96,6 +113,7 @@ export function DriverDashboard() {
             label={t('dashboard.attention.pendingCashHandover')}
             count={pendingCashCount}
             amount={formatMoney(pendingCashAmount)}
+            hint={t('dashboard.attentionHints.pendingCashHandover')}
             to="/my-cash"
             tone="amber"
             emptyLabel={t('dashboard.attention.noPendingCash')}
@@ -104,6 +122,7 @@ export function DriverDashboard() {
             icon={TriangleAlert}
             label={t('dashboard.attention.overdueDelivery')}
             count={overdueDelivery}
+            hint={t('dashboard.attentionHints.overdueDelivery')}
             to="/tasks?phase=delivery"
             tone="red"
             emptyLabel={t('dashboard.attention.onTrack')}
@@ -112,6 +131,7 @@ export function DriverDashboard() {
             icon={Clock}
             label={t('dashboard.attention.todayDelivery')}
             count={todayDelivery}
+            hint={t('dashboard.attentionHints.todayDelivery')}
             to="/tasks?phase=delivery"
             tone="amber"
             emptyLabel={t('dashboard.attention.onTrack')}
@@ -125,12 +145,14 @@ export function DriverDashboard() {
           <MetricCard
             label={t('dashboard.metric.overdue')}
             value={overdueDelivery}
+            hint={t('dashboard.metricHints.overdue')}
             icon={TriangleAlert}
             tone="red"
           />
           <MetricCard
             label={t('dashboard.metric.today')}
             value={todayDelivery}
+            hint={t('dashboard.metricHints.today')}
             icon={Clock}
             tone="amber"
           />
@@ -140,6 +162,7 @@ export function DriverDashboard() {
               (deliveryPoolUrgency?.upcoming ?? 0) +
               (deliveryAssignedUrgency?.upcoming ?? 0)
             }
+            hint={t('dashboard.metricHints.upcoming')}
             icon={CalendarClock}
             tone="blue"
           />

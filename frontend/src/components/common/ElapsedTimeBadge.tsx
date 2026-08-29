@@ -1,14 +1,51 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   formatDurationMinutes,
   type StageDurationKind,
 } from '@/lib/stage-duration';
+import { useNow } from '@/hooks/useNow';
 import { useTranslation } from '@/i18n';
 
 const STUCK_MINUTES = 180;
 const WARN_MINUTES = 90;
+
+/** Bosqichda o'tgan vaqt — kontekst bilan (muddat «qoldi» bilan chalkashmasin). */
+export type ElapsedContext =
+  | StageDurationKind
+  | 'generic'
+  | 'pickup'
+  | 'delivery'
+  | 'pickup_wait'
+  | 'delivery_wait'
+  | 'en_route';
+
+function completedLabelKey(context: ElapsedContext): string {
+  switch (context) {
+    case 'pickup':
+    case 'pickup_wait':
+      return 'tasks.timing.pickupCompleted';
+    case 'delivery':
+    case 'delivery_wait':
+      return 'tasks.timing.deliveryCompleted';
+    case 'en_route':
+      return 'tasks.timing.deliveryCompleted';
+    case 'wash':
+      return 'tasks.timing.washCompleted';
+    case 'pack':
+      return 'tasks.timing.packCompleted';
+    case 'queue':
+      return 'tasks.timing.queueWait';
+    default:
+      return 'tasks.timing.completedIn';
+  }
+}
+
+/** Faol bosqich — holat StatusBadge'da, vaqt faqat «dan beri» bilan. */
+function elapsedLabelKey(_context: ElapsedContext): string {
+  return 'tasks.timing.elapsed';
+}
 
 export function ElapsedTimeBadge({
   startedAt,
@@ -22,49 +59,30 @@ export function ElapsedTimeBadge({
   elapsedMinutes?: number | null;
   completedMinutes?: number | null;
   mode?: 'elapsed' | 'completed';
-  context?: StageDurationKind | 'generic' | 'pickup' | 'delivery';
+  context?: ElapsedContext;
   className?: string;
 }) {
   const { t } = useTranslation();
-  const [tick, setTick] = useState(0);
-
-  useEffect(() => {
-    if (mode === 'completed' || !startedAt) return;
-    const id = window.setInterval(() => setTick((n) => n + 1), 60_000);
-    return () => window.clearInterval(id);
-  }, [mode, startedAt]);
+  const now = useNow(mode !== 'completed' && Boolean(startedAt));
 
   const minutes = useMemo(() => {
     if (mode === 'completed') {
       return completedMinutes ?? null;
     }
     if (startedAt) {
-      const ms = Date.now() - new Date(startedAt).getTime();
+      const ms = now - new Date(startedAt).getTime();
       return Math.max(0, Math.round(ms / 60_000));
     }
     return elapsedMinutes ?? null;
-  }, [mode, startedAt, elapsedMinutes, completedMinutes, tick]);
+  }, [mode, startedAt, elapsedMinutes, completedMinutes, now]);
 
   if (minutes == null) return null;
 
   const duration = formatDurationMinutes(minutes, t);
-  const completedKey =
-    context === 'pickup'
-      ? 'tasks.timing.pickupCompleted'
-      : context === 'delivery'
-        ? 'tasks.timing.deliveryCompleted'
-        : context === 'wash'
-          ? 'tasks.timing.washCompleted'
-          : context === 'pack'
-            ? 'tasks.timing.packCompleted'
-            : context === 'queue'
-              ? 'tasks.timing.queueWait'
-              : 'tasks.timing.completedIn';
-
   const label =
     mode === 'completed'
-      ? t(completedKey, { time: duration })
-      : t('tasks.timing.elapsed', { time: duration });
+      ? t(completedLabelKey(context), { time: duration })
+      : t(elapsedLabelKey(context), { time: duration });
 
   const classes =
     mode === 'completed'
@@ -82,6 +100,7 @@ export function ElapsedTimeBadge({
         classes,
         className,
       )}
+      title={label}
     >
       <Clock className="size-3 shrink-0" />
       {label}
@@ -89,34 +108,31 @@ export function ElapsedTimeBadge({
   );
 }
 
-/** Inline matn (buyum qatorlari uchun). */
+/** Inline matn (buyum qatorlari uchun). Holat yonidagi badge — faqat davomiylik. */
 export function ElapsedTimeText({
   completedMinutes,
   context = 'generic',
   className,
 }: {
   completedMinutes: number;
-  context?: StageDurationKind | 'generic' | 'pickup' | 'delivery';
+  context?: ElapsedContext;
   className?: string;
 }) {
   const { t } = useTranslation();
   const duration = formatDurationMinutes(completedMinutes, t);
-  const completedKey =
-    context === 'pickup'
-      ? 'tasks.timing.pickupCompleted'
-      : context === 'delivery'
-        ? 'tasks.timing.deliveryCompleted'
-        : context === 'wash'
-          ? 'tasks.timing.washCompleted'
-          : context === 'pack'
-            ? 'tasks.timing.packCompleted'
-            : context === 'queue'
-              ? 'tasks.timing.queueWait'
-              : 'tasks.timing.completedIn';
+  const titleKey =
+    context === 'pack'
+      ? 'tasks.timing.packDurationLabel'
+      : context === 'wash'
+        ? 'tasks.timing.washDurationLabel'
+        : undefined;
 
   return (
-    <span className={cn('text-xs text-muted-foreground', className)}>
-      {t(completedKey, { time: duration })}
+    <span
+      className={cn('text-xs text-muted-foreground', className)}
+      title={titleKey ? t(titleKey) : duration}
+    >
+      {duration}
     </span>
   );
 }

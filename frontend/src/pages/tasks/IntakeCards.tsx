@@ -1,13 +1,15 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Inbox, RefreshCw, Truck, PackageCheck, User } from 'lucide-react';
-import { type IntakeOrder, useConfirmIntake } from '@/modules/orders';
-import { ConfirmDialog } from '@/components/common';
-import { Button } from '@/components/ui/button';
-import { StatusBadge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Textarea } from '@/components/ui/textarea';
-import { Input } from '@/components/ui/input';
+import { useState } from "react";
+import { Inbox, RefreshCw, Truck, PackageCheck, StickyNote } from "lucide-react";
+import {
+  type IntakeOrder,
+  useConfirmIntake,
+} from "@/modules/orders";
+import { ConfirmDialog } from "@/components/common";
+import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/badge";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogBody,
@@ -16,199 +18,232 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { DefectView } from '@/components/orders/DefectView';
+} from "@/components/ui/dialog";
+import { RewashCategoryFields } from "@/components/orders/RewashCategoryFields";
+import { canSubmitRewash } from "@/components/orders/rewash-submit";
+import type { RewashCategory } from "@/modules/orders/rewash-categories";
+import { IntakeIntentBadge } from "@/components/orders/IntakeIntentBadge";
+import { resolveIntakeIntent } from "@/components/orders/intake-intent";
+import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
+import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
+import { PriorityBadge } from "./TaskCards";
 import {
-  RewashCategoryFields,
-  canSubmitRewash,
-} from '@/components/orders/RewashCategoryFields';
-import type { RewashCategory } from '@/modules/orders/rewash-categories';
-import { formatRewashDisplay } from '@/modules/orders/format-rewash';
-import { IntakeIntentBadge, resolveIntakeIntent } from '@/components/orders/IntakeIntentBadge';
-import { PriorityBadge } from './TaskCards';
-import { formatPhoneOrDash } from '@/lib/phone';
-import { toDatetimeLocalValue } from '@/lib/format-date';
-import { orderCardHighlightClass } from '@/lib/utils';
-import { useTranslation } from '@/i18n';
-import { useLabels } from '@/i18n/useLabels';
+  TaskCardOrderRef,
+  TaskCardPhoneRow,
+  InfoPanel,
+  InfoRow,
+  IntakeItemsSummary,
+} from "./taskCardParts";
+import { TaskCardFooter } from "./TaskCardFooter";
+import { toDatetimeLocalValue } from "@/lib/format-date";
+import { orderCardHighlightClass, cn } from "@/lib/utils";
+import { useTranslation } from "@/i18n";
+import { useCompanyFieldRules } from "@/modules/companies";
+import {
+  COMPANY_FIELDS,
+  isFieldRequired,
+  isFieldVisible,
+} from "@/lib/field-rules";
+import { useLabels } from "@/i18n/useLabels";
 
-type Disposition = 'storage' | 'rewash' | 'reschedule';
+type Disposition = "storage" | "rewash" | "reschedule";
 
 export function IntakeCard({ order }: { order: IntakeOrder }) {
   const { t } = useTranslation();
   const { orderStatus, rewashCategories } = useLabels();
   const confirmIntake = useConfirmIntake();
+  const fieldRules = useCompanyFieldRules();
+  // Sexdagi joy: korxona sozlamasiga qarab ko'rinadi/majburiy bo'ladi.
+  const locationVisible = isFieldVisible(
+    COMPANY_FIELDS.INTAKE_LOCATION,
+    fieldRules,
+  );
+  const locationRequired = isFieldRequired(
+    COMPANY_FIELDS.INTAKE_LOCATION,
+    fieldRules,
+  );
 
   const reason = order.intakeReason;
   const intakeIntent = resolveIntakeIntent(reason, order.intakeDisposition);
   const [simpleConfirmOpen, setSimpleConfirmOpen] = useState(false);
   const [dispositionOpen, setDispositionOpen] = useState(false);
   const [dispositionConfirmOpen, setDispositionConfirmOpen] = useState(false);
-  const [disposition, setDisposition] = useState<Disposition>('storage');
-  const [note, setNote] = useState('');
-  const [category, setCategory] = useState<RewashCategory | ''>('');
+  const [disposition, setDisposition] = useState<Disposition>("storage");
+  const [note, setNote] = useState("");
+  const [category, setCategory] = useState<RewashCategory | "">("");
   const [extraCategories, setExtraCategories] = useState<RewashCategory[]>([]);
-  const [expectedAt, setExpectedAt] = useState('');
+  const [expectedAt, setExpectedAt] = useState("");
+  const [intakeLocation, setIntakeLocation] = useState("");
+
+  const locationMissing = locationRequired && !intakeLocation.trim();
 
   const handleAccept = async () => {
-    await confirmIntake.mutateAsync({ orderId: order.id });
+    if (locationMissing) return;
+    await confirmIntake.mutateAsync({
+      orderId: order.id,
+      intakeLocation: locationVisible
+        ? intakeLocation.trim() || undefined
+        : undefined,
+    });
     setSimpleConfirmOpen(false);
   };
 
   const handleAcceptNotAccepted = async () => {
-    if (disposition === 'rewash' && !canSubmitRewash(category, note)) return;
+    if (disposition === "rewash" && !canSubmitRewash(category, note)) return;
+    if (locationMissing) return;
     await confirmIntake.mutateAsync({
       orderId: order.id,
+      intakeLocation: locationVisible
+        ? intakeLocation.trim() || undefined
+        : undefined,
       disposition,
-      category: disposition === 'rewash' ? category : undefined,
+      category: disposition === "rewash" ? category : undefined,
       extraCategories:
-        disposition === 'rewash' && extraCategories.length
+        disposition === "rewash" && extraCategories.length
           ? extraCategories
           : undefined,
       note: note.trim() || undefined,
       expectedRetrievalAt:
-        disposition === 'storage' ? expectedAt || undefined : undefined,
+        disposition === "storage" ? expectedAt || undefined : undefined,
     });
     setDispositionConfirmOpen(false);
     setDispositionOpen(false);
   };
 
   const orderLabel = `#${order.orderNumber}`;
-  const customerLabel = order.customer?.fullName ?? '—';
+  const customerLabel = order.customer?.fullName ?? "—";
   const simpleConfirmTitle =
-    reason === 'rework'
-      ? t('tasks.confirm.intakeReworkTitle')
-      : t('tasks.confirm.intakePickupTitle');
+    reason === "rework"
+      ? t("tasks.confirm.intakeReworkTitle")
+      : t("tasks.confirm.intakePickupTitle");
   const simpleConfirmDesc =
-    reason === 'rework'
-      ? t('tasks.confirm.intakeReworkDesc', {
+    reason === "rework"
+      ? t("tasks.confirm.intakeReworkDesc", {
           order: orderLabel,
           customer: customerLabel,
         })
-      : t('tasks.confirm.intakePickupDesc', {
+      : t("tasks.confirm.intakePickupDesc", {
           order: orderLabel,
           customer: customerLabel,
         });
 
   return (
     <Card
-      className={orderCardHighlightClass({
-        priority: order.priority,
-        status: order.status,
-      })}
+      className={cn(
+        "overflow-hidden",
+        orderCardHighlightClass({
+          priority: order.priority,
+          status: order.status,
+        }),
+      )}
     >
       <CardHeader className="space-y-3 pb-3">
+        <OrderHighlightStrip
+          priority={order.priority}
+          status={order.status}
+          priorityReason={order.priorityReason}
+        />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-base">#{order.orderNumber}</CardTitle>
+          <CardTitle className="text-base font-normal">
+            <TaskCardOrderRef
+              orderNumber={order.orderNumber}
+              customerName={order.customer?.fullName ?? "—"}
+              orderHref={`/orders/${order.id}`}
+            />
+          </CardTitle>
           <div className="flex flex-wrap items-center gap-2">
             <IntakeIntentBadge
               reason={reason}
               disposition={order.intakeDisposition}
             />
-            <PriorityBadge priority={order.priority} />
+            <PriorityBadge
+              priority={order.priority}
+              reason={order.priorityReason}
+              status={order.status}
+            />
             <StatusBadge status={order.status} labels={orderStatus} />
           </div>
         </div>
-        <div className="space-y-1 text-sm">
-          <p className="font-medium">{order.customer?.fullName}</p>
-          <p className="text-muted-foreground">
-            {formatPhoneOrDash(order.customer?.phoneNumber)}
-          </p>
-        </div>
-        {order.driverName && (
-          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <User className="size-3.5 shrink-0" />
-            {t('tasks.intake.broughtBy', { name: order.driverName })}
-          </p>
-        )}
 
-        {order.items && order.items.length > 0 && (
-          <div className="rounded-lg border bg-muted/30 p-3">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {t('tasks.fields.items')} ({order.itemCount})
-            </p>
-            <ul className="space-y-2 text-sm">
-              {order.items.map((item) => (
-                <li key={item.id} className="space-y-1">
-                  <div>
-                    <span className="font-mono text-xs">{item.shortId}</span> ·{' '}
-                    {item.serviceName}
-                  </div>
-                  {(item.defectPhotos.length > 0 || item.defectNote) && (
-                    <DefectView photos={item.defectPhotos} note={item.defectNote} />
-                  )}
-                  {item.isRewash &&
-                    (item.rewashPhotos.length > 0 ||
-                      !!item.rewashCategory ||
-                      !!item.rewashReason) && (
-                    <DefectView
-                      photos={item.rewashPhotos}
-                      note={formatRewashDisplay(rewashCategories, {
-                        category: item.rewashCategory,
-                        extraCategories: item.rewashExtraCategories,
-                        note: item.rewashReason,
-                      })}
-                      title={t('tasks.queue.rewashReasonTitle')}
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {reason === 'not_accepted' && order.storageReason && (
-          <p className="text-sm text-muted-foreground">
-            {t('tasks.intake.notAcceptedReason', { reason: order.storageReason })}
-          </p>
-        )}
+        <div className="space-y-2">
+          <TaskCardPhoneRow phone={order.customer?.phoneNumber} />
+          <CustomerLocationLinks address={order.customer?.address} />
+        </div>
+
+        <InfoPanel>
+          {order.driverName ? (
+            <InfoRow
+              icon={Truck}
+              iconTone="blue"
+              label={t("common.fields.driver")}
+              value={order.driverName}
+            />
+          ) : null}
+          {order.notes ? (
+            <InfoRow
+              icon={StickyNote}
+              iconTone="neutral"
+              label={t("common.fields.notes")}
+              value={order.notes}
+            />
+          ) : null}
+          {reason === "not_accepted" && order.storageReason ? (
+            <InfoRow
+              icon={StickyNote}
+              iconTone="amber"
+              label={t("tasks.warehouse.reasonLabel")}
+              value={order.storageReason}
+            />
+          ) : null}
+        </InfoPanel>
+
+        {order.items && order.items.length > 0 ? (
+          <IntakeItemsSummary
+            items={order.items}
+            title={t("tasks.fields.items")}
+            rewashCategories={rewashCategories}
+            servicePriceOverrides={order.servicePriceOverrides}
+          />
+        ) : null}
       </CardHeader>
-      <CardContent className="flex flex-wrap gap-2">
-        {reason === 'not_accepted' ? (
+
+      <TaskCardFooter
+        primary={
           <Button
-            size="sm"
             onClick={() => {
-              // Haydovchi tanlovi bilan oldindan tanlangan (admin o'zgartira oladi).
-              setDisposition(order.intakeDisposition ?? 'storage');
-              setNote('');
-              setExpectedAt(toDatetimeLocalValue(order.expectedRetrievalAt));
-              setDispositionOpen(true);
+              if (reason === "not_accepted") {
+                setDisposition(order.intakeDisposition ?? "storage");
+                setNote("");
+                setExpectedAt(toDatetimeLocalValue(order.expectedRetrievalAt));
+                setDispositionOpen(true);
+              } else {
+                setSimpleConfirmOpen(true);
+              }
             }}
             disabled={confirmIntake.isPending}
           >
-            <PackageCheck className="mr-1 size-4" />
-            {t('tasks.intake.acceptAction')}
+            <PackageCheck />
+            {t("tasks.intake.acceptAction")}
           </Button>
-        ) : (
-          <Button
-            size="sm"
-            onClick={() => setSimpleConfirmOpen(true)}
-            disabled={confirmIntake.isPending}
-          >
-            <PackageCheck className="mr-1 size-4" />
-            {t('tasks.intake.acceptAction')}
-          </Button>
-        )}
-        <Button size="sm" variant="outline" asChild>
-          <Link to={`/orders/${order.id}`}>{t('tasks.actions.viewOrder')}</Link>
-        </Button>
-      </CardContent>
+        }
+      />
 
       {/* Qabul qilmadi — taqdirni tanlash */}
       <Dialog open={dispositionOpen} onOpenChange={setDispositionOpen}>
         <DialogContent className="overflow-x-hidden sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{t('tasks.intake.dispositionTitle')}</DialogTitle>
+            <DialogTitle>{t("tasks.intake.dispositionTitle")}</DialogTitle>
             <DialogDescription>
-              {t('tasks.intake.dispositionHint')}
+              {t("tasks.intake.dispositionHint")}
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="grid gap-3">
             <div className="grid gap-2">
               {(
                 [
-                  { value: 'storage', icon: Inbox },
-                  { value: 'rewash', icon: RefreshCw },
-                  { value: 'reschedule', icon: Truck },
+                  { value: "storage", icon: Inbox },
+                  { value: "rewash", icon: RefreshCw },
+                  { value: "reschedule", icon: Truck },
                 ] as { value: Disposition; icon: typeof Inbox }[]
               ).map(({ value, icon: Icon }) => {
                 const selected = disposition === value;
@@ -219,8 +254,8 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
                     onClick={() => setDisposition(value)}
                     className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
                       selected
-                        ? 'border-primary bg-primary/5'
-                        : 'border-border hover:bg-muted/50'
+                        ? "border-primary bg-primary/5"
+                        : "border-border hover:bg-muted/50"
                     }`}
                   >
                     <Icon className="size-4 shrink-0 text-muted-foreground" />
@@ -236,7 +271,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
                 );
               })}
             </div>
-            {disposition === 'rewash' ? (
+            {disposition === "rewash" ? (
               <RewashCategoryFields
                 category={category}
                 extraCategories={extraCategories}
@@ -248,24 +283,24 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
             ) : (
               <div>
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                  {t('tasks.warehouse.returnNoteLabel')}
+                  {t("tasks.warehouse.returnNoteLabel")}
                 </label>
                 <Textarea
                   rows={2}
                   placeholder={
-                    disposition === 'storage'
-                      ? t('tasks.warehouse.reasonPlaceholder')
-                      : t('tasks.warehouse.returnNotePlaceholder')
+                    disposition === "storage"
+                      ? t("tasks.warehouse.reasonPlaceholder")
+                      : t("tasks.warehouse.returnNotePlaceholder")
                   }
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                 />
               </div>
             )}
-            {disposition === 'storage' && (
+            {disposition === "storage" && (
               <div>
                 <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                  {t('tasks.warehouse.expectedLabel')}
+                  {t("tasks.warehouse.expectedLabel")}
                 </label>
                 <Input
                   type="datetime-local"
@@ -277,12 +312,12 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDispositionOpen(false)}>
-              {t('common.actions.cancel')}
+              {t("common.actions.cancel")}
             </Button>
             <Button
               onClick={() => {
                 if (
-                  disposition === 'rewash' &&
+                  disposition === "rewash" &&
                   !canSubmitRewash(category, note)
                 ) {
                   return;
@@ -290,10 +325,10 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
                 setDispositionConfirmOpen(true);
               }}
               disabled={
-                disposition === 'rewash' && !canSubmitRewash(category, note)
+                disposition === "rewash" && !canSubmitRewash(category, note)
               }
             >
-              {t('tasks.intake.acceptAction')}
+              {t("tasks.intake.acceptAction")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -306,27 +341,77 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
         description={simpleConfirmDesc}
         onConfirm={() => void handleAccept()}
         isLoading={confirmIntake.isPending}
-        confirmLabel={t('tasks.intake.acceptAction')}
+        confirmLabel={t("tasks.intake.acceptAction")}
         confirmVariant="default"
-      />
+        confirmDisabled={locationMissing}
+      >
+        {locationVisible ? (
+          <div className="space-y-1.5">
+            <label
+              htmlFor={`intake-location-${order.id}`}
+              className="text-sm font-medium"
+            >
+              {t("tasks.intake.locationLabel")}
+              {locationRequired ? (
+                <span className="text-destructive"> *</span>
+              ) : null}
+            </label>
+            <Input
+              id={`intake-location-${order.id}`}
+              value={intakeLocation}
+              onChange={(e) => setIntakeLocation(e.target.value)}
+              placeholder={t("tasks.intake.locationPlaceholder")}
+              maxLength={50}
+            />
+            <p className="text-xs text-muted-foreground">
+              {t("tasks.intake.locationHint")}
+            </p>
+          </div>
+        ) : null}
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={dispositionConfirmOpen}
         onOpenChange={setDispositionConfirmOpen}
-        title={t('tasks.confirm.intakeNotAcceptedTitle')}
-        description={t('tasks.confirm.intakeNotAcceptedDesc', {
+        title={t("tasks.confirm.intakeNotAcceptedTitle")}
+        description={t("tasks.confirm.intakeNotAcceptedDesc", {
           order: orderLabel,
           customer: customerLabel,
           disposition: t(`tasks.intake.disposition.${disposition}.label`),
           intent: intakeIntent
             ? t(`tasks.intake.intent.${intakeIntent}`)
-            : t('tasks.intake.intent.unknown'),
+            : t("tasks.intake.intent.unknown"),
         })}
         onConfirm={() => void handleAcceptNotAccepted()}
         isLoading={confirmIntake.isPending}
-        confirmLabel={t('tasks.intake.acceptAction')}
+        confirmLabel={t("tasks.intake.acceptAction")}
         confirmVariant="default"
-      />
+        confirmDisabled={locationMissing}
+      >
+        {locationVisible ? (
+          <div className="space-y-1.5">
+            <label
+              htmlFor={`intake-location-${order.id}`}
+              className="text-sm font-medium"
+            >
+              {t("tasks.intake.locationLabel")}
+              {locationRequired ? (
+                <span className="text-destructive"> *</span>
+              ) : null}
+            </label>
+            <Input
+              id={`intake-location-${order.id}`}
+              value={intakeLocation}
+              onChange={(e) => setIntakeLocation(e.target.value)}
+              placeholder={t("tasks.intake.locationPlaceholder")}
+              maxLength={50}
+            />
+            <p className="text-xs text-muted-foreground">
+              {t("tasks.intake.locationHint")}
+            </p>
+          </div>
+        ) : null}
+      </ConfirmDialog>
     </Card>
   );
 }

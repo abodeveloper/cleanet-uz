@@ -136,30 +136,40 @@ export function CustomerLocationPicker<T extends FieldValues>({
     ) => Promise<void>
   >(undefined);
 
-  applyCoordsRef.current = async (coords, options = {}) => {
-    const { moveMap = true, fillAddressIfEmpty = false, popupLabel = null } = options;
+  // Render davomida ref'ga yozib bo'lmaydi (React qoidasi), lekin bu funksiya
+  // eng so'nggi props/holatni ko'rishi kerak — shuning uchun har renderdan
+  // keyin effektda yangilanadi. Uni faqat foydalanuvchi amali (xarita bosish,
+  // qidiruv) chaqiradi, ya'ni effekt allaqachon ishlab bo'lgan bo'ladi.
+  useEffect(() => {
+    // Bu yerda halqa bor: `placeMarker` marker sudralganda `applyCoords` ni
+    // chaqiradi, `applyCoords` esa `placeMarker` ni. Ikkisini bir-biriga
+    // to'g'ridan-to'g'ri bog'lab bo'lmaydi, shuning uchun ref orqali ulanadi.
+    // eslint-disable-next-line react-hooks/immutability
+    applyCoordsRef.current = async (coords, options = {}) => {
+      const { moveMap = true, fillAddressIfEmpty = false, popupLabel = null } = options;
 
-    placeMarker(coords, moveMap, popupLabel);
-    setLocation(coords);
-    setLoadError(null);
+      placeMarker(coords, moveMap, popupLabel);
+      setLocation(coords);
+      setLoadError(null);
 
-    try {
-      const result = await reverseGeocode(coords[0], coords[1]);
-      setResolvedAddress(result?.displayName ?? null);
-      updateMarkerPopup(coords, result?.displayName ?? popupLabel);
+      try {
+        const result = await reverseGeocode(coords[0], coords[1]);
+        setResolvedAddress(result?.displayName ?? null);
+        updateMarkerPopup(coords, result?.displayName ?? popupLabel);
 
-      if (result && fillAddressIfEmpty) {
-        const currentAddress = String(form.getValues(addressName) ?? '').trim();
-        if (!currentAddress) {
-          form.setValue(addressName, result.displayName as PathValue<T, Path<T>>, {
-            shouldDirty: true,
-          });
+        if (result && fillAddressIfEmpty) {
+          const currentAddress = String(form.getValues(addressName) ?? '').trim();
+          if (!currentAddress) {
+            form.setValue(addressName, result.displayName as PathValue<T, Path<T>>, {
+              shouldDirty: true,
+            });
+          }
         }
+      } catch {
+        setResolvedAddress(null);
       }
-    } catch {
-      setResolvedAddress(null);
-    }
-  };
+    };
+  });
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -254,7 +264,7 @@ export function CustomerLocationPicker<T extends FieldValues>({
     } else {
       placeMarker(coords, true, resolvedAddress);
     }
-  }, [lat, lng, placeMarker]);
+  }, [lat, lng, placeMarker, resolvedAddress]);
 
   const handleFindByAddress = async () => {
     const query = address?.trim();

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ChevronRight, Loader2, Info } from 'lucide-react';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
 import { cn } from '@/lib/utils';
@@ -98,14 +99,16 @@ function TopicRow({
             </thead>
             <tbody className="divide-y divide-border/40">
               {examples.map((ex) => {
-                // `id` bo'lsa — i18n tarjimasi (tizim yuboradigan xabar bilan bir xil);
-                // topilmasa backend matni zaxira sifatida ko'rsatiladi.
-                const tr = (field: 'text' | 'who' | 'when') =>
-                  ex.id
-                    ? t(`notificationSettings.examples.${ex.id}.${field}`, {
-                        defaultValue: ex[field],
-                      })
-                    : ex[field];
+                // `id` bo'lsa — i18n tarjimasi (tizim yuboradigan xabar bilan bir xil).
+                // `t` tarjima topilmasa kalitning o'zini qaytaradi (defaultValue'ni
+                // qo'llab-quvvatlamaydi) — shuning uchun zaxirani o'zimiz tekshiramiz,
+                // aks holda foydalanuvchi xom kalitni ko'radi.
+                const tr = (field: 'text' | 'who' | 'when') => {
+                  if (!ex.id) return ex[field];
+                  const key = `notificationSettings.examples.${ex.id}.${field}`;
+                  const value = t(key);
+                  return value === key ? ex[field] : value;
+                };
                 return (
                   <tr key={ex.id ?? ex.text} className="align-top">
                     <td className="px-3 py-2 font-medium text-foreground/90">
@@ -183,14 +186,15 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
   const update = useUpdateNotificationSettings();
   const [prefs, setPrefs] = useState<NotificationPreferences>({});
 
-  useEffect(() => {
-    if (!data) return;
-    const next: NotificationPreferences = {};
-    for (const topic of data.topics) {
-      next[topic.key] = { ...topic.values };
+  // Serverdan kelgan sozlamalar formaga ko'chiriladi (har yangilanishda).
+  useOnValueChange(data, (next) => {
+    if (!next) return;
+    const values: NotificationPreferences = {};
+    for (const topic of next.topics) {
+      values[topic.key] = { ...topic.values };
     }
-    setPrefs(next);
-  }, [data]);
+    setPrefs(values);
+  });
 
   const toggle = (
     topic: string,

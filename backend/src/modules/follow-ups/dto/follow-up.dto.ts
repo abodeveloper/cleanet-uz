@@ -169,6 +169,28 @@ export class HandleOperatorCallDto {
   @IsEnum(OrderPriority)
   priority?: OrderPriority;
 
+  @ApiPropertyOptional({
+    description: 'Tezkor belgisining sababi (ixtiyoriy)',
+    maxLength: 500,
+  })
+  @ValidateIf(
+    (dto: HandleOperatorCallDto) => dto.outcome === OperatorCallOutcome.ORDER,
+  )
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  priorityReason?: string;
+
+  @ApiPropertyOptional({
+    description: 'Mijozga va’da qilingan muddat (ISO)',
+  })
+  @ValidateIf(
+    (dto: HandleOperatorCallDto) => dto.outcome === OperatorCallOutcome.ORDER,
+  )
+  @IsOptional()
+  @IsDateString()
+  promisedAt?: string;
+
   @ApiPropertyOptional({ type: [ServicePriceOverrideDto] })
   @ValidateIf(
     (dto: HandleOperatorCallDto) => dto.outcome === OperatorCallOutcome.ORDER,

@@ -13,6 +13,8 @@ export const usersApi = {
       role: data.role,
       isActive: data.isActive === 'true',
       monthlySalary: data.monthlySalary === '' ? 0 : Number(data.monthlySalary),
+      // Bo'sh maydon — biriktirishni olib tashlash (null), bo'sh satr emas.
+      telephonyExtension: data.telephonyExtension.trim() || null,
     };
     if (data.password.trim()) {
       payload.password = data.password;

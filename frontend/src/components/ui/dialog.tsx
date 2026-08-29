@@ -2,7 +2,6 @@ import * as React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { isRadixSelectOpen } from '@/components/ui/select';
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
@@ -23,42 +22,6 @@ export const DialogOverlay = React.forwardRef<
   />
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
-
-/** Select / Popover / Dropdown ochiq bo‘lsa — modal yopilmasin. */
-function shouldIgnoreDialogDismiss(target: EventTarget | null) {
-  if (isRadixSelectOpen()) return true;
-
-  const element = target as HTMLElement | null;
-  if (
-    element?.closest('[data-radix-popper-content-wrapper]') ||
-    element?.closest('[data-radix-select-content]') ||
-    element?.closest('[data-radix-select-viewport]') ||
-    element?.closest('[data-radix-popover-content]') ||
-    element?.closest('[data-radix-dropdown-menu-content]') ||
-    element?.closest('[data-radix-menu-content]') ||
-    element?.closest('[role="listbox"]')
-  ) {
-    return true;
-  }
-
-  return Boolean(
-    document.querySelector('[data-radix-popover-content][data-state="open"]') ||
-      document.querySelector(
-        '[data-radix-dropdown-menu-content][data-state="open"]',
-      ) ||
-      document.querySelector('[data-radix-menu-content][data-state="open"]') ||
-      document.querySelector('[data-radix-popper-content-wrapper]'),
-  );
-}
-
-/** Ichki modal ochiq bo‘lsa pastki modal dismiss qilinmasin. */
-function isNotTopmostDialog(contentEl: HTMLElement) {
-  const open = document.querySelectorAll<HTMLElement>(
-    '[role="dialog"][data-state="open"]',
-  );
-  if (open.length <= 1) return false;
-  return open[open.length - 1] !== contentEl;
-}
 
 type DialogContentProps = React.ComponentPropsWithoutRef<
   typeof DialogPrimitive.Content
@@ -95,52 +58,26 @@ export const DialogContent = React.forwardRef<
         <DialogPrimitive.Content
           ref={ref}
           className={cn(
-            'fixed top-[50%] left-[50%] z-50 flex w-full max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] flex-col gap-0 overflow-hidden rounded-xl border border-border bg-card p-0 text-card-foreground shadow-[var(--shadow-float)] duration-200 outline-none',
+            'fixed top-[50%] left-[50%] z-50 flex w-full max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] flex-col gap-0 overflow-hidden rounded-xl border border-border/40 bg-card p-0 text-card-foreground shadow-[var(--shadow-float)] duration-200 outline-none',
             'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
             'sm:max-w-lg',
             className,
           )}
           onPointerDownOutside={(event) => {
-            const content = event.currentTarget as HTMLElement;
-            if (isNotTopmostDialog(content)) {
-              event.preventDefault();
-            }
-            const originalTarget =
-              (event.detail as { originalEvent?: Event } | undefined)
-                ?.originalEvent?.target ?? event.target;
-            if (shouldIgnoreDialogDismiss(originalTarget)) {
-              event.preventDefault();
-            }
+            // Tashqi zona / overlay — yopilmasin; faqat X yoki «Bekor qilish».
+            event.preventDefault();
             onPointerDownOutside?.(event);
           }}
           onInteractOutside={(event) => {
-            const content = event.currentTarget as HTMLElement;
-            if (isNotTopmostDialog(content)) {
-              event.preventDefault();
-            }
-            const originalTarget =
-              (event.detail as { originalEvent?: Event } | undefined)
-                ?.originalEvent?.target ?? event.target;
-            if (shouldIgnoreDialogDismiss(originalTarget)) {
-              event.preventDefault();
-            }
+            event.preventDefault();
             onInteractOutside?.(event);
           }}
           onFocusOutside={(event) => {
-            const content = event.currentTarget as HTMLElement;
-            if (isNotTopmostDialog(content)) {
-              event.preventDefault();
-            }
-            if (shouldIgnoreDialogDismiss(event.target)) {
-              event.preventDefault();
-            }
+            event.preventDefault();
             onFocusOutside?.(event);
           }}
           onEscapeKeyDown={(event) => {
-            const content = event.currentTarget as HTMLElement;
-            if (isNotTopmostDialog(content) || shouldIgnoreDialogDismiss(null)) {
-              event.preventDefault();
-            }
+            event.preventDefault();
             onEscapeKeyDown?.(event);
           }}
           {...props}
@@ -199,7 +136,7 @@ export function DialogFooter({
   return (
     <div
       className={cn(
-        'shrink-0 flex flex-col-reverse gap-2 border-t border-border bg-card px-6 py-4 sm:flex-row sm:justify-end',
+        'shrink-0 flex flex-col-reverse gap-2 border-t border-divider bg-card px-6 py-4 sm:flex-row sm:justify-end [&>button]:w-full sm:[&>button]:w-auto',
         className,
       )}
       {...props}

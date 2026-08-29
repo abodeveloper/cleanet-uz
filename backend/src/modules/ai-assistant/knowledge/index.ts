@@ -117,7 +117,17 @@ SmartWash ERP — gilam/soft yuvish korxonalari uchun multi-tenant SaaS.
 - Ikki bajarish turi (fulfillmentMode):
   1) workshop (sex) — olib kelish → sex yuvish/qadoq → yetkazish
   2) on_site (joyida) — yuvish mijoz manzilida
-- Express — ustuvor/tez buyurtma belgisi.
+- Express (tezkor) — ustuvor buyurtma belgisi. Navbatlarda birinchi turadi
+  (sex, logistika, tayyor buyurtmalar). Operator/admin istalgan ochiq
+  buyurtmada oddiy ↔ tezkor qilib qo‘yishi mumkin; ixtiyoriy sabab
+  (mijoz telefon qildi, bugun kerak…) xodimlarga ko‘rinadi.
+- Va’da muddati (promisedAt) — mijoz qachongacha kutayotgani. Yetkazish
+  rejasidan oldin ham «Bugun / Kechikkan» shundan chiqadi. Tartib:
+  kechikkan → bugun → tezkor → qolganlar. UI da ⚡ Tezkor va Bugun/Kechikkan
+  alohida badge.
+- Tezkorga o‘tkazilganda joriy bosqich xodimlariga bildirishnoma ketadi;
+  bosqichda uzoq tursa eslatma bor. Og‘zaki «tezroq qiling» o‘rniga tizim
+  o‘zi tartiblaydi.
 - Logistics: driver (haydovchi) yoki customer (mijoz o‘zi olib keladi/oladi).
 AI yordamchi FAQAT tushuntiradi; buyurtma ochmaydi, pul o‘tkazmaydi, amal bajarmaydi.
 `.trim(),
@@ -232,6 +242,46 @@ To‘lovni shu bosqichda yoki keyin (yopish paytida) kiritish mumkin; to‘lanma
 `.trim(),
   },
   {
+    id: 'order-edit-howto',
+    title: 'Buyurtmani qanday tahrirlash (tafsilot sahifasi)',
+    pathPrefixes: ['/orders'],
+    keywords: [
+      'tahrirlash',
+      'tuzatish',
+      'o‘zgartirish',
+      'ozgartirish',
+      'chegirma',
+      'nuqson',
+      'muddat',
+      'va’da',
+      'vada',
+      'izoh',
+      'prioritet',
+      'tezkor / oddiy',
+      'tezkor',
+      'o‘lcham',
+      'olcham',
+      'narx',
+      'javon',
+      'buyum tahrirlash',
+    ],
+    content: `
+Buyurtma tafsilotida tahrirlash JOYI ma’lumotning o‘zida — hammasi bitta «tahrirlash» formasiga aralashmaydi. Yopilgan buyurtmani tahrirlab bo‘lmaydi (company_admin / operator).
+
+Buyurtma darajasi:
+- Muddat va tezkor / oddiy — «Buyurtma ma’lumotlari» kartasidagi tugma (va’da muddati, tezkor belgi).
+- Izohlar — «Mijoz» kartasidagi tugma (ichki izoh, haydovchi/joyida izoh, yetkazish eslatmasi).
+- Chegirma — «Narx tafsilotlari» kartasidagi tugma (foiz, summa yoki kelishilgan xizmat narxi).
+
+Buyum darajasi (har bir qator/karta):
+- O‘lcham va narx — buyum qatoridagi tuzatish (holat o‘zgarmaydi; sabab jurnalga tushadi).
+- Nuqson — «Dalil» ustunida (rasm + izoh).
+- Javon raqami — «Joylar» ustunida (qadoqlash javoni sozlamada yoqilgan bo‘lsa).
+
+Buyum qo‘shish / o‘chirish alohida amallar. Haydovchi/yuvuvchi tayinlash ham tahrir emas — o‘z tugmasi.
+`.trim(),
+  },
+  {
     id: 'order-statuses',
     title: 'Buyurtma statuslari (UI matnlari bilan)',
     pathPrefixes: ['/orders', '/tasks', '/workflow'],
@@ -288,24 +338,26 @@ Joyida (on_site) qisqaroq: pending → in_transit → washing → completed.
       'qadoq',
       'qadoqlovchi',
       'navbat',
-      'skaner',
-      'skaner',
-      'qr',
       'qisqa id',
       'boshlash',
       'yakunlash',
       'yordamchi',
+      'bekor',
+      'xato',
     ],
     content: `
 /tasks — field rollarning asosiy ish paneli.
 Haydovchi:
 - pickup (olib kelish) / delivery (yetkazish) ro‘yxatlari; yo‘lda → joyida → yakun.
 - Yig‘ilgan naqdni oxirida kassaga topshirish (handover).
+- Xato egallash: «Egallashni bekor qilish»; xato «yo‘lda»: buyum yozilmaguncha «Yo‘lda»ni bekor qilish.
 Yuvuvchi/qadoqlovchi:
 - navbatdan vazifa olish, «Boshlash» → «Yakunlash», yordamchilar ulushini belgilash.
+- Xato bosilgan amal: «Yuvishni / Qadoqlashni bekor qilish», «Yuvildi / Qadoqlandi»ni bekor qilish (keyingi bosqich boshlanmaguncha), qo‘shilishni bekor qilish. Bu qayta yuvish EMAS.
 Joyida yuvuvchi:
 - ochiq vazifani olish → yo‘lda → yuvish → yakun (+ to‘lov imkoniyati).
-Qisqa ID (masalan 1055-1): buyumni tez topish / workflow (web + mobil skaner).
+Qisqa ID (masalan 1055-1): buyum yorlig‘idagi kod — ro‘yxat va buyum
+tafsilotida ko‘rinadi, qidiruvda buyumni tez topish uchun ishlatiladi.
 /my-work — o‘z bajarilgan ishlari tarixi va KPI.
 `.trim(),
   },
@@ -329,10 +381,10 @@ Qisqa ID (masalan 1055-1): buyumni tez topish / workflow (web + mobil skaner).
     ],
     content: `
 Operatsiya guruh (buyurtma statuslarini amal bilan siljitish uchun):
-- /intake — sexga jismonan qabul (admin, qadoqlovchi): tablar — Barchasi | Yangi olib kelindi | Qayta yuvish | Yetkazishdan qaytdi; «qabul qildim» bosiladi, pending_intake → keyingi bosqich.
+- /intake — sexga jismonan qabul (sozlanadigan rollar): tablar — Barchasi | Yangi olib kelindi | Qayta yuvish | Yetkazishdan qaytdi; «qabul qildim» bosiladi. Har rol uchun barcha xodimlar yoki faqat tanlanganlar (intake_confirm).
 - /operations/workshop — sex holati doskasi (admin, operator): qaysi buyum qaysi bosqichda.
 - /ready-orders — yetkazishga tayyor buyurtmalar (admin, operator, qadoqlovchi).
-- /warehouse — omborga joylash/saqlash (mijoz olib ketmagan buyumlar).
+- /warehouse — omborga joylash/saqlash (mijoz olib ketmagan buyumlar). Jismonan joylashtirish huquqi korxona sozlamasidan (warehouse_place): qadoqlovchi/yuvuvchi, barchasi yoki faqat tanlangan xodimlar. Operator omborni boshqaradi.
 - /operations/logistics — haydovchi logistikasini kuzatish.
 `.trim(),
   },
@@ -725,9 +777,11 @@ Sifat shikoyati follow-up (quality call) orqali ham kelib chiqishi mumkin.
       'sun’iy intellekt',
     ],
     content: `
-Sozlamalar (/settings): profil, parol o‘zgartirish, shaxsiy Telegram bog‘lash, tashqi ko‘rinish (mavzu).
-Korxona admin: logo, telefonlar, kechirim (write-off) limitlari, audit muddati, mijoz Telegram boti.
-Super admin platforma: platforma Telegram bot + Gemini API kaliti/modeli + AI so‘rovlar jurnali.
+Sozlamalar (/settings): profil, parol o'zgartirish, shaxsiy Telegram bog'lash, tashqi ko'rinish (mavzu).
+Korxona admin tablar: Korxona profili, Ish qoidalari (?tab=work-rules), Jurnallar va tarix muddati (?tab=retention), Ish haqi stavkalari, Bildirishnomalar, Obuna, Mijoz boti, Telefoniya.
+«Ish qoidalari» — sexga qabul kim qiladi, omborga kim qo'yadi (har rol uchun barcha xodimlar yoki faqat tanlanganlar), jismoniy joy maydonlari rejimi, sifat baholash qo'ng'irog'i yoqilganmi, kechish (write-off) limiti va chegarasi.
+«Jurnallar va tarix muddati» — nazorat jurnali va buyurtma tarixi qancha saqlanadi (kun). Bu ish jarayoniga emas, ma'lumot saqlashga tegishli — alohida tabda.
+Super admin platforma: platforma Telegram bot + Gemini API kaliti/modeli + AI so'rovlar jurnali.
 AI yordamchi: tizim qanday ishlashini tushuntiradi; hech qanday o‘zgartirish/amal bajarmaydi.
 Jonli ma'lumot (rolga qarab): bosh sahifa KPI, moliya jamlanmasi, biznes/hisobot statistikasi, o‘z ish statistikasi, vazifalar soni — savol raqam/statistika bo‘lsa ERP dan o‘qiydi.
 `.trim(),
@@ -802,6 +856,7 @@ Qisqa ruxsat qoidalari:
 - Buyurtma o‘chirish: company_admin, operator
 - Buyurtmani yopish (to‘lov bilan): company_admin, operator, cashier
 - Vazifalar doskasi: driver, washer, packager, on_site_washer, company_admin
+- Sexga qabul / omborga joylashtirish: korxona «Ish qoidalari» sozlamasidan (rollar + ixtiyoriy tanlangan xodimlar)
 - Moliya to‘liq: company_admin, cashier (+ ba’zi field chiqim kiritishi)
 - Chiqimni tasdiqlash: company_admin
 - Kassa topshiriqni qabul qilish: company_admin, cashier

@@ -156,6 +156,11 @@ const PAGES: PageDef[] = [
     roles: [...ALL_COMPANY, UserRole.SUPER_ADMIN],
   },
   { href: '/companies', label: 'Korxonalar', roles: [UserRole.SUPER_ADMIN] },
+  {
+    href: '/platform/audit',
+    label: 'Platforma jurnali',
+    roles: [UserRole.SUPER_ADMIN],
+  },
 ];
 
 const TOOL_PAGES: Partial<Record<AssistantDataToolName, string[]>> = {
@@ -201,6 +206,7 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/reports': '/reports/overview',
   '/settings': '/settings',
   '/companies': '/companies',
+  '/platform/audit': '/platform/audit',
   '/my-stats': '/my-stats',
   '/my-work': '/my-work',
   '/my-pay': '/my-pay',

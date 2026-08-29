@@ -16,6 +16,7 @@ import {
   PaymentMethod,
   RewashCategory,
   ServiceUnitType,
+  SubscriptionState,
   UserRole,
 } from '../../../common/enums';
 
@@ -41,6 +42,7 @@ export const SYSTEM_FACT_GROUPS: FactGroup[] = [
     label: 'Bekor qilish sabablari',
     values: Object.values(CancelReasonCategory),
   },
+  { label: 'Obuna holatlari', values: Object.values(SubscriptionState) },
 ];
 
 /** Sync testi shu ro‘yxat asosida har bir kodni tekshiradi. */

@@ -17,6 +17,8 @@ export type AssistantNavLink = {
 type Props = {
   text: string;
   links?: AssistantNavLink[];
+  /** Ichki havolaga bosilganda (masalan mobilda chat yopish). */
+  onNavigate?: () => void;
 };
 
 const HREF_NAV_KEY: Record<string, string> = {
@@ -95,6 +97,7 @@ type InlineContext = {
   hrefFromPath: (path: string) => string | null;
   /** Yo‘l o‘rniga ko‘rsatiladigan o‘zbekcha sahifa nomi. */
   labelForPath: (path: string) => string;
+  onNavigate?: () => void;
 };
 
 /** Matnda havolaga aylanadigan sahifalar — pastdagi tugmalarni takrorlamaslik uchun. */
@@ -138,6 +141,7 @@ function renderInline(text: string, ctx: InlineContext): ReactNode[] {
           <Link
             key={key++}
             to={href}
+            onClick={() => ctx.onNavigate?.()}
             className={cn('font-semibold', INLINE_LINK_CLASS)}
           >
             {ctx.labelForPath(href)}
@@ -160,7 +164,12 @@ function renderInline(text: string, ctx: InlineContext): ReactNode[] {
       const label = ctx.labelForPath(path);
       parts.push(
         href ? (
-          <Link key={key++} to={href} className={cn('font-medium', INLINE_LINK_CLASS)}>
+          <Link
+            key={key++}
+            to={href}
+            onClick={() => ctx.onNavigate?.()}
+            className={cn('font-medium', INLINE_LINK_CLASS)}
+          >
             {label}
           </Link>
         ) : (
@@ -176,6 +185,7 @@ function renderInline(text: string, ctx: InlineContext): ReactNode[] {
           <Link
             key={key++}
             to={href}
+            onClick={() => ctx.onNavigate?.()}
             className="font-medium text-primary underline-offset-2 hover:underline"
           >
             {label}
@@ -257,7 +267,7 @@ function parseBlocks(raw: string): MessageBlock[] {
   return blocks;
 }
 
-export function AssistantMessageBody({ text, links = [] }: Props) {
+export function AssistantMessageBody({ text, links = [], onNavigate }: Props) {
   const { t } = useTranslation();
   const role = useAuthStore((s) => s.user?.role);
   const blocks = parseBlocks(text);
@@ -352,9 +362,10 @@ export function AssistantMessageBody({ text, links = [] }: Props) {
       hrefFromLabel: (label) => allowed(findPageHref(label)),
       hrefFromPath: (path) => allowed(menuHrefs.has(path) ? path : undefined),
       labelForPath: (path) => (menuHrefs.has(path) ? pageLabel(path) : path),
+      onNavigate,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageIndex, menuHrefs, role, t]);
+  }, [pageIndex, menuHrefs, role, t, onNavigate]);
 
   // Matn ichida havola bo‘lgan sahifa pastdagi tugmalarda takrorlanmaydi;
   // buyurtma/mijoz tugmalari esa har doim qoladi.
@@ -419,6 +430,7 @@ export function AssistantMessageBody({ text, links = [] }: Props) {
               <Link
                 key={link.href}
                 to={link.href}
+                onClick={() => onNavigate?.()}
                 className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary transition hover:bg-primary hover:text-primary-foreground"
               >
                 <span className="truncate">{linkLabel(link)}</span>

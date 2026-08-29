@@ -1,0 +1,37 @@
+# ─────────────────────────────────────────────────────────────
+# Caddy — HTTPS sertifikatini Let's Encrypt'dan O'ZI oladi va yangilaydi.
+# Domenlar deploy/.env dan keladi (APP_DOMAIN, API_DOMAIN).
+# ─────────────────────────────────────────────────────────────
+{
+	email {$ACME_EMAIL}
+}
+
+# ── Xodimlar ishlaydigan veb-ilova ──
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	# SPA `/api/...` ga so'rov yuboradi; backend esa ildizda turadi,
+	# shuning uchun `handle_path` prefiksni olib tashlaydi.
+	handle_path /api/* {
+		reverse_proxy backend:3000
+	}
+
+	# Yuklangan rasmlar (avatar, logotip, dalil suratlari).
+	handle /uploads/* {
+		reverse_proxy backend:3000
+	}
+
+	# Qolgan hamma narsa — React SPA. Ichki marshrutlar index.html ga tushadi.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# ── API'ning o'z domeni: mobil ilova, Telegram va telefoniya webhook'lari ──
+# Bu yerda prefiks yo'q — mobil ilova to'g'ridan-to'g'ri ildizga uradi.
+{$API_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy backend:3000
+}

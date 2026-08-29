@@ -443,7 +443,7 @@ export function DomainAuditPage({
                       </TableCell>
                       <TableCell>
                         <Badge
-                          variant="secondary"
+                          variant="muted"
                           className="gap-1 font-normal"
                         >
                           <EntityIcon className="size-3" />

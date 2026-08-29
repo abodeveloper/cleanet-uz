@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
@@ -32,6 +32,8 @@ import {
   type OperatorCallFormData,
 } from '@/modules/follow-ups';
 import { useOrderFormData } from '@/modules/orders';
+import { useSubscriptionWriteBlocked } from '@/modules/subscription';
+import { SubscriptionLockedNotice } from '@/components/subscription/SubscriptionLockedNotice';
 import { phoneSchema } from '@/schemas/common';
 import { OrderDiscountSection } from '@/pages/orders/OrderDiscountSection';
 import { useTranslation } from '@/i18n';
@@ -75,8 +77,8 @@ export function CreateOrderPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { data: formData, isLoading } = useOrderFormData();
+  const writeBlocked = useSubscriptionWriteBlocked();
   const handleCall = useHandleOperatorCall();
-  const [lookupReady, setLookupReady] = useState(false);
 
   const form = useForm<OperatorCallFormData>({
     resolver: zodResolver(operatorCallSchema),
@@ -98,8 +100,21 @@ export function CreateOrderPage() {
     control: form.control,
     name: 'sameAsPickupDriver',
   });
+  const onSiteScheduledAt = useWatch({
+    control: form.control,
+    name: 'onSiteScheduledAt',
+  });
+  const pickupScheduledAt = useWatch({
+    control: form.control,
+    name: 'pickupScheduledAt',
+  });
+  const followUpScheduledAt = useWatch({
+    control: form.control,
+    name: 'followUpScheduledAt',
+  });
   const pickupMode = useWatch({ control: form.control, name: 'pickupMode' });
   const deliveryMode = useWatch({ control: form.control, name: 'deliveryMode' });
+  const priority = useWatch({ control: form.control, name: 'priority' });
   const debouncedPhone = useDebouncedValue(lookupPhone ?? '', 400);
   const isValidPhone = phoneSchema.safeParse(debouncedPhone).success;
 
@@ -120,9 +135,11 @@ export function CreateOrderPage() {
     form.setValue('sourceNote', '');
   }, [form]);
 
+  // Telefon bo'yicha qidiruv tugagach mijoz maydonlari to'ldiriladi (yoki
+  // tozalanadi). Bu — formani tashqi ma'lumot bilan sinxronlash, shuning uchun
+  // effekt. «Tayyor» belgisi esa holat emas, hisoblanadi (pastda).
   useEffect(() => {
     if (!isValidPhone) {
-      setLookupReady(false);
       clearCustomerFields();
       return;
     }
@@ -137,13 +154,14 @@ export function CreateOrderPage() {
       form.setValue('segment', customer.segment as OperatorCallFormData['segment']);
       form.setValue('source', customer.source as OperatorCallFormData['source']);
       form.setValue('sourceNote', customer.sourceNote ?? '');
-      setLookupReady(true);
       return;
     }
 
     clearCustomerFields();
-    setLookupReady(true);
   }, [phoneCheck, phoneChecking, debouncedPhone, isValidPhone, form, clearCustomerFields]);
+
+  /** Qidiruv tugadi — mijoz maydonlarini ko'rsatish mumkin. */
+  const lookupReady = isValidPhone && !phoneChecking;
 
   useEffect(() => {
     if (!sameAsPickupDriver) return;
@@ -162,6 +180,10 @@ export function CreateOrderPage() {
     }
     navigate('/orders');
   };
+
+  // Obuna tugagan bo'lsa formani ochish ma'nosiz — server baribir 402 beradi.
+  // Foydalanuvchi butun formani to'ldirib bo'lgach xato ko'rmasin.
+  if (writeBlocked) return <SubscriptionLockedNotice />;
 
   if (isLoading) return <LoadingState />;
 
@@ -315,6 +337,20 @@ export function CreateOrderPage() {
                         { value: 'express', label: t('orderPriority.express') },
                       ]}
                     />
+                    {priority === 'express' ? (
+                      <FormTextarea<OperatorCallFormData>
+                        name="priorityReason"
+                        label={t('createOrder.fields.priorityReason')}
+                        placeholder={t('createOrder.fields.priorityReasonPlaceholder')}
+                        hint={t('createOrder.fields.priorityReasonHint')}
+                      />
+                    ) : null}
+                    <FormInput<OperatorCallFormData>
+                      name="promisedAt"
+                      type="datetime-local"
+                      label={t('createOrder.fields.promisedAt')}
+                      hint={t('createOrder.fields.promisedAtHint')}
+                    />
                     <div className="space-y-2">
                       <label className="text-sm font-medium">
                         {t('createOrder.fields.fulfillmentMode')}
@@ -345,7 +381,7 @@ export function CreateOrderPage() {
                           </label>
                           <Input
                             type="datetime-local"
-                            value={form.watch('onSiteScheduledAt')}
+                            value={onSiteScheduledAt}
                             onChange={(e) =>
                               form.setValue('onSiteScheduledAt', e.target.value)
                             }
@@ -390,7 +426,7 @@ export function CreateOrderPage() {
                               </label>
                               <Input
                                 type="datetime-local"
-                                value={form.watch('pickupScheduledAt')}
+                                value={pickupScheduledAt}
                                 onChange={(e) =>
                                   form.setValue('pickupScheduledAt', e.target.value)
                                 }
@@ -477,7 +513,7 @@ export function CreateOrderPage() {
                       </label>
                       <Input
                         type="datetime-local"
-                        value={form.watch('followUpScheduledAt')}
+                        value={followUpScheduledAt}
                         onChange={(e) => form.setValue('followUpScheduledAt', e.target.value)}
                       />
                     </div>

@@ -9,13 +9,23 @@ import {
   Ban,
   Banknote,
   Calendar,
+  CalendarCheck,
+  CalendarClock,
+  Camera,
   Check,
   CheckCircle2,
+  CircleDot,
+  ClipboardList,
+  Coins,
   CreditCard,
   Droplets,
+  Hash,
   Headset,
   History,
+  Home,
+  Layers,
   MapPin,
+  MapPinned,
   MessageSquare,
   Package,
   PauseCircle,
@@ -23,13 +33,21 @@ import {
   Eye,
   Phone,
   Plus,
+  Ruler,
+  ShoppingBag,
   Split,
+  StickyNote,
+  Store,
+  Tag,
+  Timer,
   Trash2,
-  TriangleAlert,
   Truck,
   User,
   UserPlus,
+  UserRound,
   Wallet,
+  Warehouse,
+  Wrench,
   Zap,
 } from "lucide-react";
 import {
@@ -45,9 +63,13 @@ import {
   useUpdateLogisticsMode,
   useOrderFormData,
   useDeleteOrderItem,
+  useUpdateIntakeLocation,
   type CompletePaymentFormData,
   type OrderItem,
   type OrderPayment,
+  resolveOrderPaymentDisplay,
+  resolveOrderActions,
+  formatShortId,
 } from "@/modules/orders";
 import { FormDialog } from "@/components/forms";
 import {
@@ -61,10 +83,12 @@ import { RefundDialog } from "@/components/payments/RefundDialog";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
 import { StatusGlossaryDialog } from "@/components/orders/StatusGlossaryDialog";
+import { ItemPhysicalLocationList } from "@/components/orders/PhysicalLocationList";
+import { TeamShareList } from "@/components/orders/TeamShareList";
 import {
   resolveIntakeIntent,
   resolveProductStatus,
-} from "@/components/orders/IntakeIntentBadge";
+} from "@/components/orders/intake-intent";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -82,13 +106,21 @@ import {
   TableBody,
   TableCell,
   TableHead,
+  TableHeadLabel,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
 import { formatMoney, cn, formatMeasureValue, formatSqMeterLabel } from "@/lib/utils";
 import { formatPhoneOrDash } from "@/lib/phone";
 import { useAuthStore } from "@/stores/auth-store";
+import { useCompanyFieldRules, useCompanyPermissions, useCompanyAllowedActions } from "@/modules/companies";
 import {
+  COMPANY_FIELDS,
+  isFieldRequired,
+  isFieldVisible,
+} from "@/lib/field-rules";
+import {
+  canAccessIntake,
   canCloseOrder,
   canEditOrderDetails,
   canManageCashHandover,
@@ -99,6 +131,7 @@ import { RewashBadge } from "./tasks/TaskCards";
 import { useConfirmHandover } from "@/modules/payments";
 import { OrderPricingCard } from "@/components/orders/OrderPricingCard";
 import { OrderActivityTimeline } from "@/components/orders/OrderActivityTimeline";
+import { OrderStageTimeline } from "@/components/orders/OrderStageTimeline";
 import { DefectView } from "@/components/orders/DefectView";
 import { PendingPaymentBannerLines } from "@/components/orders/PendingPaymentBreakdown";
 import {
@@ -106,11 +139,17 @@ import {
   ItemPriceDisplay,
 } from "@/components/orders/ItemPriceDisplay";
 import { OrderItemEditDialog } from "@/components/orders/OrderItemEditDialog";
-import { OrderAdminEditDialog } from "@/components/orders/OrderAdminEditDialog";
+import { OrderItemDefectDialog } from "@/components/orders/OrderItemDefectDialog";
+import { OrderItemRackDialog } from "@/components/orders/OrderItemRackDialog";
+import {
+  OrderAdminEditDialog,
+  type OrderAdminEditSection,
+} from "@/components/orders/OrderAdminEditDialog";
+import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
 import { OrderAddItemsDialog } from "@/components/orders/OrderAddItemsDialog";
 import { WasherManagerDialog } from "@/components/orders/WasherManagerDialog";
-import { WaiverFields } from "@/components/orders/WaiverFields";
-import { TenderLinesInput } from "@/components/orders/TenderLinesInput";
+import { PaymentCollectFields } from "@/components/orders/PaymentCollectFields";
+import { Input } from "@/components/ui/input";
 import { useWaiverSettings } from "@/modules/companies";
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
 import { computeItemLineTotal, isPricePending } from "@/lib/order-pricing";
@@ -122,13 +161,38 @@ import {
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
-function PriorityBadge({ priority }: { priority?: string }) {
+function PriorityBadge({
+  priority,
+  reason,
+  status,
+}: {
+  priority?: string;
+  reason?: string | null;
+  status?: string | null;
+}) {
   const { t } = useTranslation();
   if (priority !== "express") return null;
+  const isCancelled = status === "cancelled";
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
-      <Zap className="size-3" />
-      {t("orderPriority.express")}
+    <span
+      className={cn(
+        "inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold",
+        isCancelled
+          ? "border border-border bg-muted/40 text-muted-foreground"
+          : "border border-amber-200/90 bg-amber-100 text-amber-800 dark:border-amber-400/40 dark:bg-black/35 dark:text-amber-200",
+      )}
+      title={reason?.trim() || undefined}
+    >
+      <Zap
+        className={cn(
+          "size-3 shrink-0",
+          isCancelled && "text-muted-foreground",
+        )}
+      />
+      <span className="truncate">
+        {t("orderPriority.express")}
+        {reason?.trim() ? ` — ${reason.trim()}` : ""}
+      </span>
     </span>
   );
 }
@@ -195,6 +259,60 @@ function StatusStepper({
     status === "pending_intake"
       ? t(`statusGlossary.intake.${intakeIntent ?? "pickup"}`)
       : t(`statusGlossary.order.${status}`);
+
+  const steps = ORDER_STATUS_FLOW.map((step, i) => {
+    const done = i < idx;
+    const active = i === idx;
+    const holdActive = active && isHold;
+    return {
+      step,
+      i,
+      done,
+      active,
+      holdActive,
+      isLast: i === ORDER_STATUS_FLOW.length - 1,
+    };
+  });
+
+  const renderNode = (
+    done: boolean,
+    holdActive: boolean,
+    active: boolean,
+    i: number,
+  ) => (
+    <div
+      className={cn(
+        "flex size-8 items-center justify-center rounded-full border-2 bg-background text-xs font-bold transition-all",
+        done
+          ? "border-primary bg-primary text-primary-foreground"
+          : holdActive
+            ? "border-amber-500 bg-amber-500 text-white"
+            : active
+              ? "border-primary text-primary"
+              : "border-border text-muted-foreground/40",
+      )}
+    >
+      {done ? (
+        <Check className="size-3.5" />
+      ) : holdActive ? (
+        <PauseCircle className="size-4" />
+      ) : (
+        i + 1
+      )}
+    </div>
+  );
+
+  const labelClass = (done: boolean, holdActive: boolean, active: boolean) =>
+    cn(
+      holdActive
+        ? "font-semibold text-amber-700 dark:text-amber-400"
+        : active
+          ? "font-semibold text-primary"
+          : done
+            ? "text-foreground"
+            : "text-muted-foreground/60",
+    );
+
   return (
     <div>
       {isHold && (
@@ -226,92 +344,169 @@ function StatusStepper({
           </div>
         </div>
       )}
-      <div className="flex items-start pb-8">
-        {ORDER_STATUS_FLOW.map((step, i) => {
-          const done = i < idx;
-          const active = i === idx;
-          const holdActive = active && isHold;
-          const isLast = i === ORDER_STATUS_FLOW.length - 1;
-          return (
-            <Fragment key={step}>
-              {/* Step node — aylana; yorliq aylana ostida absolute markazlashadi */}
-              <div
-                className="relative flex shrink-0 justify-center"
-                style={{ width: 40 }}
-              >
+
+      {/* Mobil: vertikal timeline — 10 qadam sig‘maydi, matn ustma-ust o‘qiladi */}
+      <div className="space-y-0 sm:hidden">
+        {steps.map(({ step, i, done, active, holdActive, isLast }) => (
+          <div key={step} className="flex gap-3">
+            <div className="flex w-8 shrink-0 flex-col items-center">
+              {renderNode(done, holdActive, active, i)}
+              {!isLast ? (
                 <div
                   className={cn(
-                    "flex size-8 items-center justify-center rounded-full border-2 bg-background text-xs font-bold transition-all",
-                    done
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : holdActive
-                        ? "border-amber-500 bg-amber-500 text-white"
-                        : active
-                          ? "border-primary text-primary"
-                          : "border-border text-muted-foreground/40",
-                  )}
-                >
-                  {done ? (
-                    <Check className="size-3.5" />
-                  ) : holdActive ? (
-                    <PauseCircle className="size-4" />
-                  ) : (
-                    i + 1
-                  )}
-                </div>
-                <span
-                  className={cn(
-                    "absolute left-1/2 top-10 w-[88px] -translate-x-1/2 text-center text-[10px] leading-tight",
-                    holdActive
-                      ? "font-semibold text-amber-700 dark:text-amber-400"
-                      : active
-                        ? "font-semibold text-primary"
-                        : done
-                          ? "text-muted-foreground"
-                          : "text-muted-foreground/40",
-                  )}
-                >
-                  {labels[step] ?? step}
-                </span>
-              </div>
-              {/* Ulagich chiziq — flex-1 bo'sh joyni to'ldiradi (steplar orasida gap) */}
-              {!isLast && (
-                <div
-                  className={cn(
-                    "mt-4 h-0.5 flex-1",
+                    "my-1 w-0.5 flex-1 min-h-5",
                     done ? "bg-primary" : "bg-border",
                   )}
                 />
-              )}
-            </Fragment>
-          );
-        })}
+              ) : null}
+            </div>
+            <div className={cn("min-w-0 flex-1 pt-0.5", !isLast && "pb-4")}>
+              <p className={cn("text-sm leading-snug", labelClass(done, holdActive, active))}>
+                {labels[step] ?? step}
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop: gorizontal stepper */}
+      <div className="hidden items-start pb-8 sm:flex">
+        {steps.map(({ step, i, done, active, holdActive, isLast }) => (
+          <Fragment key={step}>
+            <div
+              className="relative flex shrink-0 justify-center"
+              style={{ width: 40 }}
+            >
+              {renderNode(done, holdActive, active, i)}
+              <span
+                className={cn(
+                  "absolute left-1/2 top-10 w-[88px] -translate-x-1/2 text-center text-[10px] leading-tight",
+                  labelClass(done, holdActive, active),
+                )}
+              >
+                {labels[step] ?? step}
+              </span>
+            </div>
+            {!isLast && (
+              <div
+                className={cn(
+                  "mt-4 h-0.5 flex-1",
+                  done ? "bg-primary" : "bg-border",
+                )}
+              />
+            )}
+          </Fragment>
+        ))}
       </div>
     </div>
   );
 }
 
+const INFO_TONE = {
+  brand: "bg-primary/10 text-primary",
+  sky: "bg-sky-500/10 text-sky-700 dark:text-sky-400",
+  amber: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  violet: "bg-violet-500/10 text-violet-700 dark:text-violet-400",
+  teal: "bg-teal-500/10 text-teal-700 dark:text-teal-400",
+  rose: "bg-rose-500/10 text-rose-700 dark:text-rose-400",
+  indigo: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400",
+  slate: "bg-muted text-muted-foreground",
+} as const;
+
 function InfoRow({
   icon: Icon,
+  tone = "slate",
   label,
   value,
+  action,
   className,
 }: {
   icon: LucideIcon;
+  tone?: keyof typeof INFO_TONE;
   label: string;
   value: React.ReactNode;
+  action?: React.ReactNode;
   className?: string;
 }) {
-  if (value === null || value === undefined || value === "" || value === "—")
-    return null;
+  const isEmpty =
+    value === null || value === undefined || value === "" || value === "—";
+  if (isEmpty && !action) return null;
   return (
     <div className={cn("flex items-start gap-3", className)}>
-      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      <span
+        className={cn(
+          "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl",
+          INFO_TONE[tone],
+        )}
+      >
+        <Icon className="size-4" aria-hidden />
+      </span>
       <div className="min-w-0 flex-1">
         <p className="text-xs text-muted-foreground">{label}</p>
-        <div className="mt-0.5 text-sm">{value}</div>
+        <div className="mt-0.5 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <div className="min-w-0">
+            {isEmpty ? (
+              <span className="text-muted-foreground">—</span>
+            ) : (
+              value
+            )}
+          </div>
+          {action}
+        </div>
       </div>
     </div>
+  );
+}
+
+/** Buyurtma hozir nima kutayotganini — bitta asosiy ish, dump emas. */
+function NextTaskBanner({
+  icon: Icon,
+  title,
+  hint,
+  action,
+}: {
+  icon: LucideIcon;
+  title: string;
+  hint: string;
+  action: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 sm:flex-row sm:items-center">
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <Icon className="size-5" aria-hidden />
+        </div>
+        <div className="min-w-0">
+          <p className="font-semibold">{title}</p>
+          <p className="text-sm text-muted-foreground">{hint}</p>
+        </div>
+      </div>
+      <div className="shrink-0 sm:self-center">{action}</div>
+    </div>
+  );
+}
+
+const FIELD_SELECT_CLASS =
+  "flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
+
+function SectionEditButton({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="h-7 shrink-0 gap-1.5 px-2.5 text-xs"
+      onClick={onClick}
+    >
+      <Pencil className="size-3.5" />
+      {label}
+    </Button>
   );
 }
 
@@ -328,6 +523,21 @@ export function OrderDetailPage() {
   const canManageOrderFlow =
     user?.role === "company_admin" || user?.role === "operator";
   const isAdmin = user?.role === "company_admin";
+  // Sexdagi joyni kim yozadi — o'sha tuzatadi (qabul huquqi bilan bir manba).
+  const fieldRules = useCompanyFieldRules();
+  const permissions = useCompanyPermissions();
+  const allowedActions = useCompanyAllowedActions();
+  const canEditIntakeLocation =
+    isFieldVisible(COMPANY_FIELDS.INTAKE_LOCATION, fieldRules) &&
+    canAccessIntake(user?.role, permissions, allowedActions);
+  const canSeeIntakeAttention = canAccessIntake(
+    user?.role,
+    permissions,
+    allowedActions,
+  );
+  const [locationOpen, setLocationOpen] = useState(false);
+  const [locationDraft, setLocationDraft] = useState("");
+  const updateIntakeLocation = useUpdateIntakeLocation();
   // Kassa (naqd topshirish) tasdiqlash — admin/hisobchi.
   const showConfirmHandover = canManageCashHandover(user?.role);
   const { id } = useParams<{ id: string }>();
@@ -351,11 +561,19 @@ export function OrderDetailPage() {
   const [pickupOpen, setPickupOpen] = useState(false);
   const [onSiteWasherOpen, setOnSiteWasherOpen] = useState(false);
   const [pickupDriverId, setPickupDriverId] = useState("");
+  const [pickupModeDraft, setPickupModeDraft] = useState<"driver" | "customer">(
+    "driver",
+  );
   const [onSiteWasherId, setOnSiteWasherId] = useState("");
   const [deliveryDriverId, setDeliveryDriverId] = useState("");
+  const [deliveryModeDraft, setDeliveryModeDraft] = useState<
+    "driver" | "customer"
+  >("driver");
   const [deliveryScheduledAt, setDeliveryScheduledAt] = useState("");
   const [deliveryNotes, setDeliveryNotes] = useState("");
   const [editingItem, setEditingItem] = useState<OrderItem | null>(null);
+  const [editingDefect, setEditingDefect] = useState<OrderItem | null>(null);
+  const [editingRack, setEditingRack] = useState<OrderItem | null>(null);
   const [deletingItem, setDeletingItem] = useState<OrderItem | null>(null);
   const [managingWashers, setManagingWashers] = useState<OrderItem | null>(
     null,
@@ -363,23 +581,18 @@ export function OrderDetailPage() {
   const [managingPackagers, setManagingPackagers] = useState<OrderItem | null>(
     null,
   );
-  const [adminEditOpen, setAdminEditOpen] = useState(false);
+  const [adminEditSection, setAdminEditSection] =
+    useState<OrderAdminEditSection | null>(null);
   const [addItemsOpen, setAddItemsOpen] = useState(false);
   const [customerDropOffOpen, setCustomerDropOffOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelCategory, setCancelCategory] = useState("");
   const [cancelReason, setCancelReason] = useState("");
-  const [logisticsConfirm, setLogisticsConfirm] = useState<
-    | { kind: "pickupMode"; next: "driver" | "customer" }
-    | { kind: "deliveryMode"; next: "driver" | "customer" }
-    | { kind: "customerCollect" }
-    | null
-  >(null);
+  const [collectConfirmOpen, setCollectConfirmOpen] = useState(false);
   const [confirmingPayment, setConfirmingPayment] =
     useState<OrderPayment | null>(null);
   const [refundingPayment, setRefundingPayment] =
     useState<OrderPayment | null>(null);
-  const [evidenceView, setEvidenceView] = useState<OrderItem | null>(null);
 
   const waiverSettings = useWaiverSettings();
   const paymentSchema = useMemo(
@@ -437,9 +650,8 @@ export function OrderDetailPage() {
   if (isLoading || !order) return <LoadingState />;
 
   const subtotal = Number(order.subtotalAmount ?? order.totalAmount);
-  const total = Number(order.totalAmount);
-  const waived = Number(order.waivedAmount ?? 0);
-  const remaining = total - Number(order.paidAmount) - waived;
+  const payment = resolveOrderPaymentDisplay(order);
+  const { total, remaining } = payment;
   // Kassada tasdiq kutayotgan to'lovlar (aralash to'lovda bir nechta bo'lishi mumkin).
   const pendingPayments = (order.payments ?? []).filter(
     (p) => p.status === "pending",
@@ -454,62 +666,23 @@ export function OrderDetailPage() {
     .filter((p) => p.paymentMethod === "terminal")
     .reduce((s, p) => s + Number(p.amount), 0);
   const pendingCashDriver = pendingCash[0]?.collectedBy?.fullName ?? "—";
-  const packagedStatuses = [
-    "packaged",
-    "ready_for_delivery",
-    "out_for_delivery",
-    "completed",
-  ];
-  const allPackaged = order.items.every((item) =>
-    packagedStatuses.includes(item.itemStatus),
-  );
-  const canAssignDelivery =
-    canManageOrderFlow &&
-    (order.fulfillmentMode ?? "workshop") !== "on_site" &&
-    (order.deliveryMode ?? "driver") === "driver" &&
-    allPackaged &&
-    order.status !== "completed";
-  const canAssignPickup =
-    canManageOrderFlow &&
-    (order.fulfillmentMode ?? "workshop") !== "on_site" &&
-    (order.pickupMode ?? "driver") === "driver" &&
-    (order.status === "pending" ||
-      (order.status === "in_transit" && order.items.length === 0));
-  const canConfirmCustomerDropOff =
-    canManageOrderFlow &&
-    (order.fulfillmentMode ?? "workshop") !== "on_site" &&
-    (order.pickupMode ?? "driver") === "customer" &&
-    order.status === "pending" &&
-    order.items.length === 0;
-  const canConfirmCustomerCollect =
-    canManageOrderFlow &&
-    (order.fulfillmentMode ?? "workshop") !== "on_site" &&
-    (order.deliveryMode ?? "driver") === "customer" &&
-    (order.status === "packaged" || order.status === "ready_for_delivery") &&
-    allPackaged;
-  const canChangePickupMode =
-    canManageOrderFlow &&
-    (order.fulfillmentMode ?? "workshop") !== "on_site" &&
-    (order.status === "pending" ||
-      (order.status === "in_transit" && order.items.length === 0));
-  const canChangeDeliveryMode =
-    canManageOrderFlow &&
-    (order.fulfillmentMode ?? "workshop") !== "on_site" &&
-    order.status !== "completed" &&
-    order.status !== "cancelled" &&
-    order.status !== "out_for_delivery";
+  // Amal shartlari ulashilgan modulda — mobil ham AYNAN shularni o'qiydi
+  // (`modules/orders/order-actions.ts`). Bu yerda qo'lda hisoblanmaydi.
+  const actions = resolveOrderActions(order, {
+    canEditDetails: canEditOrderDetails(user?.role),
+    canManageFlow: canManageOrderFlow,
+    canClose: showCloseOrder,
+  });
+  const canAssignDelivery = actions.assignDeliveryDriver;
+  const canAssignPickup = actions.assignPickupDriver;
+  const canConfirmCustomerDropOff = actions.customerDropOff;
+  const canConfirmCustomerCollect = actions.customerCollect;
+  const canChangePickupMode = actions.changePickupMode;
+  const canChangeDeliveryMode = actions.changeDeliveryMode;
   const isOnSite = (order.fulfillmentMode ?? "workshop") === "on_site";
-  const canAssignOnSiteWasher =
-    canManageOrderFlow &&
-    isOnSite &&
-    (order.status === "pending" ||
-      (order.status === "in_transit" && order.items.length === 0));
-  const canEditOrder =
-    canEditOrderDetails(user?.role) && order.status !== "completed";
-  const canCancelOrder =
-    canEditOrderDetails(user?.role) &&
-    order.status !== "completed" &&
-    order.status !== "cancelled";
+  const canAssignOnSiteWasher = actions.assignOnSiteWasher;
+  const canEditOrder = actions.editOrder;
+  const canCancelOrder = actions.cancel;
 
   const handleCancelOrder = async () => {
     if (!cancelCategory || !cancelReason.trim()) return;
@@ -529,23 +702,66 @@ export function OrderDetailPage() {
       label: w.fullName,
     })) ?? [];
 
-  const handleAssignDelivery = async () => {
-    const isScheduled =
-      order.status === "ready_for_delivery" || !!order.deliveryScheduledAt;
-    await assignDeliveryDriver.mutateAsync({
-      deliveryDriverId: deliveryDriverId || undefined,
-      deliveryScheduledAt: deliveryScheduledAt || undefined,
-      deliveryNotes: deliveryNotes || undefined,
-      toastIntent: isScheduled ? "update" : "schedule",
-    });
+  const handleSaveDelivery = async () => {
+    const current = (order.deliveryMode ?? "driver") as "driver" | "customer";
+    const canPickDriver =
+      canAssignDelivery || (actions.allPackaged && canChangeDeliveryMode);
+
+    try {
+      if (deliveryModeDraft === "customer") {
+        if (current !== "customer") {
+          await updateLogisticsMode.mutateAsync({ deliveryMode: "customer" });
+        }
+      } else {
+        if (current === "customer") {
+          await updateLogisticsMode.mutateAsync({ deliveryMode: "driver" });
+        }
+        const shouldAssign =
+          canPickDriver &&
+          (current === "driver" ||
+            Boolean(deliveryDriverId || deliveryScheduledAt || deliveryNotes));
+        if (shouldAssign) {
+          const isScheduled =
+            order.status === "ready_for_delivery" || !!order.deliveryScheduledAt;
+          await assignDeliveryDriver.mutateAsync({
+            deliveryDriverId: deliveryDriverId || undefined,
+            deliveryScheduledAt: deliveryScheduledAt || undefined,
+            deliveryNotes: deliveryNotes || undefined,
+            toastIntent: isScheduled ? "update" : "schedule",
+          });
+        }
+      }
+    } catch {
+      return;
+    }
     setDeliveryOpen(false);
     setDeliveryDriverId("");
     setDeliveryScheduledAt("");
     setDeliveryNotes("");
   };
 
-  const handleAssignPickup = async () => {
-    await assignPickupDriver.mutateAsync(pickupDriverId || undefined);
+  const handleSavePickup = async () => {
+    const current = (order.pickupMode ?? "driver") as "driver" | "customer";
+    try {
+      if (pickupModeDraft === "customer") {
+        if (current !== "customer") {
+          await updateLogisticsMode.mutateAsync({ pickupMode: "customer" });
+        }
+      } else {
+        if (current === "customer") {
+          await updateLogisticsMode.mutateAsync({ pickupMode: "driver" });
+        }
+        const assigned = order.driverId ?? "";
+        if (
+          pickupDriverId !== assigned ||
+          (current === "customer" && pickupDriverId)
+        ) {
+          await assignPickupDriver.mutateAsync(pickupDriverId || undefined);
+        }
+      }
+    } catch {
+      return;
+    }
     setPickupOpen(false);
     setPickupDriverId("");
   };
@@ -557,6 +773,9 @@ export function OrderDetailPage() {
   };
 
   const openPickupDialog = () => {
+    setPickupModeDraft(
+      (order.pickupMode ?? "driver") === "customer" ? "customer" : "driver",
+    );
     setPickupDriverId(order.driverId ?? "");
     setPickupOpen(true);
   };
@@ -567,6 +786,9 @@ export function OrderDetailPage() {
   };
 
   const openDeliveryDialog = () => {
+    setDeliveryModeDraft(
+      (order.deliveryMode ?? "driver") === "customer" ? "customer" : "driver",
+    );
     setDeliveryDriverId(order.deliveryDriverId ?? "");
     setDeliveryScheduledAt(toDatetimeLocalValue(order.deliveryScheduledAt));
     setDeliveryNotes(order.deliveryNotes ?? "");
@@ -583,31 +805,64 @@ export function OrderDetailPage() {
       ? resolveIntakeIntent(order.intakeReason, order.intakeDisposition)
       : null;
 
+  const showAddItems =
+    Boolean(canEditOrder && formData?.services?.length) &&
+    !canConfirmCustomerDropOff;
+  const showDropOff = Boolean(
+    canConfirmCustomerDropOff && formData?.services?.length,
+  );
+  const showSplit =
+    canManageOrderFlow &&
+    selectedReady.length > 0 &&
+    selectedReady.length < order.items.length;
+
   return (
     <div className="space-y-6">
       {/* ── Header ── */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight">
+            <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
               {t("orderDetail.title", { number: order.orderNumber })}
             </h1>
             <StatusBadge status={productStatus} labels={orderStatus} />
-            {headerIntakeIntent ? (
+            {headerIntakeIntent && canSeeIntakeAttention ? (
               <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
                 {t("orders.attention.intakeTitle")}
                 {` · ${t(`tasks.intake.intent.${headerIntakeIntent}`)}`}
               </span>
             ) : null}
-            <PriorityBadge priority={order.priority} />
+            <PriorityBadge
+              priority={order.priority}
+              reason={order.priorityReason}
+              status={order.status}
+            />
+            <DeadlineBadge
+              deliveryScheduledAt={order.deliveryScheduledAt}
+              promisedAt={order.promisedAt}
+            />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             {formatDateTime(order.createdAt)}
             {order.customer?.fullName ? ` · ${order.customer.fullName}` : ""}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <StatusGlossaryDialog variant="order" />
+          {canCancelOrder ? (
+            <Button
+              variant="outline"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => {
+                setCancelCategory("");
+                setCancelReason("");
+                setCancelOpen(true);
+              }}
+            >
+              <Ban size={16} />
+              {t("orderDetail.cancel.button")}
+            </Button>
+          ) : null}
           <Button variant="outline" asChild>
             <Link to="/orders">
               <ArrowLeft size={16} />
@@ -659,6 +914,10 @@ export function OrderDetailPage() {
         </CardContent>
       </Card>
 
+      {order.status !== "cancelled" ? (
+        <OrderStageTimeline order={order} />
+      ) : null}
+
       {/* ── Financial summary ── */}
       <div className="grid gap-3 sm:grid-cols-3">
         <Card>
@@ -679,14 +938,35 @@ export function OrderDetailPage() {
 
         <Card>
           <CardContent className="flex items-center gap-4 p-5">
-            <div className="rounded-xl bg-emerald-100 p-2.5 dark:bg-emerald-950/50">
-              <CheckCircle2 className="size-5 text-emerald-600 dark:text-emerald-400" />
+            <div
+              className={cn(
+                "rounded-xl p-2.5",
+                payment.paid > 0.01
+                  ? "bg-emerald-100 dark:bg-emerald-950/50"
+                  : "bg-muted",
+              )}
+            >
+              <CheckCircle2
+                className={cn(
+                  "size-5",
+                  payment.paid > 0.01
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-muted-foreground",
+                )}
+              />
             </div>
             <div>
               <p className="text-xs text-muted-foreground">
                 {t("common.fields.paid")}
               </p>
-              <p className="text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+              <p
+                className={cn(
+                  "text-xl font-bold tabular-nums",
+                  payment.paid > 0.01
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "",
+                )}
+              >
                 {formatMoney(order.paidAmount)}
               </p>
             </div>
@@ -698,7 +978,7 @@ export function OrderDetailPage() {
             <div
               className={cn(
                 "rounded-xl p-2.5",
-                remaining > 0
+                payment.state === "due"
                   ? "bg-amber-100 dark:bg-amber-950/50"
                   : "bg-muted",
               )}
@@ -706,7 +986,7 @@ export function OrderDetailPage() {
               <AlertCircle
                 className={cn(
                   "size-5",
-                  remaining > 0
+                  payment.state === "due"
                     ? "text-amber-600 dark:text-amber-400"
                     : "text-muted-foreground",
                 )}
@@ -719,7 +999,9 @@ export function OrderDetailPage() {
               <p
                 className={cn(
                   "text-xl font-bold tabular-nums",
-                  remaining > 0 ? "text-amber-600 dark:text-amber-400" : "",
+                  payment.state === "due"
+                    ? "text-amber-600 dark:text-amber-400"
+                    : "",
                 )}
               >
                 {formatMoney(remaining)}
@@ -758,14 +1040,22 @@ export function OrderDetailPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Customer */}
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <User className="size-4 text-primary" />
               {t("orderDetail.sections.customer")}
             </CardTitle>
+            {canEditOrder ? (
+              <SectionEditButton
+                label={t("orderDetail.correction.notesTitle")}
+                onClick={() => setAdminEditSection("notes")}
+              />
+            ) : null}
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="flex flex-col gap-4">
             <InfoRow
               icon={User}
+              tone="brand"
               label={t("common.fields.customer")}
               value={
                 <span className="font-semibold">
@@ -775,6 +1065,7 @@ export function OrderDetailPage() {
             />
             <InfoRow
               icon={Phone}
+              tone="brand"
               label={t("common.fields.phone")}
               value={
                 <a
@@ -789,6 +1080,7 @@ export function OrderDetailPage() {
               order.customer?.locationLat) && (
               <InfoRow
                 icon={MapPin}
+                tone="sky"
                 label={t("common.fields.address")}
                 value={
                   <div className="space-y-2">
@@ -810,6 +1102,7 @@ export function OrderDetailPage() {
             {Number(order.customer?.debtBalance) > 0 && (
               <InfoRow
                 icon={Banknote}
+                tone="amber"
                 label={t("customers.detail.debt")}
                 value={
                   <span className="font-semibold text-amber-600 dark:text-amber-400">
@@ -818,29 +1111,73 @@ export function OrderDetailPage() {
                 }
               />
             )}
-            {order.notes && (
+            {(order.intakeLocation || canEditIntakeLocation) && (
               <InfoRow
-                icon={MessageSquare}
-                label={t("common.fields.notes")}
+                icon={MapPinned}
+                tone="teal"
+                label={t("tasks.intake.locationLabel")}
                 value={
-                  <span className="text-muted-foreground">{order.notes}</span>
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    <span>
+                      {order.intakeLocation ?? (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </span>
+                    {canEditIntakeLocation && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-6 shrink-0 text-muted-foreground"
+                        onClick={() => {
+                          setLocationDraft(order.intakeLocation ?? "");
+                          setLocationOpen(true);
+                        }}
+                        aria-label={t("common.actions.edit")}
+                        title={t("common.actions.edit")}
+                      >
+                        <Pencil className="size-3.5" />
+                      </Button>
+                    )}
+                  </span>
                 }
               />
             )}
-            {(order.onSiteNote || order.driverNote) && (
+            {(order.notes || canEditOrder) && (
               <InfoRow
-                icon={Truck}
+                icon={StickyNote}
+                tone="slate"
+                label={t("common.fields.notes")}
+                value={
+                  order.notes ? (
+                    <span className="text-muted-foreground">{order.notes}</span>
+                  ) : (
+                    ""
+                  )
+                }
+              />
+            )}
+            {(order.onSiteNote || order.driverNote || canEditOrder) && (
+              <InfoRow
+                icon={isOnSite ? Droplets : MessageSquare}
+                tone="indigo"
                 label={
                   isOnSite
                     ? t("createOrder.fields.onSiteNote")
                     : t("createOrder.fields.driverNote")
                 }
                 value={
-                  <span className="text-muted-foreground">
-                    {isOnSite
-                      ? order.onSiteNote || order.driverNote
-                      : order.driverNote}
-                  </span>
+                  (isOnSite
+                    ? order.onSiteNote || order.driverNote
+                    : order.driverNote) ? (
+                    <span className="text-muted-foreground">
+                      {isOnSite
+                        ? order.onSiteNote || order.driverNote
+                        : order.driverNote}
+                    </span>
+                  ) : (
+                    ""
+                  )
                 }
               />
             )}
@@ -849,20 +1186,29 @@ export function OrderDetailPage() {
 
         {/* Order meta */}
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <ClipboardList className="size-4 text-primary" />
               {t("orderDetail.sections.orderInfo")}
             </CardTitle>
+            {canEditOrder ? (
+              <SectionEditButton
+                label={t("orderDetail.correction.scheduleTitle")}
+                onClick={() => setAdminEditSection("schedule")}
+              />
+            ) : null}
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="flex flex-col gap-4">
             <InfoRow
               icon={Calendar}
+              tone="slate"
               label={t("common.fields.createdAt")}
               value={formatDateTime(order.createdAt)}
             />
             {order.operator && (
               <InfoRow
                 icon={Headset}
+                tone="violet"
                 label={t("common.fields.operator")}
                 value={
                   <span className="font-medium">{order.operator.fullName}</span>
@@ -870,42 +1216,77 @@ export function OrderDetailPage() {
               />
             )}
             <InfoRow
-              icon={Truck}
+              icon={isOnSite ? Home : Warehouse}
+              tone={isOnSite ? "amber" : "teal"}
               label={t("orderDetail.fields.fulfillmentMode")}
               value={t(`fulfillmentMode.${order.fulfillmentMode ?? "workshop"}`)}
             />
             {isOnSite ? (
               <InfoRow
-                icon={User}
+                icon={Droplets}
+                tone="sky"
                 label={t("createOrder.fields.onSiteWasher")}
                 value={
-                  order.onSiteWasher?.fullName ?? (
+                  order.onSiteWasher?.fullName ? (
+                    <span className="font-medium">
+                      {order.onSiteWasher.fullName}
+                    </span>
+                  ) : (
                     <span className="text-muted-foreground">
                       {t("tasks.onSite.unassigned")}
                     </span>
                   )
                 }
+                action={
+                  canAssignOnSiteWasher ? (
+                    <SectionEditButton
+                      label={
+                        order.onSiteWasher
+                          ? t("orderDetail.rowActions.change")
+                          : t("orderDetail.rowActions.assign")
+                      }
+                      onClick={openOnSiteWasherDialog}
+                    />
+                  ) : undefined
+                }
               />
-            ) : order.driver ? (
+            ) : canAssignPickup ||
+              canChangePickupMode ||
+              order.driver ||
+              (order.pickupMode ?? "driver") === "customer" ||
+              order.status === "pending" ? (
               <InfoRow
-                icon={Truck}
-                label={t("orderDetail.fields.pickupDriver")}
-                value={order.driver.fullName}
-              />
-            ) : (order.pickupMode ?? "driver") === "customer" ? (
-              <InfoRow
-                icon={User}
+                icon={
+                  (order.pickupMode ?? "driver") === "customer"
+                    ? Store
+                    : UserRound
+                }
+                tone="sky"
                 label={t("orderDetail.fields.pickupMode")}
-                value={t("createOrder.logisticsMode.customerPickup")}
-              />
-            ) : order.status === "pending" ? (
-              <InfoRow
-                icon={Truck}
-                label={t("orderDetail.fields.pickupDriver")}
                 value={
-                  <span className="text-muted-foreground">
-                    {t("orderDetail.customer.pickupDriverUnassigned")}
-                  </span>
+                  order.driver?.fullName ? (
+                    <span className="font-medium">{order.driver.fullName}</span>
+                  ) : (order.pickupMode ?? "driver") === "customer" ? (
+                    t("createOrder.logisticsMode.customerPickup")
+                  ) : (
+                    <span className="text-muted-foreground">
+                      {t("tasks.onSite.unassigned")}
+                    </span>
+                  )
+                }
+                action={
+                  canAssignPickup || canChangePickupMode ? (
+                    <SectionEditButton
+                      label={
+                        !order.driver &&
+                        (order.pickupMode ?? "driver") !== "customer" &&
+                        canAssignPickup
+                          ? t("orderDetail.rowActions.assign")
+                          : t("orderDetail.rowActions.change")
+                      }
+                      onClick={openPickupDialog}
+                    />
+                  ) : undefined
                 }
               />
             ) : null}
@@ -913,7 +1294,8 @@ export function OrderDetailPage() {
               ? order.onSiteScheduledAt || order.pickupScheduledAt
               : order.pickupScheduledAt) && (
               <InfoRow
-                icon={Calendar}
+                icon={CalendarClock}
+                tone="sky"
                 label={
                   isOnSite
                     ? t("tasks.fields.visitAt")
@@ -926,39 +1308,84 @@ export function OrderDetailPage() {
                 )}
               />
             )}
-            {!isOnSite && order.deliveryDriver ? (
+            {!isOnSite &&
+            (order.deliveryDriver ||
+              (order.deliveryMode ?? "driver") === "customer" ||
+              canAssignDelivery ||
+              canChangeDeliveryMode) ? (
               <InfoRow
-                icon={Truck}
-                label={t("orderDetail.fields.deliveryDriver")}
-                value={order.deliveryDriver.fullName}
-              />
-            ) : !isOnSite && (order.deliveryMode ?? "driver") === "customer" ? (
-              <InfoRow
-                icon={User}
+                icon={
+                  (order.deliveryMode ?? "driver") === "customer"
+                    ? ShoppingBag
+                    : Truck
+                }
+                tone="indigo"
                 label={t("orderDetail.fields.deliveryMode")}
-                value={t("createOrder.logisticsMode.customerDelivery")}
-              />
-            ) : !isOnSite && canAssignDelivery ? (
-              <InfoRow
-                icon={Truck}
-                label={t("orderDetail.fields.deliveryDriver")}
                 value={
-                  <span className="text-muted-foreground">
-                    {t("orderDetail.customer.deliveryDriverUnassigned")}
-                  </span>
+                  order.deliveryDriver?.fullName ? (
+                    <span className="font-medium">
+                      {order.deliveryDriver.fullName}
+                    </span>
+                  ) : (order.deliveryMode ?? "driver") === "customer" ? (
+                    t("createOrder.logisticsMode.customerDelivery")
+                  ) : (
+                    <span className="text-muted-foreground">
+                      {t("tasks.onSite.unassigned")}
+                    </span>
+                  )
+                }
+                action={
+                  canAssignDelivery || canChangeDeliveryMode ? (
+                    <SectionEditButton
+                      label={
+                        !order.deliveryDriver &&
+                        (order.deliveryMode ?? "driver") !== "customer" &&
+                        canAssignDelivery
+                          ? t("orderDetail.rowActions.assign")
+                          : t("orderDetail.rowActions.change")
+                      }
+                      onClick={openDeliveryDialog}
+                    />
+                  ) : undefined
                 }
               />
             ) : null}
+            {(canEditOrder || order.priority === "express") && (
+              <InfoRow
+                icon={Zap}
+                tone="amber"
+                label={t("createOrder.fields.priority")}
+                value={
+                  order.priority === "express"
+                    ? order.priorityReason?.trim()
+                      ? `${t("orderPriority.express")} — ${order.priorityReason.trim()}`
+                      : t("orderPriority.express")
+                    : t("orderPriority.normal")
+                }
+              />
+            )}
+            {(order.promisedAt || canEditOrder) && (
+              <InfoRow
+                icon={Timer}
+                tone="rose"
+                label={t("orderDeadline.promisedAt")}
+                value={
+                  order.promisedAt ? formatDateTime(order.promisedAt) : ""
+                }
+              />
+            )}
             {order.deliveryScheduledAt && (
               <InfoRow
-                icon={Calendar}
+                icon={CalendarCheck}
+                tone="indigo"
                 label={t("orderDetail.deliveryDialog.scheduleLabel")}
                 value={formatDateTime(order.deliveryScheduledAt)}
               />
             )}
             {order.deliveryNotes && (
               <InfoRow
-                icon={MessageSquare}
+                icon={StickyNote}
+                tone="slate"
                 label={t("orderDetail.deliveryDialog.notesLabel")}
                 value={
                   <span className="text-muted-foreground">
@@ -971,124 +1398,26 @@ export function OrderDetailPage() {
         </Card>
       </div>
 
-      {/* ── Actions ── */}
-      {(canEditOrder ||
-        canCancelOrder ||
-        canAssignPickup ||
-        canAssignDelivery ||
-        canConfirmCustomerDropOff ||
-        canConfirmCustomerCollect ||
-        canChangePickupMode ||
-        canChangeDeliveryMode ||
-        (canManageOrderFlow && selectedReady.length > 0) ||
-        (showCloseOrder &&
-          order.status === "out_for_delivery" &&
-          !hasPending)) && (
-        <div className="flex flex-wrap gap-2">
-          {canEditOrder && (
-            <Button variant="outline" onClick={() => setAdminEditOpen(true)}>
-              <Pencil size={16} />
-              {t("orderDetail.correction.editOrder")}
-            </Button>
-          )}
-          {canCancelOrder && (
-            <Button
-              variant="outline"
-              className="text-destructive hover:bg-destructive/10"
-              onClick={() => {
-                setCancelReason("");
-                setCancelOpen(true);
-              }}
-            >
-              <Ban size={16} />
-              {t("orderDetail.cancel.button")}
-            </Button>
-          )}
-          {canEditOrder &&
-          formData?.services?.length &&
-          !canConfirmCustomerDropOff ? (
-            <Button variant="outline" onClick={() => setAddItemsOpen(true)}>
-              <Plus size={16} />
-              {t("orderDetail.addItems.button")}
-            </Button>
-          ) : null}
-          {canConfirmCustomerDropOff && formData?.services?.length ? (
-            <Button
-              variant="outline"
-              onClick={() => setCustomerDropOffOpen(true)}
-            >
+      {showDropOff ? (
+        <NextTaskBanner
+          icon={Package}
+          title={t("orderDetail.task.dropoffTitle")}
+          hint={t("orderDetail.task.dropoffHint")}
+          action={
+            <Button onClick={() => setCustomerDropOffOpen(true)}>
               <Package size={16} />
               {t("orderDetail.actions.customerDropoff")}
             </Button>
-          ) : null}
-          {canAssignOnSiteWasher && (
-            <Button variant="outline" onClick={openOnSiteWasherDialog}>
-              <UserPlus size={16} />
-              {order.onSiteWasher
-                ? t("orderDetail.actions.changeOnSiteWasher")
-                : t("orderDetail.actions.assignOnSiteWasher")}
-            </Button>
-          )}
-          {canAssignPickup && (
-            <Button variant="outline" onClick={openPickupDialog}>
-              <Package size={16} />
-              {order.driver
-                ? t("orderDetail.actions.changePickupDriver")
-                : t("orderDetail.actions.assignPickupDriver")}
-            </Button>
-          )}
-          {canChangePickupMode && (
+          }
+        />
+      ) : canConfirmCustomerCollect ? (
+        <NextTaskBanner
+          icon={CheckCircle2}
+          title={t("orderDetail.task.collectTitle")}
+          hint={t("orderDetail.task.collectHint")}
+          action={
             <Button
-              variant="outline"
-              disabled={updateLogisticsMode.isPending}
-              onClick={() =>
-                setLogisticsConfirm({
-                  kind: "pickupMode",
-                  next:
-                    (order.pickupMode ?? "driver") === "driver"
-                      ? "customer"
-                      : "driver",
-                })
-              }
-            >
-              <User size={16} />
-              {(order.pickupMode ?? "driver") === "driver"
-                ? t("orderDetail.actions.switchToCustomerPickup")
-                : t("orderDetail.actions.switchToDriverPickup")}
-            </Button>
-          )}
-          {canAssignDelivery && (
-            <Button variant="outline" onClick={openDeliveryDialog}>
-              <Truck size={16} />
-              {order.deliveryDriver
-                ? t("orderDetail.actions.changeDeliveryDriver")
-                : t("orderDetail.actions.assignDeliveryDriver")}
-            </Button>
-          )}
-          {canChangeDeliveryMode && (
-            <Button
-              variant="outline"
-              disabled={updateLogisticsMode.isPending}
-              onClick={() =>
-                setLogisticsConfirm({
-                  kind: "deliveryMode",
-                  next:
-                    (order.deliveryMode ?? "driver") === "driver"
-                      ? "customer"
-                      : "driver",
-                })
-              }
-            >
-              <User size={16} />
-              {(order.deliveryMode ?? "driver") === "driver"
-                ? t("orderDetail.actions.switchToCustomerDelivery")
-                : t("orderDetail.actions.switchToDriverDelivery")}
-            </Button>
-          )}
-          {canConfirmCustomerCollect && (
-            <Button
-              variant="outline"
-              onClick={() => setLogisticsConfirm({ kind: "customerCollect" })}
+              onClick={() => setCollectConfirmOpen(true)}
               disabled={confirmCustomerCollect.isPending}
             >
               <CheckCircle2 size={16} />
@@ -1096,40 +1425,60 @@ export function OrderDetailPage() {
                 ? t("orderDetail.actions.customerCollecting")
                 : t("orderDetail.actions.customerCollect")}
             </Button>
-          )}
-          {canManageOrderFlow &&
-            selectedReady.length > 0 &&
-            selectedReady.length < order.items.length && (
-              <Button variant="outline" onClick={() => setSplitOpen(true)}>
-                <Split size={16} />
-                {t("orderDetail.actions.split", {
-                  count: selectedReady.length,
-                })}
-              </Button>
-            )}
-          {showCloseOrder &&
-            order.status === "out_for_delivery" &&
-            !hasPending && (
-              <Button onClick={() => setPaymentOpen(true)}>
-                <CreditCard size={16} />
-                {t("orderDetail.actions.closeOrder")}
-              </Button>
-            )}
-        </div>
-      )}
+          }
+        />
+      ) : actions.closeOrder ? (
+        <NextTaskBanner
+          icon={CreditCard}
+          title={t("orderDetail.task.closeTitle")}
+          hint={t("orderDetail.task.closeHint")}
+          action={
+            <Button onClick={() => setPaymentOpen(true)}>
+              <CreditCard size={16} />
+              {t("orderDetail.actions.closeOrder")}
+            </Button>
+          }
+        />
+      ) : null}
 
       {/* ── Items ── */}
-      <Card className="overflow-hidden">
-        <CardHeader className="border-b pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
+      <Card id="order-items" className="scroll-mt-20 overflow-hidden">
+        <CardHeader className="flex-row items-center justify-between space-y-0">
+          <CardTitle className="flex min-w-0 items-center gap-2 text-base">
             <Package className="size-4 text-primary" />
             {t("orderDetail.sections.items")}
             <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
               {order.items.length}
             </span>
           </CardTitle>
+          {showSplit || showAddItems ? (
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+              {showSplit ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSplitOpen(true)}
+                >
+                  <Split size={16} />
+                  {t("orderDetail.actions.split", {
+                    count: selectedReady.length,
+                  })}
+                </Button>
+              ) : null}
+              {showAddItems ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAddItemsOpen(true)}
+                >
+                  <Plus size={16} />
+                  {t("orderDetail.addItems.button")}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
         </CardHeader>
-        <CardContent className="p-0">
+        <CardContent className="relative p-0">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -1139,50 +1488,79 @@ export function OrderDetailPage() {
                     <TableHead className="w-10" />
                   )}
                   <TableHead className="font-medium">
-                    {t("common.fields.id")}
+                    <TableHeadLabel icon={Hash}>
+                      {t("common.fields.id")}
+                    </TableHeadLabel>
                   </TableHead>
                   <TableHead className="font-medium">
-                    {t("common.fields.service")}
+                    <TableHeadLabel icon={Layers}>
+                      {t("common.fields.service")}
+                    </TableHeadLabel>
                   </TableHead>
                   <TableHead className="font-medium">
-                    {t("createOrder.fields.measure")}
+                    <TableHeadLabel icon={Ruler}>
+                      {t("createOrder.fields.measure")}
+                    </TableHeadLabel>
                   </TableHead>
                   <TableHead className="font-medium">
-                    {t("orderDetail.fields.unitPrice")}
+                    <TableHeadLabel icon={Tag}>
+                      {t("orderDetail.fields.unitPrice")}
+                    </TableHeadLabel>
                   </TableHead>
                   <TableHead className="text-right font-medium">
-                    {t("orderDetail.fields.lineTotal")}
+                    <TableHeadLabel icon={Coins} align="end">
+                      {t("orderDetail.fields.lineTotal")}
+                    </TableHeadLabel>
                   </TableHead>
                   <TableHead className="font-medium">
-                    {t("common.fields.status")}
+                    <TableHeadLabel icon={CircleDot}>
+                      {t("common.fields.status")}
+                    </TableHeadLabel>
                   </TableHead>
-                  <TableHead className="font-medium">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Droplets className="size-3.5 text-muted-foreground" />
+                  <TableHead className="min-w-48 font-medium">
+                    <TableHeadLabel icon={Droplets}>
                       {t("orderDetail.fields.washers")}
-                    </span>
+                    </TableHeadLabel>
                   </TableHead>
-                  <TableHead className="font-medium">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Package className="size-3.5 text-muted-foreground" />
+                  <TableHead className="min-w-48 font-medium">
+                    <TableHeadLabel icon={Package}>
                       {t("orderDetail.fields.packagers")}
-                    </span>
+                    </TableHeadLabel>
                   </TableHead>
-                  <TableHead className="font-medium">
-                    {t("orderDetail.fields.rack")}
+                  <TableHead className="min-w-56 font-medium">
+                    <TableHeadLabel icon={MapPin}>
+                      {t("orderDetail.fields.physicalLocations")}
+                    </TableHeadLabel>
                   </TableHead>
-                  <TableHead className="font-medium">
-                    {t("orderDetail.fields.evidence")}
+                  <TableHead className="min-w-48 font-medium">
+                    <TableHeadLabel icon={Camera}>
+                      {t("orderDetail.fields.evidence")}
+                    </TableHeadLabel>
                   </TableHead>
                   {canEditOrder && (
                     <TableHead className="w-12 font-medium">
-                      {t("common.fields.actions")}
+                      <TableHeadLabel icon={Wrench}>
+                        {t("common.fields.actions")}
+                      </TableHeadLabel>
                     </TableHead>
                   )}
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {order.items.map((item, index) => {
+                {order.items.length === 0 ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell
+                      colSpan={
+                        11 +
+                        (order.status !== "completed" ? 1 : 0) +
+                        (canEditOrder ? 1 : 0)
+                      }
+                      className="h-28 p-0"
+                      aria-hidden
+                    />
+                  </TableRow>
+                ) : (
+                order.items.map((item, index) => {
                   const service = item.service
                     ? {
                         pricePerUnit: item.service.pricePerUnit ?? "0",
@@ -1228,18 +1606,20 @@ export function OrderDetailPage() {
                           )}
                         </TableCell>
                       )}
-                      <TableCell className="font-mono font-semibold text-primary">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                      <TableCell className="whitespace-nowrap font-mono font-semibold text-primary">
+                        <div className="flex flex-nowrap items-center gap-1.5">
                           {isAdmin ? (
                             <Link
                               to={`/orders/${order.id}/items/${item.id}`}
-                              className="hover:underline"
+                              className="whitespace-nowrap hover:underline"
                               title={t("itemDetail.openHint")}
                             >
-                              {item.shortId}
+                              {formatShortId(item.shortId)}
                             </Link>
                           ) : (
-                            item.shortId
+                            <span className="whitespace-nowrap">
+                              {formatShortId(item.shortId)}
+                            </span>
                           )}
                           {item.isRewash && <RewashBadge itemStatus={item.itemStatus} />}
                         </div>
@@ -1292,29 +1672,14 @@ export function OrderDetailPage() {
                           labels={orderStatus}
                         />
                       </TableCell>
-                      <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                      <TableCell className="min-w-48 text-sm text-muted-foreground">
                         <div className="flex items-center gap-1.5">
-                          <span>
-                            {item.washers?.length
-                              ? item.washers
-                                  .filter((w) => w.approved !== false)
-                                  .map((w) => {
-                                    const pct = Math.round(Number(w.share) * 100);
-                                    const pctLabel = Number.isFinite(pct)
-                                      ? ` ${pct}%`
-                                      : "";
-                                    const name = w.isLead
-                                      ? `${w.worker?.fullName ?? ""} (${t("tasks.washers.lead")})`
-                                      : (w.worker?.fullName ?? "");
-                                    return name ? `${name}${pctLabel}` : "";
-                                  })
-                                  .filter(Boolean)
-                                  .join(", ") ||
-                                (item.worker?.fullName ?? "—")
-                              : (item.worker?.fullName ?? "—")}
-                          </span>
+                          <TeamShareList
+                            members={item.washers}
+                            fallbackName={item.worker?.fullName}
+                          />
                           {item.washers?.some((w) => w.approved === false) && (
-                            <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
+                            <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
                               {
                                 item.washers.filter((w) => w.approved === false)
                                   .length
@@ -1335,31 +1700,16 @@ export function OrderDetailPage() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                      <TableCell className="min-w-48 text-sm text-muted-foreground">
                         <div className="flex items-center gap-1.5">
-                          <span>
-                            {item.packagers?.length
-                              ? item.packagers
-                                  .filter((p) => p.approved !== false)
-                                  .map((p) => {
-                                    const pct = Math.round(Number(p.share) * 100);
-                                    const pctLabel = Number.isFinite(pct)
-                                      ? ` ${pct}%`
-                                      : "";
-                                    const name = p.isLead
-                                      ? `${p.worker?.fullName ?? ""} (${t("tasks.washers.lead")})`
-                                      : (p.worker?.fullName ?? "");
-                                    return name ? `${name}${pctLabel}` : "";
-                                  })
-                                  .filter(Boolean)
-                                  .join(", ") ||
-                                (item.packager?.fullName ?? "—")
-                              : (item.packager?.fullName ?? "—")}
-                          </span>
+                          <TeamShareList
+                            members={item.packagers}
+                            fallbackName={item.packager?.fullName}
+                          />
                           {item.packagers?.some(
                             (p) => p.approved === false,
                           ) && (
-                            <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
+                            <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
                               {
                                 item.packagers.filter(
                                   (p) => p.approved === false,
@@ -1381,34 +1731,66 @@ export function OrderDetailPage() {
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {item.rackNumber ?? "—"}
+                      <TableCell className="min-w-56 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <ItemPhysicalLocationList
+                            item={{
+                              rackNumber: item.rackNumber,
+                              dryingLocation: item.dryingLocation,
+                              intakeLocation: order.intakeLocation,
+                            }}
+                            itemStatus={item.itemStatus}
+                            compact
+                            className="whitespace-nowrap"
+                          />
+                          {canEditOrder &&
+                          isFieldVisible(
+                            COMPANY_FIELDS.PACKAGING_RACK,
+                            fieldRules,
+                          ) ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="size-6 shrink-0"
+                              onClick={() => setEditingRack(item)}
+                              aria-label={t("orderDetail.correction.editRack")}
+                            >
+                              <Pencil className="size-3.5" />
+                            </Button>
+                          ) : null}
+                        </div>
                       </TableCell>
-                      <TableCell>
-                        {(item.defectPhotos?.length ?? 0) > 0 ||
-                        item.defectNote ? (
-                          <button
-                            type="button"
-                            onClick={() => setEvidenceView(item)}
-                            className="inline-flex max-w-[180px] items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-300 dark:hover:bg-amber-950/50"
-                            title={
-                              item.defectNote ??
-                              t("orderDetail.fields.evidenceView")
-                            }
-                          >
-                            <TriangleAlert className="size-3.5 shrink-0" />
-                            <span className="truncate">
-                              {item.defectNote ||
-                                (item.defectPhotos?.length
-                                  ? t("orderDetail.fields.evidencePhotos", {
-                                      count: item.defectPhotos.length,
-                                    })
-                                  : t("orderDetail.fields.evidenceView"))}
-                            </span>
-                          </button>
-                        ) : (
-                          <span className="text-muted-foreground/50">—</span>
-                        )}
+                      <TableCell className="min-w-48">
+                        <div className="flex items-center gap-1">
+                          {(item.defectPhotos?.length ?? 0) > 0 ||
+                          item.defectNote ? (
+                            <DefectView
+                              variant="cell"
+                              photos={item.defectPhotos}
+                              note={item.defectNote}
+                            />
+                          ) : (
+                            <span className="text-muted-foreground/50">—</span>
+                          )}
+                          {canEditOrder ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="size-7 shrink-0"
+                              onClick={() => setEditingDefect(item)}
+                              aria-label={
+                                item.defectNote ||
+                                (item.defectPhotos?.length ?? 0) > 0
+                                  ? t("orderDetail.correction.editDefect")
+                                  : t("orderDetail.correction.addDefect")
+                              }
+                            >
+                              <Pencil className="size-3.5" />
+                            </Button>
+                          ) : null}
+                        </div>
                       </TableCell>
                       {canEditOrder && (
                         <TableCell>
@@ -1456,10 +1838,22 @@ export function OrderDetailPage() {
                       )}
                     </TableRow>
                   );
-                })}
+                })
+                )}
               </TableBody>
             </Table>
           </div>
+          {order.items.length === 0 ? (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] flex h-28 flex-col items-center justify-center gap-2">
+              <Package
+                className="size-5 text-muted-foreground/50"
+                aria-hidden
+              />
+              <p className="text-sm font-medium text-muted-foreground">
+                {t("orderDetail.emptyItems")}
+              </p>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -1483,19 +1877,22 @@ export function OrderDetailPage() {
         onRefundPayment={
           showConfirmHandover ? setRefundingPayment : undefined
         }
+        onEditDiscount={
+          canEditOrder ? () => setAdminEditSection("discount") : undefined
+        }
       />
 
       {/* ── Activity log (faqat admin) ── */}
       {isAdmin && (
         <Card>
-          <CardHeader className="pb-3">
+          <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <History className="size-4 text-primary" />
               {t("orderDetail.sections.activity")}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <OrderActivityTimeline logs={order.activityLogs} />
+            <OrderActivityTimeline logs={order.activityLogs} initialVisible={16} />
           </CardContent>
         </Card>
       )}
@@ -1512,108 +1909,79 @@ export function OrderDetailPage() {
         submitLabel={t("orderDetail.paymentDialog.submit")}
         loadingLabel={t("orderDetail.paymentDialog.submitting")}
       >
-        <div className="space-y-1.5">
-          <label className="text-sm font-medium">
-            {t("common.fields.paymentMethod")}
-          </label>
-          <TenderLinesInput
-            value={paymentForm.watch("lines") ?? []}
-            onChange={(lines) =>
-              paymentForm.setValue("lines", lines, { shouldValidate: true })
-            }
-            remaining={remaining}
-          />
-        </div>
-        {(() => {
-          const sumLines = (paymentForm.watch("lines") ?? []).reduce(
-            (s, l) => s + (Number(l.amount) || 0),
-            0,
-          );
-          const willWaive = Number(paymentForm.watch("waiveAmount")) || 0;
-          const leftover = Math.max(0, remaining - sumLines);
-          const netDebt = Math.max(0, leftover - willWaive);
-          return (
-            <>
-              <div className="-mt-1 flex items-center justify-between gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() =>
-                    paymentForm.setValue("lines", [], { shouldValidate: true })
-                  }
-                  className="text-primary hover:underline"
-                >
-                  {t("orderDetail.paymentDialog.deferAll")}
-                </button>
-                {netDebt > 0 && (
-                  <span className="text-amber-600">
-                    {t("orderDetail.paymentDialog.willBeDebt", {
-                      amount: formatMoney(netDebt),
-                    })}
-                  </span>
-                )}
-              </div>
-              {leftover > 0 && <WaiverFields maxWaivable={leftover} />}
-              {netDebt > 0 && (
-                <div className="space-y-1">
-                  <label className="text-xs text-muted-foreground">
-                    {t("orderDetail.paymentDialog.dueDateLabel")}
-                  </label>
-                  <input
-                    type="datetime-local"
-                    value={paymentForm.watch("debtDueAt") ?? ""}
-                    onChange={(e) =>
-                      paymentForm.setValue("debtDueAt", e.target.value)
-                    }
-                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  />
-                </div>
-              )}
-            </>
-          );
-        })()}
+        <PaymentCollectFields
+          remaining={remaining}
+          alreadyWaivedAmount={Number(order.waivedAmount ?? 0)}
+          sessionKey={paymentOpen}
+          disabled={completePayment.isPending}
+        />
       </FormDialog>
 
       <Dialog open={pickupOpen} onOpenChange={setPickupOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              {order.driver
-                ? t("orderDetail.pickupDialog.changeTitle")
-                : t("orderDetail.pickupDialog.title")}
-            </DialogTitle>
+            <DialogTitle>{t("orderDetail.fields.pickupMode")}</DialogTitle>
             <DialogDescription>
-              {t("orderDetail.pickupDialog.description")}
+              {t("orderDetail.pickupDialog.editDescription")}
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="pickupDriver">
-              {t("orderDetail.pickupDialog.driverLabel")}
+            <label className="text-sm font-medium" htmlFor="pickupMode">
+              {t("createOrder.fields.pickupMode")}
             </label>
             <select
-              id="pickupDriver"
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              value={pickupDriverId}
-              onChange={(e) => setPickupDriverId(e.target.value)}
+              id="pickupMode"
+              className={FIELD_SELECT_CLASS}
+              value={pickupModeDraft}
+              onChange={(e) =>
+                setPickupModeDraft(e.target.value as "driver" | "customer")
+              }
             >
-              <option value="">{t("createOrder.fields.driverPool")}</option>
-              {driverOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
+              <option value="driver">
+                {t("createOrder.logisticsMode.driver")}
+              </option>
+              <option value="customer">
+                {t("createOrder.logisticsMode.customerPickup")}
+              </option>
             </select>
+            {pickupModeDraft === "driver" ? (
+              <>
+                <label className="text-sm font-medium" htmlFor="pickupDriver">
+                  {t("orderDetail.pickupDialog.driverLabel")}
+                </label>
+                <select
+                  id="pickupDriver"
+                  className={FIELD_SELECT_CLASS}
+                  value={pickupDriverId}
+                  onChange={(e) => setPickupDriverId(e.target.value)}
+                >
+                  <option value="">{t("createOrder.fields.driverPool")}</option>
+                  {driverOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {t("createOrder.fields.customerPickupHint")}
+              </p>
+            )}
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPickupOpen(false)}>
               {t("common.actions.cancel")}
             </Button>
             <Button
-              onClick={() => void handleAssignPickup()}
-              disabled={assignPickupDriver.isPending}
+              onClick={() => void handleSavePickup()}
+              disabled={
+                assignPickupDriver.isPending || updateLogisticsMode.isPending
+              }
             >
-              {assignPickupDriver.isPending
+              {assignPickupDriver.isPending || updateLogisticsMode.isPending
                 ? t("common.actions.saving")
-                : t("orderDetail.pickupDialog.submit")}
+                : t("common.actions.save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1673,64 +2041,106 @@ export function OrderDetailPage() {
       <Dialog open={deliveryOpen} onOpenChange={setDeliveryOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              {order.deliveryDriver
-                ? t("orderDetail.deliveryDialog.changeTitle")
-                : t("orderDetail.deliveryDialog.title")}
-            </DialogTitle>
+            <DialogTitle>{t("orderDetail.fields.deliveryMode")}</DialogTitle>
             <DialogDescription>
-              {t("orderDetail.deliveryDialog.description")}
+              {t("orderDetail.deliveryDialog.editDescription")}
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="deliveryDriver">
-              {t("orderDetail.deliveryDialog.driverLabel")}
+            <label className="text-sm font-medium" htmlFor="deliveryMode">
+              {t("createOrder.fields.deliveryMode")}
             </label>
             <select
-              id="deliveryDriver"
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              value={deliveryDriverId}
-              onChange={(e) => setDeliveryDriverId(e.target.value)}
+              id="deliveryMode"
+              className={FIELD_SELECT_CLASS}
+              value={deliveryModeDraft}
+              onChange={(e) =>
+                setDeliveryModeDraft(e.target.value as "driver" | "customer")
+              }
             >
-              <option value="">{t("common.options.unselected")}</option>
-              {driverOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
+              <option value="driver">
+                {t("createOrder.logisticsMode.driver")}
+              </option>
+              <option value="customer">
+                {t("createOrder.logisticsMode.customerDelivery")}
+              </option>
             </select>
-            <label className="text-sm font-medium" htmlFor="deliverySchedule">
-              {t("orderDetail.deliveryDialog.scheduleLabel")}
-            </label>
-            <input
-              id="deliverySchedule"
-              type="datetime-local"
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              value={deliveryScheduledAt}
-              onChange={(e) => setDeliveryScheduledAt(e.target.value)}
-            />
-            <label className="text-sm font-medium" htmlFor="deliveryNotes">
-              {t("orderDetail.deliveryDialog.notesLabel")}
-            </label>
-            <Textarea
-              id="deliveryNotes"
-              rows={3}
-              placeholder={t("tasks.operator.deliveryNotes")}
-              value={deliveryNotes}
-              onChange={(e) => setDeliveryNotes(e.target.value)}
-            />
+            {deliveryModeDraft === "driver" ? (
+              <>
+                {canAssignDelivery ||
+                (actions.allPackaged && canChangeDeliveryMode) ? (
+                  <>
+                    <label
+                      className="text-sm font-medium"
+                      htmlFor="deliveryDriver"
+                    >
+                      {t("orderDetail.deliveryDialog.driverLabel")}
+                    </label>
+                    <select
+                      id="deliveryDriver"
+                      className={FIELD_SELECT_CLASS}
+                      value={deliveryDriverId}
+                      onChange={(e) => setDeliveryDriverId(e.target.value)}
+                    >
+                      <option value="">{t("common.options.unselected")}</option>
+                      {driverOptions.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <label
+                      className="text-sm font-medium"
+                      htmlFor="deliverySchedule"
+                    >
+                      {t("orderDetail.deliveryDialog.scheduleLabel")}
+                    </label>
+                    <input
+                      id="deliverySchedule"
+                      type="datetime-local"
+                      className={FIELD_SELECT_CLASS}
+                      value={deliveryScheduledAt}
+                      onChange={(e) => setDeliveryScheduledAt(e.target.value)}
+                    />
+                    <label
+                      className="text-sm font-medium"
+                      htmlFor="deliveryNotes"
+                    >
+                      {t("orderDetail.deliveryDialog.notesLabel")}
+                    </label>
+                    <Textarea
+                      id="deliveryNotes"
+                      rows={3}
+                      placeholder={t("tasks.operator.deliveryNotes")}
+                      value={deliveryNotes}
+                      onChange={(e) => setDeliveryNotes(e.target.value)}
+                    />
+                  </>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {t("orderDetail.deliveryDialog.driverLaterHint")}
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {t("createOrder.fields.customerDeliveryHint")}
+              </p>
+            )}
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeliveryOpen(false)}>
               {t("common.actions.cancel")}
             </Button>
             <Button
-              onClick={() => void handleAssignDelivery()}
-              disabled={assignDeliveryDriver.isPending}
+              onClick={() => void handleSaveDelivery()}
+              disabled={
+                assignDeliveryDriver.isPending || updateLogisticsMode.isPending
+              }
             >
-              {assignDeliveryDriver.isPending
+              {assignDeliveryDriver.isPending || updateLogisticsMode.isPending
                 ? t("common.actions.saving")
-                : t("orderDetail.deliveryDialog.submit")}
+                : t("common.actions.save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1770,6 +2180,28 @@ export function OrderDetailPage() {
         />
       )}
 
+      {editingDefect && id && (
+        <OrderItemDefectDialog
+          orderId={id}
+          item={editingDefect}
+          open={Boolean(editingDefect)}
+          onOpenChange={(open) => {
+            if (!open) setEditingDefect(null);
+          }}
+        />
+      )}
+
+      {editingRack && id && (
+        <OrderItemRackDialog
+          orderId={id}
+          item={editingRack}
+          open={Boolean(editingRack)}
+          onOpenChange={(open) => {
+            if (!open) setEditingRack(null);
+          }}
+        />
+      )}
+
       {deletingItem && (
         <ConfirmDialog
           open={Boolean(deletingItem)}
@@ -1793,56 +2225,17 @@ export function OrderDetailPage() {
       )}
 
       <ConfirmDialog
-        open={Boolean(logisticsConfirm)}
-        onOpenChange={(open) => {
-          if (!open) setLogisticsConfirm(null);
-        }}
-        title={
-          logisticsConfirm?.kind === "customerCollect"
-            ? t("orderDetail.confirm.customerCollectTitle")
-            : logisticsConfirm?.kind === "pickupMode"
-              ? logisticsConfirm.next === "customer"
-                ? t("orderDetail.confirm.customerPickupTitle")
-                : t("orderDetail.confirm.driverPickupTitle")
-              : logisticsConfirm?.next === "customer"
-                ? t("orderDetail.confirm.customerDeliveryTitle")
-                : t("orderDetail.confirm.driverDeliveryTitle")
-        }
-        description={
-          logisticsConfirm?.kind === "customerCollect"
-            ? t("orderDetail.confirm.customerCollectDesc")
-            : logisticsConfirm?.kind === "pickupMode"
-              ? logisticsConfirm.next === "customer"
-                ? t("orderDetail.confirm.customerPickupDesc")
-                : t("orderDetail.confirm.driverPickupDesc")
-              : logisticsConfirm?.next === "customer"
-                ? t("orderDetail.confirm.customerDeliveryDesc")
-                : t("orderDetail.confirm.driverDeliveryDesc")
-        }
+        open={collectConfirmOpen}
+        onOpenChange={setCollectConfirmOpen}
+        title={t("orderDetail.confirm.customerCollectTitle")}
+        description={t("orderDetail.confirm.customerCollectDesc")}
         confirmLabel={t("common.actions.confirm")}
         confirmVariant="default"
-        isLoading={
-          updateLogisticsMode.isPending || confirmCustomerCollect.isPending
-        }
+        isLoading={confirmCustomerCollect.isPending}
         onConfirm={() => {
-          if (!logisticsConfirm) return;
-          if (logisticsConfirm.kind === "customerCollect") {
-            confirmCustomerCollect.mutate(undefined, {
-              onSuccess: () => setLogisticsConfirm(null),
-            });
-            return;
-          }
-          if (logisticsConfirm.kind === "pickupMode") {
-            updateLogisticsMode.mutate(
-              { pickupMode: logisticsConfirm.next },
-              { onSuccess: () => setLogisticsConfirm(null) },
-            );
-            return;
-          }
-          updateLogisticsMode.mutate(
-            { deliveryMode: logisticsConfirm.next },
-            { onSuccess: () => setLogisticsConfirm(null) },
-          );
+          confirmCustomerCollect.mutate(undefined, {
+            onSuccess: () => setCollectConfirmOpen(false),
+          });
         }}
       />
 
@@ -1873,12 +2266,14 @@ export function OrderDetailPage() {
         />
       )}
 
-      {canEditOrder && formData?.services && (
+      {canEditOrder && (
         <OrderAdminEditDialog
           order={order}
-          services={formData.services}
-          open={adminEditOpen}
-          onOpenChange={setAdminEditOpen}
+          services={formData?.services ?? []}
+          section={adminEditSection}
+          onOpenChange={(open) => {
+            if (!open) setAdminEditSection(null);
+          }}
         />
       )}
 
@@ -2022,46 +2417,47 @@ export function OrderDetailPage() {
         payment={refundingPayment}
       />
 
-      {/* ── Nuqson (dalil) — rasm + izoh ── */}
-      <Dialog
-        open={!!evidenceView}
-        onOpenChange={(o) => {
-          if (!o) setEvidenceView(null);
-        }}
-      >
-        <DialogContent>
+      {/* Sexdagi joyni o'zgartirish — buyumlar boshqa joyga ko'chganda */}
+      <Dialog open={locationOpen} onOpenChange={setLocationOpen}>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <TriangleAlert className="size-4 text-amber-600" />
-              {t("orderDetail.evidenceDialog.title")}
-            </DialogTitle>
+            <DialogTitle>{t("orderDetail.intakeLocation.title")}</DialogTitle>
             <DialogDescription>
-              {evidenceView?.shortId}
-              {evidenceView?.service?.name
-                ? ` · ${evidenceView.service.name}`
-                : ""}
+              {t("orderDetail.intakeLocation.description")}
             </DialogDescription>
           </DialogHeader>
-          <DialogBody className="space-y-3">
-            {(evidenceView?.defectPhotos?.length ?? 0) === 0 && (
-              <p className="rounded-lg border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
-                {t("orderDetail.evidenceDialog.noPhoto")}
-              </p>
-            )}
-            <DefectView
-              photos={evidenceView?.defectPhotos}
-              note={evidenceView?.defectNote}
-              variant="inline"
+          <DialogBody>
+            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+              {t("tasks.intake.locationLabel")}
+            </label>
+            <Input
+              value={locationDraft}
+              onChange={(e) => setLocationDraft(e.target.value)}
+              placeholder={t("tasks.intake.locationPlaceholder")}
+              maxLength={50}
             />
-            {!evidenceView?.defectNote && (
-              <p className="text-sm text-muted-foreground">
-                {t("orderDetail.evidenceDialog.noNote")}
-              </p>
-            )}
           </DialogBody>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEvidenceView(null)}>
-              {t("common.actions.close")}
+            <Button variant="outline" onClick={() => setLocationOpen(false)}>
+              {t("common.actions.cancel")}
+            </Button>
+            <Button
+              disabled={
+                updateIntakeLocation.isPending ||
+                (isFieldRequired(COMPANY_FIELDS.INTAKE_LOCATION, fieldRules) &&
+                  !locationDraft.trim())
+              }
+              onClick={async () => {
+                await updateIntakeLocation.mutateAsync({
+                  orderId: order.id,
+                  intakeLocation: locationDraft,
+                });
+                setLocationOpen(false);
+              }}
+            >
+              {updateIntakeLocation.isPending
+                ? t("common.actions.saving")
+                : t("common.actions.save")}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -1,0 +1,570 @@
+import { useRouter } from "expo-router";
+import {
+  Archive,
+  Banknote,
+  CheckCircle2,
+  Calendar,
+  ClipboardList,
+  Navigation,
+  Package,
+  Truck,
+  Undo2,
+  Zap,
+} from "lucide-react-native";
+import { useEffect, useState } from "react";
+import { View } from "react-native";
+import type { DriverTask } from "@/modules/orders";
+import type { DriverTaskItem } from "@/modules/orders";
+import { resolveOrderHighlightTone } from "@/modules/orders/utils/order-highlight";
+import {
+  useClaimPickup,
+  useCompleteDelivery,
+  useCompletePickup,
+  useConfirmEnRoute,
+  useRecordPickupItems,
+  useReleaseClaim,
+  useSetPickupItemEvidence,
+  useStartDelivery,
+  useUndoEnRoute,
+} from "@/modules/orders";
+import { useFormatDate, useTranslation } from "~/i18n";
+import { formatMoney } from "~/lib/format";
+import { formatShortId } from "~/lib/short-id";
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmSheet,
+  Divider,
+  ImagePickerField,
+  ListRow,
+  Sheet,
+  StatRow,
+  StatPanel,
+  Text,
+  TextField,
+} from "~/components/ui";
+import { PaymentSheet } from "~/features/payments/PaymentSheet";
+import { CustomerLocationBlock } from "./CustomerLocationBlock";
+import { CustomerLocationSheet } from "./CustomerLocationSheet";
+import {
+  TaskCardOrderRef,
+  TaskCardPhoneRow,
+  DriverAssignmentHint,
+} from "./TaskCardMeta";
+import { OrderHighlightStrip } from "~/features/orders/OrderHighlightStrip";
+import { DriverAdvanceSheet } from "./DriverAdvanceSheet";
+import { DriverReturnSheet } from "./DriverReturnSheet";
+import { PickupLinesSheet } from "./PickupLinesSheet";
+import { useThemeColors } from "~/theme/ThemeProvider";
+
+type Phase = "pickup" | "delivery";
+
+/**
+ * Haydovchi vazifasi. Pastki: yordamchi (ikonka+matn) + bitta asosiy CTA.
+ * Kartani bosish — buyurtmani ochadi (alohida «ko'rish» tugmasi yo'q).
+ */
+export function DriverTaskCard({
+  task,
+  phase,
+  stage,
+}: {
+  task: DriverTask;
+  phase: Phase;
+  stage: string;
+}) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const colors = useThemeColors();
+  const { formatDateTime } = useFormatDate();
+
+  const [confirm, setConfirm] = useState<
+    | null
+    | "claim"
+    | "enRoute"
+    | "startDelivery"
+    | "completePickup"
+    | "releaseClaim"
+    | "undoEnRoute"
+  >(null);
+  const [pickupOpen, setPickupOpen] = useState(false);
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [advanceOpen, setAdvanceOpen] = useState(false);
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [locationOpen, setLocationOpen] = useState(false);
+  const [defectItem, setDefectItem] = useState<DriverTaskItem | null>(null);
+
+  const claim = useClaimPickup();
+  const releaseClaim = useReleaseClaim();
+  const enRoute = useConfirmEnRoute();
+  const undoEnRoute = useUndoEnRoute();
+  const recordItems = useRecordPickupItems();
+  const completePickup = useCompletePickup();
+  const startDelivery = useStartDelivery();
+  const completeDelivery = useCompleteDelivery();
+
+  const advanceWindow =
+    phase === "pickup" &&
+    task.isAssignedToMe &&
+    (task.items?.length ?? 0) > 0 &&
+    (task.status === "in_transit" || task.status === "queued");
+  const canCollectAdvance = advanceWindow && !task.hasAdvance;
+  const canEditAdvance = advanceWindow && Boolean(task.pendingAdvance);
+  const hasItems = (task.itemCount ?? 0) > 0;
+  const customer = task.customer;
+  // Manzil faqat mijozga borish/olib kelish yoki yetkazish paytida.
+  const canUpdateLocation =
+    Boolean(customer?.id) &&
+    ((phase === "pickup" &&
+      (stage === "pool" || stage === "assigned" || stage === "en_route")) ||
+      (phase === "delivery" && (stage === "assigned" || stage === "en_route")));
+  const canReleaseClaim =
+    phase === "pickup" && stage === "assigned" && task.isAssignedToMe;
+  const canUndoEnRoute =
+    phase === "pickup" &&
+    stage === "en_route" &&
+    task.isAssignedToMe &&
+    !hasItems;
+
+  const total = Number(task.totalAmount ?? 0);
+  const paid = Number(task.paidAmount ?? 0);
+  const waived = Number(task.waivedAmount ?? 0);
+  const due = Math.max(0, total - paid - waived);
+  const scheduledAt =
+    phase === "pickup" ? task.pickupScheduledAt : task.deliveryScheduledAt;
+
+  const primary =
+    phase === "pickup" && stage === "pool" ? (
+      <Button
+        label={t("tasks.actions.claim")}
+        fullWidth
+        size="lg"
+        haptic="medium"
+        onPress={() => setConfirm("claim")}
+      />
+    ) : phase === "pickup" && stage === "assigned" ? (
+      <Button
+        label={t("tasks.actions.markEnRoutePickup")}
+        icon={Navigation}
+        fullWidth
+        size="lg"
+        haptic="medium"
+        onPress={() => setConfirm("enRoute")}
+      />
+    ) : phase === "pickup" && stage === "en_route" ? (
+      hasItems ? (
+        <Button
+          label={t("tasks.actions.completePickup")}
+          icon={CheckCircle2}
+          fullWidth
+          size="lg"
+          haptic="success"
+          onPress={() => setConfirm("completePickup")}
+        />
+      ) : (
+        <Button
+          label={t("tasks.actions.savePickupItems")}
+          icon={ClipboardList}
+          fullWidth
+          size="lg"
+          onPress={() => setPickupOpen(true)}
+        />
+      )
+    ) : phase === "delivery" && stage === "assigned" ? (
+      <Button
+        label={t("tasks.actions.markEnRouteDelivery")}
+        icon={Truck}
+        fullWidth
+        size="lg"
+        haptic="medium"
+        onPress={() => setConfirm("startDelivery")}
+      />
+    ) : phase === "delivery" && stage === "en_route" ? (
+      <Button
+        label={
+          due > 0
+            ? t("tasks.actions.completeDeliveryWithPayment")
+            : t("tasks.actions.completeDelivery")
+        }
+        icon={CheckCircle2}
+        fullWidth
+        size="lg"
+        haptic="success"
+        onPress={() => setPaymentOpen(true)}
+      />
+    ) : null;
+
+  const hasSecondary =
+    canReleaseClaim ||
+    canUndoEnRoute ||
+    (phase === "pickup" && stage === "en_route" && hasItems) ||
+    canCollectAdvance ||
+    canEditAdvance ||
+    (phase === "delivery" && stage === "en_route");
+
+  const cardTone = resolveOrderHighlightTone({
+    priority: task.priority,
+    status: task.status,
+  });
+
+  return (
+    <>
+      <Card
+        tone={cardTone}
+        onPress={() => router.push(`/orders/${task.id}`)}
+        contentClassName="gap-0 p-0"
+      >
+        <View className="gap-3 p-4">
+          <OrderHighlightStrip
+            priority={task.priority}
+            status={task.status}
+            className="mb-0"
+          />
+          <View className="flex-row items-start gap-3">
+            <View className="flex-1 gap-1">
+              <View className="flex-row items-center gap-2">
+                <Badge
+                  label={
+                    phase === "pickup"
+                      ? t("tasks.driver.pickupSection")
+                      : t("tasks.driver.deliverySection")
+                  }
+                  tone={phase === "pickup" ? "info" : "primary"}
+                />
+                {task.priority === "express" && cardTone !== "destructive" ? (
+                  <Zap size={14} color={colors.warning} />
+                ) : null}
+              </View>
+              <TaskCardOrderRef
+                orderNumber={task.orderNumber}
+                customerName={customer?.fullName ?? "—"}
+              />
+            </View>
+            <View className="items-end gap-1">
+              <Text variant="subheading">{formatMoney(total)}</Text>
+              {due > 0 ? (
+                <Text variant="caption" tone="destructive">
+                  {t("tasks.onSite.amountDue")}: {formatMoney(due)}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+
+          <DriverAssignmentHint task={task} phase={phase} />
+
+          <TaskCardPhoneRow phone={customer?.phoneNumber} />
+
+          <CustomerLocationBlock
+            address={customer?.address}
+            locationLat={customer?.locationLat}
+            locationLng={customer?.locationLng}
+            onEditLocation={
+              canUpdateLocation ? () => setLocationOpen(true) : undefined
+            }
+          />
+
+          <StatPanel className="mt-2">
+            <StatRow
+              icon={Package}
+              iconTone="neutral"
+              label={t("tasks.fields.items")}
+              value={String(task.itemCount ?? 0)}
+            />
+            {scheduledAt ? (
+              <StatRow
+                icon={Calendar}
+                iconTone="green"
+                label={
+                  phase === "pickup"
+                    ? t("tasks.fields.pickupAt")
+                    : t("tasks.fields.deliveryAt")
+                }
+                value={formatDateTime(scheduledAt)}
+              />
+            ) : null}
+            {task.notes ? (
+              <StatRow
+                icon={ClipboardList}
+                iconTone="neutral"
+                label={t("common.fields.notes")}
+                value={task.notes}
+              />
+            ) : null}
+          </StatPanel>
+
+          {phase === "pickup" &&
+          stage !== "pool" &&
+          (task.items?.length ?? 0) > 0 ? (
+            <View className="overflow-hidden rounded-xl border border-border">
+              {(task.items ?? []).map((item, index) => (
+                <View key={item.id}>
+                  {index > 0 ? <Divider /> : null}
+                  <ListRow
+                    title={formatShortId(item.shortId)}
+                    subtitle={item.serviceName ?? undefined}
+                    showChevron={false}
+                    right={
+                      <Button
+                        label={
+                          (item.defectPhotos?.length ?? 0) > 0 ||
+                          item.defectNote
+                            ? t("tasks.driver.defectAttached")
+                            : t("tasks.driver.addDefect")
+                        }
+                        variant={
+                          (item.defectPhotos?.length ?? 0) > 0
+                            ? "secondary"
+                            : "outline"
+                        }
+                        size="sm"
+                        onPress={() => setDefectItem(item)}
+                      />
+                    }
+                  />
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </View>
+
+        {(hasSecondary || primary) && (
+          <View className="gap-3 border-t border-border/70 bg-muted/30 px-4 py-3">
+            {hasSecondary ? (
+              <View className="gap-2">
+                {canReleaseClaim ? (
+                  <Button
+                    label={t("tasks.actions.releaseClaim")}
+                    icon={Undo2}
+                    variant="outline"
+                    fullWidth
+                    onPress={() => setConfirm("releaseClaim")}
+                  />
+                ) : null}
+                {canUndoEnRoute ? (
+                  <Button
+                    label={t("tasks.actions.undoEnRoute")}
+                    icon={Undo2}
+                    variant="outline"
+                    fullWidth
+                    onPress={() => setConfirm("undoEnRoute")}
+                  />
+                ) : null}
+                {phase === "pickup" && stage === "en_route" && hasItems ? (
+                  <Button
+                    label={t("tasks.actions.editPickupItems")}
+                    icon={ClipboardList}
+                    variant="outline"
+                    fullWidth
+                    onPress={() => setPickupOpen(true)}
+                  />
+                ) : null}
+                {canCollectAdvance || canEditAdvance ? (
+                  <Button
+                    label={
+                      canEditAdvance
+                        ? t("tasks.driver.editAdvance")
+                        : t("tasks.driver.collectAdvance")
+                    }
+                    icon={Banknote}
+                    variant="outline"
+                    fullWidth
+                    onPress={() => setAdvanceOpen(true)}
+                  />
+                ) : null}
+                {phase === "delivery" && stage === "en_route" ? (
+                  <Button
+                    label={t("tasks.driver.returnDialogTitle")}
+                    icon={Archive}
+                    variant="outline"
+                    fullWidth
+                    onPress={() => setReturnOpen(true)}
+                  />
+                ) : null}
+              </View>
+            ) : null}
+            {primary}
+          </View>
+        )}
+      </Card>
+
+      <ConfirmSheet
+        visible={confirm !== null}
+        onClose={() => setConfirm(null)}
+        destructive={confirm === "releaseClaim" || confirm === "undoEnRoute"}
+        loading={
+          claim.isPending ||
+          releaseClaim.isPending ||
+          enRoute.isPending ||
+          undoEnRoute.isPending ||
+          startDelivery.isPending ||
+          completePickup.isPending
+        }
+        title={
+          confirm === "claim"
+            ? t("tasks.confirm.claimTitle")
+            : confirm === "releaseClaim"
+              ? t("tasks.confirm.releaseClaimTitle")
+              : confirm === "undoEnRoute"
+                ? t("tasks.confirm.undoEnRouteTitle")
+                : confirm === "startDelivery"
+                  ? t("tasks.confirm.startDeliveryTitle")
+                  : confirm === "completePickup"
+                    ? t("tasks.confirm.completePickupTitle")
+                    : t("tasks.confirm.enRouteTitle")
+        }
+        description={
+          confirm === "claim"
+            ? t("tasks.confirm.claimDesc")
+            : confirm === "releaseClaim"
+              ? t("tasks.confirm.releaseClaimDesc")
+              : confirm === "undoEnRoute"
+                ? t("tasks.confirm.undoEnRouteDesc")
+                : confirm === "startDelivery"
+                  ? t("tasks.confirm.startDeliveryDesc")
+                  : confirm === "completePickup"
+                    ? t("tasks.confirm.completePickupDesc")
+                    : t("tasks.confirm.enRouteDesc")
+        }
+        confirmLabel={
+          confirm === "releaseClaim"
+            ? t("tasks.actions.releaseClaim")
+            : confirm === "undoEnRoute"
+              ? t("tasks.actions.undoEnRoute")
+              : undefined
+        }
+        onConfirm={() => {
+          const done = { onSuccess: () => setConfirm(null) };
+          if (confirm === "claim") claim.mutate(task.id, done);
+          else if (confirm === "releaseClaim")
+            releaseClaim.mutate(task.id, done);
+          else if (confirm === "enRoute") enRoute.mutate(task.id, done);
+          else if (confirm === "undoEnRoute") undoEnRoute.mutate(task.id, done);
+          else if (confirm === "startDelivery")
+            startDelivery.mutate(task.id, done);
+          else if (confirm === "completePickup")
+            completePickup.mutate(task.id, done);
+        }}
+      />
+
+      <PickupLinesSheet
+        visible={pickupOpen}
+        onClose={() => setPickupOpen(false)}
+        loading={recordItems.isPending}
+        onSubmit={(lines) =>
+          recordItems.mutate(
+            { orderId: task.id, lines },
+            { onSuccess: () => setPickupOpen(false) },
+          )
+        }
+      />
+
+      <DefectSheet item={defectItem} onClose={() => setDefectItem(null)} />
+
+      <DriverAdvanceSheet
+        task={task}
+        visible={advanceOpen}
+        onClose={() => setAdvanceOpen(false)}
+      />
+
+      {task.customer?.id && canUpdateLocation ? (
+        <CustomerLocationSheet
+          visible={locationOpen}
+          onClose={() => setLocationOpen(false)}
+          customerId={task.customer.id}
+          address={task.customer.address}
+          lat={task.customer.locationLat}
+          lng={task.customer.locationLng}
+        />
+      ) : null}
+
+      <DriverReturnSheet
+        task={task}
+        visible={returnOpen}
+        onClose={() => setReturnOpen(false)}
+      />
+
+      <PaymentSheet
+        visible={paymentOpen}
+        onClose={() => setPaymentOpen(false)}
+        amountDue={due}
+        loading={completeDelivery.isPending}
+        onSubmit={(payment) =>
+          completeDelivery.mutate(
+            { orderId: task.id, payment },
+            { onSuccess: () => setPaymentOpen(false) },
+          )
+        }
+      />
+    </>
+  );
+}
+
+/**
+ * Nuqson isboti — mijozdan olib kelishda buyumdagi yirtiq/dog'ni rasm va
+ * izoh bilan qayd etish. Bu nizoda «buyum shunday keldi» degan dalil.
+ */
+function DefectSheet({
+  item,
+  onClose,
+}: {
+  item: DriverTaskItem | null;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const setEvidence = useSetPickupItemEvidence();
+
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    if (!item) return;
+    setPhotos(item.defectPhotos ?? []);
+    setNote(item.defectNote ?? "");
+  }, [item]);
+
+  return (
+    <Sheet
+      visible={item !== null}
+      onClose={onClose}
+      title={t("tasks.driver.defectDialogTitle")}
+      subtitle={
+        item
+          ? t("tasks.driver.defectDialogDesc", { item: item.shortId })
+          : undefined
+      }
+      scrollable
+    >
+      <ImagePickerField
+        label={t("tasks.driver.defectPhotos")}
+        hint={t("tasks.driver.defectPhotoHint")}
+        value={photos}
+        onChange={setPhotos}
+      />
+      <TextField
+        placeholder={t("tasks.driver.defectNotePlaceholder")}
+        value={note}
+        onChangeText={setNote}
+        multiline
+      />
+      <Button
+        label={t("common.actions.save")}
+        size="lg"
+        fullWidth
+        haptic="success"
+        loading={setEvidence.isPending}
+        disabled={!item}
+        onPress={() =>
+          item &&
+          setEvidence.mutate(
+            {
+              itemId: item.id,
+              photos,
+              note: note.trim() || undefined,
+            },
+            { onSuccess: onClose },
+          )
+        }
+      />
+    </Sheet>
+  );
+}

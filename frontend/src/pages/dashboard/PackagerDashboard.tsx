@@ -14,6 +14,7 @@ import {
   useWarehouseCounts,
   useIntakeCount,
 } from '@/modules/orders';
+import { useActionAccess } from '@/modules/companies';
 import { useTranslation } from '@/i18n';
 import {
   DashboardHero,
@@ -22,20 +23,100 @@ import {
   SectionHeading,
   MyEarningsCards,
 } from './_components';
-import { MyReportsLink } from '@/pages/MyReportsPage';
 
 export function PackagerDashboard() {
   const { t } = useTranslation();
   const user = useAuthStore((s) => s.user);
   const name = user?.fullName?.split(' ')[0] ?? '';
+  const { canIntake, canAccessWarehouse } = useActionAccess();
 
   const tasks = useTasksSummary(true).data;
   const ready = useOperatorReadyCounts().data;
-  const warehousePending = useWarehouseCounts({ status: 'pending_storage' }).data;
-  const intakeCount = useIntakeCount().data?.count ?? 0;
+  const warehousePending = useWarehouseCounts(
+    { status: 'pending_storage' },
+    canAccessWarehouse,
+  ).data;
+  const intakeCount = useIntakeCount(canIntake).data?.count ?? 0;
 
   const pendingStorageCount = warehousePending?.total ?? 0;
   const packagingQueue = tasks?.queueItems ?? 0;
+
+  const attentionCards = [
+    canIntake ? (
+      <AttentionCard
+        key="intake"
+        icon={Inbox}
+        label={t('dashboard.attention.pendingIntake')}
+        count={intakeCount}
+        hint={t('dashboard.attentionHints.pendingIntake')}
+        to="/intake"
+        tone="amber"
+        emptyLabel={t('dashboard.attention.noIntake')}
+      />
+    ) : null,
+    canAccessWarehouse ? (
+      <AttentionCard
+        key="warehouse"
+        icon={Archive}
+        label={t('dashboard.attention.pendingStorage')}
+        count={pendingStorageCount}
+        hint={t('dashboard.attentionHints.pendingStorage')}
+        to="/warehouse"
+        tone="amber"
+        emptyLabel={t('dashboard.attention.noPendingStorage')}
+      />
+    ) : null,
+    <AttentionCard
+      key="packaging"
+      icon={ListChecks}
+      label={t('dashboard.attention.packagingQueue')}
+      count={packagingQueue}
+      hint={t('dashboard.attentionHints.packagingQueue')}
+      to="/tasks"
+      tone="blue"
+      emptyLabel={t('dashboard.attention.noPackagingQueue')}
+    />,
+  ].filter(Boolean);
+
+  const metricCards = [
+    <MetricCard
+      key="queue"
+      label={t('dashboard.metric.packagingQueue')}
+      value={packagingQueue}
+      hint={t('dashboard.metricHints.packagingQueue')}
+      icon={ListChecks}
+      tone="blue"
+      to="/tasks"
+    />,
+    <MetricCard
+      key="today"
+      label={t('dashboard.metric.packagedToday')}
+      value={tasks?.doneToday ?? 0}
+      hint={t('dashboard.metricHints.packagedToday')}
+      icon={CheckCircle2}
+      tone="green"
+    />,
+    <MetricCard
+      key="ready"
+      label={t('dashboard.metric.readyOrders')}
+      value={ready?.scheduled ?? 0}
+      hint={t('dashboard.metricHints.readyOrders')}
+      icon={PackageCheck}
+      tone="teal"
+      to="/ready-orders"
+    />,
+    canAccessWarehouse ? (
+      <MetricCard
+        key="warehouse"
+        label={t('dashboard.metric.warehousePending')}
+        value={pendingStorageCount}
+        hint={t('dashboard.metricHints.warehousePending')}
+        icon={Archive}
+        tone="violet"
+        to="/warehouse"
+      />
+    ) : null,
+  ].filter(Boolean);
 
   return (
     <div className="space-y-6">
@@ -47,68 +128,18 @@ export function PackagerDashboard() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricCard
-          label={t('dashboard.metric.packagingQueue')}
-          value={packagingQueue}
-          icon={ListChecks}
-          tone="blue"
-          to="/tasks"
-        />
-        <MetricCard
-          label={t('dashboard.metric.packagedToday')}
-          value={tasks?.doneToday ?? 0}
-          icon={CheckCircle2}
-          tone="green"
-        />
-        <MetricCard
-          label={t('dashboard.metric.readyOrders')}
-          value={ready?.scheduled ?? 0}
-          icon={PackageCheck}
-          tone="teal"
-          to="/ready-orders"
-        />
-        <MetricCard
-          label={t('dashboard.metric.warehousePending')}
-          value={pendingStorageCount}
-          icon={Archive}
-          tone="violet"
-          to="/warehouse"
-        />
+        {metricCards}
       </div>
 
       <div className="space-y-3">
         <SectionHeading>{t('dashboard.myStats.title')}</SectionHeading>
         <MyEarningsCards />
-        <MyReportsLink />
       </div>
 
       <div className="space-y-3">
         <SectionHeading>{t('dashboard.section.attention')}</SectionHeading>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <AttentionCard
-            icon={Inbox}
-            label={t('dashboard.attention.pendingIntake')}
-            count={intakeCount}
-            to="/intake"
-            tone="amber"
-            emptyLabel={t('dashboard.attention.noIntake')}
-          />
-          <AttentionCard
-            icon={Archive}
-            label={t('dashboard.attention.pendingStorage')}
-            count={pendingStorageCount}
-            to="/warehouse"
-            tone="amber"
-            emptyLabel={t('dashboard.attention.noPendingStorage')}
-          />
-          <AttentionCard
-            icon={ListChecks}
-            label={t('dashboard.attention.packagingQueue')}
-            count={packagingQueue}
-            to="/tasks"
-            tone="blue"
-            emptyLabel={t('dashboard.attention.noPackagingQueue')}
-          />
+          {attentionCards}
         </div>
       </div>
     </div>

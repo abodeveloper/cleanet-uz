@@ -3,10 +3,22 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PlatformSettings } from '../../entities/platform-settings.entity';
+import { CompanyAccessService } from '../../common/services/company-access.service';
 import { UpdatePlatformSettingsDto } from './dto/update-platform-settings.dto';
 
 const ROW_ID = 'default';
 const DEFAULT_GEMINI_MODEL = 'gemini-2.0-flash';
+
+export type PlatformAboutView = {
+  supportPhone: string | null;
+  salesPhone: string | null;
+  contactTelegram: string | null;
+  contactEmail: string | null;
+  contactInstagram: string | null;
+  contactFacebook: string | null;
+  contactWebsite: string | null;
+  platformVersion: string | null;
+};
 
 export type TelegramPlatformConfig = {
   token: string | null;
@@ -28,6 +40,7 @@ export class PlatformSettingsService {
     @InjectRepository(PlatformSettings)
     private readonly repo: Repository<PlatformSettings>,
     private readonly config: ConfigService,
+    private readonly companyAccess: CompanyAccessService,
   ) {}
 
   async getOrCreate(): Promise<PlatformSettings> {
@@ -67,8 +80,22 @@ export class PlatformSettingsService {
       geminiModel,
       usingGeminiEnvFallback:
         !row.geminiApiKey && Boolean(geminiEnv.apiKey),
+      ...this.resolveContacts(row),
+      subscriptionTrialDays: row.subscriptionTrialDays,
+      subscriptionWarnDays: row.subscriptionWarnDays,
+      subscriptionGraceDays: row.subscriptionGraceDays,
+      autoArchiveDays: row.autoArchiveDays,
+      purgeAfterDays: row.purgeAfterDays,
+      platformAuditRetentionDays: row.platformAuditRetentionDays,
+      aiAssistantLogRetentionDays: row.aiAssistantLogRetentionDays,
       updatedAt: row.updatedAt.toISOString(),
     };
+  }
+
+  /** /platform sahifasi — barcha autentifikatsiyadan o'tgan foydalanuvchilar uchun. */
+  async getAboutView(): Promise<PlatformAboutView> {
+    const row = await this.getOrCreate();
+    return this.resolveContacts(row);
   }
 
   async update(dto: UpdatePlatformSettingsDto) {
@@ -112,8 +139,65 @@ export class PlatformSettingsService {
       row.geminiModel = m;
     }
 
+    if (dto.supportPhone !== undefined) {
+      row.supportPhone = this.normalizeOptionalText(dto.supportPhone, 50);
+    }
+    if (dto.salesPhone !== undefined) {
+      row.salesPhone = this.normalizeOptionalText(dto.salesPhone, 50);
+    }
+    if (dto.contactTelegram !== undefined) {
+      const handle = dto.contactTelegram?.trim().replace(/^@/, '') || null;
+      row.contactTelegram = handle ? `@${handle}` : null;
+    }
+    if (dto.contactEmail !== undefined) {
+      row.contactEmail = this.normalizeOptionalText(dto.contactEmail, 255);
+    }
+    if (dto.contactInstagram !== undefined) {
+      row.contactInstagram = this.normalizeOptionalText(
+        dto.contactInstagram,
+        255,
+      );
+    }
+    if (dto.contactFacebook !== undefined) {
+      row.contactFacebook = this.normalizeOptionalText(
+        dto.contactFacebook,
+        255,
+      );
+    }
+    if (dto.contactWebsite !== undefined) {
+      row.contactWebsite = this.normalizeOptionalText(
+        dto.contactWebsite,
+        255,
+      );
+    }
+    if (dto.platformVersion !== undefined) {
+      row.platformVersion = this.normalizeOptionalText(
+        dto.platformVersion,
+        32,
+      );
+    }
+
+    // Obuna qoidalari — raqamli, oddiy o'zlashtirish.
+    for (const field of [
+      'subscriptionTrialDays',
+      'subscriptionWarnDays',
+      'subscriptionGraceDays',
+      'autoArchiveDays',
+      'purgeAfterDays',
+      'platformAuditRetentionDays',
+      'aiAssistantLogRetentionDays',
+    ] as const) {
+      const value = dto[field];
+      if (value !== undefined) {
+        row[field] = value;
+      }
+    }
+
     await this.repo.save(row);
     this.cache = null;
+    // Obuna qoidalari `CompanyAccessService` da alohida keshlanadi —
+    // aks holda o'zgarish bir daqiqagacha kuchga kirmasdi.
+    this.companyAccess.invalidatePlatform();
     return this.getPublicView();
   }
 
@@ -163,5 +247,31 @@ export class PlatformSettingsService {
   private mask(value: string): string {
     if (value.length <= 8) return '••••••••';
     return `${'•'.repeat(Math.min(12, value.length - 4))}${value.slice(-4)}`;
+  }
+
+  private resolveContacts(row: PlatformSettings): PlatformAboutView {
+    return {
+      supportPhone: this.optionalText(row.supportPhone),
+      salesPhone: this.optionalText(row.salesPhone),
+      contactTelegram: this.optionalText(row.contactTelegram),
+      contactEmail: this.optionalText(row.contactEmail),
+      contactInstagram: this.optionalText(row.contactInstagram),
+      contactFacebook: this.optionalText(row.contactFacebook),
+      contactWebsite: this.optionalText(row.contactWebsite),
+      platformVersion: this.optionalText(row.platformVersion),
+    };
+  }
+
+  private optionalText(value: string | null | undefined): string | null {
+    const trimmed = value?.trim();
+    return trimmed || null;
+  }
+
+  private normalizeOptionalText(
+    value: string | undefined,
+    maxLen: number,
+  ): string | null {
+    const trimmed = value?.trim().slice(0, maxLen) || null;
+    return trimmed;
   }
 }

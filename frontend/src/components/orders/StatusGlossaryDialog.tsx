@@ -15,244 +15,19 @@ import { IntakeIntentBadge } from '@/components/orders/IntakeIntentBadge';
 import { WaiverTypeBadge } from '@/components/finance/WaiverTypeBadge';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
-import { ORDER_STATUS_FLOW, ON_SITE_ORDER_STATUS_FLOW } from '@/lib/order-status-flow';
-import { WAIVER_TYPE_IDS, type WaiverTypeId } from '@/lib/waiver-types';
+import { cn } from '@/lib/utils';
+import {
+  ORDER_STATUS_FLOW,
+  ON_SITE_ORDER_STATUS_FLOW,
+  INTAKE_INTENTS,
+  buildOrderEntries,
+  buildOnSiteEntries,
+  getEntries,
+  type GlossaryEntry,
+  type StatusGlossaryVariant,
+} from '@/modules/orders/status-glossary';
 
-export type StatusGlossaryVariant =
-  | 'order'
-  | 'orders'
-  | 'intake'
-  | 'driver'
-  | 'on_site'
-  | 'washer'
-  | 'packager'
-  | 'operator'
-  | 'payment'
-  | 'expense'
-  | 'waiver';
-
-type GlossaryEntry = {
-  badgeStatus: string;
-  label: string;
-  description: string;
-};
-
-// Sexga qabul (pending_intake) alohida "Qabul qilish" sahifasida tushuntiriladi —
-// bu yerda faqat ombor hold holatlari qoladi.
-const STORAGE_STATUSES = ['pending_storage', 'in_storage'] as const;
-
-// Sexga qabul niyatlari (nega buyum qaytdi) — glossariyda izohlash uchun.
-const INTAKE_INTENTS: {
-  key: string;
-  reason: 'pickup' | 'rework' | 'not_accepted';
-  disposition?: 'storage' | 'rewash' | 'reschedule' | null;
-}[] = [
-  { key: 'pickup', reason: 'pickup' },
-  { key: 'rework', reason: 'rework' },
-  { key: 'storage', reason: 'not_accepted', disposition: 'storage' },
-  { key: 'reschedule', reason: 'not_accepted', disposition: 'reschedule' },
-  { key: 'unknown', reason: 'not_accepted', disposition: null },
-];
-
-function buildStorageEntries(
-  t: (key: string) => string,
-  orderStatus: Record<string, string>,
-): GlossaryEntry[] {
-  return STORAGE_STATUSES.map((status) => ({
-    badgeStatus: status,
-    label: orderStatus[status] ?? status,
-    description: t(`statusGlossary.order.${status}`),
-  }));
-}
-
-function buildOrderEntries(
-  t: (key: string) => string,
-  orderStatus: Record<string, string>,
-): GlossaryEntry[] {
-  const flow = ORDER_STATUS_FLOW.map((status) => ({
-    badgeStatus: status,
-    label: orderStatus[status] ?? status,
-    description: t(`statusGlossary.order.${status}`),
-  }));
-  return [...flow, ...buildStorageEntries(t, orderStatus)];
-}
-
-function buildDriverEntries(t: (key: string) => string): GlossaryEntry[] {
-  const taskLabels = {
-    pickupPending: t('tasks.driver.taskStatus.pickupPending'),
-    pickupEnRoute: t('tasks.driver.taskStatus.pickupEnRoute'),
-    pickupDone: t('tasks.driver.taskStatus.pickupDone'),
-    deliveryScheduled: t('tasks.driver.taskStatus.deliveryScheduled'),
-    deliveryEnRoute: t('tasks.driver.taskStatus.deliveryEnRoute'),
-    deliveryDone: t('tasks.driver.taskStatus.deliveryDone'),
-  };
-
-  return [
-    {
-      badgeStatus: 'driver_pickup_pending',
-      label: taskLabels.pickupPending,
-      description: t('statusGlossary.driver.pickupPending'),
-    },
-    {
-      badgeStatus: 'driver_pickup_en_route',
-      label: taskLabels.pickupEnRoute,
-      description: t('statusGlossary.driver.pickupEnRoute'),
-    },
-    {
-      badgeStatus: 'driver_pickup_done',
-      label: taskLabels.pickupDone,
-      description: t('statusGlossary.driver.pickupDone'),
-    },
-    {
-      badgeStatus: 'driver_delivery_scheduled',
-      label: taskLabels.deliveryScheduled,
-      description: t('statusGlossary.driver.deliveryScheduled'),
-    },
-    {
-      badgeStatus: 'driver_delivery_en_route',
-      label: taskLabels.deliveryEnRoute,
-      description: t('statusGlossary.driver.deliveryEnRoute'),
-    },
-    {
-      badgeStatus: 'driver_delivery_done',
-      label: taskLabels.deliveryDone,
-      description: t('statusGlossary.driver.deliveryDone'),
-    },
-  ];
-}
-
-function buildOnSiteEntries(t: (key: string) => string): GlossaryEntry[] {
-  return [
-    {
-      badgeStatus: 'pending',
-      label: t('orderStatusOnSite.pending'),
-      description: t('statusGlossary.on_site.pending'),
-    },
-    {
-      badgeStatus: 'in_transit',
-      label: t('orderStatusOnSite.in_transit'),
-      description: t('statusGlossary.on_site.in_transit'),
-    },
-    {
-      badgeStatus: 'washing',
-      label: t('orderStatusOnSite.washing'),
-      description: t('statusGlossary.on_site.washing'),
-    },
-    {
-      badgeStatus: 'completed',
-      label: t('orderStatusOnSite.completed'),
-      description: t('statusGlossary.on_site.completed'),
-    },
-  ];
-}
-
-function buildWasherEntries(t: (key: string) => string): GlossaryEntry[] {
-  return [
-    {
-      badgeStatus: 'queued',
-      label: t('tasks.queue.tabQueued'),
-      description: t('statusGlossary.washer.queued'),
-    },
-    {
-      badgeStatus: 'washing',
-      label: t('tasks.queue.tabWashing'),
-      description: t('statusGlossary.washer.washing'),
-    },
-    {
-      badgeStatus: 'washed',
-      label: t('tasks.queue.tabDone'),
-      description: t('statusGlossary.washer.done'),
-    },
-  ];
-}
-
-function buildPackagerEntries(t: (key: string) => string): GlossaryEntry[] {
-  return [
-    {
-      badgeStatus: 'washed',
-      label: t('tasks.queue.tabPackagingQueue'),
-      description: t('statusGlossary.packager.queue'),
-    },
-    {
-      badgeStatus: 'packaging',
-      label: t('tasks.queue.tabPackaging'),
-      description: t('statusGlossary.packager.packaging'),
-    },
-    {
-      badgeStatus: 'packaged',
-      label: t('tasks.queue.tabDone'),
-      description: t('statusGlossary.packager.done'),
-    },
-  ];
-}
-
-function buildOperatorEntries(
-  t: (key: string) => string,
-  orderStatus: Record<string, string>,
-): GlossaryEntry[] {
-  const ready = (['packaged', 'ready_for_delivery'] as const).map((status) => ({
-    badgeStatus: status,
-    label: orderStatus[status] ?? status,
-    description: t(`statusGlossary.operator.${status}`),
-  }));
-  return [...ready, ...buildStorageEntries(t, orderStatus)];
-}
-
-function buildPaymentEntries(t: (key: string) => string): GlossaryEntry[] {
-  return (['pending', 'completed', 'failed', 'refunded'] as const).map((status) => ({
-    badgeStatus: status,
-    label: t(`finance.income.status.${status}`),
-    description: t(`statusGlossary.payment.${status}`),
-  }));
-}
-
-function buildExpenseEntries(t: (key: string) => string): GlossaryEntry[] {
-  return (['pending', 'approved', 'rejected'] as const).map((status) => ({
-    badgeStatus: status,
-    label: t(`expenses.status.${status}`),
-    description: t(`statusGlossary.expense.${status}`),
-  }));
-}
-
-function buildWaiverEntries(t: (key: string) => string): GlossaryEntry[] {
-  return WAIVER_TYPE_IDS.map((id: WaiverTypeId) => ({
-    badgeStatus: id,
-    label: t(`waiver.types.${id}`),
-    description: t(`statusGlossary.waiver.${id}`),
-  }));
-}
-
-function getEntries(
-  variant: StatusGlossaryVariant,
-  t: (key: string) => string,
-  orderStatus: Record<string, string>,
-): GlossaryEntry[] {
-  switch (variant) {
-    case 'intake':
-      return []; // Faqat qabul niyatlari ko'rsatiladi (status ro'yxati emas).
-    case 'driver':
-      return buildDriverEntries(t);
-    case 'on_site':
-      return buildOnSiteEntries(t);
-    case 'orders':
-      // Buyurtmalar ro'yxati — sex + joyida alohida bo‘limlarda.
-      return [];
-    case 'washer':
-      return buildWasherEntries(t);
-    case 'packager':
-      return buildPackagerEntries(t);
-    case 'operator':
-      return buildOperatorEntries(t, orderStatus);
-    case 'payment':
-      return buildPaymentEntries(t);
-    case 'expense':
-      return buildExpenseEntries(t);
-    case 'waiver':
-      return buildWaiverEntries(t);
-    default:
-      return buildOrderEntries(t, orderStatus);
-  }
-}
+export type { StatusGlossaryVariant };
 
 export function StatusGlossaryDialog({
   variant = 'order',
@@ -301,8 +76,12 @@ export function StatusGlossaryDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" className={className}>
-          <CircleHelp className="size-4" />
+        <Button
+          type="button"
+          variant="outline"
+          className={cn('w-full justify-center gap-2 sm:w-auto', className)}
+        >
+          <CircleHelp className="size-4 shrink-0" />
           {buttonLabel}
         </Button>
       </DialogTrigger>

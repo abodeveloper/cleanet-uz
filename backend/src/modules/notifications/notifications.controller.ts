@@ -1,10 +1,13 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   MessageEvent,
   Param,
   Patch,
+  Post,
   Put,
   Query,
   Sse,
@@ -19,9 +22,15 @@ import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { NotificationsQueryDto } from './dto/notifications-query.dto';
 import { UpdateNotificationSettingsDto } from './dto/notification-settings.dto';
+import {
+  RegisterPushTokenDto,
+  UnregisterPushTokenDto,
+} from './dto/push-token.dto';
+import { PushChannel } from './channels/push.channel';
 import { NotificationsService } from './notifications.service';
 import { NotificationSettingsService } from './notification-settings.service';
-import { NotificationStreamService } from './notification-stream.service';
+import { OPS_STREAM_ROLES } from '../../common/events/ops-stream.event';
+import { RealtimeStreamService } from '../../common/services/realtime-stream.service';
 
 @ApiTags('Bildirishnomalar')
 @ApiBearerAuth()
@@ -30,7 +39,8 @@ export class NotificationsController {
   constructor(
     private readonly notifications: NotificationsService,
     private readonly settings: NotificationSettingsService,
-    private readonly stream: NotificationStreamService,
+    private readonly stream: RealtimeStreamService,
+    private readonly push: PushChannel,
   ) {}
 
   @Get()
@@ -41,6 +51,35 @@ export class NotificationsController {
       cursor: query.cursor,
       unreadOnly: query.unreadOnly === 'true',
     });
+  }
+
+  /**
+   * Mobil qurilmani ro'yxatdan o'tkazish. Ilova har kirganda chaqiradi —
+   * shu bilan `last_seen_at` yangilanadi va eskirgan qurilmalar tozalanadi.
+   */
+  @Post('push-token')
+  @HttpCode(204)
+  @ApiOperation({ summary: "Mobil qurilma push tokenini ro'yxatdan o'tkazish" })
+  async registerPushToken(
+    @Body() dto: RegisterPushTokenDto,
+    @CurrentUser() user: AuthUser,
+  ): Promise<void> {
+    await this.push.register(
+      user.companyId!,
+      user.userId,
+      dto.token,
+      dto.platform,
+    );
+  }
+
+  /** Chiqishda — shu telefonga boshqa xodimning xabari bormasin. */
+  @Delete('push-token')
+  @HttpCode(204)
+  @ApiOperation({ summary: "Qurilma push tokenini o'chirish" })
+  async unregisterPushToken(
+    @Body() dto: UnregisterPushTokenDto,
+  ): Promise<void> {
+    await this.push.unregister(dto.token);
   }
 
   @Get('unread-count')
@@ -55,10 +94,20 @@ export class NotificationsController {
   }
 
   // Real vaqt oqim (SSE). EventSource header yubora olmagani uchun token query orqali beriladi.
+  //
+  // Ulanish ikkita kanalni tinglaydi:
+  //  - shaxsiy — bildirishnoma va o'qilmaganlar soni;
+  //  - korxona — operatsiya doskalari uchun «nimadir o'zgardi» signali.
+  // Korxona kanali faqat operatsiya sahifalari bor rollarga ochiladi; payloadida
+  // ma'lumot emas, faqat topic bo'lgani uchun u orqali hech narsa oqmaydi.
   @Sse('stream')
-  @ApiOperation({ summary: 'Real vaqt bildirishnoma oqimi (SSE)' })
+  @ApiOperation({ summary: 'Real vaqt oqimi (SSE): bildirishnoma + operatsiya' })
   streamNotifications(@CurrentUser() user: AuthUser): Observable<MessageEvent> {
-    return this.stream.subscribe(user.userId);
+    const channels = [RealtimeStreamService.userChannel(user.userId)];
+    if (user.companyId && OPS_STREAM_ROLES.includes(user.role)) {
+      channels.push(RealtimeStreamService.companyChannel(user.companyId));
+    }
+    return this.stream.subscribe(channels);
   }
 
   @Patch(':id/read')

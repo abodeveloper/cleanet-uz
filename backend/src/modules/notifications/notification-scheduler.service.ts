@@ -3,6 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   Between,
+  In,
   IsNull,
   LessThanOrEqual,
   MoreThan,
@@ -36,6 +37,8 @@ import { notificationEmoji } from './notification-emoji';
 
 // Tezkor buyurtma qancha vaqt olinmasa eslatma beriladi.
 const EXPRESS_WAIT_MINUTES = 20;
+/** Sex/qadoq/tayyor bosqichida tezkor uzoq tursa — eslatma. */
+const EXPRESS_STAGE_MINUTES = 45;
 
 // Qolgan vaqtni aniq o'zbekcha yozadi: "45 daqiqa", "1 soat", "1 soat 20 daqiqa".
 function formatRemaining(minutes: number): string {
@@ -266,7 +269,8 @@ export class NotificationSchedulerService {
       (recipientId) => ({
         recipientId,
         category: NotificationCategory.TASK,
-        type: 'pickup_reminder',
+        // Joyida yuvish eslatmasi alohida mavzuda sozlanadi (on_site).
+        type: isOnSite ? 'on_site_reminder' : 'pickup_reminder',
         title: `${titlePrefix} ${label} qoldi — #${order.orderNumber}`,
         body,
           data: {
@@ -559,9 +563,15 @@ export class NotificationSchedulerService {
     }
   }
 
-  // ===== Tezkor buyurtma kutmoqda =====
+  // ===== Tezkor buyurtma kutmoqda / bosqichda tiqilib qolgan =====
 
   private async expressReminders(): Promise<void> {
+    await this.expressPickupWaiting();
+    await this.expressStageStuck();
+  }
+
+  /** Ochiq tezkor — hali haydovchi/yuvuvchi olmagan. */
+  private async expressPickupWaiting(): Promise<void> {
     const cutoff = new Date(Date.now() - EXPRESS_WAIT_MINUTES * 60_000);
     const orders = await this.orderRepo.find({
       where: {
@@ -612,6 +622,113 @@ export class NotificationSchedulerService {
         }),
       );
       await this.notifications.deliver(order.companyId, inApp, [], null);
+    }
+  }
+
+  /**
+   * Tezkor sex/qadoq/tayyor bosqichida uzoq tursa — joriy rol + operator.
+   * Har bosqich guruhi uchun bitta eslatma (claim kaliti).
+   */
+  private async expressStageStuck(): Promise<void> {
+    const cutoff = new Date(Date.now() - EXPRESS_STAGE_MINUTES * 60_000);
+    const buckets: {
+      key: string;
+      statuses: OrderLifecycleStatus[];
+      role: UserRole | null;
+      type: string;
+      title: (n: number) => string;
+      body: string;
+      msg: string;
+    }[] = [
+      {
+        key: 'wash',
+        statuses: [
+          OrderLifecycleStatus.QUEUED,
+          OrderLifecycleStatus.WASHING,
+        ],
+        role: UserRole.WASHER,
+        type: 'express_stuck_wash',
+        title: (n) => `⚡ Tezkor yuvish kutmoqda — #${n}`,
+        body: 'Tezkor buyurtma — yuvishni birinchi qiling.',
+        msg: 'express_stuck_wash',
+      },
+      {
+        key: 'pack',
+        statuses: [
+          OrderLifecycleStatus.WASHED,
+          OrderLifecycleStatus.PACKAGING,
+        ],
+        role: UserRole.PACKAGER,
+        type: 'express_stuck_pack',
+        title: (n) => `⚡ Tezkor qadoqlash kutmoqda — #${n}`,
+        body: 'Tezkor buyurtma — qadoqlashni birinchi qiling.',
+        msg: 'express_stuck_pack',
+      },
+      {
+        key: 'ready',
+        statuses: [
+          OrderLifecycleStatus.PACKAGED,
+          OrderLifecycleStatus.READY_FOR_DELIVERY,
+        ],
+        role: null,
+        type: 'express_stuck_ready',
+        title: (n) => `⚡ Tezkor yetkazish kutmoqda — #${n}`,
+        body: 'Tezkor buyurtma tayyor — yetkazishni tezroq rejalashtiring.',
+        msg: 'express_stuck_ready',
+      },
+    ];
+
+    for (const bucket of buckets) {
+      const orders = await this.orderRepo.find({
+        where: {
+          priority: OrderPriority.EXPRESS,
+          status: In(bucket.statuses),
+          updatedAt: LessThanOrEqual(cutoff),
+        },
+      });
+
+      for (const order of orders) {
+        if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) continue;
+        if (
+          !(await this.claim(
+            order.companyId,
+            `express-${bucket.key}:${order.id}`,
+          ))
+        ) {
+          continue;
+        }
+
+        const recipientIds = new Set<string>(
+          await this.recipients.operatorsAndAdmins(order.companyId),
+        );
+        if (bucket.role) {
+          for (const id of await this.recipients.byRole(
+            order.companyId,
+            bucket.role,
+          )) {
+            recipientIds.add(id);
+          }
+        }
+        if (recipientIds.size === 0) continue;
+
+        const inApp: RoutedNotification[] = [...recipientIds].map(
+          (recipientId) => ({
+            recipientId,
+            category: NotificationCategory.TASK,
+            type: bucket.type,
+            title: bucket.title(order.orderNumber),
+            body: bucket.body,
+            data: {
+              orderId: order.id,
+              orderNumber: order.orderNumber,
+              url: `/orders/${order.id}`,
+              fulfillmentMode: order.fulfillmentMode,
+              msg: bucket.msg,
+            },
+          }),
+        );
+        await this.notifications.deliver(order.companyId, inApp, [], null);
+      }
     }
   }
 

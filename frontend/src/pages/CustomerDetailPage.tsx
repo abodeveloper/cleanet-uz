@@ -25,7 +25,11 @@ import {
   DEFAULT_CUSTOMER_FORM_VALUES,
   type UpdateCustomerFormData,
 } from '@/modules/customers';
-import type { Order } from '@/modules/orders';
+import {
+  resolveOrderPaymentDisplay,
+  orderPaidAmountTextClass,
+  type Order,
+} from '@/modules/orders';
 import { CustomerFormFields } from '@/components/customers/CustomerFormFields';
 import { CustomerSegmentBadge } from '@/components/customers/CustomerSegmentBadge';
 import {
@@ -443,7 +447,7 @@ export function CustomerDetailPage() {
                                   t('customers.locationHistory.customerSelf')}
                               </p>
                               {row.actorRole ? (
-                                <Badge variant="secondary" className="font-normal">
+                                <Badge variant="muted" className="font-normal">
                                   {t(
                                     `roles.${row.actorRole}` as 'roles.driver',
                                   )}
@@ -564,8 +568,7 @@ export function CustomerDetailPage() {
                 </TableHeader>
                 <TableBody>
                   {orders.map((order, index) => {
-                    const remaining =
-                      Number(order.totalAmount) - Number(order.paidAmount);
+                    const payment = resolveOrderPaymentDisplay(order);
                     return (
                       <TableRow
                         key={order.id}
@@ -584,13 +587,7 @@ export function CustomerDetailPage() {
                         </TableCell>
                         <TableCell>{formatMoney(order.totalAmount)}</TableCell>
                         <TableCell>
-                          <span
-                            className={
-                              remaining > 0
-                                ? 'text-amber-600'
-                                : 'text-emerald-600'
-                            }
-                          >
+                          <span className={orderPaidAmountTextClass(payment.state)}>
                             {formatMoney(order.paidAmount)}
                           </span>
                         </TableCell>
@@ -623,7 +620,7 @@ export function CustomerDetailPage() {
               <CardTitle className="text-base">{t('customers.payments.title')}</CardTitle>
               <CardDescription>{t('customers.payments.description')}</CardDescription>
             </CardHeader>
-            <CardContent className="pt-0">
+            <CardContent>
               {!payments?.length ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">
                   {t('customers.payments.empty')}

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { formatShortId } from '@/modules/orders/utils/short-id';
 
 /** Buyurtma raqami — chip + ixtiyoriy link. */
 export function OrderNumberChip({
@@ -46,9 +47,9 @@ export function ItemShortIdChip({
   link?: boolean;
   onNavigate?: () => void;
 }) {
-  const label = shortId || '—';
+  const label = formatShortId(shortId || '—');
   const className =
-    'inline-flex max-w-[9rem] items-center truncate rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-medium text-foreground transition-colors hover:bg-muted/80';
+    'inline-flex max-w-[9rem] items-center truncate whitespace-nowrap rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-medium text-foreground transition-colors hover:bg-muted/80';
 
   if (link && orderItemId) {
     return (
@@ -56,14 +57,14 @@ export function ItemShortIdChip({
         to={`/orders/${orderId}/items/${orderItemId}`}
         className={cn(className, 'text-primary hover:text-primary')}
         onClick={onNavigate}
-        title={label}
+        title={shortId || '—'}
       >
         {label}
       </Link>
     );
   }
   return (
-    <span className={className} title={label}>
+    <span className={className} title={shortId || '—'}>
       {label}
     </span>
   );

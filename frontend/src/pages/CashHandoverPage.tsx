@@ -54,7 +54,7 @@ function methodTone(method: string) {
 function HandoverSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <Card key={i}>
             <CardContent className="p-3 sm:p-3.5">
@@ -83,7 +83,7 @@ function HandoverSkeleton() {
               <Skeleton className="h-9 w-40 rounded-md" />
             </div>
           </CardHeader>
-          <div className="space-y-3 border-t p-4">
+          <div className="space-y-3 p-4">
             <Skeleton className="h-24 w-full rounded-xl" />
             <Skeleton className="h-24 w-full rounded-xl" />
           </div>
@@ -196,14 +196,14 @@ function OrderHandoverBlock({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-3 sm:justify-end">
+              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end sm:gap-3">
                 <p className="text-lg font-bold tabular-nums tracking-tight sm:min-w-[7.5rem] sm:text-right">
                   {formatMoney(payment.amount)}
                 </p>
                 <Button
                   size="sm"
                   variant={isCash ? 'default' : 'outline'}
-                  className="shrink-0"
+                  className="w-full shrink-0 sm:w-auto"
                   onClick={() => onConfirm(payment)}
                   disabled={isConfirming}
                 >
@@ -300,8 +300,8 @@ function DriverHandoverCard({ payments }: { payments: PendingHandoverPayment[] }
               </div>
             </div>
 
-            <div className="flex items-end justify-between gap-3 sm:flex-col sm:items-end">
-              <div className="sm:text-right">
+            <div className="flex w-full flex-col gap-3 border-t border-border/60 pt-3 sm:w-auto sm:border-0 sm:pt-0">
+              <div className="flex items-center justify-between gap-3 sm:block sm:text-right">
                 <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
                   {t('cashHandover.summary.totalAmount')}
                 </p>
@@ -311,7 +311,7 @@ function DriverHandoverCard({ payments }: { payments: PendingHandoverPayment[] }
               </div>
               <Button
                 size="sm"
-                className="shrink-0"
+                className="w-full shrink-0 sm:w-auto"
                 onClick={() => setConfirmAllOpen(true)}
                 disabled={confirmDriverHandover.isPending || !driverId}
               >
@@ -324,7 +324,7 @@ function DriverHandoverCard({ payments }: { payments: PendingHandoverPayment[] }
 
         <button
           type="button"
-          className="flex w-full items-center justify-between gap-2 border-t bg-muted/15 px-4 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted/30 sm:px-5"
+          className="flex w-full items-center justify-between gap-2 bg-muted/15 px-4 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted/30 sm:px-5"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
         >
@@ -525,7 +525,7 @@ export function CashHandoverPage() {
       />
 
       {payments?.length ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <FinanceSummaryCard
             icon={Banknote}
             label={t('cashHandover.summary.totalAmount')}

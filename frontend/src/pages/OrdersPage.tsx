@@ -3,7 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { Eye, Plus, ShoppingBag, Trash2, Zap,
 } from "lucide-react";
 import { queryKeys } from "@/api";
-import { type Order, useDeleteOrder } from "@/modules/orders";
+import { useSubscriptionWriteBlocked } from "@/modules/subscription";
+import { type Order, useDeleteOrder, resolveOrderPaymentDisplay, orderPaidAmountTextClass } from "@/modules/orders";
 import { useAuthStore } from "@/stores/auth-store";
 import { canCreateOrder, canDeleteOrder, ordersFulfillmentScope, canFilterOrdersByFulfillmentMode } from "@/lib/role-access";
 import {
@@ -21,10 +22,7 @@ import { useListFilters } from "@/hooks/useListFilters";
 import { Button } from "@/components/ui/button";
 import { OrderStatusCell } from "@/components/orders/OrderStatusCell";
 import { OrderAttentionCell } from "@/components/orders/OrderAttentionCell";
-import {
-  FulfillmentModeBadge,
-  fulfillmentRowAccentClass,
-} from "@/components/orders/FulfillmentModeBadge";
+import { FulfillmentModeBadge } from "@/components/orders/FulfillmentModeBadge";
 import { StatusGlossaryDialog } from "@/components/orders/StatusGlossaryDialog";
 import {
   Table,
@@ -35,7 +33,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { cn, formatMoney } from "@/lib/utils";
+import { cn, formatMoney, orderCardHighlightClass } from "@/lib/utils";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import {
@@ -50,7 +48,10 @@ export function OrdersPage() {
   const { formatDateTime } = useFormatDate();
   const { orderStatus, orderStatusOnSite, orderPriorityOptions } = useLabels();
   const user = useAuthStore((s) => s.user);
-  const showCreate = canCreateOrder(user?.role);
+  // Obuna tugagan bo'lsa yaratish tugmasi ko'rsatilmaydi — sahifa ochilsa ham
+  // server yozuvni rad etadi (sabab bannerda yozilgan).
+  const writeBlocked = useSubscriptionWriteBlocked();
+  const showCreate = canCreateOrder(user?.role) && !writeBlocked;
   const showDelete = canDeleteOrder(user?.role);
   const fulfillmentScope = ordersFulfillmentScope(user?.role);
   const showFulfillmentFilter = canFilterOrdersByFulfillmentMode(user?.role);
@@ -267,18 +268,18 @@ export function OrdersPage() {
             </TableHeader>
             <TableBody>
               {orders.map((order, index) => {
-                const remaining =
-                  Number(order.totalAmount) - Number(order.paidAmount);
+                const payment = resolveOrderPaymentDisplay(order);
                 return (
                   <TableRow
                     key={order.id}
                     className={cn(
                       "cursor-pointer",
-                      order.status === "cancelled"
-                        ? "bg-destructive/10 hover:bg-destructive/15 dark:bg-destructive/15 dark:hover:bg-destructive/20"
-                        : order.priority === "express" &&
-                            "bg-warning/10 hover:bg-warning/15 dark:bg-warning/15 dark:hover:bg-warning/20",
-                      fulfillmentRowAccentClass(order.fulfillmentMode),
+                      orderCardHighlightClass({
+                        priority: order.priority,
+                        status: order.status,
+                        fulfillmentMode: order.fulfillmentMode,
+                        interactive: true,
+                      }),
                     )}
                     onClick={() => navigate(`/orders/${order.id}`)}
                   >
@@ -289,8 +290,23 @@ export function OrdersPage() {
                     <TableCell>{order.customer?.fullName ?? "—"}</TableCell>
                     <TableCell>
                       {order.priority === "express" ? (
-                        <Badge variant="warning" className="gap-1">
-                          <Zap className="size-3" />
+                        <Badge
+                          variant={
+                            order.status === "cancelled" ? "outline" : "warning"
+                          }
+                          className={cn(
+                            "gap-1",
+                            order.status === "cancelled" &&
+                              "text-muted-foreground",
+                          )}
+                        >
+                          <Zap
+                            className={cn(
+                              "size-3",
+                              order.status === "cancelled" &&
+                                "text-muted-foreground",
+                            )}
+                          />
                           {t("orderPriority.express")}
                         </Badge>
                       ) : (
@@ -315,11 +331,7 @@ export function OrdersPage() {
                       {formatMoney(order.totalAmount)}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      <span
-                        className={
-                          remaining > 0 ? "text-amber-600" : "text-emerald-600"
-                        }
-                      >
+                      <span className={orderPaidAmountTextClass(payment.state)}>
                         {formatMoney(order.paidAmount)}
                       </span>
                     </TableCell>

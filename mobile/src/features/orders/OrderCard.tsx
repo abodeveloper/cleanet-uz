@@ -1,0 +1,177 @@
+import { useRouter } from "expo-router";
+import {
+  Banknote,
+  HelpCircle,
+  Inbox,
+  Package,
+  PackagePlus,
+  RefreshCw,
+  Truck,
+  Zap,
+} from "lucide-react-native";
+import { View } from "react-native";
+import {
+  resolveOrderPaymentDisplay,
+  type Order,
+  type OrderPaymentDisplayState,
+} from "@/modules/orders";
+import { resolveOrderHighlightTone } from "@/modules/orders/utils/order-highlight";
+import { OrderHighlightStrip } from "./OrderHighlightStrip";
+import { useFormatDate, useOrderStatusLabel, useTranslation } from "~/i18n";
+import { formatMoney } from "~/lib/format";
+import { resolveIntakeIntent, type IntakeIntent } from "~/lib/intake-intent";
+import { Badge, Card, Text, statusTone } from "~/components/ui";
+import { useThemeColors } from "~/theme/ThemeProvider";
+
+/**
+ * Buyurtma kartasi — mobil ro'yxatning asosiy birligi.
+ * Jadval ustunlari o'rniga ierarxiya: raqam va mijoz tepada, pul o'ngda,
+ * holat va ogohlantirishlar pastda. Ekranga 4-5 tasi sig'adi.
+ */
+/** Qabul niyati ikonkalari — web `OrderAttentionCell` bilan bir xil. */
+const INTENT_ICON: Record<IntakeIntent, typeof PackagePlus> = {
+  pickup: PackagePlus,
+  rework: RefreshCw,
+  storage: Inbox,
+  reschedule: Truck,
+  unknown: HelpCircle,
+};
+
+function paymentCaption(
+  state: OrderPaymentDisplayState,
+  remaining: number,
+  t: (key: string) => string,
+  money: (value: number) => string,
+): { text: string; tone: "destructive" | "success" | "muted" } {
+  if (state === "due") {
+    return {
+      text: `${t("common.fields.remaining")}: ${money(remaining)}`,
+      tone: "destructive",
+    };
+  }
+  if (state === "paid") {
+    return { text: t("common.fields.paid"), tone: "success" };
+  }
+  if (state === "waived") {
+    return { text: t("common.fields.waived"), tone: "muted" };
+  }
+  return { text: t("orders.payment.unpriced"), tone: "muted" };
+}
+
+export function OrderCard({ order }: { order: Order }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const colors = useThemeColors();
+  const { formatDateTime } = useFormatDate();
+  const statusLabel = useOrderStatusLabel();
+
+  const payment = resolveOrderPaymentDisplay(order);
+  const isExpress = order.priority === "express";
+  const cardTone = resolveOrderHighlightTone({
+    priority: order.priority,
+    status: order.status,
+  });
+  const progress = order.itemProgress;
+
+  /*
+   * «E'tibor» — web jadvalidagi alohida ustun. Mobilda kartaning pastki
+   * qatoriga tushadi: nima uchun ushlab turibdi va qaysi usulda qancha pul
+   * kassa tasdig'ini kutyapti.
+   */
+  const intent =
+    order.status === "pending_intake"
+      ? (resolveIntakeIntent(order.intakeReason, order.intakeDisposition) ??
+        "unknown")
+      : null;
+  const IntentIcon = intent ? INTENT_ICON[intent] : null;
+
+  const pending = {
+    cash: Number(order.pendingCashAmount ?? 0),
+    click: Number(order.pendingClickAmount ?? 0),
+    terminal: Number(order.pendingTerminalAmount ?? 0),
+  };
+  const pendingRows = (["cash", "click", "terminal"] as const).filter(
+    (method) => pending[method] > 0,
+  );
+  const caption = paymentCaption(
+    payment.state,
+    payment.remaining,
+    t,
+    formatMoney,
+  );
+
+  return (
+    <Card onPress={() => router.push(`/orders/${order.id}`)} tone={cardTone}>
+      <OrderHighlightStrip
+        priority={order.priority}
+        status={order.status}
+        priorityReason={order.priorityReason}
+      />
+      <View className="flex-row items-start gap-3">
+        <View className="flex-1 gap-1">
+          <View className="flex-row items-center gap-2">
+            <Text variant="subheading">#{order.orderNumber}</Text>
+            {isExpress && cardTone !== "destructive" ? (
+              <Zap size={14} color={colors.warning} />
+            ) : null}
+            {order.fulfillmentMode === "on_site" ? (
+              <Badge label={t("fulfillmentMode.short.on_site")} tone="info" />
+            ) : null}
+          </View>
+          <Text variant="body" numberOfLines={1}>
+            {order.customer?.fullName ?? "—"}
+          </Text>
+          <Text variant="caption" tone="muted">
+            {formatDateTime(order.createdAt)}
+          </Text>
+        </View>
+
+        <View className="items-end gap-1">
+          <Text variant="subheading">{formatMoney(payment.total)}</Text>
+          <Text variant="caption" tone={caption.tone}>
+            {caption.text}
+          </Text>
+        </View>
+      </View>
+
+      <View className="mt-3 flex-row flex-wrap items-center gap-2">
+        <Badge
+          label={statusLabel(order.status, order.fulfillmentMode)}
+          tone={statusTone(order.status)}
+        />
+        {progress && progress.total > 0 ? (
+          <Badge
+            label={`${progress.packaged}/${progress.total}`}
+            icon={Package}
+          />
+        ) : null}
+        {intent && IntentIcon ? (
+          <Badge
+            label={t(`tasks.intake.intent.${intent}`)}
+            tone="warning"
+            icon={IntentIcon}
+          />
+        ) : null}
+      </View>
+
+      {pendingRows.length > 0 ? (
+        <View className="mt-2 gap-1 rounded-lg bg-warning/10 px-3 py-2">
+          <View className="flex-row items-center gap-1.5">
+            <Banknote size={13} color={colors.warning} />
+            <Text variant="caption" tone="warning">
+              {t("orders.pendingConfirmation")}
+            </Text>
+          </View>
+          {pendingRows.map((method) => (
+            <View key={method} className="flex-row justify-between">
+              <Text variant="caption" tone="muted">
+                {t(`payment.${method}`)}
+              </Text>
+              <Text variant="caption">{formatMoney(pending[method])}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </Card>
+  );
+}

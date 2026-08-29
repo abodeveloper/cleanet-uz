@@ -1,16 +1,21 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import {
   RefreshCw,
-  Clock,
+  CalendarCheck,
+  Timer,
+  History,
   Droplets,
   Package,
-  User,
+  Pencil,
   Ruler,
   Percent,
   Archive,
+  MapPin,
+  Sun,
   StickyNote,
-} from 'lucide-react';
+  Undo2,
+} from "lucide-react";
 import {
   type QueueItem,
   useMeasureAndWash,
@@ -18,41 +23,55 @@ import {
   useApproveWasher,
   useRejectWasher,
   useCompleteWash,
+  useUndoWashStart,
+  useUndoWashComplete,
+  useCancelWashJoin,
   useStartPackaging,
   useCompletePackaging,
+  useUndoPackagingStart,
+  useUndoPackagingComplete,
+  useCancelPackagingJoin,
   useJoinPackaging,
   useApprovePackager,
   useRejectPackager,
   useRewashItem,
   useOrderFormData,
-} from '@/modules/orders';
-import { MultiImageUpload, ElapsedTimeBadge } from '@/components/common';
-import { resolveItemProcessMinutes, formatDurationMinutes } from '@/lib/stage-duration';
-import { DefectView } from '@/components/orders/DefectView';
+  formatShortId,
+} from "@/modules/orders";
 import {
-  RewashCategoryFields,
-  canSubmitRewash,
-} from '@/components/orders/RewashCategoryFields';
-import type { RewashCategory } from '@/modules/orders/rewash-categories';
-import { formatRewashDisplay } from '@/modules/orders/format-rewash';
-import { RewashHistoryDialog } from '@/components/orders/RewashHistoryDialog';
-import { WasherManagerDialog } from '@/components/orders/WasherManagerDialog';
+  collectItemPhysicalLocations,
+  physicalLocationLabelKey,
+  type PhysicalLocationCode,
+} from "@/modules/orders/utils/physical-locations";
+import { useOnValueChange } from "@/hooks/useOnValueChange";
+import { MultiImageUpload, ElapsedTimeBadge } from "@/components/common";
 import {
-  TeamShareFields,
-  sharesSumOk,
-  percentSum,
-} from '@/components/orders/TeamShareFields';
+  resolveItemProcessMinutes,
+  formatDurationMinutes,
+} from "@/lib/stage-duration";
+import { DefectView } from "@/components/orders/DefectView";
+import { TeamShareList } from "@/components/orders/TeamShareList";
+import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
+import { RewashCategoryFields } from "@/components/orders/RewashCategoryFields";
+import { canSubmitRewash } from "@/components/orders/rewash-submit";
+import type { RewashCategory } from "@/modules/orders/rewash-categories";
+import { formatRewashDisplay } from "@/modules/orders/format-rewash";
+import { RewashHistoryDialog } from "@/components/orders/RewashHistoryDialog";
+import { WasherManagerDialog } from "@/components/orders/WasherManagerDialog";
+import { TeamShareFields } from "@/components/orders/TeamShareFields";
 import {
   equalPercents,
+  sharesSumOk,
+  percentSum,
   toSharePayload,
   type PercentMap,
-} from '@/components/orders/team-shares';
-import { normalizeNumberInputValue } from '@/lib/number-format';
-import { Button } from '@/components/ui/button';
-import { StatusBadge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { MoneyInput } from '@/components/ui/money-input';
+} from "@/components/orders/team-shares";
+import { normalizeNumberInputValue } from "@/lib/number-format";
+import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { MoneyInput } from "@/components/ui/money-input";
 import {
   Dialog,
   DialogBody,
@@ -61,13 +80,27 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { ConfirmDialog } from '@/components/common/ConfirmDialog';
-import { SearchableMultiSelect } from '@/components/ui/searchable-multi-select';
-import { cn, orderCardHighlightClass } from '@/lib/utils';
-import { useTranslation, useFormatDate } from '@/i18n';
-import { useLabels } from '@/i18n/useLabels';
-import { useAuthStore } from '@/stores/auth-store';
+} from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { SearchableMultiSelect } from "@/components/ui/searchable-multi-select";
+import {
+  cn,
+  orderCardHighlightClass,
+  formatMeasureValue,
+  formatMoney,
+  toNumberValue,
+} from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { resolveCatalogUnitPrice, isUnitPriceAboveAgreed, resolveAgreedUnitPrice } from "@/lib/order-pricing";
+import { useTranslation, useFormatDate } from "@/i18n";
+import { useCompanyFieldRules } from "@/modules/companies";
+import {
+  COMPANY_FIELDS,
+  isFieldRequired,
+  isFieldVisible,
+} from "@/lib/field-rules";
+import { useLabels } from "@/i18n/useLabels";
+import { useAuthStore } from "@/stores/auth-store";
 import {
   RewashBadge,
   WorkLogBadge,
@@ -75,8 +108,22 @@ import {
   RewashedBanner,
   PriorityBadge,
   InfoRow,
+  InfoPanel,
+  TaskCardSubject,
+  TaskCardOrderRef,
+  TaskCardActionPanel,
+  TaskCardFormField,
+  TaskCardDimensionRow,
+  TaskCardNotice,
+  type InfoIconTone,
+} from "./taskCardParts";
+import {
   formatItemMeasure,
-} from './taskCardParts';
+  formatQueueItemUnitPriceValue,
+  queueItemHasCustomPrice,
+  queueItemPricedService,
+} from "./task-card.utils";
+import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
 
 export function QueueItemCard({ item }: { item: QueueItem }) {
   const { t } = useTranslation();
@@ -88,8 +135,14 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
   const approveWasher = useApproveWasher();
   const rejectWasher = useRejectWasher();
   const completeWash = useCompleteWash();
+  const undoWashStart = useUndoWashStart();
+  const undoWashComplete = useUndoWashComplete();
+  const cancelWashJoin = useCancelWashJoin();
   const startPackaging = useStartPackaging();
   const completePackaging = useCompletePackaging();
+  const undoPackagingStart = useUndoPackagingStart();
+  const undoPackagingComplete = useUndoPackagingComplete();
+  const cancelPackagingJoin = useCancelPackagingJoin();
   const joinPackaging = useJoinPackaging();
   const approvePackager = useApprovePackager();
   const rejectPackager = useRejectPackager();
@@ -97,33 +150,59 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
   const { data: formData } = useOrderFormData();
 
   const [width, setWidth] = useState(
-    normalizeNumberInputValue(item.width) || '',
+    normalizeNumberInputValue(item.width) || "",
   );
   const [length, setLength] = useState(
-    normalizeNumberInputValue(item.length) || '',
+    normalizeNumberInputValue(item.length) || "",
   );
   // kg xizmatlar uchun vazn (`area` maydonida saqlanadi).
   const [weight, setWeight] = useState(
-    item.unitType === 'kg'
-      ? normalizeNumberInputValue(item.area) || ''
-      : '',
+    item.unitType === "kg" ? normalizeNumberInputValue(item.area) || "" : "",
   );
-  const [unitPrice, setUnitPrice] = useState(
-    item.unitPrice ?? item.catalogUnitPrice ?? '',
+  const [unitPrice, setUnitPrice] = useState(() =>
+    formatQueueItemUnitPriceValue(item),
   );
-  const [rack, setRack] = useState('');
+  const [rack, setRack] = useState("");
+  const [dryingLocation, setDryingLocation] = useState(
+    item.dryingLocation ?? "",
+  );
+  const packRules = useCompanyFieldRules();
+  // Javon raqami — rejimi korxona sozlamasidan (ilgari hammaga majburiy edi).
+  const rackVisible = isFieldVisible(COMPANY_FIELDS.PACKAGING_RACK, packRules);
+  const rackRequired = isFieldRequired(
+    COMPANY_FIELDS.PACKAGING_RACK,
+    packRules,
+  );
+  const dryingVisible = isFieldVisible(
+    COMPANY_FIELDS.DRYING_LOCATION,
+    packRules,
+  );
+  const dryingRequired = isFieldRequired(
+    COMPANY_FIELDS.DRYING_LOCATION,
+    packRules,
+  );
   const [confirmCompleteWash, setConfirmCompleteWash] = useState(false);
   const [confirmRewash, setConfirmRewash] = useState(false);
   // Qayta yuvishga yuborishda sabab + rasm (yuvuvchi/qadoqlovchi).
-  const [rewashNote, setRewashNote] = useState('');
-  const [rewashCategory, setRewashCategory] = useState<RewashCategory | ''>('');
+  const [rewashNote, setRewashNote] = useState("");
+  const [rewashCategory, setRewashCategory] = useState<RewashCategory | "">("");
   const [rewashExtra, setRewashExtra] = useState<RewashCategory[]>([]);
   const [rewashPhotos, setRewashPhotos] = useState<string[]>([]);
   const [confirmStartPackaging, setConfirmStartPackaging] = useState(false);
-  const [confirmCompletePackaging, setConfirmCompletePackaging] = useState(false);
+  const [confirmCompletePackaging, setConfirmCompletePackaging] =
+    useState(false);
   const [confirmStartWash, setConfirmStartWash] = useState(false);
   const [confirmJoinWash, setConfirmJoinWash] = useState(false);
   const [confirmJoinPackaging, setConfirmJoinPackaging] = useState(false);
+  const [confirmUndo, setConfirmUndo] = useState<
+    | null
+    | "wash_start"
+    | "wash_complete"
+    | "wash_join"
+    | "pack_start"
+    | "pack_complete"
+    | "pack_join"
+  >(null);
   // Yuvish/qadoqlashni boshlashda belgilanadigan yordamchilar + ulush
   const [startHelpers, setStartHelpers] = useState<string[]>([]);
   const [startPackHelpers, setStartPackHelpers] = useState<string[]>([]);
@@ -131,12 +210,45 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
   const [startPackPercents, setStartPackPercents] = useState<PercentMap>({});
   // Tahrirlash dialogi (yuvuvchi va qadoqlovchi umumiy)
   const [editOpen, setEditOpen] = useState(false);
-  const [editKind, setEditKind] = useState<'washer' | 'packager'>('washer');
+  const [editKind, setEditKind] = useState<"washer" | "packager">("washer");
   const [rewashHistoryOpen, setRewashHistoryOpen] = useState(false);
 
-  const isWasher = user?.role === 'washer';
-  const isAdmin = user?.role === 'company_admin';
-  const isPackager = user?.role === 'packager';
+  useEffect(() => {
+    setUnitPrice(formatQueueItemUnitPriceValue(item));
+  }, [item]);
+
+  const pricedService = useMemo(() => queueItemPricedService(item), [item]);
+  const customUnitPrice = queueItemHasCustomPrice(item);
+  const catalogUnitPrice = pricedService
+    ? resolveCatalogUnitPrice(pricedService)
+    : null;
+  const hasAgreedOverride = Boolean(
+    item.servicePriceOverrides?.some(
+      (o) => o.serviceId === item.serviceId && o.unitPrice,
+    ),
+  );
+  const isWasher = user?.role === "washer";
+  const isAdmin = user?.role === "company_admin";
+  const agreedUnitPrice = useMemo(
+    () => resolveAgreedUnitPrice(item.serviceId, item.servicePriceOverrides),
+    [item.serviceId, item.servicePriceOverrides],
+  );
+  const restrictAgreedPrice = isWasher && !isAdmin;
+  const unitPriceAboveAgreed =
+    restrictAgreedPrice &&
+    isUnitPriceAboveAgreed(
+      unitPrice,
+      item.serviceId,
+      item.servicePriceOverrides,
+    );
+  const unitPriceAboveAgreedMessage =
+    unitPriceAboveAgreed && agreedUnitPrice != null
+      ? t("tasks.queue.unitPriceAboveAgreed", {
+          price: formatMoney(agreedUnitPrice),
+        })
+      : null;
+
+  const isPackager = user?.role === "packager";
   const canManageWashers = isAdmin || (isWasher && item.isLead);
   const canManagePackagers = isAdmin || (isPackager && item.isPackLead);
   const washerOptions = (formData?.washers ?? []).filter(
@@ -154,22 +266,24 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
     label: p.fullName,
   }));
 
+  // Boshlashdagi jamoa: yetakchi (joriy xodim) + yordamchilar.
+  const userId = user?.id;
   const washStartTeamIds = useMemo(
-    () => (user?.id ? [user.id, ...startHelpers] : [...startHelpers]),
-    [user?.id, startHelpers],
+    () => (userId ? [userId, ...startHelpers] : [...startHelpers]),
+    [userId, startHelpers],
   );
   const packStartTeamIds = useMemo(
-    () => (user?.id ? [user.id, ...startPackHelpers] : [...startPackHelpers]),
-    [user?.id, startPackHelpers],
+    () => (userId ? [userId, ...startPackHelpers] : [...startPackHelpers]),
+    [userId, startPackHelpers],
   );
 
-  useEffect(() => {
-    setStartWashPercents(equalPercents(washStartTeamIds));
-  }, [washStartTeamIds.join('|')]);
-
-  useEffect(() => {
-    setStartPackPercents(equalPercents(packStartTeamIds));
-  }, [packStartTeamIds.join('|')]);
+  // Jamoa tarkibi o'zgarsa — ulushlar tengdan qayta boshlanadi.
+  useOnValueChange(washStartTeamIds.join("|"), () =>
+    setStartWashPercents(equalPercents(washStartTeamIds)),
+  );
+  useOnValueChange(packStartTeamIds.join("|"), () =>
+    setStartPackPercents(equalPercents(packStartTeamIds)),
+  );
 
   const washStartRows = useMemo(
     () =>
@@ -178,8 +292,8 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
         isLead: id === user?.id,
         fullName:
           id === user?.id
-            ? (user?.fullName ?? t('tasks.washers.lead'))
-            : (formData?.washers.find((w) => w.id === id)?.fullName ?? '—'),
+            ? (user?.fullName ?? t("tasks.washers.lead"))
+            : (formData?.washers.find((w) => w.id === id)?.fullName ?? "—"),
       })),
     [washStartTeamIds, user?.id, user?.fullName, formData?.washers, t],
   );
@@ -190,8 +304,8 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
         isLead: id === user?.id,
         fullName:
           id === user?.id
-            ? (user?.fullName ?? t('tasks.washers.lead'))
-            : (formData?.packagers.find((p) => p.id === id)?.fullName ?? '—'),
+            ? (user?.fullName ?? t("tasks.washers.lead"))
+            : (formData?.packagers.find((p) => p.id === id)?.fullName ?? "—"),
       })),
     [packStartTeamIds, user?.id, user?.fullName, formData?.packagers, t],
   );
@@ -203,6 +317,15 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
     startPackHelpers.length === 0 ||
     sharesSumOk(percentSum(packStartTeamIds, startPackPercents));
 
+  const measurePreview = useMemo(() => {
+    if (item.unitType !== "sq_meter") return null;
+    const w = toNumberValue(width);
+    const l = toNumberValue(length);
+    if (!w || !l) return null;
+    const area = formatMeasureValue(String(w * l));
+    return area ? `${t("common.fields.area")}: ${area} m²` : null;
+  }, [item.unitType, width, length, t]);
+
   const unitLabel = item.unitType ? serviceUnits[item.unitType] : null;
   // "Bajarilgan" tarixidan kelgan yozuv (bajarilgan ish jurnali). Bunda harakat
   // tugmalari ko'rsatilmaydi — buyumning joriy holati QUEUED (qayta yuvish) bo'lsa ham.
@@ -211,17 +334,230 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
   const actingAsPackager = isPackager && !isWorkLogEntry;
   const isHistoryItem =
     isWorkLogEntry ||
-    (isWasher && item.itemStatus !== 'queued' && item.itemStatus !== 'washing') ||
+    (isWasher &&
+      item.itemStatus !== "queued" &&
+      item.itemStatus !== "washing") ||
     (isPackager &&
-      item.itemStatus !== 'washed' &&
-      item.itemStatus !== 'packaging');
+      item.itemStatus !== "washed" &&
+      item.itemStatus !== "packaging");
+  // Ish jurnali yozuvi — amallar buyum ID si bilan (log.id emas).
+  const actionItemId = item.orderItemId ?? item.id;
+
+  // Haydovchi kartasi bilan bir xil: yordamchi + asosiy CTA pastki footerda.
+  const secondaryActions: TaskCardSecondaryAction[] = [];
+  let primaryAction: ReactNode = null;
+
+  if (actingAsWasher && item.itemStatus === "queued") {
+    primaryAction = (
+      <Button
+        onClick={() => setConfirmStartWash(true)}
+        disabled={measureAndWash.isPending || !washStartSharesOk || unitPriceAboveAgreed}
+      >
+        {t("tasks.actions.startWash")}
+      </Button>
+    );
+  } else if (actingAsWasher && item.itemStatus === "washing" && item.isMyWash) {
+    if (item.isLead || isAdmin) {
+      secondaryActions.push({
+        key: "undo-wash-start",
+        label: t("tasks.actions.undoWashStart"),
+        icon: Undo2,
+        destructive: true,
+        onClick: () => setConfirmUndo("wash_start"),
+        disabled: undoWashStart.isPending,
+      });
+    } else {
+      secondaryActions.push({
+        key: "cancel-wash-join",
+        label: t("tasks.actions.cancelWashJoin"),
+        icon: Undo2,
+        destructive: true,
+        onClick: () => setConfirmUndo("wash_join"),
+        disabled: cancelWashJoin.isPending,
+      });
+    }
+    if (canManageWashers && washerOptions.length > 0) {
+      secondaryActions.push({
+        key: "edit-washers",
+        label: t("tasks.washers.edit"),
+        icon: Pencil,
+        onClick: () => {
+          setEditKind("washer");
+          setEditOpen(true);
+        },
+      });
+    }
+    primaryAction = (
+      <Button
+        onClick={() => setConfirmCompleteWash(true)}
+        disabled={
+          completeWash.isPending || (dryingRequired && !dryingLocation.trim())
+        }
+      >
+        {t("tasks.actions.completeWash")}
+      </Button>
+    );
+  } else if (
+    actingAsWasher &&
+    item.itemStatus === "washing" &&
+    item.isMyPending
+  ) {
+    primaryAction = (
+      <Button
+        variant="outline"
+        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+        onClick={() => setConfirmUndo("wash_join")}
+        disabled={cancelWashJoin.isPending}
+      >
+        {t("tasks.actions.cancelWashJoin")}
+      </Button>
+    );
+  } else if (
+    actingAsWasher &&
+    item.itemStatus === "washing" &&
+    !item.isMyWash &&
+    !item.isMyPending
+  ) {
+    primaryAction = (
+      <Button
+        onClick={() => setConfirmJoinWash(true)}
+        disabled={joinWash.isPending}
+      >
+        {t("tasks.actions.joinWash")}
+      </Button>
+    );
+  } else if (actingAsPackager && item.itemStatus === "washed") {
+    secondaryActions.push({
+      key: "rewash",
+      label: t("tasks.actions.rewash"),
+      icon: RefreshCw,
+      onClick: () => {
+        setRewashNote("");
+        setRewashPhotos([]);
+        setConfirmRewash(true);
+      },
+      disabled: rewash.isPending,
+    });
+    primaryAction = (
+      <Button
+        onClick={() => setConfirmStartPackaging(true)}
+        disabled={startPackaging.isPending || !packStartSharesOk}
+      >
+        {t("tasks.actions.startPackaging")}
+      </Button>
+    );
+  } else if (
+    actingAsPackager &&
+    item.itemStatus === "packaging" &&
+    item.isMyPackaging
+  ) {
+    if (item.isPackLead || isAdmin) {
+      secondaryActions.push({
+        key: "undo-pack-start",
+        label: t("tasks.actions.undoPackagingStart"),
+        icon: Undo2,
+        destructive: true,
+        onClick: () => setConfirmUndo("pack_start"),
+        disabled: undoPackagingStart.isPending,
+      });
+    } else {
+      secondaryActions.push({
+        key: "cancel-pack-join",
+        label: t("tasks.actions.cancelPackagingJoin"),
+        icon: Undo2,
+        destructive: true,
+        onClick: () => setConfirmUndo("pack_join"),
+        disabled: cancelPackagingJoin.isPending,
+      });
+    }
+    if (canManagePackagers && packagerOptions.length > 0) {
+      secondaryActions.push({
+        key: "edit-packagers",
+        label: t("tasks.packagers.edit"),
+        icon: Pencil,
+        onClick: () => {
+          setEditKind("packager");
+          setEditOpen(true);
+        },
+      });
+    }
+    primaryAction = (
+      <Button
+        onClick={() => setConfirmCompletePackaging(true)}
+        disabled={(rackRequired && !rack) || completePackaging.isPending}
+      >
+        {t("tasks.actions.completePackaging")}
+      </Button>
+    );
+  } else if (
+    actingAsPackager &&
+    item.itemStatus === "packaging" &&
+    item.isMyPendingPackaging
+  ) {
+    primaryAction = (
+      <Button
+        variant="outline"
+        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+        onClick={() => setConfirmUndo("pack_join")}
+        disabled={cancelPackagingJoin.isPending}
+      >
+        {t("tasks.actions.cancelPackagingJoin")}
+      </Button>
+    );
+  } else if (
+    actingAsPackager &&
+    item.itemStatus === "packaging" &&
+    !item.isMyPackaging &&
+    !item.isMyPendingPackaging
+  ) {
+    primaryAction = (
+      <Button
+        onClick={() => setConfirmJoinPackaging(true)}
+        disabled={joinPackaging.isPending}
+      >
+        {t("tasks.actions.joinPackaging")}
+      </Button>
+    );
+  } else if (
+    isWorkLogEntry &&
+    item.workLogStatus === "counted" &&
+    item.workLogRole === "washer" &&
+    item.itemStatus === "washed"
+  ) {
+    primaryAction = (
+      <Button
+        variant="outline"
+        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+        onClick={() => setConfirmUndo("wash_complete")}
+        disabled={undoWashComplete.isPending}
+      >
+        {t("tasks.actions.undoWashComplete")}
+      </Button>
+    );
+  } else if (
+    isWorkLogEntry &&
+    item.workLogStatus === "counted" &&
+    item.workLogRole === "packager" &&
+    item.itemStatus === "packaged"
+  ) {
+    primaryAction = (
+      <Button
+        variant="outline"
+        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+        onClick={() => setConfirmUndo("pack_complete")}
+        disabled={undoPackagingComplete.isPending}
+      >
+        {t("tasks.actions.undoPackagingComplete")}
+      </Button>
+    );
+  }
 
   return (
     <Card
       className={cn(
         item.isRewash &&
-          item.itemStatus !== 'cancelled' &&
-          'border-orange-200 dark:border-orange-800/50',
+          item.itemStatus !== "cancelled" &&
+          "border-orange-200 dark:border-orange-800/50",
         orderCardHighlightClass({
           priority: item.orderPriority,
           status: item.itemStatus,
@@ -229,6 +565,10 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
       )}
     >
       <CardHeader className="space-y-3 pb-3">
+        <OrderHighlightStrip
+          priority={item.orderPriority}
+          status={item.itemStatus}
+        />
         {!isWorkLogEntry &&
           item.isRewash &&
           (isPackager ? (
@@ -241,12 +581,31 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
             />
           ))}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="font-mono text-base">{item.shortId}</CardTitle>
+          <CardTitle className="whitespace-nowrap font-mono text-base">
+            <Link
+              to={`/orders/${item.orderId}`}
+              className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+            >
+              {formatShortId(item.shortId)}
+            </Link>
+          </CardTitle>
           <div className="flex flex-wrap gap-2">
-            {!isHistoryItem && (item.stageStartedAt || item.stageElapsedMinutes != null) ? (
+            {!isHistoryItem &&
+            (item.stageStartedAt || item.stageElapsedMinutes != null) ? (
               <ElapsedTimeBadge
                 startedAt={item.stageStartedAt}
                 elapsedMinutes={item.stageElapsedMinutes}
+                context={
+                  item.itemStatus === "washing"
+                    ? "wash"
+                    : item.itemStatus === "packaging"
+                      ? "pack"
+                      : item.itemStatus === "queued" ||
+                          item.itemStatus === "washed" ||
+                          item.itemStatus === "pending_intake"
+                        ? "queue"
+                        : "generic"
+                }
               />
             ) : null}
             {(isHistoryItem || isWorkLogEntry) &&
@@ -260,16 +619,18 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
                 mode="completed"
                 context={
                   (item.stageDurationKind as
-                    | 'wash'
-                    | 'pack'
-                    | 'pickup'
-                    | 'delivery'
+                    | "wash"
+                    | "pack"
+                    | "pickup"
+                    | "delivery"
                     | undefined) ??
-                  (item.workLogRole === 'packager' ? 'pack' : 'wash')
+                  (item.workLogRole === "packager" ? "pack" : "wash")
                 }
               />
             ) : null}
-            {item.orderPriority === 'express' && <PriorityBadge priority="express" />}
+            {item.orderPriority === "express" && (
+              <PriorityBadge priority="express" status={item.itemStatus} />
+            )}
             {isWorkLogEntry && item.workLogStatus ? (
               <WorkLogBadge status={item.workLogStatus} />
             ) : (
@@ -279,160 +640,190 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
           </div>
         </div>
 
-        <p className="text-sm font-medium">
-          {item.serviceName}
-          {unitLabel ? ` · ${unitLabel}` : ''}
-        </p>
+        <TaskCardSubject serviceName={item.serviceName} unitLabel={unitLabel} />
 
         {/* Yuvuvchi/qadoqlovchi sexda ishlaydi — mijoz telefoni/manzili kerak emas,
             faqat buyurtma va mijoz nomi (kimning buyumi ekanini bilish uchun) */}
-        <div className="space-y-1 text-sm text-muted-foreground">
-          <div className="flex items-center gap-2">
-            <User className="size-3.5 shrink-0" />
-            #{item.orderNumber} · {item.customerFullName}
-          </div>
-        </div>
+        <TaskCardOrderRef
+          orderNumber={item.orderNumber}
+          customerName={item.customerFullName}
+          orderHref={`/orders/${item.orderId}`}
+        />
 
-        <div className="rounded-lg border bg-muted/30 p-3 text-sm">
+        <InfoPanel>
           <InfoRow
             icon={Ruler}
-            label={t('tasks.fields.dimensions')}
+            iconTone="neutral"
+            label={t("tasks.fields.dimensions")}
             value={formatItemMeasure(item, t)}
+            hint={
+              item.itemStatus === "queued" &&
+              item.unitType === "sq_meter" &&
+              (item.width || item.length)
+                ? t("tasks.queue.driverMeasureHint")
+                : undefined
+            }
           />
-          {item.itemStatus === 'queued' &&
-            item.unitType === 'sq_meter' &&
-            (item.width || item.length) && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t('tasks.queue.driverMeasureHint')}
-              </p>
-            )}
-          {item.washers?.length
-            ? (
-              <>
-                <InfoRow
-                  icon={Droplets}
-                  label={
-                    item.washers.length > 1
-                      ? t('tasks.washers.countLabel', { count: item.washers.length })
-                      : t('orderDetail.fields.washer')
-                  }
-                  value={item.washers
-                    .map((w) => {
-                      const pct = Math.round(Number(w.share) * 100);
-                      const pctLabel = Number.isFinite(pct) ? ` ${pct}%` : '';
-                      const name = w.isLead
-                        ? `${w.workerName} (${t('tasks.washers.lead')})`
-                        : w.workerName;
-                      return `${name}${pctLabel}`;
-                    })
-                    .join(', ')}
-                />
-                {(() => {
-                  const mine = item.washers.find((w) => w.workerId === user?.id);
-                  const pct = mine ? Math.round(Number(mine.share) * 100) : 0;
-                  return mine && pct > 0 && pct < 100 ? (
-                    <InfoRow
-                      icon={Percent}
-                      label={t('tasks.washers.myShare')}
-                      value={`${pct}%`}
-                    />
-                  ) : null;
-                })()}
-              </>
+          {item.washers?.length ? (
+            <>
+              <InfoRow
+                icon={Droplets}
+                iconTone="blue"
+                label={
+                  item.washers.length > 1
+                    ? t("tasks.washers.countLabel", {
+                        count: item.washers.length,
+                      })
+                    : t("orderDetail.fields.washer")
+                }
+                value={
+                  <TeamShareList
+                    members={item.washers}
+                    fallbackName={item.workerName}
+                  />
+                }
+              />
+              {(() => {
+                const mine = item.washers.find((w) => w.workerId === user?.id);
+                const pct = mine ? Math.round(Number(mine.share) * 100) : 0;
+                return mine && pct > 0 && pct < 100 ? (
+                  <InfoRow
+                    icon={Percent}
+                    iconTone="purple"
+                    label={t("tasks.washers.myShare")}
+                    value={`${pct}%`}
+                  />
+                ) : null;
+              })()}
+            </>
+          ) : (
+            item.workerName && (
+              <InfoRow
+                icon={Droplets}
+                iconTone="blue"
+                label={t("orderDetail.fields.washer")}
+                value={item.workerName}
+              />
             )
-            : item.workerName && (
-              <InfoRow icon={Droplets} label={t('orderDetail.fields.washer')} value={item.workerName} />
-            )}
-          {item.rackNumber && (
-            <InfoRow icon={Archive} label={t('orderDetail.fields.rack')} value={item.rackNumber} />
           )}
-          {item.packagers?.length
-            ? (
-              <>
-                <InfoRow
-                  icon={Package}
-                  label={
-                    item.packagers.length > 1
-                      ? t('tasks.packagers.countLabel', { count: item.packagers.length })
-                      : t('orderDetail.fields.packager')
-                  }
-                  value={item.packagers
-                    .map((p) => {
-                      const pct = Math.round(Number(p.share) * 100);
-                      const pctLabel = Number.isFinite(pct) ? ` ${pct}%` : '';
-                      const name = p.isLead
-                        ? `${p.workerName} (${t('tasks.washers.lead')})`
-                        : p.workerName;
-                      return `${name}${pctLabel}`;
-                    })
-                    .join(', ')}
-                />
-                {(() => {
-                  const mine = item.packagers.find((p) => p.workerId === user?.id);
-                  const pct = mine ? Math.round(Number(mine.share) * 100) : 0;
-                  return mine && pct > 0 && pct < 100 ? (
-                    <InfoRow icon={Percent} label={t('tasks.washers.myShare')} value={`${pct}%`} />
-                  ) : null;
-                })()}
-              </>
+          {collectItemPhysicalLocations(item, {
+            itemStatus: item.itemStatus,
+          }).map((entry) => (
+            <InfoRow
+              key={entry.code}
+              icon={physicalLocationIcon(entry.code)}
+              iconTone={physicalLocationTone(entry.code)}
+              label={t(physicalLocationLabelKey(entry.code))}
+              value={entry.value}
+            />
+          ))}
+          {item.packagers?.length ? (
+            <>
+              <InfoRow
+                icon={Package}
+                iconTone="purple"
+                label={
+                  item.packagers.length > 1
+                    ? t("tasks.packagers.countLabel", {
+                        count: item.packagers.length,
+                      })
+                    : t("orderDetail.fields.packager")
+                }
+                value={
+                  <TeamShareList
+                    members={item.packagers}
+                    fallbackName={item.packagerName}
+                  />
+                }
+              />
+              {(() => {
+                const mine = item.packagers.find(
+                  (p) => p.workerId === user?.id,
+                );
+                const pct = mine ? Math.round(Number(mine.share) * 100) : 0;
+                return mine && pct > 0 && pct < 100 ? (
+                  <InfoRow
+                    icon={Percent}
+                    iconTone="purple"
+                    label={t("tasks.washers.myShare")}
+                    value={`${pct}%`}
+                  />
+                ) : null;
+              })()}
+            </>
+          ) : (
+            item.packagerName && (
+              <InfoRow
+                icon={Package}
+                iconTone="purple"
+                label={t("orderDetail.fields.packager")}
+                value={item.packagerName}
+              />
             )
-            : item.packagerName && (
-              <InfoRow icon={Package} label={t('orderDetail.fields.packager')} value={item.packagerName} />
-            )}
+          )}
           {isWorkLogEntry && item.completedAt && (
             <InfoRow
-              icon={Clock}
-              label={t('tasks.workLog.completedAt')}
+              icon={CalendarCheck}
+              iconTone="green"
+              label={t("tasks.workLog.completedAt")}
               value={formatDateTime(item.completedAt)}
             />
           )}
-          {(isWorkLogEntry || isHistoryItem) && (() => {
-            const mins =
-              item.completedDurationMinutes ??
-              resolveItemProcessMinutes(item).minutes;
-            if (mins == null) return null;
-            const ctx =
-              item.stageDurationKind ??
-              (item.workLogRole === 'packager' ? 'pack' : 'wash');
-            const labelKey =
-              ctx === 'pack'
-                ? 'tasks.timing.packDurationLabel'
-                : 'tasks.timing.washDurationLabel';
-            const valueKey =
-              ctx === 'pack'
-                ? 'tasks.timing.packCompleted'
-                : 'tasks.timing.washCompleted';
-            return (
+          {(isWorkLogEntry || isHistoryItem) &&
+            (() => {
+              const mins =
+                item.completedDurationMinutes ??
+                resolveItemProcessMinutes(item).minutes;
+              if (mins == null) return null;
+              const ctx =
+                item.stageDurationKind ??
+                (item.workLogRole === "packager" ? "pack" : "wash");
+              const labelKey =
+                ctx === "pack"
+                  ? "tasks.timing.packDurationLabel"
+                  : "tasks.timing.washDurationLabel";
+              return (
+                <InfoRow
+                  icon={Timer}
+                  iconTone={ctx === "pack" ? "amber" : "blue"}
+                  label={t(labelKey)}
+                  value={formatDurationMinutes(mins, t)}
+                />
+              );
+            })()}
+          {!isWorkLogEntry &&
+            isHistoryItem &&
+            item.updatedAt &&
+            item.completedDurationMinutes == null && (
               <InfoRow
-                icon={Clock}
-                label={t(labelKey)}
-                value={t(valueKey, {
-                  time: formatDurationMinutes(mins, t),
-                })}
+                icon={History}
+                iconTone="neutral"
+                label={t("customers.detail.updatedAt")}
+                value={formatDateTime(item.updatedAt)}
               />
-            );
-          })()}
-          {!isWorkLogEntry && isHistoryItem && item.updatedAt && item.completedDurationMinutes == null && (
-            <InfoRow
-              icon={Clock}
-              label={t('customers.detail.updatedAt')}
-              value={formatDateTime(item.updatedAt)}
-            />
-          )}
+            )}
           {(item.rewashCount ?? 0) > 0 && (item.washCount ?? 0) > 0 && (
             <InfoRow
               icon={RefreshCw}
-              label={t('tasks.queue.washCountLabel')}
-              value={t('tasks.queue.washCountValue', { count: item.washCount ?? 0 })}
+              iconTone="orange"
+              label={t("tasks.queue.washCountLabel")}
+              value={t("tasks.queue.washCountValue", {
+                count: item.washCount ?? 0,
+              })}
             />
           )}
           {item.orderNotes && (
-            <InfoRow icon={StickyNote} label={t('common.fields.notes')} value={item.orderNotes} />
+            <InfoRow
+              icon={StickyNote}
+              iconTone="neutral"
+              label={t("common.fields.notes")}
+              value={item.orderNotes}
+            />
           )}
-        </div>
+        </InfoPanel>
       </CardHeader>
 
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-4 px-4 py-4 sm:px-6">
         {((item.defectPhotos?.length ?? 0) > 0 || !!item.defectNote) && (
           <DefectView photos={item.defectPhotos} note={item.defectNote} />
         )}
@@ -440,7 +831,7 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
             faqat QAYTGAN yozuv uchun. Hisoblangan (counted) yozuvda eski sababni
             ko'rsatmaymiz (chalkashmaslik uchun). */}
         {((!isWorkLogEntry && item.isRewash) ||
-          item.workLogStatus === 'returned') &&
+          item.workLogStatus === "returned") &&
           ((item.rewashPhotos?.length ?? 0) > 0 ||
             !!item.rewashReason ||
             !!item.rewashCategory) && (
@@ -451,7 +842,7 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
                 extraCategories: item.rewashExtraCategories,
                 note: item.rewashReason,
               })}
-              title={t('tasks.queue.rewashReasonTitle')}
+              title={t("tasks.queue.rewashReasonTitle")}
             />
           )}
         {!isWorkLogEntry && (item.rewashCount ?? 0) >= 1 && (
@@ -461,213 +852,189 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
             className="inline-flex items-center gap-1.5 text-sm font-medium text-orange-700 hover:underline dark:text-orange-300"
           >
             <RefreshCw className="size-3.5" />
-            {t('tasks.queue.rewashHistoryTrigger', { count: item.rewashCount ?? 0 })}
+            {t("tasks.queue.rewashHistoryTrigger", {
+              count: item.rewashCount ?? 0,
+            })}
           </button>
         )}
-        {actingAsWasher && item.itemStatus === 'queued' && (
-          <div className="space-y-2">
-            <p className="text-sm font-medium">
-              {item.isRewash ? t('tasks.queue.rewashHint') : t('tasks.queue.washHint')}
-            </p>
-            <div className="space-y-3">
-              {item.unitType === 'sq_meter' && (
-                <div className="flex flex-wrap items-end gap-2">
-                  <MoneyInput
-                    placeholder={t('createOrder.fields.width')}
-                    value={width}
-                    onChange={setWidth}
-                    className="w-24"
-                  />
-                  <MoneyInput
-                    placeholder={t('createOrder.fields.length')}
-                    value={length}
-                    onChange={setLength}
-                    className="w-24"
-                  />
-                </div>
-              )}
-              {item.unitType === 'kg' && (
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">
-                    {t('createOrder.fields.weight')}
-                  </p>
-                  <MoneyInput
-                    placeholder={t('createOrder.fields.weight')}
-                    value={weight}
-                    onChange={setWeight}
-                    className="w-32"
-                  />
-                </div>
-              )}
-              <div className="flex flex-wrap items-end gap-2">
-                <div className="space-y-1">
-                  <p className="text-xs text-muted-foreground">
-                    {t('createOrder.item.unitPrice')}
-                  </p>
-                  <MoneyInput
-                    value={unitPrice}
-                    onChange={setUnitPrice}
-                    className="w-32"
-                  />
-                </div>
-                <Button
-                  size="sm"
-                  onClick={() => setConfirmStartWash(true)}
-                  disabled={measureAndWash.isPending || !washStartSharesOk}
-                >
-                  {t('tasks.actions.startWash')}
-                </Button>
-              </div>
-              {washerOptions.length > 0 && (
-                <div className="space-y-1.5">
-                  <p className="text-xs text-muted-foreground">
-                    {t('tasks.washers.assignHelpers')}
-                  </p>
-                  <SearchableMultiSelect
-                    values={startHelpers}
-                    onValuesChange={setStartHelpers}
-                    options={washerSelectOptions}
-                    placeholder={t('tasks.washers.selectPlaceholder')}
-                    searchPlaceholder={t('common.search.placeholder')}
-                    emptyMessage={t('common.search.noResults')}
-                  />
-                </div>
-              )}
-              {startHelpers.length > 0 && (
-                <TeamShareFields
-                  kind="washer"
-                  rows={washStartRows}
-                  percents={startWashPercents}
-                  onPercentsChange={setStartWashPercents}
-                  onEqualize={() =>
-                    setStartWashPercents(equalPercents(washStartTeamIds))
-                  }
+        {actingAsWasher && item.itemStatus === "queued" && (
+          <TaskCardActionPanel
+            title={
+              item.isRewash
+                ? t("tasks.queue.rewashHint")
+                : t("tasks.queue.washHint")
+            }
+            description={
+              item.isRewash ? undefined : t("tasks.queue.washHintDesc")
+            }
+          >
+            {item.unitType === "sq_meter" && (
+              <TaskCardDimensionRow
+                widthLabel={t("createOrder.fields.width")}
+                lengthLabel={t("createOrder.fields.length")}
+                width={width}
+                length={length}
+                onWidthChange={setWidth}
+                onLengthChange={setLength}
+                preview={measurePreview}
+              />
+            )}
+            {item.unitType === "kg" && (
+              <TaskCardFormField label={t("createOrder.fields.weight")}>
+                <MoneyInput
+                  value={weight}
+                  onChange={setWeight}
+                  className="h-10 w-full"
                 />
-              )}
-            </div>
-          </div>
-        )}
-        {actingAsWasher && item.itemStatus === 'washing' && item.isMyWash && (
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">{t('tasks.queue.washingHint')}</p>
-
-            {/* Kutilayotgan qo'shilish so'rovlari — asosiy yuvuvchi/admin tasdiqlaydi */}
-            {canManageWashers && !!item.pendingWashers?.length && (
-              <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 dark:border-amber-800/50 dark:bg-amber-950/20">
-                <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
-                  {t('tasks.washers.pendingRequests')}
+              </TaskCardFormField>
+            )}
+            <TaskCardFormField label={t("createOrder.item.unitPrice")}>
+              <MoneyInput
+                value={unitPrice}
+                onChange={setUnitPrice}
+                className={cn(
+                  "h-10 w-full",
+                  unitPriceAboveAgreed && "border-destructive",
+                )}
+                aria-invalid={unitPriceAboveAgreed || undefined}
+              />
+              {unitPriceAboveAgreedMessage ? (
+                <p className="mt-1.5 text-xs text-destructive">
+                  {unitPriceAboveAgreedMessage}
                 </p>
+              ) : null}
+              {customUnitPrice && catalogUnitPrice != null && !unitPriceAboveAgreed ? (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  {hasAgreedOverride ? (
+                    <Badge variant="outline" className="text-[10px]">
+                      {t("orderDetail.pricing.agreedPrice")}
+                    </Badge>
+                  ) : null}
+                  <p className="text-xs text-muted-foreground">
+                    {t("orderDetail.pricing.catalogPrice", {
+                      price: formatMoney(catalogUnitPrice),
+                    })}
+                  </p>
+                </div>
+              ) : null}
+            </TaskCardFormField>
+            {washerOptions.length > 0 && (
+              <TaskCardFormField label={t("tasks.washers.assignHelpers")}>
+                <SearchableMultiSelect
+                  values={startHelpers}
+                  onValuesChange={setStartHelpers}
+                  options={washerSelectOptions}
+                  placeholder={t("tasks.washers.selectPlaceholder")}
+                  searchPlaceholder={t("common.search.placeholder")}
+                  emptyMessage={t("common.search.noResults")}
+                />
+              </TaskCardFormField>
+            )}
+            {startHelpers.length > 0 && (
+              <TeamShareFields
+                kind="washer"
+                rows={washStartRows}
+                percents={startWashPercents}
+                onPercentsChange={setStartWashPercents}
+                onEqualize={() =>
+                  setStartWashPercents(equalPercents(washStartTeamIds))
+                }
+                className="border-0 bg-muted/30"
+              />
+            )}
+          </TaskCardActionPanel>
+        )}
+        {actingAsWasher && item.itemStatus === "washing" && item.isMyWash && (
+          <TaskCardActionPanel
+            title={t("tasks.queue.sectionMyActive")}
+            description={t("tasks.queue.washingHint")}
+          >
+            {canManageWashers && !!item.pendingWashers?.length ? (
+              <TaskCardNotice title={t("tasks.washers.pendingRequests")}>
                 {item.pendingWashers.map((w) => (
-                  <div key={w.workerId} className="flex items-center justify-between gap-2">
-                    <span className="text-sm">{w.workerName}</span>
-                    <div className="flex gap-1.5">
+                  <div
+                    key={w.workerId}
+                    className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <span className="text-sm text-foreground">
+                      {w.workerName}
+                    </span>
+                    <div className="flex gap-2 [&_button]:flex-1 sm:[&_button]:flex-none">
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 px-2"
+                        className="h-8"
                         onClick={() =>
-                          approveWasher.mutate({ itemId: item.id, workerId: w.workerId })
+                          approveWasher.mutate({
+                            itemId: item.id,
+                            workerId: w.workerId,
+                          })
                         }
                         disabled={approveWasher.isPending}
                       >
-                        {t('tasks.washers.approve')}
+                        {t("tasks.washers.approve")}
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-7 px-2 text-destructive"
+                        className="h-8 text-destructive"
                         onClick={() =>
-                          rejectWasher.mutate({ itemId: item.id, workerId: w.workerId })
+                          rejectWasher.mutate({
+                            itemId: item.id,
+                            workerId: w.workerId,
+                          })
                         }
                         disabled={rejectWasher.isPending}
                       >
-                        {t('tasks.washers.reject')}
+                        {t("tasks.washers.reject")}
                       </Button>
                     </div>
                   </div>
                 ))}
-              </div>
-            )}
-
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => setConfirmCompleteWash(true)} disabled={completeWash.isPending}>
-                {t('tasks.actions.completeWash')}
-              </Button>
-              {canManageWashers && washerOptions.length > 0 && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setEditKind('washer');
-                    setEditOpen(true);
-                  }}
-                >
-                  {t('tasks.washers.edit')}
-                </Button>
-              )}
-            </div>
-          </div>
+              </TaskCardNotice>
+            ) : null}
+            {dryingVisible ? (
+              <TaskCardFormField
+                label={
+                  dryingRequired
+                    ? `${t(physicalLocationLabelKey("drying_location"))} *`
+                    : t(physicalLocationLabelKey("drying_location"))
+                }
+              >
+                <Input
+                  value={dryingLocation}
+                  onChange={(e) => setDryingLocation(e.target.value)}
+                  placeholder={t("tasks.queue.dryingLocationPlaceholder")}
+                  className="h-10 w-full"
+                />
+              </TaskCardFormField>
+            ) : null}
+          </TaskCardActionPanel>
         )}
-        {actingAsWasher && item.itemStatus === 'washing' && !item.isMyWash && (
-          <div className="space-y-2">
-            {item.isMyPending ? (
-              <p className="text-sm font-medium text-amber-600 dark:text-amber-400">
-                {t('tasks.washers.requestPending')}
-              </p>
-            ) : (
-              <>
-                <p className="text-sm text-muted-foreground">{t('tasks.queue.joinWashHint')}</p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setConfirmJoinWash(true)}
-                  disabled={joinWash.isPending}
-                >
-                  {t('tasks.actions.joinWash')}
-                </Button>
-              </>
-            )}
-          </div>
+        {actingAsWasher && item.itemStatus === "washing" && !item.isMyWash && (
+          <TaskCardActionPanel
+            title={t("tasks.queue.sectionJoinable")}
+            description={
+              item.isMyPending
+                ? t("tasks.washers.requestPending")
+                : t("tasks.queue.joinWashHint")
+            }
+          />
         )}
         {/* Qadoqlashni boshlash (yuvilgan buyum) — rack yakunlashda so'raladi */}
-        {actingAsPackager && item.itemStatus === 'washed' && (
-          <div className="space-y-3">
-            <p className="text-sm font-medium">{t('tasks.queue.packageHint')}</p>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                onClick={() => setConfirmStartPackaging(true)}
-                disabled={startPackaging.isPending || !packStartSharesOk}
-              >
-                {t('tasks.actions.startPackaging')}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setRewashNote('');
-                  setRewashPhotos([]);
-                  setConfirmRewash(true);
-                }}
-                disabled={rewash.isPending}
-              >
-                {t('tasks.actions.rewash')}
-              </Button>
-            </div>
+        {actingAsPackager && item.itemStatus === "washed" && (
+          <TaskCardActionPanel title={t("tasks.queue.packageHint")}>
             {packagerOptions.length > 0 && (
-              <div className="space-y-1.5">
-                <p className="text-xs text-muted-foreground">
-                  {t('tasks.packagers.assignHelpers')}
-                </p>
+              <TaskCardFormField label={t("tasks.packagers.assignHelpers")}>
                 <SearchableMultiSelect
                   values={startPackHelpers}
                   onValuesChange={setStartPackHelpers}
                   options={packagerSelectOptions}
-                  placeholder={t('tasks.packagers.selectPlaceholder')}
-                  searchPlaceholder={t('common.search.placeholder')}
-                  emptyMessage={t('common.search.noResults')}
+                  placeholder={t("tasks.packagers.selectPlaceholder")}
+                  searchPlaceholder={t("common.search.placeholder")}
+                  emptyMessage={t("common.search.noResults")}
                 />
-              </div>
+              </TaskCardFormField>
             )}
             {startPackHelpers.length > 0 && (
               <TeamShareFields
@@ -678,125 +1045,122 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
                 onEqualize={() =>
                   setStartPackPercents(equalPercents(packStartTeamIds))
                 }
+                className="border-0 bg-muted/30"
               />
             )}
-          </div>
+          </TaskCardActionPanel>
         )}
 
-        {/* Qadoqlash jarayonida — faol qadoqlovchi */}
-        {actingAsPackager && item.itemStatus === 'packaging' && item.isMyPackaging && (
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">{t('tasks.queue.packagingHint')}</p>
-
-            {canManagePackagers && !!item.pendingPackagers?.length && (
-              <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 dark:border-amber-800/50 dark:bg-amber-950/20">
-                <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
-                  {t('tasks.packagers.pendingRequests')}
-                </p>
-                {item.pendingPackagers.map((p) => (
-                  <div key={p.workerId} className="flex items-center justify-between gap-2">
-                    <span className="text-sm">{p.workerName}</span>
-                    <div className="flex gap-1.5">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 px-2"
-                        onClick={() =>
-                          approvePackager.mutate({ itemId: item.id, workerId: p.workerId })
-                        }
-                        disabled={approvePackager.isPending}
-                      >
-                        {t('tasks.washers.approve')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-2 text-destructive"
-                        onClick={() =>
-                          rejectPackager.mutate({ itemId: item.id, workerId: p.workerId })
-                        }
-                        disabled={rejectPackager.isPending}
-                      >
-                        {t('tasks.washers.reject')}
-                      </Button>
+        {actingAsPackager &&
+          item.itemStatus === "packaging" &&
+          item.isMyPackaging && (
+            <TaskCardActionPanel
+              title={t("tasks.queue.sectionMyActive")}
+              description={t("tasks.queue.packagingHint")}
+            >
+              {canManagePackagers && !!item.pendingPackagers?.length ? (
+                <TaskCardNotice title={t("tasks.packagers.pendingRequests")}>
+                  {item.pendingPackagers.map((p) => (
+                    <div
+                      key={p.workerId}
+                      className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <span className="text-sm text-foreground">
+                        {p.workerName}
+                      </span>
+                      <div className="flex gap-2 [&_button]:flex-1 sm:[&_button]:flex-none">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8"
+                          onClick={() =>
+                            approvePackager.mutate({
+                              itemId: item.id,
+                              workerId: p.workerId,
+                            })
+                          }
+                          disabled={approvePackager.isPending}
+                        >
+                          {t("tasks.washers.approve")}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 text-destructive"
+                          onClick={() =>
+                            rejectPackager.mutate({
+                              itemId: item.id,
+                              workerId: p.workerId,
+                            })
+                          }
+                          disabled={rejectPackager.isPending}
+                        >
+                          {t("tasks.washers.reject")}
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                  ))}
+                </TaskCardNotice>
+              ) : null}
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                placeholder={t('orderDetail.fields.rack')}
-                value={rack}
-                onChange={(e) => setRack(e.target.value)}
-                className="w-28"
-              />
-              <Button
-                size="sm"
-                onClick={() => setConfirmCompletePackaging(true)}
-                disabled={!rack || completePackaging.isPending}
-              >
-                {t('tasks.actions.completePackaging')}
-              </Button>
-              {canManagePackagers && packagerOptions.length > 0 && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setEditKind('packager');
-                    setEditOpen(true);
-                  }}
+              {rackVisible ? (
+                <TaskCardFormField
+                  label={
+                    rackRequired
+                      ? `${t(physicalLocationLabelKey("packaging_rack"))} *`
+                      : t(physicalLocationLabelKey("packaging_rack"))
+                  }
                 >
-                  {t('tasks.packagers.edit')}
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
+                  <Input
+                    value={rack}
+                    onChange={(e) => setRack(e.target.value)}
+                    className="h-10 w-full sm:max-w-xs"
+                  />
+                </TaskCardFormField>
+              ) : null}
+            </TaskCardActionPanel>
+          )}
 
-        {/* Qadoqlanayotgan buyum — men faol emas: qo'shilish so'rovi */}
-        {actingAsPackager && item.itemStatus === 'packaging' && !item.isMyPackaging && (
-          <div className="space-y-2">
-            {item.isMyPendingPackaging ? (
-              <p className="text-sm font-medium text-amber-600 dark:text-amber-400">
-                {t('tasks.packagers.requestPending')}
-              </p>
-            ) : (
-              <>
-                <p className="text-sm text-muted-foreground">{t('tasks.queue.joinPackagingHint')}</p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setConfirmJoinPackaging(true)}
-                  disabled={joinPackaging.isPending}
-                >
-                  {t('tasks.actions.joinPackaging')}
-                </Button>
-              </>
-            )}
-          </div>
-        )}
-        <Button size="sm" variant="outline" asChild>
-          <Link to={`/orders/${item.orderId}`}>{t('tasks.actions.viewOrder')}</Link>
-        </Button>
+        {actingAsPackager &&
+          item.itemStatus === "packaging" &&
+          !item.isMyPackaging && (
+            <TaskCardActionPanel
+              title={t("tasks.queue.sectionJoinable")}
+              description={
+                item.isMyPendingPackaging
+                  ? t("tasks.packagers.requestPending")
+                  : t("tasks.queue.joinPackagingHint")
+              }
+            />
+          )}
       </CardContent>
+
+      <TaskCardFooter secondary={secondaryActions} primary={primaryAction} />
 
       <ConfirmDialog
         open={confirmCompleteWash}
         onOpenChange={setConfirmCompleteWash}
-        title={t('tasks.confirm.completeWashTitle')}
-        description={t('tasks.confirm.completeWashDesc')}
-        onConfirm={() => { completeWash.mutate(item.id); setConfirmCompleteWash(false); }}
+        title={t("tasks.confirm.completeWashTitle")}
+        description={t("tasks.confirm.completeWashDesc")}
+        onConfirm={() => {
+          completeWash.mutate({
+            itemId: item.id,
+            dryingLocation: dryingLocation.trim() || undefined,
+          });
+          setConfirmCompleteWash(false);
+        }}
         isLoading={completeWash.isPending}
-        confirmLabel={t('common.actions.confirm')}
+        confirmDisabled={dryingRequired && !dryingLocation.trim()}
+        confirmLabel={t("common.actions.confirm")}
         confirmVariant="default"
       />
       <Dialog open={confirmRewash} onOpenChange={setConfirmRewash}>
         <DialogContent className="overflow-x-hidden sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{t('tasks.confirm.rewashTitle')}</DialogTitle>
-            <DialogDescription>{t('tasks.confirm.rewashDesc')}</DialogDescription>
+            <DialogTitle>{t("tasks.confirm.rewashTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("tasks.confirm.rewashDesc")}
+            </DialogDescription>
           </DialogHeader>
           <DialogBody className="grid gap-3">
             <RewashCategoryFields
@@ -809,14 +1173,17 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
             />
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('tasks.rewashReturn.photosLabel')}
+                {t("tasks.rewashReturn.photosLabel")}
               </label>
-              <MultiImageUpload value={rewashPhotos} onChange={setRewashPhotos} />
+              <MultiImageUpload
+                value={rewashPhotos}
+                onChange={setRewashPhotos}
+              />
             </div>
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmRewash(false)}>
-              {t('common.actions.cancel')}
+              {t("common.actions.cancel")}
             </Button>
             <Button
               onClick={() => {
@@ -829,19 +1196,18 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
                   photos: rewashPhotos.length ? rewashPhotos : undefined,
                 });
                 setConfirmRewash(false);
-                setRewashCategory('');
+                setRewashCategory("");
                 setRewashExtra([]);
-                setRewashNote('');
+                setRewashNote("");
                 setRewashPhotos([]);
               }}
               disabled={
-                rewash.isPending ||
-                !canSubmitRewash(rewashCategory, rewashNote)
+                rewash.isPending || !canSubmitRewash(rewashCategory, rewashNote)
               }
             >
               {rewash.isPending
-                ? t('common.actions.saving')
-                : t('common.actions.confirm')}
+                ? t("common.actions.saving")
+                : t("common.actions.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -849,8 +1215,8 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
       <ConfirmDialog
         open={confirmStartPackaging}
         onOpenChange={setConfirmStartPackaging}
-        title={t('tasks.confirm.startPackagingTitle')}
-        description={t('tasks.confirm.startPackagingDesc')}
+        title={t("tasks.confirm.startPackagingTitle")}
+        description={t("tasks.confirm.startPackagingDesc")}
         onConfirm={() => {
           if (!packStartSharesOk) return;
           startPackaging.mutate({
@@ -866,40 +1232,46 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
           setConfirmStartPackaging(false);
         }}
         isLoading={startPackaging.isPending}
-        confirmLabel={t('common.actions.confirm')}
+        confirmLabel={t("common.actions.confirm")}
         confirmVariant="default"
         confirmDisabled={!packStartSharesOk}
       />
       <ConfirmDialog
         open={confirmCompletePackaging}
         onOpenChange={setConfirmCompletePackaging}
-        title={t('tasks.confirm.completePackagingTitle')}
-        description={t('tasks.confirm.completePackagingDesc')}
+        title={t("tasks.confirm.completePackagingTitle")}
+        description={t("tasks.confirm.completePackagingDesc")}
         onConfirm={() => {
-          completePackaging.mutate({ itemId: item.id, rackNumber: rack || undefined });
+          completePackaging.mutate({
+            itemId: item.id,
+            rackNumber: rackVisible ? rack || undefined : undefined,
+          });
           setConfirmCompletePackaging(false);
         }}
         isLoading={completePackaging.isPending}
-        confirmLabel={t('common.actions.confirm')}
+        confirmLabel={t("common.actions.confirm")}
         confirmVariant="default"
       />
       <ConfirmDialog
         open={confirmJoinPackaging}
         onOpenChange={setConfirmJoinPackaging}
-        title={t('tasks.confirm.joinPackagingTitle')}
-        description={t('tasks.confirm.joinPackagingDesc')}
-        onConfirm={() => { joinPackaging.mutate(item.id); setConfirmJoinPackaging(false); }}
+        title={t("tasks.confirm.joinPackagingTitle")}
+        description={t("tasks.confirm.joinPackagingDesc")}
+        onConfirm={() => {
+          joinPackaging.mutate(item.id);
+          setConfirmJoinPackaging(false);
+        }}
         isLoading={joinPackaging.isPending}
-        confirmLabel={t('common.actions.confirm')}
+        confirmLabel={t("common.actions.confirm")}
         confirmVariant="default"
       />
       <ConfirmDialog
         open={confirmStartWash}
         onOpenChange={setConfirmStartWash}
-        title={t('tasks.confirm.startWashTitle')}
-        description={t('tasks.confirm.startWashDesc')}
+        title={t("tasks.confirm.startWashTitle")}
+        description={t("tasks.confirm.startWashDesc")}
         onConfirm={() => {
-          if (!washStartSharesOk) return;
+          if (!washStartSharesOk || unitPriceAboveAgreed) return;
           measureAndWash.mutate({
             itemId: item.id,
             width: width ? Number(width) : undefined,
@@ -915,19 +1287,95 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
           setConfirmStartWash(false);
         }}
         isLoading={measureAndWash.isPending}
-        confirmLabel={t('common.actions.confirm')}
+        confirmLabel={t("common.actions.confirm")}
         confirmVariant="default"
-        confirmDisabled={!washStartSharesOk}
+        confirmDisabled={!washStartSharesOk || unitPriceAboveAgreed}
       />
       <ConfirmDialog
         open={confirmJoinWash}
         onOpenChange={setConfirmJoinWash}
-        title={t('tasks.confirm.joinWashTitle')}
-        description={t('tasks.confirm.joinWashDesc')}
-        onConfirm={() => { joinWash.mutate(item.id); setConfirmJoinWash(false); }}
+        title={t("tasks.confirm.joinWashTitle")}
+        description={t("tasks.confirm.joinWashDesc")}
+        onConfirm={() => {
+          joinWash.mutate(item.id);
+          setConfirmJoinWash(false);
+        }}
         isLoading={joinWash.isPending}
-        confirmLabel={t('common.actions.confirm')}
+        confirmLabel={t("common.actions.confirm")}
         confirmVariant="default"
+      />
+
+      <ConfirmDialog
+        open={confirmUndo != null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmUndo(null);
+        }}
+        title={
+          confirmUndo === "wash_start"
+            ? t("tasks.confirm.undoWashStartTitle")
+            : confirmUndo === "wash_complete"
+              ? t("tasks.confirm.undoWashCompleteTitle")
+              : confirmUndo === "wash_join"
+                ? t("tasks.confirm.cancelWashJoinTitle")
+                : confirmUndo === "pack_start"
+                  ? t("tasks.confirm.undoPackagingStartTitle")
+                  : confirmUndo === "pack_complete"
+                    ? t("tasks.confirm.undoPackagingCompleteTitle")
+                    : t("tasks.confirm.cancelPackagingJoinTitle")
+        }
+        description={
+          confirmUndo === "wash_start"
+            ? t("tasks.confirm.undoWashStartDesc")
+            : confirmUndo === "wash_complete"
+              ? t("tasks.confirm.undoWashCompleteDesc")
+              : confirmUndo === "wash_join"
+                ? t("tasks.confirm.cancelWashJoinDesc")
+                : confirmUndo === "pack_start"
+                  ? t("tasks.confirm.undoPackagingStartDesc")
+                  : confirmUndo === "pack_complete"
+                    ? t("tasks.confirm.undoPackagingCompleteDesc")
+                    : t("tasks.confirm.cancelPackagingJoinDesc")
+        }
+        onConfirm={() => {
+          const kind = confirmUndo;
+          if (!kind) return;
+          const done = () => setConfirmUndo(null);
+          if (kind === "wash_start") {
+            undoWashStart.mutate(actionItemId, { onSuccess: done });
+          } else if (kind === "wash_complete") {
+            undoWashComplete.mutate(actionItemId, { onSuccess: done });
+          } else if (kind === "wash_join") {
+            cancelWashJoin.mutate(actionItemId, { onSuccess: done });
+          } else if (kind === "pack_start") {
+            undoPackagingStart.mutate(actionItemId, { onSuccess: done });
+          } else if (kind === "pack_complete") {
+            undoPackagingComplete.mutate(actionItemId, { onSuccess: done });
+          } else {
+            cancelPackagingJoin.mutate(actionItemId, { onSuccess: done });
+          }
+        }}
+        isLoading={
+          undoWashStart.isPending ||
+          undoWashComplete.isPending ||
+          cancelWashJoin.isPending ||
+          undoPackagingStart.isPending ||
+          undoPackagingComplete.isPending ||
+          cancelPackagingJoin.isPending
+        }
+        confirmLabel={
+          confirmUndo === "wash_start"
+            ? t("tasks.actions.undoWashStart")
+            : confirmUndo === "wash_complete"
+              ? t("tasks.actions.undoWashComplete")
+              : confirmUndo === "wash_join"
+                ? t("tasks.actions.cancelWashJoin")
+                : confirmUndo === "pack_start"
+                  ? t("tasks.actions.undoPackagingStart")
+                  : confirmUndo === "pack_complete"
+                    ? t("tasks.actions.undoPackagingComplete")
+                    : t("tasks.actions.cancelPackagingJoin")
+        }
+        confirmVariant="destructive"
       />
 
       {/* Yuvuvchi/qadoqlovchilarni tahrirlash dialogi (asosiy/admin) */}
@@ -945,10 +1393,12 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
         shortId={item.shortId}
         kind={editKind}
         washers={
-          editKind === 'packager' ? (item.packagers ?? []) : (item.washers ?? [])
+          editKind === "packager"
+            ? (item.packagers ?? [])
+            : (item.washers ?? [])
         }
         washerOptions={
-          editKind === 'packager'
+          editKind === "packager"
             ? (formData?.packagers ?? [])
             : (formData?.washers ?? [])
         }
@@ -957,4 +1407,28 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
   );
 }
 
+function physicalLocationIcon(code: PhysicalLocationCode) {
+  switch (code) {
+    case "intake_location":
+      return MapPin;
+    case "drying_location":
+      return Sun;
+    case "packaging_rack":
+      return Archive;
+    default:
+      return MapPin;
+  }
+}
 
+function physicalLocationTone(code: PhysicalLocationCode): InfoIconTone {
+  switch (code) {
+    case "intake_location":
+      return "green";
+    case "drying_location":
+      return "orange";
+    case "packaging_rack":
+      return "amber";
+    default:
+      return "neutral";
+  }
+}

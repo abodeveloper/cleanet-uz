@@ -1,10 +1,18 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+/**
+ * URL query orqali tab holati.
+ *
+ * `aliases` — eski (bookmark qilingan) qiymatlarni yangi tabga yo'naltirish
+ * uchun: tab bo'lingach eski havola foydalanuvchini boshlang'ich tabga
+ * tashlab yubormasin.
+ */
 export function useUrlTabs<T extends string>(
   param: string,
   allowedValues: readonly T[],
   defaultValue: T,
+  aliases?: Readonly<Record<string, T>>,
 ): [T, (value: T) => void] {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -13,8 +21,14 @@ export function useUrlTabs<T extends string>(
     if (raw && (allowedValues as readonly string[]).includes(raw)) {
       return raw as T;
     }
+    const alias = raw ? aliases?.[raw] : undefined;
+    // Alias faqat shu rolga ochiq tab bo'lsa ishlaydi — aks holda bo'sh
+    // sahifa ko'rinardi.
+    if (alias && (allowedValues as readonly string[]).includes(alias)) {
+      return alias;
+    }
     return defaultValue;
-  }, [searchParams, param, allowedValues, defaultValue]);
+  }, [searchParams, param, allowedValues, defaultValue, aliases]);
 
   const setValue = useCallback(
     (next: T) => {

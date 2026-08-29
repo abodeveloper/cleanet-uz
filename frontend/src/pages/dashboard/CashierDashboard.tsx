@@ -21,7 +21,6 @@ import {
   SectionHeading,
   MyPayCard,
 } from './_components';
-import { MyReportsLink } from '@/pages/MyReportsPage';
 
 export function CashierDashboard() {
   const { t } = useTranslation();
@@ -58,6 +57,7 @@ export function CashierDashboard() {
         <MetricCard
           label={t('dashboard.metric.todayIncome')}
           value={formatMoney(stats?.todayRevenue ?? 0)}
+          hint={t('dashboard.metricHints.todayIncome')}
           icon={TrendingUp}
           tone="green"
           to="/finance/income"
@@ -65,12 +65,14 @@ export function CashierDashboard() {
         <MetricCard
           label={t('dashboard.metric.netProfit')}
           value={formatMoney(finance?.netProfit ?? 0)}
+          hint={t('dashboard.metricHints.netProfit')}
           icon={Wallet}
           tone="teal"
         />
         <MetricCard
           label={t('dashboard.metric.totalDebt')}
           value={formatMoney(finance?.totalDebt ?? 0)}
+          hint={t('dashboard.metricHints.totalDebt')}
           icon={Coins}
           tone="amber"
           to="/debtors"
@@ -78,6 +80,7 @@ export function CashierDashboard() {
         <MetricCard
           label={t('dashboard.metric.overdueDebtors')}
           value={debtors?.overdueCount ?? 0}
+          hint={t('dashboard.metricHints.overdueDebtors')}
           icon={Coins}
           tone="red"
           sub={formatMoney(debtors?.overdueAmount ?? 0)}
@@ -91,18 +94,21 @@ export function CashierDashboard() {
           <MetricCard
             label={t('payment.cash')}
             value={formatMoney(finance?.revenueByMethod.cash ?? 0)}
+            hint={t('dashboard.metricHints.revenueCash')}
             icon={Banknote}
             tone="green"
           />
           <MetricCard
             label={t('payment.click')}
             value={formatMoney(finance?.revenueByMethod.click ?? 0)}
+            hint={t('dashboard.metricHints.revenueClick')}
             icon={Smartphone}
             tone="blue"
           />
           <MetricCard
             label={t('payment.terminal')}
             value={formatMoney(finance?.revenueByMethod.terminal ?? 0)}
+            hint={t('dashboard.metricHints.revenueTerminal')}
             icon={CreditCard}
             tone="violet"
           />
@@ -112,7 +118,6 @@ export function CashierDashboard() {
       <div className="space-y-3">
         <SectionHeading>{t('dashboard.myStats.title')}</SectionHeading>
         <MyPayCard />
-        <MyReportsLink />
       </div>
 
       <div className="space-y-3">
@@ -123,6 +128,7 @@ export function CashierDashboard() {
             label={t('dashboard.attention.pendingHandover')}
             count={handoverCount}
             amount={formatMoney(handoverSum)}
+            hint={t('dashboard.attentionHints.pendingHandover')}
             to="/cash-handover"
             tone="amber"
             emptyLabel={t('dashboard.attention.allSettled')}
@@ -132,6 +138,7 @@ export function CashierDashboard() {
             label={t('dashboard.attention.pendingExpenses')}
             count={expenses?.pendingCount ?? 0}
             amount={formatMoney(expenses?.pendingAmount ?? 0)}
+            hint={t('dashboard.attentionHints.pendingExpenses')}
             to="/finance/expenses"
             tone="amber"
             emptyLabel={t('dashboard.attention.noPending')}
@@ -141,6 +148,7 @@ export function CashierDashboard() {
             label={t('dashboard.attention.debtors')}
             count={debtors?.debtorCount ?? 0}
             amount={formatMoney(debtors?.totalDebt ?? 0)}
+            hint={t('dashboard.attentionHints.debtors')}
             to="/debtors"
             tone="red"
             emptyLabel={t('dashboard.attention.noDebtors')}

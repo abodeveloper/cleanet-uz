@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   Dialog,
@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { Button } from '@/components/ui/button';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Label } from '@/components/ui/label';
@@ -32,12 +33,11 @@ export function RefundDialog({ open, onOpenChange, payment }: RefundDialogProps)
   const [reason, setReason] = useState('');
 
   // Dialog ochilganda summa to'liqqa tenglashadi.
-  useEffect(() => {
-    if (open && payment) {
-      setAmount(String(full));
-      setReason('');
-    }
-  }, [open, payment, full]);
+  useOnValueChange(open, (isOpen) => {
+    if (!isOpen || !payment) return;
+    setAmount(String(full));
+    setReason('');
+  });
 
   const value = Number(amount);
   const validAmount = Number.isFinite(value) && value > 0 && value <= full + 0.01;

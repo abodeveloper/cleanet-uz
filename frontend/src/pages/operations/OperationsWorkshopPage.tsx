@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Droplets,
   Package,
   Users,
+  User,
   RefreshCw,
   Layers,
   CircleDashed,
   Clock,
   Gauge,
+  MapPin,
   TriangleAlert,
 } from 'lucide-react';
 import {
@@ -20,7 +22,10 @@ import {
   segmentTabsTrigger,
   segmentTabsCountBadge,
 } from '@/components/common';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { Badge } from '@/components/ui/badge';
+import { ItemPhysicalLocationInline } from '@/components/orders/PhysicalLocationList';
+import { collectItemPhysicalLocations } from '@/modules/orders/utils/physical-locations';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -41,11 +46,16 @@ import {
   useOrderFormData,
   useMeasureAndWash,
   useStartPackaging,
+  formatShortId,
 } from '@/modules/orders';
 import { cn } from '@/lib/utils';
+import { surfaceWarning } from '@/lib/semantic-surfaces';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { MetricCard } from '@/pages/dashboard/_components';
 import { PriorityBadge } from '@/pages/tasks/taskCardParts';
+import { DeadlineBadge } from '@/components/orders/DeadlineBadge';
+import { LeadStar } from '@/components/orders/TeamShareList';
+import { spotlightClass } from './spotlight-card';
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -120,67 +130,103 @@ function ItemChip({
         share: formatShareValue(item.share),
       })
     : null;
+  const expressReason = isExpress ? item.priorityReason?.trim() : '';
+  const isDueSoon =
+    item.urgency === 'today' || item.urgency === 'overdue';
+  const hasSignals =
+    isExpress || isDueSoon || item.isRewash || item.isStuck;
+  const locations = collectItemPhysicalLocations(item, {
+    itemStatus: item.itemStatus,
+  });
 
   return (
     <div
       className={cn(
-        'rounded-xl border border-border/80 border-l-4 bg-card px-3 py-2.5 shadow-sm',
+        'min-w-0 overflow-hidden rounded-xl border border-border/80 border-l-[3px] bg-card shadow-sm',
         borderAccent,
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
+      <div className="space-y-2.5 px-3.5 py-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1.5">
             <Link
               to={`/orders/${item.orderId}`}
-              className="font-medium tabular-nums tracking-tight text-foreground hover:text-primary"
+              className="block truncate text-sm font-semibold tabular-nums tracking-tight text-foreground hover:text-primary hover:underline"
             >
               {t('operations.orderNum', { number: item.orderNumber })}
             </Link>
+            <p className="truncate text-sm font-medium leading-snug text-foreground">
+              {item.serviceName}
+            </p>
+            <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <User className="size-3 shrink-0 opacity-70" />
+              <span className="truncate">{item.customerName}</span>
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
             {item.shortId ? (
-              <span className="text-xs text-muted-foreground">
-                · {item.shortId}
+              <span className="inline-flex rounded-md border border-border/70 bg-muted/50 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-foreground">
+                {formatShortId(item.shortId)}
               </span>
             ) : null}
+            {item.isLead ? <LeadStar /> : null}
           </div>
-          <p className="mt-1 truncate text-sm text-muted-foreground">
-            {item.serviceName}
-            <span className="text-muted-foreground/70">
-              {' '}
-              · {item.customerName}
-            </span>
-          </p>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
-          {isExpress ? <PriorityBadge priority="express" /> : null}
-          {item.isRewash ? (
-            <Badge variant="danger" className="text-[10px]">
-              {t('operations.workshop.rewash')}
-            </Badge>
-          ) : null}
-          {item.isLead ? (
-            <Badge variant="muted" className="text-[10px]">
-              {t('operations.workshop.lead')}
-            </Badge>
-          ) : null}
-          {item.isStuck ? (
-            <Badge variant="warning" className="text-[10px]">
-              {t('operations.workshop.stuckBadge')}
-            </Badge>
-          ) : null}
-        </div>
-      </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1">
-          <Clock className="size-3 shrink-0" />
-          {durationLabel}
-        </span>
-        {shareLabel ? <span>{shareLabel}</span> : null}
+        {hasSignals ? (
+          <div className="flex flex-wrap items-center gap-1">
+            {isExpress ? <PriorityBadge priority="express" /> : null}
+            <DeadlineBadge
+              urgency={item.urgency}
+              deliveryScheduledAt={item.deliveryScheduledAt}
+              promisedAt={item.promisedAt}
+            />
+            {item.isRewash ? (
+              <Badge variant="danger" className="text-[10px]">
+                {t('operations.workshop.rewash')}
+              </Badge>
+            ) : null}
+            {item.isStuck ? (
+              <Badge variant="warning" className="text-[10px]">
+                {t('operations.workshop.stuckBadge')}
+              </Badge>
+            ) : null}
+          </div>
+        ) : null}
+
+        {expressReason ? (
+          <p
+            className={surfaceWarning(
+              'truncate px-2 py-1 text-[11px] font-medium',
+            )}
+            title={expressReason}
+          >
+            {expressReason}
+          </p>
+        ) : null}
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+          <span className="inline-flex items-center gap-1">
+            <Clock className="size-3 shrink-0" />
+            {durationLabel}
+          </span>
+          {shareLabel ? <span>{shareLabel}</span> : null}
+          {locations.length > 0 ? (
+            <span className="inline-flex min-w-0 max-w-full items-center gap-1">
+              <MapPin className="size-3 shrink-0" />
+              <span className="truncate">
+                <ItemPhysicalLocationInline
+                  item={item}
+                  itemStatus={item.itemStatus}
+                />
+              </span>
+            </span>
+          ) : null}
+        </div>
       </div>
 
       {canAssign || canManage ? (
-        <div className="mt-2.5 flex justify-end border-t border-border/60 pt-2">
+        <div className="flex items-center justify-end border-t border-border/60 bg-muted/30 px-2 py-1.5">
           {canAssign ? (
             <Button
               type="button"
@@ -200,6 +246,7 @@ function ItemChip({
               className="h-7 text-xs"
               onClick={() => onManage(item)}
             >
+              <Users className="size-3.5" />
               {t('operations.workshop.manageTeam')}
             </Button>
           ) : null}
@@ -229,9 +276,10 @@ function AssignWorkerDialog({
     : (formData?.washers ?? []);
   const pending = measureAndWash.isPending || startPackaging.isPending;
 
-  useEffect(() => {
-    if (!item) setWorkerId('');
-  }, [item]);
+  // Dialog yopilganda (buyum tanlanmaganda) tanlov tozalanadi.
+  useOnValueChange(item, (next) => {
+    if (!next) setWorkerId('');
+  });
 
   const handleSubmit = () => {
     if (!item || !workerId) return;
@@ -274,7 +322,7 @@ function AssignWorkerDialog({
           {item ? (
             <p className="text-sm text-muted-foreground">
               {t('operations.orderNum', { number: item.orderNumber })}
-              {item.shortId ? ` · ${item.shortId}` : ''}
+              {item.shortId ? ` · ${formatShortId(item.shortId)}` : ''}
               {' · '}
               {item.serviceName}
             </p>
@@ -580,33 +628,22 @@ export function OperationsWorkshopPage() {
           })
         : t('operations.workshop.loadHintIdle');
 
-  const busiestSecondarySub =
-    tab === 'washers' &&
-    summary.busiestPackagerName &&
-    summary.busiestPackagerItems > 0
-      ? `${t('operations.workshop.busiestPackager')}: ${summary.busiestPackagerName} (${t('operations.workshop.activeOrdersShort', { count: summary.busiestPackagerItems })})`
-      : tab === 'packagers' &&
-          summary.busiestWasherName &&
-          summary.busiestWasherItems > 0
-        ? `${t('operations.workshop.busiestWasher')}: ${summary.busiestWasherName} (${t('operations.workshop.activeOrdersShort', { count: summary.busiestWasherItems })})`
-        : null;
+  const busiestHasPerson = busiestName !== '—';
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={t('operations.workshop.title')}
         description={t('operations.workshop.description')}
+        meta={refreshedLabel}
         action={
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={() => refetch()}
             disabled={isFetching}
           >
-            <RefreshCw
-              className={cn('mr-1.5 size-4', isFetching && 'animate-spin')}
-            />
+            <RefreshCw className={cn(isFetching && 'animate-spin')} />
             {t('operations.refresh')}
           </Button>
         }
@@ -618,22 +655,30 @@ export function OperationsWorkshopPage() {
           value={summary.rewashCount}
           icon={RefreshCw}
           tone={summary.rewashCount > 0 ? 'red' : 'default'}
-          className={
+          hint={t('operations.workshop.hints.rewashCount')}
+          sub={
             summary.rewashCount > 0
-              ? 'ring-1 ring-red-500/30'
-              : 'ring-1 ring-border/80'
+              ? t('operations.workshop.rewashBusy')
+              : t('operations.workshop.rewashClear')
           }
+          className={spotlightClass(
+            summary.rewashCount > 0 ? 'danger' : 'ok',
+          )}
         />
         <MetricCard
           label={t('operations.workshop.stuckCount')}
           value={summary.stuckCount}
           icon={TriangleAlert}
           tone={summary.stuckCount > 0 ? 'amber' : 'default'}
-          className={
+          hint={t('operations.workshop.hints.stuckCount')}
+          sub={
             summary.stuckCount > 0
-              ? 'ring-1 ring-amber-500/30'
-              : 'ring-1 ring-border/80'
+              ? t('operations.workshop.stuckBusy')
+              : t('operations.workshop.stuckClear')
           }
+          className={spotlightClass(
+            summary.stuckCount > 0 ? 'warning' : 'ok',
+          )}
         />
         <MetricCard
           label={
@@ -641,26 +686,29 @@ export function OperationsWorkshopPage() {
               ? t('operations.workshop.busiestWasher')
               : t('operations.workshop.busiestPackager')
           }
-          value={busiestName}
-          icon={Gauge}
-          tone="blue"
-          className="ring-1 ring-sky-500/25"
-          sub={
-            <div className="space-y-0.5">
-              <p className="truncate text-[11px] leading-4 text-muted-foreground/80">
-                {busiestPrimarySub}
-              </p>
-              {busiestSecondarySub ? (
-                <p className="truncate text-[11px] leading-4 text-muted-foreground/70">
-                  {busiestSecondarySub}
-                </p>
-              ) : refreshedLabel ? (
-                <p className="truncate text-[11px] leading-4 text-muted-foreground/70">
-                  {refreshedLabel}
-                </p>
-              ) : null}
-            </div>
+          value={
+            busiestHasPerson ? (
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sky-100 text-xs font-semibold text-sky-800 dark:bg-sky-950/60 dark:text-sky-200">
+                  {initials(busiestName)}
+                </span>
+                <span className="min-w-0 truncate text-base font-semibold leading-snug tracking-tight">
+                  {busiestName}
+                </span>
+              </span>
+            ) : (
+              '—'
+            )
           }
+          icon={Gauge}
+          tone={busiestHasPerson ? 'blue' : 'default'}
+          hint={
+            tab === 'washers'
+              ? t('operations.workshop.hints.busiestWasher')
+              : t('operations.workshop.hints.busiestPackager')
+          }
+          className={spotlightClass(busiestHasPerson ? 'info' : 'ok')}
+          sub={busiestPrimarySub}
         />
       </div>
 
@@ -670,12 +718,14 @@ export function OperationsWorkshopPage() {
           value={summary.washQueued}
           icon={CircleDashed}
           tone="amber"
+          hint={t('operations.workshop.hints.washQueued')}
         />
         <MetricCard
           label={t('operations.workshop.washing')}
           value={summary.washing}
           icon={Droplets}
           tone="blue"
+          hint={t('operations.workshop.hints.washing')}
           sub={
             <WorkerStatusPills
               working={summary.washersWorking}
@@ -688,12 +738,14 @@ export function OperationsWorkshopPage() {
           value={summary.packQueued}
           icon={Layers}
           tone="violet"
+          hint={t('operations.workshop.hints.packQueued')}
         />
         <MetricCard
           label={t('operations.workshop.packaging')}
           value={summary.packaging}
           icon={Package}
           tone="teal"
+          hint={t('operations.workshop.hints.packaging')}
           sub={
             <WorkerStatusPills
               working={summary.packagersWorking}

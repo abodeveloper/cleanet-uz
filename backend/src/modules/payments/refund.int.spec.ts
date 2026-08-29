@@ -160,6 +160,7 @@ beforeAll(async () => {
     { freezeOrderDeliveryPercent: async () => undefined } as any,
     ledger,
     audit,
+    { record: async () => undefined } as any,
   );
 
   await ds.getRepository(Company).save(

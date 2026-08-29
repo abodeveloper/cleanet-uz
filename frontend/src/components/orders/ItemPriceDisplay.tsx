@@ -10,6 +10,7 @@ import {
 } from '@/lib/order-pricing';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { Handshake } from 'lucide-react';
 
 interface ItemPriceDisplayProps {
   item: PricedItemInput;
@@ -35,7 +36,7 @@ export function ItemPriceDisplay({
   }
 
   if (pending) {
-    const catalog = resolveCatalogUnitPrice(service, overrides, item.serviceId);
+    const catalog = resolveCatalogUnitPrice(service);
     return (
       <div className={cn('space-y-0.5', className)}>
         <span className="text-xs text-muted-foreground">
@@ -54,7 +55,7 @@ export function ItemPriceDisplay({
   }
 
   const effective = resolveEffectiveUnitPrice(item, service, overrides);
-  const catalog = resolveCatalogUnitPrice(service, overrides, item.serviceId);
+  const catalog = resolveCatalogUnitPrice(service);
   const custom = hasCustomUnitPrice(item, service, overrides);
   const suffix = unitSuffix(t, service.unitType, showUnitSuffix);
 
@@ -70,10 +71,13 @@ export function ItemPriceDisplay({
           {suffix}
         </span>
         {custom && catalog != null && (
-          <Badge variant="outline" className="text-[10px]">
-            {item.unitPrice
-              ? t('orderDetail.pricing.washedPrice')
-              : t('orderDetail.pricing.agreedPrice')}
+          <Badge variant="outline" className="gap-1 text-[10px]">
+            <Handshake className="size-3" aria-hidden />
+            {overrides?.some(
+              (o) => o.serviceId === item.serviceId && o.unitPrice,
+            )
+              ? t('orderDetail.pricing.agreedPrice')
+              : t('orderDetail.pricing.washedPrice')}
           </Badge>
         )}
       </div>

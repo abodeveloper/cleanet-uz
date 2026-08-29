@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   Dialog,
@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { MoneyInput } from '@/components/ui/money-input';
@@ -75,8 +76,8 @@ export function AddExpenseDialog({ open, onOpenChange, expense }: AddExpenseDial
   const payers = payersQuery.data ?? [];
 
   // Ochilganda: tahrirlash bo'lsa — to'ldirish, aks holda — tozalash
-  useEffect(() => {
-    if (!open) return;
+  useOnValueChange(open, (isOpen) => {
+    if (!isOpen) return;
     if (expense) {
       setAmount(expense.amount);
       setCategory(expense.category);
@@ -94,7 +95,7 @@ export function AddExpenseDialog({ open, onOpenChange, expense }: AddExpenseDial
       setSpentAt(toDatetimeLocalValue(new Date().toISOString()));
       setReceiptUrl(null);
     }
-  }, [open, expense, isField]);
+  });
 
   const handleFile = (file: File | undefined) => {
     if (!file) return;

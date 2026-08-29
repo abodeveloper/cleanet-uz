@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Banknote, WalletCards } from 'lucide-react';
 import { useFormContext } from 'react-hook-form';
 import { TenderLinesInput } from '@/components/orders/TenderLinesInput';
 import { PaymentLeftoverChoiceForm } from '@/components/orders/PaymentLeftoverChoice';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
 import type { CompletePaymentFormData } from '@/modules/orders';
 import { useTranslation } from '@/i18n';
 import { cn, formatMoney } from '@/lib/utils';
@@ -19,11 +20,16 @@ type Props = {
   disabled?: boolean;
   /** Dialog ochilganda boshlang‘ich rejim. */
   defaultMode?: PaymentCollectMode;
+  /**
+   * Dialog ochilishi / sessiyasi — o‘zgaganda rejim defaultga qaytadi
+   * (masalan `paymentOpen`).
+   */
+  sessionKey?: string | number | boolean;
 };
 
 /**
  * Mijozdan to‘lov: «Pul olindi» yoki «Pul olinmadi».
- * 0 kiritish o‘rniga aniq tanlov — qarz/kechish va kassa izohi chalkashmasin.
+ * To‘lovsiz yakunlashda butun qoldiq qarz/kechish formasiga tushadi.
  */
 export function PaymentCollectFields({
   remaining,
@@ -31,6 +37,7 @@ export function PaymentCollectFields({
   cashHandoverHint,
   disabled,
   defaultMode = 'collect',
+  sessionKey,
 }: Props) {
   const { t } = useTranslation();
   const { setValue, watch } = useFormContext<CompletePaymentFormData>();
@@ -43,12 +50,19 @@ export function PaymentCollectFields({
     .filter((l) => l.paymentMethod === 'cash')
     .reduce((s, l) => s + (Number(l.amount) || 0), 0);
 
-  useEffect(() => {
-    if (mode === 'none') {
+  // Dialog qayta ochilganda tanlovni boshlang‘ichga qaytarish.
+  useOnValueChange(sessionKey ?? true, () => {
+    setMode(defaultMode);
+  });
+
+  const selectMode = (next: PaymentCollectMode) => {
+    if (disabled) return;
+    setMode(next);
+    if (next === 'none') {
       setValue('lines', [], { shouldValidate: true });
       return;
     }
-    if (mode === 'collect' && lines.length === 0 && remaining > 0.01) {
+    if (remaining > 0.01) {
       setValue(
         'lines',
         [
@@ -60,14 +74,10 @@ export function PaymentCollectFields({
         ],
         { shouldValidate: true },
       );
+      setValue('waiveAmount', '', { shouldValidate: true });
+      setValue('waiveReason', '', { shouldValidate: true });
+      setValue('debtDueAt', '');
     }
-    // faqat mode / remaining o‘zgarganda — lines ni doimiy qayta yozmaslik
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, remaining, setValue]);
-
-  const selectMode = (next: PaymentCollectMode) => {
-    if (disabled) return;
-    setMode(next);
   };
 
   const options = [
@@ -139,7 +149,7 @@ export function PaymentCollectFields({
         </p>
       ) : null}
 
-      {mode === 'collect' ? (
+      {mode === 'collect' && remaining > 0.01 ? (
         <div className="space-y-1.5">
           <label className="text-sm font-medium">
             {t('common.fields.paymentMethod')}
@@ -158,6 +168,7 @@ export function PaymentCollectFields({
       <PaymentLeftoverChoiceForm
         leftover={leftover}
         alreadyWaivedAmount={alreadyWaivedAmount}
+        disabled={disabled}
       />
 
       {mode === 'collect' && cashEntered > 0.01 && cashHandoverHint ? (

@@ -1552,7 +1552,7 @@ export class PaymentsService {
 
       if (waive > 0.01 && waiveLeft > 0.01) {
         throw new BadRequestException(
-          `Kechishni to‘liq qo‘llab bo‘lmadi — buyurtmalar bo‘yicha kechish limeti yetarli emas ` +
+          `Kechishni to‘liq qo‘llab bo‘lmadi — buyurtmalar bo‘yicha kechish limiti yetarli emas ` +
             `(so‘ralgan ${waive.toFixed(2)}, qo‘llanilmagan ${waiveLeft.toFixed(2)})`,
         );
       }
@@ -1913,7 +1913,7 @@ export class PaymentsService {
   /**
    * Bitta buyurtma qoldig'ining bir qismini "kechib yuboradi" (write-off).
    * Kechilgan summa qarzga ham, daromadga ham qo'shilmaydi.
-   * Korxona limeti buyurtma bo‘yicha jami (`waivedAmount + yangi`) bilan tekshiriladi.
+   * Korxona limiti buyurtma bo‘yicha jami (`waivedAmount + yangi`) bilan tekshiriladi.
    */
   private async applyWaiver(
     manager: DataSource['manager'],

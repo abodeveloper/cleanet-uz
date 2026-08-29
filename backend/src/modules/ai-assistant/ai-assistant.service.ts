@@ -2,6 +2,7 @@ import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import type { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
 import { AskAssistantDto } from './dto/ask-assistant.dto';
 import { GeminiClient } from './gemini.client';
 import { formatKnowledgeContext } from './knowledge';
@@ -295,8 +296,8 @@ Jonli ma'lumot bo‘lsa — raqamlarni shu blokdan oling.
     }
   }
 
-  getRecentLogs(limit?: number) {
-    return this.logs.listRecent(limit);
+  findLogs(query: AiAssistantLogsQueryDto) {
+    return this.logs.findPaginated(query);
   }
 
   getLogStats() {

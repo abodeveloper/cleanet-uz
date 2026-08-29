@@ -1,5 +1,5 @@
 import {
-  IsEnum,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -10,7 +10,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { UserRole } from '../../../common/enums';
+import { COMPANY_ASSIGNABLE_ROLES, UserRole } from '../../../common/enums';
 
 export class CreateUserDto {
   @ApiProperty()
@@ -30,8 +30,9 @@ export class CreateUserDto {
   @MinLength(6)
   password: string;
 
-  @ApiProperty({ enum: UserRole })
-  @IsEnum(UserRole)
+  // Faqat korxona rollari: `super_admin` bu yerdan berilmaydi.
+  @ApiProperty({ enum: COMPANY_ASSIGNABLE_ROLES })
+  @IsIn(COMPANY_ASSIGNABLE_ROLES)
   role: UserRole;
 
   @ApiPropertyOptional({ description: 'Belgilangan oylik (oklad)' })
@@ -61,9 +62,9 @@ export class UpdateUserDto {
   @MinLength(6)
   password?: string;
 
-  @ApiPropertyOptional({ enum: UserRole })
+  @ApiPropertyOptional({ enum: COMPANY_ASSIGNABLE_ROLES })
   @IsOptional()
-  @IsEnum(UserRole)
+  @IsIn(COMPANY_ASSIGNABLE_ROLES)
   role?: UserRole;
 
   @ApiPropertyOptional()
@@ -76,4 +77,12 @@ export class UpdateUserDto {
   @IsNumber()
   @Min(0)
   monthlySalary?: number;
+
+  @ApiPropertyOptional({
+    description: "IP telefoniyadagi ichki raqam (masalan '101')",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  telephonyExtension?: string;
 }

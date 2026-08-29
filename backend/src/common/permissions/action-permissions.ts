@@ -1,0 +1,253 @@
+import { UserRole } from '../enums';
+
+/**
+ * Korxona sozlaydigan amallar katalogi.
+ *
+ * Har bir korxona o'zicha tashkil etilgan: birida sexga qabulni qadoqlovchi
+ * qiladi, boshqasida yuvuvchi. Shuning uchun ba'zi amallarda rollar ro'yxati
+ * korxona sozlamasidan olinadi.
+ *
+ * MUHIM: bu katalog — YAGONA manba. Endpoint guardi, menyu, AI sahifa lug'ati
+ * va bildirishnoma qabul qiluvchilari shu yerdan hisoblanadi. Rolni faqat bir
+ * joyda o'zgartirish (masalan controllerda) — eski xato, takrorlamang.
+ */
+export const COMPANY_ACTIONS = {
+  /** Haydovchi keltirgan buyumlarni sexda jismonan qabul qilish. */
+  INTAKE_CONFIRM: 'intake_confirm',
+  /** Buyurtmani omborga jismonan joylashtirish. */
+  WAREHOUSE_PLACE: 'warehouse_place',
+} as const;
+
+export type CompanyActionCode =
+  (typeof COMPANY_ACTIONS)[keyof typeof COMPANY_ACTIONS];
+
+export interface CompanyActionDef {
+  /** Sozlanmagan korxonalar uchun — faqat rahbar (boshqalar o‘chiq). */
+  defaultRoles: UserRole[];
+  /** Sozlamada tanlash mumkin bo'lgan rollar (rahbardan tashqari). */
+  assignableRoles: UserRole[];
+}
+
+export const COMPANY_ACTION_CATALOG: Record<
+  CompanyActionCode,
+  CompanyActionDef
+> = {
+  [COMPANY_ACTIONS.INTAKE_CONFIRM]: {
+    defaultRoles: [UserRole.COMPANY_ADMIN],
+    assignableRoles: [UserRole.PACKAGER, UserRole.WASHER],
+  },
+  [COMPANY_ACTIONS.WAREHOUSE_PLACE]: {
+    defaultRoles: [UserRole.COMPANY_ADMIN],
+    assignableRoles: [UserRole.PACKAGER, UserRole.WASHER],
+  },
+};
+
+export const COMPANY_ACTION_CODES = Object.keys(
+  COMPANY_ACTION_CATALOG,
+) as CompanyActionCode[];
+
+/** Bitta rol uchun: barcha xodimlar yoki faqat tanlanganlar. */
+export interface RoleActionGrant {
+  role: UserRole;
+  /** Bo'sh yoki yo'q = shu roldagi barcha faol xodimlar. */
+  userIds?: string[];
+}
+
+export interface ActionPermissionGrant {
+  grants: RoleActionGrant[];
+}
+
+/**
+ * Saqlangan qiymat: eski `UserRole[]` (barcha) yoki yangi `{ grants }`.
+ * Kalit yo'q bo'lsa — katalogdagi default.
+ */
+export type StoredActionPermission = UserRole[] | ActionPermissionGrant;
+
+/** Korxona sozlamasi: amal kodi → grant. Kalit yo'q bo'lsa — default. */
+export type CompanyActionPermissions = Partial<
+  Record<CompanyActionCode, StoredActionPermission>
+>;
+
+function catalogDef(action: CompanyActionCode): CompanyActionDef {
+  return COMPANY_ACTION_CATALOG[action];
+}
+
+function isGrantObject(
+  value: StoredActionPermission,
+): value is ActionPermissionGrant {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Array.isArray((value as ActionPermissionGrant).grants)
+  );
+}
+
+/** Saqlangan qiymatni normallashtiradi (assignable rollar, dublikat yo'q). */
+export function normalizeActionGrant(
+  action: CompanyActionCode,
+  stored?: StoredActionPermission | null,
+): RoleActionGrant[] {
+  const def = catalogDef(action);
+  if (!stored) {
+    return def.defaultRoles
+      .filter((role) => role !== UserRole.COMPANY_ADMIN)
+      .map((role) => ({ role }));
+  }
+
+  if (Array.isArray(stored)) {
+    return [...new Set(stored)]
+      .filter((role) => def.assignableRoles.includes(role))
+      .map((role) => ({ role }));
+  }
+
+  if (!isGrantObject(stored)) return [];
+
+  const seen = new Set<UserRole>();
+  const grants: RoleActionGrant[] = [];
+  for (const entry of stored.grants) {
+    if (!entry || typeof entry !== 'object') continue;
+    const role = entry.role;
+    if (!def.assignableRoles.includes(role) || seen.has(role)) continue;
+    seen.add(role);
+    const userIds = Array.isArray(entry.userIds)
+      ? [...new Set(entry.userIds)].filter(
+          (id): id is string => typeof id === 'string' && id.length > 0,
+        )
+      : undefined;
+    grants.push(
+      userIds && userIds.length > 0 ? { role, userIds } : { role },
+    );
+  }
+  return grants;
+}
+
+/**
+ * Amalni bajara oladigan rollar (ko'rinish uchun).
+ * Korxona rahbari HAR DOIM ichida — o'zini o'zi qulflab qo'ya olmasin.
+ */
+export function resolveActionRoles(
+  action: CompanyActionCode,
+  stored?: CompanyActionPermissions | null,
+): UserRole[] {
+  const configured = stored?.[action];
+  const grants =
+    configured === undefined
+      ? normalizeActionGrant(action, null)
+      : Array.isArray(configured) && configured.length === 0
+        ? []
+        : normalizeActionGrant(action, configured);
+
+  const roles = grants.map((g) => g.role);
+  return [...new Set([UserRole.COMPANY_ADMIN, ...roles])];
+}
+
+/** Foydalanuvchi amalni bajara oladimi (rol + ixtiyoriy userIds filtri). */
+export function canUserDoAction(
+  userId: string | undefined,
+  role: UserRole | undefined,
+  action: CompanyActionCode,
+  stored?: CompanyActionPermissions | null,
+): boolean {
+  if (!role) return false;
+  if (role === UserRole.COMPANY_ADMIN) return true;
+
+  const configured = stored?.[action];
+  const grants =
+    configured === undefined
+      ? normalizeActionGrant(action, null)
+      : Array.isArray(configured) && configured.length === 0
+        ? []
+        : normalizeActionGrant(action, configured);
+
+  const grant = grants.find((g) => g.role === role);
+  if (!grant) return false;
+  if (!grant.userIds || grant.userIds.length === 0) return true;
+  return Boolean(userId && grant.userIds.includes(userId));
+}
+
+export function canRoleDoAction(
+  role: UserRole | undefined,
+  action: CompanyActionCode,
+  stored?: CompanyActionPermissions | null,
+): boolean {
+  return canUserDoAction(undefined, role, action, stored);
+}
+
+/** Barcha amallar bo'yicha hisoblangan ro'yxat — mijozga shu ko'rinishda beriladi. */
+export function resolveAllActionRoles(
+  stored?: CompanyActionPermissions | null,
+): Record<CompanyActionCode, UserRole[]> {
+  return COMPANY_ACTION_CODES.reduce(
+    (acc, code) => {
+      acc[code] = resolveActionRoles(code, stored);
+      return acc;
+    },
+    {} as Record<CompanyActionCode, UserRole[]>,
+  );
+}
+
+/** Joriy foydalanuvchi uchun ruxsat etilgan amallar. */
+export function resolveAllowedActions(
+  userId: string | undefined,
+  role: UserRole | undefined,
+  stored?: CompanyActionPermissions | null,
+): CompanyActionCode[] {
+  if (!role) return [];
+  return COMPANY_ACTION_CODES.filter((code) =>
+    canUserDoAction(userId, role, code, stored),
+  );
+}
+
+/**
+ * Saqlashdan oldin tozalash: noma'lum amal/rol tashlanadi, rahbar saqlanmaydi
+ * (u baribir har doim qo'shiladi), dublikat olib tashlanadi.
+ * Bo'sh ro'yxat saqlanadi va «faqat rahbar» degan ma'noni beradi — kalitning
+ * umuman yo'qligi esa «sozlanmagan, default rollar».
+ */
+export function sanitizeActionPermissions(
+  input: unknown,
+): CompanyActionPermissions {
+  if (!input || typeof input !== 'object') return {};
+  const source = input as Record<string, unknown>;
+  const result: CompanyActionPermissions = {};
+
+  for (const code of COMPANY_ACTION_CODES) {
+    const value = source[code];
+    if (value === undefined) continue;
+
+    const def = catalogDef(code);
+
+    if (Array.isArray(value)) {
+      const roles = [...new Set(value)].filter((role): role is UserRole =>
+        def.assignableRoles.includes(role as UserRole),
+      );
+      result[code] = roles;
+      continue;
+    }
+
+    if (typeof value === 'object' && value !== null) {
+      const grantsRaw = (value as ActionPermissionGrant).grants;
+      if (!Array.isArray(grantsRaw)) continue;
+      const grants: RoleActionGrant[] = [];
+      const seen = new Set<UserRole>();
+      for (const entry of grantsRaw) {
+        if (!entry || typeof entry !== 'object') continue;
+        const role = (entry as RoleActionGrant).role;
+        if (!def.assignableRoles.includes(role) || seen.has(role)) continue;
+        seen.add(role);
+        const userIds = Array.isArray((entry as RoleActionGrant).userIds)
+          ? [...new Set((entry as RoleActionGrant).userIds!)].filter(
+              (id): id is string => typeof id === 'string' && id.length > 0,
+            )
+          : undefined;
+        grants.push(
+          userIds && userIds.length > 0 ? { role, userIds } : { role },
+        );
+      }
+      result[code] = { grants };
+    }
+  }
+
+  return result;
+}

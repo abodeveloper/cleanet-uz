@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -10,9 +11,14 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { Repository } from 'typeorm';
 import { deleteLocalUpload } from '../../common/utils/upload-files.util';
-import { SecurityAuditEvent, UserRole } from '../../common/enums';
+import {
+  SecurityAuditEvent,
+  SubscriptionAccessMode,
+  UserRole,
+} from '../../common/enums';
 import { User } from '../../entities/user.entity';
 import { CompanyAccessService } from '../../common/services/company-access.service';
+import type { SubscriptionSnapshot } from '../../common/subscription/subscription-access';
 import { SecurityAuditService } from '../../common/services/security-audit.service';
 import { SecurityAlertService } from '../../common/services/security-alert.service';
 import type { ClientRequestMeta } from '../../common/utils/request-meta.util';
@@ -115,10 +121,15 @@ export class AuthService {
       throw new UnauthorizedException("Telefon yoki parol noto'g'ri");
     }
 
+    // Obuna muddati tugagan bo'lsa ham kirishga ruxsat beriladi: rahbar
+    // tizimga kirib nima bo'lganini va kimga to'lashini ko'rishi kerak.
+    // Cheklov keyin, har bir so'rovda `CompanySubscriptionGuard` da qo'llanadi.
+    // Faqat butunlay yopiq holat (bekor qilingan / o'chirilgan) kiritmaydi.
+    let subscription: SubscriptionSnapshot | null = null;
     if (user.role !== UserRole.SUPER_ADMIN && user.companyId) {
-      try {
-        await this.companyAccess.assertAccess(user.companyId);
-      } catch (err) {
+      subscription = await this.companyAccess.getSnapshot(user.companyId);
+
+      if (subscription.mode === SubscriptionAccessMode.BLOCKED) {
         await this.securityAudit.record({
           event: SecurityAuditEvent.LOGIN_FAILURE,
           success: false,
@@ -127,9 +138,11 @@ export class AuthService {
           actorRole: user.role,
           phoneAttempt: dto.phone,
           meta,
-          metadata: { reason: 'company_blocked' },
+          metadata: { reason: 'company_blocked', state: subscription.state },
         });
-        throw err;
+        throw new ForbiddenException(
+          subscription.message ?? "Korxonaga kirish taqiqlangan.",
+        );
       }
     }
 
@@ -164,6 +177,8 @@ export class AuthService {
     return {
       accessToken: token,
       user: this.formatUser(user),
+      // Frontend banner/blokni birinchi so'rovni kutmasdan ko'rsatsin.
+      subscription,
     };
   }
 
@@ -266,7 +281,7 @@ export class AuthService {
       user.passwordHash,
     );
     if (!isValid) {
-      throw new UnauthorizedException("Joriy parol noto'g'ri");
+      throw new BadRequestException("Joriy parol noto'g'ri");
     }
 
     user.passwordHash = await this.hashPassword(dto.newPassword);

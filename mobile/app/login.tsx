@@ -1,89 +1,102 @@
-import { useState } from 'react';
+import { useMutation } from "@tanstack/react-query";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
+import { Pressable, View } from "react-native";
+import { authApi } from "@/modules/auth/api/auth.api";
+import { AuthScreen } from "~/components/app/AuthScreen";
 import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  StyleSheet,
+  Button,
+  PasswordField,
+  PhoneField,
   Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { useRouter } from 'expo-router';
-import { api } from '../lib/api';
-import { useAuthStore } from '../stores/auth-store';
+  appToast,
+  getErrorMessage,
+} from "~/components/ui";
+import { useTranslation } from "~/i18n";
+import { useAuthStore } from "~/stores/auth-store";
 
 export default function LoginScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const setAuth = useAuthStore((s) => s.setAuth);
-  const [phone, setPhone] = useState('+998901234569');
-  const [password, setPassword] = useState('admin123');
-  const [loading, setLoading] = useState(false);
+  const params = useLocalSearchParams<{ phone?: string }>();
 
-  const handleLogin = async () => {
-    setLoading(true);
-    try {
-      const { data } = await api.post('/auth/login', { phone, password });
+  const [phone, setPhone] = useState(
+    typeof params.phone === "string" && params.phone.startsWith("+998")
+      ? params.phone
+      : "",
+  );
+  const [password, setPassword] = useState("");
+
+  const login = useMutation({
+    mutationFn: () => authApi.login({ phone, password }),
+    onSuccess: async (data) => {
       await setAuth(data.accessToken, data.user);
-      router.replace('/home');
-    } catch {
-      Alert.alert('Xatolik', 'Telefon yoki parol noto\'g\'ri');
-    } finally {
-      setLoading(false);
-    }
-  };
+      router.replace("/");
+    },
+    onError: (error) => {
+      appToast.error(getErrorMessage(error) ?? t("mobile.login.failed"));
+    },
+  });
+
+  const canSubmit = phone.length === 13 && password.length >= 6;
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>SmartWash Mobil</Text>
-      <Text style={styles.subtitle}>Haydovchi / Yuvuvchi / Qadoqlovchi</Text>
-      <TextInput
-        style={styles.input}
-        value={phone}
-        onChangeText={setPhone}
-        placeholder="Telefon"
-        keyboardType="phone-pad"
-      />
-      <TextInput
-        style={styles.input}
-        value={password}
-        onChangeText={setPassword}
-        placeholder="Parol"
-        secureTextEntry
-      />
-      <Pressable style={styles.button} onPress={handleLogin} disabled={loading}>
-        {loading ? (
-          <ActivityIndicator color="#fff" />
-        ) : (
-          <Text style={styles.buttonText}>Kirish</Text>
-        )}
-      </Pressable>
-    </View>
+    <AuthScreen
+      title={t("login.form.title")}
+      description={t("login.form.description")}
+    >
+      <View className="gap-4">
+        <PhoneField
+          label={t("login.form.phoneLabel")}
+          value={phone}
+          onChangeValue={setPhone}
+          autoFocus={!phone}
+          required
+        />
+
+        <PasswordField
+          label={t("login.form.passwordLabel")}
+          value={password}
+          onChangeText={setPassword}
+          placeholder="••••••"
+          textContentType="password"
+          returnKeyType="go"
+          onSubmitEditing={() => {
+            if (canSubmit) login.mutate();
+          }}
+          required
+        />
+
+        <View className="flex-row items-center justify-end">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("login.form.forgotPassword")}
+            hitSlop={8}
+            onPress={() =>
+              router.push({
+                pathname: "/password-reset",
+                params: phone.length === 13 ? { phone } : undefined,
+              })
+            }
+            className="py-1"
+          >
+            <Text variant="body" tone="primary" className="font-semibold">
+              {t("login.form.forgotPassword")}
+            </Text>
+          </Pressable>
+        </View>
+
+        <Button
+          label={t("login.form.submit")}
+          size="lg"
+          fullWidth
+          haptic="medium"
+          loading={login.isPending}
+          disabled={!canSubmit}
+          onPress={() => login.mutate()}
+        />
+      </View>
+    </AuthScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: 24,
-    backgroundColor: '#f8fafc',
-  },
-  title: { fontSize: 28, fontWeight: '700', color: '#0f766e', marginBottom: 8 },
-  subtitle: { color: '#64748b', marginBottom: 24 },
-  input: {
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 12,
-    backgroundColor: '#fff',
-  },
-  button: {
-    backgroundColor: '#0d9488',
-    borderRadius: 12,
-    padding: 16,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  buttonText: { color: '#fff', fontWeight: '600', fontSize: 16 },
-});

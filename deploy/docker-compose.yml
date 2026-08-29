@@ -1,0 +1,78 @@
+# ─────────────────────────────────────────────────────────────
+# SmartWash ERP — bitta serverdagi to'liq production stack.
+# Ishga tushirish:  cd deploy && docker compose up -d --build
+#
+# Uch konteyner:
+#   postgres — ma'lumotlar bazasi (tashqariga OCHIQ EMAS)
+#   backend  — NestJS API (tashqariga ochiq emas, faqat web orqali)
+#   web      — Caddy: HTTPS + frontend statikasi + /api proksisi
+# ─────────────────────────────────────────────────────────────
+name: smartwash
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+      # Vaqt mintaqasi — ilova UTC'da ishlaydi, baza ham UTC bo'lsin.
+      TZ: UTC
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USERNAME} -d ${DB_NAME}']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ../backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: postgres
+      DB_PORT: '5432'
+      NODE_ENV: production
+      # Sxema faqat migratsiyalar orqali. Bu yerda hech qachon 'true' qilmang.
+      DB_SYNCHRONIZE: 'false'
+      DB_LOGGING: 'false'
+      # Demo ma'lumotlar production'da yaratilmasin.
+      SEED_DATA: 'false'
+      PORT: '3000'
+    volumes:
+      # Foydalanuvchi yuklagan rasmlar va qo'ng'iroq yozuvlari —
+      # konteyner qayta qurilsa ham saqlanib qoladi.
+      - uploads:/app/uploads
+      - recordings:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ../frontend
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Olingan TLS sertifikatlari — qayta ishga tushirishda saqlanadi.
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  uploads:
+  recordings:
+  caddy_data:
+  caddy_config:

@@ -27,6 +27,10 @@ export const en: TranslationSchema = {
     },
   },
   common: {
+    yes: 'Yes',
+    no: 'No',
+    notSet: 'Not set',
+    error: { generic: 'Could not load the data' },
     brand: {
       name: 'SmartWash ERP',
       shortName: 'SmartWash',
@@ -37,6 +41,7 @@ export const en: TranslationSchema = {
     actions: {
       save: 'Save',
       saving: 'Saving...',
+      copy: 'Copy',
       updating: 'Updating...',
       creating: 'Creating...',
       cancel: 'Cancel',
@@ -57,6 +62,7 @@ export const en: TranslationSchema = {
       showPassword: 'Show password',
       hidePassword: 'Hide password',
       confirm: 'Confirm',
+      select: 'Select',
     },
     fields: {
       phone: 'Phone',
@@ -121,7 +127,9 @@ export const en: TranslationSchema = {
       placeholder: 'Search...',
       noResults: 'No results found',
     },
+    sort: { title: 'Sort', asc: 'Ascending', desc: 'Descending', hint: 'Tap the same column again to reverse the order.' },
     filters: {
+      title: 'Filters',
       all: '{{label}}: all',
       clear: 'Clear filters',
     },
@@ -167,12 +175,15 @@ export const en: TranslationSchema = {
     navigation: 'Navigation',
   },
   toast: {
-    error: { generic: 'An error occurred' },
+    error: {
+      generic: 'An error occurred',
+      network: 'Could not reach the server. Check your internet connection.',
+    },
     payroll: {
       settingsSaved: 'Payroll rates saved',
       planSaved: 'Compensation plan saved',
       finalized: 'Period closed. Now pay from Employee accounts.',
-      workerFinalized: 'Worker closed. Now pay from Employee accounts.',
+      workerFinalized: 'Payroll period closed for this employee. Now pay from Employee accounts.',
       voided: 'Payroll close was voided',
       paymentSaved: 'Payment recorded',
       paymentUpdated: 'Payment updated',
@@ -211,6 +222,7 @@ export const en: TranslationSchema = {
       returnedForRewash: 'Item(s) sent back for rewash',
       cancelled: 'Order cancelled',
       intakeConfirmed: 'Accepted',
+      intakeLocationUpdated: 'Workshop spot updated',
       storageConfirmed: 'Order placed in warehouse',
       storageUpdated: 'Warehouse details updated',
       itemStatusUpdated: 'Item status updated',
@@ -223,7 +235,9 @@ export const en: TranslationSchema = {
       customerCollected: 'Customer collected the order',
       logisticsModeUpdated: 'Pickup / delivery method updated',
       claimed: 'Order claimed',
+      claimReleased: 'Claim released',
       enRoute: 'En route confirmed',
+      enRouteUndone: '“En route” undone',
       pickupRecorded: 'Items recorded and added to washing queue',
       pickupSaved: 'Items saved',
       evidenceSaved: 'Defect evidence saved',
@@ -233,6 +247,12 @@ export const en: TranslationSchema = {
       deliveryCompletedPaid: 'Delivered and payment received',
       deliveryCompletedPending: 'Payment recorded. Awaiting office confirmation',
       washStarted: 'Wash started',
+      washStartUndone: 'Wash cancelled',
+      washCompleteUndone: '“Washed” undone',
+      washJoinCancelled: 'Join cancelled',
+      packagingStartUndone: 'Packaging cancelled',
+      packagingCompleteUndone: '“Packaged” undone',
+      packagingJoinCancelled: 'Join cancelled',
       onSiteRewashRequested: 'Order opened for rewash',
       washJoined: 'You joined the wash',
       washRequested: 'Join request sent',
@@ -270,7 +290,22 @@ export const en: TranslationSchema = {
       approved: 'Expense approved',
       rejected: 'Expense rejected',
     },
+    subscription: {
+      invoiceUpdated: 'Payment record corrected',
+      invoiceCancelled: 'Payment voided',
+      renewed: 'Subscription renewed',
+      updated: 'Subscription settings updated',
+      suspended: 'Subscription suspended',
+      resumed: 'Subscription resumed',
+      cancelled: 'Subscription cancelled',
+    },
     companies: {
+      adminCreated: 'Admin assigned',
+      adminPasswordReset: 'New password created',
+      updated: 'Company details updated',
+      archived: 'Company archived',
+      restored: 'Company restored',
+      deleted: 'Company deleted',
       created: 'Company created',
       statusUpdated: 'Company status updated',
     },
@@ -287,13 +322,15 @@ export const en: TranslationSchema = {
     },
   },
   nav: {
+    platformAudit: 'Platform log',
+    platformAuditShort: 'Log',
     menu: 'Menu',
     dashboard: 'Dashboard',
     orders: 'Orders',
-    intake: 'Intake',
+    intake: 'Workshop intake',
     readyOrders: 'Ready orders',
     warehouse: 'Warehouse',
-    tasks: 'Tasks',
+    tasks: 'My tasks',
     myWork: 'My completed work',
     myPay: 'My pay',
     myAccount: 'My account',
@@ -403,7 +440,7 @@ export const en: TranslationSchema = {
       reassignSubmit: 'Save',
       assignDriverLabel: 'Driver',
       refreshedAt: 'Updated: {{time}}',
-      autoRefreshHint: 'Refreshes every 30 seconds',
+      autoRefreshHint: 'Updates in real time',
       noDrivers: 'No active drivers',
       noActiveOrders: 'No active orders right now',
       queueEmpty: 'Queue is empty',
@@ -413,6 +450,30 @@ export const en: TranslationSchema = {
       phasePickup: 'Pickup',
       phaseDelivery: 'Delivery',
       callCustomer: 'Call',
+      idleReady: 'Ready for a new order',
+      idleAllBusy: 'Every driver is busy',
+      orphanClear: 'No missing-driver orders',
+      orphanBusy: 'Needs a driver assigned',
+      hints: {
+        busiestLabel:
+          'The driver with the most active orders right now. Pickup and delivery count together.',
+        idleDriversLabel:
+          'Drivers with no orders assigned — ready for a new pickup or delivery.',
+        orphanLabel:
+          'Assigned to a driver who is no longer on the active list (removed or role changed), or en route with no driver set.',
+        driversBusy:
+          'Drivers with at least one pickup or delivery. Counts below show busy vs idle.',
+        pickupPool:
+          'Pickups not assigned to a driver, or whose driver is missing from the roster.',
+        pickupEnRoute:
+          'Pickups where the driver is heading to the customer. Subline is assigned but not yet en route.',
+        deliveryEnRoute:
+          'Deliveries where the driver is heading to the customer. Subline is assigned but not yet en route.',
+        deliveryPool:
+          'Deliveries not assigned to a driver, or whose driver is missing from the roster.',
+        overdue:
+          'Pickups and deliveries past their deadline. Subline splits pickup vs delivery.',
+      },
     },
     workshop: {
       title: 'Workshop',
@@ -440,14 +501,21 @@ export const en: TranslationSchema = {
       queueEmpty: 'Queue is empty',
       activeItems: '{{count}} items',
       rewash: 'Rewash',
+      location: 'Spot: {{value}}',
+      rack: 'Rack: {{value}}',
       lead: 'Lead',
       rewashCount: 'Rewash',
       stuckCount: 'Stuck items',
+      stuckHint: '{{count}} item(s) have been waiting too long',
       stuckBadge: 'Stuck',
       busiestWasher: 'Busiest washer',
       busiestPackager: 'Busiest packager',
       activeOrdersShort: '{{count}} items',
       loadHintIdle: 'Everyone idle',
+      rewashClear: 'No rewash now',
+      rewashBusy: 'In rewash with the team',
+      stuckClear: 'Nothing stuck',
+      stuckBusy: 'Waiting too long',
       durationMinutes: '{{count}} min',
       durationHours: '{{count}} hr',
       shareLabel: 'Share {{share}}',
@@ -458,6 +526,23 @@ export const en: TranslationSchema = {
       assignWorkerLabel: 'Worker',
       assignSubmit: 'Start',
       refreshedAt: 'Updated: {{time}}',
+      hints: {
+        rewashCount:
+          'Items sent back for rewash due to a defect or quality issue.',
+        stuckCount:
+          'Items waiting over 3 hours in queue or 1.5 hours in progress. Needs attention.',
+        busiestWasher:
+          'The washer with the largest current load: size (m²/kg/pcs × share) first, then item count, then lead (star).',
+        busiestPackager:
+          'The packager with the largest current load: size × share first, then item count, then lead (star).',
+        washQueued:
+          'Items whose wash has not started yet — waiting to be assigned.',
+        washing:
+          'Items being washed now. Below: how many washers are busy vs idle.',
+        packQueued: 'Washed items waiting to be packed.',
+        packaging:
+          'Items being packed now. Below: how many packagers are busy vs idle.',
+      },
     },
   },
   reports: {
@@ -642,8 +727,8 @@ export const en: TranslationSchema = {
       stageWash: 'Washing',
       stagePackage: 'Packaging',
       stageDelivery: 'Delivery',
-      priorityTitle: 'Express vs normal',
-      priority: 'Priority',
+      priorityTitle: 'Express and normal',
+      priority: 'Express / normal',
       count: 'Count',
       onTimeRate: 'On-time %',
       onTime: 'On time',
@@ -1302,12 +1387,11 @@ export const en: TranslationSchema = {
     driverPickup: 'Pickup',
     driverDelivery: 'Delivery',
     operator: 'Operator',
-    operatorHint:
-      'Commission % and/or a bonus per order — accrued only when the order is delivered.',
-    operatorCommission: 'Commission',
+    operatorHint: 'The operator earns a percentage of the orders they created and/or a fixed amount per order. Both are accrued only after the order is delivered to the customer.',
+    operatorCommission: 'Percentage',
     operatorPerOrder: 'Per order',
-    operatorMinOrder: 'Min. amount',
-    operatorMinOrderHint: 'Below this amount → no pay. 0 = no limit.',
+    operatorMinOrder: 'Minimum order amount',
+    operatorMinOrderHint: 'The threshold applies to the order total. If an order is cheaper, the operator earns neither the percentage nor the per-order amount for it. 0 means no threshold.',
     rewashPenalty: 'Rewash penalty',
     rewashPenaltyHint:
       'Washers and packagers only. Amount is split by role %.',
@@ -1356,7 +1440,7 @@ export const en: TranslationSchema = {
       'Washer and packager rates are set per service under “Services”. Only the percent-model share is entered here.',
     percent: 'Percent share',
     minOrderAmount: 'Minimum order amount',
-    minOrderAmountHint: 'Operator: orders below this amount earn 0.',
+    minOrderAmountHint: 'Operator only: if the order total is below this, nothing is accrued for that order. 0 means no threshold.',
     pendingBonus: 'Manual bonus',
     pendingBonusHint: 'Added on next payroll close, then reset to zero.',
     bonusHint:
@@ -1890,6 +1974,14 @@ export const en: TranslationSchema = {
     leftover: {
       title: 'Remainder: {{amount}}',
       choose: 'How should we handle the remainder?',
+      splitHint:
+        'You can waive part of it — the rest is recorded as debt automatically.',
+      willWaive: 'Waived',
+      willDebt: 'As debt',
+      waiveAmountLabel: 'Waiver amount',
+      waiveCapHint: 'Max waiver: {{max}}',
+      waiveAll: 'Waive all',
+      allToDebt: 'All as debt',
       asDebt: 'Leave as debt',
       asDebtHint: 'Customer pays later',
       asWaiver: 'Waive',
@@ -1902,9 +1994,9 @@ export const en: TranslationSchema = {
       modeCollect: 'Payment received',
       modeCollectHint: 'Collected via cash, Click, or terminal',
       modeNone: 'No payment',
-      modeNoneHint: '{{amount}} — debt or waiver',
+      modeNoneHint: 'Customer is not paying now — {{amount}} as debt or waiver',
       noneBanner:
-        'No money collected now. {{amount}} becomes debt or is waived — nothing to hand over to cash.',
+        'No money collected — nothing to hand over to cash. Below, leave {{amount}} as debt, waive it, or split both.',
     },
   },
   services: {
@@ -1934,6 +2026,9 @@ export const en: TranslationSchema = {
       'November',
       'December',
     ],
+    today: 'Today',
+    yesterday: 'Yesterday',
+    tomorrow: 'Tomorrow',
   },
   login: {
     hero: {
@@ -1987,6 +2082,7 @@ export const en: TranslationSchema = {
       forgotResend: 'Resend code',
       forgotResendIn: 'Resend in {{time}}',
       forgotOrLogin: 'Remembered your password?',
+      forgotChangePhone: 'Change phone number',
       submitting: 'Signing in...',
       submit: 'Sign in',
       companyTitle: 'Select company',
@@ -1997,6 +2093,17 @@ export const en: TranslationSchema = {
   orderPriority: {
     normal: 'Normal',
     express: 'Express',
+  },
+  orderHighlight: {
+    cancelled: 'Cancelled order',
+    express: 'Express order',
+  },
+  orderDeadline: {
+    overdue: 'Overdue',
+    today: 'Today',
+    promisedAt: 'Promised by',
+    promisedAtHint: 'When the customer expects it — Today/Overdue come from this',
+    promisedAtPlaceholder: 'e.g. today evening or tomorrow',
   },
   customerSegment: {
     narx: 'Price',
@@ -2016,17 +2123,77 @@ export const en: TranslationSchema = {
   },
   dashboard: {
     superAdmin: {
-      title: 'Super Admin panel',
-      description: 'Manage all SaaS clients',
+      title: 'Platform admin dashboard',
+      description: 'Manage all SaaS tenants',
+      heroSubtitle: 'Monitor portfolio, subscription status, and platform health from one place',
+      section: {
+        attention: 'Control queue',
+        portfolio: 'Portfolio metrics',
+        health: 'Platform status',
+      },
+      attention: {
+        noAdmin: 'Companies without an admin',
+        grace: 'In grace period',
+        expiringSoon: 'Subscription ending soon',
+        expired: 'Subscription expired',
+        suspended: 'Temporarily suspended',
+        cancelled: 'Subscription cancelled',
+        archived: 'Archived companies',
+        purgeReady: 'Ready for deletion',
+        none: 'Nothing to review',
+      },
       stats: {
-        totalCompanies: 'Total companies',
+        mrrAtRisk: 'Revenue at risk',
+        newThisPeriod: 'New customers',
+        totalCompanies: 'All companies',
         activeSubscriptions: 'Active subscriptions',
         trialCount: '{{count}} on trial',
-        trial: 'On trial',
+        trial: 'On trial period',
+        unlimited: 'Unlimited plans',
         platform: 'Platform',
+        mrr: 'Monthly recurring revenue',
+        paidThisPeriod: 'Period intake',
+        invoiceCount: '{{count}} successful payments',
+      },
+      hints: {
+        mrrAtRisk:
+          'Monthly fees of companies expiring soon or in the grace period — this amount is lost without payment',
+        mrr: 'Sum of agreed monthly fees for active and trial companies',
+        paidThisPeriod: 'Subscription payments received by the platform in the selected period',
+      },
+      period: {
+        days: '{{count}} days',
+      },
+      charts: {
+        companiesCreated: 'Newly onboarded',
+        payments: 'Subscription intake',
+        distribution: 'Subscription statuses',
+        empty: 'No data for this period',
+      },
+      worklist: {
+        title: 'Today’s work queue',
+        reason: 'Reason',
+        empty: 'Queue is clear for now',
+        reasons: {
+          no_admin: 'No admin',
+          purge_ready: 'Ready for deletion',
+          expired: 'Subscription expired',
+          grace: 'In grace period',
+          suspended: 'Temporarily suspended',
+          expiring: 'Subscription ending soon',
+        },
       },
       recentCompanies: {
-        title: 'Recent companies',
+        title: 'Recently added',
+      },
+      health: {
+        telegram: 'Telegram bot',
+        ai: 'Artificial intelligence',
+        warnDays: 'Warning period',
+        graceDays: 'Grace period',
+        ok: 'Connected',
+        missing: 'Not connected yet',
+        daysValue: '{{count}} days',
       },
     },
     welcome: {
@@ -2047,12 +2214,6 @@ export const en: TranslationSchema = {
       title: 'Create a new order',
       description: 'Accept a customer order and assign a driver',
       button: 'Create order',
-    },
-    fieldWorkflow: {
-      label: 'Production',
-      title: 'Process item',
-      description: 'Enter short ID and update item status (e.g. 1055-1)',
-      button: 'Enter short ID',
     },
     fieldTasks: {
       driverLabel: 'My tasks',
@@ -2108,14 +2269,97 @@ export const en: TranslationSchema = {
     },
     myStats: {
       title: 'My stats (this month)',
-      doneThisMonth: 'Jobs done',
-      volume: 'Volume (m²/pc)',
+      doneThisMonth: 'Work share',
+      volume: 'Volume',
       quality: 'Quality',
+      rewashRateSub: 'Rewash: {{rate}}',
       rewashHint: 'Returned for rewash',
       estEarnings: 'Estimated pay',
       estHint: 'May change until the period is closed',
       pickups: 'Pickups',
       deliveries: 'Deliveries',
+    },
+    myStatsHints: {
+      doneThisMonth:
+        'Not the number of items. Sum of your work shares on completed jobs this month. Team jobs count only your portion: full job = 1, half = 0.5.',
+      volume:
+        'Volume of washed or packaged items this month — m², pieces and kg shown separately, not added together.',
+      quality:
+        'Higher is better. Share of your work that did not need a rewash. Rewash rate is shown below.',
+      estEarnings:
+        'Estimated pay for the current period. Final amount is set when the period closes.',
+      pickups: 'Pickup trips completed this month.',
+      deliveries: 'Delivery trips completed this month.',
+      baseAmount: 'Monthly base salary (fixed rate).',
+      variableAmount:
+        'Variable pay from completed work, trips or order commission.',
+    },
+    metricHints: {
+      queue:
+        'Items waiting in the workshop wash queue. See the Work queue page.',
+      inProgress:
+        'Items currently being washed — yours or your team’s.',
+      washedToday:
+        'Wash jobs you finished today (from your work log).',
+      totalDone:
+        'All wash jobs credited to you over time.',
+      packagingQueue: 'Items in the packaging queue.',
+      packagedToday: 'Items you packaged today.',
+      readyOrders: 'Ready orders with a scheduled delivery time.',
+      warehousePending: 'Orders waiting to be placed in the warehouse.',
+      pickup:
+        'Pickup tasks: left — assigned to you (in transit included), right — all open (queue + assigned).',
+      delivery:
+        'Delivery tasks: left — assigned to you (in transit included), right — all open (queue + assigned).',
+      urgent: 'Overdue delivery tasks — needs immediate action.',
+      deliveredToday: 'Orders delivered to customers today.',
+      overdue:
+        'Deliveries past the due date (queue + assigned to you).',
+      today: 'Deliveries scheduled for today.',
+      upcoming: 'Deliveries scheduled for tomorrow and later.',
+      packagingInProgress: 'Items currently being packaged.',
+      ordersInProgress:
+        'Incomplete orders still in progress (workshop and on-site).',
+      readyToSchedule:
+        'Ready orders without a scheduled delivery time yet.',
+      warehouse: 'Orders stored in the warehouse.',
+      customers: 'Total customers in the directory.',
+      todayOrders: 'Orders created today.',
+      completedToday: 'Orders completed and delivered today.',
+      washedItems: 'Today’s wash KPI — items washed.',
+      todayIncome: 'Sum of payments confirmed today.',
+      netProfit: 'Income minus expenses — net profit for the period.',
+      totalDebt: 'Total unpaid customer debt.',
+      overdueDebtors: 'Customers with overdue debt.',
+      expenses: 'Sum of approved expenses.',
+      revenueCash: 'Revenue from cash payments.',
+      revenueClick: 'Revenue from Click payments.',
+      revenueTerminal: 'Revenue from terminal payments.',
+      waivers: 'Total waived (forgiven) debt.',
+      onSitePool: 'On-site wash tasks in the queue — not assigned yet.',
+      onSiteAssigned: 'On-site tasks assigned to you.',
+      onSiteEnRoute: 'Tasks en route to the customer.',
+      onSiteWorking: 'Tasks in progress at the customer location.',
+      onSiteDone: 'Finished tasks not yet closed.',
+    },
+    attentionHints: {
+      pendingCashHandover:
+        'Cash collected from customers not yet handed to the register. Submit on «My cash».',
+      overdueDelivery: 'Number of orders with overdue delivery.',
+      todayDelivery: 'Number of deliveries due today.',
+      pendingIntake:
+        'Orders waiting for workshop intake — see the Intake page.',
+      pendingStorage: 'Orders that must be placed in the warehouse.',
+      packagingQueue: 'Items in your packaging queue.',
+      pendingHandover:
+        'Cash payments waiting for cashier confirmation.',
+      pendingExpenses: 'Expenses waiting for manager approval.',
+      debtors: 'Customers with outstanding debt.',
+      overdueDebtors: 'Customers with overdue debt.',
+      warehouseDue: 'Orders past warehouse pickup due date.',
+      callbacksDue: 'Callbacks due today or overdue.',
+      readyToSchedule:
+        'Ready orders without a scheduled delivery time.',
     },
     metric: {
       todayIncome: "Today's income",
@@ -2133,6 +2377,7 @@ export const en: TranslationSchema = {
       delivery: 'Delivery',
       urgent: 'Urgent',
       deliveredToday: 'Delivered today',
+      mineAndTotal: 'Mine / total',
       overdue: 'Overdue',
       today: 'Today',
       upcoming: 'Upcoming',
@@ -2173,13 +2418,16 @@ export const en: TranslationSchema = {
     title: 'Orders',
     description: 'List of all orders and their status',
     searchPlaceholder: 'Order № or customer name...',
-    filters: { status: 'Status', priority: 'Priority', fulfillmentMode: 'Fulfillment' },
+    filters: { status: 'Status', priority: 'Express / normal', fulfillmentMode: 'Fulfillment' },
     empty: { title: 'No orders' },
-    table: { orderNumber: 'Order number', priority: 'Priority', fulfillmentMode: 'Fulfillment', attention: 'Attention' },
+    table: { orderNumber: 'Order number', priority: 'Express / normal', fulfillmentMode: 'Fulfillment', attention: 'Attention' },
     pendingCash: 'Cash not handed to cashier',
     pendingCashHint: 'Cash collected from the customer has not been handed over to the company cashier yet',
     pendingConfirmation: 'Payment not confirmed',
     pendingConfirmationHint: 'Cashless payment (Click/terminal) received — awaiting cashier confirmation',
+    payment: {
+      unpriced: 'No bill yet',
+    },
     attention: {
       title: 'Cashier confirmation',
       hint: 'Payments collected by the driver are not yet confirmed by the cashier',
@@ -2204,12 +2452,12 @@ export const en: TranslationSchema = {
   createOrder: {
     title: 'New order',
     description: 'Enter customer and item details',
-    descriptionV3: 'Enter customer, address and priority. Items are recorded when the driver picks up.',
+    descriptionV3: 'Enter customer, address and express / normal. Items are recorded when the driver picks up.',
     sections: {
       basicInfo: 'Basic information',
       basicInfoHint: 'Select a customer and optionally assign a driver',
-      basicInfoHintV3: 'Select customer, priority and optional drivers',
-      basicInfoHintOnSite: 'Select customer, priority and optional on-site washer',
+      basicInfoHintV3: 'Select customer, express / normal and optional drivers',
+      basicInfoHintOnSite: 'Select customer, express / normal and optional on-site washer',
       discount: 'Discount',
       discountHint: 'Percentage, fixed amount, and service price discounts can be applied together',
       items: 'Items',
@@ -2231,7 +2479,12 @@ export const en: TranslationSchema = {
       driverPool: 'All drivers (if unassigned)',
       pickupScheduledAt: 'Pickup time (optional)',
       onSiteScheduledAt: 'Visit time (optional)',
-      priority: 'Priority',
+      priority: 'Express / normal',
+      priorityReason: 'Express reason',
+      priorityReasonPlaceholder: 'E.g. customer called, needed today...',
+      priorityReasonHint: 'Optional — staff see why this is urgent',
+      promisedAt: 'Promised by',
+      promisedAtHint: 'When it must be ready/delivered (Today/Overdue come from this)',
       fulfillmentMode: 'Fulfillment mode',
       onSiteWasher: 'On-site washer',
       onSiteWasherPool: 'Open queue (unassigned)',
@@ -2271,7 +2524,7 @@ export const en: TranslationSchema = {
       amountLabel: 'Discount amount',
       serviceHint: 'Enter agreed prices per service. Applied when driver records pickup.',
       customPrice: 'Agreed price',
-      catalogPrice: 'Catalog price: {{price}}',
+      catalogPrice: 'System price: {{price}}',
       addServicePrice: 'Add service price',
     },
     empty: {
@@ -2334,6 +2587,7 @@ export const en: TranslationSchema = {
     },
     timeUntil: {
       now: 'Now',
+      underMinute: 'under 1 min',
       mins: '{{n}} min',
       hours: '{{n}} hr',
       hoursMin: '{{h}} hr {{m}} min',
@@ -2450,10 +2704,33 @@ export const en: TranslationSchema = {
     openHint: 'View item info and history',
     washedAt: 'Washed at',
     packagedAt: 'Packaged at',
-    attemptsTitle: 'Wash / package attempts',
-    timelineTitle: 'Item history',
+    queuedAt: 'Queued at',
+    washingStartedAt: 'Wash started',
+    packagingStartedAt: 'Pack started',
+    attemptsTitle: 'Work sessions',
+    attemptsHint:
+      'Wash or pack finished together = one session. After a rewash the previous session stays as “returned for rewash”.',
+    timelineTitle: 'Activity history',
+    timelineHint:
+      'Every event for this item: status, rewash, corrections, team — who and when.',
+    teamTitle: 'Work team',
+    teamHint: 'Staff who washed / packed this item together (current team).',
+    washTeam: 'Wash team',
+    packTeam: 'Pack team',
+    teamEmpty: 'Not assigned yet',
+    sessionWash: 'Wash session',
+    sessionPack: 'Pack session',
+    alertsTitle: 'Needs attention',
+    rewashActiveTitle: 'Currently in rewash',
+    rewashRequestedBy: 'Sent to rewash by: {{who}}',
+    rewashCountLabel: 'Rewashes',
+    rewashCountValue: '{{count}} times',
+    rewashHistoryHint:
+      'Each return: reason, who washed before, and who sent it back.',
+    evidenceTitle: 'Evidence',
   },
   orderDetail: {
+    nextStep: 'Next: {{step}}',
     title: 'Order #{{number}}',
     messages: {
       closedSuccess: 'Order closed successfully',
@@ -2464,6 +2741,39 @@ export const en: TranslationSchema = {
       orderInfo: 'Order Information',
       items: 'Items',
       activity: 'Activity history',
+    },
+    emptyItems: 'No items added yet',
+    stageTiming: {
+      title: 'Time by stage',
+      received: 'Order received',
+      pickupWait: 'Awaiting pickup',
+      pickupWaitDone: 'Pickup wait',
+      pickupEnRoute: 'On the way to pick up',
+      pickup: 'Picked up',
+      visitWait: 'Awaiting visit',
+      visitWaitDone: 'Visit wait',
+      visitEnRoute: 'On the way to the visit',
+      visitArrived: 'Arrived',
+      workshop: 'Workshop · {{count}} items',
+      washQueue: 'Wash queue',
+      wash: 'Wash',
+      packQueue: 'Pack queue',
+      pack: 'Pack',
+      deliveryWait: 'Delivery wait',
+      deliveryEnRoute: 'Out for delivery',
+      delivery: 'Delivered',
+      completed: 'Closed',
+      total: 'Total',
+      ongoing: '{{time}} (in progress)',
+      now: 'now',
+      avgMax: 'avg {{avg}} · max {{max}}',
+      avgOnly: 'avg {{avg}}',
+      ongoingCount: '{{count}} in progress',
+      itemsLinkHint: 'Per-item timing:',
+      itemsLink: 'Items',
+      dwell: 'stayed {{time}}',
+      showMore: '{{count}} more entries',
+      showLess: 'Show less',
     },
     customer: {
       debt: 'Debt: {{amount}}',
@@ -2495,12 +2805,26 @@ export const en: TranslationSchema = {
       switchToCustomerDelivery: 'Customer will collect',
       switchToDriverDelivery: 'Driver will deliver',
     },
+    rowActions: {
+      assign: 'Assign',
+      change: 'Change',
+    },
+    task: {
+      dropoffTitle: 'Did the customer drop off the items?',
+      dropoffHint: 'Confirm to send the items to the wash queue.',
+      collectTitle: 'Did the customer collect the order?',
+      collectHint: 'Confirm to complete the order.',
+      closeTitle: 'Close the order',
+      closeHint: 'Collect payment and complete the order.',
+    },
     fields: {
       subtotal: 'Subtotal',
       discount: 'Discount',
       unitPrice: 'Unit price',
       lineTotal: 'Item total',
       rack: 'Rack',
+      physicalLocations: 'Locations',
+      dryingLocation: 'Drying spot',
       evidence: 'Evidence',
       evidenceView: 'View',
       evidencePhotos: '{{count}} photos',
@@ -2513,6 +2837,13 @@ export const en: TranslationSchema = {
       pickupMode: 'Pickup',
       deliveryMode: 'Delivery',
       fulfillmentMode: 'Fulfillment mode',
+      intakeLocation: 'Workshop spot',
+    },
+    physicalLocationLabels: {
+      intake_location: 'Workshop intake spot',
+      drying_location: 'Drying area spot',
+      packaging_rack: 'Packaging shelf',
+      warehouse_location: 'Warehouse spot',
     },
     cancel: {
       button: 'Cancel order',
@@ -2527,6 +2858,32 @@ export const en: TranslationSchema = {
       fromStatus: 'Cancelled from status',
       confirm: 'Yes, cancel',
       banner: 'Order cancelled',
+    },
+    changeFields: {
+      notes: 'Note',
+      deliveryNotes: 'Delivery note',
+      driverNote: 'Note for the driver',
+      onSiteNote: 'On-site note',
+      pickupScheduledAt: 'Pickup time',
+      onSiteScheduledAt: 'On-site time',
+      deliveryScheduledAt: 'Delivery time',
+      expectedRetrievalAt: 'Retrieval date',
+      priority: 'Express / normal',
+      priorityReason: 'Express reason',
+      promisedAt: 'Promised by',
+      discountType: 'Discount type',
+      discountPercent: 'Discount percent',
+      discountValue: 'Discount amount',
+      servicePriceOverrides: 'Service prices',
+      totalAmount: 'Total',
+      intakeLocation: 'Workshop spot',
+      warehouseLocation: 'Warehouse spot',
+      storageReason: 'Storage reason',
+      rackNumber: 'Rack number',
+      defectNote: 'Defect note',
+      defectPhotos: 'Defect photos',
+      pickupMode: 'Pickup mode',
+      deliveryMode: 'Delivery mode',
     },
     activity: {
       empty: 'No activity recorded yet',
@@ -2584,6 +2941,9 @@ export const en: TranslationSchema = {
       deliveryCompleted: 'Order delivered to customer',
       itemCorrected: 'Item {{shortId}} corrected',
       orderUpdated: 'Order details updated',
+      priorityChangedExpress: 'Order marked express{{reason}}',
+      priorityChangedNormal: 'Express mark removed',
+      priorityChangedReason: ' · reason: {{reason}}',
       orderItemsAdded: '{{count}} items added',
       orderItemRemoved: 'Item {{shortId}} removed',
       storageRequested: 'Order sent to the warehouse',
@@ -2594,6 +2954,7 @@ export const en: TranslationSchema = {
       returnedForRewash: 'Item(s) returned for rewash',
       intakePending: 'Arrived at workshop — awaiting acceptance',
       intakeConfirmed: 'Accepted at workshop',
+      orderStatusChanged: 'Order status: {{from}} → {{to}}',
       orderCancelled: 'Order cancelled{{fromStatus}}{{category}}{{reason}}',
       orderCancelledFrom: ' · status: {{status}}',
       orderCancelledCategory: ' · reason: {{category}}',
@@ -2618,8 +2979,8 @@ export const en: TranslationSchema = {
     pricing: {
       title: 'Pricing breakdown',
       pendingMeasure: 'Awaiting measurement',
-      catalogHint: 'Catalog price: {{price}}{{unit}}',
-      catalogPrice: 'Catalog: {{price}}',
+      catalogHint: 'System price: {{price}}{{unit}}',
+      catalogPrice: 'System price: {{price}}',
       agreedPrice: 'Agreed price',
       washedPrice: 'Wash price',
       perSqm: '/ m²',
@@ -2649,6 +3010,11 @@ export const en: TranslationSchema = {
         completed: 'Confirmed',
         refunded: 'Refunded',
       },
+    },
+    intakeLocation: {
+      title: 'Change the workshop spot',
+      description:
+        'If the items were moved elsewhere, record the new spot so nobody has to hunt for them later.',
     },
     evidenceDialog: {
       title: 'Defect evidence',
@@ -2713,15 +3079,34 @@ export const en: TranslationSchema = {
     },
     correction: {
       editOrder: 'Edit order',
-      editItem: 'Edit item',
+      editItem: 'Size and price',
       deleteItem: 'Delete item',
-      itemTitle: 'Correct item {{shortId}}',
-      itemDescription: 'Fix measurement, price, or rack number mistakes. Status will not change.',
+      itemTitle: '{{shortId}} — size and price',
+      itemDescription: 'Correct the measurement or unit price. Status will not change.',
       orderTitle: 'Edit order',
-      orderDescription: 'Update notes, priority, and discount settings.',
+      orderDescription: 'Update notes, express / normal, and discount settings.',
+      scheduleTitle: 'Deadline and express / normal',
+      scheduleDescription: 'Promised deadline and express flag.',
+      notesTitle: 'Notes',
+      notesDescription: 'Internal note, driver and delivery remarks.',
+      discountTitle: 'Discount',
+      discountDescription: 'Percent, amount, or agreed service price.',
+      defectEditTitle: '{{shortId}} — defect',
+      defectEditDescription: 'Record pre-existing damage with photos and a note.',
+      rackTitle: '{{shortId}} — rack',
+      rackDescription: 'Correct the packaging rack number.',
+      addDefect: 'Add defect',
+      editDefect: 'Edit defect',
+      editRack: 'Rack number',
       reason: 'Correction reason',
       reasonPlaceholder: 'e.g. driver entered wrong dimensions',
       calculatedArea: '{{area}} m²',
+      defectTitle: 'Defect',
+      defectHint: 'Record pre-existing damage with photos and a note.',
+      defectPhotos: 'Defect photos',
+      defectPhotoHint: 'You can upload multiple photos — optional',
+      defectNotePlaceholder: 'Note: what defect is present? (e.g. tear, stain, faded color)',
+      noChanges: 'Change at least one field',
       submit: 'Save',
       submitting: 'Saving...',
     },
@@ -2730,6 +3115,8 @@ export const en: TranslationSchema = {
       changeTitle: 'Change pickup driver',
       description:
         'Select a specific driver or leave the pool open so any driver can claim the task.',
+      editDescription:
+        'Choose whether a driver picks up or the customer drops off.',
       driverLabel: 'Pickup driver',
       submit: 'Assign',
     },
@@ -2762,6 +3149,9 @@ export const en: TranslationSchema = {
       changeTitle: 'Change delivery driver',
       description:
         'All items are packaged. Select a driver for delivery. Items will move to ready for delivery.',
+      editDescription:
+        'Choose whether a driver delivers or the customer collects.',
+      driverLaterHint: 'You can assign a driver after all items are packaged.',
       driverLabel: 'Delivery driver',
       scheduleLabel: 'Delivery time',
       notesLabel: 'Notes agreed with customer',
@@ -3005,6 +3395,7 @@ export const en: TranslationSchema = {
       editItem: {
         title: 'Edit item price',
         description: '{{name}} — update wash price and measurements',
+        action: 'Edit size and price',
       },
       paymentDialog: {
         title: 'Complete and collect payment',
@@ -3150,6 +3541,7 @@ export const en: TranslationSchema = {
       scheduledDriverUnassigned: 'Driver: not assigned',
       scheduledNotes: 'Notes: {{text}}',
       editDialogTitle: 'Edit delivery details',
+      editSchedule: 'Edit delivery schedule',
       itemsTitle: 'Packaged items',
     },
     rewashReturn: {
@@ -3183,6 +3575,9 @@ export const en: TranslationSchema = {
         returned: 'The customer declined or was not home — confirm disposition at intake.',
       },
       acceptAction: 'Accepted',
+      locationLabel: 'Workshop spot',
+      locationPlaceholder: 'e.g. block 2, row 5',
+      locationHint: 'Note where you put the items so they are easy to find later',
       broughtBy: 'Brought by: {{name}}',
       notAcceptedReason: 'Declined: {{reason}}',
       intentFilter: 'Reason',
@@ -3258,13 +3653,13 @@ export const en: TranslationSchema = {
       scheduleAction: 'Schedule delivery',
       scheduleTitle: 'Schedule delivery from warehouse',
       scheduleHint: 'The order will be taken out of the warehouse. Set the delivery time and driver.',
-      updateAction: 'Update details',
+      updateAction: 'Update warehouse details',
       updateTitle: 'Update warehouse details',
       updateHint: 'Change the location, expected date or reason.',
     },
     workLog: {
-      counted: 'Counted',
-      returned: 'Returned for rewash · not counted in KPI',
+      counted: 'Work counted',
+      returned: 'Work not counted — sent to rewash',
       completedAt: 'Completed at',
     },
     queue: {
@@ -3286,6 +3681,9 @@ export const en: TranslationSchema = {
       emptyPackaging: 'No items being packaged',
       descriptionWasher: 'Items to wash, in progress, and completed',
       descriptionPackager: 'Items to package and completed items',
+      sectionMyActive: 'My work',
+      sectionJoinable: 'Can join',
+      sectionJoinableHint: 'Started by someone else — you can join too.',
       rewashBannerByPackager: 'Packager {{name}} sent this item back for rewash',
       rewashBannerByDriver: 'Returned by the customer — driver {{name}} sent this item back for rewash',
       rewashBannerByPerson: '{{name}} sent this item back for rewash',
@@ -3306,15 +3704,18 @@ export const en: TranslationSchema = {
       rewashHistoryNoReason: 'No reason given',
       rewashHistoryEmpty: 'No rewash history',
       rewashHint: 'Previous measurements are saved — verify and start washing',
-      driverMeasureHint: 'Driver measurement — adjust if needed',
+      driverMeasureHint: 'Measurement from pickup — correct if wrong',
       sectionQueued: 'Needs washing',
       sectionWashing: 'Washing',
-      washHint: 'Enter dimensions and start wash',
+      washHint: 'Start washing',
+      washHintDesc: 'Verify dimensions and price, correct if needed, then start washing',
       washingHint: 'When washing is done, tap «Mark as washed»',
       joinWashHint: 'Another washer is washing this item. You can join too.',
       packageHint: 'Start packaging (rack number is entered at completion)',
       packagingHint: 'When packaging is done, enter the rack number and tap «Mark as packaged»',
       joinPackagingHint: 'Another packager is packaging this item. You can join too.',
+      dryingLocationPlaceholder: 'e.g. Row 2, by the wall',
+      unitPriceAboveAgreed: 'Price cannot exceed the agreed price ({{price}})',
     },
     fields: {
       items: 'Items',
@@ -3335,7 +3736,7 @@ export const en: TranslationSchema = {
       markEnRouteDelivery: 'Start delivery route',
       completePickup: 'Picked up',
       savePickupItems: 'Save items',
-      editPickupItems: 'Edit',
+      editPickupItems: 'Edit items',
       startDelivery: 'Start delivery',
       collectPayment: 'Complete with payment',
       confirmDelivery: 'Confirm delivery',
@@ -3346,12 +3747,20 @@ export const en: TranslationSchema = {
       startWash: 'Start wash',
       joinWash: 'Join wash',
       completeWash: 'Mark as washed',
+      undoWashStart: 'Cancel wash',
+      undoWashComplete: 'Undo “washed”',
+      cancelWashJoin: 'Cancel join',
       package: 'Package',
       startPackaging: 'Start packaging',
       completePackaging: 'Mark as packaged',
+      undoPackagingStart: 'Cancel packaging',
+      undoPackagingComplete: 'Undo “packaged”',
+      cancelPackagingJoin: 'Cancel join',
       joinPackaging: 'Join packaging',
       rewash: 'Rewash',
-      updateLocation: 'Update location',
+      updateLocation: 'Update customer address',
+      releaseClaim: 'Release claim',
+      undoEnRoute: 'Undo “en route”',
     },
     confirm: {
       claimTitle: 'Claim this order?',
@@ -3360,6 +3769,12 @@ export const en: TranslationSchema = {
       enRouteDesc: 'Confirm that you are on your way to the customer.',
       startDeliveryTitle: 'Start delivery?',
       startDeliveryDesc: 'Confirm that you have started delivering this order.',
+      completePickupTitle: 'Confirm pickup complete?',
+      completePickupDesc:
+        'Items will be marked as brought to the workshop. Continue?',
+      completeOnSiteTitle: 'Complete work without payment?',
+      completeOnSiteDesc:
+        'On-site wash will be completed; payment can be collected later.',
       completeWashTitle: 'Wash complete?',
       completeWashDesc: 'Mark this item as washed and ready for packaging?',
       rewashTitle: 'Send for rewash?',
@@ -3376,6 +3791,30 @@ export const en: TranslationSchema = {
       completePackagingDesc: 'Mark this item as packaged? The rack number is saved.',
       joinPackagingTitle: 'Send a join request?',
       joinPackagingDesc: 'Your request will be sent to the lead packager. Once approved, you join the packagers and KPI is split equally.',
+      undoWashStartTitle: 'Cancel wash?',
+      undoWashStartDesc:
+        'The item returns to the queue. The wash team and session are cleared; dimensions stay.',
+      undoWashCompleteTitle: 'Undo “washed”?',
+      undoWashCompleteDesc:
+        'The item returns to “washing”. The counted work entry is removed.',
+      cancelWashJoinTitle: 'Cancel join?',
+      cancelWashJoinDesc:
+        'You leave this item’s team, or your pending request is removed.',
+      undoPackagingStartTitle: 'Cancel packaging?',
+      undoPackagingStartDesc:
+        'The item returns to “washed”. The packaging team is cleared.',
+      undoPackagingCompleteTitle: 'Undo “packaged”?',
+      undoPackagingCompleteDesc:
+        'The item returns to “packaging”. The counted work entry is removed.',
+      cancelPackagingJoinTitle: 'Cancel join?',
+      cancelPackagingJoinDesc:
+        'You leave this item’s packaging team, or your pending request is removed.',
+      releaseClaimTitle: 'Release claim?',
+      releaseClaimDesc:
+        'The order returns to the open pool — another driver can claim it.',
+      undoEnRouteTitle: 'Undo “en route”?',
+      undoEnRouteDesc:
+        'The order returns to pending. Items must not have been recorded yet.',
       intakePickupTitle: 'Accept these items?',
       intakePickupDesc:
         '{{order}} · {{customer}} — have you physically checked the items? They will go to the wash queue.',
@@ -3387,17 +3826,27 @@ export const en: TranslationSchema = {
         '{{order}} · {{customer}} ({{intent}}). Chosen disposition: {{disposition}}.',
     },
     timing: {
-      elapsed: '{{time}} elapsed',
+      elapsed: '{{time}} ago',
+      elapsedEnRoute: '{{time}} ago',
+      elapsedPickupWait: '{{time}} ago',
+      elapsedDeliveryWait: '{{time}} ago',
+      elapsedWash: '{{time}} ago',
+      elapsedPack: '{{time}} ago',
+      elapsedQueue: '{{time}} ago',
+      untilPickup: '{{time}} until pickup',
+      untilDelivery: '{{time}} until delivery',
+      latePickup: 'Pickup {{time}} late',
+      lateDelivery: 'Delivery {{time}} late',
       completedIn: 'Completed in {{time}}',
-      pickupCompleted: 'Pickup: {{time}}',
-      deliveryCompleted: 'Delivery: {{time}}',
-      washCompleted: 'Wash: {{time}}',
-      packCompleted: 'Packaging: {{time}}',
-      queueWait: 'In queue: {{time}}',
-      pickupDurationLabel: 'Pickup duration',
-      deliveryDurationLabel: 'Delivery duration',
-      washDurationLabel: 'Wash duration',
-      packDurationLabel: 'Packaging duration',
+      pickupCompleted: 'Picked up · {{time}}',
+      deliveryCompleted: 'Delivered · {{time}}',
+      washCompleted: 'Washed · {{time}}',
+      packCompleted: 'Packaged · {{time}}',
+      queueWait: 'In queue · {{time}}',
+      pickupDurationLabel: 'Time spent on pickup',
+      deliveryDurationLabel: 'Time spent on delivery',
+      washDurationLabel: 'Time spent washing',
+      packDurationLabel: 'Time spent packaging',
     },
     washers: {
       lead: 'lead',
@@ -3409,7 +3858,7 @@ export const en: TranslationSchema = {
       pendingRequests: 'Join requests',
       approve: 'Approve',
       reject: 'Reject',
-      edit: 'Team',
+      edit: 'Edit team',
       editAll: 'All items team',
       editTitle: 'Edit washers',
       editDesc: 'Select the helper washers for this item. The lead washer is always kept. Shares must total 100%.',
@@ -3555,6 +4004,7 @@ export const en: TranslationSchema = {
     searchPlaceholder: 'Name, phone or address...',
     filters: { debt: 'Debt', withDebt: 'With debt only', segment: 'Segment', source: 'Source' },
     fields: {
+      debt: 'Debt',
       phone2: 'Second phone',
       phone2Hint: 'Optional',
       addressPlaceholder: 'e.g. 3rd floor, by the door...',
@@ -3586,6 +4036,8 @@ export const en: TranslationSchema = {
       phoneChecking: 'Checking phone number...',
     },
     location: {
+      pickOnMap: 'Pick on map',
+      pickHint: 'Tap the spot on the map or drag the marker. You can also search by address.',
       title: 'Location',
       hint: 'Click the map, drag the marker, search by address, or use current location. Used for driver navigation.',
       findByAddress: 'Find by address',
@@ -3599,6 +4051,7 @@ export const en: TranslationSchema = {
       fullscreenError: 'Could not enter fullscreen',
       openInMaps: 'Open on map',
       navigate: 'Navigate',
+      edit: 'Edit address',
       coords: '{{lat}}, {{lng}}',
       resolvedAddress: 'Detected address: {{address}}',
       empty: 'No location set',
@@ -3755,6 +4208,9 @@ export const en: TranslationSchema = {
     fields: {
       monthlySalary: 'Base salary',
       monthlySalaryHint: 'Optional. Added prorated to the period in payroll. 0 = not set.',
+      telephonyExtension: 'Extension (telephony)',
+      telephonyExtensionHint:
+        'Optional. IP telephony extension — incoming calls are linked to this employee.',
     },
     empty: { title: 'No employees' },
     createDialog: { description: 'Enter login credentials' },
@@ -3776,21 +4232,378 @@ export const en: TranslationSchema = {
       activateDescription: 'Reactivate employee {{name}}?',
     },
   },
+  subscription: {
+    invoice: {
+      edit: 'Correct',
+      cancel: 'Void',
+      cancelled: 'Voided',
+      editTitle: 'Correct payment record',
+      periodLocked:
+        'The period cannot be changed — it is tied to the subscription end date. If the period is wrong, void this record and enter it again.',
+      cancelTitle: 'Void payment',
+      cancelDescription:
+        'The {{amount}} record will be voided and the subscription rolls back to {{date}}. The record stays in the ledger; it is not deleted.',
+      cancelConfirm: 'Void payment',
+    },
+    states: {
+      trial: 'Trial period',
+      active: 'Subscription active',
+      expiring_soon: 'Expiring soon',
+      grace: 'Expired — grace period',
+      expired: 'Expired — read-only',
+      suspended: 'Suspended — read-only',
+      cancelled: 'Cancelled',
+      archived: 'Archived',
+    },
+    locked: { title: 'Subscription expired' },
+    tab: 'Subscription',
+    unlimited: 'Unlimited',
+    daysLeft: '{{days}} days left',
+    expiredAgo: 'Expired {{days}} days ago',
+    banner: {
+      staffNotice:
+        'The company subscription has expired — the system is read-only. Please contact your manager.',
+      contact: 'Contact',
+    },
+    blocked: {
+      title: 'Action not completed',
+      hint: 'Write operations are paused because the subscription expired. Viewing data stays available.',
+      contactTitle: 'Payment contacts',
+    },
+    fields: {
+      expiresAt: 'Expires on',
+      startedAt: 'Started',
+      monthlyFee: 'Monthly fee',
+      totalPaid: 'Total paid',
+      period: 'Period',
+      paidAt: 'Paid on',
+      amount: 'Amount',
+    },
+    detail: {
+      addTimeHint: 'The new period is added on top of the current end date.',
+      unlimitedWithSaved: 'Unlimited · payment saved through {{date}}',
+      frozenLine: 'Clock frozen · {{days}} days return on resume',
+      frozenNoDays: 'Clock frozen · no days to preserve',
+      addTime: 'Add time',
+      setTime: 'Set an end date',
+      otherActions: 'Other actions',
+      noExpiry: 'Unlimited — the company works with no time limit',
+      activeLine: 'until {{date}} · {{days}} days left',
+      expiredLine: 'expired {{date}} · {{days}} days ago',
+      setTimeHint:
+        'No end date is set. Pick a period below and it starts from today.',
+      description: 'Subscription period, payments and controls',
+      actions: 'Subscription actions',
+      invoices: 'Payment history',
+      noInvoices: 'No payments recorded yet',
+    },
+    actions: {
+      revokeUnlimited: 'Revoke unlimited',
+      renew: 'Renew subscription',
+      confirmRenew: 'Renew and record payment',
+      makeUnlimited: 'Make unlimited',
+      suspend: 'Suspend',
+      resume: 'Resume',
+      cancel: 'Cancel the contract',
+    },
+    renew: {
+      daysRow: 'Days',
+      monthsRow: 'Months',
+      plus_day: '+{{count}} days',
+      plus_month: '+{{count}} months',
+      plusMonths: '+{{count}} months',
+      newDate: 'New end date: {{date}}',
+      currentDate: 'Current end date: {{date}}',
+      period: 'Renewal period',
+      months: '{{count}} months',
+      customDate: 'Specific date',
+      stacksHint:
+        'The new period is added on top of the current end date ({{date}}) — remaining days are not lost.',
+    },
+    methods: {
+      cash: 'Cash',
+      card: 'Card',
+      bank_transfer: 'Bank transfer',
+      payme: 'Payme',
+      click: 'Click',
+      other: 'Other',
+    },
+    confirm: {
+      reasonLabel: 'Reason (optional)',
+      reasonPlaceholder: 'The company admin will see this text',
+      limited: {
+        descriptionWithDate:
+          'The company returns to its paid-through date {{date}}. No new payment is required.',
+        confirm: 'Revoke',
+        title: 'Revoke unlimited access',
+        description:
+          'The company returns to its saved paid-through date. If that date has passed, the subscription becomes expired immediately.',
+      },
+      suspend: {
+        confirm: 'Suspend',
+        title: 'Suspend subscription',
+        description:
+          'The company will be read-only: no new orders or payments. All data is preserved.',
+      },
+      resume: {
+        confirm: 'Resume',
+        title: 'Resume subscription',
+        description: 'The company regains full access to the system.',
+      },
+      cancel: {
+        confirm: 'Yes, cancel it',
+        title: 'Terminate contract',
+        description:
+          'The company loses access entirely. Use only when the contract has ended.',
+      },
+      unlimited: {
+        confirm: 'Make unlimited',
+        title: 'Unlimited subscription',
+        description:
+          'The expiry date is removed: the company uses the system indefinitely with no warnings.',
+      },
+    },
+    settings: {
+      loadFailed: 'Could not load subscription data. Refresh the page or contact the platform.',
+      contactTitle: 'Subscription and payment contacts',
+      contactHint:
+        'Only the platform can extend the period. Use the contacts below to renew.',
+    },
+  },
+  platformAudit: {
+    notes: {
+      delete: 'Company deleted',
+      archive: 'Archived',
+      restore: 'Restored from archive',
+      update: 'Setting changed',
+      platform_update: 'Platform corrected the details',
+      renew: 'Subscription renewed',
+      suspend: 'Subscription suspended',
+      resume: 'Subscription resumed',
+      cancel: 'Contract cancelled',
+      invoice_update: 'Payment record corrected',
+      invoice_cancel: 'Payment cancelled',
+      admin_created: 'Admin assigned',
+      admin_password_reset: 'Admin password reset',
+      telegram_resync: 'Telegram bot re-synced',
+      logo: 'Logo updated',
+      logo_removed: 'Logo removed',
+    },
+    title: 'Platform log',
+    description:
+      'Platform actions on companies and subscriptions: who changed what and when.',
+    searchPlaceholder: 'Company, note or actor…',
+    empty: 'No platform actions yet',
+    deleted: 'deleted',
+  },
   companies: {
+    purge: {
+      ready: 'Archived for {{days}} days — can be deleted with its data.',
+      countdown:
+        'Archived for {{days}} days. {{left}} days left before it can be deleted with its data.',
+    },
+    editTitle: 'Correct company details',
+    detail: {
+      profileTitle: 'Company details',
+      pageDescription:
+        'Company status, activity and current settings are gathered on this page.',
+      noAdmin: 'No admin assigned',
+      remaining: 'Time remaining',
+      notFound: 'Company not found',
+      notFoundHint:
+        'The company may have been deleted. Go back to the list and pick it again.',
+      billingEditTitle: 'Edit subscription terms',
+      billingEditHint:
+        'Agreed monthly price, grace period and note. Leave empty to use the platform setting.',
+      billingTitle: 'Subscription terms',
+      billingNote: 'Platform note',
+      tabs: {
+        overview: 'Overview',
+        subscription: 'Subscription',
+      },
+    },
+    overview: {
+      readOnlyHint:
+        'The company admin’s current settings. Changes can only be made in their Settings section.',
+      retentionEyebrow: 'Data retention',
+      retentionTitle: 'Logs and history retention',
+      workRulesEyebrow: 'Workflow',
+      workRulesTitle: 'Process rules',
+      intakeRolesLabel: 'Intake permissions',
+      intakeRolesAdminOnly: 'admin only',
+      fieldRulesLabel: 'Field modes',
+      financeEyebrow: 'Finance',
+      financeTitle: 'Finance and waiver rules',
+      integrationsEyebrow: 'External services',
+      usersEyebrow: 'Team',
+      retentionDescription:
+        'How long control logs, order history and call recordings are kept.',
+      retentionDays: '{{days}} days',
+      retentionUnlimited: 'Limited retention',
+      orderHistoryUnlimited: 'Kept indefinitely',
+      recordingRetention: 'Call recordings',
+      workRulesDescription:
+        'Current rules for intake, fields and roles on the shop floor.',
+      defaultPackager: 'Default: packager',
+      graceDays: 'Grace period',
+      integrationsTitle: 'Connected services',
+      telephony: 'IP telephony',
+      telephonyCredentials: 'API credentials',
+      configured: 'Ready',
+      notConfigured: 'Incomplete',
+      enabled: 'Enabled',
+      disabled: 'Disabled',
+      webhookStatus: 'Telegram webhook',
+      webhookOk: 'Webhook connected',
+      usersTitle: 'Team composition',
+      usersDescription:
+        'Shows how large the team is and how staff are split by role.',
+      totalUsers: 'Total staff',
+      activeUsersLabel: 'Active staff',
+      telegramLinked: 'Telegram linked',
+      activeUsers: '{{count}} active',
+      lastUpdated: 'Last updated',
+      metaTitle: 'Profile details',
+      notificationsEyebrow: 'Notifications',
+      notificationsTitle: 'Topic settings',
+      notificationsDescription:
+        'How many topics this company has customized from defaults.',
+      notificationsCustomized: 'Customized topics',
+      notificationsCustomizedCount: '{{count}} / {{total}}',
+      notificationsDefault: 'All defaults',
+      notificationsDisabled: 'Disabled channels',
+      notificationsDisabledCount: '{{count}}',
+      notificationsAllOn: 'All enabled',
+      alertsTitle: 'Needs attention',
+      activityEyebrow: 'Activity',
+      activityTitle: 'Recent activity',
+      activityDescription: 'Last order and last successful staff login.',
+      lastOrder: 'Last order',
+      lastLogin: 'Last login',
+      noActivity: 'None yet',
+      auditEyebrow: 'Audit',
+      auditTitle: 'Settings changes',
+      auditDescription: 'Recent changes — open a row for full details.',
+      auditEmpty: 'No settings changes recorded yet.',
+      auditUnknownActor: 'Unknown',
+      auditChangedFields: 'Changed: {{fields}}',
+      auditMoreFields: '{{count}} more fields',
+      auditNoDiff: 'No detailed changes recorded.',
+      auditView: 'Details',
+      auditOpenHint: 'Click to view details',
+      auditDefaultValue: 'default',
+      auditAdminOnly: 'admin only',
+      auditDialogTitle: 'Change details',
+      auditDialogDescription: 'Who changed what — from old value to new.',
+      alerts: {
+        subscription_expired: {
+          title: 'Subscription expired',
+          description: 'The company cannot operate fully — renew the period.',
+        },
+        subscription_grace: {
+          title: 'Grace period',
+          description: 'Expired, but still within the grace window.',
+        },
+        subscription_expiring: {
+          title: 'Expiring soon',
+          description: 'Subscription ends soon — a payment reminder helps.',
+        },
+        subscription_suspended: {
+          title: 'Subscription suspended',
+          description: 'The company is in read-only mode.',
+        },
+        subscription_cancelled: {
+          title: 'Contract cancelled',
+          description: 'Access is blocked — restore requires a separate decision.',
+        },
+        telegram_health: {
+          title: 'Telegram bot issue',
+          description: 'Check the webhook or bot configuration.',
+        },
+        telephony_incomplete: {
+          title: 'Telephony incomplete',
+          description: 'Enabled, but API credentials are not configured.',
+        },
+        archive_purge_ready: {
+          title: 'Ready for cleanup',
+          description: 'Archive retention has passed — can be deleted with data.',
+        },
+        archive_active: {
+          title: 'Company archived',
+          description: 'Staff cannot sign in; data is retained.',
+        },
+      },
+    },
+    archivedNotice:
+      'This company is archived: staff cannot sign in, and all data is preserved.',
+    view: { label: 'Show', active: 'Active companies', archived: 'Archived', cleanup: 'Ready for cleanup', all: 'All' },
+    confirm: {
+      archive: {
+        title: 'Archive company',
+        description:
+          '{{name}} will be archived: staff cannot sign in and the company is hidden from the list. Orders, payments and reports are preserved — you can restore it at any time.',
+        confirm: 'Archive',
+      },
+      restore: {
+        title: 'Restore from archive',
+        description: '{{name}} becomes active again and staff can sign in.',
+        confirm: 'Restore',
+      },
+      delete: {
+        exportFirst: 'Download the data first',
+        typeName:
+          'This action is IRREVERSIBLE. To confirm, type the company name exactly: {{name}}',
+        title: 'Delete company',
+        description:
+          '{{name}} will be deleted permanently and cannot be recovered. This company has no orders, customers or payments — so deletion is allowed.',
+        confirm: 'Delete permanently',
+      },
+    },
     title: 'Companies',
     description: 'SaaS client (tenant) management',
     searchPlaceholder: 'Company name or phone...',
-    filters: { subscription: 'Subscription' },
-    actions: { new: 'New company', changeStatus: 'Status' },
+    filters: {
+      grace: 'In grace period',
+      admin: 'Admin',
+      noAdmin: 'No admin',
+      subscription: 'Subscription',
+      expiry: 'Expiry',
+      expiringSoon: 'Expiring soon',
+      unlimited: 'Unlimited',
+      expired: 'Expired',
+    },
+    admin: {
+      credentialsTitle: 'Sign-in details',
+      missing: 'No admin assigned',
+      createAction: 'Assign an admin',
+      createTitle: 'Assign a company admin',
+      createHint:
+        'Nobody can sign in to a company without an admin. Leave the password empty to generate one — it is shown only once.',
+      resetAction: 'Reset password',
+      resetTitle: 'Reset the admin password',
+      resetHint:
+        'A new temporary password will be created for {{name}}. The old one stops working and the new one is shown only once.',
+    },
+    actions: {
+      export: 'Download data',
+      archive: 'Archive',
+      restore: 'Restore',
+      delete: 'Delete',
+      new: 'New company', manage: 'Manage subscription'
+    },
     empty: { title: 'No companies' },
     createDialog: {
+      trialHint:
+        'The company starts with a trial period. Extend it later on the company page.',
       description: 'Enter company and first admin details',
       adminSection: 'Company admin',
     },
     fields: {
+      customerPhone: 'Customer-facing phone',
+      trialPeriod: 'Trial period',
       adminName: 'Admin name',
       adminPhone: 'Admin phone',
-      adminPasswordHint: 'Password (empty: admin123)',
+      adminPasswordHint: 'Password (empty: generated automatically)',
     },
     statusDialog: { newStatus: 'New status' },
     credentialsDialog: {
@@ -3824,7 +4637,9 @@ export const en: TranslationSchema = {
       colDate: 'Time',
       entity: {
         company: 'Company',
+        subscription: 'Subscription',
         service: 'Service',
+        user: 'Employee',
         payroll_settings: 'Payroll settings',
         compensation_plan: 'Compensation plan',
         customer: 'Customer',
@@ -3835,6 +4650,28 @@ export const en: TranslationSchema = {
         delete: 'Deleted',
       },
       fields: {
+        subscriptionStatus: 'Subscription status',
+        subscriptionExpiresAt: 'Expiry date',
+        isUnlimited: 'Unlimited mode',
+        suspendedAt: 'Suspended at',
+        graceDays: 'Grace period (days)',
+        monthlyFee: 'Monthly fee',
+        billingNote: 'Platform note',
+        actionPermissions: 'Action permissions',
+        fieldRules: 'Field rules',
+        waiverMaxAmount: 'Max waiver amount',
+        waiverCommentThreshold: 'Waiver comment threshold',
+        orderHistoryRetentionDays: 'Order history retention (days)',
+        recordingRetentionDays: 'Recording retention (days)',
+        telegramBotUsername: 'Bot username',
+        telegramBotToken: 'Bot token',
+        telegramBotDescription: 'Bot description',
+        telegramWebhookSecret: 'Webhook secret',
+        amount: 'Amount',
+        method: 'Payment method',
+        paidAt: 'Paid at',
+        note: 'Note',
+        status: 'Status',
         name: 'Name',
         phone: 'Phone',
         customerPhone: 'Customer phone',
@@ -3873,7 +4710,9 @@ export const en: TranslationSchema = {
       colDate: 'Time',
       activity: {
         order_created: 'Created',
+        order_status_changed: 'Status changed',
         order_updated: 'Updated',
+        priority_changed: 'Express / normal changed',
         order_items_added: 'Item added',
         order_item_removed: 'Item removed',
         order_item_corrected: 'Item corrected',
@@ -3972,6 +4811,57 @@ export const en: TranslationSchema = {
       },
     },
   },
+  telephonyCalls: {
+    tab: 'Telephony',
+    description:
+      'Calls logged automatically from IP telephony. Operators enter nothing by hand.',
+    searchPlaceholder: 'Search by number or customer name',
+    unknownCustomer: 'Unknown number',
+    hasRecording: 'Recording available',
+    direction: {
+      incoming: 'Incoming',
+      outgoing: 'Outgoing',
+      internal: 'Internal',
+    },
+    status: {
+      ringing: 'Ringing',
+      answered: 'Answered',
+      missed: 'Missed',
+      busy: 'Busy',
+      cancelled: 'Cancelled',
+      failed: 'Failed',
+    },
+    recording: {
+      listen: 'Listen',
+      play: 'Play',
+      pause: 'Pause',
+      loading: 'Loading recording…',
+      speed: 'Speed',
+      back: 'Back {{n}} seconds',
+      forward: 'Forward {{n}} seconds',
+      download: 'Download',
+      loadFailed: 'Could not load the recording',
+      downloading: 'Downloading… {{n}}%',
+      preparing: 'Drawing waveform…',
+      hint: 'Click anywhere on the waveform. Space — play/pause, ← → — skip 10 seconds.',
+    },
+    table: {
+      direction: 'Direction',
+      number: 'Number',
+      customer: 'Customer',
+      operator: 'Employee',
+      status: 'Status',
+      duration: 'Duration',
+      startedAt: 'Started',
+      recording: 'Recording',
+      extension: 'ext. {{n}}',
+    },
+    empty: {
+      title: 'No calls yet',
+      description:
+        'Once telephony is configured, calls appear here automatically.',
+    },
+  },
   settings: {
     title: 'Settings',
     description: 'Manage profile, password, and company details',
@@ -3981,14 +4871,96 @@ export const en: TranslationSchema = {
       companyUpdated: 'Company details updated',
     },
     tabs: {
+      platformRules: 'Subscription rules',
       profile: 'Profile',
       password: 'Password',
       telegram: 'Telegram',
       appearance: 'Appearance',
       company: 'Company',
+      customerBot: 'Customer bot',
+      workRules: 'Work rules',
+      retention: 'Log retention',
+      platformBot: 'Telegram bot',
+      platformContacts: 'Contacts',
+      platformAi: 'AI assistant',
+      telephony: 'Telephony',
+    },
+    groups: {
+      personal: 'Personal',
+      company: 'Company',
+      integrations: 'Integrations',
       platform: 'Platform',
     },
+    telephony: {
+      title: 'IP telephony',
+      description:
+        'Incoming calls are logged automatically and linked to the customer card.',
+      provider: 'Provider',
+      providerHint:
+        'Keys come from the provider dashboard. Zadarma: my.zadarma.com/api',
+      apiKey: 'API key',
+      apiKeyPlaceholder: 'Key from the dashboard',
+      apiSecret: 'API secret',
+      apiSecretPlaceholder: 'Enter the secret',
+      apiSecretHint:
+        'Leave empty to keep the current secret. It is never shown again after saving.',
+      configured: 'Set',
+      notConfigured: 'Not set yet',
+      enabled: 'Enable telephony',
+      enabledHint: 'When off, calls are not accepted',
+      saved: 'Telephony settings saved',
+      webhookTitle: 'Webhook URL',
+      webhookHint:
+        'Paste this URL into the webhook field in your provider dashboard. It is secret — do not share it.',
+      webhookNotReady:
+        'The URL is created after the first save. Enter the keys and save.',
+      urlCopied: 'URL copied',
+      urlCopyFailed: 'Could not copy — select the URL manually',
+      importTitle: 'Import past calls',
+      importHint:
+        'The server reconciles the last few days with the provider history every hour on its own. This button restores the last month at once — useful right after telephony is connected, or when the server was down for a while.',
+      importAction: 'Import history',
+      importing: 'Importing…',
+      importResult:
+        'Found {{fetched}} calls at the provider: {{created}} added, {{updated}} filled in.',
+      stepsTitle: 'Setup steps',
+      step1: 'Get the API key and secret from your provider dashboard',
+      step2: 'Enter them here, enable telephony and save',
+      step3: 'Paste the webhook URL above into the provider dashboard',
+      step4: 'Assign internal extensions to staff (Employees section)',
+    },
     platform: {
+      subscriptionRulesTitle: 'Subscription rules',
+      subscriptionRulesDescription:
+        'Periods, warnings and the cleanup policy for unused companies',
+      rules: {
+        subscriptionTrialDays: {
+          label: 'Trial period (days)',
+          hint: 'Default period for a new company. Can be changed at creation.',
+        },
+        subscriptionWarnDays: {
+          label: 'Warning window (days)',
+          hint: 'The company manager gets a banner and a notification this many days before expiry.',
+        },
+        subscriptionGraceDays: {
+          label: 'Grace period (days)',
+          hint: 'After expiry work does NOT stop for this many days; only a red warning is shown.',
+        },
+        autoArchiveDays: {
+          label: 'Auto-archive after (days)',
+          hint: 'An expired company is archived automatically after this many days. 0 = disabled.',
+        },
+        purgeAfterDays: {
+          label: 'Keep in archive (days)',
+          hint: 'After this long in the archive the company enters the cleanup queue.',
+        },
+        platformAuditRetentionDays: {
+          label: 'Platform log (days)',
+          hint: '0 = kept forever. Subscription and platform actions follow this setting — a company’s own audit retention does not affect them.',
+        },
+        deleteNever:
+          'Deletion is NEVER automatic: the system only archives and shows the cleanup queue. Deleting data is always confirmed by you.',
+      },
       title: 'Telegram bot',
       description:
         'The shared SmartWash bot for every company. Get the token and username from BotFather.',
@@ -4030,6 +5002,9 @@ export const en: TranslationSchema = {
         'Recommended: gemini-1.5-flash or gemini-2.0-flash. If it fails, use a model name from AI Studio → Rate Limit. If free quota is out, create a new Project or enable Billing.',
       geminiEnvFallback:
         'Currently using GEMINI_API_KEY from the server environment (.env). Save here to manage it in the panel.',
+      aiLogRetentionDays: 'Question log retention (days)',
+      aiLogRetentionDaysHint:
+        'Records older than this are purged nightly. 0 = keep forever. Default is 7 days.',
       saveAi: 'Save AI settings',
       aiTest: 'Test connection',
       aiTesting: 'Testing...',
@@ -4038,11 +5013,48 @@ export const en: TranslationSchema = {
       logsTitle: 'AI question log',
       logsHint:
         'Recent questions (truncated). Top topics help improve the knowledge base.',
-      logsTotal: 'Total: {{count}}',
-      logsFailed: 'Failed: {{count}}',
-      logsSuccessRate: 'Success: {{rate}}%',
+      logsSearchPlaceholder: 'Search by question, company, author, or page',
+      logsRetentionNote: 'Records are automatically deleted after {{days}} days.',
+      logsRetentionUnlimited: 'Records are kept indefinitely.',
+      logsTotal: 'Total questions',
+      logsFailed: 'Failures',
+      logsSuccessRate: 'Success rate',
       logsEmpty: 'No questions yet',
       logsTop: 'Most asked',
+      logsTopHint: 'Questions that were answered successfully',
+      logsByPage: 'Asked from page',
+      logsByPageHint: 'Page the user was on',
+      logsRecent: 'Latest questions',
+      logsRecentHint: 'Newest first',
+      logsColMessage: 'Question',
+      logsColPage: 'Page',
+      logsColUser: 'Author',
+      logsColRole: 'Role',
+      logsColModel: 'Model',
+      logsColLatency: 'Latency',
+      logsColStatus: 'Status',
+      logsColAnswer: 'Answer',
+      logsStatusOk: 'Answered',
+      logsStatusFailed: 'Failed',
+      logsAnswer: 'Show answer',
+      logsAnswerDialogTitle: 'Question and answer',
+      logsAnswerDialogHint: 'AI assistant response and question context',
+      logsAnswerSection: 'AI answer',
+      logsAnswerHidden: 'The answer contains company data — text is hidden',
+      contactsTitle: 'Platform contacts',
+      contactsDescription:
+        'Phone numbers, Telegram, Instagram, and other contact details shown on the Platform page.',
+      supportPhone: 'Support phone',
+      salesPhone: 'Sales phone',
+      contactTelegram: 'Telegram contact',
+      contactTelegramHint: 'Not the bot — customer contact channel (@ or username)',
+      contactEmail: 'Email',
+      contactInstagram: 'Instagram',
+      contactFacebook: 'Facebook',
+      contactWebsite: 'Website',
+      platformVersion: 'Version',
+      contactsHint: 'Empty fields are hidden on the Platform page.',
+      saveContacts: 'Save contact details',
     },
     profile: {
       title: 'Personal profile',
@@ -4059,13 +5071,16 @@ export const en: TranslationSchema = {
     },
     telegram: {
       title: 'Link Telegram',
-      description: 'Connect your personal Telegram to the SmartWash bot. Company customer bot is below.',
+      description: 'Connect your personal Telegram to the SmartWash bot — work notifications arrive in this chat.',
+      descriptionPlatform:
+        'Connect your personal Telegram to the platform bot — test messages arrive in this chat.',
       benefitsTitle: 'What you get',
       benefitNotify: 'Work notifications arrive in this chat',
       benefitLocation: 'Update customer locations via the bot',
       benefitStatus: 'Check order status quickly',
       benefitSearch: 'Find customers by phone or name',
-      benefitPlatform: 'Send a test message and check the bot',
+      benefitPlatform: 'Bot test messages arrive in this chat',
+      benefitBotHealth: 'Check bot and webhook health',
       benefitOnSiteTasks: 'On-site: open queue, claim, en route, complete',
       statusLabel: 'Connection status',
       statusLinkedHint: 'Your account is linked to the bot',
@@ -4092,15 +5107,10 @@ export const en: TranslationSchema = {
     },
     company: {
       title: 'Company settings',
-      description: 'Profile and operations settings. Customer bot is in the Telegram tab.',
+      description: 'Company details, work rules, and integrations',
       profileTitle: 'Company profile',
-      profileDescription: 'Name, phone, logo, and subscription',
-      operationsTitle: 'Operations settings',
-      operationsDescription:
-        'Payment waiver, quality call, and control journal retention',
+      profileDescription: 'Name, phone, logo, and address',
       registeredAt: 'Registered',
-      subscriptionReadOnly:
-        'Only Super Admin can change subscription status',
       phone: 'Company phone',
       customerPhone: 'Customer contact phone',
       customerPhoneHint:
@@ -4108,6 +5118,9 @@ export const en: TranslationSchema = {
       address: 'Company address',
       addressHint: 'Shown in the customer bot “Contact” section',
       submit: 'Save company',
+      workRulesSubmit: 'Save rules',
+      workRulesDescription:
+        'Intake at the workshop, field rules, and role permissions.',
       logo: 'Company logo',
       logoHint: 'PNG or JPG (for Telegram profile). WEBP/SVG only in ERP. Max 2 MB.',
       logoUpload: 'Upload logo',
@@ -4130,11 +5143,62 @@ export const en: TranslationSchema = {
         description:
           'When enabled, a quality-assessment call to the customer is automatically scheduled the day after each delivered order.',
       },
-      auditRetention: {
-        title: 'Control journal retention',
+      fieldRules: {
+        title: 'Recording where items are placed',
         description:
-          'Security, finance, settings, customer, and order control journal records are automatically deleted after this period. Cleanup runs daily at 03:00 (server time).',
-        label: 'Retention period (days)',
+          'Turn the location prompt on or off for each stage. In a small workshop everything is in plain sight; in a large one an item without a location is impossible to find.',
+        modes: {
+          off: 'Not asked',
+          optional: 'Optional',
+          required: 'Required',
+        },
+        fields: {
+          intake_location: {
+            label: 'Workshop spot',
+            hint: 'At intake: where in the workshop the order was placed',
+          },
+          drying_location: {
+            label: 'Drying spot',
+            hint: 'After wash: where the item was placed to dry',
+          },
+          packaging_rack: {
+            label: 'Packaging shelf',
+            hint: 'At packaging completion: which rack the item went to',
+          },
+          warehouse_location: {
+            label: 'Warehouse spot',
+            hint: 'At storage: where in the warehouse the order sits',
+          },
+        },
+      },
+      intakeRoles: {
+        title: 'Who confirms workshop intake',
+        description:
+          'Staff who physically accept the items brought by the driver and confirm intake in the system. The company admin can always do this.',
+        alwaysOn: 'Always allowed',
+      },
+      warehouseRoles: {
+        title: 'Who places orders in storage',
+        description:
+          'Staff who physically place orders in the warehouse. Operators manage storage, but placement permission is separate. The company admin can always do this.',
+      },
+      actionPermissions: {
+        alwaysOn: 'Always allowed',
+        allInRole: 'All staff in this role',
+        onlySelected: 'Selected staff only',
+        scopeAll: 'All staff',
+        scopeSelected: 'Selected: {{count}}',
+        noStaff: 'No active staff in this role',
+      },
+      orderHistoryRetention: {
+        label: 'Order history (days)',
+        hint: '0 — keep forever (recommended). The history is evidence when a dispute arises.',
+      },
+      auditRetention: {
+        title: 'Journal retention',
+        description:
+          'How long control journal records and order history are kept. Expired records are removed daily at 03:00 (server time).',
+        label: 'Control journal (days)',
         hint: 'Minimum 30, maximum 3650 days. Default: 365.',
       },
       customerBot: {
@@ -4146,7 +5210,6 @@ export const en: TranslationSchema = {
         statusOn: 'Enabled',
         statusOff: 'Disabled',
         submit: 'Save bot',
-        moveHint: 'Customer bot settings are in the Telegram tab.',
         username: 'Bot username',
         usernameHint: 'Example: NavoiyGilamBot — no @ needed',
         botDescription: 'Bot description',
@@ -4178,33 +5241,323 @@ export const en: TranslationSchema = {
     },
   },
   platformAbout: {
-    title: 'SmartWash ERP',
-    description: 'Platform information and contacts',
-    openHint: 'Click for more details',
-    aboutTitle: 'About the project',
+    title: 'SmartWash',
+    description: 'Management system for carpet and upholstery cleaning companies',
+    openHint: 'About SmartWash and contacts',
+    heroEyebrow: 'ERP for cleaning companies',
+    heroHeadline: 'Run the whole company from one system',
+    heroLead:
+      'From the first customer call to the final payment — orders, workshop, logistics, cash desk, and team in one place. Every step is recorded, every amount lands in a report.',
+    ctaTelegram: 'Message on Telegram',
+    ctaCall: 'Call us',
+    ctaEmail: 'Send an email',
+    ctaAllContacts: 'All contact channels',
+    principlesLabel: 'Working principles',
+    principle: {
+      traceability: 'Every item is traceable from intake to handover',
+      roles: 'Every employee sees only their own task',
+      connected: 'Workshop, logistics, and finance run as one chain',
+    },
+    stat: {
+      modes: {
+        label: 'Service modes',
+        hint: 'Workshop cleaning and on-site cleaning',
+      },
+      roles: {
+        label: 'Staff roles',
+        hint: 'From owner to on-site cleaner',
+      },
+      modules: {
+        label: 'Work areas',
+        hint: 'From order intake to analytics',
+      },
+      languages: {
+        label: 'Interface languages',
+        hint: 'Uzbek (Latin, Cyrillic), Russian, English',
+      },
+    },
+    aboutEyebrow: 'Product',
+    aboutTitle: 'A system that speaks your trade',
     aboutText:
-      'SmartWash ERP is a cloud SaaS solution for managing orders, customers, staff, services, and finances in one system. Built on secure multi-tenant architecture.',
-    featuresTitle: 'Key features',
-    feature1: 'Orders and delivery workflow',
-    feature2: 'Customer and payment management',
-    feature3: 'Staff, roles, and company settings',
-    feature4: 'Service pricing and reports',
-    contactsTitle: 'Support hotlines',
-    contactsDescription: 'Contact us for questions or technical support',
-    supportLabel: 'Technical support',
-    supportPhone: '+998 71 200 12 34',
-    salesLabel: 'Sales department',
-    salesPhone: '+998 90 123 45 67',
+      'SmartWash is tailored to the real workflow of carpet and upholstery cleaning companies. From the first customer inquiry through pickup, workshop washing and packaging, delivery, and payment — every stage has its place in the system.',
+    aboutTextExtra:
+      'Operators, drivers, washers, packagers, and cashiers work on screens matched to their role. Leadership sees orders, cash flow, and team workload in a single view — no notebooks, no chasing calls, no guesswork.',
+    benefitsEyebrow: 'Advantages',
+    benefitsTitle: 'Why SmartWash',
+    benefitsSubtitle:
+      'Replace daily disorder with a clear process, transparent control, and reliable reporting.',
+    benefit: {
+      orders: {
+        title: 'Orders under control',
+        description:
+          'Where each item is, when it will be ready, who is responsible — one clear picture. Fewer delays and mix-ups.',
+      },
+      team: {
+        title: 'The team works in one rhythm',
+        description:
+          'Each role sees its own work clearly. Duties stay defined and stages connect to each other.',
+      },
+      money: {
+        title: 'Transparent finance',
+        description:
+          'Payments, debt, cash handover, expenses, and payroll — daily and monthly reports you can trust.',
+      },
+      help: {
+        title: 'Help within reach',
+        description:
+          'A built-in AI assistant and direct contact channels. When a question comes up, the answer is fast and precise.',
+      },
+    },
+    modesEyebrow: 'Service modes',
+    modesTitle: 'How an order flows',
+    modesSubtitle:
+      'A company can work in two ways — the system fully supports both modes.',
+    mode: {
+      workshop: {
+        tab: 'Workshop cleaning',
+        badge: 'Full chain',
+        summary:
+          'Items are picked up from the customer, cleaned in the workshop, and returned ready.',
+        step: {
+          s1: {
+            title: 'Order is created',
+            description:
+              'Customer, service, volume, and deadline are set. Urgent jobs get the Express mark.',
+          },
+          s2: {
+            title: 'Pickup and intake',
+            description:
+              'A driver goes to the address or the customer brings items in. The workshop counts and accepts them.',
+          },
+          s3: {
+            title: 'Washing',
+            description:
+              'The washer takes the item from the queue. Every attempt and the time spent are recorded.',
+          },
+          s4: {
+            title: 'Packaging and storage',
+            description:
+              'The packager assigns a rack number. If the customer asks for a later date, the item goes to the warehouse.',
+          },
+          s5: {
+            title: 'Delivery and payment',
+            description:
+              'The ready order is delivered or collected, and payment is confirmed at the cash desk.',
+          },
+        },
+      },
+      onsite: {
+        tab: 'On-site cleaning',
+        badge: 'At the address',
+        summary:
+          'The cleaner works at the customer address — the workshop chain is not used.',
+        step: {
+          s1: {
+            title: 'Order is created in on-site mode',
+            description:
+              'Address and time are agreed, and the task lands in the open queue.',
+          },
+          s2: {
+            title: 'Cleaner takes the task',
+            description:
+              'The task is claimed from the open queue and marked as “on the way”.',
+          },
+          s3: {
+            title: 'Cleaning at the address',
+            description:
+              'The work is done at the customer address; volume and result are entered into the system.',
+          },
+          s4: {
+            title: 'Closing and cash',
+            description:
+              'The order is closed; collected cash is handed over to the cash desk afterwards.',
+          },
+        },
+      },
+    },
+    rolesEyebrow: 'Team',
+    rolesTitle: 'Everyone works on their own screen',
+    rolesSubtitle:
+      'Nothing extra: staff see only their own task, leadership sees the full picture.',
+    role: {
+      admin: {
+        title: 'Company owner',
+        description:
+          'Orders, finance, staff, and settings — the full picture and the final decision.',
+      },
+      operator: {
+        title: 'Operator',
+        description:
+          'Creates orders, keeps the customer card, and tracks deadlines and follow-up calls.',
+      },
+      cashier: {
+        title: 'Cashier',
+        description:
+          'Accepts payments, confirms cash handover, and follows expenses and debt.',
+      },
+      driver: {
+        title: 'Driver',
+        description:
+          'Handles pickup and delivery tasks and hands collected cash over to the cash desk.',
+      },
+      washer: {
+        title: 'Washer',
+        description:
+          'Sees the wash queue, starts and finishes the work — every attempt is recorded.',
+      },
+      packager: {
+        title: 'Packager',
+        description:
+          'Accepts items into the workshop, packages them, assigns a rack number, and places them in storage.',
+      },
+      onsite: {
+        title: 'On-site cleaner',
+        description:
+          'Works at the customer address: claims an open task, travels out, and closes the job on the spot.',
+      },
+    },
+    capabilitiesEyebrow: 'Capabilities',
+    capabilitiesTitle: 'System capabilities',
+    capabilitiesSubtitle:
+      'A toolkit that covers the daily work of the whole company.',
+    capability: {
+      orders: {
+        title: 'Orders and customers',
+        description:
+          'Order creation, customer cards, deadlines and debt, express orders, quality follow-up calls.',
+      },
+      production: {
+        title: 'Workshop operations',
+        description:
+          'Intake, wash queue, packaging, and warehouse. Every item status and work history is kept.',
+      },
+      logistics: {
+        title: 'Logistics',
+        description:
+          'Pickup and delivery tasks, ready orders, workshop status — real-time oversight.',
+      },
+      finance: {
+        title: 'Finance and reports',
+        description:
+          'Payments, cash desk, expenses, payroll, and analytical reports in one system.',
+      },
+      team: {
+        title: 'Staff and permissions',
+        description:
+          'Work distributed by role. Your company defines who may perform which action.',
+      },
+      comms: {
+        title: 'Notifications',
+        description:
+          'Key events — new order, task, ready status — reach the right employee automatically.',
+      },
+      telegram: {
+        title: 'Telegram integration',
+        description:
+          'Bots for staff and customers: order status, address updates, and messages.',
+      },
+      telephony: {
+        title: 'Telephony',
+        description:
+          'Record incoming calls and link them to the customer card.',
+      },
+      ai: {
+        title: 'AI assistant',
+        description:
+          'Answers questions about pages, roles, and workflows inside the system.',
+      },
+      security: {
+        title: 'Audit trail',
+        description:
+          'Order history and change log — who changed what, and when.',
+      },
+      settings: {
+        title: 'Company settings',
+        description:
+          'Service prices, work rules, required fields, and notification types — the company decides.',
+      },
+      languages: {
+        title: 'Multilingual interface',
+        description:
+          'Uzbek (Latin and Cyrillic), Russian, English. Each employee picks the language they prefer.',
+      },
+    },
+    trustEyebrow: 'Trust',
+    trustTitle: 'Data security and oversight',
+    trustSubtitle:
+      'Actions are recorded, and permissions follow your company’s own rules.',
+    trust: {
+      isolation: {
+        title: 'Company data stays separate',
+        description:
+          'Each company’s data is kept apart — an employee works only within their own company.',
+      },
+      permissions: {
+        title: 'Action permissions are configurable',
+        description:
+          'Who accepts intake, who closes the cash desk — set in “Work rules” and enforced on the server.',
+      },
+      audit: {
+        title: 'Audit log',
+        description:
+          'Who changed what, and from which value to which, is stored — evidence when something is disputed.',
+      },
+      retention: {
+        title: 'Retention is yours to set',
+        description:
+          'Order history and audit log retention are configured separately; unlimited by default.',
+      },
+    },
+    faqEyebrow: 'Q&A',
+    faqTitle: 'Frequently asked questions',
+    faqSubtitle: 'What companies ask most before rolling the system out.',
+    faq: {
+      q1: {
+        question: 'Can other companies see our data?',
+        answer:
+          'No. Each company’s data is isolated; a user sees only the orders, customers, and finances of their own company.',
+      },
+      q2: {
+        question: 'Can we decide ourselves who performs which action?',
+        answer:
+          'Yes. Under “Settings → Work rules” you pick the roles for each action. The company owner always keeps access.',
+      },
+      q3: {
+        question: 'Can staff work from a phone?',
+        answer:
+          'Yes. The interface adapts to phone screens, and key events reach staff and customers through the Telegram bot.',
+      },
+      q4: {
+        question: 'What if we work without a workshop, at the customer’s place?',
+        answer:
+          'That is what on-site mode is for: the task lands in the open queue, the cleaner finishes at the address, and collected cash is handed to the cash desk later.',
+      },
+      q5: {
+        question: 'How long is order history kept?',
+        answer:
+          'Unlimited by default. If you prefer, the company sets its own retention period for order history and the audit log.',
+      },
+    },
+    contactsEyebrow: 'Contact',
+    contactsTitle: 'Get in touch',
+    contactsDescription:
+      'A demo, rollout help, or technical support — send your question and our team will answer.',
+    supportLabel: 'Support',
+    salesLabel: 'Sales',
     telegramLabel: 'Telegram',
-    telegramHandle: '@smartwash_uz',
     emailLabel: 'Email',
-    email: 'support@smartwash.uz',
+    instagramLabel: 'Instagram',
+    facebookLabel: 'Facebook',
+    websiteLabel: 'Website',
+    copyLabel: 'Copy',
+    copiedLabel: 'Copied',
+    noContacts: 'Contact details will be added shortly',
     hoursLabel: 'Business hours',
     hoursValue: 'Monday – Friday, 09:00 – 18:00',
     versionLabel: 'Version',
-    versionValue: '1.0.0',
   },
   notifications: {
+    categories: { order: 'Order', task: 'Task', payment: 'Payment', warehouse: 'Warehouse', system: 'System' },
     title: 'Notifications',
     ariaLabel: 'Notifications',
     empty: 'No notifications yet',
@@ -4223,12 +5576,18 @@ export const en: TranslationSchema = {
     description: 'Control which notifications are sent and through which channel',
     save: 'Save',
     saved: 'Settings saved',
-    providerHint: 'SMS and Telegram require a provider to be connected later.',
+    providerHint: 'Telegram messages are delivered by the SmartWash bot — to staff and customers alike (if the company connected its own customer bot, that one writes to customers). SMS is not sent yet: the provider is not connected.',
     audiences: { staff: 'Staff', customer: 'Customers' },
-    channels: { in_app: 'In-app', sms: 'SMS', telegram: 'Telegram' },
+    channels: {
+      in_app: 'In-app',
+      push: 'Phone notification',
+      sms: 'SMS',
+      telegram: 'Telegram',
+    },
     topics: {
       new_order: 'New order',
       pickup: 'Pickup',
+      on_site: 'On-site wash',
       intake: 'Workshop intake',
       wash_queue: 'Wash queue',
       packaging: 'Packaging',
@@ -4237,17 +5596,100 @@ export const en: TranslationSchema = {
       payments: 'Payments & cash',
       warehouse: 'Warehouse',
       followup: 'Callback',
+      quality: 'Quality control',
       customer_pickup: 'Pickup message',
+      customer_onsite_visit: 'Customer: visit message',
       customer_delivery: 'Delivery messages',
       customer_ready: 'Completion & handover',
       debt: 'Debt due',
       customer_debt: 'Customer: debt due',
       security: 'Security',
+      subscription: 'Subscription',
     },
     notification: 'Notification',
     who: 'To',
     when: 'When sent?',
     examples: {
+      open_order: {
+        text: 'New open order',
+        who: 'All drivers',
+        when: 'When a regular order is created without a driver (open)',
+      },
+      open_order_express: {
+        text: '⚡ Express open order (stands out from regular ones)',
+        who: 'All drivers',
+        when: 'When an express order is created without a driver',
+      },
+      order_claimed: {
+        text: 'Driver took the order',
+        who: 'Operator and admin',
+        when: 'When a driver claims an open order',
+      },
+      onsite_open: {
+        text: 'New open on-site wash',
+        who: 'All on-site washers',
+        when: 'When an on-site wash order is created without a washer (open)',
+      },
+      onsite_claimed: {
+        text: 'On-site washer took the order',
+        who: 'Operator and admin',
+        when: 'When a washer claims an open on-site wash',
+      },
+      express_waiting: {
+        text: 'Express order has not been claimed yet',
+        who: 'All drivers and the operator',
+        when: 'When an express order has gone unclaimed for 20 minutes',
+      },
+      priority_changed_express: {
+        text: 'Order marked as express',
+        who: 'Current-stage staff and operator',
+        when: 'When an operator/admin marks an open order as express',
+      },
+      express_stuck_wash: {
+        text: 'Express wash waiting',
+        who: 'Washers and operator',
+        when: 'When an express order sits in wash ~45 minutes without progress',
+      },
+      express_stuck_pack: {
+        text: 'Express packaging waiting',
+        who: 'Packagers and operator',
+        when: 'When an express order sits in packaging ~45 minutes without progress',
+      },
+      express_stuck_ready: {
+        text: 'Express delivery waiting',
+        who: 'Operator and admin',
+        when: 'When a ready express order sits ~45 minutes without delivery planning',
+      },
+      pickup_assigned: {
+        text: 'A pickup was assigned to you',
+        who: 'Assigned driver',
+        when: 'When the operator assigns a driver',
+      },
+      pickup_reminder: {
+        text: 'Pickup time is approaching (with time left)',
+        who: 'Driver and operator',
+        when: 'About 1 hour and 15 minutes before the scheduled time',
+      },
+      onsite_assigned: {
+        text: 'An on-site wash was assigned to you',
+        who: 'Assigned on-site washer',
+        when: 'When the operator assigns an on-site washer',
+      },
+      onsite_reminder: {
+        text: 'Visit time is approaching (with time left)',
+        who: 'On-site washer and operator',
+        when: 'About 1 hour and 15 minutes before the scheduled time',
+      },
+      onsite_rewash_requested: {
+        text: 'Customer complaint: rewash needed',
+        who: 'Assigned on-site washer',
+        when: 'When a completed on-site wash is reopened for rewash',
+      },
+      onsite_completed: {
+        text: 'On-site wash completed',
+        who: 'Operator and admin',
+        when: 'When the washer finishes the job at the customer\'s address',
+      },
       intake_pickup: {
         text: 'Order arrived at the workshop — accept it',
         who: 'Admin and packager',
@@ -4263,6 +5705,11 @@ export const en: TranslationSchema = {
         who: 'Admin and packager',
         when: 'When the driver brings items back from the customer',
       },
+      items_queued: {
+        text: 'New items entered the wash queue',
+        who: 'Washers',
+        when: 'When the driver accepts items from the customer',
+      },
       rewash_driver: {
         text: 'The item you washed came back from the customer — driver sent it for rewash',
         who: 'Washer who washed the item',
@@ -4273,10 +5720,240 @@ export const en: TranslationSchema = {
         who: 'Washer who washed the item',
         when: 'When the packager sends an item for rewash during packaging',
       },
+      items_added: {
+        text: 'New items were added to the order',
+        who: 'Washers',
+        when: 'When a new item is added to an existing order',
+      },
+      washer_join_requested: {
+        text: 'A washer asked to join',
+        who: 'Lead washer',
+        when: 'When another washer asks to join this item',
+      },
+      washer_joined: {
+        text: 'You joined the wash',
+        who: 'Washer who joined',
+        when: 'When the lead washer adds you or your request is approved',
+      },
+      item_washed: {
+        text: 'Item is ready for packaging',
+        who: 'Packagers',
+        when: 'When the item has been washed',
+      },
+      packager_join_requested: {
+        text: 'A packager asked to join',
+        who: 'Lead packager',
+        when: 'When another packager asks to join this item',
+      },
+      packager_joined: {
+        text: 'You joined the packaging',
+        who: 'Packager who joined',
+        when: 'When the lead packager adds you or your request is approved',
+      },
+      order_packaged: {
+        text: 'Order is ready — schedule the delivery',
+        who: 'Operator and admin',
+        when: 'When all items of the order are packaged',
+      },
+      delivery_assigned: {
+        text: 'A delivery was assigned to you',
+        who: 'Assigned driver',
+        when: 'When the operator schedules delivery of a ready order',
+      },
+      delivery_rescheduled: {
+        text: 'Delivery time has changed',
+        who: 'Assigned driver',
+        when: 'When the operator changes the delivery time',
+      },
+      delivery_reminder: {
+        text: 'Delivery time is approaching (with time left)',
+        who: 'Driver and operator',
+        when: 'About 1 hour and 15 minutes before the scheduled time',
+      },
+      delivery_completed: {
+        text: 'Order was delivered',
+        who: 'Operator and admin',
+        when: 'When the driver completes the delivery',
+      },
+      returned_from_delivery: {
+        text: 'Order came back from delivery',
+        who: 'Operator and admin',
+        when: 'When the order could not be delivered and was returned',
+      },
       returned_for_rewash: {
         text: 'Items returned for rewash',
         who: 'Operator and admin',
         when: 'When the customer returns some items for rewash',
+      },
+      payment_received: {
+        text: 'Payment received',
+        who: 'Accountant and admin',
+        when: 'When a payment for the order is accepted',
+      },
+      payment_collected_driver: {
+        text: 'Driver collected payment from the customer',
+        who: 'Accountant and admin',
+        when: 'When the driver accepts payment from the customer',
+      },
+      payment_collected_onsite: {
+        text: 'On-site washer collected payment from the customer',
+        who: 'Accountant and admin',
+        when: 'When the on-site washer accepts payment from the customer',
+      },
+      handover_confirmed: {
+        text: 'The cash you handed over was accepted',
+        who: 'Driver who handed over the cash',
+        when: 'When the cash desk accepts the cash from the driver',
+      },
+      debt_repaid: {
+        text: 'Debt was repaid',
+        who: 'Accountant and admin',
+        when: 'When the customer pays off their debt',
+      },
+      amount_waived: {
+        text: 'Remaining amount was waived',
+        who: 'Accountant and admin',
+        when: 'When the operator waives the remaining amount',
+      },
+      order_closed: {
+        text: 'Order was closed',
+        who: 'Operator, accountant and admin',
+        when: 'When the order is fully closed',
+      },
+      storage_requested: {
+        text: 'Place the order in the warehouse',
+        who: 'Packagers',
+        when: 'When placing the order in the warehouse is requested',
+      },
+      storage_confirmed: {
+        text: 'Order was placed in the warehouse',
+        who: 'Operator and admin',
+        when: 'When the packager places the order in the warehouse',
+      },
+      storage_retrieval_prior: {
+        text: 'Handover due tomorrow',
+        who: 'Operator and admin',
+        when: 'One day before the warehouse handover date',
+      },
+      storage_retrieval_today: {
+        text: 'Handover due today',
+        who: 'Operator and admin',
+        when: 'On the morning of the warehouse handover day',
+      },
+      followup_reminder: {
+        text: 'Time to call back',
+        who: 'Responsible operator and admin',
+        when: 'When the scheduled callback time arrives',
+      },
+      quality_call_reminder: {
+        text: 'Time for the quality check call',
+        who: 'Operator and admin',
+        when: 'The day after the order is delivered, at the set time',
+      },
+      quality_complaint: {
+        text: 'A quality complaint was received',
+        who: 'Operator and admin',
+        when: 'When the customer expresses dissatisfaction during the quality call',
+      },
+      debt_reminder_prior: {
+        text: 'Customer\'s debt is due tomorrow',
+        who: 'Accountant and admin',
+        when: 'One day before the debt due date',
+      },
+      debt_reminder_today: {
+        text: 'Customer\'s debt is due today',
+        who: 'Accountant and admin',
+        when: 'On the morning of the debt due date',
+      },
+      customer_pickup_en_route: {
+        text: 'Our driver is on the way to collect your order',
+        who: 'Customer (SMS/Telegram)',
+        when: 'When the driver sets off to the customer',
+      },
+      customer_onsite_en_route: {
+        text: 'Our washer is on the way for the visit',
+        who: 'Customer (SMS/Telegram)',
+        when: 'When the on-site washer sets off to the customer',
+      },
+      customer_delivery_ready: {
+        text: 'Your order is ready for delivery',
+        who: 'Customer (SMS/Telegram)',
+        when: 'When the delivery is scheduled',
+      },
+      customer_delivery_en_route: {
+        text: 'Your order is out for delivery',
+        who: 'Customer (SMS/Telegram)',
+        when: 'When the driver sets off to deliver',
+      },
+      customer_delivery_rescheduled: {
+        text: 'Delivery time was updated',
+        who: 'Customer (SMS/Telegram)',
+        when: 'When the delivery time is changed',
+      },
+      security_new_device: {
+        text: 'Sign-in from a new device',
+        who: 'Admin',
+        when: 'When an employee signs in from an unfamiliar device',
+      },
+      security_login_bruteforce: {
+        text: 'Repeated failed sign-in attempts',
+        who: 'Admin',
+        when: '5+ failed sign-in attempts within 15 minutes',
+      },
+      subscription_expiring: {
+        text: 'Subscription is expiring (7, 3 and 1 day left)',
+        who: 'Company admin',
+        when: '7, 3 and 1 day before the subscription ends',
+      },
+      subscription_expired: {
+        text: 'Subscription has expired — the system is read-only',
+        who: 'Company admin',
+        when: 'When both the term and the grace period have ended',
+      },
+      subscription_renewed: {
+        text: 'Subscription was renewed (with the new term)',
+        who: 'Company admin',
+        when: 'When the platform records the payment and extends the term',
+      },
+      subscription_suspended: {
+        text: 'Subscription was suspended',
+        who: 'Company admin',
+        when: 'When the platform suspends the subscription manually',
+      },
+      subscription_resumed: {
+        text: 'Subscription resumed — full access restored',
+        who: 'Company admin',
+        when: 'When the platform resumes a suspended subscription',
+      },
+      subscription_cancelled: {
+        text: 'Subscription cancelled — access closed',
+        who: 'Company admin',
+        when: 'When the platform cancels the contract',
+      },
+      customer_order_closed: {
+        text: 'Your order is complete — thank you!',
+        who: 'Customer (SMS/Telegram)',
+        when: 'When the order is fully closed',
+      },
+      customer_storage_prior: {
+        text: 'Your order will be ready for handover tomorrow',
+        who: 'Customer (SMS/Telegram)',
+        when: 'One day before the warehouse handover',
+      },
+      customer_storage_today: {
+        text: 'You can pick up your order today',
+        who: 'Customer (SMS/Telegram)',
+        when: 'On the warehouse handover day',
+      },
+      customer_debt_prior: {
+        text: 'Your debt payment is due tomorrow',
+        who: 'Customer (SMS/Telegram)',
+        when: 'One day before the debt due date',
+      },
+      customer_debt_today: {
+        text: 'Your debt payment is due today',
+        who: 'Customer (SMS/Telegram)',
+        when: 'On the debt due date',
       },
     },
   },
@@ -4294,10 +5971,6 @@ export const en: TranslationSchema = {
     onsite_order_open_express: { title: '⚡ Express on-site wash — #{{n}}', body: 'Express order — claim it as soon as possible.' },
     onsite_assigned: { title: 'On-site wash assigned to you — #{{n}}', body: 'Visit the customer address for washing.' },
     onsite_assigned_express: { title: '⚡ Express on-site wash assigned — #{{n}}', body: 'Express — go to the customer sooner.' },
-    onsite_rewash_requested: {
-      title: 'Rewash needed — #{{n}}',
-      body: 'Customer complaint: {{itemCount}} item(s) opened for rewash. No charge.',
-    },
     onsite_rewash_requested: {
       title: 'Rewash needed — #{{n}}',
       body: 'Customer complaint: {{itemCount}} item(s) opened for rewash. No charge.',
@@ -4348,6 +6021,22 @@ export const en: TranslationSchema = {
     quality_complaint: { title: 'Quality complaint — {{name}}', body: 'The customer is dissatisfied with the service quality.' },
     express_waiting: { title: 'Express order not taken yet — #{{n}}', body: 'Collect the order quickly.' },
     express_waiting_onsite: { title: 'Express on-site wash not taken yet — #{{n}}', body: 'Claim the on-site wash task quickly.' },
+    priority_changed_express: {
+      title: '⚡ Order marked express — #{{n}}',
+      body: 'Do this first.{{reason}}',
+    },
+    express_stuck_wash: {
+      title: '⚡ Express wash waiting — #{{n}}',
+      body: 'Express order — wash this first.',
+    },
+    express_stuck_pack: {
+      title: '⚡ Express packaging waiting — #{{n}}',
+      body: 'Express order — package this first.',
+    },
+    express_stuck_ready: {
+      title: '⚡ Express delivery waiting — #{{n}}',
+      body: 'Express order is ready — schedule delivery sooner.',
+    },
     debt_prior: { title: 'Customer debt due tomorrow — {{name}}', body: 'Debt: {{amount}} UZS · Tel: {{phone}}' },
     debt_today: { title: 'Customer debt due today — {{name}}', body: 'Debt: {{amount}} UZS · Tel: {{phone}}' },
   },
@@ -4485,6 +6174,42 @@ export const en: TranslationSchema = {
           hint: 'Acquisition plus quality calls.',
         },
       },
+    },
+  },
+  mobile: {
+    list: {
+      backToTop: 'Back to top',
+    },
+    tabLabels: { tasks: 'Tasks', myWork: 'My work', myCash: 'Cash', followUps: 'Calls', dashboard: 'Home' },
+    orderTabs: { summary: 'Details', items: 'Items', history: 'History' },
+    tabs: { more: 'More' },
+    common: {
+      retry: 'Try again',
+      offline: 'No internet connection',
+      offlineHint: 'The data shown may be out of date.',
+      loadFailed: 'Could not load the data',
+      comingSoon: 'This section is being prepared for mobile',
+      comingSoonHint: 'For now, open it in the web app.',
+    },
+    login: { submit: 'Sign in', failed: 'Wrong phone number or password' },
+    home: { greeting: 'Hello, {{name}}', overview: 'Today at a glance' },
+    camera: {
+      permissionHint: 'Allow camera access to take a photo.',
+    },
+    more: {
+      title: 'More',
+      logoutConfirm: 'Sign out?',
+      logoutHint: 'You will need to enter your phone and password again.',
+      accountSection: 'Account',
+      accountHint: 'Profile, appearance, and settings',
+      frequent: 'Frequent',
+    },
+    appearance: {
+      theme: 'Theme',
+      light: 'Light',
+      dark: 'Dark',
+      system: 'Match system',
+      language: 'Language',
     },
   },
 };

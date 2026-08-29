@@ -17,19 +17,14 @@ export const createCompanySchema = z.object({
     .refine((val) => !val || phoneSchema.safeParse(val).success, {
       message: "Telefon +998XXXXXXXXX formatida bo'lishi kerak",
     }),
-  subscriptionStatus: subscriptionStatusSchema,
+  // Sinov muddati kun bilan — «14 kun» hammaga to'g'ri kelmaydi.
+  trialDays: z.string(),
   adminFullName: z.string(),
   adminPhone: phoneSchema,
   adminPassword: z.union([z.literal(''), passwordSchema]),
 });
 
 export type CreateCompanyFormData = z.infer<typeof createCompanySchema>;
-
-export const updateCompanyStatusSchema = z.object({
-  subscriptionStatus: subscriptionStatusSchema,
-});
-
-export type UpdateCompanyStatusFormData = z.infer<typeof updateCompanyStatusSchema>;
 
 export const SUBSCRIPTION_STATUS_LABELS: Record<SubscriptionStatus, string> = {
   trial: 'Sinov',
@@ -41,3 +36,26 @@ export const SUBSCRIPTION_STATUS_LABELS: Record<SubscriptionStatus, string> = {
 export const SUBSCRIPTION_STATUS_OPTIONS = Object.entries(
   SUBSCRIPTION_STATUS_LABELS,
 ).map(([value, label]) => ({ value, label }));
+
+/**
+ * Korxonaga rahbar tayinlash (platforma).
+ * Parol bo'sh qoldirilsa server vaqtinchalik parol yaratadi va bir marta
+ * qaytaradi — shuning uchun bu yerda majburiy emas.
+ */
+export const companyAdminSchema = z.object({
+  phone: phoneSchema,
+  fullName: z.string(),
+  password: z.union([z.literal(''), passwordSchema]),
+});
+
+export type CompanyAdminFormData = z.infer<typeof companyAdminSchema>;
+
+/** Super admin faqat platforma darajasidagi rekvizitlarni tuzatadi (nom, asosiy telefon). */
+export const editCompanySchema = z.object({
+  name: requiredString('Korxona nomi kiritilishi shart'),
+  phone: z.string().refine((v) => !v || phoneSchema.safeParse(v).success, {
+    message: "Telefon +998XXXXXXXXX formatida bo'lishi kerak",
+  }),
+});
+
+export type EditCompanyFormData = z.infer<typeof editCompanySchema>;

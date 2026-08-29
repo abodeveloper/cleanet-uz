@@ -1,0 +1,99 @@
+import { formatMoney } from '@/lib/utils';
+
+type TranslateFn = (
+  key: string,
+  params?: Record<string, string | number>,
+) => string;
+
+export type ChangeLine = { field: string; label: string; from: string; to: string };
+
+/** Pul sifatida ko'rsatiladigan maydonlar. */
+const MONEY_FIELDS = new Set([
+  'totalAmount',
+  'unitPrice',
+  'discountValue',
+  'paidAmount',
+]);
+
+/** Sana/vaqt sifatida ko'rsatiladigan maydonlar. */
+const DATE_FIELDS = new Set([
+  'pickupScheduledAt',
+  'onSiteScheduledAt',
+  'deliveryScheduledAt',
+  'expectedRetrievalAt',
+]);
+
+/** Qiymati kod bo'lgan (tarjima qilinadigan) maydonlar. */
+const CODE_FIELDS: Record<string, string> = {
+  priority: 'orderPriority',
+  discountType: 'orderDetail.discountType',
+  pickupMode: 'orderDetail.logisticsMode',
+  deliveryMode: 'orderDetail.logisticsMode',
+};
+
+function translateCode(t: TranslateFn, prefix: string, code: string): string {
+  const key = `${prefix}.${code}`;
+  const label = t(key);
+  return label === key ? code : label;
+}
+
+/**
+ * Bitta qiymatni o'qiladigan matnga aylantiradi.
+ * `formatDateTime` tashqaridan beriladi — sana formati foydalanuvchi
+ * sozlamasiga bog'liq va bu util i18n hookiga kira olmaydi.
+ */
+function formatValue(
+  field: string,
+  value: unknown,
+  t: TranslateFn,
+  formatDateTime: (iso: string) => string,
+): string {
+  if (value == null || value === '') return '—';
+  const raw = String(value);
+
+  if (MONEY_FIELDS.has(field)) return formatMoney(raw);
+  if (DATE_FIELDS.has(field)) {
+    const parsed = new Date(raw);
+    return Number.isNaN(parsed.getTime()) ? raw : formatDateTime(raw);
+  }
+  if (CODE_FIELDS[field]) return translateCode(t, CODE_FIELDS[field], raw);
+  if (typeof value === 'boolean') {
+    return value ? t('common.yes') : t('common.no');
+  }
+  return raw;
+}
+
+/**
+ * Jurnaldagi `metadata.changes` ni ko'rsatiladigan qatorlarga aylantiradi.
+ *
+ * Shakl backend bilan bitta: `{ maydon: { from, to } }`
+ * (`common/utils/field-diff.util.ts`). Turg'un shakl bo'lgani uchun bitta
+ * renderer barcha «yangilash» hodisalariga yetadi.
+ */
+export function buildChangeLines(
+  metadata: Record<string, unknown> | null | undefined,
+  t: TranslateFn,
+  formatDateTime: (iso: string) => string,
+): ChangeLine[] {
+  const changes = metadata?.changes;
+  if (!changes || typeof changes !== 'object') return [];
+
+  return Object.entries(changes as Record<string, unknown>)
+    .filter(
+      (entry): entry is [string, { from: unknown; to: unknown }] =>
+        Boolean(entry[1]) &&
+        typeof entry[1] === 'object' &&
+        'from' in (entry[1] as object) &&
+        'to' in (entry[1] as object),
+    )
+    .map(([field, change]) => {
+      const labelKey = `orderDetail.changeFields.${field}`;
+      const label = t(labelKey);
+      return {
+        field,
+        label: label === labelKey ? field : label,
+        from: formatValue(field, change.from, t, formatDateTime),
+        to: formatValue(field, change.to, t, formatDateTime),
+      };
+    });
+}

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   api,
   DEFAULT_PAGE_SIZE,
@@ -20,12 +20,15 @@ export function usePaginatedQuery<T>(
   const [limit, setLimitState] = useState(DEFAULT_PAGE_SIZE);
   const params = options?.params;
   const paramsKey = useMemo(() => JSON.stringify(params ?? {}), [params]);
-  const paramsKeyRef = useRef(paramsKey);
-  paramsKeyRef.current = paramsKey;
 
-  useEffect(() => {
+  // Filtr o'zgarsa — birinchi sahifaga. Effekt emas, render davomida
+  // tuzatiladi (React'ning "props o'zgarganda holatni moslash" namunasi):
+  // effektdagi setState ortiqcha render bosqichini keltirib chiqaradi.
+  const [prevParamsKey, setPrevParamsKey] = useState(paramsKey);
+  if (paramsKey !== prevParamsKey) {
+    setPrevParamsKey(paramsKey);
     setPage(1);
-  }, [paramsKey]);
+  }
 
   const query = useQuery({
     queryKey: [...queryKey, 'paginated', page, limit, params],
@@ -39,7 +42,7 @@ export function usePaginatedQuery<T>(
     placeholderData: (previousData, previousQuery) => {
       if (!previousData || !previousQuery) return undefined;
       const previousParams = previousQuery.queryKey.at(-1);
-      if (JSON.stringify(previousParams) !== paramsKeyRef.current) return undefined;
+      if (JSON.stringify(previousParams) !== paramsKey) return undefined;
       return previousData;
     },
   });

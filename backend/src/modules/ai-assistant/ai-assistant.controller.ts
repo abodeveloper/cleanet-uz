@@ -7,6 +7,7 @@ import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { AiAssistantService } from './ai-assistant.service';
 import { AskAssistantDto } from './dto/ask-assistant.dto';
+import { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
 
 @ApiTags('AI yordamchi')
 @ApiBearerAuth()
@@ -42,9 +43,8 @@ export class AiAssistantController {
   @Get('logs')
   @Roles(UserRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'AI savollar jurnali (super admin)' })
-  logs(@Query('limit') limit?: string) {
-    const n = limit ? parseInt(limit, 10) : 40;
-    return this.assistant.getRecentLogs(Number.isFinite(n) ? n : 40);
+  logs(@Query() query: AiAssistantLogsQueryDto) {
+    return this.assistant.findLogs(query);
   }
 
   @Get('logs/stats')

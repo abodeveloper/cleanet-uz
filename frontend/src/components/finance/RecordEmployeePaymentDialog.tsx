@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   Dialog,
@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { Button } from '@/components/ui/button';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Label } from '@/components/ui/label';
@@ -63,8 +64,10 @@ export function RecordEmployeePaymentDialog({
   const [type, setType] = useState<PaymentType>('advance');
   const [note, setNote] = useState('');
 
-  useEffect(() => {
-    if (!open) return;
+  // Ochilganda: tahrir bo'lsa — mavjud qiymatlar, aks holda — taklif qilingan
+  // summa (avval qaytariladigan xarajat, keyin qoldiq).
+  useOnValueChange(open, (isOpen) => {
+    if (!isOpen) return;
     if (payment) {
       setAmount(String(Number(payment.amount)));
       setType(payment.type);
@@ -82,7 +85,7 @@ export function RecordEmployeePaymentDialog({
       setType('advance');
       setAmount('');
     }
-  }, [open, balance, reimbursable, payment]);
+  });
 
   const amountNum = Number(amount);
   const isPending = record.isPending || update.isPending;

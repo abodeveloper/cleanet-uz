@@ -2,47 +2,39 @@ import * as React from 'react';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import {
+  createOverlayLayerId,
+  isOverlayLayerOpen,
+  setOverlayLayerOpen,
+} from '@/lib/overlay-dismiss-guard';
 
-/** Modal ichida Select ochiqligini kuzatish (Dialog dismiss himoyasi uchun). */
-let openSelectCount = 0;
-
-function setSelectOpen(open: boolean) {
-  openSelectCount = Math.max(0, openSelectCount + (open ? 1 : -1));
-  if (openSelectCount > 0) {
-    document.body.dataset.radixSelectOpen = 'true';
-  } else {
-    // Shu pointer/click siklida Dialog ham dismiss qilmasin.
-    requestAnimationFrame(() => {
-      if (openSelectCount === 0) {
-        delete document.body.dataset.radixSelectOpen;
-      }
-    });
-  }
-}
-
-export function isRadixSelectOpen() {
-  return (
-    openSelectCount > 0 || document.body.dataset.radixSelectOpen === 'true'
-  );
+/**
+ * Select ochiqligini umumiy registrda belgilaydi — sabab va mexanizm izohi
+ * `lib/overlay-dismiss-guard.ts` da.
+ */
+export function isRadixSelectOpen(): boolean {
+  return isOverlayLayerOpen();
 }
 
 type SelectProps = React.ComponentPropsWithoutRef<typeof SelectPrimitive.Root>;
 
 export function Select({ onOpenChange, ...props }: SelectProps) {
-  const wasOpenRef = React.useRef(false);
+  // Har bir Select o'zining belgisi bilan ro'yxatdan o'tadi — shunda bir necha
+  // Select bir-birining holatini buzmaydi.
+  const idRef = React.useRef<symbol>(createOverlayLayerId());
 
   React.useEffect(() => {
-    return () => {
-      if (wasOpenRef.current) setSelectOpen(false);
-    };
+    const id = idRef.current;
+    // Ochiq turganda unmount bo'lsa (masalan modal yopilsa) belgi qolib
+    // ketmasin — aks holda keyingi modallar dismiss bo'lmay qoladi.
+    return () => setOverlayLayerOpen(id, false);
   }, []);
 
   return (
     <SelectPrimitive.Root
       {...props}
       onOpenChange={(open) => {
-        wasOpenRef.current = open;
-        setSelectOpen(open);
+        setOverlayLayerOpen(idRef.current, open);
         onOpenChange?.(open);
       }}
     />
@@ -108,7 +100,7 @@ export const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        'relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-md bg-popover text-popover-foreground shadow-[var(--shadow-float)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
+        'relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-[var(--shadow-float)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2',
         position === 'popper' &&
           'data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1',
         className,
@@ -188,7 +180,7 @@ export const SelectSeparator = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SelectPrimitive.Separator
     ref={ref}
-    className={cn('-mx-1 my-1 h-px bg-muted', className)}
+    className={cn('-mx-1 my-1 h-px bg-divider', className)}
     {...props}
   />
 ));

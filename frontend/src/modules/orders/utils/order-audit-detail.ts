@@ -14,6 +14,8 @@ import {
 import type { OrderActivityLog } from '@/modules/orders';
 import { formatMoney } from '@/lib/utils';
 import { describeOrderActivity } from '@/modules/orders/utils/order-activity';
+import { buildChangeLines } from '@/modules/orders/utils/order-changes';
+import { formatShortId } from '@/modules/orders/utils/short-id';
 
 type StatusLabels = Record<string, string>;
 type TranslateFn = (key: string, params?: Record<string, string | number>) => string;
@@ -50,6 +52,7 @@ export function buildOrderAuditDetailLines(
   log: OrderActivityLog,
   t: TranslateFn,
   orderStatus: StatusLabels,
+  formatDateTime: (iso: string) => string = (iso) => iso,
 ): OrderAuditDetailLine[] {
   const meta = log.metadata ?? {};
   const type = log.activityType;
@@ -61,7 +64,7 @@ export function buildOrderAuditDetailLines(
   switch (type) {
     case 'item_status_changed': {
       if (log.shortId) {
-        add({ key: 'shortId', icon: Hash, text: log.shortId, muted: true });
+        add({ key: 'shortId', icon: Hash, text: formatShortId(log.shortId), muted: true });
       }
       add({
         key: 'status',
@@ -150,7 +153,7 @@ export function buildOrderAuditDetailLines(
     case 'packager_join_requested':
     case 'packager_removed': {
       if (log.shortId) {
-        add({ key: 'shortId', icon: Hash, text: log.shortId, muted: true });
+        add({ key: 'shortId', icon: Hash, text: formatShortId(log.shortId), muted: true });
       }
       const name = meta.name ?? meta.workerName;
       if (name) {
@@ -161,8 +164,8 @@ export function buildOrderAuditDetailLines(
       break;
     }
 
-    case 'storage_confirmed':
-    case 'storage_updated': {
+    // `storage_updated` quyida — u endi `metadata.changes` yozadi.
+    case 'storage_confirmed': {
       add({ key: 'primary', icon: MapPin, text: primaryText() });
       if (meta.location) {
         add({
@@ -183,10 +186,27 @@ export function buildOrderAuditDetailLines(
     case 'order_item_removed':
     case 'order_items_added':
       if (log.shortId) {
-        add({ key: 'shortId', icon: Hash, text: log.shortId, muted: true });
+        add({ key: 'shortId', icon: Hash, text: formatShortId(log.shortId), muted: true });
       }
       add({ key: 'primary', icon: Package, text: primaryText() });
       break;
+
+    // Yangilash hodisalari — «nimadan nimaga» qatorlari bitta shakldan
+    // (metadata.changes) chiziladi.
+    case 'order_updated':
+    case 'priority_changed':
+    case 'storage_updated': {
+      add({ key: 'primary', icon: Package, text: primaryText() });
+      for (const line of buildChangeLines(meta, t, formatDateTime)) {
+        add({
+          key: `change-${line.field}`,
+          icon: ArrowLeftRight,
+          text: line.label,
+          change: { from: line.from, to: line.to },
+        });
+      }
+      break;
+    }
 
     default:
       add({ key: 'primary', icon: Package, text: primaryText() });

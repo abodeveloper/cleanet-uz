@@ -29,6 +29,12 @@ export interface DomainAuditInput {
   actor?: AuthUser | null;
   note?: string | null;
   snapshot?: Record<string, unknown> | null;
+  /**
+   * Yozuv qaysi korxonaga tegishli. Odatda tenant kontekstidan olinadi, lekin
+   * super admin amallarida (obuna uzaytirish) kontekst bo'sh bo'ladi —
+   * shunda maqsad korxona aniq uzatiladi.
+   */
+  companyId?: string;
 }
 
 export interface DomainAuditListQuery {
@@ -74,7 +80,7 @@ export class DomainAuditService {
     manager?: EntityManager,
   ): Promise<void> {
     try {
-      const companyId = this.tenantService.requireCompanyId();
+      const companyId = input.companyId ?? this.tenantService.requireCompanyId();
       const actor = this.resolveActor(input.actor);
       const repo = manager
         ? manager.getRepository(DomainAuditLog)
@@ -202,16 +208,55 @@ export class DomainAuditService {
     }
     const total = await applyFilters(countQb).getCount();
 
-    const data = await applyFilters(
+    /*
+     * Ijrochi SUPER ADMIN bo'lishi mumkin — u platforma korxonasiga
+     * biriktirilgan. `leftJoinAndSelect` uni User obyekti sifatida
+     * yuklaydi, `TenantSubscriber` esa «boshqa korxona satri» deb
+     * so'rovni 403 bilan to'xtatardi: korxona rahbari o'z sozlamalar
+     * jurnalini umuman ocholmasdi. Shuning uchun ijrochidan faqat ismni
+     * XOM ustun sifatida olamiz — tenant himoyasi joyida qoladi.
+     */
+    const result = await applyFilters(
       this.auditRepo
         .createQueryBuilder('a')
-        .leftJoinAndSelect('a.actor', 'actor'),
+        .leftJoin('a.actor', 'actor')
+        .addSelect('actor.fullName', 'actorFullName'),
     )
       .orderBy('a.createdAt', 'DESC')
       .skip(skip)
       .take(limit)
-      .getMany();
+      .getRawAndEntities();
+
+    const data = result.entities.map((row, index) => {
+      const actorFullName = (
+        result.raw[index] as { actorFullName?: string | null } | undefined
+      )?.actorFullName;
+      return Object.assign(row, {
+        actorName: actorFullName ?? null,
+      }) as DomainAuditLog & { actorName: string | null };
+    });
 
     return buildPaginatedResult(data, total, page, limit);
+  }
+
+  /**
+   * Super admin korxona kartochkasi — tenant kontekstisiz, berilgan companyId bo‘yicha.
+   * Faqat sozlamalar guruhidagi oxirgi yozuvlar (support uchun).
+   */
+  async findRecentForCompany(
+    companyId: string,
+    limit = 10,
+  ): Promise<DomainAuditLog[]> {
+    const take = Math.min(Math.max(limit, 1), 50);
+    return this.auditRepo
+      .createQueryBuilder('a')
+      .leftJoinAndSelect('a.actor', 'actor')
+      .where('a.companyId = :companyId', { companyId })
+      .andWhere('a.entityType IN (:...types)', {
+        types: DOMAIN_SETTINGS_TYPES,
+      })
+      .orderBy('a.createdAt', 'DESC')
+      .take(take)
+      .getMany();
   }
 }

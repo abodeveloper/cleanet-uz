@@ -17,8 +17,8 @@ import {
   DonutChart,
   ChartEmpty,
   TableEmpty,
-  SERIES,
 } from "@/components/charts";
+import { SERIES } from '@/components/charts/palette';
 import {
   Table,
   TableBody,
@@ -32,11 +32,11 @@ import { formatMoney } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
 import { CsvExportButton } from "@/components/common/CsvExportButton";
 import { CUSTOMER_SEGMENTS } from "@/modules/customers/constants";
+import { ChannelScopeTabs } from "@/components/reports/ChannelScopeTabs";
 import {
-  ChannelScopeTabs,
   channelScopeToFulfillmentMode,
   type ChannelScope,
-} from "@/components/reports/ChannelScopeTabs";
+} from "@/components/reports/channel-scope";
 
 function bucketLabel(
   t: (key: string) => string,

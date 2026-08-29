@@ -1,5 +1,20 @@
 import axios from 'axios';
 import { useAuthStore } from '@/stores/auth-store';
+import type {
+  SubscriptionAccessMode,
+  SubscriptionState,
+  SubscriptionSupportContacts,
+} from '@/modules/subscription';
+
+/** Backend `SubscriptionBlockedException` javob tanasi. */
+type SubscriptionBlockedBody = {
+  code: 'SUBSCRIPTION_BLOCKED';
+  message: string;
+  state: SubscriptionState;
+  mode: SubscriptionAccessMode;
+  expiresAt: string | null;
+  contacts: SubscriptionSupportContacts;
+};
 
 const baseURL = import.meta.env.VITE_API_URL ?? '/api';
 
@@ -36,9 +51,35 @@ api.interceptors.response.use(
     const isPublicAuth =
       requestUrl.includes('/auth/login') ||
       requestUrl.includes('/auth/password-reset');
+    const skipLogoutOn401 =
+      isPublicAuth || requestUrl.includes('/auth/password');
     const hasSession = Boolean(useAuthStore.getState().token);
 
-    if (hasSession && !isPublicAuth && status === 401) {
+    // Obuna tufayli to'xtatilgan yozuv so'rovi. Oddiy xatodan farqli — nima
+    // bo'lganini va kimga murojaat qilishni ko'rsatuvchi oyna ochiladi.
+    if (status === 402) {
+      const data = error.response.data as SubscriptionBlockedBody | undefined;
+      if (data?.code === 'SUBSCRIPTION_BLOCKED') {
+        void import('@/stores/subscription-store').then((mod) => {
+          mod.useSubscriptionBlockStore.getState().setBlock({
+            message: data.message,
+            state: data.state,
+            mode: data.mode,
+            expiresAt: data.expiresAt,
+            contacts: data.contacts,
+          });
+        });
+        // Banner ham darhol yangilansin (kesh eskirgan bo'lishi mumkin).
+        void import('@/lib/query-client').then((mod) => {
+          void mod.queryClient.invalidateQueries({
+            queryKey: ['subscription', 'status'],
+          });
+        });
+        return Promise.reject(new Error(data.message));
+      }
+    }
+
+    if (hasSession && !skipLogoutOn401 && status === 401) {
       useAuthStore.getState().logout();
       if (!window.location.pathname.startsWith('/login')) {
         window.location.href = '/login';

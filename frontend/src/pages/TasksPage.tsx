@@ -182,6 +182,8 @@ function TaskStagePanel({
     dateFrom: filters.filters.dateFrom,
     dateTo: filters.filters.dateTo};
 
+  const splitActive = stage === 'washing' || stage === 'packaging';
+
   return (
     <div className="space-y-4">
       <ListToolbar
@@ -205,13 +207,60 @@ function TaskStagePanel({
         hasActiveFilters={filters.hasActiveFilters}
         onClearFilters={filters.clearAll}
       >
-        {(items) => (
-          <div className="space-y-4">
-            {items.map((item) => (
-              <QueueItemCard key={item.id} item={item} />
-            ))}
-          </div>
-        )}
+        {(items) => {
+          if (!splitActive) {
+            return (
+              <div className="space-y-4">
+                {items.map((item) => (
+                  <QueueItemCard key={item.id} item={item} />
+                ))}
+              </div>
+            );
+          }
+
+          const isMine = (item: QueueItem) =>
+            stage === 'washing' ? Boolean(item.isMyWash) : Boolean(item.isMyPackaging);
+          const mine = items.filter(isMine);
+          const joinable = items.filter((item) => !isMine(item));
+
+          return (
+            <div className="space-y-6">
+              {mine.length > 0 ? (
+                <section className="space-y-3">
+                  <h2 className="text-sm font-semibold text-foreground">
+                    {t('tasks.queue.sectionMyActive')}
+                    <span className="ml-2 text-muted-foreground tabular-nums">
+                      ({mine.length})
+                    </span>
+                  </h2>
+                  <div className="space-y-4">
+                    {mine.map((item) => (
+                      <QueueItemCard key={item.id} item={item} />
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+              {joinable.length > 0 ? (
+                <section className="space-y-3">
+                  <h2 className="text-sm font-semibold text-foreground">
+                    {t('tasks.queue.sectionJoinable')}
+                    <span className="ml-2 text-muted-foreground tabular-nums">
+                      ({joinable.length})
+                    </span>
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    {t('tasks.queue.sectionJoinableHint')}
+                  </p>
+                  <div className="space-y-4">
+                    {joinable.map((item) => (
+                      <QueueItemCard key={item.id} item={item} />
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+            </div>
+          );
+        }}
       </PaginatedListView>
     </div>
   );

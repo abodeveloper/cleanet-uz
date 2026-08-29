@@ -16,7 +16,6 @@ import {
   Coins,
   TrendingUp,
   Award,
-  Layers,
   Ruler,
   Scale,
   PackageCheck,
@@ -57,11 +56,11 @@ import { cn, formatMoney } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import { CsvExportButton } from "@/components/common/CsvExportButton";
+import { ChannelScopeTabs } from "@/components/reports/ChannelScopeTabs";
 import {
-  ChannelScopeTabs,
   channelScopeToFulfillmentMode,
   type ChannelScope,
-} from "@/components/reports/ChannelScopeTabs";
+} from "@/components/reports/channel-scope";
 
 const ROLE_ORDER_ALL: WorkforceRow["role"][] = [
   "washer",
@@ -420,15 +419,13 @@ export function ReportsWorkforcePage() {
                 tone="violet"
                 hint={t("reports.hints.rewashRate")}
               />
-              {channelScope !== "on_site" ? (
-                <MetricCard
-                  label={t("reports.workforce.compareTrips")}
-                  value={companyStats.trips}
-                  icon={Truck}
-                  tone="teal"
-                  hint={t("reports.hints.workforceTrips")}
-                />
-              ) : null}
+              <MetricCard
+                label={t("reports.workforce.compareTrips")}
+                value={companyStats.trips}
+                icon={Truck}
+                tone="teal"
+                hint={t("reports.hints.workforceTrips")}
+              />
             </div>
           </div>
 
@@ -526,10 +523,11 @@ function RoleSection({
 
   const ranked = useMemo((): RankRow[] => {
     const mapped = rows.map((r) => {
-      let primary = 0;
-      let primaryLabel = "";
-      let secondary: number | null = null;
-      let secondaryLabel = "";
+      // Har bir shox to'rttasini ham to'ldiradi — boshlang'ich qiymat kerak emas.
+      let primary: number;
+      let primaryLabel: string;
+      let secondary: number | null;
+      let secondaryLabel: string;
       let workShare: number | null = null;
 
       if (isProduction) {

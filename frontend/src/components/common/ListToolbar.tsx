@@ -25,6 +25,13 @@ export interface ListFilterConfig {
   value: string;
   options: ListFilterOption[];
   onChange: (value: string) => void;
+  /**
+   * Bo'sh qiymatning nomi. Odatda «{label}: barchasi», lekin ba'zi filtrda
+   * bo'sh qiymat «barchasi» EMAS (masalan korxonalar ro'yxati standart holda
+   * arxivlanganlarni yashiradi) — o'shanda nomni aniq berish shart, aks holda
+   * ro'yxat «barchasi» deb turadi-yu, aslida filtrlab ko'rsatadi.
+   */
+  emptyLabel?: string;
 }
 
 interface ListToolbarProps {
@@ -65,7 +72,7 @@ export function ListToolbar({
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
           {dateFilter}
 
           {filters?.map((filter) => (
@@ -81,7 +88,8 @@ export function ListToolbar({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={EMPTY_FILTER_VALUE}>
-                  {t("common.filters.all", { label: filter.label })}
+                  {filter.emptyLabel ??
+                    t("common.filters.all", { label: filter.label })}
                 </SelectItem>
                 {filter.options.map((opt) => (
                   <SelectItem key={opt.value} value={opt.value}>

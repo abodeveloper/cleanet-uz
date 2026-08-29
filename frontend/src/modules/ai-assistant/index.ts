@@ -11,6 +11,5 @@ export { getAssistantPages } from './nav-pages';
 export {
   useAskAssistant,
   useTestAssistant,
-  useAiAssistantLogs,
   useAiAssistantLogStats,
 } from './hooks';

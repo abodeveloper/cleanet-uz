@@ -1,8 +1,8 @@
+export { ChannelScopeTabs } from './ChannelScopeTabs';
 export {
-  ChannelScopeTabs,
   channelScopeToFulfillmentMode,
   type ChannelScope,
-} from './ChannelScopeTabs';
+} from './channel-scope';
 export { WorkerScorecard } from './WorkerScorecard';
 export { WorkerDetailStats } from './WorkerDetailStats';
 export { WorkerProductivityCharts } from './WorkerProductivityCharts';

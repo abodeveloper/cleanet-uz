@@ -11,11 +11,11 @@ import {
 } from '@/components/ui/table';
 import type { DateRangeParams, SourceOrder } from '@/modules/reports';
 import { cn, formatMoney } from '@/lib/utils';
+import { PayAmountWithCalc } from '@/components/reports/PayAmountWithCalc';
 import {
   formatPercentCalc,
   formatUnitCalc,
-  PayAmountWithCalc,
-} from '@/components/reports/PayAmountWithCalc';
+} from '@/components/reports/pay-calc';
 import { OrderNumberChip } from '@/components/reports/WorkLineCells';
 import { SourceOrderDetailDialog } from '@/components/reports/SourceOrderDetailDialog';
 import {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { Pencil, Plus, TriangleAlert, Wrench, Trash2 } from 'lucide-react';
 import { queryKeys } from '@/api';
 import { useAuthStore } from '@/stores/auth-store';
@@ -97,8 +97,8 @@ export function ServicesPage() {
     },
   });
 
-  const createUnit = createForm.watch('unitType');
-  const editUnit = editForm.watch('unitType');
+  const createUnit = useWatch({ control: createForm.control, name: 'unitType' });
+  const editUnit = useWatch({ control: editForm.control, name: 'unitType' });
 
   const statusOptions = [
     { value: 'true', label: t('common.status.active') },

@@ -61,6 +61,17 @@ export function computeOrderDiscountBreakdown(
   return { total, percentDeduction, amountDeduction };
 }
 
+export function resolveAgreedUnitPrice(
+  serviceId: string | undefined,
+  overrides?: ServicePriceOverride[] | null,
+): number | null {
+  if (!serviceId || !overrides?.length) return null;
+  const override = overrides.find((o) => o.serviceId === serviceId);
+  if (!override?.unitPrice) return null;
+  const price = Number(override.unitPrice);
+  return Number.isFinite(price) ? price : null;
+}
+
 export function resolveItemUnitPrice(
   item: PricedItemInput,
   service: PricedServiceInput,

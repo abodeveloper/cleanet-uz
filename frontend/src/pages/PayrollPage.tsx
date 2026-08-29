@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Wallet,
@@ -19,6 +19,7 @@ import {
   ListChecks,
   Info,
 } from 'lucide-react';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { PageHeader, ConfirmDialog, ListToolbar } from '@/components/common';
 import { FinanceSummaryCard } from '@/pages/finance/FinanceSummaryCard';
 import { Pagination } from '@/modules/pagination/components/Pagination';
@@ -245,14 +246,15 @@ export function PayrollPage() {
     setHistoryPage(1);
   };
 
-  // Birinchi yuklashda: agar default oy boshidan kesishsa — ochiq davrga o'tkaz.
-  useEffect(() => {
-    if (autoApplied.current || datesTouched.current || list.isLoading) return;
-    if (!list.data) return;
+  // Birinchi yuklashda: agar default oy yopilgan davr bilan kesishsa — ochiq
+  // davrga o'tkazamiz. Ro'yxat kelgan paytda bir marta, render davomida
+  // (effektda emas: aks holda sana bir zumga eski qiymatda ko'rinib ketadi).
+  useOnValueChange(list.data, (rows) => {
+    if (!rows || autoApplied.current || datesTouched.current) return;
     autoApplied.current = true;
-    const next = suggestOpenPeriod(list.data);
+    const next = suggestOpenPeriod(rows);
     if (!next) return;
-    const overlapsDefault = list.data.some((p) => {
+    const overlapsDefault = rows.some((p) => {
       if (p.status !== 'finalized' || payrollScope(p) !== 'period') return false;
       return datesOverlap(fromDate, toDate, p.periodFrom, p.periodTo);
     });
@@ -260,7 +262,7 @@ export function PayrollPage() {
       setFromDate(next.from);
       setToDate(next.to);
     }
-  }, [list.data, list.isLoading, fromDate, toDate]);
+  });
 
   const setFromTouched = (value: string) => {
     datesTouched.current = true;

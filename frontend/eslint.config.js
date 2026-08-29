@@ -18,5 +18,26 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    rules: {
+      // `_` bilan boshlangan nom — «ataylab ishlatilmaydi» belgisi
+      // (destrukturizatsiyada maydonni chetlab o'tish uchun).
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrorsIgnorePattern: '^_',
+        },
+      ],
+    },
+  },
+  {
+    // shadcn/ui primitivlari — Radix qismlarini va `cva` variantlarini bitta
+    // fayldan eksport qilish ularning standarti. Bu faqat Fast Refresh
+    // qulayligiga tegishli qoida, shuning uchun shu papkada o'chirilgan.
+    files: ['src/components/ui/**/*.{ts,tsx}'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
+    },
   },
 ])

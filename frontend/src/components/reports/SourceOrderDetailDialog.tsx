@@ -11,11 +11,11 @@ import {
 import { Button } from '@/components/ui/button';
 import type { SourceOrder } from '@/modules/reports';
 import { formatMoney, formatNumber } from '@/lib/utils';
+import { PayAmountWithCalc } from '@/components/reports/PayAmountWithCalc';
 import {
   formatPercentCalc,
   formatUnitCalc,
-  PayAmountWithCalc,
-} from '@/components/reports/PayAmountWithCalc';
+} from '@/components/reports/pay-calc';
 import { OrderNumberChip } from '@/components/reports/WorkLineCells';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';

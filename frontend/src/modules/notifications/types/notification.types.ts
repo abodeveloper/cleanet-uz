@@ -28,9 +28,13 @@ export interface NotificationsPage {
 }
 
 // SSE oqimidan keladigan xabar shakllari.
+/** «Ish jarayoni» doskalari uchun signal turlari (backend bilan bir xil). */
+export type OpsStreamTopic = 'workshop' | 'logistics' | 'queues';
+
 export type NotificationStreamEvent =
   | { kind: 'notification'; notification: AppNotification; unreadCount: number }
-  | { kind: 'unread'; unreadCount: number };
+  | { kind: 'unread'; unreadCount: number }
+  | { kind: 'ops'; topic: OpsStreamTopic };
 
 // ---- Sozlamalar ----
 

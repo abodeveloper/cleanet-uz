@@ -1,8 +1,17 @@
-import type { OrderItem, OrderPayment } from '@/modules/orders';
+import type { ReactNode } from 'react';
+import { resolveOrderPaymentDisplay, formatShortId, type OrderItem, type OrderPayment } from '@/modules/orders';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeadLabel,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { formatMoney, formatMeasureValue, formatSqMeterLabel } from '@/lib/utils';
 import { mediaUrl } from '@/lib/media-url';
 import { computeOrderDiscountBreakdown, resolveOrderDiscountInputs } from '@/lib/order-discount';
@@ -10,7 +19,34 @@ import { computeItemLineTotal } from '@/lib/order-pricing';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { ItemLineTotalDisplay, ItemPriceDisplay } from './ItemPriceDisplay';
-import { CheckCircle2, Receipt, Undo2 } from 'lucide-react';
+import {
+  AlertCircle,
+  Banknote,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Coins,
+  CreditCard,
+  FileImage,
+  Gift,
+  Handshake,
+  Hash,
+  Layers,
+  Package,
+  Pencil,
+  Percent,
+  Receipt,
+  Ruler,
+  Scale,
+  Smartphone,
+  Tag,
+  TicketPercent,
+  Undo2,
+  User,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 interface OrderPricingCardProps {
   items: OrderItem[];
@@ -29,6 +65,8 @@ interface OrderPricingCardProps {
   isConfirming?: boolean;
   /** Berilsa — tasdiqlangan to'lov qatorida "Qaytarish" tugmasi chiqadi (admin/kassir). */
   onRefundPayment?: (payment: OrderPayment) => void;
+  /** Berilsa — chegirma shu kartadan tahrirlanadi, buyurtma formasidan emas. */
+  onEditDiscount?: () => void;
 }
 
 function formatMeasure(
@@ -51,6 +89,64 @@ function formatMeasure(
   );
 }
 
+function MeasureGlyph({ unitType }: { unitType?: string | null }) {
+  const Icon =
+    unitType === 'kg' ? Scale : unitType === 'piece' ? Hash : Ruler;
+  return <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />;
+}
+
+function PaymentMethodGlyph({ method }: { method: string }) {
+  const Icon =
+    method === 'cash'
+      ? Banknote
+      : method === 'terminal'
+        ? CreditCard
+        : method === 'click'
+          ? Smartphone
+          : Wallet;
+  return <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />;
+}
+
+function SummaryLine({
+  icon: Icon,
+  label,
+  value,
+  valueClassName,
+  labelClassName,
+  strong,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: ReactNode;
+  valueClassName?: string;
+  labelClassName?: string;
+  strong?: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-1.5">
+      <span
+        className={cn(
+          'inline-flex min-w-0 items-center gap-2',
+          strong ? 'font-bold' : 'text-muted-foreground',
+          labelClassName,
+        )}
+      >
+        <Icon className="size-3.5 shrink-0" aria-hidden />
+        <span className="truncate">{label}</span>
+      </span>
+      <span
+        className={cn(
+          'shrink-0 tabular-nums',
+          strong ? 'text-base font-bold' : 'font-medium',
+          valueClassName,
+        )}
+      >
+        {value}
+      </span>
+    </div>
+  );
+}
+
 export function OrderPricingCard({
   items,
   subtotalAmount,
@@ -66,6 +162,7 @@ export function OrderPricingCard({
   onConfirmPayment,
   isConfirming,
   onRefundPayment,
+  onEditDiscount,
 }: OrderPricingCardProps) {
   const showPaymentActions = !!onConfirmPayment || !!onRefundPayment;
   const { t } = useTranslation();
@@ -79,9 +176,12 @@ export function OrderPricingCard({
   );
 
   const subtotal = Number(subtotalAmount);
-  const total = Number(totalAmount);
-  const waived = Number(waivedAmount ?? 0);
-  const remaining = Math.max(0, total - Number(paidAmount) - waived);
+  const payment = resolveOrderPaymentDisplay({
+    totalAmount,
+    paidAmount,
+    waivedAmount,
+  });
+  const { total, waived, remaining } = payment;
 
   const { percent, amount } = resolveOrderDiscountInputs({
     discountType,
@@ -148,37 +248,86 @@ export function OrderPricingCard({
 
   return (
     <Card>
-      <CardHeader className="pb-3">
+      <CardHeader className="flex-row items-center justify-between space-y-0">
         <CardTitle className="flex items-center gap-2 text-base">
           <Receipt className="size-4 text-primary" />
           {t('orderDetail.pricing.title')}
         </CardTitle>
+        {onEditDiscount ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 gap-1.5 px-2.5 text-xs"
+            onClick={onEditDiscount}
+          >
+            <Pencil className="size-3.5" />
+            {t('orderDetail.correction.discountTitle')}
+          </Button>
+        ) : null}
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full min-w-[520px] text-sm">
-            <thead>
-              <tr className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-                <th className="px-3 py-2 font-medium">{t('common.fields.id')}</th>
-                <th className="px-3 py-2 font-medium">{t('common.fields.service')}</th>
-                <th className="px-3 py-2 font-medium">{t('createOrder.fields.measure')}</th>
-                <th className="px-3 py-2 font-medium">{t('orderDetail.fields.unitPrice')}</th>
-                <th className="px-3 py-2 text-right font-medium">
-                  {t('orderDetail.fields.lineTotal')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {computedLines.map(({ item, service, pending, lineTotal }) => (
-                <tr key={item.id} className="border-b last:border-0">
-                  <td className="px-3 py-2.5 font-mono text-xs font-semibold text-primary">
-                    {item.shortId}
-                  </td>
-                  <td className="px-3 py-2.5">{item.service?.name ?? '—'}</td>
-                  <td className="px-3 py-2.5 text-muted-foreground">
-                    {formatMeasure(item, t)}
-                  </td>
-                  <td className="px-3 py-2.5">
+        <Table inset className="min-w-[520px]">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>
+                  <TableHeadLabel icon={Hash}>
+                    {t('common.fields.id')}
+                  </TableHeadLabel>
+                </TableHead>
+                <TableHead>
+                  <TableHeadLabel icon={Layers}>
+                    {t('common.fields.service')}
+                  </TableHeadLabel>
+                </TableHead>
+                <TableHead>
+                  <TableHeadLabel icon={Ruler}>
+                    {t('createOrder.fields.measure')}
+                  </TableHeadLabel>
+                </TableHead>
+                <TableHead>
+                  <TableHeadLabel icon={Tag}>
+                    {t('orderDetail.fields.unitPrice')}
+                  </TableHeadLabel>
+                </TableHead>
+                <TableHead className="text-right">
+                  <TableHeadLabel icon={Coins} align="end">
+                    {t('orderDetail.fields.lineTotal')}
+                  </TableHeadLabel>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {computedLines.length === 0 ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={5} className="h-28 text-center">
+                    <div className="flex flex-col items-center justify-center gap-2">
+                      <Package className="size-5 text-muted-foreground/50" aria-hidden />
+                      <p className="text-sm font-medium text-muted-foreground">
+                        {t('orderDetail.emptyItems')}
+                      </p>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : (
+              computedLines.map(({ item, service, pending, lineTotal }) => (
+                <TableRow key={item.id}>
+                  <TableCell className="whitespace-nowrap font-mono text-xs font-semibold text-primary">
+                    {formatShortId(item.shortId)}
+                  </TableCell>
+                  <TableCell>
+                    <span className="inline-flex items-center gap-2">
+                      <Package className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                      {item.service?.name ?? '—'}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <span className="inline-flex items-center gap-2 text-muted-foreground">
+                      <MeasureGlyph unitType={item.service?.unitType} />
+                      {formatMeasure(item, t)}
+                    </span>
+                  </TableCell>
+                  <TableCell>
                     <ItemPriceDisplay
                       item={{
                         serviceId: item.serviceId,
@@ -190,34 +339,39 @@ export function OrderPricingCard({
                       overrides={servicePriceOverrides}
                       pending={pending}
                     />
-                  </td>
-                  <td className="px-3 py-2.5 text-right">
+                  </TableCell>
+                  <TableCell className="text-right">
                     <ItemLineTotalDisplay amount={lineTotal} pending={pending} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </TableCell>
+                </TableRow>
+              ))
+              )}
+            </TableBody>
+          </Table>
 
-        <div className="rounded-lg bg-muted/30 px-4 py-3 text-sm">
-          <div className="flex items-center justify-between gap-4 py-1">
-            <span className="text-muted-foreground">{t('orderDetail.fields.subtotal')}</span>
-            <span className="font-medium tabular-nums">{formatMoney(subtotal)}</span>
-          </div>
+        <div className="rounded-xl bg-muted/25 px-4 py-1 text-sm divide-y divide-foreground/10">
+          <SummaryLine
+            icon={Receipt}
+            label={t('orderDetail.fields.subtotal')}
+            value={formatMoney(subtotal)}
+          />
 
           {hasServiceOverrides && (
-            <div className="mt-2 space-y-1 border-t border-border/60 pt-2">
-              <p className="text-xs font-medium text-muted-foreground">
+            <div className="space-y-1.5 py-2.5">
+              <p className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <Handshake className="size-3.5" aria-hidden />
                 {t('orderDetail.discount.serviceOverrides')}
               </p>
-              <ul className="space-y-1 text-xs text-muted-foreground">
+              <ul className="space-y-1.5 text-xs text-muted-foreground">
                 {overrides.map((override) => {
                   const serviceName = serviceNameMap.get(override.serviceId);
                   const defaultPrice = services?.find((s) => s.id === override.serviceId)?.pricePerUnit;
                   return (
-                    <li key={override.serviceId} className="flex justify-between gap-2">
-                      <span>{serviceName ?? override.serviceId}</span>
+                    <li key={override.serviceId} className="flex items-center justify-between gap-2 pl-5">
+                      <span className="inline-flex min-w-0 items-center gap-1.5">
+                        <Package className="size-3 shrink-0" aria-hidden />
+                        <span className="truncate">{serviceName ?? override.serviceId}</span>
+                      </span>
                       <span className="shrink-0 tabular-nums">
                         {formatMoney(override.unitPrice)}
                         {defaultPrice && (
@@ -234,96 +388,119 @@ export function OrderPricingCard({
           )}
 
           {percent > 0 && (
-            <div className="flex items-center justify-between gap-4 border-t border-border/60 py-2 pt-3">
-              <span className="text-emerald-700 dark:text-emerald-400">
-                {t('orderDetail.discount.percent', { value: String(percent) })}
-              </span>
-              <span className="font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
-                {percentDeduction > 0.009 ? `−${formatMoney(percentDeduction)}` : '—'}
-              </span>
+            <div className="py-1">
+              <SummaryLine
+                icon={Percent}
+                label={t('orderDetail.discount.percent', { value: String(percent) })}
+                value={percentDeduction > 0.009 ? `−${formatMoney(percentDeduction)}` : '—'}
+                labelClassName="text-emerald-700 dark:text-emerald-400"
+                valueClassName="text-emerald-700 dark:text-emerald-400"
+              />
             </div>
           )}
 
           {amount > 0 && (
-            <div className="flex items-center justify-between gap-4 border-t border-border/60 py-2 pt-3">
-              <span className="text-emerald-700 dark:text-emerald-400">
-                {t('orderDetail.discount.amount', {
+            <div className="py-1">
+              <SummaryLine
+                icon={TicketPercent}
+                label={t('orderDetail.discount.amount', {
                   amount: formatMoney(amount),
                 })}
-              </span>
-              <span className="font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
-                {amountDeduction > 0.009 ? `−${formatMoney(amountDeduction)}` : `−${formatMoney(amount)}`}
-              </span>
+                value={
+                  amountDeduction > 0.009
+                    ? `−${formatMoney(amountDeduction)}`
+                    : `−${formatMoney(amount)}`
+                }
+                labelClassName="text-emerald-700 dark:text-emerald-400"
+                valueClassName="text-emerald-700 dark:text-emerald-400"
+              />
             </div>
           )}
 
-          <Separator className="my-2" />
-
-          <div className="flex items-center justify-between gap-4 py-1 text-base font-bold">
-            <span>{t('common.fields.totalAmount')}</span>
-            <span className="tabular-nums">{formatMoney(total)}</span>
-          </div>
-          <div className="flex items-center justify-between gap-4 py-1">
-            <span className="text-muted-foreground">{t('common.fields.paid')}</span>
-            <span className="tabular-nums">{formatMoney(paidAmount)}</span>
-          </div>
+          <SummaryLine
+            icon={Wallet}
+            label={t('common.fields.totalAmount')}
+            value={formatMoney(total)}
+            strong
+          />
+          <SummaryLine
+            icon={CheckCircle2}
+            label={t('common.fields.paid')}
+            value={formatMoney(paidAmount)}
+          />
           {waived > 0.009 && (
-            <div className="flex items-center justify-between gap-4 py-1">
-              <span className="text-muted-foreground">{t('common.fields.waived')}</span>
-              <span className="tabular-nums text-sky-600 dark:text-sky-400">
-                {formatMoney(waived)}
-              </span>
-            </div>
+            <SummaryLine
+              icon={Gift}
+              label={t('common.fields.waived')}
+              value={formatMoney(waived)}
+              valueClassName="text-sky-600 dark:text-sky-400"
+            />
           )}
-          <div className="flex items-center justify-between gap-4 py-1">
-            <span className="text-muted-foreground">{t('common.fields.remaining')}</span>
-            <span
-              className={`tabular-nums font-semibold ${remaining > 0 ? 'text-amber-600' : ''}`}
-            >
-              {formatMoney(remaining)}
-            </span>
-          </div>
+          <SummaryLine
+            icon={payment.state === 'due' ? AlertCircle : Clock}
+            label={t('common.fields.remaining')}
+            value={formatMoney(remaining)}
+            valueClassName={
+              payment.state === 'due' ? 'font-semibold text-amber-600' : undefined
+            }
+            labelClassName={
+              payment.state === 'due' ? 'text-amber-700 dark:text-amber-400' : undefined
+            }
+          />
         </div>
 
         {paymentHistory.length > 0 && (
           <div className="space-y-2">
-            <p className="text-xs font-medium text-muted-foreground">
+            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <Banknote className="size-3.5" aria-hidden />
               {t('orderDetail.pricing.paymentsTitle')}
             </p>
-            <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full min-w-[640px] text-sm">
-                <thead>
-                  <tr className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-                    <th className="px-3 py-2 font-medium">
-                      {t('orderDetail.pricing.colMethod')}
-                    </th>
-                    <th className="px-3 py-2 text-right font-medium">
-                      {t('orderDetail.pricing.colAmount')}
-                    </th>
-                    <th className="px-3 py-2 font-medium">
-                      {t('orderDetail.pricing.colStatus')}
-                    </th>
-                    <th className="px-3 py-2 font-medium">
-                      {t('orderDetail.pricing.colReceipt')}
-                    </th>
-                    <th className="px-3 py-2 font-medium">
-                      {t('orderDetail.pricing.colStaff')}
-                    </th>
-                    <th className="px-3 py-2 font-medium">
-                      {t('orderDetail.pricing.colDate')}
-                    </th>
-                    {showPaymentActions && <th className="px-3 py-2" />}
-                  </tr>
-                </thead>
-                <tbody>
+            <Table inset className="min-w-[640px]">
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>
+                      <TableHeadLabel icon={Wallet}>
+                        {t('orderDetail.pricing.colMethod')}
+                      </TableHeadLabel>
+                    </TableHead>
+                    <TableHead className="text-right">
+                      <TableHeadLabel icon={Coins} align="end">
+                        {t('orderDetail.pricing.colAmount')}
+                      </TableHeadLabel>
+                    </TableHead>
+                    <TableHead>
+                      <TableHeadLabel icon={CheckCircle2}>
+                        {t('orderDetail.pricing.colStatus')}
+                      </TableHeadLabel>
+                    </TableHead>
+                    <TableHead>
+                      <TableHeadLabel icon={FileImage}>
+                        {t('orderDetail.pricing.colReceipt')}
+                      </TableHeadLabel>
+                    </TableHead>
+                    <TableHead>
+                      <TableHeadLabel icon={User}>
+                        {t('orderDetail.pricing.colStaff')}
+                      </TableHeadLabel>
+                    </TableHead>
+                    <TableHead>
+                      <TableHeadLabel icon={Calendar}>
+                        {t('orderDetail.pricing.colDate')}
+                      </TableHeadLabel>
+                    </TableHead>
+                    {showPaymentActions && <TableHead />}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {paymentHistory.map((p) => {
                     const completed = p.status === 'completed';
                     const refunded = p.status === 'refunded';
                     return (
-                      <tr key={p.id} className="border-b last:border-0">
-                        <td className="px-3 py-2.5">
+                      <TableRow key={p.id}>
+                        <TableCell>
                           <div className="flex items-center gap-2">
-                            <Badge variant="muted" className="shrink-0">
+                            <Badge variant="muted" className="inline-flex shrink-0 items-center gap-1">
+                              <PaymentMethodGlyph method={p.paymentMethod} />
                               {methodLabel(p.paymentMethod)}
                             </Badge>
                             {p.type === 'advance' && (
@@ -332,11 +509,11 @@ export function OrderPricingCard({
                               </span>
                             )}
                           </div>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums">
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">
                           {formatMoney(p.amount)}
-                        </td>
-                        <td className="px-3 py-2.5">
+                        </TableCell>
+                        <TableCell>
                           <Badge
                             variant={
                               refunded
@@ -352,8 +529,8 @@ export function OrderPricingCard({
                                 ? t('orderDetail.pricing.paymentStatus.completed')
                                 : t('orderDetail.pricing.paymentStatus.pending')}
                           </Badge>
-                        </td>
-                        <td className="px-3 py-2.5">
+                        </TableCell>
+                        <TableCell>
                           {p.receiptUrl ? (
                             <a
                               href={mediaUrl(p.receiptUrl) ?? undefined}
@@ -367,8 +544,8 @@ export function OrderPricingCard({
                           ) : (
                             <span className="text-muted-foreground">—</span>
                           )}
-                        </td>
-                        <td className="px-3 py-2.5 text-xs text-muted-foreground">
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
                           {p.collectedBy || p.confirmedBy ? (
                             <div className="space-y-0.5">
                               {p.collectedBy && (
@@ -389,12 +566,12 @@ export function OrderPricingCard({
                           ) : (
                             '—'
                           )}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted-foreground">
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
                           {formatDateTime(p.createdAt)}
-                        </td>
+                        </TableCell>
                         {showPaymentActions && (
-                          <td className="px-3 py-2.5 text-right">
+                          <TableCell className="text-right">
                             {!completed && !refunded && onConfirmPayment && (
                               <Button
                                 size="sm"
@@ -418,14 +595,13 @@ export function OrderPricingCard({
                                 {t('orderDetail.pricing.refund')}
                               </Button>
                             )}
-                          </td>
+                          </TableCell>
                         )}
-                      </tr>
+                      </TableRow>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
+                </TableBody>
+              </Table>
           </div>
         )}
       </CardContent>

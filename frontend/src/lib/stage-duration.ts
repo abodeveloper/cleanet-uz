@@ -3,7 +3,8 @@ export function formatDurationMinutes(
   totalMins: number,
   t: (key: string, params?: Record<string, string>) => string,
 ): string {
-  if (totalMins < 1) return t('followUps.timeUntil.now');
+  // 0 daqiqa — «Hozir» emas: bu countdown matni. Davomiylik uchun «1 daqiqadan kam».
+  if (totalMins < 1) return t('followUps.timeUntil.underMinute');
   if (totalMins < 60) {
     return t('followUps.timeUntil.mins', { n: String(totalMins) });
   }
@@ -85,6 +86,7 @@ export function resolveDriverCompletedMinutes(
 
 export function resolveItemProcessMinutes(item: {
   processDurationMinutes?: number | null;
+  processDurationKind?: StageDurationKind | null;
   washingStartedAt?: string | null;
   washedAt?: string | null;
   packagingStartedAt?: string | null;
@@ -92,9 +94,37 @@ export function resolveItemProcessMinutes(item: {
   queuedAt?: string | null;
   itemStatus?: string;
 }): { minutes: number | null; kind: StageDurationKind | null } {
+  // Server allaqachon hisoblagan bo'lsa — kind ni e'tiborsiz qoldirmang
+  // (aks holda navbat kutishi «Yuvish» deb chiqardi).
+  if (
+    item.processDurationMinutes != null &&
+    (item.processDurationKind === 'wash' ||
+      item.processDurationKind === 'pack' ||
+      item.processDurationKind === 'queue')
+  ) {
+    return {
+      minutes: item.processDurationMinutes,
+      kind: item.processDurationKind,
+    };
+  }
+
+  // Hali yuvish/qadoqlash boshlanmagan — faqat navbat kutishini ko'rsatamiz.
+  if (
+    item.itemStatus === 'queued' ||
+    item.itemStatus === 'pending_intake'
+  ) {
+    if (item.queuedAt) {
+      const queue = durationBetween(item.queuedAt, new Date().toISOString());
+      if (queue != null) return { minutes: queue, kind: 'queue' };
+    }
+    return { minutes: null, kind: null };
+  }
+
   if (item.processDurationMinutes != null) {
     const kind: StageDurationKind =
-      item.packagedAt || item.itemStatus === 'packaged' || item.itemStatus === 'completed'
+      item.packagedAt ||
+      item.itemStatus === 'packaged' ||
+      item.itemStatus === 'completed'
         ? 'pack'
         : 'wash';
     return { minutes: item.processDurationMinutes, kind };
@@ -110,11 +140,13 @@ export function resolveItemProcessMinutes(item: {
     durationBetween(item.queuedAt, item.washedAt);
   if (wash != null) return { minutes: wash, kind: 'wash' };
 
-  const queue =
-    item.itemStatus === 'queued' && item.queuedAt
-      ? durationBetween(item.queuedAt, new Date().toISOString())
-      : null;
-  if (queue != null) return { minutes: queue, kind: 'queue' };
+  if (item.itemStatus === 'washing' && item.washingStartedAt) {
+    const active = durationBetween(
+      item.washingStartedAt,
+      new Date().toISOString(),
+    );
+    if (active != null) return { minutes: active, kind: 'wash' };
+  }
 
   return { minutes: null, kind: null };
 }

@@ -41,6 +41,27 @@ export class OrderLifecycleService {
     }
   }
 
+  /**
+   * Xato bosilgan amalni bekor qilish — faqat bir qadam orqaga, qayta yuvish emas.
+   */
+  assertUndoTransition(
+    current: OrderLifecycleStatus,
+    next: OrderLifecycleStatus,
+  ): void {
+    const allowed: Array<[OrderLifecycleStatus, OrderLifecycleStatus]> = [
+      [OrderLifecycleStatus.WASHING, OrderLifecycleStatus.QUEUED],
+      [OrderLifecycleStatus.WASHED, OrderLifecycleStatus.WASHING],
+      [OrderLifecycleStatus.PACKAGING, OrderLifecycleStatus.WASHED],
+      [OrderLifecycleStatus.PACKAGED, OrderLifecycleStatus.PACKAGING],
+    ];
+    const ok = allowed.some(([from, to]) => from === current && to === next);
+    if (!ok) {
+      throw new BadRequestException(
+        `Amalni bekor qilib bo‘lmaydi: ${current} → ${next}`,
+      );
+    }
+  }
+
   assertRoleCanTransition(role: string, next: OrderLifecycleStatus): void {
     const roleTransitions: Record<string, OrderLifecycleStatus[]> = {
       operator: [OrderLifecycleStatus.PENDING, OrderLifecycleStatus.IN_TRANSIT],

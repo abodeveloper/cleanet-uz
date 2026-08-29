@@ -33,9 +33,29 @@ function normalizeScalar(value: unknown): string {
   return String(value);
 }
 
+/** Obyekt/massivni tartibli JSON'ga aylantiradi (kalit tartibi ahamiyatsiz). */
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (isPlainObject(value)) {
+    const entries = Object.entries(value).sort(([a], [b]) =>
+      a < b ? -1 : a > b ? 1 : 0,
+    );
+    return `{${entries
+      .map(([k, v]) => `${JSON.stringify(k)}:${stableJson(v)}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
+
 function valuesEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (a == null && b == null) return true;
+  // Sozlama ustunlari (JSONB) — obyekt. `String(obyekt)` hammasini
+  // "[object Object]" qilib yuborardi va ikkita HAR XIL sozlama ham teng
+  // bo'lib chiqardi: haqiqiy o'zgarish tafsilotda umuman ko'rinmasdi.
+  if (typeof a === 'object' && a !== null && typeof b === 'object' && b !== null) {
+    return stableJson(a) === stableJson(b);
+  }
   // Sana / raqam stringlari: "10000.00" vs "10000.00"
   return normalizeScalar(a) === normalizeScalar(b);
 }

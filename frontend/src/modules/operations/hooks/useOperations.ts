@@ -2,7 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { operationsApi } from '../api/operations.api';
 
 const KEY = 'operations';
-const REFETCH_MS = 30_000;
+/**
+ * Zaxira interval. Doskalar real vaqtda SSE signali bilan yangilanadi
+ * (`useRealtimeStream` → topic: workshop/logistics), bu esa oqim uzilib
+ * qolgan holat uchun xavfsizlik to'ri.
+ */
+const REFETCH_MS = 120_000;
 
 export function useLogisticsOps(enabled = true) {
   return useQuery({

@@ -18,7 +18,6 @@ import {
   MyEarningsCards,
   SectionHeading,
 } from './_components';
-import { MyReportsLink } from '@/pages/MyReportsPage';
 
 export function OnSiteWasherDashboard() {
   const { t } = useTranslation();
@@ -45,6 +44,7 @@ export function OnSiteWasherDashboard() {
         <MetricCard
           label={t('tasks.onSite.stages.pool')}
           value={stages?.pool ?? 0}
+          hint={t('dashboard.metricHints.onSitePool')}
           icon={ClipboardList}
           tone="blue"
           to="/tasks?stage=pool"
@@ -52,6 +52,7 @@ export function OnSiteWasherDashboard() {
         <MetricCard
           label={t('tasks.onSite.stages.assigned')}
           value={stages?.assigned ?? 0}
+          hint={t('dashboard.metricHints.onSiteAssigned')}
           icon={Route}
           tone="teal"
           to="/tasks?stage=assigned"
@@ -59,6 +60,7 @@ export function OnSiteWasherDashboard() {
         <MetricCard
           label={t('tasks.onSite.stages.en_route')}
           value={stages?.en_route ?? 0}
+          hint={t('dashboard.metricHints.onSiteEnRoute')}
           icon={Truck}
           tone="violet"
           to="/tasks?stage=en_route"
@@ -66,6 +68,7 @@ export function OnSiteWasherDashboard() {
         <MetricCard
           label={t('tasks.onSite.stages.working')}
           value={stages?.working ?? 0}
+          hint={t('dashboard.metricHints.onSiteWorking')}
           icon={Loader2}
           tone="amber"
           to="/tasks?stage=working"
@@ -73,6 +76,7 @@ export function OnSiteWasherDashboard() {
         <MetricCard
           label={t('tasks.onSite.stages.done')}
           value={stages?.done ?? 0}
+          hint={t('dashboard.metricHints.onSiteDone')}
           icon={CheckCircle2}
           tone="green"
           to="/tasks?stage=done"
@@ -84,7 +88,9 @@ export function OnSiteWasherDashboard() {
           <AttentionCard
             icon={Banknote}
             label={t('dashboard.attention.pendingHandover')}
-            value={`${pendingCash} · ${formatMoney(pendingCashAmount)}`}
+            count={pendingCash}
+            amount={formatMoney(pendingCashAmount)}
+            hint={t('dashboard.attentionHints.pendingCashHandover')}
             tone="amber"
             to="/my-cash"
           />
@@ -93,7 +99,6 @@ export function OnSiteWasherDashboard() {
       <div className="space-y-3">
         <SectionHeading>{t('dashboard.myStats.title')}</SectionHeading>
         <MyEarningsCards />
-        <MyReportsLink />
       </div>
     </div>
   );

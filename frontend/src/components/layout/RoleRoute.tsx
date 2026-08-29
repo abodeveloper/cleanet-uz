@@ -1,6 +1,7 @@
 import { Navigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/auth-store';
 import { canAccessRoute } from '@/lib/role-access';
+import { useCompanyPermissions, useCompanyAllowedActions } from '@/modules/companies';
 
 export function RoleRoute({
   children,
@@ -10,8 +11,10 @@ export function RoleRoute({
   pathname: string;
 }) {
   const user = useAuthStore((s) => s.user);
+  const perms = useCompanyPermissions();
+  const allowedActions = useCompanyAllowedActions();
 
-  if (!canAccessRoute(user?.role, pathname)) {
+  if (!canAccessRoute(user?.role, pathname, perms, allowedActions)) {
     return <Navigate to="/" replace />;
   }
 

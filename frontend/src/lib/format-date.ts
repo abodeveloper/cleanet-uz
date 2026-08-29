@@ -18,6 +18,7 @@ const MANUAL_LOCALES = new Set<Locale>(['uz-Latn', 'uz-Cyrl']);
  */
 const BUSINESS_UTC_OFFSET_MINUTES = 5 * 60;
 const BUSINESS_OFFSET_MS = BUSINESS_UTC_OFFSET_MINUTES * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function parseDate(value: string | number | Date): Date | null {
   const date = value instanceof Date ? value : new Date(value);
@@ -35,6 +36,31 @@ function toBusinessDate(date: Date): Date {
 
 function pad(value: number): string {
   return String(value).padStart(2, '0');
+}
+
+/** Biznes kunining UTC midnight kaliti (taqqoslash uchun). */
+function businessDayUtcMs(bd: Date): number {
+  return Date.UTC(bd.getUTCFullYear(), bd.getUTCMonth(), bd.getUTCDate());
+}
+
+/**
+ * -1 = kecha, 0 = bugun, 1 = ertaga; boshqa kunlar null.
+ * Taqqoslash biznes mintaqasi bo'yicha.
+ */
+function relativeDayLabel(
+  bd: Date,
+  locale: Locale,
+  now: Date = new Date(),
+): string | null {
+  const nowBd = toBusinessDate(now);
+  const diffDays = Math.round(
+    (businessDayUtcMs(bd) - businessDayUtcMs(nowBd)) / DAY_MS,
+  );
+  const labels = resources[locale].date;
+  if (diffDays === 0) return labels.today;
+  if (diffDays === -1) return labels.yesterday;
+  if (diffDays === 1) return labels.tomorrow;
+  return null;
 }
 
 function formatTimePart(bd: Date, locale: Locale): string {
@@ -66,17 +92,11 @@ function formatManual(bd: Date, locale: Locale, withTime: boolean): string {
   return result;
 }
 
-export function formatDateValue(
-  value: string | number | Date,
+function formatAbsolute(
+  bd: Date,
   locale: Locale,
-  options: { withTime?: boolean } = {},
+  withTime: boolean,
 ): string {
-  const date = parseDate(value);
-  if (!date) return '—';
-
-  const withTime = options.withTime ?? false;
-  const bd = toBusinessDate(date);
-
   if (MANUAL_LOCALES.has(locale)) {
     return formatManual(bd, locale, withTime);
   }
@@ -109,6 +129,25 @@ export function formatDateValue(
   }
 
   return formatManual(bd, locale, withTime);
+}
+
+export function formatDateValue(
+  value: string | number | Date,
+  locale: Locale,
+  options: { withTime?: boolean; now?: Date } = {},
+): string {
+  const date = parseDate(value);
+  if (!date) return '—';
+
+  const withTime = options.withTime ?? false;
+  const bd = toBusinessDate(date);
+
+  const relative = relativeDayLabel(bd, locale, options.now);
+  if (relative) {
+    return withTime ? `${relative} ${formatTimePart(bd, locale)}` : relative;
+  }
+
+  return formatAbsolute(bd, locale, withTime);
 }
 
 /**

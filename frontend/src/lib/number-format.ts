@@ -118,20 +118,20 @@ export function formatMeasureValue(
 }
 
 /**
- * m² o‘lchami: "2 × 5 m · 10 m²" (ortiqcha .00 yo‘q).
+ * m² o‘lchami: "4 m × 5 m = 20 m²" (ortiqcha .00 yo‘q).
  */
 export function formatSqMeterLabel(opts: {
   width?: string | number | null;
   length?: string | number | null;
   area?: string | number | null;
 }): string {
-  const parts: string[] = [];
   const w = formatMeasureValue(opts.width);
   const l = formatMeasureValue(opts.length);
   const a = formatMeasureValue(opts.area);
-  if (w && l) parts.push(`${w} × ${l} m`);
-  if (a) parts.push(`${a} m²`);
-  return parts.join(' · ');
+  if (w && l && a) return `${w} m × ${l} m = ${a} m²`;
+  if (w && l) return `${w} m × ${l} m`;
+  if (a) return `${a} m²`;
+  return '';
 }
 
 export function formatMoney(value: string | number): string {

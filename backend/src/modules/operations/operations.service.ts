@@ -3,35 +3,22 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { OrderLifecycleStatus, UserRole, OrderFulfillmentMode } from '../../common/enums';
 import { elapsedMinutesSince } from '../../common/utils/stage-timing.util';
+import {
+  compareByDeadlineThenExpress,
+  deadlineUrgencyOf,
+  effectiveDeadline,
+  type DeadlineUrgency,
+} from '../../common/utils/deadline-urgency.util';
 import { TenantService } from '../../common/services/tenant.service';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { User } from '../../entities/user.entity';
+import {
+  compareWorkshopLoad,
+  pickBusiest,
+} from './workshop-load';
 
-type Urgency = 'overdue' | 'today' | 'upcoming' | null;
-
-function startOfLocalDay(d = new Date()): Date {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
-}
-
-function endOfLocalDay(d = new Date()): Date {
-  const x = new Date(d);
-  x.setHours(23, 59, 59, 999);
-  return x;
-}
-
-function urgencyOf(
-  scheduledAt: Date | null | undefined,
-  now = new Date(),
-): Urgency {
-  if (!scheduledAt) return null;
-  const t = scheduledAt.getTime();
-  if (t < startOfLocalDay(now).getTime()) return 'overdue';
-  if (t <= endOfLocalDay(now).getTime()) return 'today';
-  return 'upcoming';
-}
+type Urgency = DeadlineUrgency;
 
 @Injectable()
 export class OperationsService {
@@ -83,10 +70,13 @@ export class OperationsService {
       orderNumber: number;
       status: OrderLifecycleStatus;
       priority: string;
+      priorityReason: string | null;
+      promisedAt: string | null;
       customerName: string;
       customerPhone: string | null;
       address: string | null;
       scheduledAt: string | null;
+      deadlineAt: string | null;
       phase: 'pickup' | 'delivery';
       stage: 'pool' | 'assigned' | 'en_route';
       urgency: Urgency;
@@ -102,33 +92,44 @@ export class OperationsService {
     ): OrderCard => {
       const scheduled =
         phase === 'pickup' ? o.pickupScheduledAt : o.deliveryScheduledAt;
+      const deadline =
+        phase === 'pickup'
+          ? scheduled
+          : effectiveDeadline(o.deliveryScheduledAt, o.promisedAt);
       return {
         id: o.id,
         orderNumber: o.orderNumber,
         status: o.status,
         priority: o.priority,
+        priorityReason: o.priorityReason ?? null,
+        promisedAt: o.promisedAt ? o.promisedAt.toISOString() : null,
         customerName: o.customer?.fullName ?? '—',
         customerPhone: o.customer?.phoneNumber ?? null,
         address: o.customer?.address ?? null,
         scheduledAt: scheduled ? scheduled.toISOString() : null,
+        deadlineAt: deadline ? deadline.toISOString() : null,
         phase,
         stage,
-        urgency: urgencyOf(scheduled),
+        urgency: deadlineUrgencyOf(deadline),
         orphan,
       };
     };
 
-    const urgencyRank = (u: Urgency) =>
-      u === 'overdue' ? 0 : u === 'today' ? 1 : u === 'upcoming' ? 2 : 3;
-
     const sortCards = (cards: OrderCard[]) =>
-      cards.sort((a, b) => {
-        const ur = urgencyRank(a.urgency) - urgencyRank(b.urgency);
-        if (ur !== 0) return ur;
-        const at = a.scheduledAt ? new Date(a.scheduledAt).getTime() : Infinity;
-        const bt = b.scheduledAt ? new Date(b.scheduledAt).getTime() : Infinity;
-        return at - bt;
-      });
+      cards.sort((a, b) =>
+        compareByDeadlineThenExpress(
+          {
+            urgency: a.urgency,
+            priority: a.priority,
+            deadlineAt: a.deadlineAt ?? a.scheduledAt,
+          },
+          {
+            urgency: b.urgency,
+            priority: b.priority,
+            deadlineAt: b.deadlineAt ?? b.scheduledAt,
+          },
+        ),
+      );
 
     const unassignedPickup: OrderCard[] = [];
     const unassignedDelivery: OrderCard[] = [];
@@ -345,11 +346,23 @@ export class OperationsService {
       itemStatus: OrderLifecycleStatus;
       isRewash: boolean;
       priority: string;
+      priorityReason: string | null;
+      promisedAt: string | null;
+      deliveryScheduledAt: string | null;
+      deadlineAt: string | null;
+      urgency: Urgency;
       updatedAt: string;
       durationMinutes: number;
       isStuck: boolean;
+      /** Sexdagi joy, quritish joyi va javon raqami. */
+      intakeLocation: string | null;
+      dryingLocation: string | null;
+      rackNumber: string | null;
       isLead?: boolean;
       share?: string | null;
+      area?: string | null;
+      quantity?: number | null;
+      unitType?: string | null;
       workerIds?: string[];
       /** Jamoa a’zolarining ulushi (dialogda foiz ko‘rsatish uchun). */
       workerShares?: { workerId: string; share: string }[];
@@ -381,6 +394,10 @@ export class OperationsService {
         item.itemStatus === OrderLifecycleStatus.QUEUED ||
         item.itemStatus === OrderLifecycleStatus.WASHED;
       const stuckLimit = active ? STUCK_ACTIVE_MIN : STUCK_QUEUE_MIN;
+      const deadline = effectiveDeadline(
+        item.order?.deliveryScheduledAt,
+        item.order?.promisedAt,
+      );
       return {
         itemId: item.id,
         shortId: item.shortId,
@@ -391,6 +408,22 @@ export class OperationsService {
         itemStatus: item.itemStatus,
         isRewash: Boolean(item.isRewash),
         priority: item.order?.priority ?? 'normal',
+        priorityReason: item.order?.priorityReason ?? null,
+        promisedAt: item.order?.promisedAt
+          ? item.order.promisedAt.toISOString()
+          : null,
+        deliveryScheduledAt: item.order?.deliveryScheduledAt
+          ? item.order.deliveryScheduledAt.toISOString()
+          : null,
+        deadlineAt: deadline ? deadline.toISOString() : null,
+        urgency: deadlineUrgencyOf(deadline),
+        // Jismoniy joylar — doskada buyumni topish uchun.
+        intakeLocation: item.order?.intakeLocation ?? null,
+        dryingLocation: item.dryingLocation ?? null,
+        rackNumber: item.rackNumber ?? null,
+        area: item.area ?? null,
+        quantity: item.quantity ?? null,
+        unitType: item.service?.unitType ?? null,
         updatedAt,
         durationMinutes,
         isStuck: queued || active ? durationMinutes >= stuckLimit : false,
@@ -400,9 +433,19 @@ export class OperationsService {
 
     const sortItems = (cards: ItemCard[]) =>
       cards.sort((a, b) => {
-        const ae = a.priority === 'express' ? 0 : 1;
-        const be = b.priority === 'express' ? 0 : 1;
-        if (ae !== be) return ae - be;
+        const byDeadline = compareByDeadlineThenExpress(
+          {
+            urgency: a.urgency,
+            priority: a.priority,
+            deadlineAt: a.deadlineAt,
+          },
+          {
+            urgency: b.urgency,
+            priority: b.priority,
+            deadlineAt: b.deadlineAt,
+          },
+        );
+        if (byDeadline !== 0) return byDeadline;
         if (a.isStuck !== b.isStuck) return a.isStuck ? -1 : 1;
         return a.durationMinutes - b.durationMinutes;
       });
@@ -534,11 +577,7 @@ export class OperationsService {
           activeCount: b.items.length,
           items: sortItems(b.items),
         }))
-        .sort((a, b) => {
-          if (a.activeCount !== b.activeCount)
-            return b.activeCount - a.activeCount;
-          return a.workerName.localeCompare(b.workerName, 'uz');
-        });
+        .sort(compareWorkshopLoad);
 
     const washerRows = mapWorkers(washerMap);
     const packagerRows = mapWorkers(packagerMap);
@@ -567,26 +606,8 @@ export class OperationsService {
     const rewashCount = uniqueCards.filter((c) => c.isRewash).length;
     const stuckCount = uniqueCards.filter((c) => c.isStuck).length;
 
-    const busiestWasher = washerRows.reduce<{
-      name: string | null;
-      count: number;
-    }>(
-      (best, w) =>
-        w.activeCount > best.count
-          ? { name: w.workerName, count: w.activeCount }
-          : best,
-      { name: null, count: 0 },
-    );
-    const busiestPackager = packagerRows.reduce<{
-      name: string | null;
-      count: number;
-    }>(
-      (best, w) =>
-        w.activeCount > best.count
-          ? { name: w.workerName, count: w.activeCount }
-          : best,
-      { name: null, count: 0 },
-    );
+    const busiestWasher = pickBusiest(washerRows);
+    const busiestPackager = pickBusiest(packagerRows);
 
     const summary = {
       washersTotal: washers.length,

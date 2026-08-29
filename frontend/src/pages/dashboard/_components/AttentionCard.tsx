@@ -4,6 +4,7 @@ import { CheckCircle2, ChevronRight } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import type { MetricTone } from './MetricCard';
+import { MetricHint } from './MetricHint';
 
 const toneClasses: Record<MetricTone, string> = {
   default: 'bg-muted text-muted-foreground',
@@ -25,6 +26,8 @@ export interface AttentionCardProps {
   tone?: MetricTone;
   /** count === 0 bo'lganda ko'rsatiladigan ijobiy matn. */
   emptyLabel?: string;
+  /** Label yonida ⓘ tooltip. */
+  hint?: string;
 }
 
 export function AttentionCard({
@@ -35,37 +38,51 @@ export function AttentionCard({
   to,
   tone = 'amber',
   emptyLabel,
+  hint,
 }: AttentionCardProps) {
   const settled = count === 0;
 
   return (
     <Link to={to} className="block h-full">
       <Card className="h-full bg-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-(--shadow-float)">
-        <CardContent className="flex items-center gap-3 p-4">
+        <CardContent className="flex items-center gap-2.5 p-3 pt-3 sm:p-3.5 sm:pt-3.5">
           <div
             className={cn(
-              'flex size-10 shrink-0 items-center justify-center rounded-lg',
+              'flex size-9 shrink-0 items-center justify-center rounded-md',
               settled
                 ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400'
                 : toneClasses[tone],
             )}
           >
-            {settled ? <CheckCircle2 className="size-5" /> : <Icon className="size-5" />}
+            {settled ? (
+              <CheckCircle2 className="size-4" />
+            ) : (
+              <Icon className="size-4" />
+            )}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{label}</p>
+            <div className="flex items-center gap-1">
+              <p className="truncate text-xs font-medium leading-5 text-muted-foreground">
+                {label}
+              </p>
+              {hint ? <MetricHint text={hint} /> : null}
+            </div>
             {settled ? (
-              <p className="text-xs text-emerald-600 dark:text-emerald-400">
+              <p className="mt-0.5 truncate text-sm font-medium text-emerald-600 dark:text-emerald-400">
                 {emptyLabel ?? '—'}
               </p>
             ) : (
-              <p className="text-xs text-muted-foreground">
-                <span className="font-bold text-foreground tabular-nums">{count}</span>
-                {amount ? <span className="ml-1.5 tabular-nums">· {amount}</span> : null}
+              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                <span className="text-base font-semibold tabular-nums tracking-tight text-foreground">
+                  {count}
+                </span>
+                {amount ? (
+                  <span className="ml-1.5 tabular-nums">· {amount}</span>
+                ) : null}
               </p>
             )}
           </div>
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground/50" />
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground/40" />
         </CardContent>
       </Card>
     </Link>

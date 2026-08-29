@@ -13,10 +13,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import {
-  formatUnitCalc,
-  PayAmountWithCalc,
-} from '@/components/reports/PayAmountWithCalc';
+import { PayAmountWithCalc } from '@/components/reports/PayAmountWithCalc';
+import { formatUnitCalc } from '@/components/reports/pay-calc';
 import {
   DimensionCell,
   ItemShortIdChip,

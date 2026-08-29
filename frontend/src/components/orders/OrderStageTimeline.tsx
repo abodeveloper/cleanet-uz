@@ -1,0 +1,504 @@
+import {
+  Check,
+  Clock,
+  Droplets,
+  Hourglass,
+  Package,
+  Truck,
+  Warehouse,
+} from 'lucide-react';
+import { formatDurationMinutes } from '@/lib/stage-duration';
+import { cn } from '@/lib/utils';
+import { useTranslation, useFormatDate } from '@/i18n';
+import {
+  buildItemStageTimeline,
+  buildOrderStageModel,
+  lastPickupSpineIndex,
+  spineTimingLabelKey,
+  type ItemStage,
+  type ItemStageKey,
+  type OrderStageModel,
+  type SpineKey,
+  type SpineStage,
+  type WorkshopAgg,
+  type WorkshopKey,
+} from '@/modules/orders/utils/stage-timeline';
+import type { ItemDetail, OrderDetail } from '@/modules/orders';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import type { LucideIcon } from 'lucide-react';
+
+const SPINE_ICON: Record<SpineKey, LucideIcon> = {
+  received: Clock,
+  pickup_wait: Hourglass,
+  pickup_en_route: Truck,
+  pickup: Truck,
+  delivery_wait: Hourglass,
+  delivery: Truck,
+  completed: Check,
+};
+
+const WORKSHOP_LABEL: Record<WorkshopKey, string> = {
+  wash_queue: 'orderDetail.stageTiming.washQueue',
+  wash: 'orderDetail.stageTiming.wash',
+  pack_queue: 'orderDetail.stageTiming.packQueue',
+  pack: 'orderDetail.stageTiming.pack',
+};
+
+const WORKSHOP_ICON: Record<WorkshopKey, LucideIcon> = {
+  wash_queue: Hourglass,
+  wash: Droplets,
+  pack_queue: Hourglass,
+  pack: Package,
+};
+
+const ITEM_LABEL: Record<ItemStageKey, string> = WORKSHOP_LABEL;
+const ITEM_ICON: Record<ItemStageKey, LucideIcon> = WORKSHOP_ICON;
+
+function formatRange(
+  startAt: string | null,
+  endAt: string | null,
+  formatDateTime: (iso: string) => string,
+  ongoingLabel: string,
+): string | null {
+  if (!startAt && !endAt) return null;
+  if (startAt && endAt && startAt === endAt) {
+    return formatDateTime(startAt);
+  }
+  if (startAt && endAt) {
+    return `${formatDateTime(startAt)} → ${formatDateTime(endAt)}`;
+  }
+  if (startAt && !endAt) {
+    return `${formatDateTime(startAt)} → ${ongoingLabel}`;
+  }
+  return endAt ? formatDateTime(endAt) : null;
+}
+
+function LivePulse({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn('relative inline-flex size-2 shrink-0', className)}
+      aria-hidden
+    >
+      <span className="absolute inset-0 rounded-full bg-amber-400 opacity-75 motion-safe:animate-ping" />
+      <span className="relative inline-flex size-2 rounded-full bg-amber-500" />
+    </span>
+  );
+}
+
+function DurationBadge({
+  minutes,
+  ongoing,
+  size = 'md',
+}: {
+  minutes: number | null;
+  ongoing: boolean;
+  size?: 'sm' | 'md';
+}) {
+  const { t } = useTranslation();
+  if (minutes == null) return null;
+  const time = formatDurationMinutes(minutes, t);
+  return (
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1.5 rounded-md tabular-nums font-semibold',
+        size === 'sm' ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-0.5 text-xs',
+        ongoing
+          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'
+          : 'bg-muted text-foreground',
+      )}
+      title={ongoing ? t('orderDetail.stageTiming.ongoing', { time }) : undefined}
+      aria-label={ongoing ? t('orderDetail.stageTiming.ongoing', { time }) : undefined}
+    >
+      {ongoing ? <LivePulse /> : null}
+      {time}
+    </span>
+  );
+}
+
+function TimelineNode({
+  Icon,
+  state,
+  isLast,
+}: {
+  Icon: LucideIcon;
+  state: 'done' | 'active' | 'pending';
+  isLast: boolean;
+}) {
+  return (
+    <div className="relative flex w-8 shrink-0 flex-col items-center">
+      <div
+        className={cn(
+          'relative z-10 flex size-8 items-center justify-center rounded-full border-2',
+          state === 'done' &&
+            'border-primary bg-primary text-primary-foreground',
+          state === 'active' &&
+            'border-amber-500 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
+          state === 'pending' &&
+            'border-border bg-background text-muted-foreground/50',
+        )}
+      >
+        {state === 'active' ? (
+          <span
+            className="absolute inset-0 rounded-full bg-amber-400/35 motion-safe:animate-ping"
+            aria-hidden
+          />
+        ) : null}
+        {state === 'done' && Icon === Check ? (
+          <Check className="relative size-3.5" strokeWidth={2.5} />
+        ) : (
+          <Icon className="relative size-3.5" strokeWidth={2} />
+        )}
+      </div>
+      {!isLast ? (
+        <div className="absolute top-8 bottom-0 w-0.5 bg-border" />
+      ) : null}
+    </div>
+  );
+}
+
+function SpineRow({
+  stage,
+  isLast,
+  isOnSite,
+}: {
+  stage: SpineStage;
+  isLast: boolean;
+  isOnSite: boolean;
+}) {
+  const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
+  const Icon = SPINE_ICON[stage.key];
+  const isPoint =
+    stage.key === 'received' ||
+    stage.key === 'completed' ||
+    (stage.startAt != null &&
+      stage.endAt != null &&
+      stage.startAt === stage.endAt);
+  const range = formatRange(
+    stage.startAt,
+    stage.endAt,
+    formatDateTime,
+    t('orderDetail.stageTiming.now'),
+  );
+
+  return (
+    <li className="flex gap-3">
+      <TimelineNode Icon={Icon} state={stage.state} isLast={isLast} />
+      <div className={cn('min-w-0 flex-1 pt-1', isLast ? 'pb-0' : 'pb-5')}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold leading-tight">
+              {t(spineTimingLabelKey(stage, isOnSite))}
+            </p>
+            {range ? (
+              <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                {range}
+              </p>
+            ) : null}
+          </div>
+          {!isPoint && stage.minutes != null ? (
+            <DurationBadge minutes={stage.minutes} ongoing={stage.ongoing} />
+          ) : null}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function WorkshopAggCard({ row }: { row: WorkshopAgg }) {
+  const { t } = useTranslation();
+  const Icon = WORKSHOP_ICON[row.key];
+  const avg =
+    row.avgMinutes != null ? formatDurationMinutes(row.avgMinutes, t) : null;
+  const max =
+    row.maxMinutes != null ? formatDurationMinutes(row.maxMinutes, t) : null;
+  const ongoing = row.ongoingCount > 0;
+
+  return (
+    <div
+      className={cn(
+        'rounded-lg border px-2.5 py-2',
+        ongoing
+          ? 'border-amber-200/80 bg-amber-50/50 dark:border-amber-800/40 dark:bg-amber-950/20'
+          : 'border-border/60 bg-background/80',
+      )}
+    >
+      <div className="flex items-center gap-1.5 text-muted-foreground">
+        {ongoing ? <LivePulse /> : null}
+        <Icon className="size-3 shrink-0" />
+        <span className="truncate text-[11px] font-medium">
+          {t(WORKSHOP_LABEL[row.key])}
+        </span>
+      </div>
+      <p
+        className={cn(
+          'mt-1 text-sm font-semibold tabular-nums',
+          ongoing && 'text-amber-800 dark:text-amber-300',
+        )}
+      >
+        {avg ?? max ?? '—'}
+      </p>
+      {avg && max && avg !== max ? (
+        <p className="mt-0.5 text-[10px] text-muted-foreground">
+          max {max}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function WorkshopBlock({
+  model,
+  isLast,
+}: {
+  model: OrderStageModel;
+  isLast: boolean;
+}) {
+  const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
+  if (!model.workshop.length && !model.workshopRange) return null;
+
+  const range = model.workshopRange
+    ? formatRange(
+        model.workshopRange.startAt,
+        model.workshopRange.endAt,
+        formatDateTime,
+        t('orderDetail.stageTiming.now'),
+      )
+    : null;
+
+  return (
+    <li className="flex gap-3">
+      <TimelineNode
+        Icon={Warehouse}
+        state={model.workshopRange?.ongoing ? 'active' : 'done'}
+        isLast={isLast}
+      />
+      <div className={cn('min-w-0 flex-1 pt-1', isLast ? 'pb-0' : 'pb-5')}>
+        <div className="overflow-hidden rounded-xl border border-border/70 bg-muted/40">
+          <div className="flex items-start justify-between gap-3 px-3 py-2.5">
+            <div className="min-w-0">
+              <p className="text-sm font-semibold">
+                {t('orderDetail.stageTiming.workshop', {
+                  count: model.itemCount,
+                })}
+              </p>
+              {range ? (
+                <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                  {range}
+                </p>
+              ) : null}
+            </div>
+            {model.workshopRange?.minutes != null ? (
+              <DurationBadge
+                minutes={model.workshopRange.minutes}
+                ongoing={model.workshopRange.ongoing}
+              />
+            ) : null}
+          </div>
+
+          {model.workshop.length > 0 ? (
+            <div className="grid grid-cols-2 gap-2 border-t border-border/50 px-3 py-2.5">
+              {model.workshop.map((row) => (
+                <WorkshopAggCard key={row.key} row={row} />
+              ))}
+            </div>
+          ) : null}
+
+          {model.itemCount > 0 ? (
+            <div className="border-t border-border/50 px-3 py-2">
+              <a
+                href="#order-items"
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                {t('orderDetail.stageTiming.itemsLinkHint')}{' '}
+                {t('orderDetail.stageTiming.itemsLink')} →
+              </a>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Buyurtma: vertikal umurtqa + sex agregati (variant B).
+ */
+export function OrderStageTimeline({
+  order,
+  className,
+}: {
+  order: OrderDetail;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  const model = buildOrderStageModel(order);
+  if (!model.spine.length && !model.workshop.length) return null;
+  const isOnSite = (order.fulfillmentMode ?? 'workshop') === 'on_site';
+
+  const pickupIdx = lastPickupSpineIndex(model.spine);
+  const insertAfter =
+    pickupIdx >= 0
+      ? pickupIdx
+      : model.spine.findIndex((s) => s.key === 'received');
+
+  const before = model.spine.slice(0, Math.max(insertAfter, 0) + 1);
+  const after = model.spine.slice(Math.max(insertAfter, 0) + 1);
+  const hasWorkshop = Boolean(model.workshop.length || model.workshopRange);
+  const spineTailEmpty = after.length === 0;
+
+  return (
+    <Card className={className}>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Clock className="size-4 text-primary" />
+          {t('orderDetail.stageTiming.title')}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ol>
+          {before.map((stage) => (
+            <SpineRow
+              key={stage.key}
+              stage={stage}
+              isLast={!hasWorkshop && spineTailEmpty}
+              isOnSite={isOnSite}
+            />
+          ))}
+          {hasWorkshop ? (
+            <WorkshopBlock model={model} isLast={spineTailEmpty} />
+          ) : null}
+          {after.map((stage, i) => (
+            <SpineRow
+              key={stage.key}
+              stage={stage}
+              isLast={i === after.length - 1}
+              isOnSite={isOnSite}
+            />
+          ))}
+        </ol>
+
+        {model.total.minutes != null ? (
+          <div
+            className={cn(
+              'mt-4 flex items-center justify-between gap-3 rounded-xl px-3 py-2.5',
+              model.total.ongoing
+                ? 'bg-amber-50 dark:bg-amber-950/30'
+                : 'bg-primary/5',
+            )}
+          >
+            <span className="text-sm font-medium text-muted-foreground">
+              {t('orderDetail.stageTiming.total')}
+            </span>
+            <span
+              className={cn(
+                'inline-flex items-center gap-1.5 text-base font-bold tabular-nums',
+                model.total.ongoing
+                  ? 'text-amber-800 dark:text-amber-300'
+                  : 'text-foreground',
+              )}
+              title={
+                model.total.ongoing
+                  ? t('orderDetail.stageTiming.ongoing', {
+                      time: formatDurationMinutes(model.total.minutes, t),
+                    })
+                  : undefined
+              }
+            >
+              {model.total.ongoing ? <LivePulse /> : null}
+              {formatDurationMinutes(model.total.minutes, t)}
+            </span>
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ItemStageRow({
+  stage,
+  isLast,
+}: {
+  stage: ItemStage;
+  isLast: boolean;
+}) {
+  const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
+  const Icon = ITEM_ICON[stage.key];
+  const range = formatRange(
+    stage.startAt,
+    stage.endAt,
+    formatDateTime,
+    t('orderDetail.stageTiming.now'),
+  );
+
+  return (
+    <li className="flex gap-3">
+      <TimelineNode Icon={Icon} state={stage.state} isLast={isLast} />
+      <div className={cn('min-w-0 flex-1 pt-1', isLast ? 'pb-0' : 'pb-5')}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold leading-tight">
+              {t(ITEM_LABEL[stage.key])}
+            </p>
+            {range ? (
+              <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                {range}
+              </p>
+            ) : null}
+          </div>
+          <DurationBadge minutes={stage.minutes} ongoing={stage.ongoing} />
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** Buyum: 4 bosqich, har biri range bilan. */
+export function ItemStageTimeline({
+  item,
+  className,
+}: {
+  item: ItemDetail | {
+    itemStatus?: string | null;
+    queuedAt?: string | null;
+    washingStartedAt?: string | null;
+    washedAt?: string | null;
+    packagingStartedAt?: string | null;
+    packagedAt?: string | null;
+  };
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  const terminal =
+    item.itemStatus === 'packaged' ||
+    item.itemStatus === 'completed' ||
+    Boolean(item.packagedAt);
+  const stages = buildItemStageTimeline(item, {
+    freezeAt: terminal ? (item.packagedAt ?? new Date().toISOString()) : null,
+  });
+  if (!stages.length) return null;
+
+  return (
+    <Card className={className}>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Clock className="size-4 text-primary" />
+          {t('orderDetail.stageTiming.title')}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <ol>
+          {stages.map((stage, i) => (
+            <ItemStageRow
+              key={stage.key}
+              stage={stage}
+              isLast={i === stages.length - 1}
+            />
+          ))}
+        </ol>
+      </CardContent>
+    </Card>
+  );
+}

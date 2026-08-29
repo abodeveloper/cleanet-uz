@@ -62,6 +62,39 @@ export class NotificationSettingsService {
     return { topics };
   }
 
+  /**
+   * Super admin korxona kartochkasi uchun qisqa snapshot.
+   * To‘liq matritsa o‘rniga: nechta mavzu override qilingan, nechta kanal o‘chirilgan.
+   */
+  async getOverviewSummary(companyId: string) {
+    const prefs = await this.getPrefs(companyId);
+    const customizedTopics: string[] = [];
+    let disabledChannelCount = 0;
+
+    for (const topic of NOTIFICATION_TOPICS) {
+      const row = prefs[topic.key];
+      if (!row) continue;
+
+      // «Sozlangan» = standartdan farq qiladi. Standart — hamma kanal yoniq,
+      // shuning uchun faqat aniq `false` sanaladi: o'chirib, keyin qayta
+      // yoqilgan mavzu kartochkada «sozlangan» bo'lib turmasin.
+      let customized = false;
+      for (const ch of topic.channels) {
+        if (row[ch] !== false) continue;
+        customized = true;
+        disabledChannelCount += 1;
+      }
+      if (customized) customizedTopics.push(topic.key);
+    }
+
+    return {
+      totalTopics: NOTIFICATION_TOPICS.length,
+      customizedTopicCount: customizedTopics.length,
+      disabledChannelCount,
+      customizedTopics,
+    };
+  }
+
   async update(companyId: string, preferences: Preferences) {
     // Faqat ma'lum mavzu/kanallarni saqlaymiz (validatsiya).
     const clean: Preferences = {};

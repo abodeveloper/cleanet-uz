@@ -15,10 +15,8 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { OrderNumberChip } from '@/components/reports/WorkLineCells';
-import {
-  formatPercentCalc,
-  PayAmountWithCalc,
-} from '@/components/reports/PayAmountWithCalc';
+import { PayAmountWithCalc } from '@/components/reports/PayAmountWithCalc';
+import { formatPercentCalc } from '@/components/reports/pay-calc';
 import {
   useDriverDayTrips,
   type DateRangeParams,
@@ -126,7 +124,7 @@ export function DriverDayTripsDialog({
                       </TableCell>
                       <TableCell>
                         <Badge
-                          variant="secondary"
+                          variant="muted"
                           className={cn(
                             'font-normal',
                             trip.kind === 'pickup'

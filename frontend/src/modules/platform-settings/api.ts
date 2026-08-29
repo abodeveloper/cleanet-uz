@@ -1,6 +1,29 @@
 import { api } from '@/api';
 
-export interface PlatformSettingsView {
+export interface PlatformAboutView {
+  supportPhone: string | null;
+  salesPhone: string | null;
+  contactTelegram: string | null;
+  contactEmail: string | null;
+  contactInstagram: string | null;
+  contactFacebook: string | null;
+  contactWebsite: string | null;
+  platformVersion: string | null;
+}
+
+export interface PlatformSubscriptionRules {
+  subscriptionTrialDays: number;
+  subscriptionWarnDays: number;
+  subscriptionGraceDays: number;
+  autoArchiveDays: number;
+  purgeAfterDays: number;
+  /** Platforma jurnali saqlash muddati (kun). 0 = cheksiz. */
+  platformAuditRetentionDays: number;
+  /** AI savollar jurnali saqlash muddati (kun). 0 = cheksiz. */
+  aiAssistantLogRetentionDays: number;
+}
+
+export interface PlatformSettingsView extends PlatformSubscriptionRules {
   telegramBotUsername: string | null;
   telegramBotTokenConfigured: boolean;
   telegramBotTokenHint: string | null;
@@ -11,6 +34,14 @@ export interface PlatformSettingsView {
   geminiApiKeyHint: string | null;
   geminiModel: string;
   usingGeminiEnvFallback: boolean;
+  supportPhone: string | null;
+  salesPhone: string | null;
+  contactTelegram: string | null;
+  contactEmail: string | null;
+  contactInstagram: string | null;
+  contactFacebook: string | null;
+  contactWebsite: string | null;
+  platformVersion: string | null;
   updatedAt: string;
 }
 
@@ -20,6 +51,15 @@ export interface UpdatePlatformSettingsPayload {
   telegramWebhookSecret?: string;
   geminiApiKey?: string;
   geminiModel?: string;
+  aiAssistantLogRetentionDays?: number;
+  supportPhone?: string;
+  salesPhone?: string;
+  contactTelegram?: string;
+  contactEmail?: string;
+  contactInstagram?: string;
+  contactFacebook?: string;
+  contactWebsite?: string;
+  platformVersion?: string;
 }
 
 export interface PlatformTelegramStatus {
@@ -39,6 +79,9 @@ export interface PlatformTelegramStatus {
 export const platformSettingsApi = {
   get: () =>
     api.get<PlatformSettingsView>('/platform/settings').then((r) => r.data),
+
+  getAbout: () =>
+    api.get<PlatformAboutView>('/platform/about').then((r) => r.data),
 
   update: (data: UpdatePlatformSettingsPayload) =>
     api

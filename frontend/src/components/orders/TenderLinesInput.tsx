@@ -69,7 +69,7 @@ export function TenderLinesInput({
         const isCash = line.paymentMethod === 'cash';
         return (
           <div key={i} className="space-y-2 rounded-lg border border-border/60 p-3">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <select
                 value={line.paymentMethod}
                 onChange={(e) =>
@@ -79,7 +79,7 @@ export function TenderLinesInput({
                   })
                 }
                 disabled={disabled}
-                className="h-11 shrink-0 rounded-md border border-input bg-background px-2 text-sm"
+                className="h-11 w-full rounded-md border border-input bg-background px-2 text-sm sm:w-auto sm:shrink-0"
               >
                 {options.map((m) => (
                   <option key={m.value} value={m.value}>
@@ -92,7 +92,7 @@ export function TenderLinesInput({
                 onChange={(v) => update(i, { amount: v })}
                 placeholder={t('common.fields.paymentAmount')}
                 disabled={disabled}
-                className="flex-1"
+                className="w-full sm:flex-1"
               />
               {value.length > 1 && (
                 <Button
@@ -120,11 +120,12 @@ export function TenderLinesInput({
         );
       })}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <Button
           type="button"
           variant="outline"
           size="sm"
+          className="w-full sm:w-auto"
           onClick={add}
           disabled={disabled || value.length >= METHODS.length || left <= 0}
         >

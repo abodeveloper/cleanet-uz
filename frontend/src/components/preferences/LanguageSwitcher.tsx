@@ -19,7 +19,7 @@ const LOCALES: { value: Locale; labelKey: string; short: string }[] = [
 ];
 
 interface LanguageSwitcherProps {
-  variant?: 'default' | 'sidebar' | 'icon';
+  variant?: 'default' | 'sidebar' | 'icon' | 'panel';
   className?: string;
 }
 
@@ -34,6 +34,32 @@ export function LanguageSwitcher({
     setLocale(value);
     savePreference({ preferredLocale: value });
   };
+
+  if (variant === 'panel') {
+    return (
+      <div className={cn('grid grid-cols-2 gap-1.5', className)}>
+        {LOCALES.map(({ value, labelKey, short }) => {
+          const active = locale === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              onClick={() => applyLocale(value)}
+              className={cn(
+                'flex flex-col items-center gap-1 rounded-lg px-2 py-2.5 text-center transition-all',
+                active
+                  ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/20'
+                  : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground',
+              )}
+            >
+              <span className="text-sm font-semibold leading-none">{short}</span>
+              <span className="text-[10px] font-medium leading-snug">{t(labelKey)}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <DropdownMenu>

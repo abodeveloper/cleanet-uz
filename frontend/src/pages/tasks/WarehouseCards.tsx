@@ -1,18 +1,26 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Archive, Truck, Calendar, Clock, StickyNote } from 'lucide-react';
+import { useState, type ReactNode } from "react";
+import {
+  Archive,
+  Truck,
+  Calendar,
+  Clock,
+  StickyNote,
+  Pencil,
+  Banknote,
+  User,
+} from "lucide-react";
 import {
   type WarehouseOrder,
   useConfirmStorage,
   useUpdateStorage,
   useAssignDeliveryDriver,
   useOrderFormData,
-} from '@/modules/orders';
-import { Button } from '@/components/ui/button';
-import { StatusBadge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
+} from "@/modules/orders";
+import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/badge";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogBody,
@@ -21,55 +29,86 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog';
-import { TimeCountdownBadge } from '@/components/common';
-import { PriorityBadge } from './TaskCards';
-import { formatPhoneOrDash } from '@/lib/phone';
-import { toDatetimeLocalValue } from '@/lib/format-date';
-import { formatMoney, orderCardHighlightClass } from '@/lib/utils';
-import { useTranslation, useFormatDate } from '@/i18n';
-import { useLabels } from '@/i18n/useLabels';
-import { useAuthStore } from '@/stores/auth-store';
+} from "@/components/ui/dialog";
+import { TimeCountdownBadge } from "@/components/common";
+import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
+import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
+import { PriorityBadge } from "./TaskCards";
+import {
+  TaskCardOrderRef,
+  TaskCardPhoneRow,
+  InfoPanel,
+  InfoRow,
+  ReadyOrderItemsSummary,
+} from "./taskCardParts";
+import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
+import { toDatetimeLocalValue } from "@/lib/format-date";
+import { formatMoney, orderCardHighlightClass, cn } from "@/lib/utils";
+import { useTranslation, useFormatDate } from "@/i18n";
+import { useCompanyFieldRules, useCompanyAllowedActions } from "@/modules/companies";
+import {
+  COMPANY_FIELDS,
+  isFieldRequired,
+  isFieldVisible,
+} from "@/lib/field-rules";
+import { canDoAction } from "@/lib/role-access";
+import { useLabels } from "@/i18n/useLabels";
+import { useAuthStore } from "@/stores/auth-store";
 
 export function WarehouseCard({ order }: { order: WarehouseOrder }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
   const { orderStatus } = useLabels();
   const role = useAuthStore((s) => s.user?.role);
+  const allowedActions = useCompanyAllowedActions();
   const { data: formData } = useOrderFormData();
 
   const confirmStorage = useConfirmStorage();
   const updateStorage = useUpdateStorage();
   const assignDelivery = useAssignDeliveryDriver(order.id);
 
-  const isPending = order.status === 'pending_storage';
-  const isStored = order.status === 'in_storage';
-  const canManage = role === 'operator' || role === 'company_admin';
-  const canConfirm = role === 'packager' || role === 'company_admin';
+  const isPending = order.status === "pending_storage";
+  const isStored = order.status === "in_storage";
+  const canManage = role === "operator" || role === "company_admin";
+  const canConfirm = canDoAction(
+    role,
+    "warehouse_place",
+    undefined,
+    allowedActions,
+  );
 
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [warehouseLocation, setWarehouseLocation] = useState('');
-  const [confirmExpected, setConfirmExpected] = useState('');
+  const [warehouseLocation, setWarehouseLocation] = useState("");
+  const fieldRules = useCompanyFieldRules();
+  const whLocationVisible = isFieldVisible(
+    COMPANY_FIELDS.WAREHOUSE_LOCATION,
+    fieldRules,
+  );
+  const whLocationRequired = isFieldRequired(
+    COMPANY_FIELDS.WAREHOUSE_LOCATION,
+    fieldRules,
+  );
+  const [confirmExpected, setConfirmExpected] = useState("");
 
   const [updateOpen, setUpdateOpen] = useState(false);
-  const [editLocation, setEditLocation] = useState('');
-  const [editReason, setEditReason] = useState('');
-  const [editExpected, setEditExpected] = useState('');
+  const [editLocation, setEditLocation] = useState("");
+  const [editReason, setEditReason] = useState("");
+  const [editExpected, setEditExpected] = useState("");
 
   const [scheduleOpen, setScheduleOpen] = useState(false);
-  const [driverId, setDriverId] = useState('');
-  const [scheduledAt, setScheduledAt] = useState('');
-  const [deliveryNotes, setDeliveryNotes] = useState('');
+  const [driverId, setDriverId] = useState("");
+  const [scheduledAt, setScheduledAt] = useState("");
+  const [deliveryNotes, setDeliveryNotes] = useState("");
 
   const openConfirm = () => {
-    setWarehouseLocation(order.warehouseLocation ?? '');
+    setWarehouseLocation(order.warehouseLocation ?? "");
     setConfirmExpected(toDatetimeLocalValue(order.expectedRetrievalAt));
     setConfirmOpen(true);
   };
 
   const openUpdate = () => {
-    setEditLocation(order.warehouseLocation ?? '');
-    setEditReason(order.storageReason ?? '');
+    setEditLocation(order.warehouseLocation ?? "");
+    setEditReason(order.storageReason ?? "");
     setEditExpected(toDatetimeLocalValue(order.expectedRetrievalAt));
     setUpdateOpen(true);
   };
@@ -77,7 +116,9 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
   const handleConfirm = async () => {
     await confirmStorage.mutateAsync({
       orderId: order.id,
-      warehouseLocation,
+      warehouseLocation: whLocationVisible
+        ? warehouseLocation.trim() || undefined
+        : undefined,
       expectedRetrievalAt: confirmExpected || undefined,
     });
     setConfirmOpen(false);
@@ -98,21 +139,62 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
       deliveryDriverId: driverId || undefined,
       deliveryScheduledAt: scheduledAt || undefined,
       deliveryNotes: deliveryNotes || undefined,
-      toastIntent: 'schedule',
+      toastIntent: "schedule",
     });
     setScheduleOpen(false);
   };
 
+  const secondary: TaskCardSecondaryAction[] = [];
+  if ((isStored || isPending) && (canManage || canConfirm)) {
+    secondary.push({
+      key: "update",
+      label: t("tasks.warehouse.updateAction"),
+      icon: Pencil,
+      onClick: openUpdate,
+    });
+  }
+
+  let primary: ReactNode = null;
+  if (isPending && canConfirm) {
+    primary = (
+      <Button onClick={openConfirm}>
+        <Archive />
+        {t("tasks.warehouse.confirmAction")}
+      </Button>
+    );
+  } else if (isStored && canManage) {
+    primary = (
+      <Button onClick={() => setScheduleOpen(true)}>
+        <Truck />
+        {t("tasks.warehouse.scheduleAction")}
+      </Button>
+    );
+  }
+
   return (
     <Card
-      className={orderCardHighlightClass({
-        priority: order.priority,
-        status: order.status,
-      })}
+      className={cn(
+        "overflow-hidden",
+        orderCardHighlightClass({
+          priority: order.priority,
+          status: order.status,
+        }),
+      )}
     >
       <CardHeader className="space-y-3 pb-3">
+        <OrderHighlightStrip
+          priority={order.priority}
+          status={order.status}
+          priorityReason={order.priorityReason}
+        />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-base">#{order.orderNumber}</CardTitle>
+          <CardTitle className="text-base font-normal">
+            <TaskCardOrderRef
+              orderNumber={order.orderNumber}
+              customerName={order.customer?.fullName ?? "—"}
+              orderHref={`/orders/${order.id}`}
+            />
+          </CardTitle>
           <div className="flex flex-wrap items-center gap-2">
             {order.expectedRetrievalAt && (
               <TimeCountdownBadge
@@ -120,127 +202,128 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
                 soonThresholdMs={24 * 3600000}
               />
             )}
-            <PriorityBadge priority={order.priority} />
+            <PriorityBadge
+              priority={order.priority}
+              reason={order.priorityReason}
+              status={order.status}
+            />
             <StatusBadge status={order.status} labels={orderStatus} />
           </div>
         </div>
-        <div className="space-y-1 text-sm">
-          <p className="font-medium">{order.customer?.fullName}</p>
-          <p className="text-muted-foreground">
-            {formatPhoneOrDash(order.customer?.phoneNumber)}
+
+        <div className="space-y-2">
+          <TaskCardPhoneRow phone={order.customer?.phoneNumber} />
+          <CustomerLocationLinks address={order.customer?.address} />
+        </div>
+
+        <InfoPanel>
+          <InfoRow
+            icon={Banknote}
+            iconTone="amber"
+            label={t("common.fields.totalAmount")}
+            value={formatMoney(order.totalAmount)}
+          />
+          {order.notes ? (
+            <InfoRow
+              icon={StickyNote}
+              iconTone="neutral"
+              label={t("common.fields.notes")}
+              value={order.notes}
+            />
+          ) : null}
+          {order.warehouseLocation ? (
+            <InfoRow
+              icon={Archive}
+              iconTone="green"
+              label={t("tasks.warehouse.locationLabel")}
+              value={order.warehouseLocation}
+            />
+          ) : null}
+          {order.storedAt ? (
+            <InfoRow
+              icon={Clock}
+              iconTone="neutral"
+              label={t("tasks.warehouse.storedAt", { date: "" })
+                .replace(/:\s*$/, "")
+                .trim()}
+              value={formatDateTime(order.storedAt)}
+            />
+          ) : null}
+          {order.expectedRetrievalAt ? (
+            <InfoRow
+              icon={Calendar}
+              iconTone="blue"
+              label={t("tasks.warehouse.expectedAt", { date: "" })
+                .replace(/:\s*$/, "")
+                .trim()}
+              value={formatDateTime(order.expectedRetrievalAt)}
+            />
+          ) : null}
+          {order.storageReason ? (
+            <InfoRow
+              icon={StickyNote}
+              iconTone="amber"
+              label={t("tasks.warehouse.reasonLabel")}
+              value={order.storageReason}
+            />
+          ) : null}
+          {order.storedByName ? (
+            <InfoRow
+              icon={User}
+              iconTone="purple"
+              label={t("tasks.warehouse.storedBy", { name: "" })
+                .replace(/:\s*$/, "")
+                .trim()}
+              value={order.storedByName}
+            />
+          ) : null}
+        </InfoPanel>
+
+        {isPending ? (
+          <p className="rounded-xl border border-amber-200/80 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200">
+            {t("tasks.warehouse.awaitingPackager")}
           </p>
-          {order.customer?.address && (
-            <p className="text-muted-foreground">{order.customer.address}</p>
-          )}
-        </div>
-        <p className="text-sm font-semibold">{formatMoney(order.totalAmount)}</p>
+        ) : null}
 
-        <div className="space-y-1.5 rounded-lg border border-muted bg-muted/30 p-3 text-sm">
-          {order.warehouseLocation && (
-            <p className="flex items-center gap-1.5">
-              <Archive className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="font-medium">
-                {t('tasks.warehouse.locationLabel')}:
-              </span>{' '}
-              {order.warehouseLocation}
-            </p>
-          )}
-          {order.storedAt && (
-            <p className="flex items-center gap-1.5 text-muted-foreground">
-              <Clock className="size-3.5 shrink-0" />
-              {t('tasks.warehouse.storedAt', {
-                date: formatDateTime(order.storedAt),
-              })}
-            </p>
-          )}
-          {order.expectedRetrievalAt && (
-            <p className="flex items-center gap-1.5 text-muted-foreground">
-              <Calendar className="size-3.5 shrink-0" />
-              {t('tasks.warehouse.expectedAt', {
-                date: formatDateTime(order.expectedRetrievalAt),
-              })}
-            </p>
-          )}
-          {order.storageReason && (
-            <p className="flex items-center gap-1.5 text-muted-foreground">
-              <StickyNote className="size-3.5 shrink-0" />
-              {order.storageReason}
-            </p>
-          )}
-          {order.storedByName && (
-            <p className="text-xs text-muted-foreground">
-              {t('tasks.warehouse.storedBy', { name: order.storedByName })}
-            </p>
-          )}
-          {isPending && (
-            <p className="text-xs font-medium text-amber-600">
-              {t('tasks.warehouse.awaitingPackager')}
-            </p>
-          )}
-        </div>
-
-        {order.items && order.items.length > 0 && (
-          <div className="rounded-lg border bg-muted/30 p-3">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {t('tasks.operator.itemsTitle')} ({order.itemCount})
-            </p>
-            <ul className="space-y-1 text-sm">
-              {order.items.map((item) => (
-                <li key={item.id}>
-                  <span className="font-mono text-xs">{item.shortId}</span> ·{' '}
-                  {item.serviceName}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        {order.items && order.items.length > 0 ? (
+          <ReadyOrderItemsSummary
+            items={order.items}
+            title={t("tasks.operator.itemsTitle")}
+            servicePriceOverrides={order.servicePriceOverrides}
+          />
+        ) : null}
       </CardHeader>
-      <CardContent className="flex flex-wrap gap-2">
-        {isPending && canConfirm && (
-          <Button size="sm" onClick={openConfirm}>
-            <Archive className="mr-1 size-4" />
-            {t('tasks.warehouse.confirmAction')}
-          </Button>
-        )}
-        {isStored && canManage && (
-          <Button size="sm" onClick={() => setScheduleOpen(true)}>
-            <Truck className="mr-1 size-4" />
-            {t('tasks.warehouse.scheduleAction')}
-          </Button>
-        )}
-        {(isStored || isPending) && (canManage || canConfirm) && (
-          <Button size="sm" variant="outline" onClick={openUpdate}>
-            {t('tasks.warehouse.updateAction')}
-          </Button>
-        )}
-        <Button size="sm" variant="outline" asChild>
-          <Link to={`/orders/${order.id}`}>{t('tasks.actions.viewOrder')}</Link>
-        </Button>
-      </CardContent>
+
+      <TaskCardFooter secondary={secondary} primary={primary} />
 
       {/* Qadoqlovchi: skladga joyladim */}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="overflow-x-hidden sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{t('tasks.warehouse.confirmTitle')}</DialogTitle>
+            <DialogTitle>{t("tasks.warehouse.confirmTitle")}</DialogTitle>
             <DialogDescription>
-              {t('tasks.warehouse.confirmHint')}
+              {t("tasks.warehouse.confirmHint")}
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="grid gap-3">
+            {whLocationVisible && (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                  {t("tasks.warehouse.locationLabel")}
+                  {whLocationRequired ? (
+                    <span className="text-destructive"> *</span>
+                  ) : null}
+                </label>
+                <Input
+                  placeholder={t("tasks.warehouse.locationPlaceholder")}
+                  value={warehouseLocation}
+                  onChange={(e) => setWarehouseLocation(e.target.value)}
+                />
+              </div>
+            )}
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('tasks.warehouse.locationLabel')}
-              </label>
-              <Input
-                placeholder={t('tasks.warehouse.locationPlaceholder')}
-                value={warehouseLocation}
-                onChange={(e) => setWarehouseLocation(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('tasks.warehouse.expectedLabel')}
+                {t("tasks.warehouse.expectedLabel")}
               </label>
               <Input
                 type="datetime-local"
@@ -251,15 +334,18 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmOpen(false)}>
-              {t('common.actions.cancel')}
+              {t("common.actions.cancel")}
             </Button>
             <Button
               onClick={() => void handleConfirm()}
-              disabled={confirmStorage.isPending || !warehouseLocation.trim()}
+              disabled={
+                confirmStorage.isPending ||
+                (whLocationRequired && !warehouseLocation.trim())
+              }
             >
               {confirmStorage.isPending
-                ? t('common.actions.saving')
-                : t('tasks.warehouse.confirmSubmit')}
+                ? t("common.actions.saving")
+                : t("tasks.warehouse.confirmSubmit")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -269,23 +355,25 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
       <Dialog open={updateOpen} onOpenChange={setUpdateOpen}>
         <DialogContent className="overflow-x-hidden sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{t('tasks.warehouse.updateTitle')}</DialogTitle>
-            <DialogDescription>{t('tasks.warehouse.updateHint')}</DialogDescription>
+            <DialogTitle>{t("tasks.warehouse.updateTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("tasks.warehouse.updateHint")}
+            </DialogDescription>
           </DialogHeader>
           <DialogBody className="grid gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('tasks.warehouse.locationLabel')}
+                {t("tasks.warehouse.locationLabel")}
               </label>
               <Input
-                placeholder={t('tasks.warehouse.locationPlaceholder')}
+                placeholder={t("tasks.warehouse.locationPlaceholder")}
                 value={editLocation}
                 onChange={(e) => setEditLocation(e.target.value)}
               />
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('tasks.warehouse.expectedLabel')}
+                {t("tasks.warehouse.expectedLabel")}
               </label>
               <Input
                 type="datetime-local"
@@ -295,11 +383,11 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('tasks.warehouse.reasonLabel')}
+                {t("tasks.warehouse.reasonLabel")}
               </label>
               <Textarea
                 rows={2}
-                placeholder={t('tasks.warehouse.reasonPlaceholder')}
+                placeholder={t("tasks.warehouse.reasonPlaceholder")}
                 value={editReason}
                 onChange={(e) => setEditReason(e.target.value)}
               />
@@ -307,15 +395,15 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setUpdateOpen(false)}>
-              {t('common.actions.cancel')}
+              {t("common.actions.cancel")}
             </Button>
             <Button
               onClick={() => void handleUpdate()}
               disabled={updateStorage.isPending}
             >
               {updateStorage.isPending
-                ? t('common.actions.saving')
-                : t('common.actions.save')}
+                ? t("common.actions.saving")
+                : t("common.actions.save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -325,15 +413,15 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
       <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}>
         <DialogContent className="overflow-x-hidden sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{t('tasks.warehouse.scheduleTitle')}</DialogTitle>
+            <DialogTitle>{t("tasks.warehouse.scheduleTitle")}</DialogTitle>
             <DialogDescription>
-              {t('tasks.warehouse.scheduleHint')}
+              {t("tasks.warehouse.scheduleHint")}
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="grid gap-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('tasks.operator.scheduleLabel')}
+                {t("tasks.operator.scheduleLabel")}
               </label>
               <Input
                 type="datetime-local"
@@ -343,14 +431,14 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('orderDetail.deliveryDialog.driverLabel')}
+                {t("orderDetail.deliveryDialog.driverLabel")}
               </label>
               <select
                 className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                 value={driverId}
                 onChange={(e) => setDriverId(e.target.value)}
               >
-                <option value="">{t('common.options.unselected')}</option>
+                <option value="">{t("common.options.unselected")}</option>
                 {formData?.drivers.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.fullName}
@@ -360,11 +448,11 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                {t('orderDetail.deliveryDialog.notesLabel')}
+                {t("orderDetail.deliveryDialog.notesLabel")}
               </label>
               <Textarea
                 rows={2}
-                placeholder={t('tasks.operator.deliveryNotes')}
+                placeholder={t("tasks.operator.deliveryNotes")}
                 value={deliveryNotes}
                 onChange={(e) => setDeliveryNotes(e.target.value)}
               />
@@ -372,15 +460,15 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setScheduleOpen(false)}>
-              {t('common.actions.cancel')}
+              {t("common.actions.cancel")}
             </Button>
             <Button
               onClick={() => void handleSchedule()}
               disabled={assignDelivery.isPending}
             >
               {assignDelivery.isPending
-                ? t('common.actions.saving')
-                : t('orderDetail.deliveryDialog.submit')}
+                ? t("common.actions.saving")
+                : t("orderDetail.deliveryDialog.submit")}
             </Button>
           </DialogFooter>
         </DialogContent>

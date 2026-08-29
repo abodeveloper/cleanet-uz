@@ -1,5 +1,10 @@
 import { useMemo, useState, Fragment } from 'react';
-import { ChevronDown, ClipboardList,
+import {
+  ChevronDown,
+  ClipboardList,
+  Globe,
+  Laptop,
+  Smartphone,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -29,13 +34,17 @@ import { useLabels } from '@/i18n/useLabels';
 import { api } from '@/api';
 import type { UserItem } from '@/modules/users';
 import { roleToneClass } from '@/lib/role-tone';
+import { parseDevice } from '@/lib/parse-device';
 import type { OrderActivityLog } from '@/modules/orders';
+import { formatShortId } from '@/modules/orders/utils/short-id';
 import { buildOrderAuditDetailLines } from '@/modules/orders/utils/order-audit-detail';
 
 /** Backend OrderActivityType qiymatlari (filtr). */
 const ORDER_ACTIVITY_TYPES = [
   'order_created',
+  'order_status_changed',
   'order_updated',
+  'priority_changed',
   'order_items_added',
   'order_item_removed',
   'order_item_corrected',
@@ -86,6 +95,8 @@ export interface OrderActivityAuditRow {
   toStatus: string | null;
   performedById: string | null;
   performedByName: string | null;
+  ipAddress?: string | null;
+  userAgent?: string | null;
   performedByRole: string | null;
   metadata: Record<string, unknown> | null;
   createdAt: string;
@@ -106,6 +117,13 @@ function toActivityLog(row: OrderActivityAuditRow): OrderActivityLog {
     metadata: row.metadata};
 }
 
+/** «Chrome · Windows» ko'rinishidagi qisqa qurilma yorlig'i. */
+function deviceLabel(ua: string | null | undefined): string | null {
+  const device = parseDevice(ua ?? null);
+  const parts = [device.browser, device.os].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
+}
+
 function activityTypeLabel(type: string, t: (key: string) => string): string {
   const key = `auditHub.orders.activity.${type}`;
   const label = t(key);
@@ -120,8 +138,9 @@ function OrderDetailCell({
   t: (key: string, params?: Record<string, string | number>) => string;
   orderStatus: Record<string, string>;
 }) {
+  const { formatDateTime } = useFormatDate();
   const log = toActivityLog(row);
-  const lines = buildOrderAuditDetailLines(log, t, orderStatus);
+  const lines = buildOrderAuditDetailLines(log, t, orderStatus, formatDateTime);
 
   return (
     <AuditDetailStack empty={lines.length === 0}>
@@ -360,13 +379,13 @@ export function OrdersAuditPage() {
                             : row.orderId.slice(0, 8)}
                         </Link>
                         {row.shortId ? (
-                          <div className="text-xs text-muted-foreground">
-                            {row.shortId}
+                          <div className="whitespace-nowrap font-mono text-xs text-muted-foreground">
+                            {formatShortId(row.shortId)}
                           </div>
                         ) : null}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="secondary" className="font-normal">
+                        <Badge variant="muted" className="font-normal">
                           {activityTypeLabel(row.activityType, t)}
                         </Badge>
                       </TableCell>
@@ -393,6 +412,30 @@ export function OrdersAuditPage() {
                             >
                               {roleLabel}
                             </Badge>
+                          ) : null}
+                          {/* IP va qurilma — nizoda «kim» degan savolga
+                              qo'shimcha dalil. Faqat shu admin sahifasida. */}
+                          {row.ipAddress || row.userAgent ? (
+                            <div className="space-y-0.5 text-[11px] text-muted-foreground">
+                              {row.ipAddress ? (
+                                <div className="flex items-center gap-1">
+                                  <Globe className="size-3 shrink-0" />
+                                  <span className="font-mono tabular-nums">
+                                    {row.ipAddress}
+                                  </span>
+                                </div>
+                              ) : null}
+                              {deviceLabel(row.userAgent) ? (
+                                <div className="flex items-center gap-1">
+                                  {parseDevice(row.userAgent ?? null).mobile ? (
+                                    <Smartphone className="size-3 shrink-0" />
+                                  ) : (
+                                    <Laptop className="size-3 shrink-0" />
+                                  )}
+                                  <span>{deviceLabel(row.userAgent)}</span>
+                                </div>
+                              ) : null}
+                            </div>
                           ) : null}
                         </div>
                       </TableCell>

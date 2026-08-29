@@ -78,7 +78,8 @@ export function UsersPage() {
       password: '',
       role: 'operator',
       isActive: 'true',
-      monthlySalary: ''}});
+      monthlySalary: '',
+      telephonyExtension: ''}});
 
   const statusOptions = [
     { value: 'true', label: t('common.status.active') },
@@ -96,7 +97,8 @@ export function UsersPage() {
       monthlySalary:
         user.monthlySalary && Number(user.monthlySalary) > 0
           ? String(Number(user.monthlySalary))
-          : ''});
+          : '',
+      telephonyExtension: user.telephonyExtension ?? ''});
     setEditOpen(true);
   };
 
@@ -399,6 +401,12 @@ export function UsersPage() {
           label={t('users.fields.monthlySalary')}
           money
           hint={t('users.fields.monthlySalaryHint')}
+        />
+        <FormInput<UpdateUserFormData>
+          name="telephonyExtension"
+          label={t('users.fields.telephonyExtension')}
+          placeholder="101"
+          hint={t('users.fields.telephonyExtensionHint')}
         />
       </FormDialog>
 

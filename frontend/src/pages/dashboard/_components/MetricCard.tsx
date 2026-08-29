@@ -48,7 +48,7 @@ function formatMetricValue(value: string | number): string {
 /** Raqamli metrika (8, 20%, 7.1) vs matnli qiymat (Gilam yuvish). */
 function isTextMetricValue(value: string | number | ReactNode): boolean {
   if (typeof value !== 'string') return false;
-  return /[^\d\s.,/%+\-]/.test(value.trim());
+  return /[^\d\s.,/%+-]/.test(value.trim());
 }
 
 /** 7.10 → 7.1, 10.00 → 10 */

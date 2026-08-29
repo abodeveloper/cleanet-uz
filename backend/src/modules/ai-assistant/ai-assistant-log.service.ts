@@ -1,8 +1,18 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Brackets, In, LessThan, Repository } from 'typeorm';
+import {
+  buildPaginatedResult,
+  resolvePagination,
+} from '../../common/dto/pagination.dto';
+import { resolveDateRange } from '../../common/utils/date-range.util';
 import { AiAssistantLog } from '../../entities/ai-assistant-log.entity';
+import { Company } from '../../entities/company.entity';
+import { User } from '../../entities/user.entity';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
+import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import type { AiAssistantLogsQueryDto } from './dto/ai-assistant-logs-query.dto';
 import { redactPii } from './tools/assistant-message.util';
 
 export type LogAskInput = {
@@ -26,6 +36,11 @@ export class AiAssistantLogService {
   constructor(
     @InjectRepository(AiAssistantLog)
     private readonly repo: Repository<AiAssistantLog>,
+    @InjectRepository(Company)
+    private readonly companyRepo: Repository<Company>,
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
+    private readonly platformSettings: PlatformSettingsService,
   ) {}
 
   async logAsk(input: LogAskInput): Promise<void> {
@@ -62,18 +77,120 @@ export class AiAssistantLogService {
     return (sources ?? []).some((s) => s.startsWith('data:'));
   }
 
-  async listRecent(limit = 50) {
-    const take = Math.min(Math.max(limit, 1), 100);
-    const rows = await this.repo.find({
-      order: { createdAt: 'DESC' },
-      take,
+  /** Platforma sozlamasidagi muddatdan eski AI savol yozuvlarini o‘chiradi. */
+  @Cron(CronExpression.EVERY_DAY_AT_3AM)
+  async purgeOldLogs(): Promise<void> {
+    const row = await this.platformSettings.getOrCreate();
+    const days = Math.max(
+      0,
+      Math.floor(Number(row.aiAssistantLogRetentionDays) || 0),
+    );
+    if (days === 0) return;
+
+    const cutoff = new Date(Date.now() - days * 24 * 60 * 60_000);
+    const result = await this.repo.delete({
+      createdAt: LessThan(cutoff),
     });
+    const removed = result.affected ?? 0;
+    if (removed > 0) {
+      this.logger.log(`AI savollar jurnali tozalandi: ${removed} ta (${days} kun)`);
+    }
+  }
+
+  async findPaginated(query: AiAssistantLogsQueryDto) {
+    const { page, limit, skip } = resolvePagination(query);
+    const dateRange = resolveDateRange(query);
+    const search = query.search?.trim();
+
+    const applyFilters = (
+      qb: ReturnType<Repository<AiAssistantLog>['createQueryBuilder']>,
+    ) => {
+      if (query.companyId) {
+        qb.andWhere('l.company_id = :companyId', { companyId: query.companyId });
+      }
+      if (dateRange) {
+        qb.andWhere('l.created_at BETWEEN :dateFrom AND :dateTo', {
+          dateFrom: dateRange.from,
+          dateTo: dateRange.to,
+        });
+      }
+      if (search) {
+        const pattern = `%${search}%`;
+        qb.andWhere(
+          new Brackets((sub) => {
+            sub
+              .where('l.message ILIKE :pattern', { pattern })
+              .orWhere('l.page_path ILIKE :pattern', { pattern })
+              .orWhere('l.model ILIKE :pattern', { pattern })
+              .orWhere('u.full_name ILIKE :pattern', { pattern })
+              .orWhere('c.name ILIKE :pattern', { pattern });
+          }),
+        );
+      }
+      return qb;
+    };
+
+    const countQb = this.repo.createQueryBuilder('l');
+    if (search) {
+      countQb
+        .leftJoin(User, 'u', 'u.id = l.user_id')
+        .leftJoin(Company, 'c', 'c.id = l.company_id');
+    }
+    const total = await applyFilters(countQb).getCount();
+
+    const listQb = this.repo.createQueryBuilder('l');
+    if (search) {
+      listQb
+        .leftJoin(User, 'u', 'u.id = l.user_id')
+        .leftJoin(Company, 'c', 'c.id = l.company_id');
+    }
+    const rows = await applyFilters(listQb)
+      .orderBy('l.created_at', 'DESC')
+      .skip(skip)
+      .take(limit)
+      .getMany();
+
+    const data = await this.enrichRows(rows);
+    return buildPaginatedResult(data, total, page, limit);
+  }
+
+  private async enrichRows(rows: AiAssistantLog[]) {
+    const companyIds = [
+      ...new Set(
+        rows.map((row) => row.companyId).filter((id): id is string => Boolean(id)),
+      ),
+    ];
+    const companies = companyIds.length
+      ? await this.companyRepo.find({
+          where: { id: In(companyIds) },
+          select: ['id', 'name'],
+        })
+      : [];
+    const companyNameById = new Map(companies.map((c) => [c.id, c.name]));
+
+    const userIds = [
+      ...new Set(
+        rows.map((row) => row.userId).filter((id): id is string => Boolean(id)),
+      ),
+    ];
+    const users = userIds.length
+      ? await this.userRepo.find({
+          where: { id: In(userIds) },
+          select: ['id', 'fullName'],
+        })
+      : [];
+    const userNameById = new Map(users.map((u) => [u.id, u.fullName]));
+
     return rows.map((r) => {
       const hidden = this.hasTenantData(r.sources);
       return {
         id: r.id,
         companyId: r.companyId,
+        companyName: r.companyId
+          ? (companyNameById.get(r.companyId) ?? null)
+          : null,
         userId: r.userId,
+        userName: r.userId ? (userNameById.get(r.userId) ?? null) : null,
         userRole: r.userRole,
         pagePath: r.pagePath,
         locale: r.locale,

@@ -1,40 +1,12 @@
-import { useState } from 'react';
+import { useState, type ComponentPropsWithoutRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Bell,
-  BellOff,
-  CheckCheck,
-  Package,
-  PackagePlus,
-  PackageCheck,
-  PackageOpen,
-  Truck,
-  Wallet,
-  Warehouse,
-  Loader2,
-  ClipboardList,
-  Zap,
-  AlarmClock,
-  Droplets,
-  RotateCcw,
-  Undo2,
-  UserPlus,
-  UserCheck,
-  CalendarClock,
-  CircleCheck,
-  HandCoins,
-  Coins,
-  Percent,
-  BadgeCheck,
-  PhoneCall,
-  Sparkles,
-  MessageSquareWarning,
-  type LucideIcon,
-} from 'lucide-react';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { Bell, BellOff, CheckCheck, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import { useFormatDate } from '@/i18n/useFormatDate';
 import { Button } from '@/components/ui/button';
+import { MobileBottomSheet } from '@/components/common/MobileBottomSheet';
 import {
   Popover,
   PopoverContent,
@@ -51,72 +23,15 @@ import type {
   NotificationCategory,
 } from '@/modules/notifications';
 import { useRenderNotification } from '@/modules/notifications';
+import { notificationIcon } from '@/modules/notifications/notification-icons';
 
-// Har bir kategoriya uchun ikonka va rang.
-const CATEGORY_STYLE: Record<
-  NotificationCategory,
-  { icon: LucideIcon; className: string }
-> = {
-  order: { icon: Package, className: 'bg-blue-500/10 text-blue-600 dark:text-blue-400' },
-  task: { icon: Truck, className: 'bg-primary/10 text-primary' },
-  payment: {
-    icon: Wallet,
-    className: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-  },
-  warehouse: {
-    icon: Warehouse,
-    className: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-  },
-  system: { icon: Bell, className: 'bg-muted text-muted-foreground' },
-};
-
-// Har bir bildirishnoma turi uchun mos ikonka. Rang kategoriyadan olinadi,
-// ikonka esa aniq turdan — shunda hammasi bir xil bo'lib qolmaydi.
-const TYPE_ICON: Record<string, LucideIcon> = {
-  // Yangi buyurtma
-  order_created: ClipboardList,
-  order_claimed: PackageCheck,
-  express_waiting: Zap,
-  // Olib kelish
-  pickup_driver_assigned: Truck,
-  pickup_reminder: AlarmClock,
-  // Yuvish navbati
-  pickup_items_recorded: Droplets,
-  order_items_added: PackagePlus,
-  item_rewash: RotateCcw,
-  washer_join_requested: UserPlus,
-  washer_joined: UserCheck,
-  // Qadoqlash
-  item_washed: Package,
-  packager_join_requested: UserPlus,
-  packager_joined: UserCheck,
-  // Buyurtma tayyor
-  order_packaged: PackageCheck,
-  // Yetkazish
-  delivery_driver_assigned: Truck,
-  delivery_rescheduled: CalendarClock,
-  delivery_reminder: AlarmClock,
-  delivery_completed: CircleCheck,
-  returned_from_delivery: Undo2,
-  // To'lovlar
-  payment_received: Wallet,
-  payment_collected_by_driver: HandCoins,
-  payment_handover_confirmed: BadgeCheck,
-  debt_repaid: Coins,
-  amount_waived: Percent,
-  order_closed: CircleCheck,
-  // Ombor
-  storage_requested: PackageOpen,
-  storage_confirmed: Warehouse,
-  storage_retrieval_prior: CalendarClock,
-  storage_retrieval_today: CalendarClock,
-  // Qayta qo'ng'iroq
-  followup_reminder: PhoneCall,
-  // Sifat nazorati
-  quality_call_reminder: Sparkles,
-  quality_complaint: MessageSquareWarning,
-  // Qarz muddati
-  debt_reminder: CalendarClock,
+// Kategoriya rangi — ikonka va ohang ulashilgan modulda.
+const CATEGORY_CLASS: Record<NotificationCategory, string> = {
+  order: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
+  task: 'bg-primary/10 text-primary',
+  payment: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+  warehouse: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+  system: 'bg-muted text-muted-foreground',
 };
 
 function useRelativeTime() {
@@ -146,9 +61,10 @@ function NotificationRow({
   const relativeTime = useRelativeTime();
   const render = useRenderNotification();
   const { title, body } = render(notification);
-  const style = CATEGORY_STYLE[notification.category] ?? CATEGORY_STYLE.system;
+  const categoryClass =
+    CATEGORY_CLASS[notification.category] ?? CATEGORY_CLASS.system;
   // Ikonka aniq turdan (mos bo'lsa), rang esa kategoriyadan.
-  const Icon = TYPE_ICON[notification.type] ?? style.icon;
+  const Icon = notificationIcon(notification.type, notification.category);
 
   return (
     <button
@@ -162,7 +78,7 @@ function NotificationRow({
       <span
         className={cn(
           'flex size-9 shrink-0 items-center justify-center rounded-full',
-          style.className,
+          categoryClass,
         )}
       >
         <Icon className="size-[18px]" />
@@ -197,10 +113,122 @@ function NotificationRow({
   );
 }
 
+function NotificationPanel({
+  unreadCount,
+  items,
+  isLoading,
+  listQuery,
+  markAllRead,
+  onItemClick,
+}: {
+  unreadCount: number;
+  items: AppNotification[];
+  isLoading: boolean;
+  listQuery: ReturnType<typeof useNotificationsList>;
+  markAllRead: ReturnType<typeof useMarkAllNotificationsRead>;
+  onItemClick: (n: AppNotification) => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <>
+      <div className="flex shrink-0 items-center justify-between gap-2 bg-muted/35 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <p className="truncate text-sm font-semibold">{t('notifications.title')}</p>
+          {unreadCount > 0 && (
+            <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+              {t('notifications.unreadCount', { count: unreadCount })}
+            </span>
+          )}
+        </div>
+        {unreadCount > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-auto shrink-0 gap-1.5 px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
+            onClick={() => markAllRead.mutate()}
+            disabled={markAllRead.isPending}
+          >
+            <CheckCheck className="size-3.5" />
+            {t('notifications.markAllRead')}
+          </Button>
+        )}
+      </div>
+
+      <div className="max-h-[min(30rem,60vh)] overflow-y-auto overscroll-contain">
+        {isLoading ? (
+          <div className="flex items-center justify-center py-12 text-muted-foreground">
+            <Loader2 className="size-5 animate-spin" />
+          </div>
+        ) : items.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
+            <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+              <BellOff className="size-6" />
+            </span>
+            <p className="text-sm text-muted-foreground">{t('notifications.empty')}</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-divider">
+            {items.map((n) => (
+              <NotificationRow key={n.id} notification={n} onClick={onItemClick} />
+            ))}
+          </div>
+        )}
+
+        {listQuery.hasNextPage && (
+            <div className="border-t border-divider p-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="w-full gap-2 text-xs text-muted-foreground"
+              onClick={() => listQuery.fetchNextPage()}
+              disabled={listQuery.isFetchingNextPage}
+            >
+              {listQuery.isFetchingNextPage && (
+                <Loader2 className="size-3.5 animate-spin" />
+              )}
+              {t('notifications.loadMore')}
+            </Button>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+function NotificationTrigger({
+  unreadCount,
+  className,
+  ...props
+}: {
+  unreadCount: number;
+  className?: string;
+} & ComponentPropsWithoutRef<typeof Button>) {
+  const { t } = useTranslation();
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className={cn('relative text-muted-foreground hover:text-foreground', className)}
+      aria-label={t('notifications.ariaLabel')}
+      {...props}
+    >
+      <Bell className="size-[18px]" />
+      {unreadCount > 0 && (
+        <span className="absolute -right-0.5 -top-0.5 flex min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-[18px] text-white ring-2 ring-card">
+          {unreadCount > 99 ? '99+' : unreadCount}
+        </span>
+      )}
+    </Button>
+  );
+}
+
 export function NotificationBell({ className }: { className?: string }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const isMobile = useMediaQuery('(max-width: 1023px)');
 
   const { data: unreadCount = 0 } = useUnreadCount();
   const listQuery = useNotificationsList(open);
@@ -219,92 +247,47 @@ export function NotificationBell({ className }: { className?: string }) {
     }
   };
 
+  const panel = (
+    <NotificationPanel
+      unreadCount={unreadCount}
+      items={items}
+      isLoading={isLoading}
+      listQuery={listQuery}
+      markAllRead={markAllRead}
+      onItemClick={handleClick}
+    />
+  );
+
+  if (isMobile) {
+    return (
+      <>
+        <NotificationTrigger
+          unreadCount={unreadCount}
+          className={className}
+          onClick={() => setOpen(true)}
+        />
+        <MobileBottomSheet
+          open={open}
+          onOpenChange={setOpen}
+          title={t('notifications.title')}
+        >
+          {panel}
+        </MobileBottomSheet>
+      </>
+    );
+  }
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className={cn('relative text-muted-foreground hover:text-foreground', className)}
-          aria-label={t('notifications.ariaLabel')}
-        >
-          <Bell className="size-[18px]" />
-          {unreadCount > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-[18px] text-white ring-2 ring-card">
-              {unreadCount > 99 ? '99+' : unreadCount}
-            </span>
-          )}
-        </Button>
+        <NotificationTrigger unreadCount={unreadCount} className={className} />
       </PopoverTrigger>
       <PopoverContent
         align="end"
         sideOffset={8}
-        className="w-[380px] max-w-[calc(100vw-1.5rem)] overflow-hidden p-0 shadow-lg"
+        className="flex w-[380px] flex-col overflow-hidden p-0 shadow-lg"
       >
-        {/* Sarlavha */}
-        <div className="flex items-center justify-between gap-2 border-b bg-muted/30 px-4 py-3">
-          <div className="flex items-center gap-2">
-            <p className="text-sm font-semibold">{t('notifications.title')}</p>
-            {unreadCount > 0 && (
-              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-                {t('notifications.unreadCount', { count: unreadCount })}
-              </span>
-            )}
-          </div>
-          {unreadCount > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-auto gap-1.5 px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
-              onClick={() => markAllRead.mutate()}
-              disabled={markAllRead.isPending}
-            >
-              <CheckCheck className="size-3.5" />
-              {t('notifications.markAllRead')}
-            </Button>
-          )}
-        </div>
-
-        {/* Ro'yxat */}
-        <div className="max-h-[min(30rem,60vh)] overflow-y-auto">
-          {isLoading ? (
-            <div className="flex items-center justify-center py-12 text-muted-foreground">
-              <Loader2 className="size-5 animate-spin" />
-            </div>
-          ) : items.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
-              <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <BellOff className="size-6" />
-              </span>
-              <p className="text-sm text-muted-foreground">
-                {t('notifications.empty')}
-              </p>
-            </div>
-          ) : (
-            <div className="divide-y divide-border/60">
-              {items.map((n) => (
-                <NotificationRow key={n.id} notification={n} onClick={handleClick} />
-              ))}
-            </div>
-          )}
-
-          {listQuery.hasNextPage && (
-            <div className="border-t p-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="w-full gap-2 text-xs text-muted-foreground"
-                onClick={() => listQuery.fetchNextPage()}
-                disabled={listQuery.isFetchingNextPage}
-              >
-                {listQuery.isFetchingNextPage && (
-                  <Loader2 className="size-3.5 animate-spin" />
-                )}
-                {t('notifications.loadMore')}
-              </Button>
-            </div>
-          )}
-        </div>
+        {panel}
       </PopoverContent>
     </Popover>
   );

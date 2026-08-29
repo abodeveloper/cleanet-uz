@@ -12,8 +12,9 @@ interface DefectViewProps {
    * `block` — ixcham sariq ogohlantirish (yuvuvchi/qadoqlovchi kartalari uchun):
    *   sarlavha + izoh + "N ta rasm" tugmasi. Rasmlar faqat bosilganda ochiladi.
    * `inline` — kichik nusxalar (thumbnails) + izoh (dialog ichida).
+   * `cell` — jadval ustunida: izoh + rasm tugmasi (qator balandligini oshirmaydi).
    */
-  variant?: 'block' | 'inline';
+  variant?: 'block' | 'inline' | 'cell';
   className?: string;
   /** Blok sarlavhasi (standart: "Nuqson"). Qayta yuvish sababi uchun boshqacha beriladi. */
   title?: string;
@@ -76,6 +77,48 @@ export function DefectView({
             </button>
           )}
         </div>
+        {lightbox}
+      </div>
+    );
+  }
+
+  // Jadval ustuni — kichik nusxalar + izoh (har rasm galereyada ochiladi).
+  if (variant === 'cell') {
+    return (
+      <div className={cn('min-w-[8.5rem] space-y-1.5', className)}>
+        {title != null ? (
+          <p className="text-[11px] font-medium text-muted-foreground">{title}</p>
+        ) : null}
+        {pics.length > 0 ? (
+          <div className="flex flex-wrap gap-1">
+            {pics.map((p, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setIndex(i)}
+                aria-label={t('orderDetail.defect.viewPhotos', { count: pics.length })}
+                className="size-9 shrink-0 overflow-hidden rounded-md border border-border/70 bg-muted/40 shadow-sm transition hover:border-amber-400/60 hover:ring-2 hover:ring-amber-400/25"
+              >
+                <img
+                  src={mediaUrl(p) ?? ''}
+                  alt=""
+                  className="size-full object-cover"
+                />
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {note ? (
+          <div
+            className="flex items-start gap-1.5 rounded-md border border-amber-200/80 bg-amber-50 px-2 py-1 dark:border-amber-800/40 dark:bg-amber-950/30"
+            title={note}
+          >
+            <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <p className="line-clamp-2 min-w-0 text-xs leading-snug text-amber-950 dark:text-amber-100">
+              {note}
+            </p>
+          </div>
+        ) : null}
         {lightbox}
       </div>
     );

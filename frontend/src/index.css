@@ -9,6 +9,7 @@
   --color-header: #ffffff;
   --color-card: #ffffff;
   --color-card-foreground: #002a30;
+  --color-elevated: #ffffff;
   --color-popover: #ffffff;
   --color-popover-foreground: #002a30;
   --color-primary: #14d34b;
@@ -21,7 +22,8 @@
   --color-accent-foreground: #0a7a2e;
   --color-destructive: #ef4444;
   --color-destructive-foreground: #ffffff;
-  --color-border: rgb(0 42 48 / 0.1);
+  --color-border: rgb(0 42 48 / 0.06);
+  --color-divider: rgb(0 42 48 / 0.04);
   --color-input: rgb(0 42 48 / 0.08);
   --color-ring: #14d34b;
   --color-sidebar: #ffffff;
@@ -46,6 +48,7 @@
   --color-header: #0a363c;
   --color-card: #0a363c;
   --color-card-foreground: #f0fdf4;
+  --color-elevated: #0d3f46;
   --color-popover: #0d3f46;
   --color-popover-foreground: #f0fdf4;
   --color-primary: #14d34b;
@@ -58,7 +61,8 @@
   --color-accent-foreground: #86efac;
   --color-destructive: #f87171;
   --color-destructive-foreground: #002a30;
-  --color-border: rgb(255 255 255 / 0.1);
+  --color-border: rgb(255 255 255 / 0.08);
+  --color-divider: rgb(255 255 255 / 0.06);
   --color-input: rgb(255 255 255 / 0.08);
   --color-ring: #14d34b;
   --color-sidebar: #002a30;
@@ -204,19 +208,6 @@ body {
 
 .table-scroll table {
   min-width: 560px;
-}
-
-@media (max-width: 640px) {
-  .table-scroll::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: 24px;
-    pointer-events: none;
-    background: linear-gradient(to left, var(--color-card), transparent);
-  }
 }
 
 ::-webkit-scrollbar {

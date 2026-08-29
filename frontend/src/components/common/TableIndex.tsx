@@ -1,10 +1,7 @@
 import { TableCell, TableHead } from '@/components/ui/table';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
-
-export function getTableRowNumber(rowOffset: number, index: number) {
-  return rowOffset + index + 1;
-}
+import { getTableRowNumber } from './table-index.util';
 
 export function TableIndexHead({ className }: { className?: string }) {
   const { t } = useTranslation();

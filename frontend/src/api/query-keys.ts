@@ -6,11 +6,21 @@ export const queryKeys = {
   },
   platform: {
     settings: ['platform', 'settings'] as const,
+    about: ['platform', 'about'] as const,
     telegramStatus: ['platform', 'telegram-status'] as const,
+    dashboard: (period?: string) =>
+      ['platform', 'dashboard', period ?? '30'] as const,
   },
   aiAssistant: {
     logs: ['ai-assistant', 'logs'] as const,
     stats: ['ai-assistant', 'stats'] as const,
+  },
+  telephony: {
+    settings: ['telephony', 'settings'] as const,
+    /** Filtrdan qat'i nazar barcha qo'ng'iroq ro'yxatlari — bekor qilish uchun. */
+    callsAll: ['telephony', 'calls'] as const,
+    calls: (params?: Record<string, unknown>) =>
+      ['telephony', 'calls', params] as const,
   },
   customers: {
     all: ['customers'] as const,
@@ -53,11 +63,17 @@ export const queryKeys = {
     pendingHandover: ['payments', 'pending-handover'] as const,
     myPendingHandover: ['payments', 'my-pending-handover'] as const,
   },
+  subscription: {
+    status: ['subscription', 'status'] as const,
+    myInvoices: ['subscription', 'my-invoices'] as const,
+    company: (companyId: string) =>
+      ['subscription', 'company', companyId] as const,
+  },
   companies: {
     all: ['companies'] as const,
     list: (page: number, params?: Record<string, unknown>) =>
       ['companies', 'list', page, params] as const,
-    stats: ['companies', 'stats'] as const,
+    overview: (id: string) => ['companies', 'overview', id] as const,
     recent: ['companies', 'recent'] as const,
   },
   reports: {

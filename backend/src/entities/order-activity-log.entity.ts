@@ -63,6 +63,17 @@ export class OrderActivityLog extends BaseTenantEntity {
   })
   performedByRole: string | null;
 
+  /**
+   * Amal qaysi IP va qurilmadan bajarilgan. So'rov konteksti
+   * (`TenantContext`) dan avtomatik olinadi — chaqiruvchi uzatmaydi.
+   * Nizoda «kim» degan savolga qo'shimcha dalil.
+   */
+  @Column({ name: 'ip_address', type: 'varchar', length: 45, nullable: true })
+  ipAddress: string | null;
+
+  @Column({ name: 'user_agent', type: 'varchar', length: 512, nullable: true })
+  userAgent: string | null;
+
   @Column({ type: 'jsonb', nullable: true })
   metadata: Record<string, unknown> | null;
 }

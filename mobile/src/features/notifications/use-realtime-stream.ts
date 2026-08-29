@@ -1,0 +1,155 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
+import { useEffect, useRef } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
+import EventSource from 'react-native-sse';
+import { useRenderNotification } from '@/modules/notifications/lib/render-notification';
+import type {
+  NotificationStreamEvent,
+  OpsStreamTopic,
+} from '@/modules/notifications/types/notification.types';
+import { API_URL, queryKeys } from '~/api';
+import { appToast } from '~/components/ui';
+import { resolveNotificationHref } from '~/features/notifications/notification-href';
+import { useAuthStore } from '~/stores/auth-store';
+
+/**
+ * Operatsiya signali kelganda qaysi so'rovlar eskirgan deb belgilanadi.
+ * Server signalda ma'lumot yubormaydi — faqat topic; ma'lumot baribir REST
+ * orqali, o'z rol filtri bilan qayta yuklanadi.
+ * Ro'yxat web'dagi `useRealtimeStream` bilan bir xil bo'lishi shart.
+ */
+const OPS_QUERY_KEYS: Record<OpsStreamTopic, unknown[][]> = {
+  workshop: [['operations', 'workshop']],
+  logistics: [['operations', 'logistics']],
+  queues: [
+    ['orders', 'ops-counts'],
+    ['orders', 'intake'],
+    ['orders', 'intake-count'],
+    ['orders', 'operator-ready'],
+    ['orders', 'operator-ready-counts'],
+    ['orders', 'warehouse'],
+    ['orders', 'warehouse-counts'],
+  ],
+};
+
+/**
+ * Real vaqt oqimi (SSE) — mobil varianti.
+ *
+ * Web'dagi `useRealtimeStream` brauzerning `EventSource` ini ishlatadi;
+ * React Native'da u yo'q, shuning uchun `react-native-sse`.
+ *
+ * Mobilga xos ikki farq:
+ *  - Ilova fonga o'tganda ulanish yopiladi. Ochiq SSE fonda batareyani va
+ *    trafikni yeydi, OS esa uni baribir uzib qo'yadi.
+ *  - Ilova qaytganda qayta ulanadi va faol so'rovlar yangilanadi —
+ *    fon davomida o'tkazib yuborilgan o'zgarishlar shunda ko'rinadi.
+ */
+export function useRealtimeStream() {
+  const queryClient = useQueryClient();
+  const router = useRouter();
+  const token = useAuthStore((s) => s.token);
+
+  // Toast joriy tilda chizilsin, lekin til o'zgarganda SSE qayta ulanmasin.
+  const render = useRenderNotification();
+  const renderRef = useRef(render);
+  const routerRef = useRef(router);
+  useEffect(() => {
+    renderRef.current = render;
+  });
+  useEffect(() => {
+    routerRef.current = router;
+  });
+
+  useEffect(() => {
+    if (!token) return;
+
+    let source: EventSource | null = null;
+
+    const handleEvent = (raw: string) => {
+      let event: NotificationStreamEvent;
+      try {
+        event = JSON.parse(raw) as NotificationStreamEvent;
+      } catch {
+        return;
+      }
+
+      if (event.kind === 'ops') {
+        for (const key of OPS_QUERY_KEYS[event.topic] ?? []) {
+          void queryClient.invalidateQueries({ queryKey: key });
+        }
+        return;
+      }
+
+      if (event.kind === 'unread') {
+        queryClient.setQueryData(
+          queryKeys.notifications.unreadCount,
+          event.unreadCount,
+        );
+        return;
+      }
+
+      queryClient.setQueryData(
+        queryKeys.notifications.unreadCount,
+        event.unreadCount,
+      );
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.notifications.list,
+      });
+
+      const rendered = renderRef.current(event.notification);
+      const href = resolveNotificationHref(event.notification.data);
+      appToast.raw(
+        rendered.title,
+        rendered.body,
+        href
+          ? () => routerRef.current.push(href as never)
+          : () => routerRef.current.push('/notifications'),
+      );
+
+      // Vazifa/buyurtma ro'yxatlari — jarayon real vaqtda ko'rinsin.
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.orders.tasksSummary,
+      });
+      void queryClient.invalidateQueries({ queryKey: ['orders', 'my-tasks'] });
+      void queryClient.invalidateQueries({ queryKey: ['orders', 'work-queue'] });
+    };
+
+    const connect = () => {
+      if (source) return;
+      source = new EventSource(
+        `${API_URL}/notifications/stream?token=${encodeURIComponent(token)}`,
+        // Sarlavha o'rniga token URL'da: SSE so'rovi maxsus sarlavha
+        // qo'ya olmaydi (backend ham shu sxemani kutadi).
+        { pollingInterval: 0 },
+      );
+      source.addEventListener('message', (message) => {
+        if (message.data) handleEvent(message.data);
+      });
+    };
+
+    const disconnect = () => {
+      source?.removeAllEventListeners();
+      source?.close();
+      source = null;
+    };
+
+    connect();
+
+    const onAppStateChange = (state: AppStateStatus) => {
+      if (state === 'active') {
+        connect();
+        void queryClient.refetchQueries({ type: 'active' });
+      } else {
+        disconnect();
+      }
+    };
+
+    const subscription = AppState.addEventListener('change', onAppStateChange);
+
+    return () => {
+      subscription.remove();
+      disconnect();
+    };
+  }, [token, queryClient]);
+}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
   Bot,
@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { getAssistantPages, useAskAssistant } from '@/modules/ai-assistant';
+import { useCompanyPermissions, useCompanyAllowedActions } from '@/modules/companies';
 import {
   threadTitle,
   useAssistantUiStore,
@@ -26,7 +27,9 @@ import {
 } from '@/lib/assistant-examples';
 import { AiAssistantHelpPanel } from '@/components/ai/AiAssistantHelpPanel';
 import { AssistantMessageBody } from '@/components/ai/AssistantMessageBody';
+import { MobileBottomSheet } from '@/components/common/MobileBottomSheet';
 import { Button } from '@/components/ui/button';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';
 
 function formatThreadTime(
@@ -41,9 +44,24 @@ function formatThreadTime(
   return t('assistant.yesterday');
 }
 
+const COMPOSER_MIN_HEIGHT = 44;
+const COMPOSER_MAX_HEIGHT = 120;
+
+function syncComposerHeight(el: HTMLTextAreaElement | null) {
+  if (!el) return;
+  el.style.height = `${COMPOSER_MIN_HEIGHT}px`;
+  const next = Math.min(
+    Math.max(el.scrollHeight, COMPOSER_MIN_HEIGHT),
+    COMPOSER_MAX_HEIGHT,
+  );
+  el.style.height = `${next}px`;
+  el.style.overflowY = el.scrollHeight > COMPOSER_MAX_HEIGHT ? 'auto' : 'hidden';
+}
+
 export function AiAssistantWidget() {
   const { t, locale } = useTranslation();
   const { pathname } = useLocation();
+  const isMobile = useMediaQuery('(max-width: 1023px)');
   const open = useAssistantUiStore((s) => s.open);
   const draftTick = useAssistantUiStore((s) => s.draftTick);
   const openChat = useAssistantUiStore((s) => s.openChat);
@@ -68,6 +86,8 @@ export function AiAssistantWidget() {
   const ask = useAskAssistant();
   const user = useAuthStore((s) => s.user);
   const userRole = user?.role;
+  const perms = useCompanyPermissions();
+  const allowedActions = useCompanyAllowedActions();
 
   const messages: AssistantChatMessage[] = useMemo(
     () => threads?.find((t) => t.id === activeId)?.messages ?? [],
@@ -97,10 +117,8 @@ export function AiAssistantWidget() {
     if (!open) return;
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [messages, open, ask.isPending]);
+  }, [messages, open, ask.isPending, historyOpen]);
 
-  // Oyna yopilganda yordam/tarix paneli ham yopiladi. Effekt emas — render
-  // paytida moslash (React tavsiyasi: ortiqcha qayta render bo‘lmaydi).
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
     setWasOpen(open);
@@ -111,6 +129,15 @@ export function AiAssistantWidget() {
   }
 
   const starters = getAssistantStarters(userRole);
+
+  const resizeComposer = useCallback(() => {
+    syncComposerHeight(inputRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    resizeComposer();
+  }, [input, open, resizeComposer]);
 
   const focusDraft = (text: string) => {
     window.setTimeout(() => {
@@ -123,6 +150,7 @@ export function AiAssistantWidget() {
       } else {
         el.setSelectionRange(text.length, text.length);
       }
+      syncComposerHeight(el);
     }, 40);
   };
 
@@ -149,7 +177,6 @@ export function AiAssistantWidget() {
     const state = useAssistantUiStore.getState();
     const prior =
       state.threads?.find((t) => t.id === state.activeId)?.messages ?? [];
-    // Xato xabarlari suhbat konteksti emas — modelga yuborilmaydi.
     const history = prior
       .filter((m) => !m.isError)
       .slice(-6)
@@ -164,8 +191,7 @@ export function AiAssistantWidget() {
         pagePath: pathname,
         locale,
         history,
-        // Sidebar bilan bir manbadan: AI menyuda yo‘q sahifani aytmasin.
-        pages: getAssistantPages(userRole, t),
+        pages: getAssistantPages(userRole, t, perms, allowedActions),
       });
       appendMessage({
         role: 'assistant',
@@ -189,277 +215,310 @@ export function AiAssistantWidget() {
     }
   };
 
-  // `send` dan keyin turadi — aks holda effekt uni e’lon qilinishidan
-  // oldin ushlaydi va eskirgan nusxasini chaqiradi.
   useEffect(() => {
     if (!open) return;
     const draft = consumeDraft();
     if (!draft) return;
-    // Yuborish holatni o‘zgartiradi — effekt tugagach navbatga qo‘yiladi.
     queueMicrotask(() => void send(draft));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, draftTick]);
 
-  return (
-    <>
-      <button
+  const chatHeader = (
+    <div className="flex items-center gap-2 border-b border-border/70 bg-muted/40 px-3 py-2.5">
+      <div className="flex size-8 items-center justify-center rounded-full bg-primary/15 text-primary">
+        <Bot className="size-4" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold leading-tight">
+          {t('assistant.title')}
+        </p>
+        <p className="truncate text-[11px] text-muted-foreground">
+          {t('assistant.subtitle')}
+        </p>
+      </div>
+      <Button
         type="button"
-        onClick={() => (open ? closeChat() : openChat())}
-        className={cn(
-          'fixed z-40 flex size-12 items-center justify-center rounded-full',
-          'bg-primary text-primary-foreground shadow-lg transition-transform',
-          'hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          'bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 lg:bottom-6 lg:right-6',
-        )}
-        aria-label={open ? t('assistant.close') : t('assistant.open')}
+        variant="ghost"
+        size="icon"
+        className={cn('size-8 shrink-0', historyOpen && 'bg-muted text-foreground')}
+        onClick={() => setHistoryOpen((v) => !v)}
+        aria-label={t('assistant.history')}
+        title={t('assistant.history')}
       >
-        {open ? <X className="size-5" /> : <Sparkles className="size-5" />}
-      </button>
+        <History className="size-4" />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="size-8 shrink-0"
+        onClick={() => {
+          startNewThread();
+          setHistoryOpen(false);
+          setInput('');
+        }}
+        aria-label={t('assistant.newChat')}
+        title={t('assistant.newChat')}
+      >
+        <SquarePen className="size-4" />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="size-8 shrink-0"
+        onClick={() => setHelpOpen(true)}
+        aria-label={t('assistant.help.open')}
+      >
+        <CircleHelp className="size-4" />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="size-8 shrink-0"
+        onClick={() => closeChat()}
+        aria-label={t('assistant.close')}
+      >
+        <X className="size-4" />
+      </Button>
+    </div>
+  );
 
-      {open && (
-        <div
-          className={cn(
-            'fixed z-40 flex w-[min(100vw-1.5rem,26rem)] flex-col overflow-hidden',
-            'rounded-2xl border border-border bg-card shadow-xl',
-            'bottom-[calc(8rem+env(safe-area-inset-bottom))] right-3',
-            'lg:bottom-20 lg:right-6',
-            'h-[min(78vh,38rem)]',
-          )}
-        >
-          <div className="flex items-center gap-2 border-b border-border/70 bg-muted/40 px-3 py-2.5">
-            <div className="flex size-8 items-center justify-center rounded-full bg-primary/15 text-primary">
-              <Bot className="size-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold leading-tight">
-                {t('assistant.title')}
-              </p>
-              <p className="truncate text-[11px] text-muted-foreground">
-                {t('assistant.subtitle')}
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className={cn('size-8 shrink-0', historyOpen && 'bg-muted text-foreground')}
-              onClick={() => setHistoryOpen((v) => !v)}
-              aria-label={t('assistant.history')}
-              title={t('assistant.history')}
-            >
-              <History className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-8 shrink-0"
-              onClick={() => {
-                startNewThread();
-                setHistoryOpen(false);
-                setInput('');
-              }}
-              aria-label={t('assistant.newChat')}
-              title={t('assistant.newChat')}
-            >
-              <SquarePen className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-8 shrink-0"
-              onClick={() => setHelpOpen(true)}
-              aria-label={t('assistant.help.open')}
-            >
-              <CircleHelp className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-8 shrink-0"
-              onClick={() => closeChat()}
-              aria-label={t('assistant.close')}
-            >
-              <X className="size-4" />
-            </Button>
+  const chatBody = (
+    <div
+      ref={listRef}
+      className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-3 py-3"
+    >
+      {historyOpen ? (
+        <div className="space-y-3">
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">
+              {t('assistant.history')}
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              {t('assistant.historyHint')}
+            </p>
           </div>
-
-          <div
-            ref={listRef}
-            className="flex-1 space-y-2.5 overflow-y-auto px-3 py-3"
-          >
-            {historyOpen ? (
-              <div className="space-y-3">
-                <div>
-                  <h3 className="text-sm font-semibold text-foreground">
-                    {t('assistant.history')}
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    {t('assistant.historyHint')}
-                  </p>
-                </div>
-                {historyThreads.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-border bg-muted/30 px-3 py-4 text-sm leading-relaxed text-muted-foreground">
-                    {t('assistant.historyEmpty')}
-                  </p>
-                ) : (
-                  <ul className="space-y-1.5">
-                    {historyThreads.map((thread) => (
-                      <li key={thread.id}>
-                        <div
-                          className={cn(
-                            'flex items-start gap-1 rounded-xl border px-2 py-2',
-                            thread.id === activeId
-                              ? 'border-primary/40 bg-primary/8'
-                              : 'border-border/80 bg-background',
-                          )}
-                        >
-                          <button
-                            type="button"
-                            className="min-w-0 flex-1 px-1 text-left"
-                            onClick={() => {
-                              openThread(thread.id);
-                              setHistoryOpen(false);
-                            }}
-                          >
-                            <span className="block truncate text-sm font-medium text-foreground">
-                              {threadTitle(thread) || t('assistant.untitled')}
-                            </span>
-                            <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                              {formatThreadTime(thread.updatedAt, t)}
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-                            aria-label={t('assistant.deleteChat')}
-                            onClick={() => removeThread(thread.id)}
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ) : (
-              <>
-                {messages.length === 0 && (
-                  <div className="space-y-3">
-                    <p className="text-sm leading-relaxed text-muted-foreground">
-                      {t('assistant.welcome')}
-                    </p>
-                    <div className="flex flex-col gap-1.5">
-                      {starters.map((id) => {
-                        const prompt = t(
-                          `assistant.help.examples.${id}.ask` as 'assistant.help.examples.pageHow.ask',
-                        );
-                        return (
-                          <button
-                            key={id}
-                            type="button"
-                            onClick={() => fillDraft(prompt)}
-                            className="rounded-lg border border-border/80 bg-background px-2.5 py-2 text-left text-xs leading-snug text-foreground transition-colors hover:bg-muted/60"
-                          >
-                            {prompt}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setHelpOpen(true)}
-                      className="w-full text-center text-xs font-medium text-primary hover:underline"
-                    >
-                      {t('assistant.help.open')}
-                    </button>
-                    {historyThreads.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setHistoryOpen(true)}
-                        className="w-full text-center text-xs font-medium text-muted-foreground hover:text-foreground"
-                      >
-                        {t('assistant.historyOpen')}
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {messages.map((m) => (
+          {historyThreads.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border bg-muted/30 px-3 py-4 text-sm leading-relaxed text-muted-foreground">
+              {t('assistant.historyEmpty')}
+            </p>
+          ) : (
+            <ul className="space-y-1.5">
+              {historyThreads.map((thread) => (
+                <li key={thread.id}>
                   <div
-                    key={m.id}
                     className={cn(
-                      'max-w-[95%] text-sm leading-relaxed',
-                      m.role === 'user'
-                        ? 'ml-auto rounded-2xl bg-primary px-3 py-2 text-primary-foreground whitespace-pre-wrap'
-                        : 'mr-auto w-full rounded-2xl border px-3 py-2.5 shadow-(--shadow-card)',
-                      m.role === 'assistant' &&
-                        (m.isError
-                          ? 'border-destructive/30 bg-destructive/5 text-destructive'
-                          : 'border-border/70 bg-background'),
+                      'flex items-start gap-1 rounded-xl border px-2 py-2',
+                      thread.id === activeId
+                        ? 'border-primary/40 bg-primary/8'
+                        : 'border-border/80 bg-background',
                     )}
                   >
-                    {m.role === 'assistant' ? (
-                      <AssistantMessageBody text={m.text} links={m.links} />
-                    ) : (
-                      m.text
-                    )}
+                    <button
+                      type="button"
+                      className="min-w-0 flex-1 px-1 text-left"
+                      onClick={() => {
+                        openThread(thread.id);
+                        setHistoryOpen(false);
+                      }}
+                    >
+                      <span className="block truncate text-sm font-medium text-foreground">
+                        {threadTitle(thread) || t('assistant.untitled')}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                        {formatThreadTime(thread.updatedAt, t)}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      aria-label={t('assistant.deleteChat')}
+                      onClick={() => removeThread(thread.id)}
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
                   </div>
-                ))}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : (
+        <>
+          {messages.length === 0 && (
+            <div className="space-y-3">
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {t('assistant.welcome')}
+              </p>
+              <div className="flex flex-col gap-1.5">
+                {starters.map((id) => {
+                  const prompt = t(
+                    `assistant.help.examples.${id}.ask` as 'assistant.help.examples.pageHow.ask',
+                  );
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => fillDraft(prompt)}
+                      className="rounded-lg border border-border/80 bg-background px-2.5 py-2.5 text-left text-xs leading-snug text-foreground transition-colors hover:bg-muted/60 sm:py-2"
+                    >
+                      {prompt}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => setHelpOpen(true)}
+                className="w-full text-center text-xs font-medium text-primary hover:underline"
+              >
+                {t('assistant.help.open')}
+              </button>
+              {historyThreads.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setHistoryOpen(true)}
+                  className="w-full text-center text-xs font-medium text-muted-foreground hover:text-foreground"
+                >
+                  {t('assistant.historyOpen')}
+                </button>
+              )}
+            </div>
+          )}
 
-                {ask.isPending && (
-                  <div className="mr-auto flex items-center gap-2 rounded-2xl border border-border/70 bg-background px-3 py-2.5 text-sm text-muted-foreground shadow-(--shadow-card)">
-                    <Loader2 className="size-3.5 animate-spin text-primary" />
-                    {t('assistant.thinking')}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+          {messages.map((m) => (
+            <div
+              key={m.id}
+              className={cn(
+                'max-w-[95%] text-sm leading-relaxed',
+                m.role === 'user'
+                  ? 'ml-auto rounded-2xl bg-primary px-3 py-2 text-primary-foreground whitespace-pre-wrap'
+                  : 'mr-auto w-full rounded-2xl border px-3 py-2.5 shadow-(--shadow-card)',
+                m.role === 'assistant' &&
+                  (m.isError
+                    ? 'border-destructive/30 bg-destructive/5 text-destructive'
+                    : 'border-border/70 bg-background'),
+              )}
+            >
+              {m.role === 'assistant' ? (
+                <AssistantMessageBody
+                  text={m.text}
+                  links={m.links}
+                  onNavigate={isMobile ? closeChat : undefined}
+                />
+              ) : (
+                m.text
+              )}
+            </div>
+          ))}
 
-          <form
-            className="flex items-end gap-2 border-t border-border/70 p-2.5"
-            onSubmit={(e) => {
+          {ask.isPending && (
+            <div className="mr-auto flex items-center gap-2 rounded-2xl border border-border/70 bg-background px-3 py-2.5 text-sm text-muted-foreground shadow-(--shadow-card)">
+              <Loader2 className="size-3.5 animate-spin text-primary" />
+              {t('assistant.thinking')}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+
+  const chatComposer = (
+    <form
+      className="flex items-end gap-2 border-t border-border/70 bg-card p-2.5 sm:p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send(input);
+      }}
+    >
+      <div className="min-w-0 flex-1 rounded-xl border border-input bg-background shadow-sm focus-within:ring-2 focus-within:ring-ring/40">
+        <textarea
+          ref={inputRef}
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          rows={1}
+          maxLength={1000}
+          placeholder={t('assistant.placeholder')}
+          className={cn(
+            'block w-full resize-none border-0 bg-transparent px-3 py-2.5 text-base leading-snug',
+            'placeholder:text-muted-foreground focus-visible:outline-none sm:text-sm',
+          )}
+          style={{
+            minHeight: COMPOSER_MIN_HEIGHT,
+            maxHeight: COMPOSER_MAX_HEIGHT,
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
               void send(input);
-            }}
+            }
+          }}
+        />
+      </div>
+      <Button
+        type="submit"
+        size="icon"
+        className="size-11 shrink-0 rounded-xl sm:size-10"
+        disabled={!input.trim() || ask.isPending}
+        aria-label={t('assistant.send')}
+      >
+        {ask.isPending ? (
+          <Loader2 className="size-4 animate-spin" />
+        ) : (
+          <Send className="size-4" />
+        )}
+      </Button>
+    </form>
+  );
+
+  return (
+    <>
+      {/* Mobilda chat ochiq bo‘lsa FAB yashirin — sheet o‘zi yopiladi */}
+      {!(isMobile && open) && (
+        <button
+          type="button"
+          onClick={() => (open ? closeChat() : openChat())}
+          className={cn(
+            'fixed z-40 flex size-12 items-center justify-center rounded-full',
+            'bg-primary text-primary-foreground shadow-lg transition-transform',
+            'hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 lg:bottom-6 lg:right-6',
+          )}
+          aria-label={open ? t('assistant.close') : t('assistant.open')}
+        >
+          {open ? <X className="size-5" /> : <Sparkles className="size-5" />}
+        </button>
+      )}
+
+      {isMobile ? (
+        <MobileBottomSheet
+          open={open}
+          onOpenChange={(next) => (next ? openChat() : closeChat())}
+          title={t('assistant.title')}
+          header={chatHeader}
+          footer={chatComposer}
+          className="h-[min(42rem,calc(100dvh-env(safe-area-inset-top,0px)-0.75rem))] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-0.75rem)]"
+          bodyClassName="flex flex-col overflow-hidden p-0 pb-0"
+        >
+          {chatBody}
+        </MobileBottomSheet>
+      ) : (
+        open && (
+          <div
+            className={cn(
+              'fixed z-40 flex w-[min(100vw-1.5rem,26rem)] flex-col overflow-hidden',
+              'rounded-2xl border border-border bg-card shadow-xl',
+              'bottom-20 right-6',
+              'h-[min(78vh,38rem)]',
+            )}
           >
-            <textarea
-              ref={inputRef}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              rows={1}
-              maxLength={1000}
-              placeholder={t('assistant.placeholder')}
-              className={cn(
-                'max-h-24 min-h-10 flex-1 resize-none rounded-xl border border-input bg-background px-3 py-2 text-sm',
-                'placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              )}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  void send(input);
-                }
-              }}
-            />
-            <Button
-              type="submit"
-              size="icon"
-              className="size-10 shrink-0"
-              disabled={!input.trim() || ask.isPending}
-              aria-label={t('assistant.send')}
-            >
-              {ask.isPending ? (
-                <Loader2 className="size-4 animate-spin" />
-              ) : (
-                <Send className="size-4" />
-              )}
-            </Button>
-          </form>
-        </div>
+            {chatHeader}
+            {chatBody}
+            <div className="shrink-0">{chatComposer}</div>
+          </div>
+        )
       )}
 
       <AiAssistantHelpPanel

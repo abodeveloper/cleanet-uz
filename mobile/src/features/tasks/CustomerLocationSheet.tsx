@@ -1,0 +1,119 @@
+import { MapPin } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { useUpdateCustomerLocation } from '@/modules/customers';
+import { Button, Sheet, Text, TextField } from '~/components/ui';
+import { useTranslation } from '~/i18n';
+import { sanitizeCoordinate, toNumberValue } from '~/lib/format';
+import { useCurrentPosition } from '~/lib/use-current-position';
+
+/**
+ * Mijoz lokatsiyasini tuzatish — haydovchi/joyida yuvuvchi eshik oldida
+ * turib manzilni aniqlaydi. GPS (`expo-location`) yoki qo'lda kiritish.
+ */
+export function CustomerLocationSheet({
+  visible,
+  onClose,
+  customerId,
+  address,
+  lat,
+  lng,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  customerId: string;
+  address: string | null | undefined;
+  lat?: string | number | null;
+  lng?: string | number | null;
+}) {
+  const { t } = useTranslation();
+  const update = useUpdateCustomerLocation(customerId);
+
+  const { locating, locate } = useCurrentPosition();
+  const [addressDraft, setAddressDraft] = useState('');
+  const [latDraft, setLatDraft] = useState('');
+  const [lngDraft, setLngDraft] = useState('');
+
+  useEffect(() => {
+    if (!visible) return;
+    setAddressDraft(address ?? '');
+    setLatDraft(lat != null ? String(lat) : '');
+    setLngDraft(lng != null ? String(lng) : '');
+  }, [visible, address, lat, lng]);
+
+  const useCurrentLocation = async () => {
+    const position = await locate();
+    if (!position) return;
+    setLatDraft(String(position.lat));
+    setLngDraft(String(position.lng));
+    if (position.address) setAddressDraft(position.address);
+  };
+
+  return (
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title={t('tasks.driver.updateLocationTitle')}
+      subtitle={t('tasks.driver.updateLocationDesc')}
+      scrollable
+    >
+      <Button
+        label={t('customers.location.currentLocation')}
+        icon={MapPin}
+        variant="outline"
+        fullWidth
+        loading={locating}
+        disabled={locating}
+        onPress={() => void useCurrentLocation()}
+      />
+
+      <TextField
+        label={t('common.fields.address')}
+        placeholder={t('common.fields.address')}
+        value={addressDraft}
+        onChangeText={setAddressDraft}
+        multiline
+      />
+
+      <View className="flex-row gap-3">
+        {/* Pul maydoni emas: koordinata kasri 2 xonaga qisqarmasligi kerak. */}
+        <TextField
+          containerClassName="flex-1"
+          label="Lat"
+          value={latDraft}
+          onChangeText={(value) => setLatDraft(sanitizeCoordinate(value))}
+          keyboardType="decimal-pad"
+        />
+        <TextField
+          containerClassName="flex-1"
+          label="Lng"
+          value={lngDraft}
+          onChangeText={(value) => setLngDraft(sanitizeCoordinate(value))}
+          keyboardType="decimal-pad"
+        />
+      </View>
+
+      <Text variant="caption" tone="muted">
+        {t('customers.location.hint')}
+      </Text>
+
+      <Button
+        label={t('common.actions.save')}
+        size="lg"
+        fullWidth
+        haptic="success"
+        loading={update.isPending}
+        onPress={() =>
+          update.mutate(
+            {
+              address: addressDraft.trim() || undefined,
+              locationLat: toNumberValue(latDraft) ?? undefined,
+              locationLng: toNumberValue(lngDraft) ?? undefined,
+            },
+            { onSuccess: onClose },
+          )
+        }
+      />
+    </Sheet>
+  );
+}

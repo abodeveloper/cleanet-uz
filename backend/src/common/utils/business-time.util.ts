@@ -18,6 +18,21 @@ export function businessDayStartUtc(date: Date): Date {
   return new Date(startWallMs - BUSINESS_OFFSET_MS);
 }
 
+// Biznes kunining oxiri (Tashkent 23:59:59.999) UTC vaqtida.
+// Obuna muddati shu nuqtaga qo'yiladi — «bugun tugaydi» degan kun to'liq ishlaydi.
+export function businessDayEndUtc(date: Date): Date {
+  return new Date(businessDayStartUtc(date).getTime() + 24 * 60 * 60 * 1000 - 1);
+}
+
+// Ikki sana orasidagi kalendar kun farqi (biznes mintaqasida): bugun→bugun 0,
+// bugun→ertaga 1, bugun→kecha -1. Soat-daqiqa emas, aynan KUN sanaladi —
+// obuna muddati va «necha kun qoldi» hisobi shu birlikda ishlaydi.
+export function businessDayDiff(from: Date, to: Date): number {
+  const fromStart = businessDayStartUtc(from).getTime();
+  const toStart = businessDayStartUtc(to).getTime();
+  return Math.round((toStart - fromStart) / (24 * 60 * 60 * 1000));
+}
+
 // `base` biznes kunining ertasiga, belgilangan soatga (biznes vaqti) mos UTC vaqtni qaytaradi.
 // Masalan: 13-iyul kuni yetkazilgan buyurtma → 14-iyul 10:00 (Tashkent) uchun UTC Date.
 // Bir kunda (biznes) yetkazilgan barcha buyurtmalar bir xil natijaga keladi (deterministik dedup).
@@ -73,6 +88,13 @@ export function businessDateKey(date: Date): string {
 // Biznes mintaqasidagi soat (0–23).
 export function businessHour(date: Date): number {
   return toBusiness(date).getUTCHours();
+}
+
+// Faqat sana, yil bilan: "12-iyul 2026". Obuna muddati kabi uzoq sanalar uchun —
+// soatning ma'nosi yo'q, yil esa kerak (kelasi yilgi sana bilan chalkashmasin).
+export function businessDateLabel(date: Date): string {
+  const bd = toBusiness(date);
+  return `${bd.getUTCDate()}-${UZ_MONTHS[bd.getUTCMonth()]} ${bd.getUTCFullYear()}`;
 }
 
 // Odam o'qiydigan sana+soat: bugun/ertaga bo'lsa so'z bilan, aks holda sana bilan.

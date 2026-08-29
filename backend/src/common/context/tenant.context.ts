@@ -4,6 +4,13 @@ export interface TenantStore {
   companyId: string | null;
   userId: string;
   role: string;
+  /**
+   * Klient IP va qurilma — so'rov boshida bir marta olinadi.
+   * Jurnal servislari uni shu yerdan o'qiydi, aks holda 70+ chaqiruv joyiga
+   * qo'lda uzatish kerak bo'lardi va birinchi unutilgan joyda iz yo'qolardi.
+   */
+  ipAddress?: string | null;
+  userAgent?: string | null;
 }
 
 export class TenantContext {
@@ -27,5 +34,13 @@ export class TenantContext {
 
   static getRole(): string | null {
     return this.storage.getStore()?.role ?? null;
+  }
+
+  static getIpAddress(): string | null {
+    return this.storage.getStore()?.ipAddress ?? null;
+  }
+
+  static getUserAgent(): string | null {
+    return this.storage.getStore()?.userAgent ?? null;
   }
 }

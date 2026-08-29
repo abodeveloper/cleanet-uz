@@ -1,6 +1,6 @@
 import type { Order } from '@/modules/orders';
 import { OrderStatusBadge } from '@/components/orders/OrderStatusBadge';
-import { resolveProductStatus } from '@/components/orders/IntakeIntentBadge';
+import { resolveProductStatus } from '@/components/orders/intake-intent';
 import { useTranslation } from '@/i18n';
 import type { TranslationParams } from '@/i18n/types';
 import { cn } from '@/lib/utils';

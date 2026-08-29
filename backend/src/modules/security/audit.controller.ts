@@ -66,6 +66,10 @@ export class AuditController {
         performedByName: r.performedBy?.fullName ?? null,
         performedByRole: r.performedByRole,
         metadata: r.metadata,
+        // IP/qurilma faqat shu admin sahifasida — buyurtma tafsiloti
+        // hamma rolga ochiq, u yerda ko'rsatilmaydi.
+        ipAddress: r.ipAddress,
+        userAgent: r.userAgent,
         createdAt: r.createdAt,
       })),
     };
@@ -86,7 +90,10 @@ export class AuditController {
         entityId: r.entityId,
         action: r.action,
         actorId: r.actorId,
-        actorName: r.actor?.fullName ?? null,
+        // Ism xom ustundan keladi (yuqoridagi izohga qarang) — `actor`
+        // munosabati ataylab yuklanmaydi.
+        actorName:
+          (r as typeof r & { actorName?: string | null }).actorName ?? null,
         actorRole: r.actorRole,
         note: r.note,
         snapshot: r.snapshot,

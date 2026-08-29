@@ -26,6 +26,12 @@ export const updateUserSchema = z.object({
   role: z.enum(['operator', 'cashier', 'driver', 'on_site_washer', 'washer', 'packager', 'company_admin']),
   isActive: z.enum(['true', 'false']),
   monthlySalary: salaryField,
+  telephonyExtension: z
+    .string()
+    .max(20)
+    .refine((v) => v === '' || /^\d+$/.test(v.trim()), {
+      message: "Ichki raqam faqat raqamlardan iborat bo'lishi kerak",
+    }),
 });
 
 export type UpdateUserFormData = z.infer<typeof updateUserSchema>;

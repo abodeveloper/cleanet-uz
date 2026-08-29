@@ -2,17 +2,24 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const badgeVariants = cva(
-  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
+  'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium',
   {
     variants: {
       variant: {
-        default: 'bg-primary/10 text-primary',
-        success: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-        warning: 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
-        danger: 'bg-red-500/10 text-red-600 dark:text-red-400',
-        info: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-400',
-        muted: 'bg-muted text-muted-foreground',
-        outline: 'bg-muted/60 text-foreground',
+        default:
+          'border-transparent bg-primary/10 text-primary dark:bg-black/30 dark:border-primary/35',
+        success:
+          'border-transparent bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/35 dark:bg-black/30 dark:text-emerald-300',
+        warning:
+          'border-transparent bg-amber-500/10 text-amber-800 dark:border-amber-400/35 dark:bg-black/30 dark:text-amber-300',
+        danger:
+          'border-transparent bg-red-500/10 text-red-700 dark:border-red-400/35 dark:bg-black/30 dark:text-red-300',
+        info:
+          'border-transparent bg-indigo-500/10 text-indigo-700 dark:border-indigo-400/35 dark:bg-black/30 dark:text-indigo-300',
+        muted:
+          'border-transparent bg-muted text-muted-foreground dark:border-white/10 dark:bg-black/25',
+        outline:
+          'border-border bg-muted/60 text-foreground dark:border-white/12 dark:bg-black/25',
       },
     },
     defaultVariants: { variant: 'default' },
@@ -53,6 +60,11 @@ export function StatusBadge({
     trial: 'warning',
     active: 'success',
     suspended: 'danger',
+    // Obunaning hisoblangan holatlari (`SubscriptionState`).
+    expiring_soon: 'warning',
+    grace: 'danger',
+    expired: 'danger',
+    archived: 'muted',
     driver_pickup_pending: 'warning',
     driver_pickup_en_route: 'default',
     driver_pickup_done: 'success',

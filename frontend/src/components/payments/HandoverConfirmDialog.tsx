@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Banknote, CheckCircle2, CreditCard, Smartphone } from 'lucide-react';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { Button } from '@/components/ui/button';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Label } from '@/components/ui/label';
@@ -53,9 +54,10 @@ export function HandoverConfirmDialog({
   const isCash = paymentMethod === 'cash';
   const [amountStr, setAmountStr] = useState(String(full));
 
-  useEffect(() => {
-    if (open) setAmountStr(String(full));
-  }, [open, full]);
+  // Ochilganda to'liq summa taklif qilinadi.
+  useOnValueChange(open, (isOpen) => {
+    if (isOpen) setAmountStr(String(full));
+  });
 
   const accepted = Number(amountStr.replace(',', '.'));
   const remaining = useMemo(() => {
