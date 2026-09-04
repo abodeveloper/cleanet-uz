@@ -1,4 +1,4 @@
-import { useCallback, Children } from 'react';
+import { useCallback, Children, useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useForm, FormProvider } from 'react-hook-form';
 import {
@@ -35,6 +35,10 @@ import {
 } from '@/components/ui/dialog';
 import { PendingPaymentBannerLines } from '@/components/orders/PendingPaymentBreakdown';
 import { DefectView } from '@/components/orders/DefectView';
+import {
+  ItemLineTotalDisplay,
+  ItemPriceDisplay,
+} from '@/components/orders/ItemPriceDisplay';
 import { formatRewashDisplay } from '@/modules/orders/format-rewash';
 import { CustomerLocationPicker } from '@/components/customers/CustomerLocationPicker';
 import { useUpdateCustomerLocation } from '@/modules/customers';
@@ -46,12 +50,27 @@ import {
   formatItemMeasure,
   pickupItemMeasure,
   readyItemLineTotal,
-  taskItemUnitPriceLine,
+  taskItemPricedService,
   type TaskCardPricedItem,
 } from './task-card.utils';
-import type { ServicePriceOverride } from '@/lib/order-pricing';
+import {
+  isPricePending,
+  type ServicePriceOverride,
+} from '@/lib/order-pricing';
+import {
+  computeOrderDiscountBreakdown,
+  resolveOrderDiscountInputs,
+} from '@/lib/order-discount';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
+import { useNow } from '@/hooks/useNow';
+import { formatElapsedSince } from '@/lib/stage-duration';
+import {
+  elapsedStuckLevel,
+  elapsedTitleKey,
+  resolveElapsedMinutes,
+  type ElapsedContext,
+} from '@/components/common/ElapsedTimeBadge';
 
 export function RewashBadge({
   className,
@@ -159,38 +178,62 @@ export function RewashedBanner({ washCount }: { washCount: number }) {
   );
 }
 
-export function PriorityBadge({
-  priority,
+/**
+ * Buyurtma belgilari: ⚠️ Shoshilinch va ⚡ Tezkor.
+ *
+ * Ikkalasi MUSTAQIL — standart buyurtma ham shoshilinch bo'lishi mumkin,
+ * tezkor buyurtma ham. Shuning uchun ikkita alohida badge chiqadi, biri
+ * ikkinchisini yashirmaydi.
+ *
+ * Vazifa kartalarida `OrderHighlightStrip` shoshilinchni ko'rsatadi —
+ * u yerda `hideUrgent` bering, faqat Tezkor badge qolsin.
+ */
+export function OrderBadges({
+  orderType,
+  isUrgent,
   reason,
   status,
+  hideUrgent = false,
 }: {
-  priority: string;
+  orderType?: string | null;
+  isUrgent?: boolean | null;
   reason?: string | null;
   status?: string | null;
+  /** Strip allaqachon shoshilinchni aytganda badge'ni takrorlamaslik. */
+  hideUrgent?: boolean;
 }) {
   const { t } = useTranslation();
-  if (priority !== 'express') return null;
+  const isExpress = orderType === 'express';
+  const showUrgent = Boolean(isUrgent) && !hideUrgent;
+  if (!showUrgent && !isExpress) return null;
   const isCancelled = status === 'cancelled';
+  const muted = isCancelled ? 'text-muted-foreground' : undefined;
+
   return (
-    <Badge
-      variant={isCancelled ? 'outline' : 'warning'}
-      className={cn(
-        'min-w-0 max-w-full gap-1',
-        isCancelled && 'text-muted-foreground',
-      )}
-      title={reason?.trim() || undefined}
-    >
-      <Zap
-        className={cn(
-          'size-3 shrink-0',
-          isCancelled ? 'text-muted-foreground' : undefined,
-        )}
-      />
-      <span className="truncate">
-        {t('orderPriority.express')}
-        {reason?.trim() ? ` — ${reason.trim()}` : ''}
-      </span>
-    </Badge>
+    <>
+      {showUrgent ? (
+        <Badge
+          variant={isCancelled ? 'outline' : 'danger'}
+          className={cn('min-w-0 max-w-full gap-1', isCancelled && 'text-muted-foreground')}
+          title={reason?.trim() || undefined}
+        >
+          <TriangleAlert className={cn('size-3 shrink-0', muted)} />
+          <span className="truncate">
+            {t('orderUrgent.badge')}
+            {reason?.trim() ? ` — ${reason.trim()}` : ''}
+          </span>
+        </Badge>
+      ) : null}
+      {isExpress ? (
+        <Badge
+          variant={isCancelled ? 'outline' : 'warning'}
+          className={cn('min-w-0 max-w-full gap-1', isCancelled && 'text-muted-foreground')}
+        >
+          <Zap className={cn('size-3 shrink-0', muted)} />
+          <span className="truncate">{t('orderType.express')}</span>
+        </Badge>
+      ) : null}
+    </>
   );
 }
 
@@ -264,6 +307,45 @@ export function InfoPanel({ children }: { children: React.ReactNode }) {
     <div className={surfaceInsetPanel('divide-y divide-border/50 overflow-hidden')}>
       {items}
     </div>
+  );
+}
+
+/** Faol bosqichdagi o'tgan vaqt — InfoPanel ichida (sarlavhadagi badge o'rniga). */
+export function TaskCardElapsedRow({
+  startedAt,
+  elapsedMinutes,
+  context = 'generic',
+}: {
+  startedAt?: string | null;
+  elapsedMinutes?: number | null;
+  context?: ElapsedContext;
+}) {
+  const { t } = useTranslation();
+  const now = useNow(Boolean(startedAt));
+  const minutes = useMemo(
+    () =>
+      resolveElapsedMinutes({
+        startedAt,
+        elapsedMinutes,
+        mode: 'elapsed',
+        nowMs: now,
+      }),
+    [startedAt, elapsedMinutes, now],
+  );
+
+  if (minutes == null) return null;
+
+  const level = elapsedStuckLevel(minutes);
+  const iconTone: InfoIconTone =
+    level === 'stuck' ? 'rose' : level === 'warn' ? 'amber' : 'neutral';
+
+  return (
+    <InfoRow
+      icon={Clock}
+      iconTone={iconTone}
+      label={t(elapsedTitleKey(context))}
+      value={formatElapsedSince(minutes, t)}
+    />
   );
 }
 
@@ -381,6 +463,9 @@ export function ReadyOrderItemsSummary({
   items,
   title,
   servicePriceOverrides,
+  renderRowActions,
+  footer,
+  showLocations = true,
 }: {
   items: TaskCardPricedItem &
     {
@@ -393,18 +478,30 @@ export function ReadyOrderItemsSummary({
       rackNumber?: string | null;
       dryingLocation?: string | null;
       intakeLocation?: string | null;
+      defectPhotos?: string[] | null;
+      defectNote?: string | null;
     }[];
   title: string;
   servicePriceOverrides?: ServicePriceOverride[] | null;
+  renderRowActions?: (itemId: string) => ReactNode;
+  footer?: ReactNode;
+  /** Sex javoni/joyi — joyida yuvishda ko‘rsatilmaydi. */
+  showLocations?: boolean;
 }) {
   const { t } = useTranslation();
 
   if (!items.length) return null;
 
-  const hasLocation = items.some(
-    (item) =>
-      collectItemPhysicalLocations(item, { itemStatus: item.itemStatus }).length >
-      0,
+  const hasLocation =
+    showLocations &&
+    items.some(
+      (item) =>
+        collectItemPhysicalLocations(item, { itemStatus: item.itemStatus })
+          .length > 0,
+    );
+  const hasActions = Boolean(renderRowActions);
+  const showEvidenceCol = items.some(
+    (item) => (item.defectPhotos?.length ?? 0) > 0 || !!item.defectNote,
   );
 
   return (
@@ -434,6 +531,12 @@ export function ReadyOrderItemsSummary({
                   {t('orderDetail.fields.physicalLocations')}
                 </th>
               ) : null}
+              {hasActions ? <th className="px-3 py-2 font-medium" /> : null}
+              {showEvidenceCol ? (
+                <th className="px-3 py-2 text-right font-medium">
+                  {t('orderDetail.defect.title')}
+                </th>
+              ) : null}
             </tr>
           </thead>
           <tbody>
@@ -442,10 +545,13 @@ export function ReadyOrderItemsSummary({
                 itemStatus: item.itemStatus,
               });
               const measure = formatItemMeasure(item, t);
-              const unitPriceLine = taskItemUnitPriceLine(
-                item,
-                servicePriceOverrides,
-              );
+              const service = taskItemPricedService(item);
+              const pending = service
+                ? isPricePending(
+                    { area: item.area, quantity: item.quantity },
+                    service,
+                  )
+                : false;
               const lineTotal = readyItemLineTotal(item, servicePriceOverrides);
               const locationText = locations
                 .map(
@@ -464,15 +570,42 @@ export function ReadyOrderItemsSummary({
                   </td>
                   <td className="px-3 py-2.5 font-medium">{item.serviceName}</td>
                   <td className="px-3 py-2.5 text-muted-foreground">{measure}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-muted-foreground">
-                    {unitPriceLine ?? '—'}
+                  <td className="px-3 py-2.5">
+                    <ItemPriceDisplay
+                      item={{
+                        serviceId: item.serviceId,
+                        unitPrice: item.unitPrice,
+                        area: item.area,
+                        quantity: item.quantity,
+                      }}
+                      service={service}
+                      overrides={servicePriceOverrides}
+                      pending={pending}
+                    />
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums">
-                    {lineTotal != null ? formatMoney(String(lineTotal)) : '—'}
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                    <ItemLineTotalDisplay amount={lineTotal} pending={pending} />
                   </td>
                   {hasLocation ? (
                     <td className="max-w-[12rem] px-3 py-2.5 text-xs text-muted-foreground">
                       {locationText || '—'}
+                    </td>
+                  ) : null}
+                  {hasActions ? (
+                    <td className="px-3 py-2.5 text-right">
+                      {renderRowActions?.(item.id)}
+                    </td>
+                  ) : null}
+                  {showEvidenceCol ? (
+                    <td className="px-3 py-2.5 text-right">
+                      {(item.defectPhotos?.length ?? 0) > 0 ||
+                      item.defectNote ? (
+                        <DefectView
+                          variant="link"
+                          photos={item.defectPhotos}
+                          note={item.defectNote}
+                        />
+                      ) : null}
                     </td>
                   ) : null}
                 </tr>
@@ -480,6 +613,79 @@ export function ReadyOrderItemsSummary({
             })}
           </tbody>
         </table>
+      </div>
+      {footer}
+    </div>
+  );
+}
+
+/** Buyumlar jami + foiz/summa chegirmasi (kelishuv qatorida badge bilan ko‘rinadi). */
+export function TaskCardPricingFooter({
+  items,
+  servicePriceOverrides,
+  discountType,
+  discountPercent,
+  discountValue,
+  totalAmount,
+}: {
+  items: TaskCardPricedItem[];
+  servicePriceOverrides?: ServicePriceOverride[] | null;
+  discountType?: string;
+  discountPercent?: string | null;
+  discountValue?: string | null;
+  totalAmount?: string | number | null;
+}) {
+  const { t } = useTranslation();
+  const subtotal = items.reduce(
+    (sum, item) => sum + (readyItemLineTotal(item, servicePriceOverrides) ?? 0),
+    0,
+  );
+  const { percent, amount } = resolveOrderDiscountInputs({
+    discountType,
+    discountPercent,
+    discountValue,
+  });
+  const { percentDeduction, amountDeduction, total } =
+    computeOrderDiscountBreakdown(subtotal, percent, amount);
+  const displayTotal =
+    totalAmount != null && totalAmount !== ''
+      ? Number(totalAmount)
+      : total;
+  const showBreakdown = percent > 0 || amount > 0;
+
+  return (
+    <div className="space-y-1 border-t border-border/50 bg-muted/10 px-3 py-2.5 text-sm">
+      {showBreakdown ? (
+        <div className="flex items-center justify-between gap-2 text-muted-foreground">
+          <span>{t('orderDetail.fields.subtotal')}</span>
+          <span className="tabular-nums">{formatMoney(subtotal)}</span>
+        </div>
+      ) : null}
+      {percent > 0 ? (
+        <div className="flex items-center justify-between gap-2 text-emerald-700 dark:text-emerald-400">
+          <span>
+            {t('orderDetail.discount.percent', { value: String(percent) })}
+          </span>
+          <span className="tabular-nums">
+            {percentDeduction > 0.009 ? `−${formatMoney(percentDeduction)}` : '—'}
+          </span>
+        </div>
+      ) : null}
+      {amount > 0 ? (
+        <div className="flex items-center justify-between gap-2 text-emerald-700 dark:text-emerald-400">
+          <span>
+            {t('orderDetail.discount.amount', { amount: formatMoney(amount) })}
+          </span>
+          <span className="tabular-nums">
+            −{formatMoney(amountDeduction > 0.009 ? amountDeduction : amount)}
+          </span>
+        </div>
+      ) : null}
+      <div className="flex items-center justify-between gap-2 font-semibold">
+        <span>{t('common.fields.totalAmount')}</span>
+        <span className="tabular-nums">
+          {Number.isFinite(displayTotal) ? formatMoney(displayTotal) : '—'}
+        </span>
       </div>
     </div>
   );
@@ -559,10 +765,13 @@ export function IntakeItemsSummary({
           <tbody>
             {items.map((item) => {
               const measure = formatItemMeasure(item, t);
-              const unitPriceLine = taskItemUnitPriceLine(
-                item,
-                servicePriceOverrides,
-              );
+              const service = taskItemPricedService(item);
+              const pending = service
+                ? isPricePending(
+                    { area: item.area, quantity: item.quantity },
+                    service,
+                  )
+                : false;
               const lineTotal = readyItemLineTotal(item, servicePriceOverrides);
               const hasDefect =
                 (item.defectPhotos?.length ?? 0) > 0 || !!item.defectNote;
@@ -579,11 +788,21 @@ export function IntakeItemsSummary({
                   </td>
                   <td className="px-3 py-2.5 font-medium">{item.serviceName}</td>
                   <td className="px-3 py-2.5 text-muted-foreground">{measure}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-muted-foreground">
-                    {unitPriceLine ?? '—'}
+                  <td className="px-3 py-2.5">
+                    <ItemPriceDisplay
+                      item={{
+                        serviceId: item.serviceId,
+                        unitPrice: item.unitPrice,
+                        area: item.area,
+                        quantity: item.quantity,
+                      }}
+                      service={service}
+                      overrides={servicePriceOverrides}
+                      pending={pending}
+                    />
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums">
-                    {lineTotal != null ? formatMoney(String(lineTotal)) : '—'}
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                    <ItemLineTotalDisplay amount={lineTotal} pending={pending} />
                   </td>
                   {showEvidenceCol ? (
                     <td className="px-3 py-2.5 align-top">
@@ -796,13 +1015,13 @@ export function DeliveredBanner({
   );
 }
 
-/** Saqlangan olib-kelish buyumi qatori — nuqson isbotini biriktirish tugmasi bilan. */
+/** Saqlangan olib-kelish buyumi qatori — nuqson o‘ngda, bosilsa galereya. */
 export function PickupItemRow({
   item,
   onEvidence,
 }: {
   item: DriverTaskItem;
-  onEvidence: () => void;
+  onEvidence?: () => void;
 }) {
   const { t } = useTranslation();
   const hasEvidence = (item.defectPhotos?.length ?? 0) > 0 || !!item.defectNote;
@@ -813,22 +1032,34 @@ export function PickupItemRow({
         {formatShortId(item.shortId)}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{item.serviceName}</p>
+        <p className="truncate text-sm font-medium">{item.serviceName || '—'}</p>
         {measure && <p className="text-xs text-muted-foreground">{measure}</p>}
       </div>
-      <Button
-        size="sm"
-        variant={hasEvidence ? 'secondary' : 'outline'}
-        className="w-full shrink-0 sm:w-auto"
-        onClick={onEvidence}
-      >
-        {hasEvidence ? (
-          <TriangleAlert className="size-3.5 text-amber-600" />
-        ) : (
-          <Camera className="size-3.5" />
-        )}
-        {hasEvidence ? t('tasks.driver.defectAttached') : t('tasks.driver.addDefect')}
-      </Button>
+      {hasEvidence ? (
+        <DefectView
+          variant="link"
+          className="sm:ml-auto"
+          photos={item.defectPhotos}
+          note={item.defectNote}
+        />
+      ) : null}
+      {onEvidence ? (
+        <Button
+          size="sm"
+          variant={hasEvidence ? 'secondary' : 'outline'}
+          className="w-full shrink-0 sm:w-auto"
+          onClick={onEvidence}
+        >
+          {hasEvidence ? (
+            <TriangleAlert className="size-3.5 text-amber-600" />
+          ) : (
+            <Camera className="size-3.5" />
+          )}
+          {hasEvidence
+            ? t('orderDetail.correction.editDefect')
+            : t('tasks.driver.addDefect')}
+        </Button>
+      ) : null}
     </div>
   );
 }

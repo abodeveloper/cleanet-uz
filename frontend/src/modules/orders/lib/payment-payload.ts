@@ -18,6 +18,7 @@ export function buildPaymentPayload(data: CompletePaymentFormData) {
       })),
     debtDueAt: fromDatetimeLocalValue(data.debtDueAt),
     waiveAmount: toNumberValue(data.waiveAmount ?? '') ?? 0,
+    waiveType: data.waiveType || undefined,
     waiveReason: data.waiveReason?.trim() || undefined,
   };
 }

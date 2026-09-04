@@ -1,0 +1,83 @@
+import {
+  COMPANY_TIMINGS,
+  COMPANY_TIMING_DEFAULTS,
+  resolveAllTimings,
+  resolveTiming,
+  sanitizeTimingRules,
+} from './timing-rules';
+
+/**
+ * Vaqt sozlamalari — mavjud korxonalarda xatti-harakat o'zgarmasligi kerak,
+ * shuning uchun defaultlar aynan bugungi qiymatlar. `drying_hours` = 0
+ * bo'lgani muhim: aks holda hamma korxonada qadoqlash to'satdan kechikardi.
+ */
+describe('korxona vaqt sozlamalari', () => {
+  it('sozlanmagan korxonada bugungi xatti-harakat saqlanadi', () => {
+    const resolved = resolveAllTimings(null);
+    expect(resolved).toEqual({
+      drying_hours: 0,
+      reminder_first_minutes: 60,
+      reminder_last_minutes: 15,
+      express_wait_minutes: 20,
+      express_stage_minutes: 45,
+      // Shoshilinch — tezkordan qat'iyroq.
+      urgent_wait_minutes: 10,
+      urgent_stage_minutes: 25,
+      storage_notice_days: 1,
+      debt_notice_days: 1,
+      day_reminder_hour: 9,
+      quality_call_hour: 10,
+      // Va'da muddati — yangi imkoniyat, ataylab «bugungi xatti-harakat»
+      // istisnosi. Butunlay o'chirish `companies.auto_promise_enabled` bilan.
+      standard_lead_days: 3,
+      express_lead_days: 1,
+      promise_hour: 18,
+    });
+    expect(resolved).toEqual(COMPANY_TIMING_DEFAULTS);
+  });
+
+  it('sozlangan qiymat ustun turadi', () => {
+    expect(
+      resolveTiming(COMPANY_TIMINGS.DRYING_HOURS, { drying_hours: 4 }),
+    ).toBe(4);
+  });
+
+  it('chegaradan chiqqan qiymat qisiladi (bema’ni sozlama saqlanmaydi)', () => {
+    expect(
+      resolveTiming(COMPANY_TIMINGS.DRYING_HOURS, { drying_hours: 500 }),
+    ).toBe(72);
+    expect(
+      resolveTiming(COMPANY_TIMINGS.EXPRESS_WAIT_MINUTES, {
+        express_wait_minutes: 1,
+      }),
+    ).toBe(5);
+  });
+
+  it('shoshilinch chegarasi tezkornikidan qat’iyroq', () => {
+    const d = resolveAllTimings(null);
+    expect(d.urgent_wait_minutes).toBeLessThan(d.express_wait_minutes);
+    expect(d.urgent_stage_minutes).toBeLessThan(d.express_stage_minutes);
+  });
+
+  it('tezkor muddati standartdan uzoq bo‘lolmaydi', () => {
+    // Aks holda «tezkor» so'zining ma'nosi qolmaydi.
+    const resolved = resolveAllTimings({
+      standard_lead_days: 2,
+      express_lead_days: 5,
+    });
+    expect(resolved.express_lead_days).toBe(2);
+    expect(
+      sanitizeTimingRules({ standard_lead_days: 2, express_lead_days: 5 }),
+    ).toEqual({ standard_lead_days: 2, express_lead_days: 2 });
+  });
+
+  it('noma’lum kalit va son bo‘lmagan qiymat tashlanadi', () => {
+    expect(
+      sanitizeTimingRules({
+        drying_hours: '6',
+        reminder_first_minutes: 'yarim soat',
+        allaqachon_yoq: 10,
+      }),
+    ).toEqual({ drying_hours: 6 });
+  });
+});

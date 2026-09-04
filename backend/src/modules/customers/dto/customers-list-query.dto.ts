@@ -22,4 +22,12 @@ export class CustomersListQueryDto extends IntersectionType(
   @IsOptional()
   @IsEnum(CustomerSource)
   source?: CustomerSource;
+
+  @ApiPropertyOptional({
+    enum: ['true', 'false', 'all'],
+    description: 'Default: faqat faol mijozlar',
+  })
+  @IsOptional()
+  @IsIn(['true', 'false', 'all'])
+  isActive?: string;
 }

@@ -139,14 +139,20 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
   const needsDisposition = order.intakeReason === "not_accepted";
 
   const cardTone = resolveOrderHighlightTone({
-    priority: order.priority,
+    orderType: order.orderType,
+    isUrgent: order.isUrgent,
     status: order.status,
   });
 
   return (
     <>
       <Card tone={cardTone} onPress={() => router.push(`/orders/${order.id}`)}>
-        <OrderHighlightStrip priority={order.priority} status={order.status} />
+        <OrderHighlightStrip
+          orderType={order.orderType}
+          isUrgent={order.isUrgent}
+          urgentReason={order.urgentReason}
+          status={order.status}
+        />
         <View className="flex-row items-start justify-between gap-3">
           <View className="flex-1 gap-1">
             <Text variant="subheading">#{order.orderNumber}</Text>

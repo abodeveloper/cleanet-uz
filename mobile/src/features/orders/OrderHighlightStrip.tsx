@@ -1,24 +1,30 @@
-import { Ban, Zap } from 'lucide-react-native';
+import { Ban, TriangleAlert, Zap } from 'lucide-react-native';
 import { View } from 'react-native';
 import { resolveOrderHighlightTone } from '@/modules/orders/utils/order-highlight';
 import { Text } from '~/components/ui';
 import { useTranslation } from '~/i18n';
 import { cn } from '~/lib/utils';
 
-/** Tezkor yoki bekor qilingan buyurtmani kartada darhol ajratib ko'rsatadi. */
+/**
+ * Shoshilinch / tezkor / bekor qilingan buyurtmani kartada darhol ajratadi.
+ * Shoshilinch turdan mustaqil — tezkor buyurtma ham shoshilinch bo'lishi
+ * mumkin va bunda qizil (kuchliroq belgi) g'olib chiqadi.
+ */
 export function OrderHighlightStrip({
-  priority,
+  orderType,
+  isUrgent,
   status,
-  priorityReason,
+  urgentReason,
   className,
 }: {
-  priority?: string | null;
+  orderType?: string | null;
+  isUrgent?: boolean | null;
   status?: string | null;
-  priorityReason?: string | null;
+  urgentReason?: string | null;
   className?: string;
 }) {
   const { t } = useTranslation();
-  const tone = resolveOrderHighlightTone({ priority, status });
+  const tone = resolveOrderHighlightTone({ orderType, isUrgent, status });
 
   if (tone === 'destructive') {
     return (
@@ -36,8 +42,25 @@ export function OrderHighlightStrip({
     );
   }
 
+  if (tone === 'critical') {
+    const reason = urgentReason?.trim();
+    return (
+      <View
+        className={cn(
+          'mb-3 flex-row items-center gap-2 rounded-xl border border-destructive/40 bg-black/40 px-3 py-2',
+          className,
+        )}
+      >
+        <TriangleAlert size={16} color="#f87171" />
+        <Text variant="bodyStrong" tone="destructive" numberOfLines={2}>
+          {t('orderHighlight.urgent')}
+          {reason ? ` — ${reason}` : ''}
+        </Text>
+      </View>
+    );
+  }
+
   if (tone === 'warning') {
-    const reason = priorityReason?.trim();
     return (
       <View
         className={cn(
@@ -48,7 +71,6 @@ export function OrderHighlightStrip({
         <Zap size={16} color="#fbbf24" />
         <Text variant="bodyStrong" tone="warning" numberOfLines={2}>
           {t('orderHighlight.express')}
-          {reason ? ` — ${reason}` : ''}
         </Text>
       </View>
     );

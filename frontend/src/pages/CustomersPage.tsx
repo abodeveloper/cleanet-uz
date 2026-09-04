@@ -1,25 +1,31 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
-import { Plus, Users, Eye, Trash2,
-} from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Plus, Users, Eye, Trash2, Ban, CircleCheck } from 'lucide-react';
 import { queryKeys } from '@/api';
 import {
-  createCustomerSchema,
-  useCreateCustomer,
   useDeleteCustomer,
-  DEFAULT_CUSTOMER_FORM_VALUES,
-  CUSTOMER_SEGMENTS,
+  useToggleCustomerActive,
+  buildCustomerSegmentOptions,
   CUSTOMER_SOURCES,
-  type CreateCustomerFormData,
-  type Customer } from '@/modules/customers';
-import { FormDialog } from '@/components/forms';
-import { CustomerFormFields } from '@/components/customers/CustomerFormFields';
+  type Customer,
+} from '@/modules/customers';
 import { CustomerSegmentBadge } from '@/components/customers/CustomerSegmentBadge';
-import { PageHeader, PaginatedListView, ListToolbar, ConfirmDialog, IconActionButton, SortableTableHead, TableIndexHead, TableIndexCell, DateRangeFilter, TelegramLinkCell } from '@/components/common';
+import { CustomerBlacklistBadge } from '@/components/customers/CustomerBlacklistBadge';
+import {
+  PageHeader,
+  PaginatedListView,
+  ListToolbar,
+  ConfirmDialog,
+  IconActionButton,
+  SortableTableHead,
+  TableIndexHead,
+  TableIndexCell,
+  DateRangeFilter,
+  TelegramLinkCell,
+} from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import {
   Table,
   TableBody,
@@ -32,47 +38,50 @@ import { formatMoney } from '@/lib/utils';
 import { formatPhoneOrDash } from '@/lib/phone';
 import { formatCustomerSource } from '@/lib/customer-display';
 import { useAuthStore } from '@/stores/auth-store';
+import { canDeleteCustomer, canManageCustomers } from '@/lib/role-access';
 import { useTranslation, useFormatDate } from '@/i18n';
 
 export function CustomersPage() {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
   const navigate = useNavigate();
-  const currentUser = useAuthStore((s) => s.user);
-  const canManage = ['company_admin', 'operator'].includes(currentUser?.role ?? '');
-  const canDelete = canManage;
-  const [modalOpen, setModalOpen] = useState(false);
+  const role = useAuthStore((s) => s.user?.role);
+  const canManage = canManageCustomers(role);
+  const canDelete = canDeleteCustomer(role);
   const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
+  const [blockTarget, setBlockTarget] = useState<Customer | null>(null);
+  const statusFilterOptions = [
+    { value: 'false', label: t('common.status.inactive') },
+    {
+      value: 'all',
+      label: t('common.filters.all', { label: t('customers.filters.status') }),
+    },
+  ];
   const { search, setSearch, filters, setFilter, setFilters, clearAll, hasActiveFilters, params, sortBy, sortOrder, toggleSort } =
     useListFilters(
-      { hasDebt: '', segment: '', source: '', period: '', dateFrom: '', dateTo: '' },
+      { hasDebt: '', segment: '', source: '', isActive: '', period: '', dateFrom: '', dateTo: '' },
       300,
       { defaultSortBy: 'createdAt', defaultSortOrder: 'desc' },
     );
 
   const dateRangeValue = { period: filters.period, dateFrom: filters.dateFrom, dateTo: filters.dateTo };
 
-  const createCustomer = useCreateCustomer();
   const deleteCustomer = useDeleteCustomer();
-  const form = useForm<CreateCustomerFormData>({
-    resolver: zodResolver(createCustomerSchema),
-    defaultValues: DEFAULT_CUSTOMER_FORM_VALUES});
-
-  const openCreate = () => {
-    form.reset(DEFAULT_CUSTOMER_FORM_VALUES);
-    setModalOpen(true);
-  };
-
-  const handleCreate = async (data: CreateCustomerFormData) => {
-    const customer = await createCustomer.mutateAsync(data);
-    setModalOpen(false);
-    navigate(`/customers/${customer.id}`);
-  };
+  const toggleActive = useToggleCustomerActive();
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
     await deleteCustomer.mutateAsync(deleteTarget.id);
     setDeleteTarget(null);
+  };
+
+  const handleToggleActive = async () => {
+    if (!blockTarget) return;
+    await toggleActive.mutateAsync({
+      id: blockTarget.id,
+      isActive: !blockTarget.isActive,
+    });
+    setBlockTarget(null);
   };
 
   return (
@@ -83,42 +92,55 @@ export function CustomersPage() {
         icon={Users}
         action={
           canManage ? (
-            <Button onClick={openCreate}>
-              <Plus size={16} />
-              {t('customers.actions.new')}
+            <Button asChild>
+              <Link to="/customers/new">
+                <Plus size={16} />
+                {t('customers.actions.new')}
+              </Link>
             </Button>
           ) : undefined
         }
       />
 
       <ListToolbar
+        filterLayout="stacked"
         search={search}
         onSearchChange={setSearch}
         searchPlaceholder={t('customers.searchPlaceholder')}
         dateFilter={<DateRangeFilter value={dateRangeValue} onChange={setFilters} label={t('common.dateFilter.byRegistered')} />}
         filters={[
           {
+            key: 'isActive',
+            label: t('customers.filters.status'),
+            emptyLabel: t('customers.filters.statusActiveOnly'),
+            value: filters.isActive,
+            options: statusFilterOptions,
+            onChange: (value) => setFilter('isActive', value),
+          },
+          {
             key: 'hasDebt',
             label: t('customers.filters.debt'),
             value: filters.hasDebt,
             options: [{ value: 'true', label: t('customers.filters.withDebt') }],
-            onChange: (value) => setFilter('hasDebt', value)},
+            onChange: (value) => setFilter('hasDebt', value),
+          },
           {
             key: 'segment',
             label: t('customers.filters.segment'),
             value: filters.segment,
-            options: CUSTOMER_SEGMENTS.map((value) => ({
-              value,
-              label: t(`customerSegment.${value}`)})),
-            onChange: (value) => setFilter('segment', value)},
+            options: buildCustomerSegmentOptions(t, { withDescription: false }),
+            onChange: (value) => setFilter('segment', value),
+          },
           {
             key: 'source',
             label: t('customers.filters.source'),
             value: filters.source,
             options: CUSTOMER_SOURCES.map((value) => ({
               value,
-              label: t(`customerSource.${value}`)})),
-            onChange: (value) => setFilter('source', value)},
+              label: t(`customerSource.${value}`),
+            })),
+            onChange: (value) => setFilter('source', value),
+          },
         ]}
         onClear={clearAll}
         showClear={hasActiveFilters}
@@ -133,7 +155,9 @@ export function CustomersPage() {
         onClearFilters={clearAll}
         emptyAction={
           canManage ? (
-            <Button onClick={openCreate}>{t('customers.actions.new')}</Button>
+            <Button asChild>
+              <Link to="/customers/new">{t('customers.actions.new')}</Link>
+            </Button>
           ) : undefined
         }
       >
@@ -186,6 +210,7 @@ export function CustomersPage() {
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
                 />
+                <TableHead className="whitespace-nowrap">{t('customers.filters.status')}</TableHead>
                 <TableHead className="text-right">{t('common.fields.actions')}</TableHead>
               </TableRow>
             </TableHeader>
@@ -198,7 +223,7 @@ export function CustomersPage() {
                 >
                   <TableIndexCell index={index} rowOffset={rowOffset} />
                   <TableCell className="font-medium">{c.fullName}</TableCell>
-                  <TableCell>
+                  <TableCell className="whitespace-nowrap">
                     <CustomerSegmentBadge segment={c.segment} />
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
@@ -233,6 +258,14 @@ export function CustomersPage() {
                   <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                     {formatDateTime(c.createdAt)}
                   </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant={c.isActive ? 'success' : 'danger'}>
+                        {c.isActive ? t('common.status.active') : t('common.status.inactive')}
+                      </Badge>
+                      {c.isBlacklisted ? <CustomerBlacklistBadge /> : null}
+                    </div>
+                  </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1">
                       <IconActionButton
@@ -244,6 +277,30 @@ export function CustomersPage() {
                       >
                         <Eye className="size-4" />
                       </IconActionButton>
+                      {canManage && (
+                        <IconActionButton
+                          label={
+                            c.isActive
+                              ? t('customers.block.deactivate')
+                              : t('customers.block.activate')
+                          }
+                          className={
+                            c.isActive
+                              ? 'text-amber-600 hover:bg-amber-500/10 hover:text-amber-600'
+                              : 'text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-600'
+                          }
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setBlockTarget(c);
+                          }}
+                        >
+                          {c.isActive ? (
+                            <Ban className="size-4" />
+                          ) : (
+                            <CircleCheck className="size-4" />
+                          )}
+                        </IconActionButton>
+                      )}
                       {canDelete && (
                         <IconActionButton
                           label={t('common.actions.delete')}
@@ -265,28 +322,38 @@ export function CustomersPage() {
         )}
       </PaginatedListView>
 
-      <FormDialog
-        open={modalOpen}
-        onOpenChange={setModalOpen}
-        title={t('customers.actions.new')}
-        description={t('customers.createDialog.description')}
-        form={form}
-        onSubmit={handleCreate}
-        isSubmitting={createCustomer.isPending}
-        submitLabel={t('common.actions.create')}
-        className="sm:max-w-lg"
-      >
-        <CustomerFormFields />
-      </FormDialog>
-
       <ConfirmDialog
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         title={t('customers.delete.title')}
         description={t('customers.delete.description', {
-          name: deleteTarget?.fullName ?? ''})}
+          name: deleteTarget?.fullName ?? '',
+        })}
         onConfirm={handleDelete}
         isLoading={deleteCustomer.isPending}
+      />
+
+      <ConfirmDialog
+        open={!!blockTarget}
+        onOpenChange={(open) => !open && setBlockTarget(null)}
+        title={
+          blockTarget?.isActive
+            ? t('customers.block.deactivateTitle')
+            : t('customers.block.activateTitle')
+        }
+        description={
+          blockTarget?.isActive
+            ? t('customers.block.deactivateDescription', { name: blockTarget?.fullName ?? '' })
+            : t('customers.block.activateDescription', { name: blockTarget?.fullName ?? '' })
+        }
+        confirmLabel={
+          blockTarget?.isActive
+            ? t('customers.block.deactivate')
+            : t('customers.block.activate')
+        }
+        confirmVariant={blockTarget?.isActive ? 'destructive' : 'default'}
+        onConfirm={handleToggleActive}
+        isLoading={toggleActive.isPending}
       />
     </div>
   );

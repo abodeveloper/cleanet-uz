@@ -3,7 +3,10 @@ import { fromDatetimeLocalValue } from '@/lib/format-date';
 import { buildDiscountPayload } from '../lib/discount-payload';
 import { buildPaymentPayload } from '../lib/payment-payload';
 import type { CompletePaymentFormData, CreateOrderFormData } from '../schemas/order.schema';
-import type { UpdateOrderAdminPayload } from '../schemas/admin-order.schema';
+import type {
+  SetOrderUrgentFormData,
+  UpdateOrderAdminPayload,
+} from '../schemas/admin-order.schema';
 import type { PaginatedResponse } from '@/api/types';
 import type {
   AssignDeliveryPayload,
@@ -42,11 +45,11 @@ export const ordersApi = {
       customerId: data.customerId,
       fulfillmentMode: data.fulfillmentMode,
       notes: data.notes || undefined,
-      priority: data.priority,
-      priorityReason:
-        data.priority === 'express'
-          ? data.priorityReason?.trim() || undefined
-          : undefined,
+      orderType: data.orderType,
+      isUrgent: data.isUrgent || undefined,
+      urgentReason: data.isUrgent
+        ? data.urgentReason?.trim() || undefined
+        : undefined,
       promisedAt: fromDatetimeLocalValue(data.promisedAt) || undefined,
     };
     if (data.fulfillmentMode === 'on_site') {
@@ -110,6 +113,12 @@ export const ordersApi = {
   undoEnRoute: (orderId: string) =>
     api.post(`/orders/${orderId}/undo-en-route`).then((r) => r.data),
 
+  confirmPickupInVan: (orderId: string) =>
+    api.post(`/orders/${orderId}/confirm-in-van`).then((r) => r.data),
+
+  undoPickupInVan: (orderId: string) =>
+    api.post(`/orders/${orderId}/undo-in-van`).then((r) => r.data),
+
   recordPickupItems: (orderId: string, lines: PickupLinePayload[]) =>
     api.post(`/orders/${orderId}/pickup-items`, { lines }).then((r) => r.data),
 
@@ -128,6 +137,9 @@ export const ordersApi = {
   startDelivery: (orderId: string) =>
     api.post(`/orders/${orderId}/start-delivery`).then((r) => r.data),
 
+  undoDeliveryEnRoute: (orderId: string) =>
+    api.post(`/orders/${orderId}/undo-delivery-en-route`).then((r) => r.data),
+
   completeDelivery: (orderId: string, data: CompletePaymentFormData) =>
     api
       .post(`/orders/${orderId}/complete-delivery`, {
@@ -138,18 +150,37 @@ export const ordersApi = {
   claimOnSite: (orderId: string) =>
     api.post(`/orders/${orderId}/on-site/claim`).then((r) => r.data),
 
+  releaseOnSiteClaim: (orderId: string) =>
+    api.post(`/orders/${orderId}/on-site/release-claim`).then((r) => r.data),
+
   confirmOnSiteEnRoute: (orderId: string) =>
     api.post(`/orders/${orderId}/on-site/confirm-en-route`).then((r) => r.data),
+
+  undoOnSiteEnRoute: (orderId: string) =>
+    api.post(`/orders/${orderId}/on-site/undo-en-route`).then((r) => r.data),
+
+  undoOnSiteStartWork: (orderId: string) =>
+    api
+      .post(`/orders/${orderId}/on-site/undo-start-work`)
+      .then((r) => r.data),
 
   startOnSiteWork: (
     orderId: string,
     data: {
-      lines: PickupLinePayload[];
+      lines?: PickupLinePayload[];
       additionalWasherIds?: string[];
       shares?: { workerId: string; percent: number }[];
     },
   ) =>
     api.post(`/orders/${orderId}/on-site/start-work`, data).then((r) => r.data),
+
+  recordOnSiteItems: (orderId: string, lines: PickupLinePayload[]) =>
+    api.post(`/orders/${orderId}/on-site/items`, { lines }).then((r) => r.data),
+
+  addOnSiteItems: (orderId: string, lines: PickupLinePayload[]) =>
+    api
+      .post(`/orders/${orderId}/on-site/add-items`, { lines })
+      .then((r) => r.data),
 
   startOnSiteRewashWork: (
     orderId: string,
@@ -554,21 +585,19 @@ export const ordersApi = {
     if (data.deliveryNotes !== undefined) payload.deliveryNotes = data.deliveryNotes;
     // Bo‘sh qator ham yuboriladi — izohni tozalash uchun.
     if (data.driverNote !== undefined) payload.driverNote = data.driverNote;
-    if (data.priority !== undefined) {
-      payload.priority = data.priority;
-      payload.priorityReason =
-        data.priority === 'express'
-          ? data.priorityReason?.trim() || null
-          : null;
-    }
+    if (data.orderType !== undefined) payload.orderType = data.orderType;
     if (data.promisedAt !== undefined) {
       payload.promisedAt = fromDatetimeLocalValue(data.promisedAt) || null;
     }
-    if (data.discountEnabled !== undefined) {
+    if (
+      data.discountEnabled !== undefined ||
+      data.servicePriceEnabled !== undefined
+    ) {
       Object.assign(
         payload,
         buildDiscountPayload({
-          discountEnabled: data.discountEnabled,
+          discountEnabled: data.discountEnabled ?? false,
+          servicePriceEnabled: data.servicePriceEnabled ?? false,
           discountPercent: data.discountPercent ?? '',
           discountAmount: data.discountAmount ?? '',
           servicePriceOverrides: data.servicePriceOverrides ?? [],
@@ -578,6 +607,15 @@ export const ordersApi = {
 
     return api.patch<OrderDetail>(`/orders/${orderId}/admin-details`, payload).then((r) => r.data);
   },
+
+  /** Shoshilinchga olish / chiqarish — turdan mustaqil, o'z ruxsati bilan. */
+  setUrgent: (orderId: string, data: SetOrderUrgentFormData) =>
+    api
+      .patch<OrderDetail>(`/orders/${orderId}/urgent`, {
+        isUrgent: data.isUrgent,
+        reason: data.reason?.trim() || undefined,
+      })
+      .then((r) => r.data),
 
   getFormData: () =>
     api.get<OrderFormData>('/orders/form-data').then((r) => r.data),

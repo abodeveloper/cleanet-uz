@@ -70,6 +70,7 @@ function DriverTasksView() {
     { value: 'pool', label: t('tasks.driver.tabs.pickupPool'), empty: t('tasks.driver.pickupPoolEmpty') },
     { value: 'assigned', label: t('tasks.driver.tabs.pickupAssigned'), empty: t('tasks.driver.pickupAssignedEmpty') },
     { value: 'en_route', label: t('tasks.driver.tabs.pickupEnRoute'), empty: t('tasks.driver.pickupEnRouteEmpty') },
+    { value: 'in_van', label: t('tasks.driver.tabs.pickupInVan'), empty: t('tasks.driver.pickupInVanEmpty') },
     { value: 'picked_up', label: t('tasks.driver.tabs.pickupPickedUp'), empty: t('tasks.driver.pickedUpEmpty') },
   ];
 

@@ -26,6 +26,7 @@ const HREF_NAV_KEY: Record<string, string> = {
   '/orders': 'nav.orders',
   '/orders/new': 'nav.newOrder',
   '/customers': 'nav.customers',
+  '/customers/new': 'nav.newCustomer',
   '/debtors': 'nav.debtors',
   '/tasks': 'nav.tasks',
   '/intake': 'nav.intake',
@@ -35,7 +36,11 @@ const HREF_NAV_KEY: Record<string, string> = {
   '/operations/logistics': 'nav.operationsLogistics',
   '/finance/income': 'nav.income',
   '/finance/expenses': 'nav.expenses',
-  '/follow-ups': 'nav.followUps',
+  '/follow-ups/logs': 'nav.callsLogs',
+  '/follow-ups/scheduled': 'nav.callsScheduled',
+  '/follow-ups/quality': 'nav.callsQuality',
+  '/follow-ups/quality-results': 'nav.callsQualityResults',
+  '/follow-ups/telephony': 'nav.callsTelephony',
   '/reports/overview': 'nav.reportsOverview',
   '/reports/orders': 'nav.reportsOrders',
   '/reports/customers': 'nav.reportsCustomers',
@@ -45,6 +50,7 @@ const HREF_NAV_KEY: Record<string, string> = {
   '/my-pay': 'nav.myPay',
   '/my-cash': 'nav.myCash',
   '/my-account': 'nav.myAccount',
+  '/my-penalties': 'nav.myPenalties',
   '/settings': 'nav.settings',
   '/companies': 'nav.companies',
 };
@@ -325,7 +331,7 @@ export function AssistantMessageBody({ text, links = [], onNavigate }: Props) {
 
     /**
      * AI nomni menyudagidek yozishi kerak, lekin ba’zan qisqartiradi
-     * («Statistika» ← «Ish statistikasi», «Mening naqd» ← «Mening naqdim»).
+     * («Statistika» ← «Ish statistikasi», «Topshirish» ← «Kassaga topshirish»).
      * Avval aniq moslik; topilmasa — YAGONA nomga qism sifatida kirsa.
      *
      * Qism nomning KAMIDA 60% ini qoplashi shart: aks holda oddiy so‘z

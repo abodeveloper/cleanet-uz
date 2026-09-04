@@ -25,6 +25,7 @@ export type FollowUpQueueItem = {
   kind: FollowUpKind;
   scheduledAt: string;
   notes: string | null;
+  reasonCategory: string | null;
   urgency: FollowUpUrgency;
   customer: {
     id: string;
@@ -54,6 +55,7 @@ export type QualityStats = {
   satisfied: number;
   neutral: number;
   dissatisfied: number;
+  unreachable: number;
   rated: number;
   satisfactionRate: number | null;
 };
@@ -69,11 +71,15 @@ export type FollowUpQueueResponse = PaginatedResponse<FollowUpQueueItem> & {
 
 export type FollowUpHistoryItem = {
   id: string;
+  kind: FollowUpKind;
   status: 'completed' | 'cancelled' | 'converted';
   scheduledAt: string;
   completedAt: string | null;
   notes: string | null;
+  reasonCategory: string | null;
   outcomeNote: string | null;
+  satisfaction: CustomerSatisfaction | null;
+  hasComplaint: boolean;
   customer: {
     id: string;
     fullName: string;
@@ -122,20 +128,41 @@ export type CustomerCallLogType =
   | 'quality_complaint'
   | 'quality_unreachable';
 
-export type FollowUpCallResult = 'no_order' | 'declined' | 'unreachable' | 'other';
+export type FollowUpCallResult = 'call_later' | 'declined' | 'unreachable';
 
 export const FOLLOW_UP_CALL_RESULTS = [
-  'no_order',
+  'call_later',
   'declined',
   'unreachable',
-  'other',
 ] as const satisfies readonly FollowUpCallResult[];
+
+/** Rejalashtirilgan qo'ng'iroqni yakunlash — buyurtma formasiga o'tish ham shu ro'yxatda. */
+export type FollowUpCompleteResult = FollowUpCallResult | 'order';
+
+export const FOLLOW_UP_COMPLETE_RESULTS = [
+  'order',
+  'call_later',
+  'declined',
+  'unreachable',
+] as const satisfies readonly FollowUpCompleteResult[];
+
+export type CompleteFollowUpInput = {
+  result: FollowUpCompleteResult;
+  followUpScheduledAt?: string;
+  followUpReasonCategory?: string;
+  followUpNotes?: string;
+  declinedReasonCategory?: string;
+  declinedNote?: string;
+  retryScheduledAt?: string;
+  outcomeNote?: string;
+};
 
 export type CustomerCallLog = {
   id: string;
   type: CustomerCallLogType;
   phoneNumber: string;
   notes: string | null;
+  reasonCategory: string | null;
   scheduledAt: string | null;
   createdAt: string;
   operator: { id: string; fullName: string } | null;

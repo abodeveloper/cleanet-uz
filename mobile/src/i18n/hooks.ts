@@ -182,10 +182,29 @@ export function useLabels() {
         cancelled: t('subscription.states.cancelled'),
         archived: t('subscription.states.archived'),
       } as Record<string, string>,
-      orderPriority: {
-        normal: t('orderPriority.normal'),
-        express: t('orderPriority.express'),
+      orderType: {
+        standard: t('orderType.standard'),
+        express: t('orderType.express'),
       } as Record<string, string>,
+      followUpDeferReasonOptions: (
+        [
+          'comparing_prices',
+          'thinking',
+          'busy_later',
+          'quantity_pending',
+          'needed_later',
+          'other',
+        ] as const
+      ).map((value) => ({
+        value,
+        label: t(`followUpDeferReasons.${value}`),
+      })),
+      operatorDeclineReasonOptions: (
+        ['price', 'schedule', 'not_needed', 'went_elsewhere', 'other'] as const
+      ).map((value) => ({
+        value,
+        label: t(`operatorDeclineReasons.${value}`),
+      })),
     }),
     [t],
   );

@@ -43,12 +43,12 @@ import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import { useAuthStore } from "@/stores/auth-store";
 import {
-  PriorityBadge,
   InfoRow,
   InfoPanel,
   TaskCardOrderRef,
   TaskCardPhoneRow,
   ReadyOrderItemsSummary,
+  OrderBadges,
 } from "./taskCardParts";
 import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
 
@@ -171,16 +171,19 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
       className={cn(
         "overflow-hidden",
         orderCardHighlightClass({
-          priority: order.priority,
+          orderType: order.orderType,
+          isUrgent: order.isUrgent,
           status: order.status,
         }),
       )}
     >
       <CardHeader className="space-y-3 pb-3">
         <OrderHighlightStrip
-          priority={order.priority}
+          orderType={order.orderType}
+          isUrgent={order.isUrgent}
           status={order.status}
-          priorityReason={order.priorityReason}
+          urgentReason={order.urgentReason}
+          omitExpress
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base font-normal">
@@ -201,10 +204,12 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
               deliveryScheduledAt={order.deliveryScheduledAt}
               promisedAt={order.promisedAt}
             />
-            <PriorityBadge
-              priority={order.priority}
-              reason={order.priorityReason}
+            <OrderBadges
+              orderType={order.orderType}
+              isUrgent={order.isUrgent}
+              reason={order.urgentReason}
               status={order.status}
+              hideUrgent
             />
             <StatusBadge status={order.status} labels={orderStatus} />
           </div>

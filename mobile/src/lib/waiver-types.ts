@@ -4,3 +4,4 @@
  * qo'shadi (u qism mobilga taalluqli emas).
  */
 export * from '../../../frontend/src/modules/reports/waiver-type-ids';
+export { formatWaiverReason } from '../../../frontend/src/modules/reports/waiver-reason';

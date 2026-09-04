@@ -1,6 +1,6 @@
 import { FlashList } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
-import { Bell, CheckCheck, SearchX } from 'lucide-react-native';
+import { AlertTriangle, Bell, CheckCheck, SearchX } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, RefreshControl, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,8 +14,9 @@ import {
 } from '@/modules/notifications/hooks/useNotifications';
 import { useRenderNotification } from '@/modules/notifications/lib/render-notification';
 import {
-  CATEGORY_TONE,
+  isUrgentNotification,
   notificationIcon,
+  notificationTone,
 } from '@/modules/notifications/notification-icons';
 import {
   Button,
@@ -157,6 +158,7 @@ const TONE_STYLE: Record<
   primary: { bg: 'bg-primary/15', color: 'primary' },
   success: { bg: 'bg-success/15', color: 'success' },
   warning: { bg: 'bg-warning/15', color: 'warning' },
+  danger: { bg: 'bg-destructive/15', color: 'destructive' },
   muted: { bg: 'bg-muted', color: 'mutedForeground' },
 };
 
@@ -167,10 +169,16 @@ function NotificationRow({ notification }: { notification: AppNotification }) {
   const render = useRenderNotification();
   const markRead = useMarkNotificationRead();
 
-  const { title, body } = render(notification);
+  const { title, lines } = render(notification);
   const href = resolveNotificationHref(notification.data);
+  const msg =
+    typeof notification.data?.msg === 'string' ? notification.data.msg : null;
+  const urgent = isUrgentNotification(notification.type, msg);
   const Icon = notificationIcon(notification.type, notification.category);
-  const tone = TONE_STYLE[CATEGORY_TONE[notification.category] ?? 'muted'];
+  const tone =
+    TONE_STYLE[
+      notificationTone(notification.type, notification.category, msg)
+    ] ?? TONE_STYLE.muted;
 
   return (
     <Card
@@ -188,18 +196,28 @@ function NotificationRow({ notification }: { notification: AppNotification }) {
         </View>
         <View className="flex-1 gap-1">
           <View className="flex-row items-start gap-2">
-            <Text variant="bodyStrong" className="flex-1">
-              {title}
-            </Text>
+            <View className="min-w-0 flex-1 flex-row items-start gap-1">
+              {urgent ? (
+                <AlertTriangle
+                  size={14}
+                  color={colors.destructive}
+                  style={{ marginTop: 2 }}
+                />
+              ) : null}
+              <Text variant="bodyStrong" className="flex-1">
+                {title}
+              </Text>
+            </View>
             {!notification.isRead ? (
               <View className="mt-1.5 h-2 w-2 rounded-full bg-primary" />
             ) : null}
           </View>
-          {body ? (
-            <Text variant="body" tone="muted">
-              {body}
+          {/* Har fakt o'z qatorida — web bilan bir xil (o'qish oson). */}
+          {lines.map((line, i) => (
+            <Text key={i} variant="body" tone="muted">
+              {line}
             </Text>
-          ) : null}
+          ))}
           <Text variant="caption" tone="muted">
             {formatRelative(notification.createdAt)}
           </Text>

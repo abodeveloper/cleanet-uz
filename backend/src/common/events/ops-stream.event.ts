@@ -49,9 +49,15 @@ export const OPS_TOPICS_BY_ACTIVITY: Record<
   [OrderActivityType.PAYMENT_RECEIVED]: ['queues'],
   [OrderActivityType.PAYMENT_REFUNDED]: ['queues'],
   [OrderActivityType.AMOUNT_WAIVED]: [],
+  [OrderActivityType.WAIVER_REQUESTED]: [],
+  [OrderActivityType.WAIVER_APPROVED]: [],
+  [OrderActivityType.WAIVER_REJECTED]: [],
+  [OrderActivityType.STAFF_LIABILITY_CREATED]: [],
+  [OrderActivityType.STAFF_LIABILITY_SETTLED]: [],
   [OrderActivityType.DEBT_REPAID]: [],
   [OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER]: ['logistics'],
   [OrderActivityType.PAYMENT_HANDOVER_CONFIRMED]: [],
+  [OrderActivityType.PAYMENT_HANDOVER_REJECTED]: [],
   [OrderActivityType.ORDER_CLOSED]: ['logistics', 'queues'],
   [OrderActivityType.ORDER_CANCELLED]: ['workshop', 'logistics', 'queues'],
   [OrderActivityType.ORDER_SPLIT]: ['workshop', 'queues'],
@@ -63,8 +69,14 @@ export const OPS_TOPICS_BY_ACTIVITY: Record<
   [OrderActivityType.ORDER_ITEM_CORRECTED]: ['workshop'],
   // Sexdagi joy ham shu turda yangilanadi — doskadagi joy yozuvi eskirmasin.
   [OrderActivityType.ORDER_UPDATED]: ['workshop', 'logistics', 'queues'],
-  // Tezkor belgi — hamma doskada tartib/badge yangilansin.
+  // Tarixiy tur (yangi kod yubormaydi) — xarita to'liq bo'lishi shart.
   [OrderActivityType.PRIORITY_CHANGED]: ['workshop', 'logistics', 'queues'],
+  // Tur va shoshilinch — hamma doskada tartib/badge yangilansin.
+  [OrderActivityType.ORDER_TYPE_CHANGED]: ['workshop', 'logistics', 'queues'],
+  [OrderActivityType.ORDER_MARKED_URGENT]: ['workshop', 'logistics', 'queues'],
+  [OrderActivityType.ORDER_URGENT_CLEARED]: ['workshop', 'logistics', 'queues'],
+  // Va'da suriladi — muddat bo'yicha saralash o'zgaradi.
+  [OrderActivityType.PROMISE_RECALCULATED]: ['workshop', 'logistics', 'queues'],
   [OrderActivityType.ORDER_ITEMS_ADDED]: ['workshop', 'queues'],
   [OrderActivityType.ORDER_ITEM_REMOVED]: ['workshop', 'queues'],
   [OrderActivityType.STORAGE_REQUESTED]: ['queues'],

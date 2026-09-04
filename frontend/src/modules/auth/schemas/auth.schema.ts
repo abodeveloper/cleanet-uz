@@ -38,8 +38,20 @@ const nonNegativeMoney = (message: string) =>
     { message },
   );
 
+/** Inputdagi son: bo'sh bo'lmasin va oraliqdan chiqmasin. */
+const numberInRange = (min: number, max: number) =>
+  z.string().refine(
+    (val) => {
+      const n = Number(val);
+      return val.trim() !== '' && Number.isInteger(n) && n >= min && n <= max;
+    },
+    { message: `${min}–${max} oralig'ida butun son kiriting` },
+  );
+
 const actionRoleGrantSchema = z.object({
-  role: z.enum(['packager', 'washer']),
+  // Har amalning o'z rollari bor (sexga qabul — qadoqlovchi/yuvuvchi,
+  // shoshilinch — operator/kassir), shuning uchun ro'yxat umumiy.
+  role: z.enum(['packager', 'washer', 'operator', 'cashier']),
   enabled: z.boolean(),
   scope: z.enum(['all', 'selected']),
   userIds: z.array(z.string()),
@@ -70,6 +82,8 @@ export const companySettingsSchema = z
     intakePermissions: actionPermissionSchema,
     /** Omborga joylashtirish — rollar va ixtiyoriy tanlangan xodimlar. */
     warehousePermissions: actionPermissionSchema,
+    /** Shoshilinchga olish — rollar va ixtiyoriy tanlangan xodimlar. */
+    urgentPermissions: actionPermissionSchema,
     /** «Jismoniy joy» maydonlarining rejimi. */
     fieldRules: z.object({
       intake_location: z.enum(['off', 'optional', 'required']),
@@ -77,6 +91,28 @@ export const companySettingsSchema = z
       packaging_rack: z.enum(['off', 'optional', 'required']),
       warehouse_location: z.enum(['off', 'optional', 'required']),
     }),
+    /**
+     * Vaqt qoidalari (matn — inputdan keladi). Chegaralar backenddagi
+     * `COMPANY_TIMING_LIMITS` bilan bir xil.
+     */
+    timingRules: z.object({
+      drying_hours: numberInRange(0, 72),
+      reminder_first_minutes: numberInRange(0, 720),
+      reminder_last_minutes: numberInRange(0, 180),
+      day_reminder_hour: numberInRange(0, 23),
+      storage_notice_days: numberInRange(0, 14),
+      debt_notice_days: numberInRange(0, 30),
+      quality_call_hour: numberInRange(0, 23),
+      express_wait_minutes: numberInRange(5, 480),
+      express_stage_minutes: numberInRange(5, 1440),
+      urgent_wait_minutes: numberInRange(5, 480),
+      urgent_stage_minutes: numberInRange(5, 1440),
+      standard_lead_days: numberInRange(0, 30),
+      express_lead_days: numberInRange(0, 30),
+      promise_hour: numberInRange(0, 23),
+    }),
+    /** Va'da muddati avtomatik hisoblansinmi. */
+    autoPromiseEnabled: z.boolean(),
     /** Buyurtma tarixi saqlash muddati. Bo'sh yoki 0 = cheksiz. */
     orderHistoryRetentionDays: z.string().refine(
       (val) => {
@@ -102,15 +138,6 @@ export const companySettingsSchema = z
       .optional(),
     telegramBotToken: z.string().optional(),
     telegramWebhookSecret: z.string().optional(),
-  })
-  .refine(
-    (data) =>
-      (Number(data.waiverCommentThreshold) || 0) <=
-      (Number(data.waiverMaxAmount) || 0),
-    {
-      message: 'Izohsiz kechish chegarasi maksimal summadan oshmasligi kerak',
-      path: ['waiverCommentThreshold'],
-    },
-  );
+  });
 
 export type CompanySettingsFormData = z.infer<typeof companySettingsSchema>;

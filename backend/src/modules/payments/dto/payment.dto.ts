@@ -15,6 +15,7 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { PaymentMethod, WaiverType } from '../../../common/enums';
+import { HandoverDisputeReason } from '../../../common/settings/handover-dispute';
 
 /**
  * Bitta "tender" qatori — to'lovning bitta usul bilan berilgan qismi.
@@ -161,7 +162,7 @@ export class ConfirmDriverHandoverDto {
 /**
  * Bitta to'lovni kassada qabul qilish.
  * `amount` — faqat naqd uchun qisman qabul (ixtiyoriy). Berilmasa — to'liq.
- * Click/terminal har doim to'liq tasdiqlanadi.
+ * Click/terminal to'liq tasdiq — `confirm-handover`; farq/rad — `resolve-digital-handover`.
  */
 export class ConfirmHandoverDto {
   @ApiPropertyOptional({
@@ -175,16 +176,57 @@ export class ConfirmHandoverDto {
   amount?: number;
 }
 
-export class RepayDebtDto extends WaiverFieldsDto {
-  // 0 bo'lishi mumkin (agar faqat kechish qilinsa)
-  @ApiProperty()
+/**
+ * Click/terminal: tasdiqlangan summa + farq sababi.
+ * verifiedAmount = 0 → to‘liq rad; claimed dan kam → qisman.
+ */
+export class ResolveDigitalHandoverDto {
+  @ApiProperty({
+    description:
+      'Chek/kabinet bo‘yicha tasdiqlangan summa (0 = to‘liq rad).',
+  })
+  @Type(() => Number)
   @IsNumber()
   @Min(0)
-  amount: number;
+  verifiedAmount: number;
 
-  /** To‘lov bo‘lsa majburiy; faqat kechishda ixtiyoriy. */
+  @ApiPropertyOptional({
+    enum: HandoverDisputeReason,
+    description: 'Farq bo‘lsa majburiy',
+  })
+  @IsOptional()
+  @IsEnum(HandoverDisputeReason)
+  reason?: HandoverDisputeReason;
+
+  @ApiPropertyOptional({ description: 'Farq/rad izohi (farqda majburiy)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+export class RepayDebtDto extends WaiverFieldsDto {
+  /** Eski API — bitta usul. `lines` bo‘lsa e'tiborsiz qolinadi. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  amount?: number;
+
   @ApiPropertyOptional({ enum: PaymentMethod })
-  @ValidateIf((o: RepayDebtDto) => Number(o.amount) > 0)
+  @ValidateIf(
+    (o: RepayDebtDto) =>
+      !(o.lines && o.lines.length > 0) && Number(o.amount) > 0,
+  )
   @IsEnum(PaymentMethod)
   paymentMethod?: PaymentMethod;
+
+  /** Naqd + Click kabi aralash to'lov. */
+  @ApiPropertyOptional({ type: [TenderLineDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(3)
+  @ValidateNested({ each: true })
+  @Type(() => TenderLineDto)
+  lines?: TenderLineDto[];
 }

@@ -49,21 +49,11 @@ export function isDeliveryCompleted(task: DriverTask) {
   );
 }
 
-export function getDriverTaskStatusKey(
-  task: DriverTask,
-  phase: 'pickup' | 'delivery',
-  stage?: string,
-): string {
-  if (phase === 'pickup') {
-    if (stage === 'picked_up') return 'driver_pickup_done';
-    if (task.status === 'in_transit') return 'driver_pickup_en_route';
-    return 'driver_pickup_pending';
-  }
-  if (task.status === 'ready_for_delivery') return 'driver_delivery_scheduled';
-  if (isDeliveryCompleted(task) || stage === 'delivered') return 'driver_delivery_done';
-  if (task.status === 'out_for_delivery') return 'driver_delivery_en_route';
-  return task.status;
-}
+export {
+  getDriverTaskStatusKey,
+  getDriverElapsedContext,
+  isDriverPickupPendingIntake,
+} from '@/modules/orders/utils/driver-task-status';
 
 export function pickupItemMeasure(item: DriverTaskItem): string | null {
   if (item.unitType === 'kg') {
@@ -100,6 +90,13 @@ export type TaskCardPricedItem = {
   area?: string | null;
   quantity?: number | null;
 };
+
+export function taskItemPricedService(item: TaskCardPricedItem) {
+  if (!item.unitType || item.servicePricePerUnit == null || item.servicePricePerUnit === '') {
+    return undefined;
+  }
+  return { pricePerUnit: item.servicePricePerUnit, unitType: item.unitType };
+}
 
 export function taskItemUnitPriceLine(
   item: TaskCardPricedItem,

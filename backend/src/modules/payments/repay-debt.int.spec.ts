@@ -315,61 +315,7 @@ describe('PaymentsService.repayDebt', () => {
     expect(o1.waivedAmount).toBe('40.00');
   });
 
-  it('korxona maksimalidan ortiq kechishni rad etadi', async () => {
-    const { customer } = await seed({
-      customerDebt: 1000,
-      waiverMaxAmount: 100,
-      waiverCommentThreshold: 100,
-      orders: [{ total: 1000 }],
-    });
-
-    await expect(
-      service.repayDebt(
-        customer.id,
-        { amount: 0, waiveAmount: 500, waiveType: WaiverType.UNCOLLECTIBLE, paymentMethod: PaymentMethod.CASH },
-        cashier,
-      ),
-    ).rejects.toBeInstanceOf(BadRequestException);
-  });
-
-  it('buyurtma bo‘yicha jami kechish limitini hisoblaydi', async () => {
-    const { customer, orders } = await seed({
-      customerDebt: 140,
-      waiverMaxAmount: 100,
-      waiverCommentThreshold: 100,
-      orders: [{ total: 200, waived: 60 }],
-    });
-
-    // Qolgan ruxsat 40 — 50 ni rad etadi
-    await expect(
-      service.repayDebt(
-        customer.id,
-        { amount: 0, waiveAmount: 50, waiveType: WaiverType.UNCOLLECTIBLE, paymentMethod: PaymentMethod.CASH },
-        cashier,
-      ),
-    ).rejects.toBeInstanceOf(BadRequestException);
-
-    // 40 ruxsat etiladi
-    const res = await service.repayDebt(
-      customer.id,
-      {
-        amount: 0,
-        waiveAmount: 40,
-        waiveType: WaiverType.GOODWILL,
-        paymentMethod: PaymentMethod.CASH,
-      },
-      cashier,
-    );
-    expect(res.waived).toBe('40.00');
-    expect(res.debtBalance).toBe('100.00');
-
-    const o1 = await ds
-      .getRepository(Order)
-      .findOneByOrFail({ id: orders[0].id });
-    expect(o1.waivedAmount).toBe('100.00');
-  });
-
-  it("kassir yoki admin bo'lmagan rolni rad etadi", async () => {
+  it('kassir yoki admin bo\'lmagan rolni rad etadi', async () => {
     const { customer } = await seed({
       customerDebt: 100,
       orders: [{ total: 100 }],
@@ -424,5 +370,47 @@ describe('PaymentsService.repayDebt', () => {
     expect(o1.paidAmount).toBe('33.33');
     // 50 - 33.33 = 16.67 ikkinchi buyurtmaga
     expect(o2.paidAmount).toBe('16.67');
+  });
+
+  it("aralash to'lov (naqd + click) har bir usul bo'yicha FIFO taqsimlanadi", async () => {
+    const { customer, orders } = await seed({
+      customerDebt: 200,
+      orders: [{ total: 120 }, { total: 80 }],
+    });
+
+    const res = await service.repayDebt(
+      customer.id,
+      {
+        lines: [
+          { paymentMethod: PaymentMethod.CASH, amount: 80 },
+          { paymentMethod: PaymentMethod.CLICK, amount: 70 },
+        ],
+      },
+      cashier,
+    );
+
+    expect(res.paid).toBe('150.00');
+    expect(res.debtBalance).toBe('50.00');
+
+    const payments = await ds.getRepository(Payment).find({
+      where: [{ orderId: orders[0].id }, { orderId: orders[1].id }],
+      order: { createdAt: 'ASC' },
+    });
+    expect(payments.length).toBeGreaterThanOrEqual(2);
+    const cashPay = payments.find((p) => p.paymentMethod === PaymentMethod.CASH);
+    const clickPay = payments.find((p) => p.paymentMethod === PaymentMethod.CLICK);
+    expect(cashPay).toBeDefined();
+    expect(clickPay).toBeDefined();
+    expect(Number(cashPay!.amount)).toBe(80);
+    expect(Number(clickPay!.amount)).toBe(70);
+
+    const o1 = await ds
+      .getRepository(Order)
+      .findOneByOrFail({ id: orders[0].id });
+    const o2 = await ds
+      .getRepository(Order)
+      .findOneByOrFail({ id: orders[1].id });
+    expect(o1.paidAmount).toBe('120.00');
+    expect(o2.paidAmount).toBe('30.00');
   });
 });

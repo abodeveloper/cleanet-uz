@@ -3,28 +3,34 @@ import type { UpdateOrderAdminFormData } from '../schemas/admin-order.schema';
 
 type DiscountFormData = Pick<
   CreateOrderFormData | UpdateOrderAdminFormData,
-  'discountEnabled' | 'discountPercent' | 'discountAmount' | 'servicePriceOverrides'
+  | 'discountEnabled'
+  | 'servicePriceEnabled'
+  | 'discountPercent'
+  | 'discountAmount'
+  | 'servicePriceOverrides'
 >;
 
+/**
+ * Ikki mustaqil sozlama:
+ * - servicePriceEnabled → kelishilgan birlik narxi (katalogdan past/yuqori)
+ * - discountEnabled → buyurtma chegirmasi (foiz / summa)
+ */
 export function buildDiscountPayload(data: DiscountFormData) {
-  if (!data.discountEnabled) {
-    return {
-      discountType: 'none' as const,
-      discountPercent: 0,
-      discountValue: 0,
-      servicePriceOverrides: [] as { serviceId: string; unitPrice: number }[],
-    };
-  }
-
   return {
     discountType: 'none' as const,
-    discountPercent: Number(data.discountPercent) || 0,
-    discountValue: Number(data.discountAmount) || 0,
-    servicePriceOverrides: data.servicePriceOverrides
-      .filter((row) => row.serviceId && row.unitPrice)
-      .map((row) => ({
-        serviceId: row.serviceId,
-        unitPrice: Number(row.unitPrice),
-      })),
+    discountPercent: data.discountEnabled
+      ? Number(data.discountPercent) || 0
+      : 0,
+    discountValue: data.discountEnabled
+      ? Number(data.discountAmount) || 0
+      : 0,
+    servicePriceOverrides: data.servicePriceEnabled
+      ? data.servicePriceOverrides
+          .filter((row) => row.serviceId && row.unitPrice)
+          .map((row) => ({
+            serviceId: row.serviceId,
+            unitPrice: Number(row.unitPrice),
+          }))
+      : [],
   };
 }

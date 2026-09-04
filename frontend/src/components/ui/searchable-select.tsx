@@ -1,9 +1,13 @@
-import * as React from 'react';
-import { Check, ChevronDown, Search } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { cn } from '@/lib/utils';
+import * as React from "react";
+import { Check, ChevronDown, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 
 export interface SearchableSelectOption {
   value: string;
@@ -25,14 +29,16 @@ interface SearchableSelectProps {
 }
 
 function normalizeSearchText(text: string) {
-  return text.toLowerCase().replace(/\s+/g, '');
+  return text.toLowerCase().replace(/\s+/g, "");
 }
 
 function matchesSearch(query: string, option: SearchableSelectOption) {
   const normalizedQuery = normalizeSearchText(query);
   if (!normalizedQuery) return true;
 
-  const haystack = normalizeSearchText(`${option.label} ${option.keywords ?? ''}`);
+  const haystack = normalizeSearchText(
+    `${option.label} ${option.keywords ?? ""}`,
+  );
   return haystack.includes(normalizedQuery);
 }
 
@@ -40,24 +46,26 @@ export function SearchableSelect({
   value,
   onValueChange,
   options,
-  placeholder = 'Tanlang',
-  searchPlaceholder = 'Qidirish...',
-  emptyMessage = 'Natija topilmadi',
+  placeholder = "Tanlang",
+  searchPlaceholder = "Qidirish...",
+  emptyMessage = "Natija topilmadi",
   disabled,
-  emptyValue = '__empty__',
+  emptyValue = "__empty__",
   className,
   id,
 }: SearchableSelectProps) {
   const [open, setOpen] = React.useState(false);
-  const [query, setQuery] = React.useState('');
+  const [query, setQuery] = React.useState("");
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   const selectedOption = options.find((option) => option.value === value);
-  const filteredOptions = options.filter((option) => matchesSearch(query, option));
+  const filteredOptions = options.filter((option) =>
+    matchesSearch(query, option),
+  );
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
-      setQuery('');
+      setQuery("");
     }
     setOpen(nextOpen);
   };
@@ -73,8 +81,8 @@ export function SearchableSelect({
           aria-expanded={open}
           disabled={disabled}
           className={cn(
-            'min-w-0 w-full justify-between bg-muted/80 px-4 font-normal hover:bg-muted/80 dark:bg-muted dark:hover:bg-muted',
-            !selectedOption && 'text-muted-foreground',
+            "min-w-0 w-full justify-between bg-muted/80 px-4 font-normal hover:bg-muted/80 dark:bg-muted dark:hover:bg-muted",
+            !selectedOption && "text-muted-foreground",
             className,
           )}
         >
@@ -106,7 +114,7 @@ export function SearchableSelect({
             placeholder={searchPlaceholder}
             className="h-10 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
             onKeyDown={(event) => {
-              if (event.key === 'Escape') {
+              if (event.key === "Escape") {
                 event.stopPropagation();
                 setOpen(false);
               }
@@ -123,8 +131,8 @@ export function SearchableSelect({
                   key={option.value || emptyValue}
                   type="button"
                   className={cn(
-                    'relative flex w-full cursor-default select-none items-center rounded-md py-2 pl-2 pr-8 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground',
-                    isSelected && 'bg-accent/60',
+                    "relative flex w-full cursor-default select-none items-center rounded-md py-2 pl-2 pr-8 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground",
+                    isSelected && "bg-accent/60",
                   )}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => {

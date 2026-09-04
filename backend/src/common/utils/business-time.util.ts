@@ -50,6 +50,27 @@ export function nextDayAtBusinessHour(base: Date, hour: number): Date {
   return new Date(businessWallMs - BUSINESS_OFFSET_MS);
 }
 
+// `base` biznes kunidan `days` kun keyingi kunning belgilangan soati (biznes
+// vaqti) — UTC Date. `days = 0` → o'sha kunning o'zi.
+// Va'da muddati shu yerdan chiqadi: «3 kundan keyin 18:00 gacha».
+export function businessDayAtHour(
+  base: Date,
+  days: number,
+  hour: number,
+): Date {
+  const bd = new Date(base.getTime() + BUSINESS_OFFSET_MS);
+  const wallMs = Date.UTC(
+    bd.getUTCFullYear(),
+    bd.getUTCMonth(),
+    bd.getUTCDate() + days,
+    hour,
+    0,
+    0,
+    0,
+  );
+  return new Date(wallMs - BUSINESS_OFFSET_MS);
+}
+
 const UZ_MONTHS = [
   'yanvar',
   'fevral',

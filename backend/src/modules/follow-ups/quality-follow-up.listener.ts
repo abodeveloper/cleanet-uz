@@ -14,9 +14,10 @@ import { nextDayAtBusinessHour } from '../../common/utils/business-time.util';
 import { Company } from '../../entities/company.entity';
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
 import { Order } from '../../entities/order.entity';
+import { CompanyTimingsService } from '../../common/services/company-timings.service';
+import { COMPANY_TIMINGS } from '../../common/settings/timing-rules';
 
-// Sifat baholash qo'ng'irog'i ertasi kuni shu soatga (biznes vaqti) rejalashtiriladi.
-const QUALITY_CALL_HOUR = 10;
+// Qaysi soatga rejalashtirilishi korxona sozlamasidan (`quality_call_hour`).
 
 // Buyurtma "yetkazib bo'lindi / yopildi" holatiga o'tishini bildiruvchi hodisalar.
 // Ikkalasi ham buyurtma mijozga topshirilganini anglatadi — qaysi oqim ishlatilishiga
@@ -41,6 +42,7 @@ export class QualityFollowUpListener {
     private readonly orderRepo: Repository<Order>,
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
+    private readonly timings: CompanyTimingsService,
   ) {}
 
   @OnEvent(ORDER_ACTIVITY_EVENT, { async: true })
@@ -77,9 +79,13 @@ export class QualityFollowUpListener {
     });
     if (existingForOrder) return;
 
+    const callHour = await this.timings.valueOf(
+      companyId,
+      COMPANY_TIMINGS.QUALITY_CALL_HOUR,
+    );
     const scheduledAt = nextDayAtBusinessHour(
       order.deliveredAt ?? new Date(),
-      QUALITY_CALL_HOUR,
+      callHour,
     );
 
     // Bir mijozga o'sha kunga allaqachon PENDING sifat qo'ng'irog'i bo'lsa — takrorlamaymiz

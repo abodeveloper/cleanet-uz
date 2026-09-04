@@ -27,8 +27,8 @@ Bilim bazasi kod bilan sinxron bo'lishi SHART. Ikki qatlam:
 
 **Majburiy qoida:** quyidagilarni o'zgartirsang, `knowledge/index.ts` dagi tegishli
 bo'limni ham yangila:
-- `OrderLifecycleStatus`, `UserRole`, `OrderFulfillmentMode`, `ExpenseStatus`,
-  `ExpensePaidBy`, `PaymentMethod` — yangi kodni tushuntir
+- `OrderLifecycleStatus`, `UserRole`, `OrderFulfillmentMode`, `OrderType`,
+  `ExpenseStatus`, `ExpensePaidBy`, `PaymentMethod` — yangi kodni tushuntir
 - `frontend/src/App.tsx` yangi marshrut — `menus-pages` bo'limiga qo'sh
 
 **Guard:** `knowledge/knowledge-sync.spec.ts` yuqoridagilar tushuntirilmasa testni
@@ -124,6 +124,129 @@ Defaultlar bugungi xatti-harakat: `intake_location` — off (yangi),
 DTO'da emas — `@IsNotEmpty` qo'ysang sozlama ishlamay qoladi. Frontend faqat
 ko'rsatadi/yashiradi (`lib/field-rules.ts`), qaror har doim serverda.
 
+## Sozlanadigan MUDDATLAR (MUHIM)
+
+Vaqtga bog'liq raqamlar kodda qotib turmasin: quritish qancha davom etadi,
+eslatma qancha oldin keladi, tezkor buyurtma qancha kutadi — bularning
+hammasi korxonaga qarab boshqacha.
+
+**Yagona manba:** `backend/src/common/settings/timing-rules.ts`
+(`COMPANY_TIMINGS`). Saqlash: `companies.timing_rules` (JSONB).
+Defaultlar bugungi xatti-harakat: `drying_hours` = **0** (quritish
+kutilmaydi), eslatma 60/15 daqiqa, tezkor 20/45 daqiqa.
+
+- **Quritish** — `drying_hours > 0` bo'lsa yuvilgan buyum DARHOL qadoqlashga
+  tayyor emas. Router «tayyor bo'ladi: <vaqt>» deb yozadi
+  (`item_drying`), «tayyor» xabarini esa scheduler yuboradi
+  (`dryingReadyReminders` → `item_dry_ready`). 0 bo'lsa eski yo'l:
+  `item_washed` darhol ketadi.
+- **Scheduler barcha korxonalarni bir tikda ko'radi**, shuning uchun so'rov
+  oynasi eng KENG sozlama bo'yicha ochiladi, keyin har buyurtma o'z
+  korxonasining chegarasi bilan filtrlanadi
+  (`CompanyTimingsService.forCompanies` — bitta so'rov, N+1 emas).
+- Eslatma «claim» kaliti sozlamaga bog'liq emas (`pickupFirst:` / `pickupLast:`),
+  aks holda sozlama o'zgarganda eslatma qayta yuborilardi.
+- **Quritish faqat bildirishnoma emas — NAVBAT ham.** Hali quriyotgan buyum
+  qadoqlovchi navbatida ko'rinmaydi va `startPackaging` uni rad etadi
+  (`applyDryingFilter`, `ensureDried` — `orders.service.ts`). Faqat xabarni
+  kechiktirish yetmaydi: ro'yxatda tursa qadoqlovchi ho'l buyumni qadoqlab
+  yuboradi. Bosh sahifadagi hisob ham shu filtr bilan.
+
+**Shoshilinch — tezkordan ALOHIDA chegara.** Ikkalasi bitta sozlamani
+ishlatsa shoshilinchning ma'nosi qolmaydi, shuning uchun `urgent_wait_minutes`
+va `urgent_stage_minutes` alohida (defaultlari qat'iyroq: 10/25 ↔ 20/45).
+Guard: `timing-rules.spec.ts` shoshilinch chegarasi kichikroq ekanini
+tekshiradi.
+
+**Va'da muddati** — `standard_lead_days` (3), `express_lead_days` (1) va
+`promise_hour` (18). Bu — «defaultlar bugungi xatti-harakat» qoidasining
+ATAYLAB qilingan istisnosi: avtomatik va'da yangi imkoniyat, uni butunlay
+o'chirish `companies.auto_promise_enabled` bilan. 0 kun = «o'sha kuni»
+(tezkor xizmatda haqiqiy holat), shuning uchun o'chirgich alohida.
+Tezkor standartdan uzoq bo'lolmaydi — `applyLeadDaysInvariant` saqlashda
+ham, o'qishda ham qisadi. Batafsil: «Buyurtma turi, shoshilinch va va'da».
+
+**Kunga bog'liq eslatmalar** (qarz, ombordan topshirish) `*_notice_days` bilan
+necha kun oldin yuborilishini, `day_reminder_hour` bilan esa qaysi soatda
+yuborilishini oladi. 0 kun = faqat o'sha kuni. Sifat qo'ng'irog'i soati —
+`quality_call_hour`.
+
+Sozlamalar UI: «Sozlamalar → Ish qoidalari → Muddat va eslatma sozlamalari»
+(to'rt guruh: Va'da muddati, Sex, Eslatmalar, Tezkor va shoshilinch).
+
+**Sozlanmasligi kerak bo'lganlar** (ataylab kodda): cron oralig'i, so'rov
+oynasi chegaralari (`MAX_REMINDER_LEAD_MINUTES` va h.k.), bruteforce
+oynasi/chegarasi (xavfsizlik), obuna ogohlantirish kunlari (platforma
+qoidasi), push token eskirishi, biznes vaqt mintaqasi.
+
+## Buyurtma turi, shoshilinch va va'da muddati (MUHIM)
+
+Ilgari `orders.priority` (normal/express/urgent) ikkita mustaqil tushunchani
+bitta ustunda saqlardi va «standart + shoshilinch» ni ifodalab bo'lmasdi.
+Endi ular **ajratilgan**:
+
+- **`orders.order_type`** (`OrderType`: `standard` | `express`) — mijoz bilan
+  tuzilgan shartnoma, ya'ni MUDDAT. Qabulda tanlanadi, kamdan-kam o'zgaradi.
+- **`orders.is_urgent`** (bool + `urgent_reason`, `urgent_marked_at/by`) —
+  dispetcherlik bayrog'i, «hozir shu bilan shug'ullaning». Turdan MUSTAQIL:
+  standart buyurtma ham shoshilinch bo'ladi. Sabab MAJBURIY.
+
+**Aralashtirmang:** shoshilinch muddatni o'zgartirmaydi, faqat navbatdagi
+o'rnini. Mijoz bilan yangi sanaga kelishilgan bo'lsa — va'dani alohida
+o'zgartirish kerak.
+
+### Navbat tartibi — bitta manba
+
+`common/utils/order-queue-rank.util.ts` (`queueRank` + `queueRankSql`) va uning
+web/mobil oynasi `frontend/src/modules/orders/utils/queue-rank.ts`. Tartib:
+**shoshilinch → kechikkan → bugun → tezkor → standart → eng yaqin muddat.**
+Shoshilinch muddatdan ham oldinda — «hamma ishni qo'yib turib shuni qiling»
+degani shu. Yangi ro'yxat yozsang shu funksiyani chaqir, o'z CASE'ingni yozma
+(ilgari tartib uch xil joyda uch xil edi).
+
+### Va'da muddati avtomatik
+
+`common/utils/promise-deadline.util.ts` + `common/services/order-promise.service.ts`.
+
+- Sanoq **buyum qo'lga tekkan kundan** (`orders.picked_up_at` — haydovchi olib
+  keldi yoki mijoz o'zi keltirdi), buyurtma yaratilgan kundan EMAS.
+- **Buyum olinmaguncha MUDDAT YO'Q** (`promised_at` = null). Haydovchi qachon
+  boradi — oldindan noma'lum, shuning uchun qabulda taxminiy sana qo'yish
+  mijozga soxta va'da berish bo'lardi (va yetib bormagan buyurtma «kechikkan»
+  bo'lib ko'rinardi). `computePromisedAt` `picked_up_at` bo'lmasa `null`
+  qaytaradi — yaratishda ham, tur o'zgarganda ham.
+- Muddat `picked_up_at` yozilganda paydo bo'ladi
+  (`refreshPromiseAfterIntake`) va `PROMISE_RECALCULATED` jurnalga tushadi.
+- **`promise_manual = true` bo'lsa hech qachon bosilmaydi** — operator mijoz
+  bilan boshqa sanaga kelishgan bo'lishi mumkin. Admin tahririda sana berilsa
+  `true`, `null` berilsa avtomatikka qaytadi.
+- Joyida yuvishda kun qo'shilmaydi: va'da = `on_site_scheduled_at`.
+- **Qabulda sana ko'rsatilmaydi ham, kiritilmaydi ham** — u hali mavjud emas.
+  Forma faqat QOIDANI yozadi: «Buyum olingandan keyin 4 kun ichida
+  topshiriladi» (`utils/promise-preview.ts` → `promiseLeadDays`, kun soni
+  `/orders/form-data` → `promiseRules` dan). Kun sonini matnga qotirmang —
+  u korxona sozlamasidan keladi.
+- Bo'sh sana maydoni turgan bo'lsa operator uni to'ldiradi, to'ldirilishi
+  bilan `promise_manual` yoqilib, buyum qabul qilinganda avtomatik hisoblash
+  O'CHIB qoladi. Shuning uchun qo'lda kiritish faqat «Boshqa sana kelishildi»
+  tugmasi ortida. Tahrir oynasida maydon ochiq — u yerda o'zgartirish ataylab
+  qilinadi.
+
+### Kim shoshilinchga ola oladi
+
+`COMPANY_ACTIONS.ORDER_MARK_URGENT` — sozlanadigan amal (default: operator +
+rahbar; kassirga ham berish mumkin). Endpoint `PATCH /orders/:id/urgent`,
+`@RequiresAction` bilan. To'rtala ulash qoidasi shu amalga ham taalluqli.
+
+### UI
+
+- Shoshilinch va tezkor — IKKITA alohida badge, biri ikkinchisini yashirmaydi
+  (`OrderBadges`, `OrderHighlightStrip`).
+- Ro'yxatda alohida sahifa YO'Q: `/orders` dagi tez-filtr chiplari
+  (`Hammasi | Shoshilinch | Tezkor | Kechikkan`) va sidebar «Buyurtmalar»
+  bandidagi qizil badge (`NavBadgeKey: 'urgent'`, soni `ops-counts` dan).
+  `/orders?urgent=true` havola qilinadi.
+
 ## Buyurtma tarixi (jurnal) — yozish qoidalari (MUHIM)
 
 `order_activity_logs` — nizoda dalil bo'ladigan yozuv. Har bir yozuv uch savolga
@@ -187,6 +310,89 @@ tekshiradi.
 
 **Kanal holati:** Telegram real ishlaydi (platforma/korxona boti). SMS —
 `sms.channel.ts` hozircha faqat log qiladi, provayder ulanmagan.
+
+## Bildirishnoma matni — KIM, QANCHA, KIMGA (MUHIM)
+
+Har bir bildirishnoma uch savolga javob bersin: **kim qildi, qancha pul, qaysi
+mijoz.** «Haydovchi buyurtmani qabul qildi» degan xabar foydasiz — korxonada
+o'nlab haydovchi bor.
+
+- **Aktyor — LAVOZIM + ISM** («Haydovchi Bekzod Ergashev»). Tartib ataylab
+  shunday: ko'z avval bosqichni ilg'aydi, keyin ismni o'qiydi. Router uni
+  `resolveActor(event)` orqali bir marta yechadi va `data()` har bir xabarga
+  `actorRole` + `actorName` qo'shadi — qo'lda yozish shart emas.
+  Rol **bazadagi joriy roldan** olinadi (`recipients.actorById`), hodisadagi
+  `performedByRole` faqat zaxira.
+- **Sarlavha yoki tana?** Boshqa xodimning tugallangan ishi haqidagi xabarda
+  aktyor SARLAVHADA ega bo'ladi («{{actor}} to'lovni qabul qildi»). Qabul
+  qiluvchining o'z vazifasi haqidagi xabarda sarlavha buyruq bo'lib qoladi,
+  aktyor esa TANAGA tushadi («{{actor}} tayinladi»).
+- **Tana — `·` bilan ajratilgan faktlar:** summa · usul · mijoz · keyingi qadam.
+  Frontend `·` bo'yicha bo'lib, ma'lumoti yetmagan qismni TASHLAB YUBORADI
+  (`render-notification.ts` → `fillSegments`). Shu sababli har bir ixtiyoriy
+  qism uchun alohida kalit yaratish shart emas, eski yozuvlar esa kesik matn
+  ko'rsatmaydi. Sarlavha bo'linmaydi: to'ldirib bo'lmasa saqlangan sarlavha
+  ko'rsatiladi.
+- **Xom qiymat yuboring, tayyor matn emas.** `method: 'cash'` (kod), `amount`
+  (raqam), `tender` (qatorlar) — nom va formatlash frontendda, foydalanuvchi
+  tilida bo'ladi. Backenddagi o'zbekcha matn faqat Telegram/push uchun
+  (`notification-actor.ts`: `actorLabelUz`, `moneyUz`, `paymentMethodLabelUz`).
+- **Valyuta so'zi FAQAT shablonda.** Renderer `formatNumber` beradi, shablon
+  esa `{{amount}} so'm` deb yozadi (ru: `сум`, en: `UZS`). `formatMoney` bu
+  yerda ishlatilmaydi: u «so'm» ni o'zi qo'shadi (ekranda «10 000 so'm so'm»
+  chiqadi) va uni hamma tilda o'zbekcha yozadi.
+- **Son 0 bo'lsa parametr yubormang** — aks holda «0 ta buyum» chiqadi.
+- **Raqamlar HODISADAN olinadi, buyurtma qatoridan emas (MUHIM).**
+  `activityLogService.log()` hodisani biznes tranzaksiyasi ICHIDA yuboradi,
+  tinglovchi esa buyurtmani boshqa ulanishdan qayta o'qiydi va hali commit
+  bo'lmagan `paid_amount` / `waived_amount` / yangi buyumlarni KO'RMAYDI.
+  To'liq to'langan buyurtma shu sababli «qarz bilan yopildi — Qarz: 142 500»
+  bo'lib chiqqan edi. Shuning uchun summa, qarz va buyum soni
+  `event.metadata` dan olinadi (`metaNum`, `metaCount`), buyurtma qatori faqat
+  ZAXIRA (eski yozuvlar uchun). O'zgarmaydigan maydonlar — mijoz, buyurtma
+  raqami — qatordan olinaveradi.
+  Guard: `notification-order-closed.spec.ts`.
+- **Sarlavhadagi so'z tanada takrorlanmasin.** «Sexga buyurtma keldi — qabul
+  qiling» + «...qabul qiling» — ikki marta. Sarlavha nima bo'lganini, tana
+  esa tafsilot va keyingi qadamni aytadi.
+- **Buyurtma darajasidagi xabarda aktyor ko'rsatilmaydi.** `order_packaged`
+  oxirgi buyum qadoqlanganda chiqadi, ya'ni aktyor — faqat o'sha buyumni
+  qadoqlagan xodim, butun buyurtmaniki emas. Uni «qadoqlagan» deb ko'rsatish
+  chalg'ituvchi, hammasini sanash esa operatorga keraksiz: u yetkazishni
+  rejalashtiradi, kim qadoqlagani buyum tarixida turadi.
+- **Buyruq faqat ishni BAJARADIGAN odamga (MUHIM).** Bitta hodisa ko'pincha
+  ikki auditoriyaga ketadi: bosqichni bajaruvchi xodim va uni kuzatuvchi
+  operator/rahbar. Ularga bir xil matn yuborilmaydi — «Tezkor buyurtma hali
+  olinmadi · O'zingizga oling» rahbarning ekranida ma'nosiz turardi (u
+  buyurtmani olmaydi, faqat haydovchi tayinlaydi). Nazorat varianti `_watch`
+  kaliti bilan alohida yuboriladi: unda buyruq yo'q yoki nazoratchining o'z
+  amali («Haydovchi tayinlang», «Nega kechikayotganini aniqlang»).
+  Ro'yxatlar kesishmasin — nazoratchi ayni paytda bajaruvchi bo'lsa, unga
+  faqat bajaruvchi varianti boradi. Guard: `notification-audience.spec.ts`.
+- **Muddat matni sutkadan oshsa kun bilan yoziladi** — «39 soat 25 daqiqa»
+  emas, «1 kun 15 soat» (`formatRemaining` — backend va frontendda bir xil).
+- **Mijoz ismi HECH QACHON yorliqsiz turmaydi.** Yolg'iz «Sardor Rahimov»
+  qatori xabarda «bu nima — mijozmi, xodimmi?» degan savol tug'diradi. Ism
+  har doim `Mijoz: {{customer}}` shaklida, sarlavhada emas — tanada.
+  Xuddi shunday son ham: «3 ta buyum» emas, «Buyumlar soni: 3 ta».
+  Guard: `notification-messages-coverage.spec.ts` yolg'iz `{{customer}}` va
+  yorliqsiz boshlanadigan `{{itemCount}}` segmentini rad etadi.
+- **Mijoz ismi faqat kerak joyda.** Xodim mijoz bilan aloqaga chiqadigan
+  xabarda (yangi buyurtma, tayinlash, yetkazish, eslatma, to'lov, qarz) —
+  kerak. Sex/ombor/kassa ichidagi harakatda buyurtma raqami yetarli.
+
+**Yangi matn qo'shsangiz ikkalasini qiling:**
+1. Kalitni `notifications/notification-messages.ts` (`NOTIFICATION_MESSAGE_KEYS`)
+   ga qo'shing — router faqat shu turdagi kalitni yubora oladi (TypeScript).
+2. `frontend/src/i18n/locales/*` → `notif` blokiga **to'rtala tilda** yozing.
+
+**Guard:** `notification-messages-coverage.spec.ts` — har bir kalit to'rtala
+tilda borligini, sarlavhasi borligini va lokal faylda o'lik (hech kim
+yubormaydigan) kalit qolmaganini tekshiradi. Schedulerdagi `msg:` qiymatlari
+ham ro'yxat bilan solishtiriladi. Bundan tashqari shablonni namuna qiymatlar
+bilan TO'LDIRIB ko'radi va yonma-yon takrorlangan so'zni («so'm so'm») hamda
+noma'lum `{{parametr}}` ni tutib qoladi; renderer `formatMoney` ishlatmasligini
+ham tekshiradi.
 
 ## Platforma (super admin) tomoni — MUHIM
 

@@ -1,5 +1,7 @@
 import {
+  AlertTriangle,
   Banknote,
+  CalendarClock,
   CheckCircle2,
   CircleDot,
   HandCoins,
@@ -61,8 +63,14 @@ export function activityTypeIcon(type: string): LucideIcon {
     case 'order_item_corrected':
     case 'order_updated':
       return Pencil;
+    case 'order_marked_urgent':
+      return AlertTriangle;
+    case 'order_type_changed':
+    case 'order_urgent_cleared':
     case 'priority_changed':
       return Zap;
+    case 'promise_recalculated':
+      return CalendarClock;
     case 'order_item_removed':
       return Trash2;
     default:

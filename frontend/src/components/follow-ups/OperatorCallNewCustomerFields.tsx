@@ -1,7 +1,11 @@
 import { useFormContext, useWatch } from 'react-hook-form';
+import { Phone } from 'lucide-react';
 import { FormInput, FormSelect, FormTextarea } from '@/components/forms';
 import { CustomerLocationPicker } from '@/components/customers/CustomerLocationPicker';
-import { CUSTOMER_SEGMENTS, CUSTOMER_SOURCES } from '@/modules/customers/constants';
+import {
+  buildCustomerSegmentOptions,
+  CUSTOMER_SOURCES,
+} from '@/modules/customers';
 import type { OperatorCallFormData } from '@/modules/follow-ups';
 import { formatPhoneOrDash } from '@/lib/phone';
 import { useTranslation } from '@/i18n';
@@ -15,44 +19,51 @@ export function OperatorCallNewCustomerFields() {
 
   return (
     <div className="space-y-4">
-      <div>
-        <p className="mb-1 text-sm font-medium">{t('common.fields.phone')}</p>
-        <p className="text-sm text-muted-foreground">{formatPhoneOrDash(lookupPhone)}</p>
+      <div className="inline-flex items-center gap-2 rounded-lg border border-primary/25 bg-card px-3 py-2 text-sm dark:border-primary/35 dark:bg-transparent">
+        <Phone className="size-3.5 shrink-0 text-primary" />
+        <span className="font-medium tabular-nums text-foreground">
+          {formatPhoneOrDash(lookupPhone)}
+        </span>
       </div>
-      <FormInput<OperatorCallFormData>
-        name="fullName"
-        label={t('common.fields.fullName')}
-      />
-      <FormInput<OperatorCallFormData>
-        name="phoneNumber2"
-        label={t('customers.fields.phone2')}
-        phone
-        hint={t('customers.fields.phone2Hint')}
-      />
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormInput<OperatorCallFormData>
+          name="fullName"
+          label={t('common.fields.fullName')}
+        />
+        <FormInput<OperatorCallFormData>
+          name="phoneNumber2"
+          label={t('customers.fields.phone2')}
+          phone
+          hint={t('customers.fields.phone2Hint')}
+        />
+      </div>
+
       <FormTextarea<OperatorCallFormData>
         name="address"
         label={t('common.fields.address')}
         placeholder={t('customers.fields.addressPlaceholder')}
         rows={2}
       />
-      <CustomerLocationPicker<OperatorCallFormData> />
-      <FormSelect<OperatorCallFormData>
-        name="segment"
-        label={t('customers.fields.segment')}
-        hint={t(`customerSegment.${segment}Hint`)}
-        options={CUSTOMER_SEGMENTS.map((value) => ({
-          value,
-          label: t(`customerSegment.${value}`),
-        }))}
-      />
-      <FormSelect<OperatorCallFormData>
-        name="source"
-        label={t('customers.fields.source')}
-        options={CUSTOMER_SOURCES.map((value) => ({
-          value,
-          label: t(`customerSource.${value}`),
-        }))}
-      />
+      <CustomerLocationPicker<OperatorCallFormData> collapsible />
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormSelect<OperatorCallFormData>
+          name="segment"
+          label={t('customers.fields.segment')}
+          hint={t(`customerSegment.${segment}Hint`)}
+          options={buildCustomerSegmentOptions(t)}
+        />
+        <FormSelect<OperatorCallFormData>
+          name="source"
+          label={t('customers.fields.source')}
+          options={CUSTOMER_SOURCES.map((value) => ({
+            value,
+            label: t(`customerSource.${value}`),
+          }))}
+        />
+      </div>
+
       {source === 'manual' ? (
         <FormInput<OperatorCallFormData>
           name="sourceNote"

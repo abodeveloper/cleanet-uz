@@ -62,6 +62,15 @@ export class UpdateCompanyProfileDto {
   qualityCallEnabled?: boolean;
 
   /**
+   * Va'da muddati (`promised_at`) turdan avtomatik hisoblansinmi.
+   * O'chirilsa — eski xatti-harakat: sanani faqat operator qo'lda kiritadi.
+   */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  autoPromiseEnabled?: boolean;
+
+  /**
    * Sozlanadigan amal huquqlari: `{ "intake_confirm": ["packager", "washer"] }`.
    * Noma'lum amal/rol servisda tashlanadi; korxona rahbari doim qo'shiladi.
    */
@@ -84,6 +93,18 @@ export class UpdateCompanyProfileDto {
   @IsOptional()
   @IsObject()
   fieldRules?: Record<string, string>;
+
+  /**
+   * Vaqt qoidalari (soat/daqiqa):
+   * `{ "drying_hours": 4, "reminder_first_minutes": 90 }`.
+   */
+  @ApiPropertyOptional({
+    description: 'Vaqt qoidalari — quritish, eslatma va tezkor chegaralari',
+    example: { drying_hours: 4, reminder_first_minutes: 90 },
+  })
+  @IsOptional()
+  @IsObject()
+  timingRules?: Record<string, number>;
 
   /**
    * Buyurtma tarixi necha kun saqlanadi. **0 = cheksiz** (standart).

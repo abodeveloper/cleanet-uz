@@ -386,7 +386,7 @@ export function CashClosePage() {
                     </p>
                     <p
                       className={cn(
-                        'mt-1 text-lg font-semibold tabular-nums',
+                        "mt-1 text-lg font-semibold tabular-nums",
                         !hasCounted
                           ? "text-foreground/40"
                           : displayDiff === 0
@@ -719,8 +719,8 @@ function FormulaCell({
         className={cn(
           "mt-1 tabular-nums",
           emphasize
-            ? 'text-lg font-semibold sm:text-xl'
-            : 'text-sm font-semibold sm:text-base',
+            ? "text-lg font-semibold sm:text-xl"
+            : "text-sm font-semibold sm:text-base",
           colors.value,
         )}
       >

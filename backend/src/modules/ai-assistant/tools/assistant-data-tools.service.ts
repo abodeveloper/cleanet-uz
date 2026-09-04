@@ -498,7 +498,9 @@ export class AssistantDataToolsService {
     const lines = [
       `Buyurtma #${o.orderNumber}:`,
       `- Holat: ${o.status}`,
-      `- Rejim: ${o.fulfillmentMode}, ustuvorlik: ${o.priority}`,
+      `- Rejim: ${o.fulfillmentMode}, turi: ${o.orderType}${
+        o.isUrgent ? ' (SHOSHILINCH)' : ''
+      }`,
       `- Mijoz: ${this.safeText(o.customerName)}`,
       `- Summa: ${o.totalAmount} so‘m, to‘langan: ${o.paidAmount}, qoldiq: ${o.remainingAmount}`,
       `- Buyumlar: ${o.itemCount} ta`,

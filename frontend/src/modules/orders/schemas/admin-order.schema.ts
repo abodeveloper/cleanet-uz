@@ -1,5 +1,9 @@
 import { z } from 'zod';
+import {
+  ORDER_TYPE_VALUES,
+} from '@/modules/orders/schemas/order.schema';
 import { isNonNegativeNumber } from '@/lib/number-format';
+import { validatePricingAdjustmentFields } from '@/modules/orders/lib/discount-form';
 
 const servicePriceOverrideSchema = z.object({
   serviceId: z.string(),
@@ -58,76 +62,40 @@ export type CorrectOrderItemRackFormData = z.infer<
   typeof correctOrderItemRackSchema
 >;
 
-function validateDiscountFields(
-  data: {
-    discountEnabled: boolean;
-    discountPercent: string;
-    discountAmount: string;
-    servicePriceOverrides: { serviceId: string; unitPrice: string }[];
-  },
-  ctx: z.RefinementCtx,
-) {
-  if (!data.discountEnabled) return;
-
-  const percent =
-    data.discountPercent && isNonNegativeNumber(data.discountPercent)
-      ? Number(data.discountPercent)
-      : 0;
-  const amount =
-    data.discountAmount && isNonNegativeNumber(data.discountAmount)
-      ? Number(data.discountAmount)
-      : 0;
-  const validServiceRows = data.servicePriceOverrides.filter(
-    (row) => row.serviceId && row.unitPrice && isNonNegativeNumber(row.unitPrice),
-  );
-
-  if (data.discountPercent && !isNonNegativeNumber(data.discountPercent)) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Foizni kiriting',
-      path: ['discountPercent'],
-    });
-  } else if (percent > 100) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Foiz 100 dan oshmasligi kerak',
-      path: ['discountPercent'],
-    });
-  }
-
-  if (data.discountAmount && !isNonNegativeNumber(data.discountAmount)) {
-    ctx.addIssue({
-      code: 'custom',
-      message: "Chegirma summasini kiriting",
-      path: ['discountAmount'],
-    });
-  }
-
-  if (percent === 0 && amount === 0 && !validServiceRows.length) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Kamida bitta chegirma turini kiriting',
-      path: ['discountPercent'],
-    });
-  }
-}
-
 export const updateOrderAdminSchema = z
   .object({
     notes: z.string(),
     driverNote: z.string(),
     deliveryNotes: z.string(),
-    priority: z.enum(['normal', 'express']),
-    priorityReason: z.string(),
+    orderType: z.enum(ORDER_TYPE_VALUES),
     promisedAt: z.string(),
     discountEnabled: z.boolean(),
+    servicePriceEnabled: z.boolean(),
     discountPercent: z.string(),
     discountAmount: z.string(),
     servicePriceOverrides: z.array(servicePriceOverrideSchema),
   })
-  .superRefine(validateDiscountFields);
+  .superRefine(validatePricingAdjustmentFields);
 
 export type UpdateOrderAdminFormData = z.infer<typeof updateOrderAdminSchema>;
 
 /** Admin tahriri qisman yuboriladi — bo‘limlar bir-birini o‘chirib yubormasin. */
 export type UpdateOrderAdminPayload = Partial<UpdateOrderAdminFormData>;
+
+/** Shoshilinch bayrog'i — alohida amal, alohida ruxsat (order_mark_urgent). */
+export const setOrderUrgentSchema = z
+  .object({
+    isUrgent: z.boolean(),
+    reason: z.string(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.isUrgent && !data.reason?.trim()) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Shoshilinch buyurtma uchun sabab kiriting',
+        path: ['reason'],
+      });
+    }
+  });
+
+export type SetOrderUrgentFormData = z.infer<typeof setOrderUrgentSchema>;

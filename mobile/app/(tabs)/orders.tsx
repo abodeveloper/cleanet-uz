@@ -36,13 +36,15 @@ import { useCurrentRole } from '~/stores/auth-store';
 
 interface OrderFilters extends Record<string, string> {
   status: string;
-  priority: string;
+  orderType: string;
+  urgent: string;
   fulfillmentMode: string;
 }
 
 const DEFAULTS: OrderFilters = {
   status: '',
-  priority: '',
+  orderType: '',
+  urgent: '',
   fulfillmentMode: '',
 };
 
@@ -112,13 +114,23 @@ export default function OrdersScreen() {
   const groups = useMemo<FilterGroup[]>(() => {
     const base: FilterGroup[] = [
       {
-        key: 'priority',
-        label: t('orders.filters.priority'),
-        value: filters.filters.priority,
+        key: 'orderType',
+        label: t('orders.filters.orderType'),
+        value: filters.filters.orderType,
         options: [
           { value: '', label: t('common.dateFilter.all') },
-          { value: 'normal', label: t('orderPriority.normal') },
-          { value: 'express', label: t('orderPriority.express') },
+          { value: 'standard', label: t('orderType.standard') },
+          { value: 'express', label: t('orderType.express') },
+        ],
+      },
+      // Shoshilinch — turdan mustaqil bayroq, shuning uchun alohida filtr.
+      {
+        key: 'urgent',
+        label: t('orders.filters.urgent'),
+        value: filters.filters.urgent,
+        options: [
+          { value: '', label: t('common.dateFilter.all') },
+          { value: 'true', label: t('orderUrgent.badge') },
         ],
       },
     ];
@@ -138,7 +150,8 @@ export default function OrdersScreen() {
     ];
   }, [
     t,
-    filters.filters.priority,
+    filters.filters.orderType,
+    filters.filters.urgent,
     filters.filters.fulfillmentMode,
     showFulfillmentFilter,
   ]);

@@ -45,7 +45,7 @@ export default function ReadyOrdersScreen() {
   // Ikki navbatning filtrlari web'dagi kabi farq qiladi: rejalashtirilmaganda
   // yaratilgan sana, rejalashtirilganda esa yetkazish shoshilinchligi muhim.
   const filters = useListFilters(
-    { priority: "", urgency: "" },
+    { orderType: "", urgent: "", urgency: "" },
     { withDateRange: true },
   );
 
@@ -103,17 +103,23 @@ export default function ReadyOrdersScreen() {
           dateLabel={t("common.dateFilter.byCreated")}
           groups={[
             {
-              key: "priority",
-              label: t("orders.filters.priority"),
-              value: filters.filters.priority,
-              options: (["normal", "express"] as const).map((value) => ({
+              key: "orderType",
+              label: t("orders.filters.orderType"),
+              value: filters.filters.orderType,
+              options: (["standard", "express"] as const).map((value) => ({
                 value,
-                label: labels.orderPriority[value],
+                label: labels.orderType[value],
               })),
+            },
+            {
+              key: "urgent",
+              label: t("orders.filters.urgent"),
+              value: filters.filters.urgent,
+              options: [{ value: "true", label: t("orderUrgent.badge") }],
             },
           ]}
           onGroupChange={(key, value) =>
-            filters.setFilter(key as "priority", value)
+            filters.setFilter(key as "orderType" | "urgent", value)
           }
           onClear={filters.clearAll}
           hasActive={filters.hasActiveFilters}
@@ -191,7 +197,8 @@ function ReadyOrderCard({ order }: { order: OperatorReadyOrder }) {
   const isScheduled = Boolean(order.deliveryScheduledAt);
 
   const cardTone = resolveOrderHighlightTone({
-    priority: order.priority,
+    orderType: order.orderType,
+    isUrgent: order.isUrgent,
     status: order.status,
   });
 
@@ -199,9 +206,10 @@ function ReadyOrderCard({ order }: { order: OperatorReadyOrder }) {
     <>
       <Card tone={cardTone} onPress={() => router.push(`/orders/${order.id}`)}>
         <OrderHighlightStrip
-          priority={order.priority}
+          orderType={order.orderType}
+          isUrgent={order.isUrgent}
           status={order.status}
-          priorityReason={order.priorityReason}
+          urgentReason={order.urgentReason}
         />
         <View className="flex-row items-start justify-between gap-3">
           <View className="flex-1 gap-1">

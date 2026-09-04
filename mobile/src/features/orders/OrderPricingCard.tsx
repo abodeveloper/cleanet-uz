@@ -92,9 +92,7 @@ export function OrderPricingCard({ order }: { order: OrderDetail }) {
             </View>
             <Text variant="caption" tone="muted" className="pl-5">
               {measureLabel(item, t)}
-              {unitPrice != null && !pending
-                ? ` · ${formatMoney(unitPrice)}`
-                : ''}
+              {unitPrice != null ? ` · ${formatMoney(unitPrice)}` : ''}
             </Text>
           </View>
         ))}

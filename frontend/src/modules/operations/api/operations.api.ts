@@ -6,8 +6,9 @@ export type LogisticsOrderCard = {
   id: string;
   orderNumber: number;
   status: string;
-  priority: string;
-  priorityReason?: string | null;
+  orderType: string;
+  isUrgent: boolean;
+  urgentReason?: string | null;
   promisedAt?: string | null;
   deadlineAt?: string | null;
   customerName: string;
@@ -75,8 +76,9 @@ export type WorkshopItemCard = {
   customerName: string;
   itemStatus: string;
   isRewash: boolean;
-  priority: string;
-  priorityReason?: string | null;
+  orderType: string;
+  isUrgent: boolean;
+  urgentReason?: string | null;
   promisedAt?: string | null;
   deliveryScheduledAt?: string | null;
   deadlineAt?: string | null;

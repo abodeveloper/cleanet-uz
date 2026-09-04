@@ -1,13 +1,11 @@
-import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { History, MapPin, Package, RefreshCw, Users } from 'lucide-react-native';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { useItemDetail } from '@/modules/orders';
 import {
   collectItemPhysicalLocations,
   physicalLocationLabelKey,
 } from '@/modules/orders/utils/physical-locations';
-import { mediaUrl } from '~/api';
 import {
   Badge,
   Card,
@@ -23,6 +21,7 @@ import {
 } from '~/components/ui';
 import { ItemStageDurationStrip } from '~/features/orders/StageDurationStrip';
 import { OrderActivityTimeline } from '~/features/orders/OrderActivityTimeline';
+import { DefectGallery } from '~/features/orders/DefectGallery';
 import {
   useFormatDate,
   useLabels,
@@ -207,32 +206,11 @@ export default function ItemDetailScreen() {
                 value={data.rewashRequestedByName}
               />
             ) : null}
-            {data.defectNote ? (
-              <StatRow
-                label={t('tasks.driver.defectDialogTitle')}
-                value={data.defectNote}
-              />
-            ) : null}
           </Card>
         ) : null}
 
-        {photos.length > 0 ? (
-          <Card>
-            <CardHeader title={t('tasks.driver.defectPhotos')} />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View className="flex-row gap-2">
-                {photos.map((photo) => (
-                  <Image
-                    key={photo}
-                    source={{ uri: mediaUrl(photo) ?? undefined }}
-                    style={{ width: 120, height: 120, borderRadius: 12 }}
-                    contentFit="cover"
-                    transition={150}
-                  />
-                ))}
-              </View>
-            </ScrollView>
-          </Card>
+        {photos.length > 0 || data.defectNote ? (
+          <DefectGallery photos={photos} note={data.defectNote} />
         ) : null}
 
         <Card padded={false}>

@@ -1,0 +1,240 @@
+import { existsSync, readFileSync } from 'fs';
+import { join, resolve } from 'path';
+import { NOTIFICATION_MESSAGE_KEYS } from './notification-messages';
+
+/**
+ * Drift-guard: ilova ichidagi bildirishnoma matni TO'RTALA tilda bo'lsin.
+ *
+ * Nega kerak: backend `data.msg` da kalit yuboradi, frontend uni
+ * `notif.<kalit>.title` dan oladi. Kalit tarjimasi bo'lmasa `t()` xatoga
+ * tushmaydi — ekranda xom kalit yoki eski (faqat o'zbekcha) matn qoladi.
+ * Aynan shu sababdan `onsite_order_open_urgent` uzoq vaqt tarjimasiz yurdi.
+ *
+ * Router tomonini TypeScript qo'riqlaydi (`NotificationMessageKey`), scheduler
+ * esa oddiy obyekt literallari bilan yozadi — shuning uchun uni shu yerda
+ * matn bo'yicha tekshiramiz.
+ */
+const LOCALES = ['uz-latn', 'uz-cyrl', 'ru', 'en'];
+
+/** Tafsilot qatorlarining ajratgichi — backend ham shu belgini ishlatadi. */
+const SEP = ' · ';
+
+const SCHEDULER = readFileSync(
+  join(__dirname, 'notification-scheduler.service.ts'),
+  'utf8',
+);
+
+/** Frontend lokal fayllarini topadi (monorepo ildizidan). */
+function readLocale(locale: string): string | null {
+  let dir = __dirname;
+  for (let i = 0; i < 8; i += 1) {
+    const candidate = resolve(dir, `frontend/src/i18n/locales/${locale}.ts`);
+    if (existsSync(candidate)) return readFileSync(candidate, 'utf8');
+    dir = resolve(dir, '..');
+  }
+  return null;
+}
+
+/** `notif: { ... }` blokini keyingi 2-darajali kalitgacha kesib oladi. */
+function notifBlock(src: string): string {
+  const start = src.indexOf('\n  notif: {');
+  if (start < 0) return '';
+  const rest = src.slice(start + 1);
+  const end = rest.search(/\n {2}[a-zA-Z_][\w]*: \{/);
+  return end < 0 ? rest : rest.slice(0, end);
+}
+
+/** Blok ichidagi `    key: { ... }` yozuvlari (sarlavhasi bor-yo'qligi bilan). */
+function entries(block: string): Map<string, string> {
+  const found = new Map<string, string>();
+  const re = /\n {4}([a-z][\w]*): \{([\s\S]*?)\n? {4}\},?\n/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(block))) found.set(m[1], m[2]);
+  // Bir qatorli yozuvlar: `    key: { title: '...' },`
+  const inline = /\n {4}([a-z][\w]*): \{ (.*) \},/g;
+  while ((m = inline.exec(block))) found.set(m[1], m[2]);
+  return found;
+}
+
+/** Schedulerdagi `msg: 'x'` va `msg: shart ? 'a' : 'b'` qiymatlari. */
+function schedulerMsgKeys(): string[] {
+  const found = new Set<string>();
+  for (const m of SCHEDULER.matchAll(/\bmsg:([\s\S]{0,160}?)(?:,\n|\n\s*\})/g)) {
+    // `stage === 'prior' ? ...` — solishtirish qiymati matn kaliti emas.
+    const expr = m[1].replace(/[=!]==?\s*'[^']*'/g, '');
+    for (const q of expr.matchAll(/'([a-z][a-z0-9_]*)'/g)) found.add(q[1]);
+  }
+  return [...found].sort();
+}
+
+// `fmt` va `method` — matn kaliti emas, formatlash yordamchilari.
+const NON_MESSAGE_KEYS = new Set(['fmt', 'method']);
+
+/**
+ * Namuna qiymatlar — shablonni «to'ldirilgan holda» ko'rish uchun.
+ * `amount`/`debt` ATAYLAB valyutasiz: valyuta so'zi shablonda turadi.
+ */
+const SAMPLE: Record<string, string> = {
+  n: '16',
+  actor: 'Kassir Sevara Karimova',
+  customer: 'Nodira Yusupova',
+  holder: 'Yuvuvchi Sardor Aliyev',
+  assignee: 'Haydovchi Sardor Aliyev',
+  amount: '10 000',
+  debt: '5 000',
+  claimed: '50 000',
+  verified: '30 000',
+  method: 'Naqd',
+  when: 'Bugun 15:00',
+  remaining: '45 daqiqa',
+  shortId: 'A-12',
+  itemCount: '3',
+  location: 'B-4',
+  note: 'dog\' qolgan',
+  reason: 'dog\' qolgan',
+  rejectReason: 'Asos yetarli emas',
+  name: 'Nodira Yusupova',
+  phone: '+998 90 123 45 67',
+  breakdown: '10 000 so\'m Naqd + 20 000 so\'m Click',
+};
+
+function fillSample(template: string): string {
+  return template.replace(/\{\{(\w+)\}\}/g, (_, key: string) => SAMPLE[key] ?? '');
+}
+
+/** Yonma-yon takrorlangan so'z: «10 000 so'm so'm». */
+function repeatedWord(text: string): string | null {
+  const m = /\b([\p{L}'‘’]{2,})\s+\1\b/iu.exec(text);
+  return m ? m[1] : null;
+}
+
+/** Shablondagi barcha `{{param}}` nomlari. */
+function templateParams(text: string): string[] {
+  return [...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]);
+}
+
+describe('bildirishnoma matn kalitlari ↔ tarjimalar', () => {
+  const known = new Set<string>(NOTIFICATION_MESSAGE_KEYS);
+
+  it('kalitlar ro‘yxatida takror yo‘q', () => {
+    expect(NOTIFICATION_MESSAGE_KEYS.length).toBe(known.size);
+  });
+
+  it('scheduler yozadigan har bir `msg` ro‘yxatda bor', () => {
+    const unknown = schedulerMsgKeys().filter((key) => !known.has(key));
+    expect(unknown).toEqual([]);
+  });
+
+  for (const locale of LOCALES) {
+    it(`${locale}: har bir kalit tarjima qilingan (sarlavha bilan)`, () => {
+      const src = readLocale(locale);
+      if (!src) {
+        console.warn(`frontend/src/i18n/locales/${locale}.ts topilmadi`);
+        return;
+      }
+      const found = entries(notifBlock(src));
+      const missing = [...known].filter((key) => !found.has(key)).sort();
+      const withoutTitle = [...known]
+        .filter((key) => found.has(key) && !/\btitle:/.test(found.get(key)!))
+        .sort();
+      // Lokal faylda qolgan, lekin hech kim yubormaydigan kalit — o'lik matn.
+      const stale = [...found.keys()]
+        .filter((key) => !known.has(key) && !NON_MESSAGE_KEYS.has(key))
+        .sort();
+
+      expect({ missing, withoutTitle, stale }).toEqual({
+        missing: [],
+        withoutTitle: [],
+        stale: [],
+      });
+    });
+
+    it(`${locale}: to‘ldirilgan matnda takrorlangan so‘z yo‘q`, () => {
+      const src = readLocale(locale);
+      if (!src) return;
+      const bad: string[] = [];
+      for (const [key, entry] of entries(notifBlock(src))) {
+        if (NON_MESSAGE_KEYS.has(key)) continue;
+        for (const q of entry.matchAll(/'((?:[^'\\]|\\.)*)'/g)) {
+          const text = fillSample(q[1].replace(/\\'/g, "'"));
+          const dup = repeatedWord(text);
+          if (dup) bad.push(`${key}: «${dup}» — ${text}`);
+        }
+      }
+      expect(bad).toEqual([]);
+    });
+
+    it(`${locale}: mijoz ismi va son yorliqsiz turmaydi`, () => {
+      const src = readLocale(locale);
+      if (!src) return;
+      // Yolg'iz `{{customer}}` yoki yorliqsiz son xabarda «bu nima?» degan
+      // savol tug'diradi — ular har doim «Mijoz:», «Buyumlar soni:» kabi
+      // yorliq bilan turadi.
+      const bad: string[] = [];
+      for (const [key, entry] of entries(notifBlock(src))) {
+        if (NON_MESSAGE_KEYS.has(key)) continue;
+        for (const q of entry.matchAll(/'((?:[^'\\]|\\.)*)'/g)) {
+          for (const segment of q[1].split(SEP)) {
+            const trimmed = segment.trim();
+            // Yolg'iz ism, yoki yorliqsiz boshlanadigan son («3 ta buyum»).
+            if (
+              /^\{\{(customer|name)\}\}$/.test(trimmed) ||
+              /^\{\{itemCount\}\}/.test(trimmed)
+            ) {
+              bad.push(`${key}: «${trimmed}»`);
+            }
+          }
+        }
+      }
+      expect(bad).toEqual([]);
+    });
+
+    it(`${locale}: noma’lum {{parametr}} ishlatilmagan`, () => {
+      const src = readLocale(locale);
+      if (!src) return;
+      const bad: string[] = [];
+      for (const [key, entry] of entries(notifBlock(src))) {
+        if (NON_MESSAGE_KEYS.has(key)) continue;
+        for (const param of templateParams(entry)) {
+          if (!(param in SAMPLE)) bad.push(`${key}: {{${param}}}`);
+        }
+      }
+      expect(bad).toEqual([]);
+    });
+  }
+});
+
+/**
+ * Valyuta so'zi FAQAT shablonda bo'lsin.
+ *
+ * `formatMoney` qiymatga «so'm» ni o'zi qo'shadi va uni HAMMA tilda o'zbekcha
+ * yozadi. Shablon ham «so'm» yozgani uchun ekranda «10 000 so'm so'm» chiqib
+ * qolgan edi. Renderer shu sababli faqat `formatNumber` ishlatadi.
+ */
+describe('bildirishnoma summasi — valyuta ikki marta yozilmasin', () => {
+  it('renderer `formatMoney` ishlatmaydi (u valyutani o‘zi qo‘shadi)', () => {
+    let dir = __dirname;
+    let renderer: string | null = null;
+    for (let i = 0; i < 8; i += 1) {
+      const candidate = resolve(
+        dir,
+        'frontend/src/modules/notifications/lib/render-notification.ts',
+      );
+      if (existsSync(candidate)) {
+        renderer = readFileSync(candidate, 'utf8');
+        break;
+      }
+      dir = resolve(dir, '..');
+    }
+    if (!renderer) {
+      console.warn('render-notification.ts topilmadi');
+      return;
+    }
+    // Izohda eslatib o'tilgani mumkin — faqat chaqiruvni tekshiramiz.
+    const calls = renderer
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('//'))
+      .filter((line) => /\bformatMoney\s*\(/.test(line));
+    expect(calls).toEqual([]);
+  });
+});

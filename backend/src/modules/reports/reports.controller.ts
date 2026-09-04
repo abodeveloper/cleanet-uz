@@ -72,6 +72,13 @@ export class ReportsController {
     return this.reportsService.getWaiverCharts(query);
   }
 
+  @Get('finance/waivers/performers')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Kechishni bajargan xodimlar (filtr uchun)' })
+  getWaiverPerformers() {
+    return this.reportsService.getWaiverPerformers();
+  }
+
   @Get('finance/waivers')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
   @ApiOperation({ summary: "Kechilgan summalar ro'yxati" })

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { MoneyInput } from '@/components/ui/money-input';
 import {
   Dialog,
@@ -197,10 +198,9 @@ export function CompensationPlanDialog({
                 />
               )}
 
-              <label className="flex items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="mt-1"
+              <label className="flex items-start gap-2.5 text-sm select-none">
+                <Checkbox
+                  className="mt-0.5"
                   checked={form.inheritRates}
                   onChange={(e) => set({ inheritRates: e.target.checked })}
                 />

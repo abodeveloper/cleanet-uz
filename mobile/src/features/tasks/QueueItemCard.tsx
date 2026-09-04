@@ -168,7 +168,8 @@ export function QueueItemCard({
 
   const cardTone = (() => {
     const highlight = resolveOrderHighlightTone({
-      priority: item.orderPriority,
+      orderType: item.orderType,
+      isUrgent: item.orderIsUrgent,
       status: item.itemStatus === "cancelled" ? "cancelled" : null,
     });
     if (highlight !== "default") return highlight;
@@ -182,7 +183,9 @@ export function QueueItemCard({
         onPress={() => router.push(`/orders/${item.orderId}`)}
       >
         <OrderHighlightStrip
-          priority={item.orderPriority}
+          orderType={item.orderType}
+          isUrgent={item.orderIsUrgent}
+          urgentReason={item.orderUrgentReason}
           status={item.itemStatus === "cancelled" ? "cancelled" : null}
         />
         <View className="flex-row items-start gap-3">

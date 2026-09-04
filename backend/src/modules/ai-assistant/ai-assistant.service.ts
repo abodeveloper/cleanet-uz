@@ -137,7 +137,7 @@ QOIDALAR:
    - Faqat oddiy markdown: **qalin**, «-» yoki «1.» ro‘yxat. Sarlavha (#), kod bloki, jadval, emoji to‘plami, --- chiziq ISHLATMANG.
    - URL/yo‘l (/tasks) yozmang. Sahifani nomi bilan ayting va nomni **qalin** qiling.
    - Sahifa nomini «Mavjud sahifalar» ro‘yxatidagidek AYNAN yozing
-     (masalan **Mening naqdim**, **Ish statistikasi** — «Mening naqd», «Statistika» EMAS).
+     (masalan **Kassaga topshirish**, **Ish statistikasi** — «Kassaga», «Statistika» EMAS).
      Qalin va aynan yozilgan nom interfeysda bosiladigan havolaga aylanadi.
      Ro‘yxatda bo‘lmagan sahifani ayting deyilmagan — bunday sahifa yo‘q.
 7) ${languageHint}

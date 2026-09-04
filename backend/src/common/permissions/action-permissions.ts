@@ -16,6 +16,12 @@ export const COMPANY_ACTIONS = {
   INTAKE_CONFIRM: 'intake_confirm',
   /** Buyurtmani omborga jismonan joylashtirish. */
   WAREHOUSE_PLACE: 'warehouse_place',
+  /**
+   * Buyurtmani shoshilinchga olish / shoshilinchdan chiqarish.
+   * Kimda bo'lishi korxonaga bog'liq: birida faqat operator, boshqasida
+   * kassir ham mijoz shikoyati bo'yicha ko'tara oladi.
+   */
+  ORDER_MARK_URGENT: 'order_mark_urgent',
 } as const;
 
 export type CompanyActionCode =
@@ -39,6 +45,10 @@ export const COMPANY_ACTION_CATALOG: Record<
   [COMPANY_ACTIONS.WAREHOUSE_PLACE]: {
     defaultRoles: [UserRole.COMPANY_ADMIN],
     assignableRoles: [UserRole.PACKAGER, UserRole.WASHER],
+  },
+  [COMPANY_ACTIONS.ORDER_MARK_URGENT]: {
+    defaultRoles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR],
+    assignableRoles: [UserRole.OPERATOR, UserRole.CASHIER],
   },
 };
 

@@ -1,0 +1,83 @@
+import { OrderFulfillmentMode, OrderType } from '../enums';
+import { resolveAllTimings } from '../settings/timing-rules';
+import { businessDateKey, businessHour } from './business-time.util';
+import { computePromisedAt, leadDaysFor } from './promise-deadline.util';
+
+/**
+ * Va'da muddati mijozga aytiladigan sana — shuning uchun u qayerdan
+ * sanalishini test qotirib qo'yadi. Asosiy qoida: sanoq buyum QO'LGA TEKKAN
+ * kundan ketadi, buyurtma yaratilgan kundan emas.
+ */
+describe('va’da muddati', () => {
+  const timings = resolveAllTimings(null); // standart 3 kun, tezkor 1, soat 18
+
+  it('standart buyurtma — qabul kunidan 3 kun keyin', () => {
+    const promised = computePromisedAt(
+      {
+        orderType: OrderType.STANDARD,
+        fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
+        pickedUpAt: new Date('2026-03-02T06:00:00.000Z'),
+      },
+      timings,
+    );
+    expect(businessDateKey(promised!)).toBe('2026-03-05');
+    expect(businessHour(promised!)).toBe(18);
+  });
+
+  it('tezkor buyurtma — bir kun', () => {
+    const promised = computePromisedAt(
+      {
+        orderType: OrderType.EXPRESS,
+        fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
+        pickedUpAt: new Date('2026-03-02T06:00:00.000Z'),
+      },
+      timings,
+    );
+    expect(businessDateKey(promised!)).toBe('2026-03-03');
+  });
+
+  it('sanoq buyum olingan kundan ketadi', () => {
+    // Telefonda 1-mart yozilgan, haydovchi 4-martda olib kelgan.
+    const promised = computePromisedAt(
+      {
+        orderType: OrderType.STANDARD,
+        fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
+        pickedUpAt: new Date('2026-03-04T06:00:00.000Z'),
+      },
+      timings,
+    );
+    expect(businessDateKey(promised!)).toBe('2026-03-07');
+  });
+
+  it('buyum hali olinmagan bo‘lsa MUDDAT YO‘Q', () => {
+    // Haydovchi qachon boradi — noma'lum. Taxminiy sana mijozga berilgan
+    // soxta va'daga aylanadi va buyurtma «kechikkan» bo'lib ko'rinadi.
+    expect(
+      computePromisedAt(
+        {
+          orderType: OrderType.STANDARD,
+          fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
+        },
+        timings,
+      ),
+    ).toBeNull();
+  });
+
+  it('joyida yuvishda va’da — tashrif vaqti (kun qo‘shilmaydi)', () => {
+    const visit = new Date('2026-03-02T05:30:00.000Z');
+    const promised = computePromisedAt(
+      {
+        orderType: OrderType.STANDARD,
+        fulfillmentMode: OrderFulfillmentMode.ON_SITE,
+        onSiteScheduledAt: visit,
+      },
+      timings,
+    );
+    expect(promised?.toISOString()).toBe(visit.toISOString());
+  });
+
+  it('tezkor standartdan uzoq bo‘lolmaydi (buzilgan sozlamada ham)', () => {
+    const broken = { ...timings, standard_lead_days: 1, express_lead_days: 4 };
+    expect(leadDaysFor(OrderType.EXPRESS, broken)).toBe(1);
+  });
+});

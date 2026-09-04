@@ -3,7 +3,10 @@ import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
 import { ordersApi } from '../api/orders.api';
 import type { CompletePaymentFormData, CreateOrderFormData } from '../schemas/order.schema';
-import type { UpdateOrderAdminPayload } from '../schemas/admin-order.schema';
+import type {
+  SetOrderUrgentFormData,
+  UpdateOrderAdminPayload,
+} from '../schemas/admin-order.schema';
 import type { AssignDeliveryMutationInput, PickupLinePayload } from '../types/order.types';
 
 function invalidateWorkflowQueries(queryClient: ReturnType<typeof useQueryClient>) {
@@ -302,6 +305,30 @@ export function useUndoEnRoute() {
   });
 }
 
+export function useConfirmPickupInVan() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.confirmPickupInVan(orderId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.pickupInVan');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useUndoPickupInVan() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.undoPickupInVan(orderId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.pickupInVanUndone');
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useRecordPickupItems() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -364,6 +391,18 @@ export function useStartDelivery() {
   });
 }
 
+export function useUndoDeliveryEnRoute() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.undoDeliveryEnRoute(orderId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.deliveryEnRouteUndone');
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useCompleteDelivery() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -404,6 +443,18 @@ export function useClaimOnSite() {
   });
 }
 
+export function useReleaseOnSiteClaim() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.releaseOnSiteClaim(orderId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.claimReleased');
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useConfirmOnSiteEnRoute() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -411,6 +462,66 @@ export function useConfirmOnSiteEnRoute() {
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
       appToast.success('toast.orders.enRoute');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useUndoOnSiteEnRoute() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.undoOnSiteEnRoute(orderId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.enRouteUndone');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useRecordOnSiteItems() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      lines,
+    }: {
+      orderId: string;
+      lines: PickupLinePayload[];
+    }) => ordersApi.recordOnSiteItems(orderId, lines),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.pickupSaved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useAddOnSiteItems() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      lines,
+    }: {
+      orderId: string;
+      lines: PickupLinePayload[];
+    }) => ordersApi.addOnSiteItems(orderId, lines),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.pickupSaved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useUndoOnSiteStartWork() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.undoOnSiteStartWork(orderId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.washStartUndone');
     },
     onError: appToast.fromError,
   });
@@ -426,7 +537,7 @@ export function useStartOnSiteWork() {
       shares,
     }: {
       orderId: string;
-      lines: PickupLinePayload[];
+      lines?: PickupLinePayload[];
       additionalWasherIds?: string[];
       shares?: { workerId: string; percent: number }[];
     }) =>
@@ -437,7 +548,7 @@ export function useStartOnSiteWork() {
       }),
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
-      appToast.success('toast.orders.washStarted');
+      appToast.success('toast.orders.onSiteArrived');
     },
     onError: appToast.fromError,
   });
@@ -934,6 +1045,30 @@ export function useUpdateOrderAdmin(orderId: string) {
       invalidateWorkflowQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(orderId) });
       appToast.success('toast.orders.orderUpdated');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+/**
+ * Shoshilinchga olish / chiqarish — turdan mustaqil amal, o'z ruxsati bilan
+ * (`order_mark_urgent`). Sidebar badge'i ham yangilanishi kerak, shuning uchun
+ * ops-counts so'rovi ham bekor qilinadi.
+ */
+export function useSetOrderUrgent(orderId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: SetOrderUrgentFormData) =>
+      ordersApi.setUrgent(orderId, data),
+    onSuccess: (_result, variables) => {
+      invalidateWorkflowQueries(queryClient);
+      queryClient.invalidateQueries({ queryKey: queryKeys.orders.detail(orderId) });
+      queryClient.invalidateQueries({ queryKey: ['orders', 'ops-counts'] });
+      appToast.success(
+        variables.isUrgent
+          ? 'toast.orders.markedUrgent'
+          : 'toast.orders.urgentCleared',
+      );
     },
     onError: appToast.fromError,
   });

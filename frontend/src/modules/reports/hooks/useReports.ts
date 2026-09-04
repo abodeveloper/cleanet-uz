@@ -37,6 +37,14 @@ export function useIncomeRecorders() {
   });
 }
 
+export function useWaiverPerformers() {
+  return useQuery({
+    queryKey: ['reports', 'finance', 'waivers', 'performers'],
+    queryFn: reportsApi.getWaiverPerformers,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
 export function useCashClose(date: string) {
   return useQuery({
     queryKey: ['reports', 'finance', 'cash-close', date],

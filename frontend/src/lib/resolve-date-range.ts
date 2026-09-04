@@ -131,6 +131,12 @@ export function formatDateRangeBounds(bounds: DateRangeBounds): string {
   return `${fd}.${fm}.${fy} — ${td}.${tm}.${ty}`;
 }
 
+/** Toolbar trigger: `02.08.2026` */
+export function formatShortYmd(ymd: string): string {
+  const [y, m, d] = ymd.split('-');
+  return `${d}.${m}.${y}`;
+}
+
 /** Test / debug: biznes kalendarida bugungi YMD */
 export function businessTodayYmd(now: Date = new Date()): string {
   return wallYmd(now);

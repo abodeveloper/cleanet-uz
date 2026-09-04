@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Eye, Plus, ShoppingBag, Trash2, Zap,
+import { Eye, Plus, ShoppingBag, Trash2,
 } from "lucide-react";
 import { queryKeys } from "@/api";
 import { useSubscriptionWriteBlocked } from "@/modules/subscription";
@@ -11,6 +11,7 @@ import {
   PageHeader,
   PaginatedListView,
   ListToolbar,
+  FilterCountChips,
   ConfirmDialog,
   IconActionButton,
   SortableTableHead,
@@ -19,10 +20,12 @@ import {
   DateRangeFilter
 } from "@/components/common";
 import { useListFilters } from "@/hooks/useListFilters";
+import { useOpsQueueCounts } from "@/modules/orders/hooks/useOrders";
 import { Button } from "@/components/ui/button";
 import { OrderStatusCell } from "@/components/orders/OrderStatusCell";
 import { OrderAttentionCell } from "@/components/orders/OrderAttentionCell";
 import { FulfillmentModeBadge } from "@/components/orders/FulfillmentModeBadge";
+import { OrderBadges } from "@/pages/tasks/taskCardParts";
 import { StatusGlossaryDialog } from "@/components/orders/StatusGlossaryDialog";
 import {
   Table,
@@ -46,7 +49,7 @@ export function OrdersPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  const { orderStatus, orderStatusOnSite, orderPriorityOptions } = useLabels();
+  const { orderStatus, orderStatusOnSite } = useLabels();
   const user = useAuthStore((s) => s.user);
   // Obuna tugagan bo'lsa yaratish tugmasi ko'rsatilmaydi — sahifa ochilsa ham
   // server yozuvni rad etadi (sabab bannerda yozilgan).
@@ -69,7 +72,17 @@ export function OrdersPage() {
     sortBy,
     sortOrder,
     toggleSort} = useListFilters(
-    { status: "", priority: "", fulfillmentMode: "", period: "", dateFrom: "", dateTo: "" },
+    {
+      status: "",
+      // Tez-filtr chiplari shu uchtasini boshqaradi (bir vaqtda bittasi).
+      orderType: "",
+      urgent: "",
+      deadline: "",
+      fulfillmentMode: "",
+      period: "",
+      dateFrom: "",
+      dateTo: "",
+    },
     300,
     { defaultSortBy: "createdAt", defaultSortOrder: "desc" },
   );
@@ -102,12 +115,6 @@ export function OrdersPage() {
         value: filters.status,
         options: statusFilterOptions,
         onChange: (value: string) => setFilter("status", value)},
-      {
-        key: "priority",
-        label: t("orders.filters.priority"),
-        value: filters.priority,
-        options: orderPriorityOptions,
-        onChange: (value: string) => setFilter("priority", value)},
     ];
     if (!showFulfillmentFilter) return base;
     return [
@@ -127,14 +134,35 @@ export function OrdersPage() {
   }, [
     t,
     filters.status,
-    filters.priority,
     filters.fulfillmentMode,
     statusFilterOptions,
-    orderPriorityOptions,
     showFulfillmentFilter,
     setFilter,
     setFilters,
   ]);
+
+  // «Shoshilinch» soni — sidebar badge'i bilan bir manbadan.
+  const { data: opsCounts } = useOpsQueueCounts(true);
+
+  /**
+   * Tez-filtr: uchta alohida param bitta chip qatoriga yig'ilgan. Alohida
+   * sahifa ochilmaydi — shoshilinch ro'yxati shu jadvalning filtri
+   * (`/orders?urgent=true` — havola qilinadi, sidebar badge'i shu yerga olib keladi).
+   */
+  const quickFilter = filters.urgent
+    ? "urgent"
+    : filters.orderType === "express"
+      ? "express"
+      : filters.deadline === "overdue"
+        ? "overdue"
+        : "";
+
+  const setQuickFilter = (value: string) =>
+    setFilters({
+      urgent: value === "urgent" ? "true" : "",
+      orderType: value === "express" ? "express" : "",
+      deadline: value === "overdue" ? "overdue" : "",
+    });
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -192,6 +220,21 @@ export function OrdersPage() {
         showClear={hasActiveFilters}
       />
 
+      <FilterCountChips
+        activeValue={quickFilter}
+        onSelect={setQuickFilter}
+        items={[
+          { value: "", label: t("orders.quickFilters.all") },
+          {
+            value: "urgent",
+            label: t("orders.quickFilters.urgent"),
+            count: opsCounts?.urgent,
+          },
+          { value: "express", label: t("orders.quickFilters.express") },
+          { value: "overdue", label: t("orders.quickFilters.overdue") },
+        ]}
+      />
+
       <PaginatedListView<Order>
         queryKey={queryKeys.orders.all}
         url="/orders"
@@ -226,7 +269,7 @@ export function OrdersPage() {
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
                 />
-                <TableHead>{t("orders.table.priority")}</TableHead>
+                <TableHead>{t("orders.table.orderType")}</TableHead>
                 <TableHead>{t("orders.table.fulfillmentMode")}</TableHead>
                 <SortableTableHead
                   label={t("common.fields.status")}
@@ -275,7 +318,8 @@ export function OrdersPage() {
                     className={cn(
                       "cursor-pointer",
                       orderCardHighlightClass({
-                        priority: order.priority,
+                        orderType: order.orderType,
+                        isUrgent: order.isUrgent,
                         status: order.status,
                         fulfillmentMode: order.fulfillmentMode,
                         interactive: true,
@@ -289,29 +333,18 @@ export function OrdersPage() {
                     </TableCell>
                     <TableCell>{order.customer?.fullName ?? "—"}</TableCell>
                     <TableCell>
-                      {order.priority === "express" ? (
-                        <Badge
-                          variant={
-                            order.status === "cancelled" ? "outline" : "warning"
-                          }
-                          className={cn(
-                            "gap-1",
-                            order.status === "cancelled" &&
-                              "text-muted-foreground",
-                          )}
-                        >
-                          <Zap
-                            className={cn(
-                              "size-3",
-                              order.status === "cancelled" &&
-                                "text-muted-foreground",
-                            )}
+                      {order.isUrgent || order.orderType === "express" ? (
+                        <div className="flex flex-wrap gap-1.5">
+                          <OrderBadges
+                            orderType={order.orderType}
+                            isUrgent={order.isUrgent}
+                            reason={order.urgentReason}
+                            status={order.status}
                           />
-                          {t("orderPriority.express")}
-                        </Badge>
+                        </div>
                       ) : (
                         <Badge variant="muted">
-                          {t("orderPriority.normal")}
+                          {t("orderType.standard")}
                         </Badge>
                       )}
                     </TableCell>

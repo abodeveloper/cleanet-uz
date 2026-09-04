@@ -3,15 +3,17 @@ import { buildDiscountPayload } from '@/modules/orders/lib/discount-payload';
 import { fromDatetimeLocalValue } from '@/lib/format-date';
 import type { OperatorCallFormData } from '../schemas/operator-call.schema';
 import type {
-  FollowUpQueueResponse,
+  FollowUpQueueItem,
   FollowUpHistoryResponse,
+  FollowUpQueueResponse,
   HandleOperatorCallResponse,
   CustomerCallLogsResponse,
   CompanyCallLogsResponse,
-  FollowUpCallResult,
+  CompleteFollowUpInput,
   QualityCallResult,
   QualityStats,
 } from '../types/follow-up.types';
+import { serializeCompleteFollowUp } from '../utils/complete-follow-up';
 
 function serializeNewCustomer(data: OperatorCallFormData) {
   return {
@@ -36,6 +38,13 @@ export const followUpsApi = {
   getHistory: (params?: Record<string, string | number | undefined>) =>
     api
       .get<FollowUpHistoryResponse>('/follow-ups/history', { params })
+      .then((r) => r.data),
+
+  getPendingSalesForCustomer: (customerId: string) =>
+    api
+      .get<FollowUpQueueItem | null>(
+        `/follow-ups/customer/${customerId}/pending-sales`,
+      )
       .then((r) => r.data),
 
   handleCall: (data: OperatorCallFormData) => {
@@ -75,9 +84,12 @@ export const followUpsApi = {
         payload.deliveryDriverId = deliveryDriverId || undefined;
       }
       payload.notes = data.notes || undefined;
-      payload.priority = data.priority;
-      if (data.priority === 'express' && data.priorityReason?.trim()) {
-        payload.priorityReason = data.priorityReason.trim();
+      payload.orderType = data.orderType;
+      if (data.isUrgent) {
+        payload.isUrgent = true;
+        if (data.urgentReason?.trim()) {
+          payload.urgentReason = data.urgentReason.trim();
+        }
       }
       const promised = fromDatetimeLocalValue(data.promisedAt);
       if (promised) payload.promisedAt = promised;
@@ -89,11 +101,17 @@ export const followUpsApi = {
       payload.followUpScheduledAt = fromDatetimeLocalValue(
         data.followUpScheduledAt,
       );
-      payload.followUpNotes = data.followUpNotes || undefined;
+      payload.followUpReasonCategory = data.followUpReasonCategory || undefined;
+      if (data.followUpReasonCategory === 'other') {
+        payload.followUpNotes = data.followUpNotes.trim() || undefined;
+      }
     }
 
     if (data.outcome === 'declined') {
-      payload.declinedNote = data.declinedNote || undefined;
+      payload.declinedReasonCategory = data.declinedReasonCategory || undefined;
+      if (data.declinedReasonCategory === 'other') {
+        payload.declinedNote = data.declinedNote.trim() || undefined;
+      }
     }
 
     return api
@@ -101,9 +119,9 @@ export const followUpsApi = {
       .then((r) => r.data);
   },
 
-  complete: (id: string, result: FollowUpCallResult, outcomeNote: string) =>
+  complete: (id: string, input: CompleteFollowUpInput) =>
     api
-      .patch(`/follow-ups/${id}/complete`, { result, outcomeNote })
+      .patch(`/follow-ups/${id}/complete`, serializeCompleteFollowUp(input))
       .then((r) => r.data),
 
   completeQuality: (id: string, result: QualityCallResult, note?: string) =>

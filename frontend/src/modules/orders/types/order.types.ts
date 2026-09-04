@@ -1,12 +1,19 @@
+import type { PromiseRules } from '../utils/promise-preview';
+
 export interface Order {
   id: string;
   orderNumber: number;
   status: string;
   fulfillmentMode: 'workshop' | 'on_site';
+  pickupMode?: 'driver' | 'customer';
+  deliveryMode?: 'driver' | 'customer';
+  driverId?: string | null;
+  deliveryDriverId?: string | null;
   onSiteWasherId?: string | null;
   onSiteWasher?: { id: string; fullName: string; phone?: string | null } | null;
-  priority?: string;
-  priorityReason?: string | null;
+  orderType?: string;
+  isUrgent?: boolean;
+  urgentReason?: string | null;
   promisedAt?: string | null;
   intakeReason?: 'pickup' | 'rework' | 'not_accepted' | null;
   intakeDisposition?: 'storage' | 'rewash' | 'reschedule' | null;
@@ -91,6 +98,7 @@ export interface DriverTaskItem {
   serviceId?: string;
   serviceName?: string;
   unitType?: string | null;
+  servicePricePerUnit?: string | null;
   quantity?: number;
   area?: string | null;
   width?: string | null;
@@ -112,9 +120,10 @@ export interface DriverTask {
   id: string;
   orderNumber: number;
   status: string;
-  priority: string;
-  /** Tezkor buyurtma sababi — xodim nima uchun shoshilayotganini ko'radi. */
-  priorityReason?: string | null;
+  orderType: string;
+  isUrgent: boolean;
+  /** Shoshilinch sababi — xodim nima uchun shoshilayotganini ko'radi. */
+  urgentReason?: string | null;
   phase: 'pickup' | 'delivery' | 'pickup-done';
   notes: string | null;
   driverNote?: string | null;
@@ -131,6 +140,11 @@ export interface DriverTask {
   deliveryNotes?: string | null;
   totalAmount?: string;
   paidAmount?: string;
+  subtotalAmount?: string;
+  discountType?: string;
+  discountPercent?: string | null;
+  discountValue?: string | null;
+  servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
   /** Kechirilgan (waiver) summa — haqiqiy mijoz qarzini hisoblashda ayriladi. */
   waivedAmount?: string;
   /** Haydovchi yig'ib, hali kassaga topshirmagan naqd pul. */
@@ -208,6 +222,11 @@ export interface OnSiteTask extends Omit<DriverTask, 'phase' | 'items'> {
   rewashVisitPendingSelection?: boolean;
   items: OnSiteTaskItem[];
   payments?: OrderPayment[];
+  servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
+  subtotalAmount?: string;
+  discountType?: string;
+  discountPercent?: string | null;
+  discountValue?: string | null;
 }
 
 export interface QueueItem {
@@ -216,7 +235,10 @@ export interface QueueItem {
   itemStatus: string;
   orderNumber: number;
   orderId: string;
-  orderPriority?: string;
+  orderType?: string;
+  orderIsUrgent?: boolean;
+  orderUrgentReason?: string | null;
+  orderPromisedAt?: string | null;
   orderNotes?: string | null;
   customerFullName: string;
   customerPhone?: string | null;
@@ -364,8 +386,9 @@ export interface OperatorReadyOrder {
   id: string;
   orderNumber: number;
   status: string;
-  priority: string;
-  priorityReason?: string | null;
+  orderType: string;
+  isUrgent: boolean;
+  urgentReason?: string | null;
   promisedAt?: string | null;
   totalAmount: string;
   itemCount: number;
@@ -413,9 +436,10 @@ export interface IntakeOrder {
   id: string;
   orderNumber: number;
   status: string;
-  priority: string;
-  /** Tezkor buyurtma sababi — xodim nima uchun shoshilayotganini ko'radi. */
-  priorityReason?: string | null;
+  orderType: string;
+  isUrgent: boolean;
+  /** Shoshilinch sababi — xodim nima uchun shoshilayotganini ko'radi. */
+  urgentReason?: string | null;
   intakeReason: 'pickup' | 'rework' | 'not_accepted' | null;
   intakeDisposition: 'storage' | 'rewash' | 'reschedule' | null;
   itemCount: number;
@@ -458,9 +482,10 @@ export interface WarehouseOrder {
   id: string;
   orderNumber: number;
   status: string;
-  priority: string;
-  /** Tezkor buyurtma sababi — xodim nima uchun shoshilayotganini ko'radi. */
-  priorityReason?: string | null;
+  orderType: string;
+  isUrgent: boolean;
+  /** Shoshilinch sababi — xodim nima uchun shoshilayotganini ko'radi. */
+  urgentReason?: string | null;
   totalAmount: string;
   itemCount: number;
   servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
@@ -504,6 +529,12 @@ export interface WarehouseCounts {
 
 /** «Ish jarayoni» menyusidagi navbat badge'lari. */
 export interface OpsQueueCounts {
+  /**
+   * Shoshilinch, hali yopilmagan buyurtmalar. Sidebar «Buyurtmalar»
+   * badge'i va ro'yxatdagi tez-filtr shu songa tayanadi — ruxsatga bog'liq
+   * emas, chunki buyurtmalar ro'yxati hamma rolga ochiq.
+   */
+  urgent: number;
   /** Sexga qabul kutayotgan buyurtmalar (PENDING_INTAKE). */
   intake: number;
   /** Yetkazishi rejalashtirilmagan tayyor buyurtmalar (PACKAGED). */
@@ -526,6 +557,8 @@ export interface DriverPhaseStagesSummary {
   pool: number;
   assigned: number;
   en_route: number;
+  /** Olib kelish: haydovchi buyumlarni yozgan, hali sexga topshirmagan. */
+  in_van?: number;
 }
 
 export interface DriverTaskStagesSummary {
@@ -593,9 +626,13 @@ export interface OrderDetail {
   fulfillmentMode?: 'workshop' | 'on_site';
   onSiteWasherId?: string | null;
   onSiteWasher?: { id: string; fullName: string; phone?: string | null } | null;
-  priority: string;
-  /** Tezkor belgisining sababi (faqat express). */
-  priorityReason?: string | null;
+  /** Buyurtma turi — mijozga beriladigan muddat (standart/tezkor). */
+  orderType: string;
+  /** Shoshilinch bayrog'i — turdan mustaqil, navbatda eng tepada. */
+  isUrgent: boolean;
+  urgentReason?: string | null;
+  /** Va'da qo'lda kiritilganmi (avtomatik hisoblash uni bosmaydi). */
+  promiseManual?: boolean;
   /** Mijozga va’da qilingan muddat. */
   promisedAt?: string | null;
   intakeReason?: 'pickup' | 'rework' | 'not_accepted' | null;
@@ -630,6 +667,7 @@ export interface OrderDetail {
   completedAt?: string | null;
   pickupEnRouteAt?: string | null;
   deliveryEnRouteAt?: string | null;
+  deliveryDriverAssignedAt?: string | null;
   customer?: {
     id: string;
     fullName: string;
@@ -671,6 +709,11 @@ export interface OrderFormData {
   washers: OrderFormOption[];
   packagers: OrderFormOption[];
   onSiteWashers: OrderFormOption[];
+  /**
+   * Va'da qoidasi — qabul formasi turdan chiqadigan sanani KO'RSATADI
+   * (operator uni qo'lda kiritmaydi). Faqat operator/admin uchun keladi.
+   */
+  promiseRules?: PromiseRules;
 }
 
 export interface PickupLinePayload {

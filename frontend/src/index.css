@@ -88,14 +88,30 @@
 
 .login-stage-glow {
   background:
-    radial-gradient(ellipse 70% 50% at 8% 15%, rgb(20 211 75 / 0.28), transparent 55%),
-    radial-gradient(ellipse 50% 40% at 95% 85%, rgb(20 211 75 / 0.1), transparent 50%);
+    radial-gradient(
+      ellipse 70% 50% at 8% 15%,
+      rgb(20 211 75 / 0.28),
+      transparent 55%
+    ),
+    radial-gradient(
+      ellipse 50% 40% at 95% 85%,
+      rgb(20 211 75 / 0.1),
+      transparent 50%
+    );
 }
 
 .dark .login-stage-glow {
   background:
-    radial-gradient(ellipse 70% 50% at 8% 15%, rgb(20 211 75 / 0.2), transparent 55%),
-    radial-gradient(ellipse 45% 35% at 92% 80%, rgb(20 211 75 / 0.08), transparent 50%);
+    radial-gradient(
+      ellipse 70% 50% at 8% 15%,
+      rgb(20 211 75 / 0.2),
+      transparent 55%
+    ),
+    radial-gradient(
+      ellipse 45% 35% at 92% 80%,
+      rgb(20 211 75 / 0.08),
+      transparent 50%
+    );
 }
 
 .login-stage-wave {
@@ -208,6 +224,28 @@ body {
 
 .table-scroll table {
   min-width: 560px;
+}
+
+@keyframes loading-bar {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(280%);
+  }
+}
+
+.loading-bar-indeterminate {
+  animation: loading-bar 1.35s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-bar-indeterminate {
+    animation: none;
+    width: 40%;
+    margin-inline: auto;
+    transform: none;
+  }
 }
 
 ::-webkit-scrollbar {

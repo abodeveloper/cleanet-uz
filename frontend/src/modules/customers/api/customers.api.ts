@@ -27,6 +27,7 @@ export const customersApi = {
     api
       .get<{
         available: boolean;
+        inactive?: boolean;
         customer?: {
           id: string;
           fullName: string;
@@ -36,6 +37,8 @@ export const customersApi = {
           segment: string;
           source: string;
           sourceNote: string | null;
+          isActive?: boolean;
+          isBlacklisted?: boolean;
         };
       }>('/customers/check-phone', { params: { phoneNumber, excludeId } })
       .then((r) => r.data),
@@ -92,6 +95,14 @@ export const customersApi = {
 
   updateLocation: (id: string, data: { address?: string; locationLat?: number; locationLng?: number }) =>
     api.patch(`/customers/${id}/location`, data).then((r) => r.data),
+
+  setActive: (id: string, isActive: boolean) =>
+    api.patch<Customer>(`/customers/${id}/active`, { isActive }).then((r) => r.data),
+
+  setBlacklisted: (id: string, isBlacklisted: boolean) =>
+    api
+      .patch<Customer>(`/customers/${id}/blacklist`, { isBlacklisted })
+      .then((r) => r.data),
 
   remove: (id: string) =>
     api.delete(`/customers/${id}`).then((r) => r.data),

@@ -15,6 +15,7 @@ import type {
   RewashPenaltyMode,
   WorkerPayBreakdownApi,
   ServiceRatesResult,
+  MyPenaltiesResponse,
 } from './types';
 
 export interface RecordPaymentInput {
@@ -77,6 +78,7 @@ export interface RecordAdjustmentInput {
   type: AdjustmentType;
   amount: number;
   note: string;
+  penaltyType?: string;
   recordedAt?: string;
   paidInCash?: boolean;
 }
@@ -159,6 +161,9 @@ export const payrollApi = {
 
   myAccount: () =>
     api.get<EmployeeAccountDetail>('/payroll/me/account').then((r) => r.data),
+
+  myPenalties: () =>
+    api.get<MyPenaltiesResponse>('/payroll/me/penalties').then((r) => r.data),
 
   accounts: () =>
     api.get<EmployeeAccounts>('/payroll/accounts').then((r) => r.data),

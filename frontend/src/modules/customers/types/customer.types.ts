@@ -13,6 +13,8 @@ export interface Customer {
   sourceNote: string | null;
   debtBalance: string;
   debtDueAt: string | null;
+  isActive: boolean;
+  isBlacklisted: boolean;
   telegramChatId?: string | null;
   telegramUsername?: string | null;
   telegramLinkedPhone?: string | null;

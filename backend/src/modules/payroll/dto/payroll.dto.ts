@@ -13,9 +13,10 @@ import {
   MinLength,
   Min,
   Max,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { PayrollPaymentType } from '../../../common/enums';
+import { PayrollPaymentType, StaffPenaltyType } from '../../../common/enums';
 import {
   PayModel,
   RewashPenaltyMode,
@@ -310,6 +311,14 @@ export class RecordPayrollAdjustmentDto {
   @IsOptional()
   @IsBoolean()
   paidInCash?: boolean;
+
+  @ApiPropertyOptional({
+    enum: StaffPenaltyType,
+    description: 'Jarima turi (type=penalty bo‘lsa majburiy)',
+  })
+  @ValidateIf((o) => o.type === PayrollAdjustmentType.PENALTY)
+  @IsEnum(StaffPenaltyType)
+  penaltyType?: StaffPenaltyType;
 }
 
 export class RecordEmployeePaymentDto {

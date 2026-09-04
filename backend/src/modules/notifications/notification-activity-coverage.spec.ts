@@ -17,6 +17,7 @@ function readAll(): string {
   return [
     'modules/orders/orders.service.ts',
     'modules/payments/payments.service.ts',
+    'modules/payments/waiver-requests.service.ts',
   ]
     .map((rel) => readFileSync(join(SRC, rel), 'utf8'))
     .join('\n');

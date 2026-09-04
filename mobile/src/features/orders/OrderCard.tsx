@@ -66,9 +66,10 @@ export function OrderCard({ order }: { order: Order }) {
   const statusLabel = useOrderStatusLabel();
 
   const payment = resolveOrderPaymentDisplay(order);
-  const isExpress = order.priority === "express";
+  const isExpress = order.orderType === "express";
   const cardTone = resolveOrderHighlightTone({
-    priority: order.priority,
+    orderType: order.orderType,
+    isUrgent: order.isUrgent,
     status: order.status,
   });
   const progress = order.itemProgress;
@@ -103,9 +104,10 @@ export function OrderCard({ order }: { order: Order }) {
   return (
     <Card onPress={() => router.push(`/orders/${order.id}`)} tone={cardTone}>
       <OrderHighlightStrip
-        priority={order.priority}
+        orderType={order.orderType}
+        isUrgent={order.isUrgent}
         status={order.status}
-        priorityReason={order.priorityReason}
+        urgentReason={order.urgentReason}
       />
       <View className="flex-row items-start gap-3">
         <View className="flex-1 gap-1">

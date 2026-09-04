@@ -10,10 +10,12 @@ import {
   CustomerFollowUpStatus,
   CustomerSatisfaction,
   FollowUpCallResult,
+  FollowUpDeferReason,
   FollowUpKind,
   NotificationCategory,
   OperatorCallOutcome,
-  OrderPriority,
+  OperatorDeclineReason,
+  OrderType,
   QualityCallResult,
 } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
@@ -24,6 +26,7 @@ import {
 } from '../../common/dto/pagination.dto';
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
 import { businessDayStartUtc } from '../../common/utils/business-time.util';
+import { resolveDateRange } from '../../common/utils/date-range.util';
 import { CustomersService } from '../customers/customers.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
@@ -140,6 +143,24 @@ export class FollowUpsService {
       });
     }
 
+    if (query.satisfaction) {
+      qb.andWhere('followUp.satisfaction = :satisfaction', {
+        satisfaction: query.satisfaction,
+      });
+    } else if (query.unreachable) {
+      qb.andWhere('followUp.satisfaction IS NULL');
+      qb.andWhere('followUp.status = :completedStatus', {
+        completedStatus: CustomerFollowUpStatus.COMPLETED,
+      });
+    }
+
+    const kind = query.kind ?? FollowUpKind.SALES;
+    if (query.fulfillmentMode && kind === FollowUpKind.QUALITY) {
+      qb.andWhere('order.fulfillmentMode = :fulfillmentMode', {
+        fulfillmentMode: query.fulfillmentMode,
+      });
+    }
+
     if (query.search?.trim()) {
       const pattern = `%${query.search.trim()}%`;
       qb.andWhere(
@@ -154,6 +175,14 @@ export class FollowUpsService {
             });
         }),
       );
+    }
+
+    const dateRange = resolveDateRange(query);
+    if (dateRange) {
+      qb.andWhere('followUp.completedAt BETWEEN :dateFrom AND :dateTo', {
+        dateFrom: dateRange.from,
+        dateTo: dateRange.to,
+      });
     }
 
     qb.orderBy('followUp.completedAt', 'DESC', 'NULLS LAST').addOrderBy(
@@ -175,6 +204,20 @@ export class FollowUpsService {
         query.kind ?? FollowUpKind.SALES,
       ),
     };
+  }
+
+  /** Mijozning eng eski ochiq sotuv qayta qo'ng'irog'i (operator qo'ng'iroq formasi uchun). */
+  async getPendingSalesForCustomer(customerId: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    await this.customersService.findOne(customerId);
+
+    const pending = await this.findOldestPendingSalesFollowUp(
+      customerId,
+      companyId,
+    );
+    if (!pending) return null;
+
+    return this.mapQueueItem(pending);
   }
 
   async handleOperatorCall(dto: HandleOperatorCallDto, user: AuthUser) {
@@ -203,8 +246,15 @@ export class FollowUpsService {
 
     const customer = await this.customersService.findOne(customerId);
 
-    if (dto.followUpId) {
-      await this.assertPendingFollowUp(dto.followUpId, companyId);
+    let followUpId = dto.followUpId;
+    if (followUpId) {
+      await this.assertPendingFollowUp(followUpId, companyId);
+    } else {
+      const pending = await this.findOldestPendingSalesFollowUp(
+        customerId,
+        companyId,
+      );
+      if (pending) followUpId = pending.id;
     }
 
     switch (dto.outcome) {
@@ -223,8 +273,9 @@ export class FollowUpsService {
             pickupScheduledAt: dto.pickupScheduledAt,
             onSiteNote: dto.onSiteNote,
             onSiteScheduledAt: dto.onSiteScheduledAt,
-            priority: dto.priority ?? OrderPriority.NORMAL,
-            priorityReason: dto.priorityReason,
+            orderType: dto.orderType ?? OrderType.STANDARD,
+            isUrgent: dto.isUrgent,
+            urgentReason: dto.urgentReason,
             promisedAt: dto.promisedAt,
             discountPercent: dto.discountPercent,
             discountValue: dto.discountValue,
@@ -233,9 +284,9 @@ export class FollowUpsService {
           user,
         );
 
-        if (dto.followUpId) {
+        if (followUpId) {
           await this.resolveFollowUp(
-            dto.followUpId,
+            followUpId,
             companyId,
             CustomerFollowUpStatus.CONVERTED,
             {
@@ -252,7 +303,7 @@ export class FollowUpsService {
           phoneNumber: customer.phoneNumber,
           notes: dto.notes ?? null,
           orderId: order.id,
-          followUpId: dto.followUpId ?? null,
+          followUpId: followUpId ?? null,
         });
 
         return {
@@ -268,23 +319,40 @@ export class FollowUpsService {
             "Qayta qo'ng'iroq vaqti kiritilishi shart",
           );
         }
+        if (!dto.followUpReasonCategory) {
+          throw new BadRequestException('Sabab tanlanishi shart');
+        }
+        if (
+          dto.followUpReasonCategory === FollowUpDeferReason.OTHER &&
+          !dto.followUpNotes?.trim()
+        ) {
+          throw new BadRequestException(
+            '«Boshqa» tanlanganda izoh kiritilishi shart',
+          );
+        }
+
+        const followUpNote =
+          dto.followUpReasonCategory === FollowUpDeferReason.OTHER
+            ? dto.followUpNotes?.trim() || null
+            : null;
 
         const followUp = this.followUpRepo.create({
           companyId,
           customerId,
           operatorId: user.userId,
           scheduledAt: new Date(dto.followUpScheduledAt),
-          notes: dto.followUpNotes?.trim() || null,
+          notes: followUpNote,
+          reasonCategory: dto.followUpReasonCategory,
           status: CustomerFollowUpStatus.PENDING,
         });
         const saved = await this.followUpRepo.save(followUp);
 
-        if (dto.followUpId) {
+        if (followUpId) {
           await this.resolveFollowUp(
-            dto.followUpId,
+            followUpId,
             companyId,
             CustomerFollowUpStatus.COMPLETED,
-            { outcomeNote: dto.followUpNotes ?? 'Qayta rejalashtirildi' },
+            { outcomeNote: followUpNote ?? 'Qayta rejalashtirildi' },
           );
         }
 
@@ -293,7 +361,8 @@ export class FollowUpsService {
           operatorId: user.userId,
           type: CustomerCallLogType.FOLLOW_UP_SCHEDULED,
           phoneNumber: customer.phoneNumber,
-          notes: dto.followUpNotes ?? null,
+          notes: followUpNote,
+          reasonCategory: dto.followUpReasonCategory,
           followUpId: saved.id,
           scheduledAt: saved.scheduledAt,
         });
@@ -306,13 +375,30 @@ export class FollowUpsService {
       }
 
       case OperatorCallOutcome.DECLINED: {
-        if (dto.followUpId) {
+        if (!dto.declinedReasonCategory) {
+          throw new BadRequestException('Rad etish sababi tanlanishi shart');
+        }
+        if (
+          dto.declinedReasonCategory === OperatorDeclineReason.OTHER &&
+          !dto.declinedNote?.trim()
+        ) {
+          throw new BadRequestException(
+            '«Boshqa» tanlanganda izoh kiritilishi shart',
+          );
+        }
+
+        const declinedNote =
+          dto.declinedReasonCategory === OperatorDeclineReason.OTHER
+            ? dto.declinedNote?.trim() || null
+            : null;
+
+        if (followUpId) {
           await this.resolveFollowUp(
-            dto.followUpId,
+            followUpId,
             companyId,
             CustomerFollowUpStatus.CANCELLED,
             {
-              outcomeNote: dto.declinedNote ?? null,
+              outcomeNote: declinedNote,
             },
           );
         }
@@ -322,8 +408,9 @@ export class FollowUpsService {
           operatorId: user.userId,
           type: CustomerCallLogType.DECLINED,
           phoneNumber: customer.phoneNumber,
-          notes: dto.declinedNote ?? null,
-          followUpId: dto.followUpId ?? null,
+          notes: declinedNote,
+          reasonCategory: dto.declinedReasonCategory,
+          followUpId: followUpId ?? null,
         });
 
         return {
@@ -340,26 +427,132 @@ export class FollowUpsService {
   async complete(id: string, dto: CompleteFollowUpDto, userId: string) {
     const companyId = this.tenantService.requireCompanyId();
     const followUp = await this.assertPendingFollowUp(id, companyId);
-    await this.resolveFollowUp(
-      id,
-      companyId,
-      CustomerFollowUpStatus.COMPLETED,
-      {
-        outcomeNote: dto.outcomeNote,
-      },
-    );
-
     const customer = await this.customersService.findOne(followUp.customerId);
-    await this.callLogsService.log({
-      customerId: followUp.customerId,
-      operatorId: userId,
-      type: this.mapFollowUpCallResult(dto.result),
-      phoneNumber: customer.phoneNumber,
-      notes: dto.outcomeNote,
-      followUpId: id,
-    });
 
-    return this.findOneWithRelations(id);
+    switch (dto.result) {
+      case FollowUpCallResult.CALL_LATER: {
+        if (!dto.followUpScheduledAt) {
+          throw new BadRequestException(
+            "Qayta qo'ng'iroq vaqti kiritilishi shart",
+          );
+        }
+        if (!dto.followUpReasonCategory) {
+          throw new BadRequestException('Sabab tanlanishi shart');
+        }
+        if (
+          dto.followUpReasonCategory === FollowUpDeferReason.OTHER &&
+          !dto.followUpNotes?.trim()
+        ) {
+          throw new BadRequestException(
+            '«Boshqa» tanlanganda izoh kiritilishi shart',
+          );
+        }
+
+        const followUpNote =
+          dto.followUpReasonCategory === FollowUpDeferReason.OTHER
+            ? dto.followUpNotes?.trim() || null
+            : null;
+
+        await this.resolveFollowUp(
+          id,
+          companyId,
+          CustomerFollowUpStatus.COMPLETED,
+          { outcomeNote: followUpNote ?? 'Qayta rejalashtirildi' },
+        );
+
+        const newFollowUp = await this.followUpRepo.save(
+          this.followUpRepo.create({
+            companyId,
+            customerId: followUp.customerId,
+            operatorId: userId,
+            scheduledAt: new Date(dto.followUpScheduledAt),
+            notes: followUpNote,
+            reasonCategory: dto.followUpReasonCategory,
+            status: CustomerFollowUpStatus.PENDING,
+          }),
+        );
+
+        await this.callLogsService.log({
+          customerId: followUp.customerId,
+          operatorId: userId,
+          type: CustomerCallLogType.FOLLOW_UP_SCHEDULED,
+          phoneNumber: customer.phoneNumber,
+          notes: followUpNote,
+          reasonCategory: dto.followUpReasonCategory,
+          followUpId: newFollowUp.id,
+          scheduledAt: newFollowUp.scheduledAt,
+        });
+
+        return this.findOneWithRelations(id);
+      }
+
+      case FollowUpCallResult.DECLINED: {
+        if (!dto.declinedReasonCategory) {
+          throw new BadRequestException('Rad etish sababi tanlanishi shart');
+        }
+        if (
+          dto.declinedReasonCategory === OperatorDeclineReason.OTHER &&
+          !dto.declinedNote?.trim()
+        ) {
+          throw new BadRequestException(
+            '«Boshqa» tanlanganda izoh kiritilishi shart',
+          );
+        }
+
+        const declinedNote =
+          dto.declinedReasonCategory === OperatorDeclineReason.OTHER
+            ? dto.declinedNote?.trim() || null
+            : null;
+
+        await this.resolveFollowUp(
+          id,
+          companyId,
+          CustomerFollowUpStatus.CANCELLED,
+          { outcomeNote: declinedNote },
+        );
+
+        await this.callLogsService.log({
+          customerId: followUp.customerId,
+          operatorId: userId,
+          type: CustomerCallLogType.FOLLOW_UP_DECLINED_AFTER_CALL,
+          phoneNumber: customer.phoneNumber,
+          notes: declinedNote,
+          reasonCategory: dto.declinedReasonCategory,
+          followUpId: id,
+        });
+
+        return this.findOneWithRelations(id);
+      }
+
+      case FollowUpCallResult.UNREACHABLE: {
+        if (!dto.retryScheduledAt) {
+          throw new BadRequestException(
+            'Qayta urinish vaqti kiritilishi shart',
+          );
+        }
+
+        followUp.scheduledAt = new Date(dto.retryScheduledAt);
+        if (dto.outcomeNote?.trim()) {
+          followUp.notes = dto.outcomeNote.trim();
+        }
+        await this.followUpRepo.save(followUp);
+
+        await this.callLogsService.log({
+          customerId: followUp.customerId,
+          operatorId: userId,
+          type: CustomerCallLogType.FOLLOW_UP_UNREACHABLE,
+          phoneNumber: customer.phoneNumber,
+          notes: dto.outcomeNote?.trim() ?? null,
+          followUpId: id,
+          scheduledAt: followUp.scheduledAt,
+        });
+
+        return this.findOneWithRelations(id);
+      }
+
+      default:
+        throw new BadRequestException("Noto'g'ri natija turi");
+    }
   }
 
   // Sifat baholash qo'ng'irog'ini yakunlash: mijoz bahosi + izoh yoziladi,
@@ -431,6 +624,7 @@ export class FollowUpsService {
     let satisfied = 0;
     let neutral = 0;
     let dissatisfied = 0;
+    let unreachable = 0;
     for (const row of rows) {
       const value = Number(row.count);
       if (row.satisfaction === CustomerSatisfaction.SATISFIED)
@@ -439,6 +633,7 @@ export class FollowUpsService {
         neutral = value;
       else if (row.satisfaction === CustomerSatisfaction.DISSATISFIED)
         dissatisfied = value;
+      else if (row.satisfaction == null) unreachable = value;
     }
 
     const rated = satisfied + neutral + dissatisfied;
@@ -451,6 +646,7 @@ export class FollowUpsService {
       satisfied,
       neutral,
       dissatisfied,
+      unreachable,
       rated,
       satisfactionRate,
     };
@@ -469,15 +665,18 @@ export class FollowUpsService {
       recipientId,
       category: NotificationCategory.SYSTEM,
       type: 'quality_complaint',
-      title: `Sifat bo'yicha shikoyat — ${customerName}`,
-      body: note ?? 'Mijoz xizmat sifatidan norozi.',
+      title: "Sifat bo'yicha shikoyat",
+      body: [
+        `Mijoz: ${customerName}`,
+        note ?? 'Xizmat sifatidan norozi.',
+      ].join(' · '),
       data: {
         customerId: followUp.customerId,
         followUpId: followUp.id,
         orderId: followUp.orderId,
         url: `/customers/${followUp.customerId}`,
         msg: 'quality_complaint',
-        name: customerName,
+        customerName,
       },
     }));
 
@@ -560,21 +759,6 @@ export class FollowUpsService {
     return this.findOneWithRelations(id);
   }
 
-  private mapFollowUpCallResult(
-    result: FollowUpCallResult,
-  ): CustomerCallLogType {
-    switch (result) {
-      case FollowUpCallResult.NO_ORDER:
-        return CustomerCallLogType.FOLLOW_UP_NO_ORDER;
-      case FollowUpCallResult.DECLINED:
-        return CustomerCallLogType.FOLLOW_UP_DECLINED_AFTER_CALL;
-      case FollowUpCallResult.UNREACHABLE:
-        return CustomerCallLogType.FOLLOW_UP_UNREACHABLE;
-      default:
-        return CustomerCallLogType.FOLLOW_UP_COMPLETED;
-    }
-  }
-
   private async getQueueCounts(companyId: string, kind: FollowUpKind) {
     const { todayStart, tomorrowStart } = this.businessDayBounds();
 
@@ -645,6 +829,7 @@ export class FollowUpsService {
       scheduledAt: item.scheduledAt,
       completedAt: item.completedAt,
       notes: item.notes,
+      reasonCategory: item.reasonCategory,
       outcomeNote: item.outcomeNote,
       satisfaction: item.satisfaction,
       hasComplaint: item.hasComplaint,
@@ -683,6 +868,7 @@ export class FollowUpsService {
       kind: item.kind,
       scheduledAt: item.scheduledAt,
       notes: item.notes,
+      reasonCategory: item.reasonCategory,
       urgency,
       customer: item.customer
         ? {
@@ -777,5 +963,21 @@ export class FollowUpsService {
       followUp.outcomeNote = extra.outcomeNote;
     await manager.save(followUp);
     return followUp;
+  }
+
+  private async findOldestPendingSalesFollowUp(
+    customerId: string,
+    companyId: string,
+  ) {
+    return this.followUpRepo.findOne({
+      where: {
+        companyId,
+        customerId,
+        kind: FollowUpKind.SALES,
+        status: CustomerFollowUpStatus.PENDING,
+      },
+      order: { scheduledAt: 'ASC' },
+      relations: ['customer', 'operator', 'order'],
+    });
   }
 }

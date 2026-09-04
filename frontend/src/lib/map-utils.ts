@@ -1,7 +1,28 @@
 /** Leaflet + OpenStreetMap yordamchilari */
 
 export * from './geocode';
+import type { Map as LeafletMap } from 'leaflet';
 import type { GeolocationErrorCode, MapCoordinates } from './geocode';
+
+/** Dialog/animatsiya yoki unmount paytida Leaflet `_leaflet_pos` xatosini oldini oladi. */
+export function safeInvalidateMapSize(map: LeafletMap | null | undefined): void {
+  if (!map) return;
+
+  const container = map.getContainer();
+  if (
+    !container.isConnected ||
+    container.clientWidth === 0 ||
+    container.clientHeight === 0
+  ) {
+    return;
+  }
+
+  try {
+    map.invalidateSize({ animate: false });
+  } catch {
+    // Pane hali tayyor bo'lmasligi mumkin — keyingi resize/intersection da qayta uriniladi.
+  }
+}
 
 export function getBrowserGeolocation(options?: PositionOptions): Promise<MapCoordinates> {
   return new Promise((resolve, reject) => {

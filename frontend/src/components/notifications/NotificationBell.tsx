@@ -20,19 +20,17 @@ import {
 } from '@/modules/notifications';
 import type {
   AppNotification,
-  NotificationCategory,
 } from '@/modules/notifications';
 import { useRenderNotification } from '@/modules/notifications';
-import { notificationIcon } from '@/modules/notifications/notification-icons';
+import {
+  isUrgentNotification,
+  notificationIcon,
+  notificationTone,
+} from '@/modules/notifications/notification-icons';
+import { NOTIFICATION_TONE_CLASS } from '@/components/notifications/NotificationToast';
+import { NotificationUrgentMark } from '@/components/notifications/NotificationUrgentMark';
 
-// Kategoriya rangi — ikonka va ohang ulashilgan modulda.
-const CATEGORY_CLASS: Record<NotificationCategory, string> = {
-  order: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
-  task: 'bg-primary/10 text-primary',
-  payment: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-  warehouse: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-  system: 'bg-muted text-muted-foreground',
-};
+const TONE_CLASS = NOTIFICATION_TONE_CLASS;
 
 function useRelativeTime() {
   const { t } = useTranslation();
@@ -60,10 +58,15 @@ function NotificationRow({
 }) {
   const relativeTime = useRelativeTime();
   const render = useRenderNotification();
-  const { title, body } = render(notification);
-  const categoryClass =
-    CATEGORY_CLASS[notification.category] ?? CATEGORY_CLASS.system;
-  // Ikonka aniq turdan (mos bo'lsa), rang esa kategoriyadan.
+  const { title, lines } = render(notification);
+  const msg =
+    typeof notification.data?.msg === 'string' ? notification.data.msg : null;
+  const urgent = isUrgentNotification(notification.type, msg);
+  const toneClass =
+    TONE_CLASS[
+      notificationTone(notification.type, notification.category, msg)
+    ];
+  // Ikonka aniq turdan; rang — jarima/ogohlantirish/kategoriya ohangi.
   const Icon = notificationIcon(notification.type, notification.category);
 
   return (
@@ -78,7 +81,7 @@ function NotificationRow({
       <span
         className={cn(
           'flex size-9 shrink-0 items-center justify-center rounded-full',
-          categoryClass,
+          toneClass,
         )}
       >
         <Icon className="size-[18px]" />
@@ -87,18 +90,26 @@ function NotificationRow({
       <span className="min-w-0 flex-1">
         <span
           className={cn(
-            'block text-sm leading-snug',
+            'flex items-start gap-1 text-sm leading-snug',
             notification.isRead ? 'text-foreground/80' : 'font-semibold text-foreground',
           )}
         >
-          {title}
+          {urgent ? <NotificationUrgentMark /> : null}
+          <span className="min-w-0">{title}</span>
         </span>
-        {body && (
-          <span
-            className="mt-0.5 block text-xs leading-snug text-muted-foreground line-clamp-2"
-            title={body}
-          >
-            {body}
+        {lines.length > 0 && (
+          // Har fakt o'z qatorida: «Mijoz: …», «Jami: …», «Qarz: …» bitta
+          // xatboshiga tiqilganda qayerda biri tugab, ikkinchisi boshlangani
+          // bilinmay qolardi.
+          <span className="mt-1 block space-y-0.5">
+            {lines.map((line, i) => (
+              <span
+                key={i}
+                className="block text-xs leading-snug text-muted-foreground"
+              >
+                {line}
+              </span>
+            ))}
           </span>
         )}
         <span className="mt-1 block text-[11px] font-medium text-muted-foreground/70">

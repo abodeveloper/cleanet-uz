@@ -3,23 +3,29 @@ import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
 import { followUpsApi } from '../api/follow-ups.api';
 import type {
-  FollowUpCallResult,
+  CompleteFollowUpInput,
   QualityCallResult,
 } from '../types/follow-up.types';
 import type { OperatorCallFormData } from '../schemas/operator-call.schema';
 
-export function useFollowUpCounts() {
+export function useFollowUpCounts(enabled = true) {
   return useQuery({
     queryKey: queryKeys.followUps.counts,
     queryFn: () => followUpsApi.getQueue({ page: 1, limit: 1 }),
     select: (response) => response.counts,
+    enabled,
+    staleTime: 30_000,
+    refetchInterval: enabled ? 120_000 : false,
   });
 }
 
-export function useQualityStats() {
+export function useQualityStats(enabled = true) {
   return useQuery({
     queryKey: queryKeys.followUps.qualityStats,
     queryFn: () => followUpsApi.getQualityStats(),
+    enabled,
+    staleTime: 30_000,
+    refetchInterval: enabled ? 120_000 : false,
   });
 }
 
@@ -58,6 +64,14 @@ export function useCustomerCallLogs(
   });
 }
 
+export function usePendingSalesFollowUp(customerId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.followUps.pendingSales(customerId ?? ''),
+    queryFn: () => followUpsApi.getPendingSalesForCustomer(customerId!),
+    enabled: Boolean(customerId),
+  });
+}
+
 export function useHandleOperatorCall() {
   const queryClient = useQueryClient();
 
@@ -70,6 +84,9 @@ export function useHandleOperatorCall() {
       if (result.customerId) {
         queryClient.invalidateQueries({
           queryKey: queryKeys.followUps.customerLogs(result.customerId),
+        });
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.followUps.pendingSales(result.customerId),
         });
       }
 
@@ -94,13 +111,9 @@ export function useCompleteFollowUp() {
   return useMutation({
     mutationFn: ({
       id,
-      result,
-      note,
-    }: {
-      id: string;
-      result: FollowUpCallResult;
-      note: string;
-    }) => followUpsApi.complete(id, result, note),
+      ...input
+    }: CompleteFollowUpInput & { id: string }) =>
+      followUpsApi.complete(id, input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.followUps.all });
       appToast.success('toast.followUps.completed');

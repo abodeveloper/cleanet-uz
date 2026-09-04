@@ -28,6 +28,11 @@ type DialogContentProps = React.ComponentPropsWithoutRef<
 > & {
   /** Yopish tugmasini ko‘rsatish (default: true). */
   showCloseButton?: boolean;
+  /**
+   * Tashqi zona / overlay / Escape bosilganda yopilsin.
+   * Default false — formalarda tasodifiy yopilish oldini oladi.
+   */
+  dismissOnOutsideClick?: boolean;
 };
 
 /**
@@ -44,6 +49,7 @@ export const DialogContent = React.forwardRef<
       className,
       children,
       showCloseButton = true,
+      dismissOnOutsideClick = false,
       onPointerDownOutside,
       onInteractOutside,
       onFocusOutside,
@@ -52,6 +58,10 @@ export const DialogContent = React.forwardRef<
     },
     ref,
   ) => {
+    const blockDismiss = (event: Event) => {
+      if (!dismissOnOutsideClick) event.preventDefault();
+    };
+
     return (
       <DialogPortal>
         <DialogOverlay />
@@ -64,20 +74,19 @@ export const DialogContent = React.forwardRef<
             className,
           )}
           onPointerDownOutside={(event) => {
-            // Tashqi zona / overlay — yopilmasin; faqat X yoki «Bekor qilish».
-            event.preventDefault();
+            blockDismiss(event);
             onPointerDownOutside?.(event);
           }}
           onInteractOutside={(event) => {
-            event.preventDefault();
+            blockDismiss(event);
             onInteractOutside?.(event);
           }}
           onFocusOutside={(event) => {
-            event.preventDefault();
+            blockDismiss(event);
             onFocusOutside?.(event);
           }}
           onEscapeKeyDown={(event) => {
-            event.preventDefault();
+            blockDismiss(event);
             onEscapeKeyDown?.(event);
           }}
           {...props}

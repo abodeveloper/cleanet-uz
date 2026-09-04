@@ -1,6 +1,5 @@
 import type { Order } from '@/modules/orders';
 import { OrderStatusBadge } from '@/components/orders/OrderStatusBadge';
-import { resolveProductStatus } from '@/components/orders/intake-intent';
 import { useTranslation } from '@/i18n';
 import type { TranslationParams } from '@/i18n/types';
 import { cn } from '@/lib/utils';
@@ -54,9 +53,9 @@ function itemProgressText(
 }
 
 /**
- * Holat = mahsulot haqiqati (lifecycle).
- * Joyida buyurtmada sex matnlari o‘rniga orderStatusOnSite ishlatiladi.
- * `pending_intake` o'rniga sababga qarab queued/packaged ko'rsatiladi (faqat sex).
+ * Holat = bazadagi haqiqiy buyurtma statusi.
+ * Sexga qabul kutilayotgan (`pending_intake`) alohida ko‘rsatiladi;
+ * niyat (yangi olib kelish va h.k.) «E'tibor» ustunida.
  */
 export function OrderStatusCell({
   order,
@@ -66,20 +65,12 @@ export function OrderStatusCell({
   className?: string;
 }) {
   const { t } = useTranslation();
-  const isOnSite = (order.fulfillmentMode ?? 'workshop') === 'on_site';
-  const productStatus = isOnSite
-    ? order.status
-    : resolveProductStatus(
-        order.status,
-        order.intakeReason,
-        order.intakeDisposition,
-      );
   const progress = itemProgressText(order, t);
 
   return (
     <div className={cn('flex min-w-0 flex-col items-start gap-0.5', className)}>
       <OrderStatusBadge
-        status={productStatus}
+        status={order.status}
         fulfillmentMode={order.fulfillmentMode}
       />
       {progress ? (

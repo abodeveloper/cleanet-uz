@@ -6,8 +6,10 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
+import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -23,15 +25,25 @@ import {
   CreatePaymentDto,
   RefundPaymentDto,
   RepayDebtDto,
+  ResolveDigitalHandoverDto,
 } from './dto/payment.dto';
 import { PaymentsService } from './payments.service';
+import { WaiverRequestsService } from './waiver-requests.service';
+import {
+  RejectWaiverRequestDto,
+  SettleStaffLiabilityDto,
+  StaffLiabilitiesQueryDto,
+} from './dto/waiver-request.dto';
 
 @ApiTags("To'lovlar")
 @ApiBearerAuth()
 @Controller('payments')
 @UseGuards(RolesGuard)
 export class PaymentsController {
-  constructor(private readonly paymentsService: PaymentsService) {}
+  constructor(
+    private readonly paymentsService: PaymentsService,
+    private readonly waiverRequestsService: WaiverRequestsService,
+  ) {}
 
   @Get()
   @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
@@ -122,6 +134,20 @@ export class PaymentsController {
     return this.paymentsService.confirmHandover(paymentId, user, dto.amount);
   }
 
+  @Post(':id/resolve-digital-handover')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({
+    summary:
+      "Click/terminal: chek bo‘yicha tasdiqlash yoki rad. Farq — jarima yoki mijoz qarzi.",
+  })
+  resolveDigitalHandover(
+    @Param('id') paymentId: string,
+    @Body() dto: ResolveDigitalHandoverDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.paymentsService.resolveDigitalHandover(paymentId, dto, user);
+  }
+
   @Post('confirm-driver-handover')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
   @ApiOperation({
@@ -183,5 +209,124 @@ export class PaymentsController {
   @ApiOperation({ summary: "Mijozning barcha to'lovlari" })
   findCustomerPayments(@Param('customerId') customerId: string) {
     return this.paymentsService.findCustomerPayments(customerId);
+  }
+
+  @Get('waiver-requests/pending')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Tasdiqlanishi kerak bo‘lgan kechish so‘rovlari' })
+  findPendingWaiverRequests() {
+    return this.waiverRequestsService.findPendingRequests();
+  }
+
+  @Get('waiver-requests/pending/count')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  countPendingWaiverRequests() {
+    return this.waiverRequestsService.countPending().then((count) => ({ count }));
+  }
+
+  @Get('waiver-requests/history')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Ko‘rib chiqilgan kechish so‘rovlari tarixi' })
+  findWaiverRequestHistory(@Query() query: PaginationQueryDto) {
+    return this.waiverRequestsService.findReviewedRequests(query);
+  }
+
+  @Patch('waiver-requests/:id/approve')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  async approveWaiverRequest(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const result = await this.waiverRequestsService.approveRequest(id, user);
+    if (result.customerId) {
+      await this.paymentsService.refreshCustomerDebt(result.customerId);
+    }
+    return result;
+  }
+
+  @Patch('waiver-requests/:id/reject')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  async rejectWaiverRequest(
+    @Param('id') id: string,
+    @Body() dto: RejectWaiverRequestDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const result = await this.waiverRequestsService.rejectRequest(id, dto, user);
+    if (result.request.customerId) {
+      await this.paymentsService.refreshCustomerDebt(result.request.customerId);
+    }
+    return result;
+  }
+
+  @Get('my-liabilities/summary')
+  @Roles(UserRole.DRIVER, UserRole.ON_SITE_WASHER)
+  @ApiOperation({ summary: 'Ochiq jarimalar jamlanmasi' })
+  summarizeMyLiabilities(@CurrentUser() user: AuthUser) {
+    return this.waiverRequestsService.summarizeMyLiabilities(user);
+  }
+
+  @Get('my-liabilities')
+  @Roles(UserRole.DRIVER, UserRole.ON_SITE_WASHER)
+  findMyLiabilities(
+    @CurrentUser() user: AuthUser,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.waiverRequestsService.findMyLiabilities(user, query);
+  }
+
+  @Get('my-waivers/pending/count')
+  @Roles(UserRole.DRIVER, UserRole.ON_SITE_WASHER)
+  countMyPendingWaivers(@CurrentUser() user: AuthUser) {
+    return this.waiverRequestsService
+      .countMyPendingWaivers(user)
+      .then((count) => ({ count }));
+  }
+
+  @Get('my-waivers/pending')
+  @Roles(UserRole.DRIVER, UserRole.ON_SITE_WASHER)
+  @ApiOperation({ summary: 'Kutilayotgan kechish so‘rovlari' })
+  findMyPendingWaivers(@CurrentUser() user: AuthUser) {
+    return this.waiverRequestsService.findMyPendingWaivers(user);
+  }
+
+  @Get('my-waivers/history')
+  @Roles(UserRole.DRIVER, UserRole.ON_SITE_WASHER)
+  @ApiOperation({ summary: 'Ko‘rib chiqilgan kechishlar tarixi' })
+  findMyWaiverHistory(
+    @CurrentUser() user: AuthUser,
+    @Query() query: PaginationQueryDto,
+  ) {
+    return this.waiverRequestsService.findMyWaiverHistory(user, query);
+  }
+
+  @Get('staff-liabilities/summary')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Kechishdan kelgan xodim jarimalari jamlanmasi' })
+  summarizeStaffLiabilities() {
+    return this.waiverRequestsService.summarizeStaffLiabilities();
+  }
+
+  @Get('staff-liabilities/workers')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Jarimasi bo‘lgan xodimlar (filtr uchun)' })
+  listStaffLiabilityWorkers() {
+    return this.waiverRequestsService.listStaffLiabilityWorkers();
+  }
+
+  @Get('staff-liabilities')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Kechishdan kelgan xodim jarimalari' })
+  findStaffLiabilities(@Query() query: StaffLiabilitiesQueryDto) {
+    return this.waiverRequestsService.findStaffLiabilities(query);
+  }
+
+  @Patch('staff-liabilities/:id/settle')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  settleStaffLiability(
+    @Param('id') id: string,
+    @Body() dto: SettleStaffLiabilityDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.waiverRequestsService.settleLiability(id, dto, user);
   }
 }

@@ -25,23 +25,34 @@ import {
 } from '@/components/ui/dialog';
 import { useFormatDate } from '@/i18n/useFormatDate';
 import { toDatetimeLocalValue } from '@/lib/format-date';
+import { surfaceInsetPanel } from '@/lib/semantic-surfaces';
 import { formatPhoneOrDash, toTelHref } from '@/lib/phone';
 import {
-  QUALITY_CALL_RESULTS,
   useCompleteQualityCall,
   useRescheduleFollowUp,
+  qualityCompletionLabelKey,
   type FollowUpQueueItem,
   type QualityCallResult,
 } from '@/modules/follow-ups';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { FulfillmentModeBadge } from '@/components/orders/FulfillmentModeBadge';
+import { QualityFeedbackOutcomeGrid } from '@/components/follow-ups/OutcomeOptionGrid';
 
-// Kartochka chap chekkasidagi yupqa rangli aksent — statusni bildiradi.
 function accentClass(urgency: FollowUpQueueItem['urgency'], locked: boolean) {
-  if (locked) return 'border-l-2 border-l-muted-foreground/30';
-  if (urgency === 'overdue') return 'border-l-2 border-l-destructive';
-  return 'border-l-2 border-l-primary';
+  if (locked) return 'border-l-[3px] border-l-muted-foreground/35';
+  if (urgency === 'overdue') return 'border-l-[3px] border-l-destructive';
+  return 'border-l-[3px] border-l-purple-500 dark:border-l-purple-400';
+}
+
+function statusBadgeClass(urgency: FollowUpQueueItem['urgency'], locked: boolean) {
+  if (locked) {
+    return 'bg-muted text-muted-foreground';
+  }
+  if (urgency === 'overdue') {
+    return 'bg-destructive/10 text-destructive';
+  }
+  return 'bg-primary/10 text-primary';
 }
 
 export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
@@ -59,11 +70,11 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
 
   if (!item.customer) return null;
 
-  // Navbati hali kelmagan (ertaga) — kartochka ko'rinadi, lekin baholash amallari qulflangan.
   const locked = item.urgency === 'upcoming';
   const telHref = toTelHref(item.customer.phoneNumber);
   const noteRequired = result === 'dissatisfied';
   const canSubmit = !noteRequired || note.trim().length > 0;
+  const completionAt = item.order?.deliveredAt;
 
   const closeFeedback = (open: boolean) => {
     setFeedbackOpen(open);
@@ -74,74 +85,97 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
   };
 
   return (
-    <Card className={cn('overflow-hidden', accentClass(item.urgency, locked))}>
-      <CardContent className="space-y-4 p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="font-semibold">{item.customer.fullName}</p>
-              <CustomerSegmentBadge segment={item.customer.segment} />
-              <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-700 dark:bg-purple-950 dark:text-purple-300">
-                <Sparkles className="size-3" />
-                {t('followUps.quality.badge')}
-              </span>
-              {locked ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                  <Lock className="size-3" />
-                  {t('followUps.quality.activatesLater')}
-                </span>
-              ) : item.urgency === 'overdue' ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive">
-                  {t('followUps.filters.overdue')}
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                  {t('followUps.filters.today')}
-                </span>
-              )}
-            </div>
-            <p className="mt-1 text-sm text-muted-foreground">
+    <Card
+      className={cn(
+        'overflow-hidden shadow-sm transition-shadow hover:shadow-md',
+        accentClass(item.urgency, locked),
+      )}
+    >
+      <div className="border-b border-border/60 bg-gradient-to-r from-purple-50/90 via-background to-background px-3 py-2.5 dark:from-purple-950/25">
+        <div className="flex items-start gap-2.5">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-purple-100 text-purple-600 dark:bg-purple-950/50 dark:text-purple-300">
+            <Sparkles className="size-4" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold tracking-tight">
+              {item.customer.fullName}
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
               {formatPhoneOrDash(item.customer.phoneNumber)}
             </p>
-            {item.order ? (
-              <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                <Link
-                  to={`/orders/${item.order.id}`}
-                  className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                >
-                  <ShoppingBag className="size-3.5" />
-                  {t('followUps.quality.orderLabel', {
-                    number: item.order.orderNumber,
-                  })}
-                </Link>
-                <FulfillmentModeBadge mode={item.order.fulfillmentMode} short />
-                {item.order.deliveredAt ? (
-                  <span className="text-muted-foreground">
-                    {t('followUps.quality.deliveredAt', {
-                      date: formatDateTime(item.order.deliveredAt),
-                    })}
-                  </span>
-                ) : null}
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <CustomerSegmentBadge segment={item.customer.segment} />
+              <span className="inline-flex items-center gap-1 rounded-full bg-purple-100 px-2 py-0.5 text-xs font-semibold text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">
+                {t('followUps.quality.badge')}
+              </span>
+              <span
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
+                  statusBadgeClass(item.urgency, locked),
+                )}
+              >
+                {locked ? (
+                  <>
+                    <Lock className="size-3" />
+                    {t('followUps.quality.activatesLater')}
+                  </>
+                ) : item.urgency === 'overdue' ? (
+                  t('followUps.filters.overdue')
+                ) : (
+                  t('followUps.filters.today')
+                )}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <CardContent className="space-y-3 p-3">
+        {item.order ? (
+          <div className={cn(surfaceInsetPanel(), 'space-y-1.5 p-2.5')}>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Link
+                to={`/orders/${item.order.id}`}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+              >
+                <ShoppingBag className="size-3.5 shrink-0" />
+                {t('followUps.quality.orderLabel', {
+                  number: item.order.orderNumber,
+                })}
+              </Link>
+              <FulfillmentModeBadge mode={item.order.fulfillmentMode} short />
+            </div>
+            {completionAt ? (
+              <p className="text-xs text-muted-foreground">
+                {t(qualityCompletionLabelKey(item.order.fulfillmentMode), {
+                  date: formatDateTime(completionAt),
+                })}
               </p>
             ) : null}
-            <p className="mt-2 text-sm font-medium text-muted-foreground">
-              {t('followUps.quality.prompt')}
-            </p>
-            {item.notes ? (
-              <p className="mt-1 text-sm text-muted-foreground">{item.notes}</p>
-            ) : null}
           </div>
+        ) : null}
+
+        <div className="rounded-lg border border-purple-200/70 bg-purple-50/50 px-3 py-2 dark:border-purple-900/40 dark:bg-purple-950/20">
+          <p className="text-xs font-medium leading-relaxed text-purple-950 dark:text-purple-100">
+            {t('followUps.quality.prompt')}
+          </p>
+          {item.notes ? (
+            <p className="mt-1 text-xs text-purple-900/75 dark:text-purple-200/80">
+              {item.notes}
+            </p>
+          ) : null}
         </div>
 
         {locked ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {t('followUps.quality.lockedHint')}
           </p>
         ) : null}
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col gap-2 border-t border-border/60 pt-3 sm:flex-row sm:flex-wrap">
           <Button
             size="sm"
+            className="w-full bg-purple-600 text-white shadow-sm shadow-purple-600/20 hover:bg-purple-700 hover:text-white sm:w-auto dark:bg-purple-600 dark:text-white dark:hover:bg-purple-500"
             onClick={() => setFeedbackOpen(true)}
             disabled={locked}
           >
@@ -149,7 +183,7 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
             {t('followUps.quality.actions.recordFeedback')}
           </Button>
           {telHref ? (
-            <Button size="sm" variant="outline" asChild>
+            <Button size="sm" variant="outline" className="w-full sm:w-auto" asChild>
               <a href={telHref}>
                 <PhoneCall size={14} />
                 {t('followUps.actions.call')}
@@ -159,6 +193,7 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
           <Button
             size="sm"
             variant="outline"
+            className="w-full sm:w-auto"
             onClick={() =>
               complete.mutate({ id: item.id, result: 'unreachable' })
             }
@@ -170,6 +205,7 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
           <Button
             size="sm"
             variant="outline"
+            className="w-full sm:w-auto"
             onClick={() => setRescheduleOpen(true)}
           >
             <CalendarClock size={14} />
@@ -187,23 +223,7 @@ export function QualityCallCard({ item }: { item: FollowUpQueueItem }) {
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="grid gap-4">
-            <div className="grid gap-2 sm:grid-cols-3">
-              {QUALITY_CALL_RESULTS.map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setResult(value)}
-                  className={cn(
-                    'rounded-lg border p-3 text-center text-sm transition-colors',
-                    result === value
-                      ? 'border-primary bg-primary/5 text-primary'
-                      : 'hover:bg-muted/50',
-                  )}
-                >
-                  {t(`followUps.quality.feedback.results.${value}`)}
-                </button>
-              ))}
-            </div>
+            <QualityFeedbackOutcomeGrid value={result} onChange={setResult} />
             <div>
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t('followUps.quality.feedback.noteLabel')}

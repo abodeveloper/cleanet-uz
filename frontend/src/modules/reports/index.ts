@@ -15,6 +15,7 @@ export {
   useFinanceSummary,
   useWaiverCharts,
   useIncomeRecorders,
+  useWaiverPerformers,
   useCashClose,
   useSaveCashClose,
   useReopenCashClose,

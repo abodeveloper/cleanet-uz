@@ -5,6 +5,7 @@ import {
   Pressable,
   TextInput,
   View,
+  ActivityIndicator,
   type TextInputProps,
 } from 'react-native';
 import {
@@ -248,6 +249,7 @@ export function PhoneField({
   label,
   error,
   hint,
+  checking = false,
   required,
   autoFocus,
 }: {
@@ -256,9 +258,12 @@ export function PhoneField({
   label?: string;
   error?: string;
   hint?: string;
+  /** Mijoz qidiruvi — maydon ichida spinner + status. */
+  checking?: boolean;
   required?: boolean;
   autoFocus?: boolean;
 }) {
+  const { t } = useTranslation();
   const colors = useThemeColors();
   const [focused, setFocused] = useState(false);
   const digits = value.replace(/\D/g, '').replace(/^998/, '').slice(0, 9);
@@ -273,7 +278,12 @@ export function PhoneField({
     .join(' ');
 
   return (
-    <Field label={label} error={error} hint={hint} required={required}>
+    <Field
+      label={label}
+      error={error}
+      hint={checking ? undefined : hint}
+      required={required}
+    >
       <View
         className={cn(
           'h-12 flex-row items-center gap-2 rounded-xl border bg-card px-3',
@@ -301,8 +311,20 @@ export function PhoneField({
           placeholderTextColor={colors.mutedForeground}
           maxLength={12}
           className="flex-1 font-sans text-base text-foreground"
+          accessibilityState={{ busy: checking }}
         />
+        {checking ? (
+          <ActivityIndicator size="small" color={colors.primary} />
+        ) : null}
       </View>
+      {checking ? (
+        <View className="mt-1.5 w-full flex-row items-center gap-3 rounded-xl border border-primary/25 bg-primary/10 px-3.5 py-2.5">
+          <View className="size-2 rounded-full bg-primary" />
+          <Text variant="caption" className="flex-1 font-medium text-primary">
+            {t('customers.validation.phoneChecking')}
+          </Text>
+        </View>
+      ) : null}
     </Field>
   );
 }

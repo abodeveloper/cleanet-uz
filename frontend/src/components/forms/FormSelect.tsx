@@ -18,6 +18,7 @@ import {
 interface SelectOption {
   value: string;
   label: string;
+  description?: string;
 }
 
 interface FormSelectProps<T extends FieldValues> {
@@ -73,6 +74,7 @@ export function FormSelect<T extends FieldValues>({
                 <SelectItem
                   key={opt.value || emptyValue}
                   value={opt.value === '' ? emptyValue : opt.value}
+                  description={opt.description}
                 >
                   {opt.label}
                 </SelectItem>

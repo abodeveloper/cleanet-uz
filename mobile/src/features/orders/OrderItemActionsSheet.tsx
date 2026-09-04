@@ -79,7 +79,9 @@ export function OrderItemActionsSheet({
   const [action, setAction] = useState<Action>(null);
   const { data: formData } = useOrderFormData();
   const fieldRules = useCompanyFieldRules();
-  const rackVisible = isFieldVisible(COMPANY_FIELDS.PACKAGING_RACK, fieldRules);
+  const isOnSite = order.fulfillmentMode === 'on_site';
+  const rackVisible =
+    !isOnSite && isFieldVisible(COMPANY_FIELDS.PACKAGING_RACK, fieldRules);
 
   /*
    * Amallar buyurtma va buyum bosqichiga bog'liq — shartlar web bilan

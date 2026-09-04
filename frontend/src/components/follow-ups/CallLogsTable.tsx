@@ -14,6 +14,7 @@ import {
 import { useFormatDate, useTranslation } from '@/i18n';
 import { formatPhoneOrDash } from '@/lib/phone';
 import type { CompanyCallLog, CustomerCallLog } from '@/modules/follow-ups';
+import { formatOperatorCallReason } from '@/modules/follow-ups/operator-call-reasons';
 
 type CallLogRow = CustomerCallLog | CompanyCallLog;
 
@@ -50,6 +51,20 @@ export function CallLogsTable({
       <TableBody>
         {logs.map((log, index) => {
           const companyLog = log as CompanyCallLog;
+          const notePrefix =
+            log.type === 'declined'
+              ? 'operatorDeclineReasons'
+              : log.type === 'follow_up_scheduled'
+                ? 'followUpDeferReasons'
+                : null;
+          const noteText = notePrefix
+            ? formatOperatorCallReason(
+                log.reasonCategory,
+                log.notes,
+                t,
+                notePrefix,
+              )
+            : log.notes;
 
           return (
             <TableRow key={log.id}>
@@ -83,7 +98,7 @@ export function CallLogsTable({
                 {log.operator?.fullName ?? '—'}
               </TableCell>
               <TableCell className="max-w-[240px] truncate text-sm text-muted-foreground">
-                {log.notes ? <span title={log.notes}>{log.notes}</span> : '—'}
+                {noteText ? <span title={noteText}>{noteText}</span> : '—'}
               </TableCell>
               <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                 {log.scheduledAt ? formatDateTime(log.scheduledAt) : '—'}

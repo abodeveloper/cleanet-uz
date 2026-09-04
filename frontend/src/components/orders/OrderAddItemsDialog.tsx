@@ -84,6 +84,7 @@ export function OrderAddItemsDialog({
             onChange={setLines}
             disabled={mutation.isPending}
             hideHeader
+            servicePriceOverrides={order.servicePriceOverrides}
           />
         </DialogBody>
         <DialogFooter>

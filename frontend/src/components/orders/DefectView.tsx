@@ -4,6 +4,14 @@ import { Images, TriangleAlert } from 'lucide-react';
 import { mediaUrl } from '@/lib/media-url';
 import { useTranslation } from '@/i18n';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 
 interface DefectViewProps {
   photos?: string[] | null;
@@ -13,8 +21,9 @@ interface DefectViewProps {
    *   sarlavha + izoh + "N ta rasm" tugmasi. Rasmlar faqat bosilganda ochiladi.
    * `inline` — kichik nusxalar (thumbnails) + izoh (dialog ichida).
    * `cell` — jadval ustunida: izoh + rasm tugmasi (qator balandligini oshirmaydi).
+   * `link` — qator o‘ngida tugma: «Nuqson bor, ko‘rish uchun bosing».
    */
-  variant?: 'block' | 'inline' | 'cell';
+  variant?: 'block' | 'inline' | 'cell' | 'link';
   className?: string;
   /** Blok sarlavhasi (standart: "Nuqson"). Qayta yuvish sababi uchun boshqacha beriladi. */
   title?: string;
@@ -33,6 +42,7 @@ export function DefectView({
 }: DefectViewProps) {
   const { t } = useTranslation();
   const [index, setIndex] = useState<number | null>(null);
+  const [noteOpen, setNoteOpen] = useState(false);
   const pics = (photos ?? []).filter(Boolean);
   if (!pics.length && !note) return null;
 
@@ -46,6 +56,40 @@ export function DefectView({
       slides={slides}
     />
   );
+
+  const openGallery = () => {
+    if (pics.length) setIndex(0);
+    else setNoteOpen(true);
+  };
+
+  // Qator o‘ngida — bosing, galereya ochiladi (rasm yo‘q bo‘lsa izoh).
+  if (variant === 'link') {
+    return (
+      <>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          onClick={openGallery}
+          className={cn('shrink-0', className)}
+        >
+          <TriangleAlert className="size-3.5 text-amber-600" />
+          {t('orderDetail.defect.clickToView')}
+        </Button>
+        {lightbox}
+        <Dialog open={noteOpen} onOpenChange={setNoteOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>{title ?? t('orderDetail.defect.title')}</DialogTitle>
+            </DialogHeader>
+            <DialogBody>
+              <p className="whitespace-pre-wrap text-sm">{note}</p>
+            </DialogBody>
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+  }
 
   // Ixcham blok — rasmlar joy egallamaydi, "N ta rasm" tugmasi orqali ochiladi.
   if (variant === 'block') {

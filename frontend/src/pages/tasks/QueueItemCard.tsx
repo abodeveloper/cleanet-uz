@@ -44,7 +44,7 @@ import {
   type PhysicalLocationCode,
 } from "@/modules/orders/utils/physical-locations";
 import { useOnValueChange } from "@/hooks/useOnValueChange";
-import { MultiImageUpload, ElapsedTimeBadge } from "@/components/common";
+import { MultiImageUpload } from "@/components/common";
 import {
   resolveItemProcessMinutes,
   formatDurationMinutes,
@@ -91,7 +91,7 @@ import {
   toNumberValue,
 } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
-import { resolveCatalogUnitPrice, isUnitPriceAboveAgreed, resolveAgreedUnitPrice } from "@/lib/order-pricing";
+import { resolveCatalogUnitPrice, isUnitPriceAboveAgreed, resolveAgreedUnitPrice, needsPhysicalMeasure } from "@/lib/order-pricing";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useCompanyFieldRules } from "@/modules/companies";
 import {
@@ -106,7 +106,6 @@ import {
   WorkLogBadge,
   RewashBanner,
   RewashedBanner,
-  PriorityBadge,
   InfoRow,
   InfoPanel,
   TaskCardSubject,
@@ -115,7 +114,9 @@ import {
   TaskCardFormField,
   TaskCardDimensionRow,
   TaskCardNotice,
+  TaskCardElapsedRow,
   type InfoIconTone,
+  OrderBadges,
 } from "./taskCardParts";
 import {
   formatItemMeasure,
@@ -317,6 +318,21 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
     startPackHelpers.length === 0 ||
     sharesSumOk(percentSum(packStartTeamIds, startPackPercents));
 
+  const washMeasureOk = useMemo(() => {
+    if (item.unitType === "sq_meter") {
+      const w = toNumberValue(width);
+      const l = toNumberValue(length);
+      if (w && l && w > 0 && l > 0) return true;
+      return !needsPhysicalMeasure("sq_meter", item.area);
+    }
+    if (item.unitType === "kg") {
+      const kg = toNumberValue(weight);
+      if (kg && kg > 0) return true;
+      return !needsPhysicalMeasure("kg", item.area);
+    }
+    return true;
+  }, [item.unitType, item.area, width, length, weight]);
+
   const measurePreview = useMemo(() => {
     if (item.unitType !== "sq_meter") return null;
     const w = toNumberValue(width);
@@ -332,6 +348,58 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
   const isWorkLogEntry = !!item.workLogStatus;
   const actingAsWasher = isWasher && !isWorkLogEntry;
   const actingAsPackager = isPackager && !isWorkLogEntry;
+  const displayWashers = useMemo(() => {
+    if (item.washers?.length) return item.washers;
+    if (
+      isWorkLogEntry &&
+      item.workLogRole === "washer" &&
+      item.workLogShare &&
+      user?.id
+    ) {
+      return [
+        {
+          workerId: user.id,
+          workerName: user.fullName ?? "",
+          share: item.workLogShare,
+          isLead: true,
+        },
+      ];
+    }
+    return [];
+  }, [
+    item.washers,
+    isWorkLogEntry,
+    item.workLogRole,
+    item.workLogShare,
+    user?.id,
+    user?.fullName,
+  ]);
+  const displayPackagers = useMemo(() => {
+    if (item.packagers?.length) return item.packagers;
+    if (
+      isWorkLogEntry &&
+      item.workLogRole === "packager" &&
+      item.workLogShare &&
+      user?.id
+    ) {
+      return [
+        {
+          workerId: user.id,
+          workerName: user.fullName ?? "",
+          share: item.workLogShare,
+          isLead: true,
+        },
+      ];
+    }
+    return [];
+  }, [
+    item.packagers,
+    isWorkLogEntry,
+    item.workLogRole,
+    item.workLogShare,
+    user?.id,
+    user?.fullName,
+  ]);
   const isHistoryItem =
     isWorkLogEntry ||
     (isWasher &&
@@ -351,7 +419,12 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
     primaryAction = (
       <Button
         onClick={() => setConfirmStartWash(true)}
-        disabled={measureAndWash.isPending || !washStartSharesOk || unitPriceAboveAgreed}
+        disabled={
+          measureAndWash.isPending ||
+          !washStartSharesOk ||
+          unitPriceAboveAgreed ||
+          !washMeasureOk
+        }
       >
         {t("tasks.actions.startWash")}
       </Button>
@@ -559,15 +632,19 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
           item.itemStatus !== "cancelled" &&
           "border-orange-200 dark:border-orange-800/50",
         orderCardHighlightClass({
-          priority: item.orderPriority,
+          orderType: item.orderType,
+          isUrgent: item.orderIsUrgent,
           status: item.itemStatus,
         }),
       )}
     >
       <CardHeader className="space-y-3 pb-3">
         <OrderHighlightStrip
-          priority={item.orderPriority}
+          orderType={item.orderType}
+          isUrgent={item.orderIsUrgent}
           status={item.itemStatus}
+          urgentReason={item.orderUrgentReason}
+          omitExpress
         />
         {!isWorkLogEntry &&
           item.isRewash &&
@@ -590,52 +667,18 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
             </Link>
           </CardTitle>
           <div className="flex flex-wrap gap-2">
-            {!isHistoryItem &&
-            (item.stageStartedAt || item.stageElapsedMinutes != null) ? (
-              <ElapsedTimeBadge
-                startedAt={item.stageStartedAt}
-                elapsedMinutes={item.stageElapsedMinutes}
-                context={
-                  item.itemStatus === "washing"
-                    ? "wash"
-                    : item.itemStatus === "packaging"
-                      ? "pack"
-                      : item.itemStatus === "queued" ||
-                          item.itemStatus === "washed" ||
-                          item.itemStatus === "pending_intake"
-                        ? "queue"
-                        : "generic"
-                }
-              />
-            ) : null}
-            {(isHistoryItem || isWorkLogEntry) &&
-            (item.completedDurationMinutes != null ||
-              resolveItemProcessMinutes(item).minutes != null) ? (
-              <ElapsedTimeBadge
-                completedMinutes={
-                  item.completedDurationMinutes ??
-                  resolveItemProcessMinutes(item).minutes!
-                }
-                mode="completed"
-                context={
-                  (item.stageDurationKind as
-                    | "wash"
-                    | "pack"
-                    | "pickup"
-                    | "delivery"
-                    | undefined) ??
-                  (item.workLogRole === "packager" ? "pack" : "wash")
-                }
-              />
-            ) : null}
-            {item.orderPriority === "express" && (
-              <PriorityBadge priority="express" status={item.itemStatus} />
-            )}
             {isWorkLogEntry && item.workLogStatus ? (
               <WorkLogBadge status={item.workLogStatus} />
             ) : (
               item.isRewash && <RewashBadge itemStatus={item.itemStatus} />
             )}
+            <OrderBadges
+              orderType={item.orderType}
+              isUrgent={item.orderIsUrgent}
+              reason={item.orderUrgentReason}
+              status={item.itemStatus}
+              hideUrgent
+            />
             <StatusBadge status={item.itemStatus} labels={orderStatus} />
           </div>
         </div>
@@ -651,6 +694,25 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
         />
 
         <InfoPanel>
+          {!isHistoryItem &&
+          (item.stageStartedAt || item.stageElapsedMinutes != null) ? (
+            <TaskCardElapsedRow
+              startedAt={item.stageStartedAt}
+              elapsedMinutes={item.stageElapsedMinutes}
+              context={
+                item.itemStatus === "washing"
+                  ? "wash"
+                  : item.itemStatus === "packaging"
+                    ? "pack"
+                    : item.itemStatus === "washed"
+                      ? "pack_wait"
+                      : item.itemStatus === "queued" ||
+                          item.itemStatus === "pending_intake"
+                        ? "queue"
+                        : "generic"
+              }
+            />
+          ) : null}
           <InfoRow
             icon={Ruler}
             iconTone="neutral"
@@ -664,27 +726,27 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
                 : undefined
             }
           />
-          {item.washers?.length ? (
+          {displayWashers.length ? (
             <>
               <InfoRow
                 icon={Droplets}
                 iconTone="blue"
                 label={
-                  item.washers.length > 1
+                  displayWashers.length > 1
                     ? t("tasks.washers.countLabel", {
-                        count: item.washers.length,
+                        count: displayWashers.length,
                       })
                     : t("orderDetail.fields.washer")
                 }
                 value={
                   <TeamShareList
-                    members={item.washers}
+                    members={displayWashers}
                     fallbackName={item.workerName}
                   />
                 }
               />
               {(() => {
-                const mine = item.washers.find((w) => w.workerId === user?.id);
+                const mine = displayWashers.find((w) => w.workerId === user?.id);
                 const pct = mine ? Math.round(Number(mine.share) * 100) : 0;
                 return mine && pct > 0 && pct < 100 ? (
                   <InfoRow
@@ -717,27 +779,27 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
               value={entry.value}
             />
           ))}
-          {item.packagers?.length ? (
+          {displayPackagers.length ? (
             <>
               <InfoRow
                 icon={Package}
                 iconTone="purple"
                 label={
-                  item.packagers.length > 1
+                  displayPackagers.length > 1
                     ? t("tasks.packagers.countLabel", {
-                        count: item.packagers.length,
+                        count: displayPackagers.length,
                       })
                     : t("orderDetail.fields.packager")
                 }
                 value={
                   <TeamShareList
-                    members={item.packagers}
+                    members={displayPackagers}
                     fallbackName={item.packagerName}
                   />
                 }
               />
               {(() => {
-                const mine = item.packagers.find(
+                const mine = displayPackagers.find(
                   (p) => p.workerId === user?.id,
                 );
                 const pct = mine ? Math.round(Number(mine.share) * 100) : 0;
@@ -942,6 +1004,11 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
                 className="border-0 bg-muted/30"
               />
             )}
+            {!washMeasureOk ? (
+              <p className="text-sm text-amber-800 dark:text-amber-200">
+                {t("tasks.queue.startNeedsMeasure")}
+              </p>
+            ) : null}
           </TaskCardActionPanel>
         )}
         {actingAsWasher && item.itemStatus === "washing" && item.isMyWash && (
@@ -1271,7 +1338,7 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
         title={t("tasks.confirm.startWashTitle")}
         description={t("tasks.confirm.startWashDesc")}
         onConfirm={() => {
-          if (!washStartSharesOk || unitPriceAboveAgreed) return;
+          if (!washStartSharesOk || unitPriceAboveAgreed || !washMeasureOk) return;
           measureAndWash.mutate({
             itemId: item.id,
             width: width ? Number(width) : undefined,
@@ -1289,7 +1356,7 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
         isLoading={measureAndWash.isPending}
         confirmLabel={t("common.actions.confirm")}
         confirmVariant="default"
-        confirmDisabled={!washStartSharesOk || unitPriceAboveAgreed}
+        confirmDisabled={!washStartSharesOk || unitPriceAboveAgreed || !washMeasureOk}
       />
       <ConfirmDialog
         open={confirmJoinWash}

@@ -24,6 +24,9 @@ export interface CollectItemPhysicalLocationsOptions {
   itemStatus?: string | null;
 }
 
+/** Sexdagi qabul joyi navbatda / yuvishda dolzarb (qadoqlovchi uchun emas). */
+const INTAKE_RELEVANT_STATUSES = new Set(['queued', 'washing', 'pending_intake']);
+
 /** Quritish joyi faqat yuvilgan / qadoqlash bosqichida dolzarb. */
 const DRYING_RELEVANT_STATUSES = new Set(['washed', 'packaging']);
 
@@ -64,7 +67,12 @@ export function collectItemPhysicalLocations(
   const filterByStatus = status != null && status !== '';
 
   const entries: PhysicalLocationEntry[] = [];
-  pushIfValue(entries, 'intake_location', item.intakeLocation);
+  if (
+    !filterByStatus ||
+    INTAKE_RELEVANT_STATUSES.has(status!)
+  ) {
+    pushIfValue(entries, 'intake_location', item.intakeLocation);
+  }
 
   if (
     !filterByStatus ||

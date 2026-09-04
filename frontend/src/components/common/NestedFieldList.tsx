@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
+import type { ReactNode } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 export function NestedFieldList({
   children,
@@ -13,7 +13,7 @@ export function NestedFieldList({
   return (
     <div
       className={cn(
-        'min-w-0 space-y-3 rounded-xl border border-border/90 bg-muted/50 p-3.5 dark:bg-muted/30',
+        "min-w-0 space-y-3 rounded-xl border border-border/90 bg-muted/50 p-3.5 dark:bg-muted/30",
         className,
       )}
     >
@@ -33,7 +33,9 @@ export function NestedFieldListHeader({
     <div className="space-y-1 border-b border-border/60 pb-3">
       <p className="text-sm font-semibold text-foreground">{title}</p>
       {description && (
-        <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {description}
+        </p>
       )}
     </div>
   );
@@ -59,8 +61,8 @@ export function NestedFieldItem({
   return (
     <div
       className={cn(
-        'min-w-0 overflow-hidden rounded-lg border border-border/90 bg-card',
-        'shadow-[var(--shadow-card)] ring-1 ring-black/[0.04] dark:ring-white/[0.07]',
+        "min-w-0 overflow-hidden rounded-lg border border-border/90 bg-card",
+        "shadow-[var(--shadow-card)] ring-1 ring-black/[0.04] dark:ring-white/[0.07]",
       )}
     >
       <div className="flex items-center justify-between gap-2 border-b border-border/70 bg-muted/35 px-3 py-2">
@@ -96,7 +98,9 @@ export function NestedFieldSubsection({
   return (
     <div className="mt-3 rounded-md border border-dashed border-primary/25 bg-primary/[0.05] p-3 dark:bg-primary/[0.08]">
       {hint && (
-        <p className="mb-2.5 text-xs font-medium text-muted-foreground">{hint}</p>
+        <p className="mb-2.5 text-xs font-medium text-muted-foreground">
+          {hint}
+        </p>
       )}
       {children}
     </div>
@@ -119,7 +123,7 @@ export function NestedFieldAddButton({
       type="button"
       variant="outline"
       className={cn(
-        'w-full gap-2 border-2 border-dashed border-border/80 bg-card/80 hover:border-primary/40 hover:bg-primary/[0.06]',
+        "w-full gap-2 border-2 border-dashed border-border/80 bg-card/80 hover:border-primary/40 hover:bg-primary/[0.06]",
         className,
       )}
       onClick={onClick}

@@ -7,6 +7,10 @@ export {
   customerToFormValues,
 } from './constants';
 export {
+  buildCustomerSegmentOptions,
+  type CustomerSegmentOption,
+} from './segment-options';
+export {
   createCustomerSchema,
   updateCustomerSchema,
 } from './schemas/customer.schema';
@@ -22,6 +26,8 @@ export {
   useUpdateCustomer,
   useUpdateCustomerLocation,
   useDeleteCustomer,
+  useToggleCustomerActive,
+  useToggleCustomerBlacklist,
   useDebtorsSummary,
   useUpdateDebtDue,
 } from './hooks/useCustomers';

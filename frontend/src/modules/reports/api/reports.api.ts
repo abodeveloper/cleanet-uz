@@ -192,6 +192,10 @@ export const reportsApi = {
     api
       .get<IncomeRecorder[]>('/reports/finance/income/recorders')
       .then((r) => r.data),
+  getWaiverPerformers: () =>
+    api
+      .get<IncomeRecorder[]>('/reports/finance/waivers/performers')
+      .then((r) => r.data),
   getCashClose: (date: string) =>
     api
       .get<CashCloseReport>('/reports/finance/cash-close', {

@@ -24,9 +24,9 @@ const URGENCY_FILTERS = ['all', 'overdue', 'today', 'upcoming'] as const;
 
 function UnscheduledList() {
   const { t } = useTranslation();
-  const { orderPriorityOptions } = useLabels();
+  const { orderTypeOptions } = useLabels();
   const filters = useListFilters(
-    { priority: '', period: '', dateFrom: '', dateTo: '' },
+    { orderType: '', urgent: '', period: '', dateFrom: '', dateTo: '' },
     300,
     undefined,
     { persistSearchInUrl: true, keyPrefix: 'ro-unsch-' },
@@ -48,11 +48,17 @@ function UnscheduledList() {
         }
         filters={[
           {
-            key: 'priority',
-            label: t('orders.filters.priority'),
-            value: filters.filters.priority,
-            options: orderPriorityOptions,
-            onChange: (value) => filters.setFilter('priority', value)},
+            key: 'orderType',
+            label: t('orders.filters.orderType'),
+            value: filters.filters.orderType,
+            options: orderTypeOptions,
+            onChange: (value) => filters.setFilter('orderType', value)},
+          {
+            key: 'urgent',
+            label: t('orders.filters.urgent'),
+            value: filters.filters.urgent,
+            options: [{ value: 'true', label: t('orderUrgent.badge') }],
+            onChange: (value) => filters.setFilter('urgent', value)},
         ]}
         onClear={filters.clearAll}
         showClear={filters.hasActiveFilters}
@@ -80,9 +86,9 @@ function UnscheduledList() {
 
 function ScheduledList({ counts }: { counts?: WarehouseCounts }) {
   const { t } = useTranslation();
-  const { orderPriorityOptions } = useLabels();
+  const { orderTypeOptions } = useLabels();
   const filters = useListFilters(
-    { priority: '', urgency: '' },
+    { orderType: '', urgent: '', urgency: '' },
     300,
     undefined,
     { persistSearchInUrl: true, keyPrefix: 'ro-sch-' },
@@ -97,11 +103,17 @@ function ScheduledList({ counts }: { counts?: WarehouseCounts }) {
         searchPlaceholder={t('tasks.operator.searchPlaceholder')}
         filters={[
           {
-            key: 'priority',
-            label: t('orders.filters.priority'),
-            value: filters.filters.priority,
-            options: orderPriorityOptions,
-            onChange: (value) => filters.setFilter('priority', value)},
+            key: 'orderType',
+            label: t('orders.filters.orderType'),
+            value: filters.filters.orderType,
+            options: orderTypeOptions,
+            onChange: (value) => filters.setFilter('orderType', value)},
+          {
+            key: 'urgent',
+            label: t('orders.filters.urgent'),
+            value: filters.filters.urgent,
+            options: [{ value: 'true', label: t('orderUrgent.badge') }],
+            onChange: (value) => filters.setFilter('urgent', value)},
         ]}
         onClear={filters.clearAll}
         showClear={filters.hasActiveFilters}

@@ -119,8 +119,18 @@ export enum OrderDiscountType {
   AMOUNT = 'amount',
 }
 
-export enum OrderPriority {
-  NORMAL = 'normal',
+/**
+ * Buyurtma turi — mijoz bilan tuzilgan shartnoma: buyum necha kunda
+ * topshiriladi. Va'da muddati (`orders.promised_at`) shundan hisoblanadi
+ * (`timing-rules.ts` → `standard_lead_days` / `express_lead_days`).
+ *
+ * Shoshilinchlik bu yerda EMAS — u alohida `orders.is_urgent` bayrog'i:
+ * standart buyurtma ham, tezkor buyurtma ham shoshilinchga olinishi mumkin.
+ */
+export enum OrderType {
+  /** Odatiy muddat (default 3 kun). */
+  STANDARD = 'standard',
+  /** Qisqartirilgan muddat (default 1 kun). */
   EXPRESS = 'express',
 }
 
@@ -180,7 +190,6 @@ export enum CustomerSegment {
   NARX = 'narx',
   SIFAT = 'sifat',
   PREMIUM = 'premium',
-  BLACKLIST = 'blacklist',
 }
 
 export enum CustomerSource {
@@ -220,11 +229,51 @@ export enum CustomerCallLogType {
 }
 
 export enum FollowUpCallResult {
-  NO_ORDER = 'no_order',
+  /** Mijoz bilan gaplashildi, buyurtma yo'q — yangi qo'ng'iroq rejalashtiriladi. */
+  CALL_LATER = 'call_later',
+  /** Mijoz xizmatdan voz kechdi. */
   DECLINED = 'declined',
+  /** Bog'lana olmadi — vazifa navbatda qoladi, qayta urinish vaqti yangilanadi. */
   UNREACHABLE = 'unreachable',
+}
+
+/** Keyinroq qo'ng'iroq — nima uchun kechiktirilgan. */
+export enum FollowUpDeferReason {
+  COMPARING_PRICES = 'comparing_prices',
+  THINKING = 'thinking',
+  BUSY_LATER = 'busy_later',
+  QUANTITY_PENDING = 'quantity_pending',
+  NEEDED_LATER = 'needed_later',
+  /** Eski yozuvlar — endi tanlovda yo‘q. */
+  FAMILY_CONSULT = 'family_consult',
   OTHER = 'other',
 }
+
+export const FOLLOW_UP_DEFER_REASONS: FollowUpDeferReason[] = [
+  FollowUpDeferReason.COMPARING_PRICES,
+  FollowUpDeferReason.THINKING,
+  FollowUpDeferReason.BUSY_LATER,
+  FollowUpDeferReason.QUANTITY_PENDING,
+  FollowUpDeferReason.NEEDED_LATER,
+  FollowUpDeferReason.OTHER,
+];
+
+/** Operator qo'ng'irog'ida rad etish sababi. */
+export enum OperatorDeclineReason {
+  PRICE = 'price',
+  SCHEDULE = 'schedule',
+  NOT_NEEDED = 'not_needed',
+  WENT_ELSEWHERE = 'went_elsewhere',
+  OTHER = 'other',
+}
+
+export const OPERATOR_DECLINE_REASONS: OperatorDeclineReason[] = [
+  OperatorDeclineReason.PRICE,
+  OperatorDeclineReason.SCHEDULE,
+  OperatorDeclineReason.NOT_NEEDED,
+  OperatorDeclineReason.WENT_ELSEWHERE,
+  OperatorDeclineReason.OTHER,
+];
 
 /** Qo'ng'iroq turi — sotuv (qo'lda) yoki sifat nazorati (yetkazishdan keyin avtomatik). */
 export enum FollowUpKind {
@@ -252,6 +301,8 @@ export enum PaymentStatus {
   COMPLETED = 'completed',
   FAILED = 'failed',
   REFUNDED = 'refunded',
+  /** Kassir click/terminalni rad etgan (firibgarlik yoki xato). */
+  REJECTED = 'rejected',
 }
 
 export enum PaymentType {
@@ -280,6 +331,52 @@ export enum WaiverType {
   ERROR = 'error',
   OTHER = 'other',
 }
+
+/** Haydovchi so‘ragan kechish holati. */
+export enum WaiverRequestStatus {
+  PENDING = 'pending',
+  APPROVED = 'approved',
+  REJECTED = 'rejected',
+}
+
+/** Xodim majburiyati (rad etilgan kechish). */
+export enum StaffLiabilityStatus {
+  OPEN = 'open',
+  SETTLED = 'settled',
+}
+
+export enum StaffLiabilitySettlementMethod {
+  CASH = 'cash',
+  PAYROLL = 'payroll',
+  /** Xodim hisobiga darhol jarima sifatida yozildi. */
+  ACCOUNT = 'account',
+}
+
+/** Xodim jarimasi turi — tizim avtomatik yoki qo'lda kiritiladi. */
+export enum StaffPenaltyType {
+  /** Kechish jarimasi (so‘rov rad etilganda). */
+  WAIVER_REJECTED = 'waiver_rejected',
+  /** Qayta yuvish (yuvuvchi / qadoqlovchi). */
+  REWASH = 'rewash',
+  /** Kassa farqi / naqd nomuvofiqlik. */
+  CASH_SHORTAGE = 'cash_shortage',
+  /** Click/terminal yozuvi bilan haqiqiy chek farqi (tizim). */
+  PAYMENT_DISCREPANCY = 'payment_discrepancy',
+  /** Kechikkan yetkazish yoki olib kelish. */
+  LATE_LOGISTICS = 'late_logistics',
+  /** Buyum yo'qolgan yoki yetkazilmagan. */
+  LOST_ITEM = 'lost_item',
+  /** Sifat buzilishi. */
+  QUALITY = 'quality',
+  /** Intizom / tartib buzilishi. */
+  DISCIPLINE = 'discipline',
+  /** Boshqa. */
+  OTHER = 'other',
+}
+
+export const STAFF_PENALTY_TYPE_VALUES = Object.values(
+  StaffPenaltyType,
+) as StaffPenaltyType[];
 
 /** Chiqim (xarajat) turlari. */
 export enum ExpenseCategory {
@@ -335,9 +432,16 @@ export enum OrderActivityType {
   PAYMENT_RECEIVED = 'payment_received',
   PAYMENT_REFUNDED = 'payment_refunded',
   AMOUNT_WAIVED = 'amount_waived',
+  WAIVER_REQUESTED = 'waiver_requested',
+  WAIVER_APPROVED = 'waiver_approved',
+  WAIVER_REJECTED = 'waiver_rejected',
+  STAFF_LIABILITY_CREATED = 'staff_liability_created',
+  STAFF_LIABILITY_SETTLED = 'staff_liability_settled',
   DEBT_REPAID = 'debt_repaid',
   PAYMENT_COLLECTED_BY_DRIVER = 'payment_collected_by_driver',
   PAYMENT_HANDOVER_CONFIRMED = 'payment_handover_confirmed',
+  /** Click/terminal qisman/to‘liq rad — farq jarima yoki mijoz qarzi. */
+  PAYMENT_HANDOVER_REJECTED = 'payment_handover_rejected',
   ORDER_CLOSED = 'order_closed',
   ORDER_CANCELLED = 'order_cancelled',
   ORDER_SPLIT = 'order_split',
@@ -349,10 +453,29 @@ export enum OrderActivityType {
   ORDER_ITEM_CORRECTED = 'order_item_corrected',
   ORDER_UPDATED = 'order_updated',
   /**
-   * Prioritet o‘zgardi (oddiy ↔ tezkor). Alohida tur — bildirishnoma
-   * ORDER_UPDATED shovqiniga aralashmasin, joriy bosqich xodimlari bilishi uchun.
+   * @deprecated TARIXIY — tur va shoshilinch bitta `priority` ustunida
+   * bo‘lgan davr yozuvlari. Yangi kod HECH QACHON yozmaydi, lekin bazadagi
+   * eski jurnal qatorlari shu qiymatda: enumdan olib tashlansa
+   * `order_activity_logs` ni o‘qib bo‘lmay qoladi (va TypeORM sinxronizatsiyasi
+   * «invalid input value for enum» bilan yiqiladi). Frontend uni
+   * `orderDetail.activity.priorityChangedLegacy` bilan chizadi.
    */
   PRIORITY_CHANGED = 'priority_changed',
+  /**
+   * Buyurtma turi o‘zgardi (standart ↔ tezkor) — ya'ni mijozga berilgan
+   * MUDDAT o‘zgardi. Alohida tur: bildirishnoma ORDER_UPDATED shovqiniga
+   * aralashmasin, joriy bosqich xodimlari bilishi kerak.
+   */
+  ORDER_TYPE_CHANGED = 'order_type_changed',
+  /** Buyurtma shoshilinchga olindi — navbatning eng tepasiga chiqdi. */
+  ORDER_MARKED_URGENT = 'order_marked_urgent',
+  /** Shoshilinch bayrog‘i olib tashlandi — odatiy navbatga qaytdi. */
+  ORDER_URGENT_CLEARED = 'order_urgent_cleared',
+  /**
+   * Va'da muddati avtomatik qayta hisoblandi (buyum qo‘lga tekkanda yoki tur
+   * o‘zgarganda). Operator bilishi kerak — mijozga aytilgan sana suriladi.
+   */
+  PROMISE_RECALCULATED = 'promise_recalculated',
   ORDER_ITEMS_ADDED = 'order_items_added',
   ORDER_ITEM_REMOVED = 'order_item_removed',
   STORAGE_REQUESTED = 'storage_requested',

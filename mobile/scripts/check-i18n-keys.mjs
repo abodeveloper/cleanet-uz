@@ -61,7 +61,7 @@ const DYNAMIC_KEYS = [
   ...['create', 'update', 'delete', 'approve', 'reject', 'refund'].map(
     (a) => `finance.audit.action.${a}`,
   ),
-  ...['narx', 'sifat', 'premium', 'blacklist'].map((s) => `customerSegment.${s}`),
+  ...['narx', 'sifat', 'premium'].map((s) => `customerSegment.${s}`),
   ...['instagram', 'telegram', 'referral', 'manual'].map(
     (s) => `customerSource.${s}`,
   ),
@@ -101,12 +101,23 @@ const DYNAMIC_KEYS = [
     'employee_payable',
   ].map((a) => `finance.ledger.account.${a}`),
   ...['overdue', 'today', 'upcoming'].map((u) => `followUps.urgency.${u}`),
-  ...['no_order', 'declined', 'unreachable', 'other'].map(
+  ...['order', 'call_later', 'declined', 'unreachable'].map(
     (r) => `followUps.complete.results.${r}`,
   ),
   ...['satisfied', 'neutral', 'dissatisfied', 'unreachable'].map(
     (r) => `followUps.quality.feedback.results.${r}`,
   ),
+  ...['all', 'satisfied', 'neutral', 'dissatisfied', 'unreachable'].map(
+    (r) => `followUps.quality.history.filters.${r}`,
+  ),
+  ...['satisfaction', 'rated', 'complaints', 'unreachable'].map(
+    (r) => `followUps.quality.history.stats.${r}`,
+  ),
+  ...['customer', 'result', 'order', 'fulfillmentMode', 'operator', 'completedAt', 'note'].map(
+    (r) => `followUps.quality.history.table.${r}`,
+  ),
+  'followUps.tabs.qualityHistory',
+  'followUps.quality.queueTab.description',
   ...['in_app', 'push', 'sms', 'telegram'].map(
     (c) => `notificationSettings.channels.${c}`,
   ),

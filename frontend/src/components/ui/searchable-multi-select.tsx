@@ -1,9 +1,13 @@
-import * as React from 'react';
-import { Check, ChevronDown, Search, X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { cn } from '@/lib/utils';
+import * as React from "react";
+import { Check, ChevronDown, Search, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 
 export interface MultiSelectOption {
   value: string;
@@ -24,13 +28,15 @@ interface SearchableMultiSelectProps {
 }
 
 function normalizeSearchText(text: string) {
-  return text.toLowerCase().replace(/\s+/g, '');
+  return text.toLowerCase().replace(/\s+/g, "");
 }
 
 function matchesSearch(query: string, option: MultiSelectOption) {
   const normalizedQuery = normalizeSearchText(query);
   if (!normalizedQuery) return true;
-  const haystack = normalizeSearchText(`${option.label} ${option.keywords ?? ''}`);
+  const haystack = normalizeSearchText(
+    `${option.label} ${option.keywords ?? ""}`,
+  );
   return haystack.includes(normalizedQuery);
 }
 
@@ -38,19 +44,21 @@ export function SearchableMultiSelect({
   values,
   onValuesChange,
   options,
-  placeholder = 'Tanlang',
-  searchPlaceholder = 'Qidirish...',
-  emptyMessage = 'Natija topilmadi',
+  placeholder = "Tanlang",
+  searchPlaceholder = "Qidirish...",
+  emptyMessage = "Natija topilmadi",
   disabled,
   className,
   id,
 }: SearchableMultiSelectProps) {
   const [open, setOpen] = React.useState(false);
-  const [query, setQuery] = React.useState('');
+  const [query, setQuery] = React.useState("");
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   const selectedOptions = options.filter((o) => values.includes(o.value));
-  const filteredOptions = options.filter((option) => matchesSearch(query, option));
+  const filteredOptions = options.filter((option) =>
+    matchesSearch(query, option),
+  );
 
   const toggle = (value: string) => {
     onValuesChange(
@@ -61,12 +69,12 @@ export function SearchableMultiSelect({
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen) setQuery('');
+    if (!nextOpen) setQuery("");
     setOpen(nextOpen);
   };
 
   return (
-    <div className={cn('space-y-2', className)}>
+    <div className={cn("space-y-2", className)}>
       <Popover open={open} onOpenChange={handleOpenChange} modal>
         <PopoverTrigger asChild>
           <Button
@@ -77,15 +85,15 @@ export function SearchableMultiSelect({
             aria-expanded={open}
             disabled={disabled}
             className={cn(
-              'min-w-0 w-full justify-between bg-muted/80 px-4 font-normal hover:bg-muted/80 dark:bg-muted dark:hover:bg-muted',
-              !selectedOptions.length && 'text-muted-foreground',
+              "min-w-0 w-full justify-between bg-muted/80 px-4 font-normal hover:bg-muted/80 dark:bg-muted dark:hover:bg-muted",
+              !selectedOptions.length && "text-muted-foreground",
             )}
           >
             <span className="truncate">
               {selectedOptions.length
                 ? `${selectedOptions.length} — ${selectedOptions
                     .map((o) => o.label)
-                    .join(', ')}`
+                    .join(", ")}`
                 : placeholder}
             </span>
             <ChevronDown className="size-4 shrink-0 opacity-50" />
@@ -111,7 +119,7 @@ export function SearchableMultiSelect({
               placeholder={searchPlaceholder}
               className="h-10 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
               onKeyDown={(event) => {
-                if (event.key === 'Escape') {
+                if (event.key === "Escape") {
                   event.stopPropagation();
                   setOpen(false);
                 }
@@ -127,8 +135,8 @@ export function SearchableMultiSelect({
                     key={option.value}
                     type="button"
                     className={cn(
-                      'relative flex w-full cursor-default select-none items-center rounded-md py-2 pl-8 pr-2 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground',
-                      isSelected && 'bg-accent/60',
+                      "relative flex w-full cursor-default select-none items-center rounded-md py-2 pl-8 pr-2 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground",
+                      isSelected && "bg-accent/60",
                     )}
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => toggle(option.value)}

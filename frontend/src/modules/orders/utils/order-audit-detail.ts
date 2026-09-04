@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { OrderActivityLog } from '@/modules/orders';
 import { formatMoney } from '@/lib/utils';
+import { formatWaiverReason } from '@/lib/waiver-types';
 import { describeOrderActivity } from '@/modules/orders/utils/order-activity';
 import { buildChangeLines } from '@/modules/orders/utils/order-changes';
 import { formatShortId } from '@/modules/orders/utils/short-id';
@@ -100,11 +101,18 @@ export function buildOrderAuditDetailLines(
           muted: true,
         });
       }
-      if (meta.reason) {
+      if (meta.reason || (type === 'amount_waived' && meta.waiveType)) {
         add({
           key: 'reason',
           icon: StickyNote,
-          text: String(meta.reason),
+          text:
+            type === 'amount_waived'
+              ? formatWaiverReason(
+                  typeof meta.waiveType === 'string' ? meta.waiveType : null,
+                  typeof meta.reason === 'string' ? meta.reason : null,
+                  t,
+                )
+              : String(meta.reason),
           muted: true,
         });
       }
@@ -194,6 +202,10 @@ export function buildOrderAuditDetailLines(
     // Yangilash hodisalari — «nimadan nimaga» qatorlari bitta shakldan
     // (metadata.changes) chiziladi.
     case 'order_updated':
+    case 'order_type_changed':
+    case 'order_marked_urgent':
+    case 'order_urgent_cleared':
+    case 'promise_recalculated':
     case 'priority_changed':
     case 'storage_updated': {
       add({ key: 'primary', icon: Package, text: primaryText() });

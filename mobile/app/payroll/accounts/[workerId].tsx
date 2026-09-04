@@ -22,6 +22,10 @@ import {
   useRecordPayment,
 } from '@/modules/payroll';
 import {
+  manualPenaltyTypesForRole,
+  type PenaltyTypeId,
+} from '@/modules/payroll/penalty-type-ids';
+import {
   Badge,
   Button,
   Card,
@@ -214,6 +218,13 @@ export default function EmployeeAccountScreen() {
                       <Text variant="caption" tone="muted">
                         {formatDate(transaction.date)}
                       </Text>
+                      {transaction.kind === 'penalty' && transaction.penaltyType ? (
+                        <Text variant="caption" tone="muted">
+                          {t(
+                            `penaltyTypes.${transaction.penaltyType}` as 'penaltyTypes.other',
+                          )}
+                        </Text>
+                      ) : null}
                       {transaction.note ? (
                         <Text variant="caption" tone="muted">
                           {transaction.note}
@@ -251,6 +262,7 @@ export default function EmployeeAccountScreen() {
       />
       <AdjustmentSheet
         workerId={workerId ?? ''}
+        workerRole={data.role}
         visible={sheet === 'adjustment'}
         onClose={() => setSheet(null)}
       />
@@ -382,17 +394,23 @@ function PaymentSheet({
 
 function AdjustmentSheet({
   workerId,
+  workerRole,
   visible,
   onClose,
 }: {
   workerId: string;
+  workerRole: string;
   visible: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const record = useRecordAdjustment();
+  const penaltyOptions = manualPenaltyTypesForRole(workerRole);
 
   const [type, setType] = useState<AdjustmentType>('bonus');
+  const [penaltyType, setPenaltyType] = useState<PenaltyTypeId>(
+    penaltyOptions[0] ?? 'other',
+  );
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
 
@@ -406,7 +424,12 @@ function AdjustmentSheet({
     >
       <SegmentedControl<AdjustmentType>
         value={type}
-        onChange={setType}
+        onChange={(next) => {
+          setType(next);
+          if (next === 'penalty') {
+            setPenaltyType(penaltyOptions[0] ?? 'other');
+          }
+        }}
         options={[
           { value: 'bonus', label: t('payroll.adjustment.bonus') },
           { value: 'penalty', label: t('payroll.adjustment.penalty') },
@@ -415,6 +438,17 @@ function AdjustmentSheet({
       <Text variant="caption" tone="muted">
         {t(`payroll.accounts.kindHint.${type}`)}
       </Text>
+
+      {type === 'penalty' ? (
+        <SegmentedControl<PenaltyTypeId>
+          value={penaltyType}
+          onChange={setPenaltyType}
+          options={penaltyOptions.map((id) => ({
+            value: id,
+            label: t(`penaltyTypes.${id}` as 'penaltyTypes.other'),
+          }))}
+        />
+      ) : null}
 
       <NumberField
         label={t('payroll.adjustment.amount')}
@@ -446,6 +480,7 @@ function AdjustmentSheet({
               type,
               amount: toNumberValue(amount) ?? 0,
               note: note.trim(),
+              ...(type === 'penalty' ? { penaltyType } : {}),
             },
             {
               onSuccess: () => {

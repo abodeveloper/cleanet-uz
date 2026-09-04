@@ -1,66 +1,17 @@
 import { z } from 'zod';
-import { isNonNegativeNumber } from '@/lib/number-format';
+import { validateUrgentReason } from '@/modules/orders/schemas/order.schema';
+import { validatePricingAdjustmentFields } from '@/modules/orders/lib/discount-form';
 import { CUSTOMER_SEGMENTS, CUSTOMER_SOURCES } from '@/modules/customers/constants';
 import { optionalPhoneSchema, phoneSchema } from '@/schemas/common';
+import {
+  FOLLOW_UP_DEFER_REASONS,
+  OPERATOR_DECLINE_REASONS,
+} from '@/modules/follow-ups/operator-call-reasons';
 
 const servicePriceOverrideSchema = z.object({
   serviceId: z.string(),
   unitPrice: z.string(),
 });
-
-function validateDiscountFields(
-  data: {
-    discountEnabled: boolean;
-    discountPercent: string;
-    discountAmount: string;
-    servicePriceOverrides: { serviceId: string; unitPrice: string }[];
-  },
-  ctx: z.RefinementCtx,
-) {
-  if (!data.discountEnabled) return;
-
-  const percent =
-    data.discountPercent && isNonNegativeNumber(data.discountPercent)
-      ? Number(data.discountPercent)
-      : 0;
-  const amount =
-    data.discountAmount && isNonNegativeNumber(data.discountAmount)
-      ? Number(data.discountAmount)
-      : 0;
-  const validServiceRows = data.servicePriceOverrides.filter(
-    (row) => row.serviceId && row.unitPrice && isNonNegativeNumber(row.unitPrice),
-  );
-
-  if (data.discountPercent && !isNonNegativeNumber(data.discountPercent)) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Foizni kiriting',
-      path: ['discountPercent'],
-    });
-  } else if (percent > 100) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Foiz 100 dan oshmasligi kerak',
-      path: ['discountPercent'],
-    });
-  }
-
-  if (data.discountAmount && !isNonNegativeNumber(data.discountAmount)) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Chegirma summasini kiriting',
-      path: ['discountAmount'],
-    });
-  }
-
-  if (percent === 0 && amount === 0 && !validServiceRows.length) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Kamida bitta chegirma turini kiriting',
-      path: ['discountPercent'],
-    });
-  }
-}
 
 export const OPERATOR_CALL_OUTCOMES = ['order', 'follow_up', 'declined'] as const;
 
@@ -89,15 +40,19 @@ export const operatorCallSchema = z
     pickupScheduledAt: z.string(),
     onSiteNote: z.string(),
     onSiteScheduledAt: z.string(),
-    priority: z.enum(['normal', 'express']),
-    priorityReason: z.string(),
+    orderType: z.enum(['standard', 'express']),
+    isUrgent: z.boolean(),
+    urgentReason: z.string(),
     promisedAt: z.string(),
     discountEnabled: z.boolean(),
+    servicePriceEnabled: z.boolean(),
     discountPercent: z.string(),
     discountAmount: z.string(),
     servicePriceOverrides: z.array(servicePriceOverrideSchema),
     followUpScheduledAt: z.string(),
+    followUpReasonCategory: z.enum(FOLLOW_UP_DEFER_REASONS).or(z.literal('')),
     followUpNotes: z.string(),
+    declinedReasonCategory: z.enum(OPERATOR_DECLINE_REASONS).or(z.literal('')),
     declinedNote: z.string(),
     followUpId: z.string(),
   })
@@ -129,8 +84,49 @@ export const operatorCallSchema = z
       });
     }
 
+    if (data.outcome === 'follow_up' && !data.followUpReasonCategory) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Sabab tanlanishi shart',
+        path: ['followUpReasonCategory'],
+      });
+    }
+
+    if (
+      data.outcome === 'follow_up' &&
+      data.followUpReasonCategory === 'other' &&
+      !data.followUpNotes.trim()
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Izoh kiritilishi shart',
+        path: ['followUpNotes'],
+      });
+    }
+
+    if (data.outcome === 'declined' && !data.declinedReasonCategory) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Rad etish sababi tanlanishi shart',
+        path: ['declinedReasonCategory'],
+      });
+    }
+
+    if (
+      data.outcome === 'declined' &&
+      data.declinedReasonCategory === 'other' &&
+      !data.declinedNote.trim()
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Izoh kiritilishi shart',
+        path: ['declinedNote'],
+      });
+    }
+
     if (data.outcome === 'order') {
-      validateDiscountFields(data, ctx);
+      validatePricingAdjustmentFields(data, ctx);
+      validateUrgentReason(data, ctx);
     }
   });
 
@@ -160,15 +156,19 @@ export const DEFAULT_OPERATOR_CALL_VALUES: OperatorCallFormData = {
   pickupScheduledAt: '',
   onSiteNote: '',
   onSiteScheduledAt: '',
-  priority: 'normal',
-  priorityReason: '',
+  orderType: 'standard',
+  isUrgent: false,
+  urgentReason: '',
   promisedAt: '',
   discountEnabled: false,
+  servicePriceEnabled: false,
   discountPercent: '',
   discountAmount: '',
   servicePriceOverrides: [{ serviceId: '', unitPrice: '' }],
   followUpScheduledAt: '',
+  followUpReasonCategory: '',
   followUpNotes: '',
+  declinedReasonCategory: '',
   declinedNote: '',
   followUpId: '',
 };

@@ -100,6 +100,7 @@ export interface CompanyOverview {
     workRules: {
       actionPermissions: Record<string, string[]>;
       fieldRules: Record<string, string>;
+      timingRules: Record<string, number>;
     };
     finance: {
       waiverMaxAmount: string;

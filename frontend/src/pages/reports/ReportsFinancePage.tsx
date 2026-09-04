@@ -532,7 +532,7 @@ export function ReportsFinancePage() {
                 hint={t("reports.hints.totalWaived")}
                 footer={
                   <Link
-                    to="/finance/waivers"
+                    to="/finance/waivers?view=applied"
                     className="text-xs font-medium text-primary hover:underline"
                   >
                     {t("reports.finance.waiversDetail")}

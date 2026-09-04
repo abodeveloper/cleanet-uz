@@ -7,7 +7,7 @@ import {
   OrderActivityType,
   OrderFulfillmentMode,
   OrderLifecycleStatus,
-  OrderPriority,
+  OrderType,
   PaymentMethod,
   UserRole,
 } from '../../common/enums';
@@ -19,6 +19,12 @@ import { NotificationRecipientsService } from './notification-recipients.service
 import { RoutedNotification, RoutingResult } from './notification.types';
 import { COPY } from '../telegram-bot/telegram-copy';
 import { notificationEmoji } from './notification-emoji';
+import { actorLabelUz, paymentMethodLabelUz } from './notification-actor';
+import { formatSom } from '../../common/utils/money.util';
+import { CompanyTimingsService } from '../../common/services/company-timings.service';
+import { COMPANY_TIMINGS } from '../../common/settings/timing-rules';
+import type { NotificationActor } from './notification-actor';
+import type { NotificationMessageKey } from './notification-messages';
 
 // Domain hodisani -> kim xabar olishi va qanday matn ekanligiga aylantiradi.
 // Yangi qoida qo'shish = quyidagi switch'ga case qo'shish.
@@ -30,6 +36,7 @@ export class NotificationRouterService {
     private readonly recipients: NotificationRecipientsService,
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
+    private readonly timings: CompanyTimingsService,
   ) {}
 
   async resolve(
@@ -41,94 +48,159 @@ export class NotificationRouterService {
     const companyId = order.companyId;
     const isOnSite = order.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
 
+    // «Kim qildi» va «kimning buyurtmasi» — deyarli har bir xabarda kerak,
+    // shuning uchun bir marta yechiladi va `data()` ularni o'zi qo'shadi.
+    const actor = await this.resolveActor(event);
+    const who = actor.label; // "Haydovchi Bekzod Ergashev"
+    const customer = order.customer?.fullName?.trim() || null;
+    const customerLine = customer ? `Mijoz: ${customer}` : null;
+
+    /** Tafsilot qatorini yig'adi: bo'sh qismlar tashlab yuboriladi. */
+    const facts = (...parts: (string | null | undefined | false)[]) =>
+      parts.filter((p): p is string => !!p).join(' · ') || null;
+
+    /**
+     * `orderData` + xabar kaliti + aktyor/mijoz. Frontend shu xom
+     * qiymatlardan o'z tilida matn yig'adi (`render-notification.ts`).
+     */
+    const data = (
+      msg: NotificationMessageKey,
+      extra: Record<string, unknown> = {},
+    ): Record<string, unknown> => ({
+      ...this.orderData(order),
+      msg,
+      ...(actor.role ? { actorRole: actor.role } : {}),
+      ...(actor.name ? { actorName: actor.name } : {}),
+      // Tizim hodisasi (aktyor yo'q) — matn baribir to'liq chiqsin.
+      ...(actor.role || actor.name ? {} : { actorUnknown: true }),
+      ...(customer ? { customerName: customer } : {}),
+      ...extra,
+    });
+
     switch (event.activityType) {
       // ===== Buyurtma yaratish / olib kelish =====
 
       // Ochiq buyurtma: sex → haydovchilar; joyida → joyida yuvuvchilar.
       // Biriktirilgan bo'lsa alohida ASSIGNED xabari bor (takror bo'lmasin).
       case OrderActivityType.ORDER_CREATED: {
+        const urgent = order.isUrgent;
+        const express = order.orderType === OrderType.EXPRESS;
+        const variant = urgent ? '_urgent' : express ? '_express' : '';
+
         if (isOnSite) {
           if (order.onSiteWasherId) break;
           const washers = await this.recipients.byRole(
             companyId,
             UserRole.ON_SITE_WASHER,
           );
-          const express = order.priority === OrderPriority.EXPRESS;
           this.addAll(result, washers, {
             category: NotificationCategory.TASK,
             type: event.activityType,
-            title: express
-              ? `⚡ Tezkor joyida yuvish — #${n}`
-              : `Yangi joyida yuvish — #${n}`,
-            body: express
-              ? 'Tezkor buyurtma — imkon qadar tez qabul qilib oling.'
-              : 'Joyida yuvish uchun ochiq. Vazifani oling.',
-            data: this.d(
-              order,
-              express ? 'onsite_order_open_express' : 'onsite_order_open',
+            title: urgent
+              ? `Shoshilinch joyida yuvish — #${n}`
+              : express
+                ? `⚡ Tezkor joyida yuvish — #${n}`
+                : `Yangi joyida yuvish — #${n}`,
+            body: facts(
+              customerLine,
+              `Yaratgan: ${who}`,
+              urgent
+                ? 'Birinchi navbatda oling.'
+                : express
+                  ? 'Imkon qadar tez oling.'
+                  : "Vazifani o'zingizga oling.",
             ),
+            data: data(`onsite_order_open${variant}`),
           });
           break;
         }
+
         if (order.driverId) break;
         const drivers = await this.recipients.byRole(
           companyId,
           UserRole.DRIVER,
         );
-        const express = order.priority === OrderPriority.EXPRESS;
         this.addAll(result, drivers, {
           category: NotificationCategory.TASK,
           type: event.activityType,
-          title: express
-            ? `⚡ Tezkor ochiq buyurtma — #${n}`
-            : `Yangi ochiq buyurtma — #${n}`,
-          body: express
-            ? 'Tezkor buyurtma — imkon qadar tez qabul qilib oling.'
-            : "Olib kelish uchun bo'sh. Qabul qilib oling.",
-          data: this.d(
-            order,
-            express ? 'new_order_open_express' : 'new_order_open',
+          title: urgent
+            ? `Shoshilinch ochiq buyurtma — #${n}`
+            : express
+              ? `⚡ Tezkor ochiq buyurtma — #${n}`
+              : `Yangi ochiq buyurtma — #${n}`,
+          body: facts(
+            customerLine,
+            `Yaratgan: ${who}`,
+            urgent
+              ? 'Birinchi navbatda oling.'
+              : express
+                ? 'Imkon qadar tez oling.'
+                : "O'zingizga oling.",
           ),
+          data: data(`new_order_open${variant}`),
         });
         break;
       }
 
       case OrderActivityType.PICKUP_DRIVER_ASSIGNED: {
+        if (event.metadata?.released === true) {
+          await this.notifySelfReleased(
+            result,
+            order,
+            who,
+            data,
+            'pickup_released',
+            `${who} olib kelishdan voz kechdi — #${n}`,
+          );
+          break;
+        }
+        await this.notifyReleased(result, {
+          event,
+          order,
+          prevKey: 'previousDriverId',
+          nextKey: 'driverId',
+          nextNameKey: 'driverName',
+          nextId: order.driverId,
+          msg: 'pickup_unassigned',
+          title: `Olib kelish sizdan olindi — #${n}`,
+          verb: 'olib keladi',
+          who,
+          data,
+        });
         if (isOnSite) {
           // Legacy yozuvlar — yangi ON_SITE_WASHER_ASSIGNED ga o'tkazilgan
           if (order.onSiteWasherId) {
-            const express = order.priority === OrderPriority.EXPRESS;
-            this.add(result, order.onSiteWasherId, {
-              category: NotificationCategory.TASK,
-              type: event.activityType,
-              title: express
-                ? `⚡ Sizga tezkor joyida yuvish tayinlandi — #${n}`
-                : `Sizga joyida yuvish tayinlandi — #${n}`,
-              body: express
-                ? 'Tezkor — mijoz manziliga tezroq boring.'
-                : 'Mijoz manzilida yuvish uchun tashrif buyuring.',
-              data: this.d(
-                order,
-                express ? 'onsite_assigned_express' : 'onsite_assigned',
-              ),
-            });
+            this.addOnSiteAssigned(result, order, data, who, customerLine);
           }
           break;
         }
         if (order.driverId) {
-          const express = order.priority === OrderPriority.EXPRESS;
+          // Shoshilinch turdan mustaqil — tezkordan kuchliroq matn.
+          const tier = this.speedTier(order);
           this.add(result, order.driverId, {
             category: NotificationCategory.TASK,
             type: event.activityType,
-            title: express
-              ? `⚡ Sizga tezkor buyurtma tayinlandi — #${n}`
-              : `Sizga buyurtmani olib kelish tayinlandi — #${n}`,
-            body: express
-              ? 'Tezkor — mijozdan buyumlarni tezroq olib keling.'
-              : 'Mijozdan buyumlarni olib keling.',
-            data: this.d(
-              order,
-              express ? 'pickup_assigned_express' : 'pickup_assigned',
+            title:
+              tier === 'urgent'
+                ? `Sizga shoshilinch buyurtma tayinlandi — #${n}`
+                : tier === 'express'
+                  ? `⚡ Sizga tezkor olib kelish tayinlandi — #${n}`
+                  : `Sizga olib kelish tayinlandi — #${n}`,
+            body: facts(
+              customerLine,
+              `Tayinlagan: ${who}`,
+              tier === 'urgent'
+                ? 'Mijozdan buyumlarni birinchi navbatda olib keling.'
+                : tier === 'express'
+                  ? 'Tezroq boring.'
+                  : null,
+            ),
+            data: data(
+              tier === 'urgent'
+                ? 'pickup_assigned_urgent'
+                : tier === 'express'
+                  ? 'pickup_assigned_express'
+                  : 'pickup_assigned',
             ),
           });
         }
@@ -136,22 +208,32 @@ export class NotificationRouterService {
       }
 
       case OrderActivityType.ON_SITE_WASHER_ASSIGNED: {
+        if (event.metadata?.released === true) {
+          await this.notifySelfReleased(
+            result,
+            order,
+            who,
+            data,
+            'onsite_released',
+            `${who} joyida yuvishdan voz kechdi — #${n}`,
+          );
+          break;
+        }
+        await this.notifyReleased(result, {
+          event,
+          order,
+          prevKey: 'previousOnSiteWasherId',
+          nextKey: 'onSiteWasherId',
+          nextNameKey: 'onSiteWasherName',
+          nextId: order.onSiteWasherId,
+          msg: 'onsite_unassigned',
+          title: `Joyida yuvish sizdan olindi — #${n}`,
+          verb: 'yuvadi',
+          who,
+          data,
+        });
         if (order.onSiteWasherId) {
-          const express = order.priority === OrderPriority.EXPRESS;
-          this.add(result, order.onSiteWasherId, {
-            category: NotificationCategory.TASK,
-            type: event.activityType,
-            title: express
-              ? `⚡ Sizga tezkor joyida yuvish tayinlandi — #${n}`
-              : `Sizga joyida yuvish tayinlandi — #${n}`,
-            body: express
-              ? 'Tezkor — mijoz manziliga tezroq boring.'
-              : 'Mijoz manzilida yuvish uchun tashrif buyuring.',
-            data: this.d(
-              order,
-              express ? 'onsite_assigned_express' : 'onsite_assigned',
-            ),
-          });
+          this.addOnSiteAssigned(result, order, data, who, customerLine);
         }
         break;
       }
@@ -164,15 +246,22 @@ export class NotificationRouterService {
             category: NotificationCategory.TASK,
             type: event.activityType,
             title: `Qayta yuvish kerak — #${n}`,
-            body: pending
-              ? 'Mijoz shikoyati: qayta tashrif. Joyida qaysi buyum ekanini belgilang. To‘lov olinmaydi.'
-              : count > 0
-                ? `Mijoz shikoyati: ${count} ta buyum qayta yuvishga ochildi. To‘lov olinmaydi.`
-                : 'Mijoz shikoyati: buyurtma qayta yuvishga ochildi. To‘lov olinmaydi.',
-            data: this.d(order, 'onsite_rewash_requested', {
-              itemCount: count,
-              itemSelectionPending: pending,
-            }),
+            body: facts(
+              customerLine,
+              `Ochgan: ${who}`,
+              pending
+                ? 'Joyida qaysi buyum ekanini belgilang.'
+                : count > 0
+                  ? `Buyumlar soni: ${count} ta`
+                  : null,
+              "To'lov olinmaydi.",
+            ),
+            data: data(
+              pending
+                ? 'onsite_rewash_requested_pending'
+                : 'onsite_rewash_requested',
+              count > 0 ? { itemCount: count } : {},
+            ),
           });
         }
         break;
@@ -185,9 +274,9 @@ export class NotificationRouterService {
           category: NotificationCategory.ORDER,
           type: event.activityType,
           title: isOnSite
-            ? `Joyida yuvuvchi buyurtmani oldi — #${n}`
-            : `Haydovchi buyurtmani qabul qildi — #${n}`,
-          data: this.d(order, isOnSite ? 'onsite_order_claimed' : 'order_claimed'),
+            ? `${who} joyida yuvishni oldi — #${n}`
+            : `${who} buyurtmani qabul qildi — #${n}`,
+          data: data(isOnSite ? 'onsite_order_claimed' : 'order_claimed'),
         });
         break;
       }
@@ -215,12 +304,16 @@ export class NotificationRouterService {
           companyId,
           UserRole.WASHER,
         );
+        const count = this.metaCount(event) ?? order.items?.length ?? 0;
         this.addAll(result, washers, {
           category: NotificationCategory.TASK,
           type: event.activityType,
           title: `Yangi buyumlar navbatda — #${n}`,
-          body: 'Yuvishga tayyor buyumlar keldi.',
-          data: this.d(order, 'pickup_items_recorded'),
+          body: facts(
+            count > 0 ? `Buyumlar soni: ${count} ta` : null,
+            `Keltirgan: ${who}`,
+          ),
+          data: data('pickup_items_recorded', count > 0 ? { itemCount: count } : {}),
         });
         break;
       }
@@ -232,29 +325,59 @@ export class NotificationRouterService {
           companyId,
           UserRole.WASHER,
         );
+        const added = Number(event.metadata?.itemCount ?? 0);
         this.addAll(result, washers, {
           category: NotificationCategory.TASK,
           type: event.activityType,
-          title: `Buyurtmaga yangi buyumlar qo'shildi — #${n}`,
-          body: "Yuvish navbatiga qo'shildi.",
-          data: this.d(order, 'order_items_added'),
+          title: `${who} buyurtmaga buyum qo'shdi — #${n}`,
+          body: facts(
+            added > 0 ? `Buyumlar soni: ${added} ta` : null,
+            'Yuvish navbatiga tushdi.',
+          ),
+          data: data('order_items_added', added > 0 ? { itemCount: added } : {}),
         });
         break;
       }
 
       case OrderActivityType.ITEM_STATUS_CHANGED: {
         if (event.toStatus === OrderLifecycleStatus.WASHED) {
-          // Yuvildi -> qadoqlovchilar.
+          // Yuvildi -> qadoqlovchilar. Kim yuvgani muhim: savol o'sha odamga beriladi.
           const packagers = await this.recipients.byRole(
             companyId,
             UserRole.PACKAGER,
           );
+          const dryLocation = this.metaStr(event, 'dryingLocation');
+          // Quritish muddati sozlangan bo'lsa buyum HALI tayyor emas: qachon
+          // tayyor bo'lishini aytamiz, «tayyor» xabarini scheduler yuboradi.
+          const dryingHours = await this.timings.valueOf(
+            companyId,
+            COMPANY_TIMINGS.DRYING_HOURS,
+          );
+          const washedAt = this.metaStr(event, 'washedAt');
+          const readyAt =
+            dryingHours > 0 && washedAt
+              ? new Date(
+                  new Date(washedAt).getTime() + dryingHours * 3_600_000,
+                )
+              : null;
+          const readyLabel = readyAt ? businessDateTimeLabel(readyAt) : null;
+
           this.addAll(result, packagers, {
             category: NotificationCategory.TASK,
             type: 'item_washed',
-            title: `Buyum qadoqlashga tayyor — #${n}`,
-            body: event.shortId ? `Buyum: ${event.shortId}` : null,
-            data: this.d(order, 'item_washed', { shortId: event.shortId }),
+            title: `${who} buyumni yuvib bo'ldi — #${n}`,
+            body: facts(
+              event.shortId ? `Buyum: ${event.shortId}` : null,
+              dryLocation ? `Quritish joyi: ${dryLocation}` : null,
+              readyLabel
+                ? `Qadoqlashga tayyor bo'ladi: ${readyLabel}`
+                : 'Qadoqlashga tayyor.',
+            ),
+            data: data(readyLabel ? 'item_drying' : 'item_washed', {
+              shortId: event.shortId ?? '',
+              ...(dryLocation ? { location: dryLocation } : {}),
+              ...(readyAt ? { scheduledAt: readyAt.toISOString() } : {}),
+            }),
           });
         } else if (
           event.toStatus === OrderLifecycleStatus.QUEUED &&
@@ -271,51 +394,63 @@ export class NotificationRouterService {
               : await this.recipients.byRole(companyId, UserRole.WASHER);
           const isPersonal = washerIds.length > 0;
 
-          // Kim qaytardi — ism + rol (haydovchi/qadoqlovchi). Matn frontend'da
-          // `notif.<msg>` orqali tarjima qilinadi; bu yerda faqat variant tanlanadi
-          // va parametrlar (ism, buyum) uzatiladi. Backend matni — zaxira.
-          const actorName = event.performedById
-            ? await this.recipients.nameById(companyId, event.performedById)
-            : null;
           const item = isPersonal ? 'Siz yuvgan buyum' : 'Buyum';
-          const idPart = event.shortId ? ` (${event.shortId})` : '';
 
-          let msg = 'item_rewash';
-          let body: string;
-          if (event.performedByRole === UserRole.DRIVER && actorName) {
-            msg = 'item_rewash_driver';
-            body = `${item}${idPart} mijozdan qaytdi — haydovchi ${actorName} qayta yuvishga yubordi.`;
-          } else if (event.performedByRole === UserRole.PACKAGER && actorName) {
-            msg = 'item_rewash_packager';
-            body = `${item}${idPart} qadoqlashda qadoqlovchi ${actorName} tomonidan qayta yuvishga yuborildi.`;
-          } else {
-            body = event.shortId
-              ? `Buyum: ${event.shortId}`
-              : 'Buyum qayta yuvishga qaytarildi.';
-          }
+          // Qayerda qaytarilgani muhim: mijozdanmi (haydovchi) yoki sexda
+          // qadoqlashdami (qadoqlovchi) — sabab va javobgarlik boshqacha.
+          const fromDriver = actor.role === UserRole.DRIVER;
+          const fromPackager = actor.role === UserRole.PACKAGER;
+          // `_mine` — qabul qiluvchi aynan shu buyumni yuvgan xodim: javobgarlik
+          // o'zinikiligi sarlavhadan ko'rinib tursin.
+          const base = fromDriver
+            ? 'item_rewash_driver'
+            : fromPackager
+              ? 'item_rewash_packager'
+              : 'item_rewash';
+          const msg = `${base}${isPersonal ? '_mine' : ''}` as const;
+          const where = fromDriver
+            ? 'mijozdan qaytdi'
+            : fromPackager
+              ? "qadoqlashda tekshiruvdan o'tmadi"
+              : 'qayta yuvishga qaytdi';
 
           this.addAll(result, recipients, {
             category: NotificationCategory.TASK,
             type: 'item_rewash',
-            title: `Qayta yuvish kerak — #${n}`,
-            body,
-            data: this.d(order, msg, {
-              shortId: event.shortId ?? '',
-              actorName: actorName ?? '',
-            }),
+            title: `${item} ${where} — #${n}`,
+            body: facts(
+              event.shortId ? `Buyum: ${event.shortId}` : null,
+              `Yuborgan: ${who}`,
+              fromDriver || fromPackager ? 'Qayta yuving.' : null,
+            ),
+            data: data(msg, { shortId: event.shortId ?? '' }),
           });
         } else if (
           event.toStatus === OrderLifecycleStatus.PACKAGED &&
           this.allItemsPackaged(order)
         ) {
           // Barcha buyumlar qadoqlandi -> operator/admin yetkazishni rejalashtiradi.
+          //
+          // Qadoqlovchi ATAYLAB ko'rsatilmaydi: operatorga yetkazishni
+          // rejalashtirish uchun buyurtma raqami va buyum soni yetarli, kim
+          // qadoqlagani esa shovqin (buyum tarixida ko'rinadi). Bundan
+          // tashqari aktyor faqat OXIRGI buyumni qadoqlagan xodim edi —
+          // uni «qadoqlagan» deb ko'rsatish chalg'ituvchi.
           const staff = await this.recipients.operatorsAndAdmins(companyId);
+          const itemCount = order.items?.length ?? 0;
+
           this.addAll(result, staff, {
             category: NotificationCategory.ORDER,
             type: 'order_packaged',
             title: `Buyurtma tayyor — #${n}`,
-            body: 'Barcha buyumlar qadoqlandi. Yetkazishni rejalashtiring.',
-            data: this.d(order, 'order_packaged'),
+            body: facts(
+              itemCount > 0 ? `Buyumlar soni: ${itemCount} ta` : null,
+              'Yetkazishni rejalashtiring.',
+            ),
+            data: data(
+              'order_packaged',
+              itemCount > 0 ? { itemCount } : {},
+            ),
           });
         }
         break;
@@ -339,6 +474,20 @@ export class NotificationRouterService {
           ? businessDateTimeLabel(order.deliveryScheduledAt)
           : null;
 
+        await this.notifyReleased(result, {
+          event,
+          order,
+          prevKey: 'previousDriverId',
+          nextKey: 'driverId',
+          nextNameKey: 'driverName',
+          nextId: order.deliveryDriverId,
+          msg: 'delivery_unassigned',
+          title: `Yetkazish sizdan olindi — #${n}`,
+          verb: 'yetkazadi',
+          who,
+          data,
+        });
+
         if (order.deliveryDriverId) {
           if (timeChanged && !driverChanged && !isInitialSchedule) {
             // Xuddi shu haydovchi, faqat yetkazish vaqti o'zgardi.
@@ -346,22 +495,46 @@ export class NotificationRouterService {
               category: NotificationCategory.TASK,
               type: 'delivery_rescheduled',
               title: `Yetkazish vaqti o'zgardi — #${n}`,
-              body: whenStr ? `Yangi vaqt: ${whenStr}` : null,
-              data: this.d(order, 'delivery_rescheduled', {
+              body: facts(
+                whenStr ? `Yangi vaqt: ${whenStr}` : null,
+                `O'zgartirgan: ${who}`,
+              ),
+              data: data('delivery_rescheduled', {
                 scheduledAt: curScheduled,
               }),
             });
           } else if (driverChanged || isInitialSchedule || firstSchedule) {
             // Yangi haydovchi, yoki operator birinchi marta yetkazishni rejalashtirdi
             // (hatto haydovchi buyurtma yaratilganda oldindan tanlangan bo'lsa ham).
+            const tier = this.speedTier(order);
             this.add(result, order.deliveryDriverId, {
               category: NotificationCategory.TASK,
               type: event.activityType,
-              title: `Sizga buyurtmani yetkazish tayinlandi — #${n}`,
-              body: whenStr ? `Vaqt: ${whenStr}` : null,
-              data: this.d(order, 'delivery_assigned', {
-                scheduledAt: curScheduled,
-              }),
+              title:
+                tier === 'urgent'
+                  ? `Sizga shoshilinch yetkazish tayinlandi — #${n}`
+                  : tier === 'express'
+                    ? `⚡ Sizga tezkor yetkazish tayinlandi — #${n}`
+                    : `Sizga yetkazish tayinlandi — #${n}`,
+              body: facts(
+                whenStr ? `Vaqt: ${whenStr}` : null,
+                `Tayinlagan: ${who}`,
+                tier === 'urgent'
+                  ? 'Birinchi navbatda yetkazing.'
+                  : tier === 'express'
+                    ? 'Tezroq boring.'
+                    : null,
+              ),
+              data: data(
+                tier === 'urgent'
+                  ? 'delivery_assigned_urgent'
+                  : tier === 'express'
+                    ? 'delivery_assigned_express'
+                    : 'delivery_assigned',
+                {
+                  scheduledAt: curScheduled,
+                },
+              ),
             });
           }
         }
@@ -406,9 +579,9 @@ export class NotificationRouterService {
           category: NotificationCategory.ORDER,
           type: event.activityType,
           title: isOnSite
-            ? `Joyida yuvish yakunlandi — #${n}`
-            : `Buyurtma yetkazildi — #${n}`,
-          data: this.d(order, isOnSite ? 'onsite_completed' : 'delivery_completed'),
+            ? `${who} joyida yuvishni yakunladi — #${n}`
+            : `${who} buyurtmani yetkazdi — #${n}`,
+          data: data(isOnSite ? 'onsite_completed' : 'delivery_completed'),
         });
         break;
       }
@@ -416,12 +589,22 @@ export class NotificationRouterService {
       // Buyurtma yetkazishdan qaytdi -> operator/admin qayta rejalashtiradi (MUHIM).
       case OrderActivityType.RETURNED_FROM_DELIVERY: {
         const staff = await this.recipients.operatorsAndAdmins(companyId);
+        // `metadata.reason` — kod ('not_accepted'), erkin matn esa `note`.
+        const note = this.metaStr(event, 'note');
+        const count = Number(event.metadata?.itemCount ?? 0);
         this.addAll(result, staff, {
           category: NotificationCategory.ORDER,
           type: event.activityType,
-          title: `Buyurtma yetkazishdan qaytdi — #${n}`,
-          body: 'Qayta rejalashtirish kerak.',
-          data: this.d(order, 'returned_from_delivery'),
+          title: `${who} buyurtmani qaytarib keldi — #${n}`,
+          body: facts(
+            count > 0 ? `Buyumlar soni: ${count} ta` : null,
+            note ? `Sabab: ${note}` : null,
+            'Qayta rejalashtiring.',
+          ),
+          data: data('returned_from_delivery', {
+            note: note ?? '',
+            ...(count > 0 ? { itemCount: count } : {}),
+          }),
         });
         break;
       }
@@ -442,16 +625,21 @@ export class NotificationRouterService {
               : 'intake_pending_pickup';
         const title =
           reason === 'not_accepted'
-            ? `Mijoz qabul qilmadi — qaytdi, qabul qiling — #${n}`
+            ? `Mijoz qabul qilmadi — buyurtma qaytdi — #${n}`
             : reason === 'rework'
-              ? `Qayta yuvishga buyum keldi — qabul qiling — #${n}`
-              : `Sexga buyurtma keldi — qabul qiling — #${n}`;
+              ? `Sexga qayta yuvishga buyum keldi — #${n}`
+              : `Sexga buyurtma keldi — #${n}`;
+        const count = this.metaCount(event) ?? order.items?.length ?? 0;
         this.addAll(result, receivers, {
           category: NotificationCategory.TASK,
           type: 'intake_pending',
           title,
-          body: 'Buyumlarni tekshirib «Qabul qildim» tugmasini bosing.',
-          data: this.d(order, msg),
+          body: facts(
+            `Keltirgan: ${who}`,
+            count > 0 ? `Buyumlar soni: ${count} ta` : null,
+            'Tekshirib «Qabul qildim» tugmasini bosing.',
+          ),
+          data: data(msg, count > 0 ? { itemCount: count } : {}),
         });
         break;
       }
@@ -460,12 +648,20 @@ export class NotificationRouterService {
       // (Yuvuvchilarga xabar har bir buyum ITEM_STATUS_CHANGED→QUEUED orqali boradi.)
       case OrderActivityType.RETURNED_FOR_REWASH: {
         const staff = await this.recipients.operatorsAndAdmins(companyId);
+        const count = Number(event.metadata?.itemCount ?? 0);
+        const note = this.metaStr(event, 'note');
         this.addAll(result, staff, {
           category: NotificationCategory.ORDER,
           type: event.activityType,
-          title: `Buyum(lar) qayta yuvishga qaytdi — #${n}`,
-          body: "Mijoz ba'zi buyumlarni qayta yuvishga qaytardi.",
-          data: this.d(order, 'returned_for_rewash'),
+          title: `${who} buyumlarni qayta yuvishga qaytardi — #${n}`,
+          body: facts(
+            count > 0 ? `Buyumlar soni: ${count} ta` : null,
+            note ? `Sabab: ${note}` : null,
+          ),
+          data: data('returned_for_rewash', {
+            ...(count > 0 ? { itemCount: count } : {}),
+            note: note ?? '',
+          }),
         });
         break;
       }
@@ -474,11 +670,24 @@ export class NotificationRouterService {
 
       case OrderActivityType.PAYMENT_RECEIVED: {
         const staff = await this.recipients.financeStaffAndAdmins(companyId);
+        const amount = this.metaAmount(event);
+        const method = this.metaStr(event, 'paymentMethod');
+        const isAdvance = event.metadata?.advance === true;
         this.addAll(result, staff, {
           category: NotificationCategory.PAYMENT,
           type: event.activityType,
-          title: `To'lov qabul qilindi — #${n}`,
-          data: this.d(order, 'payment_received'),
+          title: isAdvance
+            ? `${who} avansni qabul qildi — #${n}`
+            : `${who} to'lovni qabul qildi — #${n}`,
+          body: facts(
+            amount ? formatSom(amount) : null,
+            method ? `Usul: ${paymentMethodLabelUz(method)}` : null,
+            customerLine,
+          ),
+          data: data(isAdvance ? 'payment_received_advance' : 'payment_received', {
+            ...(amount ? { amount } : {}),
+            ...(method ? { method } : {}),
+          }),
         });
         break;
       }
@@ -486,11 +695,36 @@ export class NotificationRouterService {
       case OrderActivityType.ORDER_CLOSED: {
         const staff =
           await this.recipients.operatorsFinanceAndAdmins(companyId);
+        // Raqamlar HODISADAN olinadi. Buyurtma qatori bu payt hali eskirgan:
+        // hodisa tranzaksiya ichida yuboriladi, tinglovchi esa boshqa
+        // ulanishdan o'qiydi va commit bo'lmagan to'lovni ko'rmaydi — shu
+        // sababli to'liq to'langan buyurtma «qarz bilan yopildi» bo'lib
+        // chiqqan edi.
+        const total =
+          this.metaNum(event, 'totalAmount') ?? (Number(order.totalAmount) || 0);
+        const debt =
+          this.metaNum(event, 'debt') ??
+          Math.max(
+            0,
+            total -
+              (Number(order.paidAmount) || 0) -
+              (Number(order.waivedAmount) || 0),
+          );
         this.addAll(result, staff, {
           category: NotificationCategory.PAYMENT,
           type: event.activityType,
-          title: `Buyurtma yopildi — #${n}`,
-          data: this.d(order, 'order_closed'),
+          title:
+            debt > 0
+              ? `Buyurtma qarz bilan yopildi — #${n}`
+              : `Buyurtma yopildi — #${n}`,
+          body: facts(
+            total > 0 ? `Jami: ${formatSom(total)}` : null,
+            debt > 0 ? `Qarz: ${formatSom(debt)}` : null,
+          ),
+          data: data(debt > 0 ? 'order_closed_debt' : 'order_closed', {
+            ...(total > 0 ? { amount: total } : {}),
+            ...(debt > 0 ? { debt } : {}),
+          }),
         });
         await this.notifyCustomer(
           result,
@@ -501,62 +735,78 @@ export class NotificationRouterService {
         break;
       }
 
-      // Haydovchi mijozdan to'lov oldi -> operator/admin.
+      // Xodim mijozdan to'lov oldi -> hisobchi/admin tasdiqlaydi.
       //  • Naqd — jismonan kassaga topshirish kutilmoqda.
       //  • Click/Terminal — pul allaqachon o'tgan, faqat tasdiqlash kutilmoqda.
       //  • Aralash (bir nechta usul) — yig'ma bitta xabar (tender tafsiloti bilan).
+      // Kim olgani (lavozim + ism) sarlavhada: pulni kimdan so'rash kerakligi
+      // darhol ko'rinsin.
       case OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER:
       case OrderActivityType.PAYMENT_COLLECTED_BY_ON_SITE_WASHER: {
         const staff = await this.recipients.financeStaffAndAdmins(companyId);
         const tender = this.tenderLines(event);
-        const onSitePayment =
-          isOnSite ||
-          event.activityType ===
-            OrderActivityType.PAYMENT_COLLECTED_BY_ON_SITE_WASHER;
+        const isAdvance = event.metadata?.advance === true;
+        const what = isAdvance ? 'avans' : "to'lov";
+        const suffix = isAdvance ? '_advance' : '';
 
         let title: string;
-        let body: string;
+        let body: string | null;
+        let msg: NotificationMessageKey;
+        const extra: Record<string, unknown> = {};
 
         if (tender.length > 1) {
-          // Aralash to'lov: "20 000 naqd + 30 000 click"
+          // Aralash to'lov: "20 000 so'm naqd + 30 000 so'm click"
           const breakdown = tender
-            .map(
-              (t) =>
-                `${this.money(t.amount)} ${this.paymentMethodLabel(t.method)}`,
-            )
+            .map((t) => `${formatSom(t.amount)} ${paymentMethodLabelUz(t.method)}`)
             .join(' + ');
           const anyCash = tender.some(
             (t) => (t.method as PaymentMethod) === PaymentMethod.CASH,
           );
-          const who = onSitePayment ? 'Joyida yuvuvchi' : 'Haydovchi';
           title = `${who} mijozdan aralash to'lov oldi — #${n}`;
           // Aralash to'lovda HAR BIR qism alohida tasdiqlanishi kerak; naqd bo'lsa
           // uni xodim jismonan kassaga topshiradi.
-          body = `${breakdown}. ${
-            anyCash
-              ? "Har bir to'lovni kassada tasdiqlang; naqd pulni xodim topshiradi."
-              : "Har bir to'lovni tekshirib tasdiqlang."
-          }`;
+          body = facts(
+            breakdown,
+            customerLine,
+            'Har bir qismni alohida tasdiqlang.',
+            anyCash ? 'Naqd pulni xodim kassaga topshiradi.' : null,
+          );
+          msg = anyCash ? 'payment_collected_mixed_cash' : 'payment_collected_mixed';
+          // Xom qatorlar: frontend summani va usul nomini o'z tilida yozadi.
+          extra.tender = tender.map((t) => ({
+            method: t.method,
+            amount: t.amount,
+          }));
         } else {
           // Bitta usul (avans yoki yakka to'lov).
           const single = tender[0];
           const method = single?.method ?? this.metaStr(event, 'paymentMethod');
           const isCash = (method as PaymentMethod) === PaymentMethod.CASH;
-          const isAdvance = event.metadata?.advance === true;
+          const amount = single?.amount ?? this.metaAmount(event);
           const hasReceipt = single
             ? single.hasReceipt
             : !!this.metaStr(event, 'receiptUrl');
-          const what = isAdvance ? 'avans' : "to'lov";
-          const who = onSitePayment ? 'Joyida yuvuvchi' : 'Haydovchi';
 
           title = isCash
             ? `${who} mijozdan naqd ${what} oldi — #${n}`
-            : `${who} mijozdan ${what} oldi (${this.paymentMethodLabel(method)}) — #${n}`;
-          body = isCash
-            ? 'Kassaga topshirilishini tasdiqlang.'
+            : `${who} mijozdan ${what} oldi — #${n}`;
+          body = facts(
+            amount ? formatSom(amount) : null,
+            isCash ? null : `Usul: ${paymentMethodLabelUz(method)}`,
+            customerLine,
+            isCash
+              ? 'Naqd pulni qabul qilganda tasdiqlang.'
+              : hasReceipt
+                ? 'Chek bor — tekshirib tasdiqlang.'
+                : "Chek yo'q — tekshirib tasdiqlang.",
+          );
+          msg = isCash
+            ? `payment_collected_cash${suffix}`
             : hasReceipt
-              ? 'Chek biriktirilgan. Tekshirib tasdiqlang.'
-              : 'Chek biriktirilmagan. Tekshirib tasdiqlang.';
+              ? `payment_collected_digital${suffix}`
+              : `payment_collected_digital_noreceipt${suffix}`;
+          if (amount) extra.amount = amount;
+          if (method) extra.method = method;
         }
 
         this.addAll(result, staff, {
@@ -564,28 +814,110 @@ export class NotificationRouterService {
           type: event.activityType,
           title,
           body,
-          data: this.orderData(order),
+          data: data(msg, extra),
         });
         break;
       }
 
       // To'lov kassada tasdiqlandi -> o'sha yig'uvchiga.
+      // Aralash to'lovda HAR BIR qator alohida xabar (usul + summa).
+      // Click/terminal uchun ham `msg` qo'yiladi — aks holda frontend
+      // `TYPE_TO_MSG` zaxirasi hammasini naqd matniga o'giradi.
       case OrderActivityType.PAYMENT_HANDOVER_CONFIRMED: {
-        const driverId =
+        // Farq bilan qisman tasdiq — xabar PAYMENT_HANDOVER_REJECTED da bitta
+        // (tasdiqlangan + farq). Ikki marta bildirishnoma chiqmasin.
+        if (event.metadata?.partial === true) break;
+        const collectedById =
           this.metaId(event, 'collectedById') ?? this.metaId(event, 'driverId');
-        if (driverId) {
+        if (collectedById) {
           const method = this.metaStr(event, 'paymentMethod');
           const isCash = method === PaymentMethod.CASH;
+          const amount = this.metaAmount(event);
+          const methodLabel = paymentMethodLabelUz(method);
+          const amountLabel = amount ? formatSom(amount) : null;
           const title = isCash
-            ? `Topshirgan naqd pulingiz qabul qilindi — #${n}`
-            : `${this.paymentMethodLabel(method)} to'lovingiz tasdiqlandi — #${n}`;
-          this.add(result, driverId, {
+            ? amountLabel
+              ? `Topshirgan naqd pulingiz qabul qilindi: ${amountLabel} — #${n}`
+              : `Topshirgan naqd pulingiz qabul qilindi — #${n}`
+            : amountLabel
+              ? `${methodLabel} to'lovingiz tasdiqlandi: ${amountLabel} — #${n}`
+              : `${methodLabel} to'lovingiz tasdiqlandi — #${n}`;
+          this.add(result, collectedById, {
             category: NotificationCategory.PAYMENT,
             type: event.activityType,
             title,
-            data: isCash
-              ? this.d(order, 'payment_handover_confirmed_cash')
-              : this.orderData(order),
+            body: `Tasdiqlagan: ${who}`,
+            data: data(
+              isCash
+                ? 'payment_handover_confirmed_cash'
+                : 'payment_handover_confirmed_digital',
+              {
+                ...(amount ? { amount } : {}),
+                ...(method ? { method } : {}),
+              },
+            ),
+          });
+        }
+        break;
+      }
+
+      case OrderActivityType.PAYMENT_HANDOVER_REJECTED: {
+        const collectedById =
+          this.metaId(event, 'collectedById') ?? this.metaId(event, 'driverId');
+        if (!collectedById) break;
+        const shortfall = this.metaAmount(event);
+        const claimed = this.metaStr(event, 'claimedAmount');
+        const verified = this.metaStr(event, 'verifiedAmount');
+        const chargeEmployee = event.metadata?.chargeEmployee === true;
+        const method = this.metaStr(event, 'paymentMethod');
+        const methodLabel = paymentMethodLabelUz(method);
+        const note = this.metaStr(event, 'note');
+        const amountLabel = shortfall ? formatSom(shortfall) : null;
+        const claimedLabel = claimed ? formatSom(claimed) : null;
+        const verifiedLabel =
+          verified != null ? formatSom(verified) : null;
+
+        if (chargeEmployee) {
+          this.add(result, collectedById, {
+            category: NotificationCategory.PAYMENT,
+            type: event.activityType,
+            title: amountLabel
+              ? `${methodLabel} farqi — jarima: ${amountLabel} — #${n}`
+              : `${methodLabel} farqi — jarima yozildi — #${n}`,
+            body: facts(
+              claimedLabel ? `Yozilgan: ${claimedLabel}` : null,
+              verifiedLabel ? `Tasdiqlangan: ${verifiedLabel}` : null,
+              who ? `Tekshirgan: ${who}` : null,
+              note ? `Sabab: ${note}` : null,
+              'Summa hisobingizdan ayrildi',
+            ),
+            data: data('payment_handover_rejected_penalty', {
+              ...(shortfall ? { amount: shortfall } : {}),
+              ...(claimed ? { claimed } : {}),
+              ...(verified != null ? { verified } : {}),
+              ...(method ? { method } : {}),
+              rejectReason: note ?? '',
+            }),
+          });
+        } else {
+          this.add(result, collectedById, {
+            category: NotificationCategory.PAYMENT,
+            type: event.activityType,
+            title: amountLabel
+              ? `${methodLabel} tuzatildi — ${amountLabel} mijoz qarziga qaytdi — #${n}`
+              : `${methodLabel} tuzatildi — mijoz qarzi qaytdi — #${n}`,
+            body: facts(
+              claimedLabel ? `Yozilgan: ${claimedLabel}` : null,
+              verifiedLabel ? `Tasdiqlangan: ${verifiedLabel}` : null,
+              who ? `Tekshirgan: ${who}` : null,
+              note ? `Izoh: ${note}` : null,
+            ),
+            data: data('payment_handover_rejected_debt', {
+              ...(shortfall ? { amount: shortfall } : {}),
+              ...(claimed ? { claimed } : {}),
+              ...(verified != null ? { verified } : {}),
+              ...(method ? { method } : {}),
+            }),
           });
         }
         break;
@@ -593,23 +925,113 @@ export class NotificationRouterService {
 
       case OrderActivityType.DEBT_REPAID: {
         const staff = await this.recipients.financeStaffAndAdmins(companyId);
+        const amount = this.metaAmount(event);
+        const method = this.metaStr(event, 'paymentMethod');
         this.addAll(result, staff, {
           category: NotificationCategory.PAYMENT,
           type: event.activityType,
-          title: `Qarz to'landi — #${n}`,
-          data: this.d(order, 'debt_repaid'),
+          title: `${who} qarz to'lovini qabul qildi — #${n}`,
+          body: facts(
+            amount ? formatSom(amount) : null,
+            method ? `Usul: ${paymentMethodLabelUz(method)}` : null,
+            customerLine,
+          ),
+          data: data('debt_repaid', {
+            ...(amount ? { amount } : {}),
+            ...(method ? { method } : {}),
+          }),
         });
         break;
       }
 
       // Qoldiq summa kechib yuborildi -> hisobchi va admin (moliyaviy nazorat).
+      // Kim kechirgani va sababi — nazoratning butun ma'nosi shunda.
+      // Tasdiqlangan kechishda AMOUNT_WAIVED ham yoziladi — takror xabar bo'lmasin.
       case OrderActivityType.AMOUNT_WAIVED: {
+        if (this.metaId(event, 'requestId')) break;
         const staff = await this.recipients.financeStaffAndAdmins(companyId);
+        const amount = this.metaAmount(event);
+        const reason = this.metaStr(event, 'reason');
         this.addAll(result, staff, {
           category: NotificationCategory.PAYMENT,
           type: event.activityType,
-          title: `Qoldiq summa kechib yuborildi — #${n}`,
-          data: this.d(order, 'amount_waived'),
+          title: `${who} qoldiq summani kechib yubordi — #${n}`,
+          body: facts(
+            amount ? formatSom(amount) : null,
+            customerLine,
+            reason ? `Sabab: ${reason}` : null,
+          ),
+          data: data('amount_waived', {
+            ...(amount ? { amount } : {}),
+            reason: reason ?? '',
+          }),
+        });
+        break;
+      }
+
+      // Limitdan ortiq kechish so'rovi -> kassir va rahbar tasdiqlashi uchun.
+      case OrderActivityType.WAIVER_REQUESTED: {
+        const staff = await this.recipients.financeStaffAndAdmins(companyId);
+        const amount = this.metaAmount(event);
+        const reason = this.metaStr(event, 'reason');
+        this.addAll(result, staff, {
+          category: NotificationCategory.PAYMENT,
+          type: event.activityType,
+          title: `${who} kechish so'rovi yubordi — #${n}`,
+          body: facts(
+            amount ? formatSom(amount) : null,
+            customerLine,
+            reason ? `Sabab: ${reason}` : null,
+            'Tasdiqlang',
+          ),
+          data: data('waiver_requested', {
+            ...(amount ? { amount } : {}),
+            reason: reason ?? '',
+          }),
+        });
+        break;
+      }
+
+      // Kechish tasdiqlandi -> so'rov yuborgan haydovchi/yuvuvchi.
+      case OrderActivityType.WAIVER_APPROVED: {
+        const requesterId = this.metaId(event, 'requestedById');
+        if (!requesterId) break;
+        const amount = this.metaAmount(event);
+        const amountLabel = amount ? formatSom(amount) : null;
+        const title = amountLabel
+          ? `Kechishingiz tasdiqlandi: ${amountLabel} — #${n}`
+          : `Kechishingiz tasdiqlandi — #${n}`;
+        this.add(result, requesterId, {
+          category: NotificationCategory.PAYMENT,
+          type: event.activityType,
+          title,
+          body: `Tasdiqlagan: ${who}`,
+          data: data('waiver_approved', {
+            ...(amount ? { amount } : {}),
+          }),
+        });
+        break;
+      }
+
+      // Kechish rad etildi -> jarima yozildi, xodimga xabar.
+      case OrderActivityType.WAIVER_REJECTED: {
+        const requesterId = this.metaId(event, 'requestedById');
+        if (!requesterId) break;
+        const amount = this.metaAmount(event);
+        const rejectReason = this.metaStr(event, 'rejectReason');
+        this.add(result, requesterId, {
+          category: NotificationCategory.PAYMENT,
+          type: event.activityType,
+          title: `Kechish rad etildi — jarima yozildi — #${n}`,
+          body: facts(
+            amount ? formatSom(amount) : null,
+            rejectReason ? `Sabab: ${rejectReason}` : null,
+            'Summa hisobingizdan ayrildi',
+          ),
+          data: data('waiver_rejected', {
+            ...(amount ? { amount } : {}),
+            rejectReason: rejectReason ?? '',
+          }),
         });
         break;
       }
@@ -620,15 +1042,15 @@ export class NotificationRouterService {
       case OrderActivityType.WASHER_JOIN_REQUESTED: {
         const leadId = this.metaId(event, 'leadWasherId');
         if (!leadId) break;
-        const name = this.metaStr(event, 'washerName');
         this.add(result, leadId, {
           category: NotificationCategory.TASK,
           type: event.activityType,
-          title: `Yuvuvchi qo'shilishni so'radi — #${n}`,
-          body: name
-            ? `${name} — tasdiqlashingizni kutmoqda.`
-            : 'Tasdiqlashingizni kutmoqda.',
-          data: this.d(order, 'washer_join_requested', { name }),
+          title: `${who} yuvishga qo'shilishni so'radi — #${n}`,
+          body: facts(
+            event.shortId ? `Buyum: ${event.shortId}` : null,
+            'Tasdiqlashingizni kutmoqda.',
+          ),
+          data: data('washer_join_requested', { shortId: event.shortId ?? '' }),
         });
         break;
       }
@@ -637,15 +1059,17 @@ export class NotificationRouterService {
       case OrderActivityType.PACKAGER_JOIN_REQUESTED: {
         const leadId = this.metaId(event, 'leadPackagerId');
         if (!leadId) break;
-        const name = this.metaStr(event, 'packagerName');
         this.add(result, leadId, {
           category: NotificationCategory.TASK,
           type: event.activityType,
-          title: `Qadoqlovchi qo'shilishni so'radi — #${n}`,
-          body: name
-            ? `${name} — tasdiqlashingizni kutmoqda.`
-            : 'Tasdiqlashingizni kutmoqda.',
-          data: this.d(order, 'packager_join_requested', { name }),
+          title: `${who} qadoqlashga qo'shilishni so'radi — #${n}`,
+          body: facts(
+            event.shortId ? `Buyum: ${event.shortId}` : null,
+            'Tasdiqlashingizni kutmoqda.',
+          ),
+          data: data('packager_join_requested', {
+            shortId: event.shortId ?? '',
+          }),
         });
         break;
       }
@@ -655,20 +1079,15 @@ export class NotificationRouterService {
       case OrderActivityType.WASHER_JOINED: {
         const workerId = this.metaId(event, 'workerId');
         if (workerId) {
+          const byLead = event.metadata?.assignedByLead === true;
           this.add(result, workerId, {
             category: NotificationCategory.TASK,
             type: event.activityType,
             title: `Siz yuvishga qo'shildingiz — #${n}`,
-            body:
-              event.metadata?.assignedByLead === true
-                ? "Asosiy yuvuvchi sizni buyum yuvishga qo'shdi."
-                : "Qo'shilish so'rovingiz tasdiqlandi.",
-            data: this.d(
-              order,
-              event.metadata?.assignedByLead === true
-                ? 'washer_joined_lead'
-                : 'washer_joined_approved',
-            ),
+            body: byLead
+              ? `Qo'shgan: ${who}`
+              : `Tasdiqlagan: ${who}`,
+            data: data(byLead ? 'washer_joined_lead' : 'washer_joined_approved'),
           });
         }
         break;
@@ -677,19 +1096,16 @@ export class NotificationRouterService {
       case OrderActivityType.PACKAGER_JOINED: {
         const workerId = this.metaId(event, 'workerId');
         if (workerId) {
+          const byLead = event.metadata?.assignedByLead === true;
           this.add(result, workerId, {
             category: NotificationCategory.TASK,
             type: event.activityType,
             title: `Siz qadoqlashga qo'shildingiz — #${n}`,
-            body:
-              event.metadata?.assignedByLead === true
-                ? "Asosiy qadoqlovchi sizni buyum qadoqlashga qo'shdi."
-                : "Qo'shilish so'rovingiz tasdiqlandi.",
-            data: this.d(
-              order,
-              event.metadata?.assignedByLead === true
-                ? 'packager_joined_lead'
-                : 'packager_joined_approved',
+            body: byLead
+              ? `Qo'shgan: ${who}`
+              : `Tasdiqlagan: ${who}`,
+            data: data(
+              byLead ? 'packager_joined_lead' : 'packager_joined_approved',
             ),
           });
         }
@@ -704,52 +1120,149 @@ export class NotificationRouterService {
           category: NotificationCategory.WAREHOUSE,
           type: event.activityType,
           title: `Omborga joylashtirish kerak — #${n}`,
-          body: 'Buyurtmani javonga joylashtiring.',
-          data: this.d(order, 'storage_requested'),
+          body: `So'ragan: ${who}`,
+          data: data('storage_requested'),
         });
         break;
       }
 
       case OrderActivityType.STORAGE_CONFIRMED: {
         const staff = await this.recipients.operatorsAndAdmins(companyId);
+        const location =
+          this.metaStr(event, 'warehouseLocation') ??
+          order.warehouseLocation?.trim() ??
+          null;
         this.addAll(result, staff, {
           category: NotificationCategory.WAREHOUSE,
           type: event.activityType,
-          title: `Buyurtma omborga joylandi — #${n}`,
-          data: this.d(order, 'storage_confirmed'),
+          title: `${who} buyurtmani omborga joyladi — #${n}`,
+          body: location ? `Joy: ${location}` : null,
+          data: data('storage_confirmed', { location: location ?? '' }),
         });
         break;
       }
 
-      case OrderActivityType.PRIORITY_CHANGED: {
-        const toPriority = this.metaChangeTo(event, 'priority');
-        const reason =
-          this.metaStr(event, 'note') ||
-          (typeof event.metadata?.note === 'string'
-            ? event.metadata.note
-            : null);
-        // Faqat tezkorga o‘tkazilganda shovqin — oddiyga qaytishda xodimlarni
-        // bezovta qilmaymiz (jurnal yetarli).
-        if (toPriority !== OrderPriority.EXPRESS) break;
-
-        const recipientIds = new Set<string>(
-          await this.recipients.operatorsAndAdmins(companyId),
+      // Shoshilinch — turdan mustaqil bayroq: navbatning eng tepasiga chiqadi.
+      case OrderActivityType.ORDER_MARKED_URGENT: {
+        const reason = this.metaStr(event, 'note');
+        const { doers, watchers } = await this.splitUrgencyAudience(
+          companyId,
+          order,
+          event,
         );
-        for (const id of await this.priorityChangeRecipients(order)) {
-          recipientIds.add(id);
-        }
-        // Belgilagan odamga o‘zi haqida xabar kerak emas.
-        if (event.performedById) recipientIds.delete(event.performedById);
+        const title = `Shoshilinch buyurtma — #${n}`;
+        const common = [
+          `Belgilagan: ${who}`,
+          reason?.trim() ? `Sabab: ${reason.trim()}` : null,
+        ];
+        const extra = { reason: reason?.trim() ?? '' };
 
-        const reasonPart = reason?.trim() ? ` Sabab: ${reason.trim()}` : '';
-        this.addAll(result, [...recipientIds], {
+        this.addAll(result, doers, {
           category: NotificationCategory.TASK,
           type: event.activityType,
-          title: `⚡ Buyurtma tezkor qilindi — #${n}`,
-          body: `Birinchi qilinishi kerak.${reasonPart}`.trim(),
-          data: this.d(order, 'priority_changed_express', {
-            reason: reasonPart,
+          title,
+          body: facts(...common, 'Birinchi navbatda tugating.'),
+          data: data('order_marked_urgent', extra),
+        });
+        // Operator/rahbar ishni o'zi bajarmaydi — unga buyruq emas, xabar.
+        this.addAll(result, watchers, {
+          category: NotificationCategory.TASK,
+          type: event.activityType,
+          title,
+          body: facts(...common),
+          data: data('order_marked_urgent_watch', extra),
+        });
+        break;
+      }
+
+      // Bayroq olib tashlandi — buyruq yo'q, shuning uchun matn hammaga bir xil.
+      case OrderActivityType.ORDER_URGENT_CLEARED: {
+        const reason = this.metaStr(event, 'note');
+        const { doers, watchers } = await this.splitUrgencyAudience(
+          companyId,
+          order,
+          event,
+        );
+        this.addAll(result, [...doers, ...watchers], {
+          category: NotificationCategory.TASK,
+          type: event.activityType,
+          title: `Shoshilinchlik olib tashlandi — #${n}`,
+          body: facts(
+            `Olib tashlagan: ${who}`,
+            reason?.trim() ? `Sabab: ${reason.trim()}` : null,
+          ),
+          data: data('order_urgent_cleared', {
+            reason: reason?.trim() ?? '',
           }),
+        });
+        break;
+      }
+
+      // Tur o'zgardi = mijozga berilgan MUDDAT o'zgardi.
+      case OrderActivityType.ORDER_TYPE_CHANGED: {
+        const toType = this.metaChangeTo(event, 'orderType');
+        const promisedAt = this.metaStr(event, 'promisedAt');
+        const deadline = promisedAt
+          ? businessDateTimeLabel(new Date(promisedAt))
+          : null;
+        const { doers, watchers } = await this.splitUrgencyAudience(
+          companyId,
+          order,
+          event,
+        );
+        const toExpress = toType === OrderType.EXPRESS;
+        const title = toExpress
+          ? `⚡ Buyurtma tezkor qilindi — #${n}`
+          : `Buyurtma standartga o'tkazildi — #${n}`;
+        const common = [
+          `O'zgartirgan: ${who}`,
+          deadline ? `Yangi muddat: ${deadline}` : null,
+        ];
+        const extra = promisedAt ? { scheduledAt: promisedAt } : {};
+
+        if (!toExpress) {
+          // Muddat uzaydi — buyruq yo'q, hammaga bir xil xabar.
+          this.addAll(result, [...doers, ...watchers], {
+            category: NotificationCategory.TASK,
+            type: event.activityType,
+            title,
+            body: facts(...common),
+            data: data('order_type_changed_standard', extra),
+          });
+          break;
+        }
+
+        this.addAll(result, doers, {
+          category: NotificationCategory.TASK,
+          type: event.activityType,
+          title,
+          body: facts(...common, 'Birinchi navbatda qiling.'),
+          data: data('order_type_changed_express', extra),
+        });
+        this.addAll(result, watchers, {
+          category: NotificationCategory.TASK,
+          type: event.activityType,
+          title,
+          body: facts(...common),
+          data: data('order_type_changed_express_watch', extra),
+        });
+        break;
+      }
+
+      // Va'da surildi — mijozga aytilgan sana o'zgardi, buni operator biladi.
+      case OrderActivityType.PROMISE_RECALCULATED: {
+        const promisedAt = this.metaStr(event, 'promisedAt');
+        if (!promisedAt) break;
+        const deadline = businessDateTimeLabel(new Date(promisedAt));
+        const watchers = (
+          await this.recipients.operatorsAndAdmins(companyId)
+        ).filter((id) => id !== event.performedById);
+        this.addAll(result, watchers, {
+          category: NotificationCategory.ORDER,
+          type: event.activityType,
+          title: `Va'da muddati aniqlandi — #${n}`,
+          body: facts(customerLine, `Yangi muddat: ${deadline}`),
+          data: data('promise_recalculated', { scheduledAt: promisedAt }),
         });
         break;
       }
@@ -760,6 +1273,157 @@ export class NotificationRouterService {
     }
 
     return result;
+  }
+
+  /**
+   * Vazifa avvalgi xodimdan olinganda unga xabar beradi.
+   *
+   * Uchala tayinlash hodisasi (olib kelish, joyida yuvish, yetkazish) bir xil
+   * shaklda: metadatada avvalgi va yangi mas'ul bor. Yangi mas'ul yo'q bo'lsa
+   * buyurtma ochiq ro'yxatga qaytgan — bu ham xabar qilinadi.
+   */
+  private async notifyReleased(
+    result: RoutingResult,
+    input: {
+      event: OrderActivityEvent;
+      order: Order;
+      prevKey: string;
+      nextKey: string;
+      nextNameKey: string;
+      nextId: string | null;
+      msg: NotificationMessageKey;
+      title: string;
+      /** «Endi X olib keladi / yuvadi / yetkazadi» — bosqichga mos fe'l. */
+      verb: string;
+      who: string;
+      data: (
+        msg: NotificationMessageKey,
+        extra?: Record<string, unknown>,
+      ) => Record<string, unknown>;
+    },
+  ): Promise<void> {
+    const { event, order, data } = input;
+    const prevId = this.metaId(event, input.prevKey);
+    if (!prevId) return;
+    const nextId = this.metaId(event, input.nextKey) ?? input.nextId;
+    if (prevId === nextId) return;
+
+    const assignee = await this.labelFor(
+      order.companyId,
+      nextId,
+      this.metaStr(event, input.nextNameKey),
+    );
+    this.add(result, prevId, {
+      category: NotificationCategory.TASK,
+      type: event.activityType,
+      title: input.title,
+      body: [
+        assignee ? `Endi ${assignee} ${input.verb}.` : null,
+        `O'zgartirgan: ${input.who}`,
+      ]
+        .filter((part): part is string => !!part)
+        .join(' · '),
+      data: data(input.msg, assignee ? { assignee } : {}),
+    });
+  }
+
+  /**
+   * Xodim o'zi egallagan vazifadan voz kechdi -> operator va rahbarga.
+   *
+   * Xodimning o'ziga xabar ketmaydi (o'z amali), lekin buyurtma yana egasiz
+   * qolgani boshqaruv uchun muhim — aks holda uni hech kim kutmaydi.
+   */
+  private async notifySelfReleased(
+    result: RoutingResult,
+    order: Order,
+    who: string,
+    data: (
+      msg: NotificationMessageKey,
+      extra?: Record<string, unknown>,
+    ) => Record<string, unknown>,
+    msg: NotificationMessageKey,
+    title: string,
+  ): Promise<void> {
+    const staff = await this.recipients.operatorsAndAdmins(order.companyId);
+    this.addAll(result, staff, {
+      category: NotificationCategory.TASK,
+      type: OrderActivityType.PICKUP_DRIVER_ASSIGNED,
+      title,
+      body: "Buyurtma yana ochiq ro'yxatga qaytdi.",
+      data: data(msg),
+    });
+  }
+
+  /** Xodimning «Lavozim Ism» yozuvi; topilmasa metadatadagi ism. */
+  private async labelFor(
+    companyId: string,
+    userId: string | null,
+    fallbackName: string | null,
+  ): Promise<string | null> {
+    if (!userId) return fallbackName;
+    const found = await this.recipients.actorById(companyId, userId);
+    if (!found.name && !found.role) return fallbackName;
+    return actorLabelUz(found.role, found.name ?? fallbackName);
+  }
+
+  /** Joyida yuvish tayinlandi — legacy va yangi hodisada bir xil matn (DRY). */
+  private addOnSiteAssigned(
+    result: RoutingResult,
+    order: Order,
+    data: (
+      msg: NotificationMessageKey,
+      extra?: Record<string, unknown>,
+    ) => Record<string, unknown>,
+    who: string,
+    customerLine: string | null,
+  ) {
+    const tier = this.speedTier(order);
+    const parts = [
+      customerLine,
+      `Tayinlagan: ${who}`,
+      tier === 'urgent'
+        ? 'Mijoz manziliga birinchi navbatda boring.'
+        : tier === 'express'
+          ? 'Tezroq boring.'
+          : null,
+    ].filter((p): p is string => !!p);
+    this.add(result, order.onSiteWasherId!, {
+      category: NotificationCategory.TASK,
+      type: OrderActivityType.ON_SITE_WASHER_ASSIGNED,
+      title:
+        tier === 'urgent'
+          ? `Sizga shoshilinch joyida yuvish tayinlandi — #${order.orderNumber}`
+          : tier === 'express'
+            ? `⚡ Sizga tezkor joyida yuvish tayinlandi — #${order.orderNumber}`
+            : `Sizga joyida yuvish tayinlandi — #${order.orderNumber}`,
+      body: parts.join(' · '),
+      data: data(
+        tier === 'urgent'
+          ? 'onsite_assigned_urgent'
+          : tier === 'express'
+            ? 'onsite_assigned_express'
+            : 'onsite_assigned',
+      ),
+    });
+  }
+
+  /**
+   * Hodisani bajargan xodim: lavozim + ism. `performedById` bo'lmasa
+   * (tizim/scheduler hodisasi) hodisadagi rol, u ham bo'lmasa «Xodim».
+   */
+  private async resolveActor(
+    event: OrderActivityEvent,
+  ): Promise<NotificationActor> {
+    if (!event.performedById) {
+      const role = event.performedByRole ?? null;
+      return { role, name: null, label: actorLabelUz(role, null) };
+    }
+    const found = await this.recipients.actorById(
+      event.companyId,
+      event.performedById,
+    );
+    const role = found.role ?? event.performedByRole ?? null;
+    return { role, name: found.name, label: actorLabelUz(role, found.name) };
   }
 
   // ---- Yordamchilar ----
@@ -847,15 +1511,6 @@ export class NotificationRouterService {
     };
   }
 
-  // orderData + xabar kaliti (msg) + qo'shimcha parametrlar (frontend tarjima qiladi).
-  private d(
-    order: Order,
-    msg: string,
-    extra: Record<string, unknown> = {},
-  ): Record<string, unknown> {
-    return { ...this.orderData(order), msg, ...extra };
-  }
-
   private allItemsPackaged(order: Order): boolean {
     const items = order.items ?? [];
     if (items.length === 0) return false;
@@ -874,7 +1529,36 @@ export class NotificationRouterService {
     return typeof value === 'string' && value ? value : null;
   }
 
-  /** `metadata.changes.<field>.to` — prioritet o‘zgarishi uchun. */
+  /**
+   * Hodisadagi raqam (`'142500.00'` yoki 142500). Buyurtma qatori tranzaksiya
+   * tugamaguncha eskirgan bo'lgani uchun pul/son har doim shu yerdan olinadi.
+   */
+  private metaNum(event: OrderActivityEvent, key: string): number | null {
+    const value = event.metadata?.[key];
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value === 'string' && value.trim()) {
+      const parsed = Number(value);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    return null;
+  }
+
+  /** `metadata.itemCount` — buyumlar shu tranzaksiyada yaratilgan bo'lishi mumkin. */
+  private metaCount(event: OrderActivityEvent): number | null {
+    const value = this.metaNum(event, 'itemCount');
+    return value != null && value >= 0 ? value : null;
+  }
+
+  private metaAmount(event: OrderActivityEvent): string | null {
+    const value = event.metadata?.amount;
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return String(value);
+    }
+    if (typeof value === 'string' && value) return value;
+    return null;
+  }
+
+  /** `metadata.changes.<field>.to` — prioritet o'zgarishi uchun. */
   private metaChangeTo(
     event: OrderActivityEvent,
     field: string,
@@ -888,10 +1572,30 @@ export class NotificationRouterService {
   }
 
   /**
-   * Tezkor qilinganda joriy bosqichdagi xodimlar — og‘zaki aytish o‘rniga.
+   * Shoshilinch/tur o'zgarganda auditoriyani ikkiga bo'ladi:
+   * ishni BAJARADIGAN xodimlar (ularga buyruq) va uni KUZATADIGAN
+   * operator/rahbar (ularga faqat xabar). Ro'yxatlar kesishmaydi —
+   * nazoratchi ayni paytda bajaruvchi bo'lsa, unga faqat bajaruvchi
+   * varianti boradi. O'zgartirgan xodimning o'ziga xabar ketmaydi.
+   */
+  private async splitUrgencyAudience(
+    companyId: string,
+    order: Order,
+    event: OrderActivityEvent,
+  ): Promise<{ doers: string[]; watchers: string[] }> {
+    const doers = new Set<string>(await this.stageWorkerRecipients(order));
+    const watchers = (
+      await this.recipients.operatorsAndAdmins(companyId)
+    ).filter((id) => !doers.has(id) && id !== event.performedById);
+    if (event.performedById) doers.delete(event.performedById);
+    return { doers: [...doers], watchers };
+  }
+
+  /**
+   * Joriy bosqichdagi xodimlar — og'zaki aytish o'rniga.
    * Hali biriktirilmagan ochiq ishda — shu rolning hammasi.
    */
-  private async priorityChangeRecipients(order: Order): Promise<string[]> {
+  private async stageWorkerRecipients(order: Order): Promise<string[]> {
     const companyId = order.companyId;
     const status = order.status;
     const isOnSite = order.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
@@ -928,6 +1632,19 @@ export class NotificationRouterService {
         }
       }
       return [...ids];
+    }
+
+    // Sexga keldi — qabul qiluvchilar (sozlanadigan amal).
+    if (status === OrderLifecycleStatus.PENDING_INTAKE) {
+      return this.recipients.intakeReceivers(companyId);
+    }
+
+    // Omborga qo'yish / skladda — ombor qabul qiluvchilari.
+    if (
+      status === OrderLifecycleStatus.PENDING_STORAGE ||
+      status === OrderLifecycleStatus.IN_STORAGE
+    ) {
+      return this.recipients.warehouseReceivers(companyId);
     }
 
     if (
@@ -986,17 +1703,14 @@ export class NotificationRouterService {
     return [...ids];
   }
 
-  private paymentMethodLabel(method: string | null): string {
-    switch (method) {
-      case PaymentMethod.CASH:
-        return 'Naqd';
-      case PaymentMethod.CLICK:
-        return 'Click';
-      case PaymentMethod.TERMINAL:
-        return 'Terminal';
-      default:
-        return "To'lov";
-    }
+  /**
+   * Shoshilinch turdan mustaqil — tezkordan kuchliroq. Matn va kalitlar
+   * shu tartibda tanlanadi (🚨 shoshilinch > ⚡ tezkor > oddiy).
+   */
+  private speedTier(order: Order): 'urgent' | 'express' | 'normal' {
+    if (order.isUrgent) return 'urgent';
+    if (order.orderType === OrderType.EXPRESS) return 'express';
+    return 'normal';
   }
 
   /** Tender tafsilotini (aralash to'lov qatorlarini) metadatadan o'qiydi. */
@@ -1017,11 +1731,5 @@ export class NotificationRouterService {
               : '',
         hasReceipt: t.hasReceipt === true,
       }));
-  }
-
-  /** Summani ming ajratgichi bilan formatlaydi: "20000" -> "20 000". */
-  private money(amount: string | number): string {
-    const n = Math.round(Number(amount) || 0);
-    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   }
 }

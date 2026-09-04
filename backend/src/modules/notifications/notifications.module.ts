@@ -4,6 +4,7 @@ import { Notification } from '../../entities/notification.entity';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { CompanyNotificationSettings } from '../../entities/company-notification-settings.entity';
 import { Order } from '../../entities/order.entity';
+import { OrderItem } from '../../entities/order-item.entity';
 import { User } from '../../entities/user.entity';
 import { Customer } from '../../entities/customer.entity';
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
@@ -31,6 +32,7 @@ import { PlatformSettingsModule } from '../platform-settings/platform-settings.m
       NotificationReminder,
       CompanyNotificationSettings,
       Order,
+      OrderItem,
       User,
       Customer,
       CustomerFollowUp,

@@ -23,6 +23,7 @@ import {
   type EditablePayment,
 } from '@/components/finance/RecordEmployeePaymentDialog';
 import { RecordAdjustmentDialog } from '@/components/finance/RecordAdjustmentDialog';
+import { PenaltyTypeBadge } from '@/components/finance/PenaltyTypeBadge';
 import { WorkerPayBreakdownDialog } from '@/components/payroll/WorkerPayBreakdownDialog';
 import {
   Card,
@@ -471,6 +472,13 @@ export function EmployeeAccountDetailPage() {
                                         {t('payBreakdown.accrualDetail')} →
                                       </p>
                                     </button>
+                                  ) : tx.kind === 'penalty' ? (
+                                    <div className="space-y-1.5">
+                                      {tx.penaltyType ? (
+                                        <PenaltyTypeBadge type={tx.penaltyType} />
+                                      ) : null}
+                                      <p>{tx.note ?? '—'}</p>
+                                    </div>
                                   ) : (
                                     (tx.note ?? '—')
                                   )}
@@ -595,6 +603,7 @@ export function EmployeeAccountDetailPage() {
             onOpenChange={setAdjOpen}
             workerId={data.workerId}
             workerName={data.workerName}
+            workerRole={data.role}
           />
 
           {breakdownPeriod ? (

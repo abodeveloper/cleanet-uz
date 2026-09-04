@@ -19,7 +19,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { TenantService } from '../../common/services/tenant.service';
 import { TenantContext } from '../../common/context/tenant.context';
-import { UserRole } from '../../common/enums';
+import { COMPANY_ASSIGNABLE_ROLES, UserRole } from '../../common/enums';
 import {
   buildAvatarUrl,
   buildLogoFilename,
@@ -41,13 +41,7 @@ export class UploadsController {
   ) {}
 
   @Post('evidence')
-  @Roles(
-    UserRole.DRIVER,
-    UserRole.COMPANY_ADMIN,
-    UserRole.OPERATOR,
-    UserRole.WASHER,
-    UserRole.PACKAGER,
-  )
+  @Roles(...COMPANY_ASSIGNABLE_ROLES)
   @ApiOperation({ summary: 'Dalil/chek rasmini yuklash' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({

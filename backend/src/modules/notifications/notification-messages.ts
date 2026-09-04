@@ -1,0 +1,144 @@
+/**
+ * Ilova ichidagi bildirishnoma matnining KALITLARI.
+ *
+ * Backend `data.msg` da shu kalitni yuboradi, frontend esa uni foydalanuvchi
+ * tilida chizadi (`notif.<kalit>.title` / `.body`). Kalit ro'yxati shu yerda
+ * yagona manba:
+ *
+ *  • router faqat shu turdagi kalitni yubora oladi (TypeScript tekshiradi);
+ *  • `notification-messages-coverage.spec.ts` har bir kalit TO'RTALA tilda
+ *    tarjima qilinganini tekshiradi.
+ *
+ * Yangi bildirishnoma qo'shsangiz: kalitni shu ro'yxatga qo'shing va
+ * `frontend/src/i18n/locales/*` dagi `notif` blokiga to'rtala tilda yozing.
+ */
+export const NOTIFICATION_MESSAGE_KEYS = [
+  // Yangi buyurtma
+  'new_order_open',
+  'new_order_open_express',
+  'new_order_open_urgent',
+  'onsite_order_open',
+  'onsite_order_open_express',
+  'onsite_order_open_urgent',
+  // Tayinlash
+  'pickup_assigned',
+  'pickup_assigned_express',
+  'pickup_assigned_urgent',
+  'onsite_assigned',
+  'onsite_assigned_express',
+  'onsite_assigned_urgent',
+  // Vazifa boshqa xodimga o'tdi — avvalgisiga xabar
+  'pickup_unassigned',
+  'onsite_unassigned',
+  'delivery_unassigned',
+  // Xodim o'zi voz kechdi — operator/rahbarga
+  'pickup_released',
+  'onsite_released',
+  // Joyida qayta yuvish
+  'onsite_rewash_requested',
+  'onsite_rewash_requested_pending',
+  // Buyurtmani olish
+  'order_claimed',
+  'onsite_order_claimed',
+  // Sex navbati
+  'pickup_items_recorded',
+  'order_items_added',
+  'item_washed',
+  // Quritish muddati sozlangan korxonada
+  'item_drying',
+  'item_dry_ready',
+  'item_rewash',
+  'item_rewash_mine',
+  'item_rewash_driver',
+  'item_rewash_driver_mine',
+  'item_rewash_packager',
+  'item_rewash_packager_mine',
+  'order_packaged',
+  // Yetkazish
+  'delivery_assigned',
+  'delivery_assigned_express',
+  'delivery_assigned_urgent',
+  'delivery_rescheduled',
+  'delivery_completed',
+  'onsite_completed',
+  'returned_from_delivery',
+  // Sexga qabul
+  'intake_pending_pickup',
+  'intake_pending_rework',
+  'intake_pending_not_accepted',
+  'returned_for_rewash',
+  // To'lov
+  'payment_received',
+  'payment_received_advance',
+  'order_closed',
+  'order_closed_debt',
+  'payment_collected_cash',
+  'payment_collected_cash_advance',
+  'payment_collected_digital',
+  'payment_collected_digital_advance',
+  'payment_collected_digital_noreceipt',
+  'payment_collected_digital_noreceipt_advance',
+  'payment_collected_mixed',
+  'payment_collected_mixed_cash',
+  'payment_handover_confirmed_cash',
+  'payment_handover_confirmed_digital',
+  'payment_handover_rejected_penalty',
+  'payment_handover_rejected_debt',
+  'debt_repaid',
+  'amount_waived',
+  'waiver_requested',
+  'waiver_approved',
+  'waiver_rejected',
+  // Sexga qo'shilish
+  'washer_join_requested',
+  'packager_join_requested',
+  'washer_joined_lead',
+  'washer_joined_approved',
+  'packager_joined_lead',
+  'packager_joined_approved',
+  // Ombor
+  'storage_requested',
+  'storage_confirmed',
+  // Eslatmalar (scheduler)
+  'pickup_reminder',
+  'pickup_reminder_open',
+  'onsite_reminder',
+  'onsite_reminder_open',
+  'delivery_reminder',
+  'delivery_reminder_open',
+  'storage_prior',
+  'storage_today',
+  'followup_reminder',
+  'quality_call_reminder',
+  'quality_complaint',
+  'express_waiting',
+  'express_waiting_onsite',
+  // Nazorat varianti: operator/rahbar ishni O'ZI bajarmaydi — unga boshqa matn
+  'express_waiting_watch',
+  'express_waiting_onsite_watch',
+  'urgent_waiting',
+  'urgent_waiting_onsite',
+  'urgent_waiting_watch',
+  'urgent_waiting_onsite_watch',
+  'order_marked_urgent',
+  'order_marked_urgent_watch',
+  'order_urgent_cleared',
+  'order_type_changed_express',
+  'order_type_changed_express_watch',
+  'order_type_changed_standard',
+  'promise_recalculated',
+  'express_stuck_wash',
+  'express_stuck_pack',
+  'express_stuck_ready',
+  'express_stuck_wash_watch',
+  'express_stuck_pack_watch',
+  'urgent_stuck_wash',
+  'urgent_stuck_pack',
+  'urgent_stuck_ready',
+  'urgent_stuck_wash_watch',
+  'urgent_stuck_pack_watch',
+  'debt_prior',
+  'debt_today',
+] as const;
+
+export type NotificationMessageKey = (typeof NOTIFICATION_MESSAGE_KEYS)[number];

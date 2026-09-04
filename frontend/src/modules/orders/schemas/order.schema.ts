@@ -1,62 +1,26 @@
 import { z } from 'zod';
 import { isNonNegativeNumber } from '@/lib/number-format';
 import { requiredString } from '@/schemas/common';
+import { validatePricingAdjustmentFields } from '@/modules/orders/lib/discount-form';
+
+/** Buyurtma turi — mijozga beriladigan muddat. Shoshilinch bu yerda emas. */
+export const ORDER_TYPE_VALUES = ['standard', 'express'] as const;
 
 const servicePriceOverrideSchema = z.object({
   serviceId: z.string(),
   unitPrice: z.string(),
 });
 
-function validateDiscountFields(
-  data: {
-    discountEnabled: boolean;
-    discountPercent: string;
-    discountAmount: string;
-    servicePriceOverrides: { serviceId: string; unitPrice: string }[];
-  },
+/** Shoshilinchda sabab majburiy — jurnalda «nima uchun» qolishi kerak. */
+export function validateUrgentReason(
+  data: { isUrgent: boolean; urgentReason: string },
   ctx: z.RefinementCtx,
 ) {
-  if (!data.discountEnabled) return;
-
-  const percent =
-    data.discountPercent && isNonNegativeNumber(data.discountPercent)
-      ? Number(data.discountPercent)
-      : 0;
-  const amount =
-    data.discountAmount && isNonNegativeNumber(data.discountAmount)
-      ? Number(data.discountAmount)
-      : 0;
-  const validServiceRows = data.servicePriceOverrides.filter(
-    (row) => row.serviceId && row.unitPrice && isNonNegativeNumber(row.unitPrice),
-  );
-
-  if (data.discountPercent && !isNonNegativeNumber(data.discountPercent)) {
+  if (data.isUrgent && !data.urgentReason?.trim()) {
     ctx.addIssue({
       code: 'custom',
-      message: 'Foizni kiriting',
-      path: ['discountPercent'],
-    });
-  } else if (percent > 100) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Foiz 100 dan oshmasligi kerak',
-      path: ['discountPercent'],
-    });
-  }
-
-  if (data.discountAmount && !isNonNegativeNumber(data.discountAmount)) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Chegirma summasini kiriting',
-      path: ['discountAmount'],
-    });
-  }
-
-  if (percent === 0 && amount === 0 && !validServiceRows.length) {
-    ctx.addIssue({
-      code: 'custom',
-      message: 'Kamida bitta chegirma turini kiriting',
-      path: ['discountPercent'],
+      message: 'Shoshilinch buyurtma uchun sabab kiriting',
+      path: ['urgentReason'],
     });
   }
 }
@@ -73,15 +37,18 @@ export const createOrderSchema = z
     sameAsPickupDriver: z.boolean(),
     notes: z.string(),
     driverNote: z.string(),
-    priority: z.enum(['normal', 'express']),
-    priorityReason: z.string(),
+    orderType: z.enum(ORDER_TYPE_VALUES),
+    isUrgent: z.boolean(),
+    urgentReason: z.string(),
     promisedAt: z.string(),
     discountEnabled: z.boolean(),
+    servicePriceEnabled: z.boolean(),
     discountPercent: z.string(),
     discountAmount: z.string(),
     servicePriceOverrides: z.array(servicePriceOverrideSchema),
   })
-  .superRefine(validateDiscountFields);
+  .superRefine(validatePricingAdjustmentFields)
+  .superRefine(validateUrgentReason);
 
 export type CreateOrderFormData = z.infer<typeof createOrderSchema>;
 
@@ -115,22 +82,41 @@ export const tenderLineSchema = z.object({
 
 export type TenderLineData = z.infer<typeof tenderLineFormSchema>;
 
-export function makeCompletePaymentSchema(commentThreshold = 0) {
+const manualWaiverTypeSchema = z.enum([
+  'uncollectible',
+  'goodwill',
+  'quality',
+  'error',
+  'other',
+]);
+
+export function makeCompletePaymentSchema(_autoLimit = 0) {
   return z
     .object({
-      // Aralash to'lov: usullar bo'yicha qatorlar. Bo'sh / 0 = to'lovsiz (qarzga).
       lines: z.array(tenderLineFormSchema),
       debtDueAt: z.string().optional(),
       waiveAmount: z.string().optional(),
+      waiveType: manualWaiverTypeSchema.optional(),
       waiveReason: z.string().optional(),
     })
     .superRefine((data, ctx) => {
       const waive = Number(data.waiveAmount) || 0;
-      if (waive > commentThreshold + 0.01 && !(data.waiveReason ?? '').trim()) {
+      if (waive > 0.01 && !data.waiveType) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['waiveType'],
+          message: 'Kechish turi tanlanishi shart',
+        });
+      }
+      if (
+        waive > 0.01 &&
+        data.waiveType === 'other' &&
+        !(data.waiveReason ?? '').trim()
+      ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['waiveReason'],
-          message: 'Kechish uchun izoh kiriting',
+          message: '«Boshqa» turi uchun izoh kiriting',
         });
       }
       // To'lov usullari takrorlanmasligi kerak (bir usul — bitta qator)

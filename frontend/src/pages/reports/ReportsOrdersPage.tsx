@@ -469,13 +469,16 @@ function OrdersWorkshopView({
               <ChartEmpty label={t("reports.empty")} icon={BarChart3} />
             )}
           </ChartCard>
-          <ChartCard title={t("reports.orders.priorityTitle")}>
-            {data.byPriority.length ? (
+          <ChartCard title={t("reports.orders.orderTypeTitle")}>
+            {data.byOrderType.length ? (
               <div className="w-full min-w-0 overflow-x-auto">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>{t("reports.orders.priority")}</TableHead>
+                      <TableHead>{t("reports.orders.orderType")}</TableHead>
+                    <TableHead className="text-right">
+                      {t("orderUrgent.badge")}
+                    </TableHead>
                       <TableHead className="text-right">
                         {t("reports.orders.count")}
                       </TableHead>
@@ -488,10 +491,13 @@ function OrdersWorkshopView({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {data.byPriority.map((p) => (
-                      <TableRow key={p.priority}>
+                    {data.byOrderType.map((p) => (
+                      <TableRow key={p.orderType}>
                         <TableCell className="font-medium">
-                          {t(`orderPriority.${p.priority}`)}
+                          {t(`orderType.${p.orderType}`)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {p.urgentCount}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
                           {p.count}
@@ -798,13 +804,16 @@ function OrdersOnSiteView({
             <ChartEmpty label={t("reports.workforce.noRewash")} icon={RefreshCcw} />
           )}
         </ChartCard>
-        <ChartCard title={t("reports.orders.priorityTitle")}>
-          {data.byPriority.length ? (
+        <ChartCard title={t("reports.orders.orderTypeTitle")}>
+          {data.byOrderType.length ? (
             <div className="w-full min-w-0 overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{t("reports.orders.priority")}</TableHead>
+                    <TableHead>{t("reports.orders.orderType")}</TableHead>
+                    <TableHead className="text-right">
+                      {t("orderUrgent.badge")}
+                    </TableHead>
                     <TableHead className="text-right">
                       {t("reports.orders.count")}
                     </TableHead>
@@ -814,10 +823,13 @@ function OrdersOnSiteView({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {data.byPriority.map((p) => (
-                    <TableRow key={p.priority}>
+                  {data.byOrderType.map((p) => (
+                    <TableRow key={p.orderType}>
                       <TableCell className="font-medium">
-                        {t(`orderPriority.${p.priority}`)}
+                        {t(`orderType.${p.orderType}`)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {p.urgentCount}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {p.count}

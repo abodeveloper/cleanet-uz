@@ -16,6 +16,8 @@ export { Service } from './service.entity';
 export { Order } from './order.entity';
 export { OrderItem } from './order-item.entity';
 export { Payment } from './payment.entity';
+export { WaiverRequest } from './waiver-request.entity';
+export { StaffLiability } from './staff-liability.entity';
 export { OrderSequence } from './order-sequence.entity';
 export { OrderActivityLog } from './order-activity-log.entity';
 export { Expense } from './expense.entity';

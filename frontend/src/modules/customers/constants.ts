@@ -1,4 +1,4 @@
-export const CUSTOMER_SEGMENTS = ['narx', 'sifat', 'premium', 'blacklist'] as const;
+export const CUSTOMER_SEGMENTS = ['narx', 'sifat', 'premium'] as const;
 export const CUSTOMER_SOURCES = ['instagram', 'telegram', 'referral', 'manual'] as const;
 
 export type CustomerSegment = (typeof CUSTOMER_SEGMENTS)[number];

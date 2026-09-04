@@ -3,15 +3,30 @@
  * Yagona manba: `backend/src/common/permissions/action-permissions.ts`.
  */
 
-export type CompanyActionCode = 'intake_confirm' | 'warehouse_place';
+export type CompanyActionCode =
+  | 'intake_confirm'
+  | 'warehouse_place'
+  | 'order_mark_urgent';
 
-export type AssignableFieldRole = 'packager' | 'washer';
+/**
+ * Sozlamada tanlash mumkin bo'lgan rollar. Har amalda o'z ro'yxati:
+ * sexga qabulni qadoqlovchi/yuvuvchi qiladi, shoshilinchga esa operator/kassir
+ * ko'taradi. Rahbar ro'yxatda yo'q — u har doim ruxsatli.
+ */
+export type AssignableActionRole =
+  | 'packager'
+  | 'washer'
+  | 'operator'
+  | 'cashier';
+
+/** Eski nom — sexga oid ikki rol. */
+export type AssignableFieldRole = AssignableActionRole;
 
 export type ActionScope = 'all' | 'selected';
 
 /** Sozlamalar formasi: bitta rol uchun grant. */
 export interface ActionRoleFormGrant {
-  role: AssignableFieldRole;
+  role: AssignableActionRole;
   enabled: boolean;
   scope: ActionScope;
   userIds: string[];
@@ -23,23 +38,41 @@ export interface ActionPermissionFormValue {
 }
 
 export type StoredActionPermission =
-  | AssignableFieldRole[]
-  | { grants: Array<{ role: AssignableFieldRole; userIds?: string[] }> };
+  | AssignableActionRole[]
+  | { grants: Array<{ role: AssignableActionRole; userIds?: string[] }> };
 
 export type StoredActionPermissions = Partial<
   Record<CompanyActionCode, StoredActionPermission>
 >;
 
-export const ASSIGNABLE_FIELD_ROLES: AssignableFieldRole[] = [
-  'packager',
-  'washer',
-];
+/** Backend katalogidagi `assignableRoles` ning oynasi. */
+export const ASSIGNABLE_ROLES_BY_ACTION: Record<
+  CompanyActionCode,
+  AssignableActionRole[]
+> = {
+  intake_confirm: ['packager', 'washer'],
+  warehouse_place: ['packager', 'washer'],
+  order_mark_urgent: ['operator', 'cashier'],
+};
 
-export const DEFAULT_ACTION_ROLES: Record<CompanyActionCode, AssignableFieldRole[]> =
-  {
-    intake_confirm: [],
-    warehouse_place: [],
-  };
+export function assignableRolesFor(
+  action: CompanyActionCode,
+): AssignableActionRole[] {
+  return ASSIGNABLE_ROLES_BY_ACTION[action] ?? [];
+}
+
+/**
+ * Sozlanmagan korxonadagi rollar (rahbardan tashqari) — backenddagi
+ * `defaultRoles` bilan bir xil.
+ */
+export const DEFAULT_ACTION_ROLES: Record<
+  CompanyActionCode,
+  AssignableActionRole[]
+> = {
+  intake_confirm: [],
+  warehouse_place: [],
+  order_mark_urgent: ['operator'],
+};
 
 /** Forma uchun bo'sh grantlar (har ikkala rol). */
 export function emptyActionForm(
@@ -51,7 +84,7 @@ export function emptyActionForm(
   const normalized = normalizeStoredGrant(saved, code);
 
   return {
-    grants: ASSIGNABLE_FIELD_ROLES.map((role) => {
+    grants: assignableRolesFor(code).map((role) => {
       const entry = normalized.find((g) => g.role === role);
       if (!entry) {
         return { role, enabled: false, scope: 'all' as const, userIds: [] };
@@ -71,24 +104,23 @@ export function emptyActionForm(
 function normalizeStoredGrant(
   saved: StoredActionPermission | undefined,
   action: CompanyActionCode,
-): Array<{ role: AssignableFieldRole; userIds?: string[] }> {
+): Array<{ role: AssignableActionRole; userIds?: string[] }> {
+  const allowed = assignableRolesFor(action);
   if (!saved) {
     return DEFAULT_ACTION_ROLES[action].map((role) => ({ role }));
   }
   if (Array.isArray(saved)) {
     return saved
-      .filter((role): role is AssignableFieldRole =>
-        ASSIGNABLE_FIELD_ROLES.includes(role as AssignableFieldRole),
+      .filter((role): role is AssignableActionRole =>
+        allowed.includes(role as AssignableActionRole),
       )
       .map((role) => ({ role }));
   }
   if (saved.grants && Array.isArray(saved.grants)) {
     return saved.grants
-      .filter((g) =>
-        ASSIGNABLE_FIELD_ROLES.includes(g.role as AssignableFieldRole),
-      )
+      .filter((g) => allowed.includes(g.role as AssignableActionRole))
       .map((g) => ({
-        role: g.role as AssignableFieldRole,
+        role: g.role as AssignableActionRole,
         userIds: g.userIds,
       }));
   }
@@ -119,7 +151,7 @@ export function serializeActionForm(
 }
 
 export type ActionPermissions = Partial<
-  Record<CompanyActionCode, AssignableFieldRole[]>
+  Record<CompanyActionCode, AssignableActionRole[]>
 >;
 
 export type AllowedActions = CompanyActionCode[];

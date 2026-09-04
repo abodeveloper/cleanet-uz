@@ -25,7 +25,9 @@ const DATE_FIELDS = new Set([
 
 /** Qiymati kod bo'lgan (tarjima qilinadigan) maydonlar. */
 const CODE_FIELDS: Record<string, string> = {
-  priority: 'orderPriority',
+  orderType: 'orderType',
+  // Eski yozuvlar — 2026-yilgacha tur va shoshilinch bitta maydonda edi.
+  priority: 'orderPriorityLegacy',
   discountType: 'orderDetail.discountType',
   pickupMode: 'orderDetail.logisticsMode',
   deliveryMode: 'orderDetail.logisticsMode',

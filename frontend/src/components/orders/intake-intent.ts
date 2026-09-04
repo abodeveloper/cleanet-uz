@@ -16,22 +16,3 @@ export function resolveIntakeIntent(
   }
   return null;
 }
-
-/**
- * `pending_intake` — mahsulot bosqichi emas, eshikdagi qabul shlyuzi.
- * Holat ustunida ko'rsatiladigan asl (mahsulot) bosqichni qaytaradi.
- *
- * - pickup → hali yuvilmagan → queued
- * - storage / reschedule / unknown → allaqachon tayyor → packaged
- * - rework → qayta yuvishga qaytadi → queued
- */
-export function resolveProductStatus(
-  status: string,
-  reason?: string | null,
-  disposition?: string | null,
-): string {
-  if (status !== 'pending_intake') return status;
-  const intent = resolveIntakeIntent(reason, disposition);
-  if (intent === 'pickup' || intent === 'rework') return 'queued';
-  return 'packaged';
-}

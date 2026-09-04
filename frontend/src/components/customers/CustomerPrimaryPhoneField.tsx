@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { useFormContext, useWatch } from 'react-hook-form';
+import { useFormContext, useFormState, useWatch } from 'react-hook-form';
 import { queryKeys } from '@/api';
 import { FormInput } from '@/components/forms';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -17,8 +17,9 @@ export function CustomerPrimaryPhoneField({
   excludeCustomerId,
 }: CustomerPrimaryPhoneFieldProps) {
   const { t } = useTranslation();
-  const form = useFormContext<CreateCustomerFormData>();
-  const phoneNumber = useWatch({ control: form.control, name: 'phoneNumber' });
+  const { control, clearErrors, setError } = useFormContext<CreateCustomerFormData>();
+  const phoneNumber = useWatch({ control, name: 'phoneNumber' });
+  const phoneError = useFormState({ control, name: 'phoneNumber' }).errors.phoneNumber;
   const debouncedPhone = useDebouncedValue(phoneNumber ?? '', 400);
   const isValidPhone = phoneSchema.safeParse(debouncedPhone).success;
 
@@ -31,14 +32,25 @@ export function CustomerPrimaryPhoneField({
 
   useEffect(() => {
     if (!isValidPhone) {
-      form.clearErrors('phoneNumber');
+      if (phoneError) {
+        clearErrors('phoneNumber');
+      }
       return;
     }
 
     if (isFetching) return;
 
     if (data && !data.available) {
-      form.setError('phoneNumber', {
+      if (data.inactive) {
+        setError('phoneNumber', {
+          type: 'manual',
+          message: t('customers.validation.phoneInactive', {
+            name: data.customer?.fullName ?? '',
+          }),
+        });
+        return;
+      }
+      setError('phoneNumber', {
         type: 'manual',
         message: t('customers.validation.phoneExists', {
           name: data.customer?.fullName ?? '',
@@ -47,16 +59,17 @@ export function CustomerPrimaryPhoneField({
       return;
     }
 
-    if (form.formState.errors.phoneNumber?.type === 'manual') {
-      form.clearErrors('phoneNumber');
+    if (phoneError?.type === 'manual') {
+      clearErrors('phoneNumber');
     }
   }, [
+    clearErrors,
     data,
     debouncedPhone,
-    excludeCustomerId,
-    form,
     isFetching,
     isValidPhone,
+    phoneError,
+    setError,
     t,
   ]);
 
@@ -65,7 +78,7 @@ export function CustomerPrimaryPhoneField({
       name="phoneNumber"
       label={t('common.fields.phone')}
       phone
-      hint={isFetching && isValidPhone ? t('customers.validation.phoneChecking') : undefined}
+      checking={isFetching && isValidPhone}
     />
   );
 }

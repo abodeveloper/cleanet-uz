@@ -10,7 +10,7 @@ import {
   type UpdateOrderAdminPayload,
 } from '@/modules/orders';
 import type { OrderFormService } from '@/modules/orders/types/order.types';
-import { hasOrderDiscountEnabled, resolveOrderDiscountInputs } from '@/lib/order-discount';
+import { hasOrderPercentOrAmountDiscount, hasServicePriceOverrides, resolveOrderDiscountInputs } from '@/lib/order-discount';
 import { toDatetimeLocalValue } from '@/lib/format-date';
 import { OrderDiscountSection } from '@/pages/orders/OrderDiscountSection';
 import { useTranslation } from '@/i18n';
@@ -34,10 +34,10 @@ function orderToAdminDefaults(order: OrderDetail): UpdateOrderAdminFormData {
         ? (order.onSiteNote ?? order.driverNote ?? '')
         : (order.driverNote ?? ''),
     deliveryNotes: order.deliveryNotes ?? '',
-    priority: order.priority === 'express' ? 'express' : 'normal',
-    priorityReason: order.priorityReason ?? '',
+    orderType: order.orderType === 'express' ? 'express' : 'standard',
     promisedAt: toDatetimeLocalValue(order.promisedAt),
-    discountEnabled: hasOrderDiscountEnabled(order),
+    discountEnabled: hasOrderPercentOrAmountDiscount(order),
+    servicePriceEnabled: hasServicePriceOverrides(order),
     discountPercent: percent > 0 ? String(percent) : '',
     discountAmount: amount > 0 ? String(amount) : '',
     servicePriceOverrides,
@@ -50,8 +50,7 @@ function payloadForSection(
 ): UpdateOrderAdminPayload {
   if (section === 'schedule') {
     return {
-      priority: data.priority,
-      priorityReason: data.priorityReason,
+      orderType: data.orderType,
       promisedAt: data.promisedAt,
     };
   }
@@ -64,6 +63,7 @@ function payloadForSection(
   }
   return {
     discountEnabled: data.discountEnabled,
+    servicePriceEnabled: data.servicePriceEnabled,
     discountPercent: data.discountPercent,
     discountAmount: data.discountAmount,
     servicePriceOverrides: data.servicePriceOverrides,
@@ -98,7 +98,7 @@ export function OrderAdminEditDialog({
     form.reset(orderToAdminDefaults(order));
   }, [open, order, form]);
 
-  const priority = useWatch({ control: form.control, name: 'priority' });
+  const orderType = useWatch({ control: form.control, name: 'orderType' });
 
   const onSubmit = async (data: UpdateOrderAdminFormData) => {
     if (!section) return;
@@ -135,26 +135,29 @@ export function OrderAdminEditDialog({
       {section === 'schedule' ? (
         <>
           <FormSelect
-            name="priority"
-            label={t('createOrder.fields.priority')}
+            name="orderType"
+            label={t('createOrder.fields.orderType')}
             options={[
-              { value: 'normal', label: t('orderPriority.normal') },
-              { value: 'express', label: t('orderPriority.express') },
+              { value: 'standard', label: t('orderType.standard') },
+              { value: 'express', label: t('orderType.express') },
             ]}
           />
-          {priority === 'express' ? (
-            <FormTextarea
-              name="priorityReason"
-              label={t('createOrder.fields.priorityReason')}
-              placeholder={t('createOrder.fields.priorityReasonPlaceholder')}
-              hint={t('createOrder.fields.priorityReasonHint')}
-            />
-          ) : null}
+          <p className="-mt-2 text-sm text-muted-foreground">
+            {t(
+              orderType === 'express'
+                ? 'createOrder.fields.orderTypeExpressDescription'
+                : 'createOrder.fields.orderTypeStandardDescription',
+            )}
+          </p>
           <FormInput
             name="promisedAt"
             type="datetime-local"
             label={t('createOrder.fields.promisedAt')}
-            hint={t('createOrder.fields.promisedAtHint')}
+            hint={t(
+              order.promiseManual
+                ? 'createOrder.fields.promisedAtManualHint'
+                : 'createOrder.fields.promisedAtAutoHint',
+            )}
           />
         </>
       ) : null}

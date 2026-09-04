@@ -39,7 +39,7 @@ export function useTabBadges(): Partial<Record<TabName, TabBadge>> {
     select: (response) => response.counts,
     enabled: followEnabled,
   });
-  const handovers = usePendingHandovers();
+  const handovers = usePendingHandovers(handoverEnabled);
   const tasks = useTasksSummary(tasksEnabled);
 
   return useMemo(() => {
@@ -88,6 +88,13 @@ export function useTabBadges(): Partial<Record<TabName, TabBadge>> {
       const count = resolveOpenTasksCount(role, tasks.data);
       if (count > 0) {
         badges.tasks = { count };
+      }
+      const pendingCash = tasks.data.pendingCashCount ?? 0;
+      if (
+        (role === 'driver' || role === 'on_site_washer') &&
+        pendingCash > 0
+      ) {
+        badges['my-cash'] = { count: pendingCash };
       }
     }
 

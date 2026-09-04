@@ -11,7 +11,7 @@ import {
 } from '@/lib/order-pricing';
 import { useTranslation } from '~/i18n';
 import { formatMoney, toNumberValue } from '~/lib/format';
-import { Button, NumberField, Sheet, StatRow, Text } from '~/components/ui';
+import { Badge, Button, NumberField, Sheet, StatRow, Text } from '~/components/ui';
 
 function formatQueueUnitPrice(item: QueueItem): string {
   if (!item.catalogUnitPrice || !item.unitType) return '';
@@ -99,13 +99,10 @@ export function MeasureSheet({
           price: formatMoney(agreedUnitPrice),
         })
       : undefined;
-  const priceHint = unitPriceError
-    ? undefined
-    : customPrice && catalogPrice != null
-    ? hasAgreedOverride
-      ? `${t('orderDetail.pricing.agreedPrice')} · ${t('orderDetail.pricing.catalogPrice', { price: formatMoney(catalogPrice) })}`
-      : t('orderDetail.pricing.catalogPrice', { price: formatMoney(catalogPrice) })
-    : t('tasks.queue.driverMeasureHint');
+  const measureHint =
+    unitPriceError || (customPrice && catalogPrice != null)
+      ? undefined
+      : t('tasks.queue.driverMeasureHint');
   const area = useMemo(
     () =>
       unitType === 'sq_meter'
@@ -169,13 +166,30 @@ export function MeasureSheet({
         </Text>
       )}
 
-      <NumberField
-        label={t('common.fields.price')}
-        value={unitPrice}
-        onChangeValue={setUnitPrice}
-        hint={priceHint}
-        error={unitPriceError}
-      />
+      <View className="gap-1.5">
+        <NumberField
+          label={t('common.fields.price')}
+          value={unitPrice}
+          onChangeValue={setUnitPrice}
+          hint={measureHint}
+          error={unitPriceError}
+        />
+        {!unitPriceError && customPrice && catalogPrice != null ? (
+          <View className="flex-row flex-wrap items-center gap-1.5">
+            {hasAgreedOverride ? (
+              <Badge
+                label={t('orderDetail.pricing.agreedPrice')}
+                tone="neutral"
+              />
+            ) : null}
+            <Text variant="caption" tone="muted">
+              {t('orderDetail.pricing.catalogPrice', {
+                price: formatMoney(catalogPrice),
+              })}
+            </Text>
+          </View>
+        ) : null}
+      </View>
 
       <View className="rounded-xl bg-muted p-3">
         {area !== null ? (

@@ -6,16 +6,28 @@ import { paymentsApi } from '../api/payments.api';
 function invalidatePaymentQueries(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: queryKeys.payments.pendingHandover });
   queryClient.invalidateQueries({ queryKey: queryKeys.payments.myPendingHandover });
+  queryClient.invalidateQueries({ queryKey: queryKeys.payments.waiverRequests });
+  queryClient.invalidateQueries({ queryKey: queryKeys.payments.waiverRequestsCount });
+  queryClient.invalidateQueries({ queryKey: queryKeys.payments.waiverRequestHistory });
+  queryClient.invalidateQueries({ queryKey: queryKeys.payments.myLiabilities });
+  queryClient.invalidateQueries({ queryKey: queryKeys.payments.myLiabilitiesSummary });
+  queryClient.invalidateQueries({ queryKey: queryKeys.payments.myWaiversPending });
+  queryClient.invalidateQueries({ queryKey: queryKeys.payments.myWaiversHistory });
+  queryClient.invalidateQueries({ queryKey: queryKeys.payments.myWaiversPendingCount });
+  queryClient.invalidateQueries({ queryKey: queryKeys.payments.staffLiabilities });
+  queryClient.invalidateQueries({ queryKey: queryKeys.payments.staffLiabilitiesSummary });
+  queryClient.invalidateQueries({ queryKey: queryKeys.payments.staffLiabilityWorkers });
   queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
   queryClient.invalidateQueries({ queryKey: ['orders', 'detail'] });
   // Moliya sahifalari (Kirim ro'yxati + summary) to'lov tasdiqlangach yangilansin.
   queryClient.invalidateQueries({ queryKey: ['reports', 'finance'] });
 }
 
-export function usePendingHandovers() {
+export function usePendingHandovers(enabled = true) {
   return useQuery({
     queryKey: queryKeys.payments.pendingHandover,
     queryFn: paymentsApi.getPendingHandovers,
+    enabled,
   });
 }
 
@@ -41,6 +53,34 @@ export function useConfirmHandover() {
     onSuccess: () => {
       invalidatePaymentQueries(queryClient);
       appToast.success('toast.payments.handoverConfirmed');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useResolveDigitalHandover() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      paymentId,
+      verifiedAmount,
+      reason,
+      note,
+    }: {
+      paymentId: string;
+      verifiedAmount: number;
+      reason?: string;
+      note?: string;
+    }) =>
+      paymentsApi.resolveDigitalHandover(paymentId, {
+        verifiedAmount,
+        reason,
+        note,
+      }),
+    onSuccess: () => {
+      invalidatePaymentQueries(queryClient);
+      queryClient.invalidateQueries({ queryKey: ['payroll'] });
+      appToast.success('toast.payments.digitalHandoverResolved');
     },
     onError: appToast.fromError,
   });
@@ -165,8 +205,13 @@ export function useRepayDebt(customerId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: {
-      amount: number;
+      amount?: number;
       paymentMethod?: string;
+      lines?: Array<{
+        paymentMethod: string;
+        amount: number;
+        receiptUrl?: string | null;
+      }>;
       waiveAmount?: number;
       waiveType?: string;
       waiveReason?: string;
@@ -179,6 +224,108 @@ export function useRepayDebt(customerId: string) {
         queryKey: queryKeys.customers.debtDueHistory(customerId),
       });
       appToast.success('toast.payments.debtRepaid');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function usePendingWaiverRequests(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.payments.waiverRequests,
+    queryFn: paymentsApi.getPendingWaiverRequests,
+    enabled,
+  });
+}
+
+export function usePendingWaiverRequestsCount(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.payments.waiverRequestsCount,
+    queryFn: paymentsApi.getPendingWaiverRequestsCount,
+    enabled,
+  });
+}
+
+export function useStaffLiabilitiesSummary(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.payments.staffLiabilitiesSummary,
+    queryFn: paymentsApi.getStaffLiabilitiesSummary,
+    enabled,
+  });
+}
+
+export function useStaffLiabilityWorkers(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.payments.staffLiabilityWorkers,
+    queryFn: paymentsApi.getStaffLiabilityWorkers,
+    enabled,
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useApproveWaiverRequest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => paymentsApi.approveWaiverRequest(id),
+    onSuccess: () => {
+      invalidatePaymentQueries(queryClient);
+      appToast.success('toast.payments.waiverApproved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useRejectWaiverRequest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, rejectReason }: { id: string; rejectReason: string }) =>
+      paymentsApi.rejectWaiverRequest(id, rejectReason),
+    onSuccess: () => {
+      invalidatePaymentQueries(queryClient);
+      appToast.success('toast.payments.waiverRejected');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useMyLiabilitiesSummary(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.payments.myLiabilitiesSummary,
+    queryFn: paymentsApi.getMyLiabilitiesSummary,
+    enabled,
+  });
+}
+
+export function useMyPendingWaivers(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.payments.myWaiversPending,
+    queryFn: paymentsApi.getMyPendingWaivers,
+    enabled,
+  });
+}
+
+export function useMyWaiversPendingCount(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.payments.myWaiversPendingCount,
+    queryFn: paymentsApi.getMyWaiversPendingCount,
+    enabled,
+  });
+}
+
+export function useSettleStaffLiability() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      method,
+      note,
+    }: {
+      id: string;
+      method: 'cash' | 'payroll';
+      note?: string;
+    }) => paymentsApi.settleStaffLiability(id, { method, note }),
+    onSuccess: () => {
+      invalidatePaymentQueries(queryClient);
+      appToast.success('toast.payments.liabilitySettled');
     },
     onError: appToast.fromError,
   });

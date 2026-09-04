@@ -27,6 +27,34 @@ export function useMyCompany() {
 
 export type CompanySettingsPatch = Partial<CompanySettingsFormData>;
 
+const TIMING_DEFAULTS: Record<string, number> = {
+  drying_hours: 0,
+  reminder_first_minutes: 60,
+  reminder_last_minutes: 15,
+  day_reminder_hour: 9,
+  storage_notice_days: 1,
+  debt_notice_days: 1,
+  quality_call_hour: 10,
+  express_wait_minutes: 20,
+  express_stage_minutes: 45,
+  urgent_wait_minutes: 10,
+  urgent_stage_minutes: 25,
+  standard_lead_days: 3,
+  express_lead_days: 1,
+  promise_hour: 18,
+};
+
+function readTimingRules(
+  stored?: Record<string, number>,
+): CompanySettingsFormData['timingRules'] {
+  return Object.fromEntries(
+    Object.entries(TIMING_DEFAULTS).map(([code, fallback]) => {
+      const raw = Number(stored?.[code]);
+      return [code, String(Number.isFinite(raw) ? raw : fallback)];
+    }),
+  ) as CompanySettingsFormData['timingRules'];
+}
+
 function toFormValues(company: CompanyProfile): CompanySettingsFormData {
   const stored = company.actionPermissions as StoredActionPermissions | undefined;
 
@@ -38,8 +66,10 @@ function toFormValues(company: CompanyProfile): CompanySettingsFormData {
     waiverMaxAmount: String(company.waiverMaxAmount ?? '0'),
     waiverCommentThreshold: String(company.waiverCommentThreshold ?? '0'),
     qualityCallEnabled: Boolean(company.qualityCallEnabled),
+    autoPromiseEnabled: company.autoPromiseEnabled ?? true,
     intakePermissions: emptyActionForm(stored, 'intake_confirm'),
     warehousePermissions: emptyActionForm(stored, 'warehouse_place'),
+    urgentPermissions: emptyActionForm(stored, 'order_mark_urgent'),
     fieldRules: {
       intake_location: (company.fieldRules?.intake_location ??
         'required') as 'off' | 'optional' | 'required',
@@ -50,6 +80,7 @@ function toFormValues(company: CompanyProfile): CompanySettingsFormData {
       warehouse_location: (company.fieldRules?.warehouse_location ??
         'required') as 'off' | 'optional' | 'required',
     },
+    timingRules: readTimingRules(company.timingRules),
     orderHistoryRetentionDays: String(company.orderHistoryRetentionDays ?? 0),
     auditRetentionDays: String(company.auditRetentionDays ?? 365),
     telegramBotUsername: company.telegramBotUsername ?? '',

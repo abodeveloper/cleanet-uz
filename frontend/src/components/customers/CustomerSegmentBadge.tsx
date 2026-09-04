@@ -3,10 +3,9 @@ import type { CustomerSegment } from '@/modules/customers/constants';
 import { useTranslation } from '@/i18n';
 
 const SEGMENT_VARIANT: Record<CustomerSegment, BadgeProps['variant']> = {
-  narx: 'warning',
+  narx: 'default',
   sifat: 'default',
   premium: 'success',
-  blacklist: 'danger',
 };
 
 export function CustomerSegmentBadge({ segment }: { segment: CustomerSegment | string }) {
@@ -14,7 +13,7 @@ export function CustomerSegmentBadge({ segment }: { segment: CustomerSegment | s
   const key = segment as CustomerSegment;
 
   return (
-    <Badge variant={SEGMENT_VARIANT[key] ?? 'outline'}>
+    <Badge variant={SEGMENT_VARIANT[key] ?? 'outline'} className="w-fit shrink-0 whitespace-nowrap">
       {t(`customerSegment.${key}`)}
     </Badge>
   );

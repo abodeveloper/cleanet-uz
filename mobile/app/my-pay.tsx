@@ -1,15 +1,21 @@
-import { Coins, Gift, TrendingUp, TriangleAlert, Wallet } from 'lucide-react-native';
+import { Coins, Gift, Scale, TrendingUp, TriangleAlert, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { Link, useRouter } from 'expo-router';
 import {
   compensationPlanWorkItems,
   rewashApplicableForRole,
   useMyCompensationPlan,
   useMyPayBreakdown,
 } from '@/modules/payroll';
+import {
+  useMyLiabilitiesSummary,
+  useMyWaiversPendingCount,
+} from '@/modules/payments';
 import { useMyWorkforceDetail } from '@/modules/reports';
 import {
   Badge,
+  Button,
   Card,
   CardHeader,
   FilterBar,
@@ -75,6 +81,17 @@ export default function MyPayScreen() {
   )
     ? (pay?.penaltyLines ?? [])
     : [];
+
+  const workerRole = pay?.role ?? data?.role;
+  const showLiabilities =
+    workerRole === 'driver' || workerRole === 'on_site_washer';
+  const summary = useMyLiabilitiesSummary(showLiabilities);
+  const pendingWaivers = useMyWaiversPendingCount(showLiabilities);
+  const openLiabilityTotal = summary.data?.openTotal ?? 0;
+  const pendingWaiverCount = pendingWaivers.data ?? 0;
+  const showWaiverCta =
+    showLiabilities && (openLiabilityTotal > 0 || pendingWaiverCount > 0);
+  const router = useRouter();
 
   const services = (data?.serviceBreakdown ?? [])
     .filter((row) => Number(row.earned) > 0)
@@ -194,6 +211,30 @@ export default function MyPayScreen() {
 
             {penaltyLines.length > 0 ? (
               <PenaltyGroups lines={penaltyLines} />
+            ) : null}
+
+            {showWaiverCta ? (
+              <Card tone="warning">
+                <CardHeader
+                  title={t('myPay.waiversCtaTitle')}
+                  icon={Scale}
+                  iconTone="warning"
+                />
+                <Text variant="caption" tone="muted" className="mb-3">
+                  {openLiabilityTotal > 0
+                    ? t('myPay.waiversCtaBodyLiability', {
+                        amount: formatMoney(openLiabilityTotal),
+                      })
+                    : t('myPay.waiversCtaBodyPending', {
+                        count: String(pendingWaiverCount),
+                      })}
+                </Text>
+                <Button
+                  label={t('myPay.waiversCtaOpen')}
+                  variant="outline"
+                  onPress={() => router.push('/my-penalties')}
+                />
+              </Card>
             ) : null}
 
             {sourceOrders.length > 0 ? (

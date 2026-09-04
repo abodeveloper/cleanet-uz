@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 import {
   ArrowRight,
   Building2,
@@ -14,69 +14,68 @@ import {
   Wallet,
   Zap,
   type LucideIcon,
-} from 'lucide-react';
-import { useOnValueChange } from '@/hooks/useOnValueChange';
-import { loginSchema, useLogin, type LoginFormData, authApi } from '@/modules/auth';
-import { Form } from '@/components/ui/form';
+} from "lucide-react";
+import { useOnValueChange } from "@/hooks/useOnValueChange";
+import {
+  loginSchema,
+  useLogin,
+  type LoginFormData,
+  authApi,
+} from "@/modules/auth";
+import { Form } from "@/components/ui/form";
 import {
   FormControl,
   FormField,
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/components/ui/form';
-import { Button } from '@/components/ui/button';
-import { PasswordInput } from '@/components/ui/password-input';
-import { PhoneInput } from '@/components/ui/phone-input';
-import { OtpInput } from '@/components/ui/otp-input';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { HeaderPreferences } from '@/components/preferences';
-import { PlatformLogo } from '@/components/common/PlatformLogo';
-import { appToast, getErrorMessage } from '@/lib/app-toast';
-import { normalizePhone } from '@/lib/phone';
-import {
-  getRememberedLogin,
-  saveRememberedLogin,
-} from '@/lib/login-remember';
-import { useTranslation } from '@/i18n';
-import { cn } from '@/lib/utils';
+} from "@/components/ui/form";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { PasswordInput } from "@/components/ui/password-input";
+import { PhoneInput } from "@/components/ui/phone-input";
+import { OtpInput } from "@/components/ui/otp-input";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { HeaderPreferences } from "@/components/preferences";
+import { PlatformLogo } from "@/components/common/PlatformLogo";
+import { appToast, getErrorMessage } from "@/lib/app-toast";
+import { normalizePhone } from "@/lib/phone";
+import { getRememberedLogin, saveRememberedLogin } from "@/lib/login-remember";
+import { useTranslation } from "@/i18n";
+import { cn } from "@/lib/utils";
 
 /** Asosiy Input uslubiga mos — tizim radius/tokenlari */
 const FIELD =
-  'h-11 rounded-md border-0 bg-muted/80 pl-11 text-card-foreground shadow-none placeholder:text-muted-foreground focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-ring/40 dark:bg-muted dark:focus-visible:bg-card';
+  "h-11 rounded-md border-0 bg-muted/80 pl-11 text-card-foreground shadow-none placeholder:text-muted-foreground focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-ring/40 dark:bg-muted dark:focus-visible:bg-card";
 
 const OTP_LENGTH = 4;
 
 const FEATURES: { icon: LucideIcon; labelKey: string }[] = [
-  { icon: Truck, labelKey: 'login.features.orders' },
-  { icon: Wallet, labelKey: 'login.features.finance' },
-  { icon: UserCog, labelKey: 'login.features.staff' },
-  { icon: Users, labelKey: 'login.features.customers' },
+  { icon: Truck, labelKey: "login.features.orders" },
+  { icon: Wallet, labelKey: "login.features.finance" },
+  { icon: UserCog, labelKey: "login.features.staff" },
+  { icon: Users, labelKey: "login.features.customers" },
 ];
 
 const TRUST: { icon: LucideIcon; labelKey: string }[] = [
-  { icon: Building2, labelKey: 'login.trust.multiTenant' },
-  { icon: Zap, labelKey: 'login.trust.realtime' },
-  { icon: Calculator, labelKey: 'login.trust.rbac' },
+  { icon: Building2, labelKey: "login.trust.multiTenant" },
+  { icon: Zap, labelKey: "login.trust.realtime" },
+  { icon: Calculator, labelKey: "login.trust.rbac" },
 ];
 
-type PanelMode =
-  | 'login'
-  | 'forgot-request'
-  | 'forgot-otp'
-  | 'forgot-password';
+type PanelMode = "login" | "forgot-request" | "forgot-otp" | "forgot-password";
 
 function formatMmSs(totalSeconds: number): string {
   const s = Math.max(0, totalSeconds);
   const m = Math.floor(s / 60);
   const r = s % 60;
-  return `${m}:${r.toString().padStart(2, '0')}`;
+  return `${m}:${r.toString().padStart(2, "0")}`;
 }
 
 function forgotStepIndex(mode: PanelMode): number {
-  if (mode === 'forgot-request') return 0;
-  if (mode === 'forgot-otp') return 1;
-  if (mode === 'forgot-password') return 2;
+  if (mode === "forgot-request") return 0;
+  if (mode === "forgot-otp") return 1;
+  if (mode === "forgot-password") return 2;
   return -1;
 }
 
@@ -85,19 +84,19 @@ export function LoginPage() {
   const login = useLogin();
   const remembered = getRememberedLogin();
   const [remember, setRemember] = useState(remembered.remember);
-  const [mode, setMode] = useState<PanelMode>('login');
+  const [mode, setMode] = useState<PanelMode>("login");
 
   const form = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      phone: remembered.phone || '+998901234567',
-      password: 'admin123',
+      phone: remembered.phone || "+998901234567",
+      password: "admin123",
     },
   });
 
   useEffect(() => {
     if (remembered.phone) {
-      form.setValue('phone', remembered.phone);
+      form.setValue("phone", remembered.phone);
     }
   }, [remembered.phone, form]);
 
@@ -107,65 +106,73 @@ export function LoginPage() {
   };
 
   const title =
-    mode === 'login'
-      ? t('login.form.title')
-      : mode === 'forgot-otp'
-        ? t('login.form.forgotCode')
-        : mode === 'forgot-password'
-          ? t('login.form.forgotNewPassword')
-          : t('login.form.forgotTitle');
+    mode === "login"
+      ? t("login.form.title")
+      : mode === "forgot-otp"
+        ? t("login.form.forgotCode")
+        : mode === "forgot-password"
+          ? t("login.form.forgotNewPassword")
+          : t("login.form.forgotTitle");
   const description =
-    mode === 'login'
-      ? t('login.form.description')
-      : mode === 'forgot-request'
-        ? t('login.form.forgotDescription')
-        : mode === 'forgot-otp'
-          ? t('login.form.forgotConfirmDescription')
-          : t('login.form.forgotPasswordDescription');
+    mode === "login"
+      ? t("login.form.description")
+      : mode === "forgot-request"
+        ? t("login.form.forgotDescription")
+        : mode === "forgot-otp"
+          ? t("login.form.forgotConfirmDescription")
+          : t("login.form.forgotPasswordDescription");
   const forgotStep = forgotStepIndex(mode);
 
   return (
-    <div className="login-stage relative min-h-dvh overflow-hidden safe-top safe-bottom">
-      <div className="pointer-events-none absolute inset-0 login-stage-glow" />
-      <div className="login-stage-wave pointer-events-none absolute inset-x-0 bottom-0 h-[36%]" />
-
+    <div className="login-stage relative flex min-h-dvh flex-col overflow-x-hidden safe-top safe-bottom">
       <div
+        className="pointer-events-none absolute inset-0 overflow-hidden"
         aria-hidden
-        className="pointer-events-none absolute -left-4 top-[16%] select-none font-bold leading-[0.85] tracking-tighter text-white/4 sm:left-6 lg:left-10 xl:left-16"
       >
-        <span className="block text-[clamp(4.5rem,14vw,11rem)]">Smart</span>
-        <span className="block text-[clamp(4.5rem,14vw,11rem)]">Wash</span>
+        <div className="absolute inset-0 login-stage-glow" />
+        <div className="login-stage-wave absolute inset-x-0 bottom-0 h-[36%]" />
+        <div className="absolute -left-4 top-[16%] select-none font-bold leading-[0.85] tracking-tighter text-white/4 sm:left-6 lg:left-10 xl:left-16">
+          <span className="block text-[clamp(4.5rem,14vw,11rem)]">Smart</span>
+          <span className="block text-[clamp(4.5rem,14vw,11rem)]">Wash</span>
+        </div>
       </div>
 
-      <header className="relative z-20 flex items-center justify-between gap-4 px-5 pt-5 sm:px-8 lg:px-12">
-        <div className="flex items-center gap-3">
-          <PlatformLogo className="size-10 shadow-md shadow-black/20" iconClassName="size-5" />
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold tracking-tight text-white">
-              {t('common.brand.name')}
-            </p>
-            <p className="truncate text-xs text-white/50">{t('common.brand.tagline')}</p>
-          </div>
-        </div>
-        <div className="login-prefs rounded-md border border-white/15 bg-white/10 p-1 backdrop-blur-md">
+      <header className="relative z-20 flex shrink-0 flex-col gap-7 px-5 pt-4 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:gap-4 lg:px-12 lg:pt-5">
+        <div className="login-prefs order-1 self-end rounded-md border border-white/15 bg-white/10 p-1 backdrop-blur-md lg:order-2 lg:self-auto">
           <HeaderPreferences className="[&_button]:text-white/80 [&_button:hover]:bg-white/10 [&_button:hover]:text-white" />
+        </div>
+        <div className="order-2 flex flex-col items-center gap-2 text-center lg:order-1 lg:flex-row lg:gap-3 lg:text-left">
+          <PlatformLogo
+            className="size-11 shadow-md shadow-black/20 lg:size-10"
+            iconClassName="size-5"
+          />
+          <div className="min-w-0">
+            <p className="text-base font-semibold tracking-tight text-white lg:truncate lg:text-sm">
+              {t("common.brand.name")}
+            </p>
+            <p className="text-xs text-white/50 lg:truncate">
+              {t("common.brand.tagline")}
+            </p>
+          </div>
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto grid min-h-[calc(100dvh-5.5rem)] w-full max-w-6xl items-center gap-12 px-5 py-10 sm:px-8 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:px-12 lg:py-8">
+      <main className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 flex-col justify-start gap-5 px-5 pb-6 pt-3 sm:justify-center sm:gap-8 sm:px-8 sm:py-10 lg:grid lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:gap-12 lg:px-12 lg:py-8">
         <section className="login-rise hidden max-w-xl lg:block">
           <div className="mb-6 flex items-center gap-3">
             <span className="h-px w-8 bg-primary" />
             <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-primary/90">
-              {t('login.hero.badge')}
+              {t("login.hero.badge")}
             </p>
           </div>
           <h1 className="text-4xl font-semibold leading-[1.12] tracking-tight text-white xl:text-5xl">
-            {t('login.hero.titlePart1')}{' '}
-            <span className="text-primary">{t('login.hero.titleHighlight')}</span>
+            {t("login.hero.titlePart1")}{" "}
+            <span className="text-primary">
+              {t("login.hero.titleHighlight")}
+            </span>
           </h1>
           <p className="mt-5 max-w-md text-base leading-relaxed text-white/60">
-            {t('login.hero.subtitle')}
+            {t("login.hero.subtitle")}
           </p>
 
           <ul className="mt-10 grid max-w-lg gap-x-8 gap-y-5 sm:grid-cols-2">
@@ -193,24 +200,26 @@ export function LoginPage() {
             ))}
           </div>
 
-          <p className="mt-10 text-xs text-white/35">{t('common.brand.copyright')}</p>
+          <p className="mt-10 text-xs text-white/35">
+            {t("common.brand.copyright")}
+          </p>
         </section>
 
         <section className="login-rise login-rise-delay-1 mx-auto w-full max-w-md lg:mx-0 lg:justify-self-end">
-          <div className="login-dock rounded-xl border border-white/15 bg-card p-7 shadow-[var(--shadow-float)] sm:p-8 dark:border-white/10">
-            <div className="mb-7">
+          <div className="login-dock rounded-xl border border-white/15 bg-card p-6 shadow-[var(--shadow-float)] sm:p-8 dark:border-white/10">
+            <div className="mb-6 sm:mb-7">
               {forgotStep >= 0 && (
                 <div className="mb-4 flex items-center gap-1.5">
                   {[0, 1, 2].map((step) => (
                     <span
                       key={step}
                       className={cn(
-                        'h-1 w-8 rounded-full transition-colors',
+                        "h-1 w-8 rounded-full transition-colors",
                         step < forgotStep
-                          ? 'bg-primary/35'
+                          ? "bg-primary/35"
                           : step === forgotStep
-                            ? 'bg-primary'
-                            : 'bg-muted',
+                            ? "bg-primary"
+                            : "bg-muted",
                       )}
                     />
                   ))}
@@ -224,33 +233,33 @@ export function LoginPage() {
               </p>
             </div>
 
-            {mode === 'login' ? (
+            {mode === "login" ? (
               <LoginFields
                 form={form}
                 isPending={login.isPending}
                 error={login.error}
                 remember={remember}
                 onRememberChange={setRemember}
-                onForgotPassword={() => setMode('forgot-request')}
+                onForgotPassword={() => setMode("forgot-request")}
                 onSubmit={onSubmit}
               />
             ) : (
               <ForgotPasswordPanel
                 mode={mode}
-                initialPhone={form.getValues('phone')}
+                initialPhone={form.getValues("phone")}
                 onModeChange={setMode}
-                onBackToLogin={() => setMode('login')}
+                onBackToLogin={() => setMode("login")}
                 onSuccess={(phone) => {
-                  form.setValue('phone', phone);
-                  form.setValue('password', '');
-                  setMode('login');
+                  form.setValue("phone", phone);
+                  form.setValue("password", "");
+                  setMode("login");
                 }}
               />
             )}
           </div>
 
-          <p className="mt-6 text-center text-xs text-white/45 lg:hidden">
-            {t('common.brand.copyright')}
+          <p className="mt-5 pb-2 text-center text-xs text-white/45 sm:mt-6 lg:hidden">
+            {t("common.brand.copyright")}
           </p>
         </section>
       </main>
@@ -294,7 +303,7 @@ function LoginFields({
             render={({ field }) => (
               <FormItem>
                 <FormLabel className="text-sm font-medium">
-                  {t('login.form.phoneLabel')}
+                  {t("login.form.phoneLabel")}
                 </FormLabel>
                 <div className="relative">
                   <Phone className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -303,8 +312,8 @@ function LoginFields({
                       className={FIELD}
                       autoComplete="tel"
                       inputMode="tel"
-                      placeholder={t('common.fields.phonePlaceholder')}
-                      value={field.value ?? ''}
+                      placeholder={t("common.fields.phonePlaceholder")}
+                      value={field.value ?? ""}
                       onChange={field.onChange}
                       onBlur={field.onBlur}
                       name={field.name}
@@ -323,7 +332,7 @@ function LoginFields({
             render={({ field }) => (
               <FormItem>
                 <FormLabel className="text-sm font-medium">
-                  {t('login.form.passwordLabel')}
+                  {t("login.form.passwordLabel")}
                 </FormLabel>
                 <div className="relative">
                   <Lock className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -331,10 +340,10 @@ function LoginFields({
                     <PasswordInput
                       className={FIELD}
                       autoComplete="current-password"
-                      showPasswordLabel={t('common.actions.showPassword')}
-                      hidePasswordLabel={t('common.actions.hidePassword')}
+                      showPasswordLabel={t("common.actions.showPassword")}
+                      hidePasswordLabel={t("common.actions.hidePassword")}
                       {...field}
-                      value={field.value ?? ''}
+                      value={field.value ?? ""}
                     />
                   </FormControl>
                 </div>
@@ -345,23 +354,18 @@ function LoginFields({
 
           <div className="flex items-center justify-between gap-3">
             <label className="flex cursor-pointer items-center gap-2.5 text-sm text-muted-foreground select-none">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={remember}
                 onChange={(e) => onRememberChange(e.target.checked)}
-                className={cn(
-                  'size-4 shrink-0 rounded-sm border border-border accent-primary',
-                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
-                )}
               />
-              {t('login.form.remember')}
+              {t("login.form.remember")}
             </label>
             <button
               type="button"
               onClick={onForgotPassword}
               className="text-sm font-medium text-primary transition-colors hover:text-primary/80"
             >
-              {t('login.form.forgotPassword')}
+              {t("login.form.forgotPassword")}
             </button>
           </div>
 
@@ -375,11 +379,11 @@ function LoginFields({
               {isPending ? (
                 <>
                   <Loader2 className="size-4 animate-spin" />
-                  {t('login.form.submitting')}
+                  {t("login.form.submitting")}
                 </>
               ) : (
                 <>
-                  {t('login.form.submit')}
+                  {t("login.form.submit")}
                   <ArrowRight className="size-4" />
                 </>
               )}
@@ -398,7 +402,7 @@ function ForgotPasswordPanel({
   onBackToLogin,
   onSuccess,
 }: {
-  mode: Exclude<PanelMode, 'login'>;
+  mode: Exclude<PanelMode, "login">;
   initialPhone: string;
   onModeChange: (mode: PanelMode) => void;
   onBackToLogin: () => void;
@@ -406,9 +410,9 @@ function ForgotPasswordPanel({
 }) {
   const { t } = useTranslation();
   const [phone, setPhone] = useState(initialPhone);
-  const [code, setCode] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [code, setCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [channelHint, setChannelHint] = useState<string | null>(null);
   const [expiresIn, setExpiresIn] = useState(180);
@@ -427,11 +431,11 @@ function ForgotPasswordPanel({
       setExpiresIn(res.expiresInSeconds ?? 180);
       setResendIn(res.resendInSeconds ?? 60);
       setTimerKey((k) => k + 1);
-      onModeChange('forgot-otp');
-      setCode('');
-      appToast.success('login.form.forgotCodeSent');
+      onModeChange("forgot-otp");
+      setCode("");
+      appToast.success("login.form.forgotCodeSent");
     } catch (err) {
-      appToast.error(getErrorMessage(err) ?? t('toast.error.generic'));
+      appToast.error(getErrorMessage(err) ?? t("toast.error.generic"));
     } finally {
       setSubmitting(false);
     }
@@ -452,16 +456,16 @@ function ForgotPasswordPanel({
         phone: normalized || phone,
         code: code.trim(),
       });
-      if (typeof res.expiresInSeconds === 'number') {
+      if (typeof res.expiresInSeconds === "number") {
         setExpiresIn(res.expiresInSeconds);
         setTimerKey((k) => k + 1);
       }
-      setNewPassword('');
-      setConfirmPassword('');
-      onModeChange('forgot-password');
-      appToast.success('login.form.forgotCodeVerified');
+      setNewPassword("");
+      setConfirmPassword("");
+      onModeChange("forgot-password");
+      appToast.success("login.form.forgotCodeVerified");
     } catch (err) {
-      appToast.error(getErrorMessage(err) ?? t('toast.error.generic'));
+      appToast.error(getErrorMessage(err) ?? t("toast.error.generic"));
     } finally {
       setSubmitting(false);
     }
@@ -470,7 +474,7 @@ function ForgotPasswordPanel({
   const handleResetPassword = async (e: FormEvent) => {
     e.preventDefault();
     if (newPassword !== confirmPassword) {
-      appToast.error(t('login.form.forgotPasswordMismatch'));
+      appToast.error(t("login.form.forgotPasswordMismatch"));
       return;
     }
     setSubmitting(true);
@@ -481,21 +485,21 @@ function ForgotPasswordPanel({
         code: code.trim(),
         newPassword,
       });
-      appToast.success('login.form.forgotResetSuccess');
+      appToast.success("login.form.forgotResetSuccess");
       onSuccess(normalized || phone);
     } catch (err) {
-      appToast.error(getErrorMessage(err) ?? t('toast.error.generic'));
+      appToast.error(getErrorMessage(err) ?? t("toast.error.generic"));
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (mode === 'forgot-request') {
+  if (mode === "forgot-request") {
     return (
       <form onSubmit={handleRequest} className="space-y-6">
         <div className="space-y-2">
           <label className="text-sm font-medium" htmlFor="forgot-phone">
-            {t('login.form.phoneLabel')}
+            {t("login.form.phoneLabel")}
           </label>
           <div className="relative">
             <Phone className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -504,14 +508,14 @@ function ForgotPasswordPanel({
               className={FIELD}
               autoComplete="tel"
               inputMode="tel"
-              placeholder={t('common.fields.phonePlaceholder')}
+              placeholder={t("common.fields.phonePlaceholder")}
               value={phone}
               onChange={setPhone}
               required
             />
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            {t('login.form.forgotHint')}
+            {t("login.form.forgotHint")}
           </p>
         </div>
 
@@ -525,11 +529,11 @@ function ForgotPasswordPanel({
             {submitting ? (
               <>
                 <Loader2 className="size-4 animate-spin" />
-                {t('login.form.forgotSubmitting')}
+                {t("login.form.forgotSubmitting")}
               </>
             ) : (
               <>
-                {t('login.form.forgotSubmit')}
+                {t("login.form.forgotSubmit")}
                 <ArrowRight className="size-4" />
               </>
             )}
@@ -540,7 +544,7 @@ function ForgotPasswordPanel({
     );
   }
 
-  if (mode === 'forgot-otp') {
+  if (mode === "forgot-otp") {
     return (
       <ForgotOtpForm
         phone={phone}
@@ -553,7 +557,7 @@ function ForgotPasswordPanel({
         timerKey={timerKey}
         onResend={requestCode}
         onSubmit={handleVerify}
-        onChangePhone={() => onModeChange('forgot-request')}
+        onChangePhone={() => onModeChange("forgot-request")}
         onBack={onBackToLogin}
       />
     );
@@ -567,7 +571,7 @@ function ForgotPasswordPanel({
       onConfirmPasswordChange={setConfirmPassword}
       submitting={submitting}
       onSubmit={handleResetPassword}
-      onBackToCode={() => onModeChange('forgot-otp')}
+      onBackToCode={() => onModeChange("forgot-otp")}
       onBack={onBackToLogin}
     />
   );
@@ -577,13 +581,13 @@ function ForgotFooter({ onBack }: { onBack: () => void }) {
   const { t } = useTranslation();
   return (
     <p className="text-center text-sm text-muted-foreground">
-      {t('login.form.forgotOrLogin')}{' '}
+      {t("login.form.forgotOrLogin")}{" "}
       <button
         type="button"
         onClick={onBack}
         className="font-medium text-primary transition-colors hover:text-primary/80"
       >
-        {t('login.form.forgotBack')}
+        {t("login.form.forgotBack")}
       </button>
     </p>
   );
@@ -624,7 +628,7 @@ function ForgotOtpForm({
 
   // Yangi kod so'ralganda taymerlar qaytadan boshlanadi.
   useOnValueChange(
-    [timerKey, expiresInSeconds, resendInSeconds].join('|'),
+    [timerKey, expiresInSeconds, resendInSeconds].join("|"),
     () => {
       setExpireLeft(expiresInSeconds);
       setResendLeft(resendInSeconds);
@@ -656,7 +660,9 @@ function ForgotOtpForm({
     const key = `${phone}:${code}`;
     if (autoVerifyKey.current === key) return;
     autoVerifyKey.current = key;
-    const form = document.getElementById('forgot-otp-form') as HTMLFormElement | null;
+    const form = document.getElementById(
+      "forgot-otp-form",
+    ) as HTMLFormElement | null;
     form?.requestSubmit();
   }, [code, expired, submitting, phone]);
 
@@ -675,7 +681,7 @@ function ForgotOtpForm({
       <div className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 px-3.5 py-3">
         <div className="min-w-0">
           <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-            {t('login.form.forgotSentTo')}
+            {t("login.form.forgotSentTo")}
           </p>
           <p className="mt-0.5 truncate text-sm font-semibold tabular-nums text-card-foreground">
             {phone}
@@ -685,20 +691,20 @@ function ForgotOtpForm({
             onClick={onChangePhone}
             className="mt-1 text-xs font-medium text-primary transition-colors hover:text-primary/80"
           >
-            {t('login.form.forgotChangePhone')}
+            {t("login.form.forgotChangePhone")}
           </button>
         </div>
         <span
           className={cn(
-            'shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums',
+            "shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums",
             expired
-              ? 'bg-destructive/10 text-destructive'
-              : 'bg-primary/10 text-primary',
+              ? "bg-destructive/10 text-destructive"
+              : "bg-primary/10 text-primary",
           )}
         >
           {expired
-            ? t('login.form.forgotExpired')
-            : t('login.form.forgotExpiresIn', {
+            ? t("login.form.forgotExpired")
+            : t("login.form.forgotExpiresIn", {
                 time: formatMmSs(expireLeft),
               })}
         </span>
@@ -706,7 +712,7 @@ function ForgotOtpForm({
 
       <div className="space-y-3">
         <label className="block text-center text-sm font-medium">
-          {t('login.form.forgotCode')}
+          {t("login.form.forgotCode")}
         </label>
         <OtpInput
           length={OTP_LENGTH}
@@ -717,7 +723,7 @@ function ForgotOtpForm({
           }}
           disabled={submitting || expired}
           autoFocus
-          aria-label={t('login.form.forgotCode')}
+          aria-label={t("login.form.forgotCode")}
         />
         <div className="space-y-1 text-center">
           {canResend ? (
@@ -730,15 +736,15 @@ function ForgotOtpForm({
               {resending ? (
                 <span className="inline-flex items-center gap-1.5">
                   <Loader2 className="size-3.5 animate-spin" />
-                  {t('login.form.forgotSubmitting')}
+                  {t("login.form.forgotSubmitting")}
                 </span>
               ) : (
-                t('login.form.forgotResend')
+                t("login.form.forgotResend")
               )}
             </button>
           ) : (
             <p className="text-xs text-muted-foreground">
-              {t('login.form.forgotResendIn', {
+              {t("login.form.forgotResendIn", {
                 time: formatMmSs(resendLeft),
               })}
             </p>
@@ -761,11 +767,11 @@ function ForgotOtpForm({
           {submitting ? (
             <>
               <Loader2 className="size-4 animate-spin" />
-              {t('login.form.forgotSubmitting')}
+              {t("login.form.forgotSubmitting")}
             </>
           ) : (
             <>
-              {t('login.form.forgotVerify')}
+              {t("login.form.forgotVerify")}
               <ArrowRight className="size-4" />
             </>
           )}
@@ -804,7 +810,7 @@ function ForgotNewPasswordForm({
       <div className="space-y-4">
         <div className="space-y-2">
           <label className="text-sm font-medium" htmlFor="forgot-new-password">
-            {t('login.form.forgotNewPassword')}
+            {t("login.form.forgotNewPassword")}
           </label>
           <div className="relative">
             <Lock className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -827,7 +833,7 @@ function ForgotNewPasswordForm({
             className="text-sm font-medium"
             htmlFor="forgot-confirm-password"
           >
-            {t('login.form.forgotConfirmPassword')}
+            {t("login.form.forgotConfirmPassword")}
           </label>
           <div className="relative">
             <Lock className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -844,7 +850,7 @@ function ForgotNewPasswordForm({
           </div>
           {mismatch && (
             <p className="text-xs text-destructive">
-              {t('login.form.forgotPasswordMismatch')}
+              {t("login.form.forgotPasswordMismatch")}
             </p>
           )}
         </div>
@@ -865,10 +871,10 @@ function ForgotNewPasswordForm({
           {submitting ? (
             <>
               <Loader2 className="size-4 animate-spin" />
-              {t('login.form.forgotSubmitting')}
+              {t("login.form.forgotSubmitting")}
             </>
           ) : (
-            t('login.form.forgotConfirm')
+            t("login.form.forgotConfirm")
           )}
         </Button>
         <div className="space-y-2">
@@ -878,7 +884,7 @@ function ForgotNewPasswordForm({
               onClick={onBackToCode}
               className="font-medium text-primary transition-colors hover:text-primary/80"
             >
-              {t('common.actions.back')}
+              {t("common.actions.back")}
             </button>
           </p>
           <ForgotFooter onBack={onBack} />

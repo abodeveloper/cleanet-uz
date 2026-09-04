@@ -36,19 +36,51 @@ export function ItemPriceDisplay({
   }
 
   if (pending) {
+    const effective = resolveEffectiveUnitPrice(item, service, overrides);
     const catalog = resolveCatalogUnitPrice(service);
+    const custom = hasCustomUnitPrice(item, service, overrides);
+    const suffix = unitSuffix(t, service.unitType, showUnitSuffix);
+    const hasAgreedOverride = overrides?.some(
+      (o) => o.serviceId === item.serviceId && o.unitPrice,
+    );
+
     return (
       <div className={cn('space-y-0.5', className)}>
         <span className="text-xs text-muted-foreground">
           {t('orderDetail.pricing.pendingMeasure')}
         </span>
-        {catalog != null && (
-          <p className="text-xs text-muted-foreground">
-            {t('orderDetail.pricing.catalogHint', {
-              price: formatMoney(catalog),
-              unit: unitSuffix(t, service.unitType, showUnitSuffix),
-            })}
-          </p>
+        {effective != null && custom ? (
+          <>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-semibold tabular-nums text-sm">
+                {formatMoney(effective)}
+                {suffix}
+              </span>
+              <Badge variant="outline" className="gap-1 text-[10px]">
+                <Handshake className="size-3" aria-hidden />
+                {hasAgreedOverride
+                  ? t('orderDetail.pricing.agreedPrice')
+                  : t('orderDetail.pricing.washedPrice')}
+              </Badge>
+            </div>
+            {catalog != null && (
+              <p className="text-xs text-muted-foreground line-through tabular-nums">
+                {t('orderDetail.pricing.catalogPrice', {
+                  price: formatMoney(catalog),
+                })}
+                {suffix}
+              </p>
+            )}
+          </>
+        ) : (
+          catalog != null && (
+            <p className="text-xs text-muted-foreground">
+              {t('orderDetail.pricing.catalogHint', {
+                price: formatMoney(catalog),
+                unit: suffix,
+              })}
+            </p>
+          )
         )}
       </div>
     );

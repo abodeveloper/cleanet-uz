@@ -38,7 +38,7 @@ interface DriverGroup {
 }
 
 /**
- * Kassa topshirig'i — hisobchining kunlik ekrani.
+ * To'lov qabul qilish — kassirning kunlik ekrani.
  * To'lovlar yig'uvchi bo'yicha guruhlanadi: kassir odatda bitta xodimdan
  * hammasini birdan qabul qiladi, shuning uchun guruh darajasida ham tugma bor.
  */

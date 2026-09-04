@@ -9,9 +9,8 @@ import {
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
-import { useWaiverSettings } from '@/modules/companies/hooks/useCompanyBranding';
 import {
-  CUSTOMER_SEGMENTS,
+  buildCustomerSegmentOptions,
   useCustomer,
   useUpdateCustomer,
   useUpdateDebtDue,
@@ -19,7 +18,11 @@ import {
 import type { Customer } from '@/modules/customers';
 import type { CustomerCallLog } from '@/modules/follow-ups';
 import type { Order } from '@/modules/orders';
+import type { TenderLineData } from '@/modules/orders';
 import { useCustomerPayments, useRepayDebt } from '@/modules/payments';
+import { splitLeftover } from '@/modules/payments/utils/leftover-math';
+import { useWaiverSettings } from '@/modules/companies/hooks/useCompanyBranding';
+import type { WaiverTypeId } from '@/modules/reports/waiver-type-ids';
 import { useSubscriptionWriteBlocked } from '@/modules/subscription';
 import { queryKeys } from '~/api';
 import {
@@ -56,10 +59,11 @@ import {
   fromDatetimeLocalValue,
   toDatetimeLocalValue,
 } from '~/lib/format-date';
-import { WAIVER_TYPE_MANUAL_IDS } from '~/lib/waiver-types';
 import { canCreateOrder, canManageCustomers, canRepayDebt } from '~/lib/role-access';
 import { useInfiniteList } from '~/lib/use-infinite-list';
 import { useCurrentRole } from '~/stores/auth-store';
+import { LeftoverWaiveSection } from '~/features/payments/LeftoverWaiveSection';
+import { TenderLinesInput } from '~/features/payments/TenderLinesInput';
 
 type Tab = 'profile' | 'orders' | 'payments' | 'calls';
 
@@ -75,31 +79,34 @@ export default function CustomerDetailScreen() {
   const { formatDate, formatDateTime } = useFormatDate();
   const [tab, setTab] = useState<Tab>('profile');
   const [repayOpen, setRepayOpen] = useState(false);
-  const [amount, setAmount] = useState('');
-  const [method, setMethod] = useState<'cash' | 'click' | 'terminal'>('cash');
-  const [leftoverMode, setLeftoverMode] = useState<'debt' | 'waive'>('debt');
-  const [waiveType, setWaiveType] = useState('');
+  const [lines, setLines] = useState<TenderLineData[]>([]);
+  const [waiveAmountInput, setWaiveAmountInput] = useState('');
+  const [waiveType, setWaiveType] = useState<WaiverTypeId | ''>('');
   const [waiveReason, setWaiveReason] = useState('');
+  const [validationAttempted, setValidationAttempted] = useState(false);
   const [due, setDue] = useState('');
 
   const { data: customer, isLoading } = useCustomer(id);
   const repay = useRepayDebt(id ?? '');
   const updateDue = useUpdateDebtDue(id ?? '');
-  const waiverSettings = useWaiverSettings();
-
+  const { autoLimit } = useWaiverSettings();
   // Qarz to'lash / va'da sanasi — rahbar va kassir (moliya), web bilan bir xil.
-  const canManageDebt = role === 'company_admin' || role === 'cashier';
   const initialDue = toDatetimeLocalValue(customer?.debtDueAt ?? null);
 
   useEffect(() => {
-    if (!repayOpen) return;
-    setAmount('');
-    setMethod('cash');
-    setLeftoverMode('debt');
+    if (!repayOpen || !customer) return;
+    const balance = Number(customer.debtBalance || 0);
+    setLines(
+      balance > 0.01
+        ? [{ paymentMethod: 'cash', amount: String(balance), receiptUrl: null }]
+        : [],
+    );
+    setWaiveAmountInput('');
     setWaiveType('');
     setWaiveReason('');
-    setDue(toDatetimeLocalValue(customer?.debtDueAt ?? null));
-  }, [repayOpen, customer?.debtDueAt]);
+    setValidationAttempted(false);
+    setDue(toDatetimeLocalValue(customer.debtDueAt ?? null));
+  }, [repayOpen, customer?.debtBalance, customer?.debtDueAt, customer]);
 
   const [editOpen, setEditOpen] = useState(false);
 
@@ -145,26 +152,32 @@ export default function CustomerDetailScreen() {
   const debt = Number(customer.debtBalance || 0);
 
   // Qoldiqni kechish: rahbar istalgan summani, kassir korxona limiti ichida.
-  const payAmount = toNumberValue(amount) ?? 0;
+  const payAmount = lines.reduce(
+    (s, l) => s + (toNumberValue(l.amount) ?? 0),
+    0,
+  );
+  const tenderOver = payAmount > debt + 0.01;
   const leftover = Math.max(0, debt - payAmount);
-  const canWaiveLeftover =
-    leftover > 0.01 &&
-    (role === 'company_admin' ||
-      (waiverSettings.enabled &&
-        leftover <= waiverSettings.maxAmount + 0.01));
-  const effectiveMode =
-    leftover > 0.01 && leftoverMode === 'waive' && canWaiveLeftover
-      ? 'waive'
-      : 'debt';
-  const waiveAmount = effectiveMode === 'waive' ? leftover : 0;
-  const waiveNeedsType = waiveAmount > 0.01 && !waiveType;
+  const { waive: numWaive, debt: remainingAfter } = splitLeftover(
+    leftover,
+    waiveAmountInput,
+  );
+  const waiveNeedsType = numWaive > 0.01 && !waiveType;
   const waiveNeedsReason =
-    waiveAmount > 0.01 && waiveType === 'other' && !waiveReason.trim();
+    numWaive > 0.01 && waiveType === 'other' && !waiveReason.trim();
+  const waiveNeedsLimitReason =
+    numWaive > 0.01 &&
+    Boolean(waiveType) &&
+    waiveType !== 'other' &&
+    numWaive > autoLimit + 0.01 &&
+    !waiveReason.trim();
   const canSubmitRepay =
     !waiveNeedsType &&
     !waiveNeedsReason &&
-    payAmount + waiveAmount <= debt + 0.01 &&
-    (payAmount > 0.01 || waiveAmount > 0.01 || due !== initialDue);
+    !waiveNeedsLimitReason &&
+    !tenderOver &&
+    payAmount + numWaive <= debt + 0.01 &&
+    (payAmount > 0.01 || numWaive > 0.01 || due !== initialDue);
   const newOrderHref = {
     pathname: '/orders/new' as const,
     params: {
@@ -210,6 +223,9 @@ export default function CustomerDetailScreen() {
               </Text>
               <View className="flex-row flex-wrap gap-2">
                 <Badge label={t(`customerSegment.${customer.segment}`)} />
+                {customer.isBlacklisted ? (
+                  <Badge label={t('customers.blacklist.label')} tone="destructive" />
+                ) : null}
                 <Badge label={t(`customerSource.${customer.source}`)} />
               </View>
             </View>
@@ -251,11 +267,29 @@ export default function CustomerDetailScreen() {
                 haptic="medium"
                 className="mt-2"
                 onPress={() => {
-                  setAmount(String(debt));
+                  setLines(
+                    debt > 0.01
+                      ? [
+                          {
+                            paymentMethod: 'cash',
+                            amount: String(debt),
+                            receiptUrl: null,
+                          },
+                        ]
+                      : [],
+                  );
                   setRepayOpen(true);
                 }}
               />
             ) : null}
+          </Card>
+        ) : null}
+
+        {customer.isBlacklisted ? (
+          <Card tone="destructive">
+            <Text variant="body" tone="destructive">
+              {t('customers.blacklistWarning')}
+            </Text>
           </Card>
         ) : null}
 
@@ -505,85 +539,27 @@ export default function CustomerDetailScreen() {
         subtitle={formatMoney(debt)}
         scrollable
       >
-        <SegmentedControl<'cash' | 'click' | 'terminal'>
-          value={method}
-          onChange={setMethod}
-          options={labels.paymentMethods.map((option) => ({
-            value: option.value as 'cash',
-            label: option.label,
-          }))}
-        />
-        <NumberField
-          label={t('common.fields.paymentAmount')}
-          value={amount}
-          onChangeValue={setAmount}
+        <TenderLinesInput
+          value={lines}
+          onChange={setLines}
+          remaining={debt}
+          disabled={repay.isPending || updateDue.isPending}
         />
 
-        {/* Qoldiqni nima qilish: qarzda qoldirish yoki kechish.
-            Kechish limiti kassirga korxona sozlamasidan keladi. */}
-        {leftover > 0.01 ? (
-          <>
-            <SegmentedControl<'debt' | 'waive'>
-              value={leftoverMode}
-              onChange={(value) => {
-                if (value === 'waive' && !canWaiveLeftover) return;
-                setLeftoverMode(value);
-                if (value === 'debt') {
-                  setWaiveType('');
-                  setWaiveReason('');
-                }
-              }}
-              options={[
-                { value: 'debt', label: t('payment.leftover.asDebt') },
-                { value: 'waive', label: t('payment.leftover.asWaiver') },
-              ]}
-            />
-            <Text variant="caption" tone="muted">
-              {t('common.fields.remaining')}: {formatMoney(leftover)}
-            </Text>
-            {!canWaiveLeftover ? (
-              <Text variant="caption" tone="muted">
-                {t('waiver.exceeds', {
-                  max: formatMoney(waiverSettings.maxAmount),
-                })}
-              </Text>
-            ) : null}
-          </>
-        ) : null}
-
-        {effectiveMode === 'waive' ? (
-          <>
-            <Select
-              label={t('customers.debt.waiveType')}
-              value={waiveType}
-              onChange={setWaiveType}
-              options={WAIVER_TYPE_MANUAL_IDS.map((value) => ({
-                value,
-                label: t(`waiver.types.${value}`),
-              }))}
-              required={waiveNeedsType}
-            />
-            <TextField
-              label={t('waiver.reasonLabel')}
-              placeholder={t('waiver.reasonPlaceholder')}
-              value={waiveReason}
-              onChangeText={setWaiveReason}
-              multiline
-              required={waiveNeedsReason}
-            />
-          </>
-        ) : null}
-
-        {/* Va'da sanasi — «Qarzdorlar» ro'yxati aynan shu bo'yicha
-            saralanadi; mobilda uni belgilash imkoni yo'q edi. */}
-        {canManageDebt ? (
-          <DatetimeField
-            label={t('customers.debt.dueDate')}
-            hint={t('customers.debt.dueDateHint')}
-            value={due}
-            onChange={setDue}
-          />
-        ) : null}
+        <LeftoverWaiveSection
+          variant="debt"
+          leftover={leftover}
+          waiveAmount={waiveAmountInput}
+          onWaiveAmountChange={setWaiveAmountInput}
+          waiveType={waiveType}
+          onWaiveTypeChange={setWaiveType}
+          waiveReason={waiveReason}
+          onWaiveReasonChange={setWaiveReason}
+          debtDueAt={due}
+          onDebtDueAtChange={setDue}
+          debtDueLabel={t('customers.debt.dueDate')}
+          showValidation={validationAttempted}
+        />
 
         <Button
           label={t('common.actions.confirm')}
@@ -591,26 +567,35 @@ export default function CustomerDetailScreen() {
           fullWidth
           haptic="success"
           loading={repay.isPending || updateDue.isPending}
-          disabled={!canSubmitRepay}
+          disabled={repay.isPending || updateDue.isPending || tenderOver}
           onPress={() => {
+            setValidationAttempted(true);
+            if (!canSubmitRepay) return;
             const done = () => {
               setRepayOpen(false);
-              setAmount('');
+              setLines([]);
+              setWaiveAmountInput('');
               setWaiveType('');
               setWaiveReason('');
-              setLeftoverMode('debt');
+              setValidationAttempted(false);
             };
             const dueChanged = due !== initialDue;
-            const payAmount = toNumberValue(amount) ?? 0;
-            if (payAmount > 0.01 || waiveAmount > 0.01) {
+            const { waive: waiveSubmit } = splitLeftover(leftover, waiveAmountInput);
+            const tenderLines = lines
+              .filter((l) => (toNumberValue(l.amount) ?? 0) > 0.01)
+              .map((l) => ({
+                paymentMethod: l.paymentMethod,
+                amount: toNumberValue(l.amount) ?? 0,
+                receiptUrl: l.receiptUrl ?? undefined,
+              }));
+            if (payAmount > 0.01 || waiveSubmit > 0.01) {
               repay.mutate(
                 {
-                  amount: payAmount,
-                  paymentMethod: payAmount > 0.01 ? method : undefined,
-                  waiveAmount: waiveAmount > 0.01 ? waiveAmount : undefined,
-                  waiveType: waiveAmount > 0.01 ? waiveType : undefined,
+                  ...(tenderLines.length > 0 ? { lines: tenderLines } : {}),
+                  waiveAmount: waiveSubmit > 0.01 ? waiveSubmit : undefined,
+                  waiveType: waiveSubmit > 0.01 ? waiveType : undefined,
                   waiveReason:
-                    waiveAmount > 0.01
+                    waiveSubmit > 0.01
                       ? waiveReason.trim() || undefined
                       : undefined,
                 },
@@ -730,10 +715,7 @@ function EditCustomerSheet({
         label={t('customers.fields.segment')}
         value={segment}
         onChange={setSegment}
-        options={CUSTOMER_SEGMENTS.map((value) => ({
-          value,
-          label: t(`customerSegment.${value}`),
-        }))}
+        options={buildCustomerSegmentOptions(t)}
       />
       <Select
         label={t('customers.fields.source')}

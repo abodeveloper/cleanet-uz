@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
 import type { OrderFormService } from '@/modules/orders/types/order.types';
+import { Badge } from '@/components/ui/badge';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 import {
   NestedFieldAddButton,
   NestedFieldItem,
@@ -15,6 +17,14 @@ import { SearchableSelect } from '@/components/ui/searchable-select';
 import { createPickupLine, type PickupLine } from './pickup-lines';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
+import { formatMoney } from '@/lib/utils';
+import {
+  defaultUnitPriceInput,
+  isUnitPriceAboveAgreed,
+  resolveAgreedUnitPrice,
+  resolveCatalogUnitPrice,
+  type ServicePriceOverride,
+} from '@/lib/order-pricing';
 
 function getService(services: OrderFormService[], serviceId: string) {
   return services.find((s) => s.id === serviceId);
@@ -34,6 +44,8 @@ interface PickupLinesEditorProps {
   hideHeader?: boolean;
   /** Joyida yuvish — «olib kelish / sex» matnlari o‘rniga tashrif matnlari. */
   variant?: 'pickup' | 'on_site';
+  /** Buyurtmadagi kelishilgan xizmat narxlari (katalogdan farq qilishi mumkin). */
+  servicePriceOverrides?: ServicePriceOverride[] | null;
 }
 
 export function PickupLinesEditor({
@@ -43,6 +55,7 @@ export function PickupLinesEditor({
   disabled,
   hideHeader,
   variant = 'pickup',
+  servicePriceOverrides,
 }: PickupLinesEditorProps) {
   const { t } = useTranslation();
   const { serviceUnits } = useLabels();
@@ -70,6 +83,23 @@ export function PickupLinesEditor({
         {lines.map((line, index) => {
           const service = getService(services, line.serviceId);
           const isSqMeter = service?.unitType === 'sq_meter';
+          const catalogPrice = service
+            ? resolveCatalogUnitPrice({
+                pricePerUnit: service.pricePerUnit,
+                unitType: service.unitType,
+              })
+            : null;
+          const agreedPrice = resolveAgreedUnitPrice(
+            line.serviceId,
+            servicePriceOverrides,
+          );
+          const aboveAgreed =
+            variant === 'on_site' &&
+            isUnitPriceAboveAgreed(
+              line.unitPrice,
+              line.serviceId,
+              servicePriceOverrides,
+            );
 
           return (
             <NestedFieldItem
@@ -96,8 +126,12 @@ export function PickupLinesEditor({
                           width: '',
                           length: '',
                           unitPrice:
-                            variant === 'on_site' && next?.pricePerUnit
-                              ? String(Number(next.pricePerUnit) || '')
+                            variant === 'on_site'
+                              ? defaultUnitPriceInput(
+                                  value,
+                                  next?.pricePerUnit,
+                                  servicePriceOverrides,
+                                )
                               : line.unitPrice,
                         });
                       }}
@@ -135,8 +169,32 @@ export function PickupLinesEditor({
                       value={line.unitPrice}
                       onChange={(v) => updateLine(line.id, { unitPrice: v })}
                       disabled={disabled}
-                      className="w-full"
+                      className={cn(
+                        'w-full',
+                        aboveAgreed && 'border-destructive',
+                      )}
+                      aria-invalid={aboveAgreed || undefined}
                     />
+                    {aboveAgreed && agreedPrice != null ? (
+                      <p className="mt-1.5 text-xs text-destructive">
+                        {t('tasks.queue.unitPriceAboveAgreed', {
+                          price: formatMoney(agreedPrice),
+                        })}
+                      </p>
+                    ) : catalogPrice != null ? (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        {agreedPrice != null ? (
+                          <Badge variant="outline" className="text-[10px]">
+                            {t('orderDetail.pricing.agreedPrice')}
+                          </Badge>
+                        ) : null}
+                        <p className="text-xs text-muted-foreground">
+                          {t('orderDetail.pricing.catalogPrice', {
+                            price: formatMoney(catalogPrice),
+                          })}
+                        </p>
+                      </div>
+                    ) : null}
                   </div>
                 )}
 

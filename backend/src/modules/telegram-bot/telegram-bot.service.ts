@@ -888,6 +888,9 @@ export class TelegramBotService {
       data === 'os_mine' ||
       data.startsWith('os_claim:') ||
       data.startsWith('os_route:') ||
+      data.startsWith('os_arrive:') ||
+      data.startsWith('os_release:') ||
+      data.startsWith('os_unroute:') ||
       data.startsWith('os_done:')
     ) {
       await this.handleOnSiteCallback(chatId, data);
@@ -1413,6 +1416,30 @@ export class TelegramBotService {
         chatId,
         staff,
         data.slice('os_route:'.length),
+      );
+      return;
+    }
+    if (data.startsWith('os_arrive:')) {
+      await this.onSiteTasks.arrive(
+        chatId,
+        staff,
+        data.slice('os_arrive:'.length),
+      );
+      return;
+    }
+    if (data.startsWith('os_release:')) {
+      await this.onSiteTasks.releaseClaim(
+        chatId,
+        staff,
+        data.slice('os_release:'.length),
+      );
+      return;
+    }
+    if (data.startsWith('os_unroute:')) {
+      await this.onSiteTasks.undoEnRoute(
+        chatId,
+        staff,
+        data.slice('os_unroute:'.length),
       );
       return;
     }

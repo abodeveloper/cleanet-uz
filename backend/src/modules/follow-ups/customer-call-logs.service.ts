@@ -18,6 +18,7 @@ type CreateCallLogInput = {
   type: CustomerCallLogType;
   phoneNumber: string;
   notes?: string | null;
+  reasonCategory?: string | null;
   orderId?: string | null;
   followUpId?: string | null;
   scheduledAt?: Date | null;
@@ -72,6 +73,7 @@ export class CustomerCallLogsService {
       type: input.type,
       phoneNumber: input.phoneNumber,
       notes: input.notes?.trim() || null,
+      reasonCategory: input.reasonCategory ?? null,
       orderId: input.orderId ?? null,
       followUpId: input.followUpId ?? null,
       scheduledAt: input.scheduledAt ?? null,
@@ -203,6 +205,7 @@ export class CustomerCallLogsService {
       type: item.type,
       phoneNumber: item.phoneNumber,
       notes: item.notes,
+      reasonCategory: item.reasonCategory,
       scheduledAt: item.scheduledAt,
       createdAt: item.createdAt,
       operator: item.operator

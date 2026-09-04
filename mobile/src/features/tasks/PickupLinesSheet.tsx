@@ -3,9 +3,17 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { PickupLinePayload } from '@/modules/orders';
 import { useOrderFormData } from '@/modules/orders';
-import { useTranslation } from '~/i18n';
-import { toNumberValue } from '~/lib/format';
 import {
+  defaultUnitPriceInput,
+  isUnitPriceAboveAgreed,
+  resolveAgreedUnitPrice,
+  resolveCatalogUnitPrice,
+  type ServicePriceOverride,
+} from '@/lib/order-pricing';
+import { useTranslation } from '~/i18n';
+import { formatMoney, toNumberValue } from '~/lib/format';
+import {
+  Badge,
   Button,
   Card,
   IconButton,
@@ -21,6 +29,7 @@ interface Line {
   quantity: string;
   width: string;
   length: string;
+  unitPrice: string;
 }
 
 function emptyLine(): Line {
@@ -30,6 +39,7 @@ function emptyLine(): Line {
     quantity: '1',
     width: '',
     length: '',
+    unitPrice: '',
   };
 }
 
@@ -48,6 +58,8 @@ export function PickupLinesSheet({
   submitLabel,
   submitDisabled,
   extra,
+  variant = 'pickup',
+  servicePriceOverrides,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -55,16 +67,19 @@ export function PickupLinesSheet({
   loading?: boolean;
   title?: string;
   subtitle?: string;
-  /** Saqlash tugmasi yorlig'i — joyida yuvishda «Ishni boshlash». */
+  /** Saqlash tugmasi yorlig'i — olib kelish va joyida buyum yozishda «Buyumlarni saqlash». */
   submitLabel?: string;
   /** Qo'shimcha shart (masalan ulushlar yig'indisi 100 emas). */
   submitDisabled?: boolean;
   /** Qatorlar ostiga qo'shiladigan blok — jamoa va ulushlar uchun. */
   extra?: ReactNode;
+  variant?: 'pickup' | 'on_site';
+  servicePriceOverrides?: ServicePriceOverride[] | null;
 }) {
   const { t } = useTranslation();
   const { data: formData } = useOrderFormData();
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
+  const showPrice = variant === 'on_site';
 
   useEffect(() => {
     if (visible) setLines([emptyLine()]);
@@ -92,7 +107,20 @@ export function PickupLinesSheet({
       quantity: toNumberValue(line.quantity) ?? 1,
       width: toNumberValue(line.width) ?? undefined,
       length: toNumberValue(line.length) ?? undefined,
+      unitPrice: showPrice
+        ? (toNumberValue(line.unitPrice) ?? undefined)
+        : undefined,
     }));
+
+  const priceBlocked = showPrice
+    ? lines.some((line) =>
+        isUnitPriceAboveAgreed(
+          line.unitPrice,
+          line.serviceId,
+          servicePriceOverrides,
+        ),
+      )
+    : false;
 
   const totalItems = payload.reduce((sum, line) => sum + line.quantity, 0);
 
@@ -107,6 +135,23 @@ export function PickupLinesSheet({
       {lines.map((line, index) => {
         const service = services.find((item) => item.id === line.serviceId);
         const isArea = service?.unitType === 'sq_meter';
+        const catalogPrice = service
+          ? resolveCatalogUnitPrice({
+              pricePerUnit: service.pricePerUnit,
+              unitType: service.unitType,
+            })
+          : null;
+        const agreedPrice = resolveAgreedUnitPrice(
+          line.serviceId,
+          servicePriceOverrides,
+        );
+        const aboveAgreed =
+          showPrice &&
+          isUnitPriceAboveAgreed(
+            line.unitPrice,
+            line.serviceId,
+            servicePriceOverrides,
+          );
 
         return (
           <Card key={line.key} className="gap-3">
@@ -132,7 +177,21 @@ export function PickupLinesSheet({
               label={t('common.fields.service')}
               value={line.serviceId}
               options={serviceOptions}
-              onChange={(value) => update(line.key, { serviceId: value })}
+              onChange={(value) => {
+                const next = services.find((item) => item.id === value);
+                update(line.key, {
+                  serviceId: value,
+                  width: '',
+                  length: '',
+                  unitPrice: showPrice
+                    ? defaultUnitPriceInput(
+                        value,
+                        next?.pricePerUnit,
+                        servicePriceOverrides,
+                      )
+                    : line.unitPrice,
+                });
+              }}
             />
 
             <NumberField
@@ -140,6 +199,40 @@ export function PickupLinesSheet({
               value={line.quantity}
               onChangeValue={(value) => update(line.key, { quantity: value })}
             />
+
+            {showPrice ? (
+              <View className="gap-1.5">
+                <NumberField
+                  label={t('createOrder.item.unitPrice')}
+                  value={line.unitPrice}
+                  onChangeValue={(value) =>
+                    update(line.key, { unitPrice: value })
+                  }
+                  error={
+                    aboveAgreed && agreedPrice != null
+                      ? t('tasks.queue.unitPriceAboveAgreed', {
+                          price: formatMoney(agreedPrice),
+                        })
+                      : undefined
+                  }
+                />
+                {!aboveAgreed && catalogPrice != null ? (
+                  <View className="flex-row flex-wrap items-center gap-1.5">
+                    {agreedPrice != null ? (
+                      <Badge
+                        label={t('orderDetail.pricing.agreedPrice')}
+                        tone="neutral"
+                      />
+                    ) : null}
+                    <Text variant="caption" tone="muted">
+                      {t('orderDetail.pricing.catalogPrice', {
+                        price: formatMoney(catalogPrice),
+                      })}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
 
             {isArea ? (
               <View className="flex-row gap-3">
@@ -186,7 +279,7 @@ export function PickupLinesSheet({
         fullWidth
         haptic="success"
         loading={loading}
-        disabled={payload.length === 0 || Boolean(submitDisabled)}
+        disabled={payload.length === 0 || Boolean(submitDisabled) || priceBlocked}
         onPress={() => onSubmit(payload)}
       />
     </Sheet>

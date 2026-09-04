@@ -89,6 +89,19 @@ export function resolveAgreedUnitPrice(
   return Number.isFinite(price) ? price : null;
 }
 
+/** Forma inputi: avval kelishuv, yo‘q bo‘lsa katalog. */
+export function defaultUnitPriceInput(
+  serviceId: string | undefined,
+  catalogPricePerUnit: string | number | null | undefined,
+  overrides?: ServicePriceOverride[] | null,
+): string {
+  const agreed = resolveAgreedUnitPrice(serviceId, overrides);
+  if (agreed != null) return String(agreed);
+  if (catalogPricePerUnit == null || catalogPricePerUnit === '') return '';
+  const n = Number(catalogPricePerUnit);
+  return Number.isFinite(n) ? String(n) : '';
+}
+
 export function isUnitPriceAboveAgreed(
   unitPrice: string | number | null | undefined,
   serviceId: string | undefined,
@@ -118,4 +131,15 @@ export function isPricePending(
     return false;
   }
   return true;
+}
+
+/** m²/kg xizmatida maydon yoki vazn hali yo‘q — yakunlab bo‘lmaydi. */
+export function needsPhysicalMeasure(
+  unitType: string | null | undefined,
+  area: string | number | null | undefined,
+): boolean {
+  if (unitType !== 'sq_meter' && unitType !== 'kg') return false;
+  if (area == null || area === '') return true;
+  const n = Number(area);
+  return !Number.isFinite(n) || n <= 0;
 }

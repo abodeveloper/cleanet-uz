@@ -1,81 +1,124 @@
-import { useCallback, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm, useWatch } from 'react-hook-form';
-import { useQuery } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
   CalendarClock,
+  Check,
+  Clock3,
+  Factory,
+  MapPin,
   Phone,
   PhoneOff,
   ShoppingBag,
+  TriangleAlert,
   User,
   UserPlus,
-} from 'lucide-react';
-import { queryKeys } from '@/api';
-import { CustomerSegmentBadge } from '@/components/customers/CustomerSegmentBadge';
-import { OperatorCallNewCustomerFields } from '@/components/follow-ups/OperatorCallNewCustomerFields';
-import { FormInput, FormSearchableSelect, FormSelect, FormTextarea } from '@/components/forms';
-import { Form } from '@/components/ui/form';
-import { PageHeader, LoadingState } from '@/components/common';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
-import { formatPhoneOrDash } from '@/lib/phone';
-import { useDebouncedValue } from '@/hooks/useDebouncedValue';
-import { customersApi } from '@/modules/customers/api/customers.api';
+  Zap,
+} from "lucide-react";
+import { queryKeys } from "@/api";
+import { CustomerSegmentBadge } from "@/components/customers/CustomerSegmentBadge";
+import { CustomerBlacklistBadge } from "@/components/customers/CustomerBlacklistBadge";
+import { OperatorCallNewCustomerFields } from "@/components/follow-ups/OperatorCallNewCustomerFields";
+import {
+  FormInput,
+  FormSearchableSelect,
+  FormSelect,
+  FormTextarea,
+} from "@/components/forms";
+import { Form } from "@/components/ui/form";
+import { leadDaysFor, promiseLeadDays } from "@/modules/orders/utils/promise-preview";
+import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
+import { PageHeader, LoadingState } from "@/components/common";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import { formatPhoneOrDash } from "@/lib/phone";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { customersApi } from "@/modules/customers/api/customers.api";
 import {
   DEFAULT_OPERATOR_CALL_VALUES,
   operatorCallSchema,
   useHandleOperatorCall,
+  usePendingSalesFollowUp,
   type OperatorCallFormData,
-} from '@/modules/follow-ups';
-import { useOrderFormData } from '@/modules/orders';
-import { useSubscriptionWriteBlocked } from '@/modules/subscription';
-import { SubscriptionLockedNotice } from '@/components/subscription/SubscriptionLockedNotice';
-import { phoneSchema } from '@/schemas/common';
-import { OrderDiscountSection } from '@/pages/orders/OrderDiscountSection';
-import { useTranslation } from '@/i18n';
+} from "@/modules/follow-ups";
+import { resolvePendingFollowUpBanner } from "@/modules/follow-ups/utils/pending-follow-up-banner";
+import { useOrderFormData } from "@/modules/orders";
+import { useSubscriptionWriteBlocked } from "@/modules/subscription";
+import { SubscriptionLockedNotice } from "@/components/subscription/SubscriptionLockedNotice";
+import { phoneSchema } from "@/schemas/common";
+import { OrderAgreedPriceSection, OrderPercentDiscountSection } from "@/pages/orders/OrderDiscountSection";
+import { useTranslation, useLabels, useFormatDate } from "@/i18n";
 
-type OutcomeTone = 'primary' | 'amber' | 'red';
+type OutcomeTone = "primary" | "amber" | "red";
 
 const OUTCOME_OPTIONS = [
-  { value: 'order' as const, icon: ShoppingBag, labelKey: 'operatorCall.outcomes.order', tone: 'primary' as OutcomeTone },
-  { value: 'follow_up' as const, icon: CalendarClock, labelKey: 'operatorCall.outcomes.followUp', tone: 'amber' as OutcomeTone },
-  { value: 'declined' as const, icon: PhoneOff, labelKey: 'operatorCall.outcomes.declined', tone: 'red' as OutcomeTone },
+  {
+    value: "order" as const,
+    icon: ShoppingBag,
+    labelKey: "operatorCall.outcomes.order",
+    tone: "primary" as OutcomeTone,
+  },
+  {
+    value: "follow_up" as const,
+    icon: CalendarClock,
+    labelKey: "operatorCall.outcomes.followUp",
+    tone: "amber" as OutcomeTone,
+  },
+  {
+    value: "declined" as const,
+    icon: PhoneOff,
+    labelKey: "operatorCall.outcomes.declined",
+    tone: "red" as OutcomeTone,
+  },
 ];
 
 const outcomeSelectedCard: Record<OutcomeTone, string> = {
-  primary: 'border-primary/50 bg-primary/5 ring-1 ring-primary/20',
-  amber: 'border-amber-300 bg-amber-50 ring-1 ring-amber-200 dark:border-amber-700/50 dark:bg-amber-950/20 dark:ring-amber-800/40',
-  red: 'border-red-300 bg-red-50 ring-1 ring-red-200 dark:border-red-800/50 dark:bg-red-950/20 dark:ring-red-800/40',
+  primary: "border-primary/50 bg-primary/5 ring-1 ring-primary/20",
+  amber:
+    "border-amber-300 bg-amber-50 ring-1 ring-amber-200 dark:border-amber-700/50 dark:bg-amber-950/20 dark:ring-amber-800/40",
+  red: "border-red-300 bg-red-50 ring-1 ring-red-200 dark:border-red-800/50 dark:bg-red-950/20 dark:ring-red-800/40",
 };
 
 const outcomeSelectedChip: Record<OutcomeTone, string> = {
-  primary: 'bg-primary text-primary-foreground',
-  amber: 'bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400',
-  red: 'bg-red-100 text-red-600 dark:bg-red-950/40 dark:text-red-400',
+  primary: "bg-primary text-primary-foreground",
+  amber: "bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400",
+  red: "bg-red-100 text-red-600 dark:bg-red-950/40 dark:text-red-400",
 };
 
 const outcomeSelectedText: Record<OutcomeTone, string> = {
-  primary: 'text-primary',
-  amber: 'text-amber-700 dark:text-amber-400',
-  red: 'text-red-700 dark:text-red-400',
+  primary: "text-primary",
+  amber: "text-amber-700 dark:text-amber-400",
+  red: "text-red-700 dark:text-red-400",
 };
 
 function defaultFollowUpDatetime() {
   const date = new Date();
   date.setDate(date.getDate() + 1);
   date.setHours(10, 0, 0, 0);
-  const pad = (v: number) => String(v).padStart(2, '0');
+  const pad = (v: number) => String(v).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 export function CreateOrderPage() {
   const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
+  const { followUpDeferReasonOptions, operatorDeclineReasonOptions } =
+    useLabels();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const urlFollowUpId = searchParams.get("followUpId") ?? "";
   const { data: formData, isLoading } = useOrderFormData();
   const writeBlocked = useSubscriptionWriteBlocked();
   const handleCall = useHandleOperatorCall();
@@ -84,38 +127,77 @@ export function CreateOrderPage() {
     resolver: zodResolver(operatorCallSchema),
     defaultValues: {
       ...DEFAULT_OPERATOR_CALL_VALUES,
-      followUpId: searchParams.get('followUpId') ?? '',
-      customerId: searchParams.get('customerId') ?? '',
-      lookupPhone: searchParams.get('phone') ?? '',
+      followUpId: urlFollowUpId,
+      customerId: searchParams.get("customerId") ?? "",
+      lookupPhone: searchParams.get("phone") ?? "",
       followUpScheduledAt: defaultFollowUpDatetime(),
     },
   });
 
-  const lookupPhone = useWatch({ control: form.control, name: 'lookupPhone' });
-  const customerId = useWatch({ control: form.control, name: 'customerId' });
-  const outcome = useWatch({ control: form.control, name: 'outcome' });
-  const fulfillmentMode = useWatch({ control: form.control, name: 'fulfillmentMode' });
-  const driverId = useWatch({ control: form.control, name: 'driverId' });
+  const lookupPhone = useWatch({ control: form.control, name: "lookupPhone" });
+  const customerId = useWatch({ control: form.control, name: "customerId" });
+  const outcome = useWatch({ control: form.control, name: "outcome" });
+  const fulfillmentMode = useWatch({
+    control: form.control,
+    name: "fulfillmentMode",
+  });
+  const driverId = useWatch({ control: form.control, name: "driverId" });
   const sameAsPickupDriver = useWatch({
     control: form.control,
-    name: 'sameAsPickupDriver',
+    name: "sameAsPickupDriver",
   });
   const onSiteScheduledAt = useWatch({
     control: form.control,
-    name: 'onSiteScheduledAt',
+    name: "onSiteScheduledAt",
   });
   const pickupScheduledAt = useWatch({
     control: form.control,
-    name: 'pickupScheduledAt',
+    name: "pickupScheduledAt",
   });
   const followUpScheduledAt = useWatch({
     control: form.control,
-    name: 'followUpScheduledAt',
+    name: "followUpScheduledAt",
   });
-  const pickupMode = useWatch({ control: form.control, name: 'pickupMode' });
-  const deliveryMode = useWatch({ control: form.control, name: 'deliveryMode' });
-  const priority = useWatch({ control: form.control, name: 'priority' });
-  const debouncedPhone = useDebouncedValue(lookupPhone ?? '', 400);
+  const pickupMode = useWatch({ control: form.control, name: "pickupMode" });
+  const deliveryMode = useWatch({
+    control: form.control,
+    name: "deliveryMode",
+  });
+  const orderType = useWatch({ control: form.control, name: "orderType" });
+  const isUrgent = useWatch({ control: form.control, name: "isUrgent" });
+  /** «Boshqa sana kelishildi» — qo'lda kiritish maydonini ochadi. */
+  const [manualPromise, setManualPromise] = useState(false);
+  /**
+   * Turga mos KUN SONI (sana emas). Aniq sana bu bosqichda yo'q — u buyum
+   * qo'lga tekkanda hisoblanadi.
+   */
+  const leadDays = useMemo(
+    () =>
+      promiseLeadDays({
+        orderType,
+        fulfillmentMode,
+        rules: formData?.promiseRules ?? null,
+      }),
+    [orderType, fulfillmentMode, formData?.promiseRules],
+  );
+  /** Tur kartalaridagi hint — sozlamadagi kun soni. */
+  const orderTypeLeadDays = useMemo(() => {
+    const rules = formData?.promiseRules;
+    if (!rules?.autoPromiseEnabled) return null;
+    return {
+      standard: leadDaysFor("standard", rules),
+      express: leadDaysFor("express", rules),
+    };
+  }, [formData?.promiseRules]);
+  const followUpReasonCategory = useWatch({
+    control: form.control,
+    name: "followUpReasonCategory",
+  });
+  const declinedReasonCategory = useWatch({
+    control: form.control,
+    name: "declinedReasonCategory",
+  });
+  const debouncedPhone = useDebouncedValue(lookupPhone ?? "", 400);
   const isValidPhone = phoneSchema.safeParse(debouncedPhone).success;
 
   const { data: phoneCheck, isFetching: phoneChecking } = useQuery({
@@ -125,15 +207,20 @@ export function CreateOrderPage() {
     staleTime: 0,
   });
 
+  const { data: pendingFollowUp } = usePendingSalesFollowUp(
+    customerId || undefined,
+  );
+
   const clearCustomerFields = useCallback(() => {
-    form.setValue('customerId', '');
-    form.setValue('fullName', '');
-    form.setValue('phoneNumber2', '');
-    form.setValue('address', '');
-    form.setValue('segment', DEFAULT_OPERATOR_CALL_VALUES.segment);
-    form.setValue('source', DEFAULT_OPERATOR_CALL_VALUES.source);
-    form.setValue('sourceNote', '');
-  }, [form]);
+    form.setValue("customerId", "");
+    if (!urlFollowUpId) form.setValue("followUpId", "");
+    form.setValue("fullName", "");
+    form.setValue("phoneNumber2", "");
+    form.setValue("address", "");
+    form.setValue("segment", DEFAULT_OPERATOR_CALL_VALUES.segment);
+    form.setValue("source", DEFAULT_OPERATOR_CALL_VALUES.source);
+    form.setValue("sourceNote", "");
+  }, [form, urlFollowUpId]);
 
   // Telefon bo'yicha qidiruv tugagach mijoz maydonlari to'ldiriladi (yoki
   // tozalanadi). Bu — formani tashqi ma'lumot bilan sinxronlash, shuning uchun
@@ -147,38 +234,56 @@ export function CreateOrderPage() {
 
     if (phoneCheck && !phoneCheck.available && phoneCheck.customer) {
       const customer = phoneCheck.customer;
-      form.setValue('customerId', customer.id);
-      form.setValue('fullName', customer.fullName);
-      form.setValue('phoneNumber2', customer.phoneNumber2 ?? '');
-      form.setValue('address', customer.address ?? '');
-      form.setValue('segment', customer.segment as OperatorCallFormData['segment']);
-      form.setValue('source', customer.source as OperatorCallFormData['source']);
-      form.setValue('sourceNote', customer.sourceNote ?? '');
+      form.setValue("customerId", customer.id);
+      form.setValue("fullName", customer.fullName);
+      form.setValue("phoneNumber2", customer.phoneNumber2 ?? "");
+      form.setValue("address", customer.address ?? "");
+      form.setValue(
+        "segment",
+        customer.segment as OperatorCallFormData["segment"],
+      );
+      form.setValue(
+        "source",
+        customer.source as OperatorCallFormData["source"],
+      );
+      form.setValue("sourceNote", customer.sourceNote ?? "");
       return;
     }
 
     clearCustomerFields();
-  }, [phoneCheck, phoneChecking, debouncedPhone, isValidPhone, form, clearCustomerFields]);
+  }, [
+    phoneCheck,
+    phoneChecking,
+    debouncedPhone,
+    isValidPhone,
+    form,
+    clearCustomerFields,
+  ]);
+
+  useEffect(() => {
+    if (urlFollowUpId || !pendingFollowUp?.id) return;
+    form.setValue("followUpId", pendingFollowUp.id);
+  }, [pendingFollowUp?.id, urlFollowUpId, form]);
 
   /** Qidiruv tugadi — mijoz maydonlarini ko'rsatish mumkin. */
   const lookupReady = isValidPhone && !phoneChecking;
 
   useEffect(() => {
     if (!sameAsPickupDriver) return;
-    form.setValue('deliveryDriverId', driverId ?? '');
+    form.setValue("deliveryDriverId", driverId ?? "");
   }, [driverId, sameAsPickupDriver, form]);
 
   const onSubmit = async (data: OperatorCallFormData) => {
     const result = await handleCall.mutateAsync(data);
-    if (result.outcome === 'order' && result.order) {
+    if (result.outcome === "order" && result.order) {
       navigate(`/orders/${result.order.id}`);
       return;
     }
-    if (result.outcome === 'follow_up') {
-      navigate('/follow-ups');
+    if (result.outcome === "follow_up") {
+      navigate("/follow-ups/scheduled");
       return;
     }
-    navigate('/orders');
+    navigate("/orders");
   };
 
   // Obuna tugagan bo'lsa formani ochish ma'nosiz — server baribir 402 beradi.
@@ -188,11 +293,12 @@ export function CreateOrderPage() {
   if (isLoading) return <LoadingState />;
 
   const drivers = [
-    { value: '', label: t('createOrder.fields.driverPool') },
-    ...(formData?.drivers.map((d) => ({ value: d.id, label: d.fullName })) ?? []),
+    { value: "", label: t("createOrder.fields.driverPool") },
+    ...(formData?.drivers.map((d) => ({ value: d.id, label: d.fullName })) ??
+      []),
   ];
   const onSiteWashers = [
-    { value: '', label: t('createOrder.fields.onSiteWasherPool') },
+    { value: "", label: t("createOrder.fields.onSiteWasherPool") },
     ...(formData?.onSiteWashers.map((worker) => ({
       value: worker.id,
       label: worker.fullName,
@@ -200,18 +306,25 @@ export function CreateOrderPage() {
   ];
 
   const hasExistingCustomer = Boolean(customerId);
-  const showNewCustomerFields = lookupReady && isValidPhone && !hasExistingCustomer;
+  const isInactiveCustomer = Boolean(phoneCheck?.inactive);
+  const showNewCustomerFields =
+    lookupReady && isValidPhone && !hasExistingCustomer;
+  const pendingFollowUpBanner = resolvePendingFollowUpBanner({
+    hasExistingCustomer,
+    urlFollowUpId,
+    pendingFollowUp,
+  });
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6 select-none">
       <PageHeader
-        title={t('operatorCall.title')}
-        description={t('operatorCall.description')}
+        title={t("operatorCall.title")}
+        description={t("operatorCall.description")}
         icon={Phone}
         action={
-          <Button variant="outline" onClick={() => navigate('/orders')}>
+          <Button variant="outline" onClick={() => navigate("/orders")}>
             <ArrowLeft size={16} />
-            {t('common.actions.back')}
+            {t("common.actions.back")}
           </Button>
         }
       />
@@ -220,31 +333,60 @@ export function CreateOrderPage() {
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>{t('operatorCall.sections.phone')}</CardTitle>
-              <CardDescription>{t('operatorCall.sections.phoneHint')}</CardDescription>
+              <CardTitle>{t("operatorCall.sections.phone")}</CardTitle>
+              <CardDescription>
+                {t("operatorCall.sections.phoneHint")}
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <FormInput<OperatorCallFormData>
                 name="lookupPhone"
-                label={t('common.fields.phone')}
+                label={t("common.fields.phone")}
                 phone
-                hint={
-                  phoneChecking && isValidPhone
-                    ? t('customers.validation.phoneChecking')
-                    : undefined
-                }
+                checking={phoneChecking && isValidPhone}
               />
 
               {hasExistingCustomer && phoneCheck?.customer ? (
-                <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/20">
-                  <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+                <div
+                  className={cn(
+                    "flex items-start gap-3 rounded-xl border p-4",
+                    isInactiveCustomer
+                      ? "border-amber-200 bg-amber-50/50 dark:border-amber-900/40 dark:bg-amber-950/20"
+                      : "border-emerald-200 bg-emerald-50/50 dark:border-emerald-900/40 dark:bg-emerald-950/20",
+                  )}
+                >
+                  <div
+                    className={cn(
+                      "flex size-11 shrink-0 items-center justify-center rounded-xl",
+                      isInactiveCustomer
+                        ? "bg-amber-100 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400"
+                        : "bg-emerald-100 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400",
+                    )}
+                  >
                     <User className="size-5" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-semibold">{phoneCheck.customer.fullName}</p>
-                      <CustomerSegmentBadge segment={phoneCheck.customer.segment} />
+                      <p className="font-semibold">
+                        {phoneCheck.customer.fullName}
+                      </p>
+                      <CustomerSegmentBadge
+                        segment={phoneCheck.customer.segment}
+                      />
+                      {phoneCheck.customer.isBlacklisted ? (
+                        <CustomerBlacklistBadge />
+                      ) : null}
                     </div>
+                    {phoneCheck.customer.isBlacklisted ? (
+                      <p className="mt-1 text-sm text-destructive">
+                        {t("customers.blacklistWarning")}
+                      </p>
+                    ) : null}
+                    {isInactiveCustomer ? (
+                      <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
+                        {t("customers.inactiveOrderHint")}
+                      </p>
+                    ) : null}
                     <p className="mt-0.5 text-sm text-muted-foreground">
                       {formatPhoneOrDash(phoneCheck.customer.phoneNumber)}
                     </p>
@@ -257,13 +399,60 @@ export function CreateOrderPage() {
                 </div>
               ) : null}
 
-              {showNewCustomerFields ? (
-                <div className="space-y-3 rounded-lg border border-dashed p-4">
-                  <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                    <UserPlus size={16} />
-                    {t('operatorCall.newCustomer')}
+              {pendingFollowUpBanner === "discovered" ? (
+                <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-800/40 dark:bg-amber-950/20">
+                  <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
+                    <CalendarClock className="size-5" />
                   </div>
-                  <OperatorCallNewCustomerFields />
+                  <div className="min-w-0 space-y-1">
+                    <p className="font-semibold text-amber-900 dark:text-amber-200">
+                      {t("operatorCall.pendingFollowUp.title")}
+                    </p>
+                    <p className="text-sm text-amber-800/90 dark:text-amber-300/90">
+                      {t("operatorCall.pendingFollowUp.description", {
+                        date: formatDateTime(pendingFollowUp!.scheduledAt),
+                      })}
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+
+              {pendingFollowUpBanner === "fromScheduled" ? (
+                <div className="flex items-start gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4 dark:border-primary/30 dark:bg-primary/10">
+                  <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary dark:bg-primary/15">
+                    <CalendarClock className="size-5" />
+                  </div>
+                  <div className="min-w-0 space-y-1">
+                    <p className="font-semibold text-foreground">
+                      {t("operatorCall.pendingFollowUp.fromScheduled.title")}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {t(
+                        "operatorCall.pendingFollowUp.fromScheduled.description",
+                      )}
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+
+              {showNewCustomerFields ? (
+                <div className="overflow-hidden rounded-xl border border-primary/20 bg-primary/3 dark:border-primary/30 dark:bg-transparent">
+                  <div className="flex items-start gap-3 border-b border-primary/10 px-4 py-3.5 dark:border-primary/20 sm:px-5">
+                    <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary dark:bg-primary/15">
+                      <UserPlus className="size-5" />
+                    </div>
+                    <div className="min-w-0 pt-0.5">
+                      <p className="font-semibold text-foreground">
+                        {t("operatorCall.newCustomer")}
+                      </p>
+                      <p className="mt-0.5 text-sm text-muted-foreground">
+                        {t("operatorCall.newCustomerHint")}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="px-4 py-4 sm:px-5 sm:py-5">
+                    <OperatorCallNewCustomerFields />
+                  </div>
                 </div>
               ) : null}
             </CardContent>
@@ -273,8 +462,10 @@ export function CreateOrderPage() {
             <>
               <Card>
                 <CardHeader>
-                  <CardTitle>{t('operatorCall.sections.outcome')}</CardTitle>
-                  <CardDescription>{t('operatorCall.sections.outcomeHint')}</CardDescription>
+                  <CardTitle>{t("operatorCall.sections.outcome")}</CardTitle>
+                  <CardDescription>
+                    {t("operatorCall.sections.outcomeHint")}
+                  </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="grid gap-3 sm:grid-cols-3">
@@ -285,28 +476,36 @@ export function CreateOrderPage() {
                         <button
                           key={option.value}
                           type="button"
-                          onClick={() => form.setValue('outcome', option.value)}
+                          disabled={
+                            option.value === "order" && isInactiveCustomer
+                          }
+                          onClick={() => form.setValue("outcome", option.value)}
                           className={cn(
-                            'group flex flex-col items-center gap-2.5 rounded-xl border p-4 text-center text-sm transition-all',
+                            "group flex flex-col items-center gap-2.5 rounded-xl border p-4 text-center text-sm transition-all",
+                            option.value === "order" &&
+                              isInactiveCustomer &&
+                              "cursor-not-allowed opacity-50",
                             selected
                               ? outcomeSelectedCard[option.tone]
-                              : 'border-border hover:border-muted-foreground/30 hover:bg-muted/40',
+                              : "border-border hover:border-muted-foreground/30 hover:bg-muted/40",
                           )}
                         >
                           <span
                             className={cn(
-                              'flex size-11 items-center justify-center rounded-full transition-colors',
+                              "flex size-11 items-center justify-center rounded-full transition-colors",
                               selected
                                 ? outcomeSelectedChip[option.tone]
-                                : 'bg-muted text-muted-foreground group-hover:bg-muted/70',
+                                : "bg-muted text-muted-foreground group-hover:bg-muted/70",
                             )}
                           >
                             <Icon size={20} />
                           </span>
                           <span
                             className={cn(
-                              'font-medium',
-                              selected ? outcomeSelectedText[option.tone] : 'text-foreground',
+                              "font-medium",
+                              selected
+                                ? outcomeSelectedText[option.tone]
+                                : "text-foreground",
                             )}
                           >
                             {t(option.labelKey)}
@@ -318,226 +517,537 @@ export function CreateOrderPage() {
                 </CardContent>
               </Card>
 
-              {outcome === 'order' ? (
+              {outcome === "order" ? (
                 <Card>
                   <CardHeader>
-                    <CardTitle>{t('createOrder.sections.basicInfo')}</CardTitle>
+                    <CardTitle>{t("createOrder.sections.basicInfo")}</CardTitle>
                     <CardDescription>
-                      {fulfillmentMode === 'on_site'
-                        ? t('createOrder.sections.basicInfoHintOnSite')
-                        : t('createOrder.sections.basicInfoHintV3')}
+                      {fulfillmentMode === "on_site"
+                        ? t("createOrder.sections.basicInfoHintOnSite")
+                        : t("createOrder.sections.basicInfoHintV3")}
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="grid gap-4">
-                    <FormSelect<OperatorCallFormData>
-                      name="priority"
-                      label={t('createOrder.fields.priority')}
-                      options={[
-                        { value: 'normal', label: t('orderPriority.normal') },
-                        { value: 'express', label: t('orderPriority.express') },
-                      ]}
-                    />
-                    {priority === 'express' ? (
-                      <FormTextarea<OperatorCallFormData>
-                        name="priorityReason"
-                        label={t('createOrder.fields.priorityReason')}
-                        placeholder={t('createOrder.fields.priorityReasonPlaceholder')}
-                        hint={t('createOrder.fields.priorityReasonHint')}
-                      />
-                    ) : null}
-                    <FormInput<OperatorCallFormData>
-                      name="promisedAt"
-                      type="datetime-local"
-                      label={t('createOrder.fields.promisedAt')}
-                      hint={t('createOrder.fields.promisedAtHint')}
-                    />
+                    {/*
+                      Tur — ikkita aniq tanlov: dropdown emas, kartalar.
+                      Shoshilinch alohida (turdan mustaqil).
+                    */}
                     <div className="space-y-2">
-                      <label className="text-sm font-medium">
-                        {t('createOrder.fields.fulfillmentMode')}
-                      </label>
-                      <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted p-1">
-                        {(['workshop', 'on_site'] as const).map((mode) => (
-                          <Button
-                            key={mode}
-                            type="button"
-                            variant={fulfillmentMode === mode ? 'default' : 'ghost'}
-                            onClick={() => form.setValue('fulfillmentMode', mode)}
-                          >
-                            {t(`fulfillmentMode.${mode}`)}
-                          </Button>
-                        ))}
+                      <p className="text-sm font-medium">
+                        {t("createOrder.fields.orderType")}
+                      </p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {(
+                          [
+                            {
+                              value: "standard" as const,
+                              icon: Clock3,
+                              hintKey:
+                                "createOrder.fields.orderTypeStandardHint",
+                            },
+                            {
+                              value: "express" as const,
+                              icon: Zap,
+                              hintKey:
+                                "createOrder.fields.orderTypeExpressHint",
+                            },
+                          ] as const
+                        ).map((option) => {
+                          const Icon = option.icon;
+                          const selected = orderType === option.value;
+                          const typeDays = orderTypeLeadDays?.[option.value];
+                          const hint =
+                            typeDays == null
+                              ? t(option.hintKey)
+                              : typeDays === 0
+                                ? t("createOrder.fields.orderTypeLeadSameDay")
+                                : t("createOrder.fields.orderTypeLeadDays", {
+                                    days: typeDays,
+                                  });
+                          return (
+                            <button
+                              key={option.value}
+                              type="button"
+                              onClick={() =>
+                                form.setValue("orderType", option.value, {
+                                  shouldDirty: true,
+                                  shouldValidate: true,
+                                })
+                              }
+                              className={cn(
+                                "flex items-center gap-3 rounded-xl border p-3.5 text-left transition-all",
+                                selected
+                                  ? "border-primary/50 bg-primary/5 ring-1 ring-primary/20 dark:border-primary/40 dark:bg-primary/10"
+                                  : "border-border hover:border-muted-foreground/30 hover:bg-muted/40",
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  "flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors",
+                                  selected
+                                    ? "bg-primary text-primary-foreground"
+                                    : "bg-muted text-muted-foreground",
+                                )}
+                              >
+                                <Icon className="size-4" />
+                              </span>
+                              <span className="min-w-0 flex-1 pt-0.5">
+                                <span
+                                  className={cn(
+                                    "block text-sm font-semibold",
+                                    selected
+                                      ? "text-primary"
+                                      : "text-foreground",
+                                  )}
+                                >
+                                  {t(`orderType.${option.value}`)}
+                                </span>
+                                <span className="mt-0.5 block text-sm text-muted-foreground">
+                                  {hint}
+                                </span>
+                              </span>
+                              {selected ? (
+                                <span
+                                  className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-primary text-primary-foreground"
+                                  aria-hidden
+                                >
+                                  <Check className="size-3 stroke-[3]" />
+                                </span>
+                              ) : null}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
-                    {fulfillmentMode === 'on_site' ? (
+
+                    <div
+                      className={cn(
+                        "flex items-start justify-between gap-3 rounded-xl border p-3.5 transition-colors",
+                        isUrgent
+                          ? "border-red-200/80 bg-red-50/80 dark:border-red-900/50 dark:bg-red-950/25"
+                          : "border-border",
+                      )}
+                    >
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span
+                          className={cn(
+                            "flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors",
+                            isUrgent
+                              ? "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400"
+                              : "bg-muted text-muted-foreground",
+                          )}
+                        >
+                          <TriangleAlert className="size-4" />
+                        </span>
+                        <div className="min-w-0 pt-0.5">
+                          <p className="text-sm font-semibold text-foreground">
+                            {t("createOrder.fields.isUrgent")}
+                          </p>
+                          <p className="mt-0.5 text-sm text-muted-foreground">
+                            {t("createOrder.fields.isUrgentHint")}
+                          </p>
+                        </div>
+                      </div>
+                      <Controller
+                        control={form.control}
+                        name="isUrgent"
+                        render={({ field }) => (
+                          <Switch
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                            aria-label={t("createOrder.fields.isUrgent")}
+                            className="mt-1 shrink-0"
+                          />
+                        )}
+                      />
+                    </div>
+                    {isUrgent ? (
+                      <FormTextarea<OperatorCallFormData>
+                        name="urgentReason"
+                        label={t("createOrder.fields.urgentReason")}
+                        placeholder={t(
+                          "createOrder.fields.urgentReasonPlaceholder",
+                        )}
+                        hint={t("createOrder.fields.urgentReasonHint")}
+                      />
+                    ) : null}
+
+                    {/*
+                      Avtomatik: faqat qoida (kun soni). Qo'lda: boshqa sana
+                      kelishilgani — qoida matni chalkashtirmasin.
+                    */}
+                    {leadDays != null ? (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/3 px-3.5 py-3 dark:border-primary/30 dark:bg-transparent">
+                        <div className="flex min-w-0 items-start gap-3">
+                          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary dark:bg-primary/15">
+                            <CalendarClock className="size-4" />
+                          </span>
+                          <p className="min-w-0 pt-2 text-sm text-foreground">
+                            {manualPromise
+                              ? t("createOrder.fields.promiseRuleManual")
+                              : t(
+                                  leadDays === 0
+                                    ? "createOrder.fields.promiseRuleSameDay"
+                                    : "createOrder.fields.promiseRule",
+                                  { days: leadDays },
+                                )}
+                          </p>
+                        </div>
+                        {manualPromise ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="shrink-0 text-primary hover:text-primary"
+                            onClick={() => {
+                              form.setValue("promisedAt", "", {
+                                shouldDirty: true,
+                              });
+                              setManualPromise(false);
+                            }}
+                          >
+                            {t("createOrder.fields.promisedAtUseAuto")}
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="shrink-0 text-primary hover:text-primary"
+                            onClick={() => setManualPromise(true)}
+                          >
+                            {t("createOrder.fields.promisedAtOverride")}
+                          </Button>
+                        )}
+                      </div>
+                    ) : null}
+                    {leadDays == null || manualPromise ? (
+                      <FormInput<OperatorCallFormData>
+                        name="promisedAt"
+                        type="datetime-local"
+                        label={t("createOrder.fields.promisedAt")}
+                        hint={t(
+                          leadDays == null
+                            ? "createOrder.fields.promisedAtHint"
+                            : "createOrder.fields.promisedAtManualHint",
+                        )}
+                      />
+                    ) : null}
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium">
+                        {t("createOrder.fields.fulfillmentMode")}
+                      </p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {(
+                          [
+                            {
+                              value: "workshop" as const,
+                              icon: Factory,
+                              hintKey:
+                                "createOrder.fields.fulfillmentModeWorkshopHint",
+                            },
+                            {
+                              value: "on_site" as const,
+                              icon: MapPin,
+                              hintKey:
+                                "createOrder.fields.fulfillmentModeOnSiteHint",
+                            },
+                          ] as const
+                        ).map((option) => {
+                          const Icon = option.icon;
+                          const selected = fulfillmentMode === option.value;
+                          return (
+                            <button
+                              key={option.value}
+                              type="button"
+                              onClick={() =>
+                                form.setValue("fulfillmentMode", option.value, {
+                                  shouldDirty: true,
+                                  shouldValidate: true,
+                                })
+                              }
+                              className={cn(
+                                "flex items-center gap-3 rounded-xl border p-3.5 text-left transition-all",
+                                selected
+                                  ? "border-primary bg-card shadow-sm dark:border-primary/60 dark:bg-elevated"
+                                  : "border-transparent bg-muted/55 hover:bg-muted dark:bg-muted/35 dark:hover:bg-muted/55",
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  "flex size-10 shrink-0 items-center justify-center rounded-full transition-colors",
+                                  selected
+                                    ? "bg-primary/15 text-primary"
+                                    : "bg-card text-muted-foreground dark:bg-background",
+                                )}
+                              >
+                                <Icon className="size-4" />
+                              </span>
+                              <span className="min-w-0 flex-1 pt-0.5">
+                                <span className="block text-sm font-semibold text-foreground">
+                                  {t(`fulfillmentMode.${option.value}`)}
+                                </span>
+                                <span className="mt-0.5 block text-sm text-muted-foreground">
+                                  {t(option.hintKey)}
+                                </span>
+                              </span>
+                              {selected ? (
+                                <span
+                                  className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-primary text-primary-foreground"
+                                  aria-hidden
+                                >
+                                  <Check className="size-3 stroke-[3]" />
+                                </span>
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    {fulfillmentMode === "on_site" ? (
                       <>
                         <FormSearchableSelect<OperatorCallFormData>
                           name="onSiteWasherId"
-                          label={t('createOrder.fields.onSiteWasher')}
+                          label={t("createOrder.fields.onSiteWasher")}
                           options={onSiteWashers}
                         />
                         <div>
                           <label className="mb-1 block text-sm font-medium">
-                            {t('createOrder.fields.onSiteScheduledAt')}
+                            {t("createOrder.fields.onSiteScheduledAt")}
                           </label>
                           <Input
                             type="datetime-local"
                             value={onSiteScheduledAt}
                             onChange={(e) =>
-                              form.setValue('onSiteScheduledAt', e.target.value)
+                              form.setValue("onSiteScheduledAt", e.target.value)
                             }
                           />
                         </div>
                         <FormTextarea<OperatorCallFormData>
                           name="onSiteNote"
-                          label={t('createOrder.fields.onSiteNote')}
+                          label={t("createOrder.fields.onSiteNote")}
                           placeholder={t(
-                            'createOrder.fields.onSiteNotePlaceholder',
+                            "createOrder.fields.onSiteNotePlaceholder",
                           )}
                         />
                       </>
                     ) : (
                       <>
-                        <FormSelect<OperatorCallFormData>
-                          name="pickupMode"
-                          label={t('createOrder.fields.pickupMode')}
-                          options={[
-                            { value: 'driver', label: t('createOrder.logisticsMode.driver') },
-                            { value: 'customer', label: t('createOrder.logisticsMode.customerPickup') },
-                          ]}
-                        />
-                        <FormSelect<OperatorCallFormData>
-                          name="deliveryMode"
-                          label={t('createOrder.fields.deliveryMode')}
-                          options={[
-                            { value: 'driver', label: t('createOrder.logisticsMode.driver') },
-                            { value: 'customer', label: t('createOrder.logisticsMode.customerDelivery') },
-                          ]}
-                        />
-                        {pickupMode === 'driver' ? (
+                        <div className="grid gap-4 sm:grid-cols-2">
+                          <FormSelect<OperatorCallFormData>
+                            name="pickupMode"
+                            label={t("createOrder.fields.pickupMode")}
+                            options={[
+                              {
+                                value: "driver",
+                                label: t("createOrder.logisticsMode.driver"),
+                              },
+                              {
+                                value: "customer",
+                                label: t(
+                                  "createOrder.logisticsMode.customerPickup",
+                                ),
+                              },
+                            ]}
+                          />
+                          <FormSelect<OperatorCallFormData>
+                            name="deliveryMode"
+                            label={t("createOrder.fields.deliveryMode")}
+                            options={[
+                              {
+                                value: "driver",
+                                label: t("createOrder.logisticsMode.driver"),
+                              },
+                              {
+                                value: "customer",
+                                label: t(
+                                  "createOrder.logisticsMode.customerDelivery",
+                                ),
+                              },
+                            ]}
+                          />
+                        </div>
+                        {pickupMode === "driver" ? (
                           <>
-                            <FormSearchableSelect<OperatorCallFormData>
-                              name="driverId"
-                              label={t('createOrder.fields.pickupDriver')}
-                              options={drivers}
-                            />
-                            <div>
-                              <label className="mb-1 block text-sm font-medium">
-                                {t('createOrder.fields.pickupScheduledAt')}
-                              </label>
-                              <Input
-                                type="datetime-local"
-                                value={pickupScheduledAt}
-                                onChange={(e) =>
-                                  form.setValue('pickupScheduledAt', e.target.value)
-                                }
+                            <div className="grid gap-4 sm:grid-cols-2">
+                              <FormSearchableSelect<OperatorCallFormData>
+                                name="driverId"
+                                label={t("createOrder.fields.pickupDriver")}
+                                options={drivers}
                               />
+                              <div>
+                                <label className="mb-1 block text-sm font-medium">
+                                  {t("createOrder.fields.pickupScheduledAt")}
+                                </label>
+                                <Input
+                                  type="datetime-local"
+                                  value={pickupScheduledAt}
+                                  onChange={(e) =>
+                                    form.setValue(
+                                      "pickupScheduledAt",
+                                      e.target.value,
+                                    )
+                                  }
+                                />
+                              </div>
                             </div>
                             <FormTextarea<OperatorCallFormData>
                               name="driverNote"
-                              label={t('createOrder.fields.driverNote')}
-                              placeholder={t('createOrder.fields.driverNotePlaceholder')}
+                              label={t("createOrder.fields.driverNote")}
+                              placeholder={t(
+                                "createOrder.fields.driverNotePlaceholder",
+                              )}
                             />
                           </>
                         ) : (
                           <p className="text-sm text-muted-foreground">
-                            {t('createOrder.fields.customerPickupHint')}
+                            {t("createOrder.fields.customerPickupHint")}
                           </p>
                         )}
-                        {deliveryMode === 'driver' ? (
+                        {deliveryMode === "driver" ? (
                           <>
-                            {pickupMode === 'driver' ? (
-                              <label className="flex cursor-pointer items-center gap-3">
-                                <input
-                                  type="checkbox"
-                                  className="size-4 rounded accent-primary"
+                            {pickupMode === "driver" ? (
+                              <label className="flex cursor-pointer items-center gap-3 select-none">
+                                <Checkbox
                                   checked={sameAsPickupDriver}
                                   onChange={(e) => {
                                     const checked = e.target.checked;
-                                    form.setValue('sameAsPickupDriver', checked);
+                                    form.setValue(
+                                      "sameAsPickupDriver",
+                                      checked,
+                                    );
                                     if (checked) {
-                                      form.setValue('deliveryDriverId', driverId ?? '');
+                                      form.setValue(
+                                        "deliveryDriverId",
+                                        driverId ?? "",
+                                      );
                                     }
                                   }}
                                 />
                                 <span className="text-sm font-medium">
-                                  {t('createOrder.fields.sameAsPickupDriver')}
+                                  {t("createOrder.fields.sameAsPickupDriver")}
                                 </span>
                               </label>
                             ) : null}
-                            {pickupMode !== 'driver' || !sameAsPickupDriver ? (
+                            {pickupMode !== "driver" || !sameAsPickupDriver ? (
                               <FormSearchableSelect<OperatorCallFormData>
                                 name="deliveryDriverId"
-                                label={t('createOrder.fields.deliveryDriver')}
+                                label={t("createOrder.fields.deliveryDriver")}
                                 options={drivers}
                               />
                             ) : null}
                           </>
                         ) : (
                           <p className="text-sm text-muted-foreground">
-                            {t('createOrder.fields.customerDeliveryHint')}
+                            {t("createOrder.fields.customerDeliveryHint")}
                           </p>
                         )}
                       </>
                     )}
                     <FormTextarea<OperatorCallFormData>
                       name="notes"
-                      label={t('common.fields.notes')}
-                      placeholder={t('createOrder.fields.notesPlaceholder')}
+                      label={t("common.fields.notes")}
+                      placeholder={t("createOrder.fields.notesPlaceholder")}
                     />
                   </CardContent>
                 </Card>
               ) : null}
 
-              {outcome === 'order' && formData?.services?.length ? (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>{t('createOrder.sections.discount')}</CardTitle>
-                    <CardDescription>{t('createOrder.sections.discountHint')}</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <OrderDiscountSection services={formData.services} />
-                  </CardContent>
-                </Card>
+              {outcome === "order" && formData?.services?.length ? (
+                <>
+                  <Card>
+                    <CardContent className="pt-6">
+                      <OrderAgreedPriceSection services={formData.services} />
+                    </CardContent>
+                  </Card>
+                  <Card>
+                    <CardContent className="pt-6">
+                      <OrderPercentDiscountSection />
+                    </CardContent>
+                  </Card>
+                </>
               ) : null}
 
-              {outcome === 'follow_up' ? (
+              {outcome === "follow_up" ? (
                 <Card>
                   <CardHeader>
-                    <CardTitle>{t('operatorCall.sections.followUp')}</CardTitle>
-                    <CardDescription>{t('operatorCall.sections.followUpHint')}</CardDescription>
+                    <CardTitle>{t("operatorCall.sections.followUp")}</CardTitle>
+                    <CardDescription>
+                      {t("operatorCall.sections.followUpHint")}
+                    </CardDescription>
                   </CardHeader>
                   <CardContent className="grid gap-4">
                     <div>
                       <label className="mb-1 block text-sm font-medium">
-                        {t('operatorCall.fields.scheduledAt')}
+                        {t("operatorCall.fields.scheduledAt")}
                       </label>
                       <Input
                         type="datetime-local"
                         value={followUpScheduledAt}
-                        onChange={(e) => form.setValue('followUpScheduledAt', e.target.value)}
+                        onChange={(e) =>
+                          form.setValue("followUpScheduledAt", e.target.value)
+                        }
                       />
                     </div>
-                    <FormTextarea<OperatorCallFormData>
-                      name="followUpNotes"
-                      label={t('common.fields.notes')}
-                      placeholder={t('operatorCall.fields.followUpNotesPlaceholder')}
+                    <FormSelect<OperatorCallFormData>
+                      name="followUpReasonCategory"
+                      label={t("operatorCall.fields.followUpReasonCategory")}
+                      placeholder={t("common.actions.select")}
+                      options={followUpDeferReasonOptions}
+                      hint={
+                        followUpReasonCategory &&
+                        followUpReasonCategory !== "other"
+                          ? t(
+                              `followUpDeferReasonHints.${followUpReasonCategory}`,
+                            )
+                          : undefined
+                      }
                     />
+                    {followUpReasonCategory === "other" ? (
+                      <FormTextarea<OperatorCallFormData>
+                        name="followUpNotes"
+                        label={t("common.fields.notes")}
+                        placeholder={t(
+                          "operatorCall.fields.followUpNotesPlaceholder",
+                        )}
+                      />
+                    ) : null}
                   </CardContent>
                 </Card>
               ) : null}
 
-              {outcome === 'declined' ? (
+              {outcome === "declined" ? (
                 <Card>
                   <CardHeader>
-                    <CardTitle>{t('operatorCall.sections.declined')}</CardTitle>
-                    <CardDescription>{t('operatorCall.sections.declinedHint')}</CardDescription>
+                    <CardTitle>{t("operatorCall.sections.declined")}</CardTitle>
+                    <CardDescription>
+                      {t("operatorCall.sections.declinedHint")}
+                    </CardDescription>
                   </CardHeader>
-                  <CardContent>
-                    <FormTextarea<OperatorCallFormData>
-                      name="declinedNote"
-                      label={t('operatorCall.fields.declinedNote')}
-                      placeholder={t('operatorCall.fields.declinedNotePlaceholder')}
+                  <CardContent className="grid gap-4">
+                    <FormSelect<OperatorCallFormData>
+                      name="declinedReasonCategory"
+                      label={t("operatorCall.fields.declinedReasonCategory")}
+                      placeholder={t("common.actions.select")}
+                      options={operatorDeclineReasonOptions}
+                      hint={
+                        declinedReasonCategory &&
+                        declinedReasonCategory !== "other"
+                          ? t(
+                              `operatorDeclineReasonHints.${declinedReasonCategory}`,
+                            )
+                          : undefined
+                      }
                     />
+                    {declinedReasonCategory === "other" ? (
+                      <FormTextarea<OperatorCallFormData>
+                        name="declinedNote"
+                        label={t("operatorCall.fields.declinedNote")}
+                        placeholder={t(
+                          "operatorCall.fields.declinedNotePlaceholder",
+                        )}
+                      />
+                    ) : null}
                   </CardContent>
                 </Card>
               ) : null}
@@ -547,14 +1057,18 @@ export function CreateOrderPage() {
                   type="button"
                   variant="outline"
                   className="sm:flex-1"
-                  onClick={() => navigate('/orders')}
+                  onClick={() => navigate("/orders")}
                 >
-                  {t('common.actions.cancel')}
+                  {t("common.actions.cancel")}
                 </Button>
-                <Button type="submit" disabled={handleCall.isPending} className="sm:flex-1">
+                <Button
+                  type="submit"
+                  disabled={handleCall.isPending}
+                  className="sm:flex-1"
+                >
                   {handleCall.isPending
-                    ? t('common.actions.saving')
-                    : t('operatorCall.actions.submit')}
+                    ? t("common.actions.saving")
+                    : t("operatorCall.actions.submit")}
                 </Button>
               </div>
             </>

@@ -14,6 +14,11 @@ import {
   Calendar,
   CreditCard,
   Coins,
+  Ban,
+  CircleCheck,
+  Trash2,
+  ShieldAlert,
+  MoreHorizontal,
 } from 'lucide-react';
 import { queryKeys } from '@/api';
 import {
@@ -21,6 +26,9 @@ import {
   useCustomer,
   useCustomerLocationHistory,
   useUpdateCustomer,
+  useDeleteCustomer,
+  useToggleCustomerActive,
+  useToggleCustomerBlacklist,
   customerToFormValues,
   DEFAULT_CUSTOMER_FORM_VALUES,
   type UpdateCustomerFormData,
@@ -32,8 +40,8 @@ import {
 } from '@/modules/orders';
 import { CustomerFormFields } from '@/components/customers/CustomerFormFields';
 import { CustomerSegmentBadge } from '@/components/customers/CustomerSegmentBadge';
-import {
-  PageHeader,
+import { CustomerBlacklistBadge } from '@/components/customers/CustomerBlacklistBadge';
+import { PageHeader,
   LoadingState,
   ErrorAlert,
   PaginatedListView,
@@ -46,11 +54,19 @@ import {
   segmentTabsShell,
   segmentTabsList,
   segmentTabsTrigger,
+  ConfirmDialog,
 } from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { Form } from '@/components/ui/form';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -74,7 +90,7 @@ import { CallLogsTable } from '@/components/follow-ups/CallLogsTable';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { useAuthStore } from '@/stores/auth-store';
-import { canManageCustomers, canCreateOrder } from '@/lib/role-access';
+import { canManageCustomers, canCreateOrder, canDeleteCustomer } from '@/lib/role-access';
 import { CustomerDebtDialog } from '@/components/customers/CustomerDebtDialog';
 import { FinanceSummaryCard } from './finance/FinanceSummaryCard';
 import { useCustomerPayments, type CustomerPayment } from '@/modules/payments';
@@ -90,7 +106,11 @@ export function CustomerDetailPage() {
   const canEditCustomer = canManageCustomers(role);
   // Yangi buyurtma yaratish — admin/operator; kassir yarata olmaydi.
   const canCreate = canCreateOrder(role);
+  const canDelete = canDeleteCustomer(role);
   const [debtDialogOpen, setDebtDialogOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [blockOpen, setBlockOpen] = useState(false);
+  const [blacklistOpen, setBlacklistOpen] = useState(false);
   const { orderStatus, orderStatusOptions, customerCallLogTypeOptions, paymentMethods } =
     useLabels();
   const paymentMethodLabel = (code: string) =>
@@ -101,6 +121,9 @@ export function CustomerDetailPage() {
   const { data: customer, isLoading, error } = useCustomer(id);
   const { data: locationHistory = [] } = useCustomerLocationHistory(id);
   const updateCustomer = useUpdateCustomer(id ?? '');
+  const deleteCustomer = useDeleteCustomer();
+  const toggleActive = useToggleCustomerActive();
+  const toggleBlacklist = useToggleCustomerBlacklist();
   const orderFilters = useListFilters({ status: '' }, 300, {
     defaultSortBy: 'createdAt',
     defaultSortOrder: 'desc',
@@ -131,6 +154,30 @@ export function CustomerDetailPage() {
     setEditing(false);
   };
 
+  const handleDelete = async () => {
+    if (!id) return;
+    await deleteCustomer.mutateAsync(id);
+    navigate('/customers');
+  };
+
+  const handleToggleActive = async () => {
+    if (!customer) return;
+    await toggleActive.mutateAsync({
+      id: customer.id,
+      isActive: !customer.isActive,
+    });
+    setBlockOpen(false);
+  };
+
+  const handleToggleBlacklist = async () => {
+    if (!customer) return;
+    await toggleBlacklist.mutateAsync({
+      id: customer.id,
+      isBlacklisted: !customer.isBlacklisted,
+    });
+    setBlacklistOpen(false);
+  };
+
   if (isLoading) return <LoadingState />;
 
   if (error || !customer) {
@@ -139,7 +186,7 @@ export function CustomerDetailPage() {
         <ErrorAlert message={getErrorMessage(error) ?? t('customers.empty.title')} />
         <Button variant="outline" asChild>
           <Link to="/customers">
-            <ArrowLeft className="size-4" />
+            <ArrowLeft size={16} />
             {t('common.actions.back')}
           </Link>
         </Button>
@@ -159,16 +206,65 @@ export function CustomerDetailPage() {
         description={t('customers.detail.description')}
         icon={User}
         action={
-          <div className="flex gap-2">
-            {tab === 'profile' && !editing && canEditCustomer && (
-              <Button variant="outline" onClick={() => setEditing(true)}>
-                <Pencil className="size-4" />
-                {t('customers.edit.title')}
-              </Button>
-            )}
+          <div className="flex flex-wrap items-center gap-2">
+            {canEditCustomer || canDelete ? (
+              <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="gap-2">
+                  <MoreHorizontal className="size-4" />
+                  {t('common.fields.actions')}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {canEditCustomer ? (
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setTab('profile');
+                      setEditing(true);
+                    }}
+                  >
+                    <Pencil className="size-4" />
+                    {t('common.actions.edit')}
+                  </DropdownMenuItem>
+                ) : null}
+                {canEditCustomer ? (
+                  <DropdownMenuItem onClick={() => setBlacklistOpen(true)}>
+                    <ShieldAlert className="size-4" />
+                    {customer.isBlacklisted
+                      ? t('customers.blacklist.remove')
+                      : t('customers.blacklist.add')}
+                  </DropdownMenuItem>
+                ) : null}
+                {canEditCustomer ? (
+                  <DropdownMenuItem onClick={() => setBlockOpen(true)}>
+                    {customer.isActive ? (
+                      <Ban className="size-4" />
+                    ) : (
+                      <CircleCheck className="size-4" />
+                    )}
+                    {customer.isActive
+                      ? t('customers.block.deactivate')
+                      : t('customers.block.activate')}
+                  </DropdownMenuItem>
+                ) : null}
+                {canDelete ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onClick={() => setDeleteOpen(true)}
+                    >
+                      <Trash2 className="size-4" />
+                      {t('common.actions.delete')}
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            ) : null}
             <Button variant="outline" asChild>
               <Link to="/customers">
-                <ArrowLeft className="size-4" />
+                <ArrowLeft size={16} />
                 {t('common.actions.back')}
               </Link>
             </Button>
@@ -187,6 +283,10 @@ export function CustomerDetailPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <p className="text-lg font-bold tracking-tight">{customer.fullName}</p>
                 <CustomerSegmentBadge segment={customer.segment} />
+                {customer.isBlacklisted && <CustomerBlacklistBadge />}
+                {!customer.isActive && (
+                  <Badge variant="danger">{t('common.status.inactive')}</Badge>
+                )}
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-muted-foreground">
                 <a
@@ -217,7 +317,7 @@ export function CustomerDetailPage() {
                   {t('common.actions.call')}
                 </a>
               </Button>
-              {canCreate && (
+              {canCreate && customer.isActive && (
                 <Button size="sm" asChild>
                   <Link
                     to={`/orders/new?customerId=${customer.id}&phone=${encodeURIComponent(customer.phoneNumber)}`}
@@ -285,9 +385,15 @@ export function CustomerDetailPage() {
         />
       )}
 
-      {customer.segment === 'blacklist' && (
+      {customer.isBlacklisted && (
         <Alert variant="destructive">
           <AlertDescription>{t('customers.blacklistWarning')}</AlertDescription>
+        </Alert>
+      )}
+
+      {!customer.isActive && (
+        <Alert variant="destructive">
+          <AlertDescription>{t('customers.inactiveBanner')}</AlertDescription>
         </Alert>
       )}
 
@@ -350,8 +456,14 @@ export function CustomerDetailPage() {
             </Card>
           ) : (
             <Card>
-              <CardHeader>
+              <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
                 <CardTitle>{t('customers.detail.title')}</CardTitle>
+                {canEditCustomer ? (
+                  <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                    <Pencil className="size-4" />
+                    {t('common.actions.edit')}
+                  </Button>
+                ) : null}
               </CardHeader>
               <CardContent className="space-y-3">
                 {[
@@ -696,6 +808,61 @@ export function CustomerDetailPage() {
           </PaginatedListView>
         </TabsContent>
       </Tabs>
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={t('customers.delete.title')}
+        description={t('customers.delete.description', { name: customer.fullName })}
+        onConfirm={handleDelete}
+        isLoading={deleteCustomer.isPending}
+      />
+
+      <ConfirmDialog
+        open={blockOpen}
+        onOpenChange={setBlockOpen}
+        title={
+          customer.isActive
+            ? t('customers.block.deactivateTitle')
+            : t('customers.block.activateTitle')
+        }
+        description={
+          customer.isActive
+            ? t('customers.block.deactivateDescription', { name: customer.fullName })
+            : t('customers.block.activateDescription', { name: customer.fullName })
+        }
+        confirmLabel={
+          customer.isActive
+            ? t('customers.block.deactivate')
+            : t('customers.block.activate')
+        }
+        confirmVariant={customer.isActive ? 'destructive' : 'default'}
+        onConfirm={handleToggleActive}
+        isLoading={toggleActive.isPending}
+      />
+
+      <ConfirmDialog
+        open={blacklistOpen}
+        onOpenChange={setBlacklistOpen}
+        title={
+          customer.isBlacklisted
+            ? t('customers.blacklist.removeTitle')
+            : t('customers.blacklist.addTitle')
+        }
+        description={
+          customer.isBlacklisted
+            ? t('customers.blacklist.removeDescription', { name: customer.fullName })
+            : t('customers.blacklist.addDescription', { name: customer.fullName })
+        }
+        confirmLabel={
+          customer.isBlacklisted
+            ? t('customers.blacklist.remove')
+            : t('customers.blacklist.add')
+        }
+        confirmVariant={customer.isBlacklisted ? 'default' : 'destructive'}
+        onConfirm={handleToggleBlacklist}
+        isLoading={toggleBlacklist.isPending}
+      />
     </div>
   );
 }

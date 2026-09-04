@@ -39,6 +39,18 @@ export const paymentsApi = {
       .post(`/payments/${paymentId}/confirm-handover`, amount != null ? { amount } : {})
       .then((r) => r.data),
 
+  resolveDigitalHandover: (
+    paymentId: string,
+    data: {
+      verifiedAmount: number;
+      reason?: string;
+      note?: string;
+    },
+  ) =>
+    api
+      .post(`/payments/${paymentId}/resolve-digital-handover`, data)
+      .then((r) => r.data),
+
   confirmDriverHandover: (driverId: string) =>
     api.post<{ confirmed: number; total: string }>('/payments/confirm-driver-handover', { driverId }).then((r) => r.data),
 
@@ -93,8 +105,13 @@ export const paymentsApi = {
   repayDebt: (
     customerId: string,
     data: {
-      amount: number;
+      amount?: number;
       paymentMethod?: string;
+      lines?: Array<{
+        paymentMethod: string;
+        amount: number;
+        receiptUrl?: string | null;
+      }>;
       waiveAmount?: number;
       waiveType?: string;
       waiveReason?: string;
@@ -113,6 +130,63 @@ export const paymentsApi = {
   getCustomerPayments: (customerId: string) =>
     api
       .get<CustomerPayment[]>(`/payments/customers/${customerId}/payments`)
+      .then((r) => r.data),
+
+  getPendingWaiverRequests: () =>
+    api.get<WaiverRequestRow[]>('/payments/waiver-requests/pending').then((r) => r.data),
+
+  getPendingWaiverRequestsCount: () =>
+    api
+      .get<{ count: number }>('/payments/waiver-requests/pending/count')
+      .then((r) => r.data.count),
+
+  approveWaiverRequest: (id: string) =>
+    api.patch<WaiverRequestRow>(`/payments/waiver-requests/${id}/approve`).then((r) => r.data),
+
+  rejectWaiverRequest: (id: string, rejectReason: string) =>
+    api
+      .patch<{ request: WaiverRequestRow; liabilityId: string }>(
+        `/payments/waiver-requests/${id}/reject`,
+        { rejectReason },
+      )
+      .then((r) => r.data),
+
+  getMyLiabilitiesSummary: () =>
+    api
+      .get<{ openCount: number; openTotal: number }>('/payments/my-liabilities/summary')
+      .then((r) => r.data),
+
+  getMyPendingWaivers: () =>
+    api.get<WaiverRequestRow[]>('/payments/my-waivers/pending').then((r) => r.data),
+
+  getMyWaiversPendingCount: () =>
+    api
+      .get<{ count: number }>('/payments/my-waivers/pending/count')
+      .then((r) => r.data.count),
+
+  getStaffLiabilitiesSummary: () =>
+    api
+      .get<{
+        totalCount: number;
+        totalAmount: number;
+        openCount: number;
+        openTotal: number;
+      }>('/payments/staff-liabilities/summary')
+      .then((r) => r.data),
+
+  getStaffLiabilityWorkers: () =>
+    api
+      .get<{ id: string; fullName: string; role: string }[]>(
+        '/payments/staff-liabilities/workers',
+      )
+      .then((r) => r.data),
+
+  settleStaffLiability: (
+    id: string,
+    data: { method: 'cash' | 'payroll'; note?: string },
+  ) =>
+    api
+      .patch<StaffLiabilityRow>(`/payments/staff-liabilities/${id}/settle`, data)
       .then((r) => r.data),
 };
 
@@ -136,4 +210,44 @@ export interface CustomerPayment {
   orderNumber: number | null;
   collectedByName: string | null;
   confirmedByName: string | null;
+}
+
+export interface WaiverRequestRow {
+  id: string;
+  orderId: string;
+  orderNumber: number | null;
+  customerName: string | null;
+  customerId: string | null;
+  amount: string;
+  reason: string;
+  waiveType: string | null;
+  status: string;
+  requestedById: string;
+  requestedByName: string | null;
+  requestedByRole: string;
+  reviewedByName: string | null;
+  reviewedAt: string | null;
+  rejectReason: string | null;
+  createdAt: string;
+}
+
+export interface StaffLiabilityRow {
+  id: string;
+  workerId: string;
+  workerName: string | null;
+  orderId: string;
+  orderNumber: number | null;
+  customerName: string | null;
+  amount: string;
+  status: string;
+  settlementMethod: string | null;
+  settledAt: string | null;
+  settlementNote: string | null;
+  waiverRequestId: string | null;
+  reviewedByName: string | null;
+  reviewedByRole: string | null;
+  rejectReason: string | null;
+  reviewedAt: string | null;
+  penaltyType: string;
+  createdAt: string;
 }

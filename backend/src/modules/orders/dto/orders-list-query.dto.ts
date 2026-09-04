@@ -1,5 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsIn,
   IsISO8601,
@@ -7,7 +9,7 @@ import {
   IsUUID,
   ValidateIf,
 } from 'class-validator';
-import { OrderLifecycleStatus, OrderPriority, OrderFulfillmentMode } from '../../../common/enums';
+import { OrderLifecycleStatus, OrderType, OrderFulfillmentMode } from '../../../common/enums';
 import { SearchPaginationQueryDto } from '../../../common/dto/search-query.dto';
 import { DateRangePeriod } from '../../../common/dto/date-range-query.dto';
 
@@ -22,10 +24,27 @@ export class OrdersListQueryDto extends SearchPaginationQueryDto {
   @IsEnum(OrderLifecycleStatus)
   status?: OrderLifecycleStatus;
 
-  @ApiPropertyOptional({ enum: OrderPriority })
+  @ApiPropertyOptional({ enum: OrderType, description: 'Buyurtma turi' })
   @IsOptional()
-  @IsEnum(OrderPriority)
-  priority?: OrderPriority;
+  @IsEnum(OrderType)
+  orderType?: OrderType;
+
+  @ApiPropertyOptional({
+    description: 'Faqat shoshilinch buyurtmalar',
+    type: Boolean,
+  })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  urgent?: boolean;
+
+  @ApiPropertyOptional({
+    enum: ['overdue', 'today'],
+    description: "Va'da/yetkazish muddati bo'yicha tez filtr",
+  })
+  @IsOptional()
+  @IsIn(['overdue', 'today'])
+  deadline?: 'overdue' | 'today';
 
   @ApiPropertyOptional({ enum: OrderFulfillmentMode })
   @IsOptional()
@@ -60,10 +79,19 @@ export class OrdersListQueryDto extends SearchPaginationQueryDto {
 }
 
 export class OperatorReadyQueryDto extends SearchPaginationQueryDto {
-  @ApiPropertyOptional({ enum: OrderPriority })
+  @ApiPropertyOptional({ enum: OrderType, description: 'Buyurtma turi' })
   @IsOptional()
-  @IsEnum(OrderPriority)
-  priority?: OrderPriority;
+  @IsEnum(OrderType)
+  orderType?: OrderType;
+
+  @ApiPropertyOptional({
+    description: 'Faqat shoshilinch buyurtmalar',
+    type: Boolean,
+  })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  urgent?: boolean;
 
   @ApiPropertyOptional({
     enum: ['unscheduled', 'scheduled'],

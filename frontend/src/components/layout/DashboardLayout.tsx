@@ -427,6 +427,7 @@ export function DashboardLayout() {
   const toggleSidebar = useSidebarStore((s) => s.toggle);
   const [menuOpen, setMenuOpen] = useState(false);
   const navItems = getNavItems(user?.role, perms, allowedActions);
+  const badges = useNavBadges();
 
   // Real vaqt bildirishnoma oqimini (SSE) ochamiz — butun ilova bo'ylab bitta ulanish.
   useRealtimeStream();
@@ -545,13 +546,14 @@ export function DashboardLayout() {
               gridTemplateColumns: `repeat(${mobileTabs.length + 1}, minmax(0, 1fr))`,
             }}
           >
-            {mobileTabs.map(({ to, labelKey, icon: Icon, excludeActivePaths }) => {
+            {mobileTabs.map(({ to, labelKey, icon: Icon, excludeActivePaths, badgeKey }) => {
               const isActive = isNavItemActive(
                 to,
                 location.pathname,
                 excludeActivePaths,
               );
               const label = mobileNavLabel(labelKey, t);
+              const badge = badgeKey ? badges[badgeKey] : undefined;
               return (
                 <NavLink
                   key={to}
@@ -563,11 +565,23 @@ export function DashboardLayout() {
                 >
                   <div
                     className={cn(
-                      'flex size-9 items-center justify-center rounded-md transition-colors',
+                      'relative flex size-9 items-center justify-center rounded-md transition-colors',
                       isActive ? 'bg-primary/15 text-primary' : 'text-muted-foreground',
                     )}
                   >
                     <Icon className="size-5" />
+                    {badge && badge.count > 0 ? (
+                      <span
+                        className={cn(
+                          'absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-semibold leading-none',
+                          badge.overdue
+                            ? 'bg-destructive text-destructive-foreground'
+                            : 'bg-primary text-primary-foreground',
+                        )}
+                      >
+                        {badge.count > 99 ? '99+' : badge.count}
+                      </span>
+                    ) : null}
                   </div>
                   <span
                     className={cn(

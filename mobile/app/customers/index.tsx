@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Linking, View } from 'react-native';
 import type { Customer } from '@/modules/customers';
 import {
-  CUSTOMER_SEGMENTS,
+  buildCustomerSegmentOptions,
   CUSTOMER_SOURCES,
   useCreateCustomer,
 } from '@/modules/customers';
@@ -131,10 +131,7 @@ export default function CustomersScreen() {
           onChange={(value) => filters.setFilter('segment', value)}
           options={[
             { value: '', label: t('common.dateFilter.all') },
-            ...CUSTOMER_SEGMENTS.map((value) => ({
-              value,
-              label: t(`customerSegment.${value}`),
-            })),
+            ...buildCustomerSegmentOptions(t, { withDescription: false }),
           ]}
         />
       </View>
@@ -276,10 +273,7 @@ function CreateCustomerSheet({
         label={t('customers.fields.segment')}
         value={segment}
         onChange={setSegment}
-        options={CUSTOMER_SEGMENTS.map((value) => ({
-          value,
-          label: t(`customerSegment.${value}`),
-        }))}
+        options={buildCustomerSegmentOptions(t)}
       />
       <Select
         label={t('customers.fields.source')}

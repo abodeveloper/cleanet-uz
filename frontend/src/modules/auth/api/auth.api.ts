@@ -52,6 +52,8 @@ interface CompanyProfile {
   waiverMaxAmount: string;
   waiverCommentThreshold: string;
   qualityCallEnabled: boolean;
+  /** Va'da muddati avtomatik hisoblansinmi. */
+  autoPromiseEnabled?: boolean;
   auditRetentionDays: number;
   orderHistoryRetentionDays?: number;
   telegramCustomerBotEnabled?: boolean;
@@ -70,6 +72,8 @@ interface CompanyProfile {
   actionPermissions?: StoredActionPermissions;
   /** Saqlangan maydon rejimlari (xom holda). */
   fieldRules?: Record<string, string>;
+  /** Vaqt qoidalari — hisoblangan holda (backend defaultlari qo'llangan). */
+  timingRules?: Record<string, number>;
 }
 
 
@@ -98,11 +102,20 @@ export const authApi = {
       waiverMaxAmount: Number(data.waiverMaxAmount) || 0,
       waiverCommentThreshold: Number(data.waiverCommentThreshold) || 0,
       qualityCallEnabled: data.qualityCallEnabled,
+      autoPromiseEnabled: data.autoPromiseEnabled,
       actionPermissions: {
         intake_confirm: serializeActionForm(data.intakePermissions),
         warehouse_place: serializeActionForm(data.warehousePermissions),
+        order_mark_urgent: serializeActionForm(data.urgentPermissions),
       },
       fieldRules: data.fieldRules,
+      // Formadagi matnlar songa aylantiriladi; chegaralarni backend qisadi.
+      timingRules: Object.fromEntries(
+        Object.entries(data.timingRules).map(([code, value]) => [
+          code,
+          Number(value) || 0,
+        ]),
+      ),
       auditRetentionDays: Number(data.auditRetentionDays) || 365,
       orderHistoryRetentionDays: Number(data.orderHistoryRetentionDays) || 0,
       telegramBotUsername: data.telegramBotUsername ?? '',

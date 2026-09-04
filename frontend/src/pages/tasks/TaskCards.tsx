@@ -3,7 +3,7 @@
 export {
   RewashBadge,
   WorkLogBadge,
-  PriorityBadge,
+  OrderBadges,
 } from './taskCardParts';
 export { DriverTaskCard } from './DriverTaskCard';
 export { QueueItemCard } from './QueueItemCard';

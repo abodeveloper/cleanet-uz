@@ -52,7 +52,7 @@ import { cn } from '@/lib/utils';
 import { surfaceWarning } from '@/lib/semantic-surfaces';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { MetricCard } from '@/pages/dashboard/_components';
-import { PriorityBadge } from '@/pages/tasks/taskCardParts';
+import { OrderBadges } from '@/pages/tasks/taskCardParts';
 import { DeadlineBadge } from '@/components/orders/DeadlineBadge';
 import { LeadStar } from '@/components/orders/TeamShareList';
 import { spotlightClass } from './spotlight-card';
@@ -102,14 +102,17 @@ function ItemChip({
   onManage: (item: WorkshopItemCard) => void;
 }) {
   const { t } = useTranslation();
-  const isExpress = item.priority === 'express';
+  const isUrgent = Boolean(item.isUrgent);
+  const isExpress = item.orderType === 'express';
   const borderAccent = item.isStuck
     ? 'border-l-red-500'
     : item.isRewash
       ? 'border-l-red-500'
-      : isExpress
-        ? 'border-l-amber-500'
-        : 'border-l-border';
+      : isUrgent
+        ? 'border-l-red-600'
+        : isExpress
+          ? 'border-l-amber-500'
+          : 'border-l-border';
 
   const canAssign =
     item.itemStatus === 'queued' || item.itemStatus === 'washed';
@@ -130,11 +133,12 @@ function ItemChip({
         share: formatShareValue(item.share),
       })
     : null;
-  const expressReason = isExpress ? item.priorityReason?.trim() : '';
+  const expressReason =
+    isUrgent ? item.urgentReason?.trim() : '';
   const isDueSoon =
     item.urgency === 'today' || item.urgency === 'overdue';
   const hasSignals =
-    isExpress || isDueSoon || item.isRewash || item.isStuck;
+    isUrgent || isExpress || isDueSoon || item.isRewash || item.isStuck;
   const locations = collectItemPhysicalLocations(item, {
     itemStatus: item.itemStatus,
   });
@@ -175,7 +179,11 @@ function ItemChip({
 
         {hasSignals ? (
           <div className="flex flex-wrap items-center gap-1">
-            {isExpress ? <PriorityBadge priority="express" /> : null}
+            <OrderBadges
+              orderType={item.orderType}
+              isUrgent={item.isUrgent}
+              reason={item.urgentReason}
+            />
             <DeadlineBadge
               urgency={item.urgency}
               deliveryScheduledAt={item.deliveryScheduledAt}

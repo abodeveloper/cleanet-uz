@@ -23,13 +23,16 @@ type OnSiteTaskRow = {
   id: string;
   orderNumber: number;
   status: OrderLifecycleStatus | string;
-  priority?: string;
+  orderType?: string;
+  isUrgent?: boolean;
   onSiteNote?: string | null;
   onSiteScheduledAt?: Date | string | null;
   onSiteWasherId?: string | null;
   isAssignedToMe?: boolean;
   isLead?: boolean;
   isMyWash?: boolean;
+  items?: { id: string }[];
+  itemCount?: number;
   customer?: {
     fullName?: string | null;
     phoneNumber?: string | null;
@@ -109,7 +112,8 @@ export class TelegramOnSiteTasksService {
       statusLabel(String(task.status)),
       name,
     ];
-    if (task.priority === 'express') parts.push('⚡');
+    if (task.isUrgent) parts.push('⚠️');
+    if (task.orderType === 'express') parts.push('⚡');
     if (when) parts.push(when);
     return parts.join(' · ');
   }
@@ -135,7 +139,7 @@ export class TelegramOnSiteTasksService {
     if (task.onSiteNote?.trim()) {
       lines.push(line('Izoh', task.onSiteNote.trim()));
     }
-    lines.push('', muted('Batafsil yoki ishni boshlash — web /tasks'));
+    lines.push('', muted('Batafsil — web /tasks'));
     return lines.join('\n');
   }
 
@@ -157,16 +161,30 @@ export class TelegramOnSiteTasksService {
       rows.push([
         { text: "🚗 Yo'ldaman", callback_data: `os_route:${task.id}` },
       ]);
+      rows.push([
+        {
+          text: '↩ Egallashni bekor',
+          callback_data: `os_release:${task.id}`,
+        },
+      ]);
     }
     if (status === OrderLifecycleStatus.IN_TRANSIT && mine) {
       rows.push([
         {
-          text: '🌐 Ishni webda boshlash',
-          url: this.webTasksUrl(),
+          text: '📍 Yetib keldik',
+          callback_data: `os_arrive:${task.id}`,
+        },
+      ]);
+      rows.push([
+        {
+          text: '↩ Yo‘ldani bekor',
+          callback_data: `os_unroute:${task.id}`,
         },
       ]);
     }
-    if (status === OrderLifecycleStatus.WASHING && mine) {
+    const hasItems =
+      (task.items?.length ?? task.itemCount ?? 0) > 0;
+    if (status === OrderLifecycleStatus.WASHING && mine && hasItems) {
       rows.push([
         { text: '✔️ Tugatish', callback_data: `os_done:${task.id}` },
       ]);
@@ -337,6 +355,32 @@ export class TelegramOnSiteTasksService {
     );
   }
 
+  async releaseClaim(
+    chatId: string,
+    staff: User,
+    orderId: string,
+  ): Promise<void> {
+    await this.runAction(chatId, staff, orderId, 'release', (auth, id) =>
+      this.ordersService.releaseOnSiteClaim(id, auth),
+    );
+  }
+
+  async undoEnRoute(
+    chatId: string,
+    staff: User,
+    orderId: string,
+  ): Promise<void> {
+    await this.runAction(chatId, staff, orderId, 'undo_en_route', (auth, id) =>
+      this.ordersService.undoOnSiteEnRoute(id, auth),
+    );
+  }
+
+  async arrive(chatId: string, staff: User, orderId: string): Promise<void> {
+    await this.runAction(chatId, staff, orderId, 'arrive', (auth, id) =>
+      this.ordersService.startOnSiteWork(id, {}, auth),
+    );
+  }
+
   async complete(chatId: string, staff: User, orderId: string): Promise<void> {
     await this.runAction(chatId, staff, orderId, 'complete', (auth, id) =>
       this.ordersService.completeOnSite(id, auth),
@@ -347,7 +391,7 @@ export class TelegramOnSiteTasksService {
     chatId: string,
     staff: User,
     orderId: string,
-    kind: 'claim' | 'en_route' | 'complete',
+    kind: 'claim' | 'en_route' | 'arrive' | 'complete' | 'release' | 'undo_en_route',
     fn: (auth: AuthUser, id: string) => Promise<{ orderNumber?: number; status?: string; fulfillmentMode?: string }>,
   ): Promise<void> {
     if (!this.isOnSiteWasher(staff)) {
@@ -365,7 +409,13 @@ export class TelegramOnSiteTasksService {
           ? `Buyurtma #${num} olindi`
           : kind === 'en_route'
             ? `Buyurtma #${num} — yo‘ldasiz`
-            : `Buyurtma #${num} tugatildi`;
+            : kind === 'arrive'
+              ? `Buyurtma #${num} — yetib keldingiz`
+              : kind === 'release'
+              ? `Buyurtma #${num} — egallash bekor`
+              : kind === 'undo_en_route'
+                ? `Buyurtma #${num} — «yo‘lda» bekor`
+                : `Buyurtma #${num} tugatildi`;
       await this.api.sendMessage(
         chatId,
         [
@@ -375,10 +425,16 @@ export class TelegramOnSiteTasksService {
           '',
           muted(
             kind === 'en_route'
-              ? 'Ishni boshlash (xizmat/o‘lcham) — web /tasks'
-              : kind === 'complete'
+              ? 'Yetib keldingizmi — «Yetib keldik» yoki web /tasks'
+              : kind === 'arrive'
+                ? 'Gilamlarni joyida qo‘shing — web /tasks'
+                : kind === 'complete'
                 ? 'To‘lov yoki batafsil — web /tasks'
-                : 'Keyingi qadam: «Yo‘ldaman» yoki web /tasks',
+                : kind === 'release'
+                  ? 'Buyurtma yana ochiq navbatda'
+                  : kind === 'undo_en_route'
+                    ? 'Yana «Yo‘ldaman» bosishingiz mumkin'
+                    : 'Keyingi qadam: «Yo‘ldaman» yoki web /tasks',
           ),
         ]
           .filter(Boolean)
@@ -391,6 +447,16 @@ export class TelegramOnSiteTasksService {
                     {
                       text: "🚗 Yo'ldaman",
                       callback_data: `os_route:${orderId}`,
+                    },
+                  ],
+                ]
+              : []),
+            ...(kind === 'en_route'
+              ? [
+                  [
+                    {
+                      text: '📍 Yetib keldik',
+                      callback_data: `os_arrive:${orderId}`,
                     },
                   ],
                 ]

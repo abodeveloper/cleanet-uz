@@ -22,6 +22,8 @@ import {
   Inbox,
   Phone,
   PhoneCall,
+  CalendarClock,
+  Sparkles,
   Wallet,
   TrendingUp,
   TrendingDown,
@@ -41,6 +43,7 @@ import {
   Shield,
   Settings2,
   History,
+  Scale,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
@@ -48,8 +51,22 @@ import type { UserRole } from '@/stores/auth-store';
  * Menyu badge manbai.
  * - `intake` / `ready` / `warehouse` — «Ish jarayoni» navbatlari (muddati o'tgani qizil).
  * - `tasks` — maydon xodimining «Mening vazifalarim» ochiq ishlar soni.
+ * - `myCash` — haydovchi/joyida yuvuvchining kassaga topshirilmagan to‘lovlari.
+ * - `cashHandover` — kassir/admin qabul qilishi kerak bo‘lgan to‘lovlar.
+ * - `callsScheduled` / `callsQuality` — reja va sifat qo‘ng‘iroqlari (bugun + kechikkan).
  */
-export type NavBadgeKey = 'intake' | 'ready' | 'warehouse' | 'tasks';
+export type NavBadgeKey =
+  /** Shoshilinch buyurtmalar — «Buyurtmalar» bandida, qizil. */
+  | 'urgent'
+  | 'intake'
+  | 'ready'
+  | 'warehouse'
+  | 'tasks'
+  | 'myCash'
+  | 'cashHandover'
+  | 'waiverRequests'
+  | 'callsScheduled'
+  | 'callsQuality';
 
 export type NavItem = {
   to: string;
@@ -111,6 +128,10 @@ export function canAccessMyAccountSelf(role: UserRole | undefined): boolean {
   return canAccessMyReports(role);
 }
 
+export function canAccessMyPenalties(role: UserRole | undefined): boolean {
+  return canAccessMyReports(role);
+}
+
 export function canAccessMyStats(role: UserRole | undefined): boolean {
   return canAccessMyReports(role);
 }
@@ -121,6 +142,11 @@ export function canCreateOrder(role: UserRole | undefined): boolean {
 
 export function canManageCustomers(role: UserRole | undefined): boolean {
   return role === 'company_admin' || role === 'operator';
+}
+
+/** Mijozni butunlay o'chirish — faqat korxona admini (buyurtma va qarz bo'lmasa). */
+export function canDeleteCustomer(role: UserRole | undefined): boolean {
+  return role === 'company_admin';
 }
 
 /** Mijozlarni ko'rish (read): admin, operator + hisobchi (moliyaviy solishtirish uchun). */
@@ -224,14 +250,19 @@ export function canAccessExpenses(role: UserRole | undefined): boolean {
   );
 }
 
-/** "Moliya" ochiladigan guruhi: Kassa, Kirim, Chiqim, Kechilgan summalar, Qarzdorliklar. */
+/** "Moliya" ochiladigan guruhi: To'lov qabul qilish, Kechishlar, Kirim, Chiqim, Qarzdorliklar. */
 function financeNavGroup(role?: UserRole): NavGroup {
   const children: NavItem[] = [
-    { to: '/cash-handover', labelKey: 'nav.cashHandover', icon: Banknote },
+    { to: '/cash-handover', labelKey: 'nav.cashHandover', icon: Banknote, badgeKey: 'cashHandover' },
+    {
+      to: '/finance/waivers',
+      labelKey: 'nav.waivers',
+      icon: HandCoins,
+      badgeKey: 'waiverRequests',
+    },
     { to: '/finance/cash-close', labelKey: 'nav.cashClose', icon: CalendarCheck },
     { to: '/finance/income', labelKey: 'nav.income', icon: TrendingUp },
     { to: '/finance/expenses', labelKey: 'nav.expenses', icon: TrendingDown },
-    { to: '/finance/waivers', labelKey: 'nav.waivers', icon: HandCoins },
     { to: '/debtors', labelKey: 'nav.debtors', icon: Coins },
     { to: '/payroll', labelKey: 'nav.payroll', icon: Wallet, excludeActivePaths: ['/payroll/accounts'] },
     { to: '/payroll/accounts', labelKey: 'nav.employeeAccounts', icon: HandCoins },
@@ -243,6 +274,39 @@ function financeNavGroup(role?: UserRole): NavGroup {
     );
   }
   return { labelKey: 'nav.finance', icon: Wallet, children };
+}
+
+/** Qo'ng'iroqlar: jurnal, reja, sifat bahosi, telefoniya. */
+function callsNavGroup(): NavGroup {
+  return {
+    labelKey: 'nav.calls',
+    icon: PhoneCall,
+    children: [
+      { to: '/follow-ups/logs', labelKey: 'nav.callsLogs', icon: Phone },
+      {
+        to: '/follow-ups/scheduled',
+        labelKey: 'nav.callsScheduled',
+        icon: CalendarClock,
+        badgeKey: 'callsScheduled',
+      },
+      {
+        to: '/follow-ups/quality',
+        labelKey: 'nav.callsQuality',
+        icon: Sparkles,
+        badgeKey: 'callsQuality',
+      },
+      {
+        to: '/follow-ups/quality-results',
+        labelKey: 'nav.callsQualityResults',
+        icon: History,
+      },
+      {
+        to: '/follow-ups/telephony',
+        labelKey: 'nav.callsTelephony',
+        icon: PhoneCall,
+      },
+    ],
+  };
 }
 
 /** Nazorat jurnali: xavfsizlik, moliya, foydalanuvchilar, buyurtmalar — faqat admin. */
@@ -412,12 +476,18 @@ export function getNavItems(
     ];
 
     if (role === 'driver' || role === 'on_site_washer') {
-      items.push({ to: '/my-cash', labelKey: 'nav.myCash', icon: Banknote });
+      items.push({
+        to: '/my-cash',
+        labelKey: 'nav.myCash',
+        icon: Banknote,
+        badgeKey: 'myCash',
+      });
     }
 
     items.push(
       { to: '/my-work', labelKey: 'nav.myWork', icon: CheckCircle2 },
       { to: '/my-pay', labelKey: 'nav.myPay', icon: Wallet },
+      { to: '/my-penalties', labelKey: 'nav.myPenalties', icon: Scale },
       { to: '/my-account', labelKey: 'nav.myAccount', icon: HandCoins },
       { to: '/my-stats', labelKey: 'nav.myStats', icon: Activity },
     );
@@ -428,7 +498,7 @@ export function getNavItems(
     }
 
     items.push(
-      { to: '/orders', labelKey: 'nav.orders', icon: ShoppingBag },
+      { to: '/orders', labelKey: 'nav.orders', icon: ShoppingBag, badgeKey: 'urgent' },
       { to: '/finance/expenses', labelKey: 'nav.expenses', icon: TrendingDown },
       { to: '/settings', labelKey: 'nav.settings', icon: Settings },
     );
@@ -440,18 +510,20 @@ export function getNavItems(
     return [
       { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
       { to: '/my-pay', labelKey: 'nav.myPay', icon: Wallet },
+      { to: '/my-penalties', labelKey: 'nav.myPenalties', icon: Scale },
       { to: '/my-account', labelKey: 'nav.myAccount', icon: HandCoins },
       { to: '/my-stats', labelKey: 'nav.myStats', icon: Activity },
       {
         to: '/orders',
         labelKey: 'nav.orders',
         icon: ShoppingBag,
+        badgeKey: 'urgent',
         excludeActivePaths: ['/orders/new'],
       },
       { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
-      { to: '/follow-ups', labelKey: 'nav.followUps', icon: PhoneCall },
-      { to: '/customers', labelKey: 'nav.customers', icon: Users },
+      callsNavGroup(),
       operationsNavGroup(role, perms, allowedActions),
+      { to: '/customers', labelKey: 'nav.customers', icon: Users },
       { to: '/settings', labelKey: 'nav.settings', icon: Settings },
     ];
   }
@@ -461,11 +533,12 @@ export function getNavItems(
     return [
       { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
       { to: '/my-pay', labelKey: 'nav.myPay', icon: Wallet },
+      { to: '/my-penalties', labelKey: 'nav.myPenalties', icon: Scale },
       { to: '/my-account', labelKey: 'nav.myAccount', icon: HandCoins },
       { to: '/my-stats', labelKey: 'nav.myStats', icon: Activity },
-      { to: '/orders', labelKey: 'nav.orders', icon: ShoppingBag },
-      { to: '/customers', labelKey: 'nav.customers', icon: Users },
+      { to: '/orders', labelKey: 'nav.orders', icon: ShoppingBag, badgeKey: 'urgent' },
       financeNavGroup(),
+      { to: '/customers', labelKey: 'nav.customers', icon: Users },
       { to: '/settings', labelKey: 'nav.settings', icon: Settings },
     ];
   }
@@ -477,11 +550,11 @@ export function getNavItems(
       to: '/orders',
       labelKey: 'nav.orders',
       icon: ShoppingBag,
+      badgeKey: 'urgent',
       excludeActivePaths: ['/orders/new'],
     },
     { to: '/orders/new', labelKey: 'nav.newOrder', icon: Phone },
-    { to: '/follow-ups', labelKey: 'nav.followUps', icon: PhoneCall },
-    { to: '/customers', labelKey: 'nav.customers', icon: Users },
+    callsNavGroup(),
     operationsNavGroup('company_admin', perms, allowedActions),
   ];
 
@@ -493,6 +566,8 @@ export function getNavItems(
     items.push(reportsNavGroup());
     items.push(auditNavGroup());
   }
+
+  items.push({ to: '/customers', labelKey: 'nav.customers', icon: Users });
 
   if (canManageServices(role)) {
     items.push({ to: '/services', labelKey: 'nav.services', icon: Wrench });
@@ -546,6 +621,7 @@ export function canAccessRoute(
   if (pathname.startsWith('/my-work')) return isFieldRole(role);
   if (pathname.startsWith('/my-pay')) return canAccessMyPay(role);
   if (pathname.startsWith('/my-account')) return canAccessMyAccountSelf(role);
+  if (pathname.startsWith('/my-penalties')) return canAccessMyPenalties(role);
   if (pathname.startsWith('/my-stats')) return canAccessMyStats(role);
   if (pathname.startsWith('/my-reports')) return canAccessMyReports(role);
   if (pathname.startsWith('/my-cash')) {
@@ -564,7 +640,10 @@ export function canAccessRoute(
     return canAccessOperationsBoards(role);
   }
   if (pathname.startsWith('/debtors')) return canAccessFinance(role);
-  if (pathname.startsWith('/customers')) return canViewCustomers(role);
+  if (pathname.startsWith('/customers')) {
+    if (pathname === '/customers/new') return canManageCustomers(role);
+    return canViewCustomers(role);
+  }
   if (pathname.startsWith('/follow-ups')) return canAccessFollowUps(role);
   if (pathname.startsWith('/services')) return canManageServices(role);
   if (pathname.startsWith('/users')) return canManageUsers(role);

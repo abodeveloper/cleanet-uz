@@ -8,6 +8,7 @@ import { resolveIntakeIntent } from '~/lib/intake-intent';
 import {
   ON_SITE_ORDER_STATUS_FLOW,
   ORDER_STATUS_FLOW,
+  resolveOnSiteStepperStatus,
 } from '~/lib/order-status-flow';
 import { useThemeColors } from '~/theme/ThemeProvider';
 
@@ -40,12 +41,14 @@ export function OrderStatusCard({
     ? ON_SITE_ORDER_STATUS_FLOW
     : ORDER_STATUS_FLOW;
 
-  const isHold = HOLD_STATUSES.includes(order.status);
-  const effective = resolveHoldStep(
-    order.status,
-    order.intakeReason,
-    order.intakeDisposition,
-  );
+  const isHold = !isOnSite && HOLD_STATUSES.includes(order.status);
+  const effective = isOnSite
+    ? resolveOnSiteStepperStatus(order.status)
+    : resolveHoldStep(
+        order.status,
+        order.intakeReason,
+        order.intakeDisposition,
+      );
   const index = flow.indexOf(effective);
   const done = index >= flow.length - 1;
   const progress = index === -1 ? 0 : (index + 1) / flow.length;
@@ -75,16 +78,20 @@ export function OrderStatusCard({
         <Text variant="subheading" className="flex-1" numberOfLines={2}>
           {statusLabel(order.status, order.fulfillmentMode)}
         </Text>
-        {order.priority === 'express' && order.status !== 'cancelled' ? (
+        {/* Shoshilinch va tezkor MUSTAQIL — ikkalasi ham bo'lishi mumkin. */}
+        {order.isUrgent && order.status !== 'cancelled' ? (
           <Badge
             label={
-              order.priorityReason?.trim()
-                ? `${t('orderPriority.express')}: ${order.priorityReason.trim()}`
-                : t('orderPriority.express')
+              order.urgentReason?.trim()
+                ? `${t('orderUrgent.badge')}: ${order.urgentReason.trim()}`
+                : t('orderUrgent.badge')
             }
-            tone="warning"
-            icon={Zap}
+            tone="destructive"
+            icon={AlertTriangle}
           />
+        ) : null}
+        {order.orderType === 'express' && order.status !== 'cancelled' ? (
+          <Badge label={t('orderType.express')} tone="warning" icon={Zap} />
         ) : null}
         {(() => {
           const urgency = orderDeadlineUrgency(order);

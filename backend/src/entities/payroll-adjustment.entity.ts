@@ -1,7 +1,10 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
+import { StaffPenaltyType } from '../common/enums';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { User } from './user.entity';
 import { Expense } from './expense.entity';
+import { Order } from './order.entity';
+import { Payment } from './payment.entity';
 
 /** Qo'lda bonus yoki jarima (istalgan paytda). */
 export enum PayrollAdjustmentType {
@@ -37,6 +40,23 @@ export class PayrollAdjustment extends BaseTenantEntity {
   @Column({ type: 'text', nullable: true })
   note: string | null;
 
+  /** Jarima bo'lsa — qaysi tur (bonus uchun null). */
+  @Column({
+    name: 'penalty_type',
+    type: 'enum',
+    enum: StaffPenaltyType,
+    nullable: true,
+  })
+  penaltyType: StaffPenaltyType | null;
+
+  /** Click/terminal farqi kabi buyurtmaga bog‘liq jarima. */
+  @Column({ name: 'order_id', type: 'uuid', nullable: true })
+  orderId: string | null;
+
+  @ManyToOne(() => Order, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'order_id' })
+  order: Order | null;
+
   @Column({ name: 'recorded_at', type: 'timestamptz' })
   recordedAt: Date;
 
@@ -55,7 +75,14 @@ export class PayrollAdjustment extends BaseTenantEntity {
   @JoinColumn({ name: 'expense_id' })
   expense: Expense | null;
 
-  /** Naqd bilan berilganda yozilgan to'lov (settlement). */
+  /**
+   * Bog‘langan to‘lov: bonus naqd berilganda — settlement;
+   * Click/terminal farqi jarimasida — nizoli to‘lov.
+   */
   @Column({ name: 'payment_id', type: 'uuid', nullable: true })
   paymentId: string | null;
+
+  @ManyToOne(() => Payment, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'payment_id' })
+  payment: Payment | null;
 }

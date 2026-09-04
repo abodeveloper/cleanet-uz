@@ -3,8 +3,10 @@ import {
   Clock,
   Droplets,
   Hourglass,
+  Inbox,
   Package,
   Truck,
+  Undo2,
   Warehouse,
 } from 'lucide-react';
 import { formatDurationMinutes } from '@/lib/stage-duration';
@@ -13,13 +15,12 @@ import { useTranslation, useFormatDate } from '@/i18n';
 import {
   buildItemStageTimeline,
   buildOrderStageModel,
-  lastPickupSpineIndex,
   spineTimingLabelKey,
   type ItemStage,
   type ItemStageKey,
-  type OrderStageModel,
   type SpineKey,
   type SpineStage,
+  type TimelineSegment,
   type WorkshopAgg,
   type WorkshopKey,
 } from '@/modules/orders/utils/stage-timeline';
@@ -32,7 +33,14 @@ const SPINE_ICON: Record<SpineKey, LucideIcon> = {
   pickup_wait: Hourglass,
   pickup_en_route: Truck,
   pickup: Truck,
+  intake_wait: Inbox,
+  work: Droplets,
+  storage_pending: Hourglass,
+  in_storage: Warehouse,
+  returned_from_delivery: Undo2,
   delivery_wait: Hourglass,
+  delivery_scheduled: Clock,
+  delivery_en_route: Truck,
   delivery: Truck,
   completed: Check,
 };
@@ -160,10 +168,12 @@ function SpineRow({
   stage,
   isLast,
   isOnSite,
+  deliveryMode,
 }: {
   stage: SpineStage;
   isLast: boolean;
   isOnSite: boolean;
+  deliveryMode?: string | null;
 }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
@@ -171,6 +181,8 @@ function SpineRow({
   const isPoint =
     stage.key === 'received' ||
     stage.key === 'completed' ||
+    stage.key === 'delivery' ||
+    stage.key === 'returned_from_delivery' ||
     (stage.startAt != null &&
       stage.endAt != null &&
       stage.startAt === stage.endAt);
@@ -188,7 +200,7 @@ function SpineRow({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold leading-tight">
-              {t(spineTimingLabelKey(stage, isOnSite))}
+              {t(spineTimingLabelKey(stage, isOnSite, deliveryMode))}
             </p>
             {range ? (
               <p className="mt-1 text-xs tabular-nums text-muted-foreground">
@@ -248,30 +260,36 @@ function WorkshopAggCard({ row }: { row: WorkshopAgg }) {
 }
 
 function WorkshopBlock({
-  model,
+  segment,
   isLast,
 }: {
-  model: OrderStageModel;
+  segment: Extract<TimelineSegment, { kind: 'workshop' }>;
   isLast: boolean;
 }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  if (!model.workshop.length && !model.workshopRange) return null;
+  const { rows, range, itemCount, cycleIndex } = segment;
+  if (!rows.length && !range) return null;
 
-  const range = model.workshopRange
+  const rangeText = range
     ? formatRange(
-        model.workshopRange.startAt,
-        model.workshopRange.endAt,
+        range.startAt,
+        range.endAt,
         formatDateTime,
         t('orderDetail.stageTiming.now'),
       )
     : null;
 
+  const titleKey =
+    cycleIndex > 0
+      ? 'orderDetail.stageTiming.workshopCycle'
+      : 'orderDetail.stageTiming.workshop';
+
   return (
     <li className="flex gap-3">
       <TimelineNode
         Icon={Warehouse}
-        state={model.workshopRange?.ongoing ? 'active' : 'done'}
+        state={range?.ongoing ? 'active' : 'done'}
         isLast={isLast}
       />
       <div className={cn('min-w-0 flex-1 pt-1', isLast ? 'pb-0' : 'pb-5')}>
@@ -279,33 +297,34 @@ function WorkshopBlock({
           <div className="flex items-start justify-between gap-3 px-3 py-2.5">
             <div className="min-w-0">
               <p className="text-sm font-semibold">
-                {t('orderDetail.stageTiming.workshop', {
-                  count: model.itemCount,
+                {t(titleKey, {
+                  count: itemCount,
+                  n: cycleIndex + 1,
                 })}
               </p>
-              {range ? (
+              {rangeText ? (
                 <p className="mt-1 text-xs tabular-nums text-muted-foreground">
-                  {range}
+                  {rangeText}
                 </p>
               ) : null}
             </div>
-            {model.workshopRange?.minutes != null ? (
+            {range?.minutes != null ? (
               <DurationBadge
-                minutes={model.workshopRange.minutes}
-                ongoing={model.workshopRange.ongoing}
+                minutes={range.minutes}
+                ongoing={range.ongoing}
               />
             ) : null}
           </div>
 
-          {model.workshop.length > 0 ? (
+          {rows.length > 0 ? (
             <div className="grid grid-cols-2 gap-2 border-t border-border/50 px-3 py-2.5">
-              {model.workshop.map((row) => (
+              {rows.map((row) => (
                 <WorkshopAggCard key={row.key} row={row} />
               ))}
             </div>
           ) : null}
 
-          {model.itemCount > 0 ? (
+          {itemCount > 0 ? (
             <div className="border-t border-border/50 px-3 py-2">
               <a
                 href="#order-items"
@@ -322,6 +341,13 @@ function WorkshopBlock({
   );
 }
 
+function segmentKey(segment: TimelineSegment, index: number): string {
+  if (segment.kind === 'workshop') {
+    return `workshop-${segment.cycleIndex}-${segment.range?.startAt ?? index}`;
+  }
+  return `spine-${segment.stage.key}-${segment.stage.startAt ?? index}`;
+}
+
 /**
  * Buyurtma: vertikal umurtqa + sex agregati (variant B).
  */
@@ -334,19 +360,9 @@ export function OrderStageTimeline({
 }) {
   const { t } = useTranslation();
   const model = buildOrderStageModel(order);
-  if (!model.spine.length && !model.workshop.length) return null;
+  if (!model.segments.length) return null;
   const isOnSite = (order.fulfillmentMode ?? 'workshop') === 'on_site';
-
-  const pickupIdx = lastPickupSpineIndex(model.spine);
-  const insertAfter =
-    pickupIdx >= 0
-      ? pickupIdx
-      : model.spine.findIndex((s) => s.key === 'received');
-
-  const before = model.spine.slice(0, Math.max(insertAfter, 0) + 1);
-  const after = model.spine.slice(Math.max(insertAfter, 0) + 1);
-  const hasWorkshop = Boolean(model.workshop.length || model.workshopRange);
-  const spineTailEmpty = after.length === 0;
+  const deliveryMode = order.deliveryMode ?? 'driver';
 
   return (
     <Card className={className}>
@@ -358,25 +374,27 @@ export function OrderStageTimeline({
       </CardHeader>
       <CardContent>
         <ol>
-          {before.map((stage) => (
-            <SpineRow
-              key={stage.key}
-              stage={stage}
-              isLast={!hasWorkshop && spineTailEmpty}
-              isOnSite={isOnSite}
-            />
-          ))}
-          {hasWorkshop ? (
-            <WorkshopBlock model={model} isLast={spineTailEmpty} />
-          ) : null}
-          {after.map((stage, i) => (
-            <SpineRow
-              key={stage.key}
-              stage={stage}
-              isLast={i === after.length - 1}
-              isOnSite={isOnSite}
-            />
-          ))}
+          {model.segments.map((segment, i) => {
+            const isLast = i === model.segments.length - 1;
+            if (segment.kind === 'workshop') {
+              return (
+                <WorkshopBlock
+                  key={segmentKey(segment, i)}
+                  segment={segment}
+                  isLast={isLast}
+                />
+              );
+            }
+            return (
+              <SpineRow
+                key={segmentKey(segment, i)}
+                stage={segment.stage}
+                isLast={isLast}
+                isOnSite={isOnSite}
+                deliveryMode={deliveryMode}
+              />
+            );
+          })}
         </ol>
 
         {model.total.minutes != null ? (

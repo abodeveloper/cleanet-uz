@@ -7,11 +7,12 @@ import {
   PhoneCall,
   Truck,
   Clock,
+  Sparkles,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import { useDashboardStats } from '@/modules/reports';
 import { useOperatorReadyCounts, useWarehouseCounts } from '@/modules/orders';
-import { useFollowUpCounts } from '@/modules/follow-ups';
+import { useFollowUpCounts, useQualityStats } from '@/modules/follow-ups';
 import { useTranslation } from '@/i18n';
 import {
   DashboardHero,
@@ -30,8 +31,11 @@ export function OperatorDashboard() {
   const ready = useOperatorReadyCounts().data;
   const warehouse = useWarehouseCounts().data;
   const followUps = useFollowUpCounts().data;
+  const qualityStats = useQualityStats().data;
 
   const callbacksDue = (followUps?.overdue ?? 0) + (followUps?.today ?? 0);
+  const qualityCallsDue =
+    (qualityStats?.queue.overdue ?? 0) + (qualityStats?.queue.today ?? 0);
 
   return (
     <div className="space-y-6">
@@ -40,7 +44,7 @@ export function OperatorDashboard() {
         subtitle={t('dashboard.operator.heroSubtitle')}
         icon={Phone}
         cta={{ to: '/orders/new', label: t('dashboard.actions.newOrder'), icon: Phone }}
-        secondaryCta={{ to: '/follow-ups', label: t('nav.followUps'), icon: PhoneCall }}
+        secondaryCta={{ to: '/follow-ups/scheduled', label: t('nav.callsScheduled'), icon: PhoneCall }}
         aside={
           <div className="rounded-xl bg-white/10 px-6 py-4 text-center ring-1 ring-white/20">
             <p className="text-4xl font-bold tabular-nums">{stats?.todayOrders ?? 0}</p>
@@ -93,7 +97,7 @@ export function OperatorDashboard() {
 
       <div className="space-y-3">
         <SectionHeading>{t('dashboard.section.attention')}</SectionHeading>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <AttentionCard
             icon={Truck}
             label={t('dashboard.attention.overdueDelivery')}
@@ -117,9 +121,18 @@ export function OperatorDashboard() {
             label={t('dashboard.attention.callbacksDue')}
             count={callbacksDue}
             hint={t('dashboard.attentionHints.callbacksDue')}
-            to="/follow-ups"
+            to="/follow-ups/scheduled"
             tone="amber"
             emptyLabel={t('dashboard.attention.noCallbacks')}
+          />
+          <AttentionCard
+            icon={Sparkles}
+            label={t('dashboard.attention.qualityCallsDue')}
+            count={qualityCallsDue}
+            hint={t('dashboard.attentionHints.qualityCallsDue')}
+            to="/follow-ups/quality"
+            tone="violet"
+            emptyLabel={t('dashboard.attention.noQualityCalls')}
           />
         </div>
       </div>

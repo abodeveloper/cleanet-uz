@@ -27,6 +27,7 @@ import {
   MapPin,
   MapPinned,
   MessageSquare,
+  MoreHorizontal,
   Package,
   PauseCircle,
   Pencil,
@@ -41,6 +42,7 @@ import {
   Tag,
   Timer,
   Trash2,
+  TriangleAlert,
   Truck,
   User,
   UserPlus,
@@ -81,14 +83,13 @@ import {
 import { HandoverConfirmDialog } from "@/components/payments/HandoverConfirmDialog";
 import { RefundDialog } from "@/components/payments/RefundDialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { StatusBadge } from "@/components/ui/badge";
+import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
 import { StatusGlossaryDialog } from "@/components/orders/StatusGlossaryDialog";
 import { ItemPhysicalLocationList } from "@/components/orders/PhysicalLocationList";
 import { TeamShareList } from "@/components/orders/TeamShareList";
-import {
-  resolveIntakeIntent,
-  resolveProductStatus,
-} from "@/components/orders/intake-intent";
+import { resolveIntakeIntent } from "@/components/orders/intake-intent";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -102,6 +103,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   Table,
   TableBody,
   TableCell,
@@ -110,10 +118,20 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatMoney, cn, formatMeasureValue, formatSqMeterLabel } from "@/lib/utils";
+import {
+  formatMoney,
+  cn,
+  formatMeasureValue,
+  formatSqMeterLabel,
+} from "@/lib/utils";
 import { formatPhoneOrDash } from "@/lib/phone";
 import { useAuthStore } from "@/stores/auth-store";
-import { useCompanyFieldRules, useCompanyPermissions, useCompanyAllowedActions } from "@/modules/companies";
+import { useSidebarStore } from "@/stores/sidebar-store";
+import {
+  useCompanyFieldRules,
+  useCompanyPermissions,
+  useCompanyAllowedActions,
+} from "@/modules/companies";
 import {
   COMPANY_FIELDS,
   isFieldRequired,
@@ -123,10 +141,15 @@ import {
   canAccessIntake,
   canCloseOrder,
   canEditOrderDetails,
+  canDoAction,
   canManageCashHandover,
 } from "@/lib/role-access";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
+import {
+  isOnSiteFulfillment,
+  resolveOrderStatusLabels,
+} from "@/lib/order-status-labels";
 import { RewashBadge } from "./tasks/TaskCards";
 import { useConfirmHandover } from "@/modules/payments";
 import { OrderPricingCard } from "@/components/orders/OrderPricingCard";
@@ -145,6 +168,7 @@ import {
   OrderAdminEditDialog,
   type OrderAdminEditSection,
 } from "@/components/orders/OrderAdminEditDialog";
+import { OrderUrgentDialog } from "@/components/orders/OrderUrgentDialog";
 import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
 import { OrderAddItemsDialog } from "@/components/orders/OrderAddItemsDialog";
 import { WasherManagerDialog } from "@/components/orders/WasherManagerDialog";
@@ -156,32 +180,40 @@ import { computeItemLineTotal, isPricePending } from "@/lib/order-pricing";
 import { toDatetimeLocalValue } from "@/lib/format-date";
 import {
   ORDER_STATUS_FLOW,
+  ON_SITE_ORDER_STATUS_FLOW,
+  resolveOnSiteStepperStatus,
   type OrderStatusCode,
+  type OnSiteOrderStatusCode,
 } from "@/lib/order-status-flow";
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
 
-function PriorityBadge({
-  priority,
-  reason,
+/**
+ * Buyurtma tafsilotidagi belgilar: ⚡ Tezkor.
+ * Shoshilinch — title qatorida emas, pastdagi sabab kartasida (uzun matn).
+ */
+function OrderFlagBadges({
+  orderType,
   status,
 }: {
-  priority?: string;
-  reason?: string | null;
+  orderType?: string;
   status?: string | null;
 }) {
   const { t } = useTranslation();
-  if (priority !== "express") return null;
+  const isExpress = orderType === "express";
+  if (!isExpress) return null;
   const isCancelled = status === "cancelled";
+  const pill =
+    "inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold";
+
   return (
     <span
       className={cn(
-        "inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold",
+        pill,
         isCancelled
           ? "border border-border bg-muted/40 text-muted-foreground"
           : "border border-amber-200/90 bg-amber-100 text-amber-800 dark:border-amber-400/40 dark:bg-black/35 dark:text-amber-200",
       )}
-      title={reason?.trim() || undefined}
     >
       <Zap
         className={cn(
@@ -189,10 +221,7 @@ function PriorityBadge({
           isCancelled && "text-muted-foreground",
         )}
       />
-      <span className="truncate">
-        {t("orderPriority.express")}
-        {reason?.trim() ? ` — ${reason.trim()}` : ""}
-      </span>
+      <span className="truncate">{t("orderType.express")}</span>
     </span>
   );
 }
@@ -230,39 +259,45 @@ function StatusStepper({
   intakeReason,
   intakeDisposition,
   labels,
+  fulfillmentMode,
 }: {
   status: string;
   intakeReason?: string | null;
   intakeDisposition?: string | null;
   labels: Record<string, string>;
+  fulfillmentMode?: string | null;
 }) {
   const { t } = useTranslation();
-  const effectiveStatus = resolveHoldStep(
-    status,
-    intakeReason,
-    intakeDisposition,
-  );
-  const idx = ORDER_STATUS_FLOW.indexOf(effectiveStatus as OrderStatusCode);
+  const onSite = isOnSiteFulfillment(fulfillmentMode);
+  const flow: readonly string[] = onSite
+    ? ON_SITE_ORDER_STATUS_FLOW
+    : ORDER_STATUS_FLOW;
+  const effectiveStatus = onSite
+    ? resolveOnSiteStepperStatus(status)
+    : resolveHoldStep(status, intakeReason, intakeDisposition);
+  const idx = onSite
+    ? ON_SITE_ORDER_STATUS_FLOW.indexOf(
+        effectiveStatus as OnSiteOrderStatusCode,
+      )
+    : ORDER_STATUS_FLOW.indexOf(effectiveStatus as OrderStatusCode);
   // Hold holat — jarayon "eshikda" to'xtagan: faol qadam sariq/pauza + banner.
-  const isHold = HOLD_STATUSES.includes(status);
+  const isHold = !onSite && HOLD_STATUSES.includes(status);
   // Sexga qabul (pending_intake) uchun banner sababga qarab aniq matn beradi.
   const intakeIntent =
     status === "pending_intake"
       ? resolveIntakeIntent(intakeReason, intakeDisposition)
       : null;
-  const productStatus = resolveProductStatus(
-    status,
-    intakeReason,
-    intakeDisposition,
-  );
   const holdDescription =
     status === "pending_intake"
       ? t(`statusGlossary.intake.${intakeIntent ?? "pickup"}`)
       : t(`statusGlossary.order.${status}`);
 
-  const steps = ORDER_STATUS_FLOW.map((step, i) => {
-    const done = i < idx;
-    const active = i === idx;
+  const steps = flow.map((step, i) => {
+    // Oxirgi «Yetkazildi» tugaganda ham ptichka: `i < idx` u yerda false
+    // qolardi, shuning uchun 10-qadam raqam bilan «faol» ko‘rinardi.
+    const terminalDone = effectiveStatus === "completed" && i === idx;
+    const done = i < idx || terminalDone;
+    const active = i === idx && !done;
     const holdActive = active && isHold;
     return {
       step,
@@ -270,7 +305,7 @@ function StatusStepper({
       done,
       active,
       holdActive,
-      isLast: i === ORDER_STATUS_FLOW.length - 1,
+      isLast: i === flow.length - 1,
     };
   });
 
@@ -327,11 +362,6 @@ function StatusStepper({
                     ? ` · ${t(`tasks.intake.intent.${intakeIntent}`)}`
                     : ""}
                 </p>
-                <p className="text-xs font-medium text-amber-800/80 dark:text-amber-200/80">
-                  {t("orders.attention.productHoldNote", {
-                    status: labels[productStatus] ?? productStatus,
-                  })}
-                </p>
               </>
             ) : (
               <p className="font-semibold text-amber-800 dark:text-amber-300">
@@ -345,7 +375,7 @@ function StatusStepper({
         </div>
       )}
 
-      {/* Mobil: vertikal timeline — 10 qadam sig‘maydi, matn ustma-ust o‘qiladi */}
+      {/* Mobil: vertikal — sexda 10 qadam, joyida 4 qadam */}
       <div className="space-y-0 sm:hidden">
         {steps.map(({ step, i, done, active, holdActive, isLast }) => (
           <div key={step} className="flex gap-3">
@@ -361,7 +391,12 @@ function StatusStepper({
               ) : null}
             </div>
             <div className={cn("min-w-0 flex-1 pt-0.5", !isLast && "pb-4")}>
-              <p className={cn("text-sm leading-snug", labelClass(done, holdActive, active))}>
+              <p
+                className={cn(
+                  "text-sm leading-snug",
+                  labelClass(done, holdActive, active),
+                )}
+              >
                 {labels[step] ?? step}
               </p>
             </div>
@@ -443,45 +478,63 @@ function InfoRow({
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-xs text-muted-foreground">{label}</p>
-        <div className="mt-0.5 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <div className="mt-0.5 flex flex-col gap-2 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <div className="min-w-0">
-            {isEmpty ? (
-              <span className="text-muted-foreground">—</span>
-            ) : (
-              value
-            )}
+            {isEmpty ? <span className="text-muted-foreground">—</span> : value}
           </div>
-          {action}
+          {action ? (
+            <div className="shrink-0 self-start sm:self-center">{action}</div>
+          ) : null}
         </div>
       </div>
     </div>
   );
 }
 
-/** Buyurtma hozir nima kutayotganini — bitta asosiy ish, dump emas. */
-function NextTaskBanner({
+/**
+ * Keyingi qadam CTA.
+ * — <lg: oqim ichida (pastki tab bar bilan to‘qnashmaydi)
+ * — lg+: viewport pastida sticky (sidebar offset bilan)
+ */
+function OrderNextStepBar({
   icon: Icon,
   title,
   hint,
   action,
+  sidebarCollapsed,
 }: {
   icon: LucideIcon;
   title: string;
   hint: string;
   action: React.ReactNode;
+  sidebarCollapsed: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 sm:flex-row sm:items-center">
-      <div className="flex min-w-0 flex-1 items-start gap-3">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <Icon className="size-5" aria-hidden />
+    <div
+      className={cn(
+        "flex flex-col gap-3 border border-primary/20 bg-primary/5 p-3 sm:flex-row sm:items-center sm:gap-4 sm:p-4",
+        "rounded-xl",
+        // Desktop: pastki sticky panel
+        "lg:fixed lg:inset-x-0 lg:bottom-0 lg:z-40 lg:rounded-none lg:border-x-0 lg:border-b-0 lg:border-t lg:bg-card/95 lg:p-3 lg:shadow-[0_-4px_24px_rgba(0,0,0,0.06)] lg:backdrop-blur-md",
+        sidebarCollapsed ? "lg:left-[72px]" : "lg:left-[248px]",
+      )}
+    >
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 lg:px-2">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:size-10">
+            <Icon className="size-4 sm:size-5" aria-hidden />
+          </div>
+          <div className="min-w-0">
+            <p className="font-semibold leading-tight">{title}</p>
+            <p className="hidden text-sm text-muted-foreground sm:block">
+              {hint}
+            </p>
+          </div>
         </div>
-        <div className="min-w-0">
-          <p className="font-semibold">{title}</p>
-          <p className="text-sm text-muted-foreground">{hint}</p>
+        <div className="w-full shrink-0 sm:w-auto sm:self-center [&_button]:w-full sm:[&_button]:w-auto">
+          {action}
         </div>
       </div>
-      <div className="shrink-0 sm:self-center">{action}</div>
     </div>
   );
 }
@@ -515,8 +568,10 @@ function SectionEditButton({
 export function OrderDetailPage() {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  const { orderStatus, cancelReasonCategories } = useLabels();
+  const { orderStatus, orderStatusOnSite, cancelReasonCategories } =
+    useLabels();
   const user = useAuthStore((s) => s.user);
+  const sidebarCollapsed = useSidebarStore((s) => s.collapsed);
   const showCloseOrder = canCloseOrder(user?.role);
   // Operatsion buyurtma amallari (haydovchi tayinlash, split) — admin/operator.
   // Hisobchi bularni bajarmaydi (backend ham ruxsat bermaydi).
@@ -583,6 +638,10 @@ export function OrderDetailPage() {
   );
   const [adminEditSection, setAdminEditSection] =
     useState<OrderAdminEditSection | null>(null);
+  /** Shoshilinch dialogi: 'mark' — olish, 'clear' — chiqarish. */
+  const [urgentDialog, setUrgentDialog] = useState<"mark" | "clear" | null>(
+    null,
+  );
   const [addItemsOpen, setAddItemsOpen] = useState(false);
   const [customerDropOffOpen, setCustomerDropOffOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -591,13 +650,14 @@ export function OrderDetailPage() {
   const [collectConfirmOpen, setCollectConfirmOpen] = useState(false);
   const [confirmingPayment, setConfirmingPayment] =
     useState<OrderPayment | null>(null);
-  const [refundingPayment, setRefundingPayment] =
-    useState<OrderPayment | null>(null);
+  const [refundingPayment, setRefundingPayment] = useState<OrderPayment | null>(
+    null,
+  );
 
   const waiverSettings = useWaiverSettings();
   const paymentSchema = useMemo(
-    () => makeCompletePaymentSchema(waiverSettings.commentThreshold),
-    [waiverSettings.commentThreshold],
+    () => makeCompletePaymentSchema(waiverSettings.autoLimit),
+    [waiverSettings.autoLimit],
   );
   const paymentForm = useForm<CompletePaymentFormData>({
     resolver: zodResolver(paymentSchema),
@@ -624,6 +684,7 @@ export function OrderDetailPage() {
       debtDueAt: "",
       waiveAmount: "",
       waiveReason: "",
+      waiveType: undefined,
     });
   }, [order, paymentForm]);
 
@@ -672,6 +733,13 @@ export function OrderDetailPage() {
     canEditDetails: canEditOrderDetails(user?.role),
     canManageFlow: canManageOrderFlow,
     canClose: showCloseOrder,
+    // Shoshilinch — sozlanadigan amal, tahrir huquqidan alohida.
+    canMarkUrgent: canDoAction(
+      user?.role,
+      "order_mark_urgent",
+      permissions,
+      allowedActions,
+    ),
   });
   const canAssignDelivery = actions.assignDeliveryDriver;
   const canAssignPickup = actions.assignPickupDriver;
@@ -680,8 +748,14 @@ export function OrderDetailPage() {
   const canChangePickupMode = actions.changePickupMode;
   const canChangeDeliveryMode = actions.changeDeliveryMode;
   const isOnSite = (order.fulfillmentMode ?? "workshop") === "on_site";
+  const statusLabels = resolveOrderStatusLabels(
+    order.fulfillmentMode,
+    orderStatus,
+    orderStatusOnSite,
+  );
   const canAssignOnSiteWasher = actions.assignOnSiteWasher;
   const canEditOrder = actions.editOrder;
+  const canMarkUrgent = actions.markUrgent;
   const canCancelOrder = actions.cancel;
 
   const handleCancelOrder = async () => {
@@ -722,7 +796,8 @@ export function OrderDetailPage() {
             Boolean(deliveryDriverId || deliveryScheduledAt || deliveryNotes));
         if (shouldAssign) {
           const isScheduled =
-            order.status === "ready_for_delivery" || !!order.deliveryScheduledAt;
+            order.status === "ready_for_delivery" ||
+            !!order.deliveryScheduledAt;
           await assignDeliveryDriver.mutateAsync({
             deliveryDriverId: deliveryDriverId || undefined,
             deliveryScheduledAt: deliveryScheduledAt || undefined,
@@ -795,11 +870,6 @@ export function OrderDetailPage() {
     setDeliveryOpen(true);
   };
 
-  const productStatus = resolveProductStatus(
-    order.status,
-    order.intakeReason,
-    order.intakeDisposition,
-  );
   const headerIntakeIntent =
     order.status === "pending_intake"
       ? resolveIntakeIntent(order.intakeReason, order.intakeDisposition)
@@ -815,61 +885,143 @@ export function OrderDetailPage() {
     canManageOrderFlow &&
     selectedReady.length > 0 &&
     selectedReady.length < order.items.length;
+  const showNextStep =
+    showDropOff || canConfirmCustomerCollect || Boolean(actions.closeOrder);
 
   return (
-    <div className="space-y-6">
-      {/* ── Header ── */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-              {t("orderDetail.title", { number: order.orderNumber })}
-            </h1>
-            <StatusBadge status={productStatus} labels={orderStatus} />
-            {headerIntakeIntent && canSeeIntakeAttention ? (
-              <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
-                {t("orders.attention.intakeTitle")}
-                {` · ${t(`tasks.intake.intent.${headerIntakeIntent}`)}`}
+    <div className={cn("space-y-6", showNextStep && "lg:pb-24")}>
+      {/* ── Header: back + amallar bir qatorda, keyin sarlavha ── */}
+      <div className="space-y-6">
+        {/* Faqat chiqish — title dan og'irlik va oraliq bilan ajraladi */}
+        <Link
+          to="/orders"
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-3.5 shrink-0" aria-hidden />
+          <span className="truncate">{t("nav.orders")}</span>
+        </Link>
+
+        {/* Identitet + kontekstli boshqaruv bir qatorda */}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
+                {t("orderDetail.titleWord")}{" "}
+                <span className="font-mono tabular-nums text-primary">
+                  #{order.orderNumber}
+                </span>
+              </h1>
+              <OrderStatusBadge
+                status={order.status}
+                fulfillmentMode={order.fulfillmentMode}
+              />
+              {headerIntakeIntent && canSeeIntakeAttention ? (
+                <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                  {t("orders.attention.intakeTitle")}
+                  {` · ${t(`tasks.intake.intent.${headerIntakeIntent}`)}`}
+                </span>
+              ) : null}
+              <OrderFlagBadges
+                orderType={order.orderType}
+                status={order.status}
+              />
+              <DeadlineBadge
+                deliveryScheduledAt={order.deliveryScheduledAt}
+                promisedAt={order.promisedAt}
+              />
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 text-sm">
+              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                <Calendar className="size-3.5 shrink-0" aria-hidden />
+                {formatDateTime(order.createdAt)}
               </span>
-            ) : null}
-            <PriorityBadge
-              priority={order.priority}
-              reason={order.priorityReason}
-              status={order.status}
-            />
-            <DeadlineBadge
-              deliveryScheduledAt={order.deliveryScheduledAt}
-              promisedAt={order.promisedAt}
-            />
+              {order.customer?.fullName ? (
+                <>
+                  <span
+                    className="h-4 w-px shrink-0 bg-muted-foreground/50"
+                    aria-hidden
+                  />
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <User className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="truncate font-medium text-foreground">
+                      {order.customer.fullName}
+                    </span>
+                  </span>
+                </>
+              ) : null}
+            </div>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {formatDateTime(order.createdAt)}
-            {order.customer?.fullName ? ` · ${order.customer.fullName}` : ""}
-          </p>
+
+          <div className="flex w-full min-w-0 shrink-0 flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
+            <StatusGlossaryDialog
+              variant={isOnSite ? "on_site" : "order"}
+              className="h-9 gap-1.5 px-2.5"
+            />
+            {canMarkUrgent || canCancelOrder ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-9 w-full justify-center gap-2 sm:w-auto"
+                    aria-label={t("common.fields.actions")}
+                  >
+                    <MoreHorizontal className="size-4" />
+                    {t("common.fields.actions")}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  {canMarkUrgent ? (
+                    <DropdownMenuItem
+                      onClick={() =>
+                        setUrgentDialog(order.isUrgent ? "clear" : "mark")
+                      }
+                    >
+                      <TriangleAlert
+                        className={cn(
+                          "size-4",
+                          !order.isUrgent && "text-amber-600",
+                        )}
+                      />
+                      {t(
+                        order.isUrgent
+                          ? "orderDetail.urgent.clearAction"
+                          : "orderDetail.urgent.markAction",
+                      )}
+                    </DropdownMenuItem>
+                  ) : null}
+                  {canCancelOrder ? (
+                    <>
+                      {canMarkUrgent ? <DropdownMenuSeparator /> : null}
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
+                        onClick={() => {
+                          setCancelCategory("");
+                          setCancelReason("");
+                          setCancelOpen(true);
+                        }}
+                      >
+                        <Ban className="size-4" />
+                        {t("orderDetail.cancel.button")}
+                      </DropdownMenuItem>
+                    </>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <StatusGlossaryDialog variant="order" />
-          {canCancelOrder ? (
-            <Button
-              variant="outline"
-              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={() => {
-                setCancelCategory("");
-                setCancelReason("");
-                setCancelOpen(true);
-              }}
-            >
-              <Ban size={16} />
-              {t("orderDetail.cancel.button")}
-            </Button>
-          ) : null}
-          <Button variant="outline" asChild>
-            <Link to="/orders">
-              <ArrowLeft size={16} />
-              {t("common.actions.back")}
-            </Link>
-          </Button>
-        </div>
+
+        {order.isUrgent && order.status !== "cancelled" ? (
+          <div className="flex w-full items-start gap-2 rounded-lg border border-red-200/80 bg-red-50 px-3 py-2.5 text-sm text-red-900 dark:border-red-400/30 dark:bg-red-950/40 dark:text-red-100">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <p className="min-w-0 flex-1 leading-snug">
+              <span className="font-semibold">{t("orderUrgent.badge")}</span>
+              {" — "}
+              {order.urgentReason?.trim() || t("orderUrgent.noReason")}
+            </p>
+          </div>
+        ) : null}
       </div>
 
       {/* ── Status stepper (yoki bekor qilingan banner) ── */}
@@ -885,7 +1037,7 @@ export function OrderDetailPage() {
                 {order.cancelledFromStatus ? (
                   <p className="text-muted-foreground">
                     {t("orderDetail.cancel.fromStatus")}:{" "}
-                    {orderStatus[order.cancelledFromStatus] ??
+                    {statusLabels[order.cancelledFromStatus] ??
                       order.cancelledFromStatus}
                   </p>
                 ) : null}
@@ -908,7 +1060,8 @@ export function OrderDetailPage() {
               status={order.status}
               intakeReason={order.intakeReason}
               intakeDisposition={order.intakeDisposition}
-              labels={orderStatus}
+              labels={statusLabels}
+              fulfillmentMode={order.fulfillmentMode}
             />
           )}
         </CardContent>
@@ -916,6 +1069,52 @@ export function OrderDetailPage() {
 
       {order.status !== "cancelled" ? (
         <OrderStageTimeline order={order} />
+      ) : null}
+
+      {showDropOff ? (
+        <OrderNextStepBar
+          icon={Package}
+          title={t("orderDetail.task.dropoffTitle")}
+          hint={t("orderDetail.task.dropoffHint")}
+          sidebarCollapsed={sidebarCollapsed}
+          action={
+            <Button onClick={() => setCustomerDropOffOpen(true)}>
+              <Package size={16} />
+              {t("orderDetail.actions.customerDropoff")}
+            </Button>
+          }
+        />
+      ) : canConfirmCustomerCollect ? (
+        <OrderNextStepBar
+          icon={CheckCircle2}
+          title={t("orderDetail.task.collectTitle")}
+          hint={t("orderDetail.task.collectHint")}
+          sidebarCollapsed={sidebarCollapsed}
+          action={
+            <Button
+              onClick={() => setCollectConfirmOpen(true)}
+              disabled={confirmCustomerCollect.isPending}
+            >
+              <CheckCircle2 size={16} />
+              {confirmCustomerCollect.isPending
+                ? t("orderDetail.actions.customerCollecting")
+                : t("orderDetail.actions.customerCollect")}
+            </Button>
+          }
+        />
+      ) : actions.closeOrder ? (
+        <OrderNextStepBar
+          icon={CreditCard}
+          title={t("orderDetail.task.closeTitle")}
+          hint={t("orderDetail.task.closeHint")}
+          sidebarCollapsed={sidebarCollapsed}
+          action={
+            <Button onClick={() => setPaymentOpen(true)}>
+              <CreditCard size={16} />
+              {t("orderDetail.actions.closeOrder")}
+            </Button>
+          }
+        />
       ) : null}
 
       {/* ── Financial summary ── */}
@@ -1045,12 +1244,6 @@ export function OrderDetailPage() {
               <User className="size-4 text-primary" />
               {t("orderDetail.sections.customer")}
             </CardTitle>
-            {canEditOrder ? (
-              <SectionEditButton
-                label={t("orderDetail.correction.notesTitle")}
-                onClick={() => setAdminEditSection("notes")}
-              />
-            ) : null}
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <InfoRow
@@ -1155,6 +1348,14 @@ export function OrderDetailPage() {
                     ""
                   )
                 }
+                action={
+                  canEditOrder ? (
+                    <SectionEditButton
+                      label={t("orderDetail.correction.notesTitle")}
+                      onClick={() => setAdminEditSection("notes")}
+                    />
+                  ) : undefined
+                }
               />
             )}
             {(order.onSiteNote || order.driverNote || canEditOrder) && (
@@ -1167,9 +1368,11 @@ export function OrderDetailPage() {
                     : t("createOrder.fields.driverNote")
                 }
                 value={
-                  (isOnSite
-                    ? order.onSiteNote || order.driverNote
-                    : order.driverNote) ? (
+                  (
+                    isOnSite
+                      ? order.onSiteNote || order.driverNote
+                      : order.driverNote
+                  ) ? (
                     <span className="text-muted-foreground">
                       {isOnSite
                         ? order.onSiteNote || order.driverNote
@@ -1191,12 +1394,6 @@ export function OrderDetailPage() {
               <ClipboardList className="size-4 text-primary" />
               {t("orderDetail.sections.orderInfo")}
             </CardTitle>
-            {canEditOrder ? (
-              <SectionEditButton
-                label={t("orderDetail.correction.scheduleTitle")}
-                onClick={() => setAdminEditSection("schedule")}
-              />
-            ) : null}
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <InfoRow
@@ -1219,7 +1416,9 @@ export function OrderDetailPage() {
               icon={isOnSite ? Home : Warehouse}
               tone={isOnSite ? "amber" : "teal"}
               label={t("orderDetail.fields.fulfillmentMode")}
-              value={t(`fulfillmentMode.${order.fulfillmentMode ?? "workshop"}`)}
+              value={t(
+                `fulfillmentMode.${order.fulfillmentMode ?? "workshop"}`,
+              )}
             />
             {isOnSite ? (
               <InfoRow
@@ -1350,18 +1549,30 @@ export function OrderDetailPage() {
                 }
               />
             ) : null}
-            {(canEditOrder || order.priority === "express") && (
+            {/* Chaqmoq ikonkasi FAQAT tezkorda: standartda ham chiqsa,
+                qatorni o'qimasdan «tezkor» deb tushuniladi. */}
+            {(canEditOrder || order.orderType === "express") && (
               <InfoRow
-                icon={Zap}
-                tone="amber"
-                label={t("createOrder.fields.priority")}
-                value={
-                  order.priority === "express"
-                    ? order.priorityReason?.trim()
-                      ? `${t("orderPriority.express")} — ${order.priorityReason.trim()}`
-                      : t("orderPriority.express")
-                    : t("orderPriority.normal")
+                icon={order.orderType === "express" ? Zap : Tag}
+                tone={order.orderType === "express" ? "amber" : "slate"}
+                label={t("createOrder.fields.orderType")}
+                value={t(`orderType.${order.orderType}`)}
+                action={
+                  canEditOrder ? (
+                    <SectionEditButton
+                      label={t("orderDetail.correction.scheduleTitle")}
+                      onClick={() => setAdminEditSection("schedule")}
+                    />
+                  ) : undefined
                 }
+              />
+            )}
+            {order.isUrgent && (
+              <InfoRow
+                icon={TriangleAlert}
+                tone="rose"
+                label={t("orderUrgent.badge")}
+                value={order.urgentReason?.trim() || t("orderUrgent.noReason")}
               />
             )}
             {(order.promisedAt || canEditOrder) && (
@@ -1369,9 +1580,7 @@ export function OrderDetailPage() {
                 icon={Timer}
                 tone="rose"
                 label={t("orderDeadline.promisedAt")}
-                value={
-                  order.promisedAt ? formatDateTime(order.promisedAt) : ""
-                }
+                value={order.promisedAt ? formatDateTime(order.promisedAt) : ""}
               />
             )}
             {order.deliveryScheduledAt && (
@@ -1398,81 +1607,44 @@ export function OrderDetailPage() {
         </Card>
       </div>
 
-      {showDropOff ? (
-        <NextTaskBanner
-          icon={Package}
-          title={t("orderDetail.task.dropoffTitle")}
-          hint={t("orderDetail.task.dropoffHint")}
-          action={
-            <Button onClick={() => setCustomerDropOffOpen(true)}>
-              <Package size={16} />
-              {t("orderDetail.actions.customerDropoff")}
-            </Button>
-          }
-        />
-      ) : canConfirmCustomerCollect ? (
-        <NextTaskBanner
-          icon={CheckCircle2}
-          title={t("orderDetail.task.collectTitle")}
-          hint={t("orderDetail.task.collectHint")}
-          action={
-            <Button
-              onClick={() => setCollectConfirmOpen(true)}
-              disabled={confirmCustomerCollect.isPending}
-            >
-              <CheckCircle2 size={16} />
-              {confirmCustomerCollect.isPending
-                ? t("orderDetail.actions.customerCollecting")
-                : t("orderDetail.actions.customerCollect")}
-            </Button>
-          }
-        />
-      ) : actions.closeOrder ? (
-        <NextTaskBanner
-          icon={CreditCard}
-          title={t("orderDetail.task.closeTitle")}
-          hint={t("orderDetail.task.closeHint")}
-          action={
-            <Button onClick={() => setPaymentOpen(true)}>
-              <CreditCard size={16} />
-              {t("orderDetail.actions.closeOrder")}
-            </Button>
-          }
-        />
-      ) : null}
-
       {/* ── Items ── */}
       <Card id="order-items" className="scroll-mt-20 overflow-hidden">
-        <CardHeader className="flex-row items-center justify-between space-y-0">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
           <CardTitle className="flex min-w-0 items-center gap-2 text-base">
-            <Package className="size-4 text-primary" />
+            <Package className="size-4 shrink-0 text-primary" />
             {t("orderDetail.sections.items")}
             <span className="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
               {order.items.length}
             </span>
           </CardTitle>
           {showSplit || showAddItems ? (
-            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+            <div className="flex w-full shrink-0 flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
               {showSplit ? (
                 <Button
                   variant="outline"
                   size="sm"
+                  className="min-w-0 flex-1 sm:flex-none"
                   onClick={() => setSplitOpen(true)}
                 >
                   <Split size={16} />
-                  {t("orderDetail.actions.split", {
-                    count: selectedReady.length,
-                  })}
+                  <span className="truncate">
+                    {t("orderDetail.actions.split", {
+                      count: selectedReady.length,
+                    })}
+                  </span>
                 </Button>
               ) : null}
               {showAddItems ? (
                 <Button
                   variant="outline"
                   size="sm"
+                  className="min-w-0 flex-1 sm:flex-none"
                   onClick={() => setAddItemsOpen(true)}
                 >
                   <Plus size={16} />
-                  {t("orderDetail.addItems.button")}
+                  <span className="truncate">
+                    {t("orderDetail.addItems.button")}
+                  </span>
                 </Button>
               ) : null}
             </div>
@@ -1522,16 +1694,20 @@ export function OrderDetailPage() {
                       {t("orderDetail.fields.washers")}
                     </TableHeadLabel>
                   </TableHead>
-                  <TableHead className="min-w-48 font-medium">
-                    <TableHeadLabel icon={Package}>
-                      {t("orderDetail.fields.packagers")}
-                    </TableHeadLabel>
-                  </TableHead>
-                  <TableHead className="min-w-56 font-medium">
-                    <TableHeadLabel icon={MapPin}>
-                      {t("orderDetail.fields.physicalLocations")}
-                    </TableHeadLabel>
-                  </TableHead>
+                  {!isOnSite ? (
+                    <TableHead className="min-w-48 font-medium">
+                      <TableHeadLabel icon={Package}>
+                        {t("orderDetail.fields.packagers")}
+                      </TableHeadLabel>
+                    </TableHead>
+                  ) : null}
+                  {!isOnSite ? (
+                    <TableHead className="min-w-56 font-medium">
+                      <TableHeadLabel icon={MapPin}>
+                        {t("orderDetail.fields.physicalLocations")}
+                      </TableHeadLabel>
+                    </TableHead>
+                  ) : null}
                   <TableHead className="min-w-48 font-medium">
                     <TableHeadLabel icon={Camera}>
                       {t("orderDetail.fields.evidence")}
@@ -1551,7 +1727,8 @@ export function OrderDetailPage() {
                   <TableRow className="hover:bg-transparent">
                     <TableCell
                       colSpan={
-                        11 +
+                        9 +
+                        (isOnSite ? 0 : 2) +
                         (order.status !== "completed" ? 1 : 0) +
                         (canEditOrder ? 1 : 0)
                       }
@@ -1560,209 +1737,173 @@ export function OrderDetailPage() {
                     />
                   </TableRow>
                 ) : (
-                order.items.map((item, index) => {
-                  const service = item.service
-                    ? {
-                        pricePerUnit: item.service.pricePerUnit ?? "0",
-                        unitType: item.service.unitType ?? "piece",
-                      }
-                    : undefined;
-                  const pending = isPricePending(
-                    {
-                      serviceId: item.serviceId,
-                      unitPrice: item.unitPrice,
-                      area: item.area,
-                      quantity: item.quantity,
-                    },
-                    service,
-                  );
-                  const lineTotal = computeItemLineTotal(
-                    {
-                      serviceId: item.serviceId,
-                      unitPrice: item.unitPrice,
-                      area: item.area,
-                      quantity: item.quantity,
-                    },
-                    service,
-                    order.servicePriceOverrides,
-                  );
+                  order.items.map((item, index) => {
+                    const service = item.service
+                      ? {
+                          pricePerUnit: item.service.pricePerUnit ?? "0",
+                          unitType: item.service.unitType ?? "piece",
+                        }
+                      : undefined;
+                    const pending = isPricePending(
+                      {
+                        serviceId: item.serviceId,
+                        unitPrice: item.unitPrice,
+                        area: item.area,
+                        quantity: item.quantity,
+                      },
+                      service,
+                    );
+                    const lineTotal = computeItemLineTotal(
+                      {
+                        serviceId: item.serviceId,
+                        unitPrice: item.unitPrice,
+                        area: item.area,
+                        quantity: item.quantity,
+                      },
+                      service,
+                      order.servicePriceOverrides,
+                    );
 
-                  return (
-                    <TableRow key={item.id} className="group">
-                      <TableIndexCell index={index} />
-                      {order.status !== "completed" && (
-                        <TableCell>
-                          {[
-                            "packaged",
-                            "in_storage",
-                            "ready_for_delivery",
-                          ].includes(item.itemStatus) && (
-                            <input
-                              type="checkbox"
-                              className="h-4 w-4 rounded accent-primary"
-                              checked={selectedReady.includes(item.id)}
-                              onChange={() => toggleReadyItem(item.id)}
-                            />
-                          )}
+                    return (
+                      <TableRow key={item.id} className="group">
+                        <TableIndexCell index={index} />
+                        {order.status !== "completed" && (
+                          <TableCell>
+                            {[
+                              "packaged",
+                              "in_storage",
+                              "ready_for_delivery",
+                            ].includes(item.itemStatus) && (
+                              <Checkbox
+                                checked={selectedReady.includes(item.id)}
+                                onChange={() => toggleReadyItem(item.id)}
+                              />
+                            )}
+                          </TableCell>
+                        )}
+                        <TableCell className="whitespace-nowrap font-mono font-semibold text-primary">
+                          <div className="flex flex-nowrap items-center gap-1.5">
+                            {isAdmin ? (
+                              <Link
+                                to={`/orders/${order.id}/items/${item.id}`}
+                                className="whitespace-nowrap hover:underline"
+                                title={t("itemDetail.openHint")}
+                              >
+                                {formatShortId(item.shortId)}
+                              </Link>
+                            ) : (
+                              <span className="whitespace-nowrap">
+                                {formatShortId(item.shortId)}
+                              </span>
+                            )}
+                            {item.isRewash && (
+                              <RewashBadge itemStatus={item.itemStatus} />
+                            )}
+                          </div>
                         </TableCell>
-                      )}
-                      <TableCell className="whitespace-nowrap font-mono font-semibold text-primary">
-                        <div className="flex flex-nowrap items-center gap-1.5">
-                          {isAdmin ? (
-                            <Link
-                              to={`/orders/${order.id}/items/${item.id}`}
-                              className="whitespace-nowrap hover:underline"
-                              title={t("itemDetail.openHint")}
-                            >
-                              {formatShortId(item.shortId)}
-                            </Link>
-                          ) : (
-                            <span className="whitespace-nowrap">
-                              {formatShortId(item.shortId)}
-                            </span>
-                          )}
-                          {item.isRewash && <RewashBadge itemStatus={item.itemStatus} />}
-                        </div>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        {item.service?.name}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                        {(() => {
-                          if (item.service?.unitType === "piece") {
-                            return t("createOrder.item.quantityValue", {
-                              count: item.quantity ?? 1,
-                            });
-                          }
-                          if (item.service?.unitType === "kg") {
-                            const kg = formatMeasureValue(item.area);
-                            return kg ? `${kg} kg` : "—";
-                          }
-                          return (
-                            formatSqMeterLabel({
-                              width: item.width,
-                              length: item.length,
-                              area: item.area,
-                            }) || "—"
-                          );
-                        })()}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        <ItemPriceDisplay
-                          item={{
-                            serviceId: item.serviceId,
-                            unitPrice: item.unitPrice,
-                            area: item.area,
-                            quantity: item.quantity,
-                          }}
-                          service={service}
-                          overrides={order.servicePriceOverrides}
-                          pending={pending}
-                        />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <ItemLineTotalDisplay
-                          amount={lineTotal}
-                          pending={pending}
-                        />
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge
-                          status={item.itemStatus}
-                          labels={orderStatus}
-                        />
-                      </TableCell>
-                      <TableCell className="min-w-48 text-sm text-muted-foreground">
-                        <div className="flex items-center gap-1.5">
-                          <TeamShareList
-                            members={item.washers}
-                            fallbackName={item.worker?.fullName}
-                          />
-                          {item.washers?.some((w) => w.approved === false) && (
-                            <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
-                              {
-                                item.washers.filter((w) => w.approved === false)
-                                  .length
-                              }
-                            </span>
-                          )}
-                          {canEditOrder && item.itemStatus === "washing" && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="size-6 shrink-0"
-                              onClick={() => setManagingWashers(item)}
-                              aria-label={t("tasks.washers.edit")}
-                            >
-                              <UserPlus className="size-3.5" />
-                            </Button>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="min-w-48 text-sm text-muted-foreground">
-                        <div className="flex items-center gap-1.5">
-                          <TeamShareList
-                            members={item.packagers}
-                            fallbackName={item.packager?.fullName}
-                          />
-                          {item.packagers?.some(
-                            (p) => p.approved === false,
-                          ) && (
-                            <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
-                              {
-                                item.packagers.filter(
-                                  (p) => p.approved === false,
-                                ).length
-                              }
-                            </span>
-                          )}
-                          {canEditOrder && item.itemStatus === "packaging" && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="size-6 shrink-0"
-                              onClick={() => setManagingPackagers(item)}
-                              aria-label={t("tasks.packagers.edit")}
-                            >
-                              <UserPlus className="size-3.5" />
-                            </Button>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="min-w-56 whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
-                          <ItemPhysicalLocationList
+                        <TableCell className="whitespace-nowrap">
+                          {item.service?.name}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                          {(() => {
+                            if (item.service?.unitType === "piece") {
+                              return t("createOrder.item.quantityValue", {
+                                count: item.quantity ?? 1,
+                              });
+                            }
+                            if (item.service?.unitType === "kg") {
+                              const kg = formatMeasureValue(item.area);
+                              return kg ? `${kg} kg` : "—";
+                            }
+                            return (
+                              formatSqMeterLabel({
+                                width: item.width,
+                                length: item.length,
+                                area: item.area,
+                              }) || "—"
+                            );
+                          })()}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          <ItemPriceDisplay
                             item={{
-                              rackNumber: item.rackNumber,
-                              dryingLocation: item.dryingLocation,
-                              intakeLocation: order.intakeLocation,
+                              serviceId: item.serviceId,
+                              unitPrice: item.unitPrice,
+                              area: item.area,
+                              quantity: item.quantity,
                             }}
-                            itemStatus={item.itemStatus}
-                            compact
-                            className="whitespace-nowrap"
+                            service={service}
+                            overrides={order.servicePriceOverrides}
+                            pending={pending}
                           />
-                          {canEditOrder &&
-                          isFieldVisible(
-                            COMPANY_FIELDS.PACKAGING_RACK,
-                            fieldRules,
-                          ) ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="size-6 shrink-0"
-                              onClick={() => setEditingRack(item)}
-                              aria-label={t("orderDetail.correction.editRack")}
-                            >
-                              <Pencil className="size-3.5" />
-                            </Button>
-                          ) : null}
-                        </div>
-                      </TableCell>
-                      <TableCell className="min-w-48">
-                        <div className="flex items-center gap-1">
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <ItemLineTotalDisplay
+                            amount={lineTotal}
+                            pending={pending}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <StatusBadge
+                            status={item.itemStatus}
+                            labels={statusLabels}
+                          />
+                        </TableCell>
+                        <TableCell className="min-w-48 text-sm text-muted-foreground">
+                          <div className="flex items-center gap-1.5">
+                            <TeamShareList
+                              members={item.washers}
+                              fallbackName={item.worker?.fullName}
+                            />
+                            {item.washers?.some(
+                              (w) => w.approved === false,
+                            ) && (
+                              <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
+                                {
+                                  item.washers.filter(
+                                    (w) => w.approved === false,
+                                  ).length
+                                }
+                              </span>
+                            )}
+                          </div>
+                        </TableCell>
+                        {!isOnSite ? (
+                          <TableCell className="min-w-48 text-sm text-muted-foreground">
+                            <div className="flex items-center gap-1.5">
+                              <TeamShareList
+                                members={item.packagers}
+                                fallbackName={item.packager?.fullName}
+                              />
+                              {item.packagers?.some(
+                                (p) => p.approved === false,
+                              ) && (
+                                <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
+                                  {
+                                    item.packagers.filter(
+                                      (p) => p.approved === false,
+                                    ).length
+                                  }
+                                </span>
+                              )}
+                            </div>
+                          </TableCell>
+                        ) : null}
+                        {!isOnSite ? (
+                          <TableCell className="min-w-56 whitespace-nowrap">
+                            <ItemPhysicalLocationList
+                              item={{
+                                rackNumber: item.rackNumber,
+                                dryingLocation: item.dryingLocation,
+                                intakeLocation: order.intakeLocation,
+                              }}
+                              itemStatus={item.itemStatus}
+                              compact
+                              className="whitespace-nowrap"
+                            />
+                          </TableCell>
+                        ) : null}
+                        <TableCell className="min-w-48">
                           {(item.defectPhotos?.length ?? 0) > 0 ||
                           item.defectNote ? (
                             <DefectView
@@ -1773,72 +1914,95 @@ export function OrderDetailPage() {
                           ) : (
                             <span className="text-muted-foreground/50">—</span>
                           )}
-                          {canEditOrder ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="size-7 shrink-0"
-                              onClick={() => setEditingDefect(item)}
-                              aria-label={
-                                item.defectNote ||
-                                (item.defectPhotos?.length ?? 0) > 0
-                                  ? t("orderDetail.correction.editDefect")
-                                  : t("orderDetail.correction.addDefect")
-                              }
-                            >
-                              <Pencil className="size-3.5" />
-                            </Button>
-                          ) : null}
-                        </div>
-                      </TableCell>
-                      {canEditOrder && (
-                        <TableCell>
-                          <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-                            {isAdmin && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="size-8"
-                                asChild
-                                aria-label={t("itemDetail.openHint")}
-                              >
-                                <Link to={`/orders/${order.id}/items/${item.id}`}>
-                                  <Eye className="size-4" />
-                                </Link>
-                              </Button>
-                            )}
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="size-8"
-                              onClick={() => setEditingItem(item)}
-                              aria-label={t("orderDetail.correction.editItem")}
-                            >
-                              <Pencil className="size-4" />
-                            </Button>
-                            {order.items.length > 1 && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="size-8 text-muted-foreground hover:text-destructive"
-                                onClick={() => setDeletingItem(item)}
-                                aria-label={t(
-                                  "orderDetail.correction.deleteItem",
-                                )}
-                              >
-                                <Trash2 className="size-4" />
-                              </Button>
-                            )}
-                          </div>
                         </TableCell>
-                      )}
-                    </TableRow>
-                  );
-                })
+                        {canEditOrder && (
+                          <TableCell>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="size-8"
+                                  aria-label={t("common.fields.actions")}
+                                >
+                                  <MoreHorizontal className="size-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-52">
+                                {isAdmin ? (
+                                  <DropdownMenuItem asChild>
+                                    <Link
+                                      to={`/orders/${order.id}/items/${item.id}`}
+                                    >
+                                      <Eye className="size-4" />
+                                      {t("common.actions.view")}
+                                    </Link>
+                                  </DropdownMenuItem>
+                                ) : null}
+                                <DropdownMenuItem
+                                  onClick={() => setEditingItem(item)}
+                                >
+                                  <Pencil className="size-4" />
+                                  {t("orderDetail.correction.editItem")}
+                                </DropdownMenuItem>
+                                {item.itemStatus === "washing" ? (
+                                  <DropdownMenuItem
+                                    onClick={() => setManagingWashers(item)}
+                                  >
+                                    <UserPlus className="size-4" />
+                                    {t("tasks.washers.edit")}
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {!isOnSite &&
+                                item.itemStatus === "packaging" ? (
+                                  <DropdownMenuItem
+                                    onClick={() => setManagingPackagers(item)}
+                                  >
+                                    <UserPlus className="size-4" />
+                                    {t("tasks.packagers.edit")}
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {!isOnSite &&
+                                isFieldVisible(
+                                  COMPANY_FIELDS.PACKAGING_RACK,
+                                  fieldRules,
+                                ) ? (
+                                  <DropdownMenuItem
+                                    onClick={() => setEditingRack(item)}
+                                  >
+                                    <MapPin className="size-4" />
+                                    {t("orderDetail.correction.editRack")}
+                                  </DropdownMenuItem>
+                                ) : null}
+                                <DropdownMenuItem
+                                  onClick={() => setEditingDefect(item)}
+                                >
+                                  <Camera className="size-4" />
+                                  {item.defectNote ||
+                                  (item.defectPhotos?.length ?? 0) > 0
+                                    ? t("orderDetail.correction.editDefect")
+                                    : t("orderDetail.correction.addDefect")}
+                                </DropdownMenuItem>
+                                {order.items.length > 1 ? (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                      className="text-destructive focus:text-destructive"
+                                      onClick={() => setDeletingItem(item)}
+                                    >
+                                      <Trash2 className="size-4" />
+                                      {t("orderDetail.correction.deleteItem")}
+                                    </DropdownMenuItem>
+                                  </>
+                                ) : null}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    );
+                  })
                 )}
               </TableBody>
             </Table>
@@ -1874,9 +2038,7 @@ export function OrderDetailPage() {
           showConfirmHandover ? setConfirmingPayment : undefined
         }
         isConfirming={confirmHandover.isPending}
-        onRefundPayment={
-          showConfirmHandover ? setRefundingPayment : undefined
-        }
+        onRefundPayment={showConfirmHandover ? setRefundingPayment : undefined}
         onEditDiscount={
           canEditOrder ? () => setAdminEditSection("discount") : undefined
         }
@@ -1892,7 +2054,10 @@ export function OrderDetailPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <OrderActivityTimeline logs={order.activityLogs} initialVisible={16} />
+            <OrderActivityTimeline
+              logs={order.activityLogs}
+              initialVisible={16}
+            />
           </CardContent>
         </Card>
       )}
@@ -1911,7 +2076,6 @@ export function OrderDetailPage() {
       >
         <PaymentCollectFields
           remaining={remaining}
-          alreadyWaivedAmount={Number(order.waivedAmount ?? 0)}
           sessionKey={paymentOpen}
           disabled={completePayment.isPending}
         />
@@ -2277,6 +2441,17 @@ export function OrderDetailPage() {
         />
       )}
 
+      {canMarkUrgent && urgentDialog && (
+        <OrderUrgentDialog
+          orderId={order.id}
+          open
+          makeUrgent={urgentDialog === "mark"}
+          onOpenChange={(open) => {
+            if (!open) setUrgentDialog(null);
+          }}
+        />
+      )}
+
       {canEditOrder && formData?.services && (
         <OrderAddItemsDialog
           order={order}
@@ -2311,7 +2486,7 @@ export function OrderDetailPage() {
             <DialogTitle>{t("orderDetail.cancel.title")}</DialogTitle>
             <DialogDescription>
               {t("orderDetail.cancel.hint", {
-                status: orderStatus[order.status] ?? order.status,
+                status: statusLabels[order.status] ?? order.status,
               })}
             </DialogDescription>
           </DialogHeader>
@@ -2373,9 +2548,7 @@ export function OrderDetailPage() {
               variant="destructive"
               onClick={() => void handleCancelOrder()}
               disabled={
-                !cancelCategory ||
-                !cancelReason.trim() ||
-                cancelOrder.isPending
+                !cancelCategory || !cancelReason.trim() || cancelOrder.isPending
               }
             >
               {cancelOrder.isPending

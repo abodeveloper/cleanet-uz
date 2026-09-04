@@ -4,23 +4,39 @@ import {
   Banknote,
   ClipboardList,
   CreditCard,
-  ExternalLink,
+  Eraser,
   Receipt,
   Smartphone,
 } from 'lucide-react';
-import { useMyPendingHandovers } from '@/modules/payments';
+import {
+  useMyPendingHandovers,
+  useMyWaiversPendingCount,
+} from '@/modules/payments';
 import type { PendingHandoverPayment } from '@/modules/payments';
-import { PageHeader, EmptyState } from '@/components/common';
+import {
+  PageHeader,
+  EmptyState,
+  segmentTabsCountBadge,
+  segmentTabsList,
+  segmentTabsShell,
+  segmentTabsTrigger,
+} from '@/components/common';
+import { MyWaiversTab } from '@/components/payments/MyWaiversTab';
+import { TaskCardOrderRef } from '@/pages/tasks/taskCardParts';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn, formatMoney } from '@/lib/utils';
 import { mediaUrl } from '@/lib/media-url';
-import { formatPhoneOrDash } from '@/lib/phone';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
+import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { FinanceSummaryCard } from '@/pages/finance/FinanceSummaryCard';
+
+const DRIVER_CASH_TABS = ['handover', 'waivers'] as const;
+type DriverCashTab = (typeof DRIVER_CASH_TABS)[number];
 
 function methodIcon(method: string) {
   if (method === 'cash') return Banknote;
@@ -41,7 +57,7 @@ function methodTone(method: string) {
 function PageSkeleton() {
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: 3 }).map((_, i) => (
           <Card key={i}>
             <CardContent className="p-3 sm:p-3.5">
@@ -62,7 +78,7 @@ function PageSkeleton() {
   );
 }
 
-export function DriverMyCashPage() {
+function HandoverTab() {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
   const { paymentMethods } = useLabels();
@@ -79,11 +95,12 @@ export function DriverMyCashPage() {
     const nonCash = list
       .filter((p) => p.paymentMethod !== 'cash')
       .reduce((s, p) => s + Number(p.amount), 0);
+    const orderIds = new Set(list.map((p) => p.order.id));
     return {
       cash,
       nonCash,
-      total: cash + nonCash,
-      lines: list.length,
+      orders: orderIds.size,
+      payments: list.length,
     };
   }, [payments]);
 
@@ -100,29 +117,12 @@ export function DriverMyCashPage() {
     );
   }, [payments]);
 
-  if (isLoading) {
-    return (
-      <div className="space-y-6">
-        <PageHeader
-          title={t('driverCash.title')}
-          description={t('driverCash.description')}
-          icon={Banknote}
-        />
-        <PageSkeleton />
-      </div>
-    );
-  }
+  if (isLoading) return <PageSkeleton />;
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('driverCash.title')}
-        description={t('driverCash.description')}
-        icon={Banknote}
-      />
-
       {(payments?.length ?? 0) > 0 ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           <FinanceSummaryCard
             icon={Banknote}
             label={t('driverCash.summary.cash')}
@@ -139,15 +139,17 @@ export function DriverMyCashPage() {
           />
           <FinanceSummaryCard
             icon={ClipboardList}
-            label={t('driverCash.summary.lines')}
-            value={String(summary.lines)}
+            label={t('driverCash.summary.orders')}
+            value={String(summary.orders)}
             tone="teal"
             footer={
-              <p className="text-xs text-muted-foreground">
-                {t('driverCash.summary.ordersCount', {
-                  count: String(orderGroups.length),
-                })}
-              </p>
+              summary.payments > summary.orders ? (
+                <p className="text-xs text-muted-foreground">
+                  {t('driverCash.summary.paymentsHint', {
+                    count: String(summary.payments),
+                  })}
+                </p>
+              ) : null
             }
           />
         </div>
@@ -181,28 +183,18 @@ export function DriverMyCashPage() {
             const first = group[0]!;
             const orderTotal = group.reduce((s, p) => s + Number(p.amount), 0);
             return (
-              <Card key={first.order.id} className="overflow-hidden shadow-[var(--shadow-card)]">
-                <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 bg-muted/20 p-4 sm:p-5">
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <CardTitle className="text-base">
-                        <Link
-                          to={`/orders/${first.order.id}`}
-                          className="inline-flex items-center gap-1.5 transition-colors hover:text-primary"
-                        >
-                          #{first.order.orderNumber}
-                          <ExternalLink className="size-3.5 opacity-60" />
-                        </Link>
-                      </CardTitle>
-                      <span className="truncate text-sm font-medium text-foreground">
-                        {first.order.customer?.fullName ?? '—'}
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {formatPhoneOrDash(first.order.customer?.phoneNumber)}
-                    </p>
-                  </div>
-                  <div className="text-right">
+              <Card
+                key={first.order.id}
+                className="overflow-hidden shadow-(--shadow-card)"
+              >
+                <div className="flex flex-col gap-3 border-b border-border/60 bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                  <TaskCardOrderRef
+                    orderNumber={first.order.orderNumber}
+                    customerName={first.order.customer?.fullName ?? '—'}
+                    orderHref={`/orders/${first.order.id}`}
+                    className="min-w-0 flex-1"
+                  />
+                  <div className="shrink-0 text-right">
                     <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
                       {t('driverCash.orderDue')}
                     </p>
@@ -210,9 +202,9 @@ export function DriverMyCashPage() {
                       {formatMoney(String(orderTotal))}
                     </p>
                   </div>
-                </CardHeader>
+                </div>
 
-                <CardContent className="divide-y p-0">
+                <CardContent className="divide-y divide-border/40 p-0">
                   {group.map((payment) => {
                     const Icon = methodIcon(payment.paymentMethod);
                     const isCash = payment.paymentMethod === 'cash';
@@ -263,7 +255,7 @@ export function DriverMyCashPage() {
                             </div>
                           </div>
                         </div>
-                        <p className="text-lg font-bold tabular-nums tracking-tight sm:text-right">
+                        <p className="text-sm font-semibold tabular-nums tracking-tight text-foreground/90 sm:text-right">
                           {formatMoney(payment.amount)}
                         </p>
                       </div>
@@ -275,6 +267,56 @@ export function DriverMyCashPage() {
           })}
         </div>
       )}
+    </div>
+  );
+}
+
+export function DriverMyCashPage() {
+  const { t } = useTranslation();
+  const [tab, setTab] = useUrlTabs(
+    'tab',
+    DRIVER_CASH_TABS,
+    'handover' satisfies DriverCashTab,
+  );
+  const pendingWaivers = useMyWaiversPendingCount();
+  const pendingWaiverCount = pendingWaivers.data ?? 0;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={t('driverCash.title')}
+        description={t('driverCash.pageDescription')}
+        icon={Banknote}
+      />
+
+      <Tabs
+        value={tab}
+        onValueChange={(v) => setTab(v as DriverCashTab)}
+        className="space-y-4"
+      >
+        <div className={segmentTabsShell}>
+          <TabsList className={segmentTabsList}>
+            <TabsTrigger value="handover" className={segmentTabsTrigger}>
+              <Banknote className="size-3.5" />
+              {t('driverCash.tabs.handover')}
+            </TabsTrigger>
+            <TabsTrigger value="waivers" className={segmentTabsTrigger}>
+              <Eraser className="size-3.5" />
+              {t('driverCash.tabs.waivers')}
+              {pendingWaiverCount > 0 ? (
+                <span className={segmentTabsCountBadge}>{pendingWaiverCount}</span>
+              ) : null}
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        <TabsContent value="handover" className="mt-0">
+          <HandoverTab />
+        </TabsContent>
+        <TabsContent value="waivers" className="mt-0">
+          <MyWaiversTab />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

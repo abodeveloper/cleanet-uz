@@ -43,16 +43,30 @@ export function computeOrderDiscountBreakdown(
   return { total, percentDeduction, amountDeduction };
 }
 
+/** Buyurtma foiz/summa chegirmasi yoqilganmi (kelishilgan narx emas). */
+export function hasOrderPercentOrAmountDiscount(order: OrderDiscountFields): boolean {
+  const { percent, amount } = resolveOrderDiscountInputs(order);
+  return percent > 0 || amount > 0;
+}
+
+/** Qabulda kelishilgan xizmat narxi bor-yo‘qligi. */
+export function hasServicePriceOverrides(order: {
+  servicePriceOverrides?: { serviceId: string }[] | null;
+}): boolean {
+  return (
+    (order.servicePriceOverrides?.filter((row) => row.serviceId).length ?? 0) >
+    0
+  );
+}
+
+/** Narx sozlamasidan birortasi (chegirma yoki kelishuv) qo‘llanganmi. */
 export function hasOrderDiscountEnabled(order: {
   discountType?: string;
   discountPercent?: string | null;
   discountValue?: string | null;
   servicePriceOverrides?: { serviceId: string }[] | null;
 }): boolean {
-  const { percent, amount } = resolveOrderDiscountInputs(order);
   return (
-    percent > 0 ||
-    amount > 0 ||
-    (order.servicePriceOverrides?.filter((row) => row.serviceId).length ?? 0) > 0
+    hasOrderPercentOrAmountDiscount(order) || hasServicePriceOverrides(order)
   );
 }

@@ -69,7 +69,7 @@ describe('assistant-nav-links', () => {
     expect(links.filter((l) => l.href === '/')).toHaveLength(1);
   });
 
-  it('haydovchi uchun «Mening naqdim» ochiq', () => {
+  it('haydovchi uchun «Kassaga topshirish» ochiq', () => {
     expect(canOpenAssistantHref(UserRole.DRIVER, '/my-cash')).toBe(true);
     expect(canOpenAssistantHref(UserRole.WASHER, '/my-cash')).toBe(false);
   });
@@ -80,7 +80,7 @@ describe('assistant-nav-links', () => {
     it('mijoz menyusidan ruxsat etilganlarini oladi', () => {
       const pages = resolveAvailablePages(UserRole.DRIVER, [
         { href: '/tasks', label: 'Vazifalar' },
-        { href: '/my-cash', label: 'Mening naqdim' },
+        { href: '/my-cash', label: 'Kassaga topshirish' },
       ]);
       expect(hrefs(pages)).toEqual(['/tasks', '/my-cash']);
     });

@@ -1,5 +1,6 @@
 import {
   AlarmClock,
+  AlertTriangle,
   BadgeCheck,
   Ban,
   Bell,
@@ -9,6 +10,7 @@ import {
   ClipboardList,
   Coins,
   Droplets,
+  Eraser,
   HandCoins,
   MapPin,
   MessageSquareWarning,
@@ -20,6 +22,7 @@ import {
   Percent,
   PhoneCall,
   RotateCcw,
+  Scale,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -37,9 +40,8 @@ import type { NotificationCategory } from './types/notification.types';
 /**
  * Bildirishnoma ikonkalari — web va mobil UCHUN BITTA manba.
  *
- * Ikonka aniq TURdan olinadi (shunda hammasi bir xil bo'lib qolmaydi),
- * rang esa kategoriyadan. Rang sinflari bu yerda emas: web Tailwind
- * sinfini, mobil mavzu tokenini ishlatadi — umumiy qismi faqat ohang nomi.
+ * Ikonka aniq TURdan olinadi; rang (ohang) esa avval tur/msg ma'nosidan,
+ * bo'lmasa kategoriyadan. Web Tailwind / mobil token — ohang nomi bo'yicha.
  */
 export const CATEGORY_ICON: Record<NotificationCategory, LucideIcon> = {
   order: Package,
@@ -54,6 +56,7 @@ export type NotificationTone =
   | 'primary'
   | 'success'
   | 'warning'
+  | 'danger'
   | 'muted';
 
 export const CATEGORY_TONE: Record<NotificationCategory, NotificationTone> = {
@@ -64,17 +67,23 @@ export const CATEGORY_TONE: Record<NotificationCategory, NotificationTone> = {
   system: 'muted',
 };
 
-// Har bir bildirishnoma turi uchun mos ikonka. Rang kategoriyadan olinadi,
-// ikonka esa aniq turdan — shunda hammasi bir xil bo'lib qolmaydi.
+// Har bir bildirishnoma turi uchun mos ikonka.
 const TYPE_ICON: Record<string, LucideIcon> = {
   // Yangi buyurtma
   order_created: ClipboardList,
   order_claimed: PackageCheck,
   express_waiting: Zap,
-  priority_changed: Zap,
+  urgent_waiting: AlertTriangle,
+  order_marked_urgent: AlertTriangle,
+  order_urgent_cleared: Zap,
+  order_type_changed: Zap,
+  promise_recalculated: CalendarClock,
   express_stuck_wash: Zap,
   express_stuck_pack: Zap,
   express_stuck_ready: Zap,
+  urgent_stuck_wash: AlertTriangle,
+  urgent_stuck_pack: AlertTriangle,
+  urgent_stuck_ready: AlertTriangle,
   // Olib kelish
   pickup_driver_assigned: Truck,
   pickup_reminder: AlarmClock,
@@ -106,8 +115,12 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   payment_collected_by_driver: HandCoins,
   payment_collected_by_on_site_washer: HandCoins,
   payment_handover_confirmed: BadgeCheck,
+  payment_handover_rejected: AlertTriangle,
   debt_repaid: Coins,
   amount_waived: Percent,
+  waiver_requested: Eraser,
+  waiver_approved: BadgeCheck,
+  waiver_rejected: Scale,
   order_closed: CircleCheck,
   // Ombor
   storage_requested: PackageOpen,
@@ -133,10 +146,137 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   subscription_cancelled: Ban,
 };
 
+/**
+ * Tur bo'yicha ohang — kategoriya yashil/ko'kni «jarima»da ham saqlamasin.
+ * Qizil = jarima / rad / xavf. Sariq = ogohlantirish / muddat / kutish.
+ */
+const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
+  // ——— Qizil ———
+  payment_handover_rejected: 'danger',
+  waiver_rejected: 'danger',
+  quality_complaint: 'danger',
+  security_login_bruteforce: 'danger',
+  subscription_expired: 'danger',
+  subscription_cancelled: 'danger',
+  subscription_suspended: 'danger',
+
+  // ——— Sariq ———
+  express_waiting: 'warning',
+  urgent_waiting: 'warning',
+  order_marked_urgent: 'warning',
+  express_stuck_wash: 'warning',
+  express_stuck_pack: 'warning',
+  express_stuck_ready: 'warning',
+  urgent_stuck_wash: 'warning',
+  urgent_stuck_pack: 'warning',
+  urgent_stuck_ready: 'warning',
+  pickup_reminder: 'warning',
+  on_site_reminder: 'warning',
+  delivery_reminder: 'warning',
+  debt_reminder: 'warning',
+  storage_retrieval_prior: 'warning',
+  storage_retrieval_today: 'warning',
+  subscription_expiring: 'warning',
+  returned_from_delivery: 'warning',
+  item_rewash: 'warning',
+  on_site_rewash_requested: 'warning',
+};
+
+/** `data.msg` aniqroq (bir tur — bir necha matn). */
+const MSG_TONE: Partial<Record<string, NotificationTone>> = {
+  payment_handover_rejected_penalty: 'danger',
+  payment_handover_rejected_debt: 'danger',
+  waiver_rejected: 'danger',
+  quality_complaint: 'danger',
+
+  debt_prior: 'warning',
+  debt_today: 'warning',
+  express_waiting: 'warning',
+  express_waiting_onsite: 'warning',
+  express_waiting_watch: 'warning',
+  express_waiting_onsite_watch: 'warning',
+  urgent_waiting: 'warning',
+  urgent_waiting_onsite: 'warning',
+  urgent_waiting_watch: 'warning',
+  urgent_waiting_onsite_watch: 'warning',
+  order_marked_urgent: 'warning',
+  order_marked_urgent_watch: 'warning',
+  express_stuck_wash: 'warning',
+  express_stuck_pack: 'warning',
+  express_stuck_ready: 'warning',
+  express_stuck_wash_watch: 'warning',
+  express_stuck_pack_watch: 'warning',
+  urgent_stuck_wash: 'warning',
+  urgent_stuck_pack: 'warning',
+  urgent_stuck_ready: 'warning',
+  urgent_stuck_wash_watch: 'warning',
+  urgent_stuck_pack_watch: 'warning',
+  pickup_reminder: 'warning',
+  pickup_reminder_open: 'warning',
+  onsite_reminder: 'warning',
+  onsite_reminder_open: 'warning',
+  delivery_reminder: 'warning',
+  delivery_reminder_open: 'warning',
+  storage_prior: 'warning',
+  storage_today: 'warning',
+  intake_pending_not_accepted: 'warning',
+  intake_pending_rework: 'warning',
+  returned_for_rewash: 'warning',
+  item_rewash: 'warning',
+  item_rewash_mine: 'warning',
+  item_rewash_driver: 'warning',
+  item_rewash_driver_mine: 'warning',
+  item_rewash_packager: 'warning',
+  item_rewash_packager_mine: 'warning',
+  onsite_rewash_requested: 'warning',
+  onsite_rewash_requested_pending: 'warning',
+  pickup_unassigned: 'warning',
+  onsite_unassigned: 'warning',
+  delivery_unassigned: 'warning',
+  pickup_released: 'warning',
+  onsite_released: 'warning',
+  order_closed_debt: 'warning',
+};
+
 /** Turga mos ikonka, bo'lmasa kategoriyanikini beradi. */
 export function notificationIcon(
   type: string,
   category: NotificationCategory,
 ): LucideIcon {
   return TYPE_ICON[type] ?? CATEGORY_ICON[category] ?? Bell;
+}
+
+/**
+ * Chapdagi doira rangi: jarima/rad → danger, ogohlantirish → warning,
+ * aks holda kategoriya ohangi.
+ */
+export function notificationTone(
+  type: string,
+  category: NotificationCategory,
+  msg?: string | null,
+): NotificationTone {
+  const msgKey = typeof msg === 'string' && msg.trim() ? msg.trim() : null;
+  if (msgKey && MSG_TONE[msgKey]) return MSG_TONE[msgKey]!;
+  if (TYPE_TONE[type]) return TYPE_TONE[type]!;
+
+  // Shoshilinch (sarlavhada alohida qizil belgi) — chap ikonka sariq ogohlantirish.
+  if (msgKey && /urgent/.test(msgKey) && !/urgent_cleared/.test(msgKey)) {
+    return 'warning';
+  }
+  if (msgKey && /(_rejected|penalty)$/.test(msgKey)) return 'danger';
+
+  return CATEGORY_TONE[category] ?? 'muted';
+}
+
+/**
+ * Shoshilinch bildirishnoma — sarlavhada «Shoshilinch» yonidagi belgi uchun.
+ * `order_urgent_cleared` bu yerda emas (bayroq olib tashlangan).
+ */
+export function isUrgentNotification(
+  type: string,
+  msg?: string | null,
+): boolean {
+  const key = `${type} ${msg ?? ''}`;
+  if (/urgent_cleared/.test(key)) return false;
+  return /urgent/.test(key);
 }

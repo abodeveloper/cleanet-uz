@@ -9,6 +9,8 @@ import { PlatformTenantService } from './services/platform-tenant.service';
 import { OrderLifecycleService } from './services/order-lifecycle.service';
 import { OrderNumberService } from './services/order-number.service';
 import { CompanyFieldRulesService } from './services/company-field-rules.service';
+import { CompanyTimingsService } from './services/company-timings.service';
+import { OrderPromiseService } from './services/order-promise.service';
 import { CompanyPermissionsService } from './services/company-permissions.service';
 import { RealtimeStreamService } from './services/realtime-stream.service';
 import { TenantService } from './services/tenant.service';
@@ -23,6 +25,8 @@ import { TenantService } from './services/tenant.service';
     RealtimeStreamService,
     CompanyPermissionsService,
     CompanyFieldRulesService,
+    CompanyTimingsService,
+    OrderPromiseService,
     OrderLifecycleService,
     OrderNumberService,
     CompanyAccessService,
@@ -33,6 +37,8 @@ import { TenantService } from './services/tenant.service';
     RealtimeStreamService,
     CompanyPermissionsService,
     CompanyFieldRulesService,
+    CompanyTimingsService,
+    OrderPromiseService,
     OrderLifecycleService,
     OrderNumberService,
     CompanyAccessService,

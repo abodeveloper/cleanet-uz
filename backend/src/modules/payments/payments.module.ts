@@ -7,9 +7,13 @@ import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { OrderActivityLog } from '../../entities/order-activity-log.entity';
 import { Payment } from '../../entities/payment.entity';
+import { WaiverRequest } from '../../entities/waiver-request.entity';
+import { StaffLiability } from '../../entities/staff-liability.entity';
+import { PayrollAdjustment } from '../../entities/payroll-adjustment.entity';
 import { User } from '../../entities/user.entity';
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
+import { WaiverRequestsService } from './waiver-requests.service';
 import { PayrollModule } from '../payroll/payroll.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { FinancialAuditModule } from '../../common/services/financial-audit.module';
@@ -25,6 +29,9 @@ import { DomainAuditModule } from '../../common/services/domain-audit.module';
       User,
       OrderActivityLog,
       Company,
+      WaiverRequest,
+      StaffLiability,
+      PayrollAdjustment,
     ]),
     PayrollModule,
     LedgerModule,
@@ -32,7 +39,7 @@ import { DomainAuditModule } from '../../common/services/domain-audit.module';
     DomainAuditModule,
   ],
   controllers: [PaymentsController],
-  providers: [PaymentsService, OrderActivityLogService],
-  exports: [PaymentsService],
+  providers: [PaymentsService, WaiverRequestsService, OrderActivityLogService],
+  exports: [PaymentsService, WaiverRequestsService],
 })
 export class PaymentsModule {}

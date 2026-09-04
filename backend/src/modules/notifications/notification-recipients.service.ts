@@ -95,10 +95,22 @@ export class NotificationRecipientsService {
 
   // Foydalanuvchi ismini id bo'yicha oladi (bildirishnoma matnida ishlatiladi).
   async nameById(companyId: string, userId: string): Promise<string | null> {
+    return (await this.actorById(companyId, userId)).name;
+  }
+
+  /**
+   * Hodisani bajargan xodim: ism + rol. Bildirishnomada «kim qildi» shu
+   * yerdan chiqadi, shuning uchun rol hodisadagi `performedByRole` emas,
+   * bazadagi joriy roldan olinadi — eski jurnal yozuvi ham to'g'ri ko'rinadi.
+   */
+  async actorById(
+    companyId: string,
+    userId: string,
+  ): Promise<{ name: string | null; role: string | null }> {
     const user = await this.userRepo.findOne({
       where: { id: userId, companyId },
-      select: ['id', 'fullName'],
+      select: ['id', 'fullName', 'role'],
     });
-    return user?.fullName ?? null;
+    return { name: user?.fullName ?? null, role: user?.role ?? null };
   }
 }

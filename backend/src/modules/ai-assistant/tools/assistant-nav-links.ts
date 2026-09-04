@@ -41,7 +41,6 @@ const PAGES: PageDef[] = [
   },
   { href: '/orders', label: 'Buyurtmalar', roles: ALL_COMPANY },
   { href: '/orders/new', label: 'Yangi buyurtma', roles: ADMIN_OP },
-  { href: '/customers', label: 'Mijozlar', roles: ADMIN_OP_CASH },
   { href: '/debtors', label: 'Qarzdorlar', roles: ADMIN_CASH },
   {
     href: '/tasks',
@@ -79,9 +78,9 @@ const PAGES: PageDef[] = [
     label: 'Chiqim',
     roles: [UserRole.COMPANY_ADMIN, UserRole.CASHIER, ...FIELD],
   },
-  { href: '/finance/waivers', label: 'Kechilgan summalar', roles: ADMIN_CASH },
+  { href: '/cash-handover', label: 'To\'lov qabul qilish', roles: ADMIN_CASH },
+  { href: '/finance/waivers', label: 'Kechishlar', roles: ADMIN_CASH },
   { href: '/finance/cash-close', label: 'Kunlik yopish', roles: ADMIN_CASH },
-  { href: '/cash-handover', label: 'Kassa', roles: ADMIN_CASH },
   { href: '/payroll', label: 'Ish haqi', roles: ADMIN_CASH },
   {
     href: '/payroll/accounts',
@@ -103,10 +102,27 @@ const PAGES: PageDef[] = [
     label: 'Pul qoldiqlari',
     roles: [UserRole.COMPANY_ADMIN],
   },
+  { href: '/customers', label: 'Mijozlar', roles: ADMIN_OP_CASH },
   { href: '/services', label: 'Xizmatlar', roles: [UserRole.COMPANY_ADMIN] },
   { href: '/users', label: 'Xodimlar', roles: [UserRole.COMPANY_ADMIN] },
   { href: '/audit', label: 'Nazorat jurnali', roles: [UserRole.COMPANY_ADMIN] },
-  { href: '/follow-ups', label: 'Qo‘ng‘iroqlar', roles: ADMIN_OP },
+  { href: '/follow-ups/logs', label: 'Qo‘ng‘iroqlar jurnali', roles: ADMIN_OP },
+  {
+    href: '/follow-ups/scheduled',
+    label: 'Rejalashtirilgan qo‘ng‘iroqlar',
+    roles: ADMIN_OP,
+  },
+  {
+    href: '/follow-ups/quality',
+    label: 'Sifat qo‘ng‘iroqlari',
+    roles: ADMIN_OP,
+  },
+  {
+    href: '/follow-ups/quality-results',
+    label: 'Baholash natijalari',
+    roles: ADMIN_OP,
+  },
+  { href: '/follow-ups/telephony', label: 'Telefoniya', roles: ADMIN_OP },
   {
     href: '/reports/overview',
     label: 'Hisobot',
@@ -135,12 +151,17 @@ const PAGES: PageDef[] = [
   { href: '/my-work', label: 'Bajarilgan ishlarim', roles: FIELD },
   {
     href: '/my-cash',
-    label: 'Mening naqdim',
+    label: 'Kassaga topshirish',
     roles: [UserRole.DRIVER, UserRole.ON_SITE_WASHER],
   },
   {
     href: '/my-account',
     label: 'Hisobim',
+    roles: [...FIELD, UserRole.OPERATOR, UserRole.CASHIER],
+  },
+  {
+    href: '/my-penalties',
+    label: 'Jarimalarim',
     roles: [...FIELD, UserRole.OPERATOR, UserRole.CASHIER],
   },
   // DIQQAT: /my-reports bu yerda YO‘Q — u marshrut sifatida ochiladi, lekin
@@ -196,13 +217,20 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/finance': '/finance/income',
   '/finance/expenses': '/finance/expenses',
   '/finance/waivers': '/finance/waivers',
+  '/finance/waiver-requests': '/finance/waivers',
+  '/finance/cash-close': '/finance/cash-close',
   '/finance/ledger': '/finance/ledger',
   '/cash-handover': '/cash-handover',
   '/payroll': '/payroll',
   '/services': '/services',
   '/users': '/users',
   '/audit': '/audit',
-  '/follow-ups': '/follow-ups',
+  '/follow-ups/quality-results': '/follow-ups/quality-results',
+  '/follow-ups/quality': '/follow-ups/quality',
+  '/follow-ups/scheduled': '/follow-ups/scheduled',
+  '/follow-ups/logs': '/follow-ups/logs',
+  '/follow-ups/telephony': '/follow-ups/telephony',
+  '/follow-ups': '/follow-ups/scheduled',
   '/reports': '/reports/overview',
   '/settings': '/settings',
   '/companies': '/companies',
@@ -212,6 +240,7 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/my-pay': '/my-pay',
   '/my-cash': '/my-cash',
   '/my-account': '/my-account',
+  '/my-penalties': '/my-penalties',
   '/my-reports': '/my-reports',
 };
 
@@ -223,6 +252,9 @@ export function canOpenAssistantHref(role: UserRole, href: string): boolean {
   const path = href.split('?')[0];
   if (path.startsWith('/orders/') && path !== '/orders/new') {
     return ALL_COMPANY.includes(role);
+  }
+  if (path === '/customers/new') {
+    return ADMIN_OP.includes(role);
   }
   if (path.startsWith('/customers/') && path !== '/customers') {
     return ADMIN_OP_CASH.includes(role);

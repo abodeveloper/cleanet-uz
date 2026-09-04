@@ -47,6 +47,7 @@ import {
   SplitOrderDto,
   UpdateItemStatusDto,
   UpdateOrderAdminDto,
+  SetOrderUrgentDto,
   UpdateLogisticsModeDto,
   UpdateOrderStatusDto,
   RequestStorageDto,
@@ -114,13 +115,9 @@ export class OrdersController {
     return this.ordersService.getOperatorReadyCounts();
   }
 
+  // Shoshilinch sonini hamma rol ko'radi (sidebar badge'i), qolgan sonlar
+  // ichkarida ruxsat bo'yicha filtrlanadi.
   @Get('ops-counts')
-  @Roles(
-    UserRole.COMPANY_ADMIN,
-    UserRole.OPERATOR,
-    UserRole.PACKAGER,
-    UserRole.WASHER,
-  )
   @ApiOperation({
     summary: "«Ish jarayoni» menyusi badge'lari — kutayotgan ish sonlari",
   })
@@ -368,6 +365,20 @@ export class OrdersController {
     return this.ordersService.undoEnRoute(id, user);
   }
 
+  @Post(':id/confirm-in-van')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: 'Gilamlarni mashinaga olish (sexga hali topshirish emas)' })
+  confirmPickupInVan(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.ordersService.confirmPickupInVan(id, user);
+  }
+
+  @Post(':id/undo-in-van')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({ summary: 'Mashinadan Yo‘ldaga qaytarish (tahrir/avans)' })
+  undoPickupInVan(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.ordersService.undoPickupInVan(id, user);
+  }
+
   @Post(':id/pickup-items')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: 'Mijozdan olingan buyumlarni saqlash (1-qadam)' })
@@ -380,7 +391,7 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/pickup-evidence')
-  @Roles(UserRole.DRIVER)
+  @Roles(UserRole.DRIVER, UserRole.ON_SITE_WASHER)
   @ApiOperation({
     summary: 'Buyumga nuqson isbotini biriktirish (rasm + izoh)',
   })
@@ -404,6 +415,15 @@ export class OrdersController {
   @ApiOperation({ summary: 'Yetkazishni boshlash' })
   startDelivery(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.ordersService.startDelivery(id, user);
+  }
+
+  @Post(':id/undo-delivery-en-route')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({
+    summary: 'Yetkazish «yo‘lda»ni bekor qilish (buyumlar hali yetkazilmagan bo‘lsa)',
+  })
+  undoDeliveryEnRoute(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.ordersService.undoDeliveryEnRoute(id, user);
   }
 
   @Post(':id/complete-delivery')
@@ -440,9 +460,58 @@ export class OrdersController {
     return this.ordersService.confirmOnSiteEnRoute(id, user);
   }
 
+  @Post(':id/on-site/release-claim')
+  @Roles(UserRole.ON_SITE_WASHER)
+  @ApiOperation({ summary: 'Joyida: egallashni bekor (xato bosilganda)' })
+  releaseOnSiteClaim(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.ordersService.releaseOnSiteClaim(id, user);
+  }
+
+  @Post(':id/on-site/undo-en-route')
+  @Roles(UserRole.ON_SITE_WASHER)
+  @ApiOperation({ summary: 'Joyida: «yo‘lda»ni bekor (ish boshlanmagan bo‘lsa)' })
+  undoOnSiteEnRoute(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.ordersService.undoOnSiteEnRoute(id, user);
+  }
+
+  @Post(':id/on-site/undo-start-work')
+  @Roles(UserRole.ON_SITE_WASHER)
+  @ApiOperation({
+    summary: 'Joyida: «yetib keldik»ni bekor (buyum yozilmagan bo‘lsa)',
+  })
+  undoOnSiteStartWork(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.ordersService.undoOnSiteStartWork(id, user);
+  }
+
+  @Post(':id/on-site/items')
+  @Roles(UserRole.ON_SITE_WASHER)
+  @ApiOperation({
+    summary: 'Joyida: buyumlarni saqlash (ishni boshlashdan oldin)',
+  })
+  recordOnSiteItems(
+    @Param('id') id: string,
+    @Body() dto: RecordPickupItemsDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.recordOnSiteItems(id, dto, user);
+  }
+
+  @Post(':id/on-site/add-items')
+  @Roles(UserRole.ON_SITE_WASHER)
+  @ApiOperation({
+    summary: 'Joyida: ish jarayonida yangi buyum qo‘shish',
+  })
+  addOnSiteItems(
+    @Param('id') id: string,
+    @Body() dto: RecordPickupItemsDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.addOnSiteItems(id, dto, user);
+  }
+
   @Post(':id/on-site/start-work')
   @Roles(UserRole.ON_SITE_WASHER)
-  @ApiOperation({ summary: 'Joyida yuvish: buyumlar va ishni boshlash' })
+  @ApiOperation({ summary: 'Joyida: yetib kelindi (buyum shart emas)' })
   startOnSiteWork(
     @Param('id') id: string,
     @Body() dto: StartOnSiteWorkDto,
@@ -672,6 +741,19 @@ export class OrdersController {
   @ApiOperation({ summary: "Qisqa ID bo'yicha buyumni qidirish" })
   lookupShortId(@Body() dto: LookupShortIdDto) {
     return this.ordersService.lookupByShortId(dto.shortId);
+  }
+
+  @Patch(':id/urgent')
+  @RequiresAction(COMPANY_ACTIONS.ORDER_MARK_URGENT)
+  @ApiOperation({
+    summary: 'Shoshilinchga olish / shoshilinchdan chiqarish (sozlanadigan rol)',
+  })
+  setOrderUrgent(
+    @Param('id') id: string,
+    @Body() dto: SetOrderUrgentDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.setUrgent(id, dto, user);
   }
 
   @Patch(':id/admin-details')

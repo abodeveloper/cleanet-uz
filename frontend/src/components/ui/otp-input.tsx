@@ -3,8 +3,8 @@ import {
   useRef,
   type ClipboardEvent,
   type KeyboardEvent,
-} from 'react';
-import { cn } from '@/lib/utils';
+} from "react";
+import { cn } from "@/lib/utils";
 
 type OtpInputProps = {
   length?: number;
@@ -13,7 +13,7 @@ type OtpInputProps = {
   disabled?: boolean;
   autoFocus?: boolean;
   className?: string;
-  'aria-label'?: string;
+  "aria-label"?: string;
 };
 
 /** 4 (yoki N) ta alohida katakli OTP kiritish. */
@@ -24,10 +24,10 @@ export function OtpInput({
   disabled,
   autoFocus,
   className,
-  'aria-label': ariaLabel = 'Tasdiqlash kodi',
+  "aria-label": ariaLabel = "Tasdiqlash kodi",
 }: OtpInputProps) {
   const refs = useRef<(HTMLInputElement | null)[]>([]);
-  const digits = Array.from({ length }, (_, i) => value[i] ?? '');
+  const digits = Array.from({ length }, (_, i) => value[i] ?? "");
 
   useEffect(() => {
     if (autoFocus) {
@@ -38,19 +38,19 @@ export function OtpInput({
   const setDigit = (index: number, digit: string) => {
     const next = digits.slice();
     next[index] = digit;
-    onChange(next.join('').slice(0, length));
+    onChange(next.join("").slice(0, length));
   };
 
   const handleChange = (index: number, raw: string) => {
-    const cleaned = raw.replace(/\D/g, '');
+    const cleaned = raw.replace(/\D/g, "");
     if (!cleaned) {
-      setDigit(index, '');
+      setDigit(index, "");
       return;
     }
     if (cleaned.length > 1) {
       // Paste yoki tez kiritish
       const merged = (value.slice(0, index) + cleaned)
-        .replace(/\D/g, '')
+        .replace(/\D/g, "")
         .slice(0, length);
       onChange(merged);
       const focusAt = Math.min(merged.length, length - 1);
@@ -64,21 +64,21 @@ export function OtpInput({
   };
 
   const handleKeyDown = (index: number, e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace') {
+    if (e.key === "Backspace") {
       if (digits[index]) {
-        setDigit(index, '');
+        setDigit(index, "");
       } else if (index > 0) {
         refs.current[index - 1]?.focus();
-        setDigit(index - 1, '');
+        setDigit(index - 1, "");
       }
       e.preventDefault();
       return;
     }
-    if (e.key === 'ArrowLeft' && index > 0) {
+    if (e.key === "ArrowLeft" && index > 0) {
       refs.current[index - 1]?.focus();
       e.preventDefault();
     }
-    if (e.key === 'ArrowRight' && index < length - 1) {
+    if (e.key === "ArrowRight" && index < length - 1) {
       refs.current[index + 1]?.focus();
       e.preventDefault();
     }
@@ -86,7 +86,10 @@ export function OtpInput({
 
   const handlePaste = (e: ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault();
-    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, length);
+    const pasted = e.clipboardData
+      .getData("text")
+      .replace(/\D/g, "")
+      .slice(0, length);
     if (!pasted) return;
     onChange(pasted);
     refs.current[Math.min(pasted.length, length) - 1]?.focus();
@@ -94,7 +97,10 @@ export function OtpInput({
 
   return (
     <div
-      className={cn('flex items-center justify-center gap-2.5 sm:gap-3', className)}
+      className={cn(
+        "flex items-center justify-center gap-2.5 sm:gap-3",
+        className,
+      )}
       role="group"
       aria-label={ariaLabel}
     >
@@ -106,7 +112,7 @@ export function OtpInput({
           }}
           type="text"
           inputMode="numeric"
-          autoComplete={index === 0 ? 'one-time-code' : 'off'}
+          autoComplete={index === 0 ? "one-time-code" : "off"}
           maxLength={length}
           disabled={disabled}
           value={digit}
@@ -116,13 +122,13 @@ export function OtpInput({
           onPaste={handlePaste}
           onFocus={(e) => e.target.select()}
           className={cn(
-            'h-12 w-12 rounded-lg border border-transparent bg-muted/70 text-center text-xl font-semibold tabular-nums',
-            'text-card-foreground shadow-none transition-all',
-            'placeholder:text-muted-foreground',
-            'focus-visible:border-primary/40 focus-visible:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30',
-            'disabled:cursor-not-allowed disabled:opacity-50',
-            'sm:h-14 sm:w-14 sm:text-2xl',
-            digit && 'border-border/80 bg-background',
+            "h-12 w-12 rounded-lg border border-transparent bg-muted/70 text-center text-xl font-semibold tabular-nums",
+            "text-card-foreground shadow-none transition-all",
+            "placeholder:text-muted-foreground",
+            "focus-visible:border-primary/40 focus-visible:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30",
+            "disabled:cursor-not-allowed disabled:opacity-50",
+            "sm:h-14 sm:w-14 sm:text-2xl",
+            digit && "border-border/80 bg-background",
           )}
         />
       ))}

@@ -1,27 +1,36 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Banknote,
   Calendar,
+  Camera,
   CheckCircle2,
   Droplets,
+  MapPin,
   Pencil,
   Percent,
-  Play,
+  Plus,
   Route,
   StickyNote,
   ClipboardList,
+  Undo2,
   WashingMachine,
+  RefreshCw,
 } from "lucide-react";
 import { useOnValueChange } from "@/hooks/useOnValueChange";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { MoneyInput } from "@/components/ui/money-input";
 import { SearchableMultiSelect } from "@/components/ui/searchable-multi-select";
-import { TimeCountdownBadge, ConfirmDialog } from "@/components/common";
+import {
+  TimeCountdownBadge,
+  ConfirmDialog,
+  MultiImageUpload,
+} from "@/components/common";
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
 import { TeamShareList } from "@/components/orders/TeamShareList";
@@ -45,7 +54,6 @@ import {
 } from "@/components/ui/dialog";
 import {
   formatMoney,
-  formatSqMeterLabel,
   orderCardHighlightClass,
 } from "@/lib/utils";
 import { useFormatDate, useTranslation } from "@/i18n";
@@ -60,13 +68,18 @@ import {
   useClaimOnSite,
   useCompleteOnSite,
   useConfirmOnSiteEnRoute,
+  useReleaseOnSiteClaim,
+  useUndoOnSiteEnRoute,
+  useUndoOnSiteStartWork,
   useCorrectOrderItem,
   useJoinOnSite,
   useOrderFormData,
   useRejectOnSiteWasher,
   useSetOnSiteWashers,
+  useAddOnSiteItems,
+  useSetPickupItemEvidence,
   useStartOnSiteWork,
-  formatShortId,
+  useStartOnSiteRewashWork,
 } from "@/modules/orders";
 import { PickupLinesEditor } from "./PickupLinesEditor";
 import {
@@ -77,59 +90,18 @@ import {
 import {
   InfoRow,
   InfoPanel,
-  PriorityBadge,
+  ReadyOrderItemsSummary,
   TaskCardOrderRef,
   TaskCardPhoneRow,
+  TaskCardPricingFooter,
+  OrderBadges,
 } from "./taskCardParts";
-import { formatItemMeasure } from "./task-card.utils";
-import { mobileActionRowClass } from "@/components/common/mobile-actions";
-
-function onSiteItemMeasure(
-  item: OnSiteTaskItem,
-  t: (key: string, params?: Record<string, string | number>) => string,
-) {
-  const unitType = item.service?.unitType ?? item.unitType;
-  if (unitType === "sq_meter") {
-    return (
-      formatSqMeterLabel({
-        width: item.width,
-        length: item.length,
-        area: item.area,
-      }) || t("tasks.fields.measurePending")
-    );
-  }
-  return formatItemMeasure(
-    {
-      ...item,
-      unitType,
-      serviceName: item.service?.name ?? item.serviceName,
-    },
-    t,
-  );
-}
-
-function onSiteItemPriceLine(item: OnSiteTaskItem) {
-  if (!item.unitPrice) return null;
-  const unit = item.service?.unitType ?? item.unitType;
-  const price = formatMoney(item.unitPrice);
-  if (unit === "sq_meter") return `${price} / m²`;
-  if (unit === "kg") return `${price} / kg`;
-  if (unit === "piece") return `${price} / dona`;
-  return price;
-}
-
-function onSiteItemLineTotal(item: OnSiteTaskItem): number | null {
-  const unitPrice = Number(item.unitPrice);
-  if (!Number.isFinite(unitPrice) || unitPrice < 0) return null;
-  const unit = item.service?.unitType ?? item.unitType;
-  if (unit === "sq_meter" || unit === "kg") {
-    const qty = Number(item.area);
-    if (!Number.isFinite(qty) || qty <= 0) return null;
-    return unitPrice * qty;
-  }
-  const qty = Math.max(1, Number(item.quantity) || 1);
-  return unitPrice * qty;
-}
+import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
+import {
+  defaultUnitPriceInput,
+  isUnitPriceAboveAgreed,
+  needsPhysicalMeasure,
+} from "@/lib/order-pricing";
 
 function shareToPercent(share?: string | null): number {
   if (share == null || share === "") return 0;
@@ -149,8 +121,14 @@ export function OnSiteTaskCard({
   const { formatDateTime } = useFormatDate();
   const user = useAuthStore((s) => s.user);
   const claim = useClaimOnSite();
+  const releaseClaim = useReleaseOnSiteClaim();
   const enRoute = useConfirmOnSiteEnRoute();
+  const undoEnRoute = useUndoOnSiteEnRoute();
+  const undoStartWork = useUndoOnSiteStartWork();
+  const addItems = useAddOnSiteItems();
+  const setPickupEvidence = useSetPickupItemEvidence();
   const startWork = useStartOnSiteWork();
+  const startRewash = useStartOnSiteRewashWork();
   const joinOnSite = useJoinOnSite();
   const approveOnSite = useApproveOnSiteWasher();
   const rejectOnSite = useRejectOnSiteWasher();
@@ -159,15 +137,21 @@ export function OnSiteTaskCard({
   const correctItem = useCorrectOrderItem(task.id);
   const { data: formData } = useOrderFormData();
   const [lines, setLines] = useState<PickupLine[]>([createPickupLine()]);
-  const [startOpen, setStartOpen] = useState(false);
+  const [addItemsOpen, setAddItemsOpen] = useState(false);
+  const [addLines, setAddLines] = useState<PickupLine[]>([createPickupLine()]);
+  const [evidenceItem, setEvidenceItem] = useState<OnSiteTaskItem | null>(null);
+  const [defectPhotos, setDefectPhotos] = useState<string[]>([]);
+  const [defectNote, setDefectNote] = useState("");
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const [confirmJoin, setConfirmJoin] = useState(false);
   const [confirmClaim, setConfirmClaim] = useState(false);
   const [confirmEnRoute, setConfirmEnRoute] = useState(false);
-  const [confirmComplete, setConfirmComplete] = useState(false);
-  const [startHelpers, setStartHelpers] = useState<string[]>([]);
-  const [startPercents, setStartPercents] = useState<PercentMap>({});
+  const [confirmArrive, setConfirmArrive] = useState(false);
+  const [confirmRewash, setConfirmRewash] = useState(false);
+  const [confirmReleaseClaim, setConfirmReleaseClaim] = useState(false);
+  const [confirmUndoEnRoute, setConfirmUndoEnRoute] = useState(false);
+  const [confirmUndoStartWork, setConfirmUndoStartWork] = useState(false);
   const [manageSelection, setManageSelection] = useState<string[]>([]);
   const [managePercents, setManagePercents] = useState<PercentMap>({});
   const [editItem, setEditItem] = useState<OnSiteTaskItem | null>(null);
@@ -183,9 +167,53 @@ export function OnSiteTaskCard({
   const isLead = Boolean(task.isLead);
   const isMyWash = Boolean(task.isMyWash);
   const isMyPending = Boolean(task.isMyPending);
-  const canComplete = stage === "working" && (isLead || isMyWash);
+  const isRewashVisit = task.items.some((item) => item.isRewash);
+  const canComplete =
+    stage === "working" &&
+    (isLead || isMyWash) &&
+    task.items.length > 0;
   const canEditItems = stage === "working" && (isLead || isMyWash);
-  const canManage = stage === "working" && isLead;
+  const canManage = stage === "working" && isLead && task.items.length > 0;
+  const canReleaseClaim = stage === "assigned";
+  const canUndoEnRoute = stage === "en_route";
+  const canAddItems = stage === "working" && isLead && task.items.length > 0;
+  const catalogingItems = stage === "working" && isLead && task.items.length === 0;
+  const canUndoStartWork =
+    stage === "working" && isLead && task.items.length === 0;
+
+  const pricedItems = useMemo(
+    () =>
+      task.items.map((item) => ({
+        id: item.id,
+        shortId: item.shortId,
+        itemStatus: item.itemStatus,
+        serviceName: item.service?.name ?? item.serviceName ?? "—",
+        serviceId: item.service?.id ?? item.serviceId,
+        unitType: item.service?.unitType ?? item.unitType,
+        servicePricePerUnit: item.service?.pricePerUnit ?? null,
+        unitPrice: item.unitPrice,
+        area: item.area,
+        quantity: item.quantity,
+        width: item.width,
+        length: item.length,
+        defectPhotos: item.defectPhotos,
+        defectNote: item.defectNote,
+      })),
+    [task.items],
+  );
+
+  const hasPendingMeasure = useMemo(
+    () =>
+      task.items.some(
+        (item) =>
+          item.itemStatus !== "completed" &&
+          needsPhysicalMeasure(
+            item.service?.unitType ?? item.unitType,
+            item.area,
+          ),
+      ),
+    [task.items],
+  );
 
   const helperOptions = useMemo(
     () =>
@@ -196,37 +224,22 @@ export function OnSiteTaskCard({
     [formData?.onSiteWashers],
   );
 
-  const startTeamIds = useMemo(() => {
-    const leadId = user?.id ?? task.onSiteWasherId ?? "";
-    return leadId
-      ? [leadId, ...startHelpers.filter((id) => id !== leadId)]
-      : startHelpers;
-  }, [user?.id, task.onSiteWasherId, startHelpers]);
-
-  const startRows = useMemo(
-    () =>
-      startTeamIds.map((id) => ({
-        workerId: id,
-        fullName:
-          id === user?.id
-            ? user.fullName
-            : (formData?.onSiteWashers?.find((w) => w.id === id)?.fullName ??
-              id),
-        isLead: id === (user?.id ?? task.onSiteWasherId),
-      })),
-    [startTeamIds, user, formData?.onSiteWashers, task.onSiteWasherId],
+  const savePayload = buildPickupPayload(lines);
+  const addPayload = buildPickupPayload(addLines);
+  const savePriceOk = !lines.some((line) =>
+    isUnitPriceAboveAgreed(
+      line.unitPrice,
+      line.serviceId,
+      task.servicePriceOverrides,
+    ),
   );
-
-  const startSharesOk =
-    startHelpers.length === 0 ||
-    sharesSumOk(percentSum(startTeamIds, startPercents));
-
-  // Yordamchilar ro'yxati o'zgarganda ulushlar tengdan boshlanadi.
-  useOnValueChange(startHelpers.join("|"), () => {
-    setStartPercents(
-      startHelpers.length === 0 ? {} : equalPercents(startTeamIds),
-    );
-  });
+  const addPriceOk = !addLines.some((line) =>
+    isUnitPriceAboveAgreed(
+      line.unitPrice,
+      line.serviceId,
+      task.servicePriceOverrides,
+    ),
+  );
 
   // Boshqaruv dialogi ochilganda jamoa va ulushlar serverdagi holatdan olinadi.
   useOnValueChange(manageOpen, (isOpen) => {
@@ -283,8 +296,8 @@ export function OnSiteTaskCard({
   );
   const waiverSettings = useWaiverSettings();
   const paymentSchema = useMemo(
-    () => makeCompletePaymentSchema(waiverSettings.commentThreshold),
-    [waiverSettings.commentThreshold],
+    () => makeCompletePaymentSchema(waiverSettings.autoLimit),
+    [waiverSettings.autoLimit],
   );
   const paymentForm = useForm<CompletePaymentFormData>({
     resolver: zodResolver(paymentSchema),
@@ -293,6 +306,7 @@ export function OnSiteTaskCard({
       debtDueAt: "",
       waiveAmount: "",
       waiveReason: "",
+      waiveType: undefined,
     },
   });
 
@@ -312,23 +326,37 @@ export function OnSiteTaskCard({
       debtDueAt: "",
       waiveAmount: "",
       waiveReason: "",
+      waiveType: undefined,
     });
   }, [paymentOpen, remaining, paymentForm]);
 
-  const submitStart = async () => {
-    const payload = buildPickupPayload(lines);
-    if (!payload.length || !startSharesOk) return;
-    await startWork.mutateAsync({
-      orderId: task.id,
-      lines: payload,
-      additionalWasherIds: startHelpers.length ? startHelpers : undefined,
-      shares:
-        startHelpers.length > 0
-          ? toSharePayload(startTeamIds, startPercents)
-          : undefined,
+  const submitSaveItems = async () => {
+    if (!savePayload.length || !savePriceOk) return;
+    await addItems.mutateAsync({ orderId: task.id, lines: savePayload });
+    setLines([createPickupLine()]);
+  };
+
+  const submitAddItems = async () => {
+    if (!addPayload.length || !addPriceOk) return;
+    await addItems.mutateAsync({ orderId: task.id, lines: addPayload });
+    setAddItemsOpen(false);
+    setAddLines([createPickupLine()]);
+  };
+
+  const openEvidence = (item: OnSiteTaskItem) => {
+    setEvidenceItem(item);
+    setDefectPhotos(item.defectPhotos ?? []);
+    setDefectNote(item.defectNote ?? "");
+  };
+
+  const saveEvidence = async () => {
+    if (!evidenceItem) return;
+    await setPickupEvidence.mutateAsync({
+      itemId: evidenceItem.id,
+      photos: defectPhotos,
+      note: defectNote.trim() || undefined,
     });
-    setStartOpen(false);
-    setStartHelpers([]);
+    setEvidenceItem(null);
   };
 
   const submitManage = async () => {
@@ -348,7 +376,14 @@ export function OnSiteTaskCard({
 
   const openEditItem = (item: OnSiteTaskItem) => {
     setEditItem(item);
-    setEditUnitPrice(item.unitPrice ?? item.service?.pricePerUnit ?? "");
+    setEditUnitPrice(
+      item.unitPrice ||
+        defaultUnitPriceInput(
+          item.service?.id ?? item.serviceId,
+          item.service?.pricePerUnit,
+          task.servicePriceOverrides,
+        ),
+    );
     setEditWidth(item.width ?? "");
     setEditLength(item.length ?? "");
   };
@@ -387,19 +422,167 @@ export function OnSiteTaskCard({
     return mine ? shareToPercent(mine.share) : 0;
   })();
 
+  const secondaryActions: TaskCardSecondaryAction[] = [];
+  if (canReleaseClaim) {
+    secondaryActions.push({
+      key: "release-claim",
+      label: t("tasks.onSite.actions.releaseClaim"),
+      icon: Undo2,
+      destructive: true,
+      onClick: () => setConfirmReleaseClaim(true),
+      disabled: releaseClaim.isPending,
+    });
+  }
+  if (canUndoEnRoute) {
+    secondaryActions.push({
+      key: "undo-en-route",
+      label: t("tasks.onSite.actions.undoEnRoute"),
+      icon: Undo2,
+      destructive: true,
+      onClick: () => setConfirmUndoEnRoute(true),
+      disabled: undoEnRoute.isPending,
+    });
+  }
+  if (canUndoStartWork) {
+    secondaryActions.push({
+      key: "undo-start-work",
+      label: t("tasks.onSite.actions.undoStartWork"),
+      icon: Undo2,
+      destructive: true,
+      onClick: () => setConfirmUndoStartWork(true),
+      disabled: undoStartWork.isPending,
+    });
+  }
+  if (canAddItems) {
+    secondaryActions.push({
+      key: "add-items",
+      label: t("tasks.onSite.actions.addItems"),
+      icon: Plus,
+      onClick: () => {
+        setAddLines([createPickupLine()]);
+        setAddItemsOpen(true);
+      },
+      disabled: addItems.isPending,
+    });
+  }
+
+  let primaryAction: ReactNode = null;
+  if (stage === "pool") {
+    primaryAction = (
+      <>
+        <Button
+          size="sm"
+          onClick={() => setConfirmClaim(true)}
+          disabled={claim.isPending}
+        >
+          <WashingMachine className="size-4" />
+          {t("tasks.onSite.actions.claim")}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={() => setConfirmEnRoute(true)}
+          disabled={enRoute.isPending}
+        >
+          <Route className="size-4" />
+          {t("tasks.onSite.actions.enRoute")}
+        </Button>
+      </>
+    );
+  } else if (stage === "assigned") {
+    primaryAction = (
+      <Button
+        size="sm"
+        onClick={() => setConfirmEnRoute(true)}
+        disabled={enRoute.isPending}
+      >
+        <Route className="size-4" />
+        {t("tasks.onSite.actions.enRoute")}
+      </Button>
+    );
+  } else if (stage === "en_route") {
+    primaryAction = isRewashVisit ? (
+      <Button
+        size="sm"
+        onClick={() => setConfirmRewash(true)}
+        disabled={startRewash.isPending}
+      >
+        <RefreshCw className="size-4" />
+        {t("tasks.onSite.actions.startRewashWork")}
+      </Button>
+    ) : (
+      <Button
+        size="sm"
+        onClick={() => setConfirmArrive(true)}
+        disabled={startWork.isPending}
+      >
+        <MapPin className="size-4" />
+        {t("tasks.onSite.actions.arrived")}
+      </Button>
+    );
+  } else if (catalogingItems) {
+    primaryAction = (
+      <Button
+        size="sm"
+        onClick={() => void submitSaveItems()}
+        disabled={
+          addItems.isPending || savePayload.length === 0 || !savePriceOk
+        }
+      >
+        <Plus className="size-4" />
+        {t("tasks.actions.savePickupItems")}
+      </Button>
+    );
+  } else if (stage === "working" && canComplete) {
+    primaryAction = (
+      <>
+        <Button
+          size="sm"
+          onClick={() => setPaymentOpen(true)}
+          disabled={complete.isPending || hasPendingMeasure}
+          title={
+            hasPendingMeasure
+              ? t("tasks.onSite.actions.completeNeedsMeasure")
+              : undefined
+          }
+        >
+          <CheckCircle2 className="size-4" />
+          {t("tasks.onSite.actions.complete")}
+        </Button>
+        {hasPendingMeasure ? (
+          <p className="text-center text-sm text-amber-800 dark:text-amber-200">
+            {t("tasks.onSite.actions.completeNeedsMeasure")}
+          </p>
+        ) : null}
+        {canManage && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setManageOpen(true)}
+          >
+            {t("tasks.washers.edit")}
+          </Button>
+        )}
+      </>
+    );
+  }
+
   return (
     <>
       <Card
         className={orderCardHighlightClass({
-          priority: task.priority,
+          orderType: task.orderType,
+          isUrgent: task.isUrgent,
           status: task.status,
         })}
       >
         <CardHeader className="space-y-3 pb-3">
           <OrderHighlightStrip
-            priority={task.priority}
+            orderType={task.orderType}
+            isUrgent={task.isUrgent}
             status={task.status}
-            priorityReason={task.priorityReason}
+            urgentReason={task.urgentReason}
+            omitExpress
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-base font-normal">
@@ -419,7 +602,13 @@ export function OnSiteTaskCard({
                     }
                   />
                 )}
-              <PriorityBadge priority={task.priority} status={task.status} />
+              <OrderBadges
+                orderType={task.orderType}
+                isUrgent={task.isUrgent}
+                reason={task.urgentReason}
+                status={task.status}
+                hideUrgent
+              />
               <StatusBadge status={stage} labels={stageLabels} />
             </div>
           </div>
@@ -489,61 +678,80 @@ export function OnSiteTaskCard({
             )}
           </InfoPanel>
 
-          {task.items.length > 0 && (
-            <div className="rounded-lg border bg-muted/30 p-3">
-              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                {t("tasks.fields.items")} ({task.items.length})
-              </p>
-              <ul className="space-y-2">
-                {task.items.map((item) => {
-                  const measure = onSiteItemMeasure(item, t);
-                  const priceLine = onSiteItemPriceLine(item);
-                  const lineTotal = onSiteItemLineTotal(item);
-                  return (
-                    <li
-                      key={item.id}
-                      className="flex flex-wrap items-center justify-between gap-2 text-sm"
-                    >
-                      <span>
-                        <span className="whitespace-nowrap font-mono text-xs text-muted-foreground">
-                          {formatShortId(item.shortId)}
-                        </span>
-                        {" · "}
-                        {item.service?.name ?? item.serviceName ?? "—"}
-                        {" · "}
-                        <span className="text-muted-foreground">
-                          {[measure, priceLine].filter(Boolean).join(" · ")}
-                        </span>
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        {lineTotal != null && (
-                          <span className="font-medium tabular-nums">
-                            {formatMoney(lineTotal)}
-                          </span>
-                        )}
-                        {canEditItems && (
+          {pricedItems.length > 0 && stage !== "en_route" && (
+            <ReadyOrderItemsSummary
+              title={t("tasks.fields.items")}
+              servicePriceOverrides={task.servicePriceOverrides}
+              showLocations={false}
+              items={pricedItems}
+              renderRowActions={
+                canEditItems
+                  ? (itemId) => {
+                      const item = task.items.find((row) => row.id === itemId);
+                      if (!item) return null;
+                      const hasEvidence =
+                        (item.defectPhotos?.length ?? 0) > 0 ||
+                        !!item.defectNote;
+                      return (
+                        <div className="flex gap-1">
                           <Button
                             type="button"
-                            size="sm"
+                            size="icon"
                             variant="outline"
+                            className="size-8"
                             onClick={() => openEditItem(item)}
+                            aria-label={t("tasks.onSite.editItem.action")}
                           >
                             <Pencil className="size-3.5" />
-                            {t("tasks.onSite.editItem.action")}
                           </Button>
-                        )}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-              <div className="mt-2 border-t pt-2 text-right text-sm font-medium">
-                {formatMoney(task.totalAmount ?? 0)}
-              </div>
-            </div>
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant={hasEvidence ? "secondary" : "outline"}
+                            className="size-8"
+                            onClick={() => openEvidence(item)}
+                            aria-label={
+                              hasEvidence
+                                ? t("orderDetail.correction.editDefect")
+                                : t("tasks.driver.addDefect")
+                            }
+                          >
+                            <Camera className="size-3.5" />
+                          </Button>
+                        </div>
+                      );
+                    }
+                  : undefined
+              }
+              footer={
+                <TaskCardPricingFooter
+                  items={pricedItems}
+                  servicePriceOverrides={task.servicePriceOverrides}
+                  discountType={task.discountType}
+                  discountPercent={task.discountPercent}
+                  discountValue={task.discountValue}
+                  totalAmount={task.totalAmount}
+                />
+              }
+            />
           )}
         </CardHeader>
 
+        {catalogingItems && (
+        <CardContent className="space-y-3">
+          <PickupLinesEditor
+            lines={lines}
+            services={formData?.services ?? []}
+            onChange={setLines}
+            variant="on_site"
+            servicePriceOverrides={task.servicePriceOverrides}
+            disabled={addItems.isPending}
+          />
+        </CardContent>
+        )}
+
+        {((canManage && pendingWashers.length > 0) ||
+          (stage === "working" && !isMyWash && !isLead)) && (
         <CardContent className="space-y-3">
           {canManage && pendingWashers.length > 0 && (
             <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 dark:border-amber-800/50 dark:bg-amber-950/20">
@@ -591,62 +799,6 @@ export function OnSiteTaskCard({
             </div>
           )}
 
-          <div className={mobileActionRowClass}>
-            {stage === "pool" && (
-              <Button
-                size="sm"
-                onClick={() => setConfirmClaim(true)}
-                disabled={claim.isPending}
-              >
-                <WashingMachine className="size-4" />
-                {t("tasks.onSite.actions.claim")}
-              </Button>
-            )}
-            {(stage === "pool" || stage === "assigned") && (
-              <Button
-                size="sm"
-                variant={stage === "pool" ? "outline" : "default"}
-                onClick={() => setConfirmEnRoute(true)}
-                disabled={enRoute.isPending}
-              >
-                <Route className="size-4" />
-                {t("tasks.onSite.actions.enRoute")}
-              </Button>
-            )}
-            {stage === "en_route" && (
-              <Button size="sm" onClick={() => setStartOpen(true)}>
-                <Play className="size-4" />
-                {t("tasks.onSite.actions.startWork")}
-              </Button>
-            )}
-            {stage === "working" && canComplete && (
-              <>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setConfirmComplete(true)}
-                  disabled={complete.isPending}
-                >
-                  <CheckCircle2 className="size-4" />
-                  {t("tasks.onSite.actions.completeWithoutPayment")}
-                </Button>
-                <Button size="sm" onClick={() => setPaymentOpen(true)}>
-                  <Banknote className="size-4" />
-                  {t("tasks.onSite.actions.completeWithPayment")}
-                </Button>
-                {canManage && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setManageOpen(true)}
-                  >
-                    {t("tasks.washers.edit")}
-                  </Button>
-                )}
-              </>
-            )}
-          </div>
-
           {stage === "working" &&
             !isMyWash &&
             !isLead &&
@@ -670,67 +822,94 @@ export function OnSiteTaskCard({
               </div>
             ))}
         </CardContent>
+        )}
+        <TaskCardFooter secondary={secondaryActions} primary={primaryAction} />
       </Card>
 
       <Dialog
-        open={startOpen}
+        open={addItemsOpen}
         onOpenChange={(open) => {
-          setStartOpen(open);
-          if (!open) setStartHelpers([]);
+          setAddItemsOpen(open);
+          if (!open) setAddLines([createPickupLine()]);
         }}
       >
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{t("tasks.onSite.startDialog.title")}</DialogTitle>
+            <DialogTitle>{t("tasks.onSite.addItemsDialog.title")}</DialogTitle>
             <DialogDescription>
-              {t("tasks.onSite.startDialog.description")}
+              {t("tasks.onSite.addItemsDialog.description")}
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="space-y-4">
             <PickupLinesEditor
-              lines={lines}
+              lines={addLines}
               services={formData?.services ?? []}
-              onChange={setLines}
+              onChange={setAddLines}
               variant="on_site"
+              servicePriceOverrides={task.servicePriceOverrides}
+              disabled={addItems.isPending}
             />
-            {helperOptions.length > 0 && (
-              <div className="space-y-1.5">
-                <p className="text-xs text-muted-foreground">
-                  {t("tasks.washers.assignHelpers")}
-                </p>
-                <SearchableMultiSelect
-                  values={startHelpers}
-                  onValuesChange={setStartHelpers}
-                  options={helperOptions}
-                  placeholder={t("tasks.washers.selectPlaceholder")}
-                  searchPlaceholder={t("common.search.placeholder")}
-                  emptyMessage={t("common.search.noResults")}
-                />
-              </div>
-            )}
-            {startHelpers.length > 0 && (
-              <TeamShareFields
-                kind="washer"
-                rows={startRows}
-                percents={startPercents}
-                onPercentsChange={setStartPercents}
-                onEqualize={() => setStartPercents(equalPercents(startTeamIds))}
-              />
-            )}
           </DialogBody>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setStartOpen(false)}>
+            <Button variant="outline" onClick={() => setAddItemsOpen(false)}>
               {t("common.actions.cancel")}
             </Button>
             <Button
-              onClick={submitStart}
+              onClick={() => void submitAddItems()}
               disabled={
-                startWork.isPending ||
-                buildPickupPayload(lines).length === 0 ||
-                !startSharesOk
+                addItems.isPending || addPayload.length === 0 || !addPriceOk
               }
             >
-              {t("tasks.onSite.actions.startWork")}
+              {t("orderDetail.addItems.submit")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={!!evidenceItem}
+        onOpenChange={(open) => {
+          if (!open) setEvidenceItem(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("tasks.driver.defectDialogTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("tasks.driver.defectDialogDesc", {
+                item: evidenceItem?.shortId ?? "",
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody className="space-y-3">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium">
+                {t("tasks.driver.defectPhotos")}
+              </label>
+              <MultiImageUpload
+                value={defectPhotos}
+                onChange={setDefectPhotos}
+              />
+              <p className="text-xs text-muted-foreground">
+                {t("tasks.driver.defectPhotoHint")}
+              </p>
+            </div>
+            <Textarea
+              value={defectNote}
+              onChange={(e) => setDefectNote(e.target.value)}
+              placeholder={t("tasks.driver.defectNotePlaceholder")}
+              rows={3}
+            />
+          </DialogBody>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setEvidenceItem(null)}>
+              {t("common.actions.cancel")}
+            </Button>
+            <Button
+              onClick={() => void saveEvidence()}
+              disabled={setPickupEvidence.isPending}
+            >
+              {t("common.actions.save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -796,7 +975,6 @@ export function OnSiteTaskCard({
             <DialogBody className="space-y-3">
               <PaymentCollectFields
                 remaining={remaining}
-                alreadyWaivedAmount={Number(task.waivedAmount ?? 0)}
                 cashHandoverHint={t("tasks.onSite.cashHandoverHint")}
                 sessionKey={paymentOpen}
                 disabled={complete.isPending}
@@ -888,17 +1066,73 @@ export function OnSiteTaskCard({
         confirmVariant="default"
       />
       <ConfirmDialog
-        open={confirmComplete}
-        onOpenChange={setConfirmComplete}
-        title={t("tasks.confirm.completeOnSiteTitle")}
-        description={t("tasks.confirm.completeOnSiteDesc")}
+        open={confirmArrive}
+        onOpenChange={setConfirmArrive}
+        title={t("tasks.confirm.onSiteArrivedTitle")}
+        description={t("tasks.confirm.onSiteArrivedDesc")}
         onConfirm={() => {
-          complete.mutate({ orderId: task.id });
-          setConfirmComplete(false);
+          startWork.mutate(
+            { orderId: task.id },
+            { onSuccess: () => setConfirmArrive(false) },
+          );
         }}
-        isLoading={complete.isPending}
-        confirmLabel={t("tasks.onSite.actions.completeWithoutPayment")}
+        isLoading={startWork.isPending}
+        confirmLabel={t("tasks.onSite.actions.arrived")}
         confirmVariant="default"
+      />
+      <ConfirmDialog
+        open={confirmRewash}
+        onOpenChange={setConfirmRewash}
+        title={t("tasks.onSite.actions.startRewashWork")}
+        description={t("tasks.onSite.rewashBannerBody")}
+        onConfirm={() => {
+          startRewash.mutate(
+            { orderId: task.id },
+            { onSuccess: () => setConfirmRewash(false) },
+          );
+        }}
+        isLoading={startRewash.isPending}
+        confirmLabel={t("tasks.onSite.actions.startRewashWork")}
+        confirmVariant="default"
+      />
+      <ConfirmDialog
+        open={confirmReleaseClaim}
+        onOpenChange={setConfirmReleaseClaim}
+        title={t("tasks.confirm.releaseOnSiteClaimTitle")}
+        description={t("tasks.confirm.releaseOnSiteClaimDesc")}
+        onConfirm={() => {
+          releaseClaim.mutate(task.id, {
+            onSuccess: () => setConfirmReleaseClaim(false),
+          });
+        }}
+        isLoading={releaseClaim.isPending}
+        confirmLabel={t("tasks.onSite.actions.releaseClaim")}
+      />
+      <ConfirmDialog
+        open={confirmUndoEnRoute}
+        onOpenChange={setConfirmUndoEnRoute}
+        title={t("tasks.confirm.undoOnSiteEnRouteTitle")}
+        description={t("tasks.confirm.undoOnSiteEnRouteDesc")}
+        onConfirm={() => {
+          undoEnRoute.mutate(task.id, {
+            onSuccess: () => setConfirmUndoEnRoute(false),
+          });
+        }}
+        isLoading={undoEnRoute.isPending}
+        confirmLabel={t("tasks.onSite.actions.undoEnRoute")}
+      />
+      <ConfirmDialog
+        open={confirmUndoStartWork}
+        onOpenChange={setConfirmUndoStartWork}
+        title={t("tasks.confirm.undoOnSiteStartWorkTitle")}
+        description={t("tasks.confirm.undoOnSiteStartWorkDesc")}
+        onConfirm={() => {
+          undoStartWork.mutate(task.id, {
+            onSuccess: () => setConfirmUndoStartWork(false),
+          });
+        }}
+        isLoading={undoStartWork.isPending}
+        confirmLabel={t("tasks.onSite.actions.undoStartWork")}
       />
       <ConfirmDialog
         open={confirmJoin}

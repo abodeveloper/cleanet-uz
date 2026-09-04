@@ -2,6 +2,7 @@ import {
   businessDayEndUtc,
   businessDayStartUtc,
 } from './business-time.util';
+import { queueRank, type QueueRankInput } from './order-queue-rank.util';
 
 export type DeadlineUrgency = 'overdue' | 'today' | 'upcoming' | null;
 
@@ -42,26 +43,28 @@ export function urgencyRank(u: DeadlineUrgency): number {
 }
 
 /**
- * Ideal tartib: muddati o‘tgan → bugun → tezkor → qolganlar,
- * so‘ng eng yaqin muddat.
+ * Ideal tartib: shoshilinch → muddati o'tgan → bugun → tezkor → standart,
+ * so'ng eng yaqin muddat.
+ *
+ * Shoshilinch muddatdan ham oldinda: u «hozir shu bilan shug'ullaning»
+ * degani, kechikkan standart buyurtma esa navbatda kutadi.
  */
-export function compareByDeadlineThenExpress(
-  a: {
+export function compareByQueueOrder(
+  a: QueueRankInput & {
     urgency: DeadlineUrgency;
-    priority?: string | null;
     deadlineAt?: Date | string | null;
   },
-  b: {
+  b: QueueRankInput & {
     urgency: DeadlineUrgency;
-    priority?: string | null;
     deadlineAt?: Date | string | null;
   },
 ): number {
+  const urgentDiff = Number(!!b.isUrgent) - Number(!!a.isUrgent);
+  if (urgentDiff !== 0) return urgentDiff;
   const ur = urgencyRank(a.urgency) - urgencyRank(b.urgency);
   if (ur !== 0) return ur;
-  const ae = a.priority === 'express' ? 0 : 1;
-  const be = b.priority === 'express' ? 0 : 1;
-  if (ae !== be) return ae - be;
+  const qr = queueRank(a) - queueRank(b);
+  if (qr !== 0) return qr;
   const at = toDate(a.deadlineAt)?.getTime() ?? Infinity;
   const bt = toDate(b.deadlineAt)?.getTime() ?? Infinity;
   return at - bt;

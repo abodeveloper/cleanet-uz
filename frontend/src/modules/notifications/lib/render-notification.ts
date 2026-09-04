@@ -1,12 +1,26 @@
 import { useTranslation } from '@/i18n';
 import { useFormatDate } from '@/i18n/useFormatDate';
-import { formatMoney } from '@/lib/number-format';
+import { formatNumber } from '@/lib/number-format';
 import { formatRemaining, whenLabel } from './notification-format';
 import type { AppNotification } from '../types/notification.types';
 
 export interface RenderedNotification {
   title: string;
+  /** Bitta qatorga yig'ilgan tafsilot — toast va push uchun. */
   body: string | null;
+  /**
+   * Tafsilot qatorlari — ro'yxatda TAG-MA-TAG chiziladi.
+   *
+   * «Mijoz: … · Jami: … · Qarz: …» bitta xatboshiga tiqilganda ko'z qayerda
+   * bir fakt tugab, ikkinchisi boshlanganini ilg'amaydi — ayniqsa matn
+   * qatorlararo o'ralib ketganda. Har fakt o'z qatorida bo'lsa o'qish oson.
+   */
+  lines: string[];
+}
+
+/** Faqat shoshilinch emoji — tezkor ⚡ qoladi (uni Lucide bilan almashtirmaymiz). */
+function stripTitleEmoji(title: string): string {
+  return title.replace(/^(?:⚠️|🔴)\s*/u, '');
 }
 
 // `data.msg` bo'lmagan (eski) bildirishnomalar uchun `type` -> xabar kaliti zaxirasi.
@@ -29,9 +43,15 @@ const TYPE_TO_MSG: Record<string, string> = {
   returned_from_delivery: 'returned_from_delivery',
   returned_for_rewash: 'returned_for_rewash',
   payment_received: 'payment_received',
+  // Eski yozuvlar (`data.msg` yo'q) uchun naqd varianti. Yangi Click/terminal
+  // tasdiqlari `payment_handover_confirmed_digital` msg bilan yoziladi.
   payment_handover_confirmed: 'payment_handover_confirmed_cash',
+  payment_handover_rejected: 'payment_handover_rejected_penalty',
   debt_repaid: 'debt_repaid',
   amount_waived: 'amount_waived',
+  waiver_requested: 'waiver_requested',
+  waiver_approved: 'waiver_approved',
+  waiver_rejected: 'waiver_rejected',
   order_closed: 'order_closed',
   washer_join_requested: 'washer_join_requested',
   packager_join_requested: 'packager_join_requested',
@@ -45,11 +65,88 @@ const TYPE_TO_MSG: Record<string, string> = {
   quality_call_reminder: 'quality_call_reminder',
   quality_complaint: 'quality_complaint',
   express_waiting: 'express_waiting',
-  priority_changed: 'priority_changed_express',
+  urgent_waiting: 'urgent_waiting',
+  order_marked_urgent: 'order_marked_urgent',
+  order_urgent_cleared: 'order_urgent_cleared',
+  order_type_changed: 'order_type_changed_express',
+  promise_recalculated: 'promise_recalculated',
   express_stuck_wash: 'express_stuck_wash',
   express_stuck_pack: 'express_stuck_pack',
   express_stuck_ready: 'express_stuck_ready',
+  urgent_stuck_wash: 'urgent_stuck_wash',
+  urgent_stuck_pack: 'urgent_stuck_pack',
+  urgent_stuck_ready: 'urgent_stuck_ready',
 };
+
+type Params = Record<string, string | number>;
+
+// Tafsilot qatorlarining ajratgichi — backend ham shu belgini ishlatadi.
+const SEP = ' · ';
+const PLACEHOLDER = /\{\{(\w+)\}\}/g;
+
+function fill(template: string, params: Params): string {
+  return template.replace(PLACEHOLDER, (_, key: string) =>
+    String(params[key] ?? ''),
+  );
+}
+
+function placeholders(text: string): string[] {
+  return [...text.matchAll(PLACEHOLDER)].map((m) => m[1]);
+}
+
+function complete(text: string, params: Params): boolean {
+  return placeholders(text).every(
+    (key) => params[key] !== undefined && params[key] !== '',
+  );
+}
+
+/** Saqlangan (eski) matnni ham xuddi shunday qatorlarga bo'lamiz. */
+function splitLines(text: string | null | undefined): string[] {
+  if (!text) return [];
+  return text
+    .split(SEP)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Tafsilot qatorini `·` bo'yicha bo'lib, ma'lumoti yetmagan qismlarni
+ * TASHLAB YUBORADI.
+ *
+ * Nega kerak: bir xil shablon ham yangi, ham eski yozuvga tushadi. Eski
+ * yozuvda mijoz ismi yoki summa yo'q — o'shanda «Mijoz:  ·  qabul qildi»
+ * kabi kesik matn chiqmasligi kerak. Shu tufayli har bir ixtiyoriy qism
+ * uchun alohida kalit yaratish ham shart emas.
+ */
+function fillSegments(template: string, params: Params): string[] {
+  return template
+    .split(SEP)
+    .filter((seg) => complete(seg, params))
+    .map((seg) => fill(seg, params).trim())
+    .filter(Boolean);
+}
+
+type TFn = (key: string, params?: Params) => string;
+
+/** Tarjima topilmasa `t()` kalitning o'zini qaytaradi — buni `null` deb olamiz. */
+function translated(t: TFn, key: string): string | null {
+  const value = t(key);
+  return value === key ? null : value;
+}
+
+/**
+ * «Kim qildi» — LAVOZIM + ISM ("Haydovchi Bekzod Ergashev").
+ * Lavozim oldinda: xodim avval qaysi bosqich haqida ekanini ilg'aydi.
+ */
+function actorText(
+  role: string | null,
+  name: string | null,
+  t: TFn,
+): string | null {
+  const roleLabel = role ? translated(t, `roles.${role}`) : null;
+  if (roleLabel && name) return `${roleLabel} ${name}`;
+  return name || roleLabel || null;
+}
 
 // Bildirishnomani joriy tilda chizadi. Backend `data.msg` (xabar kaliti) va xom
 // parametrlarni beradi; bu yerda tarjima + tilga mos formatlash bo'ladi.
@@ -72,13 +169,18 @@ function resolveNotifMsg(
     const remap: Record<string, string> = {
       new_order_open: 'onsite_order_open',
       new_order_open_express: 'onsite_order_open_express',
+      new_order_open_urgent: 'onsite_order_open_urgent',
       pickup_assigned: 'onsite_assigned',
       pickup_assigned_express: 'onsite_assigned_express',
+      pickup_assigned_urgent: 'onsite_assigned_urgent',
       order_claimed: 'onsite_order_claimed',
       pickup_reminder: 'onsite_reminder',
       pickup_reminder_open: 'onsite_reminder_open',
       delivery_completed: 'onsite_completed',
       express_waiting: 'express_waiting_onsite',
+      express_waiting_watch: 'express_waiting_onsite_watch',
+      urgent_waiting: 'urgent_waiting_onsite',
+      urgent_waiting_watch: 'urgent_waiting_onsite_watch',
     };
     msg = remap[msg] ?? msg;
   }
@@ -95,11 +197,15 @@ export function useRenderNotification() {
       (typeof data.msg === 'string' ? data.msg : null) ?? TYPE_TO_MSG[n.type] ?? null;
     const msg = resolveNotifMsg(n, rawMsg);
     if (!msg) {
-      return { title: n.title, body: n.body };
+      return {
+        title: stripTitleEmoji(n.title),
+        body: n.body,
+        lines: splitLines(n.body),
+      };
     }
 
     // Tilga mos formatlangan qo'shimcha parametrlar.
-    const params: Record<string, string | number> = {};
+    const params: Params = {};
     for (const [k, v] of Object.entries(data)) {
       if (typeof v === 'string' || typeof v === 'number') params[k] = v;
     }
@@ -111,13 +217,84 @@ export function useRenderNotification() {
     if (typeof data.scheduledAt === 'string') {
       params.when = whenLabel(data.scheduledAt, t, formatDateTime);
     }
+    // FAQAT raqam — valyuta so'zi shablonda turadi (`{{amount}} so'm`).
+    // `formatMoney` bu yerga yaramaydi: u «so'm» ni o'zi qo'shadi (natijada
+    // «10 000 so'm so'm») va uni hamma tilda o'zbekcha yozadi.
     if (data.amount != null) {
-      params.amount = formatMoney(String(data.amount));
+      params.amount = formatNumber(String(data.amount));
+    }
+    if (data.debt != null) {
+      params.debt = formatNumber(String(data.debt));
+    }
+    // Click/terminal farqi: yozilgan vs kassada ko‘rilgan summa.
+    if (data.claimed != null) {
+      params.claimed = formatNumber(String(data.claimed));
+    }
+    if (data.verified != null) {
+      params.verified = formatNumber(String(data.verified));
+    }
+    // To'lov usuli xom kod bo'lib keladi (`cash`/`click`/`terminal`). Eski
+    // yozuvlarda tayyor nom saqlangan — o'shanda uni o'zini ko'rsatamiz.
+    if (typeof data.method === 'string' && data.method) {
+      params.method =
+        translated(t, `notif.method.${data.method}`) ?? data.method;
+    }
+    // Kim qilgani: lavozim + ism. Ikkalasi ham yo'q bo'lsa parametr
+    // qo'yilmaydi — shablon o'rniga saqlangan matn ko'rsatiladi.
+    const actor = actorText(
+      typeof data.actorRole === 'string' ? data.actorRole : null,
+      typeof data.actorName === 'string' ? data.actorName : null,
+      t,
+    );
+    if (actor) params.actor = actor;
+    else if (data.actorUnknown === true) params.actor = t('notif.fmt.someone');
+    if (typeof data.customerName === 'string' && data.customerName) {
+      params.customer = data.customerName;
+    }
+    // Tezkor buyurtma qotib qolganda — bosqichni hozir kim bajarayotgani.
+    const holder = actorText(
+      typeof data.holderRole === 'string' ? data.holderRole : null,
+      typeof data.holderName === 'string' ? data.holderName : null,
+      t,
+    );
+    if (holder) params.holder = holder;
+    // Aralash to'lov qatorlari xom holda keladi — summa va usul nomi shu yerda
+    // tilga moslanadi ("20 000 so'm Naqd + 30 000 so'm Click").
+    if (Array.isArray(data.tender) && data.tender.length > 0) {
+      params.breakdown = (data.tender as Record<string, unknown>[])
+        .map((line) => {
+          const sum = t('notif.fmt.money', {
+            amount: formatNumber(String(line.amount ?? 0)),
+          });
+          const method =
+            typeof line.method === 'string'
+              ? (translated(t, `notif.method.${line.method}`) ?? line.method)
+              : '';
+          return method ? `${sum} ${method}` : sum;
+        })
+        .join(' + ');
     }
 
-    const title = t(`notif.${msg}.title`, params);
+    const titleKey = `notif.${msg}.title`;
+    const titleTpl = t(titleKey);
+    // Sarlavha bo'linmaydi: to'ldirib bo'lmasa (eski yozuvda aktyor yo'q)
+    // saqlangan sarlavha ishonchliroq.
+    const title =
+      titleTpl === titleKey || !complete(titleTpl, params)
+        ? stripTitleEmoji(n.title)
+        : stripTitleEmoji(fill(titleTpl, params));
+
     const bodyKey = `notif.${msg}.body`;
-    const body = t(bodyKey, params);
-    return { title, body: body === bodyKey ? null : body };
+    const bodyTpl = t(bodyKey);
+    const lines =
+      bodyTpl === bodyKey ? [] : fillSegments(bodyTpl, params);
+    // Shablon to'ldirilmasa (eski yozuvda parametr yo'q) — saqlangan matn.
+    const finalLines = lines.length > 0 ? lines : splitLines(n.body);
+
+    return {
+      title,
+      body: finalLines.length > 0 ? finalLines.join(SEP) : null,
+      lines: finalLines,
+    };
   };
 }

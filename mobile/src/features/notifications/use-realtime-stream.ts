@@ -4,6 +4,12 @@ import { useEffect, useRef } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import EventSource from 'react-native-sse';
 import { useRenderNotification } from '@/modules/notifications/lib/render-notification';
+import {
+  isUrgentNotification,
+  notificationIcon,
+  notificationTone,
+} from '@/modules/notifications/notification-icons';
+import { AlertTriangle } from 'lucide-react-native';
 import type {
   NotificationStreamEvent,
   OpsStreamTopic,
@@ -97,15 +103,77 @@ export function useRealtimeStream() {
         queryKey: queryKeys.notifications.list,
       });
 
-      const rendered = renderRef.current(event.notification);
-      const href = resolveNotificationHref(event.notification.data);
-      appToast.raw(
-        rendered.title,
-        rendered.body,
-        href
+      const waiverType = event.notification.type;
+      if (waiverType === 'waiver_requested') {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.payments.waiverRequestsCount,
+        });
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.payments.waiverRequests,
+        });
+      } else if (
+        waiverType === 'waiver_approved' ||
+        waiverType === 'waiver_rejected'
+      ) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.payments.myWaiversPending,
+        });
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.payments.myWaiversPendingCount,
+        });
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.payments.myWaiversHistory,
+        });
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.payments.myLiabilities,
+        });
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.payments.myLiabilitiesSummary,
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ['payroll', 'me-penalties'],
+        });
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.payments.waiverRequestHistory,
+        });
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.payments.waiverRequestsCount,
+        });
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.payments.waiverRequests,
+        });
+      }
+
+      const notification = event.notification;
+      const rendered = renderRef.current(notification);
+      const href = resolveNotificationHref(notification.data);
+      const msg =
+        typeof notification.data?.msg === 'string'
+          ? notification.data.msg
+          : null;
+      const urgent = isUrgentNotification(notification.type, msg);
+      const tone = notificationTone(
+        notification.type,
+        notification.category,
+        msg,
+      );
+      appToast.notification({
+        title: rendered.title,
+        lines: rendered.lines,
+        icon: notificationIcon(notification.type, notification.category),
+        tone:
+          tone === 'danger'
+            ? 'error'
+            : tone === 'warning'
+              ? 'warning'
+              : tone === 'success'
+                ? 'success'
+                : 'info',
+        titleIcon: urgent ? AlertTriangle : undefined,
+        onPress: href
           ? () => routerRef.current.push(href as never)
           : () => routerRef.current.push('/notifications'),
-      );
+      });
 
       // Vazifa/buyurtma ro'yxatlari — jarayon real vaqtda ko'rinsin.
       void queryClient.invalidateQueries({

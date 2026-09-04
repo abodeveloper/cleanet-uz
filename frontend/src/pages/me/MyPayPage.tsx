@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Coins,
   Gift,
+  Scale,
   TriangleAlert,
   TrendingUp,
   Wallet,
@@ -26,6 +28,11 @@ import {
   useMyPayBreakdown,
 } from '@/modules/payroll';
 import { useMyWorkforceDetail } from '@/modules/reports';
+import {
+  useMyLiabilitiesSummary,
+  useMyWaiversPendingCount,
+} from '@/modules/payments';
+import { Button } from '@/components/ui/button';
 import { formatMoney } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
@@ -74,6 +81,15 @@ export function MyPayPage() {
     pay?.rewashApplicable,
   );
   const penaltyLines = showRewash ? (pay?.penaltyLines ?? []) : [];
+  const workerRole = pay?.role ?? data?.role;
+  const showLiabilities =
+    workerRole === 'driver' || workerRole === 'on_site_washer';
+  const summaryQ = useMyLiabilitiesSummary(showLiabilities);
+  const pendingWaiversQ = useMyWaiversPendingCount(showLiabilities);
+  const openLiabilityTotal = summaryQ.data?.openTotal ?? 0;
+  const pendingWaiverCount = pendingWaiversQ.data ?? 0;
+  const showWaiverCta =
+    showLiabilities && (openLiabilityTotal > 0 || pendingWaiverCount > 0);
 
   const baseHint = pay
     ? pay.base.wageType === 'daily'
@@ -187,6 +203,31 @@ export function MyPayPage() {
 
           {penaltyLines.length > 0 ? (
             <PenaltyPeriodGroups lines={penaltyLines} variant="table" />
+          ) : null}
+
+          {showWaiverCta ? (
+            <div className="flex flex-col gap-3 rounded-xl border border-amber-200/80 bg-amber-50/90 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-amber-800/50 dark:bg-amber-950/35">
+              <div className="flex min-w-0 items-start gap-3">
+                <Scale className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" />
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-sm font-medium text-amber-950 dark:text-amber-100">
+                    {t('myPay.waiversCtaTitle')}
+                  </p>
+                  <p className="text-xs text-amber-800/90 dark:text-amber-200/85">
+                    {openLiabilityTotal > 0
+                      ? t('myPay.waiversCtaBodyLiability', {
+                          amount: formatMoney(openLiabilityTotal),
+                        })
+                      : t('myPay.waiversCtaBodyPending', {
+                          count: String(pendingWaiverCount),
+                        })}
+                  </p>
+                </div>
+              </div>
+              <Button asChild size="sm" variant="outline" className="shrink-0">
+                <Link to="/my-penalties">{t('myPay.waiversCtaOpen')}</Link>
+              </Button>
+            </div>
           ) : null}
         </div>
       )}

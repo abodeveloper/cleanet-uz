@@ -1,5 +1,4 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useMemo, useState } from "react";
 import {
   Banknote,
   CheckCircle2,
@@ -11,44 +10,50 @@ import {
   Smartphone,
   User,
   Users,
-} from 'lucide-react';
+} from "lucide-react";
 import {
   useConfirmHandover,
+  useResolveDigitalHandover,
   useConfirmDriverHandover,
   usePendingHandovers,
-} from '@/modules/payments';
-import { PageHeader, EmptyState, ListToolbar, ConfirmDialog } from '@/components/common';
-import { HandoverConfirmDialog } from '@/components/payments/HandoverConfirmDialog';
-import { Pagination } from '@/modules/pagination/components/Pagination';
-import { useListFilters } from '@/hooks/useListFilters';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
-import { cn, formatMoney } from '@/lib/utils';
-import { mediaUrl } from '@/lib/media-url';
-import { formatPhoneOrDash } from '@/lib/phone';
-import { useTranslation, useFormatDate } from '@/i18n';
-import { useLabels } from '@/i18n/useLabels';
-import type { PendingHandoverPayment } from '@/modules/payments';
-import { FinanceSummaryCard } from '@/pages/finance/FinanceSummaryCard';
+} from "@/modules/payments";
+import {
+  PageHeader,
+  EmptyState,
+  ListToolbar,
+  ConfirmDialog,
+} from "@/components/common";
+import { HandoverConfirmDialog } from "@/components/payments/HandoverConfirmDialog";
+import { TaskCardOrderRef } from "@/pages/tasks/taskCardParts";
+import { Pagination } from "@/modules/pagination/components/Pagination";
+import { useListFilters } from "@/hooks/useListFilters";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn, formatMoney } from "@/lib/utils";
+import { mediaUrl } from "@/lib/media-url";
+import { useTranslation, useFormatDate } from "@/i18n";
+import { useLabels } from "@/i18n/useLabels";
+import type { PendingHandoverPayment } from "@/modules/payments";
+import { FinanceSummaryCard } from "@/pages/finance/FinanceSummaryCard";
 
 const PAGE_SIZE = 10;
 
 function methodIcon(method: string) {
-  if (method === 'cash') return Banknote;
-  if (method === 'click') return Smartphone;
+  if (method === "cash") return Banknote;
+  if (method === "click") return Smartphone;
   return CreditCard;
 }
 
 function methodTone(method: string) {
-  if (method === 'cash') {
-    return 'border-amber-200/80 bg-amber-50 text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-100';
+  if (method === "cash") {
+    return "border-amber-200/80 bg-amber-50 text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-100";
   }
-  if (method === 'click') {
-    return 'border-sky-200/80 bg-sky-50 text-sky-900 dark:border-sky-800/50 dark:bg-sky-950/40 dark:text-sky-100';
+  if (method === "click") {
+    return "border-sky-200/80 bg-sky-50 text-sky-900 dark:border-sky-800/50 dark:bg-sky-950/40 dark:text-sky-100";
   }
-  return 'border-violet-200/80 bg-violet-50 text-violet-900 dark:border-violet-800/50 dark:bg-violet-950/40 dark:text-violet-100';
+  return "border-violet-200/80 bg-violet-50 text-violet-900 dark:border-violet-800/50 dark:bg-violet-950/40 dark:text-violet-100";
 }
 
 function HandoverSkeleton() {
@@ -71,21 +76,21 @@ function HandoverSkeleton() {
       </div>
       {Array.from({ length: 2 }).map((_, i) => (
         <Card key={i} className="overflow-hidden">
-          <CardHeader className="pb-3">
+          <div className="border-b bg-muted/20 px-4 py-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <Skeleton className="size-11 rounded-full" />
+                <Skeleton className="size-10 rounded-lg" />
                 <div className="space-y-2">
                   <Skeleton className="h-4 w-36 rounded-full" />
                   <Skeleton className="h-3 w-24 rounded-full" />
                 </div>
               </div>
-              <Skeleton className="h-9 w-40 rounded-md" />
+              <Skeleton className="h-9 w-36 rounded-md" />
             </div>
-          </CardHeader>
-          <div className="space-y-3 p-4">
-            <Skeleton className="h-24 w-full rounded-xl" />
-            <Skeleton className="h-24 w-full rounded-xl" />
+          </div>
+          <div className="space-y-3 bg-muted/10 p-4">
+            <Skeleton className="h-24 w-full rounded-lg" />
+            <Skeleton className="h-24 w-full rounded-lg" />
           </div>
         </Card>
       ))}
@@ -98,7 +103,6 @@ function OrderHandoverBlock({
   orderId,
   orderNumber,
   customerName,
-  customerPhone,
   payments,
   onConfirm,
   isConfirming,
@@ -107,7 +111,6 @@ function OrderHandoverBlock({
   orderId: string;
   orderNumber: number;
   customerName?: string | null;
-  customerPhone?: string | null;
   payments: PendingHandoverPayment[];
   onConfirm: (p: PendingHandoverPayment) => void;
   isConfirming: boolean;
@@ -118,68 +121,48 @@ function OrderHandoverBlock({
   const orderTotal = payments.reduce((s, p) => s + Number(p.amount), 0);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border/70 bg-background">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/60 bg-muted/25 px-3.5 py-3 sm:px-4">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              to={`/orders/${orderId}`}
-              className="inline-flex items-center rounded-md border border-border/70 bg-background px-2 py-0.5 text-sm font-semibold tabular-nums transition-colors hover:border-primary/40 hover:text-primary"
-            >
-              #{orderNumber}
-            </Link>
-            <Link
-              to={`/orders/${orderId}`}
-              className="truncate text-sm font-medium transition-colors hover:text-primary"
-            >
-              {customerName ?? '—'}
-            </Link>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {formatPhoneOrDash(customerPhone)}
-          </p>
+    <section className="overflow-hidden rounded-lg border border-border/80 bg-card">
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border/60 bg-muted/30 px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <TaskCardOrderRef
+            orderNumber={orderNumber}
+            customerName={customerName ?? "—"}
+            orderHref={`/orders/${orderId}`}
+          />
         </div>
         <div className="text-right">
-          <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-            {t('cashHandover.orderDue')}
+          <p className="text-xs text-muted-foreground">
+            {t("cashHandover.orderDue")}
           </p>
-          <p className="text-base font-bold tabular-nums">{formatMoney(String(orderTotal))}</p>
+          <p className="text-sm font-semibold tabular-nums">
+            {formatMoney(String(orderTotal))}
+          </p>
         </div>
-      </div>
+      </header>
 
       <ul className="divide-y divide-border/60">
         {payments.map((payment) => {
           const Icon = methodIcon(payment.paymentMethod);
-          const isCash = payment.paymentMethod === 'cash';
+          const isCash = payment.paymentMethod === "cash";
           return (
             <li
               key={payment.id}
-              className="flex flex-col gap-3 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-4"
+              className="grid gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_7.5rem_auto] sm:items-center sm:gap-4"
             >
               <div className="flex min-w-0 items-start gap-3">
                 <div
                   className={cn(
-                    'mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border',
+                    "flex size-8 shrink-0 items-center justify-center rounded-md border",
                     methodTone(payment.paymentMethod),
                   )}
                 >
-                  <Icon className="size-4" />
+                  <Icon className="size-3.5" />
                 </div>
                 <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge
-                      variant="outline"
-                      className={cn('border font-medium', methodTone(payment.paymentMethod))}
-                    >
-                      {methodLabel(payment.paymentMethod)}
-                    </Badge>
-                    {isCash ? (
-                      <span className="text-[11px] text-muted-foreground">
-                        {t('cashHandover.partialAllowed')}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <p className="text-sm font-medium">
+                    {methodLabel(payment.paymentMethod)}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                     <span>{formatDateTime(payment.createdAt)}</span>
                     {payment.receiptUrl ? (
                       <a
@@ -189,61 +172,68 @@ function OrderHandoverBlock({
                         className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
                       >
                         <Receipt className="size-3.5" />
-                        {t('cashHandover.viewReceipt')}
+                        {t("cashHandover.viewReceipt")}
                       </a>
                     ) : null}
                   </div>
                 </div>
               </div>
 
-              <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end sm:gap-3">
-                <p className="text-lg font-bold tabular-nums tracking-tight sm:min-w-[7.5rem] sm:text-right">
-                  {formatMoney(payment.amount)}
-                </p>
-                <Button
-                  size="sm"
-                  variant={isCash ? 'default' : 'outline'}
-                  className="w-full shrink-0 sm:w-auto"
-                  onClick={() => onConfirm(payment)}
-                  disabled={isConfirming}
-                >
-                  <CheckCircle2 className="size-3.5" />
-                  {isCash
-                    ? t('cashHandover.acceptCash')
-                    : t('cashHandover.confirm')}
-                </Button>
-              </div>
+              <p className="text-sm font-semibold tabular-nums sm:text-right">
+                {formatMoney(payment.amount)}
+              </p>
+
+              <Button
+                size="sm"
+                variant={isCash ? "default" : "outline"}
+                className="w-full shrink-0 sm:w-auto sm:justify-self-end"
+                onClick={() => onConfirm(payment)}
+                disabled={isConfirming}
+              >
+                <CheckCircle2 className="size-3.5" />
+                {isCash
+                  ? t("cashHandover.acceptCash")
+                  : t("cashHandover.confirm")}
+              </Button>
             </li>
           );
         })}
       </ul>
-    </div>
+    </section>
   );
 }
 
-function DriverHandoverCard({ payments }: { payments: PendingHandoverPayment[] }) {
+function DriverHandoverCard({
+  payments,
+}: {
+  payments: PendingHandoverPayment[];
+}) {
   const { t } = useTranslation();
   const { paymentMethods } = useLabels();
   const confirmHandover = useConfirmHandover();
+  const resolveDigital = useResolveDigitalHandover();
   const confirmDriverHandover = useConfirmDriverHandover();
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [confirmAllOpen, setConfirmAllOpen] = useState(false);
-  const [confirmSingle, setConfirmSingle] = useState<PendingHandoverPayment | null>(null);
+  const [confirmSingle, setConfirmSingle] =
+    useState<PendingHandoverPayment | null>(null);
 
-  const driverId = payments[0]?.collectedBy?.id ?? '';
-  const driverName = payments[0]?.collectedBy?.fullName ?? '—';
+  const driverId = payments[0]?.collectedBy?.id ?? "";
+  const driverName = payments[0]?.collectedBy?.fullName ?? "—";
   const collectorRole = payments[0]?.collectedBy?.role;
   const roleLabel =
-    collectorRole === 'on_site_washer'
-      ? t('cashHandover.collectorRole.on_site_washer')
-      : collectorRole === 'driver'
-        ? t('cashHandover.collectorRole.driver')
+    collectorRole === "on_site_washer"
+      ? t("cashHandover.collectorRole.on_site_washer")
+      : collectorRole === "driver"
+        ? t("cashHandover.collectorRole.driver")
         : null;
   const total = payments.reduce((sum, p) => sum + Number(p.amount), 0);
   const cashTotal = payments
-    .filter((p) => p.paymentMethod === 'cash')
+    .filter((p) => p.paymentMethod === "cash")
     .reduce((s, p) => s + Number(p.amount), 0);
-  const nonCashCount = payments.filter((p) => p.paymentMethod !== 'cash').length;
+  const nonCashCount = payments.filter(
+    (p) => p.paymentMethod !== "cash",
+  ).length;
 
   const orderGroups = useMemo(() => {
     const map = new Map<string, PendingHandoverPayment[]>();
@@ -263,49 +253,62 @@ function DriverHandoverCard({ payments }: { payments: PendingHandoverPayment[] }
   return (
     <>
       <Card className="overflow-hidden shadow-[var(--shadow-card)]">
-        <CardHeader className="space-y-4 p-4 sm:p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <User className="size-5" />
+        <div className="border-b border-border/60 bg-muted/20 px-4 py-4 sm:px-5">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex min-w-0 items-start gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-background text-muted-foreground">
+                <User className="size-4" />
               </div>
               <div className="min-w-0">
-                <CardTitle className="truncate text-base sm:text-lg">{driverName}</CardTitle>
-                {roleLabel ? (
-                  <Badge variant="muted" className="mt-1 font-normal">
-                    {roleLabel}
-                  </Badge>
-                ) : null}
-                <p className="mt-0.5 text-sm text-muted-foreground">
-                  {t('cashHandover.driverMeta', {
-                    orders: String(orderGroups.length),
-                    lines: String(payments.length),
-                  })}
-                </p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {cashTotal > 0 ? (
-                    <Badge
-                      variant="outline"
-                      className={cn('border font-normal', methodTone('cash'))}
-                    >
-                      {t('payment.cash')}: {formatMoney(String(cashTotal))}
-                    </Badge>
-                  ) : null}
-                  {nonCashCount > 0 ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <CardTitle className="truncate text-base font-semibold">
+                    {driverName}
+                  </CardTitle>
+                  {roleLabel ? (
                     <Badge variant="muted" className="font-normal">
-                      {t('cashHandover.nonCashCount', { count: String(nonCashCount) })}
+                      {roleLabel}
                     </Badge>
                   ) : null}
                 </div>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {t("cashHandover.driverMeta", {
+                    orders: String(orderGroups.length),
+                  })}
+                </p>
               </div>
             </div>
 
-            <div className="flex w-full flex-col gap-3 border-t border-border/60 pt-3 sm:w-auto sm:border-0 sm:pt-0">
-              <div className="flex items-center justify-between gap-3 sm:block sm:text-right">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  {t('cashHandover.summary.totalAmount')}
+            <div className="flex flex-wrap items-center gap-2">
+              {cashTotal > 0 ? (
+                <div className="rounded-md border border-border/70 bg-background px-3 py-2 text-xs">
+                  <span className="text-muted-foreground">
+                    {t("payment.cash")}
+                  </span>
+                  <p className="mt-0.5 font-semibold tabular-nums">
+                    {formatMoney(String(cashTotal))}
+                  </p>
+                </div>
+              ) : null}
+              {nonCashCount > 0 ? (
+                <div className="rounded-md border border-border/70 bg-background px-3 py-2 text-xs">
+                  <span className="text-muted-foreground">
+                    {t("cashHandover.summary.nonCash")}
+                  </span>
+                  <p className="mt-0.5 font-semibold tabular-nums">
+                    {t("cashHandover.nonCashCount", {
+                      count: String(nonCashCount),
+                    })}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="flex flex-col gap-3 border-t border-border/60 pt-3 sm:flex-row sm:items-center sm:justify-between xl:border-0 xl:pt-0">
+              <div className="sm:text-right">
+                <p className="text-xs text-muted-foreground">
+                  {t("cashHandover.summary.totalAmount")}
                 </p>
-                <p className="text-2xl font-bold tabular-nums tracking-tight text-primary">
+                <p className="text-base font-semibold tabular-nums">
                   {formatMoney(String(total))}
                 </p>
               </div>
@@ -313,26 +316,30 @@ function DriverHandoverCard({ payments }: { payments: PendingHandoverPayment[] }
                 size="sm"
                 className="w-full shrink-0 sm:w-auto"
                 onClick={() => setConfirmAllOpen(true)}
-                disabled={confirmDriverHandover.isPending || !driverId}
+                disabled={
+                  confirmDriverHandover.isPending ||
+                  !driverId ||
+                  cashTotal <= 0
+                }
               >
                 <CheckCircle2 className="size-4" />
-                {t('cashHandover.confirmAll')}
+                {t("cashHandover.confirmAll")}
               </Button>
             </div>
           </div>
-        </CardHeader>
+        </div>
 
         <button
           type="button"
-          className="flex w-full items-center justify-between gap-2 bg-muted/15 px-4 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted/30 sm:px-5"
+          className="flex w-full items-center justify-between gap-2 border-b border-border/60 bg-background px-4 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted/20 sm:px-5"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
         >
           <span className="truncate text-left">
             {open
-              ? t('cashHandover.hideDetails')
-              : t('cashHandover.showDetails', {
-                  count: String(payments.length),
+              ? t("cashHandover.hideDetails")
+              : t("cashHandover.showDetails", {
+                  orders: String(orderGroups.length),
                   total: formatMoney(String(total)),
                 })}
           </span>
@@ -344,7 +351,7 @@ function DriverHandoverCard({ payments }: { payments: PendingHandoverPayment[] }
         </button>
 
         {open ? (
-          <CardContent className="space-y-3 border-t p-3 sm:p-4">
+          <CardContent className="space-y-3 bg-muted/10 p-3 sm:p-4">
             {orderGroups.map((group) => {
               const first = group[0]!;
               return (
@@ -353,7 +360,6 @@ function DriverHandoverCard({ payments }: { payments: PendingHandoverPayment[] }
                   orderId={first.order.id}
                   orderNumber={first.order.orderNumber}
                   customerName={first.order.customer?.fullName}
-                  customerPhone={first.order.customer?.phoneNumber}
                   payments={group}
                   onConfirm={setConfirmSingle}
                   isConfirming={confirmHandover.isPending}
@@ -368,13 +374,15 @@ function DriverHandoverCard({ payments }: { payments: PendingHandoverPayment[] }
       <ConfirmDialog
         open={confirmAllOpen}
         onOpenChange={setConfirmAllOpen}
-        title={t('cashHandover.confirmAllTitle')}
-        description={t('cashHandover.confirmAllDriverDesc', {
+        title={t("cashHandover.confirmAllTitle")}
+        description={t("cashHandover.confirmAllDriverDesc", {
           driver: driverName,
-          total: formatMoney(String(total)),
-          count: String(payments.length),
+          total: formatMoney(String(cashTotal)),
+          count: String(
+            payments.filter((p) => p.paymentMethod === "cash").length,
+          ),
         })}
-        confirmLabel={t('cashHandover.confirmAll')}
+        confirmLabel={t("cashHandover.confirmAll")}
         confirmVariant="default"
         isLoading={confirmDriverHandover.isPending}
         onConfirm={() =>
@@ -394,12 +402,24 @@ function DriverHandoverCard({ payments }: { payments: PendingHandoverPayment[] }
           fullAmount={confirmSingle.amount}
           paymentMethod={confirmSingle.paymentMethod}
           customerName={confirmSingle.order.customer?.fullName}
-          isLoading={confirmHandover.isPending}
-          onConfirm={(acceptedAmount) => {
+          receiptUrl={mediaUrl(confirmSingle.receiptUrl)}
+          isLoading={
+            confirmHandover.isPending || resolveDigital.isPending
+          }
+          onConfirmCash={(acceptedAmount) => {
             confirmHandover.mutate(
               {
                 paymentId: confirmSingle.id,
                 amount: acceptedAmount,
+              },
+              { onSuccess: () => setConfirmSingle(null) },
+            );
+          }}
+          onResolveDigital={(payload) => {
+            resolveDigital.mutate(
+              {
+                paymentId: confirmSingle.id,
+                ...payload,
               },
               { onSuccess: () => setConfirmSingle(null) },
             );
@@ -413,7 +433,7 @@ function DriverHandoverCard({ payments }: { payments: PendingHandoverPayment[] }
 export function CashHandoverPage() {
   const { t } = useTranslation();
   const { data: payments, isLoading } = usePendingHandovers();
-  const filters = useListFilters({ driver: '' }, 300, undefined, {
+  const filters = useListFilters({ driver: "" }, 300, undefined, {
     persistSearchInUrl: true,
   });
   const [page, setPage] = useState(1);
@@ -426,7 +446,10 @@ export function CashHandoverPage() {
       const id = p.collectedBy?.id;
       if (name && id && !seen.has(id)) seen.set(id, name);
     }
-    return [...seen.entries()].map(([, name]) => ({ value: name, label: name }));
+    return [...seen.entries()].map(([, name]) => ({
+      value: name,
+      label: name,
+    }));
   }, [payments]);
 
   const allGroups = useMemo(() => {
@@ -436,7 +459,8 @@ export function CashHandoverPage() {
     const driverFilter = filters.filters.driver;
 
     const filtered = payments.filter((p) => {
-      if (driverFilter && p.collectedBy?.fullName !== driverFilter) return false;
+      if (driverFilter && p.collectedBy?.fullName !== driverFilter)
+        return false;
       if (!search) return true;
       const hay = [
         String(p.order.orderNumber),
@@ -445,21 +469,21 @@ export function CashHandoverPage() {
         p.collectedBy?.fullName,
       ]
         .filter(Boolean)
-        .join(' ')
+        .join(" ")
         .toLowerCase();
       return hay.includes(search);
     });
 
     const map = new Map<string, PendingHandoverPayment[]>();
     for (const p of filtered) {
-      const key = p.collectedBy?.id ?? 'unknown';
+      const key = p.collectedBy?.id ?? "unknown";
       if (!map.has(key)) map.set(key, []);
       map.get(key)!.push(p);
     }
 
     return [...map.values()].sort((a, b) => {
-      const nameA = a[0]?.collectedBy?.fullName ?? '';
-      const nameB = b[0]?.collectedBy?.fullName ?? '';
+      const nameA = a[0]?.collectedBy?.fullName ?? "";
+      const nameB = b[0]?.collectedBy?.fullName ?? "";
       return nameA.localeCompare(nameB);
     });
   }, [payments, filters.filters.driver, filters.params.search]);
@@ -489,17 +513,19 @@ export function CashHandoverPage() {
   const summary = useMemo(() => {
     const flat = allGroups.flat();
     const cash = flat
-      .filter((p) => p.paymentMethod === 'cash')
+      .filter((p) => p.paymentMethod === "cash")
       .reduce((s, p) => s + Number(p.amount), 0);
     const nonCash = flat
-      .filter((p) => p.paymentMethod !== 'cash')
+      .filter((p) => p.paymentMethod !== "cash")
       .reduce((s, p) => s + Number(p.amount), 0);
+    const orderIds = new Set(flat.map((p) => p.order.id));
     return {
       totalAmount: flat.reduce((sum, p) => sum + Number(p.amount), 0),
       cash,
       nonCash,
       drivers: allGroups.length,
-      lines: flat.length,
+      orders: orderIds.size,
+      payments: flat.length,
     };
   }, [allGroups]);
 
@@ -507,8 +533,8 @@ export function CashHandoverPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          title={t('cashHandover.title')}
-          description={t('cashHandover.description')}
+          title={t("cashHandover.title")}
+          description={t("cashHandover.description")}
           icon={Banknote}
         />
         <HandoverSkeleton />
@@ -519,8 +545,8 @@ export function CashHandoverPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t('cashHandover.title')}
-        description={t('cashHandover.description')}
+        title={t("cashHandover.title")}
+        description={t("cashHandover.description")}
         icon={Banknote}
       />
 
@@ -528,34 +554,34 @@ export function CashHandoverPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <FinanceSummaryCard
             icon={Banknote}
-            label={t('cashHandover.summary.totalAmount')}
+            label={t("cashHandover.summary.totalAmount")}
             value={formatMoney(String(summary.totalAmount))}
             tone="amber"
-            hint={t('cashHandover.summary.totalHint')}
+            hint={t("cashHandover.summary.totalHint")}
           />
           <FinanceSummaryCard
             icon={Banknote}
-            label={t('cashHandover.summary.cash')}
+            label={t("cashHandover.summary.cash")}
             value={formatMoney(String(summary.cash))}
             tone="green"
-            hint={t('cashHandover.summary.cashHint')}
+            hint={t("cashHandover.summary.cashHint")}
           />
           <FinanceSummaryCard
             icon={Smartphone}
-            label={t('cashHandover.summary.nonCash')}
+            label={t("cashHandover.summary.nonCash")}
             value={formatMoney(String(summary.nonCash))}
             tone="blue"
-            hint={t('cashHandover.summary.nonCashHint')}
+            hint={t("cashHandover.summary.nonCashHint")}
           />
           <FinanceSummaryCard
             icon={Users}
-            label={t('cashHandover.summary.drivers')}
+            label={t("cashHandover.summary.drivers")}
             value={String(summary.drivers)}
             tone="violet"
             footer={
               <p className="text-xs text-muted-foreground">
-                {t('cashHandover.summary.linesCount', {
-                  count: String(summary.lines),
+                {t("cashHandover.summary.ordersCount", {
+                  count: String(summary.orders),
                 })}
               </p>
             }
@@ -567,17 +593,19 @@ export function CashHandoverPage() {
         <ListToolbar
           search={filters.search}
           onSearchChange={(v) => handleFilterChange(() => filters.setSearch(v))}
-          searchPlaceholder={t('cashHandover.searchPlaceholder')}
+          searchPlaceholder={t("cashHandover.searchPlaceholder")}
           filters={
             driverOptions.length
               ? [
                   {
-                    key: 'driver',
-                    label: t('cashHandover.filters.driver'),
+                    key: "driver",
+                    label: t("cashHandover.filters.driver"),
                     value: filters.filters.driver,
                     options: driverOptions,
                     onChange: (value) =>
-                      handleFilterChange(() => filters.setFilter('driver', value)),
+                      handleFilterChange(() =>
+                        filters.setFilter("driver", value),
+                      ),
                   },
                 ]
               : undefined
@@ -589,12 +617,12 @@ export function CashHandoverPage() {
 
       {!payments?.length ? (
         <EmptyState
-          title={t('cashHandover.emptyTitle')}
-          description={t('cashHandover.emptyDescription')}
+          title={t("cashHandover.emptyTitle")}
+          description={t("cashHandover.emptyDescription")}
           icon={ClipboardList}
         />
       ) : !allGroups.length ? (
-        <EmptyState title={t('common.search.noResults')} />
+        <EmptyState title={t("common.search.noResults")} />
       ) : (
         <>
           <div className="space-y-4">

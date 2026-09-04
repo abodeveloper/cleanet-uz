@@ -102,9 +102,14 @@ export interface OrdersReport {
     package: string;
     delivery: string;
   };
-  byPriority: {
-    priority: string;
+  /**
+   * Tur bo'yicha (standart/tezkor). Shoshilinch — tur emas, dispetcherlik
+   * bayrog'i: har ikkala turda uchraydi, shuning uchun alohida son.
+   */
+  byOrderType: {
+    orderType: string;
     count: number;
+    urgentCount: number;
     revenue: string;
     avgLeadTimeHours: string;
   }[];

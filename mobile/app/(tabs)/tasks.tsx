@@ -123,6 +123,7 @@ function DriverTasks() {
       'pool',
       'assigned',
       'en_route',
+      ...(nextPhase === 'pickup' ? (['in_van'] as const) : []),
       nextPhase === 'pickup' ? 'picked_up' : 'delivered',
     ];
     setStage(route.stage && allowed.includes(route.stage) ? route.stage : 'pool');
@@ -163,6 +164,15 @@ function DriverTasks() {
         ),
         count: stageCounts?.en_route,
       },
+      ...(phase === 'pickup'
+        ? [
+            {
+              value: 'in_van',
+              label: t('tasks.driver.tabs.pickupInVan'),
+              count: stageCounts?.in_van,
+            },
+          ]
+        : []),
       {
         value: doneValue,
         label: t(

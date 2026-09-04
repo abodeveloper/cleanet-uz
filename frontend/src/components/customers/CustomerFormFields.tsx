@@ -2,7 +2,10 @@ import { useFormContext, useWatch } from 'react-hook-form';
 import { FormInput, FormSelect, FormTextarea } from '@/components/forms';
 import { CustomerPrimaryPhoneField } from '@/components/customers/CustomerPrimaryPhoneField';
 import { CustomerLocationPicker } from '@/components/customers/CustomerLocationPicker';
-import { CUSTOMER_SEGMENTS, CUSTOMER_SOURCES } from '@/modules/customers/constants';
+import {
+  buildCustomerSegmentOptions,
+  CUSTOMER_SOURCES,
+} from '@/modules/customers';
 import type { CreateCustomerFormData } from '@/modules/customers';
 import { useTranslation } from '@/i18n';
 
@@ -37,15 +40,12 @@ export function CustomerFormFields({ excludeCustomerId }: CustomerFormFieldsProp
         placeholder={t('customers.fields.addressPlaceholder')}
         rows={2}
       />
-      <CustomerLocationPicker<CreateCustomerFormData> />
+      <CustomerLocationPicker<CreateCustomerFormData> collapsible />
       <FormSelect<CreateCustomerFormData>
         name="segment"
         label={t('customers.fields.segment')}
         hint={t(`customerSegment.${segment}Hint`)}
-        options={CUSTOMER_SEGMENTS.map((value) => ({
-          value,
-          label: t(`customerSegment.${value}`),
-        }))}
+        options={buildCustomerSegmentOptions(t)}
       />
       <FormSelect<CreateCustomerFormData>
         name="source"

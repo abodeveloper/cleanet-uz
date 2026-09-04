@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -22,6 +23,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useRecordAdjustment, type AdjustmentType } from '@/modules/payroll';
+import { manualPenaltyTypesForRole } from '@/lib/penalty-types';
+import type { PenaltyTypeId } from '@/modules/payroll/penalty-type-ids';
 import { useTranslation } from '@/i18n';
 
 interface RecordAdjustmentDialogProps {
@@ -29,6 +32,7 @@ interface RecordAdjustmentDialogProps {
   onOpenChange: (open: boolean) => void;
   workerId: string;
   workerName: string;
+  workerRole: string;
 }
 
 export function RecordAdjustmentDialog({
@@ -36,11 +40,16 @@ export function RecordAdjustmentDialog({
   onOpenChange,
   workerId,
   workerName,
+  workerRole,
 }: RecordAdjustmentDialogProps) {
   const { t } = useTranslation();
   const record = useRecordAdjustment();
+  const penaltyOptions = manualPenaltyTypesForRole(workerRole);
   const [amount, setAmount] = useState('');
   const [type, setType] = useState<AdjustmentType>('bonus');
+  const [penaltyType, setPenaltyType] = useState<PenaltyTypeId>(
+    penaltyOptions[0] ?? 'other',
+  );
   const [note, setNote] = useState('');
   const [paidInCash, setPaidInCash] = useState(true);
 
@@ -49,6 +58,7 @@ export function RecordAdjustmentDialog({
     if (!isOpen) return;
     setAmount('');
     setType('bonus');
+    setPenaltyType(penaltyOptions[0] ?? 'other');
     setNote('');
     setPaidInCash(true);
   });
@@ -62,6 +72,7 @@ export function RecordAdjustmentDialog({
       type,
       amount: n,
       note: note.trim(),
+      ...(type === 'penalty' ? { penaltyType } : {}),
       paidInCash: type === 'bonus' ? paidInCash : false,
     });
     onOpenChange(false);
@@ -102,6 +113,32 @@ export function RecordAdjustmentDialog({
             </Select>
           </div>
 
+          {type === 'penalty' ? (
+            <div>
+              <Label className="mb-1.5">{t('penaltyTypes.label')}</Label>
+              <Select
+                value={penaltyType}
+                onValueChange={(v) => setPenaltyType(v as PenaltyTypeId)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {penaltyOptions.map((id) => (
+                    <SelectItem key={id} value={id}>
+                      {t(`penaltyTypes.${id}` as 'penaltyTypes.other')}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t(
+                  `penaltyTypes.hints.${penaltyType}` as 'penaltyTypes.hints.other',
+                )}
+              </p>
+            </div>
+          ) : null}
+
           <div>
             <Label className="mb-1.5">{t('payroll.adjustment.amount')}</Label>
             <MoneyInput value={amount} onChange={setAmount} />
@@ -120,9 +157,8 @@ export function RecordAdjustmentDialog({
           </div>
 
           {type === 'bonus' ? (
-            <label className="flex items-start gap-2 rounded-lg border border-border px-3 py-2.5 text-sm">
-              <input
-                type="checkbox"
+            <label className="flex items-start gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm select-none">
+              <Checkbox
                 className="mt-0.5"
                 checked={paidInCash}
                 onChange={(e) => setPaidInCash(e.target.checked)}

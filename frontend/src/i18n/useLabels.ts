@@ -135,11 +135,28 @@ export function useLabels() {
         value,
         label: t(`orderStatus.${value}`),
       })),
-      orderPriorityOptions: (
-        ['normal', 'express'] as const
+      orderTypeOptions: (['standard', 'express'] as const).map((value) => ({
+        value,
+        label: t(`orderType.${value}`),
+      })),
+      followUpDeferReasonOptions: (
+        [
+          'comparing_prices',
+          'thinking',
+          'busy_later',
+          'quantity_pending',
+          'needed_later',
+          'other',
+        ] as const
       ).map((value) => ({
         value,
-        label: t(`orderPriority.${value}`),
+        label: t(`followUpDeferReasons.${value}`),
+      })),
+      operatorDeclineReasonOptions: (
+        ['price', 'schedule', 'not_needed', 'went_elsewhere', 'other'] as const
+      ).map((value) => ({
+        value,
+        label: t(`operatorDeclineReasons.${value}`),
       })),
       followUpUrgencyFilterOptions: (
         ['overdue', 'today', 'upcoming'] as const

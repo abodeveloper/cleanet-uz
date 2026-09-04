@@ -1,27 +1,36 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   CalendarClock,
+  ClipboardList,
   Frown,
   Lock,
   Phone,
   PhoneCall,
   PhoneOff,
   PhoneOutgoing,
+  Meh,
+  PhoneMissed,
   Smile,
+  Sparkles,
   ShoppingBag,
-  Star,
+  MessageSquare,
 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 import type {
   CompanyCallLog,
-  FollowUpCallResult,
   FollowUpQueueItem,
+  FollowUpHistoryItem,
   QualityCallResult,
+  CompleteFollowUpInput,
 } from '@/modules/follow-ups';
 import {
-  FOLLOW_UP_CALL_RESULTS,
-  QUALITY_CALL_RESULTS,
+  canSubmitCompleteFollowUp,
+  emptyCompleteFollowUpInput,
+  formatOperatorCallReason,
+  qualityCompletionLabelKey,
+  buildQualityHistoryParams,
+  qualityHistoryFilterCounts,
   useCancelFollowUp,
   useCompleteFollowUp,
   useCompleteQualityCall,
@@ -47,7 +56,6 @@ import {
   MetricGrid,
   SearchField,
   SegmentedControl,
-  Select,
   Sheet,
   StatRow,
   Text,
@@ -60,8 +68,11 @@ import { useDebouncedValue } from '~/lib/use-debounced-value';
 import { useInfiniteList } from '~/lib/use-infinite-list';
 import { useRouteFilterSeed } from '~/lib/use-route-filter-seed';
 import { useCurrentRole } from '~/stores/auth-store';
+import { FollowUpCompleteFields } from '~/features/follow-ups/FollowUpCompleteFields';
+import { QualityHistoryCard } from '~/features/follow-ups/QualityHistoryCard';
+import { QualityFeedbackOutcomeGrid } from '~/features/follow-ups/OutcomeOptionGrid';
 
-type Tab = 'all' | 'queue' | 'quality';
+type Tab = 'all' | 'queue' | 'quality' | 'quality-history';
 
 function newOrderParams(item: FollowUpQueueItem) {
   const customer = item.customer!;
@@ -85,10 +96,12 @@ export default function FollowUpsScreen() {
 
   const [tab, setTab] = useState<Tab>('queue');
   const [urgency, setUrgency] = useState('all');
+  const [satisfactionFilter, setSatisfactionFilter] = useState('');
   const [search, setSearch] = useState('');
   const debounced = useDebouncedValue(search, 400);
   const { data: counts } = useFollowUpCounts();
   const { data: qualityStats } = useQualityStats();
+  const qualityHistoryCounts = qualityHistoryFilterCounts(qualityStats);
 
   const routeParams = useLocalSearchParams<{ tab?: string; urgency?: string }>();
   useRouteFilterSeed(
@@ -97,7 +110,8 @@ export default function FollowUpsScreen() {
       if (
         routeParams.tab === 'all' ||
         routeParams.tab === 'queue' ||
-        routeParams.tab === 'quality'
+        routeParams.tab === 'quality' ||
+        routeParams.tab === 'quality-history'
       ) {
         setTab(routeParams.tab);
       }
@@ -108,29 +122,40 @@ export default function FollowUpsScreen() {
   );
 
   const isAll = tab === 'all';
+  const isQualityHistory = tab === 'quality-history';
   const url = isAll
     ? '/follow-ups/logs'
-    : tab === 'queue'
-      ? '/follow-ups/queue'
-      : '/follow-ups/quality-queue';
+    : isQualityHistory
+      ? '/follow-ups/history'
+      : '/follow-ups/queue';
 
   const hasActiveFilters =
-    Boolean(search.trim()) || (!isAll && urgency !== 'all');
+    Boolean(search.trim()) ||
+    (tab === 'queue' && urgency !== 'all') ||
+    (isQualityHistory && Boolean(satisfactionFilter));
   const clearFilters = () => {
     setSearch('');
     setUrgency('all');
+    setSatisfactionFilter('');
   };
 
-  // «Barcha qo'ng'iroqlar» — navbat emas, jurnal: shoshilinchlik filtri
-  // unga taalluqli emas, shuning uchun so'rovga qo'shilmaydi.
-  const list = useInfiniteList<FollowUpQueueItem | CompanyCallLog>(
-    queryKeys.followUps.queue(`${tab}-${urgency}`),
+  const listParams = isAll
+    ? { search: debounced || undefined }
+    : isQualityHistory
+      ? buildQualityHistoryParams(
+          { satisfaction: satisfactionFilter },
+          debounced,
+        )
+      : {
+          kind: tab === 'quality' ? 'quality' : 'sales',
+          filter: urgency === 'all' ? undefined : urgency,
+          search: debounced || undefined,
+        };
+
+  const list = useInfiniteList<FollowUpQueueItem | CompanyCallLog | FollowUpHistoryItem>(
+    queryKeys.followUps.queue(`${tab}-${urgency}-${satisfactionFilter}`),
     url,
-    {
-      params: isAll
-        ? { search: debounced || undefined }
-        : { urgency, search: debounced || undefined },
-    },
+    { params: listParams },
   );
 
   return (
@@ -158,6 +183,7 @@ export default function FollowUpsScreen() {
             { value: 'all', label: t('followUps.tabs.all') },
             { value: 'queue', label: t('followUps.tabs.queue') },
             { value: 'quality', label: t('followUps.tabs.quality') },
+            { value: 'quality-history', label: t('followUps.tabs.qualityHistory') },
           ]}
         />
         <SearchField
@@ -169,7 +195,7 @@ export default function FollowUpsScreen() {
               : t('followUps.searchPlaceholder')
           }
         />
-        {isAll ? null : (
+        {isAll || isQualityHistory ? null : (
         <FilterChips
           value={urgency}
           onChange={setUrgency}
@@ -193,18 +219,48 @@ export default function FollowUpsScreen() {
           ]}
         />
         )}
+        {isQualityHistory ? (
+          <FilterChips
+            value={satisfactionFilter}
+            onChange={setSatisfactionFilter}
+            options={[
+              {
+                value: '',
+                label: t('followUps.quality.history.filters.all'),
+                count: qualityHistoryCounts.all,
+              },
+              {
+                value: 'satisfied',
+                label: t('followUps.quality.history.filters.satisfied'),
+                count: qualityHistoryCounts.satisfied,
+              },
+              {
+                value: 'neutral',
+                label: t('followUps.quality.history.filters.neutral'),
+                count: qualityHistoryCounts.neutral,
+              },
+              {
+                value: 'dissatisfied',
+                label: t('followUps.quality.history.filters.dissatisfied'),
+                count: qualityHistoryCounts.dissatisfied,
+              },
+              {
+                value: 'unreachable',
+                label: t('followUps.quality.history.filters.unreachable'),
+                count: qualityHistoryCounts.unreachable,
+              },
+            ]}
+          />
+        ) : null}
       </View>
 
       <View className="flex-1 bg-background">
-        <InfiniteList<FollowUpQueueItem | CompanyCallLog>
+        <InfiniteList<FollowUpQueueItem | CompanyCallLog | FollowUpHistoryItem>
           header={
-            /* Sifat bo'limining KPI'lari — «qancha mijoz rozi» degan
-               raqam navbatning ustida turishi kerak, aks holda operator
-               uni umuman ko'rmaydi. */
-            tab === 'quality' && qualityStats ? (
+            tab === 'quality-history' && qualityStats ? (
               <MetricGrid>
                 <MetricCard
-                  label={t('followUps.quality.stats.satisfaction')}
+                  label={t('followUps.quality.history.stats.satisfaction')}
                   value={
                     qualityStats.satisfactionRate != null
                       ? `${qualityStats.satisfactionRate}%`
@@ -214,10 +270,20 @@ export default function FollowUpsScreen() {
                   tone="success"
                 />
                 <MetricCard
-                  label={t('followUps.quality.stats.complaints')}
+                  label={t('followUps.quality.history.stats.rated')}
+                  value={String(qualityStats.rated)}
+                  icon={Meh}
+                />
+                <MetricCard
+                  label={t('followUps.quality.history.stats.complaints')}
                   value={String(qualityStats.dissatisfied)}
                   icon={Frown}
                   tone={qualityStats.dissatisfied > 0 ? 'destructive' : 'default'}
+                />
+                <MetricCard
+                  label={t('followUps.quality.history.stats.unreachable')}
+                  value={String(qualityStats.unreachable ?? 0)}
+                  icon={PhoneMissed}
                 />
               </MetricGrid>
             ) : undefined
@@ -234,6 +300,8 @@ export default function FollowUpsScreen() {
           renderItem={(item) =>
             isAll ? (
               <CallLogCard log={item as unknown as CompanyCallLog} />
+            ) : isQualityHistory ? (
+              <QualityHistoryCard item={item as FollowUpHistoryItem} />
             ) : tab === 'quality' ? (
               <QualityFollowUpCard
                 item={item as FollowUpQueueItem}
@@ -242,7 +310,7 @@ export default function FollowUpsScreen() {
             ) : (
               <QueueFollowUpCard
                 item={item as FollowUpQueueItem}
-                showCreateOrder={showLogCall}
+                allowOrder={showLogCall}
               />
             )
           }
@@ -250,12 +318,20 @@ export default function FollowUpsScreen() {
           emptyTitle={
             isAll
               ? t('followUps.allCalls.empty.title')
-              : t('followUps.empty.title')
+              : isQualityHistory
+                ? t('followUps.quality.history.empty.title')
+                : tab === 'quality'
+                  ? t('followUps.quality.empty.title')
+                  : t('followUps.empty.title')
           }
           emptyDescription={
             isAll
               ? t('followUps.allCalls.empty.description')
-              : t('followUps.empty.description')
+              : isQualityHistory
+                ? t('followUps.quality.history.empty.description')
+                : tab === 'quality'
+                  ? t('followUps.quality.empty.description')
+                  : t('followUps.empty.description')
           }
           hasActiveFilters={hasActiveFilters}
           onClearFilters={clearFilters}
@@ -267,10 +343,10 @@ export default function FollowUpsScreen() {
 
 function QueueFollowUpCard({
   item,
-  showCreateOrder,
+  allowOrder,
 }: {
   item: FollowUpQueueItem;
-  showCreateOrder: boolean;
+  allowOrder: boolean;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -279,8 +355,9 @@ function QueueFollowUpCard({
   const [callSheet, setCallSheet] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
-  const [result, setResult] = useState<FollowUpCallResult>('no_order');
-  const [note, setNote] = useState('');
+  const [completeForm, setCompleteForm] = useState<CompleteFollowUpInput>(() =>
+    emptyCompleteFollowUpInput(allowOrder ? 'order' : 'call_later'),
+  );
   const [scheduledAt, setScheduledAt] = useState(() =>
     toDatetimeLocalValue(item.scheduledAt),
   );
@@ -299,104 +376,94 @@ function QueueFollowUpCard({
       : item.urgency === 'today'
         ? 'warning'
         : 'neutral';
-  const canSubmitComplete = note.trim().length > 0;
+  const canSubmitComplete = canSubmitCompleteFollowUp(completeForm);
+  const isOrderResult = completeForm.result === 'order';
+  const reasonText = formatOperatorCallReason(
+    item.reasonCategory,
+    item.notes,
+    t,
+    'followUpDeferReasons',
+  );
 
   return (
     <>
-      <Card tone={item.urgency === 'overdue' ? 'destructive' : 'default'}>
-        <View className="flex-row items-start gap-3">
-          <View className="flex-1 gap-1">
-            <Text variant="subheading" numberOfLines={1}>
-              {item.customer.fullName}
-            </Text>
+      <Card
+        contentClassName="gap-3"
+        tone={item.urgency === 'overdue' ? 'destructive' : 'default'}
+      >
+        <View className="flex-row items-start gap-2.5">
+          <View className="h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+            <CalendarClock size={18} color="#0d9488" />
+          </View>
+          <View className="min-w-0 flex-1 gap-1">
+            <Text variant="subheading">{item.customer.fullName}</Text>
             <Text variant="caption" tone="muted">
               {phone ?? '—'}
             </Text>
+            <View className="flex-row flex-wrap gap-1.5 pt-0.5">
+              <Badge label={t('followUps.scheduledBadge')} tone="primary" />
+              <Badge
+                label={t(`followUps.urgency.${item.urgency}`)}
+                tone={urgencyTone}
+              />
+            </View>
           </View>
-          <Badge
-            label={t(`followUps.urgency.${item.urgency}`)}
-            tone={urgencyTone}
-          />
         </View>
 
-        <View className="mt-2">
-          <StatRow
-            label={t('followUps.scheduledAt', { date: '' }).replace(': ', '')}
-            value={formatDateTime(item.scheduledAt)}
-          />
-          {item.order ? (
-            <StatRow
-              label={t('followUps.quality.orderLabel', {
-                number: item.order.orderNumber,
-              })}
-              value=""
-            />
-          ) : null}
-          {item.notes ? (
-            <StatRow label={t('common.fields.notes')} value={item.notes} />
+        <View className="gap-1.5 rounded-xl border border-border bg-muted/20 p-2.5">
+          <Text variant="caption" tone="muted">
+            {t('followUps.scheduledAt', {
+              date: formatDateTime(item.scheduledAt),
+            })}
+          </Text>
+          {reasonText ? (
+            <Text variant="caption" className="text-foreground/90">
+              {reasonText}
+            </Text>
           ) : null}
         </View>
 
-        <ActionRow>
-          {showCreateOrder ? (
-            <Button
-              label={t('followUps.actions.createOrder')}
-              icon={ShoppingBag}
-              className="flex-1"
-              haptic="medium"
-              onPress={() => router.push(newOrderParams(item))}
-            />
-          ) : null}
+        <View className="gap-2 border-t border-border/60 pt-3">
+          <Button
+            label={t('followUps.actions.recordOutcome')}
+            icon={ClipboardList}
+            fullWidth
+            haptic="medium"
+            onPress={() => {
+              setCompleteForm(emptyCompleteFollowUpInput(allowOrder ? 'order' : 'call_later'));
+              setCallSheet(true);
+            }}
+          />
           {phone ? (
             <Button
               label={t('followUps.actions.call')}
               icon={Phone}
               variant="outline"
-              className="flex-1"
+              fullWidth
               onPress={() => void Linking.openURL(`tel:${phone}`)}
             />
           ) : null}
-        </ActionRow>
-
-        <ActionRow>
-          <Button
-            label={t('followUps.actions.calledBack')}
-            icon={PhoneCall}
-            variant="outline"
-            className="flex-1"
-            onPress={() => {
-              setResult('no_order');
-              setNote('');
-              setCallSheet(true);
-            }}
-          />
-          <Button
-            label={t('followUps.actions.reschedule')}
-            icon={CalendarClock}
-            variant="outline"
-            className="flex-1"
-            onPress={() => {
-              setScheduledAt(toDatetimeLocalValue(item.scheduledAt));
-              setRescheduleNotes(item.notes ?? '');
-              setRescheduleOpen(true);
-            }}
-          />
-        </ActionRow>
-
-        <View className="mt-2 flex-row gap-2">
-          <Button
-            label={t('common.actions.details')}
-            variant="ghost"
-            size="sm"
-            onPress={() => router.push(`/customers/${item.customer!.id}`)}
-          />
-          <Button
-            label={t('followUps.actions.cancel')}
-            variant="ghost"
-            size="sm"
-            icon={PhoneOff}
-            onPress={() => setCancelOpen(true)}
-          />
+          <View className="flex-row gap-2">
+            <Button
+              label={t('followUps.actions.reschedule')}
+              icon={CalendarClock}
+              variant="outline"
+              className="min-w-0 flex-1"
+              onPress={() => {
+                setScheduledAt(toDatetimeLocalValue(item.scheduledAt));
+                setRescheduleNotes(item.notes ?? '');
+                setRescheduleOpen(true);
+              }}
+            />
+            <Button
+              label={t('followUps.actions.cancel')}
+              variant="ghost"
+              size="sm"
+              icon={PhoneOff}
+              className="min-w-0 flex-1"
+              onPress={() => setCancelOpen(true)}
+            />
+          </View>
         </View>
       </Card>
 
@@ -404,37 +471,35 @@ function QueueFollowUpCard({
         visible={callSheet}
         onClose={() => setCallSheet(false)}
         title={t('followUps.complete.title')}
-        subtitle={item.customer.fullName}
+        subtitle={t('followUps.complete.description')}
       >
-        <Select
-          label={t('common.fields.status')}
-          value={result}
-          onChange={(value) => setResult(value as FollowUpCallResult)}
-          options={FOLLOW_UP_CALL_RESULTS.map((value) => ({
-            value,
-            label: t(`followUps.complete.results.${value}`),
-          }))}
-        />
-        <TextField
-          label={t('followUps.complete.noteLabel')}
-          placeholder={t('followUps.complete.notePlaceholder')}
-          value={note}
-          onChangeText={setNote}
-          multiline
+        <FollowUpCompleteFields
+          value={completeForm}
+          onChange={setCompleteForm}
+          allowOrder={allowOrder}
         />
         <Button
-          label={t('common.actions.save')}
+          label={
+            isOrderResult
+              ? t('followUps.complete.continueToOrder')
+              : t('common.actions.save')
+          }
           size="lg"
           fullWidth
           haptic="success"
           loading={complete.isPending}
-          disabled={!canSubmitComplete}
-          onPress={() =>
+          disabled={!isOrderResult && !canSubmitComplete}
+          onPress={() => {
+            if (isOrderResult) {
+              router.push(newOrderParams(item));
+              setCallSheet(false);
+              return;
+            }
             complete.mutate(
-              { id: item.id, result, note: note.trim() },
+              { id: item.id, ...completeForm },
               { onSuccess: () => setCallSheet(false) },
-            )
-          }
+            );
+          }}
         />
       </Sheet>
 
@@ -528,18 +593,39 @@ function QualityFollowUpCard({
       : item.urgency === 'today'
         ? 'warning'
         : 'neutral';
+  const fulfillmentMode = item.order?.fulfillmentMode ?? 'workshop';
 
   return (
     <>
-      <Card tone={item.urgency === 'overdue' ? 'destructive' : 'default'}>
-        <View className="flex-row items-start gap-3">
-          <View className="flex-1 gap-1">
-            <View className="flex-row flex-wrap items-center gap-2">
-              <Text variant="subheading" numberOfLines={1}>
-                {item.customer.fullName}
-              </Text>
+      <Card
+        contentClassName="gap-3"
+        tone={item.urgency === 'overdue' ? 'destructive' : 'default'}
+      >
+        <View className="flex-row items-start gap-2.5">
+          <View className="h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-100 dark:bg-violet-950/50">
+            <Sparkles size={18} color="#7c3aed" />
+          </View>
+          <View className="min-w-0 flex-1 gap-1">
+            <Text variant="subheading">{item.customer.fullName}</Text>
+            <Text variant="caption" tone="muted">
+              {phone ?? '—'}
+            </Text>
+            <View className="flex-row flex-wrap gap-1.5 pt-0.5">
+              {item.customer.segment !== 'sifat' ? (
+                <Badge
+                  label={t(`customerSegment.${item.customer.segment}`)}
+                />
+              ) : null}
+              <View className="self-start rounded-full bg-violet-100 px-2.5 py-1 dark:bg-violet-950/50">
+                <Text className="text-xs font-semibold text-violet-700 dark:text-violet-300">
+                  {t('followUps.quality.badge')}
+                </Text>
+              </View>
               {locked ? (
-                <Badge label={t('followUps.quality.activatesLater')} icon={Lock} />
+                <Badge
+                  label={t('followUps.quality.activatesLater')}
+                  icon={Lock}
+                />
               ) : (
                 <Badge
                   label={t(`followUps.urgency.${item.urgency}`)}
@@ -547,30 +633,47 @@ function QualityFollowUpCard({
                 />
               )}
             </View>
-            <Text variant="caption" tone="muted">
-              {phone ?? '—'}
-            </Text>
           </View>
         </View>
 
-        <View className="mt-2">
-          {item.order ? (
-            <StatRow
-              label={t('followUps.quality.orderLabel', {
-                number: item.order.orderNumber,
-              })}
-              value={
-                item.order.deliveredAt
-                  ? formatDateTime(item.order.deliveredAt)
-                  : ''
-              }
-            />
-          ) : null}
-          <Text variant="caption" tone="muted">
+        {item.order ? (
+          <Pressable
+            onPress={() => router.push(`/orders/${item.order!.id}`)}
+            className="gap-1.5 rounded-xl border border-border bg-muted/20 p-2.5"
+          >
+            <View className="flex-row flex-wrap items-center gap-2">
+              <ShoppingBag size={14} color="#0d9488" />
+              <Text variant="bodyStrong" tone="primary">
+                {t('followUps.quality.orderLabel', {
+                  number: item.order.orderNumber,
+                })}
+              </Text>
+              <Badge
+                label={t(`fulfillmentMode.short.${fulfillmentMode}`)}
+                tone="neutral"
+              />
+            </View>
+            {item.order.deliveredAt ? (
+              <Text variant="caption" tone="muted">
+                {t(qualityCompletionLabelKey(item.order.fulfillmentMode), {
+                  date: formatDateTime(item.order.deliveredAt),
+                })}
+              </Text>
+            ) : null}
+          </Pressable>
+        ) : null}
+
+        <View className="rounded-lg border border-violet-200/70 bg-violet-50/50 px-3 py-2 dark:border-violet-900/40 dark:bg-violet-950/20">
+          <Text
+            variant="caption"
+            className="font-medium text-violet-950 dark:text-violet-100"
+          >
             {t('followUps.quality.prompt')}
           </Text>
           {item.notes ? (
-            <StatRow label={t('common.fields.notes')} value={item.notes} />
+            <Text variant="caption" tone="muted" className="mt-1">
+              {item.notes}
+            </Text>
           ) : null}
         </View>
 
@@ -582,11 +685,11 @@ function QualityFollowUpCard({
           />
         ) : null}
 
-        <ActionRow>
+        <View className="gap-2 border-t border-border/60 pt-3">
           <Button
             label={t('followUps.quality.actions.recordFeedback')}
-            icon={Star}
-            className="flex-1"
+            icon={MessageSquare}
+            fullWidth
             disabled={locked}
             onPress={() => {
               setResult('satisfied');
@@ -599,51 +702,38 @@ function QualityFollowUpCard({
               label={t('followUps.actions.call')}
               icon={Phone}
               variant="outline"
-              className="flex-1"
+              fullWidth
               onPress={() => void Linking.openURL(`tel:${phone}`)}
             />
           ) : null}
-        </ActionRow>
-
-        <ActionRow>
-          <Button
-            label={t('followUps.quality.actions.unreachable')}
-            icon={PhoneOff}
-            variant="outline"
-            className="flex-1"
-            disabled={locked || complete.isPending}
-            onPress={() =>
-              complete.mutate({ id: item.id, result: 'unreachable' })
-            }
-          />
-          <Button
-            label={t('followUps.actions.reschedule')}
-            icon={CalendarClock}
-            variant="outline"
-            className="flex-1"
-            onPress={() => {
-              setScheduledAt(toDatetimeLocalValue(item.scheduledAt));
-              setRescheduleOpen(true);
-            }}
-          />
-        </ActionRow>
-
-        <View className="mt-2 flex-row gap-2">
+          <View className="flex-row gap-2">
+            <Button
+              label={t('followUps.quality.actions.unreachable')}
+              icon={PhoneOff}
+              variant="outline"
+              className="min-w-0 flex-1"
+              disabled={locked || complete.isPending}
+              onPress={() =>
+                complete.mutate({ id: item.id, result: 'unreachable' })
+              }
+            />
+            <Button
+              label={t('followUps.actions.reschedule')}
+              icon={CalendarClock}
+              variant="outline"
+              className="min-w-0 flex-1"
+              onPress={() => {
+                setScheduledAt(toDatetimeLocalValue(item.scheduledAt));
+                setRescheduleOpen(true);
+              }}
+            />
+          </View>
           {item.order ? (
             <Button
               label={t('common.actions.details')}
               variant="ghost"
               size="sm"
               onPress={() => router.push(`/orders/${item.order!.id}`)}
-            />
-          ) : null}
-          {showCreateOrder ? (
-            <Button
-              label={t('followUps.actions.createOrder')}
-              variant="ghost"
-              size="sm"
-              icon={ShoppingBag}
-              onPress={() => router.push(newOrderParams(item))}
             />
           ) : null}
         </View>
@@ -653,17 +743,9 @@ function QualityFollowUpCard({
         visible={feedbackOpen}
         onClose={() => setFeedbackOpen(false)}
         title={t('followUps.quality.feedback.title')}
-        subtitle={item.customer.fullName}
+        subtitle={t('followUps.quality.feedback.description')}
       >
-        <Select
-          label={t('common.fields.status')}
-          value={result}
-          onChange={(value) => setResult(value as QualityCallResult)}
-          options={QUALITY_CALL_RESULTS.map((value) => ({
-            value,
-            label: t(`followUps.quality.feedback.results.${value}`),
-          }))}
-        />
+        <QualityFeedbackOutcomeGrid value={result} onChange={setResult} />
         <TextField
           label={
             noteRequired

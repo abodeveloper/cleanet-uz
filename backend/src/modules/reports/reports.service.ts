@@ -826,6 +826,22 @@ export class ReportsService {
       .getRawMany<{ id: string; fullName: string; role: string }>();
   }
 
+  /** Kechishni bajargan noyob xodimlar (Kechilganlar filtri uchun). */
+  async getWaiverPerformers() {
+    const companyId = this.tenantService.requireCompanyId();
+    return this.activityRepo
+      .createQueryBuilder('log')
+      .innerJoin('log.performedBy', 'u')
+      .where('log.company_id = :companyId', { companyId })
+      .andWhere('log.activity_type = :type', {
+        type: OrderActivityType.AMOUNT_WAIVED,
+      })
+      .select(['u.id AS id', 'u.full_name AS "fullName"', 'u.role AS role'])
+      .distinct(true)
+      .orderBy('u.full_name', 'ASC')
+      .getRawMany<{ id: string; fullName: string; role: string }>();
+  }
+
   /**
    * Kechilgan (write-off) summalar ro'yxati — har bir kechish hodisasi
    * buyurtma, mijoz, summa, izoh va kim kechgani bilan.
@@ -852,6 +868,11 @@ export class ReportsService {
       });
     }
     this.applyFulfillmentMode(qb, query.fulfillmentMode, 'order');
+    if (query.performedById) {
+      qb.andWhere('log.performed_by_id = :performedById', {
+        performedById: query.performedById,
+      });
+    }
     if (query.waiveType === 'none') {
       qb.andWhere(
         "(log.metadata->>'waiveType' IS NULL OR log.metadata->>'waiveType' = '')",
@@ -1199,7 +1220,7 @@ export class ReportsService {
     const expressQb = this.orderRepo
       .createQueryBuilder('o')
       .select('COUNT(*)', 'total')
-      .addSelect("COUNT(*) FILTER (WHERE o.priority = 'express')", 'express')
+      .addSelect("COUNT(*) FILTER (WHERE o.order_type = 'express')", 'express')
       .where('o.company_id = :companyId', { companyId })
       .andWhere('o.created_at BETWEEN :from AND :to', {
         from: range.from,
@@ -1491,7 +1512,7 @@ export class ReportsService {
       deliveryRow,
       pickupLagRow,
       stageRow,
-      priorityRows,
+      orderTypeRows,
       reasonRows,
       bySourceRows,
       onTimeRow,
@@ -1552,11 +1573,17 @@ export class ReportsService {
         this.applyFulfillmentMode(qb, mode);
         return qb.getRawOne<{ wash: string; pack: string; deliver: string }>();
       })(),
-      // Express vs Normal (bekor qilinganlar chiqariladi).
+      // Tur bo'yicha (standart/tezkor) — bekor qilinganlar chiqariladi.
+      // Shoshilinch bu yerda emas: u tur emas, dispetcherlik bayrog'i va
+      // har ikkala turda ham uchraydi (alohida `urgentCount` bilan sanaladi).
       (() => {
         const qb = this.orderRepo
           .createQueryBuilder('o')
-          .select('o.priority', 'priority')
+          .select('o.order_type', 'orderType')
+          .addSelect(
+            "COUNT(*) FILTER (WHERE o.is_urgent)",
+            'urgentCount',
+          )
           .addSelect('COUNT(*)', 'count')
           .addSelect(
             'COALESCE(SUM(CAST(o.total_amount AS DECIMAL)), 0)',
@@ -1576,9 +1603,10 @@ export class ReportsService {
           });
         this.applyFulfillmentMode(qb, mode);
         return qb
-          .groupBy('o.priority')
+          .groupBy('o.order_type')
           .getRawMany<{
-            priority: string;
+            orderType: string;
+            urgentCount: string;
             count: string;
             revenue: string;
             avgLead: string;
@@ -1736,9 +1764,10 @@ export class ReportsService {
         package: Number(stageRow?.pack ?? 0).toFixed(1),
         delivery: Number(stageRow?.deliver ?? 0).toFixed(1),
       },
-      byPriority: priorityRows.map((r) => ({
-        priority: r.priority,
+      byOrderType: orderTypeRows.map((r) => ({
+        orderType: r.orderType,
         count: Number(r.count),
+        urgentCount: Number(r.urgentCount),
         revenue: Number(r.revenue).toFixed(2),
         avgLeadTimeHours: Number(r.avgLead).toFixed(1),
       })),

@@ -15,6 +15,7 @@ export {
   isWaiverTypeId,
 } from '@/modules/reports/waiver-type-ids';
 export type { WaiverTypeId } from '@/modules/reports/waiver-type-ids';
+export { formatWaiverReason } from '@/modules/reports/waiver-reason';
 
 import type { WaiverTypeId } from '@/modules/reports/waiver-type-ids';
 

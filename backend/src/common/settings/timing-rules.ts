@@ -1,0 +1,163 @@
+/**
+ * Korxona sozlaydigan VAQT qoidalari.
+ *
+ * Ilgari bu raqamlar kodda qotib turardi: quritish umuman hisobga olinmasdi,
+ * eslatma har doim 60 va 15 daqiqa oldin kelardi, tezkor buyurtma esa 20
+ * daqiqadan keyin «kutmoqda» bo'lardi. Korxonalar bir xil emas — kichik sexda
+ * gilam ikki soatda quriydi, kattasida yarim kun; shahar ichida haydovchi 15
+ * daqiqada yetib boradi, tumanlar orasida bir soat.
+ *
+ * Shuning uchun har bir muddat sozlanadi. **Defaultlar — bugungi xatti-harakat**
+ * (`drying_hours` 0, ya'ni sozlanmagan korxonada hech narsa o'zgarmaydi).
+ *
+ * Yagona ataylab qilingan istisno — va'da muddati (`*_lead_days`): u yangi
+ * imkoniyat, defaulti 3/1 kun va `companies.auto_promise_enabled` bilan
+ * butunlay o'chiriladi.
+ */
+export const COMPANY_TIMINGS = {
+  /**
+   * Yuvilgan buyum necha soat quriydi. 0 — quritish kutilmaydi, buyum
+   * yuvilishi bilan qadoqlashga tayyor (eski xatti-harakat).
+   */
+  DRYING_HOURS: 'drying_hours',
+  /** Olib kelish/tashrif/yetkazishdan necha daqiqa oldin birinchi eslatma. */
+  REMINDER_FIRST_MINUTES: 'reminder_first_minutes',
+  /** Oxirgi eslatma — belgilangan vaqtga shuncha daqiqa qolganda. */
+  REMINDER_LAST_MINUTES: 'reminder_last_minutes',
+  /** Tezkor buyurtma shuncha daqiqa egasiz tursa — ogohlantirish. */
+  EXPRESS_WAIT_MINUTES: 'express_wait_minutes',
+  /** Tezkor buyurtma bir bosqichda shuncha daqiqa qotib qolsa — ogohlantirish. */
+  EXPRESS_STAGE_MINUTES: 'express_stage_minutes',
+  /** Shoshilinch (urgent) — tezkordan qat'iyroq chegaralar. */
+  URGENT_WAIT_MINUTES: 'urgent_wait_minutes',
+  URGENT_STAGE_MINUTES: 'urgent_stage_minutes',
+  /** Ombordan topshirish sanasidan necha kun oldin eslatiladi. */
+  STORAGE_NOTICE_DAYS: 'storage_notice_days',
+  /** Mijoz qarzi muddatidan necha kun oldin eslatiladi. */
+  DEBT_NOTICE_DAYS: 'debt_notice_days',
+  /** Kunlik eslatmalar (qarz, ombor) shu soatdan keyin yuboriladi. */
+  DAY_REMINDER_HOUR: 'day_reminder_hour',
+  /** Sifat baholash qo'ng'irog'i ertasi kuni shu soatga rejalashtiriladi. */
+  QUALITY_CALL_HOUR: 'quality_call_hour',
+  /**
+   * Standart buyurtma: buyum qo'lga tekkan kundan necha kunda topshiriladi.
+   * 0 — o'sha kuni.
+   */
+  STANDARD_LEAD_DAYS: 'standard_lead_days',
+  /** Tezkor buyurtma: necha kunda topshiriladi. Standartdan katta bo'lolmaydi. */
+  EXPRESS_LEAD_DAYS: 'express_lead_days',
+  /** Va'da kunining qaysi soatiga qo'yiladi (masalan 18:00 gacha). */
+  PROMISE_HOUR: 'promise_hour',
+} as const;
+
+export type CompanyTimingCode =
+  (typeof COMPANY_TIMINGS)[keyof typeof COMPANY_TIMINGS];
+
+export const COMPANY_TIMING_DEFAULTS: Record<CompanyTimingCode, number> = {
+  [COMPANY_TIMINGS.DRYING_HOURS]: 0,
+  [COMPANY_TIMINGS.REMINDER_FIRST_MINUTES]: 60,
+  [COMPANY_TIMINGS.REMINDER_LAST_MINUTES]: 15,
+  [COMPANY_TIMINGS.EXPRESS_WAIT_MINUTES]: 20,
+  [COMPANY_TIMINGS.EXPRESS_STAGE_MINUTES]: 45,
+  [COMPANY_TIMINGS.URGENT_WAIT_MINUTES]: 10,
+  [COMPANY_TIMINGS.URGENT_STAGE_MINUTES]: 25,
+  [COMPANY_TIMINGS.STORAGE_NOTICE_DAYS]: 1,
+  [COMPANY_TIMINGS.DEBT_NOTICE_DAYS]: 1,
+  [COMPANY_TIMINGS.DAY_REMINDER_HOUR]: 9,
+  [COMPANY_TIMINGS.QUALITY_CALL_HOUR]: 10,
+  [COMPANY_TIMINGS.STANDARD_LEAD_DAYS]: 3,
+  [COMPANY_TIMINGS.EXPRESS_LEAD_DAYS]: 1,
+  [COMPANY_TIMINGS.PROMISE_HOUR]: 18,
+};
+
+/** Ruxsat etilgan oraliq — sozlamada bema'ni qiymat saqlanib qolmasin. */
+export const COMPANY_TIMING_LIMITS: Record<
+  CompanyTimingCode,
+  { min: number; max: number }
+> = {
+  [COMPANY_TIMINGS.DRYING_HOURS]: { min: 0, max: 72 },
+  [COMPANY_TIMINGS.REMINDER_FIRST_MINUTES]: { min: 0, max: 720 },
+  [COMPANY_TIMINGS.REMINDER_LAST_MINUTES]: { min: 0, max: 180 },
+  [COMPANY_TIMINGS.EXPRESS_WAIT_MINUTES]: { min: 5, max: 480 },
+  [COMPANY_TIMINGS.EXPRESS_STAGE_MINUTES]: { min: 5, max: 1440 },
+  [COMPANY_TIMINGS.URGENT_WAIT_MINUTES]: { min: 5, max: 480 },
+  [COMPANY_TIMINGS.URGENT_STAGE_MINUTES]: { min: 5, max: 1440 },
+  [COMPANY_TIMINGS.STORAGE_NOTICE_DAYS]: { min: 0, max: 14 },
+  [COMPANY_TIMINGS.DEBT_NOTICE_DAYS]: { min: 0, max: 30 },
+  [COMPANY_TIMINGS.DAY_REMINDER_HOUR]: { min: 0, max: 23 },
+  [COMPANY_TIMINGS.QUALITY_CALL_HOUR]: { min: 0, max: 23 },
+  [COMPANY_TIMINGS.STANDARD_LEAD_DAYS]: { min: 0, max: 30 },
+  [COMPANY_TIMINGS.EXPRESS_LEAD_DAYS]: { min: 0, max: 30 },
+  [COMPANY_TIMINGS.PROMISE_HOUR]: { min: 0, max: 23 },
+};
+
+export const COMPANY_TIMING_CODES = Object.keys(
+  COMPANY_TIMING_DEFAULTS,
+) as CompanyTimingCode[];
+
+/** Korxona sozlamasi: kod → qiymat. Kalit yo'q bo'lsa — default. */
+export type CompanyTimingRules = Partial<Record<CompanyTimingCode, number>>;
+
+export type ResolvedTimings = Record<CompanyTimingCode, number>;
+
+function clamp(code: CompanyTimingCode, value: number): number {
+  const { min, max } = COMPANY_TIMING_LIMITS[code];
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+export function resolveTiming(
+  code: CompanyTimingCode,
+  stored?: CompanyTimingRules | null,
+): number {
+  const value = stored?.[code];
+  return typeof value === 'number' && Number.isFinite(value)
+    ? clamp(code, value)
+    : COMPANY_TIMING_DEFAULTS[code];
+}
+
+export function resolveAllTimings(
+  stored?: CompanyTimingRules | null,
+): ResolvedTimings {
+  return applyLeadDaysInvariant(
+    COMPANY_TIMING_CODES.reduce((acc, code) => {
+      acc[code] = resolveTiming(code, stored);
+      return acc;
+    }, {} as ResolvedTimings),
+  );
+}
+
+/** Mijozdan kelgan obyektni tozalaydi: noma'lum kalit va chegaradan chiqqan son tashlanadi. */
+export function sanitizeTimingRules(
+  input: Record<string, unknown> | null | undefined,
+): CompanyTimingRules {
+  const out: CompanyTimingRules = {};
+  if (!input || typeof input !== 'object') return out;
+  for (const code of COMPANY_TIMING_CODES) {
+    const raw = input[code];
+    const value = typeof raw === 'string' ? Number(raw) : raw;
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      out[code] = clamp(code, value);
+    }
+  }
+  return applyLeadDaysInvariant(out);
+}
+
+/**
+ * Tezkor standartdan uzoq bo'lolmaydi — aks holda «tezkor» so'zining ma'nosi
+ * qolmaydi. Saqlashda ham, o'qishda ham qo'llanadi (eski/qo'lda tahrirlangan
+ * JSON ham to'g'ri ishlasin).
+ */
+export function applyLeadDaysInvariant<T extends CompanyTimingRules>(
+  rules: T,
+): T {
+  const standard = rules[COMPANY_TIMINGS.STANDARD_LEAD_DAYS];
+  const express = rules[COMPANY_TIMINGS.EXPRESS_LEAD_DAYS];
+  if (
+    typeof standard === 'number' &&
+    typeof express === 'number' &&
+    express > standard
+  ) {
+    return { ...rules, [COMPANY_TIMINGS.EXPRESS_LEAD_DAYS]: standard };
+  }
+  return rules;
+}

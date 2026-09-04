@@ -51,5 +51,6 @@ export type {
 export {
   emptyActionForm,
   serializeActionForm,
-  ASSIGNABLE_FIELD_ROLES,
+  ASSIGNABLE_ROLES_BY_ACTION,
+  assignableRolesFor,
 } from './action-permissions';

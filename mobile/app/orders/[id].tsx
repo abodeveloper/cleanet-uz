@@ -11,7 +11,6 @@ import {
   Plus,
   Receipt,
   Settings2,
-  TriangleAlert,
   User,
 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -56,6 +55,7 @@ import { StatusGlossarySheet } from '~/features/orders/StatusGlossarySheet';
 import { OrderActivityTimeline } from '~/features/orders/OrderActivityTimeline';
 import { OrderStageDurationStrip } from '~/features/orders/StageDurationStrip';
 import { OrderItemActionsSheet } from '~/features/orders/OrderItemActionsSheet';
+import { DefectGallery } from '~/features/orders/DefectGallery';
 import { PickupLinesSheet } from '~/features/tasks/PickupLinesSheet';
 import { PaymentSheet } from '~/features/payments/PaymentSheet';
 import { RefundSheet } from '~/features/payments/RefundSheet';
@@ -513,18 +513,20 @@ export default function OrderDetailScreen() {
                           count: item.quantity ?? 1,
                         })}
                     </Text>
-                    {collectItemPhysicalLocations(
-                      {
-                        rackNumber: item.rackNumber,
-                        dryingLocation: item.dryingLocation,
-                        intakeLocation: order.intakeLocation,
-                      },
-                      { itemStatus: item.itemStatus },
-                    ).map((entry) => (
-                      <Text key={entry.code} variant="caption" tone="muted">
-                        · {formatPhysicalLocationLine(t, entry)}
-                      </Text>
-                    ))}
+                    {order.fulfillmentMode !== 'on_site'
+                      ? collectItemPhysicalLocations(
+                          {
+                            rackNumber: item.rackNumber,
+                            dryingLocation: item.dryingLocation,
+                            intakeLocation: order.intakeLocation,
+                          },
+                          { itemStatus: item.itemStatus },
+                        ).map((entry) => (
+                          <Text key={entry.code} variant="caption" tone="muted">
+                            · {formatPhysicalLocationLine(t, entry)}
+                          </Text>
+                        ))
+                      : null}
                   </View>
 
                   {/* Kim yuvgan/qadoqlagan — nizoda birinchi so'raladigan
@@ -534,7 +536,8 @@ export default function OrderDetailScreen() {
                       {t('orderDetail.fields.washers')}: {workerLine(item.washers)}
                     </Text>
                   ) : null}
-                  {workerLine(item.packagers) ? (
+                  {order.fulfillmentMode !== 'on_site' &&
+                  workerLine(item.packagers) ? (
                     <Text variant="caption" tone="muted">
                       {t('orderDetail.fields.packagers')}:{' '}
                       {workerLine(item.packagers)}
@@ -542,23 +545,10 @@ export default function OrderDetailScreen() {
                   ) : null}
 
                   {item.defectNote || (item.defectPhotos?.length ?? 0) > 0 ? (
-                    <View className="flex-row items-center gap-2">
-                      <Badge
-                        label={t('orderDetail.defect.title')}
-                        tone="destructive"
-                        icon={TriangleAlert}
-                      />
-                      {item.defectNote ? (
-                        <Text
-                          variant="caption"
-                          tone="muted"
-                          className="flex-1"
-                          numberOfLines={2}
-                        >
-                          {item.defectNote}
-                        </Text>
-                      ) : null}
-                    </View>
+                    <DefectGallery
+                      photos={item.defectPhotos}
+                      note={item.defectNote}
+                    />
                   ) : null}
                   <View className="flex-row gap-2">
                     {role === 'company_admin' ? (

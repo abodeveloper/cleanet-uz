@@ -1,5 +1,5 @@
-import { cn } from '@/lib/utils';
-import type { LucideIcon } from 'lucide-react';
+import { cn } from "@/lib/utils";
+import type { LucideIcon } from "lucide-react";
 
 export function Table({
   className,
@@ -12,13 +12,13 @@ export function Table({
   return (
     <div
       className={cn(
-        'table-scroll relative w-full overflow-auto',
+        "table-scroll relative w-full overflow-auto",
         inset &&
-          'overflow-hidden rounded-xl border-x border-foreground/10 [&_thead]:bg-muted/70 [&_thead_tr]:border-b [&_thead_tr]:border-foreground/12 [&_tbody_tr]:border-b [&_tbody_tr]:border-foreground/10 [&_tbody_tr:last-child]:border-b',
+          "overflow-hidden rounded-xl border-x border-foreground/10 [&_thead]:bg-muted/70 [&_thead_tr]:border-b [&_thead_tr]:border-foreground/12 [&_tbody_tr]:border-b [&_tbody_tr]:border-foreground/10 [&_tbody_tr:last-child]:border-b",
       )}
     >
       <table
-        className={cn('w-full caption-bottom text-sm', className)}
+        className={cn("w-full caption-bottom text-sm", className)}
         {...props}
       />
     </div>
@@ -32,7 +32,7 @@ export function TableHeader({
   return (
     <thead
       className={cn(
-        'bg-muted/40 [&_tr]:border-b [&_tr]:border-divider',
+        "bg-muted/40 [&_tr]:border-b [&_tr]:border-divider",
         className,
       )}
       {...props}
@@ -47,7 +47,7 @@ export function TableBody({
   return (
     <tbody
       className={cn(
-        '[&_tr:last-child]:border-0 [&_tr]:border-b [&_tr]:border-divider/80',
+        "[&_tr:last-child]:border-0 [&_tr]:border-b [&_tr]:border-divider/80",
         className,
       )}
       {...props}
@@ -62,7 +62,7 @@ export function TableRow({
   return (
     <tr
       className={cn(
-        'transition-colors hover:bg-primary/[0.04] data-[state=selected]:bg-primary/[0.06]',
+        "transition-colors hover:bg-primary/[0.04] data-[state=selected]:bg-primary/[0.06]",
         className,
       )}
       {...props}
@@ -77,7 +77,7 @@ export function TableHead({
   return (
     <th
       className={cn(
-        'h-11 whitespace-nowrap px-4 text-left align-middle text-[11px] font-semibold tracking-wide text-muted-foreground first:pl-5 last:pr-5 sm:px-5',
+        "h-11 whitespace-nowrap px-4 text-left align-middle text-[11px] font-semibold tracking-wide text-muted-foreground first:pl-5 last:pr-5 sm:px-5",
         className,
       )}
       {...props}
@@ -89,17 +89,17 @@ export function TableHead({
 export function TableHeadLabel({
   icon: Icon,
   children,
-  align = 'start',
+  align = "start",
 }: {
   icon: LucideIcon;
   children: React.ReactNode;
-  align?: 'start' | 'end';
+  align?: "start" | "end";
 }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5',
-        align === 'end' && 'w-full justify-end',
+        "inline-flex items-center gap-1.5",
+        align === "end" && "w-full justify-end",
       )}
     >
       <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
@@ -115,7 +115,7 @@ export function TableCell({
   return (
     <td
       className={cn(
-        'px-4 py-3.5 align-middle text-sm first:pl-5 last:pr-5 sm:px-5',
+        "px-4 py-3.5 align-middle text-sm first:pl-5 last:pr-5 sm:px-5",
         className,
       )}
       {...props}

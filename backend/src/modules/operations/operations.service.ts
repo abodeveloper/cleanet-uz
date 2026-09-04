@@ -4,7 +4,7 @@ import { In, Repository } from 'typeorm';
 import { OrderLifecycleStatus, UserRole, OrderFulfillmentMode } from '../../common/enums';
 import { elapsedMinutesSince } from '../../common/utils/stage-timing.util';
 import {
-  compareByDeadlineThenExpress,
+  compareByQueueOrder,
   deadlineUrgencyOf,
   effectiveDeadline,
   type DeadlineUrgency,
@@ -69,8 +69,9 @@ export class OperationsService {
       id: string;
       orderNumber: number;
       status: OrderLifecycleStatus;
-      priority: string;
-      priorityReason: string | null;
+      orderType: string;
+      isUrgent: boolean;
+      urgentReason: string | null;
       promisedAt: string | null;
       customerName: string;
       customerPhone: string | null;
@@ -100,8 +101,9 @@ export class OperationsService {
         id: o.id,
         orderNumber: o.orderNumber,
         status: o.status,
-        priority: o.priority,
-        priorityReason: o.priorityReason ?? null,
+        orderType: o.orderType,
+        isUrgent: o.isUrgent,
+        urgentReason: o.urgentReason ?? null,
         promisedAt: o.promisedAt ? o.promisedAt.toISOString() : null,
         customerName: o.customer?.fullName ?? '—',
         customerPhone: o.customer?.phoneNumber ?? null,
@@ -117,15 +119,17 @@ export class OperationsService {
 
     const sortCards = (cards: OrderCard[]) =>
       cards.sort((a, b) =>
-        compareByDeadlineThenExpress(
+        compareByQueueOrder(
           {
             urgency: a.urgency,
-            priority: a.priority,
+            isUrgent: a.isUrgent,
+            orderType: a.orderType,
             deadlineAt: a.deadlineAt ?? a.scheduledAt,
           },
           {
             urgency: b.urgency,
-            priority: b.priority,
+            isUrgent: b.isUrgent,
+            orderType: b.orderType,
             deadlineAt: b.deadlineAt ?? b.scheduledAt,
           },
         ),
@@ -345,8 +349,9 @@ export class OperationsService {
       customerName: string;
       itemStatus: OrderLifecycleStatus;
       isRewash: boolean;
-      priority: string;
-      priorityReason: string | null;
+      orderType: string;
+      isUrgent: boolean;
+      urgentReason: string | null;
       promisedAt: string | null;
       deliveryScheduledAt: string | null;
       deadlineAt: string | null;
@@ -407,8 +412,9 @@ export class OperationsService {
         customerName: item.order?.customer?.fullName ?? '—',
         itemStatus: item.itemStatus,
         isRewash: Boolean(item.isRewash),
-        priority: item.order?.priority ?? 'normal',
-        priorityReason: item.order?.priorityReason ?? null,
+        orderType: item.order?.orderType ?? 'standard',
+        isUrgent: Boolean(item.order?.isUrgent),
+        urgentReason: item.order?.urgentReason ?? null,
         promisedAt: item.order?.promisedAt
           ? item.order.promisedAt.toISOString()
           : null,
@@ -433,15 +439,17 @@ export class OperationsService {
 
     const sortItems = (cards: ItemCard[]) =>
       cards.sort((a, b) => {
-        const byDeadline = compareByDeadlineThenExpress(
+        const byDeadline = compareByQueueOrder(
           {
             urgency: a.urgency,
-            priority: a.priority,
+            isUrgent: a.isUrgent,
+            orderType: a.orderType,
             deadlineAt: a.deadlineAt,
           },
           {
             urgency: b.urgency,
-            priority: b.priority,
+            isUrgent: b.isUrgent,
+            orderType: b.orderType,
             deadlineAt: b.deadlineAt,
           },
         );

@@ -10,6 +10,7 @@ import { SubscriptionStatus, TelephonyProviderKind } from '../common/enums';
 import { User } from './user.entity';
 import type { CompanyActionPermissions } from '../common/permissions/action-permissions';
 import type { CompanyFieldRules } from '../common/settings/field-rules';
+import type { CompanyTimingRules } from '../common/settings/timing-rules';
 
 @Entity('companies')
 export class Company {
@@ -171,6 +172,17 @@ export class Company {
   qualityCallEnabled: boolean;
 
   /**
+   * Va'da muddati avtomatik hisoblansinmi. Yoniq bo'lsa buyum qo'lga tekkan
+   * kundan turga mos kun qo'shiladi (`standard_lead_days` / `express_lead_days`).
+   * O'chirilsa — eski xatti-harakat: va'dani faqat operator qo'lda kiritadi.
+   *
+   * Kun sonini 0 qilib «o'chirish» mumkin emas: 0 kun — «o'sha kuni» degani
+   * (tezkor xizmatda haqiqiy holat), shuning uchun o'chirgich alohida.
+   */
+  @Column({ name: 'auto_promise_enabled', type: 'boolean', default: true })
+  autoPromiseEnabled: boolean;
+
+  /**
    * Audit jurnallarini saqlash muddati (kun). Minimum 30.
    * Cron har korxona uchun shu qiymat bo‘yicha eski yozuvlarni o‘chiradi.
    */
@@ -301,6 +313,18 @@ export class Company {
     default: () => "'{}'::jsonb",
   })
   fieldRules: CompanyFieldRules;
+
+  /**
+   * Vaqt qoidalari: `{ "drying_hours": 4, "reminder_first_minutes": 90 }`.
+   * Kalit yo'q bo'lsa — katalogdagi default (`common/settings/timing-rules.ts`).
+   */
+  @Column({
+    name: 'timing_rules',
+    type: 'jsonb',
+    nullable: false,
+    default: () => "'{}'::jsonb",
+  })
+  timingRules: CompanyTimingRules;
 
   @OneToMany(() => User, (user) => user.company)
   users: User[];

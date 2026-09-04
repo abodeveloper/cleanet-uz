@@ -5,12 +5,14 @@ import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { customersApi } from '@/modules/customers/api/customers.api';
 import {
-  CUSTOMER_SEGMENTS,
+  buildCustomerSegmentOptions,
   CUSTOMER_SOURCES,
-} from '@/modules/customers/constants';
+} from '@/modules/customers';
 import {
   DEFAULT_OPERATOR_CALL_VALUES,
   useHandleOperatorCall,
+  usePendingSalesFollowUp,
+  resolvePendingFollowUpBanner,
   type OperatorCallFormData,
 } from '@/modules/follow-ups';
 import { operatorCallSchema } from '@/modules/follow-ups/schemas/operator-call.schema';
@@ -36,12 +38,13 @@ import {
   Switch,
   Text,
   TextField,
+  ToggleRow,
   appToast,
 } from '~/components/ui';
 import { CustomerLocationField } from '~/features/customers/CustomerLocationField';
 import { OperatorCallDiscountSection } from '~/features/orders/OperatorCallDiscountSection';
 import { SubscriptionLockedNotice } from '~/features/subscription/SubscriptionLockedNotice';
-import { useTranslation } from '~/i18n';
+import { useTranslation, useLabels, useFormatDate } from '~/i18n';
 import { formatPhoneDisplay } from '~/lib/phone';
 import { useDebouncedValue } from '~/lib/use-debounced-value';
 import { useThemeColors } from '~/theme/ThemeProvider';
@@ -64,6 +67,9 @@ function defaultFollowUpDatetime(): string {
  */
 export default function CreateOrderScreen() {
   const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
+  const { followUpDeferReasonOptions, operatorDeclineReasonOptions } =
+    useLabels();
   const router = useRouter();
   const writeBlocked = useSubscriptionWriteBlocked();
   const params = useLocalSearchParams<{
@@ -71,6 +77,7 @@ export default function CreateOrderScreen() {
     customerId?: string;
     phone?: string;
   }>();
+  const urlFollowUpId = params.followUpId ?? '';
 
   const colors = useThemeColors();
   const { data: formData, isLoading } = useOrderFormData();
@@ -85,7 +92,7 @@ export default function CreateOrderScreen() {
 
   const [form, setForm] = useState<OperatorCallFormData>(() => ({
     ...DEFAULT_OPERATOR_CALL_VALUES,
-    followUpId: params.followUpId ?? '',
+    followUpId: urlFollowUpId,
     customerId: params.customerId ?? '',
     lookupPhone: params.phone ?? '',
     followUpScheduledAt: defaultFollowUpDatetime(),
@@ -110,10 +117,15 @@ export default function CreateOrderScreen() {
     staleTime: 0,
   });
 
+  const { data: pendingFollowUp } = usePendingSalesFollowUp(
+    form.customerId || undefined,
+  );
+
   const clearCustomerFields = useCallback(() => {
     setForm((prev) => ({
       ...prev,
       customerId: '',
+      ...(urlFollowUpId ? {} : { followUpId: '' }),
       fullName: '',
       phoneNumber2: '',
       address: '',
@@ -123,7 +135,7 @@ export default function CreateOrderScreen() {
       source: DEFAULT_OPERATOR_CALL_VALUES.source,
       sourceNote: '',
     }));
-  }, []);
+  }, [urlFollowUpId]);
 
   useEffect(() => {
     if (!isValidPhone) {
@@ -151,6 +163,11 @@ export default function CreateOrderScreen() {
   }, [phoneCheck, phoneChecking, debouncedPhone, isValidPhone, clearCustomerFields]);
 
   useEffect(() => {
+    if (urlFollowUpId || !pendingFollowUp?.id) return;
+    patch({ followUpId: pendingFollowUp.id });
+  }, [pendingFollowUp?.id, urlFollowUpId, patch]);
+
+  useEffect(() => {
     if (!form.sameAsPickupDriver) return;
     patch({ deliveryDriverId: form.driverId });
   }, [form.driverId, form.sameAsPickupDriver, patch]);
@@ -158,6 +175,11 @@ export default function CreateOrderScreen() {
   const lookupReady = isValidPhone && !phoneChecking;
   const hasExistingCustomer = Boolean(form.customerId);
   const showNewCustomerFields = lookupReady && isValidPhone && !hasExistingCustomer;
+  const pendingFollowUpBanner = resolvePendingFollowUpBanner({
+    hasExistingCustomer,
+    urlFollowUpId,
+    pendingFollowUp,
+  });
 
   const driverOptions = useMemo(
     () => [
@@ -264,11 +286,7 @@ export default function CreateOrderScreen() {
             onChangeValue={(lookupPhone) => patch({ lookupPhone })}
             error={errors.lookupPhone}
             required
-            hint={
-              phoneChecking && isValidPhone
-                ? t('customers.validation.phoneChecking')
-                : undefined
-            }
+            checking={phoneChecking && isValidPhone}
           />
 
           {hasExistingCustomer && phoneCheck?.customer ? (
@@ -294,6 +312,28 @@ export default function CreateOrderScreen() {
                   </Text>
                 ) : null}
               </View>
+            </View>
+          ) : null}
+
+          {pendingFollowUpBanner === 'discovered' ? (
+            <View className="mt-3">
+              <Callout
+                tone="warning"
+                title={t('operatorCall.pendingFollowUp.title')}
+                description={t('operatorCall.pendingFollowUp.description', {
+                  date: formatDateTime(pendingFollowUp!.scheduledAt),
+                })}
+              />
+            </View>
+          ) : null}
+
+          {pendingFollowUpBanner === 'fromScheduled' ? (
+            <View className="mt-3">
+              <Callout
+                tone="info"
+                title={t('operatorCall.pendingFollowUp.fromScheduled.title')}
+                description={t('operatorCall.pendingFollowUp.fromScheduled.description')}
+              />
             </View>
           ) : null}
 
@@ -328,6 +368,7 @@ export default function CreateOrderScreen() {
               />
               {/* Haydovchi navigatsiyasi uchun — manzil bo'yicha qidiriladi. */}
               <CustomerLocationField
+                collapsible
                 address={form.address}
                 lat={form.locationLat}
                 lng={form.locationLng}
@@ -342,10 +383,7 @@ export default function CreateOrderScreen() {
                   patch({ segment: segment as OperatorCallFormData['segment'] })
                 }
                 hint={t(`customerSegment.${form.segment}Hint`)}
-                options={CUSTOMER_SEGMENTS.map((value) => ({
-                  value,
-                  label: t(`customerSegment.${value}`),
-                }))}
+                options={buildCustomerSegmentOptions(t)}
               />
               <Select
                 label={t('customers.fields.source')}
@@ -417,18 +455,44 @@ export default function CreateOrderScreen() {
                     }
                   />
                   <Select
-                    label={t('createOrder.fields.priority')}
-                    value={form.priority}
-                    onChange={(priority) =>
+                    label={t('createOrder.fields.orderType')}
+                    value={form.orderType}
+                    onChange={(orderType) =>
                       patch({
-                        priority: priority as OperatorCallFormData['priority'],
+                        orderType: orderType as OperatorCallFormData['orderType'],
                       })
                     }
+                    hint={t(
+                      form.orderType === 'express'
+                        ? 'createOrder.fields.orderTypeExpressDescription'
+                        : 'createOrder.fields.orderTypeStandardDescription',
+                    )}
                     options={[
-                      { value: 'normal', label: t('orderPriority.normal') },
-                      { value: 'express', label: t('orderPriority.express') },
+                      { value: 'standard', label: t('orderType.standard') },
+                      { value: 'express', label: t('orderType.express') },
                     ]}
                   />
+                  {/* Shoshilinch turdan MUSTAQIL: standart buyurtma ham
+                      shoshilinch bo'lishi mumkin — ro'yxatning uchinchi
+                      qiymati emas, alohida tugma. */}
+                  <ToggleRow
+                    label={t('createOrder.fields.isUrgent')}
+                    description={t('createOrder.fields.isUrgentHint')}
+                    value={form.isUrgent}
+                    onChange={(isUrgent) => patch({ isUrgent })}
+                  />
+                  {form.isUrgent ? (
+                    <TextField
+                      label={t('createOrder.fields.urgentReason')}
+                      value={form.urgentReason}
+                      onChangeText={(urgentReason) => patch({ urgentReason })}
+                      placeholder={t(
+                        'createOrder.fields.urgentReasonPlaceholder',
+                      )}
+                      hint={t('createOrder.fields.urgentReasonHint')}
+                      multiline
+                    />
+                  ) : null}
                   {/* Yorliqsiz ikkita tugma «bu nima?» degan savol tug'dirardi. */}
                   <Field label={t('createOrder.fields.fulfillmentMode')}>
                     <SegmentedControl<Mode>
@@ -603,13 +667,13 @@ export default function CreateOrderScreen() {
 
                 {formData?.services?.length ? (
                   <Card>
-                    <CardHeader
-                      title={t('createOrder.sections.discount')}
-                      subtitle={t('createOrder.sections.discountHint')}
-                    />
                     <OperatorCallDiscountSection
-                      enabled={form.discountEnabled}
-                      onEnabledChange={(discountEnabled) =>
+                      servicePriceEnabled={form.servicePriceEnabled}
+                      onServicePriceEnabledChange={(servicePriceEnabled) =>
+                        patch({ servicePriceEnabled })
+                      }
+                      discountEnabled={form.discountEnabled}
+                      onDiscountEnabledChange={(discountEnabled) =>
                         patch({ discountEnabled })
                       }
                       discountPercent={form.discountPercent}
@@ -647,15 +711,39 @@ export default function CreateOrderScreen() {
                     patch({ followUpScheduledAt })
                   }
                 />
-                <TextField
-                  label={t('common.fields.notes')}
-                  value={form.followUpNotes}
-                  onChangeText={(followUpNotes) => patch({ followUpNotes })}
-                  placeholder={t(
-                    'operatorCall.fields.followUpNotesPlaceholder',
-                  )}
-                  multiline
+                <Select
+                  label={t('operatorCall.fields.followUpReasonCategory')}
+                  value={form.followUpReasonCategory || null}
+                  onChange={(followUpReasonCategory) =>
+                    patch({
+                      followUpReasonCategory:
+                        followUpReasonCategory as OperatorCallFormData['followUpReasonCategory'],
+                      followUpNotes: '',
+                    })
+                  }
+                  error={errors.followUpReasonCategory}
+                  hint={
+                    form.followUpReasonCategory &&
+                    form.followUpReasonCategory !== 'other'
+                      ? t(
+                          `followUpDeferReasonHints.${form.followUpReasonCategory}`,
+                        )
+                      : undefined
+                  }
+                  options={followUpDeferReasonOptions}
                 />
+                {form.followUpReasonCategory === 'other' ? (
+                  <TextField
+                    label={t('common.fields.notes')}
+                    value={form.followUpNotes}
+                    onChangeText={(followUpNotes) => patch({ followUpNotes })}
+                    error={errors.followUpNotes}
+                    placeholder={t(
+                      'operatorCall.fields.followUpNotesPlaceholder',
+                    )}
+                    multiline
+                  />
+                ) : null}
               </Card>
             ) : null}
 
@@ -665,15 +753,39 @@ export default function CreateOrderScreen() {
                   title={t('operatorCall.sections.declined')}
                   subtitle={t('operatorCall.sections.declinedHint')}
                 />
-                <TextField
-                  label={t('operatorCall.fields.declinedNote')}
-                  value={form.declinedNote}
-                  onChangeText={(declinedNote) => patch({ declinedNote })}
-                  placeholder={t(
-                    'operatorCall.fields.declinedNotePlaceholder',
-                  )}
-                  multiline
+                <Select
+                  label={t('operatorCall.fields.declinedReasonCategory')}
+                  value={form.declinedReasonCategory || null}
+                  onChange={(declinedReasonCategory) =>
+                    patch({
+                      declinedReasonCategory:
+                        declinedReasonCategory as OperatorCallFormData['declinedReasonCategory'],
+                      declinedNote: '',
+                    })
+                  }
+                  error={errors.declinedReasonCategory}
+                  hint={
+                    form.declinedReasonCategory &&
+                    form.declinedReasonCategory !== 'other'
+                      ? t(
+                          `operatorDeclineReasonHints.${form.declinedReasonCategory}`,
+                        )
+                      : undefined
+                  }
+                  options={operatorDeclineReasonOptions}
                 />
+                {form.declinedReasonCategory === 'other' ? (
+                  <TextField
+                    label={t('operatorCall.fields.declinedNote')}
+                    value={form.declinedNote}
+                    onChangeText={(declinedNote) => patch({ declinedNote })}
+                    error={errors.declinedNote}
+                    placeholder={t(
+                      'operatorCall.fields.declinedNotePlaceholder',
+                    )}
+                    multiline
+                  />
+                ) : null}
               </Card>
             ) : null}
           </>

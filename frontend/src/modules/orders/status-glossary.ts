@@ -72,7 +72,9 @@ function buildDriverEntries(t: (key: string) => string): GlossaryEntry[] {
   const taskLabels = {
     pickupPending: t('tasks.driver.taskStatus.pickupPending'),
     pickupEnRoute: t('tasks.driver.taskStatus.pickupEnRoute'),
-    pickupDone: t('tasks.driver.taskStatus.pickupDone'),
+    pickupInVan: t('tasks.driver.taskStatus.pickupInVan'),
+    pickupPendingIntake: t('tasks.driver.taskStatus.pickupPendingIntake'),
+    pickupAccepted: t('tasks.driver.taskStatus.pickupAccepted'),
     deliveryScheduled: t('tasks.driver.taskStatus.deliveryScheduled'),
     deliveryEnRoute: t('tasks.driver.taskStatus.deliveryEnRoute'),
     deliveryDone: t('tasks.driver.taskStatus.deliveryDone'),
@@ -90,9 +92,19 @@ function buildDriverEntries(t: (key: string) => string): GlossaryEntry[] {
       description: t('statusGlossary.driver.pickupEnRoute'),
     },
     {
-      badgeStatus: 'driver_pickup_done',
-      label: taskLabels.pickupDone,
-      description: t('statusGlossary.driver.pickupDone'),
+      badgeStatus: 'driver_pickup_in_van',
+      label: taskLabels.pickupInVan,
+      description: t('statusGlossary.driver.pickupInVan'),
+    },
+    {
+      badgeStatus: 'driver_pickup_pending_intake',
+      label: taskLabels.pickupPendingIntake,
+      description: t('statusGlossary.driver.pickupPendingIntake'),
+    },
+    {
+      badgeStatus: 'driver_pickup_accepted',
+      label: taskLabels.pickupAccepted,
+      description: t('statusGlossary.driver.pickupAccepted'),
     },
     {
       badgeStatus: 'driver_delivery_scheduled',

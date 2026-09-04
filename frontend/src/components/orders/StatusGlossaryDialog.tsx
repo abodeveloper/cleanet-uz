@@ -32,13 +32,23 @@ export type { StatusGlossaryVariant };
 export function StatusGlossaryDialog({
   variant = 'order',
   className,
+  open: openProp,
+  onOpenChange,
+  hideTrigger = false,
 }: {
   variant?: StatusGlossaryVariant;
   className?: string;
+  /** Tashqaridan ochish (masalan, overflow menyudan). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Trigger tugmasiz — faqat dialog (controlled `open` bilan). */
+  hideTrigger?: boolean;
 }) {
   const { t } = useTranslation();
   const { orderStatus } = useLabels();
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = openProp ?? uncontrolledOpen;
+  const setOpen = onOpenChange ?? setUncontrolledOpen;
   const entries = getEntries(variant, t, orderStatus);
   const titleKey =
     variant === 'orders' ? 'statusGlossary.orders.title' : `statusGlossary.${variant}.title`;
@@ -75,16 +85,18 @@ export function StatusGlossaryDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          type="button"
-          variant="outline"
-          className={cn('w-full justify-center gap-2 sm:w-auto', className)}
-        >
-          <CircleHelp className="size-4 shrink-0" />
-          {buttonLabel}
-        </Button>
-      </DialogTrigger>
+      {!hideTrigger ? (
+        <DialogTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            className={cn('w-full justify-center gap-2 sm:w-auto', className)}
+          >
+            <CircleHelp className="size-4 shrink-0" />
+            {buttonLabel}
+          </Button>
+        </DialogTrigger>
+      ) : null}
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t(titleKey)}</DialogTitle>
@@ -181,6 +193,13 @@ export function StatusGlossaryDialog({
                       </span>
                       {' — '}
                       {t('statusGlossary.driver.tabEnRoute')}
+                    </li>
+                    <li>
+                      <span className="font-medium text-foreground">
+                        {t('tasks.driver.tabs.pickupInVan')}
+                      </span>
+                      {' — '}
+                      {t('statusGlossary.driver.tabInVan')}
                     </li>
                     <li>
                       <span className="font-medium text-foreground">

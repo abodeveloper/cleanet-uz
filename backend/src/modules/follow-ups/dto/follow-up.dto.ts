@@ -1,5 +1,6 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsNotEmpty,
@@ -20,12 +21,15 @@ import { DateRangeQueryDto } from '../../../common/dto/date-range-query.dto';
 import {
   CustomerCallLogType,
   CustomerFollowUpStatus,
+  CustomerSatisfaction,
   FollowUpKind,
   OperatorCallOutcome,
-  OrderPriority,
+  OrderType,
   OrderLogisticsMode,
   OrderFulfillmentMode,
   FollowUpCallResult,
+  FollowUpDeferReason,
+  OperatorDeclineReason,
   QualityCallResult,
 } from '../../../common/enums';
 import { CreateCustomerDto } from '../../customers/dto/customer.dto';
@@ -161,16 +165,24 @@ export class HandleOperatorCallDto {
   @IsDateString()
   onSiteScheduledAt?: string;
 
-  @ApiPropertyOptional({ enum: OrderPriority })
+  @ApiPropertyOptional({ enum: OrderType })
   @ValidateIf(
     (dto: HandleOperatorCallDto) => dto.outcome === OperatorCallOutcome.ORDER,
   )
   @IsOptional()
-  @IsEnum(OrderPriority)
-  priority?: OrderPriority;
+  @IsEnum(OrderType)
+  orderType?: OrderType;
+
+  @ApiPropertyOptional({ description: 'Darhol shoshilinch qilib ochish' })
+  @ValidateIf(
+    (dto: HandleOperatorCallDto) => dto.outcome === OperatorCallOutcome.ORDER,
+  )
+  @IsOptional()
+  @IsBoolean()
+  isUrgent?: boolean;
 
   @ApiPropertyOptional({
-    description: 'Tezkor belgisining sababi (ixtiyoriy)',
+    description: 'Shoshilinchga olish sababi (isUrgent bo‘lsa majburiy)',
     maxLength: 500,
   })
   @ValidateIf(
@@ -179,7 +191,7 @@ export class HandleOperatorCallDto {
   @IsOptional()
   @IsString()
   @MaxLength(500)
-  priorityReason?: string;
+  urgentReason?: string;
 
   @ApiPropertyOptional({
     description: 'Mijozga va’da qilingan muddat (ISO)',
@@ -224,23 +236,41 @@ export class HandleOperatorCallDto {
   @IsDateString()
   followUpScheduledAt?: string;
 
-  @ApiPropertyOptional()
+  @ApiProperty({ enum: FollowUpDeferReason })
   @ValidateIf(
     (dto: HandleOperatorCallDto) =>
       dto.outcome === OperatorCallOutcome.FOLLOW_UP,
   )
-  @IsOptional()
-  @IsString()
-  @MaxLength(2000)
-  followUpNotes?: string;
+  @IsEnum(FollowUpDeferReason)
+  followUpReasonCategory?: FollowUpDeferReason;
 
   @ApiPropertyOptional()
   @ValidateIf(
     (dto: HandleOperatorCallDto) =>
+      dto.outcome === OperatorCallOutcome.FOLLOW_UP &&
+      dto.followUpReasonCategory === FollowUpDeferReason.OTHER,
+  )
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(2000)
+  followUpNotes?: string;
+
+  @ApiProperty({ enum: OperatorDeclineReason })
+  @ValidateIf(
+    (dto: HandleOperatorCallDto) =>
       dto.outcome === OperatorCallOutcome.DECLINED,
   )
-  @IsOptional()
+  @IsEnum(OperatorDeclineReason)
+  declinedReasonCategory?: OperatorDeclineReason;
+
+  @ApiPropertyOptional()
+  @ValidateIf(
+    (dto: HandleOperatorCallDto) =>
+      dto.outcome === OperatorCallOutcome.DECLINED &&
+      dto.declinedReasonCategory === OperatorDeclineReason.OTHER,
+  )
   @IsString()
+  @IsNotEmpty()
   @MaxLength(2000)
   declinedNote?: string;
 }
@@ -262,11 +292,64 @@ export class CompleteFollowUpDto {
   @IsEnum(FollowUpCallResult)
   result: FollowUpCallResult;
 
-  @ApiProperty()
+  @ApiPropertyOptional()
+  @ValidateIf(
+    (dto: CompleteFollowUpDto) =>
+      dto.result === FollowUpCallResult.CALL_LATER,
+  )
+  @IsDateString()
+  followUpScheduledAt?: string;
+
+  @ApiPropertyOptional({ enum: FollowUpDeferReason })
+  @ValidateIf(
+    (dto: CompleteFollowUpDto) =>
+      dto.result === FollowUpCallResult.CALL_LATER,
+  )
+  @IsEnum(FollowUpDeferReason)
+  followUpReasonCategory?: FollowUpDeferReason;
+
+  @ApiPropertyOptional()
+  @ValidateIf(
+    (dto: CompleteFollowUpDto) =>
+      dto.result === FollowUpCallResult.CALL_LATER &&
+      dto.followUpReasonCategory === FollowUpDeferReason.OTHER,
+  )
   @IsString()
   @IsNotEmpty()
   @MaxLength(2000)
-  outcomeNote: string;
+  followUpNotes?: string;
+
+  @ApiPropertyOptional({ enum: OperatorDeclineReason })
+  @ValidateIf(
+    (dto: CompleteFollowUpDto) => dto.result === FollowUpCallResult.DECLINED,
+  )
+  @IsEnum(OperatorDeclineReason)
+  declinedReasonCategory?: OperatorDeclineReason;
+
+  @ApiPropertyOptional()
+  @ValidateIf(
+    (dto: CompleteFollowUpDto) =>
+      dto.result === FollowUpCallResult.DECLINED &&
+      dto.declinedReasonCategory === OperatorDeclineReason.OTHER,
+  )
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(2000)
+  declinedNote?: string;
+
+  @ApiPropertyOptional()
+  @ValidateIf(
+    (dto: CompleteFollowUpDto) =>
+      dto.result === FollowUpCallResult.UNREACHABLE,
+  )
+  @IsDateString()
+  retryScheduledAt?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  outcomeNote?: string;
 }
 
 export class CancelFollowUpDto {
@@ -319,7 +402,10 @@ export class FollowUpsQueueQueryDto extends SearchPaginationQueryDto {
   fulfillmentMode?: OrderFulfillmentMode;
 }
 
-export class FollowUpsHistoryQueryDto extends SearchPaginationQueryDto {
+export class FollowUpsHistoryQueryDto extends IntersectionType(
+  SearchPaginationQueryDto,
+  DateRangeQueryDto,
+) {
   @ApiPropertyOptional({ enum: CustomerFollowUpStatus })
   @IsOptional()
   @IsEnum(CustomerFollowUpStatus)
@@ -332,6 +418,24 @@ export class FollowUpsHistoryQueryDto extends SearchPaginationQueryDto {
   @IsOptional()
   @IsEnum(FollowUpKind)
   kind?: FollowUpKind;
+
+  @ApiPropertyOptional({ enum: CustomerSatisfaction })
+  @IsOptional()
+  @IsEnum(CustomerSatisfaction)
+  satisfaction?: CustomerSatisfaction;
+
+  @ApiPropertyOptional({
+    description: "Satisfaction null — bog'lana olmadi (faqat quality)",
+  })
+  @IsOptional()
+  @IsBoolean()
+  @Transform(({ value }) => value === 'true' || value === true)
+  unreachable?: boolean;
+
+  @ApiPropertyOptional({ enum: OrderFulfillmentMode })
+  @IsOptional()
+  @IsEnum(OrderFulfillmentMode)
+  fulfillmentMode?: OrderFulfillmentMode;
 }
 
 export class CustomerCallLogsQueryDto extends IntersectionType(

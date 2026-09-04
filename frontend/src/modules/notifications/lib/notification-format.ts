@@ -9,15 +9,28 @@ function pad(v: number): string {
   return String(v).padStart(2, '0');
 }
 
-// Qolgan vaqt: minutlardan tilga mos matn ("45 daqiqa", "1 soat", "1 soat 20 daqiqa").
+/**
+ * Qolgan/o'tgan vaqt tilga mos matnda: «45 daqiqa», «1 soat 20 daqiqa»,
+ * «1 kun 15 soat».
+ *
+ * Sutkadan oshganda soatlab sanash o'qilmaydi («39 soat 25 daqiqa»), shuning
+ * uchun kun birligi qo'shiladi va eng katta ikkita birlik ko'rsatiladi.
+ */
 export function formatRemaining(minutes: number, t: TFn): string {
   const m = Math.max(1, Math.round(minutes));
   if (m < 60) return t('notif.fmt.minutes', { n: m });
-  const h = Math.floor(m / 60);
-  const rem = m % 60;
-  return rem === 0
-    ? t('notif.fmt.hours', { n: h })
-    : t('notif.fmt.hoursMinutes', { h, m: rem });
+  const totalHours = Math.floor(m / 60);
+  if (totalHours < 24) {
+    const rem = m % 60;
+    return rem === 0
+      ? t('notif.fmt.hours', { n: totalHours })
+      : t('notif.fmt.hoursMinutes', { h: totalHours, m: rem });
+  }
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  return hours === 0
+    ? t('notif.fmt.days', { n: days })
+    : t('notif.fmt.daysHours', { d: days, h: hours });
 }
 
 // Belgilangan vaqt: "Bugun 21:00" / "Ertaga 09:00" / to'liq sana+vaqt.

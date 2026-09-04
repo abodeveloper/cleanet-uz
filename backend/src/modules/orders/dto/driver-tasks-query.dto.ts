@@ -13,7 +13,7 @@ export class DriverTasksQueryDto extends IntersectionType(
   phase?: 'pickup' | 'delivery' | 'pickup-done' | 'on_site';
 
   /**
-   * pickup: pool | assigned | en_route | picked_up
+   * pickup: pool | assigned | en_route | in_van | picked_up
    * delivery: pool | assigned | en_route | delivered
    * on_site: pool | assigned | en_route | working | done
    */
@@ -22,6 +22,7 @@ export class DriverTasksQueryDto extends IntersectionType(
       'pool',
       'assigned',
       'en_route',
+      'in_van',
       'picked_up',
       'delivered',
       'scheduled',
@@ -36,6 +37,7 @@ export class DriverTasksQueryDto extends IntersectionType(
     'pool',
     'assigned',
     'en_route',
+    'in_van',
     'picked_up',
     'delivered',
     'scheduled',
@@ -48,6 +50,7 @@ export class DriverTasksQueryDto extends IntersectionType(
     | 'pool'
     | 'assigned'
     | 'en_route'
+    | 'in_van'
     | 'picked_up'
     | 'delivered'
     | 'scheduled'

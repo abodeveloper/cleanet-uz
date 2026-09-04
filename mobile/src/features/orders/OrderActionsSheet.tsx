@@ -641,11 +641,10 @@ function OrderAdminSectionSheet({
   const [notes, setNotes] = useState(order.notes ?? '');
   const [driverNote, setDriverNote] = useState(order.driverNote ?? '');
   const [deliveryNotes, setDeliveryNotes] = useState(order.deliveryNotes ?? '');
-  const [priority, setPriority] = useState<'normal' | 'express'>(
-    order.priority === 'express' ? 'express' : 'normal',
-  );
-  const [priorityReason, setPriorityReason] = useState(
-    order.priorityReason ?? '',
+  // Shoshilinch bu yerda EMAS — u alohida amal (`order_mark_urgent`) va
+  // turni/va'dani o'zgartirmaydi.
+  const [orderType, setOrderType] = useState<'standard' | 'express'>(
+    order.orderType === 'express' ? 'express' : 'standard',
   );
   const [promisedAt, setPromisedAt] = useState(
     toDatetimeLocalValue(order.promisedAt),
@@ -660,6 +659,12 @@ function OrderAdminSectionSheet({
   const [discountAmount, setDiscountAmount] = useState(
     order.discountValue ?? '',
   );
+  const existingServiceOverrides = (order.servicePriceOverrides ?? [])
+    .filter((row) => row.serviceId)
+    .map((row) => ({
+      serviceId: row.serviceId,
+      unitPrice: String(row.unitPrice),
+    }));
 
   useEffect(() => {
     if (!visible) return;
@@ -670,8 +675,7 @@ function OrderAdminSectionSheet({
         : (order.driverNote ?? ''),
     );
     setDeliveryNotes(order.deliveryNotes ?? '');
-    setPriority(order.priority === 'express' ? 'express' : 'normal');
-    setPriorityReason(order.priorityReason ?? '');
+    setOrderType(order.orderType === 'express' ? 'express' : 'standard');
     setPromisedAt(toDatetimeLocalValue(order.promisedAt));
     setDiscountEnabled(
       Number(order.discountPercent ?? 0) > 0 ||
@@ -697,7 +701,7 @@ function OrderAdminSectionSheet({
   const save = () => {
     if (section === 'schedule') {
       update.mutate(
-        { priority, priorityReason, promisedAt },
+        { orderType, promisedAt },
         { onSuccess: onClose },
       );
       return;
@@ -713,17 +717,15 @@ function OrderAdminSectionSheet({
       );
       return;
     }
+    // Bu varaq faqat foiz/summa chegirmani tahrirlaydi — kelishilgan
+    // xizmat narxlarini o'chirmaslik uchun ularni saqlab yuboramiz.
     update.mutate(
       {
         discountEnabled,
+        servicePriceEnabled: existingServiceOverrides.length > 0,
         discountPercent: discountEnabled ? discountPercent : '',
         discountAmount: discountEnabled ? discountAmount : '',
-        servicePriceOverrides: discountEnabled
-          ? (order.servicePriceOverrides ?? []).map((row) => ({
-              serviceId: row.serviceId,
-              unitPrice: String(row.unitPrice),
-            }))
-          : [],
+        servicePriceOverrides: existingServiceOverrides,
       },
       { onSuccess: onClose },
     );
@@ -739,28 +741,30 @@ function OrderAdminSectionSheet({
     >
       {section === 'schedule' ? (
         <>
-          <SegmentedControl<'normal' | 'express'>
-            value={priority}
-            onChange={setPriority}
+          <SegmentedControl<'standard' | 'express'>
+            value={orderType}
+            onChange={setOrderType}
             options={[
-              { value: 'normal', label: t('orderPriority.normal') },
-              { value: 'express', label: t('orderPriority.express') },
+              { value: 'standard', label: t('orderType.standard') },
+              { value: 'express', label: t('orderType.express') },
             ]}
           />
 
-          {priority === 'express' ? (
-            <TextField
-              label={t('createOrder.fields.priorityReason')}
-              value={priorityReason}
-              onChangeText={setPriorityReason}
-              placeholder={t('createOrder.fields.priorityReasonPlaceholder')}
-              multiline
-            />
-          ) : null}
+          <Text variant="caption" tone="muted" className="mb-1">
+            {t(
+              orderType === 'express'
+                ? 'createOrder.fields.orderTypeExpressDescription'
+                : 'createOrder.fields.orderTypeStandardDescription',
+            )}
+          </Text>
 
           <DatetimeField
             label={t('createOrder.fields.promisedAt')}
-            hint={t('createOrder.fields.promisedAtHint')}
+            hint={t(
+              order.promiseManual
+                ? 'createOrder.fields.promisedAtManualHint'
+                : 'createOrder.fields.promisedAtAutoHint',
+            )}
             value={promisedAt}
             onChange={setPromisedAt}
           />
@@ -798,10 +802,15 @@ function OrderAdminSectionSheet({
 
       {section === 'discount' ? (
         <>
-          <View className="flex-row items-center justify-between py-1">
-            <Text variant="body" className="flex-1">
-              {t('orderDetail.discount.title')}
-            </Text>
+          <View className="flex-row items-start justify-between gap-3 py-1">
+            <View className="min-w-0 flex-1 gap-0.5">
+              <Text variant="bodyStrong">
+                {t('createOrder.discount.orderDiscountLabel')}
+              </Text>
+              <Text variant="caption" tone="muted">
+                {t('createOrder.discount.orderDiscountHint')}
+              </Text>
+            </View>
             <Switch value={discountEnabled} onValueChange={setDiscountEnabled} />
           </View>
 

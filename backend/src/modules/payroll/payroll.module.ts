@@ -11,6 +11,7 @@ import { User } from '../../entities/user.entity';
 import { Expense } from '../../entities/expense.entity';
 import { EmployeePayment } from '../../entities/employee-payment.entity';
 import { PayrollAdjustment } from '../../entities/payroll-adjustment.entity';
+import { StaffLiability } from '../../entities/staff-liability.entity';
 import { Service } from '../../entities/service.entity';
 import { PayrollService } from './payroll.service';
 import { PayrollController } from './payroll.controller';
@@ -18,6 +19,8 @@ import { LedgerModule } from '../ledger/ledger.module';
 import { PeriodLockModule } from '../../common/services/period-lock.module';
 import { FinancialAuditModule } from '../../common/services/financial-audit.module';
 import { DomainAuditModule } from '../../common/services/domain-audit.module';
+import { OrderActivityLog } from '../../entities/order-activity-log.entity';
+import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 
 @Module({
   imports: [
@@ -34,6 +37,8 @@ import { DomainAuditModule } from '../../common/services/domain-audit.module';
       EmployeePayment,
       PayrollAdjustment,
       Service,
+      StaffLiability,
+      OrderActivityLog,
     ]),
     LedgerModule,
     PeriodLockModule,
@@ -41,7 +46,7 @@ import { DomainAuditModule } from '../../common/services/domain-audit.module';
     DomainAuditModule,
   ],
   controllers: [PayrollController],
-  providers: [PayrollService],
+  providers: [PayrollService, OrderActivityLogService],
   exports: [PayrollService],
 })
 export class PayrollModule {}

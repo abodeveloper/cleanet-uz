@@ -90,9 +90,55 @@ export class OrderActivityLogService {
       performedByRole: input.performedByRole ?? null,
       metadata: input.metadata ?? null,
     };
-    this.eventEmitter.emit(ORDER_ACTIVITY_EVENT, event);
+    this.scheduleActivityEvent(event, manager);
 
     return saved;
+  }
+
+  /**
+   * Tranzaksiya ichidagi hodisalar commitdan OLDIN emit qilinsa, listener
+   * buyurtma qatorini o'qiy olmaydi (qulf) yoki commit bo'lmagan o'zgarishni
+   * ko'radi. Shuning uchun faol tranzaksiyada emit commit/rollback dan keyin.
+   */
+  private scheduleActivityEvent(
+    event: OrderActivityEvent,
+    manager?: EntityManager,
+  ): void {
+    const qr = manager?.queryRunner;
+    if (!qr?.isTransactionActive) {
+      this.eventEmitter.emit(ORDER_ACTIVITY_EVENT, event);
+      return;
+    }
+
+    type ActivityBag = {
+      pendingOrderActivityEvents?: OrderActivityEvent[];
+      orderActivityHooked?: boolean;
+    };
+    const bag = (qr.data ??= {}) as ActivityBag;
+    (bag.pendingOrderActivityEvents ??= []).push(event);
+
+    if (bag.orderActivityHooked) return;
+    bag.orderActivityHooked = true;
+
+    const flush = () => {
+      const pending = bag.pendingOrderActivityEvents ?? [];
+      bag.pendingOrderActivityEvents = [];
+      for (const e of pending) {
+        this.eventEmitter.emit(ORDER_ACTIVITY_EVENT, e);
+      }
+    };
+
+    const origCommit = qr.commitTransaction.bind(qr);
+    qr.commitTransaction = async () => {
+      await origCommit();
+      flush();
+    };
+
+    const origRollback = qr.rollbackTransaction.bind(qr);
+    qr.rollbackTransaction = async () => {
+      await origRollback();
+      bag.pendingOrderActivityEvents = [];
+    };
   }
 
   /**

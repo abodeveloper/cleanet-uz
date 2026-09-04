@@ -18,7 +18,9 @@ import { MyWorkPage } from '@/pages/MyWorkPage';
 import { MyReportsPage } from '@/pages/MyReportsPage';
 import { MyPayPage } from '@/pages/me/MyPayPage';
 import { MyAccountSelfPage } from '@/pages/me/MyAccountSelfPage';
+import { MyPenaltiesPage } from '@/pages/me/MyPenaltiesPage';
 import { MyWorkStatsPage } from '@/pages/me/MyWorkStatsPage';
+import { CreateCustomerPage } from '@/pages/CreateCustomerPage';
 import { CustomerDetailPage } from '@/pages/CustomerDetailPage';
 import { CustomersPage } from '@/pages/CustomersPage';
 import { DebtorsPage } from '@/pages/DebtorsPage';
@@ -37,6 +39,7 @@ import { ReportsFinancePage } from '@/pages/reports/ReportsFinancePage';
 import { OperationsLogisticsPage } from '@/pages/operations/OperationsLogisticsPage';
 import { OperationsWorkshopPage } from '@/pages/operations/OperationsWorkshopPage';
 import { WaiversPage } from '@/pages/finance/WaiversPage';
+import { WaiverRequestsPage } from '@/pages/finance/WaiverRequestsPage';
 import { CashClosePage } from '@/pages/finance/CashClosePage';
 import { FinancialAuditPage } from '@/pages/finance/FinancialAuditPage';
 import { LedgerPage } from '@/pages/finance/LedgerPage';
@@ -53,6 +56,7 @@ import { CashHandoverPage } from '@/pages/CashHandoverPage';
 import { DriverMyCashPage } from '@/pages/DriverMyCashPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { FollowUpsPage } from '@/pages/FollowUpsPage';
+import { FollowUpsLegacyRedirect } from '@/pages/FollowUpsLegacyRedirect';
 import { PlatformAboutPage } from '@/pages/PlatformAboutPage';
 import { PlatformAuditPage } from '@/pages/platform/PlatformAuditPage';
 
@@ -162,6 +166,12 @@ function AppRoutes() {
           }
         />
         <Route
+          path="my-penalties"
+          element={
+            <GuardedPage path="/my-penalties" element={<MyPenaltiesPage />} />
+          }
+        />
+        <Route
           path="my-stats"
           element={
             <GuardedPage path="/my-stats" element={<MyWorkStatsPage />} />
@@ -185,11 +195,60 @@ function AppRoutes() {
         />
         <Route
           path="follow-ups"
-          element={<GuardedPage path="/follow-ups" element={<FollowUpsPage />} />}
+          element={<GuardedPage path="/follow-ups" element={<FollowUpsLegacyRedirect />} />}
+        />
+        <Route
+          path="follow-ups/logs"
+          element={
+            <GuardedPage
+              path="/follow-ups"
+              element={<FollowUpsPage section="logs" />}
+            />
+          }
+        />
+        <Route
+          path="follow-ups/scheduled"
+          element={
+            <GuardedPage
+              path="/follow-ups"
+              element={<FollowUpsPage section="scheduled" />}
+            />
+          }
+        />
+        <Route
+          path="follow-ups/quality"
+          element={
+            <GuardedPage
+              path="/follow-ups"
+              element={<FollowUpsPage section="quality" />}
+            />
+          }
+        />
+        <Route
+          path="follow-ups/quality-results"
+          element={
+            <GuardedPage
+              path="/follow-ups"
+              element={<FollowUpsPage section="quality-results" />}
+            />
+          }
+        />
+        <Route
+          path="follow-ups/telephony"
+          element={
+            <GuardedPage
+              path="/follow-ups"
+              element={<FollowUpsPage section="telephony" />}
+            />
+          }
         />
         <Route
           path="customers"
           element={<GuardedPage path="/customers" element={<CustomersPage />} />}
+        />
+        <Route
+          path="customers/new"
+          element={<GuardedPage path="/customers/new" element={<CreateCustomerPage />} />}
         />
         <Route
           path="customers/:id"
@@ -211,6 +270,10 @@ function AppRoutes() {
         <Route
           path="finance/expenses"
           element={<GuardedPage path="/finance/expenses" element={<ExpensesPage />} />}
+        />
+        <Route
+          path="finance/waiver-requests"
+          element={<GuardedPage path="/finance" element={<WaiverRequestsPage />} />}
         />
         <Route
           path="finance/waivers"

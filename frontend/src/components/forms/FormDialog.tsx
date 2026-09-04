@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
+import { useFormState } from 'react-hook-form';
 import { AlertCircle } from 'lucide-react';
 import { Form } from '@/components/ui/form';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -29,6 +30,35 @@ interface FormDialogProps<T extends FieldValues> {
   className?: string;
 }
 
+function FormDialogErrorAlert({
+  control,
+  fallbackError,
+}: {
+  control: UseFormReturn<FieldValues>['control'];
+  fallbackError?: string;
+}) {
+  const { errors } = useFormState({ control });
+  const formError =
+    typeof errors.root?.message === 'string'
+      ? errors.root.message
+      : typeof errors.lines?.message === 'string'
+        ? errors.lines.message
+        : typeof errors.waiveReason?.message === 'string'
+          ? errors.waiveReason.message
+          : typeof errors.waiveType?.message === 'string'
+            ? errors.waiveType.message
+            : fallbackError;
+
+  if (!formError) return null;
+
+  return (
+    <Alert variant="destructive">
+      <AlertCircle className="size-4" />
+      <AlertDescription>{formError}</AlertDescription>
+    </Alert>
+  );
+}
+
 export function FormDialog<T extends FieldValues>({
   open,
   onOpenChange,
@@ -43,15 +73,6 @@ export function FormDialog<T extends FieldValues>({
   children,
   className,
 }: FormDialogProps<T>) {
-  const formError =
-    typeof form.formState.errors.root?.message === 'string'
-      ? form.formState.errors.root.message
-      : typeof form.formState.errors.lines?.message === 'string'
-        ? form.formState.errors.lines.message
-        : typeof form.formState.errors.waiveReason?.message === 'string'
-          ? form.formState.errors.waiveReason.message
-          : error;
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={className}>
@@ -67,13 +88,8 @@ export function FormDialog<T extends FieldValues>({
               )}
             </DialogHeader>
             <DialogBody className="min-w-0 space-y-4">
-              {children}
-              {formError && (
-                <Alert variant="destructive">
-                  <AlertCircle className="size-4" />
-                  <AlertDescription>{formError}</AlertDescription>
-                </Alert>
-              )}
+              {open ? children : null}
+              <FormDialogErrorAlert control={form.control} fallbackError={error} />
             </DialogBody>
             <DialogFooter>
               <Button

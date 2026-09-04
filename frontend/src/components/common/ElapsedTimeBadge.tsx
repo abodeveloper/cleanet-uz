@@ -3,6 +3,7 @@ import { Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   formatDurationMinutes,
+  formatElapsedSince,
   type StageDurationKind,
 } from '@/lib/stage-duration';
 import { useNow } from '@/hooks/useNow';
@@ -15,10 +16,16 @@ const WARN_MINUTES = 90;
 export type ElapsedContext =
   | StageDurationKind
   | 'generic'
+  | 'pack_wait'
   | 'pickup'
+  | 'pickup_handover'
+  | 'pickup_accepted'
   | 'delivery'
   | 'pickup_wait'
   | 'delivery_wait'
+  | 'pickup_in_van'
+  | 'pickup_assigned'
+  | 'delivery_assigned'
   | 'en_route';
 
 function completedLabelKey(context: ElapsedContext): string {
@@ -26,6 +33,10 @@ function completedLabelKey(context: ElapsedContext): string {
     case 'pickup':
     case 'pickup_wait':
       return 'tasks.timing.pickupCompleted';
+    case 'pickup_handover':
+      return 'tasks.timing.pickupHandover';
+    case 'pickup_accepted':
+      return 'tasks.timing.pickupAccepted';
     case 'delivery':
     case 'delivery_wait':
       return 'tasks.timing.deliveryCompleted';
@@ -42,9 +53,87 @@ function completedLabelKey(context: ElapsedContext): string {
   }
 }
 
-/** Faol bosqich — holat StatusBadge'da, vaqt faqat «dan beri» bilan. */
-function elapsedLabelKey(_context: ElapsedContext): string {
-  return 'tasks.timing.elapsed';
+function completedJustNowKey(context: ElapsedContext): string {
+  switch (context) {
+    case 'pickup':
+    case 'pickup_wait':
+      return 'tasks.timing.pickupCompletedJustNow';
+    case 'pickup_handover':
+      return 'tasks.timing.pickupHandoverJustNow';
+    case 'pickup_accepted':
+      return 'tasks.timing.pickupAcceptedJustNow';
+    case 'delivery':
+    case 'delivery_wait':
+    case 'en_route':
+      return 'tasks.timing.deliveryCompletedJustNow';
+    case 'wash':
+      return 'tasks.timing.washCompletedJustNow';
+    case 'pack':
+      return 'tasks.timing.packCompletedJustNow';
+    case 'queue':
+      return 'tasks.timing.queueWaitJustNow';
+    default:
+      return 'tasks.timing.completedJustNow';
+  }
+}
+
+/** InfoRow yorlig‘i — holat StatusBadge’da, vaqt qiymati alohida. */
+export function elapsedTitleKey(context: ElapsedContext): string {
+  switch (context) {
+    case 'wash':
+      return 'tasks.timing.elapsedWashTitle';
+    case 'pack':
+      return 'tasks.timing.elapsedPackTitle';
+    case 'queue':
+      return 'tasks.timing.elapsedQueueTitle';
+    case 'pack_wait':
+      return 'tasks.timing.elapsedPackWaitTitle';
+    case 'pickup_wait':
+      return 'tasks.timing.elapsedPickupWaitTitle';
+    case 'pickup_assigned':
+      return 'tasks.timing.elapsedPickupAssignedTitle';
+    case 'pickup_in_van':
+      return 'tasks.timing.elapsedPickupInVanTitle';
+    case 'delivery_wait':
+      return 'tasks.timing.elapsedDeliveryWaitTitle';
+    case 'delivery_assigned':
+      return 'tasks.timing.elapsedDeliveryAssignedTitle';
+    case 'en_route':
+      return 'tasks.timing.elapsedEnRouteTitle';
+    default:
+      return 'tasks.timing.elapsedGenericTitle';
+  }
+}
+
+export function resolveElapsedMinutes({
+  startedAt,
+  elapsedMinutes,
+  completedMinutes,
+  mode = 'elapsed',
+  nowMs = Date.now(),
+}: {
+  startedAt?: string | null;
+  elapsedMinutes?: number | null;
+  completedMinutes?: number | null;
+  mode?: 'elapsed' | 'completed';
+  nowMs?: number;
+}): number | null {
+  if (mode === 'completed') {
+    return completedMinutes ?? null;
+  }
+  if (startedAt) {
+    const ms = nowMs - new Date(startedAt).getTime();
+    return Math.max(0, Math.round(ms / 60_000));
+  }
+  return elapsedMinutes ?? null;
+}
+
+export function elapsedStuckLevel(
+  minutes: number,
+): 'ok' | 'warn' | 'stuck' {
+  if (minutes >= STUCK_MINUTES) return 'stuck';
+  if (minutes >= WARN_MINUTES) return 'warn';
+  return 'ok';
 }
 
 export function ElapsedTimeBadge({
@@ -65,24 +154,28 @@ export function ElapsedTimeBadge({
   const { t } = useTranslation();
   const now = useNow(mode !== 'completed' && Boolean(startedAt));
 
-  const minutes = useMemo(() => {
-    if (mode === 'completed') {
-      return completedMinutes ?? null;
-    }
-    if (startedAt) {
-      const ms = now - new Date(startedAt).getTime();
-      return Math.max(0, Math.round(ms / 60_000));
-    }
-    return elapsedMinutes ?? null;
-  }, [mode, startedAt, elapsedMinutes, completedMinutes, now]);
+  const minutes = useMemo(
+    () =>
+      resolveElapsedMinutes({
+        startedAt,
+        elapsedMinutes,
+        completedMinutes,
+        mode,
+        now,
+      }),
+    [mode, startedAt, elapsedMinutes, completedMinutes, now],
+  );
 
   if (minutes == null) return null;
 
-  const duration = formatDurationMinutes(minutes, t);
   const label =
     mode === 'completed'
-      ? t(completedLabelKey(context), { time: duration })
-      : t(elapsedLabelKey(context), { time: duration });
+      ? minutes < 1
+        ? t(completedJustNowKey(context))
+        : t(completedLabelKey(context), {
+            time: formatDurationMinutes(minutes, t),
+          })
+      : formatElapsedSince(minutes, t);
 
   const classes =
     mode === 'completed'

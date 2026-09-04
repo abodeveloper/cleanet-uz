@@ -26,13 +26,13 @@ import { IntakeIntentBadge } from "@/components/orders/IntakeIntentBadge";
 import { resolveIntakeIntent } from "@/components/orders/intake-intent";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
-import { PriorityBadge } from "./TaskCards";
 import {
   TaskCardOrderRef,
   TaskCardPhoneRow,
   InfoPanel,
   InfoRow,
   IntakeItemsSummary,
+  OrderBadges,
 } from "./taskCardParts";
 import { TaskCardFooter } from "./TaskCardFooter";
 import { toDatetimeLocalValue } from "@/lib/format-date";
@@ -132,16 +132,19 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
       className={cn(
         "overflow-hidden",
         orderCardHighlightClass({
-          priority: order.priority,
+          orderType: order.orderType,
+          isUrgent: order.isUrgent,
           status: order.status,
         }),
       )}
     >
       <CardHeader className="space-y-3 pb-3">
         <OrderHighlightStrip
-          priority={order.priority}
+          orderType={order.orderType}
+          isUrgent={order.isUrgent}
           status={order.status}
-          priorityReason={order.priorityReason}
+          urgentReason={order.urgentReason}
+          omitExpress
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base font-normal">
@@ -156,10 +159,12 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
               reason={reason}
               disposition={order.intakeDisposition}
             />
-            <PriorityBadge
-              priority={order.priority}
-              reason={order.priorityReason}
+            <OrderBadges
+              orderType={order.orderType}
+              isUrgent={order.isUrgent}
+              reason={order.urgentReason}
               status={order.status}
+              hideUrgent
             />
             <StatusBadge status={order.status} labels={orderStatus} />
           </div>

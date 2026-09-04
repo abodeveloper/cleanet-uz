@@ -62,23 +62,17 @@ export function useCompanyBranding() {
 }
 
 export interface WaiverSettings {
-  /** Kechish yoqilganmi (maksimal summa > 0). */
-  enabled: boolean;
-  /** Bir marta kechish mumkin bo'lgan maksimal summa. */
-  maxAmount: number;
-  /** Izohsiz kechish chegarasi (≤ shu summa izohsiz). */
-  commentThreshold: number;
+  /** Izohsiz avtomatik kechish chegarasi (≤ shu summa darhol). */
+  autoLimit: number;
 }
 
 /**
- * Korxonaning kechib yuborish sozlamalarini qaytaradi. Branding so'rovi bilan
- * bir keshni ulashadi (barcha rollar uchun ochiq).
+ * Korxonaning kechib yuborish sozlamalarini qaytaradi.
  */
 export function useWaiverSettings(): WaiverSettings {
   const { data } = useCompanyBranding();
-  const maxAmount = Number(data?.waiverMaxAmount ?? 0) || 0;
-  const commentThreshold = Number(data?.waiverCommentThreshold ?? 0) || 0;
-  return { enabled: maxAmount > 0, maxAmount, commentThreshold };
+  const autoLimit = Number(data?.waiverCommentThreshold ?? 5000) || 0;
+  return { autoLimit };
 }
 
 /**

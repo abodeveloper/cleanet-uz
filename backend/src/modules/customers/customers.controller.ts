@@ -24,6 +24,8 @@ import {
   UpdateCustomerDto,
   UpdateCustomerLocationDto,
 } from './dto/customer.dto';
+import { UpdateCustomerActiveDto } from './dto/update-customer-active.dto';
+import { UpdateCustomerBlacklistDto } from './dto/update-customer-blacklist.dto';
 
 @ApiTags('Mijozlar')
 @ApiBearerAuth()
@@ -121,6 +123,32 @@ export class CustomersController {
     return this.customersService.updateLocation(id, dto, user.userId);
   }
 
+  @Patch(':id/active')
+  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Mijozni faollashtirish yoki nofaol qilish' })
+  setActive(
+    @Param('id') id: string,
+    @Body() dto: UpdateCustomerActiveDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.customersService.setActive(id, dto.isActive, user.userId);
+  }
+
+  @Patch(':id/blacklist')
+  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Mijozni qora ro‘yxatga qo‘shish yoki olib tashlash' })
+  setBlacklisted(
+    @Param('id') id: string,
+    @Body() dto: UpdateCustomerBlacklistDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.customersService.setBlacklisted(
+      id,
+      dto.isBlacklisted,
+      user.userId,
+    );
+  }
+
   @Patch(':id')
   @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
   update(
@@ -132,8 +160,8 @@ export class CustomersController {
   }
 
   @Delete(':id')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
-  @ApiOperation({ summary: "Mijozni o'chirish" })
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: "Mijozni butunlay o'chirish (faqat admin, tarixsiz)" })
   remove(@Param('id') id: string) {
     return this.customersService.remove(id);
   }

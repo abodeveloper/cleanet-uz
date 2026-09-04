@@ -27,6 +27,9 @@ export class CustomerCallLog extends BaseTenantEntity {
   @Column({ type: 'text', nullable: true })
   notes: string | null;
 
+  @Column({ name: 'reason_category', type: 'varchar', length: 64, nullable: true })
+  reasonCategory: string | null;
+
   @Column({ name: 'order_id', type: 'uuid', nullable: true })
   orderId: string | null;
 

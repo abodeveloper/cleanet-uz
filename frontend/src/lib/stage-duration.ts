@@ -28,6 +28,19 @@ export function formatDurationMinutes(
     : t('followUps.timeUntil.days', { n: String(totalDays) });
 }
 
+/** «{{time}}dan beri» qiymati — 1 daqiqadan kam bo‘lsa to‘liq jumla ( «…kamdan beri» emas). */
+export function formatElapsedSince(
+  totalMins: number,
+  t: (key: string, params?: Record<string, string>) => string,
+): string {
+  if (totalMins < 1) {
+    return t('tasks.timing.elapsedJustNow');
+  }
+  return t('tasks.timing.elapsed', {
+    time: formatDurationMinutes(totalMins, t),
+  });
+}
+
 function durationBetween(
   start?: string | null,
   end?: string | null,

@@ -40,3 +40,15 @@ export function sumMoney(values: number[]): number {
   for (const v of values) tiyin += toTiyin(v);
   return fromTiyin(tiyin);
 }
+
+/**
+ * Foydalanuvchiga ko'rsatish uchun: 2500 -> "2 500 so'm".
+ *
+ * Tiyin ATAYLAB tashlanadi — xodim uchun "2500.00 so'm" shovqin.
+ * Bildirishnoma, Telegram va avtomatik izohlar shu bitta funksiyadan
+ * foydalanadi, aks holda bir xil summa har joyda boshqacha ko'rinadi.
+ */
+export function formatSom(amount: string | number | null | undefined): string {
+  const n = Math.round(Number(amount) || 0);
+  return `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} so'm`;
+}

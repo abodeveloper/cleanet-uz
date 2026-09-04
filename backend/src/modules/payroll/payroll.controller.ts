@@ -204,6 +204,23 @@ export class PayrollController {
     return this.payrollService.getAccount(user.userId);
   }
 
+  @Get('me/penalties')
+  @Roles(
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
+    UserRole.DRIVER,
+    UserRole.OPERATOR,
+    UserRole.CASHIER,
+  )
+  @ApiOperation({
+    summary:
+      "Xodimning barcha jarimalari (kechish, qayta yuvish, qo‘lda) — faqat current user",
+  })
+  myPenalties(@CurrentUser() user: AuthUser) {
+    return this.payrollService.getMyPenalties(user.userId);
+  }
+
   @Get('accounts')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
   @ApiOperation({ summary: 'Xodim hisoblari: hisoblangan − berilgan = qoldiq' })

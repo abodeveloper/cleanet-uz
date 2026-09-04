@@ -18,6 +18,8 @@ interface MobileBottomSheetProps {
   className?: string;
   /** Scroll zonasi uchun qo‘shimcha class (masalan chat ichki scroll). */
   bodyClassName?: string;
+  /** Fon / Escape bosilganda yopilsin (default: true). */
+  dismissOnOutsideClick?: boolean;
 }
 
 export function MobileBottomSheet({
@@ -29,10 +31,12 @@ export function MobileBottomSheet({
   footer,
   className,
   bodyClassName,
+  dismissOnOutsideClick = true,
 }: MobileBottomSheetProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        dismissOnOutsideClick={dismissOnOutsideClick}
         showCloseButton={false}
         className={cn(
           'fixed inset-x-0 bottom-0 top-auto z-50 flex w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-b-none rounded-t-2xl border-b-0 p-0 shadow-lg',

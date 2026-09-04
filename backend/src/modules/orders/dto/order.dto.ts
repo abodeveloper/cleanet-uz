@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayNotEmpty,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsIn,
@@ -21,7 +22,7 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   OrderLifecycleStatus,
-  OrderPriority,
+  OrderType,
   OrderDiscountType,
   OrderLogisticsMode,
   OrderFulfillmentMode,
@@ -160,22 +161,35 @@ export class CreateOrderDto {
   @IsDateString()
   onSiteScheduledAt?: string;
 
-  @ApiPropertyOptional({ enum: OrderPriority, default: OrderPriority.NORMAL })
+  @ApiPropertyOptional({
+    enum: OrderType,
+    default: OrderType.STANDARD,
+    description: "Buyurtma turi — va'da muddatini belgilaydi",
+  })
   @IsOptional()
-  @IsEnum(OrderPriority)
-  priority?: OrderPriority;
+  @IsEnum(OrderType)
+  orderType?: OrderType;
 
   @ApiPropertyOptional({
-    description: 'Tezkor belgisining sababi (ixtiyoriy, faqat express)',
+    description:
+      "Darhol shoshilinch qilib yaratish (ruxsat: order_mark_urgent)",
+  })
+  @IsOptional()
+  @IsBoolean()
+  isUrgent?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Shoshilinchga olish sababi (isUrgent bo‘lsa majburiy)',
     maxLength: 500,
   })
   @IsOptional()
   @IsString()
   @MaxLength(500)
-  priorityReason?: string;
+  urgentReason?: string;
 
   @ApiPropertyOptional({
-    description: 'Mijozga va’da qilingan muddat (ISO)',
+    description:
+      'Mijozga va’da qilingan muddat (ISO). Berilmasa turdan avtomatik hisoblanadi.',
   })
   @IsOptional()
   @IsDateString()
@@ -713,13 +727,15 @@ export class OnSiteStartLineDto extends RecordPickupLineDto {
   shares?: WorkerSharePercentDto[];
 }
 
-/** Joyida ishni boshlash: buyumlar + ixtiyoriy yordamchi yuvuvchilar. */
+/** Joyida ishni boshlash: saqlangan buyumlar + ixtiyoriy yordamchilar. */
 export class StartOnSiteWorkDto {
-  @ApiProperty({ type: [OnSiteStartLineDto] })
+  /** Eski mijoz: qatorlar bilan birga boshlash. Yangi oqim: bo‘sh body — faqat yetib kelindi. */
+  @ApiPropertyOptional({ type: [OnSiteStartLineDto] })
+  @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => OnSiteStartLineDto)
-  lines: OnSiteStartLineDto[];
+  lines?: OnSiteStartLineDto[];
 
   /** Barcha qatorlarga fallback (qatorda jamoa berilmaganda). */
   @ApiPropertyOptional({ type: [String] })
@@ -1011,25 +1027,19 @@ export class UpdateOrderAdminDto {
   @MaxLength(1000)
   onSiteNote?: string;
 
-  @ApiPropertyOptional({ enum: OrderPriority })
-  @IsOptional()
-  @IsEnum(OrderPriority)
-  priority?: OrderPriority;
-
   @ApiPropertyOptional({
-    description: 'Tezkor belgisining sababi (ixtiyoriy). Oddiyga qaytsa tozalanadi.',
-    maxLength: 500,
-    nullable: true,
+    enum: OrderType,
+    description: "Buyurtma turi. O'zgarsa va'da qayta hisoblanadi.",
   })
   @IsOptional()
-  @ValidateIf((o: UpdateOrderAdminDto) => o.priorityReason !== null)
-  @IsString()
-  @MaxLength(500)
-  priorityReason?: string | null;
+  @IsEnum(OrderType)
+  orderType?: OrderType;
 
   @ApiPropertyOptional({
     nullable: true,
-    description: 'Mijozga va’da qilingan muddat (ISO) yoki tozalash uchun null',
+    description:
+      'Va’da muddati (ISO). Qiymat berilsa — qo‘lda kiritilgan deb belgilanadi ' +
+      'va avtomatik qayta hisoblash uni bosmaydi. null — avtomatikka qaytariladi.',
   })
   @IsOptional()
   @ValidateIf((o: UpdateOrderAdminDto) => o.promisedAt !== null)
@@ -1076,4 +1086,21 @@ export class UpdateLogisticsModeDto {
   @IsOptional()
   @IsEnum(OrderLogisticsMode)
   deliveryMode?: OrderLogisticsMode;
+}
+
+/** Buyurtmani shoshilinchga olish / shoshilinchdan chiqarish. */
+export class SetOrderUrgentDto {
+  @ApiProperty({ description: 'true — shoshilinchga olish, false — chiqarish' })
+  @IsBoolean()
+  isUrgent: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "Sabab — shoshilinchga olishda MAJBURIY (nizoda dalil bo'ladi).",
+    maxLength: 500,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
 }

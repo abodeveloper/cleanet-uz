@@ -62,6 +62,17 @@ export const queryKeys = {
   payments: {
     pendingHandover: ['payments', 'pending-handover'] as const,
     myPendingHandover: ['payments', 'my-pending-handover'] as const,
+    waiverRequests: ['payments', 'waiver-requests'] as const,
+    waiverRequestsCount: ['payments', 'waiver-requests', 'count'] as const,
+    waiverRequestHistory: ['payments', 'waiver-requests', 'history'] as const,
+    myLiabilities: ['payments', 'my-liabilities'] as const,
+    myLiabilitiesSummary: ['payments', 'my-liabilities', 'summary'] as const,
+    myWaiversPending: ['payments', 'my-waivers', 'pending'] as const,
+    myWaiversHistory: ['payments', 'my-waivers', 'history'] as const,
+    myWaiversPendingCount: ['payments', 'my-waivers', 'pending-count'] as const,
+    staffLiabilities: ['payments', 'staff-liabilities'] as const,
+    staffLiabilitiesSummary: ['payments', 'staff-liabilities', 'summary'] as const,
+    staffLiabilityWorkers: ['payments', 'staff-liabilities', 'workers'] as const,
   },
   subscription: {
     status: ['subscription', 'status'] as const,
@@ -100,11 +111,15 @@ export const queryKeys = {
     queue: (filter?: string) => ['follow-ups', 'queue', filter ?? 'all'] as const,
     qualityQueue: (filter?: string) =>
       ['follow-ups', 'quality-queue', filter ?? 'all'] as const,
+    qualityHistory: (params?: Record<string, unknown>) =>
+      ['follow-ups', 'quality-history', params] as const,
     qualityStats: ['follow-ups', 'quality-stats'] as const,
     history: ['follow-ups', 'history'] as const,
     logs: (params?: Record<string, unknown>) => ['follow-ups', 'logs', params] as const,
     logsCounts: ['follow-ups', 'logs-counts'] as const,
     customerLogs: (customerId: string, params?: Record<string, unknown>) =>
       ['follow-ups', 'customer-logs', customerId, params] as const,
+    pendingSales: (customerId: string) =>
+      ['follow-ups', 'pending-sales', customerId] as const,
   },
 } as const;

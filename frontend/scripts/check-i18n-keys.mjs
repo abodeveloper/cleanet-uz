@@ -34,6 +34,27 @@ const DYNAMIC_KEYS = [
     `companies.confirm.${a}.description`,
     `companies.confirm.${a}.confirm`,
   ]),
+  'settings.company.timingRules.range',
+  ...['workshop', 'reminders', 'priority'].map(
+    (g) => `settings.company.timingRules.groups.${g}`,
+  ),
+  ...[
+    'drying_hours',
+    'reminder_first_minutes',
+    'reminder_last_minutes',
+    'day_reminder_hour',
+    'storage_notice_days',
+    'debt_notice_days',
+    'quality_call_hour',
+    'express_wait_minutes',
+    'express_stage_minutes',
+    'urgent_wait_minutes',
+    'urgent_stage_minutes',
+  ].flatMap((c) => [
+    `settings.company.timingRules.fields.${c}.label`,
+    `settings.company.timingRules.fields.${c}.hint`,
+    `settings.company.timingRules.fields.${c}.unit`,
+  ]),
   ...['intake_location', 'drying_location', 'packaging_rack', 'warehouse_location'].map(
     (c) => `orderDetail.physicalLocationLabels.${c}`,
   ),

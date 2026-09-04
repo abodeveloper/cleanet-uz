@@ -22,7 +22,7 @@ export class FinanceReportQueryDto extends IntersectionType(
   fulfillmentMode?: OrderFulfillmentMode;
 }
 
-/** Kechilgan summalar — kechish turi bo‘yicha filtr. */
+/** Kechilgan summalar — kechish turi va kim kechgani bo‘yicha filtr. */
 export class WaiversQueryDto extends FinanceReportQueryDto {
   @ApiPropertyOptional({
     enum: [...Object.values(WaiverType), 'none'],
@@ -31,6 +31,11 @@ export class WaiversQueryDto extends FinanceReportQueryDto {
   @IsOptional()
   @IsIn([...Object.values(WaiverType), 'none'])
   waiveType?: WaiverType | 'none';
+
+  @ApiPropertyOptional({ description: 'Kim kechgani bo‘yicha filtr' })
+  @IsOptional()
+  @IsUUID()
+  performedById?: string;
 }
 
 /** Kirim ro'yxati uchun qo'shimcha filtrlar. */

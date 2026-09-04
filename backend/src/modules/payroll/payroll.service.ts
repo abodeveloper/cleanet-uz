@@ -32,11 +32,17 @@ import {
   FinancialAuditEntityType,
   DomainAuditAction,
   DomainAuditEntityType,
+  OrderActivityType,
+  StaffLiabilitySettlementMethod,
+  StaffLiabilityStatus,
+  StaffPenaltyType,
 } from '../../common/enums';
+import { assertManualPenaltyForRole } from '../../common/settings/penalty-types';
 import { LedgerService } from '../ledger/ledger.service';
 import { PeriodLockService } from '../../common/services/period-lock.service';
 import { FinancialAuditService } from '../../common/services/financial-audit.service';
 import { DomainAuditService } from '../../common/services/domain-audit.service';
+import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 import { computeItemLineTotal } from '../../common/utils/order-pricing.util';
 import { roundMoney, sumMoney } from '../../common/utils/money.util';
 import {
@@ -65,6 +71,7 @@ import {
   PayrollAdjustment,
   PayrollAdjustmentType,
 } from '../../entities/payroll-adjustment.entity';
+import { StaffLiability } from '../../entities/staff-liability.entity';
 import {
   RecordEmployeePaymentDto,
   RecordPayrollAdjustmentDto,
@@ -112,6 +119,10 @@ interface EmployeePay {
   penaltyLogIds: string[];
   /** Qayta yuvish jarimasi qatorlari (manba). */
   penaltyLines: PenaltyLine[];
+  /** Rad etilgan kechish jarimasi (hisobga yozilgan yoki eski ochiq qoldiq). */
+  waiverPenaltyAmount: number;
+  staffLiabilityIds: string[];
+  waiverPenaltyLines: WaiverPenaltyLine[];
   pickupOrderIds: string[];
   deliveryOrderIds: string[];
   operatorOrderIds: string[];
@@ -150,6 +161,17 @@ interface PenaltyLine {
   periodTo: string | null;
 }
 
+interface WaiverPenaltyLine {
+  liabilityId: string;
+  orderId: string;
+  orderNumber: number | null;
+  amount: number;
+  createdAt: string;
+  /** Yopilgan oylikdagi qator — ochiq emas. */
+  locked: boolean;
+  payrollId: string | null;
+}
+
 const DAY_MS = 86_400_000;
 const BUSINESS_OFFSET_MS = 5 * 3_600_000; // UTC+5
 
@@ -178,6 +200,8 @@ export class PayrollService {
     private readonly employeePaymentRepo: Repository<EmployeePayment>,
     @InjectRepository(PayrollAdjustment)
     private readonly adjustmentRepo: Repository<PayrollAdjustment>,
+    @InjectRepository(StaffLiability)
+    private readonly staffLiabilityRepo: Repository<StaffLiability>,
     @InjectRepository(Service)
     private readonly serviceRepo: Repository<Service>,
     private readonly tenantService: TenantService,
@@ -186,6 +210,7 @@ export class PayrollService {
     private readonly periodLock: PeriodLockService,
     private readonly audit: FinancialAuditService,
     private readonly domainAudit: DomainAuditService,
+    private readonly activityLogService: OrderActivityLogService,
   ) {}
 
   private payrollSettingsSnapshot(
@@ -247,6 +272,26 @@ export class PayrollService {
       );
     }
 
+    if (dto.type === PayrollAdjustmentType.PENALTY) {
+      if (!dto.penaltyType) {
+        throw new BadRequestException('Jarima turi majburiy');
+      }
+      try {
+        assertManualPenaltyForRole(worker.role as UserRole, dto.penaltyType);
+      } catch (e) {
+        const code = e instanceof Error ? e.message : '';
+        if (code === 'INVALID_PENALTY_TYPE') {
+          throw new BadRequestException('Noto‘g‘ri jarima turi');
+        }
+        if (code === 'PENALTY_TYPE_ROLE_MISMATCH') {
+          throw new BadRequestException(
+            'Bu jarima turi xodim roli uchun mos emas',
+          );
+        }
+        throw e;
+      }
+    }
+
     // Bonus: odatiy holatda naqd berildi (foydalanuvchi "bonus berdim" deb o'ylaydi).
     const paidInCash =
       dto.type === PayrollAdjustmentType.BONUS
@@ -300,6 +345,10 @@ export class PayrollService {
           type: dto.type,
           amount: dto.amount.toFixed(2),
           note,
+          penaltyType:
+            dto.type === PayrollAdjustmentType.PENALTY
+              ? (dto.penaltyType as StaffPenaltyType)
+              : null,
           recordedAt: now,
           recordedById: user.userId,
           expenseId,
@@ -852,6 +901,7 @@ export class PayrollService {
         amount: Number(a.amount).toFixed(2),
         date: a.recordedAt,
         note: a.note,
+        penaltyType: a.penaltyType,
         payrollId: null as string | null,
         periodFrom: null as Date | null,
         periodTo: null as Date | null,
@@ -914,6 +964,194 @@ export class PayrollService {
         spentAt: e.spentAt,
       })),
       transactions: tx,
+    };
+  }
+
+  /**
+   * Xodimning barcha jarimalari — kechish majburiyati, qayta yuvish, qo‘lda.
+   * Oxirgi 24 oy oralig‘idagi qayta yuvishlar; majburiyat/qo‘lda — limitsub.
+   */
+  async getMyPenalties(workerId: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const worker = await this.userRepo.findOne({
+      where: { id: workerId, companyId },
+      select: ['id', 'fullName', 'role'],
+    });
+    if (!worker) throw new NotFoundException('Xodim topilmadi');
+
+    const to = new Date();
+    const from = new Date(to);
+    from.setFullYear(from.getFullYear() - 2);
+
+    const [liabilities, adjustments, payRows] = await Promise.all([
+      this.staffLiabilityRepo.find({
+        where: { companyId, workerId },
+        relations: [
+          'order',
+          'order.customer',
+          'waiverRequest',
+          'waiverRequest.reviewedBy',
+        ],
+        order: { createdAt: 'DESC' },
+        take: 300,
+      }),
+      this.adjustmentRepo.find({
+        where: {
+          companyId,
+          workerId,
+          type: PayrollAdjustmentType.PENALTY,
+        },
+        relations: ['recordedBy', 'order'],
+        order: { recordedAt: 'DESC' },
+        take: 300,
+      }),
+      this.computeEmployeePay(from, to, true, [workerId]),
+    ]);
+
+    const me = payRows.find((r) => r.workerId === workerId);
+    const rewashLines = me?.penaltyLines ?? [];
+
+    type PenaltyItem = {
+      id: string;
+      source: 'liability' | 'rewash' | 'manual' | 'discrepancy';
+      penaltyType: StaffPenaltyType;
+      amount: string;
+      status: 'open' | 'settled' | 'recorded';
+      note: string | null;
+      orderId: string | null;
+      orderNumber: number | null;
+      customerName: string | null;
+      serviceName: string | null;
+      createdAt: string;
+      settledAt: string | null;
+      settlementMethod: string | null;
+      /** Jarimani yozgan / rad etgan / qaytargan xodim. */
+      recordedByName: string | null;
+      recordedByRole: string | null;
+      rejectReason: string | null;
+      locked: boolean;
+    };
+
+    const items: PenaltyItem[] = [];
+
+    for (const l of liabilities) {
+      const reviewer = l.waiverRequest?.reviewedBy;
+      const onAccount =
+        l.status === StaffLiabilityStatus.SETTLED &&
+        l.settlementMethod === StaffLiabilitySettlementMethod.ACCOUNT;
+      items.push({
+        id: `liability:${l.id}`,
+        source: 'liability',
+        penaltyType: l.penaltyType,
+        amount: Number(l.amount).toFixed(2),
+        status:
+          l.status === StaffLiabilityStatus.OPEN
+            ? 'open'
+            : onAccount
+              ? 'recorded'
+              : 'settled',
+        note: l.waiverRequest?.rejectReason ?? l.settlementNote,
+        orderId: l.orderId,
+        orderNumber: l.order?.orderNumber ?? null,
+        customerName: l.order?.customer?.fullName ?? null,
+        serviceName: null,
+        createdAt: l.createdAt.toISOString(),
+        settledAt: l.settledAt?.toISOString() ?? null,
+        settlementMethod: l.settlementMethod,
+        recordedByName: reviewer?.fullName ?? null,
+        recordedByRole: reviewer?.role ?? null,
+        rejectReason: l.waiverRequest?.rejectReason ?? null,
+        locked: l.status === StaffLiabilityStatus.SETTLED,
+      });
+    }
+
+    // Kechish jarimasi — liability qatorida; adjustment faqat hisob/defter uchun.
+    // To‘lov farqi — adjustment, lekin avtomatik (qo‘lda emas).
+    const manualAdjustments = adjustments.filter(
+      (a) =>
+        a.penaltyType !== StaffPenaltyType.WAIVER_REJECTED &&
+        a.penaltyType !== StaffPenaltyType.PAYMENT_DISCREPANCY,
+    );
+    const discrepancyAdjustments = adjustments.filter(
+      (a) => a.penaltyType === StaffPenaltyType.PAYMENT_DISCREPANCY,
+    );
+    for (const a of [...discrepancyAdjustments, ...manualAdjustments]) {
+      items.push({
+        id: `manual:${a.id}`,
+        source:
+          a.penaltyType === StaffPenaltyType.PAYMENT_DISCREPANCY
+            ? 'discrepancy'
+            : 'manual',
+        penaltyType: a.penaltyType ?? StaffPenaltyType.OTHER,
+        amount: Number(a.amount).toFixed(2),
+        status: 'recorded',
+        note: a.note,
+        orderId: a.orderId,
+        orderNumber: a.order?.orderNumber ?? null,
+        customerName: null,
+        serviceName: null,
+        createdAt: a.recordedAt.toISOString(),
+        settledAt: null,
+        settlementMethod: null,
+        recordedByName: a.recordedBy?.fullName ?? null,
+        recordedByRole: a.recordedBy?.role ?? null,
+        rejectReason: null,
+        locked: true,
+      });
+    }
+
+    for (const r of rewashLines) {
+      items.push({
+        id: `rewash:${r.workLogId}`,
+        source: 'rewash',
+        penaltyType: StaffPenaltyType.REWASH,
+        amount: Number(r.amount).toFixed(2),
+        status: r.locked ? 'settled' : 'open',
+        note: r.reason,
+        orderId: r.orderId,
+        orderNumber: r.orderNumber,
+        customerName: null,
+        serviceName: r.serviceName,
+        createdAt: r.returnedAt,
+        settledAt: r.locked ? r.periodTo : null,
+        settlementMethod: r.locked ? StaffLiabilitySettlementMethod.PAYROLL : null,
+        recordedByName: r.returnedByName,
+        recordedByRole: r.returnedByRole,
+        rejectReason: null,
+        locked: r.locked,
+      });
+    }
+
+    items.sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+
+    const openItems = items.filter((i) => i.status === 'open');
+    const openTotal = openItems.reduce((s, i) => s + Number(i.amount), 0);
+    const recordedTotal = items
+      .filter((i) => i.source === 'manual')
+      .reduce((s, i) => s + Number(i.amount), 0);
+    const settledTotal = items
+      .filter((i) => i.status === 'settled')
+      .reduce((s, i) => s + Number(i.amount), 0);
+    const total = items.reduce((s, i) => s + Number(i.amount), 0);
+
+    return {
+      workerId,
+      workerName: worker.fullName,
+      role: worker.role,
+      summary: {
+        openCount: openItems.length,
+        openTotal: openTotal.toFixed(2),
+        recordedTotal: recordedTotal.toFixed(2),
+        settledTotal: settledTotal.toFixed(2),
+        total: total.toFixed(2),
+        liabilityCount: liabilities.length,
+        rewashCount: rewashLines.length,
+        manualCount: manualAdjustments.length,
+      },
+      items,
     };
   }
 
@@ -1537,6 +1775,9 @@ export class PayrollService {
       logIds: [],
       penaltyLogIds: [],
       penaltyLines: [],
+      waiverPenaltyAmount: 0,
+      staffLiabilityIds: [],
+      waiverPenaltyLines: [],
       pickupOrderIds: [],
       deliveryOrderIds: [],
       operatorOrderIds: [],
@@ -1748,6 +1989,15 @@ export class PayrollService {
       }
     }
 
+    // 4b) Eski ochiq kechish jarimalari — oylikdan (yangi radlar hisobga yoziladi).
+    await this.applyStaffLiabilityPenalties(
+      from,
+      to,
+      includePaid,
+      ensure,
+      userById,
+    );
+
     for (const e of byWorker.values()) {
       const u = userById.get(e.workerId);
       if (u) {
@@ -1762,6 +2012,7 @@ export class PayrollService {
       e.variableAmount = roundMoney(e.variableAmount);
       e.bonusAmount = roundMoney(e.bonusAmount);
       e.penaltyAmount = roundMoney(e.penaltyAmount);
+      e.waiverPenaltyAmount = roundMoney(e.waiverPenaltyAmount);
       e.earned = Math.max(
         0,
         roundMoney(
@@ -2245,6 +2496,113 @@ export class PayrollService {
     }
   }
 
+  /**
+   * Rad etilgan kechish jarimalari (eski ochiq qoldiqlar).
+   * Yangi radlar darhol hisobga yoziladi; bu yerda faqat hali OPEN qolganlari
+   * (yoki oylik orqali yopilganlari) oylik hisobiga kiradi.
+   * Yopish (includePaid=false): ochiq jarimalar FIFO.
+   * Hisobot (includePaid=true): o'sha davrda oylik orqali ushlab olinganlar.
+   */
+  private async applyStaffLiabilityPenalties(
+    from: Date,
+    to: Date,
+    includePaid: boolean,
+    ensure: (id: string, name: string) => EmployeePay,
+    userById: Map<string, User>,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+
+    if (includePaid) {
+      const payrolls = await this.payrollRepo.find({
+        where: {
+          companyId,
+          status: PayrollStatus.FINALIZED,
+          periodFrom: LessThanOrEqual(to),
+          periodTo: MoreThanOrEqual(from),
+        },
+      });
+      const payrollIds = payrolls.map((p) => p.id);
+      if (!payrollIds.length) return;
+
+      const settled = await this.staffLiabilityRepo.find({
+        where: {
+          companyId,
+          payrollId: In(payrollIds),
+          status: StaffLiabilityStatus.SETTLED,
+        },
+        relations: ['order', 'worker'],
+        order: { createdAt: 'ASC' },
+      });
+
+      for (const liability of settled) {
+        const worker =
+          userById.get(liability.workerId) ?? liability.worker ?? null;
+        const name = worker?.fullName ?? '—';
+        const e = ensure(liability.workerId, name);
+        const amt = Number(liability.amount);
+        e.penaltyAmount += amt;
+        e.waiverPenaltyAmount += amt;
+        e.waiverPenaltyLines.push({
+          liabilityId: liability.id,
+          orderId: liability.orderId,
+          orderNumber: liability.order?.orderNumber ?? null,
+          amount: amt,
+          createdAt: liability.createdAt.toISOString(),
+          locked: true,
+          payrollId: liability.payrollId,
+        });
+      }
+      return;
+    }
+
+    const openLiabilities = await this.staffLiabilityRepo.find({
+      where: {
+        companyId,
+        status: StaffLiabilityStatus.OPEN,
+        createdAt: LessThanOrEqual(to),
+      },
+      relations: ['order', 'worker'],
+      order: { createdAt: 'ASC' },
+    });
+
+    const byWorkerId = new Map<string, StaffLiability[]>();
+    for (const liability of openLiabilities) {
+      const list = byWorkerId.get(liability.workerId) ?? [];
+      list.push(liability);
+      byWorkerId.set(liability.workerId, list);
+    }
+
+    for (const [workerId, liabilities] of byWorkerId) {
+      const worker = userById.get(workerId) ?? liabilities[0]?.worker ?? null;
+      const name = worker?.fullName ?? '—';
+      const e = ensure(workerId, name);
+      if (worker) e.role = worker.role;
+
+      const grossBeforeWaiver =
+        e.baseAmount + e.variableAmount + e.bonusAmount - e.penaltyAmount;
+      let remaining = Math.max(0, grossBeforeWaiver);
+
+      for (const liability of liabilities) {
+        const amt = Number(liability.amount);
+        if (remaining + 0.01 < amt) break;
+
+        e.penaltyAmount += amt;
+        e.waiverPenaltyAmount += amt;
+        e.staffLiabilityIds.push(liability.id);
+        e.waiverPenaltyLines.push({
+          liabilityId: liability.id,
+          orderId: liability.orderId,
+          orderNumber: liability.order?.orderNumber ?? null,
+          amount: amt,
+          createdAt: liability.createdAt.toISOString(),
+          locked: false,
+          payrollId: null,
+        });
+        remaining -= amt;
+      }
+    }
+  }
+
   /** Sex ichida (yuvuvchi/qadoqlovchi) topilgan — ichki; aks holda mijozdan. */
   private isClientRewashReturn(returnedByRole: string | null): boolean {
     if (!returnedByRole) return true;
@@ -2708,7 +3066,10 @@ export class PayrollService {
       worker.role === UserRole.WASHER ||
       worker.role === UserRole.PACKAGER ||
       worker.role === UserRole.ON_SITE_WASHER;
-    const rewashPenalty = rewashApplicable ? (me?.penaltyAmount ?? 0) : 0;
+    const waiverPenalty = me?.waiverPenaltyAmount ?? 0;
+    const rewashPenalty = rewashApplicable
+      ? Math.max(0, (me?.penaltyAmount ?? 0) - waiverPenalty)
+      : 0;
     const earned = me?.earned ?? 0;
     const workDays = me?.workDays ?? 0;
 
@@ -2741,6 +3102,7 @@ export class PayrollService {
         variableAmount: variableAmount.toFixed(2),
         payrollBonus: payrollBonus.toFixed(2),
         rewashPenalty: rewashPenalty.toFixed(2),
+        waiverPenalty: waiverPenalty.toFixed(2),
         earned: earned.toFixed(2),
         adjustmentBonus: adjustmentBonus.toFixed(2),
         adjustmentPenalty: adjustmentPenalty.toFixed(2),
@@ -2786,11 +3148,21 @@ export class PayrollService {
             workerName: worker.fullName,
           }))
         : [],
+      waiverPenaltyLines: (me?.waiverPenaltyLines ?? []).map((l) => ({
+        liabilityId: l.liabilityId,
+        orderId: l.orderId,
+        orderNumber: l.orderNumber,
+        amount: l.amount.toFixed(2),
+        createdAt: l.createdAt,
+        locked: l.locked,
+        payrollId: l.payrollId,
+      })),
       adjustments: adjustments.map((a) => ({
         id: a.id,
         type: a.type,
         amount: Number(a.amount).toFixed(2),
         note: a.note,
+        penaltyType: a.penaltyType,
         recordedAt: a.recordedAt,
         paidInCash: !!a.paymentId,
       })),
@@ -3858,6 +4230,7 @@ export class PayrollService {
     }
     const logIds = rows.flatMap((r) => r.logIds);
     const penaltyLogIds = rows.flatMap((r) => r.penaltyLogIds);
+    const staffLiabilityIds = rows.flatMap((r) => r.staffLiabilityIds);
     const pickupOrderIds = rows.flatMap((r) => r.pickupOrderIds);
     const deliveryOrderIds = rows.flatMap((r) => r.deliveryOrderIds);
     const operatorOrderIds = rows.flatMap((r) => r.operatorOrderIds);
@@ -3953,6 +4326,41 @@ export class PayrollService {
           { penaltyPayrollId: payroll.id },
         );
       }
+      if (staffLiabilityIds.length) {
+        await manager.update(
+          StaffLiability,
+          { id: In(staffLiabilityIds), companyId },
+          {
+            status: StaffLiabilityStatus.SETTLED,
+            settlementMethod: StaffLiabilitySettlementMethod.PAYROLL,
+            settledAt: now,
+            settledById: user.userId,
+            payrollId: payroll.id,
+            settlementNote: `Oylik: ${periodLabel}`,
+          },
+        );
+        const settledRows = await manager.find(StaffLiability, {
+          where: { id: In(staffLiabilityIds), companyId },
+        });
+        for (const liability of settledRows) {
+          await this.activityLogService.log(
+            {
+              orderId: liability.orderId,
+              activityType: OrderActivityType.STAFF_LIABILITY_SETTLED,
+              performedById: user.userId,
+              performedByRole: user.role,
+              metadata: {
+                amount: liability.amount,
+                liabilityId: liability.id,
+                workerId: liability.workerId,
+                method: StaffLiabilitySettlementMethod.PAYROLL,
+                payrollId: payroll.id,
+              },
+            },
+            manager,
+          );
+        }
+      }
       if (pickupOrderIds.length) {
         await manager.update(
           Order,
@@ -4043,6 +4451,18 @@ export class PayrollService {
         Order,
         { companyId, operatorPayrollId: payroll.id },
         { operatorPayrollId: null },
+      );
+      await manager.update(
+        StaffLiability,
+        { companyId, payrollId: payroll.id },
+        {
+          status: StaffLiabilityStatus.OPEN,
+          settlementMethod: null,
+          settledAt: null,
+          settledById: null,
+          payrollId: null,
+          settlementNote: null,
+        },
       );
 
       const now = new Date();

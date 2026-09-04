@@ -1,4 +1,11 @@
-import { Archive, ClipboardList, Coins, MapPin, PhoneCall } from 'lucide-react-native';
+import {
+  Archive,
+  ClipboardList,
+  Coins,
+  MapPin,
+  PhoneCall,
+  TriangleAlert,
+} from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import type { CompanySettingsFormData } from '@/modules/auth/schemas/auth.schema';
@@ -42,6 +49,7 @@ const FIELD_MODES: FieldMode[] = ['off', 'optional', 'required'];
 type WorkRulesDraft = {
   intakePermissions: FormValue;
   warehousePermissions: FormValue;
+  urgentPermissions: FormValue;
   fieldRules: Record<(typeof LOCATION_FIELDS)[number], FieldMode>;
   qualityCallEnabled: boolean;
   waiverMaxAmount: string;
@@ -52,6 +60,7 @@ function toDraft(values: CompanySettingsFormData): WorkRulesDraft {
   return {
     intakePermissions: values.intakePermissions,
     warehousePermissions: values.warehousePermissions,
+    urgentPermissions: values.urgentPermissions,
     fieldRules: values.fieldRules,
     qualityCallEnabled: values.qualityCallEnabled,
     waiverMaxAmount: values.waiverMaxAmount,
@@ -180,6 +189,7 @@ export default function WorkRulesScreen() {
                 {
                   intakePermissions: draft.intakePermissions,
                   warehousePermissions: draft.warehousePermissions,
+                  urgentPermissions: draft.urgentPermissions,
                   fieldRules: draft.fieldRules,
                   qualityCallEnabled: draft.qualityCallEnabled,
                   waiverMaxAmount: draft.waiverMaxAmount || '0',
@@ -218,6 +228,16 @@ export default function WorkRulesScreen() {
                 setDraft((prev) =>
                   prev ? { ...prev, warehousePermissions } : prev,
                 )
+              }
+            />
+
+            <ActionPermissionCard
+              title={t('settings.company.urgentRoles.title')}
+              subtitle={t('settings.company.urgentRoles.description')}
+              icon={TriangleAlert}
+              value={draft.urgentPermissions}
+              onChange={(urgentPermissions) =>
+                setDraft((prev) => (prev ? { ...prev, urgentPermissions } : prev))
               }
             />
 

@@ -13,8 +13,6 @@ export type PaymentCollectMode = 'collect' | 'none';
 type Props = {
   /** To‘lanishi kerak bo‘lgan qoldiq. */
   remaining: number;
-  /** Buyurtmada allaqachon kechilgan summa (limit shu bilan hisoblanadi). */
-  alreadyWaivedAmount?: number;
   /** Naqd olinganda kassa topshirish izohi. */
   cashHandoverHint?: string;
   disabled?: boolean;
@@ -33,7 +31,6 @@ type Props = {
  */
 export function PaymentCollectFields({
   remaining,
-  alreadyWaivedAmount = 0,
   cashHandoverHint,
   disabled,
   defaultMode = 'collect',
@@ -76,6 +73,7 @@ export function PaymentCollectFields({
       );
       setValue('waiveAmount', '', { shouldValidate: true });
       setValue('waiveReason', '', { shouldValidate: true });
+      setValue('waiveType', undefined, { shouldValidate: true });
       setValue('debtDueAt', '');
     }
   };
@@ -167,7 +165,6 @@ export function PaymentCollectFields({
 
       <PaymentLeftoverChoiceForm
         leftover={leftover}
-        alreadyWaivedAmount={alreadyWaivedAmount}
         disabled={disabled}
       />
 

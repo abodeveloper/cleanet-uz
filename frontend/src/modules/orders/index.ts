@@ -36,6 +36,7 @@ export {
   correctOrderItemDefectSchema,
   correctOrderItemRackSchema,
   updateOrderAdminSchema,
+  setOrderUrgentSchema,
 } from './schemas/admin-order.schema';
 export type {
   CreateOrderFormData,
@@ -47,6 +48,7 @@ export type {
   CorrectOrderItemDefectFormData,
   CorrectOrderItemRackFormData,
   UpdateOrderAdminFormData,
+  SetOrderUrgentFormData,
   UpdateOrderAdminPayload,
 } from './schemas/admin-order.schema';
 export {
@@ -70,13 +72,21 @@ export {
   useReleaseClaim,
   useConfirmEnRoute,
   useUndoEnRoute,
+  useConfirmPickupInVan,
+  useUndoPickupInVan,
   useRecordPickupItems,
   useSetPickupItemEvidence,
   useCompletePickup,
   useStartDelivery,
+  useUndoDeliveryEnRoute,
   useCompleteDelivery,
   useClaimOnSite,
+  useReleaseOnSiteClaim,
   useConfirmOnSiteEnRoute,
+  useUndoOnSiteEnRoute,
+  useUndoOnSiteStartWork,
+  useRecordOnSiteItems,
+  useAddOnSiteItems,
   useStartOnSiteWork,
   useStartOnSiteRewashWork,
   useRequestOnSiteRewash,
@@ -107,6 +117,7 @@ export {
   useCorrectOrderItem,
   useDeleteOrderItem,
   useUpdateOrderAdmin,
+  useSetOrderUrgent,
   useAddOrderItems,
   useWarehouseOrders,
   useWarehouseCounts,
@@ -147,5 +158,9 @@ export {
   type PhysicalLocationEntry,
 } from './utils/physical-locations';
 export { getDriverPhaseOpenCounts } from './utils/driver-open-counts';
+export {
+  getDriverTaskStatusKey,
+  isDriverPickupPendingIntake,
+} from './utils/driver-task-status';
 export { resolveOpenTasksCount } from './utils/nav-tasks-count';
 export * from './order-actions';

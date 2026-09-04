@@ -244,6 +244,8 @@ export interface AccountTransaction {
   bonusAmount?: string | null;
   penaltyAmount?: string | null;
   rewashCount?: string | null;
+  /** Jarima yozuvi bo'lsa — turi. */
+  penaltyType?: string | null;
 }
 
 export interface WorkerPayBreakdownApi {
@@ -288,6 +290,7 @@ export interface WorkerPayBreakdownApi {
     type: AdjustmentType;
     amount: string;
     note: string | null;
+    penaltyType: string | null;
     recordedAt: string;
     paidInCash: boolean;
   }[];
@@ -336,4 +339,43 @@ export interface WorkerSelfSummary {
   pickupCount: number;
   deliveryCount: number;
   orderCount: number;
+}
+
+/** Xodimning birlashtirilgan jarima jurnalidagi bitta yozuv. */
+export interface MyPenaltyItem {
+  id: string;
+  source: 'liability' | 'rewash' | 'manual' | 'discrepancy';
+  penaltyType: string;
+  amount: string;
+  status: 'open' | 'settled' | 'recorded';
+  note: string | null;
+  orderId: string | null;
+  orderNumber: number | null;
+  customerName: string | null;
+  serviceName: string | null;
+  createdAt: string;
+  settledAt: string | null;
+  settlementMethod: string | null;
+  /** Jarimani yozgan / rad etgan / qaytargan xodim. */
+  recordedByName: string | null;
+  recordedByRole: string | null;
+  rejectReason: string | null;
+  locked: boolean;
+}
+
+export interface MyPenaltiesResponse {
+  workerId: string;
+  workerName: string;
+  role: WorkRole;
+  summary: {
+    openCount: number;
+    openTotal: string;
+    recordedTotal: string;
+    settledTotal: string;
+    total: string;
+    liabilityCount: number;
+    rewashCount: number;
+    manualCount: number;
+  };
+  items: MyPenaltyItem[];
 }

@@ -1,5 +1,6 @@
 import type { OrderActivityLog } from '@/modules/orders';
 import { formatMoney, formatSqMeterLabel } from '@/lib/utils';
+import { formatWaiverReason } from '@/lib/waiver-types';
 import { formatShortId } from '@/modules/orders/utils/short-id';
 
 type StatusLabels = Record<string, string>;
@@ -61,6 +62,9 @@ export function describeOrderActivity(
     case 'pickup_driver_assigned':
     case 'on_site_washer_assigned':
       if (isOnSite || log.activityType === 'on_site_washer_assigned') {
+        if (meta.released) {
+          return t('orderDetail.activity.onSiteClaimReleased');
+        }
         if (!meta.onSiteWasherName) {
           return t('orderDetail.activity.onSiteWasherRemoved');
         }
@@ -211,7 +215,11 @@ export function describeOrderActivity(
     case 'amount_waived':
       return t('orderDetail.activity.amountWaived', {
         amount: String(meta.amount ?? '0'),
-        reason: String(meta.reason ?? '—'),
+        reason: formatWaiverReason(
+          typeof meta.waiveType === 'string' ? meta.waiveType : null,
+          typeof meta.reason === 'string' ? meta.reason : null,
+          t,
+        ),
       });
     case 'payment_collected_by_driver':
     case 'payment_collected_by_on_site_washer':
@@ -279,20 +287,29 @@ export function describeOrderActivity(
       });
     case 'order_updated':
       return t('orderDetail.activity.orderUpdated');
-    case 'priority_changed': {
-      const to = (meta.changes as { priority?: { to?: string } } | undefined)
-        ?.priority?.to;
+    case 'order_marked_urgent': {
       const reason =
         typeof meta.note === 'string' && meta.note.trim()
-          ? t('orderDetail.activity.priorityChangedReason', {
+          ? t('orderDetail.activity.urgentReason', {
               reason: meta.note.trim(),
             })
           : '';
-      if (to === 'express') {
-        return t('orderDetail.activity.priorityChangedExpress', { reason });
-      }
-      return t('orderDetail.activity.priorityChangedNormal');
+      return t('orderDetail.activity.markedUrgent', { reason });
     }
+    case 'order_urgent_cleared':
+      return t('orderDetail.activity.urgentCleared');
+    case 'order_type_changed': {
+      const to = (meta.changes as { orderType?: { to?: string } } | undefined)
+        ?.orderType?.to;
+      return to === 'express'
+        ? t('orderDetail.activity.orderTypeExpress')
+        : t('orderDetail.activity.orderTypeStandard');
+    }
+    case 'promise_recalculated':
+      return t('orderDetail.activity.promiseRecalculated');
+    // Eski yozuvlar (tur va shoshilinch bitta maydonda bo'lgan davr).
+    case 'priority_changed':
+      return t('orderDetail.activity.priorityChangedLegacy');
     case 'order_items_added':
       if (meta.isRewash) {
         return t('orderDetail.activity.onSiteRewashStarted', {
@@ -361,6 +378,20 @@ export function describeOrderActivity(
     case 'intake_confirmed':
       return t('orderDetail.activity.intakeConfirmed');
     case 'order_status_changed':
+      if (meta.undo === true) {
+        if (meta.undoKind === 'on_site_en_route') {
+          return t('orderDetail.activity.onSiteEnRouteUndone');
+        }
+        if (meta.undoKind === 'on_site_start_work') {
+          return t('orderDetail.activity.onSiteStartWorkUndone');
+        }
+        if (meta.undoKind === 'pickup_in_van') {
+          return t('orderDetail.activity.pickupInVanUndone');
+        }
+      }
+      if (meta.inVan === true) {
+        return t('orderDetail.activity.pickupInVan');
+      }
       return t('orderDetail.activity.orderStatusChanged', {
         from: statusLabel(orderStatus, log.fromStatus),
         to: statusLabel(orderStatus, log.toStatus),

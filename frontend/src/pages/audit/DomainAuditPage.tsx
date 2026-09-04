@@ -46,6 +46,7 @@ import {
   parseAuditSnapshot,
   type AuditSummaryLine,
 } from '@/pages/finance/audit-snapshot';
+import { auditNoteLabel } from '@/pages/company-detail/audit-format';
 
 export type DomainAuditEntityType =
   | 'company'
@@ -103,12 +104,15 @@ type Props = {
 function DomainDetailCell({
   lines,
   note,
-  noteLabel}: {
+  noteLabel,
+  noteText,
+}: {
   lines: AuditSummaryLine[];
   note?: string | null;
   noteLabel: string;
+  noteText?: string | null;
 }) {
-  if (lines.length === 0 && !note) {
+  if (lines.length === 0 && !noteText) {
     return <AuditDetailStack empty />;
   }
 
@@ -143,9 +147,9 @@ function DomainDetailCell({
           </AuditDetailLine>
         );
       })}
-      {note ? (
+      {noteText ? (
         <AuditDetailLine icon={StickyNote} muted>
-          {noteLabel}: {note}
+          {noteLabel}: {noteText}
         </AuditDetailLine>
       ) : null}
     </AuditDetailStack>
@@ -155,11 +159,13 @@ function DomainDetailCell({
 function DomainDetailPanel({
   view,
   note,
+  noteText,
   entityId,
   fieldLabel,
   formatValue}: {
   view: ReturnType<typeof parseAuditSnapshot>;
   note?: string | null;
+  noteText?: string | null;
   entityId: string;
   fieldLabel: (key: string) => string;
   formatValue: (key: string, value: unknown) => string;
@@ -192,7 +198,7 @@ function DomainDetailPanel({
           ? t('finance.audit.detailChanges')
           : t('finance.audit.detailSnapshot')}
       </p>
-      {rows.length === 0 && !note ? (
+      {rows.length === 0 && !noteText ? (
         <p className="text-muted-foreground">{t('finance.audit.summaryEmpty')}</p>
       ) : (
         <dl className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -207,12 +213,12 @@ function DomainDetailPanel({
               <dd className="mt-0.5">{row.content}</dd>
             </div>
           ))}
-          {note ? (
+          {noteText ? (
             <div className="rounded-md border border-border/60 bg-background px-3 py-2 sm:col-span-2">
               <dt className="text-xs text-muted-foreground">
                 {t('finance.audit.colNote')}
               </dt>
-              <dd className="mt-0.5">{note}</dd>
+              <dd className="mt-0.5">{noteText}</dd>
             </div>
           ) : null}
         </dl>
@@ -401,11 +407,12 @@ export function DomainAuditPage({
                   t,
                 );
                 const noteLine = row.note?.trim();
+                const noteText = noteLine ? auditNoteLabel(noteLine, t) : null;
                 const expanded = expandedId === row.id;
                 const hasDetails =
                   view.isDiff
                     ? view.changes.length > 0
-                    : Object.keys(view.fields).length > 0 || Boolean(noteLine);
+                    : Object.keys(view.fields).length > 0 || Boolean(noteText);
                 const EntityIcon = ENTITY_ICONS[row.entityType] ?? Tags;
                 const roleLabel = row.actorRole
                   ? (roles[row.actorRole] ?? row.actorRole)
@@ -454,6 +461,7 @@ export function DomainAuditPage({
                         <DomainDetailCell
                           lines={summaryLines}
                           note={noteLine}
+                          noteText={noteText}
                           noteLabel={t('finance.audit.colNote')}
                         />
                       </TableCell>
@@ -486,6 +494,7 @@ export function DomainAuditPage({
                           <DomainDetailPanel
                             view={view}
                             note={noteLine}
+                            noteText={noteText}
                             entityId={row.entityId}
                             fieldLabel={fieldLabel}
                             formatValue={formatValue}

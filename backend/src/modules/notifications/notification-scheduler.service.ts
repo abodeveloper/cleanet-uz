@@ -17,10 +17,11 @@ import {
   NotificationChannel,
   OrderFulfillmentMode,
   OrderLifecycleStatus,
-  OrderPriority,
+  OrderType,
   UserRole,
 } from '../../common/enums';
 import { Order } from '../../entities/order.entity';
+import { OrderItem } from '../../entities/order-item.entity';
 import { Customer } from '../../entities/customer.entity';
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
@@ -34,19 +35,44 @@ import {
 } from '../../common/utils/business-time.util';
 import { COPY } from '../telegram-bot/telegram-copy';
 import { notificationEmoji } from './notification-emoji';
+import { actorLabelUz } from './notification-actor';
+import { CompanyTimingsService } from '../../common/services/company-timings.service';
+import { COMPANY_TIMINGS } from '../../common/settings/timing-rules';
 
 // Tezkor buyurtma qancha vaqt olinmasa eslatma beriladi.
-const EXPRESS_WAIT_MINUTES = 20;
+// Eslatma oralig'i endi korxona sozlamasidan (`timing_rules`). Bu yerdagi
+// qiymatlar faqat SO'ROV oynasini kengaytirish uchun — har buyurtma o'z
+// korxonasining sozlamasi bo'yicha filtrlanadi.
+const MAX_REMINDER_LEAD_MINUTES = 720;
 /** Sex/qadoq/tayyor bosqichida tezkor uzoq tursa — eslatma. */
-const EXPRESS_STAGE_MINUTES = 45;
+// So'rov oynasi eng QISQA sozlama bo'yicha ochiladi (hech bir korxona
+// o'tkazib yuborilmasin), keyin har biri o'z chegarasi bilan filtrlanadi.
+/** Quritish sozlamasining eng kichik nolmas qiymati — 1 soat. */
+const MIN_DRYING_HOURS = 1;
+/** Bundan eski buyum baribir xabar qilingan — qayta o'qimaymiz. */
+const DRYING_LOOKBACK_DAYS = 7;
+const MIN_EXPRESS_WAIT_MINUTES = 5;
+const MIN_EXPRESS_STAGE_MINUTES = 5;
 
 // Qolgan vaqtni aniq o'zbekcha yozadi: "45 daqiqa", "1 soat", "1 soat 20 daqiqa".
+/**
+ * Qolgan/o'tgan vaqt: «45 daqiqa», «3 soat 20 daqiqa», «1 kun 15 soat».
+ *
+ * Kun birligi shart: tezkor buyurtma bir kechada qolib ketsa «39 soat 25
+ * daqiqa» deb yozilardi — o'qib bo'lmaydigan raqam. Ikkitadan ortiq birlik
+ * ko'rsatilmaydi, eng katta ikkitasi yetarli.
+ */
 function formatRemaining(minutes: number): string {
   const m = Math.max(1, Math.round(minutes));
   if (m < 60) return `${m} daqiqa`;
-  const h = Math.floor(m / 60);
-  const rem = m % 60;
-  return rem === 0 ? `${h} soat` : `${h} soat ${rem} daqiqa`;
+  const totalHours = Math.floor(m / 60);
+  if (totalHours < 24) {
+    const rem = m % 60;
+    return rem === 0 ? `${totalHours} soat` : `${totalHours} soat ${rem} daqiqa`;
+  }
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  return hours === 0 ? `${days} kun` : `${days} kun ${hours} soat`;
 }
 
 // Vaqtga bog'liq eslatmalarni (cron) yuboradi. Har bir eslatma bir marta —
@@ -62,10 +88,13 @@ export class NotificationSchedulerService {
     private readonly followUpRepo: Repository<CustomerFollowUp>,
     @InjectRepository(Customer)
     private readonly customerRepo: Repository<Customer>,
+    @InjectRepository(OrderItem)
+    private readonly itemRepo: Repository<OrderItem>,
     @InjectRepository(NotificationReminder)
     private readonly reminderRepo: Repository<NotificationReminder>,
     private readonly notifications: NotificationsService,
     private readonly recipients: NotificationRecipientsService,
+    private readonly timings: CompanyTimingsService,
   ) {}
 
   @Cron(CronExpression.EVERY_5_MINUTES)
@@ -75,10 +104,11 @@ export class NotificationSchedulerService {
     await this.runSafely('storage', () => this.storageRetrievalReminders());
     await this.runSafely('followUp', () => this.followUpReminders());
     await this.runSafely('express', () => this.expressReminders());
+    await this.runSafely('drying', () => this.dryingReadyReminders());
     await this.runSafely('debt', () => this.debtDueReminders());
   }
 
-  // ===== Mijoz qarzi muddati (1 kun oldin + o'sha kuni ertalab) =====
+  // ===== Mijoz qarzi muddati — oldindan ogohlantirish + o'sha kuni =====
 
   private async debtDueReminders(): Promise<void> {
     const customers = await this.customerRepo.find({
@@ -88,17 +118,23 @@ export class NotificationSchedulerService {
 
     const now = new Date();
     const todayStr = businessDateKey(now);
-    const tomorrowStr = businessDateKey(
-      new Date(now.getTime() + 24 * 3600_000),
+    const timings = await this.timings.forCompanies(
+      customers.map((c) => c.companyId),
     );
     const nowHour = businessHour(now);
 
     for (const customer of customers) {
       if (!customer.debtDueAt) continue;
+      const rules = timings.get(customer.companyId);
+      const noticeDays = rules?.[COMPANY_TIMINGS.DEBT_NOTICE_DAYS] ?? 1;
+      const reminderHour = rules?.[COMPANY_TIMINGS.DAY_REMINDER_HOUR] ?? 9;
+      const noticeStr = businessDateKey(
+        new Date(now.getTime() + noticeDays * 24 * 3600_000),
+      );
       const dateStr = businessDateKey(customer.debtDueAt);
 
-      // Muddatdan bir kun oldin.
-      if (dateStr === tomorrowStr) {
+      // Muddatdan oldin ogohlantirish (sozlangan kun).
+      if (noticeDays > 0 && dateStr === noticeStr) {
         if (
           await this.claim(
             customer.companyId,
@@ -108,8 +144,8 @@ export class NotificationSchedulerService {
           await this.sendDebtReminder(customer, 'prior');
         }
       }
-      // Muddat kelgan kuni ertalab (09:00 dan keyin).
-      if (dateStr === todayStr && nowHour >= 9) {
+      // Muddat kelgan kuni — sozlangan soatdan keyin (oldingisidan alohida).
+      if (dateStr === todayStr && nowHour >= reminderHour) {
         if (
           await this.claim(
             customer.companyId,
@@ -137,14 +173,18 @@ export class NotificationSchedulerService {
       type: 'debt_reminder',
       title:
         stage === 'prior'
-          ? `Mijoz qarzi muddati ertaga — ${customer.fullName}`
-          : `Mijoz qarzi muddati bugun — ${customer.fullName}`,
-      body: `Qarz: ${amount} · Tel: ${customer.phoneNumber}`,
+          ? 'Mijoz qarzi muddati ertaga tugaydi'
+          : 'Mijoz qarzi muddati bugun tugaydi',
+      body: [
+        `Mijoz: ${customer.fullName}`,
+        `Qarz: ${amount}`,
+        `Tel: ${customer.phoneNumber}`,
+      ].join(' · '),
       data: {
         customerId: customer.id,
         url: `/customers/${customer.id}`,
         msg: stage === 'prior' ? 'debt_prior' : 'debt_today',
-        name: customer.fullName,
+        customerName: customer.fullName,
         amount: customer.debtBalance,
         phone: customer.phoneNumber,
       },
@@ -181,39 +221,50 @@ export class NotificationSchedulerService {
     await this.notifications.deliver(customer.companyId, inApp, outbound, null);
   }
 
-  // ===== Olib kelish vaqti yaqinlashdi (60 va 15 daqiqa) =====
+  // ===== Olib kelish vaqti yaqinlashdi (korxona sozlamasi bo'yicha) =====
 
   private async pickupReminders(): Promise<void> {
     const now = new Date();
-    const in60 = new Date(now.getTime() + 60 * 60_000);
+    // So'rov oynasi eng katta mumkin bo'lgan sozlama bo'yicha, keyin har
+    // buyurtma O'Z korxonasining chegaralari bilan tekshiriladi.
+    const window = new Date(now.getTime() + MAX_REMINDER_LEAD_MINUTES * 60_000);
 
     const orders = await this.orderRepo.find({
       where: {
         status: OrderLifecycleStatus.PENDING,
-        pickupScheduledAt: Between(now, in60),
+        pickupScheduledAt: Between(now, window),
       },
+      relations: ['customer'],
     });
+    if (orders.length === 0) return;
+    const timings = await this.timings.forCompanies(
+      orders.map((o) => o.companyId),
+    );
 
     for (const order of orders) {
       if (!order.pickupScheduledAt) continue;
+      const rules = timings.get(order.companyId);
+      if (!rules) continue;
+      const first = rules[COMPANY_TIMINGS.REMINDER_FIRST_MINUTES];
+      const last = rules[COMPANY_TIMINGS.REMINDER_LAST_MINUTES];
       const scheduledMs = order.pickupScheduledAt.getTime();
       const minutesLeft = (scheduledMs - now.getTime()) / 60_000;
 
-      if (minutesLeft > 15 && minutesLeft <= 60) {
+      if (first > last && minutesLeft > last && minutesLeft <= first) {
         if (
           await this.claim(
             order.companyId,
-            `pickup60:${order.id}:${scheduledMs}`,
+            `pickupFirst:${order.id}:${scheduledMs}`,
           )
         ) {
           await this.sendPickupReminder(order, minutesLeft);
         }
       }
-      if (minutesLeft <= 15) {
+      if (minutesLeft <= last) {
         if (
           await this.claim(
             order.companyId,
-            `pickup15:${order.id}:${scheduledMs}`,
+            `pickupLast:${order.id}:${scheduledMs}`,
           )
         ) {
           await this.sendPickupReminder(order, minutesLeft);
@@ -261,9 +312,14 @@ export class NotificationSchedulerService {
     if (recipientIds.size === 0) return;
 
     const whenStr = businessDateTimeLabel(order.pickupScheduledAt!);
-    const body = isOpen
-      ? `Ochiq buyurtma · Belgilangan vaqt: ${whenStr}`
-      : `Belgilangan vaqt: ${whenStr}`;
+    const customer = order.customer?.fullName?.trim() || null;
+    const body = [
+      isOpen ? 'Ochiq buyurtma' : null,
+      `Belgilangan vaqt: ${whenStr}`,
+      customer ? `Mijoz: ${customer}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
     const titlePrefix = isOnSite ? 'Tashrifgacha' : 'Olib kelishgacha';
     const inApp: RoutedNotification[] = [...recipientIds].map(
       (recipientId) => ({
@@ -287,6 +343,7 @@ export class NotificationSchedulerService {
               : 'pickup_reminder',
           minutes: Math.round(minutesLeft),
           scheduledAt: order.pickupScheduledAt!.toISOString(),
+          ...(customer ? { customerName: customer } : {}),
         },
       }),
     );
@@ -297,36 +354,44 @@ export class NotificationSchedulerService {
 
   private async deliveryReminders(): Promise<void> {
     const now = new Date();
-    const in60 = new Date(now.getTime() + 60 * 60_000);
+    const window = new Date(now.getTime() + MAX_REMINDER_LEAD_MINUTES * 60_000);
 
     const orders = await this.orderRepo.find({
       where: {
         status: OrderLifecycleStatus.READY_FOR_DELIVERY,
-        deliveryScheduledAt: Between(now, in60),
+        deliveryScheduledAt: Between(now, window),
       },
       relations: ['customer'],
     });
+    if (orders.length === 0) return;
+    const timings = await this.timings.forCompanies(
+      orders.map((o) => o.companyId),
+    );
 
     for (const order of orders) {
       if (!order.deliveryScheduledAt) continue;
+      const rules = timings.get(order.companyId);
+      if (!rules) continue;
+      const first = rules[COMPANY_TIMINGS.REMINDER_FIRST_MINUTES];
+      const last = rules[COMPANY_TIMINGS.REMINDER_LAST_MINUTES];
       const scheduledMs = order.deliveryScheduledAt.getTime();
       const minutesLeft = (scheduledMs - now.getTime()) / 60_000;
 
-      if (minutesLeft > 15 && minutesLeft <= 60) {
+      if (first > last && minutesLeft > last && minutesLeft <= first) {
         if (
           await this.claim(
             order.companyId,
-            `delivery60:${order.id}:${scheduledMs}`,
+            `deliveryFirst:${order.id}:${scheduledMs}`,
           )
         ) {
           await this.sendDeliveryReminder(order, minutesLeft);
         }
       }
-      if (minutesLeft <= 15) {
+      if (minutesLeft <= last) {
         if (
           await this.claim(
             order.companyId,
-            `delivery15:${order.id}:${scheduledMs}`,
+            `deliveryLast:${order.id}:${scheduledMs}`,
           )
         ) {
           await this.sendDeliveryReminder(order, minutesLeft);
@@ -363,9 +428,14 @@ export class NotificationSchedulerService {
     if (recipientIds.size === 0) return;
 
     const whenStr = businessDateTimeLabel(order.deliveryScheduledAt!);
-    const body = isOpen
-      ? `Ochiq yetkazish · Belgilangan vaqt: ${whenStr}`
-      : `Belgilangan vaqt: ${whenStr}`;
+    const customer = order.customer?.fullName?.trim() || null;
+    const body = [
+      isOpen ? 'Ochiq yetkazish' : null,
+      `Belgilangan vaqt: ${whenStr}`,
+      customer ? `Mijoz: ${customer}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
     const inApp: RoutedNotification[] = [...recipientIds].map(
       (recipientId) => ({
         recipientId,
@@ -380,13 +450,14 @@ export class NotificationSchedulerService {
           msg: isOpen ? 'delivery_reminder_open' : 'delivery_reminder',
           minutes: Math.round(minutesLeft),
           scheduledAt: order.deliveryScheduledAt!.toISOString(),
+          ...(customer ? { customerName: customer } : {}),
         },
       }),
     );
     await this.notifications.deliver(order.companyId, inApp, [], null);
   }
 
-  // ===== Skladdagi buyurtmani topshirish vaqti (1 kun oldin + o'sha kuni ertalab) =====
+  // ===== Ombordagi buyurtmani topshirish — oldindan + o'sha kuni =====
 
   private async storageRetrievalReminders(): Promise<void> {
     const orders = await this.orderRepo.find({
@@ -397,17 +468,23 @@ export class NotificationSchedulerService {
 
     const now = new Date();
     const todayStr = businessDateKey(now);
-    const tomorrowStr = businessDateKey(
-      new Date(now.getTime() + 24 * 3600_000),
-    );
     const nowHour = businessHour(now);
+    const timings = await this.timings.forCompanies(
+      orders.map((o) => o.companyId),
+    );
 
     for (const order of orders) {
       if (!order.expectedRetrievalAt) continue;
+      const rules = timings.get(order.companyId);
+      const noticeDays = rules?.[COMPANY_TIMINGS.STORAGE_NOTICE_DAYS] ?? 1;
+      const reminderHour = rules?.[COMPANY_TIMINGS.DAY_REMINDER_HOUR] ?? 9;
+      const noticeStr = businessDateKey(
+        new Date(now.getTime() + noticeDays * 24 * 3600_000),
+      );
       const dateStr = businessDateKey(order.expectedRetrievalAt);
 
-      // 1 kun oldin (topshirish sanasi ertaga bo'lsa).
-      if (dateStr === tomorrowStr) {
+      // Oldindan ogohlantirish (sozlangan kun oldin).
+      if (noticeDays > 0 && dateStr === noticeStr) {
         if (
           await this.claim(
             order.companyId,
@@ -417,8 +494,8 @@ export class NotificationSchedulerService {
           await this.sendStorageReminder(order, 'prior');
         }
       }
-      // O'sha kuni ertalab (09:00 dan keyin).
-      if (dateStr === todayStr && nowHour >= 9) {
+      // O'sha kuni — sozlangan soatdan keyin.
+      if (dateStr === todayStr && nowHour >= reminderHour) {
         if (
           await this.claim(
             order.companyId,
@@ -450,12 +527,24 @@ export class NotificationSchedulerService {
           ? 'storage_retrieval_prior'
           : 'storage_retrieval_today',
       title,
-      body: 'Skladdagi buyurtmani mijozga topshirishga tayyorlang.',
+      body: [
+        order.customer?.fullName ? `Mijoz: ${order.customer.fullName}` : null,
+        order.warehouseLocation ? `Joy: ${order.warehouseLocation}` : null,
+        'Topshirishga tayyorlang.',
+      ]
+        .filter(Boolean)
+        .join(' · '),
       data: {
         orderId: order.id,
         orderNumber: order.orderNumber,
         url: `/warehouse`,
         msg: stage === 'prior' ? 'storage_prior' : 'storage_today',
+        ...(order.customer?.fullName
+          ? { customerName: order.customer.fullName }
+          : {}),
+        ...(order.warehouseLocation
+          ? { location: order.warehouseLocation }
+          : {}),
       },
     }));
 
@@ -537,11 +626,15 @@ export class NotificationSchedulerService {
       const title = isQuality
         ? "Sifat baholash qo'ng'irog'i vaqti keldi"
         : "Qayta qo'ng'iroq vaqti keldi";
-      const body = isQuality
-        ? [customerName, orderNumber ? `#${orderNumber}` : null]
-            .filter(Boolean)
-            .join(' · ') || null
-        : customerName || null;
+      // Mijoz ismi HECH QACHON yorliqsiz turmaydi: yolg'iz ism xabarda
+      // «bu nima?» degan savol tug'diradi.
+      const body =
+        [
+          customerName ? `Mijoz: ${customerName}` : null,
+          isQuality && orderNumber ? `Buyurtma: #${orderNumber}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ') || null;
 
       const inApp: RoutedNotification[] = [...recipientIds].map(
         (recipientId) => ({
@@ -552,14 +645,90 @@ export class NotificationSchedulerService {
           body,
           data: {
             customerId: followUp.customerId,
+            ...(customerName ? { customerName } : {}),
+            ...(orderNumber ? { orderNumber } : {}),
             orderId: followUp.orderId,
-            url: '/follow-ups',
+            url: '/follow-ups/scheduled',
             msg: isQuality ? 'quality_call_reminder' : 'followup_reminder',
             name: customerName,
           },
         }),
       );
       await this.notifications.deliver(followUp.companyId, inApp, [], null);
+    }
+  }
+
+  // ===== Quritish tugadi — buyum qadoqlashga tayyor =====
+
+  /**
+   * Yuvilgan buyum darhol qadoqlanmaydi: u avval quriydi. Quritish muddati
+   * korxona sozlamasidan (`drying_hours`); 0 bo'lsa bu eslatma umuman
+   * ishlamaydi — buyum yuvilishi bilan tayyor deb hisoblanadi va xabar
+   * o'sha payt routerdan ketadi.
+   */
+  private async dryingReadyReminders(): Promise<void> {
+    // Eng qisqa quritish — 1 soat (0 = umuman kutilmaydi), shuning uchun
+    // yaqinda yuvilganlarni o'qishning hojati yo'q. Yuqori chegara esa
+    // qadoqlanmay uzoq turgan eski buyumlar har tikda qayta o'qilmasligi uchun.
+    const now = Date.now();
+    const items = await this.itemRepo.find({
+      where: {
+        itemStatus: OrderLifecycleStatus.WASHED,
+        washedAt: Between(
+          new Date(now - DRYING_LOOKBACK_DAYS * 86_400_000),
+          new Date(now - MIN_DRYING_HOURS * 3_600_000),
+        ),
+      },
+      relations: ['order'],
+    });
+    if (items.length === 0) return;
+
+    const timings = await this.timings.forCompanies(
+      items.map((item) => item.companyId),
+    );
+
+    for (const item of items) {
+      const hours =
+        timings.get(item.companyId)?.[COMPANY_TIMINGS.DRYING_HOURS] ?? 0;
+      if (hours <= 0 || !item.washedAt) continue;
+      const readyAt = item.washedAt.getTime() + hours * 3_600_000;
+      if (now < readyAt) continue;
+      if (
+        !(await this.claim(item.companyId, `drying:${item.id}:${readyAt}`))
+      ) {
+        continue;
+      }
+
+      const packagers = await this.recipients.byRole(
+        item.companyId,
+        UserRole.PACKAGER,
+      );
+      if (packagers.length === 0) continue;
+
+      const orderNumber = item.order?.orderNumber;
+      const inApp: RoutedNotification[] = packagers.map((recipientId) => ({
+        recipientId,
+        category: NotificationCategory.TASK,
+        type: 'item_washed',
+        title: `Buyum qadoqlashga tayyor — #${orderNumber ?? ''}`,
+        body: [
+          `Buyum: ${item.shortId}`,
+          item.dryingLocation ? `Quritish joyi: ${item.dryingLocation}` : null,
+          'Quritish tugadi.',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        data: {
+          orderId: item.orderId,
+          orderNumber,
+          orderItemId: item.id,
+          url: `/orders/${item.orderId}`,
+          msg: 'item_dry_ready',
+          shortId: item.shortId,
+          ...(item.dryingLocation ? { location: item.dryingLocation } : {}),
+        },
+      }));
+      await this.notifications.deliver(item.companyId, inApp, [], null);
     }
   }
 
@@ -572,55 +741,116 @@ export class NotificationSchedulerService {
 
   /** Ochiq tezkor — hali haydovchi/yuvuvchi olmagan. */
   private async expressPickupWaiting(): Promise<void> {
-    const cutoff = new Date(Date.now() - EXPRESS_WAIT_MINUTES * 60_000);
+    // Eng qisqa sozlama bo'yicha tanlaymiz, keyin korxona bo'yicha filtr.
+    const cutoff = new Date(Date.now() - MIN_EXPRESS_WAIT_MINUTES * 60_000);
+    // Shoshilinch VA tezkor — ikki mustaqil belgi, shuning uchun OR (massiv).
+    const waitingBase = {
+      status: OrderLifecycleStatus.PENDING,
+      createdAt: LessThanOrEqual(cutoff),
+    };
     const orders = await this.orderRepo.find({
-      where: {
-        priority: OrderPriority.EXPRESS,
-        status: OrderLifecycleStatus.PENDING,
-        createdAt: LessThanOrEqual(cutoff),
-      },
+      where: [
+        { ...waitingBase, isUrgent: true },
+        { ...waitingBase, orderType: OrderType.EXPRESS },
+      ],
+      relations: ['customer'],
     });
+    if (orders.length === 0) return;
+    const timings = await this.timings.forCompanies(
+      orders.map((o) => o.companyId),
+    );
 
     for (const order of orders) {
       const isOnSite =
         order.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
       if (isOnSite ? order.onSiteWasherId : order.driverId) continue;
-      if (!(await this.claim(order.companyId, `express:${order.id}`))) continue;
+      // Shoshilinch tezkordan qat'iyroq: o'z chegarasi bor.
+      const rules = timings.get(order.companyId);
+      const waitMinutes =
+        (order.isUrgent
+          ? rules?.[COMPANY_TIMINGS.URGENT_WAIT_MINUTES]
+          : rules?.[COMPANY_TIMINGS.EXPRESS_WAIT_MINUTES]) ?? 0;
+      const waited = (Date.now() - order.createdAt.getTime()) / 60_000;
+      if (waited < waitMinutes) continue;
+      // Shoshilinch va tezkor alohida claim — biri yuborilgani ikkinchisini
+      // bloklamasin (buyurtma keyin shoshilinchga olinishi mumkin).
+      const claimPrefix = order.isUrgent ? 'urgent' : 'express';
+      if (!(await this.claim(order.companyId, `${claimPrefix}:${order.id}`)))
+        continue;
 
-      const recipientIds = new Set<string>();
-      for (const id of await this.recipients.byRole(
+      // Ishchi va nazoratchiga BIR XIL matn yubormaymiz: haydovchi buyurtmani
+      // o'ziga oladi, operator esa uni faqat tayinlay oladi. «O'zingizga
+      // oling» rahbarning ekranida ma'nosiz turadi.
+      const doers = await this.recipients.byRole(
         order.companyId,
         isOnSite ? UserRole.ON_SITE_WASHER : UserRole.DRIVER,
-      )) {
-        recipientIds.add(id);
-      }
-      for (const id of await this.recipients.operatorsAndAdmins(
-        order.companyId,
-      )) {
-        recipientIds.add(id);
-      }
-      if (recipientIds.size === 0) continue;
+      );
+      const watchers = (
+        await this.recipients.operatorsAndAdmins(order.companyId)
+      ).filter((id) => !doers.includes(id));
+      if (doers.length === 0 && watchers.length === 0) continue;
 
-      const inApp: RoutedNotification[] = [...recipientIds].map(
-        (recipientId) => ({
+      const customer = order.customer?.fullName?.trim() || null;
+      const waitedLabel = Math.round(waited);
+      const urgent = order.isUrgent;
+      const title = urgent
+        ? isOnSite
+          ? `Shoshilinch joyida yuvish hali olinmadi — #${order.orderNumber}`
+          : `Shoshilinch buyurtma hali olinmadi — #${order.orderNumber}`
+        : isOnSite
+          ? `Tezkor joyida yuvish hali olinmadi — #${order.orderNumber}`
+          : `Tezkor buyurtma hali olinmadi — #${order.orderNumber}`;
+      const facts = [
+        `${formatRemaining(waitedLabel)}dan beri kutmoqda`,
+        customer ? `Mijoz: ${customer}` : null,
+      ].filter(Boolean);
+      const base = {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        url: `/orders/${order.id}`,
+        fulfillmentMode: order.fulfillmentMode,
+        minutes: waitedLabel,
+        ...(customer ? { customerName: customer } : {}),
+      };
+
+      const build = (
+        ids: string[],
+        action: string,
+        msg: string,
+      ): RoutedNotification[] =>
+        ids.map((recipientId) => ({
           recipientId,
           category: NotificationCategory.TASK,
-          type: 'express_waiting',
-          title: isOnSite
-            ? `Tezkor joyida yuvish hali olinmadi — #${order.orderNumber}`
-            : `Tezkor buyurtma hali olinmadi — #${order.orderNumber}`,
-          body: isOnSite
-            ? 'Joyida yuvish vazifasini tezroq oling.'
-            : 'Buyurtmani tezroq olib keling.',
-          data: {
-            orderId: order.id,
-            orderNumber: order.orderNumber,
-            url: `/orders/${order.id}`,
-            fulfillmentMode: order.fulfillmentMode,
-            msg: isOnSite ? 'express_waiting_onsite' : 'express_waiting',
-          },
-        }),
-      );
+          type: urgent ? 'urgent_waiting' : 'express_waiting',
+          title,
+          body: [...facts, action].join(' · '),
+          data: { ...base, msg },
+        }));
+
+      const inApp: RoutedNotification[] = [
+        ...build(
+          doers,
+          isOnSite ? "Vazifani o'zingizga oling." : "O'zingizga oling.",
+          urgent
+            ? isOnSite
+              ? 'urgent_waiting_onsite'
+              : 'urgent_waiting'
+            : isOnSite
+              ? 'express_waiting_onsite'
+              : 'express_waiting',
+        ),
+        ...build(
+          watchers,
+          isOnSite ? 'Joyida yuvuvchi tayinlang.' : 'Haydovchi tayinlang.',
+          urgent
+            ? isOnSite
+              ? 'urgent_waiting_onsite_watch'
+              : 'urgent_waiting_watch'
+            : isOnSite
+              ? 'express_waiting_onsite_watch'
+              : 'express_waiting_watch',
+        ),
+      ];
       await this.notifications.deliver(order.companyId, inApp, [], null);
     }
   }
@@ -630,15 +860,17 @@ export class NotificationSchedulerService {
    * Har bosqich guruhi uchun bitta eslatma (claim kaliti).
    */
   private async expressStageStuck(): Promise<void> {
-    const cutoff = new Date(Date.now() - EXPRESS_STAGE_MINUTES * 60_000);
+    const cutoff = new Date(Date.now() - MIN_EXPRESS_STAGE_MINUTES * 60_000);
     const buckets: {
-      key: string;
+      key: 'wash' | 'pack' | 'ready';
       statuses: OrderLifecycleStatus[];
       role: UserRole | null;
-      type: string;
-      title: (n: number) => string;
+      /** Bosqichni bajaradigan xodimga — buyruq. */
       body: string;
-      msg: string;
+      /** Operator/rahbarga — nazorat matni (u ishni o'zi bajarmaydi). */
+      watchBody: string;
+      /** Bosqichni hozir kim bajaryapti — «kimdan so'rash kerak» savoliga javob. */
+      holders: (order: Order) => (string | null | undefined)[];
     }[] = [
       {
         key: 'wash',
@@ -647,10 +879,9 @@ export class NotificationSchedulerService {
           OrderLifecycleStatus.WASHING,
         ],
         role: UserRole.WASHER,
-        type: 'express_stuck_wash',
-        title: (n) => `⚡ Tezkor yuvish kutmoqda — #${n}`,
-        body: 'Tezkor buyurtma — yuvishni birinchi qiling.',
-        msg: 'express_stuck_wash',
+        body: 'Birinchi navbatda tugating.',
+        watchBody: 'Nega kechikayotganini aniqlang.',
+        holders: (order) => (order.items ?? []).map((i) => i.workerId),
       },
       {
         key: 'pack',
@@ -659,10 +890,9 @@ export class NotificationSchedulerService {
           OrderLifecycleStatus.PACKAGING,
         ],
         role: UserRole.PACKAGER,
-        type: 'express_stuck_pack',
-        title: (n) => `⚡ Tezkor qadoqlash kutmoqda — #${n}`,
-        body: 'Tezkor buyurtma — qadoqlashni birinchi qiling.',
-        msg: 'express_stuck_pack',
+        body: 'Birinchi navbatda tugating.',
+        watchBody: 'Nega kechikayotganini aniqlang.',
+        holders: (order) => (order.items ?? []).map((i) => i.packagerId),
       },
       {
         key: 'ready',
@@ -671,68 +901,139 @@ export class NotificationSchedulerService {
           OrderLifecycleStatus.READY_FOR_DELIVERY,
         ],
         role: null,
-        type: 'express_stuck_ready',
-        title: (n) => `⚡ Tezkor yetkazish kutmoqda — #${n}`,
-        body: 'Tezkor buyurtma tayyor — yetkazishni tezroq rejalashtiring.',
-        msg: 'express_stuck_ready',
+        body: 'Tezroq rejalashtiring.',
+        // Bu bosqichda ishni operatorning o'zi qiladi — nazorat matni bir xil.
+        watchBody: 'Tezroq rejalashtiring.',
+        holders: (order) => [order.deliveryDriverId],
       },
     ];
 
     for (const bucket of buckets) {
+      const stuckBase = {
+        status: In(bucket.statuses),
+        updatedAt: LessThanOrEqual(cutoff),
+      };
       const orders = await this.orderRepo.find({
-        where: {
-          priority: OrderPriority.EXPRESS,
-          status: In(bucket.statuses),
-          updatedAt: LessThanOrEqual(cutoff),
-        },
+        where: [
+          { ...stuckBase, isUrgent: true },
+          { ...stuckBase, orderType: OrderType.EXPRESS },
+        ],
+        relations: ['customer', 'items'],
       });
+      if (orders.length === 0) continue;
+      const timings = await this.timings.forCompanies(
+        orders.map((o) => o.companyId),
+      );
 
       for (const order of orders) {
         if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) continue;
+        const rules = timings.get(order.companyId);
+        const stageMinutes =
+          (order.isUrgent
+            ? rules?.[COMPANY_TIMINGS.URGENT_STAGE_MINUTES]
+            : rules?.[COMPANY_TIMINGS.EXPRESS_STAGE_MINUTES]) ?? 0;
+        const stuck = (Date.now() - order.updatedAt.getTime()) / 60_000;
+        if (stuck < stageMinutes) continue;
+        const claimPrefix = order.isUrgent ? 'urgent' : 'express';
         if (
           !(await this.claim(
             order.companyId,
-            `express-${bucket.key}:${order.id}`,
+            `${claimPrefix}-${bucket.key}:${order.id}`,
           ))
         ) {
           continue;
         }
 
-        const recipientIds = new Set<string>(
-          await this.recipients.operatorsAndAdmins(order.companyId),
-        );
-        if (bucket.role) {
-          for (const id of await this.recipients.byRole(
-            order.companyId,
-            bucket.role,
-          )) {
-            recipientIds.add(id);
-          }
-        }
-        if (recipientIds.size === 0) continue;
+        // Bosqichni bajaradigan xodim va uni nazorat qiladigan operator —
+        // ikki xil ish. «Birinchi navbatda tugating» rahbarga tegishli emas.
+        const doers = bucket.role
+          ? await this.recipients.byRole(order.companyId, bucket.role)
+          : [];
+        const watchers = (
+          await this.recipients.operatorsAndAdmins(order.companyId)
+        ).filter((id) => !doers.includes(id));
+        if (doers.length === 0 && watchers.length === 0) continue;
 
-        const inApp: RoutedNotification[] = [...recipientIds].map(
-          (recipientId) => ({
+        const holder = await this.holderLabel(
+          order.companyId,
+          bucket.holders(order),
+        );
+        // Sex ichidagi xabar — buyurtma raqami va kim ushlab turgani yetarli.
+        const holderLine = holder ? `Kimda: ${holder.label}` : null;
+        const urgent = order.isUrgent;
+        const stageLabel =
+          bucket.key === 'wash'
+            ? 'yuvish'
+            : bucket.key === 'pack'
+              ? 'qadoqlash'
+              : 'yetkazish';
+        const title = urgent
+          ? `Shoshilinch buyurtma — ${stageLabel} kutmoqda — #${order.orderNumber}`
+          : `⚡ Tezkor ${stageLabel} kutmoqda — #${order.orderNumber}`;
+        const type = urgent
+          ? `urgent_stuck_${bucket.key}`
+          : `express_stuck_${bucket.key}`;
+        const msg = urgent
+          ? `urgent_stuck_${bucket.key}`
+          : `express_stuck_${bucket.key}`;
+        const watchMsg =
+          bucket.key === 'ready'
+            ? msg
+            : urgent
+              ? `urgent_stuck_${bucket.key}_watch`
+              : `express_stuck_${bucket.key}_watch`;
+        const base = {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          url: `/orders/${order.id}`,
+          fulfillmentMode: order.fulfillmentMode,
+          ...(holder?.role ? { holderRole: holder.role } : {}),
+          ...(holder?.name ? { holderName: holder.name } : {}),
+        };
+        const build = (
+          ids: string[],
+          action: string,
+          msgKey: string,
+        ): RoutedNotification[] =>
+          ids.map((recipientId) => ({
             recipientId,
             category: NotificationCategory.TASK,
-            type: bucket.type,
-            title: bucket.title(order.orderNumber),
-            body: bucket.body,
-            data: {
-              orderId: order.id,
-              orderNumber: order.orderNumber,
-              url: `/orders/${order.id}`,
-              fulfillmentMode: order.fulfillmentMode,
-              msg: bucket.msg,
-            },
-          }),
-        );
+            type,
+            title,
+            body: [holderLine, action].filter(Boolean).join(' · '),
+            data: { ...base, msg: msgKey },
+          }));
+
+        const inApp: RoutedNotification[] = [
+          ...build(doers, bucket.body, msg),
+          ...build(watchers, bucket.watchBody, watchMsg),
+        ];
         await this.notifications.deliver(order.companyId, inApp, [], null);
       }
     }
   }
 
   // ===== Yordamchilar =====
+
+  /**
+   * Bosqichni hozir kim bajarayotgani — birinchi biriktirilgan xodim.
+   * Tezkor buyurtma qotib qolganda «kimdan so'rash kerak» degan savolga
+   * javob beradi; hech kim biriktirilmagan bo'lsa `null`.
+   */
+  private async holderLabel(
+    companyId: string,
+    ids: (string | null | undefined)[],
+  ): Promise<{ label: string; role: string | null; name: string | null } | null> {
+    const first = ids.find((id): id is string => !!id);
+    if (!first) return null;
+    const actor = await this.recipients.actorById(companyId, first);
+    if (!actor.name && !actor.role) return null;
+    return {
+      label: actorLabelUz(actor.role, actor.name),
+      role: actor.role,
+      name: actor.name,
+    };
+  }
 
   // Summani "50 000 so'm" ko'rinishida (mingliklarni ajratib).
   private money(value: string): string {

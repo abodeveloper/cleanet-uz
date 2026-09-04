@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsNotEmpty,
   IsNumber,
@@ -39,6 +40,11 @@ export class CreateCustomerDto {
   @IsOptional()
   @IsEnum(CustomerSegment)
   segment?: CustomerSegment;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  isBlacklisted?: boolean;
 
   @ApiProperty({ enum: CustomerSource })
   @IsEnum(CustomerSource)

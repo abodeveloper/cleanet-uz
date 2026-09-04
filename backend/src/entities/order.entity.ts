@@ -8,7 +8,7 @@ import {
 } from 'typeorm';
 import {
   OrderLifecycleStatus,
-  OrderPriority,
+  OrderType,
   OrderDiscountType,
   OrderIntakeReason,
   OrderLogisticsMode,
@@ -104,26 +104,58 @@ export class Order extends BaseTenantEntity {
   })
   status: OrderLifecycleStatus;
 
+  /**
+   * Buyurtma turi — mijozga beriladigan muddat (standart / tezkor).
+   * Shoshilinchlik bu yerda emas: `isUrgent` alohida bayroq.
+   */
   @Column({
+    name: 'order_type',
     type: 'enum',
-    enum: OrderPriority,
-    default: OrderPriority.NORMAL,
+    enum: OrderType,
+    default: OrderType.STANDARD,
   })
-  priority: OrderPriority;
+  orderType: OrderType;
 
   /**
-   * Tezkor belgisining sababi (mijoz telefon qildi, bugun kerak, …).
-   * Faqat `express` da ma’noli; oddiyga qaytsa tozalanadi.
+   * Shoshilinch — dispetcherlik bayrog'i: «hamma ishni qo'yib, shuni qiling».
+   * Turdan MUSTAQIL: standart buyurtma ham shoshilinchga olinadi. Navbatda
+   * (ish kartalari va ro'yxatlar) eng tepada turadi.
    */
-  @Column({ name: 'priority_reason', type: 'varchar', length: 500, nullable: true })
-  priorityReason: string | null;
+  @Column({ name: 'is_urgent', type: 'boolean', default: false })
+  isUrgent: boolean;
+
+  /** Shoshilinchga olish sababi — majburiy (nizoda dalil). */
+  @Column({ name: 'urgent_reason', type: 'varchar', length: 500, nullable: true })
+  urgentReason: string | null;
+
+  /** Shoshilinchga olingan vaqt (bayroq o'chsa tozalanadi). */
+  @Column({ name: 'urgent_marked_at', type: 'timestamptz', nullable: true })
+  urgentMarkedAt: Date | null;
+
+  /** Shoshilinchga olgan xodim. */
+  @Column({ name: 'urgent_marked_by_id', type: 'uuid', nullable: true })
+  urgentMarkedById: string | null;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'urgent_marked_by_id' })
+  urgentMarkedBy: User | null;
 
   /**
    * Mijozga va’da qilingan muddat (tayyor / yetkazish).
    * Yetkazish rejasidan oldin ham «Bugun / Kechikkan» shu yerdan chiqadi.
+   *
+   * Odatda AVTOMATIK: buyum qo'lga tekkan kundan (`pickedUpAt`) turga mos
+   * kun qo'shiladi (`common/utils/promise-deadline.util.ts`).
    */
   @Column({ name: 'promised_at', type: 'timestamptz', nullable: true })
   promisedAt: Date | null;
+
+  /**
+   * Va'da qo'lda kiritilganmi. `true` bo'lsa avtomatik qayta hisoblash uni
+   * BOSMAYDI — operator mijoz bilan boshqa sanaga kelishgan bo'lishi mumkin.
+   */
+  @Column({ name: 'promise_manual', type: 'boolean', default: false })
+  promiseManual: boolean;
 
   /** Olib kelish: haydovchi yoki mijoz o‘zi. */
   @Column({
@@ -194,6 +226,10 @@ export class Order extends BaseTenantEntity {
   /** Olib kelish: haydovchi yo'lga chiqqan vaqt. */
   @Column({ name: 'pickup_en_route_at', type: 'timestamptz', nullable: true })
   pickupEnRouteAt: Date | null;
+
+  /** Olib kelish: gilamlar mashinaga solingan (sexga hali topshirilmagan). */
+  @Column({ name: 'pickup_in_van_at', type: 'timestamptz', nullable: true })
+  pickupInVanAt: Date | null;
 
   /** Yetkazish: haydovchi yo'lga chiqqan vaqt. */
   @Column({ name: 'delivery_en_route_at', type: 'timestamptz', nullable: true })

@@ -48,6 +48,10 @@ import {
   resolveAllFieldModes,
   sanitizeFieldRules,
 } from '../../common/settings/field-rules';
+import {
+  resolveAllTimings,
+  sanitizeTimingRules,
+} from '../../common/settings/timing-rules';
 import { User } from '../../entities/user.entity';
 import { AuthService } from '../auth/auth.service';
 import { NotificationSettingsService } from '../notifications/notification-settings.service';
@@ -179,10 +183,12 @@ export class CompaniesService {
       waiverMaxAmount: company.waiverMaxAmount,
       waiverCommentThreshold: company.waiverCommentThreshold,
       qualityCallEnabled: company.qualityCallEnabled,
+      autoPromiseEnabled: company.autoPromiseEnabled,
       auditRetentionDays: company.auditRetentionDays,
       orderHistoryRetentionDays: company.orderHistoryRetentionDays,
       actionPermissions: company.actionPermissions,
       fieldRules: company.fieldRules,
+      timingRules: resolveAllTimings(company.timingRules),
       telegramBotUsername: company.telegramBotUsername,
       telegramBotDescription: company.telegramBotDescription,
       // Sir qiymatlar jurnalga XOM holda yozilmaydi: `getOverview` bu
@@ -459,6 +465,7 @@ export class CompaniesService {
       ),
       // Maydon rejimlari — dialoglarda maydonni ko'rsatish/majburlash uchun.
       fieldRules: resolveAllFieldModes(company.fieldRules),
+      timingRules: resolveAllTimings(company.timingRules),
     };
   }
 
@@ -497,6 +504,10 @@ export class CompaniesService {
       company.qualityCallEnabled = dto.qualityCallEnabled;
     }
 
+    if (dto.autoPromiseEnabled !== undefined) {
+      company.autoPromiseEnabled = dto.autoPromiseEnabled;
+    }
+
     if (dto.auditRetentionDays !== undefined) {
       company.auditRetentionDays = dto.auditRetentionDays;
     }
@@ -514,6 +525,10 @@ export class CompaniesService {
 
     if (dto.fieldRules !== undefined) {
       company.fieldRules = sanitizeFieldRules(dto.fieldRules);
+    }
+
+    if (dto.timingRules !== undefined) {
+      company.timingRules = sanitizeTimingRules(dto.timingRules);
     }
 
     if (dto.telegramBotUsername !== undefined) {
@@ -558,13 +573,6 @@ export class CompaniesService {
       company.telegramWebhookSecret = randomBytes(24).toString('hex');
     }
 
-    if (
-      Number(company.waiverCommentThreshold) > Number(company.waiverMaxAmount)
-    ) {
-      throw new BadRequestException(
-        'Izohsiz kechish chegarasi maksimal summadan oshmasligi kerak',
-      );
-    }
 
     const saved = await this.companyRepo.save(company);
     const hasBot = companyHasCustomerBot(saved);
@@ -875,9 +883,11 @@ export class CompaniesService {
       waiverMaxAmount: company.waiverMaxAmount,
       waiverCommentThreshold: company.waiverCommentThreshold,
       qualityCallEnabled: company.qualityCallEnabled,
+      autoPromiseEnabled: company.autoPromiseEnabled,
       // Xom holda (rahbarsiz) — sozlamalar formasi aynan shu qiymatni ko'rsatadi.
       actionPermissions: company.actionPermissions ?? {},
       fieldRules: company.fieldRules ?? {},
+      timingRules: resolveAllTimings(company.timingRules),
       auditRetentionDays: company.auditRetentionDays,
       orderHistoryRetentionDays: company.orderHistoryRetentionDays,
       createdAt: company.createdAt,
@@ -1139,6 +1149,7 @@ export class CompaniesService {
         workRules: {
           actionPermissions: resolveAllActionRoles(company.actionPermissions),
           fieldRules: resolveAllFieldModes(company.fieldRules),
+      timingRules: resolveAllTimings(company.timingRules),
         },
         finance: {
           waiverMaxAmount: company.waiverMaxAmount,
@@ -1146,6 +1157,7 @@ export class CompaniesService {
         },
         quality: {
           qualityCallEnabled: company.qualityCallEnabled,
+          autoPromiseEnabled: company.autoPromiseEnabled,
         },
         notifications,
       },

@@ -11,6 +11,10 @@ import {
   useCompanyAllowedActions,
   useCompanyPermissions,
 } from '@/modules/companies';
+import {
+  resolveOrderLogisticsAttention,
+  type LogisticsAttentionKind,
+} from '@/modules/orders/utils/order-logistics-attention';
 import { useAuthStore } from '@/stores/auth-store';
 import { HelpCircle, Inbox, PackagePlus, RefreshCw, Truck } from 'lucide-react';
 
@@ -64,8 +68,59 @@ function IntakeHoldLine({ order }: { order: Order }) {
   );
 }
 
+const LOGISTICS_CHIP =
+  'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300';
+
+const LOGISTICS_ICON: Record<LogisticsAttentionKind, typeof Truck> = {
+  pickup: PackagePlus,
+  delivery: Truck,
+};
+
+const LOGISTICS_LABEL: Record<LogisticsAttentionKind, string> = {
+  pickup: 'orders.attention.pickupDriverUnassigned',
+  delivery: 'orders.attention.deliveryDriverUnassigned',
+};
+
+const LOGISTICS_HINT: Record<LogisticsAttentionKind, string> = {
+  pickup: 'orders.attention.pickupDriverUnassignedHint',
+  delivery: 'orders.attention.deliveryDriverUnassignedHint',
+};
+
+function LogisticsAttentionLines({ kinds }: { kinds: LogisticsAttentionKind[] }) {
+  const { t } = useTranslation();
+
+  return (
+    <>
+      {kinds.map((kind) => {
+        const Icon = LOGISTICS_ICON[kind];
+        return (
+          <div
+            key={kind}
+            className="min-w-36"
+            title={t(LOGISTICS_HINT[kind])}
+          >
+            <div className="flex items-center gap-1.5">
+              <span
+                className={cn(
+                  'flex size-5 shrink-0 items-center justify-center rounded-md',
+                  LOGISTICS_CHIP,
+                )}
+              >
+                <Icon className="size-3" />
+              </span>
+              <span className="min-w-0 truncate text-xs text-foreground">
+                {t(LOGISTICS_LABEL[kind])}
+              </span>
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 /**
- * E'tibor: operatsion holdlar (sexga qabul) + kassa tasdig'i.
+ * E'tibor: operatsion holdlar (sexga qabul) + kassa tasdig'i + logistika.
  * Mahsulot Holatidan ajratilgan.
  */
 export function OrderAttentionCell({ order }: { order: Order }) {
@@ -75,18 +130,23 @@ export function OrderAttentionCell({ order }: { order: Order }) {
   const canSeeIntake = canAccessIntake(role, perms, allowedActions);
 
   const hasIntake = canSeeIntake && order.status === 'pending_intake';
+  const logisticsAttention = resolveOrderLogisticsAttention(order);
+  const hasLogistics = logisticsAttention.length > 0;
   const hasPayment =
     Number(order.pendingCashAmount ?? 0) > 0 ||
     Number(order.pendingClickAmount ?? 0) > 0 ||
     Number(order.pendingTerminalAmount ?? 0) > 0;
 
-  if (!hasIntake && !hasPayment) {
-    return <span className="text-muted-foreground">—</span>;
+  if (!hasIntake && !hasLogistics && !hasPayment) {
+    return null;
   }
 
   return (
     <div className="flex min-w-0 flex-col gap-2.5">
       {hasIntake ? <IntakeHoldLine order={order} /> : null}
+      {hasLogistics ? (
+        <LogisticsAttentionLines kinds={logisticsAttention} />
+      ) : null}
       {hasPayment ? (
         <PendingPaymentBreakdown
           dense

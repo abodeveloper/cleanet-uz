@@ -23,6 +23,12 @@ import {
   DomainAuditEntityType,
   WaiverType,
 } from '../../common/enums';
+import {
+  DIGITAL_HANDOVER_PENALTY_TYPE,
+  disputeChargesEmployee,
+  HandoverDisputeReason,
+  isDigitalPaymentMethod,
+} from '../../common/settings/handover-dispute';
 import { TenantService } from '../../common/services/tenant.service';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 import { AuthUser } from '../../common/interfaces/auth.interface';
@@ -33,18 +39,26 @@ import { OrderActivityLog } from '../../entities/order-activity-log.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { Payment } from '../../entities/payment.entity';
 import {
+  PayrollAdjustment,
+  PayrollAdjustmentType,
+} from '../../entities/payroll-adjustment.entity';
+import {
   CollectAdvanceDto,
   CollectPaymentDto,
   CompleteOrderDto,
   CreatePaymentDto,
   RefundPaymentDto,
   RepayDebtDto,
+  ResolveDigitalHandoverDto,
   TenderLineDto,
 } from './dto/payment.dto';
 import { PayrollService } from '../payroll/payroll.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { FinancialAuditService } from '../../common/services/financial-audit.service';
 import { DomainAuditService } from '../../common/services/domain-audit.service';
+import { WaiverRequest } from '../../entities/waiver-request.entity';
+import { StaffLiability } from '../../entities/staff-liability.entity';
+import { WaiverRequestsService } from './waiver-requests.service';
 
 @Injectable()
 export class PaymentsService {
@@ -66,6 +80,7 @@ export class PaymentsService {
     private readonly ledgerService: LedgerService,
     private readonly audit: FinancialAuditService,
     private readonly domainAudit: DomainAuditService,
+    private readonly waiverRequests: WaiverRequestsService,
   ) {}
 
   /**
@@ -421,10 +436,14 @@ export class PaymentsService {
       }
 
       const paid = this.assertValidTenderLines(dto.lines);
-      const remaining =
-        Number(order.totalAmount) -
-        Number(order.paidAmount) -
-        Number(order.waivedAmount);
+      const pendingWaivers = await this.waiverRequests.sumPendingForOrder(
+        manager,
+        order.id,
+      );
+      const remaining = this.waiverRequests.orderRemainingBalance(
+        order,
+        pendingWaivers,
+      );
       if (paid > remaining + 0.01) {
         throw new BadRequestException(
           `To'lov summasi qoldiq qarzdan (${remaining.toFixed(2)}) oshmasligi kerak`,
@@ -438,10 +457,9 @@ export class PaymentsService {
         );
       }
 
-      // Qoldiqning bir qismini kechish (write-off) — pul emas, darhol qo'llanadi
       if (waive > 0) {
         const company = await this.getCompanySettings(manager, companyId);
-        await this.applyWaiver(
+        await this.waiverRequests.processWaiver(
           manager,
           order,
           company,
@@ -553,6 +571,11 @@ export class PaymentsService {
       }
       if (!order.items.length) {
         throw new BadRequestException('Avval mijoz buyumlarini kiriting');
+      }
+      if (order.pickupInVanAt) {
+        throw new BadRequestException(
+          'Gilamlar mashinada — avans uchun avval mashinadan qaytaring',
+        );
       }
 
       // Bir buyurtmaga bir vaqtda faqat bitta kutilayotgan naqd bo'lishi mumkin.
@@ -684,6 +707,11 @@ export class PaymentsService {
     }
     if (payment.status !== PaymentStatus.PENDING) {
       throw new BadRequestException("Tasdiqlangan avansni tahrirlab bo'lmaydi");
+    }
+    if (payment.order?.pickupInVanAt) {
+      throw new BadRequestException(
+        'Gilamlar mashinada — avans uchun avval mashinadan qaytaring',
+      );
     }
     return payment;
   }
@@ -1045,6 +1073,233 @@ export class PaymentsService {
     });
   }
 
+  /**
+   * Click/terminal: chek/kabinet bo‘yicha tasdiqlash yoki rad.
+   * Farq firibgarlikda — xodim jarimasi; xato/kam to‘lovda — mijoz qarzi.
+   */
+  async resolveDigitalHandover(
+    paymentId: string,
+    dto: ResolveDigitalHandoverDto,
+    user: AuthUser,
+  ) {
+    if (
+      user.role !== UserRole.COMPANY_ADMIN &&
+      user.role !== UserRole.CASHIER
+    ) {
+      throw new ForbiddenException(
+        'Faqat admin yoki kassir click/terminalni tekshirishi mumkin',
+      );
+    }
+
+    const companyId = this.tenantService.requireCompanyId();
+    const verified = Number(dto.verifiedAmount);
+    if (!Number.isFinite(verified) || verified < 0) {
+      throw new BadRequestException('Tasdiqlangan summa noto‘g‘ri');
+    }
+
+    return this.dataSource.transaction(async (manager) => {
+      const ref = await manager.findOne(Payment, {
+        where: { id: paymentId, companyId },
+        select: { id: true, orderId: true },
+      });
+      if (!ref) throw new NotFoundException("To'lov topilmadi");
+
+      await manager.findOne(Order, {
+        where: { id: ref.orderId, companyId },
+        lock: { mode: 'for_no_key_update' },
+      });
+
+      const payment = await manager.findOne(Payment, {
+        where: { id: paymentId, companyId },
+        relations: ['order', 'order.customer', 'collectedBy'],
+      });
+      if (!payment) throw new NotFoundException("To'lov topilmadi");
+      if (payment.status !== PaymentStatus.PENDING) {
+        throw new BadRequestException("Bu to'lov allaqachon ko‘rib chiqilgan");
+      }
+      if (!isDigitalPaymentMethod(payment.paymentMethod)) {
+        throw new BadRequestException(
+          'Bu amal faqat click/terminal uchun. Naqd uchun oddiy qabuldan foydalaning.',
+        );
+      }
+
+      const claimed = Number(payment.amount);
+      if (verified > claimed + 0.01) {
+        throw new BadRequestException(
+          `Tasdiqlangan summa yozilganidan (${claimed.toFixed(2)}) oshmasligi kerak`,
+        );
+      }
+
+      const shortfall = Number((claimed - verified).toFixed(2));
+      const hasShortfall = shortfall > 0.01;
+      const note = dto.note?.trim() || null;
+
+      let reason: HandoverDisputeReason | null = null;
+      if (hasShortfall) {
+        if (!dto.reason) {
+          throw new BadRequestException('Farq sababi majburiy');
+        }
+        if (!note) {
+          throw new BadRequestException('Farq izohi majburiy');
+        }
+        reason = dto.reason;
+      }
+
+      // Farqsiz to‘liq tasdiq — oddiy confirm yo‘li.
+      if (!hasShortfall) {
+        payment.status = PaymentStatus.COMPLETED;
+        payment.confirmedById = user.userId;
+        payment.confirmedAt = new Date();
+        await manager.save(payment);
+        await this.applyConfirmedPayment(manager, payment, user);
+        await this.activityLogService.log(
+          {
+            orderId: payment.orderId,
+            activityType: OrderActivityType.PAYMENT_HANDOVER_CONFIRMED,
+            performedById: user.userId,
+            performedByRole: user.role,
+            metadata: {
+              amount: payment.amount,
+              paymentMethod: payment.paymentMethod,
+              paymentId: payment.id,
+              collectedById: payment.collectedById,
+              collectedByName: payment.collectedBy?.fullName ?? null,
+              collectedByRole: payment.collectedBy?.role ?? null,
+              driverId: payment.collectedById,
+              driverName: payment.collectedBy?.fullName ?? null,
+              advance: payment.type === PaymentType.ADVANCE,
+              partial: false,
+            },
+          },
+          manager,
+        );
+        return manager.findOne(Payment, {
+          where: { id: paymentId },
+          relations: ['order', 'order.customer', 'collectedBy', 'confirmedBy'],
+        });
+      }
+
+      const chargeEmployee = disputeChargesEmployee(reason!);
+      let adjustmentId: string | null = null;
+
+      if (verified > 0.01) {
+        payment.amount = verified.toFixed(2);
+        payment.status = PaymentStatus.COMPLETED;
+        payment.confirmedById = user.userId;
+        payment.confirmedAt = new Date();
+        await manager.save(payment);
+        await this.applyConfirmedPayment(manager, payment, user);
+      } else {
+        payment.status = PaymentStatus.REJECTED;
+        payment.confirmedById = user.userId;
+        payment.confirmedAt = new Date();
+        await manager.save(payment);
+      }
+
+      if (chargeEmployee) {
+        if (!payment.collectedById) {
+          throw new BadRequestException(
+            'Yig‘uvchi topilmadi — jarima yozib bo‘lmaydi',
+          );
+        }
+        const orderNum = payment.order?.orderNumber;
+        const methodLabel =
+          payment.paymentMethod === PaymentMethod.CLICK ? 'Click' : 'Terminal';
+        const adjNote =
+          note ||
+          (orderNum != null
+            ? `${methodLabel} farqi (#${orderNum})`
+            : `${methodLabel} farqi`);
+        const now = new Date();
+        const adjustment = await manager.save(
+          manager.create(PayrollAdjustment, {
+            companyId,
+            workerId: payment.collectedById,
+            type: PayrollAdjustmentType.PENALTY,
+            amount: shortfall.toFixed(2),
+            note: adjNote,
+            penaltyType: DIGITAL_HANDOVER_PENALTY_TYPE,
+            orderId: payment.orderId,
+            paymentId: payment.id,
+            recordedAt: now,
+            recordedById: user.userId,
+          }),
+        );
+        await this.ledgerService.postSource(
+          manager,
+          LedgerService.deriveFromAdjustment(adjustment),
+          { createdById: user.userId },
+        );
+        adjustmentId = adjustment.id;
+        // paidAmount o‘zgarmaydi — mijoz «to‘lagan», zarar xodimdan.
+      } else {
+        const order = payment.order;
+        order.paidAmount = Math.max(
+          0,
+          Number(order.paidAmount) - shortfall,
+        ).toFixed(2);
+        await manager.save(order);
+        await this.recomputeCustomerDebt(manager, order.customerId);
+      }
+
+      await this.activityLogService.log(
+        {
+          orderId: payment.orderId,
+          activityType: OrderActivityType.PAYMENT_HANDOVER_REJECTED,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            paymentId: payment.id,
+            paymentMethod: payment.paymentMethod,
+            claimedAmount: claimed.toFixed(2),
+            verifiedAmount: verified.toFixed(2),
+            shortfall: shortfall.toFixed(2),
+            reason,
+            note,
+            chargeEmployee,
+            adjustmentId,
+            collectedById: payment.collectedById,
+            collectedByName: payment.collectedBy?.fullName ?? null,
+            collectedByRole: payment.collectedBy?.role ?? null,
+            amount: shortfall.toFixed(2),
+          },
+        },
+        manager,
+      );
+
+      if (verified > 0.01) {
+        await this.activityLogService.log(
+          {
+            orderId: payment.orderId,
+            activityType: OrderActivityType.PAYMENT_HANDOVER_CONFIRMED,
+            performedById: user.userId,
+            performedByRole: user.role,
+            metadata: {
+              amount: verified.toFixed(2),
+              paymentMethod: payment.paymentMethod,
+              paymentId: payment.id,
+              collectedById: payment.collectedById,
+              collectedByName: payment.collectedBy?.fullName ?? null,
+              collectedByRole: payment.collectedBy?.role ?? null,
+              driverId: payment.collectedById,
+              driverName: payment.collectedBy?.fullName ?? null,
+              advance: payment.type === PaymentType.ADVANCE,
+              partial: true,
+              shortfall: shortfall.toFixed(2),
+              reason,
+            },
+          },
+          manager,
+        );
+      }
+
+      return manager.findOne(Payment, {
+        where: { id: paymentId },
+        relations: ['order', 'order.customer', 'collectedBy', 'confirmedBy'],
+      });
+    });
+  }
+
   async confirmDriverHandover(driverId: string, user: AuthUser) {
     if (
       user.role !== UserRole.COMPANY_ADMIN &&
@@ -1063,13 +1318,14 @@ export class PaymentsService {
           companyId,
           collectedById: driverId,
           status: PaymentStatus.PENDING,
+          paymentMethod: PaymentMethod.CASH,
         },
         relations: ['order', 'order.customer', 'collectedBy'],
       });
 
       if (!pending.length) {
         throw new BadRequestException(
-          "Bu xodimda kutilayotgan to'lov yo'q",
+          "Bu xodimda kutilayotgan naqd to'lov yo'q (click/terminal alohida tekshiriladi)",
         );
       }
 
@@ -1179,10 +1435,14 @@ export class PaymentsService {
       }
 
       const paid = this.assertValidTenderLines(dto.lines);
-      const remaining =
-        Number(order.totalAmount) -
-        Number(order.paidAmount) -
-        Number(order.waivedAmount);
+      const pendingWaivers = await this.waiverRequests.sumPendingForOrder(
+        manager,
+        order.id,
+      );
+      const remaining = this.waiverRequests.orderRemainingBalance(
+        order,
+        pendingWaivers,
+      );
       if (paid > remaining + 0.01) {
         throw new BadRequestException(
           `To'lov summasi qoldiq qarzdan (${remaining.toFixed(2)}) oshmasligi kerak`,
@@ -1198,7 +1458,7 @@ export class PaymentsService {
 
       if (waive > 0) {
         const company = await this.getCompanySettings(manager, companyId);
-        await this.applyWaiver(
+        await this.waiverRequests.processWaiver(
           manager,
           order,
           company,
@@ -1281,8 +1541,13 @@ export class PaymentsService {
       if (payment.status === PaymentStatus.REFUNDED) {
         throw new BadRequestException("Bu to'lov allaqachon qaytarilgan");
       }
-      if (payment.status === PaymentStatus.FAILED) {
-        throw new BadRequestException("Muvaffaqiyatsiz to'lovni qaytarib bo'lmaydi");
+      if (
+        payment.status === PaymentStatus.FAILED ||
+        payment.status === PaymentStatus.REJECTED
+      ) {
+        throw new BadRequestException(
+          "Rad etilgan yoki muvaffaqiyatsiz to'lovni qaytarib bo‘lmaydi",
+        );
       }
 
       const full = Number(payment.amount);
@@ -1408,13 +1673,29 @@ export class PaymentsService {
         throw new BadRequestException("Bu mijozda qarz yo'q");
       }
 
-      let amount = dto.amount;
+      const tenderLines =
+        dto.lines && dto.lines.length > 0
+          ? dto.lines
+          : Number(dto.amount) > 0.01
+            ? [
+                {
+                  paymentMethod: dto.paymentMethod!,
+                  amount: dto.amount!,
+                },
+              ]
+            : [];
+
+      let amount =
+        tenderLines.length > 0
+          ? this.assertValidTenderLines(tenderLines)
+          : Number(dto.amount ?? 0);
+
       if (amount > debt + 0.01) {
         throw new BadRequestException(
           `To'lov summasi qarzdan (${debt.toFixed(2)}) oshmasligi kerak`,
         );
       }
-      if (amount > 0.01 && !dto.paymentMethod) {
+      if (amount > 0.01 && tenderLines.length === 0) {
         throw new BadRequestException("To'lov usuli tanlanishi shart");
       }
 
@@ -1431,7 +1712,7 @@ export class PaymentsService {
         );
       }
 
-      const isAdmin = user.role === UserRole.COMPANY_ADMIN;
+
       let waiveReason = '';
       let company: Company | null = null;
       let waiveType: WaiverType | undefined;
@@ -1447,19 +1728,11 @@ export class PaymentsService {
         }
         waiveType = dto.waiveType;
         company = await this.getCompanySettings(manager, companyId);
-        const max = Number(company.waiverMaxAmount);
-        // Admin limitdan tashqari (hatto kechish o‘chirilgan bo‘lsa ham) kechira oladi
-        if (!isAdmin && max <= 0) {
-          throw new BadRequestException(
-            "Bu korxonada kechib yuborish o'chirilgan",
-          );
-        }
-        waiveReason = this.resolveWaiverComment(
+        waiveReason = this.waiverRequests.resolveRepayWaiverComment(
           company,
           waive,
           dto.waiveReason,
           waiveType,
-          { requireTypeComment: true },
         );
       }
 
@@ -1476,69 +1749,78 @@ export class PaymentsService {
       });
 
       const allocations: { orderId: string; amount: string }[] = [];
-      for (const order of orders) {
-        if (amount <= 0.01) break;
-        const orderRemaining =
-          Number(order.totalAmount) -
-          Number(order.paidAmount) -
-          Number(order.waivedAmount);
-        if (orderRemaining <= 0.01) continue;
+      let paidLeft = amount;
 
-        const alloc = Math.min(orderRemaining, amount);
-        order.paidAmount = (Number(order.paidAmount) + alloc).toFixed(2);
-        await manager.save(order);
+      for (const line of tenderLines) {
+        let lineLeft = line.amount;
+        for (const order of orders) {
+          if (lineLeft <= 0.01) break;
+          const pendingWaivers = await this.waiverRequests.sumPendingForOrder(
+            manager,
+            order.id,
+          );
+          const orderRemaining = this.waiverRequests.orderRemainingBalance(
+            order,
+            pendingWaivers,
+          );
+          if (orderRemaining <= 0.01) continue;
 
-        const debtPayment = await manager.save(
-          manager.create(Payment, {
-            companyId,
+          const alloc = Math.min(orderRemaining, lineLeft);
+          order.paidAmount = (Number(order.paidAmount) + alloc).toFixed(2);
+          await manager.save(order);
+
+          const debtPayment = await manager.save(
+            manager.create(Payment, {
+              companyId,
+              orderId: order.id,
+              amount: alloc.toFixed(2),
+              paymentMethod: line.paymentMethod,
+              receiptUrl: line.receiptUrl ?? null,
+              status: PaymentStatus.COMPLETED,
+              type: PaymentType.DEBT_REPAYMENT,
+              confirmedById: user.userId,
+              confirmedAt: new Date(),
+              recordedById: user.userId,
+            }),
+          );
+          await this.postPaymentToLedger(manager, debtPayment, user.userId);
+
+          await this.activityLogService.log({
             orderId: order.id,
-            amount: alloc.toFixed(2),
-            paymentMethod: dto.paymentMethod!,
-            status: PaymentStatus.COMPLETED,
-            type: PaymentType.DEBT_REPAYMENT,
-            confirmedById: user.userId,
-            confirmedAt: new Date(),
-            recordedById: user.userId,
-          }),
-        );
-        await this.postPaymentToLedger(manager, debtPayment, user.userId);
+            activityType: OrderActivityType.DEBT_REPAID,
+            performedById: user.userId,
+            performedByRole: user.role,
+            metadata: {
+              amount: alloc.toFixed(2),
+              paymentMethod: line.paymentMethod,
+            },
+          });
 
-        await this.activityLogService.log({
-          orderId: order.id,
-          activityType: OrderActivityType.DEBT_REPAID,
-          performedById: user.userId,
-          performedByRole: user.role,
-          metadata: {
-            amount: alloc.toFixed(2),
-            paymentMethod: dto.paymentMethod,
-          },
-        });
-
-        allocations.push({ orderId: order.id, amount: alloc.toFixed(2) });
-        amount -= alloc;
+          allocations.push({ orderId: order.id, amount: alloc.toFixed(2) });
+          lineLeft -= alloc;
+          paidLeft -= alloc;
+        }
       }
 
-      // Qolgan kechish — har buyurtma uchun jami limit (admin — limitsiz)
+      // Qolgan kechish — FIFO bo‘yicha (kassir/admin, limit yo‘q)
       let waiveLeft = waive;
       const waived: { orderId: string; amount: string }[] = [];
-      const waiverMax = company ? Number(company.waiverMaxAmount) : 0;
       for (const order of orders) {
         if (waiveLeft <= 0.01) break;
-        const orderRemaining =
-          Number(order.totalAmount) -
-          Number(order.paidAmount) -
-          Number(order.waivedAmount);
+        const pendingWaivers = await this.waiverRequests.sumPendingForOrder(
+          manager,
+          order.id,
+        );
+        const orderRemaining = this.waiverRequests.orderRemainingBalance(
+          order,
+          pendingWaivers,
+        );
         if (orderRemaining <= 0.01) continue;
 
-        const orderRoom = isAdmin
-          ? Number.POSITIVE_INFINITY
-          : waiverMax - Number(order.waivedAmount);
-        if (orderRoom <= 0.01) continue;
-
-        const chunk = Math.min(orderRemaining, waiveLeft, orderRoom);
+        const chunk = Math.min(orderRemaining, waiveLeft);
         if (chunk <= 0.01) continue;
 
-        await this.recordOrderWaiver(
+        await this.waiverRequests.recordRepayWaiver(
           manager,
           order,
           chunk,
@@ -1552,7 +1834,7 @@ export class PaymentsService {
 
       if (waive > 0.01 && waiveLeft > 0.01) {
         throw new BadRequestException(
-          `Kechishni to‘liq qo‘llab bo‘lmadi — buyurtmalar bo‘yicha kechish limiti yetarli emas ` +
+          `Kechishni to‘liq qo‘llab bo‘lmadi — qoldiq yetarli emas ` +
             `(so‘ralgan ${waive.toFixed(2)}, qo‘llanilmagan ${waiveLeft.toFixed(2)})`,
         );
       }
@@ -1561,7 +1843,7 @@ export class PaymentsService {
 
       return {
         customerId,
-        paid: (dto.amount - Math.max(0, amount)).toFixed(2),
+        paid: (amount - Math.max(0, paidLeft)).toFixed(2),
         waived: (waive - Math.max(0, waiveLeft)).toFixed(2),
         debtBalance: newDebt,
         allocations,
@@ -1701,10 +1983,14 @@ export class PaymentsService {
     user?: AuthUser,
     debtDueAt?: string,
   ) {
-    const remaining =
-      Number(order.totalAmount) -
-      Number(order.paidAmount) -
-      Number(order.waivedAmount);
+    const pendingWaivers = await this.waiverRequests.sumPendingForOrder(
+      manager,
+      order.id,
+    );
+    const remaining = this.waiverRequests.orderRemainingBalance(
+      order,
+      pendingWaivers,
+    );
 
     order.status = OrderLifecycleStatus.COMPLETED;
     order.completedAt ??= new Date();
@@ -1809,180 +2095,16 @@ export class PaymentsService {
     return company;
   }
 
-  /**
-   * Kechish summasini korxona sozlamalariga qarshi tekshiradi va yakuniy izohni
-   * qaytaradi (chegaradan kichik summa uchun avtomatik izoh). Qoidabuzarlikda
-   * `BadRequestException` tashlaydi.
-   *
-   * Limit **butun buyurtma** bo‘yicha: `alreadyWaivedOnOrder + waiveAmount ≤ waiverMaxAmount`.
-   */
-  private resolveWaiverReason(
-    company: Company,
-    waiveAmount: number,
-    maxWaivable: number,
-    waiveReason?: string,
-    alreadyWaivedOnOrder = 0,
-    waiveType?: WaiverType,
-  ): string {
-    const max = Number(company.waiverMaxAmount);
-    if (max <= 0) {
-      throw new BadRequestException("Bu korxonada kechib yuborish o'chirilgan");
-    }
-
-    const prior = Math.max(0, alreadyWaivedOnOrder);
-    const orderRoom = max - prior;
-    if (waiveAmount > orderRoom + 0.01) {
-      throw new BadRequestException(
-        `Bu buyurtma uchun kechish maksimali ${max.toFixed(2)}. ` +
-          `Allaqachon kechilgan: ${prior.toFixed(2)}. ` +
-          `Qolgan ruxsat: ${Math.max(0, orderRoom).toFixed(2)}`,
-      );
-    }
-    if (waiveAmount > maxWaivable + 0.01) {
-      throw new BadRequestException(
-        `Kechish summasi qoldiqdan (${maxWaivable.toFixed(2)}) oshmasligi kerak`,
-      );
-    }
-
-    return this.resolveWaiverComment(company, waiveAmount, waiveReason, waiveType);
-  }
-
-  /**
-   * Izoh / avtomatik izoh.
-   * `requireTypeComment` (qarz to‘lash): tur majburiy mantiq — `other` da izoh shart;
-   * boshqa turlarda izoh ixtiyoriy (turning o‘zi yetarli).
-   */
-  private resolveWaiverComment(
-    company: Company,
-    waiveAmount: number,
-    waiveReason?: string,
-    waiveType?: WaiverType,
-    opts?: { requireTypeComment?: boolean },
-  ): string {
-    const reason = (waiveReason ?? '').trim();
-    const typeLabels: Record<WaiverType, string> = {
-      [WaiverType.THRESHOLD]: 'Limit ichida',
-      [WaiverType.UNCOLLECTIBLE]: 'Mijozdan pul olib bo‘lmadi',
-      [WaiverType.GOODWILL]: 'Ixtiyoriy kechish',
-      [WaiverType.QUALITY]: 'Sifat / shikoyat',
-      [WaiverType.ERROR]: 'Xato hisob',
-      [WaiverType.OTHER]: 'Boshqa',
-    };
-
-    if (opts?.requireTypeComment) {
-      if (!waiveType) {
-        throw new BadRequestException('Kechish turi tanlanishi shart');
-      }
-      if (waiveType === WaiverType.OTHER && !reason) {
-        throw new BadRequestException('«Boshqa» turi uchun izoh majburiy');
-      }
-      const label = typeLabels[waiveType];
-      return reason ? `${label}: ${reason}` : label;
-    }
-
-    const threshold = Number(company.waiverCommentThreshold);
-    if (waiveType) {
-      if (waiveType === WaiverType.OTHER && !reason) {
-        throw new BadRequestException('«Boshqa» turi uchun izoh majburiy');
-      }
-      if (
-        waiveAmount > threshold + 0.01 &&
-        !reason &&
-        waiveType === WaiverType.OTHER
-      ) {
-        throw new BadRequestException('Kechish uchun izoh kiritilishi shart');
-      }
-      const label = typeLabels[waiveType];
-      if (reason) return `${label}: ${reason}`;
-      if (waiveAmount > threshold + 0.01) {
-        // Katta summa — tur yetarli (other dan tashqari)
-        return label;
-      }
-      return label;
-    }
-
-    if (waiveAmount > threshold + 0.01) {
-      if (!reason) {
-        throw new BadRequestException('Kechish uchun izoh kiritilishi shart');
-      }
-      return reason;
-    }
-    return reason || `Kichik summa (${waiveAmount.toFixed(2)} so'm) kechildi`;
-  }
-
-  /**
-   * Bitta buyurtma qoldig'ining bir qismini "kechib yuboradi" (write-off).
-   * Kechilgan summa qarzga ham, daromadga ham qo'shilmaydi.
-   * Korxona limiti buyurtma bo‘yicha jami (`waivedAmount + yangi`) bilan tekshiriladi.
-   */
-  private async applyWaiver(
-    manager: DataSource['manager'],
-    order: Order,
-    company: Company,
-    waiveAmount: number | undefined,
-    waiveReason: string | undefined,
-    maxWaivable: number,
-    user?: AuthUser,
-    waiveType?: WaiverType,
-  ): Promise<void> {
-    if (!waiveAmount || waiveAmount <= 0) {
-      return;
-    }
-
-    const reason = this.resolveWaiverReason(
-      company,
-      waiveAmount,
-      maxWaivable,
-      waiveReason,
-      Number(order.waivedAmount),
-      waiveType,
+  /** Tasdiqlash/rad etishdan keyin mijoz qarzini yangilash. */
+  async refreshCustomerDebt(customerId: string): Promise<void> {
+    await this.dataSource.transaction((manager) =>
+      this.recomputeCustomerDebt(manager, customerId),
     );
-
-    // Tur tanlanmagan + izohsiz limit ichida → alohida «threshold» (goodwill emas)
-    const threshold = Number(company.waiverCommentThreshold);
-    const effectiveType =
-      waiveType ??
-      (waiveAmount <= threshold + 0.01 ? WaiverType.THRESHOLD : undefined);
-
-    await this.recordOrderWaiver(
-      manager,
-      order,
-      waiveAmount,
-      reason,
-      user,
-      effectiveType,
-    );
-  }
-
-  /** Buyurtmaga kechilgan summani yozadi va tarixga qo'shadi. */
-  private async recordOrderWaiver(
-    manager: DataSource['manager'],
-    order: Order,
-    waiveAmount: number,
-    reason: string,
-    user?: AuthUser,
-    waiveType?: WaiverType,
-  ): Promise<void> {
-    order.waivedAmount = (Number(order.waivedAmount) + waiveAmount).toFixed(2);
-    order.waiveReason = reason;
-    await manager.save(order);
-
-    await this.activityLogService.log({
-      orderId: order.id,
-      activityType: OrderActivityType.AMOUNT_WAIVED,
-      performedById: user?.userId ?? null,
-      performedByRole: user?.role ?? null,
-      metadata: {
-        amount: waiveAmount.toFixed(2),
-        reason,
-        ...(waiveType ? { waiveType } : {}),
-      },
-    });
   }
 
   /**
    * Mijozning qarz balansini uning buyurtmalaridan qayta hisoblaydi:
-   * debtBalance = Σ (yopilgan buyurtmalar bo'yicha total − paid − waived).
+   * debtBalance = Σ (yopilgan buyurtmalar bo'yicha total − paid − waived − pending kechish).
    * paidAmount ga haydovchi yig'gan (PENDING) summalar ham kiradi — ular
    * mijoz qarzi emas, haydovchi → kassa majburiyati.
    */
@@ -1990,10 +2112,15 @@ export class PaymentsService {
     manager: DataSource['manager'],
     customerId: string,
   ): Promise<string> {
+    const pendingSub = this.waiverRequests.recomputeCustomerDebtSql();
     const row = await manager
       .createQueryBuilder(Order, 'o')
       .select(
-        'COALESCE(SUM(GREATEST(CAST(o.total_amount AS DECIMAL) - CAST(o.paid_amount AS DECIMAL) - CAST(o.waived_amount AS DECIMAL), 0)), 0)',
+        `COALESCE(SUM(GREATEST(
+          CAST(o.total_amount AS DECIMAL)
+          - CAST(o.paid_amount AS DECIMAL)
+          - CAST(o.waived_amount AS DECIMAL)
+          - ${pendingSub}, 0)), 0)`,
         'debt',
       )
       .where('o.customer_id = :customerId', { customerId })

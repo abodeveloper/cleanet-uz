@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import type { FieldValues, Path, PathValue } from 'react-hook-form';
 import L from 'leaflet';
@@ -13,6 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useTranslation } from '@/i18n';
 import {
@@ -23,6 +24,7 @@ import {
   getBrowserGeolocation,
   getDefaultMapCenter,
   reverseGeocode,
+  safeInvalidateMapSize,
   type GeolocationErrorCode,
   type MapCoordinates,
 } from '@/lib/map-utils';
@@ -33,6 +35,8 @@ type CustomerLocationPickerProps<T extends FieldValues> = {
   latName?: Path<T>;
   lngName?: Path<T>;
   addressName?: Path<T>;
+  /** Ko'p hollarda joylashuv kiritilmaydi — xarita faqat belgilanganda ochiladi. */
+  collapsible?: boolean;
 };
 
 function toCoords(lat?: number | null, lng?: number | null): MapCoordinates | null {
@@ -48,6 +52,7 @@ export function CustomerLocationPicker<T extends FieldValues>({
   latName = 'locationLat' as Path<T>,
   lngName = 'locationLng' as Path<T>,
   addressName = 'address' as Path<T>,
+  collapsible = false,
 }: CustomerLocationPickerProps<T>) {
   const { t } = useTranslation();
   const form = useFormContext<T>();
@@ -56,7 +61,7 @@ export function CustomerLocationPicker<T extends FieldValues>({
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
   const accuracyCircleRef = useRef<L.Circle | null>(null);
-  const [mapReady, setMapReady] = useState(false);
+  const hadCoordsRef = useRef(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
@@ -66,6 +71,9 @@ export function CustomerLocationPicker<T extends FieldValues>({
   const lat = useWatch({ control: form.control, name: latName }) as number | null | undefined;
   const lng = useWatch({ control: form.control, name: lngName }) as number | null | undefined;
   const address = useWatch({ control: form.control, name: addressName }) as string | undefined;
+  const coords = toCoords(lat, lng);
+  const [mapExpanded, setMapExpanded] = useState(() => !collapsible || !!coords);
+  const mapActive = !collapsible || mapExpanded;
 
   const setLocation = useCallback(
     (coords: MapCoordinates | null, nextAddress?: string) => {
@@ -89,14 +97,22 @@ export function CustomerLocationPicker<T extends FieldValues>({
   const updateMarkerPopup = useCallback(
     (coords: MapCoordinates, label?: string | null) => {
       const marker = markerRef.current;
-      if (!marker) return;
+      const map = mapRef.current;
+      if (!marker || !map) return;
 
       const lines = [
         label?.trim() || null,
         formatCoordinates(coords[0], coords[1]),
       ].filter(Boolean);
 
-      marker.bindPopup(lines.join('<br/>')).openPopup();
+      marker.bindPopup(lines.join('<br/>'));
+      try {
+        if (map.getContainer().clientWidth > 0) {
+          marker.openPopup();
+        }
+      } catch {
+        // Xarita hali o'lcham olmagan — popup keyin ochiladi.
+      }
     },
     [],
   );
@@ -136,15 +152,7 @@ export function CustomerLocationPicker<T extends FieldValues>({
     ) => Promise<void>
   >(undefined);
 
-  // Render davomida ref'ga yozib bo'lmaydi (React qoidasi), lekin bu funksiya
-  // eng so'nggi props/holatni ko'rishi kerak — shuning uchun har renderdan
-  // keyin effektda yangilanadi. Uni faqat foydalanuvchi amali (xarita bosish,
-  // qidiruv) chaqiradi, ya'ni effekt allaqachon ishlab bo'lgan bo'ladi.
-  useEffect(() => {
-    // Bu yerda halqa bor: `placeMarker` marker sudralganda `applyCoords` ni
-    // chaqiradi, `applyCoords` esa `placeMarker` ni. Ikkisini bir-biriga
-    // to'g'ridan-to'g'ri bog'lab bo'lmaydi, shuning uchun ref orqali ulanadi.
-    // eslint-disable-next-line react-hooks/immutability
+  useLayoutEffect(() => {
     applyCoordsRef.current = async (coords, options = {}) => {
       const { moveMap = true, fillAddressIfEmpty = false, popupLabel = null } = options;
 
@@ -169,102 +177,100 @@ export function CustomerLocationPicker<T extends FieldValues>({
         setResolvedAddress(null);
       }
     };
-  });
+  }, [addressName, form, placeMarker, setLocation, updateMarkerPopup]);
 
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
-
-    const initial = toCoords(lat, lng) ?? getDefaultMapCenter();
-    const map = L.map(containerRef.current, {
-      scrollWheelZoom: true,
-      zoomControl: true,
-    }).setView(initial, toCoords(lat, lng) ? 16 : 12);
-
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-      maxZoom: 19,
-    }).addTo(map);
-
-    L.control.scale({ imperial: false, metric: true }).addTo(map);
-
-    map.on('click', (event) => {
-      void applyCoordsRef.current?.([event.latlng.lat, event.latlng.lng], {
-        fillAddressIfEmpty: true,
-      });
-    });
-
-    mapRef.current = map;
-    setMapReady(true);
-
-    if (toCoords(lat, lng)) {
-      placeMarker(toCoords(lat, lng)!, false);
+    if (!collapsible) return;
+    const hasCoords = !!coords;
+    if (hasCoords && !hadCoordsRef.current) {
+      setMapExpanded(true);
     }
+    hadCoordsRef.current = hasCoords;
+  }, [collapsible, coords]);
 
-    requestAnimationFrame(() => map.invalidateSize());
+  useEffect(() => {
+    if (!mapActive) return;
+
+    const container = containerRef.current;
+    if (!container) return;
+
+    let disposed = false;
+    let initTimeoutId = 0;
+    let invalidateTimeoutId = 0;
+
+    const initMap = () => {
+      if (disposed || mapRef.current || !container.isConnected) return;
+      if (container.clientWidth === 0 || container.clientHeight === 0) return;
+
+      const initial = coords ?? getDefaultMapCenter();
+      const map = L.map(container, {
+        scrollWheelZoom: true,
+        zoomControl: true,
+      }).setView(initial, coords ? 16 : 12);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        maxZoom: 19,
+      }).addTo(map);
+
+      L.control.scale({ imperial: false, metric: true }).addTo(map);
+
+      map.on('click', (event) => {
+        void applyCoordsRef.current?.([event.latlng.lat, event.latlng.lng], {
+          fillAddressIfEmpty: true,
+        });
+      });
+
+      mapRef.current = map;
+
+      if (coords) {
+        placeMarker(coords, false);
+      }
+
+      invalidateTimeoutId = window.setTimeout(() => {
+        if (!disposed) safeInvalidateMapSize(map);
+      }, 200);
+    };
+
+    // Dialog animatsiyasi tugagach yaratamiz — setState'siz, faqat bir martalik init.
+    initTimeoutId = window.setTimeout(initMap, 300);
+
+    const onWindowResize = () => safeInvalidateMapSize(mapRef.current);
+    window.addEventListener('resize', onWindowResize);
 
     return () => {
+      disposed = true;
+      window.clearTimeout(initTimeoutId);
+      window.clearTimeout(invalidateTimeoutId);
+      window.removeEventListener('resize', onWindowResize);
       accuracyCircleRef.current?.remove();
       accuracyCircleRef.current = null;
       markerRef.current?.remove();
       markerRef.current = null;
-      map.remove();
+      mapRef.current?.remove();
       mapRef.current = null;
-      setMapReady(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [mapActive]);
 
   useEffect(() => {
-    if (!mapReady || !containerRef.current) return;
-
-    const map = mapRef.current;
-    const container = containerRef.current;
-    const wrapper = wrapperRef.current;
-
-    const refreshMapSize = () => {
-      requestAnimationFrame(() => {
-        map?.invalidateSize({ animate: false });
-        window.setTimeout(() => map?.invalidateSize({ animate: false }), 150);
-      });
-    };
-
-    const resizeObserver = new ResizeObserver(refreshMapSize);
-    resizeObserver.observe(container);
-    if (wrapper) resizeObserver.observe(wrapper);
-
-    const intersectionObserver = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) refreshMapSize();
-      },
-      { threshold: 0.1 },
-    );
-    intersectionObserver.observe(container);
-
     const onFullscreenChange = () => {
-      const fullscreen = document.fullscreenElement === wrapperRef.current;
-      setIsFullscreen(fullscreen);
-      refreshMapSize();
+      setIsFullscreen(document.fullscreenElement === wrapperRef.current);
+      safeInvalidateMapSize(mapRef.current);
     };
 
     document.addEventListener('fullscreenchange', onFullscreenChange);
 
     return () => {
-      resizeObserver.disconnect();
-      intersectionObserver.disconnect();
       document.removeEventListener('fullscreenchange', onFullscreenChange);
     };
-  }, [mapReady]);
+  }, []);
 
   useEffect(() => {
     const coords = toCoords(lat, lng);
-    if (!coords || !mapRef.current) return;
-
-    if (markerRef.current) {
-      markerRef.current.setLatLng(coords);
-    } else {
-      placeMarker(coords, true, resolvedAddress);
-    }
-  }, [lat, lng, placeMarker, resolvedAddress]);
+    if (!coords || !mapRef.current || !markerRef.current) return;
+    markerRef.current.setLatLng(coords);
+  }, [lat, lng]);
 
   const handleFindByAddress = async () => {
     const query = address?.trim();
@@ -343,6 +349,13 @@ export function CustomerLocationPicker<T extends FieldValues>({
     mapRef.current?.setView(getDefaultMapCenter(), 12);
   };
 
+  const handleToggleMap = (checked: boolean) => {
+    setMapExpanded(checked);
+    if (!checked) {
+      handleClear();
+    }
+  };
+
   const toggleFullscreen = async () => {
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
@@ -358,21 +371,31 @@ export function CustomerLocationPicker<T extends FieldValues>({
     }
   };
 
-  const coords = toCoords(lat, lng);
-
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium">{t('customers.location.title')}</p>
-        {coords ? (
-          <Button type="button" variant="link" size="sm" className="h-auto px-0" asChild>
-            <a href={buildMapLink(coords[0], coords[1])} target="_blank" rel="noreferrer">
-              {t('customers.location.openInMaps')}
-            </a>
-          </Button>
-        ) : null}
-      </div>
+      {collapsible ? (
+        <label className="flex cursor-pointer items-center gap-3 select-none">
+          <Checkbox
+            checked={mapExpanded}
+            onChange={(event) => handleToggleMap(event.target.checked)}
+          />
+          <span className="text-sm font-medium">{t('customers.location.pickOnMap')}</span>
+        </label>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium">{t('customers.location.title')}</p>
+          {coords ? (
+            <Button type="button" variant="link" size="sm" className="h-auto px-0" asChild>
+              <a href={buildMapLink(coords[0], coords[1])} target="_blank" rel="noreferrer">
+                {t('customers.location.openInMaps')}
+              </a>
+            </Button>
+          ) : null}
+        </div>
+      )}
 
+      {mapActive ? (
+        <>
       <p className="text-xs text-muted-foreground">{t('customers.location.hint')}</p>
 
       {loadError ? (
@@ -475,6 +498,8 @@ export function CustomerLocationPicker<T extends FieldValues>({
       ) : (
         <p className="text-xs text-muted-foreground">{t('customers.location.empty')}</p>
       )}
+        </>
+      ) : null}
     </div>
   );
 }

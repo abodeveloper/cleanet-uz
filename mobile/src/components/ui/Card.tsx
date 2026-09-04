@@ -13,7 +13,7 @@ export interface CardProps {
   /** Bosiladigan karta — ro'yxat elementi sifatida. */
   onPress?: () => void;
   /** Diqqat tortadigan chegara: tezkor buyurtma, bekor qilingan va h.k. */
-  tone?: 'default' | 'warning' | 'destructive' | 'primary' | 'info';
+  tone?: 'default' | 'warning' | 'destructive' | 'critical' | 'primary' | 'info';
   padded?: boolean;
   elevated?: boolean;
   /**
@@ -37,6 +37,8 @@ const TONE: Record<NonNullable<CardProps['tone']>, string> = {
     'border-warning/40 bg-card dark:border-amber-400/35 dark:bg-elevated',
   destructive:
     'border-destructive/40 bg-card dark:border-red-400/35 dark:bg-elevated',
+  critical:
+    'border-red-600/50 bg-card dark:border-red-500/40 dark:bg-elevated',
   primary: 'border-primary/40 bg-card',
   info: 'border-info/40 bg-card',
 };
@@ -45,6 +47,7 @@ const ACCENT: Record<NonNullable<CardProps['tone']>, string> = {
   default: '',
   warning: 'bg-warning',
   destructive: 'bg-destructive',
+  critical: 'bg-red-600',
   primary: 'bg-primary',
   info: 'bg-info',
 };

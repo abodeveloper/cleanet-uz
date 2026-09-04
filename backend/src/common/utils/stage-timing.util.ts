@@ -188,6 +188,7 @@ export function resolveDriverStageStart(
     pickedUpAt?: Date | null;
     deliveredAt?: Date | null;
     pickupEnRouteAt?: Date | null;
+    pickupInVanAt?: Date | null;
     deliveryEnRouteAt?: Date | null;
     pickupDriverAssignedAt?: Date | null;
     deliveryDriverAssignedAt?: Date | null;
@@ -197,6 +198,9 @@ export function resolveDriverStageStart(
 ): Date | null {
   if (phase === 'pickup') {
     if (stage === 'picked_up') return order.pickedUpAt ?? null;
+    if (stage === 'in_van') {
+      return order.pickupInVanAt ?? order.pickupEnRouteAt ?? order.updatedAt ?? null;
+    }
     if (stage === 'en_route') {
       return order.pickupEnRouteAt ?? order.updatedAt ?? null;
     }
@@ -275,7 +279,6 @@ export function applyItemStageTimestamps(
 ): void {
   if (
     nextStatus === OrderLifecycleStatus.QUEUED &&
-    !item.queuedAt &&
     item.itemStatus !== OrderLifecycleStatus.QUEUED
   ) {
     item.queuedAt = now;

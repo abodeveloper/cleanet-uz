@@ -13,6 +13,7 @@ import {
   resolvePagination,
 } from '../../common/dto/pagination.dto';
 import { CustomerSegment, CustomerSource } from '../../common/enums';
+import { resolveCustomerActiveFilter } from '../../common/utils/customer-active-filter.util';
 import { applyIlikeSearch } from '../../common/utils/list-search.util';
 import { applyListSort } from '../../common/utils/list-sort.util';
 import { resolveDateRange } from '../../common/utils/date-range.util';
@@ -59,7 +60,24 @@ export class CustomersService {
       locationLng: customer.locationLng,
       debtDueAt: customer.debtDueAt?.toISOString?.() ?? customer.debtDueAt,
       debtBalance: customer.debtBalance,
+      isActive: customer.isActive,
+      isBlacklisted: customer.isBlacklisted,
     };
+  }
+
+  private applyActiveFilter(
+    qb: ReturnType<Repository<Customer>['createQueryBuilder']>,
+    isActive?: string,
+  ) {
+    switch (resolveCustomerActiveFilter(isActive)) {
+      case 'inactive':
+        qb.andWhere('customer.isActive = false');
+        break;
+      case 'all':
+        break;
+      default:
+        qb.andWhere('customer.isActive = true');
+    }
   }
 
   /** Qarzdorlar ro'yxati (qarz > 0), va'da sanasi va muddati o'tgan belgisi bilan. */
@@ -265,6 +283,8 @@ export class CustomersService {
       .createQueryBuilder('customer')
       .where('customer.companyId = :companyId', { companyId });
 
+    this.applyActiveFilter(qb, query.isActive);
+
     applyIlikeSearch(qb, query.search, [
       'customer.fullName',
       'customer.phoneNumber',
@@ -377,6 +397,8 @@ export class CustomersService {
         'segment',
         'source',
         'sourceNote',
+        'isActive',
+        'isBlacklisted',
       ],
     });
 
@@ -386,6 +408,7 @@ export class CustomersService {
 
     return {
       available: false as const,
+      inactive: !existing.isActive,
       customer: {
         id: existing.id,
         fullName: existing.fullName,
@@ -395,6 +418,8 @@ export class CustomersService {
         segment: existing.segment,
         source: existing.source,
         sourceNote: existing.sourceNote,
+        isActive: existing.isActive,
+        isBlacklisted: existing.isBlacklisted,
       },
     };
   }
@@ -407,6 +432,11 @@ export class CustomersService {
       where: { companyId, phoneNumber: dto.phoneNumber },
     });
     if (exists) {
+      if (!exists.isActive) {
+        throw new ConflictException(
+          'Bu telefon raqam nofaol mijozda saqlangan — avval uni faollashtiring',
+        );
+      }
       throw new ConflictException('Bu telefon raqamli mijoz mavjud');
     }
 
@@ -418,6 +448,7 @@ export class CustomersService {
       segment: dto.segment ?? CustomerSegment.NARX,
       source: dto.source,
       sourceNote: this.normalizeSourceNote(dto.source, dto.sourceNote),
+      isBlacklisted: dto.isBlacklisted ?? false,
       companyId,
       locationLat: dto.locationLat?.toString() ?? null,
       locationLng: dto.locationLng?.toString() ?? null,
@@ -590,6 +621,66 @@ export class CustomersService {
     );
   }
 
+  async setActive(id: string, isActive: boolean, actorUserId?: string | null) {
+    const companyId = this.tenantService.requireCompanyId();
+    const customer = await this.customerRepo.findOne({
+      where: { id, companyId },
+    });
+    if (!customer) {
+      throw new NotFoundException('Mijoz topilmadi');
+    }
+    if (customer.isActive === isActive) {
+      return customer;
+    }
+
+    const before = this.customerSnapshot(customer);
+    customer.isActive = isActive;
+    const saved = await this.customerRepo.save(customer);
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.CUSTOMER,
+      entityId: saved.id,
+      action: DomainAuditAction.UPDATE,
+      note: isActive ? 'customer_activated' : 'customer_deactivated',
+      snapshot: {
+        before,
+        after: this.customerSnapshot(saved),
+      },
+    });
+    return saved;
+  }
+
+  async setBlacklisted(
+    id: string,
+    isBlacklisted: boolean,
+    actorUserId?: string | null,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const customer = await this.customerRepo.findOne({
+      where: { id, companyId },
+    });
+    if (!customer) {
+      throw new NotFoundException('Mijoz topilmadi');
+    }
+    if (customer.isBlacklisted === isBlacklisted) {
+      return customer;
+    }
+
+    const before = this.customerSnapshot(customer);
+    customer.isBlacklisted = isBlacklisted;
+    const saved = await this.customerRepo.save(customer);
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.CUSTOMER,
+      entityId: saved.id,
+      action: DomainAuditAction.UPDATE,
+      note: isBlacklisted ? 'customer_blacklisted' : 'customer_unblacklisted',
+      snapshot: {
+        before,
+        after: this.customerSnapshot(saved),
+      },
+    });
+    return saved;
+  }
+
   async remove(id: string) {
     const companyId = this.tenantService.requireCompanyId();
     const customer = await this.customerRepo.findOne({
@@ -604,6 +695,11 @@ export class CustomersService {
     if (orderCount > 0) {
       throw new BadRequestException(
         "Buyurtmalari bor mijozni o'chirib bo'lmaydi",
+      );
+    }
+    if (Number(customer.debtBalance) > 0) {
+      throw new BadRequestException(
+        "Qarzi qolgan mijozni o'chirib bo'lmaydi",
       );
     }
     const snapshot = this.customerSnapshot(customer);

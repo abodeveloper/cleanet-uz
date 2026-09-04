@@ -39,10 +39,18 @@ export interface OrderActionRoles {
   canClose: boolean;
   /** Buyurtmani o'chirish huquqi (`canDeleteOrder`) — ixtiyoriy. */
   canDelete?: boolean;
+  /**
+   * Shoshilinchga olish huquqi — korxona sozlamasidan
+   * (`canDoAction(role, 'order_mark_urgent', ...)`). Tahrir huquqidan
+   * ALOHIDA: korxona uni kassirga ham berishi mumkin, tahrirni esa yo'q.
+   */
+  canMarkUrgent?: boolean;
 }
 
 export interface OrderActions {
   editOrder: boolean;
+  /** Shoshilinch bayrog'ini yoqish/o'chirish tugmasi ko'rinadimi. */
+  markUrgent: boolean;
   cancel: boolean;
   addItems: boolean;
   customerDropOff: boolean;
@@ -102,6 +110,11 @@ export function resolveOrderActions(
 
   const actions: OrderActions = {
     editOrder,
+    // Yopilgan/bekor qilingan buyurtmada navbat degan narsa qolmaydi.
+    markUrgent:
+      Boolean(roles.canMarkUrgent) &&
+      order.status !== 'completed' &&
+      order.status !== 'cancelled',
     cancel:
       roles.canEditDetails &&
       order.status !== 'completed' &&
@@ -200,12 +213,14 @@ export function resolveOrderItemActions(
   // amallari shu shartdan boshlanadi.
   const editable = roles.canEditDetails && order.status !== 'completed';
   const itemCount = (order.items ?? []).length;
+  const isOnSite = (order.fulfillmentMode ?? 'workshop') === 'on_site';
 
   return {
     edit: editable,
     remove: editable && itemCount > 1,
     manageWashers: editable && item.itemStatus === 'washing',
-    managePackagers: editable && item.itemStatus === 'packaging',
+    managePackagers:
+      !isOnSite && editable && item.itemStatus === 'packaging',
     rewash:
       editable &&
       roles.canManageFlow &&

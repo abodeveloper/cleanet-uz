@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api';
 import { Switch } from '@/components/ui/switch';
+import { Checkbox } from '@/components/ui/checkbox';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import type {
   ActionPermissionFormValue,
   ActionRoleFormGrant,
-  AssignableFieldRole,
+  AssignableActionRole,
 } from '@/modules/companies/action-permissions';
 import { cn } from '@/lib/utils';
 
@@ -16,37 +17,38 @@ interface StaffOption {
   role: string;
 }
 
-function useFieldStaff() {
+/**
+ * Xodimlar ro'yxati — amalning o'z rollari bo'yicha. Amallar turli rollarga
+ * beriladi (sexga qabul — qadoqlovchi/yuvuvchi, shoshilinch — operator/kassir),
+ * shuning uchun ro'yxat qotirilmaydi.
+ */
+function useStaffByRoles(roles: AssignableActionRole[]) {
+  const key = [...roles].sort().join(',');
   return useQuery({
-    queryKey: ['users', 'field-staff-options'],
+    queryKey: ['users', 'action-staff-options', key],
     queryFn: async () => {
-      const fetchRole = (role: AssignableFieldRole) =>
-        api
-          .get<{ data: StaffOption[] }>('/users', {
-            params: { role, isActive: 'true', limit: 100 },
-          })
-          .then((r) => r.data.data ?? []);
-      const [packagers, washers] = await Promise.all([
-        fetchRole('packager'),
-        fetchRole('washer'),
-      ]);
-      return { packagers, washers };
+      const entries = await Promise.all(
+        roles.map(async (role) => {
+          const data = await api
+            .get<{ data: StaffOption[] }>('/users', {
+              params: { role, isActive: 'true', limit: 100 },
+            })
+            .then((r) => r.data.data ?? []);
+          return [role, data] as const;
+        }),
+      );
+      return Object.fromEntries(entries) as Record<
+        AssignableActionRole,
+        StaffOption[]
+      >;
     },
     staleTime: 5 * 60 * 1000,
   });
 }
 
-function staffForRole(
-  staff: { packagers: StaffOption[]; washers: StaffOption[] } | undefined,
-  role: AssignableFieldRole,
-): StaffOption[] {
-  if (!staff) return [];
-  return role === 'packager' ? staff.packagers : staff.washers;
-}
-
 function updateGrant(
   value: ActionPermissionFormValue,
-  role: AssignableFieldRole,
+  role: AssignableActionRole,
   patch: Partial<ActionRoleFormGrant>,
 ): ActionPermissionFormValue {
   return {
@@ -65,7 +67,7 @@ export function ActionPermissionSettingsCard({
 }) {
   const { t } = useTranslation();
   const { roles } = useLabels();
-  const { data: staff } = useFieldStaff();
+  const { data: staff } = useStaffByRoles(value.grants.map((g) => g.role));
 
   return (
     <div className="space-y-2">
@@ -80,7 +82,7 @@ export function ActionPermissionSettingsCard({
       </div>
 
       {value.grants.map((grant) => {
-        const roleStaff = staffForRole(staff, grant.role);
+        const roleStaff = (staff?.[grant.role] ?? []);
         const showPicker = grant.enabled && grant.scope === 'selected';
 
         return (
@@ -166,11 +168,10 @@ export function ActionPermissionSettingsCard({
                         return (
                           <label
                             key={user.id}
-                            className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-sm hover:bg-muted/40"
+                            className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-sm select-none hover:bg-muted/40"
                           >
-                            <input
-                              type="checkbox"
-                              className="size-3.5 accent-primary"
+                            <Checkbox
+                              className="size-4"
                               checked={checked}
                               onChange={(e) => {
                                 const on = e.target.checked;

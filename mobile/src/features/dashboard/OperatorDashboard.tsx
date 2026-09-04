@@ -7,11 +7,12 @@ import {
   PhoneCall,
   Plus,
   ShoppingBag,
+  Sparkles,
   Truck,
   Users,
 } from 'lucide-react-native';
 import { View } from 'react-native';
-import { useFollowUpCounts } from '@/modules/follow-ups';
+import { useFollowUpCounts, useQualityStats } from '@/modules/follow-ups';
 import {
   useOperatorReadyCounts,
   useWarehouseCounts,
@@ -42,6 +43,7 @@ export function OperatorDashboard() {
   const router = useRouter();
   const stats = useDashboardStats(true);
   const followUps = useFollowUpCounts();
+  const qualityStats = useQualityStats();
   const ready = useOperatorReadyCounts();
   const warehouse = useWarehouseCounts();
   const writeBlocked = useSubscriptionWriteBlocked();
@@ -51,6 +53,9 @@ export function OperatorDashboard() {
   const data = stats.data;
   const callsDue =
     (followUps.data?.overdue ?? 0) + (followUps.data?.today ?? 0);
+  const qualityCallsDue =
+    (qualityStats.data?.queue.overdue ?? 0) +
+    (qualityStats.data?.queue.today ?? 0);
   const overdueDelivery = ready.data?.urgency?.overdue ?? 0;
   const unscheduled = ready.data?.unscheduled ?? 0;
   const warehouseTotal = warehouse.data?.total ?? 0;
@@ -91,6 +96,15 @@ export function OperatorDashboard() {
             tooltip={t('dashboard.attentionHints.callbacksDue')}
             emptyLabel={t('dashboard.attention.noCallbacks')}
             onPress={() => router.push('/follow-ups?tab=queue&urgency=overdue')}
+          />
+          <Divider inset />
+          <AttentionRow
+            label={t('dashboard.attention.qualityCallsDue')}
+            count={qualityCallsDue}
+            icon={Sparkles}
+            tooltip={t('dashboard.attentionHints.qualityCallsDue')}
+            emptyLabel={t('dashboard.attention.noQualityCalls')}
+            onPress={() => router.push('/follow-ups?tab=quality')}
           />
           <Divider inset />
           <AttentionRow

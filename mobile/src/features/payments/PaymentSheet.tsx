@@ -1,30 +1,26 @@
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
-import type { CompletePaymentFormData } from '@/modules/orders';
-import { useWaiverSettings } from '@/modules/companies/hooks/useCompanyBranding';
-import { useLabels, useTranslation } from '~/i18n';
-import { formatMoney, toNumberValue } from '~/lib/format';
+import { useEffect, useState } from "react";
+import { View } from "react-native";
+import type { CompletePaymentFormData } from "@/modules/orders";
+import type { WaiverTypeId } from "@/modules/reports/waiver-type-ids";
+import { splitLeftover } from "@/modules/payments/utils/leftover-math";
+import { useLeftoverWaiveUi } from "@/modules/payments/hooks/useLeftoverWaiveUi";
+import { useTranslation, useLabels } from "~/i18n";
+import { formatMoney, toNumberValue } from "~/lib/format";
 import {
   Button,
-  DatetimeField,
   ImagePickerField,
   NumberField,
   SegmentedControl,
   Sheet,
   StatRow,
   Text,
-  TextField,
-} from '~/components/ui';
+} from "~/components/ui";
+import { LeftoverWaiveSection } from "~/features/payments/LeftoverWaiveSection";
 
-type Method = 'cash' | 'click' | 'terminal';
+type Method = "cash" | "click" | "terminal";
 
 /**
  * To'lov qabul qilish varag'i — yetkazishda ham, ofisda yopishda ham.
- *
- * Mobilda aralash tender (bir necha usul bir vaqtda) kamdan-kam kerak bo'ladi
- * va ekranda chalkash ko'rinadi, shuning uchun bitta usul tanlanadi.
- * Payload web bilan bir xil shaklda ketadi (`lines`), ya'ni backend uchun
- * hech qanday farq yo'q.
  */
 export function PaymentSheet({
   visible,
@@ -43,39 +39,50 @@ export function PaymentSheet({
 }) {
   const { t } = useTranslation();
   const labels = useLabels();
-  const waiver = useWaiverSettings();
 
-  const [method, setMethod] = useState<Method>('cash');
-  const [amount, setAmount] = useState('');
-  const [waiveAmount, setWaiveAmount] = useState('');
-  const [waiveReason, setWaiveReason] = useState('');
+  const [method, setMethod] = useState<Method>("cash");
+  const [amount, setAmount] = useState("");
+  const [waiveAmount, setWaiveAmount] = useState("");
+  const [waiveType, setWaiveType] = useState<WaiverTypeId | "">("");
+  const [waiveReason, setWaiveReason] = useState("");
+  const [validationAttempted, setValidationAttempted] = useState(false);
   const [receipts, setReceipts] = useState<string[]>([]);
-  /** Qolgan summa qarzga yozilsa — qachon to'lanishi (ixtiyoriy). */
-  const [debtDueAt, setDebtDueAt] = useState('');
+  const [debtDueAt, setDebtDueAt] = useState("");
 
   useEffect(() => {
     if (!visible) return;
-    setMethod('cash');
-    setAmount(amountDue > 0 ? String(amountDue) : '');
-    setWaiveAmount('');
-    setWaiveReason('');
+    setMethod("cash");
+    setAmount(amountDue > 0 ? String(amountDue) : "");
+    setWaiveAmount("");
+    setWaiveType("");
+    setWaiveReason("");
+    setValidationAttempted(false);
     setReceipts([]);
-    setDebtDueAt('');
+    setDebtDueAt("");
   }, [visible, amountDue]);
 
   const paid = toNumberValue(amount) ?? 0;
-  const waived = toNumberValue(waiveAmount) ?? 0;
-  const remaining = Math.max(0, amountDue - paid - waived);
+  const waiveCap = Math.max(0, amountDue - paid);
+  const { waive: waived, debt: remaining } = splitLeftover(
+    waiveCap,
+    waiveAmount,
+  );
+  const ui = useLeftoverWaiveUi({
+    leftover: waiveCap,
+    waiveAmount,
+    variant: "order",
+  });
+  const waiveNeedsType = waived > 0.01 && !waiveType;
   const waiveNeedsReason =
-    waived > waiver.commentThreshold + 0.01 && !waiveReason.trim();
-  const waiveTooBig = waiver.enabled && waived > waiver.maxAmount;
+    waived > 0.01 && waiveType === "other" && !waiveReason.trim();
+  const waiveTooBig = ui.exceeds;
 
   return (
     <Sheet
       visible={visible}
       onClose={onClose}
-      title={title ?? t('tasks.onSite.paymentDialog.title')}
-      subtitle={t('tasks.onSite.paymentDialog.description', {
+      title={title ?? t("tasks.onSite.paymentDialog.title")}
+      subtitle={t("tasks.onSite.paymentDialog.description", {
         amount: formatMoney(amountDue),
       })}
       scrollable
@@ -84,110 +91,91 @@ export function PaymentSheet({
         value={method}
         onChange={setMethod}
         options={[
-          { value: 'cash', label: labels.payment.cash },
-          { value: 'click', label: labels.payment.click },
-          { value: 'terminal', label: labels.payment.terminal },
+          { value: "cash", label: labels.payment.cash },
+          { value: "click", label: labels.payment.click },
+          { value: "terminal", label: labels.payment.terminal },
         ]}
       />
 
       <NumberField
-        label={t('common.fields.paymentAmount')}
+        label={t("common.fields.paymentAmount")}
         value={amount}
         onChangeValue={setAmount}
-        hint={method === 'cash' ? t('tasks.onSite.cashHandoverHint') : undefined}
+        hint={
+          method === "cash" ? t("tasks.onSite.cashHandoverHint") : undefined
+        }
       />
 
-      {method !== 'cash' ? (
+      {method !== "cash" ? (
         <ImagePickerField
-          label={t('tasks.driver.receiptLabel')}
-          hint={t('tasks.driver.receiptHint')}
+          label={t("tasks.driver.receiptLabel")}
+          hint={t("tasks.driver.receiptHint")}
           value={receipts}
           onChange={setReceipts}
           max={1}
         />
       ) : null}
 
-      {waiver.enabled ? (
-        <>
-          <NumberField
-            label={t('waiver.amountLabel')}
-            value={waiveAmount}
-            onChangeValue={setWaiveAmount}
-            hint={t('waiver.hint', {
-              threshold: formatMoney(waiver.commentThreshold),
-            })}
-            error={
-              waiveTooBig
-                ? t('waiver.exceeds', { max: formatMoney(waiver.maxAmount) })
-                : undefined
-            }
-          />
-          {waived > 0 ? (
-            <TextField
-              label={t('waiver.reasonLabel')}
-              placeholder={t('waiver.reasonPlaceholder')}
-              value={waiveReason}
-              onChangeText={setWaiveReason}
-              multiline
-              required={waiveNeedsReason}
-            />
-          ) : null}
-        </>
-      ) : null}
+      <LeftoverWaiveSection
+        variant="order"
+        leftover={waiveCap}
+        waiveAmount={waiveAmount}
+        onWaiveAmountChange={setWaiveAmount}
+        waiveType={waiveType}
+        onWaiveTypeChange={setWaiveType}
+        waiveReason={waiveReason}
+        onWaiveReasonChange={setWaiveReason}
+        debtDueAt={debtDueAt}
+        onDebtDueAtChange={setDebtDueAt}
+        showValidation={validationAttempted}
+      />
 
       <View className="rounded-xl bg-muted p-3">
         <StatRow
-          label={t('tasks.onSite.amountDue')}
+          label={t("tasks.onSite.amountDue")}
           value={formatMoney(amountDue)}
         />
-        <StatRow label={t('common.fields.paid')} value={formatMoney(paid)} />
+        <StatRow label={t("common.fields.paid")} value={formatMoney(paid)} />
         {waived > 0 ? (
           <StatRow
-            label={t('common.fields.waived')}
+            label={t("common.fields.waived")}
             value={formatMoney(waived)}
           />
         ) : null}
         <StatRow
-          label={t('common.fields.remaining')}
+          label={t("common.fields.remaining")}
           value={formatMoney(remaining)}
-          tone={remaining > 0 ? 'destructive' : 'success'}
+          tone={remaining > 0 ? "destructive" : "success"}
         />
       </View>
 
-      {/* Web'dagi «qarzga qoldirish» — pulni hozir olmay yopish. Muddat
-          qo'yilsa qarzdorlar ro'yxatida shu sana bo'yicha eskiradi. */}
       <Button
-        label={t('orderDetail.paymentDialog.deferAll')}
+        label={t("orderDetail.paymentDialog.deferAll")}
         variant="ghost"
         onPress={() => {
-          setAmount('');
-          setWaiveAmount('');
+          setAmount("");
+          setWaiveAmount("");
         }}
       />
 
       {remaining > 0 ? (
-        <>
-          <Text variant="caption" tone="warning">
-            {t('orderDetail.paymentDialog.willBeDebt', {
-              amount: formatMoney(remaining),
-            })}
-          </Text>
-          <DatetimeField
-            label={t('orderDetail.paymentDialog.dueDateLabel')}
-            value={debtDueAt}
-            onChange={setDebtDueAt}
-          />
-        </>
+        <Text variant="caption" tone="warning">
+          {t("orderDetail.paymentDialog.willBeDebt", {
+            amount: formatMoney(remaining),
+          })}
+        </Text>
       ) : null}
 
       <Button
-        label={t('common.actions.confirm')}
+        label={t("common.actions.confirm")}
         size="lg"
         fullWidth
         haptic="success"
         loading={loading}
-        disabled={waiveNeedsReason || waiveTooBig}
-        onPress={() =>
+        disabled={waiveTooBig || loading}
+        onPress={() => {
+          setValidationAttempted(true);
+          if (waiveNeedsReason || waiveNeedsType || waiveTooBig) return;
           onSubmit({
             debtDueAt: debtDueAt || undefined,
             lines:
@@ -196,14 +184,18 @@ export function PaymentSheet({
                     {
                       paymentMethod: method,
                       amount: String(paid),
-                      receiptUrl: method !== 'cash' ? receipts[0] : undefined,
+                      receiptUrl: method !== "cash" ? receipts[0] : undefined,
                     },
                   ]
                 : [],
             waiveAmount: waived > 0 ? String(waived) : undefined,
+            waiveType:
+              waived > 0.01 && waiveType !== "" && waiveType !== "threshold"
+                ? waiveType
+                : undefined,
             waiveReason: waiveReason.trim() || undefined,
-          })
-        }
+          });
+        }}
       />
     </Sheet>
   );

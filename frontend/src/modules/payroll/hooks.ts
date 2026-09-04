@@ -191,6 +191,13 @@ export function useMyAccount() {
   });
 }
 
+export function useMyPenalties() {
+  return useQuery({
+    queryKey: [KEY, 'me-penalties'],
+    queryFn: payrollApi.myPenalties,
+  });
+}
+
 export function useEmployeeAccounts() {
   return useQuery({
     queryKey: [KEY, 'accounts'],

@@ -100,6 +100,13 @@ export class Customer extends BaseTenantEntity {
   })
   telegramLinkedPhone: string | null;
 
+  @Column({ name: 'is_active', default: true })
+  isActive: boolean;
+
+  /** Muammoli mijoz — ehtiyotkorlik bilan ishlash belgisi (buyurtmani bloklamaydi). */
+  @Column({ name: 'is_blacklisted', default: false })
+  isBlacklisted: boolean;
+
   @ManyToOne(() => Company, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'company_id' })
   company: Company;

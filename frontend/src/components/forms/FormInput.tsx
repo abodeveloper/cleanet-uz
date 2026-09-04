@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { PhoneInput } from '@/components/ui/phone-input';
 import { MoneyInput } from '@/components/ui/money-input';
+import { PhoneCheckingStatus } from '@/components/customers/PhoneCheckingStatus';
 import { useTranslation } from '@/i18n';
 
 interface FormInputProps<T extends FieldValues> {
@@ -21,6 +22,8 @@ interface FormInputProps<T extends FieldValues> {
   money?: boolean;
   placeholder?: string;
   hint?: string;
+  /** Telefon maydonida mijoz qidiruvi — spinner + status. */
+  checking?: boolean;
   className?: string;
   disabled?: boolean;
   minLength?: number;
@@ -37,6 +40,7 @@ export function FormInput<T extends FieldValues>({
   money = false,
   placeholder,
   hint,
+  checking = false,
   className,
   disabled,
   minLength,
@@ -58,6 +62,7 @@ export function FormInput<T extends FieldValues>({
               <PhoneInput
                 placeholder={placeholder ?? t('common.fields.phonePlaceholder')}
                 disabled={disabled}
+                checking={checking}
                 value={field.value ?? ''}
                 onChange={field.onChange}
                 onBlur={field.onBlur}
@@ -98,7 +103,11 @@ export function FormInput<T extends FieldValues>({
               />
             )}
           </FormControl>
-          {hint && <FormDescription>{hint}</FormDescription>}
+          {checking && phone ? (
+            <PhoneCheckingStatus />
+          ) : hint ? (
+            <FormDescription>{hint}</FormDescription>
+          ) : null}
           <FormMessage />
         </FormItem>
       )}

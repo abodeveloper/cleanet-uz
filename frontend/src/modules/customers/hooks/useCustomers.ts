@@ -82,6 +82,42 @@ export function useUpdateCustomerLocation(customerId: string) {
   });
 }
 
+export function useToggleCustomerActive() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      customersApi.setActive(id, isActive),
+    onSuccess: (customer, variables) => {
+      queryClient.setQueryData(queryKeys.customers.detail(variables.id), customer);
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers.all });
+      appToast.success(
+        variables.isActive ? 'toast.customers.activated' : 'toast.customers.deactivated',
+      );
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useToggleCustomerBlacklist() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, isBlacklisted }: { id: string; isBlacklisted: boolean }) =>
+      customersApi.setBlacklisted(id, isBlacklisted),
+    onSuccess: (customer, variables) => {
+      queryClient.setQueryData(queryKeys.customers.detail(variables.id), customer);
+      queryClient.invalidateQueries({ queryKey: queryKeys.customers.all });
+      appToast.success(
+        variables.isBlacklisted
+          ? 'toast.customers.blacklisted'
+          : 'toast.customers.unblacklisted',
+      );
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useDeleteCustomer() {
   const queryClient = useQueryClient();
 

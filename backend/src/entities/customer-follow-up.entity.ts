@@ -38,6 +38,9 @@ export class CustomerFollowUp extends BaseTenantEntity {
   @Column({ type: 'text', nullable: true })
   notes: string | null;
 
+  @Column({ name: 'reason_category', type: 'varchar', length: 64, nullable: true })
+  reasonCategory: string | null;
+
   @Column({
     type: 'enum',
     enum: CustomerFollowUpStatus,

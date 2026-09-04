@@ -10,11 +10,13 @@ import {
   Coins,
   History,
   MapPin,
+  Timer,
   ImagePlus,
   KeyRound,
   Link2,
   Palette,
   CalendarClock,
+  TriangleAlert,
   PhoneCall,
   Settings,
   ShieldCheck,
@@ -56,6 +58,7 @@ import {
 import { Form } from '@/components/ui/form';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { SubscriptionSettingsPanel } from '@/components/subscription/SubscriptionSettingsPanel';
@@ -149,6 +152,103 @@ const LOCATION_FIELDS = [
   'packaging_rack',
   'warehouse_location',
 ] as const;
+
+/** Sozlanadigan muddatlar — backenddagi `COMPANY_TIMING_DEFAULTS` bilan bir xil. */
+const TIMING_GROUPS = [
+  {
+    key: 'promise',
+    fields: ['standard_lead_days', 'express_lead_days', 'promise_hour'],
+  },
+  { key: 'workshop', fields: ['drying_hours'] },
+  {
+    key: 'reminders',
+    fields: [
+      'reminder_first_minutes',
+      'reminder_last_minutes',
+      'day_reminder_hour',
+      'storage_notice_days',
+      'debt_notice_days',
+      'quality_call_hour',
+    ],
+  },
+  {
+    key: 'priority',
+    fields: [
+      'express_wait_minutes',
+      'express_stage_minutes',
+      'urgent_wait_minutes',
+      'urgent_stage_minutes',
+    ],
+  },
+] as const;
+
+/** Sutkadagi soat (0–23) — raqam emas, ro'yxatdan tanlanadi. */
+const HOUR_FIELDS = new Set<string>([
+  'day_reminder_hour',
+  'quality_call_hour',
+  'promise_hour',
+]);
+
+/** Ruxsat etilgan oraliq — backenddagi `COMPANY_TIMING_LIMITS` bilan bir xil. */
+const TIMING_LIMITS: Record<string, { min: number; max: number }> = {
+  drying_hours: { min: 0, max: 72 },
+  reminder_first_minutes: { min: 0, max: 720 },
+  reminder_last_minutes: { min: 0, max: 180 },
+  day_reminder_hour: { min: 0, max: 23 },
+  storage_notice_days: { min: 0, max: 14 },
+  debt_notice_days: { min: 0, max: 30 },
+  quality_call_hour: { min: 0, max: 23 },
+  express_wait_minutes: { min: 5, max: 480 },
+  express_stage_minutes: { min: 5, max: 1440 },
+  urgent_wait_minutes: { min: 5, max: 480 },
+  urgent_stage_minutes: { min: 5, max: 1440 },
+  standard_lead_days: { min: 0, max: 30 },
+  express_lead_days: { min: 0, max: 30 },
+  promise_hour: { min: 0, max: 23 },
+};
+
+const HOUR_OPTIONS = Array.from({ length: 24 }, (_, hour) => ({
+  value: String(hour),
+  label: `${String(hour).padStart(2, '0')}:00`,
+}));
+
+const TIMING_FIELDS = TIMING_GROUPS.flatMap(
+  (group) => group.fields,
+) as unknown as readonly (typeof TIMING_GROUPS)[number]['fields'][number][];
+
+const TIMING_DEFAULTS: Record<(typeof TIMING_FIELDS)[number], number> = {
+  drying_hours: 0,
+  reminder_first_minutes: 60,
+  reminder_last_minutes: 15,
+  day_reminder_hour: 9,
+  storage_notice_days: 1,
+  debt_notice_days: 1,
+  quality_call_hour: 10,
+  express_wait_minutes: 20,
+  express_stage_minutes: 45,
+  urgent_wait_minutes: 10,
+  urgent_stage_minutes: 25,
+  standard_lead_days: 3,
+  express_lead_days: 1,
+  promise_hour: 18,
+};
+
+function readTimingRules(
+  stored?: Record<string, number>,
+): Record<(typeof TIMING_FIELDS)[number], string> {
+  return TIMING_FIELDS.reduce(
+    (acc, code) => {
+      // Sozlama yo'q, null yoki buzuq bo'lsa — katalogdagi default. Aks holda
+      // maydon bo'sh qolib, saqlashda 0 bo'lib ketardi.
+      const raw = Number(stored?.[code]);
+      acc[code] = String(
+        Number.isFinite(raw) ? raw : TIMING_DEFAULTS[code],
+      );
+      return acc;
+    },
+    {} as Record<(typeof TIMING_FIELDS)[number], string>,
+  );
+}
 
 /** Saqlangan rejimlardan forma qiymatini oladi; yo'q bo'lsa — backend defaulti. */
 function readFieldRules(
@@ -256,14 +356,17 @@ export function SettingsPage() {
       waiverMaxAmount: '',
       waiverCommentThreshold: '',
       qualityCallEnabled: true,
+      autoPromiseEnabled: true,
       intakePermissions: emptyActionForm(),
       warehousePermissions: emptyActionForm(undefined, 'warehouse_place'),
+      urgentPermissions: emptyActionForm(undefined, 'order_mark_urgent'),
       fieldRules: {
         intake_location: 'required',
         drying_location: 'required',
         packaging_rack: 'required',
         warehouse_location: 'required',
       },
+      timingRules: readTimingRules(),
       auditRetentionDays: '365',
       orderHistoryRetentionDays: '0',
       telegramBotUsername: '',
@@ -289,6 +392,7 @@ export function SettingsPage() {
         waiverMaxAmount: companyInfo.waiverMaxAmount ?? '',
         waiverCommentThreshold: companyInfo.waiverCommentThreshold ?? '',
         qualityCallEnabled: companyInfo.qualityCallEnabled ?? true,
+        autoPromiseEnabled: companyInfo.autoPromiseEnabled ?? true,
         intakePermissions: emptyActionForm(
           companyInfo.actionPermissions as StoredActionPermissions,
           'intake_confirm',
@@ -297,7 +401,12 @@ export function SettingsPage() {
           companyInfo.actionPermissions as StoredActionPermissions,
           'warehouse_place',
         ),
+        urgentPermissions: emptyActionForm(
+          companyInfo.actionPermissions as StoredActionPermissions,
+          'order_mark_urgent',
+        ),
         fieldRules: readFieldRules(companyInfo.fieldRules),
+        timingRules: readTimingRules(companyInfo.timingRules),
         auditRetentionDays: String(companyInfo.auditRetentionDays ?? 365),
         orderHistoryRetentionDays: String(
           companyInfo.orderHistoryRetentionDays ?? 0,
@@ -1108,6 +1217,46 @@ export function SettingsPage() {
 
                 <Card>
                   <SectionHeader
+                    icon={TriangleAlert}
+                    title={t('settings.company.urgentRoles.title')}
+                    description={t('settings.company.urgentRoles.description')}
+                  />
+                  <CardContent>
+                    <Controller
+                      control={companyForm.control}
+                      name="urgentPermissions"
+                      render={({ field }) => (
+                        <ActionPermissionSettingsCard
+                          value={field.value}
+                          onChange={field.onChange}
+                        />
+                      )}
+                    />
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <SectionHeader
+                    icon={CalendarClock}
+                    title={t('settings.company.autoPromise.title')}
+                    description={t('settings.company.autoPromise.description')}
+                    action={
+                      <Controller
+                        control={companyForm.control}
+                        name="autoPromiseEnabled"
+                        render={({ field }) => (
+                          <Switch
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                          />
+                        )}
+                      />
+                    }
+                  />
+                </Card>
+
+                <Card>
+                  <SectionHeader
                     icon={MapPin}
                     title={t('settings.company.fieldRules.title')}
                     description={t('settings.company.fieldRules.description')}
@@ -1169,6 +1318,104 @@ export function SettingsPage() {
 
                 <Card>
                   <SectionHeader
+                    icon={Timer}
+                    title={t('settings.company.timingRules.title')}
+                    description={t(
+                      'settings.company.timingRules.description',
+                    )}
+                  />
+                  <CardContent>
+                    <div className="space-y-6">
+                      {TIMING_GROUPS.map((group) => (
+                        <div key={group.key} className="space-y-3">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            {t(
+                              `settings.company.timingRules.groups.${group.key}`,
+                            )}
+                          </p>
+                          {group.fields.map((code) => (
+                        <div
+                          key={code}
+                          className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <p className="text-sm font-medium leading-snug">
+                              {t(
+                                `settings.company.timingRules.fields.${code}.label`,
+                              )}
+                            </p>
+                            <p className="text-xs leading-relaxed text-muted-foreground">
+                              {t(
+                                `settings.company.timingRules.fields.${code}.hint`,
+                              )}
+                            </p>
+                          </div>
+                          <div className="sm:w-44">
+                            {HOUR_FIELDS.has(code) ? (
+                              <Controller
+                                control={companyForm.control}
+                                name={`timingRules.${code}` as const}
+                                render={({ field }) => (
+                                  <Select
+                                    value={field.value}
+                                    onValueChange={field.onChange}
+                                  >
+                                    <SelectTrigger className="w-full">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {HOUR_OPTIONS.map((option) => (
+                                        <SelectItem
+                                          key={option.value}
+                                          value={option.value}
+                                        >
+                                          {option.label}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                )}
+                              />
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <Input
+                                  type="number"
+                                  inputMode="numeric"
+                                  min={TIMING_LIMITS[code]?.min}
+                                  max={TIMING_LIMITS[code]?.max}
+                                  className="w-full"
+                                  {...companyForm.register(
+                                    `timingRules.${code}` as const,
+                                  )}
+                                />
+                                <span className="whitespace-nowrap text-xs text-muted-foreground">
+                                  {t(
+                                    `settings.company.timingRules.fields.${code}.unit`,
+                                  )}
+                                </span>
+                              </div>
+                            )}
+                            {companyForm.formState.errors.timingRules?.[
+                              code
+                            ] ? (
+                              <p className="mt-1.5 text-xs text-destructive">
+                                {t(
+                                  'settings.company.timingRules.range',
+                                  TIMING_LIMITS[code] ?? { min: 0, max: 0 },
+                                )}
+                              </p>
+                            ) : null}
+                          </div>
+                        </div>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <SectionHeader
                     icon={PhoneCall}
                     title={t('settings.company.qualityCall.title')}
                     description={t('settings.company.qualityCall.description')}
@@ -1194,20 +1441,12 @@ export function SettingsPage() {
                     description={t('settings.company.waiver.description')}
                   />
                   <CardContent>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <FormInput<CompanySettingsFormData>
-                        name="waiverMaxAmount"
-                        label={t('settings.company.waiver.maxLabel')}
-                        hint={t('settings.company.waiver.maxHint')}
-                        money
-                      />
-                      <FormInput<CompanySettingsFormData>
-                        name="waiverCommentThreshold"
-                        label={t('settings.company.waiver.thresholdLabel')}
-                        hint={t('settings.company.waiver.thresholdHint')}
-                        money
-                      />
-                    </div>
+                    <FormInput<CompanySettingsFormData>
+                      name="waiverCommentThreshold"
+                      label={t('settings.company.waiver.autoLimitLabel')}
+                      hint={t('settings.company.waiver.autoLimitHint')}
+                      money
+                    />
                   </CardContent>
                 </Card>
 

@@ -40,7 +40,7 @@ import { ordersApi } from "@/modules/orders/api/orders.api";
 import { appToast } from "@/lib/app-toast";
 import { cn } from "@/lib/utils";
 import { useTranslation, useFormatDate } from "@/i18n";
-import { PriorityBadge } from "@/pages/tasks/taskCardParts";
+import { OrderBadges } from "@/pages/tasks/taskCardParts";
 import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
 import { spotlightClass } from "./spotlight-card";
 
@@ -274,9 +274,10 @@ function OrderChip({
           >
             {t("operations.orderNum", { number: order.orderNumber })}
           </Link>
-          <PriorityBadge
-            priority={order.priority}
-            reason={order.priorityReason}
+          <OrderBadges
+            orderType={order.orderType}
+            isUrgent={order.isUrgent}
+            reason={order.urgentReason}
           />
           <DeadlineBadge urgency={order.urgency} />
           <Badge

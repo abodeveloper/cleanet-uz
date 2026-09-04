@@ -82,6 +82,15 @@ export class FollowUpsController {
     return this.followUpsService.getQualityStats();
   }
 
+  @Get('customer/:customerId/pending-sales')
+  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary: "Mijozning ochiq sotuv qayta qo'ng'irog'i",
+  })
+  getPendingSalesForCustomer(@Param('customerId') customerId: string) {
+    return this.followUpsService.getPendingSalesForCustomer(customerId);
+  }
+
   @Post('handle-call')
   @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
   @ApiOperation({
