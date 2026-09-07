@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   TrendingDown,
   Clock,
@@ -9,10 +10,17 @@ import {
   Pencil,
   Trash2,
   Wallet,
+  ListChecks,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
+import { canDoAction } from '@/lib/role-access';
+import {
+  useCompanyAllowedActions,
+  useCompanyPermissions,
+} from '@/modules/companies/hooks/useCompanyBranding';
 import {
   useExpenseSummary,
+  useExpensePendingCount,
   useApproveExpense,
   useDeleteExpense,
   type Expense } from '@/modules/expenses';
@@ -23,7 +31,12 @@ import {
   ConfirmDialog,
   IconActionButton,
   DateRangeFilter, TableIndexHead,
-  TableIndexCell } from '@/components/common';
+  TableIndexCell,
+  segmentTabsCountBadge,
+  segmentTabsList,
+  segmentTabsShell,
+  segmentTabsTrigger } from '@/components/common';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AddExpenseDialog } from '@/components/finance/AddExpenseDialog';
 import { RejectExpenseDialog } from '@/components/finance/RejectExpenseDialog';
 import { useListFilters } from '@/hooks/useListFilters';
@@ -55,17 +68,52 @@ export function ExpensesPage() {
   const { expenseCategories, expenseStatus, roles } = useLabels();
   const role = useAuthStore((s) => s.user?.role);
   const isAdmin = role === 'company_admin';
-  // Chiqimni boshqarish/tasdiqlash: admin va hisobchi (operator moliyadan chiqarilgan).
-  const canManage = isAdmin || role === 'cashier';
+  // Moliya ko'rinishi (jamlanma, filtr, «kim qo'shdi» ustuni) — admin va
+  // hisobchi. Bu ro'yxatni KO'RISH huquqi.
+  const canViewFinance = isAdmin || role === 'cashier';
+  // Tasdiqlash/rad etish — sozlanadigan amal. Ilgari bu ham «admin yoki
+  // kassir» edi, lekin backend faqat adminni o'tkazardi: kassirga tugma
+  // ko'rinib, bosilganda 403 qaytardi.
+  const permissions = useCompanyPermissions();
+  const allowedActions = useCompanyAllowedActions();
+  const canReview = canDoAction(
+    role,
+    'expense_approve',
+    permissions,
+    allowedActions,
+  );
 
-  const [addOpen, setAddOpen] = useState(false);
+  // Yo'qolgan buyum sahifasidan «Tovon yozish» havolasi — forma oldindan
+  // to'ldirilgan holda ochiladi va `orderItemId` bilan BOG'LANADI.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const prefillItemId = searchParams.get('orderItemId');
+  const [addOpen, setAddOpen] = useState(Boolean(prefillItemId));
+  const prefill = prefillItemId
+    ? {
+        orderItemId: prefillItemId,
+        category: searchParams.get('category') ?? undefined,
+        amount: searchParams.get('amount') ?? undefined,
+        note: searchParams.get('note') ?? undefined,
+      }
+    : null;
+  /**
+   * «Tasdiq kutmoqda» — ALOHIDA TAB, kechishlardagi navbat kabi.
+   *
+   * Nega holat filtri yetarli emas: filtr o'zini bildirmaydi — tasdiqlovchi
+   * uni ochib tanlashi kerak. Tab esa sonni o'zi ko'rsatib turadi. Tasdiqlay
+   * olmaydigan rol uchun sahifa «mening chiqimlarim» — unga tab chiqmaydi.
+   */
+  const [tab, setTab] = useState<'queue' | 'all'>(() =>
+    searchParams.get('tab') === 'queue' ||
+    searchParams.get('status') === 'pending'
+      ? 'queue'
+      : 'all',
+  );
   const [editTarget, setEditTarget] = useState<Expense | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Expense | null>(null);
   const [approveTarget, setApproveTarget] = useState<Expense | null>(null);
   const [rejectTarget, setRejectTarget] = useState<Expense | null>(null);
 
-  const summaryQuery = useExpenseSummary(canManage);
-  const summary = summaryQuery.data;
   const approve = useApproveExpense();
   const remove = useDeleteExpense();
 
@@ -76,6 +124,28 @@ export function ExpensesPage() {
     { persistSearchInUrl: true },
   );
 
+  // Kartalar jadval bilan BIR davrni ko'rsatadi: ilgari jadval filtrlanardi-yu,
+  // «Chiqimlar» kartasi butun tarix summasini ko'rsatib turardi.
+  const summaryQuery = useExpenseSummary(canViewFinance, {
+    period: filters.filters.period || undefined,
+    dateFrom: filters.filters.dateFrom || undefined,
+    dateTo: filters.filters.dateTo || undefined,
+  });
+  const summary = summaryQuery.data;
+  const pendingCountQuery = useExpensePendingCount(canReview);
+  const pendingCount = pendingCountQuery.data ?? 0;
+  const showTabs = canReview;
+  const isQueue = showTabs && tab === 'queue';
+
+  /**
+   * Navbatda filtr yo'q va tartib TESKARI: eng uzoq kutgani tepada.
+   * Oddiy ro'yxatda esa eng yangisi tepada — u ko'rish uchun, navbat esa
+   * ishlash uchun.
+   */
+  const listParams = isQueue
+    ? { status: 'pending', sortOrder: 'asc' }
+    : filters.params;
+
   const dateRangeValue = {
     period: filters.filters.period,
     dateFrom: filters.filters.dateFrom,
@@ -84,47 +154,13 @@ export function ExpensesPage() {
   const categoryLabel = (value: string) =>
     expenseCategories.find((c) => c.value === value)?.label ?? value;
 
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        title={t('finance.expenses.title')}
-        description={t('finance.expenses.description')}
-        icon={TrendingDown}
-        action={
-          <div className="flex flex-wrap gap-2">
-            <StatusGlossaryDialog variant="expense" />
-            <Button onClick={() => setAddOpen(true)}>
-              <Plus className="size-4" />
-              {t('expenses.form.title')}
-            </Button>
-          </div>
-        }
-      />
-
-      {canManage && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <FinanceSummaryCard
-            icon={TrendingDown}
-            label={t('expenses.summary.totalApproved')}
-            value={formatMoney(summary?.totalApproved ?? 0)}
-            tone="red"
-          />
-          <FinanceSummaryCard
-            icon={Clock}
-            label={t('expenses.summary.pending')}
-            value={`${summary?.pendingCount ?? 0} · ${formatMoney(summary?.pendingAmount ?? 0)}`}
-            tone="amber"
-          />
-          <FinanceSummaryCard
-            icon={Wallet}
-            label={t('expenses.summary.unreimbursed')}
-            value={`${summary?.unreimbursedCount ?? 0} · ${formatMoney(summary?.unreimbursedAmount ?? 0)}`}
-            tone="violet"
-          />
-        </div>
-      )}
-
-      {canManage && (
+  /**
+   * Filtr paneli + ro'yxat — ikkala tabda ham AYNAN shu, faqat
+   * `listParams` boshqacha. Shuning uchun bitta nusxa.
+   */
+  const listSection = (
+    <>
+      {canViewFinance && !isQueue && (
         <ListToolbar
           search={filters.search}
           onSearchChange={filters.setSearch}
@@ -152,11 +188,13 @@ export function ExpensesPage() {
       )}
 
       <PaginatedListView<Expense>
-        queryKey={['expenses', 'list', filters.params]}
+        queryKey={['expenses', 'list', listParams]}
         url="/expenses"
-        params={filters.params}
-        emptyTitle={t('expenses.empty')}
-        hasActiveFilters={filters.hasActiveFilters}
+        params={listParams}
+        emptyTitle={
+          isQueue ? t('expenses.queueEmpty') : t('expenses.empty')
+        }
+        hasActiveFilters={!isQueue && filters.hasActiveFilters}
         onClearFilters={filters.clearAll}
       >
         {(rows, { rowOffset }) => (
@@ -169,9 +207,11 @@ export function ExpensesPage() {
                 <TableHead>{t('expenses.fields.amount')}</TableHead>
                 <TableHead>{t('expenses.fields.paidBy')}</TableHead>
                 <TableHead>{t('expenses.fields.note')}</TableHead>
-                {canManage && <TableHead>{t('expenses.fields.createdBy')}</TableHead>}
+                {canViewFinance && <TableHead>{t('expenses.fields.createdBy')}</TableHead>}
                 <TableHead>{t('expenses.fields.receipt')}</TableHead>
-                <TableHead>{t('common.fields.status')}</TableHead>
+                {!isQueue && (
+                  <TableHead>{t('common.fields.status')}</TableHead>
+                )}
                 <TableHead className="text-right">{t('common.fields.actions')}</TableHead>
               </TableRow>
             </TableHeader>
@@ -220,7 +260,7 @@ export function ExpensesPage() {
                       </span>
                     )}
                   </TableCell>
-                  {canManage && (
+                  {canViewFinance && (
                     <TableCell className="text-sm">
                       {e.createdByName ?? '—'}
                       {e.createdByRole && (
@@ -245,14 +285,16 @@ export function ExpensesPage() {
                       <span className="text-muted-foreground/50">—</span>
                     )}
                   </TableCell>
-                  <TableCell>
-                    <Badge variant={STATUS_VARIANT[e.status] ?? 'outline'}>
-                      {expenseStatus[e.status] ?? e.status}
-                    </Badge>
-                  </TableCell>
+                  {!isQueue && (
+                    <TableCell>
+                      <Badge variant={STATUS_VARIANT[e.status] ?? 'outline'}>
+                        {expenseStatus[e.status] ?? e.status}
+                      </Badge>
+                    </TableCell>
+                  )}
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1">
-                      {canManage && e.status === 'pending' && (
+                      {canReview && e.status === 'pending' && (
                         <>
                           <Button
                             size="sm"
@@ -288,7 +330,7 @@ export function ExpensesPage() {
                           </IconActionButton>
                         </>
                       )}
-                      {!e.canModify && !(canManage && e.status === 'pending') && (
+                      {!e.canModify && !(canReview && e.status === 'pending') && (
                         <span className="text-muted-foreground/50">—</span>
                       )}
                     </div>
@@ -299,8 +341,99 @@ export function ExpensesPage() {
           </Table>
         )}
       </PaginatedListView>
+    </>
+  );
 
-      <AddExpenseDialog open={addOpen} onOpenChange={setAddOpen} />
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={t('finance.expenses.title')}
+        description={t('finance.expenses.description')}
+        icon={TrendingDown}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <StatusGlossaryDialog variant="expense" />
+            <Button onClick={() => setAddOpen(true)}>
+              <Plus className="size-4" />
+              {t('expenses.form.title')}
+            </Button>
+          </div>
+        }
+      />
+
+      {canViewFinance && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <FinanceSummaryCard
+            icon={TrendingDown}
+            label={t('expenses.summary.totalApproved')}
+            value={formatMoney(summary?.totalApproved ?? 0)}
+            tone="red"
+          />
+          <FinanceSummaryCard
+            icon={Clock}
+            label={t('expenses.summary.pending')}
+            value={`${summary?.pendingCount ?? 0} · ${formatMoney(summary?.pendingAmount ?? 0)}`}
+            tone="amber"
+          />
+          <FinanceSummaryCard
+            icon={Wallet}
+            label={t('expenses.summary.unreimbursed')}
+            value={`${summary?.unreimbursedCount ?? 0} · ${formatMoney(summary?.unreimbursedAmount ?? 0)}`}
+            tone="violet"
+          />
+        </div>
+      )}
+
+      {showTabs ? (
+        <Tabs
+          value={tab}
+          onValueChange={(v) => setTab(v as 'queue' | 'all')}
+          className="space-y-6"
+        >
+          <div className={segmentTabsShell}>
+            <TabsList className={segmentTabsList}>
+              <TabsTrigger value="queue" className={segmentTabsTrigger}>
+                <ListChecks className="size-4 shrink-0 opacity-70" />
+                {t('expenses.tabs.queue')}
+                {pendingCount > 0 ? (
+                  <span className={segmentTabsCountBadge}>{pendingCount}</span>
+                ) : null}
+              </TabsTrigger>
+              <TabsTrigger value="all" className={segmentTabsTrigger}>
+                <TrendingDown className="size-4 shrink-0 opacity-70" />
+                {t('expenses.tabs.all')}
+              </TabsTrigger>
+            </TabsList>
+          </div>
+
+          {/* Bitta panel — qiymati doim faol tabga teng, ya'ni jadval
+              takrorlanmaydi, lekin tab'lar panelsiz qolmaydi. */}
+          <TabsContent value={tab} className="mt-0 space-y-6">
+            {listSection}
+          </TabsContent>
+        </Tabs>
+      ) : (
+        listSection
+      )}
+
+      <AddExpenseDialog
+        // `key` — havoladan kelgan qiymatlar bilan toza nusxa ochilsin.
+        key={prefillItemId ?? 'new'}
+        open={addOpen}
+        onOpenChange={(open) => {
+          setAddOpen(open);
+          // Oyna yopilganda havoladagi parametrlar tozalanadi — aks holda
+          // sahifani yangilaganda forma qayta ochilaverardi.
+          if (!open && prefillItemId) {
+            const next = new URLSearchParams(searchParams);
+            for (const k of ['orderItemId', 'category', 'amount', 'note']) {
+              next.delete(k);
+            }
+            setSearchParams(next, { replace: true });
+          }
+        }}
+        prefill={prefill}
+      />
 
       <AddExpenseDialog
         open={editTarget !== null}

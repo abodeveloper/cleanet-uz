@@ -1,8 +1,18 @@
-import { useMemo } from 'react';
-import { useAuthStore } from '@/stores/auth-store';
-import { useWaiverSettings } from '@/modules/companies';
+/**
+ * Maydondagi / sex stolida to‘lov oladigan xodimlar.
+ * Limitdan ortiq kechish — kassir/rahbar tasdig‘i; rad → jarima.
+ * Backend `FIELD_STAFF_ROLES` bilan sinxron.
+ */
+const FIELD_STAFF = new Set([
+  'driver',
+  'on_site_washer',
+  'washer',
+  'packager',
+]);
 
-const FIELD_STAFF = new Set(['driver', 'on_site_washer']);
+export function isFieldStaffRole(role: string | undefined): boolean {
+  return !!role && FIELD_STAFF.has(role);
+}
 
 /** Maydondagi xodim limitdan oshsa — butun summa tasdiq kutadi. */
 export function waiverNeedsApproval(
@@ -10,15 +20,6 @@ export function waiverNeedsApproval(
   amount: number,
   autoLimit: number,
 ): boolean {
-  if (!role || !FIELD_STAFF.has(role)) return false;
+  if (!isFieldStaffRole(role)) return false;
   return amount > autoLimit + 0.01;
-}
-
-export function useWaiverApprovalHint(waiveAmount: number) {
-  const role = useAuthStore((s) => s.user?.role);
-  const { autoLimit } = useWaiverSettings();
-  return useMemo(
-    () => waiverNeedsApproval(role, waiveAmount, autoLimit),
-    [role, waiveAmount, autoLimit],
-  );
 }

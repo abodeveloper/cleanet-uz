@@ -46,6 +46,16 @@ export class OrdersListQueryDto extends SearchPaginationQueryDto {
   @IsIn(['overdue', 'today'])
   deadline?: 'overdue' | 'today';
 
+  @ApiPropertyOptional({
+    description:
+      'Faqat jarayondagi (yopilmagan) buyurtmalar — completed/cancelled emas',
+    type: Boolean,
+  })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  open?: boolean;
+
   @ApiPropertyOptional({ enum: OrderFulfillmentMode })
   @IsOptional()
   @IsEnum(OrderFulfillmentMode)
@@ -94,13 +104,22 @@ export class OperatorReadyQueryDto extends SearchPaginationQueryDto {
   urgent?: boolean;
 
   @ApiPropertyOptional({
-    enum: ['unscheduled', 'scheduled'],
+    enum: ['unscheduled', 'scheduled', 'dispatch'],
     description:
-      'unscheduled = qadoqlangan (rejalashtirilmagan), scheduled = yetkazishga tayyor',
+      'unscheduled = haydovchi uchun rejalashtirilmagan; scheduled = rejalashtirilgan (berilgan); dispatch = sexdan berish kutilmoqda',
   })
   @IsOptional()
-  @IsIn(['unscheduled', 'scheduled'])
-  scheduled?: 'unscheduled' | 'scheduled';
+  @IsIn(['unscheduled', 'scheduled', 'dispatch'])
+  scheduled?: 'unscheduled' | 'scheduled' | 'dispatch';
+
+  @ApiPropertyOptional({
+    enum: ['driver', 'customer'],
+    description:
+      'Faqat scheduled=dispatch: haydovchiga berish yoki mijoz o‘zi olib ketadi',
+  })
+  @IsOptional()
+  @IsIn(['driver', 'customer'])
+  deliveryMode?: 'driver' | 'customer';
 
   @ApiPropertyOptional({
     enum: ['overdue', 'today', 'upcoming'],
@@ -141,17 +160,34 @@ export type IntakeIntent =
   | 'pickup'
   | 'rework'
   | 'returned'
+  | 'customer'
   | 'storage'
   | 'reschedule'
   | 'unknown';
 
 export class IntakeQueryDto extends SearchPaginationQueryDto {
   @ApiPropertyOptional({
-    enum: ['pickup', 'rework', 'returned', 'storage', 'reschedule', 'unknown'],
+    enum: [
+      'pickup',
+      'rework',
+      'returned',
+      'customer',
+      'storage',
+      'reschedule',
+      'unknown',
+    ],
     description: "Qabul niyati bo'yicha filtr",
   })
   @IsOptional()
-  @IsIn(['pickup', 'rework', 'returned', 'storage', 'reschedule', 'unknown'])
+  @IsIn([
+    'pickup',
+    'rework',
+    'returned',
+    'customer',
+    'storage',
+    'reschedule',
+    'unknown',
+  ])
   intent?: IntakeIntent;
 }
 

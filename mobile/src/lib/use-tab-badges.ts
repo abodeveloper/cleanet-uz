@@ -9,7 +9,7 @@ import {
 } from '@/modules/orders';
 import { usePendingHandovers } from '@/modules/payments';
 import { useActionAccess } from '@/modules/companies/hooks/useCompanyBranding';
-import { canAccessReadyOrders, isFieldRole } from '~/lib/role-access';
+import { isFieldRole } from '~/lib/role-access';
 import type { TabName } from '~/lib/nav';
 import { useCurrentRole } from '~/stores/auth-store';
 
@@ -24,10 +24,15 @@ export type TabBadge = {
  */
 export function useTabBadges(): Partial<Record<TabName, TabBadge>> {
   const role = useCurrentRole();
-  const { canIntake, canAccessWarehouse } = useActionAccess();
+  const { canIntake, canAccessWarehouse, canReady } = useActionAccess();
 
   const opsEnabled =
-    role === 'company_admin' || role === 'operator' || role === 'packager';
+    role === 'company_admin' ||
+    role === 'operator' ||
+    role === 'packager' ||
+    canReady ||
+    canIntake ||
+    canAccessWarehouse;
   const followEnabled = role === 'company_admin' || role === 'operator';
   const handoverEnabled = role === 'company_admin' || role === 'cashier';
   const tasksEnabled = Boolean(role && isFieldRole(role));
@@ -48,7 +53,7 @@ export function useTabBadges(): Partial<Record<TabName, TabBadge>> {
     if (opsEnabled && ops.data) {
       const intake =
         canIntake && ops.data.intake != null ? ops.data.intake : 0;
-      const ready = canAccessReadyOrders(role)
+      const ready = canReady
         ? (ops.data.ready ?? 0) + (ops.data.readyOverdue ?? 0)
         : 0;
       const warehouse =
@@ -111,5 +116,6 @@ export function useTabBadges(): Partial<Record<TabName, TabBadge>> {
     role,
     canIntake,
     canAccessWarehouse,
+    canReady,
   ]);
 }

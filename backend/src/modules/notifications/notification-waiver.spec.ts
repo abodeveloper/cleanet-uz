@@ -12,7 +12,7 @@ function orderStub(): Order {
     id: 'order-1',
     orderNumber: 142,
     companyId: 'co-1',
-    fulfillmentMode: OrderFulfillmentMode.PICKUP_DELIVERY,
+    fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
     customer: { fullName: 'Nodira Yusupova' },
   } as Order;
 }

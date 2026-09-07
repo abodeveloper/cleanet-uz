@@ -82,8 +82,12 @@ export const companySettingsSchema = z
     intakePermissions: actionPermissionSchema,
     /** Omborga joylashtirish — rollar va ixtiyoriy tanlangan xodimlar. */
     warehousePermissions: actionPermissionSchema,
+    /** Sexdan berib yuborish — rollar va ixtiyoriy tanlangan xodimlar. */
+    dispatchPermissions: actionPermissionSchema,
     /** Shoshilinchga olish — rollar va ixtiyoriy tanlangan xodimlar. */
     urgentPermissions: actionPermissionSchema,
+    /** Chiqimni tasdiqlash — rollar va ixtiyoriy tanlangan xodimlar. */
+    expenseApprovePermissions: actionPermissionSchema,
     /** «Jismoniy joy» maydonlarining rejimi. */
     fieldRules: z.object({
       intake_location: z.enum(['off', 'optional', 'required']),
@@ -102,6 +106,7 @@ export const companySettingsSchema = z
       day_reminder_hour: numberInRange(0, 23),
       storage_notice_days: numberInRange(0, 14),
       debt_notice_days: numberInRange(0, 30),
+      promise_notice_days: numberInRange(0, 14),
       quality_call_hour: numberInRange(0, 23),
       express_wait_minutes: numberInRange(5, 480),
       express_stage_minutes: numberInRange(5, 1440),

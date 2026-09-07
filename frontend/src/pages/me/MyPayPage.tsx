@@ -83,7 +83,10 @@ export function MyPayPage() {
   const penaltyLines = showRewash ? (pay?.penaltyLines ?? []) : [];
   const workerRole = pay?.role ?? data?.role;
   const showLiabilities =
-    workerRole === 'driver' || workerRole === 'on_site_washer';
+    workerRole === 'driver' ||
+    workerRole === 'on_site_washer' ||
+    workerRole === 'washer' ||
+    workerRole === 'packager';
   const summaryQ = useMyLiabilitiesSummary(showLiabilities);
   const pendingWaiversQ = useMyWaiversPendingCount(showLiabilities);
   const openLiabilityTotal = summaryQ.data?.openTotal ?? 0;

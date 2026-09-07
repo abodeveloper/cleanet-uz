@@ -113,6 +113,13 @@ export function usePnlReport(range: DateRangeParams) {
   });
 }
 
+export function useLossesReport(range: DateRangeParams) {
+  return useQuery({
+    queryKey: [KEY, 'losses', range],
+    queryFn: () => analyticsApi.losses(range),
+  });
+}
+
 export function useCashFlowReport(range: DateRangeParams) {
   return useQuery({
     queryKey: [KEY, 'cash-flow', range],

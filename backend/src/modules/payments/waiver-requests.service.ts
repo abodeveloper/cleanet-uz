@@ -45,6 +45,9 @@ import {
 const FIELD_STAFF_ROLES = new Set<UserRole>([
   UserRole.DRIVER,
   UserRole.ON_SITE_WASHER,
+  // Sex stoli (mijoz o‘zi olib keladi/ketadi) — haydovchi bilan bir xil kechish qoidasi.
+  UserRole.WASHER,
+  UserRole.PACKAGER,
 ]);
 
 const DESK_STAFF_ROLES = new Set<UserRole>([

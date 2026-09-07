@@ -33,6 +33,14 @@ interface RecordAdjustmentDialogProps {
   workerId: string;
   workerName: string;
   workerRole: string;
+  /**
+   * Jarima qaysi buyumga tegishli. Yo'qolgan buyum sahifasidan ochilganda
+   * beriladi — aynan shu yozuvni buyumga bog'laydi va yo'qotish hisobotida
+   * tovon bilan yonma-yon ko'rsatadi.
+   */
+  orderItemId?: string;
+  /** Ochilganda tanlab qo'yiladigan tur (masalan «yo'qolgan buyum»). */
+  defaultPenaltyType?: PenaltyTypeId;
 }
 
 export function RecordAdjustmentDialog({
@@ -41,14 +49,18 @@ export function RecordAdjustmentDialog({
   workerId,
   workerName,
   workerRole,
+  orderItemId,
+  defaultPenaltyType,
 }: RecordAdjustmentDialogProps) {
   const { t } = useTranslation();
   const record = useRecordAdjustment();
   const penaltyOptions = manualPenaltyTypesForRole(workerRole);
   const [amount, setAmount] = useState('');
-  const [type, setType] = useState<AdjustmentType>('bonus');
+  const [type, setType] = useState<AdjustmentType>(
+    defaultPenaltyType ? 'penalty' : 'bonus',
+  );
   const [penaltyType, setPenaltyType] = useState<PenaltyTypeId>(
-    penaltyOptions[0] ?? 'other',
+    defaultPenaltyType ?? penaltyOptions[0] ?? 'other',
   );
   const [note, setNote] = useState('');
   const [paidInCash, setPaidInCash] = useState(true);
@@ -57,7 +69,7 @@ export function RecordAdjustmentDialog({
   useOnValueChange(open, (isOpen) => {
     if (!isOpen) return;
     setAmount('');
-    setType('bonus');
+    setType(defaultPenaltyType ? 'penalty' : 'bonus');
     setPenaltyType(penaltyOptions[0] ?? 'other');
     setNote('');
     setPaidInCash(true);
@@ -73,6 +85,8 @@ export function RecordAdjustmentDialog({
       amount: n,
       note: note.trim(),
       ...(type === 'penalty' ? { penaltyType } : {}),
+      // Buyumga bog'lanish — yo'qotish hisoboti shunga tayanadi.
+      ...(orderItemId && type === 'penalty' ? { orderItemId } : {}),
       paidInCash: type === 'bonus' ? paidInCash : false,
     });
     onOpenChange(false);

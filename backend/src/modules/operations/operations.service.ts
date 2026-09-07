@@ -69,7 +69,8 @@ export class OperationsService {
       id: string;
       orderNumber: number;
       status: OrderLifecycleStatus;
-      orderType: string;
+      /** Joyida yuvishda tur yo'q — bu taxta faqat sex oqimini ko'rsatadi. */
+      orderType: string | null;
       isUrgent: boolean;
       urgentReason: string | null;
       promisedAt: string | null;

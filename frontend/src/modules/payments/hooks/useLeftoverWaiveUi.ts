@@ -3,7 +3,7 @@ import { useTranslation } from '@/i18n';
 import { formatMoney } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth-store';
 import { useWaiverSettings } from '@/modules/companies';
-import { waiverNeedsApproval } from '@/modules/payments/utils/waiver-approval';
+import { waiverNeedsApproval, isFieldStaffRole } from '@/modules/payments/utils/waiver-approval';
 import { suggestThresholdWaive } from '@/modules/payments/utils/suggest-threshold-waive';
 import {
   amountsMatch,
@@ -38,17 +38,14 @@ export function useLeftoverWaiveUi({
   const { autoLimit } = useWaiverSettings();
 
   const { waiveCap, waive, debt, exceeds } = splitLeftover(leftover, waiveAmount);
-  const fieldStaff = role === 'driver' || role === 'on_site_washer';
+  const fieldStaff = isFieldStaffRole(role);
   const needsApproval =
     variant === 'order' && waiverNeedsApproval(role, waive, autoLimit);
   const showApprovalRule =
     variant === 'order' && fieldStaff && leftover > autoLimit + 0.01;
   const needsComment =
     variant === 'order' &&
-    (needsApproval ||
-      (role !== 'driver' &&
-        role !== 'on_site_washer' &&
-        waive > autoLimit + 0.01));
+    (needsApproval || (!fieldStaff && waive > autoLimit + 0.01));
   const smallWaive = suggestThresholdWaive(leftover, autoLimit);
   const showAllWaiveApproval =
     variant === 'order' && fieldStaff && waiveCap > autoLimit + 0.01;

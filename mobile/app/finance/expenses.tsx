@@ -14,6 +14,7 @@ import {
   useDeleteExpense,
   useCreateExpense,
   useExpensePayers,
+  useExpensePendingCount,
   useExpenseSummary,
   useRejectExpense,
 } from '@/modules/expenses';
@@ -47,6 +48,11 @@ import { fromPickedDate } from '~/lib/format-date';
 import { useInfiniteList } from '~/lib/use-infinite-list';
 import { useListFilters } from '~/lib/use-list-filters';
 import { useRouteFilterSeed } from '~/lib/use-route-filter-seed';
+import { canDoAction } from '@/lib/role-access';
+import {
+  useCompanyAllowedActions,
+  useCompanyPermissions,
+} from '@/modules/companies/hooks/useCompanyBranding';
 import { useCurrentRole } from '~/stores/auth-store';
 
 interface ExpenseFilters extends Record<string, string> {
@@ -69,25 +75,46 @@ export default function ExpensesScreen() {
     withDateRange: true,
   });
 
-  const routeParams = useLocalSearchParams<{ status?: string }>();
+  // Bildirishnoma/kassa yopishdan kelgan havola: `?tab=queue` — webdagi
+  // «Tasdiq kutmoqda» tabining mobil ekvivalenti «kutmoqda» chipi.
+  const routeParams = useLocalSearchParams<{ status?: string; tab?: string }>();
+  const seededStatus =
+    routeParams.tab === 'queue'
+      ? 'pending'
+      : typeof routeParams.status === 'string' && routeParams.status
+        ? routeParams.status
+        : '';
   const setFilter = filters.setFilter;
   useRouteFilterSeed(
-    typeof routeParams.status === 'string' && routeParams.status
-      ? `status=${routeParams.status}`
-      : '',
+    seededStatus ? `status=${seededStatus}` : '',
     useCallback(() => {
-      if (typeof routeParams.status === 'string' && routeParams.status) {
-        setFilter('status', routeParams.status);
-      }
-    }, [routeParams.status, setFilter]),
+      if (seededStatus) setFilter('status', seededStatus);
+    }, [seededStatus, setFilter]),
   );
 
-  const summary = useExpenseSummary();
+  // Jamlanma faqat moliya rollariga ochiq (`/expenses/summary`) — field
+  // rolda so'rov 403 qaytarardi.
+  const canViewFinance = role === 'company_admin' || role === 'cashier';
+  // Kartalar jadval bilan bir davrni ko'rsatadi (web bilan bir xil).
+  const summary = useExpenseSummary(canViewFinance, {
+    period: filters.dateRange.period || undefined,
+    dateFrom: filters.dateRange.dateFrom || undefined,
+    dateTo: filters.dateRange.dateTo || undefined,
+  });
   const list = useInfiniteList<Expense>(queryKeys.expenses.all, '/expenses', {
     params: filters.params,
   });
 
-  const canReview = role === 'company_admin' || role === 'cashier';
+  // Tasdiqlash — sozlanadigan amal (rahbar doim, kassir sozlamaga qarab).
+  const permissions = useCompanyPermissions();
+  const allowedActions = useCompanyAllowedActions();
+  const canReview = canDoAction(
+    role,
+    'expense_approve',
+    permissions,
+    allowedActions,
+  );
+  const pendingCount = useExpensePendingCount(canReview).data ?? 0;
 
   return (
     <>
@@ -97,21 +124,23 @@ export default function ExpensesScreen() {
       />
 
       <View className="gap-3 bg-background px-4 pb-2 pt-3">
-        <MetricGrid>
-          <MetricCard
-            label={t('expenses.summary.totalApproved')}
-            value={formatMoney(summary.data?.totalApproved ?? 0)}
-            icon={TrendingDown}
-            tone="destructive"
-          />
-          <MetricCard
-            label={t('expenses.summary.pending')}
-            value={formatMoney(summary.data?.pendingAmount ?? 0)}
-            icon={Receipt}
-            tone="warning"
-            hint={`${summary.data?.pendingCount ?? 0}`}
-          />
-        </MetricGrid>
+        {canViewFinance ? (
+          <MetricGrid>
+            <MetricCard
+              label={t('expenses.summary.totalApproved')}
+              value={formatMoney(summary.data?.totalApproved ?? 0)}
+              icon={TrendingDown}
+              tone="destructive"
+            />
+            <MetricCard
+              label={t('expenses.summary.pending')}
+              value={formatMoney(summary.data?.pendingAmount ?? 0)}
+              icon={Receipt}
+              tone="warning"
+              hint={`${summary.data?.pendingCount ?? 0}`}
+            />
+          </MetricGrid>
+        ) : null}
         <FilterBar
           dateRange={filters.dateRange}
           onDateRangeChange={filters.setDateRange}
@@ -138,7 +167,12 @@ export default function ExpensesScreen() {
           onChange={(value) => filters.setFilter('status', value)}
           options={[
             { value: '', label: t('common.dateFilter.all') },
-            { value: 'pending', label: labels.expenseStatus.pending },
+            {
+              value: 'pending',
+              label: labels.expenseStatus.pending,
+              // Tasdiqlovchi uchun son — chip o'zi «ish bor» deb turadi.
+              count: canReview ? pendingCount : undefined,
+            },
             { value: 'approved', label: labels.expenseStatus.approved },
             { value: 'rejected', label: labels.expenseStatus.rejected },
           ]}
@@ -160,7 +194,9 @@ export default function ExpensesScreen() {
             <ExpenseCard
               expense={expense}
               canReview={canReview}
-              canDelete={role === 'company_admin'}
+              // Server aytadi: o'chirish/tahrir huquqi (oylik chiqimi
+              // bo'lsa yoki tasdiqlangan bo'lsa — false).
+              canDelete={expense.canModify}
             />
           )}
           groupByDate={(expense) => expense.spentAt}

@@ -26,6 +26,9 @@ const TYPE_EMOJI: Record<string, string> = {
   on_site_reminder: '⏰',
   on_site_rewash_requested: '🔄',
   on_site_completed: '✅',
+  // Sexga qabul
+  intake_pending: '📥',
+  customer_dropoff_waiting: '🚶',
   // Yuvish
   pickup_items_recorded: '💧',
   order_items_added: '📦',
@@ -43,6 +46,10 @@ const TYPE_EMOJI: Record<string, string> = {
   delivery_reminder: '⏰',
   delivery_completed: '✅',
   returned_from_delivery: '↩️',
+  dispatch_staff_handed: '📦',
+  dispatch_driver_received: '🖐️',
+  dispatch_confirmed: '✅',
+  dispatch_undone: '↩️',
   // To'lovlar
   payment_received: '💰',
   payment_collected_by_driver: '🤝',
@@ -60,10 +67,16 @@ const TYPE_EMOJI: Record<string, string> = {
   storage_confirmed: '🏭',
   storage_retrieval_prior: '📅',
   storage_retrieval_today: '📅',
+  promise_deadline_prior: '📅',
+  promise_deadline_today: '📅',
+  promise_deadline_overdue: '⚠️',
   // Qayta qo'ng'iroq / sifat
   followup_reminder: '📞',
   quality_call_reminder: '✨',
   quality_complaint: '⚠️',
+  expense_pending: '🧾',
+  expense_approved: '✅',
+  expense_rejected: '🚫',
   // Qarz
   debt_reminder: '📅',
   // Xavfsizlik

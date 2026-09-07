@@ -5,7 +5,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, DataSource, Repository } from 'typeorm';
+import {
+  Brackets,
+  DataSource,
+  Repository,
+  type SelectQueryBuilder,
+} from 'typeorm';
 import { TenantService } from '../../common/services/tenant.service';
 import {
   buildPaginatedResult,
@@ -21,6 +26,24 @@ import {
   UserRole,
 } from '../../common/enums';
 import { LedgerService } from '../ledger/ledger.service';
+import { ExpenseReimbursementService } from './expense-reimbursement.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
+import type { RoutedNotification } from '../notifications/notification.types';
+import {
+  actorLabelUz,
+  expenseCategoryLabelUz,
+} from '../notifications/notification-actor';
+import { formatSom } from '../../common/utils/money.util';
+import {
+  EXPENSE_NOTIFICATION_TYPES,
+  expenseMessageKey,
+  expenseRecipients,
+  type ExpenseNotifyKind,
+} from './expense-notification';
+import { NotificationCategory } from '../../common/enums';
+import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { PeriodLockService } from '../../common/services/period-lock.service';
 import { FinancialAuditService } from '../../common/services/financial-audit.service';
 import { resolveDateRange } from '../../common/utils/date-range.util';
@@ -30,6 +53,7 @@ import { User } from '../../entities/user.entity';
 import {
   CreateExpenseDto,
   ExpensesListQueryDto,
+  ExpensesSummaryQueryDto,
   RejectExpenseDto,
   UpdateExpenseDto,
 } from './dto/expense.dto';
@@ -53,7 +77,139 @@ export class ExpensesService {
     private readonly ledgerService: LedgerService,
     private readonly periodLock: PeriodLockService,
     private readonly audit: FinancialAuditService,
+    private readonly permissions: CompanyPermissionsService,
+    private readonly notifications: NotificationsService,
+    private readonly recipients: NotificationRecipientsService,
+    private readonly reimbursements: ExpenseReimbursementService,
   ) {}
+
+  /**
+   * Cho'ntak chiqimi o'zgardi — qaytarish taqsimotini qayta yig'adi.
+   *
+   * Chaqirilmasa taqsimot faqat xodimga PUL BERILGANDA yangilanardi: xodimda
+   * ortiqcha to'langan qoldiq tursa ham, yangi tasdiqlangan chiqim
+   * «Qaytarilmagan» bo'lib qolaverardi. To'lovchi almashgan bo'lsa ikkala
+   * xodimniki ham qayta hisoblanadi.
+   */
+  private async resyncReimbursements(
+    manager: DataSource['manager'],
+    companyId: string,
+    ...payerIds: (string | null | undefined)[]
+  ): Promise<void> {
+    const unique = [...new Set(payerIds.filter((id): id is string => !!id))];
+    for (const payerId of unique) {
+      await this.reimbursements.reallocate(manager, companyId, payerId);
+    }
+  }
+
+  /**
+   * Chiqim bo'yicha xabar yuboradi.
+   *
+   * Nega navbat (outbox) emas: navbat `order_activity_logs` yozuviga
+   * bog'langan, chiqim esa buyurtma hodisasi emas. Shuning uchun bu yerda
+   * ham `follow-ups` / `subscriptions` dagi kabi to'g'ridan-to'g'ri
+   * yetkaziladi — tranzaksiya YAKUNLANGANDAN keyin.
+   */
+  private async notifyExpense(
+    companyId: string,
+    expense: Expense,
+    actor: AuthUser,
+    kind: ExpenseNotifyKind,
+  ): Promise<void> {
+    const recipients = expenseRecipients(kind, {
+      approverIds:
+        kind === 'pending'
+          ? await this.recipients.byAction(
+              companyId,
+              COMPANY_ACTIONS.EXPENSE_APPROVE,
+            )
+          : [],
+      createdById: expense.createdById,
+      payerId: expense.payerId,
+      actorId: actor.userId,
+    });
+    if (recipients.length === 0) return;
+
+    const { name: actorName, role: actorRole } =
+      await this.recipients.actorById(companyId, actor.userId);
+    const payerName = expense.payerId
+      ? await this.recipients.nameById(companyId, expense.payerId)
+      : null;
+
+    const msgKey = expenseMessageKey(
+      kind,
+      expense.paidBy === ExpensePaidBy.EMPLOYEE,
+    );
+
+    // Bu matn ILOVA ICHIDA ko'rinmaydi (mijoz `data.msg` bo'yicha o'z tilida
+    // chizadi), lekin Telegram/push AYNAN shuni yuboradi — shuning uchun xom
+    // kod emas, to'liq o'zbekcha nom bo'lishi kerak.
+    const actorLabel = actorLabelUz(actorRole, actorName);
+    const title =
+      kind === 'pending'
+        ? 'Chiqim tasdiqlashni kutmoqda'
+        : kind === 'approved'
+          ? `${actorLabel} chiqimni tasdiqladi`
+          : `${actorLabel} chiqimni rad etdi`;
+
+    const body = [
+      kind === 'pending' ? `Kiritgan: ${actorLabel}` : null,
+      `Turi: ${expenseCategoryLabelUz(expense.category)}`,
+      `Summa: ${formatSom(expense.amount)}`,
+      kind === 'pending' && payerName
+        ? `Cho'ntagidan to'lagan: ${payerName}`
+        : null,
+      kind === 'rejected' && expense.rejectReason
+        ? `Sabab: ${expense.rejectReason}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    const inApp: RoutedNotification[] = recipients.map((recipientId) => ({
+      recipientId,
+      category: NotificationCategory.SYSTEM,
+      type: EXPENSE_NOTIFICATION_TYPES[kind],
+      title,
+      body,
+      data: {
+        msg: msgKey,
+        expenseId: expense.id,
+        // Kutayotgan chiqim — to'g'ridan-to'g'ri navbat tabiga.
+        url:
+          kind === 'pending'
+            ? '/finance/expenses?tab=queue'
+            : '/finance/expenses',
+        // Xom qiymatlar — nom va formatlash mijoz tilida bo'ladi.
+        category: expense.category,
+        amount: expense.amount,
+        actorRole,
+        actorName,
+        ...(payerName ? { payer: payerName } : {}),
+        ...(kind === 'rejected' && expense.rejectReason
+          ? { reason: expense.rejectReason }
+          : {}),
+      },
+    }));
+
+    await this.notifications.deliver(companyId, inApp, [], actor.userId);
+  }
+
+  /**
+   * Foydalanuvchi chiqimni tasdiqlay oladimi — korxona sozlamasidan
+   * (`EXPENSE_APPROVE`). Rahbar har doim, kassir sozlamaga qarab.
+   *
+   * Bu bitta savol uchta joyda kerak: yaratishda darhol tasdiqlashmi,
+   * tahrir/o'chirish huquqi va mijozga qaytadigan `canModify` bayrog'i.
+   */
+  private canApprove(user: AuthUser, companyId: string): Promise<boolean> {
+    return this.permissions.can(
+      companyId,
+      user.userId,
+      user.role,
+      COMPANY_ACTIONS.EXPENSE_APPROVE,
+    );
+  }
 
   /** Chiqim audit snapshoti (asosiy maydonlar). */
   private expenseSnapshot(e: Expense): Record<string, unknown> {
@@ -101,6 +257,23 @@ export class ExpensesService {
   }
 
   /**
+   * Oylik/bonus chiqimi — «Ish haqi» modulining yozuvi, bu sahifaniki emas.
+   *
+   * U `payroll.expense_id` / `payroll_adjustments.expense_id` bilan bog'langan
+   * va bog'lanish `SET NULL`. Ya'ni shu ro'yxatdan o'chirilsa, defterdagi
+   * hisoblash teskari bo'lib, payroll esa `finalized` bo'lib qolar edi —
+   * jimgina buziladigan holat. Shuning uchun tahrir/o'chirish shu yerda
+   * to'siladi.
+   */
+  private assertNotPayrollExpense(expense: Expense) {
+    if (expense.category === ExpenseCategory.SALARY) {
+      throw new BadRequestException(
+        'Ish haqi chiqimi «Ish haqi» bo‘limidan boshqariladi — bu yerdan o‘zgartirib bo‘lmaydi.',
+      );
+    }
+  }
+
+  /**
    * paidBy / payerId ni aniqlaydi.
    * Field rollar: default employee (o'zi to'lagan).
    * Admin/kassir: default company_cash; employee tanlansa — payerId shart.
@@ -111,9 +284,11 @@ export class ExpensesService {
     companyId: string,
   ): Promise<{ paidBy: ExpensePaidBy; payerId: string | null }> {
     const isField = FIELD_ROLES.includes(user.role);
-    const paidBy =
-      dto.paidBy ??
-      (isField ? ExpensePaidBy.EMPLOYEE : ExpensePaidBy.COMPANY_CASH);
+    // Field rolda kassa yo'q — u faqat o'z cho'ntagidan to'laydi. Formada
+    // tanlov o'chirilgan, lekin himoya so'rovda bo'lishi kerak.
+    const paidBy = isField
+      ? ExpensePaidBy.EMPLOYEE
+      : (dto.paidBy ?? ExpensePaidBy.COMPANY_CASH);
 
     if (paidBy === ExpensePaidBy.COMPANY_CASH) {
       return { paidBy, payerId: null };
@@ -142,13 +317,20 @@ export class ExpensesService {
     return { paidBy, payerId };
   }
 
-  /** Chiqim qo'shish. Admin — darrov tasdiqlangan, boshqalar — kutilmoqda. */
+  /**
+   * Chiqim qo'shish.
+   *
+   * Tasdiqlash huquqi bor odam (rahbar, sozlamada — kassir) yozsa chiqim
+   * DARHOL tasdiqlanadi: aks holda kassadan pul chiqib ketgan, hisobda esa
+   * yo'q bo'lardi va kun yopishda kassa kamomad ko'rsatardi. Qolganlar uchun
+   * — `pending`.
+   */
   async create(dto: CreateExpenseDto, user: AuthUser) {
     this.assertNotManualSalary(dto.category);
     const companyId = this.tenantService.requireCompanyId();
     const spentAt = dto.spentAt ? new Date(dto.spentAt) : new Date();
     await this.periodLock.assertOpen(spentAt, 'chiqim');
-    const isAdmin = user.role === UserRole.COMPANY_ADMIN;
+    const selfApproves = await this.canApprove(user, companyId);
     const { paidBy, payerId } = await this.resolvePaidBy(dto, user, companyId);
 
     const saved = await this.dataSource.transaction(async (manager) => {
@@ -158,9 +340,10 @@ export class ExpensesService {
           amount: dto.amount.toFixed(2),
           category: dto.category,
           note: dto.note?.trim() || null,
+          orderItemId: dto.orderItemId ?? null,
           receiptUrl: dto.receiptUrl?.trim() || null,
           spentAt,
-          status: isAdmin ? ExpenseStatus.APPROVED : ExpenseStatus.PENDING,
+          status: selfApproves ? ExpenseStatus.APPROVED : ExpenseStatus.PENDING,
           paidBy,
           payerId,
           reimbursedAt: null,
@@ -168,14 +351,33 @@ export class ExpensesService {
           reimbursementPaymentId: null,
           createdById: user.userId,
           createdByRole: user.role,
-          reviewedById: isAdmin ? user.userId : null,
-          reviewedAt: isAdmin ? new Date() : null,
+          reviewedById: selfApproves ? user.userId : null,
+          reviewedAt: selfApproves ? new Date() : null,
         }),
       );
-      // Admin darhol tasdiqlaganda — darhol defterga (aks holda PENDING, no-op).
+      // Darhol tasdiqlangan bo'lsa — darhol defterga (aks holda PENDING, no-op).
       await this.syncExpenseLedger(manager, expense, user.userId);
+      if (expense.status === ExpenseStatus.APPROVED) {
+        await this.resyncReimbursements(manager, companyId, expense.payerId);
+      }
+      // Moliyaviy yozuvning paydo bo'lishi ham izsiz qolmasin.
+      await this.audit.record(
+        {
+          entityType: FinancialAuditEntityType.EXPENSE,
+          entityId: expense.id,
+          action: FinancialAuditAction.CREATE,
+          actor: user,
+          snapshot: this.expenseSnapshot(expense),
+        },
+        manager,
+      );
       return expense;
     });
+    // Tasdiq kutayotgan chiqim ko'rinmay qolmasin: ilgari uni faqat
+    // dashboardga tasodifan ko'z tushgan odam sezardi.
+    if (saved.status === ExpenseStatus.PENDING) {
+      await this.notifyExpense(companyId, saved, user, 'pending');
+    }
     return this.findOneMapped(saved.id, user);
   }
 
@@ -188,10 +390,13 @@ export class ExpensesService {
     if (!expense) {
       throw new NotFoundException('Chiqim topilmadi');
     }
-    this.assertCanModify(expense, user);
+    const canApprove = await this.canApprove(user, companyId);
+    this.assertCanModify(expense, user, canApprove);
 
-    if (expense.reimbursedAt) {
-      throw new BadRequestException("Qaytarilgan chiqimni tahrirlab bo'lmaydi");
+    if (Number(expense.reimbursedAmount) > 0) {
+      throw new BadRequestException(
+        "Xodimga qaytarilgan chiqimni tahrirlab bo'lmaydi. Avval qaytarish to‘lovini bekor qiling.",
+      );
     }
 
     // Yopilgan kunga tegib bo'lmaydi (joriy kun ham, ko'chiriladigan yangi kun ham).
@@ -201,6 +406,8 @@ export class ExpensesService {
     }
 
     const before = this.expenseSnapshot(expense);
+    // To'lovchi almashishi mumkin — eskisining hisobi ham qayta yig'ilsin.
+    const previousPayerId = expense.payerId;
 
     if (dto.amount !== undefined) expense.amount = dto.amount.toFixed(2);
     if (dto.category !== undefined) expense.category = dto.category;
@@ -224,8 +431,7 @@ export class ExpensesService {
     }
 
     // Yaratuvchi rad etilgan chiqimni tahrirlasa — qayta ko'rib chiqishga qaytadi
-    const isAdmin = user.role === UserRole.COMPANY_ADMIN;
-    if (!isAdmin && expense.status === ExpenseStatus.REJECTED) {
+    if (!canApprove && expense.status === ExpenseStatus.REJECTED) {
       expense.status = ExpenseStatus.PENDING;
       expense.reviewedById = null;
       expense.reviewedAt = null;
@@ -236,6 +442,12 @@ export class ExpensesService {
       await manager.save(expense);
       // Summa/usul/holat o'zgargan bo'lsa — defter yozuvini moslaymiz.
       await this.syncExpenseLedger(manager, expense, user.userId);
+      await this.resyncReimbursements(
+        manager,
+        companyId,
+        previousPayerId,
+        expense.payerId,
+      );
       await this.audit.record(
         {
           entityType: FinancialAuditEntityType.EXPENSE,
@@ -261,9 +473,11 @@ export class ExpensesService {
     if (!expense) {
       throw new NotFoundException('Chiqim topilmadi');
     }
-    this.assertCanModify(expense, user);
-    if (expense.reimbursedAt) {
-      throw new BadRequestException("Qaytarilgan chiqimni o'chirib bo'lmaydi");
+    this.assertCanModify(expense, user, await this.canApprove(user, companyId));
+    if (Number(expense.reimbursedAmount) > 0) {
+      throw new BadRequestException(
+        "Xodimga qaytarilgan chiqimni o'chirib bo'lmaydi. Avval qaytarish to‘lovini bekor qiling.",
+      );
     }
     await this.periodLock.assertOpen(expense.spentAt, 'chiqim');
     const snapshot = this.expenseSnapshot(expense);
@@ -286,17 +500,25 @@ export class ExpensesService {
         },
         manager,
       );
+      const payerId = expense.payerId;
       await manager.remove(expense);
+      await this.resyncReimbursements(manager, companyId, payerId);
     });
     return { id };
   }
 
   /**
-   * Admin — istalgan chiqimni. Yaratuvchi — o'zinikini, faqat tasdiqlanmagan
+   * Tasdiqlash huquqi bor odam — istalgan chiqimni (o'z tasdig'ini o'zi
+   * tuzatishi ham kerak). Yaratuvchi — o'zinikini, faqat tasdiqlanmagan
    * (pending/rejected) holatda.
    */
-  private assertCanModify(expense: Expense, user: AuthUser) {
-    if (user.role === UserRole.COMPANY_ADMIN) return;
+  private assertCanModify(
+    expense: Expense,
+    user: AuthUser,
+    canApprove: boolean,
+  ) {
+    this.assertNotPayrollExpense(expense);
+    if (canApprove) return;
     const isMine = expense.createdById === user.userId;
     if (isMine && expense.status !== ExpenseStatus.APPROVED) return;
     throw new ForbiddenException("Bu chiqimni o'zgartirishga ruxsat yo'q");
@@ -349,12 +571,15 @@ export class ExpensesService {
 
     const rows = await qb
       .select(this.rawColumns())
-      .orderBy('e.created_at', 'DESC')
+      // Navbat ko'rinishida eng uzoq kutgani tepada bo'lishi kerak, oddiy
+      // ro'yxatda esa eng yangisi — shuning uchun yo'nalish so'rovdan.
+      .orderBy('e.created_at', query.sortOrder === 'asc' ? 'ASC' : 'DESC')
       .limit(limit)
       .offset(skip)
       .getRawMany<Record<string, unknown>>();
 
-    const data = rows.map((r) => this.mapRaw(r, user));
+    const canApprove = await this.canApprove(user, companyId);
+    const data = rows.map((r) => this.mapRaw(r, user, canApprove));
     return buildPaginatedResult(data, total, page, limit);
   }
 
@@ -372,9 +597,8 @@ export class ExpensesService {
     status: ExpenseStatus.APPROVED | ExpenseStatus.REJECTED,
     reason?: string,
   ) {
-    if (user.role !== UserRole.COMPANY_ADMIN) {
-      throw new ForbiddenException('Faqat admin tasdiqlashi mumkin');
-    }
+    // Ruxsat `ActionPermissionGuard` da (`EXPENSE_APPROVE`) tekshiriladi —
+    // rollar korxona sozlamasidan keladi, shuning uchun bu yerda qotirilmaydi.
     const companyId = this.tenantService.requireCompanyId();
     const expense = await this.expenseRepo.findOne({
       where: { id, companyId },
@@ -398,6 +622,7 @@ export class ExpensesService {
       await manager.save(expense);
       // APPROVED bo'lsa defterga yoziladi; REJECTED bo'lsa derive null (no-op).
       await this.syncExpenseLedger(manager, expense, user.userId);
+      await this.resyncReimbursements(manager, companyId, expense.payerId);
       await this.audit.record(
         {
           entityType: FinancialAuditEntityType.EXPENSE,
@@ -413,7 +638,27 @@ export class ExpensesService {
         manager,
       );
     });
+    await this.notifyExpense(
+      companyId,
+      expense,
+      user,
+      status === ExpenseStatus.APPROVED ? 'approved' : 'rejected',
+    );
     return this.findOneMapped(id, user);
+  }
+
+  /**
+   * Sidebar badge'i uchun tasdiq kutayotganlar soni.
+   *
+   * Jamlanmadan alohida: badge har sahifada so'raladi, jamlanma esa to'rtta
+   * agregat so'rov qiladi. Bu yerda bitta COUNT yetarli.
+   */
+  async pendingCount(): Promise<{ count: number }> {
+    const companyId = this.tenantService.requireCompanyId();
+    const count = await this.expenseRepo.count({
+      where: { companyId, status: ExpenseStatus.PENDING },
+    });
+    return { count };
   }
 
   /** Admin/kassir/operator: «Xodim to'ladi» uchun faol xodimlar. */
@@ -426,50 +671,73 @@ export class ExpensesService {
     });
   }
 
-  /** Moliya "Chiqim" sahifasi jamlanmasi (admin/operator). */
-  async getSummary() {
+  /**
+   * Moliya «Chiqim» sahifasi jamlanmasi.
+   *
+   * Sana oralig'i berilsa kartalar ham RO'YXAT bilan bir davrni ko'rsatadi —
+   * ilgari jadval filtrlanardi-yu, tepadagi «Chiqimlar» kartasi butun tarix
+   * bo'yicha summa ko'rsatib turardi.
+   */
+  async getSummary(query: ExpensesSummaryQueryDto = {}) {
     const companyId = this.tenantService.requireCompanyId();
+    const range = resolveDateRange(query);
+    // Uch karta ham bitta davrni ko'rsatadi — biri jadval bilan, ikkinchisi
+    // butun tarix bo'yicha bo'lsa raqamlarni solishtirib bo'lmaydi.
+    const applyRange = (
+      qb: SelectQueryBuilder<Expense>,
+    ): SelectQueryBuilder<Expense> =>
+      range
+        ? qb.andWhere('e.spent_at BETWEEN :dateFrom AND :dateTo', {
+            dateFrom: range.from,
+            dateTo: range.to,
+          })
+        : qb;
 
     const [approvedRow, pendingRow, categoryRows, unreimbursedRow] =
       await Promise.all([
-        this.expenseRepo
-          .createQueryBuilder('e')
-          .select('COALESCE(SUM(CAST(e.amount AS DECIMAL)), 0)', 'total')
-          .where('e.company_id = :companyId', { companyId })
-          .andWhere('e.status = :status', { status: ExpenseStatus.APPROVED })
-          .getRawOne<{ total: string }>(),
-        this.expenseRepo
-          .createQueryBuilder('e')
-          .select('COALESCE(SUM(CAST(e.amount AS DECIMAL)), 0)', 'total')
-          .addSelect('COUNT(*)', 'count')
-          .where('e.company_id = :companyId', { companyId })
-          .andWhere('e.status = :status', { status: ExpenseStatus.PENDING })
-          .getRawOne<{ total: string; count: string }>(),
-        this.expenseRepo
-          .createQueryBuilder('e')
-          .select('e.category', 'category')
-          .addSelect('COALESCE(SUM(CAST(e.amount AS DECIMAL)), 0)', 'total')
-          .where('e.company_id = :companyId', { companyId })
-          .andWhere('e.status = :status', { status: ExpenseStatus.APPROVED })
+        applyRange(
+          this.expenseRepo
+            .createQueryBuilder('e')
+            .select('COALESCE(SUM(CAST(e.amount AS DECIMAL)), 0)', 'total')
+            .where('e.company_id = :companyId', { companyId })
+            .andWhere('e.status = :status', { status: ExpenseStatus.APPROVED }),
+        ).getRawOne<{ total: string }>(),
+        applyRange(
+          this.expenseRepo
+            .createQueryBuilder('e')
+            .select('COALESCE(SUM(CAST(e.amount AS DECIMAL)), 0)', 'total')
+            .addSelect('COUNT(*)', 'count')
+            .where('e.company_id = :companyId', { companyId })
+            .andWhere('e.status = :status', { status: ExpenseStatus.PENDING }),
+        ).getRawOne<{ total: string; count: string }>(),
+        applyRange(
+          this.expenseRepo
+            .createQueryBuilder('e')
+            .select('e.category', 'category')
+            .addSelect('COALESCE(SUM(CAST(e.amount AS DECIMAL)), 0)', 'total')
+            .where('e.company_id = :companyId', { companyId })
+            .andWhere('e.status = :status', { status: ExpenseStatus.APPROVED }),
+        )
           .groupBy('e.category')
           .getRawMany<{ category: string; total: string }>(),
-        this.expenseRepo
-          .createQueryBuilder('e')
-          .select(
-            `COALESCE(SUM(
+        applyRange(
+          this.expenseRepo
+            .createQueryBuilder('e')
+            .select(
+              `COALESCE(SUM(
               GREATEST(
                 CAST(e.amount AS DECIMAL) - CAST(COALESCE(e.reimbursed_amount, 0) AS DECIMAL),
                 0
               )
             ), 0)`,
-            'total',
-          )
-          .addSelect('COUNT(*)', 'count')
-          .where('e.company_id = :companyId', { companyId })
-          .andWhere('e.status = :status', { status: ExpenseStatus.APPROVED })
-          .andWhere('e.paid_by = :paidBy', { paidBy: ExpensePaidBy.EMPLOYEE })
-          .andWhere('e.reimbursed_at IS NULL')
-          .getRawOne<{ total: string; count: string }>(),
+              'total',
+            )
+            .addSelect('COUNT(*)', 'count')
+            .where('e.company_id = :companyId', { companyId })
+            .andWhere('e.status = :status', { status: ExpenseStatus.APPROVED })
+            .andWhere('e.paid_by = :paidBy', { paidBy: ExpensePaidBy.EMPLOYEE })
+            .andWhere('e.reimbursed_at IS NULL'),
+        ).getRawOne<{ total: string; count: string }>(),
       ]);
 
     return {
@@ -496,7 +764,8 @@ export class ExpensesService {
       .andWhere('e.company_id = :companyId', { companyId })
       .select(this.rawColumns())
       .getRawOne<Record<string, unknown>>();
-    return row ? this.mapRaw(row, user) : null;
+    if (!row) return null;
+    return this.mapRaw(row, user, await this.canApprove(user, companyId));
   }
 
   private rawColumns(): string[] {
@@ -522,11 +791,18 @@ export class ExpensesService {
     ];
   }
 
-  private mapRaw(r: Record<string, unknown>, user: AuthUser) {
+  private mapRaw(
+    r: Record<string, unknown>,
+    user: AuthUser,
+    canApprove: boolean,
+  ) {
     const status = r.status as ExpenseStatus;
-    const isAdmin = user.role === UserRole.COMPANY_ADMIN;
     const isMine = r.createdById === user.userId;
-    const canModify = isAdmin || (isMine && status !== ExpenseStatus.APPROVED);
+    // Oylik chiqimi «Ish haqi» modulining yozuvi — bu yerdan tegilmaydi.
+    const isPayroll = r.category === ExpenseCategory.SALARY;
+    const canModify =
+      !isPayroll &&
+      (canApprove || (isMine && status !== ExpenseStatus.APPROVED));
     return {
       id: r.id as string,
       amount: Number(r.amount).toFixed(2),

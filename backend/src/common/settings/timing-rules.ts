@@ -35,6 +35,11 @@ export const COMPANY_TIMINGS = {
   STORAGE_NOTICE_DAYS: 'storage_notice_days',
   /** Mijoz qarzi muddatidan necha kun oldin eslatiladi. */
   DEBT_NOTICE_DAYS: 'debt_notice_days',
+  /**
+   * Va'da muddati (`promised_at`) dan necha kun oldin eslatiladi.
+   * O'sha kuni va kechikkan kunlar ham alohida eslatma beradi.
+   */
+  PROMISE_NOTICE_DAYS: 'promise_notice_days',
   /** Kunlik eslatmalar (qarz, ombor) shu soatdan keyin yuboriladi. */
   DAY_REMINDER_HOUR: 'day_reminder_hour',
   /** Sifat baholash qo'ng'irog'i ertasi kuni shu soatga rejalashtiriladi. */
@@ -63,6 +68,7 @@ export const COMPANY_TIMING_DEFAULTS: Record<CompanyTimingCode, number> = {
   [COMPANY_TIMINGS.URGENT_STAGE_MINUTES]: 25,
   [COMPANY_TIMINGS.STORAGE_NOTICE_DAYS]: 1,
   [COMPANY_TIMINGS.DEBT_NOTICE_DAYS]: 1,
+  [COMPANY_TIMINGS.PROMISE_NOTICE_DAYS]: 1,
   [COMPANY_TIMINGS.DAY_REMINDER_HOUR]: 9,
   [COMPANY_TIMINGS.QUALITY_CALL_HOUR]: 10,
   [COMPANY_TIMINGS.STANDARD_LEAD_DAYS]: 3,
@@ -84,6 +90,7 @@ export const COMPANY_TIMING_LIMITS: Record<
   [COMPANY_TIMINGS.URGENT_STAGE_MINUTES]: { min: 5, max: 1440 },
   [COMPANY_TIMINGS.STORAGE_NOTICE_DAYS]: { min: 0, max: 14 },
   [COMPANY_TIMINGS.DEBT_NOTICE_DAYS]: { min: 0, max: 30 },
+  [COMPANY_TIMINGS.PROMISE_NOTICE_DAYS]: { min: 0, max: 14 },
   [COMPANY_TIMINGS.DAY_REMINDER_HOUR]: { min: 0, max: 23 },
   [COMPANY_TIMINGS.QUALITY_CALL_HOUR]: { min: 0, max: 23 },
   [COMPANY_TIMINGS.STANDARD_LEAD_DAYS]: { min: 0, max: 30 },

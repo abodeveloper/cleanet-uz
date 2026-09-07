@@ -2,10 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Brackets, EntityManager, Repository } from 'typeorm';
-import { OrderActivityType, OrderLifecycleStatus } from '../enums';
+import { OrderActivityType, OrderLifecycleStatus, OutboxStatus } from '../enums';
 import { TenantContext } from '../context/tenant.context';
 import { TenantService } from './tenant.service';
 import { OrderActivityLog } from '../../entities/order-activity-log.entity';
+import { EventOutbox } from '../../entities/event-outbox.entity';
+import { consumersFor } from '../outbox/outbox-consumer';
 import {
   ORDER_ACTIVITY_EVENT,
   OrderActivityEvent,
@@ -46,6 +48,8 @@ export class OrderActivityLogService {
   constructor(
     @InjectRepository(OrderActivityLog)
     private readonly logRepo: Repository<OrderActivityLog>,
+    @InjectRepository(EventOutbox)
+    private readonly outboxRepo: Repository<EventOutbox>,
     private readonly tenantService: TenantService,
     private readonly eventEmitter: EventEmitter2,
   ) {}
@@ -78,7 +82,35 @@ export class OrderActivityLogService {
     });
     const saved = await repo.save(entry);
 
+    // Yetkazish navbatiga qator(lar) — jurnal yozuvi BILAN BIR TRANZAKSIYADA.
+    // Shu sababli «hodisa yozildi, lekin ish navbatga tushmadi» degan holat
+    // bo'lishi MUMKIN EMAS: ikkalasi birga commit bo'ladi yoki ikkalasi ham
+    // bo'lmaydi (transactional outbox).
+    //
+    // Har iste'molchiga ALOHIDA qator: bittasi yiqilsa boshqasi ta'sirlanmaydi
+    // va faqat yiqilgani qayta uriniladi. Qaysi hodisa kimni qiziqtirishi
+    // `outbox-consumer.ts` da — handler'lar bilan bitta manbadan.
+    const consumers = consumersFor(input.activityType);
+    if (consumers.length) {
+      const outboxRepo = manager
+        ? manager.getRepository(EventOutbox)
+        : this.outboxRepo;
+      await outboxRepo.save(
+        consumers.map((consumer) =>
+          outboxRepo.create({
+            companyId,
+            activityLogId: saved.id,
+            consumer,
+            status: OutboxStatus.PENDING,
+            attempts: 0,
+            nextAttemptAt: new Date(),
+          }),
+        ),
+      );
+    }
+
     const event: OrderActivityEvent = {
+      activityLogId: saved.id,
       companyId,
       orderId: input.orderId,
       activityType: input.activityType,

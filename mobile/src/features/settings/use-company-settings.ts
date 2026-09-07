@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
-import { View } from 'react-native';
 import { authApi, type CompanyProfile } from '@/modules/auth/api/auth.api';
 import type { CompanySettingsFormData } from '@/modules/auth/schemas/auth.schema';
 import {
@@ -34,6 +33,7 @@ const TIMING_DEFAULTS: Record<string, number> = {
   day_reminder_hour: 9,
   storage_notice_days: 1,
   debt_notice_days: 1,
+  promise_notice_days: 1,
   quality_call_hour: 10,
   express_wait_minutes: 20,
   express_stage_minutes: 45,
@@ -69,7 +69,9 @@ function toFormValues(company: CompanyProfile): CompanySettingsFormData {
     autoPromiseEnabled: company.autoPromiseEnabled ?? true,
     intakePermissions: emptyActionForm(stored, 'intake_confirm'),
     warehousePermissions: emptyActionForm(stored, 'warehouse_place'),
+    dispatchPermissions: emptyActionForm(stored, 'dispatch_confirm'),
     urgentPermissions: emptyActionForm(stored, 'order_mark_urgent'),
+    expenseApprovePermissions: emptyActionForm(stored, 'expense_approve'),
     fieldRules: {
       intake_location: (company.fieldRules?.intake_location ??
         'required') as 'off' | 'optional' | 'required',

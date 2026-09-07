@@ -694,7 +694,42 @@ export interface CashFlowReport {
   };
 }
 
+/** Yo'qotishlar hisoboti: yo'qolgan buyum, tovon, jarima va sof zarar. */
+export interface LossItem {
+  itemId: string;
+  shortId: string;
+  orderId: string;
+  orderNumber: number;
+  customerName: string;
+  serviceName: string | null;
+  lostAt: string | null;
+  lostReason: string | null;
+  lostFromStatus: string | null;
+  markedBy: string | null;
+  compensatedAmount: string;
+  penaltyAmount: string;
+  /** Mijozga to'langan minus xodimdan undirilgan. */
+  netLoss: string;
+  /** Tovon ham, jarima ham yozilmagan — e'tibor talab qiladi. */
+  unresolved: boolean;
+}
+
+export interface LossesReport {
+  items: LossItem[];
+  totals: {
+    count: number;
+    unresolvedCount: number;
+    compensatedAmount: string;
+    penaltyAmount: string;
+    netLoss: string;
+  };
+}
+
 export const analyticsApi = {
+  losses: (r: DateRangeParams) =>
+    api
+      .get<LossesReport>('/reports/losses', { params: toParams(r) })
+      .then((res) => res.data),
   cashFlow: (r: DateRangeParams) =>
     api
       .get<CashFlowReport>('/reports/finance/cash-flow', { params: toParams(r) })

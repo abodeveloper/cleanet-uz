@@ -152,9 +152,11 @@ export function OrderActivityTimeline({
                       {t('orderDetail.activity.correctionDetail', {
                         before: formatCorrectionSnapshot(
                           log.metadata.before as Record<string, unknown>,
+                          t,
                         ),
                         after: formatCorrectionSnapshot(
                           log.metadata.after as Record<string, unknown>,
+                          t,
                         ),
                       })}
                     </p>

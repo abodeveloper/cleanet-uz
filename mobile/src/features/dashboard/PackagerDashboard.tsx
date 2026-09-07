@@ -6,6 +6,7 @@ import {
   ListChecks,
   Package,
   PackageCheck,
+  PackageOpen,
 } from 'lucide-react-native';
 import { View } from 'react-native';
 import {
@@ -33,10 +34,10 @@ import { formatNumber } from '~/lib/format';
 export function PackagerDashboard() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { canIntake, canAccessWarehouse } = useActionAccess();
+  const { canIntake, canAccessWarehouse, canDispatch } = useActionAccess();
 
   const summary = useTasksSummary(true);
-  const ready = useOperatorReadyCounts();
+  const ready = useOperatorReadyCounts(canDispatch);
   const pendingStorage = useWarehouseCounts(
     { status: 'pending_storage' },
     canAccessWarehouse,
@@ -124,13 +125,15 @@ export function PackagerDashboard() {
             icon={CheckCircle2}
             tone="success"
           />
-          <MetricCard
-            label={t('dashboard.metric.readyOrders')}
-            value={formatNumber(ready.data?.scheduled ?? 0)}
-            tooltip={t('dashboard.metricHints.readyOrders')}
-            icon={PackageCheck}
-            onPress={() => router.push('/ready-orders?tab=scheduled')}
-          />
+          {canDispatch ? (
+            <MetricCard
+              label={t('nav.dispatch')}
+              value={formatNumber(ready.data?.dispatch ?? 0)}
+              tooltip={t('tasks.dispatchPage.description')}
+              icon={PackageOpen}
+              onPress={() => router.push('/dispatch')}
+            />
+          ) : null}
           {canAccessWarehouse ? (
             <MetricCard
               label={t('dashboard.metric.warehousePending')}

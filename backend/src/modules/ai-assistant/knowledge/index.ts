@@ -54,6 +54,7 @@ Operator:
   cashier: `
 Kassir (hisobchi):
 - Moliya: to'lov qabul qilish (handover), kunlik kassa yopish, kirim, chiqim, kechilgan, qarzdorlar.
+- Chiqimni tasdiqlash — korxona sozlamasiga bog'liq (default: yo'q, faqat rahbar).
 - To‘lov qabul qilish, qarz yopish (repay debt), buyurtmani ofisda yopish huquqi.
 - Mijozlarni ko‘rish (read).
 - Buyurtma yaratish odatda YO‘Q; asosiy ish — pul, kassa va qarz.
@@ -74,13 +75,15 @@ Yuvuvchi:
 - Vazifalar → yuvish navbati: boshlash/yakunlash, yordamchilar ulushi.
 - Mening ishlarim, ish haqi, hisob, statistika.
 - Qayta yuvish (rewash) holatlarida ishtirok.
+- Agar korxona sozlamasida sexga qabul/sexdan berish berilgan bo‘lsa — /intake va /dispatch; mijoz stolida avans/to‘lov va /my-cash.
 - Buyurtma yaratish, kassa, admin sozlamalari yo‘q.
 `.trim(),
 
   packager: `
 Qadoqlovchi:
 - Vazifalar → qadoqlash navbati.
-- Operatsiya: sexga qabul (intake), tayyor buyurtmalar, ombor.
+- Operatsiya: sexga qabul (intake), tayyor buyurtmalar, ombor — korxona sozlamasidan.
+- Mijoz o‘zi olib kelganda /intake da buyum yozish va avans; olib ketganda /dispatch da to‘lov + berish; yig‘ilgan naqd /my-cash orqali kassaga.
 - Mening ishlarim, ish haqi, hisob, statistika.
 - Admin moliya/hisobotlar yo‘q.
 `.trim(),
@@ -119,12 +122,25 @@ SmartWash ERP — gilam/soft yuvish korxonalari uchun multi-tenant SaaS.
 - Ikki bajarish turi (fulfillmentMode):
   1) workshop (sex) — olib kelish → sex yuvish/qadoq → yetkazish
   2) on_site (joyida) — yuvish mijoz manzilida
-- Buyurtma TURI (orderType) — mijoz bilan tuzilgan shartnoma, ya’ni MUDDAT:
+- Buyurtma TURI (orderType) — mijoz bilan tuzilgan shartnoma, ya’ni MUDDAT.
+  FAQAT SEX oqimida (workshop):
   1) standard (standart) — sozlamadagi kun soni, default 3 kun
   2) express (tezkor) — qisqartirilgan muddat, default 1 kun
   Turni qabulda operator tanlaydi; keyin admin/operator o‘zgartira oladi va
   bunda va’da muddati qayta hisoblanadi.
-- SHOSHILINCH (isUrgent) — turdan MUSTAQIL bayroq: «hamma ishni qo‘yib turib
+  JOYIDA YUVISHDA (on_site) TUR YO‘Q va bo‘lishi ham mumkin emas: ish mijoz
+  manzilida bajariladi, tashrif kuni boshlanib o‘sha kuni tugaydi — «3 kunda
+  yoki 1 kunda» degan tanlov ma’nosiz. Qabul formasida standart/tezkor
+  kartalari umuman ko‘rsatilmaydi, bazada orderType = bo‘sh (NULL) qoladi,
+  «Tezkor» filtri va hisobotlar joyida yuvishni sanamaydi.
+- JOYIDA YUVISHDA SHOSHILINCH HAM YO‘Q. Shoshilinch — NAVBATDAGI o‘rin,
+  joyida yuvishda esa navbat emas, TASHRIF JADVALI bor: yuvuvchi belgilangan
+  vaqtda manzilga boradi. «Tezroq bo‘lsin» degani u yerda tashrif vaqtini
+  oldinga surish demakdir — buyurtmani tahrirlab yangi vaqt qo‘yiladi.
+  PATCH /orders/:id/urgent joyida yuvishda xato qaytaradi, qabul formasida
+  shoshilinch tugmasi ko‘rsatilmaydi. Yuvuvchining vazifalar ro‘yxati eng
+  yaqin tashrif bo‘yicha saralanadi (vaqti belgilanmaganlari oxirida).
+- SHOSHILINCH (isUrgent) — FAQAT SEX oqimida, turdan MUSTAQIL bayroq: «hamma ishni qo‘yib turib
   shuni qiling». Standart buyurtma ham, tezkor buyurtma ham shoshilinchga
   olinadi. Muddatni o‘zgartirmaydi — faqat navbatdagi o‘rnini: shoshilinch
   buyum barcha ish kartalarida va ro‘yxatlarda ENG TEPADA turadi.
@@ -134,6 +150,25 @@ SmartWash ERP — gilam/soft yuvish korxonalari uchun multi-tenant SaaS.
   yuvish/qadoq/yetkazish) va operator/rahbarga bildirishnoma ketadi; ochiq
   qolsa yoki bosqichda tiqilib qolsa alohida shoshilinch eslatma yuboriladi
   (tezkordan qat'iyroq muddat bilan). Belgilagan odamning o'ziga xabar ketmaydi.
+- Joyida yuvishda VA’DA MUDDATI = TASHRIF VAQTI (onSiteScheduledAt). U
+  hisoblanmaydi va qo‘lda kiritilmaydi: tashrif vaqti ko‘chsa muddat ham
+  o‘zi ko‘chadi. «Muddat va eslatma» sozlamasidagi kun sonlari
+  (standard_lead_days / express_lead_days) va «avtomatik va’da» o‘chirgichi
+  joyida yuvishga taalluqli emas.
+- Joyida yuvishda «Topshirish muddati o‘tgan» degan belgi YO‘Q. Muddat
+  signali TASHRIF haqida («Tashrif bugun» / «Tashrif vaqti o‘tgan») va faqat
+  yuvuvchi hali YETIB BORMAGANDA ko‘rinadi. U yetib kelgach belgi so‘nadi:
+  tashrif vaqti tabiiy ravishda o‘tmishda qoladi, ya‘ni «kechikkan» deyish
+  noto‘g‘ri bo‘lardi. Shu sababli joyida yuvish buyurtmasi ish boshlangach
+  «Kechikkan» filtriga ham tushmaydi va operatorga «va’da muddati»
+  eslatmalari yuborilmaydi. Yakunlangan ishda «vaqtida/kechikib
+  topshirildi» ham chiqmaydi — yuvish soatlab davom etadi, uni tashrif
+  boshlanishi bilan solishtirish har doim «kechikdi» berardi.
+- Va’da muddati eslatmalari (promisedAt bo‘yicha, tur/shoshilinchdan ALOHIDA):
+  muddatdan oldin (default 1 kun), o‘sha kuni va kechikkan har kuni —
+  operator va rahbarga. Sozlama: «Ish qoidalari → Muddat va eslatma»
+  (promise_notice_days). Kartalarda «Bugun / Kechikkan» badge ham shu
+  muddatdan chiqadi.
 - Navbat tartibi: shoshilinch → kechikkan → bugun → tezkor → standart →
   eng yaqin muddat. Bu tartib hamma ro‘yxatda bir xil.
 - Va’da muddati (promisedAt) — mijoz qachongacha kutayotgani. AVTOMATIK
@@ -176,13 +211,14 @@ Muhim yo‘llar (qaysi sahifada nima bor):
 - /customers — Mijozlar; /customers/new — yangi mijoz; Qo'ng'iroqlar menyusi: /follow-ups/logs (jurnal), /follow-ups/scheduled (reja), /follow-ups/quality (sifat qo'ng'iroqlari), /follow-ups/quality-results (baholash natijalari), /follow-ups/telephony (telefoniya)
 - /tasks — Field vazifalar (haydovchi/yuvuvchi/qadoqlovchi/joyida)
 - /intake — Sexga qabul; /operations/workshop — sex doskasi
-- /ready-orders — Tayyor; /warehouse — Ombor; /operations/logistics — logistika
+- /ready-orders — Tayyor (reja); /dispatch — Sexdan berish; /warehouse — Ombor; /operations/logistics — logistika
 - /services — Xizmatlar katalogi; /users — Xodimlar
 - /cash-handover — To'lov qabul qilish; /finance/* — Moliya (income, cash-close, expenses, waivers, ledger)
 - /finance/ledger — Buxgalteriya defteri; /debtors — Qarzdorlar; /payroll — Ish haqi
 - /reports/* — Hisobotlar (overview, orders, services, workforce, customers, finance)
 - /audit/* — Audit jurnallari (faqat admin)
 - /companies — Korxonalar (super admin)
+- /platform/audit — Platforma jurnali; /platform/outbox — Hodisa navbati (super admin)
 - /my-pay, /my-account, /my-penalties, /my-stats, /my-work, /my-reports — shaxsiy sahifalar
 - /my-cash — Kassaga topshirish (haydovchi/joyida yuvuvchi: yig‘ilgan pulni kassirga berish + «Kechishlar» tabi: kutilayotgan/tasdiqlangan/rad etilgan so‘rovlar va jarimalar)
 - /settings — Profil, parol, Telegram, korxona/platforma sozlamalari
@@ -198,6 +234,7 @@ Agar menyuda biror bo‘lim ko‘rinmasa — rolga ruxsat berilmagan.
       '/intake',
       '/operations',
       '/ready-orders',
+      '/dispatch',
       '/warehouse',
     ],
     keywords: [
@@ -219,14 +256,19 @@ Agar menyuda biror bo‘lim ko‘rinmasa — rolga ruxsat berilmagan.
     content: `
 Odatdagi sex (workshop) oqimi bosqichma-bosqich:
 1) Operator/admin buyurtma yaratadi (mijoz, xizmat, muddat, logistika).
-2) Olib kelish: haydovchi tayinlanadi (vazifa /tasks da chiqadi) yoki mijoz o‘zi olib keladi. Haydovchi yo‘lda buyum/tahrir/avans qiladi, «Mashinaga oldim» (status hali in_transit, sex /intake ko‘rmaydi), keyin «Olib kelindi» — pending_intake.
-3) pending_intake — sexga keldi; qabul (intake) admin/qadoqlovchi tomonidan /intake da «qabul qildim» bilan.
+2) Olib kelish: haydovchi tayinlanadi (vazifa /tasks da chiqadi) yoki mijoz o‘zi olib keladi. Haydovchi yo‘lda buyum/tahrir/avans qiladi, «Mashinaga oldim» (status hali in_transit, sex /intake ko‘rmaydi), keyin «Olib kelindi» — pending_intake. Mijoz o‘zi olib keladigan buyurtma ochilishi bilan /intake da «Mijoz kutilmoqda»da chiqadi: avval buyumlar yoziladi (tahrirlash mumkin), ixtiyoriy avans, keyin sexga topshiriladi — pending_intake.
+3) pending_intake — sexga keldi (haydovchi yoki mijoz); qabulchi joyini belgilab «qabul qildim» → queued.
 4) Buyumlar/o‘lchov qayd etiladi → queued → washing → washed → packaging → packaged (vazifa doskasida bosqichma-bosqich).
 5) Ixtiyoriy: pending_storage / in_storage (ombor /warehouse).
-6) ready_for_delivery → out_for_delivery → completed (yetkazish yoki mijoz olib ketishi).
-7) To‘lov: naqd/karta/qarz; buyurtmani yopish admin/operator/kassir.
+6) ready_for_delivery — sexdan berish DUAL: sex beradi VA haydovchi qabul qiladi (tartib ixtiyoriy). Bir odam ikkala tomonni bosolmaydi. Ikkalasi bo‘lgach haydovchi yo‘lga chiqadi (out_for_delivery) yoki mijoz olib ketadi → completed. Mijoz o‘zi olib ketganda faqat sex tomoni yetarli: /dispatch da to‘lov (ixtiyoriy) + berish bir amalda; naqd keyin /my-cash → kassir. Sex o‘z berishini yo‘lga chiqilmaguncha bekor qila oladi; haydovchi «Qabul qildim»dan keyin bekor qila olmaydi (faqat olmaganini rad eta oladi). Haydovchi avval bildirishsa sex «Haydovchi kutmoqda»ni ko‘radi.
+7) To‘lov: maydon (haydovchi/sex stoli) — PENDING + kassa tasdig‘i; ofisda admin/operator/kassir.
 Bekor qilish: cancelled (+ sabab kategoriya va majburiy izoh).
+Bitta buyumni chiqarish (bekor qilish / yo‘qolgan deb belgilash) — sozlanadigan
+amal: default faqat rahbar, sozlamada operatorga ham berish mumkin
+(«Sozlamalar → Ish qoidalari»). Oxirgi tirik buyumni chiqarib bo‘lmaydi —
+u holda buyurtmaning o‘zi bekor qilinadi.
 Har buyum uchun ish jurnali (work log) yuritiladi — kim, qachon, qaysi bosqichni bajardi.
+Sexga qabul (intake_confirm) va sexdan berish (dispatch_confirm) — qadoqlovchi/yuvuvchi (korxona sozlamasi); operator ofisda. Sexdan berish — /dispatch (Sexga qabul jufti). Haydovchi tomoni alohida.
 `.trim(),
   },
   {
@@ -253,6 +295,8 @@ Yangi buyurtma ochish (/orders/new — company_admin va operator):
 3) Xizmat/buyumlarni qo‘shing — katalogdan (/services) tanlanadi. Birlik:
    - m² (kvadrat metr) yoki kg — narx = o‘lchov × birlik narxi
    - dona — narx = soni × birlik narxi
+   Birlik narxi shu bosqichda buyumga yozib qo‘yiladi — keyin katalog narxi
+   o‘zgarsa ham bu buyurtma o‘z narxida qoladi.
 4) Logistikani belgilang: haydovchi olib keladi/oladi yoki mijoz o‘zi.
 5) Muddat (deadline) va izoh qo‘shing.
 6) Saqlang — buyurtma pending holatida ochiladi va oqimga tushadi.
@@ -290,7 +334,8 @@ To‘lovni shu bosqichda yoki keyin (yopish paytida) kiritish mumkin; to‘lanma
 Buyurtma tafsilotida tahrirlash JOYI ma’lumotning o‘zida — hammasi bitta «tahrirlash» formasiga aralashmaydi. Yopilgan buyurtmani tahrirlab bo‘lmaydi (company_admin / operator).
 
 Buyurtma darajasi:
-- Muddat va tur — «Buyurtma ma’lumotlari» kartasidagi tugma (buyurtma turi: standart/tezkor va va’da muddati).
+- Muddat va tur — «Buyurtma ma’lumotlari» kartasidagi tugma (buyurtma turi: standart/tezkor va va’da muddati). Operator/admin.
+- Haydovchi ham turini o‘zgartira oladi, lekin FAQAT olib kelishda mijoz uyida (yo‘lda, hali mashinaga olinmagan): vazifa kartasidagi «Tezkorga / Standartga o‘tkazish». Muddat shu paytdan hisoblanadi (sexga topshirilganda yana qayta hisoblanadi).
 - Shoshilinch — alohida tugma («Shoshilinchga olish» / «Shoshilinchdan chiqarish»), sabab so‘raladi.
 - Izohlar — «Mijoz» kartasidagi tugma (ichki izoh, haydovchi/joyida izoh, yetkazish eslatmasi).
 - Narx sozlash — «Narx tafsilotlari» kartasidagi tugma. Ikki mustaqil sozlama: kelishilgan xizmat narxi (katalogdan past/yuqori) va buyurtma chegirmasi (foiz/summa).
@@ -340,6 +385,28 @@ Lifecycle statuslari (kod → ma’nosi):
 - ready_for_delivery / out_for_delivery — yetkazishga tayyor / yetkazilmoqda
 - completed — yakunlangan
 - cancelled — bekor qilingan
+- lost — buyum YO‘QOLGAN (faqat buyum darajasida)
+
+BUYURTMADAN CHIQIB KETGAN BUYUM (cancelled yoki lost):
+- mijoz u uchun TO‘LAMAYDI — summadan avtomatik chiqadi;
+- buyurtmaning yopilishini TO‘SMAYDI (qolgan buyumlar yetkazilsa yopiladi);
+- ish navbatlarida ko‘rinmaydi.
+Barcha buyum chiqib ketsa buyurtmaning o‘zi ham bekor bo‘ladi.
+Yo‘qolgan buyum keyin topilsa — «Topildi» bilan oldingi bosqichiga qaytariladi.
+
+QABULDA «KELMADI»: haydovchi yozgani bilan sexga kelgani mos kelmasa, qabul
+qiluvchi buyumni «Kelmadi» deb belgilaydi. Buyum O‘CHIRILMAYDI — tarixda
+qoladi va HAYDOVCHIGA darhol xabar ketadi (mashinasini tekshirsin). Xato
+yozuvmi yoki haqiqatan yo‘qolganmi — rahbar hal qiladi. Bu huquq qabul
+qilish huquqi bilan bir xil (alohida sozlama yo‘q).
+
+QABULDA ORTIQCHA BUYUM: aksincha, haydovchi yozganidan KO‘P kelsa qabul
+qiluvchi «Buyum qo‘shish» bilan qatorni o‘zi qo‘shadi (xizmat + son; narx
+katalogdan, o‘lchamni yuvuvchi aniqlaydi). Haydovchiga va rahbarga xabar
+ketadi. Nega bu yerda qo‘shishga ruxsat berilgan, «kelmadi» da esa
+o‘chirishga yo‘q: ortiqcha gilam jismonan sexda turibdi va ro‘yxatga
+kirmasa umuman kuzatilmaydi. Huquq — qabul qilish huquqi bilan bir xil va
+faqat qabul bosqichida ishlaydi.
 
 Joyida (on_site) qisqaroq: pending → in_transit → washing → completed
 (sahifada 4 qadam: navbat/tayinlangan → yo‘lda → ish jarayonida → bajarilgan; sexdagi qadoqlash/yetkazish yo‘q).
@@ -375,7 +442,7 @@ Joyida (on_site) qisqaroq: pending → in_transit → washing → completed
 /tasks — field rollarning asosiy ish paneli.
 Haydovchi:
 - pickup (olib kelish) / delivery (yetkazish) ro‘yxatlari.
-  Olib kelish: yo‘lda (buyum yozish, tahrir, nuqson, avans) → «Mashinaga oldim» (status hali in_transit, sex /intake ko‘rmaydi) → mashinada faqat «Olib kelindi» (sexga topshirish). Tahrir/avans uchun avval «Mashinadan qaytarish».
+  Olib kelish: yo‘lda (buyum yozish, tahrir, nuqson, avans; standart ↔ tezkor o‘tkazish) → «Mashinaga oldim» (status hali in_transit, sex /intake ko‘rmaydi) → mashinada faqat «Olib kelindi» (sexga topshirish). Tahrir/avans/tur uchun avval «Mashinadan qaytarish».
   Yetkazish: «Menga biriktirilgan» → «Yetkazish uchun yo‘lga chiqish» → yo‘lda (to‘lov bilan yakunlash yoki «Sexga qaytarish»). Xato yo‘lga chiqish: buyumlar hali yetkazilmaguncha «Yo‘lda»ni bekor.
 - Yig‘ilgan naqdni oxirida kassaga topshirish (handover).
 - Xato egallash: «Egallashni bekor qilish»; xato olib kelish «yo‘lda»: buyum yozilmaguncha «Yo‘lda»ni bekor. Mashinadan qaytarish — yana yo‘ldaga (tahrir/avans).
@@ -393,7 +460,7 @@ tafsilotida ko‘rinadi, qidiruvda buyumni tez topish uchun ishlatiladi.
   {
     id: 'operations',
     title: 'Operatsiya panellari',
-    pathPrefixes: ['/intake', '/operations', '/ready-orders', '/warehouse'],
+    pathPrefixes: ['/intake', '/operations', '/ready-orders', '/dispatch', '/warehouse'],
     keywords: [
       'operatsiya',
       'qabul',
@@ -410,9 +477,10 @@ tafsilotida ko‘rinadi, qidiruvda buyumni tez topish uchun ishlatiladi.
     ],
     content: `
 Operatsiya guruh (buyurtma statuslarini amal bilan siljitish uchun):
-- /intake — sexga jismonan qabul (sozlanadigan rollar): tablar — Barchasi | Yangi olib kelindi | Qayta yuvish | Yetkazishdan qaytdi; «qabul qildim» bosiladi. Har rol uchun barcha xodimlar yoki faqat tanlanganlar (intake_confirm).
+- /intake — sexga jismonan qabul (sozlanadigan rollar): tablar — Barchasi | Yangi olib kelindi | Qayta yuvish | Yetkazishdan qaytdi | Mijoz kutilmoqda. Mijoz oqimi: buyumlarni yozish → (tahrirlash) → sexga topshirish → joy + «qabul qildim». Haydovchi oqimi: «qabul qildim» + joy.
 - /operations/workshop — sex holati doskasi (admin, operator): qaysi buyum qaysi bosqichda.
-- /ready-orders — yetkazishga tayyor buyurtmalar (admin, operator, qadoqlovchi).
+- /ready-orders — yetkazishni rejalashtirish (admin, operator).
+- /dispatch — sexdan berish navbati (dispatch_confirm): tablar — Barchasi | Haydovchiga | Mijoz olib ketadi. Haydovchiga dual berish; mijozga to‘lov + berish.
 - /warehouse — omborga joylash/saqlash (mijoz olib ketmagan buyumlar). Jismonan joylashtirish huquqi korxona sozlamasidan (warehouse_place): qadoqlovchi/yuvuvchi, barchasi yoki faqat tanlangan xodimlar. Operator omborni boshqaradi.
 - /operations/logistics — haydovchi logistikasini kuzatish.
 `.trim(),
@@ -474,16 +542,17 @@ B) Ishlab chiqarish:
 
 C) «E’tibor talab qiladi» (diqqat kartalari):
 1) «Sexga qabul qilish» (pendingIntake)
-   - Haydovchi buyumni sexga olib kelgan; pending_intake holati.
-   - Rahbar yoki qadoqlovchi /intake da «qabul qildim» deb olishi kerak.
+   - Haydovchi buyumni sexga olib kelgan YOKI mijoz o‘zi olib kelishi kutilayotgan; /intake da ko‘rinadi.
+   - Rahbar yoki qadoqlovchi joyini belgilab «qabul qildim» (mijoz uchun — buyumlarni ham yozadi).
 2) «Qabul qilinmagan to'lovlar» (pendingHandover)
    - Mijozdan olingan to'lovlar — haydovchi yoki xodim kassirga topshirishi, kassir «To'lov qabul qilish»da qabul qilishi kerak.
    - Sahifa: /cash-handover (To'lov qabul qilish).
 3) «Tasdiq kutayotgan chiqim» (pendingExpenses) — MUHIM:
-   - Xodim yoki kassir kiritgan, lekin hali korxona rahbari (company_admin) TASDIQLAMAGAN chiqimlar.
+   - Kiritilgan, lekin hali TASDIQLANMAGAN chiqimlar.
    - Status = pending. Ular moliyaviy hisobga (sof foyda, defter) HALI tushmagan.
-   - Admin yaratgan chiqim darhol approved bo‘ladi.
-   - Boshqa rollar yaratganda pending → admin /finance/expenses da «Tasdiqlash» yoki «Rad etish».
+   - Tasdiqlash huquqi bor odam (rahbar; sozlamada — kassir ham) yozgan chiqim
+     darhol approved bo‘ladi: kassadan chiqqan pul o‘sha kun hisobiga tushsin.
+   - Qolganlar yaratganda pending → /finance/expenses da «Tasdiqlash» yoki «Rad etish».
    - Xodim cho‘ntagidan to‘lagan (employee) chiqim tasdiqlansa, keyin xodim hisobiga qaytarib beriladi (reimbursement / Xodim hisoblari).
    - Korxona kassasidan (company_cash) to‘langan tasdiqlangan chiqim kassadan chiqadi.
 4) «Muddati o‘tgan qarzdorlar» — qarz muddati o‘tgan mijozlar (/debtors).
@@ -528,20 +597,35 @@ Holatlar:
 - rejected = rad etilgan
 
 Kim yaratadi: admin, kassir, field rollar (ruxsat bo‘yicha).
-Kim tasdiqlaydi: asosan company_admin (korxona rahbari). Admin o‘zi yozsa — avtomatik approved.
+Kim tasdiqlaydi: korxona SOZLAMASIDAN — «Sozlamalar → Ish qoidalari → Chiqimni
+tasdiqlash huquqi». Rahbar (company_admin) har doim; kassirga ham berish mumkin.
+Tasdiqlash huquqi bor odam o‘zi yozgan chiqim avtomatik approved bo‘ladi.
 
 To‘lov usuli (paidBy):
 - company_cash — kassadan (tasdiqlansa kassadan chiqadi)
 - employee — xodim shaxsiy puli; tasdiqdan keyin qaytarib berish (Xodim hisoblari / reimbursement)
 
-Kategoriyalar: suv, elektr, gaz, ijara, kimyo, yoqilg‘i, transport, uskuna, soliq, ovqat, boshqa…
-(Oylik ish haqi «salary» sifatida qo‘lda yozilmaydi — payroll moduli orqali.)
+Kategoriyalar: suv, elektr, gaz, ijara, kimyo, yoqilg‘i, transport, uskuna,
+soliq, ovqat, mijozga tovon (compensation), boshqa…
+(Oylik ish haqi «salary» sifatida qo‘lda yozilmaydi — payroll moduli orqali.
+Payroll yaratgan «salary» chiqimini bu sahifadan tahrirlab/o‘chirib ham
+bo‘lmaydi — u «Ish haqi» bo‘limiga tegishli.)
 
 Bosqichma-bosqich:
 1) Chiqim qo‘shiladi (/finance/expenses da «Qo‘shish»): summa, kategoriya, to‘lov usuli, izoh.
 2) pending bo‘lsa rahbar «Tasdiqlash» yoki «Rad etish» bosadi.
 3) approved → hisobot/defterda va sof foydada ko‘rinadi.
 4) rejected → moliyaga tushmaydi; yaratuvchi tahrirlab qayta yuborishi mumkin.
+
+Bildirishnoma: chiqim kiritilganda tasdiqlash huquqi borlarga «tasdiq
+kutmoqda» xabari boradi; tasdiq/rad natijasi esa chiqimni yozgan va
+cho‘ntagidan to‘lagan xodimga. Mavzu: «Sozlamalar → Bildirishnomalar →
+Chiqim tasdig‘i».
+
+Kassa yopish bilan bog‘liqligi: tasdiqlanmagan NAQD chiqim kunlik kassa
+hisobiga kirmaydi, shuning uchun «Kun yopish» sahifasida alohida
+ogohlantirish bo‘lib chiqadi. Kun yopilgandan keyin o‘sha sanaga chiqim
+tasdiqlab bo‘lmaydi (davr qulfi) — avval kassani qayta ochish kerak.
 `.trim(),
   },
   {
@@ -661,7 +745,7 @@ To‘lov turlari: naqd, karta/terminal, click.
 - Naqd bo‘lmagan to‘lovlar (click/terminal) ham Kassa tasdig‘ini talab qilishi mumkin.
 - Aralash to‘lov: bir nechta usul (masalan click + naqd) bitta qabulda; kassa har birini alohida tasdiqlaydi, xodimga ham har usul/summa alohida xabar ketadi.
 Moliya menyusi (admin/kassir): to'lov qabul qilish, kechishlar (/finance/waivers — tasdiqlar, kechish jarimalari, kechilganlar, ko'rib chiqilganlar), kun yopish, kirim, chiqim, qarzdorlar, ish haqi, defter (ledger).
-- Kechish (write-off): haydovchi/yuvuvchi avtomatik chegara ichida darhol; undan ortiq — butun summa kassir/rahbar tasdig'iga (/finance/waivers, «Tasdiqlar» tabi). So'rov kelganda kassir va rahbarga bildirishnoma boradi. Tasdiqlansa haydovchi/yuvuvchiga «tasdiqlandi» xabari; rad etilsa «jarima yozildi» xabari ketadi. Tasdiqlanmaguncha mijoz qarziga yozilmaydi. Rad etilsa — xodim hisobidan summa darhol ayriladi (qo‘lda jarima bilan bir xil); «Kechishlar → Kechish jarimalari»da va xodimning «Jarimalarim»ida ko‘rinadi. Oylik yopilganda maosh + mukofot − jarimalar farqi to‘lanadi. Haydovchi o‘z so‘rovlari holatini «Kassaga topshirish → Kechishlar» (/my-cash?tab=waivers) da ko‘radi; barcha jarimalar (kechish, qayta yuvish, qo‘lda) — «Jarimalarim» (/my-penalties).
+- Kechish (write-off): haydovchi, joyida yuvuvchi va sex stoli (yuvuvchi/qadoqlovchi) avtomatik chegara ichida darhol; undan ortiq — butun summa kassir/rahbar tasdig'iga (/finance/waivers, «Tasdiqlar» tabi). So'rov kelganda kassir va rahbarga bildirishnoma boradi. Tasdiqlansa so‘rovchi xodimga «tasdiqlandi» xabari; rad etilsa «jarima yozildi» xabari ketadi. Tasdiqlanmaguncha mijoz qarziga yozilmaydi. Rad etilsa — xodim hisobidan summa darhol ayriladi (qo‘lda jarima bilan bir xil); «Kechishlar → Kechish jarimalari»da va xodimning «Jarimalarim»ida ko‘rinadi. Oylik yopilganda maosh + mukofot − jarimalar farqi to‘lanadi. Xodim o‘z so‘rovlari holatini «Kassaga topshirish → Kechishlar» (/my-cash?tab=waivers) da ko‘radi; barcha jarimalar (kechish, qayta yuvish, qo‘lda) — «Jarimalarim» (/my-penalties).
 - Kassir/admin chegara dan ortiq kechishni darhol qo'llay oladi (izoh majburiy).
 - Kassadan naqddan ko‘p pul chiqarib bo‘lmaydi (qoldiq nazorati bor).
 Faqat approved chiqimlar sof foyda/hisobotga kiritiladi.
@@ -727,9 +811,19 @@ Shaxsiy: /my-pay (davr hisoblari), /my-account (qoldiq/jurnal), /my-penalties (b
       'parol',
     ],
     content: `
+Bildirishnoma yetkazish: hodisa yozilganda ish NAVBATGA tushadi va yetkazilmasa
+avtomatik qayta uriniladi (bir necha marta, oraliq kattalashib boradi). Ya'ni
+xabar «yo'qolib qolmaydi». Baribir yetkazilmagan qator super adminning
+«Hodisa navbati» (/platform/outbox) sahifasida sababi bilan ko'rinadi va u
+yerdan qayta urinishga qo'yiladi.
+
 Xizmatlar (/services): nom, birlik (m² / dona / kg), narx, faol/nofaol.
 - Buyurtma bandlari shu katalogdan tanlanadi.
 - kg va m² da narx = o‘lchov × birlik narxi; dona da narx = soni × narx.
+- KATALOG NARXINI O‘ZGARTIRISH ESKI BUYURTMALARGA TA’SIR QILMAYDI: birlik
+  narxi buyurtma qabulida buyumga yozib qo‘yiladi (muzlatiladi). m² va kg da
+  o‘lchov keyin (yuvishda) aniqlanadi, lekin birlik narxi qabuldagicha qoladi.
+  Yangi narx faqat shundan keyin ochilgan buyurtmalarga qo‘llanadi.
 Xodimlar (/users): telefon (login), rol, faollik; admin boshqaradi.
 - Parol tiklash (OTP) va Telegram bog‘lash alohida.
 - Rol xodimning menyusi va huquqlarini belgilaydi.
@@ -838,7 +932,7 @@ Sifat shikoyati follow-up (quality call) orqali ham kelib chiqishi mumkin.
     content: `
 Sozlamalar (/settings): profil, parol o'zgartirish, shaxsiy Telegram bog'lash, tashqi ko'rinish (mavzu).
 Korxona admin tablar: Korxona profili, Ish qoidalari (?tab=work-rules), Jurnallar va tarix muddati (?tab=retention), Ish haqi stavkalari, Bildirishnomalar, Obuna, Mijoz boti, Telefoniya.
-«Ish qoidalari» — sexga qabul kim qiladi, omborga kim qo'yadi, buyurtmani kim shoshilinchga ola oladi (har rol uchun barcha xodimlar yoki faqat tanlanganlar), jismoniy joy maydonlari rejimi, muddat va eslatma sozlamalari (standart/tezkor buyurtma necha kunda topshiriladi va va'da soati, quritish necha soat, eslatma qancha oldin, tezkor buyurtma qancha kutadi), sifat baholash qo'ng'irog'i yoqilganmi, kechish (write-off) limiti va chegarasi.
+«Ish qoidalari» — sexga qabul kim qiladi, omborga kim qo'yadi, buyurtmani kim shoshilinchga ola oladi (har rol uchun barcha xodimlar yoki faqat tanlanganlar), jismoniy joy maydonlari rejimi, muddat va eslatma sozlamalari (standart/tezkor buyurtma necha kunda topshiriladi va va'da soati, va'da muddati necha kun oldin eslatiladi, quritish necha soat, eslatma qancha oldin, tezkor/shoshilinch buyurtma qancha kutadi), sifat baholash qo'ng'irog'i yoqilganmi, kechish (write-off) limiti va chegarasi.
 Quritish muddati 0 bo'lsa buyum yuvilishi bilan qadoqlashga tayyor. 0 dan katta bo'lsa yuvilgandan keyin quritish kutiladi va qadoqlovchiga «tayyor» xabari o'sha muddat tugagach boradi.
 «Jurnallar va tarix muddati» — nazorat jurnali va buyurtma tarixi qancha saqlanadi (kun). Bu ish jarayoniga emas, ma'lumot saqlashga tegishli — alohida tabda.
 Super admin platforma: platforma Telegram bot + Gemini API kaliti/modeli + AI so'rovlar jurnali.
@@ -916,9 +1010,9 @@ Qisqa ruxsat qoidalari:
 - Buyurtma o‘chirish: company_admin, operator
 - Buyurtmani yopish (to‘lov bilan): company_admin, operator, cashier
 - Vazifalar doskasi: driver, washer, packager, on_site_washer, company_admin
-- Sexga qabul / omborga joylashtirish: korxona «Ish qoidalari» sozlamasidan (rollar + ixtiyoriy tanlangan xodimlar)
+- Sexga qabul / omborga joylashtirish / sexdan berish: korxona «Ish qoidalari» sozlamasidan (qadoqlovchi/yuvuvchi; operator ofisda). Sexdan berish DUAL (sex beradi + haydovchi qabul qiladi; tartib ixtiyoriy); ikkalasisiz yo‘lga chiqib bo‘lmaydi. Mijoz o‘zi olib kelganda sex stoli avans olishi, olib ketganda to‘lov + berish qilishi mumkin — naqd /my-cash orqali kassaga.
 - Moliya to‘liq: company_admin, cashier (+ ba’zi field chiqim kiritishi)
-- Chiqimni tasdiqlash: company_admin
+- Chiqimni tasdiqlash: korxona «Ish qoidalari» sozlamasidan (default faqat rahbar; kassirga berish mumkin)
 - To'lov qabul qilish: company_admin, cashier
 - Xodim/xizmat boshqaruvi: company_admin
 - Audit/hisobotlar: company_admin

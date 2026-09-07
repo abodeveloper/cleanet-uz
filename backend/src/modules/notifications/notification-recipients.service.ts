@@ -93,6 +93,11 @@ export class NotificationRecipientsService {
     return this.byAction(companyId, COMPANY_ACTIONS.WAREHOUSE_PLACE);
   }
 
+  /** Sexdan berib yuborish — xuddi shu model. */
+  async dispatchReceivers(companyId: string): Promise<string[]> {
+    return this.byAction(companyId, COMPANY_ACTIONS.DISPATCH_CONFIRM);
+  }
+
   // Foydalanuvchi ismini id bo'yicha oladi (bildirishnoma matnida ishlatiladi).
   async nameById(companyId: string, userId: string): Promise<string | null> {
     return (await this.actorById(companyId, userId)).name;

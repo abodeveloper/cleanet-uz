@@ -44,6 +44,7 @@ import { RewashHistoryList } from '@/components/orders/RewashHistoryList';
 import { LeadStar } from '@/components/orders/TeamShareList';
 import { RewashBadge } from '@/pages/tasks/TaskCards';
 import { formatRewashDisplay } from '@/modules/orders/format-rewash';
+import { LossResolutionCard } from '@/components/orders/LossResolutionCard';
 import { UserAvatar } from '@/components/common';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
@@ -443,6 +444,37 @@ export function ItemDetailPage() {
           />
         ) : null}
       </div>
+
+      {/* Yo'qolgan buyum — nima bo'ldi va moliyaviy yechim qabul qilinganmi */}
+      {item.itemStatus === 'lost' && item.lossResolution ? (
+        <LossResolutionCard
+          itemId={item.id}
+          shortId={item.shortId}
+          lostReason={item.lostReason}
+          lostFromStatus={item.lostFromStatus}
+          lostAt={item.lostAt}
+          statusLabel={
+            item.lostFromStatus
+              ? orderStatus[item.lostFromStatus] ?? item.lostFromStatus
+              : ''
+          }
+          resolution={item.lossResolution}
+          suggestedAmount={item.unitPrice}
+          // Jarima nomzodlari — shu buyum ustida ishlaganlar.
+          team={[
+            ...item.washers.map((w) => ({
+              workerId: w.workerId,
+              workerName: w.workerName,
+              role: 'washer',
+            })),
+            ...item.packagers.map((p) => ({
+              workerId: p.workerId,
+              workerName: p.workerName,
+              role: 'packager',
+            })),
+          ]}
+        />
+      ) : null}
 
       {/* Joriy ogohlantirishlar — nuqson / qayta yuvish / dalil */}
       {(item.isRewash ||

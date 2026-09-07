@@ -82,6 +82,10 @@ const ORDER_ACTIVITY_TYPES = [
   'returned_for_rewash',
   'intake_pending',
   'intake_confirmed',
+  'dispatch_staff_handed',
+  'dispatch_driver_received',
+  'dispatch_confirmed',
+  'dispatch_undone',
 ] as const;
 
 export interface OrderActivityAuditRow {

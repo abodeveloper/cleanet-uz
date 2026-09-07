@@ -11,7 +11,9 @@ describe('AssistantDataToolsService', () => {
     getOrdersReport: jest.fn(),
     getWorkforceDetail: jest.fn(),
   };
-  const orders = {
+  // Buyurtma moduli bo'lingan: o'qish so'rovlari alohida servisda.
+  const orders = {};
+  const orderQuery = {
     getTasksSummary: jest.fn(),
     findAssistantSummary: jest.fn(),
     getPendingOrdersSummary: jest.fn(),
@@ -29,6 +31,7 @@ describe('AssistantDataToolsService', () => {
   const service = new AssistantDataToolsService(
     reports as never,
     orders as never,
+    orderQuery as never,
     customers as never,
     expenses as never,
   );
@@ -116,7 +119,7 @@ describe('AssistantDataToolsService', () => {
   });
 
   it('order_lookup buyurtma xulosasini qaytaradi', async () => {
-    orders.findAssistantSummary.mockResolvedValue({
+    orderQuery.findAssistantSummary.mockResolvedValue({
       id: 'ord-1',
       orderNumber: 452,
       status: 'washing',
@@ -173,7 +176,7 @@ describe('AssistantDataToolsService', () => {
   });
 
   it('pending_orders admin uchun', async () => {
-    orders.getPendingOrdersSummary.mockResolvedValue({
+    orderQuery.getPendingOrdersSummary.mockResolvedValue({
       totalOpen: 15,
       lateDelivery: 2,
       staleOver7Days: 1,

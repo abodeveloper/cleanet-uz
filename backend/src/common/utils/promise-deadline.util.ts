@@ -13,6 +13,9 @@ import { businessDayAtHour } from './business-time.util';
  * emas: telefonda bugun yozib qo'yilgan, haydovchi ertaga olib keladigan
  * buyurtmaning muddati ertadan ketishi kerak.
  *
+ * **Joyida yuvish bu qoidadan tashqarida**: u yerda buyurtma turi ham,
+ * kun sanog'i ham yo'q — va'da AYNAN tashrif vaqti (`onSiteVisitPromise`).
+ *
  * Shu sababli buyum hali olinmagan bo'lsa MUDDAT UMUMAN YO'Q (`null`):
  * haydovchi qachon boradi — oldindan noma'lum, taxminiy sana esa mijozga
  * berilgan soxta va'daga aylanadi (va yetib bormagan buyurtma «kechikkan»
@@ -27,6 +30,7 @@ function toDate(value: Date | string | null | undefined): Date | null {
 }
 
 export type PromiseOrderInput = {
+  /** Sex oqimidagi tur. Joyida yuvishda NULL — u yerda tur yo'q. */
   orderType?: OrderType | string | null;
   fulfillmentMode?: OrderFulfillmentMode | string | null;
   /**
@@ -39,9 +43,12 @@ export type PromiseOrderInput = {
 };
 
 /**
- * Turga mos kun soni. Tezkor standartdan uzoq bo'lolmaydi — sozlama buzilgan
- * bo'lsa ham (`applyLeadDaysInvariant` ni chetlab o'tgan eski JSON) shu yerda
- * yana bir bor cheklanadi.
+ * Turga mos kun soni — FAQAT sex oqimida. Tezkor standartdan uzoq
+ * bo'lolmaydi: sozlama buzilgan bo'lsa ham (`applyLeadDaysInvariant` ni
+ * chetlab o'tgan eski JSON) shu yerda yana bir bor cheklanadi.
+ *
+ * `null` (joyida yuvish yoki eski yozuv) — standart kun soni. Bu yerga
+ * joyida yuvish yetib kelmaydi: `computePromisedAt` uni oldinroq ushlaydi.
  */
 export function leadDaysFor(
   orderType: OrderType | string | null | undefined,
@@ -54,21 +61,36 @@ export function leadDaysFor(
   return standard;
 }
 
+/** Buyurtma joyida yuvish (mijoz manzilida) rejimidami. */
+export function isOnSiteOrder(order: PromiseOrderInput): boolean {
+  return order.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
+}
+
+/**
+ * JOYIDA YUVISH: va'da = TASHRIF VAQTI, boshqa hech narsa emas.
+ *
+ * Bu yerda hisob YO'Q — shuning uchun na buyurtma TURI (standart/tezkor,
+ * u joyida yuvishda umuman mavjud emas), na kun soni, na `promise_hour`
+ * ishtirok etadi. Ish mijozning uyida: yuvuvchi kelgan kuni boshlanadi va
+ * o'sha kuni tugaydi, ya'ni mijozga aytiladigan yagona vaqt — tashrif.
+ *
+ * Ayni sababdan «avtomatik va'da» o'chirgichi (`auto_promise_enabled`) ham
+ * bunga taalluqli emas: o'chiriladigan avtomatika yo'q.
+ */
+export function onSiteVisitPromise(order: PromiseOrderInput): Date | null {
+  return toDate(order.onSiteScheduledAt);
+}
+
 /**
  * Va'da muddati. `null` — hali muddat YO'Q:
  *  • buyum qo'lga tegmagan (haydovchi qachon boradi — noma'lum);
  *  • joyida yuvishda tashrif rejalashtirilmagan.
- *
- * Joyida yuvishda kun qo'shilmaydi: ish mijozning uyida, tashrif kuni
- * boshlanadi va tugaydi — va'da aynan tashrif vaqti.
  */
 export function computePromisedAt(
   order: PromiseOrderInput,
   timings: ResolvedTimings,
 ): Date | null {
-  if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
-    return toDate(order.onSiteScheduledAt);
-  }
+  if (isOnSiteOrder(order)) return onSiteVisitPromise(order);
   const pickedUpAt = toDate(order.pickedUpAt);
   if (!pickedUpAt) return null;
   return businessDayAtHour(

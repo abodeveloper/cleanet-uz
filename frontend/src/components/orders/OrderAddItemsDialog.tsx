@@ -27,7 +27,7 @@ interface OrderAddItemsDialogProps {
   services: OrderFormService[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Mijoz o‘zi olib kelganini tasdiqlash (buyumlar + QUEUED). */
+  /** Mijoz o‘zi olib kelganini tasdiqlash (buyumlar + PENDING_INTAKE). */
   mode?: 'add' | 'customer-dropoff';
 }
 

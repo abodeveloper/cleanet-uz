@@ -7,7 +7,11 @@ import type {
   SetOrderUrgentFormData,
   UpdateOrderAdminPayload,
 } from '../schemas/admin-order.schema';
-import type { AssignDeliveryMutationInput, PickupLinePayload } from '../types/order.types';
+import type {
+  AssignDeliveryMutationInput,
+  IntakeExtraLinePayload,
+  PickupLinePayload,
+} from '../types/order.types';
 
 function invalidateWorkflowQueries(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: queryKeys.orders.all });
@@ -213,13 +217,59 @@ export function useConfirmCustomerCollect(orderId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: () => ordersApi.confirmCustomerCollect(orderId),
-    onSuccess: () => {
+    mutationFn: (payment?: CompletePaymentFormData) =>
+      ordersApi.confirmCustomerCollect(orderId, payment),
+    onSuccess: (_data, payment) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.orders.detail(orderId),
       });
       invalidateWorkflowQueries(queryClient);
-      appToast.success('toast.orders.customerCollected');
+      const paid = (payment?.lines ?? []).reduce(
+        (s, l) => s + (Number(l.amount) || 0),
+        0,
+      );
+      if (paid > 0.01) {
+        appToast.success('toast.orders.customerCollectedPending');
+      } else {
+        appToast.success('toast.orders.customerCollected');
+      }
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useReleaseWorkshop() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.releaseWorkshop(orderId),
+    onSuccess: (order: {
+      workshopReleasedAt?: string | null;
+      workshopDispatchStaffAt?: string | null;
+      workshopDispatchDriverAt?: string | null;
+    }) => {
+      invalidateWorkflowQueries(queryClient);
+      if (order.workshopReleasedAt) {
+        appToast.success('toast.orders.workshopReleased');
+      } else if (
+        order.workshopDispatchStaffAt &&
+        !order.workshopDispatchDriverAt
+      ) {
+        appToast.success('toast.orders.workshopDispatchAwaitingDriver');
+      } else {
+        appToast.success('toast.orders.workshopDispatchAwaitingStaff');
+      }
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useUndoWorkshopDispatch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.undoWorkshopDispatch(orderId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.workshopDispatchUndone');
     },
     onError: appToast.fromError,
   });
@@ -342,6 +392,32 @@ export function useRecordPickupItems() {
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
       appToast.success('toast.orders.pickupSaved');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+/** Haydovchi olib kelishda (mijoz uyida) turini o‘zgartiradi. */
+export function useUpdatePickupOrderType() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      orderType,
+    }: {
+      orderId: string;
+      orderType: 'standard' | 'express';
+    }) => ordersApi.updatePickupOrderType(orderId, orderType),
+    onSuccess: (_result, variables) => {
+      invalidateWorkflowQueries(queryClient);
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.orders.detail(variables.orderId),
+      });
+      appToast.success(
+        variables.orderType === 'express'
+          ? 'toast.orders.orderTypeExpress'
+          : 'toast.orders.orderTypeStandard',
+      );
     },
     onError: appToast.fromError,
   });
@@ -673,7 +749,7 @@ export function useCompleteOnSite() {
     }) => ordersApi.completeOnSite(orderId, payment),
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
-      appToast.success('toast.orders.itemStatusUpdated');
+      appToast.success('toast.orders.onSiteCompleted');
     },
     onError: appToast.fromError,
   });
@@ -787,7 +863,7 @@ export function useCompleteWash() {
       }),
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
-      appToast.success('toast.orders.itemStatusUpdated');
+      appToast.success('toast.orders.washCompleted');
     },
     onError: appToast.fromError,
   });
@@ -1036,6 +1112,91 @@ export function useDeleteOrderItem(orderId: string) {
   });
 }
 
+/**
+ * Buyumni buyurtmadan chiqarish (bekor qilish / yo'qolgan) va qaytarish.
+ *
+ * Uchalasi bir xil natijani qaytaradi (buyurtma + `overpaidAmount`), shuning
+ * uchun bitta hook — chaqiruvchi faqat amalni tanlaydi.
+ */
+export function useItemRemoval(orderId: string) {
+  const queryClient = useQueryClient();
+  const done = (messageKey: string) => () => {
+    invalidateWorkflowQueries(queryClient);
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.orders.detail(orderId),
+    });
+    appToast.success(messageKey);
+  };
+
+  const cancelItem = useMutation({
+    mutationFn: ({ itemId, reason }: { itemId: string; reason: string }) =>
+      ordersApi.cancelOrderItem(itemId, reason),
+    onSuccess: done('toast.orders.itemCancelled'),
+    onError: appToast.fromError,
+  });
+
+  const markLost = useMutation({
+    mutationFn: ({ itemId, reason }: { itemId: string; reason: string }) =>
+      ordersApi.markItemLost(itemId, reason),
+    onSuccess: done('toast.orders.itemLost'),
+    onError: appToast.fromError,
+  });
+
+  const markFound = useMutation({
+    mutationFn: (itemId: string) => ordersApi.markItemFound(itemId),
+    onSuccess: done('toast.orders.itemFound'),
+    onError: appToast.fromError,
+  });
+
+  return { cancelItem, markLost, markFound };
+}
+
+/**
+ * Qabulda «kelmadi» — qabul qiluvchi nomuvofiqlikni qayd etadi.
+ *
+ * Bu O'CHIRISH emas: buyum tarixda qoladi, haydovchiga xabar ketadi va
+ * qarorni (xato yozuv yoki haqiqiy yo'qotish) rahbar qabul qiladi.
+ */
+export function useReportItemNotArrived() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ itemId, note }: { itemId: string; note?: string }) =>
+      ordersApi.reportItemNotArrived(itemId, note),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.itemNotArrived');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+/**
+ * Qabulda ortiqcha buyum — «kelmadi» ning ko'zgusi.
+ *
+ * Bu yerda buyum ro'yxatga QO'SHILADI (xabar bilan cheklanmaydi): gilam
+ * jismonan sexda turibdi va ro'yxatga kirmasa umuman kuzatilmaydi.
+ */
+export function useAddItemsAtIntake(orderId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      lines,
+      note,
+    }: {
+      lines: IntakeExtraLinePayload[];
+      note?: string;
+    }) => ordersApi.addItemsAtIntake(orderId, lines, note),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.orders.detail(orderId),
+      });
+      appToast.success('toast.orders.itemsAddedAtIntake');
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useUpdateOrderAdmin(orderId: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -1109,10 +1270,11 @@ export function useOpsQueueCounts(enabled = true) {
   });
 }
 
-export function useOperatorReadyCounts() {
+export function useOperatorReadyCounts(enabled = true) {
   return useQuery({
     queryKey: ['orders', 'operator-ready-counts'],
     queryFn: () => ordersApi.getOperatorReadyCounts(),
+    enabled,
   });
 }
 
@@ -1226,6 +1388,29 @@ export function useConfirmIntake() {
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
       appToast.success('toast.orders.intakeConfirmed');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useReceiveCustomerIntake() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      orderId,
+      lines,
+    }: {
+      orderId: string;
+      lines?: PickupLinePayload[];
+      intakeLocation?: string;
+    }) => ordersApi.receiveCustomerIntake(orderId, { lines }),
+    onSuccess: (_data, vars) => {
+      invalidateWorkflowQueries(queryClient);
+      // Qatorlar = qoralama saqlash; qatorlarsiz = sexga topshirish
+      // (ko‘pincha darhol «Qabul qildim» bilan ketadi — toast shu yerda emas).
+      if (vars.lines?.length) {
+        appToast.success('toast.orders.pickupSaved');
+      }
     },
     onError: appToast.fromError,
   });

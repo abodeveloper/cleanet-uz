@@ -494,6 +494,32 @@ export function CashClosePage() {
             </div>
           )}
 
+          {/* Tasdiqlanmagan naqd chiqim: pul kassadan chiqqan, hisobda yo'q.
+              Kun yopilgach tasdiqlab bo'lmaydi — shuning uchun oldindan. */}
+          {data.pendingExpenses.count > 0 && (
+            <div className="flex flex-col gap-3 rounded-xl bg-amber-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:bg-amber-950/40">
+              <div className="flex items-start gap-3 text-sm">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400" />
+                <div>
+                  <p className="font-medium text-amber-950 dark:text-amber-100">
+                    {t("finance.cashClose.pendingExpensesWarn", {
+                      count: data.pendingExpenses.count,
+                      amount: formatMoney(data.pendingExpenses.total),
+                    })}
+                  </p>
+                  <p className="mt-0.5 text-amber-900/70 dark:text-amber-200/70">
+                    {t("finance.cashClose.pendingExpensesHint")}
+                  </p>
+                </div>
+              </div>
+              <Button asChild size="sm" className="shrink-0">
+                <Link to="/finance/expenses?tab=queue">
+                  {t("nav.expenses")}
+                </Link>
+              </Button>
+            </div>
+          )}
+
           {/* Tafsilot — oq shell, kulrang fonga qarama-qarshi */}
           <Tabs
             value={tab}
@@ -561,14 +587,27 @@ export function CashClosePage() {
                     t("expenses.fields.category"),
                     t("expenses.fields.note"),
                     t("finance.income.amount"),
+                    t("common.fields.status"),
                     t("finance.cashClose.time"),
                   ]}
-                  rows={data.expenses.map((e) => [
-                    catLabel(e.category),
-                    e.note ?? "—",
-                    formatMoney(e.amount),
-                    formatDateTime(e.spentAt),
-                  ])}
+                  rows={[
+                    ...data.expenses.map((e) => [
+                      catLabel(e.category),
+                      e.note ?? "—",
+                      formatMoney(e.amount),
+                      t("expenses.status.approved"),
+                      formatDateTime(e.spentAt),
+                    ]),
+                    // Tasdiqlanmaganlari ham shu yerda — aks holda kassir
+                    // farqning sababini ro'yxatdan topa olmasdi.
+                    ...data.pendingExpenses.items.map((e) => [
+                      catLabel(e.category),
+                      e.note ?? "—",
+                      formatMoney(e.amount),
+                      t("expenses.status.pending"),
+                      formatDateTime(e.spentAt),
+                    ]),
+                  ]}
                 />
               </DetailCard>
             </TabsContent>

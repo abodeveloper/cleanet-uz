@@ -43,6 +43,16 @@ npm run migration:show
   bosqichida ataylab chaqiriladi (nazorat uchun).
 - Bir marta qo'llangan va push qilingan migratsiyani tahrirlamang — yangi
   migratsiya yozing.
+- **Ma'lumot to'ldirish (backfill) ham migratsiyada — servis ichida EMAS.**
+  Eski yozuvlarni tuzatish `onModuleInit()` ga yozilsa, u har ishga tushishda
+  qayta bajariladi: butun jadval bo'ylab og'ir UPDATE, tenant filtrisiz,
+  bir nechta nusxa ko'tarilsa parallel. `NOT EXISTS` bilan idempotent
+  qilingani buni oqlamaydi — narx baribir har restartda to'lanadi.
+  Namuna: `LegacyDataBackfills1789500000000`.
+- **Indeks yaratsangiz entity'ga ham `@Index('AYNAN_SHU_NOM', [...])`
+  qo'shing.** Aks holda `migration:generate` uni "ortiqcha" deb bilib
+  o'chirish migratsiyasini chiqaradi. Nom migratsiyadagi bilan bir xil
+  bo'lishi shart. Qisman indeks — `{ where: '"ustun" IS NOT NULL' }`.
 
 ## Mavjud (production) bazaga birinchi marta joriy qilish
 

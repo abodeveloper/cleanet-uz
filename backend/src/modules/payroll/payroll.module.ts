@@ -16,10 +16,12 @@ import { Service } from '../../entities/service.entity';
 import { PayrollService } from './payroll.service';
 import { PayrollController } from './payroll.controller';
 import { LedgerModule } from '../ledger/ledger.module';
+import { ExpensesModule } from '../expenses/expenses.module';
 import { PeriodLockModule } from '../../common/services/period-lock.module';
 import { FinancialAuditModule } from '../../common/services/financial-audit.module';
 import { DomainAuditModule } from '../../common/services/domain-audit.module';
 import { OrderActivityLog } from '../../entities/order-activity-log.entity';
+import { EventOutbox } from '../../entities/event-outbox.entity';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 
 @Module({
@@ -39,8 +41,10 @@ import { OrderActivityLogService } from '../../common/services/order-activity-lo
       Service,
       StaffLiability,
       OrderActivityLog,
+      EventOutbox,
     ]),
     LedgerModule,
+    ExpensesModule,
     PeriodLockModule,
     FinancialAuditModule,
     DomainAuditModule,

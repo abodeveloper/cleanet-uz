@@ -23,6 +23,7 @@ const INTENT_ICON: Record<IntakeIntent, typeof PackagePlus> = {
   rework: RefreshCw,
   storage: Inbox,
   reschedule: Truck,
+  customer: PackagePlus,
   unknown: HelpCircle,
 };
 
@@ -35,6 +36,7 @@ const INTENT_CHIP: Record<IntakeIntent, string> = {
     'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300',
   reschedule:
     'bg-primary/10 text-primary',
+  customer: 'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
   unknown: 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
 };
 

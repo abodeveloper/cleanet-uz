@@ -84,15 +84,26 @@ export const followUpsApi = {
         payload.deliveryDriverId = deliveryDriverId || undefined;
       }
       payload.notes = data.notes || undefined;
-      payload.orderType = data.orderType;
-      if (data.isUrgent) {
-        payload.isUrgent = true;
-        if (data.urgentReason?.trim()) {
-          payload.urgentReason = data.urgentReason.trim();
+      // Tur va qo'lda va'da — FAQAT sex oqimida. Joyida yuvishda ikkalasi
+      // ham mavjud emas: muddat tashrif vaqtining o'zi. Forma qiymati
+      // default bo'lib turgani uchun bu yerda kesib tashlanadi (server ham
+      // e'tiborsiz qoldiradi, lekin soxta qiymat yo'lga chiqmagani ma'qul).
+      // Tur, shoshilinch va qo'lda va'da — FAQAT sex oqimida. Joyida
+      // yuvishda uchalasi ham mavjud emas: muddat va ustuvorlik tashrif
+      // vaqtining o'zi. Forma qiymatlari default bo'lib turgani uchun shu
+      // yerda kesiladi (server ham rad etadi, lekin soxta qiymat yo'lga
+      // chiqmagani ma'qul).
+      if (data.fulfillmentMode !== 'on_site') {
+        payload.orderType = data.orderType;
+        const promised = fromDatetimeLocalValue(data.promisedAt);
+        if (promised) payload.promisedAt = promised;
+        if (data.isUrgent) {
+          payload.isUrgent = true;
+          if (data.urgentReason?.trim()) {
+            payload.urgentReason = data.urgentReason.trim();
+          }
         }
       }
-      const promised = fromDatetimeLocalValue(data.promisedAt);
-      if (promised) payload.promisedAt = promised;
       const { discountType: _discountType, ...discount } = buildDiscountPayload(data);
       Object.assign(payload, discount);
     }

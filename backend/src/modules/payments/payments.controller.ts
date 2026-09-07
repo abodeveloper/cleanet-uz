@@ -59,10 +59,16 @@ export class PaymentsController {
   }
 
   @Get('my-pending-handover')
-  @Roles(UserRole.DRIVER, UserRole.ON_SITE_WASHER)
+  @Roles(
+    UserRole.DRIVER,
+    UserRole.ON_SITE_WASHER,
+    UserRole.PACKAGER,
+    UserRole.WASHER,
+    UserRole.COMPANY_ADMIN,
+  )
   @ApiOperation({
     summary:
-      "Haydovchi/joyida yuvuvchining o'zi yig'gan, kassaga topshirilishi kutilayotgan to'lovlar",
+      "Xodimning o'zi yig'gan, kassaga topshirilishi kutilayotgan to'lovlar",
   })
   findMyPendingHandovers(@CurrentUser() user: AuthUser) {
     return this.paymentsService.findMyPendingHandovers(user);
@@ -89,10 +95,15 @@ export class PaymentsController {
   }
 
   @Post('orders/:orderId/collect-advance')
-  @Roles(UserRole.DRIVER)
+  @Roles(
+    UserRole.DRIVER,
+    UserRole.PACKAGER,
+    UserRole.WASHER,
+    UserRole.COMPANY_ADMIN,
+  )
   @ApiOperation({
     summary:
-      'Olib kelish paytida mijozdan avans qabul qilish (buyurtma yopilmaydi)',
+      'Olib kelish / sex stolida mijozdan avans qabul qilish (buyurtma yopilmaydi)',
   })
   collectAdvance(
     @Param('orderId') orderId: string,
@@ -103,8 +114,13 @@ export class PaymentsController {
   }
 
   @Patch('advance/:id')
-  @Roles(UserRole.DRIVER)
-  @ApiOperation({ summary: 'Kutilayotgan avansni tahrirlash (haydovchi)' })
+  @Roles(
+    UserRole.DRIVER,
+    UserRole.PACKAGER,
+    UserRole.WASHER,
+    UserRole.COMPANY_ADMIN,
+  )
+  @ApiOperation({ summary: 'Kutilayotgan avansni tahrirlash' })
   updateAdvance(
     @Param('id') paymentId: string,
     @Body() dto: CollectAdvanceDto,
@@ -114,8 +130,13 @@ export class PaymentsController {
   }
 
   @Delete('advance/:id')
-  @Roles(UserRole.DRIVER)
-  @ApiOperation({ summary: 'Kutilayotgan avansni bekor qilish (haydovchi)' })
+  @Roles(
+    UserRole.DRIVER,
+    UserRole.PACKAGER,
+    UserRole.WASHER,
+    UserRole.COMPANY_ADMIN,
+  )
+  @ApiOperation({ summary: 'Kutilayotgan avansni bekor qilish' })
   cancelAdvance(@Param('id') paymentId: string, @CurrentUser() user: AuthUser) {
     return this.paymentsService.cancelAdvance(paymentId, user);
   }

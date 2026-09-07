@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import type { DriverTask } from '@/modules/orders';
 import {
   useCancelAdvance,
   useCollectAdvance,
@@ -19,18 +18,25 @@ import { toNumberValue } from '~/lib/format';
 type Method = 'cash' | 'click' | 'terminal';
 
 /**
- * Avans — mijozdan buyumni olib ketishda oldindan olinadigan to'lov.
+ * Avans — mijozdan olib kelishda (haydovchi yo‘lda yoki sex stolida) oldindan to‘lov.
  *
- * Bitta buyurtmaga bir marta olinadi; kassada tasdiqlangunicha haydovchi
- * uni tuzatishi yoki bekor qilishi mumkin (xato summa kiritilsa, kassaga
- * borib tushuntirish o'rniga shu yerda to'g'irlanadi).
+ * Bitta buyurtmaga bir marta olinadi; kassada tasdiqlangunicha yig‘uvchi
+ * uni tuzatishi yoki bekor qilishi mumkin.
  */
 export function DriverAdvanceSheet({
   task,
   visible,
   onClose,
 }: {
-  task: DriverTask;
+  task: {
+    id: string;
+    pendingAdvance?: {
+      id: string;
+      amount: string;
+      paymentMethod: string;
+      receiptUrl?: string | null;
+    } | null;
+  };
   visible: boolean;
   onClose: () => void;
 }) {

@@ -19,6 +19,8 @@ export function fieldLabel(
 const ACTION_LABEL_KEYS: Record<string, string> = {
   intake_confirm: 'settings.company.intakeRoles.title',
   warehouse_place: 'settings.company.warehouseRoles.title',
+  dispatch_confirm: 'settings.company.dispatchRoles.title',
+  order_mark_urgent: 'settings.company.urgentRoles.title',
 };
 
 /**

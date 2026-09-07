@@ -8,6 +8,7 @@ export type {
 } from './api/expenses.api';
 export {
   useExpenseSummary,
+  useExpensePendingCount,
   useExpensePayers,
   useCreateExpense,
   useUpdateExpense,

@@ -17,6 +17,7 @@ import {
   Pencil,
   Ban,
   Undo2,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -31,9 +32,12 @@ import {
   useConfirmPickupInVan,
   useUndoPickupInVan,
   useRecordPickupItems,
+  useUpdatePickupOrderType,
   useSetPickupItemEvidence,
   useCompletePickup,
   useStartDelivery,
+  useReleaseWorkshop,
+  useUndoWorkshopDispatch,
   useUndoDeliveryEnRoute,
   useCompleteDelivery,
   useOrderFormData,
@@ -48,6 +52,7 @@ import {
 } from "@/components/common";
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
+import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
 import { PaymentCollectFields } from "@/components/orders/PaymentCollectFields";
 import { RewashCategoryFields } from "@/components/orders/RewashCategoryFields";
 import { canSubmitRewash } from "@/components/orders/rewash-submit";
@@ -93,8 +98,13 @@ import {
   TaskCardPricingFooter,
   TaskCardElapsedRow,
   OrderBadges,
+  WorkshopDispatchProgress,
 } from "./taskCardParts";
-import { isDeliveryCompleted, getDriverTaskStatusKey, getDriverElapsedContext } from "./task-card.utils";
+import {
+  isDeliveryCompleted,
+  getDriverTaskStatusKey,
+  getDriverElapsedContext,
+} from "./task-card.utils";
 import { isDriverPickupPendingIntake } from "@/modules/orders";
 import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
 
@@ -122,9 +132,12 @@ export function DriverTaskCard({
   const confirmInVan = useConfirmPickupInVan();
   const undoInVan = useUndoPickupInVan();
   const recordPickup = useRecordPickupItems();
+  const updatePickupOrderType = useUpdatePickupOrderType();
   const setPickupEvidence = useSetPickupItemEvidence();
   const completePickup = useCompletePickup();
   const startDelivery = useStartDelivery();
+  const releaseWorkshop = useReleaseWorkshop();
+  const undoWorkshopDispatch = useUndoWorkshopDispatch();
   const undoDeliveryEnRoute = useUndoDeliveryEnRoute();
   const completeDelivery = useCompleteDelivery();
   const collectAdvance = useCollectAdvance();
@@ -177,9 +190,13 @@ export function DriverTaskCard({
   const [confirmLoadInVan, setConfirmLoadInVan] = useState(false);
   const [confirmUndoInVan, setConfirmUndoInVan] = useState(false);
   const [confirmStartDelivery, setConfirmStartDelivery] = useState(false);
+  const [confirmWorkshopRelease, setConfirmWorkshopRelease] = useState(false);
+  const [confirmRejectStaffDispatch, setConfirmRejectStaffDispatch] =
+    useState(false);
   const [confirmUndoDeliveryEnRoute, setConfirmUndoDeliveryEnRoute] =
     useState(false);
   const [confirmCompletePickup, setConfirmCompletePickup] = useState(false);
+  const [confirmSwitchOrderType, setConfirmSwitchOrderType] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
   const [returnStorageOpen, setReturnStorageOpen] = useState(false);
   const [returnNote, setReturnNote] = useState("");
@@ -414,6 +431,10 @@ export function DriverTaskCard({
     stage === "in_van" &&
     task.status === "in_transit";
 
+  const nextOrderType =
+    task.orderType === "express" ? "standard" : "express";
+  const canSwitchOrderType = atCustomer && task.isAssignedToMe;
+
   const advancePickupWindow =
     atCustomer && task.isAssignedToMe && task.items.length > 0;
   // Yangi avans faqat buyurtmaga umuman avans olinmagan bo'lsa (bir marta).
@@ -449,10 +470,33 @@ export function DriverTaskCard({
     task.isAssignedToMe &&
     task.items.length === 0 &&
     !editingPickup;
+  const canClaimWorkshop =
+    !readOnly &&
+    phase === "delivery" &&
+    task.status === "ready_for_delivery" &&
+    !task.workshopReleasedAt &&
+    !task.workshopDispatchDriverAt &&
+    (!task.deliveryDriverId || task.isAssignedToMe);
+  const awaitingStaffAfterClaim =
+    !readOnly &&
+    phase === "delivery" &&
+    task.status === "ready_for_delivery" &&
+    !task.workshopReleasedAt &&
+    !!task.workshopDispatchDriverAt &&
+    (!task.deliveryDriverId || task.isAssignedToMe);
+  const staffAlreadyHanded = !!task.workshopDispatchStaffAt;
+  const showDispatchProgress =
+    phase === "delivery" &&
+    task.status === "ready_for_delivery" &&
+    !task.workshopReleasedAt &&
+    (!task.deliveryDriverId || task.isAssignedToMe);
+  const canRejectStaffDispatch =
+    canClaimWorkshop && staffAlreadyHanded;
   const canStartDelivery =
     !readOnly &&
     phase === "delivery" &&
     task.status === "ready_for_delivery" &&
+    !!task.workshopReleasedAt &&
     (!task.deliveryDriverId || task.isAssignedToMe);
   const canCompleteDelivery =
     !readOnly &&
@@ -480,6 +524,18 @@ export function DriverTaskCard({
       destructive: true,
       onClick: () => setConfirmUndoEnRoute(true),
       disabled: undoEnRoute.isPending,
+    });
+  }
+  if (canSwitchOrderType) {
+    secondaryActions.push({
+      key: "switch-order-type",
+      label:
+        nextOrderType === "express"
+          ? t("tasks.actions.switchToExpress")
+          : t("tasks.actions.switchToStandard"),
+      icon: Zap,
+      onClick: () => setConfirmSwitchOrderType(true),
+      disabled: updatePickupOrderType.isPending,
     });
   }
   if (pickupAtCustomer) {
@@ -613,6 +669,34 @@ export function DriverTaskCard({
         {t("tasks.actions.completePickup")}
       </Button>
     );
+  } else if (canClaimWorkshop) {
+    primaryAction = (
+      <>
+        <Button
+          onClick={() => setConfirmWorkshopRelease(true)}
+          disabled={releaseWorkshop.isPending}
+        >
+          <Package className="size-4" />
+          {t("tasks.actions.claimWorkshopRelease")}
+        </Button>
+        {canRejectStaffDispatch ? (
+          <Button
+            variant="outline"
+            disabled={undoWorkshopDispatch.isPending}
+            onClick={() => setConfirmRejectStaffDispatch(true)}
+          >
+            <Undo2 className="size-4" />
+            {t("tasks.actions.rejectStaffDispatch")}
+          </Button>
+        ) : null}
+      </>
+    );
+  } else if (awaitingStaffAfterClaim) {
+    primaryAction = (
+      <Button disabled variant="secondary">
+        {t("tasks.actions.awaitingStaffDispatch")}
+      </Button>
+    );
   } else if (canStartDelivery) {
     primaryAction = (
       <Button
@@ -677,6 +761,13 @@ export function DriverTaskCard({
                   purpose="delivery"
                 />
               )}
+            <DeadlineBadge
+              deliveryScheduledAt={task.deliveryScheduledAt}
+              promisedAt={task.promisedAt}
+              status={task.status}
+              deliveredAt={task.deliveredAt}
+              completedAt={task.completedAt}
+            />
             <OrderBadges
               orderType={task.orderType}
               isUrgent={task.isUrgent}
@@ -689,6 +780,21 @@ export function DriverTaskCard({
         </div>
 
         <DriverAssignmentHint task={task} phase={phase} />
+        {showDispatchProgress ? (
+          <WorkshopDispatchProgress
+            staffDone={!!task.workshopDispatchStaffAt}
+            driverDone={!!task.workshopDispatchDriverAt}
+            hint={
+              staffAlreadyHanded && canClaimWorkshop
+                ? t("tasks.actions.staffWaitingHint")
+                : awaitingStaffAfterClaim
+                  ? t("tasks.actions.awaitingStaffDispatch")
+                  : canClaimWorkshop
+                    ? t("tasks.actions.driverReadyHint")
+                    : t("tasks.actions.awaitingStaffDispatch")
+            }
+          />
+        ) : null}
         {deliveryCompleted && (
           <DeliveredBanner
             pendingCashAmount={pendingCash}
@@ -796,6 +902,21 @@ export function DriverTaskCard({
                 value={formatMoney(String(deliveryRemaining))}
               />
             )}
+          {/* Oldindan olingan avans — «to‘lov» deb chalkashtirilmasin */}
+          {phase === "delivery" &&
+            !deliveryCompleted &&
+            Number(task.advanceTotal ?? 0) > 0 && (
+              <InfoRow
+                icon={Banknote}
+                iconTone="green"
+                label={t("tasks.driver.advanceCollectedLabel")}
+                value={
+                  task.advanceCollectedAt
+                    ? `${formatMoney(task.advanceTotal ?? "0")} · ${formatDateTime(task.advanceCollectedAt)}`
+                    : formatMoney(task.advanceTotal ?? "0")
+                }
+              />
+            )}
           {/* Yetkazilgandan keyin: kutilayotgan to'lovlar usul bo'yicha alohida */}
           {phase === "delivery" && deliveryCompleted && pendingCash > 0 && (
             <InfoRow
@@ -829,14 +950,17 @@ export function DriverTaskCard({
               value={formatDateTime(task.completedAt)}
             />
           )}
-          {phase === "delivery" && task.collectedPayment && (
-            <InfoRow
-              icon={Banknote}
-              iconTone="green"
-              label={t("tasks.driver.paymentCollectedAt")}
-              value={formatDateTime(task.collectedPayment.collectedAt)}
-            />
-          )}
+          {phase === "delivery" &&
+            deliveryCompleted &&
+            task.collectedPayment &&
+            task.collectedPayment.type !== "advance" && (
+              <InfoRow
+                icon={Banknote}
+                iconTone="green"
+                label={t("tasks.driver.paymentCollectedAt")}
+                value={`${formatMoney(task.collectedPayment.amount)} · ${formatDateTime(task.collectedPayment.collectedAt)}`}
+              />
+            )}
           {/* Olib ketish paytida olingan, hali kassaga topshirilmagan avans */}
           {phase === "pickup" && pendingCash > 0 && (
             <InfoRow
@@ -852,7 +976,11 @@ export function DriverTaskCard({
               icon={Banknote}
               iconTone="green"
               label={t("tasks.driver.advanceCollectedLabel")}
-              value={formatMoney(task.advanceTotal ?? "0")}
+              value={
+                task.advanceCollectedAt
+                  ? `${formatMoney(task.advanceTotal ?? "0")} · ${formatDateTime(task.advanceCollectedAt)}`
+                  : formatMoney(task.advanceTotal ?? "0")
+              }
             />
           )}
         </InfoPanel>
@@ -897,6 +1025,9 @@ export function DriverTaskCard({
                 discountPercent={task.discountPercent}
                 discountValue={task.discountValue}
                 totalAmount={task.totalAmount}
+                paidAmount={task.paidAmount}
+                waivedAmount={task.waivedAmount}
+                advanceTotal={task.advanceTotal}
               />
             }
           />
@@ -1230,6 +1361,33 @@ export function DriverTaskCard({
         confirmVariant="destructive"
       />
       <ConfirmDialog
+        open={confirmSwitchOrderType}
+        onOpenChange={setConfirmSwitchOrderType}
+        title={
+          nextOrderType === "express"
+            ? t("tasks.confirm.switchToExpressTitle")
+            : t("tasks.confirm.switchToStandardTitle")
+        }
+        description={
+          nextOrderType === "express"
+            ? t("tasks.confirm.switchToExpressDesc")
+            : t("tasks.confirm.switchToStandardDesc")
+        }
+        onConfirm={() => {
+          updatePickupOrderType.mutate(
+            { orderId: task.id, orderType: nextOrderType },
+            { onSuccess: () => setConfirmSwitchOrderType(false) },
+          );
+        }}
+        isLoading={updatePickupOrderType.isPending}
+        confirmLabel={
+          nextOrderType === "express"
+            ? t("tasks.actions.switchToExpress")
+            : t("tasks.actions.switchToStandard")
+        }
+        confirmVariant="default"
+      />
+      <ConfirmDialog
         open={confirmUndoDeliveryEnRoute}
         onOpenChange={setConfirmUndoDeliveryEnRoute}
         title={t("tasks.confirm.undoDeliveryEnRouteTitle")}
@@ -1241,6 +1399,38 @@ export function DriverTaskCard({
         }}
         isLoading={undoDeliveryEnRoute.isPending}
         confirmLabel={t("tasks.actions.undoEnRoute")}
+        confirmVariant="destructive"
+      />
+      <ConfirmDialog
+        open={confirmWorkshopRelease}
+        onOpenChange={setConfirmWorkshopRelease}
+        title={t("tasks.confirm.claimWorkshopReleaseTitle")}
+        description={
+          staffAlreadyHanded
+            ? t("tasks.confirm.claimWorkshopReleaseDesc")
+            : t("tasks.confirm.claimWorkshopReadyDesc")
+        }
+        onConfirm={() => {
+          releaseWorkshop.mutate(task.id, {
+            onSuccess: () => setConfirmWorkshopRelease(false),
+          });
+        }}
+        isLoading={releaseWorkshop.isPending}
+        confirmLabel={t("tasks.actions.claimWorkshopRelease")}
+        confirmVariant="default"
+      />
+      <ConfirmDialog
+        open={confirmRejectStaffDispatch}
+        onOpenChange={setConfirmRejectStaffDispatch}
+        title={t("tasks.confirm.rejectStaffDispatchTitle")}
+        description={t("tasks.confirm.rejectStaffDispatchDesc")}
+        onConfirm={() => {
+          undoWorkshopDispatch.mutate(task.id, {
+            onSuccess: () => setConfirmRejectStaffDispatch(false),
+          });
+        }}
+        isLoading={undoWorkshopDispatch.isPending}
+        confirmLabel={t("tasks.actions.rejectStaffDispatch")}
         confirmVariant="destructive"
       />
       <ConfirmDialog

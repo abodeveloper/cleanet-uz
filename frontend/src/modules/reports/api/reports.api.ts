@@ -127,6 +127,23 @@ export interface CashCloseReport {
     spentAt: string;
     createdByName: string | null;
   }[];
+  /**
+   * Tasdiqlanmagan naqd chiqimlar — pul kassadan chiqib ketgan, lekin
+   * kutilayotgan qoldiqqa hali kirmagan. Kun yopilgach ularni tasdiqlab
+   * bo'lmaydi (davr qulfi), shuning uchun yopishdan OLDIN ko'rsatiladi.
+   */
+  pendingExpenses: {
+    count: number;
+    total: string;
+    items: {
+      id: string;
+      amount: string;
+      category: string;
+      note: string | null;
+      spentAt: string;
+      createdByName: string | null;
+    }[];
+  };
   salaryPayments: {
     id: string;
     amount: string;

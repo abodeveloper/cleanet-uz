@@ -15,6 +15,7 @@ import {
   NotificationCategory,
   OperatorCallOutcome,
   OperatorDeclineReason,
+  OrderFulfillmentMode,
   OrderType,
   QualityCallResult,
 } from '../../common/enums';
@@ -257,6 +258,9 @@ export class FollowUpsService {
       if (pending) followUpId = pending.id;
     }
 
+    const isOnSiteCall =
+      dto.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
+
     switch (dto.outcome) {
       case OperatorCallOutcome.ORDER: {
         const order = await this.ordersService.create(
@@ -273,9 +277,15 @@ export class FollowUpsService {
             pickupScheduledAt: dto.pickupScheduledAt,
             onSiteNote: dto.onSiteNote,
             onSiteScheduledAt: dto.onSiteScheduledAt,
-            orderType: dto.orderType ?? OrderType.STANDARD,
-            isUrgent: dto.isUrgent,
-            urgentReason: dto.urgentReason,
+            // Joyida yuvishda tur yo'q — `create` uni baribir tashlaydi,
+            // lekin bu yerda ham yubormaymiz: qabul formasi «standart»ni
+            // default sifatida to'ldirib yuboradi.
+            orderType: isOnSiteCall
+              ? undefined
+              : (dto.orderType ?? OrderType.STANDARD),
+            // Tur ham, shoshilinch ham joyida yuvishda mavjud emas.
+            isUrgent: isOnSiteCall ? undefined : dto.isUrgent,
+            urgentReason: isOnSiteCall ? undefined : dto.urgentReason,
             promisedAt: dto.promisedAt,
             discountPercent: dto.discountPercent,
             discountValue: dto.discountValue,

@@ -11,10 +11,22 @@ export interface Order {
   deliveryDriverId?: string | null;
   onSiteWasherId?: string | null;
   onSiteWasher?: { id: string; fullName: string; phone?: string | null } | null;
-  orderType?: string;
+  /** Sex oqimidagi tur. Joyida yuvishda `null` — u yerda tur yo'q. */
+  orderType?: string | null;
   isUrgent?: boolean;
   urgentReason?: string | null;
+  /**
+   * Sexda — mijozga va'da qilingan topshirish muddati.
+   * Joyida yuvishda — TASHRIF vaqti (`resolveOrderDeadline` shu farqni
+   * `fulfillmentMode` bo'yicha ajratadi).
+   */
   promisedAt?: string | null;
+  /** Rejalashtirilgan yetkazish — muddat badge'i va'da bilan solishtiradi. */
+  deliveryScheduledAt?: string | null;
+  /** Joyida yuvishda — yuvuvchi yetib kelgan (tashrif bo'lgan) vaqt. */
+  pickedUpAt?: string | null;
+  deliveredAt?: string | null;
+  completedAt?: string | null;
   intakeReason?: 'pickup' | 'rework' | 'not_accepted' | null;
   intakeDisposition?: 'storage' | 'rewash' | 'reschedule' | null;
   totalAmount: string;
@@ -124,6 +136,8 @@ export interface DriverTask {
   isUrgent: boolean;
   /** Shoshilinch sababi — xodim nima uchun shoshilayotganini ko'radi. */
   urgentReason?: string | null;
+  /** Mijozga berilgan va'da muddati — badge va navbat uchun. */
+  promisedAt?: string | null;
   phase: 'pickup' | 'delivery' | 'pickup-done';
   notes: string | null;
   driverNote?: string | null;
@@ -138,6 +152,12 @@ export interface DriverTask {
   onSiteScheduledAt?: string | null;
   deliveryScheduledAt?: string | null;
   deliveryNotes?: string | null;
+  /** Sexdan berib yuborilgan vaqt — bo‘sh bo‘lsa «Yo‘lga chiqdim» yopiq. */
+  workshopReleasedAt?: string | null;
+  /** Sex berib yubordi (dual). */
+  workshopDispatchStaffAt?: string | null;
+  /** Haydovchi qabul qildi (dual). */
+  workshopDispatchDriverAt?: string | null;
   totalAmount?: string;
   paidAmount?: string;
   subtotalAmount?: string;
@@ -166,6 +186,8 @@ export interface DriverTask {
   hasAdvance?: boolean;
   /** Olingan avanslarning umumiy summasi. */
   advanceTotal?: string;
+  /** Avans birinchi marta qabul qilingan vaqt. */
+  advanceCollectedAt?: string | null;
   pickedUpAt?: string | null;
   deliveredAt?: string | null;
   completedAt?: string | null;
@@ -173,6 +195,7 @@ export interface DriverTask {
     amount: string;
     paymentMethod: string;
     collectedAt: string;
+    type?: string;
   } | null;
   customer: {
     id: string;
@@ -207,7 +230,17 @@ export interface OnSiteTaskItem extends DriverTaskItem {
   isLead?: boolean;
 }
 
-export interface OnSiteTask extends Omit<DriverTask, 'phase' | 'items'> {
+/**
+ * Joyida yuvish vazifasi. `orderType` va `isUrgent` ATAYLAB olib tashlangan:
+ * tur — sexga olib ketiladigan buyum uchun kelishilgan muddat, shoshilinch
+ * esa navbatdagi o'rin. Joyida yuvishda ikkalasi ham yo'q — mijoz bilan
+ * kelishiladigan yagona vaqt TASHRIF, ustuvorlik ham o'sha.
+ */
+export interface OnSiteTask
+  extends Omit<
+    DriverTask,
+    'phase' | 'items' | 'orderType' | 'isUrgent' | 'urgentReason'
+  > {
   phase: 'on_site';
   fulfillmentMode: 'on_site';
   onSiteWasherId: string | null;
@@ -341,6 +374,23 @@ export interface ItemDetail {
   dryingLocation?: string | null;
   /** Buyurtmaning sexdagi joyi. */
   intakeLocation?: string | null;
+  /** Yo'qolgan buyum tafsilotlari (`itemStatus === 'lost'` bo'lganda). */
+  lostReason?: string | null;
+  lostFromStatus?: string | null;
+  lostAt?: string | null;
+  /**
+   * Yo'qotish bo'yicha MOLIYAVIY yechim. `null` — buyum yo'qolmagan.
+   * Tovon va jarima ataylab avtomatik emas: summa mijoz bilan kelishiladi,
+   * aybdor esa darrov ma'lum bo'lmaydi. Shuning uchun bu yerda faqat
+   * HOLAT ko'rsatiladi, majburlanmaydi.
+   */
+  lossResolution?: {
+    compensatedAmount: string;
+    penaltyAmount: string;
+    /** Mijozga to'langan minus xodimdan undirilgan — korxona zarari. */
+    netLoss: string;
+    unresolved: boolean;
+  } | null;
   isRewash: boolean;
   rewashReason: string | null;
   rewashCategory: string | null;
@@ -391,6 +441,14 @@ export interface OperatorReadyOrder {
   urgentReason?: string | null;
   promisedAt?: string | null;
   totalAmount: string;
+  subtotalAmount?: string;
+  discountType?: string;
+  discountPercent?: string | null;
+  discountValue?: string | null;
+  paidAmount?: string;
+  waivedAmount?: string;
+  hasAdvance?: boolean;
+  advanceTotal?: string;
   itemCount: number;
   servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
   notes?: string | null;
@@ -399,6 +457,9 @@ export interface OperatorReadyOrder {
   deliveryMode?: 'driver' | 'customer';
   deliveryDriverId?: string | null;
   deliveryDriverName?: string | null;
+  workshopReleasedAt?: string | null;
+  workshopDispatchStaffAt?: string | null;
+  workshopDispatchDriverAt?: string | null;
   items?: {
     id: string;
     shortId: string;
@@ -430,6 +491,8 @@ export interface IntakeCounts {
   pickup: number;
   rework: number;
   returned: number;
+  /** Mijoz o‘zi olib kelishi kutilayotganlar. */
+  customer: number;
 }
 
 export interface IntakeOrder {
@@ -440,10 +503,27 @@ export interface IntakeOrder {
   isUrgent: boolean;
   /** Shoshilinch sababi — xodim nima uchun shoshilayotganini ko'radi. */
   urgentReason?: string | null;
+  promisedAt?: string | null;
+  /** Mijoz kutilayotganda 'customer'; haydovchi keltirganda odatda 'driver'. */
+  pickupMode?: 'driver' | 'customer' | null;
   intakeReason: 'pickup' | 'rework' | 'not_accepted' | null;
   intakeDisposition: 'storage' | 'rewash' | 'reschedule' | null;
   itemCount: number;
   servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
+  totalAmount?: string | null;
+  paidAmount?: string | null;
+  waivedAmount?: string | null;
+  hasAdvance?: boolean;
+  advanceTotal?: string;
+  pendingAdvance?: {
+    id: string;
+    amount: string;
+    paymentMethod: string;
+    receiptUrl?: string | null;
+  } | null;
+  discountType?: string | null;
+  discountPercent?: string | null;
+  discountValue?: string | null;
   notes?: string | null;
   storageReason?: string | null;
   expectedRetrievalAt?: string | null;
@@ -486,6 +566,8 @@ export interface WarehouseOrder {
   isUrgent: boolean;
   /** Shoshilinch sababi — xodim nima uchun shoshilayotganini ko'radi. */
   urgentReason?: string | null;
+  promisedAt?: string | null;
+  deliveryScheduledAt?: string | null;
   totalAmount: string;
   itemCount: number;
   servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
@@ -535,6 +617,12 @@ export interface OpsQueueCounts {
    * emas, chunki buyurtmalar ro'yxati hamma rolga ochiq.
    */
   urgent: number;
+  /** Jarayonda (completed/cancelled emas) — tez-filtr chipi. */
+  open: number;
+  /** Tezkor, hali yopilmagan — tez-filtr chipi. */
+  express: number;
+  /** Kechikkan (yopilmagan + muddat o'tgan) — tez-filtr chipi. */
+  overdue: number;
   /** Sexga qabul kutayotgan buyurtmalar (PENDING_INTAKE). */
   intake: number;
   /** Yetkazishi rejalashtirilmagan tayyor buyurtmalar (PACKAGED). */
@@ -550,6 +638,12 @@ export interface OpsQueueCounts {
 export interface OperatorReadyCounts {
   unscheduled: number;
   scheduled: number;
+  /** Sexdan berish jami (haydovchi + mijoz). */
+  dispatch: number;
+  /** Haydovchiga berish kutilmoqda. */
+  dispatchDriver: number;
+  /** Mijoz o‘zi olib ketishi kutilmoqda. */
+  dispatchCustomer: number;
   urgency: WarehouseCounts;
 }
 
@@ -714,6 +808,19 @@ export interface OrderFormData {
    * (operator uni qo'lda kiritmaydi). Faqat operator/admin uchun keladi.
    */
   promiseRules?: PromiseRules;
+}
+
+/**
+ * Qabulda qo'shiladigan ortiqcha buyum qatori.
+ *
+ * `PickupLinePayload` dan ATAYLAB tor: narx yo'q — u tijorat qarori va
+ * server katalogdan oladi.
+ */
+export interface IntakeExtraLinePayload {
+  serviceId: string;
+  quantity: number;
+  width?: number;
+  length?: number;
 }
 
 export interface PickupLinePayload {

@@ -18,6 +18,7 @@ import {
   Expense,
   Notification,
   NotificationReminder,
+  EventOutbox,
   CompanyNotificationSettings,
 } from '../entities';
 
@@ -47,6 +48,7 @@ import {
           Expense,
           Notification,
           NotificationReminder,
+          EventOutbox,
           CompanyNotificationSettings,
         ],
         subscribers: [TenantSubscriber],

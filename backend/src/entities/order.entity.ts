@@ -22,6 +22,28 @@ import { User } from './user.entity';
 
 @Entity('orders')
 @Index(['companyId', 'orderNumber'], { unique: true })
+// Issiq yo'llar — navbat/ro'yxat sahifalarining haqiqiy WHERE naqshlari.
+// Nomlar migratsiyadagilar bilan bir xil bo'lishi SHART: aks holda
+// `migration:generate` ularni o'chirib, qayta yaratmoqchi bo'ladi.
+@Index('IDX_orders_company_status', ['companyId', 'status'])
+@Index('IDX_orders_company_created', ['companyId', 'createdAt'])
+@Index('IDX_orders_company_customer', ['companyId', 'customerId'])
+@Index(
+  'IDX_orders_company_driver_status',
+  ['companyId', 'driverId', 'status'],
+  { where: '"driver_id" IS NOT NULL' },
+)
+@Index(
+  'IDX_orders_company_delivery_driver_status',
+  ['companyId', 'deliveryDriverId', 'status'],
+  { where: '"delivery_driver_id" IS NOT NULL' },
+)
+// Quyidagilar avvalgi migratsiyalarda yaratilgan, lekin entity'da
+// e'lon qilinmagan edi (drift) — shu yerga ko'chirildi.
+@Index('IDX_orders_company_promised_at', ['companyId', 'promisedAt'])
+@Index('IDX_orders_company_fulfillment_mode', ['companyId', 'fulfillmentMode'])
+@Index('IDX_orders_company_urgent', ['companyId'], { where: '"is_urgent"' })
+@Index('IDX_orders_on_site_washer_id', ['onSiteWasherId'])
 export class Order extends BaseTenantEntity {
   @Column({ name: 'order_number', type: 'int' })
   orderNumber: number;
@@ -107,14 +129,20 @@ export class Order extends BaseTenantEntity {
   /**
    * Buyurtma turi — mijozga beriladigan muddat (standart / tezkor).
    * Shoshilinchlik bu yerda emas: `isUrgent` alohida bayroq.
+   *
+   * **NULL — joyida yuvish**: u yerda tur tushunchasi yo'q (ish mijoz
+   * manzilida, tashrif kuni boshlanib tugaydi). Soxta `standard` yozilsa
+   * «Tezkor» filtri, navbat tartibi va hisobotlar joyida yuvishni ham
+   * sex buyurtmasidek sanardi.
    */
   @Column({
     name: 'order_type',
     type: 'enum',
     enum: OrderType,
+    nullable: true,
     default: OrderType.STANDARD,
   })
-  orderType: OrderType;
+  orderType: OrderType | null;
 
   /**
    * Shoshilinch — dispetcherlik bayrog'i: «hamma ishni qo'yib, shuni qiling».
@@ -146,6 +174,9 @@ export class Order extends BaseTenantEntity {
    *
    * Odatda AVTOMATIK: buyum qo'lga tekkan kundan (`pickedUpAt`) turga mos
    * kun qo'shiladi (`common/utils/promise-deadline.util.ts`).
+   *
+   * Joyida yuvishda hisoblanmaydi — u AYNAN `onSiteScheduledAt` (tashrif
+   * vaqti) ning ko'zgusi va qo'lda kiritilmaydi.
    */
   @Column({ name: 'promised_at', type: 'timestamptz', nullable: true })
   promisedAt: Date | null;
@@ -234,6 +265,68 @@ export class Order extends BaseTenantEntity {
   /** Yetkazish: haydovchi yo'lga chiqqan vaqt. */
   @Column({ name: 'delivery_en_route_at', type: 'timestamptz', nullable: true })
   deliveryEnRouteAt: Date | null;
+
+  /**
+   * Sexdan jismonan berib yuborilgan vaqt (ikkala tomon tasdiqlagach).
+   * Bo‘sh bo‘lsa haydovchi «Yo‘lga chiqdim» / mijoz «olib ketdi» qila olmaydi.
+   */
+  @Column({
+    name: 'workshop_released_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  workshopReleasedAt: Date | null;
+
+  /** Dual yakunlagan oxirgi tomon (sex yoki haydovchi). */
+  @Column({ name: 'workshop_released_by_id', type: 'uuid', nullable: true })
+  workshopReleasedById: string | null;
+
+  @ManyToOne(() => User, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'workshop_released_by_id' })
+  workshopReleasedBy: User | null;
+
+  /** Sex berib yubordi — dualning staff tomoni. */
+  @Column({
+    name: 'workshop_dispatch_staff_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  workshopDispatchStaffAt: Date | null;
+
+  @Column({ name: 'workshop_dispatch_staff_by_id', type: 'uuid', nullable: true })
+  workshopDispatchStaffById: string | null;
+
+  @ManyToOne(() => User, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'workshop_dispatch_staff_by_id' })
+  workshopDispatchStaffBy: User | null;
+
+  /** Haydovchi qabul qildi — dualning driver tomoni. */
+  @Column({
+    name: 'workshop_dispatch_driver_at',
+    type: 'timestamptz',
+    nullable: true,
+  })
+  workshopDispatchDriverAt: Date | null;
+
+  @Column({
+    name: 'workshop_dispatch_driver_by_id',
+    type: 'uuid',
+    nullable: true,
+  })
+  workshopDispatchDriverById: string | null;
+
+  @ManyToOne(() => User, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'workshop_dispatch_driver_by_id' })
+  workshopDispatchDriverBy: User | null;
 
   /** Olib kelish haydovchisi tayinlangan vaqt. */
   @Column({

@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/dialog";
 import { TimeCountdownBadge } from "@/components/common";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
+import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
 import {
   TaskCardOrderRef,
@@ -205,6 +206,10 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
                 soonThresholdMs={24 * 3600000}
               />
             )}
+            <DeadlineBadge
+              deliveryScheduledAt={order.deliveryScheduledAt}
+              promisedAt={order.promisedAt}
+            />
             <OrderBadges
               orderType={order.orderType}
               isUrgent={order.isUrgent}

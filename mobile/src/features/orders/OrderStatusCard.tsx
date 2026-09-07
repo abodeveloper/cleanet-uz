@@ -1,7 +1,7 @@
-import { AlertTriangle, CalendarClock, ChevronRight, Zap } from 'lucide-react-native';
+import { AlertTriangle, CalendarClock, CheckCircle2, ChevronRight, Zap } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import type { OrderDetail } from '@/modules/orders';
-import { orderDeadlineUrgency } from '@/modules/orders/utils/deadline-urgency';
+import { resolveOrderDeadline } from '@/modules/orders/utils/deadline-urgency';
 import { Badge, ProgressBar, Text } from '~/components/ui';
 import { useOrderStatusLabel, useTranslation } from '~/i18n';
 import { resolveIntakeIntent } from '~/lib/intake-intent';
@@ -94,20 +94,55 @@ export function OrderStatusCard({
           <Badge label={t('orderType.express')} tone="warning" icon={Zap} />
         ) : null}
         {(() => {
-          const urgency = orderDeadlineUrgency(order);
-          if (urgency === 'overdue') {
+          const { urgency, source, closedOutcome } = resolveOrderDeadline(order);
+          if (closedOutcome === 'on_time' || closedOutcome === 'late') {
+            const late = closedOutcome === 'late';
+            const label = late
+              ? source === 'delivery'
+                ? t('orderDeadline.lateDelivery')
+                : t('orderDeadline.latePromise')
+              : source === 'delivery'
+                ? t('orderDeadline.onTimeDelivery')
+                : t('orderDeadline.onTimePromise');
             return (
               <Badge
-                label={t('orderDeadline.overdue')}
+                label={label}
+                tone={late ? 'destructive' : 'success'}
+                icon={late ? AlertTriangle : CheckCircle2}
+              />
+            );
+          }
+          if (urgency === 'overdue') {
+            // `visit` — joyida yuvish: «topshirish» emas, TASHRIF vaqti
+            // (va u faqat yuvuvchi yetib bormaguncha ko'rsatiladi).
+            const label =
+              source === 'visit'
+                ? t('orderDeadline.overdueVisit')
+                : source === 'promise'
+                  ? t('orderDeadline.overduePromise')
+                  : source === 'delivery'
+                    ? t('orderDeadline.overdueDelivery')
+                    : t('orderDeadline.overdue');
+            return (
+              <Badge
+                label={label}
                 tone="destructive"
                 icon={AlertTriangle}
               />
             );
           }
           if (urgency === 'today') {
+            const label =
+              source === 'visit'
+                ? t('orderDeadline.todayVisit')
+                : source === 'promise'
+                  ? t('orderDeadline.todayPromise')
+                  : source === 'delivery'
+                    ? t('orderDeadline.todayDelivery')
+                    : t('orderDeadline.today');
             return (
               <Badge
-                label={t('orderDeadline.today')}
+                label={label}
                 tone="warning"
                 icon={CalendarClock}
               />

@@ -6,17 +6,21 @@ import {
 } from '@/modules/orders';
 import {
   useActionAccess,
+  useCompanyAllowedActions,
+  useCompanyPermissions,
 } from '@/modules/companies/hooks/useCompanyBranding';
 import {
-  canAccessReadyOrders,
   canAccessFollowUps,
+  canAccessMyCash,
+  canDoAction,
   canManageCashHandover,
   type NavBadgeKey,
 } from '~/lib/role-access';
 import { isFieldRole } from '~/lib/role-access';
 import { useCurrentRole } from '~/stores/auth-store';
 import { useFollowUpCounts, useQualityStats } from '@/modules/follow-ups';
-import { usePendingHandovers } from '@/modules/payments';
+import { useMyPendingHandovers, usePendingHandovers } from '@/modules/payments';
+import { useExpensePendingCount } from '@/modules/expenses';
 
 export type NavBadge = { count: number; overdue: boolean };
 export type NavBadges = Partial<Record<NavBadgeKey, NavBadge>>;
@@ -24,19 +28,36 @@ export type NavBadges = Partial<Record<NavBadgeKey, NavBadge>>;
 /** Sidebar / «Yana» menyusidagi son badge'lari (web `useNavBadges` bilan bir xil). */
 export function useNavBadges(): NavBadges {
   const role = useCurrentRole();
-  const { canIntake, canAccessWarehouse } = useActionAccess();
+  const allowedActions = useCompanyAllowedActions();
+  const perms = useCompanyPermissions();
+  const { canIntake, canAccessWarehouse, canReady } = useActionAccess();
 
   const opsEnabled =
-    role === 'company_admin' || role === 'operator' || role === 'packager';
+    role === 'company_admin' ||
+    role === 'operator' ||
+    role === 'packager' ||
+    canReady ||
+    canIntake ||
+    canAccessWarehouse;
   const tasksEnabled = Boolean(role && isFieldRole(role));
   const followUpsEnabled = canAccessFollowUps(role);
   const handoverEnabled = canManageCashHandover(role);
+  const myCashEnabled = canAccessMyCash(role, allowedActions, perms);
+  // Tasdiq kutayotgan chiqim — faqat tasdiqlay oladiganga (web bilan bir xil).
+  const expenseApproveEnabled = canDoAction(
+    role,
+    'expense_approve',
+    perms,
+    allowedActions,
+  );
 
   const ops = useOpsQueueCounts(opsEnabled);
   const tasks = useTasksSummary(tasksEnabled);
   const followUps = useFollowUpCounts(followUpsEnabled);
   const qualityStats = useQualityStats(followUpsEnabled);
   const handovers = usePendingHandovers(handoverEnabled);
+  const myHandovers = useMyPendingHandovers(myCashEnabled);
+  const pendingExpenses = useExpensePendingCount(expenseApproveEnabled);
 
   return useMemo(() => {
     const badges: NavBadges = {};
@@ -45,7 +66,7 @@ export function useNavBadges(): NavBadges {
       if (canIntake && ops.data.intake != null) {
         badges.intake = { count: ops.data.intake, overdue: false };
       }
-      if (canAccessReadyOrders(role) && ops.data.ready != null) {
+      if (canReady && ops.data.ready != null) {
         badges.ready = {
           count: ops.data.ready + (ops.data.readyOverdue ?? 0),
           overdue: (ops.data.readyOverdue ?? 0) > 0,
@@ -64,12 +85,12 @@ export function useNavBadges(): NavBadges {
       if (count > 0) {
         badges.tasks = { count, overdue: false };
       }
-      const pendingCash = tasks.data.pendingCashCount ?? 0;
-      if (
-        (role === 'driver' || role === 'on_site_washer') &&
-        pendingCash > 0
-      ) {
-        badges.myCash = { count: pendingCash, overdue: false };
+    }
+
+    if (myCashEnabled && myHandovers.data) {
+      const count = new Set(myHandovers.data.map((p) => p.order.id)).size;
+      if (count > 0) {
+        badges.myCash = { count, overdue: false };
       }
     }
 
@@ -78,6 +99,10 @@ export function useNavBadges(): NavBadges {
       if (count > 0) {
         badges.cashHandover = { count, overdue: true };
       }
+    }
+
+    if (expenseApproveEnabled && pendingExpenses.data) {
+      badges.expenseApprove = { count: pendingExpenses.data, overdue: true };
     }
 
     if (followUpsEnabled && followUps.data) {
@@ -102,13 +127,18 @@ export function useNavBadges(): NavBadges {
     ops.data,
     tasksEnabled,
     tasks.data,
+    myCashEnabled,
+    myHandovers.data,
     followUpsEnabled,
     followUps.data,
     qualityStats.data,
     handoverEnabled,
     handovers.data,
+    expenseApproveEnabled,
+    pendingExpenses.data,
     role,
     canIntake,
     canAccessWarehouse,
+    canReady,
   ]);
 }

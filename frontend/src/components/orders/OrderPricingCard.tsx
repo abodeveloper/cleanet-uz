@@ -419,7 +419,7 @@ export function OrderPricingCard({
 
           <SummaryLine
             icon={Wallet}
-            label={t('common.fields.totalAmount')}
+            label={t('orderDetail.fields.totalAmount')}
             value={formatMoney(total)}
             strong
           />

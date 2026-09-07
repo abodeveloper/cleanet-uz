@@ -15,10 +15,13 @@ export type NotificationTopicKey =
   | 'delivery'
   | 'payments'
   | 'warehouse'
+  | 'promise'
   | 'followup'
   | 'quality'
   | 'debt'
+  | 'expense'
   | 'security'
+  | 'item_removed'
   | 'subscription'
   // Mijozlar (tashqi)
   | 'customer_pickup'
@@ -89,7 +92,7 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         id: 'onsite_open',
         text: 'Yangi ochiq joyida yuvish',
         who: 'Barcha joyida yuvuvchilar',
-        when: "Yuvuvchisiz (ochiq) joyida yuvish buyurtmasi yaratilganda",
+        when: 'Yuvuvchisiz (ochiq) joyida yuvish buyurtmasi yaratilganda',
       },
       {
         id: 'onsite_claimed',
@@ -235,7 +238,7 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         id: 'onsite_rewash_requested',
         text: 'Mijoz shikoyati: qayta yuvish kerak',
         who: 'Tayinlangan joyida yuvuvchi',
-        when: "Yakunlangan joyida yuvish qayta yuvishga ochilganda",
+        when: 'Yakunlangan joyida yuvish qayta yuvishga ochilganda',
       },
       {
         id: 'onsite_completed',
@@ -255,6 +258,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         text: 'Sexga buyurtma keldi — qabul qiling',
         who: 'Rahbar va qadoqlovchi',
         when: 'Haydovchi mijozdan olib kelib sexga topshirganda',
+      },
+      {
+        id: 'intake_customer_waiting',
+        text: 'Mijoz o‘zi olib keladi — kelganda qabul qiling',
+        who: 'Rahbar, qadoqlovchi (va sozlangan operator)',
+        when: '«Mijoz o‘zi olib keladi» buyurtma ochilganda',
       },
       {
         id: 'intake_rework',
@@ -398,6 +407,30 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         who: 'Operator va rahbar',
         when: "Mijoz ba'zi buyumlarni qayta yuvishga qaytarganda",
       },
+      {
+        id: 'dispatch_staff_handed',
+        text: 'Buyurtma sexdan berildi — qabulni tasdiqlang',
+        who: 'Tayinlangan haydovchi',
+        when: 'Sex buyurtmani berib yuborganda',
+      },
+      {
+        id: 'dispatch_driver_received',
+        text: 'Haydovchi buyurtmani sexdan kutmoqda — berib yuboring',
+        who: 'Sexdan berish huquqi bor xodimlar',
+        when: 'Haydovchi sexdan olishga tayyorligini bildirganda',
+      },
+      {
+        id: 'dispatch_confirmed',
+        text: 'Sexdan berildi — yo‘lga chiqish mumkin',
+        who: 'Operator, rahbar va haydovchi',
+        when: 'Sex berib, haydovchi qabul qilgach',
+      },
+      {
+        id: 'dispatch_undone',
+        text: 'Sexdan berish yoki olish bekor qilindi',
+        who: 'Ikkinchi tomon',
+        when: 'Bir tomon o‘z tasdig‘ini bekor qilganda yoki haydovchi olmaganini bildirganda',
+      },
     ],
   },
   {
@@ -517,6 +550,31 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     ],
   },
   {
+    key: 'promise',
+    audience: 'staff',
+    channels: STAFF_CHANNELS,
+    examples: [
+      {
+        id: 'promise_prior',
+        text: 'Va’da muddati ertaga',
+        who: 'Operator va rahbar',
+        when: 'Mijozga berilgan muddatdan bir kun oldin',
+      },
+      {
+        id: 'promise_today',
+        text: 'Bugun va’da muddati',
+        who: 'Operator va rahbar',
+        when: 'Mijozga berilgan muddat kuni ertalab',
+      },
+      {
+        id: 'promise_overdue',
+        text: 'Va’da muddati o‘tgan',
+        who: 'Operator va rahbar',
+        when: 'Muddat o‘tib, buyurtma hali yopilmaganda (har kuni)',
+      },
+    ],
+  },
+  {
     key: 'followup',
     audience: 'staff',
     channels: STAFF_CHANNELS,
@@ -545,6 +603,31 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         text: "Sifat bo'yicha shikoyat keldi",
         who: 'Operator va rahbar',
         when: "Mijoz sifat qo'ng'irog'ida norozilik bildirganda",
+      },
+    ],
+  },
+  {
+    key: 'expense',
+    audience: 'staff',
+    channels: STAFF_CHANNELS,
+    examples: [
+      {
+        id: 'expense_pending',
+        text: 'Yangi chiqim tasdiq kutmoqda',
+        who: 'Chiqimni tasdiqlash huquqi bor xodim (rahbar, sozlamada kassir)',
+        when: 'Xodim yoki kassir chiqim kiritganda',
+      },
+      {
+        id: 'expense_approved',
+        text: 'Chiqimingiz tasdiqlandi',
+        who: 'Chiqimni kiritgan va cho‘ntagidan to‘lagan xodim',
+        when: 'Rahbar chiqimni tasdiqlaganda',
+      },
+      {
+        id: 'expense_rejected',
+        text: 'Chiqimingiz rad etildi',
+        who: 'Chiqimni kiritgan va cho‘ntagidan to‘lagan xodim',
+        when: 'Rahbar chiqimni rad etganda (sabab bilan)',
       },
     ],
   },
@@ -619,6 +702,43 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     ],
   },
   {
+    key: 'item_removed',
+    audience: 'staff',
+    channels: STAFF_CHANNELS,
+    examples: [
+      {
+        id: 'item_lost',
+        text: 'Buyum yo‘qolgan deb belgilandi',
+        who: 'Rahbar, operator',
+        when: 'Gilam topilmasa — qidiruvni oxirgi ma’lum bosqichdan boshlash uchun',
+      },
+      {
+        id: 'item_found',
+        text: 'Yo‘qolgan buyum topildi',
+        who: 'Rahbar, operator',
+        when: 'Buyum oqimga qaytarilganda',
+      },
+      {
+        id: 'item_not_arrived',
+        text: 'Buyum sexga yetib kelmadi',
+        who: 'Haydovchi, rahbar, operator',
+        when: 'Qabulda haydovchi yozgani bilan kelgani mos kelmasa',
+      },
+      {
+        id: 'item_extra_arrived',
+        text: 'Yozilganidan ko‘p buyum keldi',
+        who: 'Haydovchi, rahbar, operator',
+        when: 'Qabulda ro‘yxatdagidan ortiqcha buyum chiqsa',
+      },
+      {
+        id: 'item_cancelled',
+        text: 'Buyum buyurtmadan chiqarildi',
+        who: 'Rahbar, operator',
+        when: 'Bitta buyum bekor qilinganda (mijoz voz kechdi va h.k.)',
+      },
+    ],
+  },
+  {
     key: 'security',
     audience: 'staff',
     channels: STAFF_CHANNELS,
@@ -647,17 +767,17 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         id: 'subscription_expiring',
         text: 'Obuna muddati tugayapti (7, 3 va 1 kun qolganda)',
         who: 'Korxona rahbari',
-        when: "Obuna tugashiga 7, 3 va 1 kun qolganda",
+        when: 'Obuna tugashiga 7, 3 va 1 kun qolganda',
       },
       {
         id: 'subscription_expired',
         text: "Obuna muddati tugadi — tizim faqat ko'rish rejimida",
         who: 'Korxona rahbari',
-        when: "Muddat va imtiyozli muhlat tugaganda",
+        when: 'Muddat va imtiyozli muhlat tugaganda',
       },
       {
         id: 'subscription_renewed',
-        text: "Obuna uzaytirildi (yangi muddat bilan)",
+        text: 'Obuna uzaytirildi (yangi muddat bilan)',
         who: 'Korxona rahbari',
         when: "Platforma to'lovni qayd etib muddatni uzaytirganda",
       },
@@ -731,6 +851,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
 // Yangi tur qo'shilsa shu yerga qo'shiladi; topilmasa — 'new_order' emas, xavfsizlik uchun
 // har doim ko'rsatiladigan fallback (pastdagi resolver default=true beradi).
 export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
+  // Kalit — HODISA turi (`event.activityType`), xabar kaliti emas.
+  order_item_lost: 'item_removed',
+  order_item_not_arrived: 'item_removed',
+  order_item_extra_arrived: 'item_removed',
+  order_item_found: 'item_removed',
+  order_item_cancelled: 'item_removed',
   order_created: 'new_order',
   order_claimed: 'new_order',
   express_waiting: 'new_order',
@@ -755,6 +881,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   on_site_completed: 'on_site',
 
   intake_pending: 'intake',
+  customer_dropoff_waiting: 'intake',
 
   pickup_items_recorded: 'wash_queue',
   order_items_added: 'wash_queue',
@@ -774,6 +901,10 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   delivery_completed: 'delivery',
   returned_from_delivery: 'delivery',
   returned_for_rewash: 'delivery',
+  dispatch_staff_handed: 'delivery',
+  dispatch_driver_received: 'delivery',
+  dispatch_confirmed: 'delivery',
+  dispatch_undone: 'delivery',
 
   payment_received: 'payments',
   order_closed: 'payments',
@@ -792,12 +923,20 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   storage_retrieval_prior: 'warehouse',
   storage_retrieval_today: 'warehouse',
 
+  promise_deadline_prior: 'promise',
+  promise_deadline_today: 'promise',
+  promise_deadline_overdue: 'promise',
+
   followup_reminder: 'followup',
 
   quality_call_reminder: 'quality',
   quality_complaint: 'quality',
 
   debt_reminder: 'debt',
+
+  expense_pending: 'expense',
+  expense_approved: 'expense',
+  expense_rejected: 'expense',
 
   security_new_device: 'security',
   security_login_bruteforce: 'security',

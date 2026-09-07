@@ -16,6 +16,11 @@ import { OrderItemPackager } from './order-item-packager.entity';
 
 @Entity('order_items')
 @Index(['companyId', 'shortId'], { unique: true })
+// FK ustuni Postgres'da avtomatik indekslanmaydi — `relations: ['items']` va
+// `NOT EXISTS (... FROM order_items ...)` shu indeksga tayanadi.
+@Index('IDX_order_items_order', ['orderId'])
+// Sex navbati (yuvuvchi / qadoqlovchi ro'yxatlari).
+@Index('IDX_order_items_company_status', ['companyId', 'itemStatus'])
 export class OrderItem extends BaseTenantEntity {
   @Column({ name: 'order_id', type: 'uuid' })
   orderId: string;
@@ -96,7 +101,12 @@ export class OrderItem extends BaseTenantEntity {
   rackNumber: string | null;
 
   /** Quritish joyi — yuvish yakunida (`field_rules.drying_location`). */
-  @Column({ name: 'drying_location', type: 'varchar', length: 50, nullable: true })
+  @Column({
+    name: 'drying_location',
+    type: 'varchar',
+    length: 50,
+    nullable: true,
+  })
   dryingLocation: string | null;
 
   @Column({ name: 'is_rewash', default: false })
@@ -179,6 +189,54 @@ export class OrderItem extends BaseTenantEntity {
   defectNote: string | null;
 
   /** Buyum yuvib bo'lingan vaqt (yuvuvchi "Bajarilgan" ro'yxati saralanadi). */
+  /**
+   * Yo'qolish tafsilotlari. Alohida maydonlar — chunki `LOST` qaytarilishi
+   * mumkin (gilam omborda boshqa joydan chiqib qolsa) va o'shanda buyum
+   * `lost_from_status` orqali AYNAN oldingi bosqichiga tiklanadi.
+   */
+  @Column({
+    name: 'lost_from_status',
+    type: 'enum',
+    enum: OrderLifecycleStatus,
+    nullable: true,
+  })
+  lostFromStatus: OrderLifecycleStatus | null;
+
+  @Column({ name: 'lost_reason', type: 'text', nullable: true })
+  lostReason: string | null;
+
+  @Column({ name: 'lost_at', type: 'timestamptz', nullable: true })
+  lostAt: Date | null;
+
+  @Column({ name: 'lost_by_id', type: 'uuid', nullable: true })
+  lostById: string | null;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'lost_by_id' })
+  lostBy: User | null;
+
+  /** Buyum bekor qilinganda — sabab (majburiy) va kim/qachon. */
+  @Column({ name: 'cancel_reason', type: 'text', nullable: true })
+  cancelReason: string | null;
+
+  @Column({
+    name: 'cancelled_from_status',
+    type: 'enum',
+    enum: OrderLifecycleStatus,
+    nullable: true,
+  })
+  cancelledFromStatus: OrderLifecycleStatus | null;
+
+  @Column({ name: 'cancelled_at', type: 'timestamptz', nullable: true })
+  cancelledAt: Date | null;
+
+  @Column({ name: 'cancelled_by_id', type: 'uuid', nullable: true })
+  cancelledById: string | null;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'cancelled_by_id' })
+  cancelledBy: User | null;
+
   @Column({ name: 'washed_at', type: 'timestamptz', nullable: true })
   washedAt: Date | null;
 

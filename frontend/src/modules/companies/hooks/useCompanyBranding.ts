@@ -4,7 +4,7 @@ import { api } from '@/api';
 import { useAuthStore } from '@/stores/auth-store';
 import type { UserRole } from '@/stores/auth-store';
 import {
-  canAccessIntake,
+  canAccessReadyOrders,
   canAccessWarehouse,
   canDoAction,
 } from '@/lib/role-access';
@@ -107,6 +107,8 @@ export function useActionAccess() {
         allowedActions,
       ),
       canAccessWarehouse: canAccessWarehouse(role, allowedActions, perms),
+      canDispatch: canDoAction(role, 'dispatch_confirm', perms, allowedActions),
+      canReady: canAccessReadyOrders(role),
     }),
     [role, allowedActions, perms],
   );

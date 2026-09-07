@@ -80,6 +80,7 @@ const SAMPLE: Record<string, string> = {
   customer: 'Nodira Yusupova',
   holder: 'Yuvuvchi Sardor Aliyev',
   assignee: 'Haydovchi Sardor Aliyev',
+  driver: 'Haydovchi Bekzod Ergashev',
   amount: '10 000',
   debt: '5 000',
   claimed: '50 000',
@@ -96,6 +97,9 @@ const SAMPLE: Record<string, string> = {
   name: 'Nodira Yusupova',
   phone: '+998 90 123 45 67',
   breakdown: '10 000 so\'m Naqd + 20 000 so\'m Click',
+  // Chiqim: kategoriya nomi va cho'ntagidan to'lagan xodim.
+  category: 'Kimyoviy vositalar',
+  payer: 'Yuvuvchi Sardor Aliyev',
 };
 
 function fillSample(template: string): string {

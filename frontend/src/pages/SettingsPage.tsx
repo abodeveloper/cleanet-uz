@@ -17,10 +17,12 @@ import {
   Palette,
   CalendarClock,
   TriangleAlert,
+  ReceiptText,
   PhoneCall,
   Settings,
   ShieldCheck,
   Archive,
+  PackageOpen,
   Trash2,
   Unlink,
   User,
@@ -166,6 +168,7 @@ const TIMING_GROUPS = [
       'reminder_first_minutes',
       'reminder_last_minutes',
       'day_reminder_hour',
+      'promise_notice_days',
       'storage_notice_days',
       'debt_notice_days',
       'quality_call_hour',
@@ -197,6 +200,7 @@ const TIMING_LIMITS: Record<string, { min: number; max: number }> = {
   day_reminder_hour: { min: 0, max: 23 },
   storage_notice_days: { min: 0, max: 14 },
   debt_notice_days: { min: 0, max: 30 },
+  promise_notice_days: { min: 0, max: 14 },
   quality_call_hour: { min: 0, max: 23 },
   express_wait_minutes: { min: 5, max: 480 },
   express_stage_minutes: { min: 5, max: 1440 },
@@ -223,6 +227,7 @@ const TIMING_DEFAULTS: Record<(typeof TIMING_FIELDS)[number], number> = {
   day_reminder_hour: 9,
   storage_notice_days: 1,
   debt_notice_days: 1,
+  promise_notice_days: 1,
   quality_call_hour: 10,
   express_wait_minutes: 20,
   express_stage_minutes: 45,
@@ -359,7 +364,9 @@ export function SettingsPage() {
       autoPromiseEnabled: true,
       intakePermissions: emptyActionForm(),
       warehousePermissions: emptyActionForm(undefined, 'warehouse_place'),
+      dispatchPermissions: emptyActionForm(undefined, 'dispatch_confirm'),
       urgentPermissions: emptyActionForm(undefined, 'order_mark_urgent'),
+      expenseApprovePermissions: emptyActionForm(undefined, 'expense_approve'),
       fieldRules: {
         intake_location: 'required',
         drying_location: 'required',
@@ -401,9 +408,17 @@ export function SettingsPage() {
           companyInfo.actionPermissions as StoredActionPermissions,
           'warehouse_place',
         ),
+        dispatchPermissions: emptyActionForm(
+          companyInfo.actionPermissions as StoredActionPermissions,
+          'dispatch_confirm',
+        ),
         urgentPermissions: emptyActionForm(
           companyInfo.actionPermissions as StoredActionPermissions,
           'order_mark_urgent',
+        ),
+        expenseApprovePermissions: emptyActionForm(
+          companyInfo.actionPermissions as StoredActionPermissions,
+          'expense_approve',
         ),
         fieldRules: readFieldRules(companyInfo.fieldRules),
         timingRules: readTimingRules(companyInfo.timingRules),
@@ -1217,6 +1232,26 @@ export function SettingsPage() {
 
                 <Card>
                   <SectionHeader
+                    icon={PackageOpen}
+                    title={t('settings.company.dispatchRoles.title')}
+                    description={t('settings.company.dispatchRoles.description')}
+                  />
+                  <CardContent>
+                    <Controller
+                      control={companyForm.control}
+                      name="dispatchPermissions"
+                      render={({ field }) => (
+                        <ActionPermissionSettingsCard
+                          value={field.value}
+                          onChange={field.onChange}
+                        />
+                      )}
+                    />
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <SectionHeader
                     icon={TriangleAlert}
                     title={t('settings.company.urgentRoles.title')}
                     description={t('settings.company.urgentRoles.description')}
@@ -1225,6 +1260,28 @@ export function SettingsPage() {
                     <Controller
                       control={companyForm.control}
                       name="urgentPermissions"
+                      render={({ field }) => (
+                        <ActionPermissionSettingsCard
+                          value={field.value}
+                          onChange={field.onChange}
+                        />
+                      )}
+                    />
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <SectionHeader
+                    icon={ReceiptText}
+                    title={t('settings.company.expenseApproveRoles.title')}
+                    description={t(
+                      'settings.company.expenseApproveRoles.description',
+                    )}
+                  />
+                  <CardContent>
+                    <Controller
+                      control={companyForm.control}
+                      name="expenseApprovePermissions"
                       render={({ field }) => (
                         <ActionPermissionSettingsCard
                           value={field.value}

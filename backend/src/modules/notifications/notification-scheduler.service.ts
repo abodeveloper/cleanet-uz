@@ -62,6 +62,19 @@ const MIN_EXPRESS_STAGE_MINUTES = 5;
  * daqiqa» deb yozilardi — o'qib bo'lmaydigan raqam. Ikkitadan ortiq birlik
  * ko'rsatilmaydi, eng katta ikkitasi yetarli.
  */
+/**
+ * Buyurtmaning REJALASHTIRILGAN VAQTI — rejimga qarab boshqa ustunda.
+ *
+ * Sexda haydovchi mijozdan olib keladi (`pickup_scheduled_at`), joyida
+ * yuvishda esa yuvuvchi manzilga boradi (`on_site_scheduled_at`). Ikkalasi
+ * ham «shu vaqtga kelishilgan» degani, shuning uchun eslatma bitta.
+ */
+function scheduledVisitOrPickupAt(order: Order): Date | null {
+  return order.fulfillmentMode === OrderFulfillmentMode.ON_SITE
+    ? (order.onSiteScheduledAt ?? order.pickupScheduledAt ?? null)
+    : (order.pickupScheduledAt ?? null);
+}
+
 function formatRemaining(minutes: number): string {
   const m = Math.max(1, Math.round(minutes));
   if (m < 60) return `${m} daqiqa`;
@@ -102,6 +115,7 @@ export class NotificationSchedulerService {
     await this.runSafely('pickup', () => this.pickupReminders());
     await this.runSafely('delivery', () => this.deliveryReminders());
     await this.runSafely('storage', () => this.storageRetrievalReminders());
+    await this.runSafely('promise', () => this.promiseDeadlineReminders());
     await this.runSafely('followUp', () => this.followUpReminders());
     await this.runSafely('express', () => this.expressReminders());
     await this.runSafely('drying', () => this.dryingReadyReminders());
@@ -229,11 +243,22 @@ export class NotificationSchedulerService {
     // buyurtma O'Z korxonasining chegaralari bilan tekshiriladi.
     const window = new Date(now.getTime() + MAX_REMINDER_LEAD_MINUTES * 60_000);
 
+    // Joyida yuvish vaqti BOSHQA ustunda (`on_site_scheduled_at`), shuning
+    // uchun ikkita shart. Ilgari faqat `pickup_scheduled_at` so'ralardi va
+    // joyida yuvish eslatmasi hech qachon yubormasdi: kod bor edi, lekin
+    // unga hech qanday buyurtma tushmasdi. Endi bu yagona vaqt signali —
+    // joyida yuvishda na tur, na shoshilinch qolgan.
     const orders = await this.orderRepo.find({
-      where: {
-        status: OrderLifecycleStatus.PENDING,
-        pickupScheduledAt: Between(now, window),
-      },
+      where: [
+        {
+          status: OrderLifecycleStatus.PENDING,
+          pickupScheduledAt: Between(now, window),
+        },
+        {
+          status: OrderLifecycleStatus.PENDING,
+          onSiteScheduledAt: Between(now, window),
+        },
+      ],
       relations: ['customer'],
     });
     if (orders.length === 0) return;
@@ -242,12 +267,13 @@ export class NotificationSchedulerService {
     );
 
     for (const order of orders) {
-      if (!order.pickupScheduledAt) continue;
+      const scheduledAt = scheduledVisitOrPickupAt(order);
+      if (!scheduledAt) continue;
       const rules = timings.get(order.companyId);
       if (!rules) continue;
       const first = rules[COMPANY_TIMINGS.REMINDER_FIRST_MINUTES];
       const last = rules[COMPANY_TIMINGS.REMINDER_LAST_MINUTES];
-      const scheduledMs = order.pickupScheduledAt.getTime();
+      const scheduledMs = scheduledAt.getTime();
       const minutesLeft = (scheduledMs - now.getTime()) / 60_000;
 
       if (first > last && minutesLeft > last && minutesLeft <= first) {
@@ -311,7 +337,8 @@ export class NotificationSchedulerService {
     }
     if (recipientIds.size === 0) return;
 
-    const whenStr = businessDateTimeLabel(order.pickupScheduledAt!);
+    const scheduledAt = scheduledVisitOrPickupAt(order)!;
+    const whenStr = businessDateTimeLabel(scheduledAt);
     const customer = order.customer?.fullName?.trim() || null;
     const body = [
       isOpen ? 'Ochiq buyurtma' : null,
@@ -342,7 +369,7 @@ export class NotificationSchedulerService {
               ? 'pickup_reminder_open'
               : 'pickup_reminder',
           minutes: Math.round(minutesLeft),
-          scheduledAt: order.pickupScheduledAt!.toISOString(),
+          scheduledAt: scheduledAt.toISOString(),
           ...(customer ? { customerName: customer } : {}),
         },
       }),
@@ -586,6 +613,144 @@ export class NotificationSchedulerService {
     await this.notifications.deliver(order.companyId, inApp, outbound, null);
   }
 
+  // ===== Va'da muddati — oldindan + o'sha kuni + kechikkan =====
+
+  /**
+   * Mijozga berilgan `promised_at` bo'yicha eslatma.
+   * Tezkor/shoshilinch daqiqalik eslatmadan ALOHIDA — bu bo'yin olingan muddat.
+   */
+  private async promiseDeadlineReminders(): Promise<void> {
+    const orders = await this.orderRepo.find({
+      where: {
+        promisedAt: Not(IsNull()),
+        status: Not(
+          In([
+            OrderLifecycleStatus.COMPLETED,
+            OrderLifecycleStatus.CANCELLED,
+          ]),
+        ),
+      },
+      relations: ['customer'],
+    });
+    if (orders.length === 0) return;
+
+    const now = new Date();
+    const todayStr = businessDateKey(now);
+    const nowHour = businessHour(now);
+    const timings = await this.timings.forCompanies(
+      orders.map((o) => o.companyId),
+    );
+
+    for (const order of orders) {
+      if (!order.promisedAt) continue;
+      // Joyida yuvishda `promised_at` — TASHRIF vaqti, mijozga berilgan
+      // topshirish muddati emas. Uning eslatmasi boshqa yo'lda
+      // («Tashrifgacha … qoldi» va tashrif o'tib ketgani), bu yerda esa
+      // yuvuvchi manzilda ishlab turganda operatorga har kuni «Va'da
+      // muddati o'tdi» degan xabar ketardi.
+      if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) continue;
+      const rules = timings.get(order.companyId);
+      const noticeDays = rules?.[COMPANY_TIMINGS.PROMISE_NOTICE_DAYS] ?? 1;
+      const reminderHour = rules?.[COMPANY_TIMINGS.DAY_REMINDER_HOUR] ?? 9;
+      const dateStr = businessDateKey(order.promisedAt);
+      const noticeStr = businessDateKey(
+        new Date(now.getTime() + noticeDays * 24 * 3600_000),
+      );
+
+      if (noticeDays > 0 && dateStr === noticeStr) {
+        if (
+          await this.claim(
+            order.companyId,
+            `promisePrior:${order.id}:${dateStr}`,
+          )
+        ) {
+          await this.sendPromiseReminder(order, 'prior');
+        }
+      }
+
+      if (dateStr === todayStr && nowHour >= reminderHour) {
+        if (
+          await this.claim(
+            order.companyId,
+            `promiseToday:${order.id}:${dateStr}`,
+          )
+        ) {
+          await this.sendPromiseReminder(order, 'today');
+        }
+      }
+
+      // Kechikkan — har kuni bir marta (sana claim kalitida).
+      if (dateStr < todayStr && nowHour >= reminderHour) {
+        if (
+          await this.claim(
+            order.companyId,
+            `promiseOverdue:${order.id}:${todayStr}`,
+          )
+        ) {
+          await this.sendPromiseReminder(order, 'overdue');
+        }
+      }
+    }
+  }
+
+  private async sendPromiseReminder(
+    order: Order,
+    stage: 'prior' | 'today' | 'overdue',
+  ): Promise<void> {
+    const staff = await this.recipients.operatorsAndAdmins(order.companyId);
+    if (staff.length === 0) return;
+
+    const n = order.orderNumber;
+    const deadline = businessDateTimeLabel(order.promisedAt!);
+    const customer = order.customer?.fullName?.trim() || null;
+    const title =
+      stage === 'prior'
+        ? `Va'da muddati ertaga — #${n}`
+        : stage === 'today'
+          ? `Bugun va'da muddati — #${n}`
+          : `Va'da muddati o'tgan — #${n}`;
+    const action =
+      stage === 'overdue'
+        ? 'Nega kechikayotganini aniqlang.'
+        : 'Topshirishga tayyorlang.';
+    const type =
+      stage === 'prior'
+        ? 'promise_deadline_prior'
+        : stage === 'today'
+          ? 'promise_deadline_today'
+          : 'promise_deadline_overdue';
+    const msg =
+      stage === 'prior'
+        ? 'promise_prior'
+        : stage === 'today'
+          ? 'promise_today'
+          : 'promise_overdue';
+
+    const inApp: RoutedNotification[] = staff.map((recipientId) => ({
+      recipientId,
+      category: NotificationCategory.TASK,
+      type,
+      title,
+      body: [
+        customer ? `Mijoz: ${customer}` : null,
+        `Muddat: ${deadline}`,
+        action,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      data: {
+        orderId: order.id,
+        orderNumber: order.orderNumber,
+        url: `/orders/${order.id}`,
+        msg,
+        scheduledAt: order.promisedAt!.toISOString(),
+        ...(customer ? { customerName: customer } : {}),
+      },
+    }));
+
+    await this.notifications.deliver(order.companyId, inApp, [], null);
+  }
+
   // ===== Qayta qo'ng'iroq vaqti keldi =====
 
   private async followUpReminders(): Promise<void> {
@@ -761,9 +926,12 @@ export class NotificationSchedulerService {
     );
 
     for (const order of orders) {
-      const isOnSite =
-        order.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
-      if (isOnSite ? order.onSiteWasherId : order.driverId) continue;
+      // Joyida yuvish bu yerga TUSHMAYDI: u yerda na tur, na shoshilinch
+      // bor, ya'ni yuqoridagi so'rov shartlariga hech qachon mos kelmaydi.
+      // Yuvuvchi olmagan tashrif haqidagi eslatma boshqa joyda —
+      // `pickupReminders` («Tashrifgacha … qoldi»), u vaqtga tayanadi.
+      if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) continue;
+      if (order.driverId) continue;
       // Shoshilinch tezkordan qat'iyroq: o'z chegarasi bor.
       const rules = timings.get(order.companyId);
       const waitMinutes =
@@ -783,7 +951,7 @@ export class NotificationSchedulerService {
       // oling» rahbarning ekranida ma'nosiz turadi.
       const doers = await this.recipients.byRole(
         order.companyId,
-        isOnSite ? UserRole.ON_SITE_WASHER : UserRole.DRIVER,
+        UserRole.DRIVER,
       );
       const watchers = (
         await this.recipients.operatorsAndAdmins(order.companyId)
@@ -794,12 +962,8 @@ export class NotificationSchedulerService {
       const waitedLabel = Math.round(waited);
       const urgent = order.isUrgent;
       const title = urgent
-        ? isOnSite
-          ? `Shoshilinch joyida yuvish hali olinmadi — #${order.orderNumber}`
-          : `Shoshilinch buyurtma hali olinmadi — #${order.orderNumber}`
-        : isOnSite
-          ? `Tezkor joyida yuvish hali olinmadi — #${order.orderNumber}`
-          : `Tezkor buyurtma hali olinmadi — #${order.orderNumber}`;
+        ? `Shoshilinch buyurtma hali olinmadi — #${order.orderNumber}`
+        : `Tezkor buyurtma hali olinmadi — #${order.orderNumber}`;
       const facts = [
         `${formatRemaining(waitedLabel)}dan beri kutmoqda`,
         customer ? `Mijoz: ${customer}` : null,
@@ -830,25 +994,13 @@ export class NotificationSchedulerService {
       const inApp: RoutedNotification[] = [
         ...build(
           doers,
-          isOnSite ? "Vazifani o'zingizga oling." : "O'zingizga oling.",
-          urgent
-            ? isOnSite
-              ? 'urgent_waiting_onsite'
-              : 'urgent_waiting'
-            : isOnSite
-              ? 'express_waiting_onsite'
-              : 'express_waiting',
+          "O'zingizga oling.",
+          urgent ? 'urgent_waiting' : 'express_waiting',
         ),
         ...build(
           watchers,
-          isOnSite ? 'Joyida yuvuvchi tayinlang.' : 'Haydovchi tayinlang.',
-          urgent
-            ? isOnSite
-              ? 'urgent_waiting_onsite_watch'
-              : 'urgent_waiting_watch'
-            : isOnSite
-              ? 'express_waiting_onsite_watch'
-              : 'express_waiting_watch',
+          'Haydovchi tayinlang.',
+          urgent ? 'urgent_waiting_watch' : 'express_waiting_watch',
         ),
       ];
       await this.notifications.deliver(order.companyId, inApp, [], null);

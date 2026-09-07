@@ -1,0 +1,1438 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import {
+  DataSource,
+  EntityManager,
+  In,
+  IsNull,
+  Not,
+  Repository,
+} from 'typeorm';
+import {
+  OrderLifecycleStatus,
+  OrderActivityType,
+  OrderIntakeReason,
+  OrderLogisticsMode,
+  OrderFulfillmentMode,
+  RewashCategory,
+  TERMINAL_ITEM_STATUSES,
+} from '../../common/enums';
+import { AuthUser } from '../../common/interfaces/auth.interface';
+import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
+import { TenantService } from '../../common/services/tenant.service';
+import { diffFields } from '../../common/utils/field-diff.util';
+import { clearItemStageLocations } from '../../common/utils/item-stage-locations.util';
+import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
+import { CompanyFieldRulesService } from '../../common/services/company-field-rules.service';
+import { OrderPromiseService } from '../../common/services/order-promise.service';
+import { COMPANY_FIELDS } from '../../common/settings/field-rules';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import { OrderItem } from '../../entities/order-item.entity';
+import { OrderItemWasher } from '../../entities/order-item-washer.entity';
+import { OrderItemPackager } from '../../entities/order-item-packager.entity';
+import { Order } from '../../entities/order.entity';
+import { PayrollService } from '../payroll/payroll.service';
+import { applyItemStageTimestamps } from '../../common/utils/stage-timing.util';
+import { OrderSupportService } from './order-support.service';
+import {
+  AssignDriverDto,
+  PickupItemEvidenceDto,
+  RecordPickupItemsDto,
+  UpdatePickupOrderTypeDto,
+  ConfirmIntakeDto,
+  AddItemsAtIntakeDto,
+  ReportItemNotArrivedDto,
+  UpdateIntakeLocationDto,
+  ReceiveCustomerIntakeDto,
+} from './dto/order.dto';
+
+/**
+ * QABUL: buyumni mijozdan olib kelish (haydovchi) yoki mijoz o'zi keltirishi,
+ * so'ng sexga topshirish.
+ *
+ * Bu bosqichda buyum hali ish navbatiga tushmagan — u yo'lda yoki qabul
+ * kutmoqda. Sex ishi `order-workshop.service.ts` da boshlanadi.
+ */
+@Injectable()
+export class OrderIntakeService {
+  constructor(
+    @InjectRepository(Order)
+    private readonly orderRepo: Repository<Order>,
+    @InjectRepository(OrderItem)
+    private readonly itemRepo: Repository<OrderItem>,
+    private readonly tenantService: TenantService,
+    private readonly companyPermissions: CompanyPermissionsService,
+    private readonly companyFieldRules: CompanyFieldRulesService,
+    private readonly orderPromise: OrderPromiseService,
+    private readonly activityLogService: OrderActivityLogService,
+    private readonly payrollService: PayrollService,
+    private readonly dataSource: DataSource,
+    private readonly support: OrderSupportService,
+  ) {}
+
+  async assignDriver(id: string, dto: AssignDriverDto, user?: AuthUser) {
+    const order = await this.support.findOne(id);
+    if (order.pickupMode === OrderLogisticsMode.CUSTOMER) {
+      throw new BadRequestException(
+        'Bu buyurtmada olib kelishni mijozning o‘zi qiladi — haydovchi tayinlanmaydi',
+      );
+    }
+    const canReassignPickup =
+      order.status === OrderLifecycleStatus.PENDING ||
+      (order.status === OrderLifecycleStatus.IN_TRANSIT &&
+        order.items.length === 0);
+
+    if (!canReassignPickup) {
+      throw new BadRequestException(
+        "Olib kelish haydovchini faqat buyumlar qabul qilinishidan oldin o'zgartirish mumkin",
+      );
+    }
+
+    const previousDriverId = order.driverId;
+    const previousDriver = previousDriverId
+      ? await this.support.findUserSummary(previousDriverId)
+      : null;
+
+    order.driverId = dto.driverId ?? null;
+    if (dto.driverId && dto.driverId !== previousDriverId) {
+      order.pickupDriverAssignedAt = new Date();
+    } else if (!dto.driverId) {
+      order.pickupDriverAssignedAt = null;
+    }
+    // Relation null qilinsa TypeORM FK ustunni bekor qiladi — relation kalitini olib tashlaymiz.
+    delete (order as { driver?: unknown }).driver;
+    if (!dto.driverId && order.status === OrderLifecycleStatus.IN_TRANSIT) {
+      order.status = OrderLifecycleStatus.PENDING;
+    }
+    await this.orderRepo.save(order);
+
+    const driver = dto.driverId
+      ? await this.support.findUserSummary(dto.driverId)
+      : null;
+    await this.activityLogService.log({
+      orderId: id,
+      activityType: OrderActivityType.PICKUP_DRIVER_ASSIGNED,
+      performedById: user?.userId ?? null,
+      performedByRole: user?.role ?? null,
+      metadata: {
+        driverId: dto.driverId ?? null,
+        driverName: driver?.fullName ?? null,
+        previousDriverId,
+        previousDriverName: previousDriver?.fullName ?? null,
+      },
+    });
+
+    return this.support.findOne(id);
+  }
+
+  async updateIntakeLocation(
+    id: string,
+    dto: UpdateIntakeLocationDto,
+    user: AuthUser,
+  ) {
+    const order = await this.support.loadOrderWithItems(id);
+
+    const mode = await this.companyFieldRules.modeFor(
+      order.companyId,
+      COMPANY_FIELDS.INTAKE_LOCATION,
+    );
+    if (mode === 'off') {
+      throw new BadRequestException(
+        "Sexdagi joy sozlamada o'chirilgan — avval uni yoqing",
+      );
+    }
+
+    const previous = order.intakeLocation;
+    order.intakeLocation = await this.companyFieldRules.normalize(
+      order.companyId,
+      COMPANY_FIELDS.INTAKE_LOCATION,
+      dto.intakeLocation,
+      "Buyum sexning qaysi joyiga qo'yilganini kiriting",
+    );
+    await this.orderRepo.save(order);
+
+    await this.activityLogService.log({
+      orderId: order.id,
+      activityType: OrderActivityType.ORDER_UPDATED,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        changes: diffFields(
+          { intakeLocation: previous },
+          { intakeLocation: order.intakeLocation },
+        ),
+      },
+    });
+
+    return this.support.findOne(order.id);
+  }
+
+
+  /**
+   * Qabulda buyum YETIB KELMADI deb belgilaydi.
+   *
+   * Nega «o'chirish» EMAS: haydovchi yozgani bilan sexga kelgani mos
+   * kelmasligi — kiritish xatosi emas, IKKI ODAM o'rtasidagi nomuvofiqlik.
+   * Qabul qiluvchi uchta ehtimolni farqlay olmaydi: haydovchi eshik oldida
+   * noto'g'ri yozdimi, buyum yo'lda yo'qoldimi, yoki mijoz qaytarib oldimi.
+   * O'chirish tugmasi berilsa, u YO'QOLGAN gilamni bir bosishda «xato yozuv»
+   * ga aylantirib yuborardi — hech qanday izsiz, va buni eng kam ma'lumotga
+   * ega odam qilardi.
+   *
+   * Shuning uchun qabul qiluvchining vazifasi — XABAR BERISH:
+   *  - buyum oqimdan chiqadi (yuvish navbatiga tushmaydi);
+   *  - tarixda «qabulda kelmadi» bo'lib qoladi;
+   *  - HAYDOVCHIGA darhol xabar ketadi — u hali yaqin va mashinasida
+   *    bo'lishi mumkin.
+   * Qaror (xato yozuv → bekor qilish, haqiqatan yo'q → yo'qotish) rahbarniki.
+   *
+   * Buyum `lost` holatiga o'tadi, `lostFromStatus = pending_intake` bilan:
+   * mashinadan topilsa «Topildi» uni aynan qabul kutish holatiga qaytaradi.
+   */
+  async reportItemNotArrived(
+    itemId: string,
+    dto: ReportItemNotArrivedDto,
+    user: AuthUser,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    // Qabul qiluvchining o'zi — alohida ruxsat kerak emas: kim qabul qila
+    // olsa, nomuvofiqlikni ham qayd eta oladi. Bu huquq ATAYLAB tor: u
+    // buyumni faqat QABUL bosqichida va faqat shu sabab bilan chiqaradi.
+    const canConfirm = await this.companyPermissions.can(
+      companyId,
+      user.userId,
+      user.role,
+      COMPANY_ACTIONS.INTAKE_CONFIRM,
+    );
+    if (!canConfirm) {
+      throw new ForbiddenException("Sexga qabul qilishga ruxsat yo'q");
+    }
+
+    const item = await this.itemRepo.findOne({
+      where: { id: itemId, companyId },
+      relations: ['order', 'service'],
+    });
+    if (!item) throw new NotFoundException('Buyum topilmadi');
+    if (item.itemStatus !== OrderLifecycleStatus.PENDING_INTAKE) {
+      throw new BadRequestException(
+        'Faqat qabul kutayotgan buyumni «kelmadi» deb belgilash mumkin',
+      );
+    }
+
+    // Buyurtmada kamida bitta buyum qabulga qolishi kerak: hammasi kelmagan
+    // bo'lsa bu boshqa hodisa — buyurtmaning o'zi bilan ishlash kerak.
+    const liveCount = await this.itemRepo.count({
+      where: {
+        orderId: item.orderId,
+        companyId,
+        itemStatus: Not(In(TERMINAL_ITEM_STATUSES)),
+      },
+    });
+    if (liveCount <= 1) {
+      throw new BadRequestException(
+        'Bu buyurtmadagi oxirgi buyum. Hech narsa kelmagan bo‘lsa rahbarga xabar bering.',
+      );
+    }
+
+    const note = dto.note?.trim() || null;
+    const orderId = item.orderId;
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.update(
+        OrderItem,
+        { id: item.id },
+        {
+          itemStatus: OrderLifecycleStatus.LOST,
+          lostFromStatus: OrderLifecycleStatus.PENDING_INTAKE,
+          // Sabab matni oqimdan ANIQ: qabulda aniqlangan nomuvofiqlik.
+          lostReason: note
+            ? `Sexga yetib kelmadi (qabulda aniqlandi): ${note}`
+            : 'Sexga yetib kelmadi (qabulda aniqlandi)',
+          lostAt: new Date(),
+          lostById: user.userId,
+        },
+      );
+      await this.support.recalculateOrderTotal(orderId, manager);
+      await this.support.syncOrderStatus(orderId, user, manager);
+      await this.activityLogService.log(
+        {
+          orderId,
+          activityType: OrderActivityType.ORDER_ITEM_NOT_ARRIVED,
+          orderItemId: item.id,
+          shortId: item.shortId,
+          fromStatus: OrderLifecycleStatus.PENDING_INTAKE,
+          toStatus: OrderLifecycleStatus.LOST,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            note,
+            serviceName: item.service?.name ?? null,
+            // Kim olib kelgan — xabar birinchi navbatda shu odamga ketadi.
+            driverId: item.order?.driverId ?? null,
+          },
+        },
+        manager,
+      );
+    });
+
+    return this.support.findOne(orderId);
+  }
+
+  /**
+   * Qabulda ORTIQCHA buyum chiqdi — haydovchi yozganidan ko'p keldi.
+   *
+   * «Kelmadi» ning ko'zgusi, lekin qaror boshqacha va bu ATAYLAB: yetib
+   * kelmagan buyumda uchta ehtimol bor edi (xato yozuv / yo'lda yo'qolish /
+   * mijoz qaytarib oldi) va qabul qiluvchi ularni farqlay olmasdi, shuning
+   * uchun u faqat XABAR beradi. Ortiqcha buyumda esa gilam JISMONAN shu
+   * yerda turibdi: ro'yxatga kirmasa u umuman kuzatilmaydi — yuvilmaydi,
+   * hisobga tushmaydi, kim javobgar ekani ham yozilmaydi. Ro'yxatga olish
+   * hech narsani buzmaydi (yozuv qo'shiladi, jurnalga tushadi, rahbar keyin
+   * bekor qila oladi), shuning uchun bu yerda to'sib turish zarar keltiradi.
+   *
+   * Ruxsat — alohida amal EMAS, `INTAKE_CONFIRM`: kim qabul qila olsa,
+   * nomuvofiqlikni ikkala tomonga ham qayd eta oladi.
+   */
+  async addItemsAtIntake(
+    orderId: string,
+    dto: AddItemsAtIntakeDto,
+    user: AuthUser,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const canConfirm = await this.companyPermissions.can(
+      companyId,
+      user.userId,
+      user.role,
+      COMPANY_ACTIONS.INTAKE_CONFIRM,
+    );
+    if (!canConfirm) {
+      throw new ForbiddenException("Sexga qabul qilishga ruxsat yo'q");
+    }
+
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, companyId },
+      relations: ['items'],
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    // Huquq ATAYLAB tor: faqat QABUL bosqichida. Keyinroq buyum qo'shish —
+    // operatorning ishi (`addOrderItems`), u yerda narx ham kelishiladi.
+    if (order.status !== OrderLifecycleStatus.PENDING_INTAKE) {
+      throw new BadRequestException(
+        'Faqat qabul kutayotgan buyurtmaga qabulda buyum qo‘shish mumkin',
+      );
+    }
+
+    const note = dto.note?.trim() || null;
+    const existingCount = order.items?.length ?? 0;
+    const newItems = await this.support.createItemsFromPickupLines(
+      order,
+      dto.lines,
+      existingCount,
+      OrderLifecycleStatus.PENDING_INTAKE,
+    );
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.save(newItems);
+      await this.support.recalculateOrderTotal(orderId, manager);
+      await this.support.syncOrderStatus(orderId, user, manager);
+      await this.activityLogService.log(
+        {
+          orderId,
+          activityType: OrderActivityType.ORDER_ITEM_EXTRA_ARRIVED,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            note,
+            itemCount: newItems.length,
+            shortIds: newItems.map((item) => item.shortId),
+            // Kim olib kelgan — xabar birinchi navbatda shu odamga ketadi.
+            driverId: order.driverId ?? null,
+          },
+        },
+        manager,
+      );
+    });
+
+    return this.support.findOne(orderId);
+  }
+
+  async confirmIntake(orderId: string, dto: ConfirmIntakeDto, user: AuthUser) {
+    // Rollar korxona sozlamasidan (endpoint guardi bilan bir manba) — bu yerda
+    // qo'shimcha himoya: servis boshqa joydan chaqirilsa ham qoida bir xil.
+    const canConfirm = await this.companyPermissions.can(
+      this.tenantService.requireCompanyId(),
+      user.userId,
+      user.role,
+      COMPANY_ACTIONS.INTAKE_CONFIRM,
+    );
+    if (!canConfirm) {
+      throw new ForbiddenException("Sexga qabul qilishga ruxsat yo'q");
+    }
+
+    const order = await this.support.loadOrderWithItems(orderId);
+    if (order.status !== OrderLifecycleStatus.PENDING_INTAKE) {
+      throw new BadRequestException(
+        'Faqat qabul kutilayotgan buyurtmani tasdiqlash mumkin',
+      );
+    }
+
+    // Sexdagi joy — rejimi korxona sozlamasidan (o'chirilgan/ixtiyoriy/majburiy).
+    const intakeLocation = await this.companyFieldRules.normalize(
+      order.companyId,
+      COMPANY_FIELDS.INTAKE_LOCATION,
+      dto.intakeLocation,
+      "Buyum sexning qaysi joyiga qo'yilganini kiriting",
+    );
+    if (intakeLocation !== null) {
+      order.intakeLocation = intakeLocation;
+    }
+
+    const reason = order.intakeReason;
+    const intakeItems = order.items.filter(
+      (i) => i.itemStatus === OrderLifecycleStatus.PENDING_INTAKE,
+    );
+
+    // Buyum harakati, buyurtma maydonlari, holat va jurnal — bitta
+    // atomar yozuv (qabul bir necha buyumga tegadi).
+    await this.dataSource.transaction(async (manager) => {
+      if (reason === OrderIntakeReason.PICKUP) {
+        await this.support.moveOrderItems(
+          order,
+          [OrderLifecycleStatus.PENDING_INTAKE],
+          OrderLifecycleStatus.QUEUED,
+          user,
+          manager,
+        );
+        // Yuvuvchilarga «yangi buyumlar navbatda» xabari.
+        await this.activityLogService.log(
+          {
+            orderId: order.id,
+            activityType: OrderActivityType.PICKUP_ITEMS_RECORDED,
+            performedById: user.userId,
+            performedByRole: user.role,
+            metadata: { itemCount: intakeItems.length },
+          },
+          manager,
+        );
+      } else if (reason === OrderIntakeReason.REWORK) {
+        await this.queueItemsForRewash(
+          intakeItems,
+          user,
+          { note: dto.note ?? null },
+          manager,
+        );
+      } else if (reason === OrderIntakeReason.NOT_ACCEPTED) {
+        // Yakuniy taqdir: admin tanlovi > haydovchi tanlovi > standart (ombor).
+        const disposition =
+          dto.disposition ?? order.intakeDisposition ?? 'storage';
+        if (disposition === 'rewash') {
+          if (!dto.category) {
+            throw new BadRequestException(
+              'Qayta yuvish uchun kategoriya tanlang',
+            );
+          }
+          await this.queueItemsForRewash(
+            intakeItems,
+            user,
+            {
+              category: dto.category,
+              extraCategories: dto.extraCategories,
+              note: dto.note ?? null,
+            },
+            manager,
+          );
+        } else if (disposition === 'reschedule') {
+          // Qayta yetkazish — qadoqlangan holatga, operator-ready navbatiga.
+          await this.support.moveOrderItems(
+            order,
+            [OrderLifecycleStatus.PENDING_INTAKE],
+            OrderLifecycleStatus.PACKAGED,
+            user,
+            manager,
+          );
+        } else {
+          // Ombor — qadoqlovchi keyin joyni kiritadi (mavjud oqim).
+          order.storageReason =
+            dto.note?.trim() || order.storageReason || 'Mijoz qabul qilmadi';
+          if (dto.expectedRetrievalAt) {
+            order.expectedRetrievalAt = new Date(dto.expectedRetrievalAt);
+          }
+          await this.support.moveOrderItems(
+            order,
+            [OrderLifecycleStatus.PENDING_INTAKE],
+            OrderLifecycleStatus.PENDING_STORAGE,
+            user,
+            manager,
+          );
+          // Qadoqlovchiga «omborga joylashtiring» xabari.
+          await this.activityLogService.log(
+            {
+              orderId: order.id,
+              activityType: OrderActivityType.STORAGE_REQUESTED,
+              performedById: user.userId,
+              performedByRole: user.role,
+              metadata: { storageReason: order.storageReason },
+            },
+            manager,
+          );
+        }
+      } else {
+        throw new BadRequestException('Qabul sababi aniqlanmadi');
+      }
+
+      const finalDisposition =
+        reason === OrderIntakeReason.NOT_ACCEPTED
+          ? (dto.disposition ?? order.intakeDisposition ?? 'storage')
+          : null;
+      order.intakeReason = null;
+      order.intakeDisposition = null;
+      await manager.save(order);
+      await this.support.syncOrderStatus(order.id, user, manager);
+
+      await this.activityLogService.log(
+        {
+          orderId: order.id,
+          activityType: OrderActivityType.INTAKE_CONFIRMED,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            reason,
+            disposition: finalDisposition,
+            itemCount: intakeItems.length,
+            intakeLocation: order.intakeLocation,
+          },
+        },
+        manager,
+      );
+    });
+
+    return this.support.findOne(order.id);
+  }
+
+  /**
+   * PENDING_INTAKE (yoki boshqa hold) buyumlarni QUEUED (rewash) ga o'tkazadi:
+   * yuvuvchi/qadoqlovchilarni tozalaydi va o'sha yuvuvchilarga «Qayta yuvish kerak»
+   * bildirishnomasini yuboradi (ITEM_STATUS_CHANGED→QUEUED, isRewash, washerIds).
+   */
+
+  /**
+   * PENDING_INTAKE (yoki boshqa hold) buyumlarni QUEUED (rewash) ga o'tkazadi:
+   * yuvuvchi/qadoqlovchilarni tozalaydi va o'sha yuvuvchilarga «Qayta yuvish kerak»
+   * bildirishnomasini yuboradi (ITEM_STATUS_CHANGED→QUEUED, isRewash, washerIds).
+   */
+  async queueItemsForRewash(
+    items: OrderItem[],
+    user: AuthUser,
+    opts: {
+      note?: string | null;
+      category?: RewashCategory;
+      extraCategories?: RewashCategory[];
+    } = {},
+    outerManager?: EntityManager,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const washerIdsByItem = new Map<string, string[]>();
+
+    const run = async (manager: EntityManager) => {
+      for (const item of items) {
+        const activeWashers = await manager.find(OrderItemWasher, {
+          where: { orderItemId: item.id, companyId, approved: true },
+          select: ['workerId'],
+        });
+        washerIdsByItem.set(
+          item.id,
+          activeWashers.map((w) => w.workerId),
+        );
+
+        applyItemStageTimestamps(item, OrderLifecycleStatus.QUEUED);
+        item.itemStatus = OrderLifecycleStatus.QUEUED;
+        item.isRewash = true;
+        item.kpiCounted = false;
+        item.workerId = null;
+        item.packagerId = null;
+        item.washingStartedAt = null;
+        item.washedAt = null;
+        item.packagingStartedAt = null;
+        item.packagedAt = null;
+        clearItemStageLocations(item);
+
+        let category = (item.rewashCategory as RewashCategory | null) ?? null;
+        let extras = (item.rewashExtraCategories ?? []) as RewashCategory[];
+        let note = item.rewashReason;
+
+        if (opts.category) {
+          const resolved = this.support.resolveRewashCategories(
+            opts.category,
+            opts.extraCategories,
+            opts.note ?? note,
+          );
+          category = resolved.category;
+          extras = resolved.extras;
+          note = resolved.note;
+        } else if (opts.note?.trim()) {
+          note = opts.note.trim();
+        }
+
+        if (!category) {
+          const resolved = this.support.resolveRewashCategories(
+            RewashCategory.OTHER,
+            [],
+            note,
+          );
+          category = resolved.category;
+          extras = resolved.extras;
+          note = resolved.note;
+        }
+
+        item.rewashCategory = category;
+        item.rewashExtraCategories = extras;
+        item.rewashReason = note;
+        await manager.save(item);
+        // Bajarilgan ish yozuvlarini RETURNED ga o'tkazamiz (o'chirmasdan) —
+        // ish "Bajarilgan"da qoladi, KPI'ga hisoblanmaydi.
+        await this.support.markWorkCompletionsReturned(
+          manager,
+          item.id,
+          companyId,
+          user.role,
+          user.userId,
+          note,
+          category,
+          extras,
+        );
+        // Qayta yuvishda eski yuvuvchi/qadoqlovchilar KPI kreditini yo'qotadi.
+        await manager.delete(OrderItemWasher, { orderItemId: item.id });
+        await manager.delete(OrderItemPackager, { orderItemId: item.id });
+      }
+
+      for (const item of items) {
+        await this.activityLogService.log(
+          {
+            orderId: item.orderId,
+            activityType: OrderActivityType.ITEM_STATUS_CHANGED,
+            orderItemId: item.id,
+            shortId: item.shortId,
+            fromStatus: OrderLifecycleStatus.PENDING_INTAKE,
+            toStatus: OrderLifecycleStatus.QUEUED,
+            performedById: user.userId,
+            performedByRole: user.role,
+            metadata: {
+              isRewash: true,
+              note: item.rewashReason,
+              category: item.rewashCategory,
+              washerIds: washerIdsByItem.get(item.id) ?? [],
+            },
+          },
+          manager,
+        );
+      }
+    };
+
+    if (outerManager) {
+      await run(outerManager);
+      return;
+    }
+    await this.dataSource.transaction(run);
+  }
+
+  async claimPickup(orderId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, companyId },
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
+      throw new BadRequestException(
+        'Bu buyurtma joyida yuvish — haydovchi olib kelishi yo‘q',
+      );
+    }
+    if (order.pickupMode === OrderLogisticsMode.CUSTOMER) {
+      throw new BadRequestException(
+        'Bu buyurtmada olib kelishni mijozning o‘zi qiladi',
+      );
+    }
+    if (order.status !== OrderLifecycleStatus.PENDING) {
+      throw new BadRequestException(
+        'Faqat kutilayotgan buyurtmani olish mumkin',
+      );
+    }
+    if (order.driverId && order.driverId !== user.userId) {
+      throw new ForbiddenException('Buyurtma boshqa haydovchiga tayinlangan');
+    }
+    // Allaqachon shu haydovchiga tayinlangan — idempotent, qayta yozmaymiz.
+    if (order.driverId === user.userId) return this.support.findOne(orderId);
+
+    // Atomar egallash: faqat hali egallanmagan (driver_id IS NULL) va PENDING
+    // buyurtma yangilanadi. Ikki haydovchi bir vaqtda claim qilsa, DB darajasida
+    // faqat bittasi yutadi (affected === 1), qolgani uchun affected === 0 bo'ladi.
+    const result = await this.orderRepo.update(
+      {
+        id: orderId,
+        companyId,
+        status: OrderLifecycleStatus.PENDING,
+        driverId: IsNull(),
+      },
+      { driverId: user.userId, pickupDriverAssignedAt: new Date() },
+    );
+
+    if (!result.affected) {
+      // Poyga: shu oraliqda boshqa haydovchi egalladi yoki holat o'zgardi.
+      const fresh = await this.orderRepo.findOne({
+        where: { id: orderId, companyId },
+      });
+      if (fresh?.driverId && fresh.driverId !== user.userId) {
+        throw new ForbiddenException('Buyurtma boshqa haydovchiga tayinlangan');
+      }
+      if (fresh?.driverId === user.userId) return this.support.findOne(orderId);
+      throw new BadRequestException(
+        'Faqat kutilayotgan buyurtmani olish mumkin',
+      );
+    }
+
+    await this.activityLogService.log({
+      orderId,
+      activityType: OrderActivityType.ORDER_CLAIMED,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: { phase: 'pickup' },
+    });
+
+    return this.support.findOne(orderId);
+  }
+
+  async confirmEnRoute(orderId: string, user: AuthUser) {
+    const order = await this.support.getOrderForDriverAction(
+      orderId,
+      user,
+      'pickup',
+    );
+    if (order.status !== OrderLifecycleStatus.PENDING) {
+      throw new BadRequestException(
+        "Buyurtma allaqachon yo'lda yoki keyingi bosqichda",
+      );
+    }
+    if (!order.driverId) {
+      order.driverId = user.userId;
+    }
+
+    order.status = OrderLifecycleStatus.IN_TRANSIT;
+    order.pickupEnRouteAt = new Date();
+    await this.orderRepo.save(order);
+
+    await this.activityLogService.log({
+      orderId,
+      activityType: OrderActivityType.EN_ROUTE_CONFIRMED,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        phase: 'pickup',
+        enRouteAt: order.pickupEnRouteAt,
+        scheduledAt: order.pickupScheduledAt,
+      },
+    });
+
+    return this.support.findOne(orderId);
+  }
+
+  /** Haydovchi xato egallagan buyurtmani qaytaradi (hali yo‘lda emas). */
+
+  /** Haydovchi xato egallagan buyurtmani qaytaradi (hali yo‘lda emas). */
+  async releaseClaim(orderId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, companyId },
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+    if (order.driverId !== user.userId) {
+      throw new ForbiddenException('Bu buyurtmani siz egallamagan');
+    }
+    if (order.status !== OrderLifecycleStatus.PENDING) {
+      throw new BadRequestException(
+        'Faqat hali yo‘lda bo‘lmagan egallashni bekor qilish mumkin',
+      );
+    }
+    // Avvalgi mas'ulni yozib qo'yamiz: bildirishnoma ham, tarix ham «kim voz
+    // kechdi» degan savolga javob bera olsin (joyida yuvishda ham shunday).
+    const previous = await this.support.findUserSummary(user.userId);
+    order.driverId = null;
+    order.pickupDriverAssignedAt = null;
+    await this.orderRepo.save(order);
+    await this.activityLogService.log({
+      orderId,
+      activityType: OrderActivityType.PICKUP_DRIVER_ASSIGNED,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        phase: 'pickup',
+        released: true,
+        driverId: null,
+        previousDriverId: user.userId,
+        previousDriverName: previous?.fullName ?? null,
+      },
+    });
+    return this.support.findOne(orderId);
+  }
+
+  /** «Yo‘lda»ni bekor — buyumlar hali yozilmagan bo‘lsa. */
+
+  /** «Yo‘lda»ni bekor — buyumlar hali yozilmagan bo‘lsa. */
+  async undoEnRoute(orderId: string, user: AuthUser) {
+    const order = await this.support.getOrderForDriverAction(
+      orderId,
+      user,
+      'pickup',
+    );
+    if (order.status !== OrderLifecycleStatus.IN_TRANSIT) {
+      throw new BadRequestException('Buyurtma yo‘lda emas');
+    }
+    const companyId = this.tenantService.requireCompanyId();
+    const itemCount = await this.itemRepo.count({
+      where: { orderId, companyId },
+    });
+    if (itemCount > 0) {
+      throw new BadRequestException(
+        'Buyumlar allaqachon yozilgan — «yo‘lda»ni bekor qilib bo‘lmaydi',
+      );
+    }
+    order.status = OrderLifecycleStatus.PENDING;
+    order.pickupEnRouteAt = null;
+    // Tur o'zgartirish vaqtida qo'yilgan avto muddat — yo'lda bekor
+    // qilinganda ham ketishi kerak (picked_up_at hali yo'q).
+    if (!order.promiseManual) {
+      order.promisedAt = null;
+    }
+    await this.orderRepo.save(order);
+    await this.activityLogService.log({
+      orderId,
+      activityType: OrderActivityType.ORDER_STATUS_CHANGED,
+      fromStatus: OrderLifecycleStatus.IN_TRANSIT,
+      toStatus: OrderLifecycleStatus.PENDING,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: { undo: true, undoKind: 'en_route' },
+    });
+    return this.support.findOne(orderId);
+  }
+
+  /**
+   * Mijozdan olingan gilamlarni mashinaga solish. Status yo‘lda qoladi —
+   * sexga topshirish `completePickup`.
+   */
+
+  /**
+   * Mijozdan olingan gilamlarni mashinaga solish. Status yo‘lda qoladi —
+   * sexga topshirish `completePickup`.
+   */
+  async confirmPickupInVan(orderId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.support.getOrderForDriverAction(
+      orderId,
+      user,
+      'pickup',
+    );
+    if (order.status !== OrderLifecycleStatus.IN_TRANSIT) {
+      throw new BadRequestException("Avval yo'lga chiqishni tasdiqlang");
+    }
+    if (order.pickupInVanAt) {
+      return this.support.findOne(orderId);
+    }
+    const draftCount = await this.itemRepo.count({
+      where: {
+        orderId,
+        companyId,
+        itemStatus: OrderLifecycleStatus.IN_TRANSIT,
+      },
+    });
+    if (draftCount === 0) {
+      throw new BadRequestException('Avval buyumlarni kiriting');
+    }
+
+    order.pickupInVanAt = new Date();
+    await this.orderRepo.save(order);
+    await this.activityLogService.log({
+      orderId,
+      activityType: OrderActivityType.ORDER_STATUS_CHANGED,
+      fromStatus: OrderLifecycleStatus.IN_TRANSIT,
+      toStatus: OrderLifecycleStatus.IN_TRANSIT,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        inVan: true,
+        fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
+      },
+    });
+    return this.support.findOne(orderId);
+  }
+
+  /** «Mashinaga oldim»ni bekor — yana Yo‘lda (tahrir/avans). */
+
+  /** «Mashinaga oldim»ni bekor — yana Yo‘lda (tahrir/avans). */
+  async undoPickupInVan(orderId: string, user: AuthUser) {
+    const order = await this.support.getOrderForDriverAction(
+      orderId,
+      user,
+      'pickup',
+    );
+    if (order.status !== OrderLifecycleStatus.IN_TRANSIT) {
+      throw new BadRequestException('Buyurtma yo‘lda emas');
+    }
+    if (!order.pickupInVanAt) {
+      throw new BadRequestException('Buyurtma mashinada emas');
+    }
+    order.pickupInVanAt = null;
+    await this.orderRepo.save(order);
+    await this.activityLogService.log({
+      orderId,
+      activityType: OrderActivityType.ORDER_STATUS_CHANGED,
+      fromStatus: OrderLifecycleStatus.IN_TRANSIT,
+      toStatus: OrderLifecycleStatus.IN_TRANSIT,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        undo: true,
+        undoKind: 'pickup_in_van',
+        fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
+      },
+    });
+    return this.support.findOne(orderId);
+  }
+
+  /**
+   * Haydovchi mijoz uyida buyumlarni qabul qilayotganda turini
+   * (standart ↔ tezkor) o‘zgartiradi. Faqat yo‘lda va hali mashinaga
+   * olinmagan paytda — keyin admin/operator admin-details orqali.
+   */
+
+  /**
+   * Haydovchi mijoz uyida buyumlarni qabul qilayotganda turini
+   * (standart ↔ tezkor) o‘zgartiradi. Faqat yo‘lda va hali mashinaga
+   * olinmagan paytda — keyin admin/operator admin-details orqali.
+   */
+  async updatePickupOrderType(
+    orderId: string,
+    dto: UpdatePickupOrderTypeDto,
+    user: AuthUser,
+  ) {
+    const order = await this.support.getOrderForDriverAction(
+      orderId,
+      user,
+      'pickup',
+    );
+
+    if (order.status !== OrderLifecycleStatus.IN_TRANSIT) {
+      throw new BadRequestException(
+        'Turini faqat mijoz uyida (yo‘lda) o‘zgartirish mumkin',
+      );
+    }
+    if (order.pickupInVanAt) {
+      throw new BadRequestException(
+        'Gilamlar mashinada — turini o‘zgartirib bo‘lmaydi',
+      );
+    }
+    if (order.orderType === dto.orderType) {
+      return this.support.findOne(orderId);
+    }
+
+    const beforeType = order.orderType;
+    const beforePromised = order.promisedAt;
+    order.orderType = dto.orderType;
+
+    // Haydovchi mijoz uyida — `picked_up_at` hali completePickup da yoziladi.
+    // Oddiy refresh `picked_up_at` yo'q deb muddatni o'tkazib yuborardi
+    // (jadvalda bo'sh qolardi). Shu yerda sanoq nuqtasi — hozir; sexga
+    // topshirilganda yana qayta hisoblanadi.
+    if (!order.promiseManual) {
+      await this.orderPromise.refresh(order, {
+        asOf: order.pickedUpAt ?? new Date(),
+      });
+    }
+
+    await this.orderRepo.save(order);
+
+    await this.activityLogService.log({
+      orderId,
+      activityType: OrderActivityType.ORDER_TYPE_CHANGED,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        changes: {
+          orderType: { from: beforeType, to: order.orderType },
+          ...(beforePromised?.getTime() !== order.promisedAt?.getTime()
+            ? {
+                promisedAt: {
+                  from: beforePromised?.toISOString() ?? null,
+                  to: order.promisedAt?.toISOString() ?? null,
+                },
+              }
+            : {}),
+        },
+        promisedAt: order.promisedAt?.toISOString() ?? null,
+        note: null,
+        source: 'pickup',
+      },
+    });
+
+    return this.support.findOne(orderId);
+  }
+
+  /**
+   * 1-qadam: mijozdan olingan buyumlarni SAQLAYDI. Buyumlar `IN_TRANSIT`
+   * holatida yaratiladi (yuvuvchi navbatida hali ko'rinmaydi) va buyurtma
+   * Yo'lda (IN_TRANSIT) qoladi. Haydovchi buyumlarga nuqson isbotini biriktirib,
+   * so'ng `completePickup` bilan yakunlaydi. Qayta chaqirilsa — hali navbatga
+   * tushmagan (IN_TRANSIT) buyumlar almashtiriladi (tahrirlash).
+   */
+
+  /**
+   * 1-qadam: mijozdan olingan buyumlarni SAQLAYDI. Buyumlar `IN_TRANSIT`
+   * holatida yaratiladi (yuvuvchi navbatida hali ko'rinmaydi) va buyurtma
+   * Yo'lda (IN_TRANSIT) qoladi. Haydovchi buyumlarga nuqson isbotini biriktirib,
+   * so'ng `completePickup` bilan yakunlaydi. Qayta chaqirilsa — hali navbatga
+   * tushmagan (IN_TRANSIT) buyumlar almashtiriladi (tahrirlash).
+   */
+  async recordPickupItems(
+    orderId: string,
+    dto: RecordPickupItemsDto,
+    user: AuthUser,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.support.getOrderForDriverAction(
+      orderId,
+      user,
+      'pickup',
+    );
+
+    if (order.status !== OrderLifecycleStatus.IN_TRANSIT) {
+      throw new BadRequestException("Avval yo'lga chiqishni tasdiqlang");
+    }
+    if (order.pickupInVanAt) {
+      throw new BadRequestException(
+        'Gilamlar mashinada — tahrir uchun avval mashinadan qaytaring',
+      );
+    }
+    if (!dto.lines?.length) {
+      throw new BadRequestException('Kamida bitta xizmat qatorini kiriting');
+    }
+
+    const existing = await this.itemRepo.find({
+      where: { orderId, companyId },
+    });
+    // Faqat hali navbatga tushmagan (IN_TRANSIT) qoralama buyumlarni almashtirish
+    // mumkin. Boshqa holat bo'lsa — olib kelish allaqachon yakunlangan.
+    if (
+      existing.some((i) => i.itemStatus !== OrderLifecycleStatus.IN_TRANSIT)
+    ) {
+      throw new BadRequestException('Buyurtma buyumlari allaqachon kiritilgan');
+    }
+    const fullOrder = await this.orderRepo.findOne({
+      where: { id: orderId, companyId },
+    });
+    if (!fullOrder) throw new NotFoundException('Buyurtma topilmadi');
+
+    const newItems = await this.support.createItemsFromPickupLines(
+      fullOrder,
+      dto.lines,
+      0,
+      OrderLifecycleStatus.IN_TRANSIT,
+    );
+
+    // Eski qoralama buyumlar o'chib, yangilari yoziladi — ATOMAR bo'lishi
+    // shart: o'rtada uzilsa buyurtma umuman buyumsiz qolardi.
+    await this.dataSource.transaction(async (manager) => {
+      if (existing.length) {
+        await manager.remove(existing);
+      }
+      await manager.save(newItems);
+      await this.support.recalculateOrderTotal(orderId, manager);
+    });
+    // Buyurtma Yo'lda qoladi; yuvuvchiga xabar yo'q — bu faqat qoralama saqlash.
+
+    return this.support.findOne(orderId);
+  }
+
+  /**
+   * Buyumga nuqson isbotini biriktiradi: rasm + izoh.
+   * Haydovchi — olib kelish (IN_TRANSIT). Joyida yuvuvchi — tashrif yoki ish.
+   * Sex qabuli — mijoz o‘zi olib kelganda (pending / pending_intake).
+   */
+
+  /**
+   * Buyumga nuqson isbotini biriktiradi: rasm + izoh.
+   * Haydovchi — olib kelish (IN_TRANSIT). Joyida yuvuvchi — tashrif yoki ish.
+   * Sex qabuli — mijoz o‘zi olib kelganda (pending / pending_intake).
+   */
+  async setPickupItemEvidence(
+    itemId: string,
+    dto: PickupItemEvidenceDto,
+    user: AuthUser,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const item = await this.itemRepo.findOne({
+      where: { id: itemId, companyId },
+      relations: ['order'],
+    });
+    if (!item) throw new NotFoundException('Buyum topilmadi');
+    if (!item.order) throw new NotFoundException('Buyurtma topilmadi');
+
+    const order = item.order;
+    const customerIntakeDraft =
+      order.fulfillmentMode === OrderFulfillmentMode.WORKSHOP &&
+      order.pickupMode === OrderLogisticsMode.CUSTOMER &&
+      (order.status === OrderLifecycleStatus.PENDING ||
+        (order.status === OrderLifecycleStatus.PENDING_INTAKE &&
+          order.intakeReason === OrderIntakeReason.PICKUP));
+
+    if (customerIntakeDraft) {
+      const canConfirm = await this.companyPermissions.can(
+        companyId,
+        user.userId,
+        user.role,
+        COMPANY_ACTIONS.INTAKE_CONFIRM,
+      );
+      if (!canConfirm) {
+        throw new ForbiddenException("Sexga qabul qilishga ruxsat yo'q");
+      }
+    } else if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
+      await this.support.getOrderForOnSiteParticipantAction(item.orderId, user);
+      if (
+        order.status !== OrderLifecycleStatus.IN_TRANSIT &&
+        order.status !== OrderLifecycleStatus.WASHING
+      ) {
+        throw new BadRequestException(
+          'Nuqsonni faqat ish yakunlanmasidan oldin biriktirish mumkin',
+        );
+      }
+    } else {
+      await this.support.getOrderForDriverAction(item.orderId, user, 'pickup');
+      if (order.status !== OrderLifecycleStatus.IN_TRANSIT) {
+        throw new BadRequestException(
+          'Nuqsonni faqat olib kelish yakunlanmasidan oldin biriktirish mumkin',
+        );
+      }
+      if (order.pickupInVanAt) {
+        throw new BadRequestException(
+          'Gilamlar mashinada — nuqson uchun avval mashinadan qaytaring',
+        );
+      }
+    }
+
+    item.defectPhotos = (dto.photos ?? []).filter((u) => !!u);
+    item.defectNote = dto.note?.trim() || null;
+    await this.itemRepo.save(item);
+
+    return this.support.findOne(item.orderId);
+  }
+
+  /**
+   * 2-qadam: olib kelishni YAKUNLAYDI — haydovchi buyumlarni sexga topshiradi.
+   * Buyumlar QUEUED ga EMAS, PENDING_INTAKE ga o'tadi: admin/qadoqlovchi jismonan
+   * qabul qilishi (confirmIntake) kutiladi. pickedUpAt o'rnatiladi. Yuvuvchilarga
+   * xabar QABULDAN keyin boradi.
+   */
+
+  /**
+   * 2-qadam: olib kelishni YAKUNLAYDI — haydovchi buyumlarni sexga topshiradi.
+   * Buyumlar QUEUED ga EMAS, PENDING_INTAKE ga o'tadi: admin/qadoqlovchi jismonan
+   * qabul qilishi (confirmIntake) kutiladi. pickedUpAt o'rnatiladi. Yuvuvchilarga
+   * xabar QABULDAN keyin boradi.
+   */
+  async completePickup(orderId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.support.getOrderForDriverAction(
+      orderId,
+      user,
+      'pickup',
+    );
+
+    if (order.status !== OrderLifecycleStatus.IN_TRANSIT) {
+      throw new BadRequestException("Avval yo'lga chiqishni tasdiqlang");
+    }
+    if (!order.pickupInVanAt) {
+      throw new BadRequestException(
+        'Avval gilamlarni mashinaga oling («Mashinaga oldim»)',
+      );
+    }
+
+    const items = await this.itemRepo.find({
+      where: { orderId, companyId },
+    });
+    if (!items.length) {
+      throw new BadRequestException('Avval buyumlarni kiriting');
+    }
+
+    for (const item of items) {
+      if (item.itemStatus === OrderLifecycleStatus.IN_TRANSIT) {
+        item.itemStatus = OrderLifecycleStatus.PENDING_INTAKE;
+      }
+    }
+
+    // Foizni tranzaksiyadan TASHQARIDA muzlatamiz: bu faqat `order` obyektini
+    // xotirada to'ldiradi (bazaga yozmaydi), lekin ish haqi sozlamalarini
+    // o'qiydi — uni ochiq tranzaksiya ichida kutib turishning ma'nosi yo'q.
+    if (order.driverId) {
+      await this.payrollService.freezeOrderPickupPercent(order);
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.save(items);
+      await this.support.recalculateOrderTotal(orderId, manager);
+      await manager.update(
+        Order,
+        { id: orderId, companyId },
+        {
+          intakeReason: OrderIntakeReason.PICKUP,
+          pickedUpAt: new Date(),
+          ...(order.driverPickupPercent != null
+            ? { driverPickupPercent: order.driverPickupPercent }
+            : {}),
+        },
+      );
+      // Buyum qo'lga tegdi — va'da shu kundan qayta hisoblanadi.
+      await this.refreshPromiseAfterIntake(orderId, user, manager);
+      await this.support.syncOrderStatus(orderId, user, manager);
+
+      await this.activityLogService.log(
+        {
+          orderId,
+          activityType: OrderActivityType.INTAKE_PENDING,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            reason: OrderIntakeReason.PICKUP,
+            itemCount: items.length,
+          },
+        },
+        manager,
+      );
+    });
+
+    return this.support.findOne(orderId);
+  }
+
+  async receiveCustomerAtIntake(
+    orderId: string,
+    dto: ReceiveCustomerIntakeDto,
+    user: AuthUser,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const canConfirm = await this.companyPermissions.can(
+      companyId,
+      user.userId,
+      user.role,
+      COMPANY_ACTIONS.INTAKE_CONFIRM,
+    );
+    if (!canConfirm) {
+      throw new ForbiddenException("Sexga qabul qilishga ruxsat yo'q");
+    }
+
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, companyId },
+      relations: ['items'],
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+
+    if (order.fulfillmentMode !== OrderFulfillmentMode.WORKSHOP) {
+      throw new BadRequestException('Bu amal faqat sex buyurtmalari uchun');
+    }
+    if (order.pickupMode !== OrderLogisticsMode.CUSTOMER) {
+      throw new BadRequestException(
+        'Bu amal faqat «mijoz o‘zi olib keladi» buyurtmalar uchun',
+      );
+    }
+
+    const isPending = order.status === OrderLifecycleStatus.PENDING;
+    const isPendingIntake =
+      order.status === OrderLifecycleStatus.PENDING_INTAKE &&
+      order.intakeReason === OrderIntakeReason.PICKUP;
+    if (!isPending && !isPendingIntake) {
+      throw new BadRequestException(
+        'Buyumlarni faqat mijoz kutilayotganda yoki sexga qabuldan oldin yozish mumkin',
+      );
+    }
+
+    const existing = order.items ?? [];
+    // Mijoz kutilmoqda bo‘lsa QUEUED ham qoralama — eski one-step qabul
+    // buyumlarni queued qilib, buyurtmani pendingda qoldirgan edi (#33).
+    const isEditableDraft = (status: OrderLifecycleStatus) =>
+      status === OrderLifecycleStatus.PENDING ||
+      status === OrderLifecycleStatus.PENDING_INTAKE ||
+      (isPending && status === OrderLifecycleStatus.QUEUED);
+    const editable = existing.filter((i) => isEditableDraft(i.itemStatus));
+    if (existing.some((i) => !isEditableDraft(i.itemStatus))) {
+      throw new BadRequestException(
+        'Buyurtma buyumlari allaqachon keyingi bosqichda — tahrirlab bo‘lmaydi',
+      );
+    }
+
+    const handOffOnly = !dto.lines?.length;
+    if (handOffOnly && !editable.length) {
+      throw new BadRequestException('Avval buyumlarni kiriting');
+    }
+
+    // Buyum almashtirish, summa, va'da, holat va jurnal — bitta atomar yozuv.
+    // Ayniqsa qoralamani almashtirishda muhim: eski buyumlar o'chib, yangisi
+    // yozilmasa buyurtma buyumsiz qolardi.
+    await this.dataSource.transaction(async (manager) => {
+      if (handOffOnly) {
+        for (const item of editable) {
+          item.itemStatus = OrderLifecycleStatus.PENDING_INTAKE;
+        }
+        await manager.save(editable);
+      } else {
+        if (editable.length) {
+          await manager.remove(editable);
+        }
+        const orderRef = await manager.findOne(Order, {
+          where: { id: orderId, companyId },
+        });
+        if (!orderRef) throw new NotFoundException('Buyurtma topilmadi');
+
+        // Qoralama: pending da PENDING; allaqachon sexga topshirilgan bo‘lsa
+        // PENDING_INTAKE (tahrir «Qabul qildim»dan oldin).
+        const itemStatus = isPendingIntake
+          ? OrderLifecycleStatus.PENDING_INTAKE
+          : OrderLifecycleStatus.PENDING;
+        const newItems = await this.support.createItemsFromPickupLines(
+          orderRef,
+          dto.lines!,
+          0,
+          itemStatus,
+        );
+        await manager.save(newItems);
+      }
+
+      await this.support.recalculateOrderTotal(orderId, manager);
+
+      // Faqat sexga topshirish (qatorlarsiz) — pending da faqat buyum saqlash
+      // statusni o‘zgartirmaydi.
+      const shouldHandOff = handOffOnly && isPending;
+      if (shouldHandOff) {
+        const itemCount = editable.length;
+        await manager.update(
+          Order,
+          { id: orderId, companyId },
+          {
+            intakeReason: OrderIntakeReason.PICKUP,
+            pickedUpAt: order.pickedUpAt ?? new Date(),
+          },
+        );
+        await this.refreshPromiseAfterIntake(orderId, user, manager);
+        await this.support.syncOrderStatus(orderId, user, manager);
+        await this.activityLogService.log(
+          {
+            orderId,
+            activityType: OrderActivityType.CUSTOMER_DROPOFF_CONFIRMED,
+            performedById: user.userId,
+            performedByRole: user.role,
+            metadata: { itemCount },
+          },
+          manager,
+        );
+        await this.activityLogService.log(
+          {
+            orderId,
+            activityType: OrderActivityType.INTAKE_PENDING,
+            performedById: user.userId,
+            performedByRole: user.role,
+            metadata: {
+              reason: OrderIntakeReason.PICKUP,
+              itemCount,
+            },
+          },
+          manager,
+        );
+      } else {
+        await this.support.syncOrderStatus(orderId, user, manager);
+        const itemCount = await manager.count(OrderItem, {
+          where: { orderId, companyId },
+        });
+        await this.activityLogService.log(
+          {
+            orderId,
+            activityType: OrderActivityType.ORDER_ITEMS_ADDED,
+            performedById: user.userId,
+            performedByRole: user.role,
+            metadata: {
+              itemCount,
+              replaced: existing.length > 0,
+              source: 'customer_intake',
+            },
+          },
+          manager,
+        );
+      }
+    });
+
+    return this.support.findOne(orderId);
+  }
+
+  /**
+   * @deprecated Operator endi /intake orqali qabul qiladi.
+   * Eski mijozlar uchun zaxira — receiveCustomerAtIntake ga yo‘naltiradi.
+   */
+
+  /**
+   * @deprecated Operator endi /intake orqali qabul qiladi.
+   * Eski mijozlar uchun zaxira — receiveCustomerAtIntake ga yo‘naltiradi.
+   */
+  async confirmCustomerDropOff(
+    orderId: string,
+    dto: RecordPickupItemsDto,
+    user: AuthUser,
+  ) {
+    return this.receiveCustomerAtIntake(orderId, dto, user);
+  }
+
+  /**
+   * Buyum jismonan qo'lga tekkanda va'dani aniq sanaga suradi.
+   *
+   * Telefonda bugun yozilgan, haydovchi ertaga olib keladigan buyurtmaning
+   * muddati ertadan boshlanishi kerak — aks holda mijozga aytilgan sana bilan
+   * sexdagi haqiqiy muddat bir-biriga to'g'ri kelmaydi.
+   */
+  /**
+   * `manager` chaqiruvchining tranzaksiyasidan kelsa — yozuv ham o'sha
+   * tranzaksiyada. Bu ixtiyoriy qulaylik emas, SHART: chaqiruvchi allaqachon
+   * shu buyurtma qatorini yangilagan bo'lsa, alohida ulanishdan yozishga
+   * urinish o'z tranzaksiyasining qulfini kutib qotib qolardi.
+   */
+  async refreshPromiseAfterIntake(
+    orderId: string,
+    user: AuthUser,
+    manager?: EntityManager,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const repo = manager ? manager.getRepository(Order) : this.orderRepo;
+    const order = await repo.findOne({
+      where: { id: orderId, companyId },
+    });
+    if (!order) return;
+    const change = await this.orderPromise.refresh(order);
+    if (!change) return;
+    await repo.update(
+      { id: orderId, companyId },
+      { promisedAt: order.promisedAt },
+    );
+    await this.activityLogService.log(
+      {
+        orderId,
+        activityType: OrderActivityType.PROMISE_RECALCULATED,
+        performedById: user.userId,
+        performedByRole: user.role,
+        metadata: {
+          changes: { promisedAt: { from: change.from, to: change.to } },
+          orderNumber: order.orderNumber,
+          promisedAt: change.to?.toISOString() ?? null,
+        },
+      },
+      manager,
+    );
+  }
+
+  /** Shoshilinchda sabab majburiy — jurnalda «nima uchun» qolishi kerak. */
+}

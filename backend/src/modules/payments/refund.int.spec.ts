@@ -2,6 +2,7 @@ import { join } from 'path';
 import { DataSource } from 'typeorm';
 import { BadRequestException } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
+import { WaiverRequestsService } from './waiver-requests.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { FinancialAuditService } from '../../common/services/financial-audit.service';
 import { FinancialAuditLog } from '../../entities/financial-audit-log.entity';
@@ -161,6 +162,8 @@ beforeAll(async () => {
     ledger,
     audit,
     { record: async () => undefined } as any,
+    waiverRequestsStub(activityStub),
+    { can: async () => true } as any,
   );
 
   await ds.getRepository(Company).save(
@@ -189,6 +192,41 @@ beforeAll(async () => {
 afterAll(async () => {
   if (ds?.isInitialized) await ds.destroy();
 });
+
+/**
+ * `WaiverRequestsService` stubi.
+ *
+ * Sof (bazaga tegmaydigan) metodlar HAQIQIY implementatsiyadan olinadi —
+ * qo'lda nusxa ko'chirilsa stub servisdan ajralib qolardi va test
+ * ishlab turgan kodni emas, o'zining eski nusxasini sinardi. Ular
+ * bir-birini `this` orqali chaqirgani uchun bitta obyektda turishi shart.
+ */
+function waiverRequestsStub(activityLogService: any): any {
+  const proto = WaiverRequestsService.prototype as any;
+  return {
+    activityLogService,
+    sumPendingForOrder: async () => 0,
+    orderRemainingBalance: (order: {
+      totalAmount: string;
+      paidAmount: string;
+      waivedAmount?: string;
+    }) =>
+      Math.max(
+        0,
+        Number(order.totalAmount) -
+          Number(order.paidAmount) -
+          Number(order.waivedAmount ?? 0),
+      ),
+    processWaiver: async () => undefined,
+    autoLimit: proto.autoLimit,
+    recomputeCustomerDebtSql: proto.recomputeCustomerDebtSql,
+    resolveRepayWaiverComment: proto.resolveRepayWaiverComment,
+    resolveWaiverComment: proto.resolveWaiverComment,
+    // Buyurtmaga `waivedAmount` yozadi — testning asosiy tekshiruvi shu,
+    // shuning uchun bu ham haqiqiy metod (jurnal stub orqali ketadi).
+    recordRepayWaiver: proto.recordRepayWaiver,
+  };
+}
 
 describe('refundPayment', () => {
   it('to\'liq qaytarish: yozuv REFUNDED, paidAmount 0, defter net 0', async () => {

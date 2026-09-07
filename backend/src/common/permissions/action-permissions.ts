@@ -17,11 +17,29 @@ export const COMPANY_ACTIONS = {
   /** Buyurtmani omborga jismonan joylashtirish. */
   WAREHOUSE_PLACE: 'warehouse_place',
   /**
+   * Sexdan berib yuborish — haydovchi/mijozga jismonan topshirish.
+   * Haydovchi «Yo‘lga chiqdim» dan OLDIN shu qadam bo‘lishi shart.
+   */
+  DISPATCH_CONFIRM: 'dispatch_confirm',
+  /**
    * Buyurtmani shoshilinchga olish / shoshilinchdan chiqarish.
-   * Kimda bo'lishi korxonaga bog'liq: birida faqat operator, boshqasida
-   * kassir ham mijoz shikoyati bo'yicha ko'tara oladi.
+   * Default: operator + rahbar. Sozlamada faqat operator tanlanadi.
    */
   ORDER_MARK_URGENT: 'order_mark_urgent',
+  /**
+   * Buyumni buyurtmadan chiqarish: bekor qilish yoki yo'qolgan deb belgilash.
+   * Pulga ham, mijoz bilan munosabatga ham tegadi — shuning uchun default
+   * faqat rahbar, operator esa sozlama orqali qo'shiladi.
+   */
+  ORDER_ITEM_REMOVE: 'order_item_remove',
+  /**
+   * Chiqimni tasdiqlash / rad etish.
+   *
+   * Kassir kassani o'zi ushlab turadi — ko'p korxonada naqd chiqimni u
+   * tasdiqlashi tabiiy, boshqasida esa har bir tiyinni rahbar ko'radi.
+   * Shuning uchun rollar ro'yxati sozlamadan olinadi.
+   */
+  EXPENSE_APPROVE: 'expense_approve',
 } as const;
 
 export type CompanyActionCode =
@@ -40,15 +58,35 @@ export const COMPANY_ACTION_CATALOG: Record<
 > = {
   [COMPANY_ACTIONS.INTAKE_CONFIRM]: {
     defaultRoles: [UserRole.COMPANY_ADMIN],
+    // Sexdagi jismoniy qabul — qadoqlovchi/yuvuvchi. Operator ofisda.
     assignableRoles: [UserRole.PACKAGER, UserRole.WASHER],
   },
   [COMPANY_ACTIONS.WAREHOUSE_PLACE]: {
     defaultRoles: [UserRole.COMPANY_ADMIN],
     assignableRoles: [UserRole.PACKAGER, UserRole.WASHER],
   },
+  [COMPANY_ACTIONS.DISPATCH_CONFIRM]: {
+    defaultRoles: [UserRole.COMPANY_ADMIN],
+    // Sexdan jismoniy berish — qadoqlovchi/yuvuvchi. Operator ofisda.
+    assignableRoles: [UserRole.PACKAGER, UserRole.WASHER],
+  },
   [COMPANY_ACTIONS.ORDER_MARK_URGENT]: {
     defaultRoles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR],
-    assignableRoles: [UserRole.OPERATOR, UserRole.CASHIER],
+    // Operator — ofisda mijoz shikoyati/navbat; kassir kerak emas.
+    assignableRoles: [UserRole.OPERATOR],
+  },
+  [COMPANY_ACTIONS.ORDER_ITEM_REMOVE]: {
+    // Faqat rahbar: buyum chiqarilsa mijoz undan haq to'lamaydi va
+    // yo'qolganda tovon masalasi ochiladi.
+    defaultRoles: [UserRole.COMPANY_ADMIN],
+    assignableRoles: [UserRole.OPERATOR],
+  },
+  [COMPANY_ACTIONS.EXPENSE_APPROVE]: {
+    // Default bugungi xatti-harakat: faqat rahbar tasdiqlaydi.
+    defaultRoles: [UserRole.COMPANY_ADMIN],
+    // Kassadan pul chiqaradigan odam — kassir. Boshqa rollarda moliya
+    // menyusi yo'q, shuning uchun ro'yxat ataylab bitta rol bilan tor.
+    assignableRoles: [UserRole.CASHIER],
   },
 };
 
@@ -89,7 +127,7 @@ function isGrantObject(
     typeof value === 'object' &&
     value !== null &&
     !Array.isArray(value) &&
-    Array.isArray((value as ActionPermissionGrant).grants)
+    Array.isArray(value.grants)
   );
 }
 
@@ -125,9 +163,7 @@ export function normalizeActionGrant(
           (id): id is string => typeof id === 'string' && id.length > 0,
         )
       : undefined;
-    grants.push(
-      userIds && userIds.length > 0 ? { role, userIds } : { role },
-    );
+    grants.push(userIds && userIds.length > 0 ? { role, userIds } : { role });
   }
   return grants;
 }
@@ -243,11 +279,11 @@ export function sanitizeActionPermissions(
       const seen = new Set<UserRole>();
       for (const entry of grantsRaw) {
         if (!entry || typeof entry !== 'object') continue;
-        const role = (entry as RoleActionGrant).role;
+        const role = entry.role;
         if (!def.assignableRoles.includes(role) || seen.has(role)) continue;
         seen.add(role);
-        const userIds = Array.isArray((entry as RoleActionGrant).userIds)
-          ? [...new Set((entry as RoleActionGrant).userIds!)].filter(
+        const userIds = Array.isArray(entry.userIds)
+          ? [...new Set(entry.userIds)].filter(
               (id): id is string => typeof id === 'string' && id.length > 0,
             )
           : undefined;

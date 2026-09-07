@@ -17,7 +17,6 @@ import {
   Undo2,
   Users,
   Wallet,
-  Zap,
 } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -167,11 +166,9 @@ export function OnSiteTaskCard({
   const due = Math.max(0, total - paid - waived);
   const isRewashVisit = task.items?.some((item) => item.isRewash);
   const cardTone = (() => {
-    const highlight = resolveOrderHighlightTone({
-      orderType: task.orderType,
-      isUrgent: task.isUrgent,
-      status: task.status,
-    });
+    // Tur ham, shoshilinch ham yo'q — faqat «bekor qilingan» ohangi qoladi.
+    // Ustuvorlikni tashrif vaqti aytadi.
+    const highlight = resolveOrderHighlightTone({ status: task.status });
     if (highlight !== "default") return highlight;
     return isRewashVisit ? "warning" : "default";
   })();
@@ -179,18 +176,10 @@ export function OnSiteTaskCard({
   return (
     <>
       <Card tone={cardTone} onPress={() => router.push(`/orders/${task.id}`)}>
-        <OrderHighlightStrip
-          orderType={task.orderType}
-          isUrgent={task.isUrgent}
-          urgentReason={task.urgentReason}
-          status={task.status}
-        />
+        <OrderHighlightStrip status={task.status} />
         <View className="flex-row items-start gap-3">
           <View className="flex-1 gap-1">
             <View className="flex-row items-center gap-2">
-              {task.orderType === "express" && cardTone !== "destructive" ? (
-                <Zap size={14} color={colors.warning} />
-              ) : null}
               {isRewashVisit ? (
                 <Badge
                   label={t("tasks.fields.rewash")}

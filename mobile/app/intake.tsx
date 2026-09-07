@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Inbox, Package } from "lucide-react-native";
+import { Banknote, Inbox, Package } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import {
@@ -10,7 +10,9 @@ import {
 import { canAccessIntake } from "@/lib/role-access";
 import type { IntakeOrder } from "@/modules/orders";
 import { resolveOrderHighlightTone } from "@/modules/orders/utils/order-highlight";
-import { useConfirmIntake } from "@/modules/orders";
+import { useConfirmIntake, useReceiveCustomerIntake } from "@/modules/orders";
+import { PickupLinesSheet } from "~/features/tasks/PickupLinesSheet";
+import { DriverAdvanceSheet } from "~/features/tasks/DriverAdvanceSheet";
 import { queryKeys } from "~/api";
 import {
   Badge,
@@ -37,9 +39,8 @@ import { useCurrentRole } from "~/stores/auth-store";
 import { OrderHighlightStrip } from "~/features/orders/OrderHighlightStrip";
 
 /**
- * «Sexga qabul» — haydovchi keltirgan buyumlarni jismonan tekshirib qabul
- * qilish. Ruxsat korxona sozlamasidan (`intake_confirm`), shuning uchun
- * bu ekranga kim kirishini `role-access` hal qiladi.
+ * «Sexga qabul» — haydovchi keltirgan yoki mijoz o‘zi olib kelgan buyumlarni
+ * jismonan qabul qilish. Ruxsat korxona sozlamasidan (`intake_confirm`).
  */
 export default function IntakeScreen() {
   const { t } = useTranslation();
@@ -63,7 +64,12 @@ export default function IntakeScreen() {
   const list = useInfiniteList<IntakeOrder>(
     queryKeys.orders.all,
     "/orders/intake",
-    { params: { intent: tab, search: debounced || undefined } },
+    {
+      params: {
+        intent: tab === "all" ? undefined : tab,
+        search: debounced || undefined,
+      },
+    },
   );
 
   const hasActiveFilters = Boolean(search.trim()) || tab !== "all";
@@ -93,6 +99,7 @@ export default function IntakeScreen() {
             { value: "pickup", label: t("tasks.intake.tab.pickup") },
             { value: "rework", label: t("tasks.intake.tab.rework") },
             { value: "returned", label: t("tasks.intake.tab.returned") },
+            { value: "customer", label: t("tasks.intake.tab.customer") },
           ]}
         />
       </View>
@@ -126,8 +133,11 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
   const { formatDateTime } = useFormatDate();
   const fieldRules = useCompanyFieldRules();
   const confirmIntake = useConfirmIntake();
+  const receiveCustomer = useReceiveCustomerIntake();
 
   const [open, setOpen] = useState(false);
+  const [customerOpen, setCustomerOpen] = useState(false);
+  const [advanceOpen, setAdvanceOpen] = useState(false);
   const [location, setLocation] = useState("");
   const [disposition, setDisposition] = useState<string>("");
   const [category, setCategory] = useState("");
@@ -136,13 +146,37 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
 
   const locationVisible = isFieldVisible("intake_location", fieldRules);
   const locationRequired = isFieldRequired("intake_location", fieldRules);
+  const customerWaiting =
+    order.status === "pending" && order.pickupMode === "customer";
+  const customerIntake =
+    order.status === "pending_intake" &&
+    order.pickupMode === "customer" &&
+    order.intakeReason === "pickup";
+  const hasItems = (order.itemCount ?? 0) > 0;
   const needsDisposition = order.intakeReason === "not_accepted";
+  const acceptBusy = confirmIntake.isPending || receiveCustomer.isPending;
+  const advanceWindow = customerWaiting || customerIntake;
+  const canCollectAdvance = advanceWindow && hasItems && !order.hasAdvance;
+  const canEditAdvance = advanceWindow && !!order.pendingAdvance;
 
   const cardTone = resolveOrderHighlightTone({
     orderType: order.orderType,
     isUrgent: order.isUrgent,
     status: order.status,
   });
+
+  const openAccept = () => {
+    setLocation("");
+    setDisposition("");
+    setCategory("");
+    setNote("");
+    setExpectedAt("");
+    setOpen(true);
+  };
+
+  const primaryLabel = customerWaiting && !hasItems
+    ? t("tasks.intake.customerReceiveTitle")
+    : t("tasks.intake.acceptAction");
 
   return (
     <>
@@ -164,8 +198,23 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
                 {t("tasks.intake.broughtBy", { name: order.driverName })}
               </Text>
             ) : null}
+            {customerWaiting && !hasItems ? (
+              <Text variant="caption" tone="muted">
+                {t("tasks.intake.customerWaitingHint")}
+              </Text>
+            ) : null}
+            {customerWaiting && hasItems ? (
+              <Text variant="caption" tone="muted">
+                {t("tasks.intake.customerReadyHint")}
+              </Text>
+            ) : null}
           </View>
-          {order.intakeReason ? (
+          {customerWaiting ? (
+            <Badge
+              label={t("tasks.intake.intent.customer")}
+              tone="info"
+            />
+          ) : order.intakeReason ? (
             <Badge
               label={t(`tasks.intake.reason.${order.intakeReason}`)}
               tone={
@@ -189,21 +238,72 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
           ) : null}
         </View>
 
+        {(customerWaiting || customerIntake) && hasItems ? (
+          <Button
+            label={t("tasks.intake.customerEditItems")}
+            variant="outline"
+            size="md"
+            fullWidth
+            className="mt-2"
+            disabled={acceptBusy}
+            onPress={() => setCustomerOpen(true)}
+          />
+        ) : null}
+
+        {canCollectAdvance || canEditAdvance ? (
+          <Button
+            label={
+              canEditAdvance
+                ? t("tasks.driver.editAdvance")
+                : t("tasks.driver.collectAdvance")
+            }
+            icon={Banknote}
+            variant="outline"
+            size="md"
+            fullWidth
+            className="mt-2"
+            onPress={() => setAdvanceOpen(true)}
+          />
+        ) : null}
+
         <Button
-          label={t("tasks.intake.acceptAction")}
+          label={primaryLabel}
           size="lg"
           fullWidth
           haptic="success"
+          className="mt-2"
+          disabled={acceptBusy}
           onPress={() => {
-            setLocation("");
-            setDisposition("");
-            setCategory("");
-            setNote("");
-            setExpectedAt("");
-            setOpen(true);
+            if (customerWaiting && !hasItems) {
+              setCustomerOpen(true);
+            } else {
+              openAccept();
+            }
           }}
         />
       </Card>
+
+      <DriverAdvanceSheet
+        task={order}
+        visible={advanceOpen}
+        onClose={() => setAdvanceOpen(false)}
+      />
+
+      <PickupLinesSheet
+        visible={customerOpen}
+        onClose={() => setCustomerOpen(false)}
+        loading={receiveCustomer.isPending}
+        title={t("tasks.intake.customerReceiveTitle")}
+        subtitle={`#${order.orderNumber} · ${order.customer?.fullName ?? ""}`}
+        submitLabel={t("tasks.intake.customerReceiveAction")}
+        servicePriceOverrides={order.servicePriceOverrides}
+        onSubmit={(lines) =>
+          receiveCustomer.mutate(
+            { orderId: order.id, lines },
+            { onSuccess: () => setCustomerOpen(false) },
+          )
+        }
+      />
 
       <Sheet
         visible={open}
@@ -284,20 +384,23 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
         ) : null}
 
         <Button
-          label={t("common.actions.confirm")}
+          label={t("tasks.intake.acceptAction")}
           size="lg"
           fullWidth
           haptic="success"
-          loading={confirmIntake.isPending}
+          loading={acceptBusy}
           disabled={
             (locationRequired && !location.trim()) ||
             (needsDisposition && !disposition) ||
             (disposition === "rewash" &&
               !canSubmitRewash(category as never, note))
           }
-          onPress={() =>
-            confirmIntake.mutate(
-              {
+          onPress={async () => {
+            try {
+              if (customerWaiting) {
+                await receiveCustomer.mutateAsync({ orderId: order.id });
+              }
+              await confirmIntake.mutateAsync({
                 orderId: order.id,
                 intakeLocation: location.trim() || undefined,
                 disposition: (disposition || undefined) as
@@ -311,10 +414,12 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
                   disposition === "storage"
                     ? (fromDatetimeLocalValue(expectedAt) ?? undefined)
                     : undefined,
-              },
-              { onSuccess: () => setOpen(false) },
-            )
-          }
+              });
+              setOpen(false);
+            } catch {
+              // Toast hook ichida
+            }
+          }}
         />
       </Sheet>
     </>

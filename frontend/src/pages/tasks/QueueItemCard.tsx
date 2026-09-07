@@ -52,6 +52,7 @@ import {
 import { DefectView } from "@/components/orders/DefectView";
 import { TeamShareList } from "@/components/orders/TeamShareList";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
+import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
 import { RewashCategoryFields } from "@/components/orders/RewashCategoryFields";
 import { canSubmitRewash } from "@/components/orders/rewash-submit";
 import type { RewashCategory } from "@/modules/orders/rewash-categories";
@@ -672,6 +673,7 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
             ) : (
               item.isRewash && <RewashBadge itemStatus={item.itemStatus} />
             )}
+            <DeadlineBadge promisedAt={item.orderPromisedAt} />
             <OrderBadges
               orderType={item.orderType}
               isUrgent={item.orderIsUrgent}

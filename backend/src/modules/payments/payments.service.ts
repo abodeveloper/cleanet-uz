@@ -19,6 +19,8 @@ import {
   FinancialAuditAction,
   FinancialAuditEntityType,
   OrderFulfillmentMode,
+  OrderLogisticsMode,
+  OrderIntakeReason,
   DomainAuditAction,
   DomainAuditEntityType,
   WaiverType,
@@ -30,8 +32,10 @@ import {
   isDigitalPaymentMethod,
 } from '../../common/settings/handover-dispute';
 import { TenantService } from '../../common/services/tenant.service';
+import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 import { AuthUser } from '../../common/interfaces/auth.interface';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { Order } from '../../entities/order.entity';
@@ -81,6 +85,7 @@ export class PaymentsService {
     private readonly audit: FinancialAuditService,
     private readonly domainAudit: DomainAuditService,
     private readonly waiverRequests: WaiverRequestsService,
+    private readonly companyPermissions: CompanyPermissionsService,
   ) {}
 
   /**
@@ -264,18 +269,10 @@ export class PaymentsService {
   }
 
   /**
-   * Haydovchining o'zi yig'ib, hali kassaga topshirmagan / tasdiqlanmagan to'lovlari.
+   * Xodimning o'zi yig'ib, hali kassaga topshirmagan / tasdiqlanmagan to'lovlari
+   * (haydovchi, joyida yuvuvchi, sex stoli — kim yig'gan bo'lsa).
    */
   async findMyPendingHandovers(user: AuthUser) {
-    if (
-      user.role !== UserRole.DRIVER &&
-      user.role !== UserRole.ON_SITE_WASHER
-    ) {
-      throw new ForbiddenException(
-        "Faqat haydovchi yoki joyida yuvuvchi o'z topshirig'ini ko'ra oladi",
-      );
-    }
-
     const companyId = this.tenantService.requireCompanyId();
     return this.paymentRepo.find({
       where: {
@@ -525,22 +522,15 @@ export class PaymentsService {
   }
 
   /**
-   * Olib kelish paytida mijozdan avans qabul qilish (haydovchi).
-   * `collectFromCustomer`dan farqi: buyurtma YOPILMAYDI va buyumlar holati
-   * o'zgarmaydi — bu faqat qisman oldindan to'lov. paidAmount darhol oshadi
-   * (mijoz tomoni); kassa tasdig'i (`confirmHandover`) haydovchi majburiyati.
+   * Olib kelish paytida mijozdan avans qabul qilish.
+   * Haydovchi — yo‘lda; sex stoli — mijoz o‘zi olib kelganda (`intake_confirm`).
+   * Buyurtma YOPILMAYDI; paidAmount darhol oshadi; kassa tasdig‘i PENDING.
    */
   async collectAdvance(
     orderId: string,
     dto: CollectAdvanceDto,
     user: AuthUser,
   ) {
-    if (user.role !== UserRole.DRIVER) {
-      throw new ForbiddenException(
-        'Faqat haydovchi avans qabul qilishi mumkin',
-      );
-    }
-
     const companyId = this.tenantService.requireCompanyId();
 
     return this.dataSource.transaction(async (manager) => {
@@ -553,26 +543,16 @@ export class PaymentsService {
         throw new NotFoundException('Buyurtma topilmadi');
       }
 
-      // Faqat o'ziga tayinlangan olib kelish buyurtmasi uchun
-      if (order.driverId !== user.userId) {
-        throw new ForbiddenException('Bu buyurtma sizga tayinlanmagan');
-      }
+      const channel = await this.assertAdvanceCollectionWindow(
+        order,
+        user,
+        companyId,
+      );
 
-      // Avans faqat olib kelish oynasida: buyumlar kiritilgan, hali yetkazishga
-      // chiqmagan buyurtma uchun.
-      const ALLOWED = new Set<OrderLifecycleStatus>([
-        OrderLifecycleStatus.IN_TRANSIT,
-        OrderLifecycleStatus.QUEUED,
-      ]);
-      if (!ALLOWED.has(order.status)) {
-        throw new BadRequestException(
-          'Avansni faqat olib kelish paytida qabul qilish mumkin',
-        );
-      }
       if (!order.items.length) {
         throw new BadRequestException('Avval mijoz buyumlarini kiriting');
       }
-      if (order.pickupInVanAt) {
+      if (channel === 'driver' && order.pickupInVanAt) {
         throw new BadRequestException(
           'Gilamlar mashinada — avans uchun avval mashinadan qaytaring',
         );
@@ -594,8 +574,6 @@ export class PaymentsService {
 
       this.assertAdvanceWithinTotal(order, dto.amount);
 
-      // Barcha usullar kassa tasdig'ini kutadi (haydovchi majburiyati), lekin
-      // mijoz tomoni darhol: paidAmount oshadi. Buyurtma statusi o'zgarmaydi.
       const payment = await manager.save(
         manager.create(Payment, {
           companyId,
@@ -625,8 +603,267 @@ export class PaymentsService {
           pendingHandover: true,
           receiptUrl: dto.receiptUrl ?? null,
           paymentId: payment.id,
+          channel,
         },
       });
+
+      return manager.findOne(Order, {
+        where: { id: orderId },
+        relations: ['customer', 'payments', 'payments.collectedBy'],
+      });
+    });
+  }
+
+  /**
+   * Avans oynasi: haydovchi (tayinlangan olib kelish) yoki sex stoli
+   * (mijoz o‘zi + intake_confirm).
+   */
+  private async assertAdvanceCollectionWindow(
+    order: Order,
+    user: AuthUser,
+    companyId: string,
+  ): Promise<'driver' | 'counter'> {
+    if (user.role === UserRole.DRIVER) {
+      if (order.driverId !== user.userId) {
+        throw new ForbiddenException('Bu buyurtma sizga tayinlanmagan');
+      }
+      const ALLOWED = new Set<OrderLifecycleStatus>([
+        OrderLifecycleStatus.IN_TRANSIT,
+        OrderLifecycleStatus.QUEUED,
+      ]);
+      if (!ALLOWED.has(order.status)) {
+        throw new BadRequestException(
+          'Avansni faqat olib kelish paytida qabul qilish mumkin',
+        );
+      }
+      return 'driver';
+    }
+
+    const canIntake = await this.companyPermissions.can(
+      companyId,
+      user.userId,
+      user.role,
+      COMPANY_ACTIONS.INTAKE_CONFIRM,
+    );
+    if (!canIntake) {
+      throw new ForbiddenException('Avans qabul qilishga ruxsat yo‘q');
+    }
+    if (order.fulfillmentMode !== OrderFulfillmentMode.WORKSHOP) {
+      throw new BadRequestException('Bu amal faqat sex buyurtmalari uchun');
+    }
+    if (order.pickupMode !== OrderLogisticsMode.CUSTOMER) {
+      throw new BadRequestException(
+        'Avansni sexda faqat mijoz o‘zi olib kelganda qabul qilish mumkin',
+      );
+    }
+    const isPending = order.status === OrderLifecycleStatus.PENDING;
+    const isPendingIntake =
+      order.status === OrderLifecycleStatus.PENDING_INTAKE &&
+      order.intakeReason === OrderIntakeReason.PICKUP;
+    if (!isPending && !isPendingIntake) {
+      throw new BadRequestException(
+        'Avansni faqat mijoz kutilayotganda yoki sexga qabuldan oldin olish mumkin',
+      );
+    }
+    return 'counter';
+  }
+
+  /**
+   * Mijoz o‘zi olib ketadi: sex stoli to‘lov + berib yuborish + yopish.
+   * Haydovchi `collectFromCustomer` ga o‘xshash — to‘lov PENDING (kassa).
+   */
+  async collectAtCounter(
+    orderId: string,
+    dto: CollectPaymentDto,
+    user: AuthUser,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const canDispatch = await this.companyPermissions.can(
+      companyId,
+      user.userId,
+      user.role,
+      COMPANY_ACTIONS.DISPATCH_CONFIRM,
+    );
+    if (!canDispatch) {
+      throw new ForbiddenException(
+        'Mijozga berib yuborishga ruxsat yo‘q',
+      );
+    }
+
+    return this.dataSource.transaction(async (manager) => {
+      await this.lockOrderRow(manager, orderId, companyId);
+      const order = await manager.findOne(Order, {
+        where: { id: orderId, companyId },
+        relations: ['customer', 'items'],
+      });
+      if (!order) {
+        throw new NotFoundException('Buyurtma topilmadi');
+      }
+
+      if (order.fulfillmentMode !== OrderFulfillmentMode.WORKSHOP) {
+        throw new BadRequestException('Bu amal faqat sex buyurtmalari uchun');
+      }
+      if (order.deliveryMode !== OrderLogisticsMode.CUSTOMER) {
+        throw new BadRequestException(
+          'Bu amal faqat «mijoz o‘zi olib ketadi» buyurtmalar uchun',
+        );
+      }
+      const canCollect =
+        order.status === OrderLifecycleStatus.PACKAGED ||
+        order.status === OrderLifecycleStatus.READY_FOR_DELIVERY;
+      if (!canCollect) {
+        throw new BadRequestException(
+          'Buyurtma hali mijozga topshirishga tayyor emas',
+        );
+      }
+
+      const now = new Date();
+      if (!order.workshopReleasedAt) {
+        order.workshopDispatchStaffAt =
+          order.workshopDispatchStaffAt ?? now;
+        order.workshopDispatchStaffById =
+          order.workshopDispatchStaffById ?? user.userId;
+        order.workshopReleasedAt = now;
+        order.workshopReleasedById = user.userId;
+        await manager.save(order);
+
+        await this.activityLogService.log(
+          {
+            orderId,
+            activityType: OrderActivityType.DISPATCH_CONFIRMED,
+            performedById: user.userId,
+            performedByRole: user.role,
+            metadata: {
+              dual: false,
+              deliveryMode: OrderLogisticsMode.CUSTOMER,
+              withCollect: true,
+              itemCount: order.items?.length ?? null,
+              staffById: order.workshopDispatchStaffById,
+              completedBy: 'staff',
+            },
+          },
+          manager,
+        );
+      }
+
+      await manager
+        .createQueryBuilder()
+        .update(OrderItem)
+        .set({ itemStatus: OrderLifecycleStatus.COMPLETED })
+        .where('order_id = :orderId', { orderId: order.id })
+        .andWhere('company_id = :companyId', { companyId })
+        .andWhere('item_status IN (:...statuses)', {
+          statuses: [
+            OrderLifecycleStatus.PACKAGED,
+            OrderLifecycleStatus.READY_FOR_DELIVERY,
+          ],
+        })
+        .execute();
+
+      const pendingExists = await manager.exists(Payment, {
+        where: {
+          orderId: order.id,
+          companyId,
+          status: PaymentStatus.PENDING,
+        },
+      });
+      if (pendingExists) {
+        throw new BadRequestException(
+          "Bu buyurtma uchun kutilayotgan to'lov allaqachon mavjud",
+        );
+      }
+
+      const paid = this.assertValidTenderLines(dto.lines);
+      const pendingWaivers = await this.waiverRequests.sumPendingForOrder(
+        manager,
+        order.id,
+      );
+      const remaining = this.waiverRequests.orderRemainingBalance(
+        order,
+        pendingWaivers,
+      );
+      if (paid > remaining + 0.01) {
+        throw new BadRequestException(
+          `To'lov summasi qoldiq qarzdan (${remaining.toFixed(2)}) oshmasligi kerak`,
+        );
+      }
+
+      const waive = dto.waiveAmount ?? 0;
+      if (paid + waive > remaining + 0.01) {
+        throw new BadRequestException(
+          `To'lov va kechish summasi qoldiqdan (${remaining.toFixed(2)}) oshmasligi kerak`,
+        );
+      }
+
+      if (waive > 0) {
+        const company = await this.getCompanySettings(manager, companyId);
+        await this.waiverRequests.processWaiver(
+          manager,
+          order,
+          company,
+          waive,
+          dto.waiveReason,
+          remaining - paid,
+          user,
+          dto.waiveType,
+        );
+      }
+
+      await this.activityLogService.log(
+        {
+          orderId,
+          activityType: OrderActivityType.CUSTOMER_COLLECTED,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            itemCount: order.items?.length ?? null,
+            totalAmount: order.totalAmount,
+            paidAmount: order.paidAmount,
+            remainingAmount: (remaining - paid - waive).toFixed(2),
+            withPayment: paid > 0.01,
+          },
+        },
+        manager,
+      );
+
+      if (paid <= 0) {
+        await this.closeAndRecordDebt(manager, order, user, dto.debtDueAt);
+        return manager.findOne(Order, {
+          where: { id: orderId },
+          relations: ['customer', 'payments', 'payments.collectedBy'],
+        });
+      }
+
+      const payments = await this.createTenderPayments(manager, {
+        order,
+        lines: dto.lines,
+        status: PaymentStatus.PENDING,
+        collectedById: user.userId,
+        recordedById: user.userId,
+      });
+
+      await this.activityLogService.log(
+        {
+          orderId: order.id,
+          activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            amount: paid.toFixed(2),
+            pendingHandover: true,
+            tender: this.tenderMeta(dto.lines),
+            paymentIds: payments.map((p) => p.id),
+            collectedById: user.userId,
+            collectedByRole: user.role,
+            channel: 'counter',
+            fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
+          },
+        },
+        manager,
+      );
+
+      order.paidAmount = (Number(order.paidAmount) + paid).toFixed(2);
+      await this.closeAndRecordDebt(manager, order, user, dto.debtDueAt);
 
       return manager.findOne(Order, {
         where: { id: orderId },
@@ -667,9 +904,8 @@ export class PaymentsService {
   }
 
   /**
-   * Kutilayotgan (tasdiqlanmagan) avansni yuklaydi va haydovchi egaligini
-   * hamda holatini tekshiradi. Faqat o'zi yig'gan, hali kassaga topshirilmagan
-   * avansni tahrirlash/bekor qilish mumkin.
+   * Kutilayotgan (tasdiqlanmagan) avansni yuklaydi. Faqat o'zi yig'gan,
+   * hali kassaga topshirilmagan avansni tahrirlash/bekor qilish mumkin.
    */
   private async loadEditableAdvance(
     manager: DataSource['manager'],
@@ -677,11 +913,6 @@ export class PaymentsService {
     companyId: string,
     user: AuthUser,
   ): Promise<Payment> {
-    if (user.role !== UserRole.DRIVER) {
-      throw new ForbiddenException(
-        'Faqat haydovchi avansni tahrirlashi mumkin',
-      );
-    }
     // Order qatorini paidAmount o'qishdan OLDIN qulflaymiz (lost update yo'q).
     const ref = await manager.findOne(Payment, {
       where: { id: paymentId, companyId },

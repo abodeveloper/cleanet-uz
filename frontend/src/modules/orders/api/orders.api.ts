@@ -16,6 +16,7 @@ import type {
   OrderDetail,
   OrderFormData,
   PickupLinePayload,
+  IntakeExtraLinePayload,
   QueueItem,
   RewashHistoryEntry,
   ItemDetail,
@@ -121,6 +122,15 @@ export const ordersApi = {
 
   recordPickupItems: (orderId: string, lines: PickupLinePayload[]) =>
     api.post(`/orders/${orderId}/pickup-items`, { lines }).then((r) => r.data),
+
+  /** Haydovchi: mijoz uyida standart ↔ tezkor. */
+  updatePickupOrderType: (
+    orderId: string,
+    orderType: 'standard' | 'express',
+  ) =>
+    api
+      .patch<OrderDetail>(`/orders/${orderId}/pickup-order-type`, { orderType })
+      .then((r) => r.data),
 
   setPickupItemEvidence: (
     itemId: string,
@@ -393,8 +403,22 @@ export const ordersApi = {
       .post(`/orders/${orderId}/customer-dropoff`, { lines })
       .then((r) => r.data),
 
-  confirmCustomerCollect: (orderId: string) =>
-    api.post(`/orders/${orderId}/customer-collect`).then((r) => r.data),
+  confirmCustomerCollect: (
+    orderId: string,
+    payment?: CompletePaymentFormData,
+  ) =>
+    api
+      .post(
+        `/orders/${orderId}/customer-collect`,
+        payment ? { payment: buildPaymentPayload(payment) } : {},
+      )
+      .then((r) => r.data),
+
+  releaseWorkshop: (orderId: string) =>
+    api.post(`/orders/${orderId}/workshop-release`).then((r) => r.data),
+
+  undoWorkshopDispatch: (orderId: string) =>
+    api.post(`/orders/${orderId}/undo-workshop-dispatch`).then((r) => r.data),
 
   updateLogisticsMode: (
     orderId: string,
@@ -461,6 +485,19 @@ export const ordersApi = {
           : undefined,
         note: data.note?.trim() || undefined,
         expectedRetrievalAt: fromDatetimeLocalValue(data.expectedRetrievalAt),
+      })
+      .then((r) => r.data),
+
+  receiveCustomerIntake: (
+    orderId: string,
+    data: {
+      lines?: PickupLinePayload[];
+      intakeLocation?: string;
+    },
+  ) =>
+    api
+      .post(`/orders/${orderId}/receive-customer-intake`, {
+        lines: data.lines?.length ? data.lines : undefined,
       })
       .then((r) => r.data),
 
@@ -578,6 +615,42 @@ export const ordersApi = {
   deleteOrderItem: (itemId: string) =>
     api.delete(`/orders/items/${itemId}`).then((r) => r.data),
 
+  /** Buyumni buyurtmadan chiqarish — tarixda qoladi, hisobdan chiqadi. */
+  cancelOrderItem: (itemId: string, reason: string) =>
+    api
+      .patch(`/orders/items/${itemId}/cancel`, { reason })
+      .then((r) => r.data),
+
+  markItemLost: (itemId: string, reason: string) =>
+    api.patch(`/orders/items/${itemId}/lost`, { reason }).then((r) => r.data),
+
+  /**
+   * Qabulda: buyum sexga yetib kelmadi. O'CHIRMAYDI — nomuvofiqlik dalili
+   * tarixda qoladi va haydovchiga xabar ketadi.
+   */
+  reportItemNotArrived: (itemId: string, note?: string) =>
+    api
+      .patch(`/orders/items/${itemId}/not-arrived`, { note })
+      .then((r) => r.data),
+
+  /**
+   * Qabulda: haydovchi yozganidan ORTIQCHA buyum chiqdi.
+   *
+   * Narx ATAYLAB yuborilmaydi — u tijorat qarori va katalogdan olinadi;
+   * o'lcham esa olib kelish qatorlaridagidek ixtiyoriy.
+   */
+  addItemsAtIntake: (
+    orderId: string,
+    lines: IntakeExtraLinePayload[],
+    note?: string,
+  ) =>
+    api
+      .post(`/orders/${orderId}/items/at-intake`, { lines, note })
+      .then((r) => r.data),
+
+  markItemFound: (itemId: string) =>
+    api.patch(`/orders/items/${itemId}/found`).then((r) => r.data),
+
   updateOrderAdmin: (orderId: string, data: UpdateOrderAdminPayload) => {
     const payload: Record<string, unknown> = {};
 
@@ -588,6 +661,12 @@ export const ordersApi = {
     if (data.orderType !== undefined) payload.orderType = data.orderType;
     if (data.promisedAt !== undefined) {
       payload.promisedAt = fromDatetimeLocalValue(data.promisedAt) || null;
+    }
+    // Joyida yuvish: muddat shu maydondan kelib chiqadi (server tashrif
+    // ko'chganda `promised_at` ni o'zi qayta yozadi).
+    if (data.onSiteScheduledAt !== undefined) {
+      payload.onSiteScheduledAt =
+        fromDatetimeLocalValue(data.onSiteScheduledAt) || null;
     }
     if (
       data.discountEnabled !== undefined ||

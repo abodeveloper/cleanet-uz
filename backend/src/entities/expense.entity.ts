@@ -1,10 +1,14 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { ExpenseCategory, ExpensePaidBy, ExpenseStatus } from '../common/enums';
+import { OrderItem } from './order-item.entity';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { User } from './user.entity';
 import { EmployeePayment } from './employee-payment.entity';
 
 @Entity('expenses')
+@Index('IDX_expenses_order_item', ['orderItemId'], {
+  where: '"order_item_id" IS NOT NULL',
+})
 @Index(['companyId', 'status', 'createdAt'])
 @Index(['companyId', 'payerId', 'status'])
 export class Expense extends BaseTenantEntity {
@@ -18,6 +22,19 @@ export class Expense extends BaseTenantEntity {
   note: string | null;
 
   /** Chek/kvitansiya rasmi (ixtiyoriy). */
+  /**
+   * Chiqim qaysi BUYUMGA tegishli (masalan yo'qolgan gilam uchun tovon).
+   *
+   * Ilgari bunday bog'lanish yo'q edi va tovon izohdagi matn bo'lib qolardi —
+   * «yo'qotishlar bizga qancha turdi?» degan savolga javob berib bo'lmasdi.
+   */
+  @Column({ name: 'order_item_id', type: 'uuid', nullable: true })
+  orderItemId: string | null;
+
+  @ManyToOne(() => OrderItem, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'order_item_id' })
+  orderItem: OrderItem | null;
+
   @Column({ name: 'receipt_url', type: 'text', nullable: true })
   receiptUrl: string | null;
 

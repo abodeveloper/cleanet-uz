@@ -86,6 +86,16 @@ export class ReportsController {
     return this.reportsService.getWaivers(query);
   }
 
+  @Get('losses')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({
+    summary:
+      'Yo‘qotishlar: yo‘qolgan buyum, mijozga tovon, xodim jarimasi va sof zarar',
+  })
+  getLosses(@Query() query: DateRangeQueryDto) {
+    return this.reportsService.getLosses(query);
+  }
+
   @Get('finance/cash-close')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
   @ApiOperation({
@@ -119,10 +129,7 @@ export class ReportsController {
   @ApiOperation({
     summary: "Inkassatsiya: kassadan naqdni bank/seyfga o'tkazish",
   })
-  recordEncashment(
-    @Body() dto: EncashmentDto,
-    @CurrentUser() user: AuthUser,
-  ) {
+  recordEncashment(@Body() dto: EncashmentDto, @CurrentUser() user: AuthUser) {
     return this.reportsService.recordEncashment(dto, user);
   }
 
@@ -292,7 +299,7 @@ export class ReportsController {
   @Get('finance/cash-flow')
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({
-    summary: 'Sof naqd-oqim (cash-basis): pul hisoblari bo\'yicha kirim/chiqim',
+    summary: "Sof naqd-oqim (cash-basis): pul hisoblari bo'yicha kirim/chiqim",
   })
   getCashFlow(@Query() query: DateRangeQueryDto) {
     return this.reportsService.getCashFlow(query);

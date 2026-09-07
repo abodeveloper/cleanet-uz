@@ -1,10 +1,24 @@
-import { Column, Entity, JoinColumn, ManyToOne } from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { PaymentMethod, PaymentStatus, PaymentType } from '../common/enums';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { Order } from './order.entity';
 import { User } from './user.entity';
 
 @Entity('payments')
+// Bu jadvalda PK'dan boshqa indeks yo'q edi — kassa va hisobotlar butun
+// jadvalni skanerlardi.
+@Index('IDX_payments_order', ['orderId'])
+@Index('IDX_payments_company_status_created', [
+  'companyId',
+  'status',
+  'createdAt',
+])
+@Index(
+  'IDX_payments_company_collected_status',
+  ['companyId', 'collectedById', 'status'],
+  { where: '"collected_by_id" IS NOT NULL' },
+)
+@Index('IDX_payments_company_created', ['companyId', 'createdAt'])
 export class Payment extends BaseTenantEntity {
   @Column({ name: 'order_id', type: 'uuid' })
   orderId: string;

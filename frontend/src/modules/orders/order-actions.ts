@@ -45,12 +45,16 @@ export interface OrderActionRoles {
    * ALOHIDA: korxona uni kassirga ham berishi mumkin, tahrirni esa yo'q.
    */
   canMarkUrgent?: boolean;
+  /** Buyumni buyurtmadan chiqarish (bekor / yo'qolgan) — sozlanadigan amal. */
+  canRemoveItem?: boolean;
 }
 
 export interface OrderActions {
   editOrder: boolean;
   /** Shoshilinch bayrog'ini yoqish/o'chirish tugmasi ko'rinadimi. */
   markUrgent: boolean;
+  /** Buyum menyusida «bekor qilish / yo'qolgan» bandlari ko'rinadimi. */
+  removeItem: boolean;
   cancel: boolean;
   addItems: boolean;
   customerDropOff: boolean;
@@ -59,6 +63,7 @@ export interface OrderActions {
   changePickupMode: boolean;
   assignDeliveryDriver: boolean;
   changeDeliveryMode: boolean;
+  /** Mijoz o‘zi olib ketish — buyurtma sahifasida yo‘q; faqat Tayyor buyurtmalar. */
   customerCollect: boolean;
   split: boolean;
   closeOrder: boolean;
@@ -99,12 +104,7 @@ export function resolveOrderActions(
     order.status === 'pending' ||
     (order.status === 'in_transit' && items.length === 0);
 
-  const customerDropOff =
-    roles.canManageFlow &&
-    !isOnSite &&
-    pickupMode === 'customer' &&
-    order.status === 'pending' &&
-    items.length === 0;
+  const customerDropOff = false;
 
   const editOrder = roles.canEditDetails && order.status !== 'completed';
 
@@ -119,9 +119,15 @@ export function resolveOrderActions(
       roles.canEditDetails &&
       order.status !== 'completed' &&
       order.status !== 'cancelled',
-    // Mijoz o'zi olib kelayotgan bo'lsa buyumlar «qabul qilish» oqimida
-    // yoziladi — bu yerda ikkinchi yo'l ochilmaydi.
-    addItems: editOrder && !customerDropOff,
+    // Server `ORDER_ITEM_REMOVE` amalini talab qiladi (default: faqat
+    // rahbar). Bu yerda ham tekshiramiz — aks holda operator ishlamaydigan
+    // tugmani bosib, 403 olardi.
+    removeItem:
+      Boolean(roles.canRemoveItem) &&
+      order.status !== 'completed' &&
+      order.status !== 'cancelled',
+    // Mijoz o‘zi olib keladigan buyurtma — faqat /intake da qabul qilinadi.
+    addItems: editOrder && !(pickupMode === 'customer' && order.status === 'pending'),
     customerDropOff,
     assignOnSiteWasher: roles.canManageFlow && isOnSite && beforeWorkshop,
     assignPickupDriver:
@@ -140,12 +146,9 @@ export function resolveOrderActions(
       order.status !== 'completed' &&
       order.status !== 'cancelled' &&
       order.status !== 'out_for_delivery',
-    customerCollect:
-      roles.canManageFlow &&
-      !isOnSite &&
-      deliveryMode === 'customer' &&
-      (order.status === 'packaged' || order.status === 'ready_for_delivery') &&
-      allPackaged,
+    // Mijoz o‘zi olib ketish — faqat «Tayyor buyurtmalar»da sex berishi +
+    // to‘lov bilan. Buyurtma sahifasida oddiy tasdiq yo‘q (pulsiz yopilmasin).
+    customerCollect: false,
     split: roles.canManageFlow && items.length > 1 && order.status !== 'completed' && order.status !== 'cancelled',
     // Yopish — yetkazishga chiqqanda va kassada osilgan to'lov bo'lmasa.
     closeOrder:
@@ -191,6 +194,13 @@ export function resolveOrderActions(
 export interface OrderItemActions {
   /** O'lcham / birlik narxini tuzatish. Nuqson va javon alohida. */
   edit: boolean;
+  /** Nuqson rasmi/izohi — olib kelishdan qadoqlashgacha. */
+  defect: boolean;
+  /**
+   * Javon raqami — faqat qadoqlashdan boshlab.
+   * Qabul/yuvishda chiqmasin (erta yozuv chalkashtiradi).
+   */
+  rack: boolean;
   /** O'chirish — oxirgi buyumni o'chirib bo'lmaydi (backend ham rad etadi). */
   remove: boolean;
   /** Yuvuvchilar jamoasi — faqat yuvish bosqichida. */
@@ -204,6 +214,22 @@ export interface OrderItemActions {
 /** Qayta yuvish mantiqiy bo'lgan bosqichlar. */
 const REWASHABLE_ITEM_STATUSES = ['washed', 'packaging', 'packaged'];
 
+/**
+ * Javon — qadoqlashda kiritiladi, keyin tuzatiladi.
+ * `physical-locations` dagi RACK_RELEVANT + `packaging` (yozish payti).
+ */
+const RACK_EDITABLE_ITEM_STATUSES = [
+  'packaging',
+  'packaged',
+  'pending_storage',
+  'in_storage',
+  'ready_for_delivery',
+  'out_for_delivery',
+];
+
+/** Oqimdan chiqqan — o'lcham/nuqson tahriri ma'nosiz. */
+const ITEM_CORRECTION_BLOCKED = new Set(['completed', 'cancelled', 'lost']);
+
 export function resolveOrderItemActions(
   order: OrderActionInput,
   item: { itemStatus: string },
@@ -214,16 +240,23 @@ export function resolveOrderItemActions(
   const editable = roles.canEditDetails && order.status !== 'completed';
   const itemCount = (order.items ?? []).length;
   const isOnSite = (order.fulfillmentMode ?? 'workshop') === 'on_site';
+  const status = item.itemStatus;
+  const canCorrectFields =
+    editable && !ITEM_CORRECTION_BLOCKED.has(status);
 
   return {
-    edit: editable,
-    remove: editable && itemCount > 1,
-    manageWashers: editable && item.itemStatus === 'washing',
-    managePackagers:
-      !isOnSite && editable && item.itemStatus === 'packaging',
+    edit: canCorrectFields,
+    defect: canCorrectFields,
+    rack:
+      canCorrectFields &&
+      !isOnSite &&
+      RACK_EDITABLE_ITEM_STATUSES.includes(status),
+    remove: editable && itemCount > 1 && status !== 'cancelled',
+    manageWashers: editable && status === 'washing',
+    managePackagers: !isOnSite && editable && status === 'packaging',
     rewash:
       editable &&
       roles.canManageFlow &&
-      REWASHABLE_ITEM_STATUSES.includes(item.itemStatus),
+      REWASHABLE_ITEM_STATUSES.includes(status),
   };
 }

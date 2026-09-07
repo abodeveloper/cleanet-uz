@@ -135,6 +135,8 @@ export function useCollectAdvance() {
     onSuccess: () => {
       invalidatePaymentQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ['orders', 'my-tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['orders', 'intake'] });
+      queryClient.invalidateQueries({ queryKey: ['orders', 'intake-count'] });
       appToast.success('toast.payments.advanceCollected');
     },
     onError: appToast.fromError,
@@ -158,6 +160,8 @@ export function useUpdateAdvance() {
     onSuccess: () => {
       invalidatePaymentQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ['orders', 'my-tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['orders', 'intake'] });
+      queryClient.invalidateQueries({ queryKey: ['orders', 'intake-count'] });
       appToast.success('toast.payments.advanceUpdated');
     },
     onError: appToast.fromError,
@@ -171,6 +175,8 @@ export function useCancelAdvance() {
     onSuccess: () => {
       invalidatePaymentQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ['orders', 'my-tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['orders', 'intake'] });
+      queryClient.invalidateQueries({ queryKey: ['orders', 'intake-count'] });
       appToast.success('toast.payments.advanceCancelled');
     },
     onError: appToast.fromError,

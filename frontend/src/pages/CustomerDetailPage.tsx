@@ -34,13 +34,12 @@ import {
   type UpdateCustomerFormData,
 } from '@/modules/customers';
 import {
-  resolveOrderPaymentDisplay,
-  orderPaidAmountTextClass,
   type Order,
 } from '@/modules/orders';
 import { CustomerFormFields } from '@/components/customers/CustomerFormFields';
 import { CustomerSegmentBadge } from '@/components/customers/CustomerSegmentBadge';
 import { CustomerBlacklistBadge } from '@/components/customers/CustomerBlacklistBadge';
+import { OrderPaymentBalanceCell } from '@/components/orders/OrderPaymentBalanceCell';
 import { PageHeader,
   LoadingState,
   ErrorAlert,
@@ -659,13 +658,9 @@ export function CustomerDetailPage() {
                       sortOrder={orderFilters.sortOrder!}
                       onSort={orderFilters.toggleSort!}
                     />
-                    <SortableTableHead
-                      label={t('common.fields.paid')}
-                      column="paidAmount"
-                      sortBy={orderFilters.sortBy!}
-                      sortOrder={orderFilters.sortOrder!}
-                      onSort={orderFilters.toggleSort!}
-                    />
+                    <TableHead className="whitespace-nowrap">
+                      {t('common.fields.remaining')}
+                    </TableHead>
                     <SortableTableHead
                       label={t('common.fields.createdAt')}
                       column="createdAt"
@@ -680,7 +675,6 @@ export function CustomerDetailPage() {
                 </TableHeader>
                 <TableBody>
                   {orders.map((order, index) => {
-                    const payment = resolveOrderPaymentDisplay(order);
                     return (
                       <TableRow
                         key={order.id}
@@ -699,9 +693,7 @@ export function CustomerDetailPage() {
                         </TableCell>
                         <TableCell>{formatMoney(order.totalAmount)}</TableCell>
                         <TableCell>
-                          <span className={orderPaidAmountTextClass(payment.state)}>
-                            {formatMoney(order.paidAmount)}
-                          </span>
+                          <OrderPaymentBalanceCell order={order} />
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                           {formatDateTime(order.createdAt)}

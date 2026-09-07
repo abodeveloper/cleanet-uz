@@ -81,6 +81,8 @@ export interface RecordAdjustmentInput {
   penaltyType?: string;
   recordedAt?: string;
   paidInCash?: boolean;
+  /** Jarima qaysi buyumga tegishli (yo'qolgan gilam) — hisobot uchun. */
+  orderItemId?: string;
 }
 
 export const payrollApi = {

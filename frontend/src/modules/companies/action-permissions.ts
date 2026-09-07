@@ -6,11 +6,14 @@
 export type CompanyActionCode =
   | 'intake_confirm'
   | 'warehouse_place'
-  | 'order_mark_urgent';
+  | 'dispatch_confirm'
+  | 'order_mark_urgent'
+  | 'order_item_remove'
+  | 'expense_approve';
 
 /**
  * Sozlamada tanlash mumkin bo'lgan rollar. Har amalda o'z ro'yxati:
- * sexga qabulni qadoqlovchi/yuvuvchi qiladi, shoshilinchga esa operator/kassir
+ * sexga qabulni qadoqlovchi/yuvuvchi qiladi, shoshilinchga esa operator
  * ko'taradi. Rahbar ro'yxatda yo'q — u har doim ruxsatli.
  */
 export type AssignableActionRole =
@@ -52,7 +55,11 @@ export const ASSIGNABLE_ROLES_BY_ACTION: Record<
 > = {
   intake_confirm: ['packager', 'washer'],
   warehouse_place: ['packager', 'washer'],
-  order_mark_urgent: ['operator', 'cashier'],
+  dispatch_confirm: ['packager', 'washer'],
+  order_mark_urgent: ['operator'],
+  order_item_remove: ['operator'],
+  // Kassani ushlab turadigan odam — kassir. Moliya menyusi boshqa rolda yo'q.
+  expense_approve: ['cashier'],
 };
 
 export function assignableRolesFor(
@@ -71,7 +78,13 @@ export const DEFAULT_ACTION_ROLES: Record<
 > = {
   intake_confirm: [],
   warehouse_place: [],
+  dispatch_confirm: [],
   order_mark_urgent: ['operator'],
+  // Default: faqat rahbar — buyum chiqarish pulga va mijoz bilan
+  // munosabatga tegadi.
+  order_item_remove: [],
+  // Default bugungi xatti-harakat: chiqimni faqat rahbar tasdiqlaydi.
+  expense_approve: [],
 };
 
 /** Forma uchun bo'sh grantlar (har ikkala rol). */

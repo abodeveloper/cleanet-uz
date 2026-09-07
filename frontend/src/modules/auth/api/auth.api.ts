@@ -106,7 +106,9 @@ export const authApi = {
       actionPermissions: {
         intake_confirm: serializeActionForm(data.intakePermissions),
         warehouse_place: serializeActionForm(data.warehousePermissions),
+        dispatch_confirm: serializeActionForm(data.dispatchPermissions),
         order_mark_urgent: serializeActionForm(data.urgentPermissions),
+        expense_approve: serializeActionForm(data.expenseApprovePermissions),
       },
       fieldRules: data.fieldRules,
       // Formadagi matnlar songa aylantiriladi; chegaralarni backend qisadi.

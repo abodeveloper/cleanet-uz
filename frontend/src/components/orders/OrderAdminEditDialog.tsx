@@ -36,6 +36,7 @@ function orderToAdminDefaults(order: OrderDetail): UpdateOrderAdminFormData {
     deliveryNotes: order.deliveryNotes ?? '',
     orderType: order.orderType === 'express' ? 'express' : 'standard',
     promisedAt: toDatetimeLocalValue(order.promisedAt),
+    onSiteScheduledAt: toDatetimeLocalValue(order.onSiteScheduledAt),
     discountEnabled: hasOrderPercentOrAmountDiscount(order),
     servicePriceEnabled: hasServicePriceOverrides(order),
     discountPercent: percent > 0 ? String(percent) : '',
@@ -47,12 +48,17 @@ function orderToAdminDefaults(order: OrderDetail): UpdateOrderAdminFormData {
 function payloadForSection(
   section: OrderAdminEditSection,
   data: UpdateOrderAdminFormData,
+  isOnSite: boolean,
 ): UpdateOrderAdminPayload {
   if (section === 'schedule') {
-    return {
-      orderType: data.orderType,
-      promisedAt: data.promisedAt,
-    };
+    // Joyida yuvishda tur ham, mustaqil va'da sanasi ham yo'q — server
+    // ularni rad etadi. Tahrir qilinadigan yagona vaqt — tashrif.
+    return isOnSite
+      ? { onSiteScheduledAt: data.onSiteScheduledAt }
+      : {
+          orderType: data.orderType,
+          promisedAt: data.promisedAt,
+        };
   }
   if (section === 'notes') {
     return {
@@ -99,10 +105,11 @@ export function OrderAdminEditDialog({
   }, [open, order, form]);
 
   const orderType = useWatch({ control: form.control, name: 'orderType' });
+  const isOnSite = order.fulfillmentMode === 'on_site';
 
   const onSubmit = async (data: UpdateOrderAdminFormData) => {
     if (!section) return;
-    await updateOrder.mutateAsync(payloadForSection(section, data));
+    await updateOrder.mutateAsync(payloadForSection(section, data, isOnSite));
     onOpenChange(false);
   };
 
@@ -132,7 +139,16 @@ export function OrderAdminEditDialog({
       isSubmitting={updateOrder.isPending}
       className="sm:max-w-lg"
     >
-      {section === 'schedule' ? (
+      {section === 'schedule' && isOnSite ? (
+        <FormInput
+          name="onSiteScheduledAt"
+          type="datetime-local"
+          label={t('createOrder.fields.onSiteScheduledAt')}
+          hint={t('createOrder.fields.onSiteScheduledAtHint')}
+        />
+      ) : null}
+
+      {section === 'schedule' && !isOnSite ? (
         <>
           <FormSelect
             name="orderType"

@@ -57,7 +57,7 @@ describe('korxona amal huquqlari', () => {
     expect(roles).toContain(UserRole.WASHER);
   });
 
-  it('sexga qabul va omborga qadoqlovchi va yuvuvchiga berish mumkin', () => {
+  it('sexga qabul, ombor va sexdan berish rollari', () => {
     expect(COMPANY_ACTION_CATALOG[INTAKE].assignableRoles).toEqual([
       UserRole.PACKAGER,
       UserRole.WASHER,
@@ -66,6 +66,28 @@ describe('korxona amal huquqlari', () => {
       UserRole.PACKAGER,
       UserRole.WASHER,
     ]);
+    expect(
+      COMPANY_ACTION_CATALOG[COMPANY_ACTIONS.DISPATCH_CONFIRM].assignableRoles,
+    ).toEqual([UserRole.PACKAGER, UserRole.WASHER]);
+  });
+
+  it('chiqimni tasdiqlash — default faqat rahbar, kassir sozlanadi', () => {
+    const APPROVE = COMPANY_ACTIONS.EXPENSE_APPROVE;
+    // Default bugungi xatti-harakat: kassirga ruxsat berilmagan.
+    expect(resolveActionRoles(APPROVE, null)).toEqual([UserRole.COMPANY_ADMIN]);
+    expect(canRoleDoAction(UserRole.CASHIER, APPROVE, null)).toBe(false);
+    // Sozlansa — kassir ham tasdiqlaydi.
+    expect(
+      canRoleDoAction(UserRole.CASHIER, APPROVE, {
+        [APPROVE]: [UserRole.CASHIER],
+      }),
+    ).toBe(true);
+    // Boshqa rol katalogda yo'q — sozlansa ham o'tmaydi.
+    expect(
+      canRoleDoAction(UserRole.OPERATOR, APPROVE, {
+        [APPROVE]: [UserRole.OPERATOR],
+      }),
+    ).toBe(false);
   });
 
   it('default rollar assignable yoki rahbar bo‘lishi kerak (katalog izchilligi)', () => {

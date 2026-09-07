@@ -232,6 +232,78 @@ degani shu. Yangi ro'yxat yozsang shu funksiyani chaqir, o'z CASE'ingni yozma
   tugmasi ortida. Tahrir oynasida maydon ochiq — u yerda o'zgartirish ataylab
   qilinadi.
 
+### Joyida yuvishda TUR ham, SHOSHILINCH ham YO'Q (MUHIM)
+
+`order_type` — buyum SEXGA ketganda kelishiladigan muddat. Joyida yuvishda
+buyum hech qayerga ketmaydi: yuvuvchi manzilga boradi, ish o'sha kuni
+boshlanib o'sha kuni tugaydi. Shuning uchun u yerda standart/tezkor
+tushunchasi **mavjud emas** — yashirilgan emas, YO'Q.
+
+- `orders.order_type` = **NULL** (ustun nullable). Soxta `standard` yozilsa
+  «Tezkor» filtri, navbat tartibi va hisobotlarning tur kesimi joyida
+  yuvishni ham sex buyurtmasidek sanardi.
+- **Va'da = TASHRIF VAQTI.** `promised_at` — `on_site_scheduled_at` ning
+  ko'zgusi (`onSiteVisitPromise`). Kun soni ham, `promise_hour` ham,
+  `auto_promise_enabled` o'chirgichi ham bunga taalluqli emas: o'chiriladigan
+  avtomatika yo'q.
+- **`promise_manual` joyida yuvishda ishlamaydi** — `refresh()` uni ataylab
+  chetlab o'tadi, aks holda tashrif ko'chirilganda muddat eski sanada qotib
+  qolardi.
+- Server yozuvni HIMOYA QILADI: yaratishda tur jimgina tashlanadi (eski
+  mijoz baribir yuboradi), admin tahririda esa `orderType`/`promisedAt`
+  berilsa **BadRequest** — jimgina e'tiborsizlik «saqladim» degan yolg'on
+  taassurot qoldirardi. Tahrir qilinadigan yagona vaqt — tashrif.
+- **Shoshilinch ham yo'q** (`is_urgent` = false). Shoshilinch — NAVBATDAGI
+  o'rin, joyida yuvishda esa navbat emas **TASHRIF JADVALI** bor: «tezroq
+  bo'lsin» degani tashrif vaqtini oldinga surish. Bayroqni saqlab qo'yish
+  hech narsani harakatga keltirmaydigan ikkinchi «ustuvorlik» tushunchasini
+  paydo qilardi. `PATCH /orders/:id/urgent` joyida yuvishda **BadRequest**.
+- **Yuvuvchining navbati — tashrif vaqti bo'yicha.** `applyQueueRankOrder`
+  bu yerda chaqirilmaydi: u hech narsani ajratmagach ro'yxat jimgina
+  `createdAt` ga tushib qolardi (`pickup_scheduled_at` joyida yuvishda
+  har doim bo'sh). Tartib: `on_site_scheduled_at` ASC NULLS LAST.
+- **Tashrif eslatmasi** (`pickupReminders` → «Tashrifgacha … qoldi») endi
+  `on_site_scheduled_at` ni ham so'raydi. Ilgari faqat
+  `pickup_scheduled_at` bo'yicha qidirilar, ya'ni kod bor edi-yu, unga
+  hech qanday joyida-yuvish buyurtmasi tushmasdi.
+- **«Topshirish muddati o'tgan» YO'Q.** Muddat signali TASHRIF haqida
+  («Tashrif bugun» / «Tashrif vaqti o'tgan», `DeadlineSource = 'visit'`) va
+  faqat yuvuvchi YETIB BORMAGUNCHA (`picked_up_at` bo'sh) ko'rinadi. U
+  kelgach belgi so'nadi — tashrif vaqti tabiiy ravishda o'tmishda qoladi,
+  aks holda 7 kun davom etayotgan ishda «kechikkan» abadiy osilib turardi.
+  Yopilgan buyurtmada «vaqtida/kechikib topshirildi» ham chiqmaydi: ish
+  tugashini tashrif BOSHLANISHI bilan solishtirish har doim «kechikdi»
+  berardi. Qaror bitta joyda — `resolveOrderDeadline`, shuning uchun
+  `DeadlineBadge` ga `fulfillmentMode` va `pickedUpAt` uzatilishi SHART.
+- Xuddi shu qoida serverda: `effectiveDeadlineSql` joyida yuvish uchun
+  yetib kelingandan keyin NULL qaytaradi («Kechikkan» filtri va sonlari),
+  `promiseDeadlineReminders` esa joyida yuvishni umuman o'tkazib yuboradi.
+- **Yangi «tashrif o'tkazib yuborildi» bildirishnomasi ATAYLAB
+  qo'shilmagan**: tashrif vaqti o'tib ketgani ro'yxatda va vazifa
+  kartasida qizil belgi bo'lib turadi — foydalanuvchi buni «yuvuvchiga
+  eslatib turadigan» signal deb ta'riflagan, ya'ni belgi yetarli.
+- Shoshilinch/tezkor eslatmalarining joyida-yuvish shoxlari va ularning
+  xabar kalitlari (`*_onsite`) o'chirildi — ular o'lik qolardi.
+
+Formada **bajarish turi BIRINCHI savol** — u ro'yxatning bir qiymati emas,
+savollar to'plamini ajratuvchi ayri. Undan keyin faqat o'sha oqim maydonlari
+chiqadi. Ilgari tur, shoshilinch va «Va'da muddati» ikkala rejimda ham
+so'ralar, operator esa Tashrif vaqti bilan Va'da muddatini yonma-yon ko'rib
+chalkashardi (va'dani to'ldirsa `promise_manual` yonardi).
+
+Sidebar «Buyurtmalar» qizil badge'i joyida yuvuvchiga ko'rsatilmaydi: uning
+ro'yxati `on_site` bilan chegaralangan, badge sanaydigan buyurtmalar esa
+sexniki — bosilganda bo'sh ro'yxat ochilardi.
+
+**Alohida modul/entity qilinmagan va bu ATAYLAB**: pul, mijoz, ish haqi,
+kassa, hisobot, bildirishnoma ikkala rejimda bir xil — ajratish butun moliya
+qatlamini ikki nusxaga aylantirardi. Ajratish TO'G'RI joyda: servis
+(`order-on-site.service.ts`), ro'yxat scope'i (`ordersFulfillmentScope`) va
+qabul formasidagi ayri.
+
+Guardlar: `modules/orders/on-site-no-order-type.spec.ts` (backend) va
+`frontend/src/modules/orders/on-site-no-order-type.spec.ts`.
+
 ### Kim shoshilinchga ola oladi
 
 `COMPANY_ACTIONS.ORDER_MARK_URGENT` — sozlanadigan amal (default: operator +
@@ -246,6 +318,150 @@ rahbar; kassirga ham berish mumkin). Endpoint `PATCH /orders/:id/urgent`,
   (`Hammasi | Shoshilinch | Tezkor | Kechikkan`) va sidebar «Buyurtmalar»
   bandidagi qizil badge (`NavBadgeKey: 'urgent'`, soni `ops-counts` dan).
   `/orders?urgent=true` havola qilinadi.
+
+## Buyurtma moduli — sohalarga bo'lingan (MUHIM)
+
+`orders.service.ts` 10 800 qatorga yetgan edi: unga tegishga qo'rqiladigan,
+qidiruvsiz o'qib bo'lmaydigan fayl. Endi u BOSQICH bo'yicha bo'lingan —
+har fayl buyurtmaning bitta bosqichiga javob beradi:
+
+| Fayl | Nima uchun javobgar |
+|---|---|
+| `order-support.service.ts` | Sohalar ORASIDA ulashiladigan hisob: summa, holat, jamoa ulushlari, `findOne` |
+| `order-query.service.ts` | Faqat O'QISH: ro'yxatlar, navbatlar, hisoblar, tafsilot |
+| `order-intake.service.ts` | Qabul: olib kelish, mijoz keltirishi, sexga topshirish |
+| `order-workshop.service.ts` | Sex: o'lchash, yuvish, quritish, qadoqlash, jamoa |
+| `order-on-site.service.ts` | Joyida yuvish (mijoz manzilida) |
+| `order-delivery.service.ts` | Yetkazish, ombor, qaytarish, ajratish (split) |
+| `orders.service.ts` | Buyurtmaning o'zi: ochish, tahrir, bekor qilish, shoshilinch |
+
+**Qoidalar:**
+- Yangi metodni O'Z bosqichi fayliga yoz. Qaysi fayl ekani noaniq bo'lsa —
+  «buyum shu paytda qayerda?» degan savolga javob ber.
+- `order-support.service.ts` — «boshqa joyga to'g'ri kelmagan hamma narsa»
+  emas. U yerga faqat IKKI va undan ortiq soha ishlatadigan narsa qo'shiladi.
+  O'lchangan holat: 63 ta yordamchidan atigi 18 tasi shunday edi.
+- Bog'lanish yo'nalishi: sohalar `support` ni biladi, `support` sohalarni
+  bilmaydi. Aylanma bog'lanish chiqmasin.
+- Controller — bitta (`orders.controller.ts`), u kerakli servisni chaqiradi.
+  Marshrutlar O'ZGARMAGAN: bo'linish faqat ichki tuzilma.
+
+**Drift-guardlar butun PAPKANI o'qiydi**, bitta faylni emas
+(`notification-activity-coverage.spec.ts`, `order-queue-rank.spec.ts`).
+Bo'linishda ular «hodisa yozilmaydi» deb qizil bo'lgan edi — yangi servis
+ajratsang, guard uni o'zi ko'radi, ro'yxatga qo'shish shart emas.
+
+## Buyum buyurtmadan CHIQIB KETISHI (MUHIM)
+
+Buyum oqimdan chiqib ketishi mumkin, lekin **tarixda qoladi**. Ikki yo'l:
+`cancelled` (bekor qilindi) va `lost` (yo'qoldi). Ikkalasi ham **terminal**.
+
+**Yagona manba:** `common/enums` → `TERMINAL_ITEM_STATUSES` +
+`isTerminalItemStatus()`. Buyum holatini tekshiradigan yangi kod yozsang shu
+funksiyani chaqir, o'z ro'yxatingni yozma.
+
+Terminal buyum:
+- **hisobga kirmaydi** — `recalculateOrderTotal` uni o'tkazib yuboradi, ya'ni
+  mijoz u uchun to'lamaydi;
+- **yopilishni to'smaydi** — `syncOrderStatus` faqat TIRIK buyumlarni sanaydi.
+  Ilgari `every(s => COMPLETED)` edi va bitta chiqib ketgan buyum buyurtmani
+  abadiy ochiq qoldirardi;
+- **navbatlarda ko'rinmaydi** — navbatlar aniq holatlar bo'yicha filtrlanadi,
+  qo'shimcha filtr shart emas.
+
+Barcha buyum chiqib ketsa buyurtmaning o'zi ham `cancelled` bo'ladi (himoya
+shoxi: oxirgi tirik buyumni chiqarish taqiqlangan, shuning uchun bu holatga
+odatda yetib bo'lmaydi).
+
+**Uch narsa ATAYLAB ajratilgan** (yo'qolgan buyumda):
+1. **Buyum** — `lost`, `lost_from_status` bilan. Topilsa AYNAN o'sha bosqichga
+   qaytariladi (`/orders/items/:id/found`) — gilam omborda boshqa joydan
+   chiqib qolishi amalda uchraydi.
+2. **Mijoz** — yo'qolgan buyum uchun haq olinmaydi (avtomatik). Tovon esa
+   alohida: `ExpenseCategory.COMPENSATION` («Mijozga tovon») — kassadan
+   chiqim, moliya hisobotida ko'rinadi. Tizimda «korxona mijozga qarzdor»
+   balansi YO'Q va u ataylab qo'shilmagan (qarz hisobini butun tizim bo'ylab
+   o'zgartirardi).
+3. **Xodim** — javobgarlik alohida `StaffLiability` jarimasi
+   (`StaffPenaltyType.LOST_ITEM`), uni admin qo'yadi.
+
+**Tovon va jarima BUYUMGA bog'lanadi.** `expenses.order_item_id` va
+`payroll_adjustments.order_item_id` — shu bog'lanishsiz «yo'qotishlar bizga
+qancha turdi?» degan savolga javob berib bo'lmasdi (izohdagi matnni qo'lda
+o'qish kerak edi). Hisobot: **Hisobotlar → Moliya → Yo'qotishlar**
+(`GET /reports/losses`), sof zarar = tovon − jarima.
+
+**Ikkalasi ham MAJBURIY EMAS va bu ataylab.** Tovon summasi mijoz bilan
+kelishiladi, aybdor esa ko'pincha darrov ma'lum bo'lmaydi. Agar tizim ularni
+yo'qotish oynasida talab qilsa, xodim o'ylamay raqam yozib o'tib ketardi va
+hisobot soxta bo'lardi. Shuning uchun yo'qotish `unresolved` bo'lib TURADI —
+buyum sahifasida ham, hisobotda ham ko'rinadi, lekin hech narsa to'silmaydi.
+
+**Bajarilgan ish haqi SAQLANADI.** Yuvuvchi gilamni yuvgan bo'lsa, ishi
+bajarilgan — `work_log` `counted` bo'lib qoladi. Yo'qotish uchun javobgarlik
+boshqa masala, ikkisini aralashtirmaymiz.
+
+**Ortiqcha to'lov avtomatik qaytarilmaydi.** Buyum chiqarilganda summa
+kamayadi va mijoz ko'proq to'lagan bo'lishi mumkin. Javobda `overpaidAmount`
+qaytadi — tizim KO'RSATADI, lekin kassadan admin bilmagan holda pul
+chiqmaydi. Qaytarish mavjud «refund» orqali, admin qaroriga ko'ra.
+
+**QABULDA «KELMADI» — o'chirish EMAS.** Haydovchi yozgani bilan sexga
+kelgani mos kelmasa, qabul qiluvchida `PATCH /orders/items/:id/not-arrived`
+bor. Nega o'chirish tugmasi berilmagan: bu kiritish xatosi emas, IKKI ODAM
+o'rtasidagi nomuvofiqlik va qabul qiluvchi uchta ehtimolni farqlay olmaydi
+(haydovchi noto'g'ri yozdimi, buyum yo'lda yo'qoldimi, mijoz qaytarib oldimi).
+O'chirish tugmasi YO'QOLGAN gilamni bir bosishda «xato yozuv»ga aylantirib
+yuborardi — izsiz, va buni eng kam ma'lumotga ega odam qilardi.
+
+Shuning uchun qabul qiluvchining vazifasi — XABAR BERISH:
+- buyum `lost` bo'ladi (`lost_from_status = pending_intake`);
+- xabar BIRINCHI NAVBATDA **haydovchiga** ketadi — u hali yaqin va buyum
+  mashinasida bo'lishi mumkin (`ORDER_ITEM_NOT_ARRIVED`, `ORDER_ITEM_LOST`
+  dan ataylab alohida hodisa turi: auditoriyasi boshqacha);
+- mashinadan topilsa «Topildi» uni AYNAN qabul kutish holatiga qaytaradi;
+- xato yozuvmi yoki haqiqiy yo'qotishmi — RAHBAR hal qiladi.
+
+Nazorat xabarida IKKI odam ham nomi bilan turadi: «Qabul qilmoqda: …»
+(aktyor) va «Olib kelgan: …» (haydovchi, `data.driverRole/driverName`).
+Nomuvofiqlik — ikki odam o'rtasidagi masala, shuning uchun rahbar xabardan
+chiqmay ikkalasiga ham qo'ng'iroq qila olishi kerak.
+
+**Rahbarda IKKI qaror bo'lishi shart** (`lost` buyum menyusida):
+1. **«Topildi»** — buyum topildi, oldingi bosqichiga qaytadi;
+2. **«Xato yozuv edi — bekor qilish»** — bunday buyum umuman bo'lmagan.
+Ikkinchisisiz xato yozuv abadiy «yo'qolgan» bo'lib osilib qolardi va
+yo'qotish hisobotini ifloslantirardi. Bekor qilishda yo'qotish izlari
+(`lost_*`) tozalanadi, `cancelled_from_status` esa HAQIQIY bosqichni
+saqlaydi (`lost` emas).
+
+**QABULDA ORTIQCHA — bu yerda QO'SHISHGA ruxsat bor** (`POST
+/orders/:id/items/at-intake`, `ORDER_ITEM_EXTRA_ARRIVED`). Nega qoida
+teskari: yetib kelmagan buyumda uchta ehtimol bor va qabul qiluvchi
+ularni farqlay olmaydi, ortiqcha buyumda esa gilam JISMONAN shu yerda
+turibdi — ro'yxatga kirmasa umuman kuzatilmaydi (yuvilmaydi, hisobga
+tushmaydi, javobgar yozilmaydi). Qo'shish hech narsani buzmaydi: yozuv
+jurnalga tushadi, rahbar keyin bekor qila oladi. Qabul qiluvchi faqat
+XIZMAT va SONNI beradi — narx katalogdan (tijorat qarori sexda
+o'zgartirilmaydi), o'lcham ixtiyoriy.
+
+**Chiqib ketgan buyum qatordan YO'QOLMAYDI.** Qabul kartochkasida ham,
+buyurtma sahifasida ham u chizilgan holda, qizil belgi bilan turadi. Aks
+holda belgilagan odam «hech narsa bo'lmadi» deb o'ylardi va amal
+o'chirishdan farq qilmasdi.
+
+Ruxsat: alohida amal EMAS — `INTAKE_CONFIRM`. Kim qabul qila olsa,
+nomuvofiqlikni ham qayd eta oladi. Bu huquq ataylab tor: buyumni faqat
+`pending_intake` bosqichida va faqat shu sabab bilan chiqaradi. Oxirgi
+qabul kutayotgan buyumni «kelmadi» qilib bo'lmaydi — hech narsa kelmagani
+boshqa hodisa.
+
+**`deleteOrderItem` endi faqat `pending` buyum uchun** — «bu qator xato
+kiritilgan» holati. Ish boshlangan buyum O'CHIRILMAYDI, u BEKOR QILINADI,
+aks holda kim/qachon/nega degan savolga javob beradigan iz yo'qolardi.
+
+Ruxsat: `COMPANY_ACTIONS.ORDER_ITEM_REMOVE` — sozlanadigan amal (default
+faqat rahbar, operatorga sozlamadan berish mumkin).
 
 ## Buyurtma tarixi (jurnal) — yozish qoidalari (MUHIM)
 
@@ -278,6 +494,43 @@ javob bersin: **KIM, NIMANI, NIMADAN NIMAGA.**
 **Guard:** `notification-activity-coverage.spec.ts` — bildirishnoma routeri
 kutayotgan hodisa haqiqatan yozilishini tekshiradi (o'lik shox bo'lmasin).
 
+### Tarixni EKRANDA ko'rsatish (MUHIM)
+
+Jurnalga yozilgan hodisa avtomatik o'qiladigan bo'lib qolmaydi — matn
+frontendda yoziladi. `OrderActivityType` ga yangi qiymat qo'shsang **uch
+joyni** ham yangila, aks holda ekranda xom kalit (`order_item_lost`)
+chiqadi:
+
+1. `frontend/src/modules/orders/utils/order-activity.ts` →
+   `describeOrderActivity` da `case` (tafsilotli matn: KIM, NIMANI,
+   NIMADAN NIMAGA). Zaxira sifatida `default` shoxi
+   `auditHub.orders.activity.<type>` nomiga tushadi — ya'ni qisqa nom
+   BARCHA turlar uchun **majburiy**, tafsilotli matn esa ixtiyoriy.
+2. `frontend/src/i18n/locales/*` — **to'rtala tilda**:
+   `orderDetail.activity.*` (tafsilot) va `auditHub.orders.activity.*`
+   (jurnal ustunidagi qisqa nom).
+3. `frontend/src/components/orders/activity-type-icon.ts` — ikonka
+   (mobil shu faylni re-eksport qiladi).
+
+**Qoidalar:**
+- **Summa `formatMoney` bilan.** `metadata.amount` bazadan «150000.00»
+  bo'lib keladi; xom holda «To'lov qabul qilindi: 150000.00» chiqadi.
+  Shu uchun `moneyLabel()` ishlat.
+- **Ixtiyoriy qism — `segment()` bilan** (` · sabab: …`). Ma'lumot
+  bo'lmasa qism butunlay tushib qoladi, ya'ni har kombinatsiya uchun
+  alohida kalit yozish shart emas.
+- **Yo'q ma'lumot haqida gapirma.** Buyurtma yaratilganda buyum hali
+  kiritilmagan bo'lishi ODATIY (haydovchi olib keladi), shuning uchun
+  «0 ta buyum» yozilmaydi — `orderCreatedEmpty` ishlatiladi.
+- **Sana `order-changes.ts` dagi `DATE_FIELDS` ga qo'shilsin**, aks holda
+  `metadata.changes` da xom ISO satri ko'rinadi.
+
+**Guard:** `frontend/src/modules/orders/utils/order-activity-coverage.spec.ts`
+— backenddagi enum'ni o'qiydi, har bir turni haqiqatan CHIZIB ko'radi va
+xom kalit, bo'sh matn yoki to'ldirilmagan `{{parametr}}` qolsa qizil
+bo'ladi; qisqa nom to'rtala tilda borligini ham tekshiradi.
+`npm test` va `npm run build` da ishlaydi.
+
 ## Bildirishnoma mavzulari — to'liqlik qoidasi (MUHIM)
 
 Har bir yuboriladigan bildirishnoma «Sozlamalar → Bildirishnomalar» sahifasidagi
@@ -307,6 +560,51 @@ Zaxira kerak bo'lsa qiymatni kalit bilan solishtir.
 yuboriladigan `customer_*` mavzular xaritada borligini, (b) har bir misolda `id`
 borligini, (c) **to'rtala lokal faylda** mavzu nomi va misol tarjimasi borligini
 tekshiradi.
+
+## Hodisa yetkazish kafolati — navbat (outbox)
+
+Hodisadan chiqadigan ish (bildirishnoma, sifat qo'ng'irog'i, sotuv
+konversiyasi) **jarayon ichidagi hodisadan** emas, **bazadagi navbatdan**
+bajariladi. `order_activity_logs` ga yozuv tushganda `event_outbox` ga ham
+qator tushadi — **bir tranzaksiyada**. Shuning uchun «hodisa yozildi, lekin
+ish bajarilmadi» degan holat bo'lishi mumkin emas.
+
+Qatorni ikki yo'l ishlaydi va ikkalasi ham uni ATOMAR egallaydi
+(`pending → processing`), shuning uchun bir ish ikki marta bajarilmaydi:
+- **tez yo'l** — `OutboxEventsListener`, commitdan darhol keyin;
+- **zaxira yo'l** — `OutboxService.drainDue()`, har daqiqada.
+
+Har ISTE'MOLCHI o'z qatorini oladi (`consumer`): bildirishnoma, sifat
+qo'ng'irog'i, sotuv konversiyasi. Bittasi yiqilsa boshqasi ta'sirlanmaydi va
+faqat yiqilgani qayta uriniladi.
+
+**Yangi iste'molchi qo'shish** (`common/outbox/outbox-consumer.ts`):
+1. `OutboxConsumer` ga kalit va `OUTBOX_CONSUMER_TRIGGERS` ga qaysi
+   hodisalarda uyg'onishi (`'all'` yoki ro'yxat);
+2. o'z modulida `OutboxHandler` ni amalga oshirib eksport qilish;
+3. `OutboxModule` dagi `OUTBOX_HANDLERS` ro'yxatiga qo'shish;
+4. migratsiyada `event_outbox_consumer_enum` ga qiymat qo'shish.
+
+**Handler IDEMPOTENT bo'lishi SHART** — navbat kamida bir marta yetkazadi,
+ba'zan ko'proq. Handler ichida xatoni YUTMANG: navbat uni ushlaydi, yozadi va
+qayta uradi. `try/catch` bilan yutish navbatni ma'nosiz qiladi.
+
+Xato bo'lsa qator `pending` qoladi va backoff bilan (1/5/15/60/360 daqiqa)
+qayta uriniladi; urinishlar tugagach `failed` bo'lib **qoladi** (o'chmaydi).
+
+**Amaliy qoidalar:**
+- `activityLogService.log()` chaqirsang ish o'zi navbatga tushadi — qo'lda
+  `emit` qilma va hodisaga yangi `@OnEvent` tinglovchi osma (u navbatdan
+  tashqarida qoladi, ya'ni kafolatsiz bo'ladi).
+- Xabar yetib bormasa birinchi qaraydigan joy — super admindagi **«Hodisa
+  navbati»** (`/platform/outbox`): holat, urinishlar soni va oxirgi xato
+  ko'rinadi, sababni tuzatgach o'sha yerdan qayta urinishga qo'yiladi.
+  Ilgari bunday holat faqat logga yozilib yo'qolardi.
+- Qayta urinish takror xabar yaratmaydi: `notifications.source_activity_id`
+  bo'yicha qisman unikal indeks buni bazada to'sib qo'yadi. Yangi ichki xabar
+  yo'li yozsang shu kalitni uzat.
+- Vaqtli eslatmalar (scheduler) navbatdan O'TMAYDI — ular hodisadan emas,
+  vaqtdan kelib chiqadi va o'z `claim()` kaliti bilan takrorlanmaydi.
 
 **Kanal holati:** Telegram real ishlaydi (platforma/korxona boti). SMS —
 `sms.channel.ts` hozircha faqat log qiladi, provayder ulanmagan.

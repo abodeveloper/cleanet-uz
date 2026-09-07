@@ -21,6 +21,7 @@ import {
   PauseCircle,
   Percent,
   PhoneCall,
+  ReceiptText,
   RotateCcw,
   Scale,
   ShieldAlert,
@@ -92,6 +93,9 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   on_site_reminder: AlarmClock,
   on_site_rewash_requested: RotateCcw,
   on_site_completed: CircleCheck,
+  // Sexga qabul
+  intake_pending: PackagePlus,
+  customer_dropoff_waiting: PackagePlus,
   // Yuvish navbati
   pickup_items_recorded: Droplets,
   order_items_added: PackagePlus,
@@ -110,6 +114,10 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   delivery_reminder: AlarmClock,
   delivery_completed: CircleCheck,
   returned_from_delivery: Undo2,
+  dispatch_staff_handed: PackageOpen,
+  dispatch_driver_received: PackageCheck,
+  dispatch_confirmed: PackageCheck,
+  dispatch_undone: Undo2,
   // To'lovlar
   payment_received: Wallet,
   payment_collected_by_driver: HandCoins,
@@ -127,6 +135,9 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   storage_confirmed: Warehouse,
   storage_retrieval_prior: CalendarClock,
   storage_retrieval_today: CalendarClock,
+  promise_deadline_prior: CalendarClock,
+  promise_deadline_today: CalendarClock,
+  promise_deadline_overdue: AlertTriangle,
   // Qayta qo'ng'iroq
   followup_reminder: PhoneCall,
   // Sifat nazorati
@@ -134,6 +145,10 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   quality_complaint: MessageSquareWarning,
   // Qarz muddati
   debt_reminder: CalendarClock,
+  // Chiqim tasdig'i
+  expense_pending: ReceiptText,
+  expense_approved: CircleCheck,
+  expense_rejected: Ban,
   // Xavfsizlik
   security_new_device: ShieldCheck,
   security_login_bruteforce: ShieldAlert,
@@ -155,6 +170,7 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   payment_handover_rejected: 'danger',
   waiver_rejected: 'danger',
   quality_complaint: 'danger',
+  expense_rejected: 'danger',
   security_login_bruteforce: 'danger',
   subscription_expired: 'danger',
   subscription_cancelled: 'danger',
@@ -174,8 +190,12 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   on_site_reminder: 'warning',
   delivery_reminder: 'warning',
   debt_reminder: 'warning',
+  expense_pending: 'warning',
   storage_retrieval_prior: 'warning',
   storage_retrieval_today: 'warning',
+  promise_deadline_prior: 'warning',
+  promise_deadline_today: 'warning',
+  promise_deadline_overdue: 'danger',
   subscription_expiring: 'warning',
   returned_from_delivery: 'warning',
   item_rewash: 'warning',
@@ -188,7 +208,10 @@ const MSG_TONE: Partial<Record<string, NotificationTone>> = {
   payment_handover_rejected_debt: 'danger',
   waiver_rejected: 'danger',
   quality_complaint: 'danger',
+  expense_rejected: 'danger',
 
+  expense_pending: 'warning',
+  expense_pending_employee: 'warning',
   debt_prior: 'warning',
   debt_today: 'warning',
   express_waiting: 'warning',

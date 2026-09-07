@@ -107,17 +107,30 @@ export class NotificationsService {
 
   // Router natijasini saqlaydi va yetkazadi. actorId — hodisani yuzaga keltirgan foydalanuvchi
   // (o'ziga bildirishnoma yubormaymiz).
+  /**
+   * `sourceActivityId` — xabarni yuzaga keltirgan jurnal yozuvi. Navbat
+   * (outbox) qayta urinsa, shu kalit bo'yicha ichki xabar IKKINCHI marta
+   * yozilmaydi (`notifications` dagi qisman unikal indeks).
+   */
   async deliver(
     companyId: string,
     inApp: RoutedNotification[],
     outbound: RoutedOutbound[],
     actorId?: string | null,
+    sourceActivityId?: string | null,
   ): Promise<void> {
     for (const routed of inApp) {
       // Korxona sozlamasi bo'yicha shu tur ichki bildirishnomasi o'chirilgan bo'lsa — o'tkazamiz.
       if (!(await this.settings.isTypeEnabled(companyId, routed.type)))
         continue;
-      await this.createInApp(companyId, routed, actorId);
+      const created = await this.createInApp(
+        companyId,
+        routed,
+        actorId,
+        sourceActivityId,
+      );
+      // Takror urinish: xabar allaqachon bor — Telegramga qayta yubormaymiz.
+      if (!created) continue;
       await this.maybeSendStaffTelegram(companyId, routed, actorId);
     }
     for (const message of outbound) {
@@ -181,13 +194,61 @@ export class NotificationsService {
     });
   }
 
+  /**
+   * Ichki xabarni yozadi. `false` qaytarsa — yozilmadi: yo aktyorning o'z
+   * amali, yo shu hodisadan shu odamga allaqachon yozilgan (navbat qayta
+   * urinmoqda).
+   */
   private async createInApp(
     companyId: string,
     routed: RoutedNotification,
     actorId?: string | null,
-  ): Promise<void> {
+    sourceActivityId?: string | null,
+  ): Promise<boolean> {
     // O'z amali uchun bildirishnoma yaratmaymiz.
-    if (actorId && routed.recipientId === actorId) return;
+    if (actorId && routed.recipientId === actorId) return false;
+
+    // Manba bo'lsa — takrorlanmaslik bazada hal qilinadi: qayta urinishda
+    // `ON CONFLICT DO NOTHING` ishlaydi va hech narsa qo'shilmaydi.
+    if (sourceActivityId) {
+      const inserted = await this.repo
+        .createQueryBuilder()
+        .insert()
+        .into(Notification)
+        .values({
+          companyId,
+          recipientId: routed.recipientId,
+          category: routed.category,
+          type: routed.type,
+          title: routed.title,
+          body: routed.body ?? null,
+          // QueryBuilder jsonb ustunni funksiya deb o'qib qolmasin.
+          data: (routed.data ?? null) as never,
+          actorId: actorId ?? null,
+          sourceActivityId,
+          isRead: false,
+          readAt: null,
+        })
+        .orIgnore()
+        .returning('id')
+        .execute();
+      const insertedId = (inserted.raw as { id?: string }[] | undefined)?.[0]
+        ?.id;
+      // Hech narsa qo'shilmadi = shu hodisadan shu odamga allaqachon
+      // yozilgan (navbat qayta urinmoqda) — takror xabar bermaymiz.
+      if (!insertedId) return false;
+
+      // ENTITY qayta o'qiladi, `returning('*')` ning XOM qatori emas: xom
+      // qatorda ustunlar bazadagi nomda (`created_at`) va sana STRING bo'lib
+      // keladi, natijada `toDto` dagi `createdAt.toISOString()` yiqilardi.
+      // (Bu xato ichki xabar yozilgach yuz berardi: yozuv bazada bor, lekin
+      // ekranga uzatish va push ishlamasdi.)
+      const saved = await this.repo.findOne({ where: { id: insertedId } });
+      if (!saved) return false;
+      await this.pushCreated(companyId, routed.recipientId, saved);
+      await this.sendPush(companyId, routed);
+      return true;
+    }
 
     const entity = this.repo.create({
       companyId,
@@ -202,15 +263,23 @@ export class NotificationsService {
       readAt: null,
     });
     const saved = await this.repo.save(entity);
+    await this.pushCreated(companyId, routed.recipientId, saved);
+    await this.sendPush(companyId, routed);
+    return true;
+  }
 
-    const unreadCount = await this.unreadCount(companyId, routed.recipientId);
-    this.stream.pushToUser(routed.recipientId, {
+  /** Yangi xabarni ochiq oynaga (SSE) uzatadi va o'qilmaganlar sonini yangilaydi. */
+  private async pushCreated(
+    companyId: string,
+    recipientId: string,
+    saved: Notification,
+  ): Promise<void> {
+    const unreadCount = await this.unreadCount(companyId, recipientId);
+    this.stream.pushToUser(recipientId, {
       kind: 'notification',
       notification: this.toDto(saved),
       unreadCount,
     });
-
-    await this.sendPush(companyId, routed);
   }
 
   /**

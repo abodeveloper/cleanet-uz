@@ -12,12 +12,16 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequiresAction } from '../../common/decorators/requires-action.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
   CreateExpenseDto,
   ExpensesListQueryDto,
+  ExpensesSummaryQueryDto,
   RejectExpenseDto,
   UpdateExpenseDto,
 } from './dto/expense.dto';
@@ -36,7 +40,7 @@ const ALL_COMPANY_ROLES = [
 @ApiTags('Chiqimlar')
 @ApiBearerAuth()
 @Controller('expenses')
-@UseGuards(RolesGuard)
+@UseGuards(RolesGuard, ActionPermissionGuard)
 export class ExpensesController {
   constructor(private readonly expensesService: ExpensesService) {}
 
@@ -56,9 +60,16 @@ export class ExpensesController {
 
   @Get('summary')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
-  @ApiOperation({ summary: 'Chiqim jamlanmasi' })
-  summary() {
-    return this.expensesService.getSummary();
+  @ApiOperation({ summary: 'Chiqim jamlanmasi (sana oralig‘i bo‘yicha)' })
+  summary(@Query() query: ExpensesSummaryQueryDto) {
+    return this.expensesService.getSummary(query);
+  }
+
+  @Get('pending/count')
+  @RequiresAction(COMPANY_ACTIONS.EXPENSE_APPROVE)
+  @ApiOperation({ summary: 'Tasdiq kutayotgan chiqimlar soni (sidebar badge)' })
+  pendingCount() {
+    return this.expensesService.pendingCount();
   }
 
   @Get('payers')
@@ -87,15 +98,15 @@ export class ExpensesController {
   }
 
   @Patch(':id/approve')
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
-  @ApiOperation({ summary: 'Chiqimni tasdiqlash' })
+  @RequiresAction(COMPANY_ACTIONS.EXPENSE_APPROVE)
+  @ApiOperation({ summary: 'Chiqimni tasdiqlash (sozlanadigan amal)' })
   approve(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.expensesService.approve(id, user);
   }
 
   @Patch(':id/reject')
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
-  @ApiOperation({ summary: 'Chiqimni rad etish' })
+  @RequiresAction(COMPANY_ACTIONS.EXPENSE_APPROVE)
+  @ApiOperation({ summary: 'Chiqimni rad etish (sozlanadigan amal)' })
   reject(
     @Param('id') id: string,
     @Body() dto: RejectExpenseDto,

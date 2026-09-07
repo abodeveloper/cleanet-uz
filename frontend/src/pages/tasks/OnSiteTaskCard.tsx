@@ -33,6 +33,7 @@ import {
 } from "@/components/common";
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
+import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
 import { TeamShareList } from "@/components/orders/TeamShareList";
 import { PaymentCollectFields } from "@/components/orders/PaymentCollectFields";
 import { TeamShareFields } from "@/components/orders/TeamShareFields";
@@ -94,7 +95,6 @@ import {
   TaskCardOrderRef,
   TaskCardPhoneRow,
   TaskCardPricingFooter,
-  OrderBadges,
 } from "./taskCardParts";
 import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
 import {
@@ -571,19 +571,14 @@ export function OnSiteTaskCard({
     <>
       <Card
         className={orderCardHighlightClass({
-          orderType: task.orderType,
-          isUrgent: task.isUrgent,
+          // Tur ham, shoshilinch ham yo'q — faqat «bekor qilingan» ohangi
+          // qoladi. Ustuvorlikni tashrif vaqti aytadi (ro'yxat shu bo'yicha
+          // saralangan, yuqorida esa qolgan vaqt sanog'i turadi).
           status: task.status,
         })}
       >
         <CardHeader className="space-y-3 pb-3">
-          <OrderHighlightStrip
-            orderType={task.orderType}
-            isUrgent={task.isUrgent}
-            status={task.status}
-            urgentReason={task.urgentReason}
-            omitExpress
-          />
+          <OrderHighlightStrip status={task.status} />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-base font-normal">
               <TaskCardOrderRef
@@ -602,12 +597,15 @@ export function OnSiteTaskCard({
                     }
                   />
                 )}
-              <OrderBadges
-                orderType={task.orderType}
-                isUrgent={task.isUrgent}
-                reason={task.urgentReason}
+              {/* Muddat matni «Tashrif» deb yozilsin: joyida yuvishda
+                  va'da aynan tashrif vaqti, alohida sana yo'q.
+                  Tezkor badge YO'Q — joyida yuvishda tur bo'lmaydi,
+                  shoshilinchni esa yuqoridagi strip aytadi. */}
+              <DeadlineBadge
+                promisedAt={task.promisedAt}
                 status={task.status}
-                hideUrgent
+                fulfillmentMode="on_site"
+                pickedUpAt={task.pickedUpAt}
               />
               <StatusBadge status={stage} labels={stageLabels} />
             </div>
@@ -731,6 +729,9 @@ export function OnSiteTaskCard({
                   discountPercent={task.discountPercent}
                   discountValue={task.discountValue}
                   totalAmount={task.totalAmount}
+                  paidAmount={task.paidAmount}
+                  waivedAmount={task.waivedAmount}
+                  advanceTotal={task.advanceTotal}
                 />
               }
             />

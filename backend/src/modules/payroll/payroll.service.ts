@@ -40,6 +40,7 @@ import {
 import { assertManualPenaltyForRole } from '../../common/settings/penalty-types';
 import { LedgerService } from '../ledger/ledger.service';
 import { PeriodLockService } from '../../common/services/period-lock.service';
+import { ExpenseReimbursementService } from '../expenses/expense-reimbursement.service';
 import { FinancialAuditService } from '../../common/services/financial-audit.service';
 import { DomainAuditService } from '../../common/services/domain-audit.service';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
@@ -208,6 +209,7 @@ export class PayrollService {
     private readonly dataSource: DataSource,
     private readonly ledgerService: LedgerService,
     private readonly periodLock: PeriodLockService,
+    private readonly reimbursements: ExpenseReimbursementService,
     private readonly audit: FinancialAuditService,
     private readonly domainAudit: DomainAuditService,
     private readonly activityLogService: OrderActivityLogService,
@@ -351,6 +353,7 @@ export class PayrollService {
               : null,
           recordedAt: now,
           recordedById: user.userId,
+          orderItemId: dto.orderItemId ?? null,
           expenseId,
           paymentId,
         }),
@@ -480,7 +483,7 @@ export class PayrollService {
         }),
       );
 
-      await this.reallocateWorkerReimbursements(
+      await this.reimbursements.reallocate(
         manager,
         companyId,
         dto.workerId,
@@ -533,7 +536,7 @@ export class PayrollService {
 
       const saved = await manager.save(payment);
 
-      await this.reallocateWorkerReimbursements(
+      await this.reimbursements.reallocate(
         manager,
         companyId,
         saved.workerId,
@@ -575,63 +578,6 @@ export class PayrollService {
     });
   }
 
-  /**
-   * Xodimning barcha to'lovlarini cho'ntak chiqimlariga FIFO qayta taqsimlaydi.
-   * Qisman to'lov qo'llab-quvvatlanadi (90 + 10 = 100).
-   */
-  private async reallocateWorkerReimbursements(
-    manager: DataSource['manager'],
-    companyId: string,
-    workerId: string,
-  ) {
-    const expenses = await manager.find(Expense, {
-      where: {
-        companyId,
-        payerId: workerId,
-        paidBy: ExpensePaidBy.EMPLOYEE,
-        status: ExpenseStatus.APPROVED,
-      },
-      order: { spentAt: 'ASC', createdAt: 'ASC' },
-    });
-
-    for (const expense of expenses) {
-      expense.reimbursedAmount = '0.00';
-      expense.reimbursedAt = null;
-      expense.reimbursementPaymentId = null;
-    }
-
-    const payments = await manager.find(EmployeePayment, {
-      where: { companyId, workerId },
-      order: { paidAt: 'ASC', createdAt: 'ASC' },
-    });
-
-    for (const payment of payments) {
-      let left = Number(payment.amount);
-      if (left <= 0.01) continue;
-
-      for (const expense of expenses) {
-        if (left <= 0.01) break;
-        const total = Number(expense.amount);
-        const already = Number(expense.reimbursedAmount) || 0;
-        const need = total - already;
-        if (need <= 0.01) continue;
-
-        const take = Math.min(need, left);
-        const next = already + take;
-        expense.reimbursedAmount = next.toFixed(2);
-        if (next >= total - 0.01) {
-          expense.reimbursedAt = payment.paidAt;
-          expense.reimbursementPaymentId = payment.id;
-        }
-        left -= take;
-      }
-    }
-
-    if (expenses.length) {
-      await manager.save(expenses);
-    }
-  }
-
   async deletePayment(id: string, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
 
@@ -666,7 +612,7 @@ export class PayrollService {
         manager,
       );
       await manager.remove(payment);
-      await this.reallocateWorkerReimbursements(manager, companyId, workerId);
+      await this.reimbursements.reallocate(manager, companyId, workerId);
       return { ok: true };
     });
   }
@@ -819,7 +765,7 @@ export class PayrollService {
 
     // Eski qisman to'lovlar uchun holatni to'g'rilash (90+10=100).
     await this.dataSource.transaction(async (manager) => {
-      await this.reallocateWorkerReimbursements(manager, companyId, workerId);
+      await this.reimbursements.reallocate(manager, companyId, workerId);
     });
 
     const [entries, payments, employeeExpenses, adjustments] =

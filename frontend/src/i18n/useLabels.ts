@@ -32,6 +32,7 @@ export function useLabels() {
         out_for_delivery: t('orderStatus.out_for_delivery'),
         completed: t('orderStatus.completed'),
         cancelled: t('orderStatus.cancelled'),
+        lost: t('orderStatus.lost'),
       } as Record<string, string>,
       orderStatusOnSite: {
         pending: t('orderStatusOnSite.pending'),
@@ -80,6 +81,9 @@ export function useLabels() {
           'equipment',
           'tax',
           'food',
+          // Mijozga tovon — yo'qolgan buyum oqimidan keladi. Ro'yxatda
+          // bo'lmasa jadvalda xom `compensation` ko'rinardi.
+          'compensation',
           'other',
         ] as const
       ).map((value) => ({ value, label: t(`expenses.categories.${value}`) })),

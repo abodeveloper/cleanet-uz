@@ -5,7 +5,6 @@ import {
   MessageSquare,
   User,
   Package,
-  PackageCheck,
   Percent,
   RefreshCw,
   Split,
@@ -22,7 +21,6 @@ import {
   useAssignOnSiteWasher,
   useAssignPickupDriver,
   useCancelOrder,
-  useConfirmCustomerCollect,
   useConfirmCustomerDropOff,
   useDeleteOrder,
   useOrderFormData,
@@ -243,13 +241,6 @@ export function OrderActionsSheet({
             </>
           ) : null}
 
-          {actions.customerCollect ? (
-            <>
-              <CustomerCollectRow orderId={order.id} onDone={close} />
-              <Divider inset />
-            </>
-          ) : null}
-
           {actions.storeInWarehouse ? (
             <>
               <ListRow
@@ -397,27 +388,6 @@ export function OrderActionsSheet({
         }}
       />
     </>
-  );
-}
-
-function CustomerCollectRow({
-  orderId,
-  onDone,
-}: {
-  orderId: string;
-  onDone: () => void;
-}) {
-  const { t } = useTranslation();
-  const collect = useConfirmCustomerCollect(orderId);
-
-  return (
-    <ListRow
-      icon={PackageCheck}
-      iconTone="success"
-      title={t('orderDetail.actions.customerCollect')}
-      showChevron={false}
-      onPress={() => collect.mutate(undefined, { onSuccess: onDone })}
-    />
   );
 }
 

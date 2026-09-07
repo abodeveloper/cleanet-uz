@@ -7,6 +7,7 @@ import {
   OrderActivityType,
   OrderFulfillmentMode,
   OrderLifecycleStatus,
+  OrderLogisticsMode,
   OrderType,
   PaymentMethod,
   UserRole,
@@ -87,6 +88,9 @@ export class NotificationRouterService {
         const express = order.orderType === OrderType.EXPRESS;
         const variant = urgent ? '_urgent' : express ? '_express' : '';
 
+        // Joyida yuvishda TEZLIK DARAJASI yo'q: na tur, na shoshilinch.
+        // Ustuvorlikni tashrif vaqti aytadi, u esa vazifa kartasida va
+        // «Tashrifgacha …» eslatmasida ko'rinadi.
         if (isOnSite) {
           if (order.onSiteWasherId) break;
           const washers = await this.recipients.byRole(
@@ -96,26 +100,40 @@ export class NotificationRouterService {
           this.addAll(result, washers, {
             category: NotificationCategory.TASK,
             type: event.activityType,
-            title: urgent
-              ? `Shoshilinch joyida yuvish — #${n}`
-              : express
-                ? `⚡ Tezkor joyida yuvish — #${n}`
-                : `Yangi joyida yuvish — #${n}`,
+            title: `Yangi joyida yuvish — #${n}`,
             body: facts(
               customerLine,
               `Yaratgan: ${who}`,
-              urgent
-                ? 'Birinchi navbatda oling.'
-                : express
-                  ? 'Imkon qadar tez oling.'
-                  : "Vazifani o'zingizga oling.",
+              "Vazifani o'zingizga oling.",
             ),
-            data: data(`onsite_order_open${variant}`),
+            data: data('onsite_order_open'),
           });
           break;
         }
 
         if (order.driverId) break;
+
+        // Mijoz o‘zi olib keladi — haydovchiga emas, sex qabuliga xabar.
+        if (order.pickupMode === OrderLogisticsMode.CUSTOMER) {
+          const receivers = await this.recipients.intakeReceivers(companyId);
+          this.addAll(result, receivers, {
+            category: NotificationCategory.TASK,
+            type: 'customer_dropoff_waiting',
+            title: urgent
+              ? `Shoshilinch: mijoz olib keladi — #${n}`
+              : express
+                ? `⚡ Tezkor: mijoz olib keladi — #${n}`
+                : `Mijoz o‘zi olib keladi — #${n}`,
+            body: facts(
+              customerLine,
+              `Yaratgan: ${who}`,
+              'Kelganda «Sexga qabul»da qabul qiling.',
+            ),
+            data: data(`customer_dropoff_waiting${variant}`),
+          });
+          break;
+        }
+
         const drivers = await this.recipients.byRole(
           companyId,
           UserRole.DRIVER,
@@ -313,7 +331,10 @@ export class NotificationRouterService {
             count > 0 ? `Buyumlar soni: ${count} ta` : null,
             `Keltirgan: ${who}`,
           ),
-          data: data('pickup_items_recorded', count > 0 ? { itemCount: count } : {}),
+          data: data(
+            'pickup_items_recorded',
+            count > 0 ? { itemCount: count } : {},
+          ),
         });
         break;
       }
@@ -334,7 +355,10 @@ export class NotificationRouterService {
             added > 0 ? `Buyumlar soni: ${added} ta` : null,
             'Yuvish navbatiga tushdi.',
           ),
-          data: data('order_items_added', added > 0 ? { itemCount: added } : {}),
+          data: data(
+            'order_items_added',
+            added > 0 ? { itemCount: added } : {},
+          ),
         });
         break;
       }
@@ -356,9 +380,7 @@ export class NotificationRouterService {
           const washedAt = this.metaStr(event, 'washedAt');
           const readyAt =
             dryingHours > 0 && washedAt
-              ? new Date(
-                  new Date(washedAt).getTime() + dryingHours * 3_600_000,
-                )
+              ? new Date(new Date(washedAt).getTime() + dryingHours * 3_600_000)
               : null;
           const readyLabel = readyAt ? businessDateTimeLabel(readyAt) : null;
 
@@ -447,10 +469,7 @@ export class NotificationRouterService {
               itemCount > 0 ? `Buyumlar soni: ${itemCount} ta` : null,
               'Yetkazishni rejalashtiring.',
             ),
-            data: data(
-              'order_packaged',
-              itemCount > 0 ? { itemCount } : {},
-            ),
+            data: data('order_packaged', itemCount > 0 ? { itemCount } : {}),
           });
         }
         break;
@@ -666,6 +685,163 @@ export class NotificationRouterService {
         break;
       }
 
+      // Sex buyurtmani berdi — haydovchi qabul qilishi kerak.
+      case OrderActivityType.DISPATCH_STAFF_HANDED: {
+        if (order.deliveryMode === OrderLogisticsMode.CUSTOMER) break;
+        const driverId = order.deliveryDriverId;
+        const count = this.metaCount(event) ?? order.items?.length ?? 0;
+        if (driverId) {
+          this.add(result, driverId, {
+            category: NotificationCategory.TASK,
+            type: event.activityType,
+            title: `Buyurtma sexdan berildi — #${n}`,
+            body: facts(
+              `Bergan: ${who}`,
+              count > 0 ? `Buyumlar soni: ${count} ta` : null,
+              'Qabulni tasdiqlang.',
+            ),
+            data: data(
+              'dispatch_staff_handed',
+              count > 0 ? { itemCount: count } : {},
+            ),
+          });
+        }
+        const watchers = (
+          await this.recipients.operatorsAndAdmins(companyId)
+        ).filter((id) => id !== event.performedById && id !== driverId);
+        this.addAll(result, watchers, {
+          category: NotificationCategory.TASK,
+          type: event.activityType,
+          title: `Sex buyurtmani berdi — #${n}`,
+          body: facts(`Bergan: ${who}`, 'Haydovchi qabulini kutmoqda.'),
+          data: data('dispatch_staff_handed_watch'),
+        });
+        break;
+      }
+
+      // Haydovchi sexdan olishga tayyor — sex hali bermagan.
+      case OrderActivityType.DISPATCH_DRIVER_RECEIVED: {
+        const count = this.metaCount(event) ?? order.items?.length ?? 0;
+        const doers = (
+          await this.recipients.dispatchReceivers(companyId)
+        ).filter((id) => id !== event.performedById);
+        this.addAll(result, doers, {
+          category: NotificationCategory.TASK,
+          type: event.activityType,
+          title: `Haydovchi buyurtmani sexdan kutmoqda — #${n}`,
+          body: facts(
+            `Kutayotgan: ${who}`,
+            count > 0 ? `Buyumlar soni: ${count} ta` : null,
+            'Berib yuboring.',
+          ),
+          data: data(
+            'dispatch_driver_received',
+            count > 0 ? { itemCount: count } : {},
+          ),
+        });
+        const doerSet = new Set(doers);
+        const watchers = (
+          await this.recipients.operatorsAndAdmins(companyId)
+        ).filter((id) => id !== event.performedById && !doerSet.has(id));
+        this.addAll(result, watchers, {
+          category: NotificationCategory.TASK,
+          type: event.activityType,
+          title: `Haydovchi buyurtmani sexdan kutmoqda — #${n}`,
+          body: facts(`Kutayotgan: ${who}`, 'Sex berishini kutmoqda.'),
+          data: data('dispatch_driver_received_watch'),
+        });
+        break;
+      }
+
+      // Ikkala tomon yakunlandi — yo‘lga chiqish ochiq.
+      case OrderActivityType.DISPATCH_CONFIRMED: {
+        if (event.metadata?.withCollect === true) break;
+        if (order.deliveryMode === OrderLogisticsMode.CUSTOMER) break;
+        const count = this.metaCount(event) ?? order.items?.length ?? 0;
+        const driverId = order.deliveryDriverId;
+        const staff = (
+          await this.recipients.operatorsAndAdmins(companyId)
+        ).filter((id) => id !== event.performedById);
+        this.addAll(result, staff, {
+          category: NotificationCategory.TASK,
+          type: event.activityType,
+          title: `Sexdan berildi — #${n}`,
+          body: facts(
+            `Yakunlagan: ${who}`,
+            count > 0 ? `Buyumlar soni: ${count} ta` : null,
+            'Haydovchi yo‘lga chiqishi mumkin.',
+          ),
+          data: data(
+            'dispatch_confirmed',
+            count > 0 ? { itemCount: count } : {},
+          ),
+        });
+        // Ikkinchi tomon bosgan — birinchi tomonga ham xabar (aktyor emas).
+        if (
+          driverId &&
+          driverId !== event.performedById &&
+          !staff.includes(driverId)
+        ) {
+          this.add(result, driverId, {
+            category: NotificationCategory.TASK,
+            type: event.activityType,
+            title: `Sexdan berildi — #${n}`,
+            body: facts(`Yakunlagan: ${who}`, 'Yo‘lga chiqishingiz mumkin.'),
+            data: data('dispatch_confirmed_driver'),
+          });
+        }
+        break;
+      }
+
+      // Dualning bir tomoni bekor / haydovchi sex berishini rad etdi.
+      case OrderActivityType.DISPATCH_UNDONE: {
+        const side = event.metadata?.side === 'driver' ? 'driver' : 'staff';
+        const rejectedByDriver = event.metadata?.rejectedByDriver === true;
+        if (side === 'staff') {
+          if (rejectedByDriver) {
+            const doers = (
+              await this.recipients.dispatchReceivers(companyId)
+            ).filter((id) => id !== event.performedById);
+            this.addAll(result, doers, {
+              category: NotificationCategory.TASK,
+              type: event.activityType,
+              title: `Haydovchi buyurtmani olmagan — #${n}`,
+              body: facts(
+                `Rad etgan: ${who}`,
+                'Qayta berib yuboring yoki aniqlang.',
+              ),
+              data: data('dispatch_undone_rejected'),
+            });
+          } else {
+            const driverId = order.deliveryDriverId;
+            if (driverId && driverId !== event.performedById) {
+              this.add(result, driverId, {
+                category: NotificationCategory.TASK,
+                type: event.activityType,
+                title: `Sex buyurtmani berishni bekor qildi — #${n}`,
+                body: facts(`Bekor qilgan: ${who}`, 'Yana kutishingiz mumkin.'),
+                data: data('dispatch_undone_staff'),
+              });
+            }
+          }
+        } else {
+          const doers = (
+            await this.recipients.dispatchReceivers(companyId)
+          ).filter((id) => id !== event.performedById);
+          this.addAll(result, doers, {
+            category: NotificationCategory.TASK,
+            type: event.activityType,
+            title: `Haydovchi sexdan olishni bekor qildi — #${n}`,
+            body: facts(
+              `Bekor qilgan: ${who}`,
+              'Kerak bo‘lsa yana berib yuboring.',
+            ),
+            data: data('dispatch_undone_driver'),
+          });
+        }
+        break;
+      }
+
       // ===== To'lov / moliya =====
 
       case OrderActivityType.PAYMENT_RECEIVED: {
@@ -684,10 +860,13 @@ export class NotificationRouterService {
             method ? `Usul: ${paymentMethodLabelUz(method)}` : null,
             customerLine,
           ),
-          data: data(isAdvance ? 'payment_received_advance' : 'payment_received', {
-            ...(amount ? { amount } : {}),
-            ...(method ? { method } : {}),
-          }),
+          data: data(
+            isAdvance ? 'payment_received_advance' : 'payment_received',
+            {
+              ...(amount ? { amount } : {}),
+              ...(method ? { method } : {}),
+            },
+          ),
         });
         break;
       }
@@ -701,7 +880,8 @@ export class NotificationRouterService {
         // sababli to'liq to'langan buyurtma «qarz bilan yopildi» bo'lib
         // chiqqan edi.
         const total =
-          this.metaNum(event, 'totalAmount') ?? (Number(order.totalAmount) || 0);
+          this.metaNum(event, 'totalAmount') ??
+          (Number(order.totalAmount) || 0);
         const debt =
           this.metaNum(event, 'debt') ??
           Math.max(
@@ -757,7 +937,9 @@ export class NotificationRouterService {
         if (tender.length > 1) {
           // Aralash to'lov: "20 000 so'm naqd + 30 000 so'm click"
           const breakdown = tender
-            .map((t) => `${formatSom(t.amount)} ${paymentMethodLabelUz(t.method)}`)
+            .map(
+              (t) => `${formatSom(t.amount)} ${paymentMethodLabelUz(t.method)}`,
+            )
             .join(' + ');
           const anyCash = tender.some(
             (t) => (t.method as PaymentMethod) === PaymentMethod.CASH,
@@ -771,7 +953,9 @@ export class NotificationRouterService {
             'Har bir qismni alohida tasdiqlang.',
             anyCash ? 'Naqd pulni xodim kassaga topshiradi.' : null,
           );
-          msg = anyCash ? 'payment_collected_mixed_cash' : 'payment_collected_mixed';
+          msg = anyCash
+            ? 'payment_collected_mixed_cash'
+            : 'payment_collected_mixed';
           // Xom qatorlar: frontend summani va usul nomini o'z tilida yozadi.
           extra.tender = tender.map((t) => ({
             method: t.method,
@@ -874,8 +1058,7 @@ export class NotificationRouterService {
         const note = this.metaStr(event, 'note');
         const amountLabel = shortfall ? formatSom(shortfall) : null;
         const claimedLabel = claimed ? formatSom(claimed) : null;
-        const verifiedLabel =
-          verified != null ? formatSom(verified) : null;
+        const verifiedLabel = verified != null ? formatSom(verified) : null;
 
         if (chargeEmployee) {
           this.add(result, collectedById, {
@@ -1084,10 +1267,10 @@ export class NotificationRouterService {
             category: NotificationCategory.TASK,
             type: event.activityType,
             title: `Siz yuvishga qo'shildingiz — #${n}`,
-            body: byLead
-              ? `Qo'shgan: ${who}`
-              : `Tasdiqlagan: ${who}`,
-            data: data(byLead ? 'washer_joined_lead' : 'washer_joined_approved'),
+            body: byLead ? `Qo'shgan: ${who}` : `Tasdiqlagan: ${who}`,
+            data: data(
+              byLead ? 'washer_joined_lead' : 'washer_joined_approved',
+            ),
           });
         }
         break;
@@ -1101,9 +1284,7 @@ export class NotificationRouterService {
             category: NotificationCategory.TASK,
             type: event.activityType,
             title: `Siz qadoqlashga qo'shildingiz — #${n}`,
-            body: byLead
-              ? `Qo'shgan: ${who}`
-              : `Tasdiqlagan: ${who}`,
+            body: byLead ? `Qo'shgan: ${who}` : `Tasdiqlagan: ${who}`,
             data: data(
               byLead ? 'packager_joined_lead' : 'packager_joined_approved',
             ),
@@ -1113,6 +1294,182 @@ export class NotificationRouterService {
       }
 
       // ===== Ombor =====
+
+      case OrderActivityType.ORDER_ITEM_NOT_ARRIVED: {
+        // Xabar BIRINCHI NAVBATDA haydovchiga: u hali yaqin va buyum
+        // mashinasida bo'lishi mumkin. Rahbar/operator nazorat uchun.
+        const driverId = this.metaStr(event, 'driverId');
+        const watchers = await this.recipients.operatorsAndAdmins(companyId);
+        const note = this.metaStr(event, 'note');
+
+        // Rahbar uchun IKKI odam ham kerak: kim qabul qilyapti (aktyor) va
+        // kim olib kelgan (haydovchi). Ikkalasi xabarda tursa, u darhol
+        // qo'ng'iroq qila oladi — buyurtma tarixini ochib qidirishi shart
+        // emas. Haydovchi rol/ism BAZADAN olinadi, `actorById` bilan.
+        const driver = driverId
+          ? await this.recipients.actorById(companyId, driverId)
+          : null;
+        const driverData =
+          driver && (driver.role || driver.name)
+            ? {
+                ...(driver.role ? { driverRole: driver.role } : {}),
+                ...(driver.name ? { driverName: driver.name } : {}),
+              }
+            : {};
+        const driverLine =
+          driver && (driver.role || driver.name)
+            ? `Olib kelgan: ${actorLabelUz(driver.role, driver.name)}`
+            : null;
+
+        if (driverId) {
+          this.addAll(result, [driverId], {
+            category: NotificationCategory.TASK,
+            type: event.activityType,
+            title: `Buyum sexga yetib kelmadi — #${n}`,
+            body: facts(
+              event.shortId ? `Buyum: ${event.shortId}` : null,
+              customerLine,
+              `Qabul qilmoqda: ${who}`,
+              'Mashinangizni tekshiring',
+            ),
+            data: data('item_not_arrived', { shortId: event.shortId ?? '' }),
+          });
+        }
+
+        // Nazoratchi ro'yxati haydovchi bilan kesishmasin.
+        const supervisors = watchers.filter((id) => id !== driverId);
+        this.addAll(result, supervisors, {
+          category: NotificationCategory.SYSTEM,
+          type: event.activityType,
+          title: `Buyum sexga yetib kelmadi — #${n}`,
+          body: facts(
+            event.shortId ? `Buyum: ${event.shortId}` : null,
+            customerLine,
+            note,
+            `Qabul qilmoqda: ${who}`,
+            driverLine,
+          ),
+          data: data('item_not_arrived_watch', {
+            shortId: event.shortId ?? '',
+            ...driverData,
+          }),
+        });
+        break;
+      }
+
+      case OrderActivityType.ORDER_ITEM_EXTRA_ARRIVED: {
+        // «Kelmadi» ning ko'zgusi — auditoriya ham, mantiq ham o'sha:
+        // haydovchi hali yaqin, ro'yxatini tekshirib ko'rsin (ortiqcha
+        // gilam BOSHQA buyurtmaniki bo'lib chiqishi mumkin).
+        const driverId = this.metaStr(event, 'driverId');
+        const watchers = await this.recipients.operatorsAndAdmins(companyId);
+        const note = this.metaStr(event, 'note');
+        const count = this.metaCount(event) ?? 0;
+
+        const driver = driverId
+          ? await this.recipients.actorById(companyId, driverId)
+          : null;
+        const driverData =
+          driver && (driver.role || driver.name)
+            ? {
+                ...(driver.role ? { driverRole: driver.role } : {}),
+                ...(driver.name ? { driverName: driver.name } : {}),
+              }
+            : {};
+        const driverLine =
+          driver && (driver.role || driver.name)
+            ? `Olib kelgan: ${actorLabelUz(driver.role, driver.name)}`
+            : null;
+        // Son 0 bo'lsa parametr yubormaymiz — «0 ta buyum» chiqmasin.
+        const countLine = count > 0 ? `Qo'shildi: ${count} ta buyum` : null;
+        const countData = count > 0 ? { itemCount: count } : {};
+
+        if (driverId) {
+          this.addAll(result, [driverId], {
+            category: NotificationCategory.TASK,
+            type: event.activityType,
+            title: `Yozilganidan ko'p buyum keldi — #${n}`,
+            body: facts(
+              countLine,
+              customerLine,
+              `Qabul qilmoqda: ${who}`,
+              "Ro'yxatingizni tekshiring",
+            ),
+            data: data('item_extra_arrived', countData),
+          });
+        }
+
+        const supervisors = watchers.filter((id) => id !== driverId);
+        this.addAll(result, supervisors, {
+          category: NotificationCategory.SYSTEM,
+          type: event.activityType,
+          title: `Yozilganidan ko'p buyum keldi — #${n}`,
+          body: facts(
+            countLine,
+            customerLine,
+            note,
+            `Qabul qilmoqda: ${who}`,
+            driverLine,
+          ),
+          data: data('item_extra_arrived_watch', {
+            ...countData,
+            ...driverData,
+          }),
+        });
+        break;
+      }
+
+      case OrderActivityType.ORDER_ITEM_LOST: {
+        // Rahbar/operator DARHOL bilishi kerak: qidiruv oxirgi ma'lum
+        // bosqichdan boshlanadi va mijoz bilan gaplashish kerak bo'ladi.
+        const staff = await this.recipients.operatorsAndAdmins(companyId);
+        // Oxirgi ma'lum bosqich ATAYLAB xabarda emas: u xom holat kodi
+        // (`packaged`) bo'lib chiqardi. U buyum sahifasida va jurnalda
+        // yorliq bilan ko'rinadi — xabarning vazifasi «qidirishni boshlang».
+        this.addAll(result, staff, {
+          category: NotificationCategory.SYSTEM,
+          type: event.activityType,
+          title: `Buyum yo'qoldi — #${n}`,
+          body: facts(
+            event.shortId ? `Buyum: ${event.shortId}` : null,
+            customerLine,
+            `Belgiladi: ${who}`,
+          ),
+          data: data('item_lost', { shortId: event.shortId ?? '' }),
+        });
+        break;
+      }
+
+      case OrderActivityType.ORDER_ITEM_FOUND: {
+        const staff = await this.recipients.operatorsAndAdmins(companyId);
+        this.addAll(result, staff, {
+          category: NotificationCategory.SYSTEM,
+          type: event.activityType,
+          title: `Yo'qolgan buyum topildi — #${n}`,
+          body: facts(
+            event.shortId ? `Buyum: ${event.shortId}` : null,
+            customerLine,
+            `Topdi: ${who}`,
+          ),
+          data: data('item_found', { shortId: event.shortId ?? '' }),
+        });
+        break;
+      }
+
+      case OrderActivityType.ORDER_ITEM_CANCELLED: {
+        const staff = await this.recipients.operatorsAndAdmins(companyId);
+        this.addAll(result, staff, {
+          category: NotificationCategory.ORDER,
+          type: event.activityType,
+          title: `${who} buyumni chiqardi — #${n}`,
+          body: facts(
+            event.shortId ? `Buyum: ${event.shortId}` : null,
+            customerLine,
+          ),
+          data: data('item_cancelled', { shortId: event.shortId ?? '' }),
+        });
+        break;
+      }
 
       case OrderActivityType.STORAGE_REQUESTED: {
         const receivers = await this.recipients.warehouseReceivers(companyId);
@@ -1377,33 +1734,18 @@ export class NotificationRouterService {
     who: string,
     customerLine: string | null,
   ) {
-    const tier = this.speedTier(order);
-    const parts = [
-      customerLine,
-      `Tayinlagan: ${who}`,
-      tier === 'urgent'
-        ? 'Mijoz manziliga birinchi navbatda boring.'
-        : tier === 'express'
-          ? 'Tezroq boring.'
-          : null,
-    ].filter((p): p is string => !!p);
+    // Tezlik darajasi (`speedTier`) bu yerda chaqirilmaydi — joyida
+    // yuvishda tur ham, shoshilinch ham yo'q. Qachon borish kerakligini
+    // tashrif vaqti aytadi.
+    const parts = [customerLine, `Tayinlagan: ${who}`].filter(
+      (p): p is string => !!p,
+    );
     this.add(result, order.onSiteWasherId!, {
       category: NotificationCategory.TASK,
       type: OrderActivityType.ON_SITE_WASHER_ASSIGNED,
-      title:
-        tier === 'urgent'
-          ? `Sizga shoshilinch joyida yuvish tayinlandi — #${order.orderNumber}`
-          : tier === 'express'
-            ? `⚡ Sizga tezkor joyida yuvish tayinlandi — #${order.orderNumber}`
-            : `Sizga joyida yuvish tayinlandi — #${order.orderNumber}`,
+      title: `Sizga joyida yuvish tayinlandi — #${order.orderNumber}`,
       body: parts.join(' · '),
-      data: data(
-        tier === 'urgent'
-          ? 'onsite_assigned_urgent'
-          : tier === 'express'
-            ? 'onsite_assigned_express'
-            : 'onsite_assigned',
-      ),
+      data: data('onsite_assigned'),
     });
   }
 

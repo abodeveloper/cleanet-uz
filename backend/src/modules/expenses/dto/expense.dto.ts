@@ -54,6 +54,15 @@ export class CreateExpenseDto {
   @MaxLength(500)
   note?: string;
 
+  @ApiPropertyOptional({
+    description:
+      'Qaysi buyum uchun (masalan yo‘qolgan gilam uchun tovon). Bog‘lanish ' +
+      'yo‘qotish hisobotida ishlatiladi.',
+  })
+  @IsOptional()
+  @IsUUID()
+  orderItemId?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
@@ -113,6 +122,13 @@ export class RejectExpenseDto {
   @MaxLength(500)
   reason?: string;
 }
+
+/**
+ * Jamlanma so'rovi — faqat sana oralig'i. Ro'yxat filtrlari (holat,
+ * kategoriya) bu yerda ATAYLAB yo'q: kartalar «shu davrda umuman qancha»
+ * degan savolga javob beradi, ro'yxatning joriy kesimiga emas.
+ */
+export class ExpensesSummaryQueryDto extends DateRangeQueryDto {}
 
 export class ExpensesListQueryDto extends IntersectionType(
   SearchPaginationQueryDto,

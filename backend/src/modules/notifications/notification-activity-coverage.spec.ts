@@ -1,4 +1,4 @@
-import { readFileSync } from 'fs';
+import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { OrderActivityType } from '../../common/enums';
 
@@ -13,13 +13,26 @@ import { OrderActivityType } from '../../common/enums';
  */
 const SRC = join(__dirname, '..', '..');
 
+/**
+ * Buyurtma moduli bir necha servisga bo'lingan (sex / joyida / yetkazish...),
+ * shuning uchun fayllar QO'LDA sanalmaydi — butun papka o'qiladi. Aks holda
+ * yangi servis ajratilganda guard uni ko'rmay qolib, o'lik shoxni «bor» deb
+ * o'tkazib yuborardi (aynan shu bir marta sodir bo'lgan).
+ */
+function orderModuleSources(): string[] {
+  const dir = join(SRC, 'modules/orders');
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.service.ts'))
+    .map((f) => join(dir, f));
+}
+
 function readAll(): string {
   return [
-    'modules/orders/orders.service.ts',
-    'modules/payments/payments.service.ts',
-    'modules/payments/waiver-requests.service.ts',
+    ...orderModuleSources(),
+    join(SRC, 'modules/payments/payments.service.ts'),
+    join(SRC, 'modules/payments/waiver-requests.service.ts'),
   ]
-    .map((rel) => readFileSync(join(SRC, rel), 'utf8'))
+    .map((abs) => readFileSync(abs, 'utf8'))
     .join('\n');
 }
 

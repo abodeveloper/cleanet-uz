@@ -2,8 +2,10 @@ import { useMemo } from 'react';
 import { useAuthStore } from '@/stores/auth-store';
 import {
   canAccessReadyOrders,
+  canAccessDispatch,
   canAccessFollowUps,
   canAccessWarehouse,
+  canAccessMyCash,
   canDoAction,
   canManageCashHandover,
   isFieldRole,
@@ -13,10 +15,19 @@ import {
   useCompanyAllowedActions,
   useCompanyPermissions,
 } from '@/modules/companies/hooks/useCompanyBranding';
-import { useOpsQueueCounts, useTasksSummary } from '@/modules/orders/hooks/useOrders';
+import {
+  useOpsQueueCounts,
+  useOperatorReadyCounts,
+  useTasksSummary,
+} from '@/modules/orders/hooks/useOrders';
 import { resolveOpenTasksCount } from '@/modules/orders/utils/nav-tasks-count';
 import { useFollowUpCounts, useQualityStats } from '@/modules/follow-ups';
-import { usePendingHandovers, usePendingWaiverRequestsCount } from '@/modules/payments';
+import {
+  useMyPendingHandovers,
+  usePendingHandovers,
+  usePendingWaiverRequestsCount,
+} from '@/modules/payments';
+import { useExpensePendingCount } from '@/modules/expenses';
 
 export type NavBadge = { count: number; overdue: boolean };
 export type NavBadges = Partial<Record<NavBadgeKey, NavBadge>>;
@@ -37,22 +48,36 @@ export function useNavBadges(): NavBadges {
   const followUpsEnabled = canAccessFollowUps(role);
   const handoverEnabled = canManageCashHandover(role);
   const waiverRequestsEnabled = canManageCashHandover(role);
+  // Chiqim badge'i — MENYU emas, AMAL huquqi bo'yicha: tasdiqlay olmaydigan
+  // odamga «3 ta kutmoqda» deb ko'rsatish uni hech qayerga olib bormaydi.
+  const expenseApproveEnabled = canDoAction(
+    role,
+    'expense_approve',
+    perms,
+    allowedActions,
+  );
+  const myCashEnabled = canAccessMyCash(role, allowedActions, perms);
 
   const ops = useOpsQueueCounts(opsEnabled);
-  const tasks = useTasksSummary(tasksEnabled);
-  const followUps = useFollowUpCounts(followUpsEnabled);
-  const qualityStats = useQualityStats(followUpsEnabled);
-  const handovers = usePendingHandovers(handoverEnabled);
-  const waiverRequests = usePendingWaiverRequestsCount(waiverRequestsEnabled);
-
   const access = useMemo(
     () => ({
       canIntake: canDoAction(role, 'intake_confirm', perms, allowedActions),
       canWarehouse: canAccessWarehouse(role, allowedActions, perms),
       canReady: canAccessReadyOrders(role),
+      canDispatch: canAccessDispatch(role, perms, allowedActions),
     }),
     [role, perms, allowedActions],
   );
+  const readyCounts = useOperatorReadyCounts(
+    access.canDispatch || access.canReady,
+  );
+  const tasks = useTasksSummary(tasksEnabled);
+  const followUps = useFollowUpCounts(followUpsEnabled);
+  const qualityStats = useQualityStats(followUpsEnabled);
+  const handovers = usePendingHandovers(handoverEnabled);
+  const myHandovers = useMyPendingHandovers(myCashEnabled);
+  const waiverRequests = usePendingWaiverRequestsCount(waiverRequestsEnabled);
+  const pendingExpenses = useExpensePendingCount(expenseApproveEnabled);
 
   return useMemo(() => {
     const badges: NavBadges = {};
@@ -79,17 +104,24 @@ export function useNavBadges(): NavBadges {
       }
     }
 
+    if (access.canDispatch && readyCounts.data?.dispatch != null) {
+      const count = readyCounts.data.dispatch;
+      if (count > 0) {
+        badges.dispatch = { count, overdue: false };
+      }
+    }
+
     if (tasksEnabled && tasks.data) {
       const count = resolveOpenTasksCount(role, tasks.data);
       if (count > 0) {
         badges.tasks = { count, overdue: false };
       }
-      const pendingCash = tasks.data.pendingCashCount ?? 0;
-      if (
-        (role === 'driver' || role === 'on_site_washer') &&
-        pendingCash > 0
-      ) {
-        badges.myCash = { count: pendingCash, overdue: false };
+    }
+
+    if (myCashEnabled && myHandovers.data) {
+      const count = new Set(myHandovers.data.map((p) => p.order.id)).size;
+      if (count > 0) {
+        badges.myCash = { count, overdue: false };
       }
     }
 
@@ -105,6 +137,11 @@ export function useNavBadges(): NavBadges {
       if (count > 0) {
         badges.waiverRequests = { count, overdue: true };
       }
+    }
+
+    if (expenseApproveEnabled && pendingExpenses.data) {
+      // Sariq emas, qizil: kassadan chiqqan pul hisobga kirmay turibdi.
+      badges.expenseApprove = { count: pendingExpenses.data, overdue: true };
     }
 
     if (followUpsEnabled && followUps.data) {
@@ -129,6 +166,8 @@ export function useNavBadges(): NavBadges {
     ops.data,
     tasksEnabled,
     tasks.data,
+    myCashEnabled,
+    myHandovers.data,
     followUpsEnabled,
     followUps.data,
     qualityStats.data,
@@ -136,7 +175,10 @@ export function useNavBadges(): NavBadges {
     handovers.data,
     waiverRequestsEnabled,
     waiverRequests.data,
+    expenseApproveEnabled,
+    pendingExpenses.data,
     role,
     access,
+    readyCounts.data,
   ]);
 }

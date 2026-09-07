@@ -23,8 +23,11 @@ export const WAIVER_TYPE_IDS: WaiverTypeId[] = [
   'other',
 ];
 
+/** Qo'lda tanlanadigan tur — `threshold` ni tizim o'zi qo'yadi. */
+export type ManualWaiverTypeId = Exclude<WaiverTypeId, 'threshold'>;
+
 /** Qarz yopishda qo'lda tanlanadigan turlar (threshold tizimniki). */
-export const WAIVER_TYPE_MANUAL_IDS: Exclude<WaiverTypeId, 'threshold'>[] = [
+export const WAIVER_TYPE_MANUAL_IDS: ManualWaiverTypeId[] = [
   'uncollectible',
   'goodwill',
   'quality',

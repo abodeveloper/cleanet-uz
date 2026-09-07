@@ -454,45 +454,6 @@ export default function CreateOrderScreen() {
                         : t('createOrder.sections.basicInfoHintV3')
                     }
                   />
-                  <Select
-                    label={t('createOrder.fields.orderType')}
-                    value={form.orderType}
-                    onChange={(orderType) =>
-                      patch({
-                        orderType: orderType as OperatorCallFormData['orderType'],
-                      })
-                    }
-                    hint={t(
-                      form.orderType === 'express'
-                        ? 'createOrder.fields.orderTypeExpressDescription'
-                        : 'createOrder.fields.orderTypeStandardDescription',
-                    )}
-                    options={[
-                      { value: 'standard', label: t('orderType.standard') },
-                      { value: 'express', label: t('orderType.express') },
-                    ]}
-                  />
-                  {/* Shoshilinch turdan MUSTAQIL: standart buyurtma ham
-                      shoshilinch bo'lishi mumkin — ro'yxatning uchinchi
-                      qiymati emas, alohida tugma. */}
-                  <ToggleRow
-                    label={t('createOrder.fields.isUrgent')}
-                    description={t('createOrder.fields.isUrgentHint')}
-                    value={form.isUrgent}
-                    onChange={(isUrgent) => patch({ isUrgent })}
-                  />
-                  {form.isUrgent ? (
-                    <TextField
-                      label={t('createOrder.fields.urgentReason')}
-                      value={form.urgentReason}
-                      onChangeText={(urgentReason) => patch({ urgentReason })}
-                      placeholder={t(
-                        'createOrder.fields.urgentReasonPlaceholder',
-                      )}
-                      hint={t('createOrder.fields.urgentReasonHint')}
-                      multiline
-                    />
-                  ) : null}
                   {/* Yorliqsiz ikkita tugma «bu nima?» degan savol tug'dirardi. */}
                   <Field label={t('createOrder.fields.fulfillmentMode')}>
                     <SegmentedControl<Mode>
@@ -511,6 +472,61 @@ export default function CreateOrderScreen() {
                     />
                   </Field>
 
+                  {/*
+                    Tur — SEXGA tegishli: buyum olib ketiladi va necha kunda
+                    qaytariladi. Joyida yuvishda buyum hech qayerga ketmaydi,
+                    shuning uchun bu tanlov umuman ko'rsatilmaydi.
+                  */}
+                  {form.fulfillmentMode === 'on_site' ? null : (
+                    <Select
+                      label={t('createOrder.fields.orderType')}
+                      value={form.orderType}
+                      onChange={(orderType) =>
+                        patch({
+                          orderType: orderType as OperatorCallFormData['orderType'],
+                        })
+                      }
+                      hint={t(
+                        form.orderType === 'express'
+                          ? 'createOrder.fields.orderTypeExpressDescription'
+                          : 'createOrder.fields.orderTypeStandardDescription',
+                      )}
+                      options={[
+                        { value: 'standard', label: t('orderType.standard') },
+                        { value: 'express', label: t('orderType.express') },
+                      ]}
+                    />
+                  )}
+                  {/* Shoshilinch turdan MUSTAQIL: standart buyurtma ham
+                      shoshilinch bo'lishi mumkin — ro'yxatning uchinchi
+                      qiymati emas, alohida tugma.
+                      Joyida yuvishda esa umuman yo'q: u yerda navbat emas,
+                      tashrif jadvali — «tezroq» degani vaqtni oldinga
+                      surish. */}
+                  {form.fulfillmentMode === 'on_site' ? null : (
+                    <>
+                      <ToggleRow
+                        label={t('createOrder.fields.isUrgent')}
+                        description={t('createOrder.fields.isUrgentHint')}
+                        value={form.isUrgent}
+                        onChange={(isUrgent) => patch({ isUrgent })}
+                      />
+                      {form.isUrgent ? (
+                        <TextField
+                          label={t('createOrder.fields.urgentReason')}
+                          value={form.urgentReason}
+                          onChangeText={(urgentReason) =>
+                            patch({ urgentReason })
+                          }
+                          placeholder={t(
+                            'createOrder.fields.urgentReasonPlaceholder',
+                          )}
+                          hint={t('createOrder.fields.urgentReasonHint')}
+                          multiline
+                        />
+                      ) : null}
+                    </>
+                  )}
                   {form.fulfillmentMode === 'on_site' ? (
                     <>
                       <Select
@@ -522,12 +538,15 @@ export default function CreateOrderScreen() {
                         options={onSiteWasherOptions}
                         searchable
                       />
+                      {/* Mijozga aytiladigan YAGONA vaqt shu — alohida
+                          «Va'da muddati» maydoni yo'q. */}
                       <DatetimeField
                         label={t('createOrder.fields.onSiteScheduledAt')}
                         value={form.onSiteScheduledAt}
                         onChange={(onSiteScheduledAt) =>
                           patch({ onSiteScheduledAt })
                         }
+                        hint={t('createOrder.fields.onSiteScheduledAtHint')}
                       />
                       <TextField
                         label={t('createOrder.fields.onSiteNote')}

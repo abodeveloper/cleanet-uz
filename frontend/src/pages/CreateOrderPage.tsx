@@ -165,6 +165,14 @@ export function CreateOrderPage() {
   });
   const orderType = useWatch({ control: form.control, name: "orderType" });
   const isUrgent = useWatch({ control: form.control, name: "isUrgent" });
+  /**
+   * Joyida yuvish — boshqa savollar to'plami, ro'yxatning bir qiymati emas.
+   * Shuning uchun bajarish turi formadagi BIRINCHI tanlov: undan keyin
+   * faqat o'sha oqimga tegishli maydonlar chiqadi. Ilgari standart/tezkor
+   * va «Va'da muddati» joyida yuvishda ham so'ralar, operator esa Tashrif
+   * vaqti bilan Va'da muddatini yonma-yon ko'rib chalkashardi.
+   */
+  const isOnSite = fulfillmentMode === "on_site";
   /** «Boshqa sana kelishildi» — qo'lda kiritish maydonini ochadi. */
   const [manualPromise, setManualPromise] = useState(false);
   /**
@@ -528,211 +536,6 @@ export function CreateOrderPage() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="grid gap-4">
-                    {/*
-                      Tur — ikkita aniq tanlov: dropdown emas, kartalar.
-                      Shoshilinch alohida (turdan mustaqil).
-                    */}
-                    <div className="space-y-2">
-                      <p className="text-sm font-medium">
-                        {t("createOrder.fields.orderType")}
-                      </p>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        {(
-                          [
-                            {
-                              value: "standard" as const,
-                              icon: Clock3,
-                              hintKey:
-                                "createOrder.fields.orderTypeStandardHint",
-                            },
-                            {
-                              value: "express" as const,
-                              icon: Zap,
-                              hintKey:
-                                "createOrder.fields.orderTypeExpressHint",
-                            },
-                          ] as const
-                        ).map((option) => {
-                          const Icon = option.icon;
-                          const selected = orderType === option.value;
-                          const typeDays = orderTypeLeadDays?.[option.value];
-                          const hint =
-                            typeDays == null
-                              ? t(option.hintKey)
-                              : typeDays === 0
-                                ? t("createOrder.fields.orderTypeLeadSameDay")
-                                : t("createOrder.fields.orderTypeLeadDays", {
-                                    days: typeDays,
-                                  });
-                          return (
-                            <button
-                              key={option.value}
-                              type="button"
-                              onClick={() =>
-                                form.setValue("orderType", option.value, {
-                                  shouldDirty: true,
-                                  shouldValidate: true,
-                                })
-                              }
-                              className={cn(
-                                "flex items-center gap-3 rounded-xl border p-3.5 text-left transition-all",
-                                selected
-                                  ? "border-primary/50 bg-primary/5 ring-1 ring-primary/20 dark:border-primary/40 dark:bg-primary/10"
-                                  : "border-border hover:border-muted-foreground/30 hover:bg-muted/40",
-                              )}
-                            >
-                              <span
-                                className={cn(
-                                  "flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors",
-                                  selected
-                                    ? "bg-primary text-primary-foreground"
-                                    : "bg-muted text-muted-foreground",
-                                )}
-                              >
-                                <Icon className="size-4" />
-                              </span>
-                              <span className="min-w-0 flex-1 pt-0.5">
-                                <span
-                                  className={cn(
-                                    "block text-sm font-semibold",
-                                    selected
-                                      ? "text-primary"
-                                      : "text-foreground",
-                                  )}
-                                >
-                                  {t(`orderType.${option.value}`)}
-                                </span>
-                                <span className="mt-0.5 block text-sm text-muted-foreground">
-                                  {hint}
-                                </span>
-                              </span>
-                              {selected ? (
-                                <span
-                                  className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-primary text-primary-foreground"
-                                  aria-hidden
-                                >
-                                  <Check className="size-3 stroke-[3]" />
-                                </span>
-                              ) : null}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div
-                      className={cn(
-                        "flex items-start justify-between gap-3 rounded-xl border p-3.5 transition-colors",
-                        isUrgent
-                          ? "border-red-200/80 bg-red-50/80 dark:border-red-900/50 dark:bg-red-950/25"
-                          : "border-border",
-                      )}
-                    >
-                      <div className="flex min-w-0 items-start gap-3">
-                        <span
-                          className={cn(
-                            "flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors",
-                            isUrgent
-                              ? "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400"
-                              : "bg-muted text-muted-foreground",
-                          )}
-                        >
-                          <TriangleAlert className="size-4" />
-                        </span>
-                        <div className="min-w-0 pt-0.5">
-                          <p className="text-sm font-semibold text-foreground">
-                            {t("createOrder.fields.isUrgent")}
-                          </p>
-                          <p className="mt-0.5 text-sm text-muted-foreground">
-                            {t("createOrder.fields.isUrgentHint")}
-                          </p>
-                        </div>
-                      </div>
-                      <Controller
-                        control={form.control}
-                        name="isUrgent"
-                        render={({ field }) => (
-                          <Switch
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                            aria-label={t("createOrder.fields.isUrgent")}
-                            className="mt-1 shrink-0"
-                          />
-                        )}
-                      />
-                    </div>
-                    {isUrgent ? (
-                      <FormTextarea<OperatorCallFormData>
-                        name="urgentReason"
-                        label={t("createOrder.fields.urgentReason")}
-                        placeholder={t(
-                          "createOrder.fields.urgentReasonPlaceholder",
-                        )}
-                        hint={t("createOrder.fields.urgentReasonHint")}
-                      />
-                    ) : null}
-
-                    {/*
-                      Avtomatik: faqat qoida (kun soni). Qo'lda: boshqa sana
-                      kelishilgani — qoida matni chalkashtirmasin.
-                    */}
-                    {leadDays != null ? (
-                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/3 px-3.5 py-3 dark:border-primary/30 dark:bg-transparent">
-                        <div className="flex min-w-0 items-start gap-3">
-                          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary dark:bg-primary/15">
-                            <CalendarClock className="size-4" />
-                          </span>
-                          <p className="min-w-0 pt-2 text-sm text-foreground">
-                            {manualPromise
-                              ? t("createOrder.fields.promiseRuleManual")
-                              : t(
-                                  leadDays === 0
-                                    ? "createOrder.fields.promiseRuleSameDay"
-                                    : "createOrder.fields.promiseRule",
-                                  { days: leadDays },
-                                )}
-                          </p>
-                        </div>
-                        {manualPromise ? (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="shrink-0 text-primary hover:text-primary"
-                            onClick={() => {
-                              form.setValue("promisedAt", "", {
-                                shouldDirty: true,
-                              });
-                              setManualPromise(false);
-                            }}
-                          >
-                            {t("createOrder.fields.promisedAtUseAuto")}
-                          </Button>
-                        ) : (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            className="shrink-0 text-primary hover:text-primary"
-                            onClick={() => setManualPromise(true)}
-                          >
-                            {t("createOrder.fields.promisedAtOverride")}
-                          </Button>
-                        )}
-                      </div>
-                    ) : null}
-                    {leadDays == null || manualPromise ? (
-                      <FormInput<OperatorCallFormData>
-                        name="promisedAt"
-                        type="datetime-local"
-                        label={t("createOrder.fields.promisedAt")}
-                        hint={t(
-                          leadDays == null
-                            ? "createOrder.fields.promisedAtHint"
-                            : "createOrder.fields.promisedAtManualHint",
-                        )}
-                      />
-                    ) : null}
                     <div className="space-y-2">
                       <p className="text-sm font-medium">
                         {t("createOrder.fields.fulfillmentMode")}
@@ -804,7 +607,237 @@ export function CreateOrderPage() {
                         })}
                       </div>
                     </div>
-                    {fulfillmentMode === "on_site" ? (
+
+                    {/*
+                      Tur — SEXGA tegishli tushuncha: buyum olib ketiladi va necha
+                      kunda qaytariladi. Joyida yuvishda buyum hech qayerga ketmaydi,
+                      shuning uchun bu blok umuman ko‘rsatilmaydi (yashirin emas —
+                      yo‘q). Shoshilinch esa ikkala rejimda ham bor.
+                    */}
+                    {isOnSite ? null : (
+                      <>
+                        {/*
+                          Tur — ikkita aniq tanlov: dropdown emas, kartalar.
+                          Shoshilinch alohida (turdan mustaqil).
+                        */}
+                        <div className="space-y-2">
+                          <p className="text-sm font-medium">
+                            {t("createOrder.fields.orderType")}
+                          </p>
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {(
+                              [
+                                {
+                                  value: "standard" as const,
+                                  icon: Clock3,
+                                  hintKey:
+                                    "createOrder.fields.orderTypeStandardHint",
+                                },
+                                {
+                                  value: "express" as const,
+                                  icon: Zap,
+                                  hintKey:
+                                    "createOrder.fields.orderTypeExpressHint",
+                                },
+                              ] as const
+                            ).map((option) => {
+                              const Icon = option.icon;
+                              const selected = orderType === option.value;
+                              const typeDays = orderTypeLeadDays?.[option.value];
+                              const hint =
+                                typeDays == null
+                                  ? t(option.hintKey)
+                                  : typeDays === 0
+                                    ? t("createOrder.fields.orderTypeLeadSameDay")
+                                    : t("createOrder.fields.orderTypeLeadDays", {
+                                        days: typeDays,
+                                      });
+                              return (
+                                <button
+                                  key={option.value}
+                                  type="button"
+                                  onClick={() =>
+                                    form.setValue("orderType", option.value, {
+                                      shouldDirty: true,
+                                      shouldValidate: true,
+                                    })
+                                  }
+                                  className={cn(
+                                    "flex items-center gap-3 rounded-xl border p-3.5 text-left transition-all",
+                                    selected
+                                      ? "border-primary/50 bg-primary/5 ring-1 ring-primary/20 dark:border-primary/40 dark:bg-primary/10"
+                                      : "border-border hover:border-muted-foreground/30 hover:bg-muted/40",
+                                  )}
+                                >
+                                  <span
+                                    className={cn(
+                                      "flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors",
+                                      selected
+                                        ? "bg-primary text-primary-foreground"
+                                        : "bg-muted text-muted-foreground",
+                                    )}
+                                  >
+                                    <Icon className="size-4" />
+                                  </span>
+                                  <span className="min-w-0 flex-1 pt-0.5">
+                                    <span
+                                      className={cn(
+                                        "block text-sm font-semibold",
+                                        selected
+                                          ? "text-primary"
+                                          : "text-foreground",
+                                      )}
+                                    >
+                                      {t(`orderType.${option.value}`)}
+                                    </span>
+                                    <span className="mt-0.5 block text-sm text-muted-foreground">
+                                      {hint}
+                                    </span>
+                                  </span>
+                                  {selected ? (
+                                    <span
+                                      className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-primary text-primary-foreground"
+                                      aria-hidden
+                                    >
+                                      <Check className="size-3 stroke-[3]" />
+                                    </span>
+                                  ) : null}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </>
+                    )}
+
+                    {/*
+                      Shoshilinch — NAVBATDAGI o‘rin. Joyida yuvishda navbat emas,
+                      TASHRIF JADVALI bor: «tezroq bo‘lsin» degani tashrif vaqtini
+                      oldinga surish. Bayroq qolsa hech narsani harakatga
+                      keltirmaydigan ikkinchi «ustuvorlik» tushunchasi paydo bo‘lardi.
+                    */}
+                    {isOnSite ? null : (
+                      <>
+                        <div
+                          className={cn(
+                            "flex items-start justify-between gap-3 rounded-xl border p-3.5 transition-colors",
+                            isUrgent
+                              ? "border-red-200/80 bg-red-50/80 dark:border-red-900/50 dark:bg-red-950/25"
+                              : "border-border",
+                          )}
+                        >
+                          <div className="flex min-w-0 items-start gap-3">
+                            <span
+                              className={cn(
+                                "flex size-10 shrink-0 items-center justify-center rounded-lg transition-colors",
+                                isUrgent
+                                  ? "bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400"
+                                  : "bg-muted text-muted-foreground",
+                              )}
+                            >
+                              <TriangleAlert className="size-4" />
+                            </span>
+                            <div className="min-w-0 pt-0.5">
+                              <p className="text-sm font-semibold text-foreground">
+                                {t("createOrder.fields.isUrgent")}
+                              </p>
+                              <p className="mt-0.5 text-sm text-muted-foreground">
+                                {t("createOrder.fields.isUrgentHint")}
+                              </p>
+                            </div>
+                          </div>
+                          <Controller
+                            control={form.control}
+                            name="isUrgent"
+                            render={({ field }) => (
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                aria-label={t("createOrder.fields.isUrgent")}
+                                className="mt-1 shrink-0"
+                              />
+                            )}
+                          />
+                        </div>
+                        {isUrgent ? (
+                          <FormTextarea<OperatorCallFormData>
+                            name="urgentReason"
+                            label={t("createOrder.fields.urgentReason")}
+                            placeholder={t(
+                              "createOrder.fields.urgentReasonPlaceholder",
+                            )}
+                            hint={t("createOrder.fields.urgentReasonHint")}
+                          />
+                        ) : null}
+                      </>
+                    )}
+
+                    {isOnSite ? null : (
+                      <>
+                        {/*
+                          Avtomatik: faqat qoida (kun soni). Qo'lda: boshqa sana
+                          kelishilgani — qoida matni chalkashtirmasin.
+                        */}
+                        {leadDays != null ? (
+                          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/3 px-3.5 py-3 dark:border-primary/30 dark:bg-transparent">
+                            <div className="flex min-w-0 items-start gap-3">
+                              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary dark:bg-primary/15">
+                                <CalendarClock className="size-4" />
+                              </span>
+                              <p className="min-w-0 pt-2 text-sm text-foreground">
+                                {manualPromise
+                                  ? t("createOrder.fields.promiseRuleManual")
+                                  : t(
+                                      leadDays === 0
+                                        ? "createOrder.fields.promiseRuleSameDay"
+                                        : "createOrder.fields.promiseRule",
+                                      { days: leadDays },
+                                    )}
+                              </p>
+                            </div>
+                            {manualPromise ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="shrink-0 text-primary hover:text-primary"
+                                onClick={() => {
+                                  form.setValue("promisedAt", "", {
+                                    shouldDirty: true,
+                                  });
+                                  setManualPromise(false);
+                                }}
+                              >
+                                {t("createOrder.fields.promisedAtUseAuto")}
+                              </Button>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="shrink-0 text-primary hover:text-primary"
+                                onClick={() => setManualPromise(true)}
+                              >
+                                {t("createOrder.fields.promisedAtOverride")}
+                              </Button>
+                            )}
+                          </div>
+                        ) : null}
+                        {leadDays == null || manualPromise ? (
+                          <FormInput<OperatorCallFormData>
+                            name="promisedAt"
+                            type="datetime-local"
+                            label={t("createOrder.fields.promisedAt")}
+                            hint={t(
+                              leadDays == null
+                                ? "createOrder.fields.promisedAtHint"
+                                : "createOrder.fields.promisedAtManualHint",
+                            )}
+                          />
+                        ) : null}
+                      </>
+                    )}
+                    {isOnSite ? (
                       <>
                         <FormSearchableSelect<OperatorCallFormData>
                           name="onSiteWasherId"
@@ -822,6 +855,16 @@ export function CreateOrderPage() {
                               form.setValue("onSiteScheduledAt", e.target.value)
                             }
                           />
+                          {/*
+                            Mijozga aytiladigan YAGONA vaqt shu. Alohida
+                            «Va'da muddati» maydoni ATAYLAB yo'q: ikkita
+                            sana bo'lsa qaysi biri haqiqiy ekani noaniq
+                            qolardi va tashrif ko'chirilganda muddat eski
+                            sanada qotib turardi.
+                          */}
+                          <p className="mt-1.5 text-sm text-muted-foreground">
+                            {t("createOrder.fields.onSiteScheduledAtHint")}
+                          </p>
                         </div>
                         <FormTextarea<OperatorCallFormData>
                           name="onSiteNote"

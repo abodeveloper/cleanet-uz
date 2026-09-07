@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Company } from '../../entities/company.entity';
 import { SecurityAuditLog } from '../../entities/security-audit-log.entity';
 import { OrderActivityLog } from '../../entities/order-activity-log.entity';
+import { EventOutbox } from '../../entities/event-outbox.entity';
 import { DomainAuditLog } from '../../entities/domain-audit-log.entity';
 import { FinancialAuditLog } from '../../entities/financial-audit-log.entity';
 import { SecurityAuditService } from './security-audit.service';
@@ -21,6 +22,7 @@ import { NotificationsModule } from '../../modules/notifications/notifications.m
       Company,
       SecurityAuditLog,
       OrderActivityLog,
+      EventOutbox,
       DomainAuditLog,
       FinancialAuditLog,
     ]),

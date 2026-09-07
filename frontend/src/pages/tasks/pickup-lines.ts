@@ -41,6 +41,30 @@ export function createPickupLine(): PickupLine {
   };
 }
 
+/** Mavjud buyumlardan tahrir formasi uchun qatorlar. */
+export function pickupLinesFromItems(
+  // Postgres `numeric` ustunlari JSON'da SATR bo'lib keladi (`"2.50"`), shuning
+  // uchun bu yerda raqam ham, satr ham qabul qilinadi — `String(...)` ikkalasini
+  // ham bir xil qayta ishlaydi.
+  items: Array<{
+    serviceId?: string | null;
+    quantity?: number | string | null;
+    width?: number | string | null;
+    length?: number | string | null;
+    unitPrice?: number | string | null;
+  }>,
+): PickupLine[] {
+  if (!items.length) return [createPickupLine()];
+  return items.map((item) => ({
+    id: createLineId(),
+    serviceId: item.serviceId ?? '',
+    quantity: String(item.quantity ?? 1),
+    width: item.width != null ? String(item.width) : '',
+    length: item.length != null ? String(item.length) : '',
+    unitPrice: item.unitPrice != null ? String(item.unitPrice) : '',
+  }));
+}
+
 export function buildPickupPayload(lines: PickupLine[]) {
   return lines
     .filter((l) => l.serviceId)

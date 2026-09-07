@@ -24,6 +24,8 @@ import { UploadsModule } from './modules/uploads/uploads.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { OperationsModule } from './modules/operations/operations.module';
 import { FollowUpsModule } from './modules/follow-ups/follow-ups.module';
+import { OutboxModule } from './common/outbox/outbox.module';
+import { PlatformOutboxModule } from './modules/platform-outbox/platform-outbox.module';
 import { ExpensesModule } from './modules/expenses/expenses.module';
 import { PayrollModule } from './modules/payroll/payroll.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
@@ -58,6 +60,8 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     ReportsModule,
     OperationsModule,
     FollowUpsModule,
+    OutboxModule,
+    PlatformOutboxModule,
     ExpensesModule,
     PayrollModule,
     LedgerModule,

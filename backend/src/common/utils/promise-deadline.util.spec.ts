@@ -67,13 +67,56 @@ describe('va’da muddati', () => {
     const visit = new Date('2026-03-02T05:30:00.000Z');
     const promised = computePromisedAt(
       {
-        orderType: OrderType.STANDARD,
+        orderType: null,
         fulfillmentMode: OrderFulfillmentMode.ON_SITE,
         onSiteScheduledAt: visit,
       },
       timings,
     );
     expect(promised?.toISOString()).toBe(visit.toISOString());
+  });
+
+  it('joyida yuvishda tur MUDDATGA TA’SIR QILMAYDI', () => {
+    // Tur u yerda umuman yo'q, lekin eski yozuvda qolib ketgan bo'lishi
+    // mumkin. «Tezkor» bo'lgani uchun muddat bir kunga qisqarib qolsa
+    // mijozga aytilgan tashrif vaqti bilan mos kelmay qolardi.
+    const visit = new Date('2026-03-02T05:30:00.000Z');
+    const base = {
+      fulfillmentMode: OrderFulfillmentMode.ON_SITE,
+      onSiteScheduledAt: visit,
+      // Sanoq nuqtasi bor bo'lsa ham sex qoidasiga o'tib ketmasin.
+      pickedUpAt: new Date('2026-03-02T05:00:00.000Z'),
+    };
+    for (const orderType of [null, OrderType.STANDARD, OrderType.EXPRESS]) {
+      const promised = computePromisedAt({ ...base, orderType }, timings);
+      expect(promised?.toISOString()).toBe(visit.toISOString());
+    }
+  });
+
+  it('joyida yuvishda tashrif belgilanmagan bo‘lsa MUDDAT YO‘Q', () => {
+    expect(
+      computePromisedAt(
+        {
+          orderType: null,
+          fulfillmentMode: OrderFulfillmentMode.ON_SITE,
+          pickedUpAt: new Date('2026-03-02T06:00:00.000Z'),
+        },
+        timings,
+      ),
+    ).toBeNull();
+  });
+
+  it('turi yo‘q sex buyurtmasi standart kun soni bilan hisoblanadi', () => {
+    // Eski yozuvlar (tur yozilmagan) — standart, hech qachon tezkor emas.
+    const promised = computePromisedAt(
+      {
+        orderType: null,
+        fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
+        pickedUpAt: new Date('2026-03-02T06:00:00.000Z'),
+      },
+      timings,
+    );
+    expect(businessDateKey(promised!)).toBe('2026-03-05');
   });
 
   it('tezkor standartdan uzoq bo‘lolmaydi (buzilgan sozlamada ham)', () => {

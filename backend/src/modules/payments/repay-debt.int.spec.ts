@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
+import { WaiverRequestsService } from './waiver-requests.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { FinancialAuditService } from '../../common/services/financial-audit.service';
 import { FinancialAuditLog } from '../../entities/financial-audit-log.entity';
@@ -201,6 +202,8 @@ beforeAll(async () => {
     ledgerService,
     auditService,
     { record: async () => undefined } as any,
+    waiverRequestsStub(activityStub),
+    { can: async () => true } as any,
   );
 }, 60000);
 
@@ -215,6 +218,41 @@ afterEach(async () => {
     'TRUNCATE TABLE payments, orders, customers, users, companies RESTART IDENTITY CASCADE',
   );
 });
+
+/**
+ * `WaiverRequestsService` stubi.
+ *
+ * Sof (bazaga tegmaydigan) metodlar HAQIQIY implementatsiyadan olinadi —
+ * qo'lda nusxa ko'chirilsa stub servisdan ajralib qolardi va test
+ * ishlab turgan kodni emas, o'zining eski nusxasini sinardi. Ular
+ * bir-birini `this` orqali chaqirgani uchun bitta obyektda turishi shart.
+ */
+function waiverRequestsStub(activityLogService: any): any {
+  const proto = WaiverRequestsService.prototype as any;
+  return {
+    activityLogService,
+    sumPendingForOrder: async () => 0,
+    orderRemainingBalance: (order: {
+      totalAmount: string;
+      paidAmount: string;
+      waivedAmount?: string;
+    }) =>
+      Math.max(
+        0,
+        Number(order.totalAmount) -
+          Number(order.paidAmount) -
+          Number(order.waivedAmount ?? 0),
+      ),
+    processWaiver: async () => undefined,
+    autoLimit: proto.autoLimit,
+    recomputeCustomerDebtSql: proto.recomputeCustomerDebtSql,
+    resolveRepayWaiverComment: proto.resolveRepayWaiverComment,
+    resolveWaiverComment: proto.resolveWaiverComment,
+    // Buyurtmaga `waivedAmount` yozadi — testning asosiy tekshiruvi shu,
+    // shuning uchun bu ham haqiqiy metod (jurnal stub orqali ketadi).
+    recordRepayWaiver: proto.recordRepayWaiver,
+  };
+}
 
 describe('PaymentsService.repayDebt', () => {
   it("FIFO: to'lovni eng eski buyurtmadan boshlab taqsimlaydi", async () => {
@@ -396,13 +434,18 @@ describe('PaymentsService.repayDebt', () => {
       where: [{ orderId: orders[0].id }, { orderId: orders[1].id }],
       order: { createdAt: 'ASC' },
     });
+    // Har bir usul FIFO bo'yicha bir NECHA buyurtmaga bo'linadi, ya'ni
+    // bitta usulda bir nechta qator bo'ladi: naqd 80 birinchi buyurtmaga,
+    // click esa 40 + 30 bo'lib ikkalasiga. Shuning uchun `find` emas,
+    // usul bo'yicha YIG'INDI tekshiriladi.
+    const sumBy = (method: PaymentMethod) =>
+      payments
+        .filter((p) => p.paymentMethod === method)
+        .reduce((total, p) => total + Number(p.amount), 0);
+
     expect(payments.length).toBeGreaterThanOrEqual(2);
-    const cashPay = payments.find((p) => p.paymentMethod === PaymentMethod.CASH);
-    const clickPay = payments.find((p) => p.paymentMethod === PaymentMethod.CLICK);
-    expect(cashPay).toBeDefined();
-    expect(clickPay).toBeDefined();
-    expect(Number(cashPay!.amount)).toBe(80);
-    expect(Number(clickPay!.amount)).toBe(70);
+    expect(sumBy(PaymentMethod.CASH)).toBe(80);
+    expect(sumBy(PaymentMethod.CLICK)).toBe(70);
 
     const o1 = await ds
       .getRepository(Order)

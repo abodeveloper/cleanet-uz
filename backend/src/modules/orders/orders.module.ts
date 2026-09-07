@@ -7,9 +7,16 @@ import { OrderItemPackager } from '../../entities/order-item-packager.entity';
 import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { Order } from '../../entities/order.entity';
 import { OrderActivityLog } from '../../entities/order-activity-log.entity';
+import { EventOutbox } from '../../entities/event-outbox.entity';
 import { Service } from '../../entities/service.entity';
 import { User } from '../../entities/user.entity';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
+import { OrderSupportService } from './order-support.service';
+import { OrderOnSiteService } from './order-on-site.service';
+import { OrderQueryService } from './order-query.service';
+import { OrderWorkshopService } from './order-workshop.service';
+import { OrderDeliveryService } from './order-delivery.service';
+import { OrderIntakeService } from './order-intake.service';
 import { PaymentsModule } from '../payments/payments.module';
 import { PayrollModule } from '../payroll/payroll.module';
 import { OrdersController } from './orders.controller';
@@ -27,12 +34,30 @@ import { OrdersService } from './orders.service';
       Service,
       User,
       OrderActivityLog,
+      EventOutbox,
     ]),
     PaymentsModule,
     PayrollModule,
   ],
   controllers: [OrdersController],
-  providers: [OrdersService, OrderActivityLogService],
-  exports: [OrdersService, OrderActivityLogService],
+  providers: [
+    OrdersService,
+    OrderSupportService,
+    OrderOnSiteService,
+    OrderQueryService,
+    OrderWorkshopService,
+    OrderDeliveryService,
+    OrderIntakeService,
+    OrderActivityLogService,
+  ],
+  exports: [
+    OrdersService,
+    OrderOnSiteService,
+    OrderQueryService,
+    OrderWorkshopService,
+    OrderDeliveryService,
+    OrderIntakeService,
+    OrderActivityLogService,
+  ],
 })
 export class OrdersModule {}

@@ -75,4 +75,5 @@ export {
   useDriverDayTrips,
   usePnlReport,
   useCashFlowReport,
+  useLossesReport,
 } from './hooks/useAnalytics';

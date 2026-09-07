@@ -48,6 +48,7 @@ import {
   UpdateItemStatusDto,
   UpdateOrderAdminDto,
   SetOrderUrgentDto,
+  UpdatePickupOrderTypeDto,
   UpdateLogisticsModeDto,
   UpdateOrderStatusDto,
   RequestStorageDto,
@@ -57,12 +58,22 @@ import {
   StartOnSiteRewashWorkDto,
   ConfirmIntakeDto,
   CancelOrderDto,
+  CancelOrderItemDto,
+  AddItemsAtIntakeDto,
+  ReportItemNotArrivedDto,
+  MarkItemLostDto,
   ConfirmStorageDto,
   UpdateIntakeLocationDto,
   UpdateStorageDto,
+  ReceiveCustomerIntakeDto,
 } from './dto/order.dto';
 import { CompleteDeliveryDto } from './dto/complete-delivery.dto';
 import { OrdersService } from './orders.service';
+import { OrderOnSiteService } from './order-on-site.service';
+import { OrderQueryService } from './order-query.service';
+import { OrderWorkshopService } from './order-workshop.service';
+import { OrderDeliveryService } from './order-delivery.service';
+import { OrderIntakeService } from './order-intake.service';
 import { PaymentsService } from '../payments/payments.service';
 
 @ApiTags('Buyurtmalar')
@@ -72,6 +83,16 @@ import { PaymentsService } from '../payments/payments.service';
 export class OrdersController {
   constructor(
     private readonly ordersService: OrdersService,
+    // O'qish (ro'yxat/navbat/hisob) alohida servisda.
+    private readonly query: OrderQueryService,
+    // Sex oqimi (yuvish/qadoqlash/jamoa) alohida servisda.
+    private readonly workshop: OrderWorkshopService,
+    // Yetkazish va ombor alohida servisda.
+    private readonly delivery: OrderDeliveryService,
+    // Qabul (olib kelish / sexga topshirish) alohida servisda.
+    private readonly intake: OrderIntakeService,
+    // Joyida yuvish oqimi alohida servisda — sex oqimidan ajratilgan.
+    private readonly onSite: OrderOnSiteService,
     private readonly paymentsService: PaymentsService,
   ) {}
 
@@ -86,7 +107,7 @@ export class OrdersController {
     UserRole.ON_SITE_WASHER,
   )
   findAll(@Query() query: OrdersListQueryDto) {
-    return this.ordersService.findAll(query);
+    return this.query.findAll(query);
   }
 
   @Get('tasks/summary')
@@ -98,21 +119,37 @@ export class OrdersController {
   )
   @ApiOperation({ summary: 'Faol vazifalar soni (dashboard)' })
   getTasksSummary(@CurrentUser() user: AuthUser) {
-    return this.ordersService.getTasksSummary(user);
+    return this.query.getTasksSummary(user);
   }
 
   @Get('operator-ready')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN, UserRole.PACKAGER)
-  @ApiOperation({ summary: 'Qadoqlangan — yetkazishni rejalashtirish navbati' })
-  findOperatorReady(@Query() query: OperatorReadyQueryDto) {
-    return this.ordersService.findOperatorReadyQueue(query);
+  @Roles(
+    UserRole.OPERATOR,
+    UserRole.COMPANY_ADMIN,
+    UserRole.PACKAGER,
+    UserRole.WASHER,
+  )
+  @ApiOperation({
+    summary:
+      'Tayyor navbat: reja (admin/operator) yoki sexdan berish (dispatch_confirm)',
+  })
+  findOperatorReady(
+    @Query() query: OperatorReadyQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.query.findOperatorReadyQueue(query, user);
   }
 
   @Get('operator-ready/counts')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN, UserRole.PACKAGER)
-  @ApiOperation({ summary: 'Tayyor buyurtmalar: tab va muddat sonlari' })
-  getOperatorReadyCounts() {
-    return this.ordersService.getOperatorReadyCounts();
+  @Roles(
+    UserRole.OPERATOR,
+    UserRole.COMPANY_ADMIN,
+    UserRole.PACKAGER,
+    UserRole.WASHER,
+  )
+  @ApiOperation({ summary: 'Tayyor / sexdan berish sonlari' })
+  getOperatorReadyCounts(@CurrentUser() user: AuthUser) {
+    return this.query.getOperatorReadyCounts(user);
   }
 
   // Shoshilinch sonini hamma rol ko'radi (sidebar badge'i), qolgan sonlar
@@ -122,23 +159,24 @@ export class OrdersController {
     summary: "«Ish jarayoni» menyusi badge'lari — kutayotgan ish sonlari",
   })
   getOpsQueueCounts(@CurrentUser() user: AuthUser) {
-    return this.ordersService.getOpsQueueCounts(user);
+    return this.query.getOpsQueueCounts(user);
   }
 
   @Get('intake')
   @RequiresAction(COMPANY_ACTIONS.INTAKE_CONFIRM)
   @ApiOperation({
-    summary: 'Sexga qabul qilish navbati — PENDING_INTAKE (sozlanadigan rollar)',
+    summary:
+      'Sexga qabul qilish navbati — PENDING_INTAKE (sozlanadigan rollar)',
   })
-  findIntake(@Query() query: IntakeQueryDto) {
-    return this.ordersService.findIntakeQueue(query);
+  findIntake(@Query() query: IntakeQueryDto, @CurrentUser() user: AuthUser) {
+    return this.query.findIntakeQueue(query, user);
   }
 
   @Get('intake/counts')
   @RequiresAction(COMPANY_ACTIONS.INTAKE_CONFIRM)
   @ApiOperation({ summary: 'Qabul qilish navbati sonlari (badge va tab)' })
   getIntakeCount() {
-    return this.ordersService.getIntakeCount();
+    return this.query.getIntakeCount();
   }
 
   @Get('warehouse')
@@ -155,7 +193,7 @@ export class OrdersController {
     @Query() query: WarehouseQueryDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.findWarehouseQueue(query, user);
+    return this.query.findWarehouseQueue(query, user);
   }
 
   @Get('warehouse/counts')
@@ -170,7 +208,7 @@ export class OrdersController {
     @Query() query: WarehouseQueryDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.getWarehouseCounts(query, user);
+    return this.query.getWarehouseCounts(query, user);
   }
 
   @Get('my-tasks')
@@ -183,7 +221,7 @@ export class OrdersController {
     @CurrentUser() user: AuthUser,
     @Query() query: DriverTasksQueryDto,
   ) {
-    return this.ordersService.findMyDriverTasks(user, query);
+    return this.query.findMyDriverTasks(user, query);
   }
 
   @Get('my-tasks/urgency-counts')
@@ -193,7 +231,7 @@ export class OrdersController {
     @CurrentUser() user: AuthUser,
     @Query() query: DriverTasksQueryDto,
   ) {
-    return this.ordersService.getDriverDeliveryUrgencyCounts(user, query);
+    return this.query.getDriverDeliveryUrgencyCounts(user, query);
   }
 
   @Get('items/queue')
@@ -203,7 +241,7 @@ export class OrdersController {
     @CurrentUser() user: AuthUser,
     @Query() query: WorkQueueQueryDto,
   ) {
-    return this.ordersService.findWorkQueue(user, query);
+    return this.query.findWorkQueue(user, query);
   }
 
   @Get('form-data')
@@ -217,7 +255,7 @@ export class OrdersController {
   )
   @ApiOperation({ summary: "Buyurtma formasi uchun rol bo'yicha ma'lumotlar" })
   getFormData(@CurrentUser() user: AuthUser) {
-    return this.ordersService.getFormData(user);
+    return this.query.getFormData(user);
   }
 
   @Get('items/:itemId/rewash-history')
@@ -234,7 +272,7 @@ export class OrdersController {
     @Param('itemId') itemId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.getItemRewashHistory(itemId, user);
+    return this.query.getItemRewashHistory(itemId, user);
   }
 
   @Get('items/:itemId/detail')
@@ -246,7 +284,7 @@ export class OrdersController {
     @Param('itemId') itemId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.getItemDetail(itemId, user);
+    return this.query.getItemDetail(itemId, user);
   }
 
   @Get(':id')
@@ -260,7 +298,7 @@ export class OrdersController {
     UserRole.ON_SITE_WASHER,
   )
   findOne(@Param('id') id: string) {
-    return this.ordersService.findOne(id);
+    return this.query.findOne(id);
   }
 
   @Delete(':id')
@@ -312,7 +350,7 @@ export class OrdersController {
     @Body() dto: AssignDriverDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.assignDriver(id, dto, user);
+    return this.intake.assignDriver(id, dto, user);
   }
 
   @Patch(':id/on-site-washer')
@@ -323,7 +361,7 @@ export class OrdersController {
     @Body() dto: AssignOnSiteWasherDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.assignOnSiteWasher(id, dto, user);
+    return this.onSite.assignOnSiteWasher(id, dto, user);
   }
 
   @Patch(':id/delivery-driver')
@@ -334,49 +372,53 @@ export class OrdersController {
     @Body() dto: AssignDeliveryDriverDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.assignDeliveryDriver(id, dto, user);
+    return this.delivery.assignDeliveryDriver(id, dto, user);
   }
 
   @Post(':id/claim')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: 'Olib kelish buyurtmasini olish' })
   claimPickup(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.ordersService.claimPickup(id, user);
+    return this.intake.claimPickup(id, user);
   }
 
   @Post(':id/release-claim')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: 'Egallashni bekor qilish (xato bosilganda)' })
   releaseClaim(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.ordersService.releaseClaim(id, user);
+    return this.intake.releaseClaim(id, user);
   }
 
   @Post(':id/confirm-en-route')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: "Yo'lga chiqishni tasdiqlash" })
   confirmEnRoute(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.ordersService.confirmEnRoute(id, user);
+    return this.intake.confirmEnRoute(id, user);
   }
 
   @Post(':id/undo-en-route')
   @Roles(UserRole.DRIVER)
-  @ApiOperation({ summary: '«Yo‘lda»ni bekor qilish (buyum yozilmagan bo‘lsa)' })
+  @ApiOperation({
+    summary: '«Yo‘lda»ni bekor qilish (buyum yozilmagan bo‘lsa)',
+  })
   undoEnRoute(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.ordersService.undoEnRoute(id, user);
+    return this.intake.undoEnRoute(id, user);
   }
 
   @Post(':id/confirm-in-van')
   @Roles(UserRole.DRIVER)
-  @ApiOperation({ summary: 'Gilamlarni mashinaga olish (sexga hali topshirish emas)' })
+  @ApiOperation({
+    summary: 'Gilamlarni mashinaga olish (sexga hali topshirish emas)',
+  })
   confirmPickupInVan(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.ordersService.confirmPickupInVan(id, user);
+    return this.intake.confirmPickupInVan(id, user);
   }
 
   @Post(':id/undo-in-van')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: 'Mashinadan Yo‘ldaga qaytarish (tahrir/avans)' })
   undoPickupInVan(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.ordersService.undoPickupInVan(id, user);
+    return this.intake.undoPickupInVan(id, user);
   }
 
   @Post(':id/pickup-items')
@@ -387,43 +429,66 @@ export class OrdersController {
     @Body() dto: RecordPickupItemsDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.recordPickupItems(id, dto, user);
+    return this.intake.recordPickupItems(id, dto, user);
+  }
+
+  @Patch(':id/pickup-order-type')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({
+    summary:
+      'Olib kelishda buyurtma turini o‘zgartirish (standart ↔ tezkor, faqat mijoz uyida)',
+  })
+  updatePickupOrderType(
+    @Param('id') id: string,
+    @Body() dto: UpdatePickupOrderTypeDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.intake.updatePickupOrderType(id, dto, user);
   }
 
   @Patch('items/:itemId/pickup-evidence')
-  @Roles(UserRole.DRIVER, UserRole.ON_SITE_WASHER)
+  @Roles(
+    UserRole.DRIVER,
+    UserRole.ON_SITE_WASHER,
+    UserRole.COMPANY_ADMIN,
+    UserRole.PACKAGER,
+    UserRole.OPERATOR,
+    UserRole.WASHER,
+  )
   @ApiOperation({
-    summary: 'Buyumga nuqson isbotini biriktirish (rasm + izoh)',
+    summary:
+      'Buyumga nuqson isbotini biriktirish (haydovchi / joyida / sex qabuli)',
   })
   setPickupItemEvidence(
     @Param('itemId') itemId: string,
     @Body() dto: PickupItemEvidenceDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.setPickupItemEvidence(itemId, dto, user);
+    return this.intake.setPickupItemEvidence(itemId, dto, user);
   }
 
   @Post(':id/complete-pickup')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: 'Olib kelishni yakunlash (2-qadam)' })
   completePickup(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.ordersService.completePickup(id, user);
+    return this.intake.completePickup(id, user);
   }
 
   @Post(':id/start-delivery')
   @Roles(UserRole.DRIVER)
   @ApiOperation({ summary: 'Yetkazishni boshlash' })
   startDelivery(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.ordersService.startDelivery(id, user);
+    return this.delivery.startDelivery(id, user);
   }
 
   @Post(':id/undo-delivery-en-route')
   @Roles(UserRole.DRIVER)
   @ApiOperation({
-    summary: 'Yetkazish «yo‘lda»ni bekor qilish (buyumlar hali yetkazilmagan bo‘lsa)',
+    summary:
+      'Yetkazish «yo‘lda»ni bekor qilish (buyumlar hali yetkazilmagan bo‘lsa)',
   })
   undoDeliveryEnRoute(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.ordersService.undoDeliveryEnRoute(id, user);
+    return this.delivery.undoDeliveryEnRoute(id, user);
   }
 
   @Post(':id/complete-delivery')
@@ -440,38 +505,37 @@ export class OrdersController {
       // Payment collection and delivery completion run in a single transaction
       return this.paymentsService.collectFromCustomer(id, dto.payment, user);
     }
-    return this.ordersService.completeDelivery(id, user);
+    return this.delivery.completeDelivery(id, user);
   }
 
   @Post(':id/on-site/claim')
   @Roles(UserRole.ON_SITE_WASHER)
   @ApiOperation({ summary: 'Joyida yuvish buyurtmasini olish' })
   claimOnSite(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.ordersService.claimOnSite(id, user);
+    return this.onSite.claimOnSite(id, user);
   }
 
   @Post(':id/on-site/confirm-en-route')
   @Roles(UserRole.ON_SITE_WASHER)
   @ApiOperation({ summary: "Joyida yuvish: yo'lga chiqish" })
-  confirmOnSiteEnRoute(
-    @Param('id') id: string,
-    @CurrentUser() user: AuthUser,
-  ) {
-    return this.ordersService.confirmOnSiteEnRoute(id, user);
+  confirmOnSiteEnRoute(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.onSite.confirmOnSiteEnRoute(id, user);
   }
 
   @Post(':id/on-site/release-claim')
   @Roles(UserRole.ON_SITE_WASHER)
   @ApiOperation({ summary: 'Joyida: egallashni bekor (xato bosilganda)' })
   releaseOnSiteClaim(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.ordersService.releaseOnSiteClaim(id, user);
+    return this.onSite.releaseOnSiteClaim(id, user);
   }
 
   @Post(':id/on-site/undo-en-route')
   @Roles(UserRole.ON_SITE_WASHER)
-  @ApiOperation({ summary: 'Joyida: «yo‘lda»ni bekor (ish boshlanmagan bo‘lsa)' })
+  @ApiOperation({
+    summary: 'Joyida: «yo‘lda»ni bekor (ish boshlanmagan bo‘lsa)',
+  })
   undoOnSiteEnRoute(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.ordersService.undoOnSiteEnRoute(id, user);
+    return this.onSite.undoOnSiteEnRoute(id, user);
   }
 
   @Post(':id/on-site/undo-start-work')
@@ -480,7 +544,7 @@ export class OrdersController {
     summary: 'Joyida: «yetib keldik»ni bekor (buyum yozilmagan bo‘lsa)',
   })
   undoOnSiteStartWork(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.ordersService.undoOnSiteStartWork(id, user);
+    return this.onSite.undoOnSiteStartWork(id, user);
   }
 
   @Post(':id/on-site/items')
@@ -493,7 +557,7 @@ export class OrdersController {
     @Body() dto: RecordPickupItemsDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.recordOnSiteItems(id, dto, user);
+    return this.onSite.recordOnSiteItems(id, dto, user);
   }
 
   @Post(':id/on-site/add-items')
@@ -506,7 +570,7 @@ export class OrdersController {
     @Body() dto: RecordPickupItemsDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.addOnSiteItems(id, dto, user);
+    return this.onSite.addOnSiteItems(id, dto, user);
   }
 
   @Post(':id/on-site/start-work')
@@ -517,14 +581,14 @@ export class OrdersController {
     @Body() dto: StartOnSiteWorkDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.startOnSiteWork(id, dto, user);
+    return this.onSite.startOnSiteWork(id, dto, user);
   }
 
   @Post(':id/on-site/join')
   @Roles(UserRole.ON_SITE_WASHER)
   @ApiOperation({ summary: "Joyida yuvishga qo'shilish so'rovi" })
   joinOnSite(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.ordersService.joinOnSite(id, user);
+    return this.onSite.joinOnSite(id, user);
   }
 
   @Patch(':id/on-site/washers/:workerId/approve')
@@ -535,18 +599,20 @@ export class OrdersController {
     @Param('workerId') workerId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.approveOnSiteWasher(id, workerId, user);
+    return this.onSite.approveOnSiteWasher(id, workerId, user);
   }
 
   @Delete(':id/on-site/washers/:workerId')
   @Roles(UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
-  @ApiOperation({ summary: 'Joyida yuvuvchini olib tashlash / so‘rovni rad etish' })
+  @ApiOperation({
+    summary: 'Joyida yuvuvchini olib tashlash / so‘rovni rad etish',
+  })
   rejectOnSiteWasher(
     @Param('id') id: string,
     @Param('workerId') workerId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.rejectOnSiteWasher(id, workerId, user);
+    return this.onSite.rejectOnSiteWasher(id, workerId, user);
   }
 
   @Put(':id/on-site/washers')
@@ -557,12 +623,7 @@ export class OrdersController {
     @Body() dto: SetWashersDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.setOnSiteWashers(
-      id,
-      dto.washerIds,
-      user,
-      dto.shares,
-    );
+    return this.onSite.setOnSiteWashers(id, dto.washerIds, user, dto.shares);
   }
 
   @Post(':id/on-site/complete')
@@ -575,7 +636,7 @@ export class OrdersController {
     @Body() dto: CompleteDeliveryDto,
     @CurrentUser() user: AuthUser,
   ) {
-    const order = await this.ordersService.completeOnSite(id, user);
+    const order = await this.onSite.completeOnSite(id, user);
     if (dto.payment) {
       return this.paymentsService.collectFromCustomer(id, dto.payment, user);
     }
@@ -593,7 +654,7 @@ export class OrdersController {
     @Body() dto: RequestOnSiteRewashDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.requestOnSiteRewash(id, dto, user);
+    return this.onSite.requestOnSiteRewash(id, dto, user);
   }
 
   @Post(':id/on-site/start-rewash-work')
@@ -606,30 +667,83 @@ export class OrdersController {
     @Body() dto: StartOnSiteRewashWorkDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.startOnSiteRewashWork(id, user, dto);
+    return this.onSite.startOnSiteRewashWork(id, user, dto);
   }
 
   @Post(':id/customer-dropoff')
   @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
   @ApiOperation({
-    summary: 'Mijoz o‘zi olib kelgan buyurtmani sexda qabul qilish',
+    summary:
+      'Eski yo‘l — mijoz olib kelishini qabul (receive-customer-intake ga o‘ting)',
   })
   confirmCustomerDropOff(
     @Param('id') id: string,
     @Body() dto: RecordPickupItemsDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.confirmCustomerDropOff(id, dto, user);
+    return this.intake.confirmCustomerDropOff(id, dto, user);
+  }
+
+  @Post(':id/receive-customer-intake')
+  @RequiresAction(COMPANY_ACTIONS.INTAKE_CONFIRM)
+  @ApiOperation({
+    summary:
+      'Mijoz olib kelgan buyumlarni yozish → pending_intake (keyin confirm-intake)',
+  })
+  receiveCustomerAtIntake(
+    @Param('id') id: string,
+    @Body() dto: ReceiveCustomerIntakeDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.intake.receiveCustomerAtIntake(id, dto, user);
+  }
+
+  @Post(':id/workshop-release')
+  @Roles(
+    UserRole.DRIVER,
+    UserRole.COMPANY_ADMIN,
+    UserRole.PACKAGER,
+    UserRole.OPERATOR,
+    UserRole.WASHER,
+  )
+  @ApiOperation({
+    summary: 'Sexdan berib yuborish — huquqli xodim yoki tayinlangan haydovchi',
+  })
+  releaseWorkshop(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.workshop.releaseWorkshop(id, user);
+  }
+
+  @Post(':id/undo-workshop-dispatch')
+  @Roles(
+    UserRole.DRIVER,
+    UserRole.COMPANY_ADMIN,
+    UserRole.PACKAGER,
+    UserRole.OPERATOR,
+    UserRole.WASHER,
+  )
+  @ApiOperation({
+    summary:
+      'Sexdan berish dualining bir tomonini bekor qilish (to‘liq yopilmaguncha)',
+  })
+  undoWorkshopDispatch(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.workshop.undoWorkshopDispatch(id, user);
   }
 
   @Post(':id/customer-collect')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
-  @ApiOperation({ summary: 'Mijoz o‘zi olib ketganini tasdiqlash' })
+  @RequiresAction(COMPANY_ACTIONS.DISPATCH_CONFIRM)
+  @ApiOperation({
+    summary:
+      'Mijoz o‘zi olib ketganini tasdiqlash (ixtiyoriy to‘lov — kassaga topshirish)',
+  })
   confirmCustomerCollect(
     @Param('id') id: string,
+    @Body() dto: CompleteDeliveryDto = {},
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.confirmCustomerCollect(id, user);
+    if (dto?.payment) {
+      return this.paymentsService.collectAtCounter(id, dto.payment, user);
+    }
+    return this.delivery.confirmCustomerCollect(id, user);
   }
 
   @Post(':id/split')
@@ -640,7 +754,7 @@ export class OrdersController {
     @Body() dto: SplitOrderDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.splitOrder(id, dto, user);
+    return this.delivery.splitOrder(id, dto, user);
   }
 
   @Post(':id/request-storage')
@@ -651,7 +765,7 @@ export class OrdersController {
     @Body() dto: RequestStorageDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.requestStorage(id, dto, user);
+    return this.delivery.requestStorage(id, dto, user);
   }
 
   @Post(':id/return-to-storage')
@@ -664,7 +778,7 @@ export class OrdersController {
     @Body() dto: ReturnToStorageDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.returnToStorage(id, dto, user);
+    return this.delivery.returnToStorage(id, dto, user);
   }
 
   @Post(':id/return-for-rewash')
@@ -677,7 +791,7 @@ export class OrdersController {
     @Body() dto: ReturnItemsForRewashDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.returnItemsForRewash(id, dto, user);
+    return this.delivery.returnItemsForRewash(id, dto, user);
   }
 
   @Post(':id/confirm-intake')
@@ -690,7 +804,7 @@ export class OrdersController {
     @Body() dto: ConfirmIntakeDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.confirmIntake(id, dto, user);
+    return this.intake.confirmIntake(id, dto, user);
   }
 
   @Patch(':id/intake-location')
@@ -703,20 +817,21 @@ export class OrdersController {
     @Body() dto: UpdateIntakeLocationDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.updateIntakeLocation(id, dto, user);
+    return this.intake.updateIntakeLocation(id, dto, user);
   }
 
   @Post(':id/confirm-storage')
   @RequiresAction(COMPANY_ACTIONS.WAREHOUSE_PLACE)
   @ApiOperation({
-    summary: 'Skladga joyladim — joyni kiritib tasdiqlash (sozlanadigan rollar)',
+    summary:
+      'Skladga joyladim — joyni kiritib tasdiqlash (sozlanadigan rollar)',
   })
   confirmStorage(
     @Param('id') id: string,
     @Body() dto: ConfirmStorageDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.confirmStorage(id, dto, user);
+    return this.delivery.confirmStorage(id, dto, user);
   }
 
   @Post(':id/update-storage')
@@ -727,7 +842,7 @@ export class OrdersController {
     @Body() dto: UpdateStorageDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.updateStorage(id, dto, user);
+    return this.delivery.updateStorage(id, dto, user);
   }
 
   @Post('lookup/short-id')
@@ -740,13 +855,81 @@ export class OrdersController {
   )
   @ApiOperation({ summary: "Qisqa ID bo'yicha buyumni qidirish" })
   lookupShortId(@Body() dto: LookupShortIdDto) {
-    return this.ordersService.lookupByShortId(dto.shortId);
+    return this.query.lookupByShortId(dto.shortId);
+  }
+
+  @Patch('items/:itemId/not-arrived')
+  @RequiresAction(COMPANY_ACTIONS.INTAKE_CONFIRM)
+  @ApiOperation({
+    summary:
+      'Qabulda: buyum sexga yetib kelmadi (o‘chirilmaydi — haydovchiga xabar ketadi)',
+  })
+  reportItemNotArrived(
+    @Param('itemId') itemId: string,
+    @Body() dto: ReportItemNotArrivedDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.intake.reportItemNotArrived(itemId, dto, user);
+  }
+
+  @Post(':id/items/at-intake')
+  @RequiresAction(COMPANY_ACTIONS.INTAKE_CONFIRM)
+  @ApiOperation({
+    summary:
+      'Qabulda: haydovchi yozganidan ortiqcha buyum chiqdi — ro‘yxatga qo‘shish',
+  })
+  addItemsAtIntake(
+    @Param('id') id: string,
+    @Body() dto: AddItemsAtIntakeDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.intake.addItemsAtIntake(id, dto, user);
+  }
+
+  @Patch('items/:itemId/cancel')
+  @RequiresAction(COMPANY_ACTIONS.ORDER_ITEM_REMOVE)
+  @ApiOperation({
+    summary:
+      'Bitta buyumni bekor qilish — tarixda qoladi, hisobdan chiqadi (sozlanadigan rol)',
+  })
+  cancelOrderItem(
+    @Param('itemId') itemId: string,
+    @Body() dto: CancelOrderItemDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.cancelOrderItem(itemId, dto, user);
+  }
+
+  @Patch('items/:itemId/lost')
+  @RequiresAction(COMPANY_ACTIONS.ORDER_ITEM_REMOVE)
+  @ApiOperation({
+    summary: 'Buyumni yo‘qolgan deb belgilash (sozlanadigan rol)',
+  })
+  markItemLost(
+    @Param('itemId') itemId: string,
+    @Body() dto: MarkItemLostDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.markItemLost(itemId, dto, user);
+  }
+
+  @Patch('items/:itemId/found')
+  @RequiresAction(COMPANY_ACTIONS.ORDER_ITEM_REMOVE)
+  @ApiOperation({
+    summary: 'Yo‘qolgan buyum topildi — oldingi bosqichiga qaytariladi',
+  })
+  markItemFound(
+    @Param('itemId') itemId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.markItemFound(itemId, user);
   }
 
   @Patch(':id/urgent')
   @RequiresAction(COMPANY_ACTIONS.ORDER_MARK_URGENT)
   @ApiOperation({
-    summary: 'Shoshilinchga olish / shoshilinchdan chiqarish (sozlanadigan rol)',
+    summary:
+      'Shoshilinchga olish / shoshilinchdan chiqarish (sozlanadigan rol)',
   })
   setOrderUrgent(
     @Param('id') id: string,
@@ -779,7 +962,7 @@ export class OrdersController {
     @Body() dto: UpdateLogisticsModeDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.updateLogisticsMode(id, dto, user);
+    return this.delivery.updateLogisticsMode(id, dto, user);
   }
 
   @Patch('items/:itemId/correction')
@@ -827,14 +1010,14 @@ export class OrdersController {
     @Body() dto: MeasureAndWashDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.measureAndWash(itemId, dto, user);
+    return this.workshop.measureAndWash(itemId, dto, user);
   }
 
   @Patch('items/:itemId/join-wash')
   @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Yuvishga qo'shilish uchun so'rov yuborish" })
   joinWash(@Param('itemId') itemId: string, @CurrentUser() user: AuthUser) {
-    return this.ordersService.joinWash(itemId, user);
+    return this.workshop.joinWash(itemId, user);
   }
 
   @Patch('items/:itemId/washers/:workerId/approve')
@@ -847,7 +1030,7 @@ export class OrdersController {
     @Param('workerId') workerId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.approveWasher(itemId, workerId, user);
+    return this.workshop.approveWasher(itemId, workerId, user);
   }
 
   @Delete('items/:itemId/washers/:workerId')
@@ -858,7 +1041,7 @@ export class OrdersController {
     @Param('workerId') workerId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.rejectWasher(itemId, workerId, user);
+    return this.workshop.rejectWasher(itemId, workerId, user);
   }
 
   @Put('items/:itemId/washers')
@@ -871,7 +1054,7 @@ export class OrdersController {
     @Body() dto: SetWashersDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.setWashers(
+    return this.workshop.setWashers(
       itemId,
       dto.washerIds,
       user,
@@ -887,7 +1070,7 @@ export class OrdersController {
     @Body() dto: CompleteWashDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.completeWash(itemId, dto, user);
+    return this.workshop.completeWash(itemId, dto, user);
   }
 
   @Post('items/:itemId/undo-wash-start')
@@ -897,7 +1080,7 @@ export class OrdersController {
     @Param('itemId') itemId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.undoItemAction(itemId, user, 'wash_start');
+    return this.workshop.undoItemAction(itemId, user, 'wash_start');
   }
 
   @Post('items/:itemId/undo-wash-complete')
@@ -907,17 +1090,19 @@ export class OrdersController {
     @Param('itemId') itemId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.undoItemAction(itemId, user, 'wash_complete');
+    return this.workshop.undoItemAction(itemId, user, 'wash_complete');
   }
 
   @Post('items/:itemId/cancel-wash-join')
   @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
-  @ApiOperation({ summary: 'O‘z qo‘shilish so‘rovini / a’zoligini bekor qilish' })
+  @ApiOperation({
+    summary: 'O‘z qo‘shilish so‘rovini / a’zoligini bekor qilish',
+  })
   cancelWashJoin(
     @Param('itemId') itemId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.cancelOwnWashJoin(itemId, user);
+    return this.workshop.cancelOwnWashJoin(itemId, user);
   }
 
   @Patch('items/:itemId/start-packaging')
@@ -928,7 +1113,7 @@ export class OrdersController {
     @Body() dto: StartPackagingDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.startPackaging(itemId, dto, user);
+    return this.workshop.startPackaging(itemId, dto, user);
   }
 
   @Post('items/:itemId/undo-packaging-start')
@@ -938,7 +1123,7 @@ export class OrdersController {
     @Param('itemId') itemId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.undoItemAction(itemId, user, 'pack_start');
+    return this.workshop.undoItemAction(itemId, user, 'pack_start');
   }
 
   @Post('items/:itemId/undo-packaging-complete')
@@ -948,7 +1133,7 @@ export class OrdersController {
     @Param('itemId') itemId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.undoItemAction(itemId, user, 'pack_complete');
+    return this.workshop.undoItemAction(itemId, user, 'pack_complete');
   }
 
   @Post('items/:itemId/cancel-packaging-join')
@@ -958,7 +1143,7 @@ export class OrdersController {
     @Param('itemId') itemId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.cancelOwnPackagingJoin(itemId, user);
+    return this.workshop.cancelOwnPackagingJoin(itemId, user);
   }
 
   @Patch('items/:itemId/join-packaging')
@@ -968,7 +1153,7 @@ export class OrdersController {
     @Param('itemId') itemId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.joinPackaging(itemId, user);
+    return this.workshop.joinPackaging(itemId, user);
   }
 
   @Patch('items/:itemId/packagers/:workerId/approve')
@@ -979,7 +1164,7 @@ export class OrdersController {
     @Param('workerId') workerId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.approvePackager(itemId, workerId, user);
+    return this.workshop.approvePackager(itemId, workerId, user);
   }
 
   @Delete('items/:itemId/packagers/:workerId')
@@ -990,7 +1175,7 @@ export class OrdersController {
     @Param('workerId') workerId: string,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.rejectPackager(itemId, workerId, user);
+    return this.workshop.rejectPackager(itemId, workerId, user);
   }
 
   @Put('items/:itemId/packagers')
@@ -1001,7 +1186,12 @@ export class OrdersController {
     @Body() dto: SetPackagersDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.setPackagers(itemId, dto.packagerIds, user, dto.shares);
+    return this.workshop.setPackagers(
+      itemId,
+      dto.packagerIds,
+      user,
+      dto.shares,
+    );
   }
 
   @Patch('items/:itemId/complete-packaging')
@@ -1012,7 +1202,7 @@ export class OrdersController {
     @Body() dto: PackageItemDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.completePackaging(itemId, dto, user);
+    return this.workshop.completePackaging(itemId, dto, user);
   }
 
   @Post('items/:itemId/rewash')
@@ -1022,7 +1212,7 @@ export class OrdersController {
     @Body() dto: RewashItemDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.rewashItem(itemId, dto, user);
+    return this.workshop.rewashItem(itemId, dto, user);
   }
 
   @Patch('items/:itemId/status')
@@ -1037,7 +1227,7 @@ export class OrdersController {
     @Body() dto: UpdateItemStatusDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.ordersService.updateItemStatus(itemId, dto, user);
+    return this.workshop.updateItemStatus(itemId, dto, user);
   }
 
   @Post('items/short-id/status')
@@ -1053,6 +1243,6 @@ export class OrdersController {
     @CurrentUser() user: AuthUser,
   ) {
     const { shortId, ...dto } = body;
-    return this.ordersService.lookupAndUpdateByShortId(shortId, dto, user);
+    return this.workshop.lookupAndUpdateByShortId(shortId, dto, user);
   }
 }

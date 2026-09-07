@@ -30,11 +30,13 @@ interface FormDialogProps<T extends FieldValues> {
   className?: string;
 }
 
-function FormDialogErrorAlert({
+// Generik: `Control<T>` invariant, shuning uchun `Control<FieldValues>` ga
+// qotirilsa har bir chaqiruvchi forma tipida to'qnashadi.
+function FormDialogErrorAlert<T extends FieldValues>({
   control,
   fallbackError,
 }: {
-  control: UseFormReturn<FieldValues>['control'];
+  control: UseFormReturn<T>['control'];
   fallbackError?: string;
 }) {
   const { errors } = useFormState({ control });

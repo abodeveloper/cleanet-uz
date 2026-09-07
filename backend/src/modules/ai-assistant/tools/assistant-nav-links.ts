@@ -49,13 +49,18 @@ const PAGES: PageDef[] = [
   },
   {
     href: '/intake',
-    label: 'Qabul qilish',
-    roles: [UserRole.COMPANY_ADMIN, UserRole.PACKAGER],
+    label: 'Sexga qabul',
+    roles: [UserRole.COMPANY_ADMIN, UserRole.PACKAGER, UserRole.WASHER],
   },
   {
     href: '/ready-orders',
     label: 'Tayyor buyurtmalar',
-    roles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR, UserRole.PACKAGER],
+    roles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR],
+  },
+  {
+    href: '/dispatch',
+    label: 'Sexdan berish',
+    roles: [UserRole.COMPANY_ADMIN, UserRole.PACKAGER, UserRole.WASHER],
   },
   {
     href: '/warehouse',
@@ -182,6 +187,11 @@ const PAGES: PageDef[] = [
     label: 'Platforma jurnali',
     roles: [UserRole.SUPER_ADMIN],
   },
+  {
+    href: '/platform/outbox',
+    label: 'Hodisa navbati',
+    roles: [UserRole.SUPER_ADMIN],
+  },
 ];
 
 const TOOL_PAGES: Partial<Record<AssistantDataToolName, string[]>> = {
@@ -212,6 +222,7 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/tasks': '/tasks',
   '/intake': '/intake',
   '/ready-orders': '/ready-orders',
+  '/dispatch': '/dispatch',
   '/warehouse': '/warehouse',
   '/operations': '/operations/workshop',
   '/finance': '/finance/income',
@@ -235,6 +246,7 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/settings': '/settings',
   '/companies': '/companies',
   '/platform/audit': '/platform/audit',
+  '/platform/outbox': '/platform/outbox',
   '/my-stats': '/my-stats',
   '/my-work': '/my-work',
   '/my-pay': '/my-pay',

@@ -23,6 +23,7 @@ export { OrderActivityLog } from './order-activity-log.entity';
 export { Expense } from './expense.entity';
 export { Notification } from './notification.entity';
 export { NotificationReminder } from './notification-reminder.entity';
+export { EventOutbox } from './event-outbox.entity';
 export { CompanyNotificationSettings } from './company-notification-settings.entity';
 export { UserPushToken } from './user-push-token.entity';
 export { PayrollSettings } from './payroll-settings.entity';

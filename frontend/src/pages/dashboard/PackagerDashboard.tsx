@@ -3,7 +3,7 @@ import {
   ListChecks,
   Package,
   CheckCircle2,
-  PackageCheck,
+  PackageOpen,
   Archive,
   Inbox,
 } from 'lucide-react';
@@ -28,10 +28,10 @@ export function PackagerDashboard() {
   const { t } = useTranslation();
   const user = useAuthStore((s) => s.user);
   const name = user?.fullName?.split(' ')[0] ?? '';
-  const { canIntake, canAccessWarehouse } = useActionAccess();
+  const { canIntake, canAccessWarehouse, canDispatch } = useActionAccess();
 
   const tasks = useTasksSummary(true).data;
-  const ready = useOperatorReadyCounts().data;
+  const ready = useOperatorReadyCounts(canDispatch).data;
   const warehousePending = useWarehouseCounts(
     { status: 'pending_storage' },
     canAccessWarehouse,
@@ -96,15 +96,17 @@ export function PackagerDashboard() {
       icon={CheckCircle2}
       tone="green"
     />,
-    <MetricCard
-      key="ready"
-      label={t('dashboard.metric.readyOrders')}
-      value={ready?.scheduled ?? 0}
-      hint={t('dashboard.metricHints.readyOrders')}
-      icon={PackageCheck}
-      tone="teal"
-      to="/ready-orders"
-    />,
+    canDispatch ? (
+      <MetricCard
+        key="dispatch"
+        label={t('nav.dispatch')}
+        value={ready?.dispatch ?? 0}
+        hint={t('tasks.dispatchPage.description')}
+        icon={PackageOpen}
+        tone="teal"
+        to="/dispatch"
+      />
+    ) : null,
     canAccessWarehouse ? (
       <MetricCard
         key="warehouse"

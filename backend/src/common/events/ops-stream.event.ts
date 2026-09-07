@@ -79,15 +79,31 @@ export const OPS_TOPICS_BY_ACTIVITY: Record<
   [OrderActivityType.PROMISE_RECALCULATED]: ['workshop', 'logistics', 'queues'],
   [OrderActivityType.ORDER_ITEMS_ADDED]: ['workshop', 'queues'],
   [OrderActivityType.ORDER_ITEM_REMOVED]: ['workshop', 'queues'],
+  // Buyum buyurtmadan chiqdi/qaytdi — sex navbati va ro'yxatlar o'zgaradi.
+  [OrderActivityType.ORDER_ITEM_CANCELLED]: ['workshop', 'queues'],
+  [OrderActivityType.ORDER_ITEM_LOST]: ['workshop', 'queues'],
+  // Qabulda aniqlangan nomuvofiqlik — qabul navbati va logistika o'zgaradi.
+  [OrderActivityType.ORDER_ITEM_NOT_ARRIVED]: ['workshop', 'queues', 'logistics'],
+  [OrderActivityType.ORDER_ITEM_EXTRA_ARRIVED]: [
+    'workshop',
+    'queues',
+    'logistics',
+  ],
+  [OrderActivityType.ORDER_ITEM_FOUND]: ['workshop', 'queues'],
   [OrderActivityType.STORAGE_REQUESTED]: ['queues'],
   [OrderActivityType.RETURNED_FROM_DELIVERY]: ['logistics', 'queues'],
   [OrderActivityType.RETURNED_FOR_REWASH]: ['workshop', 'queues'],
   [OrderActivityType.INTAKE_PENDING]: ['logistics', 'queues'],
   [OrderActivityType.INTAKE_CONFIRMED]: ['workshop', 'queues'],
+  [OrderActivityType.DISPATCH_STAFF_HANDED]: ['logistics', 'queues'],
+  [OrderActivityType.DISPATCH_DRIVER_RECEIVED]: ['logistics', 'queues'],
+  [OrderActivityType.DISPATCH_CONFIRMED]: ['logistics', 'queues'],
+  [OrderActivityType.DISPATCH_UNDONE]: ['logistics', 'queues'],
   [OrderActivityType.STORAGE_CONFIRMED]: ['queues'],
   [OrderActivityType.STORAGE_UPDATED]: ['queues'],
   [OrderActivityType.RETRIEVED_FROM_STORAGE]: ['logistics', 'queues'],
-  [OrderActivityType.CUSTOMER_DROPOFF_CONFIRMED]: ['workshop', 'queues'],
+  // Sexga topshirildi — /intake (logistics) yangilanadi; yuvish navbatiga hali yo‘q.
+  [OrderActivityType.CUSTOMER_DROPOFF_CONFIRMED]: ['logistics', 'queues'],
   [OrderActivityType.CUSTOMER_COLLECTED]: ['queues'],
   [OrderActivityType.LOGISTICS_MODE_CHANGED]: ['logistics', 'queues'],
   // Joyida yuvish oqimi doskalarga tushmaydi (sex — WORKSHOP, logistika —

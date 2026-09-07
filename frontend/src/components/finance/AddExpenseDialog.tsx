@@ -43,9 +43,25 @@ interface AddExpenseDialogProps {
   onOpenChange: (open: boolean) => void;
   /** Berilsa — tahrirlash rejimi. */
   expense?: Expense | null;
+  /**
+   * Oldindan to'ldirilgan qiymatlar — masalan yo'qolgan buyum sahifasidan
+   * «Tovon yozish» bosilganda. `orderItemId` MUHIM: aynan shu chiqimni
+   * buyumga bog'laydi va yo'qotish hisobotiga tushiradi.
+   */
+  prefill?: {
+    category?: string;
+    amount?: string;
+    note?: string;
+    orderItemId?: string;
+  } | null;
 }
 
-export function AddExpenseDialog({ open, onOpenChange, expense }: AddExpenseDialogProps) {
+export function AddExpenseDialog({
+  open,
+  onOpenChange,
+  expense,
+  prefill,
+}: AddExpenseDialogProps) {
   const { t } = useTranslation();
   const { expenseCategories, roles } = useLabels();
   const role = useAuthStore((s) => s.user?.role);
@@ -60,13 +76,13 @@ export function AddExpenseDialog({ open, onOpenChange, expense }: AddExpenseDial
     (c) => c.value !== 'salary' || (isEdit && expense?.category === 'salary'),
   );
 
-  const [amount, setAmount] = useState('');
-  const [category, setCategory] = useState('');
+  const [amount, setAmount] = useState(prefill?.amount ?? '');
+  const [category, setCategory] = useState(prefill?.category ?? '');
   const [paidBy, setPaidBy] = useState<ExpensePaidBy>(
     isField ? 'employee' : 'company_cash',
   );
   const [payerId, setPayerId] = useState('');
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(prefill?.note ?? '');
   const [spentAt, setSpentAt] = useState(toDatetimeLocalValue(new Date().toISOString()));
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
 
@@ -122,6 +138,8 @@ export function AddExpenseDialog({ open, onOpenChange, expense }: AddExpenseDial
       note: note.trim() || undefined,
       receiptUrl: receiptUrl ?? undefined,
       spentAt: fromDatetimeLocalValue(spentAt),
+      // Buyumga bog'lanish — yo'qotish hisoboti aynan shunga tayanadi.
+      ...(prefill?.orderItemId ? { orderItemId: prefill.orderItemId } : {}),
     };
     const onSuccess = () => onOpenChange(false);
     if (isEdit && expense) {

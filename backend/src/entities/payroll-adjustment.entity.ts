@@ -3,6 +3,7 @@ import { StaffPenaltyType } from '../common/enums';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { User } from './user.entity';
 import { Expense } from './expense.entity';
+import { OrderItem } from './order-item.entity';
 import { Order } from './order.entity';
 import { Payment } from './payment.entity';
 
@@ -18,6 +19,9 @@ export enum PayrollAdjustmentType {
  * PENALTY — qoldiqni kamaytiradi (alohida chiqim yo'q).
  */
 @Entity('payroll_adjustments')
+@Index('IDX_payroll_adjustments_order_item', ['orderItemId'], {
+  where: '"order_item_id" IS NOT NULL',
+})
 @Index(['companyId', 'workerId'])
 export class PayrollAdjustment extends BaseTenantEntity {
   @Column({ name: 'worker_id', type: 'uuid' })
@@ -52,6 +56,17 @@ export class PayrollAdjustment extends BaseTenantEntity {
   /** Click/terminal farqi kabi buyurtmaga bog‘liq jarima. */
   @Column({ name: 'order_id', type: 'uuid', nullable: true })
   orderId: string | null;
+
+  /**
+   * Jarima qaysi BUYUMGA tegishli (masalan yo'qolgan gilam).
+   * Buyurtma bog'lanishidan aniqroq: bitta buyurtmada bir nechta buyum bor.
+   */
+  @Column({ name: 'order_item_id', type: 'uuid', nullable: true })
+  orderItemId: string | null;
+
+  @ManyToOne(() => OrderItem, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'order_item_id' })
+  orderItem: OrderItem | null;
 
   @ManyToOne(() => Order, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'order_id' })

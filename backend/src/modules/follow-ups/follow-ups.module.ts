@@ -11,8 +11,8 @@ import { OrdersModule } from '../orders/orders.module';
 import { CustomerCallLogsService } from './customer-call-logs.service';
 import { FollowUpsController } from './follow-ups.controller';
 import { FollowUpsService } from './follow-ups.service';
-import { QualityFollowUpListener } from './quality-follow-up.listener';
-import { SalesFollowUpConversionListener } from './sales-follow-up-conversion.listener';
+import { QualityFollowUpHandler } from './quality-follow-up.handler';
+import { SalesFollowUpConversionHandler } from './sales-follow-up-conversion.handler';
 
 @Module({
   imports: [
@@ -31,9 +31,15 @@ import { SalesFollowUpConversionListener } from './sales-follow-up-conversion.li
   providers: [
     FollowUpsService,
     CustomerCallLogsService,
-    QualityFollowUpListener,
-    SalesFollowUpConversionListener,
+    QualityFollowUpHandler,
+    SalesFollowUpConversionHandler,
   ],
-  exports: [FollowUpsService, CustomerCallLogsService],
+  exports: [
+    FollowUpsService,
+    CustomerCallLogsService,
+    // Navbat moduli shu handler'larni yig'adi.
+    QualityFollowUpHandler,
+    SalesFollowUpConversionHandler,
+  ],
 })
 export class FollowUpsModule {}

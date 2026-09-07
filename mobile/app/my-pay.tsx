@@ -84,7 +84,10 @@ export default function MyPayScreen() {
 
   const workerRole = pay?.role ?? data?.role;
   const showLiabilities =
-    workerRole === 'driver' || workerRole === 'on_site_washer';
+    workerRole === 'driver' ||
+    workerRole === 'on_site_washer' ||
+    workerRole === 'washer' ||
+    workerRole === 'packager';
   const summary = useMyLiabilitiesSummary(showLiabilities);
   const pendingWaivers = useMyWaiversPendingCount(showLiabilities);
   const openLiabilityTotal = summary.data?.openTotal ?? 0;

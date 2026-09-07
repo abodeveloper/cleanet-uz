@@ -12,6 +12,7 @@ const INTENT_STYLE: Record<IntakeIntent, string> = {
   rework: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-200',
   storage: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-200',
   reschedule: 'bg-primary/10 text-primary',
+  customer: 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200',
   unknown: 'bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-200',
 };
 
@@ -20,6 +21,7 @@ const INTENT_ICON: Record<IntakeIntent, typeof PackagePlus> = {
   rework: RefreshCw,
   storage: Inbox,
   reschedule: Truck,
+  customer: PackagePlus,
   unknown: HelpCircle,
 };
 
@@ -30,14 +32,18 @@ const INTENT_ICON: Record<IntakeIntent, typeof PackagePlus> = {
 export function IntakeIntentBadge({
   reason,
   disposition,
+  status,
+  pickupMode,
   className,
 }: {
   reason?: Reason | string | null;
   disposition?: Disposition | string | null;
+  status?: string | null;
+  pickupMode?: string | null;
   className?: string;
 }) {
   const { t } = useTranslation();
-  const intent = resolveIntakeIntent(reason, disposition);
+  const intent = resolveIntakeIntent(reason, disposition, { status, pickupMode });
   if (!intent) return null;
   const Icon = INTENT_ICON[intent];
   return (

@@ -116,9 +116,17 @@ describe('bildirishnoma turlari ↔ sozlamalar mavzulari', () => {
   });
 
   it('mijozga yuboriladigan har bir mavzu sozlamalarda bor', () => {
+    // `customer_` prefiksi ikki xil narsada uchraydi: MAVZU nomi
+    // (`customer_ready`) va bildirishnoma TURI (`customer_dropoff_waiting` —
+    // u xodimga ketadi va `intake` mavzusiga bog'langan). Prefiks bo'yicha
+    // taxmin qilib bo'lmaydi, shuning uchun avval ma'lum turlarni chiqarib
+    // tashlaymiz — qolgani mavzu bo'lishi kerak.
+    const knownTypes = new Set(Object.keys(TOPIC_BY_TYPE));
     const used = new Set<string>();
     for (const src of [ROUTER, SCHEDULER]) {
-      for (const m of src.matchAll(/'(customer_[a-z_]+)'/g)) used.add(m[1]);
+      for (const m of src.matchAll(/'(customer_[a-z_]+)'/g)) {
+        if (!knownTypes.has(m[1])) used.add(m[1]);
+      }
     }
     const unknown = [...used].filter((topic) => !topicKeys.has(topic)).sort();
     expect(unknown).toEqual([]);

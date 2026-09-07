@@ -18,7 +18,7 @@ import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useTranslation } from '@/i18n';
 import { IntakeCard } from './tasks/IntakeCards';
 
-const INTAKE_TABS = ['all', 'pickup', 'rework', 'returned'] as const;
+const INTAKE_TABS = ['all', 'pickup', 'rework', 'returned', 'customer'] as const;
 type IntakeTab = (typeof INTAKE_TABS)[number];
 
 export function IntakePage() {
@@ -43,16 +43,23 @@ export function IntakePage() {
       label: t('tasks.intake.tab.returned'),
       count: counts?.returned,
     },
+    {
+      value: 'customer',
+      label: t('tasks.intake.tab.customer'),
+      count: counts?.customer,
+    },
   ];
 
   const tabHintKey =
-    tab === 'pickup'
-      ? 'tasks.intake.tabHint.pickup'
-      : tab === 'rework'
-        ? 'tasks.intake.tabHint.rework'
-        : tab === 'returned'
-          ? 'tasks.intake.tabHint.returned'
-          : 'tasks.intake.tabHint.all';
+    tab === 'customer'
+      ? 'tasks.intake.tabHint.customer'
+      : tab === 'pickup'
+        ? 'tasks.intake.tabHint.pickup'
+        : tab === 'rework'
+          ? 'tasks.intake.tabHint.rework'
+          : tab === 'returned'
+            ? 'tasks.intake.tabHint.returned'
+            : 'tasks.intake.tabHint.all';
 
   return (
     <div className="space-y-6">

@@ -21,6 +21,9 @@ const DATE_FIELDS = new Set([
   'onSiteScheduledAt',
   'deliveryScheduledAt',
   'expectedRetrievalAt',
+  // Va'da muddati ham sana — aks holda tarixda xom ISO satri chiqadi
+  // («— → 2026-09-09T13:00:00.000Z»).
+  'promisedAt',
 ]);
 
 /** Qiymati kod bo'lgan (tarjima qilinadigan) maydonlar. */

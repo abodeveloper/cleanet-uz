@@ -222,6 +222,7 @@ const MORE_PRIORITY: string[] = [
   '/customers',
   '/follow-ups',
   '/intake',
+  '/dispatch',
   '/ready-orders',
   '/warehouse',
   '/finance/income',

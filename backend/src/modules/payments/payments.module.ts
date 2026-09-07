@@ -6,6 +6,7 @@ import { Customer } from '../../entities/customer.entity';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { OrderActivityLog } from '../../entities/order-activity-log.entity';
+import { EventOutbox } from '../../entities/event-outbox.entity';
 import { Payment } from '../../entities/payment.entity';
 import { WaiverRequest } from '../../entities/waiver-request.entity';
 import { StaffLiability } from '../../entities/staff-liability.entity';
@@ -28,6 +29,7 @@ import { DomainAuditModule } from '../../common/services/domain-audit.module';
       OrderItem,
       User,
       OrderActivityLog,
+      EventOutbox,
       Company,
       WaiverRequest,
       StaffLiability,

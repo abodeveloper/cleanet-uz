@@ -14,7 +14,10 @@ export {
   WAIVER_TYPE_MANUAL_IDS,
   isWaiverTypeId,
 } from '@/modules/reports/waiver-type-ids';
-export type { WaiverTypeId } from '@/modules/reports/waiver-type-ids';
+export type {
+  WaiverTypeId,
+  ManualWaiverTypeId,
+} from '@/modules/reports/waiver-type-ids';
 export { formatWaiverReason } from '@/modules/reports/waiver-reason';
 
 import type { WaiverTypeId } from '@/modules/reports/waiver-type-ids';

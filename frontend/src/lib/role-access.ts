@@ -18,6 +18,7 @@ import {
   Coins,
   CheckCircle2,
   PackageCheck,
+  PackageOpen,
   Archive,
   Inbox,
   Phone,
@@ -49,7 +50,7 @@ import type { UserRole } from '@/stores/auth-store';
 
 /**
  * Menyu badge manbai.
- * - `intake` / `ready` / `warehouse` — «Ish jarayoni» navbatlari (muddati o'tgani qizil).
+ * - `intake` / `ready` / `dispatch` / `warehouse` — «Ish jarayoni» navbatlari (muddati o'tgani qizil).
  * - `tasks` — maydon xodimining «Mening vazifalarim» ochiq ishlar soni.
  * - `myCash` — haydovchi/joyida yuvuvchining kassaga topshirilmagan to‘lovlari.
  * - `cashHandover` — kassir/admin qabul qilishi kerak bo‘lgan to‘lovlar.
@@ -60,11 +61,14 @@ export type NavBadgeKey =
   | 'urgent'
   | 'intake'
   | 'ready'
+  | 'dispatch'
   | 'warehouse'
   | 'tasks'
   | 'myCash'
   | 'cashHandover'
   | 'waiverRequests'
+  /** Tasdiq kutayotgan chiqimlar — «Chiqim» bandida, tasdiqlovchiga. */
+  | 'expenseApprove'
   | 'callsScheduled'
   | 'callsQuality';
 
@@ -109,7 +113,12 @@ export function isNavItemActive(
 
 const FIELD_ROLES: UserRole[] = ['driver', 'on_site_washer', 'washer', 'packager'];
 
-export function isFieldRole(role: UserRole | undefined): boolean {
+export function isFieldRole(
+  role: UserRole | undefined,
+): role is Extract<
+  UserRole,
+  'driver' | 'on_site_washer' | 'washer' | 'packager'
+> {
   return Boolean(role && FIELD_ROLES.includes(role));
 }
 
@@ -200,11 +209,17 @@ export function canCloseOrder(role: UserRole | undefined): boolean {
 }
 
 export function canAccessReadyOrders(role: UserRole | undefined): boolean {
-  // Tayyor buyurtmalar navbati: admin/operator boshqaradi, qadoqlovchi ko'radi.
-  // (Hisobchi bu navbatga kirmaydi.)
-  return (
-    role === 'company_admin' || role === 'operator' || role === 'packager'
-  );
+  // Yetkazishni rejalashtirish — ofis (admin/operator). Sexdan berish — /dispatch.
+  return role === 'company_admin' || role === 'operator';
+}
+
+/** Sexdan berish — rollar korxona sozlamasidan (`dispatch_confirm`). */
+export function canAccessDispatch(
+  role: UserRole | undefined,
+  perms?: ActionPermissions,
+  allowedActions?: AllowedActions,
+): boolean {
+  return canDoAction(role, 'dispatch_confirm', perms, allowedActions);
 }
 
 /** Ombor: operator/admin doim; qolganlari sozlamadan. */
@@ -232,6 +247,21 @@ export function canAccessOperationsBoards(role: UserRole | undefined): boolean {
 
 export function canManageCashHandover(role: UserRole | undefined): boolean {
   return role === 'company_admin' || role === 'cashier';
+}
+
+/** Kassaga topshirish (/my-cash): haydovchi, joyida yuvuvchi, sex stoli. */
+export function canAccessMyCash(
+  role: UserRole | undefined,
+  allowedActions?: AllowedActions,
+  perms?: ActionPermissions,
+): boolean {
+  if (role === 'driver' || role === 'on_site_washer' || role === 'company_admin') {
+    return true;
+  }
+  return (
+    canDoAction(role, 'intake_confirm', perms, allowedActions) ||
+    canDoAction(role, 'dispatch_confirm', perms, allowedActions)
+  );
 }
 
 export function canAccessFinance(role: UserRole | undefined): boolean {
@@ -262,7 +292,12 @@ function financeNavGroup(role?: UserRole): NavGroup {
     },
     { to: '/finance/cash-close', labelKey: 'nav.cashClose', icon: CalendarCheck },
     { to: '/finance/income', labelKey: 'nav.income', icon: TrendingUp },
-    { to: '/finance/expenses', labelKey: 'nav.expenses', icon: TrendingDown },
+    {
+      to: '/finance/expenses',
+      labelKey: 'nav.expenses',
+      icon: TrendingDown,
+      badgeKey: 'expenseApprove',
+    },
     { to: '/debtors', labelKey: 'nav.debtors', icon: Coins },
     { to: '/payroll', labelKey: 'nav.payroll', icon: Wallet, excludeActivePaths: ['/payroll/accounts'] },
     { to: '/payroll/accounts', labelKey: 'nav.employeeAccounts', icon: HandCoins },
@@ -368,19 +403,27 @@ function operationsNavGroup(
       badgeKey: 'intake',
     });
   }
-  if (canAccessOperationsBoards(role)) {
-    children.push({
-      to: '/operations/workshop',
-      labelKey: 'nav.operationsWorkshop',
-      icon: Factory,
-    });
-  }
   if (canAccessReadyOrders(role)) {
     children.push({
       to: '/ready-orders',
       labelKey: 'nav.readyOrders',
       icon: PackageCheck,
       badgeKey: 'ready',
+    });
+  }
+  if (canAccessDispatch(role, perms, allowedActions)) {
+    children.push({
+      to: '/dispatch',
+      labelKey: 'nav.dispatch',
+      icon: PackageOpen,
+      badgeKey: 'dispatch',
+    });
+  }
+  if (canAccessOperationsBoards(role)) {
+    children.push({
+      to: '/operations/workshop',
+      labelKey: 'nav.operationsWorkshop',
+      icon: Factory,
     });
   }
   if (canAccessWarehouse(role, allowedActions, perms)) {
@@ -460,11 +503,13 @@ export function getNavItems(
       { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
       { to: '/companies', labelKey: 'nav.companies', icon: Building2 },
       { to: '/platform/audit', labelKey: 'nav.platformAudit', icon: ScrollText },
+      { to: '/platform/outbox', labelKey: 'nav.platformOutbox', icon: Inbox },
       { to: '/settings', labelKey: 'nav.settings', icon: Settings },
     ];
   }
 
   if (isFieldRole(role)) {
+    const fieldRole = role;
     const items: NavEntry[] = [
       { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
       {
@@ -475,7 +520,7 @@ export function getNavItems(
       },
     ];
 
-    if (role === 'driver' || role === 'on_site_washer') {
+    if (canAccessMyCash(fieldRole, allowedActions, perms)) {
       items.push({
         to: '/my-cash',
         labelKey: 'nav.myCash',
@@ -492,13 +537,30 @@ export function getNavItems(
       { to: '/my-stats', labelKey: 'nav.myStats', icon: Activity },
     );
 
-    // Qadoqlovchi: pipeline Operatsiya guruhida.
-    if (role === 'packager') {
-      items.push(operationsNavGroup(role, perms, allowedActions));
+    // Pipeline: qadoqlovchi yoki sozlamada sex/ombor/sexdan-berish huquqi bor xodim.
+    if (
+      fieldRole === 'packager' ||
+      canAccessIntake(fieldRole, perms, allowedActions) ||
+      canAccessWarehouse(fieldRole, allowedActions, perms) ||
+      canAccessDispatch(fieldRole, perms, allowedActions) ||
+      canAccessReadyOrders(fieldRole)
+    ) {
+      items.push(operationsNavGroup(fieldRole, perms, allowedActions));
     }
 
     items.push(
-      { to: '/orders', labelKey: 'nav.orders', icon: ShoppingBag, badgeKey: 'urgent' },
+      {
+        to: '/orders',
+        labelKey: 'nav.orders',
+        icon: ShoppingBag,
+        // Joyida yuvuvchining ro'yxati `on_site` bilan chegaralangan, u
+        // yerda esa shoshilinch YO'Q — badge sanaydigan sex buyurtmalari
+        // uning ekranida umuman ko'rinmaydi. Qizil son bosilganda bo'sh
+        // ro'yxat ochilardi.
+        ...(fieldRole === 'on_site_washer'
+          ? {}
+          : { badgeKey: 'urgent' as const }),
+      },
       { to: '/finance/expenses', labelKey: 'nav.expenses', icon: TrendingDown },
       { to: '/settings', labelKey: 'nav.settings', icon: Settings },
     );
@@ -613,7 +675,12 @@ export function canAccessRoute(
     return canAccessTasks(role);
   }
   if (pathname.startsWith('/tasks')) return canAccessTasks(role);
-  if (pathname.startsWith('/ready-orders')) return canAccessReadyOrders(role);
+  if (pathname.startsWith('/ready-orders')) {
+    return canAccessReadyOrders(role);
+  }
+  if (pathname.startsWith('/dispatch')) {
+    return canAccessDispatch(role, perms, allowedActions);
+  }
   if (pathname.startsWith('/intake')) return canAccessIntake(role, perms, allowedActions);
   if (pathname.startsWith('/warehouse')) {
     return canAccessWarehouse(role, allowedActions, perms);
@@ -625,7 +692,7 @@ export function canAccessRoute(
   if (pathname.startsWith('/my-stats')) return canAccessMyStats(role);
   if (pathname.startsWith('/my-reports')) return canAccessMyReports(role);
   if (pathname.startsWith('/my-cash')) {
-    return role === 'driver' || role === 'on_site_washer';
+    return canAccessMyCash(role, allowedActions, perms);
   }
   if (pathname.startsWith('/cash-handover')) return canManageCashHandover(role);
   if (pathname.startsWith('/audit')) return role === 'company_admin';

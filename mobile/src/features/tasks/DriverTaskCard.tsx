@@ -24,7 +24,10 @@ import {
   useConfirmEnRoute,
   useConfirmPickupInVan,
   useRecordPickupItems,
+  useUpdatePickupOrderType,
   useReleaseClaim,
+  useReleaseWorkshop,
+  useUndoWorkshopDispatch,
   useSetPickupItemEvidence,
   useStartDelivery,
   useUndoDeliveryEnRoute,
@@ -85,12 +88,15 @@ export function DriverTaskCard({
     | "claim"
     | "enRoute"
     | "startDelivery"
+    | "claimWorkshop"
+    | "rejectStaffDispatch"
     | "completePickup"
     | "loadInVan"
     | "undoInVan"
     | "releaseClaim"
     | "undoEnRoute"
     | "undoDeliveryEnRoute"
+    | "switchOrderType"
   >(null);
   const [pickupOpen, setPickupOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
@@ -106,10 +112,39 @@ export function DriverTaskCard({
   const loadInVan = useConfirmPickupInVan();
   const undoInVan = useUndoPickupInVan();
   const recordItems = useRecordPickupItems();
+  const updatePickupOrderType = useUpdatePickupOrderType();
   const completePickup = useCompletePickup();
   const startDelivery = useStartDelivery();
+  const releaseWorkshop = useReleaseWorkshop();
+  const undoWorkshopDispatch = useUndoWorkshopDispatch();
   const undoDeliveryEnRoute = useUndoDeliveryEnRoute();
   const completeDelivery = useCompleteDelivery();
+
+  const needsWorkshopRelease =
+    phase === "delivery" &&
+    stage === "assigned" &&
+    task.status === "ready_for_delivery" &&
+    !task.workshopReleasedAt &&
+    !task.workshopDispatchDriverAt;
+  const awaitingStaffAfterClaim =
+    phase === "delivery" &&
+    stage === "assigned" &&
+    task.status === "ready_for_delivery" &&
+    !task.workshopReleasedAt &&
+    !!task.workshopDispatchDriverAt;
+  const staffAlreadyHanded = !!task.workshopDispatchStaffAt;
+  const canRejectStaffDispatch =
+    needsWorkshopRelease && staffAlreadyHanded;
+  const showDispatchProgress =
+    phase === "delivery" &&
+    stage === "assigned" &&
+    task.status === "ready_for_delivery" &&
+    !task.workshopReleasedAt;
+  const canStartDelivery =
+    phase === "delivery" &&
+    stage === "assigned" &&
+    task.status === "ready_for_delivery" &&
+    !!task.workshopReleasedAt;
 
   const advanceWindow =
     phase === "pickup" &&
@@ -133,6 +168,13 @@ export function DriverTaskCard({
     stage === "en_route" &&
     task.isAssignedToMe &&
     !hasItems;
+  const nextOrderType =
+    task.orderType === "express" ? "standard" : "express";
+  const canSwitchOrderType =
+    phase === "pickup" &&
+    stage === "en_route" &&
+    task.isAssignedToMe &&
+    task.status === "in_transit";
   const canUndoDeliveryEnRoute =
     phase === "delivery" &&
     stage === "en_route" &&
@@ -196,7 +238,36 @@ export function DriverTaskCard({
         haptic="success"
         onPress={() => setConfirm("completePickup")}
       />
-    ) : phase === "delivery" && stage === "assigned" ? (
+    ) : needsWorkshopRelease ? (
+      <View className="gap-2">
+        <Button
+          label={t("tasks.actions.claimWorkshopRelease")}
+          icon={Package}
+          fullWidth
+          size="lg"
+          haptic="medium"
+          onPress={() => setConfirm("claimWorkshop")}
+        />
+        {canRejectStaffDispatch ? (
+          <Button
+            label={t("tasks.actions.rejectStaffDispatch")}
+            icon={Undo2}
+            fullWidth
+            size="lg"
+            variant="outline"
+            onPress={() => setConfirm("rejectStaffDispatch")}
+          />
+        ) : null}
+      </View>
+    ) : awaitingStaffAfterClaim ? (
+      <Button
+        label={t("tasks.actions.awaitingStaffDispatch")}
+        fullWidth
+        size="lg"
+        variant="outline"
+        disabled
+      />
+    ) : canStartDelivery ? (
       <Button
         label={t("tasks.actions.markEnRouteDelivery")}
         icon={Truck}
@@ -223,6 +294,7 @@ export function DriverTaskCard({
   const hasSecondary =
     canReleaseClaim ||
     canUndoEnRoute ||
+    canSwitchOrderType ||
     (phase === "pickup" && stage === "en_route" && hasItems) ||
     (phase === "pickup" && stage === "in_van") ||
     canCollectAdvance ||
@@ -286,6 +358,26 @@ export function DriverTaskCard({
 
           <DriverAssignmentHint task={task} phase={phase} />
 
+          {showDispatchProgress ? (
+            <View className="gap-1 rounded-xl border border-border/70 bg-muted/40 px-3 py-2.5">
+              <Text variant="caption" tone="muted">
+                {t("tasks.dispatch.staffStep")}:{" "}
+                {task.workshopDispatchStaffAt ? "✓" : "…"} ·{" "}
+                {t("tasks.dispatch.driverStep")}:{" "}
+                {task.workshopDispatchDriverAt ? "✓" : "…"}
+              </Text>
+              <Text variant="caption">
+                {staffAlreadyHanded && needsWorkshopRelease
+                  ? t("tasks.actions.staffWaitingHint")
+                  : awaitingStaffAfterClaim
+                    ? t("tasks.actions.awaitingStaffDispatch")
+                    : needsWorkshopRelease
+                      ? t("tasks.actions.driverReadyHint")
+                      : t("tasks.actions.awaitingStaffDispatch")}
+              </Text>
+            </View>
+          ) : null}
+
           <TaskCardPhoneRow phone={customer?.phoneNumber} />
 
           <CustomerLocationBlock
@@ -336,6 +428,9 @@ export function DriverTaskCard({
                 discountPercent={task.discountPercent}
                 discountValue={task.discountValue}
                 totalAmount={task.totalAmount}
+                paidAmount={task.paidAmount}
+                waivedAmount={task.waivedAmount}
+                advanceTotal={task.advanceTotal}
                 renderItemActions={
                   phase === "pickup" && stage === "en_route"
                     ? (item) => (
@@ -382,6 +477,19 @@ export function DriverTaskCard({
                     variant="outline"
                     fullWidth
                     onPress={() => setConfirm("undoEnRoute")}
+                  />
+                ) : null}
+                {canSwitchOrderType ? (
+                  <Button
+                    label={
+                      nextOrderType === "express"
+                        ? t("tasks.actions.switchToExpress")
+                        : t("tasks.actions.switchToStandard")
+                    }
+                    icon={Zap}
+                    variant="outline"
+                    fullWidth
+                    onPress={() => setConfirm("switchOrderType")}
                   />
                 ) : null}
                 {phase === "pickup" && stage === "en_route" && hasItems ? (
@@ -447,6 +555,7 @@ export function DriverTaskCard({
           confirm === "releaseClaim" ||
           confirm === "undoEnRoute" ||
           confirm === "undoDeliveryEnRoute" ||
+          confirm === "rejectStaffDispatch" ||
           confirm === "undoInVan"
         }
         loading={
@@ -458,7 +567,10 @@ export function DriverTaskCard({
           loadInVan.isPending ||
           undoInVan.isPending ||
           startDelivery.isPending ||
-          completePickup.isPending
+          releaseWorkshop.isPending ||
+          undoWorkshopDispatch.isPending ||
+          completePickup.isPending ||
+          updatePickupOrderType.isPending
         }
         title={
           confirm === "claim"
@@ -469,15 +581,23 @@ export function DriverTaskCard({
                 ? t("tasks.confirm.undoEnRouteTitle")
                 : confirm === "undoDeliveryEnRoute"
                   ? t("tasks.confirm.undoDeliveryEnRouteTitle")
-                : confirm === "loadInVan"
-                  ? t("tasks.confirm.loadPickupInVanTitle")
-                  : confirm === "undoInVan"
-                    ? t("tasks.confirm.undoPickupInVanTitle")
-                : confirm === "startDelivery"
-                  ? t("tasks.confirm.startDeliveryTitle")
-                  : confirm === "completePickup"
-                    ? t("tasks.confirm.completePickupTitle")
-                    : t("tasks.confirm.enRouteTitle")
+                  : confirm === "switchOrderType"
+                    ? nextOrderType === "express"
+                      ? t("tasks.confirm.switchToExpressTitle")
+                      : t("tasks.confirm.switchToStandardTitle")
+                    : confirm === "loadInVan"
+                      ? t("tasks.confirm.loadPickupInVanTitle")
+                      : confirm === "undoInVan"
+                        ? t("tasks.confirm.undoPickupInVanTitle")
+                        : confirm === "claimWorkshop"
+                          ? t("tasks.confirm.claimWorkshopReleaseTitle")
+                          : confirm === "rejectStaffDispatch"
+                            ? t("tasks.confirm.rejectStaffDispatchTitle")
+                            : confirm === "startDelivery"
+                              ? t("tasks.confirm.startDeliveryTitle")
+                              : confirm === "completePickup"
+                                ? t("tasks.confirm.completePickupTitle")
+                                : t("tasks.confirm.enRouteTitle")
         }
         description={
           confirm === "claim"
@@ -488,15 +608,25 @@ export function DriverTaskCard({
                 ? t("tasks.confirm.undoEnRouteDesc")
                 : confirm === "undoDeliveryEnRoute"
                   ? t("tasks.confirm.undoDeliveryEnRouteDesc")
-                : confirm === "loadInVan"
-                  ? t("tasks.confirm.loadPickupInVanDesc")
-                  : confirm === "undoInVan"
-                    ? t("tasks.confirm.undoPickupInVanDesc")
-                : confirm === "startDelivery"
-                  ? t("tasks.confirm.startDeliveryDesc")
-                  : confirm === "completePickup"
-                    ? t("tasks.confirm.completePickupDesc")
-                    : t("tasks.confirm.enRouteDesc")
+                  : confirm === "switchOrderType"
+                    ? nextOrderType === "express"
+                      ? t("tasks.confirm.switchToExpressDesc")
+                      : t("tasks.confirm.switchToStandardDesc")
+                    : confirm === "loadInVan"
+                      ? t("tasks.confirm.loadPickupInVanDesc")
+                      : confirm === "undoInVan"
+                        ? t("tasks.confirm.undoPickupInVanDesc")
+                        : confirm === "claimWorkshop"
+                          ? staffAlreadyHanded
+                            ? t("tasks.confirm.claimWorkshopReleaseDesc")
+                            : t("tasks.confirm.claimWorkshopReadyDesc")
+                          : confirm === "rejectStaffDispatch"
+                            ? t("tasks.confirm.rejectStaffDispatchDesc")
+                            : confirm === "startDelivery"
+                              ? t("tasks.confirm.startDeliveryDesc")
+                              : confirm === "completePickup"
+                                ? t("tasks.confirm.completePickupDesc")
+                                : t("tasks.confirm.enRouteDesc")
         }
         confirmLabel={
           confirm === "releaseClaim"
@@ -505,11 +635,19 @@ export function DriverTaskCard({
               ? t("tasks.actions.undoEnRoute")
               : confirm === "undoDeliveryEnRoute"
                 ? t("tasks.actions.undoEnRoute")
-              : confirm === "loadInVan"
-                ? t("tasks.actions.loadPickupInVan")
-                : confirm === "undoInVan"
-                  ? t("tasks.actions.undoPickupInVan")
-              : undefined
+                : confirm === "switchOrderType"
+                  ? nextOrderType === "express"
+                    ? t("tasks.actions.switchToExpress")
+                    : t("tasks.actions.switchToStandard")
+                  : confirm === "loadInVan"
+                    ? t("tasks.actions.loadPickupInVan")
+                    : confirm === "undoInVan"
+                      ? t("tasks.actions.undoPickupInVan")
+                      : confirm === "claimWorkshop"
+                        ? t("tasks.actions.claimWorkshopRelease")
+                        : confirm === "rejectStaffDispatch"
+                          ? t("tasks.actions.rejectStaffDispatch")
+                          : undefined
         }
         onConfirm={() => {
           const done = { onSuccess: () => setConfirm(null) };
@@ -520,8 +658,17 @@ export function DriverTaskCard({
           else if (confirm === "undoEnRoute") undoEnRoute.mutate(task.id, done);
           else if (confirm === "undoDeliveryEnRoute")
             undoDeliveryEnRoute.mutate(task.id, done);
+          else if (confirm === "switchOrderType")
+            updatePickupOrderType.mutate(
+              { orderId: task.id, orderType: nextOrderType },
+              done,
+            );
           else if (confirm === "loadInVan") loadInVan.mutate(task.id, done);
           else if (confirm === "undoInVan") undoInVan.mutate(task.id, done);
+          else if (confirm === "claimWorkshop")
+            releaseWorkshop.mutate(task.id, done);
+          else if (confirm === "rejectStaffDispatch")
+            undoWorkshopDispatch.mutate(task.id, done);
           else if (confirm === "startDelivery")
             startDelivery.mutate(task.id, done);
           else if (confirm === "completePickup")

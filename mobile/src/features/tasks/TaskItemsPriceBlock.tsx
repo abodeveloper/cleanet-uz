@@ -91,6 +91,9 @@ export function TaskItemsPriceBlock({
   discountPercent,
   discountValue,
   totalAmount,
+  paidAmount,
+  waivedAmount,
+  advanceTotal,
   renderItemActions,
 }: {
   items: TaskPricedItem[];
@@ -99,6 +102,9 @@ export function TaskItemsPriceBlock({
   discountPercent?: string | null;
   discountValue?: string | null;
   totalAmount?: string | number | null;
+  paidAmount?: string | number | null;
+  waivedAmount?: string | number | null;
+  advanceTotal?: string | number | null;
   renderItemActions?: (item: TaskPricedItem) => ReactNode;
 }) {
   const { t } = useTranslation();
@@ -135,6 +141,18 @@ export function TaskItemsPriceBlock({
     totalAmount != null && totalAmount !== ''
       ? Number(totalAmount)
       : subtotal;
+  const paid = Number(paidAmount ?? 0);
+  const waived = Number(waivedAmount ?? 0);
+  const advance = Number(advanceTotal ?? 0);
+  const remaining = Number.isFinite(displayTotal)
+    ? Math.max(0, displayTotal - paid - waived)
+    : null;
+  const showAdvance = advance > 0.009;
+  const otherPaid = Math.max(0, paid - advance);
+  const showOtherPaid = otherPaid > 0.009;
+  const showDue =
+    remaining != null &&
+    (showAdvance || showOtherPaid || waived > 0.009 || remaining > 0.009);
 
   return (
     <View className="gap-3 rounded-xl bg-muted p-3">
@@ -303,12 +321,55 @@ export function TaskItemsPriceBlock({
         <View className="flex-row items-center justify-between gap-2">
           <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
             <Wallet size={14} color={colors.mutedForeground} />
-            <Text variant="bodyStrong">{t('common.fields.totalAmount')}</Text>
+            <Text variant="bodyStrong">{t('orderDetail.fields.totalAmount')}</Text>
           </View>
           <Text variant="bodyStrong">
             {Number.isFinite(displayTotal) ? formatMoney(displayTotal) : '—'}
           </Text>
         </View>
+        {showAdvance ? (
+          <View className="flex-row items-center justify-between gap-2">
+            <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
+              <Handshake size={14} color={colors.info} />
+              <Text variant="caption" tone="primary">
+                {t('tasks.driver.advancePaidLabel')}
+              </Text>
+            </View>
+            <Text variant="caption" tone="primary">
+              −{formatMoney(advance)}
+            </Text>
+          </View>
+        ) : null}
+        {showOtherPaid ? (
+          <View className="flex-row items-center justify-between gap-2">
+            <Text variant="caption" tone="primary">
+              {t('tasks.driver.alreadyPaidLabel')}
+            </Text>
+            <Text variant="caption" tone="primary">
+              −{formatMoney(otherPaid)}
+            </Text>
+          </View>
+        ) : null}
+        {waived > 0.009 ? (
+          <View className="flex-row items-center justify-between gap-2">
+            <Text variant="caption" tone="muted">
+              {t('common.fields.waived')}
+            </Text>
+            <Text variant="caption" tone="muted">
+              −{formatMoney(waived)}
+            </Text>
+          </View>
+        ) : null}
+        {showDue && remaining != null ? (
+          <View className="flex-row items-center justify-between gap-2">
+            <Text variant="bodyStrong" className="text-amber-800 dark:text-amber-300">
+              {t('tasks.driver.amountDue')}
+            </Text>
+            <Text variant="bodyStrong" className="text-amber-800 dark:text-amber-300">
+              {formatMoney(remaining)}
+            </Text>
+          </View>
+        ) : null}
       </View>
     </View>
   );

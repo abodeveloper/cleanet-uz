@@ -1,22 +1,33 @@
 import {
   AlertTriangle,
+  ArrowLeftRight,
   Banknote,
   CalendarClock,
   CheckCircle2,
   CircleDot,
   HandCoins,
   History,
+  Home,
+  Inbox,
   MapPin,
   Package,
+  PackageCheck,
+  PackageSearch,
+  PackageX,
   Pencil,
   Plus,
+  RotateCcw,
+  Scale,
   Split,
   Trash2,
   Truck,
+  Undo2,
   User,
   UserMinus,
   UserPlus,
   Wallet,
+  Warehouse,
+  XCircle,
   Zap,
   type LucideIcon,
 } from 'lucide-react';
@@ -73,6 +84,55 @@ export function activityTypeIcon(type: string): LucideIcon {
       return CalendarClock;
     case 'order_item_removed':
       return Trash2;
+    // Buyum oqimdan chiqishi — belgisi tarixda darrov ko'rinsin.
+    case 'order_item_lost':
+    case 'order_item_not_arrived':
+      return PackageX;
+    case 'order_item_found':
+      return PackageSearch;
+    case 'order_item_cancelled':
+    case 'order_cancelled':
+      return XCircle;
+    case 'payment_refunded':
+    case 'payment_handover_rejected':
+      return Undo2;
+    case 'waiver_requested':
+    case 'waiver_approved':
+    case 'waiver_rejected':
+      return HandCoins;
+    case 'staff_liability_created':
+    case 'staff_liability_settled':
+      return Scale;
+    case 'order_status_changed':
+      return ArrowLeftRight;
+    case 'intake_pending':
+    case 'intake_confirmed':
+      return Inbox;
+    case 'dispatch_staff_handed':
+    case 'dispatch_driver_received':
+    case 'dispatch_confirmed':
+    case 'dispatch_undone':
+      return PackageCheck;
+    case 'storage_requested':
+    case 'storage_confirmed':
+    case 'storage_updated':
+    case 'retrieved_from_storage':
+      return Warehouse;
+    case 'returned_from_delivery':
+    case 'returned_for_rewash':
+      return RotateCcw;
+    case 'customer_dropoff_confirmed':
+    case 'customer_collected':
+      return User;
+    case 'logistics_mode_changed':
+      return ArrowLeftRight;
+    case 'on_site_washer_assigned':
+    case 'on_site_en_route':
+    case 'on_site_completed':
+    case 'on_site_rewash_requested':
+      return Home;
+    case 'payment_collected_by_on_site_washer':
+      return Banknote;
     default:
       return History;
   }

@@ -41,6 +41,8 @@ export interface CreateExpenseInput {
   note?: string;
   receiptUrl?: string;
   spentAt?: string;
+  /** Chiqim qaysi buyumga tegishli (yo'qolgan gilam uchun tovon). */
+  orderItemId?: string;
 }
 
 export interface ExpensePayerOption {
@@ -49,9 +51,23 @@ export interface ExpensePayerOption {
   role: string;
 }
 
+/** Jamlanma faqat sana oralig'ini oladi — kartalar davr bo'yicha. */
+export interface ExpenseSummaryParams {
+  period?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
 export const expensesApi = {
-  getSummary: () =>
-    api.get<ExpenseSummary>('/expenses/summary').then((r) => r.data),
+  /** Sidebar badge — yengil COUNT, jamlanmadan alohida. */
+  getPendingCount: () =>
+    api
+      .get<{ count: number }>('/expenses/pending/count')
+      .then((r) => r.data.count),
+  getSummary: (params?: ExpenseSummaryParams) =>
+    api
+      .get<ExpenseSummary>('/expenses/summary', { params })
+      .then((r) => r.data),
   listPayers: () =>
     api.get<ExpensePayerOption[]>('/expenses/payers').then((r) => r.data),
   create: (input: CreateExpenseInput) =>

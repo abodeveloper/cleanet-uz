@@ -67,6 +67,8 @@ export {
   useAssignOnSiteWasher,
   useConfirmCustomerDropOff,
   useConfirmCustomerCollect,
+  useReleaseWorkshop,
+  useUndoWorkshopDispatch,
   useUpdateLogisticsMode,
   useClaimPickup,
   useReleaseClaim,
@@ -75,6 +77,7 @@ export {
   useConfirmPickupInVan,
   useUndoPickupInVan,
   useRecordPickupItems,
+  useUpdatePickupOrderType,
   useSetPickupItemEvidence,
   useCompletePickup,
   useStartDelivery,
@@ -116,6 +119,9 @@ export {
   useRewashItem,
   useCorrectOrderItem,
   useDeleteOrderItem,
+  useItemRemoval,
+  useReportItemNotArrived,
+  useAddItemsAtIntake,
   useUpdateOrderAdmin,
   useSetOrderUrgent,
   useAddOrderItems,
@@ -130,6 +136,7 @@ export {
   useIntakeOrders,
   useIntakeCount,
   useConfirmIntake,
+  useReceiveCustomerIntake,
   useConfirmStorage,
   useUpdateIntakeLocation,
   useUpdateStorage,
@@ -143,11 +150,15 @@ export { calculateItemArea } from './utils/order-calculations';
 export { formatShortId } from './utils/short-id';
 export {
   resolveOrderPaymentDisplay,
+  resolveOrderPaymentCaption,
+  orderPaymentBalanceTextClass,
   orderPaidAmountTextClass,
 } from './utils/order-payment-display';
 export type {
   OrderPaymentDisplay,
   OrderPaymentDisplayState,
+  OrderPaymentAmounts,
+  OrderPaymentCaption,
 } from './utils/order-payment-display';
 export {
   collectItemPhysicalLocations,

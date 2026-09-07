@@ -10,6 +10,7 @@ import {
   XCircle,
   Tag,
   PackageCheck,
+  PackageX,
   HandCoins,
   Building2,
   Factory,
@@ -37,9 +38,19 @@ import {
   ChartEmpty,
 } from "@/components/charts";
 import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   usePnlReport,
   useCashFlowReport,
+  useLossesReport,
   type CashFlowAccount,
 } from "@/modules/reports";
 import { cn, formatMoney, formatNumber } from "@/lib/utils";
@@ -73,6 +84,7 @@ export function ReportsFinancePage() {
     dateTo: ""});
   const { data, isLoading } = usePnlReport(range);
   const { data: cashFlow } = useCashFlowReport(range);
+  const { data: losses } = useLossesReport(range);
 
   const catLabel = (v: string) =>
     expenseCategories.find((c) => c.value === v)?.label ?? v;
@@ -553,8 +565,88 @@ export function ReportsFinancePage() {
                 tone="violet"
                 hint={t("reports.hints.discounts")}
               />
+              {/* Yo'qotish — kechish va bekor qilishdan alohida: bu buyum
+                  jismonan yo'qolgani, ya'ni mijozga tovon to'lash masalasi. */}
+              <FinanceSummaryCard
+                icon={PackageX}
+                label={t("reports.finance.losses")}
+                value={formatMoney(losses?.totals.netLoss ?? 0)}
+                tone="red"
+                hint={t("reports.hints.losses")}
+                footer={
+                  losses && losses.totals.unresolvedCount > 0 ? (
+                    <span className="text-xs font-medium text-amber-600">
+                      {t("reports.finance.lossesUnresolved", {
+                        count: losses.totals.unresolvedCount,
+                      })}
+                    </span>
+                  ) : undefined
+                }
+              />
             </div>
           </div>
+
+          {/* Tafsilot — faqat yo'qotish bo'lganda; aks holda bo'sh jadval
+              sahifani band qilardi. */}
+          {losses && losses.items.length > 0 ? (
+            <div className="space-y-3">
+              <SectionHeading>{t("reports.sections.losses")}</SectionHeading>
+              <div className="overflow-x-auto rounded-xl border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t("reports.losses.item")}</TableHead>
+                      <TableHead>{t("common.fields.customer")}</TableHead>
+                      <TableHead>{t("reports.losses.reason")}</TableHead>
+                      <TableHead className="text-right">
+                        {t("reports.losses.compensated")}
+                      </TableHead>
+                      <TableHead className="text-right">
+                        {t("reports.losses.penalty")}
+                      </TableHead>
+                      <TableHead className="text-right">
+                        {t("reports.losses.netLoss")}
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {losses.items.map((row) => (
+                      <TableRow key={row.itemId}>
+                        <TableCell>
+                          <Link
+                            to={`/orders/${row.orderId}/items/${row.itemId}`}
+                            className="font-medium text-primary hover:underline"
+                          >
+                            {row.shortId}
+                          </Link>
+                          {row.unresolved ? (
+                            <Badge variant="warning" className="ml-2">
+                              {t("itemDetail.loss.unresolved")}
+                            </Badge>
+                          ) : null}
+                        </TableCell>
+                        <TableCell>{row.customerName}</TableCell>
+                        <TableCell className="max-w-[18rem]">
+                          <span className="line-clamp-2 text-xs text-muted-foreground">
+                            {row.lostReason ?? "—"}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatMoney(row.compensatedAmount)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatMoney(row.penaltyAmount)}
+                        </TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">
+                          {formatMoney(row.netLoss)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+          ) : null}
         </div>
       )}
     </div>

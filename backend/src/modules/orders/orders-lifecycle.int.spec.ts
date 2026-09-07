@@ -1,0 +1,1315 @@
+import { join } from 'path';
+import { DataSource } from 'typeorm';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { OrdersService } from './orders.service';
+import { TenantService } from '../../common/services/tenant.service';
+import { TenantContext } from '../../common/context/tenant.context';
+import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
+import { CompanyFieldRulesService } from '../../common/services/company-field-rules.service';
+import { CompanyTimingsService } from '../../common/services/company-timings.service';
+import { OrderPromiseService } from '../../common/services/order-promise.service';
+import { OrderNumberService } from '../../common/services/order-number.service';
+import { OrderLifecycleService } from '../../common/services/order-lifecycle.service';
+import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
+import { OrderSupportService } from './order-support.service';
+import { OrderOnSiteService } from './order-on-site.service';
+import { OrderWorkshopService } from './order-workshop.service';
+import { OrderIntakeService } from './order-intake.service';
+import { OrderActivityLog } from '../../entities/order-activity-log.entity';
+import { EventOutbox } from '../../entities/event-outbox.entity';
+import { ORDER_ACTIVITY_EVENT } from '../../common/events/order-activity.event';
+import { Company } from '../../entities/company.entity';
+import { Customer } from '../../entities/customer.entity';
+import { Order } from '../../entities/order.entity';
+import { OrderItem } from '../../entities/order-item.entity';
+import { OrderItemWasher } from '../../entities/order-item-washer.entity';
+import { OrderItemPackager } from '../../entities/order-item-packager.entity';
+import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
+import { Service } from '../../entities/service.entity';
+import { User } from '../../entities/user.entity';
+import {
+  CancelReasonCategory,
+  OrderActivityType,
+  OrderLifecycleStatus,
+  ServiceUnitType,
+  UserRole,
+} from '../../common/enums';
+import { AuthUser } from '../../common/interfaces/auth.interface';
+
+/**
+ * `OrdersService` — PUL va HOLAT o'tishlari uchun integration testlar.
+ *
+ * Nega aynan shu ikkisi: buyurtma summasi mijoz bilan nizoda dalil bo'ladi,
+ * buyurtma holati esa butun sexning navbatini boshqaradi. Ikkalasi ham
+ * `orders.service.ts` ning PRIVATE metodlarida hisoblanadi
+ * (`recalculateOrderTotal`, `syncOrderStatus`), shuning uchun ular haqiqiy
+ * kirish nuqtalari orqali — foydalanuvchi bosadigan amallar bilan —
+ * tekshiriladi. Mock emas, haqiqiy Postgres.
+ */
+const DB = {
+  host: process.env.DB_HOST ?? '127.0.0.1',
+  port: Number(process.env.DB_PORT ?? 5433),
+  username: process.env.DB_USERNAME ?? 'postgres',
+  password: process.env.DB_PASSWORD ?? 'postgres',
+  database: process.env.TEST_DB_NAME ?? 'eco_wash_erp_test',
+};
+
+const COMPANY = '11111111-1111-1111-1111-111111111111';
+const ADMIN_ID = '22222222-2222-2222-2222-222222222222';
+const OPERATOR_ID = '33333333-3333-3333-3333-333333333333';
+const WASHER_ID = '44444444-4444-4444-4444-444444444444';
+const CUSTOMER = '55555555-5555-5555-5555-555555555555';
+const SQM_SERVICE = '66666666-6666-6666-6666-666666666666';
+const PIECE_SERVICE = '77777777-7777-7777-7777-777777777777';
+
+const admin: AuthUser = {
+  sub: ADMIN_ID,
+  userId: ADMIN_ID,
+  companyId: COMPANY,
+  role: UserRole.COMPANY_ADMIN,
+  fullName: 'Rahbar',
+};
+const operator: AuthUser = {
+  sub: OPERATOR_ID,
+  userId: OPERATOR_ID,
+  companyId: COMPANY,
+  role: UserRole.OPERATOR,
+  fullName: 'Operator',
+};
+const washer: AuthUser = {
+  sub: WASHER_ID,
+  userId: WASHER_ID,
+  companyId: COMPANY,
+  role: UserRole.WASHER,
+  fullName: 'Yuvuvchi',
+};
+
+let ds: DataSource;
+let service: OrdersService;
+/** Buyum bosqichlari sex servisida — holat o'tishlari shu orqali sinaladi. */
+let workshop: OrderWorkshopService;
+/** Qabul oqimi — «kelmadi» shu servisda. */
+let intake: OrderIntakeService;
+/** Yig'ish qoidasini to'g'ridan-to'g'ri sinash uchun. */
+let support: OrderSupportService;
+let activityLog: OrderActivityLogService;
+/** Commitdan keyin chiqqan hodisalar (bildirishnoma manbai). */
+let emittedEvents: unknown[] = [];
+
+/**
+ * Amalni haqiqiy tenant konteksti ichida bajaradi.
+ *
+ * Stub `requireCompanyId` o'rniga ATAYLAB haqiqiy `TenantContext` —
+ * shunda `TenantSubscriber` ning ikkinchi himoya qatlami (begona
+ * korxona satrini yuklashda 403) ham test ostida qoladi.
+ */
+function asUser<T>(user: AuthUser, fn: () => Promise<T>): Promise<T> {
+  return TenantContext.run(
+    {
+      companyId: COMPANY,
+      userId: user.userId,
+      role: user.role,
+      ipAddress: '127.0.0.1',
+      userAgent: 'jest',
+    },
+    fn,
+  );
+}
+
+async function ensureTestDatabase(): Promise<void> {
+  const adminDs = new DataSource({
+    type: 'postgres',
+    host: DB.host,
+    port: DB.port,
+    username: DB.username,
+    password: DB.password,
+    database: 'postgres',
+  });
+  await adminDs.initialize();
+  const exists = await adminDs.query(
+    'SELECT 1 FROM pg_database WHERE datname = $1',
+    [DB.database],
+  );
+  if (exists.length === 0) {
+    await adminDs.query(`CREATE DATABASE "${DB.database}"`);
+  }
+  await adminDs.destroy();
+}
+
+beforeAll(async () => {
+  await ensureTestDatabase();
+  ds = new DataSource({
+    type: 'postgres',
+    host: DB.host,
+    port: DB.port,
+    username: DB.username,
+    password: DB.password,
+    database: DB.database,
+    entities: [join(__dirname, '../../entities/*.entity.{ts,js}')],
+    subscribers: [
+      join(__dirname, '../../common/subscribers/*.subscriber.{ts,js}'),
+    ],
+    synchronize: true,
+    dropSchema: true,
+  });
+  await ds.initialize();
+
+  const tenantService = new TenantService();
+  const companyRepo = ds.getRepository(Company);
+
+  // Haqiqiy emitter — hodisa faqat COMMITDAN KEYIN chiqishi kerak.
+  const emitter = new EventEmitter2();
+  emitter.on(ORDER_ACTIVITY_EVENT, (e) => emittedEvents.push(e));
+
+  activityLog = new OrderActivityLogService(
+    ds.getRepository(OrderActivityLog),
+    ds.getRepository(EventOutbox),
+    tenantService,
+    emitter,
+  );
+  // Ish haqi — bu to'plamning mavzusi emas (o'z testlari bor).
+  const payrollStub = {
+    getResolvedRatesForWorker: () => Promise.resolve(null),
+    getSettings: () => Promise.resolve(null),
+    freezeOrderDeliveryPercent: () => Promise.resolve(undefined),
+  } as never;
+
+  // Sohalar orasidagi yordamchilar — HAQIQIY servis (stub emas): buyurtma
+  // summasi va holati aynan shu yerda hisoblanadi.
+  support = new OrderSupportService(
+    ds.getRepository(Order),
+    ds.getRepository(OrderItem),
+    ds.getRepository(OrderItemWasher),
+    ds.getRepository(Service),
+    ds.getRepository(User),
+    tenantService,
+    new OrderNumberService(ds),
+    activityLog,
+    payrollStub,
+  );
+
+  // Joyida yuvish — bu to'plamda sinalmaydi, lekin OrdersService uni
+  // haydovchi ro'yxatida chaqiradi, shuning uchun haqiqiy nusxa beriladi.
+  const onSite = new OrderOnSiteService(
+    ds.getRepository(Order),
+    ds.getRepository(OrderItem),
+    ds.getRepository(OrderItemWasher),
+    ds.getRepository(OrderItemWorkLog),
+    ds.getRepository(User),
+    tenantService,
+    activityLog,
+    { syncCustomerDebt: () => Promise.resolve(undefined) } as never,
+    ds,
+    support,
+  );
+
+  intake = new OrderIntakeService(
+    ds.getRepository(Order),
+    ds.getRepository(OrderItem),
+    tenantService,
+    new CompanyPermissionsService(companyRepo),
+    new CompanyFieldRulesService(companyRepo),
+    new OrderPromiseService(companyRepo),
+    activityLog,
+    payrollStub,
+    ds,
+    support,
+  );
+
+  workshop = new OrderWorkshopService(
+    ds.getRepository(Order),
+    ds.getRepository(OrderItem),
+    ds.getRepository(OrderItemWasher),
+    ds.getRepository(OrderItemPackager),
+    ds.getRepository(User),
+    tenantService,
+    new CompanyPermissionsService(companyRepo),
+    new CompanyFieldRulesService(companyRepo),
+    new CompanyTimingsService(companyRepo),
+    new OrderLifecycleService(),
+    activityLog,
+    ds,
+    support,
+  );
+
+  service = new OrdersService(
+    ds.getRepository(Order),
+    ds.getRepository(OrderItem),
+    ds.getRepository(OrderItemWasher),
+    ds.getRepository(OrderItemPackager),
+    ds.getRepository(OrderItemWorkLog),
+    ds.getRepository(Customer),
+    ds.getRepository(Service),
+    ds.getRepository(User),
+    tenantService,
+    new CompanyPermissionsService(companyRepo),
+    new CompanyFieldRulesService(companyRepo),
+    new CompanyTimingsService(companyRepo),
+    new OrderPromiseService(companyRepo),
+    new OrderNumberService(ds),
+    new OrderLifecycleService(),
+    activityLog,
+    // Pul yig'ish/qarz — bu to'plamning mavzusi emas (payments int testlari bor).
+    { syncCustomerDebt: () => Promise.resolve(undefined) } as never,
+    payrollStub,
+    ds,
+    support,
+    onSite,
+  );
+
+  await companyRepo.save(companyRepo.create({ id: COMPANY, name: 'Test' }));
+
+  const userRepo = ds.getRepository(User);
+  await userRepo.save([
+    userRepo.create({
+      id: ADMIN_ID,
+      companyId: COMPANY,
+      fullName: 'Rahbar',
+      phone: '+998900000001',
+      passwordHash: 'x',
+      role: UserRole.COMPANY_ADMIN,
+    }),
+    userRepo.create({
+      id: OPERATOR_ID,
+      companyId: COMPANY,
+      fullName: 'Operator',
+      phone: '+998900000002',
+      passwordHash: 'x',
+      role: UserRole.OPERATOR,
+    }),
+    userRepo.create({
+      id: WASHER_ID,
+      companyId: COMPANY,
+      fullName: 'Yuvuvchi',
+      phone: '+998900000003',
+      passwordHash: 'x',
+      role: UserRole.WASHER,
+    }),
+  ]);
+
+  await ds.getRepository(Customer).save(
+    ds.getRepository(Customer).create({
+      id: CUSTOMER,
+      companyId: COMPANY,
+      fullName: 'Mijoz',
+      phoneNumber: '+998911111111',
+    }),
+  );
+
+  const serviceRepo = ds.getRepository(Service);
+  await serviceRepo.save([
+    serviceRepo.create({
+      id: SQM_SERVICE,
+      companyId: COMPANY,
+      name: 'Gilam yuvish',
+      unitType: ServiceUnitType.SQ_METER,
+      pricePerUnit: '20000.00',
+      isActive: true,
+    }),
+    serviceRepo.create({
+      id: PIECE_SERVICE,
+      companyId: COMPANY,
+      name: 'Kursi tozalash',
+      unitType: ServiceUnitType.PIECE,
+      pricePerUnit: '50000.00',
+      isActive: true,
+    }),
+  ]);
+}, 60000);
+
+afterAll(async () => {
+  if (ds?.isInitialized) await ds.destroy();
+});
+
+/** Buyurtma yaratadi va uning ID sini qaytaradi. */
+async function newOrder(
+  items: Array<{
+    serviceId?: string;
+    area?: number;
+    quantity?: number;
+    unitPrice?: number;
+  }>,
+  extra: Record<string, unknown> = {},
+): Promise<string> {
+  const created = await asUser(operator, () =>
+    service.create(
+      {
+        customerId: CUSTOMER,
+        items: items.map((i) => ({
+          serviceId: i.serviceId ?? SQM_SERVICE,
+          area: i.area,
+          quantity: i.quantity,
+          unitPrice: i.unitPrice,
+        })),
+        ...extra,
+      } as any,
+      operator,
+    ),
+  );
+  return created.id;
+}
+
+/** Buyurtmani bazadan xom holda o'qiydi (servis formatlashisiz). */
+async function readOrder(id: string): Promise<Order> {
+  const row = await ds.getRepository(Order).findOne({ where: { id } });
+  if (!row) throw new Error('Buyurtma topilmadi');
+  return row;
+}
+
+async function itemsOf(orderId: string): Promise<OrderItem[]> {
+  return ds.getRepository(OrderItem).find({
+    where: { orderId },
+    order: { shortId: 'ASC' },
+  });
+}
+
+/** Buyumni bir qadam oldinga suradi (haqiqiy o'tish tekshiruvi bilan). */
+async function moveItem(
+  itemId: string,
+  status: OrderLifecycleStatus,
+  user: AuthUser = admin,
+): Promise<void> {
+  await asUser(user, () => workshop.updateItemStatus(itemId, { status }, user));
+}
+
+// ===========================================================================
+// PUL — buyurtma summasi
+// ===========================================================================
+
+describe('Buyurtma summasi', () => {
+  it('m² xizmatida narx maydonga ko‘paytiriladi', async () => {
+    const id = await newOrder([{ area: 6 }, { area: 4 }]);
+    const order = await readOrder(id);
+
+    // (6 + 4) m² × 20 000
+    expect(Number(order.subtotalAmount)).toBe(200000);
+    expect(Number(order.totalAmount)).toBe(200000);
+    expect(Number(order.paidAmount)).toBe(0);
+  });
+
+  it('dona xizmatida narx sonta ko‘paytiriladi', async () => {
+    const id = await newOrder([{ serviceId: PIECE_SERVICE, quantity: 3 }]);
+    expect(Number((await readOrder(id)).totalAmount)).toBe(150000);
+  });
+
+  it('foiz va summa chegirmasi ketma-ket qo‘llanadi', async () => {
+    // 200 000 → −10% = 180 000 → −30 000 = 150 000
+    const id = await newOrder([{ area: 10 }], {
+      discountPercent: 10,
+      discountValue: 30000,
+    });
+    const order = await readOrder(id);
+
+    expect(Number(order.subtotalAmount)).toBe(200000);
+    expect(Number(order.totalAmount)).toBe(150000);
+  });
+
+  it('chegirma buyum o‘chirilgandan keyin ham saqlanadi', async () => {
+    // Regressiya: `recalculateOrderTotal` chegirmani buyurtma qatoridan qayta
+    // o'qiydi. Agar u e'tibordan chetda qolsa, buyum o'chirilishi bilan
+    // mijozga aytilgan chegirma jimgina yo'qolardi.
+    const id = await newOrder([{ area: 10 }, { area: 5 }], {
+      discountPercent: 10,
+    });
+    expect(Number((await readOrder(id)).totalAmount)).toBe(270000);
+
+    const [first] = await itemsOf(id);
+    await asUser(admin, () => service.deleteOrderItem(first.id, admin));
+
+    const after = await readOrder(id);
+    expect(Number(after.subtotalAmount)).toBe(100000);
+    expect(Number(after.totalAmount)).toBe(90000); // chegirma joyida
+  });
+
+  it('buyum qo‘shilsa summa oshadi', async () => {
+    const id = await newOrder([{ area: 5 }]);
+    await asUser(admin, () =>
+      service.addOrderItems(
+        id,
+        {
+          lines: [{ serviceId: SQM_SERVICE, quantity: 1, width: 1, length: 5 }],
+        } as any,
+        admin,
+      ),
+    );
+    expect(Number((await readOrder(id)).totalAmount)).toBe(200000);
+  });
+
+  it('oxirgi buyumni o‘chirib bo‘lmaydi', async () => {
+    const id = await newOrder([{ area: 5 }]);
+    const [only] = await itemsOf(id);
+    await expect(
+      asUser(admin, () => service.deleteOrderItem(only.id, admin)),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+// ===========================================================================
+// PUL — narx muzlatish (mavjud xatti-harakatni qayd etuvchi test)
+// ===========================================================================
+
+describe('Narx muzlatish', () => {
+  it('buyum narxi kiritilgan bo‘lsa xizmat narxi o‘zgarishi ta’sir qilmaydi', async () => {
+    const id = await newOrder([{ area: 5, unitPrice: 20000 }]);
+    expect(Number((await readOrder(id)).totalAmount)).toBe(100000);
+
+    await ds
+      .getRepository(Service)
+      .update({ id: SQM_SERVICE }, { pricePerUnit: '30000.00' });
+    try {
+      // Qayta hisoblashni majburlaymiz.
+      await asUser(admin, () =>
+        service.addOrderItems(
+          id,
+          { lines: [{ serviceId: PIECE_SERVICE, quantity: 1 }] } as any,
+          admin,
+        ),
+      );
+      // 5 m² × muzlatilgan 20 000 + 1 dona × 50 000
+      expect(Number((await readOrder(id)).totalAmount)).toBe(150000);
+    } finally {
+      await ds
+        .getRepository(Service)
+        .update({ id: SQM_SERVICE }, { pricePerUnit: '20000.00' });
+    }
+  });
+
+  it('narx kiritilmasa ham katalog narxi qabulda MUZLATILADI', async () => {
+    // Asosiy himoya: operator narx kiritmasa buyum katalog narxini oladi va
+    // shu narx bazaga YOZILADI. Ilgari u null qolardi va buyum har qayta
+    // hisoblashda joriy prayslistdan baholanardi — prayslist ko'tarilsa
+    // yopilmagan eski buyurtma ham qimmatlashardi.
+    const id = await newOrder([{ area: 5 }]);
+    const [item] = await itemsOf(id);
+    expect(item.unitPrice).not.toBeNull();
+    expect(Number(item.unitPrice)).toBe(20000);
+    expect(Number((await readOrder(id)).totalAmount)).toBe(100000);
+
+    await ds
+      .getRepository(Service)
+      .update({ id: SQM_SERVICE }, { pricePerUnit: '30000.00' });
+    try {
+      await asUser(admin, () =>
+        service.addOrderItems(
+          id,
+          { lines: [{ serviceId: PIECE_SERVICE, quantity: 1 }] } as any,
+          admin,
+        ),
+      );
+      // 5 m² × MUZLATILGAN 20 000 + 50 000 = 150 000 (200 000 emas).
+      expect(Number((await readOrder(id)).totalAmount)).toBe(150000);
+    } finally {
+      await ds
+        .getRepository(Service)
+        .update({ id: SQM_SERVICE }, { pricePerUnit: '20000.00' });
+    }
+  });
+
+  it('m² buyumda maydon keyin o‘lchansa ham birlik narxi qabuldan qoladi', async () => {
+    // Maydon yuvuvchi tomonidan keyin o'lchanadi, lekin BIRLIK narxi qabulda
+    // ma'lum — muzlatiladigan ham o'sha.
+    const id = await newOrder([{ area: 3 }]);
+    const [item] = await itemsOf(id);
+    expect(Number(item.unitPrice)).toBe(20000);
+
+    await ds
+      .getRepository(Service)
+      .update({ id: SQM_SERVICE }, { pricePerUnit: '45000.00' });
+    try {
+      // Maydon qayta o'lchandi (5 m²) — narx o'zgarmasligi kerak.
+      await asUser(admin, () =>
+        service.correctOrderItem(
+          item.id,
+          { area: 5, note: 'qayta o‘lchandi' } as any,
+          admin,
+        ),
+      );
+      expect(Number((await readOrder(id)).totalAmount)).toBe(100000);
+    } finally {
+      await ds
+        .getRepository(Service)
+        .update({ id: SQM_SERVICE }, { pricePerUnit: '20000.00' });
+    }
+  });
+
+  it('kelishilgan narx (override) yaratishdayoq summaga tushadi', async () => {
+    // Ilgari yaratishdagi summa override'ni e'tiborsiz qoldirar, u faqat
+    // birinchi qayta hisoblashda qo'llanardi — ya'ni operator kelishgan
+    // narxni ekranda ko'rmasdi.
+    const id = await newOrder([{ area: 5 }], {
+      servicePriceOverrides: [{ serviceId: SQM_SERVICE, unitPrice: 15000 }],
+    });
+    // 5 m² × kelishilgan 15 000
+    expect(Number((await readOrder(id)).subtotalAmount)).toBe(75000);
+    expect(Number((await readOrder(id)).totalAmount)).toBe(75000);
+  });
+});
+
+// ===========================================================================
+// HOLAT — buyumlardan buyurtma holatini yig'ish
+// ===========================================================================
+
+describe('Buyurtma holati buyumlardan hisoblanadi', () => {
+  it('eng orqada qolgan buyum buyurtma holatini belgilaydi', async () => {
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a, b] = await itemsOf(id);
+
+    // Birinchi buyum yuvishgacha yetdi, ikkinchisi hali yo'lda.
+    await moveItem(a.id, OrderLifecycleStatus.IN_TRANSIT);
+    await moveItem(a.id, OrderLifecycleStatus.QUEUED);
+    await moveItem(a.id, OrderLifecycleStatus.WASHING);
+    expect((await readOrder(id)).status).toBe(OrderLifecycleStatus.PENDING);
+
+    // Ikkinchisi ham qo'zg'aldi — endi eng orqadagisi IN_TRANSIT.
+    await moveItem(b.id, OrderLifecycleStatus.IN_TRANSIT);
+    expect((await readOrder(id)).status).toBe(OrderLifecycleStatus.IN_TRANSIT);
+
+    // Ikkalasi ham yuvilmoqda.
+    await moveItem(b.id, OrderLifecycleStatus.QUEUED);
+    await moveItem(b.id, OrderLifecycleStatus.WASHING);
+    expect((await readOrder(id)).status).toBe(OrderLifecycleStatus.WASHING);
+  });
+
+  it('barcha buyum yakunlanganda buyurtma yopiladi va sanalar qo‘yiladi', async () => {
+    const id = await newOrder([{ area: 5 }]);
+    const [item] = await itemsOf(id);
+
+    for (const status of [
+      OrderLifecycleStatus.IN_TRANSIT,
+      OrderLifecycleStatus.QUEUED,
+      OrderLifecycleStatus.WASHING,
+      OrderLifecycleStatus.WASHED,
+      OrderLifecycleStatus.PACKAGING,
+      OrderLifecycleStatus.PACKAGED,
+      OrderLifecycleStatus.READY_FOR_DELIVERY,
+      OrderLifecycleStatus.OUT_FOR_DELIVERY,
+      OrderLifecycleStatus.COMPLETED,
+    ]) {
+      await moveItem(item.id, status);
+    }
+
+    const order = await readOrder(id);
+    expect(order.status).toBe(OrderLifecycleStatus.COMPLETED);
+    expect(order.completedAt).toBeTruthy();
+    expect(order.deliveredAt).toBeTruthy();
+  });
+
+  it('holat o‘zgarishi jurnalga «nimadan nimaga» bo‘lib yoziladi', async () => {
+    const id = await newOrder([{ area: 5 }]);
+    const [item] = await itemsOf(id);
+    await moveItem(item.id, OrderLifecycleStatus.IN_TRANSIT);
+
+    const logs = await ds.getRepository(OrderActivityLog).find({
+      where: {
+        orderId: id,
+        activityType: OrderActivityType.ORDER_STATUS_CHANGED,
+      },
+    });
+
+    expect(logs).toHaveLength(1);
+    expect(logs[0].fromStatus).toBe(OrderLifecycleStatus.PENDING);
+    expect(logs[0].toStatus).toBe(OrderLifecycleStatus.IN_TRANSIT);
+    // Aktyor yozilgan bo'lsin — «kim» noma'lum qolmasin.
+    expect(logs[0].performedById).toBe(ADMIN_ID);
+  });
+});
+
+// ===========================================================================
+// HOLAT — o'tish qoidalari
+// ===========================================================================
+
+describe('Holat o‘tish qoidalari', () => {
+  it('bosqichdan sakrab o‘tib bo‘lmaydi', async () => {
+    const id = await newOrder([{ area: 5 }]);
+    const [item] = await itemsOf(id);
+
+    await expect(
+      moveItem(item.id, OrderLifecycleStatus.WASHING),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rol o‘z bosqichidan tashqariga o‘tkaza olmaydi', async () => {
+    const id = await newOrder([{ area: 5 }]);
+    const [item] = await itemsOf(id);
+
+    // Yuvuvchi buyumni yo'lga chiqara olmaydi — bu haydovchi ishi.
+    await expect(
+      moveItem(item.id, OrderLifecycleStatus.IN_TRANSIT, washer),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});
+
+// ===========================================================================
+// BEKOR QILISH — terminal holat va pul invarianti
+// ===========================================================================
+
+describe('Bekor qilish', () => {
+  it('bekor qilingan buyurtma buyumlari ham bekor bo‘ladi', async () => {
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    await asUser(operator, () =>
+      service.cancelOrder(
+        id,
+        {
+          category: CancelReasonCategory.CUSTOMER_REFUSED,
+          reason: 'Mijoz voz kechdi',
+        } as any,
+        operator,
+      ),
+    );
+
+    expect((await readOrder(id)).status).toBe(OrderLifecycleStatus.CANCELLED);
+    for (const item of await itemsOf(id)) {
+      expect(item.itemStatus).toBe(OrderLifecycleStatus.CANCELLED);
+    }
+  });
+
+  it('izohsiz bekor qilib bo‘lmaydi', async () => {
+    const id = await newOrder([{ area: 5 }]);
+    await expect(
+      asUser(operator, () =>
+        service.cancelOrder(
+          id,
+          { category: CancelReasonCategory.OTHER, reason: '   ' } as any,
+          operator,
+        ),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('to‘lov qabul qilingan buyurtmani bekor qilib bo‘lmaydi', async () => {
+    // Pul "osilib" qolmasligi uchun: avval refund, keyin bekor qilish.
+    const id = await newOrder([{ area: 5 }]);
+    await ds.getRepository(Order).update({ id }, { paidAmount: '50000.00' });
+
+    await expect(
+      asUser(operator, () =>
+        service.cancelOrder(
+          id,
+          { category: CancelReasonCategory.OTHER, reason: 'Sinov' } as any,
+          operator,
+        ),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('bekor qilingan buyurtma terminal — buyum qo‘shish uni tiklamaydi', async () => {
+    const id = await newOrder([{ area: 5 }]);
+    await asUser(operator, () =>
+      service.cancelOrder(
+        id,
+        { category: CancelReasonCategory.OTHER, reason: 'Sinov' } as any,
+        operator,
+      ),
+    );
+
+    // `syncOrderStatus` bekor qilingan buyurtmani qayta hisoblamasligi kerak.
+    await expect(
+      asUser(admin, () =>
+        service.addOrderItems(
+          id,
+          {
+            lines: [
+              { serviceId: SQM_SERVICE, quantity: 1, width: 1, length: 1 },
+            ],
+          } as any,
+          admin,
+        ),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect((await readOrder(id)).status).toBe(OrderLifecycleStatus.CANCELLED);
+  });
+});
+
+// ===========================================================================
+// TERMINAL BUYUM — buyurtmadan chiqib ketgan (bekor qilingan / yo'qolgan)
+// ===========================================================================
+
+describe('Buyurtmadan chiqib ketgan buyum', () => {
+  for (const [nomi, chiqar] of [
+    [
+      'bekor qilingan',
+      (id: string) => service.cancelOrderItem(id, { reason: 'sinov' }, admin),
+    ],
+    [
+      'yo‘qolgan',
+      (id: string) => service.markItemLost(id, { reason: 'sinov' }, admin),
+    ],
+  ] as const) {
+    it(`${nomi} buyum buyurtmaning yopilishini TO‘SMAYDI`, async () => {
+      // Regressiya: ilgari `every(s => COMPLETED)` edi va bitta chiqib ketgan
+      // buyum buyurtmani abadiy ochiq qoldirardi.
+      const id = await newOrder([{ area: 5 }, { area: 5 }]);
+      const [a, b] = await itemsOf(id);
+
+      await asUser(admin, () => chiqar(a.id));
+      // Qolgan buyum to'liq oqimdan o'tadi.
+      for (const status of [
+        OrderLifecycleStatus.IN_TRANSIT,
+        OrderLifecycleStatus.QUEUED,
+        OrderLifecycleStatus.WASHING,
+        OrderLifecycleStatus.WASHED,
+        OrderLifecycleStatus.PACKAGING,
+        OrderLifecycleStatus.PACKAGED,
+        OrderLifecycleStatus.READY_FOR_DELIVERY,
+        OrderLifecycleStatus.OUT_FOR_DELIVERY,
+        OrderLifecycleStatus.COMPLETED,
+      ]) {
+        await moveItem(b.id, status);
+      }
+
+      expect((await readOrder(id)).status).toBe(OrderLifecycleStatus.COMPLETED);
+    });
+
+    it(`${nomi} buyum uchun mijoz TO‘LAMAYDI`, async () => {
+      const id = await newOrder([{ area: 5 }, { area: 5 }]);
+      expect(Number((await readOrder(id)).totalAmount)).toBe(200000);
+
+      const [a] = await itemsOf(id);
+      await asUser(admin, () => chiqar(a.id));
+
+      // Faqat tirik buyum: 5 m² × 20 000
+      expect(Number((await readOrder(id)).subtotalAmount)).toBe(100000);
+    });
+  }
+
+  it('barcha buyum chiqib ketsa buyurtmaning o‘zi bekor bo‘ladi', async () => {
+    // HIMOYA shoxi: ommaviy API orqali bu holatga yetib bo'lmaydi — oxirgi
+    // tirik buyumni chiqarish taqiqlangan. Shuning uchun yig'ish qoidasi
+    // to'g'ridan-to'g'ri sinaladi: ma'lumot boshqa yo'l bilan shu holatga
+    // tushib qolsa (eski yozuv, qo'lda tuzatish) buyurtma osilib qolmasin.
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    for (const item of await itemsOf(id)) {
+      await ds
+        .getRepository(OrderItem)
+        .update({ id: item.id }, { itemStatus: OrderLifecycleStatus.LOST });
+    }
+
+    await asUser(admin, () => support.syncOrderStatus(id, admin));
+
+    const order = await readOrder(id);
+    expect(order.status).toBe(OrderLifecycleStatus.CANCELLED);
+    expect(order.cancelledAt).toBeTruthy();
+    expect(order.cancelReason).toContain('chiqarildi');
+  });
+});
+
+// ===========================================================================
+// HOLAT — «hold» bosqichlari chiziqli oqimdan tashqarida
+// ===========================================================================
+
+/**
+ * Buyum holatlarini to'g'ridan-to'g'ri yozib, keyin qayta hisoblashni
+ * ishga tushiradi.
+ *
+ * PENDING_INTAKE / PENDING_STORAGE / IN_STORAGE `ORDER_STATUS_FLOW` da YO'Q,
+ * shuning uchun ularga `updateItemStatus` orqali yetib bo'lmaydi (bir qadam
+ * oldinga qoidasi rad etadi) — ular qabul/ombor oqimlarining natijasi.
+ * Bu yerda tekshirilayotgan narsa esa o'sha oqimlar emas, YIG'ISH QOIDASI:
+ * «buyumlar shu holatda bo'lsa, buyurtma qaysi holatda ko'rinadi».
+ * Shuning uchun holatlar qo'yib qo'yiladi va qayta hisoblash bitta ortiqcha
+ * («to'ldiruvchi») buyumni o'chirish orqali chaqiriladi.
+ */
+async function syncWithStatuses(
+  statuses: OrderLifecycleStatus[],
+): Promise<Order> {
+  const id = await newOrder(
+    statuses.map(() => ({ area: 5 })).concat([{ area: 5 }]),
+  );
+  const items = await itemsOf(id);
+  const filler = items[items.length - 1];
+
+  for (let i = 0; i < statuses.length; i++) {
+    await ds
+      .getRepository(OrderItem)
+      .update({ id: items[i].id }, { itemStatus: statuses[i] });
+  }
+
+  await asUser(admin, () => service.deleteOrderItem(filler.id, admin));
+  return readOrder(id);
+}
+
+describe('«Hold» bosqichlari ustuvorligi', () => {
+  it('sexga qabul kutilmoqda — eng yuqori ustuvorlik', async () => {
+    const order = await syncWithStatuses([
+      OrderLifecycleStatus.PENDING_INTAKE,
+      OrderLifecycleStatus.WASHING,
+    ]);
+    expect(order.status).toBe(OrderLifecycleStatus.PENDING_INTAKE);
+  });
+
+  it('qabul kutilmoqda ombor tasdig‘idan ham ustun', async () => {
+    const order = await syncWithStatuses([
+      OrderLifecycleStatus.PENDING_STORAGE,
+      OrderLifecycleStatus.PENDING_INTAKE,
+    ]);
+    expect(order.status).toBe(OrderLifecycleStatus.PENDING_INTAKE);
+  });
+
+  it('omborga qo‘yish kutilmoqda — yuvishdan ustun', async () => {
+    const order = await syncWithStatuses([
+      OrderLifecycleStatus.PENDING_STORAGE,
+      OrderLifecycleStatus.WASHING,
+    ]);
+    expect(order.status).toBe(OrderLifecycleStatus.PENDING_STORAGE);
+  });
+
+  it('barcha buyum skladda bo‘lsa — buyurtma skladda', async () => {
+    const order = await syncWithStatuses([
+      OrderLifecycleStatus.IN_STORAGE,
+      OrderLifecycleStatus.IN_STORAGE,
+    ]);
+    expect(order.status).toBe(OrderLifecycleStatus.IN_STORAGE);
+  });
+
+  it('bir buyum skladda, boshqasi ishda — buyurtma ishdagi bosqichda', async () => {
+    // Sklad chiziqli oqimda emas, shuning uchun yig'ishda e'tiborga olinmaydi:
+    // buyurtma hali tugamagan ishning bosqichini ko'rsatadi.
+    const order = await syncWithStatuses([
+      OrderLifecycleStatus.IN_STORAGE,
+      OrderLifecycleStatus.WASHING,
+    ]);
+    expect(order.status).toBe(OrderLifecycleStatus.WASHING);
+  });
+});
+
+// ===========================================================================
+// ATOMARLIK — uzilishda hech narsa yozilmasligi
+// ===========================================================================
+
+describe('Atomarlik', () => {
+  beforeEach(() => {
+    emittedEvents = [];
+    jest.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('jurnal yozuvi uzilsa buyum ham, summa ham yozilmaydi', async () => {
+    const id = await newOrder([{ area: 5 }]);
+    const before = await readOrder(id);
+    expect(Number(before.totalAmount)).toBe(100000);
+
+    // Tranzaksiyaning OXIRGI qadami — «buyum qo'shildi» jurnali — yiqiladi.
+    // Undan oldin buyum ham, qayta hisoblangan summa ham yozilgan bo'ladi:
+    // agar tranzaksiya bo'lmasa, ular bazada qolib ketardi.
+    jest
+      .spyOn(activityLog, 'log')
+      .mockRejectedValueOnce(new Error('jurnal xatosi'));
+
+    await expect(
+      asUser(admin, () =>
+        service.addOrderItems(
+          id,
+          {
+            lines: [
+              { serviceId: SQM_SERVICE, quantity: 1, width: 1, length: 5 },
+            ],
+          } as any,
+          admin,
+        ),
+      ),
+    ).rejects.toThrow('jurnal xatosi');
+
+    const after = await readOrder(id);
+    expect(await itemsOf(id)).toHaveLength(1); // yangi buyum yo'q
+    expect(Number(after.subtotalAmount)).toBe(100000); // summa eskicha
+    expect(Number(after.totalAmount)).toBe(100000);
+  });
+
+  it('uzilgan amaldan bildirishnoma hodisasi chiqmaydi', async () => {
+    const id = await newOrder([{ area: 5 }]);
+    emittedEvents = [];
+
+    jest
+      .spyOn(activityLog, 'log')
+      .mockRejectedValueOnce(new Error('jurnal xatosi'));
+
+    await expect(
+      asUser(admin, () =>
+        service.addOrderItems(
+          id,
+          {
+            lines: [
+              { serviceId: SQM_SERVICE, quantity: 1, width: 1, length: 5 },
+            ],
+          } as any,
+          admin,
+        ),
+      ),
+    ).rejects.toThrow('jurnal xatosi');
+
+    // Hodisa commitdan keyin chiqadi; rollback bo'lganda navbat tozalanadi —
+    // aks holda bo'lmagan o'zgarish haqida bildirishnoma ketardi.
+    expect(emittedEvents).toHaveLength(0);
+  });
+
+  it('muvaffaqiyatli amalda hodisa commitdan keyin chiqadi', async () => {
+    const id = await newOrder([{ area: 5 }]);
+    emittedEvents = [];
+
+    await asUser(admin, () =>
+      service.addOrderItems(
+        id,
+        {
+          lines: [{ serviceId: SQM_SERVICE, quantity: 1, width: 1, length: 5 }],
+        } as any,
+        admin,
+      ),
+    );
+
+    expect(emittedEvents.length).toBeGreaterThan(0);
+    expect(Number((await readOrder(id)).totalAmount)).toBe(200000);
+  });
+
+  it('buyurtma tahriri uzilsa maydonlar ham, summa ham eskicha qoladi', async () => {
+    const id = await newOrder([{ area: 10 }]);
+    expect(Number((await readOrder(id)).totalAmount)).toBe(200000);
+
+    jest
+      .spyOn(activityLog, 'log')
+      .mockRejectedValueOnce(new Error('jurnal xatosi'));
+
+    await expect(
+      asUser(admin, () =>
+        service.updateOrderByAdmin(
+          id,
+          { discountPercent: 50, notes: 'chegirma' } as any,
+          admin,
+        ),
+      ),
+    ).rejects.toThrow('jurnal xatosi');
+
+    const after = await readOrder(id);
+    expect(Number(after.discountPercent)).toBe(0);
+    expect(after.notes).toBeNull();
+    expect(Number(after.totalAmount)).toBe(200000);
+  });
+});
+
+// ===========================================================================
+// BUYUMNI CHIQARISH OQIMLARI — bekor qilish, yo'qotish, topish
+// ===========================================================================
+
+describe('Buyumni bekor qilish', () => {
+  it('buyum chiqadi, tarixda qoladi, summa kamayadi', async () => {
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a] = await itemsOf(id);
+
+    await asUser(admin, () =>
+      service.cancelOrderItem(a.id, { reason: 'Mijoz voz kechdi' }, admin),
+    );
+
+    const item = (await itemsOf(id)).find((i) => i.id === a.id)!;
+    // Buyum O'CHMAYDI — tarixda qoladi, sabab bilan.
+    expect(item.itemStatus).toBe(OrderLifecycleStatus.CANCELLED);
+    expect(item.cancelReason).toBe('Mijoz voz kechdi');
+    expect(item.cancelledFromStatus).toBe(OrderLifecycleStatus.PENDING);
+    expect(item.cancelledById).toBe(ADMIN_ID);
+    // Mijoz endi faqat qolgan buyum uchun to'laydi.
+    expect(Number((await readOrder(id)).totalAmount)).toBe(100000);
+  });
+
+  it('izohsiz bekor qilib bo‘lmaydi', async () => {
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a] = await itemsOf(id);
+    await expect(
+      asUser(admin, () =>
+        service.cancelOrderItem(a.id, { reason: '   ' }, admin),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('oxirgi tirik buyumni chiqarib bo‘lmaydi', async () => {
+    // Buyurtmaning o'zini bekor qilish kerak — u yerda sabab TOIFASI ham
+    // so'raladi, buyum darajasida esa yo'q.
+    const id = await newOrder([{ area: 5 }]);
+    const [only] = await itemsOf(id);
+    await expect(
+      asUser(admin, () =>
+        service.cancelOrderItem(only.id, { reason: 'sinov' }, admin),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('allaqachon chiqarilgan buyumni qayta chiqarib bo‘lmaydi', async () => {
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a] = await itemsOf(id);
+    await asUser(admin, () =>
+      service.cancelOrderItem(a.id, { reason: 'sinov' }, admin),
+    );
+    await expect(
+      asUser(admin, () =>
+        service.cancelOrderItem(a.id, { reason: 'yana' }, admin),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('ortiqcha to‘lov ko‘rsatiladi, lekin pul o‘z-o‘zidan qaytmaydi', async () => {
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    await ds.getRepository(Order).update({ id }, { paidAmount: '200000.00' });
+    const [a] = await itemsOf(id);
+
+    const result = await asUser(admin, () =>
+      service.cancelOrderItem(a.id, { reason: 'Mijoz voz kechdi' }, admin),
+    );
+
+    // 200 000 to'langan, 100 000 qoldi → 100 000 ortiqcha.
+    expect(Number((result as { overpaidAmount: string }).overpaidAmount)).toBe(
+      100000,
+    );
+    // To'lov TEGILMAYDI — qaytarish admin qaroriga qoladi.
+    expect(Number((await readOrder(id)).paidAmount)).toBe(200000);
+  });
+});
+
+describe('Yo‘qolgan buyum', () => {
+  it('yo‘qolgan buyum hisobdan chiqadi va oxirgi bosqich saqlanadi', async () => {
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a, b] = await itemsOf(id);
+    // Buyum sexga yetib kelgan bo'lsin.
+    await ds
+      .getRepository(OrderItem)
+      .update({ id: a.id }, { itemStatus: OrderLifecycleStatus.PACKAGED });
+
+    await asUser(admin, () =>
+      service.markItemLost(a.id, { reason: 'Omborda topilmadi' }, admin),
+    );
+
+    const item = (await itemsOf(id)).find((i) => i.id === a.id)!;
+    expect(item.itemStatus).toBe(OrderLifecycleStatus.LOST);
+    expect(item.lostReason).toBe('Omborda topilmadi');
+    // Qidiruvni shu bosqichdan boshlash kerak.
+    expect(item.lostFromStatus).toBe(OrderLifecycleStatus.PACKAGED);
+    expect(Number((await readOrder(id)).totalAmount)).toBe(100000);
+    expect(b.id).toBeTruthy();
+  });
+
+  it('topilsa AYNAN oldingi bosqichiga qaytadi va summaga qo‘shiladi', async () => {
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a] = await itemsOf(id);
+    await ds
+      .getRepository(OrderItem)
+      .update({ id: a.id }, { itemStatus: OrderLifecycleStatus.WASHED });
+
+    await asUser(admin, () =>
+      service.markItemLost(a.id, { reason: 'topilmadi' }, admin),
+    );
+    expect(Number((await readOrder(id)).totalAmount)).toBe(100000);
+
+    await asUser(admin, () => service.markItemFound(a.id, admin));
+
+    const item = (await itemsOf(id)).find((i) => i.id === a.id)!;
+    expect(item.itemStatus).toBe(OrderLifecycleStatus.WASHED);
+    expect(item.lostFromStatus).toBeNull();
+    expect(Number((await readOrder(id)).totalAmount)).toBe(200000);
+  });
+
+  it('yo‘qolmagan buyumni «topildi» qilib bo‘lmaydi', async () => {
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a] = await itemsOf(id);
+    await expect(
+      asUser(admin, () => service.markItemFound(a.id, admin)),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('jurnalga KIM, NIMA, QAYSI BOSQICHDAN yoziladi', async () => {
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a] = await itemsOf(id);
+    await ds
+      .getRepository(OrderItem)
+      .update({ id: a.id }, { itemStatus: OrderLifecycleStatus.PACKAGED });
+    await asUser(admin, () =>
+      service.markItemLost(a.id, { reason: 'Omborda yo‘q' }, admin),
+    );
+
+    const [log] = await ds.getRepository(OrderActivityLog).find({
+      where: { orderId: id, activityType: OrderActivityType.ORDER_ITEM_LOST },
+    });
+    expect(log.fromStatus).toBe(OrderLifecycleStatus.PACKAGED);
+    expect(log.toStatus).toBe(OrderLifecycleStatus.LOST);
+    expect(log.performedById).toBe(ADMIN_ID);
+    expect(log.shortId).toBe(a.shortId);
+  });
+});
+
+describe('Buyumni o‘chirish endi cheklangan', () => {
+  it('ish boshlangan buyumni o‘chirib bo‘lmaydi — bekor qilish kerak', async () => {
+    // Tarix soxta bo‘lib qolmasin: o‘chirish faqat «bu qator xato kiritilgan»
+    // holati uchun.
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a] = await itemsOf(id);
+    await ds
+      .getRepository(OrderItem)
+      .update({ id: a.id }, { itemStatus: OrderLifecycleStatus.WASHING });
+
+    await expect(
+      asUser(admin, () => service.deleteOrderItem(a.id, admin)),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('qo‘l tegmagan (pending) buyum o‘chiriladi', async () => {
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a] = await itemsOf(id);
+    await asUser(admin, () => service.deleteOrderItem(a.id, admin));
+    expect(await itemsOf(id)).toHaveLength(1);
+  });
+});
+
+// ===========================================================================
+// QABULDA «KELMADI» — nomuvofiqlikni qayd etish
+// ===========================================================================
+
+describe('Qabulda buyum kelmadi', () => {
+  /** Buyumlarni qabul kutayotgan holatga keltiradi. */
+  async function atIntake(orderId: string): Promise<OrderItem[]> {
+    for (const item of await itemsOf(orderId)) {
+      await ds
+        .getRepository(OrderItem)
+        .update(
+          { id: item.id },
+          { itemStatus: OrderLifecycleStatus.PENDING_INTAKE },
+        );
+    }
+    return itemsOf(orderId);
+  }
+
+  it('buyum oqimdan chiqadi, lekin TARIXDA qoladi', async () => {
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a] = await atIntake(id);
+
+    await asUser(admin, () =>
+      intake.reportItemNotArrived(
+        a.id,
+        { note: 'Haydovchi 2 ta dedi, 1 ta keldi' } as never,
+        admin,
+      ),
+    );
+
+    const item = (await itemsOf(id)).find((i) => i.id === a.id)!;
+    // O'CHIRILMAYDI — bu nomuvofiqlik dalili.
+    expect(item.itemStatus).toBe(OrderLifecycleStatus.LOST);
+    expect(item.lostFromStatus).toBe(OrderLifecycleStatus.PENDING_INTAKE);
+    expect(item.lostReason).toContain('Sexga yetib kelmadi');
+    expect(item.lostReason).toContain('Haydovchi 2 ta dedi');
+    // Mijoz kelmagan buyum uchun to'lamaydi.
+    expect(Number((await readOrder(id)).totalAmount)).toBe(100000);
+  });
+
+  it('izoh ixtiyoriy — qabul payti ortiqcha to‘siq qo‘yilmaydi', async () => {
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a] = await atIntake(id);
+
+    await asUser(admin, () =>
+      intake.reportItemNotArrived(a.id, {} as never, admin),
+    );
+
+    const item = (await itemsOf(id)).find((i) => i.id === a.id)!;
+    expect(item.lostReason).toBe('Sexga yetib kelmadi (qabulda aniqlandi)');
+  });
+
+  it('jurnalga alohida hodisa turi bilan yoziladi', async () => {
+    // `order_item_lost` dan ATAYLAB alohida: bu yo'qotish emas,
+    // nomuvofiqlik — va xabar haydovchiga ketadi.
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a] = await atIntake(id);
+    await asUser(admin, () =>
+      intake.reportItemNotArrived(a.id, {} as never, admin),
+    );
+
+    const [log] = await ds.getRepository(OrderActivityLog).find({
+      where: {
+        orderId: id,
+        activityType: OrderActivityType.ORDER_ITEM_NOT_ARRIVED,
+      },
+    });
+    expect(log.fromStatus).toBe(OrderLifecycleStatus.PENDING_INTAKE);
+    expect(log.toStatus).toBe(OrderLifecycleStatus.LOST);
+    expect(log.shortId).toBe(a.shortId);
+  });
+
+  it('faqat qabul kutayotgan buyumda ishlaydi', async () => {
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a] = await itemsOf(id); // hali `pending`
+    await expect(
+      asUser(admin, () =>
+        intake.reportItemNotArrived(a.id, {} as never, admin),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('oxirgi buyumni «kelmadi» qilib bo‘lmaydi', async () => {
+    // Hech narsa kelmagan bo'lsa bu boshqa hodisa — buyurtma bilan ishlash
+    // kerak, qabul qiluvchi uni o'zi hal qilmaydi.
+    const id = await newOrder([{ area: 5 }]);
+    const [only] = await atIntake(id);
+    await expect(
+      asUser(admin, () =>
+        intake.reportItemNotArrived(only.id, {} as never, admin),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rahbar «xato yozuv edi» deb bekor qila oladi', async () => {
+    // Yo'qotish bo'yicha IKKINCHI yechim: buyum topilmadi, chunki u umuman
+    // bo'lmagan (haydovchi noto'g'ri yozgan). Aks holda xato yozuv abadiy
+    // «yo'qolgan» bo'lib qolib, yo'qotish hisobotini ifloslantirardi.
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a] = await atIntake(id);
+    await asUser(admin, () =>
+      intake.reportItemNotArrived(a.id, {} as never, admin),
+    );
+
+    await asUser(admin, () =>
+      service.cancelOrderItem(
+        a.id,
+        { reason: 'Haydovchi xato yozgan, bunday buyum bo‘lmagan' } as never,
+        admin,
+      ),
+    );
+
+    const item = (await itemsOf(id)).find((i) => i.id === a.id)!;
+    expect(item.itemStatus).toBe(OrderLifecycleStatus.CANCELLED);
+    // Yo'qotish izlari tozalanadi — bu endi yo'qotish emas.
+    expect(item.lostFromStatus).toBeNull();
+    expect(item.lostReason).toBeNull();
+    // Haqiqiy bosqich tarixda qoladi («lost» emas).
+    expect(item.cancelledFromStatus).toBe(OrderLifecycleStatus.PENDING_INTAKE);
+    expect(item.cancelReason).toContain('xato yozgan');
+  });
+
+  it('yo‘qolgan buyumni bekor qilishda «oxirgi buyum» qoidasi qo‘llanmaydi', async () => {
+    // Yo'qolgan buyum allaqachon oqimdan tashqarida — uni bekor qilish tirik
+    // buyumlar sonini kamaytirmaydi.
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a] = await atIntake(id);
+    await asUser(admin, () =>
+      intake.reportItemNotArrived(a.id, {} as never, admin),
+    );
+    // Endi faqat 1 ta tirik buyum qoldi — lekin yo'qolganini bekor qilish
+    // baribir ishlaydi.
+    await asUser(admin, () =>
+      service.cancelOrderItem(a.id, { reason: 'xato' } as never, admin),
+    );
+    expect(
+      (await itemsOf(id)).find((i) => i.id === a.id)!.itemStatus,
+    ).toBe(OrderLifecycleStatus.CANCELLED);
+  });
+
+  it('haydovchi mashinasidan topilsa qabul kutish holatiga qaytadi', async () => {
+    const id = await newOrder([{ area: 5 }, { area: 5 }]);
+    const [a] = await atIntake(id);
+    await asUser(admin, () =>
+      intake.reportItemNotArrived(a.id, {} as never, admin),
+    );
+
+    await asUser(admin, () => service.markItemFound(a.id, admin));
+
+    const item = (await itemsOf(id)).find((i) => i.id === a.id)!;
+    expect(item.itemStatus).toBe(OrderLifecycleStatus.PENDING_INTAKE);
+    expect(Number((await readOrder(id)).totalAmount)).toBe(200000);
+  });
+});

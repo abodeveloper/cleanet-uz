@@ -1,7 +1,6 @@
 import { fromDatetimeLocalValue, toDatetimeLocalValue } from '@/lib/format-date';
 import type {
   CompleteFollowUpInput,
-  FollowUpCallResult,
   FollowUpCompleteResult,
 } from '../types/follow-up.types';
 

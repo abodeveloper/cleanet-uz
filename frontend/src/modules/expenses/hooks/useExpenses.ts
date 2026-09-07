@@ -1,17 +1,34 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
-import { expensesApi, type CreateExpenseInput } from '../api/expenses.api';
+import {
+  expensesApi,
+  type CreateExpenseInput,
+  type ExpenseSummaryParams,
+} from '../api/expenses.api';
 
 function invalidateExpenses(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: queryKeys.expenses.all });
   queryClient.invalidateQueries({ queryKey: queryKeys.reports.financeSummary });
 }
 
-export function useExpenseSummary(enabled = true) {
+export function useExpenseSummary(
+  enabled = true,
+  params?: ExpenseSummaryParams,
+) {
   return useQuery({
-    queryKey: queryKeys.expenses.summary,
-    queryFn: expensesApi.getSummary,
+    // Sana oralig'i kalitning bir qismi — aks holda filtr o'zgarganda
+    // eski davr raqamlari keshdan ko'rinib turardi.
+    queryKey: [...queryKeys.expenses.summary, params ?? null],
+    queryFn: () => expensesApi.getSummary(params),
+    enabled,
+  });
+}
+
+export function useExpensePendingCount(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.expenses.pendingCount,
+    queryFn: expensesApi.getPendingCount,
     enabled,
   });
 }

@@ -3,7 +3,9 @@ import {
   ClipboardList,
   Coins,
   MapPin,
+  PackageOpen,
   PhoneCall,
+  ReceiptText,
   TriangleAlert,
 } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
@@ -35,8 +37,6 @@ import {
 import { useLabels, useTranslation } from '~/i18n';
 import { toNumberValue } from '~/lib/format';
 
-const ASSIGNABLE: AssignableFieldRole[] = ['packager', 'washer'];
-
 const LOCATION_FIELDS = [
   'intake_location',
   'drying_location',
@@ -49,7 +49,9 @@ const FIELD_MODES: FieldMode[] = ['off', 'optional', 'required'];
 type WorkRulesDraft = {
   intakePermissions: FormValue;
   warehousePermissions: FormValue;
+  dispatchPermissions: FormValue;
   urgentPermissions: FormValue;
+  expenseApprovePermissions: FormValue;
   fieldRules: Record<(typeof LOCATION_FIELDS)[number], FieldMode>;
   qualityCallEnabled: boolean;
   waiverMaxAmount: string;
@@ -60,7 +62,9 @@ function toDraft(values: CompanySettingsFormData): WorkRulesDraft {
   return {
     intakePermissions: values.intakePermissions,
     warehousePermissions: values.warehousePermissions,
+    dispatchPermissions: values.dispatchPermissions,
     urgentPermissions: values.urgentPermissions,
+    expenseApprovePermissions: values.expenseApprovePermissions,
     fieldRules: values.fieldRules,
     qualityCallEnabled: values.qualityCallEnabled,
     waiverMaxAmount: values.waiverMaxAmount,
@@ -105,26 +109,23 @@ function ActionPermissionCard({
         value
         disabled
       />
-      {ASSIGNABLE.map((role) => {
-        const grant = value.grants.find((g) => g.role === role)!;
-        return (
-          <View key={role} className="gap-2">
-            <ToggleRow
-              label={labels.roles[role]}
-              value={grant.enabled}
-              onChange={(on) =>
-                onChange(
-                  patchGrant(value, role, {
-                    enabled: on,
-                    scope: on ? grant.scope : 'all',
-                    userIds: on ? grant.userIds : [],
-                  }),
-                )
-              }
-            />
-          </View>
-        );
-      })}
+      {value.grants.map((grant) => (
+        <View key={grant.role} className="gap-2">
+          <ToggleRow
+            label={labels.roles[grant.role]}
+            value={grant.enabled}
+            onChange={(on) =>
+              onChange(
+                patchGrant(value, grant.role, {
+                  enabled: on,
+                  scope: on ? grant.scope : 'all',
+                  userIds: on ? grant.userIds : [],
+                }),
+              )
+            }
+          />
+        </View>
+      ))}
     </Card>
   );
 }
@@ -189,7 +190,9 @@ export default function WorkRulesScreen() {
                 {
                   intakePermissions: draft.intakePermissions,
                   warehousePermissions: draft.warehousePermissions,
+                  dispatchPermissions: draft.dispatchPermissions,
                   urgentPermissions: draft.urgentPermissions,
+                  expenseApprovePermissions: draft.expenseApprovePermissions,
                   fieldRules: draft.fieldRules,
                   qualityCallEnabled: draft.qualityCallEnabled,
                   waiverMaxAmount: draft.waiverMaxAmount || '0',
@@ -232,12 +235,36 @@ export default function WorkRulesScreen() {
             />
 
             <ActionPermissionCard
+              title={t('settings.company.dispatchRoles.title')}
+              subtitle={t('settings.company.dispatchRoles.description')}
+              icon={PackageOpen}
+              value={draft.dispatchPermissions}
+              onChange={(dispatchPermissions) =>
+                setDraft((prev) =>
+                  prev ? { ...prev, dispatchPermissions } : prev,
+                )
+              }
+            />
+
+            <ActionPermissionCard
               title={t('settings.company.urgentRoles.title')}
               subtitle={t('settings.company.urgentRoles.description')}
               icon={TriangleAlert}
               value={draft.urgentPermissions}
               onChange={(urgentPermissions) =>
                 setDraft((prev) => (prev ? { ...prev, urgentPermissions } : prev))
+              }
+            />
+
+            <ActionPermissionCard
+              title={t('settings.company.expenseApproveRoles.title')}
+              subtitle={t('settings.company.expenseApproveRoles.description')}
+              icon={ReceiptText}
+              value={draft.expenseApprovePermissions}
+              onChange={(expenseApprovePermissions) =>
+                setDraft((prev) =>
+                  prev ? { ...prev, expenseApprovePermissions } : prev,
+                )
               }
             />
 

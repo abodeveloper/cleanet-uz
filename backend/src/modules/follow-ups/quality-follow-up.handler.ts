@@ -1,15 +1,16 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import {
   CustomerFollowUpStatus,
   FollowUpKind,
-  OrderActivityType,
   OrderLifecycleStatus,
 } from '../../common/enums';
-import { ORDER_ACTIVITY_EVENT } from '../../common/events/order-activity.event';
 import type { OrderActivityEvent } from '../../common/events/order-activity.event';
+import {
+  OutboxConsumer,
+  type OutboxHandler,
+} from '../../common/outbox/outbox-consumer';
 import { nextDayAtBusinessHour } from '../../common/utils/business-time.util';
 import { Company } from '../../entities/company.entity';
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
@@ -17,23 +18,23 @@ import { Order } from '../../entities/order.entity';
 import { CompanyTimingsService } from '../../common/services/company-timings.service';
 import { COMPANY_TIMINGS } from '../../common/settings/timing-rules';
 
-// Qaysi soatga rejalashtirilishi korxona sozlamasidan (`quality_call_hour`).
-
-// Buyurtma "yetkazib bo'lindi / yopildi" holatiga o'tishini bildiruvchi hodisalar.
-// Ikkalasi ham buyurtma mijozga topshirilganini anglatadi — qaysi oqim ishlatilishiga
-// qarab biri chiqadi (haydovchi to'lovsiz yetkazsa DELIVERY_COMPLETED; to'lov bilan
-// yopilsa ORDER_CLOSED). Dublikat himoyasi bir buyurtmaga bitta qo'ng'iroq bo'lishini kafolatlaydi.
-const DELIVERY_TRIGGERS = new Set<OrderActivityType>([
-  OrderActivityType.DELIVERY_COMPLETED,
-  OrderActivityType.ORDER_CLOSED,
-]);
-
-// Buyurtma yetkazilib bo'lganda ertasi kuni uchun sifat baholash qo'ng'irog'ini
-// avtomatik yaratadi. Buyurtma moduli bundan bexabar (event orqali decoupling).
-// Xatolik asosiy biznes oqimini to'xtatmasligi uchun hammasi try/catch ichida.
+/**
+ * Buyurtma yetkazilib bo'lganda ertasi kuni uchun sifat baholash qo'ng'irog'ini
+ * yaratadi. Buyurtma moduli bundan bexabar (hodisa orqali decoupling).
+ *
+ * Qaysi soatga rejalashtirilishi korxona sozlamasidan (`quality_call_hour`).
+ *
+ * Qaysi hodisalarda uyg'onishi `outbox-consumer.ts` da
+ * (`QUALITY_FOLLOW_UP_TRIGGERS`) — navbat qatori faqat o'sha hodisalarda
+ * yoziladi, ya'ni ro'yxat bitta joyda turadi.
+ *
+ * IDEMPOTENT: navbat qayta ursa ikkinchi qo'ng'iroq yaratilmaydi — buyurtma
+ * bo'yicha ham, o'sha kun bo'yicha ham mavjudlik tekshiriladi. Bu SHART:
+ * navbat kamida bir marta yetkazadi, ba'zan ko'proq.
+ */
 @Injectable()
-export class QualityFollowUpListener {
-  private readonly logger = new Logger(QualityFollowUpListener.name);
+export class QualityFollowUpHandler implements OutboxHandler {
+  readonly consumer = OutboxConsumer.QUALITY_FOLLOW_UP;
 
   constructor(
     @InjectRepository(CustomerFollowUp)
@@ -45,16 +46,9 @@ export class QualityFollowUpListener {
     private readonly timings: CompanyTimingsService,
   ) {}
 
-  @OnEvent(ORDER_ACTIVITY_EVENT, { async: true })
+  // Xato YUTILMAYDI: navbat uni ushlaydi, yozadi va qayta uradi.
   async handle(event: OrderActivityEvent): Promise<void> {
-    if (!DELIVERY_TRIGGERS.has(event.activityType)) return;
-    try {
-      await this.scheduleQualityCall(event.companyId, event.orderId);
-    } catch (err) {
-      this.logger.error(
-        `Sifat qo'ng'irog'ini yaratishda xatolik (order ${event.orderId}): ${String(err)}`,
-      );
-    }
+    await this.scheduleQualityCall(event.companyId, event.orderId);
   }
 
   private async scheduleQualityCall(

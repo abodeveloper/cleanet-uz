@@ -161,20 +161,21 @@ export class ServiceWorkerRateDto {
   @IsUUID()
   serviceId: string;
 
-  @ApiProperty({ description: "Yuvuvchiga shu xizmat uchun haq" })
+  @ApiProperty({ description: 'Yuvuvchiga shu xizmat uchun haq' })
   @Type(() => Number)
   @IsNumber()
   @Min(0)
   washerRate: number;
 
-  @ApiProperty({ description: "Qadoqlovchiga shu xizmat uchun haq" })
+  @ApiProperty({ description: 'Qadoqlovchiga shu xizmat uchun haq' })
   @Type(() => Number)
   @IsNumber()
   @Min(0)
   packagerRate: number;
 
   @ApiPropertyOptional({
-    description: 'Joyida yuvuvchiga shu xizmat uchun haq (0 bo‘lsa washerRate fallback)',
+    description:
+      'Joyida yuvuvchiga shu xizmat uchun haq (0 bo‘lsa washerRate fallback)',
   })
   @IsOptional()
   @Type(() => Number)
@@ -319,6 +320,15 @@ export class RecordPayrollAdjustmentDto {
   @ValidateIf((o) => o.type === PayrollAdjustmentType.PENALTY)
   @IsEnum(StaffPenaltyType)
   penaltyType?: StaffPenaltyType;
+
+  @ApiPropertyOptional({
+    description:
+      'Qaysi buyum uchun (masalan yo‘qolgan gilam). Yo‘qotish hisobotida ' +
+      'tovon bilan yonma-yon ko‘rsatiladi.',
+  })
+  @IsOptional()
+  @IsUUID()
+  orderItemId?: string;
 }
 
 export class RecordEmployeePaymentDto {

@@ -1,28 +1,22 @@
-import { useState, type ReactNode } from "react";
-import {
-  Truck,
-  Archive,
-  StickyNote,
-  CheckCircle2,
-  User,
-  Pencil,
-  Banknote,
-  Calendar,
-  MessageSquare,
-} from "lucide-react";
 import {
   type OperatorReadyOrder,
   useAssignDeliveryDriver,
   useConfirmCustomerCollect,
+  useReleaseWorkshop,
+  useUndoWorkshopDispatch,
   useUpdateLogisticsMode,
   useOrderFormData,
   useRequestStorage,
+  makeCompletePaymentSchema,
+  type CompletePaymentFormData,
 } from "@/modules/orders";
 import { TimeCountdownBadge } from "@/components/common";
 import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { PaymentCollectFields } from "@/components/orders/PaymentCollectFields";
+import { FormDialog } from "@/components/forms";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -38,19 +32,38 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toDatetimeLocalValue } from "@/lib/format-date";
-import { formatMoney, orderCardHighlightClass, cn } from "@/lib/utils";
+import { orderCardHighlightClass, cn, formatMoney } from "@/lib/utils";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import { useAuthStore } from "@/stores/auth-store";
+import { canDoAction } from "@/lib/role-access";
+import { useCompanyBranding, useWaiverSettings } from "@/modules/companies";
 import {
   InfoRow,
   InfoPanel,
   TaskCardOrderRef,
   TaskCardPhoneRow,
   ReadyOrderItemsSummary,
+  TaskCardPricingFooter,
   OrderBadges,
+  WorkshopDispatchProgress,
 } from "./taskCardParts";
 import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
+import {
+  Truck,
+  Archive,
+  StickyNote,
+  CheckCircle2,
+  User,
+  Pencil,
+  Calendar,
+  MessageSquare,
+  PackageOpen,
+  Undo2,
+} from "lucide-react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 
 export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   const { t } = useTranslation();
@@ -58,26 +71,87 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   const { orderStatus } = useLabels();
   const { data: formData } = useOrderFormData();
   const role = useAuthStore((s) => s.user?.role);
+  const { data: branding } = useCompanyBranding();
   const canManage = role === "operator" || role === "company_admin";
+  const canDispatch = canDoAction(
+    role,
+    "dispatch_confirm",
+    branding?.actionPermissions,
+    branding?.allowedActions,
+  );
   const assignDelivery = useAssignDeliveryDriver(order.id);
   const confirmCustomerCollect = useConfirmCustomerCollect(order.id);
+  const releaseWorkshop = useReleaseWorkshop();
+  const undoWorkshopDispatch = useUndoWorkshopDispatch();
   const updateLogisticsMode = useUpdateLogisticsMode(order.id);
   const requestStorage = useRequestStorage();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [driverId, setDriverId] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
+  const [confirmUndoDispatch, setConfirmUndoDispatch] = useState(false);
   const [notes, setNotes] = useState("");
   const [storageOpen, setStorageOpen] = useState(false);
   const [storageReason, setStorageReason] = useState("");
   const [expectedRetrievalAt, setExpectedRetrievalAt] = useState("");
   const [logisticsConfirm, setLogisticsConfirm] = useState<
     | { kind: "deliveryMode"; next: "driver" | "customer" }
-    | { kind: "customerCollect" }
+    | { kind: "dispatch" }
     | null
   >(null);
+  const [paymentOpen, setPaymentOpen] = useState(false);
   const isScheduled =
     order.status === "ready_for_delivery" || !!order.deliveryScheduledAt;
   const isCustomerDelivery = (order.deliveryMode ?? "driver") === "customer";
+  const needsRelease = !order.workshopReleasedAt;
+  const needsStaffConfirm = needsRelease && !order.workshopDispatchStaffAt;
+  const driverWaiting =
+    needsRelease &&
+    !!order.workshopDispatchDriverAt &&
+    !order.workshopDispatchStaffAt &&
+    !isCustomerDelivery;
+  const awaitingDriver =
+    needsRelease && !!order.workshopDispatchStaffAt && !isCustomerDelivery;
+  const canUndoStaffDispatch =
+    canDispatch &&
+    !isCustomerDelivery &&
+    !!order.workshopDispatchStaffAt &&
+    order.status === "ready_for_delivery";
+
+  const waiverSettings = useWaiverSettings();
+  const paymentSchema = useMemo(
+    () => makeCompletePaymentSchema(waiverSettings.autoLimit),
+    [waiverSettings.autoLimit],
+  );
+  const paymentForm = useForm<CompletePaymentFormData>({
+    resolver: zodResolver(paymentSchema),
+    defaultValues: { lines: [] },
+  });
+  const remaining = Math.max(
+    0,
+    Number(order.totalAmount ?? 0) -
+      Number(order.paidAmount ?? 0) -
+      Number(order.waivedAmount ?? 0),
+  );
+
+  useEffect(() => {
+    if (!paymentOpen) return;
+    paymentForm.reset({
+      lines:
+        remaining > 0
+          ? [
+              {
+                paymentMethod: "cash",
+                amount: String(remaining),
+              },
+            ]
+          : [],
+    });
+  }, [paymentOpen, remaining, paymentForm]);
+
+  const submitCustomerCollect = async (data: CompletePaymentFormData) => {
+    await confirmCustomerCollect.mutateAsync(data);
+    setPaymentOpen(false);
+  };
 
   const openDeliveryDialog = () => {
     setDriverId(order.deliveryDriverId ?? "");
@@ -144,18 +218,69 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
       onClick: () => setStorageOpen(true),
     });
   }
+  // Bekor — asosiy CTA yonida emas (kutish holatida primaryda);
+  // boshqa holatlarda yordamchi qatorda ko‘rinadi.
+  if (canUndoStaffDispatch && !awaitingDriver) {
+    secondary.push({
+      key: "undo-dispatch",
+      label: t("tasks.operator.undoStaffDispatch"),
+      icon: Undo2,
+      destructive: true,
+      disabled: undoWorkshopDispatch.isPending,
+      onClick: () => setConfirmUndoDispatch(true),
+    });
+  }
+
+  const showDispatchProgress =
+    needsRelease &&
+    !isCustomerDelivery &&
+    (isScheduled ||
+      !!order.workshopDispatchStaffAt ||
+      !!order.workshopDispatchDriverAt);
+
+  const dispatchHint = driverWaiting
+    ? t("tasks.operator.driverWaitingHint")
+    : awaitingDriver
+      ? t("tasks.operator.awaitingDriverConfirm")
+      : t("tasks.operator.dispatchHint");
 
   let primary: ReactNode = null;
-  if (canManage && !isCustomerDelivery && !isScheduled) {
+  if (canDispatch && needsStaffConfirm && isScheduled && !isCustomerDelivery) {
+    primary = (
+      <Button
+        onClick={() => setLogisticsConfirm({ kind: "dispatch" })}
+        disabled={releaseWorkshop.isPending}
+      >
+        <PackageOpen />
+        {t("tasks.operator.releaseAction")}
+      </Button>
+    );
+  } else if (canDispatch && awaitingDriver) {
+    primary = (
+      <>
+        <Button disabled variant="secondary">
+          {t("tasks.operator.awaitingDriverConfirm")}
+        </Button>
+        <Button
+          variant="outline"
+          disabled={undoWorkshopDispatch.isPending}
+          onClick={() => setConfirmUndoDispatch(true)}
+        >
+          <Undo2 />
+          {t("tasks.operator.undoStaffDispatch")}
+        </Button>
+      </>
+    );
+  } else if (canManage && !isCustomerDelivery && !isScheduled) {
     primary = (
       <Button onClick={openDeliveryDialog}>
         {t("tasks.operator.scheduleDelivery")}
       </Button>
     );
-  } else if (canManage && isCustomerDelivery) {
+  } else if (canDispatch && isCustomerDelivery) {
     primary = (
       <Button
-        onClick={() => setLogisticsConfirm({ kind: "customerCollect" })}
+        onClick={() => setPaymentOpen(true)}
         disabled={confirmCustomerCollect.isPending}
       >
         <CheckCircle2 />
@@ -224,6 +349,14 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
           </div>
         ) : null}
 
+        {showDispatchProgress ? (
+          <WorkshopDispatchProgress
+            staffDone={!!order.workshopDispatchStaffAt}
+            driverDone={!!order.workshopDispatchDriverAt}
+            hint={dispatchHint}
+          />
+        ) : null}
+
         <div className="space-y-2">
           <TaskCardPhoneRow phone={order.customer?.phoneNumber} />
           <CustomerLocationLinks
@@ -233,56 +366,68 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
           />
         </div>
 
-        <InfoPanel>
-          <InfoRow
-            icon={Banknote}
-            iconTone="amber"
-            label={t("common.fields.totalAmount")}
-            value={formatMoney(order.totalAmount)}
-          />
-          {order.notes ? (
-            <InfoRow
-              icon={StickyNote}
-              iconTone="neutral"
-              label={t("common.fields.notes")}
-              value={order.notes}
-            />
-          ) : null}
-          {isScheduled && order.deliveryScheduledAt ? (
-            <InfoRow
-              icon={Calendar}
-              iconTone="green"
-              label={t("tasks.operator.scheduleLabel")}
-              value={formatDateTime(order.deliveryScheduledAt)}
-            />
-          ) : null}
-          {isScheduled && !isCustomerDelivery ? (
-            <InfoRow
-              icon={Truck}
-              iconTone="blue"
-              label={t("common.fields.driver")}
-              value={
-                order.deliveryDriverName
-                  ? order.deliveryDriverName
-                  : t("tasks.operator.scheduledDriverUnassigned")
-              }
-            />
-          ) : null}
-          {isScheduled && order.deliveryNotes ? (
-            <InfoRow
-              icon={MessageSquare}
-              iconTone="purple"
-              label={t("orderDetail.deliveryDialog.notesLabel")}
-              value={order.deliveryNotes}
-            />
-          ) : null}
-        </InfoPanel>
+        {(order.notes ||
+          (isScheduled && order.deliveryScheduledAt) ||
+          (isScheduled && !isCustomerDelivery) ||
+          (isScheduled && order.deliveryNotes)) && (
+          <InfoPanel>
+            {order.notes ? (
+              <InfoRow
+                icon={StickyNote}
+                iconTone="neutral"
+                label={t("common.fields.notes")}
+                value={order.notes}
+              />
+            ) : null}
+            {isScheduled && order.deliveryScheduledAt ? (
+              <InfoRow
+                icon={Calendar}
+                iconTone="green"
+                label={t("tasks.operator.scheduleLabel")}
+                value={formatDateTime(order.deliveryScheduledAt)}
+              />
+            ) : null}
+            {isScheduled && !isCustomerDelivery ? (
+              <InfoRow
+                icon={Truck}
+                iconTone="blue"
+                label={t("common.fields.driver")}
+                value={
+                  order.deliveryDriverName
+                    ? order.deliveryDriverName
+                    : t("tasks.operator.scheduledDriverUnassigned")
+                }
+              />
+            ) : null}
+            {isScheduled && order.deliveryNotes ? (
+              <InfoRow
+                icon={MessageSquare}
+                iconTone="purple"
+                label={t("orderDetail.deliveryDialog.notesLabel")}
+                value={order.deliveryNotes}
+              />
+            ) : null}
+          </InfoPanel>
+        )}
 
         {order.items && order.items.length > 0 ? (
           <ReadyOrderItemsSummary
             items={order.items}
             title={t("tasks.operator.itemsTitle")}
             servicePriceOverrides={order.servicePriceOverrides}
+            footer={
+              <TaskCardPricingFooter
+                items={order.items}
+                servicePriceOverrides={order.servicePriceOverrides}
+                discountType={order.discountType}
+                discountPercent={order.discountPercent}
+                discountValue={order.discountValue}
+                totalAmount={order.totalAmount}
+                paidAmount={order.paidAmount}
+                waivedAmount={order.waivedAmount}
+                advanceTotal={order.advanceTotal}
+              />
+            }
           />
         ) : null}
       </CardHeader>
@@ -414,15 +559,15 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
           if (!open) setLogisticsConfirm(null);
         }}
         title={
-          logisticsConfirm?.kind === "customerCollect"
-            ? t("orderDetail.confirm.customerCollectTitle")
+          logisticsConfirm?.kind === "dispatch"
+            ? t("tasks.operator.releaseConfirmTitle")
             : logisticsConfirm?.next === "customer"
               ? t("orderDetail.confirm.customerDeliveryTitle")
               : t("orderDetail.confirm.driverDeliveryTitle")
         }
         description={
-          logisticsConfirm?.kind === "customerCollect"
-            ? t("orderDetail.confirm.customerCollectDesc")
+          logisticsConfirm?.kind === "dispatch"
+            ? t("tasks.operator.releaseConfirmDesc")
             : logisticsConfirm?.next === "customer"
               ? t("orderDetail.confirm.customerDeliveryDesc")
               : t("orderDetail.confirm.driverDeliveryDesc")
@@ -430,12 +575,12 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
         confirmLabel={t("common.actions.confirm")}
         confirmVariant="default"
         isLoading={
-          updateLogisticsMode.isPending || confirmCustomerCollect.isPending
+          updateLogisticsMode.isPending || releaseWorkshop.isPending
         }
         onConfirm={() => {
           if (!logisticsConfirm) return;
-          if (logisticsConfirm.kind === "customerCollect") {
-            confirmCustomerCollect.mutate(undefined, {
+          if (logisticsConfirm.kind === "dispatch") {
+            releaseWorkshop.mutate(order.id, {
               onSuccess: () => setLogisticsConfirm(null),
             });
             return;
@@ -444,6 +589,44 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
             { deliveryMode: logisticsConfirm.next },
             { onSuccess: () => setLogisticsConfirm(null) },
           );
+        }}
+      />
+
+      <FormDialog
+        open={paymentOpen}
+        onOpenChange={setPaymentOpen}
+        title={t("tasks.operator.customerCollectPaymentTitle")}
+        description={t("tasks.operator.customerCollectPaymentDesc")}
+        form={paymentForm}
+        onSubmit={submitCustomerCollect}
+        submitLabel={t("orderDetail.actions.customerCollect")}
+        loadingLabel={t("tasks.driver.paymentSubmitting")}
+        isSubmitting={confirmCustomerCollect.isPending}
+      >
+        <p className="rounded-md bg-muted px-3 py-2 text-sm">
+          {t("tasks.driver.amountDue")}:{" "}
+          <span className="font-semibold">{formatMoney(String(remaining))}</span>
+        </p>
+        <PaymentCollectFields
+          remaining={remaining}
+          cashHandoverHint={t("tasks.driver.cashHandoverHint")}
+          sessionKey={paymentOpen}
+          disabled={confirmCustomerCollect.isPending}
+        />
+      </FormDialog>
+
+      <ConfirmDialog
+        open={confirmUndoDispatch}
+        onOpenChange={setConfirmUndoDispatch}
+        title={t("tasks.operator.undoStaffDispatchTitle")}
+        description={t("tasks.operator.undoStaffDispatchDesc")}
+        confirmLabel={t("tasks.operator.undoStaffDispatch")}
+        confirmVariant="destructive"
+        isLoading={undoWorkshopDispatch.isPending}
+        onConfirm={() => {
+          undoWorkshopDispatch.mutate(order.id, {
+            onSuccess: () => setConfirmUndoDispatch(false),
+          });
         }}
       />
     </Card>

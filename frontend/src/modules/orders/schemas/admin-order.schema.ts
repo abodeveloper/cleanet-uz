@@ -69,6 +69,12 @@ export const updateOrderAdminSchema = z
     deliveryNotes: z.string(),
     orderType: z.enum(ORDER_TYPE_VALUES),
     promisedAt: z.string(),
+    /**
+     * Joyida yuvishda «Muddat» bo'limi shu maydonni tahrirlaydi: u yerda
+     * tur ham, mustaqil va'da sanasi ham yo'q — mijoz bilan kelishilgan
+     * yagona vaqt tashrif, muddat esa uning ko'zgusi.
+     */
+    onSiteScheduledAt: z.string(),
     discountEnabled: z.boolean(),
     servicePriceEnabled: z.boolean(),
     discountPercent: z.string(),

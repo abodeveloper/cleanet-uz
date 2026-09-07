@@ -1,4 +1,4 @@
-import { PaymentMethod, UserRole } from '../../common/enums';
+import { ExpenseCategory, PaymentMethod, UserRole } from '../../common/enums';
 
 /**
  * Bildirishnomada «kim qildi» — LAVOZIM + ISM.
@@ -53,4 +53,30 @@ export const PAYMENT_METHOD_LABEL_UZ: Record<string, string> = {
 
 export function paymentMethodLabelUz(method: string | null | undefined): string {
   return (method && PAYMENT_METHOD_LABEL_UZ[method]) || "To'lov";
+}
+
+/**
+ * Chiqim kategoriyasining o'zbekcha nomi — Telegram/push matni uchun.
+ * Ilova ichida frontend `data.category` xom kodini o'z tilida chizadi.
+ */
+export const EXPENSE_CATEGORY_LABEL_UZ: Record<string, string> = {
+  [ExpenseCategory.WATER]: 'Suv',
+  [ExpenseCategory.ELECTRICITY]: 'Elektr',
+  [ExpenseCategory.GAS]: 'Gaz',
+  [ExpenseCategory.RENT]: 'Ijara',
+  [ExpenseCategory.SALARY]: 'Oylik / ish haqi',
+  [ExpenseCategory.CHEMICALS]: 'Kimyoviy vositalar',
+  [ExpenseCategory.FUEL]: "Yoqilg'i",
+  [ExpenseCategory.TRANSPORT]: "Transport / ta'mirlash",
+  [ExpenseCategory.EQUIPMENT]: 'Jihoz / ehtiyot qism',
+  [ExpenseCategory.TAX]: "Soliq / rasmiy to'lovlar",
+  [ExpenseCategory.FOOD]: 'Ovqatlanish',
+  [ExpenseCategory.COMPENSATION]: 'Mijozga tovon',
+  [ExpenseCategory.OTHER]: 'Boshqa',
+};
+
+export function expenseCategoryLabelUz(
+  category: string | null | undefined,
+): string {
+  return (category && EXPENSE_CATEGORY_LABEL_UZ[category]) || 'Chiqim';
 }

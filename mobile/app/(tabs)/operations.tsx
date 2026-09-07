@@ -4,10 +4,11 @@ import {
   Factory,
   Inbox,
   PackageCheck,
+  PackageOpen,
   Truck,
 } from 'lucide-react-native';
 import { View } from 'react-native';
-import { useOpsQueueCounts } from '@/modules/orders';
+import { useOpsQueueCounts, useOperatorReadyCounts } from '@/modules/orders';
 import {
   useCompanyPermissions,
   useCompanyAllowedActions,
@@ -24,6 +25,7 @@ import {
 } from '~/components/ui';
 import { useTranslation } from '~/i18n';
 import {
+  canAccessDispatch,
   canAccessIntake,
   canAccessOperationsBoards,
   canAccessReadyOrders,
@@ -32,9 +34,7 @@ import {
 import { useCurrentRole } from '~/stores/auth-store';
 
 /**
- * «Ish jarayoni» markazi — qabul → sex → tayyor → ombor → logistika.
- * Mobilda web'dagi keng doskalar sig'maydi, shuning uchun bu ekran
- * navbatlar holatini ko'rsatadi va tegishli ro'yxatga olib boradi.
+ * «Ish jarayoni» markazi — qabul → tayyor → sexdan berish → sex → ombor.
  */
 export default function OperationsScreen() {
   const { t } = useTranslation();
@@ -43,10 +43,17 @@ export default function OperationsScreen() {
   const perms = useCompanyPermissions();
   const allowedActions = useCompanyAllowedActions();
   const { data: counts, refetch, isRefetching } = useOpsQueueCounts();
+  const { data: readyCounts } = useOperatorReadyCounts(
+    canAccessDispatch(role, perms, allowedActions) ||
+      canAccessReadyOrders(role),
+  );
 
   const showIntake = canAccessIntake(role, perms, allowedActions);
   const showReady = canAccessReadyOrders(role);
+  const showDispatch = canAccessDispatch(role, perms, allowedActions);
+  const showWorkshop = canAccessOperationsBoards(role);
   const showWarehouse = canAccessWarehouse(role, allowedActions, perms);
+  const showLogistics = canAccessOperationsBoards(role);
 
   return (
     <>
@@ -77,6 +84,15 @@ export default function OperationsScreen() {
               onPress={() => router.push('/ready-orders')}
             />
           ) : null}
+          {showDispatch ? (
+            <MetricCard
+              label={t('nav.dispatch')}
+              value={String(readyCounts?.dispatch ?? 0)}
+              icon={PackageOpen}
+              tone={readyCounts?.dispatch ? 'warning' : 'default'}
+              onPress={() => router.push('/dispatch')}
+            />
+          ) : null}
           {showWarehouse ? (
             <MetricCard
               label={t('nav.warehouse')}
@@ -105,21 +121,9 @@ export default function OperationsScreen() {
             />
           ) : null}
 
-          {canAccessOperationsBoards(role) ? (
-            <>
-              {showIntake ? <Divider inset /> : null}
-              <ListRow
-                icon={Factory}
-                iconTone="primary"
-                title={t('nav.operationsWorkshop')}
-                onPress={() => router.push('/operations/workshop')}
-              />
-            </>
-          ) : null}
-
           {showReady ? (
             <>
-              <Divider inset />
+              {showIntake ? <Divider inset /> : null}
               <ListRow
                 icon={PackageCheck}
                 iconTone="success"
@@ -127,6 +131,39 @@ export default function OperationsScreen() {
                 subtitle={t('tasks.operator.description')}
                 right={<CountBadge count={counts?.ready ?? 0} />}
                 onPress={() => router.push('/ready-orders')}
+              />
+            </>
+          ) : null}
+
+          {showDispatch ? (
+            <>
+              {showIntake || showReady ? <Divider inset /> : null}
+              <ListRow
+                icon={PackageOpen}
+                iconTone="warning"
+                title={t('nav.dispatch')}
+                subtitle={t('tasks.dispatchPage.description')}
+                right={
+                  <CountBadge
+                    count={readyCounts?.dispatch ?? 0}
+                    tone="destructive"
+                  />
+                }
+                onPress={() => router.push('/dispatch')}
+              />
+            </>
+          ) : null}
+
+          {showWorkshop ? (
+            <>
+              {showIntake || showReady || showDispatch ? (
+                <Divider inset />
+              ) : null}
+              <ListRow
+                icon={Factory}
+                iconTone="primary"
+                title={t('nav.operationsWorkshop')}
+                onPress={() => router.push('/operations/workshop')}
               />
             </>
           ) : null}
@@ -144,7 +181,7 @@ export default function OperationsScreen() {
             </>
           ) : null}
 
-          {canAccessOperationsBoards(role) ? (
+          {showLogistics ? (
             <>
               <Divider inset />
               <ListRow

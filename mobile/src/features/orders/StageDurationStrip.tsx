@@ -3,6 +3,7 @@ import {
   Clock,
   Droplets,
   Hourglass,
+  Inbox,
   Package,
   Truck,
   Undo2,
@@ -166,6 +167,8 @@ function spineIcon(key: SpineKey) {
       return Hourglass;
     case 'delivery_scheduled':
       return Clock;
+    case 'intake_wait':
+      return Inbox;
     case 'pickup_en_route':
     case 'pickup':
     case 'delivery_en_route':

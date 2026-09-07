@@ -1,24 +1,28 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { OnEvent } from '@nestjs/event-emitter';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import {
-  CustomerFollowUpStatus,
-  FollowUpKind,
-  OrderActivityType,
-} from '../../common/enums';
-import { ORDER_ACTIVITY_EVENT } from '../../common/events/order-activity.event';
+import { CustomerFollowUpStatus, FollowUpKind } from '../../common/enums';
 import type { OrderActivityEvent } from '../../common/events/order-activity.event';
+import {
+  OutboxConsumer,
+  type OutboxHandler,
+} from '../../common/outbox/outbox-consumer';
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
 import { Order } from '../../entities/order.entity';
 
 /**
  * Buyurtma ochilganda mijozning ochiq sotuv qo'ng'irog'ini avtomatik
  * "converted" qiladi — followUpId yuborilmasa ham konversiya hisoblanadi.
+ *
+ * Qaysi hodisada uyg'onishi `outbox-consumer.ts` da
+ * (`SALES_FOLLOW_UP_TRIGGERS`).
+ *
+ * IDEMPOTENT: allaqachon bog'langan buyurtma qayta yozilmaydi — navbat
+ * kamida bir marta yetkazadi, ba'zan ko'proq.
  */
 @Injectable()
-export class SalesFollowUpConversionListener {
-  private readonly logger = new Logger(SalesFollowUpConversionListener.name);
+export class SalesFollowUpConversionHandler implements OutboxHandler {
+  readonly consumer = OutboxConsumer.SALES_FOLLOW_UP;
 
   constructor(
     @InjectRepository(CustomerFollowUp)
@@ -27,18 +31,9 @@ export class SalesFollowUpConversionListener {
     private readonly orderRepo: Repository<Order>,
   ) {}
 
-  @OnEvent(ORDER_ACTIVITY_EVENT, { async: true })
+  // Xato YUTILMAYDI: navbat uni ushlaydi, yozadi va qayta uradi.
   async handle(event: OrderActivityEvent): Promise<void> {
-    if (event.activityType !== OrderActivityType.ORDER_CREATED) return;
-    try {
-      await this.convertPendingSalesCall(event.companyId, event.orderId);
-    } catch (err) {
-      this.logger.warn(
-        `Sotuv konversiyasini yozib bo'lmadi (order=${event.orderId}): ${
-          err instanceof Error ? err.message : String(err)
-        }`,
-      );
-    }
+    await this.convertPendingSalesCall(event.companyId, event.orderId);
   }
 
   private async convertPendingSalesCall(

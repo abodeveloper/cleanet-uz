@@ -1,3 +1,4 @@
+import type { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { OrderType } from '../enums';
 
 /**
@@ -35,4 +36,24 @@ export function queueRankSql(alias = 'order'): string {
     WHEN ${alias}.order_type = 'express' THEN 1
     ELSE 2
   END`;
+}
+
+/**
+ * Navbat tartibini so'rovga qo'yadi — ro'yxat yozganda SHU chaqirilsin.
+ *
+ * Nega funksiya: `orderBy` ga CASE ni to'g'ridan-to'g'ri berib bo'lmaydi
+ * (TypeORM uni ustun nomi deb o'qiydi), shuning uchun avval alias'ga
+ * chiqariladi. Qo'lda yozilganda bu ikki qadam unutilib, tartib
+ * `ORDER BY is_urgent DESC, order_type DESC` ga aylanib ketardi — u
+ * `order_type` ning enum e'lon tartibiga bog'lanib qolgan, ya'ni enum'ga
+ * yangi qiymat qo'shilsa jimgina buziladi.
+ *
+ * Chaqirgandan keyin qolgan kalitlarni `addOrderBy` bilan qo'shing.
+ */
+export function applyQueueRankOrder<T extends ObjectLiteral>(
+  qb: SelectQueryBuilder<T>,
+  alias = 'order',
+): SelectQueryBuilder<T> {
+  qb.addSelect(queueRankSql(alias), 'queue_rank');
+  return qb.orderBy('queue_rank', 'ASC');
 }

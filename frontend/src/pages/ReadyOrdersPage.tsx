@@ -1,16 +1,18 @@
-import { PackageCheck,
-} from 'lucide-react';
+import { PackageCheck } from 'lucide-react';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import type { OperatorReadyOrder, WarehouseCounts } from '@/modules/orders';
 import { useOperatorReadyCounts } from '@/modules/orders';
 import {
   PageHeader,
   PaginatedListView,
   ListToolbar,
-  DateRangeFilter, FilterCountChips,
+  DateRangeFilter,
+  FilterCountChips,
   segmentTabsShell,
   segmentTabsList,
   segmentTabsTrigger,
-  segmentTabsCountBadge } from '@/components/common';
+  segmentTabsCountBadge,
+} from '@/components/common';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useListFilters } from '@/hooks/useListFilters';
@@ -34,7 +36,8 @@ function UnscheduledList() {
   const dateRangeValue = {
     period: filters.filters.period,
     dateFrom: filters.filters.dateFrom,
-    dateTo: filters.filters.dateTo};
+    dateTo: filters.filters.dateTo,
+  };
   const params = { ...filters.params, scheduled: 'unscheduled' };
 
   return (
@@ -44,7 +47,11 @@ function UnscheduledList() {
         onSearchChange={filters.setSearch}
         searchPlaceholder={t('tasks.operator.searchPlaceholder')}
         dateFilter={
-          <DateRangeFilter value={dateRangeValue} onChange={filters.setFilters} label={t('common.dateFilter.byCreated')} />
+          <DateRangeFilter
+            value={dateRangeValue}
+            onChange={filters.setFilters}
+            label={t('common.dateFilter.byCreated')}
+          />
         }
         filters={[
           {
@@ -52,13 +59,15 @@ function UnscheduledList() {
             label: t('orders.filters.orderType'),
             value: filters.filters.orderType,
             options: orderTypeOptions,
-            onChange: (value) => filters.setFilter('orderType', value)},
+            onChange: (value) => filters.setFilter('orderType', value),
+          },
           {
             key: 'urgent',
             label: t('orders.filters.urgent'),
             value: filters.filters.urgent,
             options: [{ value: 'true', label: t('orderUrgent.badge') }],
-            onChange: (value) => filters.setFilter('urgent', value)},
+            onChange: (value) => filters.setFilter('urgent', value),
+          },
         ]}
         onClear={filters.clearAll}
         showClear={filters.hasActiveFilters}
@@ -107,13 +116,15 @@ function ScheduledList({ counts }: { counts?: WarehouseCounts }) {
             label: t('orders.filters.orderType'),
             value: filters.filters.orderType,
             options: orderTypeOptions,
-            onChange: (value) => filters.setFilter('orderType', value)},
+            onChange: (value) => filters.setFilter('orderType', value),
+          },
           {
             key: 'urgent',
             label: t('orders.filters.urgent'),
             value: filters.filters.urgent,
             options: [{ value: 'true', label: t('orderUrgent.badge') }],
-            onChange: (value) => filters.setFilter('urgent', value)},
+            onChange: (value) => filters.setFilter('urgent', value),
+          },
         ]}
         onClear={filters.clearAll}
         showClear={filters.hasActiveFilters}
@@ -128,7 +139,8 @@ function ScheduledList({ counts }: { counts?: WarehouseCounts }) {
             ? key === 'all'
               ? counts.total
               : counts[key]
-            : undefined}))}
+            : undefined,
+        }))}
       />
       <PaginatedListView<OperatorReadyOrder>
         bare
@@ -151,20 +163,29 @@ function ScheduledList({ counts }: { counts?: WarehouseCounts }) {
   );
 }
 
+/** Ofis: yetkazishni rejalashtirish. Sexdan berish — /dispatch. */
 export function ReadyOrdersPage() {
   const { t } = useTranslation();
+  const [searchParams] = useSearchParams();
+  const legacyDispatch = searchParams.get('tab') === 'dispatch';
   const [tab, setTab] = useUrlTabs('tab', READY_TABS, 'unscheduled');
   const { data: counts } = useOperatorReadyCounts();
+
+  if (legacyDispatch) {
+    return <Navigate to="/dispatch" replace />;
+  }
 
   const tabs = [
     {
       value: 'unscheduled' as const,
       label: t('tasks.operator.tabUnscheduled'),
-      count: counts?.unscheduled},
+      count: counts?.unscheduled,
+    },
     {
       value: 'scheduled' as const,
       label: t('tasks.operator.tabScheduled'),
-      count: counts?.scheduled},
+      count: counts?.scheduled,
+    },
   ];
 
   return (
@@ -179,7 +200,11 @@ export function ReadyOrdersPage() {
         <div className={segmentTabsShell}>
           <TabsList className={segmentTabsList}>
             {tabs.map(({ value, label, count }) => (
-              <TabsTrigger key={value} value={value} className={segmentTabsTrigger}>
+              <TabsTrigger
+                key={value}
+                value={value}
+                className={segmentTabsTrigger}
+              >
                 {label}
                 {typeof count === 'number' && (
                   <span className={segmentTabsCountBadge}>{count}</span>

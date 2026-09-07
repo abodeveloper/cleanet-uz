@@ -85,9 +85,8 @@ export function OrderItemActionsSheet({
 
   /*
    * Amallar buyurtma va buyum bosqichiga bog'liq — shartlar web bilan
-   * ulashilgan (`modules/orders/order-actions.ts`). Ilgari beshala amal
-   * ham har doim ko'rinardi: yopilgan buyurtmada ham «tahrirlash»,
-   * yuvilmagan buyumda ham «qadoqlovchilar».
+   * ulashilgan (`modules/orders/order-actions.ts`). Javon faqat qadoqlashdan;
+   * o'lcham/nuqson erta ochiq, yakunlangan/yo'qolgan/bekor da yopiq.
    */
   const itemActions = resolveOrderItemActions(
     order,
@@ -143,6 +142,10 @@ export function OrderItemActionsSheet({
                 onPress={() => setAction('correct')}
               />
               <Divider inset />
+            </>
+          ) : null}
+          {itemActions.defect ? (
+            <>
               <ListRow
                 icon={TriangleAlert}
                 title={t('orderDetail.correction.defectTitle')}
@@ -150,17 +153,17 @@ export function OrderItemActionsSheet({
                 onPress={() => setAction('defect')}
               />
               <Divider inset />
-              {rackVisible ? (
-                <>
-                  <ListRow
-                    icon={PackageCheck}
-                    title={t('orderDetail.correction.editRack')}
-                    subtitle={t('orderDetail.correction.rackDescription')}
-                    onPress={() => setAction('rack')}
-                  />
-                  <Divider inset />
-                </>
-              ) : null}
+            </>
+          ) : null}
+          {itemActions.rack && rackVisible ? (
+            <>
+              <ListRow
+                icon={PackageCheck}
+                title={t('orderDetail.correction.editRack')}
+                subtitle={t('orderDetail.correction.rackDescription')}
+                onPress={() => setAction('rack')}
+              />
+              <Divider inset />
             </>
           ) : null}
 

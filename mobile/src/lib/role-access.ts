@@ -24,10 +24,6 @@ export function canAccessAudit(role: UserRole | undefined): boolean {
   return role === 'company_admin';
 }
 
-export function canAccessMyCash(role: UserRole | undefined): boolean {
-  return role === 'driver' || role === 'on_site_washer';
-}
-
 export function canAccessItemDetail(role: UserRole | undefined): boolean {
   return role === 'company_admin';
 }

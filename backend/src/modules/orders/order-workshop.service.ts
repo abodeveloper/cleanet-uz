@@ -1,0 +1,2065 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import {
+  UserRole,
+  OrderLifecycleStatus,
+  ServiceUnitType,
+  OrderActivityType,
+  WorkLogRole,
+  WorkLogStatus,
+  OrderLogisticsMode,
+  OrderFulfillmentMode,
+  RewashCategory,
+} from '../../common/enums';
+import {
+  resolveAgreedUnitPrice,
+  resolveItemUnitPrice,
+} from '../../common/utils/order-pricing.util';
+import { AuthUser } from '../../common/interfaces/auth.interface';
+import { OrderLifecycleService } from '../../common/services/order-lifecycle.service';
+import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
+import { TenantService } from '../../common/services/tenant.service';
+import { clearItemStageLocations } from '../../common/utils/item-stage-locations.util';
+import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
+import { CompanyFieldRulesService } from '../../common/services/company-field-rules.service';
+import { CompanyTimingsService } from '../../common/services/company-timings.service';
+import { COMPANY_TIMINGS } from '../../common/settings/timing-rules';
+import { businessDateTimeLabel } from '../../common/utils/business-time.util';
+import { COMPANY_FIELDS } from '../../common/settings/field-rules';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import { OrderItem } from '../../entities/order-item.entity';
+import { OrderItemWasher } from '../../entities/order-item-washer.entity';
+import { OrderItemPackager } from '../../entities/order-item-packager.entity';
+import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
+import { Order } from '../../entities/order.entity';
+import { User } from '../../entities/user.entity';
+import { applyItemStageTimestamps } from '../../common/utils/stage-timing.util';
+import { OrderSupportService } from './order-support.service';
+import {
+  MeasureAndWashDto,
+  PackageItemDto,
+  CompleteWashDto,
+  StartPackagingDto,
+  RewashItemDto,
+  UpdateItemStatusDto,
+} from './dto/order.dto';
+
+/**
+ * SEX oqimi: o'lchash, yuvish, quritish, qadoqlash va jamoa (yuvuvchi/
+ * qadoqlovchi) boshqaruvi.
+ *
+ * Joyida yuvishdan (`order-on-site.service.ts`) ATAYLAB ajratilgan —
+ * bosqichlar boshqacha va ikkalasini bir joyda saqlash har ikkalasini ham
+ * o'qishni qiyinlashtirardi.
+ */
+@Injectable()
+export class OrderWorkshopService {
+  constructor(
+    @InjectRepository(Order)
+    private readonly orderRepo: Repository<Order>,
+    @InjectRepository(OrderItem)
+    private readonly itemRepo: Repository<OrderItem>,
+    @InjectRepository(OrderItemWasher)
+    private readonly itemWasherRepo: Repository<OrderItemWasher>,
+    @InjectRepository(OrderItemPackager)
+    private readonly itemPackagerRepo: Repository<OrderItemPackager>,
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
+    private readonly tenantService: TenantService,
+    private readonly companyPermissions: CompanyPermissionsService,
+    private readonly companyFieldRules: CompanyFieldRulesService,
+    private readonly companyTimings: CompanyTimingsService,
+    private readonly lifecycleService: OrderLifecycleService,
+    private readonly activityLogService: OrderActivityLogService,
+    private readonly dataSource: DataSource,
+    private readonly support: OrderSupportService,
+  ) {}
+
+  async recomputePackagerShares(
+    orderItemId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    const activeCount = await manager.count(OrderItemPackager, {
+      where: { orderItemId, approved: true },
+    });
+    await manager.update(
+      OrderItemPackager,
+      { orderItemId, approved: false },
+      { share: '0' },
+    );
+    if (activeCount === 0) return;
+    const share = (1 / activeCount).toFixed(4);
+    await manager.update(
+      OrderItemPackager,
+      { orderItemId, approved: true },
+      { share },
+    );
+  }
+
+  async applyPackagerShares(
+    orderItemId: string,
+    shares: { workerId: string; percent: number }[],
+    manager: EntityManager,
+  ): Promise<void> {
+    const active = await manager.find(OrderItemPackager, {
+      where: { orderItemId, approved: true },
+    });
+    const activeIds = new Set(active.map((a) => a.workerId));
+    if (shares.length !== active.length) {
+      throw new BadRequestException(
+        'Ulushlar faqat barcha faol qadoqlovchilar uchun berilishi kerak',
+      );
+    }
+    for (const s of shares) {
+      if (!activeIds.has(s.workerId)) {
+        throw new BadRequestException('Noto‘g‘ri qadoqlovchi ulushi');
+      }
+    }
+    const sum = shares.reduce((acc, s) => acc + Number(s.percent), 0);
+    if (Math.abs(sum - 100) > 0.05) {
+      throw new BadRequestException(
+        `Ulushlar yig‘indisi 100% bo‘lishi kerak (hozir: ${sum.toFixed(1)}%)`,
+      );
+    }
+    await manager.update(
+      OrderItemPackager,
+      { orderItemId, approved: false },
+      { share: '0' },
+    );
+    for (const s of shares) {
+      await manager.update(
+        OrderItemPackager,
+        { orderItemId, workerId: s.workerId, approved: true },
+        { share: (Number(s.percent) / 100).toFixed(4) },
+      );
+    }
+  }
+
+  async ensureDried(item: OrderItem, companyId: string): Promise<void> {
+    const hours = await this.companyTimings.valueOf(
+      companyId,
+      COMPANY_TIMINGS.DRYING_HOURS,
+    );
+    if (hours <= 0 || !item.washedAt) return;
+    const readyAt = new Date(item.washedAt.getTime() + hours * 3_600_000);
+    if (readyAt.getTime() <= Date.now()) return;
+    throw new BadRequestException(
+      `Buyum hali quriyapti — ${businessDateTimeLabel(readyAt)} da qadoqlash mumkin`,
+    );
+  }
+
+  async releaseWorkshop(orderId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, companyId },
+      relations: ['items'],
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+
+    if (order.fulfillmentMode !== OrderFulfillmentMode.WORKSHOP) {
+      throw new BadRequestException('Bu amal faqat sex buyurtmalari uchun');
+    }
+    if (order.workshopReleasedAt) {
+      return this.support.findOne(orderId);
+    }
+
+    const isCustomer = order.deliveryMode === OrderLogisticsMode.CUSTOMER;
+    const canCollectStatus =
+      order.status === OrderLifecycleStatus.PACKAGED ||
+      order.status === OrderLifecycleStatus.READY_FOR_DELIVERY;
+
+    if (isCustomer) {
+      if (!canCollectStatus) {
+        throw new BadRequestException(
+          'Buyurtma hali mijozga topshirishga tayyor emas',
+        );
+      }
+    } else if (order.status !== OrderLifecycleStatus.READY_FOR_DELIVERY) {
+      throw new BadRequestException(
+        'Avval yetkazishni rejalashtiring — keyin sexdan beriladi',
+      );
+    }
+
+    const canDispatch = await this.companyPermissions.can(
+      companyId,
+      user.userId,
+      user.role,
+      COMPANY_ACTIONS.DISPATCH_CONFIRM,
+    );
+    const isAssignedDriver =
+      !isCustomer &&
+      user.role === UserRole.DRIVER &&
+      order.deliveryDriverId === user.userId;
+
+    // Haydovchi (hatto dispatch huquqi bo‘lsa ham) faqat o‘z tomonini bosadi —
+    // aks holda bitta odam dualni yolg‘ondan yopib qo‘yardi.
+    const asDriver = isAssignedDriver;
+    const asStaff = !asDriver && canDispatch;
+
+    if (!asDriver && !asStaff) {
+      throw new ForbiddenException(
+        'Sexdan berib yuborishga ruxsat yo‘q — huquqli xodim yoki tayinlangan haydovchi',
+      );
+    }
+
+    const now = new Date();
+    const patch: Partial<Order> = {};
+    let partialActivity: OrderActivityType | null = null;
+
+    if (asStaff) {
+      if (order.workshopDispatchStaffAt) {
+        return this.support.findOne(orderId);
+      }
+      if (
+        order.workshopDispatchDriverById &&
+        order.workshopDispatchDriverById === user.userId
+      ) {
+        throw new BadRequestException(
+          'Bir xil odam sex va haydovchi tomonini tasdiqlay olmaydi',
+        );
+      }
+      patch.workshopDispatchStaffAt = now;
+      patch.workshopDispatchStaffById = user.userId;
+      partialActivity = OrderActivityType.DISPATCH_STAFF_HANDED;
+    } else {
+      if (order.workshopDispatchDriverAt) {
+        return this.support.findOne(orderId);
+      }
+      if (
+        order.workshopDispatchStaffById &&
+        order.workshopDispatchStaffById === user.userId
+      ) {
+        throw new BadRequestException(
+          'Bir xil odam sex va haydovchi tomonini tasdiqlay olmaydi',
+        );
+      }
+      patch.workshopDispatchDriverAt = now;
+      patch.workshopDispatchDriverById = user.userId;
+      partialActivity = OrderActivityType.DISPATCH_DRIVER_RECEIVED;
+    }
+
+    const staffDone = Boolean(
+      patch.workshopDispatchStaffAt ?? order.workshopDispatchStaffAt,
+    );
+    const driverDone = isCustomer
+      ? true
+      : Boolean(
+          patch.workshopDispatchDriverAt ?? order.workshopDispatchDriverAt,
+        );
+    const fullyReleased = staffDone && driverDone;
+
+    if (fullyReleased) {
+      patch.workshopReleasedAt = now;
+      patch.workshopReleasedById = user.userId;
+    }
+
+    await this.orderRepo.update({ id: orderId, companyId }, patch);
+
+    // Ikkinchi tomon yopganda faqat yakuniy hodisa — qisman + yakuniy
+    // ikkalasi ketib, «hali kutmoqda» xabari chalkashmasin.
+    if (fullyReleased) {
+      await this.activityLogService.log({
+        orderId,
+        activityType: OrderActivityType.DISPATCH_CONFIRMED,
+        performedById: user.userId,
+        performedByRole: user.role,
+        metadata: {
+          dual: !isCustomer,
+          deliveryMode: order.deliveryMode,
+          itemCount: order.items?.length ?? null,
+          deliveryDriverId: order.deliveryDriverId,
+          staffById:
+            patch.workshopDispatchStaffById ?? order.workshopDispatchStaffById,
+          driverById:
+            patch.workshopDispatchDriverById ??
+            order.workshopDispatchDriverById,
+          completedBy: asStaff ? 'staff' : 'driver',
+        },
+      });
+    } else if (partialActivity) {
+      await this.activityLogService.log({
+        orderId,
+        activityType: partialActivity,
+        performedById: user.userId,
+        performedByRole: user.role,
+        metadata: {
+          deliveryMode: order.deliveryMode,
+          itemCount: order.items?.length ?? null,
+          deliveryDriverId: order.deliveryDriverId,
+          waitingFor: asStaff ? 'driver' : 'staff',
+        },
+      });
+    }
+
+    return this.support.findOne(orderId);
+  }
+
+  /**
+   * Dualning bir tomonini bekor qilish — yo‘lga chiqilmaguncha.
+   * To‘liq yopilgan bo‘lsa ham (`workshopReleasedAt`) o‘z tomonini
+   * bekor qilish mumkin: yakun yechiladi, ikkinchi tomon saqlanadi.
+   */
+
+  /**
+   * Dualning bir tomonini bekor qilish — yo‘lga chiqilmaguncha.
+   * To‘liq yopilgan bo‘lsa ham (`workshopReleasedAt`) o‘z tomonini
+   * bekor qilish mumkin: yakun yechiladi, ikkinchi tomon saqlanadi.
+   */
+  async undoWorkshopDispatch(orderId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, companyId },
+      relations: ['items'],
+    });
+    if (!order) throw new NotFoundException('Buyurtma topilmadi');
+
+    if (order.fulfillmentMode !== OrderFulfillmentMode.WORKSHOP) {
+      throw new BadRequestException('Bu amal faqat sex buyurtmalari uchun');
+    }
+    if (order.deliveryMode === OrderLogisticsMode.CUSTOMER) {
+      throw new BadRequestException(
+        'Mijoz o‘zi olib ketadigan buyurtmada bu amal yo‘q',
+      );
+    }
+    if (order.status !== OrderLifecycleStatus.READY_FOR_DELIVERY) {
+      throw new BadRequestException(
+        'Yetkazish boshlangan — berishni bekor qilib bo‘lmaydi',
+      );
+    }
+
+    const canDispatch = await this.companyPermissions.can(
+      companyId,
+      user.userId,
+      user.role,
+      COMPANY_ACTIONS.DISPATCH_CONFIRM,
+    );
+    const isAssignedDriver =
+      user.role === UserRole.DRIVER && order.deliveryDriverId === user.userId;
+
+    const asDriver = isAssignedDriver;
+    const asStaff = !asDriver && canDispatch;
+
+    if (!asDriver && !asStaff) {
+      throw new ForbiddenException('Topshirishni bekor qilishga ruxsat yo‘q');
+    }
+
+    const patch: Partial<Order> = {};
+    let side: 'staff' | 'driver';
+
+    if (asStaff) {
+      if (!order.workshopDispatchStaffAt) {
+        throw new BadRequestException('Sex hali topshirishni tasdiqlamagan');
+      }
+      patch.workshopDispatchStaffAt = null;
+      patch.workshopDispatchStaffById = null;
+      side = 'staff';
+    } else {
+      // Haydovchi faqat sex «berib yubordim»ini rad eta oladi (hali o‘zi
+      // qabul qilmagan). O‘z «Qabul qildim»ini bekor qilish — firibgarlik.
+      if (
+        order.workshopDispatchStaffAt &&
+        !order.workshopDispatchDriverAt &&
+        !order.workshopReleasedAt
+      ) {
+        patch.workshopDispatchStaffAt = null;
+        patch.workshopDispatchStaffById = null;
+        side = 'staff';
+      } else {
+        throw new BadRequestException(
+          'Qabul qilingandan keyin bekor qilib bo‘lmaydi',
+        );
+      }
+    }
+
+    if (order.workshopReleasedAt) {
+      patch.workshopReleasedAt = null;
+      patch.workshopReleasedById = null;
+      // Sex to‘liq topshirishni bekor qilsa — haydovchi qabuli ham ochiladi.
+      if (asStaff) {
+        patch.workshopDispatchDriverAt = null;
+        patch.workshopDispatchDriverById = null;
+      }
+    }
+
+    await this.orderRepo.update({ id: orderId, companyId }, patch);
+
+    const rejectedByDriver = isAssignedDriver && side === 'staff';
+
+    await this.activityLogService.log({
+      orderId,
+      activityType: OrderActivityType.DISPATCH_UNDONE,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        undo: true,
+        undoKind: rejectedByDriver
+          ? 'dispatch_staff_rejected'
+          : side === 'staff'
+            ? 'dispatch_staff'
+            : 'dispatch_driver',
+        side,
+        rejectedByDriver,
+        wasFullyReleased: Boolean(order.workshopReleasedAt),
+        deliveryMode: order.deliveryMode,
+        deliveryDriverId: order.deliveryDriverId,
+        itemCount: order.items?.length ?? null,
+      },
+    });
+
+    return this.support.findOne(orderId);
+  }
+
+  async measureAndWash(itemId: string, dto: MeasureAndWashDto, user: AuthUser) {
+    if (user.role !== UserRole.WASHER && user.role !== UserRole.COMPANY_ADMIN) {
+      throw new ForbiddenException("Faqat yuvuvchi o'lchashi mumkin");
+    }
+
+    const companyId = this.tenantService.requireCompanyId();
+    const item = await this.itemRepo.findOne({
+      where: { id: itemId, companyId },
+      relations: ['order', 'service'],
+    });
+    if (!item) throw new NotFoundException('Buyum topilmadi');
+    if (item.itemStatus !== OrderLifecycleStatus.QUEUED) {
+      throw new BadRequestException('Faqat navbatdagi buyumni yuvish mumkin');
+    }
+
+    const service = item.service;
+    if (service?.unitType === ServiceUnitType.SQ_METER) {
+      const nextWidth =
+        dto.width ?? (dto.length != null ? Number(item.width) : undefined);
+      const nextLength =
+        dto.length ?? (dto.width != null ? Number(item.length) : undefined);
+      const area =
+        dto.area ??
+        (nextWidth && nextLength ? nextWidth * nextLength : undefined) ??
+        (item.area ? Number(item.area) : undefined);
+      if (!area) {
+        throw new BadRequestException("O'lcham yoki maydon kiritilishi shart");
+      }
+      if (dto.width != null) item.width = dto.width.toString();
+      if (dto.length != null) item.length = dto.length.toString();
+      item.area = area.toString();
+    }
+
+    if (service?.unitType === ServiceUnitType.KG) {
+      // Vazn (kg) `area` maydonida saqlanadi.
+      const weight = dto.area ?? (item.area ? Number(item.area) : undefined);
+      if (!weight) {
+        throw new BadRequestException('Vazn (kg) kiritilishi shart');
+      }
+      item.area = weight.toString();
+    }
+
+    if (
+      user.role === UserRole.WASHER &&
+      dto.unitPrice != null &&
+      dto.unitPrice >= 0
+    ) {
+      const agreed = resolveAgreedUnitPrice(
+        item.serviceId,
+        item.order.servicePriceOverrides,
+      );
+      if (agreed != null && dto.unitPrice > agreed + 0.009) {
+        throw new BadRequestException(
+          `Kelishilgan narxdan (${agreed.toFixed(2)}) yuqori kiritib bo'lmaydi`,
+        );
+      }
+    }
+
+    if (dto.unitPrice != null && dto.unitPrice >= 0) {
+      item.unitPrice = resolveItemUnitPrice(
+        { unitPrice: dto.unitPrice.toFixed(2) },
+        service,
+        item.order.servicePriceOverrides,
+        item.serviceId,
+      ).toFixed(2);
+    } else if (!item.unitPrice) {
+      item.unitPrice = resolveItemUnitPrice(
+        item,
+        service,
+        item.order.servicePriceOverrides,
+        item.serviceId,
+      ).toFixed(2);
+    }
+
+    // Asosiy yuvuvchi: admin boshqa xodimni belgilashi mumkin.
+    let leadId = user.userId;
+    if (dto.leadWasherId) {
+      if (user.role !== UserRole.COMPANY_ADMIN) {
+        throw new ForbiddenException(
+          'Faqat admin boshqa yuvuvchini belgilashi mumkin',
+        );
+      }
+      const [resolved] = await this.resolveWasherIds(
+        [dto.leadWasherId],
+        companyId,
+      );
+      if (!resolved) {
+        throw new BadRequestException('Belgilangan yuvuvchi topilmadi');
+      }
+      leadId = resolved;
+    }
+
+    // Asosiy yuvuvchi belgilagan yordamchilar (o'zidan tashqari, faqat yuvuvchilar)
+    const helperIds = await this.resolveWasherIds(
+      (dto.additionalWasherIds ?? []).filter((id) => id !== leadId),
+      companyId,
+    );
+
+    item.workerId = leadId;
+    item.kpiCounted = !item.isRewash;
+    const fromStatus = item.itemStatus;
+    applyItemStageTimestamps(item, OrderLifecycleStatus.WASHING);
+    item.itemStatus = OrderLifecycleStatus.WASHING;
+    await this.dataSource.transaction(async (manager) => {
+      await manager.save(item);
+      // Asosiy yuvuvchi (lead)
+      await manager.save(
+        manager.create(OrderItemWasher, {
+          companyId,
+          orderItemId: item.id,
+          workerId: leadId,
+          isLead: true,
+          approved: true,
+          share: '1',
+        }),
+      );
+      // Belgilangan yordamchilar — darrov faol (lead ularni tanladi)
+      for (const helperId of helperIds) {
+        await manager.save(
+          manager.create(OrderItemWasher, {
+            companyId,
+            orderItemId: item.id,
+            workerId: helperId,
+            isLead: false,
+            approved: true,
+            share: '1',
+          }),
+        );
+      }
+      if (dto.shares?.length) {
+        await this.support.applyWasherShares(item.id, dto.shares, manager);
+      } else {
+        await this.support.recomputeWasherShares(item.id, manager);
+      }
+      await this.support.recalculateOrderTotal(item.orderId, manager);
+
+      await this.activityLogService.log(
+        {
+          orderId: item.orderId,
+          activityType: OrderActivityType.ITEM_STATUS_CHANGED,
+          orderItemId: item.id,
+          shortId: item.shortId,
+          fromStatus,
+          toStatus: OrderLifecycleStatus.WASHING,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            width: item.width,
+            length: item.length,
+            area: item.area,
+            unitPrice: item.unitPrice,
+          },
+        },
+        manager,
+      );
+
+      // Belgilangan har bir yordamchi uchun tarixga yozuv (+ o'sha yuvuvchiga bildirishnoma)
+      for (const helperId of helperIds) {
+        const helper = await this.support.findUserSummary(helperId);
+        await this.activityLogService.log(
+          {
+            orderId: item.orderId,
+            activityType: OrderActivityType.WASHER_JOINED,
+            orderItemId: item.id,
+            shortId: item.shortId,
+            performedById: user.userId,
+            performedByRole: user.role,
+            metadata: {
+              workerId: helperId,
+              washerName: helper?.fullName ?? null,
+              assignedByLead: true,
+            },
+          },
+          manager,
+        );
+      }
+
+      await this.support.syncOrderStatus(item.orderId, user, manager);
+    });
+
+    return item;
+  }
+
+  /**
+   * Berilgan ID'lardan haqiqiy, faol YUVUVCHI foydalanuvchilarni tekshiradi.
+   * Noto'g'ri yoki yuvuvchi bo'lmagan ID'lar chetlab o'tiladi.
+   */
+
+  /**
+   * Berilgan ID'lardan haqiqiy, faol YUVUVCHI foydalanuvchilarni tekshiradi.
+   * Noto'g'ri yoki yuvuvchi bo'lmagan ID'lar chetlab o'tiladi.
+   */
+  async resolveWasherIds(ids: string[], companyId: string): Promise<string[]> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return [];
+    const users = await this.userRepo.find({
+      where: {
+        id: In(unique),
+        companyId,
+        role: UserRole.WASHER,
+        isActive: true,
+      },
+      select: ['id'],
+    });
+    return users.map((u) => u.id);
+  }
+
+  /**
+   * Boshqa yuvuvchi yuvilayotgan buyumga qo'shilish uchun SO'ROV yuboradi.
+   * So'rov asosiy yuvuvchi (yoki admin) tomonidan tasdiqlanmaguncha faol emas.
+   */
+
+  /**
+   * Boshqa yuvuvchi yuvilayotgan buyumga qo'shilish uchun SO'ROV yuboradi.
+   * So'rov asosiy yuvuvchi (yoki admin) tomonidan tasdiqlanmaguncha faol emas.
+   */
+  async joinWash(itemId: string, user: AuthUser) {
+    if (
+      user.role !== UserRole.WASHER &&
+      user.role !== UserRole.ON_SITE_WASHER &&
+      user.role !== UserRole.COMPANY_ADMIN
+    ) {
+      throw new ForbiddenException("Faqat yuvuvchi qo'shila oladi");
+    }
+
+    const companyId = this.tenantService.requireCompanyId();
+    const item = await this.itemRepo.findOne({
+      where: { id: itemId, companyId },
+      relations: ['order'],
+    });
+    if (!item) throw new NotFoundException('Buyum topilmadi');
+    if (item.itemStatus !== OrderLifecycleStatus.WASHING) {
+      throw new BadRequestException(
+        "Faqat yuvilayotgan buyumga qo'shilish mumkin",
+      );
+    }
+
+    const isOnSite =
+      item.order?.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
+    if (isOnSite && user.role === UserRole.WASHER) {
+      throw new ForbiddenException(
+        'Joyida buyurtmaga faqat joyida yuvuvchi qo‘shila oladi',
+      );
+    }
+    if (!isOnSite && user.role === UserRole.ON_SITE_WASHER) {
+      throw new ForbiddenException(
+        'Sex buyumiga faqat sex yuvuvchisi qo‘shila oladi',
+      );
+    }
+
+    const existing = await this.itemWasherRepo.findOne({
+      where: { orderItemId: item.id, workerId: user.userId, companyId },
+    });
+    if (existing) {
+      throw new BadRequestException(
+        existing.approved
+          ? 'Siz allaqachon bu buyumni yuvyapsiz'
+          : "Sizning so'rovingiz allaqachon yuborilgan, tasdiq kutilmoqda",
+      );
+    }
+
+    // Tasdiqlanmagan so'rov (share = 0)
+    await this.itemWasherRepo.save(
+      this.itemWasherRepo.create({
+        companyId,
+        orderItemId: item.id,
+        workerId: user.userId,
+        isLead: false,
+        approved: false,
+        share: '0',
+      }),
+    );
+
+    const joiner = await this.support.findUserSummary(user.userId);
+    // So'rov shu buyumning asosiy yuvuvchisiga boradi (u tasdiqlaydi).
+    const lead = await this.itemWasherRepo.findOne({
+      where: { orderItemId: item.id, companyId, isLead: true },
+    });
+    await this.activityLogService.log({
+      orderId: item.orderId,
+      activityType: OrderActivityType.WASHER_JOIN_REQUESTED,
+      orderItemId: item.id,
+      shortId: item.shortId,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        washerName: joiner?.fullName ?? null,
+        leadWasherId: lead?.workerId ?? null,
+        fulfillmentMode: item.order?.fulfillmentMode ?? null,
+      },
+    });
+
+    return this.itemRepo.findOne({
+      where: { id: item.id, companyId },
+      relations: ['washers', 'washers.worker'],
+    });
+  }
+
+  /**
+   * Asosiy yuvuvchi yoki admin qo'shilish so'rovini tasdiqlaydi.
+   */
+
+  /**
+   * Asosiy yuvuvchi yoki admin qo'shilish so'rovini tasdiqlaydi.
+   */
+  async approveWasher(itemId: string, workerId: string, user: AuthUser) {
+    const { item, companyId } = await this.assertWasherManager(itemId, user);
+
+    const request = await this.itemWasherRepo.findOne({
+      where: { orderItemId: item.id, workerId, companyId },
+    });
+    if (!request) throw new NotFoundException("Qo'shilish so'rovi topilmadi");
+    if (request.approved) {
+      throw new BadRequestException('Bu yuvuvchi allaqachon tasdiqlangan');
+    }
+
+    let washerCount = 0;
+    await this.dataSource.transaction(async (manager) => {
+      request.approved = true;
+      await manager.save(request);
+      await this.support.recomputeWasherShares(item.id, manager);
+      washerCount = await manager.count(OrderItemWasher, {
+        where: { orderItemId: item.id, approved: true },
+      });
+    });
+
+    const washer = await this.support.findUserSummary(workerId);
+    await this.activityLogService.log({
+      orderId: item.orderId,
+      activityType: OrderActivityType.WASHER_JOINED,
+      orderItemId: item.id,
+      shortId: item.shortId,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: { workerId, washerName: washer?.fullName ?? null, washerCount },
+    });
+
+    return this.itemRepo.findOne({
+      where: { id: item.id, companyId },
+      relations: ['washers', 'washers.worker'],
+    });
+  }
+
+  /**
+   * Asosiy yuvuvchi yoki admin so'rovni rad etadi yoki yuvuvchini olib tashlaydi.
+   * Asosiy yuvuvchini olib tashlab bo'lmaydi.
+   */
+
+  /**
+   * Asosiy yuvuvchi yoki admin so'rovni rad etadi yoki yuvuvchini olib tashlaydi.
+   * Asosiy yuvuvchini olib tashlab bo'lmaydi.
+   */
+  async rejectWasher(itemId: string, workerId: string, user: AuthUser) {
+    const { item, companyId } = await this.assertWasherManager(itemId, user);
+
+    const row = await this.itemWasherRepo.findOne({
+      where: { orderItemId: item.id, workerId, companyId },
+    });
+    if (!row) throw new NotFoundException('Yuvuvchi topilmadi');
+    if (row.isLead) {
+      throw new BadRequestException("Asosiy yuvuvchini olib tashlab bo'lmaydi");
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.delete(OrderItemWasher, { id: row.id });
+      await this.support.recomputeWasherShares(item.id, manager);
+    });
+
+    const washer = await this.support.findUserSummary(workerId);
+    await this.activityLogService.log({
+      orderId: item.orderId,
+      activityType: OrderActivityType.WASHER_REMOVED,
+      orderItemId: item.id,
+      shortId: item.shortId,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        washerName: washer?.fullName ?? null,
+        wasPending: !row.approved,
+      },
+    });
+
+    return this.itemRepo.findOne({
+      where: { id: item.id, companyId },
+      relations: ['washers', 'washers.worker'],
+    });
+  }
+
+  /**
+   * Asosiy yuvuvchi yoki admin faol yuvuvchilar ro'yxatini to'liq belgilaydi
+   * (xato kiritilgan bo'lsa tuzatish uchun). Asosiy yuvuvchi doim saqlanadi.
+   * `shares` berilsa — teng bo‘lish o‘rniga qo‘lda foizlar saqlanadi.
+   */
+
+  /**
+   * Asosiy yuvuvchi yoki admin faol yuvuvchilar ro'yxatini to'liq belgilaydi
+   * (xato kiritilgan bo'lsa tuzatish uchun). Asosiy yuvuvchi doim saqlanadi.
+   * `shares` berilsa — teng bo‘lish o‘rniga qo‘lda foizlar saqlanadi.
+   */
+  async setWashers(
+    itemId: string,
+    workerIds: string[],
+    user: AuthUser,
+    shares?: { workerId: string; percent: number }[],
+    leadWasherId?: string,
+  ) {
+    const { item, companyId } = await this.assertWasherManager(itemId, user);
+
+    const rows = await this.itemWasherRepo.find({
+      where: { orderItemId: item.id, companyId },
+    });
+    const existingLead = rows.find((r) => r.isLead);
+    const previousLeadId = existingLead?.workerId;
+
+    const isOnSite =
+      item.order?.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
+
+    let leadId = previousLeadId;
+    if (leadWasherId) {
+      const [resolvedLead] = isOnSite
+        ? await this.support.resolveOnSiteWasherIds([leadWasherId], companyId)
+        : await this.resolveWasherIds([leadWasherId], companyId);
+      if (!resolvedLead) {
+        throw new BadRequestException('Asosiy yuvuvchi topilmadi');
+      }
+      leadId = resolvedLead;
+    }
+    if (!leadId) {
+      throw new BadRequestException('Asosiy yuvuvchi belgilanmagan');
+    }
+
+    // Yakuniy faol yuvuvchilar: yangi lead + tanlanganlar (eski lead majburiy emas)
+    const helperCandidates = workerIds.filter((id) => id !== leadId);
+    const validIds = isOnSite
+      ? await this.support.resolveOnSiteWasherIds(helperCandidates, companyId)
+      : await this.resolveWasherIds(helperCandidates, companyId);
+    const targetActive = new Set<string>(validIds);
+    targetActive.add(leadId);
+
+    const existingById = new Map(rows.map((r) => [r.workerId, r]));
+
+    await this.dataSource.transaction(async (manager) => {
+      // Targetda yo‘qlar (shu jumladan eski lead) olib tashlanadi
+      for (const row of rows) {
+        if (!targetActive.has(row.workerId)) {
+          await manager.delete(OrderItemWasher, { id: row.id });
+        }
+      }
+
+      for (const workerId of targetActive) {
+        const existing = existingById.get(workerId);
+        const shouldBeLead = workerId === leadId;
+        if (!existing) {
+          await manager.save(
+            manager.create(OrderItemWasher, {
+              companyId,
+              orderItemId: item.id,
+              workerId,
+              isLead: shouldBeLead,
+              approved: true,
+              share: '1',
+            }),
+          );
+        } else {
+          let dirty = false;
+          if (!existing.approved) {
+            existing.approved = true;
+            dirty = true;
+          }
+          if (existing.isLead !== shouldBeLead) {
+            existing.isLead = shouldBeLead;
+            dirty = true;
+          }
+          if (dirty) await manager.save(existing);
+        }
+      }
+
+      if (item.workerId !== leadId) {
+        item.workerId = leadId;
+        await manager.save(item);
+      }
+
+      if (shares?.length) {
+        await this.support.applyWasherShares(item.id, shares, manager);
+      } else {
+        await this.support.recomputeWasherShares(item.id, manager);
+      }
+    });
+
+    await this.activityLogService.log({
+      orderId: item.orderId,
+      activityType: OrderActivityType.WASHER_JOINED,
+      orderItemId: item.id,
+      shortId: item.shortId,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        washersUpdated: true,
+        washerCount: targetActive.size,
+        sharesManual: Boolean(shares?.length),
+        leadWasherId: leadId,
+        previousLeadWasherId: previousLeadId ?? null,
+        leadChanged: Boolean(previousLeadId && previousLeadId !== leadId),
+      },
+    });
+
+    return this.itemRepo.findOne({
+      where: { id: item.id, companyId },
+      relations: ['washers', 'washers.worker'],
+    });
+  }
+
+  /**
+   * Yuvuvchilarni boshqarishga ruxsat: asosiy yuvuvchi (sex yoki joyida) yoki admin.
+   */
+
+  /**
+   * Yuvuvchilarni boshqarishga ruxsat: asosiy yuvuvchi (sex yoki joyida) yoki admin.
+   */
+  async assertWasherManager(itemId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const item = await this.itemRepo.findOne({
+      where: { id: itemId, companyId },
+      relations: ['order'],
+    });
+    if (!item) throw new NotFoundException('Buyum topilmadi');
+
+    if (user.role === UserRole.COMPANY_ADMIN) {
+      return { item, companyId };
+    }
+
+    const isOnSite =
+      item.order?.fulfillmentMode === OrderFulfillmentMode.ON_SITE;
+    const allowedRole = isOnSite ? UserRole.ON_SITE_WASHER : UserRole.WASHER;
+
+    if (user.role === allowedRole) {
+      const isLead = await this.itemWasherRepo.exists({
+        where: {
+          orderItemId: item.id,
+          workerId: user.userId,
+          isLead: true,
+          companyId,
+        },
+      });
+      if (isLead) return { item, companyId };
+      // Buyurtma leadi ham boshqara oladi (joyida)
+      if (isOnSite && item.order?.onSiteWasherId === user.userId) {
+        return { item, companyId };
+      }
+    }
+    throw new ForbiddenException(
+      'Faqat asosiy yuvuvchi yoki admin yuvuvchilarni boshqara oladi',
+    );
+  }
+
+  async completeWash(itemId: string, dto: CompleteWashDto, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const dryingLocation = await this.companyFieldRules.normalize(
+      companyId,
+      COMPANY_FIELDS.DRYING_LOCATION,
+      dto?.dryingLocation,
+      'Quritish joyini kiriting',
+    );
+    return this.updateItemStatus(
+      itemId,
+      {
+        status: OrderLifecycleStatus.WASHED,
+        dryingLocation: dryingLocation ?? undefined,
+      },
+      user,
+    );
+  }
+
+  /**
+   * Qadoqlashni boshlash: YUVILDI → QADOQLANMOQDA. Asosiy qadoqlovchi belgilanadi,
+   * ixtiyoriy ravishda yordamchilar va rack raqami kiritiladi.
+   */
+
+  /**
+   * Qadoqlashni boshlash: YUVILDI → QADOQLANMOQDA. Asosiy qadoqlovchi belgilanadi,
+   * ixtiyoriy ravishda yordamchilar va rack raqami kiritiladi.
+   */
+  async startPackaging(itemId: string, dto: StartPackagingDto, user: AuthUser) {
+    if (
+      user.role !== UserRole.PACKAGER &&
+      user.role !== UserRole.COMPANY_ADMIN
+    ) {
+      throw new ForbiddenException('Faqat qadoqlovchi boshlashi mumkin');
+    }
+
+    const companyId = this.tenantService.requireCompanyId();
+    const item = await this.itemRepo.findOne({
+      where: { id: itemId, companyId },
+      relations: ['order'],
+    });
+    if (!item) throw new NotFoundException('Buyum topilmadi');
+    if (item.itemStatus !== OrderLifecycleStatus.WASHED) {
+      throw new BadRequestException('Faqat yuvilgan buyumni qadoqlash mumkin');
+    }
+    await this.ensureDried(item, companyId);
+
+    let leadId = user.userId;
+    if (dto.leadPackagerId) {
+      if (user.role !== UserRole.COMPANY_ADMIN) {
+        throw new ForbiddenException(
+          'Faqat admin boshqa qadoqlovchini belgilashi mumkin',
+        );
+      }
+      const [resolved] = await this.resolvePackagerIds(
+        [dto.leadPackagerId],
+        companyId,
+      );
+      if (!resolved) {
+        throw new BadRequestException('Belgilangan qadoqlovchi topilmadi');
+      }
+      leadId = resolved;
+    }
+
+    const helperIds = await this.resolvePackagerIds(
+      (dto.additionalPackagerIds ?? []).filter((id) => id !== leadId),
+      companyId,
+    );
+
+    item.packagerId = leadId;
+    if (dto.rackNumber) item.rackNumber = dto.rackNumber;
+    const fromStatus = item.itemStatus;
+    applyItemStageTimestamps(item, OrderLifecycleStatus.PACKAGING);
+    item.itemStatus = OrderLifecycleStatus.PACKAGING;
+    await this.dataSource.transaction(async (manager) => {
+      await manager.save(item);
+      await manager.save(
+        manager.create(OrderItemPackager, {
+          companyId,
+          orderItemId: item.id,
+          workerId: leadId,
+          isLead: true,
+          approved: true,
+          share: '1',
+        }),
+      );
+      for (const helperId of helperIds) {
+        await manager.save(
+          manager.create(OrderItemPackager, {
+            companyId,
+            orderItemId: item.id,
+            workerId: helperId,
+            isLead: false,
+            approved: true,
+            share: '1',
+          }),
+        );
+      }
+      if (dto.shares?.length) {
+        await this.applyPackagerShares(item.id, dto.shares, manager);
+      } else {
+        await this.recomputePackagerShares(item.id, manager);
+      }
+      await this.activityLogService.log(
+        {
+          orderId: item.orderId,
+          activityType: OrderActivityType.ITEM_STATUS_CHANGED,
+          orderItemId: item.id,
+          shortId: item.shortId,
+          fromStatus,
+          toStatus: OrderLifecycleStatus.PACKAGING,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: { rackNumber: item.rackNumber },
+        },
+        manager,
+      );
+
+      for (const helperId of helperIds) {
+        const helper = await this.support.findUserSummary(helperId);
+        await this.activityLogService.log(
+          {
+            orderId: item.orderId,
+            activityType: OrderActivityType.PACKAGER_JOINED,
+            orderItemId: item.id,
+            shortId: item.shortId,
+            performedById: user.userId,
+            performedByRole: user.role,
+            metadata: {
+              workerId: helperId,
+              packagerName: helper?.fullName ?? null,
+              assignedByLead: true,
+            },
+          },
+          manager,
+        );
+      }
+
+      await this.support.syncOrderStatus(item.orderId, user, manager);
+    });
+
+    return item;
+  }
+
+  /**
+   * Qadoqlashni yakunlash: QADOQLANMOQDA → QADOQLANDI. Faqat faol qadoqlovchi.
+   */
+
+  /**
+   * Qadoqlashni yakunlash: QADOQLANMOQDA → QADOQLANDI. Faqat faol qadoqlovchi.
+   */
+  async completePackaging(itemId: string, dto: PackageItemDto, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const item = await this.itemRepo.findOne({
+      where: { id: itemId, companyId },
+      select: ['id', 'rackNumber'],
+    });
+    if (!item) throw new NotFoundException('Buyum topilmadi');
+
+    // Javon raqami — rejimi korxona sozlamasidan (ilgari hammaga majburiy edi).
+    const rackNumber = await this.companyFieldRules.normalize(
+      companyId,
+      COMPANY_FIELDS.PACKAGING_RACK,
+      dto?.rackNumber ?? item.rackNumber,
+      'Javon raqamini kiriting',
+    );
+    // Rejim «o'chirilgan» bo'lsa normalize null qaytaradi — eski qiymat ham
+    // tozalanmasin deb faqat yangi kelganda yozamiz.
+    if (rackNumber && rackNumber !== item.rackNumber) {
+      await this.itemRepo.update({ id: itemId, companyId }, { rackNumber });
+    }
+    return this.updateItemStatus(
+      itemId,
+      {
+        status: OrderLifecycleStatus.PACKAGED,
+        rackNumber: rackNumber ?? undefined,
+      },
+      user,
+    );
+  }
+
+  /**
+   * Xato bosilgan sex amalini bekor qilish (qayta yuvish EMAS).
+   * - washing → queued: yuvishni bekor (o‘lcham saqlanadi)
+   * - washed → washing: «yuvildi»ni bekor (KPI yozuvi o‘chadi)
+   * - packaging → washed: qadoqlashni bekor
+   * - packaged → packaging: «qadoqlandi»ni bekor
+   */
+
+  /**
+   * Xato bosilgan sex amalini bekor qilish (qayta yuvish EMAS).
+   * - washing → queued: yuvishni bekor (o‘lcham saqlanadi)
+   * - washed → washing: «yuvildi»ni bekor (KPI yozuvi o‘chadi)
+   * - packaging → washed: qadoqlashni bekor
+   * - packaged → packaging: «qadoqlandi»ni bekor
+   */
+  async undoItemAction(
+    itemId: string,
+    user: AuthUser,
+    kind: 'wash_start' | 'wash_complete' | 'pack_start' | 'pack_complete',
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const item = await this.itemRepo.findOne({
+      where: { id: itemId, companyId },
+      relations: ['order'],
+    });
+    if (!item) throw new NotFoundException('Buyum topilmadi');
+
+    const targetByKind: Record<
+      typeof kind,
+      { from: OrderLifecycleStatus; to: OrderLifecycleStatus }
+    > = {
+      wash_start: {
+        from: OrderLifecycleStatus.WASHING,
+        to: OrderLifecycleStatus.QUEUED,
+      },
+      wash_complete: {
+        from: OrderLifecycleStatus.WASHED,
+        to: OrderLifecycleStatus.WASHING,
+      },
+      pack_start: {
+        from: OrderLifecycleStatus.PACKAGING,
+        to: OrderLifecycleStatus.WASHED,
+      },
+      pack_complete: {
+        from: OrderLifecycleStatus.PACKAGED,
+        to: OrderLifecycleStatus.PACKAGING,
+      },
+    };
+    const { from, to } = targetByKind[kind];
+    if (item.itemStatus !== from) {
+      throw new BadRequestException(
+        `Bu amalni bekor qilib bo‘lmaydi — buyum holati: ${item.itemStatus}`,
+      );
+    }
+    this.lifecycleService.assertUndoTransition(item.itemStatus, to);
+    this.lifecycleService.assertRoleCanTransition(user.role, to);
+
+    if (kind === 'wash_start' || kind === 'wash_complete') {
+      if (
+        user.role !== UserRole.WASHER &&
+        user.role !== UserRole.COMPANY_ADMIN
+      ) {
+        throw new ForbiddenException(
+          'Faqat yuvuvchi yoki rahbar bekor qila oladi',
+        );
+      }
+      if (user.role === UserRole.WASHER) {
+        if (kind === 'wash_start') {
+          const isLead = await this.itemWasherRepo.exists({
+            where: {
+              orderItemId: item.id,
+              workerId: user.userId,
+              companyId,
+              isLead: true,
+              approved: true,
+            },
+          });
+          if (!isLead) {
+            throw new ForbiddenException(
+              'Yuvishni bekor qilish faqat asosiy yuvuvchiga ruxsat',
+            );
+          }
+        } else {
+          const isActive = await this.itemWasherRepo.exists({
+            where: {
+              orderItemId: item.id,
+              workerId: user.userId,
+              companyId,
+              approved: true,
+            },
+          });
+          if (!isActive) {
+            throw new ForbiddenException(
+              'Faqat shu buyumdagi faol yuvuvchi «yuvildi»ni bekor qila oladi',
+            );
+          }
+        }
+      }
+    } else {
+      if (
+        user.role !== UserRole.PACKAGER &&
+        user.role !== UserRole.COMPANY_ADMIN
+      ) {
+        throw new ForbiddenException(
+          'Faqat qadoqlovchi yoki rahbar bekor qila oladi',
+        );
+      }
+      if (user.role === UserRole.PACKAGER) {
+        if (kind === 'pack_start') {
+          const isLead = await this.itemPackagerRepo.exists({
+            where: {
+              orderItemId: item.id,
+              workerId: user.userId,
+              companyId,
+              isLead: true,
+              approved: true,
+            },
+          });
+          if (!isLead) {
+            throw new ForbiddenException(
+              'Qadoqlashni bekor qilish faqat asosiy qadoqlovchiga ruxsat',
+            );
+          }
+        } else {
+          const isActive = await this.itemPackagerRepo.exists({
+            where: {
+              orderItemId: item.id,
+              workerId: user.userId,
+              companyId,
+              approved: true,
+            },
+          });
+          if (!isActive) {
+            throw new ForbiddenException(
+              'Faqat shu buyumdagi faol qadoqlovchi «qadoqlandi»ni bekor qila oladi',
+            );
+          }
+        }
+      }
+    }
+
+    // «Qadoqlandi» bekor — faqat yetkazish boshlanganidan keyin taqiqlanadi
+    if (kind === 'pack_complete') {
+      const orderStatus = item.order?.status;
+      if (
+        orderStatus === OrderLifecycleStatus.OUT_FOR_DELIVERY ||
+        orderStatus === OrderLifecycleStatus.COMPLETED
+      ) {
+        throw new BadRequestException(
+          'Buyurtma yetkazishga chiqqan — «qadoqlandi»ni bekor qilib bo‘lmaydi',
+        );
+      }
+    }
+
+    const fromStatus = item.itemStatus;
+    item.itemStatus = to;
+    if (kind === 'wash_start') {
+      item.workerId = null;
+      item.washingStartedAt = null;
+      item.washedAt = null;
+    }
+    if (kind === 'wash_complete') {
+      item.washedAt = null;
+      clearItemStageLocations(item, 'drying');
+    }
+    if (kind === 'pack_start') {
+      item.packagerId = null;
+      item.packagingStartedAt = null;
+      item.packagedAt = null;
+      // Javon qadoqlash yakunida — boshlash bekorida tozalash ixtiyoriy
+    }
+    if (kind === 'pack_complete') {
+      item.packagedAt = null;
+      clearItemStageLocations(item, 'rack');
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.save(item);
+      if (kind === 'wash_start') {
+        await manager.delete(OrderItemWasher, {
+          orderItemId: item.id,
+          companyId,
+        });
+      }
+      if (kind === 'wash_complete') {
+        await manager.delete(OrderItemWorkLog, {
+          orderItemId: item.id,
+          companyId,
+          role: WorkLogRole.WASHER,
+          status: WorkLogStatus.COUNTED,
+        });
+      }
+      if (kind === 'pack_start') {
+        await manager.delete(OrderItemPackager, {
+          orderItemId: item.id,
+          companyId,
+        });
+      }
+      if (kind === 'pack_complete') {
+        await manager.delete(OrderItemWorkLog, {
+          orderItemId: item.id,
+          companyId,
+          role: WorkLogRole.PACKAGER,
+          status: WorkLogStatus.COUNTED,
+        });
+      }
+      await this.activityLogService.log(
+        {
+          orderId: item.orderId,
+          activityType: OrderActivityType.ITEM_STATUS_CHANGED,
+          orderItemId: item.id,
+          shortId: item.shortId,
+          fromStatus,
+          toStatus: to,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: { undo: true, undoKind: kind },
+        },
+        manager,
+      );
+
+      await this.support.syncOrderStatus(item.orderId, user, manager);
+    });
+
+    return this.itemRepo.findOne({ where: { id: item.id, companyId } });
+  }
+
+  /** O‘z qo‘shilish so‘rovini yoki (asosiy emas) jamoa a’zoligini bekor qilish. */
+
+  /** O‘z qo‘shilish so‘rovini yoki (asosiy emas) jamoa a’zoligini bekor qilish. */
+  async cancelOwnWashJoin(itemId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const item = await this.itemRepo.findOne({
+      where: { id: itemId, companyId },
+    });
+    if (!item) throw new NotFoundException('Buyum topilmadi');
+    const row = await this.itemWasherRepo.findOne({
+      where: { orderItemId: item.id, workerId: user.userId, companyId },
+    });
+    if (!row) throw new NotFoundException('Siz bu buyumda emassiz');
+    if (row.isLead) {
+      throw new BadRequestException(
+        'Asosiy yuvuvchi jamoadan chiqa olmaydi — «Yuvishni bekor qilish»ni ishlating',
+      );
+    }
+    await this.dataSource.transaction(async (manager) => {
+      await manager.delete(OrderItemWasher, { id: row.id });
+      if (row.approved) {
+        await this.support.recomputeWasherShares(item.id, manager);
+      }
+    });
+    await this.activityLogService.log({
+      orderId: item.orderId,
+      activityType: OrderActivityType.WASHER_REMOVED,
+      orderItemId: item.id,
+      shortId: item.shortId,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: { selfCancel: true, wasPending: !row.approved },
+    });
+    return { ok: true };
+  }
+
+  async cancelOwnPackagingJoin(itemId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const item = await this.itemRepo.findOne({
+      where: { id: itemId, companyId },
+    });
+    if (!item) throw new NotFoundException('Buyum topilmadi');
+    const row = await this.itemPackagerRepo.findOne({
+      where: { orderItemId: item.id, workerId: user.userId, companyId },
+    });
+    if (!row) throw new NotFoundException('Siz bu buyumda emassiz');
+    if (row.isLead) {
+      throw new BadRequestException(
+        'Asosiy qadoqlovchi jamoadan chiqa olmaydi — «Qadoqlashni bekor qilish»ni ishlating',
+      );
+    }
+    await this.dataSource.transaction(async (manager) => {
+      await manager.delete(OrderItemPackager, { id: row.id });
+      if (row.approved) {
+        await this.recomputePackagerShares(item.id, manager);
+      }
+    });
+    await this.activityLogService.log({
+      orderId: item.orderId,
+      activityType: OrderActivityType.PACKAGER_REMOVED,
+      orderItemId: item.id,
+      shortId: item.shortId,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: { selfCancel: true, wasPending: !row.approved },
+    });
+    return { ok: true };
+  }
+
+  /**
+   * Boshqa qadoqlovchi qadoqlanayotgan buyumga qo'shilish uchun SO'ROV yuboradi.
+   */
+
+  /**
+   * Boshqa qadoqlovchi qadoqlanayotgan buyumga qo'shilish uchun SO'ROV yuboradi.
+   */
+  async joinPackaging(itemId: string, user: AuthUser) {
+    if (
+      user.role !== UserRole.PACKAGER &&
+      user.role !== UserRole.COMPANY_ADMIN
+    ) {
+      throw new ForbiddenException("Faqat qadoqlovchi qo'shila oladi");
+    }
+
+    const companyId = this.tenantService.requireCompanyId();
+    const item = await this.itemRepo.findOne({
+      where: { id: itemId, companyId },
+    });
+    if (!item) throw new NotFoundException('Buyum topilmadi');
+    if (item.itemStatus !== OrderLifecycleStatus.PACKAGING) {
+      throw new BadRequestException(
+        "Faqat qadoqlanayotgan buyumga qo'shilish mumkin",
+      );
+    }
+
+    const existing = await this.itemPackagerRepo.findOne({
+      where: { orderItemId: item.id, workerId: user.userId, companyId },
+    });
+    if (existing) {
+      throw new BadRequestException(
+        existing.approved
+          ? 'Siz allaqachon bu buyumni qadoqlayapsiz'
+          : "Sizning so'rovingiz allaqachon yuborilgan, tasdiq kutilmoqda",
+      );
+    }
+
+    await this.itemPackagerRepo.save(
+      this.itemPackagerRepo.create({
+        companyId,
+        orderItemId: item.id,
+        workerId: user.userId,
+        isLead: false,
+        approved: false,
+        share: '0',
+      }),
+    );
+
+    const joiner = await this.support.findUserSummary(user.userId);
+    // So'rov shu buyumning asosiy qadoqlovchisiga boradi (u tasdiqlaydi).
+    const lead = await this.itemPackagerRepo.findOne({
+      where: { orderItemId: item.id, companyId, isLead: true },
+    });
+    await this.activityLogService.log({
+      orderId: item.orderId,
+      activityType: OrderActivityType.PACKAGER_JOIN_REQUESTED,
+      orderItemId: item.id,
+      shortId: item.shortId,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        packagerName: joiner?.fullName ?? null,
+        leadPackagerId: lead?.workerId ?? null,
+      },
+    });
+
+    return this.itemRepo.findOne({
+      where: { id: item.id, companyId },
+      relations: ['packagers', 'packagers.worker'],
+    });
+  }
+
+  async approvePackager(itemId: string, workerId: string, user: AuthUser) {
+    const { item, companyId } = await this.assertPackagerManager(itemId, user);
+
+    const request = await this.itemPackagerRepo.findOne({
+      where: { orderItemId: item.id, workerId, companyId },
+    });
+    if (!request) throw new NotFoundException("Qo'shilish so'rovi topilmadi");
+    if (request.approved) {
+      throw new BadRequestException('Bu qadoqlovchi allaqachon tasdiqlangan');
+    }
+
+    let count = 0;
+    await this.dataSource.transaction(async (manager) => {
+      request.approved = true;
+      await manager.save(request);
+      await this.recomputePackagerShares(item.id, manager);
+      count = await manager.count(OrderItemPackager, {
+        where: { orderItemId: item.id, approved: true },
+      });
+    });
+
+    const packager = await this.support.findUserSummary(workerId);
+    await this.activityLogService.log({
+      orderId: item.orderId,
+      activityType: OrderActivityType.PACKAGER_JOINED,
+      orderItemId: item.id,
+      shortId: item.shortId,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        workerId,
+        packagerName: packager?.fullName ?? null,
+        packagerCount: count,
+      },
+    });
+
+    return this.itemRepo.findOne({
+      where: { id: item.id, companyId },
+      relations: ['packagers', 'packagers.worker'],
+    });
+  }
+
+  async rejectPackager(itemId: string, workerId: string, user: AuthUser) {
+    const { item, companyId } = await this.assertPackagerManager(itemId, user);
+
+    const row = await this.itemPackagerRepo.findOne({
+      where: { orderItemId: item.id, workerId, companyId },
+    });
+    if (!row) throw new NotFoundException('Qadoqlovchi topilmadi');
+    if (row.isLead) {
+      throw new BadRequestException(
+        "Asosiy qadoqlovchini olib tashlab bo'lmaydi",
+      );
+    }
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.delete(OrderItemPackager, { id: row.id });
+      await this.recomputePackagerShares(item.id, manager);
+    });
+
+    const packager = await this.support.findUserSummary(workerId);
+    await this.activityLogService.log({
+      orderId: item.orderId,
+      activityType: OrderActivityType.PACKAGER_REMOVED,
+      orderItemId: item.id,
+      shortId: item.shortId,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        packagerName: packager?.fullName ?? null,
+        wasPending: !row.approved,
+      },
+    });
+
+    return this.itemRepo.findOne({
+      where: { id: item.id, companyId },
+      relations: ['packagers', 'packagers.worker'],
+    });
+  }
+
+  async setPackagers(
+    itemId: string,
+    workerIds: string[],
+    user: AuthUser,
+    shares?: { workerId: string; percent: number }[],
+  ) {
+    const { item, companyId } = await this.assertPackagerManager(itemId, user);
+
+    const rows = await this.itemPackagerRepo.find({
+      where: { orderItemId: item.id, companyId },
+    });
+    const lead = rows.find((r) => r.isLead);
+    const leadId = lead?.workerId;
+
+    const validIds = await this.resolvePackagerIds(
+      workerIds.filter((id) => id !== leadId),
+      companyId,
+    );
+    const targetActive = new Set<string>(validIds);
+    if (leadId) targetActive.add(leadId);
+
+    const existingById = new Map(rows.map((r) => [r.workerId, r]));
+
+    await this.dataSource.transaction(async (manager) => {
+      for (const row of rows) {
+        if (row.isLead) continue;
+        if (!targetActive.has(row.workerId)) {
+          await manager.delete(OrderItemPackager, { id: row.id });
+        }
+      }
+      for (const workerId of targetActive) {
+        const existing = existingById.get(workerId);
+        if (!existing) {
+          await manager.save(
+            manager.create(OrderItemPackager, {
+              companyId,
+              orderItemId: item.id,
+              workerId,
+              isLead: false,
+              approved: true,
+              share: '1',
+            }),
+          );
+        } else if (!existing.approved) {
+          existing.approved = true;
+          await manager.save(existing);
+        }
+      }
+      if (shares?.length) {
+        await this.applyPackagerShares(item.id, shares, manager);
+      } else {
+        await this.recomputePackagerShares(item.id, manager);
+      }
+    });
+
+    await this.activityLogService.log({
+      orderId: item.orderId,
+      activityType: OrderActivityType.PACKAGER_JOINED,
+      orderItemId: item.id,
+      shortId: item.shortId,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: {
+        packagersUpdated: true,
+        packagerCount: targetActive.size,
+        sharesManual: Boolean(shares?.length),
+      },
+    });
+
+    return this.itemRepo.findOne({
+      where: { id: item.id, companyId },
+      relations: ['packagers', 'packagers.worker'],
+    });
+  }
+
+  async assertPackagerManager(itemId: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const item = await this.itemRepo.findOne({
+      where: { id: itemId, companyId },
+    });
+    if (!item) throw new NotFoundException('Buyum topilmadi');
+
+    if (user.role === UserRole.COMPANY_ADMIN) {
+      return { item, companyId };
+    }
+    if (user.role === UserRole.PACKAGER) {
+      const isLead = await this.itemPackagerRepo.exists({
+        where: {
+          orderItemId: item.id,
+          workerId: user.userId,
+          isLead: true,
+          companyId,
+        },
+      });
+      if (isLead) return { item, companyId };
+    }
+    throw new ForbiddenException(
+      'Faqat asosiy qadoqlovchi yoki admin qadoqlovchilarni boshqara oladi',
+    );
+  }
+
+  async resolvePackagerIds(
+    ids: string[],
+    companyId: string,
+  ): Promise<string[]> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return [];
+    const users = await this.userRepo.find({
+      where: {
+        id: In(unique),
+        companyId,
+        role: UserRole.PACKAGER,
+        isActive: true,
+      },
+      select: ['id'],
+    });
+    return users.map((u) => u.id);
+  }
+
+  async rewashItem(itemId: string, dto: RewashItemDto, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const item = await this.itemRepo.findOne({
+      where: { id: itemId, companyId },
+      relations: ['order'],
+    });
+    if (!item) throw new NotFoundException('Buyum topilmadi');
+
+    const { category, extras, note } = this.support.resolveRewashCategories(
+      dto.category,
+      dto.extraCategories,
+      dto.note,
+    );
+
+    return this.updateItemStatus(
+      itemId,
+      {
+        status: OrderLifecycleStatus.QUEUED,
+        rewashReason: note ?? undefined,
+        rewashCategory: category,
+        rewashExtraCategories: extras,
+        rewashPhotos: dto.photos,
+      },
+      user,
+    );
+  }
+
+  /**
+   * Tahrir faqat TIRIK buyurtmada. Ikkala terminal holat ham yopiq:
+   * yopilgan (COMPLETED) va bekor qilingan (CANCELLED).
+   *
+   * CANCELLED ilgari e'tibordan chetda qolgan edi va oqibati jimgina edi:
+   * `resolveAddedItemStatus` bekor qilingan buyurtma uchun hech bir shoxga
+   * tushmay QUEUED qaytarardi, ya'ni qo'shilgan buyum yuvuvchi navbatida
+   * paydo bo'lardi — bekor qilingan buyurtmaniki bo'la turib. Summa ham
+   * qayta hisoblanib, bekor qilingan buyurtmaning puli o'zgarardi.
+   */
+
+  async updateItemStatus(
+    itemId: string,
+    dto: UpdateItemStatusDto,
+    user: AuthUser,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const item = await this.itemRepo.findOne({
+      where: { id: itemId, companyId },
+      relations: ['order'],
+    });
+    if (!item) {
+      throw new NotFoundException('Buyum topilmadi');
+    }
+
+    const isRewash =
+      (item.itemStatus === OrderLifecycleStatus.PACKAGED ||
+        item.itemStatus === OrderLifecycleStatus.WASHED) &&
+      (dto.status === OrderLifecycleStatus.WASHING ||
+        dto.status === OrderLifecycleStatus.QUEUED);
+
+    this.lifecycleService.assertTransition(
+      item.itemStatus,
+      dto.status,
+      isRewash,
+    );
+    this.lifecycleService.assertRoleCanTransition(user.role, dto.status);
+    this.assertDriverAssignment(item.order, item.itemStatus, dto.status, user);
+
+    // Qayta yuvishda: avval o'sha buyumni yuvgan yuvuvchi(lar)ni bildirishnoma
+    // uchun o'chirilishdan oldin saqlab qolamiz.
+    let rewashWasherIds: string[] = [];
+    if (isRewash) {
+      const activeWashers = await this.itemWasherRepo.find({
+        where: { orderItemId: item.id, companyId, approved: true },
+        select: ['workerId'],
+      });
+      rewashWasherIds = activeWashers.map((w) => w.workerId);
+
+      item.isRewash = true;
+      item.kpiCounted = false;
+      item.workerId = null;
+      item.packagerId = null;
+      clearItemStageLocations(item);
+      item.rewashRequestedById = user.userId;
+      item.rewashRequestedByRole = user.role;
+      // Qayta yuvish sababi — intake NUQSON (defectNote) dan alohida maydonda.
+      item.rewashReason = dto.rewashReason?.trim() || null;
+      item.rewashCategory = dto.rewashCategory ?? RewashCategory.OTHER;
+      item.rewashExtraCategories = dto.rewashExtraCategories ?? [];
+      if (item.rewashCategory === RewashCategory.OTHER && !item.rewashReason) {
+        throw new BadRequestException(
+          '«Boshqa» kategoriyasi uchun izoh majburiy',
+        );
+      }
+      item.rewashPhotos = dto.rewashPhotos ?? [];
+    }
+
+    if (
+      dto.status === OrderLifecycleStatus.WASHING &&
+      user.role === UserRole.WASHER
+    ) {
+      item.workerId = user.userId;
+      if (!item.isRewash) {
+        item.kpiCounted = true;
+      }
+    }
+
+    if (
+      dto.status === OrderLifecycleStatus.WASHED &&
+      user.role === UserRole.WASHER
+    ) {
+      const isActiveWasher = await this.itemWasherRepo.exists({
+        where: {
+          orderItemId: item.id,
+          workerId: user.userId,
+          approved: true,
+          companyId,
+        },
+      });
+      if (!isActiveWasher) {
+        throw new ForbiddenException(
+          'Bu buyumni faqat unga biriktirilgan (tasdiqlangan) yuvuvchi yakunlay oladi',
+        );
+      }
+    }
+
+    if (
+      dto.status === OrderLifecycleStatus.PACKAGING &&
+      user.role === UserRole.PACKAGER
+    ) {
+      item.packagerId = user.userId;
+    }
+
+    if (
+      dto.status === OrderLifecycleStatus.PACKAGED &&
+      user.role === UserRole.PACKAGER
+    ) {
+      const isActivePackager = await this.itemPackagerRepo.exists({
+        where: {
+          orderItemId: item.id,
+          workerId: user.userId,
+          approved: true,
+          companyId,
+        },
+      });
+      if (!isActivePackager) {
+        throw new ForbiddenException(
+          'Bu buyumni faqat unga biriktirilgan (tasdiqlangan) qadoqlovchi yakunlay oladi',
+        );
+      }
+      item.rackNumber = dto.rackNumber ?? item.rackNumber;
+    }
+
+    if (dto.evidenceUrl) {
+      item.evidenceUrl = dto.evidenceUrl;
+      item.evidenceNote = dto.evidenceNote ?? null;
+    }
+
+    if (dto.status === OrderLifecycleStatus.WASHED) {
+      if (dto.dryingLocation !== undefined) {
+        item.dryingLocation = dto.dryingLocation ?? null;
+      }
+      item.washedAt = new Date();
+      // Yuvish yakunlandi — qayta yuvilgan bo'lsa ham KPI'ga qaytadi.
+      item.kpiCounted = true;
+    }
+    if (dto.status === OrderLifecycleStatus.PACKAGED) {
+      item.packagedAt = new Date();
+    }
+
+    const fromStatus = item.itemStatus;
+    applyItemStageTimestamps(item, dto.status);
+    item.itemStatus = dto.status;
+    const restartWash =
+      dto.status === OrderLifecycleStatus.WASHING &&
+      user.role === UserRole.WASHER;
+    const restartPackaging =
+      dto.status === OrderLifecycleStatus.PACKAGING &&
+      user.role === UserRole.PACKAGER;
+    await this.dataSource.transaction(async (manager) => {
+      await manager.save(item);
+      if (isRewash) {
+        // Qayta yuvishga qaytdi — bajarilgan ish yozuvlarini RETURNED ga o'tkazamiz
+        // (o'chirmasdan): ish "Bajarilgan"da qoladi, KPI'ga hisoblanmaydi.
+        await this.support.markWorkCompletionsReturned(
+          manager,
+          item.id,
+          companyId,
+          user.role,
+          user.userId,
+          item.rewashReason,
+          item.rewashCategory,
+          item.rewashExtraCategories ?? [],
+        );
+        // Qayta yuvishda eski yuvuvchilar va qadoqlovchilar KPI kreditini yo'qotadi
+        await manager.delete(OrderItemWasher, { orderItemId: item.id });
+        await manager.delete(OrderItemPackager, { orderItemId: item.id });
+      }
+      // Yuvish/qadoqlash yakunlanganda — bajarilgan ish jurnaliga COUNTED yozuv.
+      if (dto.status === OrderLifecycleStatus.WASHED) {
+        await this.support.recordWorkCompletions(
+          manager,
+          item,
+          WorkLogRole.WASHER,
+        );
+      }
+      if (dto.status === OrderLifecycleStatus.PACKAGED) {
+        await this.support.recordWorkCompletions(
+          manager,
+          item,
+          WorkLogRole.PACKAGER,
+        );
+      }
+      if (restartWash) {
+        const already = await manager.findOne(OrderItemWasher, {
+          where: { orderItemId: item.id, workerId: user.userId },
+        });
+        if (!already) {
+          // Qayta boshlagan yuvuvchi yangi asosiy yuvuvchi bo'ladi
+          await manager.save(
+            manager.create(OrderItemWasher, {
+              companyId,
+              orderItemId: item.id,
+              workerId: user.userId,
+              isLead: true,
+              approved: true,
+              share: '1',
+            }),
+          );
+        }
+        await this.support.recomputeWasherShares(item.id, manager);
+      }
+      if (restartPackaging) {
+        const already = await manager.findOne(OrderItemPackager, {
+          where: { orderItemId: item.id, workerId: user.userId },
+        });
+        if (!already) {
+          await manager.save(
+            manager.create(OrderItemPackager, {
+              companyId,
+              orderItemId: item.id,
+              workerId: user.userId,
+              isLead: true,
+              approved: true,
+              share: '1',
+            }),
+          );
+        }
+        await this.recomputePackagerShares(item.id, manager);
+      }
+      await this.activityLogService.log(
+        {
+          orderId: item.orderId,
+          activityType: OrderActivityType.ITEM_STATUS_CHANGED,
+          orderItemId: item.id,
+          shortId: item.shortId,
+          fromStatus,
+          toStatus: dto.status,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            rackNumber: dto.rackNumber ?? item.rackNumber,
+            evidenceUrl: dto.evidenceUrl ?? null,
+            evidenceNote: dto.evidenceNote ?? null,
+            isRewash,
+            washerIds: isRewash ? rewashWasherIds : undefined,
+            // Quritish: qayerga qo'yildi va qachondan hisoblanadi. Bildirishnoma
+            // shu ikkisidan «qachon qadoqlashga tayyor bo'ladi»ni chiqaradi.
+            dryingLocation: item.dryingLocation ?? null,
+            washedAt: item.washedAt ? item.washedAt.toISOString() : null,
+          },
+        },
+        manager,
+      );
+
+      await this.support.syncOrderStatus(item.orderId, user, manager);
+    });
+
+    return item;
+  }
+
+  async lookupAndUpdateByShortId(
+    shortId: string,
+    dto: UpdateItemStatusDto,
+    user: AuthUser,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const item = await this.itemRepo.findOne({
+      where: { companyId, shortId },
+    });
+    if (!item) {
+      throw new NotFoundException('Buyum topilmadi');
+    }
+    return this.updateItemStatus(item.id, dto, user);
+  }
+
+  /**
+   * Tanlangan buyumlarni yangi bog'langan sub-buyurtmaga ko'chiradi.
+   * Chegirma ulushga mutanosib bo'linib, ota-buyurtmadan ayiriladi.
+   * Buyum holatlari va summalar CHAQIRUVCHIDA (recalculateOrderTotal/syncOrderStatus)
+   * moslanadi — bu metod faqat sub-buyurtma yaratish + buyumlarni ko'chirish
+   * tranzaksiyasini bajaradi va yangi sub-buyurtmani qaytaradi.
+   */
+  /**
+   * `manager` berilsa chaqiruvchining tranzaksiyasiga QO'SHILADI, aks holda
+   * o'zi ochadi. Ajratish ikki buyurtmaning summasini o'zgartiradi, shuning
+   * uchun u chaqiruvchining qayta hisoblashi bilan bitta yozuvda bo'lishi
+   * kerak — aks holda ajratilgan, lekin summasi hisoblanmagan sub-buyurtma
+   * qolib ketardi.
+   */
+
+  assertDriverAssignment(
+    order: Order,
+    current: OrderLifecycleStatus,
+    next: OrderLifecycleStatus,
+    user: AuthUser,
+  ) {
+    if (user.role !== UserRole.DRIVER) return;
+
+    const pickupFlow = [
+      OrderLifecycleStatus.PENDING,
+      OrderLifecycleStatus.IN_TRANSIT,
+      OrderLifecycleStatus.QUEUED,
+    ];
+    const deliveryFlow = [
+      OrderLifecycleStatus.READY_FOR_DELIVERY,
+      OrderLifecycleStatus.OUT_FOR_DELIVERY,
+      OrderLifecycleStatus.COMPLETED,
+    ];
+
+    if (pickupFlow.includes(current) || pickupFlow.includes(next)) {
+      if (order.driverId !== user.userId) {
+        throw new ForbiddenException(
+          'Bu olib kelish vazifasi sizga tayinlanmagan',
+        );
+      }
+    }
+
+    if (deliveryFlow.includes(current) || deliveryFlow.includes(next)) {
+      if (!order.deliveryDriverId) return;
+      if (order.deliveryDriverId !== user.userId) {
+        throw new ForbiddenException(
+          'Bu yetkazish vazifasi sizga tayinlanmagan',
+        );
+      }
+    }
+  }
+}

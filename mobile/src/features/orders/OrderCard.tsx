@@ -12,8 +12,9 @@ import {
 import { View } from "react-native";
 import {
   resolveOrderPaymentDisplay,
+  resolveOrderPaymentCaption,
   type Order,
-  type OrderPaymentDisplayState,
+  type OrderPaymentCaption,
 } from "@/modules/orders";
 import { resolveOrderHighlightTone } from "@/modules/orders/utils/order-highlight";
 import { OrderHighlightStrip } from "./OrderHighlightStrip";
@@ -34,25 +35,25 @@ const INTENT_ICON: Record<IntakeIntent, typeof PackagePlus> = {
   rework: RefreshCw,
   storage: Inbox,
   reschedule: Truck,
+  customer: PackagePlus,
   unknown: HelpCircle,
 };
 
-function paymentCaption(
-  state: OrderPaymentDisplayState,
-  remaining: number,
+function paymentCaptionText(
+  caption: OrderPaymentCaption,
   t: (key: string) => string,
   money: (value: number) => string,
 ): { text: string; tone: "destructive" | "success" | "muted" } {
-  if (state === "due") {
+  if (caption.kind === "due") {
     return {
-      text: `${t("common.fields.remaining")}: ${money(remaining)}`,
+      text: `${t("common.fields.remaining")}: ${money(caption.remaining)}`,
       tone: "destructive",
     };
   }
-  if (state === "paid") {
-    return { text: t("common.fields.paid"), tone: "success" };
+  if (caption.kind === "paid") {
+    return { text: t("orders.payment.settled"), tone: "success" };
   }
-  if (state === "waived") {
+  if (caption.kind === "waived") {
     return { text: t("common.fields.waived"), tone: "muted" };
   }
   return { text: t("orders.payment.unpriced"), tone: "muted" };
@@ -94,9 +95,8 @@ export function OrderCard({ order }: { order: Order }) {
   const pendingRows = (["cash", "click", "terminal"] as const).filter(
     (method) => pending[method] > 0,
   );
-  const caption = paymentCaption(
-    payment.state,
-    payment.remaining,
+  const caption = paymentCaptionText(
+    resolveOrderPaymentCaption(payment),
     t,
     formatMoney,
   );

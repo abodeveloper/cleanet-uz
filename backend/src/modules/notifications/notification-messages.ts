@@ -13,20 +13,23 @@
  * `frontend/src/i18n/locales/*` dagi `notif` blokiga to'rtala tilda yozing.
  */
 export const NOTIFICATION_MESSAGE_KEYS = [
+  'item_not_arrived',
+  'item_not_arrived_watch',
+  'item_extra_arrived',
+  'item_extra_arrived_watch',
+  'item_lost',
+  'item_found',
+  'item_cancelled',
   // Yangi buyurtma
   'new_order_open',
   'new_order_open_express',
   'new_order_open_urgent',
   'onsite_order_open',
-  'onsite_order_open_express',
-  'onsite_order_open_urgent',
   // Tayinlash
   'pickup_assigned',
   'pickup_assigned_express',
   'pickup_assigned_urgent',
   'onsite_assigned',
-  'onsite_assigned_express',
-  'onsite_assigned_urgent',
   // Vazifa boshqa xodimga o'tdi — avvalgisiga xabar
   'pickup_unassigned',
   'onsite_unassigned',
@@ -66,7 +69,20 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'intake_pending_pickup',
   'intake_pending_rework',
   'intake_pending_not_accepted',
+  'customer_dropoff_waiting',
+  'customer_dropoff_waiting_express',
+  'customer_dropoff_waiting_urgent',
   'returned_for_rewash',
+  // Sexdan berish (dual)
+  'dispatch_staff_handed',
+  'dispatch_staff_handed_watch',
+  'dispatch_driver_received',
+  'dispatch_driver_received_watch',
+  'dispatch_confirmed',
+  'dispatch_confirmed_driver',
+  'dispatch_undone_staff',
+  'dispatch_undone_driver',
+  'dispatch_undone_rejected',
   // To'lov
   'payment_received',
   'payment_received_advance',
@@ -108,18 +124,17 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'delivery_reminder_open',
   'storage_prior',
   'storage_today',
+  'promise_prior',
+  'promise_today',
+  'promise_overdue',
   'followup_reminder',
   'quality_call_reminder',
   'quality_complaint',
   'express_waiting',
-  'express_waiting_onsite',
   // Nazorat varianti: operator/rahbar ishni O'ZI bajarmaydi — unga boshqa matn
   'express_waiting_watch',
-  'express_waiting_onsite_watch',
   'urgent_waiting',
-  'urgent_waiting_onsite',
   'urgent_waiting_watch',
-  'urgent_waiting_onsite_watch',
   'order_marked_urgent',
   'order_marked_urgent_watch',
   'order_urgent_cleared',
@@ -139,6 +154,11 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'urgent_stuck_pack_watch',
   'debt_prior',
   'debt_today',
+  // Chiqim: tasdiq kutmoqda / tasdiqlandi / rad etildi
+  'expense_pending',
+  'expense_pending_employee',
+  'expense_approved',
+  'expense_rejected',
 ] as const;
 
 export type NotificationMessageKey = (typeof NOTIFICATION_MESSAGE_KEYS)[number];

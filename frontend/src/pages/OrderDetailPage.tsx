@@ -29,6 +29,8 @@ import {
   MessageSquare,
   MoreHorizontal,
   Package,
+  PackageSearch,
+  PackageX,
   PauseCircle,
   Pencil,
   Eye,
@@ -61,16 +63,17 @@ import {
   useAssignDeliveryDriver,
   useAssignPickupDriver,
   useAssignOnSiteWasher,
-  useConfirmCustomerCollect,
   useUpdateLogisticsMode,
   useOrderFormData,
   useDeleteOrderItem,
+  useItemRemoval,
   useUpdateIntakeLocation,
   type CompletePaymentFormData,
   type OrderItem,
   type OrderPayment,
   resolveOrderPaymentDisplay,
   resolveOrderActions,
+  resolveOrderItemActions,
   formatShortId,
 } from "@/modules/orders";
 import { FormDialog } from "@/components/forms";
@@ -81,6 +84,10 @@ import {
   ConfirmDialog,
 } from "@/components/common";
 import { HandoverConfirmDialog } from "@/components/payments/HandoverConfirmDialog";
+import {
+  ItemRemovalDialog,
+  type ItemRemovalMode,
+} from "@/components/orders/ItemRemovalDialog";
 import { RefundDialog } from "@/components/payments/RefundDialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -151,7 +158,11 @@ import {
   resolveOrderStatusLabels,
 } from "@/lib/order-status-labels";
 import { RewashBadge } from "./tasks/TaskCards";
-import { useConfirmHandover } from "@/modules/payments";
+import {
+  useConfirmHandover,
+  useResolveDigitalHandover,
+} from "@/modules/payments";
+import { mediaUrl } from "@/lib/media-url";
 import { OrderPricingCard } from "@/components/orders/OrderPricingCard";
 import { OrderActivityTimeline } from "@/components/orders/OrderActivityTimeline";
 import { OrderStageTimeline } from "@/components/orders/OrderStageTimeline";
@@ -604,10 +615,16 @@ export function OrderDetailPage() {
   const assignDeliveryDriver = useAssignDeliveryDriver(id ?? "");
   const assignPickupDriver = useAssignPickupDriver(id ?? "");
   const assignOnSiteWasher = useAssignOnSiteWasher(id ?? "");
-  const confirmCustomerCollect = useConfirmCustomerCollect(id ?? "");
   const updateLogisticsMode = useUpdateLogisticsMode(id ?? "");
   const deleteOrderItem = useDeleteOrderItem(id ?? "");
+  const itemRemoval = useItemRemoval(id ?? "");
+  // Buyurtmadan chiqarilgan buyum oxirgi TIRIK buyum bo'lsa, server uni rad
+  // etadi (buyurtmaning o'zini bekor qilish kerak) — menyuda ham ko'rsatmaymiz.
+  const liveItemCount = (order?.items ?? []).filter(
+    (i) => i.itemStatus !== "cancelled" && i.itemStatus !== "lost",
+  ).length;
   const confirmHandover = useConfirmHandover();
+  const resolveDigital = useResolveDigitalHandover();
 
   const [selectedReady, setSelectedReady] = useState<string[]>([]);
   const [paymentOpen, setPaymentOpen] = useState(false);
@@ -630,6 +647,11 @@ export function OrderDetailPage() {
   const [editingDefect, setEditingDefect] = useState<OrderItem | null>(null);
   const [editingRack, setEditingRack] = useState<OrderItem | null>(null);
   const [deletingItem, setDeletingItem] = useState<OrderItem | null>(null);
+  // Buyumni buyurtmadan chiqarish: bekor qilish yoki yo'qolgan deb belgilash.
+  const [removingItem, setRemovingItem] = useState<{
+    item: OrderItem;
+    mode: ItemRemovalMode;
+  } | null>(null);
   const [managingWashers, setManagingWashers] = useState<OrderItem | null>(
     null,
   );
@@ -647,7 +669,6 @@ export function OrderDetailPage() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelCategory, setCancelCategory] = useState("");
   const [cancelReason, setCancelReason] = useState("");
-  const [collectConfirmOpen, setCollectConfirmOpen] = useState(false);
   const [confirmingPayment, setConfirmingPayment] =
     useState<OrderPayment | null>(null);
   const [refundingPayment, setRefundingPayment] = useState<OrderPayment | null>(
@@ -740,11 +761,16 @@ export function OrderDetailPage() {
       permissions,
       allowedActions,
     ),
+    canRemoveItem: canDoAction(
+      user?.role,
+      "order_item_remove",
+      permissions,
+      allowedActions,
+    ),
   });
   const canAssignDelivery = actions.assignDeliveryDriver;
   const canAssignPickup = actions.assignPickupDriver;
   const canConfirmCustomerDropOff = actions.customerDropOff;
-  const canConfirmCustomerCollect = actions.customerCollect;
   const canChangePickupMode = actions.changePickupMode;
   const canChangeDeliveryMode = actions.changeDeliveryMode;
   const isOnSite = (order.fulfillmentMode ?? "workshop") === "on_site";
@@ -755,7 +781,9 @@ export function OrderDetailPage() {
   );
   const canAssignOnSiteWasher = actions.assignOnSiteWasher;
   const canEditOrder = actions.editOrder;
-  const canMarkUrgent = actions.markUrgent;
+  // Joyida yuvishda shoshilinch YO'Q — navbat emas, tashrif jadvali:
+  // «tezroq» degani tashrif vaqtini oldinga surish (server ham rad etadi).
+  const canMarkUrgent = actions.markUrgent && !isOnSite;
   const canCancelOrder = actions.cancel;
 
   const handleCancelOrder = async () => {
@@ -885,8 +913,7 @@ export function OrderDetailPage() {
     canManageOrderFlow &&
     selectedReady.length > 0 &&
     selectedReady.length < order.items.length;
-  const showNextStep =
-    showDropOff || canConfirmCustomerCollect || Boolean(actions.closeOrder);
+  const showNextStep = showDropOff || Boolean(actions.closeOrder);
 
   return (
     <div className={cn("space-y-6", showNextStep && "lg:pb-24")}>
@@ -928,6 +955,11 @@ export function OrderDetailPage() {
               <DeadlineBadge
                 deliveryScheduledAt={order.deliveryScheduledAt}
                 promisedAt={order.promisedAt}
+                status={order.status}
+                deliveredAt={order.deliveredAt}
+                completedAt={order.completedAt}
+                fulfillmentMode={order.fulfillmentMode}
+                pickedUpAt={order.pickedUpAt}
               />
             </div>
             <div className="flex flex-wrap items-center gap-2.5 text-sm">
@@ -1012,7 +1044,7 @@ export function OrderDetailPage() {
           </div>
         </div>
 
-        {order.isUrgent && order.status !== "cancelled" ? (
+        {order.isUrgent && !isOnSite && order.status !== "cancelled" ? (
           <div className="flex w-full items-start gap-2 rounded-lg border border-red-200/80 bg-red-50 px-3 py-2.5 text-sm text-red-900 dark:border-red-400/30 dark:bg-red-950/40 dark:text-red-100">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <p className="min-w-0 flex-1 leading-snug">
@@ -1081,24 +1113,6 @@ export function OrderDetailPage() {
             <Button onClick={() => setCustomerDropOffOpen(true)}>
               <Package size={16} />
               {t("orderDetail.actions.customerDropoff")}
-            </Button>
-          }
-        />
-      ) : canConfirmCustomerCollect ? (
-        <OrderNextStepBar
-          icon={CheckCircle2}
-          title={t("orderDetail.task.collectTitle")}
-          hint={t("orderDetail.task.collectHint")}
-          sidebarCollapsed={sidebarCollapsed}
-          action={
-            <Button
-              onClick={() => setCollectConfirmOpen(true)}
-              disabled={confirmCustomerCollect.isPending}
-            >
-              <CheckCircle2 size={16} />
-              {confirmCustomerCollect.isPending
-                ? t("orderDetail.actions.customerCollecting")
-                : t("orderDetail.actions.customerCollect")}
             </Button>
           }
         />
@@ -1489,8 +1503,12 @@ export function OrderDetailPage() {
                 }
               />
             ) : null}
+            {/* Tashrif belgilanmagan bo'lsa ham qator turadi: joyida
+                yuvishda muddatni qo'yishning YAGONA yo'li shu maydon. */}
             {(isOnSite
-              ? order.onSiteScheduledAt || order.pickupScheduledAt
+              ? order.onSiteScheduledAt ||
+                order.pickupScheduledAt ||
+                canEditOrder
               : order.pickupScheduledAt) && (
               <InfoRow
                 icon={CalendarClock}
@@ -1500,11 +1518,20 @@ export function OrderDetailPage() {
                     ? t("tasks.fields.visitAt")
                     : t("tasks.fields.pickupAt")
                 }
-                value={formatDateTime(
-                  (isOnSite
+                value={(() => {
+                  const at = isOnSite
                     ? order.onSiteScheduledAt || order.pickupScheduledAt
-                    : order.pickupScheduledAt)!,
-                )}
+                    : order.pickupScheduledAt;
+                  return at ? formatDateTime(at) : "";
+                })()}
+                action={
+                  isOnSite && canEditOrder ? (
+                    <SectionEditButton
+                      label={t("orderDetail.rowActions.change")}
+                      onClick={() => setAdminEditSection("schedule")}
+                    />
+                  ) : undefined
+                }
               />
             )}
             {!isOnSite &&
@@ -1550,8 +1577,10 @@ export function OrderDetailPage() {
               />
             ) : null}
             {/* Chaqmoq ikonkasi FAQAT tezkorda: standartda ham chiqsa,
-                qatorni o'qimasdan «tezkor» deb tushuniladi. */}
-            {(canEditOrder || order.orderType === "express") && (
+                qatorni o'qimasdan «tezkor» deb tushuniladi.
+                Joyida yuvishda esa qator UMUMAN chiqmaydi — u yerda
+                standart/tezkor degan tushuncha yo'q (muddat = tashrif). */}
+            {!isOnSite && (canEditOrder || order.orderType === "express") && (
               <InfoRow
                 icon={order.orderType === "express" ? Zap : Tag}
                 tone={order.orderType === "express" ? "amber" : "slate"}
@@ -1567,7 +1596,7 @@ export function OrderDetailPage() {
                 }
               />
             )}
-            {order.isUrgent && (
+            {order.isUrgent && !isOnSite && (
               <InfoRow
                 icon={TriangleAlert}
                 tone="rose"
@@ -1575,7 +1604,10 @@ export function OrderDetailPage() {
                 value={order.urgentReason?.trim() || t("orderUrgent.noReason")}
               />
             )}
-            {(order.promisedAt || canEditOrder) && (
+            {/* Joyida yuvishda muddat — tashrif vaqtining o'zi, u pastda
+                alohida qator bo'lib turibdi. Ikkinchi marta «Va'da muddati»
+                deb chiqarsak bir xil sana ikki nom bilan ko'rinardi. */}
+            {!isOnSite && (order.promisedAt || canEditOrder) && (
               <InfoRow
                 icon={Timer}
                 tone="rose"
@@ -1930,6 +1962,19 @@ export function OrderDetailPage() {
                                 </Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end" className="w-52">
+                                {(() => {
+                                  const itemActions = resolveOrderItemActions(
+                                    order,
+                                    item,
+                                    {
+                                      canEditDetails: canEditOrderDetails(
+                                        user?.role,
+                                      ),
+                                      canManageFlow: canManageOrderFlow,
+                                    },
+                                  );
+                                  return (
+                                    <>
                                 {isAdmin ? (
                                   <DropdownMenuItem asChild>
                                     <Link
@@ -1940,13 +1985,15 @@ export function OrderDetailPage() {
                                     </Link>
                                   </DropdownMenuItem>
                                 ) : null}
-                                <DropdownMenuItem
-                                  onClick={() => setEditingItem(item)}
-                                >
-                                  <Pencil className="size-4" />
-                                  {t("orderDetail.correction.editItem")}
-                                </DropdownMenuItem>
-                                {item.itemStatus === "washing" ? (
+                                {itemActions.edit ? (
+                                  <DropdownMenuItem
+                                    onClick={() => setEditingItem(item)}
+                                  >
+                                    <Pencil className="size-4" />
+                                    {t("orderDetail.correction.editItem")}
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {itemActions.manageWashers ? (
                                   <DropdownMenuItem
                                     onClick={() => setManagingWashers(item)}
                                   >
@@ -1954,8 +2001,7 @@ export function OrderDetailPage() {
                                     {t("tasks.washers.edit")}
                                   </DropdownMenuItem>
                                 ) : null}
-                                {!isOnSite &&
-                                item.itemStatus === "packaging" ? (
+                                {itemActions.managePackagers ? (
                                   <DropdownMenuItem
                                     onClick={() => setManagingPackagers(item)}
                                   >
@@ -1963,7 +2009,7 @@ export function OrderDetailPage() {
                                     {t("tasks.packagers.edit")}
                                   </DropdownMenuItem>
                                 ) : null}
-                                {!isOnSite &&
+                                {itemActions.rack &&
                                 isFieldVisible(
                                   COMPANY_FIELDS.PACKAGING_RACK,
                                   fieldRules,
@@ -1975,27 +2021,80 @@ export function OrderDetailPage() {
                                     {t("orderDetail.correction.editRack")}
                                   </DropdownMenuItem>
                                 ) : null}
-                                <DropdownMenuItem
-                                  onClick={() => setEditingDefect(item)}
-                                >
-                                  <Camera className="size-4" />
-                                  {item.defectNote ||
-                                  (item.defectPhotos?.length ?? 0) > 0
-                                    ? t("orderDetail.correction.editDefect")
-                                    : t("orderDetail.correction.addDefect")}
-                                </DropdownMenuItem>
-                                {order.items.length > 1 ? (
+                                {itemActions.defect ? (
+                                  <DropdownMenuItem
+                                    onClick={() => setEditingDefect(item)}
+                                  >
+                                    <Camera className="size-4" />
+                                    {item.defectNote ||
+                                    (item.defectPhotos?.length ?? 0) > 0
+                                      ? t("orderDetail.correction.editDefect")
+                                      : t("orderDetail.correction.addDefect")}
+                                  </DropdownMenuItem>
+                                ) : null}
+                                {actions.removeItem &&
+                                item.itemStatus === "lost" ? (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    {/* Yo'qolgan buyum bo'yicha IKKI qaror:
+                                        topildi (oqimga qaytadi) yoki xato
+                                        yozuv edi (bekor qilinadi). Ilgari
+                                        faqat birinchisi bor edi va rahbar
+                                        «bu umuman bo'lmagan» degan holatni
+                                        yopa olmasdi. */}
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        itemRemoval.markFound.mutate(item.id)
+                                      }
+                                    >
+                                      <PackageSearch className="size-4" />
+                                      {t("orderDetail.itemRemoval.found")}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        setRemovingItem({ item, mode: "cancel" })
+                                      }
+                                    >
+                                      <Ban className="size-4" />
+                                      {t("orderDetail.itemRemoval.wasMistake")}
+                                    </DropdownMenuItem>
+                                  </>
+                                ) : actions.removeItem &&
+                                  liveItemCount > 1 &&
+                                  item.itemStatus !== "cancelled" ? (
                                   <>
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
-                                      className="text-destructive focus:text-destructive"
-                                      onClick={() => setDeletingItem(item)}
+                                      onClick={() =>
+                                        setRemovingItem({ item, mode: "cancel" })
+                                      }
                                     >
-                                      <Trash2 className="size-4" />
-                                      {t("orderDetail.correction.deleteItem")}
+                                      <Ban className="size-4" />
+                                      {t("orderDetail.itemRemoval.cancel.action")}
                                     </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      className="text-destructive focus:text-destructive"
+                                      onClick={() =>
+                                        setRemovingItem({ item, mode: "lost" })
+                                      }
+                                    >
+                                      <PackageX className="size-4" />
+                                      {t("orderDetail.itemRemoval.lost.action")}
+                                    </DropdownMenuItem>
+                                    {item.itemStatus === "pending" ? (
+                                      <DropdownMenuItem
+                                        className="text-destructive focus:text-destructive"
+                                        onClick={() => setDeletingItem(item)}
+                                      >
+                                        <Trash2 className="size-4" />
+                                        {t("orderDetail.correction.deleteItem")}
+                                      </DropdownMenuItem>
+                                    ) : null}
                                   </>
                                 ) : null}
+                                    </>
+                                  );
+                                })()}
                               </DropdownMenuContent>
                             </DropdownMenu>
                           </TableCell>
@@ -2388,18 +2487,28 @@ export function OrderDetailPage() {
         />
       )}
 
-      <ConfirmDialog
-        open={collectConfirmOpen}
-        onOpenChange={setCollectConfirmOpen}
-        title={t("orderDetail.confirm.customerCollectTitle")}
-        description={t("orderDetail.confirm.customerCollectDesc")}
-        confirmLabel={t("common.actions.confirm")}
-        confirmVariant="default"
-        isLoading={confirmCustomerCollect.isPending}
-        onConfirm={() => {
-          confirmCustomerCollect.mutate(undefined, {
-            onSuccess: () => setCollectConfirmOpen(false),
-          });
+      <ItemRemovalDialog
+        // Har amal uchun yangi nusxa — sabab maydoni o'zi tozalanadi.
+        key={`${removingItem?.item.id ?? "none"}-${removingItem?.mode ?? ""}`}
+        mode={removingItem?.mode ?? null}
+        shortId={removingItem?.item.shortId ?? ""}
+        serviceName={removingItem?.item.service?.name ?? ""}
+        isLoading={
+          itemRemoval.cancelItem.isPending || itemRemoval.markLost.isPending
+        }
+        onOpenChange={(open) => {
+          if (!open) setRemovingItem(null);
+        }}
+        onConfirm={(reason) => {
+          if (!removingItem) return;
+          const mutation =
+            removingItem.mode === "cancel"
+              ? itemRemoval.cancelItem
+              : itemRemoval.markLost;
+          mutation.mutate(
+            { itemId: removingItem.item.id, reason },
+            { onSuccess: () => setRemovingItem(null) },
+          );
         }}
       />
 
@@ -2569,12 +2678,22 @@ export function OrderDetailPage() {
           fullAmount={confirmingPayment.amount}
           paymentMethod={confirmingPayment.paymentMethod}
           customerName={order?.customer?.fullName}
-          isLoading={confirmHandover.isPending}
-          onConfirm={(acceptedAmount) => {
+          receiptUrl={mediaUrl(confirmingPayment.receiptUrl)}
+          isLoading={confirmHandover.isPending || resolveDigital.isPending}
+          onConfirmCash={(acceptedAmount) => {
             confirmHandover.mutate(
               {
                 paymentId: confirmingPayment.id,
                 amount: acceptedAmount,
+              },
+              { onSuccess: () => setConfirmingPayment(null) },
+            );
+          }}
+          onResolveDigital={(payload) => {
+            resolveDigital.mutate(
+              {
+                paymentId: confirmingPayment.id,
+                ...payload,
               },
               { onSuccess: () => setConfirmingPayment(null) },
             );

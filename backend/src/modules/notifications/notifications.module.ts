@@ -15,8 +15,8 @@ import { NotificationsService } from './notifications.service';
 import { NotificationSettingsService } from './notification-settings.service';
 import { NotificationRouterService } from './notification-router.service';
 import { NotificationRecipientsService } from './notification-recipients.service';
-import { NotificationEventsListener } from './notification-events.listener';
 import { NotificationSchedulerService } from './notification-scheduler.service';
+import { NotificationOutboxHandler } from './notification-outbox.handler';
 import { NotificationDispatcher } from './channels/notification-dispatcher.service';
 import { EXTERNAL_CHANNELS } from './channels/notification-channel.interface';
 import { SmsChannel } from './channels/sms.channel';
@@ -46,8 +46,8 @@ import { PlatformSettingsModule } from '../platform-settings/platform-settings.m
     NotificationSettingsService,
     NotificationRouterService,
     NotificationRecipientsService,
-    NotificationEventsListener,
     NotificationSchedulerService,
+    NotificationOutboxHandler,
     NotificationDispatcher,
     SmsChannel,
     TelegramChannel,
@@ -63,6 +63,8 @@ import { PlatformSettingsModule } from '../platform-settings/platform-settings.m
     },
   ],
   exports: [
+    // Navbat moduli shu handler'ni yig'adi.
+    NotificationOutboxHandler,
     NotificationsService,
     NotificationRecipientsService,
     NotificationSettingsService,

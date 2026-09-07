@@ -21,7 +21,7 @@ export enum UserRole {
  */
 export const COMPANY_ASSIGNABLE_ROLES = Object.values(UserRole).filter(
   (role) => role !== UserRole.SUPER_ADMIN,
-) as Exclude<UserRole, UserRole.SUPER_ADMIN>[];
+);
 
 /** Buyurtma bajarilish joyi: sex yoki mijoz manzilida. */
 export enum OrderFulfillmentMode {
@@ -126,6 +126,12 @@ export enum OrderDiscountType {
  *
  * Shoshilinchlik bu yerda EMAS — u alohida `orders.is_urgent` bayrog'i:
  * standart buyurtma ham, tezkor buyurtma ham shoshilinchga olinishi mumkin.
+ *
+ * **FAQAT SEX oqimida** (`OrderFulfillmentMode.WORKSHOP`). Joyida yuvishda
+ * tur TUSHUNCHASI YO'Q: ish mijoz manzilida, tashrif kuni boshlanib o'sha
+ * kuni tugaydi — «3 kunda yoki 1 kunda» degan tanlov ma'nosiz. Shuning
+ * uchun u yerda `orders.order_type` = NULL bo'ladi, soxta `standard` emas
+ * (aks holda hisobot va «Tezkor» filtri joyida yuvishni ham sanardi).
  */
 export enum OrderType {
   /** Odatiy muddat (default 3 kun). */
@@ -172,6 +178,36 @@ export enum OrderLifecycleStatus {
   COMPLETED = 'completed',
   /** Buyurtma bekor qilingan (operator/admin) — terminal, bazadan o'chmaydi. */
   CANCELLED = 'cancelled',
+  /**
+   * Buyum yo'qolgan — TERMINAL va faqat BUYUM darajasida.
+   *
+   * Chiziqli oqimda emas (`ORDER_STATUS_FLOW` da yo'q): yo'qolish bosqich
+   * emas, oqimdan chiqib ketish. Shu sababli u hisobga ham, yetkazishga ham
+   * kirmaydi va ish navbatlarida o'z-o'zidan ko'rinmay qoladi (navbatlar
+   * aniq holatlar bo'yicha filtrlanadi).
+   *
+   * Qaytarilishi mumkin: gilam omborda boshqa joydan chiqib qolsa
+   * `lost_from_status` orqali oldingi bosqichiga tiklanadi.
+   */
+  LOST = 'lost',
+}
+
+/**
+ * Buyurtmadan CHIQIB KETGAN buyum holatlari.
+ *
+ * Bunday buyum: mijozga yetkazilmaydi, hisobga qo'shilmaydi va buyurtmaning
+ * yopilishini TO'SMAYDI. Ilgari bunday tushuncha yo'q edi — bitta buyum
+ * bekor qilinsa buyurtma abadiy ochiq qolar, mijoz esa o'sha buyum uchun
+ * ham to'lardi.
+ */
+export const TERMINAL_ITEM_STATUSES: OrderLifecycleStatus[] = [
+  OrderLifecycleStatus.CANCELLED,
+  OrderLifecycleStatus.LOST,
+];
+
+/** Buyum buyurtmadan chiqib ketganmi (bekor qilingan yoki yo'qolgan). */
+export function isTerminalItemStatus(status: OrderLifecycleStatus): boolean {
+  return TERMINAL_ITEM_STATUSES.includes(status);
 }
 
 export enum ServiceUnitType {
@@ -392,6 +428,14 @@ export enum ExpenseCategory {
   TAX = 'tax',
   /** Xodim / jamoa ovqatlanishi (oshxona, yetkazib berish va hokazo). */
   FOOD = 'food',
+  /**
+   * Mijozga TOVON — yo'qolgan yoki shikastlangan buyum uchun.
+   *
+   * Alohida tur, «boshqa» emas: tovon miqdori korxona uchun sifat
+   * ko'rsatkichi va uni hisobotda ko'rish kerak. Xodimdan undirish esa
+   * alohida — `StaffLiability` (jarima) orqali.
+   */
+  COMPENSATION = 'compensation',
   OTHER = 'other',
 }
 
@@ -478,11 +522,44 @@ export enum OrderActivityType {
   PROMISE_RECALCULATED = 'promise_recalculated',
   ORDER_ITEMS_ADDED = 'order_items_added',
   ORDER_ITEM_REMOVED = 'order_item_removed',
+  /** Buyum buyurtmadan chiqarildi (bekor qilindi) — tarixda qoladi. */
+  ORDER_ITEM_CANCELLED = 'order_item_cancelled',
+  /** Buyum yo'qolgan deb belgilandi. */
+  ORDER_ITEM_LOST = 'order_item_lost',
+  /**
+   * Buyum sexga YETIB KELMADI — qabulda aniqlandi.
+   *
+   * `ORDER_ITEM_LOST` dan ATAYLAB alohida: bu yo'qotish emas, NOMUVOFIQLIK
+   * — haydovchi yozgan bilan sexga kelgan mos kelmadi. Aybdor ham, sabab
+   * ham hali noma'lum, shuning uchun xabar birinchi navbatda HAYDOVCHIGA
+   * ketadi: u hali yaqin va mashinasida bo'lishi mumkin.
+   */
+  ORDER_ITEM_NOT_ARRIVED = 'order_item_not_arrived',
+  /**
+   * Qabulda ORTIQCHA buyum chiqdi — haydovchi yozganidan ko'p keldi.
+   *
+   * `ORDER_ITEM_NOT_ARRIVED` ning ko'zgusi va shu sababdan `ORDER_ITEMS_ADDED`
+   * dan ATAYLAB alohida: operator buyurtmani to'ldirgani emas, IKKI ODAM
+   * o'rtasidagi nomuvofiqlik. Xabar yana birinchi navbatda haydovchiga —
+   * ro'yxatini tekshirsin, chunki qaysi buyurtmaniki ekani noaniq bo'lishi
+   * mumkin.
+   */
+  ORDER_ITEM_EXTRA_ARRIVED = 'order_item_extra_arrived',
+  /** Yo'qolgan buyum topildi va oqimga qaytarildi. */
+  ORDER_ITEM_FOUND = 'order_item_found',
   STORAGE_REQUESTED = 'storage_requested',
   RETURNED_FROM_DELIVERY = 'returned_from_delivery',
   RETURNED_FOR_REWASH = 'returned_for_rewash',
   INTAKE_PENDING = 'intake_pending',
   INTAKE_CONFIRMED = 'intake_confirmed',
+  /** Sex xodimi berib yubordi — dualning birinchi tomoni. */
+  DISPATCH_STAFF_HANDED = 'dispatch_staff_handed',
+  /** Haydovchi qabul qildi — dualning ikkinchi tomoni. */
+  DISPATCH_DRIVER_RECEIVED = 'dispatch_driver_received',
+  /** Ikkalasi tasdiqladi — jismonan topshirish yakunlandi. */
+  DISPATCH_CONFIRMED = 'dispatch_confirmed',
+  /** Dualning bir tomoni bekor qilindi (hali to‘liq yopilmagan). */
+  DISPATCH_UNDONE = 'dispatch_undone',
   STORAGE_CONFIRMED = 'storage_confirmed',
   STORAGE_UPDATED = 'storage_updated',
   RETRIEVED_FROM_STORAGE = 'retrieved_from_storage',
@@ -672,12 +749,14 @@ export const LEDGER_ACCOUNT_NORMAL_SIDE: Record<
 };
 
 /** To'lov usulini pul hisobiga bog'laydi. */
-export const PAYMENT_METHOD_LEDGER_ACCOUNT: Record<PaymentMethod, LedgerAccount> =
-  {
-    [PaymentMethod.CASH]: LedgerAccount.CASH,
-    [PaymentMethod.CLICK]: LedgerAccount.CLICK,
-    [PaymentMethod.TERMINAL]: LedgerAccount.TERMINAL,
-  };
+export const PAYMENT_METHOD_LEDGER_ACCOUNT: Record<
+  PaymentMethod,
+  LedgerAccount
+> = {
+  [PaymentMethod.CASH]: LedgerAccount.CASH,
+  [PaymentMethod.CLICK]: LedgerAccount.CLICK,
+  [PaymentMethod.TERMINAL]: LedgerAccount.TERMINAL,
+};
 
 /** Defter yozuvining moliyaviy hodisa turi (audit/filtr uchun). */
 export enum LedgerEntryType {
@@ -802,3 +881,16 @@ export const ORDER_STATUS_FLOW: OrderLifecycleStatus[] = [
   OrderLifecycleStatus.OUT_FOR_DELIVERY,
   OrderLifecycleStatus.COMPLETED,
 ];
+
+/**
+ * Hodisa navbati (outbox) qatorining holati.
+ * `processing` — kimdir egallab ishlayapti; qotib qolgani zaxira yo'lda
+ * `next_attempt_at` o'tgach qayta olinadi.
+ */
+export enum OutboxStatus {
+  PENDING = 'pending',
+  PROCESSING = 'processing',
+  DELIVERED = 'delivered',
+  /** Urinishlar tugadi — qo'lda ko'rib chiqish uchun qoladi (dead letter). */
+  FAILED = 'failed',
+}

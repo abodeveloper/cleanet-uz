@@ -11,7 +11,7 @@ import {
   useLeftoverWaiveUi,
   type LeftoverWaiveVariant,
 } from '@/modules/payments/hooks/useLeftoverWaiveUi';
-import type { WaiverTypeId } from '@/lib/waiver-types';
+import type { ManualWaiverTypeId, WaiverTypeId } from '@/lib/waiver-types';
 import { useTranslation } from '@/i18n';
 import { formatMoney, cn } from '@/lib/utils';
 
@@ -82,7 +82,7 @@ export interface LeftoverWaiveFieldsProps {
   waiveReason?: string;
   onWaiveReasonChange?: (value: string) => void;
   waiveType?: WaiverTypeId | '';
-  onWaiveTypeChange?: (value: WaiverTypeId) => void;
+  onWaiveTypeChange?: (value: ManualWaiverTypeId) => void;
   debtDueAt?: string;
   onDebtDueAtChange?: (value: string) => void;
   debtDueLabel?: string;

@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   ArrayNotEmpty,
   IsArray,
   IsBoolean,
@@ -172,7 +173,7 @@ export class CreateOrderDto {
 
   @ApiPropertyOptional({
     description:
-      "Darhol shoshilinch qilib yaratish (ruxsat: order_mark_urgent)",
+      'Darhol shoshilinch qilib yaratish (ruxsat: order_mark_urgent)',
   })
   @IsOptional()
   @IsBoolean()
@@ -530,6 +531,94 @@ export class CancelOrderDto {
   reason: string;
 }
 
+export class CancelOrderItemDto {
+  @ApiProperty({ description: 'Bekor qilish izohi (majburiy)' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(1000)
+  reason: string;
+}
+
+export class ReportItemNotArrivedDto {
+  @ApiPropertyOptional({
+    description:
+      'Ixtiyoriy izoh (masalan «haydovchi 2 ta dedi, 1 ta keldi»). Sabab ' +
+      'oqimdan ANIQ, shuning uchun majburiy emas — qabul payti ortiqcha ' +
+      'to‘siq qo‘ymaymiz.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  note?: string;
+}
+
+/**
+ * Qabulda ORTIQCHA chiqqan buyum.
+ *
+ * `RecordPickupItemsDto` dan ATAYLAB tor: qabul qiluvchi faqat XIZMAT va
+ * SONNI ayta oladi. O'lcham keyin yuvuvchida olinadi, narx esa tijorat
+ * qarori — uni katalogdan olamiz, aks holda sexdagi xodim kelishilgan
+ * narxni bilmay o'zgartirib yuborardi.
+ */
+export class AddItemsAtIntakeLineDto {
+  @ApiProperty()
+  @IsUUID()
+  serviceId: string;
+
+  @ApiProperty({ minimum: 1, maximum: 50 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  quantity: number;
+
+  // O'lcham — ixtiyoriy, olib kelish qatorlaridagidek: qabul qiluvchi
+  // o'lchagan bo'lsa yozib qo'yadi, yo'qsa yuvuvchi o'lchaydi.
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  width?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  length?: number;
+}
+
+export class AddItemsAtIntakeDto {
+  @ApiProperty({ type: [AddItemsAtIntakeLineDto] })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => AddItemsAtIntakeLineDto)
+  lines: AddItemsAtIntakeLineDto[];
+
+  @ApiPropertyOptional({
+    description:
+      'Ixtiyoriy izoh (masalan «haydovchi 2 ta dedi, 3 ta keldi»). Sabab ' +
+      'oqimdan ANIQ, shuning uchun majburiy emas.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  note?: string;
+}
+
+export class MarkItemLostDto {
+  @ApiProperty({
+    description:
+      'Yo‘qolish izohi (majburiy): qayerda va qanday holatda yo‘qolgani',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(1000)
+  reason: string;
+}
+
 export class ConfirmIntakeDto {
   @ApiPropertyOptional({
     enum: ['storage', 'rewash', 'reschedule'],
@@ -564,7 +653,9 @@ export class ConfirmIntakeDto {
    * Buyurtma sexning qaysi joyiga qo'yildi.
    * Majburiyligi korxona sozlamasidan (`field_rules.intake_location`).
    */
-  @ApiPropertyOptional({ description: 'Sexdagi joy (masalan "2-blok, 5-qator")' })
+  @ApiPropertyOptional({
+    description: 'Sexdagi joy (masalan "2-blok, 5-qator")',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(50)
@@ -583,7 +674,9 @@ export class UpdateIntakeLocationDto {
    * Yangi joy. Rejim «majburiy» bo'lsa bo'sh bo'lishi mumkin emas,
    * «ixtiyoriy» bo'lsa bo'sh yuborish joyni tozalaydi.
    */
-  @ApiPropertyOptional({ description: 'Sexdagi joy (masalan "2-blok, 5-qator")' })
+  @ApiPropertyOptional({
+    description: 'Sexdagi joy (masalan "2-blok, 5-qator")',
+  })
   @IsOptional()
   @IsString()
   @MaxLength(50)
@@ -668,6 +761,20 @@ export class RecordPickupItemsDto {
   lines: RecordPickupLineDto[];
 }
 
+/**
+ * Sexda mijoz o‘zi olib kelgan buyurtma buyumlarini yozish / sexga topshirish.
+ * `lines` + pending → qoralama (PENDING); `lines` + pending_intake → tahrir.
+ * `lines` bo‘sh → mavjud PENDING buyumlar PENDING_INTAKE ga (sexga topshirish).
+ */
+export class ReceiveCustomerIntakeDto {
+  @ApiPropertyOptional({ type: [RecordPickupLineDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => RecordPickupLineDto)
+  lines?: RecordPickupLineDto[];
+}
+
 /** Olib kelishda buyumga nuqson: ko'p rasm + izoh (bo'sh massiv/izoh = tozalash). */
 export class PickupItemEvidenceDto {
   @ApiPropertyOptional({ type: [String] })
@@ -690,7 +797,9 @@ export class WorkerSharePercentDto {
   @IsUUID()
   workerId!: string;
 
-  @ApiProperty({ description: 'Foiz (0–100). Barcha ulushlar yig‘indisi 100 bo‘lishi kerak.' })
+  @ApiProperty({
+    description: 'Foiz (0–100). Barcha ulushlar yig‘indisi 100 bo‘lishi kerak.',
+  })
   @Type(() => Number)
   @IsNumber()
   @Min(0)
@@ -704,7 +813,8 @@ export class WorkerSharePercentDto {
  */
 export class OnSiteStartLineDto extends RecordPickupLineDto {
   @ApiPropertyOptional({
-    description: 'Shu qator buyumlari uchun asosiy yuvuvchi (bo‘sh = buyurtma lead)',
+    description:
+      'Shu qator buyumlari uchun asosiy yuvuvchi (bo‘sh = buyurtma lead)',
   })
   @IsOptional()
   @IsUUID()
@@ -1103,4 +1213,15 @@ export class SetOrderUrgentDto {
   @IsString()
   @MaxLength(500)
   reason?: string;
+}
+
+/** Haydovchi: mijoz uyida olib kelish paytida tur (standart ↔ tezkor). */
+export class UpdatePickupOrderTypeDto {
+  @ApiProperty({
+    enum: OrderType,
+    description:
+      'Yangi buyurtma turi. O‘zgarsa va’da (agar qo‘lda emas) qayta hisoblanadi.',
+  })
+  @IsEnum(OrderType)
+  orderType: OrderType;
 }

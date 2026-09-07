@@ -1,0 +1,71 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * Drift-guard: QABUL FORMASI joyida yuvishda tur/shoshilinch/muddat
+ * so'ramasin.
+ *
+ * Uchalasi ham SEXNING tushunchalari: tur va va'da — buyum olib ketilganda
+ * kelishiladigan muddat, shoshilinch — navbatdagi o'rin. Joyida yuvishda
+ * buyum hech qayerga ketmaydi va navbat ham yo'q: yuvuvchi belgilangan
+ * vaqtda manzilga boradi.
+ *
+ * Ilgari uchala blok ham ikkala rejimda ko'rinardi va operator «Tashrif
+ * vaqti» bilan «Va'da muddati» degan ikkita sanani yonma-yon ko'rardi:
+ * ikkinchisini to'ldirsa `promise_manual` yoqilib, keyin tashrif
+ * ko'chirilganda muddat eski sanada qotib qolardi.
+ */
+describe('qabul formasi — joyida yuvishda tur, shoshilinch va muddat yo‘q', () => {
+  const SRC = join(__dirname, '../..');
+  const page = readFileSync(join(SRC, 'pages/CreateOrderPage.tsx'), 'utf8');
+  const api = readFileSync(
+    join(SRC, 'modules/follow-ups/api/follow-ups.api.ts'),
+    'utf8',
+  );
+
+  it('bajarish turi — formadagi BIRINCHI tanlov', () => {
+    // Rejim keyin so'ralsa, undan oldingi savollar (tur, muddat) allaqachon
+    // ekranda turgan bo'ladi va joyida yuvishni tanlagan operator ularni
+    // «bekor qilingan» deb tushunmaydi.
+    const modeAt = page.indexOf('createOrder.fields.fulfillmentMode');
+    const typeAt = page.indexOf('createOrder.fields.orderType');
+    expect(modeAt).toBeGreaterThan(-1);
+    expect(typeAt).toBeGreaterThan(-1);
+    expect(modeAt).toBeLessThan(typeAt);
+  });
+
+  it('tur, shoshilinch va va’da bloklari `isOnSite` bilan yopilgan', () => {
+    // Uchalasi ham `{isOnSite ? null : (...)}` ichida bo'lishi kerak.
+    expect([...page.matchAll(/\{isOnSite \? null : \(/g)]).toHaveLength(3);
+  });
+
+  it('joyida yuvishda tashrif vaqti muddat ekani yozilgan', () => {
+    expect(page).toContain('createOrder.fields.onSiteScheduledAtHint');
+  });
+
+  it('so‘rovda tur, shoshilinch va qo‘lda va’da faqat sex oqimida', () => {
+    expect(api).toMatch(
+      /if \(data\.fulfillmentMode !== 'on_site'\) \{[\s\S]*?payload\.orderType[\s\S]*?payload\.promisedAt[\s\S]*?payload\.isUrgent[\s\S]*?\n {6}\}/,
+    );
+  });
+
+  it('muddat badge’i chaqirilganda rejim uzatiladi', () => {
+    // `fulfillmentMode` uzatilmasa badge joyida yuvishni sex buyurtmasi deb
+    // o'qiydi va «Topshirish muddati o'tgan» chiqaradi — ekranda aynan shu
+    // ko'rinib qolgan edi.
+    const detail = readFileSync(join(SRC, 'pages/OrderDetailPage.tsx'), 'utf8');
+    const list = readFileSync(join(SRC, 'pages/OrdersPage.tsx'), 'utf8');
+    for (const src of [detail, list]) {
+      const badge = src.slice(src.indexOf('<DeadlineBadge'));
+      expect(badge).toContain('fulfillmentMode={order.fulfillmentMode}');
+      expect(badge).toContain('pickedUpAt={order.pickedUpAt}');
+    }
+  });
+
+  it('joyida yuvish kartasida shoshilinch ko‘rsatilmaydi', () => {
+    const card = readFileSync(join(SRC, 'pages/tasks/OnSiteTaskCard.tsx'), 'utf8');
+    expect(card).not.toContain('task.isUrgent');
+    expect(card).not.toContain('task.orderType');
+  });
+});

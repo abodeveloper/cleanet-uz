@@ -239,6 +239,12 @@ export function useRenderNotification() {
       params.method =
         translated(t, `notif.method.${data.method}`) ?? data.method;
     }
+    // Chiqim kategoriyasi ham xom kod (`chemicals`) bo'lib keladi — nomi
+    // foydalanuvchi tilida shu yerda qo'yiladi.
+    if (typeof data.category === 'string' && data.category) {
+      params.category =
+        translated(t, `expenses.categories.${data.category}`) ?? data.category;
+    }
     // Kim qilgani: lavozim + ism. Ikkalasi ham yo'q bo'lsa parametr
     // qo'yilmaydi — shablon o'rniga saqlangan matn ko'rsatiladi.
     const actor = actorText(
@@ -258,6 +264,14 @@ export function useRenderNotification() {
       t,
     );
     if (holder) params.holder = holder;
+    // Buyum sexga yetib kelmaganda: kim olib kelgan (haydovchi). Rahbar
+    // xabardan chiqmay ikkala odam bilan ham gaplasha olsin.
+    const driver = actorText(
+      typeof data.driverRole === 'string' ? data.driverRole : null,
+      typeof data.driverName === 'string' ? data.driverName : null,
+      t,
+    );
+    if (driver) params.driver = driver;
     // Aralash to'lov qatorlari xom holda keladi — summa va usul nomi shu yerda
     // tilga moslanadi ("20 000 so'm Naqd + 30 000 so'm Click").
     if (Array.isArray(data.tender) && data.tender.length > 0) {

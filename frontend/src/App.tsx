@@ -12,6 +12,7 @@ import { OrderDetailPage } from '@/pages/OrderDetailPage';
 import { ItemDetailPage } from '@/pages/ItemDetailPage';
 import { TasksPage } from '@/pages/TasksPage';
 import { ReadyOrdersPage } from '@/pages/ReadyOrdersPage';
+import { DispatchPage } from '@/pages/DispatchPage';
 import { IntakePage } from '@/pages/IntakePage';
 import { WarehousePage } from '@/pages/WarehousePage';
 import { MyWorkPage } from '@/pages/MyWorkPage';
@@ -59,6 +60,7 @@ import { FollowUpsPage } from '@/pages/FollowUpsPage';
 import { FollowUpsLegacyRedirect } from '@/pages/FollowUpsLegacyRedirect';
 import { PlatformAboutPage } from '@/pages/PlatformAboutPage';
 import { PlatformAuditPage } from '@/pages/platform/PlatformAuditPage';
+import { PlatformOutboxPage } from '@/pages/platform/PlatformOutboxPage';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const token = useAuthStore((s) => s.token);
@@ -138,6 +140,10 @@ function AppRoutes() {
         <Route
           path="ready-orders"
           element={<GuardedPage path="/ready-orders" element={<ReadyOrdersPage />} />}
+        />
+        <Route
+          path="dispatch"
+          element={<GuardedPage path="/dispatch" element={<DispatchPage />} />}
         />
         <Route
           path="intake"
@@ -404,6 +410,15 @@ function AppRoutes() {
           path="platform/audit"
           element={
             <GuardedPage path="/platform/audit" element={<PlatformAuditPage />} />
+          }
+        />
+        <Route
+          path="platform/outbox"
+          element={
+            <GuardedPage
+              path="/platform/outbox"
+              element={<PlatformOutboxPage />}
+            />
           }
         />
         <Route path="platform" element={<PlatformAboutPage />} />

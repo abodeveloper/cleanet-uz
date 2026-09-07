@@ -25,6 +25,7 @@ describe('korxona vaqt sozlamalari', () => {
       urgent_stage_minutes: 25,
       storage_notice_days: 1,
       debt_notice_days: 1,
+      promise_notice_days: 1,
       day_reminder_hour: 9,
       quality_call_hour: 10,
       // Va'da muddati — yangi imkoniyat, ataylab «bugungi xatti-harakat»

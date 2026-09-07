@@ -8,6 +8,7 @@ import { TenantContext } from '../../common/context/tenant.context';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { User } from '../../entities/user.entity';
 import { OrdersService } from '../orders/orders.service';
+import { OrderOnSiteService } from '../orders/order-on-site.service';
 import { TelegramApiService } from './telegram-api.service';
 import {
   bullet,
@@ -23,8 +24,6 @@ type OnSiteTaskRow = {
   id: string;
   orderNumber: number;
   status: OrderLifecycleStatus | string;
-  orderType?: string;
-  isUrgent?: boolean;
   onSiteNote?: string | null;
   onSiteScheduledAt?: Date | string | null;
   onSiteWasherId?: string | null;
@@ -48,6 +47,8 @@ export class TelegramOnSiteTasksService {
 
   constructor(
     private readonly ordersService: OrdersService,
+    // Joyida yuvish vazifalari alohida servisda (`order-on-site.service.ts`).
+    private readonly onSiteService: OrderOnSiteService,
     private readonly api: TelegramApiService,
     private readonly config: ConfigService,
   ) {}
@@ -112,8 +113,6 @@ export class TelegramOnSiteTasksService {
       statusLabel(String(task.status)),
       name,
     ];
-    if (task.isUrgent) parts.push('⚠️');
-    if (task.orderType === 'express') parts.push('⚡');
     if (when) parts.push(when);
     return parts.join(' · ');
   }
@@ -215,7 +214,7 @@ export class TelegramOnSiteTasksService {
 
     try {
       const result = await this.withTenant(staff, () =>
-        this.ordersService.findMyOnSiteTasks(this.asAuthUser(staff), {
+        this.onSiteService.findMyOnSiteTasks(this.asAuthUser(staff), {
           phase: 'on_site',
           stage: 'pool',
           limit: 8,
@@ -269,15 +268,15 @@ export class TelegramOnSiteTasksService {
         async () => {
           const common = { phase: 'on_site' as const, limit: 8, page: 1 };
           return Promise.all([
-            this.ordersService.findMyOnSiteTasks(auth, {
+            this.onSiteService.findMyOnSiteTasks(auth, {
               ...common,
               stage: 'assigned',
             }),
-            this.ordersService.findMyOnSiteTasks(auth, {
+            this.onSiteService.findMyOnSiteTasks(auth, {
               ...common,
               stage: 'en_route',
             }),
-            this.ordersService.findMyOnSiteTasks(auth, {
+            this.onSiteService.findMyOnSiteTasks(auth, {
               ...common,
               stage: 'working',
             }),
@@ -341,7 +340,7 @@ export class TelegramOnSiteTasksService {
 
   async claim(chatId: string, staff: User, orderId: string): Promise<void> {
     await this.runAction(chatId, staff, orderId, 'claim', (auth, id) =>
-      this.ordersService.claimOnSite(id, auth),
+      this.onSiteService.claimOnSite(id, auth),
     );
   }
 
@@ -351,7 +350,7 @@ export class TelegramOnSiteTasksService {
     orderId: string,
   ): Promise<void> {
     await this.runAction(chatId, staff, orderId, 'en_route', (auth, id) =>
-      this.ordersService.confirmOnSiteEnRoute(id, auth),
+      this.onSiteService.confirmOnSiteEnRoute(id, auth),
     );
   }
 
@@ -361,7 +360,7 @@ export class TelegramOnSiteTasksService {
     orderId: string,
   ): Promise<void> {
     await this.runAction(chatId, staff, orderId, 'release', (auth, id) =>
-      this.ordersService.releaseOnSiteClaim(id, auth),
+      this.onSiteService.releaseOnSiteClaim(id, auth),
     );
   }
 
@@ -371,19 +370,19 @@ export class TelegramOnSiteTasksService {
     orderId: string,
   ): Promise<void> {
     await this.runAction(chatId, staff, orderId, 'undo_en_route', (auth, id) =>
-      this.ordersService.undoOnSiteEnRoute(id, auth),
+      this.onSiteService.undoOnSiteEnRoute(id, auth),
     );
   }
 
   async arrive(chatId: string, staff: User, orderId: string): Promise<void> {
     await this.runAction(chatId, staff, orderId, 'arrive', (auth, id) =>
-      this.ordersService.startOnSiteWork(id, {}, auth),
+      this.onSiteService.startOnSiteWork(id, {}, auth),
     );
   }
 
   async complete(chatId: string, staff: User, orderId: string): Promise<void> {
     await this.runAction(chatId, staff, orderId, 'complete', (auth, id) =>
-      this.ordersService.completeOnSite(id, auth),
+      this.onSiteService.completeOnSite(id, auth),
     );
   }
 

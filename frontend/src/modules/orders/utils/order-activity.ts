@@ -20,10 +20,38 @@ function methodLabel(t: TranslateFn, method: unknown): string {
   return label === `payment.${code}` ? code : label;
 }
 
+/**
+ * Jurnaldagi summa — HAR DOIM formatlangan.
+ * `metadata.amount` bazadan «150000.00» ko'rinishida keladi; xom holda
+ * ko'rsatilsa tarixda «To'lov qabul qilindi: 150000.00» chiqadi.
+ */
+function moneyLabel(value: unknown): string {
+  if (value == null || value === '') return formatMoney(0);
+  return formatMoney(String(value));
+}
+
+/**
+ * Ixtiyoriy qism: ma'lumot bo'lmasa butunlay tushib qoladi.
+ * Shu sababli har bir kombinatsiya uchun alohida kalit kerak emas.
+ */
+function segment(
+  t: TranslateFn,
+  key: string,
+  value: unknown,
+  param = 'value',
+): string {
+  if (value == null || String(value).trim() === '') return '';
+  return t(key, { [param]: String(value).trim() });
+}
+
 export function formatCorrectionSnapshot(
   snapshot: Record<string, unknown> | null | undefined,
+  t?: TranslateFn,
 ): string {
   if (!snapshot) return '—';
+  // `t` berilmasa o'zbekcha zaxira — bu funksiya eski chaqiruvlarda ham
+  // ishlashi kerak, lekin ekranda til aralashib ketmasin.
+  const tr: TranslateFn = t ?? ((key) => key);
   const parts: string[] = [];
   const dims = formatSqMeterLabel({
     width: snapshot.width as string | number | null | undefined,
@@ -32,13 +60,21 @@ export function formatCorrectionSnapshot(
   });
   if (dims) parts.push(dims);
   if (snapshot.quantity != null) {
-    parts.push(`${snapshot.quantity} dona`);
+    parts.push(
+      tr('orderDetail.activity.correctionQuantity', {
+        count: Number(snapshot.quantity),
+      }),
+    );
   }
   if (snapshot.unitPrice != null) {
     parts.push(formatMoney(String(snapshot.unitPrice)));
   }
   if (snapshot.rackNumber != null && String(snapshot.rackNumber) !== '') {
-    parts.push(`javon: ${snapshot.rackNumber}`);
+    parts.push(
+      tr('orderDetail.activity.correctionRack', {
+        rack: String(snapshot.rackNumber),
+      }),
+    );
   }
   return parts.length ? parts.join(', ') : '—';
 }
@@ -55,10 +91,15 @@ export function describeOrderActivity(
     'onSiteWasherName' in meta;
 
   switch (log.activityType) {
-    case 'order_created':
-      return t('orderDetail.activity.orderCreated', {
-        count: Number(meta.itemCount ?? 0),
-      });
+    case 'order_created': {
+      // Haydovchi olib keladigan buyurtmada buyum qabulda kiritiladi, ya'ni
+      // yaratishda 0 bo'lishi ODATIY hol — «0 ta buyum» deb yozish xato
+      // taassurot beradi. Son faqat haqiqatan kiritilgan bo'lsa yoziladi.
+      const count = Number(meta.itemCount ?? 0);
+      return count > 0
+        ? t('orderDetail.activity.orderCreated', { count })
+        : t('orderDetail.activity.orderCreatedEmpty');
+    }
     case 'pickup_driver_assigned':
     case 'on_site_washer_assigned':
       if (isOnSite || log.activityType === 'on_site_washer_assigned') {
@@ -204,22 +245,73 @@ export function describeOrderActivity(
       });
     case 'payment_received':
       return t('orderDetail.activity.paymentReceived', {
-        amount: String(meta.amount ?? '0'),
+        amount: moneyLabel(meta.amount),
         method: methodLabel(t, meta.paymentMethod),
       });
     case 'debt_repaid':
       return t('orderDetail.activity.debtRepaid', {
-        amount: String(meta.amount ?? '0'),
+        amount: moneyLabel(meta.amount),
         method: methodLabel(t, meta.paymentMethod),
       });
+    case 'payment_refunded':
+      return t(
+        meta.partial
+          ? 'orderDetail.activity.paymentRefundedPartial'
+          : 'orderDetail.activity.paymentRefunded',
+        {
+          amount: moneyLabel(meta.amount),
+          method: methodLabel(t, meta.paymentMethod),
+          reason: segment(t, 'orderDetail.activity.reasonNote', meta.reason, 'reason'),
+        },
+      );
     case 'amount_waived':
       return t('orderDetail.activity.amountWaived', {
-        amount: String(meta.amount ?? '0'),
+        amount: moneyLabel(meta.amount),
         reason: formatWaiverReason(
           typeof meta.waiveType === 'string' ? meta.waiveType : null,
           typeof meta.reason === 'string' ? meta.reason : null,
           t,
         ),
+      });
+    case 'waiver_requested':
+      return t('orderDetail.activity.waiverRequested', {
+        amount: moneyLabel(meta.amount),
+        reason: formatWaiverReason(
+          typeof meta.waiveType === 'string' ? meta.waiveType : null,
+          typeof meta.reason === 'string' ? meta.reason : null,
+          t,
+        ),
+      });
+    case 'waiver_approved':
+      return t('orderDetail.activity.waiverApproved', {
+        amount: moneyLabel(meta.amount),
+        reason: segment(t, 'orderDetail.activity.reasonNote', meta.reason, 'reason'),
+      });
+    case 'waiver_rejected':
+      // Rad etish — pul xodim hisobiga yoziladi, shuning uchun sabab muhim.
+      return t('orderDetail.activity.waiverRejected', {
+        amount: moneyLabel(meta.amount),
+        reason: segment(
+          t,
+          'orderDetail.activity.reasonNote',
+          meta.rejectReason,
+          'reason',
+        ),
+      });
+    case 'staff_liability_created':
+      return t('orderDetail.activity.staffLiabilityCreated', {
+        amount: moneyLabel(meta.amount),
+      });
+    case 'staff_liability_settled':
+      return t('orderDetail.activity.staffLiabilitySettled', {
+        amount: moneyLabel(meta.amount),
+        method: (() => {
+          const code = meta.method ? String(meta.method) : null;
+          if (!code) return '—';
+          const key = `orderDetail.activity.liabilityMethod.${code}`;
+          const label = t(key);
+          return label === key ? code : label;
+        })(),
       });
     case 'payment_collected_by_driver':
     case 'payment_collected_by_on_site_washer':
@@ -228,7 +320,7 @@ export function describeOrderActivity(
           ? 'orderDetail.activity.paymentCollectedByOnSite'
           : 'orderDetail.activity.paymentCollectedByDriver',
         {
-          amount: String(meta.amount ?? '0'),
+          amount: moneyLabel(meta.amount),
           method: methodLabel(t, meta.paymentMethod),
         },
       );
@@ -238,12 +330,19 @@ export function describeOrderActivity(
           ? 'orderDetail.activity.paymentHandoverConfirmedOnSite'
           : 'orderDetail.activity.paymentHandoverConfirmed',
         {
-          amount: String(meta.amount ?? '0'),
+          amount: moneyLabel(meta.amount),
           driver: String(
             meta.collectedByName ?? meta.driverName ?? '—',
           ),
         },
       );
+    case 'payment_handover_rejected':
+      // Nizoda eng muhim raqam — QANCHA yetmagani, kim topshirgani bilan.
+      return t('orderDetail.activity.paymentHandoverRejected', {
+        amount: moneyLabel(meta.shortfall ?? meta.amount),
+        name: String(meta.collectedByName ?? meta.driverName ?? '—'),
+        reason: segment(t, 'orderDetail.activity.reasonNote', meta.reason, 'reason'),
+      });
     case 'order_closed':
       return t('orderDetail.activity.orderClosed');
     case 'order_split':
@@ -328,6 +427,58 @@ export function describeOrderActivity(
       return t('orderDetail.activity.orderItemRemoved', {
         shortId: formatShortId(log.shortId ?? '—'),
       });
+    // Buyum oqimdan chiqishi — tarixda eng ko'p savol tug'diradigan yozuv,
+    // shuning uchun BOSQICH va SABAB matnda turadi, metadatada emas.
+    case 'order_item_cancelled':
+      // «Yo'qolgan» dan bekor qilish — «bunday buyum umuman bo'lmagan»
+      // degani. «bosqich: Yo'qolgan» deb yozish buni yashirib qo'yardi.
+      if (log.fromStatus === 'lost') {
+        return t('orderDetail.activity.orderItemCancelledFromLost', {
+          shortId: formatShortId(log.shortId ?? '—'),
+          reason: segment(
+            t,
+            'orderDetail.activity.reasonNote',
+            meta.reason,
+            'reason',
+          ),
+        });
+      }
+      return t('orderDetail.activity.orderItemCancelled', {
+        shortId: formatShortId(log.shortId ?? '—'),
+        stage: segment(
+          t,
+          'orderDetail.activity.stageNote',
+          log.fromStatus ? statusLabel(orderStatus, log.fromStatus) : null,
+          'status',
+        ),
+        reason: segment(t, 'orderDetail.activity.reasonNote', meta.reason, 'reason'),
+      });
+    case 'order_item_lost':
+      return t('orderDetail.activity.orderItemLost', {
+        shortId: formatShortId(log.shortId ?? '—'),
+        stage: segment(
+          t,
+          'orderDetail.activity.lastSeenNote',
+          meta.lostFromStatus
+            ? statusLabel(orderStatus, String(meta.lostFromStatus))
+            : null,
+          'status',
+        ),
+        reason: segment(t, 'orderDetail.activity.reasonNote', meta.reason, 'reason'),
+      });
+    case 'order_item_found':
+      return t('orderDetail.activity.orderItemFound', {
+        shortId: formatShortId(log.shortId ?? '—'),
+        status: statusLabel(
+          orderStatus,
+          (meta.restoredTo as string | undefined) ?? log.toStatus,
+        ),
+      });
+    case 'order_item_not_arrived':
+      return t('orderDetail.activity.orderItemNotArrived', {
+        shortId: formatShortId(log.shortId ?? '—'),
+        note: segment(t, 'orderDetail.activity.reasonNote', meta.note, 'reason'),
+      });
     case 'storage_requested':
       return t('orderDetail.activity.storageRequested');
     case 'returned_from_delivery':
@@ -377,6 +528,14 @@ export function describeOrderActivity(
       return t('orderDetail.activity.intakePending');
     case 'intake_confirmed':
       return t('orderDetail.activity.intakeConfirmed');
+    case 'dispatch_confirmed':
+      return t('orderDetail.activity.dispatchConfirmed');
+    case 'dispatch_staff_handed':
+      return t('orderDetail.activity.dispatchStaffHanded');
+    case 'dispatch_driver_received':
+      return t('orderDetail.activity.dispatchDriverReceived');
+    case 'dispatch_undone':
+      return t('orderDetail.activity.dispatchUndone');
     case 'order_status_changed':
       if (meta.undo === true) {
         if (meta.undoKind === 'on_site_en_route') {
@@ -396,8 +555,14 @@ export function describeOrderActivity(
         from: statusLabel(orderStatus, log.fromStatus),
         to: statusLabel(orderStatus, log.toStatus),
       });
-    default:
-      return log.activityType;
+    default: {
+      // Zaxira: yangi hodisa turi uchun batafsil matn yozilmagan bo'lsa ham
+      // ekranda xom kalit («order_item_lost») chiqmasin — jurnaldagi qisqa
+      // nom ishlatiladi.
+      const key = `auditHub.orders.activity.${log.activityType}`;
+      const label = t(key);
+      return label === key ? log.activityType : label;
+    }
   }
 }
 

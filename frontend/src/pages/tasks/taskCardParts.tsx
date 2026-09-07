@@ -299,6 +299,92 @@ export function InfoRow({
   );
 }
 
+/**
+ * Sexdan berish duali — ikki tomon holati.
+ * Bir tomon bosilganda ikkinchi tomonga aniq ishora.
+ */
+export function WorkshopDispatchProgress({
+  staffDone,
+  driverDone,
+  hint,
+  className,
+}: {
+  staffDone: boolean;
+  driverDone: boolean;
+  hint?: string | null;
+  className?: string;
+}) {
+  const { t } = useTranslation();
+  const waitingOnStaff = driverDone && !staffDone;
+  const waitingOnDriver = staffDone && !driverDone;
+  return (
+    <div
+      className={cn(
+        'rounded-xl border px-3 py-2.5',
+        waitingOnStaff
+          ? 'border-amber-300/80 bg-amber-50 text-amber-950 dark:border-amber-700/50 dark:bg-amber-950/40 dark:text-amber-50'
+          : waitingOnDriver
+            ? 'border-sky-300/80 bg-sky-50 text-sky-950 dark:border-sky-700/50 dark:bg-sky-950/40 dark:text-sky-50'
+            : 'border-border/70 bg-muted/40',
+        className,
+      )}
+    >
+      <div className="flex items-center gap-2">
+        <DispatchStep
+          done={staffDone}
+          label={t('tasks.dispatch.staffStep')}
+        />
+        <div className="h-px flex-1 bg-border/80" aria-hidden />
+        <DispatchStep
+          done={driverDone}
+          label={t('tasks.dispatch.driverStep')}
+        />
+      </div>
+      {hint ? (
+        <p
+          className={cn(
+            'mt-2 text-xs leading-snug',
+            waitingOnStaff || waitingOnDriver
+              ? 'font-medium'
+              : 'text-muted-foreground',
+          )}
+        >
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function DispatchStep({ done, label }: { done: boolean; label: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-1.5">
+      <span
+        className={cn(
+          'flex size-5 shrink-0 items-center justify-center rounded-full',
+          done
+            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+            : 'bg-muted text-muted-foreground',
+        )}
+      >
+        {done ? (
+          <CheckCircle2 className="size-3.5" />
+        ) : (
+          <Clock className="size-3.5" />
+        )}
+      </span>
+      <span
+        className={cn(
+          'truncate text-xs font-medium',
+          done ? 'text-foreground' : 'text-muted-foreground',
+        )}
+      >
+        {label}
+      </span>
+    </div>
+  );
+}
+
 /** Bir nechta InfoRow ni bitta ko'rinishli blokda guruhlaydi. */
 export function InfoPanel({ children }: { children: React.ReactNode }) {
   const items = Children.toArray(children).filter(Boolean);
@@ -467,20 +553,19 @@ export function ReadyOrderItemsSummary({
   footer,
   showLocations = true,
 }: {
-  items: TaskCardPricedItem &
-    {
-      id: string;
-      shortId: string;
-      itemStatus: string;
-      serviceName: string;
-      width?: string | null;
-      length?: string | null;
-      rackNumber?: string | null;
-      dryingLocation?: string | null;
-      intakeLocation?: string | null;
-      defectPhotos?: string[] | null;
-      defectNote?: string | null;
-    }[];
+  items: (TaskCardPricedItem & {
+    id: string;
+    shortId: string;
+    itemStatus: string;
+    serviceName: string;
+    width?: string | null;
+    length?: string | null;
+    rackNumber?: string | null;
+    dryingLocation?: string | null;
+    intakeLocation?: string | null;
+    defectPhotos?: string[] | null;
+    defectNote?: string | null;
+  })[];
   title: string;
   servicePriceOverrides?: ServicePriceOverride[] | null;
   renderRowActions?: (itemId: string) => ReactNode;
@@ -619,7 +704,7 @@ export function ReadyOrderItemsSummary({
   );
 }
 
-/** Buyumlar jami + foiz/summa chegirmasi (kelishuv qatorida badge bilan ko‘rinadi). */
+/** Buyumlar jami + chegirma + avans / to‘lanishi kerak. */
 export function TaskCardPricingFooter({
   items,
   servicePriceOverrides,
@@ -627,6 +712,9 @@ export function TaskCardPricingFooter({
   discountPercent,
   discountValue,
   totalAmount,
+  paidAmount,
+  waivedAmount,
+  advanceTotal,
 }: {
   items: TaskCardPricedItem[];
   servicePriceOverrides?: ServicePriceOverride[] | null;
@@ -634,6 +722,10 @@ export function TaskCardPricingFooter({
   discountPercent?: string | null;
   discountValue?: string | null;
   totalAmount?: string | number | null;
+  paidAmount?: string | number | null;
+  waivedAmount?: string | number | null;
+  /** Oldindan olingan avans (to‘lov turi ADVANCE). */
+  advanceTotal?: string | number | null;
 }) {
   const { t } = useTranslation();
   const subtotal = items.reduce(
@@ -651,7 +743,19 @@ export function TaskCardPricingFooter({
     totalAmount != null && totalAmount !== ''
       ? Number(totalAmount)
       : total;
+  const paid = Number(paidAmount ?? 0);
+  const waived = Number(waivedAmount ?? 0);
+  const advance = Number(advanceTotal ?? 0);
+  const remaining = Number.isFinite(displayTotal)
+    ? Math.max(0, displayTotal - paid - waived)
+    : null;
   const showBreakdown = percent > 0 || amount > 0;
+  const showAdvance = advance > 0.009;
+  const otherPaid = Math.max(0, paid - advance);
+  const showOtherPaid = otherPaid > 0.009;
+  const showDue =
+    remaining != null &&
+    (showAdvance || showOtherPaid || waived > 0.009 || remaining > 0.009);
 
   return (
     <div className="space-y-1 border-t border-border/50 bg-muted/10 px-3 py-2.5 text-sm">
@@ -682,11 +786,35 @@ export function TaskCardPricingFooter({
         </div>
       ) : null}
       <div className="flex items-center justify-between gap-2 font-semibold">
-        <span>{t('common.fields.totalAmount')}</span>
+        <span>{t('orderDetail.fields.totalAmount')}</span>
         <span className="tabular-nums">
           {Number.isFinite(displayTotal) ? formatMoney(displayTotal) : '—'}
         </span>
       </div>
+      {showAdvance ? (
+        <div className="flex items-center justify-between gap-2 text-sky-700 dark:text-sky-400">
+          <span>{t('tasks.driver.advancePaidLabel')}</span>
+          <span className="tabular-nums">−{formatMoney(advance)}</span>
+        </div>
+      ) : null}
+      {showOtherPaid ? (
+        <div className="flex items-center justify-between gap-2 text-sky-700 dark:text-sky-400">
+          <span>{t('tasks.driver.alreadyPaidLabel')}</span>
+          <span className="tabular-nums">−{formatMoney(otherPaid)}</span>
+        </div>
+      ) : null}
+      {waived > 0.009 ? (
+        <div className="flex items-center justify-between gap-2 text-muted-foreground">
+          <span>{t('common.fields.waived')}</span>
+          <span className="tabular-nums">−{formatMoney(waived)}</span>
+        </div>
+      ) : null}
+      {showDue && remaining != null ? (
+        <div className="flex items-center justify-between gap-2 font-semibold text-amber-800 dark:text-amber-300">
+          <span>{t('tasks.driver.amountDue')}</span>
+          <span className="tabular-nums">{formatMoney(remaining)}</span>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -697,31 +825,36 @@ export function IntakeItemsSummary({
   title,
   rewashCategories,
   servicePriceOverrides,
+  renderRowActions,
+  footer,
 }: {
-  items: TaskCardPricedItem &
-    {
-      id: string;
-      shortId: string;
-      itemStatus: string;
-      serviceName: string;
-      width?: string | null;
-      length?: string | null;
-      isRewash?: boolean;
-      defectNote?: string | null;
-      defectPhotos?: string[];
-      rewashReason?: string | null;
-      rewashCategory?: string | null;
-      rewashExtraCategories?: string[];
-      rewashPhotos?: string[];
-    }[];
+  items: (TaskCardPricedItem & {
+    id: string;
+    shortId: string;
+    itemStatus: string;
+    serviceName: string;
+    width?: string | null;
+    length?: string | null;
+    isRewash?: boolean;
+    defectNote?: string | null;
+    defectPhotos?: string[];
+    rewashReason?: string | null;
+    rewashCategory?: string | null;
+    rewashExtraCategories?: string[];
+    rewashPhotos?: string[];
+  })[];
   title: string;
   rewashCategories: Record<string, string>;
   servicePriceOverrides?: ServicePriceOverride[] | null;
+  /** Mijoz olib kelganda nuqson tugmasi — haydovchi kartasidagidek. */
+  renderRowActions?: (itemId: string) => ReactNode;
+  footer?: ReactNode;
 }) {
   const { t } = useTranslation();
 
   if (!items.length) return null;
 
+  const hasActions = Boolean(renderRowActions);
   const showEvidenceCol = items.some((item) => {
     const hasDefect =
       (item.defectPhotos?.length ?? 0) > 0 || !!item.defectNote;
@@ -755,6 +888,7 @@ export function IntakeItemsSummary({
               <th className="px-3 py-2 text-right font-medium">
                 {t('orderDetail.fields.lineTotal')}
               </th>
+              {hasActions ? <th className="px-3 py-2 font-medium" /> : null}
               {showEvidenceCol ? (
                 <th className="px-3 py-2 font-medium">
                   {t('orderDetail.fields.evidence')}
@@ -781,12 +915,37 @@ export function IntakeItemsSummary({
                   !!item.rewashCategory ||
                   !!item.rewashReason);
 
+              // Buyurtmadan chiqib ketgan buyum (kelmadi / bekor qilindi) —
+              // qatordan YO'QOLMAYDI, aks holda belgilagan odam «hech narsa
+              // bo'lmadi» deb o'ylardi. Aksincha: ko'zga tashlanib turadi.
+              const removed =
+                item.itemStatus === "lost" || item.itemStatus === "cancelled";
+
               return (
-                <tr key={item.id} className="border-b border-border/50 last:border-0">
+                <tr
+                  key={item.id}
+                  className={cn(
+                    "border-b border-border/50 last:border-0",
+                    removed && "bg-destructive/5 text-muted-foreground",
+                  )}
+                >
                   <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs font-semibold text-foreground">
                     {formatShortId(item.shortId)}
                   </td>
-                  <td className="px-3 py-2.5 font-medium">{item.serviceName}</td>
+                  <td className="px-3 py-2.5 font-medium">
+                    <span className={cn(removed && "line-through")}>
+                      {item.serviceName}
+                    </span>
+                    {removed ? (
+                      <Badge variant="danger" className="ml-2 align-middle">
+                        {t(
+                          item.itemStatus === "lost"
+                            ? "tasks.intake.notArrivedBadge"
+                            : "orderDetail.itemRemoval.cancelledBadge",
+                        )}
+                      </Badge>
+                    ) : null}
+                  </td>
                   <td className="px-3 py-2.5 text-muted-foreground">{measure}</td>
                   <td className="px-3 py-2.5">
                     <ItemPriceDisplay
@@ -804,6 +963,9 @@ export function IntakeItemsSummary({
                   <td className="whitespace-nowrap px-3 py-2.5 text-right">
                     <ItemLineTotalDisplay amount={lineTotal} pending={pending} />
                   </td>
+                  {hasActions ? (
+                    <td className="px-3 py-2.5">{renderRowActions?.(item.id)}</td>
+                  ) : null}
                   {showEvidenceCol ? (
                     <td className="px-3 py-2.5 align-top">
                       {hasDefect || hasRewash ? (
@@ -839,6 +1001,7 @@ export function IntakeItemsSummary({
           </tbody>
         </table>
       </div>
+      {footer}
     </div>
   );
 }

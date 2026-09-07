@@ -95,6 +95,7 @@ export const queryKeys = {
   expenses: {
     all: ['expenses'] as const,
     summary: ['expenses', 'summary'] as const,
+    pendingCount: ['expenses', 'pending-count'] as const,
     payers: ['expenses', 'payers'] as const,
   },
   notifications: {

@@ -103,12 +103,10 @@ type Props = {
 
 function DomainDetailCell({
   lines,
-  note,
   noteLabel,
   noteText,
 }: {
   lines: AuditSummaryLine[];
-  note?: string | null;
   noteLabel: string;
   noteText?: string | null;
 }) {
@@ -158,13 +156,11 @@ function DomainDetailCell({
 
 function DomainDetailPanel({
   view,
-  note,
   noteText,
   entityId,
   fieldLabel,
   formatValue}: {
   view: ReturnType<typeof parseAuditSnapshot>;
-  note?: string | null;
   noteText?: string | null;
   entityId: string;
   fieldLabel: (key: string) => string;
@@ -460,7 +456,6 @@ export function DomainAuditPage({
                       <TableCell className="min-w-48 max-w-sm">
                         <DomainDetailCell
                           lines={summaryLines}
-                          note={noteLine}
                           noteText={noteText}
                           noteLabel={t('finance.audit.colNote')}
                         />
@@ -493,7 +488,6 @@ export function DomainAuditPage({
                         <TableCell colSpan={6} className="py-3">
                           <DomainDetailPanel
                             view={view}
-                            note={noteLine}
                             noteText={noteText}
                             entityId={row.entityId}
                             fieldLabel={fieldLabel}

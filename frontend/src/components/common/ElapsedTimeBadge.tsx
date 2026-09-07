@@ -161,7 +161,7 @@ export function ElapsedTimeBadge({
         elapsedMinutes,
         completedMinutes,
         mode,
-        now,
+        nowMs: now,
       }),
     [mode, startedAt, elapsedMinutes, completedMinutes, now],
   );

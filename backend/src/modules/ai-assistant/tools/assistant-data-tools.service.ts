@@ -6,6 +6,7 @@ import type { AuthUser } from '../../../common/interfaces/auth.interface';
 import { CustomersService } from '../../customers/customers.service';
 import { ExpensesService } from '../../expenses/expenses.service';
 import { OrdersService } from '../../orders/orders.service';
+import { OrderQueryService } from '../../orders/order-query.service';
 import { ReportsService } from '../../reports/reports.service';
 import {
   ASSISTANT_TOOL_DEFINITIONS,
@@ -32,6 +33,8 @@ export class AssistantDataToolsService {
   constructor(
     private readonly reports: ReportsService,
     private readonly orders: OrdersService,
+    // Ro'yxat/hisob so'rovlari — o'qish servisidan.
+    private readonly orderQuery: OrderQueryService,
     private readonly customers: CustomersService,
     private readonly expenses: ExpensesService,
   ) {}
@@ -188,12 +191,12 @@ export class AssistantDataToolsService {
       }
       case 'tasks_summary':
         return {
-          summary: this.summarizeTasks(await this.orders.getTasksSummary(user)),
+          summary: this.summarizeTasks(await this.orderQuery.getTasksSummary(user)),
         };
       case 'order_lookup': {
         const ref = call.params?.orderRef?.trim();
         if (!ref) throw new Error('orderRef parametri kerak');
-        const order = await this.orders.findAssistantSummary(ref, user);
+        const order = await this.orderQuery.findAssistantSummary(ref, user);
         const links: AssistantNavLink[] = [
           orderNavLink(order.id, order.orderNumber),
         ];
@@ -309,7 +312,7 @@ export class AssistantDataToolsService {
       case 'pending_orders':
         return {
           summary: this.summarizePendingOrders(
-            await this.orders.getPendingOrdersSummary(),
+            await this.orderQuery.getPendingOrdersSummary(),
           ),
         };
       default: {
@@ -493,12 +496,14 @@ export class AssistantDataToolsService {
   }
 
   private summarizeOrder(
-    o: Awaited<ReturnType<OrdersService['findAssistantSummary']>>,
+    o: Awaited<ReturnType<OrderQueryService['findAssistantSummary']>>,
   ) {
     const lines = [
       `Buyurtma #${o.orderNumber}:`,
       `- Holat: ${o.status}`,
-      `- Rejim: ${o.fulfillmentMode}, turi: ${o.orderType}${
+      // Joyida yuvishda tur yo'q — «turi: null» deb yozsak model uni
+      // haqiqiy qiymatdek o'qib, javobda takrorlab yuborardi.
+      `- Rejim: ${o.fulfillmentMode}${o.orderType ? `, turi: ${o.orderType}` : ''}${
         o.isUrgent ? ' (SHOSHILINCH)' : ''
       }`,
       `- Mijoz: ${this.safeText(o.customerName)}`,
@@ -713,7 +718,7 @@ export class AssistantDataToolsService {
   }
 
   private summarizePendingOrders(
-    p: Awaited<ReturnType<OrdersService['getPendingOrdersSummary']>>,
+    p: Awaited<ReturnType<OrderQueryService['getPendingOrdersSummary']>>,
   ) {
     const statusLine = (p.byStatus ?? [])
       .map((s: { status: string; count: number }) => `${s.status}: ${s.count}`)

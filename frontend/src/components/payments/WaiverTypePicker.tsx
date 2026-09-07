@@ -3,6 +3,7 @@ import { useTranslation } from '@/i18n';
 import { useWaiverSettings } from '@/modules/companies';
 import {
   WAIVER_TYPE_MANUAL_IDS,
+  type ManualWaiverTypeId,
   WAIVER_TYPE_META,
   type WaiverTypeId,
 } from '@/lib/waiver-types';
@@ -20,7 +21,7 @@ export function WaiverTypePicker({
 }: {
   waiveAmount: number;
   waiveType: WaiverTypeId | '';
-  onWaiveTypeChange: (value: WaiverTypeId) => void;
+  onWaiveTypeChange: (value: ManualWaiverTypeId) => void;
   waiveReason: string;
   onWaiveReasonChange: (value: string) => void;
   disabled?: boolean;

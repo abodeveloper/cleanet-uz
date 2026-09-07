@@ -1,5 +1,9 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { CalendarClock, PackageCheck, Truck } from "lucide-react-native";
+import {
+  CalendarClock,
+  PackageCheck,
+  Truck,
+} from "lucide-react-native";
 import { useCallback, useState } from "react";
 import { View } from "react-native";
 import type { OperatorReadyOrder } from "@/modules/orders";
@@ -30,20 +34,21 @@ import { formatMoney } from "~/lib/format";
 import { fromPickedDate } from "~/lib/format-date";
 import { useListFilters } from "~/lib/use-list-filters";
 import { OrderHighlightStrip } from "~/features/orders/OrderHighlightStrip";
+import { TaskItemsPriceBlock } from "~/features/tasks/TaskItemsPriceBlock";
 import { useInfiniteList } from "~/lib/use-infinite-list";
 import { useRouteFilterSeed } from "~/lib/use-route-filter-seed";
 
 const URGENCY_FILTERS = ["all", "overdue", "today", "upcoming"] as const;
+type ReadyTab = "unscheduled" | "scheduled";
 
-/** Tayyor buyurtmalar — yetkazishni rejalashtirish navbati. */
+/** Ofis: yetkazishni rejalashtirish. Sexdan berish — /dispatch. */
 export default function ReadyOrdersScreen() {
   const { t } = useTranslation();
   const labels = useLabels();
-  const [tab, setTab] = useState<"unscheduled" | "scheduled">("unscheduled");
+  const router = useRouter();
+  const [tab, setTab] = useState<ReadyTab>("unscheduled");
   const { data: counts } = useOperatorReadyCounts();
 
-  // Ikki navbatning filtrlari web'dagi kabi farq qiladi: rejalashtirilmaganda
-  // yaratilgan sana, rejalashtirilganda esa yetkazish shoshilinchligi muhim.
   const filters = useListFilters(
     { orderType: "", urgent: "", urgency: "" },
     { withDateRange: true },
@@ -57,6 +62,10 @@ export default function ReadyOrdersScreen() {
   useRouteFilterSeed(
     [routeParams.tab ?? "", routeParams.urgency ?? ""].join("|"),
     useCallback(() => {
+      if (routeParams.tab === "dispatch") {
+        router.replace("/dispatch");
+        return;
+      }
       if (
         routeParams.tab === "scheduled" ||
         routeParams.tab === "unscheduled"
@@ -65,9 +74,11 @@ export default function ReadyOrdersScreen() {
       }
       if (typeof routeParams.urgency === "string" && routeParams.urgency) {
         setFilter("urgency", routeParams.urgency);
-        if (routeParams.tab !== "unscheduled") setTab("scheduled");
+        if (routeParams.tab !== "unscheduled") {
+          setTab("scheduled");
+        }
       }
-    }, [routeParams.tab, routeParams.urgency, setFilter]),
+    }, [routeParams.tab, routeParams.urgency, setFilter, router]),
   );
 
   const params = {
@@ -124,7 +135,7 @@ export default function ReadyOrdersScreen() {
           onClear={filters.clearAll}
           hasActive={filters.hasActiveFilters}
         />
-        <FilterChips<"unscheduled" | "scheduled">
+        <FilterChips<ReadyTab>
           value={tab}
           onChange={setTab}
           options={[
@@ -165,7 +176,7 @@ export default function ReadyOrdersScreen() {
           onEndReached={list.loadMore}
           onRefresh={() => void list.refetch()}
           keyExtractor={(order) => order.id}
-          renderItem={(order) => <ReadyOrderCard order={order} />}
+          renderItem={(order) => <ScheduleReadyCard order={order} />}
           emptyIcon={PackageCheck}
           emptyTitle={
             tab === "scheduled"
@@ -180,7 +191,7 @@ export default function ReadyOrdersScreen() {
   );
 }
 
-function ReadyOrderCard({ order }: { order: OperatorReadyOrder }) {
+function ScheduleReadyCard({ order }: { order: OperatorReadyOrder }) {
   const { t } = useTranslation();
   const router = useRouter();
   const { formatDateTime } = useFormatDate();
@@ -195,7 +206,7 @@ function ReadyOrderCard({ order }: { order: OperatorReadyOrder }) {
   const [notes, setNotes] = useState(order.deliveryNotes ?? "");
 
   const isScheduled = Boolean(order.deliveryScheduledAt);
-
+  const isCustomerDelivery = (order.deliveryMode ?? "driver") === "customer";
   const cardTone = resolveOrderHighlightTone({
     orderType: order.orderType,
     isUrgent: order.isUrgent,
@@ -223,14 +234,18 @@ function ReadyOrderCard({ order }: { order: OperatorReadyOrder }) {
               </Text>
             ) : null}
           </View>
-          <Text variant="subheading">{formatMoney(order.totalAmount)}</Text>
+          {!order.items?.length ? (
+            <Text variant="subheading">{formatMoney(order.totalAmount)}</Text>
+          ) : null}
         </View>
 
         <View className="mt-2">
-          <StatRow
-            label={t("tasks.fields.items")}
-            value={String(order.itemCount)}
-          />
+          {!order.items?.length ? (
+            <StatRow
+              label={t("tasks.fields.items")}
+              value={String(order.itemCount)}
+            />
+          ) : null}
           {order.deliveryScheduledAt ? (
             <StatRow
               label={t("tasks.operator.scheduleLabel")}
@@ -247,22 +262,40 @@ function ReadyOrderCard({ order }: { order: OperatorReadyOrder }) {
           ) : null}
         </View>
 
+        {order.items && order.items.length > 0 ? (
+          <View className="mt-2">
+            <TaskItemsPriceBlock
+              items={order.items}
+              servicePriceOverrides={order.servicePriceOverrides}
+              discountType={order.discountType}
+              discountPercent={order.discountPercent}
+              discountValue={order.discountValue}
+              totalAmount={order.totalAmount}
+              paidAmount={order.paidAmount}
+              waivedAmount={order.waivedAmount}
+              advanceTotal={order.advanceTotal}
+            />
+          </View>
+        ) : null}
+
         {isScheduled ? (
           <Badge label={t("tasks.operator.scheduledTitle")} tone="success" />
         ) : null}
 
-        <Button
-          label={
-            isScheduled
-              ? t("tasks.operator.saveDelivery")
-              : t("tasks.operator.scheduleDelivery")
-          }
-          size="lg"
-          fullWidth
-          haptic="medium"
-          className="mt-2"
-          onPress={() => setOpen(true)}
-        />
+        {!isCustomerDelivery ? (
+          <Button
+            label={
+              isScheduled
+                ? t("tasks.operator.saveDelivery")
+                : t("tasks.operator.scheduleDelivery")
+            }
+            size="lg"
+            fullWidth
+            haptic="medium"
+            className="mt-2"
+            onPress={() => setOpen(true)}
+          />
+        ) : null}
       </Card>
 
       <Sheet

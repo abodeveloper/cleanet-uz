@@ -6,7 +6,22 @@ import { User } from './user.entity';
 @Entity('notifications')
 // Har bir foydalanuvchi uchun o'qilmaganlarni va oxirgi xabarlarni tez olish uchun.
 @Index(['companyId', 'recipientId', 'isRead', 'createdAt'])
+// Takrorlanmaslik: navbat (outbox) qayta urinsa, bir xil hodisadan bir xil
+// odamga ikkinchi marta yozilmaydi. Manbasi yo'q (scheduler) xabarlarga
+// tegmaydi — shuning uchun qisman indeks.
+@Index(
+  'UQ_notifications_source_recipient_type',
+  ['sourceActivityId', 'recipientId', 'type'],
+  { unique: true, where: '"source_activity_id" IS NOT NULL' },
+)
 export class Notification extends BaseTenantEntity {
+  /**
+   * Xabarni yuzaga keltirgan jurnal yozuvi (`order_activity_logs.id`).
+   * Vaqtli eslatmalarda (scheduler) manba hodisa yo'q — null.
+   */
+  @Column({ name: 'source_activity_id', type: 'uuid', nullable: true })
+  sourceActivityId: string | null;
+
   @Column({ name: 'recipient_id', type: 'uuid' })
   recipientId: string;
 

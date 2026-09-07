@@ -1,10 +1,9 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Eye, Plus, ShoppingBag, Trash2,
-} from "lucide-react";
+import { Eye, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { queryKeys } from "@/api";
 import { useSubscriptionWriteBlocked } from "@/modules/subscription";
-import { type Order, useDeleteOrder, resolveOrderPaymentDisplay, orderPaidAmountTextClass } from "@/modules/orders";
+import { type Order, useDeleteOrder } from "@/modules/orders";
 import { useAuthStore } from "@/stores/auth-store";
 import { canCreateOrder, canDeleteOrder, ordersFulfillmentScope, canFilterOrdersByFulfillmentMode } from "@/lib/role-access";
 import {
@@ -24,8 +23,11 @@ import { useOpsQueueCounts } from "@/modules/orders/hooks/useOrders";
 import { Button } from "@/components/ui/button";
 import { OrderStatusCell } from "@/components/orders/OrderStatusCell";
 import { OrderAttentionCell } from "@/components/orders/OrderAttentionCell";
+import { OrderPaymentBalanceCell } from "@/components/orders/OrderPaymentBalanceCell";
 import { FulfillmentModeBadge } from "@/components/orders/FulfillmentModeBadge";
 import { OrderBadges } from "@/pages/tasks/taskCardParts";
+import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
+import { effectiveDeadline } from "@/modules/orders/utils/deadline-urgency";
 import { StatusGlossaryDialog } from "@/components/orders/StatusGlossaryDialog";
 import {
   Table,
@@ -74,10 +76,11 @@ export function OrdersPage() {
     toggleSort} = useListFilters(
     {
       status: "",
-      // Tez-filtr chiplari shu uchtasini boshqaradi (bir vaqtda bittasi).
+      // Tez-filtr chiplari shu to'rtasini boshqaradi (bir vaqtda bittasi).
       orderType: "",
       urgent: "",
       deadline: "",
+      open: "",
       fulfillmentMode: "",
       period: "",
       dateFrom: "",
@@ -145,21 +148,24 @@ export function OrdersPage() {
   const { data: opsCounts } = useOpsQueueCounts(true);
 
   /**
-   * Tez-filtr: uchta alohida param bitta chip qatoriga yig'ilgan. Alohida
+   * Tez-filtr: alohida paramlar bitta chip qatoriga yig'ilgan. Alohida
    * sahifa ochilmaydi — shoshilinch ro'yxati shu jadvalning filtri
    * (`/orders?urgent=true` — havola qilinadi, sidebar badge'i shu yerga olib keladi).
    */
   const quickFilter = filters.urgent
     ? "urgent"
-    : filters.orderType === "express"
-      ? "express"
-      : filters.deadline === "overdue"
-        ? "overdue"
-        : "";
+    : filters.open
+      ? "open"
+      : filters.orderType === "express"
+        ? "express"
+        : filters.deadline === "overdue"
+          ? "overdue"
+          : "";
 
   const setQuickFilter = (value: string) =>
     setFilters({
       urgent: value === "urgent" ? "true" : "",
+      open: value === "open" ? "true" : "",
       orderType: value === "express" ? "express" : "",
       deadline: value === "overdue" ? "overdue" : "",
     });
@@ -226,12 +232,33 @@ export function OrdersPage() {
         items={[
           { value: "", label: t("orders.quickFilters.all") },
           {
-            value: "urgent",
-            label: t("orders.quickFilters.urgent"),
-            count: opsCounts?.urgent,
+            value: "open",
+            label: t("orders.quickFilters.open"),
+            count: opsCounts?.open,
           },
-          { value: "express", label: t("orders.quickFilters.express") },
-          { value: "overdue", label: t("orders.quickFilters.overdue") },
+          // «Shoshilinch» va «Tezkor» — sex oqimining tushunchalari. Joyida
+          // yuvuvchining ro'yxatida ikkalasi ham har doim bo'sh chiqardi:
+          // u yerda na buyurtma turi, na shoshilinch bor (ustuvorlikni
+          // tashrif vaqti aytadi).
+          ...(fulfillmentScope === "on_site"
+            ? []
+            : [
+                {
+                  value: "urgent",
+                  label: t("orders.quickFilters.urgent"),
+                  count: opsCounts?.urgent,
+                },
+                {
+                  value: "express",
+                  label: t("orders.quickFilters.express"),
+                  count: opsCounts?.express,
+                },
+              ]),
+          {
+            value: "overdue",
+            label: t("orders.quickFilters.overdue"),
+            count: opsCounts?.overdue,
+          },
         ]}
       />
 
@@ -270,6 +297,9 @@ export function OrdersPage() {
                   onSort={toggleSort!}
                 />
                 <TableHead>{t("orders.table.orderType")}</TableHead>
+                <TableHead className="whitespace-nowrap">
+                  {t("orders.table.deadline")}
+                </TableHead>
                 <TableHead>{t("orders.table.fulfillmentMode")}</TableHead>
                 <SortableTableHead
                   label={t("common.fields.status")}
@@ -289,14 +319,9 @@ export function OrdersPage() {
                   onSort={toggleSort!}
                   className="whitespace-nowrap"
                 />
-                <SortableTableHead
-                  label={t("common.fields.paid")}
-                  column="paidAmount"
-                  sortBy={sortBy!}
-                  sortOrder={sortOrder!}
-                  onSort={toggleSort!}
-                  className="whitespace-nowrap"
-                />
+                <TableHead className="whitespace-nowrap">
+                  {t("common.fields.remaining")}
+                </TableHead>
                 <SortableTableHead
                   label={t("common.fields.createdAt")}
                   column="createdAt"
@@ -311,7 +336,6 @@ export function OrdersPage() {
             </TableHeader>
             <TableBody>
               {orders.map((order, index) => {
-                const payment = resolveOrderPaymentDisplay(order);
                 return (
                   <TableRow
                     key={order.id}
@@ -329,24 +353,66 @@ export function OrdersPage() {
                   >
                     <TableIndexCell index={index} rowOffset={rowOffset} />
                     <TableCell className="font-semibold text-primary">
-                      #{order.orderNumber}
+                      <span className="inline-flex items-center gap-1">
+                        #{order.orderNumber}
+                        {order.status === "completed" ? (
+                          <span
+                            className="text-emerald-600 dark:text-emerald-400"
+                            aria-label={
+                              order.fulfillmentMode === "on_site"
+                                ? t("orderStatusOnSite.completed")
+                                : t("orderStatus.completed")
+                            }
+                          >
+                            ✓
+                          </span>
+                        ) : null}
+                      </span>
                     </TableCell>
                     <TableCell>{order.customer?.fullName ?? "—"}</TableCell>
                     <TableCell>
-                      {order.isUrgent || order.orderType === "express" ? (
-                        <div className="flex flex-wrap gap-1.5">
+                      <div className="flex flex-wrap gap-1.5">
+                        {order.isUrgent || order.orderType === "express" ? (
                           <OrderBadges
                             orderType={order.orderType}
                             isUrgent={order.isUrgent}
                             reason={order.urgentReason}
                             status={order.status}
                           />
-                        </div>
-                      ) : (
-                        <Badge variant="muted">
-                          {t("orderType.standard")}
-                        </Badge>
-                      )}
+                        ) : (
+                          <Badge variant="muted">
+                            {t("orderType.standard")}
+                          </Badge>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {(() => {
+                        const deadlineAt = effectiveDeadline(
+                          order.deliveryScheduledAt,
+                          order.promisedAt,
+                        );
+                        return (
+                          <div className="flex flex-col items-start gap-1">
+                            {deadlineAt ? (
+                              <span className="whitespace-nowrap text-sm tabular-nums">
+                                {formatDateTime(deadlineAt)}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
+                            <DeadlineBadge
+                              deliveryScheduledAt={order.deliveryScheduledAt}
+                              promisedAt={order.promisedAt}
+                              status={order.status}
+                              deliveredAt={order.deliveredAt}
+                              completedAt={order.completedAt}
+                              fulfillmentMode={order.fulfillmentMode}
+                              pickedUpAt={order.pickedUpAt}
+                            />
+                          </div>
+                        );
+                      })()}
                     </TableCell>
                     <TableCell>
                       <FulfillmentModeBadge
@@ -364,9 +430,7 @@ export function OrdersPage() {
                       {formatMoney(order.totalAmount)}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
-                      <span className={orderPaidAmountTextClass(payment.state)}>
-                        {formatMoney(order.paidAmount)}
-                      </span>
+                      <OrderPaymentBalanceCell order={order} />
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                       {formatDateTime(order.createdAt)}

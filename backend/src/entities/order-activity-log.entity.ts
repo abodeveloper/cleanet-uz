@@ -7,6 +7,14 @@ import { User } from './user.entity';
 
 @Entity('order_activity_logs')
 @Index(['companyId', 'orderId', 'createdAt'])
+// Buyum tarixi (admin buyum tafsiloti) — buyurtma bo'yicha indeks bor edi,
+// buyum bo'yicha yo'q. Yozuvlarning ko'pi buyumga bog'lanmagan, shuning uchun
+// qisman (partial) indeks.
+@Index(
+  'IDX_order_activity_logs_company_item_created',
+  ['companyId', 'orderItemId', 'createdAt'],
+  { where: '"order_item_id" IS NOT NULL' },
+)
 export class OrderActivityLog extends BaseTenantEntity {
   @Column({ name: 'order_id', type: 'uuid' })
   orderId: string;

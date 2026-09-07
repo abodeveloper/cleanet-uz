@@ -3,7 +3,6 @@ import { formatMeasureValue, formatMoney, formatSqMeterLabel } from '@/lib/utils
 import {
   computeItemLineTotal,
   hasCustomUnitPrice,
-  resolveCatalogUnitPrice,
   resolveEffectiveUnitPrice,
   type ServicePriceOverride,
 } from '@/lib/order-pricing';
@@ -20,11 +19,21 @@ export const REWASHED_STATUSES = [
   'completed',
 ];
 
+/**
+ * O'lchov maydonlari — API `null` ham qaytaradi, shuning uchun bu yerda
+ * `DriverTaskItem` ga bog'lanmaymiz: uning `quantity` si `null` ni qabul
+ * qilmaydi, ish kartalari esa aynan shu tipni uzatadi.
+ */
+export type TaskCardMeasuredItem = {
+  unitType?: string | null;
+  quantity?: number | null;
+  area?: string | null;
+  width?: string | null;
+  length?: string | null;
+};
+
 export function formatItemMeasure(
-  item: Pick<
-    DriverTaskItem,
-    'unitType' | 'quantity' | 'area' | 'width' | 'length'
-  >,
+  item: TaskCardMeasuredItem,
   t: (key: string, params?: Record<string, string | number>) => string,
 ) {
   if (item.unitType === 'piece') {
