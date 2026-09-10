@@ -34,6 +34,7 @@ import { CompanyFieldRulesService } from '../../common/services/company-field-ru
 import { OrderPromiseService } from '../../common/services/order-promise.service';
 import { COMPANY_FIELDS } from '../../common/settings/field-rules';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import { clearedOutboundDispatchFields } from '../../common/utils/order-storage.util';
 import { OrderItem } from '../../entities/order-item.entity';
 import { OrderItemWasher } from '../../entities/order-item-washer.entity';
 import { OrderItemPackager } from '../../entities/order-item-packager.entity';
@@ -596,6 +597,13 @@ export class OrderIntakeService {
       order.deliveryDriver = null;
       order.returnHandedAt = null;
       order.returnHandedById = null;
+      /*
+       * Oldingi REYS uchun sexdan-berish bayroqlari qolmasin.
+       * Aks holda keyingi yetkazishda dual topshirish o‘tkazib yuboriladi
+       * va ombor ro‘yxati buyurtmani «chiqib ketgan» deb yashiradi.
+       * (PICKUP da ular allaqachon bo‘sh — tozalash no-op.)
+       */
+      Object.assign(order, clearedOutboundDispatchFields());
       /*
        * Kelib chiqish xotirasi.
        *

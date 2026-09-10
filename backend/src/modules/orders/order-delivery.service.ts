@@ -15,7 +15,7 @@ import {
   OrderLogisticsMode,
 } from '../../common/enums';
 import { computeItemLineTotal } from '../../common/utils/order-pricing.util';
-import { releasedStorageFields } from '../../common/utils/order-storage.util';
+import { releasedStorageFields, clearedOutboundDispatchFields } from '../../common/utils/order-storage.util';
 import { liveOrderItems } from '../../common/utils/order-items.util';
 import { AuthUser } from '../../common/interfaces/auth.interface';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
@@ -513,7 +513,14 @@ export class OrderDeliveryService {
       dto.note,
     );
     const photos = dto.photos ?? [];
-    const allReturned = reworkItems.length === fullOrder.items.length;
+    // Yo‘qolgan/bekor buyum «qaytarilmagan» emas — u allaqachon oqimdan
+    // chiqqan. Ularni sanasak bitta tirik buyumni qaytarganda ham split
+    // ochilib, hammasi qaytarilganda esa asosiy buyurtma faqat `lost`
+    // bilan ochiq qolib ketardi.
+    const outForDelivery = liveOrderItems(fullOrder.items).filter(
+      (i) => i.itemStatus === OrderLifecycleStatus.OUT_FOR_DELIVERY,
+    );
+    const allReturned = reworkItems.length === outForDelivery.length;
 
     // Ba'zi buyum qaytarilsa — ularni sub-buyurtmaga ajratamiz. Aks holda
     // buyumlar shu buyurtmada qoladi.
@@ -521,7 +528,7 @@ export class OrderDeliveryService {
 
     // Rework buyumlarini SEXGA QABUL (PENDING_INTAKE) holatiga o'tkazamiz — QUEUED ga
     // emas: avval admin/qadoqlovchi qabul qiladi (confirmIntake), keyin yuvish navbatiga
-    // tushadi. Yuvuvchilarni tozalash va ularga xabar QABULDA bajariladi (shунда washerIds
+    // tushadi. Yuvuvchilarni tozalash va ularga xabar QABULDA bajariladi (shunda washerIds
     // hali mavjud bo'ladi). splitItemsIntoSubOrder buyum orderId sini o'zgartirgani uchun
     // uni ham qayta o'rnatamiz.
     await this.dataSource.transaction(async (manager) => {
@@ -536,6 +543,9 @@ export class OrderDeliveryService {
 
       for (const item of reworkItems) {
         item.orderId = targetOrderId;
+        // TypeORM ManyToOne: `item.order` hali ota-buyurtmani ushlab tursa,
+        // save() orderId ni qayta otaga yozib, splitni bekor qilardi.
+        delete (item as { order?: Order }).order;
         item.itemStatus = OrderLifecycleStatus.PENDING_INTAKE;
         item.isRewash = true;
         item.rewashRequestedById = user.userId;
@@ -548,6 +558,11 @@ export class OrderDeliveryService {
         clearItemStageLocations(item);
         await manager.save(item);
       }
+      // Ota-buyurtma xotirasidan ham olib tashlash — sync/recalc noto‘g‘ri
+      // ro‘yxatni ko‘rmasin.
+      if (!allReturned) {
+        fullOrder.items = fullOrder.items.filter((i) => !idSet.has(i.id));
+      }
       // Qabul kutilayotgan (rework buyumlar bo'lgan) buyurtmaga intakeReason qo'yiladi:
       // to'liq qaytishda — asosiy buyurtma; qisman qaytishda — faqat sub-buyurtma
       // (asosiy buyurtma qabul qilingan buyumlar bilan yetkazishda qoladi).
@@ -557,6 +572,7 @@ export class OrderDeliveryService {
         fullOrder.deliveryScheduledAt = null;
         fullOrder.deliveryEnRouteAt = null;
         fullOrder.intakeReason = OrderIntakeReason.REWORK;
+        Object.assign(fullOrder, clearedOutboundDispatchFields());
       }
       await manager.save(fullOrder);
       if (targetOrderId !== fullOrder.id) {

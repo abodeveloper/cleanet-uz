@@ -1,5 +1,6 @@
 import {
   WAREHOUSE_ORIGIN_MARKER,
+  clearedOutboundDispatchFields,
   hasWarehouseOrigin,
   isWarehouseOriginMarker,
   releasedStorageFields,
@@ -39,5 +40,14 @@ describe('ombor kelib chiqishi', () => {
     expect(isWarehouseOriginMarker(WAREHOUSE_ORIGIN_MARKER)).toBe(true);
     expect(warehouseOriginSlot(WAREHOUSE_ORIGIN_MARKER)).toBeNull();
     expect(warehouseOriginSlot('B2')).toBe('B2');
+  });
+
+  it('qaytganda sexdan-berish bayroqlari tozalanadi', () => {
+    const patch = clearedOutboundDispatchFields();
+    expect(patch.workshopReleasedAt).toBeNull();
+    expect(patch.workshopDispatchStaffAt).toBeNull();
+    expect(patch.workshopDispatchDriverAt).toBeNull();
+    expect(patch.deliveryEnRouteAt).toBeNull();
+    expect(patch.deliveryScheduledAt).toBeNull();
   });
 });

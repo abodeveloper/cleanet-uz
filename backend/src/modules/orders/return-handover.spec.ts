@@ -45,10 +45,26 @@ describe('sexga qaytarish — ikki tomonlama tasdiq', () => {
     expect(intake).toContain('order.returnHandedAt = null;');
   });
 
+  it('qabulda sexdan-berish bayroqlari tozalanadi', () => {
+    // Aks holda keyingi yetkazish dual topshirissiz o‘tadi va ombor
+    // ro‘yxati buyurtmani yashiradi (`workshopReleasedAt IS NULL`).
+    expect(intake).toContain('clearedOutboundDispatchFields()');
+  });
+
   it('haydovchi ro‘yxatida ko‘rinib turadi', () => {
     // «Yo'lda» ro'yxati faqat `out_for_delivery` bo'lsa, qaytarilgan
     // buyurtma darrov tushib ketardi.
     expect(query).toContain('order.returnHandedAt IS NOT NULL');
+  });
+
+  it('qisman qayta yuvishda split order relation ustidan yoziladi', () => {
+    // TypeORM `item.order` relation saqlansa orderId qayta otaga
+    // yozilib, sub-buyurtma bo‘sh qolardi.
+    expect(delivery).toContain('delete (item as { order?: Order }).order');
+    expect(delivery).toContain('liveOrderItems(fullOrder.items)');
+    expect(delivery).toContain(
+      'reworkItems.length === outForDelivery.length',
+    );
   });
 });
 

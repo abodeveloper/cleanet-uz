@@ -91,3 +91,30 @@ export function releasedStorageFields(order: {
 export function clearedStorageOrigin(): Partial<Order> {
   return { previousWarehouseLocation: null };
 }
+
+/**
+ * Sexga / omborga QAYTGANDA chiqish (dispatch) izlari tozalanadi.
+ *
+ * Sexdan berish bayroqlari (`workshopReleasedAt` va dual tasdiq) oldingi
+ * REYS uchun edi. Ularni qoldirsak:
+ * - keyingi yetkazishda «sexdan berish» o‘tkazib yuboriladi (startDelivery
+ *   allaqachon berilgan deb o‘ylaydi);
+ * - ombor «Omborda» ro‘yxati `workshopReleasedAt IS NULL` bilan filtrlanadi —
+ *   gilam javonda turib, ro‘yxatdan yo‘qoladi.
+ *
+ * `deliveryScheduledAt` ham eskirgan reja: omborda yotganda u
+ * `COALESCE(delivery_scheduled_at, expected_retrieval_at)` orqali muddat
+ * sifatida ko‘rinib, yangi taxminni yolg‘onga aylantirardi.
+ */
+export function clearedOutboundDispatchFields(): Partial<Order> {
+  return {
+    workshopReleasedAt: null,
+    workshopReleasedById: null,
+    workshopDispatchStaffAt: null,
+    workshopDispatchStaffById: null,
+    workshopDispatchDriverAt: null,
+    workshopDispatchDriverById: null,
+    deliveryEnRouteAt: null,
+    deliveryScheduledAt: null,
+  };
+}
