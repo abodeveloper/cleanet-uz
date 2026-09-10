@@ -1,6 +1,24 @@
-# SmartWash ERP — Claude Code yo'riqnomasi
+# Cleanet — Claude Code yo'riqnomasi
 
 Gilam/soft yuvish korxonalari uchun multi-tenant SaaS ERP.
+
+**Brend nomi — «Cleanet»** (shior: «Gilam yuvish biznesini boshqarish»).
+Nomda «ERP» YO'Q va bu ataylab: xaridor — sex rahbari, u bu qisqartmani
+ishlatmaydi. «ERP» faqat marketing matnida va texnik joyda qoladi.
+
+**Belgi nomdan ATAYLAB ajratilgan.** Suv tomchisi ichidagi gilam rombi nom
+o'zgarganda o'zgarmaydi, shuning uchun uning komponenti `BrandMark` deb
+ataladi (brend nomi bilan emas) va fayllari `brand/` ildizida nomsiz turadi
+(`mark.svg`, `tile.svg`, `icon.svg`…). Nom yozilgan logotiplar esa
+`brand/<nom>/` papkalarida: `brand/cleanet/` joriy, `brand/alouddin/` — ko'rib
+chiqilgan ikkinchi variant, ataylab o'chirilmagan. Yangi nom kerak bo'lsa
+`brand/build-lockups.py` dagi `BRANDS` ga qo'shiladi.
+
+**`localStorage` kalitlari (`smartwash-auth`, `-theme`, `-locale`, `-sidebar`,
+`-assistant-thread`, `-login-*`), baza nomi va JWT secret ATAYLAB eski nomda.**
+Ular foydalanuvchiga ko'rinmaydi, o'zgartirilsa esa hamma tizimdan chiqib
+ketadi va til/tema nolga qaytadi. Almashtirish kerak bo'lsa — avval
+migratsiya yozilsin (eski kalitni o'qib, yangisiga ko'chirib, eskisini o'chirish).
 
 ## Texnologiyalar
 - **Backend:** NestJS, TypeScript, TypeORM, PostgreSQL
@@ -105,6 +123,74 @@ ishlaydi):
 
 Sozlamalar UI: «Sozlamalar → Ish qoidalari». O'zgarish domain audit'ga tushadi.
 
+**Sozlanadigan amalda ROL NOMINI matnga yozma (MUHIM).** «Qadoqlovchi
+omborga joylashtirishini kutmoqda» — yolg'on: omborga kim qo'yishi
+`WAREHOUSE_PLACE` sozlamasidan keladi va u korxonada yuvuvchi ham,
+rahbar ham bo'lishi mumkin. Matn ROLSIZ yozilsin: «Buyurtma omborga
+joylashtirilishi kutilmoqda». Bu holat/hint/bildirishnoma misollariga
+ham taalluqli. Rolga bog'liq bo'lmagan matn (masalan «Yuvuvchi hozir
+yuvyapti» — yuvish roli sozlanmaydi) bundan mustasno.
+
+**Ombor va berib yuborish — BITTA amal:** `WAREHOUSE_DISPATCH`
+(`warehouse_dispatch`). Qamrovi: omborga joylashtirish, sexdan
+haydovchiga/mijozga berish, mijoz o'zi olib ketishini tasdiqlash.
+Ilgari `warehouse_place` va `dispatch_confirm` alohida edi va ular
+ajralib qolsa yarim ishlaydigan huquq chiqardi — odam javonga qo'ya
+olardi-yu, o'sha buyumni berib yubora olmasdi. Sexga qabul
+(`INTAKE_CONFIRM`) alohida qoladi: u oqimning boshqa uchida.
+
+Migratsiya: `1790100000000-MergeWarehouseDispatchAction` — eski ikkala
+JSONB kalitini BIRLASHMA (union) bo'yicha qo'shadi, kesishma emas:
+kesishma olinsa mavjud xodimlar huquqdan ayrilar va ish to'xtardi.
+Eski kodlar (`warehouse_place`, `dispatch_confirm`) faqat NAZORAT
+JURNALIDA qoladi — `audit-format.ts` ularning nomini o'qiy olishi kerak,
+shuning uchun tarjimalari o'chirilmagan.
+
+**REJALASHTIRISH buyumni ombordan OLIB QO'YMAYDI (MUHIM).** Operator
+yetkazishni rejalashtirganda holat `ready_for_delivery` ga o'tadi, lekin
+gilam hali JAVONDA: uni sexdan beruvchi keyinroq olib chiqadi. Shuning
+uchun:
+- «Omborda» bo'limi holatga emas, JISMONIY holatga qaraydi —
+  `warehouse_location IS NOT NULL AND workshop_released_at IS NULL`.
+  Aks holda buyurtma ombordan darrov yo'qolar va ombor xodimi javonda
+  nima turganini ko'rmasdi. Sonlar ham shu qoida bilan.
+- `RETRIEVED_FROM_STORAGE` hodisasi rejalashtirishda EMAS, sexdan
+  berishda (`workshopReleasedAt`) yoziladi — buyum aynan o'shanda
+  javondan olinadi.
+- Kartada «Yetkazish rejalashtirilgan — sexdan berilguncha omborda
+  turadi» deb yoziladi, ya'ni ombor xodimidan boshqa amal kutilmaydi.
+- Rejalashtirish oynasining izohi ham shuni aytadi
+  (`tasks.warehouse.scheduleHint`): «buyum omborda qoladi — haydovchi
+  kelganda sexdan beriladi». Ikkala matnda «javon» emas, OMBOR deyiladi:
+  «javon» tizimda qadoqlash javoni ham (`packaging_rack`), ya'ni ombor
+  haqidagi jumlada u ikkinchi ma'no berib, buyum qayerda turganini
+  noaniq qilardi. Ilgari u yerda «buyurtma ombordan
+  chiqariladi» deb yozilgan edi — oyna yopilishi bilan bajarilgan ish
+  haqidagi yolg'on xabar: gilam hali javonda, uni keyinroq boshqa odam
+  olib chiqadi. Matnda rol nomlanmaydi (`WAREHOUSE_DISPATCH` sozlamasi).
+
+**Ombor sahifasi — IKKI BO'LIM, aralashmaydi.** `pending_storage` («Omborga
+qo'yish» — bajariladigan navbat, sidebar badge'i shuni sanaydi) va
+`in_storage` («Omborda» — javondagi zaxira, mijoz so'raganda yetkazish
+rejalashtiriladi) alohida bo'limlar. Odatiy bo'lim — qo'yish navbati.
+Ilgari ikkalasi bitta ro'yxatda aralashib turardi va faqat «Holat»
+dropdown'i bilan ajratilardi: odam qaysi qatorni qo'yishi kerakligini
+kartani o'qib chiqmaguncha bilmasdi. Joylashtiruvchida bo'lim tanlash
+yo'q — uning ishi faqat qo'yish.
+
+Bo'lim sonlari (`GET /orders/warehouse/counts` → `pendingStorage`,
+`inStorage`) holat filtridan MUSTAQIL hisoblanadi, muddat sonlari
+(`overdue/today/upcoming`) esa tanlangan bo'lim ICHIDA — aks holda
+bo'limni almashtirish ikkinchisining sonini ham o'zgartirib yuborardi.
+
+**Ikkala bo'lim ham sahifani ocha oladigan HAR KIMGA ko'rinadi.** Javonga
+qo'ygan odam o'sha javondan buyumni topishi ham kerak; uni faqat «qo'yish»
+navbatiga qamash — omborni boshqaradigan odamga omborni ko'rsatmaslik
+demakdir. Ilgari qamov ROL bo'yicha edi (`role === 'packager'`), holbuki
+huquq SOZLAMADAN keladi: bir xil huquqli yuvuvchi ikkala bo'limni ko'rar,
+sozlamada belgilangan qadoqlovchi esa bo'sh sahifaga tushib qolardi.
+Guard: `frontend/src/pages/warehouse-sections.spec.ts`.
+
 ## Sozlanadigan «jismoniy joy» maydonlari (MUHIM)
 
 Buyum uch nuqtada qo'lma-qo'l o'tadi va har birida «qayerga qo'yildi» so'raladi.
@@ -119,6 +205,414 @@ Defaultlar bugungi xatti-harakat: `intake_location` — off (yangi),
 - Sexdagi joy — `orders.intake_location`, qabulda, **buyurtma** darajasida.
 - Javon raqami — `order_items.rack_number`, qadoqlash yakunida, **buyum** darajasida.
 - Ombor joyi — `orders.warehouse_location`, omborga joylashtirishda.
+
+### Joylar sxemasi — qadoqlash javoni va quritish joyi (MUHIM)
+
+Ikkala sozlama BITTA modelni ulashadi va shuning uchun bitta faylda
+turadi (`slot-layouts.ts`): joy kodlari, bandlik, «sxemadan tashqarida»
+qoidasi va tanlov komponenti (`SlotPicker`) umumiy. Ikki nusxa qilib
+yozilsa ular ajralib ketardi.
+
+#### Qadoqlash javoni
+
+Javon raqami erkin matn bo'lganda har qadoqlovchi o'zicha yozardi
+(«2-qator», «2 qator», «II»), buyumni izlagan odam esa qaysi yozuv qaysi
+javon ekanini taxmin qilardi. Endi korxona javonini bir marta
+ta'riflaydi (`companies.packaging_racks`, JSONB), qadoqlovchi esa tayyor
+joylardan BIRINI tanlaydi.
+
+**Javon ikki xil bo'ladi va rejim SOZLANADI** (`mode`):
+
+| Rejim | Sozlama | Joy kodi |
+|---|---|---|
+| `grid` — matritsa (**DEFAULT**) | `{rows, columns}` — 3×4 = 12 joy | A1, A2 … C4 |
+| `linear` — chiziqli | `{rows}` = joylar soni (`columns` doim 1) | A, B, C … |
+
+Matritsada qator harf bilan belgilanadi: «3-2» kabi ikki raqamli kod
+qaysi biri qator ekanini ko'rsatmaydi. Chiziqli javonda esa QATOR
+tushunchasi YO'Q, shuning uchun kodda raqam ham bo'lmaydi — «A1» deyish
+mavjud bo'lmagan o'lchamni o'ylab topish bo'lardi. Shu sababdan
+`normalizeRackSlot` har rejimda o'z shaklini talab qiladi: chiziqlida
+`A1`, matritsada esa yolg'iz `A` rad etiladi.
+
+`mode` kaliti yo'q bo'lsa — `grid`. Sxema kiritilgunga qadar faqat
+matritsa bor edi, ya'ni eski yozuvlar avtomatik to'g'ri o'qiladi.
+
+**Yagona manba:** `backend/src/common/settings/slot-layouts.ts`, uning
+web/mobil oynasi `frontend/src/modules/orders/utils/slot-layouts.ts`.
+Default `rows: 0` = **sxema sozlanmagan**, ya'ni bugungi xatti-harakat:
+javon erkin matn bo'lib qolaveradi. Sxemaning O'ZI maydonni majburiy
+qilmaydi — majburiylik avvalgidek `field_rules.packaging_rack` dan.
+
+**Ekranda ikki xil chiziladi:** matritsa — qator harfi bilan to'r,
+chiziqli — o'raladigan oddiy ro'yxat. Chiziqli javonni ham qator
+gutteri bilan chizish mavjud bo'lmagan tuzilmani ko'rsatgan bo'lardi
+(`rackSlotRows` chiziqlida ataylab bo'sh massiv qaytaradi, ro'yxat
+`rackSlotList` dan keladi).
+
+**Joy BAND bo'lib qolmaydi.** Bitta joyga bir nechta gilam sig'adi,
+shuning uchun tanlov to'silmaydi — faqat har joyda hozir nechta buyum
+turgani ko'rsatiladi (`GET /orders/packaging-racks`). Sanoq JISMONIY
+holat bo'yicha: `RACK_PLACED_STATUSES` (packaged / pending_storage /
+ready_for_delivery), buyurtma sexdan chiqarilmagan
+(`workshop_released_at IS NULL`) va omborga ko'chirilmagan
+(`warehouse_location IS NULL`) — ombor javoni boshqa joy.
+`packaging` ataylab sanalmaydi: javon oldindan belgilangan bo'lsa ham
+buyum hali qadoqlovchining QO'LIDA, va uni sanash odamga o'z buyumini
+«A1 · 1 ta» deb ko'rsatib, joy bandmi degan savolga yolg'on javob
+berardi.
+
+**Buyurtma bir NECHTA javonda turishi mumkin.** Katta buyurtma bitta
+katakka sig'maydi, shuning uchun navbat javobida IKKI narsa keladi:
+- `orderRacks` — buyurtmaning boshqa buyumlari turgan BARCHA javonlar
+  (`{code, itemCount}`, joriy buyumsiz). Hammasi to'rda belgilanadi va
+  matnda sanab o'tiladi («A1 (2 ta), A2 (3 ta)»). Faqat bittasini
+  ko'rsatish buyurtmaning yarmi qayerdaligini yashirib qo'yardi.
+- `orderRackNumber` — taklif, ya'ni **OXIRGI qo'yilgan** javon. Birinchi
+  qo'yilganini taklif qilish noto'g'ri: buyurtma A1 dan A2 ga ko'chgan
+  bo'lsa (A1 to'lgani uchun), odam yana to'lgan javonga yuborilardi.
+
+Taklif tanlab qo'yiladi, lekin **majburlanmaydi** — joy to'lib qolgan
+bo'lishi mumkin, aks holda odam yolg'on joy tanlashga majbur bo'lardi.
+
+**Oldindan tanlangan joyning SABABI har doim yozilishi kerak.** Ilgari
+izoh faqat «tanlangan ≠ taklif» bo'lganda chiqardi, ya'ni aynan
+oldindan tanlangan holatda ko'rinmasdi va qadoqlovchi «A1 ni kim
+tanladi?» degan savol bilan qolardi (`rackPicker.suggestedSelected`).
+
+Taklif komponent holatida SAQLANMAYDI (`rack === null` = «odam hali
+tanlamagan»), aks holda yonidagi buyum qadoqlangach taklif eskirib
+qolardi.
+
+**Server mijozga ishonmaydi:** `normalizePackagingRack` rejimni ham,
+to'rni ham tekshiradi (`a1` → `A1`), `assertRackSlot` esa javon
+ixtiyoriy bo'lgan chaqiruvlarda (qadoqlashni boshlash, admin tuzatishi)
+faqat to'rni. To'rdan tashqaridagi kod jimgina saqlansa buyum mavjud
+bo'lmagan joyda «turgan» bo'lardi.
+
+**O'lcham kichraytirilsa yoki REJIM almashtirilsa eski joylar
+TOZALANMAYDI** — gilam jismonan o'sha javonda turibdi (matritsadan
+chiziqliga o'tilsa barcha `A1` kodlari sxemadan tashqarida qoladi). Ular
+javobning `outside` ro'yxatida qaytadi va tanlov oynasida «sxemadan
+tashqarida» deb ko'rsatiladi.
+
+Sozlamalar UI: «Sozlamalar → Ish qoidalari → Qadoqlash javoni».
+Guardlar: `common/settings/slot-layouts.spec.ts` (backend) va
+`modules/orders/utils/slot-layouts.spec.ts` (frontend — mantiq hamda
+joy kiritiladigan ekranlar `SlotPicker` qobig'ini ishlatishini tekshiradi;
+xom `Input` qo'yilsa odam yana erkin matn yozib, backend uni rad etardi).
+
+### Quritish joyi va sexdagi joy — CHIZIQLI + «tezkor uchun» (MUHIM)
+
+Quritish joyi (`companies.drying_locations`) va sexdagi qabul joyi
+(`companies.intake_locations`) ham xuddi javon modeli bilan tanlanadi.
+Ikkalasi BIR XIL: tozalash `sanitizeExpressSlots`, tanlov `SlotPicker`,
+sozlamalar kartasi `ExpressSlotsCard` — ataylab bitta joyda, aks holda
+qoidalar ajralib ketardi. Javondan ikki farqi bor:
+
+**1. Ko'rinish tanlovi YO'Q — har doim chiziqli.** Bu javonlarda qavat
+tushunchasi yo'q, shuning uchun `sanitizeExpressSlots` mijoz `grid`
+yuborsa ham `linear` ga keltiradi va sozlamalarda rejim tanlovi
+ko'rsatilmaydi. Bo'lmagan tanlovni ko'rsatish odamni chalg'itardi.
+
+**2. Joyni «tezkor uchun» belgilash mumkin** (`express: ['A','B']`).
+Belgilangan joy TAQIQ EMAS: oddiy buyurtmani ham o'sha yerga qo'yish
+mumkin, shunchaki taklif qilinmaydi. Aksincha ham — tezkor buyurtma
+boshqa joyga qo'yilaveradi. Taqiq qo'yilsa «joy bor, lekin ishlatolmaysan»
+degan holat chiqardi.
+
+**Tezkor VA shoshilinch — ikkalasi ham.** `order_type = 'express'` yoki
+`is_urgent = true` bo'lsa tezkor joy taklif qilinadi: ikkalasi ham «bu
+tezroq chiqishi kerak» degani va shoshilinch standart buyurtma quritishni
+kutib qolmasligi kerak. Bu — CLAUDE.md dagi «tezkor ≠ shoshilinch»
+qoidasining ATAYLAB qilingan birlashtirilgan nuqtasi: bu yerda gap
+muddat yoki navbat emas, JISMONIY joy haqida.
+
+**Quritishda taklif tartibi** (`QueueItemCard`):
+1. buyumning o'z joyi (oyna qayta ochilganda yo'qolmasin);
+2. buyurtmaning boshqa buyumi quriyotgan joy (`orderDryingLocation`) —
+   buyumlar birga tursin;
+3. tezkor/shoshilinch bo'lsa — `suggestExpressSlot`, ya'ni tezkor
+   joylardan **ENG BO'SHI**. Birinchisini berish hamma buyumni A ga
+   yig'ib, B–C ni bo'sh qoldirardi.
+
+**Sexdagi joyda 2-qadam YO'Q** — joy BUYURTMA darajasida
+(`orders.intake_location`), ya'ni «boshqa buyum qayerda» degan savol
+ma'nosiz. Yagona taklif tezkor joydan keladi.
+
+**Bandlik jismoniy holat bo'yicha.** Quritishda faqat `washed`: buyum
+quritishga yuvish yakunida qo'yiladi va qadoqlash boshlanganda olinadi.
+Sexdagi joyda `queued` va `washing`: qabul qilinmagani hali joyga
+qo'yilmagan, yuvilgani esa quritishga ko'chgan. Sexdagi joy buyurtma
+darajasida bo'lsa ham bandlik BUYUM bo'yicha sanaladi — javonda turgani
+gilamlar, buyurtma emas.
+
+**Sxemadan tashqaridagi tezkor belgisi SAQLANMAYDI** — joylar soni
+kamaytirilsa «F» hech qachon ko'rinmaydi, sozlamada esa nimadir bor deb
+o'ylatib turardi. Joyning O'ZIDAGI eski yozuvlar esa tegilmaydi (buyum
+jismonan o'sha yerda).
+
+### Ombor joylari — CHIZIQLI, tezkor belgisisiz (MUHIM)
+
+Ombor joyi (`companies.warehouse_locations`) ham chiziqli (A, B, C …),
+lekin **«tezkor uchun» belgisi YO'Q va bu ataylab**: tezkorlik ishning
+TEZLIGI haqida, ombor esa buyum ish tugagach mijoz kelguncha yotadigan
+joy — u yerda tezlik tushunchasi qolmagan.
+
+Shuning uchun taklif ham faqat bitta manbadan: buyum ombordan chiqib
+QAYTGAN bo'lsa `previous_warehouse_location`. U ham majburiy emas —
+eski joy band bo'lishi mumkin.
+
+**Bandlik JISMONIY holat bo'yicha:** joy yozilgan va buyum hali sexdan
+chiqarilmagan (`workshop_released_at IS NULL`) — «Omborda» bo'limi bilan
+BIR XIL qoida. Yetkazish rejalashtirilgani buyumni javondan olmaydi,
+shuning uchun holat bo'yicha filtrlash noto'g'ri bo'lardi.
+
+Sozlamalarda uchala chiziqli javon bitta komponentdan chiziladi
+(`LinearSlotsCard`), omborda `withExpress={false}`.
+
+Sozlamalar UI: «Sozlamalar → Ish qoidalari → Sexdagi joy / Quritish
+joylari / Ombor joylari».
+
+**Ombor izlari yetkazish REJALASHTIRILGANDA tozalanmaydi (MUHIM).**
+Operator mijoz bilan vaqt kelishganda gilam hali JAVONDA turadi — uni
+keyinroq sexdagi odam borib oladi. Ilgari `assignDeliveryDriver`
+`warehouse_location` ni o'sha yerda o'chirardi va «Sexdan berish»
+navbatidagi buyurtmada javon raqami YO'Q bo'lardi: buyumni olib kelishi
+kerak bo'lgan odam qayerdan izlashni bilmasdi. Tozalash faqat buyum
+JISMONAN chiqqanda — `clearedStorageFields()`
+(`common/utils/order-storage.util.ts`): sexdan berib yuborilganda
+(`workshopReleasedAt`) va mijoz o'zi olib ketganda.
+
+**Olib berish sanasi BITTA — reja taxminni almashtiradi (MUHIM).**
+Ombor kartasida ikki sana uchrashadi: `expected_retrieval_at` — omborga
+qo'yishda kiritilgan TAXMIN («mijoz bir hafta ichida oladi»), va
+`delivery_scheduled_at` — mijoz bilan KELISHILGAN aniq vaqt. Taxmin
+reja paydo bo'lgach ham o'chirilmaydi (kiritilgan qaror tarixda qolsin),
+shuning uchun ilgari kartada bir-biriga zid ikki muddat turardi:
+«Olib berish: 12-sentabr» yozuvi yonida haydovchi 10-sentabrga
+rejalashtirilgan bo'lardi va ombor xodimi qaysi biriga ishonishini
+bilmasdi. Muddat chiplari («Kechikkan/Bugun/Kelgusi») va ro'yxat tartibi
+ham eskirgan taxminga qarardi.
+
+Qaror BITTA joyda: `frontend/src/modules/orders/utils/warehouse-retrieval.ts`
+→ `resolveRetrievalDate` (web va mobil ulashadi) va uning SQL aksi
+`order-query.service.ts` → `effectiveRetrievalSql`
+(`COALESCE(delivery_scheduled_at, expected_retrieval_at)`). Filtr, sonlar
+va tartib SHU ifoda ustida ishlaydi. Eskirgan taxmin YO'QOLMAYDI — u
+so'nik iz bo'lib qoladi («Taxminiy edi: …»), jismoniy joylar
+ro'yxatidagidek: sana surilgani ko'rinsin, lekin amaldagi sana bilan teng
+huquqda turmasin.
+
+Shuning uchun ombor navbati javobida `deliveryScheduledAt` va
+`deliveryDriverName` ham qaytadi — ular bo'lmasa frontenddagi qaror o'lik
+shox bo'lib qolardi (maydon har doim bo'sh kelib, taxmin ko'rinardi).
+Rejalashtirish oynasi taxmin bilan to'ldiriladi (operator mijoz bilan
+aynan shu sana haqida gaplashadi), lekin majburlanmaydi.
+Guard: `modules/orders/utils/warehouse-retrieval.spec.ts`.
+
+### Haydovchi bo'limlari — «Mashinada» IKKALA oqimda ham (MUHIM)
+
+Haydovchi bir reysda bir nechta buyurtmani yuklaydi, shuning uchun
+«yuklangan» va «hali yuklanmagan» bitta ro'yxatda turmasligi kerak —
+odam har kartani ochib o'qimaguncha nima qilishini bilmaydi (aynan
+ombordagi `pending_storage` ↔ `in_storage` ajratmasi bilan bir xil
+sabab).
+
+- **Olib kelish:** `pool → assigned → en_route → in_van → picked_up`.
+  Chegara — `pickup_in_van_at` (haydovchi «Mashinaga oldim»).
+- **Yetkazish:** `pool → assigned → in_van → en_route → delivered`.
+  Chegara — `workshop_released_at` (dual topshirish yopilgan payt).
+
+**Tab tartibi ataylab boshqacha:** olib kelishda gilam yo'lning
+OXIRIDA (mijozda) yuklanadi, yetkazishda esa BOSHIDA (sexdan olinadi).
+
+«Menda» = sexdan hali OLINMAGAN (javonga borish kerak), «Mashinada» =
+OLINGAN (mijozga haydash kerak). «Yetkazishni boshlash» tugmasi faqat
+«Mashinada» da. Guardlar: `modules/orders/delivery-in-van.spec.ts`
+(backend), `pages/tasks/pickup-handover.spec.ts` (frontend).
+
+### Sexga TOPSHIRISH ham ikki tomonlama (MUHIM)
+
+Haydovchi «Sexga topshirish» bosgani bilan mas'uliyat O'TMAYDI — gilam
+hali mashinada yoki sex eshigida bo'lishi mumkin. Shuning uchun
+buyurtma `pending_intake` ga o'tadi-yu, haydovchining **«Mashinada»**
+ro'yxatida qoladi («qabul tasdiqlashi kutilmoqda» belgisi bilan) va u
+topshirishni **bekor qila oladi**
+(`POST /orders/:id/complete-pickup/undo` → `PICKUP_HANDOVER_UNDONE`).
+Uzilish faqat `confirmIntake` da. Ilgari tugma bosilishi bilan
+buyurtma faqat o'qiladigan «Topshirildi» tarixiga tushar, xato bosilsa
+gilam tizimda hech kimda qolmasdi.
+
+- «Topshirildi» bo'limi endi = sex QABUL QILGAN. Tasdiqlanmagani u
+  yerdan ataylab chiqarib tashlanadi, aks holda buyurtma ikkala
+  bo'limda ham ko'rinardi.
+- Bekor qilish faqat sex ish boshlamagan bo'lsa: hamma buyum hali
+  `pending_intake` bo'lishi shart (biror buyum qabul qilingan yoki
+  «kelmadi» deb belgilangan bo'lsa — yo'q).
+- `picked_up_at` tozalanadi, ya'ni **va'da muddati ham yo'qoladi** —
+  buyum qo'lga tekkani bekor qilinmoqda.
+
+Guardlar: `modules/orders/pickup-handover.spec.ts` (backend),
+`pages/tasks/pickup-handover.spec.ts` (frontend + mobil).
+
+### Yetkazishdan QAYTGAN buyum (MUHIM)
+
+**1. Qaytarish ham IKKI TOMONLAMA.** Sexdan chiqishda ikki tomon
+tasdiqlaydi (`workshop_dispatch_staff_at` + `workshop_dispatch_driver_at`),
+qaytishda ham shunday: haydovchi «qaytardim» bosganda `return_handed_at`
+yoziladi, lekin **haydovchi biriktirilgan qoladi** — gilam hali mashinada
+bo'lishi mumkin. Vazifa uning «yo'lda» ro'yxatida «sex tasdiqlashini
+kutmoqda» bo'lib turadi va u **bekor qila oladi**
+(`POST /orders/:id/return-to-storage/undo` → `RETURN_HANDOVER_UNDONE`).
+Uzilish faqat `confirmIntake` da. Ilgari «qaytardim» bosilishi bilan
+buyurtma haydovchidan uzilardi va gilam tizimda hech kimda bo'lmay
+qolardi.
+
+**2. Qayerdan chiqqan bo'lsa o'sha yerga qaytadi.** Qabulda odatiy taqdir
+buyumning KELIB CHIQISHIGA qarab taklif qilinadi:
+
+| Qayerdan | Odatiy taqdir | Joy |
+|---|---|---|
+| Ombordan (`previous_warehouse_location` to'lgan) | «Omborga qo'yish» | qabulda **OMBOR joyi so'raladi**, oldingi joy taklif qilinadi |
+| Qadoqlashdan | «Qayta yetkazish» | qabulda **javon qayta so'raladi**, oldingi javon taklif qilinadi |
+
+**Joy o'sha taqdirning joyi bo'lsin.** «Omborga qo'yish» tanlansa ombor
+joyi so'raladi (sexdagi joy EMAS — ilgari shu chiqib, tanlov bilan savol
+bir-biriga to'g'ri kelmasdi). Joy kiritilsa buyum DARROV omborga
+joylashadi (`IN_STORAGE`, `STORAGE_CONFIRMED`): qabul qiluvchi gilamni
+qo'lida ushlab turibdi va qaysi javonga qo'yishini biladi, boshqa odam
+keyin kiritishini kutish ortiqcha qadam. Bo'sh qoldirilsa (sozlamada
+o'chirilgan/ixtiyoriy) eski yo'l: «omborga qo'yish kutilmoqda».
+
+**«Sexdagi joy» faqat «Qayta yuvishga» da** — boshqa taqdirlarda buyum
+sexda qolmaydi. Ko'rinmaydigan majburiy maydon tugmani o'chirib
+qo'ymasligi uchun majburiylik ham shu qoidaga ergashadi — **frontendda
+ham, BACKENDDA ham**: `confirmIntake` da `needsIntakeLocation` shu
+qoidani takrorlaydi. Ilgari backend uni har doim majburiy qilardi va
+«omborga qo'yish» da ekranda mavjud bo'lmagan maydon uchun xato
+chiqarardi.
+
+**Yakuniy taqdir BIR MARTA hisoblanadi** (`finalDisposition`): admin
+tanlovi > haydovchi tanlovi > standart (ombor). U uch joyda takrorlangan
+edi — ajralib ketsa qaysi shox ishlashi noaniq bo'lardi.
+
+`warehouse_location` sexdan berishda tozalanadi (buyum u yerda yo'q),
+shuning uchun oxirgi joy `previous_warehouse_location` da ESLAB QOLINADI
+(`releasedStorageFields`). Xotira faqat BIR qadamga: qabul tasdiqlanganda
+tozalanadi — «ombor» taqdirida esa joy yozilgunicha (`confirmStorage`)
+turadi. Aks holda keyingi safar qadoqlashdan chiqqan buyum ham «ombordan
+kelgan» bo'lib ko'rinardi.
+
+**3. Eski joy BAND bo'lishi mumkin** — shuning uchun joy majburlanmaydi,
+«oldingi joyga / yangi joy» tanlovi beriladi. Qayta yetkazishda javon
+QAYTA yoziladi: buyum mashinaga chiqib qaytgan, eski javonda turmaydi.
+
+Guardlar: `modules/orders/return-handover.spec.ts` (backend),
+`pages/tasks/return-flow.spec.ts` (frontend).
+
+**BUYUM QAYERLARDAN O'TGANI KO'RINIB TURADI (MUHIM).**
+`collectItemPhysicalLocations` HAMMA joyni qaytaradi — sexdagi joy,
+quritish joyi va javon — va faqat JORIYSINI `current: true` bilan
+belgilaydi. Ilgari u joriy bosqichga mos joydan boshqasini butunlay
+tashlab yuborardi: gilam qadoqlangach «sexdagi joy» va «quritishdagi
+joy» yo'qolib, buyum qayerlardan o'tgani jadvaldan bilinmasdi.
+
+Ekranda joriy joy nuqta bilan belgilanadi va to'q rangda, o'tganlari
+so'nik (`PhysicalLocationList`). Hammasini bir xil ko'rsatish
+ro'yxatni o'qib bo'lmaydigan qilib qo'yardi.
+
+**Lekin ISH JOYI kartasida faqat JORIY joy (MUHIM).** «Tayyor
+buyurtmalar», ombor va haydovchi kartalarida odamning yagona savoli —
+«gilamni qayerdan olaman?». Uchta joy bir qatorda («Sexdagi qabul joyi:
+A1 · Quritish joyi: 2-qator · Qadoqlash javoni: A2») javobni ko'mib
+tashlaydi: qaysi biri haqiqiy ekani faqat belgidan bilinardi, jadvalda
+esa belgi ham yo'q. Shuning uchun kartalar
+`currentItemPhysicalLocations` ni ishlatadi (`ReadyOrderItemsSummary`),
+buyurtma tafsiloti va buyum sahifasi esa avvalgidek HAMMASINI —
+u yerda savol boshqacha: «buyum qayerlardan o'tgan?».
+
+**Ombordagi buyumda hech bir joy JORIY emas** — u qadoqlash javonidan
+olinib ombor javoniga ko'chirilgan, ya'ni eski javonga yuborib
+bo'lmaydi. `packaging_rack` ro'yxatda qoladi (iz sifatida), lekin
+`current` bo'lmaydi. Ombor joyining o'zi buyurtma darajasida, alohida
+qator bo'lib chiqadi.
+Guard: `modules/orders/utils/warehouse-location.spec.ts`.
+
+**Ombordaligining belgisi — `stored_at`, JOY EMAS (MUHIM).** Ombor joyi
+maydoni korxona sozlamasida o'chirilgan bo'lishi mumkin va o'shanda joy
+bo'sh bo'ladi-yu, gilam baribir javonda turadi. Faqat joyga qarasak
+bunday korxonada eskirgan QADOQLASH javoni «joriy» bo'lib ko'rinardi —
+buyumni izlagan odam allaqachon bo'shatilgan katakka yuborilardi.
+Backenddagi ombor doirasi (`applyWarehouseScope`) ham shu ustunga
+qaraydi. Frontendda qaror BITTA joyda: `isOrderInWarehouse`
+(`modules/orders/utils/order-physical-state.ts`), `collectItemPhysical
+Locations` esa `orderStoredAt` ni qabul qilib shuni chaqiradi.
+
+### «BUYURTMA HOZIR QAYERDA» — statusdan ALOHIDA o'q (MUHIM)
+
+`status` keyingi QADAMNI aytadi, gilam jismonan qayerda turganini esa
+aytmaydi — va aytishi ham mumkin emas: bitta `ready_for_delivery` ostida
+uch xil jismoniy holat bor (javonda / omborda / sexdan chiqarilgan), va
+ombordagi buyurtmada yetkazish rejalashtirilgan ham, rejasiz ham
+bo'ladi. Reja buyumni javondan OLMAYDI.
+
+Foydalanuvchi buni «chalkashlik» deb ko'rsatgan edi va u haqli: ekranda
+faqat badge turardi, ombor joyi esa HECH QAYERDA chizilmasdi. Xatoning
+ildizi — `collectOrderPhysicalLocations` + `OrderPhysicalLocationList`
+juftligi: ombor qatori uchun yozilgan, lekin hech qayerda CHAQIRILMAGAN
+kod. Buyum qatorlari «omborga ko'chgan» deb ataylab so'nar, o'rniga
+chiqishi kerak bo'lgan qator esa yo'q edi. Ikkalasi o'chirildi.
+
+**Yagona manba:** `frontend/src/modules/orders/utils/order-physical-state.ts`
+→ `resolveOrderPhysicalState(order)` (web va mobil ulashadi). Qaytaradi:
+`place` (`warehouse` | `packaging_rack` | `released`), `locations` va
+`deliveryPlanned`. `null` — javob buyurtma darajasida YO'Q: joyida
+yuvish, yopilgan buyurtma yoki sex ishi davom etayotgan bosqich (u yerda
+joy BUYUM darajasida bo'ladi va jadvalda ko'rsatiladi).
+
+- `locations` BO'SH bo'lishi normal (joy maydoni o'chirilgan) — ekranda
+ «joy belgilanmagan» deyiladi. «Gilam sexda» degan yolg'on taassurotdan
+ yaxshi.
+- Javonda bir nechta joy bo'lishi mumkin — HAMMASI qaytadi. Faqat
+ bittasini ko'rsatish buyurtmaning yarmi qayerdaligini yashirardi.
+- `packaging` holatidagi buyum javonda SANALMAYDI (buyum hali
+ qadoqlovchining qo'lida) — backenddagi `RACK_PLACED_STATUSES` bilan
+ bir xil qoida.
+- Qaysi izoh chiqishi ham shu faylda (`physicalStateHintKey`), ekranda
+ emas: aks holda web va mobil bitta buyurtmani boshqacha o'qirdi.
+- Matnda ROL NOMLANMAYDI — sexdan kim berishi `WAREHOUSE_DISPATCH`
+ sozlamasidan keladi.
+
+**Matn BUYURTMA nomidan yoziladi** («Buyurtma omborda»), buyum nomidan
+emas: javob buyurtma darajasida, bitta buyurtmada esa bir nechta buyum
+bo'ladi (buyum darajasidagi joylar buyum JADVALIDA chiqadi). Ilgari
+qator «Buyum hozir — Omborda: A» deb yozilar va foydalanuvchi buni
+xato deb ko'rsatgan edi. Guard i18n blokida «buyum / буюм / предмет /
+item» so'zini rad etadi.
+
+Ekranda: web'da status badge'i ostidagi qator (`OrderPhysicalStateLine`),
+mobilda holat kartasi ostidagi `Callout`.
+
+**Joy — matnga qo'shilmaydi, alohida CHIP** (`A`, `A1`, `A2`): sarlavhaga
+«: A» bo'lib qo'shilganda ko'z uni matndan ajratmasdi, buyurtma bir necha
+javonda turganda esa vergul bilan sanalgan ro'yxat o'qilmas edi.
+Qator UMUMAN BO'YALMAYDI (oddiy karta, rang faqat ikonka o'ramida va
+chipda) — sahifada allaqachon qizil «shoshilinch» banneri bor, ikkinchi
+bo'yalgan blok u bilan diqqat uchun kurashardi. Mobilda ham shu sababdan
+ohang `warning` EMAS: buyurtmaning omborda turishi normal ish holati,
+sariq banner esa uni muammo qilib ko'rsatardi.
+
+Buyurtma tafsilotida bundan
+tashqari OMBOR BLOKI bor: joy, omborga qo'yish sababi va taxminiy olib
+berish sanasi. Taxminiy sana faqat REJA yo'q bo'lganda alohida qator —
+reja paydo bo'lgach «Yetkazish vaqti» qatorining so'nik izohiga tushadi
+(`resolveRetrievalDate`), aks holda ekranda bir-biriga zid ikki muddat
+turardi.
+
+Guard: `modules/orders/utils/order-physical-state.spec.ts` — mantiqni ham,
+ikkala tafsilot ekrani qatorni chizishini ham, o'lik ombor komponenti
+qaytib kelmaganini ham tekshiradi.
 
 **Qoida:** majburiylikni servisda `companyFieldRules.normalize(...)` hal qiladi,
 DTO'da emas — `@IsNotEmpty` qo'ysang sozlama ishlamay qoladi. Frontend faqat
@@ -178,6 +672,114 @@ Sozlamalar UI: «Sozlamalar → Ish qoidalari → Muddat va eslatma sozlamalari�
 oynasi chegaralari (`MAX_REMINDER_LEAD_MINUTES` va h.k.), bruteforce
 oynasi/chegarasi (xavfsizlik), obuna ogohlantirish kunlari (platforma
 qoidasi), push token eskirishi, biznes vaqt mintaqasi.
+
+## Ichki tartib-qoidalar — MAZMUN, sozlama emas (MUHIM)
+
+`/rules` — korxonaning ichki tartib-qoidalari va xodim vazifalari. Xodim
+o'z vazifasini shu yerdan o'qiydi, AI yordamchi esa savolga aynan shu
+korxonaning qoidasi bilan javob beradi.
+
+**Nega JSONB emas, alohida jadval.** `field_rules` / `timing_rules` — bir
+necha o'nlab bayt sozlama, qo'llanma esa o'nlab kilobayt matn. `companies`
+qatori deyarli har so'rovda o'qiladi (tenant konteksti, `/companies/branding`),
+shuning uchun matn `company_rule_sections` jadvalida.
+
+**Shablon KODDA, bazaga seed QILINMAYDI:**
+`backend/src/common/rules/default-rulebook.ts` → `DEFAULT_RULEBOOK`.
+Model `action_permissions` bilan bir xil — «kalit yo'q = default»:
+
+- tegilmagan korxonada jadval BO'SH, o'qishda shablon qaytadi;
+- korxona bo'limni tahrirlasa FAQAT o'sha bo'lim jadvalga tushadi;
+- «Shablonga qaytarish» = override qatorini o'chirish, boshqa hech narsa emas;
+- shablon yaxshilansa, tegilmagan bo'limlar hamma korxonada yangilanadi.
+
+Birlashtirish bitta joyda: `common/rules/rulebook.ts` → `resolveRulebook`.
+Yangi o'qish nuqtasi yozsang shu funksiyani chaqir, jadvalni o'zing
+o'qib merge qilma.
+
+**Bo'sh ustun = «shablonnikini ol».** Override qatorida `title`/`body`/`roles`
+`null` bo'lishi mumkin. Shuning uchun bo'limni shunchaki YUQORIGA SURISH
+uning matnini muzlatib qo'ymaydi (`loadOrCreateRow` matnni ATAYLAB
+ko'chirmaydi) va tekshiruvlar XOM ustun emas, HAQIQIY qiymat ustida
+yoziladi.
+
+**Kimga ko'rinishi ikki manbadan.** Shablon bo'limi `roles` (aniq rollar)
+yoki `action` (sozlanadigan amal) bilan yo'naltiriladi. Ikkinchisi muhim:
+«Sexga qabul» qoidasini kim o'qishi kerakligi korxonaga bog'liq
+(`INTAKE_CONFIRM`), shuning uchun rol shablonga qotirilmaydi. Korxona
+`roles` bergan bo'lsa u shablon auditoriyasini ALMASHTIRADI (qo'shilmaydi).
+
+**Shablon matnida sozlanadigan amalning ROL NOMINI yozma.** «Qadoqlovchi
+omborga qo'yadi» korxonaning yarmida yolg'on. Bunday bo'lim ikkinchi
+shaxsda («siz») yoziladi. ISTISNO: bo'lim AYNAN o'sha rolga atalgan
+bo'lsa (`roles: [WASHER]`) nomlash mumkin — u yerda gap rolning o'z,
+sozlanmaydigan ishi haqida ketadi («buyumning asosiy yuvuvchisi»).
+
+**Matn TIZIMNING O'Z atamasi bilan yoziladi.** Ekranda «Kechish» bo'lsa,
+qoidada ham «kechish» — «kechirim» emas. Xodim qoidani o'qib tugmani
+ekrandan darhol topishi kerak; yaqin ma'noli boshqa so'z uni izlashga
+majbur qiladi va qoidani ishonchsiz qilib qo'yadi. Sahifa va tugma
+nomlari `«...»` ichida beriladi.
+
+Har qoida oqibatini ham aytadi («belgilang» yetarli emas: ish haqi, KPI,
+jarima, mijozga aytilgan muddat).
+
+**Guard:** `common/rules/default-rulebook.spec.ts` uchta xatoni tutadi —
+(a) sozlanadigan amal bajaruvchisining rol nomi matnda; (b) tizimda
+mavjud bo'lmagan atama (`kechirim` → `kechish` xaritasi); (c) `«...»`
+ichidagi sahifa/tugma nomi `uz-latn.ts` da yo'q, yoki `UI_TERMS`
+ro'yxatiga qo'shilmagan. Uchinchisi ikki tomonlama: interfeysdagi nom
+o'zgarsa ham, shablonga qayd etilmagan yangi nom yozilsa ham qizil.
+
+**Matn formati — cheklangan markdown, WYSIWYG EMAS va bu ATAYLAB.**
+`mobile/` `frontend/src/modules/*` ni AYNAN o'sha fayllar bilan ishlatadi;
+`contentEditable` ga asoslangan muharrir React Native'da umuman
+ishlamaydi, ya'ni mobil xodim qoidalarni o'qiy olmasdi. Foydalanuvchi
+HTML'i esa XSS yuzasi. Parser — `frontend/src/modules/rules/utils/rule-text.ts`
+(`## ` sarlavha, `- ` ro'yxat, `1. ` qadamlar, `**qalin**`), web va mobil
+faqat uslub qo'yadi. Fayl UI import qilmaydi; guard: `rule-text.spec.ts`.
+
+**Modul o'chirilishi mumkin:** `companies.internal_rules_enabled`, default
+**`true`** — «defaultlar bugungi xatti-harakat» qoidasidan ATAYLAB qilingan
+istisno (`quality_call_enabled` bilan bir xil sabab): modul faqat matn
+KO'RSATADI, birorta oqimni o'zgartirmaydi. O'chirilsa menyu bandi yo'qoladi
+(`NavFlags.internalRules`), marshrutni sahifaning o'zi yopadi, AI esa
+qoidalardan iqtibos keltirmaydi. Matn O'CHMAYDI.
+
+**Ruxsat:** `COMPANY_ACTIONS.RULES_EDIT` — sozlanadigan amal (default faqat
+rahbar, sozlamada operatorga berish mumkin). To'rtala ulash qoidasi shunga
+ham taalluqli. O'QISH — hamma rolda.
+
+**Bildirishnoma AVTOMATIK emas.** Rahbar matnni bir necha marta tahrirlaydi;
+har saqlashda butun jamoaga xabar ketsa, xabarnoma qiymatini yo'qotardi.
+Shuning uchun alohida amal — `POST /rules/announce` («Xodimlarga xabar
+berish»), mavzusi `rules`.
+
+**Mobilda faqat O'QISH va bu ataylab:** qo'llanma uzun matn, uni telefonda
+yozish amalda ishlamaydi. Rahbar kompyuterda yozadi, xodim ish joyida
+telefonda o'qiydi.
+
+**AI yordamchi — bilim bazasining UCHINCHI qatlami.**
+`ai-assistant/company-rules-retriever.service.ts` alohida turadi va
+`KnowledgeRetrieverService` ga QO'SHILMAYDI: u yerdagi embedding keshi
+butun jarayon uchun bitta va statik korpusga moslangan, aralashtirilsa bir
+korxonaning qoidasi boshqasining javobiga tushib ketardi. Kesh kaliti —
+`companyId + rules_version` (nashr raqami har tahrirda o'sadi). Qoidalar
+promptga tushgan javob KESHLANMAYDI — 15 daqiqalik javob keshi eski
+qoidani ko'rsatib turardi.
+
+**Qoidalar ish TARTIBINI belgilaydi, RUXSATNI emas.** Korxona matnga
+«kassir buyurtmani o'chira oladi» deb yozsa ham, ruxsat har doim
+`action_permissions` dan keladi — promptda ham shunday yozilgan. Aks holda
+qo'llanma matni himoya qatlamini aylanib o'tadigan yo'lga aylanardi.
+
+Tahrir SAHIFANING o'zida (`/rules`), sozlamalarda emas: qo'llanmani tor
+sozlamalar ustunida tahrirlab, keyin boshqa ekranda o'qib ko'rish ikki
+nusxa ekran yasagan bo'lardi. Sozlamalarda faqat o'chirgich va tahrir
+huquqi: «Sozlamalar → Ish qoidalari → Ichki tartib-qoidalar».
+
+O'zgarishlar `domain_audit_logs` ga tushadi (`entity_type = 'company_rules'`,
+`diffFields` shaklida).
 
 ## Buyurtma turi, shoshilinch va va'da muddati (MUHIM)
 
@@ -301,6 +903,67 @@ qatlamini ikki nusxaga aylantirardi. Ajratish TO'G'RI joyda: servis
 (`order-on-site.service.ts`), ro'yxat scope'i (`ordersFulfillmentScope`) va
 qabul formasidagi ayri.
 
+### Buyurtmalar ro'yxati — UCH O'Q (MUHIM)
+
+Ro'yxat ahamiyat tartibida joylashgan uch o'qdan iborat; pastdagisi
+yuqoridagining ICHIDA ishlaydi:
+
+1. **BOSQICH** — `Jarayonda | Yopilgan | Hammasi`
+2. **TUR** — `Hammasi | Sexda | Joyida`
+3. **DIQQAT** — `Kechikkan | Bugun | Shoshilinch | Tezkor`
+
+**Ekranda ular TENG EMAS.** Faqat bosqich — bo'lim almashtirgichi
+(`segmentTabsShell/List/Trigger`, uy uslubi). Qolgan ikkitasi toolbar
+ichidagi oddiy tanlov: kamdan-kam o'zgaradi, har biri uch-besh variantli.
+Uchalasini ham chip qatori qilib qo'yish jadval ustida **to'rtta boshqaruv
+qatori** hosil qilardi — filtr sho'rvasi. Sonlar tanlov NOMIGA yoziladi
+(«Sexda (19)»), shuning uchun ular yo'qolmaydi.
+
+**Odatiy ko'rinish — «Jarayonda».** Har kuni ro'yxatga qaraydigan odam
+«hozir nima bilan ishlayapmiz?» degan savolga javob izlaydi; yopilganlar
+esa vaqt o'tgani sari to'planib, ochiq ishni ko'mib tashlaydi. Arxiv bir
+bosishda.
+
+- Bosqich **bitta URL parametri** (`stage`): bo'sh = jarayonda, `closed`,
+  `all`. Ikkita bayroq bo'lganda «Hammasi» ni tanlab bo'lmasdi — bo'sh
+  qiymat odatiyga qaytib ketardi (`useListFilters` boshlang'ich qiymatni
+  emas, faqat KALITLARNI oladi; qiymat URL'dan keladi). `stage` faqat UI
+  tushunchasi, serverga `open` / `closed` bo'lib ketadi.
+- **Ochiq ro'yxat ISH TARTIBIDA keladi** — `applyQueueDeadlineOrder`
+  (shoshilinch → kechikkan → bugun → tezkor → standart → eng yaqin muddat),
+  yaratilgan sana bo'yicha emas: kechagi kechikkan buyurtma bugungi
+  yangisidan pastda qolib ketardi. Foydalanuvchi ustunga bossa — uniki
+  ustun. Arxivda ish tartibining ma'nosi yo'q: eng yangisi tepada.
+- **Chip sonlari `GET /orders/counts` dan** (`countViews`) va ro'yxat bilan
+  BIR XIL filtrlarni oladi. Har son o'zidan YUQORIDAGI o'qlarni hisobga
+  oladi, o'zinikini emas: «Sexda (12)» — joriy bosqichdagi 12 ta,
+  «Kechikkan (3)» — joriy bosqich va turdagi 3 ta. Aks holda chipdagi raqam
+  bosilgandan keyingi ro'yxatdan farq qilib, foydalanuvchini aldardi.
+  Qidiruv, sana va **holat** — o'q emas, DOIRA: ular hamma songa taalluqli.
+- **Arxivda diqqat tanlovi umuman chiqmaydi** — yopilgan buyurtma
+  «kechikkan» bo'lib kutmaydi. Joyida yuvish ko'rinishida esa
+  «Shoshilinch» va «Tezkor» yo'q (u yerda ikkalasi ham mavjud emas).
+- Mobilda bosqich — chip qatori (telefonda chip tabiiy naqsh), diqqat esa
+  filtr varag'ida.
+
+Guard: `frontend/src/pages/orders-list-views.spec.ts`.
+
+**`/orders` ALOHIDA SAHIFAGA bo'linmagan** — u REGISTR, ish joyi emas
+(ish joylari `/tasks`, `/operations/*`). Registrni bo'lsak «#25 qayerda?»,
+«qarzi qancha?» va qidiruv ikki joyga qaraydigan bo'lardi. Buning o'rniga
+bajarish turi — sahifa tepasidagi BO'LIM (tab, `Hammasi | Sexda | Joyida`),
+filtrlar ichidagi oddiy dropdown emas: statuslar lug'ati, muddat ma'nosi va
+ustunlar tarkibi shu tanlovga bog'liq. Jadval unga moslashadi:
+- «Tur» ustuni joyida yuvish ko'rinishida chizilmaydi; «Hammasi» da esa
+  joyida yuvish qatorida `—` turadi (ilgari «Standart» badge chiqib,
+  mavjud bo'lmagan kelishuvni ko'rsatardi);
+- «Bajarish turi» ustuni rejim tanlangach yo'qoladi — rol bilan
+  chegaralangan xodimda (haydovchi/yuvuvchi/qadoqlovchi/joyida yuvuvchi) u
+  har doim bir xil qiymat bo'lib, bekorga joy egallardi;
+- muddat sarlavhasi «Muddat» ↔ «Tashrif vaqti», sana esa joyida yuvishda
+  `promised_at` (yetkazish rejasi u yerda yo'q);
+- mobil filtrlarida tur va shoshilinch joyida yuvishda ko'rsatilmaydi.
+
 Guardlar: `modules/orders/on-site-no-order-type.spec.ts` (backend) va
 `frontend/src/modules/orders/on-site-no-order-type.spec.ts`.
 
@@ -414,6 +1077,14 @@ o'rtasidagi nomuvofiqlik va qabul qiluvchi uchta ehtimolni farqlay olmaydi
 O'chirish tugmasi YO'QOLGAN gilamni bir bosishda «xato yozuv»ga aylantirib
 yuborardi — izsiz, va buni eng kam ma'lumotga ega odam qilardi.
 
+**SEXDAN BERISHDA «TOPILMADI» — shu mantiqning jufti.** Gilam
+javon/omborda turishi kerak edi, lekin qo'lga olishda yo'q.
+`PATCH /orders/items/:id/missing-at-dispatch`, ruxsat `WAREHOUSE_DISPATCH`
+(sexdan beradigan odam). Holat DARROV `lost` — ghost inventory bo'lmasin;
+tovon/ayb keyin `/losses` da. Ish turi `missing_at_dispatch`. Admin
+tasdiqidan OLDIN kutish YO'Q: «shubha» holati tizimda «tayyor» deb
+yolg'on ko'rsatardi.
+
 Shuning uchun qabul qiluvchining vazifasi — XABAR BERISH:
 - buyum `lost` bo'ladi (`lost_from_status = pending_intake`);
 - xabar BIRINCHI NAVBATDA **haydovchiga** ketadi — u hali yaqin va buyum
@@ -446,9 +1117,100 @@ XIZMAT va SONNI beradi — narx katalogdan (tijorat qarori sexda
 o'zgartirilmaydi), o'lcham ixtiyoriy.
 
 **Chiqib ketgan buyum qatordan YO'QOLMAYDI.** Qabul kartochkasida ham,
-buyurtma sahifasida ham u chizilgan holda, qizil belgi bilan turadi. Aks
-holda belgilagan odam «hech narsa bo'lmadi» deb o'ylardi va amal
-o'chirishdan farq qilmasdi.
+buyurtma sahifasida ham, **tayyor buyurtma kartasida ham** u chizilgan
+holda, qizil belgi bilan turadi. Aks holda belgilagan odam «hech narsa
+bo'lmadi» deb o'ylardi va amal o'chirishdan farq qilmasdi. Sarlavhadagi
+son esa TIRIK buyumlar bo'yicha («Qadoqlangan buyumlar (3)» ichida bekor
+qilingani turmasin). Frontend yagona manbasi:
+`modules/orders/utils/terminal-item.ts` — `'lost' || 'cancelled'` ni
+qo'lda yozma (aynan shu takror tufayli qoida bir jadvalda bor, ikkinchisida
+yo'q edi). Guard: `pages/tasks/terminal-items-visible.spec.ts`.
+
+**Lekin BELGI o'zi yetarli emas — «NIMA BO'LDI» deb aytishi kerak (MUHIM).**
+Ilgari qatorda bitta qizil chip turardi va u `lost` holatida HAR DOIM
+«Kelmadi» deb yozilardi — hatto buyum sexda ishlanib, qadoqlangandan keyin
+yo'qolgan bo'lsa ham. Sabab esa umuman ko'rinmasdi. Foydalanuvchi buni
+«tushunib bo'lmaydi: bu yo'qolganmi, qabulda adashib kiritilganmi yoki
+bekor qilinganmi?» deb ko'rsatgan edi va u haqli: uchta butunlay
+boshqacha hodisa bitta belgi ostida turardi.
+
+Farq MA'LUMOTDA bor, shuning uchun taxmin qilinmaydi. Yagona manba:
+`modules/orders/utils/terminal-item.ts` → `resolveTerminalItem(item)`
+(web va mobil ulashadi):
+
+| Holat | Belgi | Rang | Nimadan bilinadi |
+|---|---|---|---|
+| `not_arrived` | «Sexga kelmadi» | sariq | `lost_from_status = pending_intake` |
+| `lost` | «Yo'qolgan» | qizil | boshqa bosqichdan yo'qolgan |
+| `cancelled` | «Bekor qilingan» | neytral | `item_status = cancelled` |
+
+- **Rang holatni ajratadi.** Bekor qilinganini qizil qilish har safar
+  «muammo bor» degan yolg'on signal berardi: u yerda hech narsa
+  yo'qolmagan. Kelmagani ham qizil emas — bu yo'qotish emas, IKKI ODAM
+  yozuvi o'rtasidagi nomuvofiqlik va hali tekshirilmoqda.
+- **SABAB har doim yoziladi** («Sabab: …», `TerminalItemNote`). Aynan u
+  «xato kiritilgan» va «mashinada qolib ketdi» ni ajratadi — belgi buni
+  hech qachon ayta olmaydi. Yorliqsiz matn belgining davomi bo'lib
+  o'qilardi, shuning uchun yorliq bilan.
+- **Yo'qolgan bosqich nomi status lug'atidan** (`explainFrom` →
+  `{{stage}}`). Bosqich noma'lum bo'lsa `explain` ishlatiladi — aks
+  holda ekranda to'ldirilmagan `{{stage}}` chiqib qolardi.
+- **Summa CHIZILADI va «hisobga kirmaydi» deb yoziladi**
+  (`TerminalItemLineTotal`). Ilgari summa oddiy holda turar va jadval
+  yolg'on gapirardi: to'rt qatorning yig'indisi pastdagi «Yakuniy
+  summa» bilan mos kelmasdi. Butunlay yashirish ham yaramaydi — tovonni
+  kelishishda «bu buyum qancha turardi?» degan savol turadi.
+- **NARX KARTASI ham shu qoidaga bo'ysunadi** (`OrderPricingCard`, web
+  va mobil). U aynan pul haqida, ya'ni «hisobga kirmaydi» degan javob
+  birinchi navbatda o'sha yerda kerak; ilgari belgi faqat vazifa
+  kartalarida bor edi. Mobil karta jamini O'ZI hisoblaydi — chiqib
+  ketgan buyum yig'indiga qo'shilmasin (web `subtotalAmount` ni
+  backenddan oladi, u allaqachon to'g'ri).
+
+**Sabab NAVBAT javobida ham kelishi shart.** Frontend nechta matn yozsa
+ham, javobda maydon bo'lmasa ekranda bo'sh qoladi: navbat mappinglari
+faqat `itemStatus` yuborardi. Yagona manba —
+`common/utils/order-items.util.ts` → `terminalItemFields(item)`, u
+`lost_from_status`, `lost_reason`, `cancel_reason` ni FAQAT chiqib ketgan
+buyumda qo'shadi (har bir tirik buyumga uchta bo'sh maydon yozish
+javobni bekorga kattalashtirardi). Yangi navbat yozsang shu helperni
+chaqir.
+
+Mobilda buyum qatorlari umuman belgilanmasdi (`TaskItemsPriceBlock`,
+`OnSiteTaskCard`) — haydovchi kartada sexga kelmagan gilamni tirik buyum
+bilan bir xil ko'rardi va uni olib ketishga urinardi. Mobil jami ham
+barcha buyumlar bo'yicha hisoblanardi, ya'ni bekor qilingani mijozga
+qo'shilib ketardi; endi `liveItems` ustida.
+
+**BUYURTMA BO'YICHA SHART YOZSANG — TIRIK buyumlar ustida yoz (MUHIM).**
+
+Yagona manba: `common/utils/order-items.util.ts` → `liveOrderItems(items)`
+(frontend/mobil: `modules/orders/utils/terminal-item.ts` → `liveItems`).
+`syncOrderStatus` allaqachon shu qoida bo'yicha ishlaydi, boshqa joyda esa
+unutilsa **holat bilan amallar bir-biriga zid** bo'lib qoladi.
+
+Xavfli ikki shakl — ikkalasi ham chiqib ketgan buyumda buziladi:
+```ts
+items.every((i) => i.itemStatus === X)   // hammasi X emas
+items.some((i) => i.itemStatus !== X)    // biror biri X emas
+```
+Bitta bekor qilingan buyum shu sababdan:
+- «Buyurtma tayyor» bildirishnomasini butunlay o'chirgan (o'lik shox);
+- «Yetkazish haydovchisini tayinlash» ni «barcha buyumlar qadoqlangan
+  bo'lishi kerak» xatosi bilan bloklagan (server ham, tugma ham);
+- joyida yuvishda ishni boshlash/bekor qilish va qayta tashrif oynasini
+  to'sgan; qabulda buyum qatorlarini tahrirlashni to'sgan;
+- ajratishda (split) «kamida bitta buyum qolsin» shartini yolg'on
+  qanoatlantirgan.
+
+**Istisno:** foydalanuvchi ANIQ tanlagan buyumlar (`dto.itemIds`) ustidagi
+tekshiruv — u yerda bekor qilingan buyum tanlangani xato, xabar to'g'ri.
+
+Guardlar manba matnini o'qib yuqoridagi ikki shaklni qidiradi va ular
+`liveOrderItems(...)` ustida ekanini talab qiladi:
+`notifications/notification-terminal-items.spec.ts` (backend, butun
+`modules/orders` papkasi) va `pages/tasks/terminal-items-visible.spec.ts`
+(frontend).
 
 Ruxsat: alohida amal EMAS — `INTAKE_CONFIRM`. Kim qabul qila olsa,
 nomuvofiqlikni ham qayd eta oladi. Bu huquq ataylab tor: buyumni faqat
@@ -462,6 +1224,149 @@ aks holda kim/qachon/nega degan savolga javob beradigan iz yo'qolardi.
 
 Ruxsat: `COMPANY_ACTIONS.ORDER_ITEM_REMOVE` — sozlanadigan amal (default
 faqat rahbar, operatorga sozlamadan berish mumkin).
+
+### Yo'qotish — HOLAT emas, ISH (MUHIM)
+
+`item_status = lost` faqat «buyum oqimda yo'q» deydi. Undan keyin
+boshlanadigan ish — kim izlaydi, qachongacha, mijozga tovon
+to'lanadimi, aybdor bormi — tizimda HECH QAYERDA turmasdi: buyum
+navbatlardan chiqib ketardi va yo'qotish oylab «hal qilinmagan» bo'lib
+yotardi. Foydalanuvchi buni «yo'qolgan buyum bilan ishlaydigan qism
+yo'q» deb ta'riflagan edi.
+
+Shuning uchun yo'qotish alohida jadvalda — `order_item_loss_cases`
+(`OrderItemLossCase`). Buyum ustunlari (`lost_*`) qoladi: ular
+HODISANI, jadval esa ISHNI yozadi.
+
+- **Ish avtomatik ochiladi**, qo'lda yaratilmaydi: buyum `lost` deb
+  belgilanganda (`LossCaseKind.LOST`) va qabulda «kelmadi» deb
+  qayd etilganda (`NOT_ARRIVED`). `LossCaseService.open/closeFromFlow`
+  ATAYLAB kichkina va o'sha biznes TRANZAKSIYASI ichida chaqiriladi —
+  aks holda «buyum yo'qolgan, lekin ishi yo'q» yarim holati chiqardi.
+  Bog'lanish yo'nalishi bir tomonga: buyurtma sohalari yo'qotish ishini
+  biladi, teskarisi emas (`modules/losses` `modules/orders` ni bilmaydi).
+- **Ikki natija buyumning O'ZIDAN keladi:** «Topildi» buyumni oqimga
+  qaytaradi, «xato yozuv edi» uni bekor qiladi. Ikkalasi ham ishni
+  o'zi yopadi, shuning uchun `/losses/:id/resolve` ularni RAD ETADI:
+  ruxsat berilsa ish «topildi» bo'lib yopilar-u, gilam tizimda hamon
+  yo'qolgan bo'lib turardi. Sahifada qoladigan ikki qaror —
+  `COMPENSATED` va `WRITTEN_OFF`.
+- **«Topildi» ruxsati — `LOSS_RESOLVE`, `ORDER_ITEM_REMOVE` EMAS.**
+  U buyumni CHIQARMAYDI, oqimga QAYTARADI: buyumni izlayotgan odam
+  topilganini o'zi qayd etishi kerak, «bu qatorni o'chirish» huquqi esa
+  unda bo'lmasligi mumkin. Ikkala amalning defaulti bir xil (faqat
+  rahbar) — sozlanmagan korxonada hech narsa o'zgarmaydi. Buyum
+  menyusidagi ikki band shuning uchun ALOHIDA gate ostida
+  (`actions.markItemFound` ↔ `actions.removeItem`); «xato yozuv edi —
+  bekor qilish» avvalgidek chiqarish huquqida qoladi.
+- **Natija va XULOSA majburiy, pul esa hech qachon.** Tovon summasi
+  mijoz bilan kelishiladi, aybdor darrov ma'lum bo'lmaydi — talab
+  qilinsa xodim o'ylamay raqam yozib o'tib ketardi va hisobot soxta
+  bo'lardi. Ish `open` bo'lib TURISHI normal holat.
+- **Ish HECH KIMGA biriktirilmaydi va bu ataylab.** Ilgari «O'zimga
+  olish» tugmasi bor edi, holat esa `investigating` ga o'tardi —
+  lekin biriktirish HECH NARSANI harakatga keltirmasdi: gilamni
+  baribir o'sha odam izlar, qaror esa `LOSS_RESOLVE` huquqidagi
+  hammada qolar edi. Ya'ni holat ishning bosqichini emas, tugma
+  bosilganini ko'rsatardi; foydalanuvchi buni «ortiqcha» deb
+  ta'riflagan edi va u haqli. Shu bilan birga ketdi: `assignee_id`
+  ustuni, `LossCaseStatus.INVESTIGATING`, `POST /losses/:id/assign`,
+  `LOSS_CASE_ASSIGNED` hodisasi va «Mas'ul yo'q: N» chipi.
+  Javobgarlik izi yopishda qoladi (`closed_by_id` va jurnal), ochiq
+  ish esa ro'yxatda va sidebar badge'ida — u yerda ENG ESKISI tepada.
+- **«QAYERDA va QACHON» ro'yxatning O'ZIDA (MUHIM).** Ilgari kartada
+  faqat «ochilgan sana» turardi va gilamni izlayotgan odam qayerdan
+  boshlashini bilmasdi (foydalanuvchi: «buyum qaysi paytda yo'qolgani
+  haqida hech qanday ma'lumot yo'q»). Aniq yo'qolish payti tizimda
+  YO'Q va bo'lishi ham mumkin emas, lekin ORALIQ bor:
+  - `lastSeenAt` / `lastSeenStatus` / `lastSeenByName` — buyum OXIRGI
+    marta **jismonan** ishlangan o'tish (jurnal: `item_status_changed`).
+    Yetkazishni REJALASHTIRISH
+    (`packaged|pending_storage|in_storage` → `ready_for_delivery`)
+    ATAYLAB chiqariladi: operator gilamni ko'rmaydi, faqat vaqt
+    kelishadi. Ilgari `to_status = from_status` bo'lgani uchun aynan
+    shu reja «oxirgi ko'rilgan» bo'lib chiqardi.
+  - `openedAt` — yo'qolgan deb BELGILANGAN payt.
+    Ekranda ikkalasi yonma-yon, bosqich nomi `lastSeenStatus` dan
+    (status lug'ati). Tafsilotda izoh ham bor: «buyum shu ikki vaqt
+    orasida yo'qolgan» — aks holda ikki sana bir-biriga zid
+    javob bo'lib ko'rinardi. Jurnali yo'q eski buyumda `lastSeenAt` bo'sh
+    qaytadi va matn shuni AYTADI, taxmin qilinmaydi.
+- **Pul ISHGA bog'lanadi**, buyumga emas: `expenses.loss_case_id` va
+  `payroll_adjustments.loss_case_id`. Buyum topilib yana yo'qolsa
+  ikkita ish bo'ladi va qaysi tovon qaysinikiligi faqat shu ustundan
+  bilinadi. Sof zarar = tovon − jarima. `getLosses` hisoboti ham shu
+  jadval ustida.
+- **Tergov muddati sozlanadi** — `loss_investigation_days` (default 3,
+  «defaultlar bugungi xatti-harakat» qoidasidan istisno: eslatma yangi
+  imkoniyat, o'chirish 0 orqali). 0 bo'lsa `due_at` YOZILMAYDI va
+  scheduler ishni ko'rmaydi, lekin ish baribir ochiladi.
+  Eslatma claim kaliti — `lossOverdue:<case_id>:<sana>`, ya'ni sozlama
+  o'zgarganda xabar qaytadan yuborilmaydi.
+- **Bildirishnoma BITTA hodisada** (`loss_case_resolved`) va kechikkan
+  ish eslatmasida. «Ish ochildi» ATAYLAB yo'q: `ORDER_ITEM_LOST` /
+  `ORDER_ITEM_NOT_ARRIVED` allaqachon ketadi, ikkinchi xabar shovqin
+  bo'lardi. Kechikkan ish eslatmasida NAZORAT varianti (`_watch`) ham
+  yo'q: ish biriktirilmaydi, ya'ni «kimni kutamiz?» degan savol
+  tug'ilmaydi — matn hammaga bir xil bajaruvchi matni.
+
+**Ruxsat:** `COMPANY_ACTIONS.LOSS_RESOLVE` — sozlanadigan amal (default
+faqat rahbar; sozlamada operator va kassirga berish mumkin: tovon
+haqida mijoz bilan gaplashadigan odam — operator, pulni chiqaradigan —
+kassir). To'rtala ulash qoidasi shunga ham taalluqli. Sozlamalar UI:
+«Sozlamalar → Ish qoidalari → Yo'qotish ishini yuritish huquqi».
+
+**Sahifa `/losses`** — uch bo'lim (`Ochiq | Yopilgan | Hammasi`),
+odatiysi ochiq ishlar. Hisobotdan (**Hisobotlar → Moliya →
+Yo'qotishlar**) ATAYLAB alohida: hisobot «davr ichida qancha turdi?»
+deydi, `/losses` esa navbat. **Ish joyi — `/losses/:id`** (modal
+EMAS): tovon, jarima, iz va yopish shu yerda. Qo'lda yopilgan ishni
+(`compensated` / `written_off`) **qayta ochish** mumkin — tovon/jarima
+tuzatish uchun; sabab majburiy, eski natija jurnalda qoladi.
+«Topildi» / «xato yozuv» buyum oqimidan yopilgan — ularni bu yo'ldan
+ochib bo'lmaydi. Modalga tiqish
+chalkash qilib qo'yardi; buyum detail esa o'lchov/jamoa/tarix
+haqida — u yerda faqat qisqa blok + «Yo'qotish ishini ochish».
+Bu — `/orders` (registr) va `/tasks` (ish joyi) ajratmasi bilan
+bir xil mantiq. Sidebar badge'i ochiq ishlarni sanaydi
+(`ops-counts` → `losses`, `lossesOverdue`): yo'qotish hech kimning
+navbatida turmaydi, badge bo'lmasa ish ko'rinmay qolardi.
+
+**Mobilda O'QISH va bitta amal — «Topildi».** Tovon/jarima qarori pul
+yozuvlari bilan yonma-yon qilinadi, telefonda esa ular yo'q — shuning
+uchun natija oynasi faqat web'da. «Topildi» esa aksincha: gilamni
+topgan odam ish joyida, telefon bilan turadi; uni kompyuter oldiga
+yugurtirish yo'qotishni ochiq holda ushlab turardi.
+
+Guardlar: `modules/losses/loss-case-flow.spec.ts` (backend — ish
+oqimga ulanganini va pul bog'lanishini tekshiradi),
+`pages/losses-page.spec.ts` (frontend + mobil).
+
+## Bosqich vaqtlari — JURNALDAN tiklanadi (MUHIM)
+
+«Bosqichlar bo'yicha vaqt» (`stage-timeline-builder.ts`) buyum bosqich
+vaqtlarini `order_activity_logs` dagi `item_status_changed` yozuvlaridan
+tiklaydi, `order_items` ustunlaridan EMAS.
+
+Sabab: qayta yuvishga qaytarilganda `washing_started_at`, `washed_at`,
+`packaging_started_at`, `packaged_at` TOZALANADI va `queued_at` qaytadan
+yoziladi — ustunlarda faqat OXIRGI tsikl qoladi. Shu sababli birinchi sex
+tsikli timeline'dan butunlay yo'qolardi: ekranda faqat «Sex (2-tsikli)»
+ko'rinardi. Jurnal esa hech qachon o'chmaydi va har o'tishni buyum kodi
+(`short_id`) bilan saqlaydi.
+
+- `collectItemStageLog(order)` — `shortId → [{at, status}]` xaritasi.
+- Oynadagi bosqich vaqti — o'sha oynadagi **OXIRGI** o'tish (xom ustunlar
+  ham shunday ishlaydi: har kirishda qayta yoziladi). Bir tsikl ichida
+  buyum qayta yuvishga tushsa oxirgi urinish ko'rsatiladi.
+- Jurnali yo'q ESKI buyurtmalarda xom ustunlar zaxira bo'lib qoladi
+  (`filterRawItemToWindow`).
+- Birinchi tsikl `packaged` bo'lmasa ham chiziladi — buyum qadoqlashgacha
+  yetmay qaytgan bo'lishi mumkin; oyna qaytarilish payti bilan yopiladi.
+
+Yangi bosqich timestamp'i qo'shsang, uni jurnalga ham yozdir — aks holda
+qayta yuvishdan keyin u timeline'da yo'qoladi.
+Guard: `modules/orders/utils/stage-timeline.spec.ts`.
 
 ## Buyurtma tarixi (jurnal) — yozish qoidalari (MUHIM)
 
@@ -493,6 +1398,26 @@ javob bersin: **KIM, NIMANI, NIMADAN NIMAGA.**
 
 **Guard:** `notification-activity-coverage.spec.ts` — bildirishnoma routeri
 kutayotgan hodisa haqiqatan yozilishini tekshiradi (o'lik shox bo'lmasin).
+
+**Yangi hodisa turi MIGRATSIYAGA ham yozilsin (MUHIM).** `activity_type` —
+Postgres enum'i. Lokal bazada `DB_SYNCHRONIZE=true` va TypeORM tipni kodga
+qarab o'zi to'g'rilaydi, shuning uchun migratsiyani unutish ishlab
+chiqishda BUTUNLAY sezilmaydi; migratsiya bilan ko'tarilgan bazada esa
+qiymat yo'q va hodisa yozilishi INSERT bosqichida yiqiladi, ya'ni AMAL
+bajarilmaydi (log yozilmasligi bilan cheklanmaydi — tranzaksiya orqaga
+qaytadi). Aynan shu sababdan `order_item_lost`, `order_item_found`,
+`order_item_not_arrived`, `order_item_extra_arrived`,
+`order_item_cancelled`, `payment_refunded`, `priority_changed`,
+`on_site_rewash_requested` va `domain_audit` dagi `subscription`
+production'da ishlamas edi — ular `1790900000000-EnumValueBackfill` bilan
+qo'shildi. Shakl: `ALTER TYPE ... ADD VALUE IF NOT EXISTS '<kod>'`,
+`down()` da O'CHIRILMAYDI (Postgres'da enum qiymatini olib tashlash mavjud
+qatorlarni o'qilmas qilib qo'yadi).
+
+**Guard:** `migrations/migration-enum-sync.spec.ts` — entity'da `enum:`
+bo'lib ishlatilgan HAR BIR enum qiymatini migratsiyalar matnidan qidiradi
+va topilmasa qizil bo'ladi (faqat `OrderActivityType` emas — hamma bazadagi
+enum).
 
 ### Tarixni EKRANDA ko'rsatish (MUHIM)
 

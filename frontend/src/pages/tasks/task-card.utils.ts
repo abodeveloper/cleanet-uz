@@ -1,4 +1,5 @@
 import type { DriverTask, DriverTaskItem, QueueItem } from '@/modules/orders';
+import { liveItems } from '@/modules/orders/utils/terminal-item';
 import { formatMeasureValue, formatMoney, formatSqMeterLabel } from '@/lib/utils';
 import {
   computeItemLineTotal,
@@ -52,9 +53,10 @@ export function formatItemMeasure(
 }
 
 export function isDeliveryCompleted(task: DriverTask) {
+  // Chiqib ketgan buyum yetkazilmaydi — sanoqqa kirmaydi.
+  const live = liveItems(task.items);
   return (
-    task.items.length > 0 &&
-    task.items.every((item) => item.itemStatus === 'completed')
+    live.length > 0 && live.every((item) => item.itemStatus === 'completed')
   );
 }
 

@@ -23,6 +23,7 @@ import { SmsChannel } from './channels/sms.channel';
 import { TelegramChannel } from './channels/telegram.channel';
 import { PushChannel } from './channels/push.channel';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
+import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
 
 @Module({
   imports: [
@@ -38,6 +39,8 @@ import { PlatformSettingsModule } from '../platform-settings/platform-settings.m
       CustomerFollowUp,
       Company,
       UserPushToken,
+      // Kechikkan yo'qotish tergovi eslatmasi shu jadvalni o'qiydi.
+      OrderItemLossCase,
     ]),
   ],
   controllers: [NotificationsController],

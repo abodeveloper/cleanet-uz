@@ -13,7 +13,7 @@ import {
 } from './action-permissions';
 
 const INTAKE = COMPANY_ACTIONS.INTAKE_CONFIRM;
-const WAREHOUSE = COMPANY_ACTIONS.WAREHOUSE_PLACE;
+const WAREHOUSE = COMPANY_ACTIONS.WAREHOUSE_DISPATCH;
 
 describe('korxona amal huquqlari', () => {
   it('sozlanmagan korxonada faqat rahbar (default)', () => {
@@ -67,7 +67,7 @@ describe('korxona amal huquqlari', () => {
       UserRole.WASHER,
     ]);
     expect(
-      COMPANY_ACTION_CATALOG[COMPANY_ACTIONS.DISPATCH_CONFIRM].assignableRoles,
+      COMPANY_ACTION_CATALOG[COMPANY_ACTIONS.WAREHOUSE_DISPATCH].assignableRoles,
     ).toEqual([UserRole.PACKAGER, UserRole.WASHER]);
   });
 

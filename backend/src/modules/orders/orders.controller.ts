@@ -110,6 +110,23 @@ export class OrdersController {
     return this.query.findAll(query);
   }
 
+  @Get('counts')
+  @ApiOperation({
+    summary: "Ro'yxat ustidagi chiplar uchun sonlar (bosqich / tur / diqqat)",
+  })
+  @Roles(
+    UserRole.OPERATOR,
+    UserRole.COMPANY_ADMIN,
+    UserRole.CASHIER,
+    UserRole.DRIVER,
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
+  )
+  countViews(@Query() query: OrdersListQueryDto) {
+    return this.query.countViews(query);
+  }
+
   @Get('tasks/summary')
   @Roles(
     UserRole.DRIVER,
@@ -131,7 +148,7 @@ export class OrdersController {
   )
   @ApiOperation({
     summary:
-      'Tayyor navbat: reja (admin/operator) yoki sexdan berish (dispatch_confirm)',
+      'Tayyor navbat: reja (admin/operator) yoki sexdan berish (warehouse_dispatch)',
   })
   findOperatorReady(
     @Query() query: OperatorReadyQueryDto,
@@ -242,6 +259,60 @@ export class OrdersController {
     @Query() query: WorkQueueQueryDto,
   ) {
     return this.query.findWorkQueue(user, query);
+  }
+
+  @Get('packaging-racks')
+  @Roles(
+    UserRole.OPERATOR,
+    UserRole.COMPANY_ADMIN,
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+  )
+  @ApiOperation({
+    summary: "Qadoqlash javoni to'ri va har joydagi buyumlar soni",
+  })
+  getPackagingRacks() {
+    return this.query.getPackagingRacks();
+  }
+
+  @Get('drying-locations')
+  @Roles(
+    UserRole.OPERATOR,
+    UserRole.COMPANY_ADMIN,
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+  )
+  @ApiOperation({
+    summary: 'Quritish joylari, tezkor belgilari va bandlik',
+  })
+  getDryingLocations() {
+    return this.query.getDryingLocations();
+  }
+
+  @Get('intake-locations')
+  @Roles(
+    UserRole.OPERATOR,
+    UserRole.COMPANY_ADMIN,
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+  )
+  @ApiOperation({
+    summary: 'Sexdagi qabul joylari, tezkor belgilari va bandlik',
+  })
+  getIntakeLocations() {
+    return this.query.getIntakeLocations();
+  }
+
+  @Get('warehouse-locations')
+  @Roles(
+    UserRole.OPERATOR,
+    UserRole.COMPANY_ADMIN,
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+  )
+  @ApiOperation({ summary: 'Ombor joylari va bandlik' })
+  getWarehouseLocations() {
+    return this.query.getWarehouseLocations();
   }
 
   @Get('form-data')
@@ -472,6 +543,16 @@ export class OrdersController {
   @ApiOperation({ summary: 'Olib kelishni yakunlash (2-qadam)' })
   completePickup(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.intake.completePickup(id, user);
+  }
+
+  @Post(':id/complete-pickup/undo')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({
+    summary:
+      'Sexga topshirishni bekor qilish — qabul hali tasdiqlanmagan (haydovchi)',
+  })
+  undoCompletePickup(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.intake.undoCompletePickup(id, user);
   }
 
   @Post(':id/start-delivery')
@@ -730,7 +811,7 @@ export class OrdersController {
   }
 
   @Post(':id/customer-collect')
-  @RequiresAction(COMPANY_ACTIONS.DISPATCH_CONFIRM)
+  @RequiresAction(COMPANY_ACTIONS.WAREHOUSE_DISPATCH)
   @ApiOperation({
     summary:
       'Mijoz o‘zi olib ketganini tasdiqlash (ixtiyoriy to‘lov — kassaga topshirish)',
@@ -781,6 +862,19 @@ export class OrdersController {
     return this.delivery.returnToStorage(id, dto, user);
   }
 
+  @Post(':id/return-to-storage/undo')
+  @Roles(UserRole.DRIVER)
+  @ApiOperation({
+    summary:
+      'Sexga qaytarishni bekor qilish — sex hali tasdiqlamagan (haydovchi)',
+  })
+  undoReturnHandover(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.delivery.undoReturnHandover(id, user);
+  }
+
   @Post(':id/return-for-rewash')
   @Roles(UserRole.DRIVER)
   @ApiOperation({
@@ -821,7 +915,7 @@ export class OrdersController {
   }
 
   @Post(':id/confirm-storage')
-  @RequiresAction(COMPANY_ACTIONS.WAREHOUSE_PLACE)
+  @RequiresAction(COMPANY_ACTIONS.WAREHOUSE_DISPATCH)
   @ApiOperation({
     summary:
       'Skladga joyladim — joyni kiritib tasdiqlash (sozlanadigan rollar)',
@@ -913,8 +1007,33 @@ export class OrdersController {
     return this.ordersService.markItemLost(itemId, dto, user);
   }
 
+  /**
+   * Sexdan berishda javonda yo‘q — `WAREHOUSE_DISPATCH`.
+   * Holat darrov `lost`; tovon/ayb keyin `/losses` da.
+   */
+  @Patch('items/:itemId/missing-at-dispatch')
+  @RequiresAction(COMPANY_ACTIONS.WAREHOUSE_DISPATCH)
+  @ApiOperation({
+    summary:
+      'Sexdan berish/omborda buyum topilmadi — yo‘qolish ishi ochiladi',
+  })
+  markItemMissingAtDispatch(
+    @Param('itemId') itemId: string,
+    @Body() dto: MarkItemLostDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.ordersService.markItemMissingAtDispatch(itemId, dto, user);
+  }
+
+  /**
+   * «Topildi» — buyumni CHIQARISH emas, oqimga QAYTARISH, shuning uchun
+   * ruxsat `ORDER_ITEM_REMOVE` da emas, `LOSS_RESOLVE` da: buyumni
+   * izlayotgan odam topilganini o'zi qayd etadi va ish shu bilan yopiladi.
+   * Ikkala amalning defaulti bir xil (faqat rahbar), ya'ni sozlanmagan
+   * korxonada xatti-harakat o'zgarmaydi.
+   */
   @Patch('items/:itemId/found')
-  @RequiresAction(COMPANY_ACTIONS.ORDER_ITEM_REMOVE)
+  @RequiresAction(COMPANY_ACTIONS.LOSS_RESOLVE)
   @ApiOperation({
     summary: 'Yo‘qolgan buyum topildi — oldingi bosqichiga qaytariladi',
   })

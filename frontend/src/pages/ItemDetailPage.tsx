@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Archive,
   CheckCircle2,
+  ChevronDown,
   Droplets,
   ExternalLink,
   History,
@@ -21,6 +22,7 @@ import {
   useItemDetail,
   useItemRewashHistory,
   formatShortId,
+  isTerminalItemStatus,
   type ItemDetail,
 } from '@/modules/orders';
 import {
@@ -36,6 +38,10 @@ import {
 } from '@/modules/orders/utils/item-work-sessions';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge, StatusBadge } from '@/components/ui/badge';
+import {
+  TerminalItemBadge,
+  TerminalItemNote,
+} from '@/components/orders/TerminalItemNote';
 import { Button } from '@/components/ui/button';
 import { OrderActivityTimeline } from '@/components/orders/OrderActivityTimeline';
 import { ItemStageTimeline } from '@/components/orders/OrderStageTimeline';
@@ -56,6 +62,7 @@ import {
   cn,
 } from '@/lib/utils';
 import { formatPhoneOrDash } from '@/lib/phone';
+import { surfaceInsetPanel } from '@/lib/semantic-surfaces';
 
 function measureText(item: ItemDetail): string {
   if (item.unitType === 'piece') {
@@ -140,6 +147,7 @@ function TeamCard({
   emptyLabel,
   leadLabel,
   tone,
+  embedded = false,
 }: {
   title: string;
   icon: typeof Droplets;
@@ -147,7 +155,62 @@ function TeamCard({
   emptyLabel: string;
   leadLabel: string;
   tone: 'wash' | 'pack';
+  /** Collapse / boshqa kartaning ichida — chegarali Card emas. */
+  embedded?: boolean;
 }) {
+  const header = (
+    <div className="flex items-center gap-2 text-sm font-semibold">
+      <span
+        className={cn(
+          'flex size-8 items-center justify-center rounded-lg',
+          tone === 'wash' &&
+            'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
+          tone === 'pack' &&
+            'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
+        )}
+      >
+        <Icon className="size-3.5" />
+      </span>
+      {title}
+      {members.length > 0 ? (
+        <Badge variant="muted" className="ml-auto h-5 px-1.5 text-[10px]">
+          {members.length}
+        </Badge>
+      ) : null}
+    </div>
+  );
+
+  const body =
+    members.length === 0 ? (
+      <p className="text-sm text-muted-foreground">{emptyLabel}</p>
+    ) : (
+      <ul className="space-y-3">
+        {members.map((m) => (
+          <TeamMemberRow
+            key={m.workerId}
+            member={m}
+            leadLabel={leadLabel}
+          />
+        ))}
+      </ul>
+    );
+
+  if (embedded) {
+    return (
+      <div
+        className={cn(
+          surfaceInsetPanel(),
+          'space-y-3 px-3.5 py-3',
+          tone === 'wash' && 'border-sky-200/70 dark:border-sky-400/25',
+          tone === 'pack' && 'border-emerald-200/70 dark:border-emerald-400/25',
+        )}
+      >
+        {header}
+        {body}
+      </div>
+    );
+  }
+
   return (
     <Card
       className={cn(
@@ -177,21 +240,7 @@ function TeamCard({
           ) : null}
         </CardTitle>
       </CardHeader>
-      <CardContent>
-        {members.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{emptyLabel}</p>
-        ) : (
-          <ul className="space-y-3">
-            {members.map((m) => (
-              <TeamMemberRow
-                key={m.workerId}
-                member={m}
-                leadLabel={leadLabel}
-              />
-            ))}
-          </ul>
-        )}
-      </CardContent>
+      <CardContent>{body}</CardContent>
     </Card>
   );
 }
@@ -360,6 +409,149 @@ export function ItemDetailPage() {
   const locationEntries = collectItemPhysicalLocations(item, {
     itemStatus: item.itemStatus,
   });
+  const isLost = item.itemStatus === 'lost';
+  const removed = isTerminalItemStatus(item.itemStatus);
+
+  const workshopHistory = (embedded: boolean) => (
+    <>
+      <ItemStageTimeline item={item} embedded={embedded} />
+
+      <section className="space-y-3">
+        <div className="flex items-center gap-2">
+          <Users className="size-4 text-primary" />
+          <h2
+            className={cn(
+              'font-semibold',
+              embedded ? 'text-sm' : 'text-base',
+            )}
+          >
+            {t('itemDetail.teamTitle')}
+          </h2>
+        </div>
+        {!embedded ? (
+          <p className="text-sm text-muted-foreground">
+            {t('itemDetail.teamHint')}
+          </p>
+        ) : null}
+        <div
+          className={cn(
+            'grid gap-4 sm:grid-cols-2',
+            embedded && 'gap-5 border-t border-border/50 pt-3',
+          )}
+        >
+          <TeamCard
+            title={t('itemDetail.washTeam')}
+            icon={Droplets}
+            members={washers}
+            emptyLabel={t('itemDetail.teamEmpty')}
+            leadLabel={t('tasks.washers.lead')}
+            tone="wash"
+            embedded={embedded}
+          />
+          <TeamCard
+            title={t('itemDetail.packTeam')}
+            icon={Package}
+            members={packagers}
+            emptyLabel={t('itemDetail.teamEmpty')}
+            leadLabel={t('tasks.washers.lead')}
+            tone="pack"
+            embedded={embedded}
+          />
+        </div>
+      </section>
+
+      {sessions.length > 0 ? (
+        embedded ? (
+          <section className="space-y-3 border-t border-border/50 pt-4">
+            <h3 className="flex items-center gap-2 text-sm font-semibold">
+              <History className="size-4 text-primary" />
+              {t('itemDetail.attemptsTitle')}
+            </h3>
+            <ol className="space-y-3">
+              {sessions.map((session) => (
+                <WorkSessionCard
+                  key={session.key}
+                  session={session}
+                  formatDateTime={formatDateTime}
+                  roleLabel={roleLabel}
+                />
+              ))}
+            </ol>
+          </section>
+        ) : (
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <History className="size-4 text-primary" />
+                {t('itemDetail.attemptsTitle')}
+              </CardTitle>
+              <p className="text-sm font-normal text-muted-foreground">
+                {t('itemDetail.attemptsHint')}
+              </p>
+            </CardHeader>
+            <CardContent>
+              <ol className="space-y-3">
+                {sessions.map((session) => (
+                  <WorkSessionCard
+                    key={session.key}
+                    session={session}
+                    formatDateTime={formatDateTime}
+                    roleLabel={roleLabel}
+                  />
+                ))}
+              </ol>
+            </CardContent>
+          </Card>
+        )
+      ) : null}
+
+      {showRewashHistory ? (
+        embedded ? (
+          <section className="space-y-3 border-t border-border/50 pt-4">
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-orange-700 dark:text-orange-300">
+              <RefreshCw className="size-4" />
+              {t('tasks.queue.rewashHistoryTitle')}
+              {(item.rewashCount ?? 0) > 0 ? (
+                <Badge variant="muted" className="ml-auto h-5 px-1.5 text-[10px]">
+                  {item.rewashCount}
+                </Badge>
+              ) : null}
+            </h3>
+            <RewashHistoryList
+              entries={rewashHistory}
+              isLoading={rewashHistoryLoading}
+            />
+          </section>
+        ) : (
+          <Card className="border-orange-200/80 dark:border-orange-900/40">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <RefreshCw className="size-4 text-orange-600" />
+                {t('tasks.queue.rewashHistoryTitle')}
+                {(item.rewashCount ?? 0) > 0 ? (
+                  <Badge
+                    variant="muted"
+                    className="ml-auto h-5 px-1.5 text-[10px]"
+                  >
+                    {item.rewashCount}
+                  </Badge>
+                ) : null}
+              </CardTitle>
+              <p className="text-sm font-normal text-muted-foreground">
+                {t('itemDetail.rewashHistoryHint')}
+              </p>
+            </CardHeader>
+            <CardContent>
+              <RewashHistoryList
+                entries={rewashHistory}
+                isLoading={rewashHistoryLoading}
+              />
+            </CardContent>
+          </Card>
+        )
+      ) : null}
+    </>
+  );
 
   return (
     <div className="w-full space-y-6">
@@ -370,9 +562,14 @@ export function ItemDetailPage() {
             <h1 className="whitespace-nowrap font-mono text-xl font-bold tracking-tight sm:text-2xl">
               {formatShortId(item.shortId)}
             </h1>
-            <StatusBadge status={item.itemStatus} labels={orderStatus} />
+            {removed ? (
+              <TerminalItemBadge item={item} />
+            ) : (
+              <StatusBadge status={item.itemStatus} labels={orderStatus} />
+            )}
             {item.isRewash ? <RewashBadge itemStatus={item.itemStatus} /> : null}
           </div>
+          {removed ? <TerminalItemNote item={item} className="mt-1" /> : null}
           <p className="text-sm text-muted-foreground">
             <span className="font-medium text-foreground">{item.serviceName}</span>
             {item.unitType ? (
@@ -445,11 +642,9 @@ export function ItemDetailPage() {
         ) : null}
       </div>
 
-      {/* Yo'qolgan buyum — nima bo'ldi va moliyaviy yechim qabul qilinganmi */}
+      {/* Yo'qolgan buyum — faqat holat; tovon/jarima `/losses/:id` da */}
       {item.itemStatus === 'lost' && item.lossResolution ? (
         <LossResolutionCard
-          itemId={item.id}
-          shortId={item.shortId}
           lostReason={item.lostReason}
           lostFromStatus={item.lostFromStatus}
           lostAt={item.lostAt}
@@ -459,20 +654,6 @@ export function ItemDetailPage() {
               : ''
           }
           resolution={item.lossResolution}
-          suggestedAmount={item.unitPrice}
-          // Jarima nomzodlari — shu buyum ustida ishlaganlar.
-          team={[
-            ...item.washers.map((w) => ({
-              workerId: w.workerId,
-              workerName: w.workerName,
-              role: 'washer',
-            })),
-            ...item.packagers.map((p) => ({
-              workerId: p.workerId,
-              workerName: p.workerName,
-              role: 'packager',
-            })),
-          ]}
         />
       ) : null}
 
@@ -549,87 +730,34 @@ export function ItemDetailPage() {
         </section>
       )}
 
-      <ItemStageTimeline item={item} />
-
-      {/* Jamoa — birga ishlaganlar bir kartada */}
-      <section className="space-y-3">
-        <div className="flex items-center gap-2">
-          <Users className="size-4 text-primary" />
-          <h2 className="text-base font-semibold">{t('itemDetail.teamTitle')}</h2>
-        </div>
-        <p className="text-sm text-muted-foreground">{t('itemDetail.teamHint')}</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <TeamCard
-            title={t('itemDetail.washTeam')}
-            icon={Droplets}
-            members={washers}
-            emptyLabel={t('itemDetail.teamEmpty')}
-            leadLabel={t('tasks.washers.lead')}
-            tone="wash"
-          />
-          <TeamCard
-            title={t('itemDetail.packTeam')}
-            icon={Package}
-            members={packagers}
-            emptyLabel={t('itemDetail.teamEmpty')}
-            leadLabel={t('tasks.washers.lead')}
-            tone="pack"
-          />
-        </div>
-      </section>
-
-      {/* Ish seanslari — guruhlangan */}
-      {sessions.length > 0 ? (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <History className="size-4 text-primary" />
-              {t('itemDetail.attemptsTitle')}
-            </CardTitle>
-            <p className="text-sm font-normal text-muted-foreground">
-              {t('itemDetail.attemptsHint')}
-            </p>
-          </CardHeader>
-          <CardContent>
-            <ol className="space-y-3">
-              {sessions.map((session) => (
-                <WorkSessionCard
-                  key={session.key}
-                  session={session}
-                  formatDateTime={formatDateTime}
-                  roleLabel={roleLabel}
-                />
-              ))}
-            </ol>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      {/* Qayta yuvish tarixi — har bir qaytarilish alohida */}
-      {showRewashHistory ? (
-        <Card className="border-orange-200/80 dark:border-orange-900/40">
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <RefreshCw className="size-4 text-orange-600" />
-              {t('tasks.queue.rewashHistoryTitle')}
-              {(item.rewashCount ?? 0) > 0 ? (
-                <Badge variant="muted" className="ml-auto h-5 px-1.5 text-[10px]">
-                  {item.rewashCount}
-                </Badge>
-              ) : null}
-            </CardTitle>
-            <p className="text-sm font-normal text-muted-foreground">
-              {t('itemDetail.rewashHistoryHint')}
-            </p>
-          </CardHeader>
-          <CardContent>
-            <RewashHistoryList
-              entries={rewashHistory}
-              isLoading={rewashHistoryLoading}
-            />
-          </CardContent>
-        </Card>
-      ) : null}
+      {isLost ? (
+        <details className="group overflow-hidden rounded-xl border border-border bg-card shadow-sm dark:border-white/10">
+          <summary className="flex cursor-pointer list-none items-start gap-3 bg-muted/40 px-4 py-3.5 marker:content-none hover:bg-muted/55 dark:bg-black/25 [&::-webkit-details-marker]:hidden">
+            <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-background text-muted-foreground shadow-sm ring-1 ring-border/60 dark:bg-black/40">
+              <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-foreground">
+                {t('itemDetail.workshopHistoryTitle')}
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                {t('itemDetail.workshopHistoryHint')}
+              </p>
+            </div>
+            <Badge
+              variant="outline"
+              className="shrink-0 group-open:hidden"
+            >
+              {t('itemDetail.workshopHistoryOpen')}
+            </Badge>
+          </summary>
+          <div className="space-y-5 border-t border-border/70 bg-card px-4 py-4 dark:border-white/10">
+            {workshopHistory(true)}
+          </div>
+        </details>
+      ) : (
+        workshopHistory(false)
+      )}
 
       {/* Amallar tarixi — buyumga bog‘liq barcha hodisalar */}
       <Card>

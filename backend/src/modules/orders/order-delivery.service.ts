@@ -15,6 +15,8 @@ import {
   OrderLogisticsMode,
 } from '../../common/enums';
 import { computeItemLineTotal } from '../../common/utils/order-pricing.util';
+import { releasedStorageFields } from '../../common/utils/order-storage.util';
+import { liveOrderItems } from '../../common/utils/order-items.util';
 import { AuthUser } from '../../common/interfaces/auth.interface';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 import { OrderNumberService } from '../../common/services/order-number.service';
@@ -23,7 +25,6 @@ import { diffFields } from '../../common/utils/field-diff.util';
 import { clearItemStageLocations } from '../../common/utils/item-stage-locations.util';
 import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
 import { CompanyFieldRulesService } from '../../common/services/company-field-rules.service';
-import { COMPANY_FIELDS } from '../../common/settings/field-rules';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { OrderItem } from '../../entities/order-item.entity';
 import { Order } from '../../entities/order.entity';
@@ -87,7 +88,9 @@ export class OrderDeliveryService {
       OrderLifecycleStatus.OUT_FOR_DELIVERY,
       OrderLifecycleStatus.COMPLETED,
     ]);
-    const hasUnpackaged = order.items.some(
+    // Chiqib ketgan buyum (bekor qilingan / yo'qolgan) qadoqlanmaydi va
+    // yetkazilmaydi — uni kutish haydovchi tayinlashni abadiy bloklardi.
+    const hasUnpackaged = liveOrderItems(order.items).some(
       (item) => !READY_OR_BEYOND.has(item.itemStatus),
     );
 
@@ -153,14 +156,20 @@ export class OrderDeliveryService {
       order.deliveryNotes = dto.deliveryNotes ?? null;
     }
 
-    // Skladdan chiqarilsa — ombor maydonlari tozalanadi.
-    if (wasStored) {
-      order.warehouseLocation = null;
-      order.storedAt = null;
-      order.storageReason = null;
-      order.expectedRetrievalAt = null;
-      order.storedById = null;
-    }
+    /*
+     * OMBOR MAYDONLARI BU YERDA TOZALANMAYDI.
+     *
+     * Bu qadam — operatorning REJASI: mijoz bilan vaqt kelishildi, haydovchi
+     * tayinlandi. Gilam esa hali javonda TURIBDI: uni keyinroq sexdagi odam
+     * borib oladi. Ilgari `warehouse_location` aynan shu yerda o'chirilardi
+     * va «Sexdan berish» navbatiga tushgan buyurtmada javon raqami YO'Q
+     * bo'lardi — buyumni olib kelishi kerak bo'lgan odam uni qayerdan
+     * izlashni bilmasdi (qadoqlash javoni ko'rinardi, lekin buyum u yerdan
+     * allaqachon olingan).
+     *
+     * Tozalash buyum JISMONAN chiqib ketganda bo'ladi — `confirmDispatch`
+     * (`workshopReleasedAt`) va mijoz o'zi olib ketganda.
+     */
 
     const RETRIEVABLE = new Set<OrderLifecycleStatus>([
       OrderLifecycleStatus.PACKAGED,
@@ -194,22 +203,13 @@ export class OrderDeliveryService {
       await manager.save(order);
       await this.support.syncOrderStatus(order.id, user, manager);
 
-      if (wasStored) {
-        await this.activityLogService.log(
-          {
-            orderId: order.id,
-            activityType: OrderActivityType.RETRIEVED_FROM_STORAGE,
-            performedById: user?.userId ?? null,
-            performedByRole: user?.role ?? UserRole.OPERATOR,
-            metadata: {
-              warehouseLocation: order.warehouseLocation,
-              storageReason: order.storageReason,
-              itemCount: order.items.length,
-            },
-          },
-          manager,
-        );
-      }
+      /*
+       * «Ombordan olindi» BU YERDA yozilmaydi.
+       *
+       * Bu qadam — operatorning rejasi, gilam esa hali javonda: uni
+       * sexdan beruvchi keyinroq olib chiqadi. Hodisa aynan o'sha
+       * paytda yoziladi (`confirmDispatch` → `workshopReleasedAt`).
+       */
 
       const resolvedDriverId =
         dto.deliveryDriverId !== undefined
@@ -338,13 +338,23 @@ export class OrderDeliveryService {
       ? new Date(dto.expectedRetrievalAt)
       : null;
     order.deliveryScheduledAt = null;
-    order.deliveryDriverId = null;
-    order.deliveryDriver = null;
     order.deliveryEnRouteAt = null;
     order.intakeReason = OrderIntakeReason.NOT_ACCEPTED;
     // Haydovchi taqdirni tanladi (bilmasa null — admin hal qiladi).
     order.intakeDisposition = dto.disposition ?? null;
     order.status = OrderLifecycleStatus.PENDING_INTAKE;
+
+    /*
+     * HAYDOVCHI BIRIKTIRILGAN QOLADI.
+     *
+     * Sexdan chiqishda ikki tomon tasdiqlaydi, qaytishda esa buyurtma
+     * «qaytardim» bosilishi bilan haydovchidan uzilardi — gilam mashinada
+     * turgan bo'lsa ham tizimda hech kimda bo'lmay qolardi. Endi u
+     * haydovchining «yo'lda» ro'yxatida «sex tasdiqlashini kutmoqda» bo'lib
+     * turadi (bekor qilish mumkin), uzilish esa faqat qabul tasdiqlanganda.
+     */
+    order.returnHandedAt = new Date();
+    order.returnHandedById = user.userId;
 
     await this.support.moveOrderItems(
       order,
@@ -367,7 +377,71 @@ export class OrderDeliveryService {
         disposition: order.intakeDisposition,
         itemCount: order.items.length,
         expectedRetrievalAt: dto.expectedRetrievalAt ?? null,
+        // Kelib chiqish — qabulda «qayerga qaytaramiz?» shu bilan hal
+        // bo'ladi (ombordan chiqqan bo'lsa joy taklif qilinadi).
+        previousWarehouseLocation: order.previousWarehouseLocation,
       },
+    });
+
+    return this.support.findOne(order.id);
+  }
+
+  /**
+   * Haydovchi «sexga qaytardim» ni BEKOR qiladi — sex hali tasdiqlamagan.
+   *
+   * Gilam mashinasida, ya'ni u yana mijozga urinib ko'rishi mumkin. Sexdan
+   * chiqishdagi `undoWorkshopDispatch` ning oynasi: tasdiqlanmagan
+   * topshirish qaytariladi.
+   */
+  async undoReturnHandover(id: string, user: AuthUser) {
+    const order = await this.support.loadOrderWithItems(id);
+
+    if (!order.returnHandedAt) {
+      throw new BadRequestException('Bu buyurtma sexga qaytarilmagan');
+    }
+    if (order.deliveryDriverId && order.deliveryDriverId !== user.userId) {
+      throw new ForbiddenException('Bu yetkazish vazifasi sizga tayinlanmagan');
+    }
+    if (order.status !== OrderLifecycleStatus.PENDING_INTAKE) {
+      throw new BadRequestException(
+        'Sex allaqachon qabul qildi — bekor qilib bo‘lmaydi',
+      );
+    }
+
+    // Qabul qiluvchi ish boshlagan bo'lsa (biror buyum qabul qilingan yoki
+    // «kelmadi» deb belgilangan) — bekor qilish tarixni buzadi.
+    // Pickup undo bilan BIR XIL qoida: faqat order.status ga qarasak sex
+    // bitta buyumni qabul qilgan holda ham haydovchi bekor qila olardi.
+    const live = liveOrderItems(order.items ?? []);
+    const allPending =
+      live.length > 0 &&
+      live.every((i) => i.itemStatus === OrderLifecycleStatus.PENDING_INTAKE);
+    if (!allPending || live.length !== (order.items ?? []).length) {
+      throw new BadRequestException(
+        'Sex allaqachon qabul qila boshlagan — bekor qilib bo‘lmaydi',
+      );
+    }
+
+    order.returnHandedAt = null;
+    order.returnHandedById = null;
+    order.intakeReason = null;
+    order.intakeDisposition = null;
+    order.status = OrderLifecycleStatus.OUT_FOR_DELIVERY;
+
+    await this.support.moveOrderItems(
+      order,
+      [OrderLifecycleStatus.PENDING_INTAKE],
+      OrderLifecycleStatus.OUT_FOR_DELIVERY,
+      user,
+    );
+    await this.orderRepo.save(order);
+
+    await this.activityLogService.log({
+      orderId: order.id,
+      activityType: OrderActivityType.RETURN_HANDOVER_UNDONE,
+      performedById: user.userId,
+      performedByRole: user.role,
+      metadata: { itemCount: order.items.length },
     });
 
     return this.support.findOne(order.id);
@@ -544,7 +618,7 @@ export class OrderDeliveryService {
       companyId,
       user.userId,
       user.role,
-      COMPANY_ACTIONS.WAREHOUSE_PLACE,
+      COMPANY_ACTIONS.WAREHOUSE_DISPATCH,
     );
     if (!canPlace) {
       throw new ForbiddenException("Omborga joylashtirishga ruxsat yo'q");
@@ -558,12 +632,14 @@ export class OrderDeliveryService {
       );
     }
 
-    order.warehouseLocation = await this.companyFieldRules.normalize(
-      order.companyId,
-      COMPANY_FIELDS.WAREHOUSE_LOCATION,
-      dto.warehouseLocation,
-      'Ombordagi joyni kiriting',
-    );
+    // Joy yozildi — kelib chiqish xotirasi ishlatilib bo'ldi.
+    order.previousWarehouseLocation = null;
+    order.warehouseLocation =
+      await this.companyFieldRules.normalizeWarehouseLocation(
+        order.companyId,
+        dto.warehouseLocation,
+        'Ombordagi joyni tanlang',
+      );
     order.storedAt = new Date();
     order.storedById = user.userId;
     if (dto.expectedRetrievalAt) {
@@ -870,7 +946,7 @@ export class OrderDeliveryService {
       companyId,
       user.userId,
       user.role,
-      COMPANY_ACTIONS.DISPATCH_CONFIRM,
+      COMPANY_ACTIONS.WAREHOUSE_DISPATCH,
     );
     if (!canDispatch) {
       throw new ForbiddenException('Mijozga berib yuborishga ruxsat yo‘q');
@@ -907,6 +983,10 @@ export class OrderDeliveryService {
             order.workshopDispatchStaffById ?? user.userId,
           workshopReleasedAt: now,
           workshopReleasedById: user.userId,
+          // Buyum mijoz qo'liga o'tdi — javondan olindi, izlar tozalanadi.
+          // Mijoz qabul qilgani uchun qaytish ehtimoli yo'q, lekin qoida
+          // bir xil bo'lsin: joy eslab qolinadi.
+          ...releasedStorageFields(order),
         },
       );
       await this.activityLogService.log({
@@ -1238,7 +1318,11 @@ export class OrderDeliveryService {
       );
     }
 
-    const notReadyItems = order.items.filter(
+    // Asosiy buyurtmada qoladigan buyumlar. Chiqib ketgani hisobga
+    // kirmaydi: aks holda «kamida bitta buyum qolsin» sharti bekor
+    // qilingan buyum bilan ham qanoatlantirilib, asosiy buyurtma bo'sh
+    // qolib ketardi.
+    const notReadyItems = liveOrderItems(order.items).filter(
       (item) => !dto.readyItemIds.includes(item.id),
     );
 

@@ -60,11 +60,11 @@ export const en: TranslationSchema = {
     notSet: 'Not set',
     error: { generic: 'Could not load the data' },
     brand: {
-      name: 'SmartWash ERP',
-      shortName: 'SmartWash',
-      tagline: 'Business management platform',
-      platform: 'ERP Platform',
-      copyright: '© 2026 SmartWash ERP',
+      name: 'Cleanet',
+      shortName: 'Cleanet',
+      tagline: 'Carpet Cleaning Management',
+      platform: 'Platform',
+      copyright: '© 2026 Cleanet',
     },
     actions: {
       save: 'Save',
@@ -219,8 +219,10 @@ export const en: TranslationSchema = {
       paymentSaved: 'Payment recorded',
       paymentUpdated: 'Payment updated',
       paymentDeleted: 'Payment deleted',
-      adjustmentSaved: 'Bonus/penalty recorded',
-      adjustmentDeleted: 'Bonus/penalty deleted',
+      bonusSaved: 'Bonus recorded',
+      penaltySaved: 'Penalty recorded',
+      bonusDeleted: 'Bonus deleted',
+      penaltyDeleted: 'Penalty deleted',
       printBlocked:
         'Print window could not open. Allow popups for this site and try again.',
     },
@@ -254,6 +256,8 @@ export const en: TranslationSchema = {
       split: 'Sub-order created successfully',
       storageRequested: 'Order sent to warehouse',
       returnedToStorage: 'Order returned to warehouse',
+      returnHandoverUndone: 'Return cancelled — the item stayed with you',
+      pickupHandoverUndone: 'Handover cancelled — the item stayed with you',
       returnedForRewash: 'Item(s) sent back for rewash',
       cancelled: 'Order cancelled',
       intakeConfirmed: 'Accepted at workshop',
@@ -323,6 +327,8 @@ export const en: TranslationSchema = {
       itemNotArrived: 'Item marked as not arrived — the driver was notified',
       itemsAddedAtIntake: 'Item added — the driver and the owner were notified',
       itemLost: 'Item marked as lost',
+      itemMissingAtDispatch:
+        'Item marked as missing at dispatch — a loss case was opened',
       itemFound: 'Item returned to the flow',
     },
     followUps: {
@@ -383,6 +389,206 @@ export const en: TranslationSchema = {
       avatarRemoved: 'Profile photo removed',
     },
   },
+  losses: {
+    title: 'Losses',
+    subtitle: 'Cases for lost items and items that never reached the workshop',
+    sections: { open: 'Open', closed: 'Closed', all: 'All' },
+    counts: {
+      overdue: 'Past deadline: {{count}}',
+    },
+    empty: {
+      open: {
+        title: 'No open cases',
+        description: 'There are no pending decisions on losses.',
+      },
+      closed: {
+        title: 'No closed cases',
+        description: 'No loss has been closed with an outcome yet.',
+      },
+      all: {
+        title: 'No losses recorded',
+        description: 'A case opens here once an item is marked lost or as not having reached the workshop.',
+      },
+    },
+    status: { open: 'Open', resolved: 'Closed' },
+    kind: {
+      not_arrived: 'Never reached workshop',
+      missing_at_dispatch: 'Missing at dispatch',
+      lost: 'Lost',
+    },
+    outcome: {
+      found: 'Found',
+      compensated: 'Compensation paid',
+      written_off: 'No compensation',
+      entry_error: 'Data entry error',
+    },
+    columns: {
+      item: 'Item',
+      order: 'Order',
+      customer: 'Customer',
+      trace: 'Where and when',
+      result: 'Outcome',
+      caseInfo: 'Case',
+      due: 'Deadline',
+      itemAmount: 'Wash amount',
+      netLoss: 'Net loss',
+    },
+    netLossHint: 'Compensation {{compensated}} − Penalty {{penalty}}',
+    netLossNone: 'No loss',
+    netLossPending: 'None yet',
+    netLossCompChip: 'Comp. {{amount}}',
+    netLossPenaltyChip: 'Penalty {{amount}}',
+    closedOn: 'Closed: {{when}}',
+    closedByLine: 'Closed by: {{who}}',
+    openedAs: 'Case type: {{kind}}',
+    meta: {
+      kind: 'Type',
+      closed: 'Closed',
+      compensation: 'Compensation',
+      penalty: 'Penalty',
+    },
+    trace: {
+      title: 'Search trail',
+      lastSeen: 'Last action',
+      marked: 'Marked as lost',
+      markedByKind: {
+        not_arrived: 'Marked as never reached the workshop',
+        missing_at_dispatch: 'Marked as missing at dispatch',
+        lost: 'Marked as lost',
+      },
+      dispatchContext:
+        'The order was due for workshop release — the rug was not found on the rack/in storage. The exact minute is unknown; it went missing in the gap below.',
+      stageUnknown: 'Stage unknown',
+      gap: 'Went missing in this gap',
+      hint: 'Scheduling delivery does not count here — it does not mean anyone touched the rug.',
+      noLastSeen: 'No physical action recorded — start the search from when it was marked.',
+      action: {
+        pending: 'Opened the order',
+        in_transit: 'Went to pick up',
+        pending_intake: 'Recorded workshop handoff',
+        queued: 'Accepted into the workshop',
+        washing: 'Started washing',
+        washed: 'Washed and put to dry',
+        packaging: 'Started packaging',
+        packaged: 'Placed on the packaging rack',
+        pending_storage: 'Started warehouse placement',
+        in_storage: 'Placed in the warehouse',
+        ready_for_delivery: 'Moved to ready for delivery',
+        out_for_delivery: 'Took for delivery',
+        completed: 'Handed to the customer',
+        fallback: 'Moved to «{{stage}}»',
+        unknown: 'Last action not recorded',
+      },
+    },
+    overdue: 'Past deadline',
+    noDue: 'No deadline set',
+    searchPlaceholder: 'Order number, customer or item code',
+    actions: {
+      resolve: 'Close case',
+      reopen: 'Reopen',
+      found: 'Found',
+      detail: 'Details',
+      addCompensation: 'Add compensation',
+      selectPenaltyWorker: 'Select staff member',
+      addPenalty: 'Add penalty',
+      openItem: 'Open item',
+      backToList: 'Back to losses',
+      openOrder: 'Open order',
+    },
+    foundConfirm: {
+      title: 'Mark item as found?',
+      description:
+        '{{shortId}} (#{{orderNumber}}) will return to the flow and the loss case will close as «Found».',
+      moneyWarning:
+        'This case has compensation or a staff penalty. They are not removed automatically — review them on the loss case page after marking found.',
+      orderReopenWarning:
+        'The order is already closed. The found item will be billed again and the order may reopen for redelivery.',
+    },
+    resolve: {
+      title: 'How should we close this?',
+      outcomeLabel: 'Will the customer get compensation?',
+      conclusionLabel: 'Conclusion — what was found out and done',
+      conclusionPlaceholder: 'For example: the rug was not found, compensation agreed with the customer',
+      submit: 'Close case',
+      moneyHint: 'This dialog only records the decision. Enter compensation or a penalty in the money section.',
+      hint: {
+        compensated:
+          'Yes — pay compensation to the customer from the till. The amount may already be recorded.',
+        written_off:
+          'No — no compensation to the customer. The case closes with this decision.',
+      },
+    },
+    reopen: {
+      title: 'Reopen case',
+      hint: 'To fix compensation or a penalty. The previous outcome stays in the journal; entries are not deleted.',
+      reasonLabel: 'Why reopen',
+      reasonPlaceholder: 'For example: compensation agreed with the customer, need to add it',
+      submit: 'Reopen',
+    },
+    detail: {
+      title: 'Loss case',
+      caseTitle: 'What happened',
+      notFound: 'Loss case not found',
+      reason: 'Reason',
+      noReason: 'No reason recorded.',
+      openedBy: 'Marked by',
+      closedBy: 'Closed by',
+      conclusion: 'Conclusion',
+      moneyTitle: 'Compensation and penalty',
+      moneyHint: 'Compensation is cash paid to the customer. A penalty comes from staff pay. Neither is required; edit while open. After closing — use «Reopen».',
+      itemTitle: 'Item',
+      itemHint: 'Size and last locations for searching. Workshop team and sessions stay on the item page.',
+      service: 'Service',
+      historyTitle: 'Close and reopen',
+      historyResolved: 'Closed',
+      historyReopened: 'Reopened',
+      previousConclusion: 'Previous conclusion',
+      compensationNote: 'Compensation for lost item — {{shortId}}',
+      noMoney: 'No compensation or penalty recorded yet.',
+      noCompensation: 'No compensation recorded.',
+      noPenalty: 'No penalty recorded.',
+      compensation: 'Customer compensation',
+      penalty: 'Employee penalty',
+      penaltyTo: 'Applied to',
+      recordedBy: 'Recorded by',
+      unknownStaff: 'Not specified',
+    },
+    toast: {
+      resolved: 'Case closed',
+      reopened: 'Case reopened',
+    },
+  },
+  rules: {
+    title: 'Workplace rules',
+    description: 'Company internal rules and staff duties',
+    disabled: 'This company does not use the rules section.',
+    views: { mine: 'For me', all: 'All' },
+    empty: 'No rules have been written yet.',
+    emptyMine: 'No rules apply to you. You can read them all under “All”.',
+    forEveryone: 'Everyone',
+    customized: 'Company text',
+    addSection: 'Add section',
+    newSection: 'New section',
+    editSection: 'Edit section',
+    sectionTitle: 'Title',
+    sectionTitlePlaceholder: 'For example: Working hours and discipline',
+    sectionBody: 'Text',
+    formattingHint: 'Use “## ” for a heading, “- ” for a list, “1. ” for steps and **two asterisks** for emphasis.',
+    audience: 'Who sees it',
+    audienceHint: 'If nothing is selected, every employee sees it.',
+    saved: 'Saved',
+    announce: 'Notify staff',
+    announced: 'Notified {{count}} employees',
+    resetAll: 'Reset everything to the template',
+    resetAllHint: 'All changes are discarded and the standard text returns. Sections added by the company are deleted too.',
+    resetSection: 'Reset to template text',
+    remove: 'Remove from the list',
+    removeTitle: 'Remove this section?',
+    removeTemplateHint: 'A template section is hidden — its text is kept and can be restored later.',
+    removeCustomHint: 'This is the company’s own section — it is deleted permanently.',
+    moveUp: 'Move up',
+    moveDown: 'Move down',
+  },
   nav: {
     platformOutbox: 'Event queue',
     platformAudit: 'Platform log',
@@ -411,6 +617,8 @@ export const en: TranslationSchema = {
     services: 'Services',
     serviceDetail: 'Service details',
     users: 'Employees',
+    rules: 'Workplace rules',
+    losses: 'Losses',
     companies: 'Companies',
     settings: 'Settings',
     cashHandover: 'Accept payment',
@@ -972,7 +1180,7 @@ export const en: TranslationSchema = {
       hintTopRewashService: 'Service with the most rewash returns for this worker.',
       hintTopWorkService: 'Service completed most often in this period (by item count).',
       hintRewashPenalty: 'Rewash penalty calculated for the selected period.',
-      hintStored: 'Orders the packager placed into storage.',
+      hintStored: 'Orders placed into storage.',
       hintPickups: 'Orders the driver picked up from customers.',
       hintDeliveries: 'Orders the driver delivered to customers.',
       hintCash: 'Cash the driver collected from customers on delivery.',
@@ -1168,7 +1376,7 @@ export const en: TranslationSchema = {
     paidAdvance: 'Advance paid',
     paidSettlement: 'Settlement',
     paidReimbursement: 'Expense reimbursement',
-    adjustmentsTitle: 'Bonus / penalty detail',
+    adjustmentsTitle: 'Bonus and penalty detail',
     paymentsTitle: 'Payment detail',
     balanceCue:
       'How much to pay the worker now? → Balance on Employee account. There accrued ± bonus/penalty − paid is combined.',
@@ -1271,6 +1479,7 @@ export const en: TranslationSchema = {
       unreimbursedEmpty: 'No unreimbursed expenses',
       amount: 'Amount',
       note: 'Note',
+      notePlaceholder: 'e.g. advance / settlement',
       save: 'Save',
       ledger: 'Transaction ledger',
       ledgerHint:
@@ -1278,7 +1487,7 @@ export const en: TranslationSchema = {
       ledgerSearchPlaceholder: 'Note, type, amount or date...',
       ledgerFilterAll: 'All',
       ledgerFilterAccrual: 'Payroll',
-      ledgerFilterAdjustment: 'Bonus / penalty',
+      ledgerFilterAdjustment: 'Bonuses and penalties',
       ledgerFilterPayment: 'Payments',
       ledgerFilterExpense: 'Expenses',
       addPayment: 'Add payment',
@@ -1290,22 +1499,32 @@ export const en: TranslationSchema = {
       noTx: 'No records yet',
     },
     adjustment: {
-      open: 'Bonus / penalty',
-      title: 'Record bonus or penalty',
-      description:
-        'Bonus is usually recorded as cash paid — balance stays flat. Uncheck to only accrue. This does not enter the payroll close total.',
+      openBonus: 'Bonus',
+      openPenalty: 'Penalty',
+      titleBonus: 'Record bonus',
+      titlePenalty: 'Record penalty',
+      titleLostItem: 'Lost-item penalty',
+      descriptionBonus:
+        'Usually recorded as cash paid — balance stays flat. Uncheck to only accrue. This does not enter the payroll close total.',
+      descriptionPenalty:
+        'The amount is deducted from the staff balance. This does not enter the payroll close total.',
+      descriptionLostItem:
+        'Only a lost-item penalty here. The amount is deducted from the staff balance.',
       type: 'Type',
       bonus: 'Bonus (+)',
       penalty: 'Penalty (−)',
       amount: 'Amount',
       note: 'Reason / note',
-      notePlaceholder: 'e.g. for strong performance',
+      notePlaceholderBonus: 'e.g. for strong performance',
+      notePlaceholderPenalty: 'e.g. for a lost item',
       noteHint: 'Note is required.',
       paidInCash: 'Paid in cash',
       paidInCashHint:
         'If unchecked — only accrued; then use «Record payment» (company will show as owing).',
-      deleteTitle: 'Delete bonus/penalty',
-      deleteDesc: '{{type}} — {{amount}} will be deleted.',
+      deleteTitleBonus: 'Delete bonus',
+      deleteTitlePenalty: 'Delete penalty',
+      deleteDescBonus: 'The bonus entry of {{amount}} will be deleted.',
+      deleteDescPenalty: 'The penalty entry of {{amount}} will be deleted.',
     },
     close: {
       title: 'Close payroll',
@@ -1531,7 +1750,7 @@ export const en: TranslationSchema = {
     pendingBonus: 'Manual bonus',
     pendingBonusHint: 'Added on next payroll close, then reset to zero.',
     bonusHint:
-      'To give a bonus: «Employee accounts» → employee → «Bonus / penalty». Posted to the account immediately.',
+      'To give a bonus: «Employee accounts» → employee → «Bonus». Posted to the account immediately.',
   },
   finance: {
     summary: {
@@ -1662,7 +1881,7 @@ export const en: TranslationSchema = {
       entity: {
         expense: 'Expense',
         employee_payment: 'Employee payment',
-        payroll_adjustment: 'Bonus/penalty',
+        payroll_adjustment: 'Bonus or penalty',
         payment: 'Payment',
       },
       action: {
@@ -1802,7 +2021,10 @@ export const en: TranslationSchema = {
     form: {
       title: 'Add expense',
       editTitle: 'Edit expense',
+      compensationTitle: 'Customer compensation',
       description: 'Enter the expense. Counted once an admin approves it.',
+      compensationDescription:
+        'Amount paid to the customer for a lost item. Category is fixed to «Customer compensation».',
       amount: 'Amount',
       category: 'Category',
       categoryPlaceholder: 'Select category',
@@ -2013,7 +2235,7 @@ export const en: TranslationSchema = {
       out_for_delivery: 'Driver is on the way to deliver to the customer.',
       completed: 'Delivered to the customer; order is complete.',
       pending_intake: 'The driver brought items to the workshop — waiting for intake staff to confirm receipt in person.',
-      pending_storage: 'The customer does not want it yet — waiting for the packager to place it in the warehouse.',
+      pending_storage: 'The customer does not want it yet — waiting for it to be placed in the warehouse.',
       in_storage: 'The order is kept in the warehouse temporarily. When the customer is ready, the operator schedules delivery.',
     },
     driver: {
@@ -2023,7 +2245,7 @@ export const en: TranslationSchema = {
       tabPool: 'Not assigned to anyone — any driver can claim it.',
       tabAssigned: 'Assigned to a specific driver.',
       tabEnRoute: 'Driver is en route.',
-      tabInVan: 'Items are recorded and in the van — not yet handed to the workshop.',
+      tabInVan: 'Pickup: items recorded and loaded in the van, not yet handed to the workshop. Delivery: collected from the workshop, not yet on the road.',
       tabDone: 'Completed tasks history.',
       pickupPending: 'Order created; driver can claim or mark en route.',
       pickupEnRoute: 'Driver is on the way to the customer address.',
@@ -2032,7 +2254,11 @@ export const en: TranslationSchema = {
         'Driver handed items to the workshop — physical intake confirmation is pending.',
       pickupAccepted: 'Physically accepted at the workshop — item is in the washing queue.',
       pickupDone: 'Physically accepted at the workshop — item is in the washing queue.',
+      deliveryPendingIntake:
+        'The driver returned the order to the workshop (the customer did not accept it) — waiting for the receiver to confirm. Until then the item is on the driver.',
       deliveryScheduled: 'Order packaged; delivery time is scheduled.',
+      deliveryInVan:
+        'The order has been collected from the workshop and is in the van — waiting for the driver to set off.',
       deliveryEnRoute: 'Driver is delivering to the customer.',
       deliveryDone: 'Handed to customer; order is complete.',
     },
@@ -2601,6 +2827,7 @@ export const en: TranslationSchema = {
       noIntake: 'Nothing to accept',
       pendingStorage: 'Warehouse placement',
       noPendingStorage: 'Nothing to place',
+      noDispatch: 'Nothing to hand out',
       packagingQueue: 'Packaging queue',
       noPackagingQueue: 'Queue is empty',
       pendingCashHandover: 'Pending payments',
@@ -2612,7 +2839,10 @@ export const en: TranslationSchema = {
     title: 'Orders',
     description: 'List of all orders and their status',
     searchPlaceholder: 'Order № or customer name...',
-    filters: { status: 'Status', orderType: 'Type', urgent: 'Urgent', fulfillmentMode: 'Fulfillment' },
+    filters: { status: 'Status', orderType: 'Type', urgent: 'Urgent', fulfillmentMode: 'Fulfillment' , focus: 'Attention'},
+    // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
+    stage: { closed: 'Closed' },
+    focus: { all: 'All', today: 'Today' },
     quickFilters: { all: 'All', open: 'In progress', urgent: 'Urgent', express: 'Express', overdue: 'Overdue' },
     empty: { title: 'No orders' },
     table: { orderNumber: 'Order number', orderType: 'Type', deadline: 'Deadline', fulfillmentMode: 'Fulfillment', attention: 'Attention' },
@@ -2962,6 +3192,7 @@ export const en: TranslationSchema = {
       },
       table: {
         customer: 'Customer',
+        company_rules: 'Workplace rules',
       },
     },
     status: {
@@ -3008,17 +3239,24 @@ export const en: TranslationSchema = {
     loss: {
       title: 'Item lost',
       unresolved: 'Unresolved',
+      resolved: 'Case closed',
       reason: 'Reason',
       lastStage: 'Last known stage',
       at: 'Marked at',
       compensated: 'Customer compensation',
       penalty: 'Staff penalty',
       netLoss: 'Net loss',
-      writeCompensation: 'Record compensation',
+      writeCompensation: 'Customer compensation expense',
       addPenaltyFor: 'Penalty: {{name}}',
+      openCase: 'Open loss case',
+      openCaseClosed: 'View loss case',
       expenseNote: 'Compensation for a lost item — {{shortId}}',
-      hint: 'The compensation amount is agreed with the customer and the responsible person is often not known right away, so neither step is mandatory. Until both are recorded the loss stays unresolved.',
+      hint: 'Compensation, penalty, and closing happen on the loss case page.',
     },
+    workshopHistoryTitle: 'Workshop history',
+    workshopHistoryOpen: 'Expand',
+    workshopHistoryHint:
+      'Item is lost — expand if you need the team and sessions. Main work is on the loss case.',
     notFound: 'Item not found',
     infoTitle: 'Item info',
     orderLink: 'Order #{{number}}',
@@ -3184,6 +3422,17 @@ export const en: TranslationSchema = {
       packaging_rack: 'Packaging shelf',
       warehouse_location: 'Warehouse spot',
     },
+    physicalState: {
+      warehouse: 'Order is in the warehouse',
+      packaging_rack: 'Order is on the packaging shelf',
+      released: 'Order has left the workshop',
+      noLocation: 'spot not recorded',
+      deliveryPlanned:
+        'Delivery scheduled — stays in the warehouse until it leaves the workshop',
+      deliveryNotPlanned: 'Delivery not scheduled yet',
+      awaitingDispatch: 'Delivery scheduled — awaiting release from the workshop',
+      releasedHint: 'No longer in the warehouse — handover in progress',
+    },
     cancel: {
       button: 'Cancel order',
       title: 'Cancel order',
@@ -3309,6 +3558,8 @@ export const en: TranslationSchema = {
       dispatchStaffHanded: 'Workshop handed over the order',
       dispatchDriverReceived: 'Driver confirmed receipt',
       dispatchUndone: 'Handoff was cancelled',
+      returnHandoverUndone: 'The driver cancelled the return to the workshop — the item stayed with them',
+      pickupHandoverUndone: 'The driver cancelled the handover to the workshop — the item stayed with them',
       orderStatusChanged: 'Order status: {{from}} → {{to}}',
       orderCancelled: 'Order cancelled{{fromStatus}}{{category}}{{reason}}',
       orderCancelledFrom: ' · status: {{status}}',
@@ -3323,9 +3574,15 @@ export const en: TranslationSchema = {
       orderItemFound: 'Item {{shortId}} found — restored to “{{status}}”',
       orderItemNotArrived:
         'Item {{shortId}} did not arrive at the workshop — driver notified{{note}}',
+      lossCaseResolved:
+        'Loss case for item {{shortId}} closed — outcome: {{outcome}}{{conclusion}}',
+      lossCaseReopened:
+        'Loss case for item {{shortId}} reopened{{previous}}{{reason}}',
       stageNote: ' · stage: {{status}}',
       lastSeenNote: ' · last stage: {{status}}',
       reasonNote: ' · reason: {{reason}}',
+      previousOutcomeNote: ' · previous outcome: {{outcome}}',
+      conclusionNote: ' · conclusion: {{conclusion}}',
       paymentRefunded: 'Payment refunded: {{amount}} ({{method}}){{reason}}',
       paymentRefundedPartial:
         'Payment partially refunded: {{amount}} ({{method}}){{reason}}',
@@ -3426,8 +3683,34 @@ export const en: TranslationSchema = {
     },
     itemRemoval: {
       found: 'Found — return to flow',
-      cancelledBadge: 'Cancelled',
       wasMistake: 'It was a typo — cancel',
+      state: {
+        notArrived: {
+          label: 'Never reached the workshop',
+          explain:
+            'It was on the driver\'s list but never reached the workshop. The item is not deleted: whether it was a typo or a real loss is decided by the owner.',
+        },
+        missingAtDispatch: {
+          label: 'Missing at dispatch',
+          explain:
+            'Not found on the rack/in storage at workshop release. The customer is not charged.',
+        },
+        lost: {
+          label: 'Lost',
+          explain:
+            'Marked as lost. The customer is not charged for it.',
+          explainFrom:
+            'Lost at the «{{stage}}» stage. The customer is not charged for it.',
+          stageOnly: 'Lost at the «{{stage}}» stage',
+        },
+        cancelled: {
+          label: 'Cancelled',
+          explain:
+            'Removed from the order — the customer is not charged for it.',
+        },
+        reasonLabel: 'Reason',
+        notCounted: 'Not counted',
+      },
       cancel: {
         action: 'Cancel item',
         title: 'Remove item from the order',
@@ -3897,16 +4180,17 @@ export const en: TranslationSchema = {
       pickupEmpty: 'No pickup tasks',
       deliveryEmpty: 'No delivery tasks',
       pickedUpSection: 'Handed to workshop',
-      pickedUpEmpty: 'No orders handed to the workshop',
+      pickedUpEmpty: 'No orders accepted by the workshop',
       stageFilter: 'Status',
       tabs: {
         pickupPool: 'Unassigned orders',
         pickupAssigned: 'Assigned to me',
         pickupEnRoute: 'En route',
         pickupInVan: 'In the van',
-        pickupPickedUp: 'Handed to workshop',
+        pickupPickedUp: 'Accepted by workshop',
         deliveryPool: 'Unassigned orders',
         deliveryAssigned: 'Assigned to me',
+        deliveryInVan: 'In the van',
         deliveryEnRoute: 'En route',
         deliveryScheduled: 'To deliver',
         deliveryDone: 'Delivered',
@@ -3917,6 +4201,7 @@ export const en: TranslationSchema = {
       pickupInVanEmpty: 'No orders in the van',
       deliveryPoolEmpty: 'No unassigned deliveries',
       deliveryAssignedEmpty: 'No deliveries assigned to you',
+      deliveryInVanEmpty: 'No orders in your van ready to deliver',
       deliveryEnRouteEmpty: 'No active deliveries',
       deliveryDoneEmpty: 'No delivered orders',
       taskStatus: {
@@ -3926,6 +4211,8 @@ export const en: TranslationSchema = {
         pickupPendingIntake: 'Awaiting workshop intake',
         pickupAccepted: 'Intake confirmed',
         pickupDone: 'Intake confirmed',
+        deliveryPendingIntake: 'Awaiting workshop confirmation',
+        deliveryInVan: 'Delivery — in the van',
         deliveryScheduled: 'Scheduled for delivery',
         deliveryEnRoute: 'Delivery — en route',
         deliveryDone: 'Delivered to customer',
@@ -3970,6 +4257,11 @@ export const en: TranslationSchema = {
       returnDispositionHint: 'Why is the order coming back? Pick the reason — the workshop will act on it. If unsure, the admin decides.',
       returnDialogTitle: 'Return order to workshop',
       returnSubmit: 'Return to workshop',
+      pickupAwaitingIntakeConfirm: 'You handed it to the workshop — waiting for the receiver to confirm. Until then the item is still on you.',
+      returnAwaitingConfirm: 'You returned it to the workshop — waiting for the receiver to confirm. Until then the item is still on you.',
+      returnUndoAction: 'Cancel the return',
+      returnUndoTitle: 'Cancel the return?',
+      returnUndoDesc: 'The order goes back to your delivery task — the item stays in your vehicle.',
       cancelAdvanceTitle: 'Cancel advance',
       cancelAdvanceDesc: 'The pending advance will be removed. Continue?',
       advanceCollectedLabel: 'Advance collected',
@@ -4009,6 +4301,15 @@ export const en: TranslationSchema = {
     dispatch: {
       staffStep: 'Workshop hands over',
       driverStep: 'Driver receives',
+    },
+    dispatchMissing: {
+      action: 'Not found',
+      title: 'Item not found?',
+      description:
+        '{{shortId}} will be marked lost and a loss case will open. Delivery for this item stops. Compensation and penalties are handled later under Losses.',
+      reasonLabel: 'Where did you look? (required)',
+      reasonPlaceholder: 'e.g. not on rack A2, warehouse B empty',
+      confirm: 'Mark as not found',
     },
     operator: {
       title: 'Ready orders',
@@ -4108,7 +4409,6 @@ export const en: TranslationSchema = {
         'Items not recorded yet — tap «Enter items» first.',
       customerEditItems: 'Edit items',
       notArrived: 'Not arrived',
-      notArrivedBadge: 'Not arrived',
       notArrivedTitle: 'Item did not reach the workshop',
       notArrivedDescription: '{{shortId}} will be marked as not arrived. The item is NOT deleted — it stays in history and the driver is notified right away (so they can check the van). Whether it was a typo or a real loss is decided by the owner.',
       extraArrived: 'Add item',
@@ -4141,6 +4441,11 @@ export const en: TranslationSchema = {
         not_accepted: 'Declined',
       },
       dispositionTitle: 'Choose what happens next',
+      rackTitle: "Which shelf was the item placed on?",
+      rackPreviousMany:
+        'The items were on several slots: {{places}}. Now they all go to one slot — pick it.',
+      rackPrevious: "Previous spot: {{place}} — use it again",
+      rackPlaceholder: "e.g. A-3",
       dispositionHint: 'The customer declined. What do we do with this order?',
       disposition: {
         storage: {
@@ -4166,8 +4471,13 @@ export const en: TranslationSchema = {
       title: 'Warehouse',
       description: 'Orders placed in temporary storage. Schedule delivery when the customer is ready.',
       searchPlaceholder: 'Order #, customer or location...',
-      empty: 'No orders in the warehouse',
-      filterAll: 'All',
+      stage: {
+        pending: 'To place',
+        stored: 'In warehouse',
+      },
+      awaitingDispatch: "Delivery is scheduled — the item stays in the warehouse until it is handed out.",
+      emptyPending: 'No orders waiting to be placed',
+      emptyStored: 'No orders in the warehouse',
       filters: {
         all: 'All',
         overdue: 'Overdue',
@@ -4176,14 +4486,14 @@ export const en: TranslationSchema = {
       },
       storeAction: 'Move to warehouse',
       storeTitle: 'Move order to warehouse',
-      storeHint: 'The customer does not want it now. Enter a reason and expected date; the packager will place it in the warehouse.',
+      storeHint: 'The customer does not want it now. Enter a reason and expected date; the order is awaiting placement in the warehouse.',
       reasonLabel: 'Reason',
       reasonPlaceholder: 'e.g. customer is renovating their home',
       expectedLabel: 'Expected retrieval date',
       storeSubmit: 'Send to warehouse',
       returnAction: 'Not accepted — return',
       returnTitle: 'Return to warehouse',
-      returnHint: 'The customer did not accept the order. It returns to the warehouse and the packager re-stores it.',
+      returnHint: 'The customer did not accept the order. It returns to the warehouse and is awaiting placement again.',
       returnNoteLabel: 'Note',
       returnNotePlaceholder: 'e.g. customer was not home',
       returnSubmit: 'Return to warehouse',
@@ -4191,15 +4501,17 @@ export const en: TranslationSchema = {
       locationPlaceholder: 'e.g. A-3',
       storedAt: 'Stored on: {{date}}',
       expectedAt: 'Retrieval: {{date}}',
+      deliveryAt: 'Delivery: {{date}}',
+      expectedSuperseded: 'Previously expected: {{date}}',
       storedBy: 'Stored by: {{name}}',
-      awaitingPackager: 'Waiting for the packager to place it in the warehouse',
+      awaitingStorage: 'Waiting to be placed in the warehouse',
       confirmAction: 'Placed in warehouse',
       confirmTitle: 'Confirm warehouse placement',
       confirmHint: 'Enter the location where the order was placed.',
       confirmSubmit: 'Confirm',
       scheduleAction: 'Schedule delivery',
       scheduleTitle: 'Schedule delivery from warehouse',
-      scheduleHint: 'The order will be taken out of the warehouse. Set the delivery time and driver.',
+      scheduleHint: 'Set the delivery time and driver. The order stays in the warehouse — it is handed over from the workshop when the driver arrives.',
       updateAction: 'Update warehouse details',
       updateTitle: 'Update warehouse details',
       updateHint: 'Change the location, expected date or reason.',
@@ -4291,6 +4603,7 @@ export const en: TranslationSchema = {
       completePickup: 'Hand over to workshop',
       loadPickupInVan: 'Loaded into van',
       undoPickupInVan: 'Return from van',
+      undoCompletePickup: 'Cancel handover',
       savePickupItems: 'Save items',
       editPickupItems: 'Edit items',
       switchToExpress: 'Switch to express',
@@ -4350,6 +4663,9 @@ export const en: TranslationSchema = {
       switchToStandardTitle: 'Switch to standard?',
       switchToStandardDesc:
         'The order becomes standard — the usual lead time applies.',
+      undoCompletePickupTitle: 'Cancel the handover?',
+      undoCompletePickupDesc:
+        'The order goes back to “In the van” — the items stay on you.',
       undoPickupInVanTitle: 'Return from the van?',
       undoPickupInVanDesc:
         'The order goes back to “En route” — edit and advance open again.',
@@ -4451,6 +4767,7 @@ export const en: TranslationSchema = {
       elapsedPickupInVanTitle: 'In the van',
       elapsedDeliveryWaitTitle: 'Awaiting delivery',
       elapsedDeliveryAssignedTitle: 'Assigned to me',
+      elapsedDeliveryInVanTitle: 'In the van',
       elapsedEnRouteTitle: 'En route',
       elapsedGenericTitle: 'Elapsed time',
       untilPickup: '{{time}} until pickup',
@@ -4714,6 +5031,28 @@ export const en: TranslationSchema = {
       date: 'Date',
       amount: 'Amount',
     },
+  },
+  rackPicker: {
+    expressSlot: 'Reserved for express',
+    expressLegend:
+      'Slots with an amber marker are reserved for express and urgent orders.',
+    expressSuggested:
+      '{{code}} is preselected — this order is express and the slot is reserved for express. Tap a different slot if you need to.',
+    free: 'Free',
+    itemCountShort: '{{count}} pcs',
+    itemsHere: 'Items stored here: {{count}}',
+    orderSlotsSelected:
+      'Items of this order are on several slots: {{slots}}. The latest one went to {{code}} — it is preselected, you may pick another.',
+    orderSlots:
+      'Items of this order are on several slots: {{slots}}. The latest one went to {{code}}.',
+    suggestedSelected:
+      '{{code}} is preselected — another item of this order is there. Tap a different slot if you need to.',
+    suggested:
+      'Suggested: {{code}} — another item of this order is there. Pick a different slot if it is full.',
+    useSuggested: 'Suggested: {{code}} — use this slot',
+    previousHint: 'Previous slot: {{code}}. Pick another one if it is taken.',
+    outsideGrid:
+      'Current slot ({{code}}) is not in the shelf grid — pick a new one.',
   },
   itemWorkflow: {
     title: 'Process item',
@@ -5530,6 +5869,8 @@ export const en: TranslationSchema = {
         order_item_cancelled: 'Item cancelled',
         order_item_lost: 'Item lost',
         order_item_found: 'Lost item found',
+        loss_case_resolved: 'Loss case closed',
+        loss_case_reopened: 'Loss case reopened',
         order_item_not_arrived: 'Item did not reach the workshop',
         order_item_extra_arrived: 'More items arrived than recorded',
         order_item_corrected: 'Item corrected',
@@ -5570,6 +5911,8 @@ export const en: TranslationSchema = {
         dispatch_driver_received: 'Driver waiting at workshop',
         dispatch_confirmed: 'Released from workshop',
         dispatch_undone: 'Handoff cancelled',
+        return_handover_undone: 'Return cancelled',
+        pickup_handover_undone: 'Handover cancelled',
         intake_confirmed: 'Intake confirmed',
         waiver_requested: 'Waiver requested',
         waiver_approved: 'Waiver approved',
@@ -5795,9 +6138,9 @@ export const en: TranslationSchema = {
       },
       title: 'Telegram bot',
       description:
-        'The shared SmartWash bot for every company. Get the token and username from BotFather.',
+        'The shared Cleanet bot for every company. Get the token and username from BotFather.',
       botUsername: 'Bot username',
-      botUsernameHint: 'For example: SmartWashBot — no @ needed',
+      botUsernameHint: 'For example: CleanetBot — no @ needed',
       botToken: 'Bot token',
       botTokenHint:
         'Only updated when you enter a new token. Leave blank to keep the current one.',
@@ -5903,7 +6246,7 @@ export const en: TranslationSchema = {
     },
     telegram: {
       title: 'Link Telegram',
-      description: 'Connect your personal Telegram to the SmartWash bot — work notifications arrive in this chat.',
+      description: 'Connect your personal Telegram to the Cleanet bot — work notifications arrive in this chat.',
       descriptionPlatform:
         'Connect your personal Telegram to the platform bot — test messages arrive in this chat.',
       benefitsTitle: 'What you get',
@@ -5954,7 +6297,7 @@ export const en: TranslationSchema = {
       workRulesDescription:
         'Intake at the workshop, field rules, and role permissions.',
       logo: 'Company logo',
-      logoHint: 'PNG or JPG (for Telegram profile). WEBP/SVG only in ERP. Max 2 MB.',
+      logoHint: 'PNG or JPG (for Telegram profile). WEBP/SVG only in the system. Max 2 MB.',
       logoUpload: 'Upload logo',
       logoUploading: 'Uploading...',
       logoRemove: 'Remove logo',
@@ -6015,6 +6358,11 @@ export const en: TranslationSchema = {
             hint: 'The call is scheduled for this time the day after delivery.',
             unit: '',
           },
+          loss_investigation_days: {
+            label: 'Loss investigation deadline',
+            hint: 'A decision on a lost item is expected within this many days. 0 — no deadline is set and no reminder is sent.',
+            unit: 'days',
+          },
           urgent_wait_minutes: {
             label: 'Urgent order wait',
             hint: 'A warning is sent if an urgent order stays unclaimed this long.',
@@ -6067,6 +6415,78 @@ export const en: TranslationSchema = {
           },
         },
       },
+      warehouseLocations: {
+        title: 'Warehouse slots',
+        description:
+          'Describe the warehouse shelf slots once (A, B, C …). The person storing items picks a ready slot instead of typing free text.',
+        enabled: 'Warehouse slot layout',
+        enabledHint:
+          'When off, the warehouse slot stays free text as before.',
+        slots: 'Number of slots',
+        slotsHint: 'How many slots the warehouse has. They are labelled A, B, C … (26 max).',
+        multiHint:
+          'One slot can hold several orders — the picker shows how many items are already there. There is no express marking in the warehouse: items rest here after the work is done.',
+      },
+      intakeLocations: {
+        title: 'Workshop spot',
+        description:
+          'Describe the workshop intake spots once (A, B, C …). The receiver picks a ready spot instead of typing free text. These spots are a single row, so there is no layout choice here.',
+        enabled: 'Workshop spot layout',
+        enabledHint:
+          'When off, the workshop spot stays free text as before.',
+        slots: 'Number of spots',
+        slotsHint: 'How many intake spots the workshop has. They are labelled A, B, C … (26 max).',
+        expressTitle: 'Spots reserved for express',
+        expressHint:
+          'Tap to mark. Express or urgent orders are suggested exactly these spots — but it is not a lock: the receiver may pick another, and an ordinary order may go here too.',
+        multiHint:
+          'One spot can hold several orders — the picker shows how many items are already there.',
+      },
+      dryingLocations: {
+        title: 'Drying slots',
+        description:
+          'Describe the drying rack slots once (A, B, C …). The washer picks a ready slot instead of typing free text. A drying rack is always a single row, so there is no layout choice here.',
+        enabled: 'Drying slot layout',
+        enabledHint:
+          'When off, the drying slot stays free text as before.',
+        slots: 'Number of slots',
+        slotsHint: 'How many slots the drying rack has. They are labelled A, B, C … (26 max).',
+        expressTitle: 'Slots reserved for express',
+        expressHint:
+          'Tap to mark. Items of express or urgent orders are suggested exactly these slots — but it is not a lock: the washer may pick another, and an ordinary order may go here too.',
+        multiHint:
+          'One slot can hold several items — the picker shows how many items are already there.',
+      },
+      packagingRacks: {
+        title: 'Packaging shelf',
+        description:
+          'Describe the shelf slots once — as a matrix (3×4 = 12 slots) or linear (A, B, C …). The packager picks a ready slot instead of typing free text, so the item is later found exactly there.',
+        enabled: 'Shelf layout',
+        enabledHint:
+          'When off, the shelf number stays free text as before.',
+        mode: 'Shelf layout',
+        modes: {
+          grid: 'Matrix — row × slot',
+          gridHint:
+            'The shelf has several tiers, each with several slots: A1, A2 … C4.',
+          linear: 'Linear — A, B, C …',
+          linearHint:
+            'The shelf is a single row; slots are labelled with a letter only.',
+        },
+        slots: 'Number of slots',
+        slotsHint: 'How many slots the shelf has. They are labelled A, B, C … (26 max).',
+        rows: 'Rows (tiers)',
+        rowsHint: 'How many tiers the shelf has. Tiers are labelled A, B, C …',
+        columns: 'Slots per row',
+        columnsHint: 'How many slots each tier has. Slots are numbered 1, 2, 3 …',
+        previewTitle: 'Slots in total: {{count}}',
+        multiHint:
+          'One slot can hold several items — the picker shows how many items are already there.',
+        shrinkHint:
+          'Shrinking the size or switching the layout does not remove items from old slots: they are still on the shelf and are shown as “outside the layout”.',
+        outsideWarning:
+          'Items currently outside the grid: {{slots}}. They stay on the shelf — hidden from the picker, but never lost.',
+      },
       fieldRules: {
         title: 'Recording where items are placed',
         description:
@@ -6106,6 +6526,11 @@ export const en: TranslationSchema = {
         description:
           'Who confirms the workshop handoff (packager/washer). The driver confirms receipt — either side can go first; both are required. For customer pickup, payment is collected here too.',
       },
+      warehouseDispatchRoles: {
+        title: 'Warehouse and handover',
+        description:
+          'Placing an order on the warehouse shelf and handing it out from there to a driver or the customer. One permission: whoever shelves it also takes it off the shelf.',
+      },
       warehouseRoles: {
         title: 'Who places orders in storage',
         description:
@@ -6120,6 +6545,26 @@ export const en: TranslationSchema = {
         title: 'Who can approve expenses',
         description:
           'Who approves or rejects expenses. Someone with this right records their own expense as already approved, so cash leaving the drawer lands in the same day\'s balance. The company owner always can.',
+      },
+      lossResolveRoles: {
+        title: 'Who can handle loss cases',
+        description:
+          'Who takes over a case for a lost item or one that never reached the workshop, and closes it with an outcome. This is the decision about compensating the customer and writing the loss off to the company. The company owner always can.',
+      },
+      itemRemoveRoles: {
+        title: 'Who can remove an item line',
+        description:
+          'Who can delete a mistakenly entered item line (before work has started). Once work has started the item is cancelled, not deleted. The company owner always can.',
+      },
+      internalRules: {
+        title: 'Internal rules',
+        description:
+          'On the “Workplace rules” page staff read the company rules and their own duties. Turning it off hides the menu item; the text is kept and returns when you turn it back on.',
+      },
+      rulesEditRoles: {
+        title: 'Permission to edit the rules',
+        description:
+          'Who can change the rules text, add sections and remove them. The company manager always has access. Every change is recorded in the audit log.',
       },
       autoPromise: {
         title: 'Calculate the promised deadline automatically',
@@ -6148,9 +6593,9 @@ export const en: TranslationSchema = {
       customerBot: {
         title: 'Customer Telegram bot',
         description:
-          'Optional. If empty, customers use SmartWash. Your own bot is for customers only; staff stay on SmartWash.',
+          'Optional. If empty, customers use Cleanet. Your own bot is for customers only; staff stay on Cleanet.',
         enabled: 'Company customer bot is enabled',
-        disabledHint: 'Customers currently use the SmartWash platform bot.',
+        disabledHint: 'Customers currently use the Cleanet platform bot.',
         statusOn: 'Enabled',
         statusOff: 'Disabled',
         submit: 'Save bot',
@@ -6185,9 +6630,9 @@ export const en: TranslationSchema = {
     },
   },
   platformAbout: {
-    title: 'SmartWash',
+    title: 'Cleanet',
     description: 'Management system for carpet and upholstery cleaning companies',
-    openHint: 'About SmartWash and contacts',
+    openHint: 'About Cleanet and contacts',
     heroEyebrow: 'ERP for cleaning companies',
     heroHeadline: 'Run the whole company from one system',
     heroLead:
@@ -6223,11 +6668,11 @@ export const en: TranslationSchema = {
     aboutEyebrow: 'Product',
     aboutTitle: 'A system that speaks your trade',
     aboutText:
-      'SmartWash is tailored to the real workflow of carpet and upholstery cleaning companies. From the first customer inquiry through pickup, workshop washing and packaging, delivery, and payment — every stage has its place in the system.',
+      'Cleanet is tailored to the real workflow of carpet and upholstery cleaning companies. From the first customer inquiry through pickup, workshop washing and packaging, delivery, and payment — every stage has its place in the system.',
     aboutTextExtra:
       'Operators, drivers, washers, packagers, and cashiers work on screens matched to their role. Leadership sees orders, cash flow, and team workload in a single view — no notebooks, no chasing calls, no guesswork.',
     benefitsEyebrow: 'Advantages',
-    benefitsTitle: 'Why SmartWash',
+    benefitsTitle: 'Why Cleanet',
     benefitsSubtitle:
       'Replace daily disorder with a clear process, transparent control, and reliable reporting.',
     benefit: {
@@ -6520,7 +6965,7 @@ export const en: TranslationSchema = {
     description: 'Control which notifications are sent and through which channel',
     save: 'Save',
     saved: 'Settings saved',
-    providerHint: 'Telegram messages are delivered by the SmartWash bot — to staff and customers alike (if the company connected its own customer bot, that one writes to customers). SMS is not sent yet: the provider is not connected.',
+    providerHint: 'Telegram messages are delivered by the Cleanet bot — to staff and customers alike (if the company connected its own customer bot, that one writes to customers). SMS is not sent yet: the provider is not connected.',
     audiences: { staff: 'Staff', customer: 'Customers' },
     channels: {
       in_app: 'In-app',
@@ -6550,8 +6995,10 @@ export const en: TranslationSchema = {
       expense: 'Expense approval',
       customer_debt: 'Customer: debt due',
       item_removed: 'Item removed / lost',
+      losses: 'Loss cases',
       security: 'Security',
       subscription: 'Subscription',
+      rules: 'Workplace rules',
     },
     notification: 'Notification',
     who: 'To',
@@ -6586,6 +7033,26 @@ export const en: TranslationSchema = {
         text: 'Write-off rejected — penalty applied',
         who: 'The staff member who requested it',
         when: 'When the cashier or manager rejects the write-off',
+      },
+      payroll_penalty_recorded: {
+        text: 'A penalty was added to your account',
+        who: 'The staff member who received the penalty',
+        when: 'When a manager or cashier records a penalty on a staff account',
+      },
+      payroll_bonus_recorded: {
+        text: 'A bonus was added to your account',
+        who: 'The staff member who received the bonus',
+        when: 'When a manager or cashier records a bonus on a staff account',
+      },
+      payroll_penalty_deleted: {
+        text: 'A penalty was removed from your account',
+        who: 'The staff member who received the penalty',
+        when: 'When a manager or cashier deletes a penalty entry',
+      },
+      payroll_bonus_deleted: {
+        text: 'A bonus was removed from your account',
+        who: 'The staff member who received the bonus',
+        when: 'When a manager or cashier deletes a bonus entry',
       },
       order_marked_urgent: {
         text: 'Urgent order marked',
@@ -6899,13 +7366,13 @@ export const en: TranslationSchema = {
       },
       storage_requested: {
         text: 'Place the order in the warehouse',
-        who: 'Packagers',
+        who: 'Staff with warehouse placement permission',
         when: 'When placing the order in the warehouse is requested',
       },
       storage_confirmed: {
         text: 'Order was placed in the warehouse',
         who: 'Operator and admin',
-        when: 'When the packager places the order in the warehouse',
+        when: 'When the order is placed in the warehouse',
       },
       storage_retrieval_prior: {
         text: 'Handover due tomorrow',
@@ -6946,6 +7413,26 @@ export const en: TranslationSchema = {
         text: 'Your expense was rejected',
         who: 'The employee who recorded it and the one who paid out of pocket',
         when: 'When the expense is rejected with a reason',
+      },
+      loss_case_overdue: {
+        text: 'Loss case is past its deadline',
+        who: 'Responsible employee and manager',
+        when: 'When the investigation deadline has passed (once a day)',
+      },
+      loss_case_resolved: {
+        text: 'Loss case closed',
+        who: 'Manager',
+        when: 'When the outcome and conclusion are recorded',
+      },
+      loss_case_reopened: {
+        text: 'Loss case reopened',
+        who: 'Staff with loss-resolve permission',
+        when: 'When a closed case is reopened to fix compensation or a penalty',
+      },
+      rules_updated: {
+        text: 'Internal rules were updated',
+        who: 'Employees the rules apply to',
+        when: 'When the manager clicks “Notify staff”',
       },
       debt_reminder_prior: {
         text: 'Customer\'s debt is due tomorrow',
@@ -7172,6 +7659,15 @@ export const en: TranslationSchema = {
     expense_pending_employee: { title: 'An expense is waiting for approval', body: 'Recorded by: {{actor}} · Type: {{category}} · Amount: {{amount}} UZS · Paid out of pocket by: {{payer}}' },
     expense_approved: { title: '{{actor}} approved the expense', body: 'Type: {{category}} · Amount: {{amount}} UZS' },
     expense_rejected: { title: '{{actor}} rejected the expense', body: 'Type: {{category}} · Amount: {{amount}} UZS · Reason: {{reason}}' },
+    payroll_penalty_recorded: { title: '{{actor}} added a penalty: {{amount}} UZS', body: 'Type: {{penaltyType}} · Reason: {{note}} · Deducted from your account' },
+    payroll_bonus_recorded: { title: '{{actor}} added a bonus: {{amount}} UZS', body: 'Reason: {{note}}' },
+    payroll_penalty_deleted: { title: '{{actor}} removed a penalty: {{amount}} UZS', body: 'Type: {{penaltyType}} · Reason: {{note}} · Returned to your account' },
+    payroll_bonus_deleted: { title: '{{actor}} removed a bonus: {{amount}} UZS', body: 'Reason: {{note}} · Deducted from your account' },
+    loss_case_overdue: { title: 'Loss case is past its deadline — #{{n}}', body: 'Item: {{shortId}} · Customer: {{customer}} · Make a decision on this loss.' },
+    loss_case_resolved: { title: 'Loss case closed — #{{n}}', body: 'Item: {{shortId}} · Customer: {{customer}} · Outcome: {{outcome}} · Closed by: {{actor}}' },
+    loss_case_reopened: { title: 'Loss case reopened — #{{n}}', body: 'Item: {{shortId}} · Customer: {{customer}} · Reason: {{note}} · Reopened by: {{actor}}' },
+    rules_updated: { title: '{{actor}} updated the workplace rules', body: 'Please review the changes' },
+    rules_updated_note: { title: '{{actor}} updated the workplace rules', body: 'Note: {{note}}' },
     new_order_open_urgent: { title: 'Urgent order is open — #{{n}}', body: 'Customer: {{customer}} · Created by: {{actor}} · Take it first.' },
     pickup_unassigned: { title: 'Pickup taken from you — #{{n}}', body: '{{assignee}} will pick it up now. · Changed by: {{actor}}' },
     onsite_unassigned: { title: 'On-site job taken from you — #{{n}}', body: '{{assignee}} will do it now. · Changed by: {{actor}}' },
@@ -7265,7 +7761,7 @@ export const en: TranslationSchema = {
         phoneMasked:
           'Phone lookup is allowed (admin/cashier/operator). The full number is not shown in the answer, only ***4567.',
         numbersFromErp:
-          'Figures come from ERP. The AI does not invent amounts or counts.',
+          'Figures come from the system. The AI does not invent amounts or counts.',
       },
       capabilities: {
         explain: {

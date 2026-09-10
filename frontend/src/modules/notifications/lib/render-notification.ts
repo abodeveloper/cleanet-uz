@@ -245,6 +245,17 @@ export function useRenderNotification() {
       params.category =
         translated(t, `expenses.categories.${data.category}`) ?? data.category;
     }
+    // Jarima turi xom kod (`lost_item`) — nomi foydalanuvchi tilida.
+    if (typeof data.penaltyType === 'string' && data.penaltyType) {
+      params.penaltyType =
+        translated(t, `penaltyTypes.${data.penaltyType}`) ?? data.penaltyType;
+    }
+    // Yo'qotish ishi natijasi (`compensated`, `written_off` ...) — xuddi
+    // shunday xom kod.
+    if (typeof data.outcome === 'string' && data.outcome) {
+      params.outcome =
+        translated(t, `losses.outcome.${data.outcome}`) ?? data.outcome;
+    }
     // Kim qilgani: lavozim + ism. Ikkalasi ham yo'q bo'lsa parametr
     // qo'yilmaydi — shablon o'rniga saqlangan matn ko'rsatiladi.
     const actor = actorText(

@@ -61,6 +61,20 @@ export function manualPenaltyTypesForRole(role: string): PenaltyTypeId[] {
   return MANUAL_BY_ROLE[role] ?? ['discipline', 'other'];
 }
 
+/** Shu jarima turi qaysi rollarga yoziladi (yo'qotish select filtri). */
+export function rolesForManualPenalty(type: PenaltyTypeId): string[] {
+  return Object.entries(MANUAL_BY_ROLE)
+    .filter(([, types]) => types.includes(type))
+    .map(([role]) => role);
+}
+
+export function roleAcceptsManualPenalty(
+  role: string,
+  type: PenaltyTypeId,
+): boolean {
+  return manualPenaltyTypesForRole(role).includes(type);
+}
+
 export function isManualPenaltyType(id: PenaltyTypeId): boolean {
   return (MANUAL_PENALTY_TYPE_IDS as string[]).includes(id);
 }

@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
+  Archive,
   CalendarClock,
   CheckCircle2,
   PackageOpen,
@@ -263,6 +264,19 @@ function DispatchOrderCard({
             <StatRow
               label={t("tasks.fields.items")}
               value={String(order.itemCount)}
+            />
+          ) : null}
+          {/*
+            OMBOR JOYI — birinchi savol «buyum qayerda?»: uni javondan
+            olib kelish kerak. Qadoqlash javoni bu paytda eskirgan.
+          */}
+          {order.warehouseLocation ? (
+            <StatRow
+              label={t(
+                "orderDetail.physicalLocationLabels.warehouse_location",
+              )}
+              value={order.warehouseLocation}
+              icon={Archive}
             />
           ) : null}
           {order.deliveryScheduledAt ? (

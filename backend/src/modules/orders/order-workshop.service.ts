@@ -26,12 +26,12 @@ import { OrderLifecycleService } from '../../common/services/order-lifecycle.ser
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 import { TenantService } from '../../common/services/tenant.service';
 import { clearItemStageLocations } from '../../common/utils/item-stage-locations.util';
+import { releasedStorageFields } from '../../common/utils/order-storage.util';
 import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
 import { CompanyFieldRulesService } from '../../common/services/company-field-rules.service';
 import { CompanyTimingsService } from '../../common/services/company-timings.service';
 import { COMPANY_TIMINGS } from '../../common/settings/timing-rules';
 import { businessDateTimeLabel } from '../../common/utils/business-time.util';
-import { COMPANY_FIELDS } from '../../common/settings/field-rules';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { OrderItem } from '../../entities/order-item.entity';
 import { OrderItemWasher } from '../../entities/order-item-washer.entity';
@@ -190,7 +190,7 @@ export class OrderWorkshopService {
       companyId,
       user.userId,
       user.role,
-      COMPANY_ACTIONS.DISPATCH_CONFIRM,
+      COMPANY_ACTIONS.WAREHOUSE_DISPATCH,
     );
     const isAssignedDriver =
       !isCustomer &&
@@ -254,12 +254,38 @@ export class OrderWorkshopService {
         );
     const fullyReleased = staffDone && driverDone;
 
+    // Buyum javondan JISMONAN olinadigan payt — «ombordan olindi» hodisasi
+    // shu yerda yoziladi (rejalashtirishda emas: o'shanda gilam javonda
+    // turadi va ombor xodimi uni ko'rib turishi kerak).
+    // Joy maydoni o'chirilgan bo'lsa ham `storedAt` omborda ekanini aytadi.
+    const retrievedFromStorage =
+      fullyReleased && (!!order.warehouseLocation || !!order.storedAt);
+
     if (fullyReleased) {
       patch.workshopReleasedAt = now;
       patch.workshopReleasedById = user.userId;
+      // Buyum JISMONAN javondan olindi — ombor izlari endi tozalanadi.
+      // Rejalashtirishda emas, aynan shu yerda: reja paytida gilam hali
+      // javonda turadi va uni olib keladigan odamga joy KERAK.
+      // Joyning O'ZI eslab qolinadi: buyum qaytsa o'sha joy taklif etiladi.
+      Object.assign(patch, releasedStorageFields(order));
     }
 
     await this.orderRepo.update({ id: orderId, companyId }, patch);
+
+    if (retrievedFromStorage) {
+      await this.activityLogService.log({
+        orderId,
+        activityType: OrderActivityType.RETRIEVED_FROM_STORAGE,
+        performedById: user.userId,
+        performedByRole: user.role,
+        metadata: {
+          warehouseLocation: order.warehouseLocation,
+          storageReason: order.storageReason,
+          itemCount: order.items?.length ?? null,
+        },
+      });
+    }
 
     // Ikkinchi tomon yopganda faqat yakuniy hodisa — qisman + yakuniy
     // ikkalasi ketib, «hali kutmoqda» xabari chalkashmasin.
@@ -337,7 +363,7 @@ export class OrderWorkshopService {
       companyId,
       user.userId,
       user.role,
-      COMPANY_ACTIONS.DISPATCH_CONFIRM,
+      COMPANY_ACTIONS.WAREHOUSE_DISPATCH,
     );
     const isAssignedDriver =
       user.role === UserRole.DRIVER && order.deliveryDriverId === user.userId;
@@ -972,11 +998,12 @@ export class OrderWorkshopService {
 
   async completeWash(itemId: string, dto: CompleteWashDto, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
-    const dryingLocation = await this.companyFieldRules.normalize(
+    // Quritish joyi — rejimi korxona sozlamasidan; sxema sozlangan bo'lsa
+    // qiymat aynan mavjud joy kodi bo'lishi ham shart.
+    const dryingLocation = await this.companyFieldRules.normalizeDryingLocation(
       companyId,
-      COMPANY_FIELDS.DRYING_LOCATION,
       dto?.dryingLocation,
-      'Quritish joyini kiriting',
+      'Quritish joyini tanlang',
     );
     return this.updateItemStatus(
       itemId,
@@ -1039,7 +1066,13 @@ export class OrderWorkshopService {
     );
 
     item.packagerId = leadId;
-    if (dto.rackNumber) item.rackNumber = dto.rackNumber;
+    // Javon boshlanishida ixtiyoriy (asosiy savol yakunda), lekin kiritilsa
+    // to'rdagi joy bo'lishi kerak — aks holda yo'q joy saqlanib qolardi.
+    const startRack = await this.companyFieldRules.assertRackSlot(
+      companyId,
+      dto.rackNumber,
+    );
+    if (startRack) item.rackNumber = startRack;
     const fromStatus = item.itemStatus;
     applyItemStageTimestamps(item, OrderLifecycleStatus.PACKAGING);
     item.itemStatus = OrderLifecycleStatus.PACKAGING;
@@ -1129,11 +1162,11 @@ export class OrderWorkshopService {
     if (!item) throw new NotFoundException('Buyum topilmadi');
 
     // Javon raqami — rejimi korxona sozlamasidan (ilgari hammaga majburiy edi).
-    const rackNumber = await this.companyFieldRules.normalize(
+    // To'r sozlangan bo'lsa qiymat aynan mavjud joy kodi bo'lishi ham shart.
+    const rackNumber = await this.companyFieldRules.normalizePackagingRack(
       companyId,
-      COMPANY_FIELDS.PACKAGING_RACK,
       dto?.rackNumber ?? item.rackNumber,
-      'Javon raqamini kiriting',
+      'Javon joyini tanlang',
     );
     // Rejim «o'chirilgan» bo'lsa normalize null qaytaradi — eski qiymat ham
     // tozalanmasin deb faqat yangi kelganda yozamiz.
@@ -1865,7 +1898,11 @@ export class OrderWorkshopService {
           'Bu buyumni faqat unga biriktirilgan (tasdiqlangan) qadoqlovchi yakunlay oladi',
         );
       }
-      item.rackNumber = dto.rackNumber ?? item.rackNumber;
+      item.rackNumber =
+        (await this.companyFieldRules.assertRackSlot(
+          companyId,
+          dto.rackNumber,
+        )) ?? item.rackNumber;
     }
 
     if (dto.evidenceUrl) {
@@ -1875,7 +1912,11 @@ export class OrderWorkshopService {
 
     if (dto.status === OrderLifecycleStatus.WASHED) {
       if (dto.dryingLocation !== undefined) {
-        item.dryingLocation = dto.dryingLocation ?? null;
+        // Sxema sozlangan bo'lsa admin ham yo'q joyni yoza olmaydi.
+        item.dryingLocation = await this.companyFieldRules.assertDryingSlot(
+          companyId,
+          dto.dryingLocation,
+        );
       }
       item.washedAt = new Date();
       // Yuvish yakunlandi — qayta yuvilgan bo'lsa ham KPI'ga qaytadi.

@@ -20,6 +20,7 @@ import {
   ExpenseCategory,
   ExpensePaidBy,
   ExpenseStatus,
+  NotificationCategory,
   OrderLifecycleStatus,
   PayrollRole,
   ServiceUnitType,
@@ -44,8 +45,13 @@ import { ExpenseReimbursementService } from '../expenses/expense-reimbursement.s
 import { FinancialAuditService } from '../../common/services/financial-audit.service';
 import { DomainAuditService } from '../../common/services/domain-audit.service';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
+import { LossCaseService } from '../losses/loss-case.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
+import { actorLabelUz, penaltyTypeLabelUz } from '../notifications/notification-actor';
+import { RoutedNotification } from '../notifications/notification.types';
 import { computeItemLineTotal } from '../../common/utils/order-pricing.util';
-import { roundMoney, sumMoney } from '../../common/utils/money.util';
+import { formatSom, roundMoney, sumMoney } from '../../common/utils/money.util';
 import {
   PayModel,
   PayrollSettings,
@@ -213,6 +219,9 @@ export class PayrollService {
     private readonly audit: FinancialAuditService,
     private readonly domainAudit: DomainAuditService,
     private readonly activityLogService: OrderActivityLogService,
+    private readonly lossCases: LossCaseService,
+    private readonly notifications: NotificationsService,
+    private readonly notifRecipients: NotificationRecipientsService,
   ) {}
 
   private payrollSettingsSnapshot(
@@ -303,7 +312,14 @@ export class PayrollService {
     const now = dto.recordedAt ? new Date(dto.recordedAt) : new Date();
     await this.periodLock.assertOpen(now, 'bonus/jarima');
 
-    return this.dataSource.transaction(async (manager) => {
+    // Buyumga bog'langan jarima — yo'qotish ISHIGA ham bog'lanadi, aks holda
+    // ish bo'yicha «xodimdan undirilgan» ustuni bo'sh qolib, sof zarar
+    // yolg'on ko'rsatilardi.
+    const lossCaseId = dto.orderItemId
+      ? await this.lossCases.findCaseIdForItem(companyId, dto.orderItemId)
+      : null;
+
+    const adjustment = await this.dataSource.transaction(async (manager) => {
       let expenseId: string | null = null;
       let paymentId: string | null = null;
 
@@ -340,7 +356,7 @@ export class PayrollService {
         paymentId = payment.id;
       }
 
-      const adjustment = await manager.save(
+      const saved = await manager.save(
         manager.create(PayrollAdjustment, {
           companyId,
           workerId: dto.workerId,
@@ -354,6 +370,7 @@ export class PayrollService {
           recordedAt: now,
           recordedById: user.userId,
           orderItemId: dto.orderItemId ?? null,
+          lossCaseId,
           expenseId,
           paymentId,
         }),
@@ -383,17 +400,110 @@ export class PayrollService {
       }
       await this.ledgerService.postSource(
         manager,
-        LedgerService.deriveFromAdjustment(adjustment),
+        LedgerService.deriveFromAdjustment(saved),
         { createdById: user.userId },
       );
 
-      return adjustment;
+      return saved;
     });
+
+    // Xodim o'z hisobidagi o'zgarishni ko'rsin — chiqim kabi buyurtma
+    // jurnali emas, shuning uchun to'g'ridan-to'g'ri yetkaziladi.
+    await this.notifyAdjustment(companyId, adjustment, user, 'recorded');
+
+    return adjustment;
+  }
+
+  /**
+   * Qo'lda yozilgan mukofot/jarima — xodimga xabar.
+   *
+   * Nega outbox emas: navbat `order_activity_logs` ga bog'langan, bu yozuv
+   * esa buyurtma hodisasi emas (chiqim / follow-up bilan bir xil yo'l).
+   */
+  private async notifyAdjustment(
+    companyId: string,
+    adjustment: Pick<
+      PayrollAdjustment,
+      'id' | 'workerId' | 'type' | 'amount' | 'note' | 'penaltyType'
+    >,
+    actor: AuthUser,
+    action: 'recorded' | 'deleted',
+  ): Promise<void> {
+    if (adjustment.workerId === actor.userId) return;
+
+    const { name: actorName, role: actorRole } =
+      await this.notifRecipients.actorById(companyId, actor.userId);
+    const actorLabel = actorLabelUz(actorRole, actorName);
+    const amountLabel = formatSom(adjustment.amount);
+    const isPenalty = adjustment.type === PayrollAdjustmentType.PENALTY;
+    const type =
+      action === 'recorded'
+        ? isPenalty
+          ? 'payroll_penalty_recorded'
+          : 'payroll_bonus_recorded'
+        : isPenalty
+          ? 'payroll_penalty_deleted'
+          : 'payroll_bonus_deleted';
+    const msg = type;
+    const penaltyType = adjustment.penaltyType ?? null;
+
+    const title =
+      action === 'recorded'
+        ? isPenalty
+          ? `${actorLabel} sizga jarima yozdi: ${amountLabel}`
+          : `${actorLabel} sizga mukofot yozdi: ${amountLabel}`
+        : isPenalty
+          ? `${actorLabel} sizdagi jarimani olib tashladi: ${amountLabel}`
+          : `${actorLabel} sizdagi mukofotni olib tashladi: ${amountLabel}`;
+    const body =
+      action === 'recorded'
+        ? [
+            isPenalty && penaltyType
+              ? `Turi: ${penaltyTypeLabelUz(penaltyType)}`
+              : null,
+            adjustment.note ? `Sabab: ${adjustment.note}` : null,
+            isPenalty ? 'Summa hisobingizdan ayrildi' : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : [
+            isPenalty && penaltyType
+              ? `Turi: ${penaltyTypeLabelUz(penaltyType)}`
+              : null,
+            adjustment.note ? `Sabab: ${adjustment.note}` : null,
+            isPenalty
+              ? 'Summa hisobingizga qaytarildi'
+              : 'Summa hisobingizdan ayrildi',
+          ]
+            .filter(Boolean)
+            .join(' · ');
+
+    const inApp: RoutedNotification[] = [
+      {
+        recipientId: adjustment.workerId,
+        category: NotificationCategory.PAYMENT,
+        type,
+        title,
+        body: body || null,
+        data: {
+          msg,
+          adjustmentId: adjustment.id,
+          url: isPenalty ? '/my-penalties' : '/my-account',
+          amount: adjustment.amount,
+          actorRole,
+          actorName,
+          ...(adjustment.note ? { note: adjustment.note } : {}),
+          ...(penaltyType ? { penaltyType } : {}),
+        },
+      },
+    ];
+
+    await this.notifications.deliver(companyId, inApp, [], actor.userId);
   }
 
   async deleteAdjustment(id: string, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
-    return this.dataSource.transaction(async (manager) => {
+    const removed = await this.dataSource.transaction(async (manager) => {
       const adj = await manager.findOne(PayrollAdjustment, {
         where: { id, companyId },
         lock: { mode: 'pessimistic_write' },
@@ -454,11 +564,21 @@ export class PayrollService {
         },
         manager,
       );
+      const snapshot = {
+        id: adj.id,
+        workerId: adj.workerId,
+        type: adj.type,
+        amount: adj.amount,
+        note: adj.note,
+        penaltyType: adj.penaltyType,
+      };
       await manager.remove(adj);
-      return { ok: true };
+      return snapshot;
     });
-  }
 
+    await this.notifyAdjustment(companyId, removed, user, 'deleted');
+    return { ok: true };
+  }
   /** Xodimga avans/to'lov yozish (qoldiqdan ayiriladi; qayta xarajat bo'lmaydi). */
   async recordPayment(dto: RecordEmployeePaymentDto, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();

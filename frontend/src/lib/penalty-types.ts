@@ -17,6 +17,8 @@ export {
   MANUAL_PENALTY_TYPE_IDS,
   isPenaltyTypeId,
   manualPenaltyTypesForRole,
+  rolesForManualPenalty,
+  roleAcceptsManualPenalty,
   isManualPenaltyType,
   isSystemPenaltyType,
 } from '@/modules/payroll/penalty-type-ids';

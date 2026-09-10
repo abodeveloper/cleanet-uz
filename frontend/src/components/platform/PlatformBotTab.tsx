@@ -60,7 +60,7 @@ export function PlatformBotTab() {
             </label>
             <Input
               id="tg-username"
-              placeholder="SmartWashBot"
+              placeholder="CleanetBot"
               value={form.username}
               onChange={(e) => patch({ username: e.target.value })}
             />

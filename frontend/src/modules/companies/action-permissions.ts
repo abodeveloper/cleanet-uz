@@ -4,12 +4,13 @@
  */
 
 export type CompanyActionCode =
-  | 'intake_confirm'
-  | 'warehouse_place'
-  | 'dispatch_confirm'
-  | 'order_mark_urgent'
-  | 'order_item_remove'
-  | 'expense_approve';
+  | "intake_confirm"
+  | "warehouse_dispatch"
+  | "order_mark_urgent"
+  | "order_item_remove"
+  | "loss_resolve"
+  | "expense_approve"
+  | "rules_edit";
 
 /**
  * Sozlamada tanlash mumkin bo'lgan rollar. Har amalda o'z ro'yxati:
@@ -17,15 +18,12 @@ export type CompanyActionCode =
  * ko'taradi. Rahbar ro'yxatda yo'q — u har doim ruxsatli.
  */
 export type AssignableActionRole =
-  | 'packager'
-  | 'washer'
-  | 'operator'
-  | 'cashier';
+  "packager" | "washer" | "operator" | "cashier";
 
 /** Eski nom — sexga oid ikki rol. */
 export type AssignableFieldRole = AssignableActionRole;
 
-export type ActionScope = 'all' | 'selected';
+export type ActionScope = "all" | "selected";
 
 /** Sozlamalar formasi: bitta rol uchun grant. */
 export interface ActionRoleFormGrant {
@@ -53,13 +51,18 @@ export const ASSIGNABLE_ROLES_BY_ACTION: Record<
   CompanyActionCode,
   AssignableActionRole[]
 > = {
-  intake_confirm: ['packager', 'washer'],
-  warehouse_place: ['packager', 'washer'],
-  dispatch_confirm: ['packager', 'washer'],
-  order_mark_urgent: ['operator'],
-  order_item_remove: ['operator'],
+  intake_confirm: ["packager", "washer"],
+  warehouse_dispatch: ["packager", "washer"],
+  order_mark_urgent: ["operator"],
+  order_item_remove: ["operator"],
+  // Tovon haqida mijoz bilan gaplashadigan odam — operator, pulni
+  // chiqaradigan — kassir. Sex/haydovchi rollarida bunday qaror yo'q.
+  loss_resolve: ["operator", "cashier"],
   // Kassani ushlab turadigan odam — kassir. Moliya menyusi boshqa rolda yo'q.
-  expense_approve: ['cashier'],
+  expense_approve: ["cashier"],
+  // Matn bilan ishlaydigan odam — operator. Sex/haydovchi rollarida
+  // hujjat tahriri vazifasi yo'q.
+  rules_edit: ["operator"],
 };
 
 export function assignableRolesFor(
@@ -77,14 +80,18 @@ export const DEFAULT_ACTION_ROLES: Record<
   AssignableActionRole[]
 > = {
   intake_confirm: [],
-  warehouse_place: [],
-  dispatch_confirm: [],
-  order_mark_urgent: ['operator'],
+  warehouse_dispatch: [],
+  order_mark_urgent: ["operator"],
   // Default: faqat rahbar — buyum chiqarish pulga va mijoz bilan
   // munosabatga tegadi.
   order_item_remove: [],
+  // Default bugungi xatti-harakat: yo'qotish bo'yicha qarorni rahbar
+  // chiqaradi (tovon ham, jarima ham uning imzosi bilan yozilardi).
+  loss_resolve: [],
   // Default bugungi xatti-harakat: chiqimni faqat rahbar tasdiqlaydi.
   expense_approve: [],
+  // Qoidalar butun jamoaga ko'rinadigan matn — default faqat rahbar.
+  rules_edit: [],
 };
 
 /** Forma uchun bo'sh grantlar (har ikkala rol). */
@@ -92,7 +99,7 @@ export function emptyActionForm(
   stored?: StoredActionPermissions | null,
   action?: CompanyActionCode,
 ): ActionPermissionFormValue {
-  const code = action ?? 'intake_confirm';
+  const code = action ?? "intake_confirm";
   const saved = stored?.[code];
   const normalized = normalizeStoredGrant(saved, code);
 
@@ -100,14 +107,14 @@ export function emptyActionForm(
     grants: assignableRolesFor(code).map((role) => {
       const entry = normalized.find((g) => g.role === role);
       if (!entry) {
-        return { role, enabled: false, scope: 'all' as const, userIds: [] };
+        return { role, enabled: false, scope: "all" as const, userIds: [] };
       }
       const hasSelected =
         Array.isArray(entry.userIds) && entry.userIds.length > 0;
       return {
         role,
         enabled: true,
-        scope: hasSelected ? ('selected' as const) : ('all' as const),
+        scope: hasSelected ? ("selected" as const) : ("all" as const),
         userIds: hasSelected ? [...entry.userIds!] : [],
       };
     }),
@@ -148,7 +155,7 @@ export function serializeActionForm(
   if (enabled.length === 0) return [];
 
   const allSimple = enabled.every(
-    (g) => g.scope === 'all' || g.userIds.length === 0,
+    (g) => g.scope === "all" || g.userIds.length === 0,
   );
   if (allSimple) {
     return enabled.map((g) => g.role);
@@ -156,7 +163,7 @@ export function serializeActionForm(
 
   return {
     grants: enabled.map((g) =>
-      g.scope === 'selected' && g.userIds.length > 0
+      g.scope === "selected" && g.userIds.length > 0
         ? { role: g.role, userIds: [...new Set(g.userIds)] }
         : { role: g.role },
     ),
@@ -180,7 +187,7 @@ export function canDoAction(
     return allowedActions.includes(action);
   }
   if (!role) return false;
-  if (role === 'company_admin') return true;
+  if (role === "company_admin") return true;
   // Branding yuklanmaguncha kengaytirmaslik — faqat rahbar.
   return false;
 }

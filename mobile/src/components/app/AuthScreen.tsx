@@ -74,9 +74,9 @@ export function AuthScreen({
           {showBrand ? (
             <View className="mb-8 items-center gap-2">
               <View className="h-16 w-16 items-center justify-center rounded-2xl bg-card border border-border">
-                <PlatformLogo size={40} />
+                <PlatformLogo size={40} variant="bare" />
               </View>
-              <Text variant="title" className="text-center">
+              <Text variant="title" className="text-center" style={{ letterSpacing: -1 }}>
                 {t('common.brand.shortName')}
               </Text>
               <Text variant="caption" tone="muted" className="text-center">

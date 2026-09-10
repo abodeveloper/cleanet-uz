@@ -71,6 +71,16 @@ export class UpdateCompanyProfileDto {
   autoPromiseEnabled?: boolean;
 
   /**
+   * Ichki tartib-qoidalar bo'limi ishlatilsinmi. O'chirilsa menyu bandi
+   * yo'qoladi, marshrut yopiladi va AI yordamchi qoidalardan iqtibos
+   * keltirmaydi. Matn O'CHIRILMAYDI — qayta yoqilsa joyida turadi.
+   */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  internalRulesEnabled?: boolean;
+
+  /**
    * Sozlanadigan amal huquqlari: `{ "intake_confirm": ["packager", "washer"] }`.
    * Noma'lum amal/rol servisda tashlanadi; korxona rahbari doim qo'shiladi.
    */
@@ -105,6 +115,57 @@ export class UpdateCompanyProfileDto {
   @IsOptional()
   @IsObject()
   timingRules?: Record<string, number>;
+
+  /**
+   * Qadoqlash javoni sxemasi:
+   * matritsa — `{ "mode": "grid", "rows": 3, "columns": 4 }` (12 joy),
+   * chiziqli — `{ "mode": "linear", "rows": 5 }` (A…E).
+   * `{ "rows": 0 }` — sxema o'chirilgan, javon raqami erkin matn.
+   */
+  @ApiPropertyOptional({
+    description: "Qadoqlash javoni sxemasi — matritsa yoki chiziqli",
+    example: { mode: 'grid', rows: 3, columns: 4 },
+  })
+  @IsOptional()
+  @IsObject()
+  packagingRacks?: Record<string, unknown>;
+
+  /**
+   * Quritish joylari: `{ "rows": 5, "express": ["A", "B"] }` — A…E, ulardan
+   * A va B «tezkor uchun». Ko'rinish har doim chiziqli, shuning uchun
+   * `mode` yuborilmaydi. `{ "rows": 0 }` — sxema o'chirilgan.
+   */
+  @ApiPropertyOptional({
+    description: "Quritish joylari — chiziqli sxema va tezkor belgilari",
+    example: { rows: 5, express: ['A', 'B'] },
+  })
+  @IsOptional()
+  @IsObject()
+  dryingLocations?: Record<string, unknown>;
+
+  /**
+   * Sexdagi qabul joyi: `{ "rows": 4, "express": ["A"] }` — quritish
+   * joylari bilan bir xil model (chiziqli + «tezkor uchun»).
+   */
+  @ApiPropertyOptional({
+    description: "Sexdagi qabul joylari — chiziqli sxema va tezkor belgilari",
+    example: { rows: 4, express: ['A'] },
+  })
+  @IsOptional()
+  @IsObject()
+  intakeLocations?: Record<string, unknown>;
+
+  /**
+   * Ombor joylari: `{ "rows": 8 }` — chiziqli sxema. «Tezkor uchun»
+   * belgisi yo'q: omborda tezlik tushunchasi qolmagan.
+   */
+  @ApiPropertyOptional({
+    description: 'Ombor joylari — chiziqli sxema',
+    example: { rows: 8 },
+  })
+  @IsOptional()
+  @IsObject()
+  warehouseLocations?: Record<string, unknown>;
 
   /**
    * Buyurtma tarixi necha kun saqlanadi. **0 = cheksiz** (standart).

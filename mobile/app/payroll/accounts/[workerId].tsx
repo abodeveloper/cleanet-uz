@@ -72,7 +72,9 @@ export default function EmployeeAccountScreen() {
   const { data, isLoading, refetch, isRefetching } =
     useEmployeeAccount(workerId);
 
-  const [sheet, setSheet] = useState<null | 'payment' | 'adjustment'>(null);
+  const [sheet, setSheet] = useState<
+    null | 'payment' | 'bonus' | 'penalty'
+  >(null);
   const [removeTarget, setRemoveTarget] = useState<AccountTransaction | null>(
     null,
   );
@@ -116,21 +118,30 @@ export default function EmployeeAccountScreen() {
         onRefresh={() => void refetch()}
         refreshing={isRefetching}
         footer={
-          <View className="flex-row gap-2">
-            <Button
-              label={t('payroll.adjustment.open')}
-              icon={Plus}
-              variant="outline"
-              className="flex-1"
-              onPress={() => setSheet('adjustment')}
-            />
+          <View className="gap-2">
+            <View className="flex-row gap-2">
+              <Button
+                label={t('payroll.adjustment.openBonus')}
+                icon={Plus}
+                variant="outline"
+                className="flex-1"
+                onPress={() => setSheet('bonus')}
+              />
+              <Button
+                label={t('payroll.adjustment.openPenalty')}
+                icon={Minus}
+                variant="outline"
+                className="flex-1"
+                onPress={() => setSheet('penalty')}
+              />
+            </View>
             <Button
               label={t('payroll.accounts.payTitle', { name: '' }).replace(
                 ' — ',
                 '',
               )}
               icon={Wallet}
-              className="flex-1"
+              fullWidth
               haptic="medium"
               onPress={() => setSheet('payment')}
             />
@@ -263,7 +274,15 @@ export default function EmployeeAccountScreen() {
       <AdjustmentSheet
         workerId={workerId ?? ''}
         workerRole={data.role}
-        visible={sheet === 'adjustment'}
+        kind="bonus"
+        visible={sheet === 'bonus'}
+        onClose={() => setSheet(null)}
+      />
+      <AdjustmentSheet
+        workerId={workerId ?? ''}
+        workerRole={data.role}
+        kind="penalty"
+        visible={sheet === 'penalty'}
         onClose={() => setSheet(null)}
       />
 
@@ -271,20 +290,25 @@ export default function EmployeeAccountScreen() {
         visible={removeTarget !== null}
         onClose={() => setRemoveTarget(null)}
         title={
-          removeTarget && ADJUSTMENT_KINDS.includes(removeTarget.kind)
-            ? t('payroll.adjustment.deleteTitle')
-            : t('payroll.accounts.deletePaymentTitle')
+          removeTarget?.kind === 'bonus'
+            ? t('payroll.adjustment.deleteTitleBonus')
+            : removeTarget?.kind === 'penalty'
+              ? t('payroll.adjustment.deleteTitlePenalty')
+              : t('payroll.accounts.deletePaymentTitle')
         }
         description={
           removeTarget
-            ? ADJUSTMENT_KINDS.includes(removeTarget.kind)
-              ? t('payroll.adjustment.deleteDesc', {
-                  type: t(`payroll.accounts.${removeTarget.kind}`),
+            ? removeTarget.kind === 'bonus'
+              ? t('payroll.adjustment.deleteDescBonus', {
                   amount: formatMoney(removeTarget.amount),
                 })
-              : t('payroll.accounts.deletePaymentDesc', {
-                  amount: formatMoney(removeTarget.amount),
-                })
+              : removeTarget.kind === 'penalty'
+                ? t('payroll.adjustment.deleteDescPenalty', {
+                    amount: formatMoney(removeTarget.amount),
+                  })
+                : t('payroll.accounts.deletePaymentDesc', {
+                    amount: formatMoney(removeTarget.amount),
+                  })
             : undefined
         }
         destructive
@@ -292,8 +316,11 @@ export default function EmployeeAccountScreen() {
         onConfirm={() => {
           if (!removeTarget) return;
           const done = { onSuccess: () => setRemoveTarget(null) };
-          if (ADJUSTMENT_KINDS.includes(removeTarget.kind)) {
-            deleteAdjustment.mutate(removeTarget.id, done);
+          if (removeTarget.kind === 'bonus' || removeTarget.kind === 'penalty') {
+            deleteAdjustment.mutate(
+              { id: removeTarget.id, kind: removeTarget.kind },
+              done,
+            );
           } else {
             deletePayment.mutate(removeTarget.id, done);
           }
@@ -395,11 +422,13 @@ function PaymentSheet({
 function AdjustmentSheet({
   workerId,
   workerRole,
+  kind,
   visible,
   onClose,
 }: {
   workerId: string;
   workerRole: string;
+  kind: AdjustmentType;
   visible: boolean;
   onClose: () => void;
 }) {
@@ -407,7 +436,6 @@ function AdjustmentSheet({
   const record = useRecordAdjustment();
   const penaltyOptions = manualPenaltyTypesForRole(workerRole);
 
-  const [type, setType] = useState<AdjustmentType>('bonus');
   const [penaltyType, setPenaltyType] = useState<PenaltyTypeId>(
     penaltyOptions[0] ?? 'other',
   );
@@ -418,28 +446,19 @@ function AdjustmentSheet({
     <Sheet
       visible={visible}
       onClose={onClose}
-      title={t('payroll.adjustment.title')}
-      subtitle={t('payroll.adjustment.description')}
+      title={
+        kind === 'bonus'
+          ? t('payroll.adjustment.titleBonus')
+          : t('payroll.adjustment.titlePenalty')
+      }
+      subtitle={
+        kind === 'bonus'
+          ? t('payroll.adjustment.descriptionBonus')
+          : t('payroll.adjustment.descriptionPenalty')
+      }
       scrollable
     >
-      <SegmentedControl<AdjustmentType>
-        value={type}
-        onChange={(next) => {
-          setType(next);
-          if (next === 'penalty') {
-            setPenaltyType(penaltyOptions[0] ?? 'other');
-          }
-        }}
-        options={[
-          { value: 'bonus', label: t('payroll.adjustment.bonus') },
-          { value: 'penalty', label: t('payroll.adjustment.penalty') },
-        ]}
-      />
-      <Text variant="caption" tone="muted">
-        {t(`payroll.accounts.kindHint.${type}`)}
-      </Text>
-
-      {type === 'penalty' ? (
+      {kind === 'penalty' ? (
         <SegmentedControl<PenaltyTypeId>
           value={penaltyType}
           onChange={setPenaltyType}
@@ -457,7 +476,11 @@ function AdjustmentSheet({
       />
       <TextField
         label={t('payroll.adjustment.note')}
-        placeholder={t('payroll.adjustment.notePlaceholder')}
+        placeholder={
+          kind === 'bonus'
+            ? t('payroll.adjustment.notePlaceholderBonus')
+            : t('payroll.adjustment.notePlaceholderPenalty')
+        }
         hint={t('payroll.adjustment.noteHint')}
         value={note}
         onChangeText={setNote}
@@ -467,7 +490,7 @@ function AdjustmentSheet({
 
       <Button
         label={t('common.actions.save')}
-        icon={type === 'bonus' ? Plus : Minus}
+        icon={kind === 'bonus' ? Plus : Minus}
         size="lg"
         fullWidth
         haptic="success"
@@ -477,10 +500,10 @@ function AdjustmentSheet({
           record.mutate(
             {
               workerId,
-              type,
+              type: kind,
               amount: toNumberValue(amount) ?? 0,
               note: note.trim(),
-              ...(type === 'penalty' ? { penaltyType } : {}),
+              ...(kind === 'penalty' ? { penaltyType } : {}),
             },
             {
               onSuccess: () => {

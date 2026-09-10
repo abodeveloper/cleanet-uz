@@ -35,6 +35,7 @@ const TIMING_DEFAULTS: Record<string, number> = {
   debt_notice_days: 1,
   promise_notice_days: 1,
   quality_call_hour: 10,
+  loss_investigation_days: 3,
   express_wait_minutes: 20,
   express_stage_minutes: 45,
   urgent_wait_minutes: 10,
@@ -67,11 +68,18 @@ function toFormValues(company: CompanyProfile): CompanySettingsFormData {
     waiverCommentThreshold: String(company.waiverCommentThreshold ?? '0'),
     qualityCallEnabled: Boolean(company.qualityCallEnabled),
     autoPromiseEnabled: company.autoPromiseEnabled ?? true,
+    internalRulesEnabled: company.internalRulesEnabled ?? true,
     intakePermissions: emptyActionForm(stored, 'intake_confirm'),
-    warehousePermissions: emptyActionForm(stored, 'warehouse_place'),
-    dispatchPermissions: emptyActionForm(stored, 'dispatch_confirm'),
+    warehouseDispatchPermissions: emptyActionForm(
+      stored,
+      'warehouse_dispatch',
+    ),
     urgentPermissions: emptyActionForm(stored, 'order_mark_urgent'),
     expenseApprovePermissions: emptyActionForm(stored, 'expense_approve'),
+    // Mobil sozlamalarida bu huquq tahrirlanmaydi (web'dagi «Ish
+    // qoidalari»da), lekin saqlashda yo'qolib ketmasligi kerak.
+    lossResolvePermissions: emptyActionForm(stored, 'loss_resolve'),
+    rulesEditPermissions: emptyActionForm(stored, 'rules_edit'),
     fieldRules: {
       intake_location: (company.fieldRules?.intake_location ??
         'required') as 'off' | 'optional' | 'required',
@@ -83,6 +91,31 @@ function toFormValues(company: CompanyProfile): CompanySettingsFormData {
         'required') as 'off' | 'optional' | 'required',
     },
     timingRules: readTimingRules(company.timingRules),
+    // Javon va quritish sxemasi mobil sozlamalarida tahrirlanmaydi
+    // (web'dagi «Ish qoidalari»da), lekin saqlashda yo'qolmasligi kerak.
+    dryingLocations: {
+      enabled: (company.dryingLocations?.rows ?? 0) > 0,
+      rows: String(company.dryingLocations?.rows || 5),
+      express: company.dryingLocations?.express ?? [],
+    },
+    intakeLocations: {
+      enabled: (company.intakeLocations?.rows ?? 0) > 0,
+      rows: String(company.intakeLocations?.rows || 4),
+      express: company.intakeLocations?.express ?? [],
+    },
+    warehouseLocations: {
+      enabled: (company.warehouseLocations?.rows ?? 0) > 0,
+      rows: String(company.warehouseLocations?.rows || 8),
+      express: [],
+    },
+    packagingRacks: {
+      mode: company.packagingRacks?.mode === 'linear' ? 'linear' : 'grid',
+      enabled:
+        (company.packagingRacks?.rows ?? 0) > 0 &&
+        (company.packagingRacks?.columns ?? 0) > 0,
+      rows: String(company.packagingRacks?.rows || 3),
+      columns: String(company.packagingRacks?.columns || 4),
+    },
     orderHistoryRetentionDays: String(company.orderHistoryRetentionDays ?? 0),
     auditRetentionDays: String(company.auditRetentionDays ?? 365),
     telegramBotUsername: company.telegramBotUsername ?? '',

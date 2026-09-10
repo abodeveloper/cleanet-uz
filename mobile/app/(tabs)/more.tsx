@@ -2,7 +2,10 @@ import { useRouter } from 'expo-router';
 import { ChevronRight, LogOut, Settings } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { Alert, View } from 'react-native';
-import { useCompanyPermissions } from '@/modules/companies/hooks/useCompanyBranding';
+import {
+  useCompanyAllowedActions,
+  useCompanyPermissions,
+} from '@/modules/companies/hooks/useCompanyBranding';
 import { AppTopBar } from '~/components/app/AppTopBar';
 import {
   Avatar,
@@ -34,12 +37,13 @@ export default function MoreScreen() {
   const router = useRouter();
   const user = useCurrentUser();
   const perms = useCompanyPermissions();
+  const allowedActions = useCompanyAllowedActions();
   const logout = useAuthStore((s) => s.logout);
   const colors = useThemeColors();
 
   const sections = useMemo(
-    () => getMoreSections(user?.role, perms),
-    [user?.role, perms],
+    () => getMoreSections(user?.role, perms, allowedActions),
+    [user?.role, perms, allowedActions],
   );
   const navBadges = useNavBadges();
 

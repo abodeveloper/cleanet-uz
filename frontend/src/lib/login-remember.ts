@@ -1,3 +1,5 @@
+// Kalitlar ataylab 'smartwash-' bo'lib qoladi — brend nomi o'zgardi, lekin
+// kalitni almashtirish eslab qolingan telefonni yo'qotadi (CLAUDE.md).
 const REMEMBER_KEY = 'smartwash-login-remember';
 const PHONE_KEY = 'smartwash-login-phone';
 

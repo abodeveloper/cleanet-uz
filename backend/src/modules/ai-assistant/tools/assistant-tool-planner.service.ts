@@ -55,7 +55,7 @@ export class AssistantToolPlannerService {
       .join('\n');
 
     const systemInstruction = `
-Siz SmartWash ERP savol tahlilchisisiz.
+Siz Cleanet savol tahlilchisisiz.
 Vazifa: xodim savoli uchun LIVE ma'lumot kerakmi yoki faqat tizim qo‘llanmasi yetadimi?
 
 QOIDALAR:

@@ -3,7 +3,10 @@ import * as Haptics from 'expo-haptics';
 import { useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useCompanyPermissions } from '@/modules/companies/hooks/useCompanyBranding';
+import {
+  useCompanyAllowedActions,
+  useCompanyPermissions,
+} from '@/modules/companies/hooks/useCompanyBranding';
 import { CountBadge } from '~/components/ui';
 import { useTranslation } from '~/i18n';
 import { ALL_TABS, getTabs } from '~/lib/nav';
@@ -20,13 +23,17 @@ export default function TabsLayout() {
   const { t } = useTranslation();
   const role = useCurrentRole();
   const perms = useCompanyPermissions();
+  const allowedActions = useCompanyAllowedActions();
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
   const badges = useTabBadges();
 
   const visibleByName = useMemo(
-    () => new Map(getTabs(role, perms).map((tab) => [tab.name, tab])),
-    [role, perms],
+    () =>
+      new Map(
+        getTabs(role, perms, allowedActions).map((tab) => [tab.name, tab]),
+      ),
+    [role, perms, allowedActions],
   );
 
   return (

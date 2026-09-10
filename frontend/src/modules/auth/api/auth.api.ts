@@ -54,6 +54,8 @@ interface CompanyProfile {
   qualityCallEnabled: boolean;
   /** Va'da muddati avtomatik hisoblansinmi. */
   autoPromiseEnabled?: boolean;
+  /** Ichki tartib-qoidalar bo'limi ishlatilsinmi. */
+  internalRulesEnabled?: boolean;
   auditRetentionDays: number;
   orderHistoryRetentionDays?: number;
   telegramCustomerBotEnabled?: boolean;
@@ -74,6 +76,14 @@ interface CompanyProfile {
   fieldRules?: Record<string, string>;
   /** Vaqt qoidalari — hisoblangan holda (backend defaultlari qo'llangan). */
   timingRules?: Record<string, number>;
+  /** Qadoqlash javoni sxemasi; `rows: 0` — sozlanmagan. */
+  packagingRacks?: { mode: 'grid' | 'linear'; rows: number; columns: number };
+  /** Quritish joylari (chiziqli) va «tezkor uchun» belgilari. */
+  dryingLocations?: { rows: number; columns: number; express: string[] };
+  /** Sexdagi qabul joylari — quritish bilan bir xil model. */
+  intakeLocations?: { rows: number; columns: number; express: string[] };
+  /** Ombor joylari (chiziqli, tezkor belgisisiz). */
+  warehouseLocations?: { rows: number; columns: number };
 }
 
 
@@ -103,14 +113,51 @@ export const authApi = {
       waiverCommentThreshold: Number(data.waiverCommentThreshold) || 0,
       qualityCallEnabled: data.qualityCallEnabled,
       autoPromiseEnabled: data.autoPromiseEnabled,
+      internalRulesEnabled: data.internalRulesEnabled,
       actionPermissions: {
         intake_confirm: serializeActionForm(data.intakePermissions),
-        warehouse_place: serializeActionForm(data.warehousePermissions),
-        dispatch_confirm: serializeActionForm(data.dispatchPermissions),
+        warehouse_dispatch: serializeActionForm(
+          data.warehouseDispatchPermissions,
+        ),
         order_mark_urgent: serializeActionForm(data.urgentPermissions),
         expense_approve: serializeActionForm(data.expenseApprovePermissions),
+        loss_resolve: serializeActionForm(data.lossResolvePermissions),
+        order_item_remove: serializeActionForm(data.itemRemovePermissions),
+        rules_edit: serializeActionForm(data.rulesEditPermissions),
       },
       fieldRules: data.fieldRules,
+      // O'chirilgan sxema `{rows: 0}` bo'lib ketadi — backend uni
+      // «sozlanmagan» deb o'qiydi va javon erkin matn bo'lib qoladi.
+      // Chiziqli javonda ustun tushunchasi yo'q: 1 yuboriladi (backend
+      // ham shunga keltiradi).
+      packagingRacks: data.packagingRacks.enabled
+        ? {
+            mode: data.packagingRacks.mode,
+            rows: Number(data.packagingRacks.rows) || 0,
+            columns:
+              data.packagingRacks.mode === 'linear'
+                ? 1
+                : Number(data.packagingRacks.columns) || 0,
+          }
+        : { mode: data.packagingRacks.mode, rows: 0, columns: 0 },
+      // Quritish joylari — ko'rinish yuborilmaydi (backend chiziqliga
+      // keltiradi). O'chirilganda tezkor belgilari ham tushib qoladi.
+      dryingLocations: data.dryingLocations.enabled
+        ? {
+            rows: Number(data.dryingLocations.rows) || 0,
+            express: data.dryingLocations.express,
+          }
+        : { rows: 0, express: [] },
+      intakeLocations: data.intakeLocations.enabled
+        ? {
+            rows: Number(data.intakeLocations.rows) || 0,
+            express: data.intakeLocations.express,
+          }
+        : { rows: 0, express: [] },
+      // Omborda tezkor belgisi yo'q — faqat joylar soni yuboriladi.
+      warehouseLocations: data.warehouseLocations.enabled
+        ? { rows: Number(data.warehouseLocations.rows) || 0 }
+        : { rows: 0 },
       // Formadagi matnlar songa aylantiriladi; chegaralarni backend qisadi.
       timingRules: Object.fromEntries(
         Object.entries(data.timingRules).map(([code, value]) => [

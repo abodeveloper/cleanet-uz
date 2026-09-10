@@ -53,6 +53,19 @@ export const COMPANY_TIMINGS = {
   EXPRESS_LEAD_DAYS: 'express_lead_days',
   /** Va'da kunining qaysi soatiga qo'yiladi (masalan 18:00 gacha). */
   PROMISE_HOUR: 'promise_hour',
+  /**
+   * Yo'qolgan buyum bo'yicha qaror necha kunda chiqishi kerak.
+   *
+   * 0 — muddat belgilanmaydi va kechikkan ish eslatmasi yuborilmaydi
+   * (ish o'zi baribir ochiladi va ro'yxatda turadi).
+   *
+   * Defaulti 3 — bu «defaultlar bugungi xatti-harakat» qoidasidan ATAYLAB
+   * qilingan istisno (`*_lead_days` bilan bir xil sabab): eslatma yangi
+   * imkoniyat, uni butunlay o'chirish 0 orqali. Ilgari yo'qotish hech
+   * kimning ish ro'yxatiga tushmasdi va oylab «hal qilinmagan» bo'lib
+   * yotardi.
+   */
+  LOSS_INVESTIGATION_DAYS: 'loss_investigation_days',
 } as const;
 
 export type CompanyTimingCode =
@@ -74,6 +87,7 @@ export const COMPANY_TIMING_DEFAULTS: Record<CompanyTimingCode, number> = {
   [COMPANY_TIMINGS.STANDARD_LEAD_DAYS]: 3,
   [COMPANY_TIMINGS.EXPRESS_LEAD_DAYS]: 1,
   [COMPANY_TIMINGS.PROMISE_HOUR]: 18,
+  [COMPANY_TIMINGS.LOSS_INVESTIGATION_DAYS]: 3,
 };
 
 /** Ruxsat etilgan oraliq — sozlamada bema'ni qiymat saqlanib qolmasin. */
@@ -96,6 +110,7 @@ export const COMPANY_TIMING_LIMITS: Record<
   [COMPANY_TIMINGS.STANDARD_LEAD_DAYS]: { min: 0, max: 30 },
   [COMPANY_TIMINGS.EXPRESS_LEAD_DAYS]: { min: 0, max: 30 },
   [COMPANY_TIMINGS.PROMISE_HOUR]: { min: 0, max: 23 },
+  [COMPANY_TIMINGS.LOSS_INVESTIGATION_DAYS]: { min: 0, max: 60 },
 };
 
 export const COMPANY_TIMING_CODES = Object.keys(

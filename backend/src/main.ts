@@ -54,7 +54,7 @@ async function bootstrap() {
   );
 
   const config = new DocumentBuilder()
-    .setTitle('SmartWash ERP API')
+    .setTitle('Cleanet API')
     .setDescription("Xizmat ko'rsatish korxonalari uchun B2B SaaS ERP")
     .setVersion('1.0')
     .addBearerAuth()

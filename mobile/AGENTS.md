@@ -1,4 +1,4 @@
-# SmartWash mobil ilova — yo'riqnoma
+# Cleanet mobil ilova — yo'riqnoma
 
 Expo (SDK 54) + React Native 0.81 + expo-router. **Kod yozishdan oldin
 aynan shu versiya hujjatini o'qing:** https://docs.expo.dev/versions/v54.0.0/

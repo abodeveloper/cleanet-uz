@@ -23,6 +23,10 @@ import { View } from "react-native";
 import type { OnSiteTask, OnSiteTaskItem } from "@/modules/orders";
 import { resolveOrderHighlightTone } from "@/modules/orders/utils/order-highlight";
 import {
+  isTerminalItemStatus,
+  liveItems,
+} from "@/modules/orders/utils/terminal-item";
+import {
   useApproveOnSiteWasher,
   useClaimOnSite,
   useCompleteOnSite,
@@ -38,6 +42,7 @@ import {
 } from "@/modules/orders";
 import { useFormatDate, useTranslation } from "~/i18n";
 import { formatMoney, formatSqMeterLabel } from "~/lib/format";
+import { cn } from "~/lib/utils";
 import { formatShortId } from "~/lib/short-id";
 import {
   computeItemLineTotal,
@@ -75,6 +80,10 @@ import { DefectSheet } from "./DriverTaskCard";
 import { TeamShareList } from "./TeamShareList";
 import { OrderHighlightStrip } from "~/features/orders/OrderHighlightStrip";
 import { DefectGallery } from "~/features/orders/DefectGallery";
+import {
+  TerminalItemBadge,
+  TerminalItemNote,
+} from "~/features/orders/TerminalItemNote";
 import { useCurrentUser } from "~/stores/auth-store";
 import { useThemeColors } from "~/theme/ThemeProvider";
 
@@ -268,7 +277,8 @@ export function OnSiteTaskCard({
         {hasItems && stage !== "en_route" ? (
           <View className="mb-3 gap-3 rounded-xl bg-muted p-3">
             <Text variant="label" tone="muted" className="uppercase">
-              {t("tasks.fields.items")} ({task.items.length})
+              {/* Son TIRIK buyumlar bo'yicha — chiqib ketgani sanalmaydi. */}
+              {t("tasks.fields.items")} ({liveItems(task.items).length})
             </Text>
             {task.items.map((item) => {
               const service = onSitePricedService(item);
@@ -320,14 +330,28 @@ export function OnSiteTaskCard({
                 t,
               );
 
+              // Chiqib ketgan buyum qatordan yo'qolmaydi, lekin
+              // tirikdan ajralib turadi va sababi yoziladi.
+              const removed = isTerminalItemStatus(item.itemStatus);
+
               return (
                 <View key={item.id} className="gap-1.5">
                   <View className="flex-row items-start gap-2">
                     <View className="min-w-0 flex-1 gap-0.5">
-                      <Text variant="bodyStrong" numberOfLines={2}>
+                      <Text
+                        variant="bodyStrong"
+                        numberOfLines={2}
+                        className={cn(removed && "line-through opacity-60")}
+                      >
                         {formatShortId(item.shortId)} ·{" "}
                         {item.service?.name ?? item.serviceName ?? "—"}
                       </Text>
+                      {removed ? (
+                        <View className="gap-1 py-0.5">
+                          <TerminalItemBadge item={item} />
+                          <TerminalItemNote item={item} />
+                        </View>
+                      ) : null}
                       <Text variant="caption" tone="muted">
                         {onSiteItemMeasure(item, t)}
                       </Text>
@@ -376,11 +400,19 @@ export function OnSiteTaskCard({
                       ) : null}
                     </View>
                     <View className="items-end gap-1">
-                      <Text variant="bodyStrong">
+                      <Text
+                        variant="bodyStrong"
+                        className={cn(removed && "line-through opacity-60")}
+                      >
                         {pending || lineTotal == null
                           ? "—"
                           : formatMoney(lineTotal)}
                       </Text>
+                      {removed ? (
+                        <Text variant="caption" tone="muted">
+                          {t("orderDetail.itemRemoval.state.notCounted")}
+                        </Text>
+                      ) : null}
                       {(item.defectPhotos?.length ?? 0) > 0 ||
                       item.defectNote ? (
                         <DefectGallery

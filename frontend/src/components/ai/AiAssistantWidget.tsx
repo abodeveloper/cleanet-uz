@@ -13,7 +13,11 @@ import {
 } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { getAssistantPages, useAskAssistant } from '@/modules/ai-assistant';
-import { useCompanyPermissions, useCompanyAllowedActions } from '@/modules/companies';
+import {
+  useCompanyPermissions,
+  useCompanyAllowedActions,
+  useInternalRulesEnabled,
+} from '@/modules/companies';
 import {
   threadTitle,
   useAssistantUiStore,
@@ -88,6 +92,7 @@ export function AiAssistantWidget() {
   const userRole = user?.role;
   const perms = useCompanyPermissions();
   const allowedActions = useCompanyAllowedActions();
+  const internalRules = useInternalRulesEnabled();
 
   const messages: AssistantChatMessage[] = useMemo(
     () => threads?.find((t) => t.id === activeId)?.messages ?? [],
@@ -191,7 +196,9 @@ export function AiAssistantWidget() {
         pagePath: pathname,
         locale,
         history,
-        pages: getAssistantPages(userRole, t, perms, allowedActions),
+        pages: getAssistantPages(userRole, t, perms, allowedActions, {
+          internalRules,
+        }),
       });
       appendMessage({
         role: 'assistant',

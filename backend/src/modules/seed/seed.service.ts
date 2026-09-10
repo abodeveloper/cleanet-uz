@@ -51,7 +51,7 @@ export class SeedService implements OnModuleInit {
         : null) ??
       (await this.companyRepo.save(
         this.companyRepo.create({
-          name: 'SmartWash Platform',
+          name: 'Cleanet Platform',
           phone: '+998000000000',
           subscriptionStatus: SubscriptionStatus.ACTIVE,
         }),

@@ -36,6 +36,8 @@ import { useCurrentRole } from '~/stores/auth-store';
 
 interface OrderFilters extends Record<string, string> {
   status: string;
+  /** `` (odatiy = jarayonda) | closed | all — web bilan bir xil qoida. */
+  stage: string;
   orderType: string;
   urgent: string;
   fulfillmentMode: string;
@@ -43,6 +45,7 @@ interface OrderFilters extends Record<string, string> {
 
 const DEFAULTS: OrderFilters = {
   status: '',
+  stage: '',
   orderType: '',
   urgent: '',
   fulfillmentMode: '',
@@ -71,13 +74,23 @@ export default function OrdersScreen() {
   const fulfillmentScope = ordersFulfillmentScope(role);
   const showFulfillmentFilter = canFilterOrdersByFulfillmentMode(role);
 
-  const params = useMemo(
-    () =>
-      fulfillmentScope
-        ? { ...filters.params, fulfillmentMode: fulfillmentScope }
-        : filters.params,
-    [filters.params, fulfillmentScope],
-  );
+  /*
+   * ODATIY KO'RINISH — «Jarayonda».
+   *
+   * Telefonda ro'yxat yanada qisqa bo'lishi kerak: yopilgan buyurtmalar
+   * to'planib, hozir ishlanayotganini ko'mib tashlaydi. `stage` faqat UI
+   * tushunchasi — serverga `open` / `closed` bo'lib ketadi.
+   */
+  const stageValue = filters.filters.stage || 'open';
+
+  const params = useMemo(() => {
+    const { stage, ...rest } = filters.params as Record<string, string>;
+    const next: Record<string, string> = { ...rest };
+    if (stage === 'closed') next.closed = 'true';
+    else if (stage !== 'all') next.open = 'true';
+    if (fulfillmentScope) next.fulfillmentMode = fulfillmentScope;
+    return next;
+  }, [filters.params, fulfillmentScope]);
 
   const list = useInfiniteList<Order>(queryKeys.orders.all, '/orders', {
     params,
@@ -112,28 +125,33 @@ export default function OrdersScreen() {
   }, [t, labels, activeMode]);
 
   const groups = useMemo<FilterGroup[]>(() => {
-    const base: FilterGroup[] = [
-      {
-        key: 'orderType',
-        label: t('orders.filters.orderType'),
-        value: filters.filters.orderType,
-        options: [
-          { value: '', label: t('common.dateFilter.all') },
-          { value: 'standard', label: t('orderType.standard') },
-          { value: 'express', label: t('orderType.express') },
-        ],
-      },
-      // Shoshilinch — turdan mustaqil bayroq, shuning uchun alohida filtr.
-      {
-        key: 'urgent',
-        label: t('orders.filters.urgent'),
-        value: filters.filters.urgent,
-        options: [
-          { value: '', label: t('common.dateFilter.all') },
-          { value: 'true', label: t('orderUrgent.badge') },
-        ],
-      },
-    ];
+    // Tur va shoshilinch — SEX oqimining tushunchalari. Joyida yuvishda
+    // ikkalasi ham yo'q, ya'ni bu filtrlar har doim bo'sh natija berardi.
+    const base: FilterGroup[] =
+      activeMode === 'on_site'
+        ? []
+        : [
+            {
+              key: 'orderType',
+              label: t('orders.filters.orderType'),
+              value: filters.filters.orderType,
+              options: [
+                { value: '', label: t('common.dateFilter.all') },
+                { value: 'standard', label: t('orderType.standard') },
+                { value: 'express', label: t('orderType.express') },
+              ],
+            },
+            // Shoshilinch — turdan mustaqil bayroq, alohida filtr.
+            {
+              key: 'urgent',
+              label: t('orders.filters.urgent'),
+              value: filters.filters.urgent,
+              options: [
+                { value: '', label: t('common.dateFilter.all') },
+                { value: 'true', label: t('orderUrgent.badge') },
+              ],
+            },
+          ];
     if (!showFulfillmentFilter) return base;
     return [
       ...base,
@@ -150,6 +168,7 @@ export default function OrdersScreen() {
     ];
   }, [
     t,
+    activeMode,
     filters.filters.orderType,
     filters.filters.urgent,
     filters.filters.fulfillmentMode,
@@ -246,6 +265,25 @@ export default function OrdersScreen() {
           }
           onClear={filters.clearAll}
           hasActive={filters.hasActiveFilters}
+        />
+        {/*
+          1-O'Q — BOSQICH. Statusdan YUQORIDA turadi: avval «hozir nima
+          bilan ishlayapmiz?», keyin qaysi bosqichda.
+        */}
+        <FilterChips
+          value={stageValue}
+          onChange={(value) =>
+            filters.setFilters(
+              value === 'closed'
+                ? { stage: 'closed', urgent: '', orderType: '' }
+                : { stage: value === 'open' ? '' : value },
+            )
+          }
+          options={[
+            { value: 'open', label: t('orders.quickFilters.open') },
+            { value: 'closed', label: t('orders.stage.closed') },
+            { value: 'all', label: t('orders.quickFilters.all') },
+          ]}
         />
         <FilterChips
           value={filters.filters.status}

@@ -102,6 +102,14 @@ export function useNavBadges(): NavBadges {
           overdue: (ops.data.warehouseOverdue ?? 0) > 0,
         };
       }
+      // Yo'qotish ishi hech kimning navbatida turmaydi — buyum oqimdan
+      // chiqib ketgan. Badge bo'lmasa ish oylab «ochiq» bo'lib yotardi.
+      if (ops.data.losses) {
+        badges.losses = {
+          count: ops.data.losses,
+          overdue: (ops.data.lossesOverdue ?? 0) > 0,
+        };
+      }
     }
 
     if (access.canDispatch && readyCounts.data?.dispatch != null) {

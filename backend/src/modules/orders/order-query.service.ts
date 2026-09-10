@@ -25,9 +25,17 @@ import {
   OrderLogisticsMode,
   OrderFulfillmentMode,
   ExpenseStatus,
+  TERMINAL_ITEM_STATUSES,
+  LossCaseStatus,
 } from '../../common/enums';
 import { TenantContext } from '../../common/context/tenant.context';
+import { CompanyFieldRulesService } from '../../common/services/company-field-rules.service';
+import {
+  isSlotLayoutConfigured,
+  slotCodes,
+} from '../../common/settings/slot-layouts';
 import { getNextItemStatusForRole } from '../../common/utils/item-status.util';
+import { terminalItemFields } from '../../common/utils/order-items.util';
 import { AuthUser } from '../../common/interfaces/auth.interface';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 import { TenantService } from '../../common/services/tenant.service';
@@ -59,6 +67,7 @@ import { OrderItemPackager } from '../../entities/order-item-packager.entity';
 import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { Order } from '../../entities/order.entity';
 import { Expense } from '../../entities/expense.entity';
+import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
 import {
   PayrollAdjustment,
   PayrollAdjustmentType,
@@ -90,6 +99,64 @@ import { OrderOnSiteService } from './order-on-site.service';
  * «bu metod yozadimi yoki yo'qmi» degan savol har safar faylni o'qishni
  * talab qilardi; endi javob fayl nomidan ko'rinadi.
  */
+/**
+ * Buyum QADOQLASH JAVONIDA jismonan turgan holatlar.
+ *
+ * `packaging` ataylab yo'q: javon oldindan belgilangan bo'lsa ham buyum
+ * hali qadoqlovchining qo'lida. `ready_for_delivery` esa BOR — yetkazish
+ * rejalashtirilgani buyumni javondan olmaydi (u sexdan berilganda olinadi).
+ * Ombor va sexdan berilgan holatlar buyurtma darajasida filtrlanadi.
+ */
+const RACK_PLACED_STATUSES = [
+  OrderLifecycleStatus.PACKAGED,
+  OrderLifecycleStatus.PENDING_STORAGE,
+  OrderLifecycleStatus.READY_FOR_DELIVERY,
+];
+
+/**
+ * Buyurtmaning javonlari: qaysi joyda nechta buyumi bor va keyingi
+ * buyumga qaysi joy taklif qilinadi.
+ *
+ * Joriy buyum ro'yxatdan chiqariladi — «boshqa buyumlar» haqidagi
+ * ma'lumot o'zini o'zi ko'rsatib turmasligi kerak.
+ */
+function buildOrderSlots<L extends string, S extends string>(
+  entries: Array<{ itemId: string; code: string }> | undefined,
+  currentItemId: string,
+  listKey: L,
+  suggestionKey: S,
+): Record<L, Array<{ code: string; itemCount: number }>> &
+  Record<S, string | null> {
+  const others = (entries ?? []).filter(
+    (entry) => entry.itemId !== currentItemId,
+  );
+  const counts = new Map<string, number>();
+  for (const entry of others) {
+    counts.set(entry.code, (counts.get(entry.code) ?? 0) + 1);
+  }
+  return {
+    // Ko'rsatish tartibi — joy kodi bo'yicha (barqaror, o'qish oson).
+    [listKey]: [...counts.entries()]
+      .map(([code, itemCount]) => ({ code, itemCount }))
+      .sort((a, b) => a.code.localeCompare(b.code)),
+    // Taklif — OXIRGI qo'yilgan joy (ro'yxat eskidan yangiga tartiblangan).
+    [suggestionKey]: others.length ? others[others.length - 1].code : null,
+  } as Record<L, Array<{ code: string; itemCount: number }>> &
+    Record<S, string | null>;
+}
+
+function buildOrderRacks(
+  entries: Array<{ itemId: string; code: string }> | undefined,
+  currentItemId: string,
+) {
+  return buildOrderSlots(
+    entries,
+    currentItemId,
+    'orderRacks',
+    'orderRackNumber',
+  );
+}
+
 @Injectable()
 export class OrderQueryService {
   constructor(
@@ -118,7 +185,235 @@ export class OrderQueryService {
     private readonly support: OrderSupportService,
     // Haydovchi ro'yxatida `phase=on_site` shu servisga o'tadi.
     private readonly onSite: OrderOnSiteService,
+    private readonly companyFieldRules: CompanyFieldRulesService,
   ) {}
+
+  /**
+   * QADOQLASH JAVONI — to'r va har joydagi buyumlar soni.
+   *
+   * Joy BAND bo'lib qolmaydi: bitta joyga bir nechta gilam sig'adi, shuning
+   * uchun son «to'silgan» degani emas — qadoqlovchi javonga qarab o'zi hal
+   * qiladi (to'lib qolgan bo'lsa boshqasini tanlaydi).
+   *
+   * `outside` — to'rdan tashqarida qolgan, lekin hali buyum turgan joylar:
+   * javon kichraytirilsa yoki to'r kiritilgunga qadar erkin matn yozilgan
+   * bo'lsa. Ular tanlovda ko'rinmaydi, lekin ro'yxatdan yo'qolmasligi kerak.
+   */
+  async getPackagingRacks() {
+    const companyId = this.tenantService.requireCompanyId();
+    const grid = await this.companyFieldRules.packagingGrid(companyId);
+
+    const rows = await this.itemRepo
+      .createQueryBuilder('item')
+      .innerJoin('item.order', 'order')
+      .select('item.rackNumber', 'rack')
+      .addSelect('COUNT(item.id)', 'count')
+      .where('item.companyId = :companyId', { companyId })
+      .andWhere('item.rackNumber IS NOT NULL')
+      /*
+       * Faqat javonga JISMONAN QO'YILGAN buyum sanaladi. Qadoqlanayotgan
+       * buyumda javon oldindan belgilangan bo'lishi mumkin, lekin u hali
+       * qadoqlovchining qo'lida — uni sanash «A1 · 1 ta» deb o'zining
+       * buyumini ko'rsatib, joy bandmi degan savolga yolg'on javob berardi.
+       * Rejalashtirilgan (`ready_for_delivery`) buyum javonda turaveradi —
+       * u sexdan berilgandagina olinadi.
+       */
+      .andWhere('item.itemStatus IN (:...placedStatuses)', {
+        placedStatuses: RACK_PLACED_STATUSES,
+      })
+      .andWhere('order.status NOT IN (:...closedStatuses)', {
+        closedStatuses: [
+          OrderLifecycleStatus.COMPLETED,
+          OrderLifecycleStatus.CANCELLED,
+        ],
+      })
+      // Sexdan chiqarilgan yoki omborga ko'chirilgan buyum ham qadoqlash
+      // javonida emas (ombor javoni alohida joy).
+      .andWhere('order.workshopReleasedAt IS NULL')
+      .andWhere('order.warehouseLocation IS NULL')
+      .groupBy('item.rackNumber')
+      .getRawMany<{ rack: string; count: string }>();
+
+    // Eski yozuvlar har xil registrda bo'lishi mumkin (`a1` va `A1`) —
+    // ular bitta joy, shuning uchun sonlar qo'shiladi.
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      const code = row.rack.trim().toUpperCase();
+      counts.set(code, (counts.get(code) ?? 0) + Number(row.count));
+    }
+    const slots = slotCodes(grid).map((code) => ({
+      code,
+      itemCount: counts.get(code) ?? 0,
+    }));
+    const known = new Set(slots.map((slot) => slot.code));
+    const outside = isSlotLayoutConfigured(grid)
+      ? [...counts.entries()]
+          .filter(([code]) => !known.has(code))
+          .map(([code, itemCount]) => ({ code, itemCount }))
+      : [];
+
+    return {
+      mode: grid.mode,
+      rows: grid.rows,
+      columns: grid.columns,
+      slots,
+      outside,
+    };
+  }
+
+  /**
+   * QURITISH JOYLARI — sxema, tezkor belgilari va bandlik.
+   *
+   * Bandlik faqat `washed` bo'yicha: buyum quritishga yuvish yakunida
+   * qo'yiladi va qadoqlash boshlanganda javondan olinadi. Qadoqlanayotgan
+   * buyumni sanash odamga bo'sh joyni «band» ko'rsatgan bo'lardi.
+   */
+  async getDryingLocations() {
+    const companyId = this.tenantService.requireCompanyId();
+    const layout = await this.companyFieldRules.dryingLayout(companyId);
+
+    const rows = await this.itemRepo
+      .createQueryBuilder('item')
+      .select('item.dryingLocation', 'slot')
+      .addSelect('COUNT(item.id)', 'count')
+      .where('item.companyId = :companyId', { companyId })
+      .andWhere('item.dryingLocation IS NOT NULL')
+      .andWhere('item.itemStatus = :dryingStatus', {
+        dryingStatus: OrderLifecycleStatus.WASHED,
+      })
+      .groupBy('item.dryingLocation')
+      .getRawMany<{ slot: string; count: string }>();
+
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      const code = row.slot.trim().toUpperCase();
+      counts.set(code, (counts.get(code) ?? 0) + Number(row.count));
+    }
+    const slots = slotCodes(layout).map((code) => ({
+      code,
+      itemCount: counts.get(code) ?? 0,
+    }));
+    const known = new Set(slots.map((slot) => slot.code));
+    const outside = isSlotLayoutConfigured(layout)
+      ? [...counts.entries()]
+          .filter(([code]) => !known.has(code))
+          .map(([code, itemCount]) => ({ code, itemCount }))
+      : [];
+
+    return {
+      mode: layout.mode,
+      rows: layout.rows,
+      columns: layout.columns,
+      express: layout.express,
+      slots,
+      outside,
+    };
+  }
+
+  /**
+   * SEXDAGI QABUL JOYLARI — sxema, tezkor belgilari va bandlik.
+   *
+   * Joy BUYURTMA darajasida saqlanadi, lekin bandlik BUYUM bo'yicha
+   * sanaladi: javonda turgani gilamlar, buyurtma emas. Faqat sexda
+   * kutayotgan/yuvilayotgan buyumlar — yuvilgani quritishga ko'chgan,
+   * qabul qilinmagani esa hali joyga qo'yilmagan.
+   */
+  async getIntakeLocations() {
+    const companyId = this.tenantService.requireCompanyId();
+    const layout = await this.companyFieldRules.intakeLayout(companyId);
+
+    const rows = await this.itemRepo
+      .createQueryBuilder('item')
+      .innerJoin('item.order', 'order')
+      .select('order.intakeLocation', 'slot')
+      .addSelect('COUNT(item.id)', 'count')
+      .where('item.companyId = :companyId', { companyId })
+      .andWhere('order.intakeLocation IS NOT NULL')
+      .andWhere('item.itemStatus IN (:...atIntake)', {
+        atIntake: [OrderLifecycleStatus.QUEUED, OrderLifecycleStatus.WASHING],
+      })
+      .groupBy('order.intakeLocation')
+      .getRawMany<{ slot: string; count: string }>();
+
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      const code = row.slot.trim().toUpperCase();
+      counts.set(code, (counts.get(code) ?? 0) + Number(row.count));
+    }
+    const slots = slotCodes(layout).map((code) => ({
+      code,
+      itemCount: counts.get(code) ?? 0,
+    }));
+    const known = new Set(slots.map((slot) => slot.code));
+    const outside = isSlotLayoutConfigured(layout)
+      ? [...counts.entries()]
+          .filter(([code]) => !known.has(code))
+          .map(([code, itemCount]) => ({ code, itemCount }))
+      : [];
+
+    return {
+      mode: layout.mode,
+      rows: layout.rows,
+      columns: layout.columns,
+      express: layout.express,
+      slots,
+      outside,
+    };
+  }
+
+  /**
+   * OMBOR JOYLARI — sxema va bandlik.
+   *
+   * Bandlik JISMONIY holat bo'yicha: joy yozilgan va buyum hali sexdan
+   * chiqarilmagan (`workshop_released_at IS NULL`) — «Omborda» bo'limi
+   * bilan bir xil qoida. Yetkazish rejalashtirilgani buyumni javondan
+   * OLMAYDI, shuning uchun holat bo'yicha filtrlash noto'g'ri bo'lardi.
+   */
+  async getWarehouseLocations() {
+    const companyId = this.tenantService.requireCompanyId();
+    const layout = await this.companyFieldRules.warehouseLayout(companyId);
+
+    const rows = await this.itemRepo
+      .createQueryBuilder('item')
+      .innerJoin('item.order', 'order')
+      .select('order.warehouseLocation', 'slot')
+      .addSelect('COUNT(item.id)', 'count')
+      .where('item.companyId = :companyId', { companyId })
+      .andWhere('order.warehouseLocation IS NOT NULL')
+      .andWhere('order.workshopReleasedAt IS NULL')
+      .andWhere('item.itemStatus NOT IN (:...goneStatuses)', {
+        goneStatuses: [
+          ...TERMINAL_ITEM_STATUSES,
+          OrderLifecycleStatus.COMPLETED,
+        ],
+      })
+      .groupBy('order.warehouseLocation')
+      .getRawMany<{ slot: string; count: string }>();
+
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      const code = row.slot.trim().toUpperCase();
+      counts.set(code, (counts.get(code) ?? 0) + Number(row.count));
+    }
+    const slots = slotCodes(layout).map((code) => ({
+      code,
+      itemCount: counts.get(code) ?? 0,
+    }));
+    const known = new Set(slots.map((slot) => slot.code));
+    const outside = isSlotLayoutConfigured(layout)
+      ? [...counts.entries()]
+          .filter(([code]) => !known.has(code))
+          .map(([code, itemCount]) => ({ code, itemCount }))
+      : [];
+
+    return {
+      mode: layout.mode,
+      rows: layout.rows,
+      columns: layout.columns,
+      slots,
+      outside,
+    };
+  }
 
   async loadWashCounts(
     companyId: string,
@@ -311,12 +606,24 @@ export class OrderQueryService {
    * undirgan. Aynan shu raqam hisobotda kerak.
    */
   private async loadLossResolution(companyId: string, itemId: string) {
+    // Ish — «hal qilingan» degan savolning YAGONA javobi. Ilgari u puldan
+    // hisoblanardi (`tovon = 0 && jarima = 0`), ya'ni «tekshirildi, hech
+    // kim aybdor emas» degan to'liq qaror «hali hech kim qaramagan» dan
+    // farq qilmasdi.
+    const lossCase = await this.dataSource
+      .getRepository(OrderItemLossCase)
+      .findOne({
+        where: { companyId, orderItemId: itemId },
+        order: { openedAt: 'DESC' },
+      });
+    if (!lossCase) return null;
+
     const [compensation, penalty] = await Promise.all([
       this.dataSource
         .createQueryBuilder(Expense, 'e')
         .select('COALESCE(SUM(CAST(e.amount AS DECIMAL)), 0)', 'total')
         .where('e.company_id = :companyId', { companyId })
-        .andWhere('e.order_item_id = :itemId', { itemId })
+        .andWhere('e.loss_case_id = :caseId', { caseId: lossCase.id })
         .andWhere('e.status != :rejected', {
           rejected: ExpenseStatus.REJECTED,
         })
@@ -325,7 +632,7 @@ export class OrderQueryService {
         .createQueryBuilder(PayrollAdjustment, 'a')
         .select('COALESCE(SUM(CAST(a.amount AS DECIMAL)), 0)', 'total')
         .where('a.company_id = :companyId', { companyId })
-        .andWhere('a.order_item_id = :itemId', { itemId })
+        .andWhere('a.loss_case_id = :caseId', { caseId: lossCase.id })
         .andWhere('a.type = :penalty', {
           penalty: PayrollAdjustmentType.PENALTY,
         })
@@ -334,12 +641,23 @@ export class OrderQueryService {
 
     const compensated = Number(compensation?.total ?? 0);
     const charged = Number(penalty?.total ?? 0);
+    const open = lossCase.status !== LossCaseStatus.RESOLVED;
     return {
+      caseId: lossCase.id,
+      caseStatus: lossCase.status,
+      kind: lossCase.kind,
+      outcome: lossCase.outcome,
+      conclusion: lossCase.conclusion,
+      openedAt: lossCase.openedAt,
+      dueAt: lossCase.dueAt,
+      closedAt: lossCase.closedAt,
+      overdue:
+        open && !!lossCase.dueAt && lossCase.dueAt.getTime() < Date.now(),
       compensatedAmount: compensated.toFixed(2),
       penaltyAmount: charged.toFixed(2),
       netLoss: (compensated - charged).toFixed(2),
-      /** Ikkala qaror ham qabul qilinmagan — e'tibor talab qiladi. */
-      unresolved: compensated === 0 && charged === 0,
+      /** Qaror hali chiqarilmagan — e'tibor talab qiladi. */
+      unresolved: open,
     };
   }
 
@@ -381,10 +699,10 @@ export class OrderQueryService {
     // yozilganmi va xodimga jarima qo'yilganmi. Bularsiz yo'qotish
     // «belgilangan, lekin hal qilinmagan» bo'lib qolib ketardi va buni
     // hech kim kuzatmasdi.
-    const resolution =
-      item.itemStatus === OrderLifecycleStatus.LOST
-        ? await this.loadLossResolution(companyId, itemId)
-        : null;
+    // Yo'qotish ishi buyum TOPILGANDAN keyin ham ko'rsatiladi: qaror va
+    // pul tarixda qoladi. Ilgari `item_status = lost` sharti bor edi va
+    // «Topildi» bosilishi bilan butun tergov izsiz yo'qolardi.
+    const resolution = await this.loadLossResolution(companyId, itemId);
 
     const mapShare = (rows: (OrderItemWasher | OrderItemPackager)[]) =>
       rows.map((r) => ({
@@ -430,6 +748,9 @@ export class OrderQueryService {
       lostReason: item.lostReason,
       lostFromStatus: item.lostFromStatus,
       lostAt: item.lostAt,
+      // Bekor qilish sababi — buyum sahifasida ham «nega chiqarilgan»
+      // degan savol turadi, yo'qotishdagidek.
+      cancelReason: item.cancelReason,
       // `null` — buyum yo'qolmagan; aks holda tovon/jarima holati.
       lossResolution: resolution,
       washCount: counts.get(itemId)?.washCount ?? 0,
@@ -563,6 +884,172 @@ export class OrderQueryService {
     throw new ForbiddenException("Bu ma'lumot uchun ruxsat yo'q");
   }
 
+  /**
+   * Buyurtmalar ro'yxati ustidagi CHIPLAR uchun sonlar.
+   *
+   * Uchta mustaqil o'q bor va ular ierarxiya bo'yicha joylashgan:
+   *   1) hayot bosqichi — jarayonda / yopilgan (ODATIY: jarayonda);
+   *   2) bajarish turi — sexda / joyida;
+   *   3) diqqat — kechikkan / bugun / shoshilinch / tezkor.
+   *
+   * Har son O'ZIDAN YUQORIDAGI o'qlarni hisobga oladi, o'zinikini emas:
+   * «Sexda (12)» — joriy bosqichdagi 12 ta, «Kechikkan (3)» — joriy
+   * bosqich va turdagi 3 ta. Aks holda chipdagi raqam bosilgandan keyin
+   * chiqadigan ro'yxatdan farq qilib, foydalanuvchini aldardi.
+   *
+   * Qidiruv va sana oralig'i hamma songa taalluqli — ular ro'yxatning
+   * umumiy doirasi.
+   */
+  async countViews(query: OrdersListQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const closedStatuses = [
+      OrderLifecycleStatus.COMPLETED,
+      OrderLifecycleStatus.CANCELLED,
+    ];
+
+    /** Umumiy doira: korxona + mijoz + qidiruv + sana. */
+    const base = () => {
+      const qb = this.orderRepo
+        .createQueryBuilder('order')
+        .leftJoin('order.customer', 'customer')
+        .where('order.companyId = :companyId', { companyId });
+
+      if (query.customerId) {
+        qb.andWhere('order.customerId = :customerId', {
+          customerId: query.customerId,
+        });
+      }
+      // Holat — o'q emas, DOIRA (toolbar filtri): tanlangan bo'lsa chipdagi
+      // son ham shu doirada bo'lsin, aks holda raqam ro'yxatdan farq qilardi.
+      if (query.status) {
+        qb.andWhere('order.status = :countStatus', {
+          countStatus: query.status,
+        });
+      }
+      if (query.search?.trim()) {
+        const pattern = `%${query.search.trim()}%`;
+        qb.andWhere(
+          new Brackets((sub) => {
+            sub
+              .where('customer.fullName ILIKE :pattern', { pattern })
+              .orWhere('CAST(order.orderNumber AS TEXT) LIKE :pattern', {
+                pattern,
+              });
+          }),
+        );
+      }
+      const range = resolveDateRange(query);
+      if (range) {
+        qb.andWhere('order.createdAt BETWEEN :dateFrom AND :dateTo', {
+          dateFrom: range.from,
+          dateTo: range.to,
+        });
+      }
+      // Maydon roli o'z turidan tashqarisini umuman ko'rmaydi — son ham
+      // shu doirada bo'lsin.
+      const forced = this.support.resolveOrdersFulfillmentFilter(
+        query.fulfillmentMode,
+      );
+      if (forced) {
+        qb.andWhere('order.fulfillmentMode = :forcedMode', {
+          forcedMode: forced,
+        });
+      }
+      return qb;
+    };
+
+    /** 1-o'q qo'shilgan doira. */
+    const withStage = () => {
+      const qb = base();
+      if (query.closed) {
+        qb.andWhere('order.status IN (:...stageClosed)', {
+          stageClosed: closedStatuses,
+        });
+      } else if (query.open) {
+        qb.andWhere('order.status NOT IN (:...stageOpen)', {
+          stageOpen: closedStatuses,
+        });
+      }
+      return qb;
+    };
+
+    /** 1 + 2-o'q qo'shilgan doira (diqqat sonlari uchun). */
+    const withMode = () => {
+      const qb = withStage();
+      if (query.fulfillmentMode) {
+        qb.andWhere('order.fulfillmentMode = :countMode', {
+          countMode: query.fulfillmentMode,
+        });
+      }
+      return qb;
+    };
+
+    const today = resolveDateRange({ period: DateRangePeriod.TODAY });
+    const deadline = this.effectiveDeadlineSql('order');
+
+    const [open, closed, workshop, onSite, overdue, dueToday, urgent, express] =
+      await Promise.all([
+        base()
+          .andWhere('order.status NOT IN (:...openClosed)', {
+            openClosed: closedStatuses,
+          })
+          .getCount(),
+        base()
+          .andWhere('order.status IN (:...closedOnly)', {
+            closedOnly: closedStatuses,
+          })
+          .getCount(),
+        withStage()
+          .andWhere('order.fulfillmentMode = :workshopMode', {
+            workshopMode: OrderFulfillmentMode.WORKSHOP,
+          })
+          .getCount(),
+        withStage()
+          .andWhere('order.fulfillmentMode = :onSiteMode', {
+            onSiteMode: OrderFulfillmentMode.ON_SITE,
+          })
+          .getCount(),
+        today
+          ? withMode()
+              .andWhere(`${deadline} < :overdueStart`, {
+                overdueStart: today.from,
+              })
+              .andWhere('order.status NOT IN (:...overdueClosed)', {
+                overdueClosed: closedStatuses,
+              })
+              .getCount()
+          : 0,
+        today
+          ? withMode()
+              .andWhere(`${deadline} BETWEEN :todayStart AND :todayEnd`, {
+                todayStart: today.from,
+                todayEnd: today.to,
+              })
+              .andWhere('order.status NOT IN (:...todayClosed)', {
+                todayClosed: closedStatuses,
+              })
+              .getCount()
+          : 0,
+        withMode().andWhere('order.isUrgent = true').getCount(),
+        withMode()
+          .andWhere('order.orderType = :countExpress', {
+            countExpress: OrderType.EXPRESS,
+          })
+          .getCount(),
+      ]);
+
+    return {
+      open,
+      closed,
+      workshop,
+      onSite,
+      overdue,
+      today: dueToday,
+      urgent,
+      express,
+    };
+  }
+
   async findAll(query: OrdersListQueryDto) {
     const companyId = this.tenantService.requireCompanyId();
     const { page, limit, skip } = resolvePagination(query);
@@ -625,6 +1112,18 @@ export class OrderQueryService {
       });
     }
 
+    // «Yopilgan» — arxiv ko'rinishi. Ro'yxatning ODATIY holati «jarayonda»
+    // bo'lgani uchun yopilganlarga alohida kirish kerak: har kuni ro'yxatga
+    // qaraydigan odam avval hozir nima bilan ishlayotganini ko'radi.
+    if (query.closed) {
+      qb.andWhere('order.status IN (:...closedOnly)', {
+        closedOnly: [
+          OrderLifecycleStatus.COMPLETED,
+          OrderLifecycleStatus.CANCELLED,
+        ],
+      });
+    }
+
     // Maydon rollari: faqat o‘z bajarish turi (query bilan chetlab bo‘lmaydi).
     const fulfillmentFilter = this.support.resolveOrdersFulfillmentFilter(
       query.fulfillmentMode,
@@ -656,20 +1155,38 @@ export class OrderQueryService {
       );
     }
 
-    applyListSort(
-      qb,
-      query.sortBy,
-      query.sortOrder,
-      {
-        orderNumber: 'order.orderNumber',
-        customer: 'customer.fullName',
-        status: 'order.status',
-        totalAmount: 'CAST(order.totalAmount AS DECIMAL)',
-        paidAmount: 'CAST(order.paidAmount AS DECIMAL)',
-        createdAt: 'order.createdAt',
-      },
-      { column: 'order.createdAt', direction: 'DESC' },
-    );
+    /*
+     * «Jarayonda» ko'rinishida tartib — ISH TARTIBI, yaratilgan sana emas.
+     *
+     * Ochiq ro'yxatga har kuni qaraydigan odam «qaysi biri bilan hozir
+     * shug'ullanish kerak?» degan savolga javob izlaydi. Yaratilgan sana
+     * bo'yicha saralash bu savolga javob bermaydi: kechagi kechikkan
+     * buyurtma bugungi yangisidan pastda qolib ketadi. Shuning uchun
+     * shoshilinch → kechikkan → bugun → tezkor → standart → eng yaqin
+     * muddat (`applyQueueDeadlineOrder` — sex navbatlari bilan bir manba).
+     *
+     * Foydalanuvchi ustunga bosib o'z tartibini tanlasa — uniki ustun.
+     * Arxivda (yopilganlar) esa ish tartibining ma'nosi yo'q: u yerda eng
+     * yangisi tepada.
+     */
+    if (query.open && !query.sortBy) {
+      this.applyQueueDeadlineOrder(qb, this.effectiveDeadlineSql('order'));
+    } else {
+      applyListSort(
+        qb,
+        query.sortBy,
+        query.sortOrder,
+        {
+          orderNumber: 'order.orderNumber',
+          customer: 'customer.fullName',
+          status: 'order.status',
+          totalAmount: 'CAST(order.totalAmount AS DECIMAL)',
+          paidAmount: 'CAST(order.paidAmount AS DECIMAL)',
+          createdAt: 'order.createdAt',
+        },
+        { column: 'order.createdAt', direction: 'DESC' },
+      );
+    }
 
     qb.skip(skip).take(limit);
 
@@ -885,6 +1402,9 @@ export class OrderQueryService {
                   : true,
             createdAt: order.createdAt,
             updatedAt: order.updatedAt,
+            // Sexga qaytardim, sex hali tasdiqlamadi — kartada kutish
+            // holati va «bekor qilish» shu maydonga qarab chiqadi.
+            returnHandedAt: order.returnHandedAt,
             pickupScheduledAt: order.pickupScheduledAt,
             deliveryScheduledAt: order.deliveryScheduledAt,
             deliveryNotes: order.deliveryNotes,
@@ -1027,6 +1547,8 @@ export class OrderQueryService {
                   item.packagingStartedAt?.toISOString() ?? null,
                 processDurationMinutes: process.minutes,
                 processDurationKind: process.kind,
+                // Chiqib ketgan buyumda «nima bo'ldi» — bosqich va sabab.
+                ...terminalItemFields(item),
               };
             }),
             itemCount: order.items?.length ?? 0,
@@ -1081,11 +1603,6 @@ export class OrderQueryService {
       return qb;
     }, scheduleColumn);
   }
-
-  /**
-   * Quritish muddati sozlangan korxonada hali quriyotgan buyumni so'rovdan
-   * chiqaradi. 0 bo'lsa (standart) hech narsa qo'shilmaydi.
-   */
 
   /**
    * Quritish muddati sozlangan korxonada hali quriyotgan buyumni so'rovdan
@@ -1298,6 +1815,82 @@ export class OrderQueryService {
       }
     }
 
+    /*
+     * BUYURTMANING BUYUMLARI QAYSI JAVONLARDA — keyingi buyumga taklif.
+     *
+     * Katta buyurtma bitta javonga sig'maydi, shuning uchun BITTA joyni
+     * ko'rsatish yetmaydi: qolgan javonlar ko'rinmay qolib, odam
+     * buyurtmaning yarmi qayerdaligini bilmasdi. Ro'yxat TO'LIQ beriladi,
+     * taklif esa OXIRGI qo'yilgan joydan — buyurtma A1 dan A2 ga
+     * ko'chgan bo'lsa (A1 to'lgan) yana A1 ni taklif qilish odamni
+     * to'lgan javonga qaytarish bo'lardi.
+     */
+    const racksByOrder = new Map<
+      string,
+      Array<{ itemId: string; code: string }>
+    >();
+    if (data.length > 0 && user.role !== UserRole.WASHER) {
+      const orderIds = [...new Set(data.map((item) => item.orderId))];
+      const siblings = await this.itemRepo
+        .createQueryBuilder('item')
+        .select([
+          'item.id',
+          'item.orderId',
+          'item.rackNumber',
+          'item.packagedAt',
+        ])
+        .where('item.companyId = :companyId', { companyId })
+        .andWhere('item.orderId IN (:...orderIds)', { orderIds })
+        .andWhere('item.rackNumber IS NOT NULL')
+        // Javonga QO'YILGAN buyum bo'lsin: xabar «buyumlar shu joylarda
+        // turibdi» deydi, ya'ni ular haqiqatan o'sha yerda bo'lishi kerak.
+        .andWhere('item.itemStatus IN (:...placedStatuses)', {
+          placedStatuses: RACK_PLACED_STATUSES,
+        })
+        // Eskidan yangiga: oxirgi yozuv — oxirgi qo'yilgan joy.
+        .orderBy('item.packagedAt', 'ASC', 'NULLS FIRST')
+        .addOrderBy('item.createdAt', 'ASC')
+        .getMany();
+      for (const sibling of siblings) {
+        if (!sibling.rackNumber) continue;
+        const list = racksByOrder.get(sibling.orderId) ?? [];
+        list.push({ itemId: sibling.id, code: sibling.rackNumber });
+        racksByOrder.set(sibling.orderId, list);
+      }
+    }
+
+    /*
+     * BUYURTMANING BUYUMLARI QAYSI QURITISH JOYIDA — keyingi buyumga
+     * taklif (javondagi bilan bir xil qoida). Faqat yuvuvchiga kerak:
+     * quritish joyi yuvish yakunida so'raladi.
+     */
+    const dryingByOrder = new Map<
+      string,
+      Array<{ itemId: string; code: string }>
+    >();
+    if (data.length > 0 && user.role !== UserRole.PACKAGER) {
+      const orderIds = [...new Set(data.map((item) => item.orderId))];
+      const drying = await this.itemRepo
+        .createQueryBuilder('item')
+        .select(['item.id', 'item.orderId', 'item.dryingLocation'])
+        .where('item.companyId = :companyId', { companyId })
+        .andWhere('item.orderId IN (:...orderIds)', { orderIds })
+        .andWhere('item.dryingLocation IS NOT NULL')
+        // Quritishda TURGAN buyum bo'lsin — qadoqlashga olingani javonda yo'q.
+        .andWhere('item.itemStatus = :dryingStatus', {
+          dryingStatus: OrderLifecycleStatus.WASHED,
+        })
+        .orderBy('item.washedAt', 'ASC', 'NULLS FIRST')
+        .addOrderBy('item.createdAt', 'ASC')
+        .getMany();
+      for (const sibling of drying) {
+        if (!sibling.dryingLocation) continue;
+        const list = dryingByOrder.get(sibling.orderId) ?? [];
+        list.push({ itemId: sibling.id, code: sibling.dryingLocation });
+        dryingByOrder.set(sibling.orderId, list);
+      }
+    }
+
     return buildPaginatedResult(
       data.map((item) => {
         const washers = activeByItem.get(item.id) ?? [];
@@ -1345,6 +1938,14 @@ export class OrderQueryService {
           width: item.width,
           length: item.length,
           rackNumber: item.rackNumber,
+          // Shu buyurtmaning BOSHQA buyumlari turgan javonlar va taklif.
+          ...buildOrderRacks(racksByOrder.get(item.orderId), item.id),
+          ...buildOrderSlots(
+            dryingByOrder.get(item.orderId),
+            item.id,
+            'orderDryingSlots',
+            'orderDryingLocation',
+          ),
           dryingLocation: item.dryingLocation,
           // Hozirgi jismoniy joy — javon, keyin quritish, aks holda sexdagi joy.
           intakeLocation: item.order?.intakeLocation ?? null,
@@ -1554,12 +2155,27 @@ export class OrderQueryService {
         this.orderRepo
           .createQueryBuilder('order')
           .where('order.companyId = :companyId', { companyId })
-          .andWhere('order.status IN (:...statuses)', {
-            statuses: [
-              OrderLifecycleStatus.PENDING,
-              OrderLifecycleStatus.IN_TRANSIT,
-            ],
-          })
+          .andWhere(
+            new Brackets((sub) => {
+              sub
+                .where('order.status IN (:...statuses)', {
+                  statuses: [
+                    OrderLifecycleStatus.PENDING,
+                    OrderLifecycleStatus.IN_TRANSIT,
+                  ],
+                })
+                // Sexga topshirilgan, lekin qabul qilinmagan buyurtma ham
+                // hali haydovchining ochiq vazifasi — mas'uliyat o'tmagan.
+                .orWhere(
+                  'order.status = :awaitingIntakeStatus AND order.intakeReason = :pickupReason AND order.driverId = :driverId',
+                  {
+                    awaitingIntakeStatus: OrderLifecycleStatus.PENDING_INTAKE,
+                    pickupReason: OrderIntakeReason.PICKUP,
+                    driverId: user.userId,
+                  },
+                );
+            }),
+          )
           .andWhere(
             new Brackets((sub) => {
               sub
@@ -1606,6 +2222,7 @@ export class OrderQueryService {
         this.countDriverTasks(user.userId, 'pickup', 'picked_up'),
         this.countDriverTasks(user.userId, 'delivery', 'pool'),
         this.countDriverTasks(user.userId, 'delivery', 'assigned'),
+        this.countDriverTasks(user.userId, 'delivery', 'in_van'),
         this.countDriverTasks(user.userId, 'delivery', 'en_route'),
         this.countDriverTasks(user.userId, 'delivery', 'delivered'),
         this.orderRepo
@@ -1644,6 +2261,7 @@ export class OrderQueryService {
           pickedUp,
           deliveryPool,
           deliveryAssigned,
+          deliveryInVan,
           deliveryEnRoute,
           delivered,
           deliveredToday,
@@ -1667,6 +2285,7 @@ export class OrderQueryService {
             delivery: {
               pool: deliveryPool,
               assigned: deliveryAssigned,
+              in_van: deliveryInVan,
               en_route: deliveryEnRoute,
               delivered,
             },
@@ -2070,6 +2689,54 @@ export class OrderQueryService {
   }
 
   /**
+   * OMBOR SAHIFASINING DOIRASI — ro'yxat ham, SONLAR ham shu yerdan.
+   *
+   * «Omborda» degani holat emas, JISMONIY holat: buyum javonga qo'yilgan
+   * (`stored_at`) va hali sexdan berilmagan (`workshop_released_at`).
+   * Yetkazish rejalashtirilganda holat `ready_for_delivery` ga o'tadi,
+   * lekin gilam javonda qoladi — uni sexdan beruvchi keyinroq olib
+   * chiqadi. Faqat holatga qarasak buyurtma ombordan darrov yo'qolardi.
+   *
+   * Belgi `warehouse_location` EMAS, `stored_at`: joy maydoni korxona
+   * sozlamasida o'chirilgan bo'lishi mumkin va o'shanda joy bo'sh
+   * bo'ladi-yu, buyum baribir javonda turadi.
+   *
+   * Qoida BITTA joyda: ro'yxat va sonlar ajralib qolsa, ekranda «0» turadi-yu
+   * ro'yxatda yozuv chiqadi (yoki teskarisi).
+   */
+  applyWarehouseScope(
+    qb: SelectQueryBuilder<Order>,
+    statuses: OrderLifecycleStatus[],
+  ) {
+    qb.andWhere(
+      new Brackets((sub) => {
+        sub.where('order.status IN (:...whStatuses)', {
+          whStatuses: statuses,
+        });
+        if (statuses.includes(OrderLifecycleStatus.IN_STORAGE)) {
+          sub.orWhere(
+            new Brackets((stored) => {
+              stored
+                .where('order.storedAt IS NOT NULL')
+                .andWhere('order.workshopReleasedAt IS NULL')
+                // Yopilgan buyurtma javonda turmaydi. Eski yozuvlarda
+                // ombor izlari tozalanmay qolgan bo'lishi mumkin —
+                // ular ro'yxatni ifloslantirmasin.
+                .andWhere('order.status NOT IN (:...whClosed)', {
+                  whClosed: [
+                    OrderLifecycleStatus.COMPLETED,
+                    OrderLifecycleStatus.CANCELLED,
+                  ],
+                });
+            }),
+          );
+        }
+      }),
+    );
+    return qb;
+  }
+
+  /**
    * Muddat (deadline) ustuni bo'yicha urgency filtri — overdue/today/upcoming.
    * `column` — masalan 'order.expectedRetrievalAt' yoki
    * `COALESCE(order.delivery_scheduled_at, order.promised_at)`.
@@ -2115,6 +2782,20 @@ export class OrderQueryService {
                   THEN ${alias}.promised_at END
       ELSE COALESCE(${alias}.delivery_scheduled_at, ${alias}.promised_at)
     END`;
+  }
+
+  /**
+   * Ombordan olib berishning AMALDAGI sanasi — reja yoki taxmin.
+   *
+   * `expected_retrieval_at` — omborga qo'yishda kiritilgan TAXMIN,
+   * `delivery_scheduled_at` — mijoz bilan kelishilgan ANIQ vaqt. Reja
+   * paydo bo'lganda taxmin o'chirilmaydi (kiritilgan qaror tarixda
+   * qolsin), shuning uchun filtr, sonlar va tartib eskirgan taxminga
+   * qarab qolardi: 10-sentabrga rejalashtirilgan buyurtma «kelasi hafta»
+   * chipida turardi. Frontend oynasi — `utils/warehouse-retrieval.ts`.
+   */
+  effectiveRetrievalSql(alias = 'order'): string {
+    return `COALESCE(${alias}.delivery_scheduled_at, ${alias}.expected_retrieval_at)`;
   }
 
   /**
@@ -2203,14 +2884,12 @@ export class OrderQueryService {
     return { overdue, today: todayCount, upcoming, total };
   }
 
-  /** Olib berish muddati bo'yicha filtr (expected_retrieval_at). */
-
-  /** Olib berish muddati bo'yicha filtr (expected_retrieval_at). */
+  /** Olib berish muddati bo'yicha filtr — reja yoki taxmin. */
   applyWarehouseUrgency(
     qb: SelectQueryBuilder<Order>,
     urgency: WarehouseQueryDto['urgency'],
   ) {
-    this.applyUrgencyFilter(qb, urgency, 'order.expectedRetrievalAt');
+    this.applyUrgencyFilter(qb, urgency, this.effectiveRetrievalSql('order'));
   }
 
   /**
@@ -2258,13 +2937,21 @@ export class OrderQueryService {
         companyId,
         user.userId,
         user.role,
-        COMPANY_ACTIONS.WAREHOUSE_PLACE,
+        COMPANY_ACTIONS.WAREHOUSE_DISPATCH,
       ));
     const canQueues = [
       UserRole.COMPANY_ADMIN,
       UserRole.OPERATOR,
       UserRole.PACKAGER,
     ].includes(user.role);
+    // Yo'qotish ishlari — sozlanadigan amal ostida. Ruxsati yo'q odamga
+    // son ham qaytarilmaydi: bosilganda yopiq sahifa ochilardi.
+    const canLosses = await this.companyPermissions.can(
+      companyId,
+      user.userId,
+      user.role,
+      COMPANY_ACTIONS.LOSS_RESOLVE,
+    );
 
     const closedStatuses = [
       OrderLifecycleStatus.COMPLETED,
@@ -2281,6 +2968,7 @@ export class OrderQueryService {
       warehouse,
       readyUrgency,
       warehouseUrgency,
+      lossCounts,
     ] = await Promise.all([
       // Shoshilinch — ruxsatga bog'liq emas: buyurtmalar ro'yxati hamma
       // rolga ochiq, sidebar badge'i shu songa tayanadi.
@@ -2353,6 +3041,24 @@ export class OrderQueryService {
             'order.expectedRetrievalAt',
           )
         : undefined,
+      // Badge — YOPILMAGAN ishlar soni; muddati o'tgani esa uni qizil
+      // qiladi (ombor bilan bir xil naqsh).
+      canLosses
+        ? this.dataSource
+            .getRepository(OrderItemLossCase)
+            .createQueryBuilder('c')
+            .select(
+              `COUNT(*) FILTER (WHERE c.status <> '${LossCaseStatus.RESOLVED}')`,
+              'open',
+            )
+            .addSelect(
+              `COUNT(*) FILTER (WHERE c.status <> '${LossCaseStatus.RESOLVED}'
+                 AND c.due_at IS NOT NULL AND c.due_at < now())`,
+              'overdue',
+            )
+            .where('c.company_id = :companyId', { companyId })
+            .getRawOne<{ open: string; overdue: string }>()
+        : undefined,
     ]);
 
     return {
@@ -2365,6 +3071,8 @@ export class OrderQueryService {
       readyOverdue: readyUrgency?.overdue,
       warehouse,
       warehouseOverdue: warehouseUrgency?.overdue,
+      losses: lossCounts ? Number(lossCounts.open) : undefined,
+      lossesOverdue: lossCounts ? Number(lossCounts.overdue) : undefined,
     };
   }
 
@@ -2382,7 +3090,7 @@ export class OrderQueryService {
       this.tenantService.requireCompanyId(),
       user.userId,
       user.role,
-      COMPANY_ACTIONS.WAREHOUSE_PLACE,
+      COMPANY_ACTIONS.WAREHOUSE_DISPATCH,
     );
     if (!allowed) {
       throw new ForbiddenException("Ombor sahifasiga ruxsat yo'q");
@@ -2396,14 +3104,38 @@ export class OrderQueryService {
     await this.assertWarehouseAccess(user);
     const companyId = this.tenantService.requireCompanyId();
     const statuses = this.resolveWarehouseStatuses(query);
-    return this.computeUrgencyCounts(
-      () =>
+
+    // Ombor sahifasida IKKI xil ish bor va ular aralashmasligi kerak:
+    // «omborga qo'yish» (hali javonga qo'yilmagan) — bajariladigan navbat,
+    // «omborda» — turgan zaxira. Bo'lim sonlari holat filtridan MUSTAQIL
+    // hisoblanadi, aks holda tanlangan bo'limning soni ikkinchisini ham
+    // o'zgartirib yuborardi.
+    /** Bo'lim soni — ro'yxat bilan AYNAN bir xil doirada. */
+    const countStage = (stage: OrderLifecycleStatus) =>
+      this.applyWarehouseScope(
         this.orderRepo
           .createQueryBuilder('order')
-          .where('order.companyId = :companyId', { companyId })
-          .andWhere('order.status IN (:...statuses)', { statuses }),
-      'order.expectedRetrievalAt',
-    );
+          .where('order.companyId = :companyId', { companyId }),
+        [stage],
+      ).getCount();
+
+    const [urgency, pendingStorage, inStorage] = await Promise.all([
+      // Muddat sonlari — TANLANGAN bo'lim ichida, o'sha doirada.
+      this.computeUrgencyCounts(
+        () =>
+          this.applyWarehouseScope(
+            this.orderRepo
+              .createQueryBuilder('order')
+              .where('order.companyId = :companyId', { companyId }),
+            statuses,
+          ),
+        this.effectiveRetrievalSql('order'),
+      ),
+      countStage(OrderLifecycleStatus.PENDING_STORAGE),
+      countStage(OrderLifecycleStatus.IN_STORAGE),
+    ]);
+
+    return { ...urgency, pendingStorage, inStorage };
   }
 
   /** Ombor navbati — PENDING_STORAGE va IN_STORAGE buyurtmalar. */
@@ -2420,11 +3152,12 @@ export class OrderQueryService {
       .createQueryBuilder('order')
       .leftJoinAndSelect('order.customer', 'customer')
       .leftJoinAndSelect('order.storedBy', 'storedBy')
+      .leftJoinAndSelect('order.deliveryDriver', 'deliveryDriver')
       .leftJoinAndSelect('order.items', 'items')
       .leftJoinAndSelect('items.service', 'service')
-      .where('order.companyId = :companyId', { companyId })
-      .andWhere('order.status IN (:...statuses)', { statuses });
+      .where('order.companyId = :companyId', { companyId });
 
+    this.applyWarehouseScope(qb, statuses);
     this.applyWarehouseUrgency(qb, query.urgency);
 
     if (query.search?.trim()) {
@@ -2441,7 +3174,14 @@ export class OrderQueryService {
       );
     }
 
-    qb.orderBy('order.expectedRetrievalAt', 'ASC', 'NULLS LAST')
+    /*
+     * Tartib AMALDAGI sana bo'yicha: kelishilgan yetkazish taxmindan
+     * ustun. TypeORM join + skip/take da orderBy ichidagi COALESCE ni
+     * alias deb o'qiydi, shuning uchun ifoda addSelect aliasiga chiqadi
+     * (`applyQueueDeadlineOrder` bilan bir xil naqsh).
+     */
+    qb.addSelect(this.effectiveRetrievalSql('order'), 'retrieval_sort')
+      .orderBy('retrieval_sort', 'ASC', 'NULLS LAST')
       .addOrderBy('order.storedAt', 'ASC', 'NULLS LAST')
       .addOrderBy('order.createdAt', 'ASC')
       .skip(skip)
@@ -2483,12 +3223,25 @@ export class OrderQueryService {
             rackNumber: item.rackNumber,
             dryingLocation: item.dryingLocation,
             intakeLocation: order.intakeLocation,
+            // Chiqib ketgan buyumda «nima bo'ldi» — bosqich va sabab.
+            ...terminalItemFields(item),
           })),
           itemCount: order.items?.length ?? 0,
           warehouseLocation: order.warehouseLocation,
+          // Buyum ombordan chiqib qaytgan bo'lsa — oldingi joyi.
+          // Ombor xodimiga «oldingi joyga qaytaramizmi?» deb taklif etiladi.
+          previousWarehouseLocation: order.previousWarehouseLocation,
           storageReason: order.storageReason,
           storedAt: order.storedAt,
           expectedRetrievalAt: order.expectedRetrievalAt,
+          /*
+           * Yetkazish rejasi buyum ombordan chiqqanini BILDIRMAYDI — gilam
+           * javonda, uni sexdan beruvchi keyinroq olib chiqadi. Lekin
+           * kelishilgan vaqt kartada ko'rinishi shart: aks holda ekranda
+           * eskirgan taxmin turib, ombor xodimi buyumni kech tayyorlardi.
+           */
+          deliveryScheduledAt: order.deliveryScheduledAt,
+          deliveryDriverName: order.deliveryDriver?.fullName ?? null,
           storedByName: order.storedBy?.fullName ?? null,
           notes: order.notes,
         })),
@@ -2699,6 +3452,10 @@ export class OrderQueryService {
       pickupMode: order.pickupMode,
       intakeReason: order.intakeReason,
       intakeDisposition: order.intakeDisposition,
+      // Buyum qayerdan chiqqan edi — qabulda «qayerga qaytaramiz?» shu
+      // bilan hal bo'ladi (ombordan bo'lsa o'sha joy taklif qilinadi).
+      previousWarehouseLocation: order.previousWarehouseLocation,
+      returnHandedAt: order.returnHandedAt,
       customer: order.customer
         ? {
             id: order.customer.id,
@@ -2742,12 +3499,18 @@ export class OrderQueryService {
         width: item.width,
         length: item.length,
         isRewash: item.isRewash,
+        // Oldingi qadoqlash javoni — qaytgan buyumda «shu joyga qo'yish»
+        // taklifi shundan chiqadi. Yuborilmasa taklif hech qachon
+        // ko'rinmasdi.
+        rackNumber: item.rackNumber,
         defectNote: item.defectNote,
         defectPhotos: item.defectPhotos ?? [],
         rewashReason: item.rewashReason,
         rewashCategory: item.rewashCategory,
         rewashExtraCategories: item.rewashExtraCategories ?? [],
         rewashPhotos: item.rewashPhotos ?? [],
+        // Chiqib ketgan buyumda «nima bo'ldi» — bosqich va sabab.
+        ...terminalItemFields(item),
       })),
       itemCount: order.items?.length ?? 0,
       storageReason: order.storageReason,
@@ -2766,7 +3529,7 @@ export class OrderQueryService {
    */
 
   /**
-   * Reja tablar — ofis; sexdan berish / counts — dispatch_confirm yoki ofis.
+   * Reja tablar — ofis; sexdan berish / counts — warehouse_dispatch yoki ofis.
    */
   async assertOperatorReadyAccess(
     user: AuthUser,
@@ -2780,7 +3543,7 @@ export class OrderQueryService {
         this.tenantService.requireCompanyId(),
         user.userId,
         user.role,
-        COMPANY_ACTIONS.DISPATCH_CONFIRM,
+        COMPANY_ACTIONS.WAREHOUSE_DISPATCH,
       );
       if (!allowed) {
         throw new ForbiddenException("Sexdan berish sahifasiga ruxsat yo'q");
@@ -3040,6 +3803,18 @@ export class OrderQueryService {
             .reduce((sum, pay) => sum + Number(pay.amount), 0)
             .toFixed(2),
           servicePriceOverrides: order.servicePriceOverrides ?? null,
+          // Buyurtma ombordan chiqarilyaptimi — buyumni javondan olib
+          // keladigan odamga JOY kerak. Sexdan berilguncha tozalanmaydi.
+          warehouseLocation: order.warehouseLocation,
+          /*
+           * Ombordaligining ASOSIY belgisi — joy maydoni korxona
+           * sozlamasida o'chirilgan bo'lishi mumkin va o'shanda joy bo'sh
+           * bo'ladi-yu, gilam baribir javonda turadi. Faqat joyga qarasak
+           * bunday korxonada kartada eskirgan QADOQLASH javoni «joriy»
+           * bo'lib ko'rinardi.
+           */
+          storedAt: order.storedAt,
+          expectedRetrievalAt: order.expectedRetrievalAt,
           workshopReleasedAt: order.workshopReleasedAt,
           workshopDispatchStaffAt: order.workshopDispatchStaffAt,
           workshopDispatchDriverAt: order.workshopDispatchDriverAt,
@@ -3069,6 +3844,8 @@ export class OrderQueryService {
             rackNumber: item.rackNumber,
             dryingLocation: item.dryingLocation,
             intakeLocation: order.intakeLocation,
+            // Chiqib ketgan buyumda «nima bo'ldi» — bosqich va sabab.
+            ...terminalItemFields(item),
           })),
           itemCount: order.items?.length ?? 0,
           deliveryMode: order.deliveryMode,
@@ -3157,9 +3934,10 @@ export class OrderQueryService {
 
   normalizeDeliveryStage(
     stage?: string,
-  ): 'pool' | 'assigned' | 'en_route' | 'delivered' {
+  ): 'pool' | 'assigned' | 'in_van' | 'en_route' | 'delivered' {
     if (stage === 'delivering' || stage === 'en_route') return 'en_route';
     if (stage === 'assigned') return 'assigned';
+    if (stage === 'in_van') return 'in_van';
     if (stage === 'delivered') return 'delivered';
     if (stage === 'scheduled') return 'pool';
     return 'pool';
@@ -3180,29 +3958,65 @@ export class OrderQueryService {
         pickupMode: OrderLogisticsMode.DRIVER,
       });
       if (pickupStage === 'picked_up') {
+        /*
+         * «Topshirildi» = sex QABUL QILGAN. Haydovchi «topshirdim» bosgani
+         * bilan mas'uliyat o'tmaydi: gilam hali mashinada bo'lishi mumkin,
+         * shuning uchun tasdiqlanmagan topshirish bu yerda EMAS,
+         * «Mashinada» bo'limida turadi (pastga qarang).
+         */
         qb.andWhere('order.driverId = :driverId', {
           driverId: userId,
-        }).andWhere('order.status NOT IN (:...excludeStatuses)', {
-          excludeStatuses: [
-            OrderLifecycleStatus.PENDING,
-            OrderLifecycleStatus.IN_TRANSIT,
-            OrderLifecycleStatus.COMPLETED,
-          ],
-        });
+        })
+          .andWhere('order.status NOT IN (:...excludeStatuses)', {
+            excludeStatuses: [
+              OrderLifecycleStatus.PENDING,
+              OrderLifecycleStatus.IN_TRANSIT,
+              OrderLifecycleStatus.COMPLETED,
+            ],
+          })
+          .andWhere(
+            'NOT (order.status = :awaitingIntakeStatus AND order.intakeReason = :pickupReason)',
+            {
+              awaitingIntakeStatus: OrderLifecycleStatus.PENDING_INTAKE,
+              pickupReason: OrderIntakeReason.PICKUP,
+            },
+          );
         return;
       }
 
       if (pickupStage === 'en_route' || pickupStage === 'in_van') {
-        qb.andWhere('order.status = :status', {
-          status: OrderLifecycleStatus.IN_TRANSIT,
-        });
         qb.andWhere('order.driverId = :driverId', { driverId: userId });
         // Mashinada = haydovchi «Mashinaga oldim» bosgan. Saqlangan buyum
         // hali Yo‘lda qoladi (tahrir/avans mijoz eshigida).
         if (pickupStage === 'in_van') {
-          qb.andWhere('order.pickupInVanAt IS NOT NULL');
+          /*
+           * «Mashinada» ro'yxatida ikki holat bor:
+           *   • gilam mashinada (`in_transit` + `pickup_in_van_at`);
+           *   • haydovchi sexga TOPSHIRDI, lekin qabul qiluvchi hali
+           *     TASDIQLAMADI (`pending_intake` + `intake_reason = pickup`).
+           * Ikkinchisi haydovchidan yo'qolmasligi kerak: mas'uliyat faqat
+           * qabul tasdiqlanganda o'tadi va u topshirishni bekor qila oladi.
+           */
+          qb.andWhere(
+            new Brackets((sub) => {
+              sub
+                .where(
+                  'order.status = :inVanStatus AND order.pickupInVanAt IS NOT NULL',
+                  { inVanStatus: OrderLifecycleStatus.IN_TRANSIT },
+                )
+                .orWhere(
+                  'order.status = :awaitingIntakeStatus AND order.intakeReason = :pickupReason',
+                  {
+                    awaitingIntakeStatus: OrderLifecycleStatus.PENDING_INTAKE,
+                    pickupReason: OrderIntakeReason.PICKUP,
+                  },
+                );
+            }),
+          );
         } else {
-          qb.andWhere('order.pickupInVanAt IS NULL');
+          qb.andWhere('order.status = :status', {
+            status: OrderLifecycleStatus.IN_TRANSIT,
+          }).andWhere('order.pickupInVanAt IS NULL');
         }
         return;
       }
@@ -3244,19 +4058,34 @@ export class OrderQueryService {
     }
 
     if (deliveryStage === 'en_route') {
-      qb.andWhere('order.deliveryDriverId = :driverId', { driverId: userId })
-        .andWhere('order.status = :status', {
-          status: OrderLifecycleStatus.OUT_FOR_DELIVERY,
-        })
-        .andWhere(
-          `EXISTS (
-          SELECT 1 FROM order_items di
-          WHERE di.order_id = "order"."id"
-            AND di.company_id = "order"."company_id"
-            AND di.item_status = :deliveringItemStatus
-        )`,
-          { deliveringItemStatus: OrderLifecycleStatus.OUT_FOR_DELIVERY },
-        );
+      /*
+       * «Yo'lda» ro'yxatida ikki holat bor:
+       *   • buyum haqiqatan yo'lda (`out_for_delivery`);
+       *   • haydovchi sexga QAYTARDI, lekin sex hali TASDIQLAMADI
+       *     (`return_handed_at`) — gilam mashinada bo'lishi mumkin,
+       *     shuning uchun u haydovchidan yo'qolmasligi kerak.
+       * Ilgari ikkinchisi ro'yxatdan darrov tushib ketardi.
+       */
+      qb.andWhere('order.deliveryDriverId = :driverId', {
+        driverId: userId,
+      }).andWhere(
+        new Brackets((sub) => {
+          sub
+            .where(
+              `order.status = :enRouteStatus AND EXISTS (
+                SELECT 1 FROM order_items di
+                WHERE di.order_id = "order"."id"
+                  AND di.company_id = "order"."company_id"
+                  AND di.item_status = :deliveringItemStatus
+              )`,
+              {
+                enRouteStatus: OrderLifecycleStatus.OUT_FOR_DELIVERY,
+                deliveringItemStatus: OrderLifecycleStatus.OUT_FOR_DELIVERY,
+              },
+            )
+            .orWhere('order.returnHandedAt IS NOT NULL');
+        }),
+      );
       return;
     }
 
@@ -3265,8 +4094,21 @@ export class OrderQueryService {
     });
     if (deliveryStage === 'pool') {
       qb.andWhere('order.deliveryDriverId IS NULL');
+      return;
+    }
+    qb.andWhere('order.deliveryDriverId = :driverId', { driverId: userId });
+    /*
+     * «Menda» va «Mashinada» — IKKI XIL ISH, aralashmaydi:
+     *   • sexdan hali OLINMAGAN (`workshop_released_at IS NULL`) — odam
+     *     javonga borib buyumni olishi kerak;
+     *   • mashinaga OLINGAN — endi mijozga haydash kerak.
+     * Haydovchi bir reysda bir nechta buyurtmani yuklaydi, shuning uchun
+     * ular bitta ro'yxatda tursa qaysi biri hali sexda ekani ko'rinmasdi.
+     */
+    if (deliveryStage === 'in_van') {
+      qb.andWhere('order.workshopReleasedAt IS NOT NULL');
     } else {
-      qb.andWhere('order.deliveryDriverId = :driverId', { driverId: userId });
+      qb.andWhere('order.workshopReleasedAt IS NULL');
     }
   }
 

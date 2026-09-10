@@ -2,6 +2,7 @@ import { useMemo, useState, Fragment } from 'react';
 import {
   ArrowLeftRight,
   Building2,
+  BookMarked,
   ChevronDown,
   CircleDot,
   Settings2,
@@ -53,6 +54,7 @@ export type DomainAuditEntityType =
   | 'service'
   | 'payroll_settings'
   | 'compensation_plan'
+  | 'company_rules'
   | 'customer';
 
 export type DomainAuditAction = 'create' | 'update' | 'delete';
@@ -75,6 +77,7 @@ const SETTINGS_ENTITY_TYPES: DomainAuditEntityType[] = [
   'service',
   'payroll_settings',
   'compensation_plan',
+  'company_rules',
 ];
 
 const CUSTOMER_ENTITY_TYPES: DomainAuditEntityType[] = ['customer'];
@@ -92,6 +95,7 @@ const ENTITY_ICONS: Record<DomainAuditEntityType, LucideIcon> = {
   service: Wrench,
   payroll_settings: Settings2,
   compensation_plan: UserRound,
+  company_rules: BookMarked,
   customer: Users};
 
 type Props = {

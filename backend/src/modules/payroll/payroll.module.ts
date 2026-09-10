@@ -20,6 +20,8 @@ import { ExpensesModule } from '../expenses/expenses.module';
 import { PeriodLockModule } from '../../common/services/period-lock.module';
 import { FinancialAuditModule } from '../../common/services/financial-audit.module';
 import { DomainAuditModule } from '../../common/services/domain-audit.module';
+import { LossesModule } from '../losses/losses.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { OrderActivityLog } from '../../entities/order-activity-log.entity';
 import { EventOutbox } from '../../entities/event-outbox.entity';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
@@ -48,6 +50,9 @@ import { OrderActivityLogService } from '../../common/services/order-activity-lo
     PeriodLockModule,
     FinancialAuditModule,
     DomainAuditModule,
+    // Buyumga bog'langan jarima yo'qotish ishiga ham bog'lanadi.
+    LossesModule,
+    NotificationsModule,
   ],
   controllers: [PayrollController],
   providers: [PayrollService, OrderActivityLogService],

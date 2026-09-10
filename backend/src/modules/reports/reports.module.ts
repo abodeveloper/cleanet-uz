@@ -13,6 +13,7 @@ import { User } from '../../entities/user.entity';
 import { EmployeePayment } from '../../entities/employee-payment.entity';
 import { CashCloseRecord } from '../../entities/cash-close-record.entity';
 import { Service } from '../../entities/service.entity';
+import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
 import { PayrollModule } from '../payroll/payroll.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { FinancialAuditModule } from '../../common/services/financial-audit.module';
@@ -35,6 +36,7 @@ import { ReportsService } from './reports.service';
       EmployeePayment,
       CashCloseRecord,
       Service,
+      OrderItemLossCase,
     ]),
     PayrollModule,
     LedgerModule,

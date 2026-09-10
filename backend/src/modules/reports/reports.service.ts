@@ -16,6 +16,8 @@ import {
   UserRole,
   WorkLogStatus,
   ServiceUnitType,
+  LossCaseStatus,
+  LossCaseOutcome,
 } from '../../common/enums';
 import { TenantService } from '../../common/services/tenant.service';
 import {
@@ -50,6 +52,7 @@ import { User } from '../../entities/user.entity';
 import { EmployeePayment } from '../../entities/employee-payment.entity';
 import { CashCloseRecord } from '../../entities/cash-close-record.entity';
 import { Service } from '../../entities/service.entity';
+import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
 import { PayrollService } from '../payroll/payroll.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { FinancialAuditService } from '../../common/services/financial-audit.service';
@@ -125,6 +128,8 @@ export class ReportsService {
     private readonly cashCloseRepo: Repository<CashCloseRecord>,
     @InjectRepository(Service)
     private readonly serviceRepo: Repository<Service>,
+    @InjectRepository(OrderItemLossCase)
+    private readonly lossCaseRepo: Repository<OrderItemLossCase>,
     private readonly tenantService: TenantService,
     private readonly payrollService: PayrollService,
     private readonly ledgerService: LedgerService,
@@ -5061,116 +5066,180 @@ export class ReportsService {
   }
 
   /**
-   * YO'QOTISHLAR hisoboti: yo'qolgan buyum, mijozga to'langan tovon, xodimdan
-   * undirilgan jarima va SOF ZARAR.
+   * YO'QOTISHLAR hisoboti — YO'QOTISH ISHLARI ustida.
    *
-   * Nega kerak: yo'qotish uch joyda yozilardi (buyum, chiqim, ish haqi) va
-   * ular bir-biriga bog'lanmagan edi. «Yiliga qancha yo'qotdik?» degan
-   * savolga javob berish uchun izohlarni qo'lda o'qish kerak bo'lardi.
+   * Ilgari hisobot `order_items.item_status = 'lost'` ustida ishlardi va
+   * shu sababdan ikki narsani ayta olmasdi:
    *
-   * Tovon va jarima MAJBURIY emas — ular kelishuv natijasi va keyinroq
-   * yoziladi. Shuning uchun hisobotda «hal qilinmagan» ustuni bor: qaysi
-   * yo'qotish bo'yicha hali qaror qabul qilinmagani ko'rinib turadi.
+   * 1. **Topilgan buyum hisobotdan YO'QOLARDI** — «Topildi» bosilishi bilan
+   *    holat qaytarilar va yo'qotish umuman bo'lmagandek ko'rinardi. Ya'ni
+   *    «nechta yo'qoldi va nechtasi topildi?» degan savolga javob yo'q edi.
+   * 2. **«Hal qilingan» PULDAN hisoblanardi** — tovon ham, jarima ham 0
+   *    bo'lsa «hal qilinmagan». «Tekshirildi, hech kim aybdor emas,
+   *    zararga yozildi» degan TO'LIQ qaror «hali hech kim qaramagan» dan
+   *    farq qilmasdi.
+   *
+   * Endi qator — ISH, va u natijasi bilan tarixda qoladi. Pul o'z joyida
+   * (`expenses`, `payroll_adjustments`), shunchaki ishga bog'langan.
    */
   async getLosses(query: DateRangeQueryDto) {
     const companyId = this.tenantService.requireCompanyId();
     const range = resolveDateRange(query);
 
-    const qb = this.itemRepo
-      .createQueryBuilder('i')
-      .innerJoin('i.order', 'o')
-      .innerJoin('o.customer', 'c')
+    const qb = this.lossCaseRepo
+      .createQueryBuilder('lc')
+      .innerJoin('lc.orderItem', 'i')
+      .innerJoin('lc.order', 'o')
+      .leftJoin('o.customer', 'c')
       .leftJoin('i.service', 's')
-      .leftJoin('i.lostBy', 'lb')
+      .leftJoin('lc.openedBy', 'ob')
+      .leftJoin('lc.closedBy', 'cb')
       .select([
+        'lc.id AS case_id',
+        'lc.kind AS kind',
+        'lc.status AS status',
+        'lc.outcome AS outcome',
+        'lc.reason AS reason',
+        'lc.conclusion AS conclusion',
+        'lc.from_status AS from_status',
+        'lc.opened_at AS opened_at',
+        'lc.due_at AS due_at',
+        'lc.closed_at AS closed_at',
         'i.id AS item_id',
         'i.short_id AS short_id',
-        'i.lost_at AS lost_at',
-        'i.lost_reason AS lost_reason',
-        'i.lost_from_status AS lost_from_status',
-        'i.unit_price AS unit_price',
-        'i.area AS area',
-        'i.quantity AS quantity',
+        'i.item_status AS item_status',
         'o.id AS order_id',
         'o.order_number AS order_number',
         'c.full_name AS customer_name',
         's.name AS service_name',
-        'lb.full_name AS marked_by',
+        'ob.full_name AS marked_by',
+        'cb.full_name AS closed_by_name',
       ])
-      // Tovon: rad etilgan chiqim hisobga kirmaydi.
+      // Pul ISHGA bog'lanadi. Rad etilgan chiqim hisobga kirmaydi.
       .addSelect(
         `(SELECT COALESCE(SUM(CAST(e.amount AS DECIMAL)), 0) FROM expenses e
-          WHERE e.order_item_id = i.id AND e.status != 'rejected')`,
+          WHERE e.loss_case_id = lc.id AND e.status != 'rejected')`,
         'compensated',
       )
       .addSelect(
         `(SELECT COALESCE(SUM(CAST(a.amount AS DECIMAL)), 0)
           FROM payroll_adjustments a
-          WHERE a.order_item_id = i.id AND a.type = 'penalty')`,
+          WHERE a.loss_case_id = lc.id AND a.type = 'penalty')`,
         'penalty',
       )
-      .where('i.company_id = :companyId', { companyId })
-      .andWhere('i.item_status = :lost', {
-        lost: OrderLifecycleStatus.LOST,
-      });
+      .where('lc.company_id = :companyId', { companyId });
 
+    // Davr ISH OCHILGAN vaqt bo'yicha: yopilish sanasi bo'yicha filtrlansa
+    // hali ochiq ishlar hisobotdan butunlay chiqib ketardi — aynan
+    // e'tibor kerak bo'lgan qatorlar.
     if (range) {
-      qb.andWhere('i.lost_at BETWEEN :from AND :to', {
+      qb.andWhere('lc.opened_at BETWEEN :from AND :to', {
         from: range.from,
         to: range.to,
       });
     }
 
-    interface LossRow {
+    interface LossCaseRow {
+      case_id: string;
+      kind: string;
+      status: LossCaseStatus;
+      outcome: LossCaseOutcome | null;
+      reason: string | null;
+      conclusion: string | null;
+      from_status: string | null;
+      opened_at: Date;
+      due_at: Date | null;
+      closed_at: Date | null;
       item_id: string;
       short_id: string;
-      lost_at: Date | null;
-      lost_reason: string | null;
-      lost_from_status: string | null;
+      item_status: string;
       order_id: string;
       order_number: number;
-      customer_name: string;
+      customer_name: string | null;
       service_name: string | null;
       marked_by: string | null;
+      closed_by_name: string | null;
       compensated: string;
       penalty: string;
     }
 
-    const rows = await qb.orderBy('i.lost_at', 'DESC').getRawMany<LossRow>();
+    const rows = await qb
+      .orderBy('lc.opened_at', 'DESC')
+      .getRawMany<LossCaseRow>();
 
-    const items = rows.map((r: LossRow) => {
+    const now = Date.now();
+    const items = rows.map((r) => {
       const compensated = Number(r.compensated);
       const penalty = Number(r.penalty);
+      const open = r.status !== LossCaseStatus.RESOLVED;
+      const openedMs = new Date(r.opened_at).getTime();
+      const endMs = r.closed_at ? new Date(r.closed_at).getTime() : now;
       return {
+        caseId: r.case_id,
+        kind: r.kind,
+        status: r.status,
+        outcome: r.outcome,
         itemId: r.item_id,
         shortId: r.short_id,
+        itemStatus: r.item_status,
         orderId: r.order_id,
         orderNumber: r.order_number,
-        customerName: r.customer_name,
+        customerName: r.customer_name ?? '',
         serviceName: r.service_name,
-        lostAt: r.lost_at,
-        lostReason: r.lost_reason,
-        lostFromStatus: r.lost_from_status,
+        // Nomlar ATAYLAB o'zgarmagan (`lostAt`, `lostReason`): hisobot
+        // ekranida ular «qachon yo'qoldi / nega» degan ustunlar.
+        lostAt: r.opened_at,
+        lostReason: r.reason,
+        lostFromStatus: r.from_status,
         markedBy: r.marked_by,
+        conclusion: r.conclusion,
+        closedAt: r.closed_at,
+        closedByName: r.closed_by_name,
+        dueAt: r.due_at,
+        overdue: open && !!r.due_at && new Date(r.due_at).getTime() < now,
+        /** Ochiq ishda — hozirgacha, yopilganida — hal qilishga ketgan kun. */
+        daysOpen: Math.max(0, Math.round((endMs - openedMs) / 86_400_000)),
         compensatedAmount: compensated.toFixed(2),
         penaltyAmount: penalty.toFixed(2),
         // Sof zarar: mijozga to'langan minus xodimdan undirilgan.
         netLoss: (compensated - penalty).toFixed(2),
-        unresolved: compensated === 0 && penalty === 0,
+        /**
+         * «Hal qilinmagan» endi QAROR yo'qligini bildiradi, pul yo'qligini
+         * emas: zararga yozish ham to'liq qaror.
+         */
+        unresolved: open,
       };
     });
 
-    type LossItem = (typeof items)[number];
-    const sum = (pick: (i: LossItem) => string) =>
-      items
-        .reduce((acc: number, i: LossItem) => acc + Number(pick(i)), 0)
-        .toFixed(2);
+    type LossCaseItem = (typeof items)[number];
+    const sum = (pick: (i: LossCaseItem) => string) =>
+      items.reduce((acc, i) => acc + Number(pick(i)), 0).toFixed(2);
+
+    const found = items.filter((i) => i.outcome === LossCaseOutcome.FOUND);
+    const closed = items.filter((i) => !i.unresolved);
+    const avgDays = closed.length
+      ? Math.round(
+          (closed.reduce((acc, i) => acc + i.daysOpen, 0) / closed.length) * 10,
+        ) / 10
+      : 0;
 
     return {
       items,
       totals: {
         count: items.length,
-        unresolvedCount: items.filter((i: LossItem) => i.unresolved).length,
+        unresolvedCount: items.filter((i) => i.unresolved).length,
+        overdueCount: items.filter((i) => i.overdue).length,
+        foundCount: found.length,
+        /**
+         * TOPILISH ULUSHI — «yo'qolganning nechta foizi qaytdi». Ilgari bu
+         * raqamni hisoblab bo'lmasdi: topilgan buyum hisobotga umuman
+         * tushmasdi.
+         */
+        foundRate: items.length
+          ? Math.round((found.length / items.length) * 1000) / 10
+          : 0,
+        /** Yopilgan ishlarning o'rtacha hal qilish muddati (kun). */
+        avgResolutionDays: avgDays,
         compensatedAmount: sum((i) => i.compensatedAmount),
         penaltyAmount: sum((i) => i.penaltyAmount),
         netLoss: sum((i) => i.netLoss),

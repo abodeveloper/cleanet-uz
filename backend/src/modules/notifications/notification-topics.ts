@@ -22,6 +22,11 @@ export type NotificationTopicKey =
   | 'expense'
   | 'security'
   | 'item_removed'
+  // Yo'qotish ISHI — «buyum chiqarildi» dan ataylab alohida mavzu:
+  // birinchisi QAYD (buyum oqimdan chiqdi), bu esa TERGOV (kim hal qiladi,
+  // muddati o'tdimi). Auditoriyasi ham boshqacha — `LOSS_RESOLVE`.
+  | 'losses'
+  | 'rules'
   | 'subscription'
   // Mijozlar (tashqi)
   | 'customer_pickup'
@@ -511,6 +516,30 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: 'Kassir yoki rahbar kechishni rad etganda',
       },
       {
+        id: 'payroll_penalty_recorded',
+        text: 'Sizga jarima yozildi',
+        who: 'Jarima yozilgan xodim',
+        when: 'Rahbar yoki kassir xodim hisobiga jarima yozganda',
+      },
+      {
+        id: 'payroll_bonus_recorded',
+        text: 'Sizga mukofot yozildi',
+        who: 'Mukofot yozilgan xodim',
+        when: 'Rahbar yoki kassir xodim hisobiga mukofot yozganda',
+      },
+      {
+        id: 'payroll_penalty_deleted',
+        text: 'Sizdagi jarima olib tashlandi',
+        who: 'Jarima yozilgan xodim',
+        when: 'Rahbar yoki kassir jarima yozuvini o‘chirganda',
+      },
+      {
+        id: 'payroll_bonus_deleted',
+        text: 'Sizdagi mukofot olib tashlandi',
+        who: 'Mukofot yozilgan xodim',
+        when: 'Rahbar yoki kassir mukofot yozuvini o‘chirganda',
+      },
+      {
         id: 'order_closed',
         text: 'Buyurtma yopildi',
         who: 'Operator, hisobchi va rahbar',
@@ -526,14 +555,14 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
       {
         id: 'storage_requested',
         text: 'Buyurtmani omborga joylashtiring',
-        who: 'Qadoqlovchilar',
+        who: 'Omborga joylashtirish huquqi bor xodimlar',
         when: "Buyurtmani omborga qo'yish so'ralganda",
       },
       {
         id: 'storage_confirmed',
         text: 'Buyurtma omborga joylandi',
         who: 'Operator va rahbar',
-        when: 'Qadoqlovchi buyurtmani omborga joylashtirganda',
+        when: 'Buyurtma omborga joylashtirilganda',
       },
       {
         id: 'storage_retrieval_prior',
@@ -739,6 +768,31 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     ],
   },
   {
+    key: 'losses',
+    audience: 'staff',
+    channels: STAFF_CHANNELS,
+    examples: [
+      {
+        id: 'loss_case_overdue',
+        text: 'Yo‘qotish ishi muddati o‘tdi',
+        who: 'Yo‘qotish ishini yuritish huquqi bor xodimlar',
+        when: 'Tergov muddati o‘tib ketsa (kuniga bir marta)',
+      },
+      {
+        id: 'loss_case_resolved',
+        text: 'Yo‘qotish ishi yopildi',
+        who: 'Rahbar',
+        when: 'Natija va xulosa yozilganda',
+      },
+      {
+        id: 'loss_case_reopened',
+        text: 'Yo‘qotish ishi qayta ochildi',
+        who: 'Yo‘qotish ishini yuritish huquqi bor xodimlar',
+        when: 'Yopilgan ish tovon/jarima tuzatish uchun qayta ochilganda',
+      },
+    ],
+  },
+  {
     key: 'security',
     audience: 'staff',
     channels: STAFF_CHANNELS,
@@ -754,6 +808,24 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         text: 'Ko‘p marta noto‘g‘ri kirish',
         who: 'Rahbar',
         when: '15 daqiqada 5+ muvaffaqiyatsiz login urinishi',
+      },
+    ],
+  },
+  {
+    key: 'rules',
+    audience: 'staff',
+    // SMS yo'q: qo'llanma matni xabarga sig'maydi, xodim uni ilovada ochadi.
+    channels: [
+      NotificationChannel.IN_APP,
+      NotificationChannel.PUSH,
+      NotificationChannel.TELEGRAM,
+    ],
+    examples: [
+      {
+        id: 'rules_updated',
+        text: 'Ichki tartib-qoidalar yangilandi',
+        who: 'Qoidalar tegishli bo‘lgan xodimlar',
+        when: 'Rahbar «Xodimlarga xabar berish» tugmasini bosganda',
       },
     ],
   },
@@ -857,6 +929,10 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   order_item_extra_arrived: 'item_removed',
   order_item_found: 'item_removed',
   order_item_cancelled: 'item_removed',
+  loss_case_resolved: 'losses',
+  loss_case_reopened: 'losses',
+  // Scheduler turi (hodisa emas) — kechikkan tergov eslatmasi.
+  loss_case_overdue: 'losses',
   order_created: 'new_order',
   order_claimed: 'new_order',
   express_waiting: 'new_order',
@@ -917,6 +993,10 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   waiver_requested: 'payments',
   waiver_approved: 'payments',
   waiver_rejected: 'payments',
+  payroll_penalty_recorded: 'payments',
+  payroll_bonus_recorded: 'payments',
+  payroll_penalty_deleted: 'payments',
+  payroll_bonus_deleted: 'payments',
 
   storage_requested: 'warehouse',
   storage_confirmed: 'warehouse',
@@ -940,6 +1020,8 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
 
   security_new_device: 'security',
   security_login_bruteforce: 'security',
+
+  rules_updated: 'rules',
 
   subscription_expiring: 'subscription',
   subscription_expired: 'subscription',

@@ -20,6 +20,8 @@ import {
 import type { QueueItem } from "@/modules/orders";
 import { resolveOrderHighlightTone } from "@/modules/orders/utils/order-highlight";
 import {
+  suggestExpressSlot,
+  useDryingLocations,
   useCancelPackagingJoin,
   useCancelWashJoin,
   useCompletePackaging,
@@ -35,6 +37,10 @@ import {
   useUndoWashStart,
 } from "@/modules/orders";
 import { useCompanyFieldRules } from "@/modules/companies/hooks/useCompanyBranding";
+import {
+  DryingLocationPicker,
+  RackPicker,
+} from "~/features/orders/SlotPicker";
 import { isFieldRequired, isFieldVisible } from "~/lib/field-rules";
 import { useTranslation, useLabels } from "~/i18n";
 import { formatMoney, formatSqMeterLabel } from "~/lib/format";
@@ -96,10 +102,29 @@ export function QueueItemCard({
   const [confirmJoin, setConfirmJoin] = useState(false);
   const [confirmUndo, setConfirmUndo] = useState<UndoKind | null>(null);
   const [packSheet, setPackSheet] = useState<null | "start" | "complete">(null);
-  const [rackNumber, setRackNumber] = useState(item.rackNumber ?? "");
-  const [dryingLocation, setDryingLocation] = useState(
-    item.dryingLocation ?? "",
-  );
+  /**
+   * `null` = odam hali tanlamagan — bunda buyumning o'z joyi, u ham
+   * bo'lmasa BUYURTMANING boshqa buyumi turgan javon taklif qilinadi.
+   * Taklif holatda saqlanmaydi: boshqa buyum qadoqlanganda u yangilanadi.
+   */
+  const [rackNumber, setRackNumber] = useState<string | null>(null);
+  /** `null` = odam hali tanlamagan (javondagi bilan bir xil qoida). */
+  const [dryingLocation, setDryingLocation] = useState<string | null>(null);
+
+  const effectiveRack = rackNumber ?? item.rackNumber ?? item.orderRackNumber ?? "";
+  /*
+    QURITISH JOYI TAKLIFI: buyumning o'z joyi → buyurtmaning boshqa buyumi
+    quriyotgan joy → tezkor/shoshilinch bo'lsa «tezkor uchun» ajratilgan
+    joylardan eng bo'shi. Hech biri majburiy emas.
+  */
+  const { data: dryingMap } = useDryingLocations();
+  const needsFastDrying =
+    item.orderType === "express" || Boolean(item.orderIsUrgent);
+  const dryingSuggestion =
+    item.orderDryingLocation ??
+    (needsFastDrying ? suggestExpressSlot(dryingMap) : "");
+  const effectiveDrying =
+    dryingLocation ?? item.dryingLocation ?? dryingSuggestion ?? "";
 
   const measureAndWash = useMeasureAndWash();
   const completeWash = useCompleteWash();
@@ -360,7 +385,7 @@ export function QueueItemCard({
                 icon={CheckCircle2}
                 fullWidth
                 haptic="success"
-                disabled={dryingRequired && !dryingLocation.trim()}
+                disabled={dryingRequired && !effectiveDrying.trim()}
                 onPress={() => setConfirmWash(true)}
               />
             </>
@@ -513,28 +538,31 @@ export function QueueItemCard({
           <Text variant="body" tone="muted" className="mb-4">
             {t("tasks.confirm.completeWashDesc")}
           </Text>
-          <TextField
-            label={
-              dryingRequired
-                ? `${t(physicalLocationLabelKey("drying_location"))} *`
-                : t(physicalLocationLabelKey("drying_location"))
+          <DryingLocationPicker
+            label={t(physicalLocationLabelKey("drying_location"))}
+            required={dryingRequired}
+            value={effectiveDrying}
+            onChange={setDryingLocation}
+            suggestion={dryingSuggestion}
+            suggestionHint={
+              !item.orderDryingLocation && needsFastDrying && dryingSuggestion
+                ? t("rackPicker.expressSuggested", { code: dryingSuggestion })
+                : undefined
             }
-            value={dryingLocation}
-            onChangeText={setDryingLocation}
-            placeholder={t("tasks.queue.dryingLocationPlaceholder")}
+            orderSlots={item.orderDryingSlots}
           />
           <Button
             label={t("tasks.actions.completeWash")}
             fullWidth
             haptic="success"
             loading={completeWash.isPending}
-            disabled={dryingRequired && !dryingLocation.trim()}
+            disabled={dryingRequired && !effectiveDrying.trim()}
             className="mt-4"
             onPress={() =>
               completeWash.mutate(
                 {
                   itemId: item.id,
-                  dryingLocation: dryingLocation.trim() || undefined,
+                  dryingLocation: effectiveDrying.trim() || undefined,
                 },
                 { onSuccess: () => setConfirmWash(false) },
               )
@@ -642,12 +670,13 @@ export function QueueItemCard({
         subtitle={`${item.shortId} · ${item.serviceName}`}
       >
         {rackVisible ? (
-          <TextField
+          <RackPicker
             label={t(physicalLocationLabelKey("packaging_rack"))}
-            value={rackNumber}
-            onChangeText={setRackNumber}
+            value={effectiveRack}
+            onChange={setRackNumber}
             required={rackRequired && packSheet === "complete"}
-            autoFocus
+            suggestion={item.orderRackNumber}
+            orderSlots={item.orderRacks}
           />
         ) : (
           <Text variant="body" tone="muted">
@@ -664,18 +693,18 @@ export function QueueItemCard({
           haptic="success"
           loading={startPackaging.isPending || completePackaging.isPending}
           disabled={
-            packSheet === "complete" && rackRequired && !rackNumber.trim()
+            packSheet === "complete" && rackRequired && !effectiveRack.trim()
           }
           onPress={() => {
             const done = { onSuccess: () => setPackSheet(null) };
             if (packSheet === "start") {
               startPackaging.mutate(
-                { itemId: item.id, rackNumber: rackNumber.trim() || undefined },
+                { itemId: item.id, rackNumber: effectiveRack.trim() || undefined },
                 done,
               );
             } else {
               completePackaging.mutate(
-                { itemId: item.id, rackNumber: rackNumber.trim() || undefined },
+                { itemId: item.id, rackNumber: effectiveRack.trim() || undefined },
                 done,
               );
             }

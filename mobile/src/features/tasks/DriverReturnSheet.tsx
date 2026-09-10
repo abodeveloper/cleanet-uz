@@ -18,13 +18,18 @@ import {
 } from '~/components/ui';
 import { useLabels, useTranslation } from '~/i18n';
 
-type Disposition = 'rewash' | 'storage' | 'reschedule' | '';
+/**
+ * `null` — HALI TANLANMAGAN, `'unknown'` — «bilmayman, rahbar hal
+ * qilsin». Ikkalasi bitta qiymat bo'lganda «Bilmayman» ni tanlab
+ * bo'lmasdi: u tanlangandek ko'rinardi, tugma esa o'chiq turaverardi.
+ */
+type Disposition = 'rewash' | 'storage' | 'reschedule' | 'unknown';
 
 const DISPOSITIONS: { value: Disposition; icon: typeof Archive | null }[] = [
   { value: 'rewash', icon: RefreshCw },
   { value: 'storage', icon: Archive },
   { value: 'reschedule', icon: Truck },
-  { value: '', icon: null },
+  { value: 'unknown', icon: null },
 ];
 
 /**
@@ -47,7 +52,7 @@ export function DriverReturnSheet({
   const returnToStorage = useReturnToStorage();
   const returnForRewash = useReturnItemsForRewash();
 
-  const [disposition, setDisposition] = useState<Disposition>('');
+  const [disposition, setDisposition] = useState<Disposition | null>(null);
   const [itemIds, setItemIds] = useState<string[]>([]);
   const [category, setCategory] = useState('');
   const [note, setNote] = useState('');
@@ -56,7 +61,7 @@ export function DriverReturnSheet({
 
   useEffect(() => {
     if (!visible) return;
-    setDisposition('');
+    setDisposition(null);
     setItemIds([]);
     setCategory('');
     setNote('');
@@ -90,10 +95,12 @@ export function DriverReturnSheet({
     returnToStorage.mutate(
       {
         orderId: task.id,
-        disposition: (disposition || undefined) as
-          | 'storage'
-          | 'reschedule'
-          | undefined,
+        // «Bilmayman» — serverga taqdir yuborilmaydi: qabulda rahbar
+        // tanlaydi (backend uni YO'Q deb kutadi).
+        disposition:
+          disposition && disposition !== 'unknown'
+            ? (disposition as 'storage' | 'reschedule')
+            : undefined,
         note: note.trim() || undefined,
         expectedRetrievalAt:
           disposition === 'storage' ? expectedAt || undefined : undefined,
@@ -123,7 +130,7 @@ export function DriverReturnSheet({
     >
       <View className="overflow-hidden rounded-xl border border-border">
         {DISPOSITIONS.map(({ value, icon }, index) => {
-          const key = value || 'unknown';
+          const key = value;
           return (
             <View key={key}>
               {index > 0 ? <Divider /> : null}

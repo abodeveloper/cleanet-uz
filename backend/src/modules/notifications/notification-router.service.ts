@@ -14,8 +14,10 @@ import {
 } from '../../common/enums';
 import { OrderActivityEvent } from '../../common/events/order-activity.event';
 import { businessDateTimeLabel } from '../../common/utils/business-time.util';
+import { liveOrderItems } from '../../common/utils/order-items.util';
 import { Company } from '../../entities/company.entity';
 import { Order } from '../../entities/order.entity';
+import { OrderItem } from '../../entities/order-item.entity';
 import { NotificationRecipientsService } from './notification-recipients.service';
 import { RoutedNotification, RoutingResult } from './notification.types';
 import { COPY } from '../telegram-bot/telegram-copy';
@@ -459,7 +461,9 @@ export class NotificationRouterService {
           // tashqari aktyor faqat OXIRGI buyumni qadoqlagan xodim edi —
           // uni «qadoqlagan» deb ko'rsatish chalg'ituvchi.
           const staff = await this.recipients.operatorsAndAdmins(companyId);
-          const itemCount = order.items?.length ?? 0;
+          // Son ham TIRIK buyumlar bo'yicha: chiqib ketgani yetkazilmaydi,
+          // ya'ni «4 ta» deb yozish operatorni chalg'itardi.
+          const itemCount = this.liveItems(order).length;
 
           this.addAll(result, staff, {
             category: NotificationCategory.ORDER,
@@ -1299,7 +1303,12 @@ export class NotificationRouterService {
         // Xabar BIRINCHI NAVBATDA haydovchiga: u hali yaqin va buyum
         // mashinasida bo'lishi mumkin. Rahbar/operator nazorat uchun.
         const driverId = this.metaStr(event, 'driverId');
-        const watchers = await this.recipients.operatorsAndAdmins(companyId);
+        // Nomuvofiqlik ham yo'qotish ISHINI ochadi, shuning uchun uni hal
+        // qiladigan xodimlar ham nazoratchilar ro'yxatida.
+        const watchers = this.mergeRecipients(
+          await this.recipients.operatorsAndAdmins(companyId),
+          await this.recipients.lossResolvers(companyId),
+        );
         const note = this.metaStr(event, 'note');
 
         // Rahbar uchun IKKI odam ham kerak: kim qabul qilyapti (aktyor) va
@@ -1422,7 +1431,13 @@ export class NotificationRouterService {
       case OrderActivityType.ORDER_ITEM_LOST: {
         // Rahbar/operator DARHOL bilishi kerak: qidiruv oxirgi ma'lum
         // bosqichdan boshlanadi va mijoz bilan gaplashish kerak bo'ladi.
-        const staff = await this.recipients.operatorsAndAdmins(companyId);
+        // Yo'qotishni HAL QILADIGAN xodimlar ham ro'yxatda: huquq
+        // sozlanadi va u operator/rahbar bo'lmasligi mumkin (kassir),
+        // o'shanda ochilgan ish haqida hech kim xabar topmasdi.
+        const staff = this.mergeRecipients(
+          await this.recipients.operatorsAndAdmins(companyId),
+          await this.recipients.lossResolvers(companyId),
+        );
         // Oxirgi ma'lum bosqich ATAYLAB xabarda emas: u xom holat kodi
         // (`packaged`) bo'lib chiqardi. U buyum sahifasida va jurnalda
         // yorliq bilan ko'rinadi — xabarning vazifasi «qidirishni boshlang».
@@ -1441,7 +1456,13 @@ export class NotificationRouterService {
       }
 
       case OrderActivityType.ORDER_ITEM_FOUND: {
-        const staff = await this.recipients.operatorsAndAdmins(companyId);
+        // Yo'qotish ishini yuritadiganlar ham bilishi kerak — ular ochiq
+        // ishni kuzatadi; faqat operator/rahbarga yuborilsa kassir
+        // `LOSS_RESOLVE` bilan ishni «topildi» deb ko'rmasdan qolardi.
+        const staff = this.mergeRecipients(
+          await this.recipients.operatorsAndAdmins(companyId),
+          await this.recipients.lossResolvers(companyId),
+        );
         this.addAll(result, staff, {
           category: NotificationCategory.SYSTEM,
           type: event.activityType,
@@ -1452,6 +1473,57 @@ export class NotificationRouterService {
             `Topdi: ${who}`,
           ),
           data: data('item_found', { shortId: event.shortId ?? '' }),
+        });
+        break;
+      }
+
+      case OrderActivityType.LOSS_CASE_RESOLVED: {
+        // Natija — rahbarga: yo'qotish qanday yopilgani (tovon to'landimi,
+        // zararga yozildimi) moliyaviy qaror va u nazoratda qolishi kerak.
+        const staff = this.mergeRecipients(
+          await this.recipients.admins(companyId),
+          await this.recipients.lossResolvers(companyId),
+        );
+        // Natija KODI yuboriladi, tayyor matn emas — nom foydalanuvchi
+        // tilida frontendda qo'yiladi.
+        const outcome = this.metaStr(event, 'outcome');
+        this.addAll(result, staff, {
+          category: NotificationCategory.SYSTEM,
+          type: event.activityType,
+          title: `Yo'qotish ishi yopildi — #${n}`,
+          body: facts(
+            event.shortId ? `Buyum: ${event.shortId}` : null,
+            customerLine,
+            `Yopdi: ${who}`,
+          ),
+          data: data('loss_case_resolved', {
+            shortId: event.shortId ?? '',
+            ...(outcome ? { outcome } : {}),
+          }),
+        });
+        break;
+      }
+
+      case OrderActivityType.LOSS_CASE_REOPENED: {
+        const staff = this.mergeRecipients(
+          await this.recipients.admins(companyId),
+          await this.recipients.lossResolvers(companyId),
+        );
+        const reason = this.metaStr(event, 'reason');
+        this.addAll(result, staff, {
+          category: NotificationCategory.SYSTEM,
+          type: event.activityType,
+          title: `Yo'qotish ishi qayta ochildi — #${n}`,
+          body: facts(
+            event.shortId ? `Buyum: ${event.shortId}` : null,
+            customerLine,
+            reason ? `Sabab: ${reason}` : null,
+            `Ochdi: ${who}`,
+          ),
+          data: data('loss_case_reopened', {
+            shortId: event.shortId ?? '',
+            ...(reason ? { note: reason } : {}),
+          }),
         });
         break;
       }
@@ -1778,6 +1850,16 @@ export class NotificationRouterService {
     result.inApp.push({ recipientId, ...base });
   }
 
+  /**
+   * Ikki ro'yxatni birlashtiradi, takrorini tashlaydi.
+   *
+   * Bir odam ikkala rolda ham bo'lishi mumkin (rahbar + yo'qotishni hal
+   * qiluvchi), o'shanda `addAll` unga bir xil xabarni IKKI marta yozardi.
+   */
+  private mergeRecipients(...lists: string[][]): string[] {
+    return [...new Set(lists.flat())];
+  }
+
   private addAll(
     result: RoutingResult,
     recipientIds: string[],
@@ -1853,12 +1935,27 @@ export class NotificationRouterService {
     };
   }
 
+  /**
+   * Buyurtma tayyormi — TIRIK buyumlar bo'yicha.
+   *
+   * Qoida `syncOrderStatus` bilan BIR XIL bo'lishi shart: u ham chiqib
+   * ketgan buyumni (bekor qilingan / yo'qolgan) sanamaydi. Ilgari bu yerda
+   * `items.every(...)` turardi va bitta bekor qilingan buyum «Buyurtma
+   * tayyor» xabarini butunlay o'chirib qo'yardi: buyurtma holati
+   * `packaged` bo'lib «Tayyor buyurtmalar» navbatiga tushar, operatorga
+   * esa hech qanday xabar bormasdi.
+   */
   private allItemsPackaged(order: Order): boolean {
-    const items = order.items ?? [];
-    if (items.length === 0) return false;
-    return items.every(
+    const live = this.liveItems(order);
+    if (live.length === 0) return false;
+    return live.every(
       (item) => item.itemStatus === OrderLifecycleStatus.PACKAGED,
     );
+  }
+
+  /** Hisobga kiradigan buyumlar — chiqib ketganlari tashlanadi. */
+  private liveItems(order: Order): OrderItem[] {
+    return liveOrderItems(order.items);
   }
 
   private metaId(event: OrderActivityEvent, key: string): string | null {

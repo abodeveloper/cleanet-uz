@@ -10,7 +10,12 @@ import {
 import { canAccessIntake } from "@/lib/role-access";
 import type { IntakeOrder } from "@/modules/orders";
 import { resolveOrderHighlightTone } from "@/modules/orders/utils/order-highlight";
-import { useConfirmIntake, useReceiveCustomerIntake } from "@/modules/orders";
+import {
+  suggestExpressSlot,
+  useConfirmIntake,
+  useIntakeLocations,
+  useReceiveCustomerIntake,
+} from "@/modules/orders";
 import { PickupLinesSheet } from "~/features/tasks/PickupLinesSheet";
 import { DriverAdvanceSheet } from "~/features/tasks/DriverAdvanceSheet";
 import { queryKeys } from "~/api";
@@ -33,10 +38,20 @@ import { useFormatDate, useLabels, useTranslation } from "~/i18n";
 import { isFieldRequired, isFieldVisible } from "~/lib/field-rules";
 import { fromDatetimeLocalValue } from "~/lib/format-date";
 import { canSubmitRewash } from "~/lib/rewash-submit";
+import { liveItems } from "@/modules/orders/utils/terminal-item";
+import {
+  hasWarehouseOrigin,
+  warehouseOriginSlot,
+} from "@/modules/orders/utils/warehouse-origin";
 import { useDebouncedValue } from "~/lib/use-debounced-value";
 import { useInfiniteList } from "~/lib/use-infinite-list";
 import { useCurrentRole } from "~/stores/auth-store";
 import { OrderHighlightStrip } from "~/features/orders/OrderHighlightStrip";
+import {
+  IntakeLocationPicker,
+  RackPicker,
+  WarehouseLocationPicker,
+} from "~/features/orders/SlotPicker";
 
 /**
  * «Sexga qabul» — haydovchi keltirgan yoki mijoz o‘zi olib kelgan buyumlarni
@@ -138,14 +153,60 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
   const [open, setOpen] = useState(false);
   const [customerOpen, setCustomerOpen] = useState(false);
   const [advanceOpen, setAdvanceOpen] = useState(false);
-  const [location, setLocation] = useState("");
+  /**
+   * Sexdagi joy. `null` = odam hali tanlamagan — bunda tezkor/shoshilinch
+   * buyurtmaga «tezkor uchun» ajratilgan joylardan eng bo'shi taklif
+   * qilinadi (majburiy emas).
+   */
+  const [location, setLocation] = useState<string | null>(null);
+  const { data: intakeMap } = useIntakeLocations();
+  const needsFastIntake = order.orderType === "express" || order.isUrgent;
+  const intakeSuggestion = needsFastIntake
+    ? suggestExpressSlot(intakeMap)
+    : "";
+  const effectiveLocation = location ?? intakeSuggestion ?? "";
   const [disposition, setDisposition] = useState<string>("");
+  /*
+   * Qayta yetkazishda buyum qaysi javonga qo'yildi. Eski javon band
+   * bo'lishi mumkin, shuning uchun oldingisi TAKLIF qilinadi — majburiy
+   * emas, o'chirib boshqasini yozish mumkin.
+   */
+  /*
+    Buyumlar BIR NECHTA javonda turgan bo'lishi mumkin. Taklif faqat
+    hammasi bitta joyda bo'lganda beriladi; bir nechta bo'lsa ular sanab
+    o'tiladi va odam o'zi tanlaydi (qabulda BITTA javon yoziladi).
+  */
+  const previousRacks = [
+    ...new Set(
+      liveItems(order.items ?? [])
+        .map((item) => item.rackNumber?.trim())
+        .filter((rack): rack is string => Boolean(rack)),
+    ),
+  ].sort();
+  const previousRack = previousRacks.length === 1 ? previousRacks[0] : "";
+  const [rackNumber, setRackNumber] = useState("");
+  /*
+   * Omborga qo'yishda joy shu yerda so'raladi: qabul qiluvchi gilamni
+   * qo'lida ushlab turibdi va qaysi javonga qo'yishini biladi. Ombordan
+   * chiqib qaytgan buyumda oldingi joy taklif qilinadi.
+   * Joy maydoni o'chirilgan korxonada `*` belgisi kelishi mumkin — u
+   * slot emas, faqat «ombordan» degani.
+   */
+  const previousWarehouse = warehouseOriginSlot(
+    order.previousWarehouseLocation,
+  );
+  const [warehouseLocation, setWarehouseLocation] = useState("");
   const [category, setCategory] = useState("");
   const [note, setNote] = useState("");
   const [expectedAt, setExpectedAt] = useState("");
 
   const locationVisible = isFieldVisible("intake_location", fieldRules);
   const locationRequired = isFieldRequired("intake_location", fieldRules);
+  // Qayta yetkazishda javon — «qadoqlash javoni» sozlamasi bo'yicha.
+  const rackVisible = isFieldVisible("packaging_rack", fieldRules);
+  const rackRequired = isFieldRequired("packaging_rack", fieldRules);
+  const whVisible = isFieldVisible("warehouse_location", fieldRules);
+  const whRequired = isFieldRequired("warehouse_location", fieldRules);
   const customerWaiting =
     order.status === "pending" && order.pickupMode === "customer";
   const customerIntake =
@@ -166,11 +227,22 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
   });
 
   const openAccept = () => {
-    setLocation("");
-    setDisposition("");
+    setLocation(null);
+    // Odatiy taqdir — web bilan bir xil: ombordan kelgan → omborga,
+    // aks holda qayta yetkazish. Bo'sh qoldirish operatorni har safar
+    // qo'lda tanlashga majbur qilardi.
+    setDisposition(
+      needsDisposition
+        ? hasWarehouseOrigin(order.previousWarehouseLocation)
+          ? "storage"
+          : "reschedule"
+        : "",
+    );
     setCategory("");
     setNote("");
     setExpectedAt("");
+    setRackNumber("");
+    setWarehouseLocation("");
     setOpen(true);
   };
 
@@ -339,6 +411,79 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
               />
             ) : null}
 
+            {/*
+              «Sexdagi joy» faqat buyum SEXDA qoladigan taqdirda: qayta
+              yuvishga. Omborga qo'yishda joyni keyinroq ombor xodimi
+              kiritadi, qayta yetkazishda esa javon alohida so'raladi.
+            */}
+            {disposition === "rewash" && locationVisible ? (
+              <IntakeLocationPicker
+                label={t("tasks.intake.locationLabel")}
+                value={effectiveLocation}
+                onChange={setLocation}
+                required={locationRequired}
+                suggestion={intakeSuggestion}
+                suggestionHint={
+                  intakeSuggestion
+                    ? t("rackPicker.expressSuggested", {
+                        code: intakeSuggestion,
+                      })
+                    : undefined
+                }
+              />
+            ) : null}
+
+            {disposition === "storage" && whVisible ? (
+              <WarehouseLocationPicker
+                label={t(
+                  "orderDetail.physicalLocationLabels.warehouse_location",
+                )}
+                value={warehouseLocation}
+                onChange={setWarehouseLocation}
+                required={whRequired}
+                suggestion={previousWarehouse ?? undefined}
+                suggestionHint={
+                  previousWarehouse
+                    ? t("rackPicker.previousHint", { code: previousWarehouse })
+                    : undefined
+                }
+              />
+            ) : null}
+            {disposition === "storage" ? (
+              <DatetimeField
+                label={t("tasks.warehouse.expectedLabel")}
+                value={expectedAt}
+                onChange={setExpectedAt}
+              />
+            ) : null}
+            {disposition === "reschedule" && rackVisible ? (
+              <RackPicker
+                label={t("tasks.intake.rackTitle")}
+                value={rackNumber}
+                onChange={setRackNumber}
+                required={rackRequired}
+                // Oldingi javon — TAKLIF: bo'sh qoldirilsa o'sha olinadi.
+                suggestion={previousRack}
+                suggestionHint={
+                  previousRacks.length > 1
+                    ? t("tasks.intake.rackPreviousMany", {
+                        places: previousRacks.join(", "),
+                      })
+                    : previousRack
+                      ? t("rackPicker.previousHint", { code: previousRack })
+                      : undefined
+                }
+              />
+            ) : null}
+
+            {/*
+              IZOH — HAR TANLOVNING MAYDONLARIDAN KEYIN. Ilgari u tanlov
+              bilan o'sha tanlovning maydonlari (ombor joyi, javon)
+              ORASIDA turardi va odam qaysi maydon qaysi tanlovga
+              tegishli ekanini taxmin qilishga majbur bo'lardi. Qoida
+              bitta: avval tanlangan taqdir nima so'rasa — o'shalar,
+              izoh esa oxirida (u hamma taqdirda bir xil).
+            */}
             {disposition ? (
               <TextField
                 label={
@@ -361,25 +506,27 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
                 required={disposition === "rewash" && category === "other"}
               />
             ) : null}
-
-            {disposition === "storage" ? (
-              <DatetimeField
-                label={t("tasks.warehouse.expectedLabel")}
-                value={expectedAt}
-                onChange={setExpectedAt}
-              />
-            ) : null}
           </>
         ) : null}
 
-        {locationVisible ? (
-          <TextField
+        {/*
+          Taqdir so'ralmaydigan oddiy qabul — «Sexdagi joy» yagona
+          maydon. Qayta yuvish shoxida u taqdir maydonlari ichida
+          so'raladi (yuqorida), aks holda odam tanlovni qilib bo'lgach
+          yana bir maydonga duch kelardi.
+        */}
+        {locationVisible && !needsDisposition ? (
+          <IntakeLocationPicker
             label={t("tasks.intake.locationLabel")}
-            placeholder={t("tasks.intake.locationPlaceholder")}
-            hint={t("tasks.intake.locationHint")}
-            value={location}
-            onChangeText={setLocation}
+            value={effectiveLocation}
+            onChange={setLocation}
             required={locationRequired}
+            suggestion={intakeSuggestion}
+            suggestionHint={
+              intakeSuggestion
+                ? t("rackPicker.expressSuggested", { code: intakeSuggestion })
+                : undefined
+            }
           />
         ) : null}
 
@@ -390,10 +537,22 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
           haptic="success"
           loading={acceptBusy}
           disabled={
-            (locationRequired && !location.trim()) ||
+            // Ko'rinmaydigan majburiy maydon tugmani o'chirib qo'ymasin.
+            (locationRequired &&
+              locationVisible &&
+              (!needsDisposition || disposition === "rewash") &&
+              !effectiveLocation.trim()) ||
             (needsDisposition && !disposition) ||
             (disposition === "rewash" &&
-              !canSubmitRewash(category as never, note))
+              !canSubmitRewash(category as never, note)) ||
+            (disposition === "reschedule" &&
+              rackVisible &&
+              rackRequired &&
+              !(rackNumber.trim() || previousRack)) ||
+            (disposition === "storage" &&
+              whVisible &&
+              whRequired &&
+              !(warehouseLocation.trim() || previousWarehouse))
           }
           onPress={async () => {
             try {
@@ -402,7 +561,10 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
               }
               await confirmIntake.mutateAsync({
                 orderId: order.id,
-                intakeLocation: location.trim() || undefined,
+                intakeLocation:
+                  !needsDisposition || disposition === "rewash"
+                    ? effectiveLocation.trim() || undefined
+                    : undefined,
                 disposition: (disposition || undefined) as
                   | "storage"
                   | "rewash"
@@ -413,6 +575,16 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
                 expectedRetrievalAt:
                   disposition === "storage"
                     ? (fromDatetimeLocalValue(expectedAt) ?? undefined)
+                    : undefined,
+                // Bo'sh qoldirilsa oldingi javon saqlanadi.
+                rackNumber:
+                  disposition === "reschedule" && rackVisible
+                    ? rackNumber.trim() || previousRack || undefined
+                    : undefined,
+                // Bo'sh qoldirilsa oldingi ombor joyi taklifi olinadi.
+                warehouseLocation:
+                  disposition === "storage" && whVisible
+                    ? warehouseLocation.trim() || previousWarehouse || undefined
                     : undefined,
               });
               setOpen(false);

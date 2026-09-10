@@ -33,6 +33,9 @@ describe('korxona vaqt sozlamalari', () => {
       standard_lead_days: 3,
       express_lead_days: 1,
       promise_hour: 18,
+      // Yo'qotish tergovi muddati — `*_lead_days` bilan bir xil sabab:
+      // yangi imkoniyat, butunlay o'chirish 0 orqali.
+      loss_investigation_days: 3,
     });
     expect(resolved).toEqual(COMPANY_TIMING_DEFAULTS);
   });

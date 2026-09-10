@@ -60,11 +60,11 @@ export const ru: TranslationSchema = {
     notSet: 'Не указано',
     error: { generic: 'Не удалось загрузить данные' },
     brand: {
-      name: 'SmartWash ERP',
-      shortName: 'SmartWash',
-      tagline: 'Платформа управления бизнесом',
-      platform: 'ERP Platform',
-      copyright: '© 2026 SmartWash ERP',
+      name: 'Cleanet',
+      shortName: 'Cleanet',
+      tagline: 'Управление ковромоечным бизнесом',
+      platform: 'Платформа',
+      copyright: '© 2026 Cleanet',
     },
     actions: {
       save: 'Сохранить',
@@ -219,8 +219,10 @@ export const ru: TranslationSchema = {
       paymentSaved: 'Выплата записана',
       paymentUpdated: 'Выплата обновлена',
       paymentDeleted: 'Выплата удалена',
-      adjustmentSaved: 'Бонус/штраф записан',
-      adjustmentDeleted: 'Бонус/штраф удалён',
+      bonusSaved: 'Бонус записан',
+      penaltySaved: 'Штраф записан',
+      bonusDeleted: 'Бонус удалён',
+      penaltyDeleted: 'Штраф удалён',
       printBlocked:
         'Окно печати не открылось. Разрешите всплывающие окна для этого сайта и попробуйте снова.',
     },
@@ -254,6 +256,8 @@ export const ru: TranslationSchema = {
       split: 'Подзаказ успешно создан',
       storageRequested: 'Заказ отправлен на склад',
       returnedToStorage: 'Заказ возвращён на склад',
+      returnHandoverUndone: 'Возврат отменён — вещь осталась у вас',
+      pickupHandoverUndone: 'Сдача в цех отменена — вещь осталась у вас',
       returnedForRewash: 'Предмет(ы) возвращены на перестирку',
       cancelled: 'Заказ отменён',
       intakeConfirmed: 'Принято в цех',
@@ -323,6 +327,8 @@ export const ru: TranslationSchema = {
       itemNotArrived: 'Предмет отмечен как «не доехал» — водитель уведомлён',
       itemsAddedAtIntake: 'Предмет добавлен — водитель и руководитель уведомлены',
       itemLost: 'Предмет отмечен как потерянный',
+      itemMissingAtDispatch:
+        'Предмет отмечен как «не найден при выдаче» — открыто дело о потере',
       itemFound: 'Предмет возвращён в процесс',
     },
     followUps: {
@@ -383,6 +389,206 @@ export const ru: TranslationSchema = {
       avatarRemoved: 'Фото профиля удалено',
     },
   },
+  losses: {
+    title: 'Потери',
+    subtitle: 'Дела по потерянным и не доехавшим до цеха предметам',
+    sections: { open: 'Открытые', closed: 'Закрытые', all: 'Все' },
+    counts: {
+      overdue: 'Просрочено: {{count}}',
+    },
+    empty: {
+      open: {
+        title: 'Открытых дел нет',
+        description: 'Нерешённых вопросов по потерям не осталось.',
+      },
+      closed: {
+        title: 'Закрытых дел нет',
+        description: 'Ни одна потеря пока не закрыта с итогом.',
+      },
+      all: {
+        title: 'Потери не зафиксированы',
+        description: 'Дело откроется здесь, когда предмет отметят потерянным или не доехавшим до цеха.',
+      },
+    },
+    status: { open: 'Открыто', resolved: 'Закрыто' },
+    kind: {
+      not_arrived: 'Не доехал до цеха',
+      missing_at_dispatch: 'Не найден при выдаче',
+      lost: 'Потерян',
+    },
+    outcome: {
+      found: 'Найден',
+      compensated: 'Компенсация будет',
+      written_off: 'Без компенсации',
+      entry_error: 'Ошибочная запись',
+    },
+    columns: {
+      item: 'Предмет',
+      order: 'Заказ',
+      customer: 'Клиент',
+      trace: 'Где и когда',
+      result: 'Итог',
+      caseInfo: 'Дело',
+      due: 'Срок',
+      itemAmount: 'Сумма стирки',
+      netLoss: 'Чистый убыток',
+    },
+    netLossHint: 'Компенсация {{compensated}} − Штраф {{penalty}}',
+    netLossNone: 'Убытка нет',
+    netLossPending: 'Пока нет',
+    netLossCompChip: 'Комп. {{amount}}',
+    netLossPenaltyChip: 'Штраф {{amount}}',
+    closedOn: 'Закрыто: {{when}}',
+    closedByLine: 'Закрыл: {{who}}',
+    openedAs: 'Тип дела: {{kind}}',
+    meta: {
+      kind: 'Тип',
+      closed: 'Закрыто',
+      compensation: 'Компенсация',
+      penalty: 'Штраф',
+    },
+    trace: {
+      title: 'След поиска',
+      lastSeen: 'Последнее действие',
+      marked: 'Отмечен как потерянный',
+      markedByKind: {
+        not_arrived: 'Отмечен как не доехавший до цеха',
+        missing_at_dispatch: 'Отмечен как не найденный при выдаче',
+        lost: 'Отмечен как потерянный',
+      },
+      dispatchContext:
+        'Заказ должен был выдаваться из цеха — ковёр не найден на стеллаже/складе. Точная минута потери неизвестна; потерян в промежутке ниже.',
+      stageUnknown: 'Этап неизвестен',
+      gap: 'Потерян в этом промежутке',
+      hint: 'Планирование доставки сюда не входит — оно не означает, что ковёр брали в руки.',
+      noLastSeen: 'Физическое действие не записано — начните поиск от момента отметки.',
+      action: {
+        pending: 'Открыл заказ',
+        in_transit: 'Выехал забирать',
+        pending_intake: 'Отметил сдачу в цех',
+        queued: 'Принял в цех',
+        washing: 'Начал стирку',
+        washed: 'Постирал и поставил сушиться',
+        packaging: 'Начал упаковку',
+        packaged: 'Поставил на стеллаж упаковки',
+        pending_storage: 'Начал размещение на складе',
+        in_storage: 'Поставил на склад',
+        ready_for_delivery: 'Перевёл в «готов к доставке»',
+        out_for_delivery: 'Взял на доставку',
+        completed: 'Перевёл клиенту',
+        fallback: 'Перевёл в статус «{{stage}}»',
+        unknown: 'Последнее действие не записано',
+      },
+    },
+    overdue: 'Срок истёк',
+    noDue: 'Срок не задан',
+    searchPlaceholder: 'Номер заказа, клиент или код предмета',
+    actions: {
+      resolve: 'Закрыть дело',
+      reopen: 'Открыть снова',
+      found: 'Найден',
+      detail: 'Подробнее',
+      addCompensation: 'Записать компенсацию',
+      selectPenaltyWorker: 'Выберите сотрудника',
+      addPenalty: 'Записать штраф',
+      openItem: 'Страница предмета',
+      backToList: 'К списку потерь',
+      openOrder: 'Открыть заказ',
+    },
+    foundConfirm: {
+      title: 'Предмет найден?',
+      description:
+        '{{shortId}} (#{{orderNumber}}) вернётся в процесс, а дело о потере закроется со статусом «Найден».',
+      moneyWarning:
+        'По этому делу уже есть компенсация или штраф. Они не снимаются автоматически — после «Найден» проверьте их на странице дела.',
+      orderReopenWarning:
+        'Заказ уже закрыт. Найденный предмет снова попадёт в счёт, и заказ может снова открыться для повторной доставки.',
+    },
+    resolve: {
+      title: 'Как закрыть дело?',
+      outcomeLabel: 'Выплатим компенсацию клиенту?',
+      conclusionLabel: 'Заключение — что выяснено и что сделано',
+      conclusionPlaceholder: 'Например: ковёр не найден, с клиентом согласована компенсация',
+      submit: 'Закрыть дело',
+      moneyHint: 'Здесь только решение. Компенсацию или штраф запишите в блоке «Компенсация и штраф».',
+      hint: {
+        compensated:
+          'Да — клиенту выплатят компенсацию из кассы. Сумма могла быть записана заранее.',
+        written_off:
+          'Нет — клиенту компенсацию не платим. Дело закрывается этим решением.',
+      },
+    },
+    reopen: {
+      title: 'Открыть дело снова',
+      hint: 'Чтобы поправить компенсацию или штраф. Прежний итог останется в журнале; записи не удаляются.',
+      reasonLabel: 'Почему открываете снова',
+      reasonPlaceholder: 'Например: с клиентом согласовали компенсацию, нужно дописать',
+      submit: 'Открыть снова',
+    },
+    detail: {
+      title: 'Дело о потере',
+      caseTitle: 'Что произошло',
+      notFound: 'Дело о потере не найдено',
+      reason: 'Причина',
+      noReason: 'Причина не указана.',
+      openedBy: 'Отметил',
+      closedBy: 'Закрыл',
+      conclusion: 'Заключение',
+      moneyTitle: 'Компенсация и штраф',
+      moneyHint: 'Компенсация — деньги клиенту из кассы. Штраф — из зарплаты виновного. Оба необязательны; пока дело открыто, можно править. После закрытия — «Открыть снова».',
+      itemTitle: 'Предмет',
+      itemHint: 'Размер и последние места для поиска. Команда цеха и сессии — на странице предмета.',
+      service: 'Услуга',
+      historyTitle: 'Закрытие и повторное открытие',
+      historyResolved: 'Закрыто',
+      historyReopened: 'Открыто снова',
+      previousConclusion: 'Предыдущее заключение',
+      compensationNote: 'Компенсация за потерянный предмет — {{shortId}}',
+      noMoney: 'Пока нет ни компенсации, ни штрафа.',
+      noCompensation: 'Компенсация не записана.',
+      noPenalty: 'Штраф не записан.',
+      compensation: 'Компенсация клиенту',
+      penalty: 'Штраф сотруднику',
+      penaltyTo: 'Кому',
+      recordedBy: 'Записал',
+      unknownStaff: 'Не указано',
+    },
+    toast: {
+      resolved: 'Дело закрыто',
+      reopened: 'Дело снова открыто',
+    },
+  },
+  rules: {
+    title: 'Правила распорядка',
+    description: 'Внутренние правила компании и обязанности сотрудников',
+    disabled: 'В этой компании раздел правил не используется.',
+    views: { mine: 'Для меня', all: 'Все' },
+    empty: 'Правила пока не записаны.',
+    emptyMine: 'К вам правила не относятся. Все правила — во вкладке «Все».',
+    forEveryone: 'Всем',
+    customized: 'Текст компании',
+    addSection: 'Добавить раздел',
+    newSection: 'Новый раздел',
+    editSection: 'Изменить раздел',
+    sectionTitle: 'Заголовок',
+    sectionTitlePlaceholder: 'Например: Рабочее время и дисциплина',
+    sectionBody: 'Текст',
+    formattingHint: '«## » — заголовок, «- » — список, «1. » — шаги, **две звёздочки** — выделение.',
+    audience: 'Кому показывать',
+    audienceHint: 'Если ничего не выбрано — раздел видят все сотрудники.',
+    saved: 'Сохранено',
+    announce: 'Сообщить сотрудникам',
+    announced: 'Уведомлено сотрудников: {{count}}',
+    resetAll: 'Вернуть всё к шаблону',
+    resetAllHint: 'Все изменения будут отменены и вернётся стандартный текст. Разделы, добавленные компанией, тоже удалятся.',
+    resetSection: 'Вернуть текст шаблона',
+    remove: 'Убрать из списка',
+    removeTitle: 'Убрать раздел?',
+    removeTemplateHint: 'Раздел шаблона будет скрыт — текст сохранится и его можно вернуть.',
+    removeCustomHint: 'Это собственный раздел компании — он удалится безвозвратно.',
+    moveUp: 'Вверх',
+    moveDown: 'Вниз',
+  },
   nav: {
     platformOutbox: 'Очередь событий',
     platformAudit: 'Журнал платформы',
@@ -411,6 +617,8 @@ export const ru: TranslationSchema = {
     services: 'Услуги',
     serviceDetail: 'Детали услуги',
     users: 'Сотрудники',
+    rules: 'Правила',
+    losses: 'Потери',
     companies: 'Компании',
     settings: 'Настройки',
     cashHandover: 'Приём платежа',
@@ -973,7 +1181,7 @@ export const ru: TranslationSchema = {
       hintTopWorkService:
         'Услуга, которую сотрудник чаще всего завершал за период (по числу изделий).',
       hintRewashPenalty: 'Штраф за перестирку за выбранный период.',
-      hintStored: 'Заказы, которые упаковщик разместил на складе.',
+      hintStored: 'Заказы, размещённые на складе.',
       hintPickups: 'Заказы, которые водитель забрал у клиентов.',
       hintDeliveries: 'Заказы, которые водитель доставил клиентам.',
       hintCash: 'Наличные, которые водитель собрал у клиентов при доставке.',
@@ -1169,7 +1377,7 @@ export const ru: TranslationSchema = {
     paidAdvance: 'Выданный аванс',
     paidSettlement: 'Расчёт',
     paidReimbursement: 'Возврат расхода',
-    adjustmentsTitle: 'Детали бонусов / штрафов',
+    adjustmentsTitle: 'Детали бонусов и штрафов',
     paymentsTitle: 'Детали выплат',
     balanceCue:
       'Сколько платить сотруднику сейчас? → Остаток в «Счёте сотрудника». Там начислено ± бонус/штраф − выплачено.',
@@ -1272,6 +1480,7 @@ export const ru: TranslationSchema = {
       unreimbursedEmpty: 'Нет невозмещённых расходов',
       amount: 'Сумма',
       note: 'Примечание',
+      notePlaceholder: 'Например: аванс / расчёт',
       save: 'Сохранить',
       ledger: 'Журнал операций',
       ledgerHint:
@@ -1279,7 +1488,7 @@ export const ru: TranslationSchema = {
       ledgerSearchPlaceholder: 'Примечание, тип, сумма или дата...',
       ledgerFilterAll: 'Все',
       ledgerFilterAccrual: 'Зарплата',
-      ledgerFilterAdjustment: 'Бонус / штраф',
+      ledgerFilterAdjustment: 'Бонусы и штрафы',
       ledgerFilterPayment: 'Выплаты',
       ledgerFilterExpense: 'Расходы',
       addPayment: 'Добавить выплату',
@@ -1291,22 +1500,32 @@ export const ru: TranslationSchema = {
       noTx: 'Пока нет записей',
     },
     adjustment: {
-      open: 'Бонус / штраф',
-      title: 'Записать бонус или штраф',
-      description:
-        'Бонус обычно записывается как выданный наличными — долг не растёт. Снимите галочку, чтобы только начислить. В итог закрытия зарплаты не входит.',
+      openBonus: 'Бонус',
+      openPenalty: 'Штраф',
+      titleBonus: 'Записать бонус',
+      titlePenalty: 'Записать штраф',
+      titleLostItem: 'Штраф за потерянный предмет',
+      descriptionBonus:
+        'Обычно записывается как выданный наличными — долг не растёт. Снимите галочку, чтобы только начислить. В итог закрытия зарплаты не входит.',
+      descriptionPenalty:
+        'Сумма списывается с баланса сотрудника. В итог закрытия зарплаты не входит.',
+      descriptionLostItem:
+        'Здесь только штраф за потерянный предмет. Сумма списывается с баланса сотрудника.',
       type: 'Тип',
       bonus: 'Бонус (+)',
       penalty: 'Штраф (−)',
       amount: 'Сумма',
       note: 'Причина / примечание',
-      notePlaceholder: 'Например: за хороший результат',
+      notePlaceholderBonus: 'Например: за хороший результат',
+      notePlaceholderPenalty: 'Например: за потерянный предмет',
       noteHint: 'Примечание обязательно.',
       paidInCash: 'Выдано наличными',
       paidInCashHint:
         'Если снять — только начисление; потом «Выплата» (компания будет должна).',
-      deleteTitle: 'Удалить бонус/штраф',
-      deleteDesc: '{{type}} — {{amount}} будет удалена.',
+      deleteTitleBonus: 'Удалить бонус',
+      deleteTitlePenalty: 'Удалить штраф',
+      deleteDescBonus: 'Запись бонуса {{amount}} будет удалена.',
+      deleteDescPenalty: 'Запись штрафа {{amount}} будет удалена.',
     },
     close: {
       title: 'Закрыть зарплату',
@@ -1532,7 +1751,7 @@ export const ru: TranslationSchema = {
     pendingBonus: 'Ручной бонус',
     pendingBonusHint: 'Добавляется при следующем закрытии, затем обнуляется.',
     bonusHint:
-      'Выдать бонус: «Счета сотрудников» → сотрудник → «Бонус / штраф». Сразу попадает на счёт.',
+      'Выдать бонус: «Счета сотрудников» → сотрудник → «Бонус». Сразу попадает на счёт.',
   },
   finance: {
     summary: {
@@ -1663,7 +1882,7 @@ export const ru: TranslationSchema = {
       entity: {
         expense: 'Расход',
         employee_payment: 'Выплата сотруднику',
-        payroll_adjustment: 'Бонус/штраф',
+        payroll_adjustment: 'Бонус или штраф',
         payment: 'Платёж',
       },
       action: {
@@ -1804,7 +2023,10 @@ export const ru: TranslationSchema = {
     form: {
       title: 'Добавить расход',
       editTitle: 'Редактировать расход',
+      compensationTitle: 'Компенсация клиенту',
       description: 'Введите расход. Учитывается после подтверждения администратором.',
+      compensationDescription:
+        'Сумма клиенту за потерянный предмет. Категория фиксирована — «Компенсация клиенту».',
       amount: 'Сумма',
       category: 'Категория',
       categoryPlaceholder: 'Выберите категорию',
@@ -2015,7 +2237,7 @@ export const ru: TranslationSchema = {
       out_for_delivery: 'Водитель везёт заказ клиенту.',
       completed: 'Доставлено клиенту, заказ завершён.',
       pending_intake: 'Водитель привёз вещи в цех — ожидается личное подтверждение приёмки сотрудником.',
-      pending_storage: 'Клиент пока не хочет забирать — ожидается размещение упаковщиком на складе.',
+      pending_storage: 'Клиент пока не хочет забирать — ожидается размещение на складе.',
       in_storage: 'Заказ временно хранится на складе. Когда клиент будет готов, оператор запланирует доставку.',
     },
     driver: {
@@ -2025,7 +2247,7 @@ export const ru: TranslationSchema = {
       tabPool: 'Никому не назначено — любой водитель может взять.',
       tabAssigned: 'Назначено конкретному водителю.',
       tabEnRoute: 'Водитель в пути.',
-      tabInVan: 'Изделия записаны, в машине — в цех ещё не сданы.',
+      tabInVan: 'На забор: ковры записаны и лежат в машине — в цех ещё не сданы. На доставку: забраны из цеха, выезд ещё не начат.',
       tabDone: 'История выполненных задач.',
       pickupPending: 'Заказ создан; водитель может взять или отметить выезд.',
       pickupEnRoute: 'Водитель в пути к адресу клиента.',
@@ -2034,7 +2256,11 @@ export const ru: TranslationSchema = {
         'Водитель сдал изделия в цех — ожидается физическое подтверждение приёмки.',
       pickupAccepted: 'Физически принято в цехе — изделие в очереди стирки.',
       pickupDone: 'Физически принято в цехе — изделие в очереди стирки.',
+      deliveryPendingIntake:
+        'Водитель вернул заказ в цех (клиент не принял) — ожидается подтверждение приёмщика. До подтверждения вещь числится за водителем.',
       deliveryScheduled: 'Заказ упакован; время доставки назначено.',
+      deliveryInVan:
+        'Заказ забран из цеха и находится в машине — ожидается выезд к клиенту.',
       deliveryEnRoute: 'Водитель доставляет клиенту.',
       deliveryDone: 'Передано клиенту; заказ завершён.',
     },
@@ -2603,6 +2829,7 @@ export const ru: TranslationSchema = {
       noIntake: 'Нет ожидающих приёма',
       pendingStorage: 'Размещение на складе',
       noPendingStorage: 'Нет ожидающих размещения',
+      noDispatch: 'Нет заказов к выдаче',
       packagingQueue: 'Очередь упаковки',
       noPackagingQueue: 'Очередь пуста',
       pendingCashHandover: 'Ожидающие платежи',
@@ -2614,7 +2841,10 @@ export const ru: TranslationSchema = {
     title: 'Заказы',
     description: 'Список всех заказов и их статусы',
     searchPlaceholder: '№ заказа или имя клиента...',
-    filters: { status: 'Статус', orderType: 'Тип', urgent: 'Срочный', fulfillmentMode: 'Выполнение' },
+    filters: { status: 'Статус', orderType: 'Тип', urgent: 'Срочный', fulfillmentMode: 'Выполнение' , focus: 'Внимание'},
+    // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
+    stage: { closed: 'Закрытые' },
+    focus: { all: 'Все', today: 'Сегодня' },
     quickFilters: { all: 'Все', open: 'В работе', urgent: 'Срочные', express: 'Экспресс', overdue: 'Просроченные' },
     empty: { title: 'Заказов нет' },
     table: { orderNumber: 'Номер заказа', orderType: 'Тип', deadline: 'Срок', fulfillmentMode: 'Выполнение', attention: 'Внимание' },
@@ -2964,6 +3194,7 @@ export const ru: TranslationSchema = {
       },
       table: {
         customer: 'Клиент',
+        company_rules: 'Правила распорядка',
       },
     },
     status: {
@@ -3010,17 +3241,24 @@ export const ru: TranslationSchema = {
     loss: {
       title: 'Предмет потерян',
       unresolved: 'Не решено',
+      resolved: 'Дело закрыто',
       reason: 'Причина',
       lastStage: 'Последний известный этап',
       at: 'Отмечено',
       compensated: 'Компенсация клиенту',
       penalty: 'Штраф сотруднику',
       netLoss: 'Чистый убыток',
-      writeCompensation: 'Записать компенсацию',
+      writeCompensation: 'Расход: компенсация клиенту',
       addPenaltyFor: 'Штраф: {{name}}',
+      openCase: 'Открыть дело о потере',
+      openCaseClosed: 'Смотреть дело о потере',
       expenseNote: 'Компенсация за потерянный предмет — {{shortId}}',
-      hint: 'Сумма компенсации согласуется с клиентом, а виновный не всегда известен сразу — поэтому эти два шага не обязательны. Пока их нет, потеря считается нерешённой.',
+      hint: 'Компенсация, штраф и закрытие — на странице дела о потере.',
     },
+    workshopHistoryTitle: 'История работы в цехе',
+    workshopHistoryOpen: 'Открыть',
+    workshopHistoryHint:
+      'Предмет потерян — откройте, если нужна команда и сессии. Основная работа в деле о потере.',
     notFound: 'Изделие не найдено',
     infoTitle: 'Данные изделия',
     orderLink: 'Заказ #{{number}}',
@@ -3186,6 +3424,17 @@ export const ru: TranslationSchema = {
       packaging_rack: 'Полка после упаковки',
       warehouse_location: 'Место на складе',
     },
+    physicalState: {
+      warehouse: 'Заказ на складе',
+      packaging_rack: 'Заказ на полке упаковки',
+      released: 'Заказ выдан из цеха',
+      noLocation: 'место не указано',
+      deliveryPlanned:
+        'Доставка запланирована — остаётся на складе до выдачи из цеха',
+      deliveryNotPlanned: 'Доставка ещё не запланирована',
+      awaitingDispatch: 'Доставка запланирована — ожидается выдача из цеха',
+      releasedHint: 'На складе больше нет — идёт передача',
+    },
     cancel: {
       button: 'Отменить заказ',
       title: 'Отменить заказ',
@@ -3311,6 +3560,8 @@ export const ru: TranslationSchema = {
       dispatchStaffHanded: 'Цех выдал заказ',
       dispatchDriverReceived: 'Водитель подтвердил получение',
       dispatchUndone: 'Выдача отменена',
+      returnHandoverUndone: 'Водитель отменил возврат в цех — вещь осталась у него',
+      pickupHandoverUndone: 'Водитель отменил сдачу в цех — вещь осталась у него',
       orderStatusChanged: 'Статус заказа: {{from}} → {{to}}',
       orderCancelled: 'Заказ отменён{{fromStatus}}{{category}}{{reason}}',
       orderCancelledFrom: ' · статус: {{status}}',
@@ -3325,9 +3576,15 @@ export const ru: TranslationSchema = {
       orderItemFound: 'Предмет {{shortId}} найден — возвращён на этап «{{status}}»',
       orderItemNotArrived:
         'Предмет {{shortId}} не доехал до цеха — водитель уведомлён{{note}}',
+      lossCaseResolved:
+        'Дело о потере предмета {{shortId}} закрыто — результат: {{outcome}}{{conclusion}}',
+      lossCaseReopened:
+        'Дело о потере предмета {{shortId}} открыто снова{{previous}}{{reason}}',
       stageNote: ' · этап: {{status}}',
       lastSeenNote: ' · последний этап: {{status}}',
       reasonNote: ' · причина: {{reason}}',
+      previousOutcomeNote: ' · прежний результат: {{outcome}}',
+      conclusionNote: ' · вывод: {{conclusion}}',
       paymentRefunded: 'Платёж возвращён: {{amount}} ({{method}}){{reason}}',
       paymentRefundedPartial:
         'Платёж возвращён частично: {{amount}} ({{method}}){{reason}}',
@@ -3428,8 +3685,34 @@ export const ru: TranslationSchema = {
     },
     itemRemoval: {
       found: 'Найден — вернуть в процесс',
-      cancelledBadge: 'Отменён',
       wasMistake: 'Это была ошибка — отменить',
+      state: {
+        notArrived: {
+          label: 'Не доехал до цеха',
+          explain:
+            'Был в записи водителя, но до цеха не доехал. Предмет не удалён: ошибка это или реальная потеря — решает руководитель.',
+        },
+        missingAtDispatch: {
+          label: 'Не найден при выдаче',
+          explain:
+            'При выдаче из цеха не найден на стеллаже/складе. Клиент за него не платит.',
+        },
+        lost: {
+          label: 'Потерян',
+          explain:
+            'Отмечен как потерянный. Клиент за него не платит.',
+          explainFrom:
+            'Потерян на этапе «{{stage}}». Клиент за него не платит.',
+          stageOnly: 'Потерян на этапе «{{stage}}»',
+        },
+        cancelled: {
+          label: 'Отменён',
+          explain:
+            'Исключён из заказа — клиент за него не платит.',
+        },
+        reasonLabel: 'Причина',
+        notCounted: 'Не учитывается',
+      },
       cancel: {
         action: 'Отменить предмет',
         title: 'Исключить предмет из заказа',
@@ -3902,16 +4185,17 @@ export const ru: TranslationSchema = {
       pickupEmpty: 'Нет задач на забор',
       deliveryEmpty: 'Нет задач на доставку',
       pickedUpSection: 'Сдано в цех',
-      pickedUpEmpty: 'Нет заказов, сданных в цех',
+      pickedUpEmpty: 'Нет заказов, принятых цехом',
       stageFilter: 'Статус',
       tabs: {
         pickupPool: 'Неназначенные заказы',
         pickupAssigned: 'Назначено мне',
         pickupEnRoute: 'В пути',
         pickupInVan: 'В машине',
-        pickupPickedUp: 'Сдано в цех',
+        pickupPickedUp: 'Принято цехом',
         deliveryPool: 'Неназначенные заказы',
         deliveryAssigned: 'Назначено мне',
+        deliveryInVan: 'В машине',
         deliveryEnRoute: 'В пути',
         deliveryScheduled: 'Нужно доставить',
         deliveryDone: 'Доставлено',
@@ -3922,6 +4206,7 @@ export const ru: TranslationSchema = {
       pickupInVanEmpty: 'Нет заказов в машине',
       deliveryPoolEmpty: 'Нет неназначенных доставок',
       deliveryAssignedEmpty: 'Нет доставок, назначенных вам',
+      deliveryInVanEmpty: 'В вашей машине нет заказов к доставке',
       deliveryEnRouteEmpty: 'Нет активных доставок',
       deliveryDoneEmpty: 'Нет доставленных заказов',
       taskStatus: {
@@ -3931,6 +4216,8 @@ export const ru: TranslationSchema = {
         pickupPendingIntake: 'Ожидает приёмки в цехе',
         pickupAccepted: 'Принято в цехе',
         pickupDone: 'Принято в цехе',
+        deliveryPendingIntake: 'Ожидает подтверждения цеха',
+        deliveryInVan: 'Доставка — в машине',
         deliveryScheduled: 'Запланирована доставка',
         deliveryEnRoute: 'Доставка — в пути',
         deliveryDone: 'Доставлено клиенту',
@@ -3975,6 +4262,11 @@ export const ru: TranslationSchema = {
       returnDispositionHint: 'Почему заказ возвращается? Выберите причину — в цехе поступят согласно ей. Если не знаете, решит админ.',
       returnDialogTitle: 'Вернуть заказ в цех',
       returnSubmit: 'Вернуть в цех',
+      pickupAwaitingIntakeConfirm: 'Вы сдали в цех — ожидается подтверждение приёмщика. До подтверждения вещь числится за вами.',
+      returnAwaitingConfirm: 'Вы вернули в цех — ожидается подтверждение приёмщика. До подтверждения вещь числится за вами.',
+      returnUndoAction: 'Отменить возврат',
+      returnUndoTitle: 'Отменить возврат?',
+      returnUndoDesc: 'Заказ снова вернётся в вашу задачу на доставку — вещь останется в машине.',
       cancelAdvanceTitle: 'Отменить аванс',
       cancelAdvanceDesc: 'Ожидающий аванс будет удалён. Продолжить?',
       advanceCollectedLabel: 'Аванс принят',
@@ -4014,6 +4306,15 @@ export const ru: TranslationSchema = {
     dispatch: {
       staffStep: 'Цех выдаёт',
       driverStep: 'Водитель получает',
+    },
+    dispatchMissing: {
+      action: 'Не найден',
+      title: 'Предмет не найден?',
+      description:
+        '{{shortId}} будет отмечен как потерянный и откроется дело. Доставка этого предмета остановится. Компенсация и штраф — позже в «Потерях».',
+      reasonLabel: 'Где искали? (обязательно)',
+      reasonPlaceholder: 'Например: нет на стеллаже A2, склад B пуст',
+      confirm: 'Отметить как не найденный',
     },
     operator: {
       title: 'Готовые заказы',
@@ -4113,7 +4414,6 @@ export const ru: TranslationSchema = {
         'Вещи ещё не записаны — сначала нажмите «Ввести вещи».',
       customerEditItems: 'Изменить вещи',
       notArrived: 'Не доехал',
-      notArrivedBadge: 'Не доехал',
       notArrivedTitle: 'Предмет не доехал до цеха',
       notArrivedDescription: '{{shortId}} будет отмечен как не доехавший. Предмет НЕ УДАЛЯЕТСЯ — он остаётся в истории, а водитель сразу получит уведомление (пусть проверит машину). Ошибка это или реальная потеря — решает руководитель.',
       extraArrived: 'Добавить предмет',
@@ -4146,6 +4446,11 @@ export const ru: TranslationSchema = {
         not_accepted: 'Не принял',
       },
       dispositionTitle: 'Выберите судьбу вещей',
+      rackTitle: "На какую полку положили вещь?",
+      rackPreviousMany:
+        'Изделия лежали на нескольких местах: {{places}}. Теперь все кладутся в одно место — выберите его.',
+      rackPrevious: "Прежнее место: {{place}} — положить туда же",
+      rackPlaceholder: "Например: A-3",
       dispositionHint: 'Клиент не принял. Что делаем с этим заказом?',
       disposition: {
         storage: {
@@ -4171,8 +4476,13 @@ export const ru: TranslationSchema = {
       title: 'Склад',
       description: 'Заказы на временном хранении. Запланируйте доставку, когда клиент будет готов.',
       searchPlaceholder: 'Заказ №, клиент или место...',
-      empty: 'На складе нет заказов',
-      filterAll: 'Все',
+      stage: {
+        pending: 'Разместить на складе',
+        stored: 'На складе',
+      },
+      awaitingDispatch: "Доставка запланирована — вещь остаётся на складе до выдачи из цеха.",
+      emptyPending: 'Нет заказов, ожидающих размещения',
+      emptyStored: 'На складе нет заказов',
       filters: {
         all: 'Все',
         overdue: 'Просрочено',
@@ -4181,14 +4491,14 @@ export const ru: TranslationSchema = {
       },
       storeAction: 'На склад',
       storeTitle: 'Отправить заказ на склад',
-      storeHint: 'Клиент пока не хочет забирать. Укажите причину и примерную дату; упаковщик разместит заказ на складе.',
+      storeHint: 'Клиент пока не хочет забирать. Укажите причину и примерную дату; заказ будет размещён на складе.',
       reasonLabel: 'Причина',
       reasonPlaceholder: 'например: клиент делает ремонт',
       expectedLabel: 'Примерная дата выдачи',
       storeSubmit: 'Отправить на склад',
       returnAction: 'Не принято — вернуть',
       returnTitle: 'Вернуть на склад',
-      returnHint: 'Клиент не принял заказ. Заказ возвращается на склад, упаковщик размещает его заново.',
+      returnHint: 'Клиент не принял заказ. Заказ возвращается на склад и будет размещён заново.',
       returnNoteLabel: 'Примечание',
       returnNotePlaceholder: 'например: клиента не было дома',
       returnSubmit: 'Вернуть на склад',
@@ -4196,15 +4506,17 @@ export const ru: TranslationSchema = {
       locationPlaceholder: 'например: A-3',
       storedAt: 'Помещено на склад: {{date}}',
       expectedAt: 'Выдача: {{date}}',
+      deliveryAt: 'Доставка: {{date}}',
+      expectedSuperseded: 'Ранее ожидалось: {{date}}',
       storedBy: 'Разместил: {{name}}',
-      awaitingPackager: 'Ожидает размещения упаковщиком на складе',
+      awaitingStorage: 'Ожидает размещения на складе',
       confirmAction: 'Размещено на складе',
       confirmTitle: 'Подтвердить размещение на складе',
       confirmHint: 'Укажите место, куда помещён заказ.',
       confirmSubmit: 'Подтвердить',
       scheduleAction: 'Запланировать доставку',
       scheduleTitle: 'Запланировать доставку со склада',
-      scheduleHint: 'Заказ будет забран со склада. Укажите время доставки и водителя.',
+      scheduleHint: 'Укажите время доставки и водителя. Заказ остаётся на складе — его выдадут из цеха, когда приедет водитель.',
       updateAction: 'Обновить данные склада',
       updateTitle: 'Обновить данные склада',
       updateHint: 'Измените место, дату или причину.',
@@ -4296,6 +4608,7 @@ export const ru: TranslationSchema = {
       completePickup: 'Сдать в цех',
       loadPickupInVan: 'Загрузил в машину',
       undoPickupInVan: 'Вернуть из машины',
+      undoCompletePickup: 'Отменить сдачу',
       savePickupItems: 'Сохранить позиции',
       editPickupItems: 'Изменить позиции',
       switchToExpress: 'Сделать экспресс',
@@ -4355,6 +4668,9 @@ export const ru: TranslationSchema = {
       switchToStandardTitle: 'Сделать стандарт?',
       switchToStandardDesc:
         'Заказ станет стандартным — обычный срок.',
+      undoCompletePickupTitle: 'Отменить сдачу в цех?',
+      undoCompletePickupDesc:
+        'Заказ вернётся в «В машине» — ковры числятся за вами.',
       undoPickupInVanTitle: 'Вернуть из машины?',
       undoPickupInVanDesc:
         'Заказ снова «В пути» — правка и аванс снова доступны.',
@@ -4456,6 +4772,7 @@ export const ru: TranslationSchema = {
       elapsedPickupInVanTitle: 'В машине',
       elapsedDeliveryWaitTitle: 'Ожидает доставки',
       elapsedDeliveryAssignedTitle: 'Назначено мне',
+      elapsedDeliveryInVanTitle: 'В машине',
       elapsedEnRouteTitle: 'В пути',
       elapsedGenericTitle: 'Прошло времени',
       untilPickup: 'До забора {{time}}',
@@ -4719,6 +5036,29 @@ export const ru: TranslationSchema = {
       date: 'Дата',
       amount: 'Сумма',
     },
+  },
+  rackPicker: {
+    expressSlot: 'Отведено для срочных',
+    expressLegend:
+      'Места с жёлтой меткой отведены для срочных и приоритетных заказов.',
+    expressSuggested:
+      '{{code}} выбрано заранее — заказ срочный, а место отведено для срочных. При необходимости выберите другое.',
+    free: 'Свободно',
+    itemCountShort: '{{count}} шт.',
+    itemsHere: 'Здесь лежит изделий: {{count}}',
+    orderSlotsSelected:
+      'Изделия этого заказа лежат на нескольких местах: {{slots}}. Последнее положено на {{code}} — оно выбрано заранее, можно выбрать другое.',
+    orderSlots:
+      'Изделия этого заказа лежат на нескольких местах: {{slots}}. Последнее положено на {{code}}.',
+    suggestedSelected:
+      '{{code}} выбрано заранее — другое изделие заказа лежит здесь. При необходимости выберите другое место.',
+    suggested:
+      'Подсказка: {{code}} — другое изделие заказа лежит здесь. Если занято — выберите другое.',
+    useSuggested: 'Подсказка: {{code}} — выбрать это место',
+    previousHint:
+      'Прежнее место: {{code}}. Если занято — выберите другое.',
+    outsideGrid:
+      'Текущее место ({{code}}) отсутствует в сетке — выберите новое.',
   },
   itemWorkflow: {
     title: 'Обработка позиции',
@@ -5536,6 +5876,8 @@ export const ru: TranslationSchema = {
         order_item_cancelled: 'Предмет отменён',
         order_item_lost: 'Предмет потерян',
         order_item_found: 'Потерянный предмет найден',
+        loss_case_resolved: 'Дело о потере закрыто',
+        loss_case_reopened: 'Дело о потере открыто снова',
         order_item_not_arrived: 'Предмет не доехал до цеха',
         order_item_extra_arrived: 'Предметов привезли больше, чем записано',
         order_item_corrected: 'Позиция исправлена',
@@ -5576,6 +5918,8 @@ export const ru: TranslationSchema = {
         dispatch_driver_received: 'Водитель ждёт у цеха',
         dispatch_confirmed: 'Выдано из цеха',
         dispatch_undone: 'Выдача отменена',
+        return_handover_undone: 'Возврат отменён',
+        pickup_handover_undone: 'Сдача отменена',
         intake_confirmed: 'Принят в цех',
         waiver_requested: 'Запрос на списание',
         waiver_approved: 'Списание подтверждено',
@@ -5801,9 +6145,9 @@ export const ru: TranslationSchema = {
       },
       title: 'Telegram-бот',
       description:
-        'Единый бот SmartWash для всех компаний. Токен и имя берутся в BotFather.',
+        'Единый бот Cleanet для всех компаний. Токен и имя берутся в BotFather.',
       botUsername: 'Имя бота (username)',
-      botUsernameHint: 'Например: SmartWashBot — символ @ не обязателен',
+      botUsernameHint: 'Например: CleanetBot — символ @ не обязателен',
       botToken: 'Токен бота',
       botTokenHint:
         'Обновляется только если ввести новый токен. Пустое поле — оставить текущий.',
@@ -5909,7 +6253,7 @@ export const ru: TranslationSchema = {
     },
     telegram: {
       title: 'Привязка Telegram',
-      description: 'Подключите личный Telegram к боту SmartWash — рабочие уведомления придут в этот чат.',
+      description: 'Подключите личный Telegram к боту Cleanet — рабочие уведомления придут в этот чат.',
       descriptionPlatform:
         'Подключите личный Telegram к боту платформы — тестовые сообщения придут в этот чат.',
       benefitsTitle: 'Что откроется для вас',
@@ -5960,7 +6304,7 @@ export const ru: TranslationSchema = {
       workRulesDescription:
         'Приём в цехе, правила полей и распределение ролей.',
       logo: 'Логотип компании',
-      logoHint: 'PNG или JPG (для профиля Telegram). WEBP/SVG только в ERP. До 2 МБ.',
+      logoHint: 'PNG или JPG (для профиля Telegram). WEBP/SVG только в системе. До 2 МБ.',
       logoUpload: 'Загрузить логотип',
       logoUploading: 'Загрузка...',
       logoRemove: 'Удалить логотип',
@@ -6021,6 +6365,11 @@ export const ru: TranslationSchema = {
             hint: 'Звонок планируется на это время следующего дня после доставки.',
             unit: '',
           },
+          loss_investigation_days: {
+            label: 'Срок разбора потери',
+            hint: 'Решение по потерянному предмету ожидается в течение этого числа дней. 0 — срок не ставится и напоминание не уходит.',
+            unit: 'дн.',
+          },
           urgent_wait_minutes: {
             label: 'Ожидание экстренного заказа',
             hint: 'Если экстренный заказ никто не взял столько минут — уйдёт предупреждение.',
@@ -6073,6 +6422,78 @@ export const ru: TranslationSchema = {
           },
         },
       },
+      warehouseLocations: {
+        title: 'Места на складе',
+        description:
+          'Опишите места складской полки один раз (A, B, C …). Кладовщик не пишет текст: он выбирает готовое место.',
+        enabled: 'Схема мест на складе',
+        enabledHint:
+          'Если выключить, место на складе останется свободным текстом, как раньше.',
+        slots: 'Количество мест',
+        slotsHint: 'Сколько мест на складе. Они обозначаются A, B, C … (не более 26).',
+        multiHint:
+          'В одно место можно положить несколько заказов — при выборе видно, сколько изделий уже там. На складе нет отметки «для срочных»: изделие лежит здесь уже после работы.',
+      },
+      intakeLocations: {
+        title: 'Место в цехе',
+        description:
+          'Опишите места приёмки в цехе один раз (A, B, C …). Приёмщик не пишет текст: он выбирает готовое место. Эти места — один ряд, поэтому выбора вида здесь нет.',
+        enabled: 'Схема мест в цехе',
+        enabledHint:
+          'Если выключить, место в цехе останется свободным текстом, как раньше.',
+        slots: 'Количество мест',
+        slotsHint: 'Сколько мест приёмки в цехе. Они обозначаются A, B, C … (не более 26).',
+        expressTitle: 'Места, отведённые для срочных',
+        expressHint:
+          'Отметьте нажатием. Срочному или приоритетному заказу предлагаются именно эти места — но это не запрет: приёмщик может выбрать другое, а обычный заказ можно положить сюда.',
+        multiHint:
+          'В одно место можно положить несколько заказов — при выборе видно, сколько изделий уже там.',
+      },
+      dryingLocations: {
+        title: 'Места сушки',
+        description:
+          'Опишите места сушильной полки один раз (A, B, C …). Мойщик не пишет текст: он выбирает готовое место. Сушильная полка всегда один ряд, поэтому выбора вида здесь нет.',
+        enabled: 'Схема мест сушки',
+        enabledHint:
+          'Если выключить, место сушки останется свободным текстом, как раньше.',
+        slots: 'Количество мест',
+        slotsHint: 'Сколько мест на сушильной полке. Они обозначаются A, B, C … (не более 26).',
+        expressTitle: 'Места, отведённые для срочных',
+        expressHint:
+          'Отметьте нажатием. Изделию срочного или приоритетного заказа предлагаются именно эти места — но это не запрет: мойщик может выбрать другое, а обычный заказ можно положить сюда.',
+        multiHint:
+          'В одно место можно положить несколько изделий — при выборе видно, сколько изделий уже там.',
+      },
+      packagingRacks: {
+        title: 'Полка упаковки',
+        description:
+          'Опишите места полки один раз — матрицей (3×4 = 12 мест) или линейно (A, B, C …). Упаковщик не пишет текст: он выбирает готовое место, и изделие потом находят именно там.',
+        enabled: 'Схема полки',
+        enabledHint:
+          'Если выключить, номер полки останется свободным текстом, как раньше.',
+        mode: 'Вид полки',
+        modes: {
+          grid: 'Матрица — ряд × место',
+          gridHint:
+            'Полка состоит из нескольких ярусов, в каждом несколько мест: A1, A2 … C4.',
+          linear: 'Линейная — A, B, C …',
+          linearHint:
+            'Полка состоит из одного ряда, места обозначаются просто буквой.',
+        },
+        slots: 'Количество мест',
+        slotsHint: 'Сколько мест на полке. Они обозначаются A, B, C … (не более 26).',
+        rows: 'Ряды (ярусы)',
+        rowsHint: 'Сколько ярусов у полки. Ярусы обозначаются A, B, C …',
+        columns: 'Мест в ряду',
+        columnsHint: 'Сколько мест в каждом ярусе. Места нумеруются 1, 2, 3 …',
+        previewTitle: 'Всего мест: {{count}}',
+        multiHint:
+          'В одно место можно положить несколько изделий — при выборе видно, сколько изделий уже там.',
+        shrinkHint:
+          'При уменьшении размера или смене вида изделия со старых мест не удаляются: они лежат на полке и показываются как «вне схемы».',
+        outsideWarning:
+          'Сейчас изделия лежат вне сетки: {{slots}}. Они остаются на полке — в выборе не показываются, но не теряются.',
+      },
       fieldRules: {
         title: 'Фиксация места хранения',
         description:
@@ -6112,6 +6533,11 @@ export const ru: TranslationSchema = {
         description:
           'Кто подтверждает выдачу из цеха (упаковщик/мойщик). Водитель подтверждает получение — порядок любой, нужны оба. При самовывозе оплата тоже здесь.',
       },
+      warehouseDispatchRoles: {
+        title: 'Склад и выдача',
+        description:
+          'Размещение заказа на складе (на полке) и выдача его оттуда водителю или клиенту. Это одно право: кто положил на полку, тот с неё и отдаёт.',
+      },
       warehouseRoles: {
         title: 'Кто размещает на складе',
         description:
@@ -6126,6 +6552,26 @@ export const ru: TranslationSchema = {
         title: 'Право подтверждать расходы',
         description:
           'Кто подтверждает или отклоняет расходы. Сотрудник с этим правом вносит свой расход сразу подтверждённым — деньги из кассы попадают в расчёт того же дня. Руководитель компании — всегда.',
+      },
+      lossResolveRoles: {
+        title: 'Право вести дела о потерях',
+        description:
+          'Кто берёт на себя дело по потерянному или не доехавшему до цеха предмету и закрывает его с результатом. Это решение о компенсации клиенту и о списании убытка на компанию. Руководитель компании — всегда.',
+      },
+      itemRemoveRoles: {
+        title: 'Право удалить строку предмета',
+        description:
+          'Кто может удалить ошибочно введённую строку (пока работа не началась). Начатый предмет не удаляется — отменяется. Руководитель компании — всегда.',
+      },
+      internalRules: {
+        title: 'Внутренние правила',
+        description:
+          'На странице «Правила распорядка» сотрудники читают правила компании и свои обязанности. Если выключить — пункт меню исчезнет; текст не удаляется и вернётся при включении.',
+      },
+      rulesEditRoles: {
+        title: 'Право изменять правила',
+        description:
+          'Кто может менять текст правил, добавлять и убирать разделы. Руководитель компании имеет доступ всегда. Каждое изменение попадает в журнал контроля.',
       },
       autoPromise: {
         title: 'Автоматический расчёт срока',
@@ -6154,9 +6600,9 @@ export const ru: TranslationSchema = {
       customerBot: {
         title: 'Telegram-бот для клиентов',
         description:
-          'Опционально. Если пусто — клиенты в боте SmartWash. Свой бот — только для клиентов; сотрудники остаются в SmartWash.',
+          'Опционально. Если пусто — клиенты в боте Cleanet. Свой бот — только для клиентов; сотрудники остаются в Cleanet.',
         enabled: 'Корпоративный бот клиентов включён',
-        disabledHint: 'Сейчас клиенты используют платформенный бот SmartWash.',
+        disabledHint: 'Сейчас клиенты используют платформенный бот Cleanet.',
         statusOn: 'Включён',
         statusOff: 'Выключен',
         submit: 'Сохранить бота',
@@ -6191,9 +6637,9 @@ export const ru: TranslationSchema = {
     },
   },
   platformAbout: {
-    title: 'SmartWash',
+    title: 'Cleanet',
     description: 'Система управления для чистки ковров и мягкой мебели',
-    openHint: 'О SmartWash и контакты',
+    openHint: 'О Cleanet и контакты',
     heroEyebrow: 'ERP для клининговых компаний',
     heroHeadline: 'Управляйте всей компанией из одной системы',
     heroLead:
@@ -6229,11 +6675,11 @@ export const ru: TranslationSchema = {
     aboutEyebrow: 'Продукт',
     aboutTitle: 'Система на языке вашего бизнеса',
     aboutText:
-      'SmartWash адаптирован под реальный рабочий поток компаний по чистке ковров и мягкой мебели. От обращения клиента до забора, стирки и упаковки в цехе, доставки и оплаты — у каждого этапа есть своё место в системе.',
+      'Cleanet адаптирован под реальный рабочий поток компаний по чистке ковров и мягкой мебели. От обращения клиента до забора, стирки и упаковки в цехе, доставки и оплаты — у каждого этапа есть своё место в системе.',
     aboutTextExtra:
       'Оператор, водитель, стиральщик, упаковщик и кассир работают в экранах под свою роль. Руководитель видит заказы, денежный поток и загрузку команды в одном окне — без тетрадей, лишних звонков и догадок.',
     benefitsEyebrow: 'Преимущества',
-    benefitsTitle: 'Почему SmartWash',
+    benefitsTitle: 'Почему Cleanet',
     benefitsSubtitle:
       'Вместо ежедневной суеты — чёткий процесс, прозрачный контроль и надёжная отчётность.',
     benefit: {
@@ -6526,7 +6972,7 @@ export const ru: TranslationSchema = {
     description: 'Управляйте тем, какие уведомления и по какому каналу отправлять',
     save: 'Сохранить',
     saved: 'Настройки сохранены',
-    providerHint: 'Сообщения в Telegram доставляет бот SmartWash — и сотрудникам, и клиентам (если компания подключила свой клиентский бот, клиентам пишет он). SMS пока не отправляются: провайдер не подключён.',
+    providerHint: 'Сообщения в Telegram доставляет бот Cleanet — и сотрудникам, и клиентам (если компания подключила свой клиентский бот, клиентам пишет он). SMS пока не отправляются: провайдер не подключён.',
     audiences: { staff: 'Сотрудники', customer: 'Клиенты' },
     channels: {
       in_app: 'В приложении',
@@ -6556,8 +7002,10 @@ export const ru: TranslationSchema = {
       expense: 'Подтверждение расходов',
       customer_debt: 'Клиенту: срок долга',
       item_removed: 'Предмет исключён / потерян',
+      losses: 'Дела о потерях',
       security: 'Безопасность',
       subscription: 'Подписка',
+      rules: 'Правила распорядка',
     },
     notification: 'Уведомление',
     who: 'Кому',
@@ -6592,6 +7040,26 @@ export const ru: TranslationSchema = {
         text: 'Списание отклонено — начислен штраф',
         who: 'Сотрудник, отправивший запрос',
         when: 'Когда кассир или руководитель отклоняет списание',
+      },
+      payroll_penalty_recorded: {
+        text: 'Вам начислен штраф',
+        who: 'Сотрудник, которому выписан штраф',
+        when: 'Когда руководитель или кассир пишет штраф на счёт сотрудника',
+      },
+      payroll_bonus_recorded: {
+        text: 'Вам начислена премия',
+        who: 'Сотрудник, которому выписана премия',
+        when: 'Когда руководитель или кассир пишет премию на счёт сотрудника',
+      },
+      payroll_penalty_deleted: {
+        text: 'Штраф с вашего счёта снят',
+        who: 'Сотрудник, которому выписан штраф',
+        when: 'Когда руководитель или кассир удаляет запись штрафа',
+      },
+      payroll_bonus_deleted: {
+        text: 'Премия с вашего счёта снята',
+        who: 'Сотрудник, которому выписана премия',
+        when: 'Когда руководитель или кассир удаляет запись премии',
       },
       order_marked_urgent: {
         text: 'Срочный заказ отмечен',
@@ -6905,13 +7373,13 @@ export const ru: TranslationSchema = {
       },
       storage_requested: {
         text: 'Разместите заказ на складе',
-        who: 'Упаковщики',
+        who: 'Сотрудники с правом размещения на складе',
         when: 'Когда запрошено размещение заказа на складе',
       },
       storage_confirmed: {
         text: 'Заказ размещён на складе',
         who: 'Оператор и руководитель',
-        when: 'Когда упаковщик разместил заказ на складе',
+        when: 'Когда заказ размещён на складе',
       },
       storage_retrieval_prior: {
         text: 'Завтра нужно выдать',
@@ -6952,6 +7420,26 @@ export const ru: TranslationSchema = {
         text: 'Ваш расход отклонён',
         who: 'Сотрудник, внёсший расход, и тот, кто заплатил из своего кармана',
         when: 'Когда расход отклонён с указанием причины',
+      },
+      loss_case_overdue: {
+        text: 'Срок разбирательства истёк',
+        who: 'Ответственный сотрудник и руководитель',
+        when: 'Когда срок разбирательства прошёл (раз в день)',
+      },
+      loss_case_resolved: {
+        text: 'Дело о потере закрыто',
+        who: 'Руководитель',
+        when: 'Когда записаны итог и заключение',
+      },
+      loss_case_reopened: {
+        text: 'Дело о потере открыто снова',
+        who: 'Сотрудники с правом вести дела о потере',
+        when: 'Когда закрытое дело открывают, чтобы поправить компенсацию или штраф',
+      },
+      rules_updated: {
+        text: 'Внутренние правила обновлены',
+        who: 'Сотрудники, которых касаются правила',
+        when: 'Когда руководитель нажал «Сообщить сотрудникам»',
       },
       debt_reminder_prior: {
         text: 'Срок долга клиента — завтра',
@@ -7178,6 +7666,15 @@ export const ru: TranslationSchema = {
     expense_pending_employee: { title: 'Расход ждёт подтверждения', body: 'Внёс: {{actor}} · Тип: {{category}} · Сумма: {{amount}} сум · Заплатил из своих: {{payer}}' },
     expense_approved: { title: '{{actor}} подтвердил расход', body: 'Тип: {{category}} · Сумма: {{amount}} сум' },
     expense_rejected: { title: '{{actor}} отклонил расход', body: 'Тип: {{category}} · Сумма: {{amount}} сум · Причина: {{reason}}' },
+    payroll_penalty_recorded: { title: '{{actor}} начислил вам штраф: {{amount}} сум', body: 'Тип: {{penaltyType}} · Причина: {{note}} · Сумма удержана с вашего счёта' },
+    payroll_bonus_recorded: { title: '{{actor}} начислил вам премию: {{amount}} сум', body: 'Причина: {{note}}' },
+    payroll_penalty_deleted: { title: '{{actor}} снял с вас штраф: {{amount}} сум', body: 'Тип: {{penaltyType}} · Причина: {{note}} · Сумма возвращена на ваш счёт' },
+    payroll_bonus_deleted: { title: '{{actor}} снял с вас премию: {{amount}} сум', body: 'Причина: {{note}} · Сумма удержана с вашего счёта' },
+    loss_case_overdue: { title: 'Срок разбирательства истёк — #{{n}}', body: 'Предмет: {{shortId}} · Клиент: {{customer}} · Примите решение по потере.' },
+    loss_case_resolved: { title: 'Дело о потере закрыто — #{{n}}', body: 'Предмет: {{shortId}} · Клиент: {{customer}} · Итог: {{outcome}} · Закрыл: {{actor}}' },
+    loss_case_reopened: { title: 'Дело о потере открыто снова — #{{n}}', body: 'Предмет: {{shortId}} · Клиент: {{customer}} · Причина: {{note}} · Открыл: {{actor}}' },
+    rules_updated: { title: '{{actor}} обновил правила распорядка', body: 'Ознакомьтесь с изменениями' },
+    rules_updated_note: { title: '{{actor}} обновил правила распорядка', body: 'Примечание: {{note}}' },
     new_order_open_urgent: { title: 'Срочный заказ свободен — #{{n}}', body: 'Клиент: {{customer}} · Создал: {{actor}} · Возьмите в первую очередь.' },
     pickup_unassigned: { title: 'Забор заказа передан другому — #{{n}}', body: 'Теперь забирает {{assignee}}. · Изменил: {{actor}}' },
     onsite_unassigned: { title: 'Мойка на месте передана другому — #{{n}}', body: 'Теперь моет {{assignee}}. · Изменил: {{actor}}' },
@@ -7271,7 +7768,7 @@ export const ru: TranslationSchema = {
         phoneMasked:
           'Поиск по телефону доступен (администратор/кассир/оператор). В ответе полный номер не показывается, только ***4567.',
         numbersFromErp:
-          'Цифры берутся из ERP. AI не придумывает суммы и количества.',
+          'Цифры берутся из системы. AI не придумывает суммы и количества.',
       },
       capabilities: {
         explain: {

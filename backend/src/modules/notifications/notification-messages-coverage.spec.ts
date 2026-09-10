@@ -100,6 +100,10 @@ const SAMPLE: Record<string, string> = {
   // Chiqim: kategoriya nomi va cho'ntagidan to'lagan xodim.
   category: 'Kimyoviy vositalar',
   payer: 'Yuvuvchi Sardor Aliyev',
+  // Jarima turi — kod bo'lib keladi, nomi frontendda qo'yiladi.
+  penaltyType: 'Buyum yo‘qolgan',
+  // Yo'qotish ishi natijasi — kod bo'lib keladi, nomi frontendda qo'yiladi.
+  outcome: 'Tovon to‘landi',
 };
 
 function fillSample(template: string): string {

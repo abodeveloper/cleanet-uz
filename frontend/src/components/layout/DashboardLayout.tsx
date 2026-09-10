@@ -10,7 +10,12 @@ import {
 } from 'lucide-react';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { useAuthStore } from '@/stores/auth-store';
-import { useCompanyBranding, useCompanyPermissions, useCompanyAllowedActions } from '@/modules/companies';
+import {
+  useCompanyBranding,
+  useCompanyPermissions,
+  useCompanyAllowedActions,
+  useInternalRulesEnabled,
+} from '@/modules/companies';
 import {
   getNavItems,
   isNavItemActive,
@@ -426,7 +431,10 @@ export function DashboardLayout() {
   const collapsed = useSidebarStore((s) => s.collapsed);
   const toggleSidebar = useSidebarStore((s) => s.toggle);
   const [menuOpen, setMenuOpen] = useState(false);
-  const navItems = getNavItems(user?.role, perms, allowedActions);
+  const internalRules = useInternalRulesEnabled();
+  const navItems = getNavItems(user?.role, perms, allowedActions, {
+    internalRules,
+  });
   const badges = useNavBadges();
 
   // Real vaqt bildirishnoma oqimini (SSE) ochamiz — butun ilova bo'ylab bitta ulanish.

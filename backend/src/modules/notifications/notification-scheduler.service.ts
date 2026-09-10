@@ -13,6 +13,7 @@ import {
 import {
   CustomerFollowUpStatus,
   FollowUpKind,
+  LossCaseStatus,
   NotificationCategory,
   NotificationChannel,
   OrderFulfillmentMode,
@@ -25,6 +26,7 @@ import { OrderItem } from '../../entities/order-item.entity';
 import { Customer } from '../../entities/customer.entity';
 import { CustomerFollowUp } from '../../entities/customer-follow-up.entity';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
+import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
 import { NotificationsService } from './notifications.service';
 import { NotificationRecipientsService } from './notification-recipients.service';
 import { RoutedNotification, RoutedOutbound } from './notification.types';
@@ -105,6 +107,8 @@ export class NotificationSchedulerService {
     private readonly itemRepo: Repository<OrderItem>,
     @InjectRepository(NotificationReminder)
     private readonly reminderRepo: Repository<NotificationReminder>,
+    @InjectRepository(OrderItemLossCase)
+    private readonly lossCaseRepo: Repository<OrderItemLossCase>,
     private readonly notifications: NotificationsService,
     private readonly recipients: NotificationRecipientsService,
     private readonly timings: CompanyTimingsService,
@@ -120,6 +124,98 @@ export class NotificationSchedulerService {
     await this.runSafely('express', () => this.expressReminders());
     await this.runSafely('drying', () => this.dryingReadyReminders());
     await this.runSafely('debt', () => this.debtDueReminders());
+    await this.runSafely('lossCases', () => this.lossCaseOverdueReminders());
+  }
+
+  // ===== Kechikkan yo'qotish tergovi — kuniga bir marta =====
+
+  /**
+   * Muddati o'tgan OCHIQ ish haqida eslatma.
+   *
+   * Nega kerak: yo'qotish hech kimning navbatida turmaydi — u buyurtma
+   * oqimidan chiqib ketgan. Eslatma bo'lmasa ish oylab «ochiq» bo'lib
+   * yotardi va aynan shu holat foydalanuvchini «yo'qolgan buyum bilan
+   * ishlaydigan qism yo'q» degan xulosaga olib kelgan edi.
+   *
+   * Muddat sozlamadan (`loss_investigation_days`); 0 bo'lsa ish
+   * ochilganda `due_at` YOZILMAYDI, ya'ni bu skaner uni ko'rmaydi.
+   */
+  private async lossCaseOverdueReminders(): Promise<void> {
+    const cases = await this.lossCaseRepo.find({
+      where: {
+        status: Not(LossCaseStatus.RESOLVED),
+        dueAt: LessThanOrEqual(new Date()),
+      },
+      relations: ['order', 'order.customer', 'orderItem'],
+    });
+    if (cases.length === 0) return;
+
+    const now = new Date();
+    const todayStr = businessDateKey(now);
+    const nowHour = businessHour(now);
+    const timings = await this.timings.forCompanies(
+      cases.map((c) => c.companyId),
+    );
+
+    for (const lossCase of cases) {
+      const rules = timings.get(lossCase.companyId);
+      const reminderHour = rules?.[COMPANY_TIMINGS.DAY_REMINDER_HOUR] ?? 9;
+      if (nowHour < reminderHour) continue;
+      // Kalit sozlamaga bog'liq EMAS — sozlama o'zgarganda eslatma
+      // qaytadan yuborilmasin.
+      if (
+        !(await this.claim(
+          lossCase.companyId,
+          `lossOverdue:${lossCase.id}:${todayStr}`,
+        ))
+      ) {
+        continue;
+      }
+      await this.sendLossCaseOverdue(lossCase);
+      await this.lossCaseRepo.update(lossCase.id, { lastReminderAt: now });
+    }
+  }
+
+  private async sendLossCaseOverdue(
+    lossCase: OrderItemLossCase,
+  ): Promise<void> {
+    const companyId = lossCase.companyId;
+    const n = lossCase.order?.orderNumber ?? null;
+    const shortId = lossCase.orderItem?.shortId ?? null;
+    const customerName = lossCase.order?.customer?.fullName ?? null;
+    const resolvers = await this.recipients.lossResolvers(companyId);
+
+    const base = {
+      orderId: lossCase.orderId,
+      ...(n ? { orderNumber: n } : {}),
+      url: '/losses',
+      ...(shortId ? { shortId } : {}),
+      ...(customerName ? { customerName } : {}),
+    };
+    const body = [
+      shortId ? `Buyum: ${shortId}` : null,
+      customerName ? `Mijoz: ${customerName}` : null,
+      'Yo‘qotish bo‘yicha qaror kutilmoqda',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    // NAZORAT varianti yo'q: ish biriktirilmaydi, ya'ni «kimni kutamiz?»
+    // degan savol tug'ilmaydi — qaror shu huquqdagi HAR KIMDA, shuning
+    // uchun hammasiga bir xil BAJARUVCHI matni ketadi.
+    const inApp: RoutedNotification[] = resolvers.map((recipientId) => ({
+      recipientId,
+      category: NotificationCategory.TASK,
+      type: 'loss_case_overdue',
+      title: n
+        ? `Yo'qotish ishi muddati o'tdi — #${n}`
+        : "Yo'qotish ishi muddati o'tdi",
+      body,
+      data: { ...base, msg: 'loss_case_overdue' },
+    }));
+
+    if (inApp.length === 0) return;
+    await this.notifications.deliver(companyId, inApp, [], null);
   }
 
   // ===== Mijoz qarzi muddati — oldindan ogohlantirish + o'sha kuni =====

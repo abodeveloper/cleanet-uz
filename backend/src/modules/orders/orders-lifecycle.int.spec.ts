@@ -26,6 +26,8 @@ import { OrderItem } from '../../entities/order-item.entity';
 import { OrderItemWasher } from '../../entities/order-item-washer.entity';
 import { OrderItemPackager } from '../../entities/order-item-packager.entity';
 import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
+import { OrderItemLossCase } from '../../entities/order-item-loss-case.entity';
+import { LossCaseService } from '../losses/loss-case.service';
 import { Service } from '../../entities/service.entity';
 import { User } from '../../entities/user.entity';
 import {
@@ -215,6 +217,9 @@ beforeAll(async () => {
     payrollStub,
     ds,
     support,
+    // Yo'qotish ISHI — HAQIQIY servis: «kelmadi» belgilanganda tergov
+    // ochilishi ham shu to'plamda sinaladi.
+    new LossCaseService(ds.getRepository(OrderItemLossCase)),
   );
 
   workshop = new OrderWorkshopService(
@@ -256,6 +261,7 @@ beforeAll(async () => {
     ds,
     support,
     onSite,
+    new LossCaseService(ds.getRepository(OrderItemLossCase)),
   );
 
   await companyRepo.save(companyRepo.create({ id: COMPANY, name: 'Test' }));

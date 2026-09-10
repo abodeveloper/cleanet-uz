@@ -52,7 +52,7 @@ import { usePlatformAbout } from '@/modules/platform-settings';
 
 const CONTACTS_ANCHOR = 'platform-contacts';
 
-/** Afzalliklar — nima uchun SmartWash */
+/** Afzalliklar — nima uchun Cleanet */
 const PILLARS = [
   { key: 'orders', icon: ClipboardList },
   { key: 'team', icon: Users },
@@ -332,9 +332,9 @@ export function PlatformAboutPage() {
         <div className="relative p-7 sm:p-10 lg:p-14">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <div className="flex items-center gap-3">
-              <PlatformLogo className="size-11 shadow-xl shadow-black/30" iconClassName="size-5" />
+              <PlatformLogo className="size-11" iconClassName="text-white" variant="bare" />
               <div>
-                <p className="text-[15px] font-semibold tracking-tight">
+                <p className="text-base font-extrabold tracking-tighter">
                   {t('platformAbout.title')}
                 </p>
                 <p className="text-xs text-white/50">{t('platformAbout.description')}</p>

@@ -56,6 +56,60 @@ export function useOrderFormData() {
   });
 }
 
+/**
+ * Qadoqlash javoni to'ri va bandligi. To'r sozlanmagan bo'lsa `rows: 0`
+ * keladi va tanlov o'rniga avvalgidek erkin matn ko'rsatiladi.
+ */
+export function usePackagingRacks(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.orders.packagingRacks,
+    queryFn: ordersApi.getPackagingRacks,
+    enabled,
+    // Boshqa qadoqlovchi joyni band qilishi mumkin — sonlar tez eskiradi.
+    staleTime: 30 * 1000,
+  });
+}
+
+/**
+ * Quritish joylari sxemasi, «tezkor uchun» belgilari va bandligi.
+ * Sozlanmagan bo'lsa `rows: 0` keladi va joy erkin matn bo'lib qoladi.
+ */
+export function useDryingLocations(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.orders.dryingLocations,
+    queryFn: ordersApi.getDryingLocations,
+    enabled,
+    // Boshqa yuvuvchi joyga qo'yishi mumkin — sonlar tez eskiradi.
+    staleTime: 30 * 1000,
+  });
+}
+
+/**
+ * Sexdagi qabul joylari sxemasi, «tezkor uchun» belgilari va bandligi.
+ * Quritish joylari bilan bir xil model.
+ */
+export function useIntakeLocations(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.orders.intakeLocations,
+    queryFn: ordersApi.getIntakeLocations,
+    enabled,
+    staleTime: 30 * 1000,
+  });
+}
+
+/**
+ * Ombor joylari sxemasi va bandligi. «Tezkor uchun» belgisi yo'q —
+ * omborda buyum ish tugagach yotadi.
+ */
+export function useWarehouseLocations(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.orders.warehouseLocations,
+    queryFn: ordersApi.getWarehouseLocations,
+    enabled,
+    staleTime: 30 * 1000,
+  });
+}
+
 /** Buyumning qayta yuvish tarixi — modal ochilgandagina yuklanadi. */
 export function useItemRewashHistory(itemId: string, enabled: boolean) {
   return useQuery({
@@ -450,6 +504,22 @@ export function useCompletePickup() {
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);
       appToast.success('toast.orders.pickupRecorded');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+/**
+ * Sexga topshirishni bekor qilish — qabul qiluvchi hali tasdiqlamagan,
+ * gilam mashinada qoladi.
+ */
+export function useUndoCompletePickup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.undoCompletePickup(orderId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.pickupHandoverUndone');
     },
     onError: appToast.fromError,
   });
@@ -1171,6 +1241,23 @@ export function useReportItemNotArrived() {
 }
 
 /**
+ * Sexdan berishda «topilmadi» — beruvchi javonda yo'qligini qayd etadi.
+ * Holat darrov `lost`; tovon/ayb keyin `/losses` da.
+ */
+export function useReportItemMissingAtDispatch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ itemId, reason }: { itemId: string; reason: string }) =>
+      ordersApi.markItemMissingAtDispatch(itemId, reason),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.itemMissingAtDispatch');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+/**
  * Qabulda ortiqcha buyum — «kelmadi» ning ko'zgusi.
  *
  * Bu yerda buyum ro'yxatga QO'SHILADI (xabar bilan cheklanmaydi): gilam
@@ -1270,6 +1357,18 @@ export function useOpsQueueCounts(enabled = true) {
   });
 }
 
+/**
+ * Ro'yxat chiplaridagi sonlar. Ro'yxat bilan BIR XIL parametrlar yuboriladi
+ * — aks holda chipdagi raqam bosilgandan keyingi natijaga to'g'ri kelmasdi.
+ */
+export function useOrderViewCounts(params: Record<string, unknown>) {
+  return useQuery({
+    queryKey: ['orders', 'view-counts', params],
+    queryFn: () => ordersApi.getOrderViewCounts(params),
+    staleTime: 30_000,
+  });
+}
+
 export function useOperatorReadyCounts(enabled = true) {
   return useQuery({
     queryKey: ['orders', 'operator-ready-counts'],
@@ -1332,6 +1431,22 @@ export function useReturnToStorage() {
   });
 }
 
+/**
+ * Haydovchi «sexga qaytardim» ni bekor qiladi — gilam mashinasida qoladi
+ * va u yana urinib ko'radi.
+ */
+export function useUndoReturnHandover() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => ordersApi.undoReturnHandover(orderId),
+    onSuccess: () => {
+      invalidateWorkflowQueries(queryClient);
+      appToast.success('toast.orders.returnHandoverUndone');
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useReturnItemsForRewash() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -1384,6 +1499,10 @@ export function useConfirmIntake() {
       expectedRetrievalAt?: string;
       /** Sexdagi joy — rejimi korxona sozlamasidan. */
       intakeLocation?: string;
+      /** Qayta yetkazishda: buyum qaysi javonga qo'yildi. */
+      rackNumber?: string;
+      /** Omborga qo'yishda: ombordagi joy (kiritilsa darrov joylashadi). */
+      warehouseLocation?: string;
     }) => ordersApi.confirmIntake(orderId, data),
     onSuccess: () => {
       invalidateWorkflowQueries(queryClient);

@@ -60,11 +60,11 @@ export const uzCyrl: TranslationSchema = {
     notSet: 'Киритилмаган',
     error: { generic: 'Маълумотни юклаб бўлмади' },
     brand: {
-      name: 'SmartWash ERP',
-      shortName: 'SmartWash',
-      tagline: 'Корхона бошқаруви платформаси',
-      platform: 'ERP Platform',
-      copyright: '© 2026 SmartWash ERP',
+      name: 'Cleanet',
+      shortName: 'Cleanet',
+      tagline: 'Гилам ювиш бизнесини бошқариш',
+      platform: 'Платформа',
+      copyright: '© 2026 Cleanet',
     },
     actions: {
       save: 'Сақлаш',
@@ -219,8 +219,10 @@ export const uzCyrl: TranslationSchema = {
       paymentSaved: 'Тўлов ёзилди',
       paymentUpdated: 'Тўлов янгиланди',
       paymentDeleted: 'Тўлов ўчирилди',
-      adjustmentSaved: 'Мукофот/жарима ёзилди',
-      adjustmentDeleted: 'Мукофот/жарима ўчирилди',
+      bonusSaved: 'Мукофот ёзилди',
+      penaltySaved: 'Жарима ёзилди',
+      bonusDeleted: 'Мукофот ўчирилди',
+      penaltyDeleted: 'Жарима ўчирилди',
       printBlocked:
         'Чоп ойнаси очилмади. Браузерда popup-блокерини ўчиринг ёки қайта уриниб кўринг.',
     },
@@ -254,6 +256,8 @@ export const uzCyrl: TranslationSchema = {
       split: 'Суб-буюртма муваффақиятли яратилди',
       storageRequested: 'Буюртма омборга қўйишга юборилди',
       returnedToStorage: 'Буюртма омборга қайтарилди',
+      returnHandoverUndone: 'Қайтариш бекор қилинди — буюм сизда қолди',
+      pickupHandoverUndone: 'Сехга топшириш бекор қилинди — буюм сизда қолди',
       returnedForRewash: 'Буюм(лар) қайта ювишга қайтарилди',
       cancelled: 'Буюртма бекор қилинди',
       intakeConfirmed: 'Сехга қабул қилинди',
@@ -323,6 +327,8 @@ export const uzCyrl: TranslationSchema = {
       itemNotArrived: 'Буюм «келмади» деб белгиланди — ҳайдовчига хабар кетди',
       itemsAddedAtIntake: 'Буюм қўшилди — ҳайдовчи ва раҳбарга хабар кетди',
       itemLost: 'Буюм йўқолган деб белгиланди',
+      itemMissingAtDispatch:
+        'Буюм «сехдан беришда топилмади» деб белгиланди — йўқотиш иши очилди',
       itemFound: 'Буюм оқимга қайтарилди',
     },
     followUps: {
@@ -383,6 +389,206 @@ export const uzCyrl: TranslationSchema = {
       avatarRemoved: 'Профил расми олиб ташланди',
     },
   },
+  losses: {
+    title: 'Йўқотишлар',
+    subtitle: 'Йўқолган ва сехга келмаган буюмлар бўйича ишлар',
+    sections: { open: 'Очиқ', closed: 'Ёпилган', all: 'Ҳаммаси' },
+    counts: {
+      overdue: 'Муддати ўтган: {{count}}',
+    },
+    empty: {
+      open: {
+        title: 'Очиқ иш йўқ',
+        description: 'Йўқотиш бўйича ҳал қилинмаган қарор қолмаган.',
+      },
+      closed: {
+        title: 'Ёпилган иш йўқ',
+        description: 'Ҳали биронта йўқотиш натижа билан ёпилмаган.',
+      },
+      all: {
+        title: 'Йўқотиш қайд этилмаган',
+        description: 'Буюм йўқолган ёки сехга келмаган деб белгиланса, иш шу ерда очилади.',
+      },
+    },
+    status: { open: 'Очиқ', resolved: 'Ёпилган' },
+    kind: {
+      not_arrived: 'Сехга келмади',
+      missing_at_dispatch: 'Сехдан беришда топилмади',
+      lost: 'Йўқолган',
+    },
+    outcome: {
+      found: 'Топилди',
+      compensated: 'Товон тўланади',
+      written_off: 'Товон тўланмайди',
+      entry_error: 'Хато ёзув эди',
+    },
+    columns: {
+      item: 'Буюм',
+      order: 'Буюртма',
+      customer: 'Мижоз',
+      trace: 'Қаерда ва қачон',
+      result: 'Натижа',
+      caseInfo: 'Иш',
+      due: 'Муддат',
+      itemAmount: 'Ювиш суммаси',
+      netLoss: 'Соф зарар',
+    },
+    netLossHint: 'Товон {{compensated}} − Жарима {{penalty}}',
+    netLossNone: 'Зарар йўқ',
+    netLossPending: 'Ҳали йўқ',
+    netLossCompChip: 'Товон {{amount}}',
+    netLossPenaltyChip: 'Жарима {{amount}}',
+    closedOn: 'Ёпилган: {{when}}',
+    closedByLine: 'Ёпди: {{who}}',
+    openedAs: 'Иш тури: {{kind}}',
+    meta: {
+      kind: 'Иш тури',
+      closed: 'Ёпилган',
+      compensation: 'Товон',
+      penalty: 'Жарима',
+    },
+    trace: {
+      title: 'Излаш изи',
+      lastSeen: 'Охирги иш',
+      marked: 'Йўқолган деб белгиланди',
+      markedByKind: {
+        not_arrived: 'Сехга келмади деб қайд этилди',
+        missing_at_dispatch: 'Сехдан беришда топилмади деб қайд этилди',
+        lost: 'Йўқолган деб белгиланди',
+      },
+      dispatchContext:
+        'Буюртма сехдан берилиши керак эди — гилам жавон/омборда топилмади. Аниқ йўқолиш дақиқаси номаълум; қуйидаги оралиқда йўқолган.',
+      stageUnknown: 'Босқич номаълум',
+      gap: 'Шу оралиқда йўқолган',
+      hint: 'Етказишни режалаштириш бу ерга кирмайди — у гиламни қўлга теккизмайди.',
+      noLastSeen: 'Жисмоний иш ёзилмаган — излашни белгиланган вақтдан бошланг.',
+      action: {
+        pending: 'Буюртмани очди',
+        in_transit: 'Олиб келишга чиқди',
+        pending_intake: 'Сехга топширишни ёзди',
+        queued: 'Сехга қабул қилди',
+        washing: 'Ювишни бошлади',
+        washed: 'Ювиб, қуритишга қўйди',
+        packaging: 'Қадоқлашни бошлади',
+        packaged: 'Қадоқлаш жавонига қўйди',
+        pending_storage: 'Омборга қўйишни бошлади',
+        in_storage: 'Омборга қўйди',
+        ready_for_delivery: 'Етказишга тайёр ҳолатга ўтказди',
+        out_for_delivery: 'Етказишга олди',
+        completed: 'Мижозга топширди',
+        fallback: '{{stage}} ҳолатига ўтказди',
+        unknown: 'Охирги иш ёзилмаган',
+      },
+    },
+    overdue: 'Муддат ўтди',
+    noDue: 'Муддат белгиланмаган',
+    searchPlaceholder: 'Буюртма рақами, мижоз ёки буюм коди',
+    actions: {
+      resolve: 'Ишни ёпиш',
+      reopen: 'Қайта очиш',
+      found: 'Топилди',
+      detail: 'Батафсил',
+      addCompensation: 'Товон ёзиш',
+      selectPenaltyWorker: 'Ходимни танланг',
+      addPenalty: 'Жарима ёзиш',
+      openItem: 'Буюм саҳифаси',
+      backToList: 'Йўқотишларга қайтиш',
+      openOrder: 'Буюртмани очиш',
+    },
+    foundConfirm: {
+      title: 'Буюм топилдими?',
+      description:
+        '{{shortId}} (#{{orderNumber}}) оқимга қайтарилади ва йўқотиш иши «Топилди» билан ёпилади.',
+      moneyWarning:
+        'Бу ишда товон ёки жарима ёзилган. Улар автомат ўчирилмайди — топилгач «Йўқотиш иши» саҳифасидан кўриб чиқинг.',
+      orderReopenWarning:
+        'Буюртма аллақачон ёпилган. Топилган буюм яна ҳисобга киради ва буюртма қайта очилиши мумкин (қайта етказиш учун).',
+    },
+    resolve: {
+      title: 'Ишни қандай ёпамиз?',
+      outcomeLabel: 'Мижозга товон тўланадими?',
+      conclusionLabel: 'Хулоса — нима аниқланди ва нима қилинди',
+      conclusionPlaceholder: 'Масалан: гилам топилмади, мижоз билан товон келишилди',
+      submit: 'Ишни ёпиш',
+      moneyHint: 'Бу ерда фақат қарор. Товон ёки жаримани «Товон ва жарима» бўлимидан ёзинг.',
+      hint: {
+        compensated:
+          'Ҳа — мижозга кассадан товон берилади. Сумма аллақачон ёзилган бўлиши мумкин.',
+        written_off:
+          'Йўқ — мижозга товон берилмайди. Иш шу қарор билан ёпилади.',
+      },
+    },
+    reopen: {
+      title: 'Ишни қайта очиш',
+      hint: 'Товон ёки жаримани тузатиш учун. Эски натижа журналда қолади; ёзувлар ўчирилмайди.',
+      reasonLabel: 'Нега қайта очилмоқда',
+      reasonPlaceholder: 'Масалан: мижоз билан товон келишилди, яна ёзиш керак',
+      submit: 'Қайта очиш',
+    },
+    detail: {
+      title: 'Йўқотиш иши',
+      caseTitle: 'Нима бўлди',
+      notFound: 'Йўқотиш иши топилмади',
+      reason: 'Сабаб',
+      noReason: 'Сабаб ёзилмаган.',
+      openedBy: 'Белгилади',
+      closedBy: 'Ёпди',
+      conclusion: 'Хулоса',
+      moneyTitle: 'Товон ва жарима',
+      moneyHint: 'Товон — мижозга кассадан бериладиган пул. Жарима — айбдор ходимнинг иш ҳақидан. Иккаласи ҳам мажбурий эмас; иш ёпилмагунча таҳрирлаш мумкин. Ёпилгандан кейин — «Қайта очиш».',
+      itemTitle: 'Буюм',
+      itemHint: 'Излаш учун ўлчов ва охирги жойлар. Сех жамоаси ва сеанслар — буюм саҳифасида.',
+      service: 'Хизмат',
+      historyTitle: 'Ёпиш ва қайта очиш',
+      historyResolved: 'Ёпилди',
+      historyReopened: 'Қайта очилди',
+      previousConclusion: 'Олдинги хулоса',
+      compensationNote: 'Йўқолган буюм учун товон — {{shortId}}',
+      noMoney: 'Ҳали товон ёки жарима ёзилмаган.',
+      noCompensation: 'Товон ёзилмаган.',
+      noPenalty: 'Жарима ёзилмаган.',
+      compensation: 'Мижозга товон',
+      penalty: 'Ходим жаримаси',
+      penaltyTo: 'Кимга',
+      recordedBy: 'Ёзди',
+      unknownStaff: 'Аниқланмаган',
+    },
+    toast: {
+      resolved: 'Иш ёпилди',
+      reopened: 'Иш қайта очилди',
+    },
+  },
+  rules: {
+    title: 'Тартиб-қоидалар',
+    description: 'Корхонанинг ички тартиб-қоидалари ва ходим вазифалари',
+    disabled: 'Бу корхонада тартиб-қоидалар бўлими ишлатилмайди.',
+    views: { mine: 'Менга тегишли', all: 'Ҳаммаси' },
+    empty: 'Ҳозирча қоида ёзилмаган.',
+    emptyMine: 'Сизга тегишли қоида йўқ. «Ҳаммаси» бўлимидан кўришингиз мумкин.',
+    forEveryone: 'Ҳаммага',
+    customized: 'Корхона матни',
+    addSection: 'Бўлим қўшиш',
+    newSection: 'Янги бўлим',
+    editSection: 'Бўлимни таҳрирлаш',
+    sectionTitle: 'Сарлавҳа',
+    sectionTitlePlaceholder: 'Масалан: Иш вақти ва интизом',
+    sectionBody: 'Матн',
+    formattingHint: 'Сарлавҳа учун «## », рўйхат учун «- », қадамлар учун «1. », муҳим сўз учун **икки юлдузча**.',
+    audience: 'Кимга кўринади',
+    audienceHint: 'Ҳеч бири танланмаса — барча ходимларга кўринади.',
+    saved: 'Сақланди',
+    announce: 'Ходимларга хабар бериш',
+    announced: '{{count}} ходимга хабар юборилди',
+    resetAll: 'Ҳаммасини шаблонга қайтариш',
+    resetAllHint: 'Барча ўзгаришлар ўчади ва стандарт матн қайтади. Корхона қўшган бўлимлар ҳам ўчирилади.',
+    resetSection: 'Шаблон матнига қайтариш',
+    remove: 'Рўйхатдан олиб ташлаш',
+    removeTitle: 'Бўлим олиб ташлансинми?',
+    removeTemplateHint: 'Шаблон бўлими яширилади — матни сақланади ва кейин қайтариш мумкин.',
+    removeCustomHint: 'Бу корхонанинг ўз бўлими — у бутунлай ўчади ва тиклаб бўлмайди.',
+    moveUp: 'Юқорига',
+    moveDown: 'Пастга',
+  },
   nav: {
     platformOutbox: 'Ҳодиса навбати',
     platformAudit: 'Платформа журнали',
@@ -411,6 +617,8 @@ export const uzCyrl: TranslationSchema = {
     services: 'Хизматлар',
     serviceDetail: 'Хизмат тафсилоти',
     users: 'Ходимлар',
+    rules: 'Тартиб-қоидалар',
+    losses: 'Йўқотишлар',
     companies: 'Корхоналар',
     settings: 'Созламалар',
     cashHandover: 'Тўлов қабул қилиш',
@@ -982,7 +1190,7 @@ export const uzCyrl: TranslationSchema = {
       hintTopRewashService: 'Шу ходимда энг кўп қайта ювишга қайтган хизмат.',
       hintTopWorkService: 'Шу даврда энг кўп якунланган хизмат (буюмлар сони бўйича).',
       hintRewashPenalty: 'Танланган даврдаги қайта ювиш жаримаси (ҳисобланган).',
-      hintStored: 'Қадоқловчи омборга жойлаган буюртмалар сони.',
+      hintStored: 'Омборга жойлаштирилган буюртмалар сони.',
       hintPickups: 'Ҳайдовчи мижоздан олиб келган буюртмалар.',
       hintDeliveries: 'Ҳайдовчи мижозга етказиб берган буюртмалар.',
       hintCash: 'Ҳайдовчи етказишда мижоздан йиғган нақд пул.',
@@ -1178,7 +1386,7 @@ export const uzCyrl: TranslationSchema = {
     paidAdvance: 'Берилган аванс',
     paidSettlement: 'Ҳисоб-китоб',
     paidReimbursement: 'Харажатни қоплаш',
-    adjustmentsTitle: 'Мукофот / жарима тафсилоти',
+    adjustmentsTitle: 'Мукофот ва жарима тафсилоти',
     paymentsTitle: 'Тўловлар тафсилоти',
     balanceCue:
       'Ходимга ҳозир қанча тўлаш керак? → «Ходим ҳисоби»даги Қолдиқ. У ерда ҳисобланган ҳақ, мукофот, жарима ва тўловлар жамланади.',
@@ -1283,6 +1491,7 @@ export const uzCyrl: TranslationSchema = {
       unreimbursedEmpty: 'Қоплаб берилмаган харажат йўқ',
       amount: 'Сумма',
       note: 'Изоҳ',
+      notePlaceholder: 'Масалан: аванс / ҳисоб-китоб',
       save: 'Сақлаш',
       ledger: 'Ҳисоб-китоб журнали',
       ledgerHint:
@@ -1290,7 +1499,7 @@ export const uzCyrl: TranslationSchema = {
       ledgerSearchPlaceholder: 'Изоҳ, тур, сумма ёки сана...',
       ledgerFilterAll: 'Барчаси',
       ledgerFilterAccrual: 'Иш ҳақи',
-      ledgerFilterAdjustment: 'Мукофот / жарима',
+      ledgerFilterAdjustment: 'Мукофот ва жарима',
       ledgerFilterPayment: 'Тўловлар',
       ledgerFilterExpense: 'Харажатлар',
       addPayment: 'Тўлов қўшиш',
@@ -1302,22 +1511,32 @@ export const uzCyrl: TranslationSchema = {
       noTx: 'Ҳали ёзув йўқ',
     },
     adjustment: {
-      open: 'Мукофот / жарима',
-      title: 'Мукофот ёки жарима ёзиш',
-      description:
-        'Мукофот одатда нақд тўланган деб ёзилади — қолдиқ ошмайди. Керак бўлса «фақат ҳисобга» қолдиринг. Бу ёзув иш ҳақи ёпиш жамига кирмайди.',
+      openBonus: 'Мукофот',
+      openPenalty: 'Жарима',
+      titleBonus: 'Мукофот ёзиш',
+      titlePenalty: 'Жарима ёзиш',
+      titleLostItem: 'Йўқолган буюм жаримаси',
+      descriptionBonus:
+        'Одатда нақд тўланган деб ёзилади — қолдиқ ошмайди. Керак бўлса «фақат ҳисобга» қолдиринг. Бу ёзув иш ҳақи ёпиш жамига кирмайди.',
+      descriptionPenalty:
+        'Сумма ходим балансидан айрилади. Бу ёзув иш ҳақи ёпиш жамига кирмайди.',
+      descriptionLostItem:
+        'Бу ерда фақат йўқолган буюм учун жарима. Сумма ходим балансидан айрилади.',
       type: 'Тури',
       bonus: 'Мукофот (+)',
       penalty: 'Жарима (−)',
       amount: 'Сумма',
       note: 'Сабаб / изоҳ',
-      notePlaceholder: 'Масалан: яхши натижа учун',
+      notePlaceholderBonus: 'Масалан: яхши натижа учун',
+      notePlaceholderPenalty: 'Масалан: йўқолган буюм учун',
       noteHint: 'Изоҳ мажбурий.',
       paidInCash: 'Нақд тўланди',
       paidInCashHint:
         'Белгиланмаса — фақат ҳисобга ёзилади, кейин «Тўлов бериш» керак (корхона қарздор кўринади).',
-      deleteTitle: 'Мукофот/жаримани ўчириш',
-      deleteDesc: '{{type}} — {{amount}} ёзуви ўчирилади.',
+      deleteTitleBonus: 'Мукофотни ўчириш',
+      deleteTitlePenalty: 'Жаримани ўчириш',
+      deleteDescBonus: '{{amount}} мукофот ёзуви ўчирилади.',
+      deleteDescPenalty: '{{amount}} жарима ёзуви ўчирилади.',
     },
     close: {
       title: 'Иш ҳақини ёпиш',
@@ -1544,7 +1763,7 @@ export const uzCyrl: TranslationSchema = {
     pendingBonus: 'Кутилаётган мукофот',
     pendingBonusHint: 'Кейинги иш ҳақи ёпишига қўшилади, сўнг нолга тушади.',
     bonusHint:
-      'Мукофот бериш: «Ходим ҳисоблари» → ходим → «Мукофот / жарима». Дарҳол ҳисобга тушади.',
+      'Мукофот бериш: «Ходим ҳисоблари» → ходим → «Мукофот». Дарҳол ҳисобга тушади.',
   },
   finance: {
     summary: {
@@ -1675,7 +1894,7 @@ export const uzCyrl: TranslationSchema = {
       entity: {
         expense: 'Чиқим',
         employee_payment: 'Ходим тўлови',
-        payroll_adjustment: 'Бонус/жарима',
+        payroll_adjustment: 'Мукофот ёки жарима',
         payment: 'Тўлов',
       },
       action: {
@@ -1817,7 +2036,10 @@ export const uzCyrl: TranslationSchema = {
     form: {
       title: 'Чиқим қўшиш',
       editTitle: 'Чиқимни таҳрирлаш',
+      compensationTitle: 'Мижозга товон',
       description: 'Харажатни киритинг. Админ тасдиқлагач ҳисобга олинади.',
+      compensationDescription:
+        'Йўқолган буюм учун мижозга тўланадиган сумма. Категория автоматик — «Мижозга товон».',
       amount: 'Сумма',
       category: 'Категория',
       categoryPlaceholder: 'Категорияни танланг',
@@ -2028,7 +2250,7 @@ export const uzCyrl: TranslationSchema = {
       out_for_delivery: 'Ҳайдовчи мижозга етказиш йўлида.',
       completed: 'Мижозга етказилди, буюртма якунланди.',
       pending_intake: 'Ҳайдовчи буюмларни сехга келтирди — қабул қилувчи жисмонан тасдиқлаши кутилмоқда.',
-      pending_storage: 'Мижоз буюртмани ҳозир олмоқчи эмас — қадоқловчи уни омborga жойлаштириши кутилмоқда.',
+      pending_storage: 'Мижоз буюртмани ҳозир олмоқчи эмас — у омборга жойлаштирилиши кутилмоқда.',
       in_storage: 'Буюртма омборда вақтинча сақланмоқда. Мижоз тайёр бўлганда оператор етказишни режалаштиради.',
     },
     driver: {
@@ -2038,7 +2260,7 @@ export const uzCyrl: TranslationSchema = {
       tabPool: 'Ҳеч қандай ҳайдовчига бириктирилмаган — исталган ҳайдовчи олиши мумкин.',
       tabAssigned: 'Аниқ ҳайдовчига бириктирилган вазифа.',
       tabEnRoute: 'Ҳайдовчи йўлда.',
-      tabInVan: 'Гиламлар ёзилган, машинада — сехга ҳали топширилмаган.',
+      tabInVan: 'Олиб келишда: гиламлар ёзилган, машинада — сехга ҳали топширилмаган. Етказишда: сехдан олинган, ҳали йўлга чиқилмаган.',
       tabDone: 'Бажарилган вазифалар тарихи.',
       pickupPending: 'Буюртма яратилган, ҳайдовчи олиши ёки йўлга чиқиши мумкин.',
       pickupEnRoute: 'Ҳайдовчи мижоз манзилига йўлда.',
@@ -2049,7 +2271,11 @@ export const uzCyrl: TranslationSchema = {
         'Сехда жисмоний қабул қилинди — буюм ювиш навбатida.',
       pickupDone:
         'Сехда жисмоний қабул қилинди — буюм ювиш навбатida.',
+      deliveryPendingIntake:
+        'Ҳайдовчи буюртмани сехга қайтарди (мижоз олмади) — қабул қилувчи тасдиқлаши кутилмоқда. Тасдиқланмагунича буюм ҳайдовчида ҳисобланади.',
       deliveryScheduled: 'Буюртма қадоқланган, етказиш вақти белгиланган.',
+      deliveryInVan:
+        'Буюртма сехдан олинди ва машинада — мижозга йўлга чиқиш кутилмоқда.',
       deliveryEnRoute: 'Ҳайдовчи буюртмани мижозга олиб кетмоқда.',
       deliveryDone: 'Мижозга топширилди, буюртма якунланди.',
     },
@@ -2629,6 +2855,7 @@ export const uzCyrl: TranslationSchema = {
       noIntake: 'Қабул кутаётгани йўқ',
       pendingStorage: 'Омборга жойлаштириш',
       noPendingStorage: 'Жойлаш кутаётгани йўқ',
+      noDispatch: 'Бериш кутаётгани йўқ',
       packagingQueue: 'Қадоқлаш навбати',
       noPackagingQueue: 'Навбагда буюм йўқ',
       pendingCashHandover: 'Кутилаётган тўловлар',
@@ -2640,7 +2867,10 @@ export const uzCyrl: TranslationSchema = {
     title: 'Буюртмалар',
     description: 'Барча буюртмалар рўйхати ва ҳолати',
     searchPlaceholder: 'Буюртма № ёки мижоз номи...',
-    filters: { status: 'Ҳолат', orderType: 'Тури', urgent: 'Шошилинч', fulfillmentMode: 'Бажариш тури' },
+    filters: { status: 'Ҳолат', orderType: 'Тури', urgent: 'Шошилинч', fulfillmentMode: 'Бажариш тури' , focus: 'Диққат'},
+    // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
+    stage: { closed: 'Ёпилган' },
+    focus: { all: 'Барчаси', today: 'Бугун' },
     quickFilters: { all: 'Ҳаммаси', open: 'Жараёнда', urgent: 'Шошилинч', express: 'Тезкор', overdue: 'Кечиккан' },
     empty: { title: 'Буюртмалар йўқ' },
     table: { orderNumber: 'Буюртма рақами', orderType: 'Тури', deadline: 'Муддат', fulfillmentMode: 'Бажариш тури', attention: 'Эътибор' },
@@ -2990,6 +3220,7 @@ export const uzCyrl: TranslationSchema = {
       },
       table: {
         customer: 'Мижоз',
+        company_rules: 'Тартиб-қоидалар',
       },
     },
     status: {
@@ -3036,17 +3267,24 @@ export const uzCyrl: TranslationSchema = {
     loss: {
       title: 'Буюм йўқолган',
       unresolved: 'Ҳал қилинмаган',
+      resolved: 'Иш ёпилган',
       reason: 'Сабаб',
       lastStage: 'Охирги маълум босқич',
       at: 'Белгиланган вақт',
       compensated: 'Мижозга товон',
       penalty: 'Ходим жаримаси',
       netLoss: 'Соф зарар',
-      writeCompensation: 'Товон ёзиш',
+      writeCompensation: 'Мижозга товон чиқими',
       addPenaltyFor: 'Жарима: {{name}}',
+      openCase: 'Йўқотиш ишини очиш',
+      openCaseClosed: 'Йўқотиш ишини кўриш',
       expenseNote: 'Йўқолган буюм учун товон — {{shortId}}',
-      hint: 'Товон суммаси мижоз билан келишилади, айбдор эса дарров маълум бўлмайди — шунинг учун бу иккиси мажбурий эмас. Ёзилмаса йўқотиш «ҳал қилинмаган» бўлиб туради.',
+      hint: 'Товон, жарима ва ёпиш — «Йўқотиш иши» саҳифасида.',
     },
+    workshopHistoryTitle: 'Сех иши тарихи',
+    workshopHistoryOpen: 'Очиш',
+    workshopHistoryHint:
+      'Буюм йўқолган — жамоа ва сеанслар излаш учун керак бўлса очинг. Асосий иш «Йўқотиш иши»да.',
     notFound: 'Буюм топилмади',
     infoTitle: 'Буюм маълумоти',
     orderLink: 'Буюртма #{{number}}',
@@ -3212,6 +3450,18 @@ export const uzCyrl: TranslationSchema = {
       packaging_rack: 'Қадоқлаш жавони',
       warehouse_location: 'Омбор жойи',
     },
+    physicalState: {
+      warehouse: 'Буюртма омборда',
+      packaging_rack: 'Буюртма қадоқлаш жавонида',
+      released: 'Буюртма сехдан чиқарилган',
+      noLocation: 'жой белгиланмаган',
+      deliveryPlanned:
+        'Етказиш режалаштирилган — сехдан берилгунча омборда туради',
+      deliveryNotPlanned: 'Етказиш ҳали режалаштирилмаган',
+      awaitingDispatch:
+        'Етказиш режалаштирилган — сехдан берилиши кутилмоқда',
+      releasedHint: 'Омборда йўқ — топшириш жараёнида',
+    },
     cancel: {
       button: 'Буюртмани бекор қилиш',
       title: 'Буюртмани бекор қилиш',
@@ -3337,6 +3587,8 @@ export const uzCyrl: TranslationSchema = {
       dispatchStaffHanded: 'Сех буюртмани берди',
       dispatchDriverReceived: 'Ҳайдовчи қабул қилди',
       dispatchUndone: 'Бериш бекор қилинди',
+      returnHandoverUndone: 'Ҳайдовчи сехга қайтаришни бекор қилди — буюм унда қолди',
+      pickupHandoverUndone: 'Ҳайдовчи сехга топширишни бекор қилди — буюм унда қолди',
       orderStatusChanged: 'Буюртма ҳолати: {{from}} → {{to}}',
       orderCancelled: 'Буюртма бекор қилинди{{fromStatus}}{{category}}{{reason}}',
       orderCancelledFrom: ' · ҳолат: {{status}}',
@@ -3351,9 +3603,15 @@ export const uzCyrl: TranslationSchema = {
       orderItemFound: '{{shortId}} буюми топилди — «{{status}}» босқичига қайтарилди',
       orderItemNotArrived:
         '{{shortId}} буюми цехга етиб келмади — ҳайдовчига хабар берилди{{note}}',
+      lossCaseResolved:
+        '{{shortId}} буюми бўйича йўқотиш иши ёпилди — натижа: {{outcome}}{{conclusion}}',
+      lossCaseReopened:
+        '{{shortId}} буюми бўйича йўқотиш иши қайта очилди{{previous}}{{reason}}',
       stageNote: ' · босқич: {{status}}',
       lastSeenNote: ' · охирги босқич: {{status}}',
       reasonNote: ' · сабаб: {{reason}}',
+      previousOutcomeNote: ' · олдинги натижа: {{outcome}}',
+      conclusionNote: ' · хулоса: {{conclusion}}',
       paymentRefunded: 'Тўлов қайтарилди: {{amount}} ({{method}}){{reason}}',
       paymentRefundedPartial:
         'Тўлов қисман қайтарилди: {{amount}} ({{method}}){{reason}}',
@@ -3454,8 +3712,34 @@ export const uzCyrl: TranslationSchema = {
     },
     itemRemoval: {
       found: 'Топилди — оқимга қайтариш',
-      cancelledBadge: 'Бекор қилинди',
       wasMistake: 'Хато ёзув эди — бекор қилиш',
+      state: {
+        notArrived: {
+          label: 'Сехга келмади',
+          explain:
+            'Ҳайдовчи рўйхатида бор эди, сехга эса етиб келмади. Буюм ўчирилмади: хато ёзувми ёки ҳақиқатан йўқолганми — раҳбар ҳал қилади.',
+        },
+        missingAtDispatch: {
+          label: 'Сехдан беришда топилмади',
+          explain:
+            'Сехдан беришда жавон/омборда топилмади. Мижоз ундан тўламайди.',
+        },
+        lost: {
+          label: 'Йўқолган',
+          explain:
+            'Йўқолган деб белгиланган. Мижоз ундан тўламайди.',
+          explainFrom:
+            '«{{stage}}» босқичида йўқолган. Мижоз ундан тўламайди.',
+          stageOnly: '«{{stage}}» босқичида йўқолган',
+        },
+        cancelled: {
+          label: 'Бекор қилинган',
+          explain:
+            'Буюртмадан чиқарилган — мижоз ундан тўламайди.',
+        },
+        reasonLabel: 'Сабаб',
+        notCounted: 'Ҳисобга кирмайди',
+      },
       cancel: {
         action: 'Буюмни бекор қилиш',
         title: 'Буюмни буюртмадан чиқариш',
@@ -3928,16 +4212,17 @@ export const uzCyrl: TranslationSchema = {
       pickupEmpty: 'Олиб келиш вазифаси йўқ',
       deliveryEmpty: 'Етказиб бериш вазифаси йўқ',
       pickedUpSection: 'Сехга топширилган',
-      pickedUpEmpty: 'Сехга топширилган буюртма йўқ',
+      pickedUpEmpty: 'Сех қабул қилган буюртма йўқ',
       stageFilter: 'Ҳолат',
       tabs: {
         pickupPool: 'Бириктирилмаган буюртмалар',
         pickupAssigned: 'Менга бириктирилган',
         pickupEnRoute: 'Йўлда',
         pickupInVan: 'Машинада',
-        pickupPickedUp: 'Сехга топширилган',
+        pickupPickedUp: 'Сехга қабул қилинган',
         deliveryPool: 'Бириктирилмаган буюртмалар',
         deliveryAssigned: 'Менга бириктирилган',
+        deliveryInVan: 'Машинада',
         deliveryEnRoute: 'Йўлда',
         deliveryScheduled: 'Етказиш керак',
         deliveryDone: 'Етказилган',
@@ -3948,6 +4233,7 @@ export const uzCyrl: TranslationSchema = {
       pickupInVanEmpty: 'Машинадаги буюртма йўқ',
       deliveryPoolEmpty: 'Бириктирилмаган етказиш йўқ',
       deliveryAssignedEmpty: 'Сизга бириктирилган етказиш йўқ',
+      deliveryInVanEmpty: 'Машинангизда етказишга тайёр буюртма йўқ',
       deliveryEnRouteEmpty: 'Етказилаётган буюртма йўқ',
       deliveryDoneEmpty: 'Етказилган буюртма йўқ',
       taskStatus: {
@@ -3957,6 +4243,8 @@ export const uzCyrl: TranslationSchema = {
         pickupPendingIntake: 'Сехда қабул қилинмоқда',
         pickupAccepted: 'Қабул қилинди',
         pickupDone: 'Қабул қилинди',
+        deliveryPendingIntake: 'Сех тасдиқлашини кутмоқда',
+        deliveryInVan: 'Етказиш — машинада',
         deliveryScheduled: 'Етказиш режалаштирилган',
         deliveryEnRoute: 'Етказиш — йўлда',
         deliveryDone: 'Мижозга етказилган',
@@ -4001,6 +4289,11 @@ export const uzCyrl: TranslationSchema = {
       returnDispositionHint: 'Буюртма нега қайтяпти? Сабабини танланг — сехда шу бўйича иш қилинади. Билмасангиз, админ ҳал қилади.',
       returnDialogTitle: 'Буюртмани сехга қайтариш',
       returnSubmit: 'Сехга қайтариш',
+      pickupAwaitingIntakeConfirm: 'Сехга топширдингиз — қабул қилувчи тасдиқлашини кутмоқда. Тасдиқлангунича буюм сизда ҳисобланади.',
+      returnAwaitingConfirm: 'Сехга қайтардингиз — қабул қилувчи тасдиқлашини кутмоқда. Тасдиқлангунича буюм сизда ҳисобланади.',
+      returnUndoAction: 'Қайтаришни бекор қилиш',
+      returnUndoTitle: 'Қайтаришни бекор қиласизми?',
+      returnUndoDesc: 'Буюртма яна сизнинг етказиш вазифангизга қайтади — буюм машинангизда қолади.',
       cancelAdvanceTitle: 'Авансни бекор қилиш',
       cancelAdvanceDesc: 'Кутилаётган аванс ўчирилади. Давом этилсинми?',
       advanceCollectedLabel: 'Аванс олинди',
@@ -4040,6 +4333,15 @@ export const uzCyrl: TranslationSchema = {
     dispatch: {
       staffStep: 'Сех беради',
       driverStep: 'Ҳайдовчи олади',
+    },
+    dispatchMissing: {
+      action: 'Топилмади',
+      title: 'Буюм топилмадими?',
+      description:
+        '{{shortId}} йўқолган деб белгиланади ва йўқотиш иши очилади. Етказиш шу буюм учун тўхтайди. Товон ва жарима кейин «Йўқотишлар»да ҳал қилинади.',
+      reasonLabel: 'Қаерда қидирдингиз? (мажбурий)',
+      reasonPlaceholder: 'Масалан: A2 жавонда йўқ, омбор B бўш',
+      confirm: 'Топилмади деб белгилаш',
     },
     operator: {
       title: 'Тайёр буюртмалар',
@@ -4139,7 +4441,6 @@ export const uzCyrl: TranslationSchema = {
         'Буюмлар ҳали ёзилмаган — аввал «Буюмларни киритиш» босинг.',
       customerEditItems: 'Буюмларни ўзгартириш',
       notArrived: 'Келмади',
-      notArrivedBadge: 'Келмади',
       notArrivedTitle: 'Буюм сехга етиб келмади',
       notArrivedDescription: '{{shortId}} қабулга келмади деб белгиланади. Буюм ЎЧИРИЛМАЙДИ — тарихда қолади ва ҳайдовчига дарҳол хабар кетади (у мошинасини текширсин). Хато ёзув экани ёки ҳақиқатан йўқолгани раҳбар томонидан ҳал қилинади.',
       extraArrived: 'Буюм қўшиш',
@@ -4172,6 +4473,11 @@ export const uzCyrl: TranslationSchema = {
         not_accepted: 'Қабул қилмади',
       },
       dispositionTitle: 'Буюм тақдирини танланг',
+      rackTitle: "Буюм қайси жавонга қўйилди?",
+      rackPreviousMany:
+        'Буюмлар бир нечта жавонда эди: {{places}}. Энди ҳаммаси битта жойга қўйилади — жойни танланг.',
+      rackPrevious: "Олдинги жой: {{place}} — шу жойга қўйиш",
+      rackPlaceholder: "Масалан: A-3",
       dispositionHint: 'Мижоз қабул қилмади. Энди бу буюртма билан нима қиламиз?',
       disposition: {
         storage: {
@@ -4197,8 +4503,13 @@ export const uzCyrl: TranslationSchema = {
       title: 'Омбор (Склад)',
       description: 'Вақтинча сақлашга қўйилган буюртмалар. Мижоз тайёр бўлганда етказишни режалаштиринг.',
       searchPlaceholder: 'Буюртма №, мижоз ёки жой...',
-      empty: 'Омборда буюртма йўқ',
-      filterAll: 'Барчаси',
+      stage: {
+        pending: 'Омборга қўйиш',
+        stored: 'Омборда',
+      },
+      awaitingDispatch: "Етказиш режалаштирилган — буюм сехдан берилгунча омборда туради.",
+      emptyPending: 'Омборга қўйиш кутилаётган буюртма йўқ',
+      emptyStored: 'Омборда турган буюртма йўқ',
       filters: {
         all: 'Барчаси',
         overdue: 'Кечиккан',
@@ -4207,14 +4518,14 @@ export const uzCyrl: TranslationSchema = {
       },
       storeAction: 'Омборга қўйиш',
       storeTitle: 'Буюртмани омборга қўйиш',
-      storeHint: 'Мижоз ҳозир олмоқчи эмас. Сабаб ва тахминий санани киритинг; қадоқловчи омborga жойлаштиради.',
+      storeHint: 'Мижоз ҳозир олмоқчи эмас. Сабаб ва тахминий санани киритинг; буюртма омборга жойлаштирилиши кутилади.',
       reasonLabel: 'Сабаб',
       reasonPlaceholder: 'Масалан: мижоз уйини таъмирлаяпти',
       expectedLabel: 'Тахминий олиб бериш санаси',
       storeSubmit: 'Омборга юбориш',
       returnAction: 'Қабул қилинмади — қайтариш',
       returnTitle: 'Омборга қайтариш',
-      returnHint: 'Мижоз буюртмани қабул қилмади. Буюртма омборга қайтарилади ва қадоқловчи қайта жойлаштиради.',
+      returnHint: 'Мижоз буюртмани қабул қилмади. Буюртма омборга қайтарилади ва қайта жойлаштирилиши кутилади.',
       returnNoteLabel: 'Изоҳ',
       returnNotePlaceholder: 'Масалан: мижоз уйда йўқ эди',
       returnSubmit: 'Омборга қайтариш',
@@ -4222,15 +4533,17 @@ export const uzCyrl: TranslationSchema = {
       locationPlaceholder: 'Масалан: A-3',
       storedAt: 'Складга қўйилди: {{date}}',
       expectedAt: 'Олиб бериш: {{date}}',
+      deliveryAt: 'Етказиш: {{date}}',
+      expectedSuperseded: 'Тахминий эди: {{date}}',
       storedBy: 'Жойлаштирди: {{name}}',
-      awaitingPackager: 'Қадоқловчи омborga жойлаштиришини кутмоқда',
+      awaitingStorage: 'Буюртма омборга жойлаштирилиши кутилмоқда',
       confirmAction: 'Складга жойладим',
       confirmTitle: 'Складга жойлаштиришни тасдиқлаш',
       confirmHint: 'Буюртма қайси жойга қўйилганини киритинг.',
       confirmSubmit: 'Тасдиқлаш',
       scheduleAction: 'Етказишни режалаштириш',
       scheduleTitle: 'Складдан етказишни режалаштириш',
-      scheduleHint: 'Буюртма омбордан чиқарилади. Етказиш вақти ва ҳайдовчини белгиланг.',
+      scheduleHint: 'Етказиш вақти ва ҳайдовчини белгиланг. Буюм омборда қолади — ҳайдовчи келганда сехдан берилади.',
       updateAction: 'Омбор маълумотини янгилаш',
       updateTitle: 'Омбор маълумотини янгилаш',
       updateHint: 'Жой, тахминий сана ёки сабабни ўзгартиринг.',
@@ -4322,6 +4635,7 @@ export const uzCyrl: TranslationSchema = {
       completePickup: 'Сехга топшириш',
       loadPickupInVan: 'Машинага олдим',
       undoPickupInVan: 'Машинадан қайтариш',
+      undoCompletePickup: 'Топширишни бекор қилиш',
       savePickupItems: 'Буюмларни сақлаш',
       editPickupItems: 'Буюмларни ўзгартириш',
       switchToExpress: 'Тезкорга ўтказиш',
@@ -4381,6 +4695,9 @@ export const uzCyrl: TranslationSchema = {
       switchToStandardTitle: 'Стандартга ўтказасизми?',
       switchToStandardDesc:
         'Буюртма стандарт бўлади — одатий муддат қўлланилади.',
+      undoCompletePickupTitle: 'Топширишни бекор қиласизми?',
+      undoCompletePickupDesc:
+        'Буюртма яна «Машинада»га қайтади — гиламлар сизда ҳисобланади.',
       undoPickupInVanTitle: 'Машинадан қайтарасизми?',
       undoPickupInVanDesc:
         'Буюртма яна «Йўлда»га қайтади — таҳрир ва аванс қайта очилади.',
@@ -4481,6 +4798,7 @@ export const uzCyrl: TranslationSchema = {
       elapsedPickupAssignedTitle: 'Мenga biriktirilgan',
       elapsedPickupInVanTitle: 'Мashinada',
       elapsedDeliveryAssignedTitle: 'Мenga biriktirilgan',
+      elapsedDeliveryInVanTitle: 'Машинада',
       elapsedDeliveryWaitTitle: 'Етказиш кутmoqda',
       elapsedEnRouteTitle: 'Йўлда',
       elapsedGenericTitle: 'Ўtgan vaqt',
@@ -4746,6 +5064,29 @@ export const uzCyrl: TranslationSchema = {
       date: 'Сана',
       amount: 'Сумма',
     },
+  },
+  rackPicker: {
+    expressSlot: 'Тезкор учун ажратилган',
+    expressLegend:
+      'Сариқ белгили жойлар тезкор ва шошилинч буюртмалар учун ажратилган.',
+    expressSuggested:
+      '{{code}} олдиндан танланди — бу буюртма тезкор, жой эса тезкор учун ажратилган. Керак бўлса бошқа жойни босинг.',
+    free: 'Бўш',
+    itemCountShort: '{{count}} та',
+    itemsHere: 'Шу жойда {{count}} та буюм турибди',
+    orderSlotsSelected:
+      'Бу буюртманинг буюмлари бир нечта жавонда: {{slots}}. Охирги қўйилгани {{code}} — шу жой олдиндан танланди, бошқасини танласангиз ҳам бўлади.',
+    orderSlots:
+      'Бу буюртманинг буюмлари бир нечта жавонда: {{slots}}. Охирги қўйилгани — {{code}}.',
+    suggestedSelected:
+      '{{code}} олдиндан танланди — буюртманинг бошқа буюми шу жойда турибди. Керак бўлса бошқа жойни босинг.',
+    suggested:
+      'Таклиф: {{code}} — буюртманинг бошқа буюми шу жойда. Банд бўлса бошқасини танланг.',
+    useSuggested: 'Таклиф: {{code}} — шу жойни танлаш',
+    previousHint:
+      'Олдинги жой: {{code}}. Банд бўлса бошқа жойни танланг.',
+    outsideGrid:
+      'Жорий жой ({{code}}) жавон тўрида йўқ — янги жой танланг.',
   },
   itemWorkflow: {
     title: 'Буюмни қайта ишлаш',
@@ -5566,6 +5907,8 @@ export const uzCyrl: TranslationSchema = {
         order_item_cancelled: 'Буюм бекор қилинди',
         order_item_lost: 'Буюм йўқолди',
         order_item_found: 'Йўқолган буюм топилди',
+        loss_case_resolved: 'Йўқотиш иши ёпилди',
+        loss_case_reopened: 'Йўқотиш иши қайта очилди',
         order_item_not_arrived: 'Буюм сехга етиб келмади',
         order_item_extra_arrived: 'Ёзилганидан кўп буюм келди',
         order_item_corrected: 'Буюм тузатилди',
@@ -5606,6 +5949,8 @@ export const uzCyrl: TranslationSchema = {
         dispatch_driver_received: 'Ҳайдовчи сехдан кутмоқда',
         dispatch_confirmed: 'Сехдан берилди',
         dispatch_undone: 'Бериш/олиш бекор',
+        return_handover_undone: 'Қайтариш бекор қилинди',
+        pickup_handover_undone: 'Топшириш бекор қилинди',
         intake_confirmed: 'Цехга қабул',
         waiver_requested: 'Кечиш сўрови',
         waiver_approved: 'Кечиш тасдиқланди',
@@ -5827,9 +6172,9 @@ export const uzCyrl: TranslationSchema = {
       },
       title: 'Telegram бот',
       description:
-        'SmartWash платформасининг ягона боти. Токен ва username BotFather орқали олинади.',
+        'Cleanet платформасининг ягона боти. Токен ва username BotFather орқали олинади.',
       botUsername: 'Бот номи (username)',
-      botUsernameHint: 'Масалан: SmartWashBot — олдида @ белгиси шарт эмас',
+      botUsernameHint: 'Масалан: CleanetBot — олдида @ белгиси шарт эмас',
       botToken: 'Бот токени',
       botTokenHint:
         'Фақат янги токен киритилганда янгиланади. Бўш қолдирилса, жорий токен сақланади.',
@@ -5935,7 +6280,7 @@ export const uzCyrl: TranslationSchema = {
     },
     telegram: {
       title: 'Telegram боғлаш',
-      description: 'Шахсий Telegramингизни SmartWash ботига уланг — ишга оид билдиришномалар шу чатга келади.',
+      description: 'Шахсий Telegramингизни Cleanet ботига уланг — ишга оид билдиришномалар шу чатга келади.',
       descriptionPlatform:
         'Шахсий Telegramингизни платформа ботига уланг — тест хабар шу чатга келади.',
       benefitsTitle: 'Сиз учун нима очилади',
@@ -5986,7 +6331,7 @@ export const uzCyrl: TranslationSchema = {
       workRulesDescription:
         'Сехдаги қабул, майдонлар ва роллар бўйича жорий тартиб.',
       logo: 'Корхона логоси',
-      logoHint: 'PNG ёки JPG (Telegram профил учун). WEBP/SVG фақат ERP да. Максимум 2 MB.',
+      logoHint: 'PNG ёки JPG (Telegram профил учун). WEBP/SVG фақат тизимда. Максимум 2 MB.',
       logoUpload: 'Лого юклаш',
       logoUploading: 'Юкланмоқда...',
       logoRemove: 'Логони олиб ташлаш',
@@ -6047,6 +6392,11 @@ export const uzCyrl: TranslationSchema = {
             hint: 'Буюртма етказилгандан кейинги куни шу вақтга қўнғироқ режалаштирилади.',
             unit: '',
           },
+          loss_investigation_days: {
+            label: 'Йўқотиш тергови муддати',
+            hint: 'Йўқолган буюм бўйича қарор шунча кун ичида чиқарилиши кутилади. 0 — муддат белгиланмайди ва эслатма юборилмайди.',
+            unit: 'кун',
+          },
           urgent_wait_minutes: {
             label: 'Шошилинч буюртма кутиши',
             hint: 'Шошилинч буюртма шунча дақиқа эгасиз турса, огоҳлантириш юборилади.',
@@ -6099,6 +6449,78 @@ export const uzCyrl: TranslationSchema = {
           },
         },
       },
+      warehouseLocations: {
+        title: 'Омбор жойлари',
+        description:
+          'Омбор жавонининг жойларини бир марта таърифлаб беринг (A, B, C …). Омборга жойлаштирувчи эркин матн ёзмайди: тайёр жойлардан бирини танлайди.',
+        enabled: 'Омбор жойлари схемаси',
+        enabledHint:
+          'Ўчирилса омбор жойи аввалгидек эркин матн бўлиб қолади.',
+        slots: 'Жойлар сони',
+        slotsHint: 'Омборда нечта жой бор. Улар A, B, C … деб белгиланади (кўпи билан 26 та).',
+        multiHint:
+          'Битта жойга бир нечта буюртма қўйиш мумкин — танлашда ҳар жойда нечта буюм тургани кўринади. Омборда «тезкор учун» белгиси йўқ: буюм бу ерда иш тугагач ётади.',
+      },
+      intakeLocations: {
+        title: 'Сехдаги жой',
+        description:
+          'Сехга қабул қилинган буюртма қўйиладиган жойларни бир марта таърифлаб беринг (A, B, C …). Қабул қилувчи эркин матн ёзмайди: тайёр жойлардан бирини танлайди. Бу жойлар битта қатордан иборат, шунинг учун кўриниш танлови йўқ.',
+        enabled: 'Сехдаги жойлар схемаси',
+        enabledHint:
+          'Ўчирилса сехдаги жой аввалгидек эркин матн бўлиб қолади.',
+        slots: 'Жойлар сони',
+        slotsHint: 'Сехда нечта қабул жойи бор. Улар A, B, C … деб белгиланади (кўпи билан 26 та).',
+        expressTitle: 'Тезкор учун ажратилган жойлар',
+        expressHint:
+          'Босиб белгиланг. Тезкор ёки шошилинч буюртмага айнан шу жойлар таклиф қилинади — лекин тақиқланмайди: қабул қилувчи бошқа жойни ҳам танлай олади, оддий буюртмани бу ерга қўйиш ҳам мумкин.',
+        multiHint:
+          'Битта жойга бир нечта буюртма қўйиш мумкин — танлашда ҳар жойда нечта буюм тургани кўринади.',
+      },
+      dryingLocations: {
+        title: 'Қуритиш жойлари',
+        description:
+          'Қуритиш жавонининг жойларини бир марта таърифлаб беринг (A, B, C …). Ювувчи эркин матн ёзмайди: тайёр жойлардан бирини танлайди. Қуритиш жавони ҳар доим битта қатордан иборат, шунинг учун бу ерда кўриниш танлови йўқ.',
+        enabled: 'Қуритиш жойлари схемаси',
+        enabledHint:
+          'Ўчирилса қуритиш жойи аввалгидек эркин матн бўлиб қолади.',
+        slots: 'Жойлар сони',
+        slotsHint: 'Қуритиш жавонида нечта жой бор. Улар A, B, C … деб белгиланади (кўпи билан 26 та).',
+        expressTitle: 'Тезкор учун ажратилган жойлар',
+        expressHint:
+          'Босиб белгиланг. Тезкор ёки шошилинч буюртманинг буюмига айнан шу жойлар таклиф қилинади — лекин тақиқланмайди: ювувчи бошқа жойни ҳам танлай олади, оддий буюртмани бу ерга қўйиш ҳам мумкин.',
+        multiHint:
+          'Битта жойга бир нечта буюм қўйиш мумкин — танлашда ҳар жойда нечта буюм тургани кўринади.',
+      },
+      packagingRacks: {
+        title: 'Қадоқлаш жавони',
+        description:
+          'Жавон жойларини бир марта таърифлаб беринг — матрица (3×4 = 12 жой) ёки чизиқли (A, B, C …). Қадоқловчи эркин матн ёзмайди: тайёр жойлардан бирини танлайди ва буюм кейин айнан ўша ердан топилади.',
+        enabled: 'Жавон схемаси',
+        enabledHint:
+          'Ўчирилса жавон рақами аввалгидек эркин матн бўлиб қолади.',
+        mode: 'Жавон кўриниши',
+        modes: {
+          grid: 'Матрица — қатор × жой',
+          gridHint:
+            'Жавон бир неча қаватдан иборат, ҳар қаватда бир неча жой: A1, A2 … C4.',
+          linear: 'Чизиқли — A, B, C …',
+          linearHint:
+            'Жавон битта қатордан иборат, жойлар шунчаки ҳарф билан белгиланади.',
+        },
+        slots: 'Жойлар сони',
+        slotsHint: 'Жавонда нечта жой бор. Улар A, B, C … деб белгиланади (кўпи билан 26 та).',
+        rows: 'Қаторлар (қаватлар)',
+        rowsHint: 'Жавон нечта қаватдан иборат. Қаватлар A, B, C … деб белгиланади.',
+        columns: 'Бир қатордаги жойлар',
+        columnsHint: 'Ҳар қаватда нечта жой бор. Жойлар 1, 2, 3 … деб рақамланади.',
+        previewTitle: 'Жами {{count}} та жой',
+        multiHint:
+          'Битта жойга бир нечта буюм қўйиш мумкин — танлашда ҳар жойда нечта буюм тургани кўринади.',
+        shrinkHint:
+          'Ўлчамни кичрайтирсангиз ёки кўринишни алмаштирсангиз эски жойдаги буюмлар ўчмайди: улар жавонда турибди ва танлов ойнасида «схемадан ташқарида» деб кўрсатилади.',
+        outsideWarning:
+          'Ҳозир тўрдан ташқарида буюм турган жойлар: {{slots}}. Улар жавонда турибди — танловда кўринмайди, лекин буюм йўқолмайди.',
+      },
       fieldRules: {
         title: 'Буюм қаерга қўйилганини ёзиб бориш',
         description:
@@ -6138,6 +6560,11 @@ export const uzCyrl: TranslationSchema = {
         description:
           'Сехдан беришни ким тасдиқлайди (қадоқловчи/ювувчи). Ҳайдовчи қабул қилади — тартиб ихтиёрий, иккаласи шарт. Мижоз ўзи олиб кетганда тўлов ҳам шу ерда.',
       },
+      warehouseDispatchRoles: {
+        title: 'Омбор ва бериб юбориш',
+        description:
+          'Буюртмани омборга (жавонга) қўйиш ва у ердан ҳайдовчи ёки мижозга топшириш. Иккаласи битта ҳуқуқ: жавонга қўйган одам ўша жавондан олиб беради ҳам.',
+      },
       warehouseRoles: {
         title: 'Омборга ким қўяди',
         description:
@@ -6152,6 +6579,26 @@ export const uzCyrl: TranslationSchema = {
         title: 'Чиқимни тасдиқлаш ҳуқуқи',
         description:
           'Ким чиқимни тасдиқлайди ёки рад этади. Рухсат берилган ходим ўзи ёзган чиқимни дарҳол тасдиқланган ҳолда киритади — кассадан чиққан пул ўша куннинг ҳисобига тушади. Корхона раҳбари ҳар доим рухсатли.',
+      },
+      lossResolveRoles: {
+        title: 'Йўқотиш ишини юритиш ҳуқуқи',
+        description:
+          'Ким йўқолган ва сехга келмаган буюмлар бўйича ишни ўзига олади ва натижа билан ёпади. Бу — мижоз билан товон ҳақида гаплашиш ва зарарни корхона ҳисобига ёзиш қарори. Корхона раҳбари ҳар доим рухсатли.',
+      },
+      itemRemoveRoles: {
+        title: 'Буюм қаторини ўчириш ҳуқуқи',
+        description:
+          'Ким хато киритилган буюм қаторини (ҳали иш бошланмаган) ўчира олади. Иш бошланган буюм ўчирилмайди — бекор қилинади. Корхона раҳбари ҳар доим рухсатли.',
+      },
+      internalRules: {
+        title: 'Ички тартиб-қоидалар',
+        description:
+          'Ходимлар «Тартиб-қоидалар» саҳифасида корхона қоидалари ва ўз вазифаларини ўқийди. Ўчирилса меню банди йўқолади; матн ўчмайди ва қайта ёқилганда жойида туради.',
+      },
+      rulesEditRoles: {
+        title: 'Тартиб-қоидаларни таҳрирлаш ҳуқуқи',
+        description:
+          'Ким қоидалар матнини ўзгартира олади, бўлим қўша ва олиб ташлай олади. Корхона раҳбари ҳар доим рухсатли. Ҳар бир ўзгариш назорат журналига тушади.',
       },
       autoPromise: {
         title: 'Ваъда муддатини автоматик ҳисоблаш',
@@ -6180,9 +6627,9 @@ export const uzCyrl: TranslationSchema = {
       customerBot: {
         title: 'Мижоз Telegram боти',
         description:
-          'Ихтиёрий. Бўш қолдирилса мижозлар SmartWash ботида. Ўз бот — фақат мижозлар учун; ходимлар SmartWash ботида қолади.',
+          'Ихтиёрий. Бўш қолдирилса мижозлар Cleanet ботида. Ўз бот — фақат мижозлар учун; ходимлар Cleanet ботида қолади.',
         enabled: 'Корхона мижоз боти ёқилган',
-        disabledHint: 'Ҳозир мижозлар платформа (SmartWash) ботидан фойдаланади.',
+        disabledHint: 'Ҳозир мижозлар платформа (Cleanet) ботидан фойдаланади.',
         statusOn: 'Ёқилган',
         statusOff: 'Ўчирилган',
         submit: 'Ботни сақлаш',
@@ -6218,9 +6665,9 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   platformAbout: {
-    title: 'SmartWash',
+    title: 'Cleanet',
     description: 'Гилам ва юмшоқ мебел ювиш корхоналари учун бошқарув тизими',
-    openHint: 'SmartWash ҳақида ва алоқа',
+    openHint: 'Cleanet ҳақида ва алоқа',
     heroEyebrow: 'Ювиш корхоналари учун ERP',
     heroHeadline: 'Бутун корхонани битта тизимдан бошқаринг',
     heroLead:
@@ -6256,11 +6703,11 @@ export const uzCyrl: TranslationSchema = {
     aboutEyebrow: 'Маҳсулот',
     aboutTitle: 'Ювиш бизнесининг ўз тилида ёзилган тизим',
     aboutText:
-      'SmartWash гилам ва юмшоқ мебел ювиш корхоналарининг реал иш оқимига мослаштирилган. Мижоз мурожаатидан бошлаб олиб келиш, цехда ювиш ва қадоқлаш, етказиш ҳамда тўловгача — ҳар бир босқич тизимда ўз ўрнига эга.',
+      'Cleanet гилам ва юмшоқ мебел ювиш корхоналарининг реал иш оқимига мослаштирилган. Мижоз мурожаатидан бошлаб олиб келиш, цехда ювиш ва қадоқлаш, етказиш ҳамда тўловгача — ҳар бир босқич тизимда ўз ўрнига эга.',
     aboutTextExtra:
       'Оператор, ҳайдовчи, ювувчи, қадоқловчи ва кассир ўз вазифасига мос экранда ишлайди. Раҳбар эса буюртмалар, пул оқими ва жамоа юкини битта ойнадан кўради — дафтар, ортиқча қўнғироқ ва тахминларсиз.',
     benefitsEyebrow: 'Афзалликлар',
-    benefitsTitle: 'Нима учун SmartWash',
+    benefitsTitle: 'Нима учун Cleanet',
     benefitsSubtitle:
       'Кундалик тартибсизлик ўрнига — аниқ жараён, шаффоф назорат ва ишончли ҳисобот.',
     benefit: {
@@ -6553,7 +7000,7 @@ export const uzCyrl: TranslationSchema = {
     description: 'Қайси билдиришномалар ва қайси канал орқали боришини бошқаринг',
     save: 'Сақлаш',
     saved: 'Созламалар сақланди',
-    providerHint: 'Telegram хабарларини SmartWash боти етказади — ходимларга ҳам, мижозларга ҳам (корхона ўз мижоз ботини улаган бўлса, мижозларга ўша бот ёзади). SMS ҳозирча юборилмайди: провайдер уланмаган.',
+    providerHint: 'Telegram хабарларини Cleanet боти етказади — ходимларга ҳам, мижозларга ҳам (корхона ўз мижоз ботини улаган бўлса, мижозларга ўша бот ёзади). SMS ҳозирча юборилмайди: провайдер уланмаган.',
     audiences: { staff: 'Ходимлар', customer: 'Мижозлар' },
     channels: {
       in_app: 'Иловада',
@@ -6583,8 +7030,10 @@ export const uzCyrl: TranslationSchema = {
       expense: 'Чиқим тасдиғи',
       customer_debt: 'Мижозга: қарз муддати',
       item_removed: 'Буюм чиқарилди / йўқолди',
+      losses: 'Йўқотиш ишлари',
       security: 'Хавфсизлик',
       subscription: 'Обуна',
+      rules: 'Тартиб-қоидалар',
     },
     notification: 'Билдиришнома',
     who: 'Кимга',
@@ -6619,6 +7068,26 @@ export const uzCyrl: TranslationSchema = {
         text: 'Кечиш рад этилди — жарима ёзилди',
         who: 'Сўров юборган ходим',
         when: 'Кассир ёки раҳбар кечишни рад этганда',
+      },
+      payroll_penalty_recorded: {
+        text: 'Сизга жарима ёзилди',
+        who: 'Жарима ёзилган ходим',
+        when: 'Раҳбар ёки кассир ходим ҳисобига жарима ёзганда',
+      },
+      payroll_bonus_recorded: {
+        text: 'Сизга мукофот ёзилди',
+        who: 'Мукофот ёзилган ходим',
+        when: 'Раҳбар ёки кассир ходим ҳисобига мукофот ёзганда',
+      },
+      payroll_penalty_deleted: {
+        text: 'Сиздаги жарима олиб ташланди',
+        who: 'Жарима ёзилган ходим',
+        when: 'Раҳбар ёки кассир жарима ёзувини ўчирганда',
+      },
+      payroll_bonus_deleted: {
+        text: 'Сиздаги мукофот олиб ташланди',
+        who: 'Мукофот ёзилган ходим',
+        when: 'Раҳбар ёки кассир мукофот ёзувини ўчирганда',
       },
       order_marked_urgent: {
         text: 'Шошилинч буюртма белгиланди',
@@ -6932,13 +7401,13 @@ export const uzCyrl: TranslationSchema = {
       },
       storage_requested: {
         text: 'Буюртмани омборга жойлаштиринг',
-        who: 'Қадоқловчилар',
+        who: 'Омборга жойлаштириш ҳуқуқи бор ходимлар',
         when: 'Буюртмани омборга қўйиш сўралганда',
       },
       storage_confirmed: {
         text: 'Буюртма омборга жойланди',
         who: 'Оператор ва раҳбар',
-        when: 'Қадоқловчи буюртмани омборга жойлаштирганда',
+        when: 'Буюртма омборга жойлаштирилганда',
       },
       storage_retrieval_prior: {
         text: 'Эртага топшириш керак',
@@ -6979,6 +7448,26 @@ export const uzCyrl: TranslationSchema = {
         text: 'Чиқимингиз рад этилди',
         who: 'Чиқимни киритган ва чўнтагидан тўлаган ходим',
         when: 'Чиқим сабаб билан рад этилганда',
+      },
+      loss_case_overdue: {
+        text: 'Йўқотиш иши муддати ўтди',
+        who: 'Масъул ходим ва раҳбар',
+        when: 'Тергов муддати ўтиб кетса (кунига бир марта)',
+      },
+      loss_case_resolved: {
+        text: 'Йўқотиш иши ёпилди',
+        who: 'Раҳбар',
+        when: 'Натижа ва хулоса ёзилганда',
+      },
+      loss_case_reopened: {
+        text: 'Йўқотиш иши қайта очилди',
+        who: 'Йўқотиш ишини юритиш ҳуқуқи бор ходимлар',
+        when: 'Ёпилган иш товон/жарима тузатиш учун қайта очилганда',
+      },
+      rules_updated: {
+        text: 'Ички тартиб-қоидалар янгиланди',
+        who: 'Қоидалар тегишли ходимлар',
+        when: 'Раҳбар «Ходимларга хабар бериш» тугмасини босганда',
       },
       debt_reminder_prior: {
         text: 'Мижоз қарзи муддати эртага',
@@ -7205,6 +7694,15 @@ export const uzCyrl: TranslationSchema = {
     expense_pending_employee: { title: 'Чиқим тасдиқлашни кутмоқда', body: 'Киритган: {{actor}} · Тури: {{category}} · Сумма: {{amount}} сўм · Чўнтагидан тўлаган: {{payer}}' },
     expense_approved: { title: '{{actor}} чиқимни тасдиқлади', body: 'Тури: {{category}} · Сумма: {{amount}} сўм' },
     expense_rejected: { title: '{{actor}} чиқимни рад этди', body: 'Тури: {{category}} · Сумма: {{amount}} сўм · Сабаб: {{reason}}' },
+    payroll_penalty_recorded: { title: '{{actor}} сизга жарима ёзди: {{amount}} сўм', body: 'Тури: {{penaltyType}} · Сабаб: {{note}} · Сумма ҳисобингиздан айрилди' },
+    payroll_bonus_recorded: { title: '{{actor}} сизга мукофот ёзди: {{amount}} сўм', body: 'Сабаб: {{note}}' },
+    payroll_penalty_deleted: { title: '{{actor}} сиздаги жаримани олиб ташлади: {{amount}} сўм', body: 'Тури: {{penaltyType}} · Сабаб: {{note}} · Сумма ҳисобингизга қайтарилди' },
+    payroll_bonus_deleted: { title: '{{actor}} сиздаги мукофотни олиб ташлади: {{amount}} сўм', body: 'Сабаб: {{note}} · Сумма ҳисобингиздан айрилди' },
+    loss_case_overdue: { title: 'Йўқотиш иши муддати ўтди — #{{n}}', body: 'Буюм: {{shortId}} · Мижоз: {{customer}} · Йўқотиш бўйича қарор қабул қилинг.' },
+    loss_case_resolved: { title: 'Йўқотиш иши ёпилди — #{{n}}', body: 'Буюм: {{shortId}} · Мижоз: {{customer}} · Натижа: {{outcome}} · Ёпди: {{actor}}' },
+    loss_case_reopened: { title: 'Йўқотиш иши қайта очилди — #{{n}}', body: 'Буюм: {{shortId}} · Мижоз: {{customer}} · Сабаб: {{note}} · Очди: {{actor}}' },
+    rules_updated: { title: '{{actor}} тартиб-қоидаларни янгилади', body: 'Ўзгаришлар билан танишиб чиқинг' },
+    rules_updated_note: { title: '{{actor}} тартиб-қоидаларни янгилади', body: 'Изоҳ: {{note}}' },
     new_order_open_urgent: { title: 'Шошилинч очиқ буюртма — #{{n}}', body: 'Мижоз: {{customer}} · Яратган: {{actor}} · Биринчи навбатда олинг.' },
     pickup_unassigned: { title: 'Олиб келиш сиздан олинди — #{{n}}', body: 'Энди {{assignee}} олиб келади. · Ўзгартирган: {{actor}}' },
     onsite_unassigned: { title: 'Жойида ювиш сиздан олинди — #{{n}}', body: 'Энди {{assignee}} ювади. · Ўзгартирган: {{actor}}' },
@@ -7300,7 +7798,7 @@ export const uzCyrl: TranslationSchema = {
         phoneMasked:
           'Телефон бўйича қидириш мумкин (admin/кассир/оператор). Жавобда тўлиқ рақам чиқмайди, фақат ***4567.',
         numbersFromErp:
-          'Рақамлар ERP дан келади. AI ўзи сумма ёки сон уйдирмайди.',
+          'Рақамлар тизимдан келади. AI ўзи сумма ёки сон уйдирмайди.',
       },
       capabilities: {
         explain: {

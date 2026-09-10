@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
-import { FormDialog, FormInput } from '@/components/forms';
+import { Controller, useForm } from 'react-hook-form';
+import { FormDialog } from '@/components/forms';
+import { RackPicker } from '@/components/orders/SlotPicker';
 import {
   correctOrderItemRackSchema,
   useCorrectOrderItem,
@@ -57,10 +58,19 @@ export function OrderItemRackDialog({
       isSubmitting={correctItem.isPending}
       className="sm:max-w-md"
     >
-      <FormInput
+      {/*
+        Javon to'ri sozlangan bo'lsa tanlov, aks holda erkin matn —
+        qaror `RackPicker` ichida, chunki u ikkala holatni ham biladi.
+      */}
+      <Controller
+        control={form.control}
         name="rackNumber"
-        label={t('orderDetail.fields.rack')}
-        placeholder={t('itemWorkflow.rackPlaceholder')}
+        render={({ field }) => (
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">{t('orderDetail.fields.rack')}</p>
+            <RackPicker value={field.value} onChange={field.onChange} />
+          </div>
+        )}
       />
     </FormDialog>
   );

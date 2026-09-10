@@ -41,10 +41,12 @@ import {
   Truck,
   ScrollText,
   BookOpen,
+  BookMarked,
   Shield,
   Settings2,
   History,
   Scale,
+  PackageX,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
@@ -69,6 +71,8 @@ export type NavBadgeKey =
   | 'waiverRequests'
   /** Tasdiq kutayotgan chiqimlar — «Chiqim» bandida, tasdiqlovchiga. */
   | 'expenseApprove'
+  /** Yopilmagan yo'qotish ishlari — «Yo'qotishlar» bandida. */
+  | 'losses'
   | 'callsScheduled'
   | 'callsQuality';
 
@@ -213,13 +217,13 @@ export function canAccessReadyOrders(role: UserRole | undefined): boolean {
   return role === 'company_admin' || role === 'operator';
 }
 
-/** Sexdan berish — rollar korxona sozlamasidan (`dispatch_confirm`). */
+/** Sexdan berish — ombor bilan BITTA huquq (`warehouse_dispatch`). */
 export function canAccessDispatch(
   role: UserRole | undefined,
   perms?: ActionPermissions,
   allowedActions?: AllowedActions,
 ): boolean {
-  return canDoAction(role, 'dispatch_confirm', perms, allowedActions);
+  return canDoAction(role, 'warehouse_dispatch', perms, allowedActions);
 }
 
 /** Ombor: operator/admin doim; qolganlari sozlamadan. */
@@ -229,7 +233,7 @@ export function canAccessWarehouse(
   perms?: ActionPermissions,
 ): boolean {
   if (role === 'company_admin' || role === 'operator') return true;
-  return canDoAction(role, 'warehouse_place', perms, allowedActions);
+  return canDoAction(role, 'warehouse_dispatch', perms, allowedActions);
 }
 
 /** Sexga qabul qilish — rollar korxona sozlamasidan. */
@@ -260,7 +264,7 @@ export function canAccessMyCash(
   }
   return (
     canDoAction(role, 'intake_confirm', perms, allowedActions) ||
-    canDoAction(role, 'dispatch_confirm', perms, allowedActions)
+    canDoAction(role, 'warehouse_dispatch', perms, allowedActions)
   );
 }
 
@@ -493,10 +497,70 @@ export function canEditOrderDetails(role: UserRole | undefined): boolean {
   return role === 'company_admin' || role === 'operator';
 }
 
+/**
+ * Menyuni o'zgartiradigan korxona sozlamalari (`/companies/branding` dan).
+ * Amal huquqlaridan farqli: bu «modul yoqilganmi», «kim qila oladi» emas.
+ */
+export interface NavFlags {
+  /** Ichki tartib-qoidalar bo'limi yoqilganmi. Berilmasa — yoqilgan. */
+  internalRules?: boolean;
+}
+
+/**
+ * «Tartib-qoidalar» bandi — korxona uni o'chirmagan bo'lsa HAMMA rolda.
+ *
+ * Nomi ataylab «Ish qoidalari» EMAS: u nom Sozlamalardagi tab bilan
+ * to'qnashardi va bir rolda ikkita bir xil nom bo'lsa AI javobidagi
+ * havola qaysi sahifaga ketishi noaniq bo'lib qolardi.
+ */
+function rulesNavItem(flags?: NavFlags): NavItem | null {
+  if (flags?.internalRules === false) return null;
+  return { to: '/rules', labelKey: 'nav.rules', icon: BookMarked };
+}
+
+/** Ro'yxat ichida ishlatish uchun (`...withRules(flags)`). */
+function withRules(flags?: NavFlags): NavItem[] {
+  const item = rulesNavItem(flags);
+  return item ? [item] : [];
+}
+
+/**
+ * Yo'qotish ishlari — sozlanadigan amal (`loss_resolve`) ostida.
+ *
+ * Menyuda ALOHIDA band va bu ataylab: buyum oqimdan chiqib ketgani uchun
+ * u hech bir navbatda (`/tasks`, `/operations/*`) ko'rinmaydi, hisobot esa
+ * «davr ichida qancha turdi?» degan boshqa savolga javob beradi. Bandi
+ * bo'lmasa ochiq ish hech kimning ekranida turmasdi.
+ */
+export function canAccessLosses(
+  role: UserRole | undefined,
+  perms?: ActionPermissions,
+  allowedActions?: AllowedActions,
+): boolean {
+  return canDoAction(role, 'loss_resolve', perms, allowedActions);
+}
+
+function withLosses(
+  role: UserRole | undefined,
+  perms?: ActionPermissions,
+  allowedActions?: AllowedActions,
+): NavItem[] {
+  if (!canAccessLosses(role, perms, allowedActions)) return [];
+  return [
+    {
+      to: '/losses',
+      labelKey: 'nav.losses',
+      icon: PackageX,
+      badgeKey: 'losses',
+    },
+  ];
+}
+
 export function getNavItems(
   role: UserRole | undefined,
   perms?: ActionPermissions,
   allowedActions?: AllowedActions,
+  flags?: NavFlags,
 ): NavEntry[] {
   if (role === 'super_admin') {
     return [
@@ -562,8 +626,12 @@ export function getNavItems(
           : { badgeKey: 'urgent' as const }),
       },
       { to: '/finance/expenses', labelKey: 'nav.expenses', icon: TrendingDown },
-      { to: '/settings', labelKey: 'nav.settings', icon: Settings },
     );
+
+    const fieldRules = rulesNavItem(flags);
+    if (fieldRules) items.push(fieldRules);
+
+    items.push({ to: '/settings', labelKey: 'nav.settings', icon: Settings });
 
     return items;
   }
@@ -586,6 +654,8 @@ export function getNavItems(
       callsNavGroup(),
       operationsNavGroup(role, perms, allowedActions),
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
+      ...withLosses(role, perms, allowedActions),
+      ...withRules(flags),
       { to: '/settings', labelKey: 'nav.settings', icon: Settings },
     ];
   }
@@ -601,6 +671,8 @@ export function getNavItems(
       { to: '/orders', labelKey: 'nav.orders', icon: ShoppingBag, badgeKey: 'urgent' },
       financeNavGroup(),
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
+      ...withLosses(role, perms, allowedActions),
+      ...withRules(flags),
       { to: '/settings', labelKey: 'nav.settings', icon: Settings },
     ];
   }
@@ -639,6 +711,8 @@ export function getNavItems(
     items.push({ to: '/users', labelKey: 'nav.users', icon: UserCog });
   }
 
+  items.push(...withLosses(role, perms, allowedActions));
+  items.push(...withRules(flags));
   items.push({ to: '/settings', labelKey: 'nav.settings', icon: Settings });
 
   return items;
@@ -660,6 +734,17 @@ export function canAccessRoute(
   if (pathname === '/' || pathname === '/settings' || pathname === '/platform') {
     return true;
   }
+
+  // Yo'qotish ishlari — sozlanadigan amal. Menyuni yashirish himoya EMAS,
+  // shuning uchun marshrut ham shu huquq bilan yopiladi (serverda ham).
+  if (pathname.startsWith('/losses')) {
+    return canAccessLosses(role, perms, allowedActions);
+  }
+
+  // Tartib-qoidalar — hamma rolga ochiq. Korxona modulni o'chirgan bo'lsa
+  // menyu bandi yo'qoladi, marshrutni esa sahifaning o'zi yopadi (server
+  // `enabled: false` qaytaradi) — bu yerda rol bo'yicha cheklov yo'q.
+  if (pathname.startsWith('/rules')) return true;
 
   // Buyum sahifasi (to'liq ma'lumot va tarix) — faqat admin.
   if (pathname.startsWith('/orders/items')) {

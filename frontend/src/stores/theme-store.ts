@@ -14,6 +14,8 @@ export const useThemeStore = create<ThemeState>()(
       theme: 'system',
       setTheme: (theme) => set({ theme }),
     }),
+    // Kalit ataylab 'smartwash-' bo'lib qoladi: brend nomi o'zgargani bilan
+    // uni almashtirish saqlangan holatni yo'qotadi (CLAUDE.md — «Brend nomi»).
     { name: 'smartwash-theme' },
   ),
 );

@@ -52,6 +52,14 @@ import {
   resolveAllTimings,
   sanitizeTimingRules,
 } from '../../common/settings/timing-rules';
+import {
+  resolveExpressSlots,
+  resolvePackagingRacks,
+  resolveWarehouseLocations,
+  sanitizeExpressSlots,
+  sanitizePackagingRacks,
+  sanitizeWarehouseLocations,
+} from '../../common/settings/slot-layouts';
 import { User } from '../../entities/user.entity';
 import { AuthService } from '../auth/auth.service';
 import { NotificationSettingsService } from '../notifications/notification-settings.service';
@@ -184,11 +192,16 @@ export class CompaniesService {
       waiverCommentThreshold: company.waiverCommentThreshold,
       qualityCallEnabled: company.qualityCallEnabled,
       autoPromiseEnabled: company.autoPromiseEnabled,
+      internalRulesEnabled: company.internalRulesEnabled,
       auditRetentionDays: company.auditRetentionDays,
       orderHistoryRetentionDays: company.orderHistoryRetentionDays,
       actionPermissions: company.actionPermissions,
       fieldRules: company.fieldRules,
       timingRules: resolveAllTimings(company.timingRules),
+      packagingRacks: resolvePackagingRacks(company.packagingRacks),
+      dryingLocations: resolveExpressSlots(company.dryingLocations),
+      intakeLocations: resolveExpressSlots(company.intakeLocations),
+      warehouseLocations: resolveWarehouseLocations(company.warehouseLocations),
       telegramBotUsername: company.telegramBotUsername,
       telegramBotDescription: company.telegramBotDescription,
       // Sir qiymatlar jurnalga XOM holda yozilmaydi: `getOverview` bu
@@ -266,7 +279,8 @@ export class CompaniesService {
       // `resolveSubscription` bilan bir xil qoida.
       const GRACE_END =
         "company.subscriptionExpiresAt + (COALESCE(company.graceDays, :defaultGraceDays) || ' days')::interval";
-      const defaultGraceDays = (await this.companyAccess.getDefaults()).graceDays;
+      const defaultGraceDays = (await this.companyAccess.getDefaults())
+        .graceDays;
 
       if (query.expiry === 'unlimited') {
         qb.andWhere(UNLIMITED);
@@ -466,6 +480,8 @@ export class CompaniesService {
       // Maydon rejimlari — dialoglarda maydonni ko'rsatish/majburlash uchun.
       fieldRules: resolveAllFieldModes(company.fieldRules),
       timingRules: resolveAllTimings(company.timingRules),
+      // Menyu bandi va marshrut shu bayroqqa qaraydi.
+      internalRulesEnabled: company.internalRulesEnabled,
     };
   }
 
@@ -508,6 +524,10 @@ export class CompaniesService {
       company.autoPromiseEnabled = dto.autoPromiseEnabled;
     }
 
+    if (dto.internalRulesEnabled !== undefined) {
+      company.internalRulesEnabled = dto.internalRulesEnabled;
+    }
+
     if (dto.auditRetentionDays !== undefined) {
       company.auditRetentionDays = dto.auditRetentionDays;
     }
@@ -529,6 +549,30 @@ export class CompaniesService {
 
     if (dto.timingRules !== undefined) {
       company.timingRules = sanitizeTimingRules(dto.timingRules);
+    }
+
+    if (dto.warehouseLocations !== undefined) {
+      company.warehouseLocations = sanitizeWarehouseLocations(
+        dto.warehouseLocations,
+      );
+    }
+
+    if (dto.intakeLocations !== undefined) {
+      company.intakeLocations = sanitizeExpressSlots(dto.intakeLocations);
+    }
+
+    if (dto.dryingLocations !== undefined) {
+      // Joylar soni kamaytirilsa eski yozuvlar tegilmaydi (buyum jismonan
+      // o'sha yerda), sxemadan tashqarida qolgan «tezkor» belgisi esa
+      // tashlanadi — u hech qachon ko'rinmaydigan o'lik belgi bo'lardi.
+      company.dryingLocations = sanitizeExpressSlots(dto.dryingLocations);
+    }
+
+    if (dto.packagingRacks !== undefined) {
+      // O'lcham kichraytirilsa eski javondagi buyumlar tegilmaydi: ular
+      // JISMONAN o'sha yerda turibdi. Tanlov oynasi to'rdan tashqarida
+      // qolgan joyni alohida ko'rsatadi.
+      company.packagingRacks = sanitizePackagingRacks(dto.packagingRacks);
     }
 
     if (dto.telegramBotUsername !== undefined) {
@@ -572,7 +616,6 @@ export class CompaniesService {
     if (willHaveBot && !company.telegramWebhookSecret?.trim()) {
       company.telegramWebhookSecret = randomBytes(24).toString('hex');
     }
-
 
     const saved = await this.companyRepo.save(company);
     const hasBot = companyHasCustomerBot(saved);
@@ -884,10 +927,15 @@ export class CompaniesService {
       waiverCommentThreshold: company.waiverCommentThreshold,
       qualityCallEnabled: company.qualityCallEnabled,
       autoPromiseEnabled: company.autoPromiseEnabled,
+      internalRulesEnabled: company.internalRulesEnabled,
       // Xom holda (rahbarsiz) — sozlamalar formasi aynan shu qiymatni ko'rsatadi.
       actionPermissions: company.actionPermissions ?? {},
       fieldRules: company.fieldRules ?? {},
       timingRules: resolveAllTimings(company.timingRules),
+      packagingRacks: resolvePackagingRacks(company.packagingRacks),
+      dryingLocations: resolveExpressSlots(company.dryingLocations),
+      intakeLocations: resolveExpressSlots(company.intakeLocations),
+      warehouseLocations: resolveWarehouseLocations(company.warehouseLocations),
       auditRetentionDays: company.auditRetentionDays,
       orderHistoryRetentionDays: company.orderHistoryRetentionDays,
       createdAt: company.createdAt,
@@ -1149,7 +1197,13 @@ export class CompaniesService {
         workRules: {
           actionPermissions: resolveAllActionRoles(company.actionPermissions),
           fieldRules: resolveAllFieldModes(company.fieldRules),
-      timingRules: resolveAllTimings(company.timingRules),
+          timingRules: resolveAllTimings(company.timingRules),
+          packagingRacks: resolvePackagingRacks(company.packagingRacks),
+          dryingLocations: resolveExpressSlots(company.dryingLocations),
+          intakeLocations: resolveExpressSlots(company.intakeLocations),
+          warehouseLocations: resolveWarehouseLocations(
+            company.warehouseLocations,
+          ),
         },
         finance: {
           waiverMaxAmount: company.waiverMaxAmount,

@@ -58,11 +58,11 @@ export const uzLatn = {
     notSet: "Kiritilmagan",
     error: { generic: "Ma'lumotni yuklab bo'lmadi" },
     brand: {
-      name: 'SmartWash ERP',
-      shortName: 'SmartWash',
-      tagline: 'Korxona boshqaruvi platformasi',
-      platform: 'ERP Platform',
-      copyright: '© 2026 SmartWash ERP',
+      name: 'Cleanet',
+      shortName: 'Cleanet',
+      tagline: 'Gilam yuvish biznesini boshqarish',
+      platform: 'Platforma',
+      copyright: '© 2026 Cleanet',
     },
     actions: {
       save: 'Saqlash',
@@ -217,8 +217,10 @@ export const uzLatn = {
       paymentSaved: "To'lov yozildi",
       paymentUpdated: "To'lov yangilandi",
       paymentDeleted: "To'lov o'chirildi",
-      adjustmentSaved: 'Mukofot/jarima yozildi',
-      adjustmentDeleted: "Mukofot/jarima o'chirildi",
+      bonusSaved: 'Mukofot yozildi',
+      penaltySaved: 'Jarima yozildi',
+      bonusDeleted: "Mukofot o'chirildi",
+      penaltyDeleted: "Jarima o'chirildi",
       printBlocked:
         'Chop oynasi ochilmadi. Brauzerda popup-blokerini o‘chiring yoki qayta urinib ko‘ring.',
     },
@@ -252,6 +254,8 @@ export const uzLatn = {
       split: 'Sub-buyurtma muvaffaqiyatli yaratildi',
       storageRequested: 'Buyurtma omborga qo\'yishga yuborildi',
       returnedToStorage: 'Buyurtma omborga qaytarildi',
+      returnHandoverUndone: 'Qaytarish bekor qilindi — buyum sizda qoldi',
+      pickupHandoverUndone: 'Sexga topshirish bekor qilindi — buyum sizda qoldi',
       returnedForRewash: 'Buyum(lar) qayta yuvishga qaytarildi',
       cancelled: 'Buyurtma bekor qilindi',
       intakeConfirmed: 'Sexga qabul qilindi',
@@ -321,6 +325,8 @@ export const uzLatn = {
       itemNotArrived: 'Buyum «kelmadi» deb belgilandi — haydovchiga xabar ketdi',
       itemsAddedAtIntake: 'Buyum qo‘shildi — haydovchi va rahbarga xabar ketdi',
       itemLost: 'Buyum yo\'qolgan deb belgilandi',
+      itemMissingAtDispatch:
+        'Buyum «sexdan berishda topilmadi» deb belgilandi — yo‘qotish ishi ochildi',
       itemFound: 'Buyum oqimga qaytarildi',
     },
     followUps: {
@@ -381,6 +387,206 @@ export const uzLatn = {
       avatarRemoved: 'Profil rasmi olib tashlandi',
     },
   },
+  losses: {
+    title: 'Yo‘qotishlar',
+    subtitle: 'Yo‘qolgan va sexga kelmagan buyumlar bo‘yicha ishlar',
+    sections: { open: 'Ochiq', closed: 'Yopilgan', all: 'Hammasi' },
+    counts: {
+      overdue: 'Muddati o‘tgan: {{count}}',
+    },
+    empty: {
+      open: {
+        title: 'Ochiq ish yo‘q',
+        description: 'Yo‘qotish bo‘yicha hal qilinmagan qaror qolmagan.',
+      },
+      closed: {
+        title: 'Yopilgan ish yo‘q',
+        description: 'Hali birorta yo‘qotish natija bilan yopilmagan.',
+      },
+      all: {
+        title: 'Yo‘qotish qayd etilmagan',
+        description: 'Buyum yo‘qolgan yoki sexga kelmagan deb belgilansa, ish shu yerda ochiladi.',
+      },
+    },
+    status: { open: 'Ochiq', resolved: 'Yopilgan' },
+    kind: {
+      not_arrived: 'Sexga kelmadi',
+      missing_at_dispatch: 'Sexdan berishda topilmadi',
+      lost: 'Yo‘qolgan',
+    },
+    outcome: {
+      found: 'Topildi',
+      compensated: 'Tovon to‘lanadi',
+      written_off: 'Tovon to‘lanmaydi',
+      entry_error: 'Xato yozuv edi',
+    },
+    columns: {
+      item: 'Buyum',
+      order: 'Buyurtma',
+      customer: 'Mijoz',
+      trace: 'Qayerda va qachon',
+      result: 'Natija',
+      caseInfo: 'Ish',
+      due: 'Muddat',
+      itemAmount: 'Yuvish summasi',
+      netLoss: 'Sof zarar',
+    },
+    netLossHint: 'Tovon {{compensated}} − Jarima {{penalty}}',
+    netLossNone: 'Zarar yo‘q',
+    netLossPending: 'Hali yo‘q',
+    netLossCompChip: 'Tovon {{amount}}',
+    netLossPenaltyChip: 'Jarima {{amount}}',
+    closedOn: 'Yopilgan: {{when}}',
+    closedByLine: 'Yopdi: {{who}}',
+    openedAs: 'Ish turi: {{kind}}',
+    meta: {
+      kind: 'Ish turi',
+      closed: 'Yopilgan',
+      compensation: 'Tovon',
+      penalty: 'Jarima',
+    },
+    trace: {
+      title: 'Izlash izi',
+      lastSeen: 'Oxirgi ish',
+      marked: 'Yo‘qolgan deb belgilandi',
+      markedByKind: {
+        not_arrived: 'Sexga kelmadi deb qayd etildi',
+        missing_at_dispatch: 'Sexdan berishda topilmadi deb qayd etildi',
+        lost: 'Yo‘qolgan deb belgilandi',
+      },
+      dispatchContext:
+        'Buyurtma sexdan berilishi kerak edi — gilam javon/omborda topilmadi. Aniq yo‘qolish daqiqasi noma’lum; quyidagi oralikda yo‘qolgan.',
+      stageUnknown: 'Bosqich noma’lum',
+      gap: 'Shu oralikda yo‘qolgan',
+      hint: 'Yetkazishni rejalashtirish bu yerga kirmaydi — u gilamni qo‘lga tekkizmaydi.',
+      noLastSeen: 'Jismoniy ish yozilmagan — izlashni belgilangan vaqtdan boshlang.',
+      action: {
+        pending: 'Buyurtmani ochdi',
+        in_transit: 'Olib kelishga chiqdi',
+        pending_intake: 'Sexga topshirishni yozdi',
+        queued: 'Sexga qabul qildi',
+        washing: 'Yuvishni boshladi',
+        washed: 'Yuvib, quritishga qo‘ydi',
+        packaging: 'Qadoqlashni boshladi',
+        packaged: 'Qadoqlash javoniga qo‘ydi',
+        pending_storage: 'Omborga qo‘yishni boshladi',
+        in_storage: 'Omborga qo‘ydi',
+        ready_for_delivery: 'Yetkazishga tayyor holatga o‘tkazdi',
+        out_for_delivery: 'Yetkazishga oldi',
+        completed: 'Mijozga topshirdi',
+        fallback: '{{stage}} holatiga o‘tkazdi',
+        unknown: 'Oxirgi ish yozilmagan',
+      },
+    },
+    overdue: 'Muddat o‘tdi',
+    noDue: 'Muddat belgilanmagan',
+    searchPlaceholder: 'Buyurtma raqami, mijoz yoki buyum kodi',
+    actions: {
+      resolve: 'Ishni yopish',
+      reopen: 'Qayta ochish',
+      found: 'Topildi',
+      detail: 'Batafsil',
+      addCompensation: 'Tovon yozish',
+      selectPenaltyWorker: 'Xodimni tanlang',
+      addPenalty: 'Jarima yozish',
+      openOrder: 'Buyurtmani ochish',
+      openItem: 'Buyum sahifasi',
+      backToList: 'Yo‘qotishlarga qaytish',
+    },
+    foundConfirm: {
+      title: 'Buyum topildimi?',
+      description:
+        '{{shortId}} (#{{orderNumber}}) oqimga qaytariladi va yo‘qotish ishi «Topildi» bilan yopiladi.',
+      moneyWarning:
+        'Bu ishda tovon yoki jarima yozilgan. Ular avtomatik o‘chirilmaydi — topilgach «Yo‘qotish ishi» sahifasidan ko‘rib chiqing.',
+      orderReopenWarning:
+        'Buyurtma allaqachon yopilgan. Topilgan buyum yana hisobga kiradi va buyurtma qayta ochilishi mumkin (qayta yetkazish uchun).',
+    },
+    resolve: {
+      title: 'Ishni qanday yopamiz?',
+      outcomeLabel: 'Mijozga tovon to‘lanadimi?',
+      conclusionLabel: 'Xulosa — nima aniqlandi va nima qilindi',
+      conclusionPlaceholder: 'Masalan: gilam topilmadi, mijoz bilan tovon kelishildi',
+      submit: 'Ishni yopish',
+      moneyHint: 'Bu yerda faqat qaror. Tovon yoki jarimani chapdagi «Tovon va jarima» bo‘limidan yozing.',
+      hint: {
+        compensated:
+          'Ha — mijozga kassadan tovon beriladi. Summa allaqachon yozilgan bo‘lishi mumkin.',
+        written_off:
+          'Yo‘q — mijozga tovon berilmaydi. Ish shu qaror bilan yopiladi.',
+      },
+    },
+    reopen: {
+      title: 'Ishni qayta ochish',
+      hint: 'Tovon yoki jarimani tuzatish uchun. Eski natija jurnalda qoladi; yozuvlar o‘chirilmaydi.',
+      reasonLabel: 'Nega qayta ochilmoqda',
+      reasonPlaceholder: 'Masalan: mijoz bilan tovon kelishildi, yana yozish kerak',
+      submit: 'Qayta ochish',
+    },
+    detail: {
+      title: 'Yo‘qotish ishi',
+      caseTitle: 'Nima bo‘ldi',
+      notFound: 'Yo‘qotish ishi topilmadi',
+      reason: 'Sabab',
+      noReason: 'Sabab yozilmagan.',
+      openedBy: 'Belgiladi',
+      closedBy: 'Yopdi',
+      conclusion: 'Xulosa',
+      moneyTitle: 'Tovon va jarima',
+      moneyHint: 'Tovon — mijozga kassadan beriladigan pul. Jarima — aybdor xodimning ish haqidan. Ikkalasi ham majburiy emas; ish yopilmaguncha tahrirlash mumkin. Yopilgandan keyin — «Qayta ochish».',
+      itemTitle: 'Buyum',
+      itemHint: 'Izlash uchun o‘lchov va oxirgi joylar. Sex jamoasi va seanslar — buyum sahifasida.',
+      service: 'Xizmat',
+      historyTitle: 'Yopish va qayta ochish',
+      historyResolved: 'Yopildi',
+      historyReopened: 'Qayta ochildi',
+      previousConclusion: 'Oldingi xulosa',
+      compensationNote: 'Yo‘qolgan buyum uchun tovon — {{shortId}}',
+      noMoney: 'Hali tovon yoki jarima yozilmagan.',
+      noCompensation: 'Tovon yozilmagan.',
+      noPenalty: 'Jarima yozilmagan.',
+      compensation: 'Mijozga tovon',
+      penalty: 'Xodim jarimasi',
+      penaltyTo: 'Kimga',
+      recordedBy: 'Yozdi',
+      unknownStaff: 'Aniqlanmagan',
+    },
+    toast: {
+      resolved: 'Ish yopildi',
+      reopened: 'Ish qayta ochildi',
+    },
+  },
+  rules: {
+    title: 'Tartib-qoidalar',
+    description: 'Korxonaning ichki tartib-qoidalari va xodim vazifalari',
+    disabled: 'Bu korxonada tartib-qoidalar bo‘limi ishlatilmaydi.',
+    views: { mine: 'Menga tegishli', all: 'Hammasi' },
+    empty: 'Hozircha qoida yozilmagan.',
+    emptyMine: 'Sizga tegishli qoida yo‘q. «Hammasi» bo‘limidan ko‘rishingiz mumkin.',
+    forEveryone: 'Hammaga',
+    customized: 'Korxona matni',
+    addSection: 'Bo‘lim qo‘shish',
+    newSection: 'Yangi bo‘lim',
+    editSection: 'Bo‘limni tahrirlash',
+    sectionTitle: 'Sarlavha',
+    sectionTitlePlaceholder: 'Masalan: Ish vaqti va intizom',
+    sectionBody: 'Matn',
+    formattingHint: 'Sarlavha uchun «## », ro‘yxat uchun «- », qadamlar uchun «1. », muhim so‘z uchun **ikki yulduzcha**.',
+    audience: 'Kimga ko‘rinadi',
+    audienceHint: 'Hech biri tanlanmasa — barcha xodimlarga ko‘rinadi.',
+    saved: 'Saqlandi',
+    announce: 'Xodimlarga xabar berish',
+    announced: '{{count}} xodimga xabar yuborildi',
+    resetAll: 'Hammasini shablonga qaytarish',
+    resetAllHint: 'Barcha o‘zgarishlar o‘chadi va standart matn qaytadi. Korxona qo‘shgan bo‘limlar ham o‘chiriladi.',
+    resetSection: 'Shablon matniga qaytarish',
+    remove: 'Ro‘yxatdan olib tashlash',
+    removeTitle: 'Bo‘lim olib tashlansinmi?',
+    removeTemplateHint: 'Shablon bo‘limi yashiriladi — matni saqlanadi va keyin qaytarish mumkin.',
+    removeCustomHint: 'Bu korxonaning o‘z bo‘limi — u butunlay o‘chadi va tiklab bo‘lmaydi.',
+    moveUp: 'Yuqoriga',
+    moveDown: 'Pastga',
+  },
   nav: {
     platformOutbox: 'Hodisa navbati',
     platformAudit: 'Platforma jurnali',
@@ -409,6 +615,8 @@ export const uzLatn = {
     services: 'Xizmatlar',
     serviceDetail: 'Xizmat tafsiloti',
     users: 'Xodimlar',
+    rules: 'Tartib-qoidalar',
+    losses: 'Yo‘qotishlar',
     companies: 'Korxonalar',
     settings: 'Sozlamalar',
     cashHandover: 'To\'lov qabul qilish',
@@ -984,7 +1192,7 @@ export const uzLatn = {
       hintTopRewashService: 'Shu xodimda eng ko‘p qayta yuvishga qaytgan xizmat.',
       hintTopWorkService: 'Shu davrda eng ko‘p yakunlangan xizmat (buyumlar soni bo‘yicha).',
       hintRewashPenalty: 'Tanlangan davrdagi qayta yuvish jarimasi (hisoblangan).',
-      hintStored: 'Qadoqlovchi omboraga joylagan buyurtmalar soni.',
+      hintStored: 'Omborga joylashtirilgan buyurtmalar soni.',
       hintPickups: 'Haydovchi mijozdan olib kelgan buyurtmalar.',
       hintDeliveries: 'Haydovchi mijozga yetkazib bergan buyurtmalar.',
       hintCash: 'Haydovchi yetkazishda mijozdan yig‘gan naqd pul.',
@@ -1181,7 +1389,7 @@ export const uzLatn = {
     paidAdvance: 'Berilgan avans',
     paidSettlement: 'Hisob-kitob',
     paidReimbursement: 'Xarajatni qoplash',
-    adjustmentsTitle: 'Mukofot / jarima tafsiloti',
+    adjustmentsTitle: 'Mukofot va jarima tafsiloti',
     paymentsTitle: 'To‘lovlar tafsiloti',
     balanceCue:
       'Xodimga hozir qancha to‘lash kerak? → «Xodim hisobi»dagi Qoldiq. U yerda hisoblangan haq, mukofot, jarima va to‘lovlar jamlanadi.',
@@ -1286,6 +1494,7 @@ export const uzLatn = {
       unreimbursedEmpty: 'Qoplab berilmagan xarajat yo‘q',
       amount: 'Summa',
       note: 'Izoh',
+      notePlaceholder: 'Masalan: avans / hisob-kitob',
       save: 'Saqlash',
       ledger: 'Hisob-kitob jurnali',
       ledgerHint:
@@ -1293,7 +1502,7 @@ export const uzLatn = {
       ledgerSearchPlaceholder: 'Izoh, tur, summa yoki sana...',
       ledgerFilterAll: 'Barchasi',
       ledgerFilterAccrual: 'Ish haqi',
-      ledgerFilterAdjustment: 'Mukofot / jarima',
+      ledgerFilterAdjustment: 'Mukofot va jarima',
       ledgerFilterPayment: 'To‘lovlar',
       ledgerFilterExpense: 'Xarajatlar',
       addPayment: "To'lov qo'shish",
@@ -1305,22 +1514,32 @@ export const uzLatn = {
       noTx: 'Hali yozuv yo\'q',
     },
     adjustment: {
-      open: 'Mukofot / jarima',
-      title: 'Mukofot yoki jarima yozish',
-      description:
-        'Mukofot odatda naqd to‘langan deb yoziladi — qoldiq oshmaydi. Kerak bo‘lsa «faqat hisobga» qoldiring. Bu yozuv ish haqi yopish jamiga kirmaydi.',
+      openBonus: 'Mukofot',
+      openPenalty: 'Jarima',
+      titleBonus: 'Mukofot yozish',
+      titlePenalty: 'Jarima yozish',
+      titleLostItem: 'Yo‘qolgan buyum jarimasi',
+      descriptionBonus:
+        'Odatda naqd to‘langan deb yoziladi — qoldiq oshmaydi. Kerak bo‘lsa «faqat hisobga» qoldiring. Bu yozuv ish haqi yopish jamiga kirmaydi.',
+      descriptionPenalty:
+        'Summa xodim balansidan ayiriladi. Bu yozuv ish haqi yopish jamiga kirmaydi.',
+      descriptionLostItem:
+        'Bu yerda faqat yo‘qolgan buyum uchun jarima. Summa xodim balansidan ayiriladi.',
       type: 'Turi',
       bonus: 'Mukofot (+)',
       penalty: 'Jarima (−)',
       amount: 'Summa',
       note: 'Sabab / izoh',
-      notePlaceholder: 'Masalan: yaxshi natija uchun',
+      notePlaceholderBonus: 'Masalan: yaxshi natija uchun',
+      notePlaceholderPenalty: 'Masalan: yo‘qolgan buyum uchun',
       noteHint: 'Izoh majburiy.',
       paidInCash: 'Naqd to‘landi',
       paidInCashHint:
         'Belgilanmasa — faqat hisobga yoziladi, keyin «To‘lov berish» kerak (korxona qarzdor ko‘rinadi).',
-      deleteTitle: 'Mukofot/jarimani o‘chirish',
-      deleteDesc: '{{type}} — {{amount}} yozuvi o‘chiriladi.',
+      deleteTitleBonus: 'Mukofotni o‘chirish',
+      deleteTitlePenalty: 'Jarimani o‘chirish',
+      deleteDescBonus: '{{amount}} mukofot yozuvi o‘chiriladi.',
+      deleteDescPenalty: '{{amount}} jarima yozuvi o‘chiriladi.',
     },
     close: {
       title: 'Ish haqini yopish',
@@ -1547,7 +1766,7 @@ export const uzLatn = {
     pendingBonus: 'Kutilayotgan mukofot',
     pendingBonusHint: 'Keyingi ish haqi yopishiga qo‘shiladi, so‘ng nolga tushadi.',
     bonusHint:
-      'Mukofot berish: «Xodim hisoblari» → xodim → «Mukofot / jarima». Darhol hisobga tushadi.',
+      'Mukofot berish: «Xodim hisoblari» → xodim → «Mukofot». Darhol hisobga tushadi.',
   },
   finance: {
     summary: {
@@ -1678,7 +1897,7 @@ export const uzLatn = {
       entity: {
         expense: 'Chiqim',
         employee_payment: 'Xodim to‘lovi',
-        payroll_adjustment: 'Bonus/jarima',
+        payroll_adjustment: 'Mukofot yoki jarima',
         payment: 'To‘lov',
       },
       action: {
@@ -1820,7 +2039,10 @@ export const uzLatn = {
     form: {
       title: 'Chiqim qo\'shish',
       editTitle: 'Chiqimni tahrirlash',
+      compensationTitle: 'Mijozga tovon',
       description: 'Xarajatni kiriting. Korxona rahbari tasdiqlagach hisobga olinadi.',
+      compensationDescription:
+        'Yo‘qolgan buyum uchun mijozga to‘lanadigan summa. Kategoriya avtomatik — «Mijozga tovon».',
       amount: 'Summa',
       category: 'Kategoriya',
       categoryPlaceholder: 'Kategoriyani tanlang',
@@ -2031,7 +2253,7 @@ export const uzLatn = {
       out_for_delivery: 'Haydovchi mijozga yetkazish yo\'lida.',
       completed: 'Buyum mijozga yetkazildi, buyurtma yakunlandi.',
       pending_intake: 'Haydovchi buyumlarni sexga keltirdi — qabul qiluvchi jismonan tasdiqlashi kutilmoqda.',
-      pending_storage: 'Mijoz buyurtmani hozir olmoqchi emas — qadoqlovchi uni omborga joylashtirishi kutilmoqda.',
+      pending_storage: 'Mijoz buyurtmani hozir olmoqchi emas — u omborga joylashtirilishi kutilmoqda.',
       in_storage: 'Buyurtma omborda vaqtincha saqlanmoqda. Mijoz tayyor bo\'lganda operator yetkazishni rejalashtiradi.',
     },
     driver: {
@@ -2041,7 +2263,7 @@ export const uzLatn = {
       tabPool: 'Hech qaysi haydovchiga biriktirilmagan — istalgan haydovchi olishi mumkin.',
       tabAssigned: 'Aniq haydovchiga biriktirilgan vazifa.',
       tabEnRoute: 'Haydovchi yo\'lda.',
-      tabInVan: 'Gilamlar yozilgan, mashinada — sexga hali topshirilmagan.',
+      tabInVan: 'Olib kelishda: gilamlar yozilgan, mashinada — sexga hali topshirilmagan. Yetkazishda: sexdan olingan, hali yo‘lga chiqilmagan.',
       tabDone: 'Bajarilgan vazifalar tarixi.',
       pickupPending: 'Buyurtma yaratilgan, haydovchi uni olishi yoki yo\'lga chiqishi mumkin.',
       pickupEnRoute: 'Haydovchi mijoz manziliga yo\'lda.',
@@ -2050,7 +2272,11 @@ export const uzLatn = {
         'Haydovchi buyumlarni sexga topshirdi — qabul qiluvchi tasdiqlashi kutilmoqda.',
       pickupAccepted: 'Sexda jismonan qabul qilindi — buyum yuvish navbatida.',
       pickupDone: 'Sexda jismonan qabul qilindi — buyum yuvish navbatida.',
+      deliveryPendingIntake:
+        'Haydovchi buyurtmani sexga qaytardi (mijoz olmadi) — qabul qiluvchi tasdiqlashi kutilmoqda. Tasdiqlanmaguncha buyum haydovchida hisoblanadi.',
       deliveryScheduled: 'Buyurtma qadoqlangan, yetkazish vaqti belgilangan.',
+      deliveryInVan:
+        'Buyurtma sexdan olindi va mashinada — mijozga yo‘lga chiqish kutilmoqda.',
       deliveryEnRoute: 'Haydovchi buyumni mijozga olib ketmoqda.',
       deliveryDone: 'Buyum mijozga topshirildi va buyurtma yakunlandi.',
     },
@@ -2637,6 +2863,7 @@ export const uzLatn = {
       noIntake: "Qabul kutayotgani yo'q",
       pendingStorage: 'Omborga joylashtirish',
       noPendingStorage: "Joylash kutayotgani yo'q",
+      noDispatch: "Berish kutayotgani yo'q",
       packagingQueue: 'Qadoqlash navbati',
       noPackagingQueue: "Navbatda buyum yo'q",
       pendingCashHandover: 'Kutilayotgan to\'lovlar',
@@ -2648,7 +2875,10 @@ export const uzLatn = {
     title: 'Buyurtmalar',
     description: "Barcha buyurtmalar ro'yxati va holati",
     searchPlaceholder: 'Buyurtma № yoki mijoz nomi...',
-    filters: { status: 'Holat', orderType: 'Turi', urgent: 'Shoshilinch', fulfillmentMode: 'Bajarish turi' },
+    filters: { status: 'Holat', orderType: 'Turi', urgent: 'Shoshilinch', fulfillmentMode: 'Bajarish turi' , focus: 'Diqqat'},
+    // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
+    stage: { closed: 'Yopilgan' },
+    focus: { all: 'Barchasi', today: 'Bugun' },
     quickFilters: { all: 'Hammasi', open: 'Jarayonda', urgent: 'Shoshilinch', express: 'Tezkor', overdue: 'Kechikkan' },
     empty: { title: "Buyurtmalar yo'q" },
     table: { orderNumber: 'Buyurtma raqami', orderType: 'Turi', deadline: 'Muddat', fulfillmentMode: 'Bajarish turi', attention: 'E\'tibor' },
@@ -2998,6 +3228,7 @@ export const uzLatn = {
       },
       table: {
         customer: 'Mijoz',
+        company_rules: 'Tartib-qoidalar',
       },
     },
     status: {
@@ -3044,17 +3275,24 @@ export const uzLatn = {
     loss: {
       title: 'Buyum yo‘qolgan',
       unresolved: 'Hal qilinmagan',
+      resolved: 'Ish yopilgan',
       reason: 'Sabab',
       lastStage: 'Oxirgi ma’lum bosqich',
       at: 'Belgilangan vaqt',
       compensated: 'Mijozga tovon',
       penalty: 'Xodim jarimasi',
       netLoss: 'Sof zarar',
-      writeCompensation: 'Tovon yozish',
+      writeCompensation: 'Mijozga tovon chiqimi',
       addPenaltyFor: 'Jarima: {{name}}',
+      openCase: 'Yo‘qotish ishini ochish',
+      openCaseClosed: 'Yo‘qotish ishini ko‘rish',
       expenseNote: 'Yo‘qolgan buyum uchun tovon — {{shortId}}',
-      hint: 'Tovon summasi mijoz bilan kelishiladi, aybdor esa darrov ma’lum bo‘lmaydi — shuning uchun bu ikkisi majburiy emas. Yozilmasa yo‘qotish «hal qilinmagan» bo‘lib turadi.',
+      hint: 'Tovon, jarima va yopish — «Yo‘qotish ishi» sahifasida.',
     },
+    workshopHistoryTitle: 'Sex ishi tarixi',
+    workshopHistoryOpen: 'Ochish',
+    workshopHistoryHint:
+      'Buyum yo‘qolgan — jamoa va seanslar izlash uchun kerak bo‘lsa oching. Asosiy ish «Yo‘qotish ishi»da.',
     notFound: 'Buyum topilmadi',
     infoTitle: 'Buyum ma\'lumoti',
     orderLink: 'Buyurtma #{{number}}',
@@ -3221,6 +3459,25 @@ export const uzLatn = {
       packaging_rack: 'Qadoqlash javoni',
       warehouse_location: 'Ombor joyi',
     },
+    /**
+     * «Buyurtma hozir qayerda» — status yonidagi IKKINCHI o‘q. Holat
+     * keyingi qadamni aytadi, bu qator buyurtma jismonan qayerda
+     * turganini. Sahifa BUYURTMA haqida, shuning uchun matn ham
+     * buyurtma nomidan gapiradi (buyum darajasidagi joylar jadvalda).
+     * Rol NOMLANMAYDI: sexdan kim berishi sozlamadan keladi.
+     */
+    physicalState: {
+      warehouse: 'Buyurtma omborda',
+      packaging_rack: 'Buyurtma qadoqlash javonida',
+      released: 'Buyurtma sexdan chiqarilgan',
+      noLocation: 'joy belgilanmagan',
+      deliveryPlanned:
+        'Yetkazish rejalashtirilgan — sexdan berilguncha omborda turadi',
+      deliveryNotPlanned: 'Yetkazish hali rejalashtirilmagan',
+      awaitingDispatch:
+        'Yetkazish rejalashtirilgan — sexdan berilishi kutilmoqda',
+      releasedHint: 'Omborda yo‘q — topshirish jarayonida',
+    },
     cancel: {
       button: 'Buyurtmani bekor qilish',
       title: 'Buyurtmani bekor qilish',
@@ -3347,6 +3604,8 @@ export const uzLatn = {
       dispatchStaffHanded: 'Sex buyurtmani berdi',
       dispatchDriverReceived: 'Haydovchi qabul qildi',
       dispatchUndone: 'Berish bekor qilindi',
+      returnHandoverUndone: 'Haydovchi sexga qaytarishni bekor qildi — buyum unda qoldi',
+      pickupHandoverUndone: 'Haydovchi sexga topshirishni bekor qildi — buyum unda qoldi',
       orderStatusChanged: 'Buyurtma holati: {{from}} → {{to}}',
       orderCancelled:
         'Buyurtma bekor qilindi{{fromStatus}}{{category}}{{reason}}',
@@ -3362,9 +3621,15 @@ export const uzLatn = {
       orderItemFound: '{{shortId}} buyumi topildi — «{{status}}» bosqichiga qaytarildi',
       orderItemNotArrived:
         '{{shortId}} buyumi sexga yetib kelmadi — haydovchiga xabar berildi{{note}}',
+      lossCaseResolved:
+        '{{shortId}} buyumi bo‘yicha yo‘qotish ishi yopildi — natija: {{outcome}}{{conclusion}}',
+      lossCaseReopened:
+        '{{shortId}} buyumi bo‘yicha yo‘qotish ishi qayta ochildi{{previous}}{{reason}}',
       stageNote: ' · bosqich: {{status}}',
       lastSeenNote: ' · oxirgi bosqich: {{status}}',
       reasonNote: ' · sabab: {{reason}}',
+      previousOutcomeNote: ' · oldingi natija: {{outcome}}',
+      conclusionNote: ' · xulosa: {{conclusion}}',
       paymentRefunded: 'To‘lov qaytarildi: {{amount}} ({{method}}){{reason}}',
       paymentRefundedPartial:
         'To‘lov qisman qaytarildi: {{amount}} ({{method}}){{reason}}',
@@ -3465,8 +3730,41 @@ export const uzLatn = {
     },
     itemRemoval: {
       found: 'Topildi — oqimga qaytarish',
-      cancelledBadge: 'Bekor qilindi',
       wasMistake: 'Xato yozuv edi — bekor qilish',
+      /*
+        CHIQIB KETGAN BUYUM — uch xil holat, uchtasi boshqacha
+        o‘qiladi. Ilgari ekranda bitta qizil «Kelmadi» belgisi turardi
+        va u yo‘qotishning qaysi turi ekanini ham, sababini ham
+        aytmasdi: odam kartaga qarab «bu yo‘qolganmi, adashib
+        kiritilganmi, bekor qilinganmi?» degan savol bilan qolardi.
+      */
+      state: {
+        notArrived: {
+          label: 'Sexga kelmadi',
+          explain:
+            'Haydovchi ro‘yxatida bor edi, sexga esa yetib kelmadi. Buyum o‘chirilmadi: xato yozuvmi yoki haqiqatan yo‘qolganmi — rahbar hal qiladi.',
+        },
+        missingAtDispatch: {
+          label: 'Sexdan berishda topilmadi',
+          explain:
+            'Sexdan berishda javon/omborda topilmadi. Mijoz undan to‘lamaydi.',
+        },
+        lost: {
+          label: 'Yo‘qolgan',
+          explain:
+            'Yo‘qolgan deb belgilangan. Mijoz undan to‘lamaydi.',
+          explainFrom:
+            '«{{stage}}» bosqichida yo‘qolgan. Mijoz undan to‘lamaydi.',
+          stageOnly: '«{{stage}}» bosqichida yo‘qolgan',
+        },
+        cancelled: {
+          label: 'Bekor qilingan',
+          explain:
+            'Buyurtmadan chiqarilgan — mijoz undan to‘lamaydi.',
+        },
+        reasonLabel: 'Sabab',
+        notCounted: 'Hisobga kirmaydi',
+      },
       cancel: {
         action: 'Buyumni bekor qilish',
         title: 'Buyumni buyurtmadan chiqarish',
@@ -3940,16 +4238,17 @@ export const uzLatn = {
       pickupEmpty: 'Olib kelish vazifasi yo\'q',
       deliveryEmpty: 'Yetkazib berish vazifasi yo\'q',
       pickedUpSection: 'Sexga topshirilgan',
-      pickedUpEmpty: 'Sexga topshirilgan buyurtma yo\'q',
+      pickedUpEmpty: 'Sex qabul qilgan buyurtma yo‘q',
       stageFilter: 'Holat',
       tabs: {
         pickupPool: 'Biriktirilmagan buyurtmalar',
         pickupAssigned: 'Menga biriktirilgan',
         pickupEnRoute: 'Yo\'lda',
         pickupInVan: 'Mashinada',
-        pickupPickedUp: 'Sexga topshirilgan',
+        pickupPickedUp: 'Sexga qabul qilingan',
         deliveryPool: 'Biriktirilmagan buyurtmalar',
         deliveryAssigned: 'Menga biriktirilgan',
+        deliveryInVan: 'Mashinada',
         deliveryEnRoute: 'Yo\'lda',
         deliveryScheduled: 'Yetkazish kerak',
         deliveryDone: 'Yetkazilgan',
@@ -3960,6 +4259,7 @@ export const uzLatn = {
       pickupInVanEmpty: 'Mashinadagi buyurtma yo‘q',
       deliveryPoolEmpty: 'Biriktirilmagan yetkazish yo\'q',
       deliveryAssignedEmpty: 'Sizga biriktirilgan yetkazish yo\'q',
+      deliveryInVanEmpty: 'Mashinangizda yetkazishga tayyor buyurtma yo‘q',
       deliveryEnRouteEmpty: 'Yetkazilayotgan buyurtma yo\'q',
       deliveryDoneEmpty: 'Yetkazilgan buyurtma yo\'q',
       taskStatus: {
@@ -3969,6 +4269,8 @@ export const uzLatn = {
         pickupPendingIntake: 'Sexda qabul qilinmoqda',
         pickupAccepted: 'Qabul qilindi',
         pickupDone: 'Qabul qilindi',
+        deliveryPendingIntake: 'Sex tasdiqlashini kutmoqda',
+        deliveryInVan: 'Yetkazish — mashinada',
         deliveryScheduled: 'Yetkazish rejalashtirilgan',
         deliveryEnRoute: 'Yetkazish — yo\'lda',
         deliveryDone: 'Mijozga yetkazilgan',
@@ -4013,6 +4315,11 @@ export const uzLatn = {
       returnDispositionHint: 'Buyurtma nega qaytyapti? Sababini tanlang — sexda shu bo\'yicha ish qilinadi. Bilmasangiz, rahbar hal qiladi.',
       returnDialogTitle: 'Buyurtmani sexga qaytarish',
       returnSubmit: 'Sexga qaytarish',
+      pickupAwaitingIntakeConfirm: 'Sexga topshirdingiz — qabul qiluvchi tasdiqlashini kutmoqda. Tasdiqlangunicha buyum sizda hisoblanadi.',
+      returnAwaitingConfirm: 'Sexga qaytardingiz — qabul qiluvchi tasdiqlashini kutmoqda. Tasdiqlangunicha buyum sizda hisoblanadi.',
+      returnUndoAction: 'Qaytarishni bekor qilish',
+      returnUndoTitle: 'Qaytarishni bekor qilasizmi?',
+      returnUndoDesc: 'Buyurtma yana sizning yetkazish vazifangizga qaytadi — buyum mashinangizda qoladi.',
       cancelAdvanceTitle: 'Avansni bekor qilish',
       cancelAdvanceDesc: 'Kutilayotgan avans o\'chiriladi. Davom etilsinmi?',
       advanceCollectedLabel: 'Avans olindi',
@@ -4052,6 +4359,15 @@ export const uzLatn = {
     dispatch: {
       staffStep: 'Sex beradi',
       driverStep: 'Haydovchi oladi',
+    },
+    dispatchMissing: {
+      action: 'Topilmadi',
+      title: 'Buyum topilmadimi?',
+      description:
+        '{{shortId}} yo‘qolgan deb belgilanadi va yo‘qotish ishi ochiladi. Yetkazish shu buyum uchun to‘xtaydi. Tovon va jarima keyin «Yo‘qotishlar»da hal qilinadi.',
+      reasonLabel: 'Qayerda qidirdingiz? (majburiy)',
+      reasonPlaceholder: 'Masalan: A2 javonda yo‘q, ombor B bo‘sh',
+      confirm: 'Topilmadi deb belgilash',
     },
     operator: {
       title: 'Tayyor buyurtmalar',
@@ -4151,7 +4467,6 @@ export const uzLatn = {
         'Buyumlar hali yozilmagan — avval «Buyumlarni kiritish» bosing.',
       customerEditItems: "Buyumlarni o'zgartirish",
       notArrived: 'Kelmadi',
-      notArrivedBadge: 'Kelmadi',
       notArrivedTitle: 'Buyum sexga yetib kelmadi',
       notArrivedDescription: '{{shortId}} qabulga kelmadi deb belgilanadi. Buyum O‘CHIRILMAYDI — tarixda qoladi va haydovchiga darhol xabar ketadi (u mashinasini tekshirsin). Xato yozuv ekani yoki haqiqatan yo‘qolgani rahbar tomonidan hal qilinadi.',
       extraArrived: 'Buyum qo‘shish',
@@ -4184,6 +4499,11 @@ export const uzLatn = {
         not_accepted: 'Qabul qilmadi',
       },
       dispositionTitle: 'Buyum taqdirini tanlang',
+      rackTitle: "Buyum qaysi javonga qo'yildi?",
+      rackPreviousMany:
+        'Buyumlar bir nechta javonda edi: {{places}}. Endi hammasi bitta joyga qo‘yiladi — joyni tanlang.',
+      rackPrevious: "Oldingi joy: {{place}} — shu joyga qo'yish",
+      rackPlaceholder: "Masalan: A-3",
       dispositionHint: 'Mijoz qabul qilmadi. Endi bu buyurtma bilan nima qilamiz?',
       disposition: {
         storage: {
@@ -4209,8 +4529,13 @@ export const uzLatn = {
       title: 'Ombor',
       description: 'Vaqtincha saqlashga qo\'yilgan buyurtmalar. Mijoz tayyor bo\'lganda yetkazishni rejalashtiring.',
       searchPlaceholder: 'Buyurtma №, mijoz yoki joy...',
-      empty: 'Omborda buyurtma yo\'q',
-      filterAll: 'Barchasi',
+      stage: {
+        pending: "Omborga qo'yish",
+        stored: 'Omborda',
+      },
+      awaitingDispatch: "Yetkazish rejalashtirilgan — buyum sexdan berilguncha omborda turadi.",
+      emptyPending: "Omborga qo'yish kutilayotgan buyurtma yo'q",
+      emptyStored: "Omborda turgan buyurtma yo'q",
       filters: {
         all: 'Barchasi',
         overdue: 'Kechikkan',
@@ -4219,14 +4544,14 @@ export const uzLatn = {
       },
       storeAction: 'Omborga qo\'yish',
       storeTitle: 'Buyurtmani omborga qo\'yish',
-      storeHint: 'Mijoz hozir olmoqchi emas. Sabab va taxminiy sanani kiriting; qadoqlovchi omborga joylashtiradi.',
+      storeHint: 'Mijoz hozir olmoqchi emas. Sabab va taxminiy sanani kiriting; buyurtma omborga joylashtirilishi kutiladi.',
       reasonLabel: 'Sabab',
       reasonPlaceholder: 'Masalan: mijoz uyini ta\'mirlayapti',
       expectedLabel: 'Taxminiy olib berish sanasi',
       storeSubmit: 'Omborga yuborish',
       returnAction: 'Qabul qilinmadi — qaytarish',
       returnTitle: 'Omborga qaytarish',
-      returnHint: 'Mijoz buyurtmani qabul qilmadi. Buyurtma omborga qaytariladi va qadoqlovchi qayta joylashtiradi.',
+      returnHint: 'Mijoz buyurtmani qabul qilmadi. Buyurtma omborga qaytariladi va qayta joylashtirilishi kutiladi.',
       returnNoteLabel: 'Izoh',
       returnNotePlaceholder: 'Masalan: mijoz uyda yo\'q edi',
       returnSubmit: 'Omborga qaytarish',
@@ -4234,15 +4559,17 @@ export const uzLatn = {
       locationPlaceholder: 'Masalan: A-3',
       storedAt: 'Omborga qo\'yildi: {{date}}',
       expectedAt: 'Olib berish: {{date}}',
+      deliveryAt: 'Yetkazish: {{date}}',
+      expectedSuperseded: 'Taxminiy edi: {{date}}',
       storedBy: 'Joylashtirdi: {{name}}',
-      awaitingPackager: 'Qadoqlovchi omborga joylashtirishini kutmoqda',
+      awaitingStorage: 'Buyurtma omborga joylashtirilishi kutilmoqda',
       confirmAction: 'Omborga joyladim',
       confirmTitle: 'Omborga joylashtirishni tasdiqlash',
       confirmHint: 'Buyurtma qaysi joyga qo\'yilganini kiriting.',
       confirmSubmit: 'Tasdiqlash',
       scheduleAction: 'Yetkazishni rejalashtirish',
       scheduleTitle: 'Ombordan yetkazishni rejalashtirish',
-      scheduleHint: 'Buyurtma ombordan chiqariladi. Yetkazish vaqti va haydovchini belgilang.',
+      scheduleHint: 'Yetkazish vaqti va haydovchini belgilang. Buyum omborda qoladi — haydovchi kelganda sexdan beriladi.',
       updateAction: 'Ombor ma\'lumotini yangilash',
       updateTitle: 'Ombor ma\'lumotini yangilash',
       updateHint: 'Joy, taxminiy sana yoki sababni o\'zgartiring.',
@@ -4334,6 +4661,7 @@ export const uzLatn = {
       completePickup: 'Sexga topshirish',
       loadPickupInVan: 'Mashinaga oldim',
       undoPickupInVan: 'Mashinadan qaytarish',
+      undoCompletePickup: 'Topshirishni bekor qilish',
       savePickupItems: 'Buyumlarni saqlash',
       editPickupItems: 'Buyumlarni o\'zgartirish',
       switchToExpress: 'Tezkorga o\'tkazish',
@@ -4393,6 +4721,9 @@ export const uzLatn = {
       switchToStandardTitle: 'Standartga o‘tkazasizmi?',
       switchToStandardDesc:
         'Buyurtma standart bo‘ladi — odatiy muddat qo‘llanadi.',
+      undoCompletePickupTitle: 'Topshirishni bekor qilasizmi?',
+      undoCompletePickupDesc:
+        'Buyurtma yana «Mashinada»ga qaytadi — gilamlar sizda hisoblanadi.',
       undoPickupInVanTitle: 'Mashinadan qaytarasizmi?',
       undoPickupInVanDesc:
         'Buyurtma yana «Yo‘lda»ga qaytadi — tahrir va avans qayta ochiladi.',
@@ -4494,6 +4825,7 @@ export const uzLatn = {
       elapsedPickupInVanTitle: 'Mashinada',
       elapsedDeliveryWaitTitle: 'Yetkazish kutmoqda',
       elapsedDeliveryAssignedTitle: 'Menga biriktirilgan',
+      elapsedDeliveryInVanTitle: 'Mashinada',
       elapsedEnRouteTitle: 'Yo‘lda',
       elapsedGenericTitle: 'O‘tgan vaqt',
       untilPickup: 'Olib kelishgacha {{time}}',
@@ -4759,6 +5091,29 @@ export const uzLatn = {
       date: 'Sana',
       amount: 'Summa',
     },
+  },
+  rackPicker: {
+    expressSlot: 'Tezkor uchun ajratilgan',
+    expressLegend:
+      'Sariq belgili joylar tezkor va shoshilinch buyurtmalar uchun ajratilgan.',
+    expressSuggested:
+      '{{code}} oldindan tanlandi — bu buyurtma tezkor, joy esa tezkor uchun ajratilgan. Kerak bo‘lsa boshqa joyni bosing.',
+    free: 'Bo’sh',
+    itemCountShort: '{{count}} ta',
+    itemsHere: 'Shu joyda {{count}} ta buyum turibdi',
+    orderSlotsSelected:
+      'Bu buyurtmaning buyumlari bir nechta javonda: {{slots}}. Oxirgi qo‘yilgani {{code}} — shu joy oldindan tanlandi, boshqasini tanlasangiz ham bo‘ladi.',
+    orderSlots:
+      'Bu buyurtmaning buyumlari bir nechta javonda: {{slots}}. Oxirgi qo‘yilgani — {{code}}.',
+    suggestedSelected:
+      '{{code}} oldindan tanlandi — buyurtmaning boshqa buyumi shu joyda turibdi. Kerak bo‘lsa boshqa joyni bosing.',
+    suggested:
+      'Taklif: {{code}} — buyurtmaning boshqa buyumi shu joyda. Band bo’lsa boshqasini tanlang.',
+    useSuggested: 'Taklif: {{code}} — shu joyni tanlash',
+    previousHint:
+      'Oldingi joy: {{code}}. Band bo’lsa boshqa joyni tanlang.',
+    outsideGrid:
+      'Joriy joy ({{code}}) javon to’rida yo’q — yangi joy tanlang.',
   },
   itemWorkflow: {
     title: 'Buyumni qayta ishlash',
@@ -5582,6 +5937,8 @@ export const uzLatn = {
         order_item_cancelled: 'Buyum bekor qilindi',
         order_item_lost: 'Buyum yo‘qoldi',
         order_item_found: 'Yo‘qolgan buyum topildi',
+        loss_case_resolved: 'Yo‘qotish ishi yopildi',
+        loss_case_reopened: 'Yo‘qotish ishi qayta ochildi',
         order_item_not_arrived: 'Buyum sexga yetib kelmadi',
         order_item_extra_arrived: 'Yozilganidan ko‘p buyum keldi',
         order_item_corrected: 'Buyum tuzatildi',
@@ -5622,6 +5979,8 @@ export const uzLatn = {
         dispatch_driver_received: 'Haydovchi sexdan kutmoqda',
         dispatch_confirmed: 'Sexdan berildi',
         dispatch_undone: 'Berish/olish bekor',
+        return_handover_undone: 'Qaytarish bekor qilindi',
+        pickup_handover_undone: 'Topshirish bekor qilindi',
         intake_confirmed: 'Sexga qabul',
         waiver_requested: 'Kechish so‘rovi',
         waiver_approved: 'Kechish tasdiqlandi',
@@ -5843,9 +6202,9 @@ export const uzLatn = {
       },
       title: 'Telegram bot',
       description:
-        'SmartWash platformasining yagona boti. Token va username BotFather orqali olinadi.',
+        'Cleanet platformasining yagona boti. Token va username BotFather orqali olinadi.',
       botUsername: 'Bot nomi (username)',
-      botUsernameHint: 'Masalan: SmartWashBot — oldida @ belgisi shart emas',
+      botUsernameHint: 'Masalan: CleanetBot — oldida @ belgisi shart emas',
       botToken: 'Bot tokeni',
       botTokenHint:
         'Faqat yangi token kiritilganda yangilanadi. Bo‘sh qoldirsangiz, joriy token saqlanib qoladi.',
@@ -5951,7 +6310,7 @@ export const uzLatn = {
     },
     telegram: {
       title: 'Telegram bog‘lash',
-      description: 'Shaxsiy Telegramingizni SmartWash botiga ulang — ishga oid bildirishnomalar shu chatga keladi.',
+      description: 'Shaxsiy Telegramingizni Cleanet botiga ulang — ishga oid bildirishnomalar shu chatga keladi.',
       descriptionPlatform:
         'Shaxsiy Telegramingizni platforma botiga ulang — test xabar shu chatga keladi.',
       benefitsTitle: 'Siz uchun nima ochiladi',
@@ -6002,7 +6361,7 @@ export const uzLatn = {
       workRulesDescription:
         'Sexdagi qabul, maydonlar va rollar bo\'yicha joriy tartib.',
       logo: 'Korxona logosi',
-      logoHint: 'PNG yoki JPG (Telegram profil uchun). WEBP/SVG faqat ERP da. Maksimal 2 MB.',
+      logoHint: 'PNG yoki JPG (Telegram profil uchun). WEBP/SVG faqat tizimda. Maksimal 2 MB.',
       logoUpload: 'Logo yuklash',
       logoUploading: 'Yuklanmoqda...',
       logoRemove: 'Logoni olib tashlash',
@@ -6063,6 +6422,11 @@ export const uzLatn = {
             hint: 'Buyurtma yetkazilgandan keyingi kuni shu vaqtga qo\'ng\'iroq rejalashtiriladi.',
             unit: '',
           },
+          loss_investigation_days: {
+            label: 'Yo\'qotish tergovi muddati',
+            hint: 'Yo\'qolgan buyum bo\'yicha qaror shuncha kun ichida chiqarilishi kutiladi. 0 — muddat belgilanmaydi va eslatma yuborilmaydi.',
+            unit: 'kun',
+          },
           urgent_wait_minutes: {
             label: 'Shoshilinch buyurtma kutishi',
             hint: 'Shoshilinch buyurtma shuncha daqiqa egasiz tursa, ogohlantirish yuboriladi.',
@@ -6115,6 +6479,78 @@ export const uzLatn = {
           },
         },
       },
+      warehouseLocations: {
+        title: 'Ombor joylari',
+        description:
+          'Ombor javonining joylarini bir marta ta‘riflab bering (A, B, C …). Omborga joylashtiruvchi erkin matn yozmaydi: tayyor joylardan birini tanlaydi.',
+        enabled: 'Ombor joylari sxemasi',
+        enabledHint:
+          'O‘chirilsa ombor joyi avvalgidek erkin matn bo‘lib qoladi.',
+        slots: 'Joylar soni',
+        slotsHint: 'Omborda nechta joy bor. Ular A, B, C … deb belgilanadi (ko‘pi bilan 26 ta).',
+        multiHint:
+          'Bitta joyga bir nechta buyurtma qo‘yish mumkin — tanlashda har joyda nechta buyum turgani ko‘rinadi. Omborda «tezkor uchun» belgisi yo‘q: buyum bu yerda ish tugagach yotadi.',
+      },
+      intakeLocations: {
+        title: 'Sexdagi joy',
+        description:
+          'Sexga qabul qilingan buyurtma qo‘yiladigan joylarni bir marta ta‘riflab bering (A, B, C …). Qabul qiluvchi erkin matn yozmaydi: tayyor joylardan birini tanlaydi. Bu joylar bitta qatordan iborat, shuning uchun ko‘rinish tanlovi yo‘q.',
+        enabled: 'Sexdagi joylar sxemasi',
+        enabledHint:
+          'O‘chirilsa sexdagi joy avvalgidek erkin matn bo‘lib qoladi.',
+        slots: 'Joylar soni',
+        slotsHint: 'Sexda nechta qabul joyi bor. Ular A, B, C … deb belgilanadi (ko‘pi bilan 26 ta).',
+        expressTitle: 'Tezkor uchun ajratilgan joylar',
+        expressHint:
+          'Bosib belgilang. Tezkor yoki shoshilinch buyurtmaga aynan shu joylar taklif qilinadi — lekin taqiqlanmaydi: qabul qiluvchi boshqa joyni ham tanlay oladi, oddiy buyurtmani bu yerga qo‘yish ham mumkin.',
+        multiHint:
+          'Bitta joyga bir nechta buyurtma qo‘yish mumkin — tanlashda har joyda nechta buyum turgani ko‘rinadi.',
+      },
+      dryingLocations: {
+        title: 'Quritish joylari',
+        description:
+          'Quritish javonining joylarini bir marta ta‘riflab bering (A, B, C …). Yuvuvchi erkin matn yozmaydi: tayyor joylardan birini tanlaydi. Quritish javoni har doim bitta qatordan iborat, shuning uchun bu yerda ko‘rinish tanlovi yo‘q.',
+        enabled: 'Quritish joylari sxemasi',
+        enabledHint:
+          'O‘chirilsa quritish joyi avvalgidek erkin matn bo‘lib qoladi.',
+        slots: 'Joylar soni',
+        slotsHint: 'Quritish javonida nechta joy bor. Ular A, B, C … deb belgilanadi (ko‘pi bilan 26 ta).',
+        expressTitle: 'Tezkor uchun ajratilgan joylar',
+        expressHint:
+          'Bosib belgilang. Tezkor yoki shoshilinch buyurtmaning buyumiga aynan shu joylar taklif qilinadi — lekin taqiqlanmaydi: yuvuvchi boshqa joyni ham tanlay oladi, oddiy buyurtmani bu yerga qo‘yish ham mumkin.',
+        multiHint:
+          'Bitta joyga bir nechta buyum qo‘yish mumkin — tanlashda har joyda nechta buyum turgani ko‘rinadi.',
+      },
+      packagingRacks: {
+        title: 'Qadoqlash javoni',
+        description:
+          'Javon joylarini bir marta ta‘riflab bering — matritsa (3×4 = 12 joy) yoki chiziqli (A, B, C …). Qadoqlovchi erkin matn yozmaydi: tayyor joylardan birini tanlaydi va buyum keyin aynan o‘sha yerdan topiladi.',
+        enabled: 'Javon sxemasi',
+        enabledHint:
+          'O‘chirilsa javon raqami avvalgidek erkin matn bo‘lib qoladi.',
+        mode: 'Javon ko‘rinishi',
+        modes: {
+          grid: 'Matritsa — qator × joy',
+          gridHint:
+            'Javon bir necha qavatdan iborat, har qavatda bir necha joy: A1, A2 … C4.',
+          linear: 'Chiziqli — A, B, C …',
+          linearHint:
+            'Javon bitta qatordan iborat, joylar shunchaki harf bilan belgilanadi.',
+        },
+        slots: 'Joylar soni',
+        slotsHint: 'Javonda nechta joy bor. Ular A, B, C … deb belgilanadi (ko‘pi bilan 26 ta).',
+        rows: 'Qatorlar (qavatlar)',
+        rowsHint: 'Javon nechta qavatdan iborat. Qavatlar A, B, C … deb belgilanadi.',
+        columns: 'Bir qatordagi joylar',
+        columnsHint: 'Har qavatda nechta joy bor. Joylar 1, 2, 3 … deb raqamlanadi.',
+        previewTitle: 'Jami {{count}} ta joy',
+        multiHint:
+          'Bitta joyga bir nechta buyum qo‘yish mumkin — tanlashda har joyda nechta buyum turgani ko‘rinadi.',
+        shrinkHint:
+          'O‘lchamni kichraytirsangiz yoki ko‘rinishni almashtirsangiz eski joydagi buyumlar o‘chmaydi: ular javonda turibdi va tanlov oynasida «sxemadan tashqarida» deb ko‘rsatiladi.',
+        outsideWarning:
+          'Hozir to‘rdan tashqarida buyum turgan joylar: {{slots}}. Ular javonda turibdi — tanlovda ko‘rinmaydi, lekin buyum yo‘qolmaydi.',
+      },
       fieldRules: {
         title: 'Buyum qayerga qo\'yilganini yozib borish',
         description:
@@ -6154,6 +6590,11 @@ export const uzLatn = {
         description:
           'Sexdan berishni kim tasdiqlaydi (qadoqlovchi/yuvuvchi). Haydovchi qabul qiladi — tartib ixtiyoriy, ikkalasi shart. Mijoz o‘zi olib ketganda to‘lov ham shu yerda.',
       },
+      warehouseDispatchRoles: {
+        title: "Ombor va berib yuborish",
+        description:
+          "Buyurtmani omborga (javonga) qo'yish va u yerdan haydovchi yoki mijozga topshirish. Ikkalasi bitta huquq: javonga qo'ygan odam o'sha javondan olib beradi ham.",
+      },
       warehouseRoles: {
         title: 'Omborga kim qo\'yadi',
         description:
@@ -6168,6 +6609,26 @@ export const uzLatn = {
         title: 'Chiqimni tasdiqlash huquqi',
         description:
           'Kim chiqimni tasdiqlaydi yoki rad etadi. Ruxsat berilgan xodim o‘zi yozgan chiqimni darhol tasdiqlangan holda kiritadi — kassadan chiqqan pul o‘sha kunning hisobiga tushadi. Korxona rahbari har doim ruxsatli.',
+      },
+      lossResolveRoles: {
+        title: 'Yo‘qotish ishini yuritish huquqi',
+        description:
+          'Kim yo‘qolgan va sexga kelmagan buyumlar bo‘yicha ishni o‘ziga oladi va natija bilan yopadi. Bu — mijoz bilan tovon haqida gaplashish va zararni korxona hisobiga yozish qarori. Korxona rahbari har doim ruxsatli.',
+      },
+      itemRemoveRoles: {
+        title: 'Buyum qatorini o‘chirish huquqi',
+        description:
+          'Kim xato kiritilgan buyum qatorini (hali ish boshlanmagan) o‘chira oladi. Ish boshlangan buyum o‘chirilmaydi — bekor qilinadi. Korxona rahbari har doim ruxsatli.',
+      },
+      internalRules: {
+        title: 'Ichki tartib-qoidalar',
+        description:
+          'Xodimlar «Tartib-qoidalar» sahifasida korxona qoidalari va o‘z vazifalarini o‘qiydi. O‘chirilsa menyu bandi yo‘qoladi; matn o‘chmaydi va qayta yoqilganda joyida turadi.',
+      },
+      rulesEditRoles: {
+        title: 'Tartib-qoidalarni tahrirlash huquqi',
+        description:
+          'Kim qoidalar matnini o‘zgartira oladi, bo‘lim qo‘sha va olib tashlay oladi. Korxona rahbari har doim ruxsatli. Har bir o‘zgarish nazorat jurnaliga tushadi.',
       },
       autoPromise: {
         title: 'Va’da muddatini avtomatik hisoblash',
@@ -6196,9 +6657,9 @@ export const uzLatn = {
       customerBot: {
         title: 'Mijoz Telegram boti',
         description:
-          'Ixtiyoriy. Bo‘sh qoldirilsa mijozlar SmartWash botidan foydalanadi. O‘z botingiz — faqat mijozlar uchun; xodimlar SmartWash botida qoladi.',
+          'Ixtiyoriy. Bo‘sh qoldirilsa mijozlar Cleanet botidan foydalanadi. O‘z botingiz — faqat mijozlar uchun; xodimlar Cleanet botida qoladi.',
         enabled: 'Korxona mijoz boti yoqilgan',
-        disabledHint: 'Hozir mijozlar platforma (SmartWash) botidan foydalanadi.',
+        disabledHint: 'Hozir mijozlar platforma (Cleanet) botidan foydalanadi.',
         statusOn: 'Yoqilgan',
         statusOff: 'O‘chirilgan',
         submit: 'Botni saqlash',
@@ -6234,9 +6695,9 @@ export const uzLatn = {
     },
   },
   platformAbout: {
-    title: 'SmartWash',
+    title: 'Cleanet',
     description: 'Gilam va yumshoq mebel yuvish korxonalari uchun boshqaruv tizimi',
-    openHint: 'SmartWash haqida va aloqa',
+    openHint: 'Cleanet haqida va aloqa',
     heroEyebrow: 'Yuvish korxonalari uchun ERP',
     heroHeadline: 'Butun korxonani bitta tizimdan boshqaring',
     heroLead:
@@ -6272,11 +6733,11 @@ export const uzLatn = {
     aboutEyebrow: 'Mahsulot',
     aboutTitle: 'Yuvish biznesining o‘z tilida yozilgan tizim',
     aboutText:
-      'SmartWash gilam va yumshoq mebel yuvish korxonalarining real ish oqimiga moslashtirilgan. Mijoz murojaatidan boshlab olib kelish, sexda yuvish va qadoqlash, yetkazish hamda to‘lovgacha — har bir bosqich tizimda o‘z o‘rniga ega.',
+      'Cleanet gilam va yumshoq mebel yuvish korxonalarining real ish oqimiga moslashtirilgan. Mijoz murojaatidan boshlab olib kelish, sexda yuvish va qadoqlash, yetkazish hamda to‘lovgacha — har bir bosqich tizimda o‘z o‘rniga ega.',
     aboutTextExtra:
       'Operator, haydovchi, yuvuvchi, qadoqlovchi va kassir o‘z vazifasiga mos ekranda ishlaydi. Rahbar esa buyurtmalar, pul oqimi va jamoa yukini bitta oynadan ko‘radi — daftar, ortiqcha qo‘ng‘iroq va taxminlarsiz.',
     benefitsEyebrow: 'Afzalliklar',
-    benefitsTitle: 'Nima uchun SmartWash',
+    benefitsTitle: 'Nima uchun Cleanet',
     benefitsSubtitle:
       'Kundalik tartibsizlik o‘rniga — aniq jarayon, shaffof nazorat va ishonchli hisobot.',
     benefit: {
@@ -6569,7 +7030,7 @@ export const uzLatn = {
     description: 'Qaysi bildirishnomalar va qaysi kanal orqali borishini boshqaring',
     save: 'Saqlash',
     saved: 'Sozlamalar saqlandi',
-    providerHint: 'Telegram xabarlarini SmartWash boti yetkazadi — xodimlarga ham, mijozlarga ham (korxona o‘z mijoz botini ulagan bo‘lsa, mijozlarga o‘sha bot yozadi). SMS hozircha yuborilmaydi: provayder ulanmagan.',
+    providerHint: 'Telegram xabarlarini Cleanet boti yetkazadi — xodimlarga ham, mijozlarga ham (korxona o‘z mijoz botini ulagan bo‘lsa, mijozlarga o‘sha bot yozadi). SMS hozircha yuborilmaydi: provayder ulanmagan.',
     audiences: { staff: 'Xodimlar', customer: 'Mijozlar' },
     channels: {
       in_app: 'Ilovada',
@@ -6599,8 +7060,10 @@ export const uzLatn = {
       expense: 'Chiqim tasdig‘i',
       customer_debt: 'Mijozga: qarz muddati',
       item_removed: 'Buyum chiqarildi / yo‘qoldi',
+      losses: 'Yo‘qotish ishlari',
       security: 'Xavfsizlik',
       subscription: 'Obuna',
+      rules: 'Tartib-qoidalar',
     },
     notification: 'Bildirishnoma',
     who: 'Kimga',
@@ -6635,6 +7098,26 @@ export const uzLatn = {
         text: 'Kechish rad etildi — jarima yozildi',
         who: 'So‘rov yuborgan xodim',
         when: 'Kassir yoki rahbar kechishni rad etganda',
+      },
+      payroll_penalty_recorded: {
+        text: 'Sizga jarima yozildi',
+        who: 'Jarima yozilgan xodim',
+        when: 'Rahbar yoki kassir xodim hisobiga jarima yozganda',
+      },
+      payroll_bonus_recorded: {
+        text: 'Sizga mukofot yozildi',
+        who: 'Mukofot yozilgan xodim',
+        when: 'Rahbar yoki kassir xodim hisobiga mukofot yozganda',
+      },
+      payroll_penalty_deleted: {
+        text: 'Sizdagi jarima olib tashlandi',
+        who: 'Jarima yozilgan xodim',
+        when: 'Rahbar yoki kassir jarima yozuvini o‘chirganda',
+      },
+      payroll_bonus_deleted: {
+        text: 'Sizdagi mukofot olib tashlandi',
+        who: 'Mukofot yozilgan xodim',
+        when: 'Rahbar yoki kassir mukofot yozuvini o‘chirganda',
       },
       order_marked_urgent: {
         text: 'Shoshilinch buyurtma belgilandi',
@@ -6948,13 +7431,13 @@ export const uzLatn = {
       },
       storage_requested: {
         text: 'Buyurtmani omborga joylashtiring',
-        who: 'Qadoqlovchilar',
+        who: 'Omborga joylashtirish huquqi bor xodimlar',
         when: 'Buyurtmani omborga qo\'yish so\'ralganda',
       },
       storage_confirmed: {
         text: 'Buyurtma omborga joylandi',
         who: 'Operator va rahbar',
-        when: 'Qadoqlovchi buyurtmani omborga joylashtirganda',
+        when: 'Buyurtma omborga joylashtirilganda',
       },
       storage_retrieval_prior: {
         text: 'Ertaga topshirish kerak',
@@ -6995,6 +7478,26 @@ export const uzLatn = {
         text: 'Chiqimingiz rad etildi',
         who: 'Chiqimni kiritgan va cho‘ntagidan to‘lagan xodim',
         when: 'Chiqim sabab bilan rad etilganda',
+      },
+      loss_case_overdue: {
+        text: 'Yo‘qotish ishi muddati o‘tdi',
+        who: 'Mas’ul xodim va rahbar',
+        when: 'Tergov muddati o‘tib ketsa (kuniga bir marta)',
+      },
+      loss_case_resolved: {
+        text: 'Yo‘qotish ishi yopildi',
+        who: 'Rahbar',
+        when: 'Natija va xulosa yozilganda',
+      },
+      loss_case_reopened: {
+        text: 'Yo‘qotish ishi qayta ochildi',
+        who: 'Yo‘qotish ishini yuritish huquqi bor xodimlar',
+        when: 'Yopilgan ish tovon/jarima tuzatish uchun qayta ochilganda',
+      },
+      rules_updated: {
+        text: 'Ichki tartib-qoidalar yangilandi',
+        who: 'Qoidalar tegishli xodimlar',
+        when: 'Rahbar «Xodimlarga xabar berish» tugmasini bosganda',
       },
       debt_reminder_prior: {
         text: 'Mijoz qarzi muddati ertaga',
@@ -7221,6 +7724,15 @@ export const uzLatn = {
     expense_pending_employee: { title: 'Chiqim tasdiqlashni kutmoqda', body: 'Kiritgan: {{actor}} · Turi: {{category}} · Summa: {{amount}} so\'m · Cho\'ntagidan to\'lagan: {{payer}}' },
     expense_approved: { title: '{{actor}} chiqimni tasdiqladi', body: 'Turi: {{category}} · Summa: {{amount}} so\'m' },
     expense_rejected: { title: '{{actor}} chiqimni rad etdi', body: 'Turi: {{category}} · Summa: {{amount}} so\'m · Sabab: {{reason}}' },
+    payroll_penalty_recorded: { title: '{{actor}} sizga jarima yozdi: {{amount}} so\'m', body: 'Turi: {{penaltyType}} · Sabab: {{note}} · Summa hisobingizdan ayrildi' },
+    payroll_bonus_recorded: { title: '{{actor}} sizga mukofot yozdi: {{amount}} so\'m', body: 'Sabab: {{note}}' },
+    payroll_penalty_deleted: { title: '{{actor}} sizdagi jarimani olib tashladi: {{amount}} so\'m', body: 'Turi: {{penaltyType}} · Sabab: {{note}} · Summa hisobingizga qaytarildi' },
+    payroll_bonus_deleted: { title: '{{actor}} sizdagi mukofotni olib tashladi: {{amount}} so\'m', body: 'Sabab: {{note}} · Summa hisobingizdan ayrildi' },
+    loss_case_overdue: { title: 'Yo\'qotish ishi muddati o\'tdi — #{{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Yo\'qotish bo\'yicha qaror qabul qiling.' },
+    loss_case_resolved: { title: 'Yo\'qotish ishi yopildi — #{{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Natija: {{outcome}} · Yopdi: {{actor}}' },
+    loss_case_reopened: { title: 'Yo\'qotish ishi qayta ochildi — #{{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Sabab: {{note}} · Ochdi: {{actor}}' },
+    rules_updated: { title: '{{actor}} tartib-qoidalarni yangiladi', body: 'O‘zgarishlar bilan tanishib chiqing' },
+    rules_updated_note: { title: '{{actor}} tartib-qoidalarni yangiladi', body: 'Izoh: {{note}}' },
     new_order_open_urgent: { title: 'Shoshilinch ochiq buyurtma — #{{n}}', body: 'Mijoz: {{customer}} · Yaratgan: {{actor}} · Birinchi navbatda oling.' },
     pickup_unassigned: { title: 'Olib kelish sizdan olindi — #{{n}}', body: 'Endi {{assignee}} olib keladi. · O\'zgartirgan: {{actor}}' },
     onsite_unassigned: { title: 'Joyida yuvish sizdan olindi — #{{n}}', body: 'Endi {{assignee}} yuvadi. · O\'zgartirgan: {{actor}}' },
@@ -7316,7 +7828,7 @@ export const uzLatn = {
         phoneMasked:
           'Telefon bo‘yicha qidirish mumkin (admin/kassir/operator). Javobda to‘liq raqam chiqmaydi, faqat ***4567.',
         numbersFromErp:
-          'Raqamlar ERP dan keladi. AI o‘zi summa yoki son uydirmaydi.',
+          'Raqamlar tizimdan keladi. AI o‘zi summa yoki son uydirmaydi.',
       },
       capabilities: {
         explain: {

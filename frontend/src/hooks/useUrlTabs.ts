@@ -57,7 +57,7 @@ export type DriverTaskPhase = (typeof DRIVER_TASK_PHASES)[number];
 export const DRIVER_PICKUP_STAGES = ['pool', 'assigned', 'en_route', 'in_van', 'picked_up'] as const;
 export type DriverPickupStage = (typeof DRIVER_PICKUP_STAGES)[number];
 
-export const DRIVER_DELIVERY_STAGES = ['pool', 'assigned', 'en_route', 'delivered'] as const;
+export const DRIVER_DELIVERY_STAGES = ['pool', 'assigned', 'in_van', 'en_route', 'delivered'] as const;
 export type DriverDeliveryStage = (typeof DRIVER_DELIVERY_STAGES)[number];
 
 function normalizePickupStage(raw: string | null): DriverPickupStage {
@@ -74,7 +74,14 @@ function normalizePickupStage(raw: string | null): DriverPickupStage {
 }
 
 function normalizeDeliveryStage(raw: string | null): DriverDeliveryStage {
-  if (raw === 'assigned' || raw === 'en_route' || raw === 'delivered') return raw;
+  if (
+    raw === 'assigned' ||
+    raw === 'in_van' ||
+    raw === 'en_route' ||
+    raw === 'delivered'
+  ) {
+    return raw;
+  }
   if (raw === 'delivering') return 'en_route';
   if (raw === 'scheduled') return 'pool';
   return 'pool';

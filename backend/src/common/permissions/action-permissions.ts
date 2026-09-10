@@ -14,13 +14,19 @@ import { UserRole } from '../enums';
 export const COMPANY_ACTIONS = {
   /** Haydovchi keltirgan buyumlarni sexda jismonan qabul qilish. */
   INTAKE_CONFIRM: 'intake_confirm',
-  /** Buyurtmani omborga jismonan joylashtirish. */
-  WAREHOUSE_PLACE: 'warehouse_place',
   /**
-   * Sexdan berib yuborish — haydovchi/mijozga jismonan topshirish.
-   * Haydovchi «Yo‘lga chiqdim» dan OLDIN shu qadam bo‘lishi shart.
+   * OMBOR VA BERIB YUBORISH — bitta amal.
+   *
+   * Ikkalasi ham javon bilan ishlaydigan bir odamning ishi: buyumni
+   * javonga qo'yadi, keyin o'sha javondan olib haydovchi yoki mijozga
+   * topshiradi. Ilgari `warehouse_place` va `dispatch_confirm` alohida
+   * edi va ular ajralib qolsa yarim ishlaydigan huquq chiqardi — odam
+   * javonga qo'ya olardi-yu, o'sha buyumni berib yubora olmasdi.
+   *
+   * Qamrovi: omborga joylashtirish, sexdan haydovchiga/mijozga berish,
+   * mijoz o'zi olib ketishini tasdiqlash.
    */
-  DISPATCH_CONFIRM: 'dispatch_confirm',
+  WAREHOUSE_DISPATCH: 'warehouse_dispatch',
   /**
    * Buyurtmani shoshilinchga olish / shoshilinchdan chiqarish.
    * Default: operator + rahbar. Sozlamada faqat operator tanlanadi.
@@ -33,6 +39,16 @@ export const COMPANY_ACTIONS = {
    */
   ORDER_ITEM_REMOVE: 'order_item_remove',
   /**
+   * Yo'qotish ISHINI yuritish: o'ziga olish, tovon/jarima yozish, natija
+   * bilan yopish.
+   *
+   * `ORDER_ITEM_REMOVE` dan ATAYLAB alohida: u JISMONIY qayd («yo'qoldi»,
+   * «topildi»), bu esa MA'MURIY qaror («kim to'laydi»). Gilamni javondan
+   * topgan odam bilan zararni kim ko'tarishini hal qiladigan odam bir xil
+   * bo'lishi shart emas.
+   */
+  LOSS_RESOLVE: 'loss_resolve',
+  /**
    * Chiqimni tasdiqlash / rad etish.
    *
    * Kassir kassani o'zi ushlab turadi — ko'p korxonada naqd chiqimni u
@@ -40,6 +56,15 @@ export const COMPANY_ACTIONS = {
    * Shuning uchun rollar ro'yxati sozlamadan olinadi.
    */
   EXPENSE_APPROVE: 'expense_approve',
+  /**
+   * Korxonaning ichki tartib-qoidalarini tahrirlash.
+   *
+   * Qoidalar butun jamoaga ko'rinadigan matn — uni o'zgartirish intizom
+   * qoidasini o'zgartirish demak. Shuning uchun default faqat rahbar;
+   * matnni amalda yozadigan odam ko'pincha operator bo'lgani uchun
+   * sozlamadan unga ham berish mumkin.
+   */
+  RULES_EDIT: 'rules_edit',
 } as const;
 
 export type CompanyActionCode =
@@ -61,13 +86,9 @@ export const COMPANY_ACTION_CATALOG: Record<
     // Sexdagi jismoniy qabul — qadoqlovchi/yuvuvchi. Operator ofisda.
     assignableRoles: [UserRole.PACKAGER, UserRole.WASHER],
   },
-  [COMPANY_ACTIONS.WAREHOUSE_PLACE]: {
+  [COMPANY_ACTIONS.WAREHOUSE_DISPATCH]: {
     defaultRoles: [UserRole.COMPANY_ADMIN],
-    assignableRoles: [UserRole.PACKAGER, UserRole.WASHER],
-  },
-  [COMPANY_ACTIONS.DISPATCH_CONFIRM]: {
-    defaultRoles: [UserRole.COMPANY_ADMIN],
-    // Sexdan jismoniy berish — qadoqlovchi/yuvuvchi. Operator ofisda.
+    // Javon bilan ishlaydigan odam — qadoqlovchi/yuvuvchi. Operator ofisda.
     assignableRoles: [UserRole.PACKAGER, UserRole.WASHER],
   },
   [COMPANY_ACTIONS.ORDER_MARK_URGENT]: {
@@ -79,6 +100,21 @@ export const COMPANY_ACTION_CATALOG: Record<
     // Faqat rahbar: buyum chiqarilsa mijoz undan haq to'lamaydi va
     // yo'qolganda tovon masalasi ochiladi.
     defaultRoles: [UserRole.COMPANY_ADMIN],
+    assignableRoles: [UserRole.OPERATOR],
+  },
+  [COMPANY_ACTIONS.LOSS_RESOLVE]: {
+    // Default bugungi xatti-harakat: yo'qotish bo'yicha qarorni rahbar
+    // chiqaradi (tovon ham, jarima ham uning imzosi bilan yozilardi).
+    defaultRoles: [UserRole.COMPANY_ADMIN],
+    // Operator — mijoz bilan tovon haqida gaplashadigan odam; kassir —
+    // pulni chiqaradigan. Sex va haydovchi rollarida bunday qaror yo'q.
+    assignableRoles: [UserRole.OPERATOR, UserRole.CASHIER],
+  },
+  [COMPANY_ACTIONS.RULES_EDIT]: {
+    // Default bugungi xatti-harakat: qoidalarni faqat rahbar yozadi.
+    defaultRoles: [UserRole.COMPANY_ADMIN],
+    // Operator — ofisdagi hujjat/matn bilan ishlaydigan odam. Sex va
+    // haydovchi rollarida matn tahriri vazifasi yo'q.
     assignableRoles: [UserRole.OPERATOR],
   },
   [COMPANY_ACTIONS.EXPENSE_APPROVE]: {

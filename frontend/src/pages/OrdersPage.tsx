@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Eye, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { queryKeys } from "@/api";
@@ -10,7 +10,6 @@ import {
   PageHeader,
   PaginatedListView,
   ListToolbar,
-  FilterCountChips,
   ConfirmDialog,
   IconActionButton,
   SortableTableHead,
@@ -19,7 +18,7 @@ import {
   DateRangeFilter
 } from "@/components/common";
 import { useListFilters } from "@/hooks/useListFilters";
-import { useOpsQueueCounts } from "@/modules/orders/hooks/useOrders";
+import { useOrderViewCounts } from "@/modules/orders/hooks/useOrders";
 import { Button } from "@/components/ui/button";
 import { OrderStatusCell } from "@/components/orders/OrderStatusCell";
 import { OrderAttentionCell } from "@/components/orders/OrderAttentionCell";
@@ -27,6 +26,13 @@ import { OrderPaymentBalanceCell } from "@/components/orders/OrderPaymentBalance
 import { FulfillmentModeBadge } from "@/components/orders/FulfillmentModeBadge";
 import { OrderBadges } from "@/pages/tasks/taskCardParts";
 import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  segmentTabsCountBadge,
+  segmentTabsList,
+  segmentTabsShell,
+  segmentTabsTrigger,
+} from "@/components/common/segment-tabs";
 import { effectiveDeadline } from "@/modules/orders/utils/deadline-urgency";
 import { StatusGlossaryDialog } from "@/components/orders/StatusGlossaryDialog";
 import {
@@ -76,11 +82,24 @@ export function OrdersPage() {
     toggleSort} = useListFilters(
     {
       status: "",
-      // Tez-filtr chiplari shu to'rtasini boshqaradi (bir vaqtda bittasi).
+      /*
+       * BOSQICH — bitta URL parametri: `` (odatiy = jarayonda) | closed | all.
+       *
+       * Har kuni ro'yxatga qaraydigan odam «hozir nima bilan ishlayapmiz?»
+       * degan savolga javob izlaydi. Yopilgan buyurtmalar vaqt o'tgani sari
+       * to'planib, ochiq ishni ko'mib tashlaydi — arxiv ODATIY ko'rinish
+       * bo'lolmaydi.
+       *
+       * Odatiy holat BO'SH satr bilan saqlanadi: shunda toza URL «Jarayonda»
+       * ni ochadi va «Tozalash» ham o'sha yerga qaytaradi (ikkita bayroq
+       * bo'lganda «Hammasi» ni tanlab bo'lmasdi — bo'sh qiymat odatiyga
+       * qaytib ketardi).
+       */
+      stage: "",
+      // Diqqat chiplari (bir vaqtda bittasi).
       orderType: "",
       urgent: "",
       deadline: "",
-      open: "",
       fulfillmentMode: "",
       period: "",
       dateFrom: "",
@@ -92,6 +111,24 @@ export function OrdersPage() {
 
   const effectiveFulfillmentMode =
     fulfillmentScope ?? (filters.fulfillmentMode || undefined);
+
+  /*
+   * Ustunlar rejimga MOSLASHADI — jadval ikki xil ishni bir xil ko'rsatmasin.
+   *
+   * - «Tur» joyida yuvishda umuman yo'q (`order_type` NULL): ustun bo'sh
+   *   turgani yaxshi emas, «Standart» deb to'ldirish esa oddiy yolg'on.
+   * - «Bajarish turi» rejim tanlangach takror: sarlavhada ham, har qatorda
+   *   ham bir xil so'z. Rol bilan chegaralangan xodimda (haydovchi, yuvuvchi,
+   *   qadoqlovchi, joyida yuvuvchi) u har doim o'zgarmas — bekorga joy oladi.
+   * - Muddat sarlavhasi: sexda «topshirish», joyida «tashrif» — bitta nom
+   *   ostida ikki xil ma'no turmasin.
+   */
+  const isOnSiteView = effectiveFulfillmentMode === "on_site";
+  const showTypeColumn = !isOnSiteView;
+  const showModeColumn = !effectiveFulfillmentMode;
+  const deadlineHeader = isOnSiteView
+    ? t("tasks.fields.visitAt")
+    : t("orders.table.deadline");
 
   const statusFilterOptions = useMemo(
     () =>
@@ -105,70 +142,187 @@ export function OrdersPage() {
     [effectiveFulfillmentMode, orderStatus, orderStatusOnSite],
   );
 
+  /**
+   * So'rov parametrlari. `stage` — faqat UI tushunchasi: serverda u ikkita
+   * mustaqil bayroqqa yoyiladi (`open` / `closed`), «Hammasi» esa ikkalasiz.
+   */
   const listParams = useMemo(() => {
-    if (!fulfillmentScope) return params;
-    return { ...params, fulfillmentMode: fulfillmentScope };
+    const { stage, ...rest } = params as Record<string, string>;
+    const next: Record<string, string> = { ...rest };
+    if (stage === "closed") next.closed = "true";
+    else if (stage !== "all") next.open = "true";
+    if (fulfillmentScope) next.fulfillmentMode = fulfillmentScope;
+    return next;
   }, [params, fulfillmentScope]);
 
+
+
+
+  /*
+   * RO'YXAT UCH O'QDAN IBORAT va ular ahamiyat tartibida joylashgan:
+   *
+   *   1) BOSQICH  — jarayonda / yopilgan (odatiy: jarayonda)
+   *   2) TUR      — sexda / joyida
+   *   3) DIQQAT   — kechikkan / bugun / shoshilinch / tezkor
+   *
+   * Ilgari uchalasi bitta chip qatoriga tiqilgan edi va chiplar bir-birini
+   * o'chirardi: «Jarayonda» ni tanlab «Kechikkan» ni bosgan odam ochiq
+   * ro'yxatdan chiqib ketardi. Endi har o'q o'z qatorida, pastdagisi
+   * yuqoridagining ICHIDA ishlaydi.
+   */
+  const stageValue = filters.stage || "open";
+
+  const setStage = (value: string) =>
+    setFilters({
+      stage: value === "open" ? "" : value,
+      // Yopilganlar orasida «kechikkan/bugun» ma'nosiz — diqqat tozalanadi.
+      ...(value === "closed"
+        ? { urgent: "", deadline: "", orderType: "" }
+        : {}),
+    });
+
+  const setFulfillmentMode = useCallback(
+    (value: string) =>
+      setFilters({
+        fulfillmentMode: value === "all" ? "" : value,
+        // Rejim almashganda status lug'ati ham boshqa bo'ladi.
+        status: "",
+        // Joyida yuvishda tur ham, shoshilinch ham yo'q.
+        ...(value === "on_site" ? { urgent: "", orderType: "" } : {}),
+      }),
+    [setFilters],
+  );
+
+  /** 3-o'q: bir vaqtda bittasi (nomlangan ko'rinishlar). */
+  const focusValue = filters.urgent
+    ? "urgent"
+    : filters.orderType === "express"
+      ? "express"
+      : filters.deadline === "overdue"
+        ? "overdue"
+        : filters.deadline === "today"
+          ? "today"
+          : "";
+
+  const setFocus = useCallback(
+    (value: string) =>
+      setFilters({
+        urgent: value === "urgent" ? "true" : "",
+        orderType: value === "express" ? "express" : "",
+        deadline:
+          value === "overdue" ? "overdue" : value === "today" ? "today" : "",
+      }),
+    [setFilters],
+  );
+
+  // Chiplardagi sonlar ro'yxat bilan BIR XIL parametrlardan — raqam
+  // bosilgandan keyingi natijaga to'g'ri kelsin.
+  const { data: viewCounts } = useOrderViewCounts(listParams);
+
+  /*
+   * Toolbar tanlovlari — bosqichdan KEYINGI ikki o'q va holat.
+   *
+   * Ular chip qatori emas, oddiy tanlov: kamdan-kam o'zgaradi, har biri
+   * uch-besh variantli va yonma-yon uchta chip qatori sahifani o'qib
+   * bo'lmaydigan qilib qo'yardi. Sonlar tanlov NOMIGA yoziladi — chipdagi
+   * doiralar shu tariqa yo'qoladi, ma'lumot esa qoladi.
+   */
   const toolbarFilters = useMemo(() => {
-    const base = [
-      {
-        key: "status",
-        label: t("orders.filters.status"),
-        value: filters.status,
-        options: statusFilterOptions,
-        onChange: (value: string) => setFilter("status", value)},
-    ];
-    if (!showFulfillmentFilter) return base;
-    return [
-      ...base,
-      {
+    const withCount = (label: string, count?: number) =>
+      count == null ? label : `${label} (${count})`;
+
+    const list = [];
+
+    if (showFulfillmentFilter) {
+      list.push({
         key: "fulfillmentMode",
         label: t("orders.filters.fulfillmentMode"),
         value: filters.fulfillmentMode,
         options: [
-          { value: "workshop", label: t("fulfillmentMode.workshop") },
-          { value: "on_site", label: t("fulfillmentMode.on_site") },
+          {
+            value: "workshop",
+            label: withCount(
+              t("fulfillmentMode.workshop"),
+              viewCounts?.workshop,
+            ),
+          },
+          {
+            value: "on_site",
+            label: withCount(
+              t("fulfillmentMode.on_site"),
+              viewCounts?.onSite,
+            ),
+          },
         ],
-        onChange: (value: string) => {
-          setFilters({ fulfillmentMode: value, status: "" });
-        }},
-    ];
+        onChange: setFulfillmentMode,
+      });
+    }
+
+    list.push({
+      key: "status",
+      label: t("orders.filters.status"),
+      value: filters.status,
+      options: statusFilterOptions,
+      onChange: (value: string) => setFilter("status", value),
+    });
+
+    // Arxivda diqqat ma'nosiz — yopilgan buyurtma «kechikkan» bo'lib
+    // kutmaydi. Joyida yuvishda esa tur ham, shoshilinch ham yo'q.
+    if (stageValue !== "closed") {
+      list.push({
+        key: "focus",
+        label: t("orders.filters.focus"),
+        value: focusValue,
+        options: [
+          {
+            value: "overdue",
+            label: withCount(
+              t("orders.quickFilters.overdue"),
+              viewCounts?.overdue,
+            ),
+          },
+          {
+            value: "today",
+            label: withCount(t("orders.focus.today"), viewCounts?.today),
+          },
+          ...(isOnSiteView
+            ? []
+            : [
+                {
+                  value: "urgent",
+                  label: withCount(
+                    t("orders.quickFilters.urgent"),
+                    viewCounts?.urgent,
+                  ),
+                },
+                {
+                  value: "express",
+                  label: withCount(
+                    t("orders.quickFilters.express"),
+                    viewCounts?.express,
+                  ),
+                },
+              ]),
+        ],
+        onChange: setFocus,
+      });
+    }
+
+    return list;
   }, [
     t,
     filters.status,
     filters.fulfillmentMode,
     statusFilterOptions,
     showFulfillmentFilter,
+    stageValue,
+    focusValue,
+    isOnSiteView,
+    viewCounts,
     setFilter,
-    setFilters,
+    setFocus,
+    setFulfillmentMode,
   ]);
-
-  // «Shoshilinch» soni — sidebar badge'i bilan bir manbadan.
-  const { data: opsCounts } = useOpsQueueCounts(true);
-
-  /**
-   * Tez-filtr: alohida paramlar bitta chip qatoriga yig'ilgan. Alohida
-   * sahifa ochilmaydi — shoshilinch ro'yxati shu jadvalning filtri
-   * (`/orders?urgent=true` — havola qilinadi, sidebar badge'i shu yerga olib keladi).
-   */
-  const quickFilter = filters.urgent
-    ? "urgent"
-    : filters.open
-      ? "open"
-      : filters.orderType === "express"
-        ? "express"
-        : filters.deadline === "overdue"
-          ? "overdue"
-          : "";
-
-  const setQuickFilter = (value: string) =>
-    setFilters({
-      urgent: value === "urgent" ? "true" : "",
-      open: value === "open" ? "true" : "",
-      orderType: value === "express" ? "express" : "",
-      deadline: value === "overdue" ? "overdue" : "",
-    });
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -199,7 +353,11 @@ export function OrdersPage() {
               }
             />
             {showCreate ? (
-              <Button asChild>
+              /* Telefonda sarlavha tugmalari ustma-ust ustun bo'lib
+                 tushadi — «Sahifa haqida» va «Holatlar haqida» kabi bu ham
+                 to'liq enni egallasin, aks holda yolg'iz qisqa tugma
+                 qatorda osilib qolardi. */
+              <Button asChild className="w-full justify-center sm:w-auto">
                 <Link to="/orders/new">
                   <Plus size={16} />
                   {t("nav.newOrder")}
@@ -209,6 +367,41 @@ export function OrdersPage() {
           </div>
         }
       />
+
+      {/*
+        BOSQICH — sahifaning yagona bo'lim almashtirgichi.
+        «Hozir nima bilan ishlayapmiz?» — birinchi savol, shuning uchun
+        ro'yxat «Jarayonda» dan ochiladi, arxiv esa yonida turadi.
+
+        Qolgan o'qlar (bajarish turi, diqqat) toolbar ichida oddiy tanlov
+        bo'lib turadi: ular kamdan-kam o'zgaradi va ularni ham chip qatori
+        qilib qo'yish sahifani filtr sho'rvasiga aylantirardi.
+      */}
+      <div className={segmentTabsShell}>
+        <Tabs value={stageValue} onValueChange={setStage}>
+          <TabsList className={segmentTabsList}>
+            <TabsTrigger value="open" className={segmentTabsTrigger}>
+              {t("orders.quickFilters.open")}
+              {viewCounts ? (
+                <span className={segmentTabsCountBadge}>
+                  {viewCounts.open}
+                </span>
+              ) : null}
+            </TabsTrigger>
+            <TabsTrigger value="closed" className={segmentTabsTrigger}>
+              {t("orders.stage.closed")}
+              {viewCounts ? (
+                <span className={segmentTabsCountBadge}>
+                  {viewCounts.closed}
+                </span>
+              ) : null}
+            </TabsTrigger>
+            <TabsTrigger value="all" className={segmentTabsTrigger}>
+              {t("orders.quickFilters.all")}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
 
       <ListToolbar
         search={search}
@@ -224,42 +417,6 @@ export function OrdersPage() {
         filters={toolbarFilters}
         onClear={clearAll}
         showClear={hasActiveFilters}
-      />
-
-      <FilterCountChips
-        activeValue={quickFilter}
-        onSelect={setQuickFilter}
-        items={[
-          { value: "", label: t("orders.quickFilters.all") },
-          {
-            value: "open",
-            label: t("orders.quickFilters.open"),
-            count: opsCounts?.open,
-          },
-          // «Shoshilinch» va «Tezkor» — sex oqimining tushunchalari. Joyida
-          // yuvuvchining ro'yxatida ikkalasi ham har doim bo'sh chiqardi:
-          // u yerda na buyurtma turi, na shoshilinch bor (ustuvorlikni
-          // tashrif vaqti aytadi).
-          ...(fulfillmentScope === "on_site"
-            ? []
-            : [
-                {
-                  value: "urgent",
-                  label: t("orders.quickFilters.urgent"),
-                  count: opsCounts?.urgent,
-                },
-                {
-                  value: "express",
-                  label: t("orders.quickFilters.express"),
-                  count: opsCounts?.express,
-                },
-              ]),
-          {
-            value: "overdue",
-            label: t("orders.quickFilters.overdue"),
-            count: opsCounts?.overdue,
-          },
-        ]}
       />
 
       <PaginatedListView<Order>
@@ -296,11 +453,15 @@ export function OrdersPage() {
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
                 />
-                <TableHead>{t("orders.table.orderType")}</TableHead>
+                {showTypeColumn ? (
+                  <TableHead>{t("orders.table.orderType")}</TableHead>
+                ) : null}
                 <TableHead className="whitespace-nowrap">
-                  {t("orders.table.deadline")}
+                  {deadlineHeader}
                 </TableHead>
-                <TableHead>{t("orders.table.fulfillmentMode")}</TableHead>
+                {showModeColumn ? (
+                  <TableHead>{t("orders.table.fulfillmentMode")}</TableHead>
+                ) : null}
                 <SortableTableHead
                   label={t("common.fields.status")}
                   column="status"
@@ -370,28 +531,43 @@ export function OrdersPage() {
                       </span>
                     </TableCell>
                     <TableCell>{order.customer?.fullName ?? "—"}</TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1.5">
-                        {order.isUrgent || order.orderType === "express" ? (
-                          <OrderBadges
-                            orderType={order.orderType}
-                            isUrgent={order.isUrgent}
-                            reason={order.urgentReason}
-                            status={order.status}
-                          />
-                        ) : (
-                          <Badge variant="muted">
-                            {t("orderType.standard")}
-                          </Badge>
-                        )}
-                      </div>
-                    </TableCell>
+                    {showTypeColumn ? (
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1.5">
+                          {order.fulfillmentMode === "on_site" ? (
+                            /*
+                              «Hammasi» ko'rinishida joyida yuvish qatori ham
+                              shu ustunga tushadi. Unda tur YO'Q — ilgari bu
+                              yerda «Standart» badge chiqib turardi, ya'ni
+                              jadval mavjud bo'lmagan kelishuvni ko'rsatardi.
+                            */
+                            <span className="text-muted-foreground">—</span>
+                          ) : order.isUrgent || order.orderType === "express" ? (
+                            <OrderBadges
+                              orderType={order.orderType}
+                              isUrgent={order.isUrgent}
+                              reason={order.urgentReason}
+                              status={order.status}
+                            />
+                          ) : (
+                            <Badge variant="muted">
+                              {t("orderType.standard")}
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
+                    ) : null}
                     <TableCell>
                       {(() => {
-                        const deadlineAt = effectiveDeadline(
-                          order.deliveryScheduledAt,
-                          order.promisedAt,
-                        );
+                        // Joyida yuvishda yetkazish rejasi yo'q — sana
+                        // TASHRIF vaqtining o'zi.
+                        const deadlineAt =
+                          order.fulfillmentMode === "on_site"
+                            ? order.promisedAt
+                            : effectiveDeadline(
+                                order.deliveryScheduledAt,
+                                order.promisedAt,
+                              );
                         return (
                           <div className="flex flex-col items-start gap-1">
                             {deadlineAt ? (
@@ -414,12 +590,14 @@ export function OrdersPage() {
                         );
                       })()}
                     </TableCell>
-                    <TableCell>
-                      <FulfillmentModeBadge
-                        mode={order.fulfillmentMode}
-                        short
-                      />
-                    </TableCell>
+                    {showModeColumn ? (
+                      <TableCell>
+                        <FulfillmentModeBadge
+                          mode={order.fulfillmentMode}
+                          short
+                        />
+                      </TableCell>
+                    ) : null}
                     <TableCell>
                       <OrderStatusCell order={order} />
                     </TableCell>

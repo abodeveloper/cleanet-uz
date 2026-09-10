@@ -190,6 +190,7 @@ export function resolveDriverStageStart(
     pickupEnRouteAt?: Date | null;
     pickupInVanAt?: Date | null;
     deliveryEnRouteAt?: Date | null;
+    workshopReleasedAt?: Date | null;
     pickupDriverAssignedAt?: Date | null;
     deliveryDriverAssignedAt?: Date | null;
   },
@@ -199,6 +200,11 @@ export function resolveDriverStageStart(
   if (phase === 'pickup') {
     if (stage === 'picked_up') return order.pickedUpAt ?? null;
     if (stage === 'in_van') {
+      // Sexga topshirilgan, lekin tasdiqlanmagan buyurtma ham shu bo'limda
+      // turadi — u yerda sanoq TOPSHIRISHDAN boshlanadi (kutish vaqti).
+      if (order.status === 'pending_intake' && order.pickedUpAt) {
+        return order.pickedUpAt;
+      }
       return order.pickupInVanAt ?? order.pickupEnRouteAt ?? order.updatedAt ?? null;
     }
     if (stage === 'en_route') {
@@ -212,6 +218,11 @@ export function resolveDriverStageStart(
 
   if (phase === 'delivery') {
     if (stage === 'delivered') return order.deliveredAt ?? null;
+    // Mashinada: sanoq sexdan OLINGAN paytdan — buyum shundan beri
+    // haydovchida turibdi.
+    if (stage === 'in_van') {
+      return order.workshopReleasedAt ?? order.updatedAt ?? null;
+    }
     if (stage === 'en_route') {
       return order.deliveryEnRouteAt ?? order.updatedAt ?? null;
     }

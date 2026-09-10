@@ -90,6 +90,12 @@ export function activityTypeIcon(type: string): LucideIcon {
       return PackageX;
     case 'order_item_found':
       return PackageSearch;
+    // Yo'qotish ISHI — buyumning o'zi emas, QAROR o'qi: tarozi belgisi
+    // jarima/tovon yozuvlari bilan bir xil.
+    case 'loss_case_resolved':
+      return Scale;
+    case 'loss_case_reopened':
+      return RotateCcw;
     case 'order_item_cancelled':
     case 'order_cancelled':
       return XCircle;
@@ -112,6 +118,8 @@ export function activityTypeIcon(type: string): LucideIcon {
     case 'dispatch_driver_received':
     case 'dispatch_confirmed':
     case 'dispatch_undone':
+    case 'return_handover_undone':
+    case 'pickup_handover_undone':
       return PackageCheck;
     case 'storage_requested':
     case 'storage_confirmed':

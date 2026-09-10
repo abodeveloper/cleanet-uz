@@ -68,6 +68,13 @@ export class PayrollAdjustment extends BaseTenantEntity {
   @JoinColumn({ name: 'order_item_id' })
   orderItem: OrderItem | null;
 
+  /**
+   * Jarima qaysi YO'QOTISH ISHIGA tegishli — buyum bog'lanishidan aniqroq
+   * (bir buyumda bir nechta yo'qotish ishi bo'lishi mumkin).
+   */
+  @Column({ name: 'loss_case_id', type: 'uuid', nullable: true })
+  lossCaseId: string | null;
+
   @ManyToOne(() => Order, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'order_id' })
   order: Order | null;

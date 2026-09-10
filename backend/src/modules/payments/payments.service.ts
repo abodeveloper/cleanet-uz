@@ -36,6 +36,7 @@ import { CompanyPermissionsService } from '../../common/services/company-permiss
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 import { AuthUser } from '../../common/interfaces/auth.interface';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
+import { liveOrderItems } from '../../common/utils/order-items.util';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { Order } from '../../entities/order.entity';
@@ -388,7 +389,9 @@ export class PaymentsService {
       const items = await manager.find(OrderItem, {
         where: { orderId: order.id, companyId },
       });
-      const allDelivered = items.every(
+      // Bekor/yo'qolgan buyum yetkazilmagan deb hisoblanmasin — aks holda
+      // bitta terminal qator to'lov bilan yopishni to'sib qo'yardi.
+      const allDelivered = liveOrderItems(items).every(
         (item) => item.itemStatus === OrderLifecycleStatus.COMPLETED,
       );
       if (!allDelivered) {
@@ -682,7 +685,7 @@ export class PaymentsService {
       companyId,
       user.userId,
       user.role,
-      COMPANY_ACTIONS.DISPATCH_CONFIRM,
+      COMPANY_ACTIONS.WAREHOUSE_DISPATCH,
     );
     if (!canDispatch) {
       throw new ForbiddenException(
@@ -1643,7 +1646,7 @@ export class PaymentsService {
       const undelivered = await manager.find(OrderItem, {
         where: { orderId: order.id, companyId },
       });
-      const allDelivered = undelivered.every(
+      const allDelivered = liveOrderItems(undelivered).every(
         (item) => item.itemStatus === OrderLifecycleStatus.COMPLETED,
       );
       if (!allDelivered) {

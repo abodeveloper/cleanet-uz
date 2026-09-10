@@ -109,3 +109,12 @@ export function assertManualPenaltyForRole(
     throw new Error('PENALTY_TYPE_ROLE_MISMATCH');
   }
 }
+
+/** Qo'lda jarima turi qaysi rollarga yoziladi (select filtri uchun). */
+export function rolesForManualPenalty(
+  penaltyType: StaffPenaltyType,
+): UserRole[] {
+  const def = BY_ID.get(penaltyType);
+  if (!def || def.source !== 'manual') return [];
+  return [...def.applicableRoles];
+}

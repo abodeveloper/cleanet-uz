@@ -13,16 +13,32 @@ import {
   computeOrderDiscountBreakdown,
   resolveOrderDiscountInputs,
 } from '@/lib/order-discount';
+import {
+  isTerminalItemStatus,
+  liveItems,
+} from '@/modules/orders/utils/terminal-item';
+import type { TerminalItemFields } from '@/modules/orders/types/order.types';
 import { Badge, Text } from '~/components/ui';
+import { cn } from '~/lib/utils';
 import { DefectGallery } from '~/features/orders/DefectGallery';
+import {
+  TerminalItemBadge,
+  TerminalItemNote,
+} from '~/features/orders/TerminalItemNote';
 import { formatMoney, formatSqMeterLabel } from '~/lib/format';
 import { formatShortId } from '~/lib/short-id';
 import { useTranslation } from '~/i18n';
 import { useThemeColors } from '~/theme/ThemeProvider';
 
-export type TaskPricedItem = {
+export type TaskPricedItem = TerminalItemFields & {
   id: string;
   shortId: string;
+  /**
+   * Buyum holati — chiqib ketganini (yo'qolgan/bekor qilingan) belgilash
+   * uchun. Ilgari bu blok holatga umuman qaramas va sexga kelmagan
+   * gilam tirik buyum bilan bir xil ko'rinardi.
+   */
+  itemStatus?: string | null;
   serviceId?: string;
   serviceName?: string | null;
   unitType?: string | null;
@@ -113,7 +129,11 @@ export function TaskItemsPriceBlock({
 
   if (items.length === 0) return null;
 
-  const subtotal = items.reduce((sum, item) => {
+  // Jami TIRIK buyumlar bo'yicha: bekor qilingan/yo'qolgan buyum
+  // hisobga kirmaydi (backend `recalculateOrderTotal` ham shunday).
+  const counted = liveItems(items);
+
+  const subtotal = counted.reduce((sum, item) => {
     const line = computeItemLineTotal(
       {
         serviceId: item.service?.id ?? item.serviceId,
@@ -157,7 +177,7 @@ export function TaskItemsPriceBlock({
   return (
     <View className="gap-3 rounded-xl bg-muted p-3">
       <Text variant="label" tone="muted" className="uppercase">
-        {t('tasks.fields.items')} ({items.length})
+        {t('tasks.fields.items')} ({counted.length})
       </Text>
       {items.map((item) => {
         const service = pricedService(item);
@@ -205,14 +225,29 @@ export function TaskItemsPriceBlock({
           t,
         );
 
+        // Chiqib ketgan buyum qatordan YO'QOLMAYDI, lekin tirikdan
+        // ajralib turadi: ilgari u oddiy qatordek ko'rinar va odam
+        // sexga umuman kelmagan gilamni olib ketmoqchi bo'lardi.
+        const removed = isTerminalItemStatus(item.itemStatus);
+
         return (
           <View key={item.id} className="gap-1.5">
             <View className="flex-row items-start gap-2">
               <View className="min-w-0 flex-1 gap-0.5">
-                <Text variant="bodyStrong" numberOfLines={2}>
+                <Text
+                  variant="bodyStrong"
+                  numberOfLines={2}
+                  className={cn(removed && 'line-through opacity-60')}
+                >
                   {formatShortId(item.shortId)} ·{' '}
                   {item.service?.name ?? item.serviceName ?? '—'}
                 </Text>
+                {removed ? (
+                  <View className="gap-1 py-0.5">
+                    <TerminalItemBadge item={item} />
+                    <TerminalItemNote item={item} />
+                  </View>
+                ) : null}
                 <Text variant="caption" tone="muted">
                   {itemMeasure(item, t)}
                 </Text>
@@ -261,9 +296,20 @@ export function TaskItemsPriceBlock({
                 ) : null}
               </View>
               <View className="items-end gap-1">
-                <Text variant="bodyStrong">
+                {/* Summa chiziladi va «hisobga kirmaydi» deb yoziladi —
+                    aks holda qatorlar yig'indisi pastdagi yakuniy
+                    summaga to'g'ri kelmagani tushunarsiz bo'lardi. */}
+                <Text
+                  variant="bodyStrong"
+                  className={cn(removed && 'line-through opacity-60')}
+                >
                   {pending || lineTotal == null ? '—' : formatMoney(lineTotal)}
                 </Text>
+                {removed ? (
+                  <Text variant="caption" tone="muted">
+                    {t('orderDetail.itemRemoval.state.notCounted')}
+                  </Text>
+                ) : null}
                 {(item.defectPhotos?.length ?? 0) > 0 || item.defectNote ? (
                   <DefectGallery
                     photos={item.defectPhotos}

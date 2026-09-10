@@ -1,4 +1,5 @@
 import { useRouter } from "expo-router";
+import { liveItems } from "@/modules/orders/utils/terminal-item";
 import {
   Archive,
   Banknote,
@@ -21,6 +22,7 @@ import {
   useClaimPickup,
   useCompleteDelivery,
   useCompletePickup,
+  useUndoCompletePickup,
   useConfirmEnRoute,
   useConfirmPickupInVan,
   useRecordPickupItems,
@@ -31,6 +33,7 @@ import {
   useSetPickupItemEvidence,
   useStartDelivery,
   useUndoDeliveryEnRoute,
+  useUndoReturnHandover,
   useUndoEnRoute,
   useUndoPickupInVan,
 } from "@/modules/orders";
@@ -93,9 +96,11 @@ export function DriverTaskCard({
     | "completePickup"
     | "loadInVan"
     | "undoInVan"
+    | "undoCompletePickup"
     | "releaseClaim"
     | "undoEnRoute"
     | "undoDeliveryEnRoute"
+    | "undoReturnHandover"
     | "switchOrderType"
   >(null);
   const [pickupOpen, setPickupOpen] = useState(false);
@@ -114,10 +119,20 @@ export function DriverTaskCard({
   const recordItems = useRecordPickupItems();
   const updatePickupOrderType = useUpdatePickupOrderType();
   const completePickup = useCompletePickup();
+  const undoCompletePickup = useUndoCompletePickup();
   const startDelivery = useStartDelivery();
   const releaseWorkshop = useReleaseWorkshop();
   const undoWorkshopDispatch = useUndoWorkshopDispatch();
   const undoDeliveryEnRoute = useUndoDeliveryEnRoute();
+  const undoReturnHandover = useUndoReturnHandover();
+  /** Sexga qaytardim, sex hali tasdiqlamadi — buyum haydovchida. */
+  const awaitingReturnConfirm = Boolean(task.returnHandedAt);
+  /**
+   * Sexga topshirdim, qabul qiluvchi hali tasdiqlamadi — gilam mashinada
+   * bo'lishi mumkin, shuning uchun vazifa haydovchida qoladi.
+   */
+  const awaitingIntakeConfirm =
+    phase === "pickup" && stage === "in_van" && task.status === "pending_intake";
   const completeDelivery = useCompleteDelivery();
 
   const needsWorkshopRelease =
@@ -142,7 +157,8 @@ export function DriverTaskCard({
     !task.workshopReleasedAt;
   const canStartDelivery =
     phase === "delivery" &&
-    stage === "assigned" &&
+    // Sexdan olingan buyurtma «Mashinada» bo'limiga o'tadi.
+    stage === "in_van" &&
     task.status === "ready_for_delivery" &&
     !!task.workshopReleasedAt;
 
@@ -160,7 +176,8 @@ export function DriverTaskCard({
     Boolean(customer?.id) &&
     ((phase === "pickup" &&
       (stage === "pool" || stage === "assigned" || stage === "en_route")) ||
-      (phase === "delivery" && (stage === "assigned" || stage === "en_route")));
+      (phase === "delivery" &&
+        (stage === "assigned" || stage === "in_van" || stage === "en_route")));
   const canReleaseClaim =
     phase === "pickup" && stage === "assigned" && task.isAssignedToMe;
   const canUndoEnRoute =
@@ -180,10 +197,16 @@ export function DriverTaskCard({
     stage === "en_route" &&
     task.isAssignedToMe &&
     task.status === "out_for_delivery" &&
-    !(
-      (task.items?.length ?? 0) > 0 &&
-      (task.items ?? []).every((item) => item.itemStatus === "completed")
-    );
+    // Chiqib ketgan buyum yetkazilmaydi — sanoqqa kirmasin, aks holda
+    // bitta bekor qilingan buyum «yetkazib bo'lindi» ni buzib, orqaga
+    // qaytarish tugmasini ochiq qoldirardi.
+    !(() => {
+      const live = liveItems(task.items ?? []);
+      return (
+        live.length > 0 &&
+        live.every((item) => item.itemStatus === "completed")
+      );
+    })();
 
   const total = Number(task.totalAmount ?? 0);
   const paid = Number(task.paidAmount ?? 0);
@@ -229,7 +252,7 @@ export function DriverTaskCard({
           onPress={() => setPickupOpen(true)}
         />
       )
-    ) : phase === "pickup" && stage === "in_van" ? (
+    ) : phase === "pickup" && stage === "in_van" && !awaitingIntakeConfirm ? (
       <Button
         label={t("tasks.actions.completePickup")}
         icon={CheckCircle2}
@@ -389,6 +412,31 @@ export function DriverTaskCard({
             }
           />
 
+          {/*
+            Buyum hali MASHINADA bo'lishi mumkin: haydovchi qaytardim dedi,
+            sex tasdiqlagani yo'q. Vazifa yo'qolmaydi va kutayotgani ochiq
+            yozib qo'yiladi.
+          */}
+          {awaitingReturnConfirm ? (
+            <View className="mt-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2">
+              <Text variant="caption" tone="warning">
+                {t("tasks.driver.returnAwaitingConfirm")}
+              </Text>
+            </View>
+          ) : null}
+
+          {/*
+            Topshirdim — lekin qabul tasdiqlanmagan. Mas'uliyat hali
+            haydovchida, vazifa ro'yxatdan yo'qolmaydi.
+          */}
+          {awaitingIntakeConfirm ? (
+            <View className="mt-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2">
+              <Text variant="caption" tone="warning">
+                {t("tasks.driver.pickupAwaitingIntakeConfirm")}
+              </Text>
+            </View>
+          ) : null}
+
           <StatPanel className="mt-2">
             <StatRow
               icon={Package}
@@ -501,13 +549,24 @@ export function DriverTaskCard({
                     onPress={() => setPickupOpen(true)}
                   />
                 ) : null}
-                {phase === "pickup" && stage === "in_van" ? (
+                {phase === "pickup" &&
+                stage === "in_van" &&
+                !awaitingIntakeConfirm ? (
                   <Button
                     label={t("tasks.actions.undoPickupInVan")}
                     icon={Undo2}
                     variant="outline"
                     fullWidth
                     onPress={() => setConfirm("undoInVan")}
+                  />
+                ) : null}
+                {awaitingIntakeConfirm ? (
+                  <Button
+                    label={t("tasks.actions.undoCompletePickup")}
+                    icon={Undo2}
+                    variant="outline"
+                    fullWidth
+                    onPress={() => setConfirm("undoCompletePickup")}
                   />
                 ) : null}
                 {canCollectAdvance || canEditAdvance ? (
@@ -532,13 +591,28 @@ export function DriverTaskCard({
                     onPress={() => setConfirm("undoDeliveryEnRoute")}
                   />
                 ) : null}
-                {phase === "delivery" && stage === "en_route" ? (
+                {/*
+                  Sexga qaytardim — sex tasdiqlagunicha vazifa haydovchida
+                  turadi va u bekor qila oladi (gilam mashinasida).
+                */}
+                {phase === "delivery" &&
+                stage === "en_route" &&
+                !awaitingReturnConfirm ? (
                   <Button
                     label={t("tasks.driver.returnSubmit")}
                     icon={Archive}
                     variant="outline"
                     fullWidth
                     onPress={() => setReturnOpen(true)}
+                  />
+                ) : null}
+                {awaitingReturnConfirm ? (
+                  <Button
+                    label={t("tasks.driver.returnUndoAction")}
+                    icon={Undo2}
+                    variant="outline"
+                    fullWidth
+                    onPress={() => setConfirm("undoReturnHandover")}
                   />
                 ) : null}
               </View>
@@ -555,7 +629,9 @@ export function DriverTaskCard({
           confirm === "releaseClaim" ||
           confirm === "undoEnRoute" ||
           confirm === "undoDeliveryEnRoute" ||
+          confirm === "undoReturnHandover" ||
           confirm === "rejectStaffDispatch" ||
+          confirm === "undoCompletePickup" ||
           confirm === "undoInVan"
         }
         loading={
@@ -564,8 +640,10 @@ export function DriverTaskCard({
           enRoute.isPending ||
           undoEnRoute.isPending ||
           undoDeliveryEnRoute.isPending ||
+          undoReturnHandover.isPending ||
           loadInVan.isPending ||
           undoInVan.isPending ||
+          undoCompletePickup.isPending ||
           startDelivery.isPending ||
           releaseWorkshop.isPending ||
           undoWorkshopDispatch.isPending ||
@@ -597,7 +675,9 @@ export function DriverTaskCard({
                               ? t("tasks.confirm.startDeliveryTitle")
                               : confirm === "completePickup"
                                 ? t("tasks.confirm.completePickupTitle")
-                                : t("tasks.confirm.enRouteTitle")
+                                : confirm === "undoCompletePickup"
+                                  ? t("tasks.confirm.undoCompletePickupTitle")
+                                  : t("tasks.confirm.enRouteTitle")
         }
         description={
           confirm === "claim"
@@ -626,7 +706,9 @@ export function DriverTaskCard({
                               ? t("tasks.confirm.startDeliveryDesc")
                               : confirm === "completePickup"
                                 ? t("tasks.confirm.completePickupDesc")
-                                : t("tasks.confirm.enRouteDesc")
+                                : confirm === "undoCompletePickup"
+                                  ? t("tasks.confirm.undoCompletePickupDesc")
+                                  : t("tasks.confirm.enRouteDesc")
         }
         confirmLabel={
           confirm === "releaseClaim"
@@ -635,6 +717,8 @@ export function DriverTaskCard({
               ? t("tasks.actions.undoEnRoute")
               : confirm === "undoDeliveryEnRoute"
                 ? t("tasks.actions.undoEnRoute")
+                : confirm === "undoReturnHandover"
+                  ? t("tasks.driver.returnUndoAction")
                 : confirm === "switchOrderType"
                   ? nextOrderType === "express"
                     ? t("tasks.actions.switchToExpress")
@@ -647,7 +731,9 @@ export function DriverTaskCard({
                         ? t("tasks.actions.claimWorkshopRelease")
                         : confirm === "rejectStaffDispatch"
                           ? t("tasks.actions.rejectStaffDispatch")
-                          : undefined
+                          : confirm === "undoCompletePickup"
+                            ? t("tasks.actions.undoCompletePickup")
+                            : undefined
         }
         onConfirm={() => {
           const done = { onSuccess: () => setConfirm(null) };
@@ -658,6 +744,8 @@ export function DriverTaskCard({
           else if (confirm === "undoEnRoute") undoEnRoute.mutate(task.id, done);
           else if (confirm === "undoDeliveryEnRoute")
             undoDeliveryEnRoute.mutate(task.id, done);
+          else if (confirm === "undoReturnHandover")
+            undoReturnHandover.mutate(task.id, done);
           else if (confirm === "switchOrderType")
             updatePickupOrderType.mutate(
               { orderId: task.id, orderType: nextOrderType },
@@ -673,6 +761,8 @@ export function DriverTaskCard({
             startDelivery.mutate(task.id, done);
           else if (confirm === "completePickup")
             completePickup.mutate(task.id, done);
+          else if (confirm === "undoCompletePickup")
+            undoCompletePickup.mutate(task.id, done);
         }}
       />
 

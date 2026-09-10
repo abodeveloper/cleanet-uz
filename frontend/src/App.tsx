@@ -55,6 +55,9 @@ import { CompaniesPage } from '@/pages/CompaniesPage';
 import { CompanyDetailPage } from '@/pages/CompanyDetailPage';
 import { CashHandoverPage } from '@/pages/CashHandoverPage';
 import { DriverMyCashPage } from '@/pages/DriverMyCashPage';
+import { RulesPage } from '@/pages/RulesPage';
+import { LossesPage } from '@/pages/LossesPage';
+import { LossCaseDetailPage } from '@/pages/LossCaseDetailPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { FollowUpsPage } from '@/pages/FollowUpsPage';
 import { FollowUpsLegacyRedirect } from '@/pages/FollowUpsLegacyRedirect';
@@ -403,6 +406,20 @@ function AppRoutes() {
           path="companies/:id"
           element={
             <GuardedPage path="/companies" element={<CompanyDetailPage />} />
+          }
+        />
+        <Route
+          path="rules"
+          element={<GuardedPage path="/rules" element={<RulesPage />} />}
+        />
+        <Route
+          path="losses"
+          element={<GuardedPage path="/losses" element={<LossesPage />} />}
+        />
+        <Route
+          path="losses/:id"
+          element={
+            <GuardedPage path="/losses" element={<LossCaseDetailPage />} />
           }
         />
         <Route path="settings" element={<SettingsPage />} />

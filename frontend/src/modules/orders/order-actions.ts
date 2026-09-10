@@ -11,6 +11,8 @@
  * o'zgarishsiz ishlatadi.
  */
 
+import { liveItems } from '@/modules/orders/utils/terminal-item';
+
 /** Buyum qadoqlangan (yoki undan keyingi) bosqichda. */
 const PACKAGED_STATUSES = [
   'packaged',
@@ -47,6 +49,11 @@ export interface OrderActionRoles {
   canMarkUrgent?: boolean;
   /** Buyumni buyurtmadan chiqarish (bekor / yo'qolgan) — sozlanadigan amal. */
   canRemoveItem?: boolean;
+  /**
+   * Yo'qotish ishini yuritish (`loss_resolve`). «Topildi» aynan shu
+   * huquq ostida: buyumni CHIQARISH emas, oqimga QAYTARISH.
+   */
+  canResolveLoss?: boolean;
 }
 
 export interface OrderActions {
@@ -55,6 +62,8 @@ export interface OrderActions {
   markUrgent: boolean;
   /** Buyum menyusida «bekor qilish / yo'qolgan» bandlari ko'rinadimi. */
   removeItem: boolean;
+  /** Yo'qolgan buyum menyusidagi «Topildi» ko'rinadimi. */
+  markItemFound: boolean;
   cancel: boolean;
   addItems: boolean;
   customerDropOff: boolean;
@@ -95,9 +104,17 @@ export function resolveOrderActions(
   );
   // Bo'sh massivda every() true — yetkazishni buyumsiz buyurtmada ochib
   // yubormaslik uchun avval buyum borligini tekshiramiz.
+  //
+  // Sanoq TIRIK buyumlar bo'yicha: chiqib ketgan buyum (bekor qilingan /
+  // yo'qolgan) qadoqlanmaydi va yetkazilmaydi. Ilgari u ham sanalar va
+  // bitta bekor qilingan buyum «Yetkazishni rejalashtirish» ni butunlay
+  // to'sib qo'yardi — server ham xuddi shu qoida bilan rad etardi.
+  const livePackagedItems = liveItems(items);
   const allPackaged =
-    items.length > 0 &&
-    items.every((item) => PACKAGED_STATUSES.includes(item.itemStatus));
+    livePackagedItems.length > 0 &&
+    livePackagedItems.every((item) =>
+      PACKAGED_STATUSES.includes(item.itemStatus),
+    );
 
   // «Hali sexga chiqmagan» — haydovchi tayinlash/rejimni almashtirish oynasi.
   const beforeWorkshop =
@@ -126,6 +143,11 @@ export function resolveOrderActions(
       Boolean(roles.canRemoveItem) &&
       order.status !== 'completed' &&
       order.status !== 'cancelled',
+    // Server `LOSS_RESOLVE` ni talab qiladi. Chiqarish huquqidan ALOHIDA:
+    // buyumni izlayotgan odamda «bu qatorni o'chirish» huquqi bo'lmasligi
+    // mumkin, topilganini esa aynan u qayd etadi. Yopilgan buyurtmada ham
+    // mumkin — gilam topilishi mumkin; ogohlantirish dialogda.
+    markItemFound: Boolean(roles.canResolveLoss),
     // Mijoz o‘zi olib keladigan buyurtma — faqat /intake da qabul qilinadi.
     addItems: editOrder && !(pickupMode === 'customer' && order.status === 'pending'),
     customerDropOff,

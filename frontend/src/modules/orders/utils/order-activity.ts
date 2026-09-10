@@ -479,6 +479,45 @@ export function describeOrderActivity(
         shortId: formatShortId(log.shortId ?? '—'),
         note: segment(t, 'orderDetail.activity.reasonNote', meta.note, 'reason'),
       });
+    // Yo'qotish ISHI — qaror o'qi. Buyum bosqichi emas, shuning uchun
+    // matnda natija va xulosa turadi.
+    case 'loss_case_resolved':
+      return t('orderDetail.activity.lossCaseResolved', {
+        shortId: formatShortId(log.shortId ?? '—'),
+        outcome: meta.outcome
+          ? (t(`losses.outcome.${String(meta.outcome)}`) as string)
+          : '—',
+        conclusion: segment(
+          t,
+          'orderDetail.activity.conclusionNote',
+          meta.conclusion,
+          'conclusion',
+        ),
+      });
+    case 'loss_case_reopened':
+      return t('orderDetail.activity.lossCaseReopened', {
+        shortId: formatShortId(log.shortId ?? '—'),
+        reason: segment(
+          t,
+          'orderDetail.activity.reasonNote',
+          meta.reason,
+          'reason',
+        ),
+        previous: segment(
+          t,
+          'orderDetail.activity.previousOutcomeNote',
+          meta.previousOutcome
+            ? (() => {
+                const key = `losses.outcome.${String(meta.previousOutcome)}`;
+                const label = t(key);
+                return label === key
+                  ? String(meta.previousOutcome)
+                  : label;
+              })()
+            : null,
+          'outcome',
+        ),
+      });
     case 'storage_requested':
       return t('orderDetail.activity.storageRequested');
     case 'returned_from_delivery':
@@ -536,6 +575,10 @@ export function describeOrderActivity(
       return t('orderDetail.activity.dispatchDriverReceived');
     case 'dispatch_undone':
       return t('orderDetail.activity.dispatchUndone');
+    case 'return_handover_undone':
+      return t('orderDetail.activity.returnHandoverUndone');
+    case 'pickup_handover_undone':
+      return t('orderDetail.activity.pickupHandoverUndone');
     case 'order_status_changed':
       if (meta.undo === true) {
         if (meta.undoKind === 'on_site_en_route') {

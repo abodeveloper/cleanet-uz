@@ -63,6 +63,33 @@ describe('qabul formasi — joyida yuvishda tur, shoshilinch va muddat yo‘q', 
     }
   });
 
+  it('diqqat chiplarida joyida yuvishda tur/shoshilinch yo‘q', () => {
+    const list = readFileSync(join(SRC, 'pages/OrdersPage.tsx'), 'utf8');
+    expect(list).toMatch(/isOnSiteView\s*\?\s*\[\]/);
+  });
+
+  it('ro‘yxatda joyida yuvish qatorida «Standart» yozilmaydi', () => {
+    // Tur ustuni `else` shoxida «Standart» badge chizardi — jadval mavjud
+    // bo'lmagan kelishuvni ko'rsatib turardi.
+    const list = readFileSync(join(SRC, 'pages/OrdersPage.tsx'), 'utf8');
+    const cell = list.slice(
+      list.indexOf('{showTypeColumn ? ('),
+      list.indexOf('orderType.standard'),
+    );
+    expect(cell).toContain('order.fulfillmentMode === "on_site"');
+  });
+
+  it('rejim tanlanganda takroriy ustunlar chiqmaydi', () => {
+    const list = readFileSync(join(SRC, 'pages/OrdersPage.tsx'), 'utf8');
+    // «Tur» joyida yuvish ko'rinishida, «Bajarish turi» esa rejim
+    // tanlangach (rol scope'i yoki tab) umuman chizilmaydi.
+    expect(list).toContain('const showTypeColumn = !isOnSiteView;');
+    expect(list).toContain(
+      'const showModeColumn = !effectiveFulfillmentMode;',
+    );
+    expect(list).toContain('{showModeColumn ? (');
+  });
+
   it('joyida yuvish kartasida shoshilinch ko‘rsatilmaydi', () => {
     const card = readFileSync(join(SRC, 'pages/tasks/OnSiteTaskCard.tsx'), 'utf8');
     expect(card).not.toContain('task.isUrgent');

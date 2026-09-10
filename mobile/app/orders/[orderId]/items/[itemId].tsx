@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { History, MapPin, Package, RefreshCw, Users } from 'lucide-react-native';
 import { View } from 'react-native';
 import { useItemDetail } from '@/modules/orders';
+import { isTerminalItemStatus } from '@/modules/orders/utils/terminal-item';
 import {
   collectItemPhysicalLocations,
   physicalLocationLabelKey,
@@ -19,6 +20,7 @@ import {
   Text,
   statusTone,
 } from '~/components/ui';
+import { TerminalItemBadge, TerminalItemNote } from '~/features/orders/TerminalItemNote';
 import { ItemStageDurationStrip } from '~/features/orders/StageDurationStrip';
 import { OrderActivityTimeline } from '~/features/orders/OrderActivityTimeline';
 import { DefectGallery } from '~/features/orders/DefectGallery';
@@ -78,10 +80,14 @@ export default function ItemDetailScreen() {
 
       <Screen onRefresh={() => void refetch()} refreshing={isRefetching}>
         <View className="flex-row flex-wrap gap-2">
-          <Badge
-            label={statusLabel(data.itemStatus)}
-            tone={statusTone(data.itemStatus)}
-          />
+          {isTerminalItemStatus(data.itemStatus) ? (
+            <TerminalItemBadge item={data} />
+          ) : (
+            <Badge
+              label={statusLabel(data.itemStatus)}
+              tone={statusTone(data.itemStatus)}
+            />
+          )}
           {data.isRewash ? (
             <Badge
               label={t('tasks.fields.rewash')}
@@ -90,6 +96,9 @@ export default function ItemDetailScreen() {
             />
           ) : null}
         </View>
+        {isTerminalItemStatus(data.itemStatus) ? (
+          <TerminalItemNote item={data} />
+        ) : null}
 
         <Card>
           <CardHeader title={t('orderDetail.stageTiming.title')} icon={History} />

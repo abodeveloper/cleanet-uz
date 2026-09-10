@@ -83,7 +83,7 @@ export class UpdatePlatformSettingsDto {
   @MaxLength(255)
   telegramBotToken?: string;
 
-  @ApiPropertyOptional({ example: 'SmartWashBot' })
+  @ApiPropertyOptional({ example: 'CleanetBot' })
   @IsOptional()
   @IsString()
   @MaxLength(100)
@@ -124,31 +124,31 @@ export class UpdatePlatformSettingsDto {
   @MaxLength(50)
   salesPhone?: string;
 
-  @ApiPropertyOptional({ example: 'smartwash_uz' })
+  @ApiPropertyOptional({ example: 'cleanet_uz' })
   @IsOptional()
   @IsString()
   @MaxLength(100)
   contactTelegram?: string;
 
-  @ApiPropertyOptional({ example: 'support@smartwash.uz' })
+  @ApiPropertyOptional({ example: 'support@cleanet.uz' })
   @IsOptional()
   @IsString()
   @MaxLength(255)
   contactEmail?: string;
 
-  @ApiPropertyOptional({ example: '@smartwash_uz' })
+  @ApiPropertyOptional({ example: '@cleanet_uz' })
   @IsOptional()
   @IsString()
   @MaxLength(255)
   contactInstagram?: string;
 
-  @ApiPropertyOptional({ example: 'https://facebook.com/smartwash' })
+  @ApiPropertyOptional({ example: 'https://facebook.com/cleanet' })
   @IsOptional()
   @IsString()
   @MaxLength(255)
   contactFacebook?: string;
 
-  @ApiPropertyOptional({ example: 'https://smartwash.uz' })
+  @ApiPropertyOptional({ example: 'https://cleanet.uz' })
   @IsOptional()
   @IsString()
   @MaxLength(255)

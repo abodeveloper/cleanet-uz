@@ -495,6 +495,35 @@ export class Order extends BaseTenantEntity {
   expectedRetrievalAt: Date | null;
 
   /** Skladga joylashtirgan qadoqlovchi. */
+  /**
+   * Haydovchi buyurtmani sexga QAYTARDIM deb belgilagan vaqt.
+   *
+   * Sex hali TASDIQLAMAGAN: gilam mashinada bo'lishi mumkin. Shu maydon
+   * to'lgan bo'lsa buyurtma haydovchining ro'yxatida «sex tasdiqlashini
+   * kutmoqda» bo'lib turadi va u bekor qila oladi. Qabul tasdiqlanganda
+   * tozalanadi va haydovchi uziladi.
+   */
+  @Column({ name: 'return_handed_at', type: 'timestamptz', nullable: true })
+  returnHandedAt: Date | null;
+
+  @Column({ name: 'return_handed_by_id', type: 'uuid', nullable: true })
+  returnHandedById: string | null;
+
+  /**
+   * Buyum sexdan chiqqanda OMBORNING qaysi joyidan olingani.
+   *
+   * `warehouse_location` chiqishda tozalanadi (buyum u yerda yo'q), lekin
+   * qaytganda «oldingi joyga qaytaramizmi?» deb so'rash uchun oxirgi joy
+   * kerak. Faqat BIR qadamga xizmat qiladi: qabul tasdiqlangach tozalanadi.
+   */
+  @Column({
+    name: 'previous_warehouse_location',
+    type: 'varchar',
+    length: 50,
+    nullable: true,
+  })
+  previousWarehouseLocation: string | null;
+
   @Column({ name: 'stored_by_id', type: 'uuid', nullable: true })
   storedById: string | null;
 

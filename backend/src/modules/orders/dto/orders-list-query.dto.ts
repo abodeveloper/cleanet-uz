@@ -56,6 +56,16 @@ export class OrdersListQueryDto extends SearchPaginationQueryDto {
   @IsBoolean()
   open?: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      'Faqat YOPILGAN buyurtmalar (completed/cancelled) — arxiv ko‘rinishi',
+    type: Boolean,
+  })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  closed?: boolean;
+
   @ApiPropertyOptional({ enum: OrderFulfillmentMode })
   @IsOptional()
   @IsEnum(OrderFulfillmentMode)

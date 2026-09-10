@@ -13,6 +13,8 @@ export const useLocaleStore = create<LocaleState>()(
       locale: 'uz-Latn',
       setLocale: (locale) => set({ locale }),
     }),
+    // Kalit ataylab 'smartwash-' bo'lib qoladi: brend nomi o'zgargani bilan
+    // uni almashtirish saqlangan holatni yo'qotadi (CLAUDE.md — «Brend nomi»).
     { name: 'smartwash-locale' },
   ),
 );

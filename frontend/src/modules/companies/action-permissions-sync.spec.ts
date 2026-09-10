@@ -98,4 +98,30 @@ describe('amal huquqlari: frontend nusxasi backend katalogiga mos', () => {
       );
     },
   );
+
+  it('Sozlamalar saqlashda barcha amallar yuboriladi', () => {
+    /*
+     * Payloadda kalit yo'q bo'lsa backend butun JSONB ni almashtiradi va
+     * DB'dagi grant o'chib ketadi (order_item_remove shu yo'l bilan
+     * sozlanmasdan qolgan edi).
+     */
+    const api = readFileSync(
+      resolve(repoRoot, 'frontend/src/modules/auth/api/auth.api.ts'),
+      'utf8',
+    );
+    const schema = readFileSync(
+      resolve(repoRoot, 'frontend/src/modules/auth/schemas/auth.schema.ts'),
+      'utf8',
+    );
+    const settings = readFileSync(
+      resolve(repoRoot, 'frontend/src/pages/SettingsPage.tsx'),
+      'utf8',
+    );
+    for (const code of backend.map((a) => a.code)) {
+      expect(api).toContain(`${code}:`);
+      expect(settings).toContain(`"${code}"`);
+    }
+    expect(schema).toContain('itemRemovePermissions');
+    expect(settings).toContain('itemRemovePermissions');
+  });
 });

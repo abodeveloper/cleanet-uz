@@ -27,6 +27,7 @@ import {
 } from '../../common/enums';
 import { LedgerService } from '../ledger/ledger.service';
 import { ExpenseReimbursementService } from './expense-reimbursement.service';
+import { LossCaseService } from '../losses/loss-case.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
 import type { RoutedNotification } from '../notifications/notification.types';
@@ -81,6 +82,7 @@ export class ExpensesService {
     private readonly notifications: NotificationsService,
     private readonly recipients: NotificationRecipientsService,
     private readonly reimbursements: ExpenseReimbursementService,
+    private readonly lossCases: LossCaseService,
   ) {}
 
   /**
@@ -332,6 +334,12 @@ export class ExpensesService {
     await this.periodLock.assertOpen(spentAt, 'chiqim');
     const selfApproves = await this.canApprove(user, companyId);
     const { paidBy, payerId } = await this.resolvePaidBy(dto, user, companyId);
+    // Tovon buyumga bog'langan bo'lsa — uni YO'QOTISH ISHIGA ham bog'laymiz.
+    // Aks holda chiqim «Chiqimlar» sahifasidan yozilganda ish bo'yicha
+    // ko'rinmay qolar va tergov «tovon berilmagan» bo'lib turaverardi.
+    const lossCaseId = dto.orderItemId
+      ? await this.lossCases.findCaseIdForItem(companyId, dto.orderItemId)
+      : null;
 
     const saved = await this.dataSource.transaction(async (manager) => {
       const expense = await manager.save(
@@ -341,6 +349,7 @@ export class ExpensesService {
           category: dto.category,
           note: dto.note?.trim() || null,
           orderItemId: dto.orderItemId ?? null,
+          lossCaseId,
           receiptUrl: dto.receiptUrl?.trim() || null,
           spentAt,
           status: selfApproves ? ExpenseStatus.APPROVED : ExpenseStatus.PENDING,

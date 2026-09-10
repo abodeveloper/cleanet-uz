@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { formatDurationMinutes } from '@/lib/stage-duration';
 import { cn } from '@/lib/utils';
+import { surfaceInsetPanel } from '@/lib/semantic-surfaces';
 import { useTranslation, useFormatDate } from '@/i18n';
 import {
   buildItemStageTimeline,
@@ -477,6 +478,7 @@ function ItemStageRow({
 export function ItemStageTimeline({
   item,
   className,
+  embedded = false,
 }: {
   item: ItemDetail | {
     itemStatus?: string | null;
@@ -487,6 +489,8 @@ export function ItemStageTimeline({
     packagedAt?: string | null;
   };
   className?: string;
+  /** Boshqa kartaning ichida — yana Card o‘ralmasin. */
+  embedded?: boolean;
 }) {
   const { t } = useTranslation();
   const terminal =
@@ -498,6 +502,30 @@ export function ItemStageTimeline({
   });
   if (!stages.length) return null;
 
+  const body = (
+    <ol>
+      {stages.map((stage, i) => (
+        <ItemStageRow
+          key={stage.key}
+          stage={stage}
+          isLast={i === stages.length - 1}
+        />
+      ))}
+    </ol>
+  );
+
+  if (embedded) {
+    return (
+      <section className={cn('space-y-3', className)}>
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <Clock className="size-4 text-primary" />
+          {t('orderDetail.stageTiming.title')}
+        </h3>
+        <div className={cn(surfaceInsetPanel(), 'px-3 py-2')}>{body}</div>
+      </section>
+    );
+  }
+
   return (
     <Card className={className}>
       <CardHeader>
@@ -506,17 +534,7 @@ export function ItemStageTimeline({
           {t('orderDetail.stageTiming.title')}
         </CardTitle>
       </CardHeader>
-      <CardContent>
-        <ol>
-          {stages.map((stage, i) => (
-            <ItemStageRow
-              key={stage.key}
-              stage={stage}
-              isLast={i === stages.length - 1}
-            />
-          ))}
-        </ol>
-      </CardContent>
+      <CardContent>{body}</CardContent>
     </Card>
   );
 }

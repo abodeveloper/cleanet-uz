@@ -88,14 +88,29 @@ export class NotificationRecipientsService {
     return this.byAction(companyId, COMPANY_ACTIONS.INTAKE_CONFIRM);
   }
 
-  /** Omborga joylashtirish — xuddi shu model. */
+  /**
+   * Ombor va berib yuborish — BITTA amal (`WAREHOUSE_DISPATCH`), shuning
+   * uchun ikkala xabar ham bir xil ro'yxatga boradi. Ikki nom saqlanib
+   * qolgan: chaqiruv joyida qaysi hodisa haqida ekani o'qilsin.
+   */
   async warehouseReceivers(companyId: string): Promise<string[]> {
-    return this.byAction(companyId, COMPANY_ACTIONS.WAREHOUSE_PLACE);
+    return this.byAction(companyId, COMPANY_ACTIONS.WAREHOUSE_DISPATCH);
   }
 
-  /** Sexdan berib yuborish — xuddi shu model. */
+  /** @see warehouseReceivers — bir xil amal. */
   async dispatchReceivers(companyId: string): Promise<string[]> {
-    return this.byAction(companyId, COMPANY_ACTIONS.DISPATCH_CONFIRM);
+    return this.warehouseReceivers(companyId);
+  }
+
+  /**
+   * Yo'qotish bo'yicha QAROR chiqaradigan xodimlar (`LOSS_RESOLVE`).
+   *
+   * Rol ro'yxati sozlanadi, shuning uchun bu yerda qotirilmaydi: bir
+   * korxonada bu faqat rahbar, boshqasida operator yoki kassir ham. Aks
+   * holda huquq berilgan xodimga yo'qotish haqida xabar bormay qolardi.
+   */
+  async lossResolvers(companyId: string): Promise<string[]> {
+    return this.byAction(companyId, COMPANY_ACTIONS.LOSS_RESOLVE);
   }
 
   // Foydalanuvchi ismini id bo'yicha oladi (bildirishnoma matnida ishlatiladi).

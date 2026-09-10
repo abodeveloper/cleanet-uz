@@ -105,6 +105,11 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'waiver_requested',
   'waiver_approved',
   'waiver_rejected',
+  // Qo'lda mukofot / jarima (xodim hisobi)
+  'payroll_penalty_recorded',
+  'payroll_bonus_recorded',
+  'payroll_penalty_deleted',
+  'payroll_bonus_deleted',
   // Sexga qo'shilish
   'washer_join_requested',
   'packager_join_requested',
@@ -159,6 +164,18 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'expense_pending_employee',
   'expense_approved',
   'expense_rejected',
+  // Ichki tartib-qoidalar yangilandi (izohli va izohsiz variant)
+  'rules_updated',
+  'rules_updated_note',
+  // Yo'qotish ishi: muddati o'tdi / yopildi.
+  //
+  // Nazorat varianti (`_watch`) bu yerda YO'Q va bu ataylab: ish
+  // biriktirilmaydi, ya'ni «kimni kutamiz?» degan savol tug'ilmaydi —
+  // qaror `LOSS_RESOLVE` huquqidagi HAR KIMDA, shuning uchun hammaga
+  // bajaruvchi varianti ketadi.
+  'loss_case_overdue',
+  'loss_case_resolved',
+  'loss_case_reopened',
 ] as const;
 
 export type NotificationMessageKey = (typeof NOTIFICATION_MESSAGE_KEYS)[number];

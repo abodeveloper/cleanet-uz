@@ -101,6 +101,10 @@ export interface CompanyOverview {
       actionPermissions: Record<string, string[]>;
       fieldRules: Record<string, string>;
       timingRules: Record<string, number>;
+      packagingRacks: { mode: string; rows: number; columns: number };
+      dryingLocations: { rows: number; express: string[] };
+      intakeLocations: { rows: number; express: string[] };
+      warehouseLocations: { rows: number };
     };
     finance: {
       waiverMaxAmount: string;

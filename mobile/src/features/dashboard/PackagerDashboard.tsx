@@ -88,6 +88,22 @@ export function PackagerDashboard() {
               <Divider inset />
             </>
           ) : null}
+          {/* Sexdan berish — qo'l tegishi kutilayotgan ish, shuning uchun
+              ko'rsatkich emas, e'tibor ro'yxatida ham turadi (web bilan
+              bir xil tarkib). */}
+          {canDispatch ? (
+            <>
+              <AttentionRow
+                label={t('nav.dispatch')}
+                count={ready.data?.dispatch ?? 0}
+                icon={PackageOpen}
+                tooltip={t('tasks.dispatchPage.description')}
+                emptyLabel={t('dashboard.attention.noDispatch')}
+                onPress={() => router.push('/dispatch')}
+              />
+              <Divider inset />
+            </>
+          ) : null}
           <AttentionRow
             label={t('dashboard.attention.packagingQueue')}
             count={packagingQueue}

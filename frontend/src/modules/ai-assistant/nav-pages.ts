@@ -1,5 +1,9 @@
 import { getNavItems, isNavGroup } from '@/lib/role-access';
-import type { ActionPermissions, AllowedActions } from '@/lib/role-access';
+import type {
+  ActionPermissions,
+  AllowedActions,
+  NavFlags,
+} from '@/lib/role-access';
 import type { UserRole } from '@/stores/auth-store';
 import type { AssistantPage } from './api';
 
@@ -24,6 +28,7 @@ export function getAssistantNavPages(
   role: UserRole | undefined,
   perms?: ActionPermissions,
   allowedActions?: AllowedActions,
+  flags?: NavFlags,
 ): AssistantNavPage[] {
   const pages: AssistantNavPage[] = [];
 
@@ -32,7 +37,7 @@ export function getAssistantNavPages(
     pages.push({ href: item.to, labelKey: item.labelKey });
   };
 
-  for (const entry of getNavItems(role, perms, allowedActions)) {
+  for (const entry of getNavItems(role, perms, allowedActions, flags)) {
     if (isNavGroup(entry)) entry.children.forEach(add);
     else add(entry);
   }
@@ -46,8 +51,9 @@ export function getAssistantPages(
   t: (key: string) => string,
   perms?: ActionPermissions,
   allowedActions?: AllowedActions,
+  flags?: NavFlags,
 ): AssistantPage[] {
-  return getAssistantNavPages(role, perms, allowedActions)
+  return getAssistantNavPages(role, perms, allowedActions, flags)
     .map(({ href, labelKey }) => ({ href, label: t(labelKey).trim() }))
     .filter((page) => page.label && page.label !== page.href);
 }

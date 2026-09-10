@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import {
   type QueueItem,
+  suggestExpressSlot,
+  useDryingLocations,
   useMeasureAndWash,
   useJoinWash,
   useApproveWasher,
@@ -53,6 +55,10 @@ import { DefectView } from "@/components/orders/DefectView";
 import { TeamShareList } from "@/components/orders/TeamShareList";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
 import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
+import {
+  DryingLocationPicker,
+  RackPicker,
+} from "@/components/orders/SlotPicker";
 import { RewashCategoryFields } from "@/components/orders/RewashCategoryFields";
 import { canSubmitRewash } from "@/components/orders/rewash-submit";
 import type { RewashCategory } from "@/modules/orders/rewash-categories";
@@ -71,7 +77,6 @@ import { normalizeNumberInputValue } from "@/lib/number-format";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
 import {
   Dialog,
@@ -164,11 +169,34 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
   const [unitPrice, setUnitPrice] = useState(() =>
     formatQueueItemUnitPriceValue(item),
   );
-  const [rack, setRack] = useState("");
-  const [dryingLocation, setDryingLocation] = useState(
-    item.dryingLocation ?? "",
-  );
+  /**
+   * Javon joyi. `null` = odam hali tanlamagan — bunda buyumning o'z joyi,
+   * u ham bo'lmasa BUYURTMANING boshqa buyumi turgan javon taklif qilinadi.
+   * Taklif holatda saqlanmaydi: ro'yxat yangilanganda (boshqa buyum
+   * qadoqlanganda) taklif ham yangilanishi kerak.
+   */
+  const [rack, setRack] = useState<string | null>(null);
+  /** `null` = odam hali tanlamagan (javondagi bilan bir xil qoida). */
+  const [dryingLocation, setDryingLocation] = useState<string | null>(null);
   const packRules = useCompanyFieldRules();
+  const effectiveRack = rack ?? item.rackNumber ?? item.orderRackNumber ?? "";
+  /*
+    QURITISH JOYI TAKLIFI. Tartib:
+    1) buyumning o'z joyi (qayta ochilganda yo'qolmasin);
+    2) buyurtmaning boshqa buyumi quriyotgan joy — birga tursin;
+    3) buyurtma TEZKOR yoki SHOSHILINCH bo'lsa — «tezkor uchun»
+       belgilangan joylardan eng bo'shi.
+    Uchalasi ham majburiy emas: joy to'lgan bo'lsa boshqasi tanlanadi.
+  */
+  const { data: dryingMap } = useDryingLocations();
+  const needsFastDrying =
+    item.orderType === "express" || Boolean(item.orderIsUrgent);
+  const effectiveDrying =
+    dryingLocation ??
+    item.dryingLocation ??
+    item.orderDryingLocation ??
+    (needsFastDrying ? suggestExpressSlot(dryingMap) : "") ??
+    "";
   // Javon raqami — rejimi korxona sozlamasidan (ilgari hammaga majburiy edi).
   const rackVisible = isFieldVisible(COMPANY_FIELDS.PACKAGING_RACK, packRules);
   const rackRequired = isFieldRequired(
@@ -465,7 +493,7 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
       <Button
         onClick={() => setConfirmCompleteWash(true)}
         disabled={
-          completeWash.isPending || (dryingRequired && !dryingLocation.trim())
+          completeWash.isPending || (dryingRequired && !effectiveDrying.trim())
         }
       >
         {t("tasks.actions.completeWash")}
@@ -558,7 +586,7 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
     primaryAction = (
       <Button
         onClick={() => setConfirmCompletePackaging(true)}
-        disabled={(rackRequired && !rack) || completePackaging.isPending}
+        disabled={(rackRequired && !effectiveRack) || completePackaging.isPending}
       >
         {t("tasks.actions.completePackaging")}
       </Button>
@@ -1070,11 +1098,21 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
                     : t(physicalLocationLabelKey("drying_location"))
                 }
               >
-                <Input
-                  value={dryingLocation}
-                  onChange={(e) => setDryingLocation(e.target.value)}
-                  placeholder={t("tasks.queue.dryingLocationPlaceholder")}
-                  className="h-10 w-full"
+                <DryingLocationPicker
+                  value={effectiveDrying}
+                  onChange={setDryingLocation}
+                  suggestion={
+                    item.orderDryingLocation ??
+                    (needsFastDrying ? suggestExpressSlot(dryingMap) : "")
+                  }
+                  suggestionHint={
+                    !item.orderDryingLocation && needsFastDrying
+                      ? t("rackPicker.expressSuggested", {
+                          code: suggestExpressSlot(dryingMap),
+                        })
+                      : undefined
+                  }
+                  orderSlots={item.orderDryingSlots}
                 />
               </TaskCardFormField>
             ) : null}
@@ -1180,10 +1218,11 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
                       : t(physicalLocationLabelKey("packaging_rack"))
                   }
                 >
-                  <Input
-                    value={rack}
-                    onChange={(e) => setRack(e.target.value)}
-                    className="h-10 w-full sm:max-w-xs"
+                  <RackPicker
+                    value={effectiveRack}
+                    onChange={setRack}
+                    suggestion={item.orderRackNumber}
+                    orderSlots={item.orderRacks}
                   />
                 </TaskCardFormField>
               ) : null}
@@ -1214,12 +1253,12 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
         onConfirm={() => {
           completeWash.mutate({
             itemId: item.id,
-            dryingLocation: dryingLocation.trim() || undefined,
+            dryingLocation: effectiveDrying.trim() || undefined,
           });
           setConfirmCompleteWash(false);
         }}
         isLoading={completeWash.isPending}
-        confirmDisabled={dryingRequired && !dryingLocation.trim()}
+        confirmDisabled={dryingRequired && !effectiveDrying.trim()}
         confirmLabel={t("common.actions.confirm")}
         confirmVariant="default"
       />
@@ -1313,7 +1352,7 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
         onConfirm={() => {
           completePackaging.mutate({
             itemId: item.id,
-            rackNumber: rackVisible ? rack || undefined : undefined,
+            rackNumber: rackVisible ? effectiveRack || undefined : undefined,
           });
           setConfirmCompletePackaging(false);
         }}

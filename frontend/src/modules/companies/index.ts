@@ -39,6 +39,7 @@ export {
   useCompanyAllowedActions,
   useActionAccess,
   useWaiverSettings,
+  useInternalRulesEnabled,
 } from './hooks/useCompanyBranding';
 export type { WaiverSettings } from './hooks/useCompanyBranding';
 export type {

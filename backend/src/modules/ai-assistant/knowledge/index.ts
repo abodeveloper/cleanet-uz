@@ -1,5 +1,5 @@
 /**
- * SmartWash ERP — AI bilim bazasi (o‘zbekcha, lotin).
+ * Cleanet — AI bilim bazasi (o‘zbekcha, lotin).
  * Maqsad: Gemini faqat shu matnga tayanib tushuntirsin (umumiy ChatGPT emas).
  * Mijoz/telefon/buyurtma ID kabi PII yo‘q.
  *
@@ -101,11 +101,11 @@ Joyida yuvuvchi:
 export const KNOWLEDGE_SECTIONS: KnowledgeSection[] = [
   {
     id: 'overview',
-    title: 'SmartWash ERP — umumiy',
+    title: 'Cleanet — umumiy',
     pathPrefixes: ['/'],
     keywords: [
       'erp',
-      'smartwash',
+      'cleanet',
       'tizim',
       'nima',
       'saas',
@@ -116,7 +116,7 @@ export const KNOWLEDGE_SECTIONS: KnowledgeSection[] = [
       'qanaqa',
     ],
     content: `
-SmartWash ERP — gilam/soft yuvish korxonalari uchun multi-tenant SaaS.
+Cleanet — gilam/soft yuvish korxonalari uchun multi-tenant SaaS.
 - Har korxona (company) ma’lumotlari company_id bilan ajratiladi.
 - Kirish: telefon + parol (rolga bog‘liq menyu). Parolni unutsa — OTP orqali tiklash.
 - Ikki bajarish turi (fulfillmentMode):
@@ -221,6 +221,8 @@ Muhim yo‘llar (qaysi sahifada nima bor):
 - /platform/audit — Platforma jurnali; /platform/outbox — Hodisa navbati (super admin)
 - /my-pay, /my-account, /my-penalties, /my-stats, /my-work, /my-reports — shaxsiy sahifalar
 - /my-cash — Kassaga topshirish (haydovchi/joyida yuvuvchi: yig‘ilgan pulni kassirga berish + «Kechishlar» tabi: kutilayotgan/tasdiqlangan/rad etilgan so‘rovlar va jarimalar)
+- /rules — Tartib-qoidalar (korxonaning ichki tartib-qoidalari va xodim vazifalari; hamma rolda bor, agar korxona uni o‘chirmagan bo‘lsa)
+- /losses — Yo‘qotishlar (yo‘qolgan va sexga kelmagan buyumlar bo‘yicha ishlar; sozlanadigan amal — default faqat rahbar)
 - /settings — Profil, parol, Telegram, korxona/platforma sozlamalari
 Agar menyuda biror bo‘lim ko‘rinmasa — rolga ruxsat berilmagan.
 `.trim(),
@@ -256,8 +258,8 @@ Agar menyuda biror bo‘lim ko‘rinmasa — rolga ruxsat berilmagan.
     content: `
 Odatdagi sex (workshop) oqimi bosqichma-bosqich:
 1) Operator/admin buyurtma yaratadi (mijoz, xizmat, muddat, logistika).
-2) Olib kelish: haydovchi tayinlanadi (vazifa /tasks da chiqadi) yoki mijoz o‘zi olib keladi. Haydovchi yo‘lda buyum/tahrir/avans qiladi, «Mashinaga oldim» (status hali in_transit, sex /intake ko‘rmaydi), keyin «Olib kelindi» — pending_intake. Mijoz o‘zi olib keladigan buyurtma ochilishi bilan /intake da «Mijoz kutilmoqda»da chiqadi: avval buyumlar yoziladi (tahrirlash mumkin), ixtiyoriy avans, keyin sexga topshiriladi — pending_intake.
-3) pending_intake — sexga keldi (haydovchi yoki mijoz); qabulchi joyini belgilab «qabul qildim» → queued.
+2) Olib kelish: haydovchi tayinlanadi (vazifa /tasks da chiqadi) yoki mijoz o‘zi olib keladi. Haydovchi yo‘lda buyum/tahrir/avans qiladi, «Mashinaga oldim» (status hali in_transit, sex /intake ko‘rmaydi), keyin «Sexga topshirish» — pending_intake. TOPSHIRISH IKKI TOMONLAMA: haydovchi topshirgani bilan buyurtma undan uzilmaydi — u «Mashinada» ro‘yxatida «qabul tasdiqlashi kutilmoqda» bo‘lib turadi va haydovchi topshirishni bekor qila oladi (qabul tasdiqlangunicha). Mijoz o‘zi olib keladigan buyurtma ochilishi bilan /intake da «Mijoz kutilmoqda»da chiqadi: avval buyumlar yoziladi (tahrirlash mumkin), ixtiyoriy avans, keyin sexga topshiriladi — pending_intake.
+3) pending_intake — sexga keldi (haydovchi yoki mijoz); qabulchi joyini belgilab «qabul qildim» → queued. Mas'uliyat aynan shu paytda haydovchidan sexga o‘tadi.
 4) Buyumlar/o‘lchov qayd etiladi → queued → washing → washed → packaging → packaged (vazifa doskasida bosqichma-bosqich).
 5) Ixtiyoriy: pending_storage / in_storage (ombor /warehouse).
 6) ready_for_delivery — sexdan berish DUAL: sex beradi VA haydovchi qabul qiladi (tartib ixtiyoriy). Bir odam ikkala tomonni bosolmaydi. Ikkalasi bo‘lgach haydovchi yo‘lga chiqadi (out_for_delivery) yoki mijoz olib ketadi → completed. Mijoz o‘zi olib ketganda faqat sex tomoni yetarli: /dispatch da to‘lov (ixtiyoriy) + berish bir amalda; naqd keyin /my-cash → kassir. Sex o‘z berishini yo‘lga chiqilmaguncha bekor qila oladi; haydovchi «Qabul qildim»dan keyin bekor qila olmaydi (faqat olmaganini rad eta oladi). Haydovchi avval bildirishsa sex «Haydovchi kutmoqda»ni ko‘radi.
@@ -268,7 +270,7 @@ amal: default faqat rahbar, sozlamada operatorga ham berish mumkin
 («Sozlamalar → Ish qoidalari»). Oxirgi tirik buyumni chiqarib bo‘lmaydi —
 u holda buyurtmaning o‘zi bekor qilinadi.
 Har buyum uchun ish jurnali (work log) yuritiladi — kim, qachon, qaysi bosqichni bajardi.
-Sexga qabul (intake_confirm) va sexdan berish (dispatch_confirm) — qadoqlovchi/yuvuvchi (korxona sozlamasi); operator ofisda. Sexdan berish — /dispatch (Sexga qabul jufti). Haydovchi tomoni alohida.
+Sexga qabul (intake_confirm) — qadoqlovchi/yuvuvchi (korxona sozlamasi); operator ofisda. Ombor va berib yuborish BITTA huquq (warehouse_dispatch): javonga qo‘yish ham, haydovchi/mijozga topshirish ham — javon bilan ishlaydigan bir odamning ishi. Sexdan berish — /dispatch (Sexga qabul jufti). Haydovchi tomoni alohida.
 `.trim(),
   },
   {
@@ -480,8 +482,8 @@ Operatsiya guruh (buyurtma statuslarini amal bilan siljitish uchun):
 - /intake — sexga jismonan qabul (sozlanadigan rollar): tablar — Barchasi | Yangi olib kelindi | Qayta yuvish | Yetkazishdan qaytdi | Mijoz kutilmoqda. Mijoz oqimi: buyumlarni yozish → (tahrirlash) → sexga topshirish → joy + «qabul qildim». Haydovchi oqimi: «qabul qildim» + joy.
 - /operations/workshop — sex holati doskasi (admin, operator): qaysi buyum qaysi bosqichda.
 - /ready-orders — yetkazishni rejalashtirish (admin, operator).
-- /dispatch — sexdan berish navbati (dispatch_confirm): tablar — Barchasi | Haydovchiga | Mijoz olib ketadi. Haydovchiga dual berish; mijozga to‘lov + berish.
-- /warehouse — omborga joylash/saqlash (mijoz olib ketmagan buyumlar). Jismonan joylashtirish huquqi korxona sozlamasidan (warehouse_place): qadoqlovchi/yuvuvchi, barchasi yoki faqat tanlangan xodimlar. Operator omborni boshqaradi.
+- /dispatch — sexdan berish navbati (warehouse_dispatch): tablar — Barchasi | Haydovchiga | Mijoz olib ketadi. Haydovchiga dual berish; mijozga to‘lov + berish.
+- /warehouse — ombor: ikki bo‘lim — «Omborga qo‘yish» (hali javonga qo‘yilmagan) va «Omborda» (javondagi zaxira). Ikkala bo‘lim ham sahifani ocha oladigan har kimga ko‘rinadi. Huquq korxona sozlamasidan (warehouse_dispatch — berib yuborish bilan BITTA): qadoqlovchi/yuvuvchi, barchasi yoki faqat tanlangan xodimlar. Operator omborni boshqaradi.
 - /operations/logistics — haydovchi logistikasini kuzatish.
 `.trim(),
   },
@@ -933,6 +935,8 @@ Sifat shikoyati follow-up (quality call) orqali ham kelib chiqishi mumkin.
 Sozlamalar (/settings): profil, parol o'zgartirish, shaxsiy Telegram bog'lash, tashqi ko'rinish (mavzu).
 Korxona admin tablar: Korxona profili, Ish qoidalari (?tab=work-rules), Jurnallar va tarix muddati (?tab=retention), Ish haqi stavkalari, Bildirishnomalar, Obuna, Mijoz boti, Telefoniya.
 «Ish qoidalari» — sexga qabul kim qiladi, omborga kim qo'yadi, buyurtmani kim shoshilinchga ola oladi (har rol uchun barcha xodimlar yoki faqat tanlanganlar), jismoniy joy maydonlari rejimi, muddat va eslatma sozlamalari (standart/tezkor buyurtma necha kunda topshiriladi va va'da soati, va'da muddati necha kun oldin eslatiladi, quritish necha soat, eslatma qancha oldin, tezkor/shoshilinch buyurtma qancha kutadi), sifat baholash qo'ng'irog'i yoqilganmi, kechish (write-off) limiti va chegarasi.
+«Qadoqlash javoni» — javon joylari bir marta ta'riflanadi. Ikki ko'rinish tanlanadi: MATRITSA (masalan 3 qator × 4 joy = 12 joy, kodlari A1…C4 — standart) yoki CHIZIQLI (bitta qator, kodlari A, B, C …). Sxema yoqilgan bo'lsa qadoqlovchi javon raqamini yozmaydi, tayyor joylardan birini tanlaydi va har joyda hozir nechta buyum turgani ko'rinadi. Bitta joyga bir nechta buyum qo'yish mumkin — joy band bo'lib qolmaydi. Buyurtmaning buyumlari qaysi joylarda turgani ko'rsatib turiladi (buyurtma bir nechta javonga tarqalgan bo'lishi mumkin), keyingi buyumga esa OXIRGI qo'yilgan joy TAKLIF qilinadi — lekin majburiy emas: javon to'lgan bo'lsa boshqa joy tanlanadi. «Ombor joylari» ham shunday chiziqli sxema, lekin unda «tezkor uchun» belgisi YO'Q: omborda buyum ish tugagach mijoz kelguncha yotadi, u yerda tezlik tushunchasi qolmagan. Sxema o'chirilgan bo'lsa javon avvalgidek erkin matn. O'lchamni kichraytirish yoki ko'rinishni almashtirish eski joydagi buyumlarni o'chirmaydi — ular «sxemadan tashqarida» bo'lib ko'rinadi.
+«Sexdagi joy» va «Quritish joylari» — sexga qabul joyi va quritish javoni joylari ham xuddi shunday ta'riflanadi, lekin ular HAR DOIM chiziqli (A, B, C …): ko'rinish tanlovi yo'q. Joylarni «tezkor uchun» deb belgilash mumkin — tezkor yoki shoshilinch buyurtmaga aynan shu joylar (ulardan eng bo'shi) taklif qilinadi. Bu TAQIQ EMAS: xodim boshqa joyni ham tanlay oladi, oddiy buyurtmani tezkor joyga qo'yish ham mumkin.
 Quritish muddati 0 bo'lsa buyum yuvilishi bilan qadoqlashga tayyor. 0 dan katta bo'lsa yuvilgandan keyin quritish kutiladi va qadoqlovchiga «tayyor» xabari o'sha muddat tugagach boradi.
 «Jurnallar va tarix muddati» — nazorat jurnali va buyurtma tarixi qancha saqlanadi (kun). Bu ish jarayoniga emas, ma'lumot saqlashga tegishli — alohida tabda.
 Super admin platforma: platforma Telegram bot + Gemini API kaliti/modeli + AI so'rovlar jurnali.
@@ -988,6 +992,101 @@ Cheklovlar:
 `.trim(),
   },
   {
+    id: 'internal-rules',
+    title: 'Ichki tartib-qoidalar (/rules)',
+    pathPrefixes: ['/rules'],
+    keywords: [
+      'qoida',
+      'qoidalar',
+      'tartib',
+      'intizom',
+      'nizom',
+      'vazifa',
+      'vazifam',
+      'majburiyat',
+      'qollanma',
+      'jarima',
+      'ichki tartib',
+      'nima qilishim kerak',
+    ],
+    content: `
+«Tartib-qoidalar» (/rules) — korxonaning ichki tartib-qoidalari va xodim
+vazifalari yozilgan sahifa. Menyuda hamma rolda bor (korxona uni
+sozlamalardan o‘chirgan bo‘lsa — ko‘rinmaydi).
+
+- Sahifa ikki ko‘rinishda: «Menga tegishli» (odatiy — rolingizga
+  yo‘naltirilgan bo‘limlar) va «Hammasi» (korxonadagi barcha bo‘limlar).
+- Har bir bo‘lim kimga ko‘rinishi rol bo‘yicha belgilanadi. Sexga qabul,
+  ombor kabi sozlanadigan amallarga tegishli bo‘lim esa o‘sha amal
+  ruxsat etilgan xodimga ko‘rinadi.
+- Matn standart shablondan keladi va korxona uni o‘zi uchun to‘liq
+  qayta yozishi, bo‘lim qo‘shishi yoki keraksizini olib tashlashi mumkin.
+  Har bir bo‘limni istalgan paytda shablon matniga qaytarish mumkin.
+- Tahrirlash huquqi sozlanadigan amal (default faqat rahbar, sozlamadan
+  operatorga ham berish mumkin). Har bir o‘zgarish nazorat jurnaliga tushadi.
+- Rahbar «Xodimlarga xabar berish» tugmasi bilan qoidalar yangilangani
+  haqida bildirishnoma yuboradi (har saqlashda avtomatik yuborilmaydi).
+- Sozlamalar: «Sozlamalar → Ish qoidalari → Ichki tartib-qoidalar»
+  (bo‘limni butunlay o‘chirish yoki shablonga qaytarish).
+
+MUHIM: qoidalar matni ish TARTIBINI belgilaydi, RUXSATNI emas. Kim qaysi
+amalni bajara olishi tizim huquqlaridan keladi.
+`.trim(),
+  },
+  {
+    id: 'loss-cases',
+    title: 'Yo‘qotish ishlari (/losses)',
+    pathPrefixes: ['/losses'],
+    keywords: [
+      'yo‘qol',
+      'yoqol',
+      'yo‘qotish',
+      'yoqotish',
+      'kelmadi',
+      'yetib kelmadi',
+      'tovon',
+      'zarar',
+      'zararga yozish',
+      'topildi',
+      'gilam yo‘qoldi',
+      'buyum yo‘qoldi',
+    ],
+    content: `
+«Yo‘qotishlar» (/losses) — buyum oqimdan chiqib ketganda ochiladigan ISH
+(tergov). Buyum «yo‘qolgan», qabulda «sexga kelmadi» yoki sexdan berishda
+«topilmadi» deb belgilanishi bilan ish avtomatik ochiladi — qo‘lda
+yaratilmaydi.
+
+- Ish holati IKKITA: «Ochiq» → «Yopilgan». Ish alohida xodimga
+  BIRIKTIRILMAYDI — qaror shu huquq berilgan har kimda, yopgan odamning
+  ismi esa xulosa yonida qoladi.
+- Uch xil ochilish: qabulda «kelmadi» (INTAKE_CONFIRM), sexdan
+  berish/omborda «topilmadi» (WAREHOUSE_DISPATCH), yoki tafsilotdan
+  «yo‘qolgan» (ORDER_ITEM_REMOVE). Holat DARROV lost — admin
+  tasdiqini kutmaydi (ghost inventory bo‘lmasin); tovon/ayb keyin.
+- Har ishda «oxirgi marta ko‘rilgan bosqich» va o‘sha bosqichga
+  o‘tkazilgan vaqt ko‘rsatiladi, yonida esa yo‘qolgan deb belgilangan
+  vaqt: gilam shu ikki vaqt orasida yo‘qolgan. Aniq yo‘qolish payti
+  tizimda YO‘Q va taxmin qilinmaydi.
+- Natija to‘rt xil: «Topildi», «Mijozga tovon», «Tovonsiz yopish»,
+  «Xato yozuv edi». «Topildi» va «Xato yozuv edi» buyumning O‘ZI orqali
+  qo‘yiladi (buyum oqimga qaytariladi yoki bekor qilinadi) va ish o‘zi
+  yopiladi; qolgan ikkitasi /losses sahifasida qaror bilan yopiladi.
+- Yopishda natija va XULOSA majburiy, pul esa hech qachon: tovon summasi
+  mijoz bilan kelishiladi, aybdor darrov ma’lum bo‘lmaydi. Shu sababli
+  ish «yopilmagan» bo‘lib turishi normal holat.
+- Tovon «Chiqim»da (kategoriya «Mijozga tovon»), xodim jarimasi esa ish
+  haqi jarimasi bo‘lib yoziladi. Ikkalasi ISHGA bog‘lanadi, shuning uchun
+  «sof zarar = tovon − jarima» hisoblanadi.
+- Tergov muddati korxona sozlamasidan; muddati o‘tsa ishni yuritish
+  huquqi bor xodimlarga eslatma ketadi.
+- Yopilgan ish ham yo‘qolmaydi: «Yopilgan» bo‘limida natija va xulosa bilan
+  turadi. Davr kesimidagi zarar esa «Hisobotlar → Moliya → Yo‘qotishlar» da.
+- Ishni yuritish huquqi sozlanadigan amal (default faqat rahbar; sozlamadan
+  operator va kassirga berish mumkin).
+`.trim(),
+  },
+  {
     id: 'permissions-rules',
     title: 'Ruxsat qoidalari (qisqa)',
     pathPrefixes: [],
@@ -1014,6 +1113,8 @@ Qisqa ruxsat qoidalari:
 - Moliya to‘liq: company_admin, cashier (+ ba’zi field chiqim kiritishi)
 - Chiqimni tasdiqlash: korxona «Ish qoidalari» sozlamasidan (default faqat rahbar; kassirga berish mumkin)
 - To'lov qabul qilish: company_admin, cashier
+- Tartib-qoidalarni tahrirlash: korxona «Ish qoidalari» sozlamasidan (default faqat rahbar; operatorga berish mumkin). O‘qish — hamma rolda.
+- Yo‘qotish ishini yuritish (natija bilan yopish, «Topildi»): korxona «Ish qoidalari» sozlamasidan (default faqat rahbar; operator va kassirga berish mumkin).
 - Xodim/xizmat boshqaruvi: company_admin
 - Audit/hisobotlar: company_admin
 - Super admin faqat platforma darajasi

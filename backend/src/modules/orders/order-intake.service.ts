@@ -21,11 +21,13 @@ import {
   OrderFulfillmentMode,
   RewashCategory,
   TERMINAL_ITEM_STATUSES,
+  LossCaseKind,
 } from '../../common/enums';
 import { AuthUser } from '../../common/interfaces/auth.interface';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 import { TenantService } from '../../common/services/tenant.service';
 import { diffFields } from '../../common/utils/field-diff.util';
+import { liveOrderItems } from '../../common/utils/order-items.util';
 import { clearItemStageLocations } from '../../common/utils/item-stage-locations.util';
 import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
 import { CompanyFieldRulesService } from '../../common/services/company-field-rules.service';
@@ -39,6 +41,7 @@ import { Order } from '../../entities/order.entity';
 import { PayrollService } from '../payroll/payroll.service';
 import { applyItemStageTimestamps } from '../../common/utils/stage-timing.util';
 import { OrderSupportService } from './order-support.service';
+import { LossCaseService } from '../losses/loss-case.service';
 import {
   AssignDriverDto,
   PickupItemEvidenceDto,
@@ -73,6 +76,7 @@ export class OrderIntakeService {
     private readonly payrollService: PayrollService,
     private readonly dataSource: DataSource,
     private readonly support: OrderSupportService,
+    private readonly lossCases: LossCaseService,
   ) {}
 
   async assignDriver(id: string, dto: AssignDriverDto, user?: AuthUser) {
@@ -148,11 +152,10 @@ export class OrderIntakeService {
     }
 
     const previous = order.intakeLocation;
-    order.intakeLocation = await this.companyFieldRules.normalize(
+    order.intakeLocation = await this.companyFieldRules.normalizeIntakeLocation(
       order.companyId,
-      COMPANY_FIELDS.INTAKE_LOCATION,
       dto.intakeLocation,
-      "Buyum sexning qaysi joyiga qo'yilganini kiriting",
+      "Buyum sexning qaysi joyiga qo'yilganini tanlang",
     );
     await this.orderRepo.save(order);
 
@@ -171,7 +174,6 @@ export class OrderIntakeService {
 
     return this.support.findOne(order.id);
   }
-
 
   /**
    * Qabulda buyum YETIB KELMADI deb belgilaydi.
@@ -257,6 +259,19 @@ export class OrderIntakeService {
           lostById: user.userId,
         },
       );
+      // Nomuvofiqlik ham TERGOV talab qiladi: haydovchi xato yozdimi,
+      // buyum yo'lda qoldimi yoki mijoz qaytarib oldimi — buni qabul
+      // qiluvchi hal qilmaydi. Ish ochiladi va rahbar uni ro'yxatda
+      // ko'radi.
+      await this.lossCases.open(manager, {
+        companyId: item.companyId,
+        orderId,
+        orderItemId: item.id,
+        kind: LossCaseKind.NOT_ARRIVED,
+        fromStatus: OrderLifecycleStatus.PENDING_INTAKE,
+        reason: note,
+        openedById: user.userId,
+      });
       await this.support.recalculateOrderTotal(orderId, manager);
       await this.support.syncOrderStatus(orderId, user, manager);
       await this.activityLogService.log(
@@ -381,18 +396,40 @@ export class OrderIntakeService {
       );
     }
 
-    // Sexdagi joy — rejimi korxona sozlamasidan (o'chirilgan/ixtiyoriy/majburiy).
-    const intakeLocation = await this.companyFieldRules.normalize(
-      order.companyId,
-      COMPANY_FIELDS.INTAKE_LOCATION,
-      dto.intakeLocation,
-      "Buyum sexning qaysi joyiga qo'yilganini kiriting",
-    );
-    if (intakeLocation !== null) {
-      order.intakeLocation = intakeLocation;
-    }
-
     const reason = order.intakeReason;
+
+    /*
+     * «SEXDAGI JOY» faqat buyum SEXDA qoladigan holatda so'raladi.
+     *
+     *   • olib kelish / qayta yuvish → buyum sexda, joy kerak ✓
+     *   • mijoz qabul qilmadi + omborga → OMBOR joyi so'raladi ✗
+     *   • mijoz qabul qilmadi + qayta yetkazish → JAVON so'raladi ✗
+     *
+     * Ilgari u har doim majburiy edi va «omborga qo'yish» tanlanganda
+     * «Buyum sexning qaysi joyiga qo'yilganini kiriting» degan xato
+     * chiqardi — ekranda esa bunday maydon yo'q edi (u boshqa taqdirga
+     * tegishli). Ya'ni tugmani bosib bo'lmasdi.
+     */
+    // Yakuniy taqdir BIR MARTA hisoblanadi: admin tanlovi > haydovchi
+    // tanlovi > standart (ombor). Ilgari u uch joyda takrorlanardi.
+    const finalDisposition =
+      reason === OrderIntakeReason.NOT_ACCEPTED
+        ? (dto.disposition ?? order.intakeDisposition ?? 'storage')
+        : null;
+    const needsIntakeLocation =
+      finalDisposition === null || finalDisposition === 'rewash';
+
+    if (needsIntakeLocation) {
+      const intakeLocation =
+        await this.companyFieldRules.normalizeIntakeLocation(
+          order.companyId,
+          dto.intakeLocation,
+          "Buyum sexning qaysi joyiga qo'yilganini tanlang",
+        );
+      if (intakeLocation !== null) {
+        order.intakeLocation = intakeLocation;
+      }
+    }
     const intakeItems = order.items.filter(
       (i) => i.itemStatus === OrderLifecycleStatus.PENDING_INTAKE,
     );
@@ -427,9 +464,7 @@ export class OrderIntakeService {
           manager,
         );
       } else if (reason === OrderIntakeReason.NOT_ACCEPTED) {
-        // Yakuniy taqdir: admin tanlovi > haydovchi tanlovi > standart (ombor).
-        const disposition =
-          dto.disposition ?? order.intakeDisposition ?? 'storage';
+        const disposition = finalDisposition;
         if (disposition === 'rewash') {
           if (!dto.category) {
             throw new BadRequestException(
@@ -447,7 +482,26 @@ export class OrderIntakeService {
             manager,
           );
         } else if (disposition === 'reschedule') {
-          // Qayta yetkazish — qadoqlangan holatga, operator-ready navbatiga.
+          /*
+           * Qayta yetkazish — qadoqlangan holatga, operator-ready navbatiga.
+           *
+           * Buyum mashinaga chiqib QAYTGAN, ya'ni eski qadoqlash javonida
+           * turmaydi. Uni qayta olib chiqadigan odam qayerdan olishini
+           * bilishi kerak, shuning uchun javon QAYTA yoziladi. Ilgari bu
+           * so'ralmasdi va ekranda eski (allaqachon noto'g'ri) javon
+           * ko'rinib turardi — buyumning jismoniy joyi yo'qolardi.
+           */
+          const rack = await this.companyFieldRules.normalizePackagingRack(
+            order.companyId,
+            dto.rackNumber,
+            'Buyum qaysi javonga qo‘yilganini tanlang',
+          );
+          if (rack !== null) {
+            for (const item of intakeItems) {
+              item.rackNumber = rack;
+            }
+            await manager.save(intakeItems);
+          }
           await this.support.moveOrderItems(
             order,
             [OrderLifecycleStatus.PENDING_INTAKE],
@@ -456,41 +510,103 @@ export class OrderIntakeService {
             manager,
           );
         } else {
-          // Ombor — qadoqlovchi keyin joyni kiritadi (mavjud oqim).
           order.storageReason =
             dto.note?.trim() || order.storageReason || 'Mijoz qabul qilmadi';
           if (dto.expectedRetrievalAt) {
             order.expectedRetrievalAt = new Date(dto.expectedRetrievalAt);
           }
-          await this.support.moveOrderItems(
-            order,
-            [OrderLifecycleStatus.PENDING_INTAKE],
-            OrderLifecycleStatus.PENDING_STORAGE,
-            user,
-            manager,
+
+          /*
+           * OMBOR JOYI shu yerda so'raladi.
+           *
+           * Qabul qiluvchi gilamni qo'lida ushlab turibdi va uni qaysi
+           * javonga qo'yishini biladi — «omborga qo'yish» deb belgilab,
+           * joyni boshqa odam keyin kiritishini kutish ortiqcha qadam.
+           * Ombordan chiqib qaytgan buyumda oldingi joy taklif qilinadi
+           * (`previous_warehouse_location`), band bo'lsa yangisi yoziladi.
+           *
+           * Joy kiritilmasa (sozlamada o'chirilgan yoki ixtiyoriy va bo'sh
+           * qoldirilgan) — eski yo'l: «omborga qo'yish kutilmoqda».
+           */
+          const place = await this.companyFieldRules.normalizeWarehouseLocation(
+            order.companyId,
+            dto.warehouseLocation,
+            'Ombordagi joyni tanlang',
           );
-          // Qadoqlovchiga «omborga joylashtiring» xabari.
-          await this.activityLogService.log(
-            {
-              orderId: order.id,
-              activityType: OrderActivityType.STORAGE_REQUESTED,
-              performedById: user.userId,
-              performedByRole: user.role,
-              metadata: { storageReason: order.storageReason },
-            },
-            manager,
-          );
+
+          if (place !== null) {
+            order.warehouseLocation = place;
+            order.storedAt = new Date();
+            order.storedById = user.userId;
+            await this.support.moveOrderItems(
+              order,
+              [OrderLifecycleStatus.PENDING_INTAKE],
+              OrderLifecycleStatus.IN_STORAGE,
+              user,
+              manager,
+            );
+            await this.activityLogService.log(
+              {
+                orderId: order.id,
+                activityType: OrderActivityType.STORAGE_CONFIRMED,
+                performedById: user.userId,
+                performedByRole: user.role,
+                metadata: {
+                  warehouseLocation: order.warehouseLocation,
+                  expectedRetrievalAt: order.expectedRetrievalAt,
+                  storageReason: order.storageReason,
+                },
+              },
+              manager,
+            );
+          } else {
+            await this.support.moveOrderItems(
+              order,
+              [OrderLifecycleStatus.PENDING_INTAKE],
+              OrderLifecycleStatus.PENDING_STORAGE,
+              user,
+              manager,
+            );
+            // «Omborga joylashtiring» xabari — joyni keyin kiritadilar.
+            await this.activityLogService.log(
+              {
+                orderId: order.id,
+                activityType: OrderActivityType.STORAGE_REQUESTED,
+                performedById: user.userId,
+                performedByRole: user.role,
+                metadata: { storageReason: order.storageReason },
+              },
+              manager,
+            );
+          }
         }
       } else {
         throw new BadRequestException('Qabul sababi aniqlanmadi');
       }
 
-      const finalDisposition =
-        reason === OrderIntakeReason.NOT_ACCEPTED
-          ? (dto.disposition ?? order.intakeDisposition ?? 'storage')
-          : null;
       order.intakeReason = null;
       order.intakeDisposition = null;
+      /*
+       * Qabul TASDIQLANDI — endi haydovchi uziladi.
+       *
+       * Ilgari u «qaytardim» bosilishi bilan uzilardi va gilam mashinada
+       * turgan bo'lsa ham tizimda hech kimda bo'lmay qolardi.
+       */
+      order.deliveryDriverId = null;
+      order.deliveryDriver = null;
+      order.returnHandedAt = null;
+      order.returnHandedById = null;
+      /*
+       * Kelib chiqish xotirasi.
+       *
+       * «Omborga qo'yish» da joyni KEYINROQ ombor xodimi kiritadi
+       * (`confirmStorage`), shuning uchun xotira o'sha paytgacha turadi —
+       * u yerda «oldingi joyga qaytaramizmi?» deb so'raladi. Qolgan
+       * taqdirlarda xotira shu yerda ishlatilib bo'ldi.
+       */
+      if (finalDisposition !== 'storage' || order.warehouseLocation) {
+        order.previousWarehouseLocation = null;
+      }
       await manager.save(order);
       await this.support.syncOrderStatus(order.id, user, manager);
 
@@ -505,6 +621,10 @@ export class OrderIntakeService {
             disposition: finalDisposition,
             itemCount: intakeItems.length,
             intakeLocation: order.intakeLocation,
+            // Qayta yetkazishda javon qayta yozilgan bo'lsa — jurnalda ham.
+            ...(finalDisposition === 'reschedule' && dto.rackNumber?.trim()
+              ? { rackNumber: dto.rackNumber.trim() }
+              : {}),
           },
         },
         manager,
@@ -1024,8 +1144,11 @@ export class OrderIntakeService {
     });
     // Faqat hali navbatga tushmagan (IN_TRANSIT) qoralama buyumlarni almashtirish
     // mumkin. Boshqa holat bo'lsa — olib kelish allaqachon yakunlangan.
+    // Chiqib ketgan buyum tekshiruvga kirmaydi — u oqimdan chiqqan.
     if (
-      existing.some((i) => i.itemStatus !== OrderLifecycleStatus.IN_TRANSIT)
+      liveOrderItems(existing).some(
+        (i) => i.itemStatus !== OrderLifecycleStatus.IN_TRANSIT,
+      )
     ) {
       throw new BadRequestException('Buyurtma buyumlari allaqachon kiritilgan');
     }
@@ -1214,6 +1337,88 @@ export class OrderIntakeService {
     return this.support.findOne(orderId);
   }
 
+  /**
+   * «Sexga topshirdim» ni BEKOR qiladi — qabul qiluvchi hali tasdiqlamagan.
+   *
+   * Topshirish IKKI TOMONLAMA: haydovchi «topshirdim» bosgani bilan
+   * mas'uliyat o'tmaydi — gilam hali mashinada yoki sex eshigida turibdi.
+   * Shuning uchun buyurtma haydovchining «Mashinada» ro'yxatida qoladi va
+   * u xato bosilgan tugmani qaytara oladi. Uzilish faqat `confirmIntake` da.
+   */
+  async undoCompletePickup(orderId: string, user: AuthUser) {
+    const order = await this.support.loadOrderWithItems(orderId);
+
+    if (order.fulfillmentMode === OrderFulfillmentMode.ON_SITE) {
+      throw new BadRequestException(
+        'Bu buyurtma joyida yuvish — haydovchi amallari qo‘llanmaydi',
+      );
+    }
+    if (order.pickupMode !== OrderLogisticsMode.DRIVER) {
+      throw new BadRequestException('Bu buyurtmani haydovchi olib kelmagan');
+    }
+    if (order.driverId && order.driverId !== user.userId) {
+      throw new ForbiddenException('Bu vazifa sizga tayinlanmagan');
+    }
+    if (
+      order.status !== OrderLifecycleStatus.PENDING_INTAKE ||
+      order.intakeReason !== OrderIntakeReason.PICKUP
+    ) {
+      throw new BadRequestException('Buyurtma sexga topshirilmagan');
+    }
+
+    // Qabul qiluvchi ish boshlagan bo'lsa (biror buyum qabul qilingan yoki
+    // «kelmadi» deb belgilangan) — bekor qilish tarixni buzadi.
+    const live = liveOrderItems(order.items ?? []);
+    const allPending =
+      live.length > 0 &&
+      live.every((i) => i.itemStatus === OrderLifecycleStatus.PENDING_INTAKE);
+    if (!allPending || live.length !== (order.items ?? []).length) {
+      throw new BadRequestException(
+        'Sex allaqachon qabul qila boshlagan — bekor qilib bo‘lmaydi',
+      );
+    }
+
+    order.status = OrderLifecycleStatus.IN_TRANSIT;
+    order.intakeReason = null;
+    order.pickedUpAt = null;
+    // Gilam mashinadan tushmagan — «Mashinaga oldim» kuchida qoladi.
+    if (!order.pickupInVanAt) order.pickupInVanAt = new Date();
+
+    await this.dataSource.transaction(async (manager) => {
+      await this.support.moveOrderItems(
+        order,
+        [OrderLifecycleStatus.PENDING_INTAKE],
+        OrderLifecycleStatus.IN_TRANSIT,
+        user,
+        manager,
+      );
+      await manager.update(
+        Order,
+        { id: order.id, companyId: order.companyId },
+        {
+          status: OrderLifecycleStatus.IN_TRANSIT,
+          intakeReason: null,
+          pickedUpAt: null,
+          pickupInVanAt: order.pickupInVanAt,
+        },
+      );
+      // Buyum qo'lga tegmagan bo'lib qoldi — va'da yana yo'q.
+      await this.refreshPromiseAfterIntake(order.id, user, manager);
+      await this.activityLogService.log(
+        {
+          orderId: order.id,
+          activityType: OrderActivityType.PICKUP_HANDOVER_UNDONE,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: { itemCount: live.length },
+        },
+        manager,
+      );
+    });
+
+    return this.support.findOne(order.id);
+  }
+
   async receiveCustomerAtIntake(
     orderId: string,
     dto: ReceiveCustomerIntakeDto,
@@ -1262,8 +1467,9 @@ export class OrderIntakeService {
       status === OrderLifecycleStatus.PENDING ||
       status === OrderLifecycleStatus.PENDING_INTAKE ||
       (isPending && status === OrderLifecycleStatus.QUEUED);
-    const editable = existing.filter((i) => isEditableDraft(i.itemStatus));
-    if (existing.some((i) => !isEditableDraft(i.itemStatus))) {
+    const live = liveOrderItems(existing);
+    const editable = live.filter((i) => isEditableDraft(i.itemStatus));
+    if (live.some((i) => !isEditableDraft(i.itemStatus))) {
       throw new BadRequestException(
         'Buyurtma buyumlari allaqachon keyingi bosqichda — tahrirlab bo‘lmaydi',
       );

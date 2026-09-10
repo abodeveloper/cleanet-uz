@@ -77,6 +77,12 @@ const TYPE_EMOJI: Record<string, string> = {
   expense_pending: '🧾',
   expense_approved: '✅',
   expense_rejected: '🚫',
+  loss_case_resolved: '⚖️',
+  loss_case_reopened: '🔓',
+  payroll_penalty_recorded: '⚠️',
+  payroll_bonus_recorded: '🎁',
+  payroll_penalty_deleted: '✅',
+  payroll_bonus_deleted: '↩️',
   // Qarz
   debt_reminder: '📅',
   // Xavfsizlik
@@ -85,6 +91,7 @@ const TYPE_EMOJI: Record<string, string> = {
   // Obuna
   subscription_expiring: '⏳',
   subscription_expired: '⛔',
+  rules_updated: '📋',
   subscription_renewed: '♻️',
   subscription_suspended: '⏸️',
   subscription_resumed: '▶️',

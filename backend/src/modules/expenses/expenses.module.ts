@@ -9,6 +9,7 @@ import { LedgerModule } from '../ledger/ledger.module';
 import { PeriodLockModule } from '../../common/services/period-lock.module';
 import { FinancialAuditModule } from '../../common/services/financial-audit.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { LossesModule } from '../losses/losses.module';
 
 @Module({
   imports: [
@@ -17,6 +18,8 @@ import { NotificationsModule } from '../notifications/notifications.module';
     PeriodLockModule,
     FinancialAuditModule,
     NotificationsModule,
+    // Tovon buyumga bog'langan bo'lsa — yo'qotish ishiga ham bog'lanadi.
+    LossesModule,
   ],
   controllers: [ExpensesController],
   providers: [ExpensesService, ExpenseReimbursementService],

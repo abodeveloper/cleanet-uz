@@ -18,9 +18,15 @@ export function fieldLabel(
  */
 const ACTION_LABEL_KEYS: Record<string, string> = {
   intake_confirm: 'settings.company.intakeRoles.title',
+  warehouse_dispatch: 'settings.company.warehouseDispatchRoles.title',
+  // Eski kodlar — jurnaldagi tarixiy yozuvlar o'qilishi kerak.
   warehouse_place: 'settings.company.warehouseRoles.title',
   dispatch_confirm: 'settings.company.dispatchRoles.title',
   order_mark_urgent: 'settings.company.urgentRoles.title',
+  expense_approve: 'settings.company.expenseApproveRoles.title',
+  loss_resolve: 'settings.company.lossResolveRoles.title',
+  order_item_remove: 'settings.company.itemRemoveRoles.title',
+  rules_edit: 'settings.company.rulesEditRoles.title',
 };
 
 /**

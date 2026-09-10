@@ -34,7 +34,7 @@ function BrandContent({
   if (collapsed) {
     return (
       <div className={cn('flex justify-center', className)}>
-        <PlatformLogo className="size-8" iconClassName="size-4" />
+        <PlatformLogo className="size-8" variant="bare" />
       </div>
     );
   }
@@ -43,13 +43,13 @@ function BrandContent({
     <div className={cn('flex min-w-0 items-center gap-2.5', large && 'gap-3', className)}>
       <PlatformLogo
         className={cn('shrink-0', large ? 'size-12' : compact ? 'size-9' : 'size-10')}
-        iconClassName={large ? 'size-6' : compact ? 'size-4' : 'size-5'}
+        variant="bare"
       />
       <div className="min-w-0">
         <p
           className={cn(
-            'truncate font-semibold tracking-tight text-sidebar-foreground',
-            large ? 'text-xl' : compact ? 'text-sm' : 'text-sm',
+            'truncate font-extrabold tracking-tighter text-sidebar-foreground',
+            large ? 'text-xl' : compact ? 'text-sm' : 'text-base',
           )}
         >
           {name}
@@ -67,7 +67,7 @@ function BrandContent({
   );
 }
 
-/** SmartWash ERP platforma brendi — login va sidebar pasti uchun */
+/** Cleanet platforma brendi — login va sidebar pasti uchun */
 export function PlatformBrand({
   collapsed,
   compact,

@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Eye,
   Gift,
+  Gavel,
   HandCoins,
   Pencil,
   Plus,
@@ -118,7 +119,7 @@ export function EmployeeAccountDetailPage() {
     kind: string;
   } | null>(null);
   const [payOpen, setPayOpen] = useState(false);
-  const [adjOpen, setAdjOpen] = useState(false);
+  const [adjKind, setAdjKind] = useState<'bonus' | 'penalty' | null>(null);
   const [editPayment, setEditPayment] = useState<EditablePayment | null>(null);
   const [breakdownPeriod, setBreakdownPeriod] = useState<{
     fromIso: string;
@@ -208,8 +209,11 @@ export function EmployeeAccountDetailPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    if (ADJUSTMENT_KINDS.has(deleteTarget.kind)) {
-      await delAdj.mutateAsync(deleteTarget.id);
+    if (deleteTarget.kind === 'bonus' || deleteTarget.kind === 'penalty') {
+      await delAdj.mutateAsync({
+        id: deleteTarget.id,
+        kind: deleteTarget.kind,
+      });
     } else {
       await del.mutateAsync(deleteTarget.id);
     }
@@ -226,9 +230,13 @@ export function EmployeeAccountDetailPage() {
           <div className="flex flex-wrap gap-2">
             {data && canEditPayment && (
               <>
-                <Button variant="outline" onClick={() => setAdjOpen(true)}>
+                <Button variant="outline" onClick={() => setAdjKind('bonus')}>
                   <Gift className="size-4" />
-                  {t('payroll.adjustment.open')}
+                  {t('payroll.adjustment.openBonus')}
+                </Button>
+                <Button variant="outline" onClick={() => setAdjKind('penalty')}>
+                  <Gavel className="size-4" />
+                  {t('payroll.adjustment.openPenalty')}
                 </Button>
                 <Button onClick={openCreate}>
                   <Plus className="size-4" />
@@ -598,14 +606,18 @@ export function EmployeeAccountDetailPage() {
             payment={editPayment}
           />
 
-          <RecordAdjustmentDialog
-            open={adjOpen}
-            onOpenChange={setAdjOpen}
-            workerId={data.workerId}
-            workerName={data.workerName}
-            workerRole={data.role}
-          />
-
+          {adjKind ? (
+            <RecordAdjustmentDialog
+              open
+              kind={adjKind}
+              onOpenChange={(open) => {
+                if (!open) setAdjKind(null);
+              }}
+              workerId={data.workerId}
+              workerName={data.workerName}
+              workerRole={data.role}
+            />
+          ) : null}
           {breakdownPeriod ? (
             <WorkerPayBreakdownDialog
               open
@@ -624,22 +636,27 @@ export function EmployeeAccountDetailPage() {
               if (!v) setDeleteTarget(null);
             }}
             title={
-              deleteTarget && ADJUSTMENT_KINDS.has(deleteTarget.kind)
-                ? t('payroll.adjustment.deleteTitle')
-                : t('payroll.accounts.deletePaymentTitle')
+              deleteTarget?.kind === 'bonus'
+                ? t('payroll.adjustment.deleteTitleBonus')
+                : deleteTarget?.kind === 'penalty'
+                  ? t('payroll.adjustment.deleteTitlePenalty')
+                  : t('payroll.accounts.deletePaymentTitle')
             }
             description={
-              deleteTarget && ADJUSTMENT_KINDS.has(deleteTarget.kind)
-                ? t('payroll.adjustment.deleteDesc', {
-                    type: t(`payroll.accounts.${deleteTarget.kind}`),
+              deleteTarget?.kind === 'bonus'
+                ? t('payroll.adjustment.deleteDescBonus', {
                     amount: formatMoney(deleteTarget.amount),
                   })
-                : t('payroll.accounts.deletePaymentDesc', {
-                    type: deleteTarget
-                      ? t(`payroll.accounts.${deleteTarget.kind}`)
-                      : '',
-                    amount: formatMoney(deleteTarget?.amount ?? '0'),
-                  })
+                : deleteTarget?.kind === 'penalty'
+                  ? t('payroll.adjustment.deleteDescPenalty', {
+                      amount: formatMoney(deleteTarget.amount),
+                    })
+                  : t('payroll.accounts.deletePaymentDesc', {
+                      type: deleteTarget
+                        ? t(`payroll.accounts.${deleteTarget.kind}`)
+                        : '',
+                      amount: formatMoney(deleteTarget?.amount ?? '0'),
+                    })
             }
             isLoading={del.isPending || delAdj.isPending}
             onConfirm={handleDelete}

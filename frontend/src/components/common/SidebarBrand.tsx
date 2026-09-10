@@ -20,16 +20,16 @@ export function SidebarBrand({ collapsed, user, className }: SidebarBrandProps) 
     if (collapsed) {
       return (
         <div className={cn('flex justify-center', className)}>
-          <PlatformLogo className="size-10" iconClassName="size-5" />
+          <PlatformLogo className="size-10" variant="bare" />
         </div>
       );
     }
 
     return (
       <div className={cn('flex min-w-0 items-center gap-3', className)}>
-        <PlatformLogo className="size-10" iconClassName="size-5" />
+        <PlatformLogo className="size-10" variant="bare" />
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold tracking-tight text-sidebar-foreground">
+          <p className="truncate text-base font-extrabold tracking-tighter text-sidebar-foreground">
             {t('common.brand.shortName')}
           </p>
           <p className="truncate text-[11px] text-sidebar-foreground/45">

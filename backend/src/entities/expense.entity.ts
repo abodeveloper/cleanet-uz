@@ -35,6 +35,16 @@ export class Expense extends BaseTenantEntity {
   @JoinColumn({ name: 'order_item_id' })
   orderItem: OrderItem | null;
 
+  /**
+   * Tovon qaysi YO'QOTISH ISHIGA tegishli.
+   *
+   * Buyum bog'lanishidan aniqroq: bitta buyum topilib, keyin yana yo'qolishi
+   * mumkin — o'shanda ikkita ish bo'ladi va qaysi tovon qaysinikiligi faqat
+   * shu ustundan bilinadi. `order_item_id` ataylab saqlanadi (eski yozuvlar).
+   */
+  @Column({ name: 'loss_case_id', type: 'uuid', nullable: true })
+  lossCaseId: string | null;
+
   @Column({ name: 'receipt_url', type: 'text', nullable: true })
   receiptUrl: string | null;
 

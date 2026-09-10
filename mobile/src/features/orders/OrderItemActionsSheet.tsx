@@ -1,3 +1,4 @@
+import { RackPicker } from './SlotPicker';
 import {
   PackageCheck,
   Pencil,
@@ -446,11 +447,10 @@ function RackSheet({
       title={t('orderDetail.correction.editRack')}
       subtitle={t('orderDetail.correction.rackDescription')}
     >
-      <TextField
+      <RackPicker
         label={t('itemWorkflow.rackNumber')}
-        placeholder={t('itemWorkflow.rackPlaceholder')}
         value={rackNumber}
-        onChangeText={setRackNumber}
+        onChange={setRackNumber}
       />
       <Button
         label={t('orderDetail.correction.submit')}

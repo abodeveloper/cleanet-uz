@@ -59,7 +59,22 @@ export interface Order {
   };
 }
 
-export interface OrderItem {
+/**
+ * CHIQIB KETGAN buyumning izohi. Backend uni faqat `lost`/`cancelled`
+ * buyumda yuboradi (`terminalItemFields`), `resolveTerminalItem` esa
+ * shundan «kelmadi / yo'qolgan / bekor qilingan» degan javobni chiqaradi.
+ *
+ * Uchta maydon HAR BIR ro'yxatga kerak: ilgari javobda faqat `itemStatus`
+ * bo'lgani uchun ekranda «nima bo'ldi?» degan savol javobsiz qolardi.
+ */
+export interface TerminalItemFields {
+  /** Yo'qolishdan OLDINGI bosqich — «qayerda yo'qoldi» degan javob. */
+  lostFromStatus?: string | null;
+  lostReason?: string | null;
+  cancelReason?: string | null;
+}
+
+export interface OrderItem extends TerminalItemFields {
   id: string;
   shortId: string;
   itemStatus: string;
@@ -103,7 +118,7 @@ export interface OrderItem {
   packagingStartedAt?: string | null;
 }
 
-export interface DriverTaskItem {
+export interface DriverTaskItem extends TerminalItemFields {
   id: string;
   shortId: string;
   itemStatus: string;
@@ -138,6 +153,12 @@ export interface DriverTask {
   urgentReason?: string | null;
   /** Mijozga berilgan va'da muddati — badge va navbat uchun. */
   promisedAt?: string | null;
+  /**
+   * Haydovchi sexga qaytardi, sex hali TASDIQLAMADI. Gilam mashinada
+   * bo'lishi mumkin, shuning uchun vazifa haydovchida turadi va u bekor
+   * qila oladi.
+   */
+  returnHandedAt?: string | null;
   phase: 'pickup' | 'delivery' | 'pickup-done';
   notes: string | null;
   driverNote?: string | null;
@@ -284,7 +305,23 @@ export interface QueueItem {
   width: string | null;
   length: string | null;
   rackNumber: string | null;
+  /**
+   * Shu buyurtmaning BOSHQA buyumlari turgan javonlar (joy → nechta
+   * buyum). Katta buyurtma bir javonga sig'maydi, shuning uchun ro'yxat
+   * to'liq beriladi — aks holda buyurtmaning yarmi qayerdaligi
+   * ko'rinmay qolardi.
+   */
+  orderRacks?: Array<{ code: string; itemCount: number }>;
+  /**
+   * Keyingi buyumga TAKLIF — buyurtmaning OXIRGI qo'yilgan javoni.
+   * Majburiy emas: joy to'lib qolgan bo'lishi mumkin.
+   */
+  orderRackNumber?: string | null;
   dryingLocation?: string | null;
+  /** Shu buyurtmaning boshqa buyumlari quriyotgan joylar (joy → nechta). */
+  orderDryingSlots?: Array<{ code: string; itemCount: number }>;
+  /** Quritish joyi taklifi — buyurtmaning OXIRGI qo'yilgan joyi. */
+  orderDryingLocation?: string | null;
   /** Buyurtmaning sexdagi joyi (javon bo'lmaganda ko'rsatiladi). */
   intakeLocation?: string | null;
   workerName?: string | null;
@@ -378,6 +415,8 @@ export interface ItemDetail {
   lostReason?: string | null;
   lostFromStatus?: string | null;
   lostAt?: string | null;
+  /** Bekor qilingan buyumning sababi (`itemStatus === 'cancelled'`). */
+  cancelReason?: string | null;
   /**
    * Yo'qotish bo'yicha MOLIYAVIY yechim. `null` — buyum yo'qolmagan.
    * Tovon va jarima ataylab avtomatik emas: summa mijoz bilan kelishiladi,
@@ -385,6 +424,8 @@ export interface ItemDetail {
    * HOLAT ko'rsatiladi, majburlanmaydi.
    */
   lossResolution?: {
+    /** Yo'qotish ishi ID — `/losses/:id` ga o'tish uchun. */
+    caseId?: string;
     compensatedAmount: string;
     penaltyAmount: string;
     /** Mijozga to'langan minus xodimdan undirilgan — korxona zarari. */
@@ -457,10 +498,23 @@ export interface OperatorReadyOrder {
   deliveryMode?: 'driver' | 'customer';
   deliveryDriverId?: string | null;
   deliveryDriverName?: string | null;
+  /**
+   * Ombordagi javon raqami — buyum SHU YERDA turibdi.
+   * Sexdan berilguncha tozalanmaydi: buyumni javondan olib keladigan
+   * odamga joy kerak. Bo'sh bo'lsa buyurtma ombordan chiqmayapti.
+   */
+  warehouseLocation?: string | null;
+  /**
+   * Omborga qo'yilgan vaqt — ombordaligining ASOSIY belgisi (joy maydoni
+   * sozlamada o'chirilgan bo'lsa joy bo'sh keladi).
+   */
+  storedAt?: string | null;
+  /** Ombordan olib berish uchun kelishilgan sana. */
+  expectedRetrievalAt?: string | null;
   workshopReleasedAt?: string | null;
   workshopDispatchStaffAt?: string | null;
   workshopDispatchDriverAt?: string | null;
-  items?: {
+  items?: (TerminalItemFields & {
     id: string;
     shortId: string;
     serviceId?: string;
@@ -476,7 +530,7 @@ export interface OperatorReadyOrder {
     rackNumber: string | null;
     dryingLocation?: string | null;
     intakeLocation?: string | null;
-  }[];
+  })[];
   customer: {
     fullName: string;
     phoneNumber: string | null;
@@ -508,6 +562,14 @@ export interface IntakeOrder {
   pickupMode?: 'driver' | 'customer' | null;
   intakeReason: 'pickup' | 'rework' | 'not_accepted' | null;
   intakeDisposition: 'storage' | 'rewash' | 'reschedule' | null;
+  /**
+   * Buyum sexdan chiqqanda OMBORNING qaysi joyidan olingan edi.
+   * To'lgan bo'lsa — u ombordan chiqqan, ya'ni odatda omborga qaytadi va
+   * qabulda o'sha joy taklif qilinadi.
+   */
+  previousWarehouseLocation?: string | null;
+  /** Haydovchi qaytardi, qabul hali tasdiqlanmagan. */
+  returnHandedAt?: string | null;
   itemCount: number;
   servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
   totalAmount?: string | null;
@@ -529,7 +591,7 @@ export interface IntakeOrder {
   expectedRetrievalAt?: string | null;
   createdAt?: string | null;
   driverName?: string | null;
-  items?: {
+  items?: (TerminalItemFields & {
     id: string;
     shortId: string;
     serviceId?: string;
@@ -543,13 +605,15 @@ export interface IntakeOrder {
     width: string | null;
     length: string | null;
     isRewash: boolean;
+    /** Oldingi qadoqlash javoni — qaytganda «oldingi joyga?» taklifi. */
+    rackNumber?: string | null;
     defectNote: string | null;
     defectPhotos: string[];
     rewashReason: string | null;
     rewashCategory: string | null;
     rewashExtraCategories: string[];
     rewashPhotos: string[];
-  }[];
+  })[];
   customer: {
     id: string;
     fullName: string;
@@ -567,17 +631,24 @@ export interface WarehouseOrder {
   /** Shoshilinch sababi — xodim nima uchun shoshilayotganini ko'radi. */
   urgentReason?: string | null;
   promisedAt?: string | null;
+  /** Mijoz bilan kelishilgan yetkazish vaqti — taxminiy sanadan ustun. */
   deliveryScheduledAt?: string | null;
+  deliveryDriverName?: string | null;
   totalAmount: string;
   itemCount: number;
   servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
   notes?: string | null;
+  /**
+   * Buyum ombordan chiqib qaytgan bo'lsa — oldingi joyi. Joylashtirishda
+   * taklif qilinadi («oldingi joyga qaytaramizmi?»).
+   */
+  previousWarehouseLocation?: string | null;
   warehouseLocation?: string | null;
   storageReason?: string | null;
   storedAt?: string | null;
   expectedRetrievalAt?: string | null;
   storedByName?: string | null;
-  items?: {
+  items?: (TerminalItemFields & {
     id: string;
     shortId: string;
     serviceId?: string;
@@ -593,7 +664,7 @@ export interface WarehouseOrder {
     rackNumber: string | null;
     dryingLocation?: string | null;
     intakeLocation?: string | null;
-  }[];
+  })[];
   customer: {
     id: string;
     fullName: string;
@@ -603,13 +674,46 @@ export interface WarehouseOrder {
 }
 
 export interface WarehouseCounts {
+  /** Olib berish muddati bo'yicha — tanlangan BO'LIM ichida. */
   overdue: number;
   today: number;
   upcoming: number;
   total: number;
+  /**
+   * Bo'lim sonlari — holat filtridan MUSTAQIL. Ombor sahifasida ikki xil
+   * ish bor: «omborga qo'yish» (bajariladigan navbat) va «omborda»
+   * (turgan zaxira); ularning sonlari bir-birini o'zgartirmasligi kerak.
+   */
+  pendingStorage: number;
+  inStorage: number;
 }
 
 /** «Ish jarayoni» menyusidagi navbat badge'lari. */
+/**
+ * Buyurtmalar ro'yxati ustidagi chiplar uchun sonlar — uch o'q bo'yicha
+ * (bosqich → tur → diqqat). Har son o'zidan YUQORIDAGI o'qlarni hisobga
+ * oladi, shuning uchun chipdagi raqam bosilgandan keyingi ro'yxat uzunligi
+ * bilan bir xil bo'ladi.
+ */
+export interface OrderViewCounts {
+  /** Jarayonda (yopilmagan). */
+  open: number;
+  /** Yopilgan (completed/cancelled) — arxiv. */
+  closed: number;
+  /** Joriy bosqichdagi sex buyurtmalari. */
+  workshop: number;
+  /** Joriy bosqichdagi joyida yuvish buyurtmalari. */
+  onSite: number;
+  /** Joriy bosqich va turdagi: muddati o'tgan. */
+  overdue: number;
+  /** Joriy bosqich va turdagi: muddati bugun. */
+  today: number;
+  /** Joriy bosqich va turdagi: shoshilinch. */
+  urgent: number;
+  /** Joriy bosqich va turdagi: tezkor. */
+  express: number;
+}
+
 export interface OpsQueueCounts {
   /**
    * Shoshilinch, hali yopilmagan buyurtmalar. Sidebar «Buyurtmalar»
@@ -633,6 +737,13 @@ export interface OpsQueueCounts {
   warehouse: number;
   /** Ombordan olib berish muddati o'tganlar. */
   warehouseOverdue: number;
+  /**
+   * Yopilmagan yo'qotish ishlari. Ruxsati bo'lmagan xodimda kelmaydi —
+   * shuning uchun ixtiyoriy.
+   */
+  losses?: number;
+  /** Tergov muddati o'tgan ishlar — badge'ni qizil qiladi. */
+  lossesOverdue?: number;
 }
 
 export interface OperatorReadyCounts {
@@ -651,7 +762,10 @@ export interface DriverPhaseStagesSummary {
   pool: number;
   assigned: number;
   en_route: number;
-  /** Olib kelish: haydovchi buyumlarni yozgan, hali sexga topshirmagan. */
+  /**
+   * Mashinada. Olib kelishda — buyumlar yozilgan, hali sexga
+   * topshirilmagan; yetkazishda — sexdan olingan, hali yo'lga chiqilmagan.
+   */
   in_van?: number;
 }
 
@@ -733,6 +847,23 @@ export interface OrderDetail {
   intakeDisposition?: 'storage' | 'rewash' | 'reschedule' | null;
   /** Sexdagi joy — qabulda kiritiladi (rejimi korxona sozlamasidan). */
   intakeLocation?: string | null;
+  /**
+   * Ombordagi javon raqami — buyum SHU YERDA turibdi. Sexdan
+   * berilguncha tozalanmaydi: uni javondan olib keladigan odamga joy kerak.
+   */
+  warehouseLocation?: string | null;
+  /**
+   * Omborga jismonan qo'yilgan vaqt — buyum ombordaligining ASOSIY
+   * belgisi. Joy maydoni sozlamada o'chirilgan korxonada `warehouseLocation`
+   * bo'sh bo'ladi-yu, gilam baribir javonda turadi.
+   */
+  storedAt?: string | null;
+  /** Omborga qo'yish sababi (mijoz ta'mir qilyapti va h.k.). */
+  storageReason?: string | null;
+  /** Omborga qo'yishda kiritilgan TAXMINIY olib berish sanasi. */
+  expectedRetrievalAt?: string | null;
+  /** Sexdan berib yuborilgan vaqt — buyum javondan aynan o'shanda olinadi. */
+  workshopReleasedAt?: string | null;
   cancelReasonCategory?: string | null;
   cancelReason?: string | null;
   cancelledFromStatus?: string | null;

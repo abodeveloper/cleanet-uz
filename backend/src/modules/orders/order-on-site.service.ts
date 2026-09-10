@@ -22,6 +22,7 @@ import { AuthUser } from '../../common/interfaces/auth.interface';
 import { TenantService } from '../../common/services/tenant.service';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 import { clearItemStageLocations } from '../../common/utils/item-stage-locations.util';
+import { liveOrderItems } from '../../common/utils/order-items.util';
 import {
   resolvePagination,
   buildPaginatedResult,
@@ -301,14 +302,21 @@ export class OrderOnSiteService {
           isLead:
             order.onSiteWasherId === user.userId ||
             lead?.workerId === user.userId,
-          // Qayta tashrif: buyumlar hali tanlanmagan (yuvuvchi joyida belgilaydi)
-          rewashVisitPendingSelection:
-            order.intakeReason === OrderIntakeReason.REWORK &&
-            (order.items ?? []).length > 0 &&
-            (order.items ?? []).every(
-              (i) => i.itemStatus === OrderLifecycleStatus.COMPLETED,
-            ) &&
-            !(order.items ?? []).some((i) => i.isRewash),
+          // Qayta tashrif: buyumlar hali tanlanmagan (yuvuvchi joyida
+          // belgilaydi). Sanoq TIRIK buyumlar bo'yicha — bitta bekor
+          // qilingan buyum «hammasi yakunlangan» shartini buzib, qayta
+          // tashrif oynasini jimgina yopib qo'yardi.
+          rewashVisitPendingSelection: (() => {
+            const live = liveOrderItems(order.items);
+            return (
+              order.intakeReason === OrderIntakeReason.REWORK &&
+              live.length > 0 &&
+              live.every(
+                (i) => i.itemStatus === OrderLifecycleStatus.COMPLETED,
+              ) &&
+              !live.some((i) => i.isRewash)
+            );
+          })(),
           createdAt: order.createdAt,
           updatedAt: order.updatedAt,
           pickupScheduledAt: order.pickupScheduledAt,
@@ -600,7 +608,7 @@ export class OrderOnSiteService {
       where: { orderId, companyId },
     });
     if (
-      existing.some(
+      liveOrderItems(existing).some(
         (i) =>
           i.itemStatus !== OrderLifecycleStatus.IN_TRANSIT &&
           i.itemStatus !== OrderLifecycleStatus.PENDING,
@@ -781,13 +789,15 @@ export class OrderOnSiteService {
     if (rewashOpen.length > 0) {
       return this.startOnSiteRewashWork(orderId, user);
     }
-    // Qayta tashrif: buyum tanlash kerak — bo‘sh start-work bilan ochilmasin
+    // Qayta tashrif: buyum tanlash kerak — bo‘sh start-work bilan ochilmasin.
+    // Shart TIRIK buyumlar bo'yicha: bitta bekor qilingan buyum «hammasi
+    // yakunlangan» ni buzib, to'siqni jimgina ochib yuborardi (kartadagi
+    // `rewashVisitPendingSelection` bilan bir xil qoida).
+    const liveEarly = liveOrderItems(existingEarly);
     if (
       order.intakeReason === OrderIntakeReason.REWORK &&
-      existingEarly.length > 0 &&
-      existingEarly.every(
-        (i) => i.itemStatus === OrderLifecycleStatus.COMPLETED,
-      )
+      liveEarly.length > 0 &&
+      liveEarly.every((i) => i.itemStatus === OrderLifecycleStatus.COMPLETED)
     ) {
       throw new BadRequestException(
         'Avval qayta yuviladigan buyumlarni tanlang (qayta yuvishni boshlash)',
@@ -813,7 +823,7 @@ export class OrderOnSiteService {
           i.itemStatus === OrderLifecycleStatus.PENDING,
       );
       if (
-        existingEarly.some(
+        liveOrderItems(existingEarly).some(
           (i) =>
             i.itemStatus !== OrderLifecycleStatus.PENDING &&
             i.itemStatus !== OrderLifecycleStatus.IN_TRANSIT &&
@@ -909,7 +919,7 @@ export class OrderOnSiteService {
 
     const existing = existingEarly;
     if (
-      existing.some(
+      liveOrderItems(existing).some(
         (i) =>
           i.itemStatus !== OrderLifecycleStatus.PENDING &&
           i.itemStatus !== OrderLifecycleStatus.IN_TRANSIT &&
@@ -1079,7 +1089,11 @@ export class OrderOnSiteService {
     const items = await this.itemRepo.find({
       where: { orderId, companyId },
     });
-    if (items.some((i) => i.itemStatus !== OrderLifecycleStatus.WASHING)) {
+    if (
+      liveOrderItems(items).some(
+        (i) => i.itemStatus !== OrderLifecycleStatus.WASHING,
+      )
+    ) {
       throw new BadRequestException(
         'Ba’zi buyumlar allaqachon yakunlangan — ishni bekor qilib bo‘lmaydi',
       );

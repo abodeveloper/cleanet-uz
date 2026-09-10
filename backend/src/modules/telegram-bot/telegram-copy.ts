@@ -142,7 +142,7 @@ export const COPY = {
     ].join('\n'),
 
   /**
-   * Platforma: SmartWash brendi.
+   * Platforma: Cleanet brendi.
    * Korxona boti: korxona nomi (masalan «Abbos korxonasi»).
    */
   customerWelcome: (
@@ -513,7 +513,7 @@ export const COPY = {
     [
       title('👷', 'Xodim boti'),
       '',
-      'Xodim funksiyalari SmartWash platforma botida.',
+      'Xodim funksiyalari Cleanet platforma botida.',
       muted('Korxona boti faqat mijozlar uchun.'),
     ].join('\n'),
 
@@ -608,7 +608,7 @@ export const COPY = {
     [
       title('✅', 'Test muvaffaqiyatli'),
       '',
-      'SmartWash boti va webhook ishlayapti.',
+      'Cleanet boti va webhook ishlayapti.',
     ].join('\n'),
 
   keyboardClosed: () => muted('Klaviatura yopildi…'),

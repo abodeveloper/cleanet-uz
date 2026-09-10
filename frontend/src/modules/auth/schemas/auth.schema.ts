@@ -48,6 +48,13 @@ const numberInRange = (min: number, max: number) =>
     { message: `${min}–${max} oralig'ida butun son kiriting` },
   );
 
+/** «Chiziqli + tezkor» joylar — quritish va sexga qabul uchun bir xil. */
+const expressSlotsSchema = z.object({
+  enabled: z.boolean(),
+  rows: numberInRange(1, 26),
+  express: z.array(z.string()),
+});
+
 const actionRoleGrantSchema = z.object({
   // Har amalning o'z rollari bor (sexga qabul — qadoqlovchi/yuvuvchi,
   // shoshilinch — operator/kassir), shuning uchun ro'yxat umumiy.
@@ -81,13 +88,16 @@ export const companySettingsSchema = z
     /** Sexga qabul — rollar va ixtiyoriy tanlangan xodimlar. */
     intakePermissions: actionPermissionSchema,
     /** Omborga joylashtirish — rollar va ixtiyoriy tanlangan xodimlar. */
-    warehousePermissions: actionPermissionSchema,
+    warehouseDispatchPermissions: actionPermissionSchema,
     /** Sexdan berib yuborish — rollar va ixtiyoriy tanlangan xodimlar. */
-    dispatchPermissions: actionPermissionSchema,
     /** Shoshilinchga olish — rollar va ixtiyoriy tanlangan xodimlar. */
     urgentPermissions: actionPermissionSchema,
     /** Chiqimni tasdiqlash — rollar va ixtiyoriy tanlangan xodimlar. */
     expenseApprovePermissions: actionPermissionSchema,
+    /** Yo'qotish ishini yopish — rollar va ixtiyoriy tanlangan xodimlar. */
+    lossResolvePermissions: actionPermissionSchema,
+    /** Xato kiritilgan buyum qatorini o‘chirish. */
+    itemRemovePermissions: actionPermissionSchema,
     /** «Jismoniy joy» maydonlarining rejimi. */
     fieldRules: z.object({
       intake_location: z.enum(['off', 'optional', 'required']),
@@ -108,6 +118,7 @@ export const companySettingsSchema = z
       debt_notice_days: numberInRange(0, 30),
       promise_notice_days: numberInRange(0, 14),
       quality_call_hour: numberInRange(0, 23),
+      loss_investigation_days: numberInRange(0, 60),
       express_wait_minutes: numberInRange(5, 480),
       express_stage_minutes: numberInRange(5, 1440),
       urgent_wait_minutes: numberInRange(5, 480),
@@ -116,8 +127,32 @@ export const companySettingsSchema = z
       express_lead_days: numberInRange(0, 30),
       promise_hour: numberInRange(0, 23),
     }),
+    /**
+     * Qadoqlash javoni katak to'ri. O'chirilgan bo'lsa javon raqami
+     * erkin matn bo'lib qoladi (bugungi xatti-harakat).
+     */
+    packagingRacks: z.object({
+      enabled: z.boolean(),
+      /** `grid` — qator × joy (A1…C4); `linear` — bitta qator (A, B, C…). */
+      mode: z.enum(['grid', 'linear']),
+      /** Matritsada — qatorlar soni; chiziqlida — JOYLAR soni. */
+      rows: numberInRange(1, 26),
+      columns: numberInRange(1, 26),
+    }),
+    /**
+     * Quritish joylari va sexdagi qabul joyi — HAR DOIM chiziqli, shuning
+     * uchun `mode` yo'q. `express` — «tezkor uchun» belgilangan kodlar.
+     */
+    dryingLocations: expressSlotsSchema,
+    intakeLocations: expressSlotsSchema,
+    /** Ombor joylari — bir xil forma, lekin `express` ishlatilmaydi. */
+    warehouseLocations: expressSlotsSchema,
     /** Va'da muddati avtomatik hisoblansinmi. */
     autoPromiseEnabled: z.boolean(),
+    /** Ichki tartib-qoidalar bo'limi ishlatilsinmi. */
+    internalRulesEnabled: z.boolean(),
+    /** Tartib-qoidalarni tahrirlash — rollar va ixtiyoriy tanlangan xodimlar. */
+    rulesEditPermissions: actionPermissionSchema,
     /** Buyurtma tarixi saqlash muddati. Bo'sh yoki 0 = cheksiz. */
     orderHistoryRetentionDays: z.string().refine(
       (val) => {

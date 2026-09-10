@@ -39,7 +39,7 @@ async function registerDevice(): Promise<string | null> {
 
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {
-      name: 'SmartWash',
+      name: 'Cleanet',
       importance: Notifications.AndroidImportance.HIGH,
       lightColor: '#14d34b',
     });

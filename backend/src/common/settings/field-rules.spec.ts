@@ -12,8 +12,9 @@ const INTAKE = COMPANY_FIELDS.INTAKE_LOCATION;
 const RACK = COMPANY_FIELDS.PACKAGING_RACK;
 
 describe('maydon rejimlari', () => {
-  it('defaultlar — sozlamasiz korxonada hammasi majburiy', () => {
-    expect(COMPANY_FIELD_DEFAULTS[INTAKE]).toBe('required');
+  it('defaultlar — sexdagi joy off, qolganlari majburiy', () => {
+    // Sexdagi joy YANGI maydon: default off — eski oqimni majburlamasin.
+    expect(COMPANY_FIELD_DEFAULTS[INTAKE]).toBe('off');
     expect(COMPANY_FIELD_DEFAULTS[COMPANY_FIELDS.DRYING_LOCATION]).toBe(
       'required',
     );
@@ -31,7 +32,7 @@ describe('maydon rejimlari', () => {
   it('noto‘g‘ri rejim e’tiborsiz qoldiriladi', () => {
     expect(
       resolveFieldMode(INTAKE, { [INTAKE]: 'majburiy' as never }),
-    ).toBe('required');
+    ).toBe('off');
   });
 
   it('barcha maydonlar hisoblanadi (mijozga shu ketadi)', () => {

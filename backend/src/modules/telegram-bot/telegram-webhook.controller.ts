@@ -36,7 +36,7 @@ export class TelegramWebhookController {
     private readonly companyRepo: Repository<Company>,
   ) {}
 
-  /** SmartWash platforma boti (xodim + default mijoz). */
+  /** Cleanet platforma boti (xodim + default mijoz). */
   @Public()
   @Post('webhook')
   @HttpCode(200)

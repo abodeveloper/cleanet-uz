@@ -77,6 +77,8 @@ function buildDriverEntries(t: (key: string) => string): GlossaryEntry[] {
     pickupAccepted: t('tasks.driver.taskStatus.pickupAccepted'),
     deliveryScheduled: t('tasks.driver.taskStatus.deliveryScheduled'),
     deliveryEnRoute: t('tasks.driver.taskStatus.deliveryEnRoute'),
+    deliveryInVan: t('tasks.driver.taskStatus.deliveryInVan'),
+    deliveryPendingIntake: t('tasks.driver.taskStatus.deliveryPendingIntake'),
     deliveryDone: t('tasks.driver.taskStatus.deliveryDone'),
   };
 
@@ -112,9 +114,19 @@ function buildDriverEntries(t: (key: string) => string): GlossaryEntry[] {
       description: t('statusGlossary.driver.deliveryScheduled'),
     },
     {
+      badgeStatus: 'driver_delivery_in_van',
+      label: taskLabels.deliveryInVan,
+      description: t('statusGlossary.driver.deliveryInVan'),
+    },
+    {
       badgeStatus: 'driver_delivery_en_route',
       label: taskLabels.deliveryEnRoute,
       description: t('statusGlossary.driver.deliveryEnRoute'),
+    },
+    {
+      badgeStatus: 'driver_delivery_pending_intake',
+      label: taskLabels.deliveryPendingIntake,
+      description: t('statusGlossary.driver.deliveryPendingIntake'),
     },
     {
       badgeStatus: 'driver_delivery_done',

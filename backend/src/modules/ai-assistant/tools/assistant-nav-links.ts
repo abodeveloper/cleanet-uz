@@ -176,6 +176,15 @@ const PAGES: PageDef[] = [
     label: 'Ish haqim',
     roles: [...FIELD, UserRole.OPERATOR, UserRole.CASHIER],
   },
+  { href: '/rules', label: 'Tartib-qoidalar', roles: ALL_COMPANY },
+  // Yo'qotish ishlari — sozlanadigan amal (`loss_resolve`). Zaxira
+  // lug'atda SOZLAMADA TANLASH MUMKIN bo'lgan rollar turadi (default
+  // faqat rahbar): server har bir yo'lni baribir qayta tekshiradi.
+  {
+    href: '/losses',
+    label: 'Yo‘qotishlar',
+    roles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR, UserRole.CASHIER],
+  },
   {
     href: '/settings',
     label: 'Sozlamalar',
@@ -254,6 +263,7 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/my-account': '/my-account',
   '/my-penalties': '/my-penalties',
   '/my-reports': '/my-reports',
+  '/losses': '/losses',
 };
 
 function pageByHref(href: string): PageDef | undefined {

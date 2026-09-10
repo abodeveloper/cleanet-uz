@@ -13,8 +13,16 @@ export function Table({
     <div
       className={cn(
         "table-scroll relative w-full overflow-auto",
+        /*
+          `overflow-hidden` QO'YILMAYDI: `cn` (tailwind-merge) qarama-qarshi
+          utilitalardan OXIRGISINI qoldiradi, ya'ni u yuqoridagi
+          `overflow-auto` ni o'chirib, jadvalni kesib qo'yardi — tor
+          ekranda o'ng ustunlarga umuman yetib bo'lmasdi. Burchaklarni
+          `rounded-xl` o'zi ham qirqadi, chunki scroll konteyner ham
+          border-radius bo'yicha klip qiladi.
+        */
         inset &&
-          "overflow-hidden rounded-xl border-x border-foreground/10 [&_thead]:bg-muted/70 [&_thead_tr]:border-b [&_thead_tr]:border-foreground/12 [&_tbody_tr]:border-b [&_tbody_tr]:border-foreground/10 [&_tbody_tr:last-child]:border-b",
+          "rounded-xl border-x border-foreground/10 [&_thead]:bg-muted/70 [&_thead_tr]:border-b [&_thead_tr]:border-foreground/12 [&_tbody_tr]:border-b [&_tbody_tr]:border-foreground/10 [&_tbody_tr:last-child]:border-b",
       )}
     >
       <table

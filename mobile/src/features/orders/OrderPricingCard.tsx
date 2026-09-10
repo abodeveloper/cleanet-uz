@@ -9,6 +9,7 @@ import {
 } from 'lucide-react-native';
 import { View } from 'react-native';
 import type { OrderDetail } from '@/modules/orders';
+import { isTerminalItemStatus } from '@/modules/orders/utils/terminal-item';
 import { Card, CardHeader, Divider, Text } from '~/components/ui';
 import { useTranslation } from '~/i18n';
 import {
@@ -17,6 +18,8 @@ import {
 } from '~/lib/order-discount';
 import { formatMoney, formatSqMeterLabel } from '~/lib/format';
 import { formatShortId } from '~/lib/short-id';
+import { cn } from '~/lib/utils';
+import { TerminalItemBadge, TerminalItemNote } from './TerminalItemNote';
 import {
   computeItemLineTotal,
   isPricePending,
@@ -54,10 +57,17 @@ export function OrderPricingCard({ order }: { order: OrderDetail }) {
       unitPrice: resolveEffectiveUnitPrice(item, service, overrides),
       lineTotal: computeItemLineTotal(item, service, overrides),
       pending: isPricePending(item, service),
+      // Chiqib ketgan buyum (yo'qolgan / bekor qilingan) — mijoz u
+      // uchun to'lamaydi, shuning uchun qatorda belgilanadi va
+      // jamiga QO'SHILMAYDI.
+      removed: isTerminalItemStatus(item.itemStatus),
     };
   });
 
-  const subtotal = lines.reduce((sum, line) => sum + (line.lineTotal ?? 0), 0);
+  const subtotal = lines.reduce(
+    (sum, line) => (line.removed ? sum : sum + (line.lineTotal ?? 0)),
+    0,
+  );
   const { percent, amount } = resolveOrderDiscountInputs(order);
   const { percentDeduction, amountDeduction } = computeOrderDiscountBreakdown(
     subtotal,
@@ -74,17 +84,24 @@ export function OrderPricingCard({ order }: { order: OrderDetail }) {
       <CardHeader title={t('orderDetail.pricing.title')} icon={Receipt} />
 
       <View className="gap-2.5">
-        {lines.map(({ item, unitPrice, lineTotal, pending }) => (
+        {lines.map(({ item, unitPrice, lineTotal, pending, removed }) => (
           <View key={item.id} className="gap-0.5">
             <View className="flex-row items-center justify-between gap-2">
               <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
                 <Package size={14} color={colors.mutedForeground} />
-                <Text variant="bodyStrong" className="flex-1" numberOfLines={1}>
+                <Text
+                  variant="bodyStrong"
+                  className={cn('flex-1', removed && 'line-through opacity-60')}
+                  numberOfLines={1}
+                >
                   {formatShortId(item.shortId)} ·{' '}
                   {item.service?.name ?? item.serviceName ?? '—'}
                 </Text>
               </View>
-              <Text variant="bodyStrong">
+              <Text
+                variant="bodyStrong"
+                className={cn(removed && 'line-through opacity-60')}
+              >
                 {lineTotal == null
                   ? t('orderDetail.pricing.pendingMeasure')
                   : formatMoney(lineTotal)}
@@ -94,6 +111,15 @@ export function OrderPricingCard({ order }: { order: OrderDetail }) {
               {measureLabel(item, t)}
               {unitPrice != null ? ` · ${formatMoney(unitPrice)}` : ''}
             </Text>
+            {removed ? (
+              <View className="gap-1 pl-5 pt-0.5">
+                <TerminalItemBadge item={item} />
+                <TerminalItemNote item={item} />
+                <Text variant="caption" tone="muted">
+                  {t('orderDetail.itemRemoval.state.notCounted')}
+                </Text>
+              </View>
+            ) : null}
           </View>
         ))}
       </View>

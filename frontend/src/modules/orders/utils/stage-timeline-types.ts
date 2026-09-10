@@ -90,6 +90,8 @@ export type OrderStageModel = {
 };
 
 export type TimingItem = {
+  /** Buyum kodi (`35-2`) — jurnaldagi bosqich yozuvlari shu bilan bog'lanadi. */
+  shortId?: string | null;
   itemStatus?: string | null;
   createdAt?: string | Date | null;
   queuedAt?: string | Date | null;
@@ -101,6 +103,8 @@ export type TimingItem = {
 
 export type TimingActivityLog = {
   activityType?: string | null;
+  /** `item_status_changed` da — qaysi buyum (`35-2`). */
+  shortId?: string | null;
   toStatus?: string | null;
   createdAt?: string | Date | null;
   metadata?: Record<string, unknown> | null;

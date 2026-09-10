@@ -25,6 +25,8 @@ export interface CompanyBranding {
   allowedActions?: AllowedActions;
   /** Hisoblangan maydon rejimlari (o'chirilgan / ixtiyoriy / majburiy). */
   fieldRules?: CompanyFieldRules;
+  /** Ichki tartib-qoidalar bo'limi yoqilganmi. */
+  internalRulesEnabled?: boolean;
 }
 
 export function useCompanyBranding() {
@@ -102,12 +104,12 @@ export function useActionAccess() {
       canIntake: canDoAction(role, 'intake_confirm', perms, allowedActions),
       canWarehousePlace: canDoAction(
         role,
-        'warehouse_place',
+        'warehouse_dispatch',
         perms,
         allowedActions,
       ),
       canAccessWarehouse: canAccessWarehouse(role, allowedActions, perms),
-      canDispatch: canDoAction(role, 'dispatch_confirm', perms, allowedActions),
+      canDispatch: canDoAction(role, 'warehouse_dispatch', perms, allowedActions),
       canReady: canAccessReadyOrders(role),
     }),
     [role, allowedActions, perms],
@@ -121,4 +123,16 @@ export function useActionAccess() {
 export function useCompanyFieldRules(): CompanyFieldRules | undefined {
   const { data } = useCompanyBranding();
   return data?.fieldRules;
+}
+
+/**
+ * Ichki tartib-qoidalar moduli yoqilganmi.
+ *
+ * Yuklanmaguncha `true` — bo'lim menyuda darhol ko'rinsin, aks holda
+ * sahifa har yangilanishda «sakrab» paydo bo'lardi. Server baribir
+ * `enabled: false` qaytarib to'sib qo'yadi.
+ */
+export function useInternalRulesEnabled(): boolean {
+  const { data } = useCompanyBranding();
+  return data?.internalRulesEnabled !== false;
 }

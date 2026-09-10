@@ -20,6 +20,7 @@ export const DOMAIN_SETTINGS_TYPES: DomainAuditEntityType[] = [
   DomainAuditEntityType.SERVICE,
   DomainAuditEntityType.PAYROLL_SETTINGS,
   DomainAuditEntityType.COMPENSATION_PLAN,
+  DomainAuditEntityType.COMPANY_RULES,
 ];
 
 export interface DomainAuditInput {

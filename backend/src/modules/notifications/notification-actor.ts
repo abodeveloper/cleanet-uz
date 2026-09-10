@@ -80,3 +80,22 @@ export function expenseCategoryLabelUz(
 ): string {
   return (category && EXPENSE_CATEGORY_LABEL_UZ[category]) || 'Chiqim';
 }
+
+/** Jarima turi — Telegram/push uchun o'zbekcha. */
+export const PENALTY_TYPE_LABEL_UZ: Record<string, string> = {
+  waiver_rejected: 'Kechish jarimasi',
+  rewash: 'Qayta yuvish',
+  cash_shortage: 'Kassa farqi',
+  payment_discrepancy: 'Click/terminal farqi',
+  late_logistics: 'Kechikkan yetkazish',
+  lost_item: 'Buyum yo‘qolgan',
+  quality: 'Sifat buzilishi',
+  discipline: 'Intizom',
+  other: 'Boshqa',
+};
+
+export function penaltyTypeLabelUz(
+  penaltyType: string | null | undefined,
+): string {
+  return (penaltyType && PENALTY_TYPE_LABEL_UZ[penaltyType]) || 'Jarima';
+}

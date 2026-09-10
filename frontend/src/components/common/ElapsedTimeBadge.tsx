@@ -26,6 +26,7 @@ export type ElapsedContext =
   | 'pickup_in_van'
   | 'pickup_assigned'
   | 'delivery_assigned'
+  | 'delivery_in_van'
   | 'en_route';
 
 function completedLabelKey(context: ElapsedContext): string {
@@ -98,6 +99,8 @@ export function elapsedTitleKey(context: ElapsedContext): string {
       return 'tasks.timing.elapsedDeliveryWaitTitle';
     case 'delivery_assigned':
       return 'tasks.timing.elapsedDeliveryAssignedTitle';
+    case 'delivery_in_van':
+      return 'tasks.timing.elapsedDeliveryInVanTitle';
     case 'en_route':
       return 'tasks.timing.elapsedEnRouteTitle';
     default:

@@ -7,9 +7,11 @@ import {
   useUpdateLogisticsMode,
   useOrderFormData,
   useRequestStorage,
+  isOrderInWarehouse,
   makeCompletePaymentSchema,
   type CompletePaymentFormData,
 } from "@/modules/orders";
+import { useMissingAtDispatchUi } from "./MissingAtDispatchAction";
 import { TimeCountdownBadge } from "@/components/common";
 import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
@@ -75,7 +77,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   const canManage = role === "operator" || role === "company_admin";
   const canDispatch = canDoAction(
     role,
-    "dispatch_confirm",
+    "warehouse_dispatch",
     branding?.actionPermissions,
     branding?.allowedActions,
   );
@@ -102,6 +104,12 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   const isScheduled =
     order.status === "ready_for_delivery" || !!order.deliveryScheduledAt;
   const isCustomerDelivery = (order.deliveryMode ?? "driver") === "customer";
+  /*
+    Buyum ombor javonida turibdimi — belgi joy EMAS, `storedAt`
+    (`isOrderInWarehouse`). Aks holda joy maydoni o'chirilgan korxonada
+    ombor qatori yo'qolib, kartada eskirgan qadoqlash javoni ko'rinardi.
+  */
+  const inWarehouse = isOrderInWarehouse(order);
   const needsRelease = !order.workshopReleasedAt;
   const needsStaffConfirm = needsRelease && !order.workshopDispatchStaffAt;
   const driverWaiting =
@@ -116,6 +124,8 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
     !isCustomerDelivery &&
     !!order.workshopDispatchStaffAt &&
     order.status === "ready_for_delivery";
+
+  const missingAtDispatch = useMissingAtDispatchUi();
 
   const waiverSettings = useWaiverSettings();
   const paymentSchema = useMemo(
@@ -367,10 +377,34 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
         </div>
 
         {(order.notes ||
+          inWarehouse ||
           (isScheduled && order.deliveryScheduledAt) ||
           (isScheduled && !isCustomerDelivery) ||
           (isScheduled && order.deliveryNotes)) && (
           <InfoPanel>
+            {/*
+              OMBOR JOYI — birinchi qator. «Sexdan berish» navbatidagi
+              odamning birinchi savoli «buyum qayerda?»: u javondan olib
+              kelishi kerak. Ilgari bu ma'lumot umuman ko'rinmasdi va
+              qatorlardagi QADOQLASH javoni ko'rinardi — buyum esa u
+              yerdan allaqachon olingan bo'lardi.
+
+              Qator ombordaligiga qarab chiqadi, JOY yozilganiga emas:
+              joy maydoni sozlamada o'chirilgan korxonada buyum javonda
+              turadi-yu, kodi bo'lmaydi. «Joy belgilanmagan» deyish
+              «gilam sexda» degan yolg'on taassurotdan yaxshi.
+            */}
+            {inWarehouse ? (
+              <InfoRow
+                icon={Archive}
+                iconTone="amber"
+                label={t("orderDetail.physicalLocationLabels.warehouse_location")}
+                value={
+                  order.warehouseLocation?.trim() ||
+                  t("orderDetail.physicalState.noLocation")
+                }
+              />
+            ) : null}
             {order.notes ? (
               <InfoRow
                 icon={StickyNote}
@@ -415,6 +449,16 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
             items={order.items}
             title={t("tasks.operator.itemsTitle")}
             servicePriceOverrides={order.servicePriceOverrides}
+            warehouseLocation={order.warehouseLocation}
+            storedAt={order.storedAt}
+            renderRowActions={
+              canDispatch
+                ? (itemId) => {
+                    const item = order.items?.find((row) => row.id === itemId);
+                    return item ? missingAtDispatch.rowButton(item) : null;
+                  }
+                : undefined
+            }
             footer={
               <TaskCardPricingFooter
                 items={order.items}
@@ -434,6 +478,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
 
       <TaskCardFooter secondary={secondary} primary={primary} />
 
+      {missingAtDispatch.dialog}
       <Dialog open={storageOpen} onOpenChange={setStorageOpen}>
         <DialogContent className="overflow-x-hidden sm:max-w-md">
           <DialogHeader>

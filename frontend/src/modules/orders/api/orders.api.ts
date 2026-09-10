@@ -1,3 +1,4 @@
+import type { SlotMap } from '../utils/slot-layouts';
 import { api } from '@/api';
 import { fromDatetimeLocalValue } from '@/lib/format-date';
 import { buildDiscountPayload } from '../lib/discount-payload';
@@ -27,6 +28,7 @@ import type {
   WarehouseCounts,
   OperatorReadyCounts,
   OpsQueueCounts,
+  OrderViewCounts,
 } from '../types/order.types';
 
 export const ordersApi = {
@@ -97,6 +99,12 @@ export const ordersApi = {
   getOpsQueueCounts: () =>
     api.get<OpsQueueCounts>('/orders/ops-counts').then((r) => r.data),
 
+  /** Ro'yxat chiplari uchun sonlar — ro'yxatning O'ZI bilan bir xil filtrlar. */
+  getOrderViewCounts: (params?: Record<string, unknown>) =>
+    api
+      .get<OrderViewCounts>('/orders/counts', { params })
+      .then((r) => r.data),
+
   getOperatorReadyCounts: () =>
     api
       .get<OperatorReadyCounts>('/orders/operator-ready/counts')
@@ -140,6 +148,10 @@ export const ordersApi = {
 
   completePickup: (orderId: string) =>
     api.post(`/orders/${orderId}/complete-pickup`).then((r) => r.data),
+
+  /** Sexga topshirishni bekor qilish — qabul hali tasdiqlanmagan. */
+  undoCompletePickup: (orderId: string) =>
+    api.post(`/orders/${orderId}/complete-pickup/undo`).then((r) => r.data),
 
   addOrderItems: (orderId: string, lines: PickupLinePayload[]) =>
     api.post(`/orders/${orderId}/items`, { lines }).then((r) => r.data),
@@ -473,6 +485,10 @@ export const ordersApi = {
       note?: string;
       expectedRetrievalAt?: string;
       intakeLocation?: string;
+      /** Qayta yetkazishda: buyum qaysi javonga qo'yildi. */
+      rackNumber?: string;
+      /** Omborga qo'yishda: ombordagi joy. */
+      warehouseLocation?: string;
     },
   ) =>
     api
@@ -485,6 +501,8 @@ export const ordersApi = {
           : undefined,
         note: data.note?.trim() || undefined,
         expectedRetrievalAt: fromDatetimeLocalValue(data.expectedRetrievalAt),
+        rackNumber: data.rackNumber?.trim() || undefined,
+        warehouseLocation: data.warehouseLocation?.trim() || undefined,
       })
       .then((r) => r.data),
 
@@ -537,6 +555,12 @@ export const ordersApi = {
         note: data.note?.trim() || undefined,
         expectedRetrievalAt: fromDatetimeLocalValue(data.expectedRetrievalAt),
       })
+      .then((r) => r.data),
+
+  /** Sexga qaytarishni bekor qilish — sex hali tasdiqlamagan. */
+  undoReturnHandover: (orderId: string) =>
+    api
+      .post(`/orders/${orderId}/return-to-storage/undo`)
       .then((r) => r.data),
 
   returnItemsForRewash: (
@@ -625,6 +649,15 @@ export const ordersApi = {
     api.patch(`/orders/items/${itemId}/lost`, { reason }).then((r) => r.data),
 
   /**
+   * Sexdan berish/omborda buyum topilmadi. `WAREHOUSE_DISPATCH` —
+   * holat darrov `lost`, ish `missing_at_dispatch` bilan ochiladi.
+   */
+  markItemMissingAtDispatch: (itemId: string, reason: string) =>
+    api
+      .patch(`/orders/items/${itemId}/missing-at-dispatch`, { reason })
+      .then((r) => r.data),
+
+  /**
    * Qabulda: buyum sexga yetib kelmadi. O'CHIRMAYDI — nomuvofiqlik dalili
    * tarixda qoladi va haydovchiga xabar ketadi.
    */
@@ -698,4 +731,20 @@ export const ordersApi = {
 
   getFormData: () =>
     api.get<OrderFormData>('/orders/form-data').then((r) => r.data),
+
+  /** Qadoqlash javoni sxemasi va har joydagi buyumlar soni. */
+  getPackagingRacks: () =>
+    api.get<SlotMap>('/orders/packaging-racks').then((r) => r.data),
+
+  /** Quritish joylari, tezkor belgilari va bandlik. */
+  getDryingLocations: () =>
+    api.get<SlotMap>('/orders/drying-locations').then((r) => r.data),
+
+  /** Sexdagi qabul joylari, tezkor belgilari va bandlik. */
+  getIntakeLocations: () =>
+    api.get<SlotMap>('/orders/intake-locations').then((r) => r.data),
+
+  /** Ombor joylari va bandlik (tezkor belgisi yo'q). */
+  getWarehouseLocations: () =>
+    api.get<SlotMap>('/orders/warehouse-locations').then((r) => r.data),
 };

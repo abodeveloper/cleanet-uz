@@ -123,7 +123,7 @@ function DriverTasks() {
       'pool',
       'assigned',
       'en_route',
-      ...(nextPhase === 'pickup' ? (['in_van'] as const) : []),
+      'in_van',
       nextPhase === 'pickup' ? 'picked_up' : 'delivered',
     ];
     setStage(route.stage && allowed.includes(route.stage) ? route.stage : 'pool');
@@ -155,6 +155,21 @@ function DriverTasks() {
         ),
         count: stageCounts?.assigned,
       },
+      /*
+       * «Mashinada» ikkala oqimda ham bor, lekin JOYI boshqa: olib
+       * kelishda gilam yo'lning OXIRIDA (mijozda) yuklanadi, yetkazishda
+       * esa BOSHIDA (sexdan olinadi). Tab tartibi shu ketma-ketlikni
+       * takrorlaydi.
+       */
+      ...(phase === 'delivery'
+        ? [
+            {
+              value: 'in_van',
+              label: t('tasks.driver.tabs.deliveryInVan'),
+              count: stageCounts?.in_van,
+            },
+          ]
+        : []),
       {
         value: 'en_route',
         label: t(

@@ -4,6 +4,7 @@ export type {
   OrderItem,
   OrderPayment,
   OrderFormData,
+  TerminalItemFields,
   DriverTask,
   DriverTaskItem,
   OnSiteTask,
@@ -54,6 +55,10 @@ export type {
 export {
   useOrder,
   useOrderFormData,
+  usePackagingRacks,
+  useDryingLocations,
+  useIntakeLocations,
+  useWarehouseLocations,
   useItemRewashHistory,
   useItemDetail,
   useCreateOrder,
@@ -80,6 +85,7 @@ export {
   useUpdatePickupOrderType,
   useSetPickupItemEvidence,
   useCompletePickup,
+  useUndoCompletePickup,
   useStartDelivery,
   useUndoDeliveryEnRoute,
   useCompleteDelivery,
@@ -121,6 +127,7 @@ export {
   useDeleteOrderItem,
   useItemRemoval,
   useReportItemNotArrived,
+  useReportItemMissingAtDispatch,
   useAddItemsAtIntake,
   useUpdateOrderAdmin,
   useSetOrderUrgent,
@@ -129,9 +136,11 @@ export {
   useWarehouseCounts,
   useOperatorReadyCounts,
   useOpsQueueCounts,
+  useOrderViewCounts,
   useDeliveryUrgencyCounts,
   useRequestStorage,
   useReturnToStorage,
+  useUndoReturnHandover,
   useReturnItemsForRewash,
   useIntakeOrders,
   useIntakeCount,
@@ -162,12 +171,65 @@ export type {
 } from './utils/order-payment-display';
 export {
   collectItemPhysicalLocations,
-  collectOrderPhysicalLocations,
+  currentItemPhysicalLocations,
   formatPhysicalLocationLine,
   physicalLocationLabelKey,
   type PhysicalLocationCode,
   type PhysicalLocationEntry,
 } from './utils/physical-locations';
+export {
+  isOrderInWarehouse,
+  physicalPlaceLabelKey,
+  physicalStateHintKey,
+  resolveOrderPhysicalState,
+  type OrderPhysicalPlace,
+  type OrderPhysicalState,
+  type OrderPhysicalStateInput,
+} from './utils/order-physical-state';
+export {
+  resolveRetrievalDate,
+  type ResolvedRetrievalDate,
+  type RetrievalDateSource,
+} from './utils/warehouse-retrieval';
+export {
+  WAREHOUSE_ORIGIN_MARKER,
+  hasWarehouseOrigin,
+  isWarehouseOriginMarker,
+  warehouseOriginSlot,
+} from './utils/warehouse-origin';
+export {
+  isTerminalItemStatus,
+  liveItems,
+  resolveTerminalItem,
+  TERMINAL_ITEM_STATUSES,
+  type TerminalItemKind,
+  type TerminalItemSource,
+  type TerminalItemView,
+} from './utils/terminal-item';
+export {
+  DISPATCH_MISSING_STATUSES,
+  isDispatchMissingStatus,
+  type DispatchMissingStatus,
+} from './utils/dispatch-missing';
+export {
+  isExpressSlot,
+  isKnownSlot,
+  isLinearLayout,
+  isSlotLayoutConfigured,
+  slotRowLabel,
+  slotCode,
+  slotCodes,
+  slotList,
+  slotRows,
+  suggestExpressSlot,
+  SLOT_LAYOUT_MODES,
+  SLOT_MAX_COLUMNS,
+  SLOT_MAX_ROWS,
+  type SlotLayout,
+  type SlotLayoutMode,
+  type SlotMap,
+  type SlotOccupancy,
+} from './utils/slot-layouts';
 export { getDriverPhaseOpenCounts } from './utils/driver-open-counts';
 export {
   getDriverTaskStatusKey,

@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "SmartWash",
-    "slug": "smartwash",
+    "name": "Cleanet",
+    "slug": "cleanet",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -26,7 +26,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#0f9f3f"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
@@ -43,7 +43,7 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "scheme": "smartwash",
+    "scheme": "cleanet",
     "experiments": {
       "typedRoutes": true
     },

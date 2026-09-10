@@ -90,15 +90,25 @@ export const OPS_TOPICS_BY_ACTIVITY: Record<
     'logistics',
   ],
   [OrderActivityType.ORDER_ITEM_FOUND]: ['workshop', 'queues'],
+  // Yo'qotish ISHI — tergov o'qi, doskalarga tegmaydi: buyumning o'zi
+  // qayerdaligi «topildi»/«bekor qilindi» hodisalari bilan yangilanadi.
+  [OrderActivityType.LOSS_CASE_RESOLVED]: [],
+  [OrderActivityType.LOSS_CASE_REOPENED]: [],
   [OrderActivityType.STORAGE_REQUESTED]: ['queues'],
   [OrderActivityType.RETURNED_FROM_DELIVERY]: ['logistics', 'queues'],
   [OrderActivityType.RETURNED_FOR_REWASH]: ['workshop', 'queues'],
   [OrderActivityType.INTAKE_PENDING]: ['logistics', 'queues'],
+  // Topshirish bekor qilindi — buyurtma qabul navbatidan chiqib,
+  // haydovchining «Mashinada» ro'yxatiga qaytadi.
+  [OrderActivityType.PICKUP_HANDOVER_UNDONE]: ['logistics', 'queues'],
   [OrderActivityType.INTAKE_CONFIRMED]: ['workshop', 'queues'],
   [OrderActivityType.DISPATCH_STAFF_HANDED]: ['logistics', 'queues'],
   [OrderActivityType.DISPATCH_DRIVER_RECEIVED]: ['logistics', 'queues'],
   [OrderActivityType.DISPATCH_CONFIRMED]: ['logistics', 'queues'],
   [OrderActivityType.DISPATCH_UNDONE]: ['logistics', 'queues'],
+  // Qaytarish bekor qilindi — buyurtma qabul navbatidan chiqib,
+  // haydovchining yo'ldagi ro'yxatiga qaytadi.
+  [OrderActivityType.RETURN_HANDOVER_UNDONE]: ['logistics', 'queues'],
   [OrderActivityType.STORAGE_CONFIRMED]: ['queues'],
   [OrderActivityType.STORAGE_UPDATED]: ['queues'],
   [OrderActivityType.RETRIEVED_FROM_STORAGE]: ['logistics', 'queues'],

@@ -1,5 +1,10 @@
-import type { ReactNode } from 'react';
-import { resolveOrderPaymentDisplay, formatShortId, type OrderItem, type OrderPayment } from '@/modules/orders';
+import {
+  resolveOrderPaymentDisplay,
+  formatShortId,
+  isTerminalItemStatus,
+  type OrderItem,
+  type OrderPayment,
+} from '@/modules/orders';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -12,13 +17,23 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { formatMoney, formatMeasureValue, formatSqMeterLabel } from '@/lib/utils';
+import { cn, formatMoney, formatMeasureValue, formatSqMeterLabel } from '@/lib/utils';
 import { mediaUrl } from '@/lib/media-url';
 import { computeOrderDiscountBreakdown, resolveOrderDiscountInputs } from '@/lib/order-discount';
 import { computeItemLineTotal } from '@/lib/order-pricing';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
-import { ItemLineTotalDisplay, ItemPriceDisplay } from './ItemPriceDisplay';
+import { ItemPriceDisplay } from './ItemPriceDisplay';
+import {
+  TerminalItemBadge,
+  TerminalItemLineTotal,
+  TerminalItemNote,
+} from './TerminalItemNote';
+import {
+  MeasureGlyph,
+  PricingSummaryLine,
+  PricingSummaryList,
+} from './PricingSummary';
 import {
   AlertCircle,
   Banknote,
@@ -37,17 +52,13 @@ import {
   Percent,
   Receipt,
   Ruler,
-  Scale,
   Smartphone,
   Tag,
   TicketPercent,
   Undo2,
   User,
   Wallet,
-  type LucideIcon,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
-
 interface OrderPricingCardProps {
   items: OrderItem[];
   subtotalAmount: string;
@@ -89,12 +100,6 @@ function formatMeasure(
   );
 }
 
-function MeasureGlyph({ unitType }: { unitType?: string | null }) {
-  const Icon =
-    unitType === 'kg' ? Scale : unitType === 'piece' ? Hash : Ruler;
-  return <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />;
-}
-
 function PaymentMethodGlyph({ method }: { method: string }) {
   const Icon =
     method === 'cash'
@@ -105,46 +110,6 @@ function PaymentMethodGlyph({ method }: { method: string }) {
           ? Smartphone
           : Wallet;
   return <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />;
-}
-
-function SummaryLine({
-  icon: Icon,
-  label,
-  value,
-  valueClassName,
-  labelClassName,
-  strong,
-}: {
-  icon: LucideIcon;
-  label: string;
-  value: ReactNode;
-  valueClassName?: string;
-  labelClassName?: string;
-  strong?: boolean;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-4 py-1.5">
-      <span
-        className={cn(
-          'inline-flex min-w-0 items-center gap-2',
-          strong ? 'font-bold' : 'text-muted-foreground',
-          labelClassName,
-        )}
-      >
-        <Icon className="size-3.5 shrink-0" aria-hidden />
-        <span className="truncate">{label}</span>
-      </span>
-      <span
-        className={cn(
-          'shrink-0 tabular-nums',
-          strong ? 'text-base font-bold' : 'font-medium',
-          valueClassName,
-        )}
-      >
-        {value}
-      </span>
-    </div>
-  );
 }
 
 export function OrderPricingCard({
@@ -233,6 +198,16 @@ export function OrderPricingCard({
       item,
       service,
       pending,
+      /*
+        Chiqib ketgan buyum (yo'qolgan / bekor qilingan) shu jadvalda ham
+        BELGILANADI. Ilgari uning summasi oddiy qatordek turar va karta
+        yolg'on gapirardi: qatorlar yig'indisi 1 335 000 bo'lib,
+        pastdagi «Xizmatlar jami» 705 000 ni ko'rsatardi — odam qaysi
+        raqamga ishonishini bilmasdi. Narx kartasi aynan pul haqida,
+        ya'ni «bu buyum hisobga kirmaydi» degan javob birinchi navbatda
+        SHU yerda kerak.
+      */
+      removed: isTerminalItemStatus(item.itemStatus),
       lineTotal: computeItemLineTotal(
         {
           serviceId: item.serviceId,
@@ -310,16 +285,29 @@ export function OrderPricingCard({
                   </TableCell>
                 </TableRow>
               ) : (
-              computedLines.map(({ item, service, pending, lineTotal }) => (
-                <TableRow key={item.id}>
+              computedLines.map(({ item, service, pending, lineTotal, removed }) => (
+                <TableRow
+                  key={item.id}
+                  className={cn(
+                    removed && 'bg-destructive/5 text-muted-foreground',
+                  )}
+                >
                   <TableCell className="whitespace-nowrap font-mono text-xs font-semibold text-primary">
                     {formatShortId(item.shortId)}
                   </TableCell>
                   <TableCell>
-                    <span className="inline-flex items-center gap-2">
-                      <Package className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                      {item.service?.name ?? '—'}
-                    </span>
+                    <div className="space-y-1">
+                      <span className="inline-flex items-center gap-2">
+                        <Package className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                        <span className={cn(removed && 'line-through')}>
+                          {item.service?.name ?? '—'}
+                        </span>
+                      </span>
+                      {/* Belgi pastida — yonma-yon turishi qatorni
+                          siqib, o'qishni chalkashtirardi. */}
+                      <TerminalItemBadge item={item} />
+                      <TerminalItemNote item={item} className="max-w-[22rem]" />
+                    </div>
                   </TableCell>
                   <TableCell>
                     <span className="inline-flex items-center gap-2 text-muted-foreground">
@@ -341,7 +329,11 @@ export function OrderPricingCard({
                     />
                   </TableCell>
                   <TableCell className="text-right">
-                    <ItemLineTotalDisplay amount={lineTotal} pending={pending} />
+                    <TerminalItemLineTotal
+                      amount={lineTotal}
+                      pending={pending}
+                      removed={removed}
+                    />
                   </TableCell>
                 </TableRow>
               ))
@@ -349,8 +341,8 @@ export function OrderPricingCard({
             </TableBody>
           </Table>
 
-        <div className="rounded-xl bg-muted/25 px-4 py-1 text-sm divide-y divide-foreground/10">
-          <SummaryLine
+        <PricingSummaryList>
+          <PricingSummaryLine
             icon={Receipt}
             label={t('orderDetail.fields.subtotal')}
             value={formatMoney(subtotal)}
@@ -389,7 +381,7 @@ export function OrderPricingCard({
 
           {percent > 0 && (
             <div className="py-1">
-              <SummaryLine
+              <PricingSummaryLine
                 icon={Percent}
                 label={t('orderDetail.discount.percent', { value: String(percent) })}
                 value={percentDeduction > 0.009 ? `−${formatMoney(percentDeduction)}` : '—'}
@@ -401,7 +393,7 @@ export function OrderPricingCard({
 
           {amount > 0 && (
             <div className="py-1">
-              <SummaryLine
+              <PricingSummaryLine
                 icon={TicketPercent}
                 label={t('orderDetail.discount.amount', {
                   amount: formatMoney(amount),
@@ -417,26 +409,26 @@ export function OrderPricingCard({
             </div>
           )}
 
-          <SummaryLine
+          <PricingSummaryLine
             icon={Wallet}
             label={t('orderDetail.fields.totalAmount')}
             value={formatMoney(total)}
             strong
           />
-          <SummaryLine
+          <PricingSummaryLine
             icon={CheckCircle2}
             label={t('common.fields.paid')}
             value={formatMoney(paidAmount)}
           />
           {waived > 0.009 && (
-            <SummaryLine
+            <PricingSummaryLine
               icon={Gift}
               label={t('common.fields.waived')}
               value={formatMoney(waived)}
               valueClassName="text-sky-600 dark:text-sky-400"
             />
           )}
-          <SummaryLine
+          <PricingSummaryLine
             icon={payment.state === 'due' ? AlertCircle : Clock}
             label={t('common.fields.remaining')}
             value={formatMoney(remaining)}
@@ -447,7 +439,7 @@ export function OrderPricingCard({
               payment.state === 'due' ? 'text-amber-700 dark:text-amber-400' : undefined
             }
           />
-        </div>
+        </PricingSummaryList>
 
         {paymentHistory.length > 0 && (
           <div className="space-y-2">

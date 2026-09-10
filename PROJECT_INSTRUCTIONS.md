@@ -1,4 +1,4 @@
-# SmartWash ERP - SaaS B2B Loyihasi Arxitekturasi va Qoidalari
+# Cleanet - SaaS B2B Loyihasi Arxitekturasi va Qoidalari
 
 ## 1. Loyiha haqida (Project Overview)
 Ushbu loyiha gilam va parda yuvish korxonalarini to'liq avtomatlashtirish uchun mo'ljallangan B2B SaaS (Software as a Service) tizimidir. Tizim bitta server va bitta ma'lumotlar bazasida yuzlab turli korxonalarga (Multi-tenant arxitekturasi) xavfsiz xizmat ko'rsatishiga mo'ljallangan.

@@ -667,6 +667,34 @@ export class ConfirmIntakeDto {
   @IsOptional()
   @IsDateString()
   expectedRetrievalAt?: string;
+
+  /**
+   * QAYTA YETKAZISH uchun: qaytib kelgan buyum sexning qaysi JAVONIGA
+   * qo'yildi. Buyum mashinaga chiqib qaytgan — eski qadoqlash javoni
+   * endi to'g'ri emas, shuning uchun qayta yoziladi.
+   * Majburiyligi korxona sozlamasidan (`field_rules.packaging_rack`).
+   */
+  @ApiPropertyOptional({
+    description: 'Qayta yetkazishda: buyum qaysi javonga qo‘yildi',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  rackNumber?: string;
+
+  /**
+   * OMBORGA QO'YISHDA: ombordagi joy. Kiritilsa buyum darrov omborga
+   * joylashtiriladi (`IN_STORAGE`), aks holda avvalgidek «omborga qo'yish
+   * kutilmoqda» bo'lib qoladi va joyni ombor xodimi keyinroq kiritadi.
+   * Majburiyligi korxona sozlamasidan (`field_rules.warehouse_location`).
+   */
+  @ApiPropertyOptional({
+    description: "Omborga qo'yishda: ombordagi joy (masalan «A-3»)",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  warehouseLocation?: string;
 }
 
 export class UpdateIntakeLocationDto {

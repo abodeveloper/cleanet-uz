@@ -19,8 +19,8 @@ const SRC = join(__dirname, '..', '..');
  * yangi servis ajratilganda guard uni ko'rmay qolib, o'lik shoxni «bor» deb
  * o'tkazib yuborardi (aynan shu bir marta sodir bo'lgan).
  */
-function orderModuleSources(): string[] {
-  const dir = join(SRC, 'modules/orders');
+function serviceSources(module: string): string[] {
+  const dir = join(SRC, module);
   return readdirSync(dir)
     .filter((f) => f.endsWith('.service.ts'))
     .map((f) => join(dir, f));
@@ -28,7 +28,10 @@ function orderModuleSources(): string[] {
 
 function readAll(): string {
   return [
-    ...orderModuleSources(),
+    ...serviceSources('modules/orders'),
+    // Yo'qotish ISHI hodisalari (`loss_case_*`) buyurtma papkasida emas:
+    // tergov buyumning bosqichi emas, alohida o'q.
+    ...serviceSources('modules/losses'),
     join(SRC, 'modules/payments/payments.service.ts'),
     join(SRC, 'modules/payments/waiver-requests.service.ts'),
   ]

@@ -36,7 +36,7 @@ async function main() {
   const password = required('SUPER_ADMIN_PASSWORD');
   const fullName = process.env.SUPER_ADMIN_NAME?.trim() || 'Super Admin';
   const companyName =
-    process.env.PLATFORM_COMPANY_NAME?.trim() || 'SmartWash Platform';
+    process.env.PLATFORM_COMPANY_NAME?.trim() || 'Cleanet Platform';
 
   if (password.length < 8) {
     console.error("✖ Parol kamida 8 belgidan iborat bo'lsin.");

@@ -66,6 +66,25 @@ export function PackagerDashboard() {
         emptyLabel={t('dashboard.attention.noPendingStorage')}
       />
     ) : null,
+    /*
+     * Sexdan berish ham QO'L TEGISHI kutilayotgan ish, ya'ni e'tibor
+     * ro'yxatining o'z joyi. Ilgari u faqat ko'rsatkichlar qatorida
+     * turardi: raqam ko'rinardi-yu, «hozir nima qilishim kerak?» degan
+     * savolga javob beradigan bo'limda yo'q edi. Ro'yxat huquq bo'yicha
+     * ochiladi (`WAREHOUSE_DISPATCH`), rol bo'yicha emas.
+     */
+    canDispatch ? (
+      <AttentionCard
+        key="dispatch"
+        icon={PackageOpen}
+        label={t('nav.dispatch')}
+        count={ready?.dispatch ?? 0}
+        hint={t('tasks.dispatchPage.description')}
+        to="/dispatch"
+        tone="amber"
+        emptyLabel={t('dashboard.attention.noDispatch')}
+      />
+    ) : null,
     <AttentionCard
       key="packaging"
       icon={ListChecks}

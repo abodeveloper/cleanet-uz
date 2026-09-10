@@ -234,12 +234,16 @@ export function useRecordAdjustment() {
   return useMutation({
     mutationFn: (data: Parameters<typeof payrollApi.recordAdjustment>[0]) =>
       payrollApi.recordAdjustment(data),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: [KEY, 'accounts'] });
       qc.invalidateQueries({ queryKey: [KEY, 'account'] });
       qc.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
       qc.invalidateQueries({ queryKey: queryKeys.expenses.all });
-      appToast.success('toast.payroll.adjustmentSaved');
+      appToast.success(
+        vars.type === 'bonus'
+          ? 'toast.payroll.bonusSaved'
+          : 'toast.payroll.penaltySaved',
+      );
     },
     onError: appToast.fromError,
   });
@@ -248,13 +252,18 @@ export function useRecordAdjustment() {
 export function useDeleteAdjustment() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => payrollApi.deleteAdjustment(id),
-    onSuccess: () => {
+    mutationFn: ({ id }: { id: string; kind: 'bonus' | 'penalty' }) =>
+      payrollApi.deleteAdjustment(id),
+    onSuccess: (_data, { kind }) => {
       qc.invalidateQueries({ queryKey: [KEY, 'accounts'] });
       qc.invalidateQueries({ queryKey: [KEY, 'account'] });
       qc.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
       qc.invalidateQueries({ queryKey: queryKeys.expenses.all });
-      appToast.success('toast.payroll.adjustmentDeleted');
+      appToast.success(
+        kind === 'bonus'
+          ? 'toast.payroll.bonusDeleted'
+          : 'toast.payroll.penaltyDeleted',
+      );
     },
     onError: appToast.fromError,
   });

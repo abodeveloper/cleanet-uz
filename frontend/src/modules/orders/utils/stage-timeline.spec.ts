@@ -172,6 +172,104 @@ describe('buildOrderStageModel', () => {
     );
   });
 
+  it('qayta yuvishda BIRINCHI sex tsikli jurnaldan tiklanadi', () => {
+    /*
+     * Qayta yuvishga qaytarilganda buyumning yuvish/qadoqlash
+     * ustunlari TOZALANADI va `queued_at` qaytadan yoziladi — xom
+     * ustunlarda faqat 2-tsikl qoladi. Ilgari timeline birinchi
+     * tsiklni shu ustunlardan tiklashga urinar va u butunlay
+     * yo'qolardi: ekranda faqat «Sex (2-tsikli)» ko'rinardi.
+     */
+    const order: TimingOrder = {
+      status: 'packaged',
+      createdAt: T0,
+      pickedUpAt: T1,
+      items: [
+        {
+          shortId: '35-2',
+          itemStatus: 'packaged',
+          // Faqat 2-tsikl izlari: 1-tsiklniki o'chirilgan.
+          queuedAt: T8,
+          washingStartedAt: T8,
+          washedAt: T9,
+          packagingStartedAt: T9,
+          packagedAt: T9,
+        },
+      ],
+      activityLogs: [
+        { activityType: 'intake_confirmed', createdAt: T2 },
+        // 1-TSIKL — faqat jurnalda qolgan.
+        {
+          activityType: 'item_status_changed',
+          shortId: '35-2',
+          toStatus: 'queued',
+          createdAt: T2,
+        },
+        {
+          activityType: 'item_status_changed',
+          shortId: '35-2',
+          toStatus: 'washing',
+          createdAt: T3,
+        },
+        {
+          activityType: 'item_status_changed',
+          shortId: '35-2',
+          toStatus: 'washed',
+          createdAt: T4,
+        },
+        {
+          activityType: 'item_status_changed',
+          shortId: '35-2',
+          toStatus: 'packaging',
+          createdAt: T5,
+        },
+        {
+          activityType: 'item_status_changed',
+          shortId: '35-2',
+          toStatus: 'packaged',
+          createdAt: T6,
+        },
+        { activityType: 'delivery_started', createdAt: T7 },
+        { activityType: 'returned_from_delivery', createdAt: T7 },
+        {
+          activityType: 'intake_confirmed',
+          createdAt: T8,
+          metadata: { disposition: 'rewash' },
+        },
+        // 2-TSIKL.
+        {
+          activityType: 'item_status_changed',
+          shortId: '35-2',
+          toStatus: 'queued',
+          createdAt: T8,
+        },
+        {
+          activityType: 'item_status_changed',
+          shortId: '35-2',
+          toStatus: 'packaged',
+          createdAt: T9,
+        },
+      ],
+    };
+
+    const model = buildOrderStageModel(order);
+    const cycles = model.segments.filter((s) => s.kind === 'workshop');
+    expect(cycles).toHaveLength(2);
+
+    const first = cycles[0];
+    expect(first.kind === 'workshop' && first.cycleIndex).toBe(0);
+    // Birinchi tsikl ichida yuvish va qadoqlash bosqichlari ko'rinsin —
+    // xom ustunlardan ular umuman chiqmasdi.
+    const firstRows =
+      first.kind === 'workshop' ? first.rows.map((r) => r.key) : [];
+    expect(firstRows).toContain('wash');
+    expect(firstRows).toContain('pack');
+    // Va oynasi qaytarilishdan oldin yopilsin.
+    const range = first.kind === 'workshop' ? first.range : null;
+    expect(range?.startAt).toBe(T2);
+    expect(range?.endAt).toBe(T6);
+  });
+
   it('return from delivery → reschedule without rewash', () => {
     const order: TimingOrder = {
       status: 'ready_for_delivery',

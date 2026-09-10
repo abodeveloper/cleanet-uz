@@ -11,6 +11,11 @@ import { User } from './user.entity';
 import type { CompanyActionPermissions } from '../common/permissions/action-permissions';
 import type { CompanyFieldRules } from '../common/settings/field-rules';
 import type { CompanyTimingRules } from '../common/settings/timing-rules';
+import type {
+  ExpressSlotLayout,
+  PackagingRackLayout,
+  WarehouseLocationLayout,
+} from '../common/settings/slot-layouts';
 
 @Entity('companies')
 export class Company {
@@ -183,6 +188,28 @@ export class Company {
   autoPromiseEnabled: boolean;
 
   /**
+   * Ichki tartib-qoidalar bo'limi ishlatilsinmi.
+   *
+   * Default `true` — «defaultlar bugungi xatti-harakat» qoidasidan ATAYLAB
+   * qilingan istisno (`quality_call_enabled` bilan bir xil sabab): modul
+   * faqat matn KO'RSATADI, birorta oqimni, tugmani yoki hisobni
+   * o'zgartirmaydi. O'chirilsa: menyu bandi yo'qoladi, marshrut yopiladi,
+   * AI yordamchi qoidalardan iqtibos keltirmaydi.
+   */
+  @Column({ name: 'internal_rules_enabled', type: 'boolean', default: true })
+  internalRulesEnabled: boolean;
+
+  /**
+   * Qoidalar nashri raqami — har tahrirda o'sadi.
+   *
+   * Ikki joyda kerak: AI yordamchining embedding keshi shu raqam bilan
+   * kalitlanadi (matn o'zgarsa kesh o'zi eskiradi) va keyinchalik
+   * «tanishib chiqdim» yozuvi aynan shu nashrga bog'lanadi.
+   */
+  @Column({ name: 'rules_version', type: 'int', default: 1 })
+  rulesVersion: number;
+
+  /**
    * Audit jurnallarini saqlash muddati (kun). Minimum 30.
    * Cron har korxona uchun shu qiymat bo‘yicha eski yozuvlarni o‘chiradi.
    */
@@ -201,7 +228,7 @@ export class Company {
 
   /**
    * Ixtiyoriy korxona mijoz boti. Sozlanganda mijozlar shu botdan foydalanadi;
-   * xodimlar platforma (SmartWash) botida qoladi.
+   * xodimlar platforma (Cleanet) botida qoladi.
    */
   @Column({
     name: 'telegram_bot_token',
@@ -289,7 +316,7 @@ export class Company {
 
   /**
    * Korxona sozlagan amal huquqlari: `{ "intake_confirm": ["packager"] }`
-   * yoki `{ "warehouse_place": { "grants": [{ "role": "packager", "userIds": ["..."] }] } }`.
+   * yoki `{ "warehouse_dispatch": { "grants": [{ "role": "packager", "userIds": ["..."] }] } }`.
    * Kalit yo'q bo'lsa — katalogdagi default rollar
    * (`common/permissions/action-permissions.ts`). Rahbar har doim ichida
    * bo'lgani uchun bu yerda saqlanmaydi.
@@ -325,6 +352,62 @@ export class Company {
     default: () => "'{}'::jsonb",
   })
   timingRules: CompanyTimingRules;
+
+  /**
+   * Qadoqlash javoni sxemasi: `{ "mode": "grid", "rows": 3, "columns": 4 }`
+   * → A1…C4 (12 joy); `"linear"` → A, B, C … Bo'sh `{}` = sozlanmagan,
+   * javon raqami erkin matn
+   * (`common/settings/slot-layouts.ts`).
+   */
+  @Column({
+    name: 'packaging_racks',
+    type: 'jsonb',
+    nullable: false,
+    default: () => "'{}'::jsonb",
+  })
+  packagingRacks: PackagingRackLayout;
+
+  /**
+   * Quritish joylari: `{ "mode": "linear", "rows": 5, "express": ["A","B"] }`
+   * → A…E, ulardan A va B «tezkor uchun». HAR DOIM chiziqli — quritish
+   * javonida qavat tushunchasi yo'q. Bo'sh `{}` = sozlanmagan, joy erkin
+   * matn (`common/settings/slot-layouts.ts`).
+   */
+  @Column({
+    name: 'drying_locations',
+    type: 'jsonb',
+    nullable: false,
+    default: () => "'{}'::jsonb",
+  })
+  dryingLocations: ExpressSlotLayout;
+
+  /**
+   * Sexdagi qabul joyi: `{ "mode": "linear", "rows": 4, "express": ["A"] }`
+   * → A…D. Quritish joylari bilan bir xil model (chiziqli + «tezkor
+   * uchun»). Bo'sh `{}` = sozlanmagan, joy erkin matn
+   * (`common/settings/slot-layouts.ts`).
+   */
+  @Column({
+    name: 'intake_locations',
+    type: 'jsonb',
+    nullable: false,
+    default: () => "'{}'::jsonb",
+  })
+  intakeLocations: ExpressSlotLayout;
+
+  /**
+   * Ombor joylari: `{ "mode": "linear", "rows": 8 }` → A…H. Chiziqli,
+   * lekin «tezkor uchun» belgisisiz — omborda tezlik tushunchasi yo'q.
+   * Bo'sh `{}` = sozlanmagan, joy erkin matn
+   * (`common/settings/slot-layouts.ts`).
+   */
+  @Column({
+    name: 'warehouse_locations',
+    type: 'jsonb',
+    nullable: false,
+    default: () => "'{}'::jsonb",
+  })
+  warehouseLocations: WarehouseLocationLayout;
 
   @OneToMany(() => User, (user) => user.company)
   users: User[];

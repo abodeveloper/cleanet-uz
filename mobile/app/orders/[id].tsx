@@ -1,16 +1,19 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
+  Archive,
   Banknote,
   History,
   Image as ImageIcon,
   MapPin,
   MoreVertical,
   Package,
+  PackageOpen,
   Pencil,
   Phone,
   Plus,
   Receipt,
   Settings2,
+  Truck,
   User,
 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -55,6 +58,8 @@ import { StatusGlossarySheet } from '~/features/orders/StatusGlossarySheet';
 import { OrderActivityTimeline } from '~/features/orders/OrderActivityTimeline';
 import { OrderStageDurationStrip } from '~/features/orders/StageDurationStrip';
 import { OrderItemActionsSheet } from '~/features/orders/OrderItemActionsSheet';
+import { TerminalItemBadge, TerminalItemNote } from '~/features/orders/TerminalItemNote';
+import { isTerminalItemStatus } from '@/modules/orders/utils/terminal-item';
 import { DefectGallery } from '~/features/orders/DefectGallery';
 import { PickupLinesSheet } from '~/features/tasks/PickupLinesSheet';
 import { PaymentSheet } from '~/features/payments/PaymentSheet';
@@ -81,6 +86,13 @@ import {
   collectItemPhysicalLocations,
   formatPhysicalLocationLine,
 } from '@/modules/orders/utils/physical-locations';
+import {
+  isOrderInWarehouse,
+  physicalPlaceLabelKey,
+  physicalStateHintKey,
+  resolveOrderPhysicalState,
+} from '@/modules/orders/utils/order-physical-state';
+import { resolveRetrievalDate } from '@/modules/orders/utils/warehouse-retrieval';
 import { mediaUrl } from '~/lib/media-url';
 import { useCurrentRole } from '~/stores/auth-store';
 import { useThemeColors } from '~/theme/ThemeProvider';
@@ -195,6 +207,30 @@ export default function OrderDetailScreen() {
     }))
     .filter((row) => row.amount > 0);
 
+  /*
+   * BUYURTMA HOZIR QAYERDA — holatdan ALOHIDA o'q (web bilan bitta manba:
+   * `resolveOrderPhysicalState`). Holat keyingi qadamni aytadi, bu qator
+   * buyurtma jismonan qayerda turganini: yetkazish rejasi buyurtmani
+   * javondan OLMAYDI, ya'ni «Yetkazishga tayyor» ostida omborda yotgan
+   * buyurtma ham bo'lishi mumkin.
+   */
+  const physicalState = resolveOrderPhysicalState(order);
+  const physicalHintKey = physicalState
+    ? physicalStateHintKey(physicalState)
+    : null;
+  const physicalWhere = physicalState
+    ? [
+        t(physicalPlaceLabelKey(physicalState.place)),
+        // Joy maydoni sozlamada o'chirilgan bo'lsa — jim qolmasdan aytiladi.
+        physicalState.locations.length > 0
+          ? physicalState.locations.join(', ')
+          : t('orderDetail.physicalState.noLocation'),
+      ].join(' · ')
+    : null;
+  const inWarehouse = isOrderInWarehouse(order);
+  // Olib berish sanasi BITTA: reja bo'lsa reja, aks holda taxmin.
+  const retrieval = resolveRetrievalDate(order);
+
   return (
     <>
       <ScreenHeader
@@ -257,6 +293,28 @@ export default function OrderDetailScreen() {
             onExplain={() => setGlossaryOpen(true)}
           />
         )}
+
+        {/*
+          Jismoniy holat — holat kartasi ostida, alohida qator. Ohang
+          ATAYLAB `warning` EMAS: buyurtmaning omborda turishi normal
+          ish holati, sariq banner esa uni muammo qilib ko'rsatardi.
+        */}
+        {physicalState && physicalWhere ? (
+          <Callout
+            tone={physicalState.place === 'released' ? 'primary' : 'info'}
+            icon={
+              physicalState.place === 'released'
+                ? Truck
+                : physicalState.place === 'warehouse'
+                  ? Archive
+                  : PackageOpen
+            }
+            title={physicalWhere}
+            description={
+              physicalHintKey ? t(physicalHintKey) : undefined
+            }
+          />
+        ) : null}
 
         {order.status !== 'cancelled' ? (
           <Card>
@@ -450,6 +508,39 @@ export default function OrderDetailScreen() {
                   value={formatDateTime(order.pickupScheduledAt)}
                 />
               ) : null}
+              {/*
+                OMBOR BLOKI — buyum javonda turganda. Joy bo'sh bo'lishi
+                ham mumkin: maydon korxona sozlamasida o'chirilgan bo'lsa
+                gilam javonda turadi-yu, kodi yozilmaydi.
+              */}
+              {inWarehouse ? (
+                <StatRow
+                  label={t(
+                    'orderDetail.physicalLocationLabels.warehouse_location',
+                  )}
+                  value={
+                    order.warehouseLocation?.trim() ||
+                    t('orderDetail.physicalState.noLocation')
+                  }
+                  icon={Archive}
+                />
+              ) : null}
+              {inWarehouse && order.storageReason ? (
+                <StatRow
+                  label={t('tasks.warehouse.reasonLabel')}
+                  value={order.storageReason}
+                />
+              ) : null}
+              {/*
+                Taxminiy sana faqat REJA yo'q bo'lganda alohida qator —
+                aks holda ekranda bir-biriga zid ikki muddat turardi.
+              */}
+              {inWarehouse && retrieval?.source === 'expected' ? (
+                <StatRow
+                  label={t('tasks.warehouse.expectedLabel')}
+                  value={formatDateTime(retrieval.at)}
+                />
+              ) : null}
               {order.deliveryScheduledAt ? (
                 <StatRow
                   label={t('tasks.fields.deliveryAt')}
@@ -493,14 +584,22 @@ export default function OrderDetailScreen() {
                 <View className="gap-1 px-4 py-3">
                   <View className="flex-row items-center justify-between gap-2">
                     <Text variant="bodyStrong">{formatShortId(item.shortId)}</Text>
-                    <Badge
-                      label={statusLabel(item.itemStatus, order.fulfillmentMode)}
-                      tone={statusTone(item.itemStatus)}
-                    />
+                    {isTerminalItemStatus(item.itemStatus) ? (
+                      <TerminalItemBadge item={item} />
+                    ) : (
+                      <Badge
+                        label={statusLabel(item.itemStatus, order.fulfillmentMode)}
+                        tone={statusTone(item.itemStatus)}
+                      />
+                    )}
                   </View>
                   <Text variant="body" tone="muted">
                     {item.serviceName ?? item.service?.name ?? '—'}
                   </Text>
+                  {/* Holat badge'i «Yo'qolgan» deydi-yu, NIMA BO'LGANINI
+                      aytmaydi: qabulda kelmadimi, ishlangandan keyin
+                      yo'qoldimi, sababi nima. */}
+                  <TerminalItemNote item={item} />
                   <View className="flex-row items-center gap-2">
                     <Package size={13} color={colors.mutedForeground} />
                     <Text variant="caption" tone="muted">
@@ -520,7 +619,15 @@ export default function OrderDetailScreen() {
                             dryingLocation: item.dryingLocation,
                             intakeLocation: order.intakeLocation,
                           },
-                          { itemStatus: item.itemStatus },
+                          {
+                            itemStatus: item.itemStatus,
+                            // Ombordagi buyumda qadoqlash javoni eskirgan.
+                            // Belgi `storedAt`: joy maydoni o'chirilgan
+                            // korxonada joy bo'sh bo'ladi-yu, buyum
+                            // baribir ombor javonida turadi.
+                            orderWarehouseLocation: order.warehouseLocation,
+                            orderStoredAt: order.storedAt,
+                          },
                         ).map((entry) => (
                           <Text key={entry.code} variant="caption" tone="muted">
                             · {formatPhysicalLocationLine(t, entry)}

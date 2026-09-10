@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
+  Check,
   Inbox,
   RefreshCw,
   Truck,
@@ -15,6 +16,8 @@ import {
 } from "lucide-react";
 import {
   type IntakeOrder,
+  suggestExpressSlot,
+  useIntakeLocations,
   useConfirmIntake,
   useReportItemNotArrived,
   useAddItemsAtIntake,
@@ -48,10 +51,20 @@ import {
 } from "@/components/ui/dialog";
 import { RewashCategoryFields } from "@/components/orders/RewashCategoryFields";
 import { canSubmitRewash } from "@/components/orders/rewash-submit";
+import { liveItems } from "@/modules/orders/utils/terminal-item";
+import {
+  hasWarehouseOrigin,
+  warehouseOriginSlot,
+} from "@/modules/orders/utils/warehouse-origin";
 import type { RewashCategory } from "@/modules/orders/rewash-categories";
 import { IntakeIntentBadge } from "@/components/orders/IntakeIntentBadge";
 import { resolveIntakeIntent } from "@/components/orders/intake-intent";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
+import {
+  IntakeLocationPicker,
+  RackPicker,
+  WarehouseLocationPicker,
+} from "@/components/orders/SlotPicker";
 import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
 import {
@@ -104,6 +117,40 @@ function isCustomerPendingIntake(order: IntakeOrder) {
   );
 }
 
+/**
+ * «Oldingi joy: A-3» — bir bosishda maydonga yoziladi.
+ *
+ * Ikkita katta tugma («oldingi joy» / «yangi joy») qo'yilgan edi va ular
+ * matn maydoniga o'xshab ketardi: ekranda uchta bir xil quti turib,
+ * qaysinisi kiritish maydoni ekani bilinmasdi. Maydon BITTA, oldingi joy
+ * esa uning ostidagi taklif — bo'lmasa umuman chizilmaydi.
+ */
+
+/**
+ * Taqdir kartasi ichidagi maydon — yorliq va majburiylik belgisi bir
+ * xil ko'rinishda bo'lsin. Ilgari har maydon o'z yorlig'ini o'zicha
+ * yozardi va ular bir-biriga o'xshamasdi.
+ */
+function DispositionField({
+  label,
+  required,
+  children,
+}: {
+  label: string;
+  required?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-xs font-medium text-muted-foreground">
+        {label}
+        {required ? <span className="text-destructive"> *</span> : null}
+      </p>
+      {children}
+    </div>
+  );
+}
+
 export function IntakeCard({ order }: { order: IntakeOrder }) {
   const { t } = useTranslation();
   const { orderStatus, rewashCategories, paymentMethods } = useLabels();
@@ -122,6 +169,21 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   );
   const locationRequired = isFieldRequired(
     COMPANY_FIELDS.INTAKE_LOCATION,
+    fieldRules,
+  );
+  // Qayta yetkazishda javon — «qadoqlash javoni» sozlamasi bo'yicha.
+  const rackVisible = isFieldVisible(COMPANY_FIELDS.PACKAGING_RACK, fieldRules);
+  const rackRequired = isFieldRequired(
+    COMPANY_FIELDS.PACKAGING_RACK,
+    fieldRules,
+  );
+  // Omborga qo'yishda joy — «ombor joyi» sozlamasi bo'yicha.
+  const whVisible = isFieldVisible(
+    COMPANY_FIELDS.WAREHOUSE_LOCATION,
+    fieldRules,
+  );
+  const whRequired = isFieldRequired(
+    COMPANY_FIELDS.WAREHOUSE_LOCATION,
     fieldRules,
   );
 
@@ -153,7 +215,53 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   const [customerItemsOpen, setCustomerItemsOpen] = useState(false);
   const [dispositionOpen, setDispositionOpen] = useState(false);
   const [dispositionConfirmOpen, setDispositionConfirmOpen] = useState(false);
-  const [disposition, setDisposition] = useState<Disposition>("storage");
+  /*
+   * ODATIY TAQDIR — buyum QAYERDAN chiqqaniga qarab.
+   *
+   * Ombordan chiqqan bo'lsa omborga qaytadi, qadoqlashdan chiqqan bo'lsa
+   * javoniga (qayta yetkazishga). Ilgari har doim «ombor» edi va qabul
+   * qiluvchi to'rtta bo'sh variantdan o'zi topishi kerak edi.
+   * Joy kodi bo'sh bo'lsa ham `*` belgisi «ombordan kelgan»ni aytadi.
+   */
+  const cameFromWarehouse = hasWarehouseOrigin(order.previousWarehouseLocation);
+  const [disposition, setDisposition] = useState<Disposition>(
+    cameFromWarehouse ? "storage" : "reschedule",
+  );
+  /**
+   * Qayta yetkazishda buyum qaysi javonga qo'yildi. Eski javon band
+   * bo'lishi mumkin, shuning uchun «oldingi joy» va «yangi joy» ikki
+   * alohida tanlov.
+   */
+  /*
+    Buyumlar BIR NECHTA javonda turgan bo'lishi mumkin (A1 to'lib, qolgani
+    A2 ga qo'yilgan). Ilgari birinchisi «oldingi joy» deb taklif qilinardi
+    va bu chalkashtirardi: qolgan javonlar haqida hech narsa aytilmasdi.
+    Endi taklif faqat HAMMASI bitta joyda bo'lganda beriladi; bir nechta
+    bo'lsa ular sanab o'tiladi va odam o'zi tanlaydi (qabulda buyurtmaga
+    BITTA javon yoziladi). Bekor qilingan/yo'qolgan buyum hisobga
+    olinmaydi — uning javoni taklifni buzmasligi kerak.
+  */
+  const previousRacks = [
+    ...new Set(
+      liveItems(order.items ?? [])
+        .map((item) => item.rackNumber?.trim())
+        .filter((rack): rack is string => Boolean(rack)),
+    ),
+  ].sort();
+  const previousRack = previousRacks.length === 1 ? previousRacks[0] : "";
+  const [rackNumber, setRackNumber] = useState("");
+  const effectiveRack = rackNumber.trim();
+
+  /**
+   * Omborga qo'yishda joy. Buyum ombordan chiqib qaytgan bo'lsa oldingi
+   * joyi taklif qilinadi — u band bo'lishi mumkin, shuning uchun «yangi
+   * joy» ham bir bosishda.
+   */
+  const previousWarehouse = warehouseOriginSlot(
+    order.previousWarehouseLocation,
+  );
+  const [warehouseLocation, setWarehouseLocation] = useState("");
+  const effectiveWarehouse = warehouseLocation.trim();
   const [note, setNote] = useState("");
   const [category, setCategory] = useState<RewashCategory | "">("");
   const [extraCategories, setExtraCategories] = useState<RewashCategory[]>([]);
@@ -172,7 +280,18 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   const advanceWindow = customerWaiting || customerIntake;
   const canCollectAdvance = advanceWindow && hasItems && !order.hasAdvance;
   const canEditAdvance = advanceWindow && !!order.pendingAdvance;
-  const [intakeLocation, setIntakeLocation] = useState("");
+  /**
+   * Sexdagi joy. `null` = odam hali tanlamagan — bunda tezkor/shoshilinch
+   * buyurtmaga «tezkor uchun» ajratilgan joylardan eng bo'shi taklif
+   * qilinadi. Majburiy emas: boshqa joyni tanlasa ham bo'ladi.
+   */
+  const [intakeLocation, setIntakeLocation] = useState<string | null>(null);
+  const { data: intakeMap } = useIntakeLocations();
+  const needsFastIntake = order.orderType === "express" || order.isUrgent;
+  const intakeSuggestion = needsFastIntake
+    ? suggestExpressSlot(intakeMap)
+    : "";
+  const effectiveIntakeLocation = intakeLocation ?? intakeSuggestion ?? "";
   const [lines, setLines] = useState([createPickupLine()]);
   const [evidenceItem, setEvidenceItem] = useState<
     NonNullable<IntakeOrder["items"]>[number] | null
@@ -180,7 +299,30 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   const [defectPhotos, setDefectPhotos] = useState<string[]>([]);
   const [defectNote, setDefectNote] = useState("");
 
-  const locationMissing = locationRequired && !intakeLocation.trim();
+  const locationMissing = locationRequired && !effectiveIntakeLocation.trim();
+
+  /*
+   * «Sexdagi joy» faqat buyum SEXDA qoladigan taqdirda so'raladi:
+   *
+   *   • qayta yuvishga  → buyum yuvish navbatida sexda turadi ✓
+   *   • omborga qo'yish → joyni keyinroq OMBOR xodimi kiritadi, bu yerda
+   *     «Sexdagi joy» so'rash chalkashtiradi (tanlov «Omborga qo'yish»
+   *     bo'lsa-yu, savol sex haqida bo'lsa) ✗
+   *   • qayta yetkazish → javon alohida so'raladi (yuqoridagi tanlov) ✗
+   *
+   * MAJBURIYLIK ham shu qoidaga ergashadi: ko'rinmaydigan maydon tugmani
+   * o'chirib qo'ysa, sabab ekranda ko'rinmay qolardi.
+   */
+  const dispositionLocationVisible = locationVisible && disposition === "rewash";
+  const dispositionLocationMissing =
+    dispositionLocationVisible && locationRequired && !effectiveIntakeLocation.trim();
+  const rackMissing =
+    disposition === "reschedule" &&
+    rackVisible &&
+    rackRequired &&
+    !effectiveRack;
+  const warehouseMissing =
+    disposition === "storage" && whVisible && whRequired && !effectiveWarehouse;
   const pickupPayload = buildPickupPayload(lines);
   const canSaveItems = pickupPayload.length > 0;
 
@@ -194,7 +336,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
     await confirmIntake.mutateAsync({
       orderId: order.id,
       intakeLocation: locationVisible
-        ? intakeLocation.trim() || undefined
+        ? effectiveIntakeLocation.trim() || undefined
         : undefined,
     });
     setSimpleConfirmOpen(false);
@@ -229,11 +371,13 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
 
   const handleAcceptNotAccepted = async () => {
     if (disposition === "rewash" && !canSubmitRewash(category, note)) return;
-    if (locationMissing) return;
+    if (dispositionLocationMissing || rackMissing || warehouseMissing) return;
     await confirmIntake.mutateAsync({
       orderId: order.id,
-      intakeLocation: locationVisible
-        ? intakeLocation.trim() || undefined
+      // Joy faqat «qayta yuvishga» da so'raladi — qolganida buyum sexda
+      // qolmaydi (omborga ketadi yoki javonga qo'yiladi).
+      intakeLocation: dispositionLocationVisible
+        ? effectiveIntakeLocation.trim() || undefined
         : undefined,
       disposition,
       category: disposition === "rewash" ? category : undefined,
@@ -244,6 +388,18 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
       note: note.trim() || undefined,
       expectedRetrievalAt:
         disposition === "storage" ? expectedAt || undefined : undefined,
+      // Qayta yetkazish — buyum qaysi javonga qo'yildi. Eski javon
+      // ishonchsiz: buyum mashinaga chiqib qaytgan.
+      rackNumber:
+        disposition === "reschedule" && rackVisible
+          ? effectiveRack || undefined
+          : undefined,
+      // Joy kiritilsa buyum darrov omborga joylashadi; bo'sh qolsa
+      // avvalgidek «omborga qo'yish kutilmoqda» bo'ladi.
+      warehouseLocation:
+        disposition === "storage" && whVisible
+          ? effectiveWarehouse || undefined
+          : undefined,
     });
     setDispositionConfirmOpen(false);
     setDispositionOpen(false);
@@ -797,6 +953,15 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="grid gap-3">
+            {/*
+              HAR TANLOVNING MAYDONLARI O'SHA TANLOV ICHIDA ochiladi.
+              Ilgari «qayta yetkazish» javoni tanlov tagida, «omborga
+              qo'yish» joyi esa umumiy «Izoh» dan KEYIN chiqardi —
+              odam qaysi maydon qaysi tanlovga tegishli ekanini
+              taxmin qilishga majbur bo'lardi. Endi qoida bitta:
+              tanlangan variant ochiladi va so'raladigan hamma narsa
+              aynan o'sha kartaning ichida turadi.
+            */}
             <div className="grid gap-2">
               {(
                 [
@@ -807,67 +972,183 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
               ).map(({ value, icon: Icon }) => {
                 const selected = disposition === value;
                 return (
-                  <button
+                  <div
                     key={value}
-                    type="button"
-                    onClick={() => setDisposition(value)}
-                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
+                    className={cn(
+                      "overflow-hidden rounded-xl border transition-colors",
                       selected
-                        ? "border-primary bg-primary/5"
-                        : "border-border hover:bg-muted/50"
-                    }`}
+                        ? "border-primary/70 bg-primary/[0.04]"
+                        : "border-border/60 hover:border-border hover:bg-muted/40",
+                    )}
                   >
-                    <Icon className="size-4 shrink-0 text-muted-foreground" />
-                    <span>
-                      <span className="font-medium">
-                        {t(`tasks.intake.disposition.${value}.label`)}
+                    <button
+                      type="button"
+                      onClick={() => setDisposition(value)}
+                      aria-pressed={selected}
+                      className="flex w-full items-start gap-3 px-3 py-2.5 text-left"
+                    >
+                      <span
+                        className={cn(
+                          "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors",
+                          selected
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-muted-foreground",
+                        )}
+                      >
+                        <Icon className="size-4" />
                       </span>
-                      <span className="block text-xs text-muted-foreground">
-                        {t(`tasks.intake.disposition.${value}.hint`)}
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium leading-snug">
+                          {t(`tasks.intake.disposition.${value}.label`)}
+                        </span>
+                        <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                          {t(`tasks.intake.disposition.${value}.hint`)}
+                        </span>
                       </span>
-                    </span>
-                  </button>
+                      {selected ? (
+                        <Check className="mt-1 size-4 shrink-0 text-primary" />
+                      ) : null}
+                    </button>
+
+                    {selected ? (
+                      <div className="space-y-3 border-t border-primary/20 px-3 pb-3 pt-3">
+                        {/*
+                          OMBORGA QO'YISH — joy shu yerda so'raladi: qabul
+                          qiluvchi gilamni qo'lida ushlab turibdi va qaysi
+                          javonga qo'yishini biladi. Ombordan chiqib qaytgan
+                          buyumda oldingi joy taklif qilinadi (band bo'lishi
+                          mumkin, shuning uchun majburlanmaydi).
+                        */}
+                        {value === "storage" ? (
+                          <>
+                            {whVisible ? (
+                              <DispositionField
+                                label={t(
+                                  "orderDetail.physicalLocationLabels.warehouse_location",
+                                )}
+                                required={whRequired}
+                              >
+                                <WarehouseLocationPicker
+                                  value={warehouseLocation}
+                                  onChange={setWarehouseLocation}
+                                  suggestion={previousWarehouse ?? undefined}
+                                  suggestionHint={
+                                    previousWarehouse
+                                      ? t("rackPicker.previousHint", {
+                                          code: previousWarehouse,
+                                        })
+                                      : undefined
+                                  }
+                                />
+                              </DispositionField>
+                            ) : null}
+                            <DispositionField
+                              label={t("tasks.warehouse.expectedLabel")}
+                            >
+                              <Input
+                                type="datetime-local"
+                                value={expectedAt}
+                                onChange={(e) => setExpectedAt(e.target.value)}
+                              />
+                            </DispositionField>
+                          </>
+                        ) : null}
+
+                        {/*
+                          QAYTA YETKAZISH — buyum qaysi javonga qo'yildi.
+                          Eski javon ishonchsiz: buyum mashinaga chiqib
+                          qaytgan, joyi band bo'lishi mumkin.
+                        */}
+                        {value === "reschedule" && rackVisible ? (
+                          <DispositionField
+                            label={t("tasks.intake.rackTitle")}
+                            required={rackRequired}
+                          >
+                            <RackPicker
+                              value={rackNumber}
+                              onChange={setRackNumber}
+                              suggestion={previousRack}
+                              suggestionHint={
+                                previousRack
+                                  ? t("rackPicker.previousHint", {
+                                      code: previousRack,
+                                    })
+                                  : undefined
+                              }
+                            />
+                            {previousRacks.length > 1 ? (
+                              <p className="text-xs leading-relaxed text-muted-foreground">
+                                {t("tasks.intake.rackPreviousMany", {
+                                  places: previousRacks.join(", "),
+                                })}
+                              </p>
+                            ) : null}
+                          </DispositionField>
+                        ) : null}
+
+                        {/*
+                          Izoh har tanlovda bor — qayta yuvishda u sabab
+                          maydonlari bilan birga keladi, qolganida alohida.
+                        */}
+                        {value === "rewash" ? (
+                          <>
+                            <RewashCategoryFields
+                              category={category}
+                              extraCategories={extraCategories}
+                              note={note}
+                              onCategoryChange={setCategory}
+                              onExtraChange={setExtraCategories}
+                              onNoteChange={setNote}
+                            />
+                            {/*
+                              «Sexdagi joy» faqat shu taqdirda so'raladi —
+                              boshqasida buyum sexda qolmaydi. Ilgari u
+                              tasdiqlash oynasida, ya'ni KEYINGI modalda
+                              chiqardi: odam tanlovni qilib bo'lgach yana
+                              bir maydonga duch kelardi.
+                            */}
+                            {locationVisible ? (
+                              <DispositionField
+                                label={t("tasks.intake.locationLabel")}
+                                required={locationRequired}
+                              >
+                                <IntakeLocationPicker
+                                  value={effectiveIntakeLocation}
+                                  onChange={setIntakeLocation}
+                                  suggestion={intakeSuggestion}
+                                  suggestionHint={
+                                    intakeSuggestion
+                                      ? t("rackPicker.expressSuggested", {
+                                          code: intakeSuggestion,
+                                        })
+                                      : undefined
+                                  }
+                                />
+                              </DispositionField>
+                            ) : null}
+                          </>
+                        ) : (
+                          <DispositionField
+                            label={t("tasks.warehouse.returnNoteLabel")}
+                          >
+                            <Textarea
+                              rows={2}
+                              placeholder={
+                                value === "storage"
+                                  ? t("tasks.warehouse.reasonPlaceholder")
+                                  : t("tasks.warehouse.returnNotePlaceholder")
+                              }
+                              value={note}
+                              onChange={(e) => setNote(e.target.value)}
+                            />
+                          </DispositionField>
+                        )}
+                      </div>
+                    ) : null}
+                  </div>
                 );
               })}
             </div>
-            {disposition === "rewash" ? (
-              <RewashCategoryFields
-                category={category}
-                extraCategories={extraCategories}
-                note={note}
-                onCategoryChange={setCategory}
-                onExtraChange={setExtraCategories}
-                onNoteChange={setNote}
-              />
-            ) : (
-              <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                  {t("tasks.warehouse.returnNoteLabel")}
-                </label>
-                <Textarea
-                  rows={2}
-                  placeholder={
-                    disposition === "storage"
-                      ? t("tasks.warehouse.reasonPlaceholder")
-                      : t("tasks.warehouse.returnNotePlaceholder")
-                  }
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                />
-              </div>
-            )}
-            {disposition === "storage" && (
-              <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                  {t("tasks.warehouse.expectedLabel")}
-                </label>
-                <Input
-                  type="datetime-local"
-                  value={expectedAt}
-                  onChange={(e) => setExpectedAt(e.target.value)}
-                />
-              </div>
-            )}
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDispositionOpen(false)}>
@@ -884,7 +1165,11 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
                 setDispositionConfirmOpen(true);
               }}
               disabled={
-                disposition === "rewash" && !canSubmitRewash(category, note)
+                (disposition === "rewash" &&
+                  !canSubmitRewash(category, note)) ||
+                dispositionLocationMissing ||
+                rackMissing ||
+                warehouseMissing
               }
             >
               {t("tasks.intake.acceptAction")}
@@ -906,21 +1191,21 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
       >
         {locationVisible ? (
           <div className="space-y-1.5">
-            <label
-              htmlFor={`intake-location-${order.id}`}
-              className="text-sm font-medium"
-            >
+            <p className="text-sm font-medium">
               {t("tasks.intake.locationLabel")}
               {locationRequired ? (
                 <span className="text-destructive"> *</span>
               ) : null}
-            </label>
-            <Input
-              id={`intake-location-${order.id}`}
-              value={intakeLocation}
-              onChange={(e) => setIntakeLocation(e.target.value)}
-              placeholder={t("tasks.intake.locationPlaceholder")}
-              maxLength={50}
+            </p>
+            <IntakeLocationPicker
+              value={effectiveIntakeLocation}
+              onChange={setIntakeLocation}
+              suggestion={intakeSuggestion}
+              suggestionHint={
+                intakeSuggestion
+                  ? t("rackPicker.expressSuggested", { code: intakeSuggestion })
+                  : undefined
+              }
             />
             <p className="text-xs text-muted-foreground">
               {t("tasks.intake.locationHint")}
@@ -945,31 +1230,10 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
         isLoading={confirmIntake.isPending}
         confirmLabel={t("tasks.intake.acceptAction")}
         confirmVariant="default"
-        confirmDisabled={locationMissing}
+        // Maydonlar oldingi oynada — bu yerda bloklash tuzatib bo'lmaydigan
+        // o'lik tugma yasagan bo'lardi.
+        confirmDisabled={false}
       >
-        {locationVisible ? (
-          <div className="space-y-1.5">
-            <label
-              htmlFor={`intake-location-disp-${order.id}`}
-              className="text-sm font-medium"
-            >
-              {t("tasks.intake.locationLabel")}
-              {locationRequired ? (
-                <span className="text-destructive"> *</span>
-              ) : null}
-            </label>
-            <Input
-              id={`intake-location-disp-${order.id}`}
-              value={intakeLocation}
-              onChange={(e) => setIntakeLocation(e.target.value)}
-              placeholder={t("tasks.intake.locationPlaceholder")}
-              maxLength={50}
-            />
-            <p className="text-xs text-muted-foreground">
-              {t("tasks.intake.locationHint")}
-            </p>
-          </div>
-        ) : null}
       </ConfirmDialog>
 
       <FormDialog

@@ -169,7 +169,11 @@ export enum OrderLifecycleStatus {
    * Chiziqli oqimda emas — "hold" (olib kelish/qayta yuvish/qabul qilmadi kirish nuqtasi).
    */
   PENDING_INTAKE = 'pending_intake',
-  /** Omborga qo'yilishi kutilmoqda — qadoqlovchi jismonan skladga joylashi kerak. */
+  /**
+   * Omborga qo'yilishi kutilmoqda — buyum jismonan javonga joylashtirilishi
+   * kerak. Kim joylashtirishi `WAREHOUSE_DISPATCH` sozlamasidan keladi,
+   * shuning uchun bu holat matnida rol nomlanmaydi.
+   */
   PENDING_STORAGE = 'pending_storage',
   /** Skladda vaqtincha saqlanmoqda (mijoz keyinroq so'ragan). */
   IN_STORAGE = 'in_storage',
@@ -414,6 +418,72 @@ export const STAFF_PENALTY_TYPE_VALUES = Object.values(
   StaffPenaltyType,
 ) as StaffPenaltyType[];
 
+/**
+ * Yo'qotish ISHI — buyum holatidan ALOHIDA o'q.
+ *
+ * `item_status = 'lost'` gilam qayerdaligini aytadi, bu yerdagi holat esa
+ * QARORNI: yo'qotish yopildimi. Ilgari «hal qilingan» degan tushuncha
+ * PULDAN hisoblanardi (tovon ham, jarima ham 0 bo'lsa — «hal qilinmagan»),
+ * ya'ni «hali hech kim qaramagan» bilan «tekshirildi, hech kim aybdor
+ * emas, korxona zarariga yozildi» bir xil ko'rinardi.
+ *
+ * Holat IKKITA va bu ataylab: «tergovda» degan uchinchi qiymat ish
+ * kimgadir biriktirilganda qo'yilardi, biriktirish esa hech narsani
+ * harakatga keltirmasdi — gilamni baribir o'sha odam izlar, qaror esa
+ * o'sha huquqdagi hamma odamda qolardi. Ya'ni holat ishning haqiqiy
+ * bosqichini emas, tugma bosilganini ko'rsatardi.
+ */
+export enum LossCaseStatus {
+  /** Ish ochiq — qaror hali chiqmagan. */
+  OPEN = 'open',
+  /** Qaror chiqdi (natija majburiy). */
+  RESOLVED = 'resolved',
+}
+
+/**
+ * Ish qanday ochilgani. `not_arrived` — qabulda aniqlangan NOMUVOFIQLIK,
+ * `missing_at_dispatch` — sexdan berish/ombordan olishda javonda topilmadi,
+ * `lost` — oqimning boshqa bosqichidan yo'qolish. Auditoriyasi va matni
+ * boshqacha, shuning uchun bitta ish ostida aralashmaydi.
+ */
+export enum LossCaseKind {
+  NOT_ARRIVED = 'not_arrived',
+  MISSING_AT_DISPATCH = 'missing_at_dispatch',
+  LOST = 'lost',
+}
+
+/**
+ * Sexdan berish / omborda kutish bosqichlari — gilam JAVONDA bo'lishi
+ * kerak. Shu yerda «topilmadi» deyish mumkin (`WAREHOUSE_DISPATCH`).
+ */
+export const DISPATCH_MISSING_STATUSES: readonly OrderLifecycleStatus[] = [
+  OrderLifecycleStatus.PACKAGED,
+  OrderLifecycleStatus.PENDING_STORAGE,
+  OrderLifecycleStatus.IN_STORAGE,
+  OrderLifecycleStatus.READY_FOR_DELIVERY,
+];
+
+/**
+ * Ish nima bilan tugadi. Yopishda MAJBURIY — pul esa hech qachon majburiy
+ * emas: tovon summasi mijoz bilan kelishiladi, aybdor ko'pincha darrov
+ * ma'lum bo'lmaydi. «Tovon berilmadi, chunki mijoz voz kechdi» ham to'liq
+ * qaror va u `written_off` bo'lib yoziladi.
+ */
+export enum LossCaseOutcome {
+  /** Buyum topildi va oqimga qaytdi. */
+  FOUND = 'found',
+  /** Mijozga tovon to'landi (chiqim yozuvi bilan bog'lanadi). */
+  COMPENSATED = 'compensated',
+  /** Korxona zarariga yozildi — tovon ham, jarima ham yo'q. */
+  WRITTEN_OFF = 'written_off',
+  /** Bunday buyum umuman bo'lmagan — xato yozuv (buyum bekor qilinadi). */
+  ENTRY_ERROR = 'entry_error',
+}
+
+export const LOSS_CASE_OUTCOME_VALUES = Object.values(
+  LossCaseOutcome,
+) as LossCaseOutcome[];
+
 /** Chiqim (xarajat) turlari. */
 export enum ExpenseCategory {
   WATER = 'water',
@@ -547,10 +617,28 @@ export enum OrderActivityType {
   ORDER_ITEM_EXTRA_ARRIVED = 'order_item_extra_arrived',
   /** Yo'qolgan buyum topildi va oqimga qaytarildi. */
   ORDER_ITEM_FOUND = 'order_item_found',
+  /**
+   * Yo'qotish ishi yopildi — natija bilan.
+   *
+   * Buyum holatidan ATAYLAB alohida hodisa: «topildi» buyumni qaytaradi,
+   * ish esa natijasi bilan tarixda qoladi. Aks holda «bu oyda nechta gilam
+   * yo'qoldi va nechtasi topildi?» degan savolga javob bo'lmasdi.
+   */
+  LOSS_CASE_RESOLVED = 'loss_case_resolved',
+  /**
+   * Qo'lda yopilgan ish qayta ochildi (tovon/jarima tuzatish uchun).
+   * «Topildi» / «xato yozuv» natijalari bu yo'ldan ochilmaydi.
+   */
+  LOSS_CASE_REOPENED = 'loss_case_reopened',
   STORAGE_REQUESTED = 'storage_requested',
   RETURNED_FROM_DELIVERY = 'returned_from_delivery',
   RETURNED_FOR_REWASH = 'returned_for_rewash',
   INTAKE_PENDING = 'intake_pending',
+  /**
+   * Haydovchi «sexga topshirdim» ni bekor qildi — qabul qiluvchi hali
+   * tasdiqlamagan edi, gilam mashinada qoladi.
+   */
+  PICKUP_HANDOVER_UNDONE = 'pickup_handover_undone',
   INTAKE_CONFIRMED = 'intake_confirmed',
   /** Sex xodimi berib yubordi — dualning birinchi tomoni. */
   DISPATCH_STAFF_HANDED = 'dispatch_staff_handed',
@@ -560,6 +648,11 @@ export enum OrderActivityType {
   DISPATCH_CONFIRMED = 'dispatch_confirmed',
   /** Dualning bir tomoni bekor qilindi (hali to‘liq yopilmagan). */
   DISPATCH_UNDONE = 'dispatch_undone',
+  /**
+   * Haydovchi «sexga qaytardim» ni bekor qildi — sex hali tasdiqlamagan
+   * edi, gilam mashinada qoladi va u yana urinib ko'radi.
+   */
+  RETURN_HANDOVER_UNDONE = 'return_handover_undone',
   STORAGE_CONFIRMED = 'storage_confirmed',
   STORAGE_UPDATED = 'storage_updated',
   RETRIEVED_FROM_STORAGE = 'retrieved_from_storage',
@@ -815,6 +908,8 @@ export enum DomainAuditEntityType {
   PAYROLL_SETTINGS = 'payroll_settings',
   COMPENSATION_PLAN = 'compensation_plan',
   CUSTOMER = 'customer',
+  /** Ichki tartib-qoidalar matni (kim, qaysi bo'limni, nimadan nimaga). */
+  COMPANY_RULES = 'company_rules',
 }
 
 /** Domain audit amali. */

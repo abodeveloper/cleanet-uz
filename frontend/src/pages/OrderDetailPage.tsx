@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import type { LucideIcon } from "lucide-react";
 import {
   AlertCircle,
+  Archive,
   ArrowLeft,
   Ban,
   Banknote,
@@ -74,6 +75,10 @@ import {
   resolveOrderPaymentDisplay,
   resolveOrderActions,
   resolveOrderItemActions,
+  resolveRetrievalDate,
+  isOrderInWarehouse,
+  isTerminalItemStatus,
+  liveItems,
   formatShortId,
 } from "@/modules/orders";
 import { FormDialog } from "@/components/forms";
@@ -95,6 +100,12 @@ import { StatusBadge } from "@/components/ui/badge";
 import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
 import { StatusGlossaryDialog } from "@/components/orders/StatusGlossaryDialog";
 import { ItemPhysicalLocationList } from "@/components/orders/PhysicalLocationList";
+import { OrderPhysicalStateLine } from "@/components/orders/OrderPhysicalStateLine";
+import {
+  TerminalItemBadge,
+  TerminalItemLineTotal,
+  TerminalItemNote,
+} from "@/components/orders/TerminalItemNote";
 import { TeamShareList } from "@/components/orders/TeamShareList";
 import { resolveIntakeIntent } from "@/components/orders/intake-intent";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -157,6 +168,7 @@ import {
   isOnSiteFulfillment,
   resolveOrderStatusLabels,
 } from "@/lib/order-status-labels";
+import { foundConfirmWarnings } from "@/modules/losses";
 import { RewashBadge } from "./tasks/TaskCards";
 import {
   useConfirmHandover,
@@ -168,10 +180,7 @@ import { OrderActivityTimeline } from "@/components/orders/OrderActivityTimeline
 import { OrderStageTimeline } from "@/components/orders/OrderStageTimeline";
 import { DefectView } from "@/components/orders/DefectView";
 import { PendingPaymentBannerLines } from "@/components/orders/PendingPaymentBreakdown";
-import {
-  ItemLineTotalDisplay,
-  ItemPriceDisplay,
-} from "@/components/orders/ItemPriceDisplay";
+import { ItemPriceDisplay } from "@/components/orders/ItemPriceDisplay";
 import { OrderItemEditDialog } from "@/components/orders/OrderItemEditDialog";
 import { OrderItemDefectDialog } from "@/components/orders/OrderItemDefectDialog";
 import { OrderItemRackDialog } from "@/components/orders/OrderItemRackDialog";
@@ -464,6 +473,7 @@ function InfoRow({
   tone = "slate",
   label,
   value,
+  hint,
   action,
   className,
 }: {
@@ -471,6 +481,8 @@ function InfoRow({
   tone?: keyof typeof INFO_TONE;
   label: string;
   value: React.ReactNode;
+  /** Qiymat ostidagi so'nik iz (masalan eskirgan taxminiy sana). */
+  hint?: string;
   action?: React.ReactNode;
   className?: string;
 }) {
@@ -497,6 +509,11 @@ function InfoRow({
             <div className="shrink-0 self-start sm:self-center">{action}</div>
           ) : null}
         </div>
+        {hint ? (
+          <p className="mt-1 text-xs leading-snug text-muted-foreground">
+            {hint}
+          </p>
+        ) : null}
       </div>
     </div>
   );
@@ -620,9 +637,7 @@ export function OrderDetailPage() {
   const itemRemoval = useItemRemoval(id ?? "");
   // Buyurtmadan chiqarilgan buyum oxirgi TIRIK buyum bo'lsa, server uni rad
   // etadi (buyurtmaning o'zini bekor qilish kerak) — menyuda ham ko'rsatmaymiz.
-  const liveItemCount = (order?.items ?? []).filter(
-    (i) => i.itemStatus !== "cancelled" && i.itemStatus !== "lost",
-  ).length;
+  const liveItemCount = liveItems(order?.items ?? []).length;
   const confirmHandover = useConfirmHandover();
   const resolveDigital = useResolveDigitalHandover();
 
@@ -652,6 +667,8 @@ export function OrderDetailPage() {
     item: OrderItem;
     mode: ItemRemovalMode;
   } | null>(null);
+  /** Yo'qolgan buyumni oqimga qaytarish — tasdiqsiz tugma xato bosilsa zararli. */
+  const [findingItem, setFindingItem] = useState<OrderItem | null>(null);
   const [managingWashers, setManagingWashers] = useState<OrderItem | null>(
     null,
   );
@@ -764,6 +781,12 @@ export function OrderDetailPage() {
     canRemoveItem: canDoAction(
       user?.role,
       "order_item_remove",
+      permissions,
+      allowedActions,
+    ),
+    canResolveLoss: canDoAction(
+      user?.role,
+      "loss_resolve",
       permissions,
       allowedActions,
     ),
@@ -914,6 +937,18 @@ export function OrderDetailPage() {
     selectedReady.length > 0 &&
     selectedReady.length < order.items.length;
   const showNextStep = showDropOff || Boolean(actions.closeOrder);
+  /*
+    Buyum ombor javonida turganda ombor bloki ko'rsatiladi. Belgi holat
+    EMAS, jismoniy holat (`resolveOrderPhysicalState`): yetkazish
+    rejalashtirilgani gilamni javondan olib qo'ymaydi.
+  */
+  const inWarehouse = isOrderInWarehouse(order);
+  /*
+    Olib berish sanasi BITTA: kelishilgan reja bo'lsa u, aks holda
+    omborga qo'yishda kiritilgan taxmin. Eskirgan taxmin YO'QOLMAYDI —
+    u reja qatorining ostida so'nik iz bo'lib qoladi.
+  */
+  const retrieval = resolveRetrievalDate(order);
 
   return (
     <div className={cn("space-y-6", showNextStep && "lg:pb-24")}>
@@ -1054,6 +1089,14 @@ export function OrderDetailPage() {
             </p>
           </div>
         ) : null}
+
+        {/*
+          Status badge'i YONIDA — jismoniy holat. Badge keyingi qadamni
+          aytadi, bu qator buyurtma qayerda turganini: reja buyurtmani
+          javondan olmaydi, ya'ni «Yetkazishga tayyor» ostida omborda
+          yotgan buyurtma ham bo'lishi mumkin.
+        */}
+        <OrderPhysicalStateLine order={order} />
       </div>
 
       {/* ── Status stepper (yoki bekor qilingan banner) ── */}
@@ -1615,12 +1658,69 @@ export function OrderDetailPage() {
                 value={order.promisedAt ? formatDateTime(order.promisedAt) : ""}
               />
             )}
+            {/*
+              OMBOR BLOKI — buyum javonda turganda. Ilgari bu ma'lumot
+              tafsilotda UMUMAN yo'q edi: buyum qatorlaridagi qadoqlash
+              javoni ataylab so'ndirilar (u eskirgan), ombor joyi esa
+              hech qayerda chizilmasdi va «joy ko'rsatilmagan» degan
+              holat chiqardi. Joy bo'sh bo'lishi ham mumkin — maydon
+              korxona sozlamasida o'chirilgan bo'lsa.
+            */}
+            {inWarehouse ? (
+              <InfoRow
+                icon={Archive}
+                tone="amber"
+                label={t(
+                  "orderDetail.physicalLocationLabels.warehouse_location",
+                )}
+                value={
+                  order.warehouseLocation?.trim() || (
+                    <span className="text-muted-foreground">
+                      {t("orderDetail.physicalState.noLocation")}
+                    </span>
+                  )
+                }
+              />
+            ) : null}
+            {inWarehouse && order.storageReason ? (
+              <InfoRow
+                icon={StickyNote}
+                tone="amber"
+                label={t("tasks.warehouse.reasonLabel")}
+                value={
+                  <span className="text-muted-foreground">
+                    {order.storageReason}
+                  </span>
+                }
+              />
+            ) : null}
+            {/*
+              Taxminiy sana FAQAT reja yo'q bo'lganda alohida qator
+              bo'ladi. Reja paydo bo'lgach u pastdagi «Yetkazish vaqti»
+              qatorining izohiga tushadi — aks holda ekranda bir-biriga
+              zid ikki muddat turardi.
+            */}
+            {inWarehouse && retrieval?.source === "expected" ? (
+              <InfoRow
+                icon={CalendarClock}
+                tone="amber"
+                label={t("tasks.warehouse.expectedLabel")}
+                value={formatDateTime(retrieval.at)}
+              />
+            ) : null}
             {order.deliveryScheduledAt && (
               <InfoRow
                 icon={CalendarCheck}
                 tone="indigo"
                 label={t("orderDetail.deliveryDialog.scheduleLabel")}
                 value={formatDateTime(order.deliveryScheduledAt)}
+                hint={
+                  retrieval?.supersededEstimate
+                    ? t("tasks.warehouse.expectedSuperseded", {
+                        date: formatDateTime(retrieval.supersededEstimate),
+                      })
+                    : undefined
+                }
               />
             )}
             {order.deliveryNotes && (
@@ -1795,9 +1895,20 @@ export function OrderDetailPage() {
                       service,
                       order.servicePriceOverrides,
                     );
+                    // Chiqib ketgan buyum qatordan yo'qolmaydi, lekin
+                    // TIRIK qatordan ajralib turishi kerak — aks holda
+                    // jadvaldagi summalar yig'indisi «Yakuniy summa»
+                    // bilan mos kelmagani tushunarsiz bo'lardi.
+                    const removed = isTerminalItemStatus(item.itemStatus);
 
                     return (
-                      <TableRow key={item.id} className="group">
+                      <TableRow
+                        key={item.id}
+                        className={cn(
+                          "group",
+                          removed && "bg-destructive/5 text-muted-foreground",
+                        )}
+                      >
                         <TableIndexCell index={index} />
                         {order.status !== "completed" && (
                           <TableCell>
@@ -1834,7 +1945,9 @@ export function OrderDetailPage() {
                           </div>
                         </TableCell>
                         <TableCell className="whitespace-nowrap">
-                          {item.service?.name}
+                          <span className={cn(removed && "line-through")}>
+                            {item.service?.name}
+                          </span>
                         </TableCell>
                         <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                           {(() => {
@@ -1870,16 +1983,35 @@ export function OrderDetailPage() {
                           />
                         </TableCell>
                         <TableCell className="text-right">
-                          <ItemLineTotalDisplay
+                          <TerminalItemLineTotal
                             amount={lineTotal}
                             pending={pending}
+                            removed={removed}
                           />
                         </TableCell>
-                        <TableCell>
-                          <StatusBadge
-                            status={item.itemStatus}
-                            labels={statusLabels}
-                          />
+                        <TableCell className="min-w-44">
+                          {/*
+                            Chiqib ketgan buyumda lifecycle StatusBadge
+                            «cancelled» ni qizil, «lost» ni outline qilardi —
+                            navbatdagi TerminalItemBadge (sariq/qizil/neytral)
+                            bilan zid edi. Tirik buyumda esa oddiy holat.
+                          */}
+                          {removed ? (
+                            <TerminalItemBadge item={item} />
+                          ) : (
+                            <StatusBadge
+                              status={item.itemStatus}
+                              labels={statusLabels}
+                            />
+                          )}
+                          {/*
+                            Status badge'i «Yo'qolgan» deydi-yu, NIMA
+                            BO'LGANINI aytmaydi: qabulda kelmadimi,
+                            ishlangandan keyin yo'qoldimi, sababi nima.
+                            Odam yozgan sabab aynan shu yerda kerak —
+                            buyum sahifasini ochmasdan.
+                          */}
+                          <TerminalItemNote item={item} className="mt-1.5" />
                         </TableCell>
                         <TableCell className="min-w-48 text-sm text-muted-foreground">
                           <div className="flex items-center gap-1.5">
@@ -1930,6 +2062,8 @@ export function OrderDetailPage() {
                                 intakeLocation: order.intakeLocation,
                               }}
                               itemStatus={item.itemStatus}
+                              warehouseLocation={order.warehouseLocation}
+                              storedAt={order.storedAt}
                               compact
                               className="whitespace-nowrap"
                             />
@@ -2032,7 +2166,8 @@ export function OrderDetailPage() {
                                       : t("orderDetail.correction.addDefect")}
                                   </DropdownMenuItem>
                                 ) : null}
-                                {actions.removeItem &&
+                                {(actions.removeItem ||
+                                  actions.markItemFound) &&
                                 item.itemStatus === "lost" ? (
                                   <>
                                     <DropdownMenuSeparator />
@@ -2041,23 +2176,33 @@ export function OrderDetailPage() {
                                         yozuv edi (bekor qilinadi). Ilgari
                                         faqat birinchisi bor edi va rahbar
                                         «bu umuman bo'lmagan» degan holatni
-                                        yopa olmasdi. */}
-                                    <DropdownMenuItem
-                                      onClick={() =>
-                                        itemRemoval.markFound.mutate(item.id)
-                                      }
-                                    >
-                                      <PackageSearch className="size-4" />
-                                      {t("orderDetail.itemRemoval.found")}
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem
-                                      onClick={() =>
-                                        setRemovingItem({ item, mode: "cancel" })
-                                      }
-                                    >
-                                      <Ban className="size-4" />
-                                      {t("orderDetail.itemRemoval.wasMistake")}
-                                    </DropdownMenuItem>
+                                        yopa olmasdi.
+
+                                        Huquqlari ham ALOHIDA: topilganini
+                                        yo'qotish ishini yuritayotgan odam
+                                        qayd etadi, qatorni bekor qilishni
+                                        esa buyum chiqarish huquqi bor odam. */}
+                                    {actions.markItemFound ? (
+                                      <DropdownMenuItem
+                                        onClick={() => setFindingItem(item)}
+                                      >
+                                        <PackageSearch className="size-4" />
+                                        {t("orderDetail.itemRemoval.found")}
+                                      </DropdownMenuItem>
+                                    ) : null}
+                                    {actions.removeItem ? (
+                                      <DropdownMenuItem
+                                        onClick={() =>
+                                          setRemovingItem({
+                                            item,
+                                            mode: "cancel",
+                                          })
+                                        }
+                                      >
+                                        <Ban className="size-4" />
+                                        {t("orderDetail.itemRemoval.wasMistake")}
+                                      </DropdownMenuItem>
+                                    ) : null}
                                   </>
                                 ) : actions.removeItem &&
                                   liveItemCount > 1 &&
@@ -2485,6 +2630,43 @@ export function OrderDetailPage() {
             })
           }
         />
+      )}
+
+      {findingItem && (
+        <ConfirmDialog
+          open={Boolean(findingItem)}
+          onOpenChange={(open) => {
+            if (!open) setFindingItem(null);
+          }}
+          title={t("losses.foundConfirm.title")}
+          description={t("losses.foundConfirm.description", {
+            shortId: findingItem.shortId,
+            orderNumber: order?.orderNumber ?? "",
+          })}
+          confirmLabel={t("orderDetail.itemRemoval.found")}
+          confirmVariant="default"
+          isLoading={itemRemoval.markFound.isPending}
+          onConfirm={() =>
+            itemRemoval.markFound.mutate(findingItem.id, {
+              onSuccess: () => setFindingItem(null),
+            })
+          }
+        >
+          {foundConfirmWarnings({
+            orderStatus: order?.status,
+          }).map((key) => (
+            <p
+              key={key}
+              className="rounded-lg border border-amber-200/70 bg-amber-50/80 px-3 py-2 text-xs leading-relaxed text-amber-950 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100"
+            >
+              {t(
+                `losses.foundConfirm.${
+                  key === "money" ? "moneyWarning" : "orderReopenWarning"
+                }`,
+              )}
+            </p>
+          ))}
+        </ConfirmDialog>
       )}
 
       <ItemRemovalDialog

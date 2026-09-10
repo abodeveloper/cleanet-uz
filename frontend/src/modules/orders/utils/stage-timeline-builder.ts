@@ -145,9 +145,12 @@ function mkWorkshopSegment(
   allowOngoing: boolean,
   now: string,
   cycleIndex: number,
+  stageLog?: ItemStageLog,
 ): TimelineSegment | null {
   const clock = windowEnd ?? now;
-  const filtered = items.map((item) => filterItemToWindow(item, windowStart, clock));
+  const filtered = items.map((item) =>
+    filterItemToWindow(item, windowStart, clock, stageLog),
+  );
   const workshopKeys: {
     key: WorkshopKey;
     pick: typeof pickWashQueue;
@@ -201,8 +204,137 @@ function mkWorkshopSegment(
   };
 }
 
-/** Buyum timestamp'larini oynaga qisqartiradi (qayta yuvish tsikli uchun). */
+/**
+ * BOSQICH VAQTLARI JURNALDAN TIKLANADI (MUHIM).
+ *
+ * Qayta yuvishga qaytarilganda buyumning `washing_started_at`,
+ * `washed_at`, `packaging_started_at`, `packaged_at` ustunlari
+ * TOZALANADI (yangi tsikl uchun), `queued_at` esa qaytadan yoziladi.
+ * Shu sababli timeline birinchi sex tsiklini xom ustunlardan tiklay
+ * olmasdi va u butunlay yo'qolib ketardi — ekranda faqat «Sex
+ * (2-tsikli)» qolardi.
+ *
+ * `item_status_changed` jurnali esa hech qachon o'chmaydi va har bir
+ * o'tishni buyum kodi bilan saqlaydi. Shuning uchun oynadagi bosqich
+ * vaqtlari SHU JURNALDAN olinadi; xom ustunlar faqat zaxira (jurnali
+ * yo'q eski buyurtmalar uchun).
+ */
+type StageTransition = { at: string; status: string };
+export type ItemStageLog = Map<string, StageTransition[]>;
+
+const STAGE_STATUSES = new Set([
+  'queued',
+  'washing',
+  'washed',
+  'packaging',
+  'packaged',
+]);
+
+export function collectItemStageLog(order: TimingOrder): ItemStageLog {
+  const log: ItemStageLog = new Map();
+  for (const entry of sortedLogs(order)) {
+    if (entry.activityType !== 'item_status_changed') continue;
+    const shortId = entry.shortId?.trim();
+    const status = entry.toStatus ?? '';
+    const at = toIso(entry.createdAt);
+    if (!shortId || !at || !STAGE_STATUSES.has(status)) continue;
+    const list = log.get(shortId) ?? [];
+    list.push({ at, status });
+    log.set(shortId, list);
+  }
+  return log;
+}
+
+/**
+ * Oynadagi OXIRGI o'tish olinadi — xom ustunlar ham aynan shunday
+ * ishlaydi (har kirishda qayta yoziladi). Bir tsikl ichida buyum
+ * qayta yuvishga tushsa (`washed → queued → washing`) oxirgi urinish
+ * ko'rsatiladi.
+ */
+function stagesFromLog(
+  transitions: StageTransition[],
+  windowStart: string,
+  windowEnd: string,
+): Partial<TimingItem> {
+  const last = (status: string) => {
+    let found: string | null = null;
+    for (const tr of transitions) {
+      if (tr.status !== status) continue;
+      if (tr.at < windowStart || tr.at > windowEnd) continue;
+      found = tr.at;
+    }
+    return found;
+  };
+  return {
+    queuedAt: last('queued'),
+    washingStartedAt: last('washing'),
+    washedAt: last('washed'),
+    packagingStartedAt: last('packaging'),
+    packagedAt: last('packaged'),
+  };
+}
+
+/** Birinchi sex tsikli qachon boshlangan (jurnaldan) — xom `queued_at` qayta yozilgan bo'lsa. */
+function firstQueuedFromLog(
+  stageLog: ItemStageLog,
+  before: string | null,
+): string | null {
+  const times: string[] = [];
+  for (const transitions of stageLog.values()) {
+    for (const tr of transitions) {
+      if (tr.status !== 'queued') continue;
+      if (before && tr.at >= before) continue;
+      times.push(tr.at);
+    }
+  }
+  return times.length ? minIso(times) : null;
+}
+
+/** Oynada qadoqlash yakunlangan oxirgi payt (jurnaldan, zaxira — ustunlar). */
+function lastPackagedIn(
+  items: TimingItem[],
+  stageLog: ItemStageLog,
+  windowStart: string | null,
+  windowEnd: string | null,
+): string | null {
+  const from = windowStart ?? '';
+  const to = windowEnd ?? '9999';
+  const fromLog: string[] = [];
+  for (const transitions of stageLog.values()) {
+    for (const tr of transitions) {
+      if (tr.status !== 'packaged') continue;
+      if (tr.at < from || tr.at > to) continue;
+      fromLog.push(tr.at);
+    }
+  }
+  if (fromLog.length) return maxIso(fromLog);
+  // Jurnalsiz eski buyurtma — xom ustun.
+  const raw = items
+    .map((i) => toIso(i.packagedAt))
+    .filter((t): t is string => !!t && t >= from && t <= to);
+  return raw.length ? maxIso(raw) : null;
+}
+
+/** Buyum bosqich vaqtlarini oynaga qisqartiradi (qayta yuvish tsikli uchun). */
 function filterItemToWindow(
+  item: TimingItem,
+  windowStart: string,
+  windowEnd: string,
+  stageLog?: ItemStageLog,
+): TimingItem {
+  const transitions = item.shortId
+    ? stageLog?.get(item.shortId.trim())
+    : undefined;
+  if (transitions?.length) {
+    return {
+      ...item,
+      ...stagesFromLog(transitions, windowStart, windowEnd),
+    };
+  }
+  return filterRawItemToWindow(item, windowStart, windowEnd);
+}
+
+function filterRawItemToWindow(
   item: TimingItem,
   windowStart: string,
   windowEnd: string,
@@ -494,6 +626,7 @@ function buildReturnCycles(
   ctx: BuildCtx,
 ): TimelineSegment[] {
   const segments: TimelineSegment[] = [];
+  const stageLog = collectItemStageLog(order);
   const returns = events.filter(
     (e) =>
       e.type === 'returned_from_delivery' || e.type === 'returned_for_rewash',
@@ -562,7 +695,8 @@ function buildReturnCycles(
         );
 
       if (isRewash) {
-        const packAt = maxIso(items.map((i) => toIso(i.packagedAt)));
+        // Tsikl chegarasi — shu qabuldan keyingi oxirgi qadoqlash.
+        const packAt = lastPackagedIn(items, stageLog, intakeEnd, null);
         const ws = mkWorkshopSegment(
           items,
           intakeEnd,
@@ -570,6 +704,7 @@ function buildReturnCycles(
           ctx.allowOngoing,
           ctx.now,
           workshopCycle,
+          stageLog,
         );
         if (ws) segments.push(ws);
         workshopCycle += 1;
@@ -774,8 +909,30 @@ export function buildOrderStageModel(order: TimingOrder): OrderStageModel {
     }
   }
 
-  const workshopStart = intakeEnd ?? minIso(items.map((i) => toIso(i.queuedAt)));
-  const firstPackAt = maxIso(items.map((i) => toIso(i.packagedAt)));
+  const stageLog = collectItemStageLog(order);
+  const firstReturnAt =
+    events.find(
+      (e) =>
+        e.type === 'returned_from_delivery' || e.type === 'returned_for_rewash',
+    )?.at ?? null;
+  const workshopStart =
+    intakeEnd ??
+    minIso(
+      items
+        .map((i) => toIso(i.queuedAt))
+        .filter((t): t is string => !!t && (!firstReturnAt || t < firstReturnAt)),
+    ) ??
+    firstQueuedFromLog(stageLog, firstReturnAt);
+  /*
+    Birinchi sex tsiklining yakuni — qaytarilishdan OLDINGI oxirgi
+    qadoqlash. Xom ustunlardan olinsa qayta yuvishda u tozalangan
+    bo'lardi va butun tsikl chizilmay qolardi.
+  */
+  const firstPackAt = stageLog.size
+    ? lastPackagedIn(items, stageLog, null, firstReturnAt)
+    : // Jurnalsiz eski buyurtmada xom ustun OXIRGI tsiklniki: uni
+      // qirqmasdan olamiz, quyida qaytarilish payti bilan qisqartiriladi.
+      maxIso(items.map((i) => toIso(i.packagedAt)));
   const hasReturn = events.some(
     (e) =>
       e.type === 'returned_from_delivery' || e.type === 'returned_for_rewash',
@@ -785,25 +942,38 @@ export function buildOrderStageModel(order: TimingOrder): OrderStageModel {
     const ws = mkWorkshopSegment(
       items,
       workshopStart,
-      firstPackAt && status !== 'queued' && status !== 'washing' ? firstPackAt : null,
+      firstPackAt && status !== 'queued' && status !== 'washing'
+        ? firstPackAt
+        : null,
       allowOngoing && !PRE_PICKUP.has(status) && status !== 'pending_intake',
       now,
       0,
+      stageLog,
     );
     if (ws) segments.push(ws);
-  } else if (workshopStart && hasReturn && firstPackAt) {
+  } else if (workshopStart && hasReturn) {
     const firstReturn = events.find(
       (e) =>
         e.type === 'returned_from_delivery' || e.type === 'returned_for_rewash',
     );
     if (firstReturn && workshopStart < firstReturn.at) {
+      /*
+        Birinchi tsikl qadoqlashgacha yetmagan bo'lishi ham mumkin
+        (buyum yo'lda qaytgan). Ilgari `firstPackAt` majburiy edi va
+        qayta yuvishda u tozalanib, butun tsikl chizilmay qolardi.
+        Endi oyna qaytarilish payti bilan yopiladi; ichida hech narsa
+        bo'lmasa `mkWorkshopSegment` o'zi `null` qaytaradi.
+      */
       const ws = mkWorkshopSegment(
         items,
         workshopStart,
-        firstPackAt < firstReturn.at ? firstPackAt : firstReturn.at,
+        firstPackAt && firstPackAt < firstReturn.at
+          ? firstPackAt
+          : firstReturn.at,
         false,
         now,
         0,
+        stageLog,
       );
       if (ws) segments.push(ws);
     }

@@ -40,6 +40,20 @@ export const queryKeys = {
       ['users', 'list', page, params] as const,
     drivers: ['users', 'drivers'] as const,
   },
+  rules: {
+    /** Xodim ko'radigan ro'yxat. */
+    all: ['rules'] as const,
+    /** Tahrir ko'rinishi (yashirilganlari bilan). */
+    manage: ['rules', 'manage'] as const,
+  },
+  losses: {
+    all: ['losses'] as const,
+    list: (params?: Record<string, unknown>) =>
+      ['losses', 'list', params] as const,
+    /** Bo'lim sonlari — filtrlardan mustaqil, shuning uchun alohida kalit. */
+    counts: ['losses', 'counts'] as const,
+    detail: (id: string) => ['losses', 'detail', id] as const,
+  },
   services: {
     all: ['services'] as const,
     detail: (id: string) => ['services', 'detail', id] as const,
@@ -58,6 +72,10 @@ export const queryKeys = {
       ['orders', 'list', page, params] as const,
     detail: (id: string) => ['orders', 'detail', id] as const,
     formData: ['orders', 'form-data'] as const,
+    packagingRacks: ['orders', 'packaging-racks'] as const,
+    dryingLocations: ['orders', 'drying-locations'] as const,
+    intakeLocations: ['orders', 'intake-locations'] as const,
+    warehouseLocations: ['orders', 'warehouse-locations'] as const,
   },
   payments: {
     pendingHandover: ['payments', 'pending-handover'] as const,

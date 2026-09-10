@@ -15,6 +15,8 @@ import {
   useUpdateStorage,
   useAssignDeliveryDriver,
   useOrderFormData,
+  resolveRetrievalDate,
+  warehouseOriginSlot,
 } from "@/modules/orders";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
@@ -33,6 +35,7 @@ import {
 import { TimeCountdownBadge } from "@/components/common";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
 import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
+import { WarehouseLocationPicker } from "@/components/orders/SlotPicker";
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
 import {
   TaskCardOrderRef,
@@ -55,6 +58,7 @@ import {
 import { canDoAction } from "@/lib/role-access";
 import { useLabels } from "@/i18n/useLabels";
 import { useAuthStore } from "@/stores/auth-store";
+import { useMissingAtDispatchUi } from "./MissingAtDispatchAction";
 
 export function WarehouseCard({ order }: { order: WarehouseOrder }) {
   const { t } = useTranslation();
@@ -63,6 +67,7 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
   const role = useAuthStore((s) => s.user?.role);
   const allowedActions = useCompanyAllowedActions();
   const { data: formData } = useOrderFormData();
+  const missingAtDispatch = useMissingAtDispatchUi();
 
   const confirmStorage = useConfirmStorage();
   const updateStorage = useUpdateStorage();
@@ -70,10 +75,26 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
 
   const isPending = order.status === "pending_storage";
   const isStored = order.status === "in_storage";
+  /*
+   * Yetkazish rejalashtirilgan, lekin gilam hali JAVONDA: uni sexdan
+   * beruvchi keyinroq olib chiqadi. Bunday buyurtma ombor ro'yxatida
+   * qoladi (aks holda ombor xodimi javonda nima turganini ko'rmasdi),
+   * lekin bu yerda undan boshqa amal kutilmaydi.
+   */
+  const awaitingDispatch = !isPending && !isStored;
+  /*
+   * Kartadagi sana BITTA: kelishilgan yetkazish vaqti bo'lsa u, aks holda
+   * omborga qo'yishda kiritilgan taxmin. Ikkalasini yonma-yon ko'rsatish
+   * bir-biriga zid ikki muddat berardi (qaror — `resolveRetrievalDate`).
+   */
+  const retrieval = resolveRetrievalDate(order);
+  const previousWarehouseSlot = warehouseOriginSlot(
+    order.previousWarehouseLocation,
+  );
   const canManage = role === "operator" || role === "company_admin";
   const canConfirm = canDoAction(
     role,
-    "warehouse_place",
+    "warehouse_dispatch",
     undefined,
     allowedActions,
   );
@@ -102,7 +123,15 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
   const [deliveryNotes, setDeliveryNotes] = useState("");
 
   const openConfirm = () => {
-    setWarehouseLocation(order.warehouseLocation ?? "");
+    /*
+     * Buyum ombordan chiqib QAYTGAN bo'lsa — oldingi joyi taklif
+     * qilinadi. Joy band bo'lishi mumkin, shuning uchun majburlanmaydi:
+     * xodim uni o'chirib boshqasini yozishi mumkin.
+     * `*` belgisi (joy maydoni o'chirilgan) slot emas — taklifga tushmaydi.
+     */
+    setWarehouseLocation(
+      order.warehouseLocation ?? previousWarehouseSlot ?? "",
+    );
     setConfirmExpected(toDatetimeLocalValue(order.expectedRetrievalAt));
     setConfirmOpen(true);
   };
@@ -112,6 +141,22 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
     setEditReason(order.storageReason ?? "");
     setEditExpected(toDatetimeLocalValue(order.expectedRetrievalAt));
     setUpdateOpen(true);
+  };
+
+  const openSchedule = () => {
+    /*
+     * Maydon omborga qo'yishda kiritilgan TAXMIN bilan to'ldiriladi —
+     * operator mijoz bilan aynan shu sana haqida gaplashadi. Bu majburiy
+     * emas: mijoz boshqa kunni so'rasa, kiritilgan vaqt almashtiriladi.
+     */
+    setScheduledAt(
+      toDatetimeLocalValue(
+        order.deliveryScheduledAt ?? order.expectedRetrievalAt,
+      ),
+    );
+    setDriverId("");
+    setDeliveryNotes("");
+    setScheduleOpen(true);
   };
 
   const handleConfirm = async () => {
@@ -165,7 +210,7 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
     );
   } else if (isStored && canManage) {
     primary = (
-      <Button onClick={() => setScheduleOpen(true)}>
+      <Button onClick={openSchedule}>
         <Truck />
         {t("tasks.warehouse.scheduleAction")}
       </Button>
@@ -200,9 +245,9 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
             />
           </CardTitle>
           <div className="flex flex-wrap items-center gap-2">
-            {order.expectedRetrievalAt && (
+            {retrieval && (
               <TimeCountdownBadge
-                targetAt={order.expectedRetrievalAt}
+                targetAt={retrieval.at}
                 soonThresholdMs={24 * 3600000}
               />
             )}
@@ -259,14 +304,35 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
               value={formatDateTime(order.storedAt)}
             />
           ) : null}
-          {order.expectedRetrievalAt ? (
+          {retrieval ? (
             <InfoRow
-              icon={Calendar}
+              icon={retrieval.source === "scheduled" ? Truck : Calendar}
+              iconTone={retrieval.source === "scheduled" ? "green" : "blue"}
+              label={
+                retrieval.source === "scheduled"
+                  ? t("tasks.operator.scheduleLabel")
+                  : t("tasks.warehouse.expectedAt", { date: "" })
+                      .replace(/:\s*$/, "")
+                      .trim()
+              }
+              value={formatDateTime(retrieval.at)}
+              // Eskirgan taxmin o'chirilmaydi — u so'nik iz bo'lib qoladi,
+              // ya'ni sana surilgani ko'rinadi, lekin adashtirmaydi.
+              hint={
+                retrieval.supersededEstimate
+                  ? t("tasks.warehouse.expectedSuperseded", {
+                      date: formatDateTime(retrieval.supersededEstimate),
+                    })
+                  : undefined
+              }
+            />
+          ) : null}
+          {retrieval?.source === "scheduled" && order.deliveryDriverName ? (
+            <InfoRow
+              icon={Truck}
               iconTone="blue"
-              label={t("tasks.warehouse.expectedAt", { date: "" })
-                .replace(/:\s*$/, "")
-                .trim()}
-              value={formatDateTime(order.expectedRetrievalAt)}
+              label={t("common.fields.driver")}
+              value={order.deliveryDriverName}
             />
           ) : null}
           {order.storageReason ? (
@@ -289,9 +355,15 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
           ) : null}
         </InfoPanel>
 
+        {awaitingDispatch ? (
+          <p className="rounded-xl border border-sky-200/80 bg-sky-50 px-3 py-2 text-xs font-medium text-sky-900 dark:border-sky-800/50 dark:bg-sky-950/30 dark:text-sky-200">
+            {t("tasks.warehouse.awaitingDispatch")}
+          </p>
+        ) : null}
+
         {isPending ? (
           <p className="rounded-xl border border-amber-200/80 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200">
-            {t("tasks.warehouse.awaitingPackager")}
+            {t("tasks.warehouse.awaitingStorage")}
           </p>
         ) : null}
 
@@ -300,12 +372,21 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
             items={order.items}
             title={t("tasks.operator.itemsTitle")}
             servicePriceOverrides={order.servicePriceOverrides}
+            renderRowActions={
+              canConfirm
+                ? (itemId) => {
+                    const item = order.items?.find((row) => row.id === itemId);
+                    return item ? missingAtDispatch.rowButton(item) : null;
+                  }
+                : undefined
+            }
           />
         ) : null}
       </CardHeader>
 
       <TaskCardFooter secondary={secondary} primary={primary} />
 
+      {missingAtDispatch.dialog}
       {/* Qadoqlovchi: skladga joyladim */}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="overflow-x-hidden sm:max-w-md">
@@ -324,10 +405,17 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
                     <span className="text-destructive"> *</span>
                   ) : null}
                 </label>
-                <Input
-                  placeholder={t("tasks.warehouse.locationPlaceholder")}
+                <WarehouseLocationPicker
                   value={warehouseLocation}
-                  onChange={(e) => setWarehouseLocation(e.target.value)}
+                  onChange={setWarehouseLocation}
+                  suggestion={previousWarehouseSlot ?? undefined}
+                  suggestionHint={
+                    previousWarehouseSlot
+                      ? t("rackPicker.previousHint", {
+                          code: previousWarehouseSlot,
+                        })
+                      : undefined
+                  }
                 />
               </div>
             )}
@@ -375,10 +463,9 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
               <label className="mb-1 block text-xs font-medium text-muted-foreground">
                 {t("tasks.warehouse.locationLabel")}
               </label>
-              <Input
-                placeholder={t("tasks.warehouse.locationPlaceholder")}
+              <WarehouseLocationPicker
                 value={editLocation}
-                onChange={(e) => setEditLocation(e.target.value)}
+                onChange={setEditLocation}
               />
             </div>
             <div>

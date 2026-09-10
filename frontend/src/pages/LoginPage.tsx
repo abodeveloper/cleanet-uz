@@ -132,8 +132,7 @@ export function LoginPage() {
         <div className="absolute inset-0 login-stage-glow" />
         <div className="login-stage-wave absolute inset-x-0 bottom-0 h-[36%]" />
         <div className="absolute -left-4 top-[16%] select-none font-bold leading-[0.85] tracking-tighter text-white/4 sm:left-6 lg:left-10 xl:left-16">
-          <span className="block text-[clamp(4.5rem,14vw,11rem)]">Smart</span>
-          <span className="block text-[clamp(4.5rem,14vw,11rem)]">Wash</span>
+          <span className="block text-[clamp(3.5rem,11vw,9rem)]">Cleanet</span>
         </div>
       </div>
 
@@ -143,11 +142,12 @@ export function LoginPage() {
         </div>
         <div className="order-2 flex flex-col items-center gap-2 text-center lg:order-1 lg:flex-row lg:gap-3 lg:text-left">
           <PlatformLogo
-            className="size-11 shadow-md shadow-black/20 lg:size-10"
-            iconClassName="size-5"
+            className="size-11 lg:size-10"
+            iconClassName="text-white"
+            variant="bare"
           />
           <div className="min-w-0">
-            <p className="text-base font-semibold tracking-tight text-white lg:truncate lg:text-sm">
+            <p className="text-lg font-extrabold tracking-tighter text-white lg:truncate lg:text-base">
               {t("common.brand.name")}
             </p>
             <p className="text-xs text-white/50 lg:truncate">

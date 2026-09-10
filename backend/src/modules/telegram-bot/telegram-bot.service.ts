@@ -389,7 +389,7 @@ export class TelegramBotService {
     }
 
     await this.sessions.set(chatId, SESSION.AWAIT_CUSTOMER_CONTACT, null);
-    await this.api.sendMessage(chatId, COPY.customerWelcome('SmartWash'), {
+    await this.api.sendMessage(chatId, COPY.customerWelcome('Cleanet'), {
       replyMarkup: this.api.contactKeyboard(),
     });
   }

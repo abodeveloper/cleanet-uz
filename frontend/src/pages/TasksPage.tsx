@@ -77,6 +77,7 @@ function DriverTasksView() {
   const deliveryStages = [
     { value: 'pool', label: t('tasks.driver.tabs.deliveryPool'), empty: t('tasks.driver.deliveryPoolEmpty') },
     { value: 'assigned', label: t('tasks.driver.tabs.deliveryAssigned'), empty: t('tasks.driver.deliveryAssignedEmpty') },
+    { value: 'in_van', label: t('tasks.driver.tabs.deliveryInVan'), empty: t('tasks.driver.deliveryInVanEmpty') },
     { value: 'en_route', label: t('tasks.driver.tabs.deliveryEnRoute'), empty: t('tasks.driver.deliveryEnRouteEmpty') },
     { value: 'delivered', label: t('tasks.driver.tabs.deliveryDone'), empty: t('tasks.driver.deliveryDoneEmpty') },
   ];

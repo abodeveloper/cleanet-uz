@@ -175,7 +175,7 @@ export function RecordEmployeePaymentDialog({
             <Input
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder={t('payroll.accounts.note')}
+              placeholder={t('payroll.accounts.notePlaceholder')}
             />
           </div>
         </DialogBody>

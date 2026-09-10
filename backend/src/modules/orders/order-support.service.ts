@@ -25,6 +25,7 @@ import { TenantContext } from '../../common/context/tenant.context';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 import { OrderNumberService } from '../../common/services/order-number.service';
 import { applyItemStageTimestamps } from '../../common/utils/stage-timing.util';
+import { liveOrderItems } from '../../common/utils/order-items.util';
 import {
   applyOrderDiscountFromOrder,
   computeItemLineTotal,
@@ -702,9 +703,7 @@ export class OrderSupportService {
     // TIRIK buyumlar — buyurtma holati faqat shular bo'yicha hisoblanadi.
     // Bekor qilingan / yo'qolgan buyum oqimdan chiqib ketgan: uni kutish
     // buyurtmani abadiy ochiq qoldirardi.
-    const liveItems = order.items.filter(
-      (i) => !isTerminalItemStatus(i.itemStatus),
-    );
+    const liveItems = liveOrderItems(order.items);
 
     // Hamma buyum chiqib ketgan bo'lsa yetkaziladigan narsa qolmaydi —
     // buyurtmaning o'zi ham bekor bo'ladi.

@@ -6,6 +6,7 @@ import {
   getNavItems,
   isNavGroup,
   type ActionPermissions,
+  type AllowedActions,
   type NavBadgeKey,
   type NavEntry,
   type NavItem,
@@ -118,10 +119,14 @@ function flattenNav(entries: NavEntry[]): NavItem[] {
 export function getTabs(
   role: UserRole | undefined,
   perms?: ActionPermissions,
+  // Sozlanadigan amal ostidagi band (masalan «Yo'qotishlar») faqat shu
+  // ro'yxat bilan ko'rinadi: rol o'zi yetarli emas, ruxsat korxona
+  // sozlamasidan keladi.
+  allowedActions?: AllowedActions,
 ): TabConfig[] {
   if (!role) return [MORE_TAB];
 
-  const items = flattenNav(getNavItems(role, perms));
+  const items = flattenNav(getNavItems(role, perms, allowedActions));
   const byPath = new Map(items.map((item) => [item.to, item]));
 
   const tabs: TabConfig[] = [];
@@ -144,8 +149,9 @@ export function getTabConfig(
   name: TabName,
   role: UserRole | undefined,
   perms?: ActionPermissions,
+  allowedActions?: AllowedActions,
 ): TabConfig | undefined {
-  return getTabs(role, perms).find((tab) => tab.name === name);
+  return getTabs(role, perms, allowedActions).find((tab) => tab.name === name);
 }
 
 export interface MoreItem {
@@ -170,11 +176,12 @@ export interface MoreSection {
 export function getMoreSections(
   role: UserRole | undefined,
   perms?: ActionPermissions,
+  allowedActions?: AllowedActions,
 ): MoreSection[] {
   if (!role) return [];
 
   const inTabs = new Set(
-    getTabs(role, perms)
+    getTabs(role, perms, allowedActions)
       .map((tab) => tab.path)
       .filter((path): path is string => Boolean(path)),
   );
@@ -182,7 +189,7 @@ export function getMoreSections(
   const sections: MoreSection[] = [];
   const loose: MoreItem[] = [];
 
-  for (const entry of getNavItems(role, perms)) {
+  for (const entry of getNavItems(role, perms, allowedActions)) {
     if (isNavGroup(entry)) {
       const items = sortMoreItems(
         entry.children

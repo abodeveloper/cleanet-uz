@@ -17,6 +17,9 @@ import {
   OrderFulfillmentMode,
   isTerminalItemStatus,
   TERMINAL_ITEM_STATUSES,
+  LossCaseKind,
+  LossCaseOutcome,
+  DISPATCH_MISSING_STATUSES,
 } from '../../common/enums';
 import {
   applyOrderDiscountFromOrder,
@@ -46,6 +49,7 @@ import { Service } from '../../entities/service.entity';
 import { User } from '../../entities/user.entity';
 import { OrderSupportService } from './order-support.service';
 import { OrderOnSiteService } from './order-on-site.service';
+import { LossCaseService } from '../losses/loss-case.service';
 import {
   SetOrderUrgentDto,
   CorrectOrderItemDto,
@@ -92,6 +96,9 @@ export class OrdersService {
     private readonly support: OrderSupportService,
     // Haydovchi ro'yxatida `phase=on_site` shu servisga o'tadi.
     private readonly onSite: OrderOnSiteService,
+    // Yo'qotish ISHI: yo'qolish qayd etilgan joyda ochiladi, buyum
+    // qaytgan (yoki xato yozuv deb bekor qilingan) joyda yopiladi.
+    private readonly lossCases: LossCaseService,
   ) {}
 
   async remove(id: string) {
@@ -652,7 +659,11 @@ export class OrdersService {
     }
 
     if (dto.rackNumber !== undefined) {
-      item.rackNumber = dto.rackNumber.trim() || null;
+      // To'r sozlangan bo'lsa admin ham yo'q joyni yoza olmaydi.
+      item.rackNumber = await this.companyFieldRules.assertRackSlot(
+        companyId,
+        dto.rackNumber,
+      );
     }
 
     if (dto.defectNote !== undefined) {
@@ -808,6 +819,19 @@ export class OrdersService {
           lostById: null,
         },
       );
+      // Yo'qolgan buyum bekor qilinsa — bu «bunday buyum umuman bo'lmagan»
+      // degan QAROR, ya'ni tergovning natijasi. Ish shu natija bilan
+      // yopiladi, aks holda xato yozuv abadiy ochiq ish bo'lib osilib
+      // qolar va yo'qotish ro'yxatini ifloslantirardi.
+      if (fromStatus === OrderLifecycleStatus.LOST) {
+        await this.lossCases.closeFromFlow(manager, {
+          companyId: item.companyId,
+          orderItemId: item.id,
+          outcome: LossCaseOutcome.ENTRY_ERROR,
+          conclusion: reason,
+          closedById: user.userId,
+        });
+      }
       await this.support.recalculateOrderTotal(orderId, manager);
       await this.support.syncOrderStatus(orderId, user, manager);
       await this.activityLogService.log(
@@ -867,6 +891,19 @@ export class OrdersService {
           lostById: user.userId,
         },
       );
+      // Yo'qotish TERGOVI shu yerda ochiladi — bir tranzaksiyada, aks holda
+      // «buyum yo'qolgan, lekin ishi yo'q» degan yarim holat paydo bo'lib,
+      // yo'qotish hech kimning ish ro'yxatiga tushmasdi (aynan shu sababdan
+      // ilgari yo'qotishlar oylab «hal qilinmagan» bo'lib yotardi).
+      await this.lossCases.open(manager, {
+        companyId: item.companyId,
+        orderId,
+        orderItemId: item.id,
+        kind: LossCaseKind.LOST,
+        fromStatus: fromStatus,
+        reason,
+        openedById: user.userId,
+      });
       await this.support.recalculateOrderTotal(orderId, manager);
       await this.support.syncOrderStatus(orderId, user, manager);
       await this.activityLogService.log(
@@ -894,23 +931,139 @@ export class OrdersService {
   }
 
   /**
+   * Sexdan berish / ombordan olishda buyum JAVONDA YO'Q.
+   *
+   * Ruxsat — `WAREHOUSE_DISPATCH` (sexdan beradigan odam). Bu
+   * `ORDER_ITEM_REMOVE` emas: beruvchi gilamni izlayotganda rahbarni
+   * kutmasin, lekin buyumni istalgan joydan «yo‘qolgan» qila olmasin.
+   * Faqat tayyor/ombor bosqichlarida (`DISPATCH_MISSING_STATUSES`).
+   *
+   * Holat DARROV `lost` bo'ladi (ghost inventory bo'lmasin); pul va
+   * ayb keyin `/losses` da hal qilinadi — qabuldagi «kelmadi» bilan
+   * bir xil mantiq.
+   */
+  async markItemMissingAtDispatch(
+    itemId: string,
+    dto: MarkItemLostDto,
+    user: AuthUser,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const canDispatch = await this.companyPermissions.can(
+      companyId,
+      user.userId,
+      user.role,
+      COMPANY_ACTIONS.WAREHOUSE_DISPATCH,
+    );
+    if (!canDispatch) {
+      throw new ForbiddenException(
+        'Sexdan berish huquqi yo‘q — buyumni «topilmadi» deb belgilay olmaysiz',
+      );
+    }
+
+    const item = await this.itemRepo.findOne({
+      where: { id: itemId, companyId },
+      relations: ['order', 'service'],
+    });
+    if (!item) throw new NotFoundException('Buyum topilmadi');
+    this.assertAdminCanEditOrder(item.order);
+
+    if (
+      !(DISPATCH_MISSING_STATUSES as readonly OrderLifecycleStatus[]).includes(
+        item.itemStatus,
+      )
+    ) {
+      throw new BadRequestException(
+        'Faqat javonda / omborda turishi kerak bo‘lgan buyumni «topilmadi» deb belgilash mumkin',
+      );
+    }
+
+    const reason = dto.reason?.trim();
+    if (!reason) {
+      throw new BadRequestException('Izoh majburiy — qayerda qidirganingizni yozing');
+    }
+
+    const liveCount = await this.itemRepo.count({
+      where: {
+        orderId: item.orderId,
+        companyId,
+        itemStatus: Not(In(TERMINAL_ITEM_STATUSES)),
+      },
+    });
+    if (liveCount <= 1) {
+      throw new BadRequestException(
+        'Bu buyurtmadagi oxirgi buyum. Buyumni emas, buyurtmaning o‘zini bekor qiling.',
+      );
+    }
+
+    const fromStatus = item.itemStatus;
+    const orderId = item.orderId;
+    const lostReason = `Sexdan berishda topilmadi: ${reason}`;
+
+    await this.dataSource.transaction(async (manager) => {
+      await manager.update(
+        OrderItem,
+        { id: item.id },
+        {
+          itemStatus: OrderLifecycleStatus.LOST,
+          lostFromStatus: fromStatus,
+          lostReason,
+          lostAt: new Date(),
+          lostById: user.userId,
+        },
+      );
+      await this.lossCases.open(manager, {
+        companyId: item.companyId,
+        orderId,
+        orderItemId: item.id,
+        kind: LossCaseKind.MISSING_AT_DISPATCH,
+        fromStatus,
+        reason: lostReason,
+        openedById: user.userId,
+      });
+      await this.support.recalculateOrderTotal(orderId, manager);
+      await this.support.syncOrderStatus(orderId, user, manager);
+      await this.activityLogService.log(
+        {
+          orderId,
+          activityType: OrderActivityType.ORDER_ITEM_LOST,
+          orderItemId: item.id,
+          shortId: item.shortId,
+          fromStatus,
+          toStatus: OrderLifecycleStatus.LOST,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            reason: lostReason,
+            serviceName: item.service?.name ?? null,
+            lostFromStatus: fromStatus,
+            kind: LossCaseKind.MISSING_AT_DISPATCH,
+          },
+        },
+        manager,
+      );
+    });
+
+    return this.overpaymentAware(orderId);
+  }
+
+  /**
    * Yo'qolgan buyum topildi — oqimga qaytaradi.
    *
    * Gilam omborda boshqa joydan chiqib qolishi amalda uchraydi, shuning
    * uchun `lost` terminal bo'lsa ham QAYTARILADI: buyum aynan
    * `lostFromStatus` ga tiklanadi va summaga qaytadi. Jarima/tovon esa
-   * avtomatik bekor qilinmaydi — ular alohida yozuvlar va ularni admin
-   * ko'rib chiqadi (jurnalda bog'lanish qoladi).
+   * avtomatik bekor qilinmaydi — ular alohida yozuvlar; «Topildi»
+   * natijasida ularni ish sahifasidan qo'lda o'chirish mumkin.
    */
   async markItemFound(itemId: string, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
-    const canRemove = await this.companyPermissions.can(
+    const canResolve = await this.companyPermissions.can(
       companyId,
       user.userId,
       user.role,
-      COMPANY_ACTIONS.ORDER_ITEM_REMOVE,
+      COMPANY_ACTIONS.LOSS_RESOLVE,
     );
-    if (!canRemove) {
+    if (!canResolve) {
       throw new ForbiddenException('Bu amalga ruxsat yo‘q');
     }
 
@@ -940,6 +1093,16 @@ export class OrdersService {
           lostById: null,
         },
       );
+      // Tergov «topildi» natijasi bilan YOPILADI, o'chirilmaydi: hisobotda
+      // «nechta yo'qoldi va nechtasi topildi» ko'rinib tursin. Ilgari
+      // topilgan buyum hisobotdan butunlay yo'qolardi.
+      await this.lossCases.closeFromFlow(manager, {
+        companyId: item.companyId,
+        orderItemId: item.id,
+        outcome: LossCaseOutcome.FOUND,
+        conclusion: 'Buyum topildi va oqimga qaytarildi.',
+        closedById: user.userId,
+      });
       // Buyurtma «hammasi chiqib ketgan» sababli bekor bo'lgan bo'lsa —
       // endi tirik buyum bor, holat qayta hisoblanishi kerak.
       if (item.order.status === OrderLifecycleStatus.CANCELLED) {

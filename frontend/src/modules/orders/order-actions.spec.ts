@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { resolveOrderItemActions } from './order-actions';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { resolveOrderActions, resolveOrderItemActions } from './order-actions';
 
 const roles = { canEditDetails: true, canManageFlow: true };
 
@@ -69,5 +71,51 @@ describe('resolveOrderItemActions', () => {
       roles,
     );
     expect(a.rack).toBe(false);
+  });
+});
+
+describe('resolveOrderActions — Topildi vs chiqarish', () => {
+  const base = {
+    status: 'washing',
+    fulfillmentMode: 'workshop' as const,
+    items: [{ itemStatus: 'lost' }, { itemStatus: 'queued' }],
+  };
+
+  it('«Topildi» — LOSS_RESOLVE, chiqarish huquqi emas', () => {
+    const without = resolveOrderActions(base, {
+      canEditDetails: true,
+      canManageFlow: true,
+      canRemoveItem: true,
+    });
+    expect(without.markItemFound).toBe(false);
+    expect(without.removeItem).toBe(true);
+
+    const withResolve = resolveOrderActions(base, {
+      canEditDetails: true,
+      canManageFlow: true,
+      canResolveLoss: true,
+      canRemoveItem: false,
+    });
+    expect(withResolve.markItemFound).toBe(true);
+    expect(withResolve.removeItem).toBe(false);
+  });
+});
+
+describe('Topildi endpoint — LOSS_RESOLVE', () => {
+  it('controller decorator chiqarishdan ajratilgan', () => {
+    const controller = readFileSync(
+      join(
+        __dirname,
+        '../../../../backend/src/modules/orders/orders.controller.ts',
+      ),
+      'utf8',
+    );
+    const idx = controller.indexOf('markItemFound(');
+    const block = controller.slice(
+      controller.lastIndexOf('@RequiresAction', idx),
+      idx,
+    );
+    expect(block).toContain('LOSS_RESOLVE');
+    expect(block).not.toContain('ORDER_ITEM_REMOVE');
   });
 });

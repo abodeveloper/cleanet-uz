@@ -2,7 +2,7 @@
   "name": "frontend",
   "private": true,
   "version": "0.0.0",
-  "description": "SmartWash ERP — gilam yuvish korxonalari uchun B2B SaaS frontend",
+  "description": "Cleanet — gilam yuvish korxonalari uchun B2B SaaS frontend",
   "type": "module",
   "scripts": {
     "dev": "vite",

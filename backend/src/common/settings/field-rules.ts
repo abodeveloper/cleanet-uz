@@ -6,7 +6,8 @@
  * kichik sexda hamma narsa ko'z oldida turadi, kattasida esa joysiz buyumni
  * topib bo'lmaydi. Shuning uchun har bir maydonning rejimi sozlanadi.
  *
- * Default qiymatlar — yangi/sozlamasiz korxonada hamma joy maydoni majburiy.
+ * Default: sexdagi joy — off (yangi maydon; eski oqimni majburlamasin),
+ * quritish/javon/ombor — required (bugungi xatti-harakat).
  */
 export const COMPANY_FIELDS = {
   /** Sexga qabulda: buyurtma sexning qaysi joyiga qo'yildi (buyurtma darajasida). */
@@ -27,7 +28,7 @@ export const FIELD_MODES = ['off', 'optional', 'required'] as const;
 export type FieldMode = (typeof FIELD_MODES)[number];
 
 export const COMPANY_FIELD_DEFAULTS: Record<CompanyFieldCode, FieldMode> = {
-  [COMPANY_FIELDS.INTAKE_LOCATION]: 'required',
+  [COMPANY_FIELDS.INTAKE_LOCATION]: 'off',
   [COMPANY_FIELDS.DRYING_LOCATION]: 'required',
   [COMPANY_FIELDS.PACKAGING_RACK]: 'required',
   [COMPANY_FIELDS.WAREHOUSE_LOCATION]: 'required',

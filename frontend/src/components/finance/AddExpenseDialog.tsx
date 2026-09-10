@@ -47,6 +47,9 @@ interface AddExpenseDialogProps {
    * Oldindan to'ldirilgan qiymatlar — masalan yo'qolgan buyum sahifasidan
    * «Tovon yozish» bosilganda. `orderItemId` MUHIM: aynan shu chiqimni
    * buyumga bog'laydi va yo'qotish hisobotiga tushiradi.
+   *
+   * `category` berilsa — tanlov YO'Q, qiymat qotadi: «Mijozga tovon»
+   * deb ochilganda boshqa kategoriya chiqishi chalkashtirardi.
    */
   prefill?: {
     category?: string;
@@ -70,14 +73,21 @@ export function AddExpenseDialog({
   const updateExpense = useUpdateExpense();
   const uploadReceipt = useUploadReceipt();
   const isEdit = !!expense;
+  const lockedCategory = prefill?.category || null;
 
   // Ish haqi — faqat xodim hisobi / oylik orqali; qo'lda chiqim sifatida emas.
   const selectableCategories = expenseCategories.filter(
     (c) => c.value !== 'salary' || (isEdit && expense?.category === 'salary'),
   );
+  const lockedCategoryLabel =
+    lockedCategory &&
+    (expenseCategories.find((c) => c.value === lockedCategory)?.label ??
+      lockedCategory);
 
   const [amount, setAmount] = useState(prefill?.amount ?? '');
-  const [category, setCategory] = useState(prefill?.category ?? '');
+  const [category, setCategory] = useState(
+    lockedCategory ?? prefill?.category ?? '',
+  );
   const [paidBy, setPaidBy] = useState<ExpensePaidBy>(
     isField ? 'employee' : 'company_cash',
   );
@@ -96,18 +106,20 @@ export function AddExpenseDialog({
     if (!isOpen) return;
     if (expense) {
       setAmount(expense.amount);
-      setCategory(expense.category);
+      setCategory(lockedCategory ?? expense.category);
       setPaidBy(expense.paidBy ?? (isField ? 'employee' : 'company_cash'));
       setPayerId(expense.payerId ?? '');
       setNote(expense.note ?? '');
       setSpentAt(toDatetimeLocalValue(expense.spentAt));
       setReceiptUrl(expense.receiptUrl);
     } else {
-      setAmount('');
-      setCategory('');
+      // Prefill — yo'qotish ishidan «tovon» ochilganda summa/kategoriya
+      // bo'sh qolib ketmasin (ilgari tozalash prefillni yutib yuborardi).
+      setAmount(prefill?.amount ?? '');
+      setCategory(lockedCategory ?? prefill?.category ?? '');
       setPaidBy(isField ? 'employee' : 'company_cash');
       setPayerId('');
-      setNote('');
+      setNote(prefill?.note ?? '');
       setSpentAt(toDatetimeLocalValue(new Date().toISOString()));
       setReceiptUrl(null);
     }
@@ -118,21 +130,22 @@ export function AddExpenseDialog({
     uploadReceipt.mutate(file, { onSuccess: (url) => setReceiptUrl(url) });
   };
 
+  const effectiveCategory = lockedCategory ?? category;
   const amountNum = Number(amount);
   const isPending = createExpense.isPending || updateExpense.isPending;
   const canSubmit =
     amountNum > 0 &&
-    !!category &&
+    !!effectiveCategory &&
     (!payerRequired || !!payerId) &&
     !isPending &&
     !uploadReceipt.isPending;
 
   const submit = () => {
-    if (amountNum <= 0 || !category) return;
+    if (amountNum <= 0 || !effectiveCategory) return;
     if (payerRequired && !payerId) return;
     const input = {
       amount: amountNum,
-      category,
+      category: effectiveCategory,
       paidBy,
       ...(paidBy === 'employee' && payerId ? { payerId } : {}),
       note: note.trim() || undefined,
@@ -154,9 +167,17 @@ export function AddExpenseDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {isEdit ? t('expenses.form.editTitle') : t('expenses.form.title')}
+            {isEdit
+              ? t('expenses.form.editTitle')
+              : lockedCategory === 'compensation'
+                ? t('expenses.form.compensationTitle')
+                : t('expenses.form.title')}
           </DialogTitle>
-          <DialogDescription>{t('expenses.form.description')}</DialogDescription>
+          <DialogDescription>
+            {lockedCategory === 'compensation'
+              ? t('expenses.form.compensationDescription')
+              : t('expenses.form.description')}
+          </DialogDescription>
         </DialogHeader>
 
         <DialogBody className="space-y-4">
@@ -170,21 +191,31 @@ export function AddExpenseDialog({
 
           <div className="space-y-1.5">
             <Label>{t('expenses.form.category')}</Label>
-            <Select value={category} onValueChange={setCategory}>
-              <SelectTrigger>
-                <SelectValue placeholder={t('expenses.form.categoryPlaceholder')} />
-              </SelectTrigger>
-              <SelectContent>
-                {selectableCategories.map((c) => (
-                  <SelectItem key={c.value} value={c.value}>
-                    {c.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              {t('expenses.form.salaryHint')}
-            </p>
+            {lockedCategory ? (
+              <p className="rounded-md border border-border/70 bg-muted/40 px-3 py-2 text-sm font-medium">
+                {lockedCategoryLabel}
+              </p>
+            ) : (
+              <>
+                <Select value={category} onValueChange={setCategory}>
+                  <SelectTrigger>
+                    <SelectValue
+                      placeholder={t('expenses.form.categoryPlaceholder')}
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {selectableCategories.map((c) => (
+                      <SelectItem key={c.value} value={c.value}>
+                        {c.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  {t('expenses.form.salaryHint')}
+                </p>
+              </>
+            )}
           </div>
 
           <div className="space-y-1.5">
