@@ -16,12 +16,14 @@ const INTAKE = COMPANY_ACTIONS.INTAKE_CONFIRM;
 const WAREHOUSE = COMPANY_ACTIONS.WAREHOUSE_DISPATCH;
 
 describe('korxona amal huquqlari', () => {
-  it('sozlanmagan korxonada faqat rahbar (default)', () => {
+  it('sozlanmagan korxonada rahbar + menejer (default)', () => {
     expect(resolveActionRoles(INTAKE, null)).toEqual([
       UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
     ]);
     expect(resolveActionRoles(WAREHOUSE, null)).toEqual([
       UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
     ]);
   });
 
@@ -46,7 +48,9 @@ describe('korxona amal huquqlari', () => {
       false,
     );
     expect(canRoleDoAction(UserRole.PACKAGER, INTAKE, {})).toBe(false);
+    // null = default: menejer ruxsatli, qadoqlovchi yo‘q
     expect(canRoleDoAction(UserRole.PACKAGER, INTAKE, null)).toBe(false);
+    expect(canRoleDoAction(UserRole.MANAGER, INTAKE, null)).toBe(true);
   });
 
   it('katalogda ruxsat etilmagan rol e’tiborsiz qoldiriladi', () => {
@@ -61,14 +65,16 @@ describe('korxona amal huquqlari', () => {
     expect(COMPANY_ACTION_CATALOG[INTAKE].assignableRoles).toEqual([
       UserRole.PACKAGER,
       UserRole.WASHER,
+      UserRole.MANAGER,
     ]);
     expect(COMPANY_ACTION_CATALOG[WAREHOUSE].assignableRoles).toEqual([
       UserRole.PACKAGER,
       UserRole.WASHER,
+      UserRole.MANAGER,
     ]);
     expect(
       COMPANY_ACTION_CATALOG[COMPANY_ACTIONS.WAREHOUSE_DISPATCH].assignableRoles,
-    ).toEqual([UserRole.PACKAGER, UserRole.WASHER]);
+    ).toEqual([UserRole.PACKAGER, UserRole.WASHER, UserRole.MANAGER]);
   });
 
   it('chiqimni tasdiqlash — default faqat rahbar, kassir sozlanadi', () => {
@@ -201,6 +207,6 @@ describe('resolveAllActionRoles', () => {
     const all = resolveAllActionRoles({ [INTAKE]: [UserRole.WASHER] });
     expect(Object.keys(all).sort()).toEqual([...COMPANY_ACTION_CODES].sort());
     expect(all[INTAKE]).toEqual([UserRole.COMPANY_ADMIN, UserRole.WASHER]);
-    expect(all[WAREHOUSE]).toEqual([UserRole.COMPANY_ADMIN]);
+    expect(all[WAREHOUSE]).toEqual([UserRole.COMPANY_ADMIN, UserRole.MANAGER]);
   });
 });

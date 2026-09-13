@@ -10,6 +10,7 @@ export function useLabels() {
       roles: {
         super_admin: t('roles.super_admin'),
         company_admin: t('roles.company_admin'),
+        manager: t('roles.manager'),
         operator: t('roles.operator'),
         cashier: t('roles.cashier'),
         driver: t('roles.driver'),
@@ -195,13 +196,13 @@ export function useLabels() {
         label: t(`customers.calls.types.${value}`),
       })),
       creatableRoleOptions: (
-        ['operator', 'cashier', 'driver', 'on_site_washer', 'washer', 'packager', 'company_admin'] as const
+        ['operator', 'manager', 'cashier', 'driver', 'on_site_washer', 'washer', 'packager', 'company_admin'] as const
       ).map((value) => ({
         value,
         label: t(`roles.${value}`),
       })),
       roleFilterOptions: (
-        ['operator', 'cashier', 'driver', 'on_site_washer', 'washer', 'packager', 'company_admin'] as const
+        ['operator', 'manager', 'cashier', 'driver', 'on_site_washer', 'washer', 'packager', 'company_admin'] as const
       ).map((value) => ({
         value,
         label: t(`roles.${value}`),

@@ -17,6 +17,7 @@ import {
   ConfirmSheet,
   Divider,
   EmptyState,
+  FilterBar,
   MetricCard,
   MetricGrid,
   NumberField,
@@ -28,6 +29,11 @@ import {
 } from '~/components/ui';
 import { useFormatDate, useLabels, useTranslation } from '~/i18n';
 import { formatMoney, toNumberValue } from '~/lib/format';
+import { useListFilters } from '~/lib/use-list-filters';
+import {
+  isInstantInDateRangeBounds,
+  resolveDateRangeBounds,
+} from '~/lib/resolve-date-range';
 
 interface DriverGroup {
   driverId: string;
@@ -51,14 +57,32 @@ export default function CashHandoverScreen() {
     usePendingHandovers();
   const confirmOne = useConfirmHandover();
   const confirmAll = useConfirmDriverHandover();
+  const filters = useListFilters({}, { withDateRange: true });
 
   const [partial, setPartial] = useState<PendingHandoverPayment | null>(null);
   const [partialAmount, setPartialAmount] = useState('');
   const [confirmGroup, setConfirmGroup] = useState<DriverGroup | null>(null);
 
+  const dateBounds = useMemo(
+    () => resolveDateRangeBounds(filters.dateRange),
+    [
+      filters.dateRange.period,
+      filters.dateRange.dateFrom,
+      filters.dateRange.dateTo,
+    ],
+  );
+
+  const filteredPayments = useMemo(
+    () =>
+      (payments ?? []).filter((payment) =>
+        isInstantInDateRangeBounds(payment.createdAt, dateBounds),
+      ),
+    [payments, dateBounds],
+  );
+
   const groups = useMemo<DriverGroup[]>(() => {
     const map = new Map<string, DriverGroup>();
-    for (const payment of payments ?? []) {
+    for (const payment of filteredPayments) {
       const id = payment.collectedBy?.id ?? 'unknown';
       const existing = map.get(id);
       const group =
@@ -75,19 +99,21 @@ export default function CashHandoverScreen() {
       map.set(id, group);
     }
     return [...map.values()];
-  }, [payments]);
+  }, [filteredPayments]);
 
   const totals = useMemo(() => {
-    const list = payments ?? [];
     return {
-      cash: list
+      cash: filteredPayments
         .filter((payment) => payment.paymentMethod === 'cash')
         .reduce((sum, payment) => sum + Number(payment.amount), 0),
-      nonCash: list
+      nonCash: filteredPayments
         .filter((payment) => payment.paymentMethod !== 'cash')
         .reduce((sum, payment) => sum + Number(payment.amount), 0),
     };
-  }, [payments]);
+  }, [filteredPayments]);
+
+  const hasAnyPending = (payments?.length ?? 0) > 0;
+  const emptyFiltered = hasAnyPending && groups.length === 0;
 
   return (
     <>
@@ -96,7 +122,7 @@ export default function CashHandoverScreen() {
       <Screen onRefresh={() => void refetch()} refreshing={isRefetching}>
         {isLoading ? (
           <SkeletonList count={3} />
-        ) : groups.length === 0 ? (
+        ) : !hasAnyPending ? (
           <EmptyState
             icon={Banknote}
             title={t('cashHandover.emptyTitle')}
@@ -104,6 +130,14 @@ export default function CashHandoverScreen() {
           />
         ) : (
           <>
+            <FilterBar
+              dateRange={filters.dateRange}
+              onDateRangeChange={filters.setDateRange}
+              dateLabel={t('common.dateFilter.byPayment')}
+              hasActive={filters.hasActiveFilters}
+              onClear={filters.clearAll}
+            />
+
             <MetricGrid>
               <MetricCard
                 label={t('cashHandover.summary.cash')}
@@ -120,7 +154,14 @@ export default function CashHandoverScreen() {
               />
             </MetricGrid>
 
-            {groups.map((group) => (
+            {emptyFiltered ? (
+              <EmptyState
+                icon={Banknote}
+                title={t('common.emptyFiltered.title')}
+                description={t('common.emptyFiltered.description')}
+              />
+            ) : (
+              groups.map((group) => (
               <Card key={group.driverId} padded={false}>
                 <View className="p-4 pb-2">
                   <CardHeader
@@ -217,7 +258,8 @@ export default function CashHandoverScreen() {
                   />
                 </View>
               </Card>
-            ))}
+            ))
+            )}
           </>
         )}
       </Screen>

@@ -16,4 +16,10 @@ export class WorkQueueQueryDto extends IntersectionType(
   @IsOptional()
   @IsIn(['queued', 'washing', 'done', 'queue', 'packaging'])
   stage?: 'queued' | 'washing' | 'done' | 'queue' | 'packaging';
+
+  /** Menejer (ikkala bo‘lim) uchun majburiy: wash | pack. Field rollarda e’tiborsiz. */
+  @ApiPropertyOptional({ enum: ['wash', 'pack'] })
+  @IsOptional()
+  @IsIn(['wash', 'pack'])
+  department?: 'wash' | 'pack';
 }

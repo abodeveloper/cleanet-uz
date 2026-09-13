@@ -61,10 +61,11 @@ const GROUP_ORDER: AssistantExampleGroupId[] = [
 
 const CAPABILITIES: AssistantCapabilityId[] = ['explain', 'live', 'lookup'];
 
-const FLOOR_ROLES: UserRole[] = ['company_admin', 'operator', 'cashier'];
+const FLOOR_ROLES: UserRole[] = ['company_admin', 'manager', 'operator', 'cashier'];
 const MONEY_ROLES: UserRole[] = ['company_admin', 'cashier'];
 const LOOKUP_ROLES: UserRole[] = [
   'company_admin',
+  'manager',
   'operator',
   'cashier',
   'driver',
@@ -74,6 +75,7 @@ const LOOKUP_ROLES: UserRole[] = [
 ];
 const CUSTOMER_LOOKUP_ROLES: UserRole[] = [
   'company_admin',
+  'manager',
   'operator',
   'cashier',
 ];
@@ -82,6 +84,7 @@ const MY_WORK_ROLES: UserRole[] = [
   'washer',
   'packager',
   'on_site_washer',
+  'manager',
   'operator',
   'cashier',
 ];
@@ -94,7 +97,7 @@ function groupsForRole(role: UserRole | undefined): Set<AssistantExampleGroupId>
   if (MONEY_ROLES.includes(role)) groups.add('money');
   if (LOOKUP_ROLES.includes(role)) groups.add('lookup');
   if (MY_WORK_ROLES.includes(role)) groups.add('myWork');
-  if (role === 'company_admin') groups.add('reports');
+  if (role === 'company_admin' || role === 'manager') groups.add('reports');
   return groups;
 }
 
@@ -130,6 +133,7 @@ export function getAssistantStarters(role: UserRole | undefined): AssistantExamp
   if (!role || role === 'super_admin') return ['pageHow', 'roleHow'];
   if (role === 'company_admin') return ['todayFloor', 'topDebt', 'monthOverview'];
   if (role === 'cashier') return ['todayCash', 'pendingExpense', 'topDebt'];
+  if (role === 'manager') return ['todayFloor', 'lateDelivery', 'monthOverview'];
   if (role === 'operator') return ['todayFloor', 'lateDelivery', 'pageHow'];
   if (
     role === 'driver' ||

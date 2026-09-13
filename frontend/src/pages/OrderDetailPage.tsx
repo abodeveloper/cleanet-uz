@@ -5,7 +5,6 @@ import { useForm } from "react-hook-form";
 import type { LucideIcon } from "lucide-react";
 import {
   AlertCircle,
-  Archive,
   ArrowLeft,
   Ban,
   Banknote,
@@ -80,6 +79,7 @@ import {
   isTerminalItemStatus,
   liveItems,
   formatShortId,
+  physicalLocationIcon,
 } from "@/modules/orders";
 import { FormDialog } from "@/components/forms";
 import {
@@ -101,6 +101,7 @@ import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
 import { StatusGlossaryDialog } from "@/components/orders/StatusGlossaryDialog";
 import { ItemPhysicalLocationList } from "@/components/orders/PhysicalLocationList";
 import { OrderPhysicalStateLine } from "@/components/orders/OrderPhysicalStateLine";
+import { LogisticsModeSegment } from "@/components/orders/LogisticsModeSegment";
 import {
   TerminalItemBadge,
   TerminalItemLineTotal,
@@ -544,7 +545,7 @@ function OrderNextStepBar({
         "rounded-xl",
         // Desktop: pastki sticky panel
         "lg:fixed lg:inset-x-0 lg:bottom-0 lg:z-40 lg:rounded-none lg:border-x-0 lg:border-b-0 lg:border-t lg:bg-card/95 lg:p-3 lg:shadow-[0_-4px_24px_rgba(0,0,0,0.06)] lg:backdrop-blur-md",
-        sidebarCollapsed ? "lg:left-[72px]" : "lg:left-[248px]",
+        sidebarCollapsed ? "lg:left-[72px]" : "lg:left-[280px]",
       )}
     >
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 lg:px-2">
@@ -604,7 +605,9 @@ export function OrderDetailPage() {
   // Operatsion buyurtma amallari (haydovchi tayinlash, split) — admin/operator.
   // Hisobchi bularni bajarmaydi (backend ham ruxsat bermaydi).
   const canManageOrderFlow =
-    user?.role === "company_admin" || user?.role === "operator";
+    user?.role === "company_admin" ||
+    user?.role === "manager" ||
+    user?.role === "operator";
   const isAdmin = user?.role === "company_admin";
   // Sexdagi joyni kim yozadi — o'sha tuzatadi (qabul huquqi bilan bir manba).
   const fieldRules = useCompanyFieldRules();
@@ -1668,7 +1671,7 @@ export function OrderDetailPage() {
             */}
             {inWarehouse ? (
               <InfoRow
-                icon={Archive}
+                icon={physicalLocationIcon("warehouse_location")}
                 tone="amber"
                 label={t(
                   "orderDetail.physicalLocationLabels.warehouse_location",
@@ -2334,24 +2337,18 @@ export function OrderDetailPage() {
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="pickupMode">
-              {t("createOrder.fields.pickupMode")}
-            </label>
-            <select
-              id="pickupMode"
-              className={FIELD_SELECT_CLASS}
-              value={pickupModeDraft}
-              onChange={(e) =>
-                setPickupModeDraft(e.target.value as "driver" | "customer")
-              }
-            >
-              <option value="driver">
-                {t("createOrder.logisticsMode.driver")}
-              </option>
-              <option value="customer">
-                {t("createOrder.logisticsMode.customerPickup")}
-              </option>
-            </select>
+            <div className="space-y-2">
+              <p className="text-sm font-medium">
+                {t("createOrder.fields.pickupMode")}
+              </p>
+              <LogisticsModeSegment
+                value={pickupModeDraft}
+                onChange={setPickupModeDraft}
+                driverLabel={t("createOrder.logisticsMode.driver")}
+                customerLabel={t("createOrder.logisticsMode.customerShort")}
+                aria-label={t("createOrder.fields.pickupMode")}
+              />
+            </div>
             {pickupModeDraft === "driver" ? (
               <>
                 <label className="text-sm font-medium" htmlFor="pickupDriver">
@@ -2455,24 +2452,18 @@ export function OrderDetailPage() {
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="deliveryMode">
-              {t("createOrder.fields.deliveryMode")}
-            </label>
-            <select
-              id="deliveryMode"
-              className={FIELD_SELECT_CLASS}
-              value={deliveryModeDraft}
-              onChange={(e) =>
-                setDeliveryModeDraft(e.target.value as "driver" | "customer")
-              }
-            >
-              <option value="driver">
-                {t("createOrder.logisticsMode.driver")}
-              </option>
-              <option value="customer">
-                {t("createOrder.logisticsMode.customerDelivery")}
-              </option>
-            </select>
+            <div className="space-y-2">
+              <p className="text-sm font-medium">
+                {t("createOrder.fields.deliveryMode")}
+              </p>
+              <LogisticsModeSegment
+                value={deliveryModeDraft}
+                onChange={setDeliveryModeDraft}
+                driverLabel={t("createOrder.logisticsMode.driver")}
+                customerLabel={t("createOrder.logisticsMode.customerShort")}
+                aria-label={t("createOrder.fields.deliveryMode")}
+              />
+            </div>
             {deliveryModeDraft === "driver" ? (
               <>
                 {canAssignDelivery ||

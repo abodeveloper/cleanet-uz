@@ -460,9 +460,12 @@ export function TasksPage() {
 
   if (role === 'driver') return <DriverTasksView />;
   if (role === 'on_site_washer') return <OnSiteTasksView />;
-  if (role === 'washer') return <WasherTasksView />;
-  if (role === 'packager') return <PackagerTasksView />;
+  // Yuvish / qadoqlash / menejer nazorati — o‘z bo‘lim sahifasida.
+  if (role === 'washer' || role === 'manager' || role === 'company_admin') {
+    return <Navigate to="/workshop/wash" replace />;
+  }
+  if (role === 'packager') return <Navigate to="/workshop/pack" replace />;
   if (role === 'operator') return <Navigate to="/ready-orders" replace />;
 
-  return <QueueTasksView />;
+  return <Navigate to="/" replace />;
 }

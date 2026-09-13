@@ -4,6 +4,7 @@ import { useForm, useWatch } from "react-hook-form";
 import {
   RefreshCw,
   CheckCircle2,
+  Check,
   Package,
   Truck,
   Archive,
@@ -18,6 +19,7 @@ import {
   Ban,
   Undo2,
   Zap,
+  CircleHelp,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -101,6 +103,7 @@ import {
   TaskCardElapsedRow,
   OrderBadges,
   WorkshopDispatchProgress,
+  useDispatchAwaitingLabel,
   TaskCardNotice,
 } from "./taskCardParts";
 import {
@@ -521,6 +524,10 @@ export function DriverTaskCard({
     !task.workshopReleasedAt &&
     !!task.workshopDispatchDriverAt &&
     (!task.deliveryDriverId || task.isAssignedToMe);
+  const awaitingStaffLabel = useDispatchAwaitingLabel(
+    t("tasks.actions.awaitingStaffDispatch"),
+    awaitingStaffAfterClaim ? task.workshopDispatchDriverAt : null,
+  );
   const staffAlreadyHanded = !!task.workshopDispatchStaffAt;
   const showDispatchProgress =
     phase === "delivery" &&
@@ -751,7 +758,7 @@ export function DriverTaskCard({
   } else if (awaitingStaffAfterClaim) {
     primaryAction = (
       <Button disabled variant="secondary">
-        {t("tasks.actions.awaitingStaffDispatch")}
+        {awaitingStaffLabel}
       </Button>
     );
   } else if (canStartDelivery) {
@@ -839,8 +846,8 @@ export function DriverTaskCard({
         <DriverAssignmentHint task={task} phase={phase} />
         {showDispatchProgress ? (
           <WorkshopDispatchProgress
-            staffDone={!!task.workshopDispatchStaffAt}
-            driverDone={!!task.workshopDispatchDriverAt}
+            staffAt={task.workshopDispatchStaffAt}
+            driverAt={task.workshopDispatchDriverAt}
             hint={
               staffAlreadyHanded && canClaimWorkshop
                 ? t("tasks.actions.staffWaitingHint")
@@ -1157,138 +1164,172 @@ export function DriverTaskCard({
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="grid gap-3">
+            {/*
+              Taqdir tanlovi — qabul oynasidagi disposition kartalari bilan
+              bir xil shakl: ikonka o'rami, tanlanganda ✓, ochilgan maydonlar
+              AYNAN shu kartaning ichida (taxmin qilish shart emas).
+            */}
             <div className="grid gap-2">
               {(
                 [
                   { value: "rewash", icon: RefreshCw },
                   { value: "storage", icon: Archive },
                   { value: "reschedule", icon: Truck },
-                  { value: "unknown", icon: null },
+                  { value: "unknown", icon: CircleHelp },
                 ] as {
                   value: "storage" | "rewash" | "reschedule" | "unknown";
-                  icon: LucideIcon | null;
+                  icon: LucideIcon;
                 }[]
               ).map(({ value, icon: Icon }) => {
                 const selected = returnDisposition === value;
-                const key = value;
                 return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setReturnDisposition(value)}
-                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
+                  <div
+                    key={value}
+                    className={cn(
+                      "overflow-hidden rounded-xl border transition-colors",
                       selected
-                        ? "border-primary bg-primary/5"
-                        : "border-border hover:bg-muted/50"
-                    }`}
-                  >
-                    {Icon && (
-                      <Icon className="size-4 shrink-0 text-muted-foreground" />
+                        ? "border-primary/70 bg-primary/5"
+                        : "border-border/60 hover:border-border hover:bg-muted/40",
                     )}
-                    <span>
-                      <span className="font-medium">
-                        {t(`tasks.intake.disposition.${key}.label`)}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setReturnDisposition(value)}
+                      aria-pressed={selected}
+                      className="flex w-full items-start gap-3 px-3 py-2.5 text-left"
+                    >
+                      <span
+                        className={cn(
+                          "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors",
+                          selected
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-muted-foreground",
+                        )}
+                      >
+                        <Icon className="size-4" />
                       </span>
-                      <span className="block text-xs text-muted-foreground">
-                        {t(`tasks.intake.disposition.${key}.hint`)}
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium leading-snug">
+                          {t(`tasks.intake.disposition.${value}.label`)}
+                        </span>
+                        <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                          {t(`tasks.intake.disposition.${value}.hint`)}
+                        </span>
                       </span>
-                    </span>
-                  </button>
+                      {selected ? (
+                        <Check className="mt-1 size-4 shrink-0 text-primary" />
+                      ) : null}
+                    </button>
+
+                    {selected && value === "rewash" ? (
+                      <div className="space-y-3 border-t border-primary/20 px-3 pb-3 pt-3">
+                        <div>
+                          <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                            {t("tasks.rewashReturn.selectItems")}
+                          </label>
+                          <ul className="grid gap-1.5">
+                            {task.items.map((item) => {
+                              const itemSelected = returnItemIds.includes(
+                                item.id,
+                              );
+                              return (
+                                <li key={item.id}>
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleReturnItem(item.id)}
+                                    className={cn(
+                                      "flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors",
+                                      itemSelected
+                                        ? "border-orange-400/80 bg-orange-50 dark:border-orange-700 dark:bg-orange-950/40"
+                                        : "border-border/70 bg-background hover:bg-muted/50",
+                                    )}
+                                  >
+                                    <span>
+                                      <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">
+                                        {formatShortId(item.shortId)}
+                                      </span>
+                                      {" · "}
+                                      {item.serviceName}
+                                    </span>
+                                    {itemSelected ? (
+                                      <CheckCircle2 className="size-4 shrink-0 text-orange-600" />
+                                    ) : null}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                        <RewashCategoryFields
+                          category={returnCategory}
+                          extraCategories={returnExtra}
+                          note={returnNote}
+                          onCategoryChange={setReturnCategory}
+                          onExtraChange={setReturnExtra}
+                          onNoteChange={setReturnNote}
+                        />
+                        <div>
+                          <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                            {t("tasks.rewashReturn.photosLabel")}
+                          </label>
+                          <MultiImageUpload
+                            value={returnPhotos}
+                            onChange={setReturnPhotos}
+                          />
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {selected && value === "storage" ? (
+                      <div className="space-y-3 border-t border-primary/20 px-3 pb-3 pt-3">
+                        <div>
+                          <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                            {t("tasks.warehouse.returnNoteLabel")}
+                          </label>
+                          <Textarea
+                            rows={2}
+                            placeholder={t(
+                              "tasks.warehouse.reasonPlaceholder",
+                            )}
+                            value={returnNote}
+                            onChange={(e) => setReturnNote(e.target.value)}
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                            {t("tasks.warehouse.expectedLabel")}
+                          </label>
+                          <Input
+                            type="datetime-local"
+                            value={returnExpectedAt}
+                            onChange={(e) =>
+                              setReturnExpectedAt(e.target.value)
+                            }
+                          />
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {selected &&
+                    (value === "reschedule" || value === "unknown") ? (
+                      <div className="border-t border-primary/20 px-3 pb-3 pt-3">
+                        <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                          {t("tasks.warehouse.returnNoteLabel")}
+                        </label>
+                        <Textarea
+                          rows={2}
+                          placeholder={t(
+                            "tasks.warehouse.returnNotePlaceholder",
+                          )}
+                          value={returnNote}
+                          onChange={(e) => setReturnNote(e.target.value)}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
                 );
               })}
             </div>
-
-            {/* Qayta yuvish — qaysi buyumlar qayta yuviladi (qolganlari mijozda qoladi). */}
-            {returnDisposition === "rewash" && (
-              <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                  {t("tasks.rewashReturn.selectItems")}
-                </label>
-                <ul className="grid gap-2">
-                  {task.items.map((item) => {
-                    const selected = returnItemIds.includes(item.id);
-                    return (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          onClick={() => toggleReturnItem(item.id)}
-                          className={`flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
-                            selected
-                              ? "border-orange-400 bg-orange-50 dark:border-orange-700 dark:bg-orange-950/40"
-                              : "border-border hover:bg-muted/50"
-                          }`}
-                        >
-                          <span>
-                            <span className="font-mono text-xs whitespace-nowrap text-muted-foreground">
-                              {formatShortId(item.shortId)}
-                            </span>
-                            {" · "}
-                            {item.serviceName}
-                          </span>
-                          {selected && (
-                            <CheckCircle2 className="size-4 shrink-0 text-orange-600" />
-                          )}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-
-            {returnDisposition === "rewash" ? (
-              <RewashCategoryFields
-                category={returnCategory}
-                extraCategories={returnExtra}
-                note={returnNote}
-                onCategoryChange={setReturnCategory}
-                onExtraChange={setReturnExtra}
-                onNoteChange={setReturnNote}
-              />
-            ) : (
-              <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                  {t("tasks.warehouse.returnNoteLabel")}
-                </label>
-                <Textarea
-                  rows={2}
-                  placeholder={
-                    returnDisposition === "storage"
-                      ? t("tasks.warehouse.reasonPlaceholder")
-                      : t("tasks.warehouse.returnNotePlaceholder")
-                  }
-                  value={returnNote}
-                  onChange={(e) => setReturnNote(e.target.value)}
-                />
-              </div>
-            )}
-
-            {/* Qayta yuvish — sifat nuqsoni rasmlari. */}
-            {returnDisposition === "rewash" && (
-              <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                  {t("tasks.rewashReturn.photosLabel")}
-                </label>
-                <MultiImageUpload
-                  value={returnPhotos}
-                  onChange={setReturnPhotos}
-                />
-              </div>
-            )}
-
-            {/* Ombor — taxminiy olib berish sanasi. */}
-            {returnDisposition === "storage" && (
-              <div>
-                <label className="mb-1 block text-xs font-medium text-muted-foreground">
-                  {t("tasks.warehouse.expectedLabel")}
-                </label>
-                <Input
-                  type="datetime-local"
-                  value={returnExpectedAt}
-                  onChange={(e) => setReturnExpectedAt(e.target.value)}
-                />
-              </div>
-            )}
           </DialogBody>
 
           <DialogFooter>

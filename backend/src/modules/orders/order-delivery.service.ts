@@ -528,8 +528,12 @@ export class OrderDeliveryService {
 
     // Rework buyumlarini SEXGA QABUL (PENDING_INTAKE) holatiga o'tkazamiz — QUEUED ga
     // emas: avval admin/qadoqlovchi qabul qiladi (confirmIntake), keyin yuvish navbatiga
-    // tushadi. Yuvuvchilarni tozalash va ularga xabar QABULDA bajariladi (shunda washerIds
-    // hali mavjud bo'ladi). splitItemsIntoSubOrder buyum orderId sini o'zgartirgani uchun
+    // tushadi.
+    //
+    // Haq/KPI — DARROV bekor: qaror aniq (qayta yuvish), qabulni kutib turish
+    // yuvuvchi/qadoqlovchiga soxta «bajarilgan» kredit qoldirardi. Yuvuvchi
+    // yozuvlari esa QABULDA tozalanadi — bildirishnoma uchun washerIds hali
+    // kerak. splitItemsIntoSubOrder buyum orderId sini o'zgartirgani uchun
     // uni ham qayta o'rnatamiz.
     await this.dataSource.transaction(async (manager) => {
       if (!allReturned) {
@@ -548,6 +552,7 @@ export class OrderDeliveryService {
         delete (item as { order?: Order }).order;
         item.itemStatus = OrderLifecycleStatus.PENDING_INTAKE;
         item.isRewash = true;
+        item.kpiCounted = false;
         item.rewashRequestedById = user.userId;
         item.rewashRequestedByRole = user.role;
         // Qayta yuvish sababi — intake NUQSON (defectNote/defectPhotos) dan alohida.
@@ -557,6 +562,17 @@ export class OrderDeliveryService {
         item.rewashPhotos = photos;
         clearItemStageLocations(item);
         await manager.save(item);
+        // Eski yuvish/qadoqlash ish yozuvlari KPI/maoshga kirmasin.
+        await this.support.markWorkCompletionsReturned(
+          manager,
+          item.id,
+          companyId,
+          user.role,
+          user.userId,
+          note,
+          category,
+          extras,
+        );
       }
       // Ota-buyurtma xotirasidan ham olib tashlash — sync/recalc noto‘g‘ri
       // ro‘yxatni ko‘rmasin.

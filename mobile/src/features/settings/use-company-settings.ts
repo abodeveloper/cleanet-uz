@@ -79,6 +79,7 @@ function toFormValues(company: CompanyProfile): CompanySettingsFormData {
     // Mobil sozlamalarida bu huquq tahrirlanmaydi (web'dagi «Ish
     // qoidalari»da), lekin saqlashda yo'qolib ketmasligi kerak.
     lossResolvePermissions: emptyActionForm(stored, 'loss_resolve'),
+    itemRemovePermissions: emptyActionForm(stored, 'order_item_remove'),
     rulesEditPermissions: emptyActionForm(stored, 'rules_edit'),
     fieldRules: {
       intake_location: (company.fieldRules?.intake_location ??

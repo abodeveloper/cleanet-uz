@@ -4,12 +4,12 @@ import {
   ClipboardList,
   MapPin,
   Package,
-  Sun,
   Truck,
   Wallet,
   WashingMachine,
 } from "lucide-react";
 import type { SummaryTone } from "@/pages/finance/FinanceSummaryCard";
+import { PHYSICAL_LOCATION_ICONS } from "@/modules/orders";
 
 /** Korxona kartochkasi — MetricCard bilan bir xil rang palitrasi, kichikroq ikonlar. */
 export const profileToneClasses: Record<SummaryTone, string> = {
@@ -45,10 +45,7 @@ export const ROLE_TONES: Record<string, SummaryTone> = {
 };
 
 export const FIELD_ICONS: Record<string, LucideIcon> = {
-  intake_location: MapPin,
-  drying_location: Sun,
-  packaging_rack: Package,
-  warehouse_location: Building2,
+  ...PHYSICAL_LOCATION_ICONS,
 };
 
 export const FIELD_MODE_TONE: Record<string, SummaryTone> = {

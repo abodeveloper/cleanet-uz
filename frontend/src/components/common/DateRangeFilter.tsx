@@ -171,11 +171,11 @@ export function DateRangeFilter({
               "focus-visible:ring-2 focus-visible:ring-ring/40",
               matchSelect
                 ? cn(
-                    "min-h-11 justify-between rounded-md bg-muted/80 px-3 py-1.5 text-sm shadow-none",
+                    "min-h-11 justify-between rounded-md border border-transparent bg-muted/80 px-3 py-1.5 text-sm shadow-none",
                     "hover:bg-muted/80 hover:text-foreground",
                     "focus:bg-muted/80 focus:text-foreground focus-visible:bg-muted/80",
                     "data-[state=open]:bg-muted/80",
-                    "dark:bg-muted dark:hover:bg-muted dark:focus:bg-muted dark:focus-visible:bg-muted",
+                    "dark:border-white/12 dark:bg-muted dark:hover:bg-muted dark:focus:bg-muted dark:focus-visible:bg-muted",
                     toolbarStackedLabel ? "h-auto" : "h-11",
                   )
                 : cn(
@@ -183,7 +183,8 @@ export function DateRangeFilter({
                     isSolid
                       ? "px-2.5 sm:w-auto"
                       : cn(
-                          "rounded-md bg-muted/80 px-3 text-sm hover:bg-muted focus:bg-card dark:bg-muted",
+                          "rounded-md border border-transparent bg-muted/80 px-3 text-sm hover:bg-muted focus:bg-card",
+                          "dark:border-white/12 dark:bg-muted",
                           "sm:w-auto",
                         ),
                   ),

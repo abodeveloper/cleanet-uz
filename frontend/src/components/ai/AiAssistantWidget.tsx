@@ -491,7 +491,7 @@ export function AiAssistantWidget() {
             'fixed z-40 flex size-12 items-center justify-center rounded-full',
             'bg-primary text-primary-foreground shadow-lg transition-transform',
             'hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            'bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 lg:bottom-6 lg:right-6',
+            'bottom-[calc(6rem+env(safe-area-inset-bottom))] right-6 lg:bottom-10 lg:right-10',
           )}
           aria-label={open ? t('assistant.close') : t('assistant.open')}
         >
@@ -517,7 +517,7 @@ export function AiAssistantWidget() {
             className={cn(
               'fixed z-40 flex w-[min(100vw-1.5rem,26rem)] flex-col overflow-hidden',
               'rounded-2xl border border-border bg-card shadow-xl',
-              'bottom-20 right-6',
+              'bottom-24 right-10',
               'h-[min(78vh,38rem)]',
             )}
           >

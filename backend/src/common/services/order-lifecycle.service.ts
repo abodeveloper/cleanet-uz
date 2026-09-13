@@ -83,6 +83,14 @@ export class OrderLifecycleService {
         OrderLifecycleStatus.WASHING,
         OrderLifecycleStatus.QUEUED,
       ],
+      // Menejer sexda ishlaydi: yuvish + qadoqlash (va qayta yuvish).
+      manager: [
+        OrderLifecycleStatus.QUEUED,
+        OrderLifecycleStatus.WASHING,
+        OrderLifecycleStatus.WASHED,
+        OrderLifecycleStatus.PACKAGING,
+        OrderLifecycleStatus.PACKAGED,
+      ],
       on_site_washer: [
         OrderLifecycleStatus.IN_TRANSIT,
         OrderLifecycleStatus.WASHING,

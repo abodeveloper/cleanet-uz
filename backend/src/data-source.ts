@@ -19,7 +19,9 @@ export const AppDataSource = new DataSource({
   password: process.env.DB_PASSWORD ?? 'postgres',
   database: process.env.DB_NAME ?? 'smartwash_erp',
   entities: [join(__dirname, 'entities', '*.entity.{ts,js}')],
-  migrations: [join(__dirname, 'migrations', '*.{ts,js}')],
+  // Faqat timestampli migratsiyalar — `*.spec.ts` testlari TypeORM CLI
+  // tomonidan yuklanmasin (`describe is not defined`).
+  migrations: [join(__dirname, 'migrations', '[0-9]*-*.{ts,js}')],
   synchronize: false,
   logging: process.env.DB_LOGGING === 'true',
 });

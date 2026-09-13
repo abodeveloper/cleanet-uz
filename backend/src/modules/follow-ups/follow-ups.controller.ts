@@ -38,21 +38,21 @@ export class FollowUpsController {
   ) {}
 
   @Get('operators')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Qo'ng'iroq yozish huquqiga ega foydalanuvchilar" })
   getCallHandlers() {
     return this.callLogsService.getCallHandlers();
   }
 
   @Get('logs')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Barcha qo'ng'iroqlar jurnali" })
   getAllCallLogs(@Query() query: CustomerCallLogsQueryDto) {
     return this.callLogsService.findAll(query);
   }
 
   @Get('customer/:customerId/logs')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Mijoz qo'ng'iroqlar tarixi" })
   getCustomerCallLogs(
     @Param('customerId') customerId: string,
@@ -62,28 +62,28 @@ export class FollowUpsController {
   }
 
   @Get('queue')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Operator qayta qo'ng'iroqlar navbati" })
   getQueue(@Query() query: FollowUpsQueueQueryDto) {
     return this.followUpsService.getQueue(query);
   }
 
   @Get('history')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Amalga oshirilgan qayta qo'ng'iroqlar" })
   getHistory(@Query() query: FollowUpsHistoryQueryDto) {
     return this.followUpsService.getHistory(query);
   }
 
   @Get('quality/stats')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Sifat nazorati statistikasi (navbat + mamnunlik)' })
   getQualityStats() {
     return this.followUpsService.getQualityStats();
   }
 
   @Get('customer/:customerId/pending-sales')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary: "Mijozning ochiq sotuv qayta qo'ng'irog'i",
   })
@@ -92,7 +92,7 @@ export class FollowUpsController {
   }
 
   @Post('handle-call')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary: "Qo'ng'iroqni qayd etish (buyurtma / qayta qo'ng'iroq / rad)",
   })
@@ -104,7 +104,7 @@ export class FollowUpsController {
   }
 
   @Patch(':id/complete')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   complete(
     @Param('id') id: string,
     @Body() dto: CompleteFollowUpDto,
@@ -114,7 +114,7 @@ export class FollowUpsController {
   }
 
   @Patch(':id/complete-quality')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Sifat baholash qo'ng'irog'ini yakunlash" })
   completeQuality(
     @Param('id') id: string,
@@ -125,7 +125,7 @@ export class FollowUpsController {
   }
 
   @Patch(':id/cancel')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   cancel(
     @Param('id') id: string,
     @Body() dto: CancelFollowUpDto,
@@ -135,7 +135,7 @@ export class FollowUpsController {
   }
 
   @Patch(':id/reschedule')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   reschedule(
     @Param('id') id: string,
     @Body() dto: RescheduleFollowUpDto,

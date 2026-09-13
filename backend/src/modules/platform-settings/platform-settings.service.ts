@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -8,6 +8,7 @@ import { UpdatePlatformSettingsDto } from './dto/update-platform-settings.dto';
 
 const ROW_ID = 'default';
 const DEFAULT_GEMINI_MODEL = 'gemini-2.0-flash';
+const DEFAULT_ESKIZ_FROM = '4546';
 
 export type PlatformAboutView = {
   supportPhone: string | null;
@@ -29,6 +30,12 @@ export type TelegramPlatformConfig = {
 export type GeminiPlatformConfig = {
   apiKey: string | null;
   model: string;
+};
+
+export type EskizPlatformConfig = {
+  email: string | null;
+  password: string | null;
+  from: string;
 };
 
 @Injectable()
@@ -68,6 +75,18 @@ export class PlatformSettingsService {
     const geminiModel =
       row.geminiModel?.trim() || geminiEnv.model || DEFAULT_GEMINI_MODEL;
 
+    const eskizEnv = this.envEskiz();
+    const eskizEmail = row.eskizEmail?.trim() || eskizEnv.email;
+    const eskizPassword = row.eskizPassword?.trim() || eskizEnv.password;
+    const eskizFrom =
+      row.eskizFrom?.trim() || eskizEnv.from || DEFAULT_ESKIZ_FROM;
+    const eskizConfigured = Boolean(eskizEmail && eskizPassword);
+
+    const publicApiBaseUrl = await this.getPublicApiBaseUrl();
+    const usingPublicApiEnvFallback =
+      !row.publicApiBaseUrl?.trim() &&
+      Boolean(this.envPublicApiBaseUrl());
+
     return {
       telegramBotUsername: username,
       telegramBotTokenConfigured: Boolean(token),
@@ -75,11 +94,21 @@ export class PlatformSettingsService {
       telegramWebhookSecretConfigured: Boolean(secret),
       telegramWebhookSecretHint: secret ? this.mask(secret) : null,
       usingEnvFallback: !row.telegramBotToken && Boolean(envFallback.token),
+      publicApiBaseUrl,
+      usingPublicApiEnvFallback,
       geminiApiKeyConfigured: Boolean(geminiKey),
       geminiApiKeyHint: geminiKey ? this.mask(geminiKey) : null,
       geminiModel,
       usingGeminiEnvFallback:
         !row.geminiApiKey && Boolean(geminiEnv.apiKey),
+      eskizEmail: eskizEmail || null,
+      eskizFrom,
+      eskizConfigured,
+      eskizPasswordHint: eskizPassword ? this.mask(eskizPassword) : null,
+      usingEskizEnvFallback:
+        !row.eskizEmail &&
+        !row.eskizPassword &&
+        Boolean(eskizEnv.email && eskizEnv.password),
       ...this.resolveContacts(row),
       subscriptionTrialDays: row.subscriptionTrialDays,
       subscriptionWarnDays: row.subscriptionWarnDays,
@@ -137,6 +166,32 @@ export class PlatformSettingsService {
     if (dto.geminiModel !== undefined) {
       const m = dto.geminiModel?.trim() || null;
       row.geminiModel = m;
+    }
+    if (dto.eskizEmail !== undefined) {
+      row.eskizEmail = this.normalizeOptionalText(dto.eskizEmail, 255);
+    }
+    if (dto.eskizPassword !== undefined) {
+      if (dto.eskizPassword === '') {
+        row.eskizPassword = null;
+      } else {
+        const p = dto.eskizPassword.trim();
+        if (p && !p.includes('•') && !p.includes('*')) {
+          row.eskizPassword = p;
+        }
+      }
+    }
+    if (dto.eskizFrom !== undefined) {
+      const from = dto.eskizFrom?.trim() || null;
+      row.eskizFrom = from;
+    }
+    if (dto.publicApiBaseUrl !== undefined) {
+      if (dto.publicApiBaseUrl === '') {
+        row.publicApiBaseUrl = null;
+      } else {
+        row.publicApiBaseUrl = this.normalizePublicApiBaseUrl(
+          dto.publicApiBaseUrl,
+        );
+      }
     }
 
     if (dto.supportPhone !== undefined) {
@@ -223,6 +278,25 @@ export class PlatformSettingsService {
     };
   }
 
+  /** Runtime: DB birinchi, env zaxira. Telegram/telefoniya webhook bazasi. */
+  async getPublicApiBaseUrl(): Promise<string | null> {
+    const row = await this.getOrCreate();
+    const fromDb = this.stripTrailingSlash(row.publicApiBaseUrl);
+    if (fromDb) return fromDb;
+    return this.envPublicApiBaseUrl();
+  }
+
+  /** Runtime: DB birinchi, env zaxira. Platforma OTP SMS. */
+  async getEskizConfig(): Promise<EskizPlatformConfig> {
+    const row = await this.getOrCreate();
+    const env = this.envEskiz();
+    return {
+      email: row.eskizEmail?.trim() || env.email,
+      password: row.eskizPassword?.trim() || env.password,
+      from: row.eskizFrom?.trim() || env.from || DEFAULT_ESKIZ_FROM,
+    };
+  }
+
   invalidateCache() {
     this.cache = null;
   }
@@ -242,6 +316,50 @@ export class PlatformSettingsService {
       apiKey: this.config.get<string>('GEMINI_API_KEY')?.trim() || null,
       model: this.config.get<string>('GEMINI_MODEL')?.trim() || null,
     };
+  }
+
+  private envEskiz(): {
+    email: string | null;
+    password: string | null;
+    from: string | null;
+  } {
+    return {
+      email: this.config.get<string>('ESKIZ_EMAIL')?.trim() || null,
+      password: this.config.get<string>('ESKIZ_PASSWORD')?.trim() || null,
+      from: this.config.get<string>('ESKIZ_FROM')?.trim() || null,
+    };
+  }
+
+  private envPublicApiBaseUrl(): string | null {
+    return this.stripTrailingSlash(
+      this.config.get<string>('PUBLIC_API_BASE_URL'),
+    );
+  }
+
+  private normalizePublicApiBaseUrl(raw: string): string {
+    const trimmed = raw.trim().replace(/\/+$/, '');
+    if (!trimmed) {
+      throw new BadRequestException('Ommaviy API URL bo‘sh');
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(trimmed);
+    } catch {
+      throw new BadRequestException(
+        'Ommaviy API URL noto‘g‘ri. Masalan: https://api.cleanet.uz',
+      );
+    }
+    if (parsed.protocol !== 'https:') {
+      throw new BadRequestException(
+        'Ommaviy API URL https bo‘lishi shart (Telegram webhook HTTP qabul qilmaydi).',
+      );
+    }
+    return `${parsed.protocol}//${parsed.host}${parsed.pathname.replace(/\/+$/, '')}`;
+  }
+
+  private stripTrailingSlash(value: string | null | undefined): string | null {
+    const trimmed = value?.trim().replace(/\/+$/, '') || '';
+    return trimmed || null;
   }
 
   private mask(value: string): string {

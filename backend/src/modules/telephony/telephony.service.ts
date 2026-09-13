@@ -24,6 +24,7 @@ import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { TelephonyCall } from '../../entities/telephony-call.entity';
 import { User } from '../../entities/user.entity';
+import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import {
   DEFAULT_IMPORT_DAYS,
   ImportCallsDto,
@@ -88,6 +89,7 @@ export class TelephonyService {
     private readonly storage: RecordingStorageDriver,
     private readonly events: EventEmitter2,
     private readonly tenantService: TenantService,
+    private readonly platformSettings: PlatformSettingsService,
   ) {}
 
   /**
@@ -643,7 +645,7 @@ export class TelephonyService {
       apiKey: company.telephonyApiKey,
       hasApiSecret: Boolean(company.telephonyApiSecret),
       enabled: company.telephonyEnabled,
-      webhookUrl: this.buildWebhookUrl(company.telephonyWebhookToken),
+      webhookUrl: await this.buildWebhookUrl(company.telephonyWebhookToken),
     };
   }
 
@@ -689,11 +691,11 @@ export class TelephonyService {
     return this.getSettings();
   }
 
-  private buildWebhookUrl(token: string | null): string | null {
+  private async buildWebhookUrl(token: string | null): Promise<string | null> {
     if (!token) {
       return null;
     }
-    const base = process.env.PUBLIC_API_BASE_URL?.replace(/\/+$/, '');
+    const base = await this.platformSettings.getPublicApiBaseUrl();
     const path = `/telephony/webhook/${token}`;
     return base ? `${base}${path}` : path;
   }

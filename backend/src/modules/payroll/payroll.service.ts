@@ -1413,7 +1413,8 @@ export class PayrollService {
     const isProduction =
       role === UserRole.WASHER ||
       role === UserRole.PACKAGER ||
-      role === UserRole.ON_SITE_WASHER;
+      role === UserRole.ON_SITE_WASHER ||
+      role === UserRole.MANAGER;
     if (!isProduction || rates.payModel === PayModel.PERCENT) return [];
 
     const companyId = this.tenantService.requireCompanyId();
@@ -1431,6 +1432,10 @@ export class PayrollService {
             Number(s.onSiteWasherRate) > 0
               ? Number(s.onSiteWasherRate)
               : Number(s.washerRate) || 0;
+        } else if (role === UserRole.MANAGER) {
+          // Menejer ikkala ishni ham qiladi — ro‘yxatda yuvish tarifini ko‘rsatamiz;
+          // qadoqlashda snapshot packagerRate dan olinadi.
+          rate = Number(s.washerRate) || 0;
         } else rate = Number(s.washerRate) || 0;
         return {
           serviceId: s.id,
@@ -3131,7 +3136,8 @@ export class PayrollService {
     const rewashApplicable =
       worker.role === UserRole.WASHER ||
       worker.role === UserRole.PACKAGER ||
-      worker.role === UserRole.ON_SITE_WASHER;
+      worker.role === UserRole.ON_SITE_WASHER ||
+      worker.role === UserRole.MANAGER;
     const waiverPenalty = me?.waiverPenaltyAmount ?? 0;
     const rewashPenalty = rewashApplicable
       ? Math.max(0, (me?.penaltyAmount ?? 0) - waiverPenalty)
@@ -3602,7 +3608,8 @@ export class PayrollService {
     if (
       role === 'washer' ||
       role === 'packager' ||
-      role === 'on_site_washer'
+      role === 'on_site_washer' ||
+      role === 'manager'
     ) {
       const logs = await this.workLogRepo
         .createQueryBuilder('log')

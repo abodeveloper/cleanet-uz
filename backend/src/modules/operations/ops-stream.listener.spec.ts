@@ -110,6 +110,7 @@ describe('operatsiya signali xaritasi', () => {
   it('korxona kanalini «Ish jarayoni» sahifalari bor rollar tinglaydi', () => {
     expect(OPS_STREAM_ROLES).toEqual([
       UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
       UserRole.OPERATOR,
       UserRole.PACKAGER,
     ]);

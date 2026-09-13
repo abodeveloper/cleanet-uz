@@ -5,7 +5,9 @@ import {
   MapPin,
   PhoneCall,
   ReceiptText,
+  Sun,
   TriangleAlert,
+  Warehouse,
 } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
@@ -35,6 +37,7 @@ import {
 } from "~/features/settings/use-company-settings";
 import { useLabels, useTranslation } from "~/i18n";
 import { toNumberValue } from "~/lib/format";
+import { useThemeColors } from "~/theme/ThemeProvider";
 
 const LOCATION_FIELDS = [
   "intake_location",
@@ -42,6 +45,13 @@ const LOCATION_FIELDS = [
   "packaging_rack",
   "warehouse_location",
 ] as const;
+
+const LOCATION_FIELD_ICONS = {
+  intake_location: MapPin,
+  drying_location: Sun,
+  packaging_rack: Archive,
+  warehouse_location: Warehouse,
+} as const;
 
 const FIELD_MODES: FieldMode[] = ["off", "optional", "required"];
 
@@ -127,6 +137,7 @@ function ActionPermissionCard({
 
 export default function WorkRulesScreen() {
   const { t } = useTranslation();
+  const colors = useThemeColors();
   const { values, isLoading, isSaving, save, refetch, isRefetching } =
     useCompanySettings();
 
@@ -265,15 +276,22 @@ export default function WorkRulesScreen() {
                 subtitle={t("settings.company.fieldRules.description")}
                 icon={MapPin}
               />
-              {LOCATION_FIELDS.map((field) => (
+              {LOCATION_FIELDS.map((field) => {
+                const Icon = LOCATION_FIELD_ICONS[field];
+                return (
                 <View key={field} className="gap-2.5">
-                  <View className="gap-0.5">
-                    <Text variant="bodyStrong">
-                      {t(`settings.company.fieldRules.fields.${field}.label`)}
-                    </Text>
-                    <Text variant="caption" tone="muted" className="leading-4">
-                      {t(`settings.company.fieldRules.fields.${field}.hint`)}
-                    </Text>
+                  <View className="flex-row items-start gap-2.5">
+                    <View className="mt-0.5 size-8 items-center justify-center rounded-lg bg-primary/10">
+                      <Icon size={16} color={colors.primary} />
+                    </View>
+                    <View className="min-w-0 flex-1 gap-0.5">
+                      <Text variant="bodyStrong">
+                        {t(`settings.company.fieldRules.fields.${field}.label`)}
+                      </Text>
+                      <Text variant="caption" tone="muted" className="leading-4">
+                        {t(`settings.company.fieldRules.fields.${field}.hint`)}
+                      </Text>
+                    </View>
                   </View>
                   <OptionList
                     value={draft.fieldRules[field]}
@@ -290,7 +308,8 @@ export default function WorkRulesScreen() {
                     options={modeOptions}
                   />
                 </View>
-              ))}
+                );
+              })}
             </Card>
 
             <Card>

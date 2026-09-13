@@ -20,6 +20,7 @@ function RoleDashboard({ role }: { role: UserRole | undefined }) {
       return <SuperAdminDashboard />;
     case 'company_admin':
       return <AdminDashboard />;
+    case 'manager':
     case 'operator':
       return <OperatorDashboard />;
     case 'cashier':

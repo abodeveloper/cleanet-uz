@@ -1,12 +1,20 @@
 import { useLocalSearchParams } from 'expo-router';
-import { History, MapPin, Package, RefreshCw, Users } from 'lucide-react-native';
+import { History, MapPin, Package, RefreshCw, Users, Archive, Sun, Warehouse, type LucideIcon } from 'lucide-react-native';
 import { View } from 'react-native';
 import { useItemDetail } from '@/modules/orders';
 import { isTerminalItemStatus } from '@/modules/orders/utils/terminal-item';
 import {
   collectItemPhysicalLocations,
   physicalLocationLabelKey,
+  type PhysicalLocationCode,
 } from '@/modules/orders/utils/physical-locations';
+
+const LOCATION_ICONS: Record<PhysicalLocationCode, LucideIcon> = {
+  intake_location: MapPin,
+  drying_location: Sun,
+  packaging_rack: Archive,
+  warehouse_location: Warehouse,
+};
 import {
   Badge,
   Card,
@@ -129,7 +137,7 @@ export default function ItemDetailScreen() {
               key={entry.code}
               label={t(physicalLocationLabelKey(entry.code))}
               value={entry.value}
-              icon={MapPin}
+              icon={LOCATION_ICONS[entry.code]}
             />
           ))}
           <StatRow

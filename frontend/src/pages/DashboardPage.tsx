@@ -17,6 +17,7 @@ export function DashboardPage() {
       return <SuperAdminDashboard />;
     case 'company_admin':
       return <AdminDashboard />;
+    case 'manager':
     case 'operator':
       return <OperatorDashboard />;
     case 'cashier':

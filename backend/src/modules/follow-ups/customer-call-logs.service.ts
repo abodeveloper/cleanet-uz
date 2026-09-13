@@ -56,7 +56,7 @@ export class CustomerCallLogsService {
     const users = await this.userRepo.find({
       where: {
         companyId,
-        role: In([UserRole.OPERATOR, UserRole.COMPANY_ADMIN]),
+        role: In([UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN]),
       },
       select: ['id', 'fullName', 'role'],
       order: { fullName: 'ASC' },

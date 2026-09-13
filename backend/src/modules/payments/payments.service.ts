@@ -422,18 +422,12 @@ export class PaymentsService {
       }
       await manager.save(order);
 
-      const pendingExists = await manager.exists(Payment, {
-        where: {
-          orderId: order.id,
-          companyId,
-          status: PaymentStatus.PENDING,
-        },
-      });
-      if (pendingExists) {
-        throw new BadRequestException(
-          "Bu buyurtma uchun kutilayotgan to'lov allaqachon mavjud",
-        );
-      }
+      // Avans PENDING — haydovchi↔kassa; mijoz yakunlashini to'smaydi.
+      await this.assertNoPendingOrderSettlement(
+        manager,
+        order.id,
+        companyId,
+      );
 
       const paid = this.assertValidTenderLines(dto.lines);
       const pendingWaivers = await this.waiverRequests.sumPendingForOrder(
@@ -561,7 +555,8 @@ export class PaymentsService {
         );
       }
 
-      // Bir buyurtmaga bir vaqtda faqat bitta kutilayotgan naqd bo'lishi mumkin.
+          // Yangi avans: har qanday PENDING (avans yoki yakuniy) bo'lsa — yo'q.
+          // Yakunlash esa faqat ORDER PENDING ni to'sadi.
       const pendingExists = await manager.exists(Payment, {
         where: {
           orderId: order.id,
@@ -763,18 +758,12 @@ export class PaymentsService {
         })
         .execute();
 
-      const pendingExists = await manager.exists(Payment, {
-        where: {
-          orderId: order.id,
-          companyId,
-          status: PaymentStatus.PENDING,
-        },
-      });
-      if (pendingExists) {
-        throw new BadRequestException(
-          "Bu buyurtma uchun kutilayotgan to'lov allaqachon mavjud",
-        );
-      }
+      // Avans PENDING mijozga berishni to'smasin (haydovchi↔kassa alohida).
+      await this.assertNoPendingOrderSettlement(
+        manager,
+        order.id,
+        companyId,
+      );
 
       const paid = this.assertValidTenderLines(dto.lines);
       const pendingWaivers = await this.waiverRequests.sumPendingForOrder(
@@ -1069,6 +1058,32 @@ export class PaymentsService {
       })
       .getRawOne<{ sum: string }>();
     return Number(row?.sum ?? 0);
+  }
+
+  /**
+   * Yakunlash / qarzga yopishni to'sadigan PENDING — faqat yakuniy (ORDER).
+   *
+   * Avans PENDING haydovchi↔kassa ishi: mijoz allaqachon to'lagan, pul
+   * haydovchi bo'ynida. Uni kutib yetkazishni yopmaslik mijozni jazolanadi.
+   * Ikkinchi yakuniy to'lov esa haqiqiy dublikat — shu yerda to'siladi.
+   */
+  private async assertNoPendingOrderSettlement(
+    manager: DataSource['manager'],
+    orderId: string,
+    companyId: string,
+    message = "Bu buyurtma uchun kutilayotgan to'lov allaqachon mavjud",
+  ): Promise<void> {
+    const pendingSettlement = await manager.exists(Payment, {
+      where: {
+        orderId,
+        companyId,
+        status: PaymentStatus.PENDING,
+        type: PaymentType.ORDER,
+      },
+    });
+    if (pendingSettlement) {
+      throw new BadRequestException(message);
+    }
   }
 
   /**
@@ -1655,18 +1670,14 @@ export class PaymentsService {
         );
       }
 
-      const pendingExists = await manager.exists(Payment, {
-        where: {
-          orderId: order.id,
-          companyId,
-          status: PaymentStatus.PENDING,
-        },
-      });
-      if (pendingExists) {
-        throw new BadRequestException(
-          "Haydovchi to'lov qabul qilgan — avval kassada tasdiqlang",
-        );
-      }
+      // Faqat yakuniy (ORDER) PENDING to'sadi — avans kassa tasdig'i ofis
+      // yopishini kutmasin.
+      await this.assertNoPendingOrderSettlement(
+        manager,
+        order.id,
+        companyId,
+        "Haydovchi to'lov qabul qilgan — avval kassada tasdiqlang",
+      );
 
       const paid = this.assertValidTenderLines(dto.lines);
       const pendingWaivers = await this.waiverRequests.sumPendingForOrder(

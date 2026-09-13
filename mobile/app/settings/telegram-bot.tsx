@@ -1,6 +1,5 @@
-import { Bot } from 'lucide-react-native';
+import { Bot, ListOrdered, Activity } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import * as Clipboard from 'expo-clipboard';
 import { Linking, Pressable, View } from 'react-native';
 import {
   Badge,
@@ -12,11 +11,9 @@ import {
   SkeletonList,
   Text,
   TextField,
-  appToast,
 } from '~/components/ui';
 import { useCompanySettings } from '~/features/settings/use-company-settings';
 import { useTranslation } from '~/i18n';
-import { useThemeColors } from '~/theme/ThemeProvider';
 
 const HEALTH_TONE = {
   ok: 'success',
@@ -36,49 +33,47 @@ const HEALTH_LABEL = {
   disabled: 'healthDisabled',
 } as const;
 
+const SETUP_STEPS = [
+  'settings.company.customerBot.step1',
+  'settings.company.customerBot.step2',
+  'settings.company.customerBot.step3',
+  'settings.company.customerBot.step4',
+] as const;
+
 /**
  * Korxonaning o'z mijoz boti. Bo'sh qoldirilsa mijozlar platforma
- * botidan foydalanadi.
+ * botidan foydalanadi. Webhook URL/secret tenantga ko'rsatilmaydi —
+ * tizim o'zi ulaydi.
  */
 export default function TelegramBotScreen() {
   const { t } = useTranslation();
-  const colors = useThemeColors();
   const { company, values, isLoading, isSaving, save, refetch, isRefetching } =
     useCompanySettings();
 
   const [username, setUsername] = useState('');
   const [description, setDescription] = useState('');
   const [token, setToken] = useState('');
-  const [webhookSecret, setWebhookSecret] = useState('');
 
   useEffect(() => {
     if (!values) return;
     setUsername(values.telegramBotUsername ?? '');
     setDescription(values.telegramBotDescription ?? '');
     setToken('');
-    setWebhookSecret('');
   }, [values?.telegramBotUsername, values?.telegramBotDescription]);
 
   const health = company?.telegramBotHealth;
   const healthStatus = health?.status ?? 'disabled';
   const healthTone =
     HEALTH_TONE[healthStatus as keyof typeof HEALTH_TONE] ?? 'neutral';
-  const webhookUrl =
-    company?.telegramWebhookUrl ?? company?.telegramWebhookPath ?? null;
+  const enabled = Boolean(company?.telegramCustomerBotEnabled);
+  const secretReady = Boolean(company?.telegramWebhookSecretConfigured);
 
   const dirty =
     values != null &&
     (username.trim().replace(/^@/, '') !==
       (values.telegramBotUsername ?? '').trim() ||
       description.trim() !== (values.telegramBotDescription ?? '').trim() ||
-      token.trim().length > 0 ||
-      webhookSecret.trim().length > 0);
-
-  const copyWebhook = async () => {
-    if (!webhookUrl) return;
-    await Clipboard.setStringAsync(webhookUrl);
-    appToast.success('settings.telephony.urlCopied');
-  };
+      token.trim().length > 0);
 
   return (
     <>
@@ -103,106 +98,44 @@ export default function TelegramBotScreen() {
                 telegramBotUsername: username.trim().replace(/^@/, ''),
                 telegramBotDescription: description.trim(),
                 telegramBotToken: token.trim(),
-                telegramWebhookSecret: webhookSecret.trim(),
               })
             }
           />
         }
       >
         {isLoading ? (
-          <SkeletonList count={2} />
+          <SkeletonList count={3} />
         ) : (
           <>
             <Card>
               <CardHeader
-                title={t('settings.company.customerBot.title')}
-                icon={Bot}
-                right={
-                  <Badge
-                    label={
-                      company?.telegramCustomerBotEnabled
-                        ? t('settings.company.customerBot.statusOn')
-                        : t('settings.company.customerBot.statusOff')
-                    }
-                    tone={
-                      company?.telegramCustomerBotEnabled
-                        ? 'success'
-                        : 'neutral'
-                    }
-                  />
-                }
+                title={t('settings.company.customerBot.guideTitle')}
+                icon={ListOrdered}
               />
-              {!company?.telegramCustomerBotEnabled ? (
-                <Text variant="body" tone="muted">
-                  {t('settings.company.customerBot.disabledHint')}
-                </Text>
-              ) : null}
-
-              <View className="flex-row items-center justify-between gap-3 rounded-xl bg-muted/40 px-3.5 py-3">
-                <View className="min-w-0 flex-1 gap-0.5">
-                  <Text variant="caption" tone="muted">
-                    {t('settings.company.customerBot.webhookUrl')}
-                  </Text>
-                  <Text
-                    variant="bodyStrong"
-                    numberOfLines={1}
-                    tone={
-                      healthTone === 'success'
-                        ? 'success'
-                        : healthTone === 'destructive'
-                          ? 'destructive'
-                          : 'default'
-                    }
-                  >
-                    {t(
-                      `settings.company.customerBot.${HEALTH_LABEL[healthStatus as keyof typeof HEALTH_LABEL] ?? 'healthDisabled'}`,
-                    )}
-                  </Text>
-                  {health?.detail ? (
-                    <Text variant="caption" tone="muted" numberOfLines={2}>
-                      {health.detail}
+              <Text variant="body" tone="muted">
+                {t('settings.company.customerBot.guideBothBody')}
+              </Text>
+              <View className="gap-2.5 rounded-xl border border-border/60 bg-muted/30 px-3.5 py-3">
+                {SETUP_STEPS.map((key, i) => (
+                  <View key={key} className="flex-row gap-2.5">
+                    <View className="mt-0.5 size-5 items-center justify-center rounded-full bg-primary/10">
+                      <Text variant="caption" className="font-semibold text-primary">
+                        {i + 1}
+                      </Text>
+                    </View>
+                    <Text variant="body" tone="muted" className="flex-1 leading-5">
+                      {t(key)}
                     </Text>
-                  ) : null}
-                </View>
+                  </View>
+                ))}
               </View>
-
-              {webhookUrl ? (
-                <Pressable
-                  onPress={() => void copyWebhook()}
-                  className="rounded-xl border border-border bg-muted/30 px-3.5 py-3 active:opacity-70"
-                >
-                  <Text variant="caption" tone="muted">
-                    {t('settings.company.customerBot.webhookUrl')}
-                  </Text>
-                  <Text
-                    variant="body"
-                    numberOfLines={2}
-                    className="mt-1"
-                    style={{ color: colors.foreground }}
-                  >
-                    {webhookUrl}
-                  </Text>
-                  <Text variant="caption" tone="muted" className="mt-1.5">
-                    {t('settings.company.customerBot.webhookHelp')}
-                  </Text>
-                </Pressable>
-              ) : null}
-
-              {company?.telegramBotDeepLink ? (
-                <Pressable
-                  onPress={() =>
-                    void Linking.openURL(company.telegramBotDeepLink!)
-                  }
-                  className="rounded-xl border border-border bg-muted/30 px-3.5 py-3 active:opacity-70"
-                >
-                  <Text variant="body" numberOfLines={2}>
-                    {company.telegramBotDeepLink}
-                  </Text>
-                </Pressable>
-              ) : null}
             </Card>
 
             <Card>
+              <CardHeader
+                title={t('settings.company.customerBot.credsTitle')}
+                icon={Bot}
+              />
               <TextField
                 label={t('settings.company.customerBot.username')}
                 hint={t('settings.company.customerBot.usernameHint')}
@@ -237,25 +170,92 @@ export default function TelegramBotScreen() {
                 autoCorrect={false}
                 secureTextEntry
               />
-              <TextField
-                label={t('settings.company.customerBot.webhookSecret')}
-                hint={
-                  company?.telegramWebhookSecretConfigured
-                    ? t(
-                        'settings.company.customerBot.webhookSecretHintConfigured',
-                        {
-                          hint:
-                            company.telegramWebhookSecretHint?.trim() || '••••',
-                        },
-                      )
-                    : t('settings.company.customerBot.webhookSecretHint')
+              <Text variant="caption" tone="muted">
+                {t('settings.company.customerBot.disableHint')}
+              </Text>
+            </Card>
+
+            <Card>
+              <CardHeader
+                title={t('settings.company.customerBot.healthTitle')}
+                icon={Activity}
+                right={
+                  <Badge
+                    label={
+                      enabled
+                        ? t('settings.company.customerBot.statusOn')
+                        : t('settings.company.customerBot.statusOff')
+                    }
+                    tone={enabled ? 'success' : 'neutral'}
+                  />
                 }
-                value={webhookSecret}
-                onChangeText={setWebhookSecret}
-                autoCapitalize="none"
-                autoCorrect={false}
-                secureTextEntry
               />
+              <Text variant="body" tone="muted">
+                {enabled
+                  ? t('settings.company.customerBot.enabled')
+                  : t('settings.company.customerBot.disabledHint')}
+              </Text>
+
+              <View className="flex-row items-center justify-between gap-3 rounded-xl bg-muted/40 px-3.5 py-3">
+                <View className="min-w-0 flex-1 gap-0.5">
+                  <Text variant="caption" tone="muted">
+                    {t('settings.company.customerBot.healthTitle')}
+                  </Text>
+                  <Text
+                    variant="bodyStrong"
+                    numberOfLines={1}
+                    tone={
+                      healthTone === 'success'
+                        ? 'success'
+                        : healthTone === 'destructive'
+                          ? 'destructive'
+                          : 'default'
+                    }
+                  >
+                    {t(
+                      `settings.company.customerBot.${HEALTH_LABEL[healthStatus as keyof typeof HEALTH_LABEL] ?? 'healthDisabled'}`,
+                    )}
+                  </Text>
+                  {health?.detail ? (
+                    <Text variant="caption" tone="muted" numberOfLines={2}>
+                      {health.detail}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+
+              <View className="flex-row items-center justify-between gap-3 rounded-xl bg-muted/40 px-3.5 py-3">
+                <Text variant="caption" tone="muted">
+                  {t('settings.company.customerBot.connectionLabel')}
+                </Text>
+                <Badge
+                  label={
+                    secretReady
+                      ? t('settings.company.customerBot.configured')
+                      : t('settings.company.customerBot.notConfigured')
+                  }
+                  tone={secretReady ? 'success' : 'neutral'}
+                />
+              </View>
+
+              {company?.telegramBotDeepLink ? (
+                <Pressable
+                  onPress={() =>
+                    void Linking.openURL(company.telegramBotDeepLink!)
+                  }
+                  className="rounded-xl border border-border bg-muted/30 px-3.5 py-3 active:opacity-70"
+                >
+                  <Text variant="caption" tone="muted">
+                    {t('settings.company.customerBot.deepLinkLabel')}
+                  </Text>
+                  <Text variant="body" numberOfLines={2} className="mt-1">
+                    {company.telegramBotDeepLink}
+                  </Text>
+                  <Text variant="caption" tone="muted" className="mt-1.5">
+                    {t('settings.company.customerBot.openBot')}
+                  </Text>
+                </Pressable>
+              ) : null}
             </Card>
           </>
         )}

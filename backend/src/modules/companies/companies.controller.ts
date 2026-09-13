@@ -51,6 +51,7 @@ export class CompaniesController {
   // noto'g'ri ishlaydi (403 tufayli kechish bo'limi umuman chiqmasdi).
   @Roles(
     UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
     UserRole.OPERATOR,
     UserRole.CASHIER,
     UserRole.DRIVER,

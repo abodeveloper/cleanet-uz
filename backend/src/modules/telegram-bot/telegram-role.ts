@@ -31,6 +31,7 @@ export function staffBotCaps(role: UserRole): StaffBotCaps {
         platform: true,
       };
     case UserRole.COMPANY_ADMIN:
+    case UserRole.MANAGER:
     case UserRole.OPERATOR:
       return {
         notify: true,
@@ -92,6 +93,7 @@ export function staffBotCaps(role: UserRole): StaffBotCaps {
 export const ROLE_LABEL_UZ: Record<UserRole, string> = {
   [UserRole.SUPER_ADMIN]: 'Super admin',
   [UserRole.COMPANY_ADMIN]: 'Korxona admini',
+  [UserRole.MANAGER]: 'Menejer',
   [UserRole.OPERATOR]: 'Operator',
   [UserRole.CASHIER]: 'Kassir',
   [UserRole.DRIVER]: 'Haydovchi',
@@ -102,6 +104,7 @@ export const ROLE_LABEL_UZ: Record<UserRole, string> = {
 
 export const STAFF_LOCATION_ROLES: UserRole[] = [
   UserRole.COMPANY_ADMIN,
+  UserRole.MANAGER,
   UserRole.OPERATOR,
   UserRole.DRIVER,
   UserRole.ON_SITE_WASHER,

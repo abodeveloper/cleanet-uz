@@ -9,6 +9,8 @@ import {
 interface UsePaginatedQueryOptions {
   params?: Record<string, string | number | undefined>;
   enabled?: boolean;
+  /** Presence kabi tez o‘zgaradigan ro‘yxatlar uchun. */
+  refetchInterval?: number | false;
 }
 
 export function usePaginatedQuery<T>(
@@ -39,6 +41,7 @@ export function usePaginatedQuery<T>(
       return data;
     },
     enabled: options?.enabled ?? true,
+    refetchInterval: options?.refetchInterval,
     placeholderData: (previousData, previousQuery) => {
       if (!previousData || !previousQuery) return undefined;
       const previousParams = previousQuery.queryKey.at(-1);

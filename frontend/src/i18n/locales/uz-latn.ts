@@ -598,6 +598,8 @@ export const uzLatn = {
     readyOrders: 'Tayyor buyurtmalar',
     dispatch: 'Sexdan berish',
     warehouse: 'Ombor',
+    workshopWash: 'Yuvish',
+    workshopPack: 'Qadoqlash',
     tasks: 'Mening vazifalarim',
     myWork: 'Bajarilgan ishlarim',
     myPay: 'Ish haqim',
@@ -1681,70 +1683,76 @@ export const uzLatn = {
   payrollSettings: {
     tab: 'Ish haqi tariflari',
     title: 'Ish haqi tariflari',
-    description: 'Xodimlarga haq hisoblash modeli va tariflarini sozlang',
+    description: 'Jamoa mehnat haqi modeli va stavkalarini boshqaring',
     completedOnlyRule:
-      'Tarif va foizlar faqat yetkazilgan buyurtmalar uchun qo‘llanadi. Buyurtma mijozga topshirilmaguncha ish bo‘yicha haq hisoblanmaydi.',
+      'Stavka va foizlar faqat mijozga topshirilgan buyurtmalar bo‘yicha hisoblanadi. Topshirishdan oldin ish haqi yozilmaydi.',
+    workshop: 'Sex jamoasi',
+    workshopHint:
+      'Yuvuvchi, qadoqlovchi va joyida yuvuvchi. Hisoblash modeli faqat shu rollarga taalluqli.',
     model: {
       label: 'Hisoblash modeli',
-      perUnit: 'Birlik narxi',
-      perUnitHint: 'Har m² yoki dona uchun belgilangan tarif',
-      percent: 'Narx foizi',
-      percentHint: 'Buyum narxidan foiz sifatida',
+      perUnit: 'Birlik stavkasi',
+      perUnitHint: 'Har m² yoki dona uchun belgilangan qat’iy tarif',
+      percent: 'Narx ulushi',
+      percentHint: 'Buyum qiymatidan foiz sifatida ulush',
     },
     washer: 'Yuvuvchi',
     packager: 'Qadoqlovchi',
     onSiteWasher: 'Joyida yuvuvchi',
-    serviceRatesTitle: 'Xizmat tariflari',
+    serviceRatesTitle: 'Xizmat stavkalari',
     serviceRatesHint:
-      'Har xizmat uchun alohida tarif — masalan gilam 1 600, palos 1 000 so‘m/m². Pastdagi «Saqlash» barcha o‘zgarishlarni yozadi.',
+      'Har xizmat uchun alohida tarif. O‘zgarishlar pastdagi «Saqlash» bilan yoziladi.',
     serviceRatesService: 'Xizmat',
     serviceRatesManage: 'Xizmatlar',
     serviceRatesMissing:
-      '{{count}} xizmatda tarif yo‘q — ular uchun haq hisoblanmaydi.',
-    serviceRatesEmpty: 'Aktiv xizmat yo‘q. Avval «Xizmatlar»da qo‘shing.',
+      '{{count}} ta xizmatda stavka yo‘q — ular uchun haq hisoblanmaydi.',
+    serviceRatesEmpty: 'Faol xizmat yo‘q. Avval «Xizmatlar»da qo‘shing.',
     rateNotSet: 'Belgilanmagan',
     driver: 'Haydovchi',
     driverHint:
-      'Buyurtma summasidan foiz — faqat buyurtma yetkazilganda hisoblanadi. Faqat yetkazishga to‘lash uchun olib kelishni 0 qiling.',
+      'Buyurtma summasidan foiz. Hisob faqat yetkazib berilgandan keyin ochiladi. Faqat yetkazish uchun olib kelishni 0 qoldiring.',
     driverPickup: 'Olib kelish',
     driverDelivery: 'Yetkazish',
     operator: 'Operator',
-    operatorHint: 'Operator o‘zi yaratgan buyurtmalardan foiz va/yoki har buyurtma uchun belgilangan haq oladi. Ikkalasi ham faqat buyurtma mijozga yetkazilgandan keyin hisoblanadi.',
-    operatorCommission: 'Foizli haq',
-    operatorPerOrder: 'Har buyurtmaga',
-    operatorMinOrder: 'Eng kam buyurtma summasi',
-    operatorMinOrderHint: 'Chegara buyurtmaning umumiy summasiga qo‘llanadi. Buyurtma shundan arzon bo‘lsa, operatorga o‘sha buyurtma uchun na foiz, na har buyurtma haqi yoziladi. 0 — chegara yo‘q.',
+    operatorHint:
+      'O‘zi ochgan buyurtmalardan foiz va/yoki har buyurtma uchun belgilangan haq. Ikkalasi ham faqat mijozga topshirilgach hisoblanadi.',
+    operatorCommission: 'Foizli ulush',
+    operatorPerOrder: 'Buyurtma uchun',
+    operatorMinOrder: 'Minimal buyurtma summasi',
+    operatorMinOrderHint:
+      'Buyurtma jami shu chegaradan past bo‘lsa, foiz ham, qat’iy haq ham yozilmaydi. 0 — chegara yo‘q.',
     rewashPenalty: 'Qayta yuvish jarimasi',
     rewashPenaltyHint:
-      'Faqat yuvuvchi va qadoqlovchiga. Summa rollar o‘rtasida foiz bo‘yicha bo‘linadi.',
-    rewashPenaltyOn: 'Yoqilgan',
-    rewashPenaltyOff: "O'chirilgan",
+      'Faqat yuvuvchi va qadoqlovchiga. Summa rollar o‘rtasida foiz bo‘yicha taqsimlanadi.',
+    rewashPenaltyOn: 'Faol',
+    rewashPenaltyOff: 'O‘chirilgan',
     rewashAmount: 'Jarima summasi',
-    rewashFreeQuota: 'Bepul miqdor',
+    rewashFreeQuota: 'Bepul limit',
     rewashFreeQuotaSuffix: 'ta',
-    rewashFlatMinCount: 'Kamida nechta',
+    rewashFlatMinCount: 'Minimal son',
     rewashRateThreshold: 'Foiz chegarasi',
-    rewashSplitTitle: 'Taqsimot',
+    rewashSplitTitle: 'Rol bo‘yicha taqsimot',
     rewashSplitHint:
-      'Yuvuvchi foizi — qadoqlovchi avtomatik (100 − yuvuvchi). Sex va mijoz uchun alohida.',
-    rewashSplitInternalWasher: 'Sexda — yuvuvchi',
+      'Yuvuvchi foizi — qadoqlovchi avtomatik (100 − yuvuvchi). Sex ichidagi va mijozdan kelgan qayta yuvishlar alohida.',
+    rewashSplitInternalWasher: 'Sex ichida — yuvuvchi',
     rewashSplitClientWasher: 'Mijozdan — yuvuvchi',
     rewashSplitPackagerHint: 'Qadoqlovchi: {{pct}}%',
     rewashModes: {
       per_return: 'Har biriga',
-      per_returnHint: 'Har qayta yuvish uchun alohida jarima summasi (keyin rollar o‘rtasida bo‘linadi).',
-      free_quota: 'Bepul + jarima',
-      free_quotaHint: 'Birinchi N ta bepul, undan keyingi har biriga jarima.',
-      rate_threshold: 'Foiz chegarasi',
+      per_returnHint:
+        'Har qayta yuvish uchun alohida summa, keyin rollar o‘rtasida bo‘linadi.',
+      free_quota: 'Limit + jarima',
+      free_quotaHint: 'Birinchi N ta bepul; undan keyingilariga jarima.',
+      rate_threshold: 'Foiz ichida bepul',
       rate_thresholdHint:
-        'Foiz ichidagi qayta yuvishlar bepul. Faqat chegaradan oshgan (ortiqcha) qayta yuvishlarga jarima summasi yoziladi.',
-      flat_if_any: 'Bir marta',
+        'Belgilangan foiz ichidagilar bepul. Faqat ortiqchasiga jarima yoziladi.',
+      flat_if_any: 'Bir martalik',
       flat_if_anyHint:
-        'Davrda kamida N ta qayta yuvish bo‘lsa — xodimga bir marta (bitta) jarima. N ni pastida belgilaysiz.',
+        'Davrda kamida N ta qayta yuvish bo‘lsa — xodimga bitta jarima. N ni pastida belgilang.',
     },
     sumPerOrder: "so'm",
     baseHint: 'Asosiy oylik «Xodimlar» → ish haqi rejasida belgilanadi.',
-    note: 'Tariflar davr yopilganda qotiriladi — keyingi o‘zgarish o‘tgan oylarga ta’sir qilmaydi.',
+    note: 'Stavkalar davr yopilganda qotiriladi — keyingi o‘zgarish o‘tgan oylarga ta’sir qilmaydi.',
   },
   compensationPlan: {
     title: 'Ish haqi rejasi',
@@ -2106,10 +2114,10 @@ export const uzLatn = {
   theme: {
     light: "Yorug'",
     dark: "Qorong'u",
-    system: 'Tizim',
-    title: 'Mavzu',
+    system: "Tizim bo'yicha",
+    title: "Ko'rinish",
     description:
-      "Yorug' yoki qorong'u rejimni tanlang. Tizim — operatsion tizim sozlamasiga moslashadi.",
+      "Yorug' yoki qorong'u ko'rinishni tanlang. Tizim bo'yicha — qurilma sozlamasiga moslashadi.",
     appearance: "Ko'rinish",
   },
   locale: {
@@ -2185,6 +2193,7 @@ export const uzLatn = {
   roles: {
     super_admin: 'Platforma boshqaruvchisi',
     company_admin: 'Korxona rahbari',
+    manager: 'Menejer',
     operator: 'Operator',
     cashier: 'Kassir',
     driver: 'Haydovchi',
@@ -2466,13 +2475,13 @@ export const uzLatn = {
       forgotPassword: 'Parolni unutdingizmi?',
       forgotTitle: 'Parolni tiklash',
       forgotDescription:
-        'Telefon raqamingizni kiriting — 4 xonali kod Telegram yoki SMS orqali yuboriladi.',
+        'Telefon raqamingizni kiriting — 4 xonali kod Telegramga yuboriladi.',
       forgotConfirmDescription:
         'Kelgan 4 xonali kodni kiriting.',
       forgotPasswordDescription:
         'Yangi parolni kiriting va tasdiqlang.',
       forgotHint:
-        'Telegram bog‘langan bo‘lsa, kod shu yerga keladi. Aks holda SMS yuboriladi.',
+        'Kod faqat Telegramga keladi. Avval Profil → Telegram orqali bog‘lang (SMS hozircha o‘chirilgan).',
       forgotCode: 'Tasdiqlash kodi',
       forgotNewPassword: 'Yangi parol',
       forgotConfirmPassword: 'Parolni tasdiqlang',
@@ -2487,10 +2496,11 @@ export const uzLatn = {
       forgotSuccess: 'So‘rov qabul qilindi.',
       forgotBack: 'Tizimga kirish',
       forgotSentTo: 'Kod yuborildi',
-      forgotExpiresIn: '{{time}}',
+      forgotExpiresIn: 'Amal: {{time}}',
+      forgotExpiresHint: 'Joriy kodning amal qilish muddati',
       forgotExpired: 'Muddati tugadi',
       forgotResend: 'Kodni qayta yuborish',
-      forgotResendIn: '{{time}} dan keyin qayta yuborish',
+      forgotResendIn: 'Yangi kod: {{time}}',
       forgotOrLogin: 'Parolingizni esladingizmi?',
       forgotChangePhone: 'Raqamni o‘zgartirish',
       submitting: 'Kirish...',
@@ -2546,6 +2556,9 @@ export const uzLatn = {
     promisedAt: 'Va’da muddati',
     promisedAtHint: 'Mijoz bilan kelishilgan topshirish vaqti',
     promisedAtPlaceholder: 'Masalan: bugun kechqurun yoki ertaga',
+    listPromise: 'Va’da',
+    listDelivery: 'Yetkazish',
+    listDelivered: 'Yetkazildi',
   },
   customerSegment: {
     narx: 'Arzon narx qidiruvchi',
@@ -2875,13 +2888,13 @@ export const uzLatn = {
     title: 'Buyurtmalar',
     description: "Barcha buyurtmalar ro'yxati va holati",
     searchPlaceholder: 'Buyurtma № yoki mijoz nomi...',
-    filters: { status: 'Holat', orderType: 'Turi', urgent: 'Shoshilinch', fulfillmentMode: 'Bajarish turi' , focus: 'Diqqat'},
+    filters: { status: 'Holat', orderType: 'Turi', urgent: 'Shoshilinch', fulfillmentMode: 'Bajarish turi', focus: 'Diqqat' },
     // Ro'yxat uch o'q bo'yicha: bosqich → tur → diqqat.
     stage: { closed: 'Yopilgan' },
     focus: { all: 'Barchasi', today: 'Bugun' },
     quickFilters: { all: 'Hammasi', open: 'Jarayonda', urgent: 'Shoshilinch', express: 'Tezkor', overdue: 'Kechikkan' },
     empty: { title: "Buyurtmalar yo'q" },
-    table: { orderNumber: 'Buyurtma raqami', orderType: 'Turi', deadline: 'Muddat', fulfillmentMode: 'Bajarish turi', attention: 'E\'tibor' },
+    table: { orderNumber: 'Buyurtma raqami', orderType: 'Turi', deadline: 'Va’da / Yetkazish', fulfillmentMode: 'Bajarish turi', attention: 'E\'tibor' },
     pendingCash: 'Naqd kassaga topshirilmadi',
     pendingCashHint: 'Mijozdan olingan naqd pul hali korxona kassasiga topshirilmagan',
     pendingConfirmation: 'To\'lov tasdiqlanmagan',
@@ -2990,6 +3003,8 @@ export const uzLatn = {
       driver: 'Haydovchi',
       customerPickup: 'Mijoz o‘zi olib keladi',
       customerDelivery: 'Mijoz o‘zi olib ketadi',
+      /** Segment tugmasi — maydon nomi allaqachon olib kelish/yetkazishni aytadi */
+      customerShort: 'Mijoz o‘zi',
     },
     item: {
       label: 'Buyum #{{number}}',
@@ -4359,6 +4374,10 @@ export const uzLatn = {
     dispatch: {
       staffStep: 'Sex beradi',
       driverStep: 'Haydovchi oladi',
+      waitingElapsed: 'Kutyapti · {{time}}',
+      stepDone: 'Tayyor',
+      stepWaiting: 'Kutyapti',
+      stepIdle: 'Kutilmoqda',
     },
     dispatchMissing: {
       action: 'Topilmadi',
@@ -4372,7 +4391,7 @@ export const uzLatn = {
     operator: {
       title: 'Tayyor buyurtmalar',
       description:
-        'Qadoqlangan buyurtmalar — yetkazish vaqtini belgilang yoki haydovchi tayinlang. Sexdan berish alohida «Sexdan berish» sahifasida.',
+        'Qadoqlangan buyurtmalar — mijoz bilan yetkazish vaqtini kelishing. Vaqt belgilangach «Rejalashtirilgan»da qoladi; gilam sexda bo‘lsa «Sexdan berish»da ham chiqadi.',
       searchPlaceholder: 'Buyurtma № yoki mijoz nomi...',
       empty: 'Tayyor buyurtma yo\'q',
       tabUnscheduled: 'Rejalashtirilmagan',
@@ -4573,6 +4592,55 @@ export const uzLatn = {
       updateAction: 'Ombor ma\'lumotini yangilash',
       updateTitle: 'Ombor ma\'lumotini yangilash',
       updateHint: 'Joy, taxminiy sana yoki sababni o\'zgartiring.',
+    },
+    workshopLocations: {
+      title: {
+        wash: 'Yuvish',
+        pack: 'Qadoqlash',
+      },
+      description: {
+        wash: 'Quritish va sexdagi joyda hozir nima turganini ko‘ring. Bu ish navbati emas — zaxira.',
+        pack: 'Qadoqlash javonida hozir nima turganini ko‘ring. Bu ish navbati emas — zaxira.',
+      },
+      departmentHint: {
+        wash: 'Jamoa holati, kunlik ishlar va sexdagi zaxira — quritish, qabul joyi.',
+        pack: 'Jamoa holati, kunlik ishlar va javondagi zaxira.',
+      },
+      view: {
+        /** Kunlik bajariladigan ish (bosqichlar). */
+        work: 'Ishlar',
+        /** Ofis — jamoa doskasi. */
+        board: 'Jamoa',
+        /** Jismoniy zaxira — ombordagi «Omborda» jufti. */
+        stock: {
+          wash: 'Sexda',
+          pack: 'Javonda',
+        },
+      },
+      searchPlaceholder: 'Buyurtma №, qisqa ID yoki mijoz…',
+      section: {
+        drying: 'Quritish',
+        packaging_rack: 'Qadoqlash javoni',
+        intake: 'Sexdagi joy',
+      },
+      sectionHint: {
+        drying: 'Yuvilgan buyumlar quriyotgan joylar',
+        packaging_rack: 'Qadoqlangan buyumlar turgan javonlar',
+        intake: 'Sexda kutayotgan va yuvilayotganlar',
+      },
+      mapTitle: 'Joy xaritasi',
+      mapHint: 'Joyni bosing — shu yerdagi buyumlar ochiladi',
+      mapFiltered: 'Hozir faqat «{{code}}» ko‘rsatilmoqda',
+      clearSlot: '«{{code}}» filtrini olib tashlash',
+      mapUnconfigured:
+        'Joy sxemasi sozlanmagan va hozir hech qayerda buyum yo‘q.',
+      mapFreeText: 'Erkin matn bilan yozilgan joylar — bosing va ichidagini ko‘ring.',
+      outsideTitle: 'Sxemadan tashqarida',
+      slotOccupied: 'Band',
+      empty: 'Bu bo‘limda turgan buyum yo‘q',
+      emptySlot: '«{{code}}» joyida buyum yo‘q',
+      openOrder: 'Buyurtmani ochish',
+      area: '{{area}} m²',
     },
     workLog: {
       counted: 'Ish hisoblandi',
@@ -5152,7 +5220,7 @@ export const uzLatn = {
       debt: 'Qarz',
       phone2: 'Qo\'shimcha telefon',
       phone2Hint: 'Ixtiyoriy',
-      addressPlaceholder: 'Masalan: 3-qavat, eshik oldida...',
+      addressPlaceholder: 'Masalan: Chilonzor tumani, 9-mavze, 12-uy...',
       segment: 'Mijoz profili',
       source: 'Qayerdan topildi',
       sourceNote: 'Manba izohi',
@@ -5372,8 +5440,23 @@ export const uzLatn = {
     title: 'Xodimlar',
     description: 'Korxona xodimlari va rollari',
     searchPlaceholder: 'Ism yoki telefon...',
-    filters: { role: 'Rol', status: 'Holat' },
+    filters: { role: 'Rol', status: 'Hisob' },
     actions: { new: 'Yangi xodim' },
+    presence: {
+      column: 'Faollik',
+      online: 'Onlayn',
+      offline: 'Oflayn',
+      justNow: 'Hozirgina',
+      minutesAgo: '{{count}} daqiqa oldin',
+      hoursAgo: '{{count}} soat oldin',
+      daysAgo: '{{count}} kun oldin',
+      never: 'Hali ko‘rilmagan',
+    },
+    accountStatus: {
+      column: 'Hisob',
+      open: 'Ochiq',
+      blocked: 'Bloklangan',
+    },
     fields: {
       monthlySalary: 'Belgilangan oylik',
       monthlySalaryHint: "Ixtiyoriy. «Ish haqi»da davrga mutanosib qo'shiladi. 0 = belgilanmagan.",
@@ -6122,6 +6205,7 @@ export const uzLatn = {
       platformBot: 'Telegram bot',
       platformContacts: 'Aloqa',
       platformAi: 'AI yordamchi',
+      platformSms: 'SMS',
       telephony: 'Telefoniya',
     },
     groups: {
@@ -6203,6 +6287,33 @@ export const uzLatn = {
       title: 'Telegram bot',
       description:
         'Cleanet platformasining yagona boti. Token va username BotFather orqali olinadi.',
+      botGuideTitle: 'Qanday ulanadi?',
+      botGuideDescription:
+        'Telegram botga xabar yuborishi uchun API serveringiz ochiq HTTPS manzilda bo‘lishi kerak.',
+      botBothTitle: 'Bitta manzil — ikkala bot',
+      botBothBody:
+        'Shu URL platforma boti va korxona mijoz botiga bir xil ishlaydi. Alohida sozlash shart emas.',
+      botStep1: 'API domeningizni tayyorlang (masalan https://api.cleanet.uz)',
+      botStep2: 'Pastdagi «API manzili» ga shu https://… ni yozib saqlang',
+      botStep3: 'BotFather token va maxfiy kalitni «Bot ma’lumotlari»ga saqlang',
+      botStep4: '«Webhookni yangilash» — keyin xodimlar Profil → Telegram bog‘laydi',
+      botTunnelTitle: '1. API manzili',
+      botTunnelDescription:
+        'Production API ning ochiq HTTPS manzili. Telegram shu yeraga webhook yuboradi.',
+      botTunnelActionHint:
+        'Avval saqlang, keyin «Webhookni yangilash». Domen o‘zgarsa — yana shu ikki qadam.',
+      saveTunnel: 'Manzilni saqlash',
+      botCredsTitle: '2. Bot ma’lumotlari',
+      botCredsDescription:
+        'BotFather dan olingan username, token va webhook maxfiy kaliti.',
+      saveBotCreds: 'Botni saqlash',
+      healthDescription:
+        'Telegram hozir qaysi manzilga yozayotgani va xato bormi.',
+      botStatusOk: 'Ulangan',
+      botStatusError: 'Xato bor',
+      botStatusPending: 'Hali to‘liq emas',
+      botWebhookErrorHint:
+        'Ko‘pincha API manzili noto‘g‘ri yoki serverga yetib bo‘lmayapti. HTTPS URL ni tekshirib, webhookni qayta yangilang.',
       botUsername: 'Bot nomi (username)',
       botUsernameHint: 'Masalan: CleanetBot — oldida @ belgisi shart emas',
       botToken: 'Bot tokeni',
@@ -6213,6 +6324,12 @@ export const uzLatn = {
       webhookSecretHint:
         'Telegram webhook xavfsizligi uchun. Bo‘sh qoldirsangiz, joriy kalit o‘zgarmaydi.',
       secretPlaceholder: 'Maxfiy kalitni kiriting',
+      publicApiBaseUrl: 'API manzili (HTTPS)',
+      publicApiBaseUrlPlaceholder: 'https://api.cleanet.uz',
+      publicApiBaseUrlHint:
+        'Production API domeni. Oxirida / bo‘lmasin.',
+      publicApiEnvFallback:
+        'Hozircha server .env dagi manzil ishlatilmoqda. Bu yerga yozib paneldan boshqaring.',
       configured: 'Faol',
       notConfigured: 'Hali kiritilmagan',
       envFallback:
@@ -6224,11 +6341,13 @@ export const uzLatn = {
       noErrors: 'Xato yo‘q',
       botLive: 'Bot (Telegram)',
       syncCommands: 'Buyruqlarni sinxronlash',
+      syncWebhook: 'Webhookni yangilash',
       sendTest: 'Test xabar',
       commandsSynced: 'Bot menyu buyruqlari yangilandi',
+      webhookSynced: 'Webhook yangilandi — Telegram endi shu URL ga yozadi',
       testSent: 'Test xabar yuborildi',
       healthHint:
-        'Test xabar uchun avval Profil orqali Telegramni bog‘lang. Webhook ngrok/production URL bo‘lishi kerak.',
+        'Test xabar uchun avval Profil → Telegram bog‘lang. Xato bo‘lsa yuqoridagi 1–4 qadamlarni qaytang.',
       aiTitle: 'AI yordamchi (Gemini)',
       aiDescription:
         'Xodimlar uchun tizimni tushuntiruvchi yordamchi. Kalit Google AI Studio dan olinadi.',
@@ -6249,6 +6368,71 @@ export const uzLatn = {
       aiTesting: 'Sinov...',
       aiTestOk: 'Gemini ulanishi muvaffaqiyatli',
       clearGeminiKey: 'Kalitni o‘chirish',
+      smsTitle: 'SMS (Eskiz)',
+      smsDescription:
+        'Xodim «parolni unutdim» qilganda kod shu orqali SMS ketadi. Mijozlarga buyurtma SMS hali alohida.',
+      smsStatus: 'Ulanish',
+      smsStatusOn: 'Email va API paroli tayyor — OTP SMS yuboriladi',
+      smsStatusOff: 'Hali sozlanmagan — Telegram yo‘q xodimga kod SMS ketmaydi',
+      smsGuideTitle: 'Email, parol va SMS shablon',
+      smsGuideDescription:
+        'Avval Eskiz hisobi, keyin matn moderatsiyasi. Test hisobda OTP ishlamaydi.',
+      smsStep1:
+        'my.eskiz.uz da SMS xizmatiga ro‘yxatdan o‘ting (yuridik shaxs) va hisobni faollashtiring',
+      smsStep2:
+        'Kabinet email va API parolini pastdagi formaga yozing (web parol emas)',
+      smsStep3:
+        'Sender uchun hozircha 4546 qoldiring — «Cleanet» alpha-name alohida tasdiqlanadi',
+      smsStep4:
+        'Pastdagi OTP shablonini nusxa oling → Eskiz: SMS → Mening matnlarim → yangi matn',
+      smsStep5:
+        'Moderatsiya tasdiqlanishini kuting (odatda 1 ish kuni). Holat: Approved / Confirmed',
+      smsStep6:
+        'Shablon tasdiqlangach Telegram bog‘lanmagan raqam bilan «parolni unutdim»ni sinang',
+      smsOpenCabinet: 'Eskiz kabinetini ochish',
+      smsOpenTexts: 'Mening matnlarim',
+      smsTestAccountTitle: 'Hozirgi xato: test hisob',
+      smsTestAccountBody:
+        'Test akkauntda faqat 3 ta matn o‘tadi («Bu Eskiz dan test» va h.k.). Pastdagi «Test SMS» tugmasi bilan ulanishni tekshiring. OTP uchun shartnoma + tasdiqlangan shablon kerak.',
+      smsSendTestTitle: 'Test SMS (gateway)',
+      smsSendTestHint:
+        'Test rejimida faqat quyidagi matn yuboriladi — OTP kod emas. Telefoningizga «Bu Eskiz dan test» kelsa, API ishlayapti.',
+      smsSendTestTextLabel: 'Yuboriladigan matn',
+      smsTestPhone: 'Qabul qiluvchi telefon',
+      smsTestPhonePlaceholder: '+998901234567',
+      smsTestPhoneRequired: 'Telefon raqamini kiriting',
+      smsSendTest: 'Test SMS yuborish',
+      smsSendTestNote:
+        'OTP hozircha faqat Telegramga ketadi (SMS YaTT/shartnomadan keyin yoqiladi). Bu tugma faqat Eskiz ulanishini tekshiradi.',
+      smsTestSent: 'Test SMS yuborildi — telefonni tekshiring',
+      smsTemplateLabel: 'OTP shabloni (Eskizga yuboriladigan)',
+      smsTemplateHint:
+        'Eskiz qoidasi: resurs nomi + maqsad + kod. 0000 o‘rniga tizim 4 xonali kod qo‘yadi — boshqa belgini o‘zgartirmang.',
+      smsTemplateCopy: 'Nusxa olish',
+      smsTemplateCopiedShort: 'Nusxalandi',
+      smsTemplateCopied: 'Shablon nusxalandi — Eskiz «Mening matnlarim»ga joylang',
+      smsTemplateCopyFailed: 'Nusxalanmadi — matnni qo‘lda belgilang',
+      smsPasswordTitle: 'Muhim: API paroli ≠ web parol',
+      smsPasswordBody:
+        'Kabinetga brauzerda kiradigan parol bilan API paroli ko‘pincha farq qiladi. Login xato bersa — aynan API / SMS xizmati parolini so‘rang (Eskiz yordam: +998 71 202 60 60).',
+      smsTemplateTitle: 'Nima uchun shablon kerak?',
+      smsTemplateBody:
+        'Eskiz/operator har yangi SMS matnini moderatsiya qiladi. Tasdiqlanmagan matn API orqali ham yuborilmaydi. Shablon tasdiqlangach koddagi matn aynan shu bo‘lishi shart.',
+      eskizEmail: 'Eskiz email',
+      eskizEmailPlaceholder: 'kabinet@email.uz',
+      eskizEmailHint:
+        'Ro‘yxatdan o‘tganingizda berilgan email (my.eskiz.uz login)',
+      eskizPassword: 'API paroli',
+      eskizPasswordPlaceholder: 'API parolini kiriting',
+      eskizPasswordHint:
+        'Faqat yangi parol kiritilganda yangilanadi. To‘liq parol hech qachon qaytarilmaydi.',
+      eskizFrom: 'Sender (from)',
+      eskizFromHint:
+        'Hozircha 4546 tavsiya. «Cleanet» yoki boshqa alpha-name operator tasdiqidandan keyin.',
+      eskizEnvFallback:
+        'Hozircha server muhitidagi (.env) ESKIZ_* qiymatlari ishlatilmoqda. Bu yerga saqlab, boshqaruvni paneldan olib boring.',
+      saveSms: 'SMS sozlamalarini saqlash',
+      clearEskizPassword: 'Parolni o‘chirish',
       logsTitle: 'AI savollar jurnali',
       logsHint:
         'So‘nggi savollar (matn qisqartirilgan). Ko‘p so‘ralgan mavzular bilim bazasini yaxshilash uchun.',
@@ -6392,89 +6576,89 @@ export const uzLatn = {
           reminders: 'Eslatmalar',
           priority: 'Tezkor va shoshilinch',
         },
-        title: 'Muddat va eslatma sozlamalari',
+        title: 'Muddat va eslatma',
         description:
-          'Quritish qancha davom etadi, eslatma qancha oldin kelsin, tezkor buyurtma qancha kutsa ogohlantirilsin — hammasi korxonangizga moslanadi.',
-        range: '{{min}}–{{max}} oralig\'ida butun son kiriting',
+          'Va’da, quritish, eslatma va tezkor/shoshilinch chegaralarini korxonangiz ritmiga moslang.',
+        range: '{{min}}–{{max}} oralig‘ida butun son kiriting',
         fields: {
           day_reminder_hour: {
             label: 'Kunlik eslatma soati',
-            hint: 'Qarz, ombor topshiruvi va va’da muddati eslatmalari shu vaqtdan keyin yuboriladi.',
+            hint: 'Qarz, ombor va va’da eslatmalari shu soatdan keyin ketadi.',
             unit: '',
           },
           storage_notice_days: {
-            label: 'Ombordan topshirish ogohlantirishi',
-            hint: 'Topshirish sanasidan shuncha kun oldin eslatiladi. O\'sha kuni ham eslatma keladi. 0 — faqat o\'sha kuni.',
+            label: 'Ombor topshiruvi',
+            hint: 'Topshirish sanasidan necha kun oldin eslatiladi. 0 — faqat o‘sha kuni.',
             unit: 'kun',
           },
           promise_notice_days: {
-            label: 'Va’da muddati ogohlantirishi',
-            hint: 'Mijozga berilgan muddatdan shuncha kun oldin eslatiladi. O‘sha kuni va kechikkan kunlar ham eslatma keladi. 0 — faqat o‘sha kuni / kechikkan.',
+            label: 'Va’da ogohlantirishi',
+            hint: 'Muddatdan necha kun oldin eslatiladi. 0 — faqat o‘sha kuni yoki kechikkan.',
             unit: 'kun',
           },
           debt_notice_days: {
             label: 'Qarz ogohlantirishi',
-            hint: 'Qarz muddatidan shuncha kun oldin eslatiladi. O\'sha kuni ham eslatma keladi. 0 — faqat o\'sha kuni.',
+            hint: 'Qarz muddatidan necha kun oldin eslatiladi. 0 — faqat o‘sha kuni.',
             unit: 'kun',
           },
           quality_call_hour: {
-            label: 'Sifat qo\'ng\'irog\'i soati',
-            hint: 'Buyurtma yetkazilgandan keyingi kuni shu vaqtga qo\'ng\'iroq rejalashtiriladi.',
+            label: 'Sifat qo‘ng‘irog‘i soati',
+            hint: 'Yetkazilgandan keyingi kunga shu soatga rejalashtiriladi.',
             unit: '',
           },
           loss_investigation_days: {
-            label: 'Yo\'qotish tergovi muddati',
-            hint: 'Yo\'qolgan buyum bo\'yicha qaror shuncha kun ichida chiqarilishi kutiladi. 0 — muddat belgilanmaydi va eslatma yuborilmaydi.',
+            label: 'Yo‘qotish tergovi',
+            hint: 'Qaror shuncha kun ichida kutiladi. 0 — muddat va eslatma yo‘q.',
             unit: 'kun',
           },
           urgent_wait_minutes: {
-            label: 'Shoshilinch buyurtma kutishi',
-            hint: 'Shoshilinch buyurtma shuncha daqiqa egasiz tursa, ogohlantirish yuboriladi.',
+            label: 'Shoshilinch kutishi',
+            hint: 'Shuncha daqiqa egasiz tursa — ogohlantirish.',
             unit: 'daqiqa',
           },
           urgent_stage_minutes: {
-            label: 'Shoshilinch bosqichda qotishi',
-            hint: 'Shoshilinch buyurtma bir bosqichda shuncha daqiqa turib qolsa, ogohlantirish yuboriladi.',
+            label: 'Shoshilinch bosqichda',
+            hint: 'Bir bosqichda shuncha daqiqa qotib qolsa — ogohlantirish.',
             unit: 'daqiqa',
           },
           standard_lead_days: {
-            label: 'Standart buyurtma muddati',
-            hint: 'Buyum qabul qilingan kundan necha kunda topshiriladi. 0 — o‘sha kuni.',
+            label: 'Standart muddat',
+            hint: 'Qabuldan keyin necha kunda topshiriladi. 0 — o‘sha kuni.',
             unit: 'kun',
           },
           express_lead_days: {
-            label: 'Tezkor buyurtma muddati',
-            hint: 'Tezkor buyurtma necha kunda topshiriladi. Standartdan uzoq bo‘lolmaydi.',
+            label: 'Tezkor muddat',
+            hint: 'Tezkor buyurtma muddati. Standartdan uzoq bo‘lolmaydi.',
             unit: 'kun',
           },
           promise_hour: {
             label: 'Va’da soati',
-            hint: 'Muddat kunning shu soatiga qo‘yiladi (masalan 18:00 gacha).',
+            hint: 'Muddat kunning shu soatiga qo‘yiladi (masalan 18:00).',
             unit: 'soat',
           },
           drying_hours: {
             label: 'Quritish muddati',
-            hint: 'Yuvilgan buyum shuncha soatdan keyin qadoqlashga tayyor bo\'ladi. 0 — quritish kutilmaydi.',
+            hint: 'Yuvilgandan keyin qadoqlashgacha kutish. 0 — darhol.',
             unit: 'soat',
           },
           reminder_first_minutes: {
             label: 'Birinchi eslatma',
-            hint: 'Olib kelish, tashrif va yetkazishdan shuncha daqiqa oldin birinchi eslatma keladi.',
+            hint: 'Olib kelish, tashrif yoki yetkazishdan shuncha daqiqa oldin.',
             unit: 'daqiqa',
           },
           reminder_last_minutes: {
             label: 'Oxirgi eslatma',
-            hint: 'Belgilangan vaqtga shuncha daqiqa qolganda oxirgi eslatma keladi.',
+            hint: 'Belgilangan vaqtga shuncha daqiqa qolganda.',
             unit: 'daqiqa',
           },
           express_wait_minutes: {
-            label: 'Tezkor buyurtma kutishi',
-            hint: 'Tezkor buyurtma shuncha daqiqa egasiz tursa, ogohlantirish yuboriladi.',
+            label: 'Tezkor kutishi',
+            hint: 'Shuncha daqiqa egasiz tursa — ogohlantirish.',
             unit: 'daqiqa',
           },
           express_stage_minutes: {
-            label: 'Tezkor bosqichda qotishi',
-            hint: 'Tezkor buyurtma bir bosqichda shuncha daqiqa turib qolsa, ogohlantirish yuboriladi.',
+            label: 'Tezkor bosqichda',
+            hint: 'Bir bosqichda shuncha daqiqa qotib qolsa — ogohlantirish.',
             unit: 'daqiqa',
           },
         },
@@ -6482,74 +6666,74 @@ export const uzLatn = {
       warehouseLocations: {
         title: 'Ombor joylari',
         description:
-          'Ombor javonining joylarini bir marta ta‘riflab bering (A, B, C …). Omborga joylashtiruvchi erkin matn yozmaydi: tayyor joylardan birini tanlaydi.',
-        enabled: 'Ombor joylari sxemasi',
-        enabledHint:
-          'O‘chirilsa ombor joyi avvalgidek erkin matn bo‘lib qoladi.',
-        slots: 'Joylar soni',
-        slotsHint: 'Omborda nechta joy bor. Ular A, B, C … deb belgilanadi (ko‘pi bilan 26 ta).',
+          'Ombordagi javon joylarini bir marta belgilang. Keyin xodim A, B, C … dan tanlaydi — har safar erkin matn yozilmaydi.',
+        enabled: 'Joy sxemasini yoqish',
+        enabledHint: 'O‘chirilsa joy yana qo‘lda yoziladi.',
+        slots: 'Joylar',
+        slotsHint: 'Harflar bilan belgilanadi — A dan Z gacha (26 ta).',
+        slotsCountLabel: 'Soni',
+        previewLabel: 'Ko‘rinish · {{count}} ta',
         multiHint:
-          'Bitta joyga bir nechta buyurtma qo‘yish mumkin — tanlashda har joyda nechta buyum turgani ko‘rinadi. Omborda «tezkor uchun» belgisi yo‘q: buyum bu yerda ish tugagach yotadi.',
+          'Bir joyga bir nechta buyurtma sig‘adi; tanlovda bandlik ko‘rinadi. Omborda tezkor belgi yo‘q — bu yerda ish allaqachon tugagan.',
       },
       intakeLocations: {
         title: 'Sexdagi joy',
         description:
-          'Sexga qabul qilingan buyurtma qo‘yiladigan joylarni bir marta ta‘riflab bering (A, B, C …). Qabul qiluvchi erkin matn yozmaydi: tayyor joylardan birini tanlaydi. Bu joylar bitta qatordan iborat, shuning uchun ko‘rinish tanlovi yo‘q.',
-        enabled: 'Sexdagi joylar sxemasi',
-        enabledHint:
-          'O‘chirilsa sexdagi joy avvalgidek erkin matn bo‘lib qoladi.',
-        slots: 'Joylar soni',
-        slotsHint: 'Sexda nechta qabul joyi bor. Ular A, B, C … deb belgilanadi (ko‘pi bilan 26 ta).',
-        expressTitle: 'Tezkor uchun ajratilgan joylar',
+          'Qabulda buyurtma qayerga qo‘yilishini oldindan belgilang. Xodim tayyor joylardan tanlaydi — chalkash yozuvlar qolmaydi.',
+        enabled: 'Joy sxemasini yoqish',
+        enabledHint: 'O‘chirilsa joy yana qo‘lda yoziladi.',
+        slots: 'Joylar',
+        slotsHint: 'Harflar bilan belgilanadi — A dan Z gacha (26 ta).',
+        slotsCountLabel: 'Soni',
+        previewLabel: 'Ko‘rinish · {{count}} ta',
+        expressTitle: 'Tezkor navbat',
         expressHint:
-          'Bosib belgilang. Tezkor yoki shoshilinch buyurtmaga aynan shu joylar taklif qilinadi — lekin taqiqlanmaydi: qabul qiluvchi boshqa joyni ham tanlay oladi, oddiy buyurtmani bu yerga qo‘yish ham mumkin.',
+          'Belgilangan joylar tezkor va shoshilinch buyurtmalarga birinchi taklif qilinadi. Taqiq emas — boshqa joy ham tanlanadi, oddiy buyurtma ham qo‘yiladi.',
         multiHint:
-          'Bitta joyga bir nechta buyurtma qo‘yish mumkin — tanlashda har joyda nechta buyum turgani ko‘rinadi.',
+          'Bir joyga bir nechta buyurtma sig‘adi; tanlovda bandlik ko‘rinadi.',
       },
       dryingLocations: {
         title: 'Quritish joylari',
         description:
-          'Quritish javonining joylarini bir marta ta‘riflab bering (A, B, C …). Yuvuvchi erkin matn yozmaydi: tayyor joylardan birini tanlaydi. Quritish javoni har doim bitta qatordan iborat, shuning uchun bu yerda ko‘rinish tanlovi yo‘q.',
-        enabled: 'Quritish joylari sxemasi',
-        enabledHint:
-          'O‘chirilsa quritish joyi avvalgidek erkin matn bo‘lib qoladi.',
-        slots: 'Joylar soni',
-        slotsHint: 'Quritish javonida nechta joy bor. Ular A, B, C … deb belgilanadi (ko‘pi bilan 26 ta).',
-        expressTitle: 'Tezkor uchun ajratilgan joylar',
+          'Quritish joylarini bir marta belgilang. Yuvishdan keyin buyum qayerda turishi aniq bo‘ladi — erkin matn o‘rniga tanlov.',
+        enabled: 'Joy sxemasini yoqish',
+        enabledHint: 'O‘chirilsa joy yana qo‘lda yoziladi.',
+        slots: 'Joylar',
+        slotsHint: 'Harflar bilan belgilanadi — A dan Z gacha (26 ta).',
+        slotsCountLabel: 'Soni',
+        previewLabel: 'Ko‘rinish · {{count}} ta',
+        expressTitle: 'Tezkor navbat',
         expressHint:
-          'Bosib belgilang. Tezkor yoki shoshilinch buyurtmaning buyumiga aynan shu joylar taklif qilinadi — lekin taqiqlanmaydi: yuvuvchi boshqa joyni ham tanlay oladi, oddiy buyurtmani bu yerga qo‘yish ham mumkin.',
+          'Belgilangan joylar tezkor va shoshilinch buyumlarga birinchi taklif qilinadi. Taqiq emas — boshqa joy ham tanlanadi.',
         multiHint:
-          'Bitta joyga bir nechta buyum qo‘yish mumkin — tanlashda har joyda nechta buyum turgani ko‘rinadi.',
+          'Bir joyga bir nechta buyum sig‘adi; tanlovda bandlik ko‘rinadi.',
       },
       packagingRacks: {
         title: 'Qadoqlash javoni',
         description:
-          'Javon joylarini bir marta ta‘riflab bering — matritsa (3×4 = 12 joy) yoki chiziqli (A, B, C …). Qadoqlovchi erkin matn yozmaydi: tayyor joylardan birini tanlaydi va buyum keyin aynan o‘sha yerdan topiladi.',
-        enabled: 'Javon sxemasi',
-        enabledHint:
-          'O‘chirilsa javon raqami avvalgidek erkin matn bo‘lib qoladi.',
-        mode: 'Javon ko‘rinishi',
+          'Javon joylarini bir marta tuzing — matritsa yoki chiziq. Qadoqlovchi tayyor katakni tanlaydi; keyin buyum shu yerdan topiladi.',
+        enabled: 'Javon sxemasini yoqish',
+        enabledHint: 'O‘chirilsa javon raqami yana qo‘lda yoziladi.',
+        mode: 'Javon turi',
         modes: {
           grid: 'Matritsa — qator × joy',
-          gridHint:
-            'Javon bir necha qavatdan iborat, har qavatda bir necha joy: A1, A2 … C4.',
+          gridHint: 'Bir necha qavat: A1, A2 … C4.',
           linear: 'Chiziqli — A, B, C …',
-          linearHint:
-            'Javon bitta qatordan iborat, joylar shunchaki harf bilan belgilanadi.',
+          linearHint: 'Bitta qator, faqat harf.',
         },
-        slots: 'Joylar soni',
-        slotsHint: 'Javonda nechta joy bor. Ular A, B, C … deb belgilanadi (ko‘pi bilan 26 ta).',
-        rows: 'Qatorlar (qavatlar)',
-        rowsHint: 'Javon nechta qavatdan iborat. Qavatlar A, B, C … deb belgilanadi.',
-        columns: 'Bir qatordagi joylar',
-        columnsHint: 'Har qavatda nechta joy bor. Joylar 1, 2, 3 … deb raqamlanadi.',
-        previewTitle: 'Jami {{count}} ta joy',
+        slots: 'Joylar',
+        slotsHint: 'Harflar bilan belgilanadi — A dan Z gacha (26 ta).',
+        rows: 'Qatorlar',
+        rowsHint: 'Qavatlar A, B, C … bilan belgilanadi.',
+        columns: 'Qatordagi joylar',
+        columnsHint: 'Har qavatda nechta katak: 1, 2, 3 …',
+        previewTitle: 'Javon · {{count}} ta joy',
         multiHint:
-          'Bitta joyga bir nechta buyum qo‘yish mumkin — tanlashda har joyda nechta buyum turgani ko‘rinadi.',
+          'Bir katakka bir nechta buyum sig‘adi; tanlovda bandlik ko‘rinadi.',
         shrinkHint:
-          'O‘lchamni kichraytirsangiz yoki ko‘rinishni almashtirsangiz eski joydagi buyumlar o‘chmaydi: ular javonda turibdi va tanlov oynasida «sxemadan tashqarida» deb ko‘rsatiladi.',
+          'O‘lcham yoki tur o‘zgarsa eski joydagi buyumlar o‘chmaydi — «sxemadan tashqarida» deb qoladi.',
         outsideWarning:
-          'Hozir to‘rdan tashqarida buyum turgan joylar: {{slots}}. Ular javonda turibdi — tanlovda ko‘rinmaydi, lekin buyum yo‘qolmaydi.',
+          'Sxemadan tashqaridagi joylar: {{slots}}. Buyumlar joyida — tanlovda ko‘rinmasa ham yo‘qolmaydi.',
       },
       fieldRules: {
         title: 'Buyum qayerga qo\'yilganini yozib borish',
@@ -6658,40 +6842,67 @@ export const uzLatn = {
         title: 'Mijoz Telegram boti',
         description:
           'Ixtiyoriy. Bo‘sh qoldirilsa mijozlar Cleanet botidan foydalanadi. O‘z botingiz — faqat mijozlar uchun; xodimlar Cleanet botida qoladi.',
+        guideTitle: 'Qanday ulanadi?',
+        guideDescription:
+          'Korxonangiz uchun alohida mijoz botini BotFather orqali yaratib, shu yerga ulang.',
+        guideBothTitle: 'Faqat mijozlar uchun',
+        guideBothBody:
+          'Xodimlar Cleanet (platforma) botida qoladi. Bu bot faqat buyurtma holati, joylashuv va aloqa uchun — mijozlarga brendingiz ostida yozadi.',
+        step1: 'BotFather da yangi bot yarating (@BotFather → /newbot)',
+        step2: 'Username, token va ixtiyoriy tavsifni pastdagi maydonlarga yozing',
+        step3: '«Botni saqlash» — ulanish avtomatik sozlanadi',
+        step4: 'Mijozlarga bot havolasini yuboring — ular /start bilan bog‘lanadi',
+        credsTitle: '1. Bot ma’lumotlari',
+        credsDescription:
+          'BotFather dan olingan username, tavsif va token.',
+        healthTitle: '2. Holat va tekshiruv',
+        healthDescription:
+          'Bot yoqilganmi, ulanish ishlayaptimi va xato bormi.',
         enabled: 'Korxona mijoz boti yoqilgan',
         disabledHint: 'Hozir mijozlar platforma (Cleanet) botidan foydalanadi.',
+        disableHint:
+          'O‘chirish uchun username ni bo‘sh qoldirib saqlang — mijozlar yana Cleanet botiga qaytadi.',
         statusOn: 'Yoqilgan',
         statusOff: 'O‘chirilgan',
+        statusOk: 'Ulangan',
+        statusError: 'Xato bor',
+        statusPending: 'Hali to‘liq emas',
+        configured: 'Sozlangan',
+        notConfigured: 'Hali yo‘q',
         submit: 'Botni saqlash',
         username: 'Bot username',
         usernameHint: 'Masalan: NavoiyGilamBot — oldida @ shart emas',
-        botDescription: 'Bot description',
+        botDescription: 'Bot tavsifi',
         botDescriptionHint:
           'Telegram profilidagi qisqa va to‘liq matn (max 512). Shu yerdagi matn «Korxona — mijoz boti» o‘rniga chiqadi.',
         botDescriptionPlaceholder:
-          'Masalan: Abbos korxonasi mijozlari uchun yordamchi bot. Buyurtma holati va joylashuv…',
+          'Navoiy Gilam — rasmiy mijoz boti. Buyurtma holati, yetkazish va joylashuvni shu yerdan kuzating.',
         token: 'Bot token',
+        tokenPlaceholder: 'BotFather tokeni',
         tokenHint: 'BotFather dan olingan token. O‘zgartirmasangiz — bo‘sh qoldiring.',
         tokenHintConfigured: 'Hozirgi: {{hint}}. Yangilash uchun yangi token yozing.',
-        webhookSecret: 'Webhook secret',
-        webhookSecretHint:
-          'Ixtiyoriy — bo‘sh qoldirsangiz tizim o‘zi yaratadi. Saqlagach webhook avtomatik ulanadi.',
-        webhookSecretHintConfigured:
-          'Hozirgi: {{hint}}. Yangilash uchun yangi qiymat yozing.',
-        webhookUrl: 'Webhook URL',
+        connectionLabel: 'Ulanish',
+        webhookErrors: 'Ulanish xatosi',
         webhookHelp:
-          'Saqlagach webhook avtomatik ulanadi (PUBLIC_API_BASE_URL kerak). Mijozlar qayta /start qilishi kerak.',
-        healthOk: 'Webhook ulangan',
-        healthMismatch: 'URL mos emas',
-        healthMissing: 'Webhook yo‘q',
-        healthNoPublic: 'PUBLIC_API_BASE_URL yo‘q',
-        healthError: 'Webhook xatosi',
+          'Saqlagach ulanish avtomatik sozlanadi. Mijozlar qayta /start qilishi kerak.',
+        noPublicUrlHint:
+          'Ulanish hozircha ishlamayapti — Cleanet yordamiga murojaat qiling.',
+        deepLinkLabel: 'Bot havolasi',
+        openBot: 'Botni ochish',
+        healthDetail: 'Izoh',
+        healthHint:
+          'Saqlagach holat yangilanadi. Token o‘zgarsa — yana saqlang.',
+        healthOk: 'Ulangan',
+        healthMismatch: 'Ulanish mos emas',
+        healthMissing: 'Ulanish yo‘q',
+        healthNoPublic: 'Ulanish sozlanmagan',
+        healthError: 'Ulanish xatosi',
         healthDisabled: 'O‘chirilgan',
       },
     },
     preferences: {
       title: 'Interfeys sozlamalari',
-      description: 'Til va mavzuni shu yerdan boshqaring',
+      description: 'Til va ko‘rinishni shu yerdan boshqaring',
     },
   },
   platformAbout: {
@@ -7135,9 +7346,9 @@ export const uzLatn = {
         when: 'Tur o‘zgarib, mijozga berilgan muddat siljiganda',
       },
       promise_recalculated: {
-        text: 'Va’da muddati aniqlandi',
+        text: 'Va’da muddati o‘zgardi',
         who: 'Operator va rahbar',
-        when: 'Buyum qo‘lga tekkanda muddat qayta hisoblanganda',
+        when: 'Mavjud muddat siljiganda (masalan, tur o‘zgarganda) — birinchi olinganda emas',
       },
       promise_prior: {
         text: 'Va’da muddati ertaga',
@@ -7745,6 +7956,9 @@ export const uzLatn = {
     item_rewash_mine: { title: 'Siz yuvgan buyum qayta yuvishga qaytdi — #{{n}}', body: 'Buyum: {{shortId}} · Yuborgan: {{actor}}' },
     item_rewash_driver_mine: { title: 'Siz yuvgan buyum mijozdan qaytdi — #{{n}}', body: 'Buyum: {{shortId}} · Yuborgan: {{actor}} · Qayta yuving.' },
     item_rewash_packager_mine: { title: 'Siz yuvgan buyum qadoqlashda tekshiruvdan o\'tmadi — #{{n}}', body: 'Buyum: {{shortId}} · Yuborgan: {{actor}} · Qayta yuving.' },
+    item_rewash_packaged_mine: { title: 'Siz qadoqlagan buyum qayta yuvishga qaytdi — #{{n}}', body: 'Buyum: {{shortId}} · Yuborgan: {{actor}}' },
+    item_rewash_driver_packaged_mine: { title: 'Siz qadoqlagan buyum mijozdan qaytdi — #{{n}}', body: 'Buyum: {{shortId}} · Yuborgan: {{actor}}' },
+    item_rewash_packager_packaged_mine: { title: 'Siz qadoqlagan buyum qadoqlashda tekshiruvdan o\'tmadi — #{{n}}', body: 'Buyum: {{shortId}} · Yuborgan: {{actor}}' },
     payment_received_advance: { title: '{{actor}} avansni qabul qildi — #{{n}}', body: '{{amount}} so\'m · Usul: {{method}} · Mijoz: {{customer}}' },
     order_closed_debt: { title: 'Buyurtma qarz bilan yopildi — #{{n}}', body: 'Jami: {{amount}} so\'m · Qarz: {{debt}} so\'m' },
     payment_collected_cash: { title: '{{actor}} mijozdan naqd to\'lov oldi — #{{n}}', body: '{{amount}} so\'m · Mijoz: {{customer}} · Naqd pulni qabul qilganda tasdiqlang.' },
@@ -7775,7 +7989,7 @@ export const uzLatn = {
     order_type_changed_express: { title: '⚡ Buyurtma tezkor qilindi — #{{n}}', body: 'O\'zgartirgan: {{actor}} · Yangi muddat: {{when}} · Birinchi navbatda qiling.' },
     order_type_changed_express_watch: { title: '⚡ Buyurtma tezkor qilindi — #{{n}}', body: 'O\'zgartirgan: {{actor}} · Yangi muddat: {{when}}' },
     order_type_changed_standard: { title: 'Buyurtma standartga o\'tkazildi — #{{n}}', body: 'O\'zgartirgan: {{actor}} · Yangi muddat: {{when}}' },
-    promise_recalculated: { title: 'Va\'da muddati aniqlandi — #{{n}}', body: 'Mijoz: {{customer}} · Yangi muddat: {{when}}' },
+    promise_recalculated: { title: 'Va\'da muddati o\'zgardi — #{{n}}', body: 'Mijoz: {{customer}} · Yangi muddat: {{when}}' },
 
   },
   assistant: {
@@ -7948,9 +8162,9 @@ export const uzLatn = {
       frequent: 'Tez-tez',
     },
     appearance: {
-      theme: 'Mavzu',
+      theme: "Ko'rinish",
       light: "Yorug'",
-      dark: "To'q",
+      dark: "Qorong'u",
       system: "Tizim bo'yicha",
       language: 'Til',
     },

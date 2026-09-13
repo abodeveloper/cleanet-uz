@@ -112,6 +112,42 @@ export class UpdatePlatformSettingsDto {
   @MaxLength(80)
   geminiModel?: string;
 
+  @ApiPropertyOptional({
+    example: 'otp@cleanet.uz',
+    description: 'Eskiz API email',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  eskizEmail?: string;
+
+  @ApiPropertyOptional({
+    description: 'Eskiz API paroli; bo‘sh string = o‘chirish',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  eskizPassword?: string;
+
+  @ApiPropertyOptional({
+    example: '4546',
+    description: 'Eskiz sender / alpha-name (bo‘sh = default 4546)',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  eskizFrom?: string;
+
+  @ApiPropertyOptional({
+    example: 'https://api.cleanet.uz',
+    description:
+      'Ommaviy API URL (Telegram/telefoniya webhook). Bo‘sh = o‘chirish, env zaxira.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  publicApiBaseUrl?: string;
+
   @ApiPropertyOptional({ example: '+998 71 200 12 34' })
   @IsOptional()
   @IsString()

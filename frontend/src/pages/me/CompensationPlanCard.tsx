@@ -162,7 +162,8 @@ export function CompensationPlanCard({
         {role === 'operator' ||
         role === 'driver' ||
         role === 'washer' ||
-        role === 'packager' ? (
+        role === 'packager' ||
+        role === 'manager' ? (
           <p className="flex gap-2 rounded-lg border border-sky-500/20 bg-sky-500/8 px-3 py-2 text-[11px] leading-relaxed text-sky-950 dark:text-sky-100">
             <Info className="mt-0.5 size-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
             <span>{t('payBreakdown.completedOnlyNote')}</span>

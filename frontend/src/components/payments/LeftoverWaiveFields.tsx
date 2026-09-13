@@ -266,7 +266,7 @@ export function LeftoverWaiveFields({
                 : t('orderDetail.paymentDialog.dueDateLabel'))}
           </label>
           <input
-            type="datetime-local"
+            type="date"
             value={debtDueAt}
             disabled={disabled}
             onChange={(e) => onDebtDueAtChange(e.target.value)}

@@ -22,6 +22,7 @@ import { queryKeys } from "@/api";
 import { CustomerSegmentBadge } from "@/components/customers/CustomerSegmentBadge";
 import { CustomerBlacklistBadge } from "@/components/customers/CustomerBlacklistBadge";
 import { OperatorCallNewCustomerFields } from "@/components/follow-ups/OperatorCallNewCustomerFields";
+import { LogisticsModeSegment } from "@/components/orders/LogisticsModeSegment";
 import {
   FormInput,
   FormSearchableSelect,
@@ -876,39 +877,52 @@ export function CreateOrderPage() {
                       </>
                     ) : (
                       <>
+                        {/*
+                          Faqat 2 variant, default — Haydovchi. Select o‘rniga
+                          segment: odatiy oqimda hech narsa bosilmaydi, «mijoz
+                          o‘zi» bir bosishda.
+                        */}
                         <div className="grid gap-4 sm:grid-cols-2">
-                          <FormSelect<OperatorCallFormData>
-                            name="pickupMode"
-                            label={t("createOrder.fields.pickupMode")}
-                            options={[
-                              {
-                                value: "driver",
-                                label: t("createOrder.logisticsMode.driver"),
-                              },
-                              {
-                                value: "customer",
-                                label: t(
-                                  "createOrder.logisticsMode.customerPickup",
-                                ),
-                              },
-                            ]}
-                          />
-                          <FormSelect<OperatorCallFormData>
-                            name="deliveryMode"
-                            label={t("createOrder.fields.deliveryMode")}
-                            options={[
-                              {
-                                value: "driver",
-                                label: t("createOrder.logisticsMode.driver"),
-                              },
-                              {
-                                value: "customer",
-                                label: t(
-                                  "createOrder.logisticsMode.customerDelivery",
-                                ),
-                              },
-                            ]}
-                          />
+                          <div className="space-y-2">
+                            <p className="text-sm font-medium">
+                              {t("createOrder.fields.pickupMode")}
+                            </p>
+                            <LogisticsModeSegment
+                              value={pickupMode === "customer" ? "customer" : "driver"}
+                              onChange={(next) =>
+                                form.setValue("pickupMode", next, {
+                                  shouldDirty: true,
+                                  shouldValidate: true,
+                                })
+                              }
+                              driverLabel={t("createOrder.logisticsMode.driver")}
+                              customerLabel={t(
+                                "createOrder.logisticsMode.customerShort",
+                              )}
+                              aria-label={t("createOrder.fields.pickupMode")}
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <p className="text-sm font-medium">
+                              {t("createOrder.fields.deliveryMode")}
+                            </p>
+                            <LogisticsModeSegment
+                              value={
+                                deliveryMode === "customer" ? "customer" : "driver"
+                              }
+                              onChange={(next) =>
+                                form.setValue("deliveryMode", next, {
+                                  shouldDirty: true,
+                                  shouldValidate: true,
+                                })
+                              }
+                              driverLabel={t("createOrder.logisticsMode.driver")}
+                              customerLabel={t(
+                                "createOrder.logisticsMode.customerShort",
+                              )}
+                              aria-label={t("createOrder.fields.deliveryMode")}
+                            />
+                          </div>
                         </div>
                         {pickupMode === "driver" ? (
                           <>

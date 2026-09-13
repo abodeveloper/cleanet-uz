@@ -17,9 +17,9 @@ const badgeVariants = cva(
         info:
           'border-transparent bg-indigo-500/10 text-indigo-700 dark:border-indigo-400/35 dark:bg-black/30 dark:text-indigo-300',
         muted:
-          'border-transparent bg-muted text-muted-foreground dark:border-white/10 dark:bg-black/25',
+          'border-transparent bg-muted text-muted-foreground dark:border-white/15 dark:bg-black/25 dark:text-foreground/75',
         outline:
-          'border-border bg-muted/60 text-foreground dark:border-white/12 dark:bg-black/25',
+          'border-border bg-muted/60 text-foreground dark:border-white/20 dark:bg-black/25',
       },
     },
     defaultVariants: { variant: 'default' },

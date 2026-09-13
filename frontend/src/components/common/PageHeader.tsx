@@ -188,9 +188,75 @@ export function EmptyState({
   );
 }
 
-export function LoadingState({ label }: { label?: string }) {
+export function LoadingState({
+  label,
+  bare = false,
+}: {
+  label?: string;
+  /** Tashqi Card ichida — o‘z kartasini chizmaydi (ikki qavatli card bo‘lmasin). */
+  bare?: boolean;
+}) {
   const { t } = useTranslation();
   const text = label ?? t("common.loading");
+
+  const body = (
+    <div
+      className={
+        bare
+          ? "relative flex flex-col items-center justify-center gap-7 px-6 py-12 sm:py-14"
+          : "relative flex flex-col items-center justify-center gap-7 px-6 py-16 sm:py-20"
+      }
+    >
+      <div
+        className="relative size-[4.25rem]"
+        role="status"
+        aria-live="polite"
+        aria-label={text}
+      >
+        <span
+          aria-hidden
+          className="absolute inset-[11px] rounded-full bg-primary/20 blur-md motion-safe:animate-pulse"
+        />
+        <span
+          aria-hidden
+          className="absolute inset-0 rounded-full border-[3px] border-primary/12"
+        />
+        <span
+          aria-hidden
+          className="absolute inset-0 rounded-full border-[3px] border-transparent border-t-primary border-r-primary/35 motion-safe:animate-spin motion-safe:[animation-duration:0.85s]"
+        />
+        <span
+          aria-hidden
+          className="absolute inset-[10px] rounded-full border-[2.5px] border-transparent border-b-primary/50 motion-safe:animate-spin motion-safe:[animation-duration:1.4s] motion-safe:[animation-direction:reverse]"
+        />
+        <span className="absolute inset-0 flex items-center justify-center">
+          <span
+            aria-hidden
+            className="size-2.5 rounded-full bg-primary shadow-[0_0_0_5px_rgb(20_211_75/0.16)]"
+          />
+        </span>
+      </div>
+
+      <div className="flex w-full max-w-[15rem] flex-col items-center gap-3 text-center">
+        <p className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
+          {text}
+        </p>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {t("common.loadingHint")}
+        </p>
+        <div
+          aria-hidden
+          className="mt-1 h-1 w-full overflow-hidden rounded-full bg-muted"
+        >
+          <div className="loading-bar-indeterminate h-full w-2/5 rounded-full bg-gradient-to-r from-primary/25 via-primary to-primary/25" />
+        </div>
+      </div>
+    </div>
+  );
+
+  if (bare) {
+    return body;
+  }
 
   return (
     <Card className="relative overflow-hidden border-border/70 shadow-[var(--shadow-card)]">
@@ -198,52 +264,7 @@ export function LoadingState({ label }: { label?: string }) {
         aria-hidden
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_55%_at_50%_38%,rgb(20_211_75/0.10),transparent_70%)]"
       />
-      <CardContent className="relative flex flex-col items-center justify-center gap-7 px-6 py-16 sm:py-20">
-        <div
-          className="relative size-[4.25rem]"
-          role="status"
-          aria-live="polite"
-          aria-label={text}
-        >
-          <span
-            aria-hidden
-            className="absolute inset-[11px] rounded-full bg-primary/20 blur-md motion-safe:animate-pulse"
-          />
-          <span
-            aria-hidden
-            className="absolute inset-0 rounded-full border-[3px] border-primary/12"
-          />
-          <span
-            aria-hidden
-            className="absolute inset-0 rounded-full border-[3px] border-transparent border-t-primary border-r-primary/35 motion-safe:animate-spin motion-safe:[animation-duration:0.85s]"
-          />
-          <span
-            aria-hidden
-            className="absolute inset-[10px] rounded-full border-[2.5px] border-transparent border-b-primary/50 motion-safe:animate-spin motion-safe:[animation-duration:1.4s] motion-safe:[animation-direction:reverse]"
-          />
-          <span className="absolute inset-0 flex items-center justify-center">
-            <span
-              aria-hidden
-              className="size-2.5 rounded-full bg-primary shadow-[0_0_0_5px_rgb(20_211_75/0.16)]"
-            />
-          </span>
-        </div>
-
-        <div className="flex w-full max-w-[15rem] flex-col items-center gap-3 text-center">
-          <p className="text-[15px] font-semibold tracking-[-0.015em] text-foreground">
-            {text}
-          </p>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            {t("common.loadingHint")}
-          </p>
-          <div
-            aria-hidden
-            className="mt-1 h-1 w-full overflow-hidden rounded-full bg-muted"
-          >
-            <div className="loading-bar-indeterminate h-full w-2/5 rounded-full bg-gradient-to-r from-primary/25 via-primary to-primary/25" />
-          </div>
-        </div>
-      </CardContent>
+      <CardContent className="relative p-0">{body}</CardContent>
     </Card>
   );
 }

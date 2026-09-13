@@ -6,10 +6,18 @@ import {
   PackageOpen,
   Truck,
 } from "lucide-react-native";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
-import type { CompletePaymentFormData, OperatorReadyOrder } from "@/modules/orders";
+import type {
+  CompletePaymentFormData,
+  OperatorReadyOrder,
+} from "@/modules/orders";
 import { resolveOrderHighlightTone } from "@/modules/orders/utils/order-highlight";
+import {
+  formatDispatchAwaitingLabel,
+  formatDispatchDoneElapsed,
+  resolveWorkshopDispatchWait,
+} from "@/modules/orders/utils/workshop-dispatch-wait";
 import {
   useConfirmCustomerCollect,
   useOperatorReadyCounts,
@@ -199,14 +207,9 @@ function DispatchOrderCard({
     !order.workshopDispatchStaffAt &&
     !isCustomerDelivery;
   const awaitingDriver =
-    needsRelease &&
-    !!order.workshopDispatchStaffAt &&
-    !isCustomerDelivery;
+    needsRelease && !!order.workshopDispatchStaffAt && !isCustomerDelivery;
   const showRelease =
-    canDispatch &&
-    needsStaffConfirm &&
-    isScheduled &&
-    !isCustomerDelivery;
+    canDispatch && needsStaffConfirm && isScheduled && !isCustomerDelivery;
   const showAwaitingDriver = canDispatch && awaitingDriver;
   const showCustomerCollect = canDispatch && isCustomerDelivery;
   const remaining = Math.max(
@@ -226,6 +229,30 @@ function DispatchOrderCard({
     (isScheduled ||
       !!order.workshopDispatchStaffAt ||
       !!order.workshopDispatchDriverAt);
+  const [dispatchNow, setDispatchNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!showDispatchProgress) return;
+    setDispatchNow(Date.now());
+    const id = setInterval(() => setDispatchNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, [
+    showDispatchProgress,
+    order.workshopDispatchStaffAt,
+    order.workshopDispatchDriverAt,
+  ]);
+  const dispatchWait = useMemo(
+    () =>
+      resolveWorkshopDispatchWait({
+        staffAt: order.workshopDispatchStaffAt,
+        driverAt: order.workshopDispatchDriverAt,
+        nowMs: dispatchNow,
+      }),
+    [
+      order.workshopDispatchStaffAt,
+      order.workshopDispatchDriverAt,
+      dispatchNow,
+    ],
+  );
 
   const cardTone = resolveOrderHighlightTone({
     orderType: order.orderType,
@@ -272,9 +299,7 @@ function DispatchOrderCard({
           */}
           {order.warehouseLocation ? (
             <StatRow
-              label={t(
-                "orderDetail.physicalLocationLabels.warehouse_location",
-              )}
+              label={t("orderDetail.physicalLocationLabels.warehouse_location")}
               value={order.warehouseLocation}
               icon={Archive}
             />
@@ -312,14 +337,60 @@ function DispatchOrderCard({
         ) : null}
 
         {showDispatchProgress ? (
-          <View className="mt-2 gap-1 rounded-xl border border-border/70 bg-muted/40 px-3 py-2.5">
-            <Text variant="caption" tone="muted">
-              {t("tasks.dispatch.staffStep")}:{" "}
-              {order.workshopDispatchStaffAt ? "✓" : "…"} ·{" "}
-              {t("tasks.dispatch.driverStep")}:{" "}
-              {order.workshopDispatchDriverAt ? "✓" : "…"}
-            </Text>
-            <Text variant="caption">
+          <View
+            className={`mt-2 gap-2 rounded-xl border px-3 py-3 ${
+              dispatchWait.waitingOn === "staff"
+                ? "border-amber-200 bg-amber-50"
+                : dispatchWait.waitingOn === "driver"
+                  ? "border-sky-200 bg-sky-50"
+                  : "border-border/70 bg-muted/40"
+            }`}
+          >
+            <View className="flex-row items-center gap-2">
+              <View className="min-w-0 flex-1">
+                <Text variant="caption" className="font-medium">
+                  {t("tasks.dispatch.staffStep")}
+                </Text>
+                <Text variant="caption" tone="muted">
+                  {dispatchWait.staffDone
+                    ? t("tasks.dispatch.stepDone")
+                    : dispatchWait.waitingOn === "staff"
+                      ? t("tasks.dispatch.stepWaiting")
+                      : t("tasks.dispatch.stepIdle")}
+                </Text>
+              </View>
+              <Text variant="caption" tone="muted">
+                →
+              </Text>
+              <View className="min-w-0 flex-1 items-end">
+                <Text variant="caption" className="font-medium">
+                  {t("tasks.dispatch.driverStep")}
+                </Text>
+                <Text variant="caption" tone="muted">
+                  {dispatchWait.driverDone
+                    ? t("tasks.dispatch.stepDone")
+                    : dispatchWait.waitingOn === "driver"
+                      ? t("tasks.dispatch.stepWaiting")
+                      : t("tasks.dispatch.stepIdle")}
+                </Text>
+              </View>
+            </View>
+            {dispatchWait.waitingMinutes != null ? (
+              <View className="items-center">
+                <View
+                  className={`rounded-full px-2.5 py-1 ${
+                    dispatchWait.waitingOn === "staff"
+                      ? "bg-amber-500/15"
+                      : "bg-sky-500/15"
+                  }`}
+                >
+                  <Text variant="caption" className="font-medium">
+                    {formatDispatchDoneElapsed(dispatchWait.waitingMinutes, t)}
+                  </Text>
+                </View>
+              </View>
+            ) : null}
+            <Text variant="caption" className="text-center">
               {driverWaiting
                 ? t("tasks.operator.driverWaitingHint")
                 : awaitingDriver
@@ -345,7 +416,12 @@ function DispatchOrderCard({
           />
         ) : showAwaitingDriver ? (
           <Button
-            label={t("tasks.operator.awaitingDriverConfirm")}
+            label={formatDispatchAwaitingLabel(
+              t("tasks.operator.awaitingDriverConfirm"),
+              order.workshopDispatchStaffAt,
+              t,
+              dispatchNow,
+            )}
             size="lg"
             fullWidth
             variant="outline"

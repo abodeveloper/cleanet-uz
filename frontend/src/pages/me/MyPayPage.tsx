@@ -83,10 +83,8 @@ export function MyPayPage() {
   const penaltyLines = showRewash ? (pay?.penaltyLines ?? []) : [];
   const workerRole = pay?.role ?? data?.role;
   const showLiabilities =
-    workerRole === 'driver' ||
-    workerRole === 'on_site_washer' ||
-    workerRole === 'washer' ||
-    workerRole === 'packager';
+    workerRole === 'driver' || workerRole === 'on_site_washer';
+  // Menejer pul/kechish oqimiga aralashmaydi — faqat o‘z ish haqi/jarimasi.
   const summaryQ = useMyLiabilitiesSummary(showLiabilities);
   const pendingWaiversQ = useMyWaiversPendingCount(showLiabilities);
   const openLiabilityTotal = summaryQ.data?.openTotal ?? 0;

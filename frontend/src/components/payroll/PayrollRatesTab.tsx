@@ -1,25 +1,27 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
+  Check,
   Coins,
+  Droplets,
   Headphones,
-  Info,
   Percent,
   RefreshCw,
+  RotateCcw,
+  Scale,
   Truck,
-  TriangleAlert,
   type LucideIcon,
 } from 'lucide-react';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
-import { Button } from '@/components/ui/button';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+  SectionHeader,
+  InfoCallout,
+  ListLoadingState,
+  LoadingState,
+} from '@/components/common';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -28,8 +30,10 @@ import {
   useUpdatePayrollSettings,
   useUpdateServiceRates,
   type PayModel,
+  type PayrollSettings,
   type RewashPenaltyMode,
   type ServiceRateRow,
+  type UpdatePayrollSettingsInput,
 } from '@/modules/payroll';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
@@ -81,100 +85,157 @@ const EMPTY: FormState = {
   rewashSplitClientWasherPercent: '60',
 };
 
-const REWASH_MODES: RewashPenaltyMode[] = [
-  'per_return',
-  'free_quota',
-  'rate_threshold',
-  'flat_if_any',
-];
-
-function CardSection({
-  icon: Icon,
-  title,
-  description,
-  action,
-  children,
-}: {
-  icon: LucideIcon;
-  title: string;
-  description?: string;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Icon className="size-4" />
-            </span>
-            <div className="min-w-0">
-              <CardTitle>{title}</CardTitle>
-              {description ? (
-                <CardDescription className="mt-1">{description}</CardDescription>
-              ) : null}
-            </div>
-          </div>
-          {action}
-        </div>
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
-  );
+function formFromSettings(settings: PayrollSettings): FormState {
+  return {
+    payModel: settings.payModel,
+    washerPercent: normalizeNumberInputValue(settings.washerPercent),
+    packagerPercent: normalizeNumberInputValue(settings.packagerPercent),
+    driverPickupPercent: normalizeNumberInputValue(
+      settings.driverPickupPercent,
+    ),
+    driverDeliveryPercent: normalizeNumberInputValue(
+      settings.driverDeliveryPercent,
+    ),
+    operatorCommissionPercent: normalizeNumberInputValue(
+      settings.operatorCommissionPercent,
+    ),
+    operatorPerOrder: normalizeNumberInputValue(settings.operatorPerOrder),
+    operatorMinOrderAmount: normalizeNumberInputValue(
+      settings.operatorMinOrderAmount,
+    ),
+    rewashPenaltyMode: settings.rewashPenaltyMode ?? 'per_return',
+    rewashPenaltyEnabled: settings.rewashPenaltyEnabled ?? false,
+    rewashPenaltyFixed: normalizeNumberInputValue(settings.rewashPenaltyFixed),
+    rewashFreeQuota: normalizeNumberInputValue(
+      String(settings.rewashFreeQuota ?? 0),
+    ),
+    rewashRateThresholdPercent: normalizeNumberInputValue(
+      settings.rewashRateThresholdPercent,
+    ),
+    rewashSplitInternalWasherPercent: normalizeNumberInputValue(
+      settings.rewashSplitInternalWasherPercent ?? '100',
+    ),
+    rewashSplitClientWasherPercent: normalizeNumberInputValue(
+      settings.rewashSplitClientWasherPercent ?? '60',
+    ),
+  };
 }
 
-function RateField({
-  label,
-  suffix,
-  value,
-  onChange,
+const REWASH_MODES: {
+  id: RewashPenaltyMode;
+  icon: LucideIcon;
+}[] = [
+  { id: 'per_return', icon: RotateCcw },
+  { id: 'free_quota', icon: Scale },
+  { id: 'rate_threshold', icon: Percent },
+  { id: 'flat_if_any', icon: Coins },
+];
+
+/** «Ish qoidalari» dagi SlotSettingsPanel bilan bir xil. */
+function SettingsPanel({
+  children,
+  className,
 }: {
-  label: string;
-  suffix: string;
-  value: string;
-  onChange: (v: string) => void;
+  children: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <div>
-      <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-        {label}
-      </label>
-      <div className="relative">
-        <MoneyInput value={value} onChange={onChange} className="h-9 pr-14" />
-        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
-          {suffix}
-        </span>
-      </div>
+    <div
+      className={cn(
+        'overflow-hidden rounded-xl border border-border/60 bg-muted/20',
+        className,
+      )}
+    >
+      {children}
     </div>
   );
 }
 
-function RateCell({
-  unit,
+function SettingsPanelHead({
+  title,
+  hint,
+  icon: Icon,
+  trailing,
+}: {
+  title: string;
+  hint?: string;
+  icon?: LucideIcon;
+  trailing?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-border/50 px-4 py-3.5 dark:border-white/10">
+      <div className="flex min-w-0 items-start gap-2.5">
+        {Icon ? (
+          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Icon className="size-4" strokeWidth={1.75} />
+          </span>
+        ) : null}
+        <div className="min-w-0 space-y-1">
+          <p className="text-sm font-medium leading-snug tracking-tight">
+            {title}
+          </p>
+          {hint ? (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {hint}
+            </p>
+          ) : null}
+        </div>
+      </div>
+      {trailing ? <div className="shrink-0 pt-0.5">{trailing}</div> : null}
+    </div>
+  );
+}
+
+function SettingsFieldRow({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0 space-y-1 sm:max-w-[58%]">
+        <p className="text-sm font-medium leading-snug">{label}</p>
+        {hint ? (
+          <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>
+        ) : null}
+      </div>
+      <div className="w-full sm:w-44">{children}</div>
+    </div>
+  );
+}
+
+function RateInput({
   value,
   onChange,
+  suffix,
+  placeholder,
+  warnUnset,
 }: {
-  unit: string;
   value: string;
   onChange: (v: string) => void;
+  suffix: string;
+  placeholder?: string;
+  warnUnset?: boolean;
 }) {
-  const isUnset = !Number(value);
+  const isUnset = warnUnset && !Number(value);
   return (
     <div className="relative">
       <MoneyInput
         value={value}
         onChange={onChange}
-        placeholder="—"
+        placeholder={placeholder}
         className={cn(
-          'h-9 border border-border/80 bg-card pr-16 shadow-none',
-          'hover:border-border focus-visible:bg-card',
+          'h-10 border-border/80 bg-card pr-14 font-semibold tabular-nums shadow-none',
           isUnset &&
             'border-amber-400 bg-amber-50/50 dark:border-amber-700 dark:bg-amber-950/20',
         )}
       />
-      <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-[11px] tabular-nums text-muted-foreground">
-        /{unit}
+      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs tabular-nums text-muted-foreground">
+        {suffix}
       </span>
     </div>
   );
@@ -196,7 +257,9 @@ function ServiceRatesPanel({
 
   if (isLoading) {
     return (
-      <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+      <div className="p-4">
+        <ListLoadingState rows={4} variant="table" bare />
+      </div>
     );
   }
 
@@ -207,14 +270,11 @@ function ServiceRatesPanel({
   ).length;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 p-4">
       {missing > 0 ? (
-        <div className="flex items-start gap-2 rounded-xl border border-amber-200/90 bg-amber-50/90 px-3.5 py-2.5 text-[13px] leading-relaxed text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/35 dark:text-amber-100">
-          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
-          <span>
-            {t('payrollSettings.serviceRatesMissing', { count: missing })}
-          </span>
-        </div>
+        <InfoCallout tone="warning">
+          {t('payrollSettings.serviceRatesMissing', { count: missing })}
+        </InfoCallout>
       ) : null}
 
       {rows.length === 0 ? (
@@ -222,10 +282,10 @@ function ServiceRatesPanel({
           {t('payrollSettings.serviceRatesEmpty')}
         </p>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-card">
-          <table className="w-full min-w-[680px] text-sm">
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <table className="w-full min-w-[640px] text-sm">
             <thead>
-              <tr className="border-b border-border bg-muted/70 text-left text-xs text-muted-foreground">
+              <tr className="border-b border-border bg-muted/50 text-left text-xs text-muted-foreground">
                 <th className="px-3.5 py-2.5 font-medium">
                   {t('payrollSettings.serviceRatesService')}
                 </th>
@@ -246,10 +306,10 @@ function ServiceRatesPanel({
                 return (
                   <tr
                     key={row.serviceId}
-                    className="border-b border-border/70 last:border-b-0 transition-colors hover:bg-muted/30"
+                    className="border-b border-border/70 last:border-b-0 hover:bg-muted/30"
                   >
                     <td className="px-3.5 py-2.5 align-middle">
-                      <div className="font-medium leading-snug text-foreground">
+                      <div className="font-medium leading-snug">
                         {row.serviceName}
                       </div>
                       <div className="mt-0.5 text-[11px] text-muted-foreground">
@@ -257,30 +317,35 @@ function ServiceRatesPanel({
                       </div>
                     </td>
                     <td className="px-3.5 py-2">
-                      <RateCell
-                        unit={unit}
+                      <RateInput
                         value={rateValue(edits, row, 'washerRate')}
                         onChange={(v) =>
                           onChange(row.serviceId, 'washerRate', v)
                         }
+                        suffix={`/${unit}`}
+                        placeholder="—"
+                        warnUnset
                       />
                     </td>
                     <td className="px-3.5 py-2">
-                      <RateCell
-                        unit={unit}
+                      <RateInput
                         value={rateValue(edits, row, 'packagerRate')}
                         onChange={(v) =>
                           onChange(row.serviceId, 'packagerRate', v)
                         }
+                        suffix={`/${unit}`}
+                        placeholder="—"
+                        warnUnset
                       />
                     </td>
                     <td className="px-3.5 py-2">
-                      <RateCell
-                        unit={unit}
+                      <RateInput
                         value={rateValue(edits, row, 'onSiteWasherRate')}
                         onChange={(v) =>
                           onChange(row.serviceId, 'onSiteWasherRate', v)
                         }
+                        suffix={`/${unit}`}
+                        placeholder="—"
                       />
                     </td>
                   </tr>
@@ -294,54 +359,50 @@ function ServiceRatesPanel({
   );
 }
 
+function toSettingsPayload(state: FormState): UpdatePayrollSettingsInput {
+  return {
+    payModel: state.payModel,
+    washerPercent: Number(state.washerPercent) || 0,
+    packagerPercent: Number(state.packagerPercent) || 0,
+    driverPickupPercent: Number(state.driverPickupPercent) || 0,
+    driverDeliveryPercent: Number(state.driverDeliveryPercent) || 0,
+    operatorCommissionPercent: Number(state.operatorCommissionPercent) || 0,
+    operatorPerOrder: Number(state.operatorPerOrder) || 0,
+    operatorMinOrderAmount: Number(state.operatorMinOrderAmount) || 0,
+    rewashPenaltyMode: state.rewashPenaltyMode,
+    rewashPenaltyEnabled: state.rewashPenaltyEnabled,
+    rewashPenaltyFixed: Number(state.rewashPenaltyFixed) || 0,
+    rewashFreeQuota:
+      state.rewashPenaltyMode === 'flat_if_any'
+        ? Math.max(1, Number(state.rewashFreeQuota) || 1)
+        : Number(state.rewashFreeQuota) || 0,
+    rewashRateThresholdPercent: Number(state.rewashRateThresholdPercent) || 0,
+    rewashSplitInternalWasherPercent: Math.min(
+      100,
+      Math.max(0, Number(state.rewashSplitInternalWasherPercent) || 0),
+    ),
+    rewashSplitClientWasherPercent: Math.min(
+      100,
+      Math.max(0, Number(state.rewashSplitClientWasherPercent) || 0),
+    ),
+  };
+}
+
 export function PayrollRatesTab() {
   const { t } = useTranslation();
   const { data, isLoading } = usePayrollSettings();
   const update = useUpdatePayrollSettings();
   const { data: serviceRates, isLoading: ratesLoading } = useServiceRates();
   const updateRates = useUpdateServiceRates();
-  const [form, setForm] = useState<FormState>(EMPTY);
+  const [form, setForm] = useState<FormState>(() =>
+    data ? formFromSettings(data) : EMPTY,
+  );
   const [rateEdits, setRateEdits] = useState<RateEdits>({});
 
   const rateRows = serviceRates?.rows ?? [];
 
-  // Serverdan sozlamalar kelganda forma to'ldiriladi.
   useOnValueChange(data, (settings) => {
-    if (settings) {
-      setForm({
-        payModel: settings.payModel,
-        washerPercent: normalizeNumberInputValue(settings.washerPercent),
-        packagerPercent: normalizeNumberInputValue(settings.packagerPercent),
-        driverPickupPercent: normalizeNumberInputValue(
-          settings.driverPickupPercent,
-        ),
-        driverDeliveryPercent: normalizeNumberInputValue(
-          settings.driverDeliveryPercent,
-        ),
-        operatorCommissionPercent: normalizeNumberInputValue(
-          settings.operatorCommissionPercent,
-        ),
-        operatorPerOrder: normalizeNumberInputValue(settings.operatorPerOrder),
-        operatorMinOrderAmount: normalizeNumberInputValue(
-          settings.operatorMinOrderAmount,
-        ),
-        rewashPenaltyMode: settings.rewashPenaltyMode ?? 'per_return',
-        rewashPenaltyEnabled: settings.rewashPenaltyEnabled ?? false,
-        rewashPenaltyFixed: normalizeNumberInputValue(settings.rewashPenaltyFixed),
-        rewashFreeQuota: normalizeNumberInputValue(
-          String(settings.rewashFreeQuota ?? 0),
-        ),
-        rewashRateThresholdPercent: normalizeNumberInputValue(
-          settings.rewashRateThresholdPercent,
-        ),
-        rewashSplitInternalWasherPercent: normalizeNumberInputValue(
-          settings.rewashSplitInternalWasherPercent ?? '100',
-        ),
-        rewashSplitClientWasherPercent: normalizeNumberInputValue(
-          settings.rewashSplitClientWasherPercent ?? '60',
-        ),
-      });
-    }
+    if (settings) setForm(formFromSettings(settings));
   });
 
   const set = (patch: Partial<FormState>) =>
@@ -386,38 +447,22 @@ export function PayrollRatesTab() {
         return;
       }
     }
-    update.mutate({
-      payModel: form.payModel,
-      washerPercent: Number(form.washerPercent) || 0,
-      packagerPercent: Number(form.packagerPercent) || 0,
-      driverPickupPercent: Number(form.driverPickupPercent) || 0,
-      driverDeliveryPercent: Number(form.driverDeliveryPercent) || 0,
-      operatorCommissionPercent: Number(form.operatorCommissionPercent) || 0,
-      operatorPerOrder: Number(form.operatorPerOrder) || 0,
-      operatorMinOrderAmount: Number(form.operatorMinOrderAmount) || 0,
-      rewashPenaltyMode: form.rewashPenaltyMode,
-      rewashPenaltyEnabled: form.rewashPenaltyEnabled,
-      rewashPenaltyFixed: Number(form.rewashPenaltyFixed) || 0,
-      rewashFreeQuota:
-        form.rewashPenaltyMode === 'flat_if_any'
-          ? Math.max(1, Number(form.rewashFreeQuota) || 1)
-          : Number(form.rewashFreeQuota) || 0,
-      rewashRateThresholdPercent: Number(form.rewashRateThresholdPercent) || 0,
-      rewashSplitInternalWasherPercent: Math.min(
-        100,
-        Math.max(0, Number(form.rewashSplitInternalWasherPercent) || 0),
-      ),
-      rewashSplitClientWasherPercent: Math.min(
-        100,
-        Math.max(0, Number(form.rewashSplitClientWasherPercent) || 0),
-      ),
+    update.mutate(toSettingsPayload(form));
+  };
+
+  /** Yoqish/o‘chirish — darhol saqlanadi (switch «Saqlash»siz ishlashi kerak). */
+  const handleRewashEnabledChange = (enabled: boolean) => {
+    if (enabled === form.rewashPenaltyEnabled || update.isPending) return;
+    const previous = form.rewashPenaltyEnabled;
+    const next = { ...form, rewashPenaltyEnabled: enabled };
+    set({ rewashPenaltyEnabled: enabled });
+    update.mutate(toSettingsPayload(next), {
+      onError: () => set({ rewashPenaltyEnabled: previous }),
     });
   };
 
   if (isLoading) {
-    return (
-      <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
-    );
+    return <LoadingState />;
   }
 
   const isPerUnit = form.payModel === 'per_unit';
@@ -427,36 +472,47 @@ export function PayrollRatesTab() {
 
   return (
     <div className="space-y-5">
-      <div className="flex gap-3 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3.5 py-3 text-sm text-sky-950 dark:text-sky-100">
-        <Info className="mt-0.5 size-4 shrink-0 text-sky-600 dark:text-sky-400" />
-        <p className="text-xs leading-relaxed opacity-95">
-          {t('payrollSettings.completedOnlyRule')}
+      <InfoCallout>
+        <p>{t('payrollSettings.completedOnlyRule')}</p>
+        <p>
+          {t('payrollSettings.baseHint')} {t('payrollSettings.note')}
         </p>
-      </div>
+      </InfoCallout>
 
-      <CardSection
-        icon={Coins}
-        title={t('payrollSettings.model.label')}
-        description={t('payrollSettings.description')}
-      >
-        <div className="space-y-5">
-          <div className="grid gap-2.5 sm:grid-cols-2">
+      <Card>
+        <SectionHeader
+          icon={Droplets}
+          title={t('payrollSettings.workshop')}
+          description={t('payrollSettings.workshopHint')}
+          action={
+            isPerUnit ? (
+              <Button variant="outline" size="sm" asChild>
+                <Link to="/services">
+                  {t('payrollSettings.serviceRatesManage')}
+                  <ArrowRight className="size-3.5" />
+                </Link>
+              </Button>
+            ) : undefined
+          }
+        />
+        <CardContent className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
             {(
               [
                 {
                   id: 'per_unit' as const,
                   icon: Coins,
                   title: t('payrollSettings.model.perUnit'),
-                  note: t('payrollSettings.model.perUnitHint'),
+                  hint: t('payrollSettings.model.perUnitHint'),
                 },
                 {
                   id: 'percent' as const,
                   icon: Percent,
                   title: t('payrollSettings.model.percent'),
-                  note: t('payrollSettings.model.percentHint'),
+                  hint: t('payrollSettings.model.percentHint'),
                 },
               ] as const
-            ).map(({ id, icon: Icon, title, note }) => {
+            ).map(({ id, icon: Icon, title, hint }) => {
               const active = form.payModel === id;
               return (
                 <button
@@ -464,277 +520,298 @@ export function PayrollRatesTab() {
                   type="button"
                   onClick={() => set({ payModel: id })}
                   className={cn(
-                    'flex items-start gap-3 rounded-2xl border p-4 text-left transition-all',
+                    'flex w-full items-center gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors',
                     active
-                      ? 'border-primary bg-primary/[0.06] shadow-sm ring-1 ring-primary'
-                      : 'border-border/70 hover:border-border hover:bg-muted/35',
+                      ? 'border-primary/40 bg-primary/10'
+                      : 'border-border/60 bg-muted/20 hover:bg-muted/35',
                   )}
                 >
-                  <span
+                  <div
                     className={cn(
-                      'flex size-9 shrink-0 items-center justify-center rounded-xl',
+                      'flex size-9 shrink-0 items-center justify-center rounded-lg',
                       active
                         ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted text-muted-foreground',
+                        : 'bg-primary/10 text-primary',
                     )}
                   >
-                    <Icon className="size-4" />
-                  </span>
-                  <span className="min-w-0 pt-0.5">
-                    <span className="block text-sm font-semibold">{title}</span>
-                    <span className="mt-0.5 block text-[13px] leading-relaxed text-muted-foreground">
-                      {note}
+                    <Icon className="size-4" strokeWidth={1.75} />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="text-sm font-medium leading-snug">{title}</p>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {hint}
+                    </p>
+                  </div>
+                  {active ? (
+                    <span
+                      className="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-primary text-primary-foreground"
+                      aria-hidden
+                    >
+                      <Check className="size-3 stroke-[3]" />
                     </span>
-                  </span>
+                  ) : null}
                 </button>
               );
             })}
           </div>
 
-          <div className="space-y-3 border-t border-border/50 pt-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-foreground">
-                  {isPerUnit
-                    ? t('payrollSettings.serviceRatesTitle')
-                    : t('payrollSettings.model.percent')}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {isPerUnit
-                    ? t('payrollSettings.serviceRatesHint')
-                    : t('payrollSettings.model.percentHint')}
-                </p>
-              </div>
-              {isPerUnit ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 shrink-0"
-                  asChild
-                >
-                  <Link to="/services">
-                    {t('payrollSettings.serviceRatesManage')}
-                    <ArrowRight className="size-3.5" />
-                  </Link>
-                </Button>
-              ) : null}
-            </div>
-
-            {isPerUnit ? (
+          {isPerUnit ? (
+            <SettingsPanel>
+              <SettingsPanelHead
+                icon={Scale}
+                title={t('payrollSettings.serviceRatesTitle')}
+                hint={t('payrollSettings.serviceRatesHint')}
+              />
               <ServiceRatesPanel
                 rows={rateRows}
                 edits={rateEdits}
                 onChange={setRate}
                 isLoading={ratesLoading}
               />
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <RateField
-                  label={t('payrollSettings.washer')}
-                  suffix="%"
-                  value={form.washerPercent}
-                  onChange={(v) => set({ washerPercent: v })}
-                />
-                <RateField
-                  label={t('payrollSettings.packager')}
-                  suffix="%"
-                  value={form.packagerPercent}
-                  onChange={(v) => set({ packagerPercent: v })}
-                />
+            </SettingsPanel>
+          ) : (
+            <SettingsPanel>
+              <SettingsPanelHead
+                icon={Percent}
+                title={t('payrollSettings.model.percent')}
+                hint={t('payrollSettings.model.percentHint')}
+              />
+              <div className="divide-y divide-border/50 dark:divide-white/10">
+                <SettingsFieldRow label={t('payrollSettings.washer')}>
+                  <RateInput
+                    value={form.washerPercent}
+                    onChange={(v) => set({ washerPercent: v })}
+                    suffix="%"
+                  />
+                </SettingsFieldRow>
+                <SettingsFieldRow label={t('payrollSettings.packager')}>
+                  <RateInput
+                    value={form.packagerPercent}
+                    onChange={(v) => set({ packagerPercent: v })}
+                    suffix="%"
+                  />
+                </SettingsFieldRow>
               </div>
-            )}
-          </div>
-        </div>
-      </CardSection>
+            </SettingsPanel>
+          )}
+        </CardContent>
+      </Card>
 
-      <CardSection
-        icon={Truck}
-        title={t('payrollSettings.driver')}
-        description={t('payrollSettings.driverHint')}
-      >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <RateField
-            label={t('payrollSettings.driverPickup')}
-            suffix="%"
-            value={form.driverPickupPercent}
-            onChange={(v) => set({ driverPickupPercent: v })}
-          />
-          <RateField
-            label={t('payrollSettings.driverDelivery')}
-            suffix="%"
-            value={form.driverDeliveryPercent}
-            onChange={(v) => set({ driverDeliveryPercent: v })}
-          />
-        </div>
-      </CardSection>
+      <Card>
+        <SectionHeader
+          icon={Truck}
+          title={t('payrollSettings.driver')}
+          description={t('payrollSettings.driverHint')}
+        />
+        <CardContent>
+          <SettingsPanel>
+            <div className="divide-y divide-border/50 dark:divide-white/10">
+              <SettingsFieldRow label={t('payrollSettings.driverPickup')}>
+                <RateInput
+                  value={form.driverPickupPercent}
+                  onChange={(v) => set({ driverPickupPercent: v })}
+                  suffix="%"
+                />
+              </SettingsFieldRow>
+              <SettingsFieldRow label={t('payrollSettings.driverDelivery')}>
+                <RateInput
+                  value={form.driverDeliveryPercent}
+                  onChange={(v) => set({ driverDeliveryPercent: v })}
+                  suffix="%"
+                />
+              </SettingsFieldRow>
+            </div>
+          </SettingsPanel>
+        </CardContent>
+      </Card>
 
-      <CardSection
-        icon={Headphones}
-        title={t('payrollSettings.operator')}
-        description={t('payrollSettings.operatorHint')}
-      >
-        <div className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <RateField
-              label={t('payrollSettings.operatorCommission')}
-              suffix="%"
-              value={form.operatorCommissionPercent}
-              onChange={(v) => set({ operatorCommissionPercent: v })}
-            />
-            <RateField
-              label={t('payrollSettings.operatorPerOrder')}
-              suffix={t('payrollSettings.sumPerOrder')}
-              value={form.operatorPerOrder}
-              onChange={(v) => set({ operatorPerOrder: v })}
-            />
-            <RateField
-              label={t('payrollSettings.operatorMinOrder')}
-              suffix="so'm"
-              value={form.operatorMinOrderAmount}
-              onChange={(v) => set({ operatorMinOrderAmount: v })}
-            />
-          </div>
-          <p className="text-[13px] leading-relaxed text-muted-foreground">
-            {t('payrollSettings.operatorMinOrderHint')}
-          </p>
-        </div>
-      </CardSection>
+      <Card>
+        <SectionHeader
+          icon={Headphones}
+          title={t('payrollSettings.operator')}
+          description={t('payrollSettings.operatorHint')}
+        />
+        <CardContent>
+          <SettingsPanel>
+            <div className="divide-y divide-border/50 dark:divide-white/10">
+              <SettingsFieldRow label={t('payrollSettings.operatorCommission')}>
+                <RateInput
+                  value={form.operatorCommissionPercent}
+                  onChange={(v) => set({ operatorCommissionPercent: v })}
+                  suffix="%"
+                />
+              </SettingsFieldRow>
+              <SettingsFieldRow label={t('payrollSettings.operatorPerOrder')}>
+                <RateInput
+                  value={form.operatorPerOrder}
+                  onChange={(v) => set({ operatorPerOrder: v })}
+                  suffix={t('payrollSettings.sumPerOrder')}
+                />
+              </SettingsFieldRow>
+              <SettingsFieldRow
+                label={t('payrollSettings.operatorMinOrder')}
+                hint={t('payrollSettings.operatorMinOrderHint')}
+              >
+                <RateInput
+                  value={form.operatorMinOrderAmount}
+                  onChange={(v) => set({ operatorMinOrderAmount: v })}
+                  suffix="so'm"
+                />
+              </SettingsFieldRow>
+            </div>
+          </SettingsPanel>
+        </CardContent>
+      </Card>
 
-      <CardSection
-        icon={RefreshCw}
-        title={t('payrollSettings.rewashPenalty')}
-        description={t('payrollSettings.rewashPenaltyHint')}
-        action={
-          <div className="flex shrink-0 items-center gap-2 rounded-full border border-border/60 bg-muted/30 px-2.5 py-1">
-            <span className="text-xs text-muted-foreground">
-              {form.rewashPenaltyEnabled
-                ? t('payrollSettings.rewashPenaltyOn')
-                : t('payrollSettings.rewashPenaltyOff')}
-            </span>
+      <Card>
+        <SectionHeader
+          icon={RefreshCw}
+          title={t('payrollSettings.rewashPenalty')}
+          description={t('payrollSettings.rewashPenaltyHint')}
+          action={
             <Switch
               checked={form.rewashPenaltyEnabled}
-              onCheckedChange={(v) => set({ rewashPenaltyEnabled: v })}
+              onCheckedChange={handleRewashEnabledChange}
+              disabled={update.isPending}
               aria-label={t('payrollSettings.rewashPenalty')}
             />
-          </div>
-        }
-      >
-        <div
+          }
+        />
+        <CardContent
           className={cn(
             'space-y-4',
-            !form.rewashPenaltyEnabled && 'pointer-events-none opacity-45',
+            !form.rewashPenaltyEnabled && 'pointer-events-none opacity-50',
           )}
         >
-          <div className="grid gap-2 sm:grid-cols-2">
-            {REWASH_MODES.map((mode) => {
+          <div className="space-y-2">
+            {REWASH_MODES.map(({ id: mode, icon: Icon }) => {
               const active = form.rewashPenaltyMode === mode;
               return (
                 <button
                   key={mode}
                   type="button"
-                  onClick={() => set({ rewashPenaltyMode: mode })}
                   disabled={!form.rewashPenaltyEnabled}
+                  onClick={() => set({ rewashPenaltyMode: mode })}
                   className={cn(
-                    'rounded-2xl border px-3.5 py-3 text-left transition-all',
+                    'flex w-full items-center gap-3 rounded-xl border p-3.5 text-left transition-all',
                     active
-                      ? 'border-primary bg-primary/[0.06] shadow-sm ring-1 ring-primary'
-                      : 'border-border/70 hover:bg-muted/35',
+                      ? 'border-primary bg-card shadow-sm dark:border-primary/60 dark:bg-elevated'
+                      : 'border-transparent bg-muted/55 hover:bg-muted dark:bg-muted/35 dark:hover:bg-muted/55',
                   )}
                 >
-                  <span className="block text-sm font-medium">
-                    {t(`payrollSettings.rewashModes.${mode}`)}
+                  <span
+                    className={cn(
+                      'flex size-10 shrink-0 items-center justify-center rounded-full transition-colors',
+                      active
+                        ? 'bg-primary/15 text-primary'
+                        : 'bg-card text-muted-foreground dark:bg-background',
+                    )}
+                  >
+                    <Icon className="size-4" strokeWidth={1.75} />
                   </span>
-                  <span className="mt-1 block text-[13px] leading-relaxed text-muted-foreground">
-                    {t(`payrollSettings.rewashModes.${mode}Hint`)}
+                  <span className="min-w-0 flex-1 pt-0.5">
+                    <span className="block text-sm font-semibold text-foreground">
+                      {t(`payrollSettings.rewashModes.${mode}`)}
+                    </span>
+                    <span className="mt-0.5 block text-sm text-muted-foreground">
+                      {t(`payrollSettings.rewashModes.${mode}Hint`)}
+                    </span>
                   </span>
+                  {active ? (
+                    <span
+                      className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-primary text-primary-foreground"
+                      aria-hidden
+                    >
+                      <Check className="size-3 stroke-[3]" />
+                    </span>
+                  ) : null}
                 </button>
               );
             })}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <RateField
-              label={t('payrollSettings.rewashAmount')}
-              suffix="so'm"
-              value={form.rewashPenaltyFixed}
-              onChange={(v) => set({ rewashPenaltyFixed: v })}
-            />
-            {form.rewashPenaltyMode === 'free_quota' ? (
-              <RateField
-                label={t('payrollSettings.rewashFreeQuota')}
-                suffix={t('payrollSettings.rewashFreeQuotaSuffix')}
-                value={form.rewashFreeQuota}
-                onChange={(v) => set({ rewashFreeQuota: v })}
-              />
-            ) : null}
-            {form.rewashPenaltyMode === 'flat_if_any' ? (
-              <RateField
-                label={t('payrollSettings.rewashFlatMinCount')}
-                suffix={t('payrollSettings.rewashFreeQuotaSuffix')}
-                value={form.rewashFreeQuota === '0' ? '1' : form.rewashFreeQuota}
-                onChange={(v) => set({ rewashFreeQuota: v })}
-              />
-            ) : null}
-            {form.rewashPenaltyMode === 'rate_threshold' ? (
-              <RateField
-                label={t('payrollSettings.rewashRateThreshold')}
-                suffix="%"
-                value={form.rewashRateThresholdPercent}
-                onChange={(v) => set({ rewashRateThresholdPercent: v })}
-              />
-            ) : null}
-          </div>
-
-          <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
-            <div className="mb-3">
-              <p className="text-sm font-medium text-foreground">
-                {t('payrollSettings.rewashSplitTitle')}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t('payrollSettings.rewashSplitHint')}
-              </p>
+          <SettingsPanel>
+            <div className="divide-y divide-border/50 dark:divide-white/10">
+              <SettingsFieldRow label={t('payrollSettings.rewashAmount')}>
+                <RateInput
+                  value={form.rewashPenaltyFixed}
+                  onChange={(v) => set({ rewashPenaltyFixed: v })}
+                  suffix="so'm"
+                />
+              </SettingsFieldRow>
+              {form.rewashPenaltyMode === 'free_quota' ? (
+                <SettingsFieldRow label={t('payrollSettings.rewashFreeQuota')}>
+                  <RateInput
+                    value={form.rewashFreeQuota}
+                    onChange={(v) => set({ rewashFreeQuota: v })}
+                    suffix={t('payrollSettings.rewashFreeQuotaSuffix')}
+                  />
+                </SettingsFieldRow>
+              ) : null}
+              {form.rewashPenaltyMode === 'flat_if_any' ? (
+                <SettingsFieldRow
+                  label={t('payrollSettings.rewashFlatMinCount')}
+                >
+                  <RateInput
+                    value={
+                      form.rewashFreeQuota === '0' ? '1' : form.rewashFreeQuota
+                    }
+                    onChange={(v) => set({ rewashFreeQuota: v })}
+                    suffix={t('payrollSettings.rewashFreeQuotaSuffix')}
+                  />
+                </SettingsFieldRow>
+              ) : null}
+              {form.rewashPenaltyMode === 'rate_threshold' ? (
+                <SettingsFieldRow
+                  label={t('payrollSettings.rewashRateThreshold')}
+                >
+                  <RateInput
+                    value={form.rewashRateThresholdPercent}
+                    onChange={(v) => set({ rewashRateThresholdPercent: v })}
+                    suffix="%"
+                  />
+                </SettingsFieldRow>
+              ) : null}
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <RateField
-                  label={t('payrollSettings.rewashSplitInternalWasher')}
-                  suffix="%"
+          </SettingsPanel>
+
+          <SettingsPanel>
+            <SettingsPanelHead
+              icon={Scale}
+              title={t('payrollSettings.rewashSplitTitle')}
+              hint={t('payrollSettings.rewashSplitHint')}
+            />
+            <div className="divide-y divide-border/50 dark:divide-white/10">
+              <SettingsFieldRow
+                label={t('payrollSettings.rewashSplitInternalWasher')}
+                hint={t('payrollSettings.rewashSplitPackagerHint', {
+                  pct: packagerFrom(form.rewashSplitInternalWasherPercent),
+                })}
+              >
+                <RateInput
                   value={form.rewashSplitInternalWasherPercent}
                   onChange={(v) =>
                     set({ rewashSplitInternalWasherPercent: v })
                   }
-                />
-                <p className="mt-1.5 text-[11px] text-muted-foreground">
-                  {t('payrollSettings.rewashSplitPackagerHint', {
-                    pct: packagerFrom(form.rewashSplitInternalWasherPercent),
-                  })}
-                </p>
-              </div>
-              <div>
-                <RateField
-                  label={t('payrollSettings.rewashSplitClientWasher')}
                   suffix="%"
+                />
+              </SettingsFieldRow>
+              <SettingsFieldRow
+                label={t('payrollSettings.rewashSplitClientWasher')}
+                hint={t('payrollSettings.rewashSplitPackagerHint', {
+                  pct: packagerFrom(form.rewashSplitClientWasherPercent),
+                })}
+              >
+                <RateInput
                   value={form.rewashSplitClientWasherPercent}
                   onChange={(v) => set({ rewashSplitClientWasherPercent: v })}
+                  suffix="%"
                 />
-                <p className="mt-1.5 text-[11px] text-muted-foreground">
-                  {t('payrollSettings.rewashSplitPackagerHint', {
-                    pct: packagerFrom(form.rewashSplitClientWasherPercent),
-                  })}
-                </p>
-              </div>
+              </SettingsFieldRow>
             </div>
-          </div>
-        </div>
-      </CardSection>
-
-      <div className="flex gap-3 rounded-xl border border-border/60 bg-muted/30 px-4 py-3.5">
-        <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-        <div className="space-y-1 text-[13px] leading-relaxed text-muted-foreground">
-          <p>{t('payrollSettings.baseHint')}</p>
-          <p>{t('payrollSettings.note')}</p>
-        </div>
-      </div>
+          </SettingsPanel>
+        </CardContent>
+      </Card>
 
       <div className="flex justify-end">
         <Button onClick={handleSave} disabled={isSaving}>

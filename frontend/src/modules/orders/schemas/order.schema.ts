@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { isNonNegativeNumber } from '@/lib/number-format';
 import { requiredString } from '@/schemas/common';
 import { validatePricingAdjustmentFields } from '@/modules/orders/lib/discount-form';
+import { orderWaiveNeedsManualType } from '@/modules/payments/utils/waive-type-required';
 
 /** Buyurtma turi — mijozga beriladigan muddat. Shoshilinch bu yerda emas. */
 export const ORDER_TYPE_VALUES = ['standard', 'express'] as const;
@@ -53,8 +54,9 @@ export const createOrderSchema = z
 export type CreateOrderFormData = z.infer<typeof createOrderSchema>;
 
 /**
- * To'lov formasi sxemasi. `commentThreshold` — korxonaning izohsiz kechish
- * chegarasi; undan katta summa kechilsa izoh majburiy bo'ladi.
+ * To'lov formasi sxemasi. `autoLimit` — avtomatik kechish chegarasi:
+ * undan kichik kechishda tur so'ralmaydi (tizim `threshold` qo'yadi);
+ * undan katta kechishda qo'lda tur majburiy.
  *
  * Qator summasi 0 bo'lishi mumkin (qarzga qoldirish) — yuborishda filtrlanadi.
  */
@@ -90,7 +92,7 @@ const manualWaiverTypeSchema = z.enum([
   'other',
 ]);
 
-export function makeCompletePaymentSchema(_autoLimit = 0) {
+export function makeCompletePaymentSchema(autoLimit = 0) {
   return z
     .object({
       lines: z.array(tenderLineFormSchema),
@@ -101,7 +103,7 @@ export function makeCompletePaymentSchema(_autoLimit = 0) {
     })
     .superRefine((data, ctx) => {
       const waive = Number(data.waiveAmount) || 0;
-      if (waive > 0.01 && !data.waiveType) {
+      if (orderWaiveNeedsManualType(waive, autoLimit) && !data.waiveType) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['waiveType'],

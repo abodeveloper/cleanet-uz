@@ -11,6 +11,7 @@ import { BadRequestException } from '@nestjs/common';
 import { TelegramApiService } from './telegram-api.service';
 import { TelegramBotService } from './telegram-bot.service';
 import { COPY } from './telegram-copy';
+import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 
 @ApiTags('Platforma Telegram')
 @ApiBearerAuth()
@@ -19,6 +20,7 @@ export class PlatformTelegramController {
   constructor(
     private readonly api: TelegramApiService,
     private readonly bot: TelegramBotService,
+    private readonly platformSettings: PlatformSettingsService,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
   ) {}
@@ -63,6 +65,45 @@ export class PlatformTelegramController {
       );
     }
     return { success: true, message: 'Bot buyruqlari yangilandi' };
+  }
+
+  @Post('sync-webhook')
+  @Roles(UserRole.SUPER_ADMIN)
+  @ApiOperation({
+    summary: 'Platforma bot webhookini ommaviy API URL ga ulash',
+  })
+  async syncWebhook() {
+    const token = await this.api.getToken();
+    const secret = await this.api.getWebhookSecret();
+    const base = (await this.platformSettings.getPublicApiBaseUrl()) || '';
+    if (!token || !secret) {
+      throw new BadRequestException(
+        'Bot token yoki webhook secret yetarli emas. Avval Platforma → Bot da saqlang.',
+      );
+    }
+    if (!base) {
+      throw new BadRequestException(
+        'Ommaviy API URL sozlanmagan. Platforma → Bot da production API HTTPS URL qo‘ying.',
+      );
+    }
+    if (!/^https:\/\//i.test(base)) {
+      throw new BadRequestException(
+        'Ommaviy API URL https bo‘lishi shart (Telegram webhook HTTP qabul qilmaydi).',
+      );
+    }
+
+    const url = `${base}/telegram/webhook`;
+    const result = await this.api.setWebhook(url, secret);
+    if (!result.ok) {
+      throw new BadRequestException(
+        `Webhook ulanmadi: ${result.description ?? 'noma’lum xato'}`,
+      );
+    }
+    return {
+      success: true,
+      message: 'Webhook yangilandi',
+      url,
+    };
   }
 
   @Post('test')

@@ -42,6 +42,19 @@ Korxona administratori (rahbar):
 - Hisobotlar (buyurtma, xizmat, workforce, mijoz, moliya) va audit jurnallari.
 `.trim(),
 
+  manager: `
+Menejer (kunlik ish jarayoni rahbari):
+- Operatsiya to‘liq: buyurtmalar, mijozlar, qo‘ng‘iroqlar, sex/ombor/logistika, vazifalar nazorati.
+- Yangi buyurtma, tahrirlash, bekor qilish, shoshilinch, buyum chiqarish.
+- Sexda O‘ZI ishlay oladi: /workshop/wash (yuvish) va /workshop/pack (qadoqlash).
+  Ishlagan buyumi uchun ish haqi work_log orqali yoziladi (yuvish yoki qadoqlash tarifi).
+- Operatsiya hisobotlari (buyurtma, xizmat, workforce, mijoz) — moliya hisoboti YO‘Q.
+- Korxona moliyasi menyusi YO‘Q: to‘lov, kassa, qarz, oylik yopish, chiqim tasdiqi, kechish.
+- Shaxsiy «Mening ish haqim» BOR — sexda qilgan ishi ko‘rinadi.
+- Sozlamalar YO‘Q: xodimlar, xizmatlar/narx, korxona sozlamalari, tartib-qoida tahriri.
+- Buyurtmani to‘lov bilan yopish YO‘Q (kassir/operator).
+`.trim(),
+
   operator: `
 Operator:
 - Yangi buyurtma ochish, mijozlar, follow-up qo‘ng‘iroqlar.
@@ -209,8 +222,8 @@ Muhim yo‘llar (qaysi sahifada nima bor):
 - / — Dashboard (rolga qarab boshqa kartochkalar)
 - /orders — Buyurtmalar; /orders/new — yangi buyurtma; /orders/items — buyum tafsiloti (admin)
 - /customers — Mijozlar; /customers/new — yangi mijoz; Qo'ng'iroqlar menyusi: /follow-ups/logs (jurnal), /follow-ups/scheduled (reja), /follow-ups/quality (sifat qo'ng'iroqlari), /follow-ups/quality-results (baholash natijalari), /follow-ups/telephony (telefoniya)
-- /tasks — Field vazifalar (haydovchi/yuvuvchi/qadoqlovchi/joyida)
-- /intake — Sexga qabul; /operations/workshop — sex doskasi
+- /tasks — Field vazifalar (faqat haydovchi / joyida yuvuvchi). Sex ishi — /workshop/wash va /workshop/pack
+- /intake — Sexga qabul; /workshop/wash — Yuvish; /workshop/pack — Qadoqlash
 - /ready-orders — Tayyor (reja); /dispatch — Sexdan berish; /warehouse — Ombor; /operations/logistics — logistika
 - /services — Xizmatlar katalogi; /users — Xodimlar
 - /cash-handover — To'lov qabul qilish; /finance/* — Moliya (income, cash-close, expenses, waivers, ledger)
@@ -238,6 +251,8 @@ Agar menyuda biror bo‘lim ko‘rinmasa — rolga ruxsat berilmagan.
       '/ready-orders',
       '/dispatch',
       '/warehouse',
+      '/workshop/wash',
+      '/workshop/pack',
     ],
     keywords: [
       'buyurtma',
@@ -263,7 +278,7 @@ Odatdagi sex (workshop) oqimi bosqichma-bosqich:
 4) Buyumlar/o‘lchov qayd etiladi → queued → washing → washed → packaging → packaged (vazifa doskasida bosqichma-bosqich).
 5) Ixtiyoriy: pending_storage / in_storage (ombor /warehouse).
 6) ready_for_delivery — sexdan berish DUAL: sex beradi VA haydovchi qabul qiladi (tartib ixtiyoriy). Bir odam ikkala tomonni bosolmaydi. Ikkalasi bo‘lgach haydovchi yo‘lga chiqadi (out_for_delivery) yoki mijoz olib ketadi → completed. Mijoz o‘zi olib ketganda faqat sex tomoni yetarli: /dispatch da to‘lov (ixtiyoriy) + berish bir amalda; naqd keyin /my-cash → kassir. Sex o‘z berishini yo‘lga chiqilmaguncha bekor qila oladi; haydovchi «Qabul qildim»dan keyin bekor qila olmaydi (faqat olmaganini rad eta oladi). Haydovchi avval bildirishsa sex «Haydovchi kutmoqda»ni ko‘radi.
-7) To‘lov: maydon (haydovchi/sex stoli) — PENDING + kassa tasdig‘i; ofisda admin/operator/kassir.
+7) To‘lov: maydon (haydovchi/sex stoli) — PENDING + kassa tasdig‘i; ofisda admin/operator/kassir. Avans PENDING haydovchi↔kassa ishi — yetkazishni/yopishni to‘smaydi (mijoz allaqachon to‘lagan); to‘siq faqat yakuniy (ORDER) kutilayotgan to‘lovda.
 Bekor qilish: cancelled (+ sabab kategoriya va majburiy izoh).
 Bitta buyumni chiqarish (bekor qilish / yo‘qolgan deb belgilash) — sozlanadigan
 amal: default faqat rahbar, sozlamada operatorga ham berish mumkin
@@ -291,7 +306,7 @@ Sexga qabul (intake_confirm) — qadoqlovchi/yuvuvchi (korxona sozlamasi); opera
       'buyum qo‘shish',
     ],
     content: `
-Yangi buyurtma ochish (/orders/new — company_admin va operator):
+Yangi buyurtma ochish (/orders/new — company_admin, menejer va operator):
 1) Mijozni tanlang yoki yangi mijoz qo‘shing (ism, telefon, manzil).
 2) Bajarish turini tanlang: sex (workshop) yoki joyida (on_site). Kerak bo‘lsa Express belgisi.
 3) Xizmat/buyumlarni qo‘shing — katalogdan (/services) tanlanadi. Birlik:
@@ -333,7 +348,7 @@ To‘lovni shu bosqichda yoki keyin (yopish paytida) kiritish mumkin; to‘lanma
       'buyum tahrirlash',
     ],
     content: `
-Buyurtma tafsilotida tahrirlash JOYI ma’lumotning o‘zida — hammasi bitta «tahrirlash» formasiga aralashmaydi. Yopilgan buyurtmani tahrirlab bo‘lmaydi (company_admin / operator).
+Buyurtma tafsilotida tahrirlash JOYI ma’lumotning o‘zida — hammasi bitta «tahrirlash» formasiga aralashmaydi. Yopilgan buyurtmani tahrirlab bo‘lmaydi (company_admin / menejer / operator).
 
 Buyurtma darajasi:
 - Muddat va tur — «Buyurtma ma’lumotlari» kartasidagi tugma (buyurtma turi: standart/tezkor va va’da muddati). Operator/admin.
@@ -441,7 +456,7 @@ Joyida (on_site) qisqaroq: pending → in_transit → washing → completed
       'avans',
     ],
     content: `
-/tasks — field rollarning asosiy ish paneli.
+/tasks — haydovchi va joyida yuvuvchining asosiy ish paneli (yuvish/qadoqlash — /workshop/*).
 Haydovchi:
 - pickup (olib kelish) / delivery (yetkazish) ro‘yxatlari.
   Olib kelish: yo‘lda (buyum yozish, tahrir, nuqson, avans; standart ↔ tezkor o‘tkazish) → «Mashinaga oldim» (status hali in_transit, sex /intake ko‘rmaydi) → mashinada faqat «Olib kelindi» (sexga topshirish). Tahrir/avans/tur uchun avval «Mashinadan qaytarish».
@@ -462,7 +477,7 @@ tafsilotida ko‘rinadi, qidiruvda buyumni tez topish uchun ishlatiladi.
   {
     id: 'operations',
     title: 'Operatsiya panellari',
-    pathPrefixes: ['/intake', '/operations', '/ready-orders', '/dispatch', '/warehouse'],
+    pathPrefixes: ['/intake', '/operations', '/ready-orders', '/dispatch', '/warehouse', '/workshop/wash', '/workshop/pack'],
     keywords: [
       'operatsiya',
       'qabul',
@@ -480,10 +495,11 @@ tafsilotida ko‘rinadi, qidiruvda buyumni tez topish uchun ishlatiladi.
     content: `
 Operatsiya guruh (buyurtma statuslarini amal bilan siljitish uchun):
 - /intake — sexga jismonan qabul (sozlanadigan rollar): tablar — Barchasi | Yangi olib kelindi | Qayta yuvish | Yetkazishdan qaytdi | Mijoz kutilmoqda. Mijoz oqimi: buyumlarni yozish → (tahrirlash) → sexga topshirish → joy + «qabul qildim». Haydovchi oqimi: «qabul qildim» + joy.
-- /operations/workshop — sex holati doskasi (admin, operator): qaysi buyum qaysi bosqichda.
-- /ready-orders — yetkazishni rejalashtirish (admin, operator).
-- /dispatch — sexdan berish navbati (warehouse_dispatch): tablar — Barchasi | Haydovchiga | Mijoz olib ketadi. Haydovchiga dual berish; mijozga to‘lov + berish.
-- /warehouse — ombor: ikki bo‘lim — «Omborga qo‘yish» (hali javonga qo‘yilmagan) va «Omborda» (javondagi zaxira). Ikkala bo‘lim ham sahifani ocha oladigan har kimga ko‘rinadi. Huquq korxona sozlamasidan (warehouse_dispatch — berib yuborish bilan BITTA): qadoqlovchi/yuvuvchi, barchasi yoki faqat tanlangan xodimlar. Operator omborni boshqaradi.
+- /workshop/wash — yuvish bo‘limi: Navbat (ish) | Joylar (quritish + sexdagi joy). Yuvuvchi asosiy sahifasi; ofisda jamoa doskasi.
+- /workshop/pack — qadoqlash bo‘limi: Navbat | Joylar (qadoqlash javoni). Qadoqlovchi asosiy sahifasi. Ofis ikkala bo‘limni ko‘radi; ular aralashtirilmaydi.
+- /ready-orders — yetkazishni rejalashtirish (admin, menejer, operator). Tablar: Rejalashtirilmagan (vaqt hali kelishilmagan) | Rejalashtirilgan (mijoz bilan vaqt belgilangan; sexda turgani ham shu yerda).
+- /dispatch — sexdan berish navbati (warehouse_dispatch): tablar — Barchasi | Haydovchiga | Mijoz olib ketadi. Haydovchiga dual berish; mijozga to‘lov + berish. Rejalashtirilgan buyurtma gilam sexda qolguncha shu yerda ham chiqadi.
+- /warehouse — ombor: ikki bo‘lim — «Omborga qo‘yish» (hali javonga qo‘yilmagan) va «Omborda» (javondagi zaxira). Ikkala bo‘lim ham sahifani ocha oladigan har kimga ko‘rinadi. Huquq korxona sozlamasidan (warehouse_dispatch — berib yuborish bilan BITTA).
 - /operations/logistics — haydovchi logistikasini kuzatish.
 `.trim(),
   },
@@ -908,7 +924,7 @@ Express + on_site: tezroq olinishi kerak bo‘lgan ochiq vazifa.
     content: `
 Bekor qilish (cancel): operator/admin; sabab kategoriyasi + majburiy izoh talab qilinadi.
 Qayta yuvish (rewash): sifat sababi (dog‘, hid, rang, qadoq, o‘lchov…) bilan buyumni jarayonga qaytarish.
-- Har urinish work log ga yoziladi; qaytarilgan (returned) ish KPI da hisoblanmasligi mumkin.
+- Har urinish work log ga yoziladi. Qayta yuvishga tushganda OLDINGI yuvish/qadoqlash yozuvi RETURNED bo‘ladi — yuvuvchi/qadoqlovchi uchun haq va KPI hisoblanMAYDI (haydovchi mijozdan qaytarganda ham darrov, sex qabulini kutmaydi). Yangi tsikl yakunlanganda yangi COUNTED yozuv ochiladi.
 Haydovchi yetkazishda mijoz qabul qilmasa «Sexga qaytarish»: qayta yuvish, ombor yoki qayta reja.
 Sifat shikoyati follow-up (quality call) orqali ham kelib chiqishi mumkin.
 `.trim(),
@@ -1083,7 +1099,7 @@ yaratilmaydi.
 - Yopilgan ish ham yo‘qolmaydi: «Yopilgan» bo‘limida natija va xulosa bilan
   turadi. Davr kesimidagi zarar esa «Hisobotlar → Moliya → Yo‘qotishlar» da.
 - Ishni yuritish huquqi sozlanadigan amal (default faqat rahbar; sozlamadan
-  operator va kassirga berish mumkin).
+  menejerga berish mumkin).
 `.trim(),
   },
   {
@@ -1105,18 +1121,20 @@ yaratilmaydi.
     ],
     content: `
 Qisqa ruxsat qoidalari:
-- Yangi buyurtma: company_admin, operator
-- Buyurtma o‘chirish: company_admin, operator
-- Buyurtmani yopish (to‘lov bilan): company_admin, operator, cashier
-- Vazifalar doskasi: driver, washer, packager, on_site_washer, company_admin
-- Sexga qabul / omborga joylashtirish / sexdan berish: korxona «Ish qoidalari» sozlamasidan (qadoqlovchi/yuvuvchi; operator ofisda). Sexdan berish DUAL (sex beradi + haydovchi qabul qiladi; tartib ixtiyoriy); ikkalasisiz yo‘lga chiqib bo‘lmaydi. Mijoz o‘zi olib kelganda sex stoli avans olishi, olib ketganda to‘lov + berish qilishi mumkin — naqd /my-cash orqali kassaga.
-- Moliya to‘liq: company_admin, cashier (+ ba’zi field chiqim kiritishi)
+- Yangi buyurtma: company_admin, manager, operator
+- Buyurtma o‘chirish: company_admin, manager, operator
+- Buyurtmani yopish (to‘lov bilan): company_admin, operator, cashier (manager YO‘Q — pul)
+- Vazifalar doskasi: driver, washer, packager, on_site_washer, company_admin, manager
+- Menejer sexda yuvish (/workshop/wash) va qadoqlash (/workshop/pack) qila oladi; ish haqi work_log da yoziladi
+- Sexga qabul / omborga joylashtirish / sexdan berish: korxona «Ish qoidalari» sozlamasidan (default: menejer; sozlanadi: qadoqlovchi/yuvuvchi). Sexdan berish DUAL (sex beradi + haydovchi qabul qiladi; tartib ixtiyoriy); ikkalasisiz yo‘lga chiqib bo‘lmaydi. Mijoz o‘zi olib kelganda sex stoli avans olishi, olib ketganda to‘lov + berish qilishi mumkin — naqd /my-cash orqali kassaga.
+- Moliya to‘liq: company_admin, cashier (+ ba’zi field chiqim kiritishi). Manager YO‘Q.
 - Chiqimni tasdiqlash: korxona «Ish qoidalari» sozlamasidan (default faqat rahbar; kassirga berish mumkin)
 - To'lov qabul qilish: company_admin, cashier
-- Tartib-qoidalarni tahrirlash: korxona «Ish qoidalari» sozlamasidan (default faqat rahbar; operatorga berish mumkin). O‘qish — hamma rolda.
-- Yo‘qotish ishini yuritish (natija bilan yopish, «Topildi»): korxona «Ish qoidalari» sozlamasidan (default faqat rahbar; operator va kassirga berish mumkin).
+- Operatsiya hisobotlari: company_admin, manager. Moliya hisoboti: faqat company_admin
+- Tartib-qoidalarni tahrirlash: korxona «Ish qoidalari» sozlamasidan (default faqat rahbar; menejerga berish mumkin). O‘qish — hamma rolda.
+- Yo‘qotish ishini yuritish (natija bilan yopish, «Topildi»): korxona «Ish qoidalari» sozlamasidan (default faqat rahbar; menejerga berish mumkin).
 - Xodim/xizmat boshqaruvi: company_admin
-- Audit/hisobotlar: company_admin
+- Audit: company_admin
 - Super admin faqat platforma darajasi
 Agar rol ruxsat bermasa — tegishli menyu/tugma umuman ko‘rinmaydi.
 `.trim(),

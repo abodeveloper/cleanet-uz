@@ -88,7 +88,7 @@ export class TelegramLinkService {
     chatId: string,
     telegramUsername?: string | null,
   ): Promise<
-    | { ok: true; fullName: string; role: UserRole }
+    | { ok: true; fullName: string; role: UserRole; companyName: string | null }
     | { ok: false; message: string }
   > {
     const row = await this.tokenRepo.findOne({
@@ -111,7 +111,10 @@ export class TelegramLinkService {
       return { ok: false, message: COPY.staffChatTaken() };
     }
 
-    const user = await this.userRepo.findOne({ where: { id: row.userId } });
+    const user = await this.userRepo.findOne({
+      where: { id: row.userId },
+      relations: ['company'],
+    });
     if (!user || !user.isActive) {
       return { ok: false, message: COPY.staffUserMissing() };
     }
@@ -123,7 +126,12 @@ export class TelegramLinkService {
     row.usedAt = new Date();
     await this.tokenRepo.save(row);
 
-    return { ok: true, fullName: user.fullName, role: user.role };
+    return {
+      ok: true,
+      fullName: user.fullName,
+      role: user.role,
+      companyName: user.company?.name?.trim() || null,
+    };
   }
 
   /** OTP kod hash (auth modul bilan bir xil). */

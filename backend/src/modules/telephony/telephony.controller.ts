@@ -58,14 +58,14 @@ export class TelephonyController {
   }
 
   @Get('calls')
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.OPERATOR)
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR)
   @ApiOperation({ summary: "Qo'ng'iroqlar tarixi" })
   findAll(@Query() query: TelephonyCallsQueryDto) {
     return this.telephony.findAll(query);
   }
 
   @Post('calls')
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.OPERATOR)
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR)
   @ApiOperation({ summary: "Raqamga qo'ng'iroq qilish (click-to-call)" })
   startCall(@Body() dto: StartCallDto, @CurrentUser() user: AuthUser) {
     return this.telephony.startCall(dto, user.userId);

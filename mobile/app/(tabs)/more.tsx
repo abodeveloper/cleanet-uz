@@ -7,6 +7,7 @@ import {
   useCompanyPermissions,
 } from '@/modules/companies/hooks/useCompanyBranding';
 import { AppTopBar } from '~/components/app/AppTopBar';
+import { AppearancePanel } from '~/components/app/AppearancePanel';
 import {
   Avatar,
   Badge,
@@ -28,7 +29,7 @@ import { useThemeColors } from '~/theme/ThemeProvider';
  * «Yana» — Account + ish menyusi.
  *
  * Profil / sozlamalar / chiqish SHU yerda (yoki avatar orqali Settings).
- * Tema/til — faqat Settings ichida (dublikat yo'q).
+ * Tema/til — shu yerda (web avatar sheet bilan bir xil); Sozlamalar hubida yo‘q.
  * Bildirishnoma — faqat AppTopBar qo'ng'irog'ida.
  */
 export default function MoreScreen() {
@@ -93,6 +94,10 @@ export default function MoreScreen() {
             <ChevronRight size={20} color={colors.mutedForeground} />
           </View>
         </Card>
+
+        <ListGroup title={t('settings.tabs.appearance')}>
+          <AppearancePanel />
+        </ListGroup>
 
         {sections.map((section) => (
           <ListGroup key={section.titleKey} title={t(section.titleKey)}>

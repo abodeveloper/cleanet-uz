@@ -10,5 +10,7 @@ export {
   usePlatformTelegramStatus,
   useUpdatePlatformSettings,
   useSyncTelegramCommands,
+  useSyncTelegramWebhook,
   useSendTelegramTest,
+  useSendSmsTest,
 } from './hooks';

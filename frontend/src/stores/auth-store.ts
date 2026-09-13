@@ -5,6 +5,7 @@ import { queryClient } from '@/lib/query-client';
 export type UserRole =
   | 'super_admin'
   | 'company_admin'
+  | 'manager'
   | 'operator'
   | 'cashier'
   | 'driver'

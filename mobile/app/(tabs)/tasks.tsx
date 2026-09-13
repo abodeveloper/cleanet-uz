@@ -14,6 +14,7 @@ import {
   Text,
   type SegmentOption,
 } from '~/components/ui';
+import { WorkshopLocationsScreen } from '~/features/orders/WorkshopLocationsScreen';
 import { DriverTaskCard } from '~/features/tasks/DriverTaskCard';
 import { OnSiteTaskCard } from '~/features/tasks/OnSiteTaskCard';
 import { QueueItemCard } from '~/features/tasks/QueueItemCard';
@@ -57,30 +58,12 @@ export default function TasksScreen() {
 
   if (role === 'driver') return <DriverTasks />;
   if (role === 'on_site_washer') return <OnSiteTasks />;
+  // Bo‘lim sahifasi — navbat + joylar.
   if (role === 'washer') {
-    return (
-      <QueueTasks
-        role="washer"
-        title={t('tasks.queue.titleWasher')}
-        stages={[
-          {
-            value: 'queued',
-            label: t('tasks.queue.tabQueued'),
-            count: summary?.queuedItems,
-          },
-          {
-            value: 'washing',
-            label: t('tasks.queue.tabWashing'),
-            count: summary?.washingItems,
-          },
-          {
-            value: 'done',
-            label: t('tasks.queue.tabDone'),
-            count: summary?.doneItems,
-          },
-        ]}
-      />
-    );
+    return <WorkshopLocationsScreen department="wash" />;
+  }
+  if (role === 'packager') {
+    return <WorkshopLocationsScreen department="pack" />;
   }
 
   return (

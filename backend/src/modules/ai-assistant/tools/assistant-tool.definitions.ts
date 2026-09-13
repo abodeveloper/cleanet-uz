@@ -8,7 +8,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     name: 'dashboard_summary',
     description:
       'Bosh sahifa KPI: jami/ochiq buyurtmalar, bugungi ko‘rsatkichlar, mijozlar, daromad, qarz, kechilgan.',
-    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR, UserRole.CASHIER],
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR, UserRole.CASHIER],
   },
   {
     name: 'finance_summary',
@@ -20,14 +20,14 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     name: 'overview_stats',
     description:
       'Biznes sharhi KPI: davr bo‘yicha daromad, foyda, buyurtmalar, o‘rtacha chek, WIP, top xodimlar.',
-    allowedRoles: [UserRole.COMPANY_ADMIN],
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
     defaultPeriod: DateRangePeriod.LAST30,
   },
   {
     name: 'orders_report',
     description:
       'Buyurtmalar tahlili: holat taqsimoti, bekor, rewash, yetkazish va bosqich vaqtlari.',
-    allowedRoles: [UserRole.COMPANY_ADMIN],
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
     defaultPeriod: DateRangePeriod.LAST30,
   },
   {
@@ -39,7 +39,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
       UserRole.PACKAGER,
       UserRole.ON_SITE_WASHER,
       UserRole.DRIVER,
-      UserRole.OPERATOR,
+      UserRole.MANAGER, UserRole.OPERATOR,
       UserRole.CASHIER,
     ],
     defaultPeriod: DateRangePeriod.THIS_MONTH,
@@ -49,7 +49,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     description:
       'Vazifalar doskasi xulosasi: navbat, haydovchi/sex/joyida vazifalar soni (rolga qarab).',
     allowedRoles: [
-      UserRole.COMPANY_ADMIN,
+      UserRole.COMPANY_ADMIN, UserRole.MANAGER,
       UserRole.OPERATOR,
       UserRole.CASHIER,
       UserRole.DRIVER,
@@ -63,7 +63,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     description:
       'Aniq buyurtma holati: raqam (#452) yoki UUID bo‘yicha status, summa, to‘lov, mijoz, vaqtlar.',
     allowedRoles: [
-      UserRole.COMPANY_ADMIN,
+      UserRole.COMPANY_ADMIN, UserRole.MANAGER,
       UserRole.OPERATOR,
       UserRole.CASHIER,
       UserRole.DRIVER,
@@ -127,7 +127,7 @@ export const ASSISTANT_TOOL_DEFINITIONS: AssistantToolDefinition[] = [
     name: 'pending_orders',
     description:
       'Ochiq buyurtmalar: holat bo‘yicha soni, kechikkan yetkazishlar, 7+ kun ochiq, express navbat.',
-    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR, UserRole.CASHIER],
+    allowedRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR, UserRole.CASHIER],
   },
 ];
 

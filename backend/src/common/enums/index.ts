@@ -1,6 +1,11 @@
 export enum UserRole {
   SUPER_ADMIN = 'super_admin',
   COMPANY_ADMIN = 'company_admin',
+  /**
+   * Kunlik ish jarayoni rahbari: operatsiya to‘liq, pul va sozlamalar yo‘q.
+   * `company_admin` dan farqi — moliya/narx/xodim/korxona sozlamasiga tegmaydi.
+   */
+  MANAGER = 'manager',
   OPERATOR = 'operator',
   CASHIER = 'cashier',
   DRIVER = 'driver',

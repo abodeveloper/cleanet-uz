@@ -10,5 +10,9 @@ export interface UserItem {
   telegramUsername: string | null;
   /** IP telefoniyadagi ichki raqam (masalan '101'). */
   telephonyExtension: string | null;
+  /** Hozir SSE orqali ulanganmi. */
+  isOnline?: boolean;
+  /** Oxirgi faollik (ISO). */
+  lastSeenAt?: string | null;
   createdAt: string;
 }

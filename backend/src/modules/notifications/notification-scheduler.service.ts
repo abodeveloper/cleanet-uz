@@ -223,6 +223,7 @@ export class NotificationSchedulerService {
   private async debtDueReminders(): Promise<void> {
     const customers = await this.customerRepo.find({
       where: { debtBalance: MoreThan('0'), debtDueAt: Not(IsNull()) },
+      relations: ['company'],
     });
     if (customers.length === 0) return;
 
@@ -311,7 +312,7 @@ export class NotificationSchedulerService {
         topic: 'customer_debt',
         to: customer.telegramChatId,
         text: COPY.notify(
-          null,
+          customer.company?.name ?? null,
           debtSms,
           null,
           notificationEmoji({ type: 'debt_reminder', topic: 'customer_debt' }),
@@ -585,7 +586,7 @@ export class NotificationSchedulerService {
   private async storageRetrievalReminders(): Promise<void> {
     const orders = await this.orderRepo.find({
       where: { status: OrderLifecycleStatus.IN_STORAGE },
-      relations: ['customer'],
+      relations: ['customer', 'customer.company'],
     });
     if (orders.length === 0) return;
 
@@ -682,7 +683,7 @@ export class NotificationSchedulerService {
         topic: 'customer_ready',
         to: order.customer.telegramChatId,
         text: COPY.notify(
-          null,
+          order.customer?.company?.name ?? null,
           readySms,
           null,
           notificationEmoji({

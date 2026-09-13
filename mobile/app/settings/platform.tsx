@@ -1,20 +1,25 @@
 import {
+  BookOpen,
   Bot,
   CalendarClock,
+  ExternalLink,
+  MessageSquare,
   Phone,
   Send,
   Sparkles,
   Trash2,
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { useTestAssistant } from '@/modules/ai-assistant';
 import type { UpdatePlatformSettingsPayload } from '@/modules/platform-settings';
 import {
   usePlatformSettings,
   usePlatformTelegramStatus,
+  useSendSmsTest,
   useSendTelegramTest,
   useSyncTelegramCommands,
+  useSyncTelegramWebhook,
   useUpdatePlatformSettings,
 } from '@/modules/platform-settings';
 import {
@@ -32,12 +37,14 @@ import {
   SkeletonList,
   StatRow,
   TextField,
+  appToast,
 } from '~/components/ui';
 import { useTranslation } from '~/i18n';
-
-type Tab = 'rules' | 'bot' | 'contacts' | 'ai';
+import { useAuthStore } from '~/stores/auth-store';
+type Tab = 'rules' | 'bot' | 'contacts' | 'ai' | 'sms';
 
 const DEFAULT_GEMINI_MODEL = 'gemini-1.5-flash';
+const DEFAULT_ESKIZ_FROM = '4546';
 
 /** Qisqa chip yorliqlari — to'liq tab nomlari 4 ta SegmentedControl da siqilardi. */
 const TAB_LABEL: Record<Tab, string> = {
@@ -45,6 +52,7 @@ const TAB_LABEL: Record<Tab, string> = {
   bot: 'settings.tabs.platformBot',
   contacts: 'settings.tabs.platformContacts',
   ai: 'settings.tabs.platformAi',
+  sms: 'settings.tabs.platformSms',
 };
 /** Server bilan bir xil chegaralar. */
 const RULE_FIELDS = [
@@ -61,21 +69,30 @@ export default function PlatformSettingsScreen() {
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>('rules');
   const [clearKeyOpen, setClearKeyOpen] = useState(false);
+  const [clearEskizOpen, setClearEskizOpen] = useState(false);
 
   const { data, isLoading, refetch, isRefetching } = usePlatformSettings(true);
   const update = useUpdatePlatformSettings();
   const telegramStatus = usePlatformTelegramStatus(tab === 'bot');
   const syncCommands = useSyncTelegramCommands();
+  const syncWebhook = useSyncTelegramWebhook();
   const sendTest = useSendTelegramTest();
+  const sendSmsTest = useSendSmsTest();
   const testAssistant = useTestAssistant();
+  const authPhone = useAuthStore((s) => s.user?.phone ?? '');
+  const [smsTestPhone, setSmsTestPhone] = useState(authPhone);
 
   const [rules, setRules] = useState<Record<string, string>>({});
   const [botUsername, setBotUsername] = useState('');
   const [botToken, setBotToken] = useState('');
   const [webhookSecret, setWebhookSecret] = useState('');
+  const [publicApiBaseUrl, setPublicApiBaseUrl] = useState('');
   const [geminiKey, setGeminiKey] = useState('');
   const [geminiModel, setGeminiModel] = useState('');
   const [aiRetention, setAiRetention] = useState('');
+  const [eskizEmail, setEskizEmail] = useState('');
+  const [eskizPassword, setEskizPassword] = useState('');
+  const [eskizFrom, setEskizFrom] = useState(DEFAULT_ESKIZ_FROM);
   const [contacts, setContacts] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -88,9 +105,13 @@ export default function PlatformSettingsScreen() {
     setBotUsername(data.telegramBotUsername ?? '');
     setBotToken('');
     setWebhookSecret('');
+    setPublicApiBaseUrl(data.publicApiBaseUrl ?? '');
     setGeminiKey('');
     setGeminiModel(data.geminiModel || DEFAULT_GEMINI_MODEL);
     setAiRetention(String(data.aiAssistantLogRetentionDays ?? 7));
+    setEskizEmail(data.eskizEmail ?? '');
+    setEskizPassword('');
+    setEskizFrom(data.eskizFrom || DEFAULT_ESKIZ_FROM);
     setContacts({
       supportPhone: data.supportPhone ?? '',
       salesPhone: data.salesPhone ?? '',
@@ -197,20 +218,20 @@ export default function PlatformSettingsScreen() {
               ) : null}
               {telegramStatus.data?.webhook?.url ? (
                 <StatRow
-                  label={t('settings.company.customerBot.webhookUrl')}
+                  label={t('settings.platform.webhookUrl')}
                   value={telegramStatus.data.webhook.url}
                 />
               ) : null}
               {telegramStatus.data?.webhook?.lastErrorMessage ? (
                 <StatRow
-                  label={t('settings.company.customerBot.healthError')}
+                  label={t('settings.platform.webhookErrors')}
                   value={telegramStatus.data.webhook.lastErrorMessage}
                   tone="destructive"
                 />
               ) : null}
               {data?.telegramWebhookSecretConfigured ? (
                 <StatRow
-                  label={t('settings.company.customerBot.webhookSecret')}
+                  label={t('settings.platform.webhookSecret')}
                   value={t('settings.telephony.configured')}
                   tone="success"
                 />
@@ -219,6 +240,22 @@ export default function PlatformSettingsScreen() {
 
             <Card>
               <TextField
+                label={t('settings.platform.publicApiBaseUrl')}
+                hint={t('settings.platform.publicApiBaseUrlHint')}
+                placeholder={t('settings.platform.publicApiBaseUrlPlaceholder')}
+                value={publicApiBaseUrl}
+                onChangeText={setPublicApiBaseUrl}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="url"
+              />
+              {data?.usingPublicApiEnvFallback ? (
+                <Callout
+                  tone="warning"
+                  title={t('settings.platform.publicApiEnvFallback')}
+                />
+              ) : null}
+              <TextField
                 label={t('settings.platform.botUsername')}
                 value={botUsername}
                 onChangeText={setBotUsername}
@@ -226,11 +263,11 @@ export default function PlatformSettingsScreen() {
                 autoCorrect={false}
               />
               <TextField
-                label={t('settings.company.customerBot.token')}
+                label={t('settings.platform.botToken')}
                 hint={
                   data?.telegramBotTokenConfigured
                     ? (data.telegramBotTokenHint ?? undefined)
-                    : t('settings.company.customerBot.tokenHint')
+                    : t('settings.platform.botTokenHint')
                 }
                 value={botToken}
                 onChangeText={setBotToken}
@@ -239,8 +276,8 @@ export default function PlatformSettingsScreen() {
                 secureTextEntry
               />
               <TextField
-                label={t('settings.company.customerBot.webhookSecret')}
-                hint={t('settings.company.customerBot.webhookSecretHint')}
+                label={t('settings.platform.webhookSecret')}
+                hint={t('settings.platform.webhookSecretHint')}
                 value={webhookSecret}
                 onChangeText={setWebhookSecret}
                 autoCapitalize="none"
@@ -255,13 +292,21 @@ export default function PlatformSettingsScreen() {
                 loading={update.isPending}
                 onPress={() =>
                   save({
+                    publicApiBaseUrl: publicApiBaseUrl.trim(),
                     telegramBotUsername: botUsername.trim().replace(/^@/, ''),
                     telegramBotToken: botToken.trim() || undefined,
                     telegramWebhookSecret: webhookSecret.trim() || undefined,
                   })
                 }
               />
-              <View className="flex-row gap-2">
+              <View className="flex-row flex-wrap gap-2">
+                <Button
+                  label={t('settings.platform.syncWebhook')}
+                  variant="outline"
+                  className="flex-1"
+                  loading={syncWebhook.isPending}
+                  onPress={() => syncWebhook.mutate()}
+                />
                 <Button
                   label={t('settings.platform.syncCommands')}
                   variant="outline"
@@ -353,7 +398,7 @@ export default function PlatformSettingsScreen() {
               onPress={() => save(contacts)}
             />
           </Card>
-        ) : (
+        ) : tab === 'ai' ? (
           <Card>
             <CardHeader
               title={t('settings.platform.aiTitle')}
@@ -453,6 +498,160 @@ export default function PlatformSettingsScreen() {
               />
             ) : null}
           </Card>
+        ) : null}
+
+        {tab === 'sms' && (
+          <>
+            <Card className="gap-3">
+              <CardHeader
+                icon={BookOpen}
+                title={t('settings.platform.smsGuideTitle')}
+                subtitle={t('settings.platform.smsGuideDescription')}
+              />
+              <Callout
+                tone="info"
+                title={`1. ${t('settings.platform.smsStep1')}`}
+              />
+              <Callout
+                tone="info"
+                title={`2. ${t('settings.platform.smsStep2')}`}
+              />
+              <Callout
+                tone="info"
+                title={`3. ${t('settings.platform.smsStep3')}`}
+              />
+              <Callout
+                tone="warning"
+                title={t('settings.platform.smsPasswordTitle')}
+                description={t('settings.platform.smsPasswordBody')}
+              />
+              <Button
+                label={t('settings.platform.smsOpenCabinet')}
+                icon={ExternalLink}
+                variant="outline"
+                onPress={() => void Linking.openURL('https://my.eskiz.uz/')}
+              />
+            </Card>
+            <Card className="gap-3">
+              <CardHeader
+                icon={Send}
+                title={t('settings.platform.smsSendTestTitle')}
+                subtitle={t('settings.platform.smsSendTestHint')}
+              />
+              <Callout
+                tone="info"
+                title={t('settings.platform.smsSendTestTextLabel')}
+                description="Bu Eskiz dan test"
+              />
+              <PhoneField
+                label={t('settings.platform.smsTestPhone')}
+                hint={t('settings.platform.smsSendTestNote')}
+                value={smsTestPhone}
+                onChangeValue={setSmsTestPhone}
+              />
+              <Button
+                label={t('settings.platform.smsSendTest')}
+                icon={Send}
+                loading={sendSmsTest.isPending}
+                disabled={!data?.eskizConfigured}
+                onPress={() => {
+                  const phone = smsTestPhone.trim() || authPhone;
+                  if (!phone) {
+                    appToast.error(t('settings.platform.smsTestPhoneRequired'));
+                    return;
+                  }
+                  sendSmsTest.mutate(phone);
+                }}
+              />
+            </Card>
+            <Card className="gap-3">
+              <CardHeader
+                icon={MessageSquare}
+                title={t('settings.platform.smsTitle')}
+                subtitle={t('settings.platform.smsDescription')}
+                right={
+                  <Badge
+                    label={
+                      data?.eskizConfigured
+                        ? t('settings.platform.configured')
+                        : t('settings.platform.notConfigured')
+                    }
+                    tone={data?.eskizConfigured ? 'success' : 'warning'}
+                  />
+                }
+              />
+              <Callout
+                tone={data?.eskizConfigured ? 'success' : 'warning'}
+                title={t('settings.platform.smsStatus')}
+                description={
+                  data?.eskizConfigured
+                    ? t('settings.platform.smsStatusOn')
+                    : t('settings.platform.smsStatusOff')
+                }
+              />
+              <TextField
+                label={t('settings.platform.eskizEmail')}
+                hint={t('settings.platform.eskizEmailHint')}
+                placeholder={t('settings.platform.eskizEmailPlaceholder')}
+                value={eskizEmail}
+                onChangeText={setEskizEmail}
+                autoCapitalize="none"
+                keyboardType="email-address"
+              />
+              <TextField
+                label={t('settings.platform.eskizPassword')}
+                hint={t('settings.platform.eskizPasswordHint')}
+                placeholder={
+                  data?.eskizPasswordHint ??
+                  t('settings.platform.eskizPasswordPlaceholder')
+                }
+                value={eskizPassword}
+                onChangeText={setEskizPassword}
+                secureTextEntry
+                autoCapitalize="none"
+              />
+              <TextField
+                label={t('settings.platform.eskizFrom')}
+                hint={t('settings.platform.eskizFromHint')}
+                placeholder={DEFAULT_ESKIZ_FROM}
+                value={eskizFrom}
+                onChangeText={setEskizFrom}
+                autoCapitalize="none"
+              />
+              {data?.usingEskizEnvFallback ? (
+                <Callout
+                  tone="warning"
+                  title={t('settings.platform.eskizEnvFallback')}
+                />
+              ) : null}
+              <View className="flex-row flex-wrap gap-2">
+                <Button
+                  label={t('settings.platform.saveSms')}
+                  className="flex-1"
+                  loading={update.isPending}
+                  onPress={() =>
+                    save({
+                      eskizEmail: eskizEmail.trim(),
+                      eskizFrom: eskizFrom.trim() || DEFAULT_ESKIZ_FROM,
+                      ...(eskizPassword.trim()
+                        ? { eskizPassword: eskizPassword.trim() }
+                        : {}),
+                    })
+                  }
+                />
+                {data?.eskizConfigured && !data.usingEskizEnvFallback ? (
+                  <Button
+                    label={t('settings.platform.clearEskizPassword')}
+                    icon={Trash2}
+                    variant="ghost"
+                    className="flex-1"
+                    disabled={update.isPending}
+                    onPress={() => setClearEskizOpen(true)}
+                  />
+                ) : null}
+              </View>
+            </Card>
+          </>
         )}
       </Screen>
 
@@ -468,6 +667,22 @@ export default function PlatformSettingsScreen() {
           update.mutate(
             { geminiApiKey: '' },
             { onSuccess: () => setClearKeyOpen(false) },
+          );
+        }}
+      />
+
+      <ConfirmSheet
+        visible={clearEskizOpen}
+        onClose={() => setClearEskizOpen(false)}
+        title={t('settings.platform.clearEskizPassword')}
+        description={t('settings.platform.eskizPasswordHint')}
+        confirmLabel={t('settings.platform.clearEskizPassword')}
+        destructive
+        loading={update.isPending}
+        onConfirm={() => {
+          update.mutate(
+            { eskizPassword: '' },
+            { onSuccess: () => setClearEskizOpen(false) },
           );
         }}
       />

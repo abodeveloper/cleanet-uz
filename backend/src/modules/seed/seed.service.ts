@@ -40,7 +40,7 @@ export class SeedService implements OnModuleInit {
     // shunda seed keyingi ishga tushishda «yo'q ekan» deb yangisini
     // yaratardi — bazada rahbari yo'q ikkinchi korxona paydo bo'lardi.
     // Barqaror kalit — foydalanuvchi telefoni (u unikal).
-    const superAdminPhone = '+998900000001';
+    const superAdminPhone = '+998935221776';
     const superAdmin = await this.userRepo.findOne({
       where: { phone: superAdminPhone },
     });

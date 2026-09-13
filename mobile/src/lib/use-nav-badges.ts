@@ -34,12 +34,15 @@ export function useNavBadges(): NavBadges {
 
   const opsEnabled =
     role === 'company_admin' ||
+    role === 'manager' ||
     role === 'operator' ||
     role === 'packager' ||
     canReady ||
     canIntake ||
     canAccessWarehouse;
-  const tasksEnabled = Boolean(role && isFieldRole(role));
+  const tasksEnabled = Boolean(
+    role && (isFieldRole(role) || role === 'manager' || role === 'company_admin'),
+  );
   const followUpsEnabled = canAccessFollowUps(role);
   const handoverEnabled = canManageCashHandover(role);
   const myCashEnabled = canAccessMyCash(role, allowedActions, perms);

@@ -59,6 +59,10 @@ import {
   IntakeQueryDto,
 } from './dto/orders-list-query.dto';
 import { WorkQueueQueryDto } from './dto/work-queue-query.dto';
+import {
+  WorkshopLocationsQueryDto,
+  type WorkshopLocationSection,
+} from './dto/workshop-locations-query.dto';
 import { DriverTasksQueryDto } from './dto/driver-tasks-query.dto';
 import { Customer } from '../../entities/customer.entity';
 import { OrderItem } from '../../entities/order-item.entity';
@@ -90,6 +94,7 @@ import {
 } from '../../common/utils/order-queue-rank.util';
 import { OrderSupportService } from './order-support.service';
 import { OrderOnSiteService } from './order-on-site.service';
+import { resolveWorkshopLaborSide } from '../../common/utils/workshop-labor.util';
 
 /**
  * Buyurtma bo'yicha O'QISH: ro'yxatlar, navbatlar, hisoblar, tafsilotlar.
@@ -155,6 +160,22 @@ function buildOrderRacks(
     'orderRacks',
     'orderRackNumber',
   );
+}
+
+/**
+ * Band joylar ro‘yxati. Sxema sozlangan bo‘lsa — faqat to‘rdan tashqaridagilar
+ * (`outside`). Sozlanmagan bo‘lsa — barcha egallangan kodlar: erkin matn
+ * korxonasida ham «Sex joylari» sahifasi filtrlash uchun chiplar kerak.
+ */
+function occupiedOutsideSlots(
+  counts: Map<string, number>,
+  known: Set<string>,
+  configured: boolean,
+): Array<{ code: string; itemCount: number }> {
+  return [...counts.entries()]
+    .filter(([code]) => (configured ? !known.has(code) : true))
+    .map(([code, itemCount]) => ({ code, itemCount }))
+    .sort((a, b) => a.code.localeCompare(b.code));
 }
 
 @Injectable()
@@ -246,11 +267,8 @@ export class OrderQueryService {
       itemCount: counts.get(code) ?? 0,
     }));
     const known = new Set(slots.map((slot) => slot.code));
-    const outside = isSlotLayoutConfigured(grid)
-      ? [...counts.entries()]
-          .filter(([code]) => !known.has(code))
-          .map(([code, itemCount]) => ({ code, itemCount }))
-      : [];
+    const configured = isSlotLayoutConfigured(grid);
+    const outside = occupiedOutsideSlots(counts, known, configured);
 
     return {
       mode: grid.mode,
@@ -294,11 +312,8 @@ export class OrderQueryService {
       itemCount: counts.get(code) ?? 0,
     }));
     const known = new Set(slots.map((slot) => slot.code));
-    const outside = isSlotLayoutConfigured(layout)
-      ? [...counts.entries()]
-          .filter(([code]) => !known.has(code))
-          .map(([code, itemCount]) => ({ code, itemCount }))
-      : [];
+    const configured = isSlotLayoutConfigured(layout);
+    const outside = occupiedOutsideSlots(counts, known, configured);
 
     return {
       mode: layout.mode,
@@ -345,11 +360,8 @@ export class OrderQueryService {
       itemCount: counts.get(code) ?? 0,
     }));
     const known = new Set(slots.map((slot) => slot.code));
-    const outside = isSlotLayoutConfigured(layout)
-      ? [...counts.entries()]
-          .filter(([code]) => !known.has(code))
-          .map(([code, itemCount]) => ({ code, itemCount }))
-      : [];
+    const configured = isSlotLayoutConfigured(layout);
+    const outside = occupiedOutsideSlots(counts, known, configured);
 
     return {
       mode: layout.mode,
@@ -400,11 +412,8 @@ export class OrderQueryService {
       itemCount: counts.get(code) ?? 0,
     }));
     const known = new Set(slots.map((slot) => slot.code));
-    const outside = isSlotLayoutConfigured(layout)
-      ? [...counts.entries()]
-          .filter(([code]) => !known.has(code))
-          .map(([code, itemCount]) => ({ code, itemCount }))
-      : [];
+    const configured = isSlotLayoutConfigured(layout);
+    const outside = occupiedOutsideSlots(counts, known, configured);
 
     return {
       mode: layout.mode,
@@ -413,6 +422,164 @@ export class OrderQueryService {
       slots,
       outside,
     };
+  }
+
+  /**
+   * SEX JOYLARI zaxirasi — joy bo‘yicha buyumlar ro‘yxati.
+   *
+   * Ombor «Omborda» bo‘limining jufti: ish navbati emas («nima qilaman?»),
+   * balki jismoniy zaxira («qayerda nima turibdi?»). Bandlik qoidalari
+   * `getPackagingRacks` / `getDryingLocations` / `getIntakeLocations` bilan
+   * BIR XIL — aks holda xaritadagi «3 ta» bilan ochilgan ro‘yxat mos
+   * kelmasdi.
+   */
+  async findWorkshopLocations(query: WorkshopLocationsQueryDto) {
+    const companyId = this.tenantService.requireCompanyId();
+    const section: WorkshopLocationSection = query.section ?? 'drying';
+    const { skip, page, limit } = resolvePagination(query);
+    const slot = query.slot?.trim().toUpperCase() || null;
+
+    const qb = this.itemRepo
+      .createQueryBuilder('item')
+      .innerJoinAndSelect('item.order', 'order')
+      .leftJoinAndSelect('order.customer', 'customer')
+      .leftJoinAndSelect('item.service', 'service')
+      .where('item.companyId = :companyId', { companyId });
+
+    this.applyWorkshopLocationScope(qb, section);
+
+    if (slot) {
+      if (section === 'packaging_rack') {
+        qb.andWhere('UPPER(TRIM(item.rackNumber)) = :slot', { slot });
+      } else if (section === 'drying') {
+        qb.andWhere('UPPER(TRIM(item.dryingLocation)) = :slot', { slot });
+      } else {
+        qb.andWhere('UPPER(TRIM(order.intakeLocation)) = :slot', { slot });
+      }
+    }
+
+    if (query.search?.trim()) {
+      const pattern = `%${query.search.trim()}%`;
+      qb.andWhere(
+        new Brackets((sub) => {
+          sub
+            .where('item.shortId ILIKE :pattern', { pattern })
+            .orWhere('customer.fullName ILIKE :pattern', { pattern })
+            .orWhere('CAST(order.orderNumber AS TEXT) LIKE :pattern', {
+              pattern,
+            });
+        }),
+      );
+    }
+
+    applyQueueRankOrder(qb).addOrderBy('item.createdAt', 'ASC');
+
+    qb.skip(skip).take(limit);
+    const [data, total] = await qb.getManyAndCount();
+
+    return buildPaginatedResult(
+      data.map((item) => ({
+        id: item.id,
+        shortId: item.shortId,
+        itemStatus: item.itemStatus,
+        orderNumber: item.order.orderNumber,
+        orderId: item.orderId,
+        orderType: item.order.orderType,
+        orderIsUrgent: item.order.isUrgent,
+        orderUrgentReason: item.order.urgentReason ?? null,
+        orderPromisedAt: item.order.promisedAt
+          ? item.order.promisedAt.toISOString()
+          : null,
+        customerFullName: item.order.customer?.fullName ?? '',
+        customerPhone: item.order.customer?.phoneNumber ?? null,
+        serviceName: item.service?.name ?? '',
+        serviceId: item.serviceId,
+        unitType: item.service?.unitType ?? null,
+        quantity: item.quantity,
+        area: item.area,
+        width: item.width,
+        length: item.length,
+        rackNumber: item.rackNumber,
+        dryingLocation: item.dryingLocation,
+        intakeLocation: item.order.intakeLocation ?? null,
+        slotCode:
+          section === 'packaging_rack'
+            ? item.rackNumber
+            : section === 'drying'
+              ? item.dryingLocation
+              : (item.order.intakeLocation ?? null),
+        isRewash: item.isRewash,
+        createdAt: item.createdAt,
+        washedAt: item.washedAt,
+        packagedAt: item.packagedAt,
+      })),
+      total,
+      page,
+      limit,
+    );
+  }
+
+  /**
+   * Bo‘lim sonlari — sidebar/tab badge. Har bo‘lim o‘z jismoniy
+   * filtrida, bir-biridan mustaqil.
+   */
+  async getWorkshopLocationCounts() {
+    const companyId = this.tenantService.requireCompanyId();
+
+    const countSection = async (section: WorkshopLocationSection) => {
+      const qb = this.itemRepo
+        .createQueryBuilder('item')
+        .innerJoin('item.order', 'order')
+        .where('item.companyId = :companyId', { companyId });
+      this.applyWorkshopLocationScope(qb, section);
+      return qb.getCount();
+    };
+
+    const [drying, packagingRack, intake] = await Promise.all([
+      countSection('drying'),
+      countSection('packaging_rack'),
+      countSection('intake'),
+    ]);
+
+    return { drying, packagingRack, intake };
+  }
+
+  /** `findWorkshopLocations` va sonlar uchun umumiy jismoniy filtr. */
+  private applyWorkshopLocationScope(
+    qb: SelectQueryBuilder<OrderItem>,
+    section: WorkshopLocationSection,
+  ): void {
+    if (section === 'packaging_rack') {
+      qb.andWhere('item.rackNumber IS NOT NULL')
+        .andWhere('item.itemStatus IN (:...placedStatuses)', {
+          placedStatuses: RACK_PLACED_STATUSES,
+        })
+        .andWhere('order.status NOT IN (:...closedStatuses)', {
+          closedStatuses: [
+            OrderLifecycleStatus.COMPLETED,
+            OrderLifecycleStatus.CANCELLED,
+          ],
+        })
+        .andWhere('order.workshopReleasedAt IS NULL')
+        .andWhere('order.warehouseLocation IS NULL');
+      return;
+    }
+    if (section === 'drying') {
+      qb.andWhere('item.dryingLocation IS NOT NULL').andWhere(
+        'item.itemStatus = :dryingStatus',
+        { dryingStatus: OrderLifecycleStatus.WASHED },
+      );
+      return;
+    }
+    qb.andWhere('order.intakeLocation IS NOT NULL').andWhere(
+      'item.itemStatus IN (:...atIntake)',
+      {
+        atIntake: [
+          OrderLifecycleStatus.QUEUED,
+          OrderLifecycleStatus.WASHING,
+        ],
+      },
+    );
   }
 
   async loadWashCounts(
@@ -794,14 +961,23 @@ export class OrderQueryService {
     });
 
     // Yuvuvchilar va qadoqlovchilar ro'yxati — yordamchi belgilash/tahrirlash UI uchun
+    // (menejer ham jamoaga kirishi mumkin).
     const [washers, packagers] = await Promise.all([
       this.userRepo.find({
-        where: { companyId, role: UserRole.WASHER, isActive: true },
+        where: {
+          companyId,
+          role: In([UserRole.WASHER, UserRole.MANAGER]),
+          isActive: true,
+        },
         select: ['id', 'fullName', 'phone'],
         order: { fullName: 'ASC' },
       }),
       this.userRepo.find({
-        where: { companyId, role: UserRole.PACKAGER, isActive: true },
+        where: {
+          companyId,
+          role: In([UserRole.PACKAGER, UserRole.MANAGER]),
+          isActive: true,
+        },
         select: ['id', 'fullName', 'phone'],
         order: { fullName: 'ASC' },
       }),
@@ -847,6 +1023,7 @@ export class OrderQueryService {
 
     if (
       user.role === UserRole.OPERATOR ||
+      user.role === UserRole.MANAGER ||
       user.role === UserRole.COMPANY_ADMIN
     ) {
       const [customers, drivers, onSiteWashers] = await Promise.all([
@@ -1628,14 +1805,21 @@ export class OrderQueryService {
   async findWorkQueue(user: AuthUser, query: WorkQueueQueryDto) {
     const companyId = this.tenantService.requireCompanyId();
     const { page, limit, skip } = resolvePagination(query);
+    const side = resolveWorkshopLaborSide(
+      user.role,
+      query.department,
+      query.stage,
+    );
+    if (!side) {
+      throw new ForbiddenException(
+        'Bu navbat faqat yuvuvchi, qadoqlovchi yoki menejer uchun',
+      );
+    }
 
     // "Bajarilgan" bosqichi — bajarilgan ish jurnalidan (har urinish alohida,
-    // qaytganlar ham ko'rinadi). Yuvuvchi va qadoqlovchi uchun.
-    if (
-      query.stage === 'done' &&
-      (user.role === UserRole.WASHER || user.role === UserRole.PACKAGER)
-    ) {
-      return this.findWorkHistory(user, query);
+    // qaytganlar ham ko'rinadi).
+    if (query.stage === 'done') {
+      return this.findWorkHistory(user, query, side);
     }
 
     const qb = this.itemRepo
@@ -1651,71 +1835,33 @@ export class OrderQueryService {
         workshopMode: OrderFulfillmentMode.WORKSHOP,
       });
 
-    let historyStage = false;
-
-    if (user.role === UserRole.WASHER) {
+    if (side === 'wash') {
       const stage = query.stage ?? 'queued';
-      // Men qandaydir a'zo bo'lgan buyum (faol yoki kutilayotgan) — «bajarilgan» uchun
-      const isMyAnyWash =
-        'EXISTS (SELECT 1 FROM order_item_washers oiw WHERE oiw.order_item_id = item.id AND oiw.worker_id = :workerId)';
       if (stage === 'queued') {
-        // Faqat hali boshlanmagan — qo‘shilish «Yuvilmoqda»da
         qb.andWhere('item.itemStatus = :queuedStatus', {
           queuedStatus: OrderLifecycleStatus.QUEUED,
         });
       } else if (stage === 'washing') {
-        // Barcha yuvilayotganlar: mening ishim + qo‘shilish mumkin
         qb.andWhere('item.itemStatus = :status', {
           status: OrderLifecycleStatus.WASHING,
         });
-      } else if (stage === 'done') {
-        historyStage = true;
-        qb.andWhere(isMyAnyWash)
-          .andWhere('item.itemStatus NOT IN (:...excludeStatuses)', {
-            excludeStatuses: [
-              OrderLifecycleStatus.QUEUED,
-              OrderLifecycleStatus.WASHING,
-            ],
-          })
-          .setParameter('workerId', user.userId);
       } else {
-        throw new BadRequestException("Yuvuvchi uchun noto'g'ri bosqich");
+        throw new BadRequestException("Yuvish uchun noto'g'ri bosqich");
       }
-    } else if (user.role === UserRole.PACKAGER) {
+    } else {
       const stage = query.stage ?? 'queue';
-      const isMyAnyPack =
-        'EXISTS (SELECT 1 FROM order_item_packagers oip WHERE oip.order_item_id = item.id AND oip.worker_id = :workerId)';
       if (stage === 'queue') {
-        // Faqat yuvilgan (boshlash uchun) — qo‘shilish «Qadoqlanmoqda»da
         qb.andWhere('item.itemStatus = :washedStatus', {
           washedStatus: OrderLifecycleStatus.WASHED,
         });
-        // Quritish muddati sozlangan bo'lsa, hali quriyotgan buyum navbatda
-        // TURMAYDI: aks holda qadoqlovchi ho'l gilamni qadoqlab yuborardi.
         await this.applyDryingFilter(qb, companyId);
       } else if (stage === 'packaging') {
         qb.andWhere('item.itemStatus = :status', {
           status: OrderLifecycleStatus.PACKAGING,
         });
-      } else if (stage === 'done') {
-        historyStage = true;
-        qb.andWhere(isMyAnyPack)
-          .andWhere('item.itemStatus NOT IN (:...excludeStatuses)', {
-            excludeStatuses: [
-              OrderLifecycleStatus.QUEUED,
-              OrderLifecycleStatus.WASHING,
-              OrderLifecycleStatus.WASHED,
-              OrderLifecycleStatus.PACKAGING,
-            ],
-          })
-          .setParameter('workerId', user.userId);
       } else {
-        throw new BadRequestException("Qadoqlovchi uchun noto'g'ri bosqich");
+        throw new BadRequestException("Qadoqlash uchun noto'g'ri bosqich");
       }
-    } else {
-      throw new ForbiddenException(
-        'Bu navbat faqat yuvuvchi yoki qadoqlovchi uchun',
-      );
     }
 
     if (query.search?.trim()) {
@@ -1732,34 +1878,17 @@ export class OrderQueryService {
       );
     }
 
-    if (historyStage) {
-      // Bajarilgan: tugatilgan sana bo'yicha filtr (ixtiyoriy) + oxirgi tugatilgan birinchi
-      const doneColumn =
-        user.role === UserRole.WASHER ? 'item.washedAt' : 'item.packagedAt';
-      const dateRange = resolveDateRange(query);
-      if (dateRange) {
-        qb.andWhere(`${doneColumn} BETWEEN :dateFrom AND :dateTo`, {
-          dateFrom: dateRange.from,
-          dateTo: dateRange.to,
-        });
-      }
-      qb.orderBy(doneColumn, 'DESC', 'NULLS LAST');
-    } else {
-      // Faol navbat: shoshilinch, tezkor, qayta yuvish, vaqt (eng eski birinchi).
-      // «Mening / qo‘shilish» ajratish UI da (TypeORM raw CASE orderBy ni alias deb o‘qiydi).
-      applyQueueRankOrder(qb)
-        .addOrderBy('item.isRewash', 'DESC')
-        .addOrderBy('item.createdAt', 'ASC');
-    }
+    // Faol navbat: shoshilinch, tezkor, qayta yuvish, vaqt (eng eski birinchi).
+    applyQueueRankOrder(qb)
+      .addOrderBy('item.isRewash', 'DESC')
+      .addOrderBy('item.createdAt', 'ASC');
 
     qb.skip(skip).take(limit);
 
     const [data, total] = await qb.getManyAndCount();
 
     const workStage =
-      user.role === UserRole.WASHER
-        ? (query.stage ?? 'queued')
-        : (query.stage ?? 'queue');
+      side === 'wash' ? (query.stage ?? 'queued') : (query.stage ?? 'queue');
 
     // Yuvuvchilarni alohida yuklash (pagination inflatsiyasiga yo'l qo'ymaslik uchun).
     // Faol (approved) va kutilayotgan (pending) so'rovlarni ajratamiz.
@@ -1899,21 +2028,10 @@ export class OrderQueryService {
         const packagers = activePackByItem.get(item.id) ?? [];
         const pendingPackagers = pendingPackByItem.get(item.id) ?? [];
         const packLead = packagers.find((w) => w.isLead);
-        const timing = historyStage
-          ? {
-              stageStartedAt: null,
-              stageElapsedMinutes: null,
-              completedDurationMinutes: resolveWorkItemCompletedDuration(
-                item,
-                user.role === UserRole.WASHER ? 'washer' : 'packager',
-              ),
-              stageDurationKind:
-                user.role === UserRole.WASHER ? 'wash' : 'pack',
-            }
-          : {
-              ...buildStageTiming(resolveWorkItemStageStart(item, workStage)),
-              stageDurationKind: null,
-            };
+        const timing = {
+          ...buildStageTiming(resolveWorkItemStageStart(item, workStage)),
+          stageDurationKind: null as null,
+        };
         return {
           id: item.id,
           shortId: item.shortId,
@@ -2001,11 +2119,15 @@ export class OrderQueryService {
    * Har bir yakunlangan urinish alohida qator; qayta yuvishga qaytgan urinishlar
    * ham `workLogStatus: 'returned'` bilan ko'rinadi (KPI'ga hisoblanmaydi).
    */
-  async findWorkHistory(user: AuthUser, query: WorkQueueQueryDto) {
+  async findWorkHistory(
+    user: AuthUser,
+    query: WorkQueueQueryDto,
+    side: 'wash' | 'pack' = user.role === UserRole.WASHER ? 'wash' : 'pack',
+  ) {
     const companyId = this.tenantService.requireCompanyId();
     const { page, limit, skip } = resolvePagination(query);
     const role =
-      user.role === UserRole.WASHER ? WorkLogRole.WASHER : WorkLogRole.PACKAGER;
+      side === 'wash' ? WorkLogRole.WASHER : WorkLogRole.PACKAGER;
 
     const qb = this.workLogRepo
       .createQueryBuilder('log')
@@ -2143,7 +2265,10 @@ export class OrderQueryService {
     );
   }
 
-  async getTasksSummary(user: AuthUser) {
+  async getTasksSummary(
+    user: AuthUser,
+    department?: 'wash' | 'pack',
+  ) {
     const companyId = this.tenantService.requireCompanyId();
     // Bugungi throughput uchun kun boshi (biznes vaqt mintaqasi).
     const todayStart = resolveDateRange({
@@ -2294,7 +2419,13 @@ export class OrderQueryService {
       );
     }
 
-    if (user.role === UserRole.WASHER) {
+    const laborSide = resolveWorkshopLaborSide(
+      user.role,
+      department ?? null,
+      null,
+    );
+
+    if (user.role === UserRole.WASHER || laborSide === 'wash') {
       return Promise.all([
         this.itemRepo
           .createQueryBuilder('item')
@@ -2381,7 +2512,7 @@ export class OrderQueryService {
       }));
     }
 
-    if (user.role === UserRole.PACKAGER) {
+    if (user.role === UserRole.PACKAGER || laborSide === 'pack') {
       const queueQb = this.itemRepo
         .createQueryBuilder('item')
         .innerJoin('item.order', 'order')
@@ -2932,6 +3063,7 @@ export class OrderQueryService {
     );
     const canWarehouse =
       user.role === UserRole.COMPANY_ADMIN ||
+      user.role === UserRole.MANAGER ||
       user.role === UserRole.OPERATOR ||
       (await this.companyPermissions.can(
         companyId,
@@ -2941,6 +3073,7 @@ export class OrderQueryService {
       ));
     const canQueues = [
       UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
       UserRole.OPERATOR,
       UserRole.PACKAGER,
     ].includes(user.role);
@@ -3082,6 +3215,7 @@ export class OrderQueryService {
   async assertWarehouseAccess(user: AuthUser): Promise<void> {
     if (
       user.role === UserRole.COMPANY_ADMIN ||
+      user.role === UserRole.MANAGER ||
       user.role === UserRole.OPERATOR
     ) {
       return;
@@ -3536,7 +3670,7 @@ export class OrderQueryService {
     scheduled: OperatorReadyQueryDto['scheduled'] | 'counts',
   ): Promise<void> {
     const isOffice =
-      user.role === UserRole.COMPANY_ADMIN || user.role === UserRole.OPERATOR;
+      user.role === UserRole.COMPANY_ADMIN || user.role === UserRole.MANAGER || user.role === UserRole.OPERATOR;
     if (scheduled === 'dispatch' || scheduled === 'counts') {
       if (isOffice) return;
       const allowed = await this.companyPermissions.can(
@@ -3577,13 +3711,8 @@ export class OrderQueryService {
   }
 
   /**
-   * Tayyor buyurtmalar sonlari: rejalashtirilmagan / rejalashtirilgan /
-   * sexdan berish kutilmoqda + muddat chiplari.
-   */
-
-  /**
-   * Tayyor buyurtmalar sonlari: rejalashtirilmagan / rejalashtirilgan /
-   * sexdan berish kutilmoqda + muddat chiplari.
+   * Tayyor buyurtmalar sonlari: rejalashtirilmagan / rejalashtirilgan
+   * (vaqt kelishilgan) / sexdan berish kutilmoqda + muddat chiplari.
    */
   async getOperatorReadyCounts(user: AuthUser) {
     await this.assertOperatorReadyAccess(user, 'counts');
@@ -3609,12 +3738,16 @@ export class OrderQueryService {
             { driverMode: OrderLogisticsMode.DRIVER },
           )
           .getCount(),
-        // Rejalashtirilgan va sexdan ALLAQACHON berilgan.
+        // Rejalashtirilgan = mijoz bilan yetkazish vaqti kelishilgan.
+        // Sexdan berilgan-berilmagani ahamiyatsiz — u «Sexdan berish» ishi.
         base()
           .andWhere('order.status = :ready', {
             ready: OrderLifecycleStatus.READY_FOR_DELIVERY,
           })
-          .andWhere('order.workshopReleasedAt IS NOT NULL')
+          .andWhere(
+            '(order.deliveryMode IS NULL OR order.deliveryMode = :driverMode)',
+            { driverMode: OrderLogisticsMode.DRIVER },
+          )
           .getCount(),
         // Sexdan berish — haydovchiga (dual).
         base()
@@ -3646,7 +3779,10 @@ export class OrderQueryService {
               .andWhere('order.status = :status', {
                 status: OrderLifecycleStatus.READY_FOR_DELIVERY,
               })
-              .andWhere('order.workshopReleasedAt IS NOT NULL'),
+              .andWhere(
+                '(order.deliveryMode IS NULL OR order.deliveryMode = :driverMode)',
+                { driverMode: OrderLogisticsMode.DRIVER },
+              ),
           this.effectiveDeadlineSql('order'),
         ),
       ]);
@@ -3691,7 +3827,11 @@ export class OrderQueryService {
         { driverMode: OrderLogisticsMode.DRIVER },
       );
     } else if (isScheduled) {
-      qb.andWhere('order.workshopReleasedAt IS NOT NULL');
+      // Vaqt kelishilgan — sexda turgani ham shu yerda (dispatch alohida).
+      qb.andWhere(
+        '(order.deliveryMode IS NULL OR order.deliveryMode = :driverMode)',
+        { driverMode: OrderLogisticsMode.DRIVER },
+      );
     } else if (isDispatch) {
       qb.andWhere('order.workshopReleasedAt IS NULL');
       if (query.deliveryMode === 'customer') {

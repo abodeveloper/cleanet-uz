@@ -54,6 +54,45 @@ export class PlatformSettings {
   })
   geminiModel: string | null;
 
+  /** Eskiz.uz API email (platforma OTP SMS). */
+  @Column({
+    name: 'eskiz_email',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  eskizEmail: string | null;
+
+  /** Eskiz.uz API paroli (web kabinet parolidan farq qilishi mumkin). */
+  @Column({
+    name: 'eskiz_password',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  eskizPassword: string | null;
+
+  /** Eskiz sender / alpha-name (default 4546). */
+  @Column({
+    name: 'eskiz_from',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
+  eskizFrom: string | null;
+
+  /**
+   * Tashqi webhook bazasi (Telegram, telefoniya).
+   * Production: https://api…. Env `PUBLIC_API_BASE_URL` zaxira.
+   */
+  @Column({
+    name: 'public_api_base_url',
+    type: 'varchar',
+    length: 512,
+    nullable: true,
+  })
+  publicApiBaseUrl: string | null;
+
   /**
    * Obuna muddati tugagach beriladigan imtiyozli muhlat (kun). Bu davrda
    * tizim to'liq ishlaydi, faqat qizil ogohlantirish chiqadi.

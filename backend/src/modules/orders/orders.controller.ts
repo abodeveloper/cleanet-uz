@@ -18,6 +18,7 @@ import {
   IntakeQueryDto,
 } from './dto/orders-list-query.dto';
 import { WorkQueueQueryDto } from './dto/work-queue-query.dto';
+import { WorkshopLocationsQueryDto } from './dto/workshop-locations-query.dto';
 import { DriverTasksQueryDto } from './dto/driver-tasks-query.dto';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -94,11 +95,12 @@ export class OrdersController {
     // Joyida yuvish oqimi alohida servisda — sex oqimidan ajratilgan.
     private readonly onSite: OrderOnSiteService,
     private readonly paymentsService: PaymentsService,
-  ) {}
+  ) { }
 
   @Get()
   @Roles(
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
     UserRole.CASHIER,
     UserRole.DRIVER,
@@ -116,6 +118,7 @@ export class OrdersController {
   })
   @Roles(
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
     UserRole.CASHIER,
     UserRole.DRIVER,
@@ -132,23 +135,28 @@ export class OrdersController {
     UserRole.DRIVER,
     UserRole.WASHER,
     UserRole.PACKAGER,
+    UserRole.MANAGER,
     UserRole.ON_SITE_WASHER,
   )
   @ApiOperation({ summary: 'Faol vazifalar soni (dashboard)' })
-  getTasksSummary(@CurrentUser() user: AuthUser) {
-    return this.query.getTasksSummary(user);
+  getTasksSummary(
+    @CurrentUser() user: AuthUser,
+    @Query('department') department?: 'wash' | 'pack',
+  ) {
+    return this.query.getTasksSummary(user, department);
   }
 
   @Get('operator-ready')
   @Roles(
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
     UserRole.PACKAGER,
     UserRole.WASHER,
   )
   @ApiOperation({
     summary:
-      'Tayyor navbat: reja (admin/operator) yoki sexdan berish (warehouse_dispatch)',
+      'Tayyor navbat: reja (admin/menejer/operator) yoki sexdan berish (warehouse_dispatch)',
   })
   findOperatorReady(
     @Query() query: OperatorReadyQueryDto,
@@ -160,6 +168,7 @@ export class OrdersController {
   @Get('operator-ready/counts')
   @Roles(
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
     UserRole.PACKAGER,
     UserRole.WASHER,
@@ -199,6 +208,7 @@ export class OrdersController {
   @Get('warehouse')
   @Roles(
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
     UserRole.PACKAGER,
     UserRole.WASHER,
@@ -216,6 +226,7 @@ export class OrdersController {
   @Get('warehouse/counts')
   @Roles(
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
     UserRole.PACKAGER,
     UserRole.WASHER,
@@ -252,7 +263,7 @@ export class OrdersController {
   }
 
   @Get('items/queue')
-  @Roles(UserRole.WASHER, UserRole.PACKAGER)
+  @Roles(UserRole.WASHER, UserRole.PACKAGER, UserRole.MANAGER)
   @ApiOperation({ summary: 'Sex navbati (yuvish yoki qadoqlash)' })
   findWorkQueue(
     @CurrentUser() user: AuthUser,
@@ -264,6 +275,7 @@ export class OrdersController {
   @Get('packaging-racks')
   @Roles(
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
     UserRole.WASHER,
     UserRole.PACKAGER,
@@ -278,6 +290,7 @@ export class OrdersController {
   @Get('drying-locations')
   @Roles(
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
     UserRole.WASHER,
     UserRole.PACKAGER,
@@ -292,6 +305,7 @@ export class OrdersController {
   @Get('intake-locations')
   @Roles(
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
     UserRole.WASHER,
     UserRole.PACKAGER,
@@ -306,6 +320,7 @@ export class OrdersController {
   @Get('warehouse-locations')
   @Roles(
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
     UserRole.WASHER,
     UserRole.PACKAGER,
@@ -315,9 +330,40 @@ export class OrdersController {
     return this.query.getWarehouseLocations();
   }
 
+  @Get('workshop-locations/counts')
+  @Roles(
+    UserRole.OPERATOR,
+    UserRole.MANAGER,
+    UserRole.COMPANY_ADMIN,
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+  )
+  @ApiOperation({
+    summary: 'Sex joylari bo‘lim sonlari (quritish / javon / sexdagi joy)',
+  })
+  getWorkshopLocationCounts() {
+    return this.query.getWorkshopLocationCounts();
+  }
+
+  @Get('workshop-locations')
+  @Roles(
+    UserRole.OPERATOR,
+    UserRole.MANAGER,
+    UserRole.COMPANY_ADMIN,
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+  )
+  @ApiOperation({
+    summary: 'Sex joylaridagi buyumlar (quritish / javon / sexdagi joy)',
+  })
+  findWorkshopLocations(@Query() query: WorkshopLocationsQueryDto) {
+    return this.query.findWorkshopLocations(query);
+  }
+
   @Get('form-data')
   @Roles(
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
     UserRole.DRIVER,
     UserRole.WASHER,
@@ -332,6 +378,7 @@ export class OrdersController {
   @Get('items/:itemId/rewash-history')
   @Roles(
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
     UserRole.WASHER,
     UserRole.PACKAGER,
@@ -347,9 +394,9 @@ export class OrdersController {
   }
 
   @Get('items/:itemId/detail')
-  @Roles(UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
   @ApiOperation({
-    summary: "Buyumning to'liq ma'lumoti va tarixi (faqat admin)",
+    summary: "Buyumning to'liq ma'lumoti va tarixi (admin/menejer)",
   })
   getItemDetail(
     @Param('itemId') itemId: string,
@@ -361,6 +408,7 @@ export class OrdersController {
   @Get(':id')
   @Roles(
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
     UserRole.CASHIER,
     UserRole.DRIVER,
@@ -373,14 +421,14 @@ export class OrdersController {
   }
 
   @Delete(':id')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Buyurtmani o'chirish (faqat kutilayotgan)" })
   remove(@Param('id') id: string) {
     return this.ordersService.remove(id);
   }
 
   @Post(':id/cancel')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Buyurtmani bekor qilish (sabab majburiy)' })
   cancelOrder(
     @Param('id') id: string,
@@ -391,7 +439,7 @@ export class OrdersController {
   }
 
   @Post()
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Yangi buyurtma yaratish' })
   create(@Body() dto: CreateOrderDto, @CurrentUser() user: AuthUser) {
     return this.ordersService.create(dto, user);
@@ -400,6 +448,7 @@ export class OrdersController {
   @Patch(':id/status')
   @Roles(
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
     UserRole.DRIVER,
     UserRole.WASHER,
@@ -414,7 +463,7 @@ export class OrdersController {
   }
 
   @Patch(':id/driver')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Olib kelish haydovchisini tayinlash' })
   assignDriver(
     @Param('id') id: string,
@@ -425,7 +474,7 @@ export class OrdersController {
   }
 
   @Patch(':id/on-site-washer')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Joyida yuvuvchini tayinlash / o‘zgartirish' })
   assignOnSiteWasher(
     @Param('id') id: string,
@@ -436,7 +485,7 @@ export class OrdersController {
   }
 
   @Patch(':id/delivery-driver')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Yetkazish haydovchisini tayinlash' })
   assignDeliveryDriver(
     @Param('id') id: string,
@@ -522,6 +571,7 @@ export class OrdersController {
     UserRole.DRIVER,
     UserRole.ON_SITE_WASHER,
     UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
     UserRole.PACKAGER,
     UserRole.OPERATOR,
     UserRole.WASHER,
@@ -725,7 +775,7 @@ export class OrdersController {
   }
 
   @Post(':id/on-site/request-rewash')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary:
       'Yakunlangan joyida buyurtmani qayta yuvishga ochish (to‘lov olinmaydi)',
@@ -752,7 +802,7 @@ export class OrdersController {
   }
 
   @Post(':id/customer-dropoff')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary:
       'Eski yo‘l — mijoz olib kelishini qabul (receive-customer-intake ga o‘ting)',
@@ -783,6 +833,7 @@ export class OrdersController {
   @Roles(
     UserRole.DRIVER,
     UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
     UserRole.PACKAGER,
     UserRole.OPERATOR,
     UserRole.WASHER,
@@ -798,6 +849,7 @@ export class OrdersController {
   @Roles(
     UserRole.DRIVER,
     UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
     UserRole.PACKAGER,
     UserRole.OPERATOR,
     UserRole.WASHER,
@@ -828,7 +880,7 @@ export class OrdersController {
   }
 
   @Post(':id/split')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Qisman yetkazib berish — sub-buyurtma yaratish' })
   splitOrder(
     @Param('id') id: string,
@@ -839,7 +891,7 @@ export class OrdersController {
   }
 
   @Post(':id/request-storage')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Buyurtmani omborga qo'yishni boshlash (operator)" })
   requestStorage(
     @Param('id') id: string,
@@ -929,7 +981,7 @@ export class OrdersController {
   }
 
   @Post(':id/update-storage')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN, UserRole.PACKAGER)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN, UserRole.PACKAGER)
   @ApiOperation({ summary: "Ombor ma'lumotini yangilash (joy/sana/sabab)" })
   updateStorage(
     @Param('id') id: string,
@@ -945,6 +997,7 @@ export class OrdersController {
     UserRole.WASHER,
     UserRole.PACKAGER,
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
   )
   @ApiOperation({ summary: "Qisqa ID bo'yicha buyumni qidirish" })
@@ -1059,7 +1112,7 @@ export class OrdersController {
   }
 
   @Patch(':id/admin-details')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary: "Buyurtma ma'lumotlarini tuzatish (operator/admin)",
   })
@@ -1072,7 +1125,7 @@ export class OrdersController {
   }
 
   @Patch(':id/logistics-mode')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary: 'Olib kelish / yetkazish usulini o‘zgartirish (haydovchi ↔ mijoz)',
   })
@@ -1085,7 +1138,7 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/correction')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN, UserRole.ON_SITE_WASHER)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN, UserRole.ON_SITE_WASHER)
   @ApiOperation({
     summary:
       "Buyum o'lcham/narxini tuzatish (operator/admin yoki joyida yuvuvchi)",
@@ -1099,7 +1152,7 @@ export class OrdersController {
   }
 
   @Delete('items/:itemId')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Buyurtmadan buyumni o'chirish (operator/admin)" })
   deleteOrderItem(
     @Param('itemId') itemId: string,
@@ -1109,7 +1162,7 @@ export class OrdersController {
   }
 
   @Post(':id/items')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary: "Buyurtmaga qo'shimcha buyum qo'shish (operator/admin)",
   })
@@ -1122,7 +1175,7 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/measure-and-wash')
-  @Roles(UserRole.WASHER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "O'lchab yuvishni boshlash" })
   measureAndWash(
     @Param('itemId') itemId: string,
@@ -1133,14 +1186,14 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/join-wash')
-  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Yuvishga qo'shilish uchun so'rov yuborish" })
   joinWash(@Param('itemId') itemId: string, @CurrentUser() user: AuthUser) {
     return this.workshop.joinWash(itemId, user);
   }
 
   @Patch('items/:itemId/washers/:workerId/approve')
-  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary: "Qo'shilish so'rovini tasdiqlash (asosiy yuvuvchi/admin)",
   })
@@ -1153,7 +1206,7 @@ export class OrdersController {
   }
 
   @Delete('items/:itemId/washers/:workerId')
-  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Yuvuvchini olib tashlash / so'rovni rad etish" })
   rejectWasher(
     @Param('itemId') itemId: string,
@@ -1164,7 +1217,7 @@ export class OrdersController {
   }
 
   @Put('items/:itemId/washers')
-  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary: "Faol yuvuvchilar ro'yxatini belgilash (tahrirlash)",
   })
@@ -1183,7 +1236,7 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/complete-wash')
-  @Roles(UserRole.WASHER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   completeWash(
     @Param('itemId') itemId: string,
     @Body() dto: CompleteWashDto,
@@ -1193,7 +1246,7 @@ export class OrdersController {
   }
 
   @Post('items/:itemId/undo-wash-start')
-  @Roles(UserRole.WASHER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Yuvishni bekor qilish (xato boshlash)' })
   undoWashStart(
     @Param('itemId') itemId: string,
@@ -1203,7 +1256,7 @@ export class OrdersController {
   }
 
   @Post('items/:itemId/undo-wash-complete')
-  @Roles(UserRole.WASHER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: '«Yuvildi» belgisini bekor qilish' })
   undoWashComplete(
     @Param('itemId') itemId: string,
@@ -1213,7 +1266,7 @@ export class OrdersController {
   }
 
   @Post('items/:itemId/cancel-wash-join')
-  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.WASHER, UserRole.ON_SITE_WASHER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary: 'O‘z qo‘shilish so‘rovini / a’zoligini bekor qilish',
   })
@@ -1225,7 +1278,7 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/start-packaging')
-  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Qadoqlashni boshlash (+ yordamchilar)' })
   startPackaging(
     @Param('itemId') itemId: string,
@@ -1236,7 +1289,7 @@ export class OrdersController {
   }
 
   @Post('items/:itemId/undo-packaging-start')
-  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Qadoqlashni bekor qilish (xato boshlash)' })
   undoPackagingStart(
     @Param('itemId') itemId: string,
@@ -1246,7 +1299,7 @@ export class OrdersController {
   }
 
   @Post('items/:itemId/undo-packaging-complete')
-  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: '«Qadoqlandi» belgisini bekor qilish' })
   undoPackagingComplete(
     @Param('itemId') itemId: string,
@@ -1256,7 +1309,7 @@ export class OrdersController {
   }
 
   @Post('items/:itemId/cancel-packaging-join')
-  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'O‘z qadoqlash qo‘shilishini bekor qilish' })
   cancelPackagingJoin(
     @Param('itemId') itemId: string,
@@ -1266,7 +1319,7 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/join-packaging')
-  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Qadoqlashga qo'shilish uchun so'rov yuborish" })
   joinPackaging(
     @Param('itemId') itemId: string,
@@ -1276,7 +1329,7 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/packagers/:workerId/approve')
-  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Qadoqlash so'rovini tasdiqlash (asosiy/admin)" })
   approvePackager(
     @Param('itemId') itemId: string,
@@ -1287,7 +1340,7 @@ export class OrdersController {
   }
 
   @Delete('items/:itemId/packagers/:workerId')
-  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Qadoqlovchini olib tashlash / so'rovni rad etish" })
   rejectPackager(
     @Param('itemId') itemId: string,
@@ -1298,7 +1351,7 @@ export class OrdersController {
   }
 
   @Put('items/:itemId/packagers')
-  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: "Faol qadoqlovchilar ro'yxatini belgilash" })
   setPackagers(
     @Param('itemId') itemId: string,
@@ -1314,7 +1367,7 @@ export class OrdersController {
   }
 
   @Patch('items/:itemId/complete-packaging')
-  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Qadoqlashni yakunlash' })
   completePackaging(
     @Param('itemId') itemId: string,
@@ -1325,7 +1378,7 @@ export class OrdersController {
   }
 
   @Post('items/:itemId/rewash')
-  @Roles(UserRole.PACKAGER, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.PACKAGER, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   rewashItem(
     @Param('itemId') itemId: string,
     @Body() dto: RewashItemDto,
@@ -1339,6 +1392,7 @@ export class OrdersController {
     UserRole.DRIVER,
     UserRole.WASHER,
     UserRole.PACKAGER,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
   )
   updateItemStatus(
@@ -1354,6 +1408,7 @@ export class OrdersController {
     UserRole.DRIVER,
     UserRole.WASHER,
     UserRole.PACKAGER,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
   )
   @ApiOperation({ summary: 'Qisqa ID orqali buyum holatini yangilash' })

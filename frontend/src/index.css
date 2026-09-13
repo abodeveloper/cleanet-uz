@@ -63,9 +63,9 @@
   --color-accent-foreground: #86efac;
   --color-destructive: #f87171;
   --color-destructive-foreground: #002a30;
-  --color-border: rgb(255 255 255 / 0.08);
-  --color-divider: rgb(255 255 255 / 0.06);
-  --color-input: rgb(255 255 255 / 0.08);
+  --color-border: rgb(255 255 255 / 0.14);
+  --color-divider: rgb(255 255 255 / 0.08);
+  --color-input: rgb(255 255 255 / 0.16);
   --color-ring: #14d34b;
   --color-sidebar: #002a30;
   --color-sidebar-foreground: #f0fdf4;

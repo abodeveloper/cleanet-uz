@@ -24,12 +24,13 @@ import { SubscriptionsService } from './subscriptions.service';
 @Controller('subscription')
 @UseGuards(RolesGuard)
 export class SubscriptionStatusController {
-  constructor(private readonly subscriptions: SubscriptionsService) {}
+  constructor(private readonly subscriptions: SubscriptionsService) { }
 
   @Get('status')
   @AllowWhenLocked()
   @Roles(
     UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
     UserRole.OPERATOR,
     UserRole.CASHIER,
     UserRole.DRIVER,
@@ -58,7 +59,7 @@ export class SubscriptionStatusController {
 @UseGuards(RolesGuard)
 @Roles(UserRole.SUPER_ADMIN)
 export class CompanySubscriptionController {
-  constructor(private readonly subscriptions: SubscriptionsService) {}
+  constructor(private readonly subscriptions: SubscriptionsService) { }
 
   @Get()
   @ApiOperation({ summary: 'Korxona obunasi va to‘lovlar tarixi' })

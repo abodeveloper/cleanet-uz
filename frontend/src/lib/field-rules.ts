@@ -19,8 +19,8 @@ export type FieldMode = (typeof FIELD_MODES)[number];
 export type CompanyFieldRules = Partial<Record<CompanyFieldCode, FieldMode>>;
 
 /** Sozlama yuklanmaguncha ishlatiladigan defaultlar (backend bilan bir xil). */
-const DEFAULT_FIELD_MODES: Record<CompanyFieldCode, FieldMode> = {
-  intake_location: 'off',
+export const DEFAULT_FIELD_MODES: Record<CompanyFieldCode, FieldMode> = {
+  intake_location: 'required',
   drying_location: 'required',
   packaging_rack: 'required',
   warehouse_location: 'required',

@@ -55,8 +55,13 @@ describe('qabul formasi — joyida yuvishda tur, shoshilinch va muddat yo‘q', 
     // o'qiydi va «Topshirish muddati o'tgan» chiqaradi — ekranda aynan shu
     // ko'rinib qolgan edi.
     const detail = readFileSync(join(SRC, 'pages/OrderDetailPage.tsx'), 'utf8');
+    const cell = readFileSync(
+      join(SRC, 'components/orders/OrderDeadlineCell.tsx'),
+      'utf8',
+    );
     const list = readFileSync(join(SRC, 'pages/OrdersPage.tsx'), 'utf8');
-    for (const src of [detail, list]) {
+    expect(list).toContain('<OrderDeadlineCell order={order} />');
+    for (const src of [detail, cell]) {
       const badge = src.slice(src.indexOf('<DeadlineBadge'));
       expect(badge).toContain('fulfillmentMode={order.fulfillmentMode}');
       expect(badge).toContain('pickedUpAt={order.pickedUpAt}');

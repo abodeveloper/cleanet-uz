@@ -1,0 +1,320 @@
+import {
+  OrderDiscountType,
+  OrderFulfillmentMode,
+  OrderLifecycleStatus,
+  OrderType,
+} from '../../common/enums';
+import type { Order } from '../../entities/order.entity';
+import {
+  customerFacingStatus,
+  formatCustomerOrderDetail,
+  formatOrderListLine,
+  formatSom,
+  statusLabel,
+} from './telegram-order-format';
+
+function baseOrder(over: Partial<Order> = {}): Order {
+  return {
+    orderNumber: 1,
+    status: OrderLifecycleStatus.IN_TRANSIT,
+    fulfillmentMode: OrderFulfillmentMode.WORKSHOP,
+    items: [],
+    subtotalAmount: '0',
+    totalAmount: '0',
+    paidAmount: '0',
+    waivedAmount: '0',
+    discountType: OrderDiscountType.NONE,
+    discountPercent: '0',
+    discountValue: '0',
+    isUrgent: false,
+    orderType: OrderType.STANDARD,
+    ...over,
+  } as Order;
+}
+
+describe('customerFacingStatus', () => {
+  it('explains IN_TRANSIT in plain customer language', () => {
+    const st = customerFacingStatus(OrderLifecycleStatus.IN_TRANSIT);
+    expect(st.title).toBe('Buyurtmangiz olinmoqda');
+    expect(st.hint.toLowerCase()).toContain('haydovchi');
+    expect(st.title).not.toMatch(/yo['ʻ’']lda/i);
+    expect(`${st.title} ${st.hint}`.toLowerCase()).not.toContain('gilam');
+  });
+
+  it('uses visit wording for on-site pending', () => {
+    const st = customerFacingStatus(
+      OrderLifecycleStatus.PENDING,
+      OrderFulfillmentMode.ON_SITE,
+    );
+    expect(st.title).toContain('Tashrif');
+  });
+
+  it('keeps staff label short and internal', () => {
+    expect(statusLabel(OrderLifecycleStatus.IN_TRANSIT)).toBe("Yo'lda");
+  });
+
+  it('says deliver not pick up when delivery is planned', () => {
+    const st = customerFacingStatus(OrderLifecycleStatus.READY_FOR_DELIVERY);
+    expect(st.hint.toLowerCase()).toContain('yetkaz');
+    expect(st.hint.toLowerCase()).not.toMatch(/olib kel/);
+    expect(st.hint.toLowerCase()).toContain('buyurtmangiz');
+    expect(st.hint.toLowerCase()).not.toContain('gilam');
+  });
+});
+
+describe('formatCustomerOrderDetail', () => {
+  it('shows customer status block instead of platform jargon', () => {
+    const text = formatCustomerOrderDetail(baseOrder());
+    expect(text).toContain('Buyurtmangiz olinmoqda');
+    expect(text).toContain('Haydovchi');
+    expect(text).not.toContain('Joriy holat');
+    expect(text).not.toMatch(/Joriy holat:.*Yo['ʻ’']lda/);
+  });
+
+  it('explains empty items without fake pricing', () => {
+    const text = formatCustomerOrderDetail(baseOrder());
+    expect(text).toContain('Hali ro‘yxatga kiritilmagan');
+    expect(text).toContain('Narx hali hisoblanmagan');
+    expect(text).not.toContain('<b>Yakuniy summa:</b> 0 so‘m');
+  });
+
+  it('shows percent discount and debt clearly', () => {
+    const text = formatCustomerOrderDetail(
+      baseOrder({
+        status: OrderLifecycleStatus.PACKAGED,
+        items: [
+          {
+            shortId: 'a1',
+            itemStatus: OrderLifecycleStatus.PACKAGED,
+            service: { name: 'Gilam', unitType: 'sq_meter', pricePerUnit: '10000' },
+            width: '2',
+            length: '3',
+            area: '6',
+            quantity: 1,
+            serviceId: 's1',
+          } as never,
+        ],
+        subtotalAmount: '300000',
+        totalAmount: '270000',
+        paidAmount: '100000',
+        waivedAmount: '0',
+        discountType: OrderDiscountType.PERCENT,
+        discountPercent: '10',
+        discountValue: '0',
+      }),
+    );
+    expect(text).toContain('Chegirma (10%)');
+    expect(text).toContain('−30 000 so‘m');
+    expect(text).toContain('Qarz');
+    expect(text).toContain('170 000 so‘m');
+    expect(text).toMatch(/Xizmatlar jami:<\/b> /);
+    expect(text).not.toMatch(/Xizmatlar jami<\/b> = /);
+  });
+
+  it('shows waived amount as kechish', () => {
+    const text = formatCustomerOrderDetail(
+      baseOrder({
+        status: OrderLifecycleStatus.READY_FOR_DELIVERY,
+        items: [
+          {
+            shortId: 'b1',
+            itemStatus: OrderLifecycleStatus.PACKAGED,
+            service: { name: 'Gilam', unitType: 'piece', pricePerUnit: '50000' },
+            quantity: 1,
+            serviceId: 's2',
+          } as never,
+        ],
+        subtotalAmount: '100000',
+        totalAmount: '80000',
+        paidAmount: '0',
+        waivedAmount: '20000',
+        discountType: OrderDiscountType.NONE,
+      }),
+    );
+    expect(text).toContain('Kechish');
+    expect(text).toContain('−20 000 so‘m');
+    expect(text).toMatch(/Kechish:<\/b>/);
+    expect(text).not.toContain('Kechirish');
+  });
+
+  it('shows unit rate on measured and pending items', () => {
+    const text = formatCustomerOrderDetail(
+      baseOrder({
+        status: OrderLifecycleStatus.QUEUED,
+        orderType: OrderType.EXPRESS,
+        items: [
+          {
+            shortId: 'a1',
+            itemStatus: OrderLifecycleStatus.QUEUED,
+            service: {
+              name: 'Gilam yuvish',
+              unitType: 'sq_meter',
+              pricePerUnit: '11000',
+            },
+            width: '3',
+            length: '4',
+            area: '12',
+            quantity: 1,
+            serviceId: 's1',
+          } as never,
+          {
+            shortId: 'a2',
+            itemStatus: OrderLifecycleStatus.QUEUED,
+            service: {
+              name: 'Gilam yuvish',
+              unitType: 'sq_meter',
+              pricePerUnit: '11000',
+            },
+            quantity: 1,
+            serviceId: 's1',
+          } as never,
+        ],
+        subtotalAmount: '132000',
+        totalAmount: '125400',
+        paidAmount: '10000',
+        discountType: OrderDiscountType.PERCENT,
+        discountPercent: '5',
+        servicePriceOverrides: [{ serviceId: 's1', unitPrice: '11000' }],
+      }),
+    );
+    expect(text).toMatch(/11 000 so‘m\/m²/);
+    expect(text).toContain('o‘lcham kutilmoqda');
+    expect(text).toContain('= 132 000 so‘m');
+    expect(text).toContain('Chegirma (5%)');
+    // Progress sarlavhada; pastki footer yo‘q — Hisobga yopishmasin.
+    expect(text).toContain('Buyumlar · 0/2 yuvildi');
+    expect(text).not.toContain('buyum yuvishdan o‘tdi');
+    // Tezkor — Buyurtma #N dan keyin, bo‘sh qator bilan.
+    expect(text).toMatch(/Buyurtma #1<\/b>\n\n🚀 Tezkor xizmat/);
+    // `=` faqat buyum ko‘paytmasida; Hisobda `:`.
+    expect(text).toMatch(/11 000 so‘m\/m² = 132 000 so‘m/);
+    expect(text).toMatch(/Xizmatlar jami:<\/b> /);
+    expect(text).not.toMatch(/Xizmatlar jami<\/b> = /);
+  });
+
+  it('shows agreed discount and rate before any measure', () => {
+    const text = formatCustomerOrderDetail(
+      baseOrder({
+        status: OrderLifecycleStatus.QUEUED,
+        items: [
+          {
+            shortId: 'c1',
+            itemStatus: OrderLifecycleStatus.QUEUED,
+            service: {
+              name: 'Gilam yuvish',
+              unitType: 'sq_meter',
+              pricePerUnit: '12000',
+            },
+            quantity: 1,
+            serviceId: 's1',
+          } as never,
+        ],
+        subtotalAmount: '0',
+        totalAmount: '0',
+        paidAmount: '10000',
+        discountType: OrderDiscountType.PERCENT,
+        discountPercent: '5',
+        servicePriceOverrides: [{ serviceId: 's1', unitPrice: '11000' }],
+      }),
+    );
+    expect(text).toContain('Kelishilgan shartlar');
+    expect(text).toContain('Chegirma');
+    expect(text).toContain('5%');
+    expect(text).toMatch(/11 000 so‘m\/m²/);
+    expect(text).toContain('To‘langan (avans)');
+    expect(text).toContain('10 000 so‘m');
+    expect(text).not.toContain('<b>Yakuniy summa:</b> 0 so‘m');
+  });
+
+  it('shows delivered time not scheduled when completed', () => {
+    const text = formatCustomerOrderDetail(
+      baseOrder({
+        status: OrderLifecycleStatus.COMPLETED,
+        deliveryScheduledAt: new Date('2026-09-20T15:50:00.000Z'),
+        deliveredAt: new Date('2026-09-12T14:30:00.000Z'),
+        items: [
+          {
+            shortId: 'd1',
+            itemStatus: OrderLifecycleStatus.COMPLETED,
+            service: { name: 'Gilam', unitType: 'piece', pricePerUnit: '50000' },
+            quantity: 1,
+            serviceId: 's2',
+          } as never,
+        ],
+        subtotalAmount: '50000',
+        totalAmount: '50000',
+        paidAmount: '40000',
+        customer: {
+          debtDueAt: new Date('2026-09-20T13:00:00.000Z'),
+        } as never,
+      }),
+    );
+    expect(text).toContain('Yetkazilgan vaqt');
+    expect(text).not.toContain('Yetkazish vaqti');
+    expect(text).toMatch(/19:30/); // 14:30 UTC → Tashkent
+    expect(text).toContain('Qarz');
+    expect(text).toContain('Qarz muddati');
+    expect(text).toMatch(/18:00/); // debt due 13:00 UTC
+  });
+
+  it('subtracts kechish when computing debt', () => {
+    const text = formatCustomerOrderDetail(
+      baseOrder({
+        status: OrderLifecycleStatus.COMPLETED,
+        deliveredAt: new Date('2026-09-12T14:30:00.000Z'),
+        items: [
+          {
+            shortId: 'e1',
+            itemStatus: OrderLifecycleStatus.COMPLETED,
+            service: { name: 'Gilam', unitType: 'piece', pricePerUnit: '50000' },
+            quantity: 1,
+            serviceId: 's2',
+          } as never,
+        ],
+        subtotalAmount: '228250',
+        totalAmount: '216838',
+        paidAmount: '160000',
+        waivedAmount: '1838',
+        discountType: OrderDiscountType.PERCENT,
+        discountPercent: '5',
+      }),
+    );
+    expect(text).toContain('Kechish');
+    expect(text).toContain('−1 838 so‘m');
+    // 216838 − 160000 − 1838 = 55000 (kechishni qarzga qo‘shmasin)
+    expect(text).toContain('Qarz');
+    expect(text).toContain('55 000 so‘m');
+    expect(text).not.toContain('56 838 so‘m');
+    expect(text).toMatch(/muddatidan kechiktirmay to‘lang/i);
+  });
+});
+
+describe('formatOrderListLine', () => {
+  it('uses customer title not Yo‘lda', () => {
+    const line = formatOrderListLine(baseOrder());
+    expect(line).toContain('Buyurtmangiz olinmoqda');
+    expect(line).not.toMatch(/Yo['ʻ’']lda/);
+  });
+});
+
+describe('formatSom', () => {
+  it('formats with thin spaces', () => {
+    expect(formatSom(150000)).toBe('150 000 so‘m');
+  });
+});
+
+describe('Telegram date timezone', () => {
+  it('shows Tashkent time not UTC for promisedAt', () => {
+    // 13:00 UTC = 18:00 Tashkent
+    const utc = new Date('2026-09-13T13:00:00.000Z');
+    const text = formatCustomerOrderDetail(
+      baseOrder({
+        status: OrderLifecycleStatus.READY_FOR_DELIVERY,
+        promisedAt: utc,
+        deliveryScheduledAt: null,
+      }),
+    );
+    expect(text).toMatch(/18:00/);
+    expect(text).not.toMatch(/13:00/);
+  });
+});

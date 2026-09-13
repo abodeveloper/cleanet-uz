@@ -33,7 +33,11 @@ export class NotificationRecipientsService {
   }
 
   operatorsAndAdmins(companyId: string): Promise<string[]> {
-    return this.byRoles(companyId, [UserRole.OPERATOR, UserRole.COMPANY_ADMIN]);
+    return this.byRoles(companyId, [
+      UserRole.OPERATOR,
+      UserRole.MANAGER,
+      UserRole.COMPANY_ADMIN,
+    ]);
   }
 
   // Moliyaviy hodisalar (to'lov, Kassa, qarz, kechirim) — hisobchi va admin.
@@ -41,10 +45,11 @@ export class NotificationRecipientsService {
     return this.byRoles(companyId, [UserRole.CASHIER, UserRole.COMPANY_ADMIN]);
   }
 
-  // Buyurtma yopilishi — operatsion (operator) + moliyaviy (hisobchi) + admin.
+  // Buyurtma yopilishi — operatsion (operator/menejer) + moliyaviy (hisobchi) + admin.
   operatorsFinanceAndAdmins(companyId: string): Promise<string[]> {
     return this.byRoles(companyId, [
       UserRole.OPERATOR,
+      UserRole.MANAGER,
       UserRole.CASHIER,
       UserRole.COMPANY_ADMIN,
     ]);

@@ -23,7 +23,7 @@ export function WasherDashboard() {
         title={t('dashboard.welcome.title', { name })}
         subtitle={t('dashboard.washer.heroSubtitle')}
         icon={Droplets}
-        cta={{ to: '/tasks', label: t('dashboard.action.workQueue'), icon: ClipboardList }}
+        cta={{ to: '/workshop/wash', label: t('dashboard.action.workQueue'), icon: ClipboardList }}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -33,7 +33,7 @@ export function WasherDashboard() {
           hint={t('dashboard.metricHints.queue')}
           icon={ListChecks}
           tone="blue"
-          to="/tasks"
+          to="/workshop/wash"
         />
         <MetricCard
           label={t('dashboard.metric.inProgress')}
@@ -41,7 +41,7 @@ export function WasherDashboard() {
           hint={t('dashboard.metricHints.inProgress')}
           icon={Droplets}
           tone="teal"
-          to="/tasks"
+          to="/workshop/wash"
         />
         <MetricCard
           label={t('dashboard.metric.washedToday')}

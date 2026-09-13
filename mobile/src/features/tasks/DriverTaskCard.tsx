@@ -13,11 +13,16 @@ import {
   Undo2,
   Zap,
 } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 import type { DriverTask } from "@/modules/orders";
 import type { DriverTaskItem } from "@/modules/orders";
 import { resolveOrderHighlightTone } from "@/modules/orders/utils/order-highlight";
+import {
+  formatDispatchAwaitingLabel,
+  formatDispatchDoneElapsed,
+  resolveWorkshopDispatchWait,
+} from "@/modules/orders/utils/workshop-dispatch-wait";
 import {
   useClaimPickup,
   useCompleteDelivery,
@@ -132,7 +137,9 @@ export function DriverTaskCard({
    * bo'lishi mumkin, shuning uchun vazifa haydovchida qoladi.
    */
   const awaitingIntakeConfirm =
-    phase === "pickup" && stage === "in_van" && task.status === "pending_intake";
+    phase === "pickup" &&
+    stage === "in_van" &&
+    task.status === "pending_intake";
   const completeDelivery = useCompleteDelivery();
 
   const needsWorkshopRelease =
@@ -148,13 +155,32 @@ export function DriverTaskCard({
     !task.workshopReleasedAt &&
     !!task.workshopDispatchDriverAt;
   const staffAlreadyHanded = !!task.workshopDispatchStaffAt;
-  const canRejectStaffDispatch =
-    needsWorkshopRelease && staffAlreadyHanded;
+  const canRejectStaffDispatch = needsWorkshopRelease && staffAlreadyHanded;
   const showDispatchProgress =
     phase === "delivery" &&
     stage === "assigned" &&
     task.status === "ready_for_delivery" &&
     !task.workshopReleasedAt;
+  const [dispatchNow, setDispatchNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!showDispatchProgress) return;
+    setDispatchNow(Date.now());
+    const id = setInterval(() => setDispatchNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, [
+    showDispatchProgress,
+    task.workshopDispatchStaffAt,
+    task.workshopDispatchDriverAt,
+  ]);
+  const dispatchWait = useMemo(
+    () =>
+      resolveWorkshopDispatchWait({
+        staffAt: task.workshopDispatchStaffAt,
+        driverAt: task.workshopDispatchDriverAt,
+        nowMs: dispatchNow,
+      }),
+    [task.workshopDispatchStaffAt, task.workshopDispatchDriverAt, dispatchNow],
+  );
   const canStartDelivery =
     phase === "delivery" &&
     // Sexdan olingan buyurtma «Mashinada» bo'limiga o'tadi.
@@ -185,8 +211,7 @@ export function DriverTaskCard({
     stage === "en_route" &&
     task.isAssignedToMe &&
     !hasItems;
-  const nextOrderType =
-    task.orderType === "express" ? "standard" : "express";
+  const nextOrderType = task.orderType === "express" ? "standard" : "express";
   const canSwitchOrderType =
     phase === "pickup" &&
     stage === "en_route" &&
@@ -203,8 +228,7 @@ export function DriverTaskCard({
     !(() => {
       const live = liveItems(task.items ?? []);
       return (
-        live.length > 0 &&
-        live.every((item) => item.itemStatus === "completed")
+        live.length > 0 && live.every((item) => item.itemStatus === "completed")
       );
     })();
 
@@ -284,7 +308,12 @@ export function DriverTaskCard({
       </View>
     ) : awaitingStaffAfterClaim ? (
       <Button
-        label={t("tasks.actions.awaitingStaffDispatch")}
+        label={formatDispatchAwaitingLabel(
+          t("tasks.actions.awaitingStaffDispatch"),
+          task.workshopDispatchDriverAt,
+          t,
+          dispatchNow,
+        )}
         fullWidth
         size="lg"
         variant="outline"
@@ -382,14 +411,63 @@ export function DriverTaskCard({
           <DriverAssignmentHint task={task} phase={phase} />
 
           {showDispatchProgress ? (
-            <View className="gap-1 rounded-xl border border-border/70 bg-muted/40 px-3 py-2.5">
-              <Text variant="caption" tone="muted">
-                {t("tasks.dispatch.staffStep")}:{" "}
-                {task.workshopDispatchStaffAt ? "✓" : "…"} ·{" "}
-                {t("tasks.dispatch.driverStep")}:{" "}
-                {task.workshopDispatchDriverAt ? "✓" : "…"}
-              </Text>
-              <Text variant="caption">
+            <View
+              className={`gap-2 rounded-xl border px-3 py-3 ${
+                dispatchWait.waitingOn === "staff"
+                  ? "border-amber-200 bg-amber-50"
+                  : dispatchWait.waitingOn === "driver"
+                    ? "border-sky-200 bg-sky-50"
+                    : "border-border/70 bg-muted/40"
+              }`}
+            >
+              <View className="flex-row items-center gap-2">
+                <View className="min-w-0 flex-1">
+                  <Text variant="caption" className="font-medium">
+                    {t("tasks.dispatch.staffStep")}
+                  </Text>
+                  <Text variant="caption" tone="muted">
+                    {dispatchWait.staffDone
+                      ? t("tasks.dispatch.stepDone")
+                      : dispatchWait.waitingOn === "staff"
+                        ? t("tasks.dispatch.stepWaiting")
+                        : t("tasks.dispatch.stepIdle")}
+                  </Text>
+                </View>
+                <Text variant="caption" tone="muted">
+                  →
+                </Text>
+                <View className="min-w-0 flex-1 items-end">
+                  <Text variant="caption" className="font-medium">
+                    {t("tasks.dispatch.driverStep")}
+                  </Text>
+                  <Text variant="caption" tone="muted">
+                    {dispatchWait.driverDone
+                      ? t("tasks.dispatch.stepDone")
+                      : dispatchWait.waitingOn === "driver"
+                        ? t("tasks.dispatch.stepWaiting")
+                        : t("tasks.dispatch.stepIdle")}
+                  </Text>
+                </View>
+              </View>
+              {dispatchWait.waitingMinutes != null ? (
+                <View className="items-center">
+                  <View
+                    className={`rounded-full px-2.5 py-1 ${
+                      dispatchWait.waitingOn === "staff"
+                        ? "bg-amber-500/15"
+                        : "bg-sky-500/15"
+                    }`}
+                  >
+                    <Text variant="caption" className="font-medium">
+                      {formatDispatchDoneElapsed(
+                        dispatchWait.waitingMinutes,
+                        t,
+                      )}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+              <Text variant="caption" className="text-center">
                 {staffAlreadyHanded && needsWorkshopRelease
                   ? t("tasks.actions.staffWaitingHint")
                   : awaitingStaffAfterClaim
@@ -719,21 +797,21 @@ export function DriverTaskCard({
                 ? t("tasks.actions.undoEnRoute")
                 : confirm === "undoReturnHandover"
                   ? t("tasks.driver.returnUndoAction")
-                : confirm === "switchOrderType"
-                  ? nextOrderType === "express"
-                    ? t("tasks.actions.switchToExpress")
-                    : t("tasks.actions.switchToStandard")
-                  : confirm === "loadInVan"
-                    ? t("tasks.actions.loadPickupInVan")
-                    : confirm === "undoInVan"
-                      ? t("tasks.actions.undoPickupInVan")
-                      : confirm === "claimWorkshop"
-                        ? t("tasks.actions.claimWorkshopRelease")
-                        : confirm === "rejectStaffDispatch"
-                          ? t("tasks.actions.rejectStaffDispatch")
-                          : confirm === "undoCompletePickup"
-                            ? t("tasks.actions.undoCompletePickup")
-                            : undefined
+                  : confirm === "switchOrderType"
+                    ? nextOrderType === "express"
+                      ? t("tasks.actions.switchToExpress")
+                      : t("tasks.actions.switchToStandard")
+                    : confirm === "loadInVan"
+                      ? t("tasks.actions.loadPickupInVan")
+                      : confirm === "undoInVan"
+                        ? t("tasks.actions.undoPickupInVan")
+                        : confirm === "claimWorkshop"
+                          ? t("tasks.actions.claimWorkshopRelease")
+                          : confirm === "rejectStaffDispatch"
+                            ? t("tasks.actions.rejectStaffDispatch")
+                            : confirm === "undoCompletePickup"
+                              ? t("tasks.actions.undoCompletePickup")
+                              : undefined
         }
         onConfirm={() => {
           const done = { onSuccess: () => setConfirm(null) };

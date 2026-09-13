@@ -9,6 +9,7 @@ import {
   useRequestStorage,
   isOrderInWarehouse,
   makeCompletePaymentSchema,
+  physicalLocationIcon,
   type CompletePaymentFormData,
 } from "@/modules/orders";
 import { useMissingAtDispatchUi } from "./MissingAtDispatchAction";
@@ -49,6 +50,7 @@ import {
   TaskCardPricingFooter,
   OrderBadges,
   WorkshopDispatchProgress,
+  useDispatchAwaitingLabel,
 } from "./taskCardParts";
 import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
 import {
@@ -74,7 +76,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   const { data: formData } = useOrderFormData();
   const role = useAuthStore((s) => s.user?.role);
   const { data: branding } = useCompanyBranding();
-  const canManage = role === "operator" || role === "company_admin";
+  const canManage = role === "operator" || role === "manager" || role === "company_admin";
   const canDispatch = canDoAction(
     role,
     "warehouse_dispatch",
@@ -119,6 +121,10 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
     !isCustomerDelivery;
   const awaitingDriver =
     needsRelease && !!order.workshopDispatchStaffAt && !isCustomerDelivery;
+  const awaitingDriverLabel = useDispatchAwaitingLabel(
+    t("tasks.operator.awaitingDriverConfirm"),
+    awaitingDriver ? order.workshopDispatchStaffAt : null,
+  );
   const canUndoStaffDispatch =
     canDispatch &&
     !isCustomerDelivery &&
@@ -269,7 +275,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
     primary = (
       <>
         <Button disabled variant="secondary">
-          {t("tasks.operator.awaitingDriverConfirm")}
+          {awaitingDriverLabel}
         </Button>
         <Button
           variant="outline"
@@ -361,8 +367,8 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
 
         {showDispatchProgress ? (
           <WorkshopDispatchProgress
-            staffDone={!!order.workshopDispatchStaffAt}
-            driverDone={!!order.workshopDispatchDriverAt}
+            staffAt={order.workshopDispatchStaffAt}
+            driverAt={order.workshopDispatchDriverAt}
             hint={dispatchHint}
           />
         ) : null}
@@ -396,7 +402,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
             */}
             {inWarehouse ? (
               <InfoRow
-                icon={Archive}
+                icon={physicalLocationIcon("warehouse_location")}
                 iconTone="amber"
                 label={t("orderDetail.physicalLocationLabels.warehouse_location")}
                 value={

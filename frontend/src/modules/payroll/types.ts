@@ -12,6 +12,7 @@ export type WorkRole =
   | 'on_site_washer'
   | 'driver'
   | 'operator'
+  | 'manager'
   | 'cashier'
   | 'company_admin';
 

@@ -3,19 +3,24 @@ import {
   CheckCircle2,
   Droplets,
   MapPin,
+  Archive,
   Package,
   Percent,
   Ruler,
   RefreshCw,
+  Sun,
   Undo2,
   UserPlus,
   Users,
+  Warehouse,
+  type LucideIcon,
 } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import {
   collectItemPhysicalLocations,
   physicalLocationLabelKey,
+  type PhysicalLocationCode,
 } from "@/modules/orders/utils/physical-locations";
 import type { QueueItem } from "@/modules/orders";
 import { resolveOrderHighlightTone } from "@/modules/orders/utils/order-highlight";
@@ -37,6 +42,13 @@ import {
   useUndoWashStart,
 } from "@/modules/orders";
 import { useCompanyFieldRules } from "@/modules/companies/hooks/useCompanyBranding";
+
+const LOCATION_ICONS: Record<PhysicalLocationCode, LucideIcon> = {
+  intake_location: MapPin,
+  drying_location: Sun,
+  packaging_rack: Archive,
+  warehouse_location: Warehouse,
+};
 import {
   DryingLocationPicker,
   RackPicker,
@@ -143,6 +155,7 @@ export function QueueItemCard({
   // ulush ish haqiga aylanadi, uni har kim o'zgartira olmaydi.
   const canManageTeam =
     currentRole === "company_admin" ||
+    currentRole === "manager" ||
     (role === "washer" ? Boolean(item.isLead) : Boolean(item.isPackLead));
   const teamMembers = [
     ...((role === "washer" ? item.washers : item.packagers) ?? []),
@@ -236,14 +249,17 @@ export function QueueItemCard({
           </View>
           {locationEntries.length > 0 ? (
             <View className="gap-0.5">
-              {locationEntries.map((entry) => (
+              {locationEntries.map((entry) => {
+                const LocIcon = LOCATION_ICONS[entry.code];
+                return (
                 <View key={entry.code} className="flex-row items-center gap-1">
-                  <MapPin size={13} color={colors.mutedForeground} />
+                  <LocIcon size={13} color={colors.mutedForeground} />
                   <Text variant="caption" tone="muted">
                     {t(physicalLocationLabelKey(entry.code))}: {entry.value}
                   </Text>
                 </View>
-              ))}
+                );
+              })}
             </View>
           ) : null}
         </View>

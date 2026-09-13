@@ -1,5 +1,5 @@
 import { toNumberValue } from '@/lib/number-format';
-import { fromDatetimeLocalValue } from '@/lib/format-date';
+import { fromDateLocalValue } from '@/lib/format-date';
 import type { CompletePaymentFormData } from '../schemas/order.schema';
 
 /**
@@ -16,7 +16,7 @@ export function buildPaymentPayload(data: CompletePaymentFormData) {
         receiptUrl:
           l.paymentMethod !== 'cash' ? l.receiptUrl || undefined : undefined,
       })),
-    debtDueAt: fromDatetimeLocalValue(data.debtDueAt),
+    debtDueAt: fromDateLocalValue(data.debtDueAt),
     waiveAmount: toNumberValue(data.waiveAmount ?? '') ?? 0,
     waiveType: data.waiveType || undefined,
     waiveReason: data.waiveReason?.trim() || undefined,

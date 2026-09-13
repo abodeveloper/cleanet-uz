@@ -33,10 +33,10 @@ import { ReportsService } from './reports.service';
 @Controller('reports')
 @UseGuards(RolesGuard)
 export class ReportsController {
-  constructor(private readonly reportsService: ReportsService) {}
+  constructor(private readonly reportsService: ReportsService) { }
 
   @Get('dashboard')
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.OPERATOR, UserRole.CASHIER)
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR, UserRole.CASHIER)
   @ApiOperation({ summary: 'Bosh sahifa statistikasi' })
   getDashboard() {
     return this.reportsService.getDashboard();
@@ -143,14 +143,14 @@ export class ReportsController {
   // ─── Analitika ────────────────────────────────────────────────
 
   @Get('overview')
-  @Roles(UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
   @ApiOperation({ summary: "Biznes sharhi: KPI + o'sish + trend" })
   getOverview(@Query() query: ReportsQueryDto) {
     return this.reportsService.getOverview(query);
   }
 
   @Get('orders')
-  @Roles(UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
   @ApiOperation({
     summary: 'Buyurtmalar tahlili: holat, bekor, rewash, yetkazish',
   })
@@ -159,14 +159,14 @@ export class ReportsController {
   }
 
   @Get('services')
-  @Roles(UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
   @ApiOperation({ summary: 'Xizmatlar tahlili: hajm, daromad, ulush, rewash' })
   getServicesReport(@Query() query: ReportsQueryDto) {
     return this.reportsService.getServicesReport(query);
   }
 
   @Get('customers')
-  @Roles(UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
   @ApiOperation({
     summary: 'Mijozlar & sifat: akvizitsiya, top, qarz, qoniqish',
   })
@@ -181,6 +181,7 @@ export class ReportsController {
     UserRole.ON_SITE_WASHER,
     UserRole.DRIVER,
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.CASHIER,
   )
   @ApiOperation({
@@ -200,6 +201,7 @@ export class ReportsController {
     UserRole.ON_SITE_WASHER,
     UserRole.DRIVER,
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.CASHIER,
   )
   @ApiOperation({
@@ -213,7 +215,7 @@ export class ReportsController {
   }
 
   @Get('me/workforce/orders')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({
     summary: 'Operator: kunlik ochilgan buyurtmalar (modal)',
   })
@@ -237,7 +239,7 @@ export class ReportsController {
   }
 
   @Get('workforce')
-  @Roles(UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
   @ApiOperation({ summary: 'Xodimlar: ish, rewash, haq (leaderboard)' })
   getWorkforce(@Query() query: ReportsQueryDto) {
     return this.reportsService.getWorkforce(query);

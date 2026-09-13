@@ -12,6 +12,7 @@ import type { RuleSection } from '@/modules/rules';
 /** Korxona ichida tayinlanadigan rollar — `super_admin` bu yerda yo'q. */
 const AUDIENCE_ROLES: UserRole[] = [
   'company_admin',
+  'manager',
   'operator',
   'cashier',
   'driver',

@@ -18,6 +18,7 @@ export interface OpsStreamEvent {
 /** Korxona kanalini tinglaydigan rollar — «Ish jarayoni» sahifalari bor rollar. */
 export const OPS_STREAM_ROLES: UserRole[] = [
   UserRole.COMPANY_ADMIN,
+  UserRole.MANAGER,
   UserRole.OPERATOR,
   UserRole.PACKAGER,
 ];

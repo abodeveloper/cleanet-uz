@@ -141,3 +141,19 @@ export function formatShortYmd(ymd: string): string {
 export function businessTodayYmd(now: Date = new Date()): string {
   return wallYmd(now);
 }
+
+/**
+ * Instant (ISO yoki Date) berilgan oraliqqa tushadimi?
+ * Filtr yo‘q (`bounds === null`) — har doim true.
+ * Taqqoslash Toshkent kalendar kuni bo‘yicha.
+ */
+export function isInstantInDateRangeBounds(
+  instant: string | Date,
+  bounds: DateRangeBounds | null,
+): boolean {
+  if (!bounds) return true;
+  const date = instant instanceof Date ? instant : new Date(instant);
+  if (Number.isNaN(date.getTime())) return false;
+  const ymd = wallYmd(date);
+  return ymd >= bounds.from && ymd <= bounds.to;
+}

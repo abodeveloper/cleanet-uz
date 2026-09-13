@@ -7,6 +7,7 @@ import { DomainAuditModule } from '../../common/services/domain-audit.module';
 import { AuthModule } from '../auth/auth.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { TelegramBotModule } from '../telegram-bot/telegram-bot.module';
+import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
 import { CompaniesController } from './companies.controller';
 import { CompaniesService } from './companies.service';
 
@@ -16,6 +17,7 @@ import { CompaniesService } from './companies.service';
     TypeOrmModule.forFeature([Company, User]),
     AuthModule,
     TelegramBotModule,
+    PlatformSettingsModule,
     DomainAuditModule,
     NotificationsModule,
   ],

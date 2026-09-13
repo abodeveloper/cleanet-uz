@@ -4,6 +4,7 @@ import { Linking, View } from 'react-native';
 import type { UserItem } from '@/modules/users';
 import {
   CREATABLE_ROLES,
+  formatPresenceLabel,
   useCreateUser,
   useDeleteUser,
   useToggleUserActive,
@@ -31,7 +32,7 @@ import {
   Text,
   TextField,
 } from '~/components/ui';
-import { useLabels, useTranslation } from '~/i18n';
+import { useLabels, useFormatDate, useTranslation } from '~/i18n';
 import { formatMoney } from '~/lib/format';
 import { useInfiniteList } from '~/lib/use-infinite-list';
 import { useListFilters } from '~/lib/use-list-filters';
@@ -86,12 +87,12 @@ export default function UsersScreen() {
             },
             {
               key: 'isActive',
-              label: t('common.fields.status'),
+              label: t('users.accountStatus.column'),
               value: filters.filters.isActive,
               options: [
                 { value: '', label: t('common.dateFilter.all') },
-                { value: 'true', label: t('common.status.active') },
-                { value: 'false', label: t('common.status.inactive') },
+                { value: 'true', label: t('users.accountStatus.open') },
+                { value: 'false', label: t('users.accountStatus.blocked') },
               ],
             },
           ]}
@@ -109,7 +110,7 @@ export default function UsersScreen() {
                     { value: 'fullName', label: t('common.fields.fullName') },
                     { value: 'phone', label: t('common.fields.phone') },
                     { value: 'role', label: t('common.fields.role') },
-                    { value: 'isActive', label: t('common.fields.status') },
+                    { value: 'isActive', label: t('users.accountStatus.column') },
                   ],
                 }
               : undefined
@@ -160,6 +161,7 @@ export default function UsersScreen() {
 
 function UserCard({ user, onEdit }: { user: UserItem; onEdit: () => void }) {
   const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
   const labels = useLabels();
   const toggle = useToggleUserActive();
   const [confirm, setConfirm] = useState(false);
@@ -168,7 +170,14 @@ function UserCard({ user, onEdit }: { user: UserItem; onEdit: () => void }) {
     <>
       <Card onPress={onEdit}>
         <View className="flex-row items-center gap-3">
-          <Avatar name={user.fullName} url={user.avatarUrl} size={44} />
+          <View className="relative">
+            <Avatar name={user.fullName} url={user.avatarUrl} size={44} />
+            <View
+              className={`absolute bottom-0.5 right-0.5 size-2.5 rounded-full border-2 border-card ${
+                user.isOnline ? 'bg-success' : 'bg-muted-foreground/40'
+              }`}
+            />
+          </View>
           <View className="flex-1 gap-1">
             <Text variant="subheading" numberOfLines={1}>
               {user.fullName}
@@ -180,17 +189,23 @@ function UserCard({ user, onEdit }: { user: UserItem; onEdit: () => void }) {
           <Badge
             label={
               user.isActive
-                ? t('common.status.active')
-                : t('common.status.inactive')
+                ? t('users.accountStatus.open')
+                : t('users.accountStatus.blocked')
             }
             tone={user.isActive ? 'success' : 'neutral'}
           />
         </View>
 
-        {/* Rol va oylik nom ostida: o'ng chetdagi ustunda ular ismni
-            qisqartirib yuborardi (uzun rol nomlari bor). */}
         <View className="flex-row flex-wrap items-center gap-2">
           <Badge label={labels.roles[user.role] ?? user.role} tone="primary" />
+          <Badge
+            label={
+              user.isOnline
+                ? t('users.presence.online')
+                : formatPresenceLabel(user, t, formatDateTime)
+            }
+            tone={user.isOnline ? 'success' : 'neutral'}
+          />
           {user.telephonyExtension ? (
             <Badge
               label={`${t('users.fields.telephonyExtension')}: ${user.telephonyExtension}`}
@@ -331,12 +346,12 @@ function UserSheet({
         />
         {user ? (
           <Select
-            label={t('common.fields.status')}
+            label={t('users.accountStatus.column')}
             value={isActive ? 'true' : 'false'}
             onChange={(value) => setIsActive(value === 'true')}
             options={[
-              { value: 'true', label: t('common.status.active') },
-              { value: 'false', label: t('common.status.inactive') },
+              { value: 'true', label: t('users.accountStatus.open') },
+              { value: 'false', label: t('users.accountStatus.blocked') },
             ]}
           />
         ) : null}

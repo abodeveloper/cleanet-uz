@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  LogOut,
   Menu,
   MoreHorizontal,
   ChevronsLeft,
@@ -32,7 +31,6 @@ import {
   useSidebarStore,
 } from '@/stores/sidebar-store';
 import { useTranslation } from '@/i18n';
-import { useLabels } from '@/i18n/useLabels';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -48,8 +46,7 @@ import { SubscriptionBanner } from '@/components/subscription/SubscriptionBanner
 import { SubscriptionBlockDialog } from '@/components/subscription/SubscriptionBlockDialog';
 import { useRealtimeStream } from '@/modules/notifications';
 import { SidebarBrand } from '@/components/common/SidebarBrand';
-import { PlatformBrand } from '@/components/common/PlatformBrand';
-import { UserAvatar } from '@/components/common/UserAvatar';
+import { SidebarUserCard } from '@/components/common/SidebarUserCard';
 import {
   Tooltip,
   TooltipContent,
@@ -327,16 +324,13 @@ function SidebarBody({
   onNavigate?: () => void;
   onLogout: () => void;
 }) {
-  const { t } = useTranslation();
-  const { roles } = useLabels();
-
   return (
     <div className="safe-top flex h-full min-h-0 flex-col bg-sidebar text-sidebar-foreground">
       <div
         className={cn(
           TOPBAR_ROW,
           'border-divider',
-          collapsed ? 'justify-center px-2' : 'gap-2 px-4',
+          collapsed ? 'justify-center px-2' : 'px-4',
         )}
       >
         <SidebarBrand collapsed={collapsed} user={user} />
@@ -352,69 +346,15 @@ function SidebarBody({
 
       <div
         className={cn(
-          'shrink-0 space-y-2 border-t border-divider',
+          'shrink-0 border-t border-divider',
           collapsed ? 'p-2.5' : 'p-3',
         )}
       >
-        {collapsed ? (
-          <>
-            <div className="flex justify-center">
-              <UserAvatar
-                avatarUrl={user?.avatarUrl}
-                fullName={user?.fullName ?? ''}
-                className="size-8"
-                fallbackClassName="bg-sidebar-accent text-xs font-medium text-sidebar-foreground"
-              />
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="mx-auto flex size-8 text-sidebar-foreground/45 hover:bg-sidebar-accent hover:text-sidebar-foreground"
-              onClick={onLogout}
-              title={t('common.logout')}
-            >
-              <LogOut className="size-4" />
-            </Button>
-            {user?.role !== 'super_admin' && (
-              <div className="border-t border-divider pt-2">
-                <PlatformBrand collapsed linkable />
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            <div className="flex items-center gap-2.5 rounded-lg bg-sidebar-accent px-2.5 py-2">
-              <UserAvatar
-                avatarUrl={user?.avatarUrl}
-                fullName={user?.fullName ?? ''}
-                className="size-8"
-                fallbackClassName="bg-background text-xs font-medium text-sidebar-foreground"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-sidebar-foreground">
-                  {user?.fullName}
-                </p>
-                <p className="truncate text-xs text-sidebar-foreground/45">
-                  {user ? roles[user.role] ?? user.role : ''}
-                </p>
-              </div>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 w-full justify-start px-2.5 text-sidebar-foreground/45 hover:bg-sidebar-accent hover:text-sidebar-foreground"
-              onClick={onLogout}
-            >
-              <LogOut className="size-4" />
-              {t('common.logout')}
-            </Button>
-            {user?.role !== 'super_admin' && (
-              <div className="border-t border-divider pt-2">
-                <PlatformBrand compact linkable />
-              </div>
-            )}
-          </>
-        )}
+        <SidebarUserCard
+          user={user}
+          collapsed={collapsed}
+          onLogout={onLogout}
+        />
       </div>
     </div>
   );
@@ -457,7 +397,7 @@ export function DashboardLayout() {
       <aside
         className={cn(
           'fixed inset-y-0 left-0 z-40 hidden overflow-hidden border-r border-divider transition-[width] duration-300 ease-in-out lg:block',
-          collapsed ? 'w-[72px]' : 'w-[248px]',
+          collapsed ? 'w-[72px]' : 'w-[280px]',
         )}
       >
         <SidebarBody
@@ -471,7 +411,7 @@ export function DashboardLayout() {
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent
           side="left"
-          className="w-[272px] border-0 bg-sidebar p-0 text-sidebar-foreground"
+          className="w-[300px] border-0 bg-sidebar p-0 text-sidebar-foreground"
         >
           <SheetHeader className="sr-only">
             <SheetTitle>{t('common.navigation')}</SheetTitle>
@@ -488,7 +428,7 @@ export function DashboardLayout() {
       <div
         className={cn(
           'transition-[padding-left] duration-300 ease-in-out',
-          collapsed ? 'lg:pl-[72px]' : 'lg:pl-[248px]',
+          collapsed ? 'lg:pl-[72px]' : 'lg:pl-[280px]',
         )}
       >
         <header className="safe-top sticky top-0 z-30 bg-header">

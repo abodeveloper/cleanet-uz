@@ -199,8 +199,9 @@ Bu hamma korxonaga kerak emas, shuning uchun har maydonning rejimi sozlanadi:
 
 **Yagona manba:** `backend/src/common/settings/field-rules.ts`
 (`COMPANY_FIELD_DEFAULTS`). Saqlash: `companies.field_rules` (JSONB).
-Defaultlar bugungi xatti-harakat: `intake_location` — off (yangi),
-`packaging_rack` va `warehouse_location` — required.
+Defaultlar: `intake_location`, `drying_location`, `packaging_rack` va
+`warehouse_location` — hammasi **required** (so‘raladi). Korxona
+o‘zi o‘chirishi yoki ixtiyoriy qilishi mumkin.
 
 - Sexdagi joy — `orders.intake_location`, qabulda, **buyurtma** darajasida.
 - Javon raqami — `order_items.rack_number`, qadoqlash yakunida, **buyum** darajasida.
@@ -747,7 +748,7 @@ KO'RSATADI, birorta oqimni o'zgartirmaydi. O'chirilsa menyu bandi yo'qoladi
 qoidalardan iqtibos keltirmaydi. Matn O'CHMAYDI.
 
 **Ruxsat:** `COMPANY_ACTIONS.RULES_EDIT` — sozlanadigan amal (default faqat
-rahbar, sozlamada operatorga berish mumkin). To'rtala ulash qoidasi shunga
+rahbar, sozlamada menejerga berish mumkin). To'rtala ulash qoidasi shunga
 ham taalluqli. O'QISH — hamma rolda.
 
 **Bildirishnoma AVTOMATIK emas.** Rahbar matnni bir necha marta tahrirlaydi;
@@ -1311,9 +1312,8 @@ HODISANI, jadval esa ISHNI yozadi.
   tug'ilmaydi — matn hammaga bir xil bajaruvchi matni.
 
 **Ruxsat:** `COMPANY_ACTIONS.LOSS_RESOLVE` — sozlanadigan amal (default
-faqat rahbar; sozlamada operator va kassirga berish mumkin: tovon
-haqida mijoz bilan gaplashadigan odam — operator, pulni chiqaradigan —
-kassir). To'rtala ulash qoidasi shunga ham taalluqli. Sozlamalar UI:
+faqat rahbar; sozlamada menejerga berish mumkin). To‘rtala ulash qoidasi
+shunga ham taalluqli. Sozlamalar UI:
 «Sozlamalar → Ish qoidalari → Yo'qotish ishini yuritish huquqi».
 
 **Sahifa `/losses`** — uch bo'lim (`Ochiq | Yopilgan | Hammasi`),

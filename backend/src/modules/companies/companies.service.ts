@@ -63,6 +63,7 @@ import {
 import { User } from '../../entities/user.entity';
 import { AuthService } from '../auth/auth.service';
 import { NotificationSettingsService } from '../notifications/notification-settings.service';
+import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { TelegramApiService } from '../telegram-bot/telegram-api.service';
 import { CreateCompanyDto, UpdateCompanyDto } from './dto/company.dto';
 import {
@@ -179,6 +180,7 @@ export class CompaniesService {
     private readonly platformTenant: PlatformTenantService,
     private readonly securityAudit: SecurityAuditService,
     private readonly notificationSettings: NotificationSettingsService,
+    private readonly platformSettings: PlatformSettingsService,
   ) {}
 
   private companyAuditSnapshot(company: Company): Record<string, unknown> {
@@ -662,7 +664,7 @@ export class CompaniesService {
     const health = await this.probeTelegramHealth(saved);
 
     return {
-      ...this.toCompanyProfileView(saved, health),
+      ...(await this.toCompanyProfileView(saved, health)),
       telegramBotSync: sync,
     };
   }
@@ -675,12 +677,12 @@ export class CompaniesService {
     );
   }
 
-  private publicApiBase(): string | null {
-    return process.env.PUBLIC_API_BASE_URL?.replace(/\/$/, '') || null;
+  private async publicApiBase(): Promise<string | null> {
+    return this.platformSettings.getPublicApiBaseUrl();
   }
 
-  private companyWebhookUrl(companyId: string): string | null {
-    const base = this.publicApiBase();
+  private async companyWebhookUrl(companyId: string): Promise<string | null> {
+    const base = await this.publicApiBase();
     return base ? `${base}/telegram/webhook/company/${companyId}` : null;
   }
 
@@ -728,14 +730,14 @@ export class CompaniesService {
       };
     }
 
-    const url = this.companyWebhookUrl(company.id);
+    const url = await this.companyWebhookUrl(company.id);
     let webhookOk: boolean | null = null;
     let webhookMessage: string | null = null;
 
     if (!url) {
       webhookOk = false;
       webhookMessage =
-        'PUBLIC_API_BASE_URL sozlanmagan — webhook avtomatik ulanmadi. Profil (nom/description) baribir yangilanadi.';
+        'Ulanish avtomatik sozlanmadi — Cleanet yordamiga murojaat qiling.';
     } else {
       const webhook = await this.telegramApi.setWebhook(url, secret, token);
       webhookOk = webhook.ok;
@@ -850,12 +852,12 @@ export class CompaniesService {
       };
     }
 
-    const expectedUrl = this.companyWebhookUrl(company.id);
+    const expectedUrl = await this.companyWebhookUrl(company.id);
     if (!expectedUrl) {
       return {
         status: 'no_public_url',
         detail:
-          'PUBLIC_API_BASE_URL yo‘q — avtomatik webhook ishlamaydi (ngrok/production URL qo‘ying).',
+          'Ulanish sozlanmagan — Cleanet yordamiga murojaat qiling.',
         telegramUrl: null,
         lastErrorMessage: null,
       };
@@ -897,23 +899,27 @@ export class CompaniesService {
       };
     }
 
-    // URL to‘g‘ri — oxirgi Telegram xatosi eski bo‘lishi mumkin (restart/ngrok).
-    // Endpoint ishlayotgan bo‘lsa status "ok"; detail da ogohlantirish qoladi.
+    /*
+     * URL to‘g‘ri = ulanish sozlangan. Telegram `last_error_message` ni
+     * muvaffaqiyatli yetkazishdan KEYIN ham saqlab qoladi (masalan, eski
+     * 502 / tunnel uzilishi) — bu JORIY nosozlik emas. Bot ishlayotgan
+     * bo‘lsa ham qizil xato ko‘rsatmaslik uchun bu yerda yutib yuboriladi.
+     */
     return {
       status: 'ok',
-      detail: lastError
-        ? `Webhook ulangan. Telegram oxirgi eslatmasi: ${lastError} (botga /start yuborib yangilang)`
-        : 'Webhook to‘g‘ri ulangan.',
+      detail: 'Webhook to‘g‘ri ulangan.',
       telegramUrl,
-      lastErrorMessage: lastError,
+      lastErrorMessage: null,
     };
   }
 
-  private toCompanyProfileView(company: Company, health?: TelegramBotHealth) {
+  private async toCompanyProfileView(
+    company: Company,
+    health?: TelegramBotHealth,
+  ) {
     const hasBot = companyHasCustomerBot(company);
     const token = company.telegramBotToken?.trim() || null;
     const secret = company.telegramWebhookSecret?.trim() || null;
-    const publicBase = this.publicApiBase();
     return {
       id: company.id,
       name: company.name,
@@ -946,11 +952,8 @@ export class CompaniesService {
       telegramBotTokenConfigured: Boolean(token),
       telegramBotTokenHint: token ? this.maskSecret(token) : null,
       telegramWebhookSecretConfigured: Boolean(secret),
-      telegramWebhookSecretHint: secret ? this.maskSecret(secret) : null,
-      telegramWebhookPath: `/telegram/webhook/company/${company.id}`,
-      telegramWebhookUrl: publicBase
-        ? `${publicBase}/telegram/webhook/company/${company.id}`
-        : null,
+      // Secret hint va to‘liq webhook URL tenant UI da ko‘rsatilmaydi —
+      // tizim o‘zi ulaydi; faqat holat badge’i yetarli.
       telegramBotDeepLink: companyBotDeepLink(company.telegramBotUsername),
       telegramBotHealth: health ?? null,
     };
@@ -1150,7 +1153,7 @@ export class CompaniesService {
       this.domainAudit.findRecentForCompany(companyId, 8),
     ]);
 
-    const profileView = this.toCompanyProfileView(company, health);
+    const profileView = await this.toCompanyProfileView(company, health);
     const telephonyCredentialsConfigured = Boolean(
       company.telephonyApiKey?.trim() && company.telephonyApiSecret?.trim(),
     );
@@ -1221,7 +1224,7 @@ export class CompaniesService {
           username: profileView.telegramBotUsername,
           health: profileView.telegramBotHealth,
           tokenConfigured: profileView.telegramBotTokenConfigured,
-          webhookUrl: profileView.telegramWebhookUrl,
+          webhookConfigured: profileView.telegramWebhookSecretConfigured,
         },
         telephony: {
           enabled: company.telephonyEnabled,

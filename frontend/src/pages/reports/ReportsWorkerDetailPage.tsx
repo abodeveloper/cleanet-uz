@@ -10,11 +10,15 @@ import { Button } from '@/components/ui/button';
 import { useWorkforceDetail } from '@/modules/reports';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
+import { canAccessFinance } from '@/lib/role-access';
+import { useAuthStore } from '@/stores/auth-store';
 import { WorkerDetailStats } from '@/components/reports';
 
 export function ReportsWorkerDetailPage() {
   const { t } = useTranslation();
   const { roles } = useLabels();
+  const role = useAuthStore((s) => s.user?.role);
+  const canOpenPayrollAccount = canAccessFinance(role);
   const { workerId } = useParams<{ workerId: string }>();
   const [range, setRange] = useState<DateRangeValue>({
     period: 'thisMonth',
@@ -36,7 +40,7 @@ export function ReportsWorkerDetailPage() {
         action={
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
             <DateRangeFilter value={range} onChange={setRange} variant="solid" />
-            {workerId ? (
+            {workerId && canOpenPayrollAccount ? (
               <Button variant="outline" className="w-full sm:w-auto" asChild>
                 <Link to={`/payroll/accounts/${workerId}`}>
                   <HandCoins className="size-4" />

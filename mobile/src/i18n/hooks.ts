@@ -47,6 +47,7 @@ export function useLabels() {
       roles: {
         super_admin: t('roles.super_admin'),
         company_admin: t('roles.company_admin'),
+        manager: t('roles.manager'),
         operator: t('roles.operator'),
         cashier: t('roles.cashier'),
         driver: t('roles.driver'),
@@ -90,6 +91,7 @@ export function useLabels() {
       creatableRoles: (
         [
           'operator',
+          'manager',
           'cashier',
           'driver',
           'on_site_washer',

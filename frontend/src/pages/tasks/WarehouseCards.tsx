@@ -17,6 +17,7 @@ import {
   useOrderFormData,
   resolveRetrievalDate,
   warehouseOriginSlot,
+  physicalLocationIcon,
 } from "@/modules/orders";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
@@ -91,7 +92,7 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
   const previousWarehouseSlot = warehouseOriginSlot(
     order.previousWarehouseLocation,
   );
-  const canManage = role === "operator" || role === "company_admin";
+  const canManage = role === "operator" || role === "manager" || role === "company_admin";
   const canConfirm = canDoAction(
     role,
     "warehouse_dispatch",
@@ -288,7 +289,7 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
           ) : null}
           {order.warehouseLocation ? (
             <InfoRow
-              icon={Archive}
+              icon={physicalLocationIcon("warehouse_location")}
               iconTone="green"
               label={t("tasks.warehouse.locationLabel")}
               value={order.warehouseLocation}

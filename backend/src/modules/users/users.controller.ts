@@ -30,7 +30,7 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.OPERATOR)
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR)
   @ApiOperation({ summary: "Korxona xodimlari ro'yxati" })
   findAll(@Query() query: UsersListQueryDto) {
     return this.usersService.findAll(query);

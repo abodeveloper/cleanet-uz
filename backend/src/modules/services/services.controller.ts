@@ -25,13 +25,13 @@ export class ServicesController {
   constructor(private readonly servicesService: ServicesService) {}
 
   @Get()
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   findAll(@Query() query: ServicesListQueryDto) {
     return this.servicesService.findAll(query);
   }
 
   @Get(':id')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN, UserRole.DRIVER)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN, UserRole.DRIVER)
   findOne(@Param('id') id: string) {
     return this.servicesService.findOne(id);
   }

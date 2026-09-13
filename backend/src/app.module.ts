@@ -38,6 +38,7 @@ import { PlatformSettingsModule } from './modules/platform-settings/platform-set
 import { PlatformDashboardModule } from './modules/platform-dashboard/platform-dashboard.module';
 import { PlatformAuditModule } from './modules/platform-audit/platform-audit.module';
 import { AiAssistantModule } from './modules/ai-assistant/ai-assistant.module';
+import { SmsModule } from './modules/sms/sms.module';
 import { CommonModule } from './common/common.module';
 import { SecurityAuditModule } from './common/services/security-audit.module';
 
@@ -76,6 +77,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     TelegramBotModule,
     TelephonyModule,
     AiAssistantModule,
+    SmsModule,
   ],
   controllers: [AppController],
   providers: [

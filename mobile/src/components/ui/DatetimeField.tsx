@@ -7,6 +7,7 @@ import { Platform, View } from 'react-native';
 import { useFormatDate, useTranslation } from '~/i18n';
 import {
   fromDatetimeLocalValue,
+  fromDateLocalValue,
   fromPickedDate,
   toDatetimeLocalValue,
 } from '~/lib/format-date';
@@ -194,6 +195,46 @@ export function DatetimeField({
       onPicked={(date) =>
         onChange(toDatetimeLocalValue(fromPickedDate(date) ?? ''))
       }
+      onClear={value ? () => onChange('') : undefined}
+    />
+  );
+}
+
+/**
+ * Kunlik muddat (`YYYY-MM-DD`) — qarz qaytarish va'dasi.
+ * Soat so'ralmaydi; saqlashda kun oxiri (Toshkent) yoziladi.
+ */
+export function DateLocalField({
+  label,
+  hint,
+  error,
+  value,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  error?: string;
+  value: string;
+  onChange: (localValue: string) => void;
+}) {
+  const { formatDate } = useFormatDate();
+  const iso = value ? fromDateLocalValue(value) : undefined;
+  const picked = iso ? new Date(iso) : new Date();
+
+  return (
+    <PickerField
+      label={label}
+      hint={hint}
+      error={error}
+      mode="date"
+      value={picked}
+      display={value ? formatDate(picked) : ''}
+      onPicked={(date) => {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        onChange(`${y}-${m}-${d}`);
+      }}
       onClear={value ? () => onChange('') : undefined}
     />
   );

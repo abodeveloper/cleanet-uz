@@ -20,6 +20,7 @@ export class AiAssistantController {
   @Roles(
     UserRole.SUPER_ADMIN,
     UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
     UserRole.OPERATOR,
     UserRole.CASHIER,
     UserRole.DRIVER,

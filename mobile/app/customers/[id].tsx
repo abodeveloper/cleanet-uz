@@ -56,8 +56,8 @@ import {
 } from '~/i18n';
 import { formatMoney, toNumberValue } from '~/lib/format';
 import {
-  fromDatetimeLocalValue,
-  toDatetimeLocalValue,
+  fromDateLocalValue,
+  toDateLocalValue,
 } from '~/lib/format-date';
 import { canCreateOrder, canManageCustomers, canRepayDebt } from '~/lib/role-access';
 import { useInfiniteList } from '~/lib/use-infinite-list';
@@ -91,7 +91,7 @@ export default function CustomerDetailScreen() {
   const updateDue = useUpdateDebtDue(id ?? '');
   const { autoLimit } = useWaiverSettings();
   // Qarz to'lash / va'da sanasi — rahbar va kassir (moliya), web bilan bir xil.
-  const initialDue = toDatetimeLocalValue(customer?.debtDueAt ?? null);
+  const initialDue = toDateLocalValue(customer?.debtDueAt ?? null);
 
   useEffect(() => {
     if (!repayOpen || !customer) return;
@@ -105,7 +105,7 @@ export default function CustomerDetailScreen() {
     setWaiveType('');
     setWaiveReason('');
     setValidationAttempted(false);
-    setDue(toDatetimeLocalValue(customer.debtDueAt ?? null));
+    setDue(toDateLocalValue(customer.debtDueAt ?? null));
   }, [repayOpen, customer?.debtBalance, customer?.debtDueAt, customer]);
 
   const [editOpen, setEditOpen] = useState(false);
@@ -603,7 +603,7 @@ export default function CustomerDetailScreen() {
                   onSuccess: () => {
                     if (dueChanged) {
                       updateDue.mutate(
-                        fromDatetimeLocalValue(due) ?? null,
+                        fromDateLocalValue(due) ?? null,
                         { onSuccess: done },
                       );
                     } else {
@@ -615,7 +615,7 @@ export default function CustomerDetailScreen() {
               return;
             }
             if (dueChanged) {
-              updateDue.mutate(fromDatetimeLocalValue(due) ?? null, {
+              updateDue.mutate(fromDateLocalValue(due) ?? null, {
                 onSuccess: done,
               });
             }

@@ -22,6 +22,7 @@ import {
   EmptyState,
   ListToolbar,
   ConfirmDialog,
+  DateRangeFilter,
 } from "@/components/common";
 import { HandoverConfirmDialog } from "@/components/payments/HandoverConfirmDialog";
 import { TaskCardOrderRef } from "@/pages/tasks/taskCardParts";
@@ -33,6 +34,10 @@ import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn, formatMoney } from "@/lib/utils";
 import { mediaUrl } from "@/lib/media-url";
+import {
+  isInstantInDateRangeBounds,
+  resolveDateRangeBounds,
+} from "@/lib/resolve-date-range";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import type { PendingHandoverPayment } from "@/modules/payments";
@@ -433,10 +438,23 @@ function DriverHandoverCard({
 export function CashHandoverPage() {
   const { t } = useTranslation();
   const { data: payments, isLoading } = usePendingHandovers();
-  const filters = useListFilters({ driver: "" }, 300, undefined, {
-    persistSearchInUrl: true,
-  });
+  const filters = useListFilters(
+    { driver: "", period: "", dateFrom: "", dateTo: "" },
+    300,
+    undefined,
+    { persistSearchInUrl: true },
+  );
   const [page, setPage] = useState(1);
+
+  const dateRangeValue = {
+    period: filters.filters.period,
+    dateFrom: filters.filters.dateFrom,
+    dateTo: filters.filters.dateTo,
+  };
+  const dateBounds = useMemo(
+    () => resolveDateRangeBounds(dateRangeValue),
+    [dateRangeValue.period, dateRangeValue.dateFrom, dateRangeValue.dateTo],
+  );
 
   const driverOptions = useMemo(() => {
     if (!payments?.length) return [];
@@ -461,6 +479,7 @@ export function CashHandoverPage() {
     const filtered = payments.filter((p) => {
       if (driverFilter && p.collectedBy?.fullName !== driverFilter)
         return false;
+      if (!isInstantInDateRangeBounds(p.createdAt, dateBounds)) return false;
       if (!search) return true;
       const hay = [
         String(p.order.orderNumber),
@@ -486,7 +505,12 @@ export function CashHandoverPage() {
       const nameB = b[0]?.collectedBy?.fullName ?? "";
       return nameA.localeCompare(nameB);
     });
-  }, [payments, filters.filters.driver, filters.params.search]);
+  }, [
+    payments,
+    filters.filters.driver,
+    filters.params.search,
+    dateBounds,
+  ]);
 
   const totalGroups = allGroups.length;
   const totalPages = Math.max(1, Math.ceil(totalGroups / PAGE_SIZE));
@@ -594,6 +618,15 @@ export function CashHandoverPage() {
           search={filters.search}
           onSearchChange={(v) => handleFilterChange(() => filters.setSearch(v))}
           searchPlaceholder={t("cashHandover.searchPlaceholder")}
+          dateFilter={
+            <DateRangeFilter
+              value={dateRangeValue}
+              onChange={(value) =>
+                handleFilterChange(() => filters.setFilters(value))
+              }
+              label={t("common.dateFilter.byPayment")}
+            />
+          }
           filters={
             driverOptions.length
               ? [
@@ -622,7 +655,10 @@ export function CashHandoverPage() {
           icon={ClipboardList}
         />
       ) : !allGroups.length ? (
-        <EmptyState title={t("common.search.noResults")} />
+        <EmptyState
+          title={t("common.emptyFiltered.title")}
+          description={t("common.emptyFiltered.description")}
+        />
       ) : (
         <>
           <div className="space-y-4">

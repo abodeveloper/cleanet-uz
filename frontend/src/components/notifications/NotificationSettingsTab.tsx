@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { ChevronRight, Loader2, Info } from 'lucide-react';
+import { ChevronRight, Loader2 } from 'lucide-react';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
 import { cn } from '@/lib/utils';
+import { InfoCallout, LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -12,11 +13,22 @@ import {
   type NotificationTopicSetting,
   type NotificationChannelKey,
   type NotificationPreferences,
+  type NotificationSettingsResponse,
 } from '@/modules/notifications';
 
 const CHANNELS: NotificationChannelKey[] = ['in_app', 'sms', 'telegram'];
 const ROW_GRID =
   'grid grid-cols-[1fr_repeat(3,3.25rem)] items-center gap-1 sm:grid-cols-[1fr_repeat(3,4rem)]';
+
+function prefsFromSettings(
+  data: NotificationSettingsResponse,
+): NotificationPreferences {
+  const values: NotificationPreferences = {};
+  for (const topic of data.topics) {
+    values[topic.key] = { ...topic.values };
+  }
+  return values;
+}
 
 function ChannelCells({
   topic,
@@ -184,16 +196,13 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
   const { t } = useTranslation();
   const { data, isLoading } = useNotificationSettings(active);
   const update = useUpdateNotificationSettings();
-  const [prefs, setPrefs] = useState<NotificationPreferences>({});
+  const [prefs, setPrefs] = useState<NotificationPreferences>(() =>
+    data ? prefsFromSettings(data) : {},
+  );
 
   // Serverdan kelgan sozlamalar formaga ko'chiriladi (har yangilanishda).
   useOnValueChange(data, (next) => {
-    if (!next) return;
-    const values: NotificationPreferences = {};
-    for (const topic of next.topics) {
-      values[topic.key] = { ...topic.values };
-    }
-    setPrefs(values);
+    if (next) setPrefs(prefsFromSettings(next));
   });
 
   const toggle = (
@@ -213,11 +222,7 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
   };
 
   if (isLoading || !data) {
-    return (
-      <div className="flex items-center justify-center py-16 text-muted-foreground">
-        <Loader2 className="size-5 animate-spin" />
-      </div>
-    );
+    return <LoadingState bare />;
   }
 
   const staff = data.topics.filter((tp) => tp.audience === 'staff');
@@ -225,10 +230,9 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-start gap-2 rounded-lg bg-primary/5 px-3 py-2.5 text-xs text-muted-foreground">
-        <Info className="mt-0.5 size-3.5 shrink-0 text-primary" />
-        <span>{t('notificationSettings.providerHint')}</span>
-      </div>
+      <InfoCallout tone="primary">
+        {t('notificationSettings.providerHint')}
+      </InfoCallout>
 
       <TopicGroup
         titleKey="notificationSettings.audiences.staff"

@@ -688,6 +688,49 @@ export interface WarehouseCounts {
   inStorage: number;
 }
 
+/** Sex joylari bo‘limlari — ombor «Omborda» jufti. */
+export type WorkshopLocationSection =
+  | 'drying'
+  | 'packaging_rack'
+  | 'intake';
+
+export interface WorkshopLocationCounts {
+  drying: number;
+  packagingRack: number;
+  intake: number;
+}
+
+/** Sex joylaridagi bitta buyum (zaxira kartasi). */
+export interface WorkshopLocationItem {
+  id: string;
+  shortId: string;
+  itemStatus: string;
+  orderNumber: number;
+  orderId: string;
+  orderType?: string | null;
+  orderIsUrgent?: boolean;
+  orderUrgentReason?: string | null;
+  orderPromisedAt?: string | null;
+  customerFullName: string;
+  customerPhone?: string | null;
+  serviceName: string;
+  serviceId: string;
+  unitType: string | null;
+  quantity: number;
+  area: string | null;
+  width: string | null;
+  length: string | null;
+  rackNumber: string | null;
+  dryingLocation: string | null;
+  intakeLocation: string | null;
+  /** Joriy bo‘limdagi joy kodi. */
+  slotCode: string | null;
+  isRewash?: boolean;
+  createdAt?: string;
+  washedAt?: string | null;
+  packagedAt?: string | null;
+}
+
 /** «Ish jarayoni» menyusidagi navbat badge'lari. */
 /**
  * Buyurtmalar ro'yxati ustidagi chiplar uchun sonlar — uch o'q bo'yicha

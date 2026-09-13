@@ -20,6 +20,9 @@ export type {
   IntakeOrder,
   WarehouseOrder,
   WarehouseCounts,
+  WorkshopLocationItem,
+  WorkshopLocationCounts,
+  WorkshopLocationSection,
   OperatorReadyCounts,
   OpsQueueCounts,
   PickupLinePayload,
@@ -59,6 +62,7 @@ export {
   useDryingLocations,
   useIntakeLocations,
   useWarehouseLocations,
+  useWorkshopLocationCounts,
   useItemRewashHistory,
   useItemDetail,
   useCreateOrder,
@@ -178,6 +182,10 @@ export {
   type PhysicalLocationEntry,
 } from './utils/physical-locations';
 export {
+  PHYSICAL_LOCATION_ICONS,
+  physicalLocationIcon,
+} from './utils/physical-location-icons';
+export {
   isOrderInWarehouse,
   physicalPlaceLabelKey,
   physicalStateHintKey,
@@ -191,6 +199,12 @@ export {
   type ResolvedRetrievalDate,
   type RetrievalDateSource,
 } from './utils/warehouse-retrieval';
+export {
+  resolveDeadlineDisplayLines,
+  type DeadlineDisplayKind,
+  type DeadlineDisplayLine,
+  type DeadlineDisplayOrder,
+} from './utils/order-deadline-display';
 export {
   WAREHOUSE_ORIGIN_MARKER,
   hasWarehouseOrigin,

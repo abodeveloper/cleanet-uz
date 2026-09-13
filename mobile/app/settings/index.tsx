@@ -18,7 +18,6 @@ import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { authApi } from '@/modules/auth/api/auth.api';
 import { queryKeys } from '~/api';
-import { AppearancePanel } from '~/components/app/AppearancePanel';
 import {
   Avatar,
   Badge,
@@ -221,10 +220,6 @@ export default function SettingsScreen() {
             />
           </ListGroup>
         ) : null}
-
-        <ListGroup title={t('settings.tabs.appearance')}>
-          <AppearancePanel />
-        </ListGroup>
       </Screen>
     </>
   );

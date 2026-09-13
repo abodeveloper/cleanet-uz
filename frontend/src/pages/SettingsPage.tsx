@@ -9,15 +9,12 @@ import {
   ClipboardList,
   Coins,
   History,
-  LayoutGrid,
   MapPin,
   Warehouse,
-  Wind,
   Timer,
   ImagePlus,
   KeyRound,
   Link2,
-  Palette,
   CalendarClock,
   TriangleAlert,
   ReceiptText,
@@ -26,6 +23,7 @@ import {
   Settings,
   ShieldCheck,
   Archive,
+  Sun,
   Trash2,
   Unlink,
   User,
@@ -34,6 +32,8 @@ import {
   Bot,
   Loader2,
   Sparkles,
+  MessageSquare,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -47,6 +47,7 @@ import {
   useIntakeLocations,
   usePackagingRacks,
   useWarehouseLocations,
+  physicalLocationIcon,
 } from "@/modules/orders";
 import {
   profileSchema,
@@ -74,13 +75,16 @@ import {
   PageHeader,
   CompanyLogo,
   SectionHeader,
+  InfoCallout,
   UserAvatar,
 } from "@/components/common";
 import {
   PlatformAiTab,
   PlatformBotTab,
   PlatformContactsTab,
+  PlatformSmsTab,
 } from "@/components/platform";
+import { CustomerBotTab } from "@/components/settings/CustomerBotTab";
 import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -100,10 +104,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { PreferencesPanel } from "@/components/preferences";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import type { FieldMode } from "@/lib/field-rules";
+import { DEFAULT_FIELD_MODES } from "@/lib/field-rules";
 import {
   emptyActionForm,
   type StoredActionPermissions,
@@ -113,18 +117,23 @@ import { useUrlTabs } from "@/hooks/useUrlTabs";
 import { telegramBenefitKeys } from "@/lib/telegram-bot-caps";
 
 // Chap tomonda vertikal navigatsiya (desktop), mobil'da tepada gorizontal scroll.
+// Active uslub asosiy sidebar bilan bir xil: yumshoq primary fon + yashil ikonka.
 const settingsNavList =
   "flex w-full gap-1 overflow-x-auto rounded-xl bg-card p-1.5 shadow-[var(--shadow-card)] lg:w-52 lg:shrink-0 lg:flex-col lg:overflow-visible lg:p-2";
 
 // «Platforma» bitta tab edi — endi uchta. Eski havola boshlang'ich tabga
 // tashlab yubormasin.
-const LEGACY_TAB_ALIASES = { platform: "platform-bot" } as const;
+const LEGACY_TAB_ALIASES = {
+  platform: "platform-bot",
+  // Til/tema navbar va avatar sheet'da — eski havola profilga tushadi.
+  appearance: "profile",
+} as const;
 
 const settingsNavGroup =
   "hidden px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/70 first:pt-1 lg:block";
 
 const settingsNavItem =
-  "group flex min-h-9 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground dark:text-foreground/60 dark:hover:bg-white/5 dark:hover:text-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm lg:w-full lg:justify-start";
+  "relative flex min-h-9 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground dark:text-foreground/60 dark:hover:bg-white/5 dark:hover:text-foreground data-[state=active]:bg-primary/10 data-[state=active]:font-medium data-[state=active]:text-foreground data-[state=active]:shadow-none [&_svg]:text-muted-foreground/60 hover:[&_svg]:text-foreground data-[state=active]:[&_svg]:text-primary lg:w-full lg:justify-start lg:before:absolute lg:before:left-0 lg:before:top-1/2 lg:before:h-5 lg:before:w-[3px] lg:before:-translate-y-1/2 lg:before:rounded-r-full lg:before:bg-primary lg:before:opacity-0 lg:before:content-[''] lg:data-[state=active]:before:opacity-100";
 
 // Label/qiymat qatori (rol, korxona, obuna va h.k.).
 function InfoLine({
@@ -287,10 +296,18 @@ function readFieldRules(
   stored?: Record<string, string>,
 ): Record<(typeof LOCATION_FIELDS)[number], FieldMode> {
   return {
-    intake_location: (stored?.intake_location as FieldMode) ?? "off",
-    drying_location: (stored?.drying_location as FieldMode) ?? "required",
-    packaging_rack: (stored?.packaging_rack as FieldMode) ?? "required",
-    warehouse_location: (stored?.warehouse_location as FieldMode) ?? "required",
+    intake_location:
+      (stored?.intake_location as FieldMode) ??
+      DEFAULT_FIELD_MODES.intake_location,
+    drying_location:
+      (stored?.drying_location as FieldMode) ??
+      DEFAULT_FIELD_MODES.drying_location,
+    packaging_rack:
+      (stored?.packaging_rack as FieldMode) ??
+      DEFAULT_FIELD_MODES.packaging_rack,
+    warehouse_location:
+      (stored?.warehouse_location as FieldMode) ??
+      DEFAULT_FIELD_MODES.warehouse_location,
   };
 }
 
@@ -341,15 +358,95 @@ function readDryingLocations(stored?: {
 
 
 /**
- * Chiziqli joylar kartasi — sexdagi joy, quritish va ombor joylari
- * uchun BITTA komponent: ularning sozlamasi bir xil (joylar soni),
- * faqat matnlari boshqacha.
- *
- * Ko'rinish tanlovi ataylab yo'q: bu javonlar har doim bitta qatordan
- * iborat, bo'lmagan tanlovni ko'rsatish chalg'itardi.
- *
- * `withExpress` — «tezkor uchun» belgilari. Omborda u YO'Q: buyum u
- * yerda ish tugagach yotadi, tezlik tushunchasi qolmagan.
+ * Joy sxemasi sozlamalari — umumiy panel qobig‘i.
+ * LinearSlotsCard va qadoqlash javoni bir xil uslubda chiziladi.
+ */
+function SlotSettingsPanel({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "overflow-hidden rounded-xl border border-border/60 bg-muted/20",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+function SlotSettingsPanelHead({
+  title,
+  hint,
+  trailing,
+}: {
+  title: string;
+  hint?: string;
+  trailing?: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-border/50 px-4 py-3.5 dark:border-white/10">
+      <div className="min-w-0 space-y-1">
+        <p className="text-sm font-medium leading-snug tracking-tight">{title}</p>
+        {hint ? (
+          <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>
+        ) : null}
+      </div>
+      {trailing ? <div className="shrink-0 pt-0.5">{trailing}</div> : null}
+    </div>
+  );
+}
+
+function SlotCodeChip({
+  code,
+  active,
+  onClick,
+  interactive,
+}: {
+  code: string;
+  active?: boolean;
+  onClick?: () => void;
+  interactive?: boolean;
+}) {
+  const className = cn(
+    "inline-flex h-9 min-w-9 items-center justify-center rounded-md border px-2.5 text-xs font-semibold tabular-nums tracking-wide shadow-sm transition-colors",
+    active
+      ? "border-amber-500/50 bg-amber-500/20 text-amber-900 ring-1 ring-amber-500/25 dark:text-amber-200"
+      : "border-border bg-card text-foreground dark:border-white/18 dark:bg-background",
+    interactive &&
+      !active &&
+      "hover:border-primary/40 hover:bg-primary/5 hover:text-foreground",
+    interactive && active && "hover:bg-amber-500/30",
+  );
+
+  if (interactive && onClick) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={active}
+        className={className}
+      >
+        {code}
+      </button>
+    );
+  }
+
+  return <span className={className}>{code}</span>;
+}
+
+function SlotOutsideCallout({ message }: { message: string }) {
+  return <InfoCallout tone="warning">{message}</InfoCallout>;
+}
+
+/**
+ * Chiziqli joylar kartasi — sexdagi joy, quritish va ombor.
+ * Ko‘rinish tanlovi yo‘q (har doim chiziqli). `withExpress` — tezkor joylar.
  */
 function LinearSlotsCard({
   control,
@@ -394,87 +491,109 @@ function LinearSlotsCard({
               });
             return (
               <div className="space-y-4">
-                <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0 space-y-1">
-                    <p className="text-sm font-medium leading-snug">
-                      {t(key("enabled"))}
-                    </p>
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      {t(key("enabledHint"))}
-                    </p>
-                  </div>
-                  <Switch
-                    checked={field.value.enabled}
-                    onCheckedChange={(enabled) =>
-                      field.onChange({ ...field.value, enabled })
+                <SlotSettingsPanel>
+                  <SlotSettingsPanelHead
+                    title={t(key("enabled"))}
+                    hint={t(key("enabledHint"))}
+                    trailing={
+                      <Switch
+                        checked={field.value.enabled}
+                        onCheckedChange={(enabled) =>
+                          field.onChange({ ...field.value, enabled })
+                        }
+                      />
                     }
                   />
-                </div>
+                </SlotSettingsPanel>
 
                 {field.value.enabled ? (
                   <>
-                    <div className="space-y-1.5 rounded-xl border border-border/60 bg-muted/20 px-4 py-3.5">
-                      <p className="text-sm font-medium leading-snug">
-                        {t(key("slots"))}
-                      </p>
-                      <p className="text-xs leading-relaxed text-muted-foreground">
-                        {t(key("slotsHint"))}
-                      </p>
-                      <Input
-                        type="number"
-                        min={1}
-                        max={26}
-                        value={field.value.rows}
-                        onChange={(e) =>
-                          field.onChange({ ...field.value, rows: e.target.value })
-                        }
-                        className="h-9 w-24"
+                    <SlotSettingsPanel>
+                      <SlotSettingsPanelHead
+                        title={t(key("slots"))}
+                        hint={t(key("slotsHint"))}
                       />
-                    </div>
+                      <div className="space-y-3 px-4 py-4">
+                        <div className="flex flex-wrap items-end gap-3">
+                          <div className="space-y-1.5">
+                            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                              {t(key("slotsCountLabel"))}
+                            </p>
+                            <Input
+                              type="number"
+                              min={1}
+                              max={26}
+                              value={field.value.rows}
+                              onChange={(e) =>
+                                field.onChange({
+                                  ...field.value,
+                                  rows: e.target.value,
+                                })
+                              }
+                              className="h-11 w-28 text-base font-semibold tabular-nums"
+                            />
+                          </div>
+                          {codes.length > 0 ? (
+                            <div className="min-w-0 flex-1 space-y-1.5">
+                              <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                                {t(key("previewLabel"), { count: codes.length })}
+                              </p>
+                              <div className="flex flex-wrap gap-1.5">
+                                {codes.map((code) => (
+                                  <SlotCodeChip key={code} code={code} />
+                                ))}
+                              </div>
+                            </div>
+                          ) : null}
+                        </div>
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          {t(key("multiHint"))}
+                        </p>
+                      </div>
+                    </SlotSettingsPanel>
 
                     {withExpress && codes.length > 0 ? (
-                      <div className="space-y-2 rounded-xl border border-border/60 bg-muted/20 px-4 py-3.5">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          {t(key("expressTitle"))}
-                        </p>
-                        <p className="text-xs leading-relaxed text-muted-foreground">
-                          {t(key("expressHint"))}
-                        </p>
-                        <div className="flex flex-wrap gap-1.5 pt-1">
-                          {codes.map((code) => {
-                            const on = field.value.express.includes(code);
-                            return (
-                              <button
-                                key={code}
-                                type="button"
-                                onClick={() => toggleExpress(code)}
-                                aria-pressed={on}
-                                className={cn(
-                                  "h-9 min-w-9 rounded-lg border px-2 text-xs font-semibold transition-colors",
-                                  on
-                                    ? "border-amber-500/60 bg-amber-500/20 text-amber-700 dark:text-amber-400"
-                                    : "border-border/60 bg-background text-muted-foreground hover:bg-muted/50",
-                                )}
-                              >
-                                {code}
-                              </button>
-                            );
-                          })}
+                      <SlotSettingsPanel>
+                        <div className="border-b border-border/50 px-4 py-3.5 dark:border-white/10">
+                          <div className="flex items-start gap-2.5">
+                            <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                              <Zap className="size-3.5" strokeWidth={2} />
+                            </span>
+                            <div className="min-w-0 space-y-1">
+                              <p className="text-sm font-medium leading-snug tracking-tight">
+                                {t(key("expressTitle"))}
+                              </p>
+                              <p className="text-xs leading-relaxed text-muted-foreground">
+                                {t(key("expressHint"))}
+                              </p>
+                            </div>
+                          </div>
                         </div>
-                      </div>
+                        <div className="flex flex-wrap gap-1.5 px-4 py-4">
+                          {codes.map((code) => (
+                            <SlotCodeChip
+                              key={code}
+                              code={code}
+                              interactive
+                              active={field.value.express.includes(code)}
+                              onClick={() => toggleExpress(code)}
+                            />
+                          ))}
+                        </div>
+                      </SlotSettingsPanel>
                     ) : null}
 
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      {t(key("multiHint"))}
-                    </p>
                     {outside?.length ? (
-                      <p className="text-xs leading-relaxed text-amber-600 dark:text-amber-500">
-                        {t("settings.company.packagingRacks.outsideWarning", {
-                          slots: outside
-                            .map((slot) => `${slot.code} (${slot.itemCount})`)
-                            .join(", "),
-                        })}
-                      </p>
+                      <SlotOutsideCallout
+                        message={t(
+                          "settings.company.packagingRacks.outsideWarning",
+                          {
+                            slots: outside
+                              .map((slot) => `${slot.code} (${slot.itemCount})`)
+                              .join(", "),
+                          },
+                        )}
+                      />
                     ) : null}
                   </>
                 ) : null}
@@ -508,7 +627,6 @@ export function SettingsPage() {
         "profile",
         "password",
         "telegram",
-        "appearance",
         "company",
         "work-rules",
         "retention",
@@ -523,13 +641,13 @@ export function SettingsPage() {
           "profile",
           "password",
           "telegram",
-          "appearance",
           "platform-bot",
           "platform-contacts",
           "platform-rules",
           "platform-ai",
+          "platform-sms",
         ] as const)
-      : (["profile", "password", "telegram", "appearance"] as const);
+      : (["profile", "password", "telegram"] as const);
   const [tab, setTab] = useUrlTabs(
     "tab",
     settingsTabs,
@@ -602,10 +720,10 @@ export function SettingsPage() {
       itemRemovePermissions: emptyActionForm(undefined, "order_item_remove"),
       rulesEditPermissions: emptyActionForm(undefined, "rules_edit"),
       fieldRules: {
-        intake_location: "off",
-        drying_location: "required",
-        packaging_rack: "required",
-        warehouse_location: "required",
+        intake_location: DEFAULT_FIELD_MODES.intake_location,
+        drying_location: DEFAULT_FIELD_MODES.drying_location,
+        packaging_rack: DEFAULT_FIELD_MODES.packaging_rack,
+        warehouse_location: DEFAULT_FIELD_MODES.warehouse_location,
       },
       packagingRacks: readPackagingRacks(),
       dryingLocations: readDryingLocations(),
@@ -773,10 +891,6 @@ export function SettingsPage() {
             <Link2 className="size-4 shrink-0" />
             {t("settings.tabs.telegram")}
           </TabsTrigger>
-          <TabsTrigger value="appearance" className={settingsNavItem}>
-            <Palette className="size-4 shrink-0" />
-            {t("settings.tabs.appearance")}
-          </TabsTrigger>
           {isCompanyAdmin && (
             <span role="presentation" className={settingsNavGroup}>
               {t("settings.groups.company")}
@@ -862,6 +976,12 @@ export function SettingsPage() {
             <TabsTrigger value="platform-ai" className={settingsNavItem}>
               <Sparkles className="size-4 shrink-0" />
               {t("settings.tabs.platformAi")}
+            </TabsTrigger>
+          )}
+          {isSuperAdmin && (
+            <TabsTrigger value="platform-sms" className={settingsNavItem}>
+              <MessageSquare className="size-4 shrink-0" />
+              {t("settings.tabs.platformSms")}
             </TabsTrigger>
           )}
         </TabsList>
@@ -1155,19 +1275,6 @@ export function SettingsPage() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="appearance" className="mt-0">
-            <Card>
-              <SectionHeader
-                icon={Palette}
-                title={t("settings.preferences.title")}
-                description={t("settings.preferences.description")}
-              />
-              <CardContent>
-                <PreferencesPanel />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
           {isSuperAdmin && (
             <TabsContent value="platform-bot" className="mt-0">
               <PlatformBotTab />
@@ -1192,6 +1299,12 @@ export function SettingsPage() {
             </TabsContent>
           )}
 
+          {isSuperAdmin && (
+            <TabsContent value="platform-sms" className="mt-0">
+              <PlatformSmsTab />
+            </TabsContent>
+          )}
+
           {isCompanyAdmin && (
             <TabsContent value="subscription" className="mt-0">
               <SubscriptionSettingsPanel />
@@ -1200,150 +1313,12 @@ export function SettingsPage() {
 
           {isCompanyAdmin && (
             <TabsContent value="customer-bot" className="mt-0">
-              <Card>
-                <SectionHeader
-                  icon={Bot}
-                  title={t("settings.company.customerBot.title")}
-                  description={t("settings.company.customerBot.description")}
-                />
-                <CardContent>
-                  <Form {...companyForm}>
-                    <form
-                      onSubmit={companyForm.handleSubmit(handleCompanySave)}
-                      className="space-y-4"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/40 px-4 py-3">
-                        <p className="text-sm text-muted-foreground">
-                          {companyInfo?.telegramCustomerBotEnabled
-                            ? t("settings.company.customerBot.enabled")
-                            : t("settings.company.customerBot.disabledHint")}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-2">
-                          {companyInfo?.telegramCustomerBotEnabled ? (
-                            <Badge variant="success">
-                              {t("settings.company.customerBot.statusOn")}
-                            </Badge>
-                          ) : (
-                            <Badge variant="muted">
-                              {t("settings.company.customerBot.statusOff")}
-                            </Badge>
-                          )}
-                          {companyInfo?.telegramBotHealth &&
-                            companyInfo.telegramBotHealth.status !==
-                              "disabled" && (
-                              <Badge
-                                variant={
-                                  companyInfo.telegramBotHealth.status === "ok"
-                                    ? "success"
-                                    : "muted"
-                                }
-                              >
-                                {(() => {
-                                  const healthKey = {
-                                    ok: "healthOk",
-                                    mismatch: "healthMismatch",
-                                    missing_url: "healthMissing",
-                                    no_public_url: "healthNoPublic",
-                                    error: "healthError",
-                                    disabled: "healthDisabled",
-                                  }[companyInfo.telegramBotHealth.status];
-                                  return t(
-                                    `settings.company.customerBot.${healthKey}`,
-                                  );
-                                })()}
-                              </Badge>
-                            )}
-                        </div>
-                      </div>
-
-                      {companyInfo?.telegramBotHealth?.detail && (
-                        <p className="text-xs text-muted-foreground">
-                          {companyInfo.telegramBotHealth.detail}
-                        </p>
-                      )}
-
-                      {companyInfo?.telegramBotDeepLink && (
-                        <p className="text-xs text-muted-foreground break-all">
-                          {companyInfo.telegramBotDeepLink}
-                        </p>
-                      )}
-
-                      <FormInput<CompanySettingsFormData>
-                        name="telegramBotUsername"
-                        label={t("settings.company.customerBot.username")}
-                        hint={t("settings.company.customerBot.usernameHint")}
-                      />
-                      <FormTextarea<CompanySettingsFormData>
-                        name="telegramBotDescription"
-                        label={t("settings.company.customerBot.botDescription")}
-                        hint={t(
-                          "settings.company.customerBot.botDescriptionHint",
-                        )}
-                        placeholder={t(
-                          "settings.company.customerBot.botDescriptionPlaceholder",
-                        )}
-                        rows={4}
-                      />
-                      <FormInput<CompanySettingsFormData>
-                        name="telegramBotToken"
-                        label={t("settings.company.customerBot.token")}
-                        hint={
-                          companyInfo?.telegramBotTokenHint
-                            ? t(
-                                "settings.company.customerBot.tokenHintConfigured",
-                                { hint: companyInfo.telegramBotTokenHint },
-                              )
-                            : t("settings.company.customerBot.tokenHint")
-                        }
-                        type="password"
-                        autoComplete="off"
-                      />
-                      <FormInput<CompanySettingsFormData>
-                        name="telegramWebhookSecret"
-                        label={t("settings.company.customerBot.webhookSecret")}
-                        hint={
-                          companyInfo?.telegramWebhookSecretHint
-                            ? t(
-                                "settings.company.customerBot.webhookSecretHintConfigured",
-                                {
-                                  hint: companyInfo.telegramWebhookSecretHint,
-                                },
-                              )
-                            : t(
-                                "settings.company.customerBot.webhookSecretHint",
-                              )
-                        }
-                        type="password"
-                        autoComplete="off"
-                      />
-                      {(companyInfo?.telegramWebhookUrl ||
-                        companyInfo?.telegramWebhookPath) && (
-                        <div className="rounded-xl border border-border/60 bg-muted/30 px-4 py-3 text-xs break-all">
-                          <p className="font-medium text-foreground">
-                            {t("settings.company.customerBot.webhookUrl")}
-                          </p>
-                          <p className="mt-1 text-muted-foreground">
-                            {companyInfo.telegramWebhookUrl ??
-                              companyInfo.telegramWebhookPath}
-                          </p>
-                          <p className="mt-2 text-muted-foreground">
-                            {t("settings.company.customerBot.webhookHelp")}
-                          </p>
-                        </div>
-                      )}
-
-                      <Button type="submit" disabled={isCustomerBotSaving}>
-                        {isCustomerBotSaving ? (
-                          <Loader2 className="size-4 animate-spin" />
-                        ) : null}
-                        {isCustomerBotSaving
-                          ? t("common.actions.saving")
-                          : t("settings.company.customerBot.submit")}
-                      </Button>
-                    </form>
-                  </Form>
-                </CardContent>
-              </Card>
+              <CustomerBotTab
+                form={companyForm}
+                companyInfo={companyInfo}
+                saving={isCustomerBotSaving}
+                onSubmit={handleCompanySave}
+              />
             </TabsContent>
           )}
 
@@ -1686,22 +1661,29 @@ export function SettingsPage() {
                         name="fieldRules"
                         render={({ field }) => (
                           <div className="space-y-3">
-                            {LOCATION_FIELDS.map((code) => (
+                            {LOCATION_FIELDS.map((code) => {
+                              const Icon = physicalLocationIcon(code);
+                              return (
                               <div
                                 key={code}
                                 className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
                               >
-                                <div className="min-w-0 space-y-1">
-                                  <p className="text-sm font-medium leading-snug">
-                                    {t(
-                                      `settings.company.fieldRules.fields.${code}.label`,
-                                    )}
-                                  </p>
-                                  <p className="text-xs leading-relaxed text-muted-foreground">
-                                    {t(
-                                      `settings.company.fieldRules.fields.${code}.hint`,
-                                    )}
-                                  </p>
+                                <div className="flex min-w-0 items-start gap-3">
+                                  <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                    <Icon className="size-4" strokeWidth={1.75} />
+                                  </div>
+                                  <div className="min-w-0 space-y-1">
+                                    <p className="text-sm font-medium leading-snug">
+                                      {t(
+                                        `settings.company.fieldRules.fields.${code}.label`,
+                                      )}
+                                    </p>
+                                    <p className="text-xs leading-relaxed text-muted-foreground">
+                                      {t(
+                                        `settings.company.fieldRules.fields.${code}.hint`,
+                                      )}
+                                    </p>
+                                  </div>
                                 </div>
                                 <Select
                                   value={field.value[code]}
@@ -1728,12 +1710,33 @@ export function SettingsPage() {
                                   </SelectContent>
                                 </Select>
                               </div>
-                            ))}
+                              );
+                            })}
                           </div>
                         )}
                       />
                     </CardContent>
                   </Card>
+
+                  {/*
+                    Oqim tartibi: sex → quritish → qadoqlash → ombor.
+                    Sex/quritish/ombor — chiziqli model (LinearSlotsCard).
+                  */}
+                  <LinearSlotsCard
+                    control={companyForm.control}
+                    name="intakeLocations"
+                    icon={MapPin}
+                    group="intakeLocations"
+                    outside={intakeMap?.outside}
+                  />
+
+                  <LinearSlotsCard
+                    control={companyForm.control}
+                    name="dryingLocations"
+                    icon={Sun}
+                    group="dryingLocations"
+                    outside={dryingMap?.outside}
+                  />
 
                   {/*
                     QADOQLASH JAVONI — katak to'r. O'chirilgan holatda javon
@@ -1742,7 +1745,7 @@ export function SettingsPage() {
                   */}
                   <Card>
                     <SectionHeader
-                      icon={LayoutGrid}
+                      icon={Archive}
                       title={t("settings.company.packagingRacks.title")}
                       description={t(
                         "settings.company.packagingRacks.description",
@@ -1771,92 +1774,91 @@ export function SettingsPage() {
                             : (["rows", "columns"] as const);
                           return (
                             <div className="space-y-4">
-                              <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-                                <div className="min-w-0 space-y-1">
-                                  <p className="text-sm font-medium leading-snug">
-                                    {t(
-                                      "settings.company.packagingRacks.enabled",
-                                    )}
-                                  </p>
-                                  <p className="text-xs leading-relaxed text-muted-foreground">
-                                    {t(
-                                      "settings.company.packagingRacks.enabledHint",
-                                    )}
-                                  </p>
-                                </div>
-                                <Switch
-                                  checked={field.value.enabled}
-                                  onCheckedChange={(enabled) =>
-                                    field.onChange({ ...field.value, enabled })
+                              <SlotSettingsPanel>
+                                <SlotSettingsPanelHead
+                                  title={t(
+                                    "settings.company.packagingRacks.enabled",
+                                  )}
+                                  hint={t(
+                                    "settings.company.packagingRacks.enabledHint",
+                                  )}
+                                  trailing={
+                                    <Switch
+                                      checked={field.value.enabled}
+                                      onCheckedChange={(enabled) =>
+                                        field.onChange({
+                                          ...field.value,
+                                          enabled,
+                                        })
+                                      }
+                                    />
                                   }
                                 />
-                              </div>
+                              </SlotSettingsPanel>
 
                               {field.value.enabled ? (
                                 <>
-                                  <div className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-                                    <div className="min-w-0 space-y-1">
-                                      <p className="text-sm font-medium leading-snug">
-                                        {t(
-                                          "settings.company.packagingRacks.mode",
-                                        )}
-                                      </p>
-                                      <p className="text-xs leading-relaxed text-muted-foreground">
-                                        {t(
-                                          `settings.company.packagingRacks.modes.${mode}Hint`,
-                                        )}
-                                      </p>
-                                    </div>
-                                    <Select
-                                      value={mode}
-                                      onValueChange={(next) =>
-                                        field.onChange({
-                                          ...field.value,
-                                          mode: next as SlotLayoutMode,
-                                        })
-                                      }
-                                    >
-                                      <SelectTrigger className="w-full sm:w-56">
-                                        <SelectValue />
-                                      </SelectTrigger>
-                                      <SelectContent>
-                                        {(["grid", "linear"] as const).map(
-                                          (option) => (
-                                            <SelectItem
-                                              key={option}
-                                              value={option}
-                                            >
-                                              {t(
-                                                `settings.company.packagingRacks.modes.${option}`,
-                                              )}
-                                            </SelectItem>
-                                          ),
-                                        )}
-                                      </SelectContent>
-                                    </Select>
-                                  </div>
-
-                                  <div className="grid gap-3 sm:grid-cols-2">
-                                    {dimensions.map(
-                                      (dimension) => (
-                                        <div
-                                          key={dimension}
-                                          className="space-y-1.5 rounded-xl border border-border/60 bg-muted/20 px-4 py-3.5"
+                                  <SlotSettingsPanel>
+                                    <SlotSettingsPanelHead
+                                      title={t(
+                                        "settings.company.packagingRacks.mode",
+                                      )}
+                                      hint={t(
+                                        `settings.company.packagingRacks.modes.${mode}Hint`,
+                                      )}
+                                      trailing={
+                                        <Select
+                                          value={mode}
+                                          onValueChange={(next) =>
+                                            field.onChange({
+                                              ...field.value,
+                                              mode: next as SlotLayoutMode,
+                                            })
+                                          }
                                         >
-                                          <p className="text-sm font-medium leading-snug">
-                                            {t(
-                                              `settings.company.packagingRacks.${
-                                                isLinear ? "slots" : dimension
-                                              }`,
-                                            )}
-                                          </p>
-                                          <p className="text-xs leading-relaxed text-muted-foreground">
-                                            {t(
-                                              `settings.company.packagingRacks.${
-                                                isLinear ? "slots" : dimension
-                                              }Hint`,
-                                            )}
-                                          </p>
+                                          <SelectTrigger className="w-full sm:w-56">
+                                            <SelectValue />
+                                          </SelectTrigger>
+                                          <SelectContent>
+                                            {(
+                                              ["grid", "linear"] as const
+                                            ).map((option) => (
+                                              <SelectItem
+                                                key={option}
+                                                value={option}
+                                              >
+                                                {t(
+                                                  `settings.company.packagingRacks.modes.${option}`,
+                                                )}
+                                              </SelectItem>
+                                            ))}
+                                          </SelectContent>
+                                        </Select>
+                                      }
+                                    />
+                                  </SlotSettingsPanel>
+
+                                  <div
+                                    className={cn(
+                                      "grid gap-3",
+                                      isLinear ? "sm:grid-cols-1" : "sm:grid-cols-2",
+                                    )}
+                                  >
+                                    {dimensions.map((dimension) => (
+                                      <SlotSettingsPanel key={dimension}>
+                                        <SlotSettingsPanelHead
+                                          title={t(
+                                            `settings.company.packagingRacks.${
+                                              isLinear ? "slots" : dimension
+                                            }`,
+                                          )}
+                                          hint={t(
+                                            `settings.company.packagingRacks.${
+                                              isLinear ? "slots" : dimension
+                                            }Hint`,
+                                          )}
+                                        />
+                                        <div className="px-4 py-4">
                                           <Input
                                             type="number"
                                             min={1}
@@ -1868,54 +1870,50 @@ export function SettingsPage() {
                                                 [dimension]: e.target.value,
                                               })
                                             }
-                                            className="h-9 w-24"
+                                            className="h-11 w-28 text-base font-semibold tabular-nums"
                                           />
                                         </div>
-                                      ),
-                                    )}
+                                      </SlotSettingsPanel>
+                                    ))}
                                   </div>
 
                                   {codes.length > 0 ? (
-                                    <div className="space-y-2 rounded-xl border border-border/60 bg-muted/20 px-4 py-3.5">
-                                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                        {t(
+                                    <SlotSettingsPanel>
+                                      <SlotSettingsPanelHead
+                                        title={t(
                                           "settings.company.packagingRacks.previewTitle",
                                           { count: codes.length },
                                         )}
-                                      </p>
-                                      <div className="overflow-x-auto">
+                                        hint={t(
+                                          "settings.company.packagingRacks.multiHint",
+                                        )}
+                                      />
+                                      <div className="overflow-x-auto px-4 py-4">
                                         <div
-                                          className="inline-grid gap-1"
+                                          className="inline-grid gap-1.5"
                                           style={{
                                             gridTemplateColumns: `repeat(${columns}, minmax(2.25rem, 1fr))`,
                                           }}
                                         >
                                           {codes.map((code) => (
-                                            <span
+                                            <SlotCodeChip
                                               key={code}
-                                              className="rounded-md border border-border/60 bg-background px-1.5 py-1 text-center text-[11px] font-medium text-muted-foreground"
-                                            >
-                                              {code}
-                                            </span>
+                                              code={code}
+                                            />
                                           ))}
                                         </div>
                                       </div>
-                                    </div>
+                                    </SlotSettingsPanel>
                                   ) : null}
 
-                                  <p className="text-xs leading-relaxed text-muted-foreground">
-                                    {t(
-                                      "settings.company.packagingRacks.multiHint",
-                                    )}
-                                  </p>
                                   <p className="text-xs leading-relaxed text-muted-foreground">
                                     {t(
                                       "settings.company.packagingRacks.shrinkHint",
                                     )}
                                   </p>
                                   {rackMap?.outside?.length ? (
-                                    <p className="text-xs leading-relaxed text-amber-600 dark:text-amber-500">
-                                      {t(
+                                    <SlotOutsideCallout
+                                      message={t(
                                         "settings.company.packagingRacks.outsideWarning",
                                         {
                                           slots: rackMap.outside
@@ -1926,7 +1924,7 @@ export function SettingsPage() {
                                             .join(", "),
                                         },
                                       )}
-                                    </p>
+                                    />
                                   ) : null}
                                 </>
                               ) : null}
@@ -1936,28 +1934,6 @@ export function SettingsPage() {
                       />
                     </CardContent>
                   </Card>
-
-                  {/*
-                    SEXDAGI JOY va QURITISH JOYLARI — bitta model
-                    (chiziqli + «tezkor uchun»), shuning uchun bitta
-                    komponent bilan chiziladi. Ikki nusxa qilib yozilsa
-                    ular ajralib ketardi.
-                  */}
-                  <LinearSlotsCard
-                    control={companyForm.control}
-                    name="intakeLocations"
-                    icon={MapPin}
-                    group="intakeLocations"
-                    outside={intakeMap?.outside}
-                  />
-
-                  <LinearSlotsCard
-                    control={companyForm.control}
-                    name="dryingLocations"
-                    icon={Wind}
-                    group="dryingLocations"
-                    outside={dryingMap?.outside}
-                  />
 
                   <LinearSlotsCard
                     control={companyForm.control}
@@ -1977,94 +1953,113 @@ export function SettingsPage() {
                       )}
                     />
                     <CardContent>
-                      <div className="space-y-6">
-                        {TIMING_GROUPS.map((group) => (
-                          <div key={group.key} className="space-y-3">
-                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                              {t(
-                                `settings.company.timingRules.groups.${group.key}`,
-                              )}
-                            </p>
-                            {group.fields.map((code) => (
-                              <div
-                                key={code}
-                                className="flex flex-col gap-3 rounded-xl border border-border/60 bg-muted/20 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
-                              >
-                                <div className="min-w-0 space-y-1">
-                                  <p className="text-sm font-medium leading-snug">
-                                    {t(
-                                      `settings.company.timingRules.fields.${code}.label`,
-                                    )}
-                                  </p>
-                                  <p className="text-xs leading-relaxed text-muted-foreground">
-                                    {t(
-                                      `settings.company.timingRules.fields.${code}.hint`,
-                                    )}
-                                  </p>
-                                </div>
-                                <div className="sm:w-44">
-                                  {HOUR_FIELDS.has(code) ? (
-                                    <Controller
-                                      control={companyForm.control}
-                                      name={`timingRules.${code}` as const}
-                                      render={({ field }) => (
-                                        <Select
-                                          value={field.value}
-                                          onValueChange={field.onChange}
-                                        >
-                                          <SelectTrigger className="w-full">
-                                            <SelectValue />
-                                          </SelectTrigger>
-                                          <SelectContent>
-                                            {HOUR_OPTIONS.map((option) => (
-                                              <SelectItem
-                                                key={option.value}
-                                                value={option.value}
-                                              >
-                                                {option.label}
-                                              </SelectItem>
-                                            ))}
-                                          </SelectContent>
-                                        </Select>
-                                      )}
-                                    />
-                                  ) : (
-                                    <div className="flex items-center gap-2">
-                                      <Input
-                                        type="number"
-                                        inputMode="numeric"
-                                        min={TIMING_LIMITS[code]?.min}
-                                        max={TIMING_LIMITS[code]?.max}
-                                        className="w-full"
-                                        {...companyForm.register(
-                                          `timingRules.${code}` as const,
-                                        )}
-                                      />
-                                      <span className="whitespace-nowrap text-xs text-muted-foreground">
-                                        {t(
-                                          `settings.company.timingRules.fields.${code}.unit`,
-                                        )}
-                                      </span>
-                                    </div>
+                      <div className="space-y-4">
+                        {TIMING_GROUPS.map((group) => {
+                          const GroupIcon =
+                            group.key === "promise"
+                              ? CalendarClock
+                              : group.key === "workshop"
+                                ? Sun
+                                : group.key === "reminders"
+                                  ? Bell
+                                  : Zap;
+                          return (
+                            <SlotSettingsPanel key={group.key}>
+                              <div className="flex items-center gap-2.5 border-b border-border/50 px-4 py-3 dark:border-white/10">
+                                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                  <GroupIcon
+                                    className="size-4"
+                                    strokeWidth={1.75}
+                                  />
+                                </span>
+                                <p className="text-sm font-medium tracking-tight">
+                                  {t(
+                                    `settings.company.timingRules.groups.${group.key}`,
                                   )}
-                                  {companyForm.formState.errors.timingRules?.[
-                                    code
-                                  ] ? (
-                                    <p className="mt-1.5 text-xs text-destructive">
-                                      {t(
-                                        "settings.company.timingRules.range",
-                                        TIMING_LIMITS[code] ?? {
-                                          min: 0,
-                                          max: 0,
-                                        },
-                                      )}
-                                    </p>
-                                  ) : null}
-                                </div>
+                                </p>
                               </div>
-                            ))}
-                          </div>
-                        ))}
+                              <div className="divide-y divide-border/50 dark:divide-white/10">
+                                {group.fields.map((code) => (
+                                  <div
+                                    key={code}
+                                    className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                                  >
+                                    <div className="min-w-0 space-y-1">
+                                      <p className="text-sm font-medium leading-snug">
+                                        {t(
+                                          `settings.company.timingRules.fields.${code}.label`,
+                                        )}
+                                      </p>
+                                      <p className="text-xs leading-relaxed text-muted-foreground">
+                                        {t(
+                                          `settings.company.timingRules.fields.${code}.hint`,
+                                        )}
+                                      </p>
+                                    </div>
+                                    <div className="sm:w-44">
+                                      {HOUR_FIELDS.has(code) ? (
+                                        <Controller
+                                          control={companyForm.control}
+                                          name={`timingRules.${code}` as const}
+                                          render={({ field }) => (
+                                            <Select
+                                              value={field.value}
+                                              onValueChange={field.onChange}
+                                            >
+                                              <SelectTrigger className="w-full">
+                                                <SelectValue />
+                                              </SelectTrigger>
+                                              <SelectContent>
+                                                {HOUR_OPTIONS.map((option) => (
+                                                  <SelectItem
+                                                    key={option.value}
+                                                    value={option.value}
+                                                  >
+                                                    {option.label}
+                                                  </SelectItem>
+                                                ))}
+                                              </SelectContent>
+                                            </Select>
+                                          )}
+                                        />
+                                      ) : (
+                                        <div className="flex items-center gap-2">
+                                          <Input
+                                            type="number"
+                                            inputMode="numeric"
+                                            min={TIMING_LIMITS[code]?.min}
+                                            max={TIMING_LIMITS[code]?.max}
+                                            className="h-10 w-full font-semibold tabular-nums"
+                                            {...companyForm.register(
+                                              `timingRules.${code}` as const,
+                                            )}
+                                          />
+                                          <span className="whitespace-nowrap text-xs text-muted-foreground">
+                                            {t(
+                                              `settings.company.timingRules.fields.${code}.unit`,
+                                            )}
+                                          </span>
+                                        </div>
+                                      )}
+                                      {companyForm.formState.errors
+                                        .timingRules?.[code] ? (
+                                        <p className="mt-1.5 text-xs text-destructive">
+                                          {t(
+                                            "settings.company.timingRules.range",
+                                            TIMING_LIMITS[code] ?? {
+                                              min: 0,
+                                              max: 0,
+                                            },
+                                          )}
+                                        </p>
+                                      ) : null}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </SlotSettingsPanel>
+                          );
+                        })}
                       </div>
                     </CardContent>
                   </Card>

@@ -16,7 +16,7 @@ import {
   type UpdateUserFormData,
   type UserItem } from '@/modules/users';
 import { FormDialog, FormInput, FormSelect } from '@/components/forms';
-import { PageHeader, PaginatedListView, ListToolbar, ConfirmDialog, IconActionButton, SortableTableHead, UserAvatar, TableIndexHead, TableIndexCell, DateRangeFilter, TelegramLinkCell } from '@/components/common';
+import { PageHeader, PaginatedListView, ListToolbar, ConfirmDialog, IconActionButton, SortableTableHead, UserAvatar, PresenceDot, TableIndexHead, TableIndexCell, DateRangeFilter, TelegramLinkCell } from '@/components/common';
 import { CompensationPlanDialog } from '@/components/payroll/CompensationPlanDialog';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
@@ -34,11 +34,12 @@ import { useLabels } from '@/i18n/useLabels';
 import { formatPhoneOrDash } from '@/lib/phone';
 import { roleToneClass } from '@/lib/role-tone';
 import { cn } from '@/lib/utils';
+import { formatPresenceLabel } from '@/modules/users';
 
 export function UsersPage() {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
-  const { roles, creatableRoleOptions, roleFilterOptions, activeFilterOptions } = useLabels();
+  const { roles, creatableRoleOptions, roleFilterOptions } = useLabels();
   const currentUser = useAuthStore((s) => s.user);
   const isAdmin = currentUser?.role === 'company_admin';
   const [modalOpen, setModalOpen] = useState(false);
@@ -82,8 +83,8 @@ export function UsersPage() {
       telephonyExtension: ''}});
 
   const statusOptions = [
-    { value: 'true', label: t('common.status.active') },
-    { value: 'false', label: t('common.status.inactive') },
+    { value: 'true', label: t('users.accountStatus.open') },
+    { value: 'false', label: t('users.accountStatus.blocked') },
   ];
 
   const openEdit = (user: UserItem) => {
@@ -160,7 +161,7 @@ export function UsersPage() {
             key: 'isActive',
             label: t('users.filters.status'),
             value: filters.isActive,
-            options: activeFilterOptions,
+            options: statusOptions,
             onChange: (value) => setFilter('isActive', value)},
         ]}
         onClear={clearAll}
@@ -174,6 +175,7 @@ export function UsersPage() {
         emptyTitle={t('users.empty.title')}
         hasActiveFilters={hasActiveFilters}
         onClearFilters={clearAll}
+        refetchInterval={30_000}
       >
         {(users, { rowOffset }) => (
           <Table>
@@ -201,8 +203,9 @@ export function UsersPage() {
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
                 />
+                <TableHead>{t('users.presence.column')}</TableHead>
                 <SortableTableHead
-                  label={t('common.fields.status')}
+                  label={t('users.accountStatus.column')}
                   column="isActive"
                   sortBy={sortBy!}
                   sortOrder={sortOrder!}
@@ -227,14 +230,17 @@ export function UsersPage() {
                   <TableIndexCell index={index} rowOffset={rowOffset} />
                   <TableCell>
                     <div className="flex items-center gap-3">
-                      <UserAvatar
-                        avatarUrl={u.avatarUrl}
-                        fullName={u.fullName}
-                        className="size-10 shrink-0"
-                        fallbackClassName="bg-primary/10 text-sm font-semibold text-primary"
-                        previewable
-                        previewLabel={t('common.actions.viewImage')}
-                      />
+                      <div className="relative shrink-0">
+                        <UserAvatar
+                          avatarUrl={u.avatarUrl}
+                          fullName={u.fullName}
+                          className="size-10"
+                          fallbackClassName="bg-primary/10 text-sm font-semibold text-primary"
+                          previewable
+                          previewLabel={t('common.actions.viewImage')}
+                        />
+                        <PresenceDot online={u.isOnline} />
+                      </div>
                       <span className="font-medium">{u.fullName}</span>
                     </div>
                   </TableCell>
@@ -251,9 +257,28 @@ export function UsersPage() {
                       {roles[u.role] ?? u.role}
                     </span>
                   </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <div className="flex flex-col items-start gap-0.5">
+                      <Badge
+                        variant={u.isOnline ? 'success' : 'muted'}
+                        className="shrink-0"
+                      >
+                        {u.isOnline
+                          ? t('users.presence.online')
+                          : t('users.presence.offline')}
+                      </Badge>
+                      {!u.isOnline && (
+                        <span className="text-xs text-muted-foreground">
+                          {formatPresenceLabel(u, t, formatDateTime)}
+                        </span>
+                      )}
+                    </div>
+                  </TableCell>
                   <TableCell>
                     <Badge variant={u.isActive ? 'success' : 'danger'}>
-                      {u.isActive ? t('common.status.active') : t('common.status.inactive')}
+                      {u.isActive
+                        ? t('users.accountStatus.open')
+                        : t('users.accountStatus.blocked')}
                     </Badge>
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
@@ -393,7 +418,7 @@ export function UsersPage() {
         />
         <FormSelect<UpdateUserFormData>
           name="isActive"
-          label={t('common.fields.status')}
+          label={t('users.accountStatus.column')}
           options={statusOptions}
         />
         <FormInput<UpdateUserFormData>

@@ -10,9 +10,6 @@ import {
   Pencil,
   Ruler,
   Percent,
-  Archive,
-  MapPin,
-  Sun,
   StickyNote,
   Undo2,
 } from "lucide-react";
@@ -39,6 +36,7 @@ import {
   useRewashItem,
   useOrderFormData,
   formatShortId,
+  physicalLocationIcon,
 } from "@/modules/orders";
 import {
   collectItemPhysicalLocations,
@@ -132,7 +130,14 @@ import {
 } from "./task-card.utils";
 import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
 
-export function QueueItemCard({ item }: { item: QueueItem }) {
+export function QueueItemCard({
+  item,
+  laborRole,
+}: {
+  item: QueueItem;
+  /** Menejer sahifada yuvish/qadoqlash sifatida ishlaydi. */
+  laborRole?: "washer" | "packager";
+}) {
   const { t } = useTranslation();
   const { orderStatus, serviceUnits, rewashCategories } = useLabels();
   const { formatDateTime } = useFormatDate();
@@ -257,13 +262,16 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
       (o) => o.serviceId === item.serviceId && o.unitPrice,
     ),
   );
-  const isWasher = user?.role === "washer";
+  const isWasher =
+    laborRole === "washer" ||
+    (laborRole == null && user?.role === "washer");
   const isAdmin = user?.role === "company_admin";
   const agreedUnitPrice = useMemo(
     () => resolveAgreedUnitPrice(item.serviceId, item.servicePriceOverrides),
     [item.serviceId, item.servicePriceOverrides],
   );
-  const restrictAgreedPrice = isWasher && !isAdmin;
+  const restrictAgreedPrice =
+    (user?.role === "washer" || user?.role === "manager") && !isAdmin;
   const unitPriceAboveAgreed =
     restrictAgreedPrice &&
     isUnitPriceAboveAgreed(
@@ -278,9 +286,17 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
         })
       : null;
 
-  const isPackager = user?.role === "packager";
-  const canManageWashers = isAdmin || (isWasher && item.isLead);
-  const canManagePackagers = isAdmin || (isPackager && item.isPackLead);
+  const isPackager =
+    laborRole === "packager" ||
+    (laborRole == null && user?.role === "packager");
+  const canManageWashers =
+    isAdmin ||
+    user?.role === "manager" ||
+    (isWasher && item.isLead);
+  const canManagePackagers =
+    isAdmin ||
+    user?.role === "manager" ||
+    (isPackager && item.isPackLead);
   const washerOptions = (formData?.washers ?? []).filter(
     (w) => w.id !== item.leadWasherId && w.id !== user?.id,
   );
@@ -1513,19 +1529,6 @@ export function QueueItemCard({ item }: { item: QueueItem }) {
       />
     </Card>
   );
-}
-
-function physicalLocationIcon(code: PhysicalLocationCode) {
-  switch (code) {
-    case "intake_location":
-      return MapPin;
-    case "drying_location":
-      return Sun;
-    case "packaging_rack":
-      return Archive;
-    default:
-      return MapPin;
-  }
 }
 
 function physicalLocationTone(code: PhysicalLocationCode): InfoIconTone {

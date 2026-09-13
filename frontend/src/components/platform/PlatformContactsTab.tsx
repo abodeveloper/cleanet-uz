@@ -1,7 +1,7 @@
 import type { FormEvent } from 'react';
 import { PhoneCall } from 'lucide-react';
 import { useTranslation } from '@/i18n';
-import { SectionHeader } from '@/components/common';
+import { LoadingState, SectionHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -81,7 +81,7 @@ type ContactValues = Record<ContactKey, string>;
 /** «Platforma» sahifasida ko'rinadigan aloqa ma'lumotlari. */
 export function PlatformContactsTab() {
   const { t } = useTranslation();
-  const { data: settings } = usePlatformSettings(true);
+  const { data: settings, isLoading } = usePlatformSettings(true);
   const updatePlatform = useUpdatePlatformSettings();
   const { value: values, patch, reset } = useServerDraft<ContactValues>({
     supportPhone: settings?.supportPhone ?? '',
@@ -92,6 +92,10 @@ export function PlatformContactsTab() {
     contactWebsite: settings?.contactWebsite ?? '',
     platformVersion: settings?.platformVersion ?? '',
   });
+
+  if (isLoading || !settings) {
+    return <LoadingState />;
+  }
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();

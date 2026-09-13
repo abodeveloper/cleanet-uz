@@ -25,7 +25,7 @@ import { OrderAttentionCell } from "@/components/orders/OrderAttentionCell";
 import { OrderPaymentBalanceCell } from "@/components/orders/OrderPaymentBalanceCell";
 import { FulfillmentModeBadge } from "@/components/orders/FulfillmentModeBadge";
 import { OrderBadges } from "@/pages/tasks/taskCardParts";
-import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
+import { OrderDeadlineCell } from "@/components/orders/OrderDeadlineCell";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   segmentTabsCountBadge,
@@ -33,7 +33,6 @@ import {
   segmentTabsShell,
   segmentTabsTrigger,
 } from "@/components/common/segment-tabs";
-import { effectiveDeadline } from "@/modules/orders/utils/deadline-urgency";
 import { StatusGlossaryDialog } from "@/components/orders/StatusGlossaryDialog";
 import {
   Table,
@@ -120,8 +119,8 @@ export function OrdersPage() {
    * - «Bajarish turi» rejim tanlangach takror: sarlavhada ham, har qatorda
    *   ham bir xil so'z. Rol bilan chegaralangan xodimda (haydovchi, yuvuvchi,
    *   qadoqlovchi, joyida yuvuvchi) u har doim o'zgarmas — bekorga joy oladi.
-   * - Muddat sarlavhasi: sexda «topshirish», joyida «tashrif» — bitta nom
-   *   ostida ikki xil ma'no turmasin.
+   * - Muddat ustuni: sexda va’da va yetkazish ALOHIDA yorliq bilan
+   *   (`OrderDeadlineCell`); joyida — tashrif. Bitta sanaga yig‘ilmasin.
    */
   const isOnSiteView = effectiveFulfillmentMode === "on_site";
   const showTypeColumn = !isOnSiteView;
@@ -558,37 +557,7 @@ export function OrdersPage() {
                       </TableCell>
                     ) : null}
                     <TableCell>
-                      {(() => {
-                        // Joyida yuvishda yetkazish rejasi yo'q — sana
-                        // TASHRIF vaqtining o'zi.
-                        const deadlineAt =
-                          order.fulfillmentMode === "on_site"
-                            ? order.promisedAt
-                            : effectiveDeadline(
-                                order.deliveryScheduledAt,
-                                order.promisedAt,
-                              );
-                        return (
-                          <div className="flex flex-col items-start gap-1">
-                            {deadlineAt ? (
-                              <span className="whitespace-nowrap text-sm tabular-nums">
-                                {formatDateTime(deadlineAt)}
-                              </span>
-                            ) : (
-                              <span className="text-muted-foreground">—</span>
-                            )}
-                            <DeadlineBadge
-                              deliveryScheduledAt={order.deliveryScheduledAt}
-                              promisedAt={order.promisedAt}
-                              status={order.status}
-                              deliveredAt={order.deliveredAt}
-                              completedAt={order.completedAt}
-                              fulfillmentMode={order.fulfillmentMode}
-                              pickedUpAt={order.pickedUpAt}
-                            />
-                          </div>
-                        );
-                      })()}
+                      <OrderDeadlineCell order={order} />
                     </TableCell>
                     {showModeColumn ? (
                       <TableCell>

@@ -4,6 +4,8 @@ import type { CompletePaymentFormData } from "@/modules/orders";
 import type { WaiverTypeId } from "@/modules/reports/waiver-type-ids";
 import { splitLeftover } from "@/modules/payments/utils/leftover-math";
 import { useLeftoverWaiveUi } from "@/modules/payments/hooks/useLeftoverWaiveUi";
+import { orderWaiveNeedsManualType } from "@/modules/payments/utils/waive-type-required";
+import { useWaiverSettings } from "@/modules/companies/hooks/useCompanyBranding";
 import { useTranslation, useLabels } from "~/i18n";
 import { formatMoney, toNumberValue } from "~/lib/format";
 import {
@@ -39,6 +41,7 @@ export function PaymentSheet({
 }) {
   const { t } = useTranslation();
   const labels = useLabels();
+  const { autoLimit } = useWaiverSettings();
 
   const [method, setMethod] = useState<Method>("cash");
   const [amount, setAmount] = useState("");
@@ -72,7 +75,8 @@ export function PaymentSheet({
     waiveAmount,
     variant: "order",
   });
-  const waiveNeedsType = waived > 0.01 && !waiveType;
+  const waiveNeedsType =
+    orderWaiveNeedsManualType(waived, autoLimit) && !waiveType;
   const waiveNeedsReason =
     waived > 0.01 && waiveType === "other" && !waiveReason.trim();
   const waiveTooBig = ui.exceeds;

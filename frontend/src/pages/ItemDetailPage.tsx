@@ -2,18 +2,15 @@ import { Link, useParams } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import {
   ArrowLeft,
-  Archive,
   CheckCircle2,
   ChevronDown,
   Droplets,
   ExternalLink,
   History,
-  MapPin,
   Package,
   Phone,
   RefreshCw,
   Ruler,
-  Sun,
   TriangleAlert,
   Users,
   Wallet,
@@ -23,12 +20,12 @@ import {
   useItemRewashHistory,
   formatShortId,
   isTerminalItemStatus,
+  physicalLocationIcon,
   type ItemDetail,
 } from '@/modules/orders';
 import {
   collectItemPhysicalLocations,
   physicalLocationLabelKey,
-  type PhysicalLocationCode,
 } from '@/modules/orders/utils/physical-locations';
 import type { WasherShare } from '@/modules/orders/types/order.types';
 import {
@@ -617,7 +614,7 @@ export function ItemDetailPage() {
         {locationEntries.map((entry) => (
           <FactChip
             key={entry.code}
-            icon={itemLocationIcon(entry.code)}
+            icon={physicalLocationIcon(entry.code)}
             label={t(physicalLocationLabelKey(entry.code))}
             value={entry.value}
           />
@@ -786,15 +783,4 @@ export function ItemDetailPage() {
   );
 }
 
-function itemLocationIcon(code: PhysicalLocationCode) {
-  switch (code) {
-    case 'intake_location':
-      return MapPin;
-    case 'drying_location':
-      return Sun;
-    case 'packaging_rack':
-      return Archive;
-    default:
-      return MapPin;
-  }
-}
+

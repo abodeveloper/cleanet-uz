@@ -87,6 +87,10 @@ export class User extends BaseTenantEntity {
   })
   telegramUsername: string | null;
 
+  /** Oxirgi marta tizimda faol bo‘lgan vaqt (login / SSE / so‘rov). */
+  @Column({ name: 'last_seen_at', type: 'timestamptz', nullable: true })
+  lastSeenAt: Date | null;
+
   @ManyToOne(() => Company, (company) => company.users, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'company_id' })
   declare company: Company;

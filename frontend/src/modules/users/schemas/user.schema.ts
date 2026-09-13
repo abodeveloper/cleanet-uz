@@ -11,7 +11,7 @@ export const createUserSchema = z.object({
   fullName: requiredString("To'liq ism kiritilishi shart"),
   phone: phoneSchema,
   password: passwordSchema,
-  role: z.enum(['operator', 'cashier', 'driver', 'on_site_washer', 'washer', 'packager', 'company_admin']),
+  role: z.enum(['operator', 'manager', 'cashier', 'driver', 'on_site_washer', 'washer', 'packager', 'company_admin']),
   monthlySalary: salaryField,
 });
 
@@ -23,7 +23,7 @@ export const updateUserSchema = z.object({
   password: z.string().refine((val) => val === '' || val.length >= 6, {
     message: "Parol kamida 6 ta belgidan iborat bo'lishi kerak",
   }),
-  role: z.enum(['operator', 'cashier', 'driver', 'on_site_washer', 'washer', 'packager', 'company_admin']),
+  role: z.enum(['operator', 'manager', 'cashier', 'driver', 'on_site_washer', 'washer', 'packager', 'company_admin']),
   isActive: z.enum(['true', 'false']),
   monthlySalary: salaryField,
   telephonyExtension: z

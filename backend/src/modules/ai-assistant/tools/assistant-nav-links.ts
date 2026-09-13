@@ -8,6 +8,7 @@ import type {
 
 const ALL_COMPANY: UserRole[] = [
   UserRole.COMPANY_ADMIN,
+  UserRole.MANAGER,
   UserRole.OPERATOR,
   UserRole.CASHIER,
   UserRole.DRIVER,
@@ -18,12 +19,18 @@ const ALL_COMPANY: UserRole[] = [
 
 const ADMIN_OP_CASH: UserRole[] = [
   UserRole.COMPANY_ADMIN,
+  UserRole.MANAGER,
   UserRole.OPERATOR,
   UserRole.CASHIER,
 ];
 
 const ADMIN_CASH: UserRole[] = [UserRole.COMPANY_ADMIN, UserRole.CASHIER];
-const ADMIN_OP: UserRole[] = [UserRole.COMPANY_ADMIN, UserRole.OPERATOR];
+const ADMIN_OP: UserRole[] = [
+  UserRole.COMPANY_ADMIN,
+  UserRole.MANAGER,
+  UserRole.OPERATOR,
+];
+const ADMIN_MANAGER: UserRole[] = [UserRole.COMPANY_ADMIN, UserRole.MANAGER];
 const FIELD: UserRole[] = [
   UserRole.DRIVER,
   UserRole.WASHER,
@@ -44,38 +51,68 @@ const PAGES: PageDef[] = [
   { href: '/debtors', label: 'Qarzdorlar', roles: ADMIN_CASH },
   {
     href: '/tasks',
-    label: 'Vazifalar',
-    roles: [UserRole.COMPANY_ADMIN, ...FIELD],
+    label: 'Mening vazifalarim',
+    roles: [UserRole.DRIVER, UserRole.ON_SITE_WASHER],
   },
   {
     href: '/intake',
     label: 'Sexga qabul',
-    roles: [UserRole.COMPANY_ADMIN, UserRole.PACKAGER, UserRole.WASHER],
+    roles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.PACKAGER,
+      UserRole.WASHER,
+    ],
   },
   {
     href: '/ready-orders',
     label: 'Tayyor buyurtmalar',
-    roles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR],
+    roles: ADMIN_OP,
   },
   {
     href: '/dispatch',
     label: 'Sexdan berish',
-    roles: [UserRole.COMPANY_ADMIN, UserRole.PACKAGER, UserRole.WASHER],
+    roles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.PACKAGER,
+      UserRole.WASHER,
+    ],
   },
   {
     href: '/warehouse',
     label: 'Ombor',
-    roles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR, UserRole.PACKAGER],
+    roles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.PACKAGER,
+    ],
   },
   {
-    href: '/operations/workshop',
-    label: 'Ishxona',
-    roles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR],
+    href: '/workshop/wash',
+    label: 'Yuvish',
+    roles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.WASHER,
+    ],
+  },
+  {
+    href: '/workshop/pack',
+    label: 'Qadoqlash',
+    roles: [
+      UserRole.COMPANY_ADMIN,
+      UserRole.MANAGER,
+      UserRole.OPERATOR,
+      UserRole.PACKAGER,
+    ],
   },
   {
     href: '/operations/logistics',
     label: 'Logistika',
-    roles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR],
+    roles: ADMIN_OP,
   },
   { href: '/finance/income', label: 'Kirim', roles: ADMIN_CASH },
   {
@@ -95,12 +132,12 @@ const PAGES: PageDef[] = [
   {
     href: '/reports/services',
     label: 'Xizmatlar hisoboti',
-    roles: [UserRole.COMPANY_ADMIN],
+    roles: ADMIN_MANAGER,
   },
   {
     href: '/reports/workforce',
     label: 'Xodimlar hisoboti',
-    roles: [UserRole.COMPANY_ADMIN],
+    roles: ADMIN_MANAGER,
   },
   {
     href: '/finance/ledger',
@@ -131,17 +168,17 @@ const PAGES: PageDef[] = [
   {
     href: '/reports/overview',
     label: 'Hisobot',
-    roles: [UserRole.COMPANY_ADMIN],
+    roles: ADMIN_MANAGER,
   },
   {
     href: '/reports/orders',
     label: 'Buyurtmalar hisoboti',
-    roles: [UserRole.COMPANY_ADMIN],
+    roles: ADMIN_MANAGER,
   },
   {
     href: '/reports/customers',
     label: 'Mijozlar hisoboti',
-    roles: [UserRole.COMPANY_ADMIN],
+    roles: ADMIN_MANAGER,
   },
   {
     href: '/reports/finance',
@@ -151,7 +188,7 @@ const PAGES: PageDef[] = [
   {
     href: '/my-stats',
     label: 'Ish statistikasi',
-    roles: [...FIELD, UserRole.OPERATOR, UserRole.CASHIER],
+    roles: [...FIELD, UserRole.MANAGER, UserRole.OPERATOR, UserRole.CASHIER],
   },
   { href: '/my-work', label: 'Bajarilgan ishlarim', roles: FIELD },
   {
@@ -162,19 +199,19 @@ const PAGES: PageDef[] = [
   {
     href: '/my-account',
     label: 'Hisobim',
-    roles: [...FIELD, UserRole.OPERATOR, UserRole.CASHIER],
+    roles: [...FIELD, UserRole.MANAGER, UserRole.OPERATOR, UserRole.CASHIER],
   },
   {
     href: '/my-penalties',
     label: 'Jarimalarim',
-    roles: [...FIELD, UserRole.OPERATOR, UserRole.CASHIER],
+    roles: [...FIELD, UserRole.MANAGER, UserRole.OPERATOR, UserRole.CASHIER],
   },
   // DIQQAT: /my-reports bu yerda YO‘Q — u marshrut sifatida ochiladi, lekin
   // hech kimning menyusida turmaydi. Menyuda yo‘q sahifani AI aytmasligi kerak.
   {
     href: '/my-pay',
     label: 'Ish haqim',
-    roles: [...FIELD, UserRole.OPERATOR, UserRole.CASHIER],
+    roles: [...FIELD, UserRole.MANAGER, UserRole.OPERATOR, UserRole.CASHIER],
   },
   { href: '/rules', label: 'Tartib-qoidalar', roles: ALL_COMPANY },
   // Yo'qotish ishlari — sozlanadigan amal (`loss_resolve`). Zaxira
@@ -233,7 +270,11 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/ready-orders': '/ready-orders',
   '/dispatch': '/dispatch',
   '/warehouse': '/warehouse',
-  '/operations': '/operations/workshop',
+  '/workshop/wash': '/workshop/wash',
+  '/workshop/pack': '/workshop/pack',
+  '/workshop-locations': '/workshop/wash',
+  '/operations/workshop': '/workshop/wash',
+  '/operations': '/workshop/wash',
   '/finance': '/finance/income',
   '/finance/expenses': '/finance/expenses',
   '/finance/waivers': '/finance/waivers',

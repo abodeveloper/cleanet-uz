@@ -58,10 +58,32 @@ export function useSyncTelegramCommands() {
   });
 }
 
+export function useSyncTelegramWebhook() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => platformSettingsApi.syncWebhook(),
+    onSuccess: () => {
+      appToast.success('settings.platform.webhookSynced');
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.platform.telegramStatus,
+      });
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useSendTelegramTest() {
   return useMutation({
     mutationFn: () => platformSettingsApi.sendTest(),
     onSuccess: () => appToast.success('settings.platform.testSent'),
+    onError: appToast.fromError,
+  });
+}
+
+export function useSendSmsTest() {
+  return useMutation({
+    mutationFn: (phone: string) => platformSettingsApi.sendSmsTest(phone),
+    onSuccess: () => appToast.success('settings.platform.smsTestSent'),
     onError: appToast.fromError,
   });
 }

@@ -67,13 +67,14 @@ const MORE_TAB: TabConfig = {
  */
 const PRIMARY_PATHS: Record<UserRole, string[]> = {
   super_admin: ['/', '/companies'],
-  company_admin: ['/', '/orders', '/operations/workshop', '/cash-handover'],
-  operator: ['/', '/orders', '/follow-ups', '/operations/workshop'],
+  company_admin: ['/', '/orders', '/workshop/wash', '/cash-handover'],
+  manager: ['/', '/orders', '/follow-ups', '/workshop/wash'],
+  operator: ['/', '/orders', '/follow-ups', '/workshop/wash'],
   cashier: ['/', '/orders', '/cash-handover', '/finance/income'],
   driver: ['/', '/tasks', '/my-cash'],
   on_site_washer: ['/', '/tasks', '/my-cash'],
-  washer: ['/', '/tasks', '/my-work'],
-  packager: ['/', '/tasks', '/my-work'],
+  washer: ['/', '/workshop/wash', '/my-work'],
+  packager: ['/', '/workshop/pack', '/my-work'],
 };
 
 /**
@@ -87,6 +88,8 @@ const PRIMARY_PATHS: Record<UserRole, string[]> = {
 const TAB_LABEL_OVERRIDE: Record<string, string> = {
   '/': 'mobile.tabLabels.dashboard',
   '/tasks': 'mobile.tabLabels.tasks',
+  '/workshop/wash': 'nav.workshopWash',
+  '/workshop/pack': 'nav.workshopPack',
   '/my-work': 'mobile.tabLabels.myWork',
   '/my-cash': 'mobile.tabLabels.myCash',
   '/follow-ups': 'mobile.tabLabels.followUps',
@@ -105,6 +108,14 @@ const PATH_TO_TAB: Record<string, TabName> = {
   '/my-cash': 'my-cash',
   '/my-work': 'my-work',
 };
+
+function tabNameForPath(path: string, role: UserRole): TabName | undefined {
+  // Bo‘lim sahifasi: maydonda «vazifalar» tabi, ofisda «ish jarayoni» tabi.
+  if (path === '/workshop/wash' || path === '/workshop/pack') {
+    return role === 'washer' || role === 'packager' ? 'tasks' : 'operations';
+  }
+  return PATH_TO_TAB[path];
+}
 
 function flattenNav(entries: NavEntry[]): NavItem[] {
   return entries.flatMap((entry) =>
@@ -131,7 +142,7 @@ export function getTabs(
 
   const tabs: TabConfig[] = [];
   for (const path of PRIMARY_PATHS[role] ?? ['/']) {
-    const name = PATH_TO_TAB[path];
+    const name = tabNameForPath(path, role);
     const item = byPath.get(path);
     if (!name || !item) continue;
     tabs.push({
@@ -231,6 +242,8 @@ const MORE_PRIORITY: string[] = [
   '/intake',
   '/dispatch',
   '/ready-orders',
+  '/workshop/wash',
+  '/workshop/pack',
   '/warehouse',
   '/finance/income',
   '/finance/expenses',

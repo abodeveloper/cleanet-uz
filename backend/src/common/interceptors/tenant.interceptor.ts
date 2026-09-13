@@ -11,9 +11,12 @@ import { TenantContext } from '../context/tenant.context';
 import { extractRequestMeta } from '../utils/request-meta.util';
 import { UserRole } from '../enums';
 import { AuthUser } from '../interfaces/auth.interface';
+import { UserPresenceService } from '../services/user-presence.service';
 
 @Injectable()
 export class TenantInterceptor implements NestInterceptor {
+  constructor(private readonly presence: UserPresenceService) {}
+
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const request = context
       .switchToHttp()
@@ -27,6 +30,9 @@ export class TenantInterceptor implements NestInterceptor {
     if (user.role !== UserRole.SUPER_ADMIN && !user.companyId) {
       throw new UnauthorizedException('Korxona identifikatori topilmadi');
     }
+
+    // Har autentifikatsiyalangan so‘rov — oxirgi faollik (throttle ichida).
+    this.presence.touch(user.userId);
 
     const { ipAddress, userAgent } = extractRequestMeta(request);
 

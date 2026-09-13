@@ -18,7 +18,7 @@ export type CompanyActionCode =
  * ko'taradi. Rahbar ro'yxatda yo'q — u har doim ruxsatli.
  */
 export type AssignableActionRole =
-  "packager" | "washer" | "operator" | "cashier";
+  "packager" | "washer" | "manager" | "operator" | "cashier";
 
 /** Eski nom — sexga oid ikki rol. */
 export type AssignableFieldRole = AssignableActionRole;
@@ -51,18 +51,16 @@ export const ASSIGNABLE_ROLES_BY_ACTION: Record<
   CompanyActionCode,
   AssignableActionRole[]
 > = {
-  intake_confirm: ["packager", "washer"],
-  warehouse_dispatch: ["packager", "washer"],
-  order_mark_urgent: ["operator"],
-  order_item_remove: ["operator"],
-  // Tovon haqida mijoz bilan gaplashadigan odam — operator, pulni
-  // chiqaradigan — kassir. Sex/haydovchi rollarida bunday qaror yo'q.
-  loss_resolve: ["operator", "cashier"],
+  intake_confirm: ["manager", "packager", "washer"],
+  warehouse_dispatch: ["manager", "packager", "washer"],
+  order_mark_urgent: ["manager", "operator"],
+  order_item_remove: ["manager", "operator"],
+  // Ofisda menejerga berish mumkin. Default — faqat rahbar.
+  loss_resolve: ["manager"],
   // Kassani ushlab turadigan odam — kassir. Moliya menyusi boshqa rolda yo'q.
   expense_approve: ["cashier"],
-  // Matn bilan ishlaydigan odam — operator. Sex/haydovchi rollarida
-  // hujjat tahriri vazifasi yo'q.
-  rules_edit: ["operator"],
+  // Ofisda menejerga berish mumkin. Default — faqat rahbar.
+  rules_edit: ["manager"],
 };
 
 export function assignableRolesFor(
@@ -79,12 +77,11 @@ export const DEFAULT_ACTION_ROLES: Record<
   CompanyActionCode,
   AssignableActionRole[]
 > = {
-  intake_confirm: [],
-  warehouse_dispatch: [],
-  order_mark_urgent: ["operator"],
-  // Default: faqat rahbar — buyum chiqarish pulga va mijoz bilan
-  // munosabatga tegadi.
-  order_item_remove: [],
+  intake_confirm: ["manager"],
+  warehouse_dispatch: ["manager"],
+  order_mark_urgent: ["manager", "operator"],
+  // Default: rahbar + menejer — ish jarayonida buyum chiqarish.
+  order_item_remove: ["manager"],
   // Default bugungi xatti-harakat: yo'qotish bo'yicha qarorni rahbar
   // chiqaradi (tovon ham, jarima ham uning imzosi bilan yozilardi).
   loss_resolve: [],

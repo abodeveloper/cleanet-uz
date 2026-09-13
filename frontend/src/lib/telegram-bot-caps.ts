@@ -25,6 +25,7 @@ export function telegramBotCaps(role: UserRole | undefined | null): TelegramBotC
         onSiteTasks: false,
       };
     case 'company_admin':
+    case 'manager':
     case 'operator':
       return {
         notify: true,

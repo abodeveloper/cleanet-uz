@@ -208,6 +208,14 @@ export class WaiverRequestsService {
     user?: AuthUser,
     waiveType?: WaiverType,
   ): Promise<void> {
+    const threshold = this.autoLimit(company);
+    /*
+     * Limit ichida tur so‘ralmaydi — tizim `threshold` qo‘yadi.
+     * Limitdan ortiq (va tasdiqsiz darhol kechiladigan) maydon xodimi
+     * uchun tur majburiy. Ilgari har qanday >0 maydon kechishida tur
+     * so‘rar edi — frontend 5 minggacha yashirgani bilan backend 400 berardi.
+     */
+    const needsManualType = waiveAmount > threshold + 0.01;
     const reason = this.resolveWaiverComment(
       company,
       waiveAmount,
@@ -216,11 +224,10 @@ export class WaiverRequestsService {
       user,
       user &&
         FIELD_STAFF_ROLES.has(user.role as UserRole) &&
-        waiveAmount > 0.01
+        needsManualType
         ? { requireTypeComment: true }
         : undefined,
     );
-    const threshold = this.autoLimit(company);
     const effectiveType =
       waiveType ??
       (waiveAmount <= threshold + 0.01 ? WaiverType.THRESHOLD : undefined);

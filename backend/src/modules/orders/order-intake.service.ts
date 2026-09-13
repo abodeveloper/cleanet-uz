@@ -645,13 +645,13 @@ export class OrderIntakeService {
   /**
    * PENDING_INTAKE (yoki boshqa hold) buyumlarni QUEUED (rewash) ga o'tkazadi:
    * yuvuvchi/qadoqlovchilarni tozalaydi va o'sha yuvuvchilarga «Qayta yuvish kerak»
-   * bildirishnomasini yuboradi (ITEM_STATUS_CHANGED→QUEUED, isRewash, washerIds).
+   * bildirishnomasini yuboradi (ITEM_STATUS_CHANGED→QUEUED, isRewash, washerIds/packagerIds).
    */
 
   /**
    * PENDING_INTAKE (yoki boshqa hold) buyumlarni QUEUED (rewash) ga o'tkazadi:
-   * yuvuvchi/qadoqlovchilarni tozalaydi va o'sha yuvuvchilarga «Qayta yuvish kerak»
-   * bildirishnomasini yuboradi (ITEM_STATUS_CHANGED→QUEUED, isRewash, washerIds).
+   * yuvuvchi/qadoqlovchilarni tozalaydi va o'sha yuvuvchi/qadoqlovchilarga «Qayta yuvish kerak»
+   * bildirishnomasini yuboradi (ITEM_STATUS_CHANGED→QUEUED, isRewash, washerIds/packagerIds).
    */
   async queueItemsForRewash(
     items: OrderItem[],
@@ -665,16 +665,27 @@ export class OrderIntakeService {
   ) {
     const companyId = this.tenantService.requireCompanyId();
     const washerIdsByItem = new Map<string, string[]>();
+    const packagerIdsByItem = new Map<string, string[]>();
 
     const run = async (manager: EntityManager) => {
       for (const item of items) {
-        const activeWashers = await manager.find(OrderItemWasher, {
-          where: { orderItemId: item.id, companyId, approved: true },
-          select: ['workerId'],
-        });
+        const [activeWashers, activePackagers] = await Promise.all([
+          manager.find(OrderItemWasher, {
+            where: { orderItemId: item.id, companyId, approved: true },
+            select: ['workerId'],
+          }),
+          manager.find(OrderItemPackager, {
+            where: { orderItemId: item.id, companyId, approved: true },
+            select: ['workerId'],
+          }),
+        ]);
         washerIdsByItem.set(
           item.id,
           activeWashers.map((w) => w.workerId),
+        );
+        packagerIdsByItem.set(
+          item.id,
+          activePackagers.map((w) => w.workerId),
         );
 
         applyItemStageTimestamps(item, OrderLifecycleStatus.QUEUED);
@@ -754,6 +765,7 @@ export class OrderIntakeService {
               note: item.rewashReason,
               category: item.rewashCategory,
               washerIds: washerIdsByItem.get(item.id) ?? [],
+              packagerIds: packagerIdsByItem.get(item.id) ?? [],
             },
           },
           manager,
@@ -1639,7 +1651,12 @@ export class OrderIntakeService {
         performedById: user.userId,
         performedByRole: user.role,
         metadata: {
-          changes: { promisedAt: { from: change.from, to: change.to } },
+          changes: {
+            promisedAt: {
+              from: change.from?.toISOString() ?? null,
+              to: change.to?.toISOString() ?? null,
+            },
+          },
           orderNumber: order.orderNumber,
           promisedAt: change.to?.toISOString() ?? null,
         },

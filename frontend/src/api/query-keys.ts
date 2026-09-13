@@ -76,6 +76,9 @@ export const queryKeys = {
     dryingLocations: ['orders', 'drying-locations'] as const,
     intakeLocations: ['orders', 'intake-locations'] as const,
     warehouseLocations: ['orders', 'warehouse-locations'] as const,
+    workshopLocations: (params?: Record<string, unknown>) =>
+      ['orders', 'workshop-locations', params] as const,
+    workshopLocationCounts: ['orders', 'workshop-location-counts'] as const,
   },
   payments: {
     pendingHandover: ['payments', 'pending-handover'] as const,

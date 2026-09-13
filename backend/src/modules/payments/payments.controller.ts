@@ -43,7 +43,7 @@ export class PaymentsController {
   constructor(
     private readonly paymentsService: PaymentsService,
     private readonly waiverRequestsService: WaiverRequestsService,
-  ) {}
+  ) { }
 
   @Get()
   @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)

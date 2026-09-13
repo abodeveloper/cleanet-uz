@@ -12,9 +12,8 @@ const INTAKE = COMPANY_FIELDS.INTAKE_LOCATION;
 const RACK = COMPANY_FIELDS.PACKAGING_RACK;
 
 describe('maydon rejimlari', () => {
-  it('defaultlar — sexdagi joy off, qolganlari majburiy', () => {
-    // Sexdagi joy YANGI maydon: default off — eski oqimni majburlamasin.
-    expect(COMPANY_FIELD_DEFAULTS[INTAKE]).toBe('off');
+  it('defaultlar — barcha joy maydonlari majburiy', () => {
+    expect(COMPANY_FIELD_DEFAULTS[INTAKE]).toBe('required');
     expect(COMPANY_FIELD_DEFAULTS[COMPANY_FIELDS.DRYING_LOCATION]).toBe(
       'required',
     );
@@ -32,7 +31,7 @@ describe('maydon rejimlari', () => {
   it('noto‘g‘ri rejim e’tiborsiz qoldiriladi', () => {
     expect(
       resolveFieldMode(INTAKE, { [INTAKE]: 'majburiy' as never }),
-    ).toBe('off');
+    ).toBe('required');
   });
 
   it('barcha maydonlar hisoblanadi (mijozga shu ketadi)', () => {

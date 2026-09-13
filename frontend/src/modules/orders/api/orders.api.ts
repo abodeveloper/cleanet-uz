@@ -26,6 +26,8 @@ import type {
   IntakeCounts,
   WarehouseOrder,
   WarehouseCounts,
+  WorkshopLocationItem,
+  WorkshopLocationCounts,
   OperatorReadyCounts,
   OpsQueueCounts,
   OrderViewCounts,
@@ -78,8 +80,12 @@ export const ordersApi = {
     return api.post<Order>('/orders', payload).then((r) => r.data);
   },
 
-  getTasksSummary: () =>
-    api.get<TasksSummary>('/orders/tasks/summary').then((r) => r.data),
+  getTasksSummary: (department?: "wash" | "pack") =>
+    api
+      .get<TasksSummary>('/orders/tasks/summary', {
+        params: department ? { department } : undefined,
+      })
+      .then((r) => r.data),
 
   getMyDriverTasks: (params?: Record<string, unknown>) =>
     api
@@ -747,4 +753,18 @@ export const ordersApi = {
   /** Ombor joylari va bandlik (tezkor belgisi yo'q). */
   getWarehouseLocations: () =>
     api.get<SlotMap>('/orders/warehouse-locations').then((r) => r.data),
+
+  /** Sex joylari bo‘lim sonlari. */
+  getWorkshopLocationCounts: () =>
+    api
+      .get<WorkshopLocationCounts>('/orders/workshop-locations/counts')
+      .then((r) => r.data),
+
+  /** Sex joylaridagi buyumlar (quritish / javon / sexdagi joy). */
+  getWorkshopLocations: (params?: Record<string, string | number | undefined>) =>
+    api
+      .get<PaginatedResponse<WorkshopLocationItem>>('/orders/workshop-locations', {
+        params,
+      })
+      .then((r) => r.data),
 };

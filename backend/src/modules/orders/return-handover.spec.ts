@@ -66,6 +66,19 @@ describe('sexga qaytarish — ikki tomonlama tasdiq', () => {
       'reworkItems.length === outForDelivery.length',
     );
   });
+
+  it('haydovchi qayta yuvishga qaytarganda eski haq/KPI darrov bekor', () => {
+    // Qabulni kutib turish yuvuvchi/qadoqlovchiga soxta kredit qoldirardi:
+    // work_log COUNTED + kpi_counted=true qolar, payroll/KPI esa sanalardi.
+    const fn = delivery.slice(
+      delivery.indexOf('async returnItemsForRewash'),
+      delivery.indexOf('async confirmStorage'),
+    );
+    expect(fn).toContain('item.kpiCounted = false');
+    expect(fn).toContain('markWorkCompletionsReturned(');
+    // Yuvuvchi yozuvlari qabulda tozalanadi (bildirishnoma uchun).
+    expect(fn).not.toMatch(/manager\.delete\(OrderItemWasher/);
+  });
 });
 
 /**

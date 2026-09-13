@@ -1,6 +1,6 @@
 import { Sparkles } from 'lucide-react';
 import { useTranslation } from '@/i18n';
-import { SectionHeader } from '@/components/common';
+import { LoadingState, SectionHeader } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -19,7 +19,7 @@ const DEFAULT_MODEL = 'gemini-1.5-flash';
 /** AI yordamchi tab: Gemini sozlamalari va savollar jurnali. */
 export function PlatformAiTab() {
   const { t } = useTranslation();
-  const { data: settings } = usePlatformSettings(true);
+  const { data: settings, isLoading } = usePlatformSettings(true);
   const updatePlatform = useUpdatePlatformSettings();
   const testAssistant = useTestAssistant();
 
@@ -29,6 +29,10 @@ export function PlatformAiTab() {
     model: settings?.geminiModel || DEFAULT_MODEL,
     logRetentionDays: String(settings?.aiAssistantLogRetentionDays ?? 7),
   });
+
+  if (isLoading || !settings) {
+    return <LoadingState />;
+  }
 
   const handleSave = async () => {
     await updatePlatform.mutateAsync({

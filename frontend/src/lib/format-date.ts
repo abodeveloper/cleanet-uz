@@ -193,3 +193,36 @@ export function fromDatetimeLocalValue(
     ) - BUSINESS_OFFSET_MS;
   return new Date(utcMs).toISOString();
 }
+
+/**
+ * `date` input uchun — UTC ISO → biznes kunining "YYYY-MM-DD" (soatsiz).
+ * Qarz muddati kabi kunlik va'dalar uchun.
+ */
+export function toDateLocalValue(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const date = parseDate(iso);
+  if (!date) return '';
+  const bd = toBusinessDate(date);
+  return `${bd.getUTCFullYear()}-${pad(bd.getUTCMonth() + 1)}-${pad(
+    bd.getUTCDate(),
+  )}`;
+}
+
+/**
+ * `date` input ("YYYY-MM-DD") → UTC ISO. Kun oxiri (Toshkent 23:59:59):
+ * o'sha kun hali muddat ichida; ertasi kundan kechikkan.
+ * `datetime-local` kelib qolsa ham faqat sana olinadi.
+ */
+export function fromDateLocalValue(
+  value: string | null | undefined,
+): string | undefined {
+  if (!value) return undefined;
+  const dateOnly = value.includes('T') ? value.slice(0, 10) : value.trim();
+  const match = dateOnly.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return undefined;
+  const [, y, mo, d] = match;
+  const utcMs =
+    Date.UTC(Number(y), Number(mo) - 1, Number(d), 23, 59, 59) -
+    BUSINESS_OFFSET_MS;
+  return new Date(utcMs).toISOString();
+}

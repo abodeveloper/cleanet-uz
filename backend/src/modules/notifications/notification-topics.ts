@@ -137,9 +137,9 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
       },
       {
         id: 'promise_recalculated',
-        text: 'Va’da muddati aniqlandi',
+        text: 'Va’da muddati o‘zgardi',
         who: 'Operator va rahbar',
-        when: 'Buyum qo‘lga tekkanda muddat qayta hisoblanganda',
+        when: 'Mavjud muddat siljiganda (masalan, tur o‘zgarganda) — birinchi olinganda emas',
       },
       {
         id: 'express_stuck_wash',

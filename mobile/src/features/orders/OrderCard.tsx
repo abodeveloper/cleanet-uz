@@ -1,11 +1,14 @@
 import { useRouter } from "expo-router";
 import {
   Banknote,
+  CalendarCheck,
+  CalendarClock,
   HelpCircle,
   Inbox,
   Package,
   PackagePlus,
   RefreshCw,
+  Timer,
   Truck,
   Zap,
 } from "lucide-react-native";
@@ -16,11 +19,13 @@ import {
   type Order,
   type OrderPaymentCaption,
 } from "@/modules/orders";
+import { resolveDeadlineDisplayLines } from "@/modules/orders/utils/order-deadline-display";
 import { resolveOrderHighlightTone } from "@/modules/orders/utils/order-highlight";
 import { OrderHighlightStrip } from "./OrderHighlightStrip";
 import { useFormatDate, useOrderStatusLabel, useTranslation } from "~/i18n";
 import { formatMoney } from "~/lib/format";
 import { resolveIntakeIntent, type IntakeIntent } from "~/lib/intake-intent";
+import { cn } from "~/lib/utils";
 import { Badge, Card, Text, statusTone } from "~/components/ui";
 import { useThemeColors } from "~/theme/ThemeProvider";
 
@@ -123,9 +128,77 @@ export function OrderCard({ order }: { order: Order }) {
           <Text variant="body" numberOfLines={1}>
             {order.customer?.fullName ?? "—"}
           </Text>
-          <Text variant="caption" tone="muted">
-            {formatDateTime(order.createdAt)}
-          </Text>
+          {(() => {
+            const lines = resolveDeadlineDisplayLines(order);
+            if (!lines.length) {
+              return (
+                <Text variant="caption" tone="muted">
+                  {formatDateTime(order.createdAt)}
+                </Text>
+              );
+            }
+            const hasDelivery = lines.some(
+              (l) => l.kind === "delivery" || l.kind === "delivered",
+            );
+            return (
+              <View className="mt-0.5 gap-1.5">
+                {lines.map((line) => {
+                  const label =
+                    line.kind === "visit"
+                      ? t("tasks.fields.visitAt")
+                      : line.kind === "delivery"
+                        ? t("orderDeadline.listDelivery")
+                        : line.kind === "delivered"
+                          ? t("orderDeadline.listDelivered")
+                          : t("orderDeadline.listPromise");
+                  const secondary = line.kind === "promise" && hasDelivery;
+                  const Icon =
+                    line.kind === "delivery" || line.kind === "delivered"
+                      ? CalendarCheck
+                      : line.kind === "visit"
+                        ? CalendarClock
+                        : Timer;
+                  const iconColor = secondary
+                    ? colors.mutedForeground
+                    : line.kind === "promise"
+                      ? colors.destructive
+                      : line.kind === "delivered"
+                        ? colors.success
+                        : colors.info;
+                  return (
+                    <View
+                      key={line.kind}
+                      className={cn(
+                        "flex-row items-center gap-1.5",
+                        secondary && "opacity-80",
+                      )}
+                    >
+                      <View
+                        className={cn(
+                          "h-5 w-5 items-center justify-center rounded-md",
+                          secondary ? "bg-muted" : "bg-info/10",
+                          line.kind === "promise" &&
+                            !secondary &&
+                            "bg-destructive/10",
+                          line.kind === "delivered" && "bg-success/10",
+                        )}
+                      >
+                        <Icon size={12} color={iconColor} />
+                      </View>
+                      <Text
+                        variant="caption"
+                        tone={secondary ? "muted" : undefined}
+                        numberOfLines={1}
+                        className="min-w-0 flex-1"
+                      >
+                        {label} · {formatDateTime(line.at)}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            );
+          })()}
         </View>
 
         <View className="items-end gap-1">

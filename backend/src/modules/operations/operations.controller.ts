@@ -13,7 +13,7 @@ export class OperationsController {
   constructor(private readonly operationsService: OperationsService) {}
 
   @Get('logistics')
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.OPERATOR)
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR)
   @ApiOperation({
     summary: 'Logistika: haydovchilarning jonli holati (kimda nima bor)',
   })
@@ -22,7 +22,7 @@ export class OperationsController {
   }
 
   @Get('workshop')
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.OPERATOR)
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR)
   @ApiOperation({
     summary: 'Sex: yuvuvchi va qadoqlovchilarning jonli holati',
   })

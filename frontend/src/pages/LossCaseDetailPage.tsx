@@ -2,17 +2,14 @@ import { useState, Children, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
-  Archive,
   CheckCircle2,
   Gavel,
-  MapPin,
   PackageSearch,
   PackageX,
   Pencil,
   PlusCircle,
   RotateCcw,
   Ruler,
-  Sun,
   Trash2,
   Wallet,
 } from 'lucide-react';
@@ -57,6 +54,7 @@ import { useFormatDate, useLabels, useTranslation } from '@/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api/query-keys';
 import { physicalLocationLabelKey } from '@/modules/orders/utils/physical-locations';
+import { physicalLocationIcon } from '@/modules/orders';
 
 const RESOLVE_OUTCOMES: readonly LossResolveOutcome[] = [
   'compensated',
@@ -643,15 +641,7 @@ export function LossCaseDetailPage() {
             {locationLines.map((line) => (
               <FactChip
                 key={line.label}
-                icon={
-                  line.code === 'warehouse_location'
-                    ? Archive
-                    : line.code === 'drying_location'
-                      ? Sun
-                      : line.code === 'packaging_rack'
-                        ? Archive
-                        : MapPin
-                }
+                icon={physicalLocationIcon(line.code)}
                 label={line.label}
                 value={line.value}
               />

@@ -45,10 +45,49 @@ function UserMenuTrigger({
         className="size-8"
         fallbackClassName="bg-primary/15 text-xs font-bold text-primary"
       />
-      <span className="hidden max-w-[96px] truncate text-sm font-medium sm:inline">
+      <span className="hidden max-w-24 truncate text-sm font-medium sm:inline">
         {firstName}
       </span>
     </Button>
+  );
+}
+
+function UserIdentity({
+  user,
+  roleLabel,
+  size = 'md',
+}: {
+  user: ReturnType<typeof useAuthStore.getState>['user'];
+  roleLabel: string;
+  size?: 'md' | 'lg';
+}) {
+  const avatarSize = size === 'lg' ? 'size-12' : 'size-10';
+  const fallbackText = size === 'lg' ? 'text-sm' : 'text-xs';
+
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <UserAvatar
+        avatarUrl={user?.avatarUrl}
+        fullName={user?.fullName ?? ''}
+        className={cn(avatarSize, 'shrink-0')}
+        fallbackClassName={cn(
+          'bg-primary/15 font-bold text-primary',
+          fallbackText,
+        )}
+      />
+      <div className="min-w-0 flex-1 overflow-hidden">
+        <p
+          className={cn(
+            'truncate font-semibold text-foreground',
+            size === 'lg' ? 'text-base' : 'text-sm',
+          )}
+          title={user?.fullName ?? undefined}
+        >
+          {user?.fullName}
+        </p>
+        <p className="truncate text-xs text-muted-foreground">{roleLabel}</p>
+      </div>
+    </div>
   );
 }
 
@@ -150,17 +189,8 @@ export function HeaderUserMenu({ onLogout }: HeaderUserMenuProps) {
             />
           }
         >
-          <div className="flex items-center gap-3 border-b border-divider px-4 pb-4 pt-1">
-            <UserAvatar
-              avatarUrl={user?.avatarUrl}
-              fullName={user?.fullName ?? ''}
-              className="size-12"
-              fallbackClassName="bg-primary/15 text-sm font-bold text-primary"
-            />
-            <div className="min-w-0">
-              <p className="truncate text-base font-semibold">{user?.fullName}</p>
-              <p className="truncate text-sm text-muted-foreground">{roleLabel}</p>
-            </div>
+          <div className="border-b border-divider px-4 pb-4 pt-1">
+            <UserIdentity user={user} roleLabel={roleLabel} size="lg" />
           </div>
 
           {showPreferencesInSheet && (
@@ -179,17 +209,16 @@ export function HeaderUserMenu({ onLogout }: HeaderUserMenuProps) {
         <UserMenuTrigger user={user} firstName={firstName} />
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="font-normal">
-          <p className="truncate text-sm font-medium">{user?.fullName}</p>
-          <p className="truncate text-xs text-muted-foreground">{roleLabel}</p>
+      <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuLabel className="p-2.5 font-normal">
+          <UserIdentity user={user} roleLabel={roleLabel} />
         </DropdownMenuLabel>
 
         <div className="px-2 py-2 sm:hidden">
           <HeaderPreferences className="justify-center gap-2" />
         </div>
 
-        <DropdownMenuSeparator className="sm:hidden" />
+        <DropdownMenuSeparator />
 
         <UserMenuActions
           variant="dropdown"

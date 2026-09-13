@@ -15,6 +15,7 @@ import { ReadyOrdersPage } from '@/pages/ReadyOrdersPage';
 import { DispatchPage } from '@/pages/DispatchPage';
 import { IntakePage } from '@/pages/IntakePage';
 import { WarehousePage } from '@/pages/WarehousePage';
+import { WorkshopLocationsPage } from '@/pages/WorkshopLocationsPage';
 import { MyWorkPage } from '@/pages/MyWorkPage';
 import { MyReportsPage } from '@/pages/MyReportsPage';
 import { MyPayPage } from '@/pages/me/MyPayPage';
@@ -38,7 +39,6 @@ import { ReportsWorkerDetailPage } from '@/pages/reports/ReportsWorkerDetailPage
 import { ReportsCustomersPage } from '@/pages/reports/ReportsCustomersPage';
 import { ReportsFinancePage } from '@/pages/reports/ReportsFinancePage';
 import { OperationsLogisticsPage } from '@/pages/operations/OperationsLogisticsPage';
-import { OperationsWorkshopPage } from '@/pages/operations/OperationsWorkshopPage';
 import { WaiversPage } from '@/pages/finance/WaiversPage';
 import { WaiverRequestsPage } from '@/pages/finance/WaiverRequestsPage';
 import { CashClosePage } from '@/pages/finance/CashClosePage';
@@ -155,6 +155,28 @@ function AppRoutes() {
         <Route
           path="warehouse"
           element={<GuardedPage path="/warehouse" element={<WarehousePage />} />}
+        />
+        <Route
+          path="workshop/wash"
+          element={
+            <GuardedPage
+              path="/workshop/wash"
+              element={<WorkshopLocationsPage department="wash" />}
+            />
+          }
+        />
+        <Route
+          path="workshop/pack"
+          element={
+            <GuardedPage
+              path="/workshop/pack"
+              element={<WorkshopLocationsPage department="pack" />}
+            />
+          }
+        />
+        <Route
+          path="workshop-locations"
+          element={<Navigate to="/workshop/wash" replace />}
         />
         <Route
           path="tasks"
@@ -386,9 +408,7 @@ function AppRoutes() {
         />
         <Route
           path="operations/workshop"
-          element={
-            <GuardedPage path="/operations" element={<OperationsWorkshopPage />} />
-          }
+          element={<Navigate to="/workshop/wash" replace />}
         />
         <Route
           path="services"

@@ -17,6 +17,7 @@ import { ExpenseCategory, PaymentMethod, UserRole } from '../../common/enums';
 export const ROLE_LABEL_UZ: Record<string, string> = {
   [UserRole.SUPER_ADMIN]: 'Platforma boshqaruvchisi',
   [UserRole.COMPANY_ADMIN]: 'Korxona rahbari',
+  [UserRole.MANAGER]: 'Menejer',
   [UserRole.OPERATOR]: 'Operator',
   [UserRole.CASHIER]: 'Kassir',
   [UserRole.DRIVER]: 'Haydovchi',

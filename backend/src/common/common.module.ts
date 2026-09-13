@@ -13,6 +13,7 @@ import { CompanyTimingsService } from './services/company-timings.service';
 import { OrderPromiseService } from './services/order-promise.service';
 import { CompanyPermissionsService } from './services/company-permissions.service';
 import { RealtimeStreamService } from './services/realtime-stream.service';
+import { UserPresenceService } from './services/user-presence.service';
 import { TenantService } from './services/tenant.service';
 
 @Global()
@@ -23,6 +24,7 @@ import { TenantService } from './services/tenant.service';
   providers: [
     TenantService,
     RealtimeStreamService,
+    UserPresenceService,
     CompanyPermissionsService,
     CompanyFieldRulesService,
     CompanyTimingsService,
@@ -35,6 +37,7 @@ import { TenantService } from './services/tenant.service';
   exports: [
     TenantService,
     RealtimeStreamService,
+    UserPresenceService,
     CompanyPermissionsService,
     CompanyFieldRulesService,
     CompanyTimingsService,

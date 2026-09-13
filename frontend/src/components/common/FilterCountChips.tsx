@@ -28,7 +28,9 @@ export function FilterCountChips({
               <span
                 className={cn(
                   'ml-1.5 rounded-full px-1.5 text-xs font-medium tabular-nums',
-                  isActive ? 'bg-background/20' : 'bg-muted text-muted-foreground',
+                  isActive
+                    ? 'bg-background/20'
+                    : 'bg-muted text-muted-foreground dark:bg-white/10 dark:text-foreground/70',
                 )}
               >
                 {count}

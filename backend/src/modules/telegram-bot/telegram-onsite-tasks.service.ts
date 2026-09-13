@@ -9,6 +9,7 @@ import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { User } from '../../entities/user.entity';
 import { OrdersService } from '../orders/orders.service';
 import { OrderOnSiteService } from '../orders/order-on-site.service';
+import { businessDateTimeLabel } from '../../common/utils/business-time.util';
 import { TelegramApiService } from './telegram-api.service';
 import {
   bullet,
@@ -101,12 +102,7 @@ export class TelegramOnSiteTasksService {
   private formatTaskLine(task: OnSiteTaskRow): string {
     const name = task.customer?.fullName?.trim() || 'Mijoz';
     const when = task.onSiteScheduledAt
-      ? new Date(task.onSiteScheduledAt).toLocaleString('uz-UZ', {
-          day: '2-digit',
-          month: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
+      ? businessDateTimeLabel(new Date(task.onSiteScheduledAt))
       : null;
     const parts = [
       `#${task.orderNumber}`,
@@ -131,7 +127,7 @@ export class TelegramOnSiteTasksService {
       lines.push(
         line(
           'Vaqt',
-          new Date(task.onSiteScheduledAt).toLocaleString('uz-UZ'),
+          businessDateTimeLabel(new Date(task.onSiteScheduledAt)),
         ),
       );
     }

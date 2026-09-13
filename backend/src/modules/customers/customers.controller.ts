@@ -35,13 +35,13 @@ export class CustomersController {
   constructor(private readonly customersService: CustomersService) {}
 
   @Get()
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN, UserRole.CASHIER)
   findAll(@Query() query: CustomersListQueryDto) {
     return this.customersService.findAll(query);
   }
 
   @Get('check-phone')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Telefon raqam bandligini tekshirish' })
   checkPhone(@Query() query: CheckCustomerPhoneQueryDto) {
     return this.customersService.checkPhoneAvailability(
@@ -76,6 +76,7 @@ export class CustomersController {
   @Get(':id/location-history')
   @Roles(
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
     UserRole.DRIVER,
     UserRole.CASHIER,
@@ -97,6 +98,7 @@ export class CustomersController {
   @Get(':id')
   @Roles(
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.COMPANY_ADMIN,
     UserRole.DRIVER,
     UserRole.CASHIER,
@@ -106,14 +108,14 @@ export class CustomersController {
   }
 
   @Post()
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Yangi mijoz yaratish' })
   create(@Body() dto: CreateCustomerDto, @CurrentUser() user: AuthUser) {
     return this.customersService.create(dto, user.userId);
   }
 
   @Patch(':id/location')
-  @Roles(UserRole.DRIVER, UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.DRIVER, UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Mijoz lokatsiyasini yangilash' })
   updateLocation(
     @Param('id') id: string,
@@ -124,7 +126,7 @@ export class CustomersController {
   }
 
   @Patch(':id/active')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Mijozni faollashtirish yoki nofaol qilish' })
   setActive(
     @Param('id') id: string,
@@ -135,7 +137,7 @@ export class CustomersController {
   }
 
   @Patch(':id/blacklist')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Mijozni qora ro‘yxatga qo‘shish yoki olib tashlash' })
   setBlacklisted(
     @Param('id') id: string,
@@ -150,7 +152,7 @@ export class CustomersController {
   }
 
   @Patch(':id')
-  @Roles(UserRole.OPERATOR, UserRole.COMPANY_ADMIN)
+  @Roles(UserRole.OPERATOR, UserRole.MANAGER, UserRole.COMPANY_ADMIN)
   update(
     @Param('id') id: string,
     @Body() dto: UpdateCustomerDto,

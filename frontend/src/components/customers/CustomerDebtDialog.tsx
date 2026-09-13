@@ -17,7 +17,7 @@ import { useTranslation, useFormatDate } from '@/i18n';
 import { useRepayDebt, useDebtPayments } from '@/modules/payments';
 import { useWaiverSettings } from '@/modules/companies';
 import { useUpdateDebtDue } from '@/modules/customers';
-import { toDatetimeLocalValue, fromDatetimeLocalValue } from '@/lib/format-date';
+import { toDateLocalValue, fromDateLocalValue } from '@/lib/format-date';
 import { splitLeftover } from '@/modules/payments/utils/leftover-math';
 import type { WaiverTypeId } from '@/lib/waiver-types';
 import type { TenderLineData } from '@/modules/orders';
@@ -44,7 +44,7 @@ export function CustomerDebtDialog({
   const { data: history } = useDebtPayments(customerId, open);
   const { autoLimit } = useWaiverSettings();
 
-  const initialDue = toDatetimeLocalValue(debtDueAt ?? null);
+  const initialDue = toDateLocalValue(debtDueAt ?? null);
   const [lines, setLines] = useState<TenderLineData[]>([]);
   const [due, setDue] = useState(initialDue);
   const [waiveAmount, setWaiveAmount] = useState('');
@@ -60,7 +60,7 @@ export function CustomerDebtDialog({
         ? [{ paymentMethod: 'cash', amount: String(debt), receiptUrl: null }]
         : [],
     );
-    setDue(toDatetimeLocalValue(debtDueAt ?? null));
+    setDue(toDateLocalValue(debtDueAt ?? null));
     setWaiveAmount('');
     setWaiveType('');
     setWaiveReason('');
@@ -131,7 +131,7 @@ export function CustomerDebtDialog({
       });
     }
     if (remainingAfter > 0.01 && dueChanged) {
-      await updateDue.mutateAsync(fromDatetimeLocalValue(due) ?? null);
+      await updateDue.mutateAsync(fromDateLocalValue(due) ?? null);
     }
     onOpenChange(false);
   };

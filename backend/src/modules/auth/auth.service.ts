@@ -21,6 +21,7 @@ import { CompanyAccessService } from '../../common/services/company-access.servi
 import type { SubscriptionSnapshot } from '../../common/subscription/subscription-access';
 import { SecurityAuditService } from '../../common/services/security-audit.service';
 import { SecurityAlertService } from '../../common/services/security-alert.service';
+import { UserPresenceService } from '../../common/services/user-presence.service';
 import type { ClientRequestMeta } from '../../common/utils/request-meta.util';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
@@ -36,6 +37,7 @@ export class AuthService {
     private readonly companyAccess: CompanyAccessService,
     private readonly securityAudit: SecurityAuditService,
     private readonly securityAlert: SecurityAlertService,
+    private readonly presence: UserPresenceService,
   ) {}
 
   private formatUser(user: User) {
@@ -163,6 +165,8 @@ export class AuthService {
       meta,
       metadata: { newDevice },
     });
+
+    await this.presence.touchNow(user.id);
 
     if (newDevice && user.companyId) {
       await this.securityAlert.notifyNewDeviceLogin({

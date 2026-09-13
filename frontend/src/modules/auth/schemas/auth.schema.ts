@@ -58,7 +58,7 @@ const expressSlotsSchema = z.object({
 const actionRoleGrantSchema = z.object({
   // Har amalning o'z rollari bor (sexga qabul — qadoqlovchi/yuvuvchi,
   // shoshilinch — operator/kassir), shuning uchun ro'yxat umumiy.
-  role: z.enum(['packager', 'washer', 'operator', 'cashier']),
+  role: z.enum(['packager', 'washer', 'manager', 'operator', 'cashier']),
   enabled: z.boolean(),
   scope: z.enum(['all', 'selected']),
   userIds: z.array(z.string()),

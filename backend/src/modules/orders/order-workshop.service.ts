@@ -40,6 +40,12 @@ import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
 import { Order } from '../../entities/order.entity';
 import { User } from '../../entities/user.entity';
 import { applyItemStageTimestamps } from '../../common/utils/stage-timing.util';
+import {
+  canPerformPackLabor,
+  canPerformWashLabor,
+  isPackTeamEligibleRole,
+  isWashTeamEligibleRole,
+} from '../../common/utils/workshop-labor.util';
 import { OrderSupportService } from './order-support.service';
 import {
   MeasureAndWashDto,
@@ -442,7 +448,7 @@ export class OrderWorkshopService {
   }
 
   async measureAndWash(itemId: string, dto: MeasureAndWashDto, user: AuthUser) {
-    if (user.role !== UserRole.WASHER && user.role !== UserRole.COMPANY_ADMIN) {
+    if (!canPerformWashLabor(user.role)) {
       throw new ForbiddenException("Faqat yuvuvchi o'lchashi mumkin");
     }
 
@@ -484,7 +490,7 @@ export class OrderWorkshopService {
     }
 
     if (
-      user.role === UserRole.WASHER &&
+      (user.role === UserRole.WASHER || user.role === UserRole.MANAGER) &&
       dto.unitPrice != null &&
       dto.unitPrice >= 0
     ) {
@@ -640,12 +646,13 @@ export class OrderWorkshopService {
       where: {
         id: In(unique),
         companyId,
-        role: UserRole.WASHER,
         isActive: true,
       },
-      select: ['id'],
+      select: ['id', 'role'],
     });
-    return users.map((u) => u.id);
+    return users
+      .filter((u) => isWashTeamEligibleRole(u.role))
+      .map((u) => u.id);
   }
 
   /**
@@ -661,6 +668,7 @@ export class OrderWorkshopService {
     if (
       user.role !== UserRole.WASHER &&
       user.role !== UserRole.ON_SITE_WASHER &&
+      user.role !== UserRole.MANAGER &&
       user.role !== UserRole.COMPANY_ADMIN
     ) {
       throw new ForbiddenException("Faqat yuvuvchi qo'shila oladi");
@@ -968,7 +976,10 @@ export class OrderWorkshopService {
     });
     if (!item) throw new NotFoundException('Buyum topilmadi');
 
-    if (user.role === UserRole.COMPANY_ADMIN) {
+    if (
+      user.role === UserRole.COMPANY_ADMIN ||
+      user.role === UserRole.MANAGER
+    ) {
       return { item, companyId };
     }
 
@@ -1025,10 +1036,7 @@ export class OrderWorkshopService {
    * ixtiyoriy ravishda yordamchilar va rack raqami kiritiladi.
    */
   async startPackaging(itemId: string, dto: StartPackagingDto, user: AuthUser) {
-    if (
-      user.role !== UserRole.PACKAGER &&
-      user.role !== UserRole.COMPANY_ADMIN
-    ) {
+    if (!canPerformPackLabor(user.role)) {
       throw new ForbiddenException('Faqat qadoqlovchi boshlashi mumkin');
     }
 
@@ -1241,15 +1249,15 @@ export class OrderWorkshopService {
     this.lifecycleService.assertRoleCanTransition(user.role, to);
 
     if (kind === 'wash_start' || kind === 'wash_complete') {
-      if (
-        user.role !== UserRole.WASHER &&
-        user.role !== UserRole.COMPANY_ADMIN
-      ) {
+      if (!canPerformWashLabor(user.role)) {
         throw new ForbiddenException(
           'Faqat yuvuvchi yoki rahbar bekor qila oladi',
         );
       }
-      if (user.role === UserRole.WASHER) {
+      if (
+        user.role === UserRole.WASHER ||
+        user.role === UserRole.MANAGER
+      ) {
         if (kind === 'wash_start') {
           const isLead = await this.itemWasherRepo.exists({
             where: {
@@ -1282,15 +1290,15 @@ export class OrderWorkshopService {
         }
       }
     } else {
-      if (
-        user.role !== UserRole.PACKAGER &&
-        user.role !== UserRole.COMPANY_ADMIN
-      ) {
+      if (!canPerformPackLabor(user.role)) {
         throw new ForbiddenException(
           'Faqat qadoqlovchi yoki rahbar bekor qila oladi',
         );
       }
-      if (user.role === UserRole.PACKAGER) {
+      if (
+        user.role === UserRole.PACKAGER ||
+        user.role === UserRole.MANAGER
+      ) {
         if (kind === 'pack_start') {
           const isLead = await this.itemPackagerRepo.exists({
             where: {
@@ -1487,10 +1495,7 @@ export class OrderWorkshopService {
    * Boshqa qadoqlovchi qadoqlanayotgan buyumga qo'shilish uchun SO'ROV yuboradi.
    */
   async joinPackaging(itemId: string, user: AuthUser) {
-    if (
-      user.role !== UserRole.PACKAGER &&
-      user.role !== UserRole.COMPANY_ADMIN
-    ) {
+    if (!canPerformPackLabor(user.role)) {
       throw new ForbiddenException("Faqat qadoqlovchi qo'shila oladi");
     }
 
@@ -1713,7 +1718,10 @@ export class OrderWorkshopService {
     });
     if (!item) throw new NotFoundException('Buyum topilmadi');
 
-    if (user.role === UserRole.COMPANY_ADMIN) {
+    if (
+      user.role === UserRole.COMPANY_ADMIN ||
+      user.role === UserRole.MANAGER
+    ) {
       return { item, companyId };
     }
     if (user.role === UserRole.PACKAGER) {
@@ -1742,12 +1750,13 @@ export class OrderWorkshopService {
       where: {
         id: In(unique),
         companyId,
-        role: UserRole.PACKAGER,
         isActive: true,
       },
-      select: ['id'],
+      select: ['id', 'role'],
     });
-    return users.map((u) => u.id);
+    return users
+      .filter((u) => isPackTeamEligibleRole(u.role))
+      .map((u) => u.id);
   }
 
   async rewashItem(itemId: string, dto: RewashItemDto, user: AuthUser) {
@@ -1816,15 +1825,23 @@ export class OrderWorkshopService {
     this.lifecycleService.assertRoleCanTransition(user.role, dto.status);
     this.assertDriverAssignment(item.order, item.itemStatus, dto.status, user);
 
-    // Qayta yuvishda: avval o'sha buyumni yuvgan yuvuvchi(lar)ni bildirishnoma
+    // Qayta yuvishda: avval o'sha buyumni yuvgan/qadoqlaganlarni bildirishnoma
     // uchun o'chirilishdan oldin saqlab qolamiz.
     let rewashWasherIds: string[] = [];
+    let rewashPackagerIds: string[] = [];
     if (isRewash) {
-      const activeWashers = await this.itemWasherRepo.find({
-        where: { orderItemId: item.id, companyId, approved: true },
-        select: ['workerId'],
-      });
+      const [activeWashers, activePackagers] = await Promise.all([
+        this.itemWasherRepo.find({
+          where: { orderItemId: item.id, companyId, approved: true },
+          select: ['workerId'],
+        }),
+        this.itemPackagerRepo.find({
+          where: { orderItemId: item.id, companyId, approved: true },
+          select: ['workerId'],
+        }),
+      ]);
       rewashWasherIds = activeWashers.map((w) => w.workerId);
+      rewashPackagerIds = activePackagers.map((w) => w.workerId);
 
       item.isRewash = true;
       item.kpiCounted = false;
@@ -1847,7 +1864,7 @@ export class OrderWorkshopService {
 
     if (
       dto.status === OrderLifecycleStatus.WASHING &&
-      user.role === UserRole.WASHER
+      (user.role === UserRole.WASHER || user.role === UserRole.MANAGER)
     ) {
       item.workerId = user.userId;
       if (!item.isRewash) {
@@ -1857,7 +1874,7 @@ export class OrderWorkshopService {
 
     if (
       dto.status === OrderLifecycleStatus.WASHED &&
-      user.role === UserRole.WASHER
+      (user.role === UserRole.WASHER || user.role === UserRole.MANAGER)
     ) {
       const isActiveWasher = await this.itemWasherRepo.exists({
         where: {
@@ -1876,14 +1893,14 @@ export class OrderWorkshopService {
 
     if (
       dto.status === OrderLifecycleStatus.PACKAGING &&
-      user.role === UserRole.PACKAGER
+      (user.role === UserRole.PACKAGER || user.role === UserRole.MANAGER)
     ) {
       item.packagerId = user.userId;
     }
 
     if (
       dto.status === OrderLifecycleStatus.PACKAGED &&
-      user.role === UserRole.PACKAGER
+      (user.role === UserRole.PACKAGER || user.role === UserRole.MANAGER)
     ) {
       const isActivePackager = await this.itemPackagerRepo.exists({
         where: {
@@ -1931,10 +1948,10 @@ export class OrderWorkshopService {
     item.itemStatus = dto.status;
     const restartWash =
       dto.status === OrderLifecycleStatus.WASHING &&
-      user.role === UserRole.WASHER;
+      (user.role === UserRole.WASHER || user.role === UserRole.MANAGER);
     const restartPackaging =
       dto.status === OrderLifecycleStatus.PACKAGING &&
-      user.role === UserRole.PACKAGER;
+      (user.role === UserRole.PACKAGER || user.role === UserRole.MANAGER);
     await this.dataSource.transaction(async (manager) => {
       await manager.save(item);
       if (isRewash) {
@@ -2022,6 +2039,7 @@ export class OrderWorkshopService {
             evidenceNote: dto.evidenceNote ?? null,
             isRewash,
             washerIds: isRewash ? rewashWasherIds : undefined,
+            packagerIds: isRewash ? rewashPackagerIds : undefined,
             // Quritish: qayerga qo'yildi va qachondan hisoblanadi. Bildirishnoma
             // shu ikkisidan «qachon qadoqlashga tayyor bo'ladi»ni chiqaradi.
             dryingLocation: item.dryingLocation ?? null,

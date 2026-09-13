@@ -27,6 +27,7 @@ import {
   WageType,
 } from '../../entities/compensation-plan.entity';
 import { CreateUserDto, UpdateUserDto } from './dto/user.dto';
+import { isUserOnline } from '../../common/utils/user-presence.util';
 
 @Injectable()
 export class UsersService {
@@ -57,6 +58,7 @@ export class UsersService {
         'user.telegramChatId',
         'user.telegramUsername',
         'user.telephonyExtension',
+        'user.lastSeenAt',
         'user.createdAt',
       ])
       .where('user.companyId = :companyId', { companyId })
@@ -102,9 +104,14 @@ export class UsersService {
 
     qb.skip(skip).take(limit);
 
-    return qb
-      .getManyAndCount()
-      .then(([data, total]) => buildPaginatedResult(data, total, page, limit));
+    return qb.getManyAndCount().then(([data, total]) =>
+      buildPaginatedResult(
+        data.map((user) => this.withPresence(user)),
+        total,
+        page,
+        limit,
+      ),
+    );
   }
 
   async findOne(id: string) {
@@ -120,13 +127,22 @@ export class UsersService {
         'avatarUrl',
         'monthlySalary',
         'telephonyExtension',
+        'lastSeenAt',
         'createdAt',
       ],
     });
     if (!user) {
       throw new NotFoundException('Xodim topilmadi');
     }
-    return user;
+    return this.withPresence(user);
+  }
+
+  /** Oxirgi faollik oynasi ichida bo‘lsa onlayn (SSE zombie emas). */
+  private withPresence(user: User) {
+    return {
+      ...user,
+      isOnline: isUserOnline(user.lastSeenAt),
+    };
   }
 
   /**

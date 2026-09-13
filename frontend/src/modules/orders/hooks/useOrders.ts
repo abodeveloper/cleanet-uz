@@ -22,6 +22,14 @@ function invalidateWorkflowQueries(queryClient: ReturnType<typeof useQueryClient
   queryClient.invalidateQueries({ queryKey: ['orders', 'operator-ready-counts'] });
   queryClient.invalidateQueries({ queryKey: ['orders', 'warehouse'] });
   queryClient.invalidateQueries({ queryKey: ['orders', 'warehouse-counts'] });
+  queryClient.invalidateQueries({ queryKey: queryKeys.orders.packagingRacks });
+  queryClient.invalidateQueries({ queryKey: queryKeys.orders.dryingLocations });
+  queryClient.invalidateQueries({ queryKey: queryKeys.orders.intakeLocations });
+  queryClient.invalidateQueries({ queryKey: queryKeys.orders.warehouseLocations });
+  queryClient.invalidateQueries({
+    queryKey: queryKeys.orders.workshopLocationCounts,
+  });
+  queryClient.invalidateQueries({ queryKey: ['orders', 'workshop-locations'] });
   queryClient.invalidateQueries({ queryKey: ['orders', 'intake'] });
   queryClient.invalidateQueries({ queryKey: ['orders', 'intake-count'] });
   queryClient.invalidateQueries({ queryKey: ['orders', 'delivery-urgency-counts'] });
@@ -33,10 +41,13 @@ function invalidateWorkflowQueries(queryClient: ReturnType<typeof useQueryClient
   queryClient.invalidateQueries({ queryKey: ['reports', 'finance'] });
 }
 
-export function useTasksSummary(enabled = true) {
+export function useTasksSummary(
+  enabled = true,
+  department?: "wash" | "pack",
+) {
   return useQuery({
-    queryKey: queryKeys.orders.tasksSummary,
-    queryFn: ordersApi.getTasksSummary,
+    queryKey: [...queryKeys.orders.tasksSummary, department ?? ""],
+    queryFn: () => ordersApi.getTasksSummary(department),
     enabled,
   });
 }
@@ -105,6 +116,16 @@ export function useWarehouseLocations(enabled = true) {
   return useQuery({
     queryKey: queryKeys.orders.warehouseLocations,
     queryFn: ordersApi.getWarehouseLocations,
+    enabled,
+    staleTime: 30 * 1000,
+  });
+}
+
+/** Sex joylari bo‘lim sonlari (quritish / javon / sexdagi joy). */
+export function useWorkshopLocationCounts(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.orders.workshopLocationCounts,
+    queryFn: ordersApi.getWorkshopLocationCounts,
     enabled,
     staleTime: 30 * 1000,
   });

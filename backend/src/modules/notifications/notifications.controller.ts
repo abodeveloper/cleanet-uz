@@ -31,6 +31,7 @@ import { NotificationsService } from './notifications.service';
 import { NotificationSettingsService } from './notification-settings.service';
 import { OPS_STREAM_ROLES } from '../../common/events/ops-stream.event';
 import { RealtimeStreamService } from '../../common/services/realtime-stream.service';
+import { UserPresenceService } from '../../common/services/user-presence.service';
 
 @ApiTags('Bildirishnomalar')
 @ApiBearerAuth()
@@ -40,6 +41,7 @@ export class NotificationsController {
     private readonly notifications: NotificationsService,
     private readonly settings: NotificationSettingsService,
     private readonly stream: RealtimeStreamService,
+    private readonly presence: UserPresenceService,
     private readonly push: PushChannel,
   ) {}
 
@@ -103,6 +105,7 @@ export class NotificationsController {
   @Sse('stream')
   @ApiOperation({ summary: 'Real vaqt oqimi (SSE): bildirishnoma + operatsiya' })
   streamNotifications(@CurrentUser() user: AuthUser): Observable<MessageEvent> {
+    this.presence.touch(user.userId);
     const channels = [RealtimeStreamService.userChannel(user.userId)];
     if (user.companyId && OPS_STREAM_ROLES.includes(user.role)) {
       channels.push(RealtimeStreamService.companyChannel(user.companyId));

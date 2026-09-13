@@ -64,9 +64,6 @@ interface CompanyProfile {
   telegramBotTokenConfigured?: boolean;
   telegramBotTokenHint?: string | null;
   telegramWebhookSecretConfigured?: boolean;
-  telegramWebhookSecretHint?: string | null;
-  telegramWebhookPath?: string | null;
-  telegramWebhookUrl?: string | null;
   telegramBotDeepLink?: string | null;
   telegramBotHealth?: CompanyTelegramBotHealth | null;
   telegramBotSync?: CompanyTelegramBotSync | null;

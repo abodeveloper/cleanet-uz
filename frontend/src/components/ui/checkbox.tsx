@@ -47,7 +47,7 @@ export const Checkbox = React.forwardRef<HTMLButtonElement, CheckboxProps>(
           'disabled:cursor-not-allowed disabled:opacity-50',
           checked
             ? 'border-primary bg-primary text-primary-foreground'
-            : 'border-border bg-card text-transparent hover:border-primary/45',
+            : 'border-border bg-card text-transparent hover:border-primary/45 dark:border-white/25 dark:bg-transparent',
           className,
         )}
         {...props}

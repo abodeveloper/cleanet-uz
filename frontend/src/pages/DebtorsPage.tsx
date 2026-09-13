@@ -66,7 +66,7 @@ function SummaryCard({
 
 export function DebtorsPage() {
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatDate();
+  const { formatDate } = useFormatDate();
   const navigate = useNavigate();
   const { data: summary } = useDebtorsSummary();
   const [repayTarget, setRepayTarget] = useState<Debtor | null>(null);
@@ -164,7 +164,7 @@ export function DebtorsPage() {
                         )}
                       >
                         <Calendar className="size-3.5" />
-                        {formatDateTime(d.debtDueAt)}
+                        {formatDate(d.debtDueAt)}
                         {d.overdue && (
                           <span className="rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-950/40 dark:text-red-400">
                             {t('debtors.overdue')}

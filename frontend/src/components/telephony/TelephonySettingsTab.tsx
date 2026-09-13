@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Check, Copy, DownloadCloud, Loader2, PhoneCall } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
+import { LoadingState } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -108,13 +109,7 @@ export function TelephonySettingsTab() {
   const { data: settings, isLoading } = useTelephonySettings(true);
 
   if (isLoading || !settings) {
-    return (
-      <Card>
-        <CardContent className="flex items-center justify-center py-16">
-          <Loader2 className="size-5 animate-spin text-muted-foreground" />
-        </CardContent>
-      </Card>
-    );
+    return <LoadingState />;
   }
 
   return <TelephonySettingsForm settings={settings} />;

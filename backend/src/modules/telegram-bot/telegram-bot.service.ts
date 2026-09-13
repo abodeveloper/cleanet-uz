@@ -20,6 +20,7 @@ import {
   isCompanyBotRuntime,
 } from './telegram-bot-context';
 import {
+  formatCustomerOrderButton,
   formatCustomerOrderDetail,
   formatOrderListLine,
   statusLabel,
@@ -304,7 +305,7 @@ export class TelegramBotService {
       await this.sessions.clear(chatId);
       await this.api.sendMessage(
         chatId,
-        COPY.staffLinked(result.fullName, result.role),
+        COPY.staffLinked(result.fullName, result.role, result.companyName),
         { replyMarkup: this.api.staffReplyKeyboard(result.role) },
       );
       return;
@@ -382,7 +383,11 @@ export class TelegramBotService {
     if (existingStaff) {
       await this.api.sendMessage(
         chatId,
-        COPY.staffWelcome(existingStaff.fullName, existingStaff.role),
+        COPY.staffWelcome(
+          existingStaff.fullName,
+          existingStaff.role,
+          existingStaff.company?.name,
+        ),
         { replyMarkup: this.staffKeyboard(existingStaff) },
       );
       return;
@@ -458,9 +463,13 @@ export class TelegramBotService {
   private async sendHelp(chatId: string): Promise<void> {
     const staff = await this.findStaff(chatId);
     if (staff) {
-      await this.api.sendMessage(chatId, COPY.staffHelp(staff.role), {
-        replyMarkup: this.staffKeyboard(staff),
-      });
+      await this.api.sendMessage(
+        chatId,
+        COPY.staffHelp(staff.role, staff.company?.name),
+        {
+          replyMarkup: this.staffKeyboard(staff),
+        },
+      );
       return;
     }
     const runtime = getTelegramBotRuntime();
@@ -601,7 +610,7 @@ export class TelegramBotService {
 
     const orders = await this.orderRepo.find({
       where: { companyId: customer.companyId, customerId: customer.id },
-      relations: ['items', 'items.service'],
+      relations: ['items', 'items.service', 'customer'],
       order: { orderNumber: 'DESC' },
       take: 8,
     });
@@ -625,7 +634,7 @@ export class TelegramBotService {
     const lines = orders.map((o) => formatOrderListLine(o));
     const rows = orders.map((o) => [
       {
-        text: `#${o.orderNumber} · ${statusLabel(o.status)}`.slice(0, 64),
+        text: formatCustomerOrderButton(o),
         callback_data: `co:${o.orderNumber}`,
       },
     ]);
@@ -645,7 +654,7 @@ export class TelegramBotService {
         customerId: customer.id,
         orderNumber,
       },
-      relations: ['items', 'items.service'],
+      relations: ['items', 'items.service', 'customer'],
     });
     if (!order) {
       await this.api.sendMessage(chatId, COPY.customerOrderNotFound(orderNumber), {
@@ -1457,7 +1466,10 @@ export class TelegramBotService {
   }
 
   private findStaff(chatId: string) {
-    return this.userRepo.findOne({ where: { telegramChatId: chatId } });
+    return this.userRepo.findOne({
+      where: { telegramChatId: chatId },
+      relations: ['company'],
+    });
   }
 
   async sendToChat(chatId: string, text: string): Promise<void> {

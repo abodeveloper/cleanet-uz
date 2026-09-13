@@ -30,6 +30,11 @@ const OPS_QUERY_KEYS: Record<OpsStreamTopic, unknown[][]> = {
     ['orders', 'operator-ready-counts'],
     ['orders', 'warehouse'],
     ['orders', 'warehouse-counts'],
+    ['orders', 'packaging-racks'],
+    ['orders', 'drying-locations'],
+    ['orders', 'intake-locations'],
+    ['orders', 'workshop-locations'],
+    ['orders', 'workshop-location-counts'],
   ],
 };
 

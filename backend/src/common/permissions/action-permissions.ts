@@ -82,40 +82,38 @@ export const COMPANY_ACTION_CATALOG: Record<
   CompanyActionDef
 > = {
   [COMPANY_ACTIONS.INTAKE_CONFIRM]: {
-    defaultRoles: [UserRole.COMPANY_ADMIN],
-    // Sexdagi jismoniy qabul — qadoqlovchi/yuvuvchi. Operator ofisda.
-    assignableRoles: [UserRole.PACKAGER, UserRole.WASHER],
+    defaultRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+    // Sexdagi jismoniy qabul — qadoqlovchi/yuvuvchi. Ofis: menejer.
+    // Tartib: ofis (menejer) → sex — sozlamalar ro‘yxatida rahbardan keyin.
+    assignableRoles: [UserRole.MANAGER, UserRole.PACKAGER, UserRole.WASHER],
   },
   [COMPANY_ACTIONS.WAREHOUSE_DISPATCH]: {
-    defaultRoles: [UserRole.COMPANY_ADMIN],
-    // Javon bilan ishlaydigan odam — qadoqlovchi/yuvuvchi. Operator ofisda.
-    assignableRoles: [UserRole.PACKAGER, UserRole.WASHER],
+    defaultRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+    // Javon bilan ishlaydigan odam — qadoqlovchi/yuvuvchi. Ofis: menejer.
+    assignableRoles: [UserRole.MANAGER, UserRole.PACKAGER, UserRole.WASHER],
   },
   [COMPANY_ACTIONS.ORDER_MARK_URGENT]: {
-    defaultRoles: [UserRole.COMPANY_ADMIN, UserRole.OPERATOR],
-    // Operator — ofisda mijoz shikoyati/navbat; kassir kerak emas.
-    assignableRoles: [UserRole.OPERATOR],
+    defaultRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR],
+    // Operator/menejer — ofisda mijoz shikoyati/navbat; kassir kerak emas.
+    assignableRoles: [UserRole.MANAGER, UserRole.OPERATOR],
   },
   [COMPANY_ACTIONS.ORDER_ITEM_REMOVE]: {
-    // Faqat rahbar: buyum chiqarilsa mijoz undan haq to'lamaydi va
-    // yo'qolganda tovon masalasi ochiladi.
-    defaultRoles: [UserRole.COMPANY_ADMIN],
-    assignableRoles: [UserRole.OPERATOR],
+    // Menejer: ish jarayonida noto‘g‘ri/yo‘qolgan buyumni chiqaradi.
+    // Defaultga kiritilgan — sozlanmagan korxonada ham ishlaydi.
+    defaultRoles: [UserRole.COMPANY_ADMIN, UserRole.MANAGER],
+    assignableRoles: [UserRole.MANAGER, UserRole.OPERATOR],
   },
   [COMPANY_ACTIONS.LOSS_RESOLVE]: {
     // Default bugungi xatti-harakat: yo'qotish bo'yicha qarorni rahbar
-    // chiqaradi (tovon ham, jarima ham uning imzosi bilan yozilardi).
+    // chiqaradi. Ofisda menejerga berish mumkin (tovon/yopish).
     defaultRoles: [UserRole.COMPANY_ADMIN],
-    // Operator — mijoz bilan tovon haqida gaplashadigan odam; kassir —
-    // pulni chiqaradigan. Sex va haydovchi rollarida bunday qaror yo'q.
-    assignableRoles: [UserRole.OPERATOR, UserRole.CASHIER],
+    assignableRoles: [UserRole.MANAGER],
   },
   [COMPANY_ACTIONS.RULES_EDIT]: {
     // Default bugungi xatti-harakat: qoidalarni faqat rahbar yozadi.
     defaultRoles: [UserRole.COMPANY_ADMIN],
-    // Operator — ofisdagi hujjat/matn bilan ishlaydigan odam. Sex va
-    // haydovchi rollarida matn tahriri vazifasi yo'q.
-    assignableRoles: [UserRole.OPERATOR],
+    // Ofisda menejerga berish mumkin.
+    assignableRoles: [UserRole.MANAGER],
   },
   [COMPANY_ACTIONS.EXPENSE_APPROVE]: {
     // Default bugungi xatti-harakat: faqat rahbar tasdiqlaydi.

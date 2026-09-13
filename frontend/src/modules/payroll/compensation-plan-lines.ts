@@ -45,7 +45,7 @@ export function compensationPlanWorkItems(
   const role = plan.workerRole;
   const items: PlanWorkItem[] = [];
 
-  if (role === 'washer' || role === 'packager') {
+  if (role === 'washer' || role === 'packager' || role === 'manager') {
     if (r.payModel === 'percent' && r.percent > 0) {
       items.push({
         text: t('myReports.planPercent', { pct: r.percent }),

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
+import { LoadingState } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { MoneyInput } from '@/components/ui/money-input';
@@ -15,6 +16,7 @@ import {
 import {
   useCompensationPlan,
   useUpdateCompensationPlan,
+  type CompensationPlan,
   type WageType,
   type PayModel,
 } from '@/modules/payroll';
@@ -35,6 +37,26 @@ type FormState = {
   operatorPerOrder: string;
   operatorMinOrderAmount: string;
 };
+
+function formFromPlan(plan: CompensationPlan): FormState {
+  return {
+    wageType: plan.wageType ?? 'monthly',
+    baseMonthly: normalizeNumberInputValue(plan.baseMonthly),
+    dailyRate: normalizeNumberInputValue(plan.dailyRate),
+    inheritRates: plan.inheritRates !== false,
+    payModel: plan.payModel ?? plan.resolved?.payModel ?? 'per_unit',
+    percent: normalizeNumberInputValue(plan.percent),
+    driverPickupPercent: normalizeNumberInputValue(plan.driverPickupPercent),
+    driverDeliveryPercent: normalizeNumberInputValue(plan.driverDeliveryPercent),
+    operatorCommissionPercent: normalizeNumberInputValue(
+      plan.operatorCommissionPercent,
+    ),
+    operatorPerOrder: normalizeNumberInputValue(plan.operatorPerOrder),
+    operatorMinOrderAmount: normalizeNumberInputValue(
+      plan.operatorMinOrderAmount,
+    ),
+  };
+}
 
 function Field({
   label,
@@ -83,30 +105,13 @@ export function CompensationPlanDialog({
   const { roles } = useLabels();
   const { data, isLoading } = useCompensationPlan(open ? workerId ?? undefined : undefined);
   const update = useUpdateCompensationPlan(workerId ?? '');
-  const [form, setForm] = useState<FormState | null>(null);
+  const [form, setForm] = useState<FormState | null>(() =>
+    data ? formFromPlan(data) : null,
+  );
 
   // Serverdan reja kelganda forma to'ldiriladi.
   useOnValueChange(data, (plan) => {
-    if (!plan) return;
-    setForm({
-      wageType: plan.wageType ?? 'monthly',
-      baseMonthly: normalizeNumberInputValue(plan.baseMonthly),
-      dailyRate: normalizeNumberInputValue(plan.dailyRate),
-      inheritRates: plan.inheritRates !== false,
-      payModel: plan.payModel ?? plan.resolved?.payModel ?? 'per_unit',
-      percent: normalizeNumberInputValue(plan.percent),
-      driverPickupPercent: normalizeNumberInputValue(plan.driverPickupPercent),
-      driverDeliveryPercent: normalizeNumberInputValue(
-        plan.driverDeliveryPercent,
-      ),
-      operatorCommissionPercent: normalizeNumberInputValue(
-        plan.operatorCommissionPercent,
-      ),
-      operatorPerOrder: normalizeNumberInputValue(plan.operatorPerOrder),
-      operatorMinOrderAmount: normalizeNumberInputValue(
-        plan.operatorMinOrderAmount,
-      ),
-    });
+    if (plan) setForm(formFromPlan(plan));
   });
 
   const set = (patch: Partial<FormState>) =>
@@ -114,7 +119,10 @@ export function CompensationPlanDialog({
 
   const role = data?.workerRole;
   const showUnit =
-    role === 'washer' || role === 'packager' || role === 'on_site_washer';
+    role === 'washer' ||
+    role === 'packager' ||
+    role === 'on_site_washer' ||
+    role === 'manager';
   const showDriver = role === 'driver';
   const showOperator = role === 'operator';
 
@@ -149,7 +157,7 @@ export function CompensationPlanDialog({
 
         {isLoading || !form ? (
           <DialogBody>
-            <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+            <LoadingState bare />
           </DialogBody>
         ) : (
           <>

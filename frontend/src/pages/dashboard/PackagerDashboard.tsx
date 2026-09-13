@@ -91,7 +91,7 @@ export function PackagerDashboard() {
       label={t('dashboard.attention.packagingQueue')}
       count={packagingQueue}
       hint={t('dashboard.attentionHints.packagingQueue')}
-      to="/tasks"
+      to="/workshop/pack"
       tone="blue"
       emptyLabel={t('dashboard.attention.noPackagingQueue')}
     />,
@@ -105,7 +105,7 @@ export function PackagerDashboard() {
       hint={t('dashboard.metricHints.packagingQueue')}
       icon={ListChecks}
       tone="blue"
-      to="/tasks"
+      to="/workshop/pack"
     />,
     <MetricCard
       key="today"
@@ -145,7 +145,7 @@ export function PackagerDashboard() {
         title={t('dashboard.welcome.title', { name })}
         subtitle={t('dashboard.packager.heroSubtitle')}
         icon={Package}
-        cta={{ to: '/tasks', label: t('dashboard.action.workQueue'), icon: ClipboardList }}
+        cta={{ to: '/workshop/pack', label: t('dashboard.action.workQueue'), icon: ClipboardList }}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

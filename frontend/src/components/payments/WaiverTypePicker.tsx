@@ -1,6 +1,7 @@
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import { useWaiverSettings } from '@/modules/companies';
+import { orderWaiveNeedsManualType } from '@/modules/payments/utils/waive-type-required';
 import {
   WAIVER_TYPE_MANUAL_IDS,
   type ManualWaiverTypeId,
@@ -35,6 +36,16 @@ export function WaiverTypePicker({
   const { autoLimit } = useWaiverSettings();
 
   if (waiveAmount <= 0.01) return null;
+  /*
+   * Buyurtma to‘lovida limit ichida tur so‘ralmaydi — backend `threshold`
+   * qo‘yadi. Qarz yopishda (`debt`) tur har doim kerak.
+   */
+  if (
+    reasonMode === 'order' &&
+    !orderWaiveNeedsManualType(waiveAmount, autoLimit)
+  ) {
+    return null;
+  }
 
   const showReason =
     waiveType === 'other' ||

@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Building2,
   Calculator,
+  Clock3,
   Loader2,
   Lock,
   Phone,
@@ -415,7 +416,7 @@ function ForgotPasswordPanel({
   const [confirmPassword, setConfirmPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [channelHint, setChannelHint] = useState<string | null>(null);
-  const [expiresIn, setExpiresIn] = useState(180);
+  const [expiresIn, setExpiresIn] = useState(300);
   const [resendIn, setResendIn] = useState(60);
   const [timerKey, setTimerKey] = useState(0);
 
@@ -428,7 +429,7 @@ function ForgotPasswordPanel({
       const normalized = normalizePhone(phone);
       const res = await authApi.requestPasswordReset(normalized || phone);
       setChannelHint(res.message);
-      setExpiresIn(res.expiresInSeconds ?? 180);
+      setExpiresIn(res.expiresInSeconds ?? 300);
       setResendIn(res.resendInSeconds ?? 60);
       setTimerKey((k) => k + 1);
       onModeChange("forgot-otp");
@@ -696,12 +697,14 @@ function ForgotOtpForm({
         </div>
         <span
           className={cn(
-            "shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums",
+            "inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums",
             expired
               ? "bg-destructive/10 text-destructive"
               : "bg-primary/10 text-primary",
           )}
+          title={t("login.form.forgotExpiresHint")}
         >
+          <Clock3 className="size-3.5 opacity-80" aria-hidden />
           {expired
             ? t("login.form.forgotExpired")
             : t("login.form.forgotExpiresIn", {

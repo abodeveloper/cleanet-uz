@@ -6,9 +6,9 @@ import {
   OutboundMessage,
 } from './notification-channel.interface';
 
-// SMS kanali. O'zbekiston uchun odatda Eskiz.uz yoki Play Mobile ishlatiladi.
-// Provayder kaliti (SMS_PROVIDER_TOKEN) sozlanmaguncha xabar faqat log qilinadi —
-// arxitektura tayyor, real yuborishni yoqish uchun quyidagi `dispatch` ni to'ldirish kifoya.
+// Mijoz SMS kanali (yetkazish/qarz eslatmalari). Hali stub.
+// Platforma OTP (parol tiklash) — alohida: modules/sms/EskizSmsService + ESKIZ_*.
+// Provayder kaliti (SMS_PROVIDER_TOKEN) sozlanmaguncha xabar faqat log qilinadi.
 @Injectable()
 export class SmsChannel implements ExternalChannel {
   readonly channel = NotificationChannel.SMS;

@@ -3,6 +3,8 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Logger,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -18,15 +20,18 @@ import { SecurityAuditService } from '../../common/services/security-audit.servi
 import type { ClientRequestMeta } from '../../common/utils/request-meta.util';
 import { TelegramApiService } from '../telegram-bot/telegram-api.service';
 import { TelegramLinkService } from '../telegram-bot/telegram-link.service';
+import { COPY } from '../telegram-bot/telegram-copy';
 import { normalizeUzPhone } from '../telegram-bot/telegram.types';
 
-const OTP_TTL_MS = 3 * 60_000;
+const OTP_TTL_MS = 5 * 60_000;
 const OTP_MAX_ATTEMPTS = 5;
 const OTP_REQUEST_COOLDOWN_MS = 60_000;
 const OTP_DIGITS = 4;
 
 @Injectable()
 export class AuthOtpService {
+  private readonly logger = new Logger(AuthOtpService.name);
+
   constructor(
     @InjectRepository(AuthOtpCode)
     private readonly otpRepo: Repository<AuthOtpCode>,
@@ -84,6 +89,29 @@ export class AuthOtpService {
       };
     }
 
+    // Eskiz SMS vaqtincha o‘chirilgan (YaTT/shartnoma yo‘q). OTP — faqat Telegram.
+    if (!user.telegramChatId) {
+      throw new BadRequestException(
+        'Parolni tiklash uchun avval Telegram bog‘lang (Profil → Telegram). Hozircha SMS o‘chirilgan.',
+      );
+    }
+    if (!(await this.telegramApi.getToken())) {
+      throw new ServiceUnavailableException(
+        'Telegram bot sozlanmagan. Super admin platforma sozlamalarini tekshirsin.',
+      );
+    }
+
+    // Yangi kod chiqishi bilan eski ochiq kodlar o‘chadi — ekrandagi ikki
+    // taymer chalkashmasin: amal qilish muddati faqat JORIY kodga tegishli.
+    await this.otpRepo.update(
+      {
+        phone,
+        purpose: AuthOtpPurpose.LOGIN_RESET,
+        consumedAt: IsNull(),
+      },
+      { consumedAt: new Date() },
+    );
+
     const min = 10 ** (OTP_DIGITS - 1);
     const max = 10 ** OTP_DIGITS;
     const code = String(Math.floor(min + Math.random() * (max - min)));
@@ -98,22 +126,16 @@ export class AuthOtpService {
     });
     await this.otpRepo.save(entity);
 
-    let channel: 'telegram' | 'sms' = 'sms';
     const ttlMin = Math.floor(OTP_TTL_MS / 60_000);
-    const text = [
-      '🔐 <b>Parolni tiklash</b>',
-      '',
-      `Kod: <code>${code}</code>`,
-      `<i>${ttlMin} daqiqa amal qiladi.</i>`,
-    ].join('\n');
+    const telegramText = COPY.otpPasswordReset(code, ttlMin, user.fullName);
 
-    if (user.telegramChatId && (await this.telegramApi.getToken())) {
-      await this.telegramApi.sendMessage(user.telegramChatId, text);
-      channel = 'telegram';
-    } else {
-      // SMS stub — productionda SMS kanaliga ulanadi.
-      // eslint-disable-next-line no-console
-      console.log(`[OTP SMS stub] ${phone}: ${code}`);
+    try {
+      await this.telegramApi.sendMessage(user.telegramChatId, telegramText);
+    } catch (err) {
+      this.logger.error(`OTP Telegram yuborilmadi: ${String(err)}`);
+      throw new ServiceUnavailableException(
+        'Tasdiqlash kodi yuborilmadi. Birozdan keyin qayta urinib ko‘ring.',
+      );
     }
 
     await this.securityAudit.record({
@@ -124,18 +146,15 @@ export class AuthOtpService {
       actorRole: user.role,
       phoneAttempt: phone,
       meta,
-      metadata: { channel },
+      metadata: { channel: 'telegram' },
     });
 
     return {
       sent: true,
-      channel,
+      channel: 'telegram' as const,
       expiresInSeconds: Math.floor(OTP_TTL_MS / 1000),
       resendInSeconds: Math.floor(OTP_REQUEST_COOLDOWN_MS / 1000),
-      message:
-        channel === 'telegram'
-          ? 'Tasdiqlash kodi Telegramga yuborildi.'
-          : 'Tasdiqlash kodi SMS orqali yuboriladi (yoki admin orqali).',
+      message: 'Tasdiqlash kodi Telegramga yuborildi.',
     };
   }
 

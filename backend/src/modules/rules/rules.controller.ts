@@ -37,6 +37,7 @@ export class RulesController {
   @Get()
   @Roles(
     UserRole.COMPANY_ADMIN,
+    UserRole.MANAGER,
     UserRole.OPERATOR,
     UserRole.CASHIER,
     UserRole.DRIVER,

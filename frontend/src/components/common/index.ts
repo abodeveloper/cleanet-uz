@@ -8,6 +8,7 @@ export {
   SuccessAlert,
 } from './PageHeader';
 export { SectionHeader } from './SectionHeader';
+export { InfoCallout } from './InfoCallout';
 export { PaginatedListView, PaginatedListViewControlled, type PaginatedListRenderContext } from './PaginatedListView';
 export { TableIndexHead, TableIndexCell } from './TableIndex';
 export { getTableRowNumber } from './table-index.util';
@@ -30,6 +31,7 @@ export { CompanyLogo } from './CompanyLogo';
 export { PlatformLogo, BrandMark } from './PlatformLogo';
 export { PlatformBrand } from './PlatformBrand';
 export { SidebarBrand } from './SidebarBrand';
+export { SidebarUserCard } from './SidebarUserCard';
 export {
   NestedFieldAddButton,
   NestedFieldItem,
@@ -40,6 +42,7 @@ export {
   NestedFieldSummary,
 } from './NestedFieldList';
 export { UserAvatar } from './UserAvatar';
+export { PresenceDot } from './PresenceDot';
 export { TelegramLinkCell } from './TelegramLinkCell';
 export { ShortId } from './ShortId';
 export {

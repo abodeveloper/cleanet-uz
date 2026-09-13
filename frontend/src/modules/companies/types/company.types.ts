@@ -131,7 +131,7 @@ export interface CompanyOverview {
         lastErrorMessage: string | null;
       } | null;
       tokenConfigured: boolean;
-      webhookUrl: string | null;
+      webhookConfigured: boolean;
     };
     telephony: {
       enabled: boolean;

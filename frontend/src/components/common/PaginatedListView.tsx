@@ -24,6 +24,7 @@ interface PaginatedListViewProps<T> {
   onClearFilters?: () => void;
   /** Har bir qator alohida Card bo'lsa, tashqi Card o'ramasiz ko'rsatish */
   bare?: boolean;
+  refetchInterval?: number | false;
   children: (data: T[], context: PaginatedListRenderContext) => ReactNode;
 }
 
@@ -37,13 +38,14 @@ export function PaginatedListView<T>({
   hasActiveFilters,
   onClearFilters,
   bare = false,
+  refetchInterval,
   children,
 }: PaginatedListViewProps<T>) {
   const { t } = useTranslation();
   const { data, meta, page, limit, isLoading, error, goToPage, setLimit } = usePaginatedQuery<T>(
     queryKey,
     url,
-    { params },
+    { params, refetchInterval },
   );
 
   const rowOffset = (page - 1) * limit;

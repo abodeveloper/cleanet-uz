@@ -141,6 +141,7 @@ export class PayrollController {
     UserRole.ON_SITE_WASHER,
     UserRole.DRIVER,
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.CASHIER,
   )
   @ApiOperation({ summary: "Xodimning o'z kompensatsiya rejasi (tariflar)" })
@@ -155,6 +156,7 @@ export class PayrollController {
     UserRole.ON_SITE_WASHER,
     UserRole.DRIVER,
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.CASHIER,
   )
   @ApiOperation({ summary: "Xodimning o'z statistikasi (dashboard)" })
@@ -172,6 +174,7 @@ export class PayrollController {
     UserRole.ON_SITE_WASHER,
     UserRole.DRIVER,
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.CASHIER,
   )
   @ApiOperation({
@@ -197,6 +200,7 @@ export class PayrollController {
     UserRole.ON_SITE_WASHER,
     UserRole.DRIVER,
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.CASHIER,
   )
   @ApiOperation({ summary: "Xodimning o'z hisobi (faqat current user)" })
@@ -211,6 +215,7 @@ export class PayrollController {
     UserRole.ON_SITE_WASHER,
     UserRole.DRIVER,
     UserRole.OPERATOR,
+    UserRole.MANAGER,
     UserRole.CASHIER,
   )
   @ApiOperation({

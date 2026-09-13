@@ -585,12 +585,29 @@ function QueuePanel({
   );
 }
 
-export function OperationsWorkshopPage() {
+export function OperationsWorkshopPage({
+  department,
+  embedded = false,
+}: {
+  /** Bo‘lim sahifasida faqat yuvish yoki qadoqlash. */
+  department?: 'wash' | 'pack';
+  /** Bo‘lim ichida — o‘z PageHeader'siz. */
+  embedded?: boolean;
+} = {}) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
   const { data, isLoading, isFetching, refetch, dataUpdatedAt } =
     useWorkshopOps();
-  const [tab, setTab] = useState<'washers' | 'packagers'>('washers');
+  const [tab, setTab] = useState<'washers' | 'packagers'>(
+    department === 'pack' ? 'packagers' : 'washers',
+  );
+  const lockedTab =
+    department === 'wash'
+      ? ('washers' as const)
+      : department === 'pack'
+        ? ('packagers' as const)
+        : null;
+  const activeTab = lockedTab ?? tab;
   const [assignItem, setAssignItem] = useState<WorkshopItemCard | null>(null);
   const [manageItem, setManageItem] = useState<WorkshopItemCard | null>(null);
 
@@ -615,7 +632,7 @@ export function OperationsWorkshopPage() {
   const { summary, queues } = data;
 
   const busiestName =
-    tab === 'washers'
+    activeTab === 'washers'
       ? summary.busiestWasherItems > 0 && summary.busiestWasherName
         ? summary.busiestWasherName
         : '—'
@@ -624,7 +641,7 @@ export function OperationsWorkshopPage() {
         : '—';
 
   const busiestPrimarySub =
-    tab === 'washers'
+    activeTab === 'washers'
       ? summary.busiestWasherItems > 0
         ? t('operations.workshop.activeOrdersShort', {
             count: summary.busiestWasherItems,
@@ -637,25 +654,47 @@ export function OperationsWorkshopPage() {
         : t('operations.workshop.loadHintIdle');
 
   const busiestHasPerson = busiestName !== '—';
+  const showWashMetrics = !department || department === 'wash';
+  const showPackMetrics = !department || department === 'pack';
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('operations.workshop.title')}
-        description={t('operations.workshop.description')}
-        meta={refreshedLabel}
-        action={
+      {!embedded ? (
+        <PageHeader
+          title={t('operations.workshop.title')}
+          description={t('operations.workshop.description')}
+          meta={refreshedLabel}
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => refetch()}
+              disabled={isFetching}
+            >
+              <RefreshCw className={cn(isFetching && 'animate-spin')} />
+              {t('operations.refresh')}
+            </Button>
+          }
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {refreshedLabel ? (
+            <p className="text-xs text-muted-foreground">{refreshedLabel}</p>
+          ) : (
+            <span />
+          )}
           <Button
             type="button"
             variant="outline"
+            size="sm"
             onClick={() => refetch()}
             disabled={isFetching}
           >
             <RefreshCw className={cn(isFetching && 'animate-spin')} />
             {t('operations.refresh')}
           </Button>
-        }
-      />
+        </div>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-3">
         <MetricCard
@@ -690,7 +729,7 @@ export function OperationsWorkshopPage() {
         />
         <MetricCard
           label={
-            tab === 'washers'
+            activeTab === 'washers'
               ? t('operations.workshop.busiestWasher')
               : t('operations.workshop.busiestPackager')
           }
@@ -711,7 +750,7 @@ export function OperationsWorkshopPage() {
           icon={Gauge}
           tone={busiestHasPerson ? 'blue' : 'default'}
           hint={
-            tab === 'washers'
+            activeTab === 'washers'
               ? t('operations.workshop.hints.busiestWasher')
               : t('operations.workshop.hints.busiestPackager')
           }
@@ -720,78 +759,69 @@ export function OperationsWorkshopPage() {
         />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricCard
-          label={t('operations.workshop.washQueued')}
-          value={summary.washQueued}
-          icon={CircleDashed}
-          tone="amber"
-          hint={t('operations.workshop.hints.washQueued')}
-        />
-        <MetricCard
-          label={t('operations.workshop.washing')}
-          value={summary.washing}
-          icon={Droplets}
-          tone="blue"
-          hint={t('operations.workshop.hints.washing')}
-          sub={
-            <WorkerStatusPills
-              working={summary.washersWorking}
-              idle={summary.washersIdle}
+      <div
+        className={cn(
+          'grid gap-3',
+          department ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-4',
+        )}
+      >
+        {showWashMetrics ? (
+          <>
+            <MetricCard
+              label={t('operations.workshop.washQueued')}
+              value={summary.washQueued}
+              icon={CircleDashed}
+              tone="amber"
+              hint={t('operations.workshop.hints.washQueued')}
             />
-          }
-        />
-        <MetricCard
-          label={t('operations.workshop.packQueued')}
-          value={summary.packQueued}
-          icon={Layers}
-          tone="violet"
-          hint={t('operations.workshop.hints.packQueued')}
-        />
-        <MetricCard
-          label={t('operations.workshop.packaging')}
-          value={summary.packaging}
-          icon={Package}
-          tone="teal"
-          hint={t('operations.workshop.hints.packaging')}
-          sub={
-            <WorkerStatusPills
-              working={summary.packagersWorking}
-              idle={summary.packagersIdle}
+            <MetricCard
+              label={t('operations.workshop.washing')}
+              value={summary.washing}
+              icon={Droplets}
+              tone="blue"
+              hint={t('operations.workshop.hints.washing')}
+              sub={
+                <WorkerStatusPills
+                  working={summary.washersWorking}
+                  idle={summary.washersIdle}
+                />
+              }
             />
-          }
-        />
+          </>
+        ) : null}
+        {showPackMetrics ? (
+          <>
+            <MetricCard
+              label={t('operations.workshop.packQueued')}
+              value={summary.packQueued}
+              icon={Layers}
+              tone="violet"
+              hint={t('operations.workshop.hints.packQueued')}
+            />
+            <MetricCard
+              label={t('operations.workshop.packaging')}
+              value={summary.packaging}
+              icon={Package}
+              tone="teal"
+              hint={t('operations.workshop.hints.packaging')}
+              sub={
+                <WorkerStatusPills
+                  working={summary.packagersWorking}
+                  idle={summary.packagersIdle}
+                />
+              }
+            />
+          </>
+        ) : null}
       </div>
 
       <div>
         <h2 className="mb-3 text-sm font-semibold tracking-tight">
           {t('operations.workshop.teamSection')}
         </h2>
-        <Tabs
-          value={tab}
-          onValueChange={(v) => setTab(v as 'washers' | 'packagers')}
-        >
-          <div className={segmentTabsShell}>
-            <TabsList className={segmentTabsList}>
-              <TabsTrigger value="washers" className={segmentTabsTrigger}>
-                <Users className="size-3.5" />
-                {t('operations.workshop.tabWashers')}
-                <span className={segmentTabsCountBadge}>
-                  {summary.washersWorking}/{summary.washersTotal}
-                </span>
-              </TabsTrigger>
-              <TabsTrigger value="packagers" className={segmentTabsTrigger}>
-                <Package className="size-3.5" />
-                {t('operations.workshop.tabPackagers')}
-                <span className={segmentTabsCountBadge}>
-                  {summary.packagersWorking}/{summary.packagersTotal}
-                </span>
-              </TabsTrigger>
-            </TabsList>
-          </div>
-
-          <TabsContent value="washers" className="mt-4">
-            {data.washers.length === 0 ? (
+        {lockedTab ? (
+          activeTab === 'washers' ? (
+            data.washers.length === 0 ? (
               <EmptyState title={t('operations.workshop.noWorkers')} />
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -804,51 +834,114 @@ export function OperationsWorkshopPage() {
                   />
                 ))}
               </div>
-            )}
-          </TabsContent>
+            )
+          ) : data.packagers.length === 0 ? (
+            <EmptyState title={t('operations.workshop.noWorkers')} />
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {data.packagers.map((w) => (
+                <WorkerCard
+                  key={w.workerId}
+                  worker={w}
+                  onAssign={setAssignItem}
+                  onManage={setManageItem}
+                />
+              ))}
+            </div>
+          )
+        ) : (
+          <Tabs
+            value={activeTab}
+            onValueChange={(v) => setTab(v as 'washers' | 'packagers')}
+          >
+            <div className={segmentTabsShell}>
+              <TabsList className={segmentTabsList}>
+                <TabsTrigger value="washers" className={segmentTabsTrigger}>
+                  <Users className="size-3.5" />
+                  {t('operations.workshop.tabWashers')}
+                  <span className={segmentTabsCountBadge}>
+                    {summary.washersWorking}/{summary.washersTotal}
+                  </span>
+                </TabsTrigger>
+                <TabsTrigger value="packagers" className={segmentTabsTrigger}>
+                  <Package className="size-3.5" />
+                  {t('operations.workshop.tabPackagers')}
+                  <span className={segmentTabsCountBadge}>
+                    {summary.packagersWorking}/{summary.packagersTotal}
+                  </span>
+                </TabsTrigger>
+              </TabsList>
+            </div>
 
-          <TabsContent value="packagers" className="mt-4">
-            {data.packagers.length === 0 ? (
-              <EmptyState title={t('operations.workshop.noWorkers')} />
-            ) : (
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {data.packagers.map((w) => (
-                  <WorkerCard
-                    key={w.workerId}
-                    worker={w}
-                    onAssign={setAssignItem}
-                    onManage={setManageItem}
-                  />
-                ))}
-              </div>
-            )}
-          </TabsContent>
-        </Tabs>
+            <TabsContent value="washers" className="mt-4">
+              {data.washers.length === 0 ? (
+                <EmptyState title={t('operations.workshop.noWorkers')} />
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {data.washers.map((w) => (
+                    <WorkerCard
+                      key={w.workerId}
+                      worker={w}
+                      onAssign={setAssignItem}
+                      onManage={setManageItem}
+                    />
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+
+            <TabsContent value="packagers" className="mt-4">
+              {data.packagers.length === 0 ? (
+                <EmptyState title={t('operations.workshop.noWorkers')} />
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {data.packagers.map((w) => (
+                    <WorkerCard
+                      key={w.workerId}
+                      worker={w}
+                      onAssign={setAssignItem}
+                      onManage={setManageItem}
+                    />
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
+        )}
       </div>
 
       <div>
         <h2 className="mb-3 text-sm font-semibold tracking-tight">
           {t('operations.workshop.queuesSection')}
         </h2>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <QueuePanel
-            title={t('operations.workshop.washQueueHeading')}
-            hint={t('operations.workshop.washQueueHint')}
-            items={queues.wash}
-            accent="amber"
-            icon={CircleDashed}
-            onAssign={setAssignItem}
-            onManage={setManageItem}
-          />
-          <QueuePanel
-            title={t('operations.workshop.packQueueHeading')}
-            hint={t('operations.workshop.packQueueHint')}
-            items={queues.pack}
-            accent="violet"
-            icon={Layers}
-            onAssign={setAssignItem}
-            onManage={setManageItem}
-          />
+        <div
+          className={cn(
+            'grid gap-4',
+            department ? 'lg:grid-cols-1' : 'lg:grid-cols-2',
+          )}
+        >
+          {showWashMetrics ? (
+            <QueuePanel
+              title={t('operations.workshop.washQueueHeading')}
+              hint={t('operations.workshop.washQueueHint')}
+              items={queues.wash}
+              accent="amber"
+              icon={CircleDashed}
+              onAssign={setAssignItem}
+              onManage={setManageItem}
+            />
+          ) : null}
+          {showPackMetrics ? (
+            <QueuePanel
+              title={t('operations.workshop.packQueueHeading')}
+              hint={t('operations.workshop.packQueueHint')}
+              items={queues.pack}
+              accent="violet"
+              icon={Layers}
+              onAssign={setAssignItem}
+              onManage={setManageItem}
+            />
+          ) : null}
         </div>
       </div>
 

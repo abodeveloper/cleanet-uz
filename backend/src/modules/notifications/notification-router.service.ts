@@ -407,48 +407,68 @@ export class NotificationRouterService {
           event.toStatus === OrderLifecycleStatus.QUEUED &&
           event.metadata?.isRewash === true
         ) {
-          // Buyum qayta yuvishga qaytdi -> avval o'sha buyumni yuvgan yuvuvchi(lar)ga,
-          // ular yo'q bo'lsa barcha yuvuvchilarga. Matn kim/qayerda qaytarganiga qarab.
+          // Buyum qayta yuvishga qaytdi → avval o'sha buyumni yuvganlarga
+          // (yoki yo'q bo'lsa barcha yuvuvchilarga). Qadoqlaganlar ham
+          // shaxsan xabar oladi — lekin faqat o'zlari jamoada bo'lganlari
+          // (navbat shovqini yo'q). Menejer ham shu orqali biladi.
           const washerIds = Array.isArray(event.metadata?.washerIds)
             ? (event.metadata.washerIds as string[])
             : [];
-          const recipients =
+          const packagerIds = Array.isArray(event.metadata?.packagerIds)
+            ? (event.metadata.packagerIds as string[])
+            : [];
+          const washRecipients =
             washerIds.length > 0
               ? washerIds
               : await this.recipients.byRole(companyId, UserRole.WASHER);
-          const isPersonal = washerIds.length > 0;
+          const isPersonalWash = washerIds.length > 0;
 
-          const item = isPersonal ? 'Siz yuvgan buyum' : 'Buyum';
-
-          // Qayerda qaytarilgani muhim: mijozdanmi (haydovchi) yoki sexda
-          // qadoqlashdami (qadoqlovchi) — sabab va javobgarlik boshqacha.
           const fromDriver = actor.role === UserRole.DRIVER;
-          const fromPackager = actor.role === UserRole.PACKAGER;
-          // `_mine` — qabul qiluvchi aynan shu buyumni yuvgan xodim: javobgarlik
-          // o'zinikiligi sarlavhadan ko'rinib tursin.
+          const fromPackager =
+            actor.role === UserRole.PACKAGER ||
+            (actor.role === UserRole.MANAGER &&
+              event.fromStatus === OrderLifecycleStatus.PACKAGED);
           const base = fromDriver
             ? 'item_rewash_driver'
             : fromPackager
               ? 'item_rewash_packager'
               : 'item_rewash';
-          const msg = `${base}${isPersonal ? '_mine' : ''}` as const;
           const where = fromDriver
             ? 'mijozdan qaytdi'
             : fromPackager
               ? "qadoqlashda tekshiruvdan o'tmadi"
               : 'qayta yuvishga qaytdi';
 
-          this.addAll(result, recipients, {
+          const washItem = isPersonalWash ? 'Siz yuvgan buyum' : 'Buyum';
+          const washMsg = `${base}${isPersonalWash ? '_mine' : ''}` as const;
+          this.addAll(result, washRecipients, {
             category: NotificationCategory.TASK,
             type: 'item_rewash',
-            title: `${item} ${where} — #${n}`,
+            title: `${washItem} ${where} — #${n}`,
             body: facts(
               event.shortId ? `Buyum: ${event.shortId}` : null,
               `Yuborgan: ${who}`,
               fromDriver || fromPackager ? 'Qayta yuving.' : null,
             ),
-            data: data(msg, { shortId: event.shortId ?? '' }),
+            data: data(washMsg, { shortId: event.shortId ?? '' }),
           });
+
+          // Faqat qadoqlagan (yuvmagan) odam — alohida matn.
+          const washSet = new Set(washRecipients);
+          const packOnly = packagerIds.filter((id) => !washSet.has(id));
+          if (packOnly.length > 0) {
+            const packMsg = `${base}_packaged_mine` as const;
+            this.addAll(result, packOnly, {
+              category: NotificationCategory.TASK,
+              type: 'item_rewash',
+              title: `Siz qadoqlagan buyum ${where} — #${n}`,
+              body: facts(
+                event.shortId ? `Buyum: ${event.shortId}` : null,
+                `Yuborgan: ${who}`,
+              ),
+              data: data(packMsg, { shortId: event.shortId ?? '' }),
+            });
+          }
         } else if (
           event.toStatus === OrderLifecycleStatus.PACKAGED &&
           this.allItemsPackaged(order)
@@ -1678,9 +1698,15 @@ export class NotificationRouterService {
         break;
       }
 
-      // Va'da surildi — mijozga aytilgan sana o'zgardi, buni operator biladi.
+      // Faqat MUDDAT SILJIGANDA (tur o'zgardi va h.k.). Birinchi marta
+      // buyum olinganda `promised_at` null → sana — bu kutilgan avtomatik
+      // hisob, alohida xabar odamni «nima bo'ldi?» deb chalkashtiradi.
       case OrderActivityType.PROMISE_RECALCULATED: {
-        const promisedAt = this.metaStr(event, 'promisedAt');
+        const previous = this.metaChangeFrom(event, 'promisedAt');
+        if (!previous) break;
+        const promisedAt =
+          this.metaStr(event, 'promisedAt') ||
+          this.metaChangeTo(event, 'promisedAt');
         if (!promisedAt) break;
         const deadline = businessDateTimeLabel(new Date(promisedAt));
         const watchers = (
@@ -1689,7 +1715,7 @@ export class NotificationRouterService {
         this.addAll(result, watchers, {
           category: NotificationCategory.ORDER,
           type: event.activityType,
-          title: `Va'da muddati aniqlandi — #${n}`,
+          title: `Va'da muddati o'zgardi — #${n}`,
           body: facts(customerLine, `Yangi muddat: ${deadline}`),
           data: data('promise_recalculated', { scheduledAt: promisedAt }),
         });
@@ -2002,12 +2028,32 @@ export class NotificationRouterService {
     event: OrderActivityEvent,
     field: string,
   ): string | null {
+    return this.metaChangeSide(event, field, 'to');
+  }
+
+  /** `metadata.changes.<field>.from` — birinchi marta qo'yilganmi, yo'qmi. */
+  private metaChangeFrom(
+    event: OrderActivityEvent,
+    field: string,
+  ): string | null {
+    return this.metaChangeSide(event, field, 'from');
+  }
+
+  private metaChangeSide(
+    event: OrderActivityEvent,
+    field: string,
+    side: 'from' | 'to',
+  ): string | null {
     const changes = event.metadata?.changes;
     if (!changes || typeof changes !== 'object') return null;
     const row = (changes as Record<string, unknown>)[field];
     if (!row || typeof row !== 'object') return null;
-    const to = (row as Record<string, unknown>).to;
-    return typeof to === 'string' && to ? to : null;
+    const value = (row as Record<string, unknown>)[side];
+    if (typeof value === 'string' && value) return value;
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+      return value.toISOString();
+    }
+    return null;
   }
 
   /**

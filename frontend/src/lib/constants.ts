@@ -16,6 +16,7 @@ export const ORDER_STATUS_LABELS: Record<string, string> = {
 export const ROLE_LABELS: Record<string, string> = {
   super_admin: 'Platforma boshqaruvchisi',
   company_admin: 'Korxona rahbari',
+  manager: 'Menejer',
   operator: 'Operator',
   driver: 'Haydovchi',
   washer: 'Yuvuvchi',

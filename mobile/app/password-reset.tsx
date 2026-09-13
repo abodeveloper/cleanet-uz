@@ -70,9 +70,9 @@ export default function PasswordResetScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [channelHint, setChannelHint] = useState<string | null>(null);
-  const [expiresIn, setExpiresIn] = useState(180);
+  const [expiresIn, setExpiresIn] = useState(300);
   const [resendIn, setResendIn] = useState(60);
-  const [expireLeft, setExpireLeft] = useState(180);
+  const [expireLeft, setExpireLeft] = useState(300);
   const [resendLeft, setResendLeft] = useState(60);
 
   useEffect(() => {
@@ -98,7 +98,7 @@ export default function PasswordResetScreen() {
     mutationFn: () => authApi.requestPasswordReset(phone),
     onSuccess: (data) => {
       setChannelHint(data.message?.trim() || null);
-      startTimers(data.expiresInSeconds ?? 180, data.resendInSeconds ?? 60);
+      startTimers(data.expiresInSeconds ?? 300, data.resendInSeconds ?? 60);
       autoVerifyKey.current = null;
       setCode('');
       setStep('code');

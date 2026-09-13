@@ -4,6 +4,7 @@ import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { TelephonyCall } from '../../entities/telephony-call.entity';
 import { User } from '../../entities/user.entity';
+import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
 import { TelephonyProviderRegistry } from './providers/telephony-provider.registry';
 import { RecordingStorageService } from './recording-storage.service';
 import { LocalDiskDriver } from './storage/local-disk.driver';
@@ -14,7 +15,10 @@ import { TelephonyWebhookController } from './telephony-webhook.controller';
 import { TelephonyService } from './telephony.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([TelephonyCall, Company, Customer, User])],
+  imports: [
+    TypeOrmModule.forFeature([TelephonyCall, Company, Customer, User]),
+    PlatformSettingsModule,
+  ],
   controllers: [TelephonyController, TelephonyWebhookController],
   providers: [
     TelephonyService,

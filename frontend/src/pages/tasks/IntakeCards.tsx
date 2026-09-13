@@ -87,6 +87,8 @@ import {
   pickupLinesFromItems,
 } from "./pickup-lines";
 import { toDatetimeLocalValue } from "@/lib/format-date";
+import { canCollectOrderAdvance } from "@/lib/role-access";
+import { useAuthStore } from "@/stores/auth-store";
 import { orderCardHighlightClass, cn, formatMoney } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
 import { useCompanyFieldRules } from "@/modules/companies";
@@ -154,6 +156,7 @@ function DispositionField({
 export function IntakeCard({ order }: { order: IntakeOrder }) {
   const { t } = useTranslation();
   const { orderStatus, rewashCategories, paymentMethods } = useLabels();
+  const role = useAuthStore((s) => s.user?.role);
   const confirmIntake = useConfirmIntake();
   const receiveCustomer = useReceiveCustomerIntake();
   const setPickupEvidence = useSetPickupItemEvidence();
@@ -278,8 +281,13 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
     name: "paymentMethod",
   });
   const advanceWindow = customerWaiting || customerIntake;
-  const canCollectAdvance = advanceWindow && hasItems && !order.hasAdvance;
-  const canEditAdvance = advanceWindow && !!order.pendingAdvance;
+  const canCollectAdvance =
+    canCollectOrderAdvance(role) &&
+    advanceWindow &&
+    hasItems &&
+    !order.hasAdvance;
+  const canEditAdvance =
+    canCollectOrderAdvance(role) && advanceWindow && !!order.pendingAdvance;
   /**
    * Sexdagi joy. `null` = odam hali tanlamagan — bunda tezkor/shoshilinch
    * buyurtmaga «tezkor uchun» ajratilgan joylardan eng bo'shi taklif

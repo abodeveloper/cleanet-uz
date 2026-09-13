@@ -2,6 +2,9 @@
 import { UserRole } from '../../common/enums';
 import { ROLE_LABEL_UZ, staffBotCaps } from './telegram-role';
 
+/** Web bildirishnomalari bilan bir xil segment ajratgich. */
+export const NOTIFY_SEP = ' · ';
+
 export function esc(text: string | null | undefined): string {
   return String(text ?? '')
     .replace(/&/g, '&amp;')
@@ -17,6 +20,27 @@ export function line(label: string, value: string): string {
   return `<b>${esc(label)}:</b> ${esc(value)}`;
 }
 
+/** Ikonkali maydon qatori (Ism / Lavozim / Korxona…). */
+export function iconLine(emoji: string, label: string, value: string): string {
+  return `${emoji} <b>${esc(label)}:</b> ${esc(value)}`;
+}
+
+/**
+ * Hisob / muddat qatori — `:` o‘rniga `=` (qiymat tengligi aniqroq o‘qiladi).
+ * Masalan: `🧾 Xizmatlar jami = 228 250 so‘m`
+ */
+export function iconEq(emoji: string, label: string, value: string): string {
+  return `${emoji} <b>${esc(label)}</b> = ${esc(value)}`;
+}
+
+/**
+ * Bo‘lim oralig‘i. Telegram ketma-ket `\n\n` ni yutadi; Hangul filler
+ * (`ㅤ`) qator sifatida qoladi va chiziq/emoji shovqinisiz joy ochadi.
+ */
+export function sectionPad(): string {
+  return '\u3164';
+}
+
 export function muted(text: string): string {
   return `<i>${esc(text)}</i>`;
 }
@@ -24,6 +48,60 @@ export function muted(text: string): string {
 export function bullet(text: string): string {
   return `• ${esc(text)}`;
 }
+
+/** Oddiy nuqta o‘rniga emoji bilan boyitilgan qator. */
+export function iconBullet(emoji: string, text: string): string {
+  return `${emoji} ${esc(text)}`;
+}
+
+/** Cleanet brendi sarlavhasi — chiziqsiz, faqat ikonka + nom. */
+export function brandHeader(subtitle?: string | null): string[] {
+  const lines = [title('🧺', 'Cleanet')];
+  if (subtitle?.trim()) {
+    lines.push(muted(subtitle.trim()));
+  }
+  return lines;
+}
+
+/** Segment matniga mos emoji (Mijoz:, Qarz:, Joy: …). */
+export function emojiForFact(part: string): string {
+  const p = part.trim().toLowerCase();
+  if (p.startsWith('mijoz')) return '👤';
+  if (p.startsWith('yaratgan') || p.startsWith('tayinladi') || p.startsWith('belgiladi'))
+    return '✍️';
+  if (p.startsWith('qarz') || p.startsWith('summa') || p.startsWith('to‘lov') || p.startsWith("to'lov"))
+    return '💰';
+  if (p.startsWith('tel') || p.startsWith('telefon')) return '📞';
+  if (p.startsWith('joy') || p.startsWith('manzil') || p.startsWith('lokatsiya'))
+    return '📍';
+  if (p.startsWith('buyum')) return '🧺';
+  if (p.startsWith('vaqt') || p.startsWith('muddat') || p.startsWith('sana'))
+    return '📅';
+  if (p.startsWith('haydovchi')) return '🚚';
+  if (p.includes('oling') || p.includes('tayyorlang') || p.includes('qiling'))
+    return '➡️';
+  return '🔹';
+}
+
+/**
+ * Tana matnini web’dagi ` · ` segmentlari bo‘yicha ikonkali qatorlarga ajratadi.
+ */
+export function formatNotifyBody(body: string): string {
+  const trimmed = body.trim();
+  if (!trimmed) return '';
+  const parts = trimmed
+    .split(/\s*·\s*/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length <= 1) return `${emojiForFact(trimmed)} ${esc(trimmed)}`;
+  return parts.map((p) => iconBullet(emojiForFact(p), p)).join('\n');
+}
+
+export type StaffIdentityOpts = {
+  fullName: string;
+  role: UserRole;
+  companyName?: string | null;
+};
 
 export const BTN = {
   HELP: 'Yordam',
@@ -42,86 +120,117 @@ export const BTN = {
   ON_SITE_MY_TASKS: 'Mening vazifalarim',
 } as const;
 
+function staffCapabilityBullets(role: UserRole, mode: 'linked' | 'welcome'): string[] {
+  const caps = staffBotCaps(role);
+  const bullets: string[] = [];
+  if (caps.notify) {
+    bullets.push(
+      iconBullet(
+        '🔔',
+        mode === 'linked'
+          ? 'Ish bildirishnomalari shu chatga keladi'
+          : 'Bildirishnomalar shu yerga keladi',
+      ),
+    );
+  }
+  if (caps.platform) {
+    bullets.push(iconBullet('🛠', 'Platforma test xabari shu chatga keladi'));
+    bullets.push(
+      iconBullet('📡', 'Bot va webhook holati — Sozlamalar → Platforma'),
+    );
+  }
+  if (caps.onSiteTasks) {
+    bullets.push(
+      iconBullet('🧽', '«Ochiq navbat» / «Mening vazifalarim» — joyida ish'),
+    );
+    bullets.push(
+      iconBullet('➡️', 'Olish → yo‘lda → tugatish (yoki web /tasks)'),
+    );
+  }
+  if (caps.location) {
+    bullets.push(iconBullet('📍', '«Mijoz lokatsiyasi» — manzilni yangilash'));
+  }
+  if (caps.status) {
+    bullets.push(iconBullet('📦', '«Buyurtma holati» — /status'));
+  }
+  if (caps.search) {
+    bullets.push(
+      iconBullet('🔎', '«Mijoz qidirish» — joriy lokatsiya / yangilash'),
+    );
+  }
+  return bullets;
+}
+
+function staffIdentityBlock(opts: StaffIdentityOpts): string[] {
+  const company = opts.companyName?.trim();
+  return [
+    title('👤', 'Sizning profilingiz'),
+    '',
+    iconLine('🧑', 'Ism', opts.fullName),
+    iconLine('💼', 'Lavozim', ROLE_LABEL_UZ[opts.role]),
+    ...(company ? [iconLine('🏢', 'Korxona', company)] : []),
+  ];
+}
+
 export const COPY = {
-  staffLinked: (fullName: string, role: UserRole) => {
-    const caps = staffBotCaps(role);
-    const bullets: string[] = [];
-    if (caps.notify) {
-      bullets.push(bullet('Bildirishnomalar shu chatga keladi'));
-    }
-    if (caps.platform) {
-      bullets.push(bullet('Platforma test xabari shu chatga keladi'));
-      bullets.push(bullet('Bot va webhook holati — Sozlamalar → Platforma'));
-    }
-    if (caps.onSiteTasks) {
-      bullets.push(bullet('«Ochiq navbat» / «Mening vazifalarim» — joyida ish'));
-      bullets.push(bullet('Olish → yo‘lda → tugatish (yoki web /tasks)'));
-    }
-    if (caps.location) {
-      bullets.push(bullet('«Mijoz lokatsiyasi» — manzilni yangilash'));
-    }
-    if (caps.status) {
-      bullets.push(bullet('«Buyurtma holati» — /status'));
-    }
-    if (caps.search) {
-      bullets.push(bullet('«Mijoz qidirish» — joriy lokatsiya / yangilash'));
-    }
+  staffLinked: (fullName: string, role: UserRole, companyName?: string | null) => {
+    const bullets = staffCapabilityBullets(role, 'linked');
     return [
+      ...brandHeader('Gilam yuvish biznesini boshqarish'),
+      '',
       title('✅', 'Akkaunt bog‘landi'),
       '',
-      `Salom, <b>${esc(fullName)}</b>!`,
-      line('Rol', ROLE_LABEL_UZ[role]),
+      `Salom, <b>${esc(fullName)}</b>! Telegram hisobingiz Cleanet bilan ulandi.`,
       '',
-      title('🔔', 'Sizning imkoniyatlaringiz'),
+      ...staffIdentityBlock({ fullName, role, companyName }),
+      '',
+      title('✨', 'Sizning imkoniyatlaringiz'),
       ...bullets,
       '',
-      muted('Pastdagi menyu yoki /yordam.'),
+      muted('Pastdagi menyu yoki /yordam — to‘liq yo‘riqnoma.'),
     ].join('\n');
   },
 
-  staffWelcome: (fullName: string, role: UserRole) => {
+  staffWelcome: (
+    fullName: string,
+    role: UserRole,
+    companyName?: string | null,
+  ) => {
+    const bullets = staffCapabilityBullets(role, 'welcome');
     const caps = staffBotCaps(role);
-    const bullets: string[] = [];
-    if (caps.platform) {
-      bullets.push(bullet('Platforma test xabari shu chatga keladi'));
-      bullets.push(bullet('Bot va webhook holati — Sozlamalar → Platforma'));
-    }
-    if (caps.onSiteTasks) {
-      bullets.push(bullet('«Ochiq navbat» — ochiq joyida buyurtmalar'));
-      bullets.push(bullet('«Mening vazifalarim» — claim / yo‘lda / tugatish'));
-    }
-    if (caps.location) {
-      bullets.push(bullet('«Mijoz lokatsiyasi» — manzilni yangilash'));
-    }
-    if (caps.status) {
-      bullets.push(bullet('Buyurtma holati — menyu yoki /status'));
-    }
-    if (caps.search) {
-      bullets.push(bullet('Mijoz qidirish — joriy lokatsiya / yangilash'));
-    }
-    if (bullets.length === 0 && caps.notify) {
-      bullets.push(bullet('Bildirishnomalar shu yerga keladi'));
-    }
+    const shown =
+      bullets.length > 0
+        ? bullets
+        : caps.notify
+          ? [iconBullet('🔔', 'Bildirishnomalar shu yerga keladi')]
+          : [];
     return [
-      title('👷', ROLE_LABEL_UZ[role]),
+      ...brandHeader('Gilam yuvish biznesini boshqarish'),
       '',
-      `Siz: <b>${esc(fullName)}</b>`,
+      title('👋', 'Xush kelibsiz'),
       '',
-      ...bullets,
+      ...staffIdentityBlock({ fullName, role, companyName }),
       '',
-      muted('/yordam — to‘liq yo‘riqnoma'),
+      ...(shown.length
+        ? [title('✨', 'Tezkor amallar'), ...shown, '']
+        : []),
+      muted('/yordam — to‘liq yo‘riqnoma · /start — shu kartani yangilash'),
     ].join('\n');
   },
 
   customerLinked: (fullName: string, companyName: string) =>
     [
+      title('🧺', companyName),
+      '',
       title('✅', 'Muvaffaqiyatli bog‘landi'),
       '',
-      line('Mijoz', fullName),
-      line('Korxona', companyName),
+      iconLine('👤', 'Mijoz', fullName),
+      iconLine('🏢', 'Korxona', companyName),
       '',
-      bullet('«Mening buyurtmalarim» — holat, summa, buyumlar'),
-      bullet('«Joylashuvni yangilash» — manzilni yangilash'),
+      title('✨', 'Nima qilishingiz mumkin'),
+      iconBullet('📦', '«Mening buyurtmalarim» — holat, summa, buyumlar'),
+      iconBullet('📍', '«Joylashuvni yangilash» — manzilni yangilash'),
+      iconBullet('📞', '«Aloqa» — telefon va manzil'),
       '',
       muted('Pastdagi menyudan foydalaning.'),
     ].join('\n'),
@@ -131,13 +240,16 @@ export const COPY = {
     opts?: { phone?: string | null; address?: string | null },
   ) =>
     [
+      title('🧺', companyName),
+      '',
       title('👋', 'Xush kelibsiz'),
       '',
-      `Siz <b>${esc(companyName)}</b> ga bog‘langansiz.`,
+      `Siz <b>${esc(companyName)}</b> mijozisiz.`,
       '',
-      bullet('«Mening buyurtmalarim» — joriy holat'),
-      bullet('«Joylashuvni yangilash» — manzil'),
-      bullet('«Aloqa» — telefon va manzil'),
+      title('✨', 'Tezkor amallar'),
+      iconBullet('📦', '«Mening buyurtmalarim» — joriy holat'),
+      iconBullet('📍', '«Joylashuvni yangilash» — manzil'),
+      iconBullet('📞', '«Aloqa» — telefon va manzil'),
       ...COPY.companyContactLines(companyName, opts?.phone, opts?.address),
     ].join('\n'),
 
@@ -154,12 +266,14 @@ export const COPY = {
       title('🧺', brandName),
       '',
       companyBot
-        ? `<b>${esc(brandName)}</b> mijozlari uchun rasmiy yordamchi bot.`
-        : 'Gilam va parda yuvish xizmati uchun rasmiy yordamchi bot.',
+        ? `<b>${esc(brandName)}</b> mijozlari uchun rasmiy yordamchi.`
+        : 'Gilam va parda yuvish xizmati uchun rasmiy yordamchi.',
       '',
-      'Mijoz sifatida bog‘lanish uchun telefon raqamingizni ulashing.',
+      title('🔗', 'Bog‘lanish'),
+      iconBullet('📱', 'Telefon raqamingizni ulashing'),
+      iconBullet('⌨️', 'Yoki raqamni yozib yuboring'),
       '',
-      muted('Pastdagi tugmani bosing yoki raqamni yozib yuboring.'),
+      muted('Pastdagi tugmani bosing.'),
       ...(companyBot
         ? COPY.companyContactLines(brandName, opts?.phone, opts?.address)
         : []),
@@ -174,9 +288,13 @@ export const COPY = {
     const phoneTrim = phone?.trim();
     const addressTrim = address?.trim();
     if (!phoneTrim && !addressTrim) return [];
-    const lines = ['', title('📞', 'Aloqa'), line('Korxona', companyName)];
-    if (phoneTrim) lines.push(line('Telefon', phoneTrim));
-    if (addressTrim) lines.push(line('Manzil', addressTrim));
+    const lines = [
+      '',
+      title('📞', 'Aloqa'),
+      iconLine('🏢', 'Korxona', companyName),
+    ];
+    if (phoneTrim) lines.push(iconLine('📱', 'Telefon', phoneTrim));
+    if (addressTrim) lines.push(iconLine('📍', 'Manzil', addressTrim));
     return lines;
   },
 
@@ -196,65 +314,71 @@ export const COPY = {
     return [
       title('📞', 'Aloqa'),
       '',
-      line('Korxona', companyName),
-      ...(phoneTrim ? [line('Telefon', phoneTrim)] : []),
-      ...(addressTrim ? [line('Manzil', addressTrim)] : []),
+      iconLine('🏢', 'Korxona', companyName),
+      ...(phoneTrim ? [iconLine('📱', 'Telefon', phoneTrim)] : []),
+      ...(addressTrim ? [iconLine('📍', 'Manzil', addressTrim)] : []),
     ].join('\n');
   },
 
-  staffHelp: (role: UserRole) => {
+  staffHelp: (role: UserRole, companyName?: string | null) => {
     const caps = staffBotCaps(role);
+    const company = companyName?.trim();
     const sections: string[] = [
+      ...brandHeader(company ? `${company} · xodim yo‘riqnomasi` : 'Xodim yo‘riqnomasi'),
+      '',
       title('📖', `${ROLE_LABEL_UZ[role]} — yo‘riqnoma`),
       '',
     ];
     if (caps.onSiteTasks) {
       sections.push(
-        title('🧺', 'Joyida vazifalar'),
-        bullet('«Ochiq navbat» — tayinlanmagan buyurtmalar'),
-        bullet('«Mening vazifalarim» — sizniki'),
-        bullet('Olish → Yo‘ldaman → (webda ishni boshlash) → Tugatish'),
-        bullet('To‘liq forma (o‘lcham/to‘lov) — web /tasks'),
+        title('🧽', 'Joyida vazifalar'),
+        iconBullet('📋', '«Ochiq navbat» — tayinlanmagan buyurtmalar'),
+        iconBullet('🧺', '«Mening vazifalarim» — sizniki'),
+        iconBullet('➡️', 'Olish → Yo‘ldaman → (webda ishni boshlash) → Tugatish'),
+        iconBullet('💻', 'To‘liq forma (o‘lcham/to‘lov) — web /tasks'),
         '',
       );
     }
     if (caps.location) {
       sections.push(
         title('📍', 'Lokatsiya'),
-        bullet('«Mijoz lokatsiyasi» tugmasini bosing'),
-        bullet('Joylashuv yuboring yoki mijoznikini forward qiling'),
-        bullet('Telefon/ism bilan mijozni tanlang'),
+        iconBullet('▶️', '«Mijoz lokatsiyasi» tugmasini bosing'),
+        iconBullet('📌', 'Joylashuv yuboring yoki mijoznikini forward qiling'),
+        iconBullet('🔎', 'Telefon/ism bilan mijozni tanlang'),
         '',
       );
     }
     if (caps.status) {
       sections.push(
         title('📦', 'Buyurtma'),
-        bullet('/status 1042 — holatni ko‘rish'),
-        bullet('Yoki «Buyurtma holati» tugmasi'),
+        iconBullet('🔢', '/status 1042 — holatni ko‘rish'),
+        iconBullet('⌨️', 'Yoki «Buyurtma holati» tugmasi'),
         '',
       );
     }
     if (caps.search) {
       sections.push(
         title('🔎', 'Mijoz'),
-        bullet('/mijoz +99890… yoki ism'),
-        bullet('🗺️ Joriy lokatsiya — pin va Google Maps'),
-        bullet('📍 Yangilash — yangi manzil yuborish'),
+        iconBullet('📱', '/mijoz +99890… yoki ism'),
+        iconBullet('🗺️', 'Joriy lokatsiya — pin va Google Maps'),
+        iconBullet('📍', 'Yangilash — yangi manzil yuborish'),
         '',
       );
     }
     if (caps.platform) {
       sections.push(
         title('🛠', 'Platforma'),
-        bullet('Test xabar — Sozlamalar → Platforma → «Test xabar»'),
-        bullet('Bot va webhook holati o‘sha sahifada ko‘rinadi'),
-        bullet('Buyurtma va mijoz so‘rovlari korxona xodimlari uchun'),
+        iconBullet('✉️', 'Test xabar — Sozlamalar → Platforma → «Test xabar»'),
+        iconBullet('📡', 'Bot va webhook holati o‘sha sahifada ko‘rinadi'),
+        iconBullet('🏢', 'Buyurtma va mijoz so‘rovlari korxona xodimlari uchun'),
         '',
       );
     }
     if (caps.notify) {
-      sections.push(bullet('Bildirishnomalar shu chatga keladi'), '');
+      sections.push(
+        iconBullet('🔔', 'Bildirishnomalar shu chatga keladi'),
+        '',
+      );
     }
     sections.push(muted('/bekor — joriy amalni to‘xtatish'));
     return sections.join('\n');
@@ -390,11 +514,15 @@ export const COPY = {
     phone: string,
   ) =>
     [
+      ...brandHeader(),
+      '',
       title('📦', `Buyurtma #${orderNumber}`),
       '',
-      line('Holat', status),
-      line('Mijoz', customerName),
-      line('Telefon', phone),
+      iconLine('📊', 'Holat', status),
+      iconLine('👤', 'Mijoz', customerName),
+      iconLine('📱', 'Telefon', phone),
+      '',
+      muted('Batafsil — web yoki mobil ilovada.'),
     ].join('\n'),
 
   orderNotFound: (num: number) =>
@@ -606,9 +734,13 @@ export const COPY = {
 
   testMessage: () =>
     [
+      ...brandHeader('Platforma sog‘ligi'),
+      '',
       title('✅', 'Test muvaffaqiyatli'),
       '',
       'Cleanet boti va webhook ishlayapti.',
+      '',
+      muted('Bu xabar Sozlamalar → Platforma → «Test xabar» dan yuborildi.'),
     ].join('\n'),
 
   keyboardClosed: () => muted('Klaviatura yopildi…'),
@@ -653,10 +785,30 @@ export const COPY = {
 
   staffLinkInvalid: () =>
     [
+      ...brandHeader(),
+      '',
       title('🔗', 'Havola yaroqsiz'),
       '',
       'Bog‘lash havolasi muddati o‘tgan yoki ishlatilgan.',
-      muted('ERP → Sozlamalar dan yangi havola oling.'),
+      muted('Cleanet → Profil dan yangi Telegram havolasini oling.'),
+    ].join('\n'),
+
+  /** Parol tiklash OTP (Telegram HTML). */
+  otpPasswordReset: (code: string, ttlMin: number, fullName?: string | null) =>
+    [
+      ...brandHeader('Hisob xavfsizligi'),
+      '',
+      title('🔐', 'Parolni tiklash'),
+      '',
+      ...(fullName?.trim()
+        ? [iconBullet('👋', `Salom, ${fullName.trim()}!`), '']
+        : []),
+      iconBullet('🔑', 'Hisobingiz parolini tiklash uchun kod:'),
+      '',
+      `<code>${esc(code)}</code>`,
+      '',
+      iconBullet('⏱', `${ttlMin} daqiqa amal qiladi`),
+      iconBullet('🛡', 'Kodni hech kimga bermang'),
     ].join('\n'),
 
   staffChatTaken: () =>
@@ -673,19 +825,23 @@ export const COPY = {
       muted('Hisob faol emas yoki o‘chirilgan.'),
     ].join('\n'),
 
-  /** Bildirishnoma (HTML). emoji — tur/mavzuga mos (🔔 default). */
+  /**
+   * Bildirishnoma kartasi (HTML).
+   * Web’dagi ` · ` segmentlari Telegramda ikonkali qatorlarga ajraladi.
+   */
   notify: (
     companyName: string | null,
     heading: string,
     body?: string | null,
     emoji = '🔔',
-  ) =>
-    [
-      title(emoji, companyName || 'Bildirishnoma'),
+  ) => {
+    const brand = companyName?.trim() || 'Cleanet';
+    const bodyBlock = body?.trim() ? formatNotifyBody(body) : '';
+    return [
+      title('🧺', brand),
       '',
-      `<b>${esc(heading)}</b>`,
-      body ? `\n${esc(body)}` : '',
-    ]
-      .filter(Boolean)
-      .join('\n'),
+      title(emoji, heading),
+      ...(bodyBlock ? ['', bodyBlock] : []),
+    ].join('\n');
+  },
 } as const;

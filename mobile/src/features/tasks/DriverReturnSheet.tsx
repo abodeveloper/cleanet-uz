@@ -1,22 +1,30 @@
-import { Archive, RefreshCw, Truck } from 'lucide-react-native';
+import {
+  Archive,
+  Check,
+  CircleHelp,
+  RefreshCw,
+  Truck,
+} from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import type { DriverTask } from '@/modules/orders';
 import { useReturnItemsForRewash, useReturnToStorage } from '@/modules/orders';
 import { canSubmitRewash } from '~/lib/rewash-submit';
+import { cn } from '~/lib/utils';
 import {
   Button,
   CheckboxRow,
   DatetimeField,
   Divider,
   ImagePickerField,
-  ListRow,
   Select,
   Sheet,
   Text,
   TextField,
 } from '~/components/ui';
 import { useLabels, useTranslation } from '~/i18n';
+import { useThemeColors } from '~/theme/ThemeProvider';
 
 /**
  * `null` — HALI TANLANMAGAN, `'unknown'` — «bilmayman, rahbar hal
@@ -25,18 +33,20 @@ import { useLabels, useTranslation } from '~/i18n';
  */
 type Disposition = 'rewash' | 'storage' | 'reschedule' | 'unknown';
 
-const DISPOSITIONS: { value: Disposition; icon: typeof Archive | null }[] = [
+const DISPOSITIONS: {
+  value: Disposition;
+  icon: typeof Archive;
+}[] = [
   { value: 'rewash', icon: RefreshCw },
   { value: 'storage', icon: Archive },
   { value: 'reschedule', icon: Truck },
-  { value: 'unknown', icon: null },
+  { value: 'unknown', icon: CircleHelp },
 ];
 
 /**
  * Mijoz buyurtmani qabul qilmadi — nima bo'lishini haydovchi shu yerda
- * hal qiladi: qayta yuvish, omborga qo'yish, boshqa kunga ko'chirish yoki
- * sababi noma'lum. Bu yo'l mobilda umuman yo'q edi va haydovchi
- * yetkazolmagan buyurtma bilan qolib ketardi.
+ * hal qiladi. Kartalar web qabul/qaytarish oynasi bilan bir xil shakl:
+ * ikonka o'rami, tanlanganda ✓, ochilgan maydonlar kartaning ICHIDA.
  */
 export function DriverReturnSheet({
   task,
@@ -49,6 +59,7 @@ export function DriverReturnSheet({
 }) {
   const { t } = useTranslation();
   const labels = useLabels();
+  const colors = useThemeColors();
   const returnToStorage = useReturnToStorage();
   const returnForRewash = useReturnItemsForRewash();
 
@@ -128,97 +139,138 @@ export function DriverReturnSheet({
         />
       }
     >
-      <View className="overflow-hidden rounded-xl border border-border">
-        {DISPOSITIONS.map(({ value, icon }, index) => {
-          const key = value;
+      <View className="gap-2">
+        {DISPOSITIONS.map(({ value, icon: Icon }) => {
+          const selected = disposition === value;
           return (
-            <View key={key}>
-              {index > 0 ? <Divider /> : null}
-              <ListRow
-                icon={icon ?? undefined}
-                iconTone={disposition === value ? 'primary' : 'muted'}
-                title={t(`tasks.intake.disposition.${key}.label`)}
-                subtitle={t(`tasks.intake.disposition.${key}.hint`)}
-                selected={disposition === value}
-                showChevron={false}
-                onPress={() => setDisposition(value)}
-              />
+            <View
+              key={value}
+              className={cn(
+                'overflow-hidden rounded-2xl border',
+                selected
+                  ? 'border-primary/70 bg-primary/5'
+                  : 'border-border/70 bg-card',
+              )}
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  setDisposition(value);
+                }}
+                className="min-h-14 flex-row items-start gap-3 px-3 py-3 active:opacity-90"
+              >
+                <View
+                  className={cn(
+                    'mt-0.5 h-8 w-8 items-center justify-center rounded-lg',
+                    selected ? 'bg-primary' : 'bg-muted',
+                  )}
+                >
+                  <Icon
+                    size={17}
+                    color={
+                      selected ? colors.primaryForeground : colors.mutedForeground
+                    }
+                  />
+                </View>
+                <View className="min-w-0 flex-1 gap-0.5">
+                  <Text variant="bodyStrong">
+                    {t(`tasks.intake.disposition.${value}.label`)}
+                  </Text>
+                  <Text variant="caption" tone="muted" className="leading-4">
+                    {t(`tasks.intake.disposition.${value}.hint`)}
+                  </Text>
+                </View>
+                {selected ? (
+                  <Check size={18} color={colors.primary} />
+                ) : null}
+              </Pressable>
+
+              {selected && value === 'rewash' ? (
+                <View className="gap-3 border-t border-primary/20 px-3 pb-3 pt-3">
+                  <Text variant="label" tone="muted">
+                    {t('tasks.rewashReturn.selectItems')}
+                  </Text>
+                  <View className="overflow-hidden rounded-xl border border-border">
+                    {(task.items ?? []).map((item, index) => (
+                      <View key={item.id}>
+                        {index > 0 ? <Divider /> : null}
+                        <CheckboxRow
+                          label={`${item.shortId} · ${item.serviceName ?? '—'}`}
+                          checked={itemIds.includes(item.id)}
+                          onToggle={() =>
+                            setItemIds((prev) =>
+                              prev.includes(item.id)
+                                ? prev.filter((id) => id !== item.id)
+                                : [...prev, item.id],
+                            )
+                          }
+                        />
+                      </View>
+                    ))}
+                  </View>
+                  <Select
+                    label={t('tasks.rewashReturn.categoryLabel')}
+                    value={category}
+                    onChange={setCategory}
+                    options={Object.entries(labels.rewashCategories).map(
+                      ([v, label]) => ({ value: v, label }),
+                    )}
+                  />
+                  <TextField
+                    label={t('tasks.rewashReturn.noteLabel')}
+                    placeholder={
+                      category === 'other'
+                        ? t('tasks.rewashReturn.noteRequiredPlaceholder')
+                        : t('tasks.rewashReturn.notePlaceholder')
+                    }
+                    value={note}
+                    onChangeText={setNote}
+                    multiline
+                    required={category === 'other'}
+                  />
+                  <ImagePickerField
+                    label={t('tasks.rewashReturn.photosLabel')}
+                    value={photos}
+                    onChange={setPhotos}
+                  />
+                </View>
+              ) : null}
+
+              {selected && value === 'storage' ? (
+                <View className="gap-3 border-t border-primary/20 px-3 pb-3 pt-3">
+                  <TextField
+                    label={t('tasks.warehouse.returnNoteLabel')}
+                    placeholder={t('tasks.warehouse.reasonPlaceholder')}
+                    value={note}
+                    onChangeText={setNote}
+                    multiline
+                  />
+                  <DatetimeField
+                    label={t('tasks.warehouse.expectedLabel')}
+                    value={expectedAt}
+                    onChange={setExpectedAt}
+                  />
+                </View>
+              ) : null}
+
+              {selected &&
+              (value === 'reschedule' || value === 'unknown') ? (
+                <View className="border-t border-primary/20 px-3 pb-3 pt-3">
+                  <TextField
+                    label={t('tasks.warehouse.returnNoteLabel')}
+                    placeholder={t('tasks.warehouse.returnNotePlaceholder')}
+                    value={note}
+                    onChangeText={setNote}
+                    multiline
+                  />
+                </View>
+              ) : null}
             </View>
           );
         })}
       </View>
-
-      {isRewash ? (
-        <>
-          <Text variant="label" tone="muted">
-            {t('tasks.rewashReturn.selectItems')}
-          </Text>
-          <View className="overflow-hidden rounded-xl border border-border">
-            {(task.items ?? []).map((item, index) => (
-              <View key={item.id}>
-                {index > 0 ? <Divider /> : null}
-                <CheckboxRow
-                  label={`${item.shortId} · ${item.serviceName ?? '—'}`}
-                  checked={itemIds.includes(item.id)}
-                  onToggle={() =>
-                    setItemIds((prev) =>
-                      prev.includes(item.id)
-                        ? prev.filter((id) => id !== item.id)
-                        : [...prev, item.id],
-                    )
-                  }
-                />
-              </View>
-            ))}
-          </View>
-
-          <Select
-            label={t('tasks.rewashReturn.categoryLabel')}
-            value={category}
-            onChange={setCategory}
-            options={Object.entries(labels.rewashCategories).map(
-              ([value, label]) => ({ value, label }),
-            )}
-          />
-          <TextField
-            label={t('tasks.rewashReturn.noteLabel')}
-            placeholder={
-              category === 'other'
-                ? t('tasks.rewashReturn.noteRequiredPlaceholder')
-                : t('tasks.rewashReturn.notePlaceholder')
-            }
-            value={note}
-            onChangeText={setNote}
-            multiline
-            required={category === 'other'}
-          />
-          <ImagePickerField
-            label={t('tasks.rewashReturn.photosLabel')}
-            value={photos}
-            onChange={setPhotos}
-          />
-        </>
-      ) : (
-        <TextField
-          label={t('tasks.warehouse.returnNoteLabel')}
-          placeholder={
-            disposition === 'storage'
-              ? t('tasks.warehouse.reasonPlaceholder')
-              : t('tasks.warehouse.returnNotePlaceholder')
-          }
-          value={note}
-          onChangeText={setNote}
-          multiline
-        />
-      )}
-
-      {disposition === 'storage' ? (
-        <DatetimeField
-          label={t('tasks.warehouse.expectedLabel')}
-          value={expectedAt}
-          onChange={setExpectedAt}
-        />
-      ) : null}
     </Sheet>
   );
 }

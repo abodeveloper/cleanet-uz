@@ -34,6 +34,13 @@ export interface PlatformSettingsView extends PlatformSubscriptionRules {
   geminiApiKeyHint: string | null;
   geminiModel: string;
   usingGeminiEnvFallback: boolean;
+  eskizEmail: string | null;
+  eskizFrom: string;
+  eskizConfigured: boolean;
+  eskizPasswordHint: string | null;
+  usingEskizEnvFallback: boolean;
+  publicApiBaseUrl: string | null;
+  usingPublicApiEnvFallback: boolean;
   supportPhone: string | null;
   salesPhone: string | null;
   contactTelegram: string | null;
@@ -51,6 +58,10 @@ export interface UpdatePlatformSettingsPayload {
   telegramWebhookSecret?: string;
   geminiApiKey?: string;
   geminiModel?: string;
+  eskizEmail?: string;
+  eskizPassword?: string;
+  eskizFrom?: string;
+  publicApiBaseUrl?: string;
   aiAssistantLogRetentionDays?: number;
   supportPhone?: string;
   salesPhone?: string;
@@ -100,8 +111,23 @@ export const platformSettingsApi = {
       )
       .then((r) => r.data),
 
+  syncWebhook: () =>
+    api
+      .post<{ success: boolean; message: string; url: string }>(
+        '/platform/telegram/sync-webhook',
+      )
+      .then((r) => r.data),
+
   sendTest: () =>
     api
       .post<{ success: boolean; message: string }>('/platform/telegram/test')
+      .then((r) => r.data),
+
+  sendSmsTest: (phone: string) =>
+    api
+      .post<{ success: boolean; message: string; text: string }>(
+        '/platform/sms/test',
+        { phone },
+      )
       .then((r) => r.data),
 };

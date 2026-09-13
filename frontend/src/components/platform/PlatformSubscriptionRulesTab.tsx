@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { CalendarClock } from 'lucide-react';
-import { SectionHeader } from '@/components/common';
+import { LoadingState, SectionHeader } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -31,12 +31,16 @@ type RuleKey = (typeof FIELDS)[number]['key'];
  */
 export function PlatformSubscriptionRulesTab() {
   const { t } = useTranslation();
-  const { data: settings } = usePlatformSettings(true);
+  const { data: settings, isLoading } = usePlatformSettings(true);
   const updatePlatform = useUpdatePlatformSettings();
   const [draft, setDraft] = useState<Partial<Record<RuleKey, string>>>({});
 
   const valueOf = (key: RuleKey): string =>
     draft[key] ?? String(settings?.[key] ?? '');
+
+  if (isLoading || !settings) {
+    return <LoadingState />;
+  }
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();

@@ -28,14 +28,17 @@ export function useTabBadges(): Partial<Record<TabName, TabBadge>> {
 
   const opsEnabled =
     role === 'company_admin' ||
+    role === 'manager' ||
     role === 'operator' ||
     role === 'packager' ||
     canReady ||
     canIntake ||
     canAccessWarehouse;
-  const followEnabled = role === 'company_admin' || role === 'operator';
+  const followEnabled = role === 'company_admin' || role === 'manager' || role === 'operator';
   const handoverEnabled = role === 'company_admin' || role === 'cashier';
-  const tasksEnabled = Boolean(role && isFieldRole(role));
+  const tasksEnabled = Boolean(
+    role && (isFieldRole(role) || role === 'manager' || role === 'company_admin'),
+  );
 
   const ops = useOpsQueueCounts(opsEnabled);
   const followUps = useQuery({

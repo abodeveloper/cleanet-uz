@@ -1,8 +1,10 @@
 import * as Haptics from 'expo-haptics';
+import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
 import { useLeftoverWaiveUi } from '@/modules/payments/hooks/useLeftoverWaiveUi';
 import type { LeftoverWaiveVariant } from '@/modules/payments/hooks/useLeftoverWaiveUi';
 import { useWaiverSettings } from '@/modules/companies/hooks/useCompanyBranding';
+import { orderWaiveNeedsManualType } from '@/modules/payments/utils/waive-type-required';
 import {
   WAIVER_TYPE_MANUAL_IDS,
   type WaiverTypeId,
@@ -10,7 +12,7 @@ import {
 import { useTranslation } from '~/i18n';
 import { formatMoney } from '~/lib/format';
 import { cn } from '~/lib/utils';
-import { DatetimeField, NumberField, Text, TextField } from '~/components/ui';
+import { DateLocalField, NumberField, Text, TextField } from '~/components/ui';
 
 function PresetCard({
   title,
@@ -104,7 +106,7 @@ export function LeftoverWaiveSection({
   waiveReason?: string;
   onWaiveReasonChange?: (value: string) => void;
   waiveType?: WaiverTypeId | '';
-  onWaiveTypeChange?: (value: WaiverTypeId) => void;
+  onWaiveTypeChange?: (value: WaiverTypeId | '') => void;
   debtDueAt?: string;
   onDebtDueAtChange?: (value: string) => void;
   debtDueLabel?: string;
@@ -116,12 +118,38 @@ export function LeftoverWaiveSection({
   const { autoLimit } = useWaiverSettings();
   const ui = useLeftoverWaiveUi({ leftover, waiveAmount, variant });
 
+  const needsManualType =
+    variant === 'debt'
+      ? ui.waive > 0.01
+      : orderWaiveNeedsManualType(ui.waive, autoLimit);
+
+  // Limit ichida tizim `threshold` qo'yadi — eski qo'lda tanlovni tozalaymiz.
+  useEffect(() => {
+    if (variant !== 'order') return;
+    if (!needsManualType && (waiveType || waiveReason.trim())) {
+      onWaiveTypeChange?.('');
+      onWaiveReasonChange?.('');
+    }
+  }, [
+    variant,
+    needsManualType,
+    waiveType,
+    waiveReason,
+    onWaiveTypeChange,
+    onWaiveReasonChange,
+  ]);
+
   if (!ui.visible) return null;
 
   const applyPreset = (target: number, clearReason?: boolean) => {
     if (disabled) return;
     onWaiveAmountChange(target > 0.01 ? String(target) : '');
-    if (clearReason) onWaiveReasonChange?.('');
+    if (clearReason) {
+      onWaiveReasonChange?.('');
+      if (variant === 'order' && target <= autoLimit + 0.01) {
+        onWaiveTypeChange?.('');
+      }
+    }
   };
 
   const showDebtDue =
@@ -137,7 +165,7 @@ export function LeftoverWaiveSection({
     ui.waive > autoLimit + 0.01;
 
   const typeError =
-    showValidation && ui.waive > 0.01 && !waiveType
+    showValidation && needsManualType && !waiveType
       ? t('waiver.typeRequired')
       : undefined;
 
@@ -223,7 +251,7 @@ export function LeftoverWaiveSection({
         editable={!disabled}
       />
 
-      {ui.waive > 0.01 && onWaiveTypeChange ? (
+      {needsManualType && onWaiveTypeChange ? (
         <View className="gap-2">
           <Text variant="caption" tone="muted" className="font-medium">
             {t('customers.debt.waiveType')}
@@ -263,7 +291,7 @@ export function LeftoverWaiveSection({
       ) : null}
 
       {showDebtDue ? (
-        <DatetimeField
+        <DateLocalField
           label={
             debtDueLabel ??
             (variant === 'debt'

@@ -1,4 +1,4 @@
-import { Archive, PackageOpen, Truck, type LucideIcon } from 'lucide-react';
+import { Truck, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import {
@@ -8,10 +8,11 @@ import {
   type OrderPhysicalPlace,
   type OrderPhysicalStateInput,
 } from '@/modules/orders/utils/order-physical-state';
+import { PHYSICAL_LOCATION_ICONS } from '@/modules/orders/utils/physical-location-icons';
 
 const PLACE_ICON: Record<OrderPhysicalPlace, LucideIcon> = {
-  warehouse: Archive,
-  packaging_rack: PackageOpen,
+  warehouse: PHYSICAL_LOCATION_ICONS.warehouse_location,
+  packaging_rack: PHYSICAL_LOCATION_ICONS.packaging_rack,
   released: Truck,
 };
 
