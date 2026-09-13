@@ -1,6 +1,47 @@
 import { OrderLifecycleStatus, isTerminalItemStatus } from '../enums';
 
 /**
+ * Yuvishdan O'TGAN holatlar — yuvuvchi kartasida «nechtasi tayyor»
+ * shu to'plam bo'yicha sanaladi. `washing` kirmaydi: hali qo'lda.
+ */
+const WASH_PASSED_STATUSES: ReadonlySet<OrderLifecycleStatus> = new Set([
+  OrderLifecycleStatus.WASHED,
+  OrderLifecycleStatus.PACKAGING,
+  OrderLifecycleStatus.PACKAGED,
+  OrderLifecycleStatus.PENDING_STORAGE,
+  OrderLifecycleStatus.IN_STORAGE,
+  OrderLifecycleStatus.READY_FOR_DELIVERY,
+  OrderLifecycleStatus.OUT_FOR_DELIVERY,
+  OrderLifecycleStatus.COMPLETED,
+]);
+
+/**
+ * Qadoqlashdan O'TGAN holatlar — qadoqlovchi kartasidagi progress.
+ * `packaging` kirmaydi: hali qo'lda.
+ */
+const PACK_PASSED_STATUSES: ReadonlySet<OrderLifecycleStatus> = new Set([
+  OrderLifecycleStatus.PACKAGED,
+  OrderLifecycleStatus.PENDING_STORAGE,
+  OrderLifecycleStatus.IN_STORAGE,
+  OrderLifecycleStatus.READY_FOR_DELIVERY,
+  OrderLifecycleStatus.OUT_FOR_DELIVERY,
+  OrderLifecycleStatus.COMPLETED,
+]);
+
+/** Sex navbatidagi buyurtma progressi (tirik buyumlar bo'yicha). */
+export type OrderItemStageProgress = {
+  total: number;
+  /** Hozir yuvilayotgan (`washing`). */
+  washing: number;
+  /** Yuvishdan o'tgan (washed va undan keyin). */
+  washed: number;
+  /** Hozir qadoqlanayotgan (`packaging`). */
+  packaging: number;
+  /** Qadoqlashdan o'tgan (packaged va undan keyin). */
+  packaged: number;
+};
+
+/**
  * BUYURTMANING TIRIK BUYUMLARI — chiqib ketganlari (bekor qilingan /
  * yo'qolgan) tashlanadi.
  *
@@ -27,6 +68,34 @@ export function liveOrderItems<T extends { itemStatus: OrderLifecycleStatus }>(
   items: readonly T[] | null | undefined,
 ): T[] {
   return (items ?? []).filter((item) => !isTerminalItemStatus(item.itemStatus));
+}
+
+/**
+ * BUYURTMA BO'YICHA SEX PROGRESSI — yuvuvchi/qadoqlovchi kartasida
+ * «bu buyurtmada nechtasi o'tdi / jami qancha» deb ko'rsatiladi.
+ *
+ * Sanash KUMULYATIV: bitta buyum qadoqlangach u hali ham «yuvilgan»
+ * hisoblanadi. Aks holda (faqat aniq holat) qadoqlashga o'tganda
+ * «yuvilgan» soni pasayib, odamni chalkashtirardi.
+ *
+ * Chiqib ketgan buyum (`cancelled`/`lost`) jami va tayyorga kirmaydi —
+ * mijoz ular uchun kutmaydi.
+ */
+export function buildOrderItemStageProgress(
+  items: readonly { itemStatus: OrderLifecycleStatus }[] | null | undefined,
+): OrderItemStageProgress {
+  const live = liveOrderItems(items);
+  let washing = 0;
+  let washed = 0;
+  let packaging = 0;
+  let packaged = 0;
+  for (const item of live) {
+    if (item.itemStatus === OrderLifecycleStatus.WASHING) washing += 1;
+    if (item.itemStatus === OrderLifecycleStatus.PACKAGING) packaging += 1;
+    if (WASH_PASSED_STATUSES.has(item.itemStatus)) washed += 1;
+    if (PACK_PASSED_STATUSES.has(item.itemStatus)) packaged += 1;
+  }
+  return { total: live.length, washing, washed, packaging, packaged };
 }
 
 /**

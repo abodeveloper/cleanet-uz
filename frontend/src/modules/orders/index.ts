@@ -244,6 +244,13 @@ export {
   type SlotMap,
   type SlotOccupancy,
 } from './utils/slot-layouts';
+export {
+  resolveQueueOrderProgressView,
+  resolveQueueLaborSide,
+  type OrderItemStageProgress,
+  type QueueLaborSide,
+  type QueueOrderProgressView,
+} from './utils/queue-item-progress';
 export { getDriverPhaseOpenCounts } from './utils/driver-open-counts';
 export {
   getDriverTaskStatusKey,

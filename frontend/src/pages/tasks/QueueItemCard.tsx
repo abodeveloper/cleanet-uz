@@ -37,14 +37,17 @@ import {
   useOrderFormData,
   formatShortId,
   physicalLocationIcon,
+  resolveQueueOrderProgressView,
+  resolveQueueLaborSide,
 } from "@/modules/orders";
+import { OrderItemProgress } from "@/components/orders/OrderItemProgress";
 import {
   collectItemPhysicalLocations,
   physicalLocationLabelKey,
   type PhysicalLocationCode,
 } from "@/modules/orders/utils/physical-locations";
 import { useOnValueChange } from "@/hooks/useOnValueChange";
-import { MultiImageUpload } from "@/components/common";
+import { InfoCallout, MultiImageUpload } from "@/components/common";
 import {
   resolveItemProcessMinutes,
   formatDurationMinutes,
@@ -289,6 +292,14 @@ export function QueueItemCard({
   const isPackager =
     laborRole === "packager" ||
     (laborRole == null && user?.role === "packager");
+  const orderProgressView = resolveQueueOrderProgressView(
+    item.orderItemProgress,
+    resolveQueueLaborSide(
+      item.itemStatus,
+      laborRole ??
+        (isWasher ? "washer" : isPackager ? "packager" : undefined),
+    ),
+  );
   const canManageWashers =
     isAdmin ||
     user?.role === "manager" ||
@@ -738,6 +749,9 @@ export function QueueItemCard({
           customerName={item.customerFullName}
           orderHref={`/orders/${item.orderId}`}
         />
+        {orderProgressView ? (
+          <OrderItemProgress view={orderProgressView} />
+        ) : null}
 
         <InfoPanel>
           {!isHistoryItem &&
@@ -1051,9 +1065,9 @@ export function QueueItemCard({
               />
             )}
             {!washMeasureOk ? (
-              <p className="text-sm text-amber-800 dark:text-amber-200">
+              <InfoCallout tone="warning">
                 {t("tasks.queue.startNeedsMeasure")}
-              </p>
+              </InfoCallout>
             ) : null}
           </TaskCardActionPanel>
         )}

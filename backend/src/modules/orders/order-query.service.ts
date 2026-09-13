@@ -35,7 +35,11 @@ import {
   slotCodes,
 } from '../../common/settings/slot-layouts';
 import { getNextItemStatusForRole } from '../../common/utils/item-status.util';
-import { terminalItemFields } from '../../common/utils/order-items.util';
+import {
+  buildOrderItemStageProgress,
+  terminalItemFields,
+  type OrderItemStageProgress,
+} from '../../common/utils/order-items.util';
 import { AuthUser } from '../../common/interfaces/auth.interface';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 import { TenantService } from '../../common/services/tenant.service';
@@ -2020,6 +2024,31 @@ export class OrderQueryService {
       }
     }
 
+    /*
+     * BUYURTMA BO'YICHA SEX PROGRESSI — yuvuvchi/qadoqlovchi kartada
+     * «2/5 yuvildi» ko'rinsin. Bitta sahifadagi buyurtmalar uchun
+     * sibling holatlari BIR so'rovda olinadi (N+1 emas).
+     */
+    const progressByOrder = new Map<string, OrderItemStageProgress>();
+    if (data.length > 0) {
+      const orderIds = [...new Set(data.map((item) => item.orderId))];
+      const siblings = await this.itemRepo
+        .createQueryBuilder('item')
+        .select(['item.id', 'item.orderId', 'item.itemStatus'])
+        .where('item.companyId = :companyId', { companyId })
+        .andWhere('item.orderId IN (:...orderIds)', { orderIds })
+        .getMany();
+      const byOrder = new Map<string, typeof siblings>();
+      for (const sibling of siblings) {
+        const list = byOrder.get(sibling.orderId) ?? [];
+        list.push(sibling);
+        byOrder.set(sibling.orderId, list);
+      }
+      for (const [orderId, orderItems] of byOrder) {
+        progressByOrder.set(orderId, buildOrderItemStageProgress(orderItems));
+      }
+    }
+
     return buildPaginatedResult(
       data.map((item) => {
         const washers = activeByItem.get(item.id) ?? [];
@@ -2099,6 +2128,9 @@ export class OrderQueryService {
           defectNote: item.defectNote,
           createdAt: item.createdAt,
           updatedAt: item.updatedAt,
+          orderItemProgress:
+            progressByOrder.get(item.orderId) ??
+            buildOrderItemStageProgress([item]),
           ...timing,
         };
       }),

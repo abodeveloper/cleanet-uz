@@ -58,6 +58,10 @@ import { useTranslation, useLabels } from "~/i18n";
 import { formatMoney, formatSqMeterLabel } from "~/lib/format";
 import { formatShortId } from "~/lib/short-id";
 import {
+  resolveQueueOrderProgressView,
+  resolveQueueLaborSide,
+} from "@/modules/orders";
+import {
   ActionRow,
   Badge,
   Button,
@@ -70,6 +74,7 @@ import {
   TextField,
 } from "~/components/ui";
 import { MeasureSheet } from "./MeasureSheet";
+import { OrderItemProgress } from "./OrderItemProgress";
 import { TaskCardOrderRef, TaskCardSubject } from "./TaskCardMeta";
 import { TeamShareList } from "./TeamShareList";
 import { OrderHighlightStrip } from "~/features/orders/OrderHighlightStrip";
@@ -178,6 +183,10 @@ export function QueueItemCard({
   });
 
   const unitLabel = item.unitType ? serviceUnits[item.unitType] : null;
+  const orderProgressView = resolveQueueOrderProgressView(
+    item.orderItemProgress,
+    resolveQueueLaborSide(item.itemStatus, role),
+  );
 
   const isMine = role === "washer" ? item.isMyWash : item.isMyPackaging;
   const isPending =
@@ -246,6 +255,9 @@ export function QueueItemCard({
               orderNumber={item.orderNumber}
               customerName={item.customerFullName}
             />
+            {orderProgressView ? (
+              <OrderItemProgress view={orderProgressView} className="mt-1" />
+            ) : null}
           </View>
           {locationEntries.length > 0 ? (
             <View className="gap-0.5">

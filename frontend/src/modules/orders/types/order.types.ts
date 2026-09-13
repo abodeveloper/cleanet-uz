@@ -365,6 +365,18 @@ export interface QueueItem {
   stageElapsedMinutes?: number | null;
   completedDurationMinutes?: number | null;
   stageDurationKind?: 'pickup' | 'delivery' | 'wash' | 'pack' | 'queue' | null;
+  /**
+   * Shu buyurtmadagi tirik buyumlar progressi — sex kartasida
+   * «2/5 yuvildi» / «3/5 qadoqlandi» deb ko'rsatiladi. Bitta buyumli
+   * buyurtmada UI yashiradi (shovqin).
+   */
+  orderItemProgress?: {
+    total: number;
+    washing: number;
+    washed: number;
+    packaging: number;
+    packaged: number;
+  };
 }
 
 export interface WasherShare {
