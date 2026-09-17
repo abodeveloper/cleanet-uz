@@ -1,35 +1,61 @@
 import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { Banknote, Smartphone } from 'lucide-react-native';
+import type { TenderLineData } from '@/modules/orders';
 import {
   useCancelAdvance,
   useCollectAdvance,
   useUpdateAdvance,
 } from '@/modules/payments';
+import { useCompanyBranding } from '@/modules/companies';
+import { TenderLinesInput } from '~/features/payments/TenderLinesInput';
+import { AdvanceClickPayPanel } from '~/features/payments/AdvanceClickPayPanel';
 import {
   Button,
   ConfirmSheet,
   ImagePickerField,
   NumberField,
-  SegmentedControl,
+  Select,
   Sheet,
+  Text,
 } from '~/components/ui';
 import { useLabels, useTranslation } from '~/i18n';
-import { toNumberValue } from '~/lib/format';
+import { formatMoney, toNumberValue } from '~/lib/format';
+import { nonCashTenderMissingReceipt } from '@/modules/payments/utils/tender-receipt';
+import {
+  orderItemsForPricingCheck,
+  resolveAdvanceRemaining,
+} from '@/lib/order-pricing';
 
-type Method = 'cash' | 'click' | 'terminal';
+type Method = 'cash' | 'click';
+
+function defaultAdvanceLines(onlineClick: boolean): TenderLineData[] {
+  if (onlineClick) return [];
+  return [{ paymentMethod: 'cash', amount: '', receiptUrl: null }];
+}
 
 /**
- * Avans — mijozdan olib kelishda (haydovchi yo‘lda yoki sex stolida) oldindan to‘lov.
- *
- * Bitta buyurtmaga bir marta olinadi; kassada tasdiqlangunicha yig‘uvchi
- * uni tuzatishi yoki bekor qilishi mumkin.
+ * Avans — onlayn Click yoqilganda QR/havola + ixtiyoriy naqd;
+ * o‘chirilganida qo‘lda naqd / Click (chek bilan).
+ * `cashOnly` — havola ochiq: faqat naqd forma.
  */
 export function DriverAdvanceSheet({
   task,
   visible,
   onClose,
+  cashOnly = false,
 }: {
   task: {
     id: string;
+    totalAmount?: string | number | null;
+    paidAmount?: string | number | null;
+    items?: Array<{
+      area?: string | null;
+      quantity?: number | null;
+      unitType?: string | null;
+      servicePricePerUnit?: string | null;
+      itemStatus?: string | null;
+    }>;
     pendingAdvance?: {
       id: string;
       amount: string;
@@ -39,108 +65,298 @@ export function DriverAdvanceSheet({
   };
   visible: boolean;
   onClose: () => void;
+  cashOnly?: boolean;
 }) {
   const { t } = useTranslation();
   const labels = useLabels();
+  const { data: branding } = useCompanyBranding();
+  const onlineClick = Boolean(branding?.clickOnlineReady);
   const collect = useCollectAdvance();
   const update = useUpdateAdvance();
   const cancel = useCancelAdvance();
 
   const pending = task.pendingAdvance ?? null;
-  const [amount, setAmount] = useState('');
-  const [method, setMethod] = useState<Method>('cash');
-  const [receipts, setReceipts] = useState<string[]>([]);
+  const remaining = resolveAdvanceRemaining(
+    task.totalAmount,
+    task.paidAmount,
+    orderItemsForPricingCheck(task.items ?? []),
+  );
+  const unbounded = !(remaining > 0.01);
+
+  const [lines, setLines] = useState<TenderLineData[]>([]);
+  const [editAmount, setEditAmount] = useState('');
+  const [editMethod, setEditMethod] = useState<Method>('cash');
+  const [editReceipts, setEditReceipts] = useState<string[]>([]);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [validationAttempted, setValidationAttempted] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
-    setAmount(pending?.amount ?? '');
-    setMethod((pending?.paymentMethod as Method) ?? 'cash');
-    setReceipts(pending?.receiptUrl ? [pending.receiptUrl] : []);
-  }, [visible, pending]);
+    setValidationAttempted(false);
+    if (pending) {
+      setEditAmount(pending.amount ?? '');
+      setEditMethod((pending.paymentMethod as Method) ?? 'cash');
+      setEditReceipts(pending.receiptUrl ? [pending.receiptUrl] : []);
+      setLines([]);
+      return;
+    }
+    setLines(defaultAdvanceLines(onlineClick));
+  }, [visible, pending, onlineClick]);
 
-  const value = toNumberValue(amount) ?? 0;
-  const receipt = method !== 'cash' ? receipts[0] : undefined;
+  const editValue = toNumberValue(editAmount) ?? 0;
+  const editReceipt =
+    editMethod !== 'cash' ? editReceipts[0] : undefined;
+  const editReceiptMissing =
+    validationAttempted &&
+    editMethod !== 'cash' &&
+    editValue > 0.01 &&
+    !editReceipt?.trim();
+  const tenderReceiptMissing =
+    validationAttempted && nonCashTenderMissingReceipt(lines);
+  const tenderSum = lines.reduce(
+    (s, l) => s + (toNumberValue(l.amount) ?? 0),
+    0,
+  );
+  const cashSum = lines
+    .filter((l) => l.paymentMethod === 'cash')
+    .reduce((s, l) => s + (toNumberValue(l.amount) ?? 0), 0);
+  const clickAvailable = unbounded
+    ? Number.POSITIVE_INFINITY
+    : Math.max(0, remaining - cashSum);
+
+  const paymentMethodOptions = onlineClick
+    ? labels.paymentMethods.filter((m) => m.value === 'cash')
+    : labels.paymentMethods;
+
+  const sheetTitle = pending
+    ? onlineClick
+      ? t('tasks.driver.editCashAdvance')
+      : t('tasks.driver.editAdvance')
+    : cashOnly
+      ? t('tasks.driver.addCashAdvanceTitle')
+      : t('tasks.driver.collectAdvance');
+
+  const sheetSubtitle = cashOnly
+    ? t('tasks.driver.addCashAdvanceDesc')
+    : t('tasks.driver.advanceDialogDescription');
 
   return (
     <>
       <Sheet
         visible={visible}
         onClose={onClose}
-        title={
-          pending
-            ? t('tasks.driver.editAdvance')
-            : t('tasks.driver.collectAdvance')
-        }
-        subtitle={t('tasks.driver.advanceHint')}
+        title={sheetTitle}
+        subtitle={sheetSubtitle}
         scrollable
       >
-        <SegmentedControl<Method>
-          value={method}
-          onChange={setMethod}
-          options={[
-            { value: 'cash', label: labels.payment.cash },
-            { value: 'click', label: labels.payment.click },
-            { value: 'terminal', label: labels.payment.terminal },
-          ]}
-        />
-
-        <NumberField
-          label={t('common.fields.paymentAmount')}
-          value={amount}
-          onChangeValue={setAmount}
-          hint={method === 'cash' ? t('tasks.onSite.cashHandoverHint') : undefined}
-        />
-
-        {method !== 'cash' ? (
-          <ImagePickerField
-            label={t('tasks.driver.receiptLabel')}
-            hint={t('tasks.driver.receiptHint')}
-            value={receipts}
-            onChange={setReceipts}
-            max={1}
-          />
-        ) : null}
+        {pending ? (
+          <>
+            <Select
+              label={t('common.fields.paymentMethod')}
+              value={editMethod}
+              onChange={(v) => setEditMethod(v as Method)}
+              options={paymentMethodOptions.map((m) => ({
+                value: m.value as Method,
+                label: m.label,
+              }))}
+            />
+            <NumberField
+              label={t('common.fields.paymentAmount')}
+              value={editAmount}
+              onChangeValue={setEditAmount}
+            />
+            {editMethod !== 'cash' ? (
+              <>
+                <ImagePickerField
+                  label={t('tasks.driver.receiptLabel')}
+                  hint={t('tasks.driver.receiptHint')}
+                  value={editReceipts}
+                  onChange={setEditReceipts}
+                  max={1}
+                />
+                {editReceiptMissing ? (
+                  <Text variant="caption" tone="destructive">
+                    {t('payment.tender.receiptRequired')}
+                  </Text>
+                ) : null}
+              </>
+            ) : null}
+          </>
+        ) : onlineClick && cashOnly ? (
+          <View className="gap-4">
+            <View className="gap-3 rounded-xl border border-border/70 bg-card p-3.5">
+              <View className="flex-row items-center gap-2.5">
+                <View className="size-9 items-center justify-center rounded-lg bg-muted">
+                  <Banknote size={16} color="#64748b" />
+                </View>
+                <View className="min-w-0 flex-1">
+                  <Text className="text-sm font-semibold">
+                    {t('tasks.driver.advanceCashOnlyTitle')}
+                  </Text>
+                  <Text variant="caption" className="text-muted-foreground">
+                    {t('tasks.driver.advanceChannelCashHint')}
+                  </Text>
+                </View>
+              </View>
+              <TenderLinesInput
+                value={lines}
+                onChange={setLines}
+                remaining={unbounded ? 0 : remaining}
+                unbounded={unbounded}
+                disabled={collect.isPending}
+                layout="optionalCash"
+                showReceiptErrors={validationAttempted}
+              />
+            </View>
+          </View>
+        ) : onlineClick ? (
+          <View className="gap-4">
+            {unbounded ? (
+              <Text variant="caption" className="text-muted-foreground">
+                {t('tasks.driver.advanceUnknownTotalHint')}
+              </Text>
+            ) : (
+              <Text variant="caption" className="text-muted-foreground">
+                {t('tasks.driver.advanceMixedHint', {
+                  remaining: formatMoney(String(remaining)),
+                })}
+              </Text>
+            )}
+            <View className="gap-3 rounded-xl border border-border/70 bg-card p-3.5">
+              <View className="flex-row items-center gap-2.5">
+                <View className="size-9 items-center justify-center rounded-lg bg-muted">
+                  <Smartphone size={16} color="#64748b" />
+                </View>
+                <View className="min-w-0 flex-1">
+                  <Text className="text-sm font-semibold">
+                    {t('tasks.driver.advanceChannelOnline')}
+                  </Text>
+                  <Text variant="caption" className="text-muted-foreground">
+                    {t('tasks.driver.advanceChannelOnlineHint')}
+                  </Text>
+                </View>
+              </View>
+              <AdvanceClickPayPanel
+                orderId={task.id}
+                remaining={unbounded ? 0 : clickAvailable}
+                unbounded={unbounded}
+                disabled={collect.isPending}
+                embedded
+              />
+            </View>
+            <View className="gap-3 rounded-xl border border-border/70 bg-card p-3.5">
+              <View className="flex-row items-center gap-2.5">
+                <View className="size-9 items-center justify-center rounded-lg bg-muted">
+                  <Banknote size={16} color="#64748b" />
+                </View>
+                <View className="min-w-0 flex-1">
+                  <Text className="text-sm font-semibold">
+                    {t('tasks.driver.advanceCashOptional')}
+                  </Text>
+                  <Text variant="caption" className="text-muted-foreground">
+                    {t('tasks.driver.advanceChannelCashHint')}
+                  </Text>
+                </View>
+              </View>
+              <TenderLinesInput
+                value={lines}
+                onChange={setLines}
+                remaining={unbounded ? 0 : remaining}
+                unbounded={unbounded}
+                disabled={collect.isPending}
+                layout="optionalCash"
+                showReceiptErrors={validationAttempted}
+              />
+            </View>
+          </View>
+        ) : (
+          <>
+            {unbounded ? (
+              <Text variant="caption" className="mb-2 text-muted-foreground">
+                {t('tasks.driver.advanceUnknownTotalHint')}
+              </Text>
+            ) : null}
+            <TenderLinesInput
+              value={lines}
+              onChange={setLines}
+              remaining={unbounded ? 0 : remaining}
+              unbounded={unbounded}
+              disabled={collect.isPending}
+              methods={['cash', 'click']}
+              allowPartial
+              prefillLeftoverOnAdd={false}
+              showReceiptErrors={validationAttempted}
+            />
+          </>
+        )}
 
         <Button
-          label={t('common.actions.save')}
-          size="lg"
-          fullWidth
-          haptic="success"
+          className="mt-4"
           loading={collect.isPending || update.isPending}
-          disabled={value <= 0}
-          onPress={() => {
-            const done = { onSuccess: onClose };
+          disabled={
+            pending
+              ? !(editValue > 0)
+              : cashOnly
+                ? !(tenderSum > 0.01)
+                : !onlineClick && !(tenderSum > 0.01)
+          }
+          onPress={async () => {
+            setValidationAttempted(true);
             if (pending) {
-              update.mutate(
-                {
-                  paymentId: pending.id,
-                  amount: value,
-                  paymentMethod: method,
-                  receiptUrl: receipt,
-                },
-                done,
-              );
-            } else {
-              collect.mutate(
-                {
-                  orderId: task.id,
-                  amount: value,
-                  paymentMethod: method,
-                  receiptUrl: receipt,
-                },
-                done,
-              );
+              if (editReceiptMissing) return;
+              await update.mutateAsync({
+                paymentId: pending.id,
+                amount: editValue,
+                paymentMethod: editMethod,
+                receiptUrl: editReceipt,
+              });
+              onClose();
+              return;
             }
+            const payload = lines
+              .map((l) => ({
+                paymentMethod: l.paymentMethod,
+                amount: toNumberValue(l.amount) ?? 0,
+                receiptUrl:
+                  l.paymentMethod !== 'cash'
+                    ? l.receiptUrl || undefined
+                    : undefined,
+              }))
+              .filter((l) => l.amount > 0.01);
+            if (payload.length === 0) {
+              if (onlineClick && !cashOnly) {
+                onClose();
+              }
+              return;
+            }
+            if (!onlineClick && tenderReceiptMissing) return;
+            await collect.mutateAsync({
+              orderId: task.id,
+              lines: payload,
+            });
+            onClose();
           }}
+          label={
+            pending
+              ? t('common.actions.save')
+              : cashOnly
+                ? t('tasks.driver.addCashAdvance')
+                : onlineClick && !(tenderSum > 0.01)
+                  ? t('tasks.driver.advanceDone')
+                  : t('tasks.driver.collectAdvance')
+          }
         />
 
         {pending ? (
           <Button
-            label={t('tasks.driver.cancelAdvance')}
-            variant="ghost"
-            fullWidth
+            variant="destructive"
+            className="mt-2"
             onPress={() => setConfirmCancel(true)}
+            label={
+              onlineClick
+                ? t('tasks.driver.cancelCashAdvance')
+                : t('tasks.driver.cancelAdvance')
+            }
           />
         ) : null}
       </Sheet>
@@ -148,19 +364,29 @@ export function DriverAdvanceSheet({
       <ConfirmSheet
         visible={confirmCancel}
         onClose={() => setConfirmCancel(false)}
-        title={t('tasks.driver.cancelAdvanceTitle')}
-        description={t('tasks.driver.cancelAdvanceDesc')}
+        title={
+          onlineClick
+            ? t('tasks.driver.cancelCashAdvanceTitle')
+            : t('tasks.driver.cancelAdvanceTitle')
+        }
+        description={
+          onlineClick
+            ? t('tasks.driver.cancelCashAdvanceDesc')
+            : t('tasks.driver.cancelAdvanceDesc')
+        }
+        confirmLabel={
+          onlineClick
+            ? t('tasks.driver.cancelCashAdvance')
+            : t('tasks.driver.cancelAdvance')
+        }
         destructive
         loading={cancel.isPending}
-        onConfirm={() =>
-          pending &&
-          cancel.mutate(pending.id, {
-            onSuccess: () => {
-              setConfirmCancel(false);
-              onClose();
-            },
-          })
-        }
+        onConfirm={async () => {
+          if (!pending) return;
+          await cancel.mutateAsync(pending.id);
+          setConfirmCancel(false);
+          onClose();
+        }}
       />
     </>
   );

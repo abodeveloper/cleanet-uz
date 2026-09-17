@@ -36,6 +36,7 @@ export const queryKeys = {
   },
   users: {
     all: ['users'] as const,
+    detail: (id: string) => ['users', 'detail', id] as const,
     list: (page: number, params?: Record<string, unknown>) =>
       ['users', 'list', page, params] as const,
     drivers: ['users', 'drivers'] as const,

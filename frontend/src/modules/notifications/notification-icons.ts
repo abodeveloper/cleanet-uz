@@ -168,6 +168,7 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   subscription_suspended: PauseCircle,
   subscription_resumed: BadgeCheck,
   subscription_cancelled: Ban,
+  subscription_payment_cancelled: Ban,
 };
 
 /**
@@ -185,6 +186,7 @@ const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
   security_login_bruteforce: 'danger',
   subscription_expired: 'danger',
   subscription_cancelled: 'danger',
+  subscription_payment_cancelled: 'danger',
   subscription_suspended: 'danger',
 
   // ——— Sariq ———

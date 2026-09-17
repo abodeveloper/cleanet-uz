@@ -94,6 +94,7 @@ export function formatItemUnitPriceLine(
 }
 
 export type TaskCardPricedItem = {
+  itemStatus?: string | null;
   serviceId?: string;
   unitType?: string | null;
   servicePricePerUnit?: string | null;

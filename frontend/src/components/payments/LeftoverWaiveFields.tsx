@@ -216,7 +216,7 @@ export function LeftoverWaiveFields({
 
       <div className="space-y-1.5">
         <label className="text-xs font-medium text-muted-foreground">
-          {t('payment.leftover.customAmountLabel')}
+          {t('payment.leftover.waiveAmountLabel')}
         </label>
         <MoneyInput
           value={waiveAmount}
@@ -236,7 +236,7 @@ export function LeftoverWaiveFields({
           </p>
         ) : (
           <p className="text-xs text-muted-foreground">
-            {t('payment.leftover.waiveCapHint', {
+            {t('payment.leftover.customWaiveHint', {
               max: formatMoney(ui.waiveCap),
             })}
           </p>

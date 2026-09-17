@@ -37,6 +37,7 @@ export interface UpdatePayrollSettingsInput {
   payModel: PayrollSettings['payModel'];
   washerPercent: number;
   packagerPercent: number;
+  onSiteWasherPercent: number;
   driverPickupPercent: number;
   driverDeliveryPercent: number;
   operatorCommissionPercent: number;
@@ -65,6 +66,11 @@ export interface UpdateCompensationPlanInput {
   inheritRates?: boolean;
   payModel?: PayModel | null;
   percent?: number;
+  serviceRateOverrides?: {
+    serviceId: string;
+    rate: number;
+    side?: 'wash' | 'pack' | 'on_site';
+  }[];
   driverPickupPercent?: number;
   driverDeliveryPercent?: number;
   operatorCommissionPercent?: number;

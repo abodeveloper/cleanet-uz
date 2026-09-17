@@ -21,6 +21,7 @@ import { toDateLocalValue, fromDateLocalValue } from '@/lib/format-date';
 import { splitLeftover } from '@/modules/payments/utils/leftover-math';
 import type { WaiverTypeId } from '@/lib/waiver-types';
 import type { TenderLineData } from '@/modules/orders';
+import { nonCashTenderMissingReceipt } from '@/modules/payments/utils/tender-receipt';
 
 interface CustomerDebtDialogProps {
   open: boolean;
@@ -96,10 +97,12 @@ export function CustomerDebtDialog({
       ? t('waiver.reasonRequired')
       : undefined;
 
+  const receiptMissing = nonCashTenderMissingReceipt(lines);
   const amountValid = numAmount >= 0 && numAmount + numWaive <= debt + 0.01;
   const canSubmit =
     amountValid &&
     !tenderOver &&
+    !receiptMissing &&
     !waiveNeedsType &&
     !waiveNeedsReason &&
     !waiveNeedsLimitReason &&
@@ -159,6 +162,7 @@ export function CustomerDebtDialog({
               onChange={setLines}
               remaining={debt}
               disabled={repay.isPending || updateDue.isPending}
+              showReceiptErrors={validationAttempted}
             />
           </div>
 

@@ -1,7 +1,7 @@
 import { PaymentMethod, StaffPenaltyType, UserRole } from '../enums';
 
 /**
- * Click/terminal topshiriqni tekshirishda farq sababi.
+ * Click (qo‘lda) topshiriqni tekshirishda farq sababi.
  * Firibgarlik → xodim jarimasi; xato/kam to‘lov → mijoz qarzi.
  */
 export enum HandoverDisputeReason {
@@ -26,14 +26,14 @@ export function disputeChargesEmployee(
 }
 
 export function isDigitalPaymentMethod(method: PaymentMethod): boolean {
-  return method === PaymentMethod.CLICK || method === PaymentMethod.TERMINAL;
+  return method === PaymentMethod.CLICK;
 }
 
 /** Tizim jarimasi — qo‘lda katalogga kirmaydi. */
 export const DIGITAL_HANDOVER_PENALTY_TYPE =
   StaffPenaltyType.PAYMENT_DISCREPANCY;
 
-/** Qaysi rollar click/terminal yig‘ishi mumkin (jarima oluvchi). */
+/** Qaysi rollar qo‘lda Click yig‘ishi mumkin (jarima oluvchi). */
 export const DIGITAL_COLLECTOR_ROLES: UserRole[] = [
   UserRole.DRIVER,
   UserRole.ON_SITE_WASHER,

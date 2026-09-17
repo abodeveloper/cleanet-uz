@@ -63,18 +63,18 @@ describe('korxona amal huquqlari', () => {
 
   it('sexga qabul, ombor va sexdan berish rollari', () => {
     expect(COMPANY_ACTION_CATALOG[INTAKE].assignableRoles).toEqual([
+      UserRole.MANAGER,
       UserRole.PACKAGER,
       UserRole.WASHER,
-      UserRole.MANAGER,
     ]);
     expect(COMPANY_ACTION_CATALOG[WAREHOUSE].assignableRoles).toEqual([
+      UserRole.MANAGER,
       UserRole.PACKAGER,
       UserRole.WASHER,
-      UserRole.MANAGER,
     ]);
     expect(
       COMPANY_ACTION_CATALOG[COMPANY_ACTIONS.WAREHOUSE_DISPATCH].assignableRoles,
-    ).toEqual([UserRole.PACKAGER, UserRole.WASHER, UserRole.MANAGER]);
+    ).toEqual([UserRole.MANAGER, UserRole.PACKAGER, UserRole.WASHER]);
   });
 
   it('chiqimni tasdiqlash — default faqat rahbar, kassir sozlanadi', () => {

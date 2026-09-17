@@ -20,7 +20,7 @@ import {
 import { cn, formatMoney, formatMeasureValue, formatSqMeterLabel } from '@/lib/utils';
 import { mediaUrl } from '@/lib/media-url';
 import { computeOrderDiscountBreakdown, resolveOrderDiscountInputs } from '@/lib/order-discount';
-import { computeItemLineTotal } from '@/lib/order-pricing';
+import { computeItemLineTotal, isOrderPricingIncomplete } from '@/lib/order-pricing';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { ItemPriceDisplay } from './ItemPriceDisplay';
@@ -41,7 +41,6 @@ import {
   CheckCircle2,
   Clock,
   Coins,
-  CreditCard,
   FileImage,
   Gift,
   Handshake,
@@ -102,13 +101,7 @@ function formatMeasure(
 
 function PaymentMethodGlyph({ method }: { method: string }) {
   const Icon =
-    method === 'cash'
-      ? Banknote
-      : method === 'terminal'
-        ? CreditCard
-        : method === 'click'
-          ? Smartphone
-          : Wallet;
+    method === 'cash' ? Banknote : method === 'click' ? Smartphone : Wallet;
   return <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />;
 }
 
@@ -220,6 +213,18 @@ export function OrderPricingCard({
       ),
     };
   });
+
+  // O'lchovi yo'q tirik buyum — yakuniy summa hali aniq emas (qisman jami
+  // «tayyor» bo'lib ko'rinmasin).
+  const pricingIncomplete = isOrderPricingIncomplete(
+    computedLines
+      .filter((row) => !row.removed)
+      .map(({ item, service }) => ({
+        area: item.area,
+        quantity: item.quantity,
+        service,
+      })),
+  );
 
   return (
     <Card>
@@ -342,11 +347,13 @@ export function OrderPricingCard({
           </Table>
 
         <PricingSummaryList>
-          <PricingSummaryLine
-            icon={Receipt}
-            label={t('orderDetail.fields.subtotal')}
-            value={formatMoney(subtotal)}
-          />
+          {!pricingIncomplete ? (
+            <PricingSummaryLine
+              icon={Receipt}
+              label={t('orderDetail.fields.subtotal')}
+              value={formatMoney(subtotal)}
+            />
+          ) : null}
 
           {hasServiceOverrides && (
             <div className="space-y-1.5 py-2.5">
@@ -379,7 +386,7 @@ export function OrderPricingCard({
             </div>
           )}
 
-          {percent > 0 && (
+          {!pricingIncomplete && percent > 0 && (
             <div className="py-1">
               <PricingSummaryLine
                 icon={Percent}
@@ -391,7 +398,7 @@ export function OrderPricingCard({
             </div>
           )}
 
-          {amount > 0 && (
+          {!pricingIncomplete && amount > 0 && (
             <div className="py-1">
               <PricingSummaryLine
                 icon={TicketPercent}
@@ -412,8 +419,17 @@ export function OrderPricingCard({
           <PricingSummaryLine
             icon={Wallet}
             label={t('orderDetail.fields.totalAmount')}
-            value={formatMoney(total)}
+            value={
+              pricingIncomplete
+                ? t('orderDetail.pricing.totalPending')
+                : formatMoney(total)
+            }
             strong
+            valueClassName={
+              pricingIncomplete
+                ? 'text-muted-foreground font-medium text-sm'
+                : undefined
+            }
           />
           <PricingSummaryLine
             icon={CheckCircle2}
@@ -428,17 +444,19 @@ export function OrderPricingCard({
               valueClassName="text-sky-600 dark:text-sky-400"
             />
           )}
-          <PricingSummaryLine
-            icon={payment.state === 'due' ? AlertCircle : Clock}
-            label={t('common.fields.remaining')}
-            value={formatMoney(remaining)}
-            valueClassName={
-              payment.state === 'due' ? 'font-semibold text-amber-600' : undefined
-            }
-            labelClassName={
-              payment.state === 'due' ? 'text-amber-700 dark:text-amber-400' : undefined
-            }
-          />
+          {!pricingIncomplete ? (
+            <PricingSummaryLine
+              icon={payment.state === 'due' ? AlertCircle : Clock}
+              label={t('common.fields.remaining')}
+              value={formatMoney(remaining)}
+              valueClassName={
+                payment.state === 'due' ? 'font-semibold text-amber-600' : undefined
+              }
+              labelClassName={
+                payment.state === 'due' ? 'text-amber-700 dark:text-amber-400' : undefined
+              }
+            />
+          ) : null}
         </PricingSummaryList>
 
         {paymentHistory.length > 0 && (

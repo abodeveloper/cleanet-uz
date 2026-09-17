@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import type { PickupLinePayload } from '@/modules/orders';
 import { useOrderFormData } from '@/modules/orders';
+import { filterServicesForFulfillment } from '@/modules/services';
 import {
   defaultUnitPriceInput,
   isUnitPriceAboveAgreed,
@@ -32,6 +33,15 @@ interface Line {
   unitPrice: string;
 }
 
+/** Tahrir uchun saqlangan buyum — web `pickupLinesFromItems` bilan bir xil maydonlar. */
+export type PickupSheetItem = {
+  serviceId?: string | null;
+  quantity?: number | string | null;
+  width?: number | string | null;
+  length?: number | string | null;
+  unitPrice?: number | string | null;
+};
+
 function emptyLine(): Line {
   return {
     key: `${Date.now()}-${Math.random()}`,
@@ -41,6 +51,18 @@ function emptyLine(): Line {
     length: '',
     unitPrice: '',
   };
+}
+
+function linesFromItems(items?: PickupSheetItem[] | null): Line[] {
+  if (!items?.length) return [emptyLine()];
+  return items.map((item) => ({
+    key: `${Date.now()}-${Math.random()}`,
+    serviceId: item.serviceId ?? '',
+    quantity: String(item.quantity ?? 1),
+    width: item.width != null ? String(item.width) : '',
+    length: item.length != null ? String(item.length) : '',
+    unitPrice: item.unitPrice != null ? String(item.unitPrice) : '',
+  }));
 }
 
 /**
@@ -60,6 +82,7 @@ export function PickupLinesSheet({
   extra,
   variant = 'pickup',
   servicePriceOverrides,
+  initialItems,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -75,17 +98,28 @@ export function PickupLinesSheet({
   extra?: ReactNode;
   variant?: 'pickup' | 'on_site';
   servicePriceOverrides?: ServicePriceOverride[] | null;
+  /** Tahrir: ochilganda shu buyumlar bilan to'ldiriladi (bo'sh = yangi qator). */
+  initialItems?: PickupSheetItem[] | null;
 }) {
   const { t } = useTranslation();
   const { data: formData } = useOrderFormData();
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
   const showPrice = variant === 'on_site';
 
+  // Faqat ochilganda to'ldiriladi — tahrir paytida prop o'zgarsa forma tozalanmasin.
   useEffect(() => {
-    if (visible) setLines([emptyLine()]);
+    if (visible) setLines(linesFromItems(initialItems));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed on open only
   }, [visible]);
 
-  const services = formData?.services ?? [];
+  const services = useMemo(
+    () =>
+      filterServicesForFulfillment(
+        formData?.services ?? [],
+        variant === 'on_site' ? 'on_site' : 'workshop',
+      ),
+    [formData?.services, variant],
+  );
   const serviceOptions = useMemo(
     () =>
       services.map((service) => ({

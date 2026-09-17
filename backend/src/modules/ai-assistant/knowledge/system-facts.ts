@@ -19,6 +19,7 @@ import {
   ServiceUnitType,
   SubscriptionState,
   UserRole,
+  ServiceFulfillmentScope,
 } from '../../../common/enums';
 
 type FactGroup = {
@@ -39,6 +40,10 @@ export const SYSTEM_FACT_GROUPS: FactGroup[] = [
   { label: 'Chiqim holatlari', values: Object.values(ExpenseStatus) },
   { label: 'Chiqimni kim to‘lagan', values: Object.values(ExpensePaidBy) },
   { label: 'Xizmat birliklari', values: Object.values(ServiceUnitType) },
+  {
+    label: 'Xizmat bajarish doirasi',
+    values: Object.values(ServiceFulfillmentScope),
+  },
   { label: 'Qayta yuvish sabablari', values: Object.values(RewashCategory) },
   {
     label: 'Bekor qilish sabablari',

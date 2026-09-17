@@ -203,10 +203,30 @@ export interface DriverTask {
     paymentMethod: string;
     receiptUrl?: string | null;
   } | null;
-  /** Buyurtmaga umuman avans olinganmi (tasdiqlangan yoki kutilayotgan). */
+  /** Onlayn Click avans havolasi — hali to‘lanmagan (hisobga kirmaydi). */
+  pendingOnlineAdvance?: {
+    id: string;
+    amount: string;
+    /** my.click.uz havolasi — QR/nusxa uchun. */
+    paymentUrl?: string | null;
+    /** Havola ochilgan vaqt — muddat hisobi uchun. */
+    createdAt?: string | null;
+  } | null;
+  /** Yakuniy (yetkazish/yopish) Click havolasi — hali to‘lanmagan. */
+  pendingOnlinePayment?: {
+    id: string;
+    amount: string;
+    paymentUrl?: string | null;
+    createdAt?: string | null;
+  } | null;
+  /** Buyurtmaga umuman avans olinganmi (tasdiqlangan yoki qo‘lda kutilayotgan). */
   hasAdvance?: boolean;
   /** Olingan avanslarning umumiy summasi. */
   advanceTotal?: string;
+  /** paidAmount ichidagi naqd (0 bo‘lmasa kartada alohida). */
+  paidCashAmount?: string;
+  /** paidAmount ichidagi Click (0 bo‘lmasa kartada alohida). */
+  paidClickAmount?: string;
   /** Avans birinchi marta qabul qilingan vaqt. */
   advanceCollectedAt?: string | null;
   pickedUpAt?: string | null;
@@ -502,6 +522,14 @@ export interface OperatorReadyOrder {
   waivedAmount?: string;
   hasAdvance?: boolean;
   advanceTotal?: string;
+  paidCashAmount?: string;
+  paidClickAmount?: string;
+  pendingOnlinePayment?: {
+    id: string;
+    amount: string;
+    paymentUrl?: string | null;
+    createdAt?: string | null;
+  } | null;
   itemCount: number;
   servicePriceOverrides?: { serviceId: string; unitPrice: string }[] | null;
   notes?: string | null;
@@ -589,11 +617,25 @@ export interface IntakeOrder {
   waivedAmount?: string | null;
   hasAdvance?: boolean;
   advanceTotal?: string;
+  paidCashAmount?: string;
+  paidClickAmount?: string;
   pendingAdvance?: {
     id: string;
     amount: string;
     paymentMethod: string;
     receiptUrl?: string | null;
+  } | null;
+  pendingOnlineAdvance?: {
+    id: string;
+    amount: string;
+    paymentUrl?: string | null;
+    createdAt?: string | null;
+  } | null;
+  pendingOnlinePayment?: {
+    id: string;
+    amount: string;
+    paymentUrl?: string | null;
+    createdAt?: string | null;
   } | null;
   discountType?: string | null;
   discountPercent?: string | null;
@@ -645,6 +687,8 @@ export interface WarehouseOrder {
   promisedAt?: string | null;
   /** Mijoz bilan kelishilgan yetkazish vaqti — taxminiy sanadan ustun. */
   deliveryScheduledAt?: string | null;
+  /** Yaratishda yoki oldin tanlangan yetkazish haydovchisi — rejalashtirishda taklif. */
+  deliveryDriverId?: string | null;
   deliveryDriverName?: string | null;
   totalAmount: string;
   itemCount: number;
@@ -928,6 +972,18 @@ export interface OrderDetail {
   paidAmount: string;
   waivedAmount?: string;
   waiveReason?: string | null;
+  pendingOnlineAdvance?: {
+    id: string;
+    amount: string;
+    paymentUrl?: string | null;
+    createdAt?: string | null;
+  } | null;
+  pendingOnlinePayment?: {
+    id: string;
+    amount: string;
+    paymentUrl?: string | null;
+    createdAt?: string | null;
+  } | null;
   discountType?: string;
   discountPercent?: string;
   discountValue?: string;
@@ -973,6 +1029,8 @@ export interface OrderFormService {
   name: string;
   unitType: 'sq_meter' | 'piece' | 'kg';
   pricePerUnit: string;
+  /** Sex / joyida / ikkalasi — forma bajarish turiga qarab filtrlaydi. */
+  fulfillmentScope?: 'workshop' | 'on_site' | 'both';
 }
 
 export interface OrderFormOption {

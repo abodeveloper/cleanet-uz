@@ -31,6 +31,8 @@ import { useLabels } from '@/i18n/useLabels';
 const ROLE_ORDER: EmployeeAccountRow['role'][] = [
   'washer',
   'packager',
+  'on_site_washer',
+  'manager',
   'driver',
   'operator',
   'cashier',

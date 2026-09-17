@@ -164,6 +164,17 @@ beforeAll(async () => {
     { record: async () => undefined } as any,
     waiverRequestsStub(activityStub),
     { can: async () => true } as any,
+    {
+      isCheckoutReady: async () => false,
+      getConfigForCompany: async () => ({
+        enabled: false,
+        merchantId: null,
+        serviceId: null,
+        merchantUserId: null,
+        secretKey: null,
+      }),
+    } as any,
+    { get: () => null } as any,
   );
 
   await ds.getRepository(Company).save(

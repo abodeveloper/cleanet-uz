@@ -20,6 +20,7 @@ import { OrderIntakeService } from './order-intake.service';
 import { PaymentsModule } from '../payments/payments.module';
 import { PayrollModule } from '../payroll/payroll.module';
 import { LossesModule } from '../losses/losses.module';
+import { CompanyClickModule } from '../click/company-click.module';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 
@@ -42,6 +43,7 @@ import { OrdersService } from './orders.service';
     // Yo'qotish ISHI buyum yo'qolgan joyda ochiladi — shuning uchun
     // buyurtma sohalari yo'qotish modulini biladi, teskarisi emas.
     LossesModule,
+    CompanyClickModule,
   ],
   controllers: [OrdersController],
   providers: [

@@ -484,6 +484,15 @@ export class CompaniesService {
       timingRules: resolveAllTimings(company.timingRules),
       // Menyu bandi va marshrut shu bayroqqa qaraydi.
       internalRulesEnabled: company.internalRulesEnabled,
+      // IP telefoniya yoqilganmi — xodimda ichki raqam maydoni shu bayroqqa qaraydi.
+      telephonyEnabled: company.telephonyEnabled,
+      // Click onlayn — tenderda QR/havola; o‘chirilgan = qo‘lda Click.
+      clickOnlineReady: Boolean(
+        company.clickOnlineEnabled &&
+          company.clickMerchantId?.trim() &&
+          company.clickServiceId?.trim() &&
+          company.clickSecretKey?.trim(),
+      ),
     };
   }
 

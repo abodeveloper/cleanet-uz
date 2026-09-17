@@ -26,6 +26,7 @@ import {
   RefundPaymentDto,
   RepayDebtDto,
   ResolveDigitalHandoverDto,
+  ReconcileClickPaymentDto,
 } from './dto/payment.dto';
 import { PaymentsService } from './payments.service';
 import { WaiverRequestsService } from './waiver-requests.service';
@@ -34,6 +35,7 @@ import {
   SettleStaffLiabilityDto,
   StaffLiabilitiesQueryDto,
 } from './dto/waiver-request.dto';
+import { OrderClickCheckoutDto } from '../click/dto/company-click.dto';
 
 @ApiTags("To'lovlar")
 @ApiBearerAuth()
@@ -113,6 +115,28 @@ export class PaymentsController {
     return this.paymentsService.collectAdvance(orderId, dto, user);
   }
 
+  @Post('orders/:orderId/click/checkout')
+  @Roles(
+    UserRole.COMPANY_ADMIN,
+    UserRole.CASHIER,
+    UserRole.OPERATOR,
+    UserRole.MANAGER,
+    UserRole.DRIVER,
+    UserRole.ON_SITE_WASHER,
+    UserRole.PACKAGER,
+    UserRole.WASHER,
+  )
+  @ApiOperation({
+    summary: 'Click onlayn to‘lov havolasi (QR) — korxona merchant',
+  })
+  createOrderClickCheckout(
+    @Param('orderId') orderId: string,
+    @Body() dto: OrderClickCheckoutDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.paymentsService.createOrderClickCheckout(orderId, dto, user);
+  }
+
   @Patch('advance/:id')
   @Roles(
     UserRole.DRIVER,
@@ -134,11 +158,45 @@ export class PaymentsController {
     UserRole.DRIVER,
     UserRole.PACKAGER,
     UserRole.WASHER,
+    UserRole.ON_SITE_WASHER,
+    UserRole.OPERATOR,
+    UserRole.CASHIER,
     UserRole.COMPANY_ADMIN,
   )
-  @ApiOperation({ summary: 'Kutilayotgan avansni bekor qilish' })
+  @ApiOperation({
+    summary:
+      'Kutilayotgan avans yoki onlayn Click PENDING havolasini (avans/yakuniy) bekor qilish',
+  })
   cancelAdvance(@Param('id') paymentId: string, @CurrentUser() user: AuthUser) {
     return this.paymentsService.cancelAdvance(paymentId, user);
+  }
+
+  @Get('click/unresolved')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({
+    summary:
+      'Click Prepare o‘tgan, Complete kelmagan to‘lovlar (tekshirish navbati)',
+  })
+  listUnresolvedClick() {
+    return this.paymentsService.listUnresolvedClickPayments();
+  }
+
+  @Post(':id/click/reconcile')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({
+    summary:
+      'Yakunlanmagan Click: Merchant API (auto) yoki qo‘lda confirm/reject',
+  })
+  reconcileClick(
+    @Param('id') paymentId: string,
+    @Body() dto: ReconcileClickPaymentDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.paymentsService.reconcileClickPayment(
+      paymentId,
+      user,
+      dto.action ?? 'auto',
+    );
   }
 
   @Post(':id/confirm-handover')

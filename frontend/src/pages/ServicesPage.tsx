@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, useWatch } from 'react-hook-form';
 import { Pencil, Plus, TriangleAlert, Wrench, Trash2 } from 'lucide-react';
@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/auth-store';
 import {
   createServiceSchema,
   updateServiceSchema,
+  FULFILLMENT_SCOPE_OPTIONS,
   useCreateService,
   useUpdateService,
   useDeleteService,
@@ -36,6 +37,30 @@ function rateFieldValue(rate: string) {
   return Number(rate) > 0 ? String(rate) : '';
 }
 
+function FormSection({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="space-y-3 rounded-xl border border-border/70 bg-muted/30 p-3.5 dark:bg-black/20">
+      <div className="space-y-0.5">
+        <h3 className="text-sm font-semibold tracking-tight text-foreground">
+          {title}
+        </h3>
+        {hint ? (
+          <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>
+        ) : null}
+      </div>
+      <div className="space-y-3">{children}</div>
+    </section>
+  );
+}
+
 /** Tarif belgilanmagan bo'lsa xodimga haq hisoblanmaydi — ogohlantirib turadi. */
 function WorkerRate({ label, rate }: { label: string; rate: string }) {
   const { t } = useTranslation();
@@ -62,7 +87,10 @@ export function ServicesPage() {
   const user = useAuthStore((s) => s.user);
   const isAdmin = user?.role === 'company_admin';
   const { search, setSearch, filters, setFilter, clearAll, hasActiveFilters, params, sortBy, sortOrder, toggleSort } =
-    useListFilters({ isActive: '' }, 300, { defaultSortBy: 'name', defaultSortOrder: 'asc' });
+    useListFilters({ isActive: '', fulfillmentScope: '' }, 300, {
+      defaultSortBy: 'name',
+      defaultSortOrder: 'asc',
+    });
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editingId, setEditingId] = useState('');
@@ -78,6 +106,7 @@ export function ServicesPage() {
       name: '',
       pricePerUnit: '',
       unitType: 'sq_meter',
+      fulfillmentScope: 'both',
       washerRate: '',
       packagerRate: '',
       onSiteWasherRate: '',
@@ -90,6 +119,7 @@ export function ServicesPage() {
       name: '',
       pricePerUnit: '',
       unitType: 'sq_meter',
+      fulfillmentScope: 'both',
       washerRate: '',
       packagerRate: '',
       onSiteWasherRate: '',
@@ -99,17 +129,32 @@ export function ServicesPage() {
 
   const createUnit = useWatch({ control: createForm.control, name: 'unitType' });
   const editUnit = useWatch({ control: editForm.control, name: 'unitType' });
+  const createScope = useWatch({
+    control: createForm.control,
+    name: 'fulfillmentScope',
+  });
+  const editScope = useWatch({
+    control: editForm.control,
+    name: 'fulfillmentScope',
+  });
 
   const statusOptions = [
     { value: 'true', label: t('common.status.active') },
     { value: 'false', label: t('common.status.inactive') },
   ];
 
+  const scopeOptions = FULFILLMENT_SCOPE_OPTIONS.map((o) => ({
+    value: o.value,
+    label: t(o.labelKey),
+    description: t(`servicesPage.scopeHints.${o.value}`),
+  }));
+
   const openCreate = () => {
     createForm.reset({
       name: '',
       pricePerUnit: '',
       unitType: 'sq_meter',
+      fulfillmentScope: 'both',
       washerRate: '',
       packagerRate: '',
       onSiteWasherRate: '',
@@ -123,6 +168,7 @@ export function ServicesPage() {
       name: service.name,
       pricePerUnit: String(service.pricePerUnit),
       unitType: service.unitType,
+      fulfillmentScope: service.fulfillmentScope ?? 'both',
       washerRate: rateFieldValue(service.washerRate),
       packagerRate: rateFieldValue(service.packagerRate),
       onSiteWasherRate: rateFieldValue(service.onSiteWasherRate),
@@ -177,6 +223,13 @@ export function ServicesPage() {
             options: activeFilterOptions,
             onChange: (value) => setFilter('isActive', value),
           },
+          {
+            key: 'fulfillmentScope',
+            label: t('servicesPage.filters.fulfillmentScope'),
+            value: filters.fulfillmentScope,
+            options: scopeOptions,
+            onChange: (value) => setFilter('fulfillmentScope', value),
+          },
         ]}
         onClear={clearAll}
         showClear={hasActiveFilters}
@@ -216,6 +269,13 @@ export function ServicesPage() {
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
                 />
+                <SortableTableHead
+                  label={t('servicesPage.fields.fulfillmentScope')}
+                  column="fulfillmentScope"
+                  sortBy={sortBy!}
+                  sortOrder={sortOrder!}
+                  onSort={toggleSort!}
+                />
                 <TableHead>{t('servicesPage.fields.workerRates')}</TableHead>
                 <SortableTableHead
                   label={t('common.fields.status')}
@@ -246,7 +306,9 @@ export function ServicesPage() {
                   onClick={isAdmin ? () => openEdit(s) : undefined}
                 >
                   <TableIndexCell index={index} rowOffset={rowOffset} />
-                  <TableCell className="font-medium">{s.name}</TableCell>
+                  <TableCell className="whitespace-nowrap font-medium">
+                    {s.name}
+                  </TableCell>
                   <TableCell className="font-semibold text-primary">
                     {formatMoney(s.pricePerUnit)}
                   </TableCell>
@@ -255,20 +317,33 @@ export function ServicesPage() {
                       {serviceUnits[s.unitType] ?? s.unitType}
                     </Badge>
                   </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <Badge variant="outline" className="whitespace-nowrap">
+                      {t(
+                        `servicesPage.scopes.${s.fulfillmentScope ?? 'both'}`,
+                      )}
+                    </Badge>
+                  </TableCell>
                   <TableCell>
                     <div className="space-y-0.5 text-xs">
-                      <WorkerRate
-                        label={t('payrollSettings.washer')}
-                        rate={s.washerRate}
-                      />
-                      <WorkerRate
-                        label={t('payrollSettings.packager')}
-                        rate={s.packagerRate}
-                      />
-                      <WorkerRate
-                        label={t('roles.on_site_washer')}
-                        rate={s.onSiteWasherRate}
-                      />
+                      {(s.fulfillmentScope ?? 'both') !== 'on_site' ? (
+                        <>
+                          <WorkerRate
+                            label={t('payrollSettings.washer')}
+                            rate={s.washerRate}
+                          />
+                          <WorkerRate
+                            label={t('payrollSettings.packager')}
+                            rate={s.packagerRate}
+                          />
+                        </>
+                      ) : null}
+                      {(s.fulfillmentScope ?? 'both') !== 'workshop' ? (
+                        <WorkerRate
+                          label={t('roles.on_site_washer')}
+                          rate={s.onSiteWasherRate}
+                        />
+                      ) : null}
                     </div>
                   </TableCell>
                   <TableCell>
@@ -323,53 +398,68 @@ export function ServicesPage() {
         isSubmitting={createService.isPending}
         submitLabel={t('common.actions.save')}
         loadingLabel={t('common.actions.saving')}
+        className="sm:max-w-lg"
       >
-        <FormInput<CreateServiceFormData>
-          name="name"
-          label={t('servicesPage.fields.name')}
-        />
-        <FormInput<CreateServiceFormData>
-          name="pricePerUnit"
-          label={t('servicesPage.fields.price')}
-          money
-        />
-        <FormSelect<CreateServiceFormData>
-          name="unitType"
-          label={t('servicesPage.fields.unitType')}
-          options={serviceUnitOptions}
-        />
-        <div className="space-y-3 border-t pt-4">
-          <div>
-            <p className="text-sm font-medium">
-              {t('servicesPage.fields.workerRates')}
-            </p>
-            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-              {t('servicesPage.fields.workerRatesHint', {
-                unit: serviceUnits[createUnit] ?? createUnit,
-              })}
-            </p>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <FormInput<CreateServiceFormData>
-              name="washerRate"
-              label={t('payrollSettings.washer')}
-              hint={`so'm/${serviceUnits[createUnit] ?? createUnit}`}
-              money
-            />
-            <FormInput<CreateServiceFormData>
-              name="packagerRate"
-              label={t('payrollSettings.packager')}
-              hint={`so'm/${serviceUnits[createUnit] ?? createUnit}`}
-              money
-            />
+        <FormSection title={t('servicesPage.sections.basics')}>
+          <FormInput<CreateServiceFormData>
+            name="name"
+            label={t('servicesPage.fields.name')}
+          />
+          <FormInput<CreateServiceFormData>
+            name="pricePerUnit"
+            label={t('servicesPage.fields.price')}
+            money
+          />
+          <FormSelect<CreateServiceFormData>
+            name="unitType"
+            label={t('servicesPage.fields.unitType')}
+            options={serviceUnitOptions}
+          />
+        </FormSection>
+
+        <FormSection
+          title={t('servicesPage.fields.fulfillmentScope')}
+          hint={t('servicesPage.fields.fulfillmentScopeHint')}
+        >
+          <FormSelect<CreateServiceFormData>
+            name="fulfillmentScope"
+            label={t('servicesPage.fields.fulfillmentScope')}
+            options={scopeOptions}
+            className="[&>label]:sr-only"
+          />
+        </FormSection>
+
+        <FormSection
+          title={t('servicesPage.fields.workerRates')}
+          hint={t('servicesPage.fields.workerRatesHint', {
+            unit: serviceUnits[createUnit] ?? createUnit,
+          })}
+        >
+          {createScope !== 'on_site' ? (
+            <>
+              <FormInput<CreateServiceFormData>
+                name="washerRate"
+                label={t('payrollSettings.washer')}
+                hint={`so'm/${serviceUnits[createUnit] ?? createUnit}`}
+                money
+              />
+              <FormInput<CreateServiceFormData>
+                name="packagerRate"
+                label={t('payrollSettings.packager')}
+                hint={`so'm/${serviceUnits[createUnit] ?? createUnit}`}
+                money
+              />
+            </>
+          ) : null}
+          {createScope !== 'workshop' ? (
             <FormInput<CreateServiceFormData>
               name="onSiteWasherRate"
               label={t('roles.on_site_washer')}
               hint={`so'm/${serviceUnits[createUnit] ?? createUnit}`}
               money
             />
-          </div>
-        </div>
+          ) : null}
+        </FormSection>
       </FormDialog>
 
       <FormDialog
@@ -385,58 +475,73 @@ export function ServicesPage() {
         isSubmitting={updateService.isPending}
         submitLabel={t('common.actions.save')}
         loadingLabel={t('common.actions.saving')}
+        className="sm:max-w-lg"
       >
-        <FormInput<UpdateServiceFormData>
-          name="name"
-          label={t('servicesPage.fields.name')}
-        />
-        <FormInput<UpdateServiceFormData>
-          name="pricePerUnit"
-          label={t('servicesPage.fields.price')}
-          money
-        />
-        <FormSelect<UpdateServiceFormData>
-          name="unitType"
-          label={t('servicesPage.fields.unitType')}
-          options={serviceUnitOptions}
-        />
-        <div className="space-y-3 border-t pt-4">
-          <div>
-            <p className="text-sm font-medium">
-              {t('servicesPage.fields.workerRates')}
-            </p>
-            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-              {t('servicesPage.fields.workerRatesHint', {
-                unit: serviceUnits[editUnit] ?? editUnit,
-              })}
-            </p>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <FormInput<UpdateServiceFormData>
-              name="washerRate"
-              label={t('payrollSettings.washer')}
-              hint={`so'm/${serviceUnits[editUnit] ?? editUnit}`}
-              money
-            />
-            <FormInput<UpdateServiceFormData>
-              name="packagerRate"
-              label={t('payrollSettings.packager')}
-              hint={`so'm/${serviceUnits[editUnit] ?? editUnit}`}
-              money
-            />
+        <FormSection title={t('servicesPage.sections.basics')}>
+          <FormInput<UpdateServiceFormData>
+            name="name"
+            label={t('servicesPage.fields.name')}
+          />
+          <FormInput<UpdateServiceFormData>
+            name="pricePerUnit"
+            label={t('servicesPage.fields.price')}
+            money
+          />
+          <FormSelect<UpdateServiceFormData>
+            name="unitType"
+            label={t('servicesPage.fields.unitType')}
+            options={serviceUnitOptions}
+          />
+          <FormSelect<UpdateServiceFormData>
+            name="isActive"
+            label={t('common.fields.status')}
+            options={statusOptions}
+          />
+        </FormSection>
+
+        <FormSection
+          title={t('servicesPage.fields.fulfillmentScope')}
+          hint={t('servicesPage.fields.fulfillmentScopeHint')}
+        >
+          <FormSelect<UpdateServiceFormData>
+            name="fulfillmentScope"
+            label={t('servicesPage.fields.fulfillmentScope')}
+            options={scopeOptions}
+            className="[&>label]:sr-only"
+          />
+        </FormSection>
+
+        <FormSection
+          title={t('servicesPage.fields.workerRates')}
+          hint={t('servicesPage.fields.workerRatesHint', {
+            unit: serviceUnits[editUnit] ?? editUnit,
+          })}
+        >
+          {editScope !== 'on_site' ? (
+            <>
+              <FormInput<UpdateServiceFormData>
+                name="washerRate"
+                label={t('payrollSettings.washer')}
+                hint={`so'm/${serviceUnits[editUnit] ?? editUnit}`}
+                money
+              />
+              <FormInput<UpdateServiceFormData>
+                name="packagerRate"
+                label={t('payrollSettings.packager')}
+                hint={`so'm/${serviceUnits[editUnit] ?? editUnit}`}
+                money
+              />
+            </>
+          ) : null}
+          {editScope !== 'workshop' ? (
             <FormInput<UpdateServiceFormData>
               name="onSiteWasherRate"
               label={t('roles.on_site_washer')}
               hint={`so'm/${serviceUnits[editUnit] ?? editUnit}`}
               money
             />
-          </div>
-        </div>
-        <FormSelect<UpdateServiceFormData>
-          name="isActive"
-          label={t('common.fields.status')}
-          options={statusOptions}
-        />
+          ) : null}
+        </FormSection>
       </FormDialog>
 
       <ConfirmDialog

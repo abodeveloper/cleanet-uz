@@ -85,6 +85,7 @@ function makeService(
     } as never,
     { record: jest.fn().mockResolvedValue(undefined) } as never,
     { getOverviewSummary: jest.fn().mockResolvedValue({}) } as never,
+    {} as never,
   );
 
   return { service, company, deleted };

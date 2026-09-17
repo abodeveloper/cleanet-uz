@@ -17,6 +17,7 @@ import {
 } from '@/modules/follow-ups';
 import { operatorCallSchema } from '@/modules/follow-ups/schemas/operator-call.schema';
 import { useOrderFormData } from '@/modules/orders';
+import { filterServicesForFulfillment } from '@/modules/services';
 import { useSubscriptionWriteBlocked } from '@/modules/subscription';
 import { phoneSchema } from '@/schemas/common';
 import { queryKeys } from '~/api';
@@ -201,6 +202,15 @@ export default function CreateOrderScreen() {
       })),
     ],
     [formData?.onSiteWashers, t],
+  );
+
+  const catalogServices = useMemo(
+    () =>
+      filterServicesForFulfillment(
+        formData?.services ?? [],
+        form.fulfillmentMode === 'on_site' ? 'on_site' : 'workshop',
+      ),
+    [formData?.services, form.fulfillmentMode],
   );
 
   const submit = () => {
@@ -684,7 +694,7 @@ export default function CreateOrderScreen() {
                   />
                 </Card>
 
-                {formData?.services?.length ? (
+                {catalogServices.length ? (
                   <Card>
                     <OperatorCallDiscountSection
                       servicePriceEnabled={form.servicePriceEnabled}
@@ -707,7 +717,7 @@ export default function CreateOrderScreen() {
                       onServicePriceOverridesChange={(servicePriceOverrides) =>
                         patch({ servicePriceOverrides })
                       }
-                      services={formData.services}
+                      services={catalogServices}
                       percentError={errors.discountPercent}
                       amountError={errors.discountAmount}
                     />

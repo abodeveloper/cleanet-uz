@@ -14,7 +14,7 @@ export class LedgerController {
 
   @Get('balances')
   @Roles(UserRole.COMPANY_ADMIN)
-  @ApiOperation({ summary: 'Hisoblar balansi (naqd, click, terminal va h.k.)' })
+  @ApiOperation({ summary: 'Hisoblar balansi (naqd, Click, bank va h.k.)' })
   getBalances() {
     return this.ledgerService.getBalances();
   }

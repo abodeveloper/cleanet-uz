@@ -1,23 +1,29 @@
 import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Pencil, Plus, UserCog, Trash2, Ban, CircleCheck, Wallet,
-} from 'lucide-react';
+import { Plus, UserCog } from 'lucide-react';
 import { queryKeys } from '@/api';
 import { useAuthStore } from '@/stores/auth-store';
 import {
   createUserSchema,
-  updateUserSchema,
   useCreateUser,
-  useUpdateUser,
-  useDeleteUser,
-  useToggleUserActive,
   type CreateUserFormData,
-  type UpdateUserFormData,
-  type UserItem } from '@/modules/users';
+  type UserItem,
+} from '@/modules/users';
 import { FormDialog, FormInput, FormSelect } from '@/components/forms';
-import { PageHeader, PaginatedListView, ListToolbar, ConfirmDialog, IconActionButton, SortableTableHead, UserAvatar, PresenceDot, TableIndexHead, TableIndexCell, DateRangeFilter, TelegramLinkCell } from '@/components/common';
-import { CompensationPlanDialog } from '@/components/payroll/CompensationPlanDialog';
+import {
+  PageHeader,
+  PaginatedListView,
+  ListToolbar,
+  SortableTableHead,
+  UserAvatar,
+  PresenceDot,
+  TableIndexHead,
+  TableIndexCell,
+  DateRangeFilter,
+  TelegramLinkCell,
+} from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -40,14 +46,10 @@ export function UsersPage() {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
   const { roles, creatableRoleOptions, roleFilterOptions } = useLabels();
+  const navigate = useNavigate();
   const currentUser = useAuthStore((s) => s.user);
   const isAdmin = currentUser?.role === 'company_admin';
   const [modalOpen, setModalOpen] = useState(false);
-  const [editOpen, setEditOpen] = useState(false);
-  const [editingId, setEditingId] = useState('');
-  const [deleteTarget, setDeleteTarget] = useState<UserItem | null>(null);
-  const [blockTarget, setBlockTarget] = useState<UserItem | null>(null);
-  const [planTarget, setPlanTarget] = useState<UserItem | null>(null);
   const { search, setSearch, filters, setFilter, setFilters, clearAll, hasActiveFilters, params, sortBy, sortOrder, toggleSort } =
     useListFilters(
       { role: '', isActive: '', period: '', dateFrom: '', dateTo: '' },
@@ -58,9 +60,6 @@ export function UsersPage() {
   const dateRangeValue = { period: filters.period, dateFrom: filters.dateFrom, dateTo: filters.dateTo };
 
   const createUser = useCreateUser();
-  const updateUser = useUpdateUser(editingId);
-  const deleteUser = useDeleteUser();
-  const toggleActive = useToggleUserActive();
 
   const form = useForm<CreateUserFormData>({
     resolver: zodResolver(createUserSchema),
@@ -69,64 +68,19 @@ export function UsersPage() {
       phone: '',
       password: '',
       role: 'operator',
-      monthlySalary: ''}});
-
-  const editForm = useForm<UpdateUserFormData>({
-    resolver: zodResolver(updateUserSchema),
-    defaultValues: {
-      fullName: '',
-      phone: '',
-      password: '',
-      role: 'operator',
-      isActive: 'true',
-      monthlySalary: '',
-      telephonyExtension: ''}});
+    },
+  });
 
   const statusOptions = [
     { value: 'true', label: t('users.accountStatus.open') },
     { value: 'false', label: t('users.accountStatus.blocked') },
   ];
 
-  const openEdit = (user: UserItem) => {
-    setEditingId(user.id);
-    editForm.reset({
-      fullName: user.fullName,
-      phone: user.phone,
-      password: '',
-      role: user.role as UpdateUserFormData['role'],
-      isActive: user.isActive ? 'true' : 'false',
-      monthlySalary:
-        user.monthlySalary && Number(user.monthlySalary) > 0
-          ? String(Number(user.monthlySalary))
-          : '',
-      telephonyExtension: user.telephonyExtension ?? ''});
-    setEditOpen(true);
-  };
-
   const handleCreate = async (data: CreateUserFormData) => {
-    await createUser.mutateAsync(data);
+    const created = await createUser.mutateAsync(data);
     setModalOpen(false);
     form.reset();
-  };
-
-  const handleEdit = async (data: UpdateUserFormData) => {
-    await updateUser.mutateAsync(data);
-    setEditOpen(false);
-    setEditingId('');
-  };
-
-  const handleDelete = async () => {
-    if (!deleteTarget) return;
-    await deleteUser.mutateAsync(deleteTarget.id);
-    setDeleteTarget(null);
-  };
-
-  const handleToggleActive = async () => {
-    if (!blockTarget) return;
-    await toggleActive.mutateAsync({
-      id: blockTarget.id,
-      isActive: !blockTarget.isActive});
-    setBlockTarget(null);
+    navigate(`/users/${created.id}`);
   };
 
   return (
@@ -156,13 +110,15 @@ export function UsersPage() {
             label: t('users.filters.role'),
             value: filters.role,
             options: roleFilterOptions,
-            onChange: (value) => setFilter('role', value)},
+            onChange: (value) => setFilter('role', value),
+          },
           {
             key: 'isActive',
             label: t('users.filters.status'),
             value: filters.isActive,
             options: statusOptions,
-            onChange: (value) => setFilter('isActive', value)},
+            onChange: (value) => setFilter('isActive', value),
+          },
         ]}
         onClear={clearAll}
         showClear={hasActiveFilters}
@@ -219,14 +175,15 @@ export function UsersPage() {
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
                 />
-                {isAdmin && (
-                  <TableHead className="text-right">{t('common.fields.actions')}</TableHead>
-                )}
               </TableRow>
             </TableHeader>
             <TableBody>
               {users.map((u, index) => (
-                <TableRow key={u.id}>
+                <TableRow
+                  key={u.id}
+                  className="cursor-pointer"
+                  onClick={() => navigate(`/users/${u.id}`)}
+                >
                   <TableIndexCell index={index} rowOffset={rowOffset} />
                   <TableCell>
                     <div className="flex items-center gap-3">
@@ -241,7 +198,13 @@ export function UsersPage() {
                         />
                         <PresenceDot online={u.isOnline} />
                       </div>
-                      <span className="font-medium">{u.fullName}</span>
+                      <Link
+                        to={`/users/${u.id}`}
+                        className="font-medium hover:underline"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {u.fullName}
+                      </Link>
                     </div>
                   </TableCell>
                   <TableCell className="whitespace-nowrap tabular-nums">
@@ -290,54 +253,6 @@ export function UsersPage() {
                   <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
                     {formatDateTime(u.createdAt)}
                   </TableCell>
-                  {isAdmin && (
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <IconActionButton
-                          label={t('compensationPlan.open')}
-                          onClick={() => setPlanTarget(u)}
-                        >
-                          <Wallet className="size-4" />
-                        </IconActionButton>
-                        <IconActionButton
-                          label={t('common.actions.edit')}
-                          onClick={() => openEdit(u)}
-                        >
-                          <Pencil className="size-4" />
-                        </IconActionButton>
-                        {u.id !== currentUser?.id && (
-                          <IconActionButton
-                            label={
-                              u.isActive
-                                ? t('users.block.block')
-                                : t('users.block.activate')
-                            }
-                            className={
-                              u.isActive
-                                ? 'text-amber-600 hover:bg-amber-500/10 hover:text-amber-600'
-                                : 'text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-600'
-                            }
-                            onClick={() => setBlockTarget(u)}
-                          >
-                            {u.isActive ? (
-                              <Ban className="size-4" />
-                            ) : (
-                              <CircleCheck className="size-4" />
-                            )}
-                          </IconActionButton>
-                        )}
-                        {u.id !== currentUser?.id && (
-                          <IconActionButton
-                            label={t('common.actions.delete')}
-                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                            onClick={() => setDeleteTarget(u)}
-                          >
-                            <Trash2 className="size-4" />
-                          </IconActionButton>
-                        )}
-                      </div>
-                    </TableCell>
-                  )}
                 </TableRow>
               ))}
             </TableBody>
@@ -374,106 +289,7 @@ export function UsersPage() {
           label={t('common.fields.role')}
           options={creatableRoleOptions}
         />
-        <FormInput<CreateUserFormData>
-          name="monthlySalary"
-          label={t('users.fields.monthlySalary')}
-          money
-          hint={t('users.fields.monthlySalaryHint')}
-        />
       </FormDialog>
-
-      <FormDialog
-        open={editOpen}
-        onOpenChange={(open) => {
-          setEditOpen(open);
-          if (!open) setEditingId('');
-        }}
-        title={t('users.edit.title')}
-        description={t('users.edit.description')}
-        form={editForm}
-        onSubmit={handleEdit}
-        isSubmitting={updateUser.isPending}
-        submitLabel={t('common.actions.save')}
-        loadingLabel={t('common.actions.saving')}
-      >
-        <FormInput<UpdateUserFormData>
-          name="fullName"
-          label={t('common.fields.fullNameLong')}
-        />
-        <FormInput<UpdateUserFormData>
-          name="phone"
-          label={t('common.fields.phone')}
-          phone
-        />
-        <FormInput<UpdateUserFormData>
-          name="password"
-          label={t('common.fields.password')}
-          type="password"
-          hint={t('users.edit.passwordHint')}
-        />
-        <FormSelect<UpdateUserFormData>
-          name="role"
-          label={t('common.fields.role')}
-          options={creatableRoleOptions}
-        />
-        <FormSelect<UpdateUserFormData>
-          name="isActive"
-          label={t('users.accountStatus.column')}
-          options={statusOptions}
-        />
-        <FormInput<UpdateUserFormData>
-          name="monthlySalary"
-          label={t('users.fields.monthlySalary')}
-          money
-          hint={t('users.fields.monthlySalaryHint')}
-        />
-        <FormInput<UpdateUserFormData>
-          name="telephonyExtension"
-          label={t('users.fields.telephonyExtension')}
-          placeholder="101"
-          hint={t('users.fields.telephonyExtensionHint')}
-        />
-      </FormDialog>
-
-      <ConfirmDialog
-        open={!!deleteTarget}
-        onOpenChange={(open) => !open && setDeleteTarget(null)}
-        title={t('users.delete.title')}
-        description={t('users.delete.description', {
-          name: deleteTarget?.fullName ?? ''})}
-        onConfirm={handleDelete}
-        isLoading={deleteUser.isPending}
-      />
-
-      <ConfirmDialog
-        open={!!blockTarget}
-        onOpenChange={(open) => !open && setBlockTarget(null)}
-        title={
-          blockTarget?.isActive
-            ? t('users.block.blockTitle')
-            : t('users.block.activateTitle')
-        }
-        description={
-          blockTarget?.isActive
-            ? t('users.block.blockDescription', { name: blockTarget?.fullName ?? '' })
-            : t('users.block.activateDescription', { name: blockTarget?.fullName ?? '' })
-        }
-        confirmLabel={
-          blockTarget?.isActive
-            ? t('users.block.block')
-            : t('users.block.activate')
-        }
-        confirmVariant={blockTarget?.isActive ? 'destructive' : 'default'}
-        onConfirm={handleToggleActive}
-        isLoading={toggleActive.isPending}
-      />
-
-      <CompensationPlanDialog
-        workerId={planTarget?.id ?? null}
-        workerName={planTarget?.fullName ?? ''}
-        open={!!planTarget}
-        onOpenChange={(open) => !open && setPlanTarget(null)}
-      />
     </div>
   );
 }

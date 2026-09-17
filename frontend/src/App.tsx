@@ -51,6 +51,7 @@ import { SettingsAuditPage } from '@/pages/audit/SettingsAuditPage';
 import { CustomersAuditPage } from '@/pages/audit/CustomersAuditPage';
 import { ServicesPage } from '@/pages/ServicesPage';
 import { UsersPage } from '@/pages/UsersPage';
+import { UserDetailPage } from '@/pages/UserDetailPage';
 import { CompaniesPage } from '@/pages/CompaniesPage';
 import { CompanyDetailPage } from '@/pages/CompanyDetailPage';
 import { CashHandoverPage } from '@/pages/CashHandoverPage';
@@ -64,6 +65,7 @@ import { FollowUpsLegacyRedirect } from '@/pages/FollowUpsLegacyRedirect';
 import { PlatformAboutPage } from '@/pages/PlatformAboutPage';
 import { PlatformAuditPage } from '@/pages/platform/PlatformAuditPage';
 import { PlatformOutboxPage } from '@/pages/platform/PlatformOutboxPage';
+import { PlatformPaymentsPage } from '@/pages/platform/PlatformPaymentsPage';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const token = useAuthStore((s) => s.token);
@@ -419,6 +421,10 @@ function AppRoutes() {
           element={<GuardedPage path="/users" element={<UsersPage />} />}
         />
         <Route
+          path="users/:id"
+          element={<GuardedPage path="/users" element={<UserDetailPage />} />}
+        />
+        <Route
           path="companies"
           element={<GuardedPage path="/companies" element={<CompaniesPage />} />}
         />
@@ -443,6 +449,15 @@ function AppRoutes() {
           }
         />
         <Route path="settings" element={<SettingsPage />} />
+        <Route
+          path="platform/payments"
+          element={
+            <GuardedPage
+              path="/platform/payments"
+              element={<PlatformPaymentsPage />}
+            />
+          }
+        />
         <Route
           path="platform/audit"
           element={

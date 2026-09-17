@@ -22,6 +22,7 @@ import { SecurityAuditEvent, UserRole } from '../../common/enums';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import type { ClientRequestMeta } from '../../common/utils/request-meta.util';
 import { User } from '../../entities/user.entity';
+import { Company } from '../../entities/company.entity';
 import {
   CompensationPlan,
   WageType,
@@ -34,6 +35,8 @@ export class UsersService {
   constructor(
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    @InjectRepository(Company)
+    private readonly companyRepo: Repository<Company>,
     @InjectRepository(CompensationPlan)
     private readonly planRepo: Repository<CompensationPlan>,
     private readonly tenantService: TenantService,
@@ -127,6 +130,8 @@ export class UsersService {
         'avatarUrl',
         'monthlySalary',
         'telephonyExtension',
+        'telegramChatId',
+        'telegramUsername',
         'lastSeenAt',
         'createdAt',
       ],
@@ -174,14 +179,12 @@ export class UsersService {
     }
 
     const passwordHash = await this.authService.hashPassword(dto.password);
-    const { monthlySalary, ...rest } = dto;
+    // Oylik yaratishda so'ralmaydi — keyin xodim sahifasidan tayinlanadi.
     const user = this.userRepo.create({
-      ...rest,
+      ...dto,
       companyId,
       passwordHash,
-      ...(monthlySalary != null
-        ? { monthlySalary: monthlySalary.toFixed(2) }
-        : {}),
+      monthlySalary: '0.00',
     });
     const saved = await this.userRepo.save(user);
     await this.syncPlanBase(saved.companyId, saved.id, saved.monthlySalary);
@@ -246,6 +249,20 @@ export class UsersService {
       }
     }
 
+    // Ichki raqam faqat IP telefoniya yoqilganda sozlanadi — o'chirilgan
+    // korxonada maydonni qabul qilish soxta sozlama qoldirardi.
+    if (dto.telephonyExtension !== undefined) {
+      const company = await this.companyRepo.findOne({
+        where: { id: companyId },
+        select: ['id', 'telephonyEnabled'],
+      });
+      if (!company?.telephonyEnabled) {
+        throw new BadRequestException(
+          'IP telefoniya o‘chirilgan — ichki raqamni sozlash mumkin emas',
+        );
+      }
+    }
+
     // Ichki raqam korxona ichida yagona bo'lishi shart — aks holda kiruvchi
     // qo'ng'iroq qaysi xodimga tegishli ekani noaniq bo'lib qoladi.
     const extension = dto.telephonyExtension?.trim();
@@ -261,7 +278,7 @@ export class UsersService {
       }
     }
 
-    const { monthlySalary, ...rest } = dto;
+    const { monthlySalary, telephonyExtension: _ext, ...rest } = dto;
     Object.assign(user, rest);
     if (dto.telephonyExtension !== undefined) {
       user.telephonyExtension = extension || null;

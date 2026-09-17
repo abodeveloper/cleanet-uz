@@ -64,6 +64,7 @@ import { useInfiniteList } from '~/lib/use-infinite-list';
 import { useCurrentRole } from '~/stores/auth-store';
 import { LeftoverWaiveSection } from '~/features/payments/LeftoverWaiveSection';
 import { TenderLinesInput } from '~/features/payments/TenderLinesInput';
+import { nonCashTenderMissingReceipt } from '@/modules/payments/utils/tender-receipt';
 
 type Tab = 'profile' | 'orders' | 'payments' | 'calls';
 
@@ -171,11 +172,13 @@ export default function CustomerDetailScreen() {
     waiveType !== 'other' &&
     numWaive > autoLimit + 0.01 &&
     !waiveReason.trim();
+  const receiptMissing = nonCashTenderMissingReceipt(lines);
   const canSubmitRepay =
     !waiveNeedsType &&
     !waiveNeedsReason &&
     !waiveNeedsLimitReason &&
     !tenderOver &&
+    !receiptMissing &&
     payAmount + numWaive <= debt + 0.01 &&
     (payAmount > 0.01 || numWaive > 0.01 || due !== initialDue);
   const newOrderHref = {
@@ -544,6 +547,7 @@ export default function CustomerDetailScreen() {
           onChange={setLines}
           remaining={debt}
           disabled={repay.isPending || updateDue.isPending}
+          showReceiptErrors={validationAttempted}
         />
 
         <LeftoverWaiveSection

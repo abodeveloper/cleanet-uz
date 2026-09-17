@@ -15,6 +15,7 @@ type ContactKey =
   | 'supportPhone'
   | 'salesPhone'
   | 'contactTelegram'
+  | 'contactTelegramChannel'
   | 'contactEmail'
   | 'contactInstagram'
   | 'contactWebsite'
@@ -34,39 +35,46 @@ const FIELDS: ContactField[] = [
     key: 'supportPhone',
     id: 'support-phone',
     labelKey: 'settings.platform.supportPhone',
-    placeholder: '+998 71 200 12 34',
+    placeholder: '+998935221776',
   },
   {
     key: 'salesPhone',
     id: 'sales-phone',
     labelKey: 'settings.platform.salesPhone',
-    placeholder: '+998 90 123 45 67',
+    placeholder: '+998935221776',
   },
   {
     key: 'contactTelegram',
     id: 'contact-telegram',
     labelKey: 'settings.platform.contactTelegram',
     hintKey: 'settings.platform.contactTelegramHint',
+    placeholder: '@Abbosbek_Ibragimof',
+  },
+  {
+    key: 'contactTelegramChannel',
+    id: 'contact-telegram-channel',
+    labelKey: 'settings.platform.contactTelegramChannel',
+    hintKey: 'settings.platform.contactTelegramChannelHint',
     placeholder: '@cleanet_uz',
   },
   {
     key: 'contactEmail',
     id: 'contact-email',
     labelKey: 'settings.platform.contactEmail',
-    placeholder: 'support@cleanet.uz',
+    placeholder: 'abodeveloper2811@gmail.com',
     type: 'email',
   },
   {
     key: 'contactInstagram',
     id: 'contact-instagram',
     labelKey: 'settings.platform.contactInstagram',
-    placeholder: '@cleanet_uz',
+    placeholder: '@cleanet.uz',
   },
   {
     key: 'contactWebsite',
     id: 'contact-website',
     labelKey: 'settings.platform.contactWebsite',
-    placeholder: 'https://cleanet.uz',
+    placeholder: 'cleanet.uz',
   },
   {
     key: 'platformVersion',
@@ -87,6 +95,7 @@ export function PlatformContactsTab() {
     supportPhone: settings?.supportPhone ?? '',
     salesPhone: settings?.salesPhone ?? '',
     contactTelegram: settings?.contactTelegram ?? '',
+    contactTelegramChannel: settings?.contactTelegramChannel ?? '',
     contactEmail: settings?.contactEmail ?? '',
     contactInstagram: settings?.contactInstagram ?? '',
     contactWebsite: settings?.contactWebsite ?? '',

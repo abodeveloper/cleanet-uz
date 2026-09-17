@@ -229,6 +229,11 @@ const PAGES: PageDef[] = [
   },
   { href: '/companies', label: 'Korxonalar', roles: [UserRole.SUPER_ADMIN] },
   {
+    href: '/platform/payments',
+    label: 'Obuna to‘lovlari',
+    roles: [UserRole.SUPER_ADMIN],
+  },
+  {
     href: '/platform/audit',
     label: 'Platforma jurnali',
     roles: [UserRole.SUPER_ADMIN],
@@ -295,6 +300,7 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/reports': '/reports/overview',
   '/settings': '/settings',
   '/companies': '/companies',
+  '/platform/payments': '/platform/payments',
   '/platform/audit': '/platform/audit',
   '/platform/outbox': '/platform/outbox',
   '/my-stats': '/my-stats',

@@ -170,6 +170,7 @@ import {
   resolveOrderStatusLabels,
 } from "@/lib/order-status-labels";
 import { foundConfirmWarnings } from "@/modules/losses";
+import { filterServicesForFulfillment } from "@/modules/services";
 import { RewashBadge } from "./tasks/TaskCards";
 import {
   useConfirmHandover,
@@ -193,9 +194,9 @@ import { OrderUrgentDialog } from "@/components/orders/OrderUrgentDialog";
 import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
 import { OrderAddItemsDialog } from "@/components/orders/OrderAddItemsDialog";
 import { WasherManagerDialog } from "@/components/orders/WasherManagerDialog";
-import { PaymentCollectFields } from "@/components/orders/PaymentCollectFields";
+import { PaymentCollectFields, defaultCollectTenderLines } from "@/components/orders/PaymentCollectFields";
 import { Input } from "@/components/ui/input";
-import { useWaiverSettings } from "@/modules/companies";
+import { useCompanyBranding, useWaiverSettings } from "@/modules/companies";
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
 import { computeItemLineTotal, isPricePending } from "@/lib/order-pricing";
 import { toDatetimeLocalValue } from "@/lib/format-date";
@@ -629,6 +630,14 @@ export function OrderDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { data: order, isLoading } = useOrder(id);
   const { data: formData } = useOrderFormData();
+  const catalogServices = useMemo(
+    () =>
+      filterServicesForFulfillment(
+        formData?.services ?? [],
+        order?.fulfillmentMode === "on_site" ? "on_site" : "workshop",
+      ),
+    [formData?.services, order?.fulfillmentMode],
+  );
   const completePayment = useCompletePayment(id ?? "");
   const splitOrder = useSplitOrder(id ?? "");
   const cancelOrder = useCancelOrder(id ?? "");
@@ -696,6 +705,8 @@ export function OrderDetailPage() {
   );
 
   const waiverSettings = useWaiverSettings();
+  const { data: branding } = useCompanyBranding();
+  const onlineClick = Boolean(branding?.clickOnlineReady);
   const paymentSchema = useMemo(
     () => makeCompletePaymentSchema(waiverSettings.autoLimit),
     [waiverSettings.autoLimit],
@@ -712,22 +723,13 @@ export function OrderDetailPage() {
       Number(order.paidAmount) -
       Number(order.waivedAmount ?? 0);
     paymentForm.reset({
-      lines:
-        remaining > 0
-          ? [
-              {
-                paymentMethod: "cash",
-                amount: String(remaining),
-                receiptUrl: null,
-              },
-            ]
-          : [],
+      lines: defaultCollectTenderLines(remaining, onlineClick),
       debtDueAt: "",
       waiveAmount: "",
       waiveReason: "",
       waiveType: undefined,
     });
-  }, [order, paymentForm]);
+  }, [order, paymentForm, onlineClick]);
 
   const handleCompletePayment = async (data: CompletePaymentFormData) => {
     await completePayment.mutateAsync(data);
@@ -763,9 +765,6 @@ export function OrderDetailPage() {
   const pendingCashSum = pendingCash.reduce((s, p) => s + Number(p.amount), 0);
   const pendingClickSum = pendingPayments
     .filter((p) => p.paymentMethod === "click")
-    .reduce((s, p) => s + Number(p.amount), 0);
-  const pendingTerminalSum = pendingPayments
-    .filter((p) => p.paymentMethod === "terminal")
     .reduce((s, p) => s + Number(p.amount), 0);
   const pendingCashDriver = pendingCash[0]?.collectedBy?.fullName ?? "—";
   // Amal shartlari ulashilgan modulda — mobil ham AYNAN shularni o'qiydi
@@ -930,10 +929,10 @@ export function OrderDetailPage() {
       : null;
 
   const showAddItems =
-    Boolean(canEditOrder && formData?.services?.length) &&
+    Boolean(canEditOrder && catalogServices.length) &&
     !canConfirmCustomerDropOff;
   const showDropOff = Boolean(
-    canConfirmCustomerDropOff && formData?.services?.length,
+    canConfirmCustomerDropOff && catalogServices.length,
   );
   const showSplit =
     canManageOrderFlow &&
@@ -1284,7 +1283,6 @@ export function OrderDetailPage() {
               amounts={{
                 cash: pendingCashSum,
                 click: pendingClickSum,
-                terminal: pendingTerminalSum,
               }}
               cashExtra={pendingCashSum > 0 ? pendingCashDriver : undefined}
             />
@@ -2279,7 +2277,7 @@ export function OrderDetailPage() {
         discountPercent={order.discountPercent}
         discountValue={order.discountValue}
         servicePriceOverrides={order.servicePriceOverrides}
-        services={formData?.services}
+        services={catalogServices}
         payments={order.payments}
         onConfirmPayment={
           showConfirmHandover ? setConfirmingPayment : undefined
@@ -2322,9 +2320,11 @@ export function OrderDetailPage() {
         loadingLabel={t("orderDetail.paymentDialog.submitting")}
       >
         <PaymentCollectFields
+          orderId={order.id}
           remaining={remaining}
           sessionKey={paymentOpen}
           disabled={completePayment.isPending}
+          existingOnlinePayment={order.pendingOnlinePayment}
         />
       </FormDialog>
 
@@ -2715,7 +2715,7 @@ export function OrderDetailPage() {
       {canEditOrder && (
         <OrderAdminEditDialog
           order={order}
-          services={formData?.services ?? []}
+          services={catalogServices}
           section={adminEditSection}
           onOpenChange={(open) => {
             if (!open) setAdminEditSection(null);
@@ -2734,19 +2734,19 @@ export function OrderDetailPage() {
         />
       )}
 
-      {canEditOrder && formData?.services && (
+      {canEditOrder && catalogServices.length > 0 && (
         <OrderAddItemsDialog
           order={order}
-          services={formData.services}
+          services={catalogServices}
           open={addItemsOpen}
           onOpenChange={setAddItemsOpen}
         />
       )}
 
-      {canConfirmCustomerDropOff && formData?.services && (
+      {canConfirmCustomerDropOff && catalogServices.length > 0 && (
         <OrderAddItemsDialog
           order={order}
-          services={formData.services}
+          services={catalogServices}
           open={customerDropOffOpen}
           onOpenChange={setCustomerDropOffOpen}
           mode="customer-dropoff"

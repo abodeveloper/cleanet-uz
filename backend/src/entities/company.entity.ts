@@ -308,6 +308,47 @@ export class Company {
   telephonyEnabled: boolean;
 
   /**
+   * Mijoz to‘lovlari uchun Click onlayn (SHOP API).
+   * O‘chirilgan bo‘lsa — xodim Click ni qo‘lda yozadi (chek + kassa).
+   * Yoqilgan + kalitlar to‘liq bo‘lsa — QR/havola + webhook.
+   * Platforma obuna Click’idan ALOHIDA (pul korxona hisobiga).
+   */
+  @Column({ name: 'click_online_enabled', type: 'boolean', default: false })
+  clickOnlineEnabled: boolean;
+
+  @Column({
+    name: 'click_merchant_id',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  clickMerchantId: string | null;
+
+  @Column({
+    name: 'click_service_id',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  clickServiceId: string | null;
+
+  @Column({
+    name: 'click_merchant_user_id',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  clickMerchantUserId: string | null;
+
+  @Column({
+    name: 'click_secret_key',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  clickSecretKey: string | null;
+
+  /**
    * Suhbat yozuvlari necha kun saqlanadi. Yozuv — shaxsiy ma'lumot, shuning
    * uchun muddati cheksiz bo'lmasligi kerak. Sukut bo'yicha 6 oy.
    */

@@ -33,7 +33,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { TimeCountdownBadge } from "@/components/common";
+import { TimeCountdownBadge, InfoCallout } from "@/components/common";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
 import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
 import { WarehouseLocationPicker } from "@/components/orders/SlotPicker";
@@ -155,7 +155,8 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
         order.deliveryScheduledAt ?? order.expectedRetrievalAt,
       ),
     );
-    setDriverId("");
+    // Yaratishdagi «yetkazuvchi ham shu» / oldindan tanlov — bo'sh qoldirilmasin.
+    setDriverId(order.deliveryDriverId ?? "");
     setDeliveryNotes("");
     setScheduleOpen(true);
   };
@@ -357,15 +358,15 @@ export function WarehouseCard({ order }: { order: WarehouseOrder }) {
         </InfoPanel>
 
         {awaitingDispatch ? (
-          <p className="rounded-xl border border-sky-200/80 bg-sky-50 px-3 py-2 text-xs font-medium text-sky-900 dark:border-sky-800/50 dark:bg-sky-950/30 dark:text-sky-200">
+          <InfoCallout tone="info">
             {t("tasks.warehouse.awaitingDispatch")}
-          </p>
+          </InfoCallout>
         ) : null}
 
         {isPending ? (
-          <p className="rounded-xl border border-amber-200/80 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200">
+          <InfoCallout tone="warning">
             {t("tasks.warehouse.awaitingStorage")}
-          </p>
+          </InfoCallout>
         ) : null}
 
         {order.items && order.items.length > 0 ? (

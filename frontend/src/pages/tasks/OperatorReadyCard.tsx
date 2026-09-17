@@ -18,7 +18,7 @@ import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { PaymentCollectFields } from "@/components/orders/PaymentCollectFields";
+import { PaymentCollectFields, defaultCollectTenderLines } from "@/components/orders/PaymentCollectFields";
 import { FormDialog } from "@/components/forms";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
@@ -76,6 +76,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   const { data: formData } = useOrderFormData();
   const role = useAuthStore((s) => s.user?.role);
   const { data: branding } = useCompanyBranding();
+  const onlineClick = Boolean(branding?.clickOnlineReady);
   const canManage = role === "operator" || role === "manager" || role === "company_admin";
   const canDispatch = canDoAction(
     role,
@@ -152,17 +153,9 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
   useEffect(() => {
     if (!paymentOpen) return;
     paymentForm.reset({
-      lines:
-        remaining > 0
-          ? [
-              {
-                paymentMethod: "cash",
-                amount: String(remaining),
-              },
-            ]
-          : [],
+      lines: defaultCollectTenderLines(remaining, onlineClick),
     });
-  }, [paymentOpen, remaining, paymentForm]);
+  }, [paymentOpen, remaining, paymentForm, onlineClick]);
 
   const submitCustomerCollect = async (data: CompletePaymentFormData) => {
     await confirmCustomerCollect.mutateAsync(data);
@@ -475,7 +468,8 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
                 totalAmount={order.totalAmount}
                 paidAmount={order.paidAmount}
                 waivedAmount={order.waivedAmount}
-                advanceTotal={order.advanceTotal}
+                paidCashAmount={order.paidCashAmount}
+                paidClickAmount={order.paidClickAmount}
               />
             }
           />
@@ -659,10 +653,12 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
           <span className="font-semibold">{formatMoney(String(remaining))}</span>
         </p>
         <PaymentCollectFields
+          orderId={order.id}
           remaining={remaining}
           cashHandoverHint={t("tasks.driver.cashHandoverHint")}
           sessionKey={paymentOpen}
           disabled={confirmCustomerCollect.isPending}
+          existingOnlinePayment={order.pendingOnlinePayment}
         />
       </FormDialog>
 

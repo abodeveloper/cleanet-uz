@@ -1,7 +1,9 @@
 import { useRouter } from "expo-router";
 import { liveItems } from "@/modules/orders/utils/terminal-item";
+import { isOrderPricingIncomplete } from "@/lib/order-pricing";
 import {
   Archive,
+  Ban,
   Banknote,
   CheckCircle2,
   Calendar,
@@ -42,6 +44,8 @@ import {
   useUndoEnRoute,
   useUndoPickupInVan,
 } from "@/modules/orders";
+import { useCancelAdvance } from "@/modules/payments";
+import { useCompanyBranding } from "@/modules/companies";
 import { useFormatDate, useTranslation } from "~/i18n";
 import { formatMoney } from "~/lib/format";
 import {
@@ -69,6 +73,7 @@ import { DriverAdvanceSheet } from "./DriverAdvanceSheet";
 import { DriverReturnSheet } from "./DriverReturnSheet";
 import { PickupLinesSheet } from "./PickupLinesSheet";
 import { TaskItemsPriceBlock } from "./TaskItemsPriceBlock";
+import { PendingClickPayRow } from "./PendingClickPayRow";
 import { useThemeColors } from "~/theme/ThemeProvider";
 
 type Phase = "pickup" | "delivery";
@@ -111,12 +116,17 @@ export function DriverTaskCard({
   const [pickupOpen, setPickupOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [advanceOpen, setAdvanceOpen] = useState(false);
+  const [advanceCashOnly, setAdvanceCashOnly] = useState(false);
+  const [cancelOnlineOpen, setCancelOnlineOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
   const [locationOpen, setLocationOpen] = useState(false);
   const [defectItem, setDefectItem] = useState<DriverTaskItem | null>(null);
 
   const claim = useClaimPickup();
   const releaseClaim = useReleaseClaim();
+  const cancelAdvance = useCancelAdvance();
+  const { data: branding } = useCompanyBranding();
+  const onlineClick = Boolean(branding?.clickOnlineReady);
   const enRoute = useConfirmEnRoute();
   const undoEnRoute = useUndoEnRoute();
   const loadInVan = useConfirmPickupInVan();
@@ -193,7 +203,13 @@ export function DriverTaskCard({
     stage === "en_route" &&
     task.isAssignedToMe &&
     (task.items?.length ?? 0) > 0;
-  const canCollectAdvance = advanceWindow && !task.hasAdvance;
+  const canCollectAdvance =
+    advanceWindow && !task.hasAdvance && !task.pendingOnlineAdvance;
+  const canAddCashAdvance =
+    advanceWindow &&
+    Boolean(task.pendingOnlineAdvance) &&
+    !task.pendingAdvance &&
+    !task.hasAdvance;
   const canEditAdvance = advanceWindow && Boolean(task.pendingAdvance);
   const hasItems = (task.itemCount ?? 0) > 0;
   const customer = task.customer;
@@ -235,7 +251,17 @@ export function DriverTaskCard({
   const total = Number(task.totalAmount ?? 0);
   const paid = Number(task.paidAmount ?? 0);
   const waived = Number(task.waivedAmount ?? 0);
-  const due = Math.max(0, total - paid - waived);
+  const pricingIncomplete = isOrderPricingIncomplete(
+    liveItems(task.items ?? []).map((item) => ({
+      area: item.area,
+      quantity: item.quantity,
+      unitType: item.unitType,
+      servicePricePerUnit: item.servicePricePerUnit,
+    })),
+  );
+  const due = pricingIncomplete
+    ? 0
+    : Math.max(0, total - paid - waived);
   const scheduledAt =
     phase === "pickup" ? task.pickupScheduledAt : task.deliveryScheduledAt;
 
@@ -350,7 +376,9 @@ export function DriverTaskCard({
     (phase === "pickup" && stage === "en_route" && hasItems) ||
     (phase === "pickup" && stage === "in_van") ||
     canCollectAdvance ||
+    canAddCashAdvance ||
     canEditAdvance ||
+    Boolean(task.pendingOnlineAdvance) ||
     canUndoDeliveryEnRoute ||
     (phase === "delivery" && stage === "en_route");
 
@@ -399,8 +427,15 @@ export function DriverTaskCard({
               />
             </View>
             <View className="items-end gap-1">
-              <Text variant="subheading">{formatMoney(total)}</Text>
-              {due > 0 ? (
+              <Text
+                variant="subheading"
+                tone={pricingIncomplete ? "muted" : "default"}
+              >
+                {pricingIncomplete
+                  ? t("orderDetail.pricing.totalPending")
+                  : formatMoney(total)}
+              </Text>
+              {!pricingIncomplete && due > 0 ? (
                 <Text variant="caption" tone="destructive">
                   {t("tasks.onSite.amountDue")}: {formatMoney(due)}
                 </Text>
@@ -556,7 +591,8 @@ export function DriverTaskCard({
                 totalAmount={task.totalAmount}
                 paidAmount={task.paidAmount}
                 waivedAmount={task.waivedAmount}
-                advanceTotal={task.advanceTotal}
+                paidCashAmount={task.paidCashAmount}
+                paidClickAmount={task.paidClickAmount}
                 renderItemActions={
                   phase === "pickup" && stage === "en_route"
                     ? (item) => (
@@ -580,6 +616,25 @@ export function DriverTaskCard({
                 }
               />
             </View>
+          ) : null}
+
+          {task.pendingOnlineAdvance?.paymentUrl ? (
+            <PendingClickPayRow
+              orderId={task.id}
+              paymentId={task.pendingOnlineAdvance.id}
+              paymentUrl={task.pendingOnlineAdvance.paymentUrl}
+              amount={task.pendingOnlineAdvance.amount}
+              asAdvance
+            />
+          ) : null}
+          {task.pendingOnlinePayment?.paymentUrl ? (
+            <PendingClickPayRow
+              orderId={task.id}
+              paymentId={task.pendingOnlinePayment.id}
+              paymentUrl={task.pendingOnlinePayment.paymentUrl}
+              amount={task.pendingOnlinePayment.amount}
+              asAdvance={false}
+            />
           ) : null}
         </View>
 
@@ -647,17 +702,33 @@ export function DriverTaskCard({
                     onPress={() => setConfirm("undoCompletePickup")}
                   />
                 ) : null}
-                {canCollectAdvance || canEditAdvance ? (
+                {canCollectAdvance || canAddCashAdvance || canEditAdvance ? (
                   <Button
                     label={
                       canEditAdvance
-                        ? t("tasks.driver.editAdvance")
-                        : t("tasks.driver.collectAdvance")
+                        ? onlineClick
+                          ? t("tasks.driver.editCashAdvance")
+                          : t("tasks.driver.editAdvance")
+                        : canAddCashAdvance
+                          ? t("tasks.driver.addCashAdvance")
+                          : t("tasks.driver.collectAdvance")
                     }
                     icon={Banknote}
                     variant="outline"
                     fullWidth
-                    onPress={() => setAdvanceOpen(true)}
+                    onPress={() => {
+                      setAdvanceCashOnly(canAddCashAdvance);
+                      setAdvanceOpen(true);
+                    }}
+                  />
+                ) : null}
+                {task.pendingOnlineAdvance ? (
+                  <Button
+                    label={t("tasks.driver.cancelOnlineAdvance")}
+                    icon={Ban}
+                    variant="outline"
+                    fullWidth
+                    onPress={() => setCancelOnlineOpen(true)}
                   />
                 ) : null}
                 {canUndoDeliveryEnRoute ? (
@@ -856,6 +927,7 @@ export function DriverTaskCard({
         ]
           .filter(Boolean)
           .join(" · ")}
+        initialItems={task.items}
         onSubmit={(lines) =>
           recordItems.mutate(
             { orderId: task.id, lines },
@@ -869,7 +941,27 @@ export function DriverTaskCard({
       <DriverAdvanceSheet
         task={task}
         visible={advanceOpen}
-        onClose={() => setAdvanceOpen(false)}
+        cashOnly={advanceCashOnly}
+        onClose={() => {
+          setAdvanceOpen(false);
+          setAdvanceCashOnly(false);
+        }}
+      />
+
+      <ConfirmSheet
+        visible={cancelOnlineOpen}
+        onClose={() => setCancelOnlineOpen(false)}
+        title={t("tasks.driver.cancelOnlineAdvanceTitle")}
+        description={t("tasks.driver.cancelOnlineAdvanceDesc")}
+        confirmLabel={t("tasks.driver.cancelOnlineAdvance")}
+        destructive
+        loading={cancelAdvance.isPending}
+        onConfirm={async () => {
+          const id = task.pendingOnlineAdvance?.id;
+          if (!id) return;
+          await cancelAdvance.mutateAsync(id);
+          setCancelOnlineOpen(false);
+        }}
       />
 
       {task.customer?.id && canUpdateLocation ? (
@@ -894,6 +986,8 @@ export function DriverTaskCard({
         onClose={() => setPaymentOpen(false)}
         amountDue={due}
         loading={completeDelivery.isPending}
+        orderId={task.id}
+        existingOnlinePayment={task.pendingOnlinePayment}
         onSubmit={(payment) =>
           completeDelivery.mutate(
             { orderId: task.id, payment },

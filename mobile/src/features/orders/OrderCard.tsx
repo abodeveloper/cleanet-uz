@@ -95,9 +95,8 @@ export function OrderCard({ order }: { order: Order }) {
   const pending = {
     cash: Number(order.pendingCashAmount ?? 0),
     click: Number(order.pendingClickAmount ?? 0),
-    terminal: Number(order.pendingTerminalAmount ?? 0),
   };
-  const pendingRows = (["cash", "click", "terminal"] as const).filter(
+  const pendingRows = (["cash", "click"] as const).filter(
     (method) => pending[method] > 0,
   );
   const caption = paymentCaptionText(

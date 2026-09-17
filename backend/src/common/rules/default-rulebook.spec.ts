@@ -69,8 +69,8 @@ const UI_TERMS = [
   "Yo'qotishlar",
   'Ishni yopish',
   "Xato yozuv edi — bekor qilish",
-  "Tovon to'landi",
-  'Zararga yozildi',
+  "Tovon to'lanadi",
+  "Tovon to'lanmaydi",
   'Chiqimlar',
   'Mijozga tovon',
   // Joyida yuvish
@@ -82,7 +82,7 @@ const UI_TERMS = [
   'Sifat buzilishi',
   'Kechish jarimasi',
   'Kassa farqi',
-  'Click/terminal farqi jarimasi',
+  'Click farqi jarimasi',
   'Kechikkan yetkazish',
   "Buyum yo'qolgan",
   // Boshqa

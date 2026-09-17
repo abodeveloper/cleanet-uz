@@ -195,7 +195,7 @@ export default function OrderDetailScreen() {
   const pendingPayments = (order.payments ?? []).filter(
     (row) => row.status === 'pending',
   );
-  const pendingByMethod = (['cash', 'click', 'terminal'] as const)
+  const pendingByMethod = (['cash', 'click'] as const)
     .map((method) => ({
       method,
       amount: pendingPayments
@@ -793,6 +793,8 @@ export default function OrderDetailScreen() {
         amountDue={due}
         loading={completePayment.isPending}
         title={t('orderDetail.actions.closeOrder')}
+        orderId={order.id}
+        existingOnlinePayment={order.pendingOnlinePayment}
         onSubmit={(payment) =>
           completePayment.mutate(payment, {
             onSuccess: () => setPaymentOpen(false),

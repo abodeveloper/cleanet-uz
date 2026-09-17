@@ -82,7 +82,7 @@ export class PlatformSettings {
   eskizFrom: string | null;
 
   /**
-   * Tashqi webhook bazasi (Telegram, telefoniya).
+   * Tashqi webhook bazasi (Telegram, telefoniya, Click).
    * Production: https://api…. Env `PUBLIC_API_BASE_URL` zaxira.
    */
   @Column({
@@ -92,6 +92,45 @@ export class PlatformSettings {
     nullable: true,
   })
   publicApiBaseUrl: string | null;
+
+  /**
+   * Tenant → platforma obuna to‘lovi (Click SHOP API).
+   * O‘chirilgan bo‘lsa checkout ochilmaydi (kalitlar saqlansa ham).
+   */
+  @Column({ name: 'click_enabled', type: 'boolean', default: false })
+  clickEnabled: boolean;
+
+  @Column({
+    name: 'click_merchant_id',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  clickMerchantId: string | null;
+
+  @Column({
+    name: 'click_service_id',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  clickServiceId: string | null;
+
+  @Column({
+    name: 'click_merchant_user_id',
+    type: 'varchar',
+    length: 64,
+    nullable: true,
+  })
+  clickMerchantUserId: string | null;
+
+  @Column({
+    name: 'click_secret_key',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  clickSecretKey: string | null;
 
   /**
    * Obuna muddati tugagach beriladigan imtiyozli muhlat (kun). Bu davrda
@@ -167,6 +206,15 @@ export class PlatformSettings {
     nullable: true,
   })
   contactTelegram: string | null;
+
+  /** /platform sahifasi — Telegram kanal (@cleanet_uz) */
+  @Column({
+    name: 'contact_telegram_channel',
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+  })
+  contactTelegramChannel: string | null;
 
   /** /platform sahifasi — elektron pochta */
   @Column({

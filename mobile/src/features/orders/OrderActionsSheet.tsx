@@ -961,6 +961,7 @@ function CustomerDropOffSheet({
       onClose={onClose}
       loading={dropOff.isPending}
       title={t('orderDetail.customerDropoff.title')}
+      initialItems={order.items}
       onSubmit={(lines) => dropOff.mutate(lines, { onSuccess: onClose })}
     />
   );

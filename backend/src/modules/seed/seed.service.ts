@@ -5,6 +5,7 @@ import {
   SubscriptionStatus,
   UserRole,
   ServiceUnitType,
+  ServiceFulfillmentScope,
   CustomerSegment,
   CustomerSource,
 } from '../../common/enums';
@@ -188,16 +189,37 @@ export class SeedService implements OnModuleInit {
         name: 'Gilam yuvish',
         pricePerUnit: '15000',
         unitType: ServiceUnitType.SQ_METER,
+        fulfillmentScope: ServiceFulfillmentScope.BOTH,
+        washerRate: '2500',
+        packagerRate: '800',
+        onSiteWasherRate: '3500',
       },
       {
         name: "Ko'rpacha yuvish",
         pricePerUnit: '50000',
         unitType: ServiceUnitType.PIECE,
+        fulfillmentScope: ServiceFulfillmentScope.BOTH,
+        washerRate: '8000',
+        packagerRate: '2000',
+        onSiteWasherRate: '10000',
       },
       {
         name: 'Parda yuvish',
         pricePerUnit: '8000',
         unitType: ServiceUnitType.KG,
+        fulfillmentScope: ServiceFulfillmentScope.WORKSHOP,
+        washerRate: '1500',
+        packagerRate: '500',
+        onSiteWasherRate: '0',
+      },
+      {
+        name: 'Divan yuvish',
+        pricePerUnit: '120000',
+        unitType: ServiceUnitType.PIECE,
+        fulfillmentScope: ServiceFulfillmentScope.ON_SITE,
+        washerRate: '0',
+        packagerRate: '0',
+        onSiteWasherRate: '25000',
       },
     ];
 
@@ -209,7 +231,32 @@ export class SeedService implements OnModuleInit {
         await this.serviceRepo.save(
           this.serviceRepo.create({ ...s, companyId: demoCompany.id }),
         );
+        continue;
       }
+
+      let dirty = false;
+      if (exists.fulfillmentScope !== s.fulfillmentScope) {
+        exists.fulfillmentScope = s.fulfillmentScope;
+        dirty = true;
+      }
+      // Bo'sh tariflarni demo default bilan to'ldiramiz — admin
+      // belgilagan musbat tarifni bosib ketmaymiz.
+      if (!(Number(exists.washerRate) > 0) && Number(s.washerRate) > 0) {
+        exists.washerRate = s.washerRate;
+        dirty = true;
+      }
+      if (!(Number(exists.packagerRate) > 0) && Number(s.packagerRate) > 0) {
+        exists.packagerRate = s.packagerRate;
+        dirty = true;
+      }
+      if (
+        !(Number(exists.onSiteWasherRate) > 0) &&
+        Number(s.onSiteWasherRate) > 0
+      ) {
+        exists.onSiteWasherRate = s.onSiteWasherRate;
+        dirty = true;
+      }
+      if (dirty) await this.serviceRepo.save(exists);
     }
 
     const demoCustomers = [

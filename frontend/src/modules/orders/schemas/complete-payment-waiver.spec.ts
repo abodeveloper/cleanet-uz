@@ -35,4 +35,28 @@ describe('makeCompletePaymentSchema — kechish turi', () => {
     });
     expect(ok.success).toBe(true);
   });
+
+  it('Click qatorida chek majburiy', () => {
+    const schema = makeCompletePaymentSchema(5000);
+    const missing = schema.safeParse({
+      lines: [{ paymentMethod: 'click' as const, amount: '10000' }],
+    });
+    expect(missing.success).toBe(false);
+    if (!missing.success) {
+      expect(
+        missing.error.issues.some((i) => i.path.includes('receiptUrl')),
+      ).toBe(true);
+    }
+
+    const ok = schema.safeParse({
+      lines: [
+        {
+          paymentMethod: 'click' as const,
+          amount: '10000',
+          receiptUrl: '/uploads/r.jpg',
+        },
+      ],
+    });
+    expect(ok.success).toBe(true);
+  });
 });

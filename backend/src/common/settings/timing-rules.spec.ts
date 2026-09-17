@@ -36,6 +36,9 @@ describe('korxona vaqt sozlamalari', () => {
       // Yo'qotish tergovi muddati — `*_lead_days` bilan bir xil sabab:
       // yangi imkoniyat, butunlay o'chirish 0 orqali.
       loss_investigation_days: 3,
+      // Click havola TTL — ataylab default 60 (abadiy «kutilmoqda» yo‘q).
+      // 0 bilan o‘chiriladi.
+      click_link_minutes: 60,
     });
     expect(resolved).toEqual(COMPANY_TIMING_DEFAULTS);
   });

@@ -81,6 +81,7 @@ export default function PayrollRatesScreen() {
     setDraft({
       washerPercent: data.washerPercent,
       packagerPercent: data.packagerPercent,
+      onSiteWasherPercent: data.onSiteWasherPercent,
       driverPickupPercent: data.driverPickupPercent,
       driverDeliveryPercent: data.driverDeliveryPercent,
       operatorCommissionPercent: data.operatorCommissionPercent,
@@ -127,6 +128,7 @@ export default function PayrollRatesScreen() {
       payModel,
       washerPercent: num('washerPercent'),
       packagerPercent: num('packagerPercent'),
+      onSiteWasherPercent: num('onSiteWasherPercent'),
       driverPickupPercent: num('driverPickupPercent'),
       driverDeliveryPercent: num('driverDeliveryPercent'),
       operatorCommissionPercent: num('operatorCommissionPercent'),
@@ -251,6 +253,14 @@ export default function PayrollRatesScreen() {
                     label={t('payrollSettings.packager')}
                     value={draft.packagerPercent ?? ''}
                     onChangeValue={(value) => set({ packagerPercent: value })}
+                    suffixLabel="%"
+                  />
+                  <NumberField
+                    label={t('payrollSettings.onSiteWasher')}
+                    value={draft.onSiteWasherPercent ?? ''}
+                    onChangeValue={(value) =>
+                      set({ onSiteWasherPercent: value })
+                    }
                     suffixLabel="%"
                   />
                 </>

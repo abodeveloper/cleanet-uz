@@ -1,26 +1,23 @@
-import { Phone, Trash2, UserCog } from 'lucide-react-native';
+import { Phone, UserCog } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
 import type { UserItem } from '@/modules/users';
 import {
   CREATABLE_ROLES,
   formatPresenceLabel,
   useCreateUser,
-  useDeleteUser,
-  useToggleUserActive,
-  useUpdateUser,
 } from '@/modules/users';
+import { useTelephonyEnabled } from '@/modules/companies/hooks/useCompanyBranding';
 import { queryKeys } from '~/api';
 import {
   Avatar,
   Badge,
   Button,
   Card,
-  ConfirmSheet,
   Fab,
   FilterBar,
   InfiniteList,
-  NumberField,
   PasswordField,
   PhoneField,
   ScreenHeader,
@@ -28,7 +25,6 @@ import {
   Select,
   Sheet,
   StatRow,
-  Switch,
   Text,
   TextField,
 } from '~/components/ui';
@@ -44,11 +40,11 @@ interface UserFilters extends Record<string, string> {
 
 const USER_DEFAULTS: UserFilters = { role: '', isActive: '' };
 
-/** Xodimlar — rol, oylik va faollik (faqat rahbar). */
+/** Xodimlar ro'yxati — tafsilot `/users/[id]` da. */
 export default function UsersScreen() {
   const { t } = useTranslation();
   const labels = useLabels();
-  const [editing, setEditing] = useState<UserItem | null>(null);
+  const router = useRouter();
   const [createOpen, setCreateOpen] = useState(false);
   const filters = useListFilters<UserFilters>(USER_DEFAULTS, {
     withDateRange: true,
@@ -132,7 +128,10 @@ export default function UsersScreen() {
           onRefresh={() => void list.refetch()}
           keyExtractor={(user) => user.id}
           renderItem={(user) => (
-            <UserCard user={user} onEdit={() => setEditing(user)} />
+            <UserCard
+              user={user}
+              onOpen={() => router.push(`/users/${user.id}` as Href)}
+            />
           )}
           hasFab
           emptyIcon={UserCog}
@@ -142,12 +141,12 @@ export default function UsersScreen() {
         />
       </View>
 
-      <UserSheet
-        user={editing}
-        visible={createOpen || editing !== null}
-        onClose={() => {
+      <CreateUserSheet
+        visible={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={(id) => {
           setCreateOpen(false);
-          setEditing(null);
+          router.push(`/users/${id}` as Href);
         }}
       />
 
@@ -159,286 +158,168 @@ export default function UsersScreen() {
   );
 }
 
-function UserCard({ user, onEdit }: { user: UserItem; onEdit: () => void }) {
+function UserCard({
+  user,
+  onOpen,
+}: {
+  user: UserItem;
+  onOpen: () => void;
+}) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
   const labels = useLabels();
-  const toggle = useToggleUserActive();
-  const [confirm, setConfirm] = useState(false);
+  const telephonyEnabled = useTelephonyEnabled();
 
   return (
-    <>
-      <Card onPress={onEdit}>
-        <View className="flex-row items-center gap-3">
-          <View className="relative">
-            <Avatar name={user.fullName} url={user.avatarUrl} size={44} />
-            <View
-              className={`absolute bottom-0.5 right-0.5 size-2.5 rounded-full border-2 border-card ${
-                user.isOnline ? 'bg-success' : 'bg-muted-foreground/40'
-              }`}
-            />
-          </View>
-          <View className="flex-1 gap-1">
-            <Text variant="subheading" numberOfLines={1}>
-              {user.fullName}
-            </Text>
-            <Text variant="caption" tone="muted">
-              {user.phone}
-            </Text>
-          </View>
-          <Badge
-            label={
-              user.isActive
-                ? t('users.accountStatus.open')
-                : t('users.accountStatus.blocked')
-            }
-            tone={user.isActive ? 'success' : 'neutral'}
+    <Card onPress={onOpen}>
+      <View className="flex-row items-center gap-3">
+        <View className="relative">
+          <Avatar name={user.fullName} url={user.avatarUrl} size={44} />
+          <View
+            className={`absolute bottom-0.5 right-0.5 size-2.5 rounded-full border-2 border-card ${
+              user.isOnline ? 'bg-success' : 'bg-muted-foreground/40'
+            }`}
           />
         </View>
-
-        <View className="flex-row flex-wrap items-center gap-2">
-          <Badge label={labels.roles[user.role] ?? user.role} tone="primary" />
-          <Badge
-            label={
-              user.isOnline
-                ? t('users.presence.online')
-                : formatPresenceLabel(user, t, formatDateTime)
-            }
-            tone={user.isOnline ? 'success' : 'neutral'}
-          />
-          {user.telephonyExtension ? (
-            <Badge
-              label={`${t('users.fields.telephonyExtension')}: ${user.telephonyExtension}`}
-            />
-          ) : null}
+        <View className="flex-1 gap-1">
+          <Text variant="subheading" numberOfLines={1}>
+            {user.fullName}
+          </Text>
+          <Text variant="caption" tone="muted">
+            {user.phone}
+          </Text>
         </View>
+        <Badge
+          label={
+            user.isActive
+              ? t('users.accountStatus.open')
+              : t('users.accountStatus.blocked')
+          }
+          tone={user.isActive ? 'success' : 'neutral'}
+        />
+      </View>
 
-        {Number(user.monthlySalary) > 0 ? (
-          <StatRow
-            label={t('users.fields.monthlySalary')}
-            value={formatMoney(user.monthlySalary)}
+      <View className="flex-row flex-wrap items-center gap-2">
+        <Badge label={labels.roles[user.role] ?? user.role} tone="primary" />
+        <Badge
+          label={
+            user.isOnline
+              ? t('users.presence.online')
+              : formatPresenceLabel(user, t, formatDateTime)
+          }
+          tone={user.isOnline ? 'success' : 'neutral'}
+        />
+        {telephonyEnabled && user.telephonyExtension ? (
+          <Badge
+            label={`${t('users.fields.telephonyExtension')}: ${user.telephonyExtension}`}
           />
         ) : null}
+      </View>
 
-        <View className="flex-row items-center justify-between">
-          <Button
-            label={t('common.actions.call')}
-            icon={Phone}
-            variant="outline"
-            size="sm"
-            onPress={() => void Linking.openURL(`tel:${user.phone}`)}
-          />
-          <Switch
-            value={user.isActive}
-            onValueChange={() => setConfirm(true)}
-          />
-        </View>
-      </Card>
+      {Number(user.monthlySalary) > 0 ? (
+        <StatRow
+          label={t('users.fields.monthlySalary')}
+          value={formatMoney(user.monthlySalary)}
+        />
+      ) : null}
 
-      <ConfirmSheet
-        visible={confirm}
-        onClose={() => setConfirm(false)}
-        title={
-          user.isActive
-            ? t('users.block.blockTitle')
-            : t('users.block.activateTitle')
-        }
-        description={
-          user.isActive
-            ? t('users.block.blockDescription', { name: user.fullName })
-            : t('users.block.activateDescription', { name: user.fullName })
-        }
-        destructive={user.isActive}
-        loading={toggle.isPending}
-        onConfirm={() =>
-          toggle.mutate(
-            { id: user.id, isActive: !user.isActive },
-            { onSuccess: () => setConfirm(false) },
-          )
-        }
+      <Button
+        label={t('common.actions.call')}
+        icon={Phone}
+        variant="outline"
+        size="sm"
+        onPress={() => void Linking.openURL(`tel:${user.phone}`)}
       />
-    </>
+    </Card>
   );
 }
 
-function UserSheet({
-  user,
+function CreateUserSheet({
   visible,
   onClose,
+  onCreated,
 }: {
-  user: UserItem | null;
   visible: boolean;
   onClose: () => void;
+  onCreated: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const labels = useLabels();
   const create = useCreateUser();
-  const update = useUpdateUser(user?.id ?? '');
-  const remove = useDeleteUser();
 
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('washer');
-  const [monthlySalary, setMonthlySalary] = useState('');
-  const [extension, setExtension] = useState('');
-  const [isActive, setIsActive] = useState(true);
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
-  // Varaq ekrandan o'chmaydi — bir xil komponent qayta ishlatiladi.
-  // Shuning uchun maydonlar har ochilishda qaytadan to'ldiriladi, aks
-  // holda ikkinchi xodimni ochganda birinchisining ma'lumoti turib qoladi.
   useEffect(() => {
     if (!visible) return;
-    setFullName(user?.fullName ?? '');
-    setPhone(user?.phone ?? '');
+    setFullName('');
+    setPhone('');
     setPassword('');
-    setRole(user?.role ?? 'washer');
-    setMonthlySalary(user?.monthlySalary ?? '');
-    setExtension(user?.telephonyExtension ?? '');
-    setIsActive(user?.isActive ?? true);
-  }, [visible, user]);
+    setRole('washer');
+  }, [visible]);
 
   return (
-    <>
-      <Sheet
-        visible={visible}
-        onClose={onClose}
-        title={user ? t('users.edit.title') : t('users.actions.new')}
-        subtitle={
-          user ? t('users.edit.description') : t('users.createDialog.description')
-        }
-        scrollable
-      >
-        <TextField
-          label={t('common.fields.fullNameLong')}
-          value={fullName}
-          onChangeText={setFullName}
-          required
-        />
-        <PhoneField
-          label={t('common.fields.phone')}
-          value={phone}
-          onChangeValue={setPhone}
-          required
-        />
-        {/* Tahrirlashda ham parol maydoni bor: xodim parolini unutsa, uni
-            faqat rahbar tiklaydi. Bo'sh qoldirilsa parol o'zgarmaydi. */}
-        <PasswordField
-          label={t('common.fields.password')}
-          value={password}
-          onChangeText={setPassword}
-          hint={
-            user
-              ? t('users.edit.passwordHint')
-              : t('common.validation.passwordMinLength')
-          }
-          required={!user}
-        />
-        <Select
-          label={t('common.fields.role')}
-          value={role}
-          onChange={setRole}
-          options={CREATABLE_ROLES.map((option) => ({
-            value: option.value,
-            label: labels.roles[option.value] ?? option.label,
-          }))}
-        />
-        {user ? (
-          <Select
-            label={t('users.accountStatus.column')}
-            value={isActive ? 'true' : 'false'}
-            onChange={(value) => setIsActive(value === 'true')}
-            options={[
-              { value: 'true', label: t('users.accountStatus.open') },
-              { value: 'false', label: t('users.accountStatus.blocked') },
-            ]}
-          />
-        ) : null}
-        <NumberField
-          label={t('users.fields.monthlySalary')}
-          value={monthlySalary}
-          onChangeValue={setMonthlySalary}
-          hint={t('users.fields.monthlySalaryHint')}
-        />
-        {/* Ichki raqam faqat tahrirlashda — yaratish shakli web'da ham
-            uni so'ramaydi (telefoniya keyin sozlanadi). */}
-        {user ? (
-          <TextField
-            label={t('users.fields.telephonyExtension')}
-            placeholder="101"
-            value={extension}
-            onChangeText={setExtension}
-            hint={t('users.fields.telephonyExtensionHint')}
-            keyboardType="number-pad"
-          />
-        ) : null}
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title={t('users.actions.new')}
+      subtitle={t('users.createDialog.description')}
+      scrollable
+    >
+      <TextField
+        label={t('common.fields.fullNameLong')}
+        value={fullName}
+        onChangeText={setFullName}
+        required
+      />
+      <PhoneField
+        label={t('common.fields.phone')}
+        value={phone}
+        onChangeValue={setPhone}
+        required
+      />
+      <PasswordField
+        label={t('common.fields.password')}
+        value={password}
+        onChangeText={setPassword}
+        hint={t('common.validation.passwordMinLength')}
+        required
+      />
+      <Select
+        label={t('common.fields.role')}
+        value={role}
+        onChange={setRole}
+        options={CREATABLE_ROLES.map((option) => ({
+          value: option.value,
+          label: labels.roles[option.value] ?? option.label,
+        }))}
+      />
 
-        <Button
-          label={t('common.actions.save')}
-          size="lg"
-          fullWidth
-          haptic="success"
-          loading={create.isPending || update.isPending}
-          disabled={
-            !fullName.trim() ||
-            phone.length !== 13 ||
-            (!user && password.length < 6) ||
-            (Boolean(user) && password.length > 0 && password.length < 6)
-          }
-          onPress={() => {
-            const base = {
+      <Button
+        label={t('common.actions.save')}
+        size="lg"
+        fullWidth
+        haptic="success"
+        loading={create.isPending}
+        disabled={
+          !fullName.trim() || phone.length !== 13 || password.length < 6
+        }
+        onPress={() => {
+          create.mutate(
+            {
               fullName: fullName.trim(),
               phone,
+              password,
               role: role as (typeof CREATABLE_ROLES)[number]['value'],
-              monthlySalary: monthlySalary || '0',
-            };
-            if (user) {
-              update.mutate(
-                {
-                  ...base,
-                  password,
-                  isActive: isActive ? 'true' : 'false',
-                  telephonyExtension: extension.trim(),
-                },
-                { onSuccess: onClose },
-              );
-            } else {
-              create.mutate({ ...base, password }, { onSuccess: onClose });
-            }
-          }}
-        />
-
-        {user ? (
-          <Button
-            label={t('users.delete.title')}
-            icon={Trash2}
-            variant="ghost"
-            fullWidth
-            onPress={() => setConfirmDelete(true)}
-          />
-        ) : null}
-      </Sheet>
-
-      <ConfirmSheet
-        visible={confirmDelete}
-        onClose={() => setConfirmDelete(false)}
-        title={t('users.delete.title')}
-        description={t('users.delete.description', {
-          name: user?.fullName ?? '',
-        })}
-        destructive
-        loading={remove.isPending}
-        onConfirm={() =>
-          user &&
-          remove.mutate(user.id, {
-            onSuccess: () => {
-              setConfirmDelete(false);
-              onClose();
             },
-          })
-        }
+            {
+              onSuccess: (created) => onCreated(created.id),
+            },
+          );
+        }}
       />
-    </>
+    </Sheet>
   );
 }

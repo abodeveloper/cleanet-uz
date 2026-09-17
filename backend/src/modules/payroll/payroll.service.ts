@@ -34,11 +34,20 @@ import {
   DomainAuditAction,
   DomainAuditEntityType,
   OrderActivityType,
+  OrderFulfillmentMode,
+  ServiceFulfillmentScope,
   StaffLiabilitySettlementMethod,
   StaffLiabilityStatus,
   StaffPenaltyType,
 } from '../../common/enums';
 import { assertManualPenaltyForRole } from '../../common/settings/penalty-types';
+import {
+  findServiceRateOverride,
+  hasWorkRates,
+  laborSideFromWorkLogRole,
+  rolePayFor,
+  type LaborSide,
+} from '../../common/settings/role-pay';
 import { LedgerService } from '../ledger/ledger.service';
 import { PeriodLockService } from '../../common/services/period-lock.service';
 import { ExpenseReimbursementService } from '../expenses/expense-reimbursement.service';
@@ -52,6 +61,7 @@ import { actorLabelUz, penaltyTypeLabelUz } from '../notifications/notification-
 import { RoutedNotification } from '../notifications/notification.types';
 import { computeItemLineTotal } from '../../common/utils/order-pricing.util';
 import { formatSom, roundMoney, sumMoney } from '../../common/utils/money.util';
+import { serviceMatchesFulfillment } from '../../common/utils/service-fulfillment.util';
 import {
   PayModel,
   PayrollSettings,
@@ -231,6 +241,7 @@ export class PayrollService {
       payModel: settings.payModel,
       washerPercent: settings.washerPercent,
       packagerPercent: settings.packagerPercent,
+      onSiteWasherPercent: settings.onSiteWasherPercent,
       driverPickupPercent: settings.driverPickupPercent,
       driverDeliveryPercent: settings.driverDeliveryPercent,
       operatorCommissionPercent: settings.operatorCommissionPercent,
@@ -257,6 +268,7 @@ export class PayrollService {
       inheritRates: plan.inheritRates,
       payModel: plan.payModel,
       percent: plan.percent,
+      serviceRateOverrides: plan.serviceRateOverrides,
       driverPickupPercent: plan.driverPickupPercent,
       driverDeliveryPercent: plan.driverDeliveryPercent,
       operatorCommissionPercent: plan.operatorCommissionPercent,
@@ -1247,6 +1259,8 @@ export class PayrollService {
       settings.washerPercent = pct(dto.washerPercent)!;
     if (dto.packagerPercent !== undefined)
       settings.packagerPercent = pct(dto.packagerPercent)!;
+    if (dto.onSiteWasherPercent !== undefined)
+      settings.onSiteWasherPercent = pct(dto.onSiteWasherPercent)!;
     if (dto.driverPickupPercent !== undefined)
       settings.driverPickupPercent = pct(dto.driverPickupPercent)!;
     if (dto.driverDeliveryPercent !== undefined)
@@ -1306,10 +1320,11 @@ export class PayrollService {
     const settings = await this.getSettings();
     let plan = await this.planRepo.findOne({ where: { companyId, workerId } });
     if (!plan) {
+      const base = Number(worker.monthlySalary) || 0;
       plan = this.planRepo.create({
         companyId,
         workerId,
-        wageType: WageType.MONTHLY,
+        wageType: base > 0 ? WageType.MONTHLY : WageType.NONE,
         baseMonthly: worker.monthlySalary ?? '0',
         inheritRates: true,
         operatorMinOrderAmount: settings.operatorMinOrderAmount ?? '0',
@@ -1322,7 +1337,7 @@ export class PayrollService {
       workerName: worker.fullName,
       workerRole: worker.role,
       resolved,
-      serviceRates: await this.resolveServiceRates(worker.role, resolved),
+      serviceRates: await this.resolveServiceRates(worker.role, resolved, plan),
     };
   }
 
@@ -1341,6 +1356,7 @@ export class PayrollService {
       serviceId: s.id,
       serviceName: s.name,
       unitType: s.unitType,
+      fulfillmentScope: s.fulfillmentScope,
       washerRate: Number(s.washerRate) || 0,
       packagerRate: Number(s.packagerRate) || 0,
       onSiteWasherRate: Number(s.onSiteWasherRate) || 0,
@@ -1348,8 +1364,13 @@ export class PayrollService {
 
     return {
       rows,
-      missing: rows.filter((r) => r.washerRate <= 0 || r.packagerRate <= 0)
-        .length,
+      missing: rows.filter((r) => {
+        if (r.fulfillmentScope === ServiceFulfillmentScope.ON_SITE) {
+          return r.onSiteWasherRate <= 0;
+        }
+        // workshop va both — sex rollari majburiy
+        return r.washerRate <= 0 || r.packagerRate <= 0;
+      }).length,
     };
   }
 
@@ -1407,15 +1428,16 @@ export class PayrollService {
 
   /**
    * Xodim uchun xizmat kesimidagi tariflar ro'yxati.
-   * Faqat yuvuvchi/qadoqlovchi va faqat birlik narxi modelida.
+   * Faqat unitLabor rollar va birlik modeli.
+   * Menejer (dualLabor): yuvish + qadoqlash stavkalari.
    */
-  private async resolveServiceRates(role: UserRole, rates: ResolvedRates) {
-    const isProduction =
-      role === UserRole.WASHER ||
-      role === UserRole.PACKAGER ||
-      role === UserRole.ON_SITE_WASHER ||
-      role === UserRole.MANAGER;
-    if (!isProduction || rates.payModel === PayModel.PERCENT) return [];
+  private async resolveServiceRates(
+    role: UserRole,
+    rates: ResolvedRates,
+    plan: CompensationPlan | null,
+  ) {
+    const pay = rolePayFor(role);
+    if (!pay.unitLabor || rates.payModel === PayModel.PERCENT) return [];
 
     const companyId = this.tenantService.requireCompanyId();
     const services = await this.serviceRepo.find({
@@ -1423,28 +1445,167 @@ export class PayrollService {
       order: { name: 'ASC' },
     });
 
+    const overrides =
+      plan && plan.inheritRates === false ? plan.serviceRateOverrides : null;
+
     return services
+      .filter((s) => {
+        if (role === UserRole.ON_SITE_WASHER) {
+          return serviceMatchesFulfillment(
+            s.fulfillmentScope,
+            OrderFulfillmentMode.ON_SITE,
+          );
+        }
+        return serviceMatchesFulfillment(
+          s.fulfillmentScope,
+          OrderFulfillmentMode.WORKSHOP,
+        );
+      })
       .map((s) => {
-        let rate = 0;
-        if (role === UserRole.PACKAGER) rate = Number(s.packagerRate) || 0;
-        else if (role === UserRole.ON_SITE_WASHER) {
-          rate =
+        if (pay.dualLabor) {
+          const companyWash = Number(s.washerRate) || 0;
+          const companyPack = Number(s.packagerRate) || 0;
+          const washOverride = findServiceRateOverride(
+            overrides,
+            s.id,
+            'wash',
+            role,
+          );
+          const packOverride = findServiceRateOverride(
+            overrides,
+            s.id,
+            'pack',
+            role,
+          );
+          const rate = washOverride ?? companyWash;
+          const packRate = packOverride ?? companyPack;
+          return {
+            serviceId: s.id,
+            serviceName: s.name,
+            unitType: s.unitType,
+            rate,
+            companyRate: companyWash,
+            packRate,
+            companyPackRate: companyPack,
+            overridden: washOverride != null,
+            packOverridden: packOverride != null,
+          };
+        }
+
+        let companyRate = 0;
+        let side: LaborSide = 'wash';
+        if (role === UserRole.PACKAGER) {
+          companyRate = Number(s.packagerRate) || 0;
+          side = 'pack';
+        } else if (role === UserRole.ON_SITE_WASHER) {
+          companyRate =
             Number(s.onSiteWasherRate) > 0
               ? Number(s.onSiteWasherRate)
               : Number(s.washerRate) || 0;
-        } else if (role === UserRole.MANAGER) {
-          // Menejer ikkala ishni ham qiladi — ro‘yxatda yuvish tarifini ko‘rsatamiz;
-          // qadoqlashda snapshot packagerRate dan olinadi.
-          rate = Number(s.washerRate) || 0;
-        } else rate = Number(s.washerRate) || 0;
+          side = 'on_site';
+        } else {
+          companyRate = Number(s.washerRate) || 0;
+          side = 'wash';
+        }
+
+        const override = findServiceRateOverride(overrides, s.id, side, role);
+        const rate = override ?? companyRate;
         return {
           serviceId: s.id,
           serviceName: s.name,
           unitType: s.unitType,
           rate,
+          companyRate,
+          overridden: override != null,
         };
       })
-      .filter((r) => r.rate > 0);
+      .filter((r) => {
+        const pack = 'packRate' in r ? Number(r.packRate) || 0 : 0;
+        const companyPack =
+          'companyPackRate' in r ? Number(r.companyPackRate) || 0 : 0;
+        return (
+          r.rate > 0 ||
+          r.companyRate > 0 ||
+          r.overridden ||
+          pack > 0 ||
+          companyPack > 0
+        );
+      });
+  }
+
+  /** Birlik stavkasi: shaxsiy override > xizmat katalogi. */
+  private companyUnitRate(
+    service: Pick<Service, 'washerRate' | 'packagerRate' | 'onSiteWasherRate'>,
+    role: WorkLogRole,
+  ): number {
+    const raw =
+      role === WorkLogRole.PACKAGER
+        ? service.packagerRate
+        : role === WorkLogRole.ON_SITE_WASHER
+          ? Number(service.onSiteWasherRate) > 0
+            ? service.onSiteWasherRate
+            : service.washerRate
+          : service.washerRate;
+    return Number(raw) || 0;
+  }
+
+  private resolveUnitRate(
+    plan: CompensationPlan | null,
+    rates: ResolvedRates,
+    service: Pick<
+      Service,
+      'id' | 'washerRate' | 'packagerRate' | 'onSiteWasherRate'
+    >,
+    workRole: WorkLogRole,
+    workerRole: UserRole,
+  ): number {
+    if (
+      plan &&
+      plan.inheritRates === false &&
+      rates.payModel === PayModel.PER_UNIT &&
+      plan.serviceRateOverrides?.length
+    ) {
+      const side = laborSideFromWorkLogRole(workRole);
+      if (side) {
+        const hit = findServiceRateOverride(
+          plan.serviceRateOverrides,
+          service.id,
+          side,
+          workerRole,
+        );
+        if (hit != null) return hit;
+      }
+    }
+    return this.companyUnitRate(service, workRole);
+  }
+
+  /**
+   * Foiz: ish tomoniga qarab (menejer qadoqlasa — packager%).
+   * Shaxsiy foiz faqat «asosiy» tomonga (yuvish/joyida/qadoqlovchi roli);
+   * menejer qadoqlashda kompaniya packager% (aks holda bitta maydon chalkashadi).
+   */
+  private resolveWorkPercent(
+    worker: User,
+    settings: PayrollSettings,
+    plan: CompensationPlan | null,
+    rates: ResolvedRates,
+    workRole: WorkLogRole,
+  ): number {
+    const inherit = plan?.inheritRates !== false;
+    if (workRole === WorkLogRole.PACKAGER) {
+      if (inherit || worker.role === UserRole.MANAGER) {
+        return Number(settings.packagerPercent) || 0;
+      }
+      return Number(rates.percent) || 0;
+    }
+    if (workRole === WorkLogRole.ON_SITE_WASHER) {
+      return inherit
+        ? Number(settings.onSiteWasherPercent) || 0
+        : Number(rates.percent) || 0;
+    }
+    return inherit
+      ? Number(settings.washerPercent) || 0
+      : Number(rates.percent) || 0;
   }
 
   async updateCompensationPlan(
@@ -1461,10 +1622,11 @@ export class PayrollService {
     let plan = await this.planRepo.findOne({ where: { companyId, workerId } });
     const isNew = !plan;
     if (!plan) {
+      const base = Number(worker.monthlySalary) || 0;
       plan = this.planRepo.create({
         companyId,
         workerId,
-        wageType: WageType.MONTHLY,
+        wageType: base > 0 ? WageType.MONTHLY : WageType.NONE,
         baseMonthly: worker.monthlySalary ?? '0',
         inheritRates: true,
         operatorMinOrderAmount: settings.operatorMinOrderAmount ?? '0',
@@ -1478,6 +1640,17 @@ export class PayrollService {
     if (dto.wageType !== undefined) plan.wageType = dto.wageType;
     if (dto.baseMonthly !== undefined) plan.baseMonthly = num(dto.baseMonthly)!;
     if (dto.dailyRate !== undefined) plan.dailyRate = num(dto.dailyRate)!;
+
+    // «Faqat ish» — asosiy summalar nol; oylik/kunlik tanlansa ikkinchisi tozalanadi.
+    if (plan.wageType === WageType.NONE) {
+      plan.baseMonthly = '0.00';
+      plan.dailyRate = '0.00';
+    } else if (plan.wageType === WageType.MONTHLY) {
+      plan.dailyRate = '0.00';
+    } else if (plan.wageType === WageType.DAILY) {
+      plan.baseMonthly = '0.00';
+    }
+
     if (dto.inheritRates !== undefined) plan.inheritRates = dto.inheritRates;
     if (dto.payModel !== undefined) plan.payModel = dto.payModel;
     if (dto.percent !== undefined) plan.percent = pct(dto.percent)!;
@@ -1493,6 +1666,43 @@ export class PayrollService {
       plan.operatorMinOrderAmount = num(dto.operatorMinOrderAmount)!;
     if (dto.pendingBonus !== undefined)
       plan.pendingBonus = num(dto.pendingBonus)!;
+
+    // Shaxsiy birlik stavkalari — faqat custom + per_unit; aks holda tozalanadi.
+    const effectiveInherit = plan.inheritRates !== false;
+    const effectiveModel = plan.payModel ?? settings.payModel;
+    const workerPay = rolePayFor(worker.role);
+    if (
+      !workerPay.unitLabor ||
+      effectiveInherit ||
+      effectiveModel !== PayModel.PER_UNIT
+    ) {
+      plan.serviceRateOverrides = null;
+    } else if (dto.serviceRateOverrides !== undefined) {
+      plan.serviceRateOverrides = dto.serviceRateOverrides
+        .filter((r) => r.serviceId)
+        .map((r) => ({
+          serviceId: r.serviceId,
+          rate: Math.max(0, Number(r.rate) || 0),
+          ...(r.side ? { side: r.side } : {}),
+        }));
+    }
+
+    // Kassir/admin — «faqat ish» yo‘q.
+    if (!workerPay.allowWageNone && plan.wageType === WageType.NONE) {
+      plan.wageType = WageType.MONTHLY;
+    }
+    // Ish tariflari yo‘q rollarda inherit/custom maydonlarni tozalash.
+    if (!hasWorkRates(worker.role)) {
+      plan.inheritRates = true;
+      plan.payModel = null;
+      plan.percent = '0.000';
+      plan.serviceRateOverrides = null;
+      plan.driverPickupPercent = '0.000';
+      plan.driverDeliveryPercent = '0.000';
+      plan.operatorCommissionPercent = '0.000';
+      plan.operatorPerOrder = '0.00';
+      plan.operatorMinOrderAmount = '0.00';
+    }
 
     const saved = await this.planRepo.save(plan);
 
@@ -1510,16 +1720,29 @@ export class PayrollService {
     });
 
     // Oklad sync — Users sahifasi ham ishlayversin.
-    if (dto.baseMonthly !== undefined) {
+    // Sync users.monthly_salary — faqat oylik rejimda; boshqasida 0.
+    if (saved.wageType === WageType.MONTHLY) {
       worker.monthlySalary = saved.baseMonthly;
+      await this.userRepo.save(worker);
+    } else if (
+      saved.wageType === WageType.NONE ||
+      saved.wageType === WageType.DAILY
+    ) {
+      worker.monthlySalary = '0.00';
       await this.userRepo.save(worker);
     }
 
+    const resolved = this.resolveRates(worker, settings, saved);
     return {
       ...saved,
       workerName: worker.fullName,
       workerRole: worker.role,
-      resolved: this.resolveRates(worker, settings, saved),
+      resolved,
+      serviceRates: await this.resolveServiceRates(
+        worker.role,
+        resolved,
+        saved,
+      ),
     };
   }
 
@@ -1528,17 +1751,40 @@ export class PayrollService {
     settings: PayrollSettings,
     plan: CompensationPlan | null,
   ): ResolvedRates {
+    const pay = rolePayFor(worker.role);
     const baseMonthly = plan
       ? Number(plan.baseMonthly) || 0
       : Number(worker.monthlySalary) || 0;
     const inherit = plan?.inheritRates !== false;
     const role = worker.role;
 
-    // Birlik tariflari (m²/dona/kg) endi xizmatning o'zida — bu yerda yo'q.
+    // Kassir/admin — ish tariflari yo‘q; inherit maydonlari ishlatilmaydi.
+    if (!hasWorkRates(worker.role)) {
+      let wageType = plan?.wageType ?? WageType.MONTHLY;
+      if (!pay.allowWageNone && wageType === WageType.NONE) {
+        wageType = WageType.MONTHLY;
+      }
+      return {
+        wageType,
+        baseMonthly,
+        dailyRate: Number(plan?.dailyRate) || 0,
+        payModel: settings.payModel,
+        percent: 0,
+        driverPickupPercent: 0,
+        driverDeliveryPercent: 0,
+        operatorCommissionPercent: 0,
+        operatorPerOrder: 0,
+        operatorMinOrderAmount: 0,
+        pendingBonus: Number(plan?.pendingBonus) || 0,
+      };
+    }
+
     const companyPercent =
       role === UserRole.PACKAGER
         ? Number(settings.packagerPercent)
-        : Number(settings.washerPercent);
+        : role === UserRole.ON_SITE_WASHER
+          ? Number(settings.onSiteWasherPercent)
+          : Number(settings.washerPercent);
 
     return {
       wageType: plan?.wageType ?? WageType.MONTHLY,
@@ -1558,9 +1804,11 @@ export class PayrollService {
       operatorPerOrder: inherit
         ? Number(settings.operatorPerOrder) || 0
         : Number(plan?.operatorPerOrder) || 0,
-      operatorMinOrderAmount: plan
-        ? Number(plan.operatorMinOrderAmount) || 0
-        : Number(settings.operatorMinOrderAmount) || 0,
+      operatorMinOrderAmount: inherit
+        ? Number(settings.operatorMinOrderAmount) || 0
+        : plan
+          ? Number(plan.operatorMinOrderAmount) || 0
+          : Number(settings.operatorMinOrderAmount) || 0,
       pendingBonus: Number(plan?.pendingBonus) || 0,
     };
   }
@@ -1693,26 +1941,35 @@ export class PayrollService {
     worker: User,
     settings: PayrollSettings,
     plan: CompensationPlan | null,
-    service: Pick<Service, 'washerRate' | 'packagerRate' | 'onSiteWasherRate'>,
+    service: Pick<
+      Service,
+      'id' | 'washerRate' | 'packagerRate' | 'onSiteWasherRate'
+    >,
     role: WorkLogRole,
   ): { unitRate: string | null; percent: string | null } {
     const rates = this.resolveRates(worker, settings, plan);
     if (rates.payModel === PayModel.PERCENT) {
+      const percent = this.resolveWorkPercent(
+        worker,
+        settings,
+        plan,
+        rates,
+        role,
+      );
       return {
         unitRate: null,
-        percent: Number(rates.percent || 0).toFixed(2),
+        percent: Number(percent || 0).toFixed(2),
       };
     }
-    const raw =
-      role === WorkLogRole.PACKAGER
-        ? service.packagerRate
-        : role === WorkLogRole.ON_SITE_WASHER
-          ? Number(service.onSiteWasherRate) > 0
-            ? service.onSiteWasherRate
-            : service.washerRate
-          : service.washerRate;
+    const unitRate = this.resolveUnitRate(
+      plan,
+      rates,
+      service,
+      role,
+      worker.role,
+    );
     return {
-      unitRate: (Number(raw) || 0).toFixed(2),
+      unitRate: unitRate.toFixed(2),
       percent: null,
     };
   }
@@ -2046,7 +2303,10 @@ export class PayrollService {
         const days = workDaysByWorker.get(u.id)?.size ?? 0;
         e.workDays = days;
         e.baseAmount += rates.dailyRate * days;
-      } else if (rates.baseMonthly > 0) {
+      } else if (
+        rates.wageType === WageType.MONTHLY &&
+        rates.baseMonthly > 0
+      ) {
         e.baseAmount += this.prorateBase(
           rates.baseMonthly,
           from,
@@ -3190,7 +3450,7 @@ export class PayrollService {
         periodDays,
         daysInMonth,
         prorateRatio:
-          rates.wageType === WageType.DAILY
+          rates.wageType === WageType.DAILY || rates.wageType === WageType.NONE
             ? null
             : Math.min(periodDays / daysInMonth, 1).toFixed(4),
       },

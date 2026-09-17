@@ -212,7 +212,8 @@ function WarehouseCard({ order }: { order: WarehouseOrder }) {
     setLocation(order.warehouseLocation ?? previousSlot ?? "");
     setReason(order.storageReason ?? "");
     setExpectedAt(toDatetimeLocalValue(order.expectedRetrievalAt ?? null));
-    setDriverId("");
+    // Yaratishdagi «yetkazuvchi ham shu» / oldindan tanlov — bo'sh qoldirilmasin.
+    setDriverId(order.deliveryDriverId ?? "");
     // Rejalashtirishda maydon TAXMIN bilan to'ldiriladi — operator mijoz
     // bilan aynan shu sana haqida gaplashadi (majburiy emas).
     setScheduledAt(

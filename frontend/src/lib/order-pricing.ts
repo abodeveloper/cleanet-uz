@@ -143,3 +143,73 @@ export function needsPhysicalMeasure(
   const n = Number(area);
   return !Number.isFinite(n) || n <= 0;
 }
+
+/**
+ * Buyurtma yakuniy summasi hali aniq emasmi.
+ *
+ * Backend o‘lchanmagan m²/kg qatorini 0 deb yig‘adi — UI shu qisman
+ * raqamni «Yakuniy summa» deb ko‘rsatmasligi kerak. Chaqiruvchi faqat
+ * TIRIK buyumlarni bersin (`liveItems` / terminal filtr).
+ */
+export type OrderPricingItemInput = {
+  area?: string | null;
+  quantity?: number | null;
+  unitType?: string | null;
+  servicePricePerUnit?: string | null;
+  service?: PricedServiceInput | null;
+};
+
+export function isOrderPricingIncomplete(
+  items: OrderPricingItemInput[],
+): boolean {
+  return items.some((item) => {
+    const service =
+      item.service ??
+      (item.unitType &&
+      item.servicePricePerUnit != null &&
+      item.servicePricePerUnit !== ''
+        ? {
+            unitType: item.unitType,
+            pricePerUnit: item.servicePricePerUnit,
+          }
+        : undefined);
+    return isPricePending(
+      { area: item.area, quantity: item.quantity },
+      service ?? undefined,
+    );
+  });
+}
+
+/**
+ * Avans oynasi uchun «qoldiq».
+ * Jami hali aniq emas (o‘lchash kutilmoqda) bo‘lsa — 0: erkin summa, «Qoldiq» emas.
+ */
+export function resolveAdvanceRemaining(
+  totalAmount: string | number | null | undefined,
+  paidAmount: string | number | null | undefined,
+  items: OrderPricingItemInput[],
+): number {
+  if (isOrderPricingIncomplete(items)) return 0;
+  if (totalAmount == null || totalAmount === '') return 0;
+  return Math.max(0, Number(totalAmount) - Number(paidAmount ?? 0));
+}
+
+/** Navbat kartalari / avans uchun buyum → narx tekshiruvi. */
+export function orderItemsForPricingCheck(
+  items: Array<{
+    area?: string | null;
+    quantity?: number | null;
+    unitType?: string | null;
+    servicePricePerUnit?: string | null;
+    itemStatus?: string | null;
+  }>,
+): OrderPricingItemInput[] {
+  return items
+    .filter((item) => item.itemStatus !== 'cancelled' && item.itemStatus !== 'lost')
+    .map(({ area, quantity, unitType, servicePricePerUnit }) => ({
+      area,
+      quantity,
+      unitType,
+      servicePricePerUnit,
+    }));
+}

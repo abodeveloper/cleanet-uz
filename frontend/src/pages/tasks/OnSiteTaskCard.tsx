@@ -29,13 +29,14 @@ import { SearchableMultiSelect } from "@/components/ui/searchable-multi-select";
 import {
   TimeCountdownBadge,
   ConfirmDialog,
+  InfoCallout,
   MultiImageUpload,
 } from "@/components/common";
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
 import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
 import { TeamShareList } from "@/components/orders/TeamShareList";
-import { PaymentCollectFields } from "@/components/orders/PaymentCollectFields";
+import { PaymentCollectFields, defaultCollectTenderLines } from "@/components/orders/PaymentCollectFields";
 import { TeamShareFields } from "@/components/orders/TeamShareFields";
 import {
   equalPercents,
@@ -58,7 +59,7 @@ import {
   orderCardHighlightClass,
 } from "@/lib/utils";
 import { useFormatDate, useTranslation } from "@/i18n";
-import { useWaiverSettings } from "@/modules/companies";
+import { useCompanyBranding, useWaiverSettings } from "@/modules/companies";
 import { useAuthStore } from "@/stores/auth-store";
 import {
   makeCompletePaymentSchema,
@@ -82,6 +83,7 @@ import {
   useStartOnSiteWork,
   useStartOnSiteRewashWork,
 } from "@/modules/orders";
+import { filterServicesForFulfillment } from "@/modules/services";
 import { PickupLinesEditor } from "./PickupLinesEditor";
 import {
   buildPickupPayload,
@@ -92,6 +94,7 @@ import {
   InfoRow,
   InfoPanel,
   ReadyOrderItemsSummary,
+  TaskCardNotice,
   TaskCardOrderRef,
   TaskCardPhoneRow,
   TaskCardPricingFooter,
@@ -136,6 +139,10 @@ export function OnSiteTaskCard({
   const complete = useCompleteOnSite();
   const correctItem = useCorrectOrderItem(task.id);
   const { data: formData } = useOrderFormData();
+  const catalogServices = useMemo(
+    () => filterServicesForFulfillment(formData?.services ?? [], "on_site"),
+    [formData?.services],
+  );
   const [lines, setLines] = useState<PickupLine[]>([createPickupLine()]);
   const [addItemsOpen, setAddItemsOpen] = useState(false);
   const [addLines, setAddLines] = useState<PickupLine[]>([createPickupLine()]);
@@ -294,6 +301,8 @@ export function OnSiteTaskCard({
       Number(task.paidAmount ?? 0) -
       Number(task.waivedAmount ?? 0),
   );
+  const { data: branding } = useCompanyBranding();
+  const onlineClick = Boolean(branding?.clickOnlineReady);
   const waiverSettings = useWaiverSettings();
   const paymentSchema = useMemo(
     () => makeCompletePaymentSchema(waiverSettings.autoLimit),
@@ -313,22 +322,13 @@ export function OnSiteTaskCard({
   useEffect(() => {
     if (!paymentOpen) return;
     paymentForm.reset({
-      lines:
-        remaining > 0
-          ? [
-              {
-                paymentMethod: "cash",
-                amount: String(remaining),
-                receiptUrl: null,
-              },
-            ]
-          : [],
+      lines: defaultCollectTenderLines(remaining, onlineClick),
       debtDueAt: "",
       waiveAmount: "",
       waiveReason: "",
       waiveType: undefined,
     });
-  }, [paymentOpen, remaining, paymentForm]);
+  }, [paymentOpen, remaining, paymentForm, onlineClick]);
 
   const submitSaveItems = async () => {
     if (!savePayload.length || !savePriceOk) return;
@@ -550,9 +550,9 @@ export function OnSiteTaskCard({
           {t("tasks.onSite.actions.complete")}
         </Button>
         {hasPendingMeasure ? (
-          <p className="text-center text-sm text-amber-800 dark:text-amber-200">
+          <InfoCallout tone="warning">
             {t("tasks.onSite.actions.completeNeedsMeasure")}
-          </p>
+          </InfoCallout>
         ) : null}
         {canManage && (
           <Button
@@ -731,7 +731,8 @@ export function OnSiteTaskCard({
                   totalAmount={task.totalAmount}
                   paidAmount={task.paidAmount}
                   waivedAmount={task.waivedAmount}
-                  advanceTotal={task.advanceTotal}
+                  paidCashAmount={task.paidCashAmount}
+                  paidClickAmount={task.paidClickAmount}
                 />
               }
             />
@@ -742,7 +743,7 @@ export function OnSiteTaskCard({
         <CardContent className="space-y-3">
           <PickupLinesEditor
             lines={lines}
-            services={formData?.services ?? []}
+            services={catalogServices}
             onChange={setLines}
             variant="on_site"
             servicePriceOverrides={task.servicePriceOverrides}
@@ -755,10 +756,7 @@ export function OnSiteTaskCard({
           (stage === "working" && !isMyWash && !isLead)) && (
         <CardContent className="space-y-3">
           {canManage && pendingWashers.length > 0 && (
-            <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 dark:border-amber-800/50 dark:bg-amber-950/20">
-              <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
-                {t("tasks.washers.pendingRequests")}
-              </p>
+            <TaskCardNotice title={t("tasks.washers.pendingRequests")}>
               {pendingWashers.map((w) => (
                 <div
                   key={w.workerId}
@@ -797,16 +795,16 @@ export function OnSiteTaskCard({
                   </div>
                 </div>
               ))}
-            </div>
+            </TaskCardNotice>
           )}
 
           {stage === "working" &&
             !isMyWash &&
             !isLead &&
             (isMyPending ? (
-              <p className="text-sm font-medium text-amber-600 dark:text-amber-400">
+              <InfoCallout tone="warning">
                 {t("tasks.washers.requestPending")}
-              </p>
+              </InfoCallout>
             ) : (
               <div className="space-y-2">
                 <p className="text-sm text-muted-foreground">
@@ -844,7 +842,7 @@ export function OnSiteTaskCard({
           <DialogBody className="space-y-4">
             <PickupLinesEditor
               lines={addLines}
-              services={formData?.services ?? []}
+              services={catalogServices}
               onChange={setAddLines}
               variant="on_site"
               servicePriceOverrides={task.servicePriceOverrides}
@@ -975,10 +973,12 @@ export function OnSiteTaskCard({
           <FormProvider {...paymentForm}>
             <DialogBody className="space-y-3">
               <PaymentCollectFields
+                orderId={task.id}
                 remaining={remaining}
                 cashHandoverHint={t("tasks.onSite.cashHandoverHint")}
                 sessionKey={paymentOpen}
                 disabled={complete.isPending}
+                existingOnlinePayment={task.pendingOnlinePayment}
               />
             </DialogBody>
           </FormProvider>

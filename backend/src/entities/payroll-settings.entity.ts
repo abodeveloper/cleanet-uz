@@ -62,6 +62,15 @@ export class PayrollSettings extends BaseTenantEntity {
   })
   packagerPercent: string;
 
+  @Column({
+    name: 'on_site_washer_percent',
+    type: 'decimal',
+    precision: 6,
+    scale: 3,
+    default: 0,
+  })
+  onSiteWasherPercent: string;
+
   // --- Haydovchi ---
   @Column({
     name: 'driver_pickup_percent',

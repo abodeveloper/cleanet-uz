@@ -31,6 +31,7 @@ import {
   computeItemLineTotal,
   resolveItemUnitPrice,
 } from '../../common/utils/order-pricing.util';
+import { assertServiceMatchesFulfillment } from '../../common/utils/service-fulfillment.util';
 import { Order } from '../../entities/order.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { OrderItemWasher } from '../../entities/order-item-washer.entity';
@@ -364,6 +365,11 @@ export class OrderSupportService {
     for (const line of lines) {
       const service = serviceMap.get(line.serviceId);
       if (!service) throw new NotFoundException('Xizmat topilmadi');
+      assertServiceMatchesFulfillment(
+        service.fulfillmentScope,
+        order.fulfillmentMode,
+        service.name,
+      );
 
       const count = Math.max(1, Math.floor(line.quantity));
       const area =

@@ -683,7 +683,7 @@ export class ReportsService {
         .getRawOne<{ total: string }>(),
     ]);
 
-    const byMethod = { cash: '0.00', click: '0.00', terminal: '0.00' };
+    const byMethod = { cash: '0.00', click: '0.00' };
     for (const row of methodRows) {
       if (row.method in byMethod) {
         byMethod[row.method as keyof typeof byMethod] = Number(
@@ -3683,7 +3683,7 @@ export class ReportsService {
           .groupBy('p.payment_method')
           .getRawMany<{ method: string; count: string; amount: string }>(),
       ]);
-      const byMethod = { cash: '0.00', click: '0.00', terminal: '0.00' };
+      const byMethod = { cash: '0.00', click: '0.00' };
       for (const m of methodRows) {
         if (m.method in byMethod) {
           byMethod[m.method as keyof typeof byMethod] = Number(
@@ -4252,7 +4252,7 @@ export class ReportsService {
 
   /**
    * Sof naqd-oqim (cash-flow) — defterdan, TOZA cash-basis. Pul hisoblari
-   * (naqd/click/terminal/bank) bo'yicha boshlang'ich qoldiq + kirim − chiqim =
+   * (naqd/Click/bank) bo'yicha boshlang'ich qoldiq + kirim − chiqim =
    * yakuniy qoldiq. P&L (aralash bazis, accrual xarajat) dan farqli — bu faqat
    * haqiqiy pul harakati.
    */
@@ -4450,7 +4450,7 @@ export class ReportsService {
       };
     });
 
-    const byMethod = { cash: '0.00', click: '0.00', terminal: '0.00' };
+    const byMethod = { cash: '0.00', click: '0.00' };
     for (const r of methodRows) {
       if (r.method in byMethod) {
         byMethod[r.method as keyof typeof byMethod] = Number(r.total).toFixed(
@@ -4797,8 +4797,8 @@ export class ReportsService {
       }),
     ]);
 
-    const incomeByMethod = { cash: '0.00', click: '0.00', terminal: '0.00' };
-    const incomeCountByMethod = { cash: 0, click: 0, terminal: 0 };
+    const incomeByMethod = { cash: '0.00', click: '0.00' };
+    const incomeCountByMethod = { cash: 0, click: 0 };
     let totalIncome = 0;
     for (const r of methodRows) {
       const amt = Number(r.total);
@@ -4841,7 +4841,7 @@ export class ReportsService {
 
     let pendingCount = 0;
     let pendingTotal = 0;
-    const pendingByMethod = { cash: '0.00', click: '0.00', terminal: '0.00' };
+    const pendingByMethod = { cash: '0.00', click: '0.00' };
     for (const r of pendingRows) {
       pendingCount += Number(r.count);
       pendingTotal += Number(r.total);

@@ -126,12 +126,25 @@ export function useCollectAdvance() {
       amount,
       paymentMethod,
       receiptUrl,
+      lines,
     }: {
       orderId: string;
-      amount: number;
-      paymentMethod: string;
+      amount?: number;
+      paymentMethod?: string;
       receiptUrl?: string;
-    }) => paymentsApi.collectAdvance(orderId, { amount, paymentMethod, receiptUrl }),
+      lines?: {
+        paymentMethod: string;
+        amount: number;
+        receiptUrl?: string;
+      }[];
+    }) =>
+      lines && lines.length > 0
+        ? paymentsApi.collectAdvance(orderId, { lines })
+        : paymentsApi.collectAdvance(orderId, {
+            amount: amount!,
+            paymentMethod: paymentMethod!,
+            receiptUrl,
+          }),
     onSuccess: () => {
       invalidatePaymentQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ['orders', 'my-tasks'] });
@@ -332,6 +345,42 @@ export function useSettleStaffLiability() {
     onSuccess: () => {
       invalidatePaymentQueries(queryClient);
       appToast.success('toast.payments.liabilitySettled');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useUnresolvedClickPayments(enabled = true) {
+  return useQuery({
+    queryKey: ['payments', 'click-unresolved'],
+    queryFn: paymentsApi.listUnresolvedClick,
+    enabled,
+    refetchInterval: 60_000,
+  });
+}
+
+export function useReconcileClickPayment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      paymentId,
+      action,
+    }: {
+      paymentId: string;
+      action: 'auto' | 'confirm' | 'reject';
+    }) => paymentsApi.reconcileClick(paymentId, action),
+    onSuccess: (res) => {
+      void queryClient.invalidateQueries({
+        queryKey: ['payments', 'click-unresolved'],
+      });
+      void queryClient.invalidateQueries({ queryKey: ['orders'] });
+      if (res.outcome === 'confirmed') {
+        appToast.success('payment.clickOnline.reconcileConfirmed');
+      } else if (res.outcome === 'rejected') {
+        appToast.success('payment.clickOnline.reconcileRejected');
+      } else {
+        appToast.success('payment.clickOnline.reconcileUnchanged');
+      }
     },
     onError: appToast.fromError,
   });

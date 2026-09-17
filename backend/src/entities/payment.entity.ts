@@ -64,9 +64,33 @@ export class Payment extends BaseTenantEntity {
   @Column({ name: 'confirmed_at', type: 'timestamptz', nullable: true })
   confirmedAt: Date | null;
 
-  /** Click/terminal to'lovi uchun chek (kvitansiya) rasmi URL'i (ixtiyoriy). */
+  /** Click (qo‘lda) to'lovi uchun chek (kvitansiya) rasmi URL'i (ixtiyoriy). */
   @Column({ name: 'receipt_url', type: 'text', nullable: true })
   receiptUrl: string | null;
+
+  /**
+   * Onlayn Click: `external_provider = 'click'`.
+   * Qo‘lda yozilgan Click da bo‘sh — kassa handover shu bilan ajratiladi.
+   */
+  @Column({
+    name: 'external_provider',
+    type: 'varchar',
+    length: 32,
+    nullable: true,
+  })
+  externalProvider: string | null;
+
+  /** Click `click_trans_id`. */
+  @Column({ name: 'external_id', type: 'varchar', length: 128, nullable: true })
+  externalId: string | null;
+
+  /** Click Prepare `merchant_prepare_id`. */
+  @Column({
+    name: 'external_prepare_id',
+    type: 'bigint',
+    nullable: true,
+  })
+  externalPrepareId: string | null;
 
   /** To'lovni tizimga kiritgan (qayd etgan) foydalanuvchi. */
   @Column({ name: 'recorded_by_id', type: 'uuid', nullable: true })

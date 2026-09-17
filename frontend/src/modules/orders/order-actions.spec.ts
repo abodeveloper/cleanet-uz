@@ -85,6 +85,7 @@ describe('resolveOrderActions — Topildi vs chiqarish', () => {
     const without = resolveOrderActions(base, {
       canEditDetails: true,
       canManageFlow: true,
+      canClose: false,
       canRemoveItem: true,
     });
     expect(without.markItemFound).toBe(false);
@@ -93,6 +94,7 @@ describe('resolveOrderActions — Topildi vs chiqarish', () => {
     const withResolve = resolveOrderActions(base, {
       canEditDetails: true,
       canManageFlow: true,
+      canClose: false,
       canResolveLoss: true,
       canRemoveItem: false,
     });

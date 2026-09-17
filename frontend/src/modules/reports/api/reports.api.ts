@@ -25,7 +25,6 @@ export interface FinanceSummary {
   revenueByMethod: {
     cash: string;
     click: string;
-    terminal: string;
   };
   totalExpenses: string;
   netProfit: string;
@@ -91,8 +90,8 @@ export interface CashCloseReport {
   date: string;
   from: string;
   to: string;
-  incomeByMethod: { cash: string; click: string; terminal: string };
-  incomeCountByMethod: { cash: number; click: number; terminal: number };
+  incomeByMethod: { cash: string; click: string };
+  incomeCountByMethod: { cash: number; click: number };
   incomeByType: { type: string; total: string }[];
   totalIncome: string;
   openingBalance: string;
@@ -105,7 +104,7 @@ export interface CashCloseReport {
   pending: {
     count: number;
     total: string;
-    byMethod: { cash: string; click: string; terminal: string };
+    byMethod: { cash: string; click: string };
   };
   payments: {
     id: string;

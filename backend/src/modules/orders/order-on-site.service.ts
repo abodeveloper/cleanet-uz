@@ -24,6 +24,14 @@ import { OrderActivityLogService } from '../../common/services/order-activity-lo
 import { clearItemStageLocations } from '../../common/utils/item-stage-locations.util';
 import { liveOrderItems } from '../../common/utils/order-items.util';
 import {
+  findOnlinePendingOrderPayment,
+  hasSettledAdvance,
+  sumSettledAdvanceTotal,
+  sumSettledPaidByMethod,
+} from '../../common/utils/advance-payment.util';
+import { ConfigService } from '@nestjs/config';
+import { CompanyClickService } from '../click/company-click.service';
+import {
   resolvePagination,
   buildPaginatedResult,
 } from '../../common/dto/pagination.dto';
@@ -71,6 +79,8 @@ export class OrderOnSiteService {
     private readonly paymentsService: PaymentsService,
     private readonly dataSource: DataSource,
     private readonly support: OrderSupportService,
+    private readonly companyClick: CompanyClickService,
+    private readonly config: ConfigService,
   ) {}
 
   async assignOnSiteWasher(
@@ -149,6 +159,49 @@ export class OrderOnSiteService {
     });
 
     return this.support.findOne(id);
+  }
+
+  /** Onlayn Click PENDING uchun havola — modal yopilsa ham qayta chiqsin. */
+  private async clickPaymentUrlBuilder(): Promise<
+    (paymentId: string, amount: string | number, orderId: string) => string | null
+  > {
+    const companyId = this.tenantService.requireCompanyId();
+    const cfg = await this.companyClick.getConfigForCompany(companyId);
+    const frontendUrl =
+      this.config.get<string>('FRONTEND_URL')?.trim().replace(/\/+$/, '') ||
+      null;
+    return (paymentId, amount, orderId) => {
+      const returnUrl = frontendUrl
+        ? `${frontendUrl}/orders/${orderId}?clickPaid=1`
+        : null;
+      return this.companyClick.buildPaymentUrl({
+        cfg,
+        paymentId,
+        amount,
+        returnUrl,
+      });
+    };
+  }
+
+  private mapPendingOnlinePayment(
+    payments: Parameters<typeof findOnlinePendingOrderPayment>[0],
+    orderId: string,
+    buildUrl: (
+      paymentId: string,
+      amount: string | number,
+      orderId: string,
+    ) => string | null,
+  ) {
+    const row = findOnlinePendingOrderPayment(payments);
+    if (!row) return null;
+    return {
+      id: row.id,
+      amount: String(row.amount),
+      paymentUrl: buildUrl(row.id, row.amount, orderId),
+      createdAt: row.createdAt
+        ? new Date(row.createdAt).toISOString()
+        : null,
+    };
   }
 
   async findMyOnSiteTasks(user: AuthUser, query: DriverTasksQueryDto) {
@@ -267,6 +320,8 @@ export class OrderOnSiteService {
       }
     }
 
+    const buildClickUrl = await this.clickPaymentUrlBuilder();
+
     return buildPaginatedResult(
       data.map((order) => {
         const washers = activeByOrder.get(order.id) ?? [];
@@ -329,13 +384,20 @@ export class OrderOnSiteService {
           discountPercent: order.discountPercent,
           discountValue: order.discountValue,
           servicePriceOverrides: order.servicePriceOverrides ?? null,
-          hasAdvance: (order.payments ?? []).some(
-            (pay) => pay.type === PaymentType.ADVANCE,
+          hasAdvance: hasSettledAdvance(order.payments ?? []),
+          advanceTotal: sumSettledAdvanceTotal(order.payments ?? []),
+          ...(() => {
+            const by = sumSettledPaidByMethod(order.payments ?? []);
+            return {
+              paidCashAmount: by.cash,
+              paidClickAmount: by.click,
+            };
+          })(),
+          pendingOnlinePayment: this.mapPendingOnlinePayment(
+            order.payments ?? [],
+            order.id,
+            buildClickUrl,
           ),
-          advanceTotal: (order.payments ?? [])
-            .filter((pay) => pay.type === PaymentType.ADVANCE)
-            .reduce((sum, pay) => sum + Number(pay.amount), 0)
-            .toFixed(2),
           customer: order.customer
             ? {
                 id: order.customer.id,

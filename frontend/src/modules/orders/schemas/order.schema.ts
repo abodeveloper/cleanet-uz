@@ -60,8 +60,10 @@ export type CreateOrderFormData = z.infer<typeof createOrderSchema>;
  *
  * Qator summasi 0 bo'lishi mumkin (qarzga qoldirish) — yuborishda filtrlanadi.
  */
+const TENDER_METHODS = ['cash', 'click'] as const;
+
 const tenderLineFormSchema = z.object({
-  paymentMethod: z.enum(['cash', 'click', 'terminal']),
+  paymentMethod: z.enum(TENDER_METHODS),
   amount: z
     .string()
     .refine(
@@ -72,7 +74,7 @@ const tenderLineFormSchema = z.object({
 });
 
 export const tenderLineSchema = z.object({
-  paymentMethod: z.enum(['cash', 'click', 'terminal']),
+  paymentMethod: z.enum(TENDER_METHODS),
   amount: z
     .string()
     .min(1, "Summa kiriting")
@@ -130,6 +132,20 @@ export function makeCompletePaymentSchema(autoLimit = 0) {
           message: "Har bir to'lov usuli faqat bir marta",
         });
       }
+      data.lines.forEach((line, index) => {
+        const amount = Number(line.amount) || 0;
+        if (
+          amount > 0.01 &&
+          line.paymentMethod !== 'cash' &&
+          !line.receiptUrl?.trim()
+        ) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['lines', index, 'receiptUrl'],
+            message: 'Click to\'lovi uchun chek majburiy',
+          });
+        }
+      });
     });
 }
 

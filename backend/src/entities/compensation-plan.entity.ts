@@ -3,10 +3,12 @@ import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { User } from './user.entity';
 import { PayModel } from './payroll-settings.entity';
 
-/** Baza maosh turi: oylik (proporsional) yoki kunlik. */
+/** Baza maosh turi: oylik (proporsional), kunlik yoki yo‘q (faqat ish haqi). */
 export enum WageType {
   MONTHLY = 'monthly',
   DAILY = 'daily',
+  /** Asosiy maosh yo‘q — faqat bajarilgan ish (stavka/foiz) hisoblanadi. */
+  NONE = 'none',
 }
 
 /**
@@ -70,8 +72,25 @@ export class CompensationPlan extends BaseTenantEntity {
   })
   payModel: PayModel | null;
 
+  /**
+   * inherit_rates=false va pay_model=per_unit: xizmat kesimidagi shaxsiy stavka.
+   * Bo'sh/null — kompaniya (services.*) tarifidan.
+   */
+  @Column({
+    name: 'service_rate_overrides',
+    type: 'jsonb',
+    nullable: true,
+  })
+  serviceRateOverrides: {
+    serviceId: string;
+    rate: number;
+    /** Menejer: wash | pack. Yo‘q = eski yozuv (default tomon). */
+    side?: 'wash' | 'pack' | 'on_site';
+  }[] | null;
+
   // --- Yuvuvchi / qadoqlovchi (inherit_rates=false) ---
   // Birlik tariflari xizmatda: services.washer_rate / services.packager_rate.
+  // Shaxsiy birlik: service_rate_overrides.
   @Column({
     name: 'percent',
     type: 'decimal',

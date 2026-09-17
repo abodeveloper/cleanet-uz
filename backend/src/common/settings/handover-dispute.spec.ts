@@ -20,9 +20,8 @@ describe('handover-dispute', () => {
     );
   });
 
-  it('click and terminal are digital', () => {
+  it('click is digital; cash is not', () => {
     expect(isDigitalPaymentMethod(PaymentMethod.CLICK)).toBe(true);
-    expect(isDigitalPaymentMethod(PaymentMethod.TERMINAL)).toBe(true);
     expect(isDigitalPaymentMethod(PaymentMethod.CASH)).toBe(false);
   });
 });

@@ -15,8 +15,14 @@ export function compensationPlanLines(plan: CompensationPlan, t: TFn): string[] 
   const r = plan.resolved;
   const lines: string[] = [];
 
-  if (r.wageType === 'daily') {
-    lines.push(t('myReports.planDaily', { rate: formatMoney(r.dailyRate) }));
+  if (r.wageType === 'none') {
+    lines.push(t('myReports.planWorkOnly'));
+  } else if (r.wageType === 'daily') {
+    lines.push(
+      r.dailyRate > 0
+        ? t('myReports.planDaily', { rate: formatMoney(r.dailyRate) })
+        : t('myReports.planNoBase'),
+    );
   } else if (r.baseMonthly > 0) {
     lines.push(
       t('myReports.planMonthly', { amount: formatMoney(r.baseMonthly) }),
@@ -29,7 +35,13 @@ export function compensationPlanLines(plan: CompensationPlan, t: TFn): string[] 
     lines.push(item.text);
   }
 
-  if (lines.length <= 1 && r.baseMonthly <= 0 && r.dailyRate <= 0) {
+  const hasBase =
+    r.wageType === 'daily' ? r.dailyRate > 0 : r.baseMonthly > 0;
+  if (
+    r.wageType !== 'none' &&
+    !hasBase &&
+    lines.length <= 1
+  ) {
     lines.push(t('myReports.planAskAdmin'));
   }
 
@@ -45,7 +57,12 @@ export function compensationPlanWorkItems(
   const role = plan.workerRole;
   const items: PlanWorkItem[] = [];
 
-  if (role === 'washer' || role === 'packager' || role === 'manager') {
+  if (
+    role === 'washer' ||
+    role === 'packager' ||
+    role === 'on_site_washer' ||
+    role === 'manager'
+  ) {
     if (r.payModel === 'percent' && r.percent > 0) {
       items.push({
         text: t('myReports.planPercent', { pct: r.percent }),
@@ -53,7 +70,10 @@ export function compensationPlanWorkItems(
       });
     } else if (plan.serviceRates?.length) {
       items.push({
-        text: t('myReports.planByService'),
+        text:
+          plan.inheritRates === false
+            ? t('myReports.planByServiceCustom')
+            : t('myReports.planByService'),
         kind: 'service',
       });
     }

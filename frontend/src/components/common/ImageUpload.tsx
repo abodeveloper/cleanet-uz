@@ -14,6 +14,8 @@ interface ImageUploadProps {
   accept?: string;
   /** Bo'sh holatdagi qo'shimcha izoh (format/hajm). */
   hint?: string;
+  /** Kichik dropzone — tender qatoridagi ixtiyoriy chek uchun. */
+  compact?: boolean;
   className?: string;
 }
 
@@ -25,6 +27,7 @@ export function ImageUpload({
   disabled = false,
   accept = 'image/*',
   hint,
+  compact = false,
   className,
 }: ImageUploadProps) {
   const { t } = useTranslation();
@@ -115,30 +118,45 @@ export function ImageUpload({
           onDragLeave={() => setDragActive(false)}
           onDrop={onDrop}
           className={cn(
-            'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors',
+            'flex cursor-pointer items-center justify-center text-center transition-colors',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            compact
+              ? 'flex-row gap-2 rounded-md border border-dashed px-3 py-2'
+              : 'flex-col gap-2 rounded-xl border-2 border-dashed px-6 py-8',
             dragActive
               ? 'border-primary bg-primary/5'
               : 'border-border hover:border-primary/50 hover:bg-muted/40',
             (disabled || isUploading) && 'pointer-events-none opacity-60',
           )}
         >
-          <div className="flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <div
+            className={cn(
+              'flex shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary',
+              compact ? 'size-8' : 'size-11',
+            )}
+          >
             {isUploading ? (
-              <Loader2 className="size-5 animate-spin" />
+              <Loader2 className={cn(compact ? 'size-4' : 'size-5', 'animate-spin')} />
             ) : (
-              <ImageUp className="size-5" />
+              <ImageUp className={compact ? 'size-4' : 'size-5'} />
             )}
           </div>
-          <div>
-            <p className="text-sm font-medium text-foreground">
+          <div className={cn(compact && 'min-w-0 text-left')}>
+            <p
+              className={cn(
+                'font-medium text-foreground',
+                compact ? 'text-xs' : 'text-sm',
+              )}
+            >
               {isUploading
                 ? t('common.imageUpload.uploading')
                 : t('common.imageUpload.upload')}
             </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {hint ?? t('common.imageUpload.hint')}
-            </p>
+            {!compact || hint ? (
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {hint ?? t('common.imageUpload.hint')}
+              </p>
+            ) : null}
           </div>
         </div>
       )}

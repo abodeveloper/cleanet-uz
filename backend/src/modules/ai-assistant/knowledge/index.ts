@@ -103,7 +103,7 @@ Qadoqlovchi:
 
   on_site_washer: `
 Joyida yuvuvchi:
-- Vazifalar: ochiq navbatdan vazifa olish, yo‘lda, «Yetib keldik», buyum qo‘shish (joyida ko‘rib), nuqson (ixtiyoriy), yakunlash (m²/kg o‘lchami kiritilmaguncha yakunlab bo‘lmaydi; click/terminal cheki ixtiyoriy).
+- Vazifalar: ochiq navbatdan vazifa olish, yo‘lda, «Yetib keldik», buyum qo‘shish (joyida ko‘rib), nuqson (ixtiyoriy), yakunlash (m²/kg o‘lchami kiritilmaguncha yakunlab bo‘lmaydi; Click cheki ixtiyoriy).
 - Buyumlar faqat ish jarayonida qo‘shiladi. Jamoa default tashrifga, kerak bo‘lsa alohida buyumda o‘zgartiriladi.
 - Xato bosilgan amal: «Egallashni bekor qilish» (navbatga), «Yo‘lda»ni bekor, «Yetib keldik»ni bekor (buyum yozilmagan bo‘lsa). Yakunlash orqaga qaytmaydi.
 - Kassaga topshirish (pul yig‘ish bo‘lsa), ish haqi, hisob, statistika.
@@ -225,13 +225,13 @@ Muhim yo‘llar (qaysi sahifada nima bor):
 - /tasks — Field vazifalar (faqat haydovchi / joyida yuvuvchi). Sex ishi — /workshop/wash va /workshop/pack
 - /intake — Sexga qabul; /workshop/wash — Yuvish; /workshop/pack — Qadoqlash
 - /ready-orders — Tayyor (reja); /dispatch — Sexdan berish; /warehouse — Ombor; /operations/logistics — logistika
-- /services — Xizmatlar katalogi; /users — Xodimlar
+- /services — Xizmatlar katalogi; /users — Xodimlar (jadval); /users/:id — xodim profili
 - /cash-handover — To'lov qabul qilish; /finance/* — Moliya (income, cash-close, expenses, waivers, ledger)
 - /finance/ledger — Buxgalteriya defteri; /debtors — Qarzdorlar; /payroll — Ish haqi
 - /reports/* — Hisobotlar (overview, orders, services, workforce, customers, finance)
 - /audit/* — Audit jurnallari (faqat admin)
 - /companies — Korxonalar (super admin)
-- /platform/audit — Platforma jurnali; /platform/outbox — Hodisa navbati (super admin)
+- /platform/payments — Obuna to‘lovlari; /platform/audit — Platforma jurnali; /platform/outbox — Hodisa navbati (super admin)
 - /my-pay, /my-account, /my-penalties, /my-stats, /my-work, /my-reports — shaxsiy sahifalar
 - /my-cash — Kassaga topshirish (haydovchi/joyida yuvuvchi: yig‘ilgan pulni kassirga berish + «Kechishlar» tabi: kutilayotgan/tasdiqlangan/rad etilgan so‘rovlar va jarimalar)
 - /rules — Tartib-qoidalar (korxonaning ichki tartib-qoidalari va xodim vazifalari; hamma rolda bor, agar korxona uni o‘chirmagan bo‘lsa)
@@ -675,12 +675,12 @@ Oqim:
 1) Xodim mijozdan naqd oladi → uning «Kassaga topshirish» (/my-cash) qoldig‘i oshadi.
 2) Xodim naqdni ofisga topshiradi → to'lov «To'lov qabul qilish» ro‘yxatiga tushadi.
 3) Kassir/admin /cash-handover da qabul qiladi → pul korxona kassasiga o‘tadi.
-4) Click/terminal: chek/kabinet summasi solishtiriladi. Farq bo‘lsa —
+4) Click (qo‘lda): chek/kabinet summasi solishtiriladi. Farq bo‘lsa —
    firibgarlik → farq xodim hisobidan jarima (payment_discrepancy);
    xato yozuv/kam to‘lov → farq mijoz qarziga qaytadi.
-Aralash to‘lov (naqd + click/terminal) kassada HAR BIR qator alohida tasdiqlanadi. Yig‘uvchiga ham har bir usul uchun alohida bildirishnoma ketadi — usul nomi va summa bilan (ikkala xabar ham «naqd qabul qilindi» deb chiqmaydi).
+Aralash to‘lov (naqd + Click) kassada HAR BIR qator alohida tasdiqlanadi. Yig‘uvchiga ham har bir usul uchun alohida bildirishnoma ketadi — usul nomi va summa bilan (ikkala xabar ham «naqd qabul qilindi» deb chiqmaydi).
 Bu «Tasdiq kutayotgan chiqim»dan farq qiladi: handover = mijozdan olingan pulni kassaga berish; chiqim = xarajat yozuvi.
-Click/terminal to‘lovlari ba’zan alohida «kassa tasdig‘i» kutishi mumkin (buyurtma ro‘yxatidagi belgi).
+Qo‘lda Click ba’zan alohida «kassa tasdig‘i» kutishi mumkin (chek bilan yig‘ish — hisobchi/rahbarga bildirishnoma). Korxonada Click onlayn yoqilgan bo‘lsa — QR/havola ochilganda/tahrirlanganda bildirishnoma YO‘Q; faqat mijoz to‘lab webhook tasdiqlaganda («Mijoz Click orqali to‘ladi»).
 `.trim(),
   },
   {
@@ -751,17 +751,15 @@ Mijoz manzili xaritada; joylashuv tarixi mavjud.
       'kechirilgan',
       'inkassatsiya',
       'naqd',
-      'karta',
-      'terminal',
       'click',
       'tasdiq',
     ],
     content: `
-To‘lov turlari: naqd, karta/terminal, click.
+To‘lov turlari: naqd, click.
 - Buyurtma bo‘yicha to‘liq yoki qisman to‘lov; to‘lanmagan qism qarzga o‘tadi → /debtors.
 - Qarz yopish (repay debt): kassir mijoz to‘lovini qabul qiladi, qarz kamayadi.
-- Naqd bo‘lmagan to‘lovlar (click/terminal) ham Kassa tasdig‘ini talab qilishi mumkin.
-- Aralash to‘lov: bir nechta usul (masalan click + naqd) bitta qabulda; kassa har birini alohida tasdiqlaydi, xodimga ham har usul/summa alohida xabar ketadi.
+- Click qo‘lda: chek ixtiyoriy, kassa tasdig‘i. Click onlayn (Sozlamalar → Click to‘lov): QR/havola + webhook — kassa tekshiruvi yo‘q.
+- Aralash to‘lov: naqd + Click birga mumkin; onlaynda Click alohida havola, naqd tenderda.
 Moliya menyusi (admin/kassir): to'lov qabul qilish, kechishlar (/finance/waivers — tasdiqlar, kechish jarimalari, kechilganlar, ko'rib chiqilganlar), kun yopish, kirim, chiqim, qarzdorlar, ish haqi, defter (ledger).
 - Kechish (write-off): haydovchi, joyida yuvuvchi va sex stoli (yuvuvchi/qadoqlovchi) avtomatik chegara ichida darhol; undan ortiq — butun summa kassir/rahbar tasdig'iga (/finance/waivers, «Tasdiqlar» tabi). So'rov kelganda kassir va rahbarga bildirishnoma boradi. Tasdiqlansa so‘rovchi xodimga «tasdiqlandi» xabari; rad etilsa «jarima yozildi» xabari ketadi. Tasdiqlanmaguncha mijoz qarziga yozilmaydi. Rad etilsa — xodim hisobidan summa darhol ayriladi (qo‘lda jarima bilan bir xil); «Kechishlar → Kechish jarimalari»da va xodimning «Jarimalarim»ida ko‘rinadi. Oylik yopilganda maosh + mukofot − jarimalar farqi to‘lanadi. Xodim o‘z so‘rovlari holatini «Kassaga topshirish → Kechishlar» (/my-cash?tab=waivers) da ko‘radi; barcha jarimalar (kechish, qayta yuvish, qo‘lda) — «Jarimalarim» (/my-penalties).
 - Kassir/admin chegara dan ortiq kechishni darhol qo'llay oladi (izoh majburiy).
@@ -791,10 +789,14 @@ Faqat approved chiqimlar sof foyda/hisobotga kiritiladi.
       'oyni yopish',
     ],
     content: `
-Ish haqi roli/rejasiga bog‘liq:
-- Yuvuvchi/qadoqlovchi/joyida: bajarilgan ish bo‘yicha (m² yoki dona, reja narxi × hajm)
-- Haydovchi: logistika foizi/stavka
-- Operator/kassir/admin: oylik yoki boshqa reja
+Ish haqi roli/rejasiga bog‘liq (yagona katalog — role-pay):
+- Asosiy maosh: oylik, kunlik; ba’zi rollarda «Faqat ish» (asosiy yo‘q)
+- Yuvuvchi / qadoqlovchi / joyida: ixtiyoriy asosiy + birlik stavkasi yoki narx ulushi; shaxsiy override mumkin
+- Menejer: asosiy maosh bo‘lishi mumkin; yuvish VA qadoqlash work_log orqali alohida haq (tarif ish tomoniga qarab)
+- Haydovchi: asosiy + olib kelish/yetkazish foizi (yakunlangan buyurtma summasidan)
+- Operator: asosiy + komissiya / dona haqi (+ min buyurtma)
+- Kassir: FAQAT oylik yoki kunlik — ish/buyurtma foizi yo‘q
+- Rahbar: asosan oylik/kunlik; sexda ishlasa kompaniya tarifidan (rejada sozlanmaydi)
 Turlari: avans, hisob-kitob, reimbursement (chiqim qoplash).
 Qayta yuvish (rewash) jarimasi reja yoqilgan bo‘lsa ajratilishi mumkin.
 
@@ -820,6 +822,9 @@ Shaxsiy: /my-pay (davr hisoblari), /my-account (qoldiq/jurnal), /my-penalties (b
       'kvadrat',
       'kg',
       'dona',
+      'fulfillmentScope',
+      'sexda',
+      'joyida',
       'xodim',
       'xodimlar',
       'user',
@@ -835,14 +840,20 @@ xabar «yo'qolib qolmaydi». Baribir yetkazilmagan qator super adminning
 «Hodisa navbati» (/platform/outbox) sahifasida sababi bilan ko'rinadi va u
 yerdan qayta urinishga qo'yiladi.
 
-Xizmatlar (/services): nom, birlik (m² / dona / kg), narx, faol/nofaol.
+Xizmatlar (/services): nom, birlik (m² / dona / kg), narx, faol/nofaol,
+bajarish doirasi (fulfillmentScope).
+- fulfillmentScope: workshop — faqat sexda; on_site — faqat joyida;
+  both — ikkalasida ham (default). Buyurtmada faqat mos xizmatlar tanlanadi.
 - Buyurtma bandlari shu katalogdan tanlanadi.
 - kg va m² da narx = o‘lchov × birlik narxi; dona da narx = soni × narx.
 - KATALOG NARXINI O‘ZGARTIRISH ESKI BUYURTMALARGA TA’SIR QILMAYDI: birlik
   narxi buyurtma qabulida buyumga yozib qo‘yiladi (muzlatiladi). m² va kg da
   o‘lchov keyin (yuvishda) aniqlanadi, lekin birlik narxi qabuldagicha qoladi.
   Yangi narx faqat shundan keyin ochilgan buyurtmalarga qo‘llanadi.
-Xodimlar (/users): telefon (login), rol, faollik; admin boshqaradi.
+Xodimlar (/users): jadvaldan xodim sahifasiga (/users/:id) o‘tiladi.
+- Yaratishda faqat ism, telefon, parol va rol — oylik/ichki raqam keyin
+  xodim sahifasidan tayinlanadi.
+- Ichki raqam (telefoniya) faqat IP telefoniya yoqilganda ko‘rinadi.
 - Parol tiklash (OTP) va Telegram bog‘lash alohida.
 - Rol xodimning menyusi va huquqlarini belgilaydi.
 `.trim(),
@@ -892,7 +903,7 @@ Audit (admin) — /audit/*:
     content: `
 fulfillmentMode = on_site:
 - Yuvish mijoz manzilida bajariladi; asosiy ijrochi on_site_washer.
-- Qisqa oqim: ochiq vazifani olish → yo‘lda → «Yetib keldik» → joyida buyum qo‘shish (nuqson ixtiyoriy) → «Yakunlash» (pul olindi yoki olinmadi; click/terminal cheki ixtiyoriy).
+- Qisqa oqim: ochiq vazifani olish → yo‘lda → «Yetib keldik» → joyida buyum qo‘shish (nuqson ixtiyoriy) → «Yakunlash» (pul olindi yoki olinmadi; Click cheki ixtiyoriy).
 - Buyumlar yo‘lda yozilmaydi — avval yetib kelinadi, keyin gilam/mebel ko‘rib kiritiladi. Ish jarayonida ham yangi buyum qo‘shiladi.
 - Jamoa default tashrif darajasida; kerak bo‘lsa bitta buyumda boshqa yuvuvchi.
 - Buyurtma sahifasidagi stepper va vaqt chizig‘i ham shu 4 qadam — sexdagi 10 qadam (qadoqlash, yetkazish) chiqmaydi.

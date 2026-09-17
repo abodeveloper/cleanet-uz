@@ -250,6 +250,16 @@ export function PlatformAboutPage() {
           copyable: true,
         }
       : null,
+    about?.contactTelegramChannel
+      ? {
+          key: 'telegram-channel',
+          icon: Send,
+          label: t('platformAbout.telegramChannelLabel'),
+          value: about.contactTelegramChannel,
+          href: telegramHref(about.contactTelegramChannel),
+          copyable: true,
+        }
+      : null,
     about?.contactEmail
       ? {
           key: 'email',

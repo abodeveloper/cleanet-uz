@@ -873,6 +873,39 @@ export class NotificationRouterService {
         const amount = this.metaAmount(event);
         const method = this.metaStr(event, 'paymentMethod');
         const isAdvance = event.metadata?.advance === true;
+        const online = event.metadata?.onlineClick === true;
+        const recipients = new Set(staff);
+        // Onlayn Click: havolani ochgan haydovchi/xodim ham bilishi kerak —
+        // aks holda kartada «kutilmoqda» qotib qoladi (SSE faqat xabar
+        // oluvchida vazifani yangilaydi).
+        const recordedBy = this.metaStr(event, 'recordedById');
+        if (online && recordedBy) recipients.add(recordedBy);
+
+        if (online) {
+          this.addAll(result, [...recipients], {
+            category: NotificationCategory.PAYMENT,
+            type: event.activityType,
+            title: isAdvance
+              ? `Mijoz Click orqali avans to‘ladi — #${n}`
+              : `Mijoz Click orqali to‘ladi — #${n}`,
+            body: facts(
+              amount ? formatSom(amount) : null,
+              customerLine,
+              'To‘lov avtomatik qabul qilindi.',
+            ),
+            data: data(
+              isAdvance
+                ? 'payment_received_click_advance'
+                : 'payment_received_click',
+              {
+                ...(amount ? { amount } : {}),
+                onlineClick: true,
+              },
+            ),
+          });
+          break;
+        }
+
         this.addAll(result, staff, {
           category: NotificationCategory.PAYMENT,
           type: event.activityType,
@@ -947,9 +980,82 @@ export class NotificationRouterService {
       // darhol ko'rinsin.
       case OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER:
       case OrderActivityType.PAYMENT_COLLECTED_BY_ON_SITE_WASHER: {
-        const staff = await this.recipients.financeStaffAndAdmins(companyId);
-        const tender = this.tenderLines(event);
+        // Onlayn Click: havola ochish/tahrir/bekor/muddat — bildirishnoma YO‘Q.
+        // Xodim QR ni o‘zi ko‘radi. Faqat mijoz to‘laganda (PAYMENT_RECEIVED)
+        // xabar boradi.
+        if (event.metadata?.onlineClick === true) {
+          break;
+        }
+
+        const staff = (
+          await this.recipients.financeStaffAndAdmins(companyId)
+        ).filter((id) => id !== event.performedById);
         const isAdvance = event.metadata?.advance === true;
+        const amount = this.metaAmount(event);
+        const method = this.metaStr(event, 'paymentMethod');
+
+        // Bekor: «oldi» xabari EMAS — alohida matn.
+        if (event.metadata?.cancelled === true) {
+          const title = isAdvance
+            ? `${who} avansni bekor qildi — #${n}`
+            : `${who} to'lovni bekor qildi — #${n}`;
+          const body = facts(
+            amount ? formatSom(amount) : null,
+            method ? `Usul: ${paymentMethodLabelUz(method)}` : null,
+            customerLine,
+            isAdvance ? 'Kutilayotgan avans olib tashlandi.' : null,
+          );
+          this.addAll(result, staff, {
+            category: NotificationCategory.PAYMENT,
+            type: event.activityType,
+            title,
+            body,
+            data: data(
+              isAdvance ? 'payment_advance_cancelled' : 'payment_cancelled',
+              {
+                ...(amount ? { amount } : {}),
+                ...(method ? { method } : {}),
+              },
+            ),
+          });
+          break;
+        }
+
+        // Tahrir: yangi yig‘ish emas — summa/usul o‘zgardi (qo‘lda avans/to‘lov).
+        if (event.metadata?.edited === true) {
+          const oldAmount = this.metaNum(event, 'oldAmount');
+          const title = isAdvance
+            ? `${who} avansni tahrirladi — #${n}`
+            : `${who} to'lovni tahrirladi — #${n}`;
+          const body = facts(
+            amount ? formatSom(amount) : null,
+            oldAmount != null &&
+              amount != null &&
+              Math.abs(oldAmount - Number(amount)) > 0.01
+              ? `Avval: ${formatSom(oldAmount)}`
+              : null,
+            method ? `Usul: ${paymentMethodLabelUz(method)}` : null,
+            customerLine,
+            isAdvance ? 'Kassa tasdig‘idan oldin yangilandi.' : null,
+          );
+          this.addAll(result, staff, {
+            category: NotificationCategory.PAYMENT,
+            type: event.activityType,
+            title,
+            body,
+            data: data(
+              isAdvance ? 'payment_advance_edited' : 'payment_edited',
+              {
+                ...(amount ? { amount } : {}),
+                ...(oldAmount != null ? { oldAmount } : {}),
+                ...(method ? { method } : {}),
+              },
+            ),
+          });
+          break;
+        }
+
+        const tender = this.tenderLines(event);
         const what = isAdvance ? 'avans' : "to'lov";
         const suffix = isAdvance ? '_advance' : '';
 
@@ -988,9 +1094,10 @@ export class NotificationRouterService {
         } else {
           // Bitta usul (avans yoki yakka to'lov).
           const single = tender[0];
-          const method = single?.method ?? this.metaStr(event, 'paymentMethod');
-          const isCash = (method as PaymentMethod) === PaymentMethod.CASH;
-          const amount = single?.amount ?? this.metaAmount(event);
+          const payMethod =
+            single?.method ?? this.metaStr(event, 'paymentMethod');
+          const isCash = (payMethod as PaymentMethod) === PaymentMethod.CASH;
+          const payAmount = single?.amount ?? this.metaAmount(event);
           const hasReceipt = single
             ? single.hasReceipt
             : !!this.metaStr(event, 'receiptUrl');
@@ -999,8 +1106,8 @@ export class NotificationRouterService {
             ? `${who} mijozdan naqd ${what} oldi — #${n}`
             : `${who} mijozdan ${what} oldi — #${n}`;
           body = facts(
-            amount ? formatSom(amount) : null,
-            isCash ? null : `Usul: ${paymentMethodLabelUz(method)}`,
+            payAmount ? formatSom(payAmount) : null,
+            isCash ? null : `Usul: ${paymentMethodLabelUz(payMethod)}`,
             customerLine,
             isCash
               ? 'Naqd pulni qabul qilganda tasdiqlang.'
@@ -1013,8 +1120,8 @@ export class NotificationRouterService {
             : hasReceipt
               ? `payment_collected_digital${suffix}`
               : `payment_collected_digital_noreceipt${suffix}`;
-          if (amount) extra.amount = amount;
-          if (method) extra.method = method;
+          if (payAmount) extra.amount = payAmount;
+          if (payMethod) extra.method = payMethod;
         }
 
         this.addAll(result, staff, {

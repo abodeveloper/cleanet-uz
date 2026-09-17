@@ -33,6 +33,7 @@ import {
   Loader2,
   Sparkles,
   MessageSquare,
+  CreditCard,
   Zap,
   type LucideIcon,
 } from "lucide-react";
@@ -70,7 +71,7 @@ import {
   useUploadCompanyLogo,
   useRemoveCompanyLogo,
 } from "@/modules/companies";
-import { FormInput, FormTextarea } from "@/components/forms";
+import { FormInput } from "@/components/forms";
 import {
   PageHeader,
   CompanyLogo,
@@ -81,6 +82,7 @@ import {
 import {
   PlatformAiTab,
   PlatformBotTab,
+  PlatformClickTab,
   PlatformContactsTab,
   PlatformSmsTab,
 } from "@/components/platform";
@@ -95,6 +97,7 @@ import { SubscriptionSettingsPanel } from "@/components/subscription/Subscriptio
 import { PlatformSubscriptionRulesTab } from "@/components/platform/PlatformSubscriptionRulesTab";
 import { NotificationSettingsTab } from "@/components/notifications/NotificationSettingsTab";
 import { TelephonySettingsTab } from "@/components/telephony/TelephonySettingsTab";
+import { CompanyClickSettingsTab } from "@/components/company-click/CompanyClickSettingsTab";
 import { PayrollRatesTab } from "@/components/payroll/PayrollRatesTab";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -208,6 +211,7 @@ const TIMING_GROUPS = [
       // Yo'qotish tergovi muddati ham shu guruhda: qiymatning yagona
       // ta'siri — eslatma qachon ketishi.
       "loss_investigation_days",
+      "click_link_minutes",
     ],
   },
   {
@@ -239,6 +243,7 @@ const TIMING_LIMITS: Record<string, { min: number; max: number }> = {
   promise_notice_days: { min: 0, max: 14 },
   quality_call_hour: { min: 0, max: 23 },
   loss_investigation_days: { min: 0, max: 60 },
+  click_link_minutes: { min: 0, max: 1440 },
   express_wait_minutes: { min: 5, max: 480 },
   express_stage_minutes: { min: 5, max: 1440 },
   urgent_wait_minutes: { min: 5, max: 480 },
@@ -267,6 +272,7 @@ const TIMING_DEFAULTS: Record<(typeof TIMING_FIELDS)[number], number> = {
   promise_notice_days: 1,
   quality_call_hour: 10,
   loss_investigation_days: 3,
+  click_link_minutes: 60,
   express_wait_minutes: 20,
   express_stage_minutes: 45,
   urgent_wait_minutes: 10,
@@ -635,6 +641,7 @@ export function SettingsPage() {
         "subscription",
         "customer-bot",
         "telephony",
+        "company-click",
       ] as const)
     : isSuperAdmin
       ? ([
@@ -646,6 +653,7 @@ export function SettingsPage() {
           "platform-rules",
           "platform-ai",
           "platform-sms",
+          "platform-click",
         ] as const)
       : (["profile", "password", "telegram"] as const);
   const [tab, setTab] = useUrlTabs(
@@ -949,6 +957,12 @@ export function SettingsPage() {
               {t("settings.tabs.telephony")}
             </TabsTrigger>
           )}
+          {isCompanyAdmin && (
+            <TabsTrigger value="company-click" className={settingsNavItem}>
+              <CreditCard className="size-4 shrink-0" />
+              {t("settings.tabs.companyClick")}
+            </TabsTrigger>
+          )}
           {isSuperAdmin && (
             <span role="presentation" className={settingsNavGroup}>
               {t("settings.groups.platform")}
@@ -982,6 +996,12 @@ export function SettingsPage() {
             <TabsTrigger value="platform-sms" className={settingsNavItem}>
               <MessageSquare className="size-4 shrink-0" />
               {t("settings.tabs.platformSms")}
+            </TabsTrigger>
+          )}
+          {isSuperAdmin && (
+            <TabsTrigger value="platform-click" className={settingsNavItem}>
+              <CreditCard className="size-4 shrink-0" />
+              {t("settings.tabs.platformClick")}
             </TabsTrigger>
           )}
         </TabsList>
@@ -1302,6 +1322,12 @@ export function SettingsPage() {
           {isSuperAdmin && (
             <TabsContent value="platform-sms" className="mt-0">
               <PlatformSmsTab />
+            </TabsContent>
+          )}
+
+          {isSuperAdmin && (
+            <TabsContent value="platform-click" className="mt-0">
+              <PlatformClickTab />
             </TabsContent>
           )}
 
@@ -2179,6 +2205,12 @@ export function SettingsPage() {
           {isCompanyAdmin && (
             <TabsContent value="telephony" className="mt-0">
               <TelephonySettingsTab />
+            </TabsContent>
+          )}
+
+          {isCompanyAdmin && (
+            <TabsContent value="company-click" className="mt-0">
+              <CompanyClickSettingsTab />
             </TabsContent>
           )}
         </div>

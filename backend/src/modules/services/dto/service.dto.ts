@@ -8,7 +8,10 @@ import {
   Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ServiceUnitType } from '../../../common/enums';
+import {
+  ServiceFulfillmentScope,
+  ServiceUnitType,
+} from '../../../common/enums';
 
 export class CreateServiceDto {
   @ApiProperty()
@@ -24,6 +27,14 @@ export class CreateServiceDto {
   @ApiProperty({ enum: ServiceUnitType })
   @IsEnum(ServiceUnitType)
   unitType: ServiceUnitType;
+
+  @ApiPropertyOptional({
+    enum: ServiceFulfillmentScope,
+    description: 'Sex / joyida / ikkalasi',
+  })
+  @IsOptional()
+  @IsEnum(ServiceFulfillmentScope)
+  fulfillmentScope?: ServiceFulfillmentScope;
 
   @ApiPropertyOptional({ description: "Yuvuvchiga shu xizmat uchun haq" })
   @IsOptional()
@@ -60,6 +71,11 @@ export class UpdateServiceDto {
   @IsOptional()
   @IsEnum(ServiceUnitType)
   unitType?: ServiceUnitType;
+
+  @ApiPropertyOptional({ enum: ServiceFulfillmentScope })
+  @IsOptional()
+  @IsEnum(ServiceFulfillmentScope)
+  fulfillmentScope?: ServiceFulfillmentScope;
 
   @ApiPropertyOptional({ description: "Yuvuvchiga shu xizmat uchun haq" })
   @IsOptional()

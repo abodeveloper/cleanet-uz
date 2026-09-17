@@ -273,7 +273,8 @@ function ScheduleReadyCard({ order }: { order: OperatorReadyOrder }) {
               totalAmount={order.totalAmount}
               paidAmount={order.paidAmount}
               waivedAmount={order.waivedAmount}
-              advanceTotal={order.advanceTotal}
+              paidCashAmount={order.paidCashAmount}
+              paidClickAmount={order.paidClickAmount}
             />
           </View>
         ) : null}

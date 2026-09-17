@@ -14,6 +14,7 @@ export type PlatformAboutView = {
   supportPhone: string | null;
   salesPhone: string | null;
   contactTelegram: string | null;
+  contactTelegramChannel: string | null;
   contactEmail: string | null;
   contactInstagram: string | null;
   contactFacebook: string | null;
@@ -36,6 +37,14 @@ export type EskizPlatformConfig = {
   email: string | null;
   password: string | null;
   from: string;
+};
+
+export type ClickPlatformConfig = {
+  enabled: boolean;
+  merchantId: string | null;
+  serviceId: string | null;
+  merchantUserId: string | null;
+  secretKey: string | null;
 };
 
 @Injectable()
@@ -109,6 +118,7 @@ export class PlatformSettingsService {
         !row.eskizEmail &&
         !row.eskizPassword &&
         Boolean(eskizEnv.email && eskizEnv.password),
+      ...(await this.clickPublicFields(row)),
       ...this.resolveContacts(row),
       subscriptionTrialDays: row.subscriptionTrialDays,
       subscriptionWarnDays: row.subscriptionWarnDays,
@@ -193,6 +203,31 @@ export class PlatformSettingsService {
         );
       }
     }
+    if (dto.clickEnabled !== undefined) {
+      row.clickEnabled = Boolean(dto.clickEnabled);
+    }
+    if (dto.clickMerchantId !== undefined) {
+      row.clickMerchantId = this.normalizeOptionalText(dto.clickMerchantId, 64);
+    }
+    if (dto.clickServiceId !== undefined) {
+      row.clickServiceId = this.normalizeOptionalText(dto.clickServiceId, 64);
+    }
+    if (dto.clickMerchantUserId !== undefined) {
+      row.clickMerchantUserId = this.normalizeOptionalText(
+        dto.clickMerchantUserId,
+        64,
+      );
+    }
+    if (dto.clickSecretKey !== undefined) {
+      if (dto.clickSecretKey === '') {
+        row.clickSecretKey = null;
+      } else {
+        const k = dto.clickSecretKey.trim();
+        if (k && !k.includes('•') && !k.includes('*')) {
+          row.clickSecretKey = k;
+        }
+      }
+    }
 
     if (dto.supportPhone !== undefined) {
       row.supportPhone = this.normalizeOptionalText(dto.supportPhone, 50);
@@ -203,6 +238,11 @@ export class PlatformSettingsService {
     if (dto.contactTelegram !== undefined) {
       const handle = dto.contactTelegram?.trim().replace(/^@/, '') || null;
       row.contactTelegram = handle ? `@${handle}` : null;
+    }
+    if (dto.contactTelegramChannel !== undefined) {
+      const handle =
+        dto.contactTelegramChannel?.trim().replace(/^@/, '') || null;
+      row.contactTelegramChannel = handle ? `@${handle}` : null;
     }
     if (dto.contactEmail !== undefined) {
       row.contactEmail = this.normalizeOptionalText(dto.contactEmail, 255);
@@ -297,8 +337,71 @@ export class PlatformSettingsService {
     };
   }
 
+  /** Runtime: DB birinchi, env zaxira. Tenant obuna to‘lovi (Click). */
+  async getClickConfig(): Promise<ClickPlatformConfig> {
+    const row = await this.getOrCreate();
+    const env = this.envClick();
+    return {
+      enabled: row.clickEnabled,
+      merchantId: row.clickMerchantId?.trim() || env.merchantId,
+      serviceId: row.clickServiceId?.trim() || env.serviceId,
+      merchantUserId: row.clickMerchantUserId?.trim() || env.merchantUserId,
+      secretKey: row.clickSecretKey?.trim() || env.secretKey,
+    };
+  }
+
+  /** Click to‘liq sozlangan va yoqilganmi (checkout uchun). */
+  async isClickCheckoutReady(): Promise<boolean> {
+    const cfg = await this.getClickConfig();
+    return Boolean(
+      cfg.enabled && cfg.merchantId && cfg.serviceId && cfg.secretKey,
+    );
+  }
+
   invalidateCache() {
     this.cache = null;
+  }
+
+  private async clickPublicFields(row: PlatformSettings) {
+    const env = this.envClick();
+    const merchantId = row.clickMerchantId?.trim() || env.merchantId;
+    const serviceId = row.clickServiceId?.trim() || env.serviceId;
+    const merchantUserId =
+      row.clickMerchantUserId?.trim() || env.merchantUserId;
+    const secretKey = row.clickSecretKey?.trim() || env.secretKey;
+    const configured = Boolean(merchantId && serviceId && secretKey);
+    const publicApiBaseUrl = await this.getPublicApiBaseUrl();
+    return {
+      clickEnabled: row.clickEnabled,
+      clickConfigured: configured,
+      clickMerchantId: merchantId || null,
+      clickServiceId: serviceId || null,
+      clickMerchantUserId: merchantUserId || null,
+      clickSecretKeyHint: secretKey ? this.mask(secretKey) : null,
+      usingClickEnvFallback:
+        !row.clickMerchantId &&
+        !row.clickServiceId &&
+        !row.clickSecretKey &&
+        Boolean(env.merchantId && env.serviceId && env.secretKey),
+      clickWebhookUrl: publicApiBaseUrl
+        ? `${publicApiBaseUrl}/click/webhook`
+        : null,
+    };
+  }
+
+  private envClick(): {
+    merchantId: string | null;
+    serviceId: string | null;
+    merchantUserId: string | null;
+    secretKey: string | null;
+  } {
+    return {
+      merchantId: this.config.get<string>('CLICK_MERCHANT_ID')?.trim() || null,
+      serviceId: this.config.get<string>('CLICK_SERVICE_ID')?.trim() || null,
+      merchantUserId:
+        this.config.get<string>('CLICK_MERCHANT_USER_ID')?.trim() || null,
+      secretKey: this.config.get<string>('CLICK_SECRET_KEY')?.trim() || null,
+    };
   }
 
   private envTelegram(): TelegramPlatformConfig {
@@ -372,6 +475,7 @@ export class PlatformSettingsService {
       supportPhone: this.optionalText(row.supportPhone),
       salesPhone: this.optionalText(row.salesPhone),
       contactTelegram: this.optionalText(row.contactTelegram),
+      contactTelegramChannel: this.optionalText(row.contactTelegramChannel),
       contactEmail: this.optionalText(row.contactEmail),
       contactInstagram: this.optionalText(row.contactInstagram),
       contactFacebook: this.optionalText(row.contactFacebook),

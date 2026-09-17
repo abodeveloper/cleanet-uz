@@ -56,22 +56,38 @@ export function InfoCallout({
 }) {
   const v = TONE[tone];
   const Icon = icon ?? v.Icon;
+  // Sarlavhasiz qisqa matn — ikonka matn bilan vertikal markazda
+  // (chap chetdan chiqadi, gorizontal markazlanmaydi).
+  const compact =
+    !title && (typeof children === 'string' || typeof children === 'number');
 
   return (
     <div
       role="note"
-      className={cn('flex gap-3 rounded-xl border px-3.5 py-3.5', v.shell, className)}
+      className={cn(
+        'flex gap-3 rounded-xl border px-3.5 py-3.5',
+        compact ? 'items-center' : 'items-start',
+        v.shell,
+        className,
+      )}
     >
       <span
         className={cn(
-          'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg',
+          'flex size-8 shrink-0 items-center justify-center rounded-lg',
+          !compact && 'mt-0.5',
           v.iconWrap,
         )}
         aria-hidden
       >
         <Icon className="size-4" strokeWidth={1.75} />
       </span>
-      <div className={cn('min-w-0 flex-1 space-y-1.5 text-xs leading-relaxed', v.text)}>
+      <div
+        className={cn(
+          'min-w-0 flex-1 space-y-1.5 text-xs leading-relaxed',
+          compact && 'text-sm',
+          v.text,
+        )}
+      >
         {title ? (
           <p className={cn('text-sm font-medium leading-snug', v.title)}>{title}</p>
         ) : null}

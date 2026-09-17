@@ -2,7 +2,9 @@ import {
   ArrayMaxSize,
   IsArray,
   IsEnum,
+  IsIn,
   IsISO8601,
+  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
@@ -32,10 +34,11 @@ export class TenderLineDto {
   @Min(0.01)
   amount: number;
 
-  // Chek (kvitansiya) rasmi — click/terminal uchun ixtiyoriy
+  /** Click — chek rasmi majburiy; naqd uchun saqlanmaydi. */
   @ApiPropertyOptional()
-  @IsOptional()
+  @ValidateIf((o: TenderLineDto) => o.paymentMethod !== PaymentMethod.CASH)
   @IsString()
+  @IsNotEmpty({ message: 'Click to\'lovi uchun chek majburiy' })
   @MaxLength(500)
   receiptUrl?: string;
 }
@@ -106,7 +109,7 @@ export class CollectPaymentDto extends WaiverFieldsDto {
   // Bo'sh massiv = to'lovsiz yopish (qolgan summa qarzga yoziladi).
   @ApiProperty({ type: [TenderLineDto] })
   @IsArray()
-  @ArrayMaxSize(3)
+  @ArrayMaxSize(2)
   @ValidateNested({ each: true })
   @Type(() => TenderLineDto)
   lines: TenderLineDto[];
@@ -123,7 +126,7 @@ export class CompleteOrderDto extends WaiverFieldsDto {
   // Bo'sh massiv = to'liq qarzga yopish.
   @ApiProperty({ type: [TenderLineDto] })
   @IsArray()
-  @ArrayMaxSize(3)
+  @ArrayMaxSize(2)
   @ValidateNested({ each: true })
   @Type(() => TenderLineDto)
   lines: TenderLineDto[];
@@ -134,21 +137,39 @@ export class CompleteOrderDto extends WaiverFieldsDto {
   debtDueAt?: string;
 }
 
+/**
+ * Avans — yetkazishdagi kabi aralash tender (`lines`) yoki eski bitta
+ * `amount`+`paymentMethod` (tahrir / eski mijoz). Buyurtma yopilmaydi.
+ */
 export class CollectAdvanceDto {
-  // Avans summasi (istalgan miqdor). Buyurtma yopilmaydi.
-  @ApiProperty()
+  @ApiPropertyOptional({ type: [TenderLineDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(2)
+  @ValidateNested({ each: true })
+  @Type(() => TenderLineDto)
+  lines?: TenderLineDto[];
+
+  @ApiPropertyOptional()
+  @ValidateIf((o: CollectAdvanceDto) => !(o.lines && o.lines.length > 0))
   @IsNumber()
   @Min(0.01)
-  amount: number;
+  amount?: number;
 
-  @ApiProperty({ enum: PaymentMethod })
+  @ApiPropertyOptional({ enum: PaymentMethod })
+  @ValidateIf((o: CollectAdvanceDto) => !(o.lines && o.lines.length > 0))
   @IsEnum(PaymentMethod)
-  paymentMethod: PaymentMethod;
+  paymentMethod?: PaymentMethod;
 
-  // Chek (kvitansiya) rasmi — click/terminal uchun ixtiyoriy
+  /** Bitta usul rejimida — Click uchun chek majburiy. */
   @ApiPropertyOptional()
-  @IsOptional()
+  @ValidateIf(
+    (o: CollectAdvanceDto) =>
+      !(o.lines && o.lines.length > 0) &&
+      o.paymentMethod !== PaymentMethod.CASH,
+  )
   @IsString()
+  @IsNotEmpty({ message: 'Click to\'lovi uchun chek majburiy' })
   @MaxLength(500)
   receiptUrl?: string;
 }
@@ -162,7 +183,7 @@ export class ConfirmDriverHandoverDto {
 /**
  * Bitta to'lovni kassada qabul qilish.
  * `amount` — faqat naqd uchun qisman qabul (ixtiyoriy). Berilmasa — to'liq.
- * Click/terminal to'liq tasdiq — `confirm-handover`; farq/rad — `resolve-digital-handover`.
+ * Click to'liq tasdiq — `confirm-handover`; farq/rad — `resolve-digital-handover`.
  */
 export class ConfirmHandoverDto {
   @ApiPropertyOptional({
@@ -177,7 +198,7 @@ export class ConfirmHandoverDto {
 }
 
 /**
- * Click/terminal: tasdiqlangan summa + farq sababi.
+ * Click: tasdiqlangan summa + farq sababi.
  * verifiedAmount = 0 → to‘liq rad; claimed dan kam → qisman.
  */
 export class ResolveDigitalHandoverDto {
@@ -225,8 +246,20 @@ export class RepayDebtDto extends WaiverFieldsDto {
   @ApiPropertyOptional({ type: [TenderLineDto] })
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(3)
+  @ArrayMaxSize(2)
   @ValidateNested({ each: true })
   @Type(() => TenderLineDto)
   lines?: TenderLineDto[];
+}
+
+/** Click Prepare bor, Complete yo‘q — qo‘lda yoki Merchant API bilan yakunlash. */
+export class ReconcileClickPaymentDto {
+  @ApiPropertyOptional({
+    enum: ['auto', 'confirm', 'reject'],
+    description:
+      'auto — Click’dan so‘raydi; confirm/reject — kabinetga qarab qo‘lda',
+  })
+  @IsOptional()
+  @IsIn(['auto', 'confirm', 'reject'])
+  action?: 'auto' | 'confirm' | 'reject';
 }

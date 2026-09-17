@@ -1,5 +1,5 @@
 export type PayModel = 'per_unit' | 'percent';
-export type WageType = 'monthly' | 'daily';
+export type WageType = 'monthly' | 'daily' | 'none';
 export type PayrollScope = 'period' | 'worker';
 export type RewashPenaltyMode =
   | 'per_return'
@@ -20,6 +20,7 @@ export interface PayrollSettings {
   payModel: PayModel;
   washerPercent: string;
   packagerPercent: string;
+  onSiteWasherPercent: string;
   driverPickupPercent: string;
   driverDeliveryPercent: string;
   operatorCommissionPercent: string;
@@ -56,13 +57,22 @@ export interface CompensationServiceRate {
   serviceName: string;
   unitType: 'sq_meter' | 'piece' | 'kg';
   rate: number;
+  /** Kompaniya katalogidagi stavka (solishtirish uchun). */
+  companyRate?: number;
+  /** Shu xodim uchun alohida belgilangan. */
+  overridden?: boolean;
+  /** Menejer: qadoqlash stavkasi. */
+  packRate?: number;
+  companyPackRate?: number;
+  packOverridden?: boolean;
 }
 
-/** Admin ko'rinishi: xizmat va ikki rol uchun tariflar. */
+/** Admin ko'rinishi: xizmat va rollar uchun tariflar. */
 export interface ServiceRateRow {
   serviceId: string;
   serviceName: string;
   unitType: 'sq_meter' | 'piece' | 'kg';
+  fulfillmentScope?: 'workshop' | 'on_site' | 'both';
   washerRate: number;
   packagerRate: number;
   onSiteWasherRate: number;

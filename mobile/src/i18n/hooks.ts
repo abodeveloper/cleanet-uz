@@ -80,7 +80,6 @@ export function useLabels() {
       payment: {
         cash: t('payment.cash'),
         click: t('payment.click'),
-        terminal: t('payment.terminal'),
       } as Record<string, string>,
       subscriptionStatuses: (
         ['trial', 'active', 'suspended', 'cancelled'] as const
@@ -126,7 +125,6 @@ export function useLabels() {
       paymentMethods: [
         { value: 'cash', label: t('payment.cash') },
         { value: 'click', label: t('payment.click') },
-        { value: 'terminal', label: t('payment.terminal') },
       ],
       expenseStatus: {
         pending: t('expenses.status.pending'),

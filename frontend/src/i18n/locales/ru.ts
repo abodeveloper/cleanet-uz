@@ -34,7 +34,7 @@ export const ru: TranslationSchema = {
     waiver_rejected: 'Штраф за списание',
     rewash: 'Перестирка',
     cash_shortage: 'Недостача в кассе',
-    payment_discrepancy: 'Штраф за Click/терминал',
+    payment_discrepancy: 'Штраф за Click',
     late_logistics: 'Просроченная доставка',
     lost_item: 'Утеря изделия',
     quality: 'Качество',
@@ -46,7 +46,7 @@ export const ru: TranslationSchema = {
       rewash: 'Автоматический штраф за перестирку',
       cash_shortage: 'Расхождение по наличным или кассе',
       payment_discrepancy:
-        'Расхождение записи Click/терминала и чека — списывается со счёта как штраф',
+        'Расхождение записи Clickа и чека — списывается со счёта как штраф',
       late_logistics: 'Просрочка при заборе или доставке',
       lost_item: 'Изделие утеряно или не доставлено',
       quality: 'Работа не соответствует требованиям качества',
@@ -340,7 +340,7 @@ export const ru: TranslationSchema = {
     },
     payments: {
       handoverConfirmed: 'Наличные приняты, заказ закрыт',
-      digitalHandoverResolved: 'Click/терминал проверен',
+      digitalHandoverResolved: 'Click проверен',
       refunded: 'Платёж возвращён',
       driverHandoverConfirmed: 'Все наличные водителя приняты',
       advanceCollected: 'Аванс принят',
@@ -592,6 +592,7 @@ export const ru: TranslationSchema = {
   nav: {
     platformOutbox: 'Очередь событий',
     platformAudit: 'Журнал платформы',
+    platformPayments: 'Платежи подписки',
     platformAuditShort: 'Журнал',
     menu: 'Меню',
     dashboard: 'Главная',
@@ -1133,7 +1134,7 @@ export const ru: TranslationSchema = {
       returnsInitiatedSub: 'Отправил на перестирку: {{count}}',
       byMethodCash: 'Наличные',
       byMethodClick: 'Click',
-      byMethodTerminal: 'Терминал',
+      byMethodTerminal: 'Click',
       compareTitle: 'Сравнение сотрудников друг с другом',
       compareIntro:
         'Кто больше поработал, у кого лучше качество и какая доля в команде — видно здесь.',
@@ -1693,6 +1694,8 @@ export const ru: TranslationSchema = {
       'У {{count}} услуг(и) нет ставки — за них не начислится.',
     serviceRatesEmpty: 'Нет активных услуг. Сначала добавьте в «Услуги».',
     rateNotSet: 'Не задан',
+    rateWorkshopOnly: 'Только цех',
+    rateOnSiteOnly: 'Только на месте',
     driver: 'Водитель',
     driverHint:
       'Процент от суммы заказа. Начисление только после доставки. Только доставка — оставьте забор = 0.',
@@ -1741,18 +1744,55 @@ export const ru: TranslationSchema = {
   compensationPlan: {
     title: 'План компенсации',
     open: 'Компенсация',
+    edit: 'Настроить',
+    summaryHint: 'Базовый оклад и ставки за работу — сохранённые значения',
     completedOnlyNote:
       'Тариф / % — только по доставленным заказам. Оклад считается отдельно.',
     wageType: 'Тип оплаты',
-    monthly: 'Месячный (оклад)',
+    monthly: 'Месячный',
     daily: 'Дневной',
+    none: 'Только работа',
+    monthlyHint: 'Фиксированный оклад за месяц',
+    dailyHint: 'Фиксированная ставка за рабочий день',
+    noneHint:
+      'Оклада нет — оплачивается только выполненная работа (ставка или процент)',
     baseMonthly: 'Базовый оклад',
     dailyRate: 'Дневная ставка',
+    basePanelHint: 'При закрытии периода добавляется пропорционально',
+    ratesTitle: 'Ставки за работу',
+    ratesCompanyHint: 'Берутся из настроек компании',
+    ratesCustomHint: 'Отдельные значения только для этого сотрудника',
     inheritRates: 'Ставки компании',
     inheritRatesHint: 'Снимите галочку, чтобы задать индивидуальные ставки.',
+    inheritBadge: 'Ставки компании',
+    customBadge: 'Индивидуальные',
     unitRatesOnService:
       'Тарифы мойщика и упаковщика задаются у каждой услуги в разделе «Услуги». Здесь указывается только доля для процентной модели.',
+    unitRatesCustomHint:
+      'Ставки по услугам только для этого сотрудника. Пустое поле = 0 — начисления не будет.',
+    unitRatesEmpty:
+      'Нет активных услуг или ставки не заданы. Сначала укажите тарифы в разделе «Услуги».',
+    companyRateHint: 'Компания: {{rate}} /{{unit}}',
     percent: 'Доля в процентах',
+    percentWash: 'Процент за мойку',
+    percentPackHint:
+      'За упаковку берётся процент упаковщика из настроек компании (менеджер делает обе работы).',
+    unitRatesDualHint:
+      'Отдельные ставки за мойку и упаковку по каждой услуге. Пусто = 0.',
+    sideWash: 'Мойка',
+    sidePack: 'Упаковка',
+    roleHintCashier:
+      'Кассир — только оклад или дневная ставка. Нет процента/ставки за заказы.',
+    roleHintAdmin:
+      'Руководитель — в основном оклад/день. Работа в цехе оплачивается по тарифам компании (здесь не настраивается).',
+    roleHintManager:
+      'Менеджер — возможен оклад; отдельно начисляется за мойку и упаковку.',
+    roleHintDriver:
+      'Водитель — оклад + % за забор/доставку (с завершённого заказа).',
+    roleHintOperator:
+      'Оператор — оклад + комиссия / фиксировано за заказ.',
+    roleHintUnit:
+      'Оклад необязателен; основной доход — выполненная работа (ставка или %).',
     minOrderAmount: 'Минимальная сумма заказа',
     minOrderAmountHint: 'Только для оператора: если общая сумма заказа меньше, за этот заказ начисления нет. 0 — порога нет.',
     pendingBonus: 'Ручной бонус',
@@ -1819,7 +1859,7 @@ export const ru: TranslationSchema = {
       title: 'Остатки денег',
       description: 'Сколько денег у вас сейчас и где.',
       total: 'Всего денег',
-      totalHint: 'Ваши деньги: наличные, Click, терминал и банк — вместе',
+      totalHint: 'Ваши деньги: наличные, Click и банк — вместе',
       moneyTitle: 'Денежные счета',
       owedTitle: 'Долги',
       owedNote: 'Это не ваши деньги: это то, что вы должны.',
@@ -1846,7 +1886,7 @@ export const ru: TranslationSchema = {
       account: {
         cash: 'Наличные',
         click: 'Click',
-        terminal: 'Терминал',
+        terminal: 'Click',
         bank: 'Банк/сейф',
         revenue: 'Доход',
         operating_expense: 'Расходы',
@@ -1910,7 +1950,7 @@ export const ru: TranslationSchema = {
       yesterday: 'Вчера',
       formulaTitle: 'Расчёт наличных',
       formulaHint:
-        'Здесь считаются только НАЛИЧНЫЕ. Click и терминал отдельно — они не попадают в кассу. Если отдали деньги в банк/владельцу, используйте кнопку «Изъять деньги».',
+        'Здесь считаются только НАЛИЧНЫЕ. Click отдельно — он не попадает в кассу. Если отдали деньги в банк/владельцу, используйте кнопку «Изъять деньги».',
       cashIn: 'Наличный приход',
       totalIncome: 'Весь приход',
       expenses: 'Расходы (без зарплаты)',
@@ -2304,7 +2344,7 @@ export const ru: TranslationSchema = {
       title: 'Статусы платежей',
       intro: 'Каждый приход (платёж, полученный от клиента) находится в одном из следующих статусов.',
       pending: 'Платёж получен, но ещё не подтверждён (например, наличные у водителя ждут сдачи в кассу). Это не долг клиента — обязательство водителя перед кассой.',
-      completed: 'Платёж подтверждён в кассе (наличные приняты или click/терминал проверены).',
+      completed: 'Платёж подтверждён в кассе (наличные приняты или Click проверены).',
       failed: 'Платёж не прошёл или был отменён.',
       refunded: 'Платёж возвращён клиенту.',
     },
@@ -2343,12 +2383,65 @@ export const ru: TranslationSchema = {
   payment: {
     cash: 'Наличные',
     click: 'Click',
-    terminal: 'Terminal',
+    payme: 'Payme',
     tender: {
       addMethod: 'Добавить способ',
       entered: 'Введено',
-      receiptHint: 'Чек click/терминал — необязательно',
+      left: 'Осталось',
+      receiptHint: 'Чек Click — загрузите фото',
+      receiptRequired: 'Для оплаты Click чек обязателен',
       emptyHint: 'Закрытие без оплаты — остаток спишется в долг.',
+      unboundedHint: 'Любая сумма — итог ещё не известен',
+      optionalCashHint:
+        'Оставьте пустым — только онлайн-оплата. Если взяли наличные — укажите сумму.',
+      optionalCashUnbounded:
+        'Необязательно — итог ещё не известен, укажите только полученные наличные.',
+      optionalCashPlaceholder: 'Сумма наличными (необязательно)',
+    },
+    clickOnline: {
+      title: 'Оплата через Click',
+      hint: 'Остаток: {{remaining}}. Дайте клиенту QR или ссылку.',
+      advanceTitle: 'Аванс — через Click',
+      advanceHint:
+        'Остаток: {{remaining}}. Дайте QR/ссылку; аванс запишется после оплаты.',
+      advanceUnboundedHint:
+        'Итог ещё не известен — введите примерную сумму и создайте ссылку Click.',
+      tenderCashOnly:
+        'Наличные необязательны. Только Click — используйте ссылку выше.',
+      cashOptional: 'Наличные (необязательно)',
+      cashAmountLabel: 'Сумма наличными (необязательно)',
+      cashEmptyHint:
+        'Без наличных — всю сумму возьмите через ссылку Click.',
+      advanceCashHint:
+        'Только Click — оставьте наличные пустыми и создайте ссылку выше.',
+      noRoom:
+        'Наличные уже покрывают весь остаток — уменьшите наличные для Click.',
+      amountTooHigh: 'Сумма не должна превышать остаток ({{remaining}})',
+      createLink: 'Создать ссылку',
+      createLinkHint:
+        'После создания ссылки покажите клиенту QR. Аванс запишется после оплаты.',
+      amountRequired: 'Введите сумму',
+      created: 'Ссылка Click готова',
+      linkCopied: 'Ссылка скопирована',
+      linkCopyFailed: 'Не удалось скопировать',
+      afterCreate: 'После оплаты заказ обновится сам.',
+      validForMinutes: 'Оплатите примерно за {{minutes}} мин.',
+      reconcileConfirmed: 'Оплата Click подтверждена',
+      reconcileRejected: 'Ссылка Click закрыта',
+      reconcileUnchanged: 'Click пока не ответил — проверьте позже',
+      waitingConfirm: 'Ожидаем подтверждение Click…',
+      refreshStatus: 'Проверить статус',
+      showQrHint: 'Покажите этот QR клиенту или отправьте ссылку.',
+      linkAmount: 'Сумма: {{amount}}',
+      copyLink: 'Скопировать ссылку',
+      openLink: 'Открыть ссылку',
+      tapToShowQr: 'Показать QR',
+      changeAmount: 'Изменить сумму',
+      changeAmountDesc:
+        'С новой суммой создаётся новая ссылка Click — старый QR перестанет работать.',
+      recreateLink: 'Создать новую ссылку',
+      chooseProvider: 'Онлайн-оплата',
+      paymeSoon: 'Скоро',
     },
     leftover: {
       title: 'Остаток: {{amount}}',
@@ -2380,7 +2473,9 @@ export const ru: TranslationSchema = {
       presetAllWaiveDesc: '{{amount}} будет списано',
       presetAllDebtTitle: 'Всё в долг',
       presetAllDebtDesc: '{{amount}} в долг',
-      customAmountLabel: 'Другая сумма',
+      customAmountLabel: 'Сумма списания',
+      customWaiveHint:
+        'Эта сумма списывается — остаток автоматически в долг (не более: {{max}})',
       allToDebt: 'Всё в долг',
       asDebt: 'Оставить в долг',
       asDebtHint: 'Клиент оплатит позже',
@@ -2392,11 +2487,21 @@ export const ru: TranslationSchema = {
     },
     collect: {
       modeCollect: 'Деньги получены',
-      modeCollectHint: 'Принято наличными, Click или терминалом',
+      modeCollectHint: 'Принято наличными или Click',
+      modeCollectHintOnline:
+        'Создайте ссылку Click и дождитесь. После оплаты можно снова Click на остаток — или наличные / долг / списание.',
       modeNone: 'Деньги не получены',
       modeNoneHint: 'Клиент сейчас не платит — {{amount}} в долг или списание',
       noneBanner:
         'Деньги не получены — в кассу сдавать нечего. Ниже оставьте {{amount}} в долг, спишите или разделите оба варианта.',
+      noneCancelsClick:
+        'Открытая ссылка Click ({{amount}}) закроется при подтверждении — отменять вручную не нужно.',
+      waitForClick:
+        'Ожидаем Click — наличные и долг/списание закрыты. После оплаты снова можно Click на остаток. Если не платит — «Деньги не получены».',
+      waitBlocksConfirm:
+        'Оплата Click ещё не пришла. Подождите, отмените ссылку или выберите «Деньги не получены».',
+      anotherClickHint:
+        'Остаток: {{amount}}. Можно создать ещё одну ссылку Click — или ниже наличные / долг / списание.',
     },
   },
   services: {
@@ -2765,7 +2870,7 @@ export const ru: TranslationSchema = {
       expenses: 'Сумма утверждённых расходов.',
       revenueCash: 'Доход от наличных платежей.',
       revenueClick: 'Доход от платежей Click.',
-      revenueTerminal: 'Доход от терминальных платежей.',
+      revenueTerminal: 'Доход от платежей Click.',
       waivers: 'Сумма списанного (прощённого) долга.',
       onSitePool: 'Задачи на стирку на месте в очереди — не назначены.',
       onSiteAssigned: 'Назначенные вам задачи на месте.',
@@ -2863,7 +2968,7 @@ export const ru: TranslationSchema = {
     pendingCash: 'Наличные не сданы в кассу',
     pendingCashHint: 'Наличные, полученные от клиента, ещё не сданы в кассу предприятия',
     pendingConfirmation: 'Платёж не подтверждён',
-    pendingConfirmationHint: 'Безналичный платёж (Click/терминал) записан — ожидает подтверждения',
+    pendingConfirmationHint: 'Безналичный платёж (Click) записан — ожидает подтверждения',
     payment: {
       unpriced: 'Счёт не выставлен',
       settled: 'Полностью',
@@ -2881,7 +2986,7 @@ export const ru: TranslationSchema = {
       productHoldNote: 'Изделие: {{status}}',
       cashLine: 'Наличные · {{amount}}',
       clickLine: 'Click · {{amount}}',
-      terminalLine: 'Terminal · {{amount}}',
+      terminalLine: 'Click · {{amount}}',
     },
     progress: {
       washing: '{{done}}/{{total}} стирается',
@@ -3538,6 +3643,15 @@ export const ru: TranslationSchema = {
       debtRepaid: 'Погашение долга: {{amount}} ({{method}})',
       amountWaived: 'Списано: {{amount}} — {{reason}}',
       paymentCollectedByDriver: 'Водитель принял оплату: {{amount}} ({{method}})',
+      advanceEdited: 'Аванс изменён: {{amount}} ({{method}})',
+      paymentEdited: 'Оплата изменена: {{amount}} ({{method}})',
+      onlineAdvanceCreated: 'Открыта ссылка аванса Click: {{amount}}',
+      onlineAdvanceEdited: 'Сумма аванса Click изменена: {{amount}}',
+      onlineAdvanceCancelled: 'Ссылка аванса Click отменена: {{amount}}',
+      onlineAdvanceExpired: 'Срок ссылки аванса Click истёк: {{amount}}',
+      onlinePaymentExpired: 'Срок ссылки оплаты Click истёк: {{amount}}',
+      advanceCancelled: 'Аванс отменён: {{amount}}',
+      paymentCancelled: 'Оплата отменена: {{amount}}',
       paymentHandoverConfirmed: 'Наличные приняты в кассе: {{amount}} (водитель: {{driver}})',
       orderClosed: 'Заказ закрыт',
       orderSplit: 'Создан подзаказ: №{{number}} ({{count}} предм.)',
@@ -3635,6 +3749,7 @@ export const ru: TranslationSchema = {
     pricing: {
       title: 'Детализация цены',
       pendingMeasure: 'Ожидается замер',
+      totalPending: 'Пока не определена',
       catalogHint: 'Цена в системе: {{price}}{{unit}}',
       catalogPrice: 'Цена в системе: {{price}}',
       agreedPrice: 'Согласованная цена',
@@ -3687,8 +3802,8 @@ export const ru: TranslationSchema = {
       title: 'Ожидающие платежи',
       cashLine: 'Водитель {{driver}} должен сдать {{amount}} наличными кассиру',
       clickLine: 'Click {{amount}} — ожидает подтверждения',
-      terminalLine: 'Terminal {{amount}} — ожидает подтверждения',
-      confirmLine: '{{amount}} — платёж click/терминал ожидает подтверждения',
+      terminalLine: 'Click {{amount}} — ожидает подтверждения',
+      confirmLine: '{{amount}} — платёж Click ожидает подтверждения',
       hint: 'Подтвердите каждый платёж на странице «Приём платежа»',
     },
     splitDialog: {
@@ -3903,6 +4018,8 @@ export const ru: TranslationSchema = {
     planPerMonth: '/ месяц',
     planBaseDaily: 'Дневная ставка',
     planBaseMonthly: 'Месячный оклад',
+    planBaseNone: 'Оклад',
+    planBaseNoneValue: 'Только сдельная',
     planWorkTitle: 'Сдельная',
     serviceRatesCount: '{{count}} услуг',
     sourceDetailTitle: 'Заказ #{{n}}',
@@ -4083,6 +4200,7 @@ export const ru: TranslationSchema = {
     planDaily: 'Дневная ставка: {{rate}}',
     planMonthly: 'Оклад: {{amount}}',
     planNoBase: 'Базовый оклад не задан',
+    planWorkOnly: 'Оклада нет — только оплата за работу',
     planPercent: '{{pct}}% от суммы заказа',
     planPickupPct: 'Забор: {{pct}}% от заказа',
     planDeliveryPct: 'Доставка: {{pct}}% от заказа',
@@ -4090,6 +4208,7 @@ export const ru: TranslationSchema = {
     planOpPerOrder: '{{amount}} за заказ',
     planAskAdmin: 'Уточните тарифы у администратора',
     planByService: 'Отдельный тариф по каждой услуге — см. список ниже',
+    planByServiceCustom: 'Индивидуальные ставки — см. список ниже',
     tabs: {
       overview: 'Обзор',
       kpi: 'Моя работа',
@@ -4238,8 +4357,8 @@ export const ru: TranslationSchema = {
       deliveredPendingTitle: 'Заказ доставлен',
       deliveredPendingCashLine: 'Наличные {{amount}} — нужно сдать в кассу',
       deliveredPendingClickLine: 'Click {{amount}} — ожидает подтверждения',
-      deliveredPendingTerminalLine: 'Terminal {{amount}} — ожидает подтверждения',
-      deliveredPendingNonCashLine: 'Click/терминал {{amount}} — ожидает подтверждения',
+      deliveredPendingTerminalLine: 'Click {{amount}} — ожидает подтверждения',
+      deliveredPendingNonCashLine: 'Click {{amount}} — ожидает подтверждения',
       deliveredPendingHint:
         'Когда все платежи будут подтверждены в кассе, задача будет полностью завершена',
       deliveredCashPendingTitle: 'Заказ доставлен',
@@ -4263,8 +4382,8 @@ export const ru: TranslationSchema = {
       amountDue: 'Остаток к оплате',
       cashToHandover: 'Сдать в кассу (наличные)',
       clickToConfirm: 'Click — подтверждение кассы',
-      terminalToConfirm: 'Terminal — подтверждение кассы',
-      nonCashToConfirm: 'Click/терминал — ожидает подтверждения',
+      terminalToConfirm: 'Click — подтверждение кассы',
+      nonCashToConfirm: 'Click — ожидает подтверждения',
       paymentDialogTitle: 'Завершить и принять оплату',
       paymentDialogDescription: 'Завершить доставку и записать оплату',
       paymentSubmitting: 'Сохранение...',
@@ -4272,6 +4391,16 @@ export const ru: TranslationSchema = {
       collectAdvance: 'Принять аванс',
       editAdvance: 'Изменить аванс',
       cancelAdvance: 'Отменить аванс',
+      addCashAdvance: 'Добавить наличные',
+      addCashAdvanceTitle: 'Добавить наличный аванс',
+      addCashAdvanceDesc:
+        'Онлайн-ссылка уже открыта. Здесь записываются только наличные на руках.',
+      editCashAdvance: 'Изменить наличный аванс',
+      cancelCashAdvance: 'Отменить наличный аванс',
+      cancelCashAdvanceTitle: 'Отменить наличный аванс',
+      cancelCashAdvanceDesc:
+        'Ожидающий наличный аванс будет удалён. Онлайн-ссылка не изменится.',
+      advanceCashOnlyTitle: 'Наличные',
       returnDispositionHint: 'Почему заказ возвращается? Выберите причину — в цехе поступят согласно ей. Если не знаете, решит админ.',
       returnDialogTitle: 'Вернуть заказ в цех',
       returnSubmit: 'Вернуть в цех',
@@ -4282,15 +4411,40 @@ export const ru: TranslationSchema = {
       returnUndoDesc: 'Заказ снова вернётся в вашу задачу на доставку — вещь останется в машине.',
       cancelAdvanceTitle: 'Отменить аванс',
       cancelAdvanceDesc: 'Ожидающий аванс будет удалён. Продолжить?',
+      cancelOnlineAdvance: 'Отменить ссылку',
+      cancelOnlineAdvanceTitle: 'Отменить ссылку аванса Click',
+      cancelOnlineAdvanceDesc:
+        'Ссылка закроется — если клиент не оплатил, в учёт ничего не попадёт.',
+      cancelOnlinePaymentTitle: 'Отменить ссылку оплаты Click',
+      onlineAdvancePending: 'Ожидается аванс Click',
+      onlineAdvancePendingPayme: 'Ожидается аванс Payme',
+      onlinePaymentPending: 'Ожидается оплата Click',
       advanceCollectedLabel: 'Аванс принят',
       advancePaidLabel: 'Аванс, полученный заранее',
       alreadyPaidLabel: 'Частично оплачено',
+      paidTotalLabel: 'Оплачено',
+      paidCashLabel: 'Наличные',
+      paidClickLabel: 'Click',
       advanceToHandover: 'Аванс к сдаче в кассу',
       advanceDialogTitle: 'Принять аванс',
       advanceDialogDescription: 'Предоплата, полученная при заборе у клиента. Заказ не закрывается.',
+      advanceUnknownTotalHint:
+        'Сумма заказа ещё не известна (ожидается замер) — введите примерный аванс.',
+      advanceChannelLabel: 'Как принимаете аванс?',
+      advanceChannelCash: 'Наличные',
+      advanceChannelCashHint: 'Возьмите деньги, затем сдайте в кассу',
+      advanceChannelClick: 'Click',
+      advanceChannelClickHint: 'Покажите клиенту QR или ссылку',
+      advanceChannelOnline: 'Онлайн-оплата',
+      advanceChannelOnlineHint: 'Click или Payme — покажите клиенту QR или ссылку',
+      advanceCashOptional: 'Наличные (необязательно)',
+      advanceClickOptional: 'Онлайн-оплата (необязательно)',
+      advanceMixedHint:
+        'Итого: {{remaining}}. Можно ссылку Click, наличные или оба сразу.',
       advanceHint: 'При выборе наличных вы сдаёте деньги в кассу офиса. Сумма любая.',
+      advanceDone: 'Готово',
       receiptLabel: 'Чек (квитанция)',
-      receiptHint: 'Чек оплаты click/терминал — необязательно, можно приложить фото',
+      receiptHint: 'Чек оплаты Click — загрузите фото (обязательно)',
       addDefect: 'Внести дефект',
       defectAttached: 'Дефект прикреплён',
       defectDialogTitle: 'Свидетельство дефекта',
@@ -4918,7 +5072,7 @@ export const ru: TranslationSchema = {
     summary: {
       cash: 'Наличные (сдать)',
       cashHint: 'Нужно сдать физически',
-      nonCash: 'Click / терминал',
+      nonCash: 'Click',
       nonCashHint: 'Уже переведено — ожидает подтверждения',
       orders: 'Заказы',
       paymentsHint: '{{count}} платежа (раздельная оплата)',
@@ -5031,7 +5185,7 @@ export const ru: TranslationSchema = {
     confirmAllDesc: '{{count}} заказа · Итого: {{total}}',
     ordersCount: '{{count}} заказа',
     driverMeta: '{{orders}} заказа',
-    nonCashCount: '{{count}} click/терминал',
+    nonCashCount: '{{count}} Click',
     orderDue: 'Итого по заказу',
     partialAllowed: 'Частично можно',
     showDetails: '{{orders}} заказа · {{total}} — детали',
@@ -5040,7 +5194,7 @@ export const ru: TranslationSchema = {
     confirmSingleTitle: 'Подтвердить платёж',
     confirmSingleDesc: 'Подтвердить {{amount}} за заказ #{{order}}?',
     confirmAllTitle: 'Подтвердить всю наличность',
-    confirmAllDriverDesc: 'Принять полностью наличные {{total}} от {{driver}} ({{count}} шт.)? Click/терминал проверяются отдельно.',
+    confirmAllDriverDesc: 'Принять полностью наличные {{total}} от {{driver}} ({{count}} шт.)? Click проверяются отдельно.',
     partial: {
       title: 'Принять наличные',
       description:
@@ -5056,7 +5210,7 @@ export const ru: TranslationSchema = {
       confirmPartial: 'Принять частично',
     },
     digital: {
-      title: 'Проверка Click/терминала',
+      title: 'Проверка Clickа',
       verifiedLabel: 'Фактически поступившая сумма',
       confirming: 'Подтверждается',
       shortfall: 'Разница',
@@ -5095,7 +5249,7 @@ export const ru: TranslationSchema = {
       totalHint: 'Все платежи, ещё у сотрудников',
       cash: 'Наличные',
       cashHint: 'Физическая сдача; частичный приём разрешён',
-      nonCash: 'Click / терминал',
+      nonCash: 'Click',
       nonCashHint: 'Сверьте чек/кабинет — при расхождении отклоните или частично',
       drivers: 'Сборщики',
       ordersCount: '{{count}} заказа',
@@ -5261,7 +5415,7 @@ export const ru: TranslationSchema = {
         debt_cleared: 'При полном погашении долга',
       },
       modeCollect: 'Принять оплату',
-      modeCollectHint: 'Наличными, Click или терминалом',
+      modeCollectHint: 'Наличными или Click',
       modeWaive: 'Списать',
       modeWaiveHint: '{{amount}} будет списано (в пределах лимита)',
       modeWaiveHintAdmin: '{{amount}} — админ: можно сверх лимита',
@@ -5356,17 +5510,33 @@ export const ru: TranslationSchema = {
     title: 'Услуги',
     description: 'Список услуг и цен',
     searchPlaceholder: 'Название услуги...',
-    filters: { status: 'Статус' },
+    filters: { status: 'Статус', fulfillmentScope: 'Область выполнения' },
     actions: { new: 'Новая услуга' },
     empty: { title: 'Услуг нет' },
-    createDialog: { description: 'Введите тип услуги и цену' },
+    createDialog: { description: 'Введите название, цену, область и оплату' },
+    sections: {
+      basics: 'Основные данные',
+    },
     fields: {
       name: 'Название услуги',
       price: 'Цена (сум)',
       unitType: 'Тип единицы',
+      fulfillmentScope: 'Область выполнения',
+      fulfillmentScopeHint:
+        'Где можно выбрать эту услугу: только цех, только на месте или оба варианта.',
       workerRates: 'Оплата работнику',
       workerRatesHint:
         'Оплата за каждый {{unit}} сотруднику, выполнившему эту услугу. Если оставить пустым, оплата за эту услугу не начисляется.',
+    },
+    scopes: {
+      both: 'Цех и на месте',
+      workshop: 'Только цех',
+      on_site: 'Только на месте',
+    },
+    scopeHints: {
+      both: 'Доступна в цеховых и выездных заказах',
+      workshop: 'Только для заказов в цех',
+      on_site: 'Только для мойки по адресу клиента',
     },
     detail: {
       title: 'Детали услуги',
@@ -5375,7 +5545,7 @@ export const ru: TranslationSchema = {
     },
     edit: {
       title: 'Редактировать услугу',
-      description: 'Обновите название, цену и статус',
+      description: 'Обновите название, цену, область и статус',
     },
     messages: {
       updated: 'Услуга обновлена',
@@ -5409,12 +5579,39 @@ export const ru: TranslationSchema = {
     fields: {
       monthlySalary: 'Оклад',
       monthlySalaryHint: 'Необязательно. В расчёте начисляется пропорционально периоду. 0 = не задан.',
+      basePay: 'Базовая оплата',
       telephonyExtension: 'Внутренний номер (телефония)',
       telephonyExtensionHint:
         'Необязательно. Внутренний номер в IP-телефонии — входящий звонок привяжется к этому сотруднику.',
     },
     empty: { title: 'Сотрудников нет' },
-    createDialog: { description: 'Введите данные для входа' },
+    createDialog: {
+      description:
+        'Имя, телефон, пароль и роль — оклад затем назначается на странице сотрудника',
+    },
+    detail: {
+      title: 'Профиль сотрудника',
+      profileCardTitle: 'Личные данные',
+      description: 'Роль, аккаунт, зарплата и связи',
+      blockedBanner: 'Этот сотрудник заблокирован — войти в систему не сможет.',
+      roleSub: 'Должность',
+      accountOpenSub: 'Может войти',
+      accountBlockedSub: 'Вход закрыт',
+      payWorkOnlySub: 'Только сдельная',
+      payMonthlySub: 'Месячный оклад',
+      payDailySub: 'Дневная ставка',
+      payUnsetSub: 'Не задано',
+      onlineSub: 'Сейчас в системе',
+    },
+    tabs: {
+      profile: 'Профиль',
+      profileHint: 'Имя, телефон, роль и статус аккаунта',
+      pay: 'Зарплата',
+      payHint: 'Оклад и ставки за работу — настраиваются в одном месте',
+      telephony: 'Телефония',
+      telephonyHint: 'Внутренний номер IP-телефонии',
+      openAccount: 'Счёт сотрудника',
+    },
     edit: {
       title: 'Редактировать сотрудника',
       description: 'Обновите имя, телефон, роль и статус',
@@ -5529,6 +5726,11 @@ export const ru: TranslationSchema = {
       click: 'Click',
       other: 'Другое',
     },
+    invoiceStatus: {
+      paid: 'Оплачено',
+      pending: 'Ожидание',
+      cancelled: 'Отменено',
+    },
     confirm: {
       reasonLabel: 'Причина (необязательно)',
       reasonPlaceholder: 'Этот текст увидит руководитель компании',
@@ -5568,7 +5770,30 @@ export const ru: TranslationSchema = {
       loadFailed: 'Не удалось загрузить данные подписки. Обновите страницу или свяжитесь с платформой.',
       contactTitle: 'Контакты по оплате и подписке',
       contactHint:
-        'Срок продлевает только платформа. Для продления обратитесь по указанным контактам.',
+        'Срок можно продлить через Click (если включено) или по указанным контактам.',
+      statusDescription: 'Текущий срок подписки и ежемесячная плата',
+      invoicesDescription: 'Успешно принятые платежи',
+      payTitle: 'Оплата подписки',
+      payHint:
+        'Выберите способ оплаты. Оплата через Click завершается на странице Click — после успеха подписка продлевается автоматически.',
+      payMethodTitle: 'Способ оплаты',
+      payMethodClick: 'Click',
+      payMethodPayme: 'Payme',
+      payMethodSoon: 'Скоро',
+      payMonths: 'Период',
+      payMonthsOption: '{{count}} мес.',
+      payAmount: 'Сумма',
+      payWithClick: 'Оплатить через Click',
+      payRedirecting: 'Открываем Click…',
+      clickPendingTitle: 'Платёж подтверждается',
+      clickPendingHint:
+        'Подтверждение от Click занимает несколько секунд. Не закрывайте страницу — срок обновится сразу после подтверждения.',
+      clickConfirmedTitle: 'Платёж принят',
+      clickConfirmedHint:
+        'Срок подписки продлён. Запись появится в истории платежей ниже.',
+      clickTimeoutTitle: 'Подтверждение пока не пришло',
+      clickTimeoutHint:
+        'Если деньги списаны, платёж подтвердится с небольшой задержкой — обновите страницу позже. Если срок так и не продлился, свяжитесь по номерам ниже.',
     },
   },
   platformOutbox: {
@@ -5602,6 +5827,19 @@ export const ru: TranslationSchema = {
       notifications: 'Уведомление',
       quality_follow_up: 'Звонок по качеству',
       sales_follow_up: 'Конверсия продажи',
+    },
+  },
+  platformPayments: {
+    title: 'Платежи подписки',
+    description:
+      'Показывает, какая компания сколько заплатила за подписку. Click, ручные записи и другие способы — здесь.',
+    searchPlaceholder: 'Компания, заметка или внешний ID…',
+    empty: 'Пока нет платежей подписки',
+    stats: {
+      paidAmount: 'Поступило',
+      paidCount: 'Оплачено',
+      pendingCount: 'Ожидается',
+      cancelledCount: 'Отменено',
     },
   },
   platformAudit: {
@@ -6154,13 +6392,58 @@ export const ru: TranslationSchema = {
       platformContacts: 'Контакты',
       platformAi: 'AI-ассистент',
       platformSms: 'SMS',
+      platformClick: 'Click',
       telephony: 'Телефония',
+      companyClick: 'Оплата Click',
     },
     groups: {
       personal: 'Личное',
       company: 'Компания',
       integrations: 'Интеграции',
       platform: 'Платформа',
+    },
+    companyClick: {
+      title: 'Онлайн-оплата Click',
+      description:
+        'Клиент оплачивает заказ через Click — деньги поступают на счёт компании. Если выключено, сотрудник записывает Click вручную.',
+      guideTitle: 'Как подключить',
+      guideDescription:
+        'Каждая компания открывает свой кабинет Click Business. Отдельно от Click подписки платформы.',
+      step1: 'Откройте merchant в Click Business и подпишите договор.',
+      step2: 'Возьмите Merchant ID, Service ID и secret из кабинета.',
+      step3: 'Укажите webhook ниже в кабинете Click (Prepare/Complete).',
+      step4: 'Включите «Онлайн» и сохраните — сотрудники увидят QR/ссылку.',
+      openCabinet: 'Кабинет Click',
+      openDocs: 'Документация',
+      manualTitle: 'Если выключено',
+      manualHint:
+        'Без онлайна старый порядок: сотрудник записывает Click, опционально чек, касса проверяет. Смешанная оплата наличные + Click сохраняется.',
+      enabled: 'Онлайн Click',
+      enabledHint: 'Включено — QR/ссылка; выключено — ручная запись.',
+      statusOn: 'Готово',
+      statusOff: 'Выключено',
+      merchantId: 'Merchant ID',
+      serviceId: 'Service ID',
+      merchantUserId: 'Merchant user ID',
+      merchantUserIdHint:
+        'Нужен для авто-проверки (reconcile) — возьмите в кабинете',
+      secretKey: 'Secret-ключ',
+      secretPlaceholder: 'Введите secret',
+      secretPlaceholderSet: 'Уже задан — введите, чтобы заменить',
+      clearSecret: 'Удалить secret',
+      webhookUrl: 'Адрес webhook',
+      webhookHint: 'Этот URL для Prepare и Complete в кабинете Click.',
+      webhookMissing: 'Нет адреса webhook — сначала настройте публичный API URL',
+      webhookCopied: 'Webhook скопирован',
+      webhookCopyFailed: 'Не удалось скопировать',
+      unresolvedTitle: 'Незавершённые оплаты Click',
+      unresolvedDescription:
+        'Клиент начал оплату, но подтверждение не пришло. Сверьте с Click; при необходимости подтвердите или закройте вручную.',
+      unresolvedEmpty: 'Сейчас таких платежей нет — всё в порядке.',
+      reconcileAuto: 'Спросить у Click',
+      reconcileConfirm: 'Отметить оплаченным',
+      reconcileReject: 'Закрыть',
+      saved: 'Настройки Click сохранены',
     },
     telephony: {
       title: 'IP телефония',
@@ -6380,6 +6663,47 @@ export const ru: TranslationSchema = {
         'Сейчас используются значения ESKIZ_* из окружения сервера (.env). Сохраните здесь, чтобы управлять из панели.',
       saveSms: 'Сохранить настройки SMS',
       clearEskizPassword: 'Удалить пароль',
+      clickGuideTitle: 'Как подключить Click?',
+      clickGuideDescription:
+        'Тенанты оплачивают подписку через Click. Нужен SHOP API (Prepare/Complete).',
+      clickStep1: 'Откройте услугу в кабинете Click Merchant (юрлицо)',
+      clickStep2: 'Получите merchant_id, service_id, merchant_user_id и secret_key',
+      clickStep3: 'Введите ниже и включите оплату Click',
+      clickStep4:
+        'Укажите Webhook URL в полях Prepare и Complete кабинета (HTTPS)',
+      clickStep5:
+        'Назначьте компании месячную плату — админ платит в Настройки → Подписка',
+      clickOpenCabinet: 'Кабинет Click',
+      clickOpenDocs: 'Документация Click',
+      clickTitle: 'Click (оплата подписки)',
+      clickDescription:
+        'SaaS-платёж на счёт платформы. Не путать с Click в кассе компании.',
+      clickEnabled: 'Включить оплату Click',
+      clickEnabledHint:
+        'При выключении ключи сохраняются, но тенант платить не сможет',
+      clickStatusOn: 'Включено и готово',
+      clickStatusOff: 'Ещё не готово',
+      clickMerchantId: 'Merchant ID',
+      clickServiceId: 'Service ID',
+      clickMerchantUserId: 'Merchant user ID',
+      clickMerchantUserIdHint: 'Необязательно — выдаётся в кабинете',
+      clickSecretKey: 'Secret key',
+      clickSecretPlaceholder: 'Введите secret key',
+      clickSecretHint:
+        'Обновляется только при вводе нового ключа. Полный ключ не возвращается.',
+      clickClearSecret: 'Удалить secret',
+      clickEnvFallback:
+        'Сейчас используются значения CLICK_* из окружения сервера (.env). Сохраните здесь, чтобы управлять из панели.',
+      clickWebhookTitle: 'Webhook URL (Prepare + Complete)',
+      clickWebhookHint:
+        'Укажите этот адрес в Prepare и Complete URL кабинета Click.',
+      clickWebhookMissing: 'Сначала сохраните API-адрес в Настройки → Бот',
+      clickWebhookCopied: 'Webhook URL скопирован',
+      clickWebhookCopyFailed: 'Не удалось скопировать — выделите адрес вручную',
+      clickNeedApiUrl: 'Нужен API-адрес',
+      clickNeedApiUrlBody:
+        'Webhook должен быть HTTPS. Сохраните API-адрес в Платформа → Бот.',
+      clickSave: 'Сохранить настройки Click',
       logsTitle: 'Журнал вопросов AI',
       logsHint:
         'Последние вопросы (сокращены). Популярные темы помогают улучшить базу знаний.',
@@ -6417,7 +6741,10 @@ export const ru: TranslationSchema = {
       supportPhone: 'Телефон техподдержки',
       salesPhone: 'Телефон отдела продаж',
       contactTelegram: 'Telegram для связи',
-      contactTelegramHint: 'Не бот — канал связи для клиентов (@ или username)',
+      contactTelegramHint:
+        'Не бот — личный username, куда пишут клиенты (с @)',
+      contactTelegramChannel: 'Telegram-канал',
+      contactTelegramChannelHint: 'Канал новостей и объявлений (с @)',
       contactEmail: 'Email',
       contactInstagram: 'Instagram',
       contactFacebook: 'Facebook',
@@ -6557,6 +6884,11 @@ export const ru: TranslationSchema = {
             label: 'Расследование потери',
             hint: 'Решение ожидается за столько дней. 0 — без срока и напоминания.',
             unit: 'дн.',
+          },
+          click_link_minutes: {
+            label: 'Срок ссылки Click',
+            hint: 'Если не оплатят — ссылка закроется через столько минут. 0 — не закрывается сама.',
+            unit: 'мин',
           },
           urgent_wait_minutes: {
             label: 'Ожидание срочного',
@@ -7155,6 +7487,7 @@ export const ru: TranslationSchema = {
     supportLabel: 'Поддержка',
     salesLabel: 'Продажи',
     telegramLabel: 'Telegram',
+    telegramChannelLabel: 'Telegram-канал',
     emailLabel: 'Email',
     instagramLabel: 'Instagram',
     facebookLabel: 'Facebook',
@@ -7226,17 +7559,17 @@ export const ru: TranslationSchema = {
     when: 'Когда отправляется?',
     examples: {
       handover_confirmed_digital: {
-        text: 'Ваша оплата Click/терминал подтверждена',
+        text: 'Ваша оплата Click подтверждена',
         who: 'Сотрудник, принявший оплату',
-        when: 'Когда касса подтверждает оплату Click или терминалом',
+        when: 'Когда касса подтверждает оплату Click',
       },
       handover_rejected_debt: {
-        text: 'Click/терминал исправлен — долг вернулся клиенту',
+        text: 'Click исправлен — долг вернулся клиенту',
         who: 'Сотрудник, собравший оплату',
         when: 'Когда кассир исправляет недоплату или ошибку и возвращает разницу в долг клиента',
       },
       handover_rejected_penalty: {
-        text: 'Расхождение Click/терминал — начислен штраф',
+        text: 'Расхождение Click — начислен штраф',
         who: 'Сотрудник, собравший оплату',
         when: 'Когда кассир удерживает разницу со счёта сотрудника как штраф',
       },
@@ -7565,6 +7898,26 @@ export const ru: TranslationSchema = {
         who: 'Бухгалтер и руководитель',
         when: 'Когда мойщик на месте принял оплату от клиента',
       },
+      payment_advance_edited: {
+        text: 'Аванс изменён',
+        who: 'Бухгалтер и руководитель',
+        when: 'Когда изменяется сумма или способ ожидаемого аванса',
+      },
+      payment_advance_cancelled: {
+        text: 'Аванс отменён',
+        who: 'Бухгалтер и руководитель',
+        when: 'Когда ожидаемый наличный аванс отменяется',
+      },
+      payment_received_click: {
+        text: 'Клиент оплатил через Click',
+        who: 'Бухгалтер, руководитель и сотрудник, открывший ссылку',
+        when: 'Когда онлайн-оплата Click подтверждается webhook’ом',
+      },
+      payment_received_click_advance: {
+        text: 'Клиент оплатил аванс через Click',
+        who: 'Бухгалтер, руководитель и сотрудник, открывший ссылку',
+        when: 'Когда онлайн-аванс Click подтверждается webhook’ом',
+      },
       handover_confirmed: {
         text: 'Сданные вами наличные приняты',
         who: 'Водитель, сдавший наличные',
@@ -7755,6 +8108,11 @@ export const ru: TranslationSchema = {
         who: 'Руководитель компании',
         when: 'Когда платформа расторгает договор',
       },
+      subscription_payment_cancelled: {
+        text: 'Платёж за подписку отменён — срок возвращается',
+        who: 'Руководитель компании',
+        when: 'Когда платформа отменяет принятую запись об оплате',
+      },
       customer_order_closed: {
         text: 'Ваш заказ завершён — спасибо!',
         who: 'Клиент (SMS/Telegram)',
@@ -7905,6 +8263,8 @@ export const ru: TranslationSchema = {
     item_rewash_driver_packaged_mine: { title: 'Упакованная вами вещь вернулась от клиента — #{{n}}', body: 'Вещь: {{shortId}} · Отправил: {{actor}}' },
     item_rewash_packager_packaged_mine: { title: 'Упакованная вами вещь не прошла проверку — #{{n}}', body: 'Вещь: {{shortId}} · Отправил: {{actor}}' },
     payment_received_advance: { title: '{{actor}} принял аванс — #{{n}}', body: '{{amount}} сум · Способ: {{method}} · Клиент: {{customer}}' },
+    payment_received_click: { title: 'Клиент оплатил через Click — #{{n}}', body: '{{amount}} сум · Клиент: {{customer}} · Оплата принята автоматически.' },
+    payment_received_click_advance: { title: 'Клиент внёс аванс через Click — #{{n}}', body: '{{amount}} сум · Клиент: {{customer}} · Оплата принята автоматически.' },
     order_closed_debt: { title: 'Заказ закрыт с долгом — #{{n}}', body: 'Итого: {{amount}} сум · Долг: {{debt}} сум' },
     payment_collected_cash: { title: '{{actor}} принял от клиента наличными оплату — #{{n}}', body: '{{amount}} сум · Клиент: {{customer}} · Подтвердите при получении наличных.' },
     payment_collected_cash_advance: { title: '{{actor}} принял от клиента наличными аванс — #{{n}}', body: '{{amount}} сум · Клиент: {{customer}} · Подтвердите при получении наличных.' },
@@ -7914,6 +8274,16 @@ export const ru: TranslationSchema = {
     payment_collected_digital_noreceipt_advance: { title: '{{actor}} принял от клиента аванс — #{{n}}', body: '{{amount}} сум · Способ: {{method}} · Клиент: {{customer}} · Чека нет — проверьте и подтвердите.' },
     payment_collected_mixed: { title: '{{actor}} принял смешанную оплату — #{{n}}', body: '{{breakdown}} · Клиент: {{customer}} · Подтвердите каждую часть отдельно.' },
     payment_collected_mixed_cash: { title: '{{actor}} принял смешанную оплату — #{{n}}', body: '{{breakdown}} · Клиент: {{customer}} · Подтвердите каждую часть отдельно. · Наличные сотрудник сдаёт в кассу.' },
+    payment_advance_cancelled: { title: '{{actor}} отменил аванс — #{{n}}', body: '{{amount}} сум · Клиент: {{customer}} · Ожидаемый аванс удалён.' },
+    payment_advance_edited: { title: '{{actor}} изменил аванс — #{{n}}', body: '{{amount}} сум · Способ: {{method}} · Клиент: {{customer}} · Обновлено до подтверждения кассой.' },
+    payment_advance_link_created: { title: '{{actor}} открыл ссылку аванса Click — #{{n}}', body: '{{amount}} сум · Клиент: {{customer}} · После оплаты клиента аванс запишется сам.' },
+    payment_advance_link_edited: { title: '{{actor}} изменил сумму аванса Click — #{{n}}', body: '{{amount}} сум · Клиент: {{customer}} · Новая сумма вместо прежней ссылки.' },
+    payment_advance_link_cancelled: { title: '{{actor}} отменил ссылку аванса Click — #{{n}}', body: '{{amount}} сум · Клиент: {{customer}} · Ссылка Click закрыта — деньги не поступили.' },
+    payment_advance_link_expired: { title: 'Срок ссылки аванса Click истёк — #{{n}}', body: '{{amount}} сум · Клиент: {{customer}} · Оплата не пришла — ссылка закрыта.' },
+    payment_link_cancelled: { title: '{{actor}} отменил ссылку оплаты Click — #{{n}}', body: '{{amount}} сум · Клиент: {{customer}} · Ссылка Click закрыта — деньги не поступили.' },
+    payment_link_expired: { title: 'Срок ссылки оплаты Click истёк — #{{n}}', body: '{{amount}} сум · Клиент: {{customer}} · Оплата не пришла — ссылка закрыта.' },
+    payment_cancelled: { title: '{{actor}} отменил оплату — #{{n}}', body: '{{amount}} сум · Клиент: {{customer}}' },
+    payment_edited: { title: '{{actor}} изменил оплату — #{{n}}', body: '{{amount}} сум · Способ: {{method}} · Клиент: {{customer}}' },
     payment_handover_confirmed_digital: { title: 'Ваша оплата {{method}} подтверждена: {{amount}} сум — #{{n}}', body: 'Подтвердил: {{actor}}' },
     payment_handover_rejected_penalty: { title: 'Расхождение {{method}} — штраф: {{amount}} сум — #{{n}}', body: 'Записано: {{claimed}} сум · Подтверждено: {{verified}} сум · Проверил: {{actor}} · Причина: {{rejectReason}} · Сумма удержана с вашего счёта' },
     payment_handover_rejected_debt: { title: '{{method}} исправлено — {{amount}} сум вернулись в долг клиента — #{{n}}', body: 'Записано: {{claimed}} сум · Подтверждено: {{verified}} сум · Проверил: {{actor}}' },
@@ -8032,7 +8402,7 @@ export const ru: TranslationSchema = {
         },
         todayCash: {
           ask: 'Сколько прихода сегодня в кассе и какими способами?',
-          hint: 'Наличные / Click / терминал за день.',
+          hint: 'Наличные / Click за день.',
         },
         topDebt: {
           ask: 'Кто крупнейшие должники и сколько просрочено?',

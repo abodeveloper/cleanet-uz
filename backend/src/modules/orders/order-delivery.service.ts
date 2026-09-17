@@ -276,9 +276,11 @@ export class OrderDeliveryService {
       );
     }
 
-    // Rejalashtirilgan yetkazish tozalanadi.
-    order.deliveryDriverId = null;
-    order.deliveryDriver = null;
+    // Rejalashtirilgan VAQT tozalanadi — omborga qo'yish rejani bekor qiladi.
+    // Lekin yaratishda («yetkazuvchi ham shu haydovchi») yoki oldin
+    // tanlangan delivery_driver_id SAQLANADI: u hali reja emas, keyinroq
+    // ombordan rejalashtirishda taklif qilinadi. Haydovchini ham o'chirish
+    // operatorni qayta tanlashga majbur qilardi.
     order.deliveryScheduledAt = null;
     order.storageReason = dto.storageReason?.trim() || null;
     order.expectedRetrievalAt = dto.expectedRetrievalAt

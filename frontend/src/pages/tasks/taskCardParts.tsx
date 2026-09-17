@@ -6,15 +6,16 @@ import {
   RefreshCw,
   CheckCircle2,
   Check,
+  Banknote,
   Coins,
   Gift,
-  Handshake,
   Hash,
   Layers,
   Package,
   Percent,
   Receipt,
   Ruler,
+  Smartphone,
   Tag,
   TicketPercent,
   Wallet,
@@ -36,6 +37,7 @@ import {
   type TerminalItemFields,
   formatShortId,
 } from "@/modules/orders";
+import { InfoCallout } from "@/components/common";
 import {
   currentItemPhysicalLocations,
   physicalLocationLabelKey,
@@ -93,7 +95,11 @@ import {
   taskItemPricedService,
   type TaskCardPricedItem,
 } from "./task-card.utils";
-import { isPricePending, type ServicePriceOverride } from "@/lib/order-pricing";
+import {
+  isPricePending,
+  isOrderPricingIncomplete,
+  type ServicePriceOverride,
+} from "@/lib/order-pricing";
 import {
   computeOrderDiscountBreakdown,
   resolveOrderDiscountInputs,
@@ -391,9 +397,9 @@ export function WorkshopDispatchProgress({
   const driverDone =
     driverAt !== undefined ? Boolean(driverAt) : Boolean(driverDoneProp);
   const waitingOnStaff =
-    wait.waitingOn === 'staff' || (driverDone && !staffDone);
+    wait.waitingOn === "staff" || (driverDone && !staffDone);
   const waitingOnDriver =
-    wait.waitingOn === 'driver' || (staffDone && !driverDone);
+    wait.waitingOn === "driver" || (staffDone && !driverDone);
   const isWaiting = waitingOnStaff || waitingOnDriver;
   const elapsedLabel =
     wait.waitingMinutes != null
@@ -403,12 +409,12 @@ export function WorkshopDispatchProgress({
   return (
     <div
       className={cn(
-        'rounded-xl border px-3 py-3',
+        "rounded-xl border px-3 py-3",
         waitingOnStaff
-          ? 'border-amber-200/90 bg-amber-50/80 dark:border-amber-800/40 dark:bg-amber-950/30'
+          ? "border-amber-200/90 bg-amber-50/80 dark:border-amber-800/40 dark:bg-amber-950/30"
           : waitingOnDriver
-            ? 'border-sky-200/90 bg-sky-50/80 dark:border-sky-800/40 dark:bg-sky-950/30'
-            : 'border-border/70 bg-muted/30',
+            ? "border-sky-200/90 bg-sky-50/80 dark:border-sky-800/40 dark:bg-sky-950/30"
+            : "border-border/70 bg-muted/30",
         className,
       )}
     >
@@ -416,35 +422,35 @@ export function WorkshopDispatchProgress({
         <DispatchStep
           done={staffDone}
           active={waitingOnStaff}
-          tone={waitingOnStaff ? 'amber' : waitingOnDriver ? 'sky' : 'neutral'}
-          label={t('tasks.dispatch.staffStep')}
+          tone={waitingOnStaff ? "amber" : waitingOnDriver ? "sky" : "neutral"}
+          label={t("tasks.dispatch.staffStep")}
           status={
             staffDone
-              ? t('tasks.dispatch.stepDone')
+              ? t("tasks.dispatch.stepDone")
               : waitingOnStaff
-                ? t('tasks.dispatch.stepWaiting')
-                : t('tasks.dispatch.stepIdle')
+                ? t("tasks.dispatch.stepWaiting")
+                : t("tasks.dispatch.stepIdle")
           }
         />
         <div className="flex items-center px-0.5" aria-hidden>
           <div
             className={cn(
-              'h-px w-4 sm:w-6',
-              isWaiting ? 'bg-current/20' : 'bg-border',
+              "h-px w-4 sm:w-6",
+              isWaiting ? "bg-current/20" : "bg-border",
             )}
           />
         </div>
         <DispatchStep
           done={driverDone}
           active={waitingOnDriver}
-          tone={waitingOnDriver ? 'sky' : waitingOnStaff ? 'amber' : 'neutral'}
-          label={t('tasks.dispatch.driverStep')}
+          tone={waitingOnDriver ? "sky" : waitingOnStaff ? "amber" : "neutral"}
+          label={t("tasks.dispatch.driverStep")}
           status={
             driverDone
-              ? t('tasks.dispatch.stepDone')
+              ? t("tasks.dispatch.stepDone")
               : waitingOnDriver
-                ? t('tasks.dispatch.stepWaiting')
-                : t('tasks.dispatch.stepIdle')
+                ? t("tasks.dispatch.stepWaiting")
+                : t("tasks.dispatch.stepIdle")
           }
         />
       </div>
@@ -453,10 +459,10 @@ export function WorkshopDispatchProgress({
         <div className="mt-2.5 flex justify-center">
           <span
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium tabular-nums',
+              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium tabular-nums",
               waitingOnStaff
-                ? 'bg-amber-500/15 text-amber-950 dark:bg-amber-400/15 dark:text-amber-50'
-                : 'bg-sky-500/15 text-sky-950 dark:bg-sky-400/15 dark:text-sky-50',
+                ? "bg-amber-500/15 text-amber-950 dark:bg-amber-400/15 dark:text-amber-50"
+                : "bg-sky-500/15 text-sky-950 dark:bg-sky-400/15 dark:text-sky-50",
             )}
           >
             <Clock className="size-3.5 shrink-0 opacity-80" />
@@ -468,10 +474,10 @@ export function WorkshopDispatchProgress({
       {hint ? (
         <p
           className={cn(
-            'mt-2 text-center text-xs leading-snug',
+            "mt-2 text-center text-xs leading-snug",
             isWaiting
-              ? 'font-medium text-foreground/90'
-              : 'text-muted-foreground',
+              ? "font-medium text-foreground/90"
+              : "text-muted-foreground",
           )}
         >
           {hint}
@@ -498,40 +504,40 @@ export function useDispatchAwaitingLabel(
 function DispatchStep({
   done,
   active,
-  tone = 'neutral',
+  tone = "neutral",
   label,
   status,
 }: {
   done: boolean;
   active?: boolean;
-  tone?: 'amber' | 'sky' | 'neutral';
+  tone?: "amber" | "sky" | "neutral";
   label: string;
   status: string;
 }) {
   const activeIcon =
-    tone === 'sky'
-      ? 'bg-sky-500/20 text-sky-800 dark:text-sky-200'
-      : 'bg-amber-500/20 text-amber-800 dark:text-amber-200';
+    tone === "sky"
+      ? "bg-sky-500/20 text-sky-800 dark:text-sky-200"
+      : "bg-amber-500/20 text-amber-800 dark:text-amber-200";
 
   return (
     <div
       className={cn(
-        'flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5',
+        "flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5",
         done
-          ? 'bg-emerald-500/10'
+          ? "bg-emerald-500/10"
           : active
-            ? 'bg-background/80 ring-1 ring-inset ring-black/5 dark:ring-white/10'
-            : 'bg-transparent',
+            ? "bg-background/80 ring-1 ring-inset ring-black/5 dark:ring-white/10"
+            : "bg-transparent",
       )}
     >
       <span
         className={cn(
-          'flex size-6 shrink-0 items-center justify-center rounded-full',
+          "flex size-6 shrink-0 items-center justify-center rounded-full",
           done
-            ? 'bg-emerald-500 text-white'
+            ? "bg-emerald-500 text-white"
             : active
               ? activeIcon
-              : 'bg-muted text-muted-foreground',
+              : "bg-muted text-muted-foreground",
         )}
       >
         {done ? (
@@ -543,24 +549,24 @@ function DispatchStep({
       <div className="min-w-0">
         <span
           className={cn(
-            'block truncate text-xs font-medium leading-tight',
+            "block truncate text-xs font-medium leading-tight",
             done
-              ? 'text-emerald-900 dark:text-emerald-100'
+              ? "text-emerald-900 dark:text-emerald-100"
               : active
-                ? 'text-foreground'
-                : 'text-muted-foreground',
+                ? "text-foreground"
+                : "text-muted-foreground",
           )}
         >
           {label}
         </span>
         <span
           className={cn(
-            'block truncate text-[11px] leading-tight',
+            "block truncate text-[11px] leading-tight",
             done
-              ? 'text-emerald-700/80 dark:text-emerald-300/80'
+              ? "text-emerald-700/80 dark:text-emerald-300/80"
               : active
-                ? 'text-muted-foreground'
-                : 'text-muted-foreground/70',
+                ? "text-muted-foreground"
+                : "text-muted-foreground/70",
           )}
         >
           {status}
@@ -996,7 +1002,8 @@ export function TaskCardPricingFooter({
   totalAmount,
   paidAmount,
   waivedAmount,
-  advanceTotal,
+  paidCashAmount,
+  paidClickAmount,
 }: {
   items: TaskCardPricedItem[];
   servicePriceOverrides?: ServicePriceOverride[] | null;
@@ -1006,11 +1013,24 @@ export function TaskCardPricingFooter({
   totalAmount?: string | number | null;
   paidAmount?: string | number | null;
   waivedAmount?: string | number | null;
-  /** Oldindan olingan avans (to‘lov turi ADVANCE). */
+  /** Chaqiruv joylari eski prop uzatishi mumkin — endi ko‘rsatilmaydi. */
   advanceTotal?: string | number | null;
+  /** paidAmount ichidagi naqd. */
+  paidCashAmount?: string | number | null;
+  /** paidAmount ichidagi Click. */
+  paidClickAmount?: string | number | null;
 }) {
   const { t } = useTranslation();
-  const subtotal = items.reduce(
+  const live = liveItems(items);
+  const pricingIncomplete = isOrderPricingIncomplete(
+    live.map((item) => ({
+      area: item.area,
+      quantity: item.quantity,
+      unitType: item.unitType,
+      servicePricePerUnit: item.servicePricePerUnit,
+    })),
+  );
+  const subtotal = live.reduce(
     (sum, item) => sum + (readyItemLineTotal(item, servicePriceOverrides) ?? 0),
     0,
   );
@@ -1025,24 +1045,34 @@ export function TaskCardPricingFooter({
     totalAmount != null && totalAmount !== "" ? Number(totalAmount) : total;
   const paid = Number(paidAmount ?? 0);
   const waived = Number(waivedAmount ?? 0);
-  const advance = Number(advanceTotal ?? 0);
-  const remaining = Number.isFinite(displayTotal)
-    ? Math.max(0, displayTotal - paid - waived)
-    : null;
-  const showBreakdown = percent > 0 || amount > 0;
-  const showAdvance = advance > 0.009;
-  const otherPaid = Math.max(0, paid - advance);
-  const showOtherPaid = otherPaid > 0.009;
+  const paidCash = Number(paidCashAmount ?? 0);
+  const paidClick = Number(paidClickAmount ?? 0);
+  const remaining =
+    !pricingIncomplete && Number.isFinite(displayTotal)
+      ? Math.max(0, displayTotal - paid - waived)
+      : null;
+  const showBreakdown = !pricingIncomplete && (percent > 0 || amount > 0);
+  const showPaidTotal = paid > 0.009;
+  const showPaidCash = paidCash > 0.009;
+  const showPaidClick = paidClick > 0.009;
   const showDue =
-    remaining != null &&
-    (showAdvance || showOtherPaid || waived > 0.009 || remaining > 0.009);
+    remaining != null && (showPaidTotal || waived > 0.009 || remaining > 0.009);
 
   /*
     Summa bloki buyurtma tafsiloti bilan BIR XIL komponentdan chiziladi
     (`PricingSummaryList`): xodim kartada ko'rgan «Yakuniy summa» ni
     tafsilotda ham o'sha ko'rinishda topadi. Ilgari bu yerda yalang'och
     matn qatorlari edi va bir xil raqam ikki xil o'qilardi.
+
+    O'lchovi yo'q tirik buyum bo'lsa yakuniy summa ANIQ EMAS — backend
+    uni 0 deb yig'adi va qisman raqam «30 000» dek ko'rinardi.
   */
+  const totalLabel = pricingIncomplete
+    ? t("orderDetail.pricing.totalPending")
+    : Number.isFinite(displayTotal)
+      ? formatMoney(displayTotal)
+      : "—";
+
   return (
     <PricingSummaryList>
       {showBreakdown ? (
@@ -1052,7 +1082,7 @@ export function TaskCardPricingFooter({
           value={formatMoney(subtotal)}
         />
       ) : null}
-      {percent > 0 ? (
+      {showBreakdown && percent > 0 ? (
         <PricingSummaryLine
           icon={Percent}
           label={t("orderDetail.discount.percent", { value: String(percent) })}
@@ -1063,7 +1093,7 @@ export function TaskCardPricingFooter({
           valueClassName="text-emerald-700 dark:text-emerald-400"
         />
       ) : null}
-      {amount > 0 ? (
+      {showBreakdown && amount > 0 ? (
         <PricingSummaryLine
           icon={TicketPercent}
           label={t("orderDetail.discount.amount", {
@@ -1079,23 +1109,37 @@ export function TaskCardPricingFooter({
       <PricingSummaryLine
         icon={Wallet}
         label={t("orderDetail.fields.totalAmount")}
-        value={Number.isFinite(displayTotal) ? formatMoney(displayTotal) : "—"}
+        value={totalLabel}
         strong
+        valueClassName={
+          pricingIncomplete
+            ? "text-muted-foreground font-medium text-sm"
+            : undefined
+        }
       />
-      {showAdvance ? (
+      {showPaidTotal ? (
         <PricingSummaryLine
-          icon={Handshake}
-          label={t("tasks.driver.advancePaidLabel")}
-          value={`−${formatMoney(advance)}`}
+          icon={CheckCircle2}
+          label={t("tasks.driver.paidTotalLabel")}
+          value={`−${formatMoney(paid)}`}
           labelClassName="text-sky-700 dark:text-sky-400"
           valueClassName="text-sky-700 dark:text-sky-400"
         />
       ) : null}
-      {showOtherPaid ? (
+      {showPaidCash ? (
         <PricingSummaryLine
-          icon={CheckCircle2}
-          label={t("tasks.driver.alreadyPaidLabel")}
-          value={`−${formatMoney(otherPaid)}`}
+          icon={Banknote}
+          label={t("tasks.driver.paidCashLabel")}
+          value={`−${formatMoney(paidCash)}`}
+          labelClassName="text-sky-700 dark:text-sky-400"
+          valueClassName="text-sky-700 dark:text-sky-400"
+        />
+      ) : null}
+      {showPaidClick ? (
+        <PricingSummaryLine
+          icon={Smartphone}
+          label={t("tasks.driver.paidClickLabel")}
+          value={`−${formatMoney(paidClick)}`}
           labelClassName="text-sky-700 dark:text-sky-400"
           valueClassName="text-sky-700 dark:text-sky-400"
         />
@@ -1436,67 +1480,54 @@ export function DriverAssignmentHint({
 export function DeliveredBanner({
   pendingCashAmount = 0,
   pendingClickAmount = 0,
-  pendingTerminalAmount = 0,
   debtRemaining = 0,
 }: {
   pendingCashAmount?: number;
   pendingClickAmount?: number;
-  pendingTerminalAmount?: number;
   /** Mijozning qolgan qarzi (haydovchiga aloqasi yo'q — faqat ma'lumot uchun). */
   debtRemaining?: number;
 }) {
   const { t } = useTranslation();
-  const hasPending =
-    pendingCashAmount > 0 ||
-    pendingClickAmount > 0 ||
-    pendingTerminalAmount > 0;
+  const hasPending = pendingCashAmount > 0 || pendingClickAmount > 0;
 
-  // 1) Kassada tasdiq kutayotgan to'lovlar (naqd, click, terminal — alohida).
+  // 1) Kassada tasdiq kutayotgan to'lovlar (naqd, Click — alohida).
   // Bu haydovchi majburiyati; pastda haqiqiy mijoz qarzi bo'lsa — alohida ko'rsatiladi.
   if (hasPending) {
     return (
-      <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/40 dark:text-amber-100">
-        <Clock className="mt-0.5 size-4 shrink-0" />
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <p className="font-medium">
-            {t("tasks.driver.deliveredPendingTitle")}
+      <InfoCallout
+        tone="warning"
+        title={t("tasks.driver.deliveredPendingTitle")}
+      >
+        <PendingPaymentBannerLines
+          amounts={{
+            cash: pendingCashAmount,
+            click: pendingClickAmount,
+          }}
+        />
+        <p>{t("tasks.driver.deliveredPendingHint")}</p>
+        {debtRemaining > 0 && (
+          <p>
+            {t("tasks.driver.deliveredDebtDesc", {
+              amount: formatMoney(String(debtRemaining)),
+            })}
           </p>
-          <PendingPaymentBannerLines
-            amounts={{
-              cash: pendingCashAmount,
-              click: pendingClickAmount,
-              terminal: pendingTerminalAmount,
-            }}
-          />
-          <p className="text-xs text-amber-600/90 dark:text-amber-300/80">
-            {t("tasks.driver.deliveredPendingHint")}
-          </p>
-          {debtRemaining > 0 && (
-            <p className="text-xs text-amber-800/90 dark:text-amber-200/80">
-              {t("tasks.driver.deliveredDebtDesc", {
-                amount: formatMoney(String(debtRemaining)),
-              })}
-            </p>
-          )}
-        </div>
-      </div>
+        )}
+      </InfoCallout>
     );
   }
 
   // 2) Haydovchi vazifasi tugadi, lekin mijoz qarzi qolgan.
   if (debtRemaining > 0) {
     return (
-      <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm text-foreground">
-        <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-        <div>
-          <p className="font-medium">{t("tasks.driver.deliveredDebtTitle")}</p>
-          <p className="text-muted-foreground">
-            {t("tasks.driver.deliveredDebtDesc", {
-              amount: formatMoney(String(debtRemaining)),
-            })}
-          </p>
-        </div>
-      </div>
+      <InfoCallout
+        tone="info"
+        icon={CheckCircle2}
+        title={t("tasks.driver.deliveredDebtTitle")}
+      >
+        {t("tasks.driver.deliveredDebtDesc", {
+          amount: formatMoney(String(debtRemaining)),
+        })}
+      </InfoCallout>
     );
   }
 
@@ -1793,13 +1824,8 @@ export function TaskCardNotice({
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-800/50 dark:bg-amber-950/20">
-      {title ? (
-        <p className="text-xs font-medium text-amber-800 dark:text-amber-300">
-          {title}
-        </p>
-      ) : null}
+    <InfoCallout tone="warning" title={title}>
       {children}
-    </div>
+    </InfoCallout>
   );
 }

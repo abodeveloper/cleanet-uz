@@ -6,6 +6,8 @@ export type {
   CustomerPayment,
   WaiverRequestRow,
   StaffLiabilityRow,
+  UnresolvedClickPayment,
+  ReconcileClickResult,
 } from './api/payments.api';
 export {
   usePendingHandovers,
@@ -31,4 +33,6 @@ export {
   useMyLiabilitiesSummary,
   useMyPendingWaivers,
   useMyWaiversPendingCount,
+  useUnresolvedClickPayments,
+  useReconcileClickPayment,
 } from './hooks/usePayments';

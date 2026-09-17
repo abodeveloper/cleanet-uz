@@ -273,10 +273,10 @@ describe('LedgerService rebuild + reconcile', () => {
   });
 
   it('reverseByRef yozuvni to\'liq bekor qiladi (net 0)', async () => {
-    const p = await payment(25000, PaymentMethod.TERMINAL, PaymentStatus.COMPLETED);
+    const p = await payment(25000, PaymentMethod.CLICK, PaymentStatus.COMPLETED);
     await ledger.rebuild();
     const withPayment = await ledger.getBalances();
-    expect(bal(withPayment, LedgerAccount.TERMINAL)).toBe(25000);
+    expect(bal(withPayment, LedgerAccount.CLICK)).toBe(25000);
 
     await ds.transaction(async (manager) => {
       await ledger.reverseByRef(manager, 'payment' as any, p.id, {
@@ -285,8 +285,8 @@ describe('LedgerService rebuild + reconcile', () => {
     });
 
     const after = await ledger.getBalances();
-    // Teskari yozuvdan keyin terminal qoldig'i 0 ga qaytadi.
-    expect(bal(after, LedgerAccount.TERMINAL)).toBe(0);
+    // Teskari yozuvdan keyin click qoldig'i 0 ga qaytadi.
+    expect(bal(after, LedgerAccount.CLICK)).toBe(0);
   });
 });
 

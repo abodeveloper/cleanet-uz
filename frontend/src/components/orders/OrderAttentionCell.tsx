@@ -136,8 +136,7 @@ export function OrderAttentionCell({ order }: { order: Order }) {
   const hasLogistics = logisticsAttention.length > 0;
   const hasPayment =
     Number(order.pendingCashAmount ?? 0) > 0 ||
-    Number(order.pendingClickAmount ?? 0) > 0 ||
-    Number(order.pendingTerminalAmount ?? 0) > 0;
+    Number(order.pendingClickAmount ?? 0) > 0;
 
   if (!hasIntake && !hasLogistics && !hasPayment) {
     return null;
@@ -155,7 +154,6 @@ export function OrderAttentionCell({ order }: { order: Order }) {
           amounts={{
             cash: Number(order.pendingCashAmount ?? 0),
             click: Number(order.pendingClickAmount ?? 0),
-            terminal: Number(order.pendingTerminalAmount ?? 0),
           }}
         />
       ) : null}

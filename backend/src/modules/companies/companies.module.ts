@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { SecurityAuditModule } from '../../common/services/security-audit.module';
 import { Company } from '../../entities/company.entity';
@@ -15,8 +15,8 @@ import { CompaniesService } from './companies.service';
   imports: [
     SecurityAuditModule,
     TypeOrmModule.forFeature([Company, User]),
-    AuthModule,
-    TelegramBotModule,
+    forwardRef(() => AuthModule),
+    forwardRef(() => TelegramBotModule),
     PlatformSettingsModule,
     DomainAuditModule,
     NotificationsModule,

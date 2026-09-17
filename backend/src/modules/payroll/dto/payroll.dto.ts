@@ -6,6 +6,7 @@ import {
   IsBoolean,
   IsEnum,
   IsISO8601,
+  IsIn,
   IsNumber,
   IsOptional,
   IsString,
@@ -43,6 +44,15 @@ export class UpdatePayrollSettingsDto {
   @IsNumber()
   @Min(0)
   packagerPercent?: number;
+
+  @ApiPropertyOptional({
+    description: 'Foiz modeli: joyida yuvuvchi ulushi (%)',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  onSiteWasherPercent?: number;
 
   @ApiPropertyOptional({
     description: 'Haydovchi: olib kelish (pickup) foizi (%)',
@@ -194,6 +204,27 @@ export class UpdateServiceRatesDto {
   rates: ServiceWorkerRateDto[];
 }
 
+/** Xodimning bitta xizmat uchun shaxsiy birlik stavkasi. */
+export class WorkerServiceRateOverrideDto {
+  @ApiProperty()
+  @IsUUID()
+  serviceId: string;
+
+  @ApiProperty({ description: "Shu xodim uchun stavka (so'm / birlik)" })
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  rate: number;
+
+  @ApiPropertyOptional({
+    enum: ['wash', 'pack', 'on_site'],
+    description: 'Menejer: wash/pack. Yo‘q = rol default tomoni',
+  })
+  @IsOptional()
+  @IsIn(['wash', 'pack', 'on_site'])
+  side?: 'wash' | 'pack' | 'on_site';
+}
+
 export class UpdateCompensationPlanDto {
   @ApiPropertyOptional({ enum: WageType })
   @IsOptional()
@@ -225,6 +256,18 @@ export class UpdateCompensationPlanDto {
   @IsOptional()
   @IsEnum(PayModel)
   payModel?: PayModel | null;
+
+  @ApiPropertyOptional({
+    type: [WorkerServiceRateOverrideDto],
+    description:
+      'inheritRates=false va per_unit: xizmat bo‘yicha shaxsiy stavkalar',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => WorkerServiceRateOverrideDto)
+  serviceRateOverrides?: WorkerServiceRateOverrideDto[];
 
   @ApiPropertyOptional()
   @IsOptional()

@@ -11,51 +11,107 @@ import {
   Text,
 } from '~/components/ui';
 
-const METHODS = ['cash', 'click', 'terminal'] as const;
-type Method = (typeof METHODS)[number];
+const ALL_METHODS = ['cash', 'click'] as const;
+type Method = (typeof ALL_METHODS)[number];
 
 interface TenderLinesInputProps {
   value: TenderLineData[];
   onChange: (lines: TenderLineData[]) => void;
   /** To'lanishi mumkin bo'lgan qoldiq. */
   remaining: number;
+  /** Jami noma'lum — istalgan summa (o'lchashdan oldin avans). */
+  unbounded?: boolean;
   disabled?: boolean;
+  methods?: readonly Method[];
+  allowPartial?: boolean;
+  prefillLeftoverOnAdd?: boolean;
+  showReceiptErrors?: boolean;
+  layout?: 'default' | 'optionalCash';
 }
 
-/** Naqd + Click + Terminal — bittada aralash to'lov kiritish. */
+/** Naqd + Click — aralash to'lov. */
 export function TenderLinesInput({
   value,
   onChange,
   remaining,
+  unbounded = false,
   disabled,
+  methods = ALL_METHODS,
+  allowPartial = false,
+  prefillLeftoverOnAdd = true,
+  showReceiptErrors = false,
+  layout = 'default',
 }: TenderLinesInputProps) {
   const { t } = useTranslation();
   const labels = useLabels();
 
   const usedMethods = new Set(value.map((l) => l.paymentMethod));
   const sum = value.reduce((s, l) => s + (toNumberValue(l.amount) ?? 0), 0);
-  const left = Math.max(0, remaining - sum);
-  const over = sum > remaining + 0.01;
+  const left = unbounded
+    ? Number.POSITIVE_INFINITY
+    : Math.max(0, remaining - sum);
+  const over = !unbounded && sum > remaining + 0.01;
 
   const update = (i: number, patch: Partial<TenderLineData>) =>
     onChange(value.map((l, idx) => (idx === i ? { ...l, ...patch } : l)));
   const remove = (i: number) => onChange(value.filter((_, idx) => idx !== i));
   const add = () => {
-    const next = METHODS.find((m) => !usedMethods.has(m)) ?? 'cash';
+    const next = methods.find((m) => !usedMethods.has(m)) ?? 'cash';
+    const leftover =
+      !prefillLeftoverOnAdd || unbounded
+        ? ''
+        : left > 0 && Number.isFinite(left)
+          ? String(left)
+          : '';
     onChange([
       ...value,
       {
         paymentMethod: next,
-        amount: left > 0 ? String(left) : '',
+        amount: leftover,
         receiptUrl: null,
       },
     ]);
   };
 
-  const methodOptions = labels.paymentMethods.map((m) => ({
-    value: m.value as Method,
-    label: m.label,
-  }));
+  const methodOptions = labels.paymentMethods
+    .filter((m) => (methods as readonly string[]).includes(m.value))
+    .map((m) => ({
+      value: m.value as Method,
+      label: m.label,
+    }));
+
+  const optionalCashAmount =
+    value.find((l) => l.paymentMethod === 'cash')?.amount ?? '';
+
+  if (layout === 'optionalCash') {
+    return (
+      <View className="gap-1.5">
+        <NumberField
+          value={optionalCashAmount}
+          onChangeValue={(v) => {
+            const trimmed = v.trim();
+            onChange(
+              trimmed
+                ? [
+                    {
+                      paymentMethod: 'cash',
+                      amount: v,
+                      receiptUrl: null,
+                    },
+                  ]
+                : [],
+            );
+          }}
+          placeholder={t('payment.tender.optionalCashPlaceholder')}
+          editable={!disabled}
+        />
+      </View>
+    );
+  }
+
+  const canAddMethod =
+    value.length < methods.length &&
+    (unbounded || allowPartial || left > 0);
 
   return (
     <View className="gap-3">
@@ -64,6 +120,12 @@ export function TenderLinesInput({
           (m) => m.value === line.paymentMethod || !usedMethods.has(m.value),
         );
         const isCash = line.paymentMethod === 'cash';
+        const amountN = toNumberValue(line.amount) ?? 0;
+        const receiptMissing =
+          showReceiptErrors &&
+          !isCash &&
+          amountN > 0.01 &&
+          !line.receiptUrl?.trim();
 
         return (
           <View
@@ -103,38 +165,57 @@ export function TenderLinesInput({
             />
 
             {!isCash ? (
-              <ImagePickerField
-                label={t('tasks.driver.receiptLabel')}
-                hint={t('tasks.driver.receiptHint')}
-                value={line.receiptUrl ? [line.receiptUrl] : []}
-                onChange={(urls) =>
-                  update(i, { receiptUrl: urls[0] ?? null })
-                }
-                max={1}
-              />
+              <>
+                <ImagePickerField
+                  label={t('tasks.driver.receiptLabel')}
+                  hint={t('tasks.driver.receiptHint')}
+                  value={line.receiptUrl ? [line.receiptUrl] : []}
+                  onChange={(urls) =>
+                    update(i, { receiptUrl: urls[0] ?? null })
+                  }
+                  max={1}
+                />
+                {receiptMissing ? (
+                  <Text variant="caption" tone="destructive">
+                    {t('payment.tender.receiptRequired')}
+                  </Text>
+                ) : null}
+              </>
             ) : null}
           </View>
         );
       })}
 
-      <View className="flex-row flex-wrap items-center justify-between gap-2">
-        <Button
-          label={t('payment.tender.addMethod')}
-          icon={Plus}
-          variant="outline"
-          size="sm"
-          disabled={disabled || value.length >= METHODS.length || left <= 0}
-          onPress={add}
-        />
-        <Text
-          variant="caption"
-          className={over ? 'font-semibold text-destructive' : 'text-muted-foreground'}
-        >
-          {t('payment.tender.entered')}: {formatMoney(sum)}
-        </Text>
-      </View>
+      {canAddMethod || sum > 0.01 || (!unbounded && left > 0) || unbounded ? (
+        <View className="gap-2">
+          {canAddMethod ? (
+            <Button
+              label={t('payment.tender.addMethod')}
+              icon={Plus}
+              variant="outline"
+              size="sm"
+              disabled={disabled}
+              onPress={add}
+            />
+          ) : null}
+          {sum > 0.01 || (!unbounded && left > 0) || unbounded ? (
+            <Text
+              variant="caption"
+              className={
+                over ? 'font-semibold text-destructive' : 'text-muted-foreground'
+              }
+            >
+              {sum > 0.01 ? `${t('payment.tender.entered')}: ${formatMoney(sum)}` : ''}
+              {!unbounded && !allowPartial && left > 0 && Number.isFinite(left)
+                ? `${sum > 0.01 ? ' · ' : ''}${t('payment.tender.left')}: ${formatMoney(left)}`
+                : ''}
+              {unbounded && sum <= 0.01 ? t('payment.tender.unboundedHint') : ''}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
 
-      {value.length === 0 ? (
+      {value.length === 0 && !unbounded ? (
         <Text variant="caption" className="text-muted-foreground">
           {t('payment.tender.emptyHint')}
         </Text>

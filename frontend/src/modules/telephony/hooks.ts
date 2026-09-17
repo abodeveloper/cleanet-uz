@@ -22,6 +22,8 @@ export function useUpdateTelephonySettings() {
       telephonyApi.updateSettings(data),
     onSuccess: (data) => {
       queryClient.setQueryData(queryKeys.telephony.settings, data);
+      // Ichki raqam maydoni branding.telephonyEnabled ga qaraydi.
+      void queryClient.invalidateQueries({ queryKey: ['company-branding'] });
       appToast.success('settings.telephony.saved');
     },
     onError: appToast.fromError,

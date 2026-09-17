@@ -315,6 +315,44 @@ export function describeOrderActivity(
       });
     case 'payment_collected_by_driver':
     case 'payment_collected_by_on_site_washer':
+      if (meta.cancelled === true) {
+        if (meta.expired === true && meta.onlineClick) {
+          return t(
+            meta.advance
+              ? 'orderDetail.activity.onlineAdvanceExpired'
+              : 'orderDetail.activity.onlinePaymentExpired',
+            { amount: moneyLabel(meta.amount) },
+          );
+        }
+        return t(
+          meta.onlineClick
+            ? 'orderDetail.activity.onlineAdvanceCancelled'
+            : meta.advance
+              ? 'orderDetail.activity.advanceCancelled'
+              : 'orderDetail.activity.paymentCancelled',
+          {
+            amount: moneyLabel(meta.amount),
+          },
+        );
+      }
+      if (meta.edited === true) {
+        return t(
+          meta.onlineClick && meta.advance
+            ? 'orderDetail.activity.onlineAdvanceEdited'
+            : meta.advance
+              ? 'orderDetail.activity.advanceEdited'
+              : 'orderDetail.activity.paymentEdited',
+          {
+            amount: moneyLabel(meta.amount),
+            method: methodLabel(t, meta.paymentMethod),
+          },
+        );
+      }
+      if (meta.onlineLinkCreated === true) {
+        return t('orderDetail.activity.onlineAdvanceCreated', {
+          amount: moneyLabel(meta.amount),
+        });
+      }
       return t(
         isOnSite || log.activityType === 'payment_collected_by_on_site_washer'
           ? 'orderDetail.activity.paymentCollectedByOnSite'

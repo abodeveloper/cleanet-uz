@@ -264,8 +264,8 @@ Ish **«Joyida yuvish vazifalari»** bo'limida boradi: Biriktirilmagan → Birik
     body: `Pul bilan bog'liq har bir harakat izsiz qolmasligi kerak.
 
 ## To'lovni qabul qilish
-- Mijozdan olingan har qanday to'lov **darhol tizimga kiritiladi**: summa, usul (naqd / Click / bank terminali) va qaysi buyurtma uchun ekani ko'rsatilgan holda.
-- Click yoki bank terminali bo'lsa, chek rasmini biriktiring. Yozuv bilan chek mos kelmasa **«Click/terminal farqi jarimasi»** yoziladi.
+- Mijozdan olingan har qanday to'lov **darhol tizimga kiritiladi**: summa, usul (naqd / Click) va qaysi buyurtma uchun ekani ko'rsatilgan holda.
+- Click bo'lsa, chek rasmini biriktiring. Yozuv bilan chek mos kelmasa **«Click farqi jarimasi»** yoziladi.
 
 ## Naqd pulni topshirish
 - Yig'ilgan naqd pul **«Kassaga topshirish»** ro'yxatida turadi va **tasdiqlanmaguncha sizning hisobingizda** bo'ladi.
@@ -300,8 +300,8 @@ Ish **«Joyida yuvish vazifalari»** bo'limida boradi: Biriktirilmagan → Birik
 Ish alohida xodimga **biriktirilmaydi**: qaror bu huquq berilgan har kimda, kim yopgan bo'lsa xulosa ostida uning ismi qoladi. Ochiq ish esa ro'yxatda va menyudagi belgida turadi — u yerda eng eskisi tepada.
 
 ## Natijalar
-- **«Tovon to'landi»** — mijoz bilan tovon kelishilgan.
-- **«Zararga yozildi»** — tovon to'lanmaydi, zarar korxona hisobiga yoziladi.
+- **«Tovon to'lanadi»** — mijoz bilan tovon kelishilgan.
+- **«Tovon to'lanmaydi»** — zarar korxona hisobiga yoziladi.
 
 ## Pul ishdan ALOHIDA yoziladi
 - Mijozga to'lanadigan tovon — **«Chiqimlar»**dagi **«Mijozga tovon»**, xodim javobgarligi esa **«Buyum yo'qolgan»** turidagi jarima. Ikkalasi ham buyumga bog'lanadi va shu ishning sof zarariga tushadi.
@@ -339,7 +339,7 @@ Jarima tasodifiy qo'yilmaydi — har birining turi va sababi bor. Ular **«Jarim
 - **«Qayta yuvish»** — mijoz shikoyati bilan buyum qayta yuvilgan.
 - **«Kechish jarimasi»** — kechish so'rovi rad etilgan, summa xodim zimmasida.
 - **«Kassa farqi»** — naqd pul yoki kassa hisobidagi farq.
-- **«Click/terminal farqi jarimasi»** — to'lov yozuvi bilan chek mos kelmagan.
+- **«Click farqi jarimasi»** — to'lov yozuvi bilan chek mos kelmagan.
 - **«Kechikkan yetkazish»** — olib kelish yoki yetkazish kechikkan.
 - **«Buyum yo'qolgan»** — buyum yo'qolgan yoki mijozga yetkazilmagan.
 

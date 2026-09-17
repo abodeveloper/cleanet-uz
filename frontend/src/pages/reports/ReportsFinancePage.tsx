@@ -17,7 +17,6 @@ import {
   MapPin,
   Banknote,
   Smartphone,
-  CreditCard,
   Landmark,
   type LucideIcon,
 } from "lucide-react";
@@ -68,9 +67,6 @@ const CASH_FLOW_ACCOUNTS: Record<
   click: {
     icon: Smartphone,
     tone: "bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-400"},
-  terminal: {
-    icon: CreditCard,
-    tone: "bg-violet-100 text-violet-700 dark:bg-violet-950/40 dark:text-violet-400"},
   bank: {
     icon: Landmark,
     tone: "bg-primary/10 text-primary"}};
@@ -103,7 +99,7 @@ export function ReportsFinancePage() {
         colorVar: `var(--c${(i % 8) + 1})`})) ?? [];
 
   const methodSlices = data
-    ? (["cash", "click", "terminal"] as const).map((m, i) => ({
+    ? (["cash", "click"] as const).map((m, i) => ({
         label: methodLabel(m),
         value: Number(data.incomeByMethod[m]),
         colorVar: `var(--c${i + 1})`}))

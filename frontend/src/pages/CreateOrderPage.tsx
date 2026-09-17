@@ -56,6 +56,7 @@ import {
 } from "@/modules/follow-ups";
 import { resolvePendingFollowUpBanner } from "@/modules/follow-ups/utils/pending-follow-up-banner";
 import { useOrderFormData } from "@/modules/orders";
+import { filterServicesForFulfillment } from "@/modules/services";
 import { useSubscriptionWriteBlocked } from "@/modules/subscription";
 import { SubscriptionLockedNotice } from "@/components/subscription/SubscriptionLockedNotice";
 import { phoneSchema } from "@/schemas/common";
@@ -174,6 +175,14 @@ export function CreateOrderPage() {
    * vaqti bilan Va'da muddatini yonma-yon ko'rib chalkashardi.
    */
   const isOnSite = fulfillmentMode === "on_site";
+  const catalogServices = useMemo(
+    () =>
+      filterServicesForFulfillment(
+        formData?.services ?? [],
+        fulfillmentMode === "on_site" ? "on_site" : "workshop",
+      ),
+    [formData?.services, fulfillmentMode],
+  );
   /** «Boshqa sana kelishildi» — qo'lda kiritish maydonini ochadi. */
   const [manualPromise, setManualPromise] = useState(false);
   /**
@@ -1010,11 +1019,11 @@ export function CreateOrderPage() {
                 </Card>
               ) : null}
 
-              {outcome === "order" && formData?.services?.length ? (
+              {outcome === "order" && catalogServices.length ? (
                 <>
                   <Card>
                     <CardContent className="pt-6">
-                      <OrderAgreedPriceSection services={formData.services} />
+                      <OrderAgreedPriceSection services={catalogServices} />
                     </CardContent>
                   </Card>
                   <Card>

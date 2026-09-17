@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
+  MapPinned,
   Package,
   type LucideIcon,
 } from "lucide-react";

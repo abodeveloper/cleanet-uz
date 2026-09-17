@@ -12,7 +12,6 @@ export const createUserSchema = z.object({
   phone: phoneSchema,
   password: passwordSchema,
   role: z.enum(['operator', 'manager', 'cashier', 'driver', 'on_site_washer', 'washer', 'packager', 'company_admin']),
-  monthlySalary: salaryField,
 });
 
 export type CreateUserFormData = z.infer<typeof createUserSchema>;

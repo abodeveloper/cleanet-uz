@@ -90,6 +90,17 @@ export class SubscriptionInvoice {
   @Column({ name: 'external_id', type: 'varchar', length: 128, nullable: true })
   externalId: string | null;
 
+  /**
+   * Click Prepare javobidagi `merchant_prepare_id`.
+   * Complete so‘rovida qaytib keladi — mos kelmasa to‘lov rad etiladi.
+   */
+  @Column({
+    name: 'external_prepare_id',
+    type: 'bigint',
+    nullable: true,
+  })
+  externalPrepareId: string | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 }

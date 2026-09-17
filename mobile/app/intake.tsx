@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { View } from "react-native";
 import {
   useCompanyAllowedActions,
+  useCompanyBranding,
   useCompanyFieldRules,
   useCompanyPermissions,
 } from "@/modules/companies/hooks/useCompanyBranding";
@@ -147,12 +148,15 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
   const router = useRouter();
   const { formatDateTime } = useFormatDate();
   const fieldRules = useCompanyFieldRules();
+  const { data: branding } = useCompanyBranding();
+  const onlineClick = Boolean(branding?.clickOnlineReady);
   const confirmIntake = useConfirmIntake();
   const receiveCustomer = useReceiveCustomerIntake();
 
   const [open, setOpen] = useState(false);
   const [customerOpen, setCustomerOpen] = useState(false);
   const [advanceOpen, setAdvanceOpen] = useState(false);
+  const [advanceCashOnly, setAdvanceCashOnly] = useState(false);
   /**
    * Sexdagi joy. `null` = odam hali tanlamagan — bunda tezkor/shoshilinch
    * buyurtmaga «tezkor uchun» ajratilgan joylardan eng bo'shi taklif
@@ -217,7 +221,17 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
   const needsDisposition = order.intakeReason === "not_accepted";
   const acceptBusy = confirmIntake.isPending || receiveCustomer.isPending;
   const advanceWindow = customerWaiting || customerIntake;
-  const canCollectAdvance = advanceWindow && hasItems && !order.hasAdvance;
+  const canCollectAdvance =
+    advanceWindow &&
+    hasItems &&
+    !order.hasAdvance &&
+    !order.pendingOnlineAdvance;
+  const canAddCashAdvance =
+    advanceWindow &&
+    hasItems &&
+    Boolean(order.pendingOnlineAdvance) &&
+    !order.pendingAdvance &&
+    !order.hasAdvance;
   const canEditAdvance = advanceWindow && !!order.pendingAdvance;
 
   const cardTone = resolveOrderHighlightTone({
@@ -322,19 +336,26 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
           />
         ) : null}
 
-        {canCollectAdvance || canEditAdvance ? (
+        {canCollectAdvance || canAddCashAdvance || canEditAdvance ? (
           <Button
             label={
               canEditAdvance
-                ? t("tasks.driver.editAdvance")
-                : t("tasks.driver.collectAdvance")
+                ? onlineClick
+                  ? t("tasks.driver.editCashAdvance")
+                  : t("tasks.driver.editAdvance")
+                : canAddCashAdvance
+                  ? t("tasks.driver.addCashAdvance")
+                  : t("tasks.driver.collectAdvance")
             }
             icon={Banknote}
             variant="outline"
             size="md"
             fullWidth
             className="mt-2"
-            onPress={() => setAdvanceOpen(true)}
+            onPress={() => {
+              setAdvanceCashOnly(canAddCashAdvance);
+              setAdvanceOpen(true);
+            }}
           />
         ) : null}
 
@@ -358,7 +379,11 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
       <DriverAdvanceSheet
         task={order}
         visible={advanceOpen}
-        onClose={() => setAdvanceOpen(false)}
+        cashOnly={advanceCashOnly}
+        onClose={() => {
+          setAdvanceOpen(false);
+          setAdvanceCashOnly(false);
+        }}
       />
 
       <PickupLinesSheet
@@ -369,6 +394,7 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
         subtitle={`#${order.orderNumber} · ${order.customer?.fullName ?? ""}`}
         submitLabel={t("tasks.intake.customerReceiveAction")}
         servicePriceOverrides={order.servicePriceOverrides}
+        initialItems={order.items}
         onSubmit={(lines) =>
           receiveCustomer.mutate(
             { orderId: order.id, lines },

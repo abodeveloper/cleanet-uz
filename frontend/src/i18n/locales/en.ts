@@ -34,7 +34,7 @@ export const en: TranslationSchema = {
     waiver_rejected: 'Waiver penalty',
     rewash: 'Rewash',
     cash_shortage: 'Cash shortage',
-    payment_discrepancy: 'Click/terminal discrepancy penalty',
+    payment_discrepancy: 'Click discrepancy penalty',
     late_logistics: 'Late logistics',
     lost_item: 'Lost item',
     quality: 'Quality issue',
@@ -46,7 +46,7 @@ export const en: TranslationSchema = {
       rewash: 'Automatic penalty for rewash',
       cash_shortage: 'Cash or register discrepancy',
       payment_discrepancy:
-        'Click/terminal entry vs receipt difference — deducted from account as a penalty',
+        'Click entry vs receipt difference — deducted from account as a penalty',
       late_logistics: 'Late pickup or delivery',
       lost_item: 'Item lost or not delivered',
       quality: 'Work did not meet quality standards',
@@ -340,7 +340,7 @@ export const en: TranslationSchema = {
     },
     payments: {
       handoverConfirmed: 'Cash received and order closed',
-      digitalHandoverResolved: 'Click/terminal verified',
+      digitalHandoverResolved: 'Click verified',
       refunded: 'Payment refunded',
       driverHandoverConfirmed: 'All driver cash payments accepted',
       advanceCollected: 'Advance collected',
@@ -592,6 +592,7 @@ export const en: TranslationSchema = {
   nav: {
     platformOutbox: 'Event queue',
     platformAudit: 'Platform log',
+    platformPayments: 'Subscription payments',
     platformAuditShort: 'Log',
     menu: 'Menu',
     dashboard: 'Dashboard',
@@ -1134,7 +1135,7 @@ export const en: TranslationSchema = {
       returnsInitiatedSub: 'Sent for rewash: {{count}}',
       byMethodCash: 'Cash',
       byMethodClick: 'Click',
-      byMethodTerminal: 'Terminal',
+      byMethodTerminal: 'Click',
       compareTitle: 'Compare workers with each other',
       compareIntro:
         'See who worked more, whose quality is better, and each person’s share of the team.',
@@ -1692,6 +1693,8 @@ export const en: TranslationSchema = {
       '{{count}} service(s) have no rate — no pay is accrued for them.',
     serviceRatesEmpty: 'No active services. Add one under Services first.',
     rateNotSet: 'Not set',
+    rateWorkshopOnly: 'Workshop only',
+    rateOnSiteOnly: 'On-site only',
     driver: 'Driver',
     driverHint:
       'A percentage of the order total. Accrued only after delivery. For delivery-only pay, leave pickup at 0.',
@@ -1741,18 +1744,55 @@ export const en: TranslationSchema = {
   compensationPlan: {
     title: 'Compensation plan',
     open: 'Compensation',
+    edit: 'Edit',
+    summaryHint: 'Base wage and work rates as currently configured',
     completedOnlyNote:
       'Rates / % apply only to delivered orders. Base salary is separate.',
     wageType: 'Wage type',
-    monthly: 'Monthly (salary)',
+    monthly: 'Monthly',
     daily: 'Daily',
+    none: 'Work only',
+    monthlyHint: 'Fixed base salary per month',
+    dailyHint: 'Fixed rate for each work day',
+    noneHint:
+      'No base salary — only completed work (rate or percent) is paid',
     baseMonthly: 'Base monthly',
     dailyRate: 'Daily rate',
+    basePanelHint: 'Prorated into the payroll period when closed',
+    ratesTitle: 'Work rates',
+    ratesCompanyHint: 'Taken from company payroll settings',
+    ratesCustomHint: 'Custom values for this employee only',
     inheritRates: 'Use company rates',
     inheritRatesHint: 'Uncheck to set individual rates for this employee.',
+    inheritBadge: 'Company rates',
+    customBadge: 'Custom rates',
     unitRatesOnService:
       'Washer and packager rates are set per service under “Services”. Only the percent-model share is entered here.',
+    unitRatesCustomHint:
+      'Per-service rates for this employee only. Leave blank for 0 — no pay for that service.',
+    unitRatesEmpty:
+      'No active services or rates yet. Set tariffs under “Services” first.',
+    companyRateHint: 'Company: {{rate}} /{{unit}}',
     percent: 'Percent share',
+    percentWash: 'Wash percent',
+    percentPackHint:
+      'Packaging uses the company packager percent (managers do both jobs).',
+    unitRatesDualHint:
+      'Separate wash and pack rates per service. Blank = 0.',
+    sideWash: 'Wash',
+    sidePack: 'Pack',
+    roleHintCashier:
+      'Cashier — monthly or daily wage only. No order/work rates.',
+    roleHintAdmin:
+      'Admin — mainly monthly/daily. Floor work uses company rates (not set here).',
+    roleHintManager:
+      'Manager — optional base wage; wash and pack work are paid separately.',
+    roleHintDriver:
+      'Driver — base wage + pickup/delivery % of completed order total.',
+    roleHintOperator:
+      'Operator — base wage + commission / flat per order.',
+    roleHintUnit:
+      'Base wage optional; main earnings come from completed work (rate or %).',
     minOrderAmount: 'Minimum order amount',
     minOrderAmountHint: 'Operator only: if the order total is below this, nothing is accrued for that order. 0 means no threshold.',
     pendingBonus: 'Manual bonus',
@@ -1819,7 +1859,7 @@ export const en: TranslationSchema = {
       title: 'Money balances',
       description: 'How much money you have right now and where.',
       total: 'Total money',
-      totalHint: 'Your money in cash, Click, terminal and bank — combined',
+      totalHint: 'Your money in cash, Click and bank — combined',
       moneyTitle: 'Money accounts',
       owedTitle: 'Debts',
       owedNote: 'This is not your money: it is what you owe.',
@@ -1846,7 +1886,7 @@ export const en: TranslationSchema = {
       account: {
         cash: 'Cash',
         click: 'Click',
-        terminal: 'Terminal',
+        terminal: 'Click',
         bank: 'Bank/safe',
         revenue: 'Income',
         operating_expense: 'Expenses',
@@ -1910,7 +1950,7 @@ export const en: TranslationSchema = {
       yesterday: 'Yesterday',
       formulaTitle: 'Cash calculation',
       formulaHint:
-        'Only CASH is counted here. Click and terminal payments are separate — they don’t go into the till. If you gave cash to the bank/owner, use the “Take out cash” button.',
+        'Only CASH is counted here. Click and Click payments are separate — they don’t go into the till. If you gave cash to the bank/owner, use the “Take out cash” button.',
       cashIn: 'Cash in',
       totalIncome: 'Total income',
       expenses: 'Expenses (excl. salary)',
@@ -2303,7 +2343,7 @@ export const en: TranslationSchema = {
       title: 'Payment statuses',
       intro: 'Each income record (a payment received from a customer) is in one of the following statuses.',
       pending: 'Payment received but not yet confirmed (e.g. cash with the driver awaiting cashier handover). This is not customer debt — it is the driver\'s obligation to the company.',
-      completed: 'Payment confirmed at the cashier (cash received or click/terminal verified).',
+      completed: 'Payment confirmed at the cashier (cash received or Click verified).',
       failed: 'Payment did not go through or was cancelled.',
       refunded: 'Payment was refunded to the customer.',
     },
@@ -2342,12 +2382,65 @@ export const en: TranslationSchema = {
   payment: {
     cash: 'Cash',
     click: 'Click',
-    terminal: 'Terminal',
+    payme: 'Payme',
     tender: {
-      addMethod: 'Add method',
+      addMethod: 'Add another method',
       entered: 'Entered',
-      receiptHint: 'Click/terminal receipt — optional',
-      emptyHint: 'Closing without payment — the remainder becomes debt.',
+      left: 'Left',
+      receiptHint: 'Click receipt — upload a photo',
+      receiptRequired: 'Receipt is required for Click payment',
+      emptyHint: 'Closing without payment — remaining goes to debt.',
+      unboundedHint: 'Any amount — total not finalized yet',
+      optionalCashHint:
+        'Leave empty for online payment only. Enter an amount if you took cash.',
+      optionalCashUnbounded:
+        'Optional — total not finalized yet; enter only cash you collected.',
+      optionalCashPlaceholder: 'Cash amount (optional)',
+    },
+    clickOnline: {
+      title: 'Pay with Click',
+      hint: 'Remaining: {{remaining}}. Show the customer a QR or link.',
+      advanceTitle: 'Advance — pay with Click',
+      advanceHint:
+        'Remaining: {{remaining}}. Show QR/link; advance is recorded when paid.',
+      advanceUnboundedHint:
+        'Total not finalized yet — enter an approximate amount and create a Click link.',
+      tenderCashOnly:
+        'Cash is optional. For Click only — use the link above.',
+      cashOptional: 'Cash (optional)',
+      cashAmountLabel: 'Cash amount (optional)',
+      cashEmptyHint:
+        'No cash — take the full amount via the Click link.',
+      advanceCashHint:
+        'For Click only, leave cash empty and create a link above.',
+      noRoom:
+        'Cash already covers the full remainder — reduce cash to use Click.',
+      amountTooHigh: 'Amount cannot exceed the remainder ({{remaining}})',
+      createLink: 'Create link',
+      createLinkHint:
+        'After the link is created, show the QR to the customer. Advance is recorded when paid.',
+      amountRequired: 'Enter an amount',
+      created: 'Click link ready',
+      linkCopied: 'Link copied',
+      linkCopyFailed: 'Could not copy',
+      afterCreate: 'The order updates after payment.',
+      validForMinutes: 'Pay within about {{minutes}} minutes.',
+      reconcileConfirmed: 'Click payment confirmed',
+      reconcileRejected: 'Click link closed',
+      reconcileUnchanged: 'Click has not answered yet — try again later',
+      waitingConfirm: 'Waiting for Click confirmation…',
+      refreshStatus: 'Check status',
+      showQrHint: 'Show this QR to the customer or send the link.',
+      linkAmount: 'Amount: {{amount}}',
+      copyLink: 'Copy link',
+      openLink: 'Open link',
+      tapToShowQr: 'Show QR',
+      changeAmount: 'Change amount',
+      changeAmountDesc:
+        'A new Click link is created with the new amount — the old QR will stop working.',
+      recreateLink: 'Create new link',
+      chooseProvider: 'Online payment method',
+      paymeSoon: 'Coming soon',
     },
     leftover: {
       title: 'Remainder: {{amount}}',
@@ -2379,7 +2472,9 @@ export const en: TranslationSchema = {
       presetAllWaiveDesc: '{{amount}} waived',
       presetAllDebtTitle: 'All as debt',
       presetAllDebtDesc: '{{amount}} debt',
-      customAmountLabel: 'Custom amount',
+      customAmountLabel: 'Waiver amount',
+      customWaiveHint:
+        'This amount is waived — the rest becomes debt (at most: {{max}})',
       allToDebt: 'All as debt',
       asDebt: 'Leave as debt',
       asDebtHint: 'Customer pays later',
@@ -2391,11 +2486,21 @@ export const en: TranslationSchema = {
     },
     collect: {
       modeCollect: 'Payment received',
-      modeCollectHint: 'Collected via cash, Click, or terminal',
+      modeCollectHint: 'Collected via cash or Click',
+      modeCollectHintOnline:
+        'Create a Click link and wait. After it pays, you can create another Click for the rest, or use cash / debt / waiver.',
       modeNone: 'No payment',
       modeNoneHint: 'Customer is not paying now — {{amount}} as debt or waiver',
       noneBanner:
         'No money collected — nothing to hand over to cash. Below, leave {{amount}} as debt, waive it, or split both.',
+      noneCancelsClick:
+        'The open Click link ({{amount}}) will close on confirm — no need to cancel it manually.',
+      waitForClick:
+        'Waiting for Click — cash and debt/waiver are locked. When it arrives, another Click for the remainder also unlocks. If they are not paying now, choose «No payment».',
+      waitBlocksConfirm:
+        'Click payment has not arrived yet. Wait, cancel the link, or choose «No payment».',
+      anotherClickHint:
+        'Remainder: {{amount}}. You can create another Click link — or use cash / debt / waiver below.',
     },
   },
   services: {
@@ -2764,7 +2869,7 @@ export const en: TranslationSchema = {
       expenses: 'Sum of approved expenses.',
       revenueCash: 'Revenue from cash payments.',
       revenueClick: 'Revenue from Click payments.',
-      revenueTerminal: 'Revenue from terminal payments.',
+      revenueTerminal: 'Revenue from Click payments.',
       waivers: 'Total waived (forgiven) debt.',
       onSitePool: 'On-site wash tasks in the queue — not assigned yet.',
       onSiteAssigned: 'On-site tasks assigned to you.',
@@ -2862,7 +2967,7 @@ export const en: TranslationSchema = {
     pendingCash: 'Cash not handed to cashier',
     pendingCashHint: 'Cash collected from the customer has not been handed over to the company cashier yet',
     pendingConfirmation: 'Payment not confirmed',
-    pendingConfirmationHint: 'Cashless payment (Click/terminal) recorded — awaiting confirmation',
+    pendingConfirmationHint: 'Cashless payment (Click) recorded — awaiting confirmation',
     payment: {
       unpriced: 'No bill yet',
       settled: 'Settled',
@@ -2880,7 +2985,7 @@ export const en: TranslationSchema = {
       productHoldNote: 'Product: {{status}}',
       cashLine: 'Cash · {{amount}}',
       clickLine: 'Click · {{amount}}',
-      terminalLine: 'Terminal · {{amount}}',
+      terminalLine: 'Click · {{amount}}',
     },
     progress: {
       washing: '{{done}}/{{total}} washing',
@@ -3537,6 +3642,15 @@ export const en: TranslationSchema = {
       debtRepaid: 'Debt repayment: {{amount}} ({{method}})',
       amountWaived: 'Waived: {{amount}} — {{reason}}',
       paymentCollectedByDriver: 'Driver collected payment: {{amount}} ({{method}})',
+      advanceEdited: 'Advance edited: {{amount}} ({{method}})',
+      paymentEdited: 'Payment edited: {{amount}} ({{method}})',
+      onlineAdvanceCreated: 'Click advance link opened: {{amount}}',
+      onlineAdvanceEdited: 'Click advance amount changed: {{amount}}',
+      onlineAdvanceCancelled: 'Click advance link cancelled: {{amount}}',
+      onlineAdvanceExpired: 'Click advance link expired: {{amount}}',
+      onlinePaymentExpired: 'Click payment link expired: {{amount}}',
+      advanceCancelled: 'Advance cancelled: {{amount}}',
+      paymentCancelled: 'Payment cancelled: {{amount}}',
       paymentHandoverConfirmed: 'Cash confirmed at office: {{amount}} (driver: {{driver}})',
       orderClosed: 'Order closed',
       orderSplit: 'Sub-order created: #{{number}} ({{count}} items)',
@@ -3634,6 +3748,7 @@ export const en: TranslationSchema = {
     pricing: {
       title: 'Pricing breakdown',
       pendingMeasure: 'Awaiting measurement',
+      totalPending: 'Not yet known',
       catalogHint: 'System price: {{price}}{{unit}}',
       catalogPrice: 'System price: {{price}}',
       agreedPrice: 'Agreed price',
@@ -3686,8 +3801,8 @@ export const en: TranslationSchema = {
       title: 'Pending payments',
       cashLine: 'Driver {{driver}} should hand {{amount}} cash to the cashier',
       clickLine: 'Click {{amount}} — confirmation pending',
-      terminalLine: 'Terminal {{amount}} — confirmation pending',
-      confirmLine: '{{amount}} — click/terminal payment awaiting confirmation',
+      terminalLine: 'Click {{amount}} — confirmation pending',
+      confirmLine: '{{amount}} — Click payment awaiting confirmation',
       hint: 'Confirm each payment on the Accept payment page',
     },
     splitDialog: {
@@ -3901,6 +4016,8 @@ export const en: TranslationSchema = {
     planPerMonth: '/ month',
     planBaseDaily: 'Daily rate',
     planBaseMonthly: 'Base salary',
+    planBaseNone: 'Base salary',
+    planBaseNoneValue: 'Work only',
     planWorkTitle: 'Work-based',
     serviceRatesCount: '{{count}} services',
     sourceDetailTitle: 'Order #{{n}}',
@@ -4079,6 +4196,7 @@ export const en: TranslationSchema = {
     planDaily: 'Daily rate: {{rate}}',
     planMonthly: 'Base salary: {{amount}}',
     planNoBase: 'No base salary set',
+    planWorkOnly: 'No base salary — paid for work only',
     planPercent: '{{pct}}% of order amount',
     planPickupPct: 'Pickup: {{pct}}% of order',
     planDeliveryPct: 'Delivery: {{pct}}% of order',
@@ -4086,6 +4204,7 @@ export const en: TranslationSchema = {
     planOpPerOrder: '{{amount}} per order',
     planAskAdmin: 'Ask admin for exact rates',
     planByService: 'A separate rate per service — see the list below',
+    planByServiceCustom: 'Custom rates — see the list below',
     tabs: {
       overview: 'Overview',
       kpi: 'My work',
@@ -4234,8 +4353,8 @@ export const en: TranslationSchema = {
       deliveredPendingTitle: 'Order delivered',
       deliveredPendingCashLine: 'Cash {{amount}} — hand over to the cashier',
       deliveredPendingClickLine: 'Click {{amount}} — confirmation pending',
-      deliveredPendingTerminalLine: 'Terminal {{amount}} — confirmation pending',
-      deliveredPendingNonCashLine: 'Click/terminal {{amount}} — confirmation pending',
+      deliveredPendingTerminalLine: 'Click {{amount}} — confirmation pending',
+      deliveredPendingNonCashLine: 'Click {{amount}} — confirmation pending',
       deliveredPendingHint:
         'Once all payments are confirmed at the cashier, the task is fully complete',
       deliveredCashPendingTitle: 'Order delivered',
@@ -4259,8 +4378,8 @@ export const en: TranslationSchema = {
       amountDue: 'Balance due',
       cashToHandover: 'Cash to hand over',
       clickToConfirm: 'Click — cashier confirmation',
-      terminalToConfirm: 'Terminal — cashier confirmation',
-      nonCashToConfirm: 'Click/terminal confirmation pending',
+      terminalToConfirm: 'Click — cashier confirmation',
+      nonCashToConfirm: 'Click confirmation pending',
       paymentDialogTitle: 'Complete and collect payment',
       paymentDialogDescription: 'Complete delivery and record payment',
       paymentSubmitting: 'Saving...',
@@ -4268,6 +4387,16 @@ export const en: TranslationSchema = {
       collectAdvance: 'Collect advance',
       editAdvance: 'Edit advance',
       cancelAdvance: 'Cancel advance',
+      addCashAdvance: 'Add cash',
+      addCashAdvanceTitle: 'Add cash advance',
+      addCashAdvanceDesc:
+        'An online link is already open. Record only cash taken by hand here.',
+      editCashAdvance: 'Edit cash advance',
+      cancelCashAdvance: 'Cancel cash advance',
+      cancelCashAdvanceTitle: 'Cancel cash advance',
+      cancelCashAdvanceDesc:
+        'The pending cash advance will be removed. The online link stays unchanged.',
+      advanceCashOnlyTitle: 'Cash',
       returnDispositionHint: 'Why is the order coming back? Pick the reason — the workshop will act on it. If unsure, the admin decides.',
       returnDialogTitle: 'Return order to workshop',
       returnSubmit: 'Return to workshop',
@@ -4278,15 +4407,40 @@ export const en: TranslationSchema = {
       returnUndoDesc: 'The order goes back to your delivery task — the item stays in your vehicle.',
       cancelAdvanceTitle: 'Cancel advance',
       cancelAdvanceDesc: 'The pending advance will be removed. Continue?',
+      cancelOnlineAdvance: 'Cancel link',
+      cancelOnlineAdvanceTitle: 'Cancel Click advance link',
+      cancelOnlineAdvanceDesc:
+        'The link will be closed — nothing is charged if the customer has not paid.',
+      cancelOnlinePaymentTitle: 'Cancel Click payment link',
+      onlineAdvancePending: 'Click advance pending',
+      onlineAdvancePendingPayme: 'Payme advance pending',
+      onlinePaymentPending: 'Click payment pending',
       advanceCollectedLabel: 'Advance collected',
       advancePaidLabel: 'Prepaid advance',
       alreadyPaidLabel: 'Partially paid',
+      paidTotalLabel: 'Paid',
+      paidCashLabel: 'Cash',
+      paidClickLabel: 'Click',
       advanceToHandover: 'Advance to hand over',
       advanceDialogTitle: 'Collect advance',
       advanceDialogDescription: 'Prepayment taken during pickup from the customer. The order is not closed.',
+      advanceUnknownTotalHint:
+        'Order total is not finalized yet (awaiting measurement) — enter an approximate advance.',
+      advanceChannelLabel: 'How is the advance taken?',
+      advanceChannelCash: 'Cash',
+      advanceChannelCashHint: 'Take cash, then hand it to the cashier',
+      advanceChannelClick: 'Click',
+      advanceChannelClickHint: 'Show the customer a QR or link',
+      advanceChannelOnline: 'Online payment',
+      advanceChannelOnlineHint: 'Click or Payme — show the customer a QR or link',
+      advanceCashOptional: 'Cash (optional)',
+      advanceClickOptional: 'Online payment (optional)',
+      advanceMixedHint:
+        'Total: {{remaining}}. You can take a Click link, cash, or both.',
       advanceHint: 'If cash is selected, you hand the money to the office cashier. Any amount is allowed.',
+      advanceDone: 'Done',
       receiptLabel: 'Receipt',
-      receiptHint: 'Click/terminal payment receipt — optional, you can attach a photo',
+      receiptHint: 'Click payment receipt — upload a photo (required)',
       addDefect: 'Enter defect',
       defectAttached: 'Defect attached',
       defectDialogTitle: 'Defect evidence',
@@ -4914,7 +5068,7 @@ export const en: TranslationSchema = {
     summary: {
       cash: 'Cash (to hand over)',
       cashHint: 'Must be handed over physically',
-      nonCash: 'Click / terminal',
+      nonCash: 'Click',
       nonCashHint: 'Already transferred — confirmation pending',
       orders: 'Orders',
       paymentsHint: '{{count}} payments (split tender)',
@@ -5027,7 +5181,7 @@ export const en: TranslationSchema = {
     confirmAllDesc: '{{count}} orders · Total: {{total}}',
     ordersCount: '{{count}} orders',
     driverMeta: '{{orders}} orders',
-    nonCashCount: '{{count}} click/terminal',
+    nonCashCount: '{{count}} Click',
     orderDue: 'Order total',
     partialAllowed: 'Partial OK',
     showDetails: '{{orders}} orders · {{total}} — details',
@@ -5036,7 +5190,7 @@ export const en: TranslationSchema = {
     confirmSingleTitle: 'Confirm payment',
     confirmSingleDesc: 'Confirm {{amount}} for order #{{order}}?',
     confirmAllTitle: 'Confirm all cash payments',
-    confirmAllDriverDesc: 'Confirm all cash {{total}} from {{driver}} ({{count}} items)? Click/terminal are checked separately.',
+    confirmAllDriverDesc: 'Confirm all cash {{total}} from {{driver}} ({{count}} items)? Click are checked separately.',
     partial: {
       title: 'Accept cash',
       description:
@@ -5052,7 +5206,7 @@ export const en: TranslationSchema = {
       confirmPartial: 'Accept partial',
     },
     digital: {
-      title: 'Verify Click/terminal',
+      title: 'Verify Click',
       verifiedLabel: 'Actual amount received',
       confirming: 'Confirmed',
       shortfall: 'Difference',
@@ -5091,7 +5245,7 @@ export const en: TranslationSchema = {
       totalHint: 'All payments still with staff',
       cash: 'Cash',
       cashHint: 'Physical handover; partial accept allowed',
-      nonCash: 'Click / terminal',
+      nonCash: 'Click',
       nonCashHint: 'Compare receipt/cabinet — reject or partial if mismatch',
       drivers: 'Collectors',
       ordersCount: '{{count}} orders',
@@ -5256,7 +5410,7 @@ export const en: TranslationSchema = {
         debt_cleared: 'When debt fully paid',
       },
       modeCollect: 'Collect payment',
-      modeCollectHint: 'Via cash, Click, or terminal',
+      modeCollectHint: 'Via cash or Click',
       modeWaive: 'Write off',
       modeWaiveHint: '{{amount}} will be waived (within limit)',
       modeWaiveHintAdmin: '{{amount}} — admin can waive beyond the limit',
@@ -5351,17 +5505,33 @@ export const en: TranslationSchema = {
     title: 'Services',
     description: 'Services and pricing list',
     searchPlaceholder: 'Service name...',
-    filters: { status: 'Status' },
+    filters: { status: 'Status', fulfillmentScope: 'Fulfillment scope' },
     actions: { new: 'New service' },
     empty: { title: 'No services' },
-    createDialog: { description: 'Enter service type and price' },
+    createDialog: { description: 'Enter name, price, scope, and worker pay' },
+    sections: {
+      basics: 'Basics',
+    },
     fields: {
       name: 'Service name',
       price: 'Price (UZS)',
       unitType: 'Unit type',
+      fulfillmentScope: 'Fulfillment scope',
+      fulfillmentScopeHint:
+        'Where this service can be selected: workshop only, on-site only, or both.',
       workerRates: 'Worker pay',
       workerRatesHint:
         'Pay per {{unit}} for the employee who performs this service. If left empty, no pay is calculated for this service.',
+    },
+    scopes: {
+      both: 'Workshop and on-site',
+      workshop: 'Workshop only',
+      on_site: 'On-site only',
+    },
+    scopeHints: {
+      both: 'Available for workshop and on-site orders',
+      workshop: 'Only for workshop orders',
+      on_site: 'Only for orders washed at the customer’s address',
     },
     detail: {
       title: 'Service details',
@@ -5370,7 +5540,7 @@ export const en: TranslationSchema = {
     },
     edit: {
       title: 'Edit service',
-      description: 'Update name, price, and status',
+      description: 'Update name, price, scope, and status',
     },
     messages: {
       updated: 'Service updated',
@@ -5404,12 +5574,39 @@ export const en: TranslationSchema = {
     fields: {
       monthlySalary: 'Base salary',
       monthlySalaryHint: 'Optional. Added prorated to the period in payroll. 0 = not set.',
+      basePay: 'Base pay',
       telephonyExtension: 'Extension (telephony)',
       telephonyExtensionHint:
         'Optional. IP telephony extension — incoming calls are linked to this employee.',
     },
     empty: { title: 'No employees' },
-    createDialog: { description: 'Enter login credentials' },
+    createDialog: {
+      description:
+        'Name, phone, password and role — salary is set later on the employee page',
+    },
+    detail: {
+      title: 'Employee profile',
+      profileCardTitle: 'Personal details',
+      description: 'Role, account, pay and links',
+      blockedBanner: 'This employee is blocked — they cannot sign in.',
+      roleSub: 'Position',
+      accountOpenSub: 'Can sign in',
+      accountBlockedSub: 'Access closed',
+      payWorkOnlySub: 'Work pay only',
+      payMonthlySub: 'Monthly base',
+      payDailySub: 'Daily rate',
+      payUnsetSub: 'Not set',
+      onlineSub: 'Active now',
+    },
+    tabs: {
+      profile: 'Profile',
+      profileHint: 'Name, phone, role and account status',
+      pay: 'Pay',
+      payHint: 'Base pay and work rates — configured in one place',
+      telephony: 'Telephony',
+      telephonyHint: 'IP telephony extension',
+      openAccount: 'Employee account',
+    },
     edit: {
       title: 'Edit employee',
       description: 'Update name, phone, role and status',
@@ -5524,6 +5721,11 @@ export const en: TranslationSchema = {
       click: 'Click',
       other: 'Other',
     },
+    invoiceStatus: {
+      paid: 'Paid',
+      pending: 'Pending',
+      cancelled: 'Cancelled',
+    },
     confirm: {
       reasonLabel: 'Reason (optional)',
       reasonPlaceholder: 'The company admin will see this text',
@@ -5563,7 +5765,30 @@ export const en: TranslationSchema = {
       loadFailed: 'Could not load subscription data. Refresh the page or contact the platform.',
       contactTitle: 'Subscription and payment contacts',
       contactHint:
-        'Only the platform can extend the period. Use the contacts below to renew.',
+        'You can renew via Click when enabled, or use the contacts below.',
+      statusDescription: 'Current subscription period and monthly fee',
+      invoicesDescription: 'Successfully received payments',
+      payTitle: 'Pay for subscription',
+      payHint:
+        'Choose a payment method. Click payments finish on the Click page — after success the subscription renews automatically.',
+      payMethodTitle: 'Payment method',
+      payMethodClick: 'Click',
+      payMethodPayme: 'Payme',
+      payMethodSoon: 'Coming soon',
+      payMonths: 'Period',
+      payMonthsOption: '{{count}} mo.',
+      payAmount: 'Amount',
+      payWithClick: 'Pay with Click',
+      payRedirecting: 'Opening Click…',
+      clickPendingTitle: 'Confirming payment',
+      clickPendingHint:
+        'Click needs a few seconds to confirm. Keep this page open — the expiry date updates as soon as confirmation arrives.',
+      clickConfirmedTitle: 'Payment received',
+      clickConfirmedHint:
+        'The subscription has been extended. The record appears in the payment history below.',
+      clickTimeoutTitle: 'No confirmation yet',
+      clickTimeoutHint:
+        'If the money was charged, the payment confirms with a short delay — refresh this page later. If the expiry date still does not move, contact us on the numbers below.',
     },
   },
   platformOutbox: {
@@ -5597,6 +5822,19 @@ export const en: TranslationSchema = {
       notifications: 'Notification',
       quality_follow_up: 'Quality call',
       sales_follow_up: 'Sales conversion',
+    },
+  },
+  platformPayments: {
+    title: 'Subscription payments',
+    description:
+      'Shows which company paid how much for the subscription. Click, manual entries, and other methods appear here.',
+    searchPlaceholder: 'Company, note, or external ID…',
+    empty: 'No subscription payments yet',
+    stats: {
+      paidAmount: 'Received',
+      paidCount: 'Paid',
+      pendingCount: 'Pending',
+      cancelledCount: 'Cancelled',
     },
   },
   platformAudit: {
@@ -6148,13 +6386,58 @@ export const en: TranslationSchema = {
       platformContacts: 'Contacts',
       platformAi: 'AI assistant',
       platformSms: 'SMS',
+      platformClick: 'Click',
       telephony: 'Telephony',
+      companyClick: 'Click payments',
     },
     groups: {
       personal: 'Personal',
       company: 'Company',
       integrations: 'Integrations',
       platform: 'Platform',
+    },
+    companyClick: {
+      title: 'Online Click payments',
+      description:
+        'Customers pay orders via Click — money goes to the company account. If off, staff record Click manually.',
+      guideTitle: 'How to connect',
+      guideDescription:
+        'Each company opens its own Click Business cabinet. Separate from platform subscription Click.',
+      step1: 'Open a merchant in Click Business and sign the contract.',
+      step2: 'Copy Merchant ID, Service ID and secret from the cabinet.',
+      step3: 'Put the webhook URL below into the Click cabinet (Prepare/Complete).',
+      step4: 'Turn Online on and save — staff will see QR/link.',
+      openCabinet: 'Click cabinet',
+      openDocs: 'Docs',
+      manualTitle: 'When disabled',
+      manualHint:
+        'Offline mode keeps the old flow: staff record Click, optional receipt, cashier verifies. Mixed cash + Click still works.',
+      enabled: 'Online Click',
+      enabledHint: 'On — QR/link; off — manual entry.',
+      statusOn: 'Ready',
+      statusOff: 'Off',
+      merchantId: 'Merchant ID',
+      serviceId: 'Service ID',
+      merchantUserId: 'Merchant user ID',
+      merchantUserIdHint:
+        'Required for auto-check (reconcile) — from the cabinet',
+      secretKey: 'Secret key',
+      secretPlaceholder: 'Enter secret',
+      secretPlaceholderSet: 'Already set — type to replace',
+      clearSecret: 'Clear secret',
+      webhookUrl: 'Webhook URL',
+      webhookHint: 'Use this URL for Prepare and Complete in Click.',
+      webhookMissing: 'Webhook URL missing — set the public API base URL first',
+      webhookCopied: 'Webhook copied',
+      webhookCopyFailed: 'Could not copy',
+      unresolvedTitle: 'Unresolved Click payments',
+      unresolvedDescription:
+        'Customer started paying but confirmation never arrived. Check Click first; confirm or close manually if needed.',
+      unresolvedEmpty: 'No such payments right now — all clear.',
+      reconcileAuto: 'Ask Click',
+      reconcileConfirm: 'Mark as paid',
+      reconcileReject: 'Close',
+      saved: 'Click settings saved',
     },
     telephony: {
       title: 'IP telephony',
@@ -6374,6 +6657,47 @@ export const en: TranslationSchema = {
         'Currently using server environment (.env) ESKIZ_* values. Save here to manage from the panel.',
       saveSms: 'Save SMS settings',
       clearEskizPassword: 'Clear password',
+      clickGuideTitle: 'How to connect Click?',
+      clickGuideDescription:
+        'Tenants pay for the subscription via Click. SHOP API (Prepare/Complete) is required.',
+      clickStep1: 'Open a service in the Click Merchant cabinet (legal entity)',
+      clickStep2: 'Get merchant_id, service_id, merchant_user_id and secret_key',
+      clickStep3: 'Enter them below and enable Click payments',
+      clickStep4:
+        'Paste the Webhook URL into Prepare and Complete fields in the cabinet (HTTPS)',
+      clickStep5:
+        'Set a monthly fee on the company — the admin pays under Settings → Subscription',
+      clickOpenCabinet: 'Click cabinet',
+      clickOpenDocs: 'Click docs',
+      clickTitle: 'Click (subscription payment)',
+      clickDescription:
+        'SaaS payment to the platform account. Not the same as Click in the company cash register.',
+      clickEnabled: 'Enable Click payments',
+      clickEnabledHint:
+        'When off, keys are kept but tenants cannot pay',
+      clickStatusOn: 'Enabled and ready',
+      clickStatusOff: 'Not ready yet',
+      clickMerchantId: 'Merchant ID',
+      clickServiceId: 'Service ID',
+      clickMerchantUserId: 'Merchant user ID',
+      clickMerchantUserIdHint: 'Optional — provided in the cabinet',
+      clickSecretKey: 'Secret key',
+      clickSecretPlaceholder: 'Enter secret key',
+      clickSecretHint:
+        'Updated only when a new key is entered. The full key is never returned.',
+      clickClearSecret: 'Clear secret',
+      clickEnvFallback:
+        'Currently using CLICK_* values from the server environment (.env). Save here to manage from the panel.',
+      clickWebhookTitle: 'Webhook URL (Prepare + Complete)',
+      clickWebhookHint:
+        'Put this address in both Prepare and Complete URLs in the Click cabinet.',
+      clickWebhookMissing: 'First save the API URL under Settings → Bot',
+      clickWebhookCopied: 'Webhook URL copied',
+      clickWebhookCopyFailed: 'Could not copy — select the URL manually',
+      clickNeedApiUrl: 'API URL required',
+      clickNeedApiUrlBody:
+        'Webhook must be HTTPS. Save the API URL under Platform → Bot.',
+      clickSave: 'Save Click settings',
       logsTitle: 'AI question log',
       logsHint:
         'Recent questions (truncated). Top topics help improve the knowledge base.',
@@ -6411,7 +6735,10 @@ export const en: TranslationSchema = {
       supportPhone: 'Support phone',
       salesPhone: 'Sales phone',
       contactTelegram: 'Telegram contact',
-      contactTelegramHint: 'Not the bot — customer contact channel (@ or username)',
+      contactTelegramHint:
+        'Not the bot — personal username customers can message (@ handle)',
+      contactTelegramChannel: 'Telegram channel',
+      contactTelegramChannelHint: 'News and announcements channel (@ handle)',
       contactEmail: 'Email',
       contactInstagram: 'Instagram',
       contactFacebook: 'Facebook',
@@ -6551,6 +6878,11 @@ export const en: TranslationSchema = {
             label: 'Loss investigation',
             hint: 'Decision expected within this many days. 0 — no deadline or reminder.',
             unit: 'days',
+          },
+          click_link_minutes: {
+            label: 'Click link lifetime',
+            hint: 'Unpaid link closes after this many minutes. 0 — never auto-closes.',
+            unit: 'min',
           },
           urgent_wait_minutes: {
             label: 'Urgent idle wait',
@@ -7148,6 +7480,7 @@ export const en: TranslationSchema = {
     supportLabel: 'Support',
     salesLabel: 'Sales',
     telegramLabel: 'Telegram',
+    telegramChannelLabel: 'Telegram channel',
     emailLabel: 'Email',
     instagramLabel: 'Instagram',
     facebookLabel: 'Facebook',
@@ -7219,17 +7552,17 @@ export const en: TranslationSchema = {
     when: 'When sent?',
     examples: {
       handover_confirmed_digital: {
-        text: 'Your Click/terminal payment was confirmed',
+        text: 'Your Click payment was confirmed',
         who: 'The staff member who took the payment',
-        when: 'When the cashier confirms a Click or terminal payment',
+        when: 'When the cashier confirms a Click payment',
       },
       handover_rejected_debt: {
-        text: 'Click/terminal corrected — the debt went back to the customer',
+        text: 'Click corrected — the debt went back to the customer',
         who: 'The staff member who collected the payment',
         when: 'When the cashier corrects a shortfall or a wrong entry and moves the difference back to the customer\'s debt',
       },
       handover_rejected_penalty: {
-        text: 'Click/terminal shortfall — penalty applied',
+        text: 'Click shortfall — penalty applied',
         who: 'The staff member who collected the payment',
         when: 'When the cashier deducts the difference from the staff member\'s account as a penalty',
       },
@@ -7558,6 +7891,26 @@ export const en: TranslationSchema = {
         who: 'Accountant and admin',
         when: 'When the on-site washer accepts payment from the customer',
       },
+      payment_advance_edited: {
+        text: 'Advance edited',
+        who: 'Accountant and admin',
+        when: 'When a pending advance amount or method is changed',
+      },
+      payment_advance_cancelled: {
+        text: 'Advance cancelled',
+        who: 'Accountant and admin',
+        when: 'When a pending cash advance is cancelled',
+      },
+      payment_received_click: {
+        text: 'Customer paid via Click',
+        who: 'Accountant, admin, and staff who opened the link',
+        when: 'When an online Click payment is confirmed by webhook',
+      },
+      payment_received_click_advance: {
+        text: 'Customer paid advance via Click',
+        who: 'Accountant, admin, and staff who opened the link',
+        when: 'When an online Click advance is confirmed by webhook',
+      },
       handover_confirmed: {
         text: 'The cash you handed over was accepted',
         who: 'Driver who handed over the cash',
@@ -7748,6 +8101,11 @@ export const en: TranslationSchema = {
         who: 'Company admin',
         when: 'When the platform cancels the contract',
       },
+      subscription_payment_cancelled: {
+        text: 'Subscription payment cancelled — term is rolled back',
+        who: 'Company admin',
+        when: 'When the platform cancels an accepted payment record',
+      },
       customer_order_closed: {
         text: 'Your order is complete — thank you!',
         who: 'Customer (SMS/Telegram)',
@@ -7898,6 +8256,8 @@ export const en: TranslationSchema = {
     item_rewash_driver_packaged_mine: { title: 'An item you packed was returned by the customer — #{{n}}', body: 'Item: {{shortId}} · Sent by: {{actor}}' },
     item_rewash_packager_packaged_mine: { title: 'An item you packed failed the packing check — #{{n}}', body: 'Item: {{shortId}} · Sent by: {{actor}}' },
     payment_received_advance: { title: '{{actor}} took an advance — #{{n}}', body: '{{amount}} UZS · Method: {{method}} · Customer: {{customer}}' },
+    payment_received_click: { title: 'Customer paid via Click — #{{n}}', body: '{{amount}} UZS · Customer: {{customer}} · Payment accepted automatically.' },
+    payment_received_click_advance: { title: 'Customer paid an advance via Click — #{{n}}', body: '{{amount}} UZS · Customer: {{customer}} · Payment accepted automatically.' },
     order_closed_debt: { title: 'Order closed with debt — #{{n}}', body: 'Total: {{amount}} UZS · Debt: {{debt}} UZS' },
     payment_collected_cash: { title: '{{actor}} took a payment in cash — #{{n}}', body: '{{amount}} UZS · Customer: {{customer}} · Confirm when you receive the cash.' },
     payment_collected_cash_advance: { title: '{{actor}} took an advance in cash — #{{n}}', body: '{{amount}} UZS · Customer: {{customer}} · Confirm when you receive the cash.' },
@@ -7907,6 +8267,16 @@ export const en: TranslationSchema = {
     payment_collected_digital_noreceipt_advance: { title: '{{actor}} took an advance — #{{n}}', body: '{{amount}} UZS · Method: {{method}} · Customer: {{customer}} · No receipt — check and confirm.' },
     payment_collected_mixed: { title: '{{actor}} took a mixed payment — #{{n}}', body: '{{breakdown}} · Customer: {{customer}} · Confirm each part separately.' },
     payment_collected_mixed_cash: { title: '{{actor}} took a mixed payment — #{{n}}', body: '{{breakdown}} · Customer: {{customer}} · Confirm each part separately. · The staff member hands the cash to the cashier.' },
+    payment_advance_cancelled: { title: '{{actor}} cancelled an advance — #{{n}}', body: '{{amount}} UZS · Customer: {{customer}} · Pending advance removed.' },
+    payment_advance_edited: { title: '{{actor}} edited an advance — #{{n}}', body: '{{amount}} UZS · Method: {{method}} · Customer: {{customer}} · Updated before cashier confirmation.' },
+    payment_advance_link_created: { title: '{{actor}} opened a Click advance link — #{{n}}', body: '{{amount}} UZS · Customer: {{customer}} · Advance is recorded automatically after the customer pays.' },
+    payment_advance_link_edited: { title: '{{actor}} changed the Click advance amount — #{{n}}', body: '{{amount}} UZS · Customer: {{customer}} · New amount replaces the previous link.' },
+    payment_advance_link_cancelled: { title: '{{actor}} cancelled a Click advance link — #{{n}}', body: '{{amount}} UZS · Customer: {{customer}} · Click link closed — no payment received.' },
+    payment_advance_link_expired: { title: 'Click advance link expired — #{{n}}', body: '{{amount}} UZS · Customer: {{customer}} · No payment — link closed.' },
+    payment_link_cancelled: { title: '{{actor}} cancelled a Click payment link — #{{n}}', body: '{{amount}} UZS · Customer: {{customer}} · Click link closed — no payment received.' },
+    payment_link_expired: { title: 'Click payment link expired — #{{n}}', body: '{{amount}} UZS · Customer: {{customer}} · No payment — link closed.' },
+    payment_cancelled: { title: '{{actor}} cancelled a payment — #{{n}}', body: '{{amount}} UZS · Customer: {{customer}}' },
+    payment_edited: { title: '{{actor}} edited a payment — #{{n}}', body: '{{amount}} UZS · Method: {{method}} · Customer: {{customer}}' },
     payment_handover_confirmed_digital: { title: 'Your {{method}} payment was confirmed: {{amount}} UZS — #{{n}}', body: 'Confirmed by: {{actor}}' },
     payment_handover_rejected_penalty: { title: '{{method}} shortfall — penalty: {{amount}} UZS — #{{n}}', body: 'Recorded: {{claimed}} UZS · Verified: {{verified}} UZS · Checked by: {{actor}} · Reason: {{rejectReason}} · The amount was deducted from your account' },
     payment_handover_rejected_debt: { title: '{{method}} corrected — {{amount}} UZS went back to the customer\'s debt — #{{n}}', body: 'Recorded: {{claimed}} UZS · Verified: {{verified}} UZS · Checked by: {{actor}}' },
@@ -8025,7 +8395,7 @@ export const en: TranslationSchema = {
         },
         todayCash: {
           ask: 'How much came into the till today, and by which method?',
-          hint: 'Cash / Click / terminal for the day.',
+          hint: 'Cash / Click for the day.',
         },
         topDebt: {
           ask: 'Who are the largest debtors, and how much is overdue?',

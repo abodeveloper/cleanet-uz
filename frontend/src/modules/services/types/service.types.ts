@@ -3,6 +3,8 @@ export interface Service {
   name: string;
   pricePerUnit: string;
   unitType: 'sq_meter' | 'piece' | 'kg';
+  /** Sex / joyida / ikkalasi. */
+  fulfillmentScope: 'workshop' | 'on_site' | 'both';
   /** Yuvuvchiga shu xizmat uchun haq. '0' — umumiy tarif ishlatiladi. */
   washerRate: string;
   /** Qadoqlovchiga shu xizmat uchun haq. '0' — umumiy tarif ishlatiladi. */

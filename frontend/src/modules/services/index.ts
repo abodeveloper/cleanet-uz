@@ -3,6 +3,7 @@ export {
   createServiceSchema,
   updateServiceSchema,
   UNIT_TYPE_OPTIONS,
+  FULFILLMENT_SCOPE_OPTIONS,
 } from './schemas/service.schema';
 export type {
   CreateServiceFormData,
@@ -14,3 +15,12 @@ export {
   useUpdateService,
   useDeleteService,
 } from './hooks/useServices';
+export {
+  filterServicesForFulfillment,
+  serviceMatchesFulfillment,
+  rateFieldsForScope,
+} from './utils/fulfillment-scope';
+export type {
+  ServiceFulfillmentScope,
+  OrderFulfillmentMode as ServiceOrderFulfillmentMode,
+} from './utils/fulfillment-scope';

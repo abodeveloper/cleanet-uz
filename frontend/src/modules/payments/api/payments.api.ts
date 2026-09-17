@@ -67,7 +67,15 @@ export const paymentsApi = {
 
   collectAdvance: (
     orderId: string,
-    data: { amount: number; paymentMethod: string; receiptUrl?: string },
+    data:
+      | { amount: number; paymentMethod: string; receiptUrl?: string }
+      | {
+          lines: {
+            paymentMethod: string;
+            amount: number;
+            receiptUrl?: string;
+          }[];
+        },
   ) =>
     api
       .post<OrderDetail>(`/payments/orders/${orderId}/collect-advance`, data)
@@ -93,6 +101,21 @@ export const paymentsApi = {
 
   cancelAdvance: (paymentId: string) =>
     api.delete<OrderDetail>(`/payments/advance/${paymentId}`).then((r) => r.data),
+
+  listUnresolvedClick: () =>
+    api
+      .get<UnresolvedClickPayment[]>('/payments/click/unresolved')
+      .then((r) => r.data),
+
+  reconcileClick: (
+    paymentId: string,
+    action: 'auto' | 'confirm' | 'reject' = 'auto',
+  ) =>
+    api
+      .post<ReconcileClickResult>(`/payments/${paymentId}/click/reconcile`, {
+        action,
+      })
+      .then((r) => r.data),
 
   refundPayment: (
     paymentId: string,
@@ -251,3 +274,21 @@ export interface StaffLiabilityRow {
   penaltyType: string;
   createdAt: string;
 }
+
+export type UnresolvedClickPayment = {
+  paymentId: string;
+  orderId: string;
+  orderNumber: number | null;
+  companyId: string;
+  amount: string;
+  type: string;
+  clickTransId: string | null;
+  prepareId: string | null;
+  createdAt: string;
+  customerName: string | null;
+};
+
+export type ReconcileClickResult = {
+  outcome: 'confirmed' | 'rejected' | 'unchanged';
+  clickStatus: number | null;
+};

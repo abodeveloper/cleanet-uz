@@ -1,0 +1,30 @@
+import { MigrationInterface, QueryRunner } from 'typeorm';
+
+/**
+ * Asosiy maosh bo‘lmasligi mumkin — faqat bajarilgan ish uchun haq.
+ * Eski «oylik + 0 so‘m» qatorlari `none` ga o‘tkaziladi: ular allaqachon
+ * baza qo‘shmas edi, lekin UI «oylik» deb yolg‘on ko‘rsatardi.
+ */
+export class CompensationWageTypeNone1791930000000
+  implements MigrationInterface
+{
+  name = 'CompensationWageTypeNone1791930000000';
+
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`
+      ALTER TYPE "public"."compensation_plans_wage_type_enum"
+        ADD VALUE IF NOT EXISTS 'none'
+    `);
+    await queryRunner.query(`
+      UPDATE "compensation_plans"
+      SET "wage_type" = 'none'
+      WHERE "wage_type" = 'monthly'
+        AND "base_monthly" = 0
+        AND "daily_rate" = 0
+    `);
+  }
+
+  public async down(): Promise<void> {
+    // PG enum qiymatini olib tashlash xavfli — no-op
+  }
+}

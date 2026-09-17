@@ -237,10 +237,10 @@ export function LeftoverWaiveSection({
       </View>
 
       <NumberField
-        label={t('payment.leftover.customAmountLabel')}
+        label={t('payment.leftover.waiveAmountLabel')}
         value={waiveAmount}
         onChangeValue={onWaiveAmountChange}
-        hint={t('payment.leftover.waiveCapHint', {
+        hint={t('payment.leftover.customWaiveHint', {
           max: formatMoney(ui.waiveCap),
         })}
         error={

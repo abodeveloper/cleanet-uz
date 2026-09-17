@@ -9,6 +9,7 @@ export type {
   SubscriptionInvoiceStatus,
   SubscriptionPaymentMethod,
   CompanySubscription,
+  ClickCheckoutResult,
 } from './types/subscription.types';
 
 export { subscriptionApi } from './api/subscription.api';
@@ -35,6 +36,8 @@ export {
   useSubscriptionStatus,
   useSubscriptionWriteBlocked,
   useMySubscriptionInvoices,
+  useClickSubscriptionCheckout,
+  useClickPaymentReturn,
   useCompanySubscription,
   useRenewSubscription,
   useUpdateSubscription,
@@ -44,3 +47,4 @@ export {
   useUpdateInvoice,
   useCancelInvoice,
 } from './hooks/useSubscription';
+export type { ClickReturnState } from './hooks/useSubscription';

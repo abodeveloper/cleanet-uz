@@ -27,7 +27,7 @@ export function useLossCounts(enabled = true) {
 
 export function useLossStaffOptions(enabled = true) {
   return useQuery({
-    queryKey: queryKeys.losses.all.concat('staff-options'),
+    queryKey: [...queryKeys.losses.all, 'staff-options'],
     queryFn: lossesApi.staffOptions,
     enabled,
     staleTime: 5 * 60 * 1000,

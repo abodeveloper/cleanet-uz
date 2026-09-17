@@ -13,6 +13,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Smartphone,
   TicketPercent,
   Undo2,
   Users,
@@ -47,6 +48,7 @@ import { formatShortId } from "~/lib/short-id";
 import {
   computeItemLineTotal,
   hasCustomUnitPrice,
+  isOrderPricingIncomplete,
   isPricePending,
   needsPhysicalMeasure,
   resolveCatalogUnitPrice,
@@ -144,15 +146,11 @@ export function OnSiteTaskCard({
   const hasItems = (task.items ?? []).length > 0;
   // Yakunlash va buyum tahriri — jamoa a'zosiga; jamoani esa faqat
   // yetakchi o'zgartira oladi (web bilan bir xil qoida).
-  const canComplete =
-    stage === "working" && (isLead || isMyWash) && hasItems;
+  const canComplete = stage === "working" && (isLead || isMyWash) && hasItems;
   const hasPendingMeasure = (task.items ?? []).some(
     (item) =>
       item.itemStatus !== "completed" &&
-      needsPhysicalMeasure(
-        item.service?.unitType ?? item.unitType,
-        item.area,
-      ),
+      needsPhysicalMeasure(item.service?.unitType ?? item.unitType, item.area),
   );
   const canManage = stage === "working" && isLead && hasItems;
   const canReleaseClaim = stage === "assigned";
@@ -172,7 +170,16 @@ export function OnSiteTaskCard({
   const total = Number(task.totalAmount ?? 0);
   const paid = Number(task.paidAmount ?? 0);
   const waived = Number(task.waivedAmount ?? 0);
-  const due = Math.max(0, total - paid - waived);
+  const pricingIncomplete = isOrderPricingIncomplete(
+    liveItems(task.items ?? []).map((item) => ({
+      area: item.area,
+      quantity: item.quantity,
+      unitType: item.service?.unitType ?? item.unitType,
+      servicePricePerUnit:
+        item.service?.pricePerUnit ?? item.servicePricePerUnit,
+    })),
+  );
+  const due = pricingIncomplete ? 0 : Math.max(0, total - paid - waived);
   const isRewashVisit = task.items?.some((item) => item.isRewash);
   const cardTone = (() => {
     // Tur ham, shoshilinch ham yo'q — faqat «bekor qilingan» ohangi qoladi.
@@ -203,8 +210,15 @@ export function OnSiteTaskCard({
             />
           </View>
           <View className="items-end gap-1">
-            <Text variant="subheading">{formatMoney(total)}</Text>
-            {due > 0 ? (
+            <Text
+              variant="subheading"
+              tone={pricingIncomplete ? "muted" : "default"}
+            >
+              {pricingIncomplete
+                ? t("orderDetail.pricing.totalPending")
+                : formatMoney(total)}
+            </Text>
+            {!pricingIncomplete && due > 0 ? (
               <Text variant="caption" tone="destructive">
                 {formatMoney(due)}
               </Text>
@@ -711,8 +725,7 @@ export function OnSiteTaskCard({
             startWork.mutate({ orderId: task.id }, done);
           else if (confirm === "releaseClaim")
             releaseClaim.mutate(task.id, done);
-          else if (confirm === "undoEnRoute")
-            undoEnRoute.mutate(task.id, done);
+          else if (confirm === "undoEnRoute") undoEnRoute.mutate(task.id, done);
           else if (confirm === "undoStartWork")
             undoStartWork.mutate(task.id, done);
           else if (confirm === "rewash")
@@ -783,6 +796,8 @@ export function OnSiteTaskCard({
         onClose={() => setPaymentOpen(false)}
         amountDue={due}
         loading={complete.isPending}
+        orderId={task.id}
+        existingOnlinePayment={task.pendingOnlinePayment}
         onSubmit={(payment) =>
           complete.mutate(
             { orderId: task.id, payment },
@@ -799,7 +814,8 @@ type OnSiteItem = OnSiteTask["items"][number];
 function onSitePricedService(item: OnSiteItem) {
   const unitType = item.service?.unitType ?? item.unitType;
   const pricePerUnit = item.service?.pricePerUnit;
-  if (!unitType || pricePerUnit == null || pricePerUnit === "") return undefined;
+  if (!unitType || pricePerUnit == null || pricePerUnit === "")
+    return undefined;
   return { pricePerUnit, unitType };
 }
 
@@ -812,9 +828,7 @@ function onSiteItemMeasure(
     return t("tasks.fields.pieceCount", { count: item.quantity ?? 1 });
   }
   if (unitType === "kg") {
-    return item.area
-      ? `${item.area} kg`
-      : t("tasks.fields.measurePending");
+    return item.area ? `${item.area} kg` : t("tasks.fields.measurePending");
   }
   return (
     formatSqMeterLabel({
@@ -839,7 +853,17 @@ function OnSiteItemsTotals({ task }: { task: OnSiteTask }) {
   const { t } = useTranslation();
   const colors = useThemeColors();
   const overrides = task.servicePriceOverrides;
-  const subtotal = (task.items ?? []).reduce((sum, item) => {
+  const live = liveItems(task.items ?? []);
+  const pricingIncomplete = isOrderPricingIncomplete(
+    live.map((item) => ({
+      area: item.area,
+      quantity: item.quantity,
+      unitType: item.service?.unitType ?? item.unitType,
+      servicePricePerUnit:
+        item.service?.pricePerUnit ?? item.servicePricePerUnit,
+    })),
+  );
+  const subtotal = live.reduce((sum, item) => {
     const line = computeItemLineTotal(
       {
         serviceId: item.service?.id ?? item.serviceId,
@@ -862,7 +886,21 @@ function OnSiteItemsTotals({ task }: { task: OnSiteTask }) {
     percent,
     amount,
   );
-  const showBreakdown = percent > 0 || amount > 0;
+  const showBreakdown = !pricingIncomplete && (percent > 0 || amount > 0);
+  const paid = Number(task.paidAmount ?? 0);
+  const waived = Number(task.waivedAmount ?? 0);
+  const paidCash = Number(task.paidCashAmount ?? 0);
+  const paidClick = Number(task.paidClickAmount ?? 0);
+  const displayTotal = Number(task.totalAmount ?? subtotal);
+  const remaining =
+    !pricingIncomplete && Number.isFinite(displayTotal)
+      ? Math.max(0, displayTotal - paid - waived)
+      : null;
+  const showPaidTotal = paid > 0.009;
+  const showPaidCash = paidCash > 0.009;
+  const showPaidClick = paidClick > 0.009;
+  const showDue =
+    remaining != null && (showPaidTotal || waived > 0.009 || remaining > 0.009);
 
   return (
     <View className="gap-1 border-t border-border/50 pt-2">
@@ -876,7 +914,7 @@ function OnSiteItemsTotals({ task }: { task: OnSiteTask }) {
           </Text>
         </View>
       ) : null}
-      {percent > 0 ? (
+      {showBreakdown && percent > 0 ? (
         <View className="flex-row items-center justify-between gap-2">
           <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
             <Percent size={14} color={colors.success} />
@@ -891,7 +929,7 @@ function OnSiteItemsTotals({ task }: { task: OnSiteTask }) {
           </Text>
         </View>
       ) : null}
-      {amount > 0 ? (
+      {showBreakdown && amount > 0 ? (
         <View className="flex-row items-center justify-between gap-2">
           <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
             <TicketPercent size={14} color={colors.success} />
@@ -911,10 +949,80 @@ function OnSiteItemsTotals({ task }: { task: OnSiteTask }) {
           <Wallet size={14} color={colors.mutedForeground} />
           <Text variant="bodyStrong">{t("common.fields.totalAmount")}</Text>
         </View>
-        <Text variant="bodyStrong">
-          {formatMoney(task.totalAmount ?? subtotal)}
+        <Text
+          variant="bodyStrong"
+          tone={pricingIncomplete ? "muted" : "default"}
+        >
+          {pricingIncomplete
+            ? t("orderDetail.pricing.totalPending")
+            : formatMoney(task.totalAmount ?? subtotal)}
         </Text>
       </View>
+      {showPaidTotal ? (
+        <View className="flex-row items-center justify-between gap-2">
+          <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
+            <CheckCircle2 size={14} color={colors.info} />
+            <Text variant="caption" tone="primary">
+              {t("tasks.driver.paidTotalLabel")}
+            </Text>
+          </View>
+          <Text variant="caption" tone="primary">
+            −{formatMoney(paid)}
+          </Text>
+        </View>
+      ) : null}
+      {showPaidCash ? (
+        <View className="flex-row items-center justify-between gap-2">
+          <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
+            <Banknote size={14} color={colors.info} />
+            <Text variant="caption" tone="primary">
+              {t("tasks.driver.paidCashLabel")}
+            </Text>
+          </View>
+          <Text variant="caption" tone="primary">
+            −{formatMoney(paidCash)}
+          </Text>
+        </View>
+      ) : null}
+      {showPaidClick ? (
+        <View className="flex-row items-center justify-between gap-2">
+          <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
+            <Smartphone size={14} color={colors.info} />
+            <Text variant="caption" tone="primary">
+              {t("tasks.driver.paidClickLabel")}
+            </Text>
+          </View>
+          <Text variant="caption" tone="primary">
+            −{formatMoney(paidClick)}
+          </Text>
+        </View>
+      ) : null}
+      {waived > 0.009 ? (
+        <View className="flex-row items-center justify-between gap-2">
+          <Text variant="caption" tone="muted">
+            {t("common.fields.waived")}
+          </Text>
+          <Text variant="caption" tone="muted">
+            −{formatMoney(waived)}
+          </Text>
+        </View>
+      ) : null}
+      {showDue && remaining != null ? (
+        <View className="flex-row items-center justify-between gap-2">
+          <Text
+            variant="bodyStrong"
+            className="text-amber-800 dark:text-amber-300"
+          >
+            {t("tasks.driver.amountDue")}
+          </Text>
+          <Text
+            variant="bodyStrong"
+            className="text-amber-800 dark:text-amber-300"
+          >
+            {formatMoney(remaining)}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }

@@ -204,6 +204,11 @@ beforeAll(async () => {
     { syncCustomerDebt: () => Promise.resolve(undefined) } as never,
     ds,
     support,
+    {
+      getConfigForCompany: () => Promise.resolve(null),
+      buildPaymentUrl: () => null,
+    } as never,
+    { get: () => undefined } as never,
   );
 
   intake = new OrderIntakeService(

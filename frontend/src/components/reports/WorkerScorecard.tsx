@@ -310,7 +310,7 @@ export function WorkerScorecard({
             value={formatMoney(sc.byMethod.cash)}
             icon={Wallet}
             tone="violet"
-            sub={`${t('reports.workforce.byMethodClick')}: ${formatMoney(sc.byMethod.click)} · ${t('reports.workforce.byMethodTerminal')}: ${formatMoney(sc.byMethod.terminal)}`}
+            sub={`${t('reports.workforce.byMethodClick')}: ${formatMoney(sc.byMethod.click)}`}
           />
         </div>
       </div>

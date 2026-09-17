@@ -441,7 +441,7 @@ export class LedgerService {
   }
 
   /**
-   * Davr bo'yicha sof naqd-oqim (cash-flow) — pul hisoblari (cash/click/terminal/
+   * Davr bo'yicha sof naqd-oqim (cash-flow) — pul hisoblari (cash/click/
    * bank) uchun: boshlang'ich qoldiq, kirim, chiqim, yakuniy qoldiq. Bu — TOZA
    * cash-basis ko'rinish (P&L aralash bazisidan farqli): faqat haqiqiy pul
    * harakati. `closing = opening + inflow − outflow`.
@@ -468,7 +468,6 @@ export class LedgerService {
     const moneyAccounts = [
       LedgerAccount.CASH,
       LedgerAccount.CLICK,
-      LedgerAccount.TERMINAL,
       LedgerAccount.BANK,
     ];
 

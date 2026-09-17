@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm, useFormState, useWatch } from "react-hook-form";
 import {
   RefreshCw,
   CheckCircle2,
@@ -12,7 +12,6 @@ import {
   MessageSquare,
   Calendar,
   Banknote,
-  CreditCard,
   Smartphone,
   Camera,
   Pencil,
@@ -57,17 +56,23 @@ import {
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
 import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
-import { PaymentCollectFields } from "@/components/orders/PaymentCollectFields";
+import { PaymentCollectFields, defaultCollectTenderLines, defaultAdvanceTenderLines } from "@/components/orders/PaymentCollectFields";
+import {
+  AdvanceCollectFields,
+  type AdvanceCollectFormData,
+} from "@/components/orders/AdvanceCollectFields";
+import { PendingClickPayTrigger } from "@/components/orders/ClickPayLinkBlock";
 import { RewashCategoryFields } from "@/components/orders/RewashCategoryFields";
 import { canSubmitRewash } from "@/components/orders/rewash-submit";
 import type { RewashCategory } from "@/modules/orders/rewash-categories";
-import { useWaiverSettings } from "@/modules/companies";
+import { useCompanyBranding, useWaiverSettings } from "@/modules/companies";
 import {
   useCollectAdvance,
   useUpdateAdvance,
   useCancelAdvance,
   useUploadPaymentReceipt,
 } from "@/modules/payments";
+import { nonCashTenderMissingReceipt } from "@/modules/payments/utils/tender-receipt";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -85,11 +90,19 @@ import {
 import { FormDialog, FormInput, FormSelect } from "@/components/forms";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { formatMoney, orderCardHighlightClass, cn } from "@/lib/utils";
+import {
+  orderItemsForPricingCheck,
+  resolveAdvanceRemaining,
+} from "@/lib/order-pricing";
 import { surfaceWarning } from "@/lib/semantic-surfaces";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import { PickupLinesEditor } from "./PickupLinesEditor";
-import { buildPickupPayload, createPickupLine } from "./pickup-lines";
+import {
+  buildPickupPayload,
+  createPickupLine,
+  pickupLinesFromItems,
+} from "./pickup-lines";
 import {
   InfoRow,
   InfoPanel,
@@ -112,12 +125,12 @@ import {
   getDriverElapsedContext,
 } from "./task-card.utils";
 import { isDriverPickupPendingIntake } from "@/modules/orders";
+import { filterServicesForFulfillment } from "@/modules/services";
 import { TaskCardFooter, type TaskCardSecondaryAction } from "./TaskCardFooter";
 
-type AdvanceFormData = {
+type AdvanceFormData = AdvanceCollectFormData & {
   amount: string;
   paymentMethod: string;
-  receiptUrl?: string;
 };
 
 export function DriverTaskCard({
@@ -155,6 +168,8 @@ export function DriverTaskCard({
   const returnForRewash = useReturnItemsForRewash();
   const { data: formData } = useOrderFormData();
   const { paymentMethods } = useLabels();
+  const { data: branding } = useCompanyBranding();
+  const onlineClick = Boolean(branding?.clickOnlineReady);
 
   const driverTaskStatus: Record<string, string> = {
     driver_pickup_pending: t("tasks.driver.taskStatus.pickupPending"),
@@ -197,9 +212,12 @@ export function DriverTaskCard({
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [advanceOpen, setAdvanceOpen] = useState(false);
   const [editingAdvanceId, setEditingAdvanceId] = useState<string | null>(null);
+  const [advanceCashOnly, setAdvanceCashOnly] = useState(false);
   // Chek (kvitansiya) rasmi URL'i — click/terminal to'lovlari uchun ixtiyoriy.
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
-  const [confirmCancelAdvance, setConfirmCancelAdvance] = useState(false);
+  const [confirmCancelAdvance, setConfirmCancelAdvance] = useState<
+    null | "cash" | "online"
+  >(null);
   const [confirmClaim, setConfirmClaim] = useState(false);
   const [confirmEnRoute, setConfirmEnRoute] = useState(false);
   const [confirmReleaseClaim, setConfirmReleaseClaim] = useState(false);
@@ -243,7 +261,11 @@ export function DriverTaskCard({
   const [returnExpectedAt, setReturnExpectedAt] = useState("");
   // Qayta yuvish tanlanganda — qaysi buyumlar qayta yuviladi (qolganlari mijozda qoladi).
   const [returnItemIds, setReturnItemIds] = useState<string[]>([]);
-  const services = formData?.services ?? [];
+  const services = useMemo(
+    () =>
+      filterServicesForFulfillment(formData?.services ?? [], "workshop"),
+    [formData?.services],
+  );
   const readOnly =
     (phase === "pickup" && stage === "picked_up") ||
     (phase === "delivery" && stage === "delivered");
@@ -264,13 +286,27 @@ export function DriverTaskCard({
   // `watch()` o'rniga `useWatch` — React Compiler uni memoizatsiya qila oladi.
 
   const advanceForm = useForm<AdvanceFormData>({
-    defaultValues: { amount: "", paymentMethod: "cash" },
+    defaultValues: {
+      lines: [],
+      amount: "",
+      paymentMethod: "cash",
+    },
   });
 
   const advancePaymentMethod = useWatch({
     control: advanceForm.control,
     name: "paymentMethod",
   });
+  const advanceLines = useWatch({
+    control: advanceForm.control,
+    name: "lines",
+  });
+  const { submitCount: advanceSubmitCount } = useFormState({
+    control: advanceForm.control,
+  });
+  const advanceCashSum = (advanceLines ?? [])
+    .filter((l) => l.paymentMethod === "cash")
+    .reduce((s, l) => s + (Number(l.amount) || 0), 0);
 
   const deliveryRemaining =
     task.totalAmount != null && task.paidAmount != null
@@ -281,11 +317,15 @@ export function DriverTaskCard({
             Number(task.waivedAmount ?? 0),
         )
       : null;
+  const advanceRemaining = resolveAdvanceRemaining(
+    task.totalAmount,
+    task.paidAmount,
+    orderItemsForPricingCheck(task.items),
+  );
   // Haydovchi kassaga topshirishi kerak bo'lgan naqd (o'zi yig'gan, hali topshirmagan).
   // Bu mijoz qarzidan farq qiladi: qolgan summa mijoz qarzi, haydovchiga aloqasi yo'q.
   const pendingCash = Number(task.pendingCashAmount ?? 0);
   const pendingClick = Number(task.pendingClickAmount ?? 0);
-  const pendingTerminal = Number(task.pendingTerminalAmount ?? 0);
 
   const pricedItems = useMemo(
     () =>
@@ -311,22 +351,13 @@ export function DriverTaskCard({
   useEffect(() => {
     if (!paymentOpen || deliveryRemaining == null) return;
     paymentForm.reset({
-      lines:
-        deliveryRemaining > 0
-          ? [
-              {
-                paymentMethod: "cash",
-                amount: String(deliveryRemaining),
-                receiptUrl: null,
-              },
-            ]
-          : [],
+      lines: defaultCollectTenderLines(deliveryRemaining, onlineClick),
       debtDueAt: "",
       waiveAmount: "",
       waiveReason: "",
       waiveType: undefined,
     });
-  }, [paymentOpen, deliveryRemaining, paymentForm]);
+  }, [paymentOpen, deliveryRemaining, paymentForm, onlineClick]);
 
   // Avans cheki (bitta usul) — TenderLinesInput'dan mustaqil, faqat avans oynasi uchun.
   const handleAdvanceReceipt = (file: File) => {
@@ -416,16 +447,35 @@ export function DriverTaskCard({
 
   const openCollectAdvance = () => {
     setEditingAdvanceId(null);
+    setAdvanceCashOnly(false);
     setReceiptUrl(null);
-    advanceForm.reset({ amount: "", paymentMethod: "cash" });
+    advanceForm.reset({
+      lines: defaultAdvanceTenderLines(advanceRemaining, onlineClick),
+      amount: "",
+      paymentMethod: "cash",
+    });
+    setAdvanceOpen(true);
+  };
+
+  const openAddCashAdvance = () => {
+    setEditingAdvanceId(null);
+    setAdvanceCashOnly(true);
+    setReceiptUrl(null);
+    advanceForm.reset({
+      lines: defaultAdvanceTenderLines(advanceRemaining, true),
+      amount: "",
+      paymentMethod: "cash",
+    });
     setAdvanceOpen(true);
   };
 
   const openEditAdvance = () => {
     if (!task.pendingAdvance) return;
     setEditingAdvanceId(task.pendingAdvance.id);
+    setAdvanceCashOnly(false);
     setReceiptUrl(task.pendingAdvance.receiptUrl ?? null);
     advanceForm.reset({
+      lines: [],
       amount: task.pendingAdvance.amount,
       paymentMethod: task.pendingAdvance.paymentMethod,
     });
@@ -433,11 +483,17 @@ export function DriverTaskCard({
   };
 
   const submitAdvance = async (data: AdvanceFormData) => {
-    const amount = Number(data.amount);
-    if (!amount || amount <= 0) return;
-    const receipt =
-      data.paymentMethod !== "cash" ? (receiptUrl ?? undefined) : undefined;
     if (editingAdvanceId) {
+      const amount = Number(data.amount);
+      if (!amount || amount <= 0) return;
+      if (data.paymentMethod !== "cash" && !receiptUrl?.trim()) {
+        advanceForm.setError("root", {
+          message: t("payment.tender.receiptRequired"),
+        });
+        return;
+      }
+      const receipt =
+        data.paymentMethod !== "cash" ? (receiptUrl ?? undefined) : undefined;
       await updateAdvance.mutateAsync({
         paymentId: editingAdvanceId,
         amount,
@@ -445,17 +501,41 @@ export function DriverTaskCard({
         receiptUrl: receipt,
       });
     } else {
+      const lines = (data.lines ?? [])
+        .map((l) => ({
+          paymentMethod: l.paymentMethod,
+          amount: Number(l.amount) || 0,
+          receiptUrl:
+            l.paymentMethod !== "cash"
+              ? l.receiptUrl || undefined
+              : undefined,
+        }))
+        .filter((l) => l.amount > 0.01);
+      if (lines.length === 0) {
+        if (onlineClick && !advanceCashOnly) {
+          setAdvanceOpen(false);
+        }
+        return;
+      }
+      if (!onlineClick && nonCashTenderMissingReceipt(data.lines ?? [])) {
+        advanceForm.setError("lines", {
+          message: t("payment.tender.receiptRequired"),
+        });
+        return;
+      }
       await collectAdvance.mutateAsync({
         orderId: task.id,
-        amount,
-        paymentMethod: data.paymentMethod,
-        receiptUrl: receipt,
+        lines,
       });
     }
     setAdvanceOpen(false);
     setEditingAdvanceId(null);
     setReceiptUrl(null);
-    advanceForm.reset({ amount: "", paymentMethod: "cash" });
+    advanceForm.reset({
+      lines: [],
+      amount: "",
+      paymentMethod: "cash",
+    });
   };
 
   // Avans olib ketish paytida qabul qilinadi: buyumlar kiritilgan, hali
@@ -477,9 +557,16 @@ export function DriverTaskCard({
 
   const advancePickupWindow =
     atCustomer && task.isAssignedToMe && task.items.length > 0;
-  // Yangi avans faqat buyurtmaga umuman avans olinmagan bo'lsa (bir marta).
-  const canCollectAdvance = advancePickupWindow && !task.hasAdvance;
-  // Kutilayotgan (tasdiqlanmagan) avansni tahrirlash/bekor qilish mumkin.
+  // Onlayn havola PENDING — avans «ochiq» hisoblanadi, to‘liq forma qayta ochilmasin.
+  const canCollectAdvance =
+    advancePickupWindow && !task.hasAdvance && !task.pendingOnlineAdvance;
+  // Havola bor, naqd yo‘q — faqat naqd qo‘shish.
+  const canAddCashAdvance =
+    advancePickupWindow &&
+    !!task.pendingOnlineAdvance &&
+    !task.pendingAdvance &&
+    !task.hasAdvance;
+  // Kutilayotgan (tasdiqlanmagan) naqd/manual avansni tahrirlash/bekor qilish.
   const canEditAdvance = advancePickupWindow && !!task.pendingAdvance;
 
   const pickupEditing =
@@ -587,7 +674,12 @@ export function DriverTaskCard({
       key: "edit-items",
       label: t("tasks.actions.editPickupItems"),
       icon: Pencil,
-      onClick: () => setEditingPickup(true),
+      onClick: () => {
+        // Intake dagi kabi: tahrir ochilganda bo'sh forma emas, saqlangan
+        // buyumlar — aks holda oldingi kiritish yo'qolib ketadi.
+        setLines(pickupLinesFromItems(task.items));
+        setEditingPickup(true);
+      },
       disabled: recordPickup.isPending,
     });
   }
@@ -620,19 +712,42 @@ export function DriverTaskCard({
       disabled: collectAdvance.isPending,
     });
   }
+  if (canAddCashAdvance) {
+    secondaryActions.push({
+      key: "add-cash-advance",
+      label: t("tasks.driver.addCashAdvance"),
+      icon: Banknote,
+      onClick: openAddCashAdvance,
+      disabled: collectAdvance.isPending,
+    });
+  }
   if (canEditAdvance) {
     secondaryActions.push({
       key: "edit-advance",
-      label: t("tasks.driver.editAdvance"),
+      label: onlineClick
+        ? t("tasks.driver.editCashAdvance")
+        : t("tasks.driver.editAdvance"),
       icon: Banknote,
       onClick: openEditAdvance,
       disabled: updateAdvance.isPending,
     });
     secondaryActions.push({
       key: "cancel-advance",
-      label: t("tasks.driver.cancelAdvance"),
+      label: onlineClick
+        ? t("tasks.driver.cancelCashAdvance")
+        : t("tasks.driver.cancelAdvance"),
       icon: Ban,
-      onClick: () => setConfirmCancelAdvance(true),
+      onClick: () => setConfirmCancelAdvance("cash"),
+      disabled: cancelAdvance.isPending,
+      destructive: true,
+    });
+  }
+  if (task.pendingOnlineAdvance) {
+    secondaryActions.push({
+      key: "cancel-online-advance",
+      label: t("tasks.driver.cancelOnlineAdvance"),
+      icon: Ban,
+      onClick: () => setConfirmCancelAdvance("online"),
       disabled: cancelAdvance.isPending,
       destructive: true,
     });
@@ -863,7 +978,6 @@ export function DriverTaskCard({
           <DeliveredBanner
             pendingCashAmount={pendingCash}
             pendingClickAmount={pendingClick}
-            pendingTerminalAmount={pendingTerminal}
             debtRemaining={deliveryRemaining ?? 0}
           />
         )}
@@ -988,6 +1102,62 @@ export function DriverTaskCard({
                 }
               />
             )}
+          {phase === "pickup" && task.pendingOnlineAdvance?.paymentUrl ? (
+            <PendingClickPayTrigger
+              paymentUrl={task.pendingOnlineAdvance.paymentUrl}
+              amount={task.pendingOnlineAdvance.amount}
+              paymentId={task.pendingOnlineAdvance.id}
+              orderId={task.id}
+              asAdvance
+            />
+          ) : phase === "pickup" && task.pendingOnlineAdvance ? (
+            <InfoRow
+              icon={Smartphone}
+              iconTone="amber"
+              label={t("tasks.driver.onlineAdvancePending")}
+              value={formatMoney(task.pendingOnlineAdvance.amount)}
+            />
+          ) : null}
+          {phase === "delivery" &&
+          !deliveryCompleted &&
+          task.pendingOnlineAdvance?.paymentUrl ? (
+            <PendingClickPayTrigger
+              paymentUrl={task.pendingOnlineAdvance.paymentUrl}
+              amount={task.pendingOnlineAdvance.amount}
+              paymentId={task.pendingOnlineAdvance.id}
+              orderId={task.id}
+              asAdvance
+            />
+          ) : phase === "delivery" &&
+            !deliveryCompleted &&
+            task.pendingOnlineAdvance ? (
+            <InfoRow
+              icon={Smartphone}
+              iconTone="amber"
+              label={t("tasks.driver.onlineAdvancePending")}
+              value={formatMoney(task.pendingOnlineAdvance.amount)}
+            />
+          ) : null}
+          {phase === "delivery" &&
+          !deliveryCompleted &&
+          task.pendingOnlinePayment?.paymentUrl ? (
+            <PendingClickPayTrigger
+              paymentUrl={task.pendingOnlinePayment.paymentUrl}
+              amount={task.pendingOnlinePayment.amount}
+              paymentId={task.pendingOnlinePayment.id}
+              orderId={task.id}
+              asAdvance={false}
+            />
+          ) : phase === "delivery" &&
+            !deliveryCompleted &&
+            task.pendingOnlinePayment ? (
+            <InfoRow
+              icon={Smartphone}
+              iconTone="amber"
+              label={t("tasks.driver.onlinePaymentPending")}
+              value={formatMoney(task.pendingOnlinePayment.amount)}
+            />
+          ) : null}
           {/* Yetkazilgandan keyin: kutilayotgan to'lovlar usul bo'yicha alohida */}
           {phase === "delivery" && deliveryCompleted && pendingCash > 0 && (
             <InfoRow
@@ -1003,14 +1173,6 @@ export function DriverTaskCard({
               iconTone="blue"
               label={t("tasks.driver.clickToConfirm")}
               value={formatMoney(String(pendingClick))}
-            />
-          )}
-          {phase === "delivery" && deliveryCompleted && pendingTerminal > 0 && (
-            <InfoRow
-              icon={CreditCard}
-              iconTone="purple"
-              label={t("tasks.driver.terminalToConfirm")}
-              value={formatMoney(String(pendingTerminal))}
             />
           )}
           {phase === "delivery" && task.completedAt && (
@@ -1098,7 +1260,8 @@ export function DriverTaskCard({
                 totalAmount={task.totalAmount}
                 paidAmount={task.paidAmount}
                 waivedAmount={task.waivedAmount}
-                advanceTotal={task.advanceTotal}
+                paidCashAmount={task.paidCashAmount}
+                paidClickAmount={task.paidClickAmount}
               />
             }
           />
@@ -1124,9 +1287,7 @@ export function DriverTaskCard({
       {awaitingReturnConfirm ? (
         <CardContent className="pt-0">
           <TaskCardNotice>
-            <p className="text-sm text-amber-900 dark:text-amber-200">
-              {t("tasks.driver.returnAwaitingConfirm")}
-            </p>
+            {t("tasks.driver.returnAwaitingConfirm")}
           </TaskCardNotice>
         </CardContent>
       ) : null}
@@ -1378,10 +1539,12 @@ export function DriverTaskCard({
           </p>
         )}
         <PaymentCollectFields
+          orderId={task.id}
           remaining={deliveryRemaining ?? 0}
           cashHandoverHint={t("tasks.driver.cashHandoverHint")}
           sessionKey={paymentOpen}
           disabled={completeDelivery.isPending}
+          existingOnlinePayment={task.pendingOnlinePayment}
         />
       </FormDialog>
 
@@ -1390,62 +1553,120 @@ export function DriverTaskCard({
         onOpenChange={setAdvanceOpen}
         title={
           editingAdvanceId
-            ? t("tasks.driver.editAdvance")
-            : t("tasks.driver.advanceDialogTitle")
+            ? onlineClick
+              ? t("tasks.driver.editCashAdvance")
+              : t("tasks.driver.editAdvance")
+            : advanceCashOnly
+              ? t("tasks.driver.addCashAdvanceTitle")
+              : t("tasks.driver.advanceDialogTitle")
         }
-        description={t("tasks.driver.advanceDialogDescription")}
+        description={
+          advanceCashOnly
+            ? t("tasks.driver.addCashAdvanceDesc")
+            : t("tasks.driver.advanceDialogDescription")
+        }
         form={advanceForm}
         onSubmit={submitAdvance}
         submitLabel={
           editingAdvanceId
             ? t("common.actions.save")
-            : t("tasks.driver.collectAdvance")
+            : advanceCashOnly
+              ? t("tasks.driver.addCashAdvance")
+              : onlineClick && !(advanceCashSum > 0.01)
+                ? t("tasks.driver.advanceDone")
+                : t("tasks.driver.collectAdvance")
         }
         loadingLabel={t("tasks.driver.paymentSubmitting")}
         isSubmitting={collectAdvance.isPending || updateAdvance.isPending}
       >
-        <FormInput<AdvanceFormData>
-          name="amount"
-          label={t("common.fields.paymentAmount")}
-          money
-        />
-        <FormSelect<AdvanceFormData>
-          name="paymentMethod"
-          label={t("common.fields.paymentMethod")}
-          options={[...paymentMethods]}
-        />
-        {advancePaymentMethod !== "cash" && (
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium">
-              {t("tasks.driver.receiptLabel")}
-            </label>
-            <ImageUpload
-              value={receiptUrl}
-              isUploading={uploadReceipt.isPending}
-              onFileSelected={handleAdvanceReceipt}
-              onRemove={() => setReceiptUrl(null)}
-              hint={t("tasks.driver.receiptHint")}
+        {editingAdvanceId ? (
+          <>
+            <FormInput<AdvanceFormData>
+              name="amount"
+              label={t("common.fields.paymentAmount")}
+              money
             />
-          </div>
+            <FormSelect<AdvanceFormData>
+              name="paymentMethod"
+              label={t("common.fields.paymentMethod")}
+              options={
+                onlineClick
+                  ? paymentMethods.filter((m) => m.value === "cash")
+                  : [...paymentMethods]
+              }
+            />
+            {advancePaymentMethod !== "cash" && (
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">
+                  {t("tasks.driver.receiptLabel")}
+                </label>
+                <ImageUpload
+                  value={receiptUrl}
+                  isUploading={uploadReceipt.isPending}
+                  onFileSelected={handleAdvanceReceipt}
+                  onRemove={() => setReceiptUrl(null)}
+                  hint={t("tasks.driver.receiptHint")}
+                  compact
+                />
+                {advanceSubmitCount > 0 &&
+                advancePaymentMethod !== "cash" &&
+                !receiptUrl?.trim() ? (
+                  <p className="text-xs text-destructive">
+                    {t("payment.tender.receiptRequired")}
+                  </p>
+                ) : null}
+              </div>
+            )}
+          </>
+        ) : (
+          <AdvanceCollectFields
+            orderId={task.id}
+            remaining={advanceRemaining}
+            disabled={collectAdvance.isPending || updateAdvance.isPending}
+            cashHandoverHint={t("tasks.driver.cashHandoverHint")}
+            sessionKey={advanceOpen}
+            cashOnly={advanceCashOnly}
+          />
         )}
-        <p className="text-xs text-muted-foreground">
-          {t("tasks.driver.advanceHint")}
-        </p>
       </FormDialog>
 
       <ConfirmDialog
-        open={confirmCancelAdvance}
-        onOpenChange={setConfirmCancelAdvance}
-        title={t("tasks.driver.cancelAdvanceTitle")}
-        description={t("tasks.driver.cancelAdvanceDesc")}
+        open={confirmCancelAdvance !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmCancelAdvance(null);
+        }}
+        title={
+          confirmCancelAdvance === "online"
+            ? t("tasks.driver.cancelOnlineAdvanceTitle")
+            : onlineClick
+              ? t("tasks.driver.cancelCashAdvanceTitle")
+              : t("tasks.driver.cancelAdvanceTitle")
+        }
+        description={
+          confirmCancelAdvance === "online"
+            ? t("tasks.driver.cancelOnlineAdvanceDesc")
+            : onlineClick
+              ? t("tasks.driver.cancelCashAdvanceDesc")
+              : t("tasks.driver.cancelAdvanceDesc")
+        }
         onConfirm={() => {
-          if (task.pendingAdvance) {
-            cancelAdvance.mutate(task.pendingAdvance.id);
+          const id =
+            confirmCancelAdvance === "online"
+              ? task.pendingOnlineAdvance?.id
+              : task.pendingAdvance?.id;
+          if (id) {
+            cancelAdvance.mutate(id);
           }
-          setConfirmCancelAdvance(false);
+          setConfirmCancelAdvance(null);
         }}
         isLoading={cancelAdvance.isPending}
-        confirmLabel={t("tasks.driver.cancelAdvance")}
+        confirmLabel={
+          confirmCancelAdvance === "online"
+            ? t("tasks.driver.cancelOnlineAdvance")
+            : onlineClick
+              ? t("tasks.driver.cancelCashAdvance")
+              : t("tasks.driver.cancelAdvance")
+        }
         confirmVariant="destructive"
       />
       <ConfirmDialog

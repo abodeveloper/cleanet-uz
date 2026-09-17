@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import {
   BadRequestException,
   ForbiddenException,
@@ -5,7 +6,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import {
+  Brackets,
+  DataSource,
+  IsNull,
+  LessThan,
+  Not,
+  Repository,
+} from 'typeorm';
 import {
   OrderLifecycleStatus,
   PaymentMethod,
@@ -37,6 +45,7 @@ import { OrderActivityLogService } from '../../common/services/order-activity-lo
 import { AuthUser } from '../../common/interfaces/auth.interface';
 import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 import { liveOrderItems } from '../../common/utils/order-items.util';
+import { assertTenderLineReceipt } from '../../common/utils/tender-receipt.util';
 import { Company } from '../../entities/company.entity';
 import { Customer } from '../../entities/customer.entity';
 import { Order } from '../../entities/order.entity';
@@ -64,6 +73,19 @@ import { DomainAuditService } from '../../common/services/domain-audit.service';
 import { WaiverRequest } from '../../entities/waiver-request.entity';
 import { StaffLiability } from '../../entities/staff-liability.entity';
 import { WaiverRequestsService } from './waiver-requests.service';
+import { CompanyClickService } from '../click/company-click.service';
+import { CompanyTimingsService } from '../../common/services/company-timings.service';
+import { COMPANY_TIMINGS } from '../../common/settings/timing-rules';
+import {
+  buildClickPaymentUrl,
+  nextClickPrepareId,
+} from '../click/click.util';
+import {
+  fetchClickPaymentStatusByMerchantTransId,
+  isClickMerchantFailed,
+  isClickMerchantPaid,
+} from '../click/click-merchant.client';
+import { OrderClickCheckoutDto } from '../click/dto/company-click.dto';
 
 @Injectable()
 export class PaymentsService {
@@ -87,6 +109,9 @@ export class PaymentsService {
     private readonly domainAudit: DomainAuditService,
     private readonly waiverRequests: WaiverRequestsService,
     private readonly companyPermissions: CompanyPermissionsService,
+    private readonly companyClick: CompanyClickService,
+    private readonly config: ConfigService,
+    private readonly companyTimings: CompanyTimingsService,
   ) {}
 
   /**
@@ -209,31 +234,36 @@ export class PaymentsService {
     const companyId = this.tenantService.requireCompanyId();
 
     return this.dataSource.transaction(async (manager) => {
-      const pending = await manager.find(Payment, {
-        where: {
-          companyId,
-          status: PaymentStatus.PENDING,
-        },
-        relations: ['order'],
-      });
+      // Onlayn Click xato krediti bo‘lishi mumkin bo‘lgan buyurtmalar ham
+      // (PENDING yoki REJECTED external) — faqat qo‘lda PENDING emas.
+      const candidates = await manager
+        .createQueryBuilder(Payment, 'p')
+        .select('DISTINCT p.order_id', 'orderId')
+        .where('p.company_id = :companyId', { companyId })
+        .andWhere(
+          new Brackets((qb) => {
+            qb.where('p.status = :pending', {
+              pending: PaymentStatus.PENDING,
+            }).orWhere(
+              '(p.external_provider IS NOT NULL AND p.status IN (:...st))',
+              {
+                st: [PaymentStatus.REJECTED, PaymentStatus.PENDING],
+              },
+            );
+          }),
+        )
+        .getRawMany<{ orderId: string }>();
 
       const touchedCustomers = new Set<string>();
-      const orderById = new Map<string, Order>();
-      for (const payment of pending) {
-        if (!payment.order) continue;
-        orderById.set(payment.order.id, payment.order);
-      }
-
       let fixedOrders = 0;
-      for (const order of orderById.values()) {
-        const collected = await this.sumCollectedPaymentAmounts(
-          manager,
-          order.id,
-          companyId,
-        );
-        if (Number(order.paidAmount) + 0.01 >= collected) continue;
-        order.paidAmount = collected.toFixed(2);
-        await manager.save(order);
+
+      for (const { orderId } of candidates) {
+        const order = await manager.findOne(Order, {
+          where: { id: orderId, companyId },
+        });
+        if (!order) continue;
+        const changed = await this.resyncOrderPaidAmount(manager, order);
+        if (!changed) continue;
         touchedCustomers.add(order.customerId);
         fixedOrders += 1;
       }
@@ -259,10 +289,12 @@ export class PaymentsService {
     await this.syncLegacyPendingCredits();
 
     const companyId = this.tenantService.requireCompanyId();
+    // Onlayn Click (external_provider) — webhook kutadi, kassa handover emas.
     return this.paymentRepo.find({
       where: {
         companyId,
         status: PaymentStatus.PENDING,
+        externalProvider: IsNull(),
       },
       relations: ['order', 'order.customer', 'collectedBy'],
       order: { createdAt: 'ASC' },
@@ -280,6 +312,7 @@ export class PaymentsService {
         companyId,
         collectedById: user.userId,
         status: PaymentStatus.PENDING,
+        externalProvider: IsNull(),
       },
       relations: ['order', 'order.customer', 'collectedBy'],
       order: { createdAt: 'ASC' },
@@ -429,6 +462,7 @@ export class PaymentsService {
         companyId,
       );
 
+      await this.assertManualClickAllowed(companyId, dto.lines);
       const paid = this.assertValidTenderLines(dto.lines);
       const pendingWaivers = await this.waiverRequests.sumPendingForOrder(
         manager,
@@ -466,7 +500,14 @@ export class PaymentsService {
       }
 
       if (paid <= 0) {
-        // Qarzga qoldirish — to'lovsiz yopish; qolgan summa qarzga yoziladi
+        // Qarzga qoldirish — ochiq Click havolasi qolsa mijoz keyin to‘lab,
+        // qarz bilan «ikki yo‘l» chiqardi. Prepare yo‘q PENDING ni yopamiz.
+        await this.cancelUnpreparedOnlineOrderClicks(
+          manager,
+          order.id,
+          companyId,
+          user,
+        );
         await this.closeAndRecordDebt(manager, order, user, dto.debtDueAt);
         return manager.findOne(Order, {
           where: { id: orderId },
@@ -474,7 +515,7 @@ export class PaymentsService {
         });
       }
 
-      // Haydovchi yig'gan BARCHA to'lovlar (naqd/click/terminal) kassa tasdig'ini
+      // Haydovchi yig'gan BARCHA to'lovlar (naqd/qo‘lda click) kassa tasdig'ini
       // kutadi — bu haydovchi majburiyati. Mijoz tomoni esa darhol yopiladi:
       // paidAmount oshadi, faqat haqiqiy qoldiq mijoz qarzi bo'ladi.
       const payments = await this.createTenderPayments(manager, {
@@ -555,13 +596,14 @@ export class PaymentsService {
         );
       }
 
-          // Yangi avans: har qanday PENDING (avans yoki yakuniy) bo'lsa — yo'q.
-          // Yakunlash esa faqat ORDER PENDING ni to'sadi.
+      // Yangi avans: har qanday PENDING (avans yoki yakuniy) bo'lsa — yo'q.
+      // Onlayn Click PENDING (external_provider) bu yerda hisoblanmaydi.
       const pendingExists = await manager.exists(Payment, {
         where: {
           orderId: order.id,
           companyId,
           status: PaymentStatus.PENDING,
+          externalProvider: IsNull(),
         },
       });
       if (pendingExists) {
@@ -570,23 +612,34 @@ export class PaymentsService {
         );
       }
 
-      this.assertAdvanceWithinTotal(order, dto.amount);
+      const tenderLines =
+        dto.lines && dto.lines.length > 0
+          ? dto.lines
+          : [
+              {
+                paymentMethod: dto.paymentMethod!,
+                amount: dto.amount!,
+                receiptUrl: dto.receiptUrl,
+              },
+            ];
 
-      const payment = await manager.save(
-        manager.create(Payment, {
-          companyId,
-          orderId: order.id,
-          amount: dto.amount.toFixed(2),
-          paymentMethod: dto.paymentMethod,
-          type: PaymentType.ADVANCE,
-          status: PaymentStatus.PENDING,
-          receiptUrl: dto.receiptUrl ?? null,
-          collectedById: user.userId,
-          recordedById: user.userId,
-        }),
-      );
+      const paid = this.assertValidTenderLines(tenderLines);
+      if (!(paid > 0.01)) {
+        throw new BadRequestException("Avans summasi musbat bo'lishi kerak");
+      }
+      this.assertAdvanceWithinTotal(order, paid);
+      await this.assertManualClickAllowed(companyId, tenderLines);
 
-      order.paidAmount = (Number(order.paidAmount) + dto.amount).toFixed(2);
+      const payments = await this.createTenderPayments(manager, {
+        order,
+        lines: tenderLines,
+        status: PaymentStatus.PENDING,
+        type: PaymentType.ADVANCE,
+        collectedById: user.userId,
+        recordedById: user.userId,
+      });
+
+      order.paidAmount = (Number(order.paidAmount) + paid).toFixed(2);
       await manager.save(order);
 
       await this.activityLogService.log({
@@ -595,12 +648,21 @@ export class PaymentsService {
         performedById: user.userId,
         performedByRole: user.role,
         metadata: {
-          amount: dto.amount.toFixed(2),
-          paymentMethod: dto.paymentMethod,
+          amount: paid.toFixed(2),
+          paymentMethod:
+            tenderLines.length === 1
+              ? tenderLines[0].paymentMethod
+              : tenderLines.map((l) => l.paymentMethod).join('+'),
+          tender: tenderLines.map((l) => ({
+            method: l.paymentMethod,
+            amount: l.amount.toFixed(2),
+          })),
           advance: true,
           pendingHandover: true,
-          receiptUrl: dto.receiptUrl ?? null,
-          paymentId: payment.id,
+          receiptUrl:
+            tenderLines.find((l) => l.receiptUrl)?.receiptUrl ?? null,
+          paymentId: payments[0]?.id,
+          paymentIds: payments.map((p) => p.id),
           channel,
         },
       });
@@ -765,6 +827,7 @@ export class PaymentsService {
         companyId,
       );
 
+      await this.assertManualClickAllowed(companyId, dto.lines);
       const paid = this.assertValidTenderLines(dto.lines);
       const pendingWaivers = await this.waiverRequests.sumPendingForOrder(
         manager,
@@ -819,6 +882,12 @@ export class PaymentsService {
       );
 
       if (paid <= 0) {
+        await this.cancelUnpreparedOnlineOrderClicks(
+          manager,
+          order.id,
+          companyId,
+          user,
+        );
         await this.closeAndRecordDebt(manager, order, user, dto.debtDueAt);
         return manager.findOne(Order, {
           where: { id: orderId },
@@ -871,11 +940,7 @@ export class PaymentsService {
    * `excludeFromPaid` — tahrirda joriy avans allaqachon paidAmount da bo'lsa,
    * uni vaqtincha ayirib qoldiqni to'g'ri hisoblash uchun.
    */
-  private assertAdvanceWithinTotal(
-    order: Order,
-    amount: number,
-    excludeFromPaid = 0,
-  ) {
+  private isOrderPricingFinalized(order: Order): boolean {
     const totalKnown = (order.items ?? []).every(
       (i) =>
         !(
@@ -884,26 +949,36 @@ export class PaymentsService {
           i.area == null
         ),
     );
-    if (totalKnown && Number(order.totalAmount) > 0) {
-      const room =
-        Number(order.totalAmount) - Number(order.paidAmount) + excludeFromPaid;
-      if (amount > room + 0.01) {
-        throw new BadRequestException(
-          `Avans qoldiq summadan (${room.toFixed(2)}) oshmasligi kerak`,
-        );
-      }
+    return totalKnown && Number(order.totalAmount) > 0;
+  }
+
+  private assertAdvanceWithinTotal(
+    order: Order,
+    amount: number,
+    excludeFromPaid = 0,
+  ) {
+    if (!this.isOrderPricingFinalized(order)) return;
+    const room =
+      Number(order.totalAmount) - Number(order.paidAmount) + excludeFromPaid;
+    if (amount > room + 0.01) {
+      throw new BadRequestException(
+        `Avans qoldiq summadan (${room.toFixed(2)}) oshmasligi kerak`,
+      );
     }
   }
 
   /**
-   * Kutilayotgan (tasdiqlanmagan) avansni yuklaydi. Faqat o'zi yig'gan,
-   * hali kassaga topshirilmagan avansni tahrirlash/bekor qilish mumkin.
+   * Kutilayotgan avansni (yoki onlayn Click PENDING bekor uchun yakuniy
+   * to‘lovni) yuklaydi.
+   * — qo‘lda PENDING ADVANCE: tahrir/bekor (paidAmount dan ayiriladi)
+   * — onlayn Click PENDING (ADVANCE yoki ORDER): faqat bekor (`allowOnline`)
    */
   private async loadEditableAdvance(
     manager: DataSource['manager'],
     paymentId: string,
     companyId: string,
     user: AuthUser,
+    opts?: { allowOnlineCancel?: boolean },
   ): Promise<Payment> {
     // Order qatorini paidAmount o'qishdan OLDIN qulflaymiz (lost update yo'q).
     const ref = await manager.findOne(Payment, {
@@ -922,14 +997,42 @@ export class PaymentsService {
     if (!payment) {
       throw new NotFoundException("To'lov topilmadi");
     }
+    // Onlayn Click PENDING — avans (ADVANCE) yoki yakuniy to‘lov (ORDER).
+    // Havolani bekor qilish ikkalasida ham bir xil; tahrir faqat avansda.
+    const isOnlineClickPending =
+      payment.externalProvider === 'click' &&
+      payment.status === PaymentStatus.PENDING;
     if (payment.type !== PaymentType.ADVANCE) {
-      throw new BadRequestException("Bu to'lov avans emas");
+      const cancelOnlineOrder =
+        opts?.allowOnlineCancel === true &&
+        payment.type === PaymentType.ORDER &&
+        isOnlineClickPending;
+      if (!cancelOnlineOrder) {
+        throw new BadRequestException("Bu to'lov avans emas");
+      }
+    }
+    if (isOnlineClickPending) {
+      if (!opts?.allowOnlineCancel) {
+        throw new BadRequestException(
+          'Onlayn Click havolasini shu yerdan tahrirlab bo‘lmaydi — bekor qiling yoki to‘lovni kuting',
+        );
+      }
+      const ownerId = payment.recordedById ?? payment.collectedById;
+      if (ownerId && ownerId !== user.userId) {
+        throw new ForbiddenException('Bu havola sizga tegishli emas');
+      }
+      return payment;
     }
     if (payment.collectedById !== user.userId) {
       throw new ForbiddenException('Bu avans sizga tegishli emas');
     }
     if (payment.status !== PaymentStatus.PENDING) {
       throw new BadRequestException("Tasdiqlangan avansni tahrirlab bo'lmaydi");
+    }
+    if (payment.externalProvider) {
+      throw new BadRequestException(
+        'Onlayn Click avansini shu yerdan tahrirlab bo‘lmaydi',
+      );
     }
     if (payment.order?.pickupInVanAt) {
       throw new BadRequestException(
@@ -960,8 +1063,27 @@ export class PaymentsService {
       );
       const order = payment.order;
 
+      if (dto.lines && dto.lines.length > 0) {
+        throw new BadRequestException(
+          'Avansni tahrirlashda bitta usul va summa yuboring',
+        );
+      }
+      if (dto.amount == null || !dto.paymentMethod) {
+        throw new BadRequestException(
+          'Avans summasi va to‘lov usuli majburiy',
+        );
+      }
+
       const oldAmount = Number(payment.amount);
       this.assertAdvanceWithinTotal(order, dto.amount, oldAmount);
+      await this.assertManualClickAllowed(companyId, [
+        { paymentMethod: dto.paymentMethod },
+      ]);
+      assertTenderLineReceipt({
+        paymentMethod: dto.paymentMethod,
+        amount: dto.amount,
+        receiptUrl: dto.receiptUrl,
+      });
 
       payment.amount = dto.amount.toFixed(2);
       payment.paymentMethod = dto.paymentMethod;
@@ -981,6 +1103,7 @@ export class PaymentsService {
         performedByRole: user.role,
         metadata: {
           amount: dto.amount.toFixed(2),
+          oldAmount: oldAmount.toFixed(2),
           paymentMethod: dto.paymentMethod,
           advance: true,
           edited: true,
@@ -997,8 +1120,11 @@ export class PaymentsService {
   }
 
   /**
-   * Haydovchi kutilayotgan (kassaga topshirilmagan) avansini bekor qiladi.
-   * Avans paidAmount ga allaqachon kiritilgan — bekor qilganda ayiriladi.
+   * Kutilayotgan avansni yoki onlayn Click PENDING havolasini (avans /
+   * yakuniy to‘lov) bekor qiladi.
+   * Qo‘lda avans: paidAmount dan ayiriladi (avval qo‘shilgan).
+   * Onlayn Click: PENDING yozuv yopiladi; agar xato bilan paidAmount ga
+   * kirgan bo‘lsa — qayta sinxronlanadi.
    */
   async cancelAdvance(paymentId: string, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
@@ -1009,28 +1135,48 @@ export class PaymentsService {
         paymentId,
         companyId,
         user,
+        { allowOnlineCancel: true },
       );
       const order = payment.order;
       const amount = payment.amount;
+      const paymentMethod = payment.paymentMethod;
+      const online = payment.externalProvider === 'click';
+      const isAdvance = payment.type === PaymentType.ADVANCE;
 
-      order.paidAmount = Math.max(
-        0,
-        Number(order.paidAmount) - Number(amount),
-      ).toFixed(2);
-      await manager.save(order);
-      await manager.remove(payment);
+      if (!online) {
+        order.paidAmount = Math.max(
+          0,
+          Number(order.paidAmount) - Number(amount),
+        ).toFixed(2);
+        await manager.save(order);
+        await manager.remove(payment);
+      } else {
+        payment.status = PaymentStatus.REJECTED;
+        await manager.save(payment);
+        // syncLegacy avval onlayn PENDING ni paidAmount ga qo‘shgan bo‘lishi mumkin
+        await this.resyncOrderPaidAmount(manager, order);
+      }
 
-      await this.activityLogService.log({
-        orderId: order.id,
-        activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
-        performedById: user.userId,
-        performedByRole: user.role,
-        metadata: {
-          amount,
-          advance: true,
-          cancelled: true,
+      await this.activityLogService.log(
+        {
+          orderId: order.id,
+          activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
+          performedById: user.userId,
+          performedByRole: user.role,
+          metadata: {
+            amount,
+            paymentMethod,
+            advance: isAdvance,
+            cancelled: true,
+            ...(online ? { onlineClick: true } : {}),
+          },
         },
-      });
+        manager,
+      );
+
+      if (online) {
+        await this.recomputeCustomerDebt(manager, order.customerId);
+      }
 
       return manager.findOne(Order, {
         where: { id: order.id },
@@ -1040,8 +1186,11 @@ export class PaymentsService {
   }
 
   /**
-   * Buyurtmadagi yig'ilgan (PENDING + COMPLETED) to'lovlar yig'indisi.
-   * Mijoz tomoni uchun manba — kassa tasdig'idan mustaqil.
+   * Buyurtmadagi mijoz tomonidan «to‘langan» summa.
+   * — COMPLETED (shu jumladan onlayn Click webhook’dan keyin)
+   * — PENDING + external_provider YO‘Q (haydovchi qo‘lda yig‘gan, kassa kutadi)
+   *
+   * Onlayn Click PENDING — pul hali kelmagan, hisobga kirmaydi.
    */
   private async sumCollectedPaymentAmounts(
     manager: DataSource['manager'],
@@ -1053,11 +1202,36 @@ export class PaymentsService {
       .select('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'sum')
       .where('p.order_id = :orderId', { orderId })
       .andWhere('p.company_id = :companyId', { companyId })
-      .andWhere('p.status IN (:...statuses)', {
-        statuses: [PaymentStatus.PENDING, PaymentStatus.COMPLETED],
-      })
+      .andWhere(
+        new Brackets((qb) => {
+          qb.where('p.status = :completed', {
+            completed: PaymentStatus.COMPLETED,
+          }).orWhere(
+            '(p.status = :pending AND p.external_provider IS NULL)',
+            { pending: PaymentStatus.PENDING },
+          );
+        }),
+      )
       .getRawOne<{ sum: string }>();
     return Number(row?.sum ?? 0);
+  }
+
+  /** paidAmount ni haqiqiy yig‘ilgan to‘lovlarga qayta tenglashtiradi. */
+  private async resyncOrderPaidAmount(
+    manager: DataSource['manager'],
+    order: Order,
+  ): Promise<boolean> {
+    const collected = await this.sumCollectedPaymentAmounts(
+      manager,
+      order.id,
+      order.companyId,
+    );
+    if (Math.abs(Number(order.paidAmount) - collected) < 0.01) {
+      return false;
+    }
+    order.paidAmount = collected.toFixed(2);
+    await manager.save(order);
+    return true;
   }
 
   /**
@@ -1073,12 +1247,14 @@ export class PaymentsService {
     companyId: string,
     message = "Bu buyurtma uchun kutilayotgan to'lov allaqachon mavjud",
   ): Promise<void> {
+    // Onlayn Click (external_provider) — webhook kutadi, kassa settlement emas.
     const pendingSettlement = await manager.exists(Payment, {
       where: {
         orderId,
         companyId,
         status: PaymentStatus.PENDING,
         type: PaymentType.ORDER,
+        externalProvider: IsNull(),
       },
     });
     if (pendingSettlement) {
@@ -1452,8 +1628,7 @@ export class PaymentsService {
           );
         }
         const orderNum = payment.order?.orderNumber;
-        const methodLabel =
-          payment.paymentMethod === PaymentMethod.CLICK ? 'Click' : 'Terminal';
+        const methodLabel = 'Click';
         const adjNote =
           note ||
           (orderNum != null
@@ -1679,6 +1854,7 @@ export class PaymentsService {
         "Haydovchi to'lov qabul qilgan — avval kassada tasdiqlang",
       );
 
+      await this.assertManualClickAllowed(companyId, dto.lines);
       const paid = this.assertValidTenderLines(dto.lines);
       const pendingWaivers = await this.waiverRequests.sumPendingForOrder(
         manager,
@@ -1716,7 +1892,13 @@ export class PaymentsService {
       }
 
       if (paid <= 0) {
-        // To'liq qarzga yopish
+        // To'liq qarzga yopish — ochiq Click havolasi bilan chalkashmasin.
+        await this.cancelUnpreparedOnlineOrderClicks(
+          manager,
+          order.id,
+          companyId,
+          user,
+        );
         await this.closeAndRecordDebt(manager, order, user, dto.debtDueAt);
       } else {
         // Ofisda to'lov darhol tasdiqlangan (COMPLETED) — kassa tasdig'i kerak
@@ -1930,6 +2112,8 @@ export class PaymentsService {
               ]
             : [];
 
+      await this.assertManualClickAllowed(companyId, tenderLines);
+
       let amount =
         tenderLines.length > 0
           ? this.assertValidTenderLines(tenderLines)
@@ -2115,9 +2299,27 @@ export class PaymentsService {
       if (!(line.amount > 0)) {
         throw new BadRequestException("To'lov summasi musbat bo'lishi kerak");
       }
+      assertTenderLineReceipt(line);
       sum += line.amount;
     }
     return Number(sum.toFixed(2));
+  }
+
+  /**
+   * Onlayn Click yoqilganda qo‘lda Click qatori yozilmasin —
+   * alohida checkout (QR/havola) ishlatiladi; naqd tenderda qoladi.
+   */
+  private async assertManualClickAllowed(
+    companyId: string,
+    lines: { paymentMethod: PaymentMethod }[],
+  ): Promise<void> {
+    const hasClick = lines.some((l) => l.paymentMethod === PaymentMethod.CLICK);
+    if (!hasClick) return;
+    if (await this.companyClick.isCheckoutReady(companyId)) {
+      throw new BadRequestException(
+        'Click onlayn yoqilgan — QR/havola orqali to‘lang. Naqdni alohida yozing.',
+      );
+    }
   }
 
   /**
@@ -2416,5 +2618,681 @@ export class PaymentsService {
   /** Tranzaksiyadan tashqari chaqirish uchun (masalan yetkazish yakunlangach). */
   async syncCustomerDebt(customerId: string): Promise<string> {
     return this.recomputeCustomerDebt(this.dataSource.manager, customerId);
+  }
+
+  // --- Onlayn Click (korxona merchant) ------------------------------------
+
+  /**
+   * Buyurtma uchun Click havola/QR. PENDING to‘lov yaratiladi; paidAmount
+   * Complete webhook’da oshadi (pul hali kelmagan).
+   * `asAdvance` — olib kelish avansi (type ADVANCE).
+   */
+  async createOrderClickCheckout(
+    orderId: string,
+    dto: OrderClickCheckoutDto,
+    actor: AuthUser,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const ready = await this.companyClick.isCheckoutReady(companyId);
+    if (!ready) {
+      throw new BadRequestException(
+        'Click onlayn to‘lov yoqilmagan yoki sozlanmagan',
+      );
+    }
+
+    const cfg = await this.companyClick.getConfigForCompany(companyId);
+    const asAdvance = Boolean(dto.asAdvance);
+
+    return this.dataSource.transaction(async (manager) => {
+      await this.lockOrderRow(manager, orderId, companyId);
+      const order = await manager.findOne(Order, {
+        where: { id: orderId, companyId },
+        relations: ['customer', 'items', 'items.service'],
+      });
+      if (!order) {
+        throw new NotFoundException('Buyurtma topilmadi');
+      }
+
+      if (asAdvance) {
+        await this.assertAdvanceCollectionWindow(order, actor, companyId);
+        if (!order.items.length) {
+          throw new BadRequestException('Avval mijoz buyumlarini kiriting');
+        }
+        if (order.pickupInVanAt) {
+          throw new BadRequestException(
+            'Gilamlar mashinada — avans uchun avval mashinadan qaytaring',
+          );
+        }
+      }
+
+      const pendingWaivers = await this.waiverRequests.sumPendingForOrder(
+        manager,
+        order.id,
+      );
+      const remaining = this.waiverRequests.orderRemainingBalance(
+        order,
+        pendingWaivers,
+      );
+      // Onlayn PENDING Click hali paidAmount ga kirmagan — qoldiqdan ayirmaymiz,
+      // lekin yangi summa qoldiqdan oshmasin.
+      // Prepare YO‘Q + shu tur — yangi checkout bilan almashtiriladi, shuning
+      // uchun «band» emas (aks holda summani oshirish imkonsiz bo‘lardi).
+      const onlinePending = await manager
+        .createQueryBuilder(Payment, 'p')
+        .where('p.order_id = :orderId', { orderId: order.id })
+        .andWhere('p.company_id = :companyId', { companyId })
+        .andWhere('p.status = :status', { status: PaymentStatus.PENDING })
+        .andWhere('p.external_provider = :prov', { prov: 'click' })
+        .getMany();
+      const paymentType = asAdvance ? PaymentType.ADVANCE : PaymentType.ORDER;
+      const reserved = onlinePending.reduce((s, p) => {
+        if (p.type === paymentType && p.externalPrepareId == null) return s;
+        return s + Number(p.amount);
+      }, 0);
+      const available = Math.max(0, remaining - reserved);
+
+      const amount = dto.amount ?? available;
+      if (!(amount > 0)) {
+        throw new BadRequestException('To‘lov summasi yo‘q');
+      }
+      // Avans: jami hali noma'lum (o‘lchash kutilyapti) — erkin summa.
+      // Yakuniy to‘lov: har doim qoldiqdan oshmasin.
+      if (asAdvance) {
+        this.assertAdvanceWithinTotal(order, amount);
+        if (
+          this.isOrderPricingFinalized(order) &&
+          amount > available + 0.01
+        ) {
+          throw new BadRequestException(
+            `Click summasi qoldiqdan (${available.toFixed(2)}) oshmasligi kerak`,
+          );
+        }
+      } else if (amount > available + 0.01) {
+        throw new BadRequestException(
+          `Click summasi qoldiqdan (${available.toFixed(2)}) oshmasligi kerak`,
+        );
+      }
+      const amountStr = amount.toFixed(2);
+
+      // Qayta ishlatish: bir xil summa/tur, Prepare yo‘q yoki mos.
+      const reusable = onlinePending.find(
+        (row) =>
+          row.type === paymentType &&
+          (Number(row.amount) === amount || row.externalPrepareId == null),
+      );
+
+      let payment: Payment;
+      /** Bildirishnoma: yangi havola / summa o‘zgarishi (bekor EMAS). */
+      let linkChange: 'none' | 'created' | 'edited' = 'none';
+      let previousAmount: string | null = null;
+
+      if (reusable && Number(reusable.amount) === amount) {
+        payment = reusable;
+      } else if (reusable && reusable.externalPrepareId == null) {
+        previousAmount = reusable.amount;
+        reusable.amount = amountStr;
+        reusable.type = paymentType;
+        reusable.recordedById = actor.userId;
+        // Summa o‘zgadi — eski Prepare izi Click Complete ni chalkashtirmasin.
+        reusable.externalPrepareId = null;
+        payment = await manager.save(reusable);
+        for (const row of onlinePending) {
+          if (row.id === reusable.id) continue;
+          if (row.externalPrepareId != null) continue;
+          if (row.type !== paymentType) continue;
+          row.status = PaymentStatus.REJECTED;
+          await manager.save(row);
+        }
+        if (Math.abs(Number(previousAmount) - amount) > 0.01) {
+          linkChange = 'edited';
+        }
+      } else {
+        const replaced = onlinePending.filter(
+          (row) =>
+            row.externalPrepareId == null && row.type === paymentType,
+        );
+        if (replaced.length > 0) {
+          previousAmount = replaced[0].amount;
+          linkChange = 'edited';
+        } else if (asAdvance) {
+          linkChange = 'created';
+        }
+        for (const row of onlinePending) {
+          if (row.externalPrepareId != null) continue;
+          if (row.type !== paymentType) continue;
+          row.status = PaymentStatus.REJECTED;
+          await manager.save(row);
+        }
+        payment = await manager.save(
+          manager.create(Payment, {
+            companyId,
+            orderId: order.id,
+            amount: amountStr,
+            paymentMethod: PaymentMethod.CLICK,
+            type: paymentType,
+            status: PaymentStatus.PENDING,
+            externalProvider: 'click',
+            recordedById: actor.userId,
+            collectedById: null,
+            receiptUrl: null,
+          }),
+        );
+      }
+
+      const frontendUrl =
+        this.config.get<string>('FRONTEND_URL')?.trim().replace(/\/+$/, '') ||
+        null;
+      const returnUrl = frontendUrl
+        ? `${frontendUrl}/orders/${order.id}?clickPaid=1`
+        : null;
+
+      const paymentUrl = buildClickPaymentUrl({
+        serviceId: cfg.serviceId as string,
+        merchantId: cfg.merchantId as string,
+        amount: payment.amount,
+        merchantTransId: payment.id,
+        returnUrl,
+      });
+
+      if (linkChange !== 'none') {
+        await this.activityLogService.log(
+          {
+            orderId: order.id,
+            activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
+            performedById: actor.userId,
+            performedByRole: actor.role,
+            metadata: {
+              amount: payment.amount,
+              ...(previousAmount != null ? { oldAmount: previousAmount } : {}),
+              paymentMethod: PaymentMethod.CLICK,
+              advance: asAdvance,
+              onlineClick: true,
+              ...(linkChange === 'edited' ? { edited: true } : {}),
+              ...(linkChange === 'created' ? { onlineLinkCreated: true } : {}),
+            },
+          },
+          manager,
+        );
+      }
+
+      return {
+        paymentId: payment.id,
+        orderId: order.id,
+        amount: payment.amount,
+        paymentUrl,
+      };
+    });
+  }
+
+  async findClickPayment(paymentId: string): Promise<Payment | null> {
+    return this.paymentRepo.findOne({
+      where: {
+        id: paymentId,
+        paymentMethod: PaymentMethod.CLICK,
+        externalProvider: 'click',
+      },
+      relations: ['order'],
+    });
+  }
+
+  async findClickPendingPayment(paymentId: string): Promise<Payment | null> {
+    const payment = await this.findClickPayment(paymentId);
+    if (!payment || payment.status !== PaymentStatus.PENDING) return null;
+    return payment;
+  }
+
+  async markClickPrepared(
+    paymentId: string,
+    clickTransId: string,
+  ): Promise<string> {
+    return this.dataSource.transaction(async (manager) => {
+      const payment = await manager.findOne(Payment, {
+        where: { id: paymentId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!payment || payment.externalProvider !== 'click') {
+        throw new NotFoundException('To‘lov topilmadi');
+      }
+      if (payment.status !== PaymentStatus.PENDING) {
+        throw new BadRequestException('To‘lov pending emas');
+      }
+      if (payment.externalPrepareId != null) {
+        return String(payment.externalPrepareId);
+      }
+      const prepareId = nextClickPrepareId();
+      payment.externalPrepareId = prepareId;
+      payment.externalId = String(clickTransId);
+      await manager.save(payment);
+      return prepareId;
+    });
+  }
+
+  async cancelClickPending(paymentId: string): Promise<void> {
+    const payment = await this.paymentRepo.findOne({ where: { id: paymentId } });
+    if (!payment || payment.externalProvider !== 'click') return;
+    if (payment.status !== PaymentStatus.PENDING) return;
+    if (payment.externalPrepareId != null) return;
+    payment.status = PaymentStatus.REJECTED;
+    await this.paymentRepo.save(payment);
+  }
+
+  /**
+   * To‘lovsiz (qarzga) yopishda ochiq yakuniy Click havolasini yopadi.
+   *
+   * Aks holda: qarz yoziladi-yu, havola ishlayveradi — mijoz to‘lasa
+   * paidAmount oshadi (qarz tushadi), lekin xodim «hammasi qarz» deb
+   * o‘ylagan edi. Prepare BOR qator tegilmaydi — mijoz Click’da
+   * to‘layotgan bo‘lishi mumkin, webhook qarzni tozalasin.
+   */
+  private async cancelUnpreparedOnlineOrderClicks(
+    manager: DataSource['manager'],
+    orderId: string,
+    companyId: string,
+    user?: AuthUser | null,
+  ): Promise<number> {
+    const rows = await manager.find(Payment, {
+      where: {
+        orderId,
+        companyId,
+        status: PaymentStatus.PENDING,
+        type: PaymentType.ORDER,
+        externalProvider: 'click',
+      },
+    });
+    let cancelled = 0;
+    for (const payment of rows) {
+      if (payment.externalPrepareId != null) continue;
+      payment.status = PaymentStatus.REJECTED;
+      await manager.save(payment);
+      cancelled += 1;
+      await this.activityLogService.log(
+        {
+          orderId,
+          activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
+          performedById: user?.userId ?? null,
+          performedByRole: user?.role ?? null,
+          metadata: {
+            amount: payment.amount,
+            paymentMethod: PaymentMethod.CLICK,
+            advance: false,
+            cancelled: true,
+            onlineClick: true,
+            closedAsDebt: true,
+            paymentId: payment.id,
+            recordedById: payment.recordedById,
+          },
+        },
+        manager,
+      );
+    }
+    return cancelled;
+  }
+
+  /**
+   * Click Complete — to‘lovni COMPLETED qiladi, paidAmount oshiradi, defter.
+   */
+  async confirmClickPayment(
+    paymentId: string,
+    clickTransId: string,
+  ): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const payment = await manager.findOne(Payment, {
+        where: { id: paymentId },
+        relations: ['order'],
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!payment || payment.externalProvider !== 'click') {
+        throw new NotFoundException('To‘lov topilmadi');
+      }
+      if (payment.status === PaymentStatus.COMPLETED) {
+        return;
+      }
+      if (payment.status !== PaymentStatus.PENDING) {
+        throw new BadRequestException('To‘lov pending emas');
+      }
+
+      payment.status = PaymentStatus.COMPLETED;
+      payment.externalId = String(clickTransId);
+      payment.confirmedAt = new Date();
+      await manager.save(payment);
+
+      const order = payment.order;
+      await this.lockOrderRow(manager, order.id, order.companyId);
+      const fresh = await manager.findOne(Order, {
+        where: { id: order.id },
+        relations: ['customer'],
+      });
+      if (!fresh) {
+        throw new NotFoundException('Buyurtma topilmadi');
+      }
+
+      const paid = Number(payment.amount);
+      fresh.paidAmount = (Number(fresh.paidAmount) + paid).toFixed(2);
+      await manager.save(fresh);
+
+      await this.postPaymentToLedger(manager, payment);
+
+      await this.activityLogService.log(
+        {
+          orderId: fresh.id,
+          activityType: OrderActivityType.PAYMENT_RECEIVED,
+          performedById: null,
+          performedByRole: null,
+          metadata: {
+            amount: payment.amount,
+            paymentMethod: PaymentMethod.CLICK,
+            onlineClick: true,
+            advance: payment.type === PaymentType.ADVANCE,
+            paymentId: payment.id,
+            clickTransId: String(clickTransId),
+            // Kartani yangilash uchun havolani ochgan xodimga ham xabar.
+            recordedById: payment.recordedById,
+          },
+        },
+        manager,
+      );
+
+      await this.recomputeCustomerDebt(manager, fresh.customerId);
+    });
+  }
+
+  /**
+   * To‘lanmagan onlayn Click PENDING — muddati o‘tgach yopiladi.
+   *
+   * Prepare qilingan qator TEGLIMAYDI (pul olingan bo‘lishi mumkin) —
+   * obuna Click TTL bilan bir xil qoida.
+   */
+  async expireStaleClickPayments(
+    now = new Date(),
+  ): Promise<{ cancelled: number; unresolved: number }> {
+    // Kamida 1 daqiqa kutamiz — webhook hali yo‘lda bo‘lishi mumkin.
+    const candidates = await this.paymentRepo.find({
+      where: {
+        status: PaymentStatus.PENDING,
+        externalProvider: 'click',
+        createdAt: LessThan(new Date(now.getTime() - 60_000)),
+      },
+      order: { createdAt: 'ASC' },
+      take: 300,
+    });
+
+    const timings = await this.companyTimings.forCompanies(
+      candidates.map((p) => p.companyId),
+    );
+
+    let cancelled = 0;
+    let unresolved = 0;
+
+    for (const row of candidates) {
+      const ttl =
+        timings.get(row.companyId)?.[COMPANY_TIMINGS.CLICK_LINK_MINUTES] ?? 60;
+      // 0 = avto-yopish o‘chirilgan.
+      if (ttl <= 0) continue;
+
+      const ageMs = now.getTime() - row.createdAt.getTime();
+      if (ageMs < ttl * 60_000) continue;
+
+      if (row.externalPrepareId != null) {
+        unresolved += 1;
+        continue;
+      }
+
+      const did = await this.expireOneClickPayment(row.id);
+      if (did) cancelled += 1;
+    }
+
+    return { cancelled, unresolved };
+  }
+
+  /** Bitta PENDING Click — qulf bilan REJECTED + jurnal. */
+  private async expireOneClickPayment(paymentId: string): Promise<boolean> {
+    return this.dataSource.transaction(async (manager) => {
+      const payment = await manager.findOne(Payment, {
+        where: { id: paymentId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!payment || payment.externalProvider !== 'click') return false;
+      if (payment.status !== PaymentStatus.PENDING) return false;
+      // Race: webhook Prepare yozgan bo‘lishi mumkin.
+      if (payment.externalPrepareId != null) return false;
+
+      payment.status = PaymentStatus.REJECTED;
+      await manager.save(payment);
+
+      await this.activityLogService.log(
+        {
+          orderId: payment.orderId,
+          activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
+          performedById: null,
+          performedByRole: null,
+          metadata: {
+            amount: payment.amount,
+            paymentMethod: PaymentMethod.CLICK,
+            advance: payment.type === PaymentType.ADVANCE,
+            cancelled: true,
+            onlineClick: true,
+            expired: true,
+            paymentId: payment.id,
+            recordedById: payment.recordedById,
+          },
+        },
+        manager,
+      );
+
+      return true;
+    });
+  }
+
+  /**
+   * Prepare o‘tgan, Complete kelmagan onlayn Click — pul olingan bo‘lishi mumkin.
+   * Korxona yoki platforma tekshiradi / reconcile qiladi.
+   */
+  async listUnresolvedClickPayments(scopeCompanyId?: string | null) {
+    const companyId =
+      scopeCompanyId === undefined
+        ? this.tenantService.requireCompanyId()
+        : scopeCompanyId;
+
+    const qb = this.paymentRepo
+      .createQueryBuilder('p')
+      .innerJoinAndSelect('p.order', 'o')
+      .leftJoinAndSelect('o.customer', 'c')
+      .where('p.status = :status', { status: PaymentStatus.PENDING })
+      .andWhere('p.external_provider = :prov', { prov: 'click' })
+      .andWhere('p.external_prepare_id IS NOT NULL')
+      .orderBy('p.created_at', 'ASC')
+      .take(100);
+
+    if (companyId) {
+      qb.andWhere('p.company_id = :companyId', { companyId });
+    }
+
+    const rows = await qb.getMany();
+    return rows.map((p) => ({
+      paymentId: p.id,
+      orderId: p.orderId,
+      orderNumber: p.order?.orderNumber ?? null,
+      companyId: p.companyId,
+      amount: p.amount,
+      type: p.type,
+      clickTransId: p.externalId,
+      prepareId: p.externalPrepareId,
+      createdAt: p.createdAt,
+      customerName: p.order?.customer?.fullName ?? null,
+    }));
+  }
+
+  /**
+   * Yakunlanmagan Click: Merchant API yoki qo‘lda confirm/reject.
+   * `auto` — Click’dan so‘raydi; javob noma’lum bo‘lsa hech narsa qilmaydi.
+   */
+  async reconcileClickPayment(
+    paymentId: string,
+    user: AuthUser,
+    action: 'auto' | 'confirm' | 'reject' = 'auto',
+  ): Promise<{
+    outcome: 'confirmed' | 'rejected' | 'unchanged';
+    clickStatus: number | null;
+  }> {
+    const companyId = this.tenantService.requireCompanyId();
+    const payment = await this.paymentRepo.findOne({
+      where: { id: paymentId, companyId },
+      relations: ['order'],
+    });
+    if (!payment || payment.externalProvider !== 'click') {
+      throw new NotFoundException('Click to‘lov topilmadi');
+    }
+    if (payment.status === PaymentStatus.COMPLETED) {
+      return { outcome: 'confirmed', clickStatus: 2 };
+    }
+    if (payment.status !== PaymentStatus.PENDING) {
+      throw new BadRequestException('To‘lov pending emas');
+    }
+    if (payment.externalPrepareId == null && action === 'auto') {
+      throw new BadRequestException(
+        'Prepare yo‘q — avval mijoz to‘lovni boshlashi kerak yoki havolani bekor qiling',
+      );
+    }
+
+    let clickStatus: number | null = null;
+
+    if (action === 'auto') {
+      const cfg = await this.companyClick.getConfigForCompany(companyId);
+      if (!cfg.merchantUserId || !cfg.secretKey) {
+        throw new BadRequestException(
+          'Avto-tekshiruv uchun Click Merchant User ID va secret kalit kerak',
+        );
+      }
+      const remote = await fetchClickPaymentStatusByMerchantTransId({
+        merchantUserId: cfg.merchantUserId,
+        secretKey: cfg.secretKey,
+        merchantTransId: payment.id,
+      });
+      if (!remote) {
+        return { outcome: 'unchanged', clickStatus: null };
+      }
+      clickStatus = remote.status;
+      if (isClickMerchantPaid(remote.status)) {
+        await this.confirmClickPayment(
+          payment.id,
+          remote.paymentId ?? payment.externalId ?? 'manual',
+        );
+        return { outcome: 'confirmed', clickStatus };
+      }
+      if (isClickMerchantFailed(remote.status)) {
+        await this.rejectUnresolvedClickPayment(payment.id, user);
+        return { outcome: 'rejected', clickStatus };
+      }
+      return { outcome: 'unchanged', clickStatus };
+    }
+
+    if (action === 'confirm') {
+      await this.confirmClickPayment(
+        payment.id,
+        payment.externalId ?? `manual:${user.userId}`,
+      );
+      return { outcome: 'confirmed', clickStatus: 2 };
+    }
+
+    await this.rejectUnresolvedClickPayment(payment.id, user);
+    return { outcome: 'rejected', clickStatus: -1 };
+  }
+
+  /**
+   * Prepare bo‘lgan PENDING ni yopish (Click’da to‘lov bo‘lmagan deb).
+   * Oddiy cancelAdvance Prepare borida taqiqlangan bo‘lishi mumkin — shu yo‘l.
+   */
+  private async rejectUnresolvedClickPayment(
+    paymentId: string,
+    user: AuthUser | null,
+  ): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const payment = await manager.findOne(Payment, {
+        where: { id: paymentId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!payment || payment.externalProvider !== 'click') return;
+      if (payment.status !== PaymentStatus.PENDING) return;
+
+      payment.status = PaymentStatus.REJECTED;
+      await manager.save(payment);
+
+      await this.activityLogService.log(
+        {
+          orderId: payment.orderId,
+          activityType: OrderActivityType.PAYMENT_COLLECTED_BY_DRIVER,
+          performedById: user?.userId ?? null,
+          performedByRole: user?.role ?? null,
+          metadata: {
+            amount: payment.amount,
+            paymentMethod: PaymentMethod.CLICK,
+            advance: payment.type === PaymentType.ADVANCE,
+            cancelled: true,
+            onlineClick: true,
+            reconciled: true,
+            paymentId: payment.id,
+            recordedById: payment.recordedById,
+          },
+        },
+        manager,
+      );
+    });
+  }
+
+  /**
+   * Scheduler: Prepare+PENDING larni Merchant API orqali avto-sinxronlash.
+   * Sozlama yo‘q / API javobsiz — o‘tkazib yuboriladi.
+   */
+  async reconcileStalePreparedClickPayments(
+    now = new Date(),
+  ): Promise<{ confirmed: number; rejected: number; skipped: number }> {
+    // Kamida 5 daqiqa Prepare kutamiz — Complete hali yo‘lda bo‘lishi mumkin.
+    const candidates = await this.paymentRepo.find({
+      where: {
+        status: PaymentStatus.PENDING,
+        externalProvider: 'click',
+        externalPrepareId: Not(IsNull()),
+        createdAt: LessThan(new Date(now.getTime() - 5 * 60_000)),
+      },
+      order: { createdAt: 'ASC' },
+      take: 50,
+    });
+
+    let confirmed = 0;
+    let rejected = 0;
+    let skipped = 0;
+
+    for (const row of candidates) {
+      const cfg = await this.companyClick.getConfigForCompany(row.companyId);
+      if (!cfg.merchantUserId || !cfg.secretKey) {
+        skipped += 1;
+        continue;
+      }
+      const remote = await fetchClickPaymentStatusByMerchantTransId({
+        merchantUserId: cfg.merchantUserId,
+        secretKey: cfg.secretKey,
+        merchantTransId: row.id,
+      });
+      if (!remote) {
+        skipped += 1;
+        continue;
+      }
+      if (isClickMerchantPaid(remote.status)) {
+        await this.confirmClickPayment(
+          row.id,
+          remote.paymentId ?? row.externalId ?? 'reconcile',
+        );
+        confirmed += 1;
+        continue;
+      }
+      if (isClickMerchantFailed(remote.status)) {
+        await this.rejectUnresolvedClickPayment(row.id, null);
+        rejected += 1;
+        continue;
+      }
+      skipped += 1;
+    }
+
+    return { confirmed, rejected, skipped };
   }
 }

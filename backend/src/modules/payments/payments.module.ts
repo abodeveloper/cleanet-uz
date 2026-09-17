@@ -13,12 +13,15 @@ import { StaffLiability } from '../../entities/staff-liability.entity';
 import { PayrollAdjustment } from '../../entities/payroll-adjustment.entity';
 import { User } from '../../entities/user.entity';
 import { PaymentsController } from './payments.controller';
+import { PlatformOrderClickController } from './platform-order-click.controller';
 import { PaymentsService } from './payments.service';
 import { WaiverRequestsService } from './waiver-requests.service';
+import { PaymentSchedulerService } from './payment-scheduler.service';
 import { PayrollModule } from '../payroll/payroll.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { FinancialAuditModule } from '../../common/services/financial-audit.module';
 import { DomainAuditModule } from '../../common/services/domain-audit.module';
+import { CompanyClickModule } from '../click/company-click.module';
 
 @Module({
   imports: [
@@ -39,9 +42,15 @@ import { DomainAuditModule } from '../../common/services/domain-audit.module';
     LedgerModule,
     FinancialAuditModule,
     DomainAuditModule,
+    CompanyClickModule,
   ],
-  controllers: [PaymentsController],
-  providers: [PaymentsService, WaiverRequestsService, OrderActivityLogService],
+  controllers: [PaymentsController, PlatformOrderClickController],
+  providers: [
+    PaymentsService,
+    WaiverRequestsService,
+    OrderActivityLogService,
+    PaymentSchedulerService,
+  ],
   exports: [PaymentsService, WaiverRequestsService],
 })
 export class PaymentsModule {}

@@ -331,7 +331,8 @@ function DispatchOrderCard({
               totalAmount={order.totalAmount}
               paidAmount={order.paidAmount}
               waivedAmount={order.waivedAmount}
-              advanceTotal={order.advanceTotal}
+              paidCashAmount={order.paidCashAmount}
+              paidClickAmount={order.paidClickAmount}
             />
           </View>
         ) : null}
@@ -462,6 +463,8 @@ function DispatchOrderCard({
         amountDue={remaining}
         loading={confirmCustomerCollect.isPending}
         title={t("tasks.operator.customerCollectPaymentTitle")}
+        orderId={order.id}
+        existingOnlinePayment={order.pendingOnlinePayment}
         onSubmit={(data: CompletePaymentFormData) =>
           confirmCustomerCollect.mutate(data, {
             onSuccess: () => setPaymentOpen(false),

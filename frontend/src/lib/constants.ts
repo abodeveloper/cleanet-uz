@@ -26,5 +26,4 @@ export const ROLE_LABELS: Record<string, string> = {
 export const PAYMENT_METHODS = [
   { value: 'cash', label: 'Naqd' },
   { value: 'click', label: "Click to‘lovi" },
-  { value: 'terminal', label: 'Bank terminali' },
 ] as const;

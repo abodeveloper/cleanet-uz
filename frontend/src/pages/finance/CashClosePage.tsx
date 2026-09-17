@@ -4,7 +4,6 @@ import {
   CalendarCheck,
   Banknote,
   Smartphone,
-  CreditCard,
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
@@ -129,7 +128,6 @@ export function CashClosePage() {
       { Qadam: "3. Xodimlarga berilgan (−)", Summa: data.salaryPaid },
       { Qadam: "4. Kassada bo‘lishi kerak", Summa: data.netCashExpected },
       { Qadam: "Click kirim", Summa: data.incomeByMethod.click },
-      { Qadam: "Terminal kirim", Summa: data.incomeByMethod.terminal },
       { Qadam: "Jami kirim (barcha usullar)", Summa: data.totalIncome },
     ];
     if (hasCounted && displayDiff != null) {
@@ -448,7 +446,7 @@ export function CashClosePage() {
           </Card>
 
           {/* To‘lov usullari */}
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <MethodTile
               icon={Banknote}
               label={t("payment.cash")}
@@ -462,13 +460,6 @@ export function CashClosePage() {
               amount={data.incomeByMethod.click}
               count={data.incomeCountByMethod.click}
               tone="sky"
-            />
-            <MethodTile
-              icon={CreditCard}
-              label={t("payment.terminal")}
-              amount={data.incomeByMethod.terminal}
-              count={data.incomeCountByMethod.terminal}
-              tone="violet"
             />
           </div>
 

@@ -78,10 +78,6 @@ export default function ReportsFinanceScreen() {
               label={t('payment.click')}
               value={formatMoney(data?.incomeByMethod.click ?? 0)}
             />
-            <StatRow
-              label={t('payment.terminal')}
-              value={formatMoney(data?.incomeByMethod.terminal ?? 0)}
-            />
           </Card>
 
           {(data?.expensesByCategory ?? []).length > 0 ? (

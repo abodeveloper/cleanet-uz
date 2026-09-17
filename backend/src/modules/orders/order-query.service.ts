@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   DataSource,
@@ -40,6 +41,15 @@ import {
   terminalItemFields,
   type OrderItemStageProgress,
 } from '../../common/utils/order-items.util';
+import {
+  findManualPendingAdvance,
+  findOnlinePendingAdvance,
+  findOnlinePendingOrderPayment,
+  findSettledAdvanceCollectedAt,
+  hasSettledAdvance,
+  sumSettledAdvanceTotal,
+  sumSettledPaidByMethod,
+} from '../../common/utils/advance-payment.util';
 import { AuthUser } from '../../common/interfaces/auth.interface';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
 import { TenantService } from '../../common/services/tenant.service';
@@ -68,6 +78,7 @@ import {
   type WorkshopLocationSection,
 } from './dto/workshop-locations-query.dto';
 import { DriverTasksQueryDto } from './dto/driver-tasks-query.dto';
+import { CompanyClickService } from '../click/company-click.service';
 import { Customer } from '../../entities/customer.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { OrderItemWasher } from '../../entities/order-item-washer.entity';
@@ -211,7 +222,83 @@ export class OrderQueryService {
     // Haydovchi ro'yxatida `phase=on_site` shu servisga o'tadi.
     private readonly onSite: OrderOnSiteService,
     private readonly companyFieldRules: CompanyFieldRulesService,
+    private readonly companyClick: CompanyClickService,
+    private readonly config: ConfigService,
   ) {}
+
+  /**
+   * Onlayn Click PENDING uchun havola — modal yopilsa ham kartada qoladi.
+   * So‘rov bir korxonaga tegishli, config bir marta o‘qiladi.
+   */
+  private async clickPaymentUrlBuilder(): Promise<
+    (paymentId: string, amount: string | number, orderId: string) => string | null
+  > {
+    const companyId = this.tenantService.requireCompanyId();
+    const cfg = await this.companyClick.getConfigForCompany(companyId);
+    const frontendUrl =
+      this.config.get<string>('FRONTEND_URL')?.trim().replace(/\/+$/, '') ||
+      null;
+    return (paymentId, amount, orderId) => {
+      const returnUrl = frontendUrl
+        ? `${frontendUrl}/orders/${orderId}?clickPaid=1`
+        : null;
+      return this.companyClick.buildPaymentUrl({
+        cfg,
+        paymentId,
+        amount,
+        returnUrl,
+      });
+    };
+  }
+
+  private mapPendingOnlineClick(
+    payments: Parameters<typeof findOnlinePendingAdvance>[0],
+    orderId: string,
+    buildUrl: (
+      paymentId: string,
+      amount: string | number,
+      orderId: string,
+    ) => string | null,
+    kind: 'advance' | 'order',
+  ) {
+    const row =
+      kind === 'advance'
+        ? findOnlinePendingAdvance(payments)
+        : findOnlinePendingOrderPayment(payments);
+    if (!row) return null;
+    return {
+      id: row.id,
+      amount: String(row.amount),
+      paymentUrl: buildUrl(row.id, row.amount, orderId),
+      createdAt: row.createdAt
+        ? new Date(row.createdAt).toISOString()
+        : null,
+    };
+  }
+
+  private mapPendingOnlineAdvance(
+    payments: Parameters<typeof findOnlinePendingAdvance>[0],
+    orderId: string,
+    buildUrl: (
+      paymentId: string,
+      amount: string | number,
+      orderId: string,
+    ) => string | null,
+  ) {
+    return this.mapPendingOnlineClick(payments, orderId, buildUrl, 'advance');
+  }
+
+  private mapPendingOnlinePayment(
+    payments: Parameters<typeof findOnlinePendingAdvance>[0],
+    orderId: string,
+    buildUrl: (
+      paymentId: string,
+      amount: string | number,
+      orderId: string,
+    ) => string | null,
+  ) {
+    return this.mapPendingOnlineClick(payments, orderId, buildUrl, 'order');
+  }
 
   /**
    * QADOQLASH JAVONI — to'r va har joydagi buyumlar soni.
@@ -960,7 +1047,7 @@ export class OrderQueryService {
 
     const services = await this.serviceRepo.find({
       where: { companyId, isActive: true },
-      select: ['id', 'name', 'unitType', 'pricePerUnit'],
+      select: ['id', 'name', 'unitType', 'pricePerUnit', 'fulfillmentScope'],
       order: { name: 'ASC' },
     });
 
@@ -1409,23 +1496,27 @@ export class OrderQueryService {
         const pendingPayments = orderPayments.filter(
           (p) => p.status === PaymentStatus.PENDING,
         );
+        // Kassada tekshiriladigan Click — faqat qo‘lda (onlayn webhook kutadi).
+        const isHandoverPending = (p: (typeof pendingPayments)[number]) =>
+          !p.externalProvider;
         const pendingCashAmount = pendingPayments
-          .filter((p) => p.paymentMethod === PaymentMethod.CASH)
+          .filter(
+            (p) => p.paymentMethod === PaymentMethod.CASH && isHandoverPending(p),
+          )
           .reduce((sum, p) => sum + Number(p.amount), 0);
         const pendingClickAmount = pendingPayments
-          .filter((p) => p.paymentMethod === PaymentMethod.CLICK)
-          .reduce((sum, p) => sum + Number(p.amount), 0);
-        const pendingTerminalAmount = pendingPayments
-          .filter((p) => p.paymentMethod === PaymentMethod.TERMINAL)
+          .filter(
+            (p) =>
+              p.paymentMethod === PaymentMethod.CLICK && isHandoverPending(p),
+          )
           .reduce((sum, p) => sum + Number(p.amount), 0);
         return {
           ...order,
           hasPendingCash: pendingCashAmount > 0,
           pendingCashAmount: pendingCashAmount.toFixed(2),
-          hasPendingConfirmation:
-            pendingClickAmount > 0 || pendingTerminalAmount > 0,
+          hasPendingConfirmation: pendingClickAmount > 0,
           pendingClickAmount: pendingClickAmount.toFixed(2),
-          pendingTerminalAmount: pendingTerminalAmount.toFixed(2),
+          pendingTerminalAmount: '0.00',
           itemProgress: {
             total: orderItems.length,
             washing: count(OrderLifecycleStatus.WASHING),
@@ -1542,8 +1633,9 @@ export class OrderQueryService {
         : this.normalizeDeliveryStage(stage);
     const isDone = isPickupDone || isDeliveryDone;
 
-    return qb.getManyAndCount().then(([data, total]) =>
-      buildPaginatedResult(
+    return qb.getManyAndCount().then(async ([data, total]) => {
+      const buildClickUrl = await this.clickPaymentUrlBuilder();
+      return buildPaginatedResult(
         data.map((order) => {
           const timing = isDone
             ? {
@@ -1628,12 +1720,9 @@ export class OrderQueryService {
                   }
                 : null;
             })(),
-            advanceCollectedAt: (() => {
-              const adv = (order.payments ?? []).find(
-                (pay) => pay.type === PaymentType.ADVANCE,
-              );
-              return adv?.createdAt ?? null;
-            })(),
+            advanceCollectedAt: findSettledAdvanceCollectedAt(
+              order.payments ?? [],
+            ),
             // Haydovchi yig'ib, hali kassaga topshirmagan naqd (haydovchi majburiyati;
             // mijoz qarzi emas — paidAmount ga allaqachon kiritilgan)
             pendingCashAmount: (order.payments ?? [])
@@ -1650,58 +1739,61 @@ export class OrderQueryService {
                 (pay) =>
                   pay.status === PaymentStatus.PENDING &&
                   pay.paymentMethod === PaymentMethod.CLICK &&
-                  !!pay.collectedById,
+                  !!pay.collectedById &&
+                  !pay.externalProvider,
               )
               .reduce((sum, pay) => sum + Number(pay.amount), 0)
               .toFixed(2),
-            pendingTerminalAmount: (order.payments ?? [])
-              .filter(
-                (pay) =>
-                  pay.status === PaymentStatus.PENDING &&
-                  pay.paymentMethod === PaymentMethod.TERMINAL &&
-                  !!pay.collectedById,
-              )
-              .reduce((sum, pay) => sum + Number(pay.amount), 0)
-              .toFixed(2),
-            // Kassada tasdiq kutayotgan BARCHA yetkazish to'lovlari (naqd+click+
-            // terminal) — banner/hisob uchun jami.
+            pendingTerminalAmount: '0.00',
+            // Kassada tasdiq kutayotgan yetkazish to'lovlari (naqd + qo‘lda Click).
             pendingConfirmationTotal: (order.payments ?? [])
               .filter(
                 (pay) =>
                   pay.status === PaymentStatus.PENDING &&
                   pay.type !== PaymentType.ADVANCE &&
-                  !!pay.collectedById,
+                  !!pay.collectedById &&
+                  !pay.externalProvider,
               )
               .reduce((sum, pay) => sum + Number(pay.amount), 0)
               .toFixed(2),
             // Kutilayotgan (tasdiqlanmagan) avans — haydovchi uni tahrirlashi yoki
             // bekor qilishi mumkin (bir buyurtmaga bittadan ortiq bo'lmaydi).
             pendingAdvance: (() => {
-              const adv = (order.payments ?? []).find(
-                (pay) =>
-                  pay.type === PaymentType.ADVANCE &&
-                  pay.status === PaymentStatus.PENDING &&
-                  pay.collectedById === user.userId,
+              const adv = findManualPendingAdvance(
+                order.payments ?? [],
+                user.userId,
               );
               return adv
                 ? {
                     id: adv.id,
-                    amount: adv.amount,
+                    amount: String(adv.amount),
                     paymentMethod: adv.paymentMethod,
                     receiptUrl: adv.receiptUrl ?? null,
                   }
                 : null;
             })(),
-            // Buyurtmaga umuman avans olinganmi (tasdiqlangan yoki kutilayotgan).
-            // Yangi avans faqat shu false bo'lganda taklif qilinadi — bir buyurtmaga
-            // bir marta avans.
-            hasAdvance: (order.payments ?? []).some(
-              (pay) => pay.type === PaymentType.ADVANCE,
+            pendingOnlineAdvance: this.mapPendingOnlineAdvance(
+              order.payments ?? [],
+              order.id,
+              buildClickUrl,
             ),
-            advanceTotal: (order.payments ?? [])
-              .filter((pay) => pay.type === PaymentType.ADVANCE)
-              .reduce((sum, pay) => sum + Number(pay.amount), 0)
-              .toFixed(2),
+            // Yetkazish/yopish Click havolasi — modal yopilsa ham QR qayta chiqsin.
+            pendingOnlinePayment: this.mapPendingOnlinePayment(
+              order.payments ?? [],
+              order.id,
+              buildClickUrl,
+            ),
+            // Buyurtmaga umuman avans olinganmi (tasdiqlangan yoki qo‘lda kutilayotgan).
+            // Onlayn Click PENDING bu yerda EMAS — hali pul yo‘q.
+            hasAdvance: hasSettledAdvance(order.payments ?? []),
+            advanceTotal: sumSettledAdvanceTotal(order.payments ?? []),
+            ...(() => {
+              const by = sumSettledPaidByMethod(order.payments ?? []);
+              return {
+                paidCashAmount: by.cash,
+                paidClickAmount: by.click,
+              };
+            })(),
             items: (order.items ?? []).map((item) => {
               const process = resolveItemProcessDuration(item);
               return {
@@ -1739,8 +1831,8 @@ export class OrderQueryService {
         total,
         page,
         limit,
-      ),
-    );
+      );
+    });
   }
 
   /**
@@ -2837,8 +2929,22 @@ export class OrderQueryService {
    * Buyurtma tafsiloti. Hisob-kitob yadroda (`support`) — bu yerda faqat
    * kirish nuqtasi, chunki controller va boshqa servislar shu nomni biladi.
    */
-  findOne(id: string) {
-    return this.support.findOne(id);
+  async findOne(id: string) {
+    const order = await this.support.findOne(id);
+    const buildClickUrl = await this.clickPaymentUrlBuilder();
+    const payments = order.payments ?? [];
+    return Object.assign(order, {
+      pendingOnlineAdvance: this.mapPendingOnlineAdvance(
+        payments,
+        order.id,
+        buildClickUrl,
+      ),
+      pendingOnlinePayment: this.mapPendingOnlinePayment(
+        payments,
+        order.id,
+        buildClickUrl,
+      ),
+    });
   }
 
   resolveWarehouseStatuses(query: WarehouseQueryDto) {
@@ -3407,6 +3513,9 @@ export class OrderQueryService {
            * eskirgan taxmin turib, ombor xodimi buyumni kech tayyorlardi.
            */
           deliveryScheduledAt: order.deliveryScheduledAt,
+          // Yaratishdagi «shu haydovchi» / oldindan tanlov — rejalashtirish
+          // oynasida oldindan to'ldiriladi (faqat ism yetarli emas).
+          deliveryDriverId: order.deliveryDriverId,
           deliveryDriverName: order.deliveryDriver?.fullName ?? null,
           storedByName: order.storedBy?.fullName ?? null,
           notes: order.notes,
@@ -3589,24 +3698,34 @@ export class OrderQueryService {
       .skip(skip)
       .take(limit);
 
-    return qb.getManyAndCount().then(([data, total]) =>
-      buildPaginatedResult(
-        data.map((order) => this.mapIntakeOrder(order, user.userId)),
+    return qb.getManyAndCount().then(async ([data, total]) => {
+      const buildClickUrl = await this.clickPaymentUrlBuilder();
+      return buildPaginatedResult(
+        data.map((order) => this.mapIntakeOrder(order, user.userId, buildClickUrl)),
         total,
         page,
         limit,
-      ),
-    );
+      );
+    });
   }
 
-  mapIntakeOrder(order: Order, userId?: string) {
+  mapIntakeOrder(
+    order: Order,
+    userId?: string,
+    buildClickUrl?: (
+      paymentId: string,
+      amount: string | number,
+      orderId: string,
+    ) => string | null,
+  ) {
     const payments = order.payments ?? [];
-    const pendingAdvancePay = payments.find(
-      (pay) =>
-        pay.type === PaymentType.ADVANCE &&
-        pay.status === PaymentStatus.PENDING &&
-        (!userId || pay.collectedById === userId),
-    );
+    const pendingAdvancePay = findManualPendingAdvance(payments, userId);
+    const pendingOnline = buildClickUrl
+      ? this.mapPendingOnlineAdvance(payments, order.id, buildClickUrl)
+      : null;
+    const pendingOnlinePayment = buildClickUrl
+      ? this.mapPendingOnlinePayment(payments, order.id, buildClickUrl)
+      : null;
     return {
       id: order.id,
       orderNumber: order.orderNumber,
@@ -3638,19 +3757,25 @@ export class OrderQueryService {
       discountType: order.discountType,
       discountPercent: order.discountPercent,
       discountValue: order.discountValue,
-      hasAdvance: payments.some((pay) => pay.type === PaymentType.ADVANCE),
-      advanceTotal: payments
-        .filter((pay) => pay.type === PaymentType.ADVANCE)
-        .reduce((sum, pay) => sum + Number(pay.amount), 0)
-        .toFixed(2),
+      hasAdvance: hasSettledAdvance(payments),
+      advanceTotal: sumSettledAdvanceTotal(payments),
+      ...(() => {
+        const by = sumSettledPaidByMethod(payments);
+        return {
+          paidCashAmount: by.cash,
+          paidClickAmount: by.click,
+        };
+      })(),
       pendingAdvance: pendingAdvancePay
         ? {
             id: pendingAdvancePay.id,
-            amount: pendingAdvancePay.amount,
+            amount: String(pendingAdvancePay.amount),
             paymentMethod: pendingAdvancePay.paymentMethod,
             receiptUrl: pendingAdvancePay.receiptUrl ?? null,
           }
         : null,
+      pendingOnlineAdvance: pendingOnline,
+      pendingOnlinePayment,
       items: (order.items ?? []).map((item) => ({
         id: item.id,
         shortId: item.shortId,
@@ -3950,8 +4075,9 @@ export class OrderQueryService {
     qb.addOrderBy('order.createdAt', 'ASC');
     qb.skip(skip).take(limit);
 
-    return qb.getManyAndCount().then(([data, total]) =>
-      buildPaginatedResult(
+    return qb.getManyAndCount().then(async ([data, total]) => {
+      const buildClickUrl = await this.clickPaymentUrlBuilder();
+      return buildPaginatedResult(
         data.map((order) => ({
           id: order.id,
           orderNumber: order.orderNumber,
@@ -3967,13 +4093,25 @@ export class OrderQueryService {
           discountValue: order.discountValue,
           paidAmount: order.paidAmount,
           waivedAmount: order.waivedAmount,
-          hasAdvance: (order.payments ?? []).some(
-            (pay) => pay.type === PaymentType.ADVANCE,
+          hasAdvance: hasSettledAdvance(order.payments ?? []),
+          advanceTotal: sumSettledAdvanceTotal(order.payments ?? []),
+          ...(() => {
+            const by = sumSettledPaidByMethod(order.payments ?? []);
+            return {
+              paidCashAmount: by.cash,
+              paidClickAmount: by.click,
+            };
+          })(),
+          pendingOnlineAdvance: this.mapPendingOnlineAdvance(
+            order.payments ?? [],
+            order.id,
+            buildClickUrl,
           ),
-          advanceTotal: (order.payments ?? [])
-            .filter((pay) => pay.type === PaymentType.ADVANCE)
-            .reduce((sum, pay) => sum + Number(pay.amount), 0)
-            .toFixed(2),
+          pendingOnlinePayment: this.mapPendingOnlinePayment(
+            order.payments ?? [],
+            order.id,
+            buildClickUrl,
+          ),
           servicePriceOverrides: order.servicePriceOverrides ?? null,
           // Buyurtma ombordan chiqarilyaptimi — buyumni javondan olib
           // keladigan odamga JOY kerak. Sexdan berilguncha tozalanmaydi.
@@ -4031,8 +4169,8 @@ export class OrderQueryService {
         total,
         page,
         limit,
-      ),
-    );
+      );
+    });
   }
 
   countOnSiteTasks(

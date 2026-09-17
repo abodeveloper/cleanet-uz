@@ -37,8 +37,10 @@ import { TelephonyModule } from './modules/telephony/telephony.module';
 import { PlatformSettingsModule } from './modules/platform-settings/platform-settings.module';
 import { PlatformDashboardModule } from './modules/platform-dashboard/platform-dashboard.module';
 import { PlatformAuditModule } from './modules/platform-audit/platform-audit.module';
+import { PlatformPaymentsModule } from './modules/platform-payments/platform-payments.module';
 import { AiAssistantModule } from './modules/ai-assistant/ai-assistant.module';
 import { SmsModule } from './modules/sms/sms.module';
+import { ClickModule } from './modules/click/click.module';
 import { CommonModule } from './common/common.module';
 import { SecurityAuditModule } from './common/services/security-audit.module';
 
@@ -74,10 +76,12 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     PlatformSettingsModule,
     PlatformDashboardModule,
     PlatformAuditModule,
+    PlatformPaymentsModule,
     TelegramBotModule,
     TelephonyModule,
     AiAssistantModule,
     SmsModule,
+    ClickModule,
   ],
   controllers: [AppController],
   providers: [

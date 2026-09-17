@@ -1,5 +1,8 @@
 import { Column, Entity, Index, OneToMany } from 'typeorm';
-import { ServiceUnitType } from '../common/enums';
+import {
+  ServiceFulfillmentScope,
+  ServiceUnitType,
+} from '../common/enums';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { OrderItem } from './order-item.entity';
 
@@ -14,6 +17,18 @@ export class Service extends BaseTenantEntity {
 
   @Column({ name: 'unit_type', type: 'enum', enum: ServiceUnitType })
   unitType: ServiceUnitType;
+
+  /**
+   * Qaysi bajarish turida tanlanadi: faqat sex, faqat joyida yoki ikkalasi.
+   * Default `both` — eski katalog ochiq qoladi.
+   */
+  @Column({
+    name: 'fulfillment_scope',
+    type: 'enum',
+    enum: ServiceFulfillmentScope,
+    default: ServiceFulfillmentScope.BOTH,
+  })
+  fulfillmentScope: ServiceFulfillmentScope;
 
   /**
    * Shu xizmat uchun yuvuvchiga to'lanadi (birligi xizmatning unitType'i:

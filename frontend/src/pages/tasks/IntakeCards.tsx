@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, useMemo, type ReactNode } from "react";
 import {
   Check,
   Inbox,
@@ -31,9 +31,10 @@ import {
   useCancelAdvance,
   useUploadPaymentReceipt,
 } from "@/modules/payments";
+import { nonCashTenderMissingReceipt } from "@/modules/payments/utils/tender-receipt";
 import { ConfirmDialog, MultiImageUpload, ImageUpload } from "@/components/common";
 import { FormDialog, FormInput, FormSelect } from "@/components/forms";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm, useFormState, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,6 +53,7 @@ import {
 import { RewashCategoryFields } from "@/components/orders/RewashCategoryFields";
 import { canSubmitRewash } from "@/components/orders/rewash-submit";
 import { liveItems } from "@/modules/orders/utils/terminal-item";
+import { filterServicesForFulfillment } from "@/modules/services";
 import {
   hasWarehouseOrigin,
   warehouseOriginSlot,
@@ -91,7 +93,13 @@ import { canCollectOrderAdvance } from "@/lib/role-access";
 import { useAuthStore } from "@/stores/auth-store";
 import { orderCardHighlightClass, cn, formatMoney } from "@/lib/utils";
 import { useTranslation } from "@/i18n";
-import { useCompanyFieldRules } from "@/modules/companies";
+import { useCompanyBranding, useCompanyFieldRules } from "@/modules/companies";
+import { defaultAdvanceTenderLines } from "@/components/orders/PaymentCollectFields";
+import {
+  AdvanceCollectFields,
+  type AdvanceCollectFormData,
+} from "@/components/orders/AdvanceCollectFields";
+import { PendingClickPayTrigger } from "@/components/orders/ClickPayLinkBlock";
 import {
   COMPANY_FIELDS,
   isFieldRequired,
@@ -99,10 +107,14 @@ import {
 } from "@/lib/field-rules";
 import { useLabels } from "@/i18n/useLabels";
 import { toNumberValue } from "@/lib/number-format";
+import {
+  orderItemsForPricingCheck,
+  resolveAdvanceRemaining,
+} from "@/lib/order-pricing";
 
 type Disposition = "storage" | "rewash" | "reschedule";
 
-type AdvanceFormData = {
+type AdvanceFormData = AdvanceCollectFormData & {
   amount: string;
   paymentMethod: string;
 };
@@ -156,6 +168,9 @@ function DispositionField({
 export function IntakeCard({ order }: { order: IntakeOrder }) {
   const { t } = useTranslation();
   const { orderStatus, rewashCategories, paymentMethods } = useLabels();
+  const { data: branding } = useCompanyBranding();
+  const onlineClick = Boolean(branding?.clickOnlineReady);
+
   const role = useAuthStore((s) => s.user?.role);
   const confirmIntake = useConfirmIntake();
   const receiveCustomer = useReceiveCustomerIntake();
@@ -165,6 +180,10 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   const cancelAdvance = useCancelAdvance();
   const uploadReceipt = useUploadPaymentReceipt();
   const { data: formData } = useOrderFormData();
+  const catalogServices = useMemo(
+    () => filterServicesForFulfillment(formData?.services ?? [], "workshop"),
+    [formData?.services],
+  );
   const fieldRules = useCompanyFieldRules();
   const locationVisible = isFieldVisible(
     COMPANY_FIELDS.INTAKE_LOCATION,
@@ -271,20 +290,50 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
   const [expectedAt, setExpectedAt] = useState("");
   const [advanceOpen, setAdvanceOpen] = useState(false);
   const [editingAdvanceId, setEditingAdvanceId] = useState<string | null>(null);
-  const [cancelAdvanceOpen, setCancelAdvanceOpen] = useState(false);
+  const [advanceCashOnly, setAdvanceCashOnly] = useState(false);
+  const [cancelAdvanceOpen, setCancelAdvanceOpen] = useState<
+    null | "cash" | "online"
+  >(null);
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
   const advanceForm = useForm<AdvanceFormData>({
-    defaultValues: { amount: "", paymentMethod: "cash" },
+    defaultValues: {
+      lines: [],
+      amount: "",
+      paymentMethod: "cash",
+    },
   });
   const advancePaymentMethod = useWatch({
     control: advanceForm.control,
     name: "paymentMethod",
   });
+  const advanceLines = useWatch({
+    control: advanceForm.control,
+    name: "lines",
+  });
+  const { submitCount: advanceSubmitCount } = useFormState({
+    control: advanceForm.control,
+  });
+  const advanceCashSum = (advanceLines ?? [])
+    .filter((l) => l.paymentMethod === "cash")
+    .reduce((s, l) => s + (Number(l.amount) || 0), 0);
+  const advanceRemaining = resolveAdvanceRemaining(
+    order.totalAmount,
+    order.paidAmount,
+    orderItemsForPricingCheck(order.items ?? []),
+  );
   const advanceWindow = customerWaiting || customerIntake;
   const canCollectAdvance =
     canCollectOrderAdvance(role) &&
     advanceWindow &&
     hasItems &&
+    !order.hasAdvance &&
+    !order.pendingOnlineAdvance;
+  const canAddCashAdvance =
+    canCollectOrderAdvance(role) &&
+    advanceWindow &&
+    hasItems &&
+    !!order.pendingOnlineAdvance &&
+    !order.pendingAdvance &&
     !order.hasAdvance;
   const canEditAdvance =
     canCollectOrderAdvance(role) && advanceWindow && !!order.pendingAdvance;
@@ -442,28 +491,43 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
 
   const acceptBusy = confirmIntake.isPending || receiveCustomer.isPending;
 
-  const openAdvance = (edit = false) => {
+  const openAdvance = (edit = false, cashOnly = false) => {
     if (edit && order.pendingAdvance) {
       setEditingAdvanceId(order.pendingAdvance.id);
+      setAdvanceCashOnly(false);
       advanceForm.reset({
+        lines: [],
         amount: String(Number(order.pendingAdvance.amount) || ""),
-        paymentMethod: order.pendingAdvance.paymentMethod || "cash",
+        paymentMethod: onlineClick
+          ? "cash"
+          : order.pendingAdvance.paymentMethod || "cash",
       });
       setReceiptUrl(order.pendingAdvance.receiptUrl ?? null);
     } else {
       setEditingAdvanceId(null);
-      advanceForm.reset({ amount: "", paymentMethod: "cash" });
+      setAdvanceCashOnly(cashOnly);
+      advanceForm.reset({
+        lines: defaultAdvanceTenderLines(advanceRemaining, onlineClick),
+        amount: "",
+        paymentMethod: "cash",
+      });
       setReceiptUrl(null);
     }
     setAdvanceOpen(true);
   };
 
   const submitAdvance = async (data: AdvanceFormData) => {
-    const amount = toNumberValue(data.amount) ?? 0;
-    if (amount <= 0) return;
-    const receipt =
-      data.paymentMethod !== "cash" ? (receiptUrl ?? undefined) : undefined;
     if (editingAdvanceId) {
+      const amount = toNumberValue(data.amount) ?? 0;
+      if (amount <= 0) return;
+      if (data.paymentMethod !== "cash" && !receiptUrl?.trim()) {
+        advanceForm.setError("root", {
+          message: t("payment.tender.receiptRequired"),
+        });
+        return;
+      }
+      const receipt =
+        data.paymentMethod !== "cash" ? (receiptUrl ?? undefined) : undefined;
       await updateAdvance.mutateAsync({
         paymentId: editingAdvanceId,
         amount,
@@ -471,17 +535,41 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
         receiptUrl: receipt,
       });
     } else {
+      const lines = (data.lines ?? [])
+        .map((l) => ({
+          paymentMethod: l.paymentMethod,
+          amount: toNumberValue(l.amount) ?? 0,
+          receiptUrl:
+            l.paymentMethod !== "cash"
+              ? l.receiptUrl || undefined
+              : undefined,
+        }))
+        .filter((l) => l.amount > 0.01);
+      if (lines.length === 0) {
+        if (onlineClick && !advanceCashOnly) {
+          setAdvanceOpen(false);
+        }
+        return;
+      }
+      if (!onlineClick && nonCashTenderMissingReceipt(data.lines ?? [])) {
+        advanceForm.setError("lines", {
+          message: t("payment.tender.receiptRequired"),
+        });
+        return;
+      }
       await collectAdvance.mutateAsync({
         orderId: order.id,
-        amount,
-        paymentMethod: data.paymentMethod,
-        receiptUrl: receipt,
+        lines,
       });
     }
     setAdvanceOpen(false);
     setEditingAdvanceId(null);
     setReceiptUrl(null);
-    advanceForm.reset({ amount: "", paymentMethod: "cash" });
+    advanceForm.reset({
+      lines: [],
+      amount: "",
+      paymentMethod: "cash",
+    });
   };
 
   const handleAdvanceReceipt = (file: File) => {
@@ -522,20 +610,43 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
       disabled: collectAdvance.isPending,
     });
   }
+  if (canAddCashAdvance) {
+    secondary.push({
+      key: "add-cash-advance",
+      label: t("tasks.driver.addCashAdvance"),
+      icon: Banknote,
+      onClick: () => openAdvance(false, true),
+      disabled: collectAdvance.isPending,
+    });
+  }
   if (canEditAdvance) {
     secondary.push({
       key: "edit-advance",
-      label: t("tasks.driver.editAdvance"),
+      label: onlineClick
+        ? t("tasks.driver.editCashAdvance")
+        : t("tasks.driver.editAdvance"),
       icon: Pencil,
       onClick: () => openAdvance(true),
       disabled: updateAdvance.isPending,
     });
     secondary.push({
       key: "cancel-advance",
-      label: t("tasks.driver.cancelAdvance"),
+      label: onlineClick
+        ? t("tasks.driver.cancelCashAdvance")
+        : t("tasks.driver.cancelAdvance"),
       icon: XCircle,
       destructive: true,
-      onClick: () => setCancelAdvanceOpen(true),
+      onClick: () => setCancelAdvanceOpen("cash"),
+      disabled: cancelAdvance.isPending,
+    });
+  }
+  if (order.pendingOnlineAdvance) {
+    secondary.push({
+      key: "cancel-online-advance",
+      label: t("tasks.driver.cancelOnlineAdvance"),
+      icon: XCircle,
+      destructive: true,
+      onClick: () => setCancelAdvanceOpen("online"),
       disabled: cancelAdvance.isPending,
     });
   }
@@ -757,7 +868,8 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
                 discountValue={order.discountValue}
                 totalAmount={order.totalAmount}
                 paidAmount={order.paidAmount}
-                advanceTotal={order.advanceTotal}
+                paidCashAmount={order.paidCashAmount}
+                paidClickAmount={order.paidClickAmount}
               />
             }
           />
@@ -772,6 +884,18 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
           </p>
         ) : null}
       </CardHeader>
+
+      {order.pendingOnlineAdvance?.paymentUrl ? (
+        <div className="px-4 pb-3">
+          <PendingClickPayTrigger
+            paymentUrl={order.pendingOnlineAdvance.paymentUrl}
+            amount={order.pendingOnlineAdvance.amount}
+            paymentId={order.pendingOnlineAdvance.id}
+            orderId={order.id}
+            asAdvance
+          />
+        </div>
+      ) : null}
 
       <TaskCardFooter secondary={secondary} primary={primary} />
 
@@ -846,7 +970,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
           <DialogBody className="grid gap-4">
             <PickupLinesEditor
               lines={extraLines}
-              services={formData?.services ?? []}
+              services={catalogServices}
               onChange={setExtraLines}
               disabled={addExtra.isPending}
               hideHeader
@@ -925,7 +1049,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
           <DialogBody className="grid gap-4">
             <PickupLinesEditor
               lines={lines}
-              services={formData?.services ?? []}
+              services={catalogServices}
               onChange={setLines}
               disabled={receiveCustomer.isPending}
               hideHeader
@@ -1249,16 +1373,28 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
         onOpenChange={setAdvanceOpen}
         title={
           editingAdvanceId
-            ? t("tasks.driver.editAdvance")
-            : t("tasks.driver.advanceDialogTitle")
+            ? onlineClick
+              ? t("tasks.driver.editCashAdvance")
+              : t("tasks.driver.editAdvance")
+            : advanceCashOnly
+              ? t("tasks.driver.addCashAdvanceTitle")
+              : t("tasks.driver.advanceDialogTitle")
         }
-        description={t("tasks.driver.advanceDialogDescription")}
+        description={
+          advanceCashOnly
+            ? t("tasks.driver.addCashAdvanceDesc")
+            : t("tasks.driver.advanceDialogDescription")
+        }
         form={advanceForm}
         onSubmit={submitAdvance}
         submitLabel={
           editingAdvanceId
             ? t("common.actions.save")
-            : t("tasks.driver.collectAdvance")
+            : advanceCashOnly
+              ? t("tasks.driver.addCashAdvance")
+              : onlineClick && !(advanceCashSum > 0.01)
+                ? t("tasks.driver.advanceDone")
+                : t("tasks.driver.collectAdvance")
         }
         loadingLabel={t("tasks.driver.paymentSubmitting")}
         isSubmitting={collectAdvance.isPending || updateAdvance.isPending}
@@ -1271,49 +1407,95 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
             </span>
           </p>
         ) : null}
-        <FormInput<AdvanceFormData>
-          name="amount"
-          label={t("common.fields.paymentAmount")}
-          money
-        />
-        <FormSelect<AdvanceFormData>
-          name="paymentMethod"
-          label={t("common.fields.paymentMethod")}
-          options={[...paymentMethods]}
-        />
-        {advancePaymentMethod !== "cash" && (
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium">
-              {t("tasks.driver.receiptLabel")}
-            </label>
-            <ImageUpload
-              value={receiptUrl}
-              isUploading={uploadReceipt.isPending}
-              onFileSelected={handleAdvanceReceipt}
-              onRemove={() => setReceiptUrl(null)}
-              hint={t("tasks.driver.receiptHint")}
+        {editingAdvanceId ? (
+          <>
+            <FormInput<AdvanceFormData>
+              name="amount"
+              label={t("common.fields.paymentAmount")}
+              money
             />
-          </div>
+            <FormSelect<AdvanceFormData>
+              name="paymentMethod"
+              label={t("common.fields.paymentMethod")}
+              options={
+                onlineClick
+                  ? paymentMethods.filter((m) => m.value === "cash")
+                  : [...paymentMethods]
+              }
+            />
+            {advancePaymentMethod !== "cash" && (
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium">
+                  {t("tasks.driver.receiptLabel")}
+                </label>
+                <ImageUpload
+                  value={receiptUrl}
+                  isUploading={uploadReceipt.isPending}
+                  onFileSelected={handleAdvanceReceipt}
+                  onRemove={() => setReceiptUrl(null)}
+                  hint={t("tasks.driver.receiptHint")}
+                  compact
+                />
+                {advanceSubmitCount > 0 &&
+                advancePaymentMethod !== "cash" &&
+                !receiptUrl?.trim() ? (
+                  <p className="text-xs text-destructive">
+                    {t("payment.tender.receiptRequired")}
+                  </p>
+                ) : null}
+              </div>
+            )}
+          </>
+        ) : (
+          <AdvanceCollectFields
+            orderId={order.id}
+            remaining={advanceRemaining}
+            disabled={collectAdvance.isPending || updateAdvance.isPending}
+            cashHandoverHint={t("tasks.driver.cashHandoverHint")}
+            sessionKey={advanceOpen}
+            cashOnly={advanceCashOnly}
+          />
         )}
-        <p className="text-xs text-muted-foreground">
-          {t("tasks.driver.advanceHint")}
-        </p>
       </FormDialog>
 
       <ConfirmDialog
-        open={cancelAdvanceOpen}
-        onOpenChange={setCancelAdvanceOpen}
-        title={t("tasks.driver.cancelAdvanceTitle")}
-        description={t("tasks.driver.cancelAdvanceDesc")}
+        open={cancelAdvanceOpen !== null}
+        onOpenChange={(open) => {
+          if (!open) setCancelAdvanceOpen(null);
+        }}
+        title={
+          cancelAdvanceOpen === "online"
+            ? t("tasks.driver.cancelOnlineAdvanceTitle")
+            : onlineClick
+              ? t("tasks.driver.cancelCashAdvanceTitle")
+              : t("tasks.driver.cancelAdvanceTitle")
+        }
+        description={
+          cancelAdvanceOpen === "online"
+            ? t("tasks.driver.cancelOnlineAdvanceDesc")
+            : onlineClick
+              ? t("tasks.driver.cancelCashAdvanceDesc")
+              : t("tasks.driver.cancelAdvanceDesc")
+        }
         onConfirm={() => {
-          if (order.pendingAdvance) {
-            cancelAdvance.mutate(order.pendingAdvance.id, {
-              onSuccess: () => setCancelAdvanceOpen(false),
+          const id =
+            cancelAdvanceOpen === "online"
+              ? order.pendingOnlineAdvance?.id
+              : order.pendingAdvance?.id;
+          if (id) {
+            cancelAdvance.mutate(id, {
+              onSuccess: () => setCancelAdvanceOpen(null),
             });
           }
         }}
         isLoading={cancelAdvance.isPending}
-        confirmLabel={t("tasks.driver.cancelAdvance")}
+        confirmLabel={
+          cancelAdvanceOpen === "online"
+            ? t("tasks.driver.cancelOnlineAdvance")
+            : onlineClick
+              ? t("tasks.driver.cancelCashAdvance")
+              : t("tasks.driver.cancelAdvance")
+        }
       />
       </Card>
     </>

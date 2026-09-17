@@ -225,10 +225,19 @@ export enum ServiceUnitType {
   KG = 'kg',
 }
 
+/**
+ * Xizmat qaysi bajarish turida tanlanishi mumkin.
+ * `both` — sexda ham, joyida ham (default: eski katalog buzilmasin).
+ */
+export enum ServiceFulfillmentScope {
+  WORKSHOP = 'workshop',
+  ON_SITE = 'on_site',
+  BOTH = 'both',
+}
+
 export enum PaymentMethod {
   CASH = 'cash',
   CLICK = 'click',
-  TERMINAL = 'terminal',
 }
 
 export enum CustomerSegment {
@@ -346,7 +355,7 @@ export enum PaymentStatus {
   COMPLETED = 'completed',
   FAILED = 'failed',
   REFUNDED = 'refunded',
-  /** Kassir click/terminalni rad etgan (firibgarlik yoki xato). */
+  /** Kassir qo‘lda Click ni rad etgan (firibgarlik yoki xato). */
   REJECTED = 'rejected',
 }
 
@@ -721,6 +730,7 @@ export enum PayrollRole {
   WASHER = 'washer',
   PACKAGER = 'packager',
   ON_SITE_WASHER = 'on_site_washer',
+  MANAGER = 'manager',
   DRIVER = 'driver',
   OPERATOR = 'operator',
   CASHIER = 'cashier',
@@ -803,7 +813,7 @@ export const CANCEL_REASON_CATEGORIES: CancelReasonCategory[] = [
  * shu hisobga tegishli debit − credit (yoki teskarisi, hisob turiga qarab).
  *
  * Faza 1 — cash-basis bilan mos (mavjud hisobotlar o'zgarmaydi):
- * pul (cash/click/terminal) + daromad + chiqim + xodim majburiyati.
+ * pul (cash/click) + daromad + chiqim + xodim majburiyati.
  * Debitor (mijoz qarzi) memo sifatida `customers.debt_balance` da qoladi.
  */
 export enum LedgerAccount {
@@ -811,8 +821,6 @@ export enum LedgerAccount {
   CASH = 'cash',
   /** Click/e-wallet qoldig'i (aktiv). */
   CLICK = 'click',
-  /** Terminal/bank qoldig'i (aktiv). */
-  TERMINAL = 'terminal',
   /** Bank/seyf: kassadan inkassatsiya qilingan naqd (aktiv). */
   BANK = 'bank',
   /** Xizmat daromadi (kirim) — cash-basis: to'lov tushganda tan olinadi. */
@@ -838,7 +846,6 @@ export const LEDGER_ACCOUNT_NORMAL_SIDE: Record<
 > = {
   [LedgerAccount.CASH]: LedgerNormalSide.DEBIT,
   [LedgerAccount.CLICK]: LedgerNormalSide.DEBIT,
-  [LedgerAccount.TERMINAL]: LedgerNormalSide.DEBIT,
   [LedgerAccount.BANK]: LedgerNormalSide.DEBIT,
   [LedgerAccount.OPERATING_EXPENSE]: LedgerNormalSide.DEBIT,
   [LedgerAccount.SALARY_EXPENSE]: LedgerNormalSide.DEBIT,
@@ -853,7 +860,6 @@ export const PAYMENT_METHOD_LEDGER_ACCOUNT: Record<
 > = {
   [PaymentMethod.CASH]: LedgerAccount.CASH,
   [PaymentMethod.CLICK]: LedgerAccount.CLICK,
-  [PaymentMethod.TERMINAL]: LedgerAccount.TERMINAL,
 };
 
 /** Defter yozuvining moliyaviy hodisa turi (audit/filtr uchun). */

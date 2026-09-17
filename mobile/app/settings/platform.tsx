@@ -1,7 +1,9 @@
+import * as Clipboard from 'expo-clipboard';
 import {
   BookOpen,
   Bot,
   CalendarClock,
+  CreditCard,
   ExternalLink,
   MessageSquare,
   Phone,
@@ -36,15 +38,27 @@ import {
   ScreenHeader,
   SkeletonList,
   StatRow,
+  Switch,
+  Text,
   TextField,
   appToast,
 } from '~/components/ui';
 import { useTranslation } from '~/i18n';
 import { useAuthStore } from '~/stores/auth-store';
-type Tab = 'rules' | 'bot' | 'contacts' | 'ai' | 'sms';
+
+type Tab = 'rules' | 'bot' | 'contacts' | 'ai' | 'sms' | 'click';
 
 const DEFAULT_GEMINI_MODEL = 'gemini-1.5-flash';
 const DEFAULT_ESKIZ_FROM = '4546';
+const CLICK_CABINET_URL = 'https://my.click.uz/';
+const CLICK_DOCS_URL = 'https://docs.click.uz/';
+const CLICK_SETUP_STEPS = [
+  'settings.platform.clickStep1',
+  'settings.platform.clickStep2',
+  'settings.platform.clickStep3',
+  'settings.platform.clickStep4',
+  'settings.platform.clickStep5',
+] as const;
 
 /** Qisqa chip yorliqlari — to'liq tab nomlari 4 ta SegmentedControl da siqilardi. */
 const TAB_LABEL: Record<Tab, string> = {
@@ -53,6 +67,7 @@ const TAB_LABEL: Record<Tab, string> = {
   contacts: 'settings.tabs.platformContacts',
   ai: 'settings.tabs.platformAi',
   sms: 'settings.tabs.platformSms',
+  click: 'settings.tabs.platformClick',
 };
 /** Server bilan bir xil chegaralar. */
 const RULE_FIELDS = [
@@ -70,6 +85,7 @@ export default function PlatformSettingsScreen() {
   const [tab, setTab] = useState<Tab>('rules');
   const [clearKeyOpen, setClearKeyOpen] = useState(false);
   const [clearEskizOpen, setClearEskizOpen] = useState(false);
+  const [clearClickOpen, setClearClickOpen] = useState(false);
 
   const { data, isLoading, refetch, isRefetching } = usePlatformSettings(true);
   const update = useUpdatePlatformSettings();
@@ -93,6 +109,11 @@ export default function PlatformSettingsScreen() {
   const [eskizEmail, setEskizEmail] = useState('');
   const [eskizPassword, setEskizPassword] = useState('');
   const [eskizFrom, setEskizFrom] = useState(DEFAULT_ESKIZ_FROM);
+  const [clickEnabled, setClickEnabled] = useState(false);
+  const [clickMerchantId, setClickMerchantId] = useState('');
+  const [clickServiceId, setClickServiceId] = useState('');
+  const [clickMerchantUserId, setClickMerchantUserId] = useState('');
+  const [clickSecretKey, setClickSecretKey] = useState('');
   const [contacts, setContacts] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -112,10 +133,16 @@ export default function PlatformSettingsScreen() {
     setEskizEmail(data.eskizEmail ?? '');
     setEskizPassword('');
     setEskizFrom(data.eskizFrom || DEFAULT_ESKIZ_FROM);
+    setClickEnabled(data.clickEnabled ?? false);
+    setClickMerchantId(data.clickMerchantId ?? '');
+    setClickServiceId(data.clickServiceId ?? '');
+    setClickMerchantUserId(data.clickMerchantUserId ?? '');
+    setClickSecretKey('');
     setContacts({
       supportPhone: data.supportPhone ?? '',
       salesPhone: data.salesPhone ?? '',
       contactTelegram: data.contactTelegram ?? '',
+      contactTelegramChannel: data.contactTelegramChannel ?? '',
       contactEmail: data.contactEmail ?? '',
       contactInstagram: data.contactInstagram ?? '',
       contactWebsite: data.contactWebsite ?? '',
@@ -351,6 +378,18 @@ export default function PlatformSettingsScreen() {
               value={contacts.contactTelegram ?? ''}
               onChangeText={(value) =>
                 setContacts((prev) => ({ ...prev, contactTelegram: value }))
+              }
+              autoCapitalize="none"
+            />
+            <TextField
+              label={t('settings.platform.contactTelegramChannel')}
+              hint={t('settings.platform.contactTelegramChannelHint')}
+              value={contacts.contactTelegramChannel ?? ''}
+              onChangeText={(value) =>
+                setContacts((prev) => ({
+                  ...prev,
+                  contactTelegramChannel: value,
+                }))
               }
               autoCapitalize="none"
             />
@@ -653,6 +692,192 @@ export default function PlatformSettingsScreen() {
             </Card>
           </>
         )}
+
+        {tab === 'click' && (
+          <>
+            <Card className="gap-3">
+              <CardHeader
+                icon={BookOpen}
+                title={t('settings.platform.clickGuideTitle')}
+                subtitle={t('settings.platform.clickGuideDescription')}
+              />
+              {CLICK_SETUP_STEPS.map((key, index) => (
+                <Callout
+                  key={key}
+                  tone="info"
+                  title={`${index + 1}. ${t(key)}`}
+                />
+              ))}
+              <View className="flex-row flex-wrap gap-2">
+                <Button
+                  label={t('settings.platform.clickOpenCabinet')}
+                  icon={ExternalLink}
+                  variant="outline"
+                  className="flex-1"
+                  onPress={() => void Linking.openURL(CLICK_CABINET_URL)}
+                />
+                <Button
+                  label={t('settings.platform.clickOpenDocs')}
+                  icon={ExternalLink}
+                  variant="outline"
+                  className="flex-1"
+                  onPress={() => void Linking.openURL(CLICK_DOCS_URL)}
+                />
+              </View>
+            </Card>
+
+            <Card className="gap-3">
+              <CardHeader
+                icon={CreditCard}
+                title={t('settings.platform.clickTitle')}
+                subtitle={t('settings.platform.clickDescription')}
+                right={
+                  <Badge
+                    label={
+                      data?.clickConfigured && data.clickEnabled
+                        ? t('settings.platform.clickStatusOn')
+                        : t('settings.platform.clickStatusOff')
+                    }
+                    tone={
+                      data?.clickConfigured && data.clickEnabled
+                        ? 'success'
+                        : 'warning'
+                    }
+                  />
+                }
+              />
+              <View className="flex-row items-center justify-between py-1">
+                <View className="flex-1 pr-3">
+                  <Text variant="body">
+                    {t('settings.platform.clickEnabled')}
+                  </Text>
+                  <Text variant="caption" tone="muted">
+                    {t('settings.platform.clickEnabledHint')}
+                  </Text>
+                </View>
+                <Switch
+                  value={clickEnabled}
+                  onValueChange={setClickEnabled}
+                />
+              </View>
+              {data?.usingClickEnvFallback ? (
+                <Callout
+                  tone="warning"
+                  title={t('settings.platform.envFallback')}
+                  description={t('settings.platform.clickEnvFallback')}
+                />
+              ) : null}
+              <TextField
+                label={t('settings.platform.clickMerchantId')}
+                value={clickMerchantId}
+                onChangeText={setClickMerchantId}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="number-pad"
+                placeholder="12345"
+              />
+              <TextField
+                label={t('settings.platform.clickServiceId')}
+                value={clickServiceId}
+                onChangeText={setClickServiceId}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="number-pad"
+                placeholder="67890"
+              />
+              <TextField
+                label={t('settings.platform.clickMerchantUserId')}
+                hint={t('settings.platform.clickMerchantUserIdHint')}
+                value={clickMerchantUserId}
+                onChangeText={setClickMerchantUserId}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="number-pad"
+                placeholder="11111"
+              />
+              <TextField
+                label={t('settings.platform.clickSecretKey')}
+                hint={t('settings.platform.clickSecretHint')}
+                placeholder={
+                  data?.clickSecretKeyHint ??
+                  t('settings.platform.clickSecretPlaceholder')
+                }
+                value={clickSecretKey}
+                onChangeText={setClickSecretKey}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                suffix={
+                  <Badge
+                    label={
+                      data?.clickSecretKeyHint
+                        ? t('settings.platform.configured')
+                        : t('settings.platform.notConfigured')
+                    }
+                    tone={data?.clickSecretKeyHint ? 'success' : 'neutral'}
+                  />
+                }
+              />
+              <StatRow
+                label={t('settings.platform.clickWebhookTitle')}
+                value={
+                  data?.clickWebhookUrl ??
+                  t('settings.platform.clickWebhookMissing')
+                }
+              />
+              <Callout
+                tone="info"
+                title={t('settings.platform.clickWebhookHint')}
+              />
+              {!data?.publicApiBaseUrl ? (
+                <Callout
+                  tone="warning"
+                  title={t('settings.platform.clickNeedApiUrl')}
+                  description={t('settings.platform.clickNeedApiUrlBody')}
+                />
+              ) : null}
+              {data?.clickWebhookUrl ? (
+                <Button
+                  label={t('common.actions.copy')}
+                  variant="outline"
+                  onPress={() => {
+                    void Clipboard.setStringAsync(data.clickWebhookUrl ?? '');
+                    appToast.success('settings.platform.clickWebhookCopied');
+                  }}
+                />
+              ) : null}
+              <View className="flex-row flex-wrap gap-2">
+                <Button
+                  label={t('settings.platform.clickSave')}
+                  className="flex-1"
+                  loading={update.isPending}
+                  onPress={() => {
+                    save({
+                      clickEnabled,
+                      clickMerchantId: clickMerchantId.trim(),
+                      clickServiceId: clickServiceId.trim(),
+                      clickMerchantUserId: clickMerchantUserId.trim(),
+                      ...(clickSecretKey.trim()
+                        ? { clickSecretKey: clickSecretKey.trim() }
+                        : {}),
+                    });
+                    setClickSecretKey('');
+                  }}
+                />
+                {data?.clickSecretKeyHint && !data.usingClickEnvFallback ? (
+                  <Button
+                    label={t('settings.platform.clickClearSecret')}
+                    icon={Trash2}
+                    variant="ghost"
+                    className="flex-1"
+                    disabled={update.isPending}
+                    onPress={() => setClearClickOpen(true)}
+                  />
+                ) : null}
+              </View>
+            </Card>
+          </>
+        )}
       </Screen>
 
       <ConfirmSheet
@@ -683,6 +908,22 @@ export default function PlatformSettingsScreen() {
           update.mutate(
             { eskizPassword: '' },
             { onSuccess: () => setClearEskizOpen(false) },
+          );
+        }}
+      />
+
+      <ConfirmSheet
+        visible={clearClickOpen}
+        onClose={() => setClearClickOpen(false)}
+        title={t('settings.platform.clickClearSecret')}
+        description={t('settings.platform.clickSecretHint')}
+        confirmLabel={t('settings.platform.clickClearSecret')}
+        destructive
+        loading={update.isPending}
+        onConfirm={() => {
+          update.mutate(
+            { clickSecretKey: '' },
+            { onSuccess: () => setClearClickOpen(false) },
           );
         }}
       />

@@ -361,7 +361,7 @@ export class AssistantDataToolsService {
       `- Sof foyda (kirim − chiqim): ${f.netProfit} so‘m`,
       `- Mijoz qarzi: ${f.totalDebt} so‘m`,
       `- Kechilgan summalar: ${f.totalWaived} so‘m (${f.waiverCount} marta)`,
-      `- Kirim usullari: naqd ${f.revenueByMethod.cash}, Click ${f.revenueByMethod.click}, terminal ${f.revenueByMethod.terminal} so‘m`,
+      `- Kirim usullari: naqd ${f.revenueByMethod.cash}, Click ${f.revenueByMethod.click} so‘m`,
     ].join('\n');
   }
 

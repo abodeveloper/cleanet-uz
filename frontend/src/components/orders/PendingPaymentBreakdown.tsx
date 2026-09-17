@@ -1,11 +1,10 @@
-import { Banknote, CreditCard, Smartphone, type LucideIcon } from 'lucide-react';
+import { Banknote, Smartphone, type LucideIcon } from 'lucide-react';
 import { formatMoney, cn } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 
 export type PendingPaymentAmounts = {
   cash?: number;
   click?: number;
-  terminal?: number;
 };
 
 type MethodKey = keyof PendingPaymentAmounts;
@@ -28,13 +27,6 @@ const METHODS: {
     icon: Smartphone,
     iconClass: 'text-sky-600 dark:text-sky-400',
     chipClass: 'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
-  },
-  {
-    key: 'terminal',
-    icon: CreditCard,
-    iconClass: 'text-violet-600 dark:text-violet-400',
-    chipClass:
-      'bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-300',
   },
 ];
 
@@ -124,10 +116,8 @@ export function PendingPaymentBannerLines({
                 amount: amountStr,
               })
             : t('tasks.driver.deliveredPendingCashLine', { amount: amountStr });
-        } else if (key === 'click') {
-          text = t('tasks.driver.deliveredPendingClickLine', { amount: amountStr });
         } else {
-          text = t('tasks.driver.deliveredPendingTerminalLine', { amount: amountStr });
+          text = t('tasks.driver.deliveredPendingClickLine', { amount: amountStr });
         }
 
         return (

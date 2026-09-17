@@ -1,0 +1,298 @@
+import { useEffect, useRef, useState } from 'react';
+import { Loader2, QrCode } from 'lucide-react';
+import { useTranslation } from '@/i18n';
+import { appToast } from '@/lib/app-toast';
+import { Button } from '@/components/ui/button';
+import { MoneyInput } from '@/components/ui/money-input';
+import { ClickPayLinkBlock } from '@/components/orders/ClickPayLinkBlock';
+import { SubscriptionPayMethodPicker } from '@/components/subscription/SubscriptionPayMethodPicker';
+import {
+  ClickLogo,
+  PaymeLogo,
+} from '@/components/subscription/payment-method-logos';
+import { useOrderClickCheckout } from '@/modules/company-click';
+import { formatMoney } from '@/lib/utils';
+
+type OnlinePayMethod = 'click' | 'payme';
+
+type Props = {
+  orderId: string;
+  /** Click uchun mavjud qoldiq (naqddan keyin). */
+  remaining: number;
+  disabled?: boolean;
+  /** Olib kelish avansi — backend type ADVANCE. */
+  asAdvance?: boolean;
+  /**
+   * Jami noma'lum — erkin summa (o‘lchashdan oldin avans).
+   * `remaining` 0 bo‘lsa ham forma ochiq qoladi.
+   */
+  unbounded?: boolean;
+  /** Allaqachon ochilgan PENDING havola (kartadan / qayta ochish). */
+  existingPaymentUrl?: string | null;
+  existingAmount?: string | number | null;
+  existingPaymentId?: string | null;
+  /**
+   * Avans dialogi: provayder tanlovi + summa (ota karta sarlavhasi alohida).
+   */
+  simple?: boolean;
+  /** Ota kartada «Onlayn to‘lov» sarlavhasi bo‘lsa — ichkaridagi yorliq yashirin. */
+  embedded?: boolean;
+  /**
+   * Ochiq Click havolasi bor/yo‘q — naqd/qarz pastini qulflash uchun.
+   * Yaratilganda / bekor yoki to‘lov kelganda chaqiriladi.
+   */
+  onPendingChange?: (pending: boolean) => void;
+};
+
+/**
+ * Onlayn to‘lov: Click / Payme tanlovi + havola/QR.
+ * Payme hozircha «tez kunda».
+ * `simple` — avans: faqat Click, tanlovsiz.
+ */
+export function OrderClickPayPanel({
+  orderId,
+  remaining,
+  disabled,
+  asAdvance,
+  unbounded = false,
+  existingPaymentUrl,
+  existingAmount,
+  existingPaymentId,
+  simple = false,
+  embedded = false,
+  onPendingChange,
+}: Props) {
+  const { t } = useTranslation();
+  const checkout = useOrderClickCheckout();
+  const [method, setMethod] = useState<OnlinePayMethod>('click');
+  const [amount, setAmount] = useState('');
+  const [paymentUrl, setPaymentUrl] = useState<string | null>(
+    existingPaymentUrl ?? null,
+  );
+  const [linkAmount, setLinkAmount] = useState<string | number | null>(
+    existingAmount ?? null,
+  );
+  const [linkPaymentId, setLinkPaymentId] = useState<string | null>(
+    existingPaymentId ?? null,
+  );
+  /** Server PENDING bergan — keyin yo‘qolsa (to‘lov) lokal QR ni ham yopamiz. */
+  const sawServerPending = useRef(Boolean(existingPaymentUrl));
+
+  useEffect(() => {
+    if (unbounded) {
+      setAmount((prev) => prev);
+      return;
+    }
+    if (remaining > 0.01) {
+      setAmount(String(Math.round(remaining)));
+    } else {
+      setAmount('');
+    }
+  }, [remaining, orderId, unbounded]);
+
+  useEffect(() => {
+    if (existingPaymentUrl) {
+      sawServerPending.current = true;
+      setPaymentUrl(existingPaymentUrl);
+      setLinkAmount(existingAmount ?? null);
+      setLinkPaymentId(existingPaymentId ?? null);
+      return;
+    }
+    if (sawServerPending.current) {
+      sawServerPending.current = false;
+      setPaymentUrl(null);
+      setLinkAmount(null);
+      setLinkPaymentId(null);
+    }
+  }, [existingPaymentUrl, existingAmount, existingPaymentId]);
+
+  useEffect(() => {
+    onPendingChange?.(Boolean(paymentUrl));
+  }, [paymentUrl, onPendingChange]);
+
+  const create = async () => {
+    if (method !== 'click') {
+      appToast.error(t('payment.clickOnline.paymeSoon'));
+      return;
+    }
+    const n = Number(amount);
+    if (!(n > 0)) {
+      appToast.error(t('payment.clickOnline.amountRequired'));
+      return;
+    }
+    if (!unbounded && n > remaining + 0.01) {
+      appToast.error(
+        t('payment.clickOnline.amountTooHigh', {
+          remaining: formatMoney(String(remaining)),
+        }),
+      );
+      return;
+    }
+    const res = await checkout.mutateAsync({
+      orderId,
+      amount: n,
+      asAdvance: Boolean(asAdvance),
+    });
+    setPaymentUrl(res.paymentUrl);
+    setLinkAmount(res.amount);
+    setLinkPaymentId(res.paymentId);
+    appToast.success('payment.clickOnline.created');
+  };
+
+  if (!(remaining > 0.01) && !unbounded && !paymentUrl) {
+    return (
+      <p className="rounded-lg border border-dashed border-border/70 px-3 py-2 text-xs text-muted-foreground">
+        {t('payment.clickOnline.noRoom')}
+      </p>
+    );
+  }
+
+  if (paymentUrl) {
+    return (
+      <ClickPayLinkBlock
+        paymentUrl={paymentUrl}
+        amount={linkAmount}
+        paymentId={linkPaymentId ?? undefined}
+        orderId={orderId}
+        asAdvance={asAdvance}
+        compact={simple}
+        onLinkSettled={(next) => {
+          if (!next) {
+            setPaymentUrl(null);
+            setLinkAmount(null);
+            setLinkPaymentId(null);
+          } else {
+            setPaymentUrl(next.paymentUrl);
+            setLinkAmount(next.amount);
+            setLinkPaymentId(next.paymentId);
+          }
+        }}
+      />
+    );
+  }
+
+  const payMethods = [
+    {
+      id: 'click' as const,
+      logo: <ClickLogo />,
+      label: t('payment.click'),
+      available: true,
+    },
+    {
+      id: 'payme' as const,
+      logo: <PaymeLogo />,
+      label: t('payment.payme'),
+      available: false,
+      soonLabel: t('payment.clickOnline.paymeSoon'),
+    },
+  ];
+
+  // Avans kartasi ichida: Click/Payme tanlovi + summa + havola.
+  if (simple) {
+    return (
+      <div className="space-y-3">
+        <SubscriptionPayMethodPicker
+          groupLabel={t('payment.clickOnline.chooseProvider')}
+          hideGroupLabel={embedded}
+          value={method}
+          onChange={setMethod}
+          methods={payMethods}
+        />
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium">
+            {t('common.fields.paymentAmount')}
+          </label>
+          <MoneyInput
+            value={amount}
+            onChange={setAmount}
+            disabled={disabled || checkout.isPending}
+            placeholder={t('common.fields.paymentAmount')}
+            className="w-full"
+          />
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-9 w-full text-xs sm:text-sm"
+          disabled={
+            disabled ||
+            checkout.isPending ||
+            (!unbounded && !(remaining > 0.01)) ||
+            method !== 'click'
+          }
+          onClick={() => void create()}
+        >
+          {checkout.isPending ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <QrCode className="size-4" />
+          )}
+          {t('payment.clickOnline.createLink')}
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3 rounded-lg border border-primary/25 bg-primary/4 p-3">
+      <div className="flex items-start gap-2">
+        <QrCode className="mt-0.5 size-4 shrink-0 text-primary" />
+        <div className="min-w-0 space-y-0.5">
+          <p className="text-sm font-medium">
+            {asAdvance
+              ? t('payment.clickOnline.advanceTitle')
+              : t('payment.clickOnline.title')}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {asAdvance && unbounded
+              ? t('payment.clickOnline.advanceUnboundedHint')
+              : asAdvance
+                ? t('payment.clickOnline.advanceHint', {
+                    remaining: formatMoney(String(remaining)),
+                  })
+                : t('payment.clickOnline.hint', {
+                    remaining: formatMoney(String(remaining)),
+                  })}
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <SubscriptionPayMethodPicker
+          groupLabel={t('payment.clickOnline.chooseProvider')}
+          value={method}
+          onChange={setMethod}
+          methods={payMethods}
+        />
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <MoneyInput
+            value={amount}
+            onChange={setAmount}
+            disabled={disabled || checkout.isPending}
+            placeholder={t('common.fields.paymentAmount')}
+            className="w-full sm:flex-1"
+          />
+          <Button
+            type="button"
+            className="w-full sm:w-auto"
+            disabled={
+              disabled ||
+              checkout.isPending ||
+              (!unbounded && !(remaining > 0.01)) ||
+              method !== 'click'
+            }
+            onClick={() => void create()}
+          >
+            {checkout.isPending ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <QrCode className="size-4" />
+            )}
+            {t('payment.clickOnline.createLink')}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

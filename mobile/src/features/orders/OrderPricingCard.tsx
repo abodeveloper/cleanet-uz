@@ -22,6 +22,7 @@ import { cn } from '~/lib/utils';
 import { TerminalItemBadge, TerminalItemNote } from './TerminalItemNote';
 import {
   computeItemLineTotal,
+  isOrderPricingIncomplete,
   isPricePending,
   resolveEffectiveUnitPrice,
 } from '~/lib/order-pricing';
@@ -68,13 +69,23 @@ export function OrderPricingCard({ order }: { order: OrderDetail }) {
     (sum, line) => (line.removed ? sum : sum + (line.lineTotal ?? 0)),
     0,
   );
+  const pricingIncomplete = isOrderPricingIncomplete(
+    lines
+      .filter((line) => !line.removed)
+      .map(({ item }) => ({
+        area: item.area,
+        quantity: item.quantity,
+        unitType: item.service?.unitType,
+        servicePricePerUnit: item.service?.pricePerUnit,
+      })),
+  );
   const { percent, amount } = resolveOrderDiscountInputs(order);
   const { percentDeduction, amountDeduction } = computeOrderDiscountBreakdown(
     subtotal,
     percent,
     amount,
   );
-  const hasDiscount = percent > 0 || amount > 0;
+  const hasDiscount = !pricingIncomplete && (percent > 0 || amount > 0);
   const serviceOverrides = (overrides ?? []).filter((row) => row.serviceId);
 
   if (items.length === 0) return null;
@@ -127,11 +138,13 @@ export function OrderPricingCard({ order }: { order: OrderDetail }) {
       <Divider />
 
       <View className="gap-1.5">
-        <Row
-          icon={Receipt}
-          label={t('orderDetail.fields.subtotal')}
-          value={formatMoney(subtotal)}
-        />
+        {!pricingIncomplete ? (
+          <Row
+            icon={Receipt}
+            label={t('orderDetail.fields.subtotal')}
+            value={formatMoney(subtotal)}
+          />
+        ) : null}
 
         {/* Xizmat bo'yicha kelishilgan narx — nega katalogdan farq qilgani. */}
         {serviceOverrides.length > 0 ? (
@@ -153,7 +166,7 @@ export function OrderPricingCard({ order }: { order: OrderDetail }) {
           </View>
         ) : null}
 
-        {percent > 0 ? (
+        {hasDiscount && percent > 0 ? (
           <Row
             icon={Percent}
             tone="success"
@@ -164,7 +177,7 @@ export function OrderPricingCard({ order }: { order: OrderDetail }) {
           />
         ) : null}
 
-        {amount > 0 ? (
+        {hasDiscount && amount > 0 ? (
           <Row
             icon={TicketPercent}
             tone="success"
@@ -182,8 +195,13 @@ export function OrderPricingCard({ order }: { order: OrderDetail }) {
         <Row
           icon={Wallet}
           strong
+          muted={pricingIncomplete}
           label={t('common.fields.totalAmount')}
-          value={formatMoney(order.totalAmount)}
+          value={
+            pricingIncomplete
+              ? t('orderDetail.pricing.totalPending')
+              : formatMoney(order.totalAmount)
+          }
         />
       </View>
     </Card>

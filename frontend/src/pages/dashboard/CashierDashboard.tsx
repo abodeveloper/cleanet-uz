@@ -3,7 +3,6 @@ import {
   TrendingUp,
   Wallet,
   Coins,
-  CreditCard,
   Smartphone,
   ReceiptText,
 } from 'lucide-react';
@@ -90,7 +89,7 @@ export function CashierDashboard() {
 
       <div className="space-y-3">
         <SectionHeading>{t('dashboard.section.revenueByMethod')}</SectionHeading>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <MetricCard
             label={t('payment.cash')}
             value={formatMoney(finance?.revenueByMethod.cash ?? 0)}
@@ -104,13 +103,6 @@ export function CashierDashboard() {
             hint={t('dashboard.metricHints.revenueClick')}
             icon={Smartphone}
             tone="blue"
-          />
-          <MetricCard
-            label={t('payment.terminal')}
-            value={formatMoney(finance?.revenueByMethod.terminal ?? 0)}
-            hint={t('dashboard.metricHints.revenueTerminal')}
-            icon={CreditCard}
-            tone="violet"
           />
         </div>
       </div>

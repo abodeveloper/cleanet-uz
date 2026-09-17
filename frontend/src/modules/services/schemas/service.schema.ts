@@ -19,6 +19,7 @@ const serviceFields = {
       message: "Narx musbat son bo'lishi kerak",
     }),
   unitType: z.enum(['sq_meter', 'piece', 'kg']),
+  fulfillmentScope: z.enum(['workshop', 'on_site', 'both']),
   washerRate: workerRate,
   packagerRate: workerRate,
   onSiteWasherRate: workerRate,
@@ -38,4 +39,10 @@ export const UNIT_TYPE_OPTIONS = [
   { value: 'sq_meter', label: 'm²' },
   { value: 'piece', label: 'dona' },
   { value: 'kg', label: 'kg' },
+] as const;
+
+export const FULFILLMENT_SCOPE_OPTIONS = [
+  { value: 'both', labelKey: 'servicesPage.scopes.both' },
+  { value: 'workshop', labelKey: 'servicesPage.scopes.workshop' },
+  { value: 'on_site', labelKey: 'servicesPage.scopes.on_site' },
 ] as const;

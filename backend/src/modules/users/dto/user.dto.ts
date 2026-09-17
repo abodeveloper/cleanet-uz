@@ -34,13 +34,6 @@ export class CreateUserDto {
   @ApiProperty({ enum: COMPANY_ASSIGNABLE_ROLES })
   @IsIn(COMPANY_ASSIGNABLE_ROLES)
   role: UserRole;
-
-  @ApiPropertyOptional({ description: 'Belgilangan oylik (oklad)' })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(0)
-  monthlySalary?: number;
 }
 
 export class UpdateUserDto {

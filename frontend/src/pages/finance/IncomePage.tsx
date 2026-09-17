@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { TrendingUp, Banknote, Smartphone, CreditCard,
+import { TrendingUp, Banknote, Smartphone,
 } from 'lucide-react';
 import { useFinanceSummary, useIncomeRecorders, type IncomeRecord } from '@/modules/reports';
 import { PageHeader, PaginatedListView, ListToolbar, DateRangeFilter, TableIndexHead, TableIndexCell } from '@/components/common';
@@ -54,7 +54,7 @@ export function IncomePage() {
         action={<StatusGlossaryDialog variant="payment" />}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <FinanceSummaryCard
           icon={TrendingUp}
           label={t('finance.income.totalIncome')}
@@ -72,12 +72,6 @@ export function IncomePage() {
           label={t('payment.click')}
           value={formatMoney(summary?.revenueByMethod.click ?? 0)}
           tone="blue"
-        />
-        <FinanceSummaryCard
-          icon={CreditCard}
-          label={t('payment.terminal')}
-          value={formatMoney(summary?.revenueByMethod.terminal ?? 0)}
-          tone="violet"
         />
       </div>
 

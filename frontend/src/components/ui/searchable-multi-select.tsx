@@ -117,7 +117,7 @@ export function SearchableMultiSelect({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={searchPlaceholder}
-              className="h-10 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
+              className="h-10 border-0 bg-transparent px-0 shadow-none focus-visible:bg-transparent focus-visible:ring-0 dark:border-0 dark:bg-transparent dark:focus-visible:bg-transparent"
               onKeyDown={(event) => {
                 if (event.key === "Escape") {
                   event.stopPropagation();

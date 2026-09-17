@@ -35,6 +35,7 @@ import {
   type ServiceRateRow,
   type UpdatePayrollSettingsInput,
 } from '@/modules/payroll';
+import { rateFieldsForScope } from '@/modules/services';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { normalizeNumberInputValue } from '@/lib/number-format';
@@ -53,6 +54,7 @@ type FormState = {
   payModel: PayModel;
   washerPercent: string;
   packagerPercent: string;
+  onSiteWasherPercent: string;
   driverPickupPercent: string;
   driverDeliveryPercent: string;
   operatorCommissionPercent: string;
@@ -71,6 +73,7 @@ const EMPTY: FormState = {
   payModel: 'per_unit',
   washerPercent: '',
   packagerPercent: '',
+  onSiteWasherPercent: '',
   driverPickupPercent: '',
   driverDeliveryPercent: '',
   operatorCommissionPercent: '',
@@ -90,6 +93,9 @@ function formFromSettings(settings: PayrollSettings): FormState {
     payModel: settings.payModel,
     washerPercent: normalizeNumberInputValue(settings.washerPercent),
     packagerPercent: normalizeNumberInputValue(settings.packagerPercent),
+    onSiteWasherPercent: normalizeNumberInputValue(
+      settings.onSiteWasherPercent,
+    ),
     driverPickupPercent: normalizeNumberInputValue(
       settings.driverPickupPercent,
     ),
@@ -208,6 +214,17 @@ function SettingsFieldRow({
   );
 }
 
+function RateClosed({ label }: { label: string }) {
+  return (
+    <div
+      className="flex h-10 items-center justify-center rounded-md border border-dashed border-border/60 bg-muted/30 px-2 text-xs text-muted-foreground"
+      title={label}
+    >
+      {label}
+    </div>
+  );
+}
+
 function RateInput({
   value,
   onChange,
@@ -263,11 +280,26 @@ function ServiceRatesPanel({
     );
   }
 
-  const missing = rows.filter(
-    (row) =>
-      !Number(rateValue(edits, row, 'washerRate')) ||
-      !Number(rateValue(edits, row, 'packagerRate')),
-  ).length;
+  const missing = rows.filter((row) => {
+    const fields = rateFieldsForScope(row.fulfillmentScope);
+    if (fields.washer && !Number(rateValue(edits, row, 'washerRate'))) {
+      return true;
+    }
+    if (fields.packager && !Number(rateValue(edits, row, 'packagerRate'))) {
+      return true;
+    }
+    if (
+      fields.onSiteWasher &&
+      row.fulfillmentScope === 'on_site' &&
+      !Number(rateValue(edits, row, 'onSiteWasherRate'))
+    ) {
+      return true;
+    }
+    return false;
+  }).length;
+
+  const closedWorkshopLabel = t('payrollSettings.rateWorkshopOnly');
+  const closedOnSiteLabel = t('payrollSettings.rateOnSiteOnly');
 
   return (
     <div className="space-y-3 p-4">
@@ -303,13 +335,14 @@ function ServiceRatesPanel({
             <tbody>
               {rows.map((row) => {
                 const unit = serviceUnits[row.unitType] ?? row.unitType;
+                const fields = rateFieldsForScope(row.fulfillmentScope);
                 return (
                   <tr
                     key={row.serviceId}
                     className="border-b border-border/70 last:border-b-0 hover:bg-muted/30"
                   >
                     <td className="px-3.5 py-2.5 align-middle">
-                      <div className="font-medium leading-snug">
+                      <div className="font-medium leading-snug whitespace-nowrap">
                         {row.serviceName}
                       </div>
                       <div className="mt-0.5 text-[11px] text-muted-foreground">
@@ -317,36 +350,49 @@ function ServiceRatesPanel({
                       </div>
                     </td>
                     <td className="px-3.5 py-2">
-                      <RateInput
-                        value={rateValue(edits, row, 'washerRate')}
-                        onChange={(v) =>
-                          onChange(row.serviceId, 'washerRate', v)
-                        }
-                        suffix={`/${unit}`}
-                        placeholder="—"
-                        warnUnset
-                      />
+                      {fields.washer ? (
+                        <RateInput
+                          value={rateValue(edits, row, 'washerRate')}
+                          onChange={(v) =>
+                            onChange(row.serviceId, 'washerRate', v)
+                          }
+                          suffix={`/${unit}`}
+                          placeholder="—"
+                          warnUnset
+                        />
+                      ) : (
+                        <RateClosed label={closedOnSiteLabel} />
+                      )}
                     </td>
                     <td className="px-3.5 py-2">
-                      <RateInput
-                        value={rateValue(edits, row, 'packagerRate')}
-                        onChange={(v) =>
-                          onChange(row.serviceId, 'packagerRate', v)
-                        }
-                        suffix={`/${unit}`}
-                        placeholder="—"
-                        warnUnset
-                      />
+                      {fields.packager ? (
+                        <RateInput
+                          value={rateValue(edits, row, 'packagerRate')}
+                          onChange={(v) =>
+                            onChange(row.serviceId, 'packagerRate', v)
+                          }
+                          suffix={`/${unit}`}
+                          placeholder="—"
+                          warnUnset
+                        />
+                      ) : (
+                        <RateClosed label={closedOnSiteLabel} />
+                      )}
                     </td>
                     <td className="px-3.5 py-2">
-                      <RateInput
-                        value={rateValue(edits, row, 'onSiteWasherRate')}
-                        onChange={(v) =>
-                          onChange(row.serviceId, 'onSiteWasherRate', v)
-                        }
-                        suffix={`/${unit}`}
-                        placeholder="—"
-                      />
+                      {fields.onSiteWasher ? (
+                        <RateInput
+                          value={rateValue(edits, row, 'onSiteWasherRate')}
+                          onChange={(v) =>
+                            onChange(row.serviceId, 'onSiteWasherRate', v)
+                          }
+                          suffix={`/${unit}`}
+                          placeholder="—"
+                          warnUnset={row.fulfillmentScope === 'on_site'}
+                        />
+                      ) : (
+                        <RateClosed label={closedWorkshopLabel} />
+                      )}
                     </td>
                   </tr>
                 );
@@ -364,6 +410,7 @@ function toSettingsPayload(state: FormState): UpdatePayrollSettingsInput {
     payModel: state.payModel,
     washerPercent: Number(state.washerPercent) || 0,
     packagerPercent: Number(state.packagerPercent) || 0,
+    onSiteWasherPercent: Number(state.onSiteWasherPercent) || 0,
     driverPickupPercent: Number(state.driverPickupPercent) || 0,
     driverDeliveryPercent: Number(state.driverDeliveryPercent) || 0,
     operatorCommissionPercent: Number(state.operatorCommissionPercent) || 0,
@@ -588,6 +635,13 @@ export function PayrollRatesTab() {
                   <RateInput
                     value={form.packagerPercent}
                     onChange={(v) => set({ packagerPercent: v })}
+                    suffix="%"
+                  />
+                </SettingsFieldRow>
+                <SettingsFieldRow label={t('payrollSettings.onSiteWasher')}>
+                  <RateInput
+                    value={form.onSiteWasherPercent}
+                    onChange={(v) => set({ onSiteWasherPercent: v })}
                     suffix="%"
                   />
                 </SettingsFieldRow>

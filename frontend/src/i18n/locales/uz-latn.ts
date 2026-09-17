@@ -32,7 +32,7 @@ export const uzLatn = {
     waiver_rejected: 'Kechish jarimasi',
     rewash: 'Qayta yuvish',
     cash_shortage: 'Kassa farqi',
-    payment_discrepancy: 'Click/terminal farqi jarimasi',
+    payment_discrepancy: 'Click farqi jarimasi',
     late_logistics: 'Kechikkan yetkazish',
     lost_item: 'Buyum yo‘qolgan',
     quality: 'Sifat buzilishi',
@@ -44,7 +44,7 @@ export const uzLatn = {
       rewash: 'Qayta yuvish sababli avtomatik jarima',
       cash_shortage: 'Naqd pul yoki kassa hisobidagi farq',
       payment_discrepancy:
-        'Click/terminal yozuvi bilan chek farqi — kassa jarima sifatida hisobdan ayiradi',
+        'Click yozuvi bilan chek farqi — kassa jarima sifatida hisobdan ayiradi',
       late_logistics: 'Olib kelish yoki yetkazish kechikishi',
       lost_item: 'Buyum yo‘qolgan yoki yetkazilmagan',
       quality: 'Ish sifati talablarga javob bermagan',
@@ -338,7 +338,7 @@ export const uzLatn = {
     },
     payments: {
       handoverConfirmed: 'Naqd pul qabul qilindi va buyurtma yopildi',
-      digitalHandoverResolved: 'Click/terminal tekshirildi',
+      digitalHandoverResolved: 'Click tekshirildi',
       refunded: "To'lov qaytarildi",
       driverHandoverConfirmed: 'Haydovchining barcha naqd pullari qabul qilindi',
       advanceCollected: 'Avans qabul qilindi',
@@ -590,6 +590,7 @@ export const uzLatn = {
   nav: {
     platformOutbox: 'Hodisa navbati',
     platformAudit: 'Platforma jurnali',
+    platformPayments: 'Obuna to‘lovlari',
     platformAuditShort: 'Jurnal',
     menu: 'Menyu',
     dashboard: 'Bosh sahifa',
@@ -1146,7 +1147,7 @@ export const uzLatn = {
       returnsInitiatedSub: 'Qayta yuvishga yuborgan: {{count}}',
       byMethodCash: 'Naqd',
       byMethodClick: 'Click to‘lovi',
-      byMethodTerminal: 'Bank terminali',
+      byMethodTerminal: 'Click',
       compareTitle: 'Xodimlarni bir-biri bilan solishtirish',
       compareIntro:
         'Qaysi xodim ko‘proq ishlagan, sifati yaxshiroq va jamoa ichida ulushi qancha — shu yerda ko‘rinadi.',
@@ -1708,6 +1709,8 @@ export const uzLatn = {
       '{{count}} ta xizmatda stavka yo‘q — ular uchun haq hisoblanmaydi.',
     serviceRatesEmpty: 'Faol xizmat yo‘q. Avval «Xizmatlar»da qo‘shing.',
     rateNotSet: 'Belgilanmagan',
+    rateWorkshopOnly: 'Faqat sexda',
+    rateOnSiteOnly: 'Faqat joyida',
     driver: 'Haydovchi',
     driverHint:
       'Buyurtma summasidan foiz. Hisob faqat yetkazib berilgandan keyin ochiladi. Faqat yetkazish uchun olib kelishni 0 qoldiring.',
@@ -1757,18 +1760,55 @@ export const uzLatn = {
   compensationPlan: {
     title: 'Ish haqi rejasi',
     open: 'Ish haqi rejasi',
+    edit: 'Sozlash',
+    summaryHint: 'Asosiy maosh va ish bo‘yicha haq — saqlangan qiymatlar',
     completedOnlyNote:
       'Tarif / foiz faqat yetkazilgan buyurtmalar uchun hisoblanadi. Asosiy oylik — alohida.',
     wageType: 'Maosh turi',
-    monthly: 'Oylik (belgilangan)',
+    monthly: 'Oylik',
     daily: 'Kunlik',
+    none: 'Faqat ish',
+    monthlyHint: 'Oy bo‘yicha belgilangan asosiy maosh',
+    dailyHint: 'Har ish kuni uchun belgilangan tarif',
+    noneHint:
+      'Asosiy maosh yo‘q — faqat bajarilgan ish (stavka yoki foiz) hisoblanadi',
     baseMonthly: 'Asosiy oylik',
     dailyRate: 'Kunlik tarif',
+    basePanelHint: 'Ish haqi yopilganda davrga mutanosib qo‘shiladi',
+    ratesTitle: 'Ish tariflari',
+    ratesCompanyHint: 'Kompaniya sozlamalaridan olinadi',
+    ratesCustomHint: 'Faqat shu xodim uchun alohida qiymatlar',
     inheritRates: 'Kompaniya tariflaridan foydalanish',
     inheritRatesHint: "O'chirilsa, shu xodim uchun alohida tariflar ishlaydi.",
+    inheritBadge: 'Kompaniya tariflari',
+    customBadge: 'Shaxsiy tariflar',
     unitRatesOnService:
       'Yuvuvchi va qadoqlovchi tariflari har xizmatda alohida belgilanadi — «Xizmatlar» bo‘limida. Bu yerda faqat foiz modeli uchun ulush kiritiladi.',
+    unitRatesCustomHint:
+      'Shu xodim uchun xizmat kesimidagi stavkalar. Bo‘sh qoldirilsa 0 — haq hisoblanmaydi.',
+    unitRatesEmpty:
+      'Faol xizmat yo‘q yoki stavka belgilanmagan. Avval «Xizmatlar»da tarif qo‘ying.',
+    companyRateHint: 'Kompaniya: {{rate}} /{{unit}}',
     percent: 'Foiz ulushi',
+    percentWash: 'Yuvish foizi',
+    percentPackHint:
+      'Qadoqlashda kompaniyaning qadoqlovchi foizi ishlatiladi (menejer ikkala ishni qiladi).',
+    unitRatesDualHint:
+      'Har xizmat uchun yuvish va qadoqlash stavkalari alohida. Bo‘sh = 0.',
+    sideWash: 'Yuvish',
+    sidePack: 'Qadoqlash',
+    roleHintCashier:
+      'Kassir — faqat oylik yoki kunlik maosh. Buyurtma/ish bo‘yicha foiz yoki stavka yo‘q.',
+    roleHintAdmin:
+      'Rahbar — asosan oylik/kunlik. Sexda ishlasa ham haq kompaniya tarifidan (bu yerda sozlanmaydi).',
+    roleHintManager:
+      'Menejer — asosiy maosh bo‘lishi mumkin; yuvish va qadoqlash uchun alohida ish haqi hisoblanadi.',
+    roleHintDriver:
+      'Haydovchi — asosiy maosh + olib kelish/yetkazish foizi (yakunlangan buyurtmadan).',
+    roleHintOperator:
+      'Operator — asosiy maosh + buyurtma komissiyasi / dona haqi.',
+    roleHintUnit:
+      'Asosiy maosh ixtiyoriy; asosiy daromad — bajarilgan ish (stavka yoki foiz).',
     minOrderAmount: 'Eng kam buyurtma summasi',
     minOrderAmountHint: 'Faqat operator uchun: buyurtmaning umumiy summasi shundan kam bo‘lsa, o‘sha buyurtmadan haq yozilmaydi. 0 — chegara yo‘q.',
     pendingBonus: 'Kutilayotgan mukofot',
@@ -1835,7 +1875,7 @@ export const uzLatn = {
       title: 'Pul qoldiqlari',
       description: 'Hozir qancha va qayerda pulingiz bor.',
       total: 'Jami pul',
-      totalHint: 'Naqd, Click, terminal va bankdagi pulingiz — jami',
+      totalHint: 'Naqd, Click va bankdagi pulingiz — jami',
       moneyTitle: 'Pul hisoblari',
       owedTitle: 'Qarzlar',
       owedNote: 'Bu — sizning pulingiz emas: to‘lashingiz kerak bo‘lgan qarz.',
@@ -1862,7 +1902,7 @@ export const uzLatn = {
       account: {
         cash: 'Naqd',
         click: 'Click',
-        terminal: 'Terminal',
+        terminal: 'Click',
         bank: 'Bank/seyf',
         revenue: 'Tushum (daromad)',
         operating_expense: 'Xarajatlar',
@@ -1926,7 +1966,7 @@ export const uzLatn = {
       yesterday: 'Kecha',
       formulaTitle: 'Naqd hisobi',
       formulaHint:
-        'Bu yerda faqat NAQD pul hisoblanadi. Click va terminal to‘lovlari alohida — ular kassaga tushmaydi. Kassadan pulni bankka/egaga bergan bo‘lsangiz, «Pul chiqarish» tugmasidan foydalaning.',
+        'Bu yerda faqat NAQD pul hisoblanadi. Click to‘lovlari alohida — ular kassaga tushmaydi. Kassadan pulni bankka/egaga bergan bo‘lsangiz, «Pul chiqarish» tugmasidan foydalaning.',
       cashIn: 'Naqd kirim',
       totalIncome: 'Jami kirim',
       expenses: 'Chiqimlar (ish haqisiz)',
@@ -2321,7 +2361,7 @@ export const uzLatn = {
       title: "To'lov holatlari",
       intro: 'Har bir kirim (mijozdan qabul qilingan to\'lov) quyidagi holatlardan birida bo\'ladi.',
       pending: 'Haydovchi mijozdan to\'lov olgan; kassa tasdig\'i kutilmoqda. Bu mijoz qarzi emas — haydovchi kompaniyaga topshirishi kerak bo\'lgan summa.',
-      completed: 'To\'lov kassada tasdiqlandi (naqd qabul qilindi yoki click/terminal tekshirildi).',
+      completed: 'To\'lov kassada tasdiqlandi (naqd qabul qilindi yoki Click tekshirildi).',
       failed: 'To\'lov amalga oshmadi yoki bekor qilindi.',
       refunded: 'To\'lov mijozga qaytarildi.',
     },
@@ -2360,12 +2400,66 @@ export const uzLatn = {
   payment: {
     cash: 'Naqd',
     click: 'Click to‘lovi',
-    terminal: 'Bank terminali',
+    payme: 'Payme',
     tender: {
       addMethod: 'Boshqa usul qo\'shish',
       entered: 'Kiritildi',
-      receiptHint: 'Click yoki bank terminali cheki — ixtiyoriy',
+      left: 'Qoldi',
+      receiptHint: 'Click cheki — rasm yuklang',
+      receiptRequired: 'Click to\'lovi uchun chek majburiy',
       emptyHint: 'To\'lovsiz yopiladi — qolgan summa qarzga yoziladi.',
+      unboundedHint: 'Summa istalgan — jami hali aniq emas',
+      optionalCashHint:
+        'Bo‘sh qoldirilsa — faqat onlayn to‘lov. Naqd olsangiz summani yozing.',
+      optionalCashUnbounded:
+        'Ixtiyoriy — jami hali aniq emas, faqat olgan naqdingizni yozing.',
+      optionalCashPlaceholder: 'Naqd summasi (ixtiyoriy)',
+    },
+    clickOnline: {
+      title: 'Click orqali to‘lash',
+      hint: 'Qoldiq: {{remaining}}. Mijozga QR yoki havola bering.',
+      advanceTitle: 'Avans — Click orqali',
+      advanceHint:
+        'Qoldiq: {{remaining}}. Mijozga QR/havola bering; to‘lov kelgach avans yoziladi.',
+      advanceUnboundedHint:
+        'Jami hali aniq emas — taxminiy summani kiriting va Click havolasini yarating.',
+      tenderCashOnly:
+        'Naqd ixtiyoriy. Faqat Click bo‘lsa — yuqoridagi havoladan foydalaning.',
+      cashOptional: 'Naqd (ixtiyoriy)',
+      cashAmountLabel: 'Naqd summasi (ixtiyoriy)',
+      cashEmptyHint:
+        'Naqd yo‘q — to‘liq summani Click havolasi orqali oling.',
+      advanceCashHint:
+        'Faqat Click bo‘lsa naqd maydonini bo‘sh qoldiring va yuqorida havola yarating.',
+      noRoom:
+        'Naqd allaqachon butun qoldiqni egallagan — Click uchun naqdni kamaytiring.',
+      amountTooHigh: 'Summa qoldiqdan ({{remaining}}) oshmasligi kerak',
+      createLink: 'Havola yaratish',
+      createLinkHint:
+        'Havola yaratilgach mijozga QR ko‘rsatasiz. To‘lov kelgach avans o‘zi yoziladi.',
+      amountRequired: 'Summani kiriting',
+      created: 'Click havolasi tayyor',
+      linkCopied: 'Havola nusxalandi',
+      linkCopyFailed: 'Nusxalanmadi',
+      afterCreate:
+        'Mijoz to‘lagach buyurtma o‘zi yangilanadi.',
+      validForMinutes: 'Taxminan {{minutes}} daqiqa ichida to‘lang.',
+      reconcileConfirmed: 'Click to‘lovi tasdiqlandi',
+      reconcileRejected: 'Click havolasi yopildi',
+      reconcileUnchanged: 'Click hali javob bermadi — keyinroq tekshiring',
+      waitingConfirm: 'Click tasdig‘i kutilmoqda…',
+      refreshStatus: 'Holatni tekshirish',
+      showQrHint: 'Mijozga shu QR kodni ko‘rsating yoki havolani yuboring.',
+      linkAmount: 'Summa: {{amount}}',
+      copyLink: 'Havolani nusxalash',
+      openLink: 'Havolani ochish',
+      tapToShowQr: 'QR ko‘rsatish',
+      changeAmount: 'Summani o‘zgartirish',
+      changeAmountDesc:
+        'Yangi summa bilan Click havolasi qayta yaratiladi — eski QR ishlamaydi.',
+      recreateLink: 'Yangi havola yaratish',
+      chooseProvider: 'Onlayn to‘lov usuli',
+      paymeSoon: 'Tez kunda',
     },
     leftover: {
       title: 'Qoldiq: {{amount}}',
@@ -2397,7 +2491,9 @@ export const uzLatn = {
       presetAllWaiveDesc: '{{amount}} kechiladi',
       presetAllDebtTitle: 'Hammasi qarzga',
       presetAllDebtDesc: '{{amount}} qarz',
-      customAmountLabel: 'Boshqa summa',
+      customAmountLabel: 'Kechish summasi',
+      customWaiveHint:
+        'Shu summa kechiladi — qolgani avtomatik qarzga (eng ko‘pi: {{max}})',
       allToDebt: 'Hammasini qarzga',
       asDebt: 'Qarzga qoldirish',
       asDebtHint: 'Mijoz keyinroq to‘laydi',
@@ -2409,11 +2505,21 @@ export const uzLatn = {
     },
     collect: {
       modeCollect: 'Pul olindi',
-      modeCollectHint: 'Naqd, Click yoki terminal orqali qabul qilindi',
+      modeCollectHint: 'Naqd, Click orqali qabul qilindi',
+      modeCollectHintOnline:
+        'Click havolasini yarating va kutib turing. To‘lov kelgach qoldiq uchun yana Click, naqd yoki qarz/kechish ochiladi.',
       modeNone: 'Pul olinmadi',
       modeNoneHint: 'Mijoz hozir to‘lamaydi — {{amount}} qarz yoki kechish',
       noneBanner:
         'Hozir pul olinmadi — kassaga topshirish yo‘q. Pastda {{amount}} ni qarzga qoldiring, keching yoki ikkalasini birga bo‘ling.',
+      noneCancelsClick:
+        'Ochiq Click havolasi ({{amount}}) tasdiqlanganda avtomatik yopiladi — qo‘lda bekor qilish shart emas.',
+      waitForClick:
+        'Click to‘lovi kutilmoqda — naqd va qarz/kechish yopiq. Kelgach qoldiq uchun yana Click ham ochiladi. Hozir to‘lamasa «Pul olinmadi»ni tanlang.',
+      waitBlocksConfirm:
+        'Click to‘lovi hali kelmadi. Kutib turing, havolani bekor qiling yoki «Pul olinmadi»ni tanlang.',
+      anotherClickHint:
+        'Qoldiq: {{amount}}. Yana Click havolasi yaratishingiz mumkin — yoki pastda naqd / qarz / kechish.',
     },
   },
   services: {
@@ -2791,7 +2897,7 @@ export const uzLatn = {
       expenses: 'Tasdiqlangan chiqimlar yig‘indisi.',
       revenueCash: 'Naqd to‘lovlar bo‘yicha kirim.',
       revenueClick: 'Click orqali kelgan to‘lovlar.',
-      revenueTerminal: 'Bank terminali orqali to‘lovlar.',
+      revenueTerminal: 'Click orqali to‘lovlar.',
       waivers: 'Kechirilgan (uzilgan) qarz summasi.',
       onSitePool: 'Navbatdagi joyida yuvish vazifalari — hali biriktirilmagan.',
       onSiteAssigned: 'Sizga tayinlangan joyida yuvish vazifalari.',
@@ -2898,7 +3004,7 @@ export const uzLatn = {
     pendingCash: 'Naqd kassaga topshirilmadi',
     pendingCashHint: 'Mijozdan olingan naqd pul hali korxona kassasiga topshirilmagan',
     pendingConfirmation: 'To\'lov tasdiqlanmagan',
-    pendingConfirmationHint: 'Naqdsiz to\'lov (Click yoki bank terminali) qabul qilindi — to\'lov tasdiqlanishi kutilmoqda',
+    pendingConfirmationHint: 'Naqdsiz to\'lov (Click) qabul qilindi — to\'lov tasdiqlanishi kutilmoqda',
     payment: {
       unpriced: 'Hisob yo\'q',
       settled: "To'liq",
@@ -2916,7 +3022,7 @@ export const uzLatn = {
       productHoldNote: 'Mahsulot: {{status}}',
       cashLine: 'Naqd · {{amount}}',
       clickLine: 'Click to‘lovi · {{amount}}',
-      terminalLine: 'Bank terminali · {{amount}}',
+      terminalLine: 'Click · {{amount}}',
     },
     progress: {
       washing: '{{done}}/{{total}} yuvilmoqda',
@@ -3584,6 +3690,15 @@ export const uzLatn = {
       debtRepaid: 'Qarz to\'lovi: {{amount}} ({{method}})',
       amountWaived: 'Kechib yuborildi: {{amount}} — {{reason}}',
       paymentCollectedByDriver: 'Haydovchi mijozdan to\'lov qabul qildi: {{amount}} ({{method}})',
+      advanceEdited: 'Avans tahrirlandi: {{amount}} ({{method}})',
+      paymentEdited: 'To‘lov tahrirlandi: {{amount}} ({{method}})',
+      onlineAdvanceCreated: 'Click avans havolasi ochildi: {{amount}}',
+      onlineAdvanceEdited: 'Click avans summasi o‘zgardi: {{amount}}',
+      onlineAdvanceCancelled: 'Click avans havolasi bekor qilindi: {{amount}}',
+      onlineAdvanceExpired: 'Click avans havolasining muddati o‘tdi: {{amount}}',
+      onlinePaymentExpired: 'Click to‘lov havolasining muddati o‘tdi: {{amount}}',
+      advanceCancelled: 'Avans bekor qilindi: {{amount}}',
+      paymentCancelled: 'To‘lov bekor qilindi: {{amount}}',
       paymentHandoverConfirmed: 'Kassada naqd pul qabul qilindi: {{amount}} (haydovchi: {{driver}})',
       orderClosed: 'Buyurtma yopildi',
       orderSplit: 'Sub-buyurtma yaratildi: #{{number}} ({{count}} ta buyum)',
@@ -3682,6 +3797,7 @@ export const uzLatn = {
     pricing: {
       title: 'Narx tafsilotlari',
       pendingMeasure: 'O\'lcham kutilmoqda',
+      totalPending: 'Hali aniq emas',
       catalogHint: 'Tizimdagi narx: {{price}}{{unit}}',
       catalogPrice: 'Tizimdagi narx: {{price}}',
       agreedPrice: 'Kelishilgan narx',
@@ -3734,8 +3850,8 @@ export const uzLatn = {
       title: 'Kutilayotgan to\'lovlar',
       cashLine: 'Haydovchi {{driver}} {{amount}} naqd pulni kassirga topshirishi kutilmoqda',
       clickLine: 'Click to‘lovi {{amount}} — tasdiqlanishi kutilmoqda',
-      terminalLine: 'Bank terminali {{amount}} — tasdiqlanishi kutilmoqda',
-      confirmLine: '{{amount}} — click/terminal to\'lov tasdiqlanishi kutilmoqda',
+      terminalLine: 'Click {{amount}} — tasdiqlanishi kutilmoqda',
+      confirmLine: '{{amount}} — Click to\'lov tasdiqlanishi kutilmoqda',
       hint: 'Har bir to\'lovni «To\'lov qabul qilish» sahifasida tasdiqlang',
     },
     splitDialog: {
@@ -3958,6 +4074,8 @@ export const uzLatn = {
     planPerMonth: '/ oy',
     planBaseDaily: 'Kunlik stavka',
     planBaseMonthly: 'Asosiy oylik',
+    planBaseNone: 'Asosiy maosh',
+    planBaseNoneValue: 'Faqat ish',
     planWorkTitle: 'Ish bo‘yicha',
     serviceRatesCount: '{{count}} ta xizmat',
     sourceDetailTitle: 'Buyurtma #{{n}}',
@@ -4138,6 +4256,7 @@ export const uzLatn = {
     planDaily: 'Kunlik stavka: {{rate}}',
     planMonthly: 'Asosiy oylik: {{amount}}',
     planNoBase: 'Asosiy oylik belgilanmagan',
+    planWorkOnly: 'Asosiy maosh yo‘q — faqat ish uchun haq',
     planPercent: 'Buyurtma summasidan {{pct}}%',
     planPickupPct: 'Olib kelish: buyurtmadan {{pct}}%',
     planDeliveryPct: 'Yetkazish: buyurtmadan {{pct}}%',
@@ -4145,6 +4264,7 @@ export const uzLatn = {
     planOpPerOrder: 'Har buyurtma uchun {{amount}}',
     planAskAdmin: 'Aniq tariflar uchun admin bilan gaplashing',
     planByService: 'Har xizmat uchun alohida tarif — quyidagi ro‘yxatda',
+    planByServiceCustom: 'Shaxsiy stavkalar — quyidagi ro‘yxatda',
     tabs: {
       overview: 'Umumiy',
       kpi: 'Ishlarim',
@@ -4293,8 +4413,8 @@ export const uzLatn = {
       deliveredPendingTitle: 'Buyurtma yetkazildi',
       deliveredPendingCashLine: 'Naqd {{amount}} — kassaga topshirish kerak',
       deliveredPendingClickLine: 'Click to‘lovi {{amount}} — tasdiqlanishi kutilmoqda',
-      deliveredPendingTerminalLine: 'Bank terminali {{amount}} — tasdiqlanishi kutilmoqda',
-      deliveredPendingNonCashLine: 'Click yoki bank terminali {{amount}} — tasdiqlanishi kutilmoqda',
+      deliveredPendingTerminalLine: 'Click {{amount}} — tasdiqlanishi kutilmoqda',
+      deliveredPendingNonCashLine: 'Click {{amount}} — tasdiqlanishi kutilmoqda',
       deliveredPendingHint:
         'Barcha to\'lovlar kassada tasdiqlangach vazifa to\'liq yakunlanadi',
       deliveredCashPendingTitle: 'Buyurtma yetkazildi',
@@ -4318,8 +4438,8 @@ export const uzLatn = {
       amountDue: 'Qolgan to‘lov',
       cashToHandover: 'Kassaga topshirish kerak (naqd)',
       clickToConfirm: 'Click to‘lovi — kassa tasdig\'i',
-      terminalToConfirm: 'Bank terminali — kassa tasdig\'i',
-      nonCashToConfirm: 'Click yoki bank terminali tasdiqlanishi kutilmoqda',
+      terminalToConfirm: 'Click — kassa tasdig\'i',
+      nonCashToConfirm: 'Click tasdiqlanishi kutilmoqda',
       paymentDialogTitle: 'Yakunlash va to‘lovni qabul qilish',
       paymentDialogDescription: 'Yetkazishni yakunlash va to\'lovni qayd etish',
       paymentSubmitting: 'Saqlanmoqda...',
@@ -4327,6 +4447,16 @@ export const uzLatn = {
       collectAdvance: 'Avans qabul qilish',
       editAdvance: 'Avansni tahrirlash',
       cancelAdvance: 'Avansni bekor qilish',
+      addCashAdvance: 'Naqd qo‘shish',
+      addCashAdvanceTitle: 'Naqd avans qo‘shish',
+      addCashAdvanceDesc:
+        'Onlayn havola ochiq. Bu yerda faqat qo‘ldan olingan naqd yoziladi.',
+      editCashAdvance: 'Naqd avansni tahrirlash',
+      cancelCashAdvance: 'Naqd avansni bekor qilish',
+      cancelCashAdvanceTitle: 'Naqd avansni bekor qilish',
+      cancelCashAdvanceDesc:
+        'Kutilayotgan naqd avans o‘chiriladi. Onlayn havola o‘zgarishsiz qoladi.',
+      advanceCashOnlyTitle: 'Naqd',
       returnDispositionHint: 'Buyurtma nega qaytyapti? Sababini tanlang — sexda shu bo\'yicha ish qilinadi. Bilmasangiz, rahbar hal qiladi.',
       returnDialogTitle: 'Buyurtmani sexga qaytarish',
       returnSubmit: 'Sexga qaytarish',
@@ -4337,15 +4467,40 @@ export const uzLatn = {
       returnUndoDesc: 'Buyurtma yana sizning yetkazish vazifangizga qaytadi — buyum mashinangizda qoladi.',
       cancelAdvanceTitle: 'Avansni bekor qilish',
       cancelAdvanceDesc: 'Kutilayotgan avans o\'chiriladi. Davom etilsinmi?',
+      cancelOnlineAdvance: 'Havolani bekor qilish',
+      cancelOnlineAdvanceTitle: 'Click avans havolasini bekor qilish',
+      cancelOnlineAdvanceDesc:
+        'Havola yopiladi — mijoz to‘lamagan bo‘lsa hisobga hech narsa tushmaydi.',
+      cancelOnlinePaymentTitle: 'Click to‘lov havolasini bekor qilish',
+      onlineAdvancePending: 'Click avans kutilmoqda',
+      onlineAdvancePendingPayme: 'Payme avans kutilmoqda',
+      onlinePaymentPending: 'Click to‘lovi kutilmoqda',
       advanceCollectedLabel: 'Avans olindi',
       advancePaidLabel: 'Oldindan olingan avans',
       alreadyPaidLabel: 'Qisman to‘langan',
+      paidTotalLabel: 'To‘langan',
+      paidCashLabel: 'Naqd',
+      paidClickLabel: 'Click',
       advanceToHandover: 'Kassaga topshiriladigan avans',
       advanceDialogTitle: 'Avans qabul qilish',
       advanceDialogDescription: 'Mijozdan olib kelish paytida olingan oldindan to\'lov. Buyurtma yopilmaydi.',
+      advanceUnknownTotalHint:
+        'Buyurtma summasi hali aniq emas (o‘lchash kutilmoqda) — taxminiy avans summasini kiriting.',
+      advanceChannelLabel: 'Avans qanday olinadi?',
+      advanceChannelCash: 'Naqd',
+      advanceChannelCashHint: 'Pulni qo‘lda oling, keyin kassaga topshirasiz',
+      advanceChannelClick: 'Click',
+      advanceChannelClickHint: 'Mijozga QR yoki havola bering',
+      advanceChannelOnline: 'Onlayn to‘lov',
+      advanceChannelOnlineHint: 'Click yoki Payme — mijozga QR yoki havola bering',
+      advanceCashOptional: 'Naqd (ixtiyoriy)',
+      advanceClickOptional: 'Onlayn to‘lov (ixtiyoriy)',
+      advanceMixedHint:
+        'Jami: {{remaining}}. Click havolasi, naqd yoki ikkalasini birga olishingiz mumkin.',
       advanceHint: 'Naqd tanlansa, pulni korxona kassasiga topshirasiz. Summa istalgan bo\'lishi mumkin.',
+      advanceDone: 'Tayyor',
       receiptLabel: 'Chek (kvitansiya)',
-      receiptHint: 'Click yoki bank terminali cheki — ixtiyoriy, rasm yuklashingiz mumkin',
+      receiptHint: 'Click cheki — rasm yuklang (majburiy)',
       addDefect: 'Nuqson kiritish',
       defectAttached: 'Nuqson biriktirilgan',
       defectDialogTitle: 'Nuqson isboti',
@@ -4976,7 +5131,7 @@ export const uzLatn = {
     summary: {
       cash: 'Naqd (topshirish kerak)',
       cashHint: 'Jismonan kassaga berilishi kerak',
-      nonCash: 'Click yoki bank terminali',
+      nonCash: 'Click',
       nonCashHint: 'Pul o\'tgan — to\'lov tasdiqlanishi kutilmoqda',
       orders: 'Buyurtmalar',
       paymentsHint: '{{count}} ta to\'lov (aralash to\'lov)',
@@ -5090,7 +5245,7 @@ export const uzLatn = {
     confirmAllDesc: '{{count}} ta buyurtma · Jami: {{total}}',
     ordersCount: '{{count}} ta buyurtma',
     driverMeta: '{{orders}} ta buyurtma',
-    nonCashCount: '{{count}} ta click/terminal',
+    nonCashCount: '{{count}} ta Click',
     orderDue: 'Buyurtma jami',
     partialAllowed: 'Qisman mumkin',
     showDetails: '{{orders}} ta buyurtma · {{total}} — batafsil',
@@ -5100,7 +5255,7 @@ export const uzLatn = {
     confirmSingleDesc: '#{{order}} buyurtma uchun {{amount}} ni tasdiqlaysizmi?',
     confirmAllTitle: 'Barcha naqd to\'lovlarni tasdiqlash',
     confirmAllDriverDesc:
-      '{{driver}} dan jami {{total}} ({{count}} ta) naqd to\'lovni to\'liq tasdiqlaysizmi? Click/terminal alohida tekshiriladi.',
+      '{{driver}} dan jami {{total}} ({{count}} ta) naqd to\'lovni to\'liq tasdiqlaysizmi? Click alohida tekshiriladi.',
     partial: {
       title: 'Naqd pulni qabul qilish',
       description:
@@ -5116,7 +5271,7 @@ export const uzLatn = {
       confirmPartial: 'Qisman qabul qildim',
     },
     digital: {
-      title: 'Click/terminalni tekshirish',
+      title: 'Clickni tekshirish',
       verifiedLabel: 'Haqiqiy kelgan summa',
       confirming: 'Tasdiqlanadi',
       shortfall: 'Farq',
@@ -5155,7 +5310,7 @@ export const uzLatn = {
       totalHint: 'Xodimlarda turgan barcha to\'lovlar',
       cash: 'Naqd',
       cashHint: 'Jismonan topshirilishi kerak; qisman qabul mumkin',
-      nonCash: 'Click yoki bank terminali',
+      nonCash: 'Click',
       nonCashHint: 'Chek/kabinetni solishtiring — farq bo‘lsa rad yoki qisman',
       drivers: 'Yig\'uvchilar',
       ordersCount: '{{count}} ta buyurtma',
@@ -5322,7 +5477,7 @@ export const uzLatn = {
         debt_cleared: 'Qarz to‘liq to‘langanda',
       },
       modeCollect: 'To‘lov qabul qilish',
-      modeCollectHint: 'Naqd, Click yoki terminal orqali',
+      modeCollectHint: 'Naqd, Click orqali',
       modeWaive: 'Kechib yuborish',
       modeWaiveHint: '{{amount}} kechiladi (limit ichida)',
       modeWaiveHintAdmin: '{{amount}} — admin: limitdan tashqari ham mumkin',
@@ -5417,17 +5572,33 @@ export const uzLatn = {
     title: 'Xizmatlar',
     description: 'Xizmatlar va narxlar ro\'yxati',
     searchPlaceholder: 'Xizmat nomi...',
-    filters: { status: 'Holat' },
+    filters: { status: 'Holat', fulfillmentScope: 'Bajarish doirasi' },
     actions: { new: 'Yangi xizmat' },
     empty: { title: "Xizmatlar yo'q" },
-    createDialog: { description: 'Xizmat turi va narxini kiriting' },
+    createDialog: { description: 'Nom, narx, doira va ishchi haqini kiriting' },
+    sections: {
+      basics: 'Asosiy ma’lumot',
+    },
     fields: {
       name: 'Xizmat nomi',
       price: "Narx (so'm)",
       unitType: 'Birlik turi',
+      fulfillmentScope: 'Bajarish doirasi',
+      fulfillmentScopeHint:
+        'Bu xizmat qaysi buyurtmalarda tanlanadi: faqat sex, faqat joyida yoki ikkalasi.',
       workerRates: 'Ishchi haqi',
       workerRatesHint:
         'Shu xizmatni bajargan xodimga har {{unit}} uchun to‘lanadigan haq. Bo‘sh qoldirilsa, xodimga bu xizmat uchun haq hisoblanmaydi.',
+    },
+    scopes: {
+      both: 'Sexda va joyida',
+      workshop: 'Faqat sexda',
+      on_site: 'Faqat joyida',
+    },
+    scopeHints: {
+      both: 'Sex va joyida yuvish buyurtmalarida tanlanadi',
+      workshop: 'Faqat sexga olib kelinadigan buyurtmalarda',
+      on_site: 'Faqat mijoz manzilida yuviladigan buyurtmalarda',
     },
     detail: {
       title: 'Xizmat tafsiloti',
@@ -5436,7 +5607,7 @@ export const uzLatn = {
     },
     edit: {
       title: 'Xizmatni tahrirlash',
-      description: 'Nom, narx va holatni yangilang',
+      description: 'Nom, narx, doira va holatni yangilang',
     },
     messages: {
       updated: 'Xizmat yangilandi',
@@ -5470,12 +5641,39 @@ export const uzLatn = {
     fields: {
       monthlySalary: 'Belgilangan oylik',
       monthlySalaryHint: "Ixtiyoriy. «Ish haqi»da davrga mutanosib qo'shiladi. 0 = belgilanmagan.",
+      basePay: 'Asosiy maosh',
       telephonyExtension: 'Ichki raqam (telefoniya)',
       telephonyExtensionHint:
         "Ixtiyoriy. IP telefoniyadagi ichki raqam — kiruvchi qo'ng'iroq shu xodimga bog'lanadi.",
     },
     empty: { title: "Xodimlar yo'q" },
-    createDialog: { description: "Kirish ma'lumotlarini kiriting" },
+    createDialog: {
+      description:
+        "Ism, telefon, parol va rol — oylik keyin xodim sahifasidan tayinlanadi",
+    },
+    detail: {
+      title: 'Xodim profili',
+      profileCardTitle: 'Shaxsiy ma’lumotlar',
+      description: 'Rol, hisob, ish haqi va bog‘lanishlar',
+      blockedBanner: 'Bu xodim bloklangan — tizimga kira olmaydi.',
+      roleSub: 'Lavozim',
+      accountOpenSub: 'Tizimga kira oladi',
+      accountBlockedSub: 'Kirish yopilgan',
+      payWorkOnlySub: 'Faqat bajarilgan ish',
+      payMonthlySub: 'Oylik asos',
+      payDailySub: 'Kunlik stavka',
+      payUnsetSub: 'Belgilanmagan',
+      onlineSub: 'Hozir tizimda',
+    },
+    tabs: {
+      profile: 'Profil',
+      profileHint: 'Ism, telefon, rol va hisob holati',
+      pay: 'Ish haqi',
+      payHint: 'Asosiy maosh va ish tariflari — bitta joydan sozlanadi',
+      telephony: 'Telefoniya',
+      telephonyHint: 'IP telefoniya ichki raqami',
+      openAccount: 'Xodim hisobi',
+    },
     edit: {
       title: 'Xodimni tahrirlash',
       description: "Ism, telefon, rol va holatni yangilang",
@@ -5590,6 +5788,11 @@ export const uzLatn = {
       click: 'Click',
       other: 'Boshqa',
     },
+    invoiceStatus: {
+      paid: "To'langan",
+      pending: 'Kutilmoqda',
+      cancelled: 'Bekor',
+    },
     confirm: {
       reasonLabel: 'Sabab (ixtiyoriy)',
       reasonPlaceholder: 'Korxona rahbariga shu matn boradi',
@@ -5629,7 +5832,30 @@ export const uzLatn = {
       loadFailed: "Obuna ma'lumotini yuklab bo'lmadi. Sahifani yangilang yoki platforma bilan bog'laning.",
       contactTitle: "To'lov va obuna bo'yicha aloqa",
       contactHint:
-        "Muddatni faqat platforma uzaytiradi. Uzaytirish uchun quyidagi raqamlarga murojaat qiling.",
+        "Muddatni Click orqali o'zingiz uzaytirishingiz mumkin (yoqilgan bo'lsa). Yoki quyidagi raqamlarga murojaat qiling.",
+      statusDescription: 'Joriy obuna muddati va oylik to‘lov',
+      invoicesDescription: 'Muvaffaqiyatli qabul qilingan to‘lovlar',
+      payTitle: 'Obunani to‘lash',
+      payHint:
+        'To‘lov usulini tanlang. Click orqali to‘lov Click sahifasida yakunlanadi — muvaffaqiyatli to‘lovdan keyin obuna avtomatik uzayadi.',
+      payMethodTitle: 'To‘lov usuli',
+      payMethodClick: 'Click',
+      payMethodPayme: 'Payme',
+      payMethodSoon: 'Tez orada',
+      payMonths: 'Davr',
+      payMonthsOption: '{{count}} oy',
+      payAmount: 'Summa',
+      payWithClick: 'Click bilan to‘lash',
+      payRedirecting: 'Click ochilmoqda…',
+      clickPendingTitle: 'To‘lov tasdiqlanmoqda',
+      clickPendingHint:
+        'Click to‘lovni tasdiqlashi bir necha soniya oladi. Sahifani yopmang — tasdiq kelishi bilan muddat yangilanadi.',
+      clickConfirmedTitle: 'To‘lov qabul qilindi',
+      clickConfirmedHint:
+        'Obuna muddati uzaytirildi. Yozuv quyidagi to‘lovlar tarixida ko‘rinadi.',
+      clickTimeoutTitle: 'Tasdiq hali kelmadi',
+      clickTimeoutHint:
+        'Pul yechilgan bo‘lsa to‘lov biroz kechikib tasdiqlanadi — sahifani keyinroq yangilang. Muddat baribir uzaymasa, quyidagi raqamlar orqali bog‘laning.',
     },
   },
   platformOutbox: {
@@ -5663,6 +5889,19 @@ export const uzLatn = {
       notifications: 'Bildirishnoma',
       quality_follow_up: 'Sifat qo‘ng‘irog‘i',
       sales_follow_up: 'Sotuv konversiyasi',
+    },
+  },
+  platformPayments: {
+    title: 'Obuna to‘lovlari',
+    description:
+      'Qaysi korxonadan qancha obuna to‘lovi kelganini ko‘rsatadi. Click, qo‘lda kiritilgan va boshqa usullar shu yerda.',
+    searchPlaceholder: 'Korxona, izoh yoki tashqi ID…',
+    empty: 'Hozircha obuna to‘lovi yo‘q',
+    stats: {
+      paidAmount: 'Kelgan pul',
+      paidCount: 'To‘langan',
+      pendingCount: 'Kutilmoqda',
+      cancelledCount: 'Bekor',
     },
   },
   platformAudit: {
@@ -6216,13 +6455,59 @@ export const uzLatn = {
       platformContacts: 'Aloqa',
       platformAi: 'AI yordamchi',
       platformSms: 'SMS',
+      platformClick: 'Click',
       telephony: 'Telefoniya',
+      companyClick: 'Click to‘lov',
     },
     groups: {
       personal: 'Shaxsiy',
       company: 'Korxona',
       integrations: 'Integratsiyalar',
       platform: 'Platforma',
+    },
+    companyClick: {
+      title: 'Click onlayn to‘lov',
+      description:
+        'Mijoz buyurtmani Click orqali to‘laydi — pul korxona hisobiga tushadi. Yoqilmasa xodim Click ni qo‘lda yozadi.',
+      guideTitle: 'Qanday ulash',
+      guideDescription:
+        'Har korxona o‘z Click Business kabinetini ochadi. Platforma obuna Click’idan alohida.',
+      step1: 'Click Business’da merchant oching va shartnoma imzolang.',
+      step2: 'Kabinetdan Merchant ID, Service ID va secret kalitni oling.',
+      step3: 'Quyidagi webhook manzilini Click kabinetiga qo‘ying (Prepare/Complete).',
+      step4: '«Yoqilgan» ni ulang va saqlang — xodimlar QR/havola ko‘radi.',
+      openCabinet: 'Click kabinet',
+      openDocs: 'Hujjatlar',
+      manualTitle: 'O‘chirilganda',
+      manualHint:
+        'Onlayn o‘chirilsa eski tartib: xodim Click to‘lovini yozadi, ixtiyoriy chek yuklaydi, kassa tekshiradi. Naqd + Click aralash saqlanadi.',
+      enabled: 'Onlayn Click',
+      enabledHint:
+        'Yoqilsa to‘lov QR/havola orqali; o‘chirilsa qo‘lda yoziladi.',
+      statusOn: 'Tayyor',
+      statusOff: 'O‘chirilgan',
+      merchantId: 'Merchant ID',
+      serviceId: 'Service ID',
+      merchantUserId: 'Merchant user ID',
+      merchantUserIdHint:
+        'Avto-tekshiruv (reconcile) uchun kerak — kabinetdan oling',
+      secretKey: 'Secret kalit',
+      secretPlaceholder: 'Secretni kiriting',
+      secretPlaceholderSet: 'Kiritilgan — yangilash uchun yozing',
+      clearSecret: 'Secretni o‘chirish',
+      webhookUrl: 'Webhook manzili',
+      webhookHint: 'Click kabinetida Prepare va Complete uchun shu URL.',
+      webhookMissing: 'Webhook manzili yo‘q — avval API manzilini sozlang',
+      webhookCopied: 'Webhook nusxalandi',
+      webhookCopyFailed: 'Nusxalanmadi',
+      unresolvedTitle: 'Yakunlanmagan Click to‘lovlar',
+      unresolvedDescription:
+        'Mijoz to‘lovni boshlagan, lekin tasdiq yetmagan. Avval Click’dan tekshiring; kerak bo‘lsa qo‘lda tasdiqlang yoki yoping.',
+      unresolvedEmpty: 'Hozircha bunday to‘lov yo‘q — hammasi joyida.',
+      reconcileAuto: 'Click’dan so‘rash',
+      reconcileConfirm: 'To‘langan deb yozish',
+      reconcileReject: 'Yopish',
+      saved: 'Click sozlamalari saqlandi',
     },
     telephony: {
       title: 'IP telefoniya',
@@ -6443,6 +6728,47 @@ export const uzLatn = {
         'Hozircha server muhitidagi (.env) ESKIZ_* qiymatlari ishlatilmoqda. Bu yerga saqlab, boshqaruvni paneldan olib boring.',
       saveSms: 'SMS sozlamalarini saqlash',
       clearEskizPassword: 'Parolni o‘chirish',
+      clickGuideTitle: 'Click ni qanday ulash?',
+      clickGuideDescription:
+        'Tenantlar obuna to‘lovini Click orqali to‘laydi. SHOP API (Prepare/Complete) kerak.',
+      clickStep1: 'Click Merchant kabinetida xizmat oching (yuridik shaxs)',
+      clickStep2: 'merchant_id, service_id, merchant_user_id va secret_key ni oling',
+      clickStep3: 'Pastdagi formaga yozib «Click to‘lovini yoqing»',
+      clickStep4:
+        'Webhook URL ni kabinetdagi Prepare va Complete maydonlariga qo‘ying (HTTPS)',
+      clickStep5:
+        'Korxonaga oylik to‘lov belgilang — rahbar Sozlamalar → Obuna dan to‘laydi',
+      clickOpenCabinet: 'Click kabineti',
+      clickOpenDocs: 'Click hujjatlari',
+      clickTitle: 'Click (obuna to‘lovi)',
+      clickDescription:
+        'Platforma hisobiga tushadigan SaaS to‘lov. Korxona kassasidagi Click bilan aralashtirilmasin.',
+      clickEnabled: 'Click to‘lovini yoqish',
+      clickEnabledHint:
+        'O‘chirilganda kalitlar saqlanadi, lekin tenant to‘lay olmaydi',
+      clickStatusOn: 'Yoqilgan va tayyor',
+      clickStatusOff: 'Hali tayyor emas',
+      clickMerchantId: 'Merchant ID',
+      clickServiceId: 'Service ID',
+      clickMerchantUserId: 'Merchant user ID',
+      clickMerchantUserIdHint: 'Ixtiyoriy — kabinetdan beriladi',
+      clickSecretKey: 'Secret key',
+      clickSecretPlaceholder: 'Secret key ni kiriting',
+      clickSecretHint:
+        'Faqat yangi kalit kiritilganda yangilanadi. To‘liq kalit qaytarilmaydi.',
+      clickClearSecret: 'Secret ni o‘chirish',
+      clickEnvFallback:
+        'Hozircha server muhitidagi (.env) CLICK_* qiymatlari ishlatilmoqda. Bu yerga saqlab, boshqaruvni paneldan olib boring.',
+      clickWebhookTitle: 'Webhook URL (Prepare + Complete)',
+      clickWebhookHint:
+        'Shu manzilni Click kabinetidagi Prepare va Complete URL lariga bir xil qo‘ying.',
+      clickWebhookMissing: 'Avval Sozlamalar → Bot da API manzilini saqlang',
+      clickWebhookCopied: 'Webhook URL nusxalandi',
+      clickWebhookCopyFailed: 'Nusxalanmadi — manzilni qo‘lda belgilang',
+      clickNeedApiUrl: 'API manzili kerak',
+      clickNeedApiUrlBody:
+        'Webhook HTTPS bo‘lishi shart. Platforma → Bot → API manzilini saqlang.',
+      clickSave: 'Click sozlamalarini saqlash',
       logsTitle: 'AI savollar jurnali',
       logsHint:
         'So‘nggi savollar (matn qisqartirilgan). Ko‘p so‘ralgan mavzular bilim bazasini yaxshilash uchun.',
@@ -6480,7 +6806,10 @@ export const uzLatn = {
       supportPhone: 'Texnik yordam telefoni',
       salesPhone: 'Savdo bo‘limi telefoni',
       contactTelegram: 'Telegram aloqa',
-      contactTelegramHint: 'Bot emas — mijozlar uchun aloqa kanali (@ yoki username)',
+      contactTelegramHint:
+        'Bot emas — mijozlar yozadigan shaxsiy username (@ bilan)',
+      contactTelegramChannel: 'Telegram kanal',
+      contactTelegramChannelHint: 'Yangiliklar va e’lonlar kanali (@ bilan)',
       contactEmail: 'Elektron pochta',
       contactInstagram: 'Instagram',
       contactFacebook: 'Facebook',
@@ -6620,6 +6949,11 @@ export const uzLatn = {
             label: 'Yo‘qotish tergovi',
             hint: 'Qaror shuncha kun ichida kutiladi. 0 — muddat va eslatma yo‘q.',
             unit: 'kun',
+          },
+          click_link_minutes: {
+            label: 'Click havola muddati',
+            hint: 'To‘lanmasa shuncha daqiqadan keyin havola yopiladi. 0 — o‘zi yopilmaydi.',
+            unit: 'daqiqa',
           },
           urgent_wait_minutes: {
             label: 'Shoshilinch kutishi',
@@ -7220,6 +7554,7 @@ export const uzLatn = {
     supportLabel: 'Qo‘llab-quvvatlash',
     salesLabel: 'Savdo',
     telegramLabel: 'Telegram',
+    telegramChannelLabel: 'Telegram kanal',
     emailLabel: 'Elektron pochta',
     instagramLabel: 'Instagram',
     facebookLabel: 'Facebook',
@@ -7291,17 +7626,17 @@ export const uzLatn = {
     when: 'Qachon yuboriladi?',
     examples: {
       handover_confirmed_digital: {
-        text: 'Click/terminal to\'lovingiz tasdiqlandi',
+        text: 'Click to\'lovingiz tasdiqlandi',
         who: 'To\'lovni olgan xodim',
-        when: 'Kassa Click yoki terminal to\'lovini tasdiqlaganda',
+        when: 'Kassa Click to\'lovini tasdiqlaganda',
       },
       handover_rejected_debt: {
-        text: 'Click/terminal tuzatildi — mijoz qarzi qaytdi',
+        text: 'Click tuzatildi — mijoz qarzi qaytdi',
         who: 'To\'lovni yig\'gan xodim',
         when: 'Kassir kam to‘lov yoki xato yozuvni tuzatib, farqni mijoz qarziga qaytarganda',
       },
       handover_rejected_penalty: {
-        text: 'Click/terminal farqi — jarima yozildi',
+        text: 'Click farqi — jarima yozildi',
         who: 'To\'lovni yig\'gan xodim',
         when: 'Kassir firibgarlik/boshqa sabab bilan farqni xodim hisobidan jarima sifatida ayirganda',
       },
@@ -7630,6 +7965,26 @@ export const uzLatn = {
         who: 'Hisobchi va rahbar',
         when: 'Joyida yuvuvchi mijozdan to\'lovni qabul qilganda',
       },
+      payment_advance_edited: {
+        text: 'Avans tahrirlandi',
+        who: 'Hisobchi va rahbar',
+        when: 'Kutilayotgan avans summasi yoki usuli o‘zgartirilganda',
+      },
+      payment_advance_cancelled: {
+        text: 'Avans bekor qilindi',
+        who: 'Hisobchi va rahbar',
+        when: 'Kutilayotgan naqd avans bekor qilinganda',
+      },
+      payment_received_click: {
+        text: 'Mijoz Click orqali to‘ladi',
+        who: 'Hisobchi, rahbar va havolani ochgan xodim',
+        when: 'Onlayn Click to‘lovi webhook orqali tasdiqlanganda',
+      },
+      payment_received_click_advance: {
+        text: 'Mijoz Click orqali avans to‘ladi',
+        who: 'Hisobchi, rahbar va havolani ochgan xodim',
+        when: 'Onlayn Click avans to‘lovi webhook orqali tasdiqlanganda',
+      },
       handover_confirmed: {
         text: 'Topshirgan naqd pulingiz qabul qilindi',
         who: 'Naqdni topshirgan haydovchi',
@@ -7820,6 +8175,11 @@ export const uzLatn = {
         who: 'Korxona rahbari',
         when: 'Platforma shartnomani bekor qilganda',
       },
+      subscription_payment_cancelled: {
+        text: 'Obuna to‘lovi bekor qilindi — muddat qaytariladi',
+        who: 'Korxona rahbari',
+        when: 'Platforma qabul qilingan to‘lov yozuvini bekor qilganda',
+      },
       customer_order_closed: {
         text: 'Buyurtmangiz yakunlandi — rahmat!',
         who: 'Mijoz (SMS/Telegram)',
@@ -7970,6 +8330,8 @@ export const uzLatn = {
     item_rewash_driver_packaged_mine: { title: 'Siz qadoqlagan buyum mijozdan qaytdi — #{{n}}', body: 'Buyum: {{shortId}} · Yuborgan: {{actor}}' },
     item_rewash_packager_packaged_mine: { title: 'Siz qadoqlagan buyum qadoqlashda tekshiruvdan o\'tmadi — #{{n}}', body: 'Buyum: {{shortId}} · Yuborgan: {{actor}}' },
     payment_received_advance: { title: '{{actor}} avansni qabul qildi — #{{n}}', body: '{{amount}} so\'m · Usul: {{method}} · Mijoz: {{customer}}' },
+    payment_received_click: { title: 'Mijoz Click orqali to‘ladi — #{{n}}', body: '{{amount}} so\'m · Mijoz: {{customer}} · To‘lov avtomatik qabul qilindi.' },
+    payment_received_click_advance: { title: 'Mijoz Click orqali avans to‘ladi — #{{n}}', body: '{{amount}} so\'m · Mijoz: {{customer}} · To‘lov avtomatik qabul qilindi.' },
     order_closed_debt: { title: 'Buyurtma qarz bilan yopildi — #{{n}}', body: 'Jami: {{amount}} so\'m · Qarz: {{debt}} so\'m' },
     payment_collected_cash: { title: '{{actor}} mijozdan naqd to\'lov oldi — #{{n}}', body: '{{amount}} so\'m · Mijoz: {{customer}} · Naqd pulni qabul qilganda tasdiqlang.' },
     payment_collected_cash_advance: { title: '{{actor}} mijozdan naqd avans oldi — #{{n}}', body: '{{amount}} so\'m · Mijoz: {{customer}} · Naqd pulni qabul qilganda tasdiqlang.' },
@@ -7979,6 +8341,16 @@ export const uzLatn = {
     payment_collected_digital_noreceipt_advance: { title: '{{actor}} mijozdan avans oldi — #{{n}}', body: '{{amount}} so\'m · Usul: {{method}} · Mijoz: {{customer}} · Chek yo\'q — tekshirib tasdiqlang.' },
     payment_collected_mixed: { title: '{{actor}} mijozdan aralash to\'lov oldi — #{{n}}', body: '{{breakdown}} · Mijoz: {{customer}} · Har bir qismni alohida tasdiqlang.' },
     payment_collected_mixed_cash: { title: '{{actor}} mijozdan aralash to\'lov oldi — #{{n}}', body: '{{breakdown}} · Mijoz: {{customer}} · Har bir qismni alohida tasdiqlang. · Naqd pulni xodim kassaga topshiradi.' },
+    payment_advance_cancelled: { title: '{{actor}} avansni bekor qildi — #{{n}}', body: '{{amount}} so\'m · Mijoz: {{customer}} · Kutilayotgan avans olib tashlandi.' },
+    payment_advance_edited: { title: '{{actor}} avansni tahrirladi — #{{n}}', body: '{{amount}} so\'m · Usul: {{method}} · Mijoz: {{customer}} · Kassa tasdig‘idan oldin yangilandi.' },
+    payment_advance_link_created: { title: '{{actor}} Click avans havolasini ochdi — #{{n}}', body: '{{amount}} so\'m · Mijoz: {{customer}} · Mijoz to‘lagach avans avtomatik yoziladi.' },
+    payment_advance_link_edited: { title: '{{actor}} Click avans summasini o‘zgartirdi — #{{n}}', body: '{{amount}} so\'m · Mijoz: {{customer}} · Eski havola o‘rniga yangi summa.' },
+    payment_advance_link_cancelled: { title: '{{actor}} Click avans havolasini bekor qildi — #{{n}}', body: '{{amount}} so\'m · Mijoz: {{customer}} · Click havolasi yopildi — pul kirmaydi.' },
+    payment_advance_link_expired: { title: 'Click avans havolasining muddati o‘tdi — #{{n}}', body: '{{amount}} so\'m · Mijoz: {{customer}} · To‘lov kelmadi — havola yopildi.' },
+    payment_link_cancelled: { title: '{{actor}} Click to‘lov havolasini bekor qildi — #{{n}}', body: '{{amount}} so\'m · Mijoz: {{customer}} · Click havolasi yopildi — pul kirmaydi.' },
+    payment_link_expired: { title: 'Click to‘lov havolasining muddati o‘tdi — #{{n}}', body: '{{amount}} so\'m · Mijoz: {{customer}} · To‘lov kelmadi — havola yopildi.' },
+    payment_cancelled: { title: '{{actor}} to\'lovni bekor qildi — #{{n}}', body: '{{amount}} so\'m · Mijoz: {{customer}}' },
+    payment_edited: { title: '{{actor}} to\'lovni tahrirladi — #{{n}}', body: '{{amount}} so\'m · Usul: {{method}} · Mijoz: {{customer}}' },
     payment_handover_confirmed_digital: { title: '{{method}} to\'lovingiz tasdiqlandi: {{amount}} so\'m — #{{n}}', body: 'Tasdiqlagan: {{actor}}' },
     payment_handover_rejected_penalty: { title: '{{method}} farqi — jarima: {{amount}} so\'m — #{{n}}', body: 'Yozilgan: {{claimed}} so\'m · Tasdiqlangan: {{verified}} so\'m · Tekshirgan: {{actor}} · Sabab: {{rejectReason}} · Summa hisobingizdan ayrildi' },
     payment_handover_rejected_debt: { title: '{{method}} tuzatildi — {{amount}} so\'m mijoz qarziga qaytdi — #{{n}}', body: 'Yozilgan: {{claimed}} so\'m · Tasdiqlangan: {{verified}} so\'m · Tekshirgan: {{actor}}' },
@@ -8099,7 +8471,7 @@ export const uzLatn = {
         },
         todayCash: {
           ask: 'Bugun kassaga qancha kirim tushdi, qaysi usulda?',
-          hint: 'Naqd / Click / terminal bo‘yicha kunlik kirim.',
+          hint: 'Naqd / Click bo‘yicha kunlik kirim.',
         },
         topDebt: {
           ask: 'Eng katta qarzdorlar kim, muddati o‘tganlari qancha?',

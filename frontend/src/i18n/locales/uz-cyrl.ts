@@ -34,7 +34,7 @@ export const uzCyrl: TranslationSchema = {
     waiver_rejected: 'Кечиш жаримаси',
     rewash: 'Қайта ювиш',
     cash_shortage: 'Касса фарқи',
-    payment_discrepancy: 'Click/терминал фарқи жаримаси',
+    payment_discrepancy: 'Click фарқи жаримаси',
     late_logistics: 'Кечиккан етказиш',
     lost_item: 'Буюм йўқолган',
     quality: 'Сифат бузилиши',
@@ -46,7 +46,7 @@ export const uzCyrl: TranslationSchema = {
       rewash: 'Қайта ювиш сабабли автоматик жарима',
       cash_shortage: 'Нақд пул ёки касса ҳисобидаги фарқ',
       payment_discrepancy:
-        'Click/терминал ёзуви билан чек фарқи — касса жарима сифатида ҳисобдан айради',
+        'Click ёзуви билан чек фарқи — касса жарима сифатида ҳисобдан айради',
       late_logistics: 'Олиб келиш ёки етказиш кечикиши',
       lost_item: 'Буюм йўқолган ёки етказилмаган',
       quality: 'Иш сифати талабларга жавоб бермаган',
@@ -340,7 +340,7 @@ export const uzCyrl: TranslationSchema = {
     },
     payments: {
       handoverConfirmed: 'Нақд пул қабул қилинди ва буюртма ёпилди',
-      digitalHandoverResolved: 'Click/терминал текширилди',
+      digitalHandoverResolved: 'Click текширилди',
       refunded: "Тўлов қайтарилди",
       driverHandoverConfirmed: 'Ҳайдовчининг барча нақд пуллари қабул қилинди',
       advanceCollected: 'Аванс қабул қилинди',
@@ -592,6 +592,7 @@ export const uzCyrl: TranslationSchema = {
   nav: {
     platformOutbox: 'Ҳодиса навбати',
     platformAudit: 'Платформа журнали',
+    platformPayments: 'Обуна тўловлари',
     platformAuditShort: 'Журнал',
     menu: 'Меню',
     dashboard: 'Бош саҳифа',
@@ -1144,7 +1145,7 @@ export const uzCyrl: TranslationSchema = {
       returnsInitiatedSub: 'Қайта ювишга юборган: {{count}}',
       byMethodCash: 'Нақд',
       byMethodClick: 'Click',
-      byMethodTerminal: 'Банк терминали',
+      byMethodTerminal: 'Click',
       compareTitle: 'Ходимларни бир-бири билан солиштириш',
       compareIntro:
         'Қайси ходим кўпроқ ишлаган, сифати яхшироқ ва жамоа ичида улуши қанча — шу ерда кўринади.',
@@ -1705,6 +1706,8 @@ export const uzCyrl: TranslationSchema = {
       '{{count}} та хизматда ставка йўқ — улар учун ҳақ ҳисобланмайди.',
     serviceRatesEmpty: 'Фаол хизмат йўқ. Аввал «Хизматлар»да қўшинг.',
     rateNotSet: 'Белгиланмаган',
+    rateWorkshopOnly: 'Фақат цехда',
+    rateOnSiteOnly: 'Фақат жойида',
     driver: 'Ҳайдовчи',
     driverHint:
       'Буюртма суммасидан фоиз. Ҳисоб фақат етказиб берилгандан кейин очилади. Фақат етказиш учун олиб келишни 0 қолдиринг.',
@@ -1754,18 +1757,55 @@ export const uzCyrl: TranslationSchema = {
   compensationPlan: {
     title: 'Иш ҳақи режаси',
     open: 'Иш ҳақи режаси',
+    edit: 'Созлаш',
+    summaryHint: 'Асосий маош ва иш бўйича ҳақ — сақланган қийматлар',
     completedOnlyNote:
       'Тариф / фоиз фақат етказилган буюртмалар учун ҳисобланади. Асосий ойлик — алоҳида.',
     wageType: 'Маош тури',
-    monthly: 'Ойлик (белгиланган ойлик)',
+    monthly: 'Ойлик',
     daily: 'Кунлик',
+    none: 'Фақат иш',
+    monthlyHint: 'Ой бўйича белгиланган асосий маош',
+    dailyHint: 'Ҳар иш куни учун белгиланган тариф',
+    noneHint:
+      'Асосий маош йўқ — фақат бажарилган иш (ставка ёки фоиз) ҳисобланади',
     baseMonthly: 'Асосий ойлик',
     dailyRate: 'Кунлик тариф',
+    basePanelHint: 'Иш ҳақи ёпилганда даврга мутаносиб қўшилади',
+    ratesTitle: 'Иш тарифлари',
+    ratesCompanyHint: 'Компания созламаларидан олинади',
+    ratesCustomHint: 'Фақат шу ходим учун алоҳида қийматлар',
     inheritRates: 'Компания тарифларидан фойдаланиш',
     inheritRatesHint: 'Ўчирилса, шу ходим учун алоҳида тарифлар ишлайди.',
+    inheritBadge: 'Компания тарифлари',
+    customBadge: 'Шахсий тарифлар',
     unitRatesOnService:
       'Ювувчи ва қадоқловчи тарифлари ҳар хизматда алоҳида белгиланади — «Хизматлар» бўлимида. Бу ерда фақат фоиз модели учун улуш киритилади.',
+    unitRatesCustomHint:
+      'Шу ходим учун хизмат кесимидаги ставкалар. Бўш қолдирилса 0 — ҳақ ҳисобланмайди.',
+    unitRatesEmpty:
+      'Фаол хизмат йўқ ёки ставка белгиланмаган. Аввал «Хизматлар»да тариф қўйинг.',
+    companyRateHint: 'Компания: {{rate}} /{{unit}}',
     percent: 'Фоиз улуши',
+    percentWash: 'Ювиш фоизи',
+    percentPackHint:
+      'Қадоқлашда компаниянинг қадоқловчи фоизи ишлатилади (менежер иккала ишни қилади).',
+    unitRatesDualHint:
+      'Ҳар хизмат учун ювиш ва қадоқлаш ставкалари алоҳида. Бўш = 0.',
+    sideWash: 'Ювиш',
+    sidePack: 'Қадоқлаш',
+    roleHintCashier:
+      'Кассир — фақат ойлик ёки кунлик маош. Буюртма/иш бўйича фоиз ёки ставка йўқ.',
+    roleHintAdmin:
+      'Раҳбар — асосан ойлик/кунлик. Сехда ишласа ҳам ҳақ компания тарифидан (бу ерда созланмайди).',
+    roleHintManager:
+      'Менежер — асосий маош бўлиши мумкин; ювиш ва қадоқлаш учун алоҳида иш ҳақи ҳисобланади.',
+    roleHintDriver:
+      'Ҳайдовчи — асосий маош + олиб келиш/етказиш фоизи (якунланган буюртмадан).',
+    roleHintOperator:
+      'Оператор — асосий маош + буюртма комиссияси / дона ҳақи.',
+    roleHintUnit:
+      'Асосий маош ихтиёрий; асосий даромад — бажарилган иш (ставка ёки фоиз).',
     minOrderAmount: 'Энг кам буюртма суммаси',
     minOrderAmountHint: 'Фақат оператор учун: буюртманинг умумий суммаси шундан кам бўлса, ўша буюртмадан ҳақ ёзилмайди. 0 — чегара йўқ.',
     pendingBonus: 'Кутилаётган мукофот',
@@ -1832,7 +1872,7 @@ export const uzCyrl: TranslationSchema = {
       title: 'Пул қолдиқлари',
       description: 'Ҳозир қанча ва қаерда пулингиз бор.',
       total: 'Жами пул',
-      totalHint: 'Нақд, Click, терминал ва банкдаги пулингиз — жами',
+      totalHint: 'Нақд, Click ва банкдаги пулингиз — жами',
       moneyTitle: 'Пул ҳисоблари',
       owedTitle: 'Қарзлар',
       owedNote: 'Бу — сизнинг пулингиз эмас: тўлашингиз керак бўлган қарз.',
@@ -1859,7 +1899,7 @@ export const uzCyrl: TranslationSchema = {
       account: {
         cash: 'Нақд',
         click: 'Click',
-        terminal: 'Терминал',
+        terminal: 'Click',
         bank: 'Банк/сейф',
         revenue: 'Тушум (даромад)',
         operating_expense: 'Харажатлар',
@@ -1923,7 +1963,7 @@ export const uzCyrl: TranslationSchema = {
       yesterday: 'Кеча',
       formulaTitle: 'Нақд ҳисоби',
       formulaHint:
-        'Бу ерда фақат НАҚД пул ҳисобланади. Click ва терминал тўловлари алоҳида — улар кассага тушмайди. Кассадан пулни банкка/эгага берган бўлсангиз, «Пул чиқариш» тугмасидан фойдаланинг.',
+        'Бу ерда фақат НАҚД пул ҳисобланади. Click тўловлари алоҳида — улар кассага тушмайди. Кассадан пулни банкка/эгага берган бўлсангиз, «Пул чиқариш» тугмасидан фойдаланинг.',
       cashIn: 'Нақд кирим',
       totalIncome: 'Жами кирим',
       expenses: 'Чиқимлар (иш ҳақисиз)',
@@ -2320,7 +2360,7 @@ export const uzCyrl: TranslationSchema = {
       title: 'Тўлов ҳолатлари',
       intro: 'Ҳар бир кирим (мижоздан қабул қилинган тўлов) қуйидаги ҳолатлардан бирида бўлади.',
       pending: 'Тўлов қабул қилинди, лекин ҳали тасдиқланмаган (масалан, ҳайдовчи олган нақд пул кассага топширилишини кутмоқда). Бу мижоз қарзи эмас — ҳайдовчининг касса олдидаги мажбурияти.',
-      completed: 'Тўлов кассада тасдиқланди (нақд қабул қилинди ёки click/терминал текширилди).',
+      completed: 'Тўлов кассада тасдиқланди (нақд қабул қилинди ёки Click текширилди).',
       failed: 'Тўлов амалга ошмади ёки бекор қилинди.',
       refunded: 'Тўлов мижозга қайтарилди.',
     },
@@ -2359,12 +2399,65 @@ export const uzCyrl: TranslationSchema = {
   payment: {
     cash: 'Нақд',
     click: 'Click тўлови',
-    terminal: 'Банк терминали',
+    payme: 'Payme',
     tender: {
       addMethod: 'Бошқа усул қўшиш',
       entered: 'Киритилди',
-      receiptHint: 'Click ёки банк терминали чеки — ихтиёрий',
+      left: 'Қолди',
+      receiptHint: 'Click чеки — расм юкланг',
+      receiptRequired: 'Click тўлови учун чек мажбурий',
       emptyHint: 'Тўловсиз ёпилади — қолган сумма қарзга ёзилади.',
+      unboundedHint: 'Исталган сумма — жами ҳали аниқ эмас',
+      optionalCashHint:
+        'Бўш қолдирилса — фақат onlayn to‘lov. Нақд олсангиз суммани ёзинг.',
+      optionalCashUnbounded:
+        'Ихтиёрий — жами ҳали аниқ эмас, фақат олган нақдингизни ёзинг.',
+      optionalCashPlaceholder: 'Нақд суммаси (ихтиёрий)',
+    },
+    clickOnline: {
+      title: 'Click орқали тўлаш',
+      hint: 'Қолдиқ: {{remaining}}. Мижозга QR ёки ҳавола беринг.',
+      advanceTitle: 'Аванс — Click орқали',
+      advanceHint:
+        'Қолдиқ: {{remaining}}. Мижозга QR/ҳавола беринг; тўлов келгач аванс ёзилади.',
+      advanceUnboundedHint:
+        'Жами ҳали аниқ эмас — тахминий суммани киритинг ва Click ҳаволасини яратинг.',
+      tenderCashOnly:
+        'Нақд ихтиёрий. Фақат Click бўлса — юқоридаги ҳаволадан фойдаланинг.',
+      cashOptional: 'Нақд (ихтиёрий)',
+      cashAmountLabel: 'Нақд суммаси (ихтиёрий)',
+      cashEmptyHint:
+        'Нақд йўқ — тўлиқ суммани Click ҳаволаси орқали олинг.',
+      advanceCashHint:
+        'Фақат Click бўлса нақд майдонини бўш қолдиринг ва юқорида ҳавола яратинг.',
+      noRoom:
+        'Нақд аллақачон бутун қолдиқни эгаллаган — Click учун нақдни камайтиринг.',
+      amountTooHigh: 'Сумма қолдиқдан ({{remaining}}) ошмаслиги керак',
+      createLink: 'Ҳавола яратиш',
+      createLinkHint:
+        'Ҳавола яратилгач мижозга QR кўрсатасиз. Тўлов келгач аванс ўзи ёзилади.',
+      amountRequired: 'Суммани киритинг',
+      created: 'Click ҳаволаси тайёр',
+      linkCopied: 'Ҳавола нусхаланди',
+      linkCopyFailed: 'Нусхаланмади',
+      afterCreate: 'Мижоз тўлагач буюртма ўзи янгиланади.',
+      validForMinutes: 'Тахминан {{minutes}} дақиқа ичида тўланг.',
+      reconcileConfirmed: 'Click тўлови тасдиқланди',
+      reconcileRejected: 'Click ҳаволаси ёпилди',
+      reconcileUnchanged: 'Click ҳали жавоб бермади — кейинроқ текширинг',
+      waitingConfirm: 'Click тасдиғи кутилмоқда…',
+      refreshStatus: 'Ҳолатни текшириш',
+      showQrHint: 'Мижозга шу QR кодни кўрсатинг ёки ҳаволани юборинг.',
+      linkAmount: 'Сумма: {{amount}}',
+      copyLink: 'Ҳаволани нусхалаш',
+      openLink: 'Ҳаволани очиш',
+      tapToShowQr: 'QR кўрсатиш',
+      changeAmount: 'Суммани ўзгартириш',
+      changeAmountDesc:
+        'Янги сумма билан Click ҳаволаси қайта яратилади — эски QR ишламайди.',
+      recreateLink: 'Янги ҳавола яратиш',
+      chooseProvider: 'Онлайн тўлов усули',
+      paymeSoon: 'Тез кунда',
     },
     leftover: {
       title: 'Қолдиқ: {{amount}}',
@@ -2396,7 +2489,9 @@ export const uzCyrl: TranslationSchema = {
       presetAllWaiveDesc: '{{amount}} kechiladi',
       presetAllDebtTitle: 'Hammasi qarzga',
       presetAllDebtDesc: '{{amount}} qarz',
-      customAmountLabel: 'Boshqa summa',
+      customAmountLabel: 'Кечиш суммаси',
+      customWaiveHint:
+        'Шу сумма кечилади — қолгани автоматик қарзга (энг кўпи: {{max}})',
       allToDebt: 'Ҳаммасини қарзга',
       asDebt: 'Қарзга қолдириш',
       asDebtHint: 'Мижоз кейинроқ тўлайди',
@@ -2408,11 +2503,21 @@ export const uzCyrl: TranslationSchema = {
     },
     collect: {
       modeCollect: 'Пул олинди',
-      modeCollectHint: 'Нақд, Click ёки терминал орқали қабул қилинди',
+      modeCollectHint: 'Нақд ёки Click орқали қабул қилинди',
+      modeCollectHintOnline:
+        'Click ҳаволасини яратинг ва кутиб туринг. Тўлов келгач қолдиқ учун яна Click, нақд ёки қарз/кечиш очилади.',
       modeNone: 'Пул олинмади',
       modeNoneHint: 'Мижоз ҳозир тўламайди — {{amount}} қарз ёки кечиш',
       noneBanner:
         'Ҳозир пул олинмади — кассага топшириш йўқ. Пастда {{amount}} ни қарзга қолдиринг, кечинг ёки иккаласини бирга бўлинг.',
+      noneCancelsClick:
+        'Очиқ Click ҳаволаси ({{amount}}) тасдиқланганда автомат ёпилади — қўлда бекор қилиш шарт эмас.',
+      waitForClick:
+        'Click тўлови кутилмоқда — нақд ва қарз/кечиш ёпиқ. Келгач қолдиқ учун яна Click ҳам очилади. Ҳозир тўламаса «Пул олинмади»ни танланг.',
+      waitBlocksConfirm:
+        'Click тўлови ҳали келмади. Кутиб туринг, ҳаволани бекор қилинг ёки «Пул олинмади»ни танланг.',
+      anotherClickHint:
+        'Қолдиқ: {{amount}}. Яна Click ҳаволаси яратишингиз мумкин — ёки пастда нақд / қарз / кечиш.',
     },
   },
   services: {
@@ -2783,7 +2888,7 @@ export const uzCyrl: TranslationSchema = {
       expenses: 'Tasdiqlangan chiqimlar yig‘indisi.',
       revenueCash: 'Naqd to‘lovlar bo‘yicha kirim.',
       revenueClick: 'Click orqali kelgan to‘lovlar.',
-      revenueTerminal: 'Bank terminali orqali to‘lovlar.',
+      revenueTerminal: 'Click orqali to‘lovlar.',
       waivers: 'Kechirilgan (uzilgan) qarz summasi.',
       onSitePool: 'Navbatdagi joyida yuvish vazifalari — hali biriktirilmagan.',
       onSiteAssigned: 'Sizga tayinlangan joyida yuvish vazifalari.',
@@ -2890,7 +2995,7 @@ export const uzCyrl: TranslationSchema = {
     pendingCash: 'Нақд кассага топширилмади',
     pendingCashHint: 'Мижоздан олинган нақд пул ҳали корхона кассасига топширилмаган',
     pendingConfirmation: 'Тўлов тасдиқланмаган',
-    pendingConfirmationHint: 'Нақдсиз тўлов (Click/терминал) қабул қилинди — тўлов тасдиқланиши кутилмоқда',
+    pendingConfirmationHint: 'Нақдсиз тўлов (Click) қабул қилинди — тўлов тасдиқланиши кутилмоқда',
     payment: {
       unpriced: 'Ҳисоб йўқ',
       settled: 'Тўлиқ',
@@ -2908,7 +3013,7 @@ export const uzCyrl: TranslationSchema = {
       productHoldNote: 'Маҳсулот: {{status}}',
       cashLine: 'Нақд · {{amount}}',
       clickLine: 'Click · {{amount}}',
-      terminalLine: 'Банк терминали · {{amount}}',
+      terminalLine: 'Click · {{amount}}',
     },
     progress: {
       washing: '{{done}}/{{total}} йувилмоқда',
@@ -3566,6 +3671,15 @@ export const uzCyrl: TranslationSchema = {
       debtRepaid: 'Қарз тўлови: {{amount}} ({{method}})',
       amountWaived: 'Кечиб юборилди: {{amount}} — {{reason}}',
       paymentCollectedByDriver: 'Ҳайдовчи мижоздан тўлов қабул қилди: {{amount}} ({{method}})',
+      advanceEdited: 'Аванс таҳрирланди: {{amount}} ({{method}})',
+      paymentEdited: 'Тўлов таҳрирланди: {{amount}} ({{method}})',
+      onlineAdvanceCreated: 'Click аванс ҳаволаси очилди: {{amount}}',
+      onlineAdvanceEdited: 'Click аванс суммаси ўзгарди: {{amount}}',
+      onlineAdvanceCancelled: 'Click аванс ҳаволаси бекор қилинди: {{amount}}',
+      onlineAdvanceExpired: 'Click аванс ҳаволасининг муддати ўтди: {{amount}}',
+      onlinePaymentExpired: 'Click тўлов ҳаволасининг муддати ўтди: {{amount}}',
+      advanceCancelled: 'Аванс бекор қилинди: {{amount}}',
+      paymentCancelled: 'Тўлов бекор қилинди: {{amount}}',
       paymentHandoverConfirmed: 'Кассада нақд пул қабул қилинди: {{amount}} (ҳайдовчи: {{driver}})',
       orderClosed: 'Буюртма ёпилди',
       orderSplit: 'Суб-буюртма яратилди: #{{number}} ({{count}} та буюм)',
@@ -3663,6 +3777,7 @@ export const uzCyrl: TranslationSchema = {
     pricing: {
       title: 'Нарх тафсилотлари',
       pendingMeasure: 'Ўлчам кутилмоқда',
+      totalPending: 'Ҳали аниқ эмас',
       catalogHint: 'Тизимдаги нарх: {{price}}{{unit}}',
       catalogPrice: 'Тизимдаги нарх: {{price}}',
       agreedPrice: 'Келишилган нарх',
@@ -3715,8 +3830,8 @@ export const uzCyrl: TranslationSchema = {
       title: 'Кутилаётган тўловлар',
       cashLine: 'Ҳайдовчи {{driver}} {{amount}} нақд пулни кассирга топшириши кутилмоқда',
       clickLine: 'Click {{amount}} — тасдиқланиши кутилмоқда',
-      terminalLine: 'Банк терминали {{amount}} — тасдиқланиши кутилмоқда',
-      confirmLine: '{{amount}} — click/терминал тўлов тасдиқланиши кутилмоқда',
+      terminalLine: 'Click {{amount}} — тасдиқланиши кутилмоқда',
+      confirmLine: '{{amount}} — Click тўлов тасдиқланиши кутилмоқда',
       hint: 'Ҳар бир тўловни «Тўлов қабул қилиш» саҳифасида тасдиқланг',
     },
     splitDialog: {
@@ -3931,6 +4046,8 @@ export const uzCyrl: TranslationSchema = {
     planPerMonth: '/ ой',
     planBaseDaily: 'Кунлик ставка',
     planBaseMonthly: 'Асосий ойлик',
+    planBaseNone: 'Асосий маош',
+    planBaseNoneValue: 'Фақат иш',
     planWorkTitle: 'Иш бўйича',
     serviceRatesCount: '{{count}} та хизмат',
     sourceDetailTitle: 'Буюртма #{{n}}',
@@ -4111,6 +4228,7 @@ export const uzCyrl: TranslationSchema = {
     planDaily: 'Кунлик ставка: {{rate}}',
     planMonthly: 'Асосий ойлик: {{amount}}',
     planNoBase: 'Асосий ойлик белгиланмаган',
+    planWorkOnly: 'Асосий маош йўқ — фақат иш учун ҳақ',
     planPercent: 'Буюртма суммасидан {{pct}}%',
     planPickupPct: 'Олиб келиш: буюртмадан {{pct}}%',
     planDeliveryPct: 'Етказиш: буюртмадан {{pct}}%',
@@ -4118,6 +4236,7 @@ export const uzCyrl: TranslationSchema = {
     planOpPerOrder: 'Ҳар буюртма учун {{amount}}',
     planAskAdmin: 'Аниқ тарифлар учун админ билан гаплашинг',
     planByService: 'Ҳар хизмат учун алоҳида тариф — қуйидаги рўйхатда',
+    planByServiceCustom: 'Шахсий ставкалар — қуйидаги рўйхатда',
     tabs: {
       overview: 'Умумий',
       kpi: 'Ишларим',
@@ -4266,8 +4385,8 @@ export const uzCyrl: TranslationSchema = {
       deliveredPendingTitle: 'Буюртма етказилди',
       deliveredPendingCashLine: 'Нақд {{amount}} — кассага топшириш керак',
       deliveredPendingClickLine: 'Click {{amount}} — тасдиқланиши кутилмоқда',
-      deliveredPendingTerminalLine: 'Банк терминали {{amount}} — тасдиқланиши кутилмоқда',
-      deliveredPendingNonCashLine: 'Click/терминал {{amount}} — тасдиқланиши кутилмоқда',
+      deliveredPendingTerminalLine: 'Click {{amount}} — тасдиқланиши кутилмоқда',
+      deliveredPendingNonCashLine: 'Click {{amount}} — тасдиқланиши кутилмоқда',
       deliveredPendingHint:
         'Барча тўловлар кассада тасдиқлангач вазифа тўлиқ якунланади',
       deliveredCashPendingTitle: 'Буюртма етказилди',
@@ -4291,8 +4410,8 @@ export const uzCyrl: TranslationSchema = {
       amountDue: 'Қолган тўлов',
       cashToHandover: 'Кассага топшириш керак (нақд)',
       clickToConfirm: 'Click — касса тасдиғи',
-      terminalToConfirm: 'Банк терминали — касса тасдиғи',
-      nonCashToConfirm: 'Click/терминал тасдиқланиши кутилмоқда',
+      terminalToConfirm: 'Click — касса тасдиғи',
+      nonCashToConfirm: 'Click тасдиқланиши кутилмоқда',
       paymentDialogTitle: 'Якунлаш ва тўловни қабул қилиш',
       paymentDialogDescription: 'Етказишни якунлаш ва тўловни қайд этиш',
       paymentSubmitting: 'Сақланмоқда...',
@@ -4300,6 +4419,16 @@ export const uzCyrl: TranslationSchema = {
       collectAdvance: 'Аванс қабул қилиш',
       editAdvance: 'Авансни таҳрирлаш',
       cancelAdvance: 'Авансни бекор қилиш',
+      addCashAdvance: 'Нақд қўшиш',
+      addCashAdvanceTitle: 'Нақд аванс қўшиш',
+      addCashAdvanceDesc:
+        'Онлайн ҳавола очиқ. Бу ерда фақат қўлдан олинган нақд ёзилади.',
+      editCashAdvance: 'Нақд авансни таҳрирлаш',
+      cancelCashAdvance: 'Нақд авансни бекор қилиш',
+      cancelCashAdvanceTitle: 'Нақд авансни бекор қилиш',
+      cancelCashAdvanceDesc:
+        'Кутилаётган нақд аванс ўчирилади. Онлайн ҳавола ўзгармайди.',
+      advanceCashOnlyTitle: 'Нақд',
       returnDispositionHint: 'Буюртма нега қайтяпти? Сабабини танланг — сехда шу бўйича иш қилинади. Билмасангиз, админ ҳал қилади.',
       returnDialogTitle: 'Буюртмани сехга қайтариш',
       returnSubmit: 'Сехга қайтариш',
@@ -4310,15 +4439,40 @@ export const uzCyrl: TranslationSchema = {
       returnUndoDesc: 'Буюртма яна сизнинг етказиш вазифангизга қайтади — буюм машинангизда қолади.',
       cancelAdvanceTitle: 'Авансни бекор қилиш',
       cancelAdvanceDesc: 'Кутилаётган аванс ўчирилади. Давом этилсинми?',
+      cancelOnlineAdvance: 'Ҳаволани бекор қилиш',
+      cancelOnlineAdvanceTitle: 'Click аванс ҳаволасини бекор қилиш',
+      cancelOnlineAdvanceDesc:
+        'Ҳавола ёпилади — мижоз тўламаган бўлса ҳисобга ҳеч нарса тушмайди.',
+      cancelOnlinePaymentTitle: 'Click тўлов ҳаволасини бекор қилиш',
+      onlineAdvancePending: 'Click аванс кутилмоқда',
+      onlineAdvancePendingPayme: 'Payme аванс кутилмоқда',
+      onlinePaymentPending: 'Click тўлови кутилмоқда',
       advanceCollectedLabel: 'Аванс олинди',
       advancePaidLabel: 'Олдиндан олинган аванс',
       alreadyPaidLabel: 'Қисман тўланган',
+      paidTotalLabel: 'Тўланган',
+      paidCashLabel: 'Нақд',
+      paidClickLabel: 'Click',
       advanceToHandover: 'Кассага топшириладиган аванс',
       advanceDialogTitle: 'Аванс қабул қилиш',
       advanceDialogDescription: 'Мижоздан олиб келиш пайтида олинган олдиндан тўлов. Буюртма ёпилмайди.',
+      advanceUnknownTotalHint:
+        'Буюртма суммаси ҳали аниқ эмас (ўлчаш кутилмоқда) — тахминий аванс суммасини киритинг.',
+      advanceChannelLabel: 'Аванс қандай олинади?',
+      advanceChannelCash: 'Нақд',
+      advanceChannelCashHint: 'Пулни қўлда олинг, кейин кассага топширасиз',
+      advanceChannelClick: 'Click',
+      advanceChannelClickHint: 'Мижозга QR ёки ҳавола беринг',
+      advanceChannelOnline: 'Onlayn to‘lov',
+      advanceChannelOnlineHint: 'Click ёки Payme — мижозга QR ёки havola bering',
+      advanceCashOptional: 'Нақд (ихтиёрий)',
+      advanceClickOptional: 'Онлайн тўлов (ихтиёрий)',
+      advanceMixedHint:
+        'Жами: {{remaining}}. Click ҳаволаси, нақд ёки иккаласини бирга олишингиз мумкин.',
       advanceHint: 'Нақд танланса, пулни корхона кассасига топширасиз. Сумма исталган бўлиши мумкин.',
+      advanceDone: 'Тайёр',
       receiptLabel: 'Чек (квитанция)',
-      receiptHint: 'Click/терминал тўлови чеки — ихтиёрий, расм юклашингиз мумкин',
+      receiptHint: 'Click тўлови чеки — расм юкланг (мажбурий)',
       addDefect: 'Нуқсон киритиш',
       defectAttached: 'Нуқсон бириктирилган',
       defectDialogTitle: 'Нуқсон исботи',
@@ -4946,7 +5100,7 @@ export const uzCyrl: TranslationSchema = {
     summary: {
       cash: 'Нақд (топшириш керак)',
       cashHint: 'Жисмонан кассага берилиши керак',
-      nonCash: 'Click / терминал',
+      nonCash: 'Click',
       nonCashHint: 'Пул ўтган — тўлов тасдиқланиши кутилмоқда',
       orders: 'Буюртмалар',
       paymentsHint: '{{count}} та тўлов (аралаш)',
@@ -5059,7 +5213,7 @@ export const uzCyrl: TranslationSchema = {
     confirmAllDesc: '{{count}} та буюртма · Жами: {{total}}',
     ordersCount: '{{count}} та буюртма',
     driverMeta: '{{orders}} та буюртма',
-    nonCashCount: '{{count}} та click/терминал',
+    nonCashCount: '{{count}} та Click',
     orderDue: 'Буюртма жами',
     partialAllowed: 'Қисман мумкин',
     showDetails: '{{orders}} та буюртма · {{total}} — батафсил',
@@ -5069,7 +5223,7 @@ export const uzCyrl: TranslationSchema = {
     confirmSingleDesc: '#{{order}} буюртма учун {{amount}} ни тасдиқлайсизми?',
     confirmAllTitle: 'Барча нақд тўловларни қабул қилиш',
     confirmAllDriverDesc:
-      '{{driver}} дан жами {{total}} ({{count}} та) нақд тўловни тўлиқ қабул қиляпсизми? Click/терминал алоҳида текширилади.',
+      '{{driver}} дан жами {{total}} ({{count}} та) нақд тўловни тўлиқ қабул қиляпсизми? Click алоҳида текширилади.',
     partial: {
       title: 'Нақд пулни қабул қилиш',
       description:
@@ -5085,7 +5239,7 @@ export const uzCyrl: TranslationSchema = {
       confirmPartial: 'Қисман қабул қилдим',
     },
     digital: {
-      title: 'Click/терминални текшириш',
+      title: 'Clickни текшириш',
       verifiedLabel: 'Ҳақиқий келган сумма',
       confirming: 'Тасдиқланади',
       shortfall: 'Фарқ',
@@ -5124,7 +5278,7 @@ export const uzCyrl: TranslationSchema = {
       totalHint: 'Ходимларда турган барча тўловлар',
       cash: 'Нақд',
       cashHint: 'Жисмонан топширилиши керак; қисман қабул мумкин',
-      nonCash: 'Click / терминал',
+      nonCash: 'Click',
       nonCashHint: 'Чек/кабинетни солиштиринг — фарқ бўлса рад ёки қисман',
       drivers: 'Йиғувчилар',
       ordersCount: '{{count}} та буюртма',
@@ -5290,7 +5444,7 @@ export const uzCyrl: TranslationSchema = {
         debt_cleared: 'Қарз тўлиқ тўланганда',
       },
       modeCollect: 'Тўлов қабул қилиш',
-      modeCollectHint: 'Нақд, Click ёки терминал орқали',
+      modeCollectHint: 'Нақд ёки Click орқали',
       modeWaive: 'Кечиб юбориш',
       modeWaiveHint: '{{amount}} кечилади (лимит ичида)',
       modeWaiveHintAdmin: '{{amount}} — админ: лимитдан ташқари ҳам мумкин',
@@ -5385,17 +5539,33 @@ export const uzCyrl: TranslationSchema = {
     title: 'Хизматлар',
     description: 'Хизматлар ва нархлар рўйхати',
     searchPlaceholder: 'Хизмат номи...',
-    filters: { status: 'Ҳолат' },
+    filters: { status: 'Ҳолат', fulfillmentScope: 'Бажариш доираси' },
     actions: { new: 'Янги хизмат' },
     empty: { title: 'Хизматлар йўқ' },
-    createDialog: { description: 'Хизмат тури ва нархини киритинг' },
+    createDialog: { description: 'Ном, нарх, доира ва ишчи ҳақини киритинг' },
+    sections: {
+      basics: 'Асосий маълумот',
+    },
     fields: {
       name: 'Хизмат номи',
       price: 'Нарх (сўм)',
       unitType: 'Бирлик тури',
+      fulfillmentScope: 'Бажариш доираси',
+      fulfillmentScopeHint:
+        'Бу хизмат қайси буюртмаларда танланади: фақат цех, фақат жойида ёки иккаласи.',
       workerRates: 'Ишчи ҳақи',
       workerRatesHint:
         'Шу хизматни бажарган ходимга ҳар {{unit}} учун тўланадиган ҳақ. Бўш қолдирилса, ходимга бу хизмат учун ҳақ ҳисобланмайди.',
+    },
+    scopes: {
+      both: 'Цехда ва жойида',
+      workshop: 'Фақат цехда',
+      on_site: 'Фақат жойида',
+    },
+    scopeHints: {
+      both: 'Цех ва жойида ювиш буюртмаларида танланади',
+      workshop: 'Фақат цехга олиб келинадиган буюртмаларда',
+      on_site: 'Фақат мижоз манзилида ювиладиган буюртмаларда',
     },
     detail: {
       title: 'Хизмат тафсилоти',
@@ -5404,7 +5574,7 @@ export const uzCyrl: TranslationSchema = {
     },
     edit: {
       title: 'Хизматни таҳрирлаш',
-      description: 'Ном, нарх ва ҳолатни янгиланг',
+      description: 'Ном, нарх, доира ва ҳолатни янгиланг',
     },
     messages: {
       updated: 'Хизмат янгиланди',
@@ -5436,14 +5606,41 @@ export const uzCyrl: TranslationSchema = {
       blocked: 'Блокланган',
     },
     fields: {
-      monthlySalary: 'Белгиланган ойлик (белгиланган ойлик)',
+      monthlySalary: 'Белгиланган ойлик',
       monthlySalaryHint: 'Ихтиёрий. «Иш ҳақи»да даврга пропорсионал қўшилади. 0 = белгиланмаган.',
+      basePay: 'Асосий маош',
       telephonyExtension: 'Ички рақам (телефония)',
       telephonyExtensionHint:
         'Ихтиёрий. IP телефониядаги ички рақам — кирувчи қўнғироқ шу ходимга боғланади.',
     },
     empty: { title: 'Ходимлар йўқ' },
-    createDialog: { description: 'Логин маълумотларини киритинг' },
+    createDialog: {
+      description:
+        'Исм, телефон, парол ва рол — ойлик кейин ходим саҳифасидан тайинланади',
+    },
+    detail: {
+      title: 'Ходим профили',
+      profileCardTitle: 'Шахсий маълумотлар',
+      description: 'Рол, ҳисоб, иш ҳақи ва боғланишлар',
+      blockedBanner: 'Бу ходим блокланган — тизимга кира олмайди.',
+      roleSub: 'Лавозим',
+      accountOpenSub: 'Тизимга кира олади',
+      accountBlockedSub: 'Кириш ёпилган',
+      payWorkOnlySub: 'Фақат бажарилган иш',
+      payMonthlySub: 'Ойлик асоси',
+      payDailySub: 'Кунлик ставка',
+      payUnsetSub: 'Белгиланмаган',
+      onlineSub: 'Ҳозир тизимда',
+    },
+    tabs: {
+      profile: 'Профил',
+      profileHint: 'Исм, телефон, рол ва ҳисоб ҳолати',
+      pay: 'Иш ҳақи',
+      payHint: 'Асосий маош ва иш тарифлари — битта жойдан созланади',
+      telephony: 'Телефония',
+      telephonyHint: 'IP телефония ички рақами',
+      openAccount: 'Ходим ҳисоби',
+    },
     edit: {
       title: 'Ходимни таҳрирлаш',
       description: 'Исм, телефон, рол ва ҳолатни янгиланг',
@@ -5558,6 +5755,11 @@ export const uzCyrl: TranslationSchema = {
       click: 'Click',
       other: 'Бошқа',
     },
+    invoiceStatus: {
+      paid: 'Тўланган',
+      pending: 'Кутилмоқда',
+      cancelled: 'Бекор',
+    },
     confirm: {
       reasonLabel: 'Сабаб (ихтиёрий)',
       reasonPlaceholder: 'Корхона раҳбарига шу матн боради',
@@ -5597,7 +5799,30 @@ export const uzCyrl: TranslationSchema = {
       loadFailed: 'Обуна маълумотини юклаб бўлмади. Саҳифани янгиланг ёки платформа билан боғланинг.',
       contactTitle: 'Тўлов ва обуна бўйича алоқа',
       contactHint:
-        'Муддатни фақат платформа узайтиради. Узайтириш учун қуйидаги рақамларга мурожаат қилинг.',
+        'Муддатни Click орқали ўзингиз узайтиришингиз мумкин (ёқилган бўлса). Ёки қуйидаги рақамларга мурожаат қилинг.',
+      statusDescription: 'Жорий обуна муддати ва ойлик тўлов',
+      invoicesDescription: 'Муваффақиятли қабул қилинган тўловлар',
+      payTitle: 'Обунани тўлаш',
+      payHint:
+        'Тўлов усулини танланг. Click орқали тўлов Click саҳифасида якунланади — муваффақиятли тўловдан кейин обуна автомат узаяди.',
+      payMethodTitle: 'Тўлов усули',
+      payMethodClick: 'Click',
+      payMethodPayme: 'Payme',
+      payMethodSoon: 'Тез орада',
+      payMonths: 'Давр',
+      payMonthsOption: '{{count}} ой',
+      payAmount: 'Сумма',
+      payWithClick: 'Click билан тўлаш',
+      payRedirecting: 'Click очилмоқда…',
+      clickPendingTitle: 'Тўлов тасдиқланмоқда',
+      clickPendingHint:
+        'Click тўловни тасдиқлаши бир неча сония олади. Саҳифани ёпманг — тасдиқ келиши билан муддат янгиланади.',
+      clickConfirmedTitle: 'Тўлов қабул қилинди',
+      clickConfirmedHint:
+        'Обуна муддати узайтирилди. Ёзув қуйидаги тўловлар тарихида кўринади.',
+      clickTimeoutTitle: 'Тасдиқ ҳали келмади',
+      clickTimeoutHint:
+        'Пул ечилган бўлса тўлов бироз кечикиб тасдиқланади — саҳифани кейинроқ янгиланг. Муддат барибир узаймаса, қуйидаги рақамлар орқали боғланинг.',
     },
   },
   platformOutbox: {
@@ -5631,6 +5856,19 @@ export const uzCyrl: TranslationSchema = {
       notifications: 'Билдиришнома',
       quality_follow_up: 'Сифат қўнғироғи',
       sales_follow_up: 'Сотув конверсияси',
+    },
+  },
+  platformPayments: {
+    title: 'Обуна тўловлари',
+    description:
+      'Қайси корхонадан қанча обуна тўлови келганини кўрсатади. Click, қўлда киритилган ва бошқа усуллар шу ерда.',
+    searchPlaceholder: 'Корхона, изоҳ ёки ташқи ID…',
+    empty: 'Ҳозирча обуна тўлови йўқ',
+    stats: {
+      paidAmount: 'Келган пул',
+      paidCount: 'Тўланган',
+      pendingCount: 'Кутилмоқда',
+      cancelledCount: 'Бекор',
     },
   },
   platformAudit: {
@@ -6182,13 +6420,58 @@ export const uzCyrl: TranslationSchema = {
       platformContacts: 'Алоқа',
       platformAi: 'AI ёрдамчи',
       platformSms: 'SMS',
+      platformClick: 'Click',
       telephony: 'Телефония',
+      companyClick: 'Click тўлов',
     },
     groups: {
       personal: 'Шахсий',
       company: 'Корхона',
       integrations: 'Интеграциялар',
       platform: 'Платформа',
+    },
+    companyClick: {
+      title: 'Click онлайн тўлов',
+      description:
+        'Мижоз буюртмани Click орқали тўлайди — пул корхона ҳисобига тушади. Ўчирилса ходим Click ни қўлда ёзади.',
+      guideTitle: 'Қандай улаш',
+      guideDescription:
+        'Ҳар корхона ўз Click Business кабинетини очади. Платформа обуна Click’идан алоҳида.',
+      step1: 'Click Business’da merchant очинг ва шартнома имзоланг.',
+      step2: 'Кабинетдан Merchant ID, Service ID ва secret калитни олинг.',
+      step3: 'Қуйидаги webhook манзилини Click кабинетига қўйинг (Prepare/Complete).',
+      step4: '«Ёқилган» ни уланг ва сақланг — ходимлар QR/ҳавола кўради.',
+      openCabinet: 'Click кабинет',
+      openDocs: 'Ҳужжатлар',
+      manualTitle: 'Ўчирилганда',
+      manualHint:
+        'Онлайн ўчирилса эски тартиб: ходим Click тўловини ёзади, ихтиёрий чек, касса текширади. Нақд + Click аралаш сақланади.',
+      enabled: 'Онлайн Click',
+      enabledHint: 'Ёқилса тўлов QR/ҳавола орқали; ўчирилса қўлда ёзилади.',
+      statusOn: 'Тайёр',
+      statusOff: 'Ўчирилган',
+      merchantId: 'Merchant ID',
+      serviceId: 'Service ID',
+      merchantUserId: 'Merchant user ID',
+      merchantUserIdHint:
+        'Авто-текширув (reconcile) учун керак — кабинетдан олинг',
+      secretKey: 'Secret калит',
+      secretPlaceholder: 'Secretни киритинг',
+      secretPlaceholderSet: 'Киритилган — янгилаш учун ёзинг',
+      clearSecret: 'Secretни ўчириш',
+      webhookUrl: 'Webhook манзили',
+      webhookHint: 'Click кабинетида Prepare ва Complete учун шу URL.',
+      webhookMissing: 'Webhook манзили йўқ — аввал API манзилини созланг',
+      webhookCopied: 'Webhook нусхаланди',
+      webhookCopyFailed: 'Нусхаланмади',
+      unresolvedTitle: 'Якунланмаган Click тўловлар',
+      unresolvedDescription:
+        'Мижоз тўловни бошлаган, лекин тасдиқ етмаган. Аввал Clickдан текширинг; керак бўлса қўлда тасдиқланг ёки ёпинг.',
+      unresolvedEmpty: 'Ҳозирча бундай тўлов йўқ — ҳаммаси жойида.',
+      reconcileAuto: 'Clickдан сўраш',
+      reconcileConfirm: 'Тўланган деб ёзиш',
+      reconcileReject: 'Ёпиш',
+      saved: 'Click созламалари сақланди',
     },
     telephony: {
       title: 'IP телефония',
@@ -6410,6 +6693,47 @@ export const uzCyrl: TranslationSchema = {
         'Ҳозирча сервер муҳитидаги (.env) ESKIZ_* қийматлари ишлатилмоқда. Бу ерга сақлаб, бошқарувни панелдан олиб боринг.',
       saveSms: 'SMS созламаларини сақлаш',
       clearEskizPassword: 'Паролни ўчириш',
+      clickGuideTitle: 'Click ни қандай улаш?',
+      clickGuideDescription:
+        'Тенантлар обуна тўловини Click орқали тўлайди. SHOP API (Prepare/Complete) керак.',
+      clickStep1: 'Click Merchant кабинетда хизмат очинг (юридик шахс)',
+      clickStep2: 'merchant_id, service_id, merchant_user_id ва secret_key ни олинг',
+      clickStep3: 'Пастдаги формага ёзиб «Click тўловини ёқинг»',
+      clickStep4:
+        'Webhook URL ни кабинетдаги Prepare ва Complete майдонларига қўйинг (HTTPS)',
+      clickStep5:
+        'Корхонага ойлик тўлов белгиланг — раҳбар Созламалар → Обуна дан тўлайди',
+      clickOpenCabinet: 'Click кабинети',
+      clickOpenDocs: 'Click ҳужжатлари',
+      clickTitle: 'Click (обуна тўлови)',
+      clickDescription:
+        'Платформа ҳисобига тушадиган SaaS тўлов. Корхона кассасидаги Click билан аралаштирилмасин.',
+      clickEnabled: 'Click тўловини ёқиш',
+      clickEnabledHint:
+        'Ўчирилганда калитлар сақланади, лекин тенант тўлай олмайди',
+      clickStatusOn: 'Ёқилган ва тайёр',
+      clickStatusOff: 'Ҳали тайёр эмас',
+      clickMerchantId: 'Merchant ID',
+      clickServiceId: 'Service ID',
+      clickMerchantUserId: 'Merchant user ID',
+      clickMerchantUserIdHint: 'Ихтиёрий — кабинетдан берилади',
+      clickSecretKey: 'Secret key',
+      clickSecretPlaceholder: 'Secret key ни киритинг',
+      clickSecretHint:
+        'Фақат янги калит киритилганда янгиланади. Тўлиқ калит қайтарилмайди.',
+      clickClearSecret: 'Secret ни ўчириш',
+      clickEnvFallback:
+        'Ҳозирча сервер муҳитидаги (.env) CLICK_* қийматлари ишлатилмоқда. Бу ерга сақлаб, бошқарувни панелдан олиб боринг.',
+      clickWebhookTitle: 'Webhook URL (Prepare + Complete)',
+      clickWebhookHint:
+        'Шу манзилни Click кабинетдаги Prepare ва Complete URL ларига бир хил қўйинг.',
+      clickWebhookMissing: 'Аввал Созламалар → Бот да API манзилини сақланг',
+      clickWebhookCopied: 'Webhook URL нусхаланди',
+      clickWebhookCopyFailed: 'Нусхаланмади — манзилни қўлда белгиланг',
+      clickNeedApiUrl: 'API манзили керак',
+      clickNeedApiUrlBody:
+        'Webhook HTTPS бўлиши шарт. Платформа → Бот → API манзилини сақланг.',
+      clickSave: 'Click созламаларини сақлаш',
       logsTitle: 'AI саволлар журнали',
       logsHint:
         'Сўнгги саволлар (матн қисқартирилган). Кўп сўралган мавзулар билим базасини яхшилаш учун.',
@@ -6447,7 +6771,10 @@ export const uzCyrl: TranslationSchema = {
       supportPhone: 'Техник ёрдам телефони',
       salesPhone: 'Савдо бўлими телефони',
       contactTelegram: 'Telegram алоқа',
-      contactTelegramHint: 'Бот эмас — мижозлар учун алоқа канали (@ ёки username)',
+      contactTelegramHint:
+        'Бот эмас — мижозлар ёзадиган шахсий username (@ билан)',
+      contactTelegramChannel: 'Telegram канал',
+      contactTelegramChannelHint: 'Янгиликлар ва эълонлар канали (@ билан)',
       contactEmail: 'Электрон почта',
       contactInstagram: 'Instagram',
       contactFacebook: 'Facebook',
@@ -6587,6 +6914,11 @@ export const uzCyrl: TranslationSchema = {
             label: 'Йўқотиш тергови',
             hint: 'Қарор шунча кун ичида кутилади. 0 — муддат ва эслатма йўқ.',
             unit: 'кун',
+          },
+          click_link_minutes: {
+            label: 'Click ҳавола муддати',
+            hint: 'Тўланмаса шунча дақиқадан кейин ҳавола ёпилади. 0 — ўзи ёпилмайди.',
+            unit: 'дақиқа',
           },
           urgent_wait_minutes: {
             label: 'Шошилинч кутиши',
@@ -7188,6 +7520,7 @@ export const uzCyrl: TranslationSchema = {
     supportLabel: 'Қўллаб-қувватлаш',
     salesLabel: 'Савдо',
     telegramLabel: 'Telegram',
+    telegramChannelLabel: 'Telegram канал',
     emailLabel: 'Электрон почта',
     instagramLabel: 'Instagram',
     facebookLabel: 'Facebook',
@@ -7259,17 +7592,17 @@ export const uzCyrl: TranslationSchema = {
     when: 'Қачон юборилади?',
     examples: {
       handover_confirmed_digital: {
-        text: 'Click/терминал тўловингиз тасдиқланди',
+        text: 'Click тўловингиз тасдиқланди',
         who: 'Тўловни олган ходим',
-        when: 'Касса Click ёки терминал тўловини тасдиқлаганда',
+        when: 'Касса Click тўловини тасдиқлаганда',
       },
       handover_rejected_debt: {
-        text: 'Click/терминал тузатилди — мижоз қарзи қайтди',
+        text: 'Click тузатилди — мижоз қарзи қайтди',
         who: 'Тўловни йиққан ходим',
         when: 'Кассир кам тўлов ёки хато ёзувни тузатиб, фарқни мижоз қарзига қайтарганда',
       },
       handover_rejected_penalty: {
-        text: 'Click/терминал фарқи — жарима ёзилди',
+        text: 'Click фарқи — жарима ёзилди',
         who: 'Тўловни йиққан ходим',
         when: 'Кассир фирибгарлик/бошқа сабаб билан фарқни ходим ҳисобидан жарима сифатида айирганда',
       },
@@ -7598,6 +7931,26 @@ export const uzCyrl: TranslationSchema = {
         who: 'Ҳисобчи ва раҳбар',
         when: 'Жойида ювувчи мижоздан тўловни қабул қилганда',
       },
+      payment_advance_edited: {
+        text: 'Аванс таҳрирланди',
+        who: 'Ҳисобчи ва раҳбар',
+        when: 'Кутилаётган аванс суммаси ёки усули ўзгарганда',
+      },
+      payment_advance_cancelled: {
+        text: 'Аванс бекор қилинди',
+        who: 'Ҳисобчи ва раҳбар',
+        when: 'Кутилаётган нақд аванс бекор қилинганда',
+      },
+      payment_received_click: {
+        text: 'Мижоз Click орқали тўлади',
+        who: 'Ҳисобчи, раҳбар ва ҳаволани очган ходим',
+        when: 'Онлайн Click тўлови webhook орқали тасдиқланганда',
+      },
+      payment_received_click_advance: {
+        text: 'Мижоз Click орқали аванс тўлади',
+        who: 'Ҳисобчи, раҳбар ва ҳаволани очган ходим',
+        when: 'Онлайн Click аванс тўлови webhook орқали тасдиқланганда',
+      },
       handover_confirmed: {
         text: 'Топширган нақд пулингиз қабул қилинди',
         who: 'Нақдни топширган ҳайдовчи',
@@ -7788,6 +8141,11 @@ export const uzCyrl: TranslationSchema = {
         who: 'Корхона раҳбари',
         when: 'Платформа шартномани бекор қилганда',
       },
+      subscription_payment_cancelled: {
+        text: 'Обуна тўлови бекор қилинди — муддат қайтарилади',
+        who: 'Корхона раҳбари',
+        when: 'Платформа қабул қилинган тўлов ёзувини бекор қилганда',
+      },
       customer_order_closed: {
         text: 'Буюртмангиз якунланди — раҳмат!',
         who: 'Мижоз (SMS/Telegram)',
@@ -7938,6 +8296,8 @@ export const uzCyrl: TranslationSchema = {
     item_rewash_driver_packaged_mine: { title: 'Сиз қадоқлаган буюм мижоздан қайтди — #{{n}}', body: 'Буюм: {{shortId}} · Юборган: {{actor}}' },
     item_rewash_packager_packaged_mine: { title: 'Сиз қадоқлаган буюм қадоқлашда текширувдан ўтмади — #{{n}}', body: 'Буюм: {{shortId}} · Юборган: {{actor}}' },
     payment_received_advance: { title: '{{actor}} авансни қабул қилди — #{{n}}', body: '{{amount}} сўм · Усул: {{method}} · Мижоз: {{customer}}' },
+    payment_received_click: { title: 'Мижоз Click орқали тўлади — #{{n}}', body: '{{amount}} сўм · Мижоз: {{customer}} · Тўлов автоматик қабул қилинди.' },
+    payment_received_click_advance: { title: 'Мижоз Click орқали аванс тўлади — #{{n}}', body: '{{amount}} сўм · Мижоз: {{customer}} · Тўлов автоматик қабул қилинди.' },
     order_closed_debt: { title: 'Буюртма қарз билан ёпилди — #{{n}}', body: 'Жами: {{amount}} сўм · Қарз: {{debt}} сўм' },
     payment_collected_cash: { title: '{{actor}} мижоздан нақд тўлов олди — #{{n}}', body: '{{amount}} сўм · Мижоз: {{customer}} · Нақд пулни қабул қилганда тасдиқланг.' },
     payment_collected_cash_advance: { title: '{{actor}} мижоздан нақд аванс олди — #{{n}}', body: '{{amount}} сўм · Мижоз: {{customer}} · Нақд пулни қабул қилганда тасдиқланг.' },
@@ -7947,6 +8307,16 @@ export const uzCyrl: TranslationSchema = {
     payment_collected_digital_noreceipt_advance: { title: '{{actor}} мижоздан аванс олди — #{{n}}', body: '{{amount}} сўм · Усул: {{method}} · Мижоз: {{customer}} · Чек йўқ — текшириб тасдиқланг.' },
     payment_collected_mixed: { title: '{{actor}} мижоздан аралаш тўлов олди — #{{n}}', body: '{{breakdown}} · Мижоз: {{customer}} · Ҳар бир қисмни алоҳида тасдиқланг.' },
     payment_collected_mixed_cash: { title: '{{actor}} мижоздан аралаш тўлов олди — #{{n}}', body: '{{breakdown}} · Мижоз: {{customer}} · Ҳар бир қисмни алоҳида тасдиқланг. · Нақд пулни ходим кассага топширади.' },
+    payment_advance_cancelled: { title: '{{actor}} авансни бекор қилди — #{{n}}', body: '{{amount}} сўм · Мижоз: {{customer}} · Кутилаётган аванс олиб ташланди.' },
+    payment_advance_edited: { title: '{{actor}} авансни таҳрирлади — #{{n}}', body: '{{amount}} сўм · Усул: {{method}} · Мижоз: {{customer}} · Касса тасдиғидан олдин янгиланди.' },
+    payment_advance_link_created: { title: '{{actor}} Click аванс ҳаволасини очди — #{{n}}', body: '{{amount}} сўм · Мижоз: {{customer}} · Мижоз тўлагач аванс автоматик ёзилади.' },
+    payment_advance_link_edited: { title: '{{actor}} Click аванс суммасини ўзгартирди — #{{n}}', body: '{{amount}} сўм · Мижоз: {{customer}} · Эски ҳавола ўрнига янги сумма.' },
+    payment_advance_link_cancelled: { title: '{{actor}} Click аванс ҳаволасини бекор қилди — #{{n}}', body: '{{amount}} сўм · Мижоз: {{customer}} · Click ҳаволаси ёпилди — пул кирмайди.' },
+    payment_advance_link_expired: { title: 'Click аванс ҳаволасининг муддати ўтди — #{{n}}', body: '{{amount}} сўм · Мижоз: {{customer}} · Тўлов келмади — ҳавола ёпилди.' },
+    payment_link_cancelled: { title: '{{actor}} Click тўлов ҳаволасини бекор қилди — #{{n}}', body: '{{amount}} сўм · Мижоз: {{customer}} · Click ҳаволаси ёпилди — пул кирмайди.' },
+    payment_link_expired: { title: 'Click тўлов ҳаволасининг муддати ўтди — #{{n}}', body: '{{amount}} сўм · Мижоз: {{customer}} · Тўлов келмади — ҳавола ёпилди.' },
+    payment_cancelled: { title: '{{actor}} тўловни бекор қилди — #{{n}}', body: '{{amount}} сўм · Мижоз: {{customer}}' },
+    payment_edited: { title: '{{actor}} тўловни таҳрирлади — #{{n}}', body: '{{amount}} сўм · Усул: {{method}} · Мижоз: {{customer}}' },
     payment_handover_confirmed_digital: { title: '{{method}} тўловингиз тасдиқланди: {{amount}} сўм — #{{n}}', body: 'Тасдиқлаган: {{actor}}' },
     payment_handover_rejected_penalty: { title: '{{method}} фарқи — жарима: {{amount}} сўм — #{{n}}', body: 'Ёзилган: {{claimed}} сўм · Тасдиқланган: {{verified}} сўм · Текширган: {{actor}} · Сабаб: {{rejectReason}} · Сумма ҳисобингиздан айрилди' },
     payment_handover_rejected_debt: { title: '{{method}} тузатилди — {{amount}} сўм мижоз қарзига қайтди — #{{n}}', body: 'Ёзилган: {{claimed}} сўм · Тасдиқланган: {{verified}} сўм · Текширган: {{actor}}' },
@@ -8067,7 +8437,7 @@ export const uzCyrl: TranslationSchema = {
         },
         todayCash: {
           ask: 'Бугун кассага қанча кирим тушди, қайси усулда?',
-          hint: 'Нақд / Click / терминал бўйича кунлик кирим.',
+          hint: 'Нақд / Click бўйича кунлик кирим.',
         },
         topDebt: {
           ask: 'Энг катта қарздорлар ким, муддати ўтганлари қанча?',

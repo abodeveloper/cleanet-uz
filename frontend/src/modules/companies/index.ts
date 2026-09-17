@@ -40,6 +40,7 @@ export {
   useActionAccess,
   useWaiverSettings,
   useInternalRulesEnabled,
+  useTelephonyEnabled,
 } from './hooks/useCompanyBranding';
 export type { WaiverSettings } from './hooks/useCompanyBranding';
 export type {

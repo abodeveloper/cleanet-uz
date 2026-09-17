@@ -7,6 +7,7 @@ import { UserRole } from '../../common/enums';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import {
+  ClickCheckoutDto,
   RenewSubscriptionDto,
   SubscriptionActionDto,
   UpdateSubscriptionDto,
@@ -49,6 +50,41 @@ export class SubscriptionStatusController {
   @ApiOperation({ summary: "Korxonaning obuna to'lovlari tarixi" })
   getInvoices() {
     return this.subscriptions.listMyInvoices();
+  }
+
+  @Post('click/checkout')
+  @AllowWhenLocked()
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Click orqali obuna to‘lash (havola)' })
+  clickCheckout(
+    @Body() dto: ClickCheckoutDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.subscriptions.createClickCheckout(dto, user);
+  }
+}
+
+/**
+ * Platforma tarafi — korxonadan tashqaridagi Click ishlari.
+ *
+ * Alohida controller: bu ro'yxat BITTA korxonaga tegishli emas, u
+ * «yakunlanmagan to'lovlar» navbati (hodisa navbati `/platform/outbox` bilan
+ * bir xil mantiq — aks holda muammo faqat logda qolib ketardi).
+ */
+@ApiTags('Obuna')
+@ApiBearerAuth()
+@Controller('platform/click')
+@UseGuards(RolesGuard)
+@Roles(UserRole.SUPER_ADMIN)
+export class PlatformClickController {
+  constructor(private readonly subscriptions: SubscriptionsService) {}
+
+  @Get('unresolved')
+  @ApiOperation({
+    summary: 'Click boshlagan, lekin yakunlanmagan to‘lovlar',
+  })
+  unresolved() {
+    return this.subscriptions.listUnresolvedClickCheckouts();
   }
 }
 

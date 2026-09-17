@@ -2,7 +2,6 @@ import {
   Wallet,
   Banknote,
   Smartphone,
-  CreditCard,
   Landmark,
   HandCoins,
   Users,
@@ -28,11 +27,10 @@ import { useTranslation } from '@/i18n';
 const MONEY_ACCOUNTS: {
   account: Exclude<LedgerAccount, 'revenue' | 'operating_expense' | 'salary_expense' | 'employee_payable'>;
   icon: typeof Banknote;
-  tone: 'green' | 'blue' | 'violet' | 'teal';
+  tone: 'green' | 'blue' | 'teal';
 }[] = [
   { account: 'cash', icon: Banknote, tone: 'green' },
   { account: 'click', icon: Smartphone, tone: 'blue' },
-  { account: 'terminal', icon: CreditCard, tone: 'violet' },
   { account: 'bank', icon: Landmark, tone: 'teal' },
 ];
 
@@ -89,7 +87,7 @@ export function LedgerPage() {
           {/* Pul hisoblari */}
           <div className="space-y-3">
             <SectionHeading>{t('finance.ledger.moneyTitle')}</SectionHeading>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {MONEY_ACCOUNTS.map((m) => (
                 <FinanceSummaryCard
                   key={m.account}

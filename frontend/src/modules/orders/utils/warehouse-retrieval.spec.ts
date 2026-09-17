@@ -98,7 +98,34 @@ describe('ombordan olib berish — amaldagi sana', () => {
       'async getIntakeCount',
     );
     expect(queue).toContain('deliveryScheduledAt: order.deliveryScheduledAt');
+    expect(queue).toContain('deliveryDriverId: order.deliveryDriverId');
     expect(queue).toContain('deliveryDriverName');
+  });
+
+  it('ombordan rejalashtirish yaratishdagi haydovchini oldindan to‘ldiradi', () => {
+    // setDriverId('') — yaratishdagi «yetkazuvchi ham shu» yo‘qolardi.
+    const card = frontend('pages/tasks/WarehouseCards.tsx');
+    const openSchedule = between(card, 'const openSchedule', 'const handleConfirm');
+    expect(openSchedule).toContain('order.deliveryDriverId');
+    expect(openSchedule).not.toMatch(/setDriverId\(\s*""\s*\)/);
+
+    const mobile = readFileSync(
+      join(__dirname, '../../../../../mobile/app/warehouse.tsx'),
+      'utf8',
+    );
+    expect(mobile).toContain('order.deliveryDriverId ?? ""');
+  });
+
+  it('omborga qo‘yish oldindan tanlangan yetkazish haydovchisini o‘chirmaydi', () => {
+    // Faqat reja vaqti tozalanadi — «shu haydovchi» taklifi qolishi kerak.
+    const delivery = backend('order-delivery.service.ts');
+    const requestStorage = between(
+      delivery,
+      'async requestStorage(',
+      'async confirmStorage(',
+    );
+    expect(requestStorage).toContain('order.deliveryScheduledAt = null');
+    expect(requestStorage).not.toMatch(/order\.deliveryDriverId\s*=\s*null/);
   });
 
   it('filtr, sonlar va tartib bitta SQL ifodadan oziqlanadi', () => {

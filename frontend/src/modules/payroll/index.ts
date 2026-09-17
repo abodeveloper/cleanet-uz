@@ -6,6 +6,7 @@ export * from './group-penalty-lines';
 export * from './compensation-plan-lines';
 export * from './period-range';
 export * from './measure-breakdown';
+export * from './role-pay';
 export { formatWorkShareCount } from './work-share-format';
 export {
   formatQualityScore,

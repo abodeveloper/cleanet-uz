@@ -144,3 +144,17 @@ export class UpdateSubscriptionInvoiceDto {
   @MaxLength(500)
   note?: string;
 }
+
+/** Korxona rahbari Click orqali obuna to‘laydi. */
+export class ClickCheckoutDto {
+  @ApiPropertyOptional({
+    description: 'Necha oy (1–12). Standart — 1.',
+    default: 1,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  months?: number;
+}

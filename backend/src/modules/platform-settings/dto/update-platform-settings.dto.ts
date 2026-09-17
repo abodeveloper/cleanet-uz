@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsInt,
   IsOptional,
   IsString,
@@ -148,31 +149,71 @@ export class UpdatePlatformSettingsDto {
   @MaxLength(512)
   publicApiBaseUrl?: string;
 
-  @ApiPropertyOptional({ example: '+998 71 200 12 34' })
+  @ApiPropertyOptional({
+    description: 'Click orqali obuna to‘lovini yoqish/o‘chirish',
+  })
+  @IsOptional()
+  @Type(() => Boolean)
+  @IsBoolean()
+  clickEnabled?: boolean;
+
+  @ApiPropertyOptional({ description: 'Click merchant_id' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  clickMerchantId?: string;
+
+  @ApiPropertyOptional({ description: 'Click service_id' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  clickServiceId?: string;
+
+  @ApiPropertyOptional({ description: 'Click merchant_user_id' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  clickMerchantUserId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Click secret_key; bo‘sh string = o‘chirish',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  clickSecretKey?: string;
+
+  @ApiPropertyOptional({ example: '+998935221776' })
   @IsOptional()
   @IsString()
   @MaxLength(50)
   supportPhone?: string;
 
-  @ApiPropertyOptional({ example: '+998 90 123 45 67' })
+  @ApiPropertyOptional({ example: '+998935221776' })
   @IsOptional()
   @IsString()
   @MaxLength(50)
   salesPhone?: string;
 
-  @ApiPropertyOptional({ example: 'cleanet_uz' })
+  @ApiPropertyOptional({ example: '@Abbosbek_Ibragimof' })
   @IsOptional()
   @IsString()
   @MaxLength(100)
   contactTelegram?: string;
 
-  @ApiPropertyOptional({ example: 'support@cleanet.uz' })
+  @ApiPropertyOptional({ example: '@cleanet_uz' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  contactTelegramChannel?: string;
+
+  @ApiPropertyOptional({ example: 'abodeveloper2811@gmail.com' })
   @IsOptional()
   @IsString()
   @MaxLength(255)
   contactEmail?: string;
 
-  @ApiPropertyOptional({ example: '@cleanet_uz' })
+  @ApiPropertyOptional({ example: '@cleanet.uz' })
   @IsOptional()
   @IsString()
   @MaxLength(255)
@@ -184,7 +225,7 @@ export class UpdatePlatformSettingsDto {
   @MaxLength(255)
   contactFacebook?: string;
 
-  @ApiPropertyOptional({ example: 'https://cleanet.uz' })
+  @ApiPropertyOptional({ example: 'cleanet.uz' })
   @IsOptional()
   @IsString()
   @MaxLength(255)

@@ -54,6 +54,19 @@ export interface SubscriptionStatusView extends SubscriptionSnapshot {
   status: 'trial' | 'active' | 'suspended' | 'cancelled';
   startedAt: string | null;
   contacts: SubscriptionSupportContacts;
+  /** Oylik narx — Click checkout uchun. */
+  monthlyFee: string | null;
+  /** Click yoqilgan va oylik narx bor. */
+  clickCheckoutAvailable: boolean;
+}
+
+export interface ClickCheckoutResult {
+  invoiceId: string;
+  amount: string;
+  months: number;
+  periodStart: string;
+  periodEnd: string;
+  paymentUrl: string;
 }
 
 export interface SubscriptionInvoice {

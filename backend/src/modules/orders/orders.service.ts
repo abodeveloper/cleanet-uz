@@ -25,6 +25,7 @@ import {
   applyOrderDiscountFromOrder,
   computeItemLineTotal,
 } from '../../common/utils/order-pricing.util';
+import { assertServiceMatchesFulfillment } from '../../common/utils/service-fulfillment.util';
 import { AuthUser } from '../../common/interfaces/auth.interface';
 import { OrderLifecycleService } from '../../common/services/order-lifecycle.service';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
@@ -208,6 +209,10 @@ export class OrdersService {
       let totalAmount = 0;
       const items: OrderItem[] = [];
 
+      const fulfillmentMode =
+        dto.fulfillmentMode ?? OrderFulfillmentMode.WORKSHOP;
+      const isOnSite = fulfillmentMode === OrderFulfillmentMode.ON_SITE;
+
       // Buyum qatorlaridan OLDIN kerak: qator narxi kelishilgan narx
       // (override) ni ham hisobga oladi, aks holda yaratishdagi summa bilan
       // birinchi qayta hisoblashdagi summa bir-biriga to'g'ri kelmasdi.
@@ -225,6 +230,11 @@ export class OrdersService {
         if (!service) {
           throw new NotFoundException('Xizmat topilmadi');
         }
+        assertServiceMatchesFulfillment(
+          service.fulfillmentScope,
+          fulfillmentMode,
+          service.name,
+        );
 
         const area =
           itemDto.area ??
@@ -278,10 +288,6 @@ export class OrdersService {
 
       const discountPercent = (dto.discountPercent ?? 0).toFixed(2);
       const discountValue = (dto.discountValue ?? 0).toFixed(2);
-
-      const fulfillmentMode =
-        dto.fulfillmentMode ?? OrderFulfillmentMode.WORKSHOP;
-      const isOnSite = fulfillmentMode === OrderFulfillmentMode.ON_SITE;
 
       const pickupMode = isOnSite
         ? OrderLogisticsMode.DRIVER

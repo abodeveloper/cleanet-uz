@@ -462,6 +462,30 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         when: "Joyida yuvuvchi mijozdan to'lovni qabul qilganda",
       },
       {
+        id: 'payment_advance_edited',
+        text: 'Avans tahrirlandi',
+        who: 'Hisobchi va rahbar',
+        when: 'Haydovchi yoki sex stoli kutilayotgan avansni o‘zgartirganda',
+      },
+      {
+        id: 'payment_advance_cancelled',
+        text: 'Avans bekor qilindi',
+        who: 'Hisobchi va rahbar',
+        when: 'Kutilayotgan naqd avans bekor qilinganda',
+      },
+      {
+        id: 'payment_received_click',
+        text: 'Mijoz Click orqali to‘ladi',
+        who: 'Hisobchi, rahbar va havolani ochgan xodim',
+        when: 'Onlayn Click to‘lovi webhook orqali tasdiqlanganda',
+      },
+      {
+        id: 'payment_received_click_advance',
+        text: 'Mijoz Click orqali avans to‘ladi',
+        who: 'Hisobchi, rahbar va havolani ochgan xodim',
+        when: 'Onlayn Click avans to‘lovi webhook orqali tasdiqlanganda',
+      },
+      {
         id: 'handover_confirmed',
         text: 'Topshirgan naqd pulingiz qabul qilindi',
         who: 'Naqdni topshirgan haydovchi',
@@ -871,6 +895,12 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
         who: 'Korxona rahbari',
         when: 'Platforma shartnomani bekor qilganda',
       },
+      {
+        id: 'subscription_payment_cancelled',
+        text: 'Obuna to‘lovi bekor qilindi — muddat qaytariladi',
+        who: 'Korxona rahbari',
+        when: 'Platforma qabul qilingan to‘lov yozuvini bekor qilganda',
+      },
     ],
   },
   {
@@ -1029,6 +1059,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   subscription_suspended: 'subscription',
   subscription_resumed: 'subscription',
   subscription_cancelled: 'subscription',
+  subscription_payment_cancelled: 'subscription',
 };
 
 export function topicForType(type: string): NotificationTopicKey | null {

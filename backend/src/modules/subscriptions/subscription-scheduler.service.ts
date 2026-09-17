@@ -22,6 +22,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { CompaniesService } from '../companies/companies.service';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { RoutedNotification } from '../notifications/notification.types';
+import { SubscriptionsService } from './subscriptions.service';
 
 /** Qaysi nuqtalarda ogohlantiriladi (kun). Ro'yxat kamayish tartibida. */
 const NOTICE_THRESHOLDS = [7, 3, 1, 0];
@@ -52,7 +53,30 @@ export class SubscriptionSchedulerService {
     private readonly companyAccess: CompanyAccessService,
     private readonly platformTenant: PlatformTenantService,
     private readonly companies: CompaniesService,
+    private readonly subscriptions: SubscriptionsService,
   ) {}
+
+  /** To‘lanmagan Click urinishlari — ish soatidan mustaqil tozalanadi. */
+  @Cron(CronExpression.EVERY_HOUR)
+  async expireClickDrafts(): Promise<void> {
+    try {
+      const { cancelled, unresolved } =
+        await this.subscriptions.expireStaleClickCheckouts();
+      if (cancelled > 0) {
+        this.logger.log(`Click PENDING bekor qilindi: ${cancelled}`);
+      }
+      // Prepare bo'lgan-u Complete kelmagan: pul olingan bo'lishi mumkin.
+      // Bekor QILINMAYDI — super admin Click kabineti bilan solishtiradi.
+      if (unresolved > 0) {
+        this.logger.warn(
+          `Click tranzaksiyasi yakunlanmagan: ${unresolved} ta — ` +
+            'GET /platform/click/unresolved orqali tekshiring',
+        );
+      }
+    } catch (err) {
+      this.logger.error(`Click PENDING tozalash xatoligi: ${String(err)}`);
+    }
+  }
 
   // Soatiga bir marta uriladi, lekin ish soatida va har bosqichda bir marta
   // ishlaydi — server qayta ishga tushsa ham xabar yo'qolmaydi/takrorlanmaydi.

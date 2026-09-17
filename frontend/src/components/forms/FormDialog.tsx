@@ -40,16 +40,19 @@ function FormDialogErrorAlert<T extends FieldValues>({
   fallbackError?: string;
 }) {
   const { errors } = useFormState({ control });
-  const formError =
-    typeof errors.root?.message === 'string'
+  const rootMessage =
+    typeof errors.root?.message === 'string' && errors.root.type !== 'clickWait'
       ? errors.root.message
-      : typeof errors.lines?.message === 'string'
-        ? errors.lines.message
-        : typeof errors.waiveReason?.message === 'string'
-          ? errors.waiveReason.message
-          : typeof errors.waiveType?.message === 'string'
-            ? errors.waiveType.message
-            : fallbackError;
+      : undefined;
+  const formError =
+    rootMessage ??
+    (typeof errors.lines?.message === 'string'
+      ? errors.lines.message
+      : typeof errors.waiveReason?.message === 'string'
+        ? errors.waiveReason.message
+        : typeof errors.waiveType?.message === 'string'
+          ? errors.waiveType.message
+          : fallbackError);
 
   if (!formError) return null;
 
@@ -58,6 +61,38 @@ function FormDialogErrorAlert<T extends FieldValues>({
       <AlertCircle className="size-4" />
       <AlertDescription>{formError}</AlertDescription>
     </Alert>
+  );
+}
+
+function FormDialogFooter<T extends FieldValues>({
+  form,
+  isSubmitting,
+  loadingLabel,
+  submitLabel,
+  onOpenChange,
+}: {
+  form: UseFormReturn<T>;
+  isSubmitting: boolean;
+  loadingLabel: string;
+  submitLabel: string;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { errors } = useFormState({ control: form.control });
+  const blocked = typeof errors.root?.message === 'string';
+
+  return (
+    <DialogFooter>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => onOpenChange(false)}
+      >
+        Bekor qilish
+      </Button>
+      <Button type="submit" disabled={isSubmitting || blocked}>
+        {isSubmitting ? loadingLabel : submitLabel}
+      </Button>
+    </DialogFooter>
   );
 }
 
@@ -93,18 +128,13 @@ export function FormDialog<T extends FieldValues>({
               {open ? children : null}
               <FormDialogErrorAlert control={form.control} fallbackError={error} />
             </DialogBody>
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-              >
-                Bekor qilish
-              </Button>
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? loadingLabel : submitLabel}
-              </Button>
-            </DialogFooter>
+            <FormDialogFooter
+              form={form}
+              isSubmitting={isSubmitting}
+              loadingLabel={loadingLabel}
+              submitLabel={submitLabel}
+              onOpenChange={onOpenChange}
+            />
           </form>
         </Form>
       </DialogContent>

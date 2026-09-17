@@ -1,5 +1,6 @@
 import { api } from '@/api';
 import type {
+  ClickCheckoutResult,
   CompanySubscription,
   SubscriptionInvoice,
   SubscriptionStatusView,
@@ -18,6 +19,11 @@ export const subscriptionApi = {
   getMyInvoices: () =>
     api
       .get<SubscriptionInvoice[]>('/subscription/invoices')
+      .then((r) => r.data),
+
+  clickCheckout: (data: { months?: number }) =>
+    api
+      .post<ClickCheckoutResult>('/subscription/click/checkout', data)
       .then((r) => r.data),
 
   // ===== Super admin tarafi =====

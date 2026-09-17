@@ -27,6 +27,12 @@ export interface CompanyBranding {
   fieldRules?: CompanyFieldRules;
   /** Ichki tartib-qoidalar bo'limi yoqilganmi. */
   internalRulesEnabled?: boolean;
+  /** IP telefoniya yoqilganmi — xodim ichki raqami shu bayroqqa qaraydi. */
+  telephonyEnabled?: boolean;
+  /** Click onlayn tayyor — QR/havola; aks holda qo‘lda Click. */
+  clickOnlineReady?: boolean;
+  /** Muddat sozlamalari (Click havola TTL va boshqalar). */
+  timingRules?: Record<string, number>;
 }
 
 export function useCompanyBranding() {
@@ -135,4 +141,15 @@ export function useCompanyFieldRules(): CompanyFieldRules | undefined {
 export function useInternalRulesEnabled(): boolean {
   const { data } = useCompanyBranding();
   return data?.internalRulesEnabled !== false;
+}
+
+/**
+ * IP telefoniya yoqilganmi.
+ *
+ * Yuklanmaguncha `false` — ichki raqam maydoni o'z-o'zidan paydo bo'lmasin
+ * (telefoniya o'chirilgan korxonada soxta sozlama ko'rinmasin).
+ */
+export function useTelephonyEnabled(): boolean {
+  const { data } = useCompanyBranding();
+  return data?.telephonyEnabled === true;
 }

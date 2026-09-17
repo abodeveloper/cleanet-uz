@@ -174,10 +174,6 @@ export function CashierDashboard() {
             label={t('payment.click')}
             value={formatMoney(money.revenueByMethod.click)}
           />
-          <StatRow
-            label={t('payment.terminal')}
-            value={formatMoney(money.revenueByMethod.terminal)}
-          />
         </Card>
       ) : null}
 

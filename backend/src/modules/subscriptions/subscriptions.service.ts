@@ -3,8 +3,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, IsNull, LessThan, Not, Repository } from 'typeorm';
 import {
   DomainAuditAction,
   DomainAuditEntityType,
@@ -27,11 +28,17 @@ import {
 import { diffFields, hasChanges } from '../../common/utils/field-diff.util';
 import { Company } from '../../entities/company.entity';
 import { SubscriptionInvoice } from '../../entities/subscription-invoice.entity';
+import {
+  buildClickPaymentUrl,
+  nextClickPrepareId,
+} from '../click/click.util';
 import { CompaniesService } from '../companies/companies.service';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { RoutedNotification } from '../notifications/notification.types';
+import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import {
+  ClickCheckoutDto,
   RenewSubscriptionDto,
   SubscriptionActionDto,
   UpdateSubscriptionDto,
@@ -51,6 +58,8 @@ export class SubscriptionsService {
     private readonly notifications: NotificationsService,
     private readonly recipients: NotificationRecipientsService,
     private readonly companiesService: CompaniesService,
+    private readonly platformSettings: PlatformSettingsService,
+    private readonly config: ConfigService,
   ) {}
 
   // ===== Korxona tarafi =====
@@ -58,27 +67,514 @@ export class SubscriptionsService {
   /** Joriy korxona obunasi — banner va blok ekrani shu javobga tayanadi. */
   async getMyStatus() {
     const companyId = this.tenantService.requireCompanyId();
-    const [snapshot, contacts, company] = await Promise.all([
+    const [snapshot, contacts, company, clickReady] = await Promise.all([
       this.companyAccess.getSnapshot(companyId),
       this.companyAccess.getSupportContacts(),
       this.companyRepo.findOne({
         where: { id: companyId },
-        select: ['id', 'subscriptionStatus', 'subscriptionStartedAt'],
+        select: [
+          'id',
+          'subscriptionStatus',
+          'subscriptionStartedAt',
+          'monthlyFee',
+        ],
       }),
+      this.platformSettings.isClickCheckoutReady(),
     ]);
+
+    const monthlyFee = company?.monthlyFee ? Number(company.monthlyFee) : 0;
 
     return {
       ...snapshot,
       status: company?.subscriptionStatus ?? SubscriptionStatus.TRIAL,
       startedAt: company?.subscriptionStartedAt ?? null,
       contacts,
+      monthlyFee: monthlyFee > 0 ? monthlyFee.toFixed(2) : null,
+      clickCheckoutAvailable: clickReady && monthlyFee > 0,
     };
   }
 
-  /** Korxona rahbari o'z to'lovlari tarixini ko'radi (shaffoflik uchun). */
+  /**
+   * Korxona rahbari o'z to'lovlari tarixini ko'radi (shaffoflik uchun).
+   *
+   * Faqat **to‘langan** yozuvlar: Click «To‘lash» bosilganda PENDING
+   * invoice ochiladi (webhook uchun), lekin bu hali to‘lov emas — uni
+   * tarixda «Kutilmoqda» deb ko‘rsatish «men to‘ladimmi?» chalkashligini
+   * berardi. Super admin kartasida hamma holat ko‘rinadi.
+   */
   listMyInvoices() {
     const companyId = this.tenantService.requireCompanyId();
-    return this.listInvoices(companyId);
+    return this.invoiceRepo.find({
+      where: {
+        companyId,
+        status: SubscriptionInvoiceStatus.PAID,
+      },
+      order: { periodEnd: 'DESC' },
+      take: 100,
+    });
+  }
+
+  /**
+   * Click checkout: PENDING invoice + my.click.uz havolasi.
+   *
+   * «To‘lash» bosib orqaga qaytganlar uchun HAR safar yangi qator ochilmasin —
+   * ochiq PENDING qayta ishlatiladi (summa o‘zgarsa va Prepare hali
+   * qulflanmagan bo‘lsa yangilanadi). Aks holda eski bekor + yangi ochiladi.
+   */
+  async createClickCheckout(dto: ClickCheckoutDto, actor: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const company = await this.requireCompany(companyId);
+
+    if (company.subscriptionStatus === SubscriptionStatus.CANCELLED) {
+      throw new BadRequestException(
+        'Shartnoma bekor qilingan — onlayn to‘lov ochilmaydi. Platforma bilan bog‘laning.',
+      );
+    }
+
+    const clickReady = await this.platformSettings.isClickCheckoutReady();
+    if (!clickReady) {
+      throw new BadRequestException(
+        'Click to‘lov hozircha yoqilmagan. Platforma bilan bog‘laning.',
+      );
+    }
+
+    const monthlyFee = Number(company.monthlyFee ?? 0);
+    if (!(monthlyFee > 0)) {
+      throw new BadRequestException(
+        'Oylik to‘lov belgilangan emas. Platforma bilan bog‘laning.',
+      );
+    }
+
+    const months = dto.months ?? 1;
+    const amount = monthlyFee * months;
+    const amountStr = amount.toFixed(2);
+    const now = new Date();
+    const current = company.subscriptionExpiresAt;
+    const periodStart =
+      current && current.getTime() > now.getTime() ? current : now;
+    const periodEnd = addPeriod(periodStart, 'month', months);
+    const note = `Click · ${months} oy`;
+
+    const pending = await this.invoiceRepo.find({
+      where: {
+        companyId,
+        status: SubscriptionInvoiceStatus.PENDING,
+        method: SubscriptionPaymentMethod.CLICK,
+      },
+      order: { createdAt: 'DESC' },
+    });
+
+    // Qayta ishlatish: bir xil summa YOKI Prepare hali yo‘q (summani yangilash mumkin).
+    // Prepare qulflangan + boshqa summa → Click Complete summani tekshiradi, yangi qator kerak.
+    const reusable = pending.find(
+      (row) =>
+        Number(row.amount) === amount || row.externalPrepareId == null,
+    );
+
+    let invoice: SubscriptionInvoice;
+    let reused = false;
+
+    if (reusable) {
+      reused = true;
+      for (const row of pending) {
+        if (row.id === reusable.id) continue;
+        if (this.isClickPrepared(row)) continue;
+        row.status = SubscriptionInvoiceStatus.CANCELLED;
+        row.note = [row.note, 'yangi urinish']
+          .filter(Boolean)
+          .join(' · ')
+          .slice(0, 500);
+        await this.invoiceRepo.save(row);
+      }
+      const keepPrepare =
+        reusable.externalPrepareId != null &&
+        Number(reusable.amount) === amount;
+      reusable.periodStart = periodStart;
+      reusable.periodEnd = periodEnd;
+      reusable.amount = amountStr;
+      reusable.note = note;
+      reusable.createdById = actor.userId;
+      if (!keepPrepare) {
+        // Summa yangilandi yoki Prepare yo‘q — Click Complete eski izga tayanmasin.
+        reusable.externalPrepareId = null;
+        reusable.externalId = null;
+      }
+      invoice = await this.invoiceRepo.save(reusable);
+    } else {
+      for (const row of pending) {
+        if (this.isClickPrepared(row)) continue;
+        row.status = SubscriptionInvoiceStatus.CANCELLED;
+        row.note = [row.note, 'yangi urinish']
+          .filter(Boolean)
+          .join(' · ')
+          .slice(0, 500);
+        await this.invoiceRepo.save(row);
+      }
+      invoice = await this.invoiceRepo.save(
+        this.invoiceRepo.create({
+          companyId,
+          periodStart,
+          periodEnd,
+          amount: amountStr,
+          method: SubscriptionPaymentMethod.CLICK,
+          status: SubscriptionInvoiceStatus.PENDING,
+          paidAt: null,
+          note,
+          createdById: actor.userId,
+          externalProvider: 'click',
+        }),
+      );
+    }
+
+    const cfg = await this.platformSettings.getClickConfig();
+    const frontendUrl =
+      this.config.get<string>('FRONTEND_URL')?.trim().replace(/\/+$/, '') ||
+      null;
+    const returnUrl = frontendUrl
+      ? `${frontendUrl}/settings?tab=subscription&paid=1`
+      : null;
+
+    const paymentUrl = buildClickPaymentUrl({
+      serviceId: cfg.serviceId as string,
+      merchantId: cfg.merchantId as string,
+      amount: invoice.amount,
+      merchantTransId: invoice.id,
+      returnUrl,
+    });
+
+    if (!reused) {
+      await this.audit(
+        companyId,
+        DomainAuditAction.CREATE,
+        actor,
+        'click_checkout',
+        {
+          invoiceId: invoice.id,
+          amount: invoice.amount,
+          months,
+          periodStart: periodStart.toISOString(),
+          periodEnd: periodEnd.toISOString(),
+        },
+      );
+    }
+
+    return {
+      invoiceId: invoice.id,
+      amount: invoice.amount,
+      months,
+      periodStart: periodStart.toISOString(),
+      periodEnd: periodEnd.toISOString(),
+      paymentUrl,
+    };
+  }
+
+  /**
+   * Click bu qator ustida tranzaksiya BOSHLAGANMI.
+   *
+   * Shunday bo'lsa qator bekor qilinmaydi — na yangi «To‘lash» bosilganda,
+   * na cron'da. Odam «To‘lash» ni bosib, Click oynasini ochiq qoldirib,
+   * orqaga qaytib boshqa muddat tanlashi mumkin; keyin esa eski oynada
+   * to'lovni yakunlaydi. Qator bekor qilingan bo'lsa Complete `-6` oladi va
+   * Click allaqachon yechilgan pulni orqaga qaytaradi — mijoz uchun bu
+   * «to'lov o'tmadi» bo'lib ko'rinadi. Ochiq qoldirilsa esa u aynan
+   * to'lagan davr yoziladi.
+   */
+  private isClickPrepared(invoice: SubscriptionInvoice): boolean {
+    return invoice.externalPrepareId != null;
+  }
+
+  /**
+   * To‘lanmagan Click urinishlari — uzoq ochiq qolmasin.
+   * «To‘lash» bosib qaytganlar PENDING qilib turardi; 24 soatdan keyin bekor.
+   *
+   * **Prepare qilingan qator BEKOR QILINMAYDI (MUHIM).** `external_prepare_id`
+   * bor bo'lsa Click bu yozuv ustida tranzaksiya BOSHLAGAN, ya'ni mijozdan
+   * pul olingan bo'lishi mumkin — faqat Complete callback'i yetib kelmagan
+   * (bizning server tushgan, tarmoq uzilgan). Ilgari cron uni jimgina
+   * CANCELLED qilar va yagona iz yo'qolardi: mijoz to'lagan, obuna
+   * uzaymagan, tekshirish uchun esa hech narsa qolmagan. Endi bunday qator
+   * PENDING bo'lib TURADI va super admin kartasida ko'rinadi — u Click
+   * kabinetidagi tranzaksiya bilan solishtirib, qo'lda hal qiladi.
+   */
+  async expireStaleClickCheckouts(
+    now = new Date(),
+  ): Promise<{ cancelled: number; unresolved: number }> {
+    const cutoff = new Date(
+      now.getTime() - SubscriptionsService.CLICK_PENDING_TTL_MS,
+    );
+    const stale = await this.invoiceRepo.find({
+      where: {
+        status: SubscriptionInvoiceStatus.PENDING,
+        method: SubscriptionPaymentMethod.CLICK,
+        createdAt: LessThan(cutoff),
+      },
+    });
+
+    let cancelled = 0;
+    let unresolved = 0;
+    for (const invoice of stale) {
+      if (invoice.externalPrepareId != null) {
+        unresolved += 1;
+        await this.flagUnresolvedClickCheckout(invoice);
+        continue;
+      }
+      await this.cancelClickPending(invoice.id, 'muddati o‘tdi');
+      cancelled += 1;
+    }
+    return { cancelled, unresolved };
+  }
+
+  /**
+   * Izohga bir MARTA belgi qo'yiladi — cron soatiga bir marta ishlaydi va
+   * har safar qo'shilsa izoh 500 belgigacha shu matn bilan to'lardi.
+   */
+  private async flagUnresolvedClickCheckout(invoice: SubscriptionInvoice) {
+    if (invoice.note?.includes(SubscriptionsService.CLICK_UNRESOLVED_NOTE)) {
+      return;
+    }
+    invoice.note = [invoice.note, SubscriptionsService.CLICK_UNRESOLVED_NOTE]
+      .filter(Boolean)
+      .join(' · ')
+      .slice(0, 500);
+    await this.invoiceRepo.save(invoice);
+  }
+
+  /**
+   * Click tranzaksiyani boshlagan, lekin Complete kelmagan to‘lovlar.
+   * Super admin ular bo‘yicha Click kabinetini solishtiradi.
+   *
+   * Javob ATAYLAB tor: bu tashxis ro'yxati, korxona qatorining o'zi emas.
+   * Qidiruv uchun `clickTransId` — Click kabinetidagi tranzaksiya shu kalit
+   * bilan topiladi.
+   */
+  async listUnresolvedClickCheckouts() {
+    const rows = await this.invoiceRepo.find({
+      where: {
+        status: SubscriptionInvoiceStatus.PENDING,
+        method: SubscriptionPaymentMethod.CLICK,
+        externalPrepareId: Not(IsNull()),
+      },
+      relations: { company: true },
+      order: { createdAt: 'ASC' },
+      take: 200,
+    });
+
+    return rows.map((row) => ({
+      invoiceId: row.id,
+      companyId: row.companyId,
+      companyName: row.company?.name ?? null,
+      amount: row.amount,
+      periodStart: row.periodStart,
+      periodEnd: row.periodEnd,
+      note: row.note,
+      /** Click kabinetida tranzaksiyani shu bo'yicha qidiriladi. */
+      clickTransId: row.externalId,
+      prepareId: row.externalPrepareId,
+      preparedAgo: row.createdAt,
+    }));
+  }
+
+  /** Click PENDING ning maksimal yoshi (to‘lanmasa bekor). */
+  static readonly CLICK_PENDING_TTL_MS = 24 * 60 * 60 * 1000;
+
+  /** Yakunlanmagan Click tranzaksiyasining izohdagi belgisi. */
+  static readonly CLICK_UNRESOLVED_NOTE =
+    'Click tranzaksiyasi yakunlanmagan — tekshirish kerak';
+
+  /** Webhook: PENDING Click invoice (merchant_trans_id = invoice.id). */
+  findClickPendingInvoice(invoiceId: string) {
+    return this.invoiceRepo.findOne({
+      where: {
+        id: invoiceId,
+        status: SubscriptionInvoiceStatus.PENDING,
+        method: SubscriptionPaymentMethod.CLICK,
+      },
+    });
+  }
+
+  /** Webhook: har qanday Click invoice (idempotent complete uchun). */
+  findClickInvoice(invoiceId: string) {
+    return this.invoiceRepo.findOne({
+      where: {
+        id: invoiceId,
+        method: SubscriptionPaymentMethod.CLICK,
+      },
+    });
+  }
+
+  /**
+   * Prepare: prepare_id yoziladi, click_trans_id saqlanadi.
+   *
+   * Qator QULFLANADI: Click bir xil Prepare'ni qayta urishi mumkin va ikki
+   * so'rov bir vaqtda «prepare_id yo'q» deb ko'rsa, ikkita har xil id
+   * yozilardi — keyin Complete'dagi solishtirish tasodifan yiqilardi.
+   */
+  async markClickPrepared(
+    invoiceId: string,
+    clickTransId: string,
+  ): Promise<string> {
+    return this.invoiceRepo.manager.transaction(async (manager) => {
+      const repo = manager.getRepository(SubscriptionInvoice);
+      const invoice = await repo.findOne({
+        where: { id: invoiceId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!invoice) {
+        throw new NotFoundException("To'lov yozuvi topilmadi");
+      }
+      // Takror prepare — eski prepare_id qaytariladi.
+      if (invoice.externalPrepareId) {
+        if (!invoice.externalId) {
+          invoice.externalId = clickTransId;
+          await repo.save(invoice);
+        }
+        return String(invoice.externalPrepareId);
+      }
+      invoice.externalProvider = 'click';
+      invoice.externalId = clickTransId;
+      invoice.externalPrepareId = nextClickPrepareId();
+      await repo.save(invoice);
+      return String(invoice.externalPrepareId);
+    });
+  }
+
+  /** Complete da Click error < 0 — PENDING bekor. */
+  async cancelClickPending(invoiceId: string, reason: string) {
+    const invoice = await this.invoiceRepo.findOne({ where: { id: invoiceId } });
+    if (!invoice || invoice.status !== SubscriptionInvoiceStatus.PENDING) {
+      return;
+    }
+    invoice.status = SubscriptionInvoiceStatus.CANCELLED;
+    invoice.note = [invoice.note, reason].filter(Boolean).join(' · ').slice(0, 500);
+    await this.invoiceRepo.save(invoice);
+  }
+
+  /**
+   * Complete muvaffaqiyat: invoice PAID + obuna muddati uzaytiriladi.
+   * Davr to‘lov paytida qayta hisoblanadi (checkoutdan kechikish bo‘lsa ham).
+   *
+   * HAMMASI BITTA TRANZAKSIYADA va qator QULFLANIB bajariladi. Ilgari
+   * `status === PAID` tekshiruvi qulfsiz o'qishga tayanardi va ikki yo'l
+   * bilan buzilardi:
+   *  • Click javobni kutmay qayta uradi — ikkala so'rov ham PENDING ko'radi
+   *    va muddat IKKI marta uzayadi;
+   *  • `companyRepo.save` o'tib `invoiceRepo.save` yiqilsa, obuna uzaygan-u
+   *    invoice PENDING qolardi — keyingi urinish yana uzaytirardi.
+   * Endi ikkinchi so'rov birinchisining commitini kutadi va PAID ni ko'radi.
+   *
+   * Korxona qatori ham qulflanadi: bitta korxonaning ikki invoice'i bir
+   * vaqtda to'lansa, ikkalasi ham bir xil eski muddatni o'qib, biri
+   * ikkinchisining kunlarini yozib yuborardi.
+   */
+  async confirmClickPayment(invoiceId: string, clickTransId: string) {
+    const outcome = await this.invoiceRepo.manager.transaction(
+      async (manager) => {
+        const invoiceRepo = manager.getRepository(SubscriptionInvoice);
+        const companyRepo = manager.getRepository(Company);
+
+        const invoice = await invoiceRepo.findOne({
+          where: { id: invoiceId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!invoice) {
+          throw new NotFoundException("To'lov yozuvi topilmadi");
+        }
+        if (invoice.status === SubscriptionInvoiceStatus.PAID) {
+          return { invoice, applied: false, periodEnd: invoice.periodEnd };
+        }
+        if (invoice.status !== SubscriptionInvoiceStatus.PENDING) {
+          throw new BadRequestException('Invoice pending emas');
+        }
+
+        const company = await companyRepo.findOne({
+          where: { id: invoice.companyId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!company) {
+          throw new NotFoundException('Korxona topilmadi');
+        }
+
+        const now = new Date();
+        const durationMs =
+          invoice.periodEnd.getTime() - invoice.periodStart.getTime();
+        const current = company.subscriptionExpiresAt;
+        const periodStart =
+          current && current.getTime() > now.getTime() ? current : now;
+        const periodEnd = new Date(periodStart.getTime() + durationMs);
+
+        const before = this.auditSnapshot(company);
+
+        company.subscriptionExpiresAt = periodEnd;
+        company.subscriptionStatus = SubscriptionStatus.ACTIVE;
+        company.subscriptionStartedAt = company.subscriptionStartedAt ?? now;
+        company.isActive = true;
+        company.suspendedAt = null;
+        company.isUnlimited = false;
+
+        invoice.status = SubscriptionInvoiceStatus.PAID;
+        invoice.paidAt = now;
+        invoice.periodStart = periodStart;
+        invoice.periodEnd = periodEnd;
+        invoice.externalProvider = 'click';
+        invoice.externalId = clickTransId;
+        invoice.method = SubscriptionPaymentMethod.CLICK;
+
+        await companyRepo.save(company);
+        await invoiceRepo.save(invoice);
+
+        // Aktyor — to'lovni boshlagan rahbar. Topilmasa NULL: ilgari bu yerda
+        // `company.id` turardi va u `domain_audit_logs.actor_id` (users ga FK)
+        // ni buzardi. `record()` xatoni yutadi, ya'ni to'lov DALILI
+        // jimgina yo'qolardi.
+        const systemActor: AuthUser | null = invoice.createdById
+          ? {
+              userId: invoice.createdById,
+              sub: invoice.createdById,
+              role: UserRole.COMPANY_ADMIN,
+              companyId: invoice.companyId,
+              fullName: 'Click',
+            }
+          : null;
+
+        const after = this.auditSnapshot(company);
+        await this.audit(
+          invoice.companyId,
+          DomainAuditAction.UPDATE,
+          systemActor,
+          'click_paid',
+          {
+            before,
+            after,
+            changes: diffFields(before, after),
+            invoiceId: invoice.id,
+            amount: invoice.amount,
+            clickTransId,
+            periodStart: periodStart.toISOString(),
+            periodEnd: periodEnd.toISOString(),
+          },
+          manager,
+        );
+
+        return { invoice, applied: true, periodEnd };
+      },
+    );
+
+    // Keshni tozalash va xabar — COMMIT dan KEYIN. Tranzaksiya ichida
+    // qilinsa, rollbackda «obuna uzaytirildi» degan yolg'on xabar ketardi.
+    if (!outcome.applied) {
+      return outcome.invoice;
+    }
+
+    this.companyAccess.invalidate(outcome.invoice.companyId);
+
+    await this.notifyAdmins(
+      outcome.invoice.companyId,
+      'subscription_renewed',
+      'Obuna uzaytirildi',
+      `Yangi tugash sanasi: ${businessDateLabel(outcome.periodEnd)}. Click orqali to‘lov qabul qilindi.`,
+    );
+
+    return outcome.invoice;
   }
 
   // ===== Super admin tarafi =====
@@ -398,6 +894,7 @@ export class SubscriptionsService {
 
     const company = await this.requireCompany(companyId);
     const before = this.auditSnapshot(company);
+    const wasPaid = invoice.status === SubscriptionInvoiceStatus.PAID;
 
     invoice.status = SubscriptionInvoiceStatus.CANCELLED;
     await this.invoiceRepo.save(invoice);
@@ -443,6 +940,26 @@ export class SubscriptionsService {
       rolledBack,
       reason: dto.reason?.trim() || null,
     });
+
+    // To‘langan yozuv bekor qilinsa rahbar bilishi shart — aks holda
+    // «Obuna uzaytirildi» xabari qolib, bekor haqida jim qolardi.
+    if (wasPaid) {
+      const amountLabel = `${Number(invoice.amount).toLocaleString('uz-UZ')} so‘m`;
+      const expiry = company.subscriptionExpiresAt;
+      const bodyParts = [
+        `${amountLabel} to‘lov bekor qilindi.`,
+        expiry
+          ? `Yangi tugash sanasi: ${businessDateLabel(expiry)}.`
+          : 'Obuna muddati qaytarildi.',
+        dto.reason?.trim() ? `Sabab: ${dto.reason.trim()}` : null,
+      ].filter(Boolean);
+      await this.notifyAdmins(
+        companyId,
+        'subscription_payment_cancelled',
+        'Obuna to‘lovi bekor qilindi',
+        bodyParts.join(' '),
+      );
+    }
 
     return this.getCompanySubscription(companyId);
   }
@@ -681,19 +1198,23 @@ export class SubscriptionsService {
   private audit(
     companyId: string,
     action: DomainAuditAction,
-    actor: AuthUser,
+    actor: AuthUser | null,
     note: string,
     snapshot: Record<string, unknown>,
+    manager?: EntityManager,
   ) {
-    return this.domainAudit.record({
-      entityType: DomainAuditEntityType.SUBSCRIPTION,
-      entityId: companyId,
-      action,
-      actor,
-      note,
-      snapshot,
-      // Super adminda tenant konteksti yo'q — yozuv maqsad korxonaga tegishli.
-      companyId,
-    });
+    return this.domainAudit.record(
+      {
+        entityType: DomainAuditEntityType.SUBSCRIPTION,
+        entityId: companyId,
+        action,
+        actor,
+        note,
+        snapshot,
+        // Super adminda tenant konteksti yo'q — yozuv maqsad korxonaga tegishli.
+        companyId,
+      },
+      manager,
+    );
   }
 }

@@ -6,7 +6,11 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { DomainAuditAction, DomainAuditEntityType } from '../../common/enums';
+import {
+  DomainAuditAction,
+  DomainAuditEntityType,
+  ServiceFulfillmentScope,
+} from '../../common/enums';
 import { TenantService } from '../../common/services/tenant.service';
 import { DomainAuditService } from '../../common/services/domain-audit.service';
 import {
@@ -34,6 +38,7 @@ export class ServicesService {
       name: service.name,
       pricePerUnit: service.pricePerUnit,
       unitType: service.unitType,
+      fulfillmentScope: service.fulfillmentScope,
       washerRate: service.washerRate,
       packagerRate: service.packagerRate,
       onSiteWasherRate: service.onSiteWasherRate,
@@ -57,6 +62,12 @@ export class ServicesService {
       qb.andWhere('service.isActive = false');
     }
 
+    if (query.fulfillmentScope) {
+      qb.andWhere('service.fulfillmentScope = :fulfillmentScope', {
+        fulfillmentScope: query.fulfillmentScope,
+      });
+    }
+
     applyListSort(
       qb,
       query.sortBy,
@@ -65,6 +76,7 @@ export class ServicesService {
         name: 'service.name',
         pricePerUnit: 'CAST(service.pricePerUnit AS DECIMAL)',
         unitType: 'service.unitType',
+        fulfillmentScope: 'service.fulfillmentScope',
         isActive: 'service.isActive',
         createdAt: 'service.createdAt',
       },
@@ -103,6 +115,7 @@ export class ServicesService {
       name: dto.name,
       pricePerUnit: dto.pricePerUnit.toString(),
       unitType: dto.unitType,
+      fulfillmentScope: dto.fulfillmentScope ?? ServiceFulfillmentScope.BOTH,
       washerRate: (dto.washerRate ?? 0).toString(),
       packagerRate: (dto.packagerRate ?? 0).toString(),
       onSiteWasherRate: (dto.onSiteWasherRate ?? 0).toString(),
@@ -135,6 +148,7 @@ export class ServicesService {
     Object.assign(service, {
       name: dto.name ?? service.name,
       unitType: dto.unitType ?? service.unitType,
+      fulfillmentScope: dto.fulfillmentScope ?? service.fulfillmentScope,
       isActive: dto.isActive ?? service.isActive,
     });
     const saved = await this.serviceRepo.save(service);
