@@ -11,6 +11,11 @@ yetarli. Uch konteyner ko'tariladi:
 
 HTTPS sertifikati **avtomatik** olinadi va yangilanadi (Let's Encrypt).
 
+> Bu fayl serverni **bir marta** tayyorlash haqida. Har safargi yangi versiya
+> chiqarish — reliz oldidagi guardlar, zaxira, migratsiya, smoke-test,
+> ortga qaytarish va integratsiyalarni ulash — alohida:
+> [`RELEASE.md`](./RELEASE.md).
+
 ---
 
 ## 1. Nima sotib olish kerak
