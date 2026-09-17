@@ -29,7 +29,7 @@ import { AuthUser } from '../../common/interfaces/auth.interface';
 
 /**
  * `repayDebt` — mijoz qarzini to'lash mantiqi (FIFO taqsimot, kechish, qayta
- * hisoblash) uchun integration testlar. Alohida `eco_wash_erp_test` bazasiga
+ * hisoblash) uchun integration testlar. Alohida `cleanet_erp_test` bazasiga
  * qarshi ishlaydi — real ma'lumotga tegmaydi.
  *
  * Postgres ishlab turishi kerak (docker-compose). Ulanish env orqali beriladi,
@@ -40,7 +40,7 @@ const DB = {
   port: Number(process.env.DB_PORT ?? 5433),
   username: process.env.DB_USERNAME ?? 'postgres',
   password: process.env.DB_PASSWORD ?? 'postgres',
-  database: process.env.TEST_DB_NAME ?? 'eco_wash_erp_test',
+  database: process.env.TEST_DB_NAME ?? 'cleanet_erp_test',
 };
 
 const COMPANY_A = '11111111-1111-1111-1111-111111111111';

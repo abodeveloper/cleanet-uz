@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────
-# SmartWash ERP — bitta serverdagi to'liq production stack.
+# Cleanet — bitta serverdagi to'liq production stack.
 # Ishga tushirish:  cd deploy && docker compose up -d --build
 #
 # Uch konteyner:
@@ -7,7 +7,7 @@
 #   backend  — NestJS API (tashqariga ochiq emas, faqat web orqali)
 #   web      — Caddy: HTTPS + frontend statikasi + /api proksisi
 # ─────────────────────────────────────────────────────────────
-name: smartwash
+name: cleanet
 
 services:
   postgres:

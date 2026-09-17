@@ -3,8 +3,8 @@ import type { JwtSignOptions } from '@nestjs/jwt';
 
 /** Productionda ishlatilishi taqiqlangan ma'lum (namuna) sirlar. */
 const INSECURE_SECRETS = new Set([
-  'smartwash-dev-secret',
-  'smartwash-dev-secret-change-in-production',
+  'cleanet-dev-secret',
+  'cleanet-dev-secret-change-in-production',
 ]);
 
 /**

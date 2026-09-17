@@ -54,8 +54,6 @@ export const useAuthStore = create<AuthState>()(
         set({ token: null, user: null });
       },
     }),
-    // Kalit ataylab 'smartwash-' bo'lib qoladi: brend nomi o'zgargani bilan
-    // uni almashtirish saqlangan holatni yo'qotadi (CLAUDE.md — «Brend nomi»).
-    { name: 'smartwash-auth' },
+    { name: 'cleanet-auth' },
   ),
 );

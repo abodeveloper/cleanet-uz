@@ -46,8 +46,8 @@ export class PlatformSettingsContacts1787100000000 implements MigrationInterface
       SET
         "support_phone" = COALESCE("support_phone", '+998 71 200 12 34'),
         "sales_phone" = COALESCE("sales_phone", '+998 90 123 45 67'),
-        "contact_telegram" = COALESCE("contact_telegram", '@smartwash_uz'),
-        "contact_email" = COALESCE("contact_email", 'support@smartwash.uz'),
+        "contact_telegram" = COALESCE("contact_telegram", '@cleanet_uz'),
+        "contact_email" = COALESCE("contact_email", 'support@cleanet.uz'),
         "working_hours" = COALESCE("working_hours", 'Dushanba – Juma, 09:00 – 18:00'),
         "platform_version" = COALESCE("platform_version", '1.0.0')
       WHERE "id" = 'default'

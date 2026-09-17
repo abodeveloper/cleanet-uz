@@ -6,7 +6,7 @@
 
 A comprehensive Claude Code / Cursor skill for designing professional, polished mobile app interfaces that follow proven design principles from top-tier apps like Airbnb, Duolingo, Spotify, Revolut, and Phantom.
 
-> **SmartWash adaptation:** `SKILL.md` starts with an override that defers to `mobile/AGENTS.md` (NativeWind tokens, Fab lists, no consumer glow/sparkle). Upstream: [ceorkm/mobile-app-ui-design](https://github.com/ceorkm/mobile-app-ui-design).
+> **Cleanet adaptation:** `SKILL.md` starts with an override that defers to `mobile/AGENTS.md` (NativeWind tokens, Fab lists, no consumer glow/sparkle). Upstream: [ceorkm/mobile-app-ui-design](https://github.com/ceorkm/mobile-app-ui-design).
 
 ## Overview
 

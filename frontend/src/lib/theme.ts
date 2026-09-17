@@ -27,7 +27,7 @@ export function applyTheme(mode: ThemeMode) {
 
 export function initThemeFromStorage() {
   try {
-    const raw = localStorage.getItem('smartwash-theme');
+    const raw = localStorage.getItem('cleanet-theme');
     if (!raw) {
       applyTheme('system');
       return;

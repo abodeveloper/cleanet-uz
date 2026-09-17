@@ -3,12 +3,12 @@
 # Kunlik zaxira nusxa: baza + yuklangan fayllar.
 # Cron'ga qo'yish (serverda, root sifatida):
 #   crontab -e
-#   0 2 * * * /opt/eco-wash-erp/deploy/backup.sh >> /var/log/smartwash-backup.log 2>&1
+#   0 2 * * * /opt/cleanet-uz/deploy/backup.sh >> /var/log/cleanet-backup.log 2>&1
 # ─────────────────────────────────────────────────────────────
 set -euo pipefail
 
 DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BACKUP_DIR="${BACKUP_DIR:-/var/backups/smartwash}"
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/cleanet}"
 KEEP_DAYS="${KEEP_DAYS:-14}"
 STAMP="$(date +%Y-%m-%d_%H%M)"
 
@@ -25,8 +25,8 @@ docker compose exec -T postgres \
 
 echo "[$(date)] Yuklangan fayllar zaxirasi"
 docker run --rm \
-  -v smartwash_uploads:/uploads:ro \
-  -v smartwash_recordings:/recordings:ro \
+  -v cleanet_uploads:/uploads:ro \
+  -v cleanet_recordings:/recordings:ro \
   -v "$BACKUP_DIR":/backup \
   alpine tar czf "/backup/files_$STAMP.tar.gz" -C / uploads recordings
 

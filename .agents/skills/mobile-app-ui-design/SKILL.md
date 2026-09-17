@@ -1,15 +1,15 @@
 ---
 name: mobile-app-ui-design
-description: Design high-quality mobile app UI/UX for Expo/React Native and mobile-first screens. Use when designing or polishing mobile screens, onboarding, navigation, thumb-zone layouts, empty/error states, or React Native UI. In the SmartWash eco-wash-erp repo, always defer to mobile/AGENTS.md and existing ~/components/ui — this skill supplies UX laws (thumb zone, 8-pt grid, hierarchy), not a new visual system.
+description: Design high-quality mobile app UI/UX for Expo/React Native and mobile-first screens. Use when designing or polishing mobile screens, onboarding, navigation, thumb-zone layouts, empty/error states, or React Native UI. In the Cleanet (cleanet-uz) repo, always defer to mobile/AGENTS.md and existing ~/components/ui — this skill supplies UX laws (thumb zone, 8-pt grid, hierarchy), not a new visual system.
 ---
 
 # Mobile App UI/UX Design Skill
 
 This skill guides the creation of professional, polished mobile app interfaces that follow proven design principles used by top-tier apps like Airbnb, Duolingo, Spotify, Revolut, and Phantom.
 
-## SmartWash / this repository (OVERRIDES EVERYTHING BELOW)
+## Cleanet / this repository (OVERRIDES EVERYTHING BELOW)
 
-When working in `eco-wash-erp` / `mobile/`, **read and follow `mobile/AGENTS.md` first**. These rules beat consumer-app polish from this skill:
+When working in `cleanet-uz` / `mobile/`, **read and follow `mobile/AGENTS.md` first**. These rules beat consumer-app polish from this skill:
 
 | Rule | Do |
 |------|----|
@@ -157,7 +157,7 @@ Never show a blank search screen. Include:
 
 ## Implementation Notes
 
-### SmartWash / Expo React Native (preferred in this repo)
+### Cleanet / Expo React Native (preferred in this repo)
 - Style with **NativeWind** `className` + theme tokens — match existing screens
 - Icons: `lucide-react-native` (Metro remaps `lucide-react`)
 - Motion: `react-native-reanimated` (not CSS transitions)

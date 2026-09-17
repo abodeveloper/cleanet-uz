@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────
-# SmartWash ERP — backend (NestJS) production image
+# Cleanet — backend (NestJS) production image
 # 1-bosqich: TypeScript'ni kompilyatsiya qilamiz (dev paketlar bilan)
 # 2-bosqich: faqat runtime — kichik va xavfsiz image
 # ─────────────────────────────────────────────────────────────

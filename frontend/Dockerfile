@@ -1,5 +1,5 @@
 # ─────────────────────────────────────────────────────────────
-# SmartWash ERP — frontend (Vite SPA) + Caddy (HTTPS, reverse proxy)
+# Cleanet — frontend (Vite SPA) + Caddy (HTTPS, reverse proxy)
 # Natija: statik fayllarni tarqatuvchi VA /api ni backendga uzatuvchi
 # yagona konteyner. TLS sertifikati avtomatik olinadi.
 # ─────────────────────────────────────────────────────────────

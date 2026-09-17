@@ -17,7 +17,7 @@ export const useLocaleStore = create<LocaleState>()(
       setLocale: (locale) => set({ locale }),
     }),
     {
-      name: 'smartwash-locale',
+      name: 'cleanet-locale',
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (state) => ({ locale: state.locale }),
       onRehydrateStorage: () => () => {

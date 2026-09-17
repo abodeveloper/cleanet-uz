@@ -14,11 +14,11 @@ ataladi (brend nomi bilan emas) va fayllari `brand/` ildizida nomsiz turadi
 chiqilgan ikkinchi variant, ataylab o'chirilmagan. Yangi nom kerak bo'lsa
 `brand/build-lockups.py` dagi `BRANDS` ga qo'shiladi.
 
-**`localStorage` kalitlari (`smartwash-auth`, `-theme`, `-locale`, `-sidebar`,
-`-assistant-thread`, `-login-*`), baza nomi va JWT secret ATAYLAB eski nomda.**
-Ular foydalanuvchiga ko'rinmaydi, o'zgartirilsa esa hamma tizimdan chiqib
-ketadi va til/tema nolga qaytadi. Almashtirish kerak bo'lsa — avval
-migratsiya yozilsin (eski kalitni o'qib, yangisiga ko'chirib, eskisini o'chirish).
+**Ichki identifikatorlar ham «cleanet».** `localStorage` / persist kalitlari
+(`cleanet-auth`, `-theme`, `-locale`, `-sidebar`, `-assistant-thread`,
+`-login-*`), baza nomi (`cleanet_erp`) va JWT namuna sir (`cleanet-dev-secret…`)
+brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
+`cleanet_uploads` …).
 
 ## Texnologiyalar
 - **Backend:** NestJS, TypeScript, TypeORM, PostgreSQL

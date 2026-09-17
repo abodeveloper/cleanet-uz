@@ -14,9 +14,7 @@ export const useSidebarStore = create<SidebarState>()(
       toggle: () => set((s) => ({ collapsed: !s.collapsed })),
       setCollapsed: (collapsed) => set({ collapsed }),
     }),
-    // Kalit ataylab 'smartwash-' bo'lib qoladi: brend nomi o'zgargani bilan
-    // uni almashtirish saqlangan holatni yo'qotadi (CLAUDE.md — «Brend nomi»).
-    { name: 'smartwash-sidebar' },
+    { name: 'cleanet-sidebar' },
   ),
 );
 

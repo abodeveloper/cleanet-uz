@@ -17,7 +17,7 @@ export const AppDataSource = new DataSource({
   port: parseInt(process.env.DB_PORT ?? '5432', 10),
   username: process.env.DB_USERNAME ?? 'postgres',
   password: process.env.DB_PASSWORD ?? 'postgres',
-  database: process.env.DB_NAME ?? 'smartwash_erp',
+  database: process.env.DB_NAME ?? 'cleanet_erp',
   entities: [join(__dirname, 'entities', '*.entity.{ts,js}')],
   // Faqat timestampli migratsiyalar — `*.spec.ts` testlari TypeORM CLI
   // tomonidan yuklanmasin (`describe is not defined`).

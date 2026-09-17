@@ -1,4 +1,4 @@
-# SmartWash ERP — serverga qo'yish (deploy) qo'llanmasi
+# Cleanet — serverga qo'yish (deploy) qo'llanmasi
 
 Bu papkadagi fayllar loyihani **bitta serverda** to'liq ishga tushirish uchun
 yetarli. Uch konteyner ko'tariladi:
@@ -80,8 +80,8 @@ DNS tarqalishini kuting (odatda 5-30 daqiqa). Tekshirish: `dig +short app.siznin
 
 ```bash
 mkdir -p /opt && cd /opt
-git clone <repo-manzili> eco-wash-erp
-cd eco-wash-erp/deploy
+git clone <repo-manzili> cleanet-uz
+cd cleanet-uz/deploy
 
 cp .env.example .env
 nano .env
@@ -103,7 +103,7 @@ Domenlarni ham o'zingiznikiga almashtiring (`APP_DOMAIN`, `API_DOMAIN`,
 ## 5. Ishga tushirish
 
 ```bash
-cd /opt/eco-wash-erp/deploy
+cd /opt/cleanet-uz/deploy
 docker compose up -d --build
 ```
 
@@ -144,10 +144,10 @@ o'zgartirmaydi. Shundan keyin korxonalarni panel orqali qo'shasiz
 ```bash
 crontab -e
 # quyidagi qatorni qo'shing (har kuni soat 02:00 da):
-0 2 * * * /opt/eco-wash-erp/deploy/backup.sh >> /var/log/smartwash-backup.log 2>&1
+0 2 * * * /opt/cleanet-uz/deploy/backup.sh >> /var/log/cleanet-backup.log 2>&1
 ```
 
-Zaxira `/var/backups/smartwash` ga tushadi va 14 kun saqlanadi: baza
+Zaxira `/var/backups/cleanet` ga tushadi va 14 kun saqlanadi: baza
 (`pg_dump`) + yuklangan rasmlar va qo'ng'iroq yozuvlari.
 
 > **Serverning o'zidagi zaxira — zaxira emas.** Kamida haftada bir marta
@@ -155,7 +155,7 @@ Zaxira `/var/backups/smartwash` ga tushadi va 14 kun saqlanadi: baza
 
 **Tiklash:**
 ```bash
-docker compose exec -T postgres pg_restore -U smartwash -d smartwash_erp --clean < db_2026-08-29_0200.dump
+docker compose exec -T postgres pg_restore -U cleanet -d cleanet_erp --clean < db_2026-08-29_0200.dump
 ```
 
 ---
@@ -163,7 +163,7 @@ docker compose exec -T postgres pg_restore -U smartwash -d smartwash_erp --clean
 ## 8. Yangilanish chiqarish
 
 ```bash
-cd /opt/eco-wash-erp
+cd /opt/cleanet-uz
 git pull
 cd deploy
 docker compose up -d --build
@@ -197,7 +197,7 @@ to'g'ridan-to'g'ri ildizga murojaat qiladi.
 docker compose ps                    # holat
 docker compose logs -f backend       # backend loglari
 docker compose restart backend       # qayta ishga tushirish
-docker compose exec postgres psql -U smartwash -d smartwash_erp   # bazaga kirish
+docker compose exec postgres psql -U cleanet -d cleanet_erp   # bazaga kirish
 docker stats                         # resurs sarfi
 df -h                                # disk to'lganini tekshirish
 ```

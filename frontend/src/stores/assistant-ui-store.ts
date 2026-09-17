@@ -204,7 +204,7 @@ export const useAssistantUiStore = create<AssistantUiState>()(
         }),
     }),
     {
-      name: 'smartwash-assistant-thread',
+      name: 'cleanet-assistant-thread',
       version: 1,
       partialize: (s) => ({
         ownerKey: s.ownerKey,

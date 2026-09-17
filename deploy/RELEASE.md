@@ -19,8 +19,8 @@ git status --porcelain          # BO'SH bo'lsin
 git push
 
 # Serverda
-cd /opt/eco-wash-erp/deploy && ./backup.sh
-cd /opt/eco-wash-erp && git pull
+cd /opt/cleanet-uz/deploy && ./backup.sh
+cd /opt/cleanet-uz && git pull
 cd deploy && docker compose up -d --build && docker compose logs -f backend
 ```
 
@@ -102,20 +102,20 @@ Uchta savolga javob toping — ular reliz xavfini belgilaydi:
 ### 2.1. Zaxira. Har safar. Istisnosiz
 
 ```bash
-cd /opt/eco-wash-erp/deploy
+cd /opt/cleanet-uz/deploy
 ./backup.sh
 ```
 
 Skript bazani (`pg_dump --format=custom`) va yuklangan fayllarni
-(`uploads`, `storage`) `/var/backups/smartwash` ga oladi.
+(`uploads`, `storage`) `/var/backups/cleanet` ga oladi.
 
 > **Serverning o'zidagi zaxira — zaxira emas.** Reliz oldidagi nusxani
-> boshqa joyga ham ko'chiring: `scp root@SERVER:/var/backups/smartwash/db_*.dump .`
+> boshqa joyga ham ko'chiring: `scp root@SERVER:/var/backups/cleanet/db_*.dump .`
 
 ### 2.2. Kodni yangilash va qurish
 
 ```bash
-cd /opt/eco-wash-erp
+cd /opt/cleanet-uz
 git pull
 cd deploy
 docker compose up -d --build
@@ -186,7 +186,7 @@ Qaror daraxti oddiy: **migratsiya bo'lganmi?**
 ### 4.1. Migratsiyasiz reliz — faqat kodni qaytaring
 
 ```bash
-cd /opt/eco-wash-erp
+cd /opt/cleanet-uz
 git log --oneline -5           # oldingi ishlagan commit'ni toping
 git checkout <commit>
 cd deploy && docker compose up -d --build
@@ -200,7 +200,7 @@ Migratsiyani orqaga qaytarish **oxirgi chora**, chunki `down()` ma'lumot
 yo'qotishi mumkin va enum qiymatlari qaytarib olinmaydi (ataylab).
 
 ```bash
-cd /opt/eco-wash-erp/deploy
+cd /opt/cleanet-uz/deploy
 docker compose exec backend node node_modules/typeorm/cli.js \
   migration:revert -d dist/src/data-source.js     # BITTA oxirgi migratsiya
 ```
@@ -212,10 +212,10 @@ Keyin kodni ham eski commit'ga qaytaring (4.1).
 Faqat ma'lumot buzilganda. **Reliz paytidagi hamma yangi yozuv yo'qoladi.**
 
 ```bash
-cd /opt/eco-wash-erp/deploy
+cd /opt/cleanet-uz/deploy
 docker compose stop backend
-docker compose exec -T postgres pg_restore -U smartwash -d smartwash_erp --clean \
-  < /var/backups/smartwash/db_2026-09-17_0200.dump
+docker compose exec -T postgres pg_restore -U cleanet -d cleanet_erp --clean \
+  < /var/backups/cleanet/db_2026-09-17_0200.dump
 docker compose start backend
 ```
 
@@ -329,7 +329,7 @@ Nimaga qarash kerak:
   sifat qo'ng'irog'i yetib bormasa **birinchi qaraydigan joy**: holat,
   urinishlar soni va oxirgi xato ko'rinadi, sababni tuzatgach o'sha yerdan
   qayta urinishga qo'yiladi.
-- **Zaxira jurnali** — `/var/log/smartwash-backup.log`. Cron jimgina
+- **Zaxira jurnali** — `/var/log/cleanet-backup.log`. Cron jimgina
   o'lishi mumkin, tekshirmasangiz buni yo'qotish kunida bilasiz.
 - **Disk** — 80% dan oshsa Volume qo'shing yoki yozuvlar saqlash muddatini
   qisqartiring.
@@ -360,7 +360,7 @@ yoki Caddy'da `/api/docs` ni bloklang. Reliz oldidan qaror qabul qiling.
 
 ```bash
 crontab -e
-0 2 * * * /opt/eco-wash-erp/deploy/backup.sh >> /var/log/smartwash-backup.log 2>&1
+0 2 * * * /opt/cleanet-uz/deploy/backup.sh >> /var/log/cleanet-backup.log 2>&1
 ```
 
 14 kun saqlanadi. Provayder snapshot'ini ham yoqing — server butunlay

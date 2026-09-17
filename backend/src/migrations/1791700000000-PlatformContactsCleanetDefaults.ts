@@ -2,7 +2,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 
 /**
  * Cleanet brendi uchun platforma aloqa defaultlari + Telegram kanal maydoni.
- * Eski SmartWash qiymatlari (placeholder / seed) ustiga yoziladi.
+ * Placeholder / seed qiymatlari ustiga yoziladi.
  */
 export class PlatformContactsCleanetDefaults1791700000000
   implements MigrationInterface

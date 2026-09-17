@@ -19,7 +19,7 @@ export const useThemeStore = create<ThemeState>()(
       setTheme: (theme) => set({ theme }),
     }),
     {
-      name: 'smartwash-theme',
+      name: 'cleanet-theme',
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (state) => ({ theme: state.theme }),
       onRehydrateStorage: () => (state) => {
