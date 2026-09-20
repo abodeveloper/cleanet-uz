@@ -723,6 +723,37 @@ export enum PayrollPaymentType {
 }
 
 /**
+ * Xodimga pul QACHON beriladi — haq turidan (`WageType`) va hisob
+ * davridan MUSTAQIL uchinchi o'q.
+ *
+ * Nega alohida: bitta sexda kunlik tarif olib kechqurun pulini oladigan
+ * yuvuvchi ham, kunlik tarif olib oyda bir marta yig'ib oladigan xodim
+ * ham bo'ladi. Ilgari bu ikkisini farqlab bo'lmasdi — `PayGroup` haq
+ * TURINI va yopish jadvalini bitta tushunchaga qamab qo'ygan edi, ya'ni
+ * «qachon to'lanadi» degan savolga javob beradigan joy umuman yo'q edi.
+ *
+ * Ritm hisob-kitobga TEGMAYDI: qoldiq baribir jonli (`pending`), ritm
+ * faqat «bugun kimga to'lash kerak» ro'yxatini tuzadi. Shuning uchun uni
+ * o'zgartirish birorta summani qayta hisoblamaydi.
+ */
+export enum PayoutRhythm {
+  /** Har ish kuni. */
+  DAILY = 'daily',
+  /** Haftada bir — korxona tanlagan kunda (`payout_weekday`). */
+  WEEKLY = 'weekly',
+  /** Oyda ikki marta: 15-kun va oyning oxirgi kuni (avans + yakuniy). */
+  SEMI_MONTHLY = 'semi_monthly',
+  /** Oyda bir — korxona tanlagan kunda (`payout_day`). */
+  MONTHLY = 'monthly',
+  /**
+   * Jadval yo'q — xodim so'raganda to'lanadi. Ro'yxatda CHIQMAYDI,
+   * kassir uni qidirib topadi. «Hech qachon» emas: qoldiq baribir
+   * to'planib turadi.
+   */
+  ON_DEMAND = 'on_demand',
+}
+
+/**
  * Payroll qatoridagi rol — buyum ishchilariga (washer/packager) qo'shimcha
  * haydovchi (driver) ham kiradi. Haydovchi haqi buyurtma summasidan foiz.
  */

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
+  CalendarClock,
   Check,
   Coins,
   Droplets,
@@ -24,6 +25,13 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Switch } from '@/components/ui/switch';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   usePayrollSettings,
   useServiceRates,
@@ -60,6 +68,8 @@ type FormState = {
   operatorCommissionPercent: string;
   operatorPerOrder: string;
   operatorMinOrderAmount: string;
+  payoutWeekday: string;
+  payoutDay: string;
   rewashPenaltyMode: RewashPenaltyMode;
   rewashPenaltyEnabled: boolean;
   rewashPenaltyFixed: string;
@@ -79,6 +89,8 @@ const EMPTY: FormState = {
   operatorCommissionPercent: '',
   operatorPerOrder: '',
   operatorMinOrderAmount: '',
+  payoutWeekday: '1',
+  payoutDay: '5',
   rewashPenaltyMode: 'per_return',
   rewashPenaltyEnabled: false,
   rewashPenaltyFixed: '',
@@ -110,6 +122,8 @@ function formFromSettings(settings: PayrollSettings): FormState {
       settings.operatorMinOrderAmount,
     ),
     rewashPenaltyMode: settings.rewashPenaltyMode ?? 'per_return',
+    payoutWeekday: String(settings.payoutWeekday ?? 1),
+    payoutDay: String(settings.payoutDay ?? 5),
     rewashPenaltyEnabled: settings.rewashPenaltyEnabled ?? false,
     rewashPenaltyFixed: normalizeNumberInputValue(settings.rewashPenaltyFixed),
     rewashFreeQuota: normalizeNumberInputValue(
@@ -422,6 +436,10 @@ function toSettingsPayload(state: FormState): UpdatePayrollSettingsInput {
     operatorCommissionPercent: Number(state.operatorCommissionPercent) || 0,
     operatorPerOrder: Number(state.operatorPerOrder) || 0,
     operatorMinOrderAmount: Number(state.operatorMinOrderAmount) || 0,
+    // Server ham tozalaydi (`normalizePayoutSchedule`) — bu yerdagisi
+    // faqat bo'sh maydon 0 bo'lib ketmasligi uchun.
+    payoutWeekday: Math.min(7, Math.max(1, Number(state.payoutWeekday) || 1)),
+    payoutDay: Math.min(31, Math.max(1, Number(state.payoutDay) || 5)),
     rewashPenaltyMode: state.rewashPenaltyMode,
     rewashPenaltyEnabled: state.rewashPenaltyEnabled,
     rewashPenaltyFixed: Number(state.rewashPenaltyFixed) || 0,
@@ -654,6 +672,50 @@ export function PayrollRatesTab() {
               </div>
             </SettingsPanel>
           )}
+        </CardContent>
+      </Card>
+
+      {/* TO'LOV KUNI — korxonada, RITM esa xodim rejasida. Bir sexda
+          odatda bitta to'lov kuni bo'ladi; uni har bir xodimga qayta
+          yozdirish bekorga ish bo'lardi. */}
+      <Card>
+        <SectionHeader
+          icon={CalendarClock}
+          title={t('payrollSettings.payoutSchedule')}
+          description={t('payrollSettings.payoutScheduleHint')}
+        />
+        <CardContent>
+          <SettingsPanel>
+            <div className="divide-y divide-border/50 dark:divide-white/10">
+              <SettingsFieldRow label={t('payrollSettings.payoutWeekday')}>
+                <Select
+                  value={form.payoutWeekday}
+                  onValueChange={(v) => set({ payoutWeekday: v })}
+                >
+                  <SelectTrigger className="w-44">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[1, 2, 3, 4, 5, 6, 7].map((d) => (
+                      <SelectItem key={d} value={String(d)}>
+                        {t(`payrollSettings.weekday.${d}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </SettingsFieldRow>
+              <SettingsFieldRow label={t('payrollSettings.payoutDay')}>
+                <RateInput
+                  value={form.payoutDay}
+                  onChange={(v) => set({ payoutDay: v })}
+                  suffix={t('payrollSettings.dayOfMonthSuffix')}
+                />
+              </SettingsFieldRow>
+            </div>
+            <p className="px-4 pb-3 text-xs leading-relaxed text-muted-foreground">
+              {t('payrollSettings.payoutDayClampHint')}
+            </p>
+          </SettingsPanel>
         </CardContent>
       </Card>
 

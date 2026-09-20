@@ -5,6 +5,7 @@ export * from './rewash';
 export * from './group-penalty-lines';
 export * from './compensation-plan-lines';
 export * from './period-range';
+export * from './payout-rhythm';
 export * from './measure-breakdown';
 export * from './role-pay';
 export * from './pay-structure';

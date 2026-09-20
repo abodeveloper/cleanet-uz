@@ -589,6 +589,7 @@ export const en: TranslationSchema = {
     moveDown: 'Move down',
   },
   nav: {
+    payday: 'Due today',
     platformOutbox: 'Event queue',
     platformAudit: 'Platform log',
     platformPayments: 'Subscription payments',
@@ -1797,6 +1798,23 @@ export const en: TranslationSchema = {
     },
   },
   payrollSettings: {
+    payoutSchedule: 'Payout day',
+    payoutScheduleHint:
+      'The day is set per company, the rhythm per worker plan. It does not affect any payroll calculation.',
+    payoutWeekday: 'Weekday for the weekly rhythm',
+    payoutDay: 'Day of month for the monthly rhythm',
+    dayOfMonthSuffix: 'day',
+    payoutDayClampHint:
+      'If you pick 31, short months fall back to their last day so the payout is never skipped.',
+    weekday: {
+      '1': 'Monday',
+      '2': 'Tuesday',
+      '3': 'Wednesday',
+      '4': 'Thursday',
+      '5': 'Friday',
+      '6': 'Saturday',
+      '7': 'Sunday',
+    },
     tab: 'Payroll rates',
     title: 'Payroll rates',
     description: 'Manage the team pay model and rates',
@@ -1873,7 +1891,41 @@ export const en: TranslationSchema = {
     baseHint: 'Base pay is set under Employees → compensation plan.',
     note: 'Rates lock when a period closes — later changes do not affect past months.',
   },
+  payday: {
+    title: 'Due today',
+    description: '{{date}} — by payout rhythm',
+    descriptionLoading: 'By payout rhythm',
+    hintTitle: 'No need to wait for a close',
+    hintBody:
+      "The list is built from each worker's payout rhythm, and the balance is always live. Closing a period is a separate bookkeeping step and does not change the balance.",
+    dueCount: 'Workers due',
+    total: 'Total to hand over',
+    amount: 'To hand over',
+    pay: 'Paid',
+    emptyTitle: 'Nothing scheduled for today',
+    emptyBody:
+      'No rhythm falls on today, or there is no balance left. To pay outside the schedule, use the worker account.',
+    openAccounts: 'Worker accounts',
+  },
   compensationPlan: {
+    payoutRhythm: 'When the money is handed over',
+    payoutRhythmHint:
+      'The rhythm does not affect any calculation — it only builds the cashier\'s "Due today" list.',
+    rhythmNextDay: 'Next payout: {{date}}',
+    rhythm: {
+      daily: 'Every day',
+      weekly: 'Once a week',
+      semi_monthly: 'Twice a month',
+      monthly: 'Once a month',
+      on_demand: 'On request',
+    },
+    rhythmHint: {
+      daily: 'The worker appears on the list every day — for those paid daily.',
+      weekly: 'On the weekday chosen by the company (Settings → Payroll).',
+      semi_monthly: 'On the 15th and on the last day of the month — advance and final.',
+      monthly: 'On the day chosen by the company, once a month (Settings → Payroll).',
+      on_demand: 'No schedule — never on the list, the cashier finds them by search. Earnings still accrue.',
+    },
     title: 'Compensation plan',
     open: 'Compensation',
     edit: 'Edit',

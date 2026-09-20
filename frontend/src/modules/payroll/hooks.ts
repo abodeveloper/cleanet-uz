@@ -231,6 +231,17 @@ export function useEmployeeAccounts() {
   });
 }
 
+/**
+ * «Bugun kimga to'lash kerak». Sana berilmasa serverning biznes kuni —
+ * brauzer mintaqasi ro'yxatni siljitmasin.
+ */
+export function usePayday(date?: string) {
+  return useQuery({
+    queryKey: [KEY, 'payday', date ?? 'today'],
+    queryFn: () => payrollApi.payday(date),
+  });
+}
+
 export function useEmployeeAccount(workerId: string | undefined) {
   return useQuery({
     queryKey: [KEY, 'account', workerId],

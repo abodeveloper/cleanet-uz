@@ -30,6 +30,7 @@ import { IncomePage } from '@/pages/finance/IncomePage';
 import { ExpensesPage } from '@/pages/finance/ExpensesPage';
 import { PayrollPage } from '@/pages/PayrollPage';
 import { EmployeeAccountsPage } from '@/pages/EmployeeAccountsPage';
+import { PaydayPage } from '@/pages/PaydayPage';
 import { EmployeeAccountDetailPage } from '@/pages/EmployeeAccountDetailPage';
 import { ReportsOverviewPage } from '@/pages/reports/ReportsOverviewPage';
 import { ReportsOrdersPage } from '@/pages/reports/ReportsOrdersPage';
@@ -370,6 +371,10 @@ function AppRoutes() {
         <Route
           path="payroll"
           element={<GuardedPage path="/payroll" element={<PayrollPage />} />}
+        />
+        <Route
+          path="payroll/payday"
+          element={<GuardedPage path="/payroll" element={<PaydayPage />} />}
         />
         <Route
           path="payroll/accounts"

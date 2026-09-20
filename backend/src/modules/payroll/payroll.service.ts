@@ -28,6 +28,7 @@ import {
   UserRole,
   WorkLogRole,
   WorkLogStatus,
+  PayoutRhythm,
   PayrollPaymentType,
   LedgerRefType,
   FinancialAuditAction,
@@ -74,6 +75,10 @@ import {
 } from './payroll-math';
 import { serviceMatchesFulfillment } from '../../common/utils/service-fulfillment.util';
 import { businessDayEdge } from '../../common/utils/date-range.util';
+import {
+  isPayoutDue,
+  normalizePayoutSchedule,
+} from '../../common/utils/payout-rhythm.util';
 import { CompensationBaseRate } from '../../entities/compensation-base-rate.entity';
 import { PayGroup } from '../../entities/payroll.entity';
 import {
@@ -299,6 +304,7 @@ export class PayrollService {
     return {
       workerId: plan.workerId,
       wageType: plan.wageType,
+      payoutRhythm: plan.payoutRhythm,
       baseMonthly: plan.baseMonthly,
       dailyRate: plan.dailyRate,
       inheritRates: plan.inheritRates,
@@ -1040,6 +1046,60 @@ export class PayrollService {
     };
   }
 
+  /**
+   * «Bugun kimga to'lash kerak» — kassirning kunlik ro'yxati.
+   *
+   * Ro'yxatni RITM tuzadi (`compensation_plans.payout_rhythm`), yopish
+   * emas: qoldiq allaqachon jonli, ya'ni pul berish uchun davr yopilishini
+   * kutish shart emas. Shuning uchun bu yerda hech narsa hisoblanmaydi —
+   * `getAccounts` ning o'zi ishlatiladi va faqat FILTR qo'shiladi.
+   *
+   * Qoldig'i musbat bo'lmagan xodim CHIQMAYDI: kassirning savoli «kimga
+   * pul beraman?», nol qatorlar esa ro'yxatni uzaytirib, javobni ko'mib
+   * tashlardi. `ON_DEMAND` ham chiqmaydi — u jadvalsiz, qidiruv orqali
+   * topiladi.
+   */
+  async getPayday(dateIso?: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const dayKey = dateIso
+      ? this.businessDayKey(businessDayEdge(dateIso, 'start') ?? new Date())
+      : this.businessDayKey(new Date());
+
+    const [accounts, plans, settings] = await Promise.all([
+      this.getAccounts(),
+      this.planRepo.find({ where: { companyId } }),
+      this.getSettings(),
+    ]);
+    const rhythmByWorker = new Map(
+      plans.map((p) => [p.workerId, p.payoutRhythm]),
+    );
+    const schedule = normalizePayoutSchedule({
+      weekday: settings.payoutWeekday,
+      dayOfMonth: settings.payoutDay,
+    });
+
+    const rows = accounts.rows
+      .map((r) => ({
+        ...r,
+        // Rejasi yo'q xodim — default ritm (oylik), `getCompensationPlan`
+        // bilan bir xil. Ro'yxatdan jimgina tushib qolmasin.
+        rhythm: rhythmByWorker.get(r.workerId) ?? PayoutRhythm.MONTHLY,
+      }))
+      .filter(
+        (r) =>
+          Number(r.balance) > 0.009 &&
+          isPayoutDue(r.rhythm, dayKey, schedule),
+      );
+
+    return {
+      date: dayKey,
+      schedule,
+      rows,
+      dueCount: rows.length,
+      total: rows.reduce((s, r) => s + Number(r.balance), 0).toFixed(2),
+    };
+  }
+
   /** Bitta xodim hisobi tafsiloti: hisoblangan/berilgan/qoldiq + tranzaksiyalar. */
   async getAccount(workerId: string) {
     const companyId = this.tenantService.requireCompanyId();
@@ -1492,6 +1552,16 @@ export class PayrollService {
       settings.operatorPerOrder = num(dto.operatorPerOrder)!;
     if (dto.operatorMinOrderAmount !== undefined)
       settings.operatorMinOrderAmount = num(dto.operatorMinOrderAmount)!;
+    // To'lov jadvali — buzuq qiymat bazaga tushsa to'lov kuni hech qachon
+    // kelmas va xodim «bugun to'lanadi» ro'yxatida umuman chiqmasdi.
+    if (dto.payoutWeekday !== undefined || dto.payoutDay !== undefined) {
+      const schedule = normalizePayoutSchedule({
+        weekday: dto.payoutWeekday ?? settings.payoutWeekday,
+        dayOfMonth: dto.payoutDay ?? settings.payoutDay,
+      });
+      settings.payoutWeekday = schedule.weekday;
+      settings.payoutDay = schedule.dayOfMonth;
+    }
     if (dto.rewashPenaltyMode !== undefined)
       settings.rewashPenaltyMode = dto.rewashPenaltyMode;
     if (dto.rewashPenaltyEnabled !== undefined)
@@ -1546,6 +1616,10 @@ export class PayrollService {
         companyId,
         workerId,
         wageType: base > 0 ? WageType.MONTHLY : WageType.NONE,
+        // Sozlanmagan xodim — bugungi xatti-harakat: oy yopilib, keyin
+        // to'lanadi. Ritmni haq TURIDAN taxmin qilmaymiz: kunlik tarif
+        // olib oyda bir marta yig'ib oladigan xodim ham bor.
+        payoutRhythm: PayoutRhythm.MONTHLY,
         baseMonthly: worker.monthlySalary ?? '0',
         inheritRates: true,
         workRatesEnabled: !(base > 0),
@@ -1935,6 +2009,10 @@ export class PayrollService {
         companyId,
         workerId,
         wageType: base > 0 ? WageType.MONTHLY : WageType.NONE,
+        // Sozlanmagan xodim — bugungi xatti-harakat: oy yopilib, keyin
+        // to'lanadi. Ritmni haq TURIDAN taxmin qilmaymiz: kunlik tarif
+        // olib oyda bir marta yig'ib oladigan xodim ham bor.
+        payoutRhythm: PayoutRhythm.MONTHLY,
         baseMonthly: worker.monthlySalary ?? '0',
         inheritRates: true,
         workRatesEnabled: !(base > 0),
@@ -1947,6 +2025,9 @@ export class PayrollService {
     const pct = (v?: number) => (v != null ? v.toFixed(3) : undefined);
 
     if (dto.wageType !== undefined) plan.wageType = dto.wageType;
+    // Ritm haq turidan MUSTAQIL: uni o'zgartirish birorta summani qayta
+    // hisoblamaydi, shuning uchun `recordBaseRateChange` ga ham tushmaydi.
+    if (dto.payoutRhythm !== undefined) plan.payoutRhythm = dto.payoutRhythm;
     if (dto.baseMonthly !== undefined) plan.baseMonthly = num(dto.baseMonthly)!;
     if (dto.dailyRate !== undefined) plan.dailyRate = num(dto.dailyRate)!;
 

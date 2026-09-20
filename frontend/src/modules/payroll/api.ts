@@ -7,6 +7,8 @@ import type {
   PayrollSettings,
   WorkerSelfSummary,
   EmployeeAccounts,
+  PaydayResult,
+  PayoutRhythm,
   EmployeeAccountDetail,
   PaymentType,
   AdjustmentType,
@@ -37,6 +39,10 @@ export interface UpdatePaymentInput {
 }
 
 export interface UpdatePayrollSettingsInput {
+  /** Haftalik ritm kuni: 1 = dushanba … 7 = yakshanba. */
+  payoutWeekday?: number;
+  /** Oylik ritm kuni (qisqa oyda oxirgi kunga qisiladi). */
+  payoutDay?: number;
   payModel: PayrollSettings['payModel'];
   washerPercent: number;
   packagerPercent: number;
@@ -63,6 +69,8 @@ export type UpdateServiceRatesInput = {
 }[];
 
 export interface UpdateCompensationPlanInput {
+  /** Pul qachon beriladi — haq turidan mustaqil. */
+  payoutRhythm?: PayoutRhythm;
   wageType?: WageType;
   baseMonthly?: number;
   dailyRate?: number;
@@ -218,6 +226,12 @@ export const payrollApi = {
 
   accounts: () =>
     api.get<EmployeeAccounts>('/payroll/accounts').then((r) => r.data),
+
+  /** «Bugun to'lanadi» — sanasiz chaqirilsa server bugungi biznes kunini oladi. */
+  payday: (date?: string) =>
+    api
+      .get<PaydayResult>('/payroll/payday', { params: date ? { date } : {} })
+      .then((r) => r.data),
 
   account: (workerId: string) =>
     api

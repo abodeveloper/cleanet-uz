@@ -273,6 +273,16 @@ export class PayrollController {
     return this.payrollService.getAccounts();
   }
 
+  // «Bugun kimga to'lash kerak» — ro'yxatni RITM tuzadi, yopish emas.
+  // Shuning uchun u yopish huquqiga bog'lanmagan: pul berish kassirning
+  // odatiy ishi, davrni muhrlash esa alohida amal (`PAYROLL_CLOSE`).
+  @Get('payday')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: "Bugun to'lanadigan xodimlar (to'lov ritmi bo'yicha)" })
+  payday(@Query('date') date?: string) {
+    return this.payrollService.getPayday(date);
+  }
+
   @Get('accounts/:workerId')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
   @ApiOperation({ summary: 'Bitta xodim hisobi tafsiloti' })

@@ -587,6 +587,7 @@ export const uzLatn = {
     moveDown: 'Pastga',
   },
   nav: {
+    payday: 'Bugun to‘lanadi',
     platformOutbox: 'Hodisa navbati',
     platformAudit: 'Platforma jurnali',
     platformPayments: 'Obuna to‘lovlari',
@@ -1815,6 +1816,23 @@ export const uzLatn = {
     },
   },
   payrollSettings: {
+    payoutSchedule: 'To‘lov kuni',
+    payoutScheduleHint:
+      'Kun korxonada, ritm esa har bir xodim rejasida. Ish haqi hisobiga ta’sir qilmaydi.',
+    payoutWeekday: 'Haftalik ritm kuni',
+    payoutDay: 'Oylik ritm kuni',
+    dayOfMonthSuffix: 'kun',
+    payoutDayClampHint:
+      '31 tanlansa qisqa oyda oxirgi kunga qisiladi — to‘lov kuni yo‘qolmasin.',
+    weekday: {
+      '1': 'Dushanba',
+      '2': 'Seshanba',
+      '3': 'Chorshanba',
+      '4': 'Payshanba',
+      '5': 'Juma',
+      '6': 'Shanba',
+      '7': 'Yakshanba',
+    },
     tab: 'Ish haqi tariflari',
     title: 'Ish haqi tariflari',
     description: 'Jamoa mehnat haqi modeli va stavkalarini boshqaring',
@@ -1891,7 +1909,41 @@ export const uzLatn = {
     baseHint: 'Asosiy maosh «Xodimlar» → ish haqi rejasida belgilanadi.',
     note: 'Stavkalar davr yopilganda qotiriladi — keyingi o‘zgarish o‘tgan oylarga ta’sir qilmaydi.',
   },
+  payday: {
+    title: 'Bugun to‘lanadi',
+    description: '{{date}} — to‘lov ritmi bo‘yicha',
+    descriptionLoading: 'To‘lov ritmi bo‘yicha',
+    hintTitle: 'Yopishni kutish shart emas',
+    hintBody:
+      'Ro‘yxatni xodimning to‘lov ritmi tuzadi, qoldiq esa jonli. Davrni yopish — alohida buxgalteriya amali va u qoldiqni o‘zgartirmaydi.',
+    dueCount: 'Bugun to‘lanadigan xodim',
+    total: 'Jami beriladi',
+    amount: 'Beriladi',
+    pay: 'Berdim',
+    emptyTitle: 'Bugun jadval bo‘yicha to‘lov yo‘q',
+    emptyBody:
+      'Hech kimning ritmi bugunga to‘g‘ri kelmadi yoki qoldiq qolmagan. Jadvaldan tashqari to‘lash kerak bo‘lsa — xodim hisobidan.',
+    openAccounts: 'Xodim hisoblari',
+  },
   compensationPlan: {
+    payoutRhythm: 'Pul qachon beriladi',
+    payoutRhythmHint:
+      'Ritm hisob-kitobga tegmaydi — u faqat kassirning «Bugun to‘lanadi» ro‘yxatini tuzadi.',
+    rhythmNextDay: 'Keyingi to‘lov: {{date}}',
+    rhythm: {
+      daily: 'Har kuni',
+      weekly: 'Haftada bir marta',
+      semi_monthly: 'Oyda ikki marta',
+      monthly: 'Oyda bir marta',
+      on_demand: 'So‘raganda',
+    },
+    rhythmHint: {
+      daily: 'Xodim har kuni ro‘yxatda chiqadi — kunlik ishlab kunlik oladiganlar uchun.',
+      weekly: 'Korxona tanlagan hafta kunida (Sozlamalar → Ish haqi).',
+      semi_monthly: 'Oyning 15-kuni va oxirgi kunida — avans va yakuniy.',
+      monthly: 'Korxona tanlagan kunda, oyda bir marta (Sozlamalar → Ish haqi).',
+      on_demand: 'Jadval yo‘q — ro‘yxatda chiqmaydi, kassir qidirib topadi. Haq baribir to‘planib turadi.',
+    },
     title: 'Ish haqi rejasi',
     open: 'Ish haqi rejasi',
     edit: 'Sozlash',

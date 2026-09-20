@@ -135,6 +135,20 @@ export class PayrollSettings extends BaseTenantEntity {
   })
   operatorMinOrderAmount: string;
 
+  // --- To'lov jadvali (kim qachon oladi — ritm XODIMDA) ---
+  //
+  // Ritm xodim rejasida (`compensation_plans.payout_rhythm`), KUN esa
+  // korxonada: bir sexda odatda bitta to'lov kuni bo'ladi va uni har bir
+  // xodimga qayta yozdirish bekorga ish bo'lardi.
+
+  /** Haftalik ritm uchun: 1 = dushanba … 7 = yakshanba. */
+  @Column({ name: 'payout_weekday', type: 'int', default: 1 })
+  payoutWeekday: number;
+
+  /** Oylik ritm uchun: oyning kuni (qisqa oyda oxirgi kunga qisiladi). */
+  @Column({ name: 'payout_day', type: 'int', default: 5 })
+  payoutDay: number;
+
   /** Qayta yuvish jarimasi usuli (kompaniya bo'yicha). */
   @Column({
     name: 'rewash_penalty_mode',

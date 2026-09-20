@@ -361,7 +361,15 @@ function financeNavGroup(role?: UserRole): NavGroup {
       badgeKey: 'expenseApprove',
     },
     { to: '/debtors', labelKey: 'nav.debtors', icon: Coins },
-    { to: '/payroll', labelKey: 'nav.payroll', icon: Wallet, excludeActivePaths: ['/payroll/accounts'] },
+    // «Bugun to'lanadi» — kassirning kundalik ishi, shuning uchun
+    // yopish ekranidan YUQORIDA turadi.
+    { to: '/payroll/payday', labelKey: 'nav.payday', icon: CalendarClock },
+    {
+      to: '/payroll',
+      labelKey: 'nav.payroll',
+      icon: Wallet,
+      excludeActivePaths: ['/payroll/accounts', '/payroll/payday'],
+    },
     { to: '/payroll/accounts', labelKey: 'nav.employeeAccounts', icon: HandCoins },
   ];
   // Defter balanslari — faqat admin. Moliyaviy audit → Audit guruhiga ko‘chirildi.

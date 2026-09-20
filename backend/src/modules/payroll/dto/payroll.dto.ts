@@ -7,6 +7,7 @@ import {
   IsEnum,
   IsISO8601,
   IsIn,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
@@ -18,7 +19,11 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { PayrollPaymentType, StaffPenaltyType } from '../../../common/enums';
+import {
+  PayoutRhythm,
+  PayrollPaymentType,
+  StaffPenaltyType,
+} from '../../../common/enums';
 import {
   PayModel,
   RewashPenaltyMode,
@@ -101,6 +106,32 @@ export class UpdatePayrollSettingsDto {
   @IsNumber()
   @Min(0)
   operatorMinOrderAmount?: number;
+
+  // To'lov jadvali: ritm XODIMDA (`compensation_plans.payout_rhythm`),
+  // kun esa korxonada — bir sexda odatda bitta to'lov kuni bo'ladi.
+  @ApiPropertyOptional({
+    description: 'Haftalik ritm kuni: 1 = dushanba … 7 = yakshanba',
+    minimum: 1,
+    maximum: 7,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(7)
+  payoutWeekday?: number;
+
+  @ApiPropertyOptional({
+    description: 'Oylik ritm kuni (qisqa oyda oxirgi kunga qisiladi)',
+    minimum: 1,
+    maximum: 31,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(31)
+  payoutDay?: number;
 
   @ApiPropertyOptional({
     description: 'Qayta yuvish jarimasi usuli (kompaniya)',
@@ -236,6 +267,14 @@ export class UpdateCompensationPlanDto {
   @IsOptional()
   @IsEnum(WageType)
   wageType?: WageType;
+
+  @ApiPropertyOptional({
+    enum: PayoutRhythm,
+    description: 'Pul qachon beriladi — haq turidan mustaqil',
+  })
+  @IsOptional()
+  @IsEnum(PayoutRhythm)
+  payoutRhythm?: PayoutRhythm;
 
   @ApiPropertyOptional({ description: 'Oylik baza (oklad)' })
   @IsOptional()

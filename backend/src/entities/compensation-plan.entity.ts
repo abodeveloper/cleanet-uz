@@ -1,6 +1,7 @@
 import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { User } from './user.entity';
+import { PayoutRhythm } from '../common/enums';
 import { PayModel } from './payroll-settings.entity';
 
 /** Baza maosh turi: oylik (proporsional), kunlik yoki yo‘q (faqat ish haqi). */
@@ -54,6 +55,21 @@ export class CompensationPlan extends BaseTenantEntity {
     default: 0,
   })
   dailyRate: string;
+
+  /**
+   * Pul QACHON beriladi — haq turidan MUSTAQIL o'q.
+   * Kunlik tarif olib oyda bir marta oladigan xodim ham, oklad olib
+   * har hafta avans oladigan xodim ham shu ustun bilan ifodalanadi.
+   * Hisob-kitobga tegmaydi: qoldiq baribir jonli.
+   */
+  @Column({
+    name: 'payout_rhythm',
+    type: 'enum',
+    enum: PayoutRhythm,
+    enumName: 'compensation_plans_payout_rhythm_enum',
+    default: PayoutRhythm.MONTHLY,
+  })
+  payoutRhythm: PayoutRhythm;
 
   /**
    * true — o'zgaruvchi stavkalar kompaniya sozlamasidan olinadi.

@@ -766,6 +766,60 @@ aks holda hadlarni qo'shgan odam qoldiqdan boshqa son olardi.
 
 Guard: `modules/payroll/live-balance.spec.ts`.
 
+### To'lov RITMI — haq turidan mustaqil uchinchi o'q (MUHIM)
+
+Ish haqida uchta MUSTAQIL tushuncha bor; ularni aralashtirmang:
+
+| O'q | Nimani hal qiladi | Qayerda |
+|---|---|---|
+| **Haq turi** (`wage_type`) | qancha ishlab topadi | `compensation_plans` |
+| **To'lov ritmi** (`payout_rhythm`) | pul qachon beriladi | `compensation_plans` |
+| **Hisob davri** | buxgalteriya qachon yozadi | `payrolls` (yopish) |
+
+Ilgari ikkinchi o'q umuman YO'Q edi: `PayGroup` haq TURINI va yopish
+jadvalini bitta tushunchaga qamab qo'ygan, ya'ni «kunlik tarif olib oyda
+bir marta yig'ib oladigan» xodimni tizimda ifodalab bo'lmasdi. Bitta
+sexda bir vaqtning o'zida kunlik oladigan yuvuvchi ham, oklad olib har
+hafta avans oladigan xodim ham bo'ladi.
+
+**Ritm hech narsani qayta hisoblamaydi.** Qoldiq baribir jonli
+(`pending`), ritm faqat «Bugun to'lanadi» ro'yxatini tuzadi. Shuning
+uchun uni o'zgartirish birorta summaga tegmaydi va `recordBaseRateChange`
+ga ham tushmaydi (u faqat ASOSIY tarifni versiyalaydi).
+
+**RITM xodimda, KUN korxonada.** `payout_rhythm` — xodim rejasida;
+`payroll_settings.payout_weekday` / `payout_day` — korxonada, chunki bir
+sexda odatda bitta to'lov kuni bo'ladi va uni har bir xodimga qayta
+yozdirish bekorga ish bo'lardi.
+
+**Yagona manba:** `common/utils/payout-rhythm.util.ts` → `isPayoutDue`,
+web/mobil ko'zgusi `frontend/src/modules/payroll/payout-rhythm.ts`.
+Qaror KALENDAR kuni (`YYYY-MM-DD`) ustida — `new Date()` dan hafta kuni
+olinsa mintaqa javobni o'zgartirardi (Toshkentda dushanba bo'lgan payt
+UTC'da hali yakshanba).
+
+- `semi_monthly` — 15-kun va oyning OXIRGI kuni. Qattiq 30/31 yozilsa
+  fevralda yakuniy to'lov kuni umuman kelmasdi.
+- `monthly` — 31 tanlansa qisqa oyda oxirgi kunga QISILADI
+  (`clampDayOfMonth`), aks holda xodim o'sha oylarda ro'yxatga
+  tushmasdi.
+- `on_demand` — jadvalsiz: ro'yxatda CHIQMAYDI, kassir qidirib topadi.
+  «Hech qachon to'lanmaydi» degani emas — haq baribir to'planib turadi.
+- Default `monthly` — bugungi xatti-harakat. Ritm haq TURIDAN taxmin
+  QILINMAYDI: kunlik tarif olib oyda bir marta oladigan xodim ham bor.
+
+**Sahifa `/payroll/payday`** — kassirning kunlik ish joyi: ro'yxat,
+summa va bitta «Berdim» tugmasi. U hech narsa hisoblamaydi va yopishni
+talab qilmaydi, shuning uchun `PAYROLL_CLOSE` huquqiga ham bog'lanmagan.
+Registrdan (`/payroll/accounts`) va yopish ekranidan (`/payroll`)
+ATAYLAB alohida — bu `/orders` (registr) ↔ `/tasks` (ish joyi)
+ajratmasi bilan bir xil mantiq. Qoldig'i musbat bo'lmagan xodim
+ro'yxatga kirmaydi: kassirning savoli «kimga pul beraman?».
+
+Guardlar: `common/utils/payout-rhythm.spec.ts` (backend) va
+`modules/payroll/payout-rhythm.spec.ts` (frontend — ko'zgu hamda
+ritmlar ro'yxati backend enum'i bilan bir xilligini tekshiradi).
+
 ## Ichki tartib-qoidalar — MAZMUN, sozlama emas (MUHIM)
 
 `/rules` — korxonaning ichki tartib-qoidalari va xodim vazifalari. Xodim

@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import {
   Check,
   Briefcase,
+  CalendarClock,
   Coins,
   Layers2,
   Percent,
@@ -41,11 +42,23 @@ import {
   type CompensationServiceRate,
   type UpdateCompensationPlanInput,
   type WageType,
+  type PayoutRhythm,
   type PayModel,
   type ServiceRateRow,
   useBaseRateHistory,
 } from '@/modules/payroll';
 import { addDaysIso, todayIso } from '@/modules/payroll/open-period';
+import {
+  nextPayoutDay,
+  PAYOUT_RHYTHMS,
+} from '@/modules/payroll/payout-rhythm';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
@@ -54,6 +67,7 @@ import { cn } from '@/lib/utils';
 
 type FormState = {
   wageType: WageType;
+  payoutRhythm: PayoutRhythm;
   baseMonthly: string;
   dailyRate: string;
   workRatesEnabled: boolean;
@@ -128,6 +142,9 @@ function formFromPlan(
   const workRatesOn = plan.workRatesEnabled !== false;
   return {
     wageType,
+    // Eski serverda maydon bo'lmasligi mumkin — default oylik, ya'ni
+    // bugungi xatti-harakat (oy yopilib, keyin to'lanadi).
+    payoutRhythm: plan.payoutRhythm ?? 'monthly',
     baseMonthly: normalizeNumberInputValue(plan.baseMonthly),
     dailyRate: normalizeNumberInputValue(plan.dailyRate),
     workRatesEnabled: wageType === 'none' ? true : workRatesOn,
@@ -376,6 +393,15 @@ export function CompensationPlanDialog({
   const [form, setForm] = useState<FormState | null>(() =>
     data ? formFromPlan(data, paySpec.allowWageNone) : null,
   );
+
+  // Tanlangan ritmda keyingi to'lov kuni — jadval KORXONADA
+  // (`payroll_settings`), ritm esa xodimda.
+  const nextRhythmDay = form
+    ? nextPayoutDay(form.payoutRhythm, todayIso(), {
+        weekday: companySettings?.payoutWeekday ?? 1,
+        dayOfMonth: companySettings?.payoutDay ?? 5,
+      })
+    : null;
   const [serviceRateEdits, setServiceRateEdits] = useState<
     Record<string, string>
   >(() => (data ? ratesFromPlan(data).wash : {}));
@@ -550,6 +576,8 @@ export function CompensationPlanDialog({
       : undefined;
 
     const payload: UpdateCompensationPlanInput = {
+      // Ritm haq turidan MUSTAQIL — «faqat ish» xodimda ham saqlanadi.
+      payoutRhythm: form.payoutRhythm,
       wageType: workOnly
         ? 'none'
         : form.wageType === 'none'
@@ -663,6 +691,50 @@ export function CompensationPlanDialog({
                   ) : null}
                 </div>
               ) : null}
+
+              {/* TO'LOV RITMI — haq turidan MUSTAQIL o'q, shuning uchun
+                  «faqat ish» xodimda ham ko'rsatiladi. U birorta summani
+                  o'zgartirmaydi: qoldiq baribir jonli, ritm faqat kassirning
+                  «bugun kimga to'lash kerak» ro'yxatini tuzadi. */}
+              <Panel>
+                <PanelHead
+                  icon={CalendarClock}
+                  title={t('compensationPlan.payoutRhythm')}
+                  hint={t('compensationPlan.payoutRhythmHint')}
+                />
+                <div className="space-y-2 px-4 py-3.5">
+                  <Select
+                    value={form.payoutRhythm}
+                    onValueChange={(v) =>
+                      set({ payoutRhythm: v as PayoutRhythm })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PAYOUT_RHYTHMS.map((r) => (
+                        <SelectItem key={r} value={r}>
+                          {t(`compensationPlan.rhythm.${r}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {t(`compensationPlan.rhythmHint.${form.payoutRhythm}`)}
+                  </p>
+                  {/* KEYINGI to'lov kuni — ritm nomi yolg'iz turganda
+                      («Oyda bir marta») odam korxona qaysi kunni
+                      tanlaganini eslab qolishi kerak bo'lardi. */}
+                  {nextRhythmDay ? (
+                    <p className="text-xs text-muted-foreground">
+                      {t('compensationPlan.rhythmNextDay', {
+                        date: formatDateAbsolute(nextRhythmDay),
+                      })}
+                    </p>
+                  ) : null}
+                </div>
+              </Panel>
 
               {form.wageType !== 'none' ? (
                 <Panel>

@@ -1,5 +1,16 @@
 export type PayModel = 'per_unit' | 'percent';
 export type WageType = 'monthly' | 'daily' | 'none';
+/**
+ * Pul QACHON beriladi — haq turidan (`WageType`) mustaqil uchinchi o'q.
+ * Hisob-kitobga tegmaydi: qoldiq baribir jonli, ritm faqat «bugun kimga
+ * to'lash kerak» ro'yxatini tuzadi.
+ */
+export type PayoutRhythm =
+  | 'daily'
+  | 'weekly'
+  | 'semi_monthly'
+  | 'monthly'
+  | 'on_demand';
 export type PayrollScope = 'period' | 'worker';
 export type RewashPenaltyMode =
   | 'per_return'
@@ -26,6 +37,10 @@ export interface PayrollSettings {
   operatorCommissionPercent: string;
   operatorPerOrder: string;
   operatorMinOrderAmount: string;
+  /** Haftalik ritm kuni: 1 = dushanba … 7 = yakshanba. */
+  payoutWeekday: number;
+  /** Oylik ritm kuni (qisqa oyda oxirgi kunga qisiladi). */
+  payoutDay: number;
   rewashPenaltyMode: RewashPenaltyMode;
   rewashPenaltyEnabled: boolean;
   rewashPenaltyFixed: string;
@@ -91,6 +106,8 @@ export interface CompensationPlan {
   workerName: string;
   workerRole: WorkRole;
   wageType: WageType;
+  /** Pul qachon beriladi — haq turidan mustaqil. */
+  payoutRhythm: PayoutRhythm;
   baseMonthly: string;
   dailyRate: string;
   inheritRates: boolean;
@@ -544,4 +561,23 @@ export interface WorkerActivityDaysResult {
   dayCount: number;
   openDayCount: number;
   days: WorkerActivityDay[];
+}
+
+/**
+ * «Bugun kimga to'lash kerak» — ro'yxatni RITM tuzadi, yopish emas.
+ * Qoldiq allaqachon jonli, ya'ni pul berish uchun davrni yopish shart
+ * emas. Qoldig'i musbat bo'lmagan xodim va `on_demand` ro'yxatga
+ * kirmaydi.
+ */
+export interface PaydayRow extends EmployeeAccountRow {
+  rhythm: PayoutRhythm;
+}
+
+export interface PaydayResult {
+  /** `YYYY-MM-DD` — biznes kuni. */
+  date: string;
+  schedule: { weekday: number; dayOfMonth: number };
+  rows: PaydayRow[];
+  dueCount: number;
+  total: string;
 }
