@@ -153,6 +153,9 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   expense_rejected: Ban,
   loss_case_resolved: Scale,
   loss_case_reopened: RotateCcw,
+  // Yopish — kalendar amali; jarima/mukofot ikonkalaridan ataylab boshqa.
+  payroll_close_due: CalendarClock,
+  payroll_closed_auto: Wallet,
   payroll_penalty_recorded: Scale,
   payroll_bonus_recorded: Gift,
   payroll_penalty_deleted: CircleCheck,

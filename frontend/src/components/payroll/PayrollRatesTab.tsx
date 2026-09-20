@@ -70,6 +70,8 @@ type FormState = {
   operatorMinOrderAmount: string;
   payoutWeekday: string;
   payoutDay: string;
+  closeReminderEnabled: boolean;
+  autoCloseEnabled: boolean;
   rewashPenaltyMode: RewashPenaltyMode;
   rewashPenaltyEnabled: boolean;
   rewashPenaltyFixed: string;
@@ -91,6 +93,8 @@ const EMPTY: FormState = {
   operatorMinOrderAmount: '',
   payoutWeekday: '1',
   payoutDay: '5',
+  closeReminderEnabled: true,
+  autoCloseEnabled: false,
   rewashPenaltyMode: 'per_return',
   rewashPenaltyEnabled: false,
   rewashPenaltyFixed: '',
@@ -124,6 +128,8 @@ function formFromSettings(settings: PayrollSettings): FormState {
     rewashPenaltyMode: settings.rewashPenaltyMode ?? 'per_return',
     payoutWeekday: String(settings.payoutWeekday ?? 1),
     payoutDay: String(settings.payoutDay ?? 5),
+    closeReminderEnabled: settings.closeReminderEnabled ?? true,
+    autoCloseEnabled: settings.autoCloseEnabled ?? false,
     rewashPenaltyEnabled: settings.rewashPenaltyEnabled ?? false,
     rewashPenaltyFixed: normalizeNumberInputValue(settings.rewashPenaltyFixed),
     rewashFreeQuota: normalizeNumberInputValue(
@@ -440,6 +446,8 @@ function toSettingsPayload(state: FormState): UpdatePayrollSettingsInput {
     // faqat bo'sh maydon 0 bo'lib ketmasligi uchun.
     payoutWeekday: Math.min(7, Math.max(1, Number(state.payoutWeekday) || 1)),
     payoutDay: Math.min(31, Math.max(1, Number(state.payoutDay) || 5)),
+    closeReminderEnabled: state.closeReminderEnabled,
+    autoCloseEnabled: state.autoCloseEnabled,
     rewashPenaltyMode: state.rewashPenaltyMode,
     rewashPenaltyEnabled: state.rewashPenaltyEnabled,
     rewashPenaltyFixed: Number(state.rewashPenaltyFixed) || 0,
@@ -714,6 +722,26 @@ export function PayrollRatesTab() {
             </div>
             <p className="px-4 pb-3 text-xs leading-relaxed text-muted-foreground">
               {t('payrollSettings.payoutDayClampHint')}
+            </p>
+            {/* YOPISH — to'lovdan boshqa narsa: buxgalteriya muhri.
+                Eslatma zararsiz, shuning uchun yoqilgan turadi; avtomatik
+                yopish esa moliyaviy yozuv yaratadi va OPT-IN. */}
+            <div className="divide-y divide-border/50 border-t border-border/50 dark:divide-white/10">
+              <SettingsFieldRow label={t('payrollSettings.closeReminder')}>
+                <Switch
+                  checked={form.closeReminderEnabled}
+                  onCheckedChange={(v) => set({ closeReminderEnabled: v })}
+                />
+              </SettingsFieldRow>
+              <SettingsFieldRow label={t('payrollSettings.autoClose')}>
+                <Switch
+                  checked={form.autoCloseEnabled}
+                  onCheckedChange={(v) => set({ autoCloseEnabled: v })}
+                />
+              </SettingsFieldRow>
+            </div>
+            <p className="px-4 pb-3 text-xs leading-relaxed text-muted-foreground">
+              {t('payrollSettings.autoCloseHint')}
             </p>
           </SettingsPanel>
         </CardContent>

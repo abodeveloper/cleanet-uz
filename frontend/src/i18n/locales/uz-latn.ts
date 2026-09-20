@@ -1816,6 +1816,10 @@ export const uzLatn = {
     },
   },
   payrollSettings: {
+    closeReminder: 'O‘tgan oy yopilmasa eslatish',
+    autoClose: 'O‘tgan oyni tizim o‘zi yopsin',
+    autoCloseHint:
+      'Yopish — buxgalteriya muhri, u qoldiqqa tegmaydi: to‘lovni yopishni kutmasdan qilaverasiz. Avtomatik yopish SALARY xarajati va defter yozuvini yaratadi, shuning uchun uni bilib turib yoqing.',
     payoutSchedule: 'To‘lov kuni',
     payoutScheduleHint:
       'Kun korxonada, ritm esa har bir xodim rejasida. Ish haqi hisobiga ta’sir qilmaydi.',
@@ -7869,6 +7873,7 @@ export const uzLatn = {
       expense: 'Chiqim tasdig‘i',
       customer_debt: 'Mijozga: qarz muddati',
       item_removed: 'Buyum chiqarildi / yo‘qoldi',
+      payroll: 'Ish haqi',
       losses: 'Yo‘qotish ishlari',
       security: 'Xavfsizlik',
       subscription: 'Obuna',
@@ -8308,6 +8313,16 @@ export const uzLatn = {
         who: 'Chiqimni kiritgan va cho‘ntagidan to‘lagan xodim',
         when: 'Chiqim sabab bilan rad etilganda',
       },
+      payroll_close_due: {
+        text: 'O‘tgan oy hali yopilmagan',
+        who: 'Oylikni yopish huquqi bor xodimlar',
+        when: 'O‘tgan oyda birorta yopish bo‘lmasa (kuniga bir marta)',
+      },
+      payroll_closed_auto: {
+        text: 'Oylik avtomatik yopildi',
+        who: 'Oylikni yopish huquqi bor xodimlar',
+        when: '«Avtomatik yopish» yoqilgan bo‘lsa, tizim yopgach',
+      },
       loss_case_overdue: {
         text: 'Yo‘qotish ishi muddati o‘tdi',
         who: 'Mas’ul xodim va rahbar',
@@ -8562,6 +8577,8 @@ export const uzLatn = {
     payroll_bonus_recorded: { title: '{{actor}} sizga mukofot yozdi: {{amount}} so\'m', body: 'Sabab: {{note}}' },
     payroll_penalty_deleted: { title: '{{actor}} sizdagi jarimani olib tashladi: {{amount}} so\'m', body: 'Turi: {{penaltyType}} · Sabab: {{note}} · Summa hisobingizga qaytarildi' },
     payroll_bonus_deleted: { title: '{{actor}} sizdagi mukofotni olib tashladi: {{amount}} so\'m', body: 'Sabab: {{note}} · Summa hisobingizdan ayrildi' },
+    payroll_close_due: { title: 'O\'tgan oy hali yopilmagan', body: 'Davr: {{periodFrom}} — {{periodTo}} · Ish haqini yoping' },
+    payroll_closed_auto: { title: 'Oylik avtomatik yopildi', body: 'Davr: {{periodFrom}} — {{periodTo}} · Tekshirib chiqing' },
     loss_case_overdue: { title: 'Yo\'qotish ishi muddati o\'tdi — #{{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Yo\'qotish bo\'yicha qaror qabul qiling.' },
     loss_case_resolved: { title: 'Yo\'qotish ishi yopildi — #{{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Natija: {{outcome}} · Yopdi: {{actor}}' },
     loss_case_reopened: { title: 'Yo\'qotish ishi qayta ochildi — #{{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Sabab: {{note}} · Ochdi: {{actor}}' },

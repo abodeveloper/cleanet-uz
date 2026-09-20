@@ -1799,6 +1799,10 @@ export const ru: TranslationSchema = {
     },
   },
   payrollSettings: {
+    closeReminder: 'Напоминать, если прошлый месяц не закрыт',
+    autoClose: 'Закрывать прошлый месяц автоматически',
+    autoCloseHint:
+      'Закрытие — бухгалтерская печать, остатка оно не меняет: платить можно не дожидаясь его. Автоматическое закрытие создаёт расход SALARY и проводку, поэтому включайте осознанно.',
     payoutSchedule: 'День выплаты',
     payoutScheduleHint:
       'День задаётся по компании, ритм — в плане каждого сотрудника. На расчёт зарплаты не влияет.',
@@ -7799,6 +7803,7 @@ export const ru: TranslationSchema = {
       expense: 'Подтверждение расходов',
       customer_debt: 'Клиенту: срок долга',
       item_removed: 'Предмет исключён / потерян',
+      payroll: 'Зарплата',
       losses: 'Дела о потерях',
       security: 'Безопасность',
       subscription: 'Подписка',
@@ -8238,6 +8243,16 @@ export const ru: TranslationSchema = {
         who: 'Сотрудник, внёсший расход, и тот, кто заплатил из своего кармана',
         when: 'Когда расход отклонён с указанием причины',
       },
+      payroll_close_due: {
+        text: 'Прошлый месяц ещё не закрыт',
+        who: 'Сотрудники с правом закрывать зарплату',
+        when: 'Если за прошлый месяц не было ни одного закрытия (раз в день)',
+      },
+      payroll_closed_auto: {
+        text: 'Зарплата закрыта автоматически',
+        who: 'Сотрудники с правом закрывать зарплату',
+        when: 'Если включено «Автоматическое закрытие» — после закрытия',
+      },
       loss_case_overdue: {
         text: 'Срок разбирательства истёк',
         who: 'Ответственный сотрудник и руководитель',
@@ -8492,6 +8507,8 @@ export const ru: TranslationSchema = {
     payroll_bonus_recorded: { title: '{{actor}} начислил вам премию: {{amount}} сум', body: 'Причина: {{note}}' },
     payroll_penalty_deleted: { title: '{{actor}} снял с вас штраф: {{amount}} сум', body: 'Тип: {{penaltyType}} · Причина: {{note}} · Сумма возвращена на ваш счёт' },
     payroll_bonus_deleted: { title: '{{actor}} снял с вас премию: {{amount}} сум', body: 'Причина: {{note}} · Сумма удержана с вашего счёта' },
+    payroll_close_due: { title: 'Прошлый месяц ещё не закрыт', body: 'Период: {{periodFrom}} — {{periodTo}} · Закройте зарплату' },
+    payroll_closed_auto: { title: 'Зарплата закрыта автоматически', body: 'Период: {{periodFrom}} — {{periodTo}} · Проверьте' },
     loss_case_overdue: { title: 'Срок разбирательства истёк — #{{n}}', body: 'Предмет: {{shortId}} · Клиент: {{customer}} · Примите решение по потере.' },
     loss_case_resolved: { title: 'Дело о потере закрыто — #{{n}}', body: 'Предмет: {{shortId}} · Клиент: {{customer}} · Итог: {{outcome}} · Закрыл: {{actor}}' },
     loss_case_reopened: { title: 'Дело о потере открыто снова — #{{n}}', body: 'Предмет: {{shortId}} · Клиент: {{customer}} · Причина: {{note}} · Открыл: {{actor}}' },

@@ -1812,6 +1812,10 @@ export const uzCyrl: TranslationSchema = {
     },
   },
   payrollSettings: {
+    closeReminder: 'Ўтган ой ёпилмаса эслатиш',
+    autoClose: 'Ўтган ойни тизим ўзи ёпсин',
+    autoCloseHint:
+      'Ёпиш — бухгалтерия муҳри, у қолдиққа тегмайди: тўловни ёпишни кутмасдан қилаверасиз. Автоматик ёпиш SALARY харажати ва дафтар ёзувини яратади, шунинг учун уни билиб туриб ёқинг.',
     payoutSchedule: 'Тўлов куни',
     payoutScheduleHint:
       'Кун корхонада, ритм эса ҳар бир ходим режасида. Иш ҳақи ҳисобига таъсир қилмайди.',
@@ -7834,6 +7838,7 @@ export const uzCyrl: TranslationSchema = {
       expense: 'Чиқим тасдиғи',
       customer_debt: 'Мижозга: қарз муддати',
       item_removed: 'Буюм чиқарилди / йўқолди',
+      payroll: 'Иш ҳақи',
       losses: 'Йўқотиш ишлари',
       security: 'Хавфсизлик',
       subscription: 'Обуна',
@@ -8273,6 +8278,16 @@ export const uzCyrl: TranslationSchema = {
         who: 'Чиқимни киритган ва чўнтагидан тўлаган ходим',
         when: 'Чиқим сабаб билан рад этилганда',
       },
+      payroll_close_due: {
+        text: 'Ўтган ой ҳали ёпилмаган',
+        who: 'Ойликни ёпиш ҳуқуқи бор ходимлар',
+        when: 'Ўтган ойда битта ҳам ёпиш бўлмаса (кунига бир марта)',
+      },
+      payroll_closed_auto: {
+        text: 'Ойлик автоматик ёпилди',
+        who: 'Ойликни ёпиш ҳуқуқи бор ходимлар',
+        when: '«Автоматик ёпиш» ёқилган бўлса, тизим ёпгач',
+      },
       loss_case_overdue: {
         text: 'Йўқотиш иши муддати ўтди',
         who: 'Масъул ходим ва раҳбар',
@@ -8527,6 +8542,8 @@ export const uzCyrl: TranslationSchema = {
     payroll_bonus_recorded: { title: '{{actor}} сизга мукофот ёзди: {{amount}} сўм', body: 'Сабаб: {{note}}' },
     payroll_penalty_deleted: { title: '{{actor}} сиздаги жаримани олиб ташлади: {{amount}} сўм', body: 'Тури: {{penaltyType}} · Сабаб: {{note}} · Сумма ҳисобингизга қайтарилди' },
     payroll_bonus_deleted: { title: '{{actor}} сиздаги мукофотни олиб ташлади: {{amount}} сўм', body: 'Сабаб: {{note}} · Сумма ҳисобингиздан айрилди' },
+    payroll_close_due: { title: 'Ўтган ой ҳали ёпилмаган', body: 'Давр: {{periodFrom}} — {{periodTo}} · Иш ҳақини ёпинг' },
+    payroll_closed_auto: { title: 'Ойлик автоматик ёпилди', body: 'Давр: {{periodFrom}} — {{periodTo}} · Текшириб чиқинг' },
     loss_case_overdue: { title: 'Йўқотиш иши муддати ўтди — #{{n}}', body: 'Буюм: {{shortId}} · Мижоз: {{customer}} · Йўқотиш бўйича қарор қабул қилинг.' },
     loss_case_resolved: { title: 'Йўқотиш иши ёпилди — #{{n}}', body: 'Буюм: {{shortId}} · Мижоз: {{customer}} · Натижа: {{outcome}} · Ёпди: {{actor}}' },
     loss_case_reopened: { title: 'Йўқотиш иши қайта очилди — #{{n}}', body: 'Буюм: {{shortId}} · Мижоз: {{customer}} · Сабаб: {{note}} · Очди: {{actor}}' },

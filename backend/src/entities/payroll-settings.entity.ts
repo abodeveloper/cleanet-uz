@@ -149,6 +149,28 @@ export class PayrollSettings extends BaseTenantEntity {
   @Column({ name: 'payout_day', type: 'int', default: 5 })
   payoutDay: number;
 
+  /**
+   * O'tgan oy yopilmagan bo'lsa eslatib turish.
+   *
+   * Default **true** — «defaultlar bugungi xatti-harakat» qoidasidan
+   * ATAYLAB qilingan istisno (`internal_rules_enabled` bilan bir xil
+   * sabab): eslatma birorta oqimni o'zgartirmaydi, faqat XABAR beradi.
+   * Ilgari yopish vaqti kelganini tizimda hech kim aytmasdi.
+   */
+  @Column({ name: 'close_reminder_enabled', type: 'boolean', default: true })
+  closeReminderEnabled: boolean;
+
+  /**
+   * O'tgan oyni tizim O'ZI yopsin.
+   *
+   * Default **false** va bu ataylab: yopish moliyaviy yozuv yaratadi
+   * (SALARY xarajati, defter, ish yozuvlarini «to'langan» belgilash).
+   * Odamsiz muhrlanadigan narsa OPT-IN bo'lishi kerak — sozlamani
+   * yoqqan rahbar buni bilib turib yoqadi.
+   */
+  @Column({ name: 'auto_close_enabled', type: 'boolean', default: false })
+  autoCloseEnabled: boolean;
+
   /** Qayta yuvish jarimasi usuli (kompaniya bo'yicha). */
   @Column({
     name: 'rewash_penalty_mode',

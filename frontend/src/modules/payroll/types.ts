@@ -41,6 +41,10 @@ export interface PayrollSettings {
   payoutWeekday: number;
   /** Oylik ritm kuni (qisqa oyda oxirgi kunga qisiladi). */
   payoutDay: number;
+  /** O'tgan oy yopilmagan bo'lsa eslatma. */
+  closeReminderEnabled: boolean;
+  /** Tizim o'tgan oyni o'zi yopadi (moliyaviy yozuv yaratadi). */
+  autoCloseEnabled: boolean;
   rewashPenaltyMode: RewashPenaltyMode;
   rewashPenaltyEnabled: boolean;
   rewashPenaltyFixed: string;

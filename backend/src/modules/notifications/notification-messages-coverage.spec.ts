@@ -104,6 +104,9 @@ const SAMPLE: Record<string, string> = {
   penaltyType: 'Buyum yo‘qolgan',
   // Yo'qotish ishi natijasi — kod bo'lib keladi, nomi frontendda qo'yiladi.
   outcome: 'Tovon to‘landi',
+  // Oylik davri — kalendar kuni (`YYYY-MM-DD`), biznes kuni bo'yicha.
+  periodFrom: '2026-08-01',
+  periodTo: '2026-08-31',
 };
 
 function fillSample(template: string): string {

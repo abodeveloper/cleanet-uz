@@ -43,6 +43,8 @@ export interface UpdatePayrollSettingsInput {
   payoutWeekday?: number;
   /** Oylik ritm kuni (qisqa oyda oxirgi kunga qisiladi). */
   payoutDay?: number;
+  closeReminderEnabled?: boolean;
+  autoCloseEnabled?: boolean;
   payModel: PayrollSettings['payModel'];
   washerPercent: number;
   packagerPercent: number;

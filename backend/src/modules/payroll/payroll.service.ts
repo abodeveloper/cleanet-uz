@@ -1560,6 +1560,10 @@ export class PayrollService {
       settings.payoutWeekday = schedule.weekday;
       settings.payoutDay = schedule.dayOfMonth;
     }
+    if (dto.closeReminderEnabled !== undefined)
+      settings.closeReminderEnabled = dto.closeReminderEnabled;
+    if (dto.autoCloseEnabled !== undefined)
+      settings.autoCloseEnabled = dto.autoCloseEnabled;
     if (dto.rewashPenaltyMode !== undefined)
       settings.rewashPenaltyMode = dto.rewashPenaltyMode;
     if (dto.rewashPenaltyEnabled !== undefined)
@@ -4873,6 +4877,13 @@ export class PayrollService {
     user: AuthUser,
     workerId?: string,
     payGroup?: PayGroup,
+    /**
+     * Tizim o'zi yopdi (`auto_close_enabled`). Faqat xarajat izohiga
+     * belgi qo'yadi — hisob-kitob bir xil. Belgisiz avtomatik yopish
+     * rahbarning qo'lda yopishidan farq qilmay qolardi va nazorat
+     * jurnalida «kim yopdi?» degan savol javobsiz qolardi.
+     */
+    automatic = false,
   ) {
     const companyId = this.tenantService.requireCompanyId();
     const { from, to } = this.parsePeriod(fromIso, toIso);
@@ -4961,10 +4972,11 @@ export class PayrollService {
     // davr boshi UTC da OLDINGI kun (31-avgust 19:00Z = 1-sentabr 00:00).
     // Xom `toISOString()` izohda sanani bir kun orqaga surib yuborardi.
     const periodLabel = `${this.businessDayKey(from)} — ${this.businessDayKey(to)}`;
+    const autoSuffix = automatic ? ' · avtomatik' : '';
     const expenseNote =
       scope === PayrollScope.WORKER && worker
-        ? `Yakka oylik: ${worker.fullName} (${periodLabel})`
-        : `Oylik: ${periodLabel}`;
+        ? `Yakka oylik: ${worker.fullName} (${periodLabel})${autoSuffix}`
+        : `Oylik: ${periodLabel}${autoSuffix}`;
 
     const settings = await this.getSettings();
 

@@ -26,6 +26,7 @@ export type NotificationTopicKey =
   // birinchisi QAYD (buyum oqimdan chiqdi), bu esa TERGOV (kim hal qiladi,
   // muddati o'tdimi). Auditoriyasi ham boshqacha — `LOSS_RESOLVE`.
   | 'losses'
+  | 'payroll'
   | 'rules'
   | 'subscription'
   // Mijozlar (tashqi)
@@ -817,6 +818,25 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     ],
   },
   {
+    key: 'payroll',
+    audience: 'staff',
+    channels: STAFF_CHANNELS,
+    examples: [
+      {
+        id: 'payroll_close_due',
+        text: 'O‘tgan oy hali yopilmagan',
+        who: 'Oylikni yopish huquqi bor xodimlar',
+        when: 'O‘tgan oyda birorta yopish bo‘lmasa (kuniga bir marta)',
+      },
+      {
+        id: 'payroll_closed_auto',
+        text: 'Oylik avtomatik yopildi',
+        who: 'Oylikni yopish huquqi bor xodimlar',
+        when: '«Avtomatik yopish» yoqilgan bo‘lsa, tizim yopgach',
+      },
+    ],
+  },
+  {
     key: 'security',
     audience: 'staff',
     channels: STAFF_CHANNELS,
@@ -963,6 +983,9 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   loss_case_reopened: 'losses',
   // Scheduler turi (hodisa emas) — kechikkan tergov eslatmasi.
   loss_case_overdue: 'losses',
+  // Scheduler turlari (hodisa emas) — oylikni yopish.
+  payroll_close_due: 'payroll',
+  payroll_closed_auto: 'payroll',
   order_created: 'new_order',
   order_claimed: 'new_order',
   express_waiting: 'new_order',

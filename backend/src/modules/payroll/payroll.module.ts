@@ -14,7 +14,10 @@ import { EmployeePayment } from '../../entities/employee-payment.entity';
 import { PayrollAdjustment } from '../../entities/payroll-adjustment.entity';
 import { StaffLiability } from '../../entities/staff-liability.entity';
 import { Service } from '../../entities/service.entity';
+import { Company } from '../../entities/company.entity';
+import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { PayrollService } from './payroll.service';
+import { PayrollCloseScheduler } from './payroll-close.scheduler';
 import { RewashPenaltyModule } from './rewash-penalty.module';
 import { PayrollController } from './payroll.controller';
 import { LedgerModule } from '../ledger/ledger.module';
@@ -44,6 +47,8 @@ import { OrderActivityLogService } from '../../common/services/order-activity-lo
       EmployeePayment,
       PayrollAdjustment,
       Service,
+      Company,
+      NotificationReminder,
       StaffLiability,
       OrderActivityLog,
       EventOutbox,
@@ -59,7 +64,7 @@ import { OrderActivityLogService } from '../../common/services/order-activity-lo
     NotificationsModule,
   ],
   controllers: [PayrollController],
-  providers: [PayrollService, OrderActivityLogService],
+  providers: [PayrollService, PayrollCloseScheduler, OrderActivityLogService],
   // Buyurtma sohalari qaytarish paytida jarima yozadi — shuning uchun
   // servis shu yerdan ham chiqariladi (OrdersModule PayrollModule ni
   // allaqachon import qiladi).

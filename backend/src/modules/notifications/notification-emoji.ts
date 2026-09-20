@@ -79,6 +79,9 @@ const TYPE_EMOJI: Record<string, string> = {
   expense_rejected: '🚫',
   loss_case_resolved: '⚖️',
   loss_case_reopened: '🔓',
+  // Oylikni yopish — kalendar amali, jarima/mukofot bilan chalkashmasin.
+  payroll_close_due: '🗓️',
+  payroll_closed_auto: '🔒',
   payroll_penalty_recorded: '⚠️',
   payroll_bonus_recorded: '🎁',
   payroll_penalty_deleted: '✅',

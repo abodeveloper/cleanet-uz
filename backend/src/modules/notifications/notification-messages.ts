@@ -189,6 +189,8 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   // qaror `LOSS_RESOLVE` huquqidagi HAR KIMDA, shuning uchun hammaga
   // bajaruvchi varianti ketadi.
   'loss_case_overdue',
+  'payroll_close_due',
+  'payroll_closed_auto',
   'loss_case_resolved',
   'loss_case_reopened',
 ] as const;

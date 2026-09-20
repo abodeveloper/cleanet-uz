@@ -1798,6 +1798,10 @@ export const en: TranslationSchema = {
     },
   },
   payrollSettings: {
+    closeReminder: 'Remind when last month is not closed',
+    autoClose: 'Let the system close last month',
+    autoCloseHint:
+      'Closing is the bookkeeping seal and does not change the balance: you can pay without waiting for it. Auto-close creates a SALARY expense and a ledger entry, so switch it on deliberately.',
     payoutSchedule: 'Payout day',
     payoutScheduleHint:
       'The day is set per company, the rhythm per worker plan. It does not affect any payroll calculation.',
@@ -7792,6 +7796,7 @@ export const en: TranslationSchema = {
       expense: 'Expense approval',
       customer_debt: 'Customer: debt due',
       item_removed: 'Item removed / lost',
+      payroll: 'Payroll',
       losses: 'Loss cases',
       security: 'Security',
       subscription: 'Subscription',
@@ -8231,6 +8236,16 @@ export const en: TranslationSchema = {
         who: 'The employee who recorded it and the one who paid out of pocket',
         when: 'When the expense is rejected with a reason',
       },
+      payroll_close_due: {
+        text: 'Last month is still open',
+        who: 'Staff allowed to close payroll',
+        when: 'When last month has no close at all (once a day)',
+      },
+      payroll_closed_auto: {
+        text: 'Payroll closed automatically',
+        who: 'Staff allowed to close payroll',
+        when: 'After the system closes it, when auto-close is on',
+      },
       loss_case_overdue: {
         text: 'Loss case is past its deadline',
         who: 'Responsible employee and manager',
@@ -8485,6 +8500,8 @@ export const en: TranslationSchema = {
     payroll_bonus_recorded: { title: '{{actor}} added a bonus: {{amount}} UZS', body: 'Reason: {{note}}' },
     payroll_penalty_deleted: { title: '{{actor}} removed a penalty: {{amount}} UZS', body: 'Type: {{penaltyType}} · Reason: {{note}} · Returned to your account' },
     payroll_bonus_deleted: { title: '{{actor}} removed a bonus: {{amount}} UZS', body: 'Reason: {{note}} · Deducted from your account' },
+    payroll_close_due: { title: 'Last month is still open', body: 'Period: {{periodFrom}} — {{periodTo}} · Close the payroll' },
+    payroll_closed_auto: { title: 'Payroll closed automatically', body: 'Period: {{periodFrom}} — {{periodTo}} · Please review' },
     loss_case_overdue: { title: 'Loss case is past its deadline — #{{n}}', body: 'Item: {{shortId}} · Customer: {{customer}} · Make a decision on this loss.' },
     loss_case_resolved: { title: 'Loss case closed — #{{n}}', body: 'Item: {{shortId}} · Customer: {{customer}} · Outcome: {{outcome}} · Closed by: {{actor}}' },
     loss_case_reopened: { title: 'Loss case reopened — #{{n}}', body: 'Item: {{shortId}} · Customer: {{customer}} · Reason: {{note}} · Reopened by: {{actor}}' },

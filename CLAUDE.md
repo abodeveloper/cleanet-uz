@@ -766,6 +766,47 @@ aks holda hadlarni qo'shgan odam qoldiqdan boshqa son olardi.
 
 Guard: `modules/payroll/live-balance.spec.ts`.
 
+### Yopish vaqti kelganini TIZIM aytadi (MUHIM)
+
+`PayrollCloseScheduler` (payroll modulida) har soat tekshiradi: o'tgan oy
+yopilganmi. Yopilmagan bo'lsa — eslatma (`payroll_close_due`), sozlama
+yoqilgan bo'lsa — tizim O'ZI yopadi (`payroll_closed_auto`).
+
+- `close_reminder_enabled` — default **true**. «Defaultlar bugungi
+  xatti-harakat» qoidasidan ataylab qilingan istisno: eslatma birorta
+  oqimni o'zgartirmaydi, faqat xabar beradi. Ilgari yopish vaqti
+  kelganini tizimda HECH KIM aytmasdi.
+- `auto_close_enabled` — default **false** va bu ataylab: yopish
+  moliyaviy yozuv yaratadi (SALARY xarajati, defter, ish yozuvlarini
+  «to'langan» belgilash). Odamsiz muhrlanadigan narsa OPT-IN.
+
+**DRAFT payroll saqlanmaydi va bu ataylab.** Snapshot saqlansa u darhol
+ESKIRADI: o'sha oyga tegishli, hali to'lanmagan ish keyinroq ham tushishi
+mumkin (`includePaid = false` da pastki chegara ataylab yo'q). Tasdiqlash
+paytida baribir yangi hisob kerak bo'lardi, ya'ni draft ikkinchi va
+ishonib bo'lmaydigan haqiqat manbai bo'lardi. `preview()` o'sha raqamni
+har doim YANGI hisoblaydi. `PayrollStatus.DRAFT` enumda qoladi, lekin
+ishlatilmaydi.
+
+**«Yopilganmi?» qoidasi ataylab KENG:** davrga tegadigan biror yopish
+bo'lsa yetarli, to'lov guruhlari bo'yicha to'liqlik tekshirilmaydi.
+Korxona oyni bo'lib-bo'lib yopishi mumkin (oklad alohida, kunlik
+alohida) va har bo'lakni sanash «yopmadingiz» degan YOLG'ON eslatma
+berardi.
+
+**Avtomatik yopish `TenantContext.run` ichida** — skanerda so'rov
+konteksti yo'q, usiz `requireCompanyId()` yiqilardi. Har bir to'lov
+guruhi ALOHIDA yopiladi (oklad faqat oy chegarasida yopiladi), xato
+yutiladi va logga yoziladi: bir guruhda to'lanadigan haq topilmasligi
+odatiy hol va u qolganini to'xtatmasligi kerak.
+
+**Aktyor — korxona rahbari, `null` emas:** nazorat jurnali «kim?»
+degan savolga javob berishi kerak, avtomatik yopishni sozlamadan yoqqan
+odam esa aynan rahbar. Qo'lda yopishdan farqlanishi uchun xarajat
+izohiga «· avtomatik» qo'shiladi (`finalize(..., automatic)`).
+
+Guard: `modules/payroll/payroll-close-scheduler.spec.ts`.
+
 ### Mukofot va jarima — BITTA daftar (MUHIM)
 
 Har qanday mukofot va jarima `payroll_adjustments` ga qator bo'lib
