@@ -127,10 +127,10 @@ export function EmployeeAccountsPage() {
           <Wallet className="mt-0.5 size-4 shrink-0 text-sky-600 dark:text-sky-400" />
           <div className="min-w-0 space-y-1.5">
             <p className="font-medium leading-snug">
-              {t('payroll.accounts.accrualLagTitle')}
+              {t('payroll.accounts.liveBalanceTitle')}
             </p>
             <p className="text-xs leading-relaxed opacity-90">
-              {t('payroll.accounts.accrualLagBody')}
+              {t('payroll.accounts.liveBalanceBody')}
             </p>
             <Button asChild variant="outline" size="sm" className="mt-1 border-sky-300/60 bg-white/70 dark:bg-transparent">
               <Link to="/payroll">
@@ -219,6 +219,9 @@ export function EmployeeAccountsPage() {
                 {t('payroll.accounts.accrued')}
               </TableHead>
               <TableHead className="text-right">
+                {t('payroll.accounts.pending')}
+              </TableHead>
+              <TableHead className="text-right">
                 {t('payroll.accounts.reimbursable')}
               </TableHead>
               <TableHead className="text-right">
@@ -248,6 +251,18 @@ export function EmployeeAccountsPage() {
                 </TableCell>
                 <TableCell className="text-right tabular-nums text-muted-foreground">
                   {formatMoney(r.accrued)}
+                </TableCell>
+                {/* To'planmoqda — hali yopilmagan. Ko'k: bu «ishlab
+                    topildi, lekin muhrlanmagan», ya'ni na xato, na
+                    ogohlantirish. 0 bo'lsa so'nik turadi. */}
+                <TableCell className="text-right tabular-nums text-muted-foreground">
+                  {Number(r.pending) > 0 ? (
+                    <span className="font-medium text-sky-700 dark:text-sky-400">
+                      {formatMoney(r.pending)}
+                    </span>
+                  ) : (
+                    formatMoney(0)
+                  )}
                 </TableCell>
                 <TableCell className="text-right tabular-nums text-muted-foreground">
                   {Number(r.reimbursable) > 0 ? (

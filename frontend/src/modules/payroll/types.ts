@@ -299,6 +299,8 @@ export interface EmployeeAccountRow {
   workerName: string;
   role: WorkRole;
   accrued: string;
+  /** Hali YOPILMAGAN oraliqda to'plangan haq — qoldiqqa kiradi. */
+  pending: string;
   reimbursable: string;
   paid: string;
   balance: string;
@@ -426,6 +428,8 @@ export interface EmployeeAccountDetail {
   workerName: string;
   role: WorkRole;
   accrued: string;
+  /** Hali YOPILMAGAN oraliqda to'plangan haq — qoldiqqa kiradi. */
+  pending: string;
   reimbursable: string;
   /** Cho'ntak chiqimlarining JAMI — qoldiq formulasidagi had. */
   pocketExpensesTotal: string;

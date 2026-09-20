@@ -1494,9 +1494,9 @@ export const en: TranslationSchema = {
       title: 'Employee accounts',
       description:
         'Balance = accrued (closed) ± bonus/penalty + reimbursable − paid. This is what you still owe the worker.',
-      accrualLagTitle: 'Accrue first, then pay',
-      accrualLagBody:
-        'Until you close a period under Payroll, new earnings do not appear here. Close = accrue; pay = this page.',
+      liveBalanceTitle: 'The balance is always live',
+      liveBalanceBody:
+        'Balance = confirmed + accruing. You can pay any day without waiting for a close: closing is only the bookkeeping seal and does not change the balance.',
       openPayroll: 'Open payroll',
       penaltyPipelineTitle: 'Where do penalties live?',
       penaltyPipelineBody:
@@ -1507,6 +1507,8 @@ export const en: TranslationSchema = {
       searchPlaceholder: 'Employee name...',
       empty: 'No employees',
       accrued: 'Accrued',
+      pending: 'Accruing',
+      pendingHint: 'Earned in the period that is not closed yet. It is part of the balance — no need to wait for a close.',
       accruedHint: 'Total posted from payroll closes (+ bonus − penalty)',
       reimbursable: 'Reimbursable',
       reimbursableHint: 'Expenses the employee paid that are not yet repaid',

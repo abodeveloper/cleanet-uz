@@ -143,13 +143,20 @@ export function MyAccountSelfPage() {
         <LoadingState />
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <FinanceSummaryCard
               icon={HandCoins}
               label={t('payroll.accounts.accrued')}
               value={formatMoney(account.data.accrued)}
               tone="blue"
               hint={t('payroll.accounts.accruedHint')}
+            />
+            <FinanceSummaryCard
+              icon={Wallet}
+              label={t('payroll.accounts.pending')}
+              value={formatMoney(account.data.pending)}
+              tone="blue"
+              hint={t('payroll.accounts.pendingHint')}
             />
             <FinanceSummaryCard
               icon={Receipt}

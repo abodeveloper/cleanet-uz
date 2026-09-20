@@ -312,13 +312,20 @@ export function EmployeeAccountDetailPage() {
         <LoadingState />
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <FinanceSummaryCard
               icon={HandCoins}
               label={t('payroll.accounts.accrued')}
               value={formatMoney(data.accrued)}
               tone={Number(data.accrued) < -0.009 ? 'red' : 'blue'}
               hint={t('payroll.accounts.accruedHint')}
+            />
+            <FinanceSummaryCard
+              icon={Wallet}
+              label={t('payroll.accounts.pending')}
+              value={formatMoney(data.pending)}
+              tone="blue"
+              hint={t('payroll.accounts.pendingHint')}
             />
             <FinanceSummaryCard
               icon={Wallet}
@@ -339,6 +346,7 @@ export function EmployeeAccountDetailPage() {
 
           <BalanceBreakdown
             accrued={Number(data.accrued)}
+            pending={Number(data.pending)}
             pocketExpenses={Number(data.pocketExpensesTotal)}
             paid={Number(data.paid)}
             balance={Number(data.balance)}
@@ -770,12 +778,15 @@ export function EmployeeAccountDetailPage() {
  */
 function BalanceBreakdown({
   accrued,
+  pending,
   pocketExpenses,
   paid,
   balance,
   reimbursable,
 }: {
   accrued: number;
+  /** Yopilmagan oraliq — qoldiqning to'la a'zosi, ko'rsatkich emas. */
+  pending: number;
   pocketExpenses: number;
   paid: number;
   balance: number;
@@ -801,6 +812,15 @@ function BalanceBreakdown({
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-2 text-muted-foreground">
         {term(t('payroll.accounts.accrued'), accrued)}
+        {/* Yopilmagan oraliq faqat BOR bo'lganda chiqadi: har doim
+            yopib boradigan korxonada abadiy «+ 0» turishi formulani
+            bekorga uzaytirardi. */}
+        {Math.abs(pending) > 0.009 ? (
+          <>
+            <span aria-hidden>+</span>
+            {term(t('payroll.accounts.pending'), pending)}
+          </>
+        ) : null}
         <span aria-hidden>+</span>
         {term(t('payroll.accounts.expensesTitle'), pocketExpenses)}
         <span aria-hidden>−</span>

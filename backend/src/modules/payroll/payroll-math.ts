@@ -78,16 +78,34 @@ export function prorateMonthlyBase(input: {
 /**
  * Xodim hisobi qoldig‘i.
  * accrued = yopilgan payroll + (mukofot − jarima adjustments)
- * balance = accrued + cho‘ntak chiqim − to‘lovlar
+ * pending = hali YOPILMAGAN oraliqda to‘plangan haq
+ * balance = accrued + pending + cho‘ntak chiqim − to‘lovlar
  * > 0 korxona qarzdor; < 0 xodim qarzdor.
+ *
+ * `pending` ATAYLAB formulaning to‘la a’zosi, ko‘rsatkich emas. Ilgari
+ * qoldiq faqat YOPILGAN davrlardan yig‘ilar, jarima esa (qayta yuvish,
+ * kechish, qo‘lda) hodisa kunida darhol ayirilardi — ya’ni minus bugun,
+ * plyus esa oy oxirida tushardi. Kunlik ishlab kunlik oladigan odamda bu
+ * ochiq yolg‘on berardi: bugun ishladi-yu qoldiq 0 bo‘lar, jarima olgan
+ * bo‘lsa MANFIY chiqib «xodim qarzdor» deb turardi — holbuki kassir unga
+ * pul berishi kerak edi.
+ *
+ * Yopish endi qoldiqni O‘ZGARTIRMAYDI: u faqat `pending` ni `accrued` ga
+ * ko‘chiradi (buxgalteriya muhri). Shuning uchun kassir yopishni kutmasdan
+ * istalgan kuni to‘lay oladi.
  */
 export function computeAccountBalance(input: {
   accrued: number;
+  /** Yopilmagan oraliq. Berilmasa 0 — eski chaqiruvlar buzilmaydi. */
+  pending?: number;
   employeeExpenses: number;
   paid: number;
 }): number {
   return roundMoney(
-    input.accrued + input.employeeExpenses - input.paid,
+    input.accrued +
+      (input.pending ?? 0) +
+      input.employeeExpenses -
+      input.paid,
   );
 }
 

@@ -839,6 +839,63 @@ export class PayrollService {
    * Qaytariladigan = hali qaytarilmagan qoldiq (amount − reimbursed_amount).
    * Qoldiq > 0 → korxona qarzdor; < 0 → xodim qarzdor.
    */
+  /**
+   * Hali YOPILMAGAN oraliq — hisobdagi «to'planmoqda» qismi shu oynada
+   * hisoblanadi.
+   *
+   * Frontenddagi `nextOpenPeriod` ning ko'zgusi va ataylab shunday: hisobda
+   * ko'rinadigan qoldiq kassir keyin yopadigan summa bilan BIR XIL bo'lsin.
+   * Ikki joyda ikki xil oyna bo'lsa, yopilgandan keyin qoldiq sakrab
+   * o'zgarardi va odam qaysi raqamga ishonishini bilmasdi.
+   *
+   * Yakka (`worker`) yopishlar oynani QISQARTIRMAYDI — ular kalendar
+   * oralig'ini band qilmaydi. Ular `computeEmployeePay` ning o'z
+   * `isBusinessDayCovered` filtridan o'tadi, ya'ni ikki marta sanalmaydi.
+   */
+  private async resolveOpenPeriod(
+    companyId: string,
+  ): Promise<{ from: Date; to: Date } | null> {
+    const last = await this.payrollRepo
+      .createQueryBuilder('p')
+      .where('p.company_id = :companyId', { companyId })
+      .andWhere('p.status = :status', { status: PayrollStatus.FINALIZED })
+      .andWhere('p.scope = :scope', { scope: PayrollScope.PERIOD })
+      .orderBy('p.period_to', 'DESC')
+      .getOne();
+
+    const todayKey = this.businessDayKey(new Date());
+    const fromKey = last
+      ? this.addDayKey(this.businessDayKey(last.periodTo), 1)
+      : `${todayKey.slice(0, 7)}-01`;
+    // Bugungacha hammasi yopilgan — to'planayotgan hech narsa yo'q.
+    if (fromKey > todayKey) return null;
+
+    const from = businessDayEdge(fromKey, 'start');
+    const to = businessDayEdge(todayKey, 'end');
+    if (!from || !to) return null;
+    return { from, to };
+  }
+
+  /** `YYYY-MM-DD` ga kun qo'shadi (biznes kuni kaliti). */
+  private addDayKey(key: string, days: number): string {
+    const [y, m, d] = key.split('-').map(Number);
+    const next = new Date(Date.UTC(y!, m! - 1, d! + days));
+    return next.toISOString().slice(0, 10);
+  }
+
+  /**
+   * Yopilmagan oraliqda har bir xodim qancha to'plagan.
+   * Oyna bo'sh bo'lsa (hammasi yopilgan) — bo'sh xarita.
+   */
+  private async pendingByWorker(
+    companyId: string,
+  ): Promise<Map<string, number>> {
+    const open = await this.resolveOpenPeriod(companyId);
+    if (!open) return new Map();
+    const rows = await this.computeEmployeePay(open.from, open.to, false);
+    return new Map(rows.map((r) => [r.workerId, r.earned]));
+  }
+
   async getAccounts() {
     const companyId = this.tenantService.requireCompanyId();
 
@@ -849,6 +906,7 @@ export class PayrollService {
       unreimbursedRows,
       adjustmentRows,
       users,
+      pendingMap,
     ] = await Promise.all([
       this.entryRepo
         .createQueryBuilder('e')
@@ -917,6 +975,7 @@ export class PayrollService {
         where: { companyId },
         select: ['id', 'fullName', 'role', 'isActive'],
       }),
+      this.pendingByWorker(companyId),
     ]);
 
     const accrualMap = new Map(
@@ -940,11 +999,13 @@ export class PayrollService {
           accrualMap.has(u.id) ||
           paidMap.has(u.id) ||
           employeeExpenseMap.has(u.id) ||
-          adjustmentMap.has(u.id),
+          adjustmentMap.has(u.id) ||
+          pendingMap.has(u.id),
       )
       .map((u) => {
         const accrued =
           (accrualMap.get(u.id) ?? 0) + (adjustmentMap.get(u.id) ?? 0);
+        const pending = pendingMap.get(u.id) ?? 0;
         const employeeExpenses = employeeExpenseMap.get(u.id) ?? 0;
         const reimbursable = reimbursableMap.get(u.id) ?? 0;
         const paid = paidMap.get(u.id) ?? 0;
@@ -953,10 +1014,15 @@ export class PayrollService {
           workerName: u.fullName,
           role: u.role,
           accrued: accrued.toFixed(2),
+          // Yopilmagan oraliqda to'plangani — ALOHIDA ustun. Yig'indiga
+          // qo'shib yuborilsa «tasdiqlangan» va «hali yopilmagan» pul
+          // farqlanmay qolardi; qoldiqda esa ikkalasi ham bor.
+          pending: pending.toFixed(2),
           reimbursable: reimbursable.toFixed(2),
           paid: paid.toFixed(2),
           balance: computeAccountBalance({
             accrued,
+            pending,
             employeeExpenses,
             paid,
           }).toFixed(2),
@@ -1025,6 +1091,10 @@ export class PayrollService {
       return a.type === PayrollAdjustmentType.BONUS ? s + n : s - n;
     }, 0);
     const accrued = payrollAccrued + adjustmentNet;
+    // Yopilmagan oraliqda to'plangani — ro'yxat sahifasi bilan BIR XIL
+    // oynadan (`resolveOpenPeriod`), aks holda ro'yxatdagi va tafsilotdagi
+    // qoldiq bir-biriga to'g'ri kelmasdi.
+    const pending = (await this.pendingByWorker(companyId)).get(workerId) ?? 0;
     const remainingDue = (e: Expense) =>
       Math.max(0, Number(e.amount) - (Number(e.reimbursedAmount) || 0));
     const unreimbursedExpenses = employeeExpenses.filter(
@@ -1135,6 +1205,7 @@ export class PayrollService {
       workerName: worker.fullName,
       role: worker.role,
       accrued: accrued.toFixed(2),
+      pending: pending.toFixed(2),
       reimbursable: reimbursable.toFixed(2),
       // Qoldiq formulasining UCHINCHI hadi. Ekranda faqat «qoplab
       // beriladigan» turardi va u formulaga KIRMAYDI — odam
@@ -1144,6 +1215,7 @@ export class PayrollService {
       paid: paid.toFixed(2),
       balance: computeAccountBalance({
         accrued,
+        pending,
         employeeExpenses: employeeExpenseTotal,
         paid,
       }).toFixed(2),

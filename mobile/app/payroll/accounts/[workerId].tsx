@@ -172,6 +172,10 @@ export default function EmployeeAccountScreen() {
             value={formatMoney(data.accrued)}
           />
           <StatRow
+            label={t('payroll.accounts.pending')}
+            value={formatMoney(data.pending)}
+          />
+          <StatRow
             label={t('payBreakdown.paidReimbursement')}
             value={formatMoney(data.reimbursable)}
           />

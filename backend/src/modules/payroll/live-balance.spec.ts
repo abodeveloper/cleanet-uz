@@ -1,0 +1,55 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
+/**
+ * Xodim hisobi JONLI: qoldiq yopilgan davrlar bilan birga hali
+ * YOPILMAGAN oraliqni ham o'z ichiga oladi.
+ *
+ * Nega guard kerak: ilgari qoldiq faqat `payroll_entries` (FINALIZED) dan
+ * yig'ilar, jarima esa hodisa kunida darhol ayirilardi — minus bugun,
+ * plyus oy oxirida. Kunlik ishlab kunlik oladigan xodimda bu ochiq
+ * yolg'on berardi: bugun ishladi-yu qoldiq 0, jarima olgan bo'lsa MANFIY
+ * chiqib «xodim qarzdor» deb turardi.
+ *
+ * Shox jimgina yo'qolsa xato QAYTADI va uni faqat kassir sezadi — pul
+ * berayotganda. Shuning uchun hisob manbasi matn bo'yicha tekshiriladi.
+ */
+describe('xodim hisobi — jonli qoldiq', () => {
+  const service = readFileSync(join(__dirname, 'payroll.service.ts'), 'utf8');
+  const math = readFileSync(join(__dirname, 'payroll-math.ts'), 'utf8');
+
+  it('qoldiq formulasi pending ni biladi', () => {
+    expect(math).toContain('pending?: number');
+    expect(math).toContain('input.pending ?? 0');
+  });
+
+  it('yopilmagan oyna yopilgan DAVR ertasidan boshlanadi', () => {
+    expect(service).toContain('private async resolveOpenPeriod');
+    // Yakka yopish kalendar oralig'ini band qilmaydi — faqat PERIOD.
+    expect(service).toContain('scope: PayrollScope.PERIOD');
+  });
+
+  it('pending to‘lanmagan haqdan hisoblanadi (includePaid = false)', () => {
+    const fn = service.slice(
+      service.indexOf('private async pendingByWorker'),
+      service.indexOf('async getAccounts()'),
+    );
+    expect(fn).toContain('this.computeEmployeePay(open.from, open.to, false)');
+  });
+
+  it('HAR IKKALA hisob chaqiruvi pending uzatadi', () => {
+    const calls = service.match(/computeAccountBalance\(\{[\s\S]*?\}\)/g) ?? [];
+    expect(calls.length).toBeGreaterThanOrEqual(2);
+    for (const call of calls) {
+      expect(call).toContain('pending');
+    }
+  });
+
+  it('ro‘yxat ham, tafsilot ham pending qaytaradi', () => {
+    expect(service).toContain('pending: pending.toFixed(2)');
+    // Tafsilot ro'yxat bilan BIR XIL oynadan olsin.
+    expect(service).toContain(
+      '(await this.pendingByWorker(companyId)).get(workerId)',
+    );
+  });
+});

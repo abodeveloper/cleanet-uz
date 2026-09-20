@@ -147,6 +147,59 @@ describe('payroll-math (golden)', () => {
         }),
       ).toBe(0);
     });
+
+    it('yopilmagan oraliqdagi haq qoldiqqa KIRADI', () => {
+      // Kunlik xodim bugun ishladi, davr hali yopilmagan — kassir unga
+      // shu kuni to'lashi kerak, ya'ni qoldiq 0 bo'lib turmasin.
+      expect(
+        computeAccountBalance({
+          accrued: 0,
+          pending: 180_000,
+          employeeExpenses: 0,
+          paid: 0,
+        }),
+      ).toBe(180_000);
+    });
+
+    it('jarima yopilmagan haqdan ayiriladi — manfiy ko‘rinmaydi', () => {
+      // Jarima hodisa kunida `accrued` ga minus bo'lib tushadi. `pending`
+      // formulaga kirmaganda 180 000 ishlagan odam «−20 000 qarzdor»
+      // bo'lib ko'rinardi.
+      expect(
+        computeAccountBalance({
+          accrued: -20_000,
+          pending: 180_000,
+          employeeExpenses: 0,
+          paid: 0,
+        }),
+      ).toBe(160_000);
+    });
+
+    it('yopish qoldiqni o‘zgartirmaydi — pending accrued ga ko‘chadi', () => {
+      const before = computeAccountBalance({
+        accrued: 500_000,
+        pending: 180_000,
+        employeeExpenses: 0,
+        paid: 0,
+      });
+      const after = computeAccountBalance({
+        accrued: 680_000,
+        pending: 0,
+        employeeExpenses: 0,
+        paid: 0,
+      });
+      expect(after).toBe(before);
+    });
+
+    it('pending berilmasa eski xatti-harakat (0)', () => {
+      expect(
+        computeAccountBalance({
+          accrued: 100_000,
+          employeeExpenses: 0,
+          paid: 0,
+        }),
+      ).toBe(100_000);
+    });
   });
 
   describe('affordablePenaltyLines', () => {

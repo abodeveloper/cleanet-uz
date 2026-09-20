@@ -727,6 +727,45 @@ yuboradi (`isBusinessDayCovered`) — ikki marta to'lamaslik uchun. Oqibati:
 kun yopilgandan KEYIN o'sha kunga birinchi ish yozuvi tushsa, o'sha kunning
 kunlik bazasi olinmay qoladi. Shu sababdan davr kun OXIRIDA yopiladi.
 
+### Xodim hisobi JONLI — yopish qoldiqni o'zgartirmaydi (MUHIM)
+
+Qoldiq = **tasdiqlangan + to'planmoqda + cho'ntak chiqim − berilgan**:
+
+```
+accrued  payroll_entries (FINALIZED) + payroll_adjustments
+pending  computeEmployeePay(yopilmagan oyna, includePaid = false)
+```
+
+**`pending` — formulaning TO'LA a'zosi, ko'rsatkich emas**
+(`payroll-math.ts` → `computeAccountBalance`). Ilgari qoldiq faqat
+YOPILGAN davrlardan yig'ilar, jarima esa (qayta yuvish, kechish, qo'lda)
+hodisa kunida darhol ayirilardi — ya'ni **minus bugun, plyus oy
+oxirida**. Kunlik ishlab kunlik oladigan xodimda bu ochiq yolg'on
+berardi: bugun ishladi-yu qoldiq 0 bo'lar, jarima olgan bo'lsa MANFIY
+chiqib «xodim qarzdor» deb turardi — holbuki kassir unga pul berishi
+kerak edi. Sahifada buning uzr banneri turardi («Avval hisoblang, keyin
+to'lang»).
+
+**Yopish endi qoldiqni O'ZGARTIRMAYDI** — u faqat `pending` ni `accrued`
+ga ko'chiradi (buxgalteriya muhri). Shuning uchun kassir yopishni
+kutmasdan istalgan kuni to'lay oladi va `employee_payments` ning avans
+mexanizmi oy oxirida o'zi hisob-kitob qiladi.
+
+**Oyna — `resolveOpenPeriod`:** oxirgi yopilgan **DAVR** ertasidan
+bugungacha, hech narsa yopilmagan bo'lsa oy boshidan. Bu frontenddagi
+`nextOpenPeriod` ning ATAYLAB ko'zgusi: hisobdagi qoldiq kassir keyin
+yopadigan summa bilan bir xil bo'lsin, aks holda yopilgandan keyin raqam
+sakrab o'zgarardi. Yakka (`worker`) yopishlar oynani qisqartirmaydi — ular
+kalendar oralig'ini band qilmaydi va `computeEmployeePay` ning o'z
+`isBusinessDayCovered` filtridan o'tadi, ya'ni ikki marta sanalmaydi.
+
+Ro'yxat va tafsilot BIR XIL oynadan oladi (`pendingByWorker`) — ikki
+joyda ikki oyna bo'lsa qoldiqlar bir-biriga to'g'ri kelmasdi. Tafsilotdagi
+ochiq formula ham `pending` ni ko'rsatadi (faqat noldan farqli bo'lsa),
+aks holda hadlarni qo'shgan odam qoldiqdan boshqa son olardi.
+
+Guard: `modules/payroll/live-balance.spec.ts`.
+
 ## Ichki tartib-qoidalar — MAZMUN, sozlama emas (MUHIM)
 
 `/rules` — korxonaning ichki tartib-qoidalari va xodim vazifalari. Xodim

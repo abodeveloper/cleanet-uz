@@ -1508,9 +1508,9 @@ export const uzLatn = {
       title: 'Xodim hisoblari',
       description:
         'Qoldiq = hisoblangan (yopilgan) ± mukofot/jarima + qoplab beriladigan − berilgan. Shu yerda kimga qancha to‘lash ko‘rinadi.',
-      accrualLagTitle: 'Avval hisoblang, keyin to‘lang',
-      accrualLagBody:
-        '«Ish haqi»da davr yopilmaguncha bu yerda yangi haq chiqmaydi. Yopish — hisobga olish; to‘lov — shu sahifadan.',
+      liveBalanceTitle: 'Qoldiq har doim jonli',
+      liveBalanceBody:
+        'Qoldiq = tasdiqlangan + to‘planmoqda. Yopishni kutmasdan istalgan kuni to‘lasa bo‘ladi — yopish faqat buxgalteriya muhri, u qoldiqni o‘zgartirmaydi.',
       openPayroll: 'Ish haqini ochish',
       penaltyPipelineTitle: 'Jarimalar qayerda?',
       penaltyPipelineBody:
@@ -1521,6 +1521,8 @@ export const uzLatn = {
       searchPlaceholder: 'Xodim ismi...',
       empty: 'Xodimlar yo\'q',
       accrued: 'Hisoblangan',
+      pending: 'To‘planmoqda',
+      pendingHint: 'Hali yopilmagan oraliqda ishlab topilgani. Qoldiqqa kiradi — yopishni kutish shart emas.',
       accruedHint: 'Davr yopilganda hisobga olingan ish haqi (mukofot va jarima bilan)',
       reimbursable: 'Qoplab beriladigan',
       reimbursableHint:
