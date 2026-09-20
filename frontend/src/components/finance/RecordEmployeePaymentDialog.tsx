@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Info, Loader2 } from 'lucide-react';
 import {
   Dialog,
   DialogBody,
@@ -45,6 +45,12 @@ interface RecordEmployeePaymentDialogProps {
   reimbursable: number;
   /** Berilsa — tahrirlash rejimi. */
   payment?: EditablePayment | null;
+  /**
+   * Cho'ntak chiqimi qatoridan ochilganda — tayyor tur va summa.
+   * Summani chaqiruvchi NAVBAT bo'yicha hisoblaydi (eski xarajat
+   * birinchi qoplanadi), shuning uchun bu yerda qayta hisoblanmaydi.
+   */
+  prefill?: { type: PaymentType; amount: number } | null;
 }
 
 export function RecordEmployeePaymentDialog({
@@ -55,6 +61,7 @@ export function RecordEmployeePaymentDialog({
   balance,
   reimbursable,
   payment,
+  prefill,
 }: RecordEmployeePaymentDialogProps) {
   const { t } = useTranslation();
   const record = useRecordPayment();
@@ -75,6 +82,11 @@ export function RecordEmployeePaymentDialog({
       return;
     }
     setNote('');
+    if (prefill) {
+      setType(prefill.type);
+      setAmount(String(Math.round(prefill.amount)));
+      return;
+    }
     if (reimbursable > 0) {
       setType('reimbursement');
       setAmount(String(Math.round(reimbursable)));
@@ -132,8 +144,10 @@ export function RecordEmployeePaymentDialog({
                 )}
                 {reimbursable > 0 && balance > 0 && ' · '}
                 {balance > 0 && (
+                  // «Qoldiq» yolg'iz turganda nimani anglatishi
+                  // noaniq edi — kartadagidek ANIQ aytiladi.
                   <>
-                    {t('payroll.accounts.balance')}: {formatMoney(balance)}
+                    {t('payroll.accounts.companyOwes')}: {formatMoney(balance)}
                   </>
                 )}
               </span>
@@ -170,12 +184,31 @@ export function RecordEmployeePaymentDialog({
             />
           </div>
 
+          {type === 'reimbursement' && !isEdit ? (
+            // Taqsimot NAVBAT bo'yicha: eski xarajat birinchi yopiladi.
+            // Buni aytmasak, odam uchinchi qatorni tanlab pul bergach
+            // ikkinchisi yopilganini ko'rib chalkashardi.
+            <p className="flex items-start gap-2 rounded-lg bg-muted/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+              <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+              {t('payroll.accounts.reimburseQueueHint')}
+            </p>
+          ) : null}
+
           <div className="space-y-1.5">
             <Label>{t('payroll.accounts.note')}</Label>
             <Input
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder={t('payroll.accounts.notePlaceholder')}
+              placeholder={
+                // Namuna TANLANGAN turga mos bo'lsin: «avans / hisob-kitob»
+                // degan umumiy matn xarajat qoplanishida nimani yozishni
+                // aytmasdi.
+                type === 'advance'
+                  ? t('payroll.accounts.notePlaceholderAdvance')
+                  : type === 'settlement'
+                    ? t('payroll.accounts.notePlaceholderSettlement')
+                    : t('payroll.accounts.notePlaceholderReimbursement')
+              }
             />
           </div>
         </DialogBody>

@@ -3,6 +3,7 @@ import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { WorkLogRole, WorkLogStatus } from '../common/enums';
 import { OrderItem } from './order-item.entity';
 import { User } from './user.entity';
+import { PayrollAdjustment } from './payroll-adjustment.entity';
 
 /**
  * Bajarilgan ish jurnali — har bir yuvuvchi/qadoqlovchining har bir YAKUNLANGAN
@@ -129,9 +130,26 @@ export class OrderItemWorkLog extends BaseTenantEntity {
   payrollId: string | null;
 
   /**
-   * Qayta yuvish jarimasi qaysi payroll da kesilgani.
-   * null = hali kesilmagan (yoki jarima 0).
+   * ESKI yo'l: qayta yuvish jarimasi qaysi payroll da kesilgani.
+   * Yangi yozuvlarda ishlatilmaydi — jarima endi qaytarish PAYTIDA
+   * `payroll_adjustments` ga yoziladi (`penalty_adjustment_id`). Ustun
+   * tarix uchun qoladi: yopilgan davrlar shu bog'lanish bilan o'qiladi.
    */
   @Column({ name: 'penalty_payroll_id', type: 'uuid', nullable: true })
   penaltyPayrollId: string | null;
+
+  /**
+   * Qaytarish uchun yozilgan jarima (hisobdan darhol ayiriladi).
+   * `null` — jarima yozilmagan: sozlama o'chirilgan, bepul kvotaga
+   * tushgan yoki eski (payroll orqali kesilgan) yozuv.
+   *
+   * Rahbar jarimani o'chirsa FK `SET NULL` qiladi — ya'ni yozuv
+   * «jarimasiz» holatga qaytadi va izi jurnalda qoladi.
+   */
+  @Column({ name: 'penalty_adjustment_id', type: 'uuid', nullable: true })
+  penaltyAdjustmentId: string | null;
+
+  @ManyToOne(() => PayrollAdjustment, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'penalty_adjustment_id' })
+  penaltyAdjustment: PayrollAdjustment | null;
 }

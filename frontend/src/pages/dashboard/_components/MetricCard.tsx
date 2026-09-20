@@ -121,10 +121,11 @@ export function MetricCard({
             {hint ? <MetricHint text={hint} /> : null}
           </div>
 
-          {/* 2. Qiymat */}
+          {/* 2. Qiymat — ReactNode (badge va h.k.) kesilmasin */}
           <div
             className={cn(
-              'flex min-h-8 items-center',
+              'flex items-center',
+              isNode ? 'min-h-9 overflow-visible py-0.5' : 'min-h-8',
               empty && 'text-muted-foreground',
             )}
           >
@@ -139,8 +140,10 @@ export function MetricCard({
             ) : (
               <div
                 className={cn(
-                  'w-full text-xl font-semibold leading-none tracking-tight',
-                  !isNode && 'truncate tabular-nums',
+                  'min-w-0 w-full',
+                  isNode
+                    ? 'overflow-visible'
+                    : 'truncate text-xl font-semibold tabular-nums leading-none tracking-tight',
                 )}
               >
                 {display}

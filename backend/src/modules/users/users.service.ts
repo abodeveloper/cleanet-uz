@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { AuthService } from '../auth/auth.service';
 import {
   buildPaginatedResult,
@@ -30,6 +30,18 @@ import {
 import { CreateUserDto, UpdateUserDto } from './dto/user.dto';
 import { isUserOnline } from '../../common/utils/user-presence.util';
 
+/** Jadval / karta uchun maosh turi (dialogdagi 3 ChoiceCard). */
+export type UserPayStructure = 'work_only' | 'base_only' | 'base_and_work';
+
+function resolvePayStructure(
+  plan: Pick<CompensationPlan, 'wageType' | 'workRatesEnabled'> | null | undefined,
+): UserPayStructure | null {
+  if (!plan) return null;
+  if (plan.wageType === WageType.NONE) return 'work_only';
+  if (plan.workRatesEnabled === false) return 'base_only';
+  return 'base_and_work';
+}
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -44,12 +56,18 @@ export class UsersService {
     private readonly securityAudit: SecurityAuditService,
   ) {}
 
-  findAll(query: UsersListQueryDto) {
+  async findAll(query: UsersListQueryDto) {
     const companyId = this.tenantService.requireCompanyId();
     const { page, limit, skip } = resolvePagination(query);
 
     const qb = this.userRepo
       .createQueryBuilder('user')
+      .leftJoin(
+        CompensationPlan,
+        'plan',
+        'plan.worker_id = user.id AND plan.company_id = :companyId',
+        { companyId },
+      )
       .select([
         'user.id',
         'user.fullName',
@@ -81,6 +99,24 @@ export class UsersService {
       qb.andWhere('user.isActive = false');
     }
 
+    if (query.payStructure === 'unset') {
+      qb.andWhere('plan.id IS NULL');
+    } else if (query.payStructure === 'work_only') {
+      qb.andWhere('plan.wage_type = :wageNone', { wageNone: WageType.NONE });
+    } else if (query.payStructure === 'base_only') {
+      qb
+        .andWhere('plan.wage_type IN (:...baseWages)', {
+          baseWages: [WageType.MONTHLY, WageType.DAILY],
+        })
+        .andWhere('plan.work_rates_enabled = false');
+    } else if (query.payStructure === 'base_and_work') {
+      qb
+        .andWhere('plan.wage_type IN (:...baseWages)', {
+          baseWages: [WageType.MONTHLY, WageType.DAILY],
+        })
+        .andWhere('plan.work_rates_enabled = true');
+    }
+
     const dateRange = resolveDateRange(query);
     if (dateRange) {
       qb.andWhere('user.createdAt BETWEEN :dateFrom AND :dateTo', {
@@ -107,13 +143,25 @@ export class UsersService {
 
     qb.skip(skip).take(limit);
 
-    return qb.getManyAndCount().then(([data, total]) =>
-      buildPaginatedResult(
-        data.map((user) => this.withPresence(user)),
-        total,
-        page,
-        limit,
-      ),
+    const [data, total] = await qb.getManyAndCount();
+    const workerIds = data.map((u) => u.id);
+    const plans =
+      workerIds.length === 0
+        ? []
+        : await this.planRepo.find({
+            where: { companyId, workerId: In(workerIds) },
+            select: ['workerId', 'wageType', 'workRatesEnabled'],
+          });
+    const planByWorker = new Map(plans.map((p) => [p.workerId, p]));
+
+    return buildPaginatedResult(
+      data.map((user) => ({
+        ...this.withPresence(user),
+        payStructure: resolvePayStructure(planByWorker.get(user.id)),
+      })),
+      total,
+      page,
+      limit,
     );
   }
 
@@ -370,6 +418,8 @@ export class UsersService {
       throw new NotFoundException('Xodim topilmadi');
     }
 
+    await this.assertUserRemovable(id, companyId);
+
     const snapshot = {
       fullName: user.fullName,
       phone: user.phone,
@@ -390,5 +440,85 @@ export class UsersService {
     });
 
     return { success: true };
+  }
+
+  /**
+   * Ish tarixi (buyurtma, yuvish, to'lov, ish haqi…) bo'lgan xodimni
+   * o'chirish taqiqlanadi — izlar yo'qolmasin. Kirishni to'xtatish uchun
+   * bloklash ishlatiladi. Faqat xato yaratilgan / hech narsa qilmagan
+   * yozuvni tozalash mumkin.
+   */
+  private async assertUserRemovable(userId: string, companyId: string) {
+    const rows: Array<{ busy: boolean }> = await this.userRepo.manager.query(
+      `
+      SELECT (
+        EXISTS (
+          SELECT 1 FROM orders
+          WHERE company_id = $1 AND (
+            operator_id = $2
+            OR driver_id = $2
+            OR delivery_driver_id = $2
+            OR on_site_washer_id = $2
+          )
+        )
+        OR EXISTS (
+          SELECT 1 FROM order_items oi
+          INNER JOIN orders o ON o.id = oi.order_id
+          WHERE o.company_id = $1 AND (
+            oi.worker_id = $2 OR oi.packager_id = $2
+          )
+        )
+        OR EXISTS (
+          SELECT 1 FROM order_item_washers
+          WHERE company_id = $1 AND worker_id = $2
+        )
+        OR EXISTS (
+          SELECT 1 FROM order_item_packagers
+          WHERE company_id = $1 AND worker_id = $2
+        )
+        OR EXISTS (
+          SELECT 1 FROM order_item_work_logs
+          WHERE company_id = $1 AND worker_id = $2
+        )
+        OR EXISTS (
+          SELECT 1 FROM order_activity_logs
+          WHERE company_id = $1 AND performed_by_id = $2
+        )
+        OR EXISTS (
+          SELECT 1 FROM payroll_entries
+          WHERE company_id = $1 AND worker_id = $2
+        )
+        OR EXISTS (
+          SELECT 1 FROM payroll_adjustments
+          WHERE company_id = $1 AND worker_id = $2
+        )
+        OR EXISTS (
+          SELECT 1 FROM employee_payments
+          WHERE company_id = $1 AND worker_id = $2
+        )
+        OR EXISTS (
+          SELECT 1 FROM staff_liabilities
+          WHERE company_id = $1 AND worker_id = $2
+        )
+        OR EXISTS (
+          SELECT 1 FROM payments
+          WHERE company_id = $1 AND (
+            collected_by_id = $2 OR confirmed_by_id = $2
+          )
+        )
+        OR EXISTS (
+          SELECT 1 FROM expenses
+          WHERE company_id = $1 AND payer_id = $2
+        )
+      ) AS busy
+      `,
+      [companyId, userId],
+    );
+
+    if (rows[0]?.busy) {
+      throw new BadRequestException(
+        "Ish tarixi bor xodimni o'chirib bo'lmaydi — o'rniga bloklang",
+      );
+    }
   }
 }

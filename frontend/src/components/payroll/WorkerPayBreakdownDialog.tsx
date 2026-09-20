@@ -1,11 +1,14 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  ChartColumn,
   HandCoins,
   Wallet,
   Coins,
   TrendingUp,
   Gift,
   TriangleAlert,
+  Info,
   type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -19,6 +22,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cn, formatMoney } from '@/lib/utils';
+import { formatNumber } from '@/lib/number-format';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import {
@@ -53,12 +57,15 @@ function IconLine({
   label,
   value,
   hint,
+  below,
   tone = 'neutral',
 }: {
   icon: LucideIcon;
   label: string;
   value: string;
   hint?: string;
+  /** Qator ostidagi qo'shimcha blok — masalan baza bo'laklari. */
+  below?: ReactNode;
   tone?: 'plus' | 'minus' | 'total' | 'neutral';
 }) {
   const box =
@@ -100,6 +107,7 @@ function IconLine({
             {hint}
           </p>
         ) : null}
+        {below}
       </div>
     </div>
   );
@@ -113,12 +121,13 @@ function AccrualBody({
   unpaidOnly?: boolean;
 }) {
   const { t } = useTranslation();
+  const { formatDateAbsolute } = useFormatDate();
   const { roles } = useLabels();
   const c = data.composition;
   const b = data.base;
   const showRewash = rewashApplicableForRole(data.role, data.rewashApplicable);
   const hasRewashAmount = showRewash && Number(c.rewashPenalty) > 0;
-  const penaltyLines = showRewash ? (data.penaltyLines ?? []) : [];
+  const penaltyLines = hasRewashAmount ? (data.penaltyLines ?? []) : [];
 
   const baseHint =
     b.wageType === 'daily'
@@ -132,12 +141,22 @@ function AccrualBody({
           daysInMonth: b.daysInMonth,
         });
 
+  // Tarif davr o'rtasida o'zgargan bo'lsa baza bo'laklarga bo'linadi.
+  const segments = data.baseSegments ?? [];
+
   const modeLabel = data.rewashPenaltyMode
     ? t(`payrollSettings.rewashModes.${data.rewashPenaltyMode}`)
     : '—';
 
   return (
     <div className="space-y-4">
+      <div className="flex gap-2.5 rounded-xl border border-border/50 bg-muted/25 px-3 py-2.5">
+        <Info className="mt-0.5 size-3.5 shrink-0 text-primary" />
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {t('payBreakdown.modelIntro')}
+        </p>
+      </div>
+
       {unpaidOnly ? (
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
           {t('payBreakdown.unpaidOnlyNote')}
@@ -156,7 +175,34 @@ function AccrualBody({
           icon={Coins}
           label={t('payBreakdown.base')}
           value={formatMoney(c.baseAmount)}
-          hint={baseHint}
+          hint={segments.length > 1 ? undefined : baseHint}
+          /* Bo'lak BITTA bo'lsa eski qisqa izoh yetadi. Bir nechta bo'lsa
+             u yolg'on bo'lardi — «150 000 × 9 kun» deb yozilar, aslida
+             kunlarning bir qismi boshqa tarifda edi. */
+          below={
+            segments.length > 1 ? (
+              <ul className="mt-1 space-y-0.5">
+                {segments.map((seg) => (
+                  <li
+                    key={`${seg.from}-${seg.to}`}
+                    className="flex items-baseline justify-between gap-2 text-[11px] text-muted-foreground"
+                  >
+                    <span className="min-w-0 truncate">
+                      {t('payBreakdown.baseSegment', {
+                        from: formatDateAbsolute(seg.from),
+                        to: formatDateAbsolute(seg.to),
+                        rate: formatNumber(seg.rate),
+                        days: String(seg.days),
+                      })}
+                    </span>
+                    <span className="shrink-0 tabular-nums">
+                      {formatMoney(seg.amount)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : undefined
+          }
         />
         <IconLine
           icon={TrendingUp}
@@ -174,25 +220,22 @@ function AccrualBody({
             hint={t('payBreakdown.payrollBonusHint')}
           />
         ) : null}
-        {showRewash ? (
+        {/* Faqat SUMMASI bor bo'lsa — ya'ni eski, jarima ish haqidan
+            ushlangan davrlarda. Yangi davrlarda jarima hisobdan
+            ayiriladi va bu oynaga kirmaydi; qatorni baribir chizsak
+            «Bu davrda jarima yo'q» deb YOLG'ON yozardi — xodim o'sha
+            oyda jarima olgan bo'lsa ham. */}
+        {hasRewashAmount ? (
           <IconLine
             icon={TriangleAlert}
             label={t('payBreakdown.rewashPenalty')}
-            value={
-              hasRewashAmount
-                ? `− ${formatMoney(c.rewashPenalty)}`
-                : formatMoney(0)
-            }
-            tone={hasRewashAmount ? 'minus' : 'neutral'}
-            hint={
-              hasRewashAmount
-                ? t('payBreakdown.rewashPenaltyHint', {
-                    mode: modeLabel,
-                    amount: formatMoney(data.rewashPenaltyFixed ?? 0),
-                    count: data.rewashCount ?? '0',
-                  })
-                : t('payBreakdown.rewashNoneHint')
-            }
+            value={`− ${formatMoney(c.rewashPenalty)}`}
+            tone="minus"
+            hint={t('payBreakdown.rewashPenaltyHint', {
+              mode: modeLabel,
+              amount: formatMoney(data.rewashPenaltyFixed ?? 0),
+              count: data.rewashCount ?? '0',
+            })}
           />
         ) : null}
         <IconLine
@@ -224,7 +267,7 @@ export function WorkerPayBreakdownDialog({
   includePaid = true,
 }: Props) {
   const { t } = useTranslation();
-  const { formatDate } = useFormatDate();
+  const { formatDateAbsolute } = useFormatDate();
   const enabled = open && !!fromIso && !!toIso;
 
   const adminQ = useWorkerPayBreakdown(
@@ -240,8 +283,11 @@ export function WorkerPayBreakdownDialog({
   const title =
     workerName || data?.workerName || t('payBreakdown.title');
 
+  // Davr chegarasi — «Ertaga» emas, aniq sana (`PayrollPage` bilan bir xil).
   const periodLabel =
-    fromIso && toIso ? `${formatDate(fromIso)} — ${formatDate(toIso)}` : '';
+    fromIso && toIso
+      ? `${formatDateAbsolute(fromIso)} — ${formatDateAbsolute(toIso)}`
+      : '';
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -271,9 +317,17 @@ export function WorkerPayBreakdownDialog({
 
         {!selfMode && workerId ? (
           <DialogFooter className="gap-2 sm:justify-start">
+            {/* Bu havola KPI hisobotini ochadi. Ilgari u sidebar
+                menyusining nomi bilan («Xodimlar») atalar va tugma
+                «xodimlar ro'yxatiga o'tish» deb o'qilardi. Xodim
+                sahifasidagi AYNAN shu havola «Ish statistikasi» deyiladi
+                — nom bir xil bo'lsin. */}
             <Button variant="outline" asChild>
-              <Link to={`/reports/workforce/${workerId}`}>
-                {t('nav.reportsWorkforce')}
+              <Link
+                to={`/reports/workforce/${workerId}?from=${fromIso.slice(0, 10)}&to=${toIso.slice(0, 10)}`}
+              >
+                <ChartColumn className="size-4" />
+                {t('payBreakdown.openWorkStats')}
               </Link>
             </Button>
             {!hideAccountLink ? (

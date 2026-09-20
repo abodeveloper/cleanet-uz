@@ -23,6 +23,37 @@ export enum PayrollScope {
 }
 
 /**
+ * To'lov guruhi (pay group) — bir xil qoida va bir xil jadval bilan
+ * yopiladigan xodimlar to'plami. Sanoatda standart tushuncha: guruhlash
+ * birinchi navbatda HAQ TURI va chastota bo'yicha qilinadi.
+ *
+ * Nega kerak: oklad OY birligida o'lchanadi va faqat oy chegarasida to'g'ri
+ * mutanosiblanadi; kunlik tarif esa `tarif × ishlangan kun`, ya'ni istalgan
+ * oraliqda to'g'ri. Ikkalasini bitta yopishga qo'shish okladchini oy
+ * o'rtasida «yarim oylik» bilan qoldirar, uzun davrda esa bir oy pulini
+ * yo'qotardi.
+ *
+ * To'lov CHASTOTASI bu bilan bog'liq emas: qonun bo'yicha ish haqi yarim
+ * oyda kamida bir marta to'lanadi (avans + yakuniy), bu esa hisob emas,
+ * TO'LOV — u xodim hisobi qoldig'i orqali alohida ishlaydi.
+ */
+export enum PayGroup {
+  /** Oklad oladiganlar — faqat oy chegarasida yopiladi. */
+  MONTHLY = 'monthly',
+  /** Kunlik tarif — istalgan oraliqda. */
+  DAILY = 'daily',
+  /** «Faqat ish» (oklad yo'q) — istalgan oraliqda. */
+  WORK_ONLY = 'work_only',
+  /**
+   * ESKI qiymat: kunlik va «faqat ish» bitta guruhda edi. Yangi yopishlarda
+   * ishlatilmaydi, lekin mavjud yozuvlar o'qilishi uchun enum'da QOLADI
+   * (Postgres'da qiymatni olib tashlash o'sha qatorlarni o'qilmas qiladi).
+   * Kesishma tekshiruvi uni ikkala yangi guruh bilan ham to'qnashtiradi.
+   */
+  WORK = 'work',
+}
+
+/**
  * Oylik (payroll) yopish — ma'lum davr uchun ishchilar haqi snapshot qilinadi.
  * Yopilganda SALARY xarajati yaraladi va ish yozuvlari "to'langan" belgilanadi.
  */
@@ -47,6 +78,18 @@ export class Payroll extends BaseTenantEntity {
     default: PayrollScope.PERIOD,
   })
   scope: PayrollScope;
+
+  /**
+   * Qaysi to'lov guruhi yopilgan. `null` — guruh tanlanmagan eski yozuv
+   * (hamma xodim bitta yopishda edi); shunday yozuvlar o'qilaveradi.
+   */
+  @Column({
+    name: 'pay_group',
+    type: 'enum',
+    enum: PayGroup,
+    nullable: true,
+  })
+  payGroup: PayGroup | null;
 
   @Column({
     type: 'enum',

@@ -85,8 +85,8 @@ export function expenseCategoryLabelUz(
 export const PENALTY_TYPE_LABEL_UZ: Record<string, string> = {
   waiver_rejected: 'Kechish jarimasi',
   rewash: 'Qayta yuvish',
-  cash_shortage: 'Kassa farqi',
-  payment_discrepancy: 'Click/terminal farqi',
+  cash_shortage: 'Kassa yetishmovchiligi',
+  payment_discrepancy: 'Click farqi',
   late_logistics: 'Kechikkan yetkazish',
   lost_item: 'Buyum yo‘qolgan',
   quality: 'Sifat buzilishi',

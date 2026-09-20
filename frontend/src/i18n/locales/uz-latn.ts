@@ -31,8 +31,8 @@ export const uzLatn = {
     unset: 'Turi ko‘rsatilmagan',
     waiver_rejected: 'Kechish jarimasi',
     rewash: 'Qayta yuvish',
-    cash_shortage: 'Kassa farqi',
-    payment_discrepancy: 'Click farqi jarimasi',
+    cash_shortage: 'Kassa yetishmovchiligi',
+    payment_discrepancy: 'Click farqi',
     late_logistics: 'Kechikkan yetkazish',
     lost_item: 'Buyum yo‘qolgan',
     quality: 'Sifat buzilishi',
@@ -42,9 +42,8 @@ export const uzLatn = {
       waiver_rejected:
         'Kechish so‘rovi rad etilganda yoziladigan jarima — darhol hisobdan ayriladi',
       rewash: 'Qayta yuvish sababli avtomatik jarima',
-      cash_shortage: 'Naqd pul yoki kassa hisobidagi farq',
-      payment_discrepancy:
-        'Click yozuvi bilan chek farqi — kassa jarima sifatida hisobdan ayiradi',
+      cash_shortage: 'Qo‘ldagi naqd tizimdagidan kam.',
+      payment_discrepancy: 'Click yozuvi chek bilan mos kelmaganda.',
       late_logistics: 'Olib kelish yoki yetkazish kechikishi',
       lost_item: 'Buyum yo‘qolgan yoki yetkazilmagan',
       quality: 'Ish sifati talablarga javob bermagan',
@@ -655,6 +654,7 @@ export const uzLatn = {
     reportsOrders: 'Buyurtmalar',
     reportsServices: 'Xizmatlar',
     reportsWorkforce: 'Xodimlar',
+    workforceStats: 'Xodimlar statistikasi',
     reportsCustomers: 'Mijozlar va sifat',
     reportsFinance: 'Foyda va zarar',
     operations: 'Ish jarayoni',
@@ -955,7 +955,7 @@ export const uzLatn = {
       totalPay: 'Tanlangan muddat uchun hisoblangan ish haqi.',
       workerCount: 'Shu muddatda ish qilgan xodimlar soni.',
       avgPay: 'Jami ish haqining xodimlar soniga bo‘lingan o‘rtachasi.',
-      workforceBase: 'Asosiy oyliklar yig‘indisi (davrga mutanosib).',
+      workforceBase: 'Asosiy maoshlar yig‘indisi (oylik — davrga mutanosib, kunlik — ishlangan kun).',
       workforceVariable:
         'Bajarilgan ish uchun tarif bo‘yicha haq: m², dona, kg yoki foiz (yuvish, qadoqlash, yetkazish, operator).',
       rolesActive: 'Shu davrda ish qilgan lavozimlar soni.',
@@ -1082,6 +1082,7 @@ export const uzLatn = {
       payHiddenWhenFiltered:
         'Ish haqi faqat «Umumiy» ko‘rinishida chiqadi — butun kompaniya bo‘yicha.',
       detailDescription: 'Tanlangan davrdagi ish haqi va ish manbalari',
+      openUserProfile: 'Xodim profili',
       leaderboard: 'Reyting jadvali',
       totalPay: 'Jami ish haqi',
       workerCount: 'Xodimlar soni',
@@ -1128,7 +1129,7 @@ export const uzLatn = {
       rewashReasons: 'Qayta yuvish sabablari',
       noRewash: "Qaytarilgan buyum yo'q",
       noRewashOnSite: "Qayta yuvish buyumi yo'q",
-      base: 'Asosiy oylik',
+      base: 'Asosiy maosh',
       variable: 'Ish bo‘yicha haq',
       salary: 'Belgilangan oylik',
       scorecard: 'Ish natijasi',
@@ -1331,9 +1332,9 @@ export const uzLatn = {
         'Yetkazilgan buyurtmalar summasi = 100%. Tarif bo‘yicha xodim ulushi (oylik yopish emas) + jarayondagi xarajatlar (ovqat va h.k.) + korxonaga qolgan.',
       structureDonut: 'Buyurtma summasi qayerga ketdi',
       structureOpsDonut: 'Jarayon xarajatlari (turlar)',
-      structureBase: 'Yetkazilgan summa',
+      structureBase: 'Yakunlangan summa',
       structureBaseHint:
-        'Davrda mijozga yetkazilgan buyurtmalar soni va summasi — foizlar shu summaga nisbatan.',
+        'Davrda yakunlangan buyurtmalar soni va summasi — foizlar shu summaga nisbatan.',
       structureLabor: 'Xodimlar ulushi',
       structureLaborHint:
         'Tarif bo‘yicha: haydovchi, yuvuvchi, qadoqlovchi, operator, joyida yuvuvchi — hali yopilmasa ham hisoblanadi.',
@@ -1342,11 +1343,11 @@ export const uzLatn = {
         'Ovqatlanish, kimyo, yoqilg‘i va boshqa tasdiqlangan chiqimlar (oylik yopishdan tashqari).',
       structureRemaining: 'Korxonaga qolgan',
       structureRemainingHint:
-        'Yetkazilgan summa − xodimlar ulushi − jarayon xarajatlari.',
+        'Yakunlangan summa − xodimlar ulushi − jarayon xarajatlari.',
       structurePayroll: 'Ish haqi',
       structureProfit: 'Foyda',
       structureLossNote:
-        'Xodim ulushi va xarajatlar yetkazilgan summadan katta — qolgan manfiy; donutda faqat musbat qismlar.',
+        'Xodim ulushi va xarajatlar yakunlangan summadan katta — qolgan manfiy; donutda faqat musbat qismlar.',
       ofRevenue: 'daromaddan',
       completedOrders: 'Yetkazilgan buyurtmalar',
       completedOrdersHint: 'Summa: {{amount}}',
@@ -1357,12 +1358,63 @@ export const uzLatn = {
       roleOnSiteWasher: 'Joyida yuvuvchi',
     },
   },
+  workerActivity: {
+    title: 'Ishlangan kunlar',
+    hint: 'Davomat emas — xodim yuvgan, qadoqlagan, olib kelgan yoki yetkazgan kunlar. Kunlik maosh shu kunlar uchun hisoblanadi.',
+    dayCount: '{{count}} kun',
+    dailyEstimate: 'Hali to‘lanmagani ≈ {{amount}}',
+    prevMonth: 'Oldingi oy',
+    nextMonth: 'Keyingi oy',
+    calendarModeHint:
+      'Bu lavozimda alohida buyum ishi yo‘q. Kunlik maoshda oy ichidagi har bir kun hisoblanadi.',
+    legendOpen: 'Hali to‘lanmagan',
+    legendClosed: 'Ish haqi berilgan',
+    todayMark: 'Bugun',
+    todayShort: 'Bugun',
+    goToToday: 'Bugungi oy',
+    listTitle: 'Kunlar ro‘yxati',
+    empty: 'Bu oyda ish qayd etilmagan.',
+    closedBadge: 'To‘langan',
+    calendarDay: 'Ish kuni',
+    workLogs: '{{count}} ta buyum',
+    itemsWashed: '{{count}} ta buyum yuvildi',
+    itemsPacked: '{{count}} ta buyum qadoqlandi',
+    itemsOnSite: '{{count}} ta buyum joyida yuvildi',
+    pickups: '{{count}} ta olib kelindi',
+    deliveries: '{{count}} ta yetkazildi',
+    orders: '{{count}} ta buyurtma ochildi',
+    weekdays: {
+      mon: 'Du',
+      tue: 'Se',
+      wed: 'Ch',
+      thu: 'Pa',
+      fri: 'Ju',
+      sat: 'Sh',
+      sun: 'Ya',
+    },
+    kinds: {
+      wash: 'Yuvish',
+      pack: 'Qadoqlash',
+      on_site: 'Joyida',
+      pickup: 'Olib kelish',
+      delivery: 'Yetkazish',
+      operator: 'Buyurtma',
+      calendar: 'Ish kuni',
+    },
+  },
   payBreakdown: {
     title: 'Ish haqi tafsiloti',
     modelIntro:
-      'Ikki alohida hisob: (1) ish haqi yopish — ishlab topilgan; (2) xodim hisobi — mukofot, jarima, avans va to‘lovlar. Ular bir-biriga qo‘shilmaydi.',
+      'Uch qoida: kunlik — ishlangan kun (yakunlanishini kutmaydi); ish bo‘yicha haq — faqat yakunlangan buyurtma; oylik — davr kunlariga mutanosib. Yopish jamiga avans/mukofot/hisobdagi jarima kirmaydi.',
+    modelRulesTitle: 'Hisoblash qoidalari',
+    ruleDaily:
+      'Kunlik — ishlangan kun (yuvish/qadoqlash yozuvi, haydovchi amali). Buyurtma hali ochiq bo‘lsa ham hisoblanadi.',
+    ruleVariable:
+      'Ish bo‘yicha haq (m², foiz, stavka) — faqat yakunlangan buyurtmalar.',
+    ruleMonthly:
+      'Oylik — tanlangan davr kunlariga mutanosib (kalendar).',
     completedOnlyNote:
-      'Ish bo‘yicha haq faqat yetkazilgan buyurtmalar uchun. Yakunlanmaganlar bu yopishga kirmaydi.',
+      'Ish bo‘yicha haq faqat yakunlangan buyurtmalar uchun. Kunlik asosiy esa ishlangan kunda hisoblanadi.',
     accrualTitle: 'Davrda hisoblangan',
     accrualHint:
       'Faqat shu qism «Ish haqi»da yopiladi. Avans hamda hisobdagi mukofot/jarima bu yerga kirmaydi.',
@@ -1371,17 +1423,17 @@ export const uzLatn = {
       'Jami = asosiy oylik + ish bo‘yicha haq − qayta yuvish jarimasi',
     unpaidOnlyNote:
       'Faqat hali yopilmagan qism (yopish jadvali bilan bir xil).',
-    base: 'Asosiy oylik',
-    baseDailyHint: 'Kunlik tarif {{rate}} × {{days}} ish kuni',
+    base: 'Asosiy maosh',
+    baseDailyHint:
+      'Kunlik tarif {{rate}} × {{days}} ishlangan kun (buyurtma yakunlanishini kutmaydi)',
     baseMonthlyHint:
       'Oylik {{monthly}} — davr {{periodDays}} kun / oy {{daysInMonth}} kun',
     variable: 'Ish bo‘yicha haq',
-    variableHint: 'Tarif bo‘yicha — faqat yetkazilgan buyurtmalar',
+    variableHint: 'Tarif bo‘yicha — faqat yakunlangan buyurtmalar',
     payrollBonus: 'Rejadagi mukofot',
     payrollBonusHint: 'Ish haqi rejasiga qo‘yilgan mukofot (yopishda qo‘shiladi)',
     rewashPenalty: 'Qayta yuvish jarimasi',
     rewashPenaltyHint: '{{mode}} · summa {{amount}} · {{count}} ta',
-    rewashNoneHint: 'Bu davrda jarima yo‘q',
     earned: 'Yopish summasi',
     earnedHint: 'Yopishda hisobga olinadigan summa',
     cashTitle: '2. Xodim hisobidagi harakatlar',
@@ -1400,43 +1452,49 @@ export const uzLatn = {
     note: 'Izoh',
     paidInCash: 'naqd to‘langan',
     openAccount: 'Xodim hisobiga',
+    openWorkStats: 'Ish statistikasi',
+    baseSegment: '{{from}} — {{to}} · {{rate}} × {{days}} kun',
     accrualDetail: 'Davr tarkibi',
   },
   payroll: {
     title: 'Ish haqi',
     description: 'Hisoblash, yopish va xodimlarga to‘lash',
+    tabClose: 'Hisoblash va yopish',
+    tabHistory: 'Yopilgan davrlar',
     intro:
       'Yopish = ishlab topilgan haqni hisobga olish (naqd emas). Mukofot, jarima, avans va to‘lov — «Xodim hisoblari»da.',
     completedOnlyTitle: 'Muhim qoida',
     completedOnlyRule:
-      'Ish bo‘yicha haq (yuvish/qadoqlash tarifi, haydovchi va operator foizi) faqat yetkazilgan buyurtmalar uchun hisoblanadi. Sexda yoki yo‘ldagi buyurtmalar oylikka kirmaydi — mijozga topshirilgach keyingi yopishda chiqadi. Asosiy oylik bu qoidaga bog‘liq emas.',
+      'Ish bo‘yicha haq (yuvish/qadoqlash tarifi, haydovchi va operator foizi) faqat yakunlangan buyurtmalar uchun. Sexda yoki yo‘ldagi buyurtmalar keyingi yopishda chiqadi. Kunlik asosiy — ishlangan kunda (yakunlanishini kutmaydi); oylik asosiy — davrga mutanosib.',
     guide: {
       title: 'Qanday ishlaydi?',
       subtitle:
-        'Avval hisoblangan haq, keyin naqd. Ish bo‘yicha haq — faqat yetkazilgan buyurtmalar.',
+        '1) Hisoblash va yopish → 2) Xodim hisobidan to‘lash. Ish bo‘yicha haq — faqat yakunlangan buyurtmalar.',
       step1Title: 'Hisoblang',
       step1Body:
-        'Davr yoki bitta xodim — asosiy oylik + yetkazilgan buyurtmalar bo‘yicha haq − qayta yuvish.',
+        'Davr yoki bitta xodim — asosiy oylik + yakunlangan buyurtmalar bo‘yicha haq.',
       step2Title: 'Yoping',
       step2Body:
-        'Faqat yetkazilgan buyurtmalar va asosiy oylik hisobga tushadi. Hali yakunlanmaganlar keyingi davrga qoladi.',
+        'Faqat yakunlangan buyurtmalar va asosiy oylik hisobga tushadi. Hali yakunlanmaganlar keyingi davrga qoladi.',
       step3Title: 'To‘lang',
       step3Body:
         'Naqd, avans, mukofot va qoldiq — «Xodim hisoblari»dan.',
     },
     summary: {
       total: 'Yopish summasi',
-      totalHint: 'Asosiy oylik + ish bo‘yicha haq − qayta yuvish jarimasi',
+      totalHint: 'Asosiy maosh + ish bo‘yicha haq − qayta yuvish jarimasi',
       workers: 'Xodimlar',
-      base: 'Asosiy oylik',
+      base: 'Asosiy maosh',
       variable: 'Ish bo‘yicha haq',
       variableHint:
-        'Faqat yetkazilgan buyurtmalar: m², dona, kg yoki foiz — oylikdan alohida',
+        'Faqat yakunlangan buyurtmalar: m², dona, kg yoki foiz — oylikdan alohida',
       bonus: 'Rejadagi mukofot',
       bonusHint: 'Ish haqi rejasiga qo‘yilgan mukofot (kamdan-kam)',
       penalty: 'Jarima',
       penaltyHint: 'Yopishdagi jarima — asosan qayta yuvish (hisobdagi jarima emas)',
       rewashPenalty: 'Qayta yuvish',
+      penaltiesRecordedNote:
+        'Shu davrda {{count}} ta jarima yozilgan ({{amount}}) — allaqachon hisobdan ayirilgan:',
       compositionNote:
         'Bu yerda faqat ishlab topilgan haq. Mukofot, hisobdagi jarima, avans — «Xodim hisoblari»da; yopish jamiga kirmaydi.',
     },
@@ -1450,6 +1508,13 @@ export const uzLatn = {
       title: 'Xodim hisoblari',
       description:
         'Qoldiq = hisoblangan (yopilgan) ± mukofot/jarima + qoplab beriladigan − berilgan. Shu yerda kimga qancha to‘lash ko‘rinadi.',
+      accrualLagTitle: 'Avval hisoblang, keyin to‘lang',
+      accrualLagBody:
+        '«Ish haqi»da davr yopilmaguncha bu yerda yangi haq chiqmaydi. Yopish — hisobga olish; to‘lov — shu sahifadan.',
+      openPayroll: 'Ish haqini ochish',
+      penaltyPipelineTitle: 'Jarimalar qayerda?',
+      penaltyPipelineBody:
+        'Kechish rad etilganda — darhol hisobdan. Qayta yuvish — odatda davr yopilganda. Qo‘lda — shu yerdan «Jarima». Barchasi xodimning «Jarimalarim»ida.',
       totalOwed: 'Xodimlarga qarz',
       totalPaid: 'Jami berilgan',
       workers: 'Xodimlar',
@@ -1472,10 +1537,14 @@ export const uzLatn = {
       companyOwes: 'Korxona qarzdor',
       workerOwes: 'Xodim qarzdor',
       balanceFilter: 'Qoldiq holati',
+      balanceFormulaTitle: 'Qoldiq qanday chiqdi?',
+      balanceFormulaReimbursable:
+        'Shu qoldiqning {{amount}} qismi — xodim o‘z pulidan to‘lagan, hali qoplab berilmagan xarajatlar. Qolgani — ish haqi va mukofot/jarima.',
       payTitle: "{{name}} — to'lov berish",
       type: 'Turi',
       advance: 'Avans',
       settlement: 'Hisob-kitob',
+      bonus_payout: 'Mukofot berildi',
       reimbursement: 'Xarajat qoplanishi',
       accrual: 'Ish haqi yopildi',
       bonus: 'Mukofot',
@@ -1487,6 +1556,7 @@ export const uzLatn = {
         penalty: 'Hisobdan ayirilgan jarima',
         advance: 'Oldindan berilgan to‘lov',
         settlement: 'Qarzni to‘lash',
+        bonus_payout: 'Naqd berilgan mukofot — yozilishi bilan darhol berilgan',
         reimbursement: 'Xarajatni qoplash',
         expense_due: 'Xodim o‘z mablag‘idan to‘lagan xarajat — qoplab beriladi',
       },
@@ -1495,9 +1565,35 @@ export const uzLatn = {
       effectMinus: 'Qoldiq −',
       unreimbursedTitle: 'Qoplab berilishi kutilayotgan xarajatlar',
       unreimbursedEmpty: 'Qoplab berilmagan xarajat yo‘q',
+      bonusesTitle: 'Mukofotlar',
+      bonusesHint: 'Qo‘lda yozilgan mukofotlar — jurnaldan alohida.',
+      bonusesEmpty: 'Mukofot yo‘q',
+      bonusesEmptyHint:
+        'Bu xodimga hali qo‘lda mukofot yozilmagan. «Mukofot» tugmasi orqali yoziladi.',
+      bonusPaidInCash: 'Naqd berilgan',
+      bonusAccruedOnly: 'Hisobga yozilgan',
+      penaltiesTitle: 'Jarimalar',
+      penaltiesHint: 'Kechish, qayta yuvish va qo‘lda yozilganlar — jurnaldan alohida.',
+      penaltiesEmpty: 'Jarima yo‘q',
+      penaltiesEmptyHint:
+        'Bu xodimda jarima yo‘q — na kechish rad etilgan, na qayta yuvish, na qo‘lda yozilgani.',
+      expensesTitle: 'Cho‘ntak chiqimlari',
+      expensesHint: 'Xodim o‘z pulidan to‘lagan, tasdiqlangan xarajatlar.',
+      expensesEmpty: 'Cho‘ntak chiqimi yo‘q',
+      expensesEmptyHint:
+        'Xodim o‘z pulidan to‘lagan tasdiqlangan xarajat yo‘q.',
+      expenseStatusOpen: 'Qoplash kutilmoqda',
+      reimburseRow: 'Qoplab berish',
+      reimburseQueueHint:
+        'Qoplash eng eski xarajatdan boshlab taqsimlanadi — keyingi qatorga yetish uchun undan oldingilari ham yopiladi.',
+      expenseStatusPartial: 'Qisman qoplangan',
+      expenseStatusReimbursed: 'Qoplangan',
       amount: 'Summa',
       note: 'Izoh',
-      notePlaceholder: 'Masalan: avans / hisob-kitob',
+      notePlaceholderAdvance: 'Masalan: oyning yarmiga avans',
+      notePlaceholderSettlement: 'Masalan: iyul oyi uchun hisob-kitob',
+      notePlaceholderReimbursement:
+        'Masalan: yuvish kimyosi uchun qoplash',
       save: 'Saqlash',
       ledger: 'Hisob-kitob jurnali',
       ledgerHint:
@@ -1515,6 +1611,8 @@ export const uzLatn = {
       deletePaymentDesc:
         '{{type}} — {{amount}} yozuvi o‘chiriladi. Bu amalni ortga qaytarib bo‘lmaydi.',
       noTx: 'Hali yozuv yo\'q',
+      noTxHint:
+        'Ish haqi yopilganda, mukofot/jarima yozilganda va to‘lov berilganda shu yerda ko‘rinadi.',
     },
     adjustment: {
       openBonus: 'Mukofot',
@@ -1523,7 +1621,7 @@ export const uzLatn = {
       titlePenalty: 'Jarima yozish',
       titleLostItem: 'Yo‘qolgan buyum jarimasi',
       descriptionBonus:
-        'Odatda naqd to‘langan deb yoziladi — qoldiq oshmaydi. Kerak bo‘lsa «faqat hisobga» qoldiring. Bu yozuv ish haqi yopish jamiga kirmaydi.',
+        'Summa xodim hisobiga qo‘shiladi. Bu yozuv ish haqi yopish jamiga kirmaydi.',
       descriptionPenalty:
         'Summa xodim balansidan ayiriladi. Bu yozuv ish haqi yopish jamiga kirmaydi.',
       descriptionLostItem:
@@ -1536,12 +1634,18 @@ export const uzLatn = {
       notePlaceholderBonus: 'Masalan: yaxshi natija uchun',
       notePlaceholderPenalty: 'Masalan: yo‘qolgan buyum uchun',
       noteHint: 'Izoh majburiy.',
-      paidInCash: 'Naqd to‘landi',
-      paidInCashHint:
-        'Belgilanmasa — faqat hisobga yoziladi, keyin «To‘lov berish» kerak (korxona qarzdor ko‘rinadi).',
+      payoutTitle: 'Mukofot qanday beriladi?',
+      payoutAccrue: 'Hisobga yozilsin',
+      payoutAccrueHint:
+        'Qoldiq oshadi — keyin «To‘lov berish» orqali beriladi.',
+      payoutCash: 'Naqd berildi',
+      payoutCashHint:
+        'Darhol to‘lov sifatida yoziladi — qoldiq oshmaydi.',
       deleteTitleBonus: 'Mukofotni o‘chirish',
       deleteTitlePenalty: 'Jarimani o‘chirish',
       deleteDescBonus: '{{amount}} mukofot yozuvi o‘chiriladi.',
+      deleteDescBonusPaid:
+        '{{amount}} mukofot yozuvi va u bilan birga berilgan naqd to‘lov — ikkalasi ham o‘chiriladi.',
       deleteDescPenalty: '{{amount}} jarima yozuvi o‘chiriladi.',
     },
     close: {
@@ -1553,9 +1657,26 @@ export const uzLatn = {
         'Tanlangan oxirgi sanagacha barcha ochiq ish/jarima kiradi — oldingi yopishdan keyin qolib ketganlar ham.',
       modeWorkerHint: 'Faqat bitta xodim — vaqtinchalik yoki erta to‘lov uchun.',
       leftoverHint:
-        'Ish bo‘yicha haq faqat yetkazilgan (COMPLETED) buyurtmalar uchun. Boshlanishdan oldingi ochiq qoldiqlar ham oxirgi sanagacha yopiladi.',
+        'Kunlik — ishlangan kun; ish bo‘yicha haq — faqat yakunlangan buyurtma; oylik — davrga mutanosib. Boshlanishdan oldingi ochiq ish qoldiqlari ham oxirgi sanagacha yopiladi.',
+      calcRulesTitle: 'Hisoblash qoidalari',
+      payGroup: 'To‘lov guruhi',
+      payGroupDaily: 'Kunlik',
+      payGroupWorkOnly: 'Faqat ish bo‘yicha',
+      payGroupOnly:
+        'Hamma xodim bitta guruhda — «{{group}}» ({{count}} ta). Tanlash shart emas.',
+      payGroupMonthly: 'Oklad',
+      month: 'Oy',
+      payGroupHint:
+        'Oklad oy birligida o‘lchanadi, shuning uchun u faqat to‘liq oy bo‘yicha yopiladi. Kunlik va faqat-ish guruhlari istalgan oraliqda, bir-biridan mustaqil yopiladi.',
+      ruleDaily:
+        'Kunlik: ishlangan kun (yuvish/qadoqlash yozuvi). Buyurtma ochiq bo‘lsa ham kiradi.',
+      ruleVariable:
+        'Ish bo‘yicha (m²/foiz): faqat yakunlangan buyurtmalar.',
+      ruleMonthly: 'Oylik: davr kunlariga mutanosib.',
+      ruleCloseAtDayEnd:
+        'Davrni kun oxirida yoki ertasi kuni yoping: yopilgandan keyin o‘sha kunga tushgan ish yozuvi kunlik asosiyga kirmay qoladi. Ish bo‘yicha haq esa yo‘qolmaydi — keyingi yopishda o‘zi tushadi.',
       pendingCompletion:
-        '{{orders}} ta buyurtmada ish bor, lekin hali yetkazilmagan — bu yopishga kirmaydi (keyingi davrda hisoblanadi).',
+        '{{orders}} ta buyurtmada ish bor, lekin hali yakunlanmagan — ish bo‘yicha haq (m²/foiz) bu yopishga kirmaydi. Kunlik asosiy esa ishlangan kunda hisoblanadi.',
       pendingCompletionDetail:
         'Yuvish/qadoqlash: {{workLogs}}, olib kelish: {{pickups}}, yetkazish: {{deliveries}}, operator: {{operators}}',
       worker: 'Xodim',
@@ -1567,13 +1688,15 @@ export const uzLatn = {
       empty: "Bu davrda to'lanmagan ish topilmadi",
       total: 'Jami',
       finalize: 'Davrni yopish',
+      noPermission:
+        'Davrni yopish huquqi sizda yo‘q — «Sozlamalar → Ish qoidalari» dan beriladi.',
       finalizeWorker: 'Xodimni yopish',
       confirmTitle: 'Davrni yopishni tasdiqlaysizmi?',
       confirmDesc:
-        '{{from}} — {{to}} oralig‘idagi ish haqi yopiladi (ish bo‘yicha haq — faqat yetkazilgan buyurtmalar). {{workers}} xodim, jami {{total}}. Yopilgach hisobga olinadi; ortga qaytarish uchun alohida bekor qilish kerak.',
+        '{{from}} — {{to}} oralig‘idagi ish haqi yopiladi (ish bo‘yicha haq — faqat yakunlangan buyurtmalar). {{workers}} xodim, jami {{total}}. Yopilgach hisobga olinadi; ortga qaytarish uchun alohida bekor qilish kerak.',
       confirmWorkerTitle: 'Xodimni yopishni tasdiqlaysizmi?',
       confirmWorkerDesc:
-        '{{name}} uchun {{from}} — {{to}} oralig‘i yopiladi (ish bo‘yicha haq — faqat yetkazilgan buyurtmalar). Jami {{total}}. Boshqa xodimlarning ochiq davri saqlanadi.',
+        '{{name}} uchun {{from}} — {{to}} oralig‘i yopiladi (ish bo‘yicha haq — faqat yakunlangan buyurtmalar). Jami {{total}}. Boshqa xodimlarning ochiq davri saqlanadi.',
       overlapWarn:
         'Bu davr allaqachon yopilgan davr bilan kesishadi ({{from}} — {{to}}). Bir davr ikki marta yopilmaydi — boshqa davr tanlang.',
       overlapExplain:
@@ -1587,7 +1710,11 @@ export const uzLatn = {
       suggestHint: 'Keyingi ochiq oralig‘: {{from}} — {{to}}',
       useSuggested: 'Ochiq davrni tanlash',
       nothingLeft:
-        'Bugungi kungacha hammasi yopilgan. Yangi kunlar uchun ertaga qaytib keling yoki tugash sanasini keyinga suring.',
+        'Bugungi kungacha hammasi yopilgan. Yangi kunlar uchun ertaga qaytib keling.',
+      nothingLeftInfo:
+        '{{closed}} gacha hammasi yopilgan — hozir yopadigan kun yo‘q. Keyingi davr {{next}} dan boshlanadi: o‘sha kun tugagach yopasiz.',
+      futureTo:
+        'Tugash sanasi kelajakda — u kunlar hali ishlanmagan. Kelajak kunni yopib bo‘lmaydi: u «yopilgan» deb belgilanar va keyin o‘sha kunga tushgan ish kunlik asosiy haqqa kirmay qolardi.',
       detailHint:
         'Qatorni bosing — 1) yopish summasi, 2) hisobdagi avans/mukofot (alohida)',
       ratesNotSetTitle: 'Haq 0 — tariflar sozlanmagan',
@@ -1599,10 +1726,12 @@ export const uzLatn = {
       role: 'Rol',
       count: 'Ish soni',
       measure: 'Hajm',
-      base: 'Asosiy oylik',
+      base: 'Asosiy maosh',
       variable: 'Ish bo‘yicha haq',
       bonus: 'Mukofot',
       penalty: 'Jarima',
+      penaltyRewash: 'Qayta yuvish:',
+      penaltyWaiver: 'Kechish:',
       rewashPenalty: 'Qayta yuvish',
       earned: 'Jami',
     },
@@ -1646,6 +1775,8 @@ export const uzLatn = {
     history: {
       title: 'Yopilgan davrlar',
       empty: "Hali birorta davr yopilmagan",
+      emptyHint:
+        "Ish haqi yopilganda davr shu yerda tarixda qoladi — kim, qancha va qaysi sanalar uchun.",
       searchPlaceholder: 'Xodim, kim yopdi yoki sana...',
       period: 'Davr',
       scope: 'Turi',
@@ -1713,7 +1844,7 @@ export const uzLatn = {
     rateOnSiteOnly: 'Faqat joyida',
     driver: 'Haydovchi',
     driverHint:
-      'Buyurtma summasidan foiz. Hisob faqat yetkazib berilgandan keyin ochiladi. Faqat yetkazish uchun olib kelishni 0 qoldiring.',
+      'Buyurtma summasidan foiz. Hisob faqat buyurtma yakunlangandan keyin ochiladi. Faqat yetkazish uchun olib kelishni 0 qoldiring.',
     driverPickup: 'Olib kelish',
     driverDelivery: 'Yetkazish',
     operator: 'Operator',
@@ -1726,7 +1857,7 @@ export const uzLatn = {
       'Buyurtma jami shu chegaradan past bo‘lsa, foiz ham, qat’iy haq ham yozilmaydi. 0 — chegara yo‘q.',
     rewashPenalty: 'Qayta yuvish jarimasi',
     rewashPenaltyHint:
-      'Faqat yuvuvchi va qadoqlovchiga. Summa rollar o‘rtasida foiz bo‘yicha taqsimlanadi.',
+      'Faqat yuvuvchi va qadoqlovchiga. Jarima gilam qaytarilgan paytda xodim hisobiga yoziladi — ish haqini yopishni kutmaydi. Sanoq kalendar oyi bo‘yicha, summa esa rollar o‘rtasida foiz bilan taqsimlanadi.',
     rewashPenaltyOn: 'Faol',
     rewashPenaltyOff: 'O‘chirilgan',
     rewashAmount: 'Jarima summasi',
@@ -1745,16 +1876,17 @@ export const uzLatn = {
       per_returnHint:
         'Har qayta yuvish uchun alohida summa, keyin rollar o‘rtasida bo‘linadi.',
       free_quota: 'Limit + jarima',
-      free_quotaHint: 'Birinchi N ta bepul; undan keyingilariga jarima.',
+      free_quotaHint:
+        'Kalendar oyining birinchi N tasi bepul; undan keyingilariga jarima.',
       rate_threshold: 'Foiz ichida bepul',
       rate_thresholdHint:
         'Belgilangan foiz ichidagilar bepul. Faqat ortiqchasiga jarima yoziladi.',
       flat_if_any: 'Bir martalik',
       flat_if_anyHint:
-        'Davrda kamida N ta qayta yuvish bo‘lsa — xodimga bitta jarima. N ni pastida belgilang.',
+        'Kalendar oyida kamida N ta qayta yuvish bo‘lsa — xodimga bitta jarima. N ni pastida belgilang.',
     },
     sumPerOrder: "so'm",
-    baseHint: 'Asosiy oylik «Xodimlar» → ish haqi rejasida belgilanadi.',
+    baseHint: 'Asosiy maosh «Xodimlar» → ish haqi rejasida belgilanadi.',
     note: 'Stavkalar davr yopilganda qotiriladi — keyingi o‘zgarish o‘tgan oylarga ta’sir qilmaydi.',
   },
   compensationPlan: {
@@ -1763,31 +1895,64 @@ export const uzLatn = {
     edit: 'Sozlash',
     summaryHint: 'Asosiy maosh va ish bo‘yicha haq — saqlangan qiymatlar',
     completedOnlyNote:
-      'Tarif / foiz faqat yetkazilgan buyurtmalar uchun hisoblanadi. Asosiy oylik — alohida.',
+      'Tarif / foiz faqat yakunlangan buyurtmalar uchun hisoblanadi. Asosiy maosh — alohida.',
     wageType: 'Maosh turi',
     monthly: 'Oylik',
     daily: 'Kunlik',
-    none: 'Faqat ish',
+    none: 'Ish haqi',
     monthlyHint: 'Oy bo‘yicha belgilangan asosiy maosh',
-    dailyHint: 'Har ish kuni uchun belgilangan tarif',
+    dailyHint:
+      'Ishlangan har bir kun uchun — buyurtma yakunlanishini kutmaydi',
     noneHint:
-      'Asosiy maosh yo‘q — faqat bajarilgan ish (stavka yoki foiz) hisoblanadi',
+      'Barqaror oklad yo‘q — faqat bajarilgan ish (stavka yoki foiz) hisoblanadi',
     baseMonthly: 'Asosiy oylik',
     dailyRate: 'Kunlik tarif',
+    effectiveDay: 'Qaysi kundan amal qiladi',
+    effectiveMonth: 'Qaysi oydan amal qiladi',
+    effectiveThisMonth: 'Shu oydan · {{month}}',
+    effectiveNextMonth: 'Keyingi oydan · {{month}}',
+    effectiveHint:
+      'Shu sanadan oldingi kunlar ESKI tarifda qoladi. Oklad oy birligida o‘lchanadi, shuning uchun u oy boshidan kuchga kiradi.',
+    effectiveNote: 'Izoh (ixtiyoriy) — nega o‘zgardi',
+    effectiveClosedWarn:
+      '{{closed}} gacha bo‘lgan kunlar allaqachon yopilgan — o‘sha hisob-kitoblar o‘zgarmaydi. Yangi tarif amalda {{next}} dan ishlaydi.',
+    rateHistory: 'Tarif tarixi',
     basePanelHint: 'Ish haqi yopilganda davrga mutanosib qo‘shiladi',
+    basePeriod: 'Asosiy maosh',
+    basePeriodHint:
+      'Avval oylik yoki kunlikni tanlang, keyin summani kiriting',
     ratesTitle: 'Ish tariflari',
     ratesCompanyHint: 'Kompaniya sozlamalaridan olinadi',
     ratesCustomHint: 'Faqat shu xodim uchun alohida qiymatlar',
+    workRatesEnabled: 'Ish bo‘yicha haq',
+    workRatesEnabledHint:
+      'O‘chirilsa faqat oylik yoki kunlik hisoblanadi — yuvish, foiz yoki buyurtma uchun alohida haq yozilmaydi.',
+    workRatesOffWarn:
+      '«Asosiy maosh» tanlansa, hali yopilmagan ish bo‘yicha haq (stavka/foiz) hisobdan tushadi. Avval ochiq davrni yoping yoki ishni saqlab qoling.',
+    payStructure: 'To‘lov shakli',
+    payComposition: 'Haq tarkibi',
+    payModeWorkOnly: 'Faqat ish bo‘yicha',
+    payModeWorkOnlyHint:
+      'Barqaror oklad yo‘q — faqat bajarilgan ish uchun (stavka, foiz yoki buyurtma).',
+    payModeBaseOnly: 'Asosiy maosh',
+    payModeBaseOnlyHint:
+      'Faqat oylik yoki kunlik oklad — ish bo‘yicha qo‘shimcha haq yo‘q.',
+    payModeBaseAndWork: 'Asosiy maosh va ish',
+    payModeBaseAndWorkHint:
+      'Oklad bilan birga ish tariflari ham hisoblanadi — eng to‘liq paket.',
     inheritRates: 'Kompaniya tariflaridan foydalanish',
     inheritRatesHint: "O'chirilsa, shu xodim uchun alohida tariflar ishlaydi.",
     inheritBadge: 'Kompaniya tariflari',
     customBadge: 'Shaxsiy tariflar',
+    baseOnlyBadge: 'Asosiy maosh',
     unitRatesOnService:
       'Yuvuvchi va qadoqlovchi tariflari har xizmatda alohida belgilanadi — «Xizmatlar» bo‘limida. Bu yerda faqat foiz modeli uchun ulush kiritiladi.',
     unitRatesCustomHint:
       'Shu xodim uchun xizmat kesimidagi stavkalar. Bo‘sh qoldirilsa 0 — haq hisoblanmaydi.',
     unitRatesEmpty:
       'Faol xizmat yo‘q yoki stavka belgilanmagan. Avval «Xizmatlar»da tarif qo‘ying.',
+    companyPercentHint: 'Kompaniya: {{rate}}%',
+    companyMoneyHint: 'Kompaniya: {{amount}}',
     companyRateHint: 'Kompaniya: {{rate}} /{{unit}}',
     percent: 'Foiz ulushi',
     percentWash: 'Yuvish foizi',
@@ -1800,7 +1965,7 @@ export const uzLatn = {
     roleHintCashier:
       'Kassir — faqat oylik yoki kunlik maosh. Buyurtma/ish bo‘yicha foiz yoki stavka yo‘q.',
     roleHintAdmin:
-      'Rahbar — asosan oylik/kunlik. Sexda ishlasa ham haq kompaniya tarifidan (bu yerda sozlanmaydi).',
+      'Rahbar — faqat oylik yoki kunlik. Sex/buyurtma foizi hisoblanmaydi.',
     roleHintManager:
       'Menejer — asosiy maosh bo‘lishi mumkin; yuvish va qadoqlash uchun alohida ish haqi hisoblanadi.',
     roleHintDriver:
@@ -1809,12 +1974,16 @@ export const uzLatn = {
       'Operator — asosiy maosh + buyurtma komissiyasi / dona haqi.',
     roleHintUnit:
       'Asosiy maosh ixtiyoriy; asosiy daromad — bajarilgan ish (stavka yoki foiz).',
+    roleHintBaseOnly:
+      'Faqat asosiy maosh — ish foizi, stavka yoki buyurtma haqi hisoblanmaydi.',
+    dailyBaseNote:
+      'Kunlik — ishlangan kun bo‘yicha; buyurtma yakunlanishini kutmaydi.',
     minOrderAmount: 'Eng kam buyurtma summasi',
     minOrderAmountHint: 'Faqat operator uchun: buyurtmaning umumiy summasi shundan kam bo‘lsa, o‘sha buyurtmadan haq yozilmaydi. 0 — chegara yo‘q.',
     pendingBonus: 'Kutilayotgan mukofot',
     pendingBonusHint: 'Keyingi ish haqi yopishiga qo‘shiladi, so‘ng nolga tushadi.',
     bonusHint:
-      'Mukofot berish: «Xodim hisoblari» → xodim → «Mukofot». Darhol hisobga tushadi.',
+      'Mukofot yoki jarima «Xodim hisoblari»dan yoziladi — oylik yopilishini kutmasdan xodim balansiga qo‘shiladi yoki ayriladi.',
   },
   finance: {
     summary: {
@@ -4058,7 +4227,7 @@ export const uzLatn = {
     earnedHint: 'Asosiy + ish haqi − jarima (yopilmagan ishlar ham)',
     planTitle: 'Sizning tariflaringiz',
     compositionTitle: 'Haq nimalardan yig‘ilgan',
-    compositionSub: 'Asosiy oylik va ish bo‘yicha haq ulushi',
+    compositionSub: 'Asosiy maosh va ish bo‘yicha haq ulushi',
     compositionPenaltySub:
       'Qayta yuvish jarimasi ayirilgan: −{{amount}}',
     byServiceTitle: 'Xizmat bo‘yicha',
@@ -4075,7 +4244,7 @@ export const uzLatn = {
     planBaseDaily: 'Kunlik stavka',
     planBaseMonthly: 'Asosiy oylik',
     planBaseNone: 'Asosiy maosh',
-    planBaseNoneValue: 'Faqat ish',
+    planBaseNoneValue: 'Ish haqi',
     planWorkTitle: 'Ish bo‘yicha',
     serviceRatesCount: '{{count}} ta xizmat',
     sourceDetailTitle: 'Buyurtma #{{n}}',
@@ -4113,12 +4282,17 @@ export const uzLatn = {
   },
   myAccountSelf: {
     description: 'Hozir to‘lanishi kerak bo‘lgan qoldiq va to‘lovlar',
+    noTxHint:
+      'Ish haqi yopilganda, mukofot/jarima yozilganda va to‘lov olganingizda shu yerda ko‘rinadi.',
     ledgerHint:
       'Faqat ko‘rish. Yopilgan davr ustiga bosib, uning tarkibini ko‘ring.',
   },
   myPenalties: {
     description:
       'Kechish rad etilgan, qayta yuvish va qo‘lda yozilgan barcha jarimalar',
+    pipelineTitle: 'Uch xil jarima — bitta ro‘yxat',
+    pipelineBody:
+      'Kechish rad — darhol hisobdan ayriladi. Qayta yuvish — ko‘pincha oylik yopilganda ushlanadi. Qo‘lda yozilgan — admin hisobga kiritadi.',
     openTotal: 'Kutilayotgan ushlab qolish',
     openHint: '{{count}} ta ochiq yozuv — asosan qayta yuvish, oylikda ushlanadi',
     allTotal: 'Jami jarimalar',
@@ -4131,9 +4305,9 @@ export const uzLatn = {
     sourceLiability: 'Kechish jarimasi',
     sourceRewash: 'Qayta yuvish',
     sourceManual: 'Qo‘lda',
-    statusOpen: 'Kutilmoqda',
-    statusSettled: 'Ushlab qolindi',
-    statusRecorded: 'Hisobga yozilgan',
+    statusOpen: 'Ish haqidan ushlanadi',
+    statusSettled: 'Ish haqidan ushlangan',
+    statusRecorded: 'Hisobdan ayirilgan',
     colSource: 'Yozilish',
     recordedBy: 'Kim yozgan',
     rejectReason: 'Rad sababi',
@@ -4185,9 +4359,9 @@ export const uzLatn = {
     dailyPieceSub: 'O‘rtacha {{avg}} dona / faol kun',
     dailyEarnedTitle: 'Kunlik haq',
     dailyEarnedSub:
-      'Faqat yetkazilgan buyurtmalar · jami {{total}}',
+      'Faqat yakunlangan buyurtmalar · jami {{total}}',
     completedOnlyPayHint:
-      'Ish bo‘yicha haq buyurtma yetkazilgan kunga yoziladi.',
+      'Ish bo‘yicha haq buyurtma yakunlangan kunga yoziladi.',
     operatorDailyOrdersTitle: 'Kunlik ochilgan buyurtmalar',
     operatorDailyOrdersSub: 'O‘rtacha {{avg}} ta / faol kun',
     operatorDailyRevenueTitle: 'Kunlik buyurtmalar summasi',
@@ -4223,15 +4397,15 @@ export const uzLatn = {
     driverTripKind: 'Reys turi',
     operatorDayOrdersTitle: 'Kunlik buyurtmalar',
     operatorDayOrdersSub:
-      '{{count}} ta yetkazilgan · summa {{total}} · haq {{earned}}',
+      '{{count}} ta yakunlangan · summa {{total}} · haq {{earned}}',
     operatorDayOrdersHint:
-      'Kunni bosing — qaysi buyurtmalar yetkazilgani va har biridan qancha haq kelganini ko‘rasiz.',
+      'Kunni bosing — qaysi buyurtmalar yakunlangani va har biridan qancha haq kelganini ko‘rasiz.',
     operatorDayDeliveredTitle: 'Yetkazilgan buyurtmalar',
     operatorDayDeliveredHint:
       'Ish haqi shu buyurtmalardan hisoblanadi. Har qator: summa va shu buyurtmadan kelgan haq.',
     operatorDayOpenedTitle: 'Shu kuni ochilgan',
     operatorDayOpenedHint:
-      'Yaratilgan, lekin hali yetkazilmagan bo‘lishi mumkin — haq keyinroq (yetkazilgan kuni) chiqadi.',
+      'Yaratilgan, lekin hali yakunlanmagan bo‘lishi mumkin — haq keyinroq (yakunlangan kuni) chiqadi.',
     sqmOtherServices: 'Boshqalar',
     dailyTableTitle: 'Kunlik batafsil',
     colItems: 'Buyum',
@@ -4255,9 +4429,16 @@ export const uzLatn = {
     lineTotal: 'Jami ishlab topilgan',
     planDaily: 'Kunlik stavka: {{rate}}',
     planMonthly: 'Asosiy oylik: {{amount}}',
-    planNoBase: 'Asosiy oylik belgilanmagan',
+    planNoBase: 'Asosiy maosh belgilanmagan',
     planWorkOnly: 'Asosiy maosh yo‘q — faqat ish uchun haq',
+    planBaseOnly: 'Faqat asosiy maosh — ish bo‘yicha alohida haq yo‘q',
     planPercent: 'Buyurtma summasidan {{pct}}%',
+    planPickupShort: 'Olib kelish',
+    planDeliveryShort: 'Yetkazish',
+    planFromOrder: 'buyurtmadan',
+    planPercentShort: 'Ish foizi',
+    planOpCommissionShort: 'Komissiya',
+    planOpPerOrderShort: 'Har buyurtma',
     planPickupPct: 'Olib kelish: buyurtmadan {{pct}}%',
     planDeliveryPct: 'Yetkazish: buyurtmadan {{pct}}%',
     planOpCommission: 'Operator komissiyasi: {{pct}}%',
@@ -5621,7 +5802,7 @@ export const uzLatn = {
     title: 'Xodimlar',
     description: 'Korxona xodimlari va rollari',
     searchPlaceholder: 'Ism yoki telefon...',
-    filters: { role: 'Rol', status: 'Hisob' },
+    filters: { role: 'Rol', status: 'Hisob', payStructure: 'To‘lov shakli' },
     actions: { new: 'Yangi xodim' },
     presence: {
       column: 'Faollik',
@@ -5660,9 +5841,20 @@ export const uzLatn = {
       accountOpenSub: 'Tizimga kira oladi',
       accountBlockedSub: 'Kirish yopilgan',
       payWorkOnlySub: 'Faqat bajarilgan ish',
-      payMonthlySub: 'Oylik asos',
-      payDailySub: 'Kunlik stavka',
+      payMonthlySub: 'Oylik',
+      payDailySub: 'Kunlik',
       payUnsetSub: 'Belgilanmagan',
+      payTypeLabel: 'To‘lov shakli',
+      payAmountUnset: 'Asosiy summa belgilanmagan',
+      payOpenToSet: 'Sozlash uchun bosing',
+      roleHint:
+        'Xodimning tizimdagi lavozimi — menyu va ruxsatlar shunga bog‘liq.',
+      accountHint:
+        'Bloklangan xodim tizimga kira olmaydi; ma’lumotlari saqlanib qoladi.',
+      payTypeHint:
+        'Uch shakl: ish haqi, asosiy maosh yoki ikkalasi. Bosib sozlash mumkin.',
+      presenceHint:
+        'Oxirgi faollik — hozir onlaynmi yoki oxirgi marta qachon kirgani.',
       onlineSub: 'Hozir tizimda',
     },
     tabs: {
@@ -5670,9 +5862,12 @@ export const uzLatn = {
       profileHint: 'Ism, telefon, rol va hisob holati',
       pay: 'Ish haqi',
       payHint: 'Asosiy maosh va ish tariflari — bitta joydan sozlanadi',
+      activity: 'Ish kunlari',
+      activityHint: 'Qaysi kunlarda ishlagan — yuvish, qadoqlash va boshqalar',
       telephony: 'Telefoniya',
       telephonyHint: 'IP telefoniya ichki raqami',
       openAccount: 'Xodim hisobi',
+      openWorkforceStats: 'Ish statistikasi',
     },
     edit: {
       title: 'Xodimni tahrirlash',
@@ -5681,7 +5876,8 @@ export const uzLatn = {
     },
     delete: {
       title: "Xodimni o'chirish",
-      description: '{{name}} xodimini o\'chirishni tasdiqlaysizmi? Bu amalni qaytarib bo\'lmaydi.',
+      description:
+        "{{name}} xodimini o'chirishni tasdiqlaysizmi? Faqat ish tarixi (buyurtma, to'lov, ish haqi) bo'lmagan xodim o'chiriladi. Ishlagan xodimni o'rniga bloklang. Bu amalni qaytarib bo'lmaydi.",
     },
     block: {
       block: 'Bloklash',
@@ -6906,7 +7102,7 @@ export const uzLatn = {
       qualityCall: {
         title: 'Sifat baholash qo\'ng\'irog\'i',
         description:
-          "Yoniq bo'lsa — har yetkazilgan buyurtma uchun ertasi kuni mijozga sifat baholash qo'ng'irog'i avtomatik rejalashtiriladi.",
+          "Yoniq bo'lsa — har yakunlangan buyurtma uchun ertasi kuni mijozga sifat baholash qo'ng'irog'i avtomatik rejalashtiriladi.",
       },
       timingRules: {
         groups: {
@@ -7157,6 +7353,11 @@ export const uzLatn = {
         title: 'Tartib-qoidalarni tahrirlash huquqi',
         description:
           'Kim qoidalar matnini o‘zgartira oladi, bo‘lim qo‘sha va olib tashlay oladi. Korxona rahbari har doim ruxsatli. Har bir o‘zgarish nazorat jurnaliga tushadi.',
+      },
+      payrollCloseRoles: {
+        title: 'Ish haqi davrini yopish',
+        description:
+          'Davrni kim yopa oladi. Yopilgan davrni bekor qilish har doim rahbarda qoladi.',
       },
       autoPromise: {
         title: 'Va’da muddatini avtomatik hisoblash',

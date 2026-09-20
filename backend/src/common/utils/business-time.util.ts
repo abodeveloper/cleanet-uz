@@ -18,6 +18,16 @@ export function businessDayStartUtc(date: Date): Date {
   return new Date(startWallMs - BUSINESS_OFFSET_MS);
 }
 
+// `date` tegishli biznes OYINING boshini (Tashkent 1-kun 00:00) UTC'da qaytaradi.
+// Jarayon UTC'da ishlaydi (`timezone.setup.ts`), shuning uchun `new Date(y, m, 1)`
+// oy chegarasini 5 soatga siljitardi: 1-sentabr 03:00 (Tashkent) hali AVGUST
+// deb sanalardi. Oylik sanoq (qayta yuvish kvotasi) shu chegaraga tayanadi.
+export function businessMonthStartUtc(date: Date): Date {
+  const bd = new Date(date.getTime() + BUSINESS_OFFSET_MS);
+  const startWallMs = Date.UTC(bd.getUTCFullYear(), bd.getUTCMonth(), 1, 0, 0, 0, 0);
+  return new Date(startWallMs - BUSINESS_OFFSET_MS);
+}
+
 // Biznes kunining oxiri (Tashkent 23:59:59.999) UTC vaqtida.
 // Obuna muddati shu nuqtaga qo'yiladi — «bugun tugaydi» degan kun to'liq ishlaydi.
 export function businessDayEndUtc(date: Date): Date {

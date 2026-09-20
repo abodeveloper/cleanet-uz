@@ -1,7 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   Check,
+  Briefcase,
   Coins,
+  Layers2,
   Percent,
   Scale,
   Truck,
@@ -10,13 +12,13 @@ import {
 } from 'lucide-react';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import {
-  InfoCallout,
   LoadingState,
   segmentTabsShell,
   segmentTabsList,
   segmentTabsTrigger,
 } from '@/components/common';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -33,14 +35,19 @@ import {
   useCompensationPlan,
   useUpdateCompensationPlan,
   useServiceRates,
+  usePayrollSettings,
   rolePayFor,
   type CompensationPlan,
   type CompensationServiceRate,
+  type UpdateCompensationPlanInput,
   type WageType,
   type PayModel,
   type ServiceRateRow,
+  useBaseRateHistory,
 } from '@/modules/payroll';
-import { useTranslation } from '@/i18n';
+import { addDaysIso, todayIso } from '@/modules/payroll/open-period';
+import { Input } from '@/components/ui/input';
+import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { normalizeNumberInputValue, formatNumber } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
@@ -49,6 +56,7 @@ type FormState = {
   wageType: WageType;
   baseMonthly: string;
   dailyRate: string;
+  workRatesEnabled: boolean;
   inheritRates: boolean;
   payModel: PayModel;
   percent: string;
@@ -58,6 +66,29 @@ type FormState = {
   operatorPerOrder: string;
   operatorMinOrderAmount: string;
 };
+
+/** Birinchi savol: nima uchun haq — ish / oklad / ikkalasi. */
+type PayStructure = 'work_only' | 'base_only' | 'base_and_work';
+
+function payStructureOf(form: FormState): PayStructure {
+  if (form.wageType === 'none') return 'work_only';
+  return form.workRatesEnabled ? 'base_and_work' : 'base_only';
+}
+
+function patchPayStructure(
+  structure: PayStructure,
+  prev: FormState,
+): Partial<FormState> {
+  if (structure === 'work_only') {
+    return { wageType: 'none', workRatesEnabled: true };
+  }
+  const wageType: WageType =
+    prev.wageType === 'daily' ? 'daily' : 'monthly';
+  return {
+    wageType,
+    workRatesEnabled: structure === 'base_and_work',
+  };
+}
 
 function companyRateForRole(
   row: ServiceRateRow,
@@ -93,10 +124,13 @@ function formFromPlan(
 ): FormState {
   let wageType = plan.wageType ?? 'none';
   if (!allowWageNone && wageType === 'none') wageType = 'monthly';
+  // Reja ustuni asosiy manba; resolved eski serverda bo'sh qolishi mumkin.
+  const workRatesOn = plan.workRatesEnabled !== false;
   return {
     wageType,
     baseMonthly: normalizeNumberInputValue(plan.baseMonthly),
     dailyRate: normalizeNumberInputValue(plan.dailyRate),
+    workRatesEnabled: wageType === 'none' ? true : workRatesOn,
     inheritRates: plan.inheritRates !== false,
     payModel: plan.payModel ?? plan.resolved?.payModel ?? 'per_unit',
     percent: normalizeNumberInputValue(plan.percent),
@@ -118,41 +152,82 @@ function ChoiceCard({
   title,
   hint,
   onClick,
+  tone = 'default',
 }: {
   active: boolean;
   icon: LucideIcon;
   title: string;
   hint: string;
   onClick: () => void;
+  tone?: 'default' | 'work' | 'base' | 'combo';
 }) {
+  const toneActive = {
+    default: 'border-primary/40 bg-primary/10',
+    work:
+      'border-amber-400/60 bg-gradient-to-br from-amber-50 to-amber-100/60 dark:border-amber-600/50 dark:from-amber-950/40 dark:to-amber-950/20',
+    base:
+      'border-sky-400/60 bg-gradient-to-br from-sky-50 to-sky-100/50 dark:border-sky-600/45 dark:from-sky-950/40 dark:to-sky-950/20',
+    combo:
+      'border-primary/50 bg-gradient-to-br from-primary/15 to-primary/5 dark:from-primary/25 dark:to-primary/10',
+  }[tone];
+  const toneIdle = {
+    default: 'border-border/60 bg-muted/20 hover:bg-muted/35',
+    work:
+      'border-border/60 bg-muted/15 hover:border-amber-300/50 hover:bg-amber-50/40 dark:hover:bg-amber-950/20',
+    base:
+      'border-border/60 bg-muted/15 hover:border-sky-300/50 hover:bg-sky-50/40 dark:hover:bg-sky-950/20',
+    combo:
+      'border-border/60 bg-muted/15 hover:border-primary/35 hover:bg-primary/5',
+  }[tone];
+  const iconActive = {
+    default: 'bg-primary text-primary-foreground',
+    work: 'bg-amber-500 text-white shadow-sm shadow-amber-500/25',
+    base: 'bg-sky-500 text-white shadow-sm shadow-sky-500/25',
+    combo: 'bg-primary text-primary-foreground shadow-sm shadow-primary/25',
+  }[tone];
+  const iconIdle = {
+    default: 'bg-primary/10 text-primary',
+    work: 'bg-amber-500/12 text-amber-700 dark:text-amber-300',
+    base: 'bg-sky-500/12 text-sky-700 dark:text-sky-300',
+    combo: 'bg-primary/12 text-primary',
+  }[tone];
+  const checkTone = {
+    default: 'border-primary bg-primary text-primary-foreground',
+    work: 'border-amber-500 bg-amber-500 text-white',
+    base: 'border-sky-500 bg-sky-500 text-white',
+    combo: 'border-primary bg-primary text-primary-foreground',
+  }[tone];
+
   return (
     <button
       type="button"
       onClick={onClick}
       className={cn(
-        'flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors',
-        active
-          ? 'border-primary/40 bg-primary/10'
-          : 'border-border/60 bg-muted/20 hover:bg-muted/35',
+        'flex w-full items-center gap-3 rounded-2xl border px-3.5 py-3.5 text-left transition-all duration-200',
+        active ? toneActive : toneIdle,
+        active && 'shadow-sm',
       )}
     >
       <div
         className={cn(
-          'flex size-9 shrink-0 items-center justify-center rounded-lg',
-          active
-            ? 'bg-primary text-primary-foreground'
-            : 'bg-primary/10 text-primary',
+          'flex size-10 shrink-0 items-center justify-center rounded-xl transition-colors',
+          active ? iconActive : iconIdle,
         )}
       >
         <Icon className="size-4" strokeWidth={1.75} />
       </div>
       <div className="min-w-0 flex-1 space-y-0.5">
-        <p className="text-sm font-medium leading-snug">{title}</p>
+        <p className="text-sm font-semibold leading-snug tracking-tight">
+          {title}
+        </p>
         <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>
       </div>
       {active ? (
         <span
-          className="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-primary text-primary-foreground"
+          className={cn(
+            'flex size-5 shrink-0 items-center justify-center rounded-full border-2',
+            checkTone,
+          )}
           aria-hidden
         >
           <Check className="size-3 stroke-3" />
@@ -254,12 +329,47 @@ export function CompensationPlanDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
+  const { formatDateAbsolute, formatMonth } = useFormatDate();
   const { roles, serviceUnits } = useLabels();
   const { data, isLoading } = useCompensationPlan(
     open ? (workerId ?? undefined) : undefined,
   );
   const { data: companyRates } = useServiceRates();
+  const { data: companySettings } = usePayrollSettings();
   const update = useUpdateCompensationPlan(workerId ?? '');
+  const history = useBaseRateHistory(open ? (workerId ?? undefined) : undefined);
+  // Asosiy haq QAYSI KUNDAN amal qiladi. Kunlikda kun, oylikda OY —
+  // oklad oy birligida o'lchanadi (server ham oy boshiga keltiradi).
+  const [effectiveFrom, setEffectiveFrom] = useState(() => todayIso());
+  const [rateNote, setRateNote] = useState('');
+
+  // Oylik oklad uchun tanlov atigi ikkita: shu oy yoki keyingi oy.
+  const { thisMonthKey, nextMonthKey, thisMonthLabel, nextMonthLabel } =
+    useMemo(() => {
+      const now = new Date();
+      const key = (d: Date) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+      return {
+        thisMonthKey: key(now),
+        nextMonthKey: key(next),
+        thisMonthLabel: formatMonth(now.getFullYear(), now.getMonth()),
+        nextMonthLabel: formatMonth(next.getFullYear(), next.getMonth()),
+      };
+    }, [formatMonth]);
+
+  const rateHistory = history.data?.rates ?? [];
+  const lastClosed = history.data?.lastClosedPeriodTo ?? null;
+  // Tanlangan sana yopilgan kunlarga tushsa — o'sha hujjatlar O'ZGARMAYDI
+  // (summa muzlagan). Yangi tarif faqat yopilmagan kunlardan amalda.
+  // Buni aytmasak rahbar butun davr qayta hisoblanadi deb o'ylaydi.
+  const closedWarning =
+    lastClosed && effectiveFrom <= lastClosed
+      ? t('compensationPlan.effectiveClosedWarn', {
+          closed: formatDateAbsolute(lastClosed),
+          next: formatDateAbsolute(addDaysIso(lastClosed, 1)),
+        })
+      : null;
   const role = data?.workerRole;
   const paySpec = rolePayFor(role);
 
@@ -273,14 +383,23 @@ export function CompensationPlanDialog({
     () => (data ? ratesFromPlan(data).pack : {}),
   );
 
-  useOnValueChange(data, (plan) => {
-    if (plan) {
-      const spec = rolePayFor(plan.workerRole);
-      setForm(formFromPlan(plan, spec.allowWageNone));
-      const rates = ratesFromPlan(plan);
-      setServiceRateEdits(rates.wash);
-      setPackRateEdits(rates.pack);
+  // Faqat ochilganda / xodim almashganda / reja birinchi kelganda to'ldirish.
+  // `data` har refetchda yangi reference bo'lsa ham tanlovni qayta yozmasin.
+  const planHydrateKey =
+    open && workerId ? `${workerId}:${data ? 'ready' : 'loading'}` : 'closed';
+  useOnValueChange(planHydrateKey, () => {
+    if (!open) {
+      setForm(null);
+      setServiceRateEdits({});
+      setPackRateEdits({});
+      return;
     }
+    if (!data) return;
+    const spec = rolePayFor(data.workerRole);
+    setForm(formFromPlan(data, spec.allowWageNone));
+    const rates = ratesFromPlan(data);
+    setServiceRateEdits(rates.wash);
+    setPackRateEdits(rates.pack);
   });
 
   const set = (patch: Partial<FormState>) =>
@@ -292,23 +411,14 @@ export function CompensationPlanDialog({
   const showWorkRates = showUnit || showDriver || showOperator;
   const dualLabor = paySpec.dualLabor;
 
-  const roleHintKey =
-    role === 'cashier'
-      ? 'compensationPlan.roleHintCashier'
-      : role === 'company_admin'
-        ? 'compensationPlan.roleHintAdmin'
-        : role === 'manager'
-          ? 'compensationPlan.roleHintManager'
-          : role === 'driver'
-            ? 'compensationPlan.roleHintDriver'
-            : role === 'operator'
-              ? 'compensationPlan.roleHintOperator'
-              : showUnit
-                ? 'compensationPlan.roleHintUnit'
-                : null;
-
   const customUnitRows: CompensationServiceRate[] = (() => {
-    if (!form || form.inheritRates || form.payModel !== 'per_unit' || !showUnit) {
+    if (
+      !form ||
+      !form.workRatesEnabled ||
+      form.inheritRates ||
+      form.payModel !== 'per_unit' ||
+      !showUnit
+    ) {
       return [];
     }
     const fromPlan = data?.serviceRates ?? [];
@@ -368,11 +478,37 @@ export function CompensationPlanDialog({
     });
   })();
 
+  const companyPercentHint = (raw: string | number | undefined) => {
+    const n = Number(raw) || 0;
+    if (n <= 0) return undefined;
+    return t('compensationPlan.companyPercentHint', {
+      rate: formatNumber(n),
+    });
+  };
+  const companyMoneyHint = (raw: string | number | undefined) => {
+    const n = Number(raw) || 0;
+    if (n <= 0) return undefined;
+    return t('compensationPlan.companyMoneyHint', {
+      amount: formatNumber(n),
+    });
+  };
+
+  const companyUnitPercent =
+    role === 'packager'
+      ? companySettings?.packagerPercent
+      : role === 'on_site_washer'
+        ? companySettings?.onSiteWasherPercent
+        : companySettings?.washerPercent;
+
   const handleSave = async () => {
     if (!form || !workerId) return;
     const workOnly = form.wageType === 'none' && paySpec.allowWageNone;
+    const workRatesOn = workOnly || (showWorkRates && form.workRatesEnabled);
     const customUnit =
-      showUnit && !form.inheritRates && form.payModel === 'per_unit';
+      workRatesOn &&
+      showUnit &&
+      !form.inheritRates &&
+      form.payModel === 'per_unit';
     const overrides = customUnit
       ? customUnitRows.flatMap((row) => {
           const washRate =
@@ -413,7 +549,7 @@ export function CompensationPlanDialog({
         })
       : undefined;
 
-    await update.mutateAsync({
+    const payload: UpdateCompensationPlanInput = {
       wageType: workOnly
         ? 'none'
         : form.wageType === 'none'
@@ -430,8 +566,8 @@ export function CompensationPlanDialog({
         : form.wageType === 'daily'
           ? Number(form.dailyRate) || 0
           : 0,
-      inheritRates: showWorkRates ? form.inheritRates : true,
-      payModel: showWorkRates && !form.inheritRates ? form.payModel : null,
+      workRatesEnabled: workRatesOn,
+      inheritRates: workRatesOn ? form.inheritRates : true,
       percent: Number(form.percent) || 0,
       serviceRateOverrides: overrides,
       driverPickupPercent: Number(form.driverPickupPercent) || 0,
@@ -439,7 +575,15 @@ export function CompensationPlanDialog({
       operatorCommissionPercent: Number(form.operatorCommissionPercent) || 0,
       operatorPerOrder: Number(form.operatorPerOrder) || 0,
       operatorMinOrderAmount: Number(form.operatorMinOrderAmount) || 0,
-    });
+      baseEffectiveFrom: effectiveFrom || undefined,
+      baseRateNote: rateNote.trim() || undefined,
+    };
+    if (workRatesOn && !form.inheritRates && form.payModel) {
+      payload.payModel = form.payModel;
+    } else if (!workRatesOn || form.inheritRates) {
+      payload.payModel = null;
+    }
+    await update.mutateAsync(payload);
     onOpenChange(false);
   };
 
@@ -448,9 +592,21 @@ export function CompensationPlanDialog({
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t('compensationPlan.title')}</DialogTitle>
-          <DialogDescription>
-            {workerName}
-            {role ? ` · ${roles[role] ?? role}` : ''}
+          <DialogDescription className="flex flex-wrap items-center gap-2">
+            <span>{workerName}</span>
+            {role ? (
+              <>
+                <span className="text-muted-foreground/50" aria-hidden>
+                  |
+                </span>
+                <Badge
+                  variant="muted"
+                  className="rounded-md px-1.5 py-0 text-[10px] font-normal"
+                >
+                  {roles[role] ?? role}
+                </Badge>
+              </>
+            ) : null}
           </DialogDescription>
         </DialogHeader>
 
@@ -461,82 +617,224 @@ export function CompensationPlanDialog({
         ) : (
           <>
             <DialogBody className="space-y-4">
-              <InfoCallout>{t('compensationPlan.completedOnlyNote')}</InfoCallout>
-              {roleHintKey ? (
-                <InfoCallout tone="primary">{t(roleHintKey)}</InfoCallout>
-              ) : null}
-
-              <div className="space-y-2">
-                <p className="text-sm font-medium">
-                  {t('compensationPlan.wageType')}
-                </p>
-                <div className={segmentTabsShell}>
-                  <Tabs
-                    value={form.wageType}
-                    onValueChange={(v) => set({ wageType: v as WageType })}
-                  >
-                    <TabsList className={segmentTabsList}>
-                      {paySpec.allowWageNone ? (
-                        <TabsTrigger
-                          value="none"
-                          className={segmentTabsTrigger}
-                        >
-                          {t('compensationPlan.none')}
-                        </TabsTrigger>
-                      ) : null}
-                      <TabsTrigger
-                        value="monthly"
-                        className={segmentTabsTrigger}
-                      >
-                        {t('compensationPlan.monthly')}
-                      </TabsTrigger>
-                      <TabsTrigger value="daily" className={segmentTabsTrigger}>
-                        {t('compensationPlan.daily')}
-                      </TabsTrigger>
-                    </TabsList>
-                  </Tabs>
+              {showWorkRates ? (
+                <div className="space-y-2">
+                  <p className="text-sm font-medium">
+                    {t('compensationPlan.payStructure')}
+                  </p>
+                  <div className="grid gap-2.5">
+                    {paySpec.allowWageNone ? (
+                      <ChoiceCard
+                        active={payStructureOf(form) === 'work_only'}
+                        icon={Briefcase}
+                        tone="work"
+                        title={t('compensationPlan.payModeWorkOnly')}
+                        hint={t('compensationPlan.payModeWorkOnlyHint')}
+                        onClick={() =>
+                          set(patchPayStructure('work_only', form))
+                        }
+                      />
+                    ) : null}
+                    <ChoiceCard
+                      active={payStructureOf(form) === 'base_only'}
+                      icon={Wallet}
+                      tone="base"
+                      title={t('compensationPlan.payModeBaseOnly')}
+                      hint={t('compensationPlan.payModeBaseOnlyHint')}
+                      onClick={() =>
+                        set(patchPayStructure('base_only', form))
+                      }
+                    />
+                    <ChoiceCard
+                      active={payStructureOf(form) === 'base_and_work'}
+                      icon={Layers2}
+                      tone="combo"
+                      title={t('compensationPlan.payModeBaseAndWork')}
+                      hint={t('compensationPlan.payModeBaseAndWorkHint')}
+                      onClick={() =>
+                        set(patchPayStructure('base_and_work', form))
+                      }
+                    />
+                  </div>
+                  {payStructureOf(form) === 'base_only' ? (
+                    <p className="rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+                      {t('compensationPlan.workRatesOffWarn')}
+                    </p>
+                  ) : null}
                 </div>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {form.wageType === 'none'
-                    ? t('compensationPlan.noneHint')
-                    : form.wageType === 'monthly'
-                      ? t('compensationPlan.monthlyHint')
-                      : t('compensationPlan.dailyHint')}
-                </p>
-              </div>
+              ) : null}
 
               {form.wageType !== 'none' ? (
-              <Panel>
-                <PanelHead
-                  icon={Wallet}
-                  title={
-                    form.wageType === 'monthly'
-                      ? t('compensationPlan.baseMonthly')
-                      : t('compensationPlan.dailyRate')
-                  }
-                  hint={t('compensationPlan.basePanelHint')}
-                />
-                <div className="divide-y divide-border/50 dark:divide-white/10">
-                  {form.wageType === 'monthly' ? (
-                    <FieldRow
-                      label={t('compensationPlan.baseMonthly')}
-                      suffix="so'm"
-                      value={form.baseMonthly}
-                      onChange={(v) => set({ baseMonthly: v })}
-                    />
-                  ) : (
-                    <FieldRow
-                      label={t('compensationPlan.dailyRate')}
-                      suffix="so'm"
-                      value={form.dailyRate}
-                      onChange={(v) => set({ dailyRate: v })}
-                    />
-                  )}
-                </div>
-              </Panel>
+                <Panel>
+                  <PanelHead
+                    icon={Wallet}
+                    title={t('compensationPlan.basePeriod')}
+                    hint={t('compensationPlan.basePeriodHint')}
+                  />
+                  <div className="space-y-0 divide-y divide-border/50 dark:divide-white/10">
+                    <div className="px-4 py-3.5">
+                      <div className={segmentTabsShell}>
+                        <Tabs
+                          value={
+                            form.wageType === 'daily' ? 'daily' : 'monthly'
+                          }
+                          onValueChange={(v) =>
+                            set({ wageType: v as 'monthly' | 'daily' })
+                          }
+                        >
+                          <TabsList className={segmentTabsList}>
+                            <TabsTrigger
+                              value="monthly"
+                              className={segmentTabsTrigger}
+                            >
+                              {t('compensationPlan.monthly')}
+                            </TabsTrigger>
+                            <TabsTrigger
+                              value="daily"
+                              className={segmentTabsTrigger}
+                            >
+                              {t('compensationPlan.daily')}
+                            </TabsTrigger>
+                          </TabsList>
+                        </Tabs>
+                      </div>
+                      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                        {form.wageType === 'daily'
+                          ? t('compensationPlan.dailyHint')
+                          : t('compensationPlan.monthlyHint')}
+                      </p>
+                    </div>
+                    {form.wageType === 'monthly' ? (
+                      <FieldRow
+                        label={t('compensationPlan.baseMonthly')}
+                        suffix="so'm"
+                        value={form.baseMonthly}
+                        onChange={(v) => set({ baseMonthly: v })}
+                      />
+                    ) : (
+                      <FieldRow
+                        label={t('compensationPlan.dailyRate')}
+                        suffix="so'm"
+                        value={form.dailyRate}
+                        onChange={(v) => set({ dailyRate: v })}
+                      />
+                    )}
+
+                    {/* QAYSI KUNDAN amal qiladi. Oklad OY birligida
+                        o'lchanadi, shuning uchun u yerda kun emas OY
+                        so'raladi; kunlik tarif esa aynan kun bo'yicha —
+                        o'rtada o'zgarishi odatiy hol. */}
+                    <div className="space-y-1.5 border-t border-border/50 px-4 py-3.5">
+                      <label className="block text-xs font-medium text-muted-foreground">
+                        {form.wageType === 'monthly'
+                          ? t('compensationPlan.effectiveMonth')
+                          : t('compensationPlan.effectiveDay')}
+                      </label>
+                      {form.wageType === 'monthly' ? (
+                        // Oylikda tanlov ATIGI IKKITA: shu oy yoki keyingi
+                        // oy. O'tgan oylar ko'rsatilmaydi — ular allaqachon
+                        // yopilgan davrlarga tegadi, lekin hujjatlarni
+                        // o'zgartirmaydi, ya'ni tanlash ma'nosiz. Shuning
+                        // uchun ro'yxat emas, yuqoridagi «Oylik / Kunlik»
+                        // bilan bir xil segment tugmalari.
+                        <div className={segmentTabsShell}>
+                          <Tabs
+                            value={
+                              effectiveFrom.slice(0, 7) === thisMonthKey
+                                ? 'this'
+                                : 'next'
+                            }
+                            onValueChange={(v) =>
+                              setEffectiveFrom(
+                                `${v === 'this' ? thisMonthKey : nextMonthKey}-01`,
+                              )
+                            }
+                          >
+                            <TabsList className={segmentTabsList}>
+                              <TabsTrigger
+                                value="this"
+                                className={segmentTabsTrigger}
+                              >
+                                {t('compensationPlan.effectiveThisMonth', {
+                                  month: thisMonthLabel,
+                                })}
+                              </TabsTrigger>
+                              <TabsTrigger
+                                value="next"
+                                className={segmentTabsTrigger}
+                              >
+                                {t('compensationPlan.effectiveNextMonth', {
+                                  month: nextMonthLabel,
+                                })}
+                              </TabsTrigger>
+                            </TabsList>
+                          </Tabs>
+                        </div>
+                      ) : (
+                        <Input
+                          type="date"
+                          value={effectiveFrom}
+                          onChange={(e) => {
+                            if (!e.target.value) return;
+                            setEffectiveFrom(e.target.value);
+                          }}
+                        />
+                      )}
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {t('compensationPlan.effectiveHint')}
+                      </p>
+                      {closedWarning ? (
+                        <p className="rounded-lg bg-amber-500/10 px-2.5 py-2 text-xs leading-relaxed text-amber-900 dark:text-amber-100">
+                          {closedWarning}
+                        </p>
+                      ) : null}
+                      <Input
+                        placeholder={t('compensationPlan.effectiveNote')}
+                        value={rateNote}
+                        onChange={(e) => setRateNote(e.target.value)}
+                      />
+                    </div>
+
+                    {rateHistory.length > 0 ? (
+                      <div className="space-y-1.5 border-t border-border/50 px-4 py-3.5">
+                        <p className="text-xs font-medium text-muted-foreground">
+                          {t('compensationPlan.rateHistory')}
+                        </p>
+                        <ul className="space-y-1 text-xs text-muted-foreground">
+                          {rateHistory.map((r) => (
+                            <li
+                              key={r.id}
+                              className="flex flex-wrap items-baseline gap-x-2"
+                            >
+                              <span className="font-medium text-foreground">
+                                {formatDateAbsolute(r.effectiveFrom)}
+                              </span>
+                              <span>
+                                {r.wageType === 'daily'
+                                  ? `${t('compensationPlan.daily')} ${formatNumber(r.dailyRate)}`
+                                  : r.wageType === 'monthly'
+                                    ? `${t('compensationPlan.monthly')} ${formatNumber(r.baseMonthly)}`
+                                    : t('compensationPlan.none')}
+                              </span>
+                              {r.createdByName ? (
+                                <span className="opacity-70">
+                                  · {r.createdByName}
+                                </span>
+                              ) : null}
+                              {r.note ? (
+                                <span className="opacity-70">· {r.note}</span>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                  </div>
+                </Panel>
               ) : null}
 
-              {showWorkRates ? (
+              {showWorkRates &&
+              (form.wageType === 'none' || form.workRatesEnabled) ? (
                 <Panel>
                   <PanelHead
                     icon={showDriver ? Truck : Scale}
@@ -547,6 +845,11 @@ export function CompensationPlanDialog({
                         : t('compensationPlan.ratesCustomHint')
                     }
                   />
+                  <div className="border-b border-border/50 px-4 py-2.5 dark:border-white/10">
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {t('payBreakdown.completedOnlyNote')}
+                    </p>
+                  </div>
                   <div className="space-y-0 divide-y divide-border/50 dark:divide-white/10">
                     <div className="flex items-start justify-between gap-3 px-4 py-3.5">
                       <div className="min-w-0 space-y-1 pr-2">
@@ -613,6 +916,11 @@ export function CompensationPlanDialog({
                                 ? t('compensationPlan.percentWash')
                                 : t('compensationPlan.percent')}
                             </p>
+                            {companyPercentHint(companyUnitPercent) ? (
+                              <p className="text-[11px] text-muted-foreground">
+                                {companyPercentHint(companyUnitPercent)}
+                              </p>
+                            ) : null}
                             <div className="relative">
                               <MoneyInput
                                 value={form.percent}
@@ -765,12 +1073,18 @@ export function CompensationPlanDialog({
                       <div className="divide-y divide-border/50 dark:divide-white/10">
                         <FieldRow
                           label={t('payrollSettings.driverPickup')}
+                          hint={companyPercentHint(
+                            companySettings?.driverPickupPercent,
+                          )}
                           suffix="%"
                           value={form.driverPickupPercent}
                           onChange={(v) => set({ driverPickupPercent: v })}
                         />
                         <FieldRow
                           label={t('payrollSettings.driverDelivery')}
+                          hint={companyPercentHint(
+                            companySettings?.driverDeliveryPercent,
+                          )}
                           suffix="%"
                           value={form.driverDeliveryPercent}
                           onChange={(v) => set({ driverDeliveryPercent: v })}
@@ -784,6 +1098,9 @@ export function CompensationPlanDialog({
                           <>
                             <FieldRow
                               label={t('payrollSettings.operatorCommission')}
+                              hint={companyPercentHint(
+                                companySettings?.operatorCommissionPercent,
+                              )}
                               suffix="%"
                               value={form.operatorCommissionPercent}
                               onChange={(v) =>
@@ -792,13 +1109,23 @@ export function CompensationPlanDialog({
                             />
                             <FieldRow
                               label={t('payrollSettings.operatorPerOrder')}
+                              hint={companyMoneyHint(
+                                companySettings?.operatorPerOrder,
+                              )}
                               suffix="so'm"
                               value={form.operatorPerOrder}
                               onChange={(v) => set({ operatorPerOrder: v })}
                             />
                             <FieldRow
                               label={t('compensationPlan.minOrderAmount')}
-                              hint={t('compensationPlan.minOrderAmountHint')}
+                              hint={[
+                                companyMoneyHint(
+                                  companySettings?.operatorMinOrderAmount,
+                                ),
+                                t('compensationPlan.minOrderAmountHint'),
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
                               suffix="so'm"
                               value={form.operatorMinOrderAmount}
                               onChange={(v) =>
@@ -816,10 +1143,6 @@ export function CompensationPlanDialog({
                   </div>
                 </Panel>
               ) : null}
-
-              <InfoCallout tone="primary">
-                {t('compensationPlan.bonusHint')}
-              </InfoCallout>
             </DialogBody>
 
             <DialogFooter>

@@ -14,16 +14,33 @@ export enum PayModel {
  * Jarima faqat yuvuvchi/qadoqlovchiga; bitta hodisa summasi rollar o'rtasida
  * split foiziga qarab bo'linadi (ikki marta to'liq kesilmaydi).
  */
+/**
+ * Qayta yuvish jarimasi qachon yoziladi.
+ *
+ * Hammasi qaytarish PAYTIDA hal qilinadi va ORQAGA o'zgarmaydi —
+ * sanoq oynasi kalendar oyi. Shuning uchun `RATE_THRESHOLD` tanlanmaydi:
+ * qaytarish foizi keyingi ishga qarab o'zgaradi, ya'ni allaqachon
+ * yozilgan jarimani qaytarib olish kerak bo'lardi. Qiymat enumda TARIX
+ * uchun qoladi (eski yopilgan davrlar) va yangi hisobda `PER_RETURN`
+ * kabi o'qiladi; foiz esa endi hisobotdagi sifat KO'RSATKICHI.
+ */
 export enum RewashPenaltyMode {
-  /** Har bir qayta yuvish hodisasi uchun fixed summa (keyin split). */
+  /** Har bir qaytarish uchun fixed summa (keyin split). */
   PER_RETURN = 'per_return',
-  /** Birinchi N ta hodisa bepul, keyingilariga fixed (keyin split). */
+  /** Oyning birinchi N ta qaytarishi bepul, keyingilariga fixed. */
   FREE_QUOTA = 'free_quota',
-  /** Qayta yuvish foizi chegaradan oshsa — hodisa uchun fixed (keyin split). */
+  /** @deprecated Tanlanmaydi — faqat eski yozuvlarni o'qish uchun. */
   RATE_THRESHOLD = 'rate_threshold',
-  /** Davrda kamida N ta RETURNED bo'lsa — xodimga bir marta (rol ulushi × summa). N = rewashFreeQuota (default 1). */
+  /** Oyda kamida N ta qaytarish bo'lsa — xodimga BIR MARTA. */
   FLAT_IF_ANY = 'flat_if_any',
 }
+
+/** Sozlamada tanlash mumkin bo'lgan rejimlar (eskisi chiqarilgan). */
+export const SELECTABLE_REWASH_MODES: RewashPenaltyMode[] = [
+  RewashPenaltyMode.PER_RETURN,
+  RewashPenaltyMode.FREE_QUOTA,
+  RewashPenaltyMode.FLAT_IF_ANY,
+];
 
 /**
  * Kompaniyaga bitta ish haqi sozlamasi. Ishchi haqi shu stavkalar bo'yicha,

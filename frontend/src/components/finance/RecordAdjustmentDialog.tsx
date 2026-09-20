@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Check, HandCoins, Loader2, Wallet } from 'lucide-react';
 import {
   Dialog,
   DialogBody,
@@ -11,7 +11,6 @@ import {
 } from '@/components/ui/dialog';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -24,8 +23,31 @@ import {
 } from '@/components/ui/select';
 import { useRecordAdjustment } from '@/modules/payroll';
 import { manualPenaltyTypesForRole } from '@/lib/penalty-types';
+import { cn } from '@/lib/utils';
 import type { PenaltyTypeId } from '@/modules/payroll/penalty-type-ids';
 import { useTranslation } from '@/i18n';
+
+/**
+ * Mukofot qanday beriladi — ikkita ANIQ variant, belgilanmagan checkbox emas.
+ * Checkbox bo'lganda «belgilanmagan» holat javobsiz qolardi: odam mukofotni
+ * naqd bergan-bermaganini emas, faqat qutini ko'rardi.
+ */
+const PAYOUT_OPTIONS = [
+  {
+    id: 'accrue',
+    cash: false,
+    icon: Wallet,
+    label: 'payroll.adjustment.payoutAccrue',
+    hint: 'payroll.adjustment.payoutAccrueHint',
+  },
+  {
+    id: 'cash',
+    cash: true,
+    icon: HandCoins,
+    label: 'payroll.adjustment.payoutCash',
+    hint: 'payroll.adjustment.payoutCashHint',
+  },
+] as const;
 
 export interface AdjustmentStaffOption {
   id: string;
@@ -104,7 +126,7 @@ export function RecordAdjustmentDialog({
     defaultPenaltyType ?? 'other',
   );
   const [note, setNote] = useState('');
-  const [paidInCash, setPaidInCash] = useState(true);
+  const [paidInCash, setPaidInCash] = useState(false);
 
   const selected = pickStaff
     ? staffOptions!.find((s) => s.id === pickedWorkerId)
@@ -135,7 +157,7 @@ export function RecordAdjustmentDialog({
         'other',
     );
     setNote('');
-    setPaidInCash(true);
+    setPaidInCash(false);
   });
 
   const pickWorker = (id: string) => {
@@ -290,21 +312,70 @@ export function RecordAdjustmentDialog({
           </div>
 
           {kind === 'bonus' ? (
-            <label className="flex items-start gap-2.5 rounded-lg border border-border px-3 py-2.5 text-sm select-none">
-              <Checkbox
-                className="mt-0.5"
-                checked={paidInCash}
-                onChange={(e) => setPaidInCash(e.target.checked)}
-              />
-              <span>
-                <span className="font-medium">
-                  {t('payroll.adjustment.paidInCash')}
-                </span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">
-                  {t('payroll.adjustment.paidInCashHint')}
-                </span>
-              </span>
-            </label>
+            <div>
+              <Label className="mb-1.5">
+                {t('payroll.adjustment.payoutTitle')}
+              </Label>
+              <div
+                role="radiogroup"
+                aria-label={t('payroll.adjustment.payoutTitle')}
+                className="grid gap-2"
+              >
+                {PAYOUT_OPTIONS.map((option) => {
+                  const selected = paidInCash === option.cash;
+                  const Icon = option.icon;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setPaidInCash(option.cash)}
+                      className={cn(
+                        'flex items-start gap-3 rounded-xl border-2 bg-card px-3 py-2.5 text-left transition-all',
+                        selected
+                          ? 'border-primary bg-primary/5 shadow-[0_0_0_1px] shadow-primary/20'
+                          : 'border-border hover:border-primary/40 hover:bg-muted/30',
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg',
+                          selected
+                            ? 'bg-primary/15 text-primary'
+                            : 'bg-muted text-muted-foreground',
+                        )}
+                        aria-hidden
+                      >
+                        <Icon className="size-4" strokeWidth={1.75} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium">
+                          {t(option.label)}
+                        </span>
+                        <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                          {t(option.hint)}
+                        </span>
+                      </span>
+                      {selected ? (
+                        <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                          <Check
+                            className="size-3"
+                            strokeWidth={2.5}
+                            aria-hidden
+                          />
+                        </span>
+                      ) : (
+                        <span
+                          className="mt-0.5 size-5 shrink-0 rounded-full border-2 border-muted-foreground/30"
+                          aria-hidden
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           ) : null}
         </DialogBody>
 

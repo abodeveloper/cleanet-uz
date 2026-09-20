@@ -6,6 +6,7 @@ import type {
 } from '@/modules/companies/action-permissions';
 import { canDoAction as checkAction } from '@/modules/companies/action-permissions';
 import {
+  ChartColumn,
   LayoutDashboard,
   ShoppingBag,
   Users,
@@ -581,6 +582,21 @@ export function canAccessOpsReports(role: UserRole | undefined): boolean {
 }
 
 /**
+ * Xodimlar statistikasi (`/reports/workforce`) — qolgan hisobotlardan
+ * KENGROQ doira.
+ *
+ * Kassir xodimga pul beradi va «nima uchun shuncha?» degan savolga javob
+ * berishi kerak; javob esa shu hisobotda. Yangi ma'lumot ochilmaydi —
+ * summalar allaqachon «Xodim hisoblari»da ko'rinadi, bu yerda ularning
+ * ORTIDAGI ish bor. Buyurtma/xizmat/mijoz hisobotlari o'z joyida qoladi.
+ */
+export function canAccessWorkforceReports(
+  role: UserRole | undefined,
+): boolean {
+  return canAccessOpsReports(role) || role === 'cashier';
+}
+
+/**
  * Menyuni o'zgartiradigan korxona sozlamalari (`/companies/branding` dan).
  * Amal huquqlaridan farqli: bu «modul yoqilganmi», «kim qila oladi» emas.
  */
@@ -795,6 +811,9 @@ export function getNavItems(
       { to: '/my-stats', labelKey: 'nav.myStats', icon: Activity },
       { to: '/orders', labelKey: 'nav.orders', icon: ShoppingBag, badgeKey: 'urgent' },
       financeNavGroup(),
+      // Kimga qancha to'lashni shu yerdan tekshiradi — to'liq hisobot
+      // guruhi emas, faqat xodimlar statistikasi.
+      { to: '/reports/workforce', labelKey: 'nav.workforceStats', icon: ChartColumn },
       { to: '/customers', labelKey: 'nav.customers', icon: Users },
       ...withLosses(role, perms, allowedActions),
       ...withRules(flags),
@@ -872,7 +891,15 @@ export function canAccessRoute(
   if (pathname.startsWith('/rules')) return true;
 
   // Buyum sahifasi (to'liq ma'lumot va tarix) — admin va menejer.
-  if (pathname.startsWith('/orders/items')) {
+  // Haqiqiy manzil `/orders/<buyurtma>/items/<buyum>`, ya'ni `/orders/items`
+  // prefiksi unga MOS KELMAYDI: faqat prefiksga qaralganda buyum sahifasi
+  // pastdagi umumiy `/orders` shoxiga tushib, hamma rolga ochiq bo'lib
+  // qolardi (AI javobidagi havola ham shu yo'l bilan tekshiriladi).
+  // Qisqa shakl marshrut guardlari uchun saqlanadi.
+  if (
+    pathname.startsWith('/orders/items') ||
+    /^\/orders\/[^/]+\/items\//.test(pathname)
+  ) {
     return role === 'company_admin' || role === 'manager';
   }
 
@@ -939,6 +966,9 @@ export function canAccessRoute(
   if (pathname.startsWith('/payroll')) return canAccessFinance(role);
   if (pathname.startsWith('/reports/finance')) {
     return role === 'company_admin';
+  }
+  if (pathname.startsWith('/reports/workforce')) {
+    return canAccessWorkforceReports(role);
   }
   if (pathname.startsWith('/reports')) return canAccessOpsReports(role);
   if (pathname.startsWith('/operations')) {

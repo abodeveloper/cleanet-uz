@@ -14,8 +14,11 @@ import type {
   PayModel,
   RewashPenaltyMode,
   WorkerPayBreakdownApi,
+  WorkerActivityDaysResult,
   ServiceRatesResult,
   MyPenaltiesResponse,
+  PayGroup,
+  BaseRateHistory,
 } from './types';
 
 export interface RecordPaymentInput {
@@ -64,6 +67,7 @@ export interface UpdateCompensationPlanInput {
   baseMonthly?: number;
   dailyRate?: number;
   inheritRates?: boolean;
+  workRatesEnabled?: boolean;
   payModel?: PayModel | null;
   percent?: number;
   serviceRateOverrides?: {
@@ -77,6 +81,12 @@ export interface UpdateCompensationPlanInput {
   operatorPerOrder?: number;
   operatorMinOrderAmount?: number;
   pendingBonus?: number;
+  /**
+   * Asosiy haq (oklad/kunlik) qaysi kundan amal qiladi — `YYYY-MM-DD`.
+   * Oylikda server oy boshiga keltiradi (oklad oy birligida o'lchanadi).
+   */
+  baseEffectiveFrom?: string;
+  baseRateNote?: string;
 }
 
 export interface RecordAdjustmentInput {
@@ -116,10 +126,25 @@ export const payrollApi = {
       .put<CompensationPlan>(`/payroll/plans/${workerId}`, data)
       .then((r) => r.data),
 
-  preview: (from: string, to: string, workerId?: string) =>
+  baseRates: (workerId: string) =>
+    api
+      .get<BaseRateHistory>(`/payroll/plans/${workerId}/base-rates`)
+      .then((r) => r.data),
+
+  preview: (
+    from: string,
+    to: string,
+    workerId?: string,
+    payGroup?: PayGroup,
+  ) =>
     api
       .get<PayrollPreview>('/payroll/preview', {
-        params: { from, to, ...(workerId ? { workerId } : {}) },
+        params: {
+          from,
+          to,
+          ...(workerId ? { workerId } : {}),
+          ...(payGroup ? { payGroup } : {}),
+        },
       })
       .then((r) => r.data),
 
@@ -135,10 +160,28 @@ export const payrollApi = {
       })
       .then((r) => r.data),
 
-  finalize: (from: string, to: string, workerId?: string) =>
+  workerActivityDays: (workerId: string, from: string, to: string) =>
+    api
+      .get<WorkerActivityDaysResult>(
+        `/payroll/workers/${workerId}/activity-days`,
+        { params: { from, to } },
+      )
+      .then((r) => r.data),
+
+  finalize: (
+    from: string,
+    to: string,
+    workerId?: string,
+    payGroup?: PayGroup,
+  ) =>
     api
       .post<PayrollDetail>('/payroll/finalize', null, {
-        params: { from, to, ...(workerId ? { workerId } : {}) },
+        params: {
+          from,
+          to,
+          ...(workerId ? { workerId } : {}),
+          ...(payGroup ? { payGroup } : {}),
+        },
       })
       .then((r) => r.data),
 
@@ -179,6 +222,11 @@ export const payrollApi = {
   account: (workerId: string) =>
     api
       .get<EmployeeAccountDetail>(`/payroll/accounts/${workerId}`)
+      .then((r) => r.data),
+
+  accountPenalties: (workerId: string) =>
+    api
+      .get<MyPenaltiesResponse>(`/payroll/accounts/${workerId}/penalties`)
       .then((r) => r.data),
 
   recordPayment: (data: RecordPaymentInput) =>

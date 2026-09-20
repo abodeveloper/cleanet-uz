@@ -164,6 +164,18 @@ export function MyPenaltiesPage() {
         icon={Scale}
       />
 
+      <div className="flex gap-3 rounded-xl border border-border/60 bg-muted/40 px-3.5 py-3 text-sm">
+        <Scale className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+        <div className="min-w-0 space-y-0.5">
+          <p className="font-medium leading-snug">
+            {t('myPenalties.pipelineTitle')}
+          </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {t('myPenalties.pipelineBody')}
+          </p>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <FinanceSummaryCard
           icon={TriangleAlert}

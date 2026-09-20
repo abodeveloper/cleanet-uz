@@ -265,12 +265,12 @@ Ish **«Joyida yuvish vazifalari»** bo'limida boradi: Biriktirilmagan → Birik
 
 ## To'lovni qabul qilish
 - Mijozdan olingan har qanday to'lov **darhol tizimga kiritiladi**: summa, usul (naqd / Click) va qaysi buyurtma uchun ekani ko'rsatilgan holda.
-- Click bo'lsa, chek rasmini biriktiring. Yozuv bilan chek mos kelmasa **«Click farqi jarimasi»** yoziladi.
+- Click bo'lsa, chek rasmini biriktiring. Yozuv bilan chek mos kelmasa **«Click farqi»** yoziladi.
 
 ## Naqd pulni topshirish
 - Yig'ilgan naqd pul **«Kassaga topshirish»** ro'yxatida turadi va **tasdiqlanmaguncha sizning hisobingizda** bo'ladi.
 - Naqd pulni shaxsiy pulingiz bilan aralashtirmang va shaxsiy ehtiyojga ishlatmang — keyin qaytarish niyatida bo'lsangiz ham.
-- Kun oxirida qo'lingizdagi summa tizimdagi summa bilan bir xil bo'lishi kerak. Farq chiqsa, kunni yopmasdan turib rahbarga ayting: aniqlanmagan farq **«Kassa farqi»** jarimasi bo'lib yoziladi.
+- Kun oxirida qo'lingizdagi summa tizimdagi summa bilan bir xil bo'lishi kerak. Farq chiqsa, kunni yopmasdan turib rahbarga ayting: aniqlanmagan farq **«Kassa yetishmovchiligi»** jarimasi bo'lib yoziladi.
 
 ## Qoldiqni kechish
 - To'lovda kichik qoldiq qolsa, u belgilangan **limit ichida avtomatik kechiladi**.
@@ -338,8 +338,8 @@ Jarima tasodifiy qo'yilmaydi — har birining turi va sababi bor. Ular **«Jarim
 - **«Sifat buzilishi»** — ish sifati talabga javob bermagan.
 - **«Qayta yuvish»** — mijoz shikoyati bilan buyum qayta yuvilgan.
 - **«Kechish jarimasi»** — kechish so'rovi rad etilgan, summa xodim zimmasida.
-- **«Kassa farqi»** — naqd pul yoki kassa hisobidagi farq.
-- **«Click farqi jarimasi»** — to'lov yozuvi bilan chek mos kelmagan.
+- **«Kassa yetishmovchiligi»** — qo‘ldagi naqd tizimdagidan kam.
+- **«Click farqi»** — Click yozuvi chek bilan mos kelmagan.
 - **«Kechikkan yetkazish»** — olib kelish yoki yetkazish kechikkan.
 - **«Buyum yo'qolgan»** — buyum yo'qolgan yoki mijozga yetkazilmagan.
 

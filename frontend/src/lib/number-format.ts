@@ -16,11 +16,17 @@ export function toNumberValue(value: string | number): number | null {
     return Number.isNaN(value) ? null : value;
   }
 
-  const sanitized = sanitizeNumberInput(value);
+  // Minus saqlanadi — aks holda «-15000» formatMoney/formatNumber da
+  // musbat bo‘lib chiqadi (xodim hisobidagi jarima shu xato bilan «+»).
+  const trimmed = value.replace(/\s/g, '').replace(',', '.');
+  const neg = trimmed.startsWith('-') || trimmed.startsWith('\u2212');
+  const body = neg ? trimmed.slice(1) : trimmed;
+  const sanitized = sanitizeNumberInput(body);
   if (!sanitized || sanitized === '.') return null;
 
   const num = Number(sanitized);
-  return Number.isNaN(num) ? null : num;
+  if (Number.isNaN(num)) return null;
+  return neg ? -num : num;
 }
 
 /**

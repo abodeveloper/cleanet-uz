@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PayrollSettings } from '../../entities/payroll-settings.entity';
 import { CompensationPlan } from '../../entities/compensation-plan.entity';
+import { CompensationBaseRate } from '../../entities/compensation-base-rate.entity';
 import { Payroll } from '../../entities/payroll.entity';
 import { PayrollEntry } from '../../entities/payroll-entry.entity';
 import { OrderItemWorkLog } from '../../entities/order-item-work-log.entity';
@@ -14,6 +15,7 @@ import { PayrollAdjustment } from '../../entities/payroll-adjustment.entity';
 import { StaffLiability } from '../../entities/staff-liability.entity';
 import { Service } from '../../entities/service.entity';
 import { PayrollService } from './payroll.service';
+import { RewashPenaltyModule } from './rewash-penalty.module';
 import { PayrollController } from './payroll.controller';
 import { LedgerModule } from '../ledger/ledger.module';
 import { ExpensesModule } from '../expenses/expenses.module';
@@ -31,6 +33,7 @@ import { OrderActivityLogService } from '../../common/services/order-activity-lo
     TypeOrmModule.forFeature([
       PayrollSettings,
       CompensationPlan,
+      CompensationBaseRate,
       Payroll,
       PayrollEntry,
       OrderItemWorkLog,
@@ -46,6 +49,7 @@ import { OrderActivityLogService } from '../../common/services/order-activity-lo
       EventOutbox,
     ]),
     LedgerModule,
+    RewashPenaltyModule,
     ExpensesModule,
     PeriodLockModule,
     FinancialAuditModule,
@@ -56,6 +60,9 @@ import { OrderActivityLogService } from '../../common/services/order-activity-lo
   ],
   controllers: [PayrollController],
   providers: [PayrollService, OrderActivityLogService],
-  exports: [PayrollService],
+  // Buyurtma sohalari qaytarish paytida jarima yozadi — shuning uchun
+  // servis shu yerdan ham chiqariladi (OrdersModule PayrollModule ni
+  // allaqachon import qiladi).
+  exports: [PayrollService, RewashPenaltyModule],
 })
 export class PayrollModule {}

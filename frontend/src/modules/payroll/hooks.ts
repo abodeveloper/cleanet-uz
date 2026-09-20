@@ -7,6 +7,7 @@ import {
   type UpdatePayrollSettingsInput,
   type UpdateServiceRatesInput,
 } from './api';
+import type { PayGroup } from './types';
 
 const KEY = 'payroll';
 
@@ -79,15 +80,24 @@ export function useUpdateCompensationPlan(workerId: string) {
   });
 }
 
+export function useBaseRateHistory(workerId: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: [KEY, 'base-rates', workerId],
+    queryFn: () => payrollApi.baseRates(workerId!),
+    enabled: enabled && !!workerId,
+  });
+}
+
 export function usePayrollPreview(
   from: string,
   to: string,
   enabled: boolean,
   workerId?: string,
+  payGroup?: PayGroup,
 ) {
   return useQuery({
-    queryKey: [KEY, 'preview', from, to, workerId ?? null],
-    queryFn: () => payrollApi.preview(from, to, workerId),
+    queryKey: [KEY, 'preview', from, to, workerId ?? null, payGroup ?? null],
+    queryFn: () => payrollApi.preview(from, to, workerId, payGroup),
     enabled: enabled && !!from && !!to,
   });
 }
@@ -108,6 +118,20 @@ export function useWorkerPayBreakdown(
   });
 }
 
+export function useWorkerActivityDays(
+  workerId: string | undefined,
+  from: string,
+  to: string,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: [KEY, 'activity-days', workerId, from, to],
+    queryFn: () => payrollApi.workerActivityDays(workerId!, from, to),
+    enabled: enabled && !!workerId && !!from && !!to,
+    placeholderData: (prev) => prev,
+  });
+}
+
 export function useFinalizePayroll() {
   const qc = useQueryClient();
   return useMutation({
@@ -115,11 +139,13 @@ export function useFinalizePayroll() {
       from,
       to,
       workerId,
+      payGroup,
     }: {
       from: string;
       to: string;
       workerId?: string;
-    }) => payrollApi.finalize(from, to, workerId),
+      payGroup?: PayGroup;
+    }) => payrollApi.finalize(from, to, workerId, payGroup),
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: [KEY] });
       qc.invalidateQueries({ queryKey: ['orders'] });
@@ -213,6 +239,14 @@ export function useEmployeeAccount(workerId: string | undefined) {
   });
 }
 
+export function useEmployeeAccountPenalties(workerId: string | undefined) {
+  return useQuery({
+    queryKey: [KEY, 'account-penalties', workerId],
+    queryFn: () => payrollApi.accountPenalties(workerId!),
+    enabled: !!workerId,
+  });
+}
+
 export function useRecordPayment() {
   const qc = useQueryClient();
   return useMutation({
@@ -237,6 +271,8 @@ export function useRecordAdjustment() {
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: [KEY, 'accounts'] });
       qc.invalidateQueries({ queryKey: [KEY, 'account'] });
+      qc.invalidateQueries({ queryKey: [KEY, 'account-penalties'] });
+      qc.invalidateQueries({ queryKey: [KEY, 'me-penalties'] });
       qc.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
       qc.invalidateQueries({ queryKey: queryKeys.expenses.all });
       appToast.success(
@@ -257,6 +293,8 @@ export function useDeleteAdjustment() {
     onSuccess: (_data, { kind }) => {
       qc.invalidateQueries({ queryKey: [KEY, 'accounts'] });
       qc.invalidateQueries({ queryKey: [KEY, 'account'] });
+      qc.invalidateQueries({ queryKey: [KEY, 'account-penalties'] });
+      qc.invalidateQueries({ queryKey: [KEY, 'me-penalties'] });
       qc.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
       qc.invalidateQueries({ queryKey: queryKeys.expenses.all });
       appToast.success(

@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Plus, UserCog } from 'lucide-react';
+import { Plus, UserCog, Eye, Trash2, Ban, CircleCheck } from 'lucide-react';
 import { queryKeys } from '@/api';
 import { useAuthStore } from '@/stores/auth-store';
 import {
   createUserSchema,
   useCreateUser,
+  useDeleteUser,
+  useToggleUserActive,
   type CreateUserFormData,
   type UserItem,
 } from '@/modules/users';
@@ -23,6 +25,8 @@ import {
   TableIndexCell,
   DateRangeFilter,
   TelegramLinkCell,
+  ConfirmDialog,
+  IconActionButton,
 } from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Button } from '@/components/ui/button';
@@ -39,8 +43,10 @@ import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { formatPhoneOrDash } from '@/lib/phone';
 import { roleToneClass } from '@/lib/role-tone';
+import { canManageUsers } from '@/lib/role-access';
 import { cn } from '@/lib/utils';
 import { formatPresenceLabel } from '@/modules/users';
+import { PayStructureBadge } from '@/components/payroll/PayStructureBadge';
 
 export function UsersPage() {
   const { t } = useTranslation();
@@ -48,11 +54,20 @@ export function UsersPage() {
   const { roles, creatableRoleOptions, roleFilterOptions } = useLabels();
   const navigate = useNavigate();
   const currentUser = useAuthStore((s) => s.user);
-  const isAdmin = currentUser?.role === 'company_admin';
+  const isAdmin = canManageUsers(currentUser?.role);
   const [modalOpen, setModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<UserItem | null>(null);
+  const [blockTarget, setBlockTarget] = useState<UserItem | null>(null);
   const { search, setSearch, filters, setFilter, setFilters, clearAll, hasActiveFilters, params, sortBy, sortOrder, toggleSort } =
     useListFilters(
-      { role: '', isActive: '', period: '', dateFrom: '', dateTo: '' },
+      {
+        role: '',
+        isActive: '',
+        payStructure: '',
+        period: '',
+        dateFrom: '',
+        dateTo: '',
+      },
       300,
       { defaultSortBy: 'createdAt', defaultSortOrder: 'desc' },
     );
@@ -60,6 +75,8 @@ export function UsersPage() {
   const dateRangeValue = { period: filters.period, dateFrom: filters.dateFrom, dateTo: filters.dateTo };
 
   const createUser = useCreateUser();
+  const deleteUser = useDeleteUser();
+  const toggleActive = useToggleUserActive();
 
   const form = useForm<CreateUserFormData>({
     resolver: zodResolver(createUserSchema),
@@ -76,11 +93,36 @@ export function UsersPage() {
     { value: 'false', label: t('users.accountStatus.blocked') },
   ];
 
+  const payStructureOptions = [
+    { value: 'work_only', label: t('compensationPlan.payModeWorkOnly') },
+    { value: 'base_only', label: t('compensationPlan.payModeBaseOnly') },
+    {
+      value: 'base_and_work',
+      label: t('compensationPlan.payModeBaseAndWork'),
+    },
+    { value: 'unset', label: t('users.detail.payUnsetSub') },
+  ];
+
   const handleCreate = async (data: CreateUserFormData) => {
     const created = await createUser.mutateAsync(data);
     setModalOpen(false);
     form.reset();
     navigate(`/users/${created.id}`);
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    await deleteUser.mutateAsync(deleteTarget.id);
+    setDeleteTarget(null);
+  };
+
+  const handleToggleActive = async () => {
+    if (!blockTarget) return;
+    await toggleActive.mutateAsync({
+      id: blockTarget.id,
+      isActive: !blockTarget.isActive,
+    });
+    setBlockTarget(null);
   };
 
   return (
@@ -111,6 +153,13 @@ export function UsersPage() {
             value: filters.role,
             options: roleFilterOptions,
             onChange: (value) => setFilter('role', value),
+          },
+          {
+            key: 'payStructure',
+            label: t('users.filters.payStructure'),
+            value: filters.payStructure,
+            options: payStructureOptions,
+            onChange: (value) => setFilter('payStructure', value),
           },
           {
             key: 'isActive',
@@ -159,6 +208,7 @@ export function UsersPage() {
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
                 />
+                <TableHead>{t('users.detail.payTypeLabel')}</TableHead>
                 <TableHead>{t('users.presence.column')}</TableHead>
                 <SortableTableHead
                   label={t('users.accountStatus.column')}
@@ -175,86 +225,145 @@ export function UsersPage() {
                   sortOrder={sortOrder!}
                   onSort={toggleSort!}
                 />
+                <TableHead className="text-right">{t('common.fields.actions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {users.map((u, index) => (
-                <TableRow
-                  key={u.id}
-                  className="cursor-pointer"
-                  onClick={() => navigate(`/users/${u.id}`)}
-                >
-                  <TableIndexCell index={index} rowOffset={rowOffset} />
-                  <TableCell>
-                    <div className="flex items-center gap-3">
-                      <div className="relative shrink-0">
-                        <UserAvatar
-                          avatarUrl={u.avatarUrl}
-                          fullName={u.fullName}
-                          className="size-10"
-                          fallbackClassName="bg-primary/10 text-sm font-semibold text-primary"
-                          previewable
-                          previewLabel={t('common.actions.viewImage')}
-                        />
-                        <PresenceDot online={u.isOnline} />
+              {users.map((u, index) => {
+                const isSelf = u.id === currentUser?.id;
+                return (
+                  <TableRow
+                    key={u.id}
+                    className="cursor-pointer"
+                    onClick={() => navigate(`/users/${u.id}`)}
+                  >
+                    <TableIndexCell index={index} rowOffset={rowOffset} />
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        <div className="relative shrink-0">
+                          <UserAvatar
+                            avatarUrl={u.avatarUrl}
+                            fullName={u.fullName}
+                            className="size-10"
+                            fallbackClassName="bg-primary/10 text-sm font-semibold text-primary"
+                            previewable
+                            previewLabel={t('common.actions.viewImage')}
+                          />
+                          <PresenceDot online={u.isOnline} />
+                        </div>
+                        <Link
+                          to={`/users/${u.id}`}
+                          className="font-medium text-foreground"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {u.fullName}
+                        </Link>
                       </div>
-                      <Link
-                        to={`/users/${u.id}`}
-                        className="font-medium hover:underline"
-                        onClick={(e) => e.stopPropagation()}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap tabular-nums">
+                      {formatPhoneOrDash(u.phone)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <span
+                        className={cn(
+                          'inline-flex w-max shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium',
+                          roleToneClass(u.role),
+                        )}
                       >
-                        {u.fullName}
-                      </Link>
-                    </div>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap tabular-nums">
-                    {formatPhoneOrDash(u.phone)}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <span
-                      className={cn(
-                        'inline-flex w-max shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium',
-                        roleToneClass(u.role),
-                      )}
-                    >
-                      {roles[u.role] ?? u.role}
-                    </span>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <div className="flex flex-col items-start gap-0.5">
-                      <Badge
-                        variant={u.isOnline ? 'success' : 'muted'}
-                        className="shrink-0"
-                      >
-                        {u.isOnline
-                          ? t('users.presence.online')
-                          : t('users.presence.offline')}
+                        {roles[u.role] ?? u.role}
+                      </span>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <PayStructureBadge
+                        structure={u.payStructure}
+                        size="sm"
+                      />
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <div className="flex flex-col items-start gap-0.5">
+                        <Badge
+                          variant={u.isOnline ? 'success' : 'muted'}
+                          className="shrink-0"
+                        >
+                          {u.isOnline
+                            ? t('users.presence.online')
+                            : t('users.presence.offline')}
+                        </Badge>
+                        {!u.isOnline && (
+                          <span className="text-xs text-muted-foreground">
+                            {formatPresenceLabel(u, t, formatDateTime)}
+                          </span>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={u.isActive ? 'success' : 'danger'}>
+                        {u.isActive
+                          ? t('users.accountStatus.open')
+                          : t('users.accountStatus.blocked')}
                       </Badge>
-                      {!u.isOnline && (
-                        <span className="text-xs text-muted-foreground">
-                          {formatPresenceLabel(u, t, formatDateTime)}
-                        </span>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={u.isActive ? 'success' : 'danger'}>
-                      {u.isActive
-                        ? t('users.accountStatus.open')
-                        : t('users.accountStatus.blocked')}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <TelegramLinkCell
-                      linked={Boolean(u.telegramChatId)}
-                      username={u.telegramUsername}
-                    />
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                    {formatDateTime(u.createdAt)}
-                  </TableCell>
-                </TableRow>
-              ))}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <TelegramLinkCell
+                        linked={Boolean(u.telegramChatId)}
+                        username={u.telegramUsername}
+                      />
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                      {formatDateTime(u.createdAt)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1">
+                        <IconActionButton
+                          label={t('common.actions.details')}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`/users/${u.id}`);
+                          }}
+                        >
+                          <Eye className="size-4" />
+                        </IconActionButton>
+                        {isAdmin && !isSelf ? (
+                          <>
+                            <IconActionButton
+                              label={
+                                u.isActive
+                                  ? t('users.block.block')
+                                  : t('users.block.activate')
+                              }
+                              className={
+                                u.isActive
+                                  ? 'text-amber-600 hover:bg-amber-500/10 hover:text-amber-600'
+                                  : 'text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-600'
+                              }
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setBlockTarget(u);
+                              }}
+                            >
+                              {u.isActive ? (
+                                <Ban className="size-4" />
+                              ) : (
+                                <CircleCheck className="size-4" />
+                              )}
+                            </IconActionButton>
+                            <IconActionButton
+                              label={t('common.actions.delete')}
+                              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeleteTarget(u);
+                              }}
+                            >
+                              <Trash2 className="size-4" />
+                            </IconActionButton>
+                          </>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         )}
@@ -290,6 +399,44 @@ export function UsersPage() {
           options={creatableRoleOptions}
         />
       </FormDialog>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title={t('users.delete.title')}
+        description={t('users.delete.description', {
+          name: deleteTarget?.fullName ?? '',
+        })}
+        onConfirm={handleDelete}
+        isLoading={deleteUser.isPending}
+      />
+
+      <ConfirmDialog
+        open={!!blockTarget}
+        onOpenChange={(open) => !open && setBlockTarget(null)}
+        title={
+          blockTarget?.isActive
+            ? t('users.block.blockTitle')
+            : t('users.block.activateTitle')
+        }
+        description={
+          blockTarget?.isActive
+            ? t('users.block.blockDescription', {
+                name: blockTarget?.fullName ?? '',
+              })
+            : t('users.block.activateDescription', {
+                name: blockTarget?.fullName ?? '',
+              })
+        }
+        confirmLabel={
+          blockTarget?.isActive
+            ? t('users.block.block')
+            : t('users.block.activate')
+        }
+        confirmVariant={blockTarget?.isActive ? 'destructive' : 'default'}
+        onConfirm={handleToggleActive}
+        isLoading={toggleActive.isPending}
+      />
     </div>
   );
 }

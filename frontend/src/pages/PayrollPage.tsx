@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Wallet,
@@ -18,9 +18,23 @@ import {
   Calculator,
   ListChecks,
   Info,
+  History,
+  SearchX,
 } from 'lucide-react';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
-import { PageHeader, ConfirmDialog, ListToolbar } from '@/components/common';
+import { useUrlTabs } from '@/hooks/useUrlTabs';
+import {
+  PageHeader,
+  ConfirmDialog,
+  EmptyState,
+  ListToolbar,
+  MonthSelect,
+} from '@/components/common';
+import {
+  segmentTabsList,
+  segmentTabsShell,
+  segmentTabsTrigger,
+} from '@/components/common/segment-tabs';
 import { FinanceSummaryCard } from '@/pages/finance/FinanceSummaryCard';
 import { Pagination } from '@/modules/pagination/components/Pagination';
 import { DEFAULT_PAGE_SIZE } from '@/api/types';
@@ -57,6 +71,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   usePayrollPreview,
   useFinalizePayroll,
@@ -64,7 +79,7 @@ import {
   usePayroll,
   useVoidPayroll,
   useEmployeeAccounts,
-  type PayrollListItem,
+  type PayGroup,
   type PayrollScope,
 } from '@/modules/payroll';
 import { cn, formatMoney } from '@/lib/utils';
@@ -74,55 +89,33 @@ import {
 } from '@/lib/payroll-payslip-print';
 import { appToast } from '@/lib/app-toast';
 import { useTranslation, useFormatDate } from '@/i18n';
+import { toDateLocalValue } from '@/lib/format-date';
 import { translate } from '@/i18n/translate';
 import { useLabels } from '@/i18n/useLabels';
 import { useAuthStore } from '@/stores/auth-store';
+import { canDoAction } from '@/lib/role-access';
+import {
+  useCompanyAllowedActions,
+  useCompanyPermissions,
+} from '@/modules/companies/hooks/useCompanyBranding';
 import { CsvExportButton } from '@/components/common/CsvExportButton';
 import { WorkerPayBreakdownDialog } from '@/components/payroll/WorkerPayBreakdownDialog';
+import {
+  addDaysIso,
+  isMonthAligned,
+  payGroupCollides,
+  monthRange,
+  monthStartIso,
+  nextOpenPeriod,
+  payrollScope,
+  periodEndFor,
+  suggestOpenPeriod,
+  todayIso,
+} from '@/modules/payroll/open-period';
 
 type CloseMode = PayrollScope;
 
-function monthStart() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
-}
-function today() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-    d.getDate(),
-  ).padStart(2, '0')}`;
-}
-
-function addDaysIso(isoDate: string, days: number) {
-  const [y, m, d] = isoDate.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
-  dt.setDate(dt.getDate() + days);
-  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(
-    dt.getDate(),
-  ).padStart(2, '0')}`;
-}
-
-function payrollScope(p: PayrollListItem): PayrollScope {
-  return p.scope ?? 'period';
-}
-
-/** Oxirgi kompaniya davri yopilgan kunning ertasidan → bugun. Yakka yopishlar hisobga olinmaydi. */
-function suggestOpenPeriod(list: PayrollListItem[]): {
-  from: string;
-  to: string;
-} | null {
-  const ends = list
-    .filter((p) => p.status === 'finalized' && payrollScope(p) === 'period')
-    .map((p) => p.periodTo.slice(0, 10))
-    .sort();
-  const to = today();
-  if (!ends.length) {
-    return { from: monthStart(), to };
-  }
-  const from = addDaysIso(ends[ends.length - 1]!, 1);
-  if (from > to) return null;
-  return { from, to };
-}
+const PAYROLL_TABS = ['close', 'history'] as const;
 
 function datesOverlap(
   fromDate: string,
@@ -137,12 +130,21 @@ function datesOverlap(
 
 export function PayrollPage() {
   const { t } = useTranslation();
-  const { formatDate } = useFormatDate();
+  // Ish haqi davri — hisob-kitob CHEGARASI, «yaqin orada» degan hodisa emas.
+  // Nisbiy nom («Ertaga») o'qilgan kunga bog'liq: ertasiga qaysi sana haqida
+  // ekani bilinmay qoladi, chop etilgan qog'ozda esa umuman ma'nosiz.
+  // Shuning uchun bu sahifada davr chegarasi HAR DOIM aniq sana bilan.
+  const { formatDateAbsolute } = useFormatDate();
   const { roles } = useLabels();
+  const [tab, setTab] = useUrlTabs('tab', PAYROLL_TABS, 'close');
   const [closeMode, setCloseMode] = useState<CloseMode>('period');
+  // To'lov guruhi: oklad oladiganlar faqat to'liq oy bo'yicha yopiladi,
+  // kunlik va «faqat ish» esa istalgan oraliqda. Tanlov FAQAT ikkala
+  // guruhda ham xodim bo'lganda ko'rsatiladi (pastda).
+  const [payGroup, setPayGroup] = useState<PayGroup>('daily');
   const [workerId, setWorkerId] = useState('');
-  const [fromDate, setFromDate] = useState(monthStart());
-  const [toDate, setToDate] = useState(today());
+  const [fromDate, setFromDate] = useState(monthStartIso());
+  const [toDate, setToDate] = useState(todayIso());
   const datesTouched = useRef(false);
   const autoApplied = useRef(false);
   const [openPayrollId, setOpenPayrollId] = useState<string | null>(null);
@@ -152,8 +154,14 @@ export function PayrollPage() {
     name: string;
   } | null>(null);
 
-  const fromIso = fromDate ? `${fromDate}T00:00:00` : '';
-  const toIso = toDate ? `${toDate}T23:59:59` : '';
+  // Serverga KALENDAR KUNI yuboriladi (`2026-09-19`), mintaqasiz
+  // `…T23:59:59` satri emas. Chegarani biznes mintaqasida (Toshkent) server
+  // hisoblaydi — `parsePeriod` → `businessDayEdge`. Ilgari bu yerdagi satr
+  // backendda UTC deb o'qilar va davr Toshkent yarim tuniga emas, ertalabki
+  // 05:00 ga tushardi: oxirgi kun ekranda bir kun keyin ko'rinar, oylik
+  // chiqimi esa keyingi kunga yozilardi.
+  const fromIso = fromDate;
+  const toIso = toDate;
   const isWorkerMode = closeMode === 'worker';
   const previewWorkerId = isWorkerMode ? workerId || undefined : undefined;
   const previewEnabled =
@@ -164,6 +172,7 @@ export function PayrollPage() {
     toIso,
     previewEnabled,
     previewWorkerId,
+    isWorkerMode ? undefined : payGroup,
   );
   const finalize = useFinalizePayroll();
   const list = usePayrollList();
@@ -187,6 +196,11 @@ export function PayrollPage() {
   const varTotal = rows.reduce((s, r) => s + Number(r.variableAmount), 0);
   const bonusTotal = rows.reduce((s, r) => s + Number(r.bonusAmount ?? 0), 0);
   const penaltyTotal = rows.reduce((s, r) => s + Number(r.penaltyAmount ?? 0), 0);
+  // Davrda YOZILGAN jarimalar — yopishga kirmaydi (hisobdan ayirilgan).
+  const periodPenalties = preview.data?.periodPenalties ?? {
+    count: 0,
+    total: '0',
+  };
 
   const [historySearch, setHistorySearch] = useState('');
   const debouncedHistorySearch = useDebouncedValue(historySearch, 250);
@@ -246,22 +260,21 @@ export function PayrollPage() {
     setHistoryPage(1);
   };
 
-  // Birinchi yuklashda: agar default oy yopilgan davr bilan kesishsa — ochiq
-  // davrga o'tkazamiz. Ro'yxat kelgan paytda bir marta, render davomida
-  // (effektda emas: aks holda sana bir zumga eski qiymatda ko'rinib ketadi).
+  // Birinchi yuklashda oraliq KEYINGI OCHIQ davrga qo'yiladi: oldin yopilmagan
+  // bo'lsa oy boshidan bugungacha, yopilgan bo'lsa o'shaning ertasidan.
+  // Ilgari bu faqat default oraliq yopilgan davr bilan KESISHGANDA ishlardi —
+  // ya'ni odam ko'pincha allaqachon to'langan kunlarni o'z ichiga olgan
+  // oraliqni ko'rib turardi va uni har safar qo'lda tuzatardi.
+  // Ro'yxat kelgan paytda bir marta, render davomida (effektda emas: aks holda
+  // sana bir zumga eski qiymatda ko'rinib ketadi).
   useOnValueChange(list.data, (rows) => {
     if (!rows || autoApplied.current || datesTouched.current) return;
     autoApplied.current = true;
-    const next = suggestOpenPeriod(rows);
-    if (!next) return;
-    const overlapsDefault = rows.some((p) => {
-      if (p.status !== 'finalized' || payrollScope(p) !== 'period') return false;
-      return datesOverlap(fromDate, toDate, p.periodFrom, p.periodTo);
-    });
-    if (overlapsDefault) {
-      setFromDate(next.from);
-      setToDate(next.to);
-    }
+    // `open: false` bo'lsa ham qo'llanadi: aks holda sanalar ALLAQACHON
+    // yopilgan oraliqda qolib ketardi («1–19 ni yopdim, yana 1–19 turibdi»).
+    const next = nextOpenPeriod(rows);
+    setFromDate(next.from);
+    setToDate(next.to);
   });
 
   const setFromTouched = (value: string) => {
@@ -285,20 +298,24 @@ export function PayrollPage() {
       from: fromIso,
       to: toIso,
       workerId: isWorkerMode ? workerId : undefined,
+      payGroup: isWorkerMode ? undefined : payGroup,
     });
     setFinalizeOpen(false);
+    setTab('history');
     if (isWorkerMode) {
       // Yakka yopishdan keyin sanalarni saqlaymiz — boshqa xodim uchun qulay.
       return;
     }
-    // Yopilgach keyingi ochiq oralig‘ga o'tkazamiz.
+    // Yopilgach keyingi oralig‘ga o'tkazamiz — `nextOpenPeriod` bilan BIR XIL
+    // qoida bo'yicha (oy chegarasi saqlanadi, kelajak kun tanlanmaydi).
+    // Yopadigan kun qolmagan bo'lsa ham sana SURILADI: ilgari bu yerda
+    // `if (nextFrom <= nextTo)` sharti bor edi va hammasi yopilganda sanalar
+    // endigina yopilgan oraliqda qolib ketardi.
     const nextFrom = addDaysIso(toDate, 1);
-    const nextTo = today();
+    const periodEnd = periodEndFor(nextFrom);
     datesTouched.current = true;
-    if (nextFrom <= nextTo) {
-      setFromDate(nextFrom);
-      setToDate(nextTo);
-    }
+    setFromDate(nextFrom);
+    setToDate(periodEnd < nextFrom ? nextFrom : periodEnd);
   };
 
   // Davr: faqat PERIOD yopishlar. Yakka: shu xodimni qamragan yopish.
@@ -310,13 +327,15 @@ export function PayrollPage() {
       }
       const scope = payrollScope(p);
       if (!isWorkerMode) {
-        return scope === 'period';
+        // Guruhlar mustaqil: oklad yopilgani kunlikni to'smaydi. Usiz
+        // ekranda server ruxsat beradigan yopish bloklanardi.
+        return scope === 'period' && payGroupCollides(p.payGroup, payGroup);
       }
       if (!workerId) return false;
       if (scope === 'period') return true;
       return (p.workerIds ?? []).includes(workerId);
     });
-  }, [listRows, fromDate, toDate, isWorkerMode, workerId]);
+  }, [listRows, fromDate, toDate, isWorkerMode, workerId, payGroup]);
 
   // Yakka: kesishma + haq yo‘q → blok. Qisman ochiq kunlar bo‘lsa (hasRows) — ruxsat.
   const showOverlapWarn = isWorkerMode
@@ -329,11 +348,65 @@ export function PayrollPage() {
       (p) => p.status === 'finalized' && payrollScope(p) === 'period',
     );
 
+  // Guruh tanlovi faqat ikkala guruhda ham xodim bo'lganda ko'rinadi —
+  // hamma kunlik ishlaydigan sexda bo'sh tanlov qatori ortiqcha shovqin.
+  const groupCounts = preview.data?.payGroupCounts;
+  // Tanlov faqat BIR NECHTA guruhda xodim bo'lganda chiqadi — bitta
+  // guruhli korxonada tanlanadigan narsa yo'q.
+  const nonEmptyGroups = groupCounts
+    ? ([
+        ['monthly', groupCounts.monthly],
+        ['daily', groupCounts.daily],
+        ['work_only', groupCounts.workOnly],
+      ] as const).filter(([, n]) => n > 0)
+    : [];
+  const showPayGroup = !isWorkerMode && nonEmptyGroups.length > 1;
+
+  // Oklad guruhi faqat TO'LIQ OY bo'yicha yopiladi — oklad oy birligida
+  // o'lchanadi. Server ham shuni tekshiradi; bu yerda tugma oldindan
+  // o'chiriladi va sabab aytiladi.
+  // Allaqachon yopilgan oy tanlovda KO'RSATILMAYDI: uni tanlasa server
+  // kesishma deb rad etadi, ya'ni ro'yxatda turishi bekorga urinish.
+  const isMonthClosed = useCallback(
+    (monthKey: string) => {
+      const r = monthRange(monthKey);
+      return listRows.some(
+        (p) =>
+          p.status === 'finalized' &&
+          payrollScope(p) === 'period' &&
+          payGroupCollides(p.payGroup, payGroup) &&
+          datesOverlap(r.from, r.to, p.periodFrom, p.periodTo),
+      );
+    },
+    [listRows, payGroup],
+  );
+
+  const monthMisaligned =
+    !isWorkerMode && payGroup === 'monthly' && !isMonthAligned(fromDate, toDate);
+
+  // Kelajak kunni YOPIB BO'LMAYDI. Yopilgan davr kunlari «qamralgan» deb
+  // belgilanadi (`isBusinessDayCovered`), ya'ni keyin o'sha kunlarga tushgan
+  // ish KUNLIK asosiy haqqa kirmay qoladi — pul jimgina yo'qolardi.
+  const futureTo = toDate > todayIso();
+
+  // Davrni yopish — sozlanadigan amal (`payroll_close`).
+  const role = useAuthStore((s) => s.user?.role);
+  const permissions = useCompanyPermissions();
+  const allowedActions = useCompanyAllowedActions();
+  const canClosePayroll = canDoAction(
+    role,
+    'payroll_close',
+    permissions,
+    allowedActions,
+  );
+
   const finalizeDisabled =
     finalize.isPending ||
     zeroTotal ||
     !hasRows ||
     (isWorkerMode && !workerId) ||
+    futureTo ||
+    monthMisaligned ||
     showOverlapWarn;
 
   return (
@@ -355,13 +428,17 @@ export function PayrollPage() {
               title="Oylik hisob-kitob"
               from={fromDate}
               to={toDate}
+              // Jarima ustunlari faqat ULAR BO'LGANDA — yopish jarima
+              // ushlamaydi, ya'ni yangi davrlarda ular doim nol bo'lardi.
               headers={[
                 'Xodim',
                 'Rol',
                 'Asosiy oylik',
                 'Ish bo‘yicha haq',
                 'Mukofot',
-                'Qayta yuvish',
+                ...(penaltyTotal > 0
+                  ? ['Qayta yuvish jarimasi', 'Kechish jarimasi']
+                  : []),
                 'Jami',
               ]}
               rows={rows.map((row) => ({
@@ -370,7 +447,12 @@ export function PayrollPage() {
                 'Asosiy oylik': row.baseAmount,
                 'Ish bo‘yicha haq': row.variableAmount,
                 Mukofot: row.bonusAmount ?? '0',
-                'Qayta yuvish': row.penaltyAmount ?? '0',
+                ...(penaltyTotal > 0
+                  ? {
+                      'Qayta yuvish jarimasi': row.rewashPenaltyAmount ?? '0',
+                      'Kechish jarimasi': row.waiverPenaltyAmount ?? '0',
+                    }
+                  : {}),
                 Jami: row.earned,
               }))}
             />
@@ -378,6 +460,19 @@ export function PayrollPage() {
         }
       />
 
+      <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
+        <div className={segmentTabsShell}>
+          <TabsList className={segmentTabsList}>
+            <TabsTrigger value="close" className={segmentTabsTrigger}>
+              {t('payroll.tabClose')}
+            </TabsTrigger>
+            <TabsTrigger value="history" className={segmentTabsTrigger}>
+              {t('payroll.tabHistory')}
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        <TabsContent value="close" className="mt-5 space-y-6">
       <div className="flex gap-3 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3.5 py-3 text-sm text-sky-950 dark:text-sky-100">
         <Info className="mt-0.5 size-4 shrink-0 text-sky-600 dark:text-sky-400" />
         <div className="min-w-0 space-y-0.5">
@@ -391,7 +486,7 @@ export function PayrollPage() {
       </div>
 
       {/* Yo‘riqnoma */}
-      <div className="overflow-hidden rounded-2xl border border-border/60 bg-gradient-to-br from-primary/[0.08] via-card to-primary/[0.04] shadow-[var(--shadow-card)]">
+      <div className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-[var(--shadow-card)]">
         <div className="border-b border-border/40 px-4 py-3 sm:px-5">
           <p className="text-sm font-medium tracking-tight">
             {t('payroll.guide.title')}
@@ -589,33 +684,154 @@ export function PayrollPage() {
                 </Select>
               </div>
             ) : null}
-            <div className="min-w-40 flex-1">
-              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                {t('payroll.close.from')}
-              </label>
-              <Input
-                type="date"
-                value={fromDate}
-                onChange={(e) => setFromTouched(e.target.value)}
-                className="bg-background"
-              />
-            </div>
-            <div className="min-w-40 flex-1">
-              <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                {t('payroll.close.to')}
-              </label>
-              <Input
-                type="date"
-                value={toDate}
-                onChange={(e) => setToTouched(e.target.value)}
-                className="bg-background"
-              />
-            </div>
+            {showPayGroup ? (
+              <div className="min-w-44 flex-1">
+                <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                  {t('payroll.close.payGroup')}
+                </label>
+                <Select
+                  value={payGroup}
+                  onValueChange={(v) => {
+                    const next = v as PayGroup;
+                    setPayGroup(next);
+                    // Oklad guruhiga o'tilganda oraliq darhol OY chegarasiga
+                    // keltiriladi — aks holda odam tugma o'chiq turganini
+                    // ko'rib, sababini o'zi qidirishi kerak bo'lardi.
+                    if (next === 'monthly' && !isMonthAligned(fromDate, toDate)) {
+                      const r = monthRange(fromDate.slice(0, 7));
+                      setFromTouched(r.from);
+                      setToTouched(r.to);
+                    }
+                  }}
+                >
+                  <SelectTrigger className="bg-background">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {/* Tartib ish oqimi bo'yicha: eng tez-tez yopiladigani
+                        birinchi. Bo'sh guruh ko'rsatilmaydi. */}
+                    {(groupCounts?.daily ?? 0) > 0 ? (
+                      <SelectItem value="daily">
+                        {t('payroll.close.payGroupDaily')} (
+                        {groupCounts!.daily})
+                      </SelectItem>
+                    ) : null}
+                    {(groupCounts?.workOnly ?? 0) > 0 ? (
+                      <SelectItem value="work_only">
+                        {t('payroll.close.payGroupWorkOnly')} (
+                        {groupCounts!.workOnly})
+                      </SelectItem>
+                    ) : null}
+                    {(groupCounts?.monthly ?? 0) > 0 ? (
+                      <SelectItem value="monthly">
+                        {t('payroll.close.payGroupMonthly')} (
+                        {groupCounts!.monthly})
+                      </SelectItem>
+                    ) : null}
+                  </SelectContent>
+                </Select>
+              </div>
+            ) : null}
+            {!isWorkerMode && payGroup === 'monthly' ? (
+              <div className="min-w-44 flex-1">
+                <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                  {t('payroll.close.month')}
+                </label>
+                {/* Oklad OY birligida o'lchanadi — shuning uchun bu yerda
+                    kun emas, OY so'raladi. Kun tanlagich qo'yilsa odam oy
+                    o'rtasini tanlab, server rad etardi. */}
+                {/* Bu yerda tanlov TESKARI yo'nalishda: yopiladigan oy
+                    o'tmishda bo'ladi (sentabrni oktabr boshida yopasiz),
+                    kelajak oyni esa yopib bo'lmaydi — u hali ishlanmagan. */}
+                <MonthSelect
+                  value={fromDate.slice(0, 7)}
+                  monthsBack={12}
+                  monthsForward={0}
+                  isHidden={isMonthClosed}
+                  onChange={(v) => {
+                    const r = monthRange(v);
+                    setFromTouched(r.from);
+                    setToTouched(r.to);
+                  }}
+                  className="bg-background"
+                />
+              </div>
+            ) : (
+              <>
+                <div className="min-w-40 flex-1">
+                  <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                    {t('payroll.close.from')}
+                  </label>
+                  <Input
+                    type="date"
+                    value={fromDate}
+                    onChange={(e) => setFromTouched(e.target.value)}
+                    className="bg-background"
+                  />
+                </div>
+                <div className="min-w-40 flex-1">
+                  <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+                    {t('payroll.close.to')}
+                  </label>
+                  <Input
+                    type="date"
+                    value={toDate}
+                    onChange={(e) => setToTouched(e.target.value)}
+                    className="bg-background"
+                  />
+                </div>
+              </>
+            )}
           </div>
+
+          {/* Guruh TARKIBI qaror qabul qilinadigan joyda — tanlov ostida.
+              Ilgari u «Hisoblash qoidalari» ro'yxatida turardi va «faqat
+              ish» xodimlari qayerdaligini bilish uchun odam butun ro'yxatni
+              o'qib chiqishi kerak edi.
+              Guruh BITTA bo'lsa tanlov ko'rsatilmaydi (tanlanadigan narsa
+              yo'q), lekin qaysi guruh yopilayotgani baribir aytiladi —
+              aks holda guruh tushunchasi ekranda umuman ko'rinmay qolardi. */}
+          {!isWorkerMode && groupCounts && nonEmptyGroups.length === 1 ? (
+            // Guruh bitta bo'lsa tanlov chiqmaydi, lekin qaysi guruh
+            // yopilayotgani baribir aytiladi — aks holda guruh tushunchasi
+            // ekranda umuman ko'rinmay qolardi.
+            <p className="text-xs text-muted-foreground">
+              {t('payroll.close.payGroupOnly', {
+                group: t(
+                  `payroll.close.payGroup${
+                    nonEmptyGroups[0]![0] === 'monthly'
+                      ? 'Monthly'
+                      : nonEmptyGroups[0]![0] === 'daily'
+                        ? 'Daily'
+                        : 'WorkOnly'
+                  }`,
+                ),
+                count: String(nonEmptyGroups[0]![1]),
+              })}
+            </p>
+          ) : null}
 
           <p className="text-xs text-muted-foreground">
             {t('payroll.close.leftoverHint')}
           </p>
+
+          <div className="flex gap-3 rounded-xl border border-border/50 bg-muted/30 px-3 py-2.5 text-sm">
+            <Info className="mt-0.5 size-4 shrink-0 text-primary" />
+            <div className="min-w-0 space-y-1.5">
+              <p className="font-medium text-foreground">
+                {t('payroll.close.calcRulesTitle')}
+              </p>
+              <ul className="list-disc space-y-1 pl-4 text-xs leading-relaxed text-muted-foreground">
+                <li>{t('payroll.close.ruleDaily')}</li>
+                <li>{t('payroll.close.ruleVariable')}</li>
+                <li>{t('payroll.close.ruleMonthly')}</li>
+                <li>{t('payroll.close.ruleCloseAtDayEnd')}</li>
+                {showPayGroup ? (
+                  <li>{t('payroll.close.payGroupHint')}</li>
+                ) : null}
+              </ul>
+            </div>
+          </div>
 
           {(preview.data?.pendingCompletion?.orderCount ?? 0) > 0 ? (
             <div className="flex gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-950 dark:text-amber-100">
@@ -646,6 +862,28 @@ export function PayrollPage() {
             </div>
           ) : null}
 
+          {/* Hammasi yopilgan — bu XATO EMAS, oddiy holat: sokin ohangda
+              aytiladi. Kelajak sana esa ogohlantirish: uni yopish o'sha
+              kunlarning kunlik asosiy haqini yo'qotardi. */}
+          {!isWorkerMode && nothingLeftToClose ? (
+            <div className="flex items-start gap-3 rounded-lg border border-border/60 bg-muted/40 px-4 py-3 text-sm">
+              <Info className="mt-0.5 size-4 shrink-0 text-primary" />
+              <p className="text-muted-foreground">
+                {t('payroll.close.nothingLeftInfo', {
+                  closed: formatDateAbsolute(todayIso()),
+                  next: formatDateAbsolute(fromDate),
+                })}
+              </p>
+            </div>
+          ) : futureTo ? (
+            <div className="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm dark:border-amber-900/50 dark:bg-amber-950/30">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <p className="text-amber-800 dark:text-amber-300">
+                {t('payroll.close.futureTo')}
+              </p>
+            </div>
+          ) : null}
+
           {isWorkerMode && !workerId ? (
             <p className="text-sm text-muted-foreground">
               {t('payroll.close.pickWorker')}
@@ -659,7 +897,7 @@ export function PayrollPage() {
             <>
               {/* Jamlanma — yopilayotgan hisob tarkibi */}
               <div className="space-y-3">
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <FinanceSummaryCard
                     icon={Wallet}
                     label={t('payroll.summary.total')}
@@ -695,20 +933,40 @@ export function PayrollPage() {
                       hint={t('payroll.summary.bonusHint')}
                     />
                   ) : null}
-                  <FinanceSummaryCard
-                    icon={TriangleAlert}
-                    label={t('payroll.summary.penalty')}
-                    value={
-                      penaltyTotal > 0
-                        ? `−${formatMoney(penaltyTotal)}`
-                        : formatMoney(0)
-                    }
-                    tone="red"
-                    hint={t('payroll.summary.penaltyHint')}
-                  />
+                  {/* Yopish jarima ushlamaydi — karta faqat ESKI, hali
+                      yopilmagan kechish jarimasi qolgan davrlarda
+                      chiqadi. Doim nol turgan qizil karta «muammo bor»
+                      deb yolg'on signal berardi. */}
+                  {penaltyTotal > 0 ? (
+                    <FinanceSummaryCard
+                      icon={TriangleAlert}
+                      label={t('payroll.summary.penalty')}
+                      value={`−${formatMoney(penaltyTotal)}`}
+                      tone="red"
+                      hint={t('payroll.summary.penaltyHint')}
+                    />
+                  ) : null}
                 </div>
-                <p className="text-xs text-muted-foreground">
+                {/* BITTA izoh: qoida + shu davrdagi aniq son. Ilgari
+                    ular ikki xat bo'lib, ustidagi banner ham shu gapni
+                    uchinchi marta takrorlardi. */}
+                <p className="text-xs leading-relaxed text-muted-foreground">
                   {t('payroll.summary.compositionNote')}
+                  {periodPenalties.count > 0 ? (
+                    <>
+                      {' '}
+                      {t('payroll.summary.penaltiesRecordedNote', {
+                        count: periodPenalties.count,
+                        amount: formatMoney(periodPenalties.total),
+                      })}{' '}
+                      <Link
+                        to="/payroll/accounts"
+                        className="font-medium text-primary hover:underline"
+                      >
+                        {t('nav.employeeAccounts')}
+                      </Link>
+                    </>
+                  ) : null}
                 </p>
               </div>
 
@@ -736,9 +994,11 @@ export function PayrollPage() {
                               {t('payroll.table.bonus')}
                             </TableHead>
                           ) : null}
-                          <TableHead className="text-right">
-                            {t('payroll.table.penalty')}
-                          </TableHead>
+                          {penaltyTotal > 0 ? (
+                            <TableHead className="text-right">
+                              {t('payroll.table.penalty')}
+                            </TableHead>
+                          ) : null}
                           <TableHead className="text-right">
                             {t('payroll.table.earned')}
                           </TableHead>
@@ -780,11 +1040,30 @@ export function PayrollPage() {
                                   : '—'}
                               </TableCell>
                             ) : null}
+                            {penaltyTotal > 0 ? (
                             <TableCell className="whitespace-nowrap text-right tabular-nums text-red-600">
-                              {Number(r.penaltyAmount) > 0
-                                ? `−${formatMoney(r.penaltyAmount)}`
-                                : '—'}
+                              {Number(r.penaltyAmount) > 0 ? (
+                                <>
+                                  −{formatMoney(r.penaltyAmount)}
+                                  {/* Jami son nimadan iboratligi ko'rinsin:
+                                      ikkalasi ham bo'lsa MANBA yoziladi,
+                                      bittasi bo'lsa takror bo'lardi. */}
+                                  {Number(r.rewashPenaltyAmount) > 0 &&
+                                  Number(r.waiverPenaltyAmount) > 0 ? (
+                                    <span className="mt-0.5 block text-[11px] font-normal text-muted-foreground">
+                                      {t('payroll.table.penaltyRewash')}{' '}
+                                      {formatMoney(r.rewashPenaltyAmount ?? 0)}
+                                      {' · '}
+                                      {t('payroll.table.penaltyWaiver')}{' '}
+                                      {formatMoney(r.waiverPenaltyAmount ?? 0)}
+                                    </span>
+                                  ) : null}
+                                </>
+                              ) : (
+                                '—'
+                              )}
                             </TableCell>
+                            ) : null}
                             <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">
                               {formatMoney(r.earned)}
                             </TableCell>
@@ -825,13 +1104,13 @@ export function PayrollPage() {
                       <p>
                         {isWorkerMode
                           ? t('payroll.close.workerOverlapWarn', {
-                              from: formatDate(overlap!.periodFrom),
-                              to: formatDate(overlap!.periodTo),
+                              from: formatDateAbsolute(overlap!.periodFrom),
+                              to: formatDateAbsolute(overlap!.periodTo),
                               name: selectedWorkerName || '—',
                             })
                           : t('payroll.close.overlapWarn', {
-                              from: formatDate(overlap!.periodFrom),
-                              to: formatDate(overlap!.periodTo),
+                              from: formatDateAbsolute(overlap!.periodFrom),
+                              to: formatDateAbsolute(overlap!.periodTo),
                             })}
                       </p>
                       <p className="text-xs opacity-90">
@@ -842,8 +1121,8 @@ export function PayrollPage() {
                       {!isWorkerMode && suggested ? (
                         <p className="text-xs opacity-90">
                           {t('payroll.close.suggestHint', {
-                            from: formatDate(suggested.from),
-                            to: formatDate(suggested.to),
+                            from: formatDateAbsolute(suggested.from),
+                            to: formatDateAbsolute(suggested.to),
                           })}
                         </p>
                       ) : null}
@@ -873,8 +1152,8 @@ export function PayrollPage() {
                   <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
                   <p className="text-amber-800 dark:text-amber-300">
                     {t('payroll.close.workerPartialHint', {
-                      from: formatDate(overlap.periodFrom),
-                      to: formatDate(overlap.periodTo),
+                      from: formatDateAbsolute(overlap.periodFrom),
+                      to: formatDateAbsolute(overlap.periodTo),
                     })}
                   </p>
                 </div>
@@ -887,15 +1166,24 @@ export function PayrollPage() {
                     {t('nav.employeeAccounts')}
                   </Link>
                 </Button>
-                <Button
-                  onClick={() => setFinalizeOpen(true)}
-                  disabled={finalizeDisabled}
-                >
-                  <CheckCircle2 className="size-4" />
-                  {isWorkerMode
-                    ? t('payroll.close.finalizeWorker')
-                    : t('payroll.close.finalize')}
-                </Button>
+                {/* Kim yopishi KORXONA sozlamasidan. Ilgari tugma hamma
+                    ko'rgan, backend esa faqat rahbarni o'tkazardi:
+                    kassir bosib 403 olardi. */}
+                {canClosePayroll ? (
+                  <Button
+                    onClick={() => setFinalizeOpen(true)}
+                    disabled={finalizeDisabled}
+                  >
+                    <CheckCircle2 className="size-4" />
+                    {isWorkerMode
+                      ? t('payroll.close.finalizeWorker')
+                      : t('payroll.close.finalize')}
+                  </Button>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {t('payroll.close.noPermission')}
+                  </p>
+                )}
               </div>
             </>
           ) : (
@@ -916,13 +1204,13 @@ export function PayrollPage() {
           isWorkerMode
             ? t('payroll.close.confirmWorkerDesc', {
                 name: selectedWorkerName || '—',
-                from: formatDate(fromIso),
-                to: formatDate(toIso),
+                from: formatDateAbsolute(fromIso),
+                to: formatDateAbsolute(toIso),
                 total: formatMoney(total),
               })
             : t('payroll.close.confirmDesc', {
-                from: formatDate(fromIso),
-                to: formatDate(toIso),
+                from: formatDateAbsolute(fromIso),
+                to: formatDateAbsolute(toIso),
                 total: formatMoney(total),
                 workers: String(preview.data?.workerCount ?? rows.length),
               })
@@ -941,6 +1229,9 @@ export function PayrollPage() {
         }}
       />
 
+        </TabsContent>
+
+        <TabsContent value="history" className="mt-5 space-y-3">
       {/* Tarix */}
       <div className="space-y-3">
         <h2 className="text-base font-semibold tracking-tight">
@@ -1000,101 +1291,110 @@ export function PayrollPage() {
           />
         ) : null}
 
-        <Card>
-          <CardContent className="p-0">
-            {listRows.length === 0 ? (
-              <p className="px-6 py-6 text-sm text-muted-foreground">
-                {t('payroll.history.empty')}
-              </p>
-            ) : filteredHistory.length === 0 ? (
-              <p className="px-6 py-6 text-sm text-muted-foreground">
-                {t('common.search.noResults')}
-              </p>
-            ) : (
-              <>
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{t('payroll.history.period')}</TableHead>
-                        <TableHead>{t('payroll.history.scope')}</TableHead>
-                        <TableHead className="text-right">
-                          {t('payroll.summary.workers')}
-                        </TableHead>
-                        <TableHead className="text-right">
-                          {t('payroll.table.earned')}
-                        </TableHead>
-                        <TableHead>{t('payroll.history.by')}</TableHead>
-                        <TableHead>{t('payroll.history.status')}</TableHead>
+        {listRows.length === 0 ? (
+          <EmptyState
+            icon={History}
+            title={t('payroll.history.empty')}
+            description={t('payroll.history.emptyHint')}
+          />
+        ) : filteredHistory.length === 0 ? (
+          <EmptyState
+            icon={SearchX}
+            title={t('common.emptyFiltered.title')}
+            description={t('common.emptyFiltered.description')}
+            action={
+              <Button variant="outline" onClick={resetHistoryFilters}>
+                {t('common.filters.clear')}
+              </Button>
+            }
+          />
+        ) : (
+          <Card>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t('payroll.history.period')}</TableHead>
+                      <TableHead>{t('payroll.history.scope')}</TableHead>
+                      <TableHead className="text-right">
+                        {t('payroll.summary.workers')}
+                      </TableHead>
+                      <TableHead className="text-right">
+                        {t('payroll.table.earned')}
+                      </TableHead>
+                      <TableHead>{t('payroll.history.by')}</TableHead>
+                      <TableHead>{t('payroll.history.status')}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {pagedHistory.map((p) => (
+                      <TableRow
+                        key={p.id}
+                        className="cursor-pointer"
+                        onClick={() => setOpenPayrollId(p.id)}
+                      >
+                        <TableCell className="whitespace-nowrap font-medium">
+                          {formatDateAbsolute(p.periodFrom)} —{' '}
+                          {formatDateAbsolute(p.periodTo)}
+                        </TableCell>
+                        <TableCell>
+                          {payrollScope(p) === 'worker' ? (
+                            <span className="inline-flex max-w-48 flex-col gap-0.5">
+                              <span className="w-fit rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
+                                {t('payroll.history.scopeWorker')}
+                              </span>
+                              <span className="truncate text-xs text-muted-foreground">
+                                {(p.workerNames ?? []).join(', ') || '—'}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                              {t('payroll.history.scopePeriod')}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {p.workerCount}
+                        </TableCell>
+                        <TableCell className="text-right font-semibold">
+                          {formatMoney(p.totalAmount)}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {p.createdByName ?? '—'}
+                        </TableCell>
+                        <TableCell>
+                          {p.status === 'voided' ? (
+                            <span className="rounded-full bg-red-100 px-2 py-1 text-xs font-medium text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                              {t('payroll.history.voided')}
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                              {t('payroll.history.finalized')}
+                            </span>
+                          )}
+                        </TableCell>
                       </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {pagedHistory.map((p) => (
-                        <TableRow
-                          key={p.id}
-                          className="cursor-pointer"
-                          onClick={() => setOpenPayrollId(p.id)}
-                        >
-                          <TableCell className="whitespace-nowrap font-medium">
-                            {formatDate(p.periodFrom)} —{' '}
-                            {formatDate(p.periodTo)}
-                          </TableCell>
-                          <TableCell>
-                            {payrollScope(p) === 'worker' ? (
-                              <span className="inline-flex max-w-48 flex-col gap-0.5">
-                                <span className="w-fit rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
-                                  {t('payroll.history.scopeWorker')}
-                                </span>
-                                <span className="truncate text-xs text-muted-foreground">
-                                  {(p.workerNames ?? []).join(', ') || '—'}
-                                </span>
-                              </span>
-                            ) : (
-                              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                                {t('payroll.history.scopePeriod')}
-                              </span>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {p.workerCount}
-                          </TableCell>
-                          <TableCell className="text-right font-semibold">
-                            {formatMoney(p.totalAmount)}
-                          </TableCell>
-                          <TableCell className="text-muted-foreground">
-                            {p.createdByName ?? '—'}
-                          </TableCell>
-                          <TableCell>
-                            {p.status === 'voided' ? (
-                              <span className="rounded-full bg-red-100 px-2 py-1 text-xs font-medium text-red-700 dark:bg-red-950/40 dark:text-red-300">
-                                {t('payroll.history.voided')}
-                              </span>
-                            ) : (
-                              <span className="rounded-full bg-emerald-100 px-2 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                                {t('payroll.history.finalized')}
-                              </span>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-                <div className="border-t border-border/60 px-4 py-3">
-                  <Pagination
-                    meta={historyMeta}
-                    onPageChange={setHistoryPage}
-                    onLimitChange={(limit) => {
-                      setHistoryLimit(limit);
-                      setHistoryPage(1);
-                    }}
-                  />
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <div className="border-t border-border/60 px-4 py-3">
+                <Pagination
+                  meta={historyMeta}
+                  onPageChange={setHistoryPage}
+                  onLimitChange={(limit) => {
+                    setHistoryLimit(limit);
+                    setHistoryPage(1);
+                  }}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
+        </TabsContent>
+      </Tabs>
 
       {openPayrollId && (
         <PayrollDetailDialog
@@ -1126,7 +1426,7 @@ function PayrollDetailDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const { formatDate } = useFormatDate();
+  const { formatDateAbsolute } = useFormatDate();
   const { roles } = useLabels();
   const { data, isLoading } = usePayroll(id);
   const isAdmin = useAuthStore((s) => s.user?.role === 'company_admin');
@@ -1150,7 +1450,10 @@ function PayrollDetailDialog({
     if (!data) return null;
     return {
       companyName,
-      periodLabel: `${formatDate(data.periodFrom)} — ${formatDate(data.periodTo)}`,
+      // Chop etilgan qog'oz IMZOLANADI va saqlanadi, ya'ni matn o'qilgan
+      // kunga bog'liq bo'lmasligi kerak: «Davr: 1 sentabr — Ertaga» ertasiga
+      // qaysi kun haqida ekanini aytmay qo'yadi.
+      periodLabel: `${formatDateAbsolute(data.periodFrom)} — ${formatDateAbsolute(data.periodTo)}`,
       closedBy: data.createdByName,
       totalAmount: data.totalAmount,
       entries: data.entries.map((e) => ({
@@ -1197,8 +1500,11 @@ function PayrollDetailDialog({
     }
   };
 
+  // Ekrandagi sarlavha ham aniq sana bilan: yopilgan davr — hisob-kitob
+  // CHEGARASI, «yaqin orada» degan hodisa emas. Chop etilgan qog'oz bilan
+  // bir xil matn turishi ham kerak.
   const periodTitle = data
-    ? `${formatDate(data.periodFrom)} — ${formatDate(data.periodTo)}`
+    ? `${formatDateAbsolute(data.periodFrom)} — ${formatDateAbsolute(data.periodTo)}`
     : t('payroll.history.title');
 
   const periodDesc = data
@@ -1428,8 +1734,12 @@ function PayrollDetailDialog({
           onOpenChange={(o) => !o && setDetailWorker(null)}
           workerId={detailWorker.id}
           workerName={detailWorker.name}
-          fromIso={`${String(data.periodFrom).slice(0, 10)}T00:00:00`}
-          toIso={`${String(data.periodTo).slice(0, 10)}T23:59:59`}
+          // `slice(0, 10)` XOM UTC sanasini olardi. Chegara endi Toshkent
+          // yarim tunida, ya'ni davr boshi UTC da OLDINGI kun bo'lib turadi
+          // (31-avgust 19:00Z = 1-sentabr 00:00 Toshkent) — xom kesish bir
+          // kun orqaga surib yuborardi.
+          fromIso={toDateLocalValue(data.periodFrom)}
+          toIso={toDateLocalValue(data.periodTo)}
           includePaid
         />
       ) : null}

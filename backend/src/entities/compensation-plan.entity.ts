@@ -62,6 +62,14 @@ export class CompensationPlan extends BaseTenantEntity {
   @Column({ name: 'inherit_rates', type: 'boolean', default: true })
   inheritRates: boolean;
 
+  /**
+   * false — faqat asosiy maosh (oylik/kunlik); ish bo‘yicha foiz/stavka
+   * hisoblanmaydi. Kassir/admin uchun hamisha false samarasi (rol katalogi).
+   * wageType=none bilan birga bo‘lmaydi (faqat ish = ish tariflari yoqilgan).
+   */
+  @Column({ name: 'work_rates_enabled', type: 'boolean', default: true })
+  workRatesEnabled: boolean;
+
   /** inherit_rates=false bo'lsa: per_unit | percent */
   @Column({
     name: 'pay_model',

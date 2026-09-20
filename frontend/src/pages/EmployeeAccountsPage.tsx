@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { HandCoins, Wallet, UsersRound, Coins, ChevronRight } from 'lucide-react';
 import {
   PageHeader,
@@ -10,6 +10,7 @@ import {
 } from '@/components/common';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { FinanceSummaryCard } from '@/pages/finance/FinanceSummaryCard';
+import { Button } from '@/components/ui/button';
 import {
   Table,
   TableBody,
@@ -120,6 +121,36 @@ export function EmployeeAccountsPage() {
         description={t('payroll.accounts.description')}
         icon={HandCoins}
       />
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+        <div className="flex flex-1 gap-3 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3.5 py-3 text-sm text-sky-950 dark:text-sky-100">
+          <Wallet className="mt-0.5 size-4 shrink-0 text-sky-600 dark:text-sky-400" />
+          <div className="min-w-0 space-y-1.5">
+            <p className="font-medium leading-snug">
+              {t('payroll.accounts.accrualLagTitle')}
+            </p>
+            <p className="text-xs leading-relaxed opacity-90">
+              {t('payroll.accounts.accrualLagBody')}
+            </p>
+            <Button asChild variant="outline" size="sm" className="mt-1 border-sky-300/60 bg-white/70 dark:bg-transparent">
+              <Link to="/payroll">
+                {t('payroll.accounts.openPayroll')}
+              </Link>
+            </Button>
+          </div>
+        </div>
+        <div className="flex flex-1 gap-3 rounded-xl border border-border/60 bg-muted/40 px-3.5 py-3 text-sm">
+          <HandCoins className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          <div className="min-w-0 space-y-0.5">
+            <p className="font-medium leading-snug">
+              {t('payroll.accounts.penaltyPipelineTitle')}
+            </p>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t('payroll.accounts.penaltyPipelineBody')}
+            </p>
+          </div>
+        </div>
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
         <FinanceSummaryCard

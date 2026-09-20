@@ -6,6 +6,7 @@ import { Expense } from './expense.entity';
 import { OrderItem } from './order-item.entity';
 import { Order } from './order.entity';
 import { Payment } from './payment.entity';
+import { EmployeePayment } from './employee-payment.entity';
 
 /** Qo'lda bonus yoki jarima (istalgan paytda). */
 export enum PayrollAdjustmentType {
@@ -98,8 +99,13 @@ export class PayrollAdjustment extends BaseTenantEntity {
   expense: Expense | null;
 
   /**
-   * Bog‘langan to‘lov: bonus naqd berilganda — settlement;
-   * Click/terminal farqi jarimasida — nizoli to‘lov.
+   * MIJOZ to'lovi — Click/terminal farqi jarimasida nizoli to'lov.
+   *
+   * Bu ustun FAQAT `payments` ga ishora qiladi. Ilgari naqd berilgan
+   * bonusning xodim to'lovi (`employee_payments`) ham shu yerga
+   * yozilardi va ikkala jadvalga bir vaqtda ishora qila olmaydigan
+   * ustun tashqi kalitni buzardi: «Naqd berildi» belgilangan mukofot
+   * umuman saqlanmasdi. Xodim to'lovi endi `employee_payment_id` da.
    */
   @Column({ name: 'payment_id', type: 'uuid', nullable: true })
   paymentId: string | null;
@@ -107,4 +113,12 @@ export class PayrollAdjustment extends BaseTenantEntity {
   @ManyToOne(() => Payment, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'payment_id' })
   payment: Payment | null;
+
+  /** Bonus naqd berilganda yoziladigan xodim to'lovi (settlement). */
+  @Column({ name: 'employee_payment_id', type: 'uuid', nullable: true })
+  employeePaymentId: string | null;
+
+  @ManyToOne(() => EmployeePayment, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'employee_payment_id' })
+  employeePayment: EmployeePayment | null;
 }

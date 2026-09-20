@@ -31,6 +31,8 @@ const ADMIN_OP: UserRole[] = [
   UserRole.OPERATOR,
 ];
 const ADMIN_MANAGER: UserRole[] = [UserRole.COMPANY_ADMIN, UserRole.MANAGER];
+/** Xodimlar statistikasi — kassirda ham bor (u xodimga pul beradi). */
+const ADMIN_MANAGER_CASHIER: UserRole[] = [...ADMIN_MANAGER, UserRole.CASHIER];
 const FIELD: UserRole[] = [
   UserRole.DRIVER,
   UserRole.WASHER,
@@ -137,7 +139,7 @@ const PAGES: PageDef[] = [
   {
     href: '/reports/workforce',
     label: 'Xodimlar hisoboti',
-    roles: ADMIN_MANAGER,
+    roles: ADMIN_MANAGER_CASHIER,
   },
   {
     href: '/finance/ledger',

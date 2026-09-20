@@ -136,7 +136,12 @@ function AppRoutes() {
         />
         <Route
           path="orders/:orderId/items/:itemId"
-          element={<GuardedPage path="/orders/items" element={<ItemDetailPage />} />}
+          element={
+            <GuardedPage
+              path="/orders/:orderId/items/:itemId"
+              element={<ItemDetailPage />}
+            />
+          }
         />
         <Route
           path="orders/:id"
@@ -374,33 +379,37 @@ function AppRoutes() {
           path="payroll/accounts/:workerId"
           element={<GuardedPage path="/payroll" element={<EmployeeAccountDetailPage />} />}
         />
+        {/* Guardga HAQIQIY yo'l uzatiladi: `canAccessRoute` da `/reports`
+            ostida kengroq (`/reports/workforce` — kassirga ham) va torroq
+            (`/reports/finance` — faqat rahbarga) shoxlar bor. Hammasiga
+            `/reports` berilsa o'sha shoxlarga umuman yetib borilmaydi. */}
         <Route
           path="reports/overview"
-          element={<GuardedPage path="/reports" element={<ReportsOverviewPage />} />}
+          element={<GuardedPage path="/reports/overview" element={<ReportsOverviewPage />} />}
         />
         <Route
           path="reports/orders"
-          element={<GuardedPage path="/reports" element={<ReportsOrdersPage />} />}
+          element={<GuardedPage path="/reports/orders" element={<ReportsOrdersPage />} />}
         />
         <Route
           path="reports/services"
-          element={<GuardedPage path="/reports" element={<ReportsServicesPage />} />}
+          element={<GuardedPage path="/reports/services" element={<ReportsServicesPage />} />}
         />
         <Route
           path="reports/workforce"
-          element={<GuardedPage path="/reports" element={<ReportsWorkforcePage />} />}
+          element={<GuardedPage path="/reports/workforce" element={<ReportsWorkforcePage />} />}
         />
         <Route
           path="reports/workforce/:workerId"
-          element={<GuardedPage path="/reports" element={<ReportsWorkerDetailPage />} />}
+          element={<GuardedPage path="/reports/workforce" element={<ReportsWorkerDetailPage />} />}
         />
         <Route
           path="reports/customers"
-          element={<GuardedPage path="/reports" element={<ReportsCustomersPage />} />}
+          element={<GuardedPage path="/reports/customers" element={<ReportsCustomersPage />} />}
         />
         <Route
           path="reports/finance"
-          element={<GuardedPage path="/reports" element={<ReportsFinancePage />} />}
+          element={<GuardedPage path="/reports/finance" element={<ReportsFinancePage />} />}
         />
         <Route
           path="operations/logistics"

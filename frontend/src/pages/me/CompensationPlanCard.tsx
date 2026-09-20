@@ -18,8 +18,11 @@ import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import {
   compensationPlanWorkItems,
+  resolvePayStructure,
+  type PlanWorkItem,
   type PlanWorkKind,
 } from '@/modules/payroll';
+import { PayStructureBadge } from '@/components/payroll/PayStructureBadge';
 
 const WORK_ICONS: Record<PlanWorkKind, LucideIcon> = {
   percent: Percent,
@@ -27,6 +30,87 @@ const WORK_ICONS: Record<PlanWorkKind, LucideIcon> = {
   service: Tags,
   info: Info,
 };
+
+function WorkHighlightTiles({ items }: { items: PlanWorkItem[] }) {
+  const highlighted = items.filter((i) => i.highlight);
+  if (highlighted.length === 0) return null;
+
+  return (
+    <div
+      className={cn(
+        'grid gap-2',
+        highlighted.length === 1
+          ? 'grid-cols-1'
+          : 'grid-cols-1 min-[360px]:grid-cols-2',
+      )}
+    >
+      {highlighted.map((item) => {
+        const h = item.highlight!;
+        return (
+          <div
+            key={`${item.kind}-${h.caption}`}
+            className="rounded-xl bg-background/80 px-3 py-3 ring-1 ring-border/60 dark:bg-background/40"
+          >
+            <p className="text-[11px] font-medium text-muted-foreground">
+              {h.caption}
+            </p>
+            <p className="mt-1 flex items-baseline gap-0.5 tabular-nums tracking-tight">
+              <span className="text-2xl font-semibold text-foreground">
+                {h.value}
+              </span>
+              {h.unit ? (
+                <span className="text-sm font-semibold text-primary">
+                  {h.unit}
+                </span>
+              ) : null}
+            </p>
+            {h.note ? (
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                {h.note}
+              </p>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function WorkItemList({ items }: { items: PlanWorkItem[] }) {
+  const plain = items.filter((i) => !i.highlight);
+  if (plain.length === 0) return null;
+
+  return (
+    <ul className="space-y-2">
+      {plain.map((item) => {
+        const ItemIcon = WORK_ICONS[item.kind];
+        return (
+          <li
+            key={`${item.kind}-${item.text}`}
+            className="flex items-start gap-2.5 text-sm leading-snug"
+          >
+            <span
+              className={cn(
+                'mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md',
+                item.kind === 'percent' &&
+                  'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400',
+                item.kind === 'fixed' &&
+                  'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-400',
+                item.kind === 'service' && 'bg-primary/10 text-primary',
+                item.kind === 'info' && 'bg-muted text-muted-foreground',
+              )}
+            >
+              <ItemIcon className="size-3.5" />
+            </span>
+            <span className="min-w-0 flex-1 wrap-break-word pt-0.5">
+              {item.text}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 /** Ish haqim — to‘liq kenglikdagi tarif kartasi (barcha rollar). */
 export function CompensationPlanCard({
@@ -52,8 +136,8 @@ export function CompensationPlanCard({
     return (
       <Card className={cn('overflow-hidden', className)}>
         <CardContent className="space-y-3 p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0 space-y-1">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+            <div className="min-w-0 flex-1 space-y-1">
               <p className="text-sm font-semibold">
                 {title ?? t('myPay.planTitle')}
               </p>
@@ -61,7 +145,9 @@ export function CompensationPlanCard({
                 {hint ?? t('myReports.planAskAdmin')}
               </p>
             </div>
-            {actions}
+            {actions ? (
+              <div className="w-full shrink-0 sm:w-auto">{actions}</div>
+            ) : null}
           </div>
         </CardContent>
       </Card>
@@ -69,12 +155,20 @@ export function CompensationPlanCard({
   }
 
   const r = plan.resolved;
+  /** Yagona manba — resolve; ustundagi qiymat zaxira. */
+  const workRatesOn =
+    (r.workRatesEnabled ?? plan.workRatesEnabled) !== false;
   const workItems = compensationPlanWorkItems(plan, t);
-  const rates = plan.serviceRates ?? [];
+  const rates = workRatesOn ? (plan.serviceRates ?? []) : [];
   const role = plan.workerRole;
   const inherits = plan.inheritRates !== false;
 
   const workOnly = r.wageType === 'none';
+  const baseOnly = !workOnly && !workRatesOn;
+  const payStructure = resolvePayStructure({
+    wageType: r.wageType,
+    workRatesEnabled: workRatesOn,
+  });
   const baseLabel = workOnly
     ? t('myPay.planBaseNone')
     : r.wageType === 'daily'
@@ -102,19 +196,51 @@ export function CompensationPlanCard({
         ? Headphones
         : Tags;
 
+  const roleHintKey = baseOnly
+    ? role === 'cashier' || role === 'company_admin'
+      ? role === 'cashier'
+        ? 'compensationPlan.roleHintCashier'
+        : 'compensationPlan.roleHintAdmin'
+      : 'compensationPlan.roleHintBaseOnly'
+    : role === 'cashier'
+      ? 'compensationPlan.roleHintCashier'
+      : role === 'company_admin'
+        ? 'compensationPlan.roleHintAdmin'
+        : role === 'manager'
+          ? 'compensationPlan.roleHintManager'
+          : role === 'driver'
+            ? 'compensationPlan.roleHintDriver'
+            : role === 'operator'
+              ? 'compensationPlan.roleHintOperator'
+              : role === 'washer' ||
+                  role === 'packager' ||
+                  role === 'on_site_washer'
+                ? 'compensationPlan.roleHintUnit'
+                : null;
+
   const showCompletedNote =
-    role === 'operator' ||
-    role === 'driver' ||
-    role === 'washer' ||
-    role === 'packager' ||
-    role === 'on_site_washer' ||
-    role === 'manager';
+    workRatesOn &&
+    (role === 'operator' ||
+      role === 'driver' ||
+      role === 'washer' ||
+      role === 'packager' ||
+      role === 'on_site_washer' ||
+      role === 'manager');
+
+  const infoNotes = [
+    roleHintKey ? t(roleHintKey) : null,
+    !workOnly && r.wageType === 'daily'
+      ? t('compensationPlan.dailyBaseNote')
+      : null,
+    showCompletedNote ? t('payBreakdown.completedOnlyNote') : null,
+    actions ? t('compensationPlan.bonusHint') : null,
+  ].filter((n): n is string => Boolean(n));
 
   return (
-    <Card className={cn('overflow-hidden', className)}>
-      <CardContent className="space-y-5 p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1.5">
+    <Card className={cn('min-w-0 overflow-hidden', className)}>
+      <CardContent className="space-y-5 p-3.5 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-base font-semibold tracking-tight">
                 {title ?? t('myPay.planTitle')}
@@ -127,118 +253,144 @@ export function CompensationPlanCard({
                   {roleLabel}
                 </Badge>
               ) : null}
-              <Badge
-                variant={inherits ? 'muted' : 'outline'}
-                className="rounded-md px-1.5 py-0 text-[10px] font-normal"
-              >
-                {inherits
-                  ? t('compensationPlan.inheritBadge')
-                  : t('compensationPlan.customBadge')}
-              </Badge>
+              <PayStructureBadge
+                structure={payStructure}
+                size="sm"
+                className="max-w-full"
+              />
             </div>
             {hint ? (
               <p className="text-xs text-muted-foreground">{hint}</p>
             ) : null}
           </div>
-          {actions}
+          {actions ? (
+            <div className="w-full shrink-0 sm:w-auto">{actions}</div>
+          ) : null}
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-border/50 bg-muted/25 px-4 py-3.5">
-            <div className="flex items-center gap-3">
+        <div
+          className={cn(
+            'grid gap-3',
+            baseOnly ? 'grid-cols-1' : 'grid-cols-1 sm:grid-cols-2',
+          )}
+        >
+          {/* Asosiy maosh */}
+          <div
+            className={cn(
+              'flex flex-col justify-between rounded-2xl px-4 py-4',
+              workOnly
+                ? 'bg-muted/40 ring-1 ring-border/50'
+                : 'bg-sky-50/80 ring-1 ring-sky-200/70 dark:bg-sky-950/30 dark:ring-sky-800/40',
+            )}
+          >
+            <div className="flex items-center gap-2.5">
               <div
                 className={cn(
-                  'flex size-9 shrink-0 items-center justify-center rounded-lg',
+                  'flex size-9 shrink-0 items-center justify-center rounded-xl',
                   workOnly
-                    ? 'bg-muted text-muted-foreground'
-                    : 'bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
+                    ? 'bg-background text-muted-foreground ring-1 ring-border/60'
+                    : 'bg-sky-100 text-sky-700 dark:bg-sky-900/60 dark:text-sky-300',
                 )}
               >
                 {workOnly ? (
-                  <Briefcase className="size-4" />
+                  <Briefcase className="size-4" strokeWidth={1.75} />
                 ) : r.wageType === 'daily' ? (
-                  <CalendarDays className="size-4" />
+                  <CalendarDays className="size-4" strokeWidth={1.75} />
                 ) : (
-                  <Coins className="size-4" />
+                  <Coins className="size-4" strokeWidth={1.75} />
                 )}
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  {baseLabel}
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {baseLabel}
+              </p>
+            </div>
+
+            <div className="mt-4 min-w-0">
+              <p
+                className={cn(
+                  'wrap-break-word leading-snug tracking-tight',
+                  workOnly
+                    ? 'text-base font-semibold text-foreground'
+                    : 'text-xl font-semibold tabular-nums text-foreground sm:text-2xl',
+                )}
+              >
+                {baseDisplay}
+                {!workOnly && baseValue ? (
+                  <span className="ml-1.5 text-sm font-normal text-muted-foreground">
+                    {baseSuffix}
+                  </span>
+                ) : null}
+              </p>
+              {workOnly ? (
+                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                  {t('myReports.planWorkOnly')}
                 </p>
-                <p
-                  className={cn(
-                    'mt-0.5 leading-snug',
-                    workOnly
-                      ? 'text-sm font-medium text-muted-foreground'
-                      : 'text-lg font-semibold tabular-nums tracking-tight',
-                  )}
-                >
-                  {baseDisplay}
-                  {!workOnly && baseValue ? (
-                    <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                      {baseSuffix}
-                    </span>
-                  ) : null}
+              ) : baseOnly ? (
+                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                  {t('myReports.planBaseOnly')}
+                </p>
+              ) : !baseValue ? (
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  {t('myReports.planNoBase')}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Ish bo‘yicha — faqat ish tariflari yoqilganda */}
+          {!baseOnly ? (
+            <div className="flex flex-col rounded-2xl bg-primary/10 px-4 py-4 ring-1 ring-primary/15">
+              <div className="mb-3 flex items-center gap-2.5">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary">
+                  <WorkIcon className="size-4" strokeWidth={1.75} />
+                </div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {t('myPay.planWorkTitle')}
                 </p>
               </div>
-            </div>
-          </div>
 
-          <div className="rounded-xl border border-border/50 bg-muted/25 px-4 py-3.5">
-            <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-              <WorkIcon className="size-3.5" />
-              {t('myPay.planWorkTitle')}
+              {workItems.length > 0 ? (
+                <div className="space-y-3">
+                  <WorkHighlightTiles items={workItems} />
+                  <WorkItemList items={workItems} />
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">—</p>
+              )}
             </div>
-            {workItems.length > 0 ? (
-              <ul className="space-y-1.5">
-                {workItems.map((item) => {
-                  const ItemIcon = WORK_ICONS[item.kind];
-                  return (
-                    <li
-                      key={`${item.kind}-${item.text}`}
-                      className="flex items-start gap-2 text-sm leading-snug"
-                    >
-                      <ItemIcon
-                        className={cn(
-                          'mt-0.5 size-3.5 shrink-0',
-                          item.kind === 'percent' &&
-                            'text-emerald-600 dark:text-emerald-400',
-                          item.kind === 'fixed' &&
-                            'text-amber-600 dark:text-amber-400',
-                          item.kind === 'service' && 'text-primary/70',
-                          item.kind === 'info' && 'text-muted-foreground',
-                        )}
-                      />
-                      <span>{item.text}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted-foreground">—</p>
-            )}
-          </div>
+          ) : null}
         </div>
 
-        {showCompletedNote ? (
-          <p className="flex gap-2 text-[11px] leading-relaxed text-muted-foreground">
-            <Info className="mt-0.5 size-3.5 shrink-0 opacity-70" />
-            <span>{t('payBreakdown.completedOnlyNote')}</span>
-          </p>
+        {infoNotes.length > 0 ? (
+          <div className="space-y-2 rounded-xl bg-muted/35 px-3.5 py-3 ring-1 ring-border/40">
+            {infoNotes.map((note) => (
+              <p
+                key={note}
+                className="flex gap-2.5 text-[11px] leading-relaxed text-muted-foreground"
+              >
+                <Info className="mt-0.5 size-3.5 shrink-0 opacity-70" />
+                <span>{note}</span>
+              </p>
+            ))}
+          </div>
         ) : null}
 
         {rates.length > 0 ? (
-          <div className="space-y-2">
+          <div className="space-y-2.5 rounded-2xl bg-muted/25 px-3.5 py-3.5 ring-1 ring-border/40">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                {t('myPay.serviceRatesTitle')}
-              </p>
-              <span className="text-[11px] text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <span className="flex size-6 items-center justify-center rounded-md bg-primary/10 text-primary">
+                  <Tags className="size-3.5" strokeWidth={1.75} />
+                </span>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {t('myPay.serviceRatesTitle')}
+                </p>
+              </div>
+              <span className="rounded-md bg-background/70 px-1.5 py-0.5 text-[11px] tabular-nums text-muted-foreground ring-1 ring-border/50">
                 {t('myPay.serviceRatesCount', { count: rates.length })}
               </span>
             </div>
-            <ul className="divide-y divide-border/50 overflow-hidden rounded-xl border border-border/50">
+            <ul className="divide-y divide-border/40">
               {rates.map((row) => {
                 const unit = serviceUnits[row.unitType] ?? row.unitType;
                 const differs =
@@ -252,14 +404,15 @@ export function CompensationPlanCard({
                   row.companyPackRate > 0 &&
                   row.packRate != null &&
                   Math.abs(row.packRate - row.companyPackRate) > 0.001;
-                const showPack = row.packRate != null || row.companyPackRate != null;
+                const showPack =
+                  row.packRate != null || row.companyPackRate != null;
                 return (
                   <li
                     key={row.serviceId}
-                    className="flex items-center justify-between gap-3 bg-background/80 px-3.5 py-2.5"
+                    className="flex flex-col gap-1.5 py-2.5 first:pt-1 last:pb-0.5 min-[400px]:flex-row min-[400px]:items-center min-[400px]:justify-between min-[400px]:gap-3"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">
+                      <p className="wrap-break-word text-sm font-medium text-foreground">
                         {row.serviceName}
                       </p>
                       {differs ? (
@@ -271,11 +424,12 @@ export function CompensationPlanCard({
                         </p>
                       ) : null}
                     </div>
-                    <div className="shrink-0 text-right tabular-nums">
+                    <div className="min-w-0 tabular-nums min-[400px]:shrink-0 min-[400px]:text-right">
                       <p className="text-sm font-semibold tracking-tight">
                         {formatMoney(row.rate)}
-                        <span className="text-xs font-normal text-muted-foreground">
-                          /{unit}
+                        <span className="text-xs font-medium text-primary">
+                          {' '}
+                          / {unit}
                         </span>
                       </p>
                       {showPack ? (
@@ -284,7 +438,10 @@ export function CompensationPlanCard({
                           <span className="font-medium text-foreground">
                             {formatMoney(row.packRate ?? 0)}
                           </span>
-                          /{unit}
+                          <span className="font-medium text-primary">
+                            {' '}
+                            / {unit}
+                          </span>
                           {packDiffers ? (
                             <span className="ml-1 opacity-70">
                               (

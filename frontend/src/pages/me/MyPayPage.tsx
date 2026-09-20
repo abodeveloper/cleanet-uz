@@ -23,7 +23,6 @@ import {
 } from '@/components/reports';
 import { PenaltyPeriodGroups } from '@/components/payroll/PenaltyPeriodGroups';
 import {
-  rewashApplicableForRole,
   useMyCompensationPlan,
   useMyPayBreakdown,
 } from '@/modules/payroll';
@@ -37,6 +36,7 @@ import { formatMoney } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { CompensationPlanCard } from './CompensationPlanCard';
+import { toDateLocalValue } from '@/lib/format-date';
 
 /**
  * Ish haqim — faqat «shu davrda qancha hisoblandi».
@@ -53,12 +53,11 @@ export function MyPayPage() {
   const workforce = useMyWorkforceDetail(range);
   const planQ = useMyCompensationPlan();
 
-  const fromIso = workforce.data?.from
-    ? `${String(workforce.data.from).slice(0, 10)}T00:00:00`
-    : '';
-  const toIso = workforce.data?.to
-    ? `${String(workforce.data.to).slice(0, 10)}T23:59:59`
-    : '';
+  // Serverga kalendar kuni ketadi; chegarani biznes mintaqasida server
+  // hisoblaydi. Xom `slice(0, 10)` UTC sanasini olardi va davr boshini bir
+  // kun orqaga surardi (31-avgust 19:00Z = 1-sentabr 00:00 Toshkent).
+  const fromIso = toDateLocalValue(workforce.data?.from);
+  const toIso = toDateLocalValue(workforce.data?.to);
   const fallback = useMyPayBreakdown(
     fromIso,
     toIso,
@@ -76,11 +75,7 @@ export function MyPayPage() {
   const bonus = Number(c?.payrollBonus ?? data?.bonusAmount ?? 0);
   const penalty = Number(c?.rewashPenalty ?? data?.penaltyAmount ?? 0);
 
-  const showRewash = rewashApplicableForRole(
-    pay?.role ?? data?.role,
-    pay?.rewashApplicable,
-  );
-  const penaltyLines = showRewash ? (pay?.penaltyLines ?? []) : [];
+  const penaltyLines = penalty > 0 ? (pay?.penaltyLines ?? []) : [];
   const workerRole = pay?.role ?? data?.role;
   const showLiabilities =
     workerRole === 'driver' || workerRole === 'on_site_washer';
@@ -144,14 +139,16 @@ export function MyPayPage() {
               tone="teal"
               hint={t('payBreakdown.variableHint')}
             />
-            {showRewash ? (
+            {/* Jarima kartasi faqat SUMMASI bo'lganda — ya'ni eski,
+                ish haqidan ushlangan davrlarda. Yangi davrlarda jarima
+                hisobdan ayiriladi va bu sahifaga kirmaydi; nol turgan
+                karta «jarima yo'q» deb yolg'on ko'rsatardi. */}
+            {penalty > 0 ? (
               <FinanceSummaryCard
                 icon={TriangleAlert}
                 label={t('payBreakdown.rewashPenalty')}
-                value={
-                  penalty > 0 ? `−${formatMoney(penalty)}` : formatMoney(0)
-                }
-                tone={penalty > 0 ? 'red' : 'default'}
+                value={`−${formatMoney(penalty)}`}
+                tone="red"
                 hint={
                   pay?.rewashPenaltyMode
                     ? t('payBreakdown.rewashPenaltyHint', {
@@ -175,7 +172,7 @@ export function MyPayPage() {
           </div>
 
           <p className="text-xs text-muted-foreground">
-            {showRewash ? t('myPay.formulaRewash') : t('myPay.formula')}
+            {penalty > 0 ? t('myPay.formulaRewash') : t('myPay.formula')}
           </p>
 
           <CompensationPlanCard

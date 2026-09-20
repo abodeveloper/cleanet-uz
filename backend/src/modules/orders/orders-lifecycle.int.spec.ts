@@ -177,6 +177,10 @@ beforeAll(async () => {
     freezeOrderDeliveryPercent: () => Promise.resolve(undefined),
   } as never;
 
+  const rewashPenaltyStub = {
+    chargeForItemReturn: () => Promise.resolve(undefined),
+  } as never;
+
   // Sohalar orasidagi yordamchilar — HAQIQIY servis (stub emas): buyurtma
   // summasi va holati aynan shu yerda hisoblanadi.
   support = new OrderSupportService(
@@ -189,6 +193,9 @@ beforeAll(async () => {
     new OrderNumberService(ds),
     activityLog,
     payrollStub,
+    // Qayta yuvish jarimasi — bu to'plamda sinalmaydi (o'z spec'i bor),
+    // lekin konstruktor uni talab qiladi.
+    rewashPenaltyStub,
   );
 
   // Joyida yuvish — bu to'plamda sinalmaydi, lekin OrdersService uni

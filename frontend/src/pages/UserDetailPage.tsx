@@ -7,6 +7,7 @@ import {
   Ban,
   Briefcase,
   Calendar,
+  ChartColumn,
   CircleCheck,
   Hash,
   IdCard,
@@ -48,8 +49,10 @@ import {
   segmentTabsTrigger,
 } from "@/components/common";
 import { CompensationPlanDialog } from "@/components/payroll/CompensationPlanDialog";
+import { PayStructureBadge } from "@/components/payroll/PayStructureBadge";
+import { WorkerActivityDaysCard } from "@/components/payroll/WorkerActivityDaysCard";
 import { CompensationPlanCard } from "@/pages/me/CompensationPlanCard";
-import { useCompensationPlan } from "@/modules/payroll";
+import { resolvePayStructure, useCompensationPlan } from "@/modules/payroll";
 import { MetricCard } from "@/pages/dashboard/_components";
 import { useUrlTabs } from "@/hooks/useUrlTabs";
 import { Button } from "@/components/ui/button";
@@ -71,6 +74,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuthStore } from "@/stores/auth-store";
+import { canAccessWorkforceReports } from "@/lib/role-access";
 import { getErrorMessage } from "@/lib/app-toast";
 import { formatPhoneOrDash } from "@/lib/phone";
 import { roleToneClass } from "@/lib/role-tone";
@@ -78,8 +82,8 @@ import { cn, formatMoney } from "@/lib/utils";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 
-const BASE_TABS = ["profile", "pay"] as const;
-const ALL_TABS = ["profile", "pay", "telephony"] as const;
+const BASE_TABS = ["profile", "pay", "activity"] as const;
+const ALL_TABS = ["profile", "pay", "activity", "telephony"] as const;
 type UserTab = (typeof ALL_TABS)[number];
 /** Ish haqi alohida forma emas — faqat kompensatsiya rejasi. */
 type EditScope = "profile" | "telephony";
@@ -147,7 +151,7 @@ function InfoRow({
         <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
           {label}
         </p>
-        <div className="text-sm font-medium leading-snug text-foreground">
+        <div className="text-sm font-medium leading-snug wrap-break-word text-foreground">
           {value}
         </div>
       </div>
@@ -182,6 +186,7 @@ export function UserDetailPage() {
   const { id } = useParams<{ id: string }>();
   const currentUser = useAuthStore((s) => s.user);
   const telephonyEnabled = useTelephonyEnabled();
+  const canOpenWorkforceStats = canAccessWorkforceReports(currentUser?.role);
   const { data: user, isLoading, error } = useUser(id);
   const { data: plan, isLoading: planLoading } = useCompensationPlan(id);
   const updateUser = useUpdateUser(id ?? "");
@@ -275,57 +280,56 @@ export function UserDetailPage() {
   const isSelf = user.id === currentUser?.id;
   const resolved = plan?.resolved;
   const workOnly = resolved?.wageType === "none";
+  const workRatesOn =
+    (resolved?.workRatesEnabled ?? plan?.workRatesEnabled) !== false;
+  const baseOnly = Boolean(plan) && !workOnly && !workRatesOn;
   const roleLabel = roles[user.role] ?? user.role;
+  const payStructure = resolvePayStructure(
+    plan
+      ? {
+          wageType: resolved?.wageType ?? plan.wageType,
+          workRatesEnabled: workRatesOn,
+        }
+      : null,
+  );
 
-  let payValue: ReactNode;
-  let paySub: string;
-  let payTone: "teal" | "default" | "violet" = "default";
+  let payAmountSub: string;
+  let payTone: "teal" | "default" | "violet" | "amber" | "blue" = "default";
   if (!plan) {
-    payValue = <MetricValue muted>—</MetricValue>;
-    paySub = t("users.detail.payUnsetSub");
+    payAmountSub = t("users.detail.payOpenToSet");
   } else if (workOnly) {
-    payValue = (
-      <MetricValue muted>{t("myPay.planBaseNoneValue")}</MetricValue>
-    );
-    paySub = t("users.detail.payWorkOnlySub");
-    payTone = "violet";
+    payAmountSub = t("users.detail.payWorkOnlySub");
+    payTone = "amber";
   } else if (resolved?.wageType === "daily") {
     if (resolved.dailyRate > 0) {
-      payValue = (
-        <MetricValue>
-          <span className="tabular-nums">{formatMoney(resolved.dailyRate)}</span>
-        </MetricValue>
-      );
-      paySub = t("users.detail.payDailySub");
-      payTone = "teal";
+      payAmountSub = `${formatMoney(resolved.dailyRate)} · ${t("users.detail.payDailySub")}`;
+      payTone = baseOnly ? "blue" : "teal";
     } else {
-      payValue = <MetricValue muted>—</MetricValue>;
-      paySub = t("users.detail.payUnsetSub");
+      payAmountSub = t("users.detail.payAmountUnset");
+      payTone = baseOnly ? "blue" : "teal";
     }
   } else if (resolved && resolved.baseMonthly > 0) {
-    payValue = (
-      <MetricValue>
-        <span className="tabular-nums">{formatMoney(resolved.baseMonthly)}</span>
-      </MetricValue>
-    );
-    paySub = t("users.detail.payMonthlySub");
-    payTone = "teal";
+    payAmountSub = `${formatMoney(resolved.baseMonthly)} · ${t("users.detail.payMonthlySub")}`;
+    payTone = baseOnly ? "blue" : "teal";
+  } else if (baseOnly) {
+    payAmountSub = t("users.detail.payAmountUnset");
+    payTone = "blue";
   } else {
-    payValue = <MetricValue muted>—</MetricValue>;
-    paySub = t("users.detail.payUnsetSub");
+    payAmountSub = t("users.detail.payAmountUnset");
+    payTone = "teal";
   }
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-4 sm:space-y-5">
       <PageHeader
         title={user.fullName}
         description={t("users.detail.description")}
         icon={UserCog}
         action={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="gap-2">
+                <Button variant="outline" className="w-full gap-2 sm:w-auto">
                   <MoreHorizontal className="size-4" />
                   {t("common.fields.actions")}
                 </Button>
@@ -349,6 +353,14 @@ export function UserDetailPage() {
                   <Wallet className="size-4" />
                   {t("compensationPlan.open")}
                 </DropdownMenuItem>
+                {canOpenWorkforceStats ? (
+                  <DropdownMenuItem asChild>
+                    <Link to={`/reports/workforce/${user.id}`}>
+                      <ChartColumn className="size-4" />
+                      {t("users.tabs.openWorkforceStats")}
+                    </Link>
+                  </DropdownMenuItem>
+                ) : null}
                 {!isSelf ? (
                   <DropdownMenuItem onClick={() => setBlockOpen(true)}>
                     {user.isActive ? (
@@ -375,7 +387,7 @@ export function UserDetailPage() {
                 ) : null}
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button variant="outline" asChild>
+            <Button variant="outline" className="w-full gap-2 sm:w-auto" asChild>
               <Link to="/users">
                 <ArrowLeft size={16} />
                 {t("common.actions.back")}
@@ -386,37 +398,44 @@ export function UserDetailPage() {
       />
 
       {/* Shaxs — faqat kimligi va aloqa; rol/hisob/maosh metrikalarda */}
-      <Card className="shadow-(--shadow-card)">
-        <CardContent className="flex flex-wrap items-center gap-3.5 p-3.5 sm:gap-4 sm:p-4">
-          <div className="relative shrink-0">
-            <UserAvatar
-              avatarUrl={user.avatarUrl}
-              fullName={user.fullName}
-              className="size-11"
-              fallbackClassName="bg-primary/10 text-sm font-semibold text-primary"
-              previewable
-              previewLabel={t("common.actions.viewImage")}
-            />
-            <PresenceDot online={user.isOnline} />
+      <Card className="overflow-hidden shadow-(--shadow-card)">
+        <CardContent className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:gap-4 sm:p-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="relative shrink-0">
+              <UserAvatar
+                avatarUrl={user.avatarUrl}
+                fullName={user.fullName}
+                className="size-12 sm:size-11"
+                fallbackClassName="bg-primary/10 text-sm font-semibold text-primary"
+                previewable
+                previewLabel={t("common.actions.viewImage")}
+              />
+              <PresenceDot online={user.isOnline} />
+            </div>
+            <div className="min-w-0 flex-1 sm:hidden">
+              <h2 className="truncate text-base font-semibold tracking-tight text-foreground">
+                {user.fullName}
+              </h2>
+            </div>
           </div>
 
           <div className="min-w-0 flex-1 space-y-1.5">
-            <h2 className="truncate text-base font-semibold tracking-tight text-foreground">
+            <h2 className="hidden truncate text-base font-semibold tracking-tight text-foreground sm:block">
               {user.fullName}
             </h2>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            <div className="flex flex-col gap-1.5 text-sm text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-1">
               <a
                 href={`tel:${user.phone}`}
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-foreground"
+                className="inline-flex min-w-0 items-center gap-1.5 transition-colors hover:text-foreground"
               >
-                <Phone className="size-3.5 text-primary" />
-                <span className="font-medium text-foreground/90">
+                <Phone className="size-3.5 shrink-0 text-primary" />
+                <span className="truncate font-medium text-foreground/90">
                   {formatPhoneOrDash(user.phone)}
                 </span>
               </a>
               <span className="hidden h-3 w-px bg-border sm:block" aria-hidden />
-              <span className="inline-flex items-center gap-1.5">
-                <Send className="size-3.5 text-sky-600" />
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <Send className="size-3.5 shrink-0 text-sky-600" />
                 <TelegramLinkCell
                   linked={Boolean(user.telegramChatId)}
                   username={user.telegramUsername}
@@ -429,7 +448,7 @@ export function UserDetailPage() {
                     aria-hidden
                   />
                   <span className="inline-flex items-center gap-1.5 tabular-nums">
-                    <Hash className="size-3.5 text-sky-600" />
+                    <Hash className="size-3.5 shrink-0 text-sky-600" />
                     {t("telephonyCalls.table.extension", {
                       n: user.telephonyExtension,
                     })}
@@ -441,14 +460,15 @@ export function UserDetailPage() {
         </CardContent>
       </Card>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           icon={Briefcase}
           label={t("common.fields.role")}
           value={<MetricValue>{roleLabel}</MetricValue>}
           sub={t("users.detail.roleSub")}
+          hint={t("users.detail.roleHint")}
           tone="violet"
-          className="shadow-(--shadow-card)"
+          className="min-w-0 shadow-(--shadow-card)"
         />
         <MetricCard
           icon={Shield}
@@ -465,17 +485,25 @@ export function UserDetailPage() {
               ? t("users.detail.accountOpenSub")
               : t("users.detail.accountBlockedSub")
           }
+          hint={t("users.detail.accountHint")}
           tone={user.isActive ? "green" : "red"}
-          className="shadow-(--shadow-card)"
+          className="min-w-0 shadow-(--shadow-card)"
         />
         <MetricCard
           icon={Wallet}
-          label={t("users.fields.basePay")}
-          value={payValue}
-          sub={paySub}
+          label={t("users.detail.payTypeLabel")}
+          value={
+            <PayStructureBadge
+              structure={payStructure}
+              size="sm"
+              className="max-w-full"
+            />
+          }
+          sub={payAmountSub}
+          hint={t("users.detail.payTypeHint")}
           tone={payTone}
           onClick={() => setTab("pay")}
-          className="shadow-(--shadow-card)"
+          className="min-w-0 shadow-(--shadow-card)"
         />
         <MetricCard
           icon={CircleCheck}
@@ -492,8 +520,9 @@ export function UserDetailPage() {
               ? t("users.detail.onlineSub")
               : formatPresenceLabel(user, t, formatDateTime)
           }
+          hint={t("users.detail.presenceHint")}
           tone={user.isOnline ? "green" : "default"}
-          className="shadow-(--shadow-card)"
+          className="min-w-0 shadow-(--shadow-card)"
         />
       </div>
 
@@ -504,34 +533,44 @@ export function UserDetailPage() {
         </Alert>
       ) : null}
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as UserTab)}>
-        <div className={segmentTabsShell}>
+      <Tabs
+        value={tab}
+        onValueChange={(v) => setTab(v as UserTab)}
+        className="min-w-0"
+      >
+        <div className={cn(segmentTabsShell, "overflow-hidden")}>
           <TabsList className={segmentTabsList}>
             <TabsTrigger value="profile" className={segmentTabsTrigger}>
-              <IdCard className="size-4" />
-              {t("users.tabs.profile")}
+              <IdCard className="size-4 shrink-0" />
+              <span className="truncate">{t("users.tabs.profile")}</span>
             </TabsTrigger>
             <TabsTrigger value="pay" className={segmentTabsTrigger}>
-              <Wallet className="size-4" />
-              {t("users.tabs.pay")}
+              <Wallet className="size-4 shrink-0" />
+              <span className="truncate">{t("users.tabs.pay")}</span>
+            </TabsTrigger>
+            <TabsTrigger value="activity" className={segmentTabsTrigger}>
+              <Calendar className="size-4 shrink-0" />
+              <span className="truncate">{t("users.tabs.activity")}</span>
             </TabsTrigger>
             {telephonyEnabled ? (
               <TabsTrigger value="telephony" className={segmentTabsTrigger}>
-                <PhoneCall className="size-4" />
-                {t("users.tabs.telephony")}
+                <PhoneCall className="size-4 shrink-0" />
+                <span className="truncate">{t("users.tabs.telephony")}</span>
               </TabsTrigger>
             ) : null}
           </TabsList>
         </div>
 
-        <TabsContent value="profile" className="mt-4">
-          <Card className="shadow-(--shadow-card)">
-            <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0 pb-2">
-              <div className="flex items-start gap-3">
+        <TabsContent value="profile" className="mt-4 min-w-0">
+          <Card className="overflow-hidden shadow-(--shadow-card)">
+            <CardHeader className="flex flex-col gap-3 space-y-0 pb-2 sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex min-w-0 items-start gap-3">
                 <SectionIcon icon={IdCard} tone="primary" />
-                <div>
-                  <CardTitle>{t("users.detail.profileCardTitle")}</CardTitle>
-                  <CardDescription>
+                <div className="min-w-0">
+                  <CardTitle className="text-base sm:text-lg">
+                    {t("users.detail.profileCardTitle")}
+                  </CardTitle>
+                  <CardDescription className="mt-0.5">
                     {t("users.tabs.profileHint")}
                   </CardDescription>
                 </div>
@@ -539,6 +578,7 @@ export function UserDetailPage() {
               <Button
                 variant="outline"
                 size="sm"
+                className="w-full shrink-0 sm:w-auto"
                 onClick={() => openEdit("profile")}
               >
                 <Pencil className="size-4" />
@@ -549,7 +589,9 @@ export function UserDetailPage() {
               <InfoRow
                 icon={User}
                 label={t("common.fields.fullName")}
-                value={user.fullName}
+                value={
+                  <span className="wrap-break-word">{user.fullName}</span>
+                }
               />
               <InfoRow
                 icon={Phone}
@@ -607,7 +649,7 @@ export function UserDetailPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="pay" className="mt-4 space-y-4">
+        <TabsContent value="pay" className="mt-4 min-w-0 space-y-4">
           {planLoading ? (
             <ListLoadingState rows={1} variant="cards" />
           ) : (
@@ -618,14 +660,23 @@ export function UserDetailPage() {
               hint={t("users.tabs.payHint")}
               className="shadow-(--shadow-card)"
               actions={
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" size="sm" asChild>
+                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full sm:w-auto"
+                    asChild
+                  >
                     <Link to={`/payroll/accounts/${user.id}`}>
                       <IdCard className="size-4" />
                       {t("users.tabs.openAccount")}
                     </Link>
                   </Button>
-                  <Button size="sm" onClick={() => setPlanOpen(true)}>
+                  <Button
+                    size="sm"
+                    className="w-full sm:w-auto"
+                    onClick={() => setPlanOpen(true)}
+                  >
                     <Briefcase className="size-4" />
                     {t("compensationPlan.edit")}
                   </Button>
@@ -635,15 +686,38 @@ export function UserDetailPage() {
           )}
         </TabsContent>
 
+        <TabsContent value="activity" className="mt-4 min-w-0">
+          <WorkerActivityDaysCard
+            workerId={user.id}
+            actions={
+              canOpenWorkforceStats ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  asChild
+                >
+                  <Link to={`/reports/workforce/${user.id}`}>
+                    <ChartColumn className="size-4" />
+                    {t("users.tabs.openWorkforceStats")}
+                  </Link>
+                </Button>
+              ) : null
+            }
+          />
+        </TabsContent>
+
         {telephonyEnabled ? (
-          <TabsContent value="telephony" className="mt-4">
-            <Card className="shadow-(--shadow-card)">
-              <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
-                <div className="flex items-start gap-3">
+          <TabsContent value="telephony" className="mt-4 min-w-0">
+            <Card className="overflow-hidden shadow-(--shadow-card)">
+              <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex min-w-0 items-start gap-3">
                   <SectionIcon icon={PhoneCall} tone="sky" />
-                  <div>
-                    <CardTitle>{t("users.tabs.telephony")}</CardTitle>
-                    <CardDescription>
+                  <div className="min-w-0">
+                    <CardTitle className="text-base sm:text-lg">
+                      {t("users.tabs.telephony")}
+                    </CardTitle>
+                    <CardDescription className="mt-0.5">
                       {t("users.tabs.telephonyHint")}
                     </CardDescription>
                   </div>
@@ -651,6 +725,7 @@ export function UserDetailPage() {
                 <Button
                   variant="outline"
                   size="sm"
+                  className="w-full shrink-0 sm:w-auto"
                   onClick={() => openEdit("telephony")}
                 >
                   <Pencil className="size-4" />

@@ -29,6 +29,7 @@ import {
   User,
   BookMarked,
   Pencil,
+  Wallet,
   Bot,
   Loader2,
   Sparkles,
@@ -121,8 +122,16 @@ import { telegramBenefitKeys } from "@/lib/telegram-bot-caps";
 
 // Chap tomonda vertikal navigatsiya (desktop), mobil'da tepada gorizontal scroll.
 // Active uslub asosiy sidebar bilan bir xil: yumshoq primary fon + yashil ikonka.
+//
+// Desktopda ro'yxat SCROLLDA QOTIB turadi (`lg:sticky`): sozlamalar kartalari
+// uzun (ayniqsa «Ish qoidalari»), pastga tushgan odam esa boshqa bo'limga
+// o'tish uchun butun sahifani qaytadan tepaga aylantirishi kerak bo'lardi.
+// `top-20` — asosiy headerning balandligi (h-16) ustiga bir oz havo.
+// Menyuning O'ZI past ekranga sig'masligi mumkin, shuning uchun balandlik
+// cheklanadi va u o'z ichida aylanadi — aks holda oxirgi bandlar («Click
+// to'lov») ekran ostida qolib, umuman bosib bo'lmasdi.
 const settingsNavList =
-  "flex w-full gap-1 overflow-x-auto rounded-xl bg-card p-1.5 shadow-[var(--shadow-card)] lg:w-52 lg:shrink-0 lg:flex-col lg:overflow-visible lg:p-2";
+  "flex w-full gap-1 overflow-x-auto rounded-xl bg-card p-1.5 shadow-[var(--shadow-card)] lg:sticky lg:top-20 lg:max-h-[calc(100vh_-_6rem)] lg:w-52 lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:p-2";
 
 // «Platforma» bitta tab edi — endi uchta. Eski havola boshlang'ich tabga
 // tashlab yubormasin.
@@ -727,6 +736,7 @@ export function SettingsPage() {
       lossResolvePermissions: emptyActionForm(undefined, "loss_resolve"),
       itemRemovePermissions: emptyActionForm(undefined, "order_item_remove"),
       rulesEditPermissions: emptyActionForm(undefined, "rules_edit"),
+      payrollClosePermissions: emptyActionForm(undefined, "payroll_close"),
       fieldRules: {
         intake_location: DEFAULT_FIELD_MODES.intake_location,
         drying_location: DEFAULT_FIELD_MODES.drying_location,
@@ -792,6 +802,10 @@ export function SettingsPage() {
         rulesEditPermissions: emptyActionForm(
           companyInfo.actionPermissions as StoredActionPermissions,
           "rules_edit",
+        ),
+        payrollClosePermissions: emptyActionForm(
+          companyInfo.actionPermissions as StoredActionPermissions,
+          "payroll_close",
         ),
         fieldRules: readFieldRules(companyInfo.fieldRules),
         packagingRacks: readPackagingRacks(companyInfo.packagingRacks),
@@ -1451,14 +1465,14 @@ export function SettingsPage() {
                           hint={t("settings.company.addressHint")}
                         />
                       </div>
+
+                      <Button type="submit" disabled={isLoading}>
+                        {isLoading
+                          ? t("common.actions.saving")
+                          : t("settings.company.submit")}
+                      </Button>
                     </CardContent>
                   </Card>
-
-                  <Button type="submit" disabled={isLoading}>
-                    {isLoading
-                      ? t("common.actions.saving")
-                      : t("settings.company.submit")}
-                  </Button>
                 </form>
               </Form>
             </TabsContent>
@@ -1643,6 +1657,28 @@ export function SettingsPage() {
                       <Controller
                         control={companyForm.control}
                         name="rulesEditPermissions"
+                        render={({ field }) => (
+                          <ActionPermissionSettingsCard
+                            value={field.value}
+                            onChange={field.onChange}
+                          />
+                        )}
+                      />
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <SectionHeader
+                      icon={Wallet}
+                      title={t("settings.company.payrollCloseRoles.title")}
+                      description={t(
+                        "settings.company.payrollCloseRoles.description",
+                      )}
+                    />
+                    <CardContent>
+                      <Controller
+                        control={companyForm.control}
+                        name="payrollClosePermissions"
                         render={({ field }) => (
                           <ActionPermissionSettingsCard
                             value={field.value}
@@ -2168,14 +2204,13 @@ export function SettingsPage() {
                         hint={t("settings.company.orderHistoryRetention.hint")}
                         type="number"
                       />
+                      <Button type="submit" disabled={isLoading}>
+                        {isLoading
+                          ? t("common.actions.saving")
+                          : t("common.actions.save")}
+                      </Button>
                     </CardContent>
                   </Card>
-
-                  <Button type="submit" disabled={isLoading}>
-                    {isLoading
-                      ? t("common.actions.saving")
-                      : t("common.actions.save")}
-                  </Button>
                 </form>
               </Form>
             </TabsContent>

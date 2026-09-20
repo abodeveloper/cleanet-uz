@@ -5,9 +5,21 @@ type TFn = (key: string, params?: Record<string, string | number>) => string;
 
 export type PlanWorkKind = 'percent' | 'fixed' | 'service' | 'info';
 
+export interface PlanWorkHighlight {
+  /** Asosiy qiymat (masalan «10» yoki «5 000»). */
+  value: string;
+  /** Qiymat yonidagi birlik («%», «so‘m»). */
+  unit?: string;
+  /** Qisqa sarlavha («Olib kelish»). */
+  caption: string;
+  /** Kichik izoh («buyurtmadan»). */
+  note?: string;
+}
+
 export interface PlanWorkItem {
   text: string;
   kind: PlanWorkKind;
+  highlight?: PlanWorkHighlight;
 }
 
 /** Xodim ish haqi rejasi — oddiy matn qatorlari (asosiy + ish). */
@@ -37,11 +49,7 @@ export function compensationPlanLines(plan: CompensationPlan, t: TFn): string[] 
 
   const hasBase =
     r.wageType === 'daily' ? r.dailyRate > 0 : r.baseMonthly > 0;
-  if (
-    r.wageType !== 'none' &&
-    !hasBase &&
-    lines.length <= 1
-  ) {
+  if (r.wageType !== 'none' && !hasBase && lines.length <= 1) {
     lines.push(t('myReports.planAskAdmin'));
   }
 
@@ -58,6 +66,17 @@ export function compensationPlanWorkItems(
   const items: PlanWorkItem[] = [];
 
   if (
+    r.workRatesEnabled === false ||
+    plan.workRatesEnabled === false
+  ) {
+    items.push({
+      text: t('myReports.planBaseOnly'),
+      kind: 'info',
+    });
+    return items;
+  }
+
+  if (
     role === 'washer' ||
     role === 'packager' ||
     role === 'on_site_washer' ||
@@ -67,6 +86,12 @@ export function compensationPlanWorkItems(
       items.push({
         text: t('myReports.planPercent', { pct: r.percent }),
         kind: 'percent',
+        highlight: {
+          value: String(r.percent),
+          unit: '%',
+          caption: t('myReports.planPercentShort'),
+          note: t('myReports.planFromOrder'),
+        },
       });
     } else if (plan.serviceRates?.length) {
       items.push({
@@ -82,12 +107,24 @@ export function compensationPlanWorkItems(
       items.push({
         text: t('myReports.planPickupPct', { pct: r.driverPickupPercent }),
         kind: 'percent',
+        highlight: {
+          value: String(r.driverPickupPercent),
+          unit: '%',
+          caption: t('myReports.planPickupShort'),
+          note: t('myReports.planFromOrder'),
+        },
       });
     }
     if (r.driverDeliveryPercent > 0) {
       items.push({
         text: t('myReports.planDeliveryPct', { pct: r.driverDeliveryPercent }),
         kind: 'percent',
+        highlight: {
+          value: String(r.driverDeliveryPercent),
+          unit: '%',
+          caption: t('myReports.planDeliveryShort'),
+          note: t('myReports.planFromOrder'),
+        },
       });
     }
   } else if (role === 'operator') {
@@ -97,6 +134,12 @@ export function compensationPlanWorkItems(
           pct: r.operatorCommissionPercent,
         }),
         kind: 'percent',
+        highlight: {
+          value: String(r.operatorCommissionPercent),
+          unit: '%',
+          caption: t('myReports.planOpCommissionShort'),
+          note: t('myReports.planFromOrder'),
+        },
       });
     }
     if (r.operatorPerOrder > 0) {
@@ -105,15 +148,15 @@ export function compensationPlanWorkItems(
           amount: formatMoney(r.operatorPerOrder),
         }),
         kind: 'fixed',
+        highlight: {
+          value: formatMoney(r.operatorPerOrder),
+          caption: t('myReports.planOpPerOrderShort'),
+        },
       });
     }
   }
 
-  if (
-    items.length === 0 &&
-    r.baseMonthly <= 0 &&
-    r.dailyRate <= 0
-  ) {
+  if (items.length === 0 && r.baseMonthly <= 0 && r.dailyRate <= 0) {
     items.push({
       text: t('myReports.planAskAdmin'),
       kind: 'info',

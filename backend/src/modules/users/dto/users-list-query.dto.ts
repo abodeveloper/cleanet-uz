@@ -17,4 +17,12 @@ export class UsersListQueryDto extends IntersectionType(
   @IsOptional()
   @IsIn(['true', 'false'])
   isActive?: string;
+
+  /** Ish haqi / asosiy maosh / asosiy+ish / belgilanmagan */
+  @ApiPropertyOptional({
+    enum: ['work_only', 'base_only', 'base_and_work', 'unset'],
+  })
+  @IsOptional()
+  @IsIn(['work_only', 'base_only', 'base_and_work', 'unset'])
+  payStructure?: 'work_only' | 'base_only' | 'base_and_work' | 'unset';
 }

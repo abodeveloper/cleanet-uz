@@ -1,3 +1,5 @@
+export type UserPayStructure = 'work_only' | 'base_only' | 'base_and_work';
+
 export interface UserItem {
   id: string;
   fullName: string;
@@ -15,4 +17,6 @@ export interface UserItem {
   /** Oxirgi faollik (ISO). */
   lastSeenAt?: string | null;
   createdAt: string;
+  /** Ish haqi rejasi turi — reja yo‘q bo‘lsa null. */
+  payStructure?: UserPayStructure | null;
 }

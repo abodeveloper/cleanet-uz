@@ -34,7 +34,7 @@ export const en: TranslationSchema = {
     waiver_rejected: 'Waiver penalty',
     rewash: 'Rewash',
     cash_shortage: 'Cash shortage',
-    payment_discrepancy: 'Click discrepancy penalty',
+    payment_discrepancy: 'Click discrepancy',
     late_logistics: 'Late logistics',
     lost_item: 'Lost item',
     quality: 'Quality issue',
@@ -44,9 +44,8 @@ export const en: TranslationSchema = {
       waiver_rejected:
         'Penalty when a waiver request is rejected — deducted from the employee account immediately',
       rewash: 'Automatic penalty for rewash',
-      cash_shortage: 'Cash or register discrepancy',
-      payment_discrepancy:
-        'Click entry vs receipt difference — deducted from account as a penalty',
+      cash_shortage: 'Cash in hand is less than the system total.',
+      payment_discrepancy: 'Click entry does not match the receipt.',
       late_logistics: 'Late pickup or delivery',
       lost_item: 'Item lost or not delivered',
       quality: 'Work did not meet quality standards',
@@ -657,6 +656,7 @@ export const en: TranslationSchema = {
     reportsOrders: 'Orders',
     reportsServices: 'Services',
     reportsWorkforce: 'Workforce',
+    workforceStats: 'Workforce stats',
     reportsCustomers: 'Customers & Quality',
     reportsFinance: 'Finance (P&L)',
     operations: 'Operations',
@@ -952,7 +952,7 @@ export const en: TranslationSchema = {
       totalPay: 'Accrued payroll for the period (paid or unpaid).',
       workerCount: 'Workers with work logged in the period.',
       avgPay: 'Total pay divided by number of workers.',
-      workforceBase: 'Sum of base salaries (prorated for the period).',
+      workforceBase: 'Sum of base pay (salary prorated for the period, daily by days worked).',
       workforceVariable:
         'Pay for completed work by rate: m², piece, kg, or % (wash, pack, delivery, operator) — separate from base salary.',
       rolesActive: 'Distinct roles with activity in the period.',
@@ -1070,6 +1070,7 @@ export const en: TranslationSchema = {
       payHiddenWhenFiltered:
         'Pay is shown only in the «All» view — company-wide.',
       detailDescription: 'Pay and work sources for the selected period',
+      openUserProfile: 'Employee profile',
       leaderboard: 'Leaderboard',
       totalPay: 'Total pay',
       workerCount: 'Workers',
@@ -1116,7 +1117,7 @@ export const en: TranslationSchema = {
       rewashReasons: 'Rewash reasons',
       noRewash: 'No returned items',
       noRewashOnSite: 'No rewash items',
-      base: 'Base salary',
+      base: 'Base pay',
       variable: 'Piece-rate pay',
       salary: 'Fixed salary',
       scorecard: 'Work results',
@@ -1321,7 +1322,7 @@ export const en: TranslationSchema = {
       structureOpsDonut: 'Process expenses (by type)',
       structureBase: 'Completed amount',
       structureBaseHint:
-        'Orders delivered in the period — percentages are vs this amount.',
+        'Orders completed in the period — percentages are vs this amount.',
       structureLabor: 'Worker share',
       structureLaborHint:
         'By tariff: driver, washer, packager, operator, on-site washer — accrued even if not closed.',
@@ -1345,12 +1346,62 @@ export const en: TranslationSchema = {
       roleOnSiteWasher: 'On-site washer',
     },
   },
+  workerActivity: {
+    title: 'Days worked',
+    hint: 'Not attendance — days the employee washed, packed, picked up, or delivered. Daily pay uses these days.',
+    dayCount: '{{count}} days',
+    dailyEstimate: 'Not paid yet ≈ {{amount}}',
+    prevMonth: 'Previous month',
+    nextMonth: 'Next month',
+    calendarModeHint:
+      'This role has no per-item work. On a daily plan, every day in the month counts.',
+    legendOpen: 'Not paid yet',
+    legendClosed: 'Pay issued',
+    todayMark: 'Today',
+    todayShort: 'Today',
+    goToToday: 'This month',
+    listTitle: 'Day list',
+    empty: 'No work recorded this month.',
+    closedBadge: 'Paid',
+    calendarDay: 'Work day',
+    workLogs: '{{count}} item(s)',
+    itemsWashed: '{{count}} item(s) washed',
+    itemsPacked: '{{count}} item(s) packed',
+    itemsOnSite: '{{count}} item(s) washed on-site',
+    pickups: '{{count}} pickup(s)',
+    deliveries: '{{count}} delivery(ies)',
+    orders: '{{count}} order(s) opened',
+    weekdays: {
+      mon: 'Mo',
+      tue: 'Tu',
+      wed: 'We',
+      thu: 'Th',
+      fri: 'Fr',
+      sat: 'Sa',
+      sun: 'Su',
+    },
+    kinds: {
+      wash: 'Wash',
+      pack: 'Pack',
+      on_site: 'On-site',
+      pickup: 'Pickup',
+      delivery: 'Delivery',
+      operator: 'Order',
+      calendar: 'Work day',
+    },
+  },
   payBreakdown: {
     title: 'Pay breakdown',
     modelIntro:
-      'Two separate ledgers: (1) payroll close — earned pay; (2) employee account — bonus, penalty, advances, payouts. They are not added together.',
+      'Three rules: daily — day worked (does not wait for completion); piece-rate — completed orders only; monthly — prorated by period days. Advances/bonus/account penalties are not in the close total.',
+    modelRulesTitle: 'How pay is calculated',
+    ruleDaily:
+      'Daily — day worked (wash/pack log, driver action). Counts even if the order is still open.',
+    ruleVariable:
+      'Piece-rate (m², %, flat) — completed orders only.',
+    ruleMonthly: 'Monthly — prorated by calendar days in the period.',
     completedOnlyNote:
-      'Piece-rate pay only for delivered orders. Incomplete orders are not included in this close.',
+      'Piece-rate pay only for completed orders. Daily base accrues on the day worked.',
     accrualTitle: 'Accrued for period',
     accrualHint:
       'Only this part is closed under Payroll. Advances and manual bonus/penalty are not included here.',
@@ -1358,17 +1409,17 @@ export const en: TranslationSchema = {
     formulaRewash: 'Total = base salary + piece-rate pay − rewash penalty',
     unpaidOnlyNote:
       'Only amounts not yet closed (matches the close table).',
-    base: 'Base salary',
-    baseDailyHint: 'Daily rate {{rate}} × {{days}} work days',
+    base: 'Base pay',
+    baseDailyHint:
+      'Daily rate {{rate}} × {{days}} days worked (does not wait for order completion)',
     baseMonthlyHint:
       'Monthly {{monthly}} — period {{periodDays}} days / month {{daysInMonth}} days',
     variable: 'Piece-rate pay',
-    variableHint: 'By tariff — delivered orders only',
+    variableHint: 'By tariff — completed orders only',
     payrollBonus: 'Plan bonus',
     payrollBonusHint: 'Bonus set on the compensation plan (added on close)',
     rewashPenalty: 'Rewash penalty',
     rewashPenaltyHint: '{{mode}} · rate {{amount}} · {{count}} items',
-    rewashNoneHint: 'No penalty in this period',
     earned: 'Close total',
     earnedHint: 'Posted when you close payroll',
     cashTitle: '2. Employee account movements',
@@ -1387,43 +1438,49 @@ export const en: TranslationSchema = {
     note: 'Note',
     paidInCash: 'paid in cash',
     openAccount: 'Employee account',
+    openWorkStats: 'Work stats',
+    baseSegment: '{{from}} \u2014 {{to}} \u00b7 {{rate}} \u00d7 {{days}} days',
     accrualDetail: 'Period composition',
   },
   payroll: {
     title: 'Payroll',
     description: 'Calculate, close, then pay staff',
+    tabClose: 'Calculate and close',
+    tabHistory: 'Closed periods',
     intro:
       'Close = post earned pay (not cash). Bonus, penalty, advances and payouts live under Employee accounts.',
     completedOnlyTitle: 'Important rule',
     completedOnlyRule:
-      'Piece-rate pay (wash/pack rates, driver and operator %) is accrued only for delivered orders. Work still in the shop or on the road is not closed — it appears after the customer receives the order. Base salary is unaffected.',
+      'Piece-rate (wash/pack, driver and operator %) — completed orders only. Still in shop or on the road — next close. Daily base — on the day worked (does not wait for completion); monthly base — prorated by period.',
     guide: {
       title: 'How it works',
       subtitle:
-        'Accrued pay first, cash later. Piece-rate pay — delivered orders only.',
+        '1) Calculate and close → 2) Pay from employee accounts. Piece-rate — completed orders only.',
       step1Title: 'Calculate',
       step1Body:
-        'Period or one worker — base + pay on delivered orders − rewash.',
+        'Period or one worker — base + pay on completed orders.',
       step2Title: 'Close',
       step2Body:
-        'Only delivered orders and base salary are posted. Incomplete work carries to the next period.',
+        'Only completed orders and base salary are posted. Incomplete work carries to the next period.',
       step3Title: 'Pay',
       step3Body:
         'Cash, advances, bonuses and balance — from Employee accounts.',
     },
     summary: {
       total: 'Close total',
-      totalHint: 'Base salary + piece-rate pay − rewash penalty',
+      totalHint: 'Base pay + piece-rate pay − rewash penalty',
       workers: 'Employees',
-      base: 'Base salary',
+      base: 'Base pay',
       variable: 'Piece-rate pay',
       variableHint:
-        'Only delivered orders: m², piece, kg, or % — separate from salary',
+        'Only completed orders: m², piece, kg, or % — separate from salary',
       bonus: 'Plan bonus',
       bonusHint: 'Bonus set on the compensation plan (rarely used)',
       penalty: 'Penalty',
       penaltyHint: 'Close penalty — mainly rewash (not account penalties)',
       rewashPenalty: 'Rewash',
+      penaltiesRecordedNote:
+        '{{count}} penalties recorded in this period ({{amount}}) — already deducted from the balance:',
       compositionNote:
         'Only earned pay here. Bonus, manual penalty, advances — Employee accounts; not in the close total.',
     },
@@ -1437,6 +1494,13 @@ export const en: TranslationSchema = {
       title: 'Employee accounts',
       description:
         'Balance = accrued (closed) ± bonus/penalty + reimbursable − paid. This is what you still owe the worker.',
+      accrualLagTitle: 'Accrue first, then pay',
+      accrualLagBody:
+        'Until you close a period under Payroll, new earnings do not appear here. Close = accrue; pay = this page.',
+      openPayroll: 'Open payroll',
+      penaltyPipelineTitle: 'Where do penalties live?',
+      penaltyPipelineBody:
+        'Rejected waiver — deducted immediately. Rewash — usually on period close. Manual — «Penalty» here. All appear under My penalties.',
       totalOwed: 'Owed to employees',
       totalPaid: 'Total paid',
       workers: 'Employees',
@@ -1457,10 +1521,14 @@ export const en: TranslationSchema = {
       companyOwes: 'company owes',
       workerOwes: 'employee owes',
       balanceFilter: 'Balance status',
+      balanceFormulaTitle: 'How the balance adds up',
+      balanceFormulaReimbursable:
+        '{{amount}} of this balance is expenses the worker paid out of pocket and has not been reimbursed for yet. The rest is pay and bonuses/penalties.',
       payTitle: '{{name}} — record payment',
       type: 'Type',
       advance: 'Advance paid',
       settlement: 'Settlement payment',
+      bonus_payout: 'Bonus paid out',
       reimbursement: 'Expense reimbursed',
       accrual: 'Payroll closed',
       bonus: 'Bonus',
@@ -1472,6 +1540,7 @@ export const en: TranslationSchema = {
         penalty: 'Manual penalty — decreases balance',
         advance: 'Cash paid early — decreases balance',
         settlement: 'Clears debt — decreases balance',
+        bonus_payout: 'Bonus handed over in cash as it was recorded',
         reimbursement: 'Repays expense — decreases balance',
         expense_due: 'Employee paid from pocket — to be reimbursed',
       },
@@ -1480,9 +1549,35 @@ export const en: TranslationSchema = {
       effectMinus: 'Balance −',
       unreimbursedTitle: 'Unreimbursed expenses',
       unreimbursedEmpty: 'No unreimbursed expenses',
+      bonusesTitle: 'Bonuses',
+      bonusesHint: 'Manual bonuses — separate from the ledger.',
+      bonusesEmpty: 'No bonuses',
+      bonusesEmptyHint:
+        'No bonus has been recorded for this worker yet — use the «Bonus» button.',
+      bonusPaidInCash: 'Paid in cash',
+      bonusAccruedOnly: 'Accrued to account',
+      penaltiesTitle: 'Penalties',
+      penaltiesHint: 'Waivers, rewash and manual — separate from the ledger.',
+      penaltiesEmpty: 'No penalties',
+      penaltiesEmptyHint:
+        'This worker has no penalties — no rejected waiver, no rewash, nothing recorded by hand.',
+      expensesTitle: 'Pocket expenses',
+      expensesHint: 'Approved expenses the worker paid from their own funds.',
+      expensesEmpty: 'No pocket expenses',
+      expensesEmptyHint:
+        'No approved expense paid by the worker out of their own pocket.',
+      expenseStatusOpen: 'Awaiting reimbursement',
+      reimburseRow: 'Reimburse',
+      reimburseQueueHint:
+        'Reimbursement is applied from the oldest expense first — reaching a later row also closes the ones before it.',
+      expenseStatusPartial: 'Partially reimbursed',
+      expenseStatusReimbursed: 'Reimbursed',
       amount: 'Amount',
       note: 'Note',
-      notePlaceholder: 'e.g. advance / settlement',
+      notePlaceholderAdvance: 'e.g. mid-month advance',
+      notePlaceholderSettlement: 'e.g. settlement for July',
+      notePlaceholderReimbursement:
+        'e.g. reimbursement for cleaning chemicals',
       save: 'Save',
       ledger: 'Transaction ledger',
       ledgerHint:
@@ -1500,6 +1595,8 @@ export const en: TranslationSchema = {
       deletePaymentDesc:
         '{{type}} — {{amount}} will be deleted. This cannot be undone.',
       noTx: 'No records yet',
+      noTxHint:
+        'Entries appear when payroll is closed, a bonus/penalty is recorded and a payment is made.',
     },
     adjustment: {
       openBonus: 'Bonus',
@@ -1508,7 +1605,7 @@ export const en: TranslationSchema = {
       titlePenalty: 'Record penalty',
       titleLostItem: 'Lost-item penalty',
       descriptionBonus:
-        'Usually recorded as cash paid — balance stays flat. Uncheck to only accrue. This does not enter the payroll close total.',
+        'The amount is added to the staff balance. This does not enter the payroll close total.',
       descriptionPenalty:
         'The amount is deducted from the staff balance. This does not enter the payroll close total.',
       descriptionLostItem:
@@ -1521,12 +1618,18 @@ export const en: TranslationSchema = {
       notePlaceholderBonus: 'e.g. for strong performance',
       notePlaceholderPenalty: 'e.g. for a lost item',
       noteHint: 'Note is required.',
-      paidInCash: 'Paid in cash',
-      paidInCashHint:
-        'If unchecked — only accrued; then use «Record payment» (company will show as owing).',
+      payoutTitle: 'How is the bonus paid?',
+      payoutAccrue: 'Accrue to balance',
+      payoutAccrueHint:
+        'The balance grows — pay it out later via «Record payment».',
+      payoutCash: 'Paid in cash',
+      payoutCashHint:
+        'Recorded as a payment right away — the balance stays flat.',
       deleteTitleBonus: 'Delete bonus',
       deleteTitlePenalty: 'Delete penalty',
       deleteDescBonus: 'The bonus entry of {{amount}} will be deleted.',
+      deleteDescBonusPaid:
+        'Both entries will be deleted: the {{amount}} bonus and the cash payout recorded with it.',
       deleteDescPenalty: 'The penalty entry of {{amount}} will be deleted.',
     },
     close: {
@@ -1538,9 +1641,25 @@ export const en: TranslationSchema = {
         'Everyone unpaid through the end date is included — including leftovers added after a previous close.',
       modeWorkerHint: 'Only one worker — for temps or early payout.',
       leftoverHint:
-        'Piece-rate pay only for delivered (COMPLETED) orders. Open leftovers before the start date are also closed through the end date.',
+        'Daily — day worked; piece-rate — completed orders only; monthly — prorated. Open leftovers before the start date are also closed through the end date.',
+      calcRulesTitle: 'How pay is calculated',
+      payGroup: 'Pay group',
+      payGroupDaily: 'Daily',
+      payGroupWorkOnly: 'Piece rate only',
+      payGroupOnly:
+        'All staff are in one group \u2014 \u201c{{group}}\u201d ({{count}}). No choice needed.',
+      payGroupMonthly: 'Salary',
+      month: 'Month',
+      payGroupHint:
+        'A salary is measured in months, so it is closed by whole months only. The daily and piece-rate groups close for any range, independently of each other.',
+      ruleDaily:
+        'Daily: day worked (wash/pack log). Counts even if the order is still open.',
+      ruleVariable: 'Piece-rate (m²/%): completed orders only.',
+      ruleMonthly: 'Monthly: prorated by period days.',
+      ruleCloseAtDayEnd:
+        'Close the period at the end of the day or the next day: a work record added after closing will not count toward that day\u2019s daily base. Piece-rate pay is not lost \u2014 it rolls into the next closing.',
       pendingCompletion:
-        '{{orders}} order(s) have work but are not delivered yet — excluded from this close (counted in a later period).',
+        '{{orders}} order(s) have work but are not completed yet — piece-rate pay is excluded from this close. Daily base still accrues on the day worked.',
       pendingCompletionDetail:
         'Wash/pack: {{workLogs}}, pickup: {{pickups}}, delivery: {{deliveries}}, operator: {{operators}}',
       worker: 'Worker',
@@ -1552,13 +1671,15 @@ export const en: TranslationSchema = {
       empty: 'No unpaid work found in this period',
       total: 'Total',
       finalize: 'Close period',
+      noPermission:
+        'You do not have the right to close a period — it is granted in «Settings → Work rules».',
       finalizeWorker: 'Close worker',
       confirmTitle: 'Close this period?',
       confirmDesc:
-        'Payroll for {{from}} — {{to}} will be closed (piece-rate pay — delivered orders only). {{workers}} workers, total {{total}}. After closing it is posted to accounts; reversing requires a separate void.',
+        'Payroll for {{from}} — {{to}} will be closed (piece-rate pay — completed orders only). {{workers}} workers, total {{total}}. After closing it is posted to accounts; reversing requires a separate void.',
       confirmWorkerTitle: 'Close this worker?',
       confirmWorkerDesc:
-        '{{name}} for {{from}} — {{to}} will be closed (piece-rate pay — delivered orders only). Total {{total}}. Other workers’ open period stays open.',
+        '{{name}} for {{from}} — {{to}} will be closed (piece-rate pay — completed orders only). Total {{total}}. Other workers’ open period stays open.',
       overlapWarn:
         'This period overlaps an already closed one ({{from}} — {{to}}). A period cannot be closed twice — pick another range.',
       overlapExplain:
@@ -1572,7 +1693,11 @@ export const en: TranslationSchema = {
       suggestHint: 'Next open range: {{from}} — {{to}}',
       useSuggested: 'Select open period',
       nothingLeft:
-        'Everything up to today is already closed. Come back tomorrow or move the end date forward.',
+        'Everything up to today is already closed. Come back tomorrow.',
+      nothingLeftInfo:
+        'Everything through {{closed}} is closed \u2014 nothing to close right now. The next period starts {{next}}: close it once that day is over.',
+      futureTo:
+        'The end date is in the future \u2014 those days have not been worked yet. A future day cannot be closed: it would be marked as covered, and work recorded for it later would not count toward the daily base.',
       detailHint: 'Click a worker row for base, penalty source, advances detail',
       ratesNotSetTitle: 'Pay is 0 — rates are not configured',
       ratesNotSetLink: 'Settings → Payroll rates',
@@ -1583,10 +1708,12 @@ export const en: TranslationSchema = {
       role: 'Role',
       count: 'Jobs',
       measure: 'Volume',
-      base: 'Base salary',
+      base: 'Base pay',
       variable: 'Piece-rate pay',
       bonus: 'Bonus',
       penalty: 'Penalty',
+      penaltyRewash: 'Rewash:',
+      penaltyWaiver: 'Waiver:',
       rewashPenalty: 'Rewash',
       earned: 'Total',
     },
@@ -1630,6 +1757,8 @@ export const en: TranslationSchema = {
     history: {
       title: 'Closed periods',
       empty: 'No period has been closed yet',
+      emptyHint:
+        'Once payroll is closed the period stays here in history — who, how much and for which dates.',
       searchPlaceholder: 'Worker, closed by, or date...',
       period: 'Period',
       scope: 'Type',
@@ -1697,7 +1826,7 @@ export const en: TranslationSchema = {
     rateOnSiteOnly: 'On-site only',
     driver: 'Driver',
     driverHint:
-      'A percentage of the order total. Accrued only after delivery. For delivery-only pay, leave pickup at 0.',
+      'A percentage of the order total. Accrued only after the order is completed. For delivery-only pay, leave pickup at 0.',
     driverPickup: 'Pickup',
     driverDelivery: 'Delivery',
     operator: 'Operator',
@@ -1710,7 +1839,7 @@ export const en: TranslationSchema = {
       'If the order total is below this threshold, neither the share nor the fixed fee is written. 0 means no threshold.',
     rewashPenalty: 'Rewash penalty',
     rewashPenaltyHint:
-      'Washers and packagers only. The amount is split by role percentage.',
+      'Washers and packagers only. The penalty is posted to the worker’s account the moment the rug is returned — it does not wait for a payroll close. Counting runs per calendar month and the amount is split by role percentage.',
     rewashPenaltyOn: 'On',
     rewashPenaltyOff: 'Off',
     rewashAmount: 'Penalty amount',
@@ -1729,16 +1858,17 @@ export const en: TranslationSchema = {
       per_returnHint:
         'A separate amount for every rewash, then split by role.',
       free_quota: 'Allowance + penalty',
-      free_quotaHint: 'First N free; penalty on each after that.',
+      free_quotaHint:
+        'First N in the calendar month are free; penalty on each after that.',
       rate_threshold: 'Free within rate',
       rate_thresholdHint:
         'Within the set rate — free. Penalty only on the excess.',
       flat_if_any: 'One-time',
       flat_if_anyHint:
-        'If the period has at least N rewashes — one penalty. Set N below.',
+        'If the calendar month has at least N rewashes — one penalty. Set N below.',
     },
     sumPerOrder: 'sum',
-    baseHint: 'Base salary is set under Employees → compensation plan.',
+    baseHint: 'Base pay is set under Employees → compensation plan.',
     note: 'Rates lock when a period closes — later changes do not affect past months.',
   },
   compensationPlan: {
@@ -1747,31 +1877,63 @@ export const en: TranslationSchema = {
     edit: 'Edit',
     summaryHint: 'Base wage and work rates as currently configured',
     completedOnlyNote:
-      'Rates / % apply only to delivered orders. Base salary is separate.',
+      'Rates / % apply only to completed orders. Base salary is separate.',
     wageType: 'Wage type',
     monthly: 'Monthly',
     daily: 'Daily',
-    none: 'Work only',
+    none: 'Piecework',
     monthlyHint: 'Fixed base salary per month',
-    dailyHint: 'Fixed rate for each work day',
+    dailyHint:
+      'For each day worked — does not wait for order completion',
     noneHint:
-      'No base salary — only completed work (rate or percent) is paid',
+      'No fixed salary — only completed work (rate or percent) is paid',
     baseMonthly: 'Base monthly',
     dailyRate: 'Daily rate',
+    effectiveDay: 'Effective from (day)',
+    effectiveMonth: 'Effective from (month)',
+    effectiveThisMonth: 'This month · {{month}}',
+    effectiveNextMonth: 'Next month · {{month}}',
+    effectiveHint:
+      'Days before this date keep the OLD rate. A salary is measured in months, so it takes effect from the start of the month.',
+    effectiveNote: 'Note (optional) \u2014 why it changed',
+    effectiveClosedWarn:
+      'Days up to {{closed}} are already closed \u2014 those payrolls will not change. The new rate effectively starts on {{next}}.',
+    rateHistory: 'Rate history',
     basePanelHint: 'Prorated into the payroll period when closed',
+    basePeriod: 'Base pay',
+    basePeriodHint: 'Choose monthly or daily first, then enter the amount',
     ratesTitle: 'Work rates',
     ratesCompanyHint: 'Taken from company payroll settings',
     ratesCustomHint: 'Custom values for this employee only',
+    workRatesEnabled: 'Pay for work',
+    workRatesEnabledHint:
+      'If off, only monthly or daily base pay is accrued — no separate pay for washing, percent, or orders.',
+    workRatesOffWarn:
+      '«Base salary only» skips unpaid piece-rate earnings. Close the open period first if you still need that pay.',
     inheritRates: 'Use company rates',
     inheritRatesHint: 'Uncheck to set individual rates for this employee.',
     inheritBadge: 'Company rates',
     customBadge: 'Custom rates',
+    baseOnlyBadge: 'Base salary',
+    payStructure: 'Pay form',
+    payComposition: 'Pay composition',
+    payModeWorkOnly: 'Piecework',
+    payModeWorkOnlyHint:
+      'No fixed salary — paid only for completed work (rate, percent, or per order).',
+    payModeBaseOnly: 'Base salary',
+    payModeBaseOnlyHint:
+      'Monthly or daily salary only — no extra pay for work done.',
+    payModeBaseAndWork: 'Base salary and piecework',
+    payModeBaseAndWorkHint:
+      'Salary plus work rates — the full package.',
     unitRatesOnService:
       'Washer and packager rates are set per service under “Services”. Only the percent-model share is entered here.',
     unitRatesCustomHint:
       'Per-service rates for this employee only. Leave blank for 0 — no pay for that service.',
     unitRatesEmpty:
       'No active services or rates yet. Set tariffs under “Services” first.',
+    companyPercentHint: 'Company: {{rate}}%',
+    companyMoneyHint: 'Company: {{amount}}',
     companyRateHint: 'Company: {{rate}} /{{unit}}',
     percent: 'Percent share',
     percentWash: 'Wash percent',
@@ -1784,7 +1946,7 @@ export const en: TranslationSchema = {
     roleHintCashier:
       'Cashier — monthly or daily wage only. No order/work rates.',
     roleHintAdmin:
-      'Admin — mainly monthly/daily. Floor work uses company rates (not set here).',
+      'Admin — monthly or daily wage only. No floor/order piece rates.',
     roleHintManager:
       'Manager — optional base wage; wash and pack work are paid separately.',
     roleHintDriver:
@@ -1793,12 +1955,16 @@ export const en: TranslationSchema = {
       'Operator — base wage + commission / flat per order.',
     roleHintUnit:
       'Base wage optional; main earnings come from completed work (rate or %).',
+    roleHintBaseOnly:
+      'Base salary only — no work percent, unit rate, or per-order pay.',
+    dailyBaseNote:
+      'Daily — based on days worked; does not wait for order completion.',
     minOrderAmount: 'Minimum order amount',
     minOrderAmountHint: 'Operator only: if the order total is below this, nothing is accrued for that order. 0 means no threshold.',
     pendingBonus: 'Manual bonus',
     pendingBonusHint: 'Added on next payroll close, then reset to zero.',
     bonusHint:
-      'To give a bonus: «Employee accounts» → employee → «Bonus». Posted to the account immediately.',
+      'Bonuses and penalties are posted from Employee accounts — the balance changes right away, without waiting for payroll close.',
   },
   finance: {
     summary: {
@@ -4001,7 +4167,7 @@ export const en: TranslationSchema = {
     earnedHint: 'Base + work pay − penalty (includes open work)',
     planTitle: 'Your rates',
     compositionTitle: 'What your pay is made of',
-    compositionSub: 'Share of base salary and work-based pay',
+    compositionSub: 'Share of base pay and work-based pay',
     compositionPenaltySub: 'Rewash penalty deducted: −{{amount}}',
     byServiceTitle: 'By service',
     byServiceSub: 'Pay from each service',
@@ -4017,7 +4183,7 @@ export const en: TranslationSchema = {
     planBaseDaily: 'Daily rate',
     planBaseMonthly: 'Base salary',
     planBaseNone: 'Base salary',
-    planBaseNoneValue: 'Work only',
+    planBaseNoneValue: 'Piecework',
     planWorkTitle: 'Work-based',
     serviceRatesCount: '{{count}} services',
     sourceDetailTitle: 'Order #{{n}}',
@@ -4055,12 +4221,17 @@ export const en: TranslationSchema = {
   },
   myAccountSelf: {
     description: 'Balance due to you and payouts',
+    noTxHint:
+      'Entries appear when payroll is closed, a bonus/penalty is recorded and when you are paid.',
     ledgerHint:
       'Read-only. Click a closed period to see how it was calculated.',
   },
   myPenalties: {
     description:
       'All penalties: rejected waivers, rewash, and manual entries',
+    pipelineTitle: 'Three kinds of penalties — one list',
+    pipelineBody:
+      'Rejected waiver — deducted immediately. Rewash — usually on payroll close. Manual — admin posts to the account. All appear here.',
     openTotal: 'Pending deduction',
     openHint: '{{count}} open entries — mostly rewash, deducted on payroll close',
     allTotal: 'All penalties',
@@ -4073,9 +4244,9 @@ export const en: TranslationSchema = {
     sourceLiability: 'Waiver penalty',
     sourceRewash: 'Rewash',
     sourceManual: 'Manual',
-    statusOpen: 'Pending',
-    statusSettled: 'Deducted',
-    statusRecorded: 'On account',
+    statusOpen: 'Will be withheld from pay',
+    statusSettled: 'Withheld from pay',
+    statusRecorded: 'Deducted from balance',
     colSource: 'Entry',
     recordedBy: 'Recorded by',
     rejectReason: 'Rejection reason',
@@ -4125,9 +4296,9 @@ export const en: TranslationSchema = {
     dailyPieceSub: 'Avg {{avg}} pcs / active day',
     dailyEarnedTitle: 'Daily pay',
     dailyEarnedSub:
-      'Delivered orders only · total {{total}}',
+      'Completed orders only · total {{total}}',
     completedOnlyPayHint:
-      'Piece-rate pay is posted on the day the order is delivered.',
+      'Piece-rate pay is posted on the day the order is completed.',
     operatorDailyOrdersTitle: 'Daily orders opened',
     operatorDailyOrdersSub: 'Average {{avg}} / active day',
     operatorDailyRevenueTitle: 'Daily order revenue',
@@ -4163,15 +4334,15 @@ export const en: TranslationSchema = {
     driverTripKind: 'Trip type',
     operatorDayOrdersTitle: 'Orders for the day',
     operatorDayOrdersSub:
-      '{{count}} delivered · amount {{total}} · pay {{earned}}',
+      '{{count}} completed · amount {{total}} · pay {{earned}}',
     operatorDayOrdersHint:
-      'Click a day to see which orders were delivered and how much pay each contributed.',
+      'Click a day to see which orders were completed and how much pay each contributed.',
     operatorDayDeliveredTitle: 'Delivered orders',
     operatorDayDeliveredHint:
       'Pay is calculated from these orders. Each row: amount and pay from that order.',
     operatorDayOpenedTitle: 'Opened this day',
     operatorDayOpenedHint:
-      'Created today — may not be delivered yet; pay appears on the delivery day.',
+      'Created today — may not be completed yet; pay appears on the completion day.',
     sqmOtherServices: 'Other',
     dailyTableTitle: 'Daily detail',
     colItems: 'Items',
@@ -4195,9 +4366,16 @@ export const en: TranslationSchema = {
     lineTotal: 'Total earned',
     planDaily: 'Daily rate: {{rate}}',
     planMonthly: 'Base salary: {{amount}}',
-    planNoBase: 'No base salary set',
+    planNoBase: 'No base pay set',
     planWorkOnly: 'No base salary — paid for work only',
+    planBaseOnly: 'Base salary only — no separate pay for work',
     planPercent: '{{pct}}% of order amount',
+    planPickupShort: 'Pickup',
+    planDeliveryShort: 'Delivery',
+    planFromOrder: 'of order',
+    planPercentShort: 'Work share',
+    planOpCommissionShort: 'Commission',
+    planOpPerOrderShort: 'Per order',
     planPickupPct: 'Pickup: {{pct}}% of order',
     planDeliveryPct: 'Delivery: {{pct}}% of order',
     planOpCommission: 'Operator commission: {{pct}}%',
@@ -5554,7 +5732,7 @@ export const en: TranslationSchema = {
     title: 'Employees',
     description: 'Company staff and roles',
     searchPlaceholder: 'Name or phone...',
-    filters: { role: 'Role', status: 'Account' },
+    filters: { role: 'Role', status: 'Account', payStructure: 'Pay form' },
     actions: { new: 'New employee' },
     presence: {
       column: 'Activity',
@@ -5593,9 +5771,20 @@ export const en: TranslationSchema = {
       accountOpenSub: 'Can sign in',
       accountBlockedSub: 'Access closed',
       payWorkOnlySub: 'Work pay only',
-      payMonthlySub: 'Monthly base',
-      payDailySub: 'Daily rate',
+      payMonthlySub: 'Monthly',
+      payDailySub: 'Daily',
       payUnsetSub: 'Not set',
+      payTypeLabel: 'Pay form',
+      payAmountUnset: 'Base amount not set',
+      payOpenToSet: 'Tap to configure',
+      roleHint:
+        'System role — menus and permissions depend on it.',
+      accountHint:
+        'A blocked employee cannot sign in; their data is kept.',
+      payTypeHint:
+        'Three forms: piecework, base salary, or both. Tap to configure.',
+      presenceHint:
+        'Activity — online now, or when they last signed in.',
       onlineSub: 'Active now',
     },
     tabs: {
@@ -5603,9 +5792,12 @@ export const en: TranslationSchema = {
       profileHint: 'Name, phone, role and account status',
       pay: 'Pay',
       payHint: 'Base pay and work rates — configured in one place',
+      activity: 'Work days',
+      activityHint: 'Days worked — washing, packing and more',
       telephony: 'Telephony',
       telephonyHint: 'IP telephony extension',
       openAccount: 'Employee account',
+      openWorkforceStats: 'Work stats',
     },
     edit: {
       title: 'Edit employee',
@@ -5614,7 +5806,8 @@ export const en: TranslationSchema = {
     },
     delete: {
       title: 'Delete employee',
-      description: 'Delete employee {{name}}? This action cannot be undone.',
+      description:
+        'Delete employee {{name}}? Only staff with no work history (orders, payments, payroll) can be deleted. Block working staff instead. This cannot be undone.',
     },
     block: {
       block: 'Block',
@@ -7086,6 +7279,11 @@ export const en: TranslationSchema = {
         title: 'Permission to edit the rules',
         description:
           'Who can change the rules text, add sections and remove them. The company manager always has access. Every change is recorded in the audit log.',
+      },
+      payrollCloseRoles: {
+        title: 'Closing the payroll period',
+        description:
+          'Who may close a period. Voiding a closed period always stays with the owner.',
       },
       autoPromise: {
         title: 'Calculate the promised deadline automatically',

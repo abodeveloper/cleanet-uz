@@ -215,6 +215,8 @@ beforeAll(async () => {
       }),
     } as any,
     { get: () => null } as any,
+    // Korxona muddatlari — bu to'plamda sinalmaydi, lekin konstruktor talab qiladi.
+    { forCompanies: async () => new Map() } as any,
   );
 }, 60000);
 

@@ -41,6 +41,7 @@ export interface CompensationPlanResolved {
   wageType: WageType;
   baseMonthly: number;
   dailyRate: number;
+  workRatesEnabled: boolean;
   payModel: PayModel;
   percent: number;
   driverPickupPercent: number;
@@ -93,6 +94,8 @@ export interface CompensationPlan {
   baseMonthly: string;
   dailyRate: string;
   inheritRates: boolean;
+  /** false — faqat asosiy maosh; ish bo‘yicha haq yo‘q. */
+  workRatesEnabled: boolean;
   payModel: PayModel | null;
   percent: string;
   driverPickupPercent: string;
@@ -147,9 +150,60 @@ export interface PayrollPreviewRow {
   baseAmount: string;
   variableAmount: string;
   bonusAmount: string;
+  /** Jami jarima — quyidagi ikkitasining yig'indisi. */
   penaltyAmount: string;
+  /** Shundan: qayta yuvish jarimasi. */
+  rewashPenaltyAmount?: string;
+  /** Shundan: kechish (waiver) jarimasi. */
+  waiverPenaltyAmount?: string;
   rewashCount: string;
   earned: string;
+}
+
+/**
+ * To'lov guruhi — bir xil jadval bilan yopiladigan xodimlar.
+ * `monthly` (oklad) faqat to'liq oy bo'yicha; `daily` va `work_only`
+ * istalgan oraliqda. Oxirgi ikkisining hisob qoidasi bir xil, lekin
+ * ular alohida kunlarda yopilishi mumkin.
+ */
+export type PayGroup = 'monthly' | 'daily' | 'work_only';
+
+/**
+ * Asosiy haqning bir xil tarifli BO'LAGI — «1–9 sentabr · 100 000 × 9 kun».
+ * Bo'lak chegarasi: tarif o'zgarishi, haq turining o'zgarishi va oylikda
+ * OY chegarasi.
+ */
+export interface BaseRateSegment {
+  from: string;
+  to: string;
+  wageType: WageType;
+  /** Kunlikda — kunlik tarif; oylikda — oylik oklad. */
+  rate: string;
+  /** Kunlikda — ISHLANGAN kun; oylikda — davrdagi kun. */
+  days: number;
+  amount: string;
+}
+
+/** Asosiy tarifning bitta yozuvi — qaysi kundan qancha. */
+export interface BaseRateHistoryRow {
+  id: string;
+  wageType: WageType;
+  baseMonthly: string;
+  dailyRate: string;
+  /** `YYYY-MM-DD` — shu kundan amal qiladi. */
+  effectiveFrom: string;
+  note: string | null;
+  createdByName: string | null;
+  createdAt: string;
+}
+
+export interface BaseRateHistory {
+  /**
+   * Oxirgi yopilgan davr oxiri (`YYYY-MM-DD`) yoki `null`.
+   * Tanlangan sana shundan oldin bo'lsa, o'sha hujjatlar O'ZGARMAYDI.
+   */
+  lastClosedPeriodTo: string | null;
+  rates: BaseRateHistoryRow[];
 }
 
 export interface PayrollPreview {
@@ -157,6 +211,16 @@ export interface PayrollPreview {
   to: string;
   scope?: PayrollScope;
   workerId?: string | null;
+  payGroup?: PayGroup | null;
+  /**
+   * Har guruhda nechta faol xodim — tanlov faqat ikkalasi bo'lsa chiqadi.
+   * `work` guruhi ichida tarkib ham keladi: kunlik va «faqat ish».
+   */
+  payGroupCounts?: {
+    monthly: number;
+    daily: number;
+    workOnly: number;
+  };
   total: string;
   workerCount: number;
   /** Yetkazilmagan buyurtmalardagi ochiq ish — bu yopishga kirmaydi. */
@@ -173,9 +237,20 @@ export interface PayrollPreview {
   rewashSplitClientWasherPercent?: string;
   penaltyLines?: PayrollPenaltyLine[];
   rows: PayrollPreviewRow[];
+  /**
+   * Davrda yozilgan jarimalar — yopishga KIRMAYDI, faqat kontekst
+   * (ular hisobdan yuzaga kelgan paytda ayirilgan).
+   */
+  periodPenalties?: { count: number; total: string };
 }
 
 export interface PayrollListItem {
+  /**
+   * Qaysi to'lov guruhi yopilgan. `null` — guruh tanlanmagan eski yozuv
+   * (hamma xodim bitta yopishda edi); u HAMMA guruh bilan kesishadi.
+   * `'work'` — eski birlashgan guruh (kunlik + faqat ish).
+   */
+  payGroup?: PayGroup | 'work' | null;
   id: string;
   periodFrom: string;
   periodTo: string;
@@ -243,7 +318,12 @@ export interface AccountTransaction {
     | 'reimbursement'
     | 'expense_due'
     | 'bonus'
-    | 'penalty';
+    | 'penalty'
+    /**
+     * Naqd berilgan mukofotning to'lovi. Saqlashda u «hisob-kitob»,
+     * lekin qarz yopilmagan — shuning uchun ekranda alohida.
+     */
+    | 'bonus_payout';
   amount: string;
   date: string;
   note: string | null;
@@ -257,6 +337,8 @@ export interface AccountTransaction {
   rewashCount?: string | null;
   /** Jarima yozuvi bo'lsa — turi. */
   penaltyType?: string | null;
+  /** Mukofot yozuvi bo'lsa — naqd berilganmi (to'lov qatori bor). */
+  paidInCash?: boolean;
 }
 
 export interface WorkerPayBreakdownApi {
@@ -267,6 +349,11 @@ export interface WorkerPayBreakdownApi {
   role: WorkRole;
   /** Faqat yuvuvchi/qadoqlovchi — qayta yuvish jarimasi tegishli. */
   rewashApplicable: boolean;
+  /**
+   * Asosiy haq bo'laklari — tarif davr o'rtasida o'zgargan yoki davr bir
+   * necha oyga cho'zilgan bo'lsa bir nechta.
+   */
+  baseSegments?: BaseRateSegment[];
   composition: {
     baseAmount: string;
     variableAmount: string;
@@ -314,12 +401,34 @@ export interface WorkerPayBreakdownApi {
   }[];
 }
 
+export interface PocketExpenseRow {
+  id: string;
+  amount: string;
+  reimbursedAmount: string;
+  remainingDue: string;
+  category: string;
+  note: string | null;
+  spentAt: string;
+  reimbursedAt: string | null;
+  status: 'open' | 'partial' | 'reimbursed';
+}
+
+export interface AccountBonusRow {
+  id: string;
+  amount: string;
+  note: string | null;
+  recordedAt: string;
+  paidInCash: boolean;
+}
+
 export interface EmployeeAccountDetail {
   workerId: string;
   workerName: string;
   role: WorkRole;
   accrued: string;
   reimbursable: string;
+  /** Cho'ntak chiqimlarining JAMI — qoldiq formulasidagi had. */
+  pocketExpensesTotal: string;
   paid: string;
   balance: string;
   unreimbursedExpenses: {
@@ -329,6 +438,10 @@ export interface EmployeeAccountDetail {
     note: string | null;
     spentAt: string;
   }[];
+  /** Tasdiqlangan cho‘ntak chiqimlari (to‘liq ro‘yxat). */
+  pocketExpenses?: PocketExpenseRow[];
+  /** Qo‘lda mukofotlar (to‘liq ro‘yxat). */
+  bonuses?: AccountBonusRow[];
   transactions: AccountTransaction[];
 }
 
@@ -389,4 +502,42 @@ export interface MyPenaltiesResponse {
     manualCount: number;
   };
   items: MyPenaltyItem[];
+}
+
+/** Ish qayd etilgan kun (davomat emas). */
+export type WorkerActivityKind =
+  | 'wash'
+  | 'pack'
+  | 'on_site'
+  | 'pickup'
+  | 'delivery'
+  | 'operator'
+  | 'calendar';
+
+export interface WorkerActivityDay {
+  date: string;
+  kinds: WorkerActivityKind[];
+  workLogCount: number;
+  washCount: number;
+  packCount: number;
+  onSiteCount: number;
+  pickupCount: number;
+  deliveryCount: number;
+  orderCount: number;
+  /** Shu kun allaqachon yopilgan payrollda. */
+  closed: boolean;
+}
+
+export interface WorkerActivityDaysResult {
+  workerId: string;
+  workerName: string;
+  role: WorkRole;
+  from: string;
+  to: string;
+  mode: 'activity' | 'calendar';
+  wageType: WageType;
+  dailyRate: string;
+  dayCount: number;
+  openDayCount: number;
+  days: WorkerActivityDay[];
 }

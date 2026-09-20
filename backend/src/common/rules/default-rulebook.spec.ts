@@ -81,8 +81,8 @@ const UI_TERMS = [
   'Intizom',
   'Sifat buzilishi',
   'Kechish jarimasi',
-  'Kassa farqi',
-  'Click farqi jarimasi',
+  'Kassa yetishmovchiligi',
+  'Click farqi',
   'Kechikkan yetkazish',
   "Buyum yo'qolgan",
   // Boshqa

@@ -8,15 +8,22 @@ import {
   HandCoins,
   Pencil,
   Plus,
+  ReceiptText,
+  SearchX,
   Trash2,
   Wallet,
 } from 'lucide-react';
 import {
   PageHeader,
   LoadingState,
+  EmptyState,
   IconActionButton,
   ConfirmDialog,
   ListToolbar,
+  segmentTabsShell,
+  segmentTabsList,
+  segmentTabsTrigger,
+  segmentTabsCountBadge,
 } from '@/components/common';
 import { FinanceSummaryCard } from '@/pages/finance/FinanceSummaryCard';
 import {
@@ -29,10 +36,9 @@ import { WorkerPayBreakdownDialog } from '@/components/payroll/WorkerPayBreakdow
 import {
   Card,
   CardContent,
-  CardHeader,
-  CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Table,
   TableBody,
@@ -43,20 +49,47 @@ import {
 } from '@/components/ui/table';
 import {
   useEmployeeAccount,
+  useEmployeeAccountPenalties,
   useDeletePayment,
   useDeleteAdjustment,
   type PaymentType,
   type AccountTransaction,
 } from '@/modules/payroll';
+import {
+  AccountBonusesSection,
+  AccountPenaltiesSection,
+  AccountPocketExpensesSection,
+} from '@/components/payroll/AccountSideSections';
 import { Pagination, DEFAULT_PAGE_SIZE } from '@/modules/pagination';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { useAuthStore } from '@/stores/auth-store';
 import { cn, formatMoney } from '@/lib/utils';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
+import { toDateLocalValue } from '@/lib/format-date';
+
+const ACCOUNT_TABS = ['ledger', 'bonuses', 'penalties', 'expenses'] as const;
+type AccountTab = (typeof ACCOUNT_TABS)[number];
 
 const CREDIT_KINDS = new Set(['accrual', 'expense_due', 'bonus']);
-const PAYMENT_KINDS = new Set(['advance', 'settlement', 'reimbursement']);
+const PAYMENT_KINDS = new Set([
+  'advance',
+  'settlement',
+  'reimbursement',
+  'bonus_payout',
+]);
+/**
+ * Naqd mukofot to'lovi bu yerda TAHRIRLANMAYDI: u mukofotga bog'langan
+ * (`employee_payment_id`) va yolg'iz o'zgartirilsa summa mukofotdan
+ * ajralib ketardi. O'chirish ham mukofot orqali — u ikkalasini birga
+ * oladi.
+ */
+const EDITABLE_PAYMENT_KINDS = new Set([
+  'advance',
+  'settlement',
+  'reimbursement',
+]);
 const ADJUSTMENT_KINDS = new Set(['bonus', 'penalty']);
 
 type LedgerFilter = '' | 'accrual' | 'adjustment' | 'payment' | 'expense';
@@ -71,6 +104,8 @@ const TX_BADGE: Record<string, string> = {
   advance: 'bg-sky-100 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300',
   settlement:
     'bg-violet-100 text-violet-800 dark:bg-violet-950/50 dark:text-violet-300',
+  bonus_payout:
+    'bg-teal-100 text-teal-800 dark:bg-teal-950/50 dark:text-teal-300',
   reimbursement:
     'bg-orange-100 text-orange-900 dark:bg-orange-950/50 dark:text-orange-300',
   penalty: 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300',
@@ -111,16 +146,25 @@ export function EmployeeAccountDetailPage() {
   const { roles, expenseCategories } = useLabels();
   const { workerId } = useParams<{ workerId: string }>();
   const { data, isLoading } = useEmployeeAccount(workerId);
+  const { data: penalties, isLoading: penaltiesLoading } =
+    useEmployeeAccountPenalties(workerId);
   const del = useDeletePayment();
   const delAdj = useDeleteAdjustment();
   const [deleteTarget, setDeleteTarget] = useState<{
     id: string;
     amount: string;
     kind: string;
+    /** Naqd berilgan mukofot — o'chirilganda to'lov ham o'chadi. */
+    paidInCash?: boolean;
   } | null>(null);
   const [payOpen, setPayOpen] = useState(false);
   const [adjKind, setAdjKind] = useState<'bonus' | 'penalty' | null>(null);
   const [editPayment, setEditPayment] = useState<EditablePayment | null>(null);
+  /** Cho'ntak chiqimi qatoridan ochilganda — tayyor tur va summa. */
+  const [payPrefill, setPayPrefill] = useState<{
+    type: PaymentType;
+    amount: number;
+  } | null>(null);
   const [breakdownPeriod, setBreakdownPeriod] = useState<{
     fromIso: string;
     toIso: string;
@@ -130,6 +174,7 @@ export function EmployeeAccountDetailPage() {
   const [ledgerFilter, setLedgerFilter] = useState<LedgerFilter>('');
   const [ledgerPage, setLedgerPage] = useState(1);
   const [ledgerLimit, setLedgerLimit] = useState(DEFAULT_PAGE_SIZE);
+  const [tab, setTab] = useUrlTabs('tab', ACCOUNT_TABS, 'ledger');
   const role = useAuthStore((s) => s.user?.role);
   const isAdmin = role === 'company_admin';
   const canEditPayment = isAdmin || role === 'cashier';
@@ -175,6 +220,14 @@ export function EmployeeAccountDetailPage() {
 
   const openCreate = () => {
     setEditPayment(null);
+    setPayPrefill(null);
+    setPayOpen(true);
+  };
+
+  /** «Qoplab berish» — chiqim qatoridan, navbat summasi bilan. */
+  const openReimburse = (amountThroughRow: number) => {
+    setEditPayment(null);
+    setPayPrefill({ type: 'reimbursement', amount: amountThroughRow });
     setPayOpen(true);
   };
 
@@ -184,7 +237,8 @@ export function EmployeeAccountDetailPage() {
     amount: string;
     note: string | null;
   }) => {
-    if (!PAYMENT_KINDS.has(tx.kind)) return;
+    if (!EDITABLE_PAYMENT_KINDS.has(tx.kind)) return;
+    setPayPrefill(null);
     setEditPayment({
       id: tx.id,
       amount: tx.amount,
@@ -199,11 +253,11 @@ export function EmployeeAccountDetailPage() {
     periodTo?: string | null;
   }) => {
     if (!tx.periodFrom || !tx.periodTo) return;
-    const fromDay = String(tx.periodFrom).slice(0, 10);
-    const toDay = String(tx.periodTo).slice(0, 10);
     setBreakdownPeriod({
-      fromIso: `${fromDay}T00:00:00`,
-      toIso: `${toDay}T23:59:59`,
+      // Chegara Toshkent yarim tunida, ya'ni davr boshi UTC da OLDINGI kun
+      // bo'lib turadi — xom `slice(0, 10)` bir kun orqaga surib yuborardi.
+      fromIso: toDateLocalValue(tx.periodFrom),
+      toIso: toDateLocalValue(tx.periodTo),
     });
   };
 
@@ -263,7 +317,7 @@ export function EmployeeAccountDetailPage() {
               icon={HandCoins}
               label={t('payroll.accounts.accrued')}
               value={formatMoney(data.accrued)}
-              tone="blue"
+              tone={Number(data.accrued) < -0.009 ? 'red' : 'blue'}
               hint={t('payroll.accounts.accruedHint')}
             />
             <FinanceSummaryCard
@@ -283,62 +337,84 @@ export function EmployeeAccountDetailPage() {
             <BalanceSummary balance={Number(data.balance)} />
           </div>
 
-          {(data.unreimbursedExpenses?.length ?? 0) > 0 && (
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">
-                  {t('payroll.accounts.unreimbursedTitle')}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="whitespace-nowrap">
-                          {t('payroll.accounts.date')}
-                        </TableHead>
-                        <TableHead>{t('expenses.fields.category')}</TableHead>
-                        <TableHead>{t('payroll.accounts.note')}</TableHead>
-                        <TableHead className="text-right">
-                          {t('payroll.accounts.amount')}
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {data.unreimbursedExpenses.map((e) => (
-                        <TableRow key={e.id}>
-                          <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                            {formatDateTime(e.spentAt)}
-                          </TableCell>
-                          <TableCell className="font-medium">
-                            {categoryLabel(e.category)}
-                          </TableCell>
-                          <TableCell className="max-w-[240px] text-sm text-muted-foreground">
-                            {e.note ?? '—'}
-                          </TableCell>
-                          <TableCell className="text-right font-semibold tabular-nums text-amber-700 dark:text-amber-400">
-                            {formatMoney(e.amount)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </CardContent>
-            </Card>
-          )}
+          <BalanceBreakdown
+            accrued={Number(data.accrued)}
+            pocketExpenses={Number(data.pocketExpensesTotal)}
+            paid={Number(data.paid)}
+            balance={Number(data.balance)}
+            reimbursable={Number(data.reimbursable)}
+          />
 
-          <div className="space-y-3">
-            <div>
-              <h2 className="text-base font-semibold tracking-tight">
-                {t('payroll.accounts.ledger')}
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {t('payroll.accounts.ledgerHint')}
-              </p>
+          <div className="space-y-2">
+            <div className={segmentTabsShell}>
+              <Tabs
+                value={tab}
+                onValueChange={(v) => setTab(v as AccountTab)}
+              >
+                <TabsList className={segmentTabsList}>
+                  <TabsTrigger value="ledger" className={segmentTabsTrigger}>
+                    {t('payroll.accounts.ledger')}
+                    <span className={segmentTabsCountBadge}>
+                      {data.transactions.length}
+                    </span>
+                  </TabsTrigger>
+                  <TabsTrigger value="bonuses" className={segmentTabsTrigger}>
+                    {t('payroll.accounts.bonusesTitle')}
+                    <span className={segmentTabsCountBadge}>
+                      {data.bonuses?.length ?? 0}
+                    </span>
+                  </TabsTrigger>
+                  <TabsTrigger value="penalties" className={segmentTabsTrigger}>
+                    {t('payroll.accounts.penaltiesTitle')}
+                    <span className={segmentTabsCountBadge}>
+                      {penalties?.items.length ?? 0}
+                    </span>
+                  </TabsTrigger>
+                  <TabsTrigger value="expenses" className={segmentTabsTrigger}>
+                    {t('payroll.accounts.expensesTitle')}
+                    <span className={segmentTabsCountBadge}>
+                      {data.pocketExpenses?.length ?? 0}
+                    </span>
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
             </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {tab === 'ledger'
+                ? t('payroll.accounts.ledgerHint')
+                : tab === 'bonuses'
+                  ? t('payroll.accounts.bonusesHint')
+                  : tab === 'penalties'
+                    ? t('payroll.accounts.penaltiesHint')
+                    : t('payroll.accounts.expensesHint')}
+            </p>
+          </div>
 
+          {tab === 'bonuses' ? (
+            <AccountBonusesSection
+              bonuses={data.bonuses ?? []}
+              canDelete={isAdmin}
+              onDelete={(id, amount, paidInCash) =>
+                setDeleteTarget({ id, amount, kind: 'bonus', paidInCash })
+              }
+            />
+          ) : tab === 'penalties' ? (
+            <AccountPenaltiesSection
+              data={penalties}
+              isLoading={penaltiesLoading}
+              canDelete={isAdmin}
+              onDelete={(id, amount) =>
+                setDeleteTarget({ id, amount, kind: 'penalty' })
+              }
+            />
+          ) : tab === 'expenses' ? (
+            <AccountPocketExpensesSection
+              expenses={data.pocketExpenses ?? []}
+              categoryLabel={categoryLabel}
+              onReimburse={canEditPayment ? openReimburse : undefined}
+            />
+          ) : (
+          <div className="space-y-3">
             {data.transactions.length > 0 ? (
               <ListToolbar
                 search={ledgerSearch}
@@ -381,229 +457,242 @@ export function EmployeeAccountDetailPage() {
               />
             ) : null}
 
-            <Card>
-              <CardContent className="p-0">
-                {data.transactions.length === 0 ? (
-                  <p className="px-6 py-6 text-sm text-muted-foreground">
-                    {t('payroll.accounts.noTx')}
-                  </p>
-                ) : filteredTx.length === 0 ? (
-                  <p className="px-6 py-6 text-sm text-muted-foreground">
-                    {t('common.search.noResults')}
-                  </p>
-                ) : (
-                  <>
-                    <div className="overflow-x-auto">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead className="whitespace-nowrap">
-                              {t('payroll.accounts.date')}
-                            </TableHead>
-                            <TableHead>{t('payroll.accounts.type')}</TableHead>
-                            <TableHead>{t('payroll.accounts.note')}</TableHead>
-                            <TableHead className="text-right whitespace-nowrap">
-                              {t('payroll.accounts.effect')}
-                            </TableHead>
-                            <TableHead className="text-right">
-                              {t('payroll.accounts.amount')}
-                            </TableHead>
-                            <TableHead className="w-24 text-right">
-                              {t('common.fields.actions')}
-                            </TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {pagedTx.map((tx) => {
-                            const isCredit = CREDIT_KINDS.has(tx.kind);
-                            return (
-                              <TableRow key={tx.id}>
-                                <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                                  {formatDateTime(tx.date)}
-                                </TableCell>
-                                <TableCell>
-                                  <div className="space-y-1">
-                                    <span
-                                      className={cn(
-                                        'inline-flex rounded-full px-2 py-0.5 text-xs font-medium',
-                                        TX_BADGE[tx.kind] ??
-                                          'bg-muted text-muted-foreground',
-                                      )}
-                                    >
-                                      {t(`payroll.accounts.${tx.kind}`)}
-                                    </span>
-                                    <p className="text-[11px] text-muted-foreground">
-                                      {t(`payroll.accounts.kindHint.${tx.kind}`)}
-                                    </p>
-                                  </div>
-                                </TableCell>
-                                <TableCell className="max-w-[320px] text-sm text-muted-foreground">
-                                  {tx.kind === 'accrual' &&
-                                  (tx.baseAmount != null ||
-                                    tx.periodFrom ||
-                                    tx.note) ? (
-                                    <button
-                                      type="button"
-                                      className="w-full space-y-1.5 rounded-md text-left outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
-                                      onClick={() => openAccrualDetail(tx)}
-                                      disabled={!tx.periodFrom || !tx.periodTo}
-                                    >
-                                      <p className="font-medium text-foreground">
-                                        {tx.periodFrom && tx.periodTo
-                                          ? `${formatDate(tx.periodFrom)} — ${formatDate(tx.periodTo)}`
-                                          : (tx.note ??
-                                            t('payroll.accounts.accrual'))}
-                                      </p>
-                                      <div className="flex flex-wrap gap-1.5">
-                                        <span className="inline-flex items-center rounded-md bg-muted/80 px-1.5 py-0.5 text-[11px] tabular-nums text-foreground">
-                                          {t('payroll.table.base')}{' '}
-                                          {formatMoney(tx.baseAmount ?? 0)}
-                                        </span>
-                                        <span className="inline-flex items-center rounded-md bg-violet-500/10 px-1.5 py-0.5 text-[11px] tabular-nums text-violet-700 dark:text-violet-400">
-                                          {t('payroll.table.variable')}{' '}
-                                          {formatMoney(tx.variableAmount ?? 0)}
-                                        </span>
-                                        {Number(tx.bonusAmount) > 0 ? (
-                                          <span className="inline-flex items-center rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] tabular-nums text-emerald-700 dark:text-emerald-400">
-                                            {t('payroll.table.bonus')}{' '}
-                                            {formatMoney(tx.bonusAmount!)}
-                                          </span>
-                                        ) : null}
-                                        {Number(tx.penaltyAmount) > 0 ? (
-                                          <span className="inline-flex items-center rounded-md bg-red-500/10 px-1.5 py-0.5 text-[11px] tabular-nums text-red-600 dark:text-red-400">
-                                            {t('payroll.table.penalty')} −
-                                            {formatMoney(tx.penaltyAmount!)}
-                                          </span>
-                                        ) : null}
-                                      </div>
-                                      <p className="text-[11px] text-primary">
-                                        {t('payBreakdown.accrualDetail')} →
-                                      </p>
-                                    </button>
-                                  ) : tx.kind === 'penalty' ? (
-                                    <div className="space-y-1.5">
-                                      {tx.penaltyType ? (
-                                        <PenaltyTypeBadge type={tx.penaltyType} />
-                                      ) : null}
-                                      <p>{tx.note ?? '—'}</p>
-                                    </div>
-                                  ) : (
-                                    (tx.note ?? '—')
-                                  )}
-                                </TableCell>
-                                <TableCell className="text-right">
+            {data.transactions.length === 0 ? (
+              <EmptyState
+                icon={ReceiptText}
+                title={t('payroll.accounts.noTx')}
+                description={t('payroll.accounts.noTxHint')}
+              />
+            ) : filteredTx.length === 0 ? (
+              <EmptyState
+                icon={SearchX}
+                title={t('common.emptyFiltered.title')}
+                description={t('common.emptyFiltered.description')}
+                action={
+                  <Button variant="outline" onClick={resetLedgerFilters}>
+                    {t('common.filters.clear')}
+                  </Button>
+                }
+              />
+            ) : (
+              <Card>
+                <CardContent className="p-0">
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="whitespace-nowrap">
+                            {t('payroll.accounts.date')}
+                          </TableHead>
+                          <TableHead>{t('payroll.accounts.type')}</TableHead>
+                          <TableHead>{t('payroll.accounts.note')}</TableHead>
+                          <TableHead className="text-right whitespace-nowrap">
+                            {t('payroll.accounts.effect')}
+                          </TableHead>
+                          <TableHead className="text-right">
+                            {t('payroll.accounts.amount')}
+                          </TableHead>
+                          <TableHead className="w-24 text-right">
+                            {t('common.fields.actions')}
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {pagedTx.map((tx) => {
+                          const isCredit = CREDIT_KINDS.has(tx.kind);
+                          return (
+                            <TableRow key={tx.id}>
+                              <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                                {formatDateTime(tx.date)}
+                              </TableCell>
+                              <TableCell>
+                                <div className="space-y-1">
                                   <span
                                     className={cn(
-                                      'inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium',
-                                      isCredit
-                                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-                                        : 'bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-300',
+                                      'inline-flex rounded-full px-2 py-0.5 text-xs font-medium',
+                                      TX_BADGE[tx.kind] ??
+                                        'bg-muted text-muted-foreground',
                                     )}
                                   >
-                                    {isCredit
-                                      ? t('payroll.accounts.effectPlus')
-                                      : t('payroll.accounts.effectMinus')}
+                                    {t(`payroll.accounts.${tx.kind}`)}
                                   </span>
-                                </TableCell>
-                                <TableCell
+                                  <p className="text-[11px] text-muted-foreground">
+                                    {t(`payroll.accounts.kindHint.${tx.kind}`)}
+                                  </p>
+                                </div>
+                              </TableCell>
+                              <TableCell className="max-w-[320px] text-sm text-muted-foreground">
+                                {tx.kind === 'accrual' &&
+                                (tx.baseAmount != null ||
+                                  tx.periodFrom ||
+                                  tx.note) ? (
+                                  <button
+                                    type="button"
+                                    className="w-full space-y-1.5 rounded-md text-left outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
+                                    onClick={() => openAccrualDetail(tx)}
+                                    disabled={!tx.periodFrom || !tx.periodTo}
+                                  >
+                                    <p className="font-medium text-foreground">
+                                      {tx.periodFrom && tx.periodTo
+                                        ? `${formatDate(tx.periodFrom)} — ${formatDate(tx.periodTo)}`
+                                        : (tx.note ??
+                                          t('payroll.accounts.accrual'))}
+                                    </p>
+                                    <div className="flex flex-wrap gap-1.5">
+                                      <span className="inline-flex items-center rounded-md bg-muted/80 px-1.5 py-0.5 text-[11px] tabular-nums text-foreground">
+                                        {t('payroll.table.base')}{' '}
+                                        {formatMoney(tx.baseAmount ?? 0)}
+                                      </span>
+                                      <span className="inline-flex items-center rounded-md bg-violet-500/10 px-1.5 py-0.5 text-[11px] tabular-nums text-violet-700 dark:text-violet-400">
+                                        {t('payroll.table.variable')}{' '}
+                                        {formatMoney(tx.variableAmount ?? 0)}
+                                      </span>
+                                      {Number(tx.bonusAmount) > 0 ? (
+                                        <span className="inline-flex items-center rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] tabular-nums text-emerald-700 dark:text-emerald-400">
+                                          {t('payroll.table.bonus')}{' '}
+                                          {formatMoney(tx.bonusAmount!)}
+                                        </span>
+                                      ) : null}
+                                      {Number(tx.penaltyAmount) > 0 ? (
+                                        <span className="inline-flex items-center rounded-md bg-red-500/10 px-1.5 py-0.5 text-[11px] tabular-nums text-red-600 dark:text-red-400">
+                                          {t('payroll.table.penalty')} −
+                                          {formatMoney(tx.penaltyAmount!)}
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                    <p className="text-[11px] text-primary">
+                                      {t('payBreakdown.accrualDetail')} →
+                                    </p>
+                                  </button>
+                                ) : tx.kind === 'penalty' ? (
+                                  <div className="space-y-1.5">
+                                    {tx.penaltyType ? (
+                                      <PenaltyTypeBadge type={tx.penaltyType} />
+                                    ) : null}
+                                    <p>{tx.note ?? '—'}</p>
+                                  </div>
+                                ) : (
+                                  (tx.note ?? '—')
+                                )}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <span
                                   className={cn(
-                                    'text-right font-semibold tabular-nums',
+                                    'inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium',
                                     isCredit
-                                      ? 'text-emerald-600 dark:text-emerald-400'
-                                      : 'text-red-600 dark:text-red-400',
+                                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                      : 'bg-red-100 text-red-800 dark:bg-red-950/40 dark:text-red-300',
                                   )}
                                 >
-                                  {isCredit ? '+' : '−'}
-                                  {formatMoney(tx.amount)}
-                                </TableCell>
-                                <TableCell className="text-right">
-                                  {tx.kind === 'accrual' &&
-                                  tx.periodFrom &&
-                                  tx.periodTo ? (
-                                    <IconActionButton
-                                      label={t('payBreakdown.accrualDetail')}
-                                      onClick={() => openAccrualDetail(tx)}
-                                    >
-                                      <Eye className="size-3.5" />
-                                    </IconActionButton>
-                                  ) : PAYMENT_KINDS.has(tx.kind) ? (
-                                    <div className="flex items-center justify-end gap-0.5">
-                                      {canEditPayment && (
-                                        <IconActionButton
-                                          label={t('common.actions.edit')}
-                                          onClick={() => openEdit(tx)}
-                                        >
-                                          <Pencil className="size-3.5" />
-                                        </IconActionButton>
-                                      )}
-                                      {isAdmin && (
-                                        <IconActionButton
-                                          label={t('common.actions.delete')}
-                                          onClick={() =>
-                                            setDeleteTarget({
-                                              id: tx.id,
-                                              amount: tx.amount,
-                                              kind: tx.kind,
-                                            })
-                                          }
-                                        >
-                                          <Trash2 className="size-3.5 text-red-500" />
-                                        </IconActionButton>
-                                      )}
-                                    </div>
-                                  ) : ADJUSTMENT_KINDS.has(tx.kind) &&
-                                    isAdmin ? (
-                                    <IconActionButton
-                                      label={t('common.actions.delete')}
-                                      onClick={() =>
-                                        setDeleteTarget({
-                                          id: tx.id,
-                                          amount: tx.amount,
-                                          kind: tx.kind,
-                                        })
-                                      }
-                                    >
-                                      <Trash2 className="size-3.5 text-red-500" />
-                                    </IconActionButton>
-                                  ) : (
-                                    <span className="text-muted-foreground/40">
-                                      —
-                                    </span>
-                                  )}
-                                </TableCell>
-                              </TableRow>
-                            );
-                          })}
-                        </TableBody>
-                      </Table>
-                    </div>
-                    <div className="border-t border-border/60 px-4 py-3">
-                      <Pagination
-                        meta={ledgerMeta}
-                        onPageChange={setLedgerPage}
-                        onLimitChange={(limit) => {
-                          setLedgerLimit(limit);
-                          setLedgerPage(1);
-                        }}
-                      />
-                    </div>
-                  </>
-                )}
-              </CardContent>
-            </Card>
+                                  {isCredit
+                                    ? t('payroll.accounts.effectPlus')
+                                    : t('payroll.accounts.effectMinus')}
+                                </span>
+                              </TableCell>
+                              <TableCell
+                                className={cn(
+                                  'text-right font-semibold tabular-nums',
+                                  isCredit
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : 'text-red-600 dark:text-red-400',
+                                )}
+                              >
+                                {isCredit ? '+' : '−'}
+                                {formatMoney(tx.amount)}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {tx.kind === 'accrual' &&
+                                tx.periodFrom &&
+                                tx.periodTo ? (
+                                  <IconActionButton
+                                    label={t('payBreakdown.accrualDetail')}
+                                    onClick={() => openAccrualDetail(tx)}
+                                  >
+                                    <Eye className="size-3.5" />
+                                  </IconActionButton>
+                                ) : EDITABLE_PAYMENT_KINDS.has(tx.kind) ? (
+                                  <div className="flex items-center justify-end gap-0.5">
+                                    {canEditPayment && (
+                                      <IconActionButton
+                                        label={t('common.actions.edit')}
+                                        onClick={() => openEdit(tx)}
+                                      >
+                                        <Pencil className="size-3.5" />
+                                      </IconActionButton>
+                                    )}
+                                    {isAdmin && (
+                                      <IconActionButton
+                                        label={t('common.actions.delete')}
+                                        onClick={() =>
+                                          setDeleteTarget({
+                                            id: tx.id,
+                                            amount: tx.amount,
+                                            kind: tx.kind,
+                                          })
+                                        }
+                                      >
+                                        <Trash2 className="size-3.5 text-red-500" />
+                                      </IconActionButton>
+                                    )}
+                                  </div>
+                                ) : ADJUSTMENT_KINDS.has(tx.kind) &&
+                                  isAdmin ? (
+                                  <IconActionButton
+                                    label={t('common.actions.delete')}
+                                    onClick={() =>
+                                      setDeleteTarget({
+                                        id: tx.id,
+                                        amount: tx.amount,
+                                        kind: tx.kind,
+                                        paidInCash: tx.paidInCash ?? false,
+                                      })
+                                    }
+                                  >
+                                    <Trash2 className="size-3.5 text-red-500" />
+                                  </IconActionButton>
+                                ) : (
+                                  <span className="text-muted-foreground/40">
+                                    —
+                                  </span>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                  <div className="border-t border-border/60 px-4 py-3">
+                    <Pagination
+                      meta={ledgerMeta}
+                      onPageChange={setLedgerPage}
+                      onLimitChange={(limit) => {
+                        setLedgerLimit(limit);
+                        setLedgerPage(1);
+                      }}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </div>
+          )}
 
           <RecordEmployeePaymentDialog
             open={payOpen}
             onOpenChange={(v) => {
               setPayOpen(v);
-              if (!v) setEditPayment(null);
+              if (!v) {
+                setEditPayment(null);
+                setPayPrefill(null);
+              }
             }}
             workerId={data.workerId}
             workerName={data.workerName}
             balance={Number(data.balance)}
             reimbursable={Number(data.reimbursable)}
             payment={editPayment}
+            prefill={payPrefill}
           />
 
           {adjKind ? (
@@ -644,9 +733,13 @@ export function EmployeeAccountDetailPage() {
             }
             description={
               deleteTarget?.kind === 'bonus'
-                ? t('payroll.adjustment.deleteDescBonus', {
-                    amount: formatMoney(deleteTarget.amount),
-                  })
+                ? deleteTarget.paidInCash
+                  ? t('payroll.adjustment.deleteDescBonusPaid', {
+                      amount: formatMoney(deleteTarget.amount),
+                    })
+                  : t('payroll.adjustment.deleteDescBonus', {
+                      amount: formatMoney(deleteTarget.amount),
+                    })
                 : deleteTarget?.kind === 'penalty'
                   ? t('payroll.adjustment.deleteDescPenalty', {
                       amount: formatMoney(deleteTarget.amount),
@@ -663,6 +756,78 @@ export function EmployeeAccountDetailPage() {
           />
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * «Qoldiq qayerdan chiqdi» — kartalardagi sonlar QO'SHILMASDI.
+ *
+ * Formula `hisoblangan + cho'ntak chiqimlari − berilgan`, ekranda esa
+ * chiqimlar o'rniga «qoplab beriladigan» turardi. Odam kartalarni
+ * qo'shib ko'rib butunlay boshqa son olardi va qoldiqqa ishonmay
+ * qolardi. Shuning uchun hisob OCHIQ yoziladi.
+ */
+function BalanceBreakdown({
+  accrued,
+  pocketExpenses,
+  paid,
+  balance,
+  reimbursable,
+}: {
+  accrued: number;
+  pocketExpenses: number;
+  paid: number;
+  balance: number;
+  reimbursable: number;
+}) {
+  const { t } = useTranslation();
+  const companyOwes = balance > 0;
+  const zero = Math.abs(balance) < 0.01;
+
+  const term = (label: string, value: number) => (
+    <span className="inline-flex items-baseline gap-1.5 rounded-md bg-muted/70 px-2 py-1">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-sm font-semibold tabular-nums">
+        {formatMoney(value)}
+      </span>
+    </span>
+  );
+
+  return (
+    <div className="rounded-xl border border-border/70 bg-card px-4 py-3">
+      <p className="text-sm font-medium">
+        {t('payroll.accounts.balanceFormulaTitle')}
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-2 text-muted-foreground">
+        {term(t('payroll.accounts.accrued'), accrued)}
+        <span aria-hidden>+</span>
+        {term(t('payroll.accounts.expensesTitle'), pocketExpenses)}
+        <span aria-hidden>−</span>
+        {term(t('payroll.accounts.paid'), paid)}
+        <span aria-hidden>=</span>
+        <span className="inline-flex items-baseline gap-1.5 rounded-md bg-primary/10 px-2 py-1 text-primary">
+          <span className="text-xs">
+            {zero
+              ? t('payroll.accounts.balance')
+              : companyOwes
+                ? t('payroll.accounts.companyOwes')
+                : t('payroll.accounts.workerOwes')}
+          </span>
+          <span className="text-sm font-semibold tabular-nums">
+            {formatMoney(Math.abs(balance))}
+          </span>
+        </span>
+      </div>
+      {reimbursable > 0.009 ? (
+        // «Qoplab beriladigan» — alohida had EMAS, qoldiqning ichidagi
+        // ulush. Buni aytmasak u to'rtinchi qo'shiluvchidek ko'rinardi.
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+          {t('payroll.accounts.balanceFormulaReimbursable', {
+            amount: formatMoney(reimbursable),
+          })}
+        </p>
+      ) : null}
     </div>
   );
 }

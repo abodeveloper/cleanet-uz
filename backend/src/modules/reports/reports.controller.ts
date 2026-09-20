@@ -239,14 +239,19 @@ export class ReportsController {
   }
 
   @Get('workforce')
-  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER)
+  // Kassir xodimga pul beradi — «nima uchun shuncha?» degan savolga
+  // javob shu hisobotda. Yangi ma'lumot ochilmaydi: summalar allaqachon
+  // «Xodim hisoblari»da ko'rinadi.
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.CASHIER)
   @ApiOperation({ summary: 'Xodimlar: ish, rewash, haq (leaderboard)' })
   getWorkforce(@Query() query: ReportsQueryDto) {
     return this.reportsService.getWorkforce(query);
   }
 
   @Get('workforce/:workerId/lines')
-  @Roles(UserRole.COMPANY_ADMIN)
+  // Ro'yxatni ochgan rol tafsilotni ham ocha olishi kerak — ilgari
+  // menejer ro'yxatni ko'rar, qatorga bosganda esa 403 olardi.
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.CASHIER)
   @ApiOperation({
     summary: "Xodim: kun/xizmat bo'yicha buyurtma qatorlari (modal)",
   })
@@ -258,7 +263,9 @@ export class ReportsController {
   }
 
   @Get('workforce/:workerId/orders')
-  @Roles(UserRole.COMPANY_ADMIN)
+  // Ro'yxatni ochgan rol tafsilotni ham ocha olishi kerak — ilgari
+  // menejer ro'yxatni ko'rar, qatorga bosganda esa 403 olardi.
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.CASHIER)
   @ApiOperation({
     summary: 'Operator: kunlik ochilgan buyurtmalar (modal)',
   })
@@ -270,7 +277,9 @@ export class ReportsController {
   }
 
   @Get('workforce/:workerId/trips')
-  @Roles(UserRole.COMPANY_ADMIN)
+  // Ro'yxatni ochgan rol tafsilotni ham ocha olishi kerak — ilgari
+  // menejer ro'yxatni ko'rar, qatorga bosganda esa 403 olardi.
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.CASHIER)
   @ApiOperation({
     summary: 'Haydovchi: kunlik reyslar (modal)',
   })
@@ -282,7 +291,9 @@ export class ReportsController {
   }
 
   @Get('workforce/:workerId')
-  @Roles(UserRole.COMPANY_ADMIN)
+  // Ro'yxatni ochgan rol tafsilotni ham ocha olishi kerak — ilgari
+  // menejer ro'yxatni ko'rar, qatorga bosganda esa 403 olardi.
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.CASHIER)
   @ApiOperation({ summary: 'Bitta xodim tafsiloti' })
   getWorkforceDetail(
     @Param('workerId') workerId: string,

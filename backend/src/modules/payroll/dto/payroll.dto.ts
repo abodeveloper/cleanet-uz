@@ -10,6 +10,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  MaxLength,
   IsUUID,
   MinLength,
   Min,
@@ -21,8 +22,10 @@ import { PayrollPaymentType, StaffPenaltyType } from '../../../common/enums';
 import {
   PayModel,
   RewashPenaltyMode,
+  SELECTABLE_REWASH_MODES,
 } from '../../../entities/payroll-settings.entity';
 import { WageType } from '../../../entities/compensation-plan.entity';
+import { PayGroup } from '../../../entities/payroll.entity';
 import { PayrollAdjustmentType } from '../../../entities/payroll-adjustment.entity';
 
 export class UpdatePayrollSettingsDto {
@@ -101,10 +104,12 @@ export class UpdatePayrollSettingsDto {
 
   @ApiPropertyOptional({
     description: 'Qayta yuvish jarimasi usuli (kompaniya)',
-    enum: RewashPenaltyMode,
+    enum: SELECTABLE_REWASH_MODES,
   })
   @IsOptional()
-  @IsEnum(RewashPenaltyMode)
+  // Eski `rate_threshold` SAQLANGAN yozuvlarda uchraydi, lekin yangisini
+  // tanlab bo'lmaydi: u orqaga o'zgaradigan yagona qoida edi.
+  @IsIn(SELECTABLE_REWASH_MODES)
   rewashPenaltyMode?: RewashPenaltyMode;
 
   @ApiPropertyOptional({
@@ -133,8 +138,9 @@ export class UpdatePayrollSettingsDto {
   @Min(0)
   rewashFreeQuota?: number;
 
+  /** @deprecated Jarima qoidasi emas — hisobotdagi ko'rsatkich. */
   @ApiPropertyOptional({
-    description: 'rate_threshold: foiz chegarasi (masalan 5)',
+    description: 'Eskirgan: qaytarish foizi chegarasi (jarimaga ta’sir qilmaydi)',
   })
   @IsOptional()
   @Type(() => Number)
@@ -252,6 +258,14 @@ export class UpdateCompensationPlanDto {
   @IsBoolean()
   inheritRates?: boolean;
 
+  @ApiPropertyOptional({
+    description:
+      'false — faqat asosiy maosh; ish bo‘yicha foiz/stavka hisoblanmaydi',
+  })
+  @IsOptional()
+  @IsBoolean()
+  workRatesEnabled?: boolean;
+
   @ApiPropertyOptional({ enum: PayModel })
   @IsOptional()
   @IsEnum(PayModel)
@@ -320,6 +334,27 @@ export class UpdateCompensationPlanDto {
   @IsNumber()
   @Min(0)
   pendingBonus?: number;
+
+  /**
+   * Asosiy haq (oklad/kunlik) QAYSI KUNDAN amal qilsin — `YYYY-MM-DD`.
+   *
+   * Berilmasa: bugundan. Sanani ADMIN tanlaydi, chunki oshirish ko'pincha
+   * kelishilgan sanadan kuchga kiradi, tugma bosilgan kundan emas. Shu sana
+   * tufayli davr o'rtasida o'zgargan tarif o'sha kungacha bo'lgan kunlarni
+   * ESKI tarifda qoldiradi.
+   */
+  @ApiPropertyOptional({
+    description: "Asosiy haq qaysi kundan amal qiladi (YYYY-MM-DD)",
+  })
+  @IsOptional()
+  @IsISO8601()
+  baseEffectiveFrom?: string;
+
+  @ApiPropertyOptional({ description: "Tarif o'zgarishi izohi" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  baseRateNote?: string;
 }
 
 export class RecordPayrollAdjustmentDto {
@@ -438,6 +473,15 @@ export class PayrollPeriodQueryDto {
   @IsOptional()
   @IsUUID()
   workerId?: string;
+
+  /**
+   * To'lov guruhi: `monthly` — oklad oladiganlar (faqat to'liq oy),
+   * `work` — kunlik va «faqat ish». Berilmasa hamma xodim (eski mijoz).
+   */
+  @ApiPropertyOptional({ enum: PayGroup, description: "To'lov guruhi" })
+  @IsOptional()
+  @IsEnum(PayGroup)
+  payGroup?: PayGroup;
 
   /**
    * true (default) — davrdagi barcha haq (yopilgani ham).

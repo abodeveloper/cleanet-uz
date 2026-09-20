@@ -5,6 +5,7 @@ import {
   TrendingUp,
   Gift,
   TriangleAlert,
+  Info,
 } from 'lucide-react';
 import { MetricCard, SectionHeading } from '@/pages/dashboard/_components';
 import { GrowthPill } from '@/components/charts';
@@ -73,7 +74,7 @@ export function WorkerPayBreakdown({
   const showRewash = rewashApplicableForRole(data.role, data.rewashApplicable);
   const hasRewashAmount = showRewash && Number(c.rewashPenalty) > 0;
   const hasBonus = Number(c.payrollBonus) > 0;
-  const penaltyLines = showRewash ? (data.penaltyLines ?? []) : [];
+  const penaltyLines = hasRewashAmount ? (data.penaltyLines ?? []) : [];
 
   const baseHint =
     b.wageType === 'daily'
@@ -97,14 +98,20 @@ export function WorkerPayBreakdown({
         amount: formatMoney(data.rewashPenaltyFixed ?? 0),
         count: data.rewashCount ?? '0',
       })
-    : showRewash
-      ? t('payBreakdown.rewashNoneHint')
-      : undefined;
+    : undefined;
 
-  const metricCols = 3 + (hasBonus ? 1 : 0) + (showRewash ? 1 : 0) + (trailing ? 1 : 0);
+  const metricCols =
+    3 + (hasBonus ? 1 : 0) + (hasRewashAmount ? 1 : 0) + (trailing ? 1 : 0);
 
   return (
     <div className={cn('space-y-4', className)}>
+      <div className="flex gap-2.5 rounded-xl border border-border/50 bg-muted/25 px-3 py-2.5">
+        <Info className="mt-0.5 size-3.5 shrink-0 text-primary" />
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {t('payBreakdown.modelIntro')}
+        </p>
+      </div>
+
       <SectionHeading>{t('payBreakdown.accrualTitle')}</SectionHeading>
 
       <div
@@ -150,14 +157,12 @@ export function WorkerPayBreakdown({
             tone="green"
           />
         ) : null}
-        {showRewash ? (
+        {/* Faqat SUMMASI bor bo'lsa — izohi uchun `WorkerPayBreakdownDialog`
+            dagi bilan bir xil sabab. */}
+        {hasRewashAmount ? (
           <MetricCard
             label={t('payBreakdown.rewashPenalty')}
-            value={
-              hasRewashAmount
-                ? `−${formatMoney(c.rewashPenalty)}`
-                : formatMoney(0)
-            }
+            value={`−${formatMoney(c.rewashPenalty)}`}
             icon={TriangleAlert}
             tone="red"
             sub={penaltyHint}

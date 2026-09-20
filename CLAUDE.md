@@ -674,6 +674,59 @@ oynasi chegaralari (`MAX_REMINDER_LEAD_MINUTES` va h.k.), bruteforce
 oynasi/chegarasi (xavfsizlik), obuna ogohlantirish kunlari (platforma
 qoidasi), push token eskirishi, biznes vaqt mintaqasi.
 
+## Ish haqi davri — KUN chegarasi va tashib ketish (MUHIM)
+
+**Chegara — BIZNES KUNI (Toshkent), lahza emas.** Yagona manba:
+`common/utils/date-range.util.ts` → `businessDayEdge`, uni `parsePeriod`
+chaqiradi. Hisobotlardagi `resolveDateRange` ham shu ikki helper ustida
+(`startOfBusinessDay` / `endOfBusinessDay`) — ikkalasi bitta qoidaga
+bo'ysunadi.
+
+**Mijoz KALENDAR KUNINI yuboradi** (`2026-09-19`), `…T00:00:00` /
+`…T23:59:59` satrini EMAS. Ilgari shunday satr yuborilar, jarayon esa UTC da
+ishlagani uchun (`timezone.setup.ts`) chegara Toshkent yarim tuniga emas,
+ERTALABKI 05:00 ga tushardi. Oqibati to'rt joyda ko'rinardi: davr boshidagi
+00:00–05:00 ish kirmasdi, davr oxiridan keyingi 00:00–05:00 ish kirib ketardi,
+SALARY chiqimi (`spentAt = to`) bir kun keyinga yozilardi va ekranda oxirgi
+kun bir kun oldinga surilib ko'rinardi. Guardlar:
+`common/utils/business-day-edge.spec.ts` (backend) va
+`modules/payroll/period-boundary.spec.ts` (frontend — butun `frontend/src` da
+shu shakl qaytib kelmaganini tekshiradi).
+
+**Davr sanasi ekranda ham, qog'ozda ham ANIQ** — «Bugun/Ertaga» emas
+(`useFormatDate().formatDateAbsolute`). Nisbiy nom o'qilgan kunga bog'liq:
+imzolanadigan ro'yxatda «Davr: 1 sentabr — Ertaga» bo'lib chop etilgan qog'oz
+ertasiga qaysi kun haqida ekanini ayta olmaydi. Guard:
+`lib/format-date.absolute.spec.ts`.
+
+### Yopilgandan KEYIN tushgan haq yo'qolmaydi
+
+**O'zgaruvchi haq (m²/foiz) buyurtma YOPILGAN paytga bog'lanadi**
+(`ord.completedAt`), ish qilingan paytga emas: summa faqat o'shanda aniq
+bo'ladi. Shuning uchun yopish preview'ida (`includePaid = false`) so'rovda
+PASTKI CHEGARA ATAYLAB YO'Q — faqat `paidAt IS NULL` va
+`completedAt <= to`. Ya'ni qachondir o'tib ketgan, hali to'lanmagan ish
+keyingi yopishda o'zi tushadi. Uchala manbada ham shunday: yuvish/qadoqlash
+(`work_log.paidAt`), haydovchi (`pickup/deliveryPayrollId`), operator
+(`operatorPayrollId`). Bu ustunlarni yangi shox yozsang ham tekshir —
+ularsiz ish ikki marta to'lanadi.
+
+`includePaid = true` (ko'rish/hisobot) esa aksincha, qat'iy oyna:
+`completedAt BETWEEN from AND to`.
+
+**Yakunlanmagan buyurtma yopishga kirmaydi va bu KO'RSATILADI** —
+`getPendingCompletionStats` yopish ekranida «N ta buyurtmada ish bor, lekin
+hali yetkazilmagan» deb ogohlantiradi. Ogohlantirishni olib tashlama: aks
+holda odam yopgach haq qayerga ketganini bilmay qoladi.
+
+**Kunlik asosiy haq esa KUN bo'yicha va faqat BIR MARTA.** U buyurtma
+yopilishidan mustaqil (`collectDailyActivityDays` — yuvuvchida
+`work_log.completedAt`, haydovchida `pickedUpAt`/`deliveredAt`, operatorda
+`createdAt`), lekin `markDay` allaqachon yopilgan davr kunlarini o'tkazib
+yuboradi (`isBusinessDayCovered`) — ikki marta to'lamaslik uchun. Oqibati:
+kun yopilgandan KEYIN o'sha kunga birinchi ish yozuvi tushsa, o'sha kunning
+kunlik bazasi olinmay qoladi. Shu sababdan davr kun OXIRIDA yopiladi.
+
 ## Ichki tartib-qoidalar — MAZMUN, sozlama emas (MUHIM)
 
 `/rules` — korxonaning ichki tartib-qoidalari va xodim vazifalari. Xodim

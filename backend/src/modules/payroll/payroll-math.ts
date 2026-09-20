@@ -1,0 +1,235 @@
+import { roundMoney } from '../../common/utils/money.util';
+
+/**
+ * Ish haqi / xodim hisobi — sof pul formulalari.
+ * Servis SQL yig‘adi; yakuniy raqam SHU yerda. Golden testlar shu modulni tekshiradi.
+ */
+
+/** Yopish qatori: asosiy + o‘zgaruvchi + mukofot − jarima (manfiy bo‘lmasin). */
+export function computeEarnedAmount(input: {
+  baseAmount: number;
+  variableAmount: number;
+  bonusAmount: number;
+  penaltyAmount: number;
+}): number {
+  return Math.max(
+    0,
+    roundMoney(
+      input.baseAmount +
+        input.variableAmount +
+        input.bonusAmount -
+        input.penaltyAmount,
+    ),
+  );
+}
+
+/**
+ * Ish haqidan OSHIB ketgan jarima qatorlarini ajratadi — to'lash
+ * mumkin bo'lganlari qaytariladi, qolgani keyingi davrga qoladi.
+ *
+ * Nega kerak: `computeEarnedAmount` natijani 0 ga qisadi, ya'ni ortiqcha
+ * jarima undirilmay qolardi-yu, ish yozuvi baribir «ushlangan» deb
+ * muhrlanardi — 150 000 ish haqi va 200 000 jarimada 50 000 shunchaki
+ * yo'qolardi. Kechish jarimasi ilgari ham shunday kutardi; endi qoida
+ * ikkala jarima uchun bir xil.
+ *
+ * Qator BUTUNLIGICHA olinadi yoki umuman olinmaydi: ish yozuvi
+ * «yarim ushlangan» bo'la olmaydi (`penalty_payroll_id` — bitta ustun).
+ * Shu sababli birinchi sig'magan qatorda TO'XTAYMIZ, arzonrog'ini
+ * izlab o'tib ketmaymiz: aks holda navbat buzilib, eski jarima
+ * yangisidan keyin qolib ketardi.
+ */
+export function affordablePenaltyLines<T extends { amount: number }>(
+  gross: number,
+  lines: T[],
+): T[] {
+  let remaining = Math.max(0, gross);
+  const kept: T[] = [];
+  for (const line of lines) {
+    if (remaining + 0.01 < line.amount) break;
+    remaining -= line.amount;
+    kept.push(line);
+  }
+  return kept;
+}
+
+/** Kunlik oklad: tarif × ishlangan kunlar. */
+export function computeDailyBase(dailyRate: number, workDays: number): number {
+  if (dailyRate <= 0 || workDays <= 0) return 0;
+  return roundMoney(dailyRate * workDays);
+}
+
+/**
+ * Oylik okladni davr kunlariga mutanosib.
+ * `uncoveredDays` berilsa — yopilmagan kunlar; aks holda `periodDays`.
+ */
+export function prorateMonthlyBase(input: {
+  monthlySalary: number;
+  days: number;
+  daysInMonth: number;
+}): number {
+  if (input.monthlySalary <= 0 || input.days <= 0 || input.daysInMonth <= 0) {
+    return 0;
+  }
+  const ratio = Math.min(input.days / input.daysInMonth, 1);
+  return roundMoney(input.monthlySalary * ratio);
+}
+
+/**
+ * Xodim hisobi qoldig‘i.
+ * accrued = yopilgan payroll + (mukofot − jarima adjustments)
+ * balance = accrued + cho‘ntak chiqim − to‘lovlar
+ * > 0 korxona qarzdor; < 0 xodim qarzdor.
+ */
+export function computeAccountBalance(input: {
+  accrued: number;
+  employeeExpenses: number;
+  paid: number;
+}): number {
+  return roundMoney(
+    input.accrued + input.employeeExpenses - input.paid,
+  );
+}
+
+/** `YYYY-MM-DD` → `YYYY-MM`. */
+function monthOf(dayKey: string): string {
+  return dayKey.slice(0, 7);
+}
+
+/** `YYYY-MM-DD` tegishli oydagi kunlar soni. */
+function daysInMonthOf(dayKey: string): number {
+  const [y, m] = dayKey.split('-').map(Number);
+  return new Date(Date.UTC(y!, m!, 0)).getUTCDate();
+}
+
+/** Asosiy haqning bir xil tarifli bo'lagi. */
+export interface BaseDay {
+  key: string;
+  /** 'monthly' | 'daily' | 'none' */
+  wageType: string;
+  baseMonthly: number;
+  dailyRate: number;
+  /** Kunlik uchun: shu kunda ish yozuvi bormi. */
+  worked: boolean;
+}
+
+export interface BaseSegmentResult {
+  from: string;
+  to: string;
+  wageType: string;
+  rate: number;
+  days: number;
+  amount: number;
+}
+
+/**
+ * Asosiy haq — tarif DAVR ICHIDA o'zgarganda.
+ *
+ * Kunlar bir xil tarifli bo'laklarga bo'linadi va har bo'lak alohida
+ * hisoblanadi: kunlikda o'sha bo'lakdagi ISHLANGAN kunlar × o'sha tarif,
+ * oylikda esa bo'lak kunlari oy kunlariga mutanosib.
+ *
+ * Ilgari tarif versiyalanmasdi va butun davr OXIRGI tarif bilan hisoblanardi:
+ * 10-sentabrda 100 000 dan 150 000 ga oshirilgan kunlik xodim 1–19 davri uchun
+ * 19 kunning hammasini 150 000 dan olardi (450 000 ortiqcha); tarif
+ * pasaytirilganda esa allaqachon ishlab bo'lgan kunlari uchun kam olardi.
+ *
+ * `days` kunlar O'SISH tartibida bo'lishi kutiladi.
+ */
+export function computeBaseSegments(input: {
+  days: BaseDay[];
+}): { amount: number; segments: BaseSegmentResult[] } {
+  const { days } = input;
+  const segments: BaseSegmentResult[] = [];
+  let total = 0;
+
+  let i = 0;
+  while (i < days.length) {
+    const head = days[i]!;
+    let j = i;
+    while (
+      j + 1 < days.length &&
+      days[j + 1]!.wageType === head.wageType &&
+      days[j + 1]!.baseMonthly === head.baseMonthly &&
+      days[j + 1]!.dailyRate === head.dailyRate &&
+      // Oylik oklad OY birligida o'lchanadi, shuning uchun oy chegarasi ham
+      // bo'lak chegarasi: har oy o'z uzunligiga mutanosiblanadi. Ilgari butun
+      // davr BOSHLANISH oyining uzunligi bilan hisoblanar va natija 1 oyga
+      // QISILARDI — ikki oylik davr bitta oylik oklad berardi.
+      (head.wageType !== 'monthly' ||
+        monthOf(days[j + 1]!.key) === monthOf(head.key))
+    ) {
+      j += 1;
+    }
+    const slice = days.slice(i, j + 1);
+
+    let amount = 0;
+    let count = 0;
+    if (head.wageType === 'daily' && head.dailyRate > 0) {
+      count = slice.filter((d) => d.worked).length;
+      amount = computeDailyBase(head.dailyRate, count);
+    } else if (head.wageType === 'monthly' && head.baseMonthly > 0) {
+      count = slice.length;
+      amount = prorateMonthlyBase({
+        monthlySalary: head.baseMonthly,
+        days: count,
+        daysInMonth: daysInMonthOf(head.key),
+      });
+    }
+
+    if (amount > 0 || count > 0) {
+      segments.push({
+        from: slice[0]!.key,
+        to: slice[slice.length - 1]!.key,
+        wageType: head.wageType,
+        rate: head.wageType === 'daily' ? head.dailyRate : head.baseMonthly,
+        days: count,
+        amount,
+      });
+    }
+    total += amount;
+    i = j + 1;
+  }
+
+  return { amount: roundMoney(total), segments };
+}
+
+/**
+ * Asosiy haq qaysi kundan amal qilishini TUR bo'yicha normallashtiradi.
+ *
+ * - **Oylik oklad** — oy birligida o'lchanadi, shuning uchun sana o'sha oyning
+ *   BIRINCHI kuniga keltiriladi: «shu oydan» yoki «keyingi oydan». Okladni
+ *   «12-sentabrdan» o'zgartirish amalda uchramaydi va oyni ikkiga bo'lib,
+ *   mutanosiblash qoidasini tushunib bo'lmas qilib qo'yardi.
+ * - **Kunlik tarif** — aynan KUN bo'yicha, chunki u har ish kuni uchun
+ *   alohida qo'llanadi va o'rtada o'zgarishi odatiy hol.
+ *
+ * Server mijozga ishonmaydi: oylikda kun berilsa ham oy boshiga keltiriladi.
+ */
+export function normalizeBaseEffectiveFrom(
+  wageType: string,
+  dayKey: string,
+): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayKey);
+  if (!match) return dayKey;
+  return wageType === 'monthly'
+    ? `${match[1]}-${match[2]}-01`
+    : dayKey;
+}
+
+/**
+ * Davr OY chegarasiga tushadimi: boshi oyning 1-kuni, oxiri oyning
+ * oxirgi kuni.
+ *
+ * Oklad oy birligida o'lchanadi, shuning uchun oylik guruh faqat shunday
+ * oraliqda yopiladi. Aks holda okladchi oy o'rtasida «yarim oylik» bilan
+ * qolar va keyingi yopishgacha qolgan qismini kutardi.
+ */
+export function isMonthAligned(fromKey: string, toKey: string): boolean {
+  const from = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fromKey);
+  const to = /^(\d{4})-(\d{2})-(\d{2})$/.exec(toKey);
+  if (!from || !to) return false;
+  if (from[3] !== '01') return false;
+  const lastDay = new Date(Date.UTC(Number(to[1]), Number(to[2]), 0)).getUTCDate();
+  return Number(to[3]) === lastDay;
+}

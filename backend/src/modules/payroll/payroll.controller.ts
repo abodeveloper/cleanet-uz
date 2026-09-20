@@ -27,11 +27,14 @@ import {
   VoidPayrollDto,
 } from './dto/payroll.dto';
 import { PayrollService } from './payroll.service';
+import { RequiresAction } from '../../common/decorators/requires-action.decorator';
+import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
+import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 
 @ApiTags('Ish haqi')
 @ApiBearerAuth()
 @Controller('payroll')
-@UseGuards(RolesGuard)
+@UseGuards(RolesGuard, ActionPermissionGuard)
 export class PayrollController {
   constructor(private readonly payrollService: PayrollService) { }
 
@@ -70,21 +73,36 @@ export class PayrollController {
     return this.payrollService.getCompensationPlan(workerId);
   }
 
+  @Get('plans/:workerId/base-rates')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({
+    summary: "Xodimning asosiy tarif tarixi (oklad/kunlik)",
+  })
+  baseRates(@Param('workerId') workerId: string) {
+    return this.payrollService.getBaseRateHistory(workerId);
+  }
+
   @Put('plans/:workerId')
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Xodim kompensatsiya rejasini yangilash' })
   updatePlan(
     @Param('workerId') workerId: string,
     @Body() dto: UpdateCompensationPlanDto,
+    @CurrentUser() user: AuthUser,
   ) {
-    return this.payrollService.updateCompensationPlan(workerId, dto);
+    return this.payrollService.updateCompensationPlan(workerId, dto, user);
   }
 
   @Get('preview')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
   @ApiOperation({ summary: "Davr bo'yicha oldindan hisoblash (to'lanmagan)" })
   preview(@Query() query: PayrollPeriodQueryDto) {
-    return this.payrollService.preview(query.from, query.to, query.workerId);
+    return this.payrollService.preview(
+      query.from,
+      query.to,
+      query.workerId,
+      query.payGroup,
+    );
   }
 
   @Get('workers/:workerId/breakdown')
@@ -106,8 +124,27 @@ export class PayrollController {
     );
   }
 
+  @Get('workers/:workerId/activity-days')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({
+    summary:
+      'Xodim ish qayd etilgan kunlari (kalendar/jadval — davomat emas)',
+  })
+  workerActivityDays(
+    @Param('workerId') workerId: string,
+    @Query() query: PayrollPeriodQueryDto,
+  ) {
+    return this.payrollService.getWorkerActivityDays(
+      workerId,
+      query.from,
+      query.to,
+    );
+  }
+
   @Post('finalize')
-  @Roles(UserRole.COMPANY_ADMIN)
+  // Kim yopishi KORXONA sozlamasidan: kichik sexda kassirning o'zi
+  // yopadi, kattarog'ida rahbar. Default — faqat rahbar.
+  @RequiresAction(COMPANY_ACTIONS.PAYROLL_CLOSE)
   @ApiOperation({
     summary: 'Oylikni yopish — davr yoki yakka xodim (xarajat yaraladi)',
   })
@@ -120,9 +157,12 @@ export class PayrollController {
       query.to,
       user,
       query.workerId,
+      query.payGroup,
     );
   }
 
+  // Bekor qilish ATAYLAB rahbarda qoladi: yopish — odatiy ish, bekor
+  // qilish esa moliyaviy yozuvni orqaga qaytarish (nazorat amali).
   @Post(':id/void')
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Yopilgan oylikni audit bilan bekor qilish' })
@@ -238,6 +278,16 @@ export class PayrollController {
   @ApiOperation({ summary: 'Bitta xodim hisobi tafsiloti' })
   getAccount(@Param('workerId') workerId: string) {
     return this.payrollService.getAccount(workerId);
+  }
+
+  @Get('accounts/:workerId/penalties')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({
+    summary:
+      'Xodim jarimalari (kechish, qayta yuvish, qo‘lda, Click) — hisob tafsiloti',
+  })
+  getAccountPenalties(@Param('workerId') workerId: string) {
+    return this.payrollService.getMyPenalties(workerId);
   }
 
   @Post('payments')

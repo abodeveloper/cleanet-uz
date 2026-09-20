@@ -33,6 +33,48 @@ function endOfBusinessDay(year: number, month: number, day: number): Date {
 }
 
 /**
+ * Qiymat qaysi BIZNES KUNIGA tegishli ekanini aniqlaydi va o'sha kunning
+ * chetini (Toshkent 00:00:00.000 / 23:59:59.999) UTC da qaytaradi.
+ *
+ * Uch xil kirish bo'lishi mumkin va uchalasi ham BITTA savolga keladi —
+ * «foydalanuvchi qaysi kunni tanlagan?»:
+ *  - `2026-09-19`            — kalendar kun (afzal shakl);
+ *  - `2026-09-19T23:59:59`   — mintaqasiz satr (eski mijoz). Soat E'TIBORGA
+ *                              OLINMAYDI: u mijoz o'ylab qo'shgan kun oxiri,
+ *                              mintaqa emas. Aynan shu satr `new Date()` bilan
+ *                              o'qilgani uchun davr 5 soatga surilgan edi;
+ *  - `2026-09-19T18:59:59Z`  — haqiqiy instant: Toshkent devor soatiga
+ *                              o'tkazilib, o'sha kun olinadi.
+ *
+ * Yaroqsiz qiymatda `null`.
+ */
+export function businessDayEdge(
+  value: string | Date,
+  edge: 'start' | 'end',
+): Date | null {
+  const pick = (y: number, m: number, d: number) =>
+    edge === 'start'
+      ? startOfBusinessDay(y, m, d)
+      : endOfBusinessDay(y, m, d);
+
+  if (typeof value === 'string') {
+    // Mintaqa BELGISIZ shakl (kun, yoki kun + soat) — kun to'g'ridan-to'g'ri olinadi.
+    const naive =
+      /^(\d{4})-(\d{2})-(\d{2})(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)?$/.exec(
+        value,
+      );
+    if (naive) {
+      return pick(Number(naive[1]), Number(naive[2]) - 1, Number(naive[3]));
+    }
+  }
+
+  const instant = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(instant.getTime())) return null;
+  const wall = toBusinessWallClock(instant);
+  return pick(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate());
+}
+
+/**
  * DateRangeQueryDto (period yoki custom dateFrom/dateTo) asosida UTC oraliqni
  * biznes vaqt mintaqasida hisoblaydi. Davr berilmasa null qaytaradi (filtr yo'q).
  */

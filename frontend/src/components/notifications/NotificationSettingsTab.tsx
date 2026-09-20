@@ -247,12 +247,10 @@ export function NotificationSettingsTab({ active }: { active: boolean }) {
         onToggle={toggle}
       />
 
-      <div className="flex justify-end">
-        <Button onClick={() => void handleSave()} disabled={update.isPending}>
-          {update.isPending && <Loader2 className="size-4 animate-spin" />}
-          {t('notificationSettings.save')}
-        </Button>
-      </div>
+      <Button onClick={() => void handleSave()} disabled={update.isPending}>
+        {update.isPending && <Loader2 className="size-4 animate-spin" />}
+        {t('notificationSettings.save')}
+      </Button>
     </div>
   );
 }

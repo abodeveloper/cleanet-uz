@@ -1,14 +1,23 @@
 import { useMemo, useState } from 'react';
-import { Eye, HandCoins, Receipt, Wallet } from 'lucide-react';
+import {
+  Eye,
+  HandCoins,
+  Receipt,
+  ReceiptText,
+  SearchX,
+  Wallet,
+} from 'lucide-react';
 import {
   PageHeader,
   LoadingState,
+  EmptyState,
   ListToolbar,
   IconActionButton,
 } from '@/components/common';
 import { FinanceSummaryCard } from '@/pages/finance/FinanceSummaryCard';
 import { SectionHeading } from '@/pages/dashboard/_components';
 import { WorkerPayBreakdownDialog } from '@/components/payroll/WorkerPayBreakdownDialog';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import {
   Table,
@@ -24,10 +33,16 @@ import { useMyAccount, type AccountTransaction } from '@/modules/payroll';
 import { cn, formatMoney } from '@/lib/utils';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
+import { toDateLocalValue } from '@/lib/format-date';
 
 const CREDIT_KINDS = new Set(['accrual', 'expense_due', 'bonus']);
 const ADJUSTMENT_KINDS = new Set(['bonus', 'penalty']);
-const PAYMENT_KINDS = new Set(['advance', 'settlement', 'reimbursement']);
+const PAYMENT_KINDS = new Set([
+  'advance',
+  'settlement',
+  'reimbursement',
+  'bonus_payout',
+]);
 
 type LedgerFilter = '' | 'accrual' | 'adjustment' | 'payment' | 'expense';
 
@@ -41,6 +56,8 @@ const TX_BADGE: Record<string, string> = {
   advance: 'bg-sky-100 text-sky-800 dark:bg-sky-950/50 dark:text-sky-300',
   settlement:
     'bg-violet-100 text-violet-800 dark:bg-violet-950/50 dark:text-violet-300',
+  bonus_payout:
+    'bg-teal-100 text-teal-800 dark:bg-teal-950/50 dark:text-teal-300',
   reimbursement:
     'bg-orange-100 text-orange-900 dark:bg-orange-950/50 dark:text-orange-300',
   penalty: 'bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300',
@@ -103,8 +120,10 @@ export function MyAccountSelfPage() {
   const openAccrual = (tx: AccountTransaction) => {
     if (!tx.periodFrom || !tx.periodTo) return;
     setPeriod({
-      fromIso: `${String(tx.periodFrom).slice(0, 10)}T00:00:00`,
-      toIso: `${String(tx.periodTo).slice(0, 10)}T23:59:59`,
+      // Chegara Toshkent yarim tunida, ya'ni davr boshi UTC da OLDINGI kun
+      // bo'lib turadi — xom `slice(0, 10)` bir kun orqaga surib yuborardi.
+      fromIso: toDateLocalValue(tx.periodFrom),
+      toIso: toDateLocalValue(tx.periodTo),
     });
   };
 
@@ -261,143 +280,157 @@ export function MyAccountSelfPage() {
               />
             ) : null}
 
-            <Card>
-              <CardContent className="p-0">
-                {account.data.transactions.length === 0 ? (
-                  <p className="py-10 text-center text-sm text-muted-foreground">
-                    {t('payroll.accounts.noTx')}
-                  </p>
-                ) : filtered.length === 0 ? (
-                  <p className="py-10 text-center text-sm text-muted-foreground">
-                    {t('common.search.noResults')}
-                  </p>
-                ) : (
-                  <>
-                    <div className="overflow-x-auto">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>{t('payroll.accounts.date')}</TableHead>
-                            <TableHead>{t('payroll.accounts.type')}</TableHead>
-                            <TableHead>{t('payroll.accounts.note')}</TableHead>
-                            <TableHead className="text-right">
-                              {t('payroll.accounts.amount')}
-                            </TableHead>
-                            <TableHead className="w-12" />
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {paged.map((tx) => {
-                            const credit = CREDIT_KINDS.has(tx.kind);
-                            const isAccrual =
-                              tx.kind === 'accrual' &&
-                              !!tx.periodFrom &&
-                              !!tx.periodTo;
-                            return (
-                              <TableRow key={tx.id}>
-                                <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                                  {formatDateTime(tx.date)}
-                                </TableCell>
-                                <TableCell>
-                                  <span
-                                    className={cn(
-                                      'inline-flex rounded-md px-2 py-0.5 text-xs font-medium',
-                                      TX_BADGE[tx.kind] ?? 'bg-muted',
-                                    )}
-                                  >
-                                    {t(`payroll.accounts.${tx.kind}`)}
-                                  </span>
-                                </TableCell>
-                                <TableCell className="max-w-[360px]">
-                                  {isAccrual ? (
-                                    <button
-                                      type="button"
-                                      className="space-y-1.5 text-left"
-                                      onClick={() => openAccrual(tx)}
-                                    >
-                                      <p className="font-medium text-foreground">
-                                        {`${formatDate(tx.periodFrom!)} — ${formatDate(tx.periodTo!)}`}
-                                      </p>
-                                      <div className="flex flex-wrap gap-1.5">
-                                        <span className="inline-flex rounded-md bg-muted/80 px-1.5 py-0.5 text-[11px] tabular-nums">
-                                          {t('payroll.table.base')}{' '}
-                                          {formatMoney(tx.baseAmount ?? 0)}
-                                        </span>
-                                        <span className="inline-flex rounded-md bg-violet-500/10 px-1.5 py-0.5 text-[11px] tabular-nums text-violet-700 dark:text-violet-400">
-                                          {t('payroll.table.variable')}{' '}
-                                          {formatMoney(tx.variableAmount ?? 0)}
-                                        </span>
-                                        {Number(tx.bonusAmount) > 0 ? (
-                                          <span className="inline-flex rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] tabular-nums text-emerald-700 dark:text-emerald-400">
-                                            {t('payroll.table.bonus')}{' '}
-                                            {formatMoney(tx.bonusAmount!)}
-                                          </span>
-                                        ) : null}
-                                        {Number(tx.penaltyAmount) > 0 ? (
-                                          <span className="inline-flex rounded-md bg-red-500/10 px-1.5 py-0.5 text-[11px] tabular-nums text-red-600">
-                                            {t('payroll.table.penalty')} −
-                                            {formatMoney(tx.penaltyAmount!)}
-                                          </span>
-                                        ) : null}
-                                      </div>
-                                      <p className="text-[11px] text-primary">
-                                        {t('payBreakdown.accrualDetail')} →
-                                      </p>
-                                    </button>
-                                  ) : (
-                                    <span className="text-sm text-muted-foreground">
-                                      {tx.note ?? '—'}
-                                    </span>
-                                  )}
-                                </TableCell>
-                                <TableCell
+            {account.data.transactions.length === 0 ? (
+              <EmptyState
+                icon={ReceiptText}
+                title={t('payroll.accounts.noTx')}
+                description={t('myAccountSelf.noTxHint')}
+              />
+            ) : filtered.length === 0 ? (
+              <EmptyState
+                icon={SearchX}
+                title={t('common.emptyFiltered.title')}
+                description={t('common.emptyFiltered.description')}
+                action={
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setSearch('');
+                      setFilter('');
+                      setPage(1);
+                    }}
+                  >
+                    {t('common.filters.clear')}
+                  </Button>
+                }
+              />
+            ) : (
+              <Card>
+                <CardContent className="p-0">
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>{t('payroll.accounts.date')}</TableHead>
+                          <TableHead>{t('payroll.accounts.type')}</TableHead>
+                          <TableHead>{t('payroll.accounts.note')}</TableHead>
+                          <TableHead className="text-right">
+                            {t('payroll.accounts.amount')}
+                          </TableHead>
+                          <TableHead className="w-12" />
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {paged.map((tx) => {
+                          const credit = CREDIT_KINDS.has(tx.kind);
+                          const isAccrual =
+                            tx.kind === 'accrual' &&
+                            !!tx.periodFrom &&
+                            !!tx.periodTo;
+                          return (
+                            <TableRow key={tx.id}>
+                              <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                                {formatDateTime(tx.date)}
+                              </TableCell>
+                              <TableCell>
+                                <span
                                   className={cn(
-                                    'text-right font-semibold tabular-nums',
-                                    credit
-                                      ? 'text-emerald-600 dark:text-emerald-400'
-                                      : 'text-red-600 dark:text-red-400',
+                                    'inline-flex rounded-md px-2 py-0.5 text-xs font-medium',
+                                    TX_BADGE[tx.kind] ?? 'bg-muted',
                                   )}
                                 >
-                                  {credit ? '+' : '−'}
-                                  {formatMoney(tx.amount)}
-                                </TableCell>
-                                <TableCell className="text-right">
-                                  {isAccrual ? (
-                                    <IconActionButton
-                                      label={t('payBreakdown.accrualDetail')}
-                                      onClick={() => openAccrual(tx)}
-                                    >
-                                      <Eye className="size-3.5" />
-                                    </IconActionButton>
-                                  ) : null}
-                                </TableCell>
-                              </TableRow>
-                            );
-                          })}
-                        </TableBody>
-                      </Table>
-                    </div>
-                    <div className="border-t border-border/60 px-4 py-3">
-                      <Pagination
-                        meta={{
-                          total: filtered.length,
-                          page: safePage,
-                          limit,
-                          totalPages,
-                          hasNextPage: safePage < totalPages,
-                          hasPrevPage: safePage > 1,
-                        }}
-                        onPageChange={setPage}
-                        onLimitChange={(l) => {
-                          setLimit(l);
-                          setPage(1);
-                        }}
-                      />
-                    </div>
-                  </>
-                )}
-              </CardContent>
-            </Card>
+                                  {t(`payroll.accounts.${tx.kind}`)}
+                                </span>
+                              </TableCell>
+                              <TableCell className="max-w-[360px]">
+                                {isAccrual ? (
+                                  <button
+                                    type="button"
+                                    className="space-y-1.5 text-left"
+                                    onClick={() => openAccrual(tx)}
+                                  >
+                                    <p className="font-medium text-foreground">
+                                      {`${formatDate(tx.periodFrom!)} — ${formatDate(tx.periodTo!)}`}
+                                    </p>
+                                    <div className="flex flex-wrap gap-1.5">
+                                      <span className="inline-flex rounded-md bg-muted/80 px-1.5 py-0.5 text-[11px] tabular-nums">
+                                        {t('payroll.table.base')}{' '}
+                                        {formatMoney(tx.baseAmount ?? 0)}
+                                      </span>
+                                      <span className="inline-flex rounded-md bg-violet-500/10 px-1.5 py-0.5 text-[11px] tabular-nums text-violet-700 dark:text-violet-400">
+                                        {t('payroll.table.variable')}{' '}
+                                        {formatMoney(tx.variableAmount ?? 0)}
+                                      </span>
+                                      {Number(tx.bonusAmount) > 0 ? (
+                                        <span className="inline-flex rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[11px] tabular-nums text-emerald-700 dark:text-emerald-400">
+                                          {t('payroll.table.bonus')}{' '}
+                                          {formatMoney(tx.bonusAmount!)}
+                                        </span>
+                                      ) : null}
+                                      {Number(tx.penaltyAmount) > 0 ? (
+                                        <span className="inline-flex rounded-md bg-red-500/10 px-1.5 py-0.5 text-[11px] tabular-nums text-red-600">
+                                          {t('payroll.table.penalty')} −
+                                          {formatMoney(tx.penaltyAmount!)}
+                                        </span>
+                                      ) : null}
+                                    </div>
+                                    <p className="text-[11px] text-primary">
+                                      {t('payBreakdown.accrualDetail')} →
+                                    </p>
+                                  </button>
+                                ) : (
+                                  <span className="text-sm text-muted-foreground">
+                                    {tx.note ?? '—'}
+                                  </span>
+                                )}
+                              </TableCell>
+                              <TableCell
+                                className={cn(
+                                  'text-right font-semibold tabular-nums',
+                                  credit
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : 'text-red-600 dark:text-red-400',
+                                )}
+                              >
+                                {credit ? '+' : '−'}
+                                {formatMoney(tx.amount)}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {isAccrual ? (
+                                  <IconActionButton
+                                    label={t('payBreakdown.accrualDetail')}
+                                    onClick={() => openAccrual(tx)}
+                                  >
+                                    <Eye className="size-3.5" />
+                                  </IconActionButton>
+                                ) : null}
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                  <div className="border-t border-border/60 px-4 py-3">
+                    <Pagination
+                      meta={{
+                        total: filtered.length,
+                        page: safePage,
+                        limit,
+                        totalPages,
+                        hasNextPage: safePage < totalPages,
+                        hasPrevPage: safePage > 1,
+                      }}
+                      onPageChange={setPage}
+                      onLimitChange={(l) => {
+                        setLimit(l);
+                        setPage(1);
+                      }}
+                    />
+                  </div>
+                </CardContent>
+              </Card>
+            )}
           </div>
 
           <WorkerPayBreakdownDialog

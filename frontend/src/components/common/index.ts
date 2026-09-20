@@ -1,3 +1,4 @@
+export { MonthSelect } from './MonthSelect';
 export {
   PageHeader,
   StatCard,

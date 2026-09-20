@@ -791,19 +791,41 @@ Faqat approved chiqimlar sof foyda/hisobotga kiritiladi.
     content: `
 Ish haqi roli/rejasiga bog‘liq (yagona katalog — role-pay):
 - Asosiy maosh: oylik, kunlik; ba’zi rollarda «Faqat ish» (asosiy yo‘q)
+- Kunlik asosiy: ishlangan kun bo‘yicha (buyurtma yetkazilishini KUTMAYDI).
+  Sex/joyida/menejer — yuvish/qadoqlash yozuvi kuni; haydovchi — olib
+  kelish/yetkazish amal kuni; operator — buyurtma ochilgan kun; kassir/rahbar —
+  davr kalendar kunlari. Ish bo‘yicha foiz/stavka esa faqat COMPLETED buyurtmada.
+  Xodim sahifasi «Ish kunlari» tabida oy kalendari + kunlar jadvali bor
+  («Ish qayd etilgan kunlar» — davomat emas). «Ish haqi» tabida faqat
+  kompensatsiya rejasi (maosh/tarif) sozlanadi. KPI/sifat statistikasi
+  alohida: Hisobotlar → Xodimlar → xodim (/reports/workforce/:id);
+  xodim sahifasidan «Ish statistikasi» havolasi ochadi.
+- Yuvuvchi / qadoqlovchi / joyida / haydovchi / operator / menejer: «Ish bo‘yicha haq» o‘chirilsa FAQAT oylik yoki kunlik — ish foizi/stavkasi hisoblanmaydi
 - Yuvuvchi / qadoqlovchi / joyida: ixtiyoriy asosiy + birlik stavkasi yoki narx ulushi; shaxsiy override mumkin
 - Menejer: asosiy maosh bo‘lishi mumkin; yuvish VA qadoqlash work_log orqali alohida haq (tarif ish tomoniga qarab)
 - Haydovchi: asosiy + olib kelish/yetkazish foizi (yakunlangan buyurtma summasidan)
 - Operator: asosiy + komissiya / dona haqi (+ min buyurtma)
 - Kassir: FAQAT oylik yoki kunlik — ish/buyurtma foizi yo‘q
-- Rahbar: asosan oylik/kunlik; sexda ishlasa kompaniya tarifidan (rejada sozlanmaydi)
+- Rahbar: FAQAT oylik yoki kunlik (BASE_ONLY) — sex/buyurtma foizi yo‘q;
+  sexda ishlasa ham ish bo‘yicha haq hisoblanmaydi
 Turlari: avans, hisob-kitob, reimbursement (chiqim qoplash).
 Qayta yuvish (rewash) jarimasi reja yoqilgan bo‘lsa ajratilishi mumkin.
 
-Davr (period) modeli MUHIM:
-- Ish haqi davr bo‘yicha hisoblanadi. Davrni YOPISH — hisoblashning majburiy qadami (ixtiyoriy emas).
-- Admin davrni yopadi → o‘sha davr summalari qotib qoladi (freeze) va to‘lovga tayyor bo‘ladi.
-- Yopilgan davrni qayta ochish cheklangan.
+Davr (period) modeli MUHIM — IKKI QADAM:
+1) «Ish haqi»da davrni YOPISH — hisoblash (freeze). Yopilmagan summa
+   «Xodim hisoblari»da KO‘RINMAYDI.
+2) «Xodim hisoblari»da TO‘LASH — avans / hisob-kitob / qoplash.
+Yopish ≠ naqd berish. Davrni KIM yopishi korxona sozlamasidan
+(«Sozlamalar → Ish qoidalari»): default faqat rahbar, sozlamada
+kassirga beriladi. Yopilganni BEKOR QILISH esa har doim rahbarda.
+Jarimalar BITTA yo‘l bilan: yuzaga kelgan paytda xodim hisobiga
+yoziladi va qoldiqdan ayiriladi. Ish haqini yopish jarima USHLAMAYDI —
+u faqat ishlab topilganni hisoblaydi. Qayta yuvish jarimasi gilam
+qaytarilgan payt yoziladi (kalendar oyi bo‘yicha: har qaytarish /
+birinchi N ta bepul / oyda bir marta), kechish radi va to‘lov farqi ham
+darhol. Barchasi «Jarimalarim» ro‘yxatida.
+«Xodim hisoblari → xodim» sahifasida jurnal / mukofotlar / jarimalar /
+cho‘ntak chiqimlari — alohida tablar (URL \`?tab=\`), har birida paginatsiya.
 Shaxsiy: /my-pay (davr hisoblari), /my-account (qoldiq/jurnal), /my-penalties (barcha jarimalar).
 `.trim(),
   },

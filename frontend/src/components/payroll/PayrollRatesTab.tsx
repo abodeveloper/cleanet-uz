@@ -127,13 +127,19 @@ function formFromSettings(settings: PayrollSettings): FormState {
   };
 }
 
+/**
+ * Tanlanadigan rejimlar. `rate_threshold` ATAYLAB yo'q: qaytarish foizi
+ * keyingi ishga qarab o'zgaradi, ya'ni allaqachon yozilgan jarimani
+ * qaytarib olish kerak bo'lardi. Jarima endi qaytarish PAYTIDA
+ * yoziladi, shuning uchun qoida orqaga o'zgarmasligi shart. Foiz
+ * hisobotda sifat ko'rsatkichi bo'lib qoladi.
+ */
 const REWASH_MODES: {
   id: RewashPenaltyMode;
   icon: LucideIcon;
 }[] = [
   { id: 'per_return', icon: RotateCcw },
   { id: 'free_quota', icon: Scale },
-  { id: 'rate_threshold', icon: Percent },
   { id: 'flat_if_any', icon: Coins },
 ];
 
@@ -815,17 +821,6 @@ export function PayrollRatesTab() {
                   />
                 </SettingsFieldRow>
               ) : null}
-              {form.rewashPenaltyMode === 'rate_threshold' ? (
-                <SettingsFieldRow
-                  label={t('payrollSettings.rewashRateThreshold')}
-                >
-                  <RateInput
-                    value={form.rewashRateThresholdPercent}
-                    onChange={(v) => set({ rewashRateThresholdPercent: v })}
-                    suffix="%"
-                  />
-                </SettingsFieldRow>
-              ) : null}
             </div>
           </SettingsPanel>
 
@@ -867,11 +862,9 @@ export function PayrollRatesTab() {
         </CardContent>
       </Card>
 
-      <div className="flex justify-end">
-        <Button onClick={handleSave} disabled={isSaving}>
-          {isSaving ? t('common.actions.saving') : t('common.actions.save')}
-        </Button>
-      </div>
+      <Button onClick={handleSave} disabled={isSaving}>
+        {isSaving ? t('common.actions.saving') : t('common.actions.save')}
+      </Button>
     </div>
   );
 }

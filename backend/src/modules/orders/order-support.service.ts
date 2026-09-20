@@ -42,6 +42,7 @@ import { PayrollSettings } from '../../entities/payroll-settings.entity';
 import { Service } from '../../entities/service.entity';
 import { User } from '../../entities/user.entity';
 import { PayrollService } from '../payroll/payroll.service';
+import { RewashPenaltyService } from '../payroll/rewash-penalty.service';
 import { RecordPickupItemsDto } from './dto/order.dto';
 
 /**
@@ -74,6 +75,7 @@ export class OrderSupportService {
     private readonly orderNumberService: OrderNumberService,
     private readonly activityLogService: OrderActivityLogService,
     private readonly payrollService: PayrollService,
+    private readonly rewashPenalty: RewashPenaltyService,
   ) {}
 
   /**
@@ -263,6 +265,23 @@ export class OrderSupportService {
         rewashExtraCategories,
       },
     );
+
+    // Jarima SHU YERDA yoziladi — qaytarishning yagona nuqtasi shu.
+    // Ish haqini yopishgacha kutilsa, summa xodimga uch hafta noma'lum
+    // qolardi va tizimda ikkinchi, boshqacha ishlaydigan jarima oqimi
+    // paydo bo'lardi. Bitta tranzaksiya ichida: qaytarish bo'ldi-yu
+    // jarima yozilmadi degan yarim holat bo'lmaydi.
+    const item = await manager.findOne(OrderItem, {
+      where: { id: itemId, companyId },
+      select: ['id', 'orderId'],
+    });
+    if (!item) return;
+    await this.rewashPenalty.chargeForItemReturn(manager, {
+      companyId,
+      orderId: item.orderId,
+      orderItemId: itemId,
+      actorId: returnedById,
+    });
   }
 
   /** Asosiy + qo‘shimcha kategoriyani normallashtiradi; "Boshqa"da izoh majburiy. */

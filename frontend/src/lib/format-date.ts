@@ -131,10 +131,20 @@ function formatAbsolute(
   return formatManual(bd, locale, withTime);
 }
 
+/**
+ * `absolute: true` — «Bugun / Kecha / Ertaga» YOZILMAYDI, har doim aniq sana.
+ *
+ * Nisbiy nom ekranda qulay: ro'yxatga qarayotgan odam uchun «Ertaga» darhol
+ * o'qiladi. Lekin u O'QILGAN PAYTGA bog'liq, ya'ni hujjatdan tashqariga
+ * chiqadigan har qanday matnda yolg'on bo'lib qoladi: imzolanadigan oylik
+ * ro'yxatida «Davr: 1 sentabr — Ertaga» deb chop etilgan qog'oz ertasiga
+ * qaysi kun haqida ekanini ayta olmaydi. Chop etish, eksport va shunga
+ * o'xshash «qotib qoladigan» matnlarda shu bayroq ishlatiladi.
+ */
 export function formatDateValue(
   value: string | number | Date,
   locale: Locale,
-  options: { withTime?: boolean; now?: Date } = {},
+  options: { withTime?: boolean; now?: Date; absolute?: boolean } = {},
 ): string {
   const date = parseDate(value);
   if (!date) return '—';
@@ -142,7 +152,9 @@ export function formatDateValue(
   const withTime = options.withTime ?? false;
   const bd = toBusinessDate(date);
 
-  const relative = relativeDayLabel(bd, locale, options.now);
+  const relative = options.absolute
+    ? null
+    : relativeDayLabel(bd, locale, options.now);
   if (relative) {
     return withTime ? `${relative} ${formatTimePart(bd, locale)}` : relative;
   }
@@ -206,6 +218,23 @@ export function toDateLocalValue(iso: string | null | undefined): string {
   return `${bd.getUTCFullYear()}-${pad(bd.getUTCMonth() + 1)}-${pad(
     bd.getUTCDate(),
   )}`;
+}
+
+/**
+ * Oy sarlavhasi (kalendar) — ilova tilidagi `date.months`.
+ * `toLocaleDateString` emas: brauzer tili / o‘zbek Intl xato berishi mumkin.
+ * Sana matnida oy kichik harf (`12 yanvar`); sarlavhada bosh harf (`Yanvar 2026`).
+ */
+export function formatMonthYear(
+  year: number,
+  monthIndex: number,
+  locale: Locale,
+): string {
+  const months = resources[locale].date.months;
+  const raw = months[monthIndex] ?? months[0];
+  const month =
+    raw.length > 0 ? raw.charAt(0).toLocaleUpperCase() + raw.slice(1) : raw;
+  return `${month} ${year}`;
 }
 
 /**
