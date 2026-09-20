@@ -45,6 +45,18 @@ describe('xodim hisobi — jonli qoldiq', () => {
     }
   });
 
+  it('mukofot YAGONA yo‘ldan — `pending_bonus` qaytib kelmagan', () => {
+    // Ikkinchi mukofot yo'li edi: `payroll_adjustments` qoldiqqa darhol
+    // tushadi, `pending_bonus` esa yopishni kutardi. Bir xil ma'noli ikki
+    // yo'l, ikki xil xatti-harakat — va birorta ekranda ko'rsatilmagan.
+    expect(service).not.toContain('pendingBonus');
+    const entity = readFileSync(
+      join(__dirname, '../../entities/compensation-plan.entity.ts'),
+      'utf8',
+    );
+    expect(entity).not.toContain('pending_bonus');
+  });
+
   it('ro‘yxat ham, tafsilot ham pending qaytaradi', () => {
     expect(service).toContain('pending: pending.toFixed(2)');
     // Tafsilot ro'yxat bilan BIR XIL oynadan olsin.

@@ -64,7 +64,6 @@ export interface CompensationPlanResolved {
   operatorCommissionPercent: number;
   operatorPerOrder: number;
   operatorMinOrderAmount: number;
-  pendingBonus: number;
 }
 
 /** Xodim ko'radigan xizmat tarifi. */
@@ -120,7 +119,6 @@ export interface CompensationPlan {
   operatorCommissionPercent: string;
   operatorPerOrder: string;
   operatorMinOrderAmount: string;
-  pendingBonus: string;
   resolved: CompensationPlanResolved;
   /** Yuvuvchi/qadoqlovchi uchun xizmat bo'yicha tariflar. Boshqa rollarda bo'sh. */
   serviceRates?: CompensationServiceRate[];

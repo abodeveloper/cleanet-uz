@@ -184,17 +184,4 @@ export class CompensationPlan extends BaseTenantEntity {
     default: 0,
   })
   rewashPenaltyFixed: string;
-
-  /**
-   * Keyingi oylik yopishda qo'shiladigan qo'lda bonus.
-   * Finalize dan keyin 0 ga tushadi.
-   */
-  @Column({
-    name: 'pending_bonus',
-    type: 'decimal',
-    precision: 12,
-    scale: 2,
-    default: 0,
-  })
-  pendingBonus: string;
 }

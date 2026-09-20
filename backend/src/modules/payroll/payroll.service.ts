@@ -147,7 +147,6 @@ export interface ResolvedRates {
   operatorCommissionPercent: number;
   operatorPerOrder: number;
   operatorMinOrderAmount: number;
-  pendingBonus: number;
 }
 
 /** Bitta xodimning davr bo'yicha to'liq haqi. */
@@ -317,7 +316,6 @@ export class PayrollService {
       operatorCommissionPercent: plan.operatorCommissionPercent,
       operatorPerOrder: plan.operatorPerOrder,
       operatorMinOrderAmount: plan.operatorMinOrderAmount,
-      pendingBonus: plan.pendingBonus,
     };
   }
 
@@ -2057,9 +2055,6 @@ export class PayrollService {
       plan.operatorPerOrder = num(dto.operatorPerOrder)!;
     if (dto.operatorMinOrderAmount !== undefined)
       plan.operatorMinOrderAmount = num(dto.operatorMinOrderAmount)!;
-    if (dto.pendingBonus !== undefined)
-      plan.pendingBonus = num(dto.pendingBonus)!;
-
     // Shaxsiy birlik stavkalari — faqat custom + per_unit; aks holda tozalanadi.
     const effectiveInherit = plan.inheritRates !== false;
     const effectiveModel = plan.payModel ?? settings.payModel;
@@ -2199,7 +2194,6 @@ export class PayrollService {
         operatorCommissionPercent: 0,
         operatorPerOrder: 0,
         operatorMinOrderAmount: 0,
-        pendingBonus: Number(plan?.pendingBonus) || 0,
       };
     }
 
@@ -2234,7 +2228,6 @@ export class PayrollService {
         : plan
           ? Number(plan.operatorMinOrderAmount) || 0
           : Number(settings.operatorMinOrderAmount) || 0,
-      pendingBonus: Number(plan?.pendingBonus) || 0,
     };
   }
 
@@ -2833,10 +2826,6 @@ export class PayrollService {
       });
       e.baseAmount += base.amount;
       e.baseSegments = base.segments;
-
-      if (rates.pendingBonus > 0) {
-        e.bonusAmount += rates.pendingBonus;
-      }
     }
 
     // 4b) Eski ochiq kechish jarimalari — oylikdan (yangi radlar hisobga yoziladi).
@@ -5109,18 +5098,6 @@ export class PayrollService {
           Order,
           { id: In(operatorOrderIds), companyId },
           { operatorPayrollId: payroll.id },
-        );
-      }
-
-      // Pending bonus finalize dan keyin nolga.
-      const bonusWorkerIds = rows
-        .filter((r) => r.bonusAmount > 0)
-        .map((r) => r.workerId);
-      if (bonusWorkerIds.length) {
-        await manager.update(
-          CompensationPlan,
-          { companyId, workerId: In(bonusWorkerIds) },
-          { pendingBonus: '0.00' },
         );
       }
 

@@ -73,7 +73,7 @@ export class PayrollEntry extends BaseTenantEntity {
   })
   variableAmount: string;
 
-  /** Qo'lda bonus (pending_bonus dan). */
+  /** Qo'lda mukofot (`payroll_adjustments`). */
   @Column({
     name: 'bonus_amount',
     type: 'decimal',

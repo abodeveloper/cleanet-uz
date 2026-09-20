@@ -364,16 +364,6 @@ export class UpdateCompensationPlanDto {
   @Min(0)
   operatorMinOrderAmount?: number;
 
-  @ApiPropertyOptional({
-    description:
-      "Keyingi oylikda qo'shiladigan qo'lda bonus (eski; asosan hisobdan yozing)",
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(0)
-  pendingBonus?: number;
-
   /**
    * Asosiy haq (oklad/kunlik) QAYSI KUNDAN amal qilsin — `YYYY-MM-DD`.
    *

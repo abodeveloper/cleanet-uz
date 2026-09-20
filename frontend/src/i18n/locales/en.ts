@@ -2015,8 +2015,6 @@ export const en: TranslationSchema = {
       'Daily — based on days worked; does not wait for order completion.',
     minOrderAmount: 'Minimum order amount',
     minOrderAmountHint: 'Operator only: if the order total is below this, nothing is accrued for that order. 0 means no threshold.',
-    pendingBonus: 'Manual bonus',
-    pendingBonusHint: 'Added on next payroll close, then reset to zero.',
     bonusHint:
       'Bonuses and penalties are posted from Employee accounts — the balance changes right away, without waiting for payroll close.',
   },

@@ -88,7 +88,6 @@ export interface UpdateCompensationPlanInput {
   operatorCommissionPercent?: number;
   operatorPerOrder?: number;
   operatorMinOrderAmount?: number;
-  pendingBonus?: number;
   /**
    * Asosiy haq (oklad/kunlik) qaysi kundan amal qiladi — `YYYY-MM-DD`.
    * Oylikda server oy boshiga keltiradi (oklad oy birligida o'lchanadi).

@@ -2034,8 +2034,6 @@ export const uzLatn = {
       'Kunlik — ishlangan kun bo‘yicha; buyurtma yakunlanishini kutmaydi.',
     minOrderAmount: 'Eng kam buyurtma summasi',
     minOrderAmountHint: 'Faqat operator uchun: buyurtmaning umumiy summasi shundan kam bo‘lsa, o‘sha buyurtmadan haq yozilmaydi. 0 — chegara yo‘q.',
-    pendingBonus: 'Kutilayotgan mukofot',
-    pendingBonusHint: 'Keyingi ish haqi yopishiga qo‘shiladi, so‘ng nolga tushadi.',
     bonusHint:
       'Mukofot yoki jarima «Xodim hisoblari»dan yoziladi — oylik yopilishini kutmasdan xodim balansiga qo‘shiladi yoki ayriladi.',
   },

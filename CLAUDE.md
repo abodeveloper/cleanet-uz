@@ -766,6 +766,39 @@ aks holda hadlarni qo'shgan odam qoldiqdan boshqa son olardi.
 
 Guard: `modules/payroll/live-balance.spec.ts`.
 
+### Mukofot va jarima — BITTA daftar (MUHIM)
+
+Har qanday mukofot va jarima `payroll_adjustments` ga qator bo'lib
+tushadi va qoldiqdan DARHOL ta'sir qiladi — yopishni kutmaydi:
+
+| Manba | Qachon yoziladi |
+|---|---|
+| Qo'lda mukofot / jarima | kassir yozganda |
+| Qayta yuvish | buyum qaytarilganda (`RewashPenaltyService`) |
+| Kechish rad etilganda | rad etilganda (`waiver-requests.service.ts`) |
+| Yo'qotish ishi | tovon/jarima yozilganda |
+
+Yangi mukofot yoki jarima turi yozsang SHU jadvalga yoz. Yopish paytida
+hisoblanadigan ikkinchi yo'l OCHMA: u jarimani xato qilingan kundan
+uch hafta keyin ko'rsatardi va kassirga ikkita lug'at yasardi.
+
+**`compensation_plans.pending_bonus` O'CHIRILDI** — mukofotning ikkinchi
+yo'li edi va yopilguncha kutardi. Birorta ekranda ko'rsatilmagan, ya'ni
+unga faqat xom API bilan yetib borilardi. Migratsiya
+`1792030000000-DropPendingBonus` noldan farqli qiymatni oddiy mukofotga
+aylantiradi (xarajat + defter + adjustment), keyin ustunni tashlaydi —
+va'da qilingan pul izsiz yo'qolmasin.
+Guard: `payroll/live-balance.spec.ts`.
+
+**`staff_liabilities` ning OCHIQ shoxi ATAYLAB qoldirilgan.** Bugun
+kechish jarimasi darhol `payroll_adjustments` ga yoziladi va yozuv
+`SETTLED` bo'lib yaraladi, ya'ni yangi `OPEN` qator umuman paydo
+bo'lmaydi. Lekin `1788910000000-BackfillWaiverPenaltyToAccount` faqat
+`penalty_type = 'waiver_rejected'` ni ko'chirgan, shuning uchun eski
+bazada boshqa turdagi ochiq qator qolgan bo'lishi mumkin. Shoxni
+o'chirish o'sha jarimalarni jimgina yo'q qilardi — u bo'sh bazada
+bittagina indeksli so'rov, narxi yo'q.
+
 ### To'lov RITMI — haq turidan mustaqil uchinchi o'q (MUHIM)
 
 Ish haqida uchta MUSTAQIL tushuncha bor; ularni aralashtirmang:
