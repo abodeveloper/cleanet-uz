@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Trash2, Undo2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import {
@@ -38,12 +38,15 @@ export function AccountStatementList({
   selfView = false,
   onMonthChange,
   onDelete,
+  onCancel,
 }: {
   statement: AccountStatement;
   selfView?: boolean;
   onMonthChange: (month: string) => void;
   /** Rahbar: xato yozilgan to'lov / mukofot / jarimani o'chirish. */
   onDelete?: (row: StatementRow) => void;
+  /** Rahbar: muhrlangan oy / tizim yozgan mukofot-jarimani bekor qilish. */
+  onCancel?: (row: StatementRow) => void;
 }) {
   const { t } = useTranslation();
   const { formatDate } = useFormatDate();
@@ -127,6 +130,18 @@ export function AccountStatementList({
             (row.remainingDue ?? 0) > 0.009
               ? t('payroll.statement.meta.expenseDue', { amount: money(row.remainingDue!) })
               : t('payroll.statement.meta.expenseDone'),
+          ].filter(Boolean),
+        };
+      case 'cancellation':
+        return {
+          title:
+            row.of === 'bonus'
+              ? t('payroll.statement.rows.cancelBonus')
+              : t('payroll.statement.rows.cancelPenalty'),
+          meta: [
+            row.note ?? '',
+            row.reason ? t('payroll.statement.meta.reason', { reason: row.reason }) : '',
+            row.by ? t('payroll.statement.meta.cancelledBy', { name: row.by }) : '',
           ].filter(Boolean),
         };
       case 'payout':
@@ -238,10 +253,14 @@ export function AccountStatementList({
               {d.rows.map((row, i) => {
                 const { title, meta } = rowText(row);
                 const effect = statementEffect(row);
+                // Mukofot/jarimada qaysi amal ruxsat — SERVER aytadi (`removal`).
+                const isAdj = row.kind === 'bonus' || row.kind === 'penalty';
                 const removable =
                   !!onDelete &&
                   !!row.id &&
-                  (row.kind === 'payout' || row.kind === 'bonus' || row.kind === 'penalty');
+                  (row.kind === 'payout' || (isAdj && row.removal === 'delete'));
+                const cancellable =
+                  !!onCancel && !!row.id && isAdj && row.removal === 'cancel';
                 return (
                   <View
                     key={row.id ?? `${row.kind}-${i}`}
@@ -254,9 +273,17 @@ export function AccountStatementList({
                           {meta.join(' · ')}
                         </Text>
                       ) : null}
+                      {row.cancelledAt ? (
+                        <Text variant="caption" tone="muted">
+                          {t('payroll.statement.cancelledBadge', {
+                            date: formatDate(row.cancelledAt),
+                          })}
+                        </Text>
+                      ) : null}
                     </View>
                     <Text
                       variant="bodyStrong"
+                      className={row.cancelledAt ? 'line-through opacity-60' : undefined}
                       tone={
                         row.kind === 'penalty'
                           ? 'destructive'
@@ -275,6 +302,14 @@ export function AccountStatementList({
                         accessibilityLabel={t('common.actions.delete')}
                         size={32}
                         onPress={() => onDelete!(row)}
+                      />
+                    ) : null}
+                    {cancellable ? (
+                      <IconButton
+                        icon={Undo2}
+                        accessibilityLabel={t('payroll.statement.actions.cancel')}
+                        size={32}
+                        onPress={() => onCancel!(row)}
                       />
                     ) : null}
                   </View>

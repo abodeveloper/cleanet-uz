@@ -13,6 +13,7 @@ import type {
 } from '@/modules/payroll';
 import {
   useAccountStatement,
+  useCancelAdjustment,
   useDeleteAdjustment,
   useDeletePayment,
   useRecordAdjustment,
@@ -64,6 +65,9 @@ export default function EmployeeAccountScreen() {
   const isAdmin = role === 'company_admin';
   const deletePayment = useDeletePayment();
   const deleteAdjustment = useDeleteAdjustment();
+  const cancelAdjustment = useCancelAdjustment();
+  const [cancelTarget, setCancelTarget] = useState<StatementRow | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
 
   if (isLoading) {
     return (
@@ -133,6 +137,8 @@ export default function EmployeeAccountScreen() {
           onMonthChange={setMonth}
           // Xato kiritilgan to'lov yoki tuzatishni faqat rahbar o'chiradi.
           onDelete={isAdmin ? setRemoveTarget : undefined}
+          // Muhrlangan oy / tizim yozgan mukofot-jarima — sabab bilan bekor.
+          onCancel={isAdmin ? setCancelTarget : undefined}
         />
       </Screen>
 
@@ -157,6 +163,61 @@ export default function EmployeeAccountScreen() {
         visible={sheet === 'penalty'}
         onClose={() => setSheet(null)}
       />
+
+      <Sheet
+        visible={cancelTarget !== null}
+        onClose={() => {
+          setCancelTarget(null);
+          setCancelReason('');
+        }}
+        title={
+          cancelTarget?.kind === 'bonus'
+            ? t('payroll.cancelAdjustment.titleBonus')
+            : t('payroll.cancelAdjustment.titlePenalty')
+        }
+        subtitle={
+          cancelTarget
+            ? cancelTarget.kind === 'bonus'
+              ? t('payroll.cancelAdjustment.descBonus', {
+                  amount: formatMoney(cancelTarget.amount),
+                })
+              : t('payroll.cancelAdjustment.descPenalty', {
+                  amount: formatMoney(cancelTarget.amount),
+                })
+            : undefined
+        }
+        scrollable
+      >
+        <TextField
+          label={t('payroll.cancelAdjustment.reasonLabel')}
+          placeholder={t('payroll.cancelAdjustment.reasonPlaceholder')}
+          value={cancelReason}
+          onChangeText={setCancelReason}
+          multiline
+          required
+        />
+        <Button
+          label={t('payroll.cancelAdjustment.confirm')}
+          variant="destructive"
+          size="lg"
+          fullWidth
+          haptic="success"
+          loading={cancelAdjustment.isPending}
+          disabled={cancelReason.trim().length < 3}
+          onPress={() => {
+            if (!cancelTarget?.id) return;
+            cancelAdjustment.mutate(
+              { id: cancelTarget.id, reason: cancelReason.trim() },
+              {
+                onSuccess: () => {
+                  setCancelTarget(null);
+                  setCancelReason('');
+                },
+              },
+            );
+          }}
+        />
+      </Sheet>
 
       <ConfirmSheet
         visible={removeTarget !== null}

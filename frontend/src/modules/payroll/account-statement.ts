@@ -16,7 +16,17 @@ export type StatementRowKind =
   | 'bonus'
   | 'penalty'
   | 'expense'
-  | 'payout';
+  | 'payout'
+  /** Mukofot/jarima bekor qilindi (storno) — bekor qilingan kunda. */
+  | 'cancellation';
+
+/**
+ * Mukofot/jarimani qanday olib tashlash mumkin — SERVER hal qiladi
+ * (backend `adjustment-removal.ts`): muhrlanmagan oydagi qo'lda yozuv —
+ * `delete`, muhrlangan oy yoki tizim yozgani — `cancel`, bekor qilingani —
+ * `none`. Ekran shartni o'zi hisoblamaydi.
+ */
+export type AdjustmentRemoval = 'delete' | 'cancel' | 'none';
 
 export interface StatementRow {
   kind: StatementRowKind;
@@ -48,8 +58,14 @@ export interface StatementRow {
   to?: string;
   days?: number;
   rate?: number;
-  /** Tuzatish: muhrlangan varaqa yoki boshqa hisob. */
-  reason?: 'sealed' | 'other';
+  /** Tuzatish: 'sealed' | 'other'; bekor qilishda — odam yozgan sabab. */
+  reason?: string | null;
+  /** Mukofot/jarima: qaysi amal ruxsat etilgan. */
+  removal?: AdjustmentRemoval;
+  /** Asl mukofot/jarima bekor qilingan bo'lsa — qachon. */
+  cancelledAt?: string | null;
+  /** Bekor qilish qatori: nimaniki. */
+  of?: 'bonus' | 'penalty';
 }
 
 export interface StatementDay {
@@ -75,6 +91,8 @@ export interface AccountStatement {
     penalty: number;
     expenses: number;
     paid: number;
+    /** Bekor qilishlarning qoldiqqa ta'siri (belgili). */
+    cancelled: number;
   };
   days: StatementDay[];
 }
@@ -87,6 +105,8 @@ export function statementEffect(row: StatementRow): number {
       return -row.amount;
     case 'bonus':
       return row.paidOut ? 0 : row.amount;
+    case 'cancellation':
+      return row.of === 'penalty' ? row.amount : -row.amount;
     default:
       return row.amount;
   }
@@ -111,6 +131,9 @@ export function matchesStatementFilter(row: StatementRow, f: StatementFilter) {
   }
   // Naqd berilgan mukofot «Berildi» da ham ko'rinadi — pul kassadan chiqqan.
   if (f === 'payout') return row.kind === 'payout' || (row.kind === 'bonus' && !!row.paidOut);
+  // Bekor qilish o'z turining filtrida — jarimani izlagan odam uning
+  // bekor qilinganini ham ko'rsin.
+  if (row.kind === 'cancellation') return row.of === f;
   return row.kind === f;
 }
 

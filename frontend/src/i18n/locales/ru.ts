@@ -222,6 +222,7 @@ export const ru: TranslationSchema = {
       penaltySaved: 'Штраф записан',
       bonusDeleted: 'Бонус удалён',
       penaltyDeleted: 'Штраф удалён',
+      adjustmentCancelled: 'Отменено',
       printBlocked:
         'Окно печати не открылось. Разрешите всплывающие окна для этого сайта и попробуйте снова.',
     },
@@ -1445,7 +1446,17 @@ export const ru: TranslationSchema = {
     accrualDetail: 'Состав периода',
   },
   payroll: {
+    cancelAdjustment: {
+      titleBonus: 'Отменить премию',
+      titlePenalty: 'Отменить штраф',
+      descBonus: '{{amount}} будет списано со счёта сотрудника СЕГОДНЯ. Запись не удаляется — остаётся в истории как «отменено», выписка прошлого месяца не меняется.',
+      descPenalty: '{{amount}} вернётся на счёт сотрудника СЕГОДНЯ. Запись не удаляется — остаётся в истории как «отменено», выписка прошлого месяца не меняется.',
+      reasonLabel: 'Причина',
+      reasonPlaceholder: 'Например: записано по ошибке — относилось к другому сотруднику',
+      confirm: 'Отменить',
+    },
     statement: {
+      cancelledBadge: 'Отменено · {{date}}',
       balanceHint: 'Остаток на счёте — за все месяцы, на сегодня',
       now: 'Сейчас',
       closing: 'На конец месяца',
@@ -1456,6 +1467,7 @@ export const ru: TranslationSchema = {
       prevMonth: 'Предыдущий месяц',
       nextMonth: 'Следующий месяц',
       totals: {
+        cancelled: 'Отменено',
         earned: 'Заработано',
         bonus: 'Премии',
         penalty: 'Штрафы',
@@ -1471,6 +1483,8 @@ export const ru: TranslationSchema = {
         payout: 'Выдано',
       },
       rows: {
+        cancelBonus: 'Премия отменена',
+        cancelPenalty: 'Штраф отменён',
         work: 'Работа',
         salary: 'Оклад',
         adjustmentSealed: 'Корректировка по ведомости',
@@ -1481,6 +1495,8 @@ export const ru: TranslationSchema = {
         payout: 'Выдано',
       },
       meta: {
+        reason: 'Причина: {{reason}}',
+        cancelledBy: 'Отменил: {{name}}',
         dailyBase: 'дневная ставка {{amount}}',
         salary: '{{range}} · дней: {{days}} · {{rate}} в месяц',
         sealed: 'разница с закрытой ведомостью',
@@ -1491,6 +1507,7 @@ export const ru: TranslationSchema = {
         expenseDone: 'возвращено',
       },
       actions: {
+        cancel: 'Отменить',
         menu: 'Действия',
         reimburse: 'Вернуть',
       },

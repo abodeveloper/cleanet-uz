@@ -5124,7 +5124,8 @@ export class ReportsService {
       .addSelect(
         `(SELECT COALESCE(SUM(CAST(a.amount AS DECIMAL)), 0)
           FROM payroll_adjustments a
-          WHERE a.loss_case_id = lc.id AND a.type = 'penalty')`,
+          WHERE a.loss_case_id = lc.id AND a.type = 'penalty'
+            AND a.cancelled_at IS NULL)`,
         'penalty',
       )
       .where('lc.company_id = :companyId', { companyId });

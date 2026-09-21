@@ -12,6 +12,7 @@ import {
   Scale,
   Trash2,
   TriangleAlert,
+  Undo2,
 } from 'lucide-react';
 import { LoadingState } from '@/components/common';
 import {
@@ -52,6 +53,7 @@ const ROW_ICON: Record<StatementRowKind, ComponentType<{ className?: string }>> 
   penalty: TriangleAlert,
   expense: ReceiptText,
   payout: HandCoins,
+  cancellation: Undo2,
 };
 
 const ROW_TONE: Record<StatementRowKind, string> = {
@@ -63,12 +65,15 @@ const ROW_TONE: Record<StatementRowKind, string> = {
   penalty: 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300',
   expense: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
   payout: 'bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300',
+  cancellation: 'bg-muted text-muted-foreground',
 };
 
 export interface StatementActions {
   onEditPayout?: (row: StatementRow) => void;
   onDeletePayout?: (row: StatementRow) => void;
   onDeleteAdjustment?: (row: StatementRow) => void;
+  /** Muhrlangan oy / tizim yozgan yozuv — sabab bilan bekor qilish. */
+  onCancelAdjustment?: (row: StatementRow) => void;
   /** Qaytarilmagan xarajat — to'lov oynasini tayyor summa bilan ochadi. */
   onReimburse?: (amount: number) => void;
 }
@@ -129,6 +134,7 @@ export function AccountStatementView({
     { key: 'expenses', sign: '+' },
     { key: 'paid', sign: '−' },
   ];
+  const cancelledNet = statement.totals.cancelled ?? 0;
 
   const rowText = (row: StatementRow): { title: string; meta: string[] } => {
     switch (row.kind) {
@@ -182,6 +188,18 @@ export function AccountStatementView({
               : t('payroll.statement.meta.expenseDone'),
           ].filter(Boolean),
         };
+      case 'cancellation':
+        return {
+          title:
+            row.of === 'bonus'
+              ? t('payroll.statement.rows.cancelBonus')
+              : t('payroll.statement.rows.cancelPenalty'),
+          meta: [
+            row.note ?? '',
+            row.reason ? t('payroll.statement.meta.reason', { reason: row.reason }) : '',
+            row.by ? t('payroll.statement.meta.cancelledBy', { name: row.by }) : '',
+          ].filter(Boolean),
+        };
       case 'payout':
         return {
           title: t('payroll.statement.rows.payout'),
@@ -205,8 +223,14 @@ export function AccountStatementView({
     if (row.kind === 'payout' && actions.onDeletePayout) {
       items.push({ key: 'del', label: t('common.actions.delete'), icon: Trash2, danger: true, run: () => actions.onDeletePayout!(row) });
     }
-    if ((row.kind === 'bonus' || row.kind === 'penalty') && actions.onDeleteAdjustment) {
-      items.push({ key: 'del', label: t('common.actions.delete'), icon: Trash2, danger: true, run: () => actions.onDeleteAdjustment!(row) });
+    if (row.kind === 'bonus' || row.kind === 'penalty') {
+      // Qaysi amal ruxsat — SERVER aytadi (`removal`), ekran taxmin qilmaydi.
+      if (row.removal === 'delete' && actions.onDeleteAdjustment) {
+        items.push({ key: 'del', label: t('common.actions.delete'), icon: Trash2, danger: true, run: () => actions.onDeleteAdjustment!(row) });
+      }
+      if (row.removal === 'cancel' && actions.onCancelAdjustment) {
+        items.push({ key: 'cancel', label: t('payroll.statement.actions.cancel'), icon: Undo2, danger: true, run: () => actions.onCancelAdjustment!(row) });
+      }
     }
     return items;
   };
@@ -217,7 +241,8 @@ export function AccountStatementView({
   const hasRowActions = !!(
     actions.onEditPayout ||
     actions.onDeletePayout ||
-    actions.onDeleteAdjustment
+    actions.onDeleteAdjustment ||
+    actions.onCancelAdjustment
   );
   const equation = summary.filter(
     (s) => s.key === 'earned' || statement.totals[s.key] > 0.009,
@@ -307,6 +332,12 @@ export function AccountStatementView({
               danger={s.key === 'penalty'}
             />
           ))}
+          {Math.abs(cancelledNet) > 0.009 ? (
+            <EquationTerm
+              label={t('payroll.statement.totals.cancelled')}
+              value={`${cancelledNet < 0 ? '−' : '+'} ${money(Math.abs(cancelledNet))}`}
+            />
+          ) : null}
           <EquationTerm
             label={isCurrent ? t('payroll.statement.now') : t('payroll.statement.closing')}
             value={`= ${money(statement.closing)}`}
@@ -364,12 +395,22 @@ export function AccountStatementView({
                               {row.kind === 'penalty' && row.penaltyType ? (
                                 <PenaltyTypeBadge type={row.penaltyType} />
                               ) : null}
+                              {row.cancelledAt ? (
+                                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                                  {t('payroll.statement.cancelledBadge', {
+                                    date: formatDate(row.cancelledAt),
+                                  })}
+                                </span>
+                              ) : null}
                             </div>
                             <span
                               className={cn(
                                 'shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums',
                                 row.kind === 'penalty' && 'text-red-600 dark:text-red-400',
                                 effect > 0 && 'text-emerald-700 dark:text-emerald-400',
+                                // Bekor qilingan asl yozuv o'z kunida qoladi —
+                                // hisobga kirgan, lekin keyin qaytarilgan.
+                                row.cancelledAt && 'line-through opacity-60',
                               )}
                             >
                               {row.kind === 'bonus' && row.paidOut

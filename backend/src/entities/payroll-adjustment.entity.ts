@@ -121,4 +121,27 @@ export class PayrollAdjustment extends BaseTenantEntity {
   @ManyToOne(() => EmployeePayment, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'employee_payment_id' })
   employeePayment: EmployeePayment | null;
+
+  /**
+   * BEKOR QILINGAN (storno) — yozuv o'chirilmaydi, tarixda qoladi.
+   *
+   * Muhrlangan oydagi yoki tizim yozgan (qayta yuvish, kechish radi, to'lov
+   * farqi, yo'qotish ishi) mukofot/jarima O'CHIRILMAYDI: o'chirish o'tgan
+   * oy ko'chirmasini va imzolangan varaqani jimgina o'zgartirardi. O'rniga
+   * bekor qilinadi — qoldiqqa bekor qilingan KUNDA qaytadi, asl yozuv esa
+   * o'z kunida «bekor qilingan» belgisi bilan turadi. Bekor qilingan yozuv
+   * hech bir yig'indiga kirmaydi (`cancelled_at IS NULL`).
+   */
+  @Column({ name: 'cancelled_at', type: 'timestamptz', nullable: true })
+  cancelledAt: Date | null;
+
+  @Column({ name: 'cancelled_by_id', type: 'uuid', nullable: true })
+  cancelledById: string | null;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'cancelled_by_id' })
+  cancelledBy: User | null;
+
+  @Column({ name: 'cancel_reason', type: 'text', nullable: true })
+  cancelReason: string | null;
 }

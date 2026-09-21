@@ -220,6 +220,7 @@ export const uzLatn = {
       penaltySaved: 'Jarima yozildi',
       bonusDeleted: "Mukofot o'chirildi",
       penaltyDeleted: "Jarima o'chirildi",
+      adjustmentCancelled: 'Bekor qilindi',
       printBlocked:
         'Chop oynasi ochilmadi. Brauzerda popup-blokerini o‘chiring yoki qayta urinib ko‘ring.',
     },
@@ -1458,7 +1459,17 @@ export const uzLatn = {
     accrualDetail: 'Davr tarkibi',
   },
   payroll: {
+    cancelAdjustment: {
+      titleBonus: 'Mukofotni bekor qilish',
+      titlePenalty: 'Jarimani bekor qilish',
+      descBonus: '{{amount}} xodim hisobidan BUGUN ayiriladi. Yozuv o‘chmaydi — tarixda «bekor qilingan» bo‘lib qoladi, o‘tgan oy ko‘chirmasi o‘zgarmaydi.',
+      descPenalty: '{{amount}} xodim hisobiga BUGUN qaytadi. Yozuv o‘chmaydi — tarixda «bekor qilingan» bo‘lib qoladi, o‘tgan oy ko‘chirmasi o‘zgarmaydi.',
+      reasonLabel: 'Sabab',
+      reasonPlaceholder: 'Masalan: xato yozilgan — boshqa xodimga tegishli edi',
+      confirm: 'Bekor qilish',
+    },
     statement: {
+      cancelledBadge: 'Bekor qilingan · {{date}}',
       balanceHint: 'Hisobidagi pul — barcha oylar bo‘yicha, bugungi holat',
       now: 'Hozir',
       closing: 'Oy oxirida',
@@ -1469,6 +1480,7 @@ export const uzLatn = {
       prevMonth: 'Oldingi oy',
       nextMonth: 'Keyingi oy',
       totals: {
+        cancelled: 'Bekor qilingan',
         earned: 'Ishlab topdi',
         bonus: 'Mukofot',
         penalty: 'Jarima',
@@ -1484,6 +1496,8 @@ export const uzLatn = {
         payout: 'Berildi',
       },
       rows: {
+        cancelBonus: 'Mukofot bekor qilindi',
+        cancelPenalty: 'Jarima bekor qilindi',
         work: 'Ish',
         salary: 'Oylik maosh',
         adjustmentSealed: 'Oylik varaqadagi tuzatish',
@@ -1494,6 +1508,8 @@ export const uzLatn = {
         payout: 'Berildi',
       },
       meta: {
+        reason: 'Sabab: {{reason}}',
+        cancelledBy: 'Bekor qildi: {{name}}',
         dailyBase: 'kunlik haq {{amount}}',
         salary: '{{range}} · {{days}} kun · oyiga {{rate}}',
         sealed: 'muhrlangan oylik varaqa bilan farq',
@@ -1504,6 +1520,7 @@ export const uzLatn = {
         expenseDone: 'qaytarildi',
       },
       actions: {
+        cancel: 'Bekor qilish',
         menu: 'Amallar',
         reimburse: 'Qaytarish',
       },

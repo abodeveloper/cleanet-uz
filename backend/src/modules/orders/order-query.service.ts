@@ -894,6 +894,7 @@ export class OrderQueryService {
         .andWhere('a.type = :penalty', {
           penalty: PayrollAdjustmentType.PENALTY,
         })
+        .andWhere('a.cancelled_at IS NULL')
         .getRawOne<{ total: string }>(),
     ]);
 

@@ -11,6 +11,7 @@ import {
   RotateCcw,
   Ruler,
   Trash2,
+  Undo2,
   Wallet,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -49,7 +50,8 @@ import {
   type LossCasePenalty,
   type LossResolveOutcome,
 } from '@/modules/losses';
-import { useDeleteAdjustment } from '@/modules/payroll';
+import { useCancelAdjustment } from '@/modules/payroll';
+import { CancelAdjustmentDialog } from '@/components/payroll/CancelAdjustmentDialog';
 import { useFormatDate, useLabels, useTranslation } from '@/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/api/query-keys';
@@ -369,7 +371,7 @@ export function LossCaseDetailPage() {
   const reopen = useReopenLossCase();
   const markFound = useMarkLossItemFound();
   const deleteExpense = useDeleteExpense();
-  const deletePenalty = useDeleteAdjustment();
+  const cancelPenalty = useCancelAdjustment();
   const queryClient = useQueryClient();
 
   const [resolveOpen, setResolveOpen] = useState(false);
@@ -382,10 +384,15 @@ export function LossCaseDetailPage() {
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [penaltyDialogOpen, setPenaltyDialogOpen] = useState(false);
   const [deleteMoney, setDeleteMoney] = useState<
-    | { kind: 'compensation'; entry: LossCaseCompensation }
-    | { kind: 'penalty'; entry: LossCasePenalty }
-    | null
+    { kind: 'compensation'; entry: LossCaseCompensation } | null
   >(null);
+  /**
+   * Yo'qotish jarimasi — tizim yozuvi: o'chirilmaydi, sabab bilan BEKOR
+   * qilinadi (`adjustment-removal.ts`). Aks holda ish jarimasi xodim
+   * hisobidan izsiz yo'qolardi.
+   */
+  const [cancelPenaltyTarget, setCancelPenaltyTarget] =
+    useState<LossCasePenalty | null>(null);
 
   const stageLabel = (status: string | null) =>
     status
@@ -409,14 +416,7 @@ export function LossCaseDetailPage() {
 
   const submitDeleteMoney = async () => {
     if (!deleteMoney) return;
-    if (deleteMoney.kind === 'compensation') {
-      await deleteExpense.mutateAsync(deleteMoney.entry.id);
-    } else {
-      await deletePenalty.mutateAsync({
-        id: deleteMoney.entry.id,
-        kind: 'penalty',
-      });
-    }
+    await deleteExpense.mutateAsync(deleteMoney.entry.id);
     setDeleteMoney(null);
     refresh();
   };
@@ -901,12 +901,10 @@ export function LossCaseDetailPage() {
                   actions={
                     entry.canModify ? (
                       <IconActionButton
-                        label={t('common.actions.delete')}
-                        onClick={() =>
-                          setDeleteMoney({ kind: 'penalty', entry })
-                        }
+                        label={t('payroll.statement.actions.cancel')}
+                        onClick={() => setCancelPenaltyTarget(entry)}
                       >
-                        <Trash2 className="size-4 text-destructive" />
+                        <Undo2 className="size-4 text-destructive" />
                       </IconActionButton>
                     ) : null
                   }
@@ -1002,24 +1000,32 @@ export function LossCaseDetailPage() {
         onOpenChange={(open) => {
           if (!open) setDeleteMoney(null);
         }}
-        title={
-          deleteMoney?.kind === 'penalty'
-            ? t('payroll.adjustment.deleteTitlePenalty')
-            : t('expenses.deleteTitle')
-        }
-        description={
-          deleteMoney?.kind === 'penalty'
-            ? t('payroll.adjustment.deleteDescPenalty', {
-                amount: formatMoney(Number(deleteMoney.entry.amount)),
-              })
-            : t('expenses.deleteDesc', {
-                amount: formatMoney(Number(deleteMoney?.entry.amount ?? 0)),
-              })
-        }
+        title={t('expenses.deleteTitle')}
+        description={t('expenses.deleteDesc', {
+          amount: formatMoney(Number(deleteMoney?.entry.amount ?? 0)),
+        })}
         confirmLabel={t('common.actions.delete')}
         confirmVariant="destructive"
-        isLoading={deleteExpense.isPending || deletePenalty.isPending}
+        isLoading={deleteExpense.isPending}
         onConfirm={() => void submitDeleteMoney()}
+      />
+
+      <CancelAdjustmentDialog
+        target={
+          cancelPenaltyTarget
+            ? { kind: 'penalty', amount: Number(cancelPenaltyTarget.amount) }
+            : null
+        }
+        onOpenChange={(open) => {
+          if (!open) setCancelPenaltyTarget(null);
+        }}
+        isLoading={cancelPenalty.isPending}
+        onConfirm={async (reason) => {
+          if (!cancelPenaltyTarget) return;
+          await cancelPenalty.mutateAsync({ id: cancelPenaltyTarget.id, reason });
+          setCancelPenaltyTarget(null);
+          refresh();
+        }}
       />
 
       <Dialog

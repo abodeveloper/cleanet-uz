@@ -37,7 +37,13 @@ export type StatementEventKind =
   /** Xodim o'z pulidan to'lagan xarajat — unga qaytariladi. */
   | 'expense'
   /** Qo'lga berilgan pul (avans, hisob-kitob, xarajat qaytarish). */
-  | 'payout';
+  | 'payout'
+  /**
+   * Mukofot/jarima BEKOR QILINDI (storno) — bekor qilingan kunda. Asl yozuv
+   * o'z kunida qoladi; bu qator uning ta'sirini teskarisiga qaytaradi.
+   * Yo'nalish `of` dan: jarima bekor — «+», mukofot bekor — «−».
+   */
+  | 'cancellation';
 
 export interface StatementEvent {
   kind: StatementEventKind;
@@ -72,6 +78,8 @@ export interface AccountStatement {
     penalty: number;
     expenses: number;
     paid: number;
+    /** Bekor qilishlarning qoldiqqa ta'siri (belgili). */
+    cancelled: number;
   };
   /** Eng yangi kun tepada. */
   days: StatementDay[];
@@ -88,6 +96,8 @@ export function statementEffect(e: StatementEvent): number {
     case 'adjustment':
       // Farq ikki tomonga ham bo'lishi mumkin — `amount` belgili keladi.
       return e.amount;
+    case 'cancellation':
+      return e.of === 'penalty' ? e.amount : -e.amount;
     default:
       return e.amount;
   }
@@ -101,6 +111,7 @@ const KIND_ORDER: Record<StatementEventKind, number> = {
   expense: 4,
   penalty: 5,
   payout: 6,
+  cancellation: 7,
 };
 
 export function buildAccountStatement(input: {
@@ -158,6 +169,11 @@ export function buildAccountStatement(input: {
           inMonth
             .filter((e) => e.kind === 'bonus' && e.paidOut)
             .reduce((s, e) => s + e.amount, 0),
+      ),
+      cancelled: roundMoney(
+        inMonth
+          .filter((e) => e.kind === 'cancellation')
+          .reduce((s, e) => s + statementEffect(e), 0),
       ),
     },
     days: days.reverse(),

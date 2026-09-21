@@ -136,7 +136,8 @@ export class LossesService {
 
   private readonly penaltySql = `(SELECT COALESCE(SUM(CAST(a.amount AS DECIMAL)), 0)
       FROM payroll_adjustments a
-      WHERE a.loss_case_id = c.id AND a.type = '${PayrollAdjustmentType.PENALTY}')`;
+      WHERE a.loss_case_id = c.id AND a.type = '${PayrollAdjustmentType.PENALTY}'
+        AND a.cancelled_at IS NULL)`;
 
   /**
    * BUYUM OXIRGI MARTA JISMONAN ISHLANGAN — «qayerdan izlashni boshlash».
@@ -429,6 +430,7 @@ export class LossesService {
            LEFT JOIN users w ON w.id = a.worker_id
            LEFT JOIN users r ON r.id = a.recorded_by_id
           WHERE a.loss_case_id = $1 AND a.type = '${PayrollAdjustmentType.PENALTY}'
+            AND a.cancelled_at IS NULL
           ORDER BY a.recorded_at DESC`,
         [id],
       ),

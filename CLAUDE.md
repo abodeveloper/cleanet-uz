@@ -915,6 +915,33 @@ tushadi va qoldiqdan DARHOL ta'sir qiladi — yopishni kutmaydi:
 | Kechish rad etilganda | rad etilganda (`waiver-requests.service.ts`) |
 | Yo'qotish ishi | tovon/jarima yozilganda |
 
+**O'CHIRISH yoki BEKOR QILISH — yagona qoida** (`payroll/adjustment-removal.ts`):
+
+| Holat | Amal |
+|---|---|
+| Qo'lda yozilgan, oyi muhrlanMAGAN | «O'chirish» — «xato yozdim» |
+| Oy muhrlangan | «Bekor qilish» (sabab majburiy) |
+| TIZIM yozgan (qayta yuvish, kechish radi, to'lov farqi, `loss_case_id`) | faqat «Bekor qilish» |
+
+Bekor qilingan yozuv O'CHMAYDI (`cancelled_at`, `cancelled_by_id`,
+`cancel_reason`): o'z kunida chizilgan bo'lib qoladi, qoldiqqa esa
+BEKOR QILINGAN kunda qaytadi (ko'chirmada `cancellation` qatori) —
+o'tgan oy ko'chirmasi va imzolangan varaqa o'zgarmaydi. Ilgari yagona
+cheklov kassa kuni qulfi edi: kassani har kuni yopmaydigan korxonada
+jarima abadiy o'chirilar, tizim jarimasi esa manbasidan (yo'qotish ishi)
+izsiz uzilardi. Model — 1C «сторно» / Gusto «void».
+- Bekor qilingan yozuv HECH BIR yig'indiga kirmaydi: `a.cancelled_at IS
+  NULL` — hisob, ro'yxat, jarimalar sahifasi, yo'qotish ishi, hisobot,
+  daftar (`deriveFromAdjustment`). Yangi yig'indi yozsang shu shartni qo'sh.
+- Kassa kuni qulfi faqat NAQD berilgan mukofotda (jarima kassa harakati
+  emas). Naqd mukofot bekor qilinsa to'lov QOLADI — pul haqiqatan
+  chiqqan, xodim uni qaytaradi.
+- Qaysi tugma chiqishini SERVER aytadi (ko'chirma qatorida `removal`),
+  ekran shartni o'zi hisoblamaydi. Yo'qotish sahifasida jarima ham
+  faqat bekor qilinadi.
+Guardlar: `payroll/adjustment-removal.spec.ts`,
+`payroll/account-statement.spec.ts` (o'tgan oy o'zgarmasligi).
+
 Yangi mukofot yoki jarima turi yozsang SHU jadvalga yoz. Yopish paytida
 hisoblanadigan ikkinchi yo'l OCHMA: u jarimani xato qilingan kundan
 uch hafta keyin ko'rsatardi va kassirga ikkita lug'at yasardi.

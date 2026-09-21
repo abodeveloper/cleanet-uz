@@ -64,6 +64,11 @@ import { RoutedNotification } from '../notifications/notification.types';
 import { computeItemLineTotal } from '../../common/utils/order-pricing.util';
 import { formatSom, roundMoney, sumMoney } from '../../common/utils/money.util';
 import {
+  adjustmentRemoval,
+  isSystemAdjustment,
+  type AdjustmentRemoval,
+} from './adjustment-removal';
+import {
   buildAccountStatement,
   reconcileEvents,
   type StatementEvent,
@@ -601,7 +606,21 @@ export class PayrollService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!adj) throw new NotFoundException('Yozuv topilmadi');
-      await this.periodLock.assertOpen(adj.recordedAt, 'bonus/jarima');
+      const removal = await this.adjustmentRemovalOf(companyId, adj);
+      if (removal !== 'delete') {
+        throw new BadRequestException(
+          removal === 'none'
+            ? 'Bu yozuv allaqachon bekor qilingan.'
+            : isSystemAdjustment(adj)
+              ? "Bu yozuvni tizim yozgan — uni o'chirib bo'lmaydi. «Bekor qilish» dan foydalaning."
+              : "Bu oy muhrlangan — yozuvni o'chirib bo'lmaydi. «Bekor qilish» dan foydalaning.",
+        );
+      }
+      // Kassa qulfi faqat kassadan haqiqatan pul chiqqan yozuvda (naqd
+      // berilgan mukofot): jarima kassa harakati emas, xodim hisobidagi yozuv.
+      if (adj.employeePaymentId) {
+        await this.periodLock.assertOpen(adj.recordedAt, 'bonus/jarima');
+      }
 
       // `adj` o'chirilgandan keyin maydonlari kerak bo'ladi.
       const workerId = adj.workerId;
@@ -680,6 +699,115 @@ export class PayrollService {
     await this.notifyAdjustment(companyId, removed, user, 'deleted');
     return { ok: true };
   }
+  /**
+   * Mukofot/jarimani BEKOR QILISH (storno). Yozuv o'chirilmaydi: o'z kunida
+   * «bekor qilingan» bo'lib qoladi, qoldiqqa esa BUGUN qaytadi. Muhrlangan
+   * oy va tizim yozgan jarima uchun yagona yo'l (`adjustment-removal.ts`).
+   *
+   * Naqd berilgan mukofot bekor qilinsa to'lov QOLADI — pul kassadan
+   * haqiqatan chiqqan, ya'ni xodim uni qaytarishi kerak (qoldiq kamayadi).
+   */
+  async cancelAdjustment(id: string, reason: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const cancelReason = reason?.trim();
+    if (!cancelReason || cancelReason.length < 3) {
+      throw new BadRequestException('Bekor qilish sababini yozing.');
+    }
+    const cancelled = await this.dataSource.transaction(async (manager) => {
+      const adj = await manager.findOne(PayrollAdjustment, {
+        where: { id, companyId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!adj) throw new NotFoundException('Yozuv topilmadi');
+      if (adj.cancelledAt) {
+        throw new BadRequestException('Bu yozuv allaqachon bekor qilingan.');
+      }
+
+      if (adj.expenseId) {
+        // Mukofot xarajati (oy ish haqi xarajati) endi yo'q.
+        await manager.update(
+          Expense,
+          { id: adj.expenseId, companyId },
+          {
+            status: ExpenseStatus.REJECTED,
+            rejectReason: `Mukofot bekor qilindi: ${cancelReason}`,
+            reviewedById: user.userId,
+            reviewedAt: new Date(),
+          },
+        );
+        await this.ledgerService.reverseByRef(
+          manager,
+          LedgerRefType.EXPENSE,
+          adj.expenseId,
+          { createdById: user.userId, note: 'Mukofot bekor qilindi (teskari)' },
+        );
+      }
+      // Jarima daftar yozuvining teskarisi (mukofotda yozuv yo'q — no-op).
+      await this.ledgerService.reverseByRef(
+        manager,
+        LedgerRefType.PAYROLL_ADJUSTMENT,
+        adj.id,
+        { createdById: user.userId, note: `Bekor qilindi: ${cancelReason}` },
+      );
+
+      adj.cancelledAt = new Date();
+      adj.cancelledById = user.userId;
+      adj.cancelReason = cancelReason;
+      await manager.save(adj);
+
+      await this.audit.record(
+        {
+          entityType: FinancialAuditEntityType.PAYROLL_ADJUSTMENT,
+          entityId: adj.id,
+          action: FinancialAuditAction.UPDATE,
+          actor: user,
+          snapshot: {
+            workerId: adj.workerId,
+            type: adj.type,
+            amount: adj.amount,
+            note: adj.note,
+            recordedAt: adj.recordedAt,
+            cancelled: true,
+            cancelReason,
+          },
+        },
+        manager,
+      );
+      return adj;
+    });
+
+    await this.notifyAdjustment(
+      companyId,
+      { ...cancelled, note: cancelReason },
+      user,
+      'deleted',
+    );
+    return { ok: true };
+  }
+
+  /** Ko'chirma va servis BIR qoida bilan: o'chiriladimi yoki bekor qilinadimi. */
+  private async adjustmentRemovalOf(
+    companyId: string,
+    adj: Pick<
+      PayrollAdjustment,
+      'type' | 'penaltyType' | 'lossCaseId' | 'paymentId' | 'cancelledAt' | 'recordedAt'
+    >,
+    openFromKey?: string | null,
+  ): Promise<AdjustmentRemoval> {
+    const fromKey =
+      openFromKey !== undefined
+        ? openFromKey
+        : await this.resolveOpenPeriod(companyId).then((o) =>
+            o ? this.businessDayKey(o.from) : null,
+          );
+    return adjustmentRemoval({
+      system: isSystemAdjustment(adj),
+      cancelled: !!adj.cancelledAt,
+      recordedKey: this.businessDayKey(adj.recordedAt),
+      openFromKey: fromKey,
+    });
+  }
+
   /** Xodimga avans/to'lov yozish (qoldiqdan ayiriladi; qayta xarajat bo'lmaydi). */
   async recordPayment(dto: RecordEmployeePaymentDto, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
@@ -1017,6 +1145,8 @@ export class PayrollService {
           'penalty',
         )
         .where('a.company_id = :companyId', { companyId })
+        // Bekor qilingan (storno) yozuv hech bir yig'indiga kirmaydi.
+        .andWhere('a.cancelled_at IS NULL')
         .groupBy('a.worker_id')
         .getRawMany<{
           workerId: string;
@@ -1214,6 +1344,7 @@ export class PayrollService {
         }),
         this.adjustmentRepo.find({
           where: { companyId, workerId },
+          relations: ['cancelledBy'],
           order: { recordedAt: 'DESC' },
         }),
       ]);
@@ -1225,7 +1356,10 @@ export class PayrollService {
       (s, e) => s + Number(e.earnedAmount),
       0,
     );
-    const adjustmentNet = adjustments.reduce((s, a) => {
+    // Bekor qilingan (storno) yozuv qoldiqqa kirmaydi — u faqat ko'chirmada
+    // iz bo'lib turadi (asl kun + bekor qilingan kun).
+    const activeAdjustments = adjustments.filter((a) => !a.cancelledAt);
+    const adjustmentNet = activeAdjustments.reduce((s, a) => {
       const n = Number(a.amount);
       return a.type === PayrollAdjustmentType.BONUS ? s + n : s - n;
     }, 0);
@@ -1289,7 +1423,7 @@ export class PayrollService {
         penaltyAmount: e.penaltyAmount,
         rewashCount: e.rewashCount,
       })),
-      ...adjustments.map((a) => ({
+      ...activeAdjustments.map((a) => ({
         id: a.id,
         kind:
           a.type === PayrollAdjustmentType.BONUS
@@ -1358,11 +1492,11 @@ export class PayrollService {
       // Kvitansiya: ishlab topdi + mukofot − jarima + o'zi to'lagan
       // xarajat − berildi = beriladi (ro'yxat bilan bir xil ma'no).
       earned: (payrollAccrued + pending).toFixed(2),
-      bonusTotal: adjustments
+      bonusTotal: activeAdjustments
         .filter((a) => a.type === PayrollAdjustmentType.BONUS)
         .reduce((sum, a) => sum + Number(a.amount), 0)
         .toFixed(2),
-      penaltyTotal: adjustments
+      penaltyTotal: activeAdjustments
         .filter((a) => a.type === PayrollAdjustmentType.PENALTY)
         .reduce((sum, a) => sum + Number(a.amount), 0)
         .toFixed(2),
@@ -1408,7 +1542,7 @@ export class PayrollService {
         };
       }),
       /** Qo‘lda mukofotlar — jurnal filtrisiz. */
-      bonuses: adjustments
+      bonuses: activeAdjustments
         .filter((a) => a.type === PayrollAdjustmentType.BONUS)
         .map((a) => ({
           id: a.id,
@@ -1457,8 +1591,10 @@ export class PayrollService {
       bonusPayoutIds,
       remainingDue,
     } = await this.loadAccountCore(workerId);
+    const companyId = this.tenantService.requireCompanyId();
 
     const events: StatementEvent[] = [];
+    const openFromKey = open ? this.businessDayKey(open.from) : null;
 
     for (const a of adjustments) {
       const isBonus = a.type === PayrollAdjustmentType.BONUS;
@@ -1470,7 +1606,24 @@ export class PayrollService {
         note: a.note,
         penaltyType: a.penaltyType ?? null,
         paidOut: isBonus && !!a.employeePaymentId,
+        // Ekran qaysi tugmani ko'rsatishini SERVER hal qiladi.
+        removal: await this.adjustmentRemovalOf(companyId, a, openFromKey),
+        cancelledAt: a.cancelledAt ?? null,
       });
+      if (a.cancelledAt) {
+        // Asl yozuv o'z kunida qoladi, qoldiqqa esa BEKOR QILINGAN kunda
+        // qaytadi — o'tgan oy ko'chirmasi o'zgarmaydi.
+        events.push({
+          kind: 'cancellation',
+          of: isBonus ? 'bonus' : 'penalty',
+          day: this.businessDayKey(a.cancelledAt),
+          amount: Number(a.amount),
+          id: `${a.id}:cancel`,
+          note: a.note,
+          reason: a.cancelReason,
+          by: a.cancelledBy?.fullName ?? null,
+        });
+      }
     }
     for (const p of payments) {
       // Naqd mukofotning to'lovi mukofot qatorining ichida (`paidOut`).
@@ -1634,6 +1787,7 @@ export class PayrollService {
           companyId,
           workerId,
           type: PayrollAdjustmentType.PENALTY,
+          cancelledAt: IsNull(),
         },
         relations: ['recordedBy', 'order'],
         order: { recordedAt: 'DESC' },
@@ -4037,6 +4191,7 @@ export class PayrollService {
           companyId,
           workerId,
           recordedAt: Between(from, to),
+          cancelledAt: IsNull(),
         },
         order: { recordedAt: 'DESC' },
       }),
@@ -5221,6 +5376,7 @@ export class PayrollService {
       .addSelect('COALESCE(SUM(a.amount), 0)', 'total')
       .where('a.company_id = :companyId', { companyId })
       .andWhere('a.type = :type', { type: PayrollAdjustmentType.PENALTY })
+      .andWhere('a.cancelled_at IS NULL')
       .andWhere('a.recorded_at BETWEEN :from AND :to', { from, to });
     if (workerId) {
       qb.andWhere('a.worker_id = :workerId', { workerId });

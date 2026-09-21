@@ -8,11 +8,13 @@ import {
 } from '@/components/finance/RecordEmployeePaymentDialog';
 import { RecordAdjustmentDialog } from '@/components/finance/RecordAdjustmentDialog';
 import { AccountStatementView } from '@/components/payroll/AccountStatementView';
+import { CancelAdjustmentDialog } from '@/components/payroll/CancelAdjustmentDialog';
 import { Button } from '@/components/ui/button';
 import {
   useAccountStatement,
   useDeletePayment,
   useDeleteAdjustment,
+  useCancelAdjustment,
   type PaymentType,
   type StatementRow,
 } from '@/modules/payroll';
@@ -36,6 +38,7 @@ export function EmployeeAccountDetailPage() {
   const { data, isLoading, isFetching } = useAccountStatement(workerId, month);
   const del = useDeletePayment();
   const delAdj = useDeleteAdjustment();
+  const cancelAdj = useCancelAdjustment();
   const role = useAuthStore((s) => s.user?.role);
   const isAdmin = role === 'company_admin';
   const canEditPayment = isAdmin || role === 'cashier';
@@ -52,6 +55,12 @@ export function EmployeeAccountDetailPage() {
     amount: number;
     kind: 'payout' | 'bonus' | 'penalty';
     paidInCash?: boolean;
+  } | null>(null);
+
+  const [cancelTarget, setCancelTarget] = useState<{
+    id: string;
+    kind: 'bonus' | 'penalty';
+    amount: number;
   } | null>(null);
 
   const setMonth = (next: string) => {
@@ -147,6 +156,16 @@ export function EmployeeAccountDetailPage() {
                 : undefined,
               onDeletePayout: isAdmin ? toDelete : undefined,
               onDeleteAdjustment: isAdmin ? toDelete : undefined,
+              onCancelAdjustment: isAdmin
+                ? (row) => {
+                    if (!row.id) return;
+                    setCancelTarget({
+                      id: row.id,
+                      kind: row.kind === 'bonus' ? 'bonus' : 'penalty',
+                      amount: row.amount,
+                    });
+                  }
+                : undefined,
               onReimburse: canEditPayment
                 ? (amount) => {
                     setEditPayment(null);
@@ -186,6 +205,19 @@ export function EmployeeAccountDetailPage() {
               workerRole={data.role}
             />
           ) : null}
+
+          <CancelAdjustmentDialog
+            target={cancelTarget}
+            onOpenChange={(open) => {
+              if (!open) setCancelTarget(null);
+            }}
+            isLoading={cancelAdj.isPending}
+            onConfirm={async (reason) => {
+              if (!cancelTarget) return;
+              await cancelAdj.mutateAsync({ id: cancelTarget.id, reason });
+              setCancelTarget(null);
+            }}
+          />
 
           <ConfirmDialog
             open={deleteTarget !== null}

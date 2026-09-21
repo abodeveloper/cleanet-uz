@@ -161,6 +161,8 @@ export class LedgerService {
    */
   static deriveFromAdjustment(a: PayrollAdjustment): LedgerPosting | null {
     if (a.type !== PayrollAdjustmentType.PENALTY) return null;
+    // Bekor qilingan jarima daftarda yo'q (bekor qilishda teskari yozildi).
+    if (a.cancelledAt) return null;
     const amount = Number(a.amount);
     if (!(amount > 0)) return null;
     return {

@@ -295,6 +295,23 @@ export function useDeleteAdjustment() {
   });
 }
 
+export function useCancelAdjustment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      payrollApi.cancelAdjustment(id, reason),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [KEY, 'accounts'] });
+      qc.invalidateQueries({ queryKey: [KEY, 'account'] });
+      qc.invalidateQueries({ queryKey: [KEY, 'account-penalties'] });
+      qc.invalidateQueries({ queryKey: [KEY, 'me-penalties'] });
+      qc.invalidateQueries({ queryKey: queryKeys.expenses.all });
+      appToast.success('toast.payroll.adjustmentCancelled');
+    },
+    onError: appToast.fromError,
+  });
+}
+
 export function useUpdatePayment() {
   const qc = useQueryClient();
   return useMutation({

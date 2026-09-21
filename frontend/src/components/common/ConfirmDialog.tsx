@@ -21,6 +21,11 @@ interface ConfirmDialogProps {
   confirmLabel?: string;
   confirmVariant?: 'destructive' | 'default';
   confirmDisabled?: boolean;
+  /**
+   * Yopish tugmasi matni. Default «Bekor qilish» — lekin amalning o'zi
+   * «bekor qilish» bo'lsa ikki tugma bir xil nomda turardi.
+   */
+  dismissLabel?: string;
   /** Tasdiqdan oldin to'ldiriladigan qo'shimcha maydonlar (masalan joy). */
   children?: React.ReactNode;
 }
@@ -36,6 +41,7 @@ export function ConfirmDialog({
   confirmLabel,
   confirmVariant = 'destructive',
   confirmDisabled,
+  dismissLabel,
   children,
 }: ConfirmDialogProps) {
   const { t } = useTranslation();
@@ -64,7 +70,7 @@ export function ConfirmDialog({
             disabled={isLoading}
             onClick={() => onOpenChange(false)}
           >
-            {t('common.actions.cancel')}
+            {dismissLabel ?? t('common.actions.cancel')}
           </Button>
           <Button
             type="button"

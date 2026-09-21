@@ -834,6 +834,17 @@ u faqat ishlab topilganni hisoblaydi. Qayta yuvish jarimasi gilam
 qaytarilgan payt yoziladi (kalendar oyi bo‘yicha: har qaytarish /
 birinchi N ta bepul / oyda bir marta), kechish radi va to‘lov farqi ham
 darhol. Barchasi «Jarimalarim» ro‘yxatida.
+Mukofot/jarimani OLIB TASHLASH (faqat rahbar, xodim hisobida qator
+menyusi «⋯»):
+- «O‘chirish» — faqat qo‘lda yozilgan va oyi hali muhrlanmagan yozuv
+  («xato yozdim»).
+- «Bekor qilish» — oy muhrlangan bo‘lsa yoki jarimani TIZIM yozgan
+  bo‘lsa (qayta yuvish, kechish radi, to‘lov farqi, yo‘qotish ishi).
+  Sabab majburiy. Yozuv o‘chmaydi: o‘z kunida «bekor qilingan» bo‘lib
+  qoladi, pul esa BUGUN qaytadi — o‘tgan oy ko‘chirmasi va varaqa
+  o‘zgarmaydi. Naqd berilgan mukofot bekor qilinsa to‘lov qoladi, ya’ni
+  xodim o‘sha pulni qaytarishi kerak bo‘ladi.
+Kassa kuni qulfi faqat naqd berilgan mukofotga taalluqli.
 Xodim hisobi — OYLIK KO‘CHIRMA (bank ko‘chirmasi kabi): tepada bitta
 raqam («Bu xodimga beriladi» / «Sizga beriladi»), ostida oy bo‘yicha
 kunma-kun qatorlar va har kun oxiridagi qoldiq. Qatorlar faqat besh xil:

@@ -237,6 +237,12 @@ export const payrollApi = {
   deleteAdjustment: (id: string) =>
     api.delete(`/payroll/adjustments/${id}`).then((r) => r.data),
 
+  /** Muhrlangan oy / tizim yozgan yozuv — o'chirilmaydi, bekor qilinadi. */
+  cancelAdjustment: (id: string, reason: string) =>
+    api
+      .post(`/payroll/adjustments/${id}/cancel`, { reason })
+      .then((r) => r.data),
+
   updatePayment: (id: string, data: UpdatePaymentInput) =>
     api.patch(`/payroll/payments/${id}`, data).then((r) => r.data),
 

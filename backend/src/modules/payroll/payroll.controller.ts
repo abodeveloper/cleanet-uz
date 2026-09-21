@@ -20,6 +20,7 @@ import {
   PayrollPeriodQueryDto,
   RecordEmployeePaymentDto,
   RecordPayrollAdjustmentDto,
+  CancelPayrollAdjustmentDto,
   UpdateCompensationPlanDto,
   UpdateEmployeePaymentDto,
   UpdatePayrollSettingsDto,
@@ -326,6 +327,18 @@ export class PayrollController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.payrollService.recordAdjustment(dto, user);
+  }
+
+  // Muhrlangan oydagi va tizim yozgan yozuv o'chirilmaydi — bekor qilinadi.
+  @Post('adjustments/:id/cancel')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Bonus/jarimani bekor qilish (storno, sabab bilan)' })
+  cancelAdjustment(
+    @Param('id') id: string,
+    @Body() dto: CancelPayrollAdjustmentDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.payrollService.cancelAdjustment(id, dto.reason, user);
   }
 
   @Delete('adjustments/:id')

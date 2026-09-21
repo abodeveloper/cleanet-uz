@@ -222,6 +222,7 @@ export const en: TranslationSchema = {
       penaltySaved: 'Penalty recorded',
       bonusDeleted: 'Bonus deleted',
       penaltyDeleted: 'Penalty deleted',
+      adjustmentCancelled: 'Cancelled',
       printBlocked:
         'Print window could not open. Allow popups for this site and try again.',
     },
@@ -1444,7 +1445,17 @@ export const en: TranslationSchema = {
     accrualDetail: 'Period composition',
   },
   payroll: {
+    cancelAdjustment: {
+      titleBonus: 'Cancel bonus',
+      titlePenalty: 'Cancel penalty',
+      descBonus: '{{amount}} will be deducted from the account TODAY. The entry is not deleted — it stays in history as “cancelled”; last month’s statement does not change.',
+      descPenalty: '{{amount}} will be returned to the account TODAY. The entry is not deleted — it stays in history as “cancelled”; last month’s statement does not change.',
+      reasonLabel: 'Reason',
+      reasonPlaceholder: 'E.g. recorded by mistake — belonged to another employee',
+      confirm: 'Cancel entry',
+    },
     statement: {
+      cancelledBadge: 'Cancelled · {{date}}',
       balanceHint: 'Account balance — across all months, as of today',
       now: 'Now',
       closing: 'End of month',
@@ -1455,6 +1466,7 @@ export const en: TranslationSchema = {
       prevMonth: 'Previous month',
       nextMonth: 'Next month',
       totals: {
+        cancelled: 'Cancelled',
         earned: 'Earned',
         bonus: 'Bonuses',
         penalty: 'Penalties',
@@ -1470,6 +1482,8 @@ export const en: TranslationSchema = {
         payout: 'Paid out',
       },
       rows: {
+        cancelBonus: 'Bonus cancelled',
+        cancelPenalty: 'Penalty cancelled',
         work: 'Work',
         salary: 'Monthly salary',
         adjustmentSealed: 'Statement adjustment',
@@ -1480,6 +1494,8 @@ export const en: TranslationSchema = {
         payout: 'Paid out',
       },
       meta: {
+        reason: 'Reason: {{reason}}',
+        cancelledBy: 'Cancelled by: {{name}}',
         dailyBase: 'daily rate {{amount}}',
         salary: '{{range}} · {{days}} days · {{rate}} per month',
         sealed: 'difference with the sealed statement',
@@ -1490,6 +1506,7 @@ export const en: TranslationSchema = {
         expenseDone: 'repaid',
       },
       actions: {
+        cancel: 'Cancel',
         menu: 'Actions',
         reimburse: 'Repay',
       },

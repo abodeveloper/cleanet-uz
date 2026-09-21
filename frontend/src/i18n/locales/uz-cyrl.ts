@@ -222,6 +222,7 @@ export const uzCyrl: TranslationSchema = {
       penaltySaved: 'Жарима ёзилди',
       bonusDeleted: 'Мукофот ўчирилди',
       penaltyDeleted: 'Жарима ўчирилди',
+      adjustmentCancelled: 'Бекор қилинди',
       printBlocked:
         'Чоп ойнаси очилмади. Браузерда popup-блокерини ўчиринг ёки қайта уриниб кўринг.',
     },
@@ -1454,7 +1455,17 @@ export const uzCyrl: TranslationSchema = {
     accrualDetail: 'Давр таркиби',
   },
   payroll: {
+    cancelAdjustment: {
+      titleBonus: 'Мукофотни бекор қилиш',
+      titlePenalty: 'Жаримани бекор қилиш',
+      descBonus: '{{amount}} ходим ҳисобидан БУГУН айирилади. Ёзув ўчмайди — тарихда «бекор қилинган» бўлиб қолади, ўтган ой кўчирмаси ўзгармайди.',
+      descPenalty: '{{amount}} ходим ҳисобига БУГУН қайтади. Ёзув ўчмайди — тарихда «бекор қилинган» бўлиб қолади, ўтган ой кўчирмаси ўзгармайди.',
+      reasonLabel: 'Сабаб',
+      reasonPlaceholder: 'Масалан: хато ёзилган — бошқа ходимга тегишли эди',
+      confirm: 'Бекор қилиш',
+    },
     statement: {
+      cancelledBadge: 'Бекор қилинган · {{date}}',
       balanceHint: 'Ҳисобидаги пул — барча ойлар бўйича, бугунги ҳолат',
       now: 'Ҳозир',
       closing: 'Ой охирида',
@@ -1465,6 +1476,7 @@ export const uzCyrl: TranslationSchema = {
       prevMonth: 'Олдинги ой',
       nextMonth: 'Кейинги ой',
       totals: {
+        cancelled: 'Бекор қилинган',
         earned: 'Ишлаб топди',
         bonus: 'Мукофот',
         penalty: 'Жарима',
@@ -1480,6 +1492,8 @@ export const uzCyrl: TranslationSchema = {
         payout: 'Берилди',
       },
       rows: {
+        cancelBonus: 'Мукофот бекор қилинди',
+        cancelPenalty: 'Жарима бекор қилинди',
         work: 'Иш',
         salary: 'Ойлик маош',
         adjustmentSealed: 'Ойлик варақадаги тузатиш',
@@ -1490,6 +1504,8 @@ export const uzCyrl: TranslationSchema = {
         payout: 'Берилди',
       },
       meta: {
+        reason: 'Сабаб: {{reason}}',
+        cancelledBy: 'Бекор қилди: {{name}}',
         dailyBase: 'кунлик ҳақ {{amount}}',
         salary: '{{range}} · {{days}} кун · ойига {{rate}}',
         sealed: 'муҳрланган ойлик варақа билан фарқ',
@@ -1500,6 +1516,7 @@ export const uzCyrl: TranslationSchema = {
         expenseDone: 'қайтарилди',
       },
       actions: {
+        cancel: 'Бекор қилиш',
         menu: 'Амаллар',
         reimburse: 'Қайтариш',
       },

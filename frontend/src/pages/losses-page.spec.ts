@@ -216,7 +216,10 @@ describe('/losses — ish joyi ALOHIDA sahifa (modal emas)', () => {
     expect(webDetail).toContain("'lost_item'");
     expect(webDetail).toContain('foundConfirmWarnings');
     expect(webDetail).toContain('useDeleteExpense');
-    expect(webDetail).toContain('useDeleteAdjustment');
+    // Yo'qotish jarimasi — tizim yozuvi: o'chirilmaydi, sabab bilan BEKOR
+    // qilinadi (backend `adjustment-removal.ts`).
+    expect(webDetail).toContain('useCancelAdjustment');
+    expect(webDetail).not.toContain('useDeleteAdjustment');
     expect(webDetail).toContain('useReopenLossCase');
     expect(webDetail).toContain('canReopen');
     expect(webDetail).toContain('losses.reopen');

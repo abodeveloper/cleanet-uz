@@ -398,6 +398,15 @@ export class UpdateCompensationPlanDto {
   baseRateNote?: string;
 }
 
+/** Mukofot/jarimani bekor qilish (storno) — sabab majburiy. */
+export class CancelPayrollAdjustmentDto {
+  @ApiProperty({ example: 'Xato yozilgan — boshqa xodimga tegishli edi' })
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason: string;
+}
+
 export class RecordPayrollAdjustmentDto {
   @ApiProperty()
   @IsUUID()

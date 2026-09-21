@@ -76,6 +76,29 @@ describe('xodim hisobi — oylik ko‘chirma', () => {
   });
 });
 
+describe('bekor qilingan mukofot/jarima', () => {
+  it('asl qator o‘z kunida qoladi, qoldiqqa bekor qilingan kunda qaytadi', () => {
+    const events: StatementEvent[] = [
+      ev('work', '2026-08-10', 100_000),
+      ev('penalty', '2026-08-20', 30_000),
+      ev('cancellation', '2026-09-05', 30_000, { of: 'penalty' }),
+    ];
+    const balance = events.reduce((s, e) => s + statementEffect(e), 0);
+    expect(balance).toBe(100_000);
+    const aug = buildAccountStatement({ balance, month: '2026-08', events });
+    const sep = buildAccountStatement({ balance, month: '2026-09', events });
+    // O'tgan oy o'zgarmaydi: avgust oxiri 70 000 bo'lib qoladi.
+    expect(aug.closing).toBe(70_000);
+    expect(sep.opening).toBe(70_000);
+    expect(sep.closing).toBe(100_000);
+    expect(sep.totals.cancelled).toBe(30_000);
+  });
+
+  it('mukofot bekor qilinsa qoldiq kamayadi', () => {
+    expect(statementEffect(ev('cancellation', '2026-09-05', 50_000, { of: 'bonus' }))).toBe(-50_000);
+  });
+});
+
 describe('ko‘chirma servisga ulangan', () => {
   const service = readFileSync(join(__dirname, 'payroll.service.ts'), 'utf8');
   it('getStatement qoldiqni hisob bilan BIR manbadan oladi', () => {
