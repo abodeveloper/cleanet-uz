@@ -84,9 +84,11 @@ describe('hisob sahifasi maosh shartini ko‘rsatadi', () => {
   const root = resolve(__dirname, '../../..');
   const read = (f: string) => readFileSync(resolve(root, f), 'utf8');
   it('web va mobil', () => {
-    expect(read('src/components/payroll/AccountStatementView.tsx')).toContain('<PayTermsSummary');
-    expect(read('src/pages/EmployeeAccountDetailPage.tsx')).toContain('plan={plan}');
-    expect(read('src/pages/me/MyAccountSelfPage.tsx')).toContain('plan={plan}');
+    expect(read('src/components/payroll/AccountStatementView.tsx')).toContain('{planSlot}');
+    // Xodim sahifasidagi AYNAN o'sha tarif kartasi — ikki xil ko'rinish yo'q.
+    expect(read('src/components/payroll/AccountPlanCard.tsx')).toContain('<CompensationPlanCard');
+    expect(read('src/pages/EmployeeAccountDetailPage.tsx')).toContain('<AccountPlanCard');
+    expect(read('src/pages/me/MyAccountSelfPage.tsx')).toContain('<AccountPlanCard');
     expect(read('../mobile/src/features/payroll/AccountStatementList.tsx')).toContain('payTermsLines(');
     expect(read('../mobile/app/my-account.tsx')).toContain('plan={plan}');
   });

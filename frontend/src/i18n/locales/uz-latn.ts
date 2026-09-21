@@ -1479,7 +1479,6 @@ export const uzLatn = {
         payout: 'Pul beriladi: {{rhythm}}',
         next: 'keyingisi {{date}}',
         auto: 'maosh turiga qarab',
-        edit: 'Shartni o‘zgartirish',
         unset: 'Maosh sharti belgilanmagan',
       },
       work: {

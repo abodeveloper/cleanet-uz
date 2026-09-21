@@ -1466,7 +1466,6 @@ export const ru: TranslationSchema = {
         payout: 'Выплата: {{rhythm}}',
         next: 'следующая {{date}}',
         auto: 'по типу оплаты',
-        edit: 'Изменить условия',
         unset: 'Условия оплаты не заданы',
       },
       work: {

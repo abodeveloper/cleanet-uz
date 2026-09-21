@@ -1465,7 +1465,6 @@ export const en: TranslationSchema = {
         payout: 'Paid: {{rhythm}}',
         next: 'next on {{date}}',
         auto: 'by pay type',
-        edit: 'Edit terms',
         unset: 'Pay terms not set',
       },
       work: {

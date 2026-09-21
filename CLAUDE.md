@@ -836,16 +836,18 @@ buyurtma summasi o'zgarishi yoki buyum qaytishi mumkin. Qoidalar
 hisob-kitob bilan bir xil: `resolveRates` + `logMeasureAndEarn`,
 to'lanmagan ish, operatorning minimal summa sharti.
 
-**«Maosh sharti» — hisob sahifasining boshida.** Qoldiq ostida xodim
-qanday maosh olishi (asosiy: oylik/kunlik; ish: sexda xizmat tariflari,
-haydovchi/operatorda foiz) va pul QACHON berilishi (ritm + keyingi kun,
-server hisoblaydi — `getStatement` → `payout`, chunki xodim korxona to'lov
-sozlamasini o'qiy olmaydi). Rahbarda «Shartni o'zgartirish» →
-`CompensationPlanDialog`; saqlanganda hisob ham yangilanadi (tarif
-qoldiqqa ta'sir qiladi). Matn bitta joyda: `modules/payroll/pay-terms.ts`
-(`payTermsLines`, `payoutLine`) — web va mobil. Ilgari sahifaga kirgan
-rahbar «bu odam oylikdami, ishbaymi?» ni bilish uchun xodim kartasiga
-o'tishi kerak edi. Guard: `modules/payroll/pay-terms.spec.ts`.
+**«Maosh sharti» — hisob sahifasida, qoldiqdan keyin.** Web'da bu xodim
+sahifasidagi AYNAN o'sha tarif kartasi (`CompensationPlanCard`, o'rami
+`AccountPlanCard`): asosiy oylik/kunlik, ish bo'yicha tarif yoki foiz,
+izohlar va xizmat tariflari jadvali — ikki sahifada ikki xil ko'rinish
+chalg'itardi (foydalanuvchi aynan shuni so'ragan). Sarlavha ostida «Pul
+beriladi: oyda bir marta · keyingisi 5 oktabr · maosh turiga qarab» —
+server hisoblaydi (`getStatement` → `payout`), chunki xodim korxona to'lov
+sozlamasini o'qiy olmaydi. Rahbarda «Sozlash» → `CompensationPlanDialog`;
+saqlanganda hisob ham yangilanadi (tarif qoldiqqa ta'sir qiladi).
+Mobilda katta karta «tarjima qilinmaydi» (`mobile/AGENTS.md`): u yerda
+ixcham matn — `modules/payroll/pay-terms.ts` (`payTermsLines`,
+`payoutLine`). Guard: `modules/payroll/pay-terms.spec.ts`.
 
 **Katta raqam — HOZIRGI qoldiq, oy raqamlari — faqat tanlangan oy.**
 Ikkalasi bitta kartada turganda foydalanuvchi «bu faqat shu oynikimi yoki

@@ -1475,7 +1475,6 @@ export const uzCyrl: TranslationSchema = {
         payout: 'Пул берилади: {{rhythm}}',
         next: 'кейингиси {{date}}',
         auto: 'маош турига қараб',
-        edit: 'Шартни ўзгартириш',
         unset: 'Маош шарти белгиланмаган',
       },
       work: {

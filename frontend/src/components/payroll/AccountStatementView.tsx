@@ -24,7 +24,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { PenaltyTypeBadge } from '@/components/finance/PenaltyTypeBadge';
-import { PayTermsSummary } from '@/components/payroll/PayTermsSummary';
 import { Button } from '@/components/ui/button';
 import { cn, formatMoney } from '@/lib/utils';
 import { formatNumber } from '@/lib/number-format';
@@ -44,7 +43,6 @@ import {
   daysWithoutSalary,
   type WorkLine,
   type AccountStatement,
-  type CompensationPlan,
   type StatementFilter,
   type StatementRow,
   type StatementRowKind,
@@ -103,8 +101,7 @@ export function AccountStatementView({
   onMonthChange,
   selfView = false,
   orderLinks = false,
-  plan,
-  onEditPlan,
+  planSlot,
   actions = {},
 }: {
   statement: AccountStatement | undefined;
@@ -114,9 +111,11 @@ export function AccountStatementView({
   selfView?: boolean;
   /** Buyurtma raqamlari havola bo'lsinmi (buyurtma sahifasini ocha oladiganlar). */
   orderLinks?: boolean;
-  /** Maosh sharti — «bu xodim nima uchun va qachon pul oladi». */
-  plan?: CompensationPlan | null;
-  onEditPlan?: () => void;
+  /**
+   * Maosh sharti kartasi — qoldiqdan keyin, ko'chirmadan oldin: sahifaga
+   * kirgan odam avval «qancha», keyin «qanday shart bilan» ni ko'rsin.
+   */
+  planSlot?: React.ReactNode;
   actions?: StatementActions;
 }) {
   const { t } = useTranslation();
@@ -295,8 +294,9 @@ export function AccountStatementView({
             ? t(`payroll.receipt.${who}.workerOwesHint`)
             : t('payroll.statement.balanceHint')}
         </p>
-        <PayTermsSummary plan={plan} payout={statement.payout} onEdit={onEditPlan} />
       </div>
+
+      {planSlot}
 
       {statement.pendingWork && statement.pendingWork.orders.length > 0 ? (
         <PendingWorkCard

@@ -10,6 +10,7 @@ import { RecordAdjustmentDialog } from '@/components/finance/RecordAdjustmentDia
 import { AccountStatementView } from '@/components/payroll/AccountStatementView';
 import { CancelAdjustmentDialog } from '@/components/payroll/CancelAdjustmentDialog';
 import { CompensationPlanDialog } from '@/components/payroll/CompensationPlanDialog';
+import { AccountPlanCard } from '@/components/payroll/AccountPlanCard';
 import { Button } from '@/components/ui/button';
 import {
   useAccountStatement,
@@ -145,8 +146,14 @@ export function EmployeeAccountDetailPage() {
             month={month}
             onMonthChange={setMonth}
             orderLinks
-            plan={plan}
-            onEditPlan={isAdmin ? () => setPlanOpen(true) : undefined}
+            planSlot={
+              <AccountPlanCard
+                plan={plan}
+                role={data.role}
+                payout={data.payout}
+                onEdit={isAdmin ? () => setPlanOpen(true) : undefined}
+              />
+            }
             actions={{
               onEditPayout: canEditPayment
                 ? (row) => {
