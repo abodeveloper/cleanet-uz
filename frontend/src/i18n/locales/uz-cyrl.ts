@@ -1465,6 +1465,23 @@ export const uzCyrl: TranslationSchema = {
       confirm: 'Бекор қилиш',
     },
     statement: {
+      work: {
+        title: 'Иш ҳақи',
+        closedOrders: '{{count}} та буюртма ёпилди',
+        dailyBase: 'Кунлик ҳақ',
+        roles: {
+          washer: 'Ювиш',
+          packager: 'Қадоқлаш',
+          on_site_washer: 'Жойида ювиш',
+          pickup: 'Олиб келиш',
+          delivery: 'Етказиш',
+          operator: 'Буюртмани қабул қилган',
+        },
+      },
+      salaryBlock: {
+        meta: '{{range}} · {{days}} кун × {{perDay}} · ойига {{rate}}',
+        hint: 'Ҳар куни қўшилади — ишга боғлиқ эмас',
+      },
       pending: {
         title: 'Якунланиши кутилмоқда',
         estimate: 'тахминан {{amount}}',
@@ -1473,12 +1490,6 @@ export const uzCyrl: TranslationSchema = {
         more: 'Яна {{count}} та',
         less: 'Йиғиш',
         amountUnknown: 'сумма ҳали аниқ эмас',
-        parts: {
-          work: 'иш',
-          pickup: 'олиб келиш',
-          delivery: 'етказиш',
-          operator: 'буюртма очган',
-        },
       },
       cancelledBadge: 'Бекор қилинган · {{date}}',
       balanceHint: 'Ҳисобидаги пул — барча ойлар бўйича, бугунги ҳолат',
@@ -1491,8 +1502,9 @@ export const uzCyrl: TranslationSchema = {
       prevMonth: 'Олдинги ой',
       nextMonth: 'Кейинги ой',
       totals: {
+        salary: 'Ойлик маош',
         cancelled: 'Бекор қилинган',
-        earned: 'Ишлаб топди',
+        earned: 'Иш ҳақи',
         bonus: 'Мукофот',
         penalty: 'Жарима',
         expenses: 'Харажат қайтарилади',
@@ -1509,7 +1521,6 @@ export const uzCyrl: TranslationSchema = {
       rows: {
         cancelBonus: 'Мукофот бекор қилинди',
         cancelPenalty: 'Жарима бекор қилинди',
-        work: 'Иш',
         salary: 'Ойлик маош',
         adjustmentSealed: 'Ойлик варақадаги тузатиш',
         adjustmentOther: 'Бошқа ҳисоб-китоб',
@@ -1521,8 +1532,6 @@ export const uzCyrl: TranslationSchema = {
       meta: {
         reason: 'Сабаб: {{reason}}',
         cancelledBy: 'Бекор қилди: {{name}}',
-        dailyBase: 'кунлик ҳақ {{amount}}',
-        salary: '{{range}} · {{days}} кун · ойига {{rate}}',
         sealed: 'муҳрланган ойлик варақа билан фарқ',
         paidOut: 'ёзилиши билан нақд берилди',
         reimbursementPayout: 'харажат қайтарилди',

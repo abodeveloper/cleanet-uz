@@ -53,8 +53,10 @@ export interface StatementRow {
   orders?: number;
   pickups?: number;
   deliveries?: number;
-  /** Ish qatori: qaysi buyurtmalardan va har biridan qancha. */
-  orderRefs?: { id: string; number: number; amount: number }[];
+  /** Ish qatori: qaysi buyurtmalardan, har biridan qancha va NIMA qilingan. */
+  orderRefs?: WorkOrderRef[];
+  /** Oylik bo'lagining to'liq summasi (kunlik ulushlar yig'indisi). */
+  segmentAmount?: number;
   /** Oylik oklad bo'lagi. */
   from?: string;
   to?: string;
@@ -76,18 +78,108 @@ export interface StatementDay {
   closing: number;
 }
 
-/** Yakunlanmagan buyurtmadagi ish — qoldiqqa kirmaydi (taxminiy). */
-export type PendingWorkPart = 'work' | 'pickup' | 'delivery' | 'operator';
+/** Xodim buyurtmada nima qilgan — backend `WorkLine` bilan bir xil. */
+export type WorkLineRole =
+  | 'washer'
+  | 'packager'
+  | 'on_site_washer'
+  | 'pickup'
+  | 'delivery'
+  | 'operator';
 
-export interface PendingWorkOrder {
-  orderId: string;
-  orderNumber: number;
-  status: string;
+export interface WorkLine {
+  role: WorkLineRole;
+  service: string | null;
+  unit: string | null;
+  measure: number;
+}
+
+export interface WorkOrderRef {
+  id: string;
+  number: number;
   amount: number;
-  parts: PendingWorkPart[];
-  sqm: number;
-  kg: number;
-  piece: number;
+  lines: WorkLine[];
+}
+
+/** Yakunlanmagan buyurtmadagi ish — qoldiqqa kirmaydi (taxminiy). */
+export interface PendingWorkOrder extends WorkOrderRef {
+  status: string;
+}
+
+/** Birlik → `payroll.receipt.units.*` kaliti. */
+export function unitKey(unit: string | null): 'sqm' | 'kg' | 'piece' | null {
+  if (unit === 'sq_meter') return 'sqm';
+  if (unit === 'kg') return 'kg';
+  if (unit === 'piece') return 'piece';
+  return null;
+}
+
+/**
+ * Buyurtmadagi ish ROL bo'yicha: «Yuvish: Gilam 8,75 m², Ko'rpacha 2 dona ·
+ * Qadoqlash: …». Tartib ish oqimi bo'yicha — o'qilishi tabiiy bo'lsin.
+ */
+const ROLE_ORDER: WorkLineRole[] = [
+  'pickup',
+  'washer',
+  'on_site_washer',
+  'packager',
+  'delivery',
+  'operator',
+];
+
+export function groupWorkLines(
+  lines: WorkLine[],
+): { role: WorkLineRole; items: { service: string; unit: string | null; measure: number }[] }[] {
+  return ROLE_ORDER.map((role) => ({
+    role,
+    items: lines
+      .filter((l) => l.role === role && l.service)
+      .map((l) => ({ service: l.service!, unit: l.unit, measure: l.measure })),
+    present: lines.some((l) => l.role === role),
+  }))
+    .filter((g) => g.present)
+    .map(({ role, items }) => ({ role, items }));
+}
+
+/**
+ * Oylik oklad kunlarga bo'lingan keladi (qoldiq shunday o'sadi), lekin
+ * ekranda BITTA blok bo'lib turadi — «Bugun: Oylik maosh +416 667» go'yo
+ * bugun tushgandek chalg'itardi. Bo'lak (`from`–`to`) bo'yicha yig'iladi.
+ */
+export interface SalaryBlock {
+  from: string;
+  to: string;
+  days: number;
+  rate: number;
+  /** Shu oyga tushgan ulushlar yig'indisi. */
+  amount: number;
+}
+
+export function salaryBlocks(days: StatementDay[]): SalaryBlock[] {
+  const map = new Map<string, SalaryBlock>();
+  for (const d of days) {
+    for (const r of d.rows) {
+      if (r.kind !== 'salary' || !r.from || !r.to) continue;
+      const key = `${r.from}|${r.to}`;
+      const b = map.get(key) ?? {
+        from: r.from,
+        to: r.to,
+        days: r.days ?? 0,
+        rate: r.rate ?? 0,
+        amount: 0,
+      };
+      b.amount += r.amount;
+      map.set(key, b);
+    }
+  }
+  return [...map.values()].sort((a, b) => (a.from < b.from ? 1 : -1));
+}
+
+/** Kunlar ro'yxati oylik ulushlarsiz; faqat ulushi bor kun tushib qoladi. */
+export function daysWithoutSalary(days: StatementDay[]): StatementDay[] {
+  return days
+    .map((d) => ({ ...d, rows: d.rows.filter((r) => r.kind !== 'salary') }))
+    .filter((d) => d.rows.length > 0);
 }
 
 export interface AccountStatement {
@@ -107,7 +199,10 @@ export interface AccountStatement {
   opening: number;
   closing: number;
   totals: {
+    /** Ish haqi — oyliksiz. */
     earned: number;
+    /** Oylik oklad. */
+    salary: number;
     bonus: number;
     penalty: number;
     expenses: number;
@@ -178,15 +273,6 @@ export function shiftMonth(month: string, delta: number): string {
   return `${ny}-${String(nm).padStart(2, '0')}`;
 }
 
-export type WorkUnit = 'sqm' | 'kg' | 'piece' | 'orders' | 'pickups' | 'deliveries';
-
-/** Ish qatorining nol bo'lmagan o'lchovlari, tartib bilan. */
-export function workRowUnits(row: StatementRow): { key: WorkUnit; value: number }[] {
-  const keys: WorkUnit[] = ['sqm', 'kg', 'piece', 'orders', 'pickups', 'deliveries'];
-  return keys
-    .map((key) => ({ key, value: Number(row[key] ?? 0) }))
-    .filter((u) => u.value > 0.009);
-}
 
 /**
  * Kun oralig'i matni: «17–21 sentabr», «28 avgust – 3 sentabr»,

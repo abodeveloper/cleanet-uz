@@ -37,7 +37,11 @@ import {
   formatDayKeyRange,
   shiftMonth,
   statementEffect,
-  workRowUnits,
+  groupWorkLines,
+  unitKey,
+  salaryBlocks,
+  daysWithoutSalary,
+  type WorkLine,
   type AccountStatement,
   type StatementFilter,
   type StatementRow,
@@ -128,11 +132,15 @@ export function AccountStatementView({
   const months = resources[locale].date.months;
   const [y, m] = statement.month.split('-').map(Number);
   const monthLabel = formatMonthYear(y!, m! - 1, locale);
-  const days = filterStatementDays(statement.days, filter);
+  // Oylik ulushlari kunlarda emas, oy boshidagi blokda (`salaryBlocks`).
+  const days = daysWithoutSalary(filterStatementDays(statement.days, filter));
+  const salary =
+    filter === 'all' || filter === 'work' ? salaryBlocks(statement.days) : [];
   const categoryLabel = (value?: string) =>
     expenseCategories.find((c) => c.value === value)?.label ?? value ?? '';
 
   const summary: { key: keyof AccountStatement['totals']; sign: string }[] = [
+    { key: 'salary', sign: '+' },
     { key: 'earned', sign: '+' },
     { key: 'bonus', sign: '+' },
     { key: 'penalty', sign: '−' },
@@ -144,27 +152,15 @@ export function AccountStatementView({
   const rowText = (row: StatementRow): { title: string; meta: string[] } => {
     switch (row.kind) {
       case 'work': {
-        const meta = workRowUnits(row).map((u) =>
-          t(`payroll.receipt.units.${u.key}`, { n: formatNumber(u.value) }),
-        );
-        if ((row.dailyBase ?? 0) > 0) {
-          meta.push(
-            t('payroll.statement.meta.dailyBase', { amount: money(row.dailyBase!) }),
-          );
-        }
-        return { title: t('payroll.statement.rows.work'), meta };
+        // Tafsilot — qator ostidagi buyurtmalar ro'yxatida (`WorkBreakdown`).
+        const count = row.orderRefs?.length ?? 0;
+        return {
+          title: t('payroll.statement.work.title'),
+          meta: count ? [t('payroll.statement.work.closedOrders', { count })] : [],
+        };
       }
       case 'salary':
-        return {
-          title: t('payroll.statement.rows.salary'),
-          meta: [
-            t('payroll.statement.meta.salary', {
-              range: formatDayKeyRange(row.from!, row.to!, months, locale === 'en'),
-              days: row.days ?? 0,
-              rate: money(row.rate ?? 0),
-            }),
-          ],
-        };
+        return { title: t('payroll.statement.rows.salary'), meta: [] };
       case 'adjustment':
         return {
           title:
@@ -250,8 +246,27 @@ export function AccountStatementView({
     actions.onCancelAdjustment
   );
   const equation = summary.filter(
-    (s) => s.key === 'earned' || statement.totals[s.key] > 0.009,
+    (s) =>
+      statement.totals[s.key] > 0.009 ||
+      // Hech narsa bo'lmasa ham «Ish haqi 0» — tenglama bo'sh qolmasin.
+      (s.key === 'earned' && (statement.totals.salary ?? 0) <= 0.009),
   );
+
+  /** «Yuvish: Gilam yuvish 8,75 m², Ko'rpacha 2 dona · Qadoqlash: …» */
+  const describeLines = (lines: WorkLine[]) =>
+    groupWorkLines(lines)
+      .map((g) => {
+        const role = t(`payroll.statement.work.roles.${g.role}`);
+        if (!g.items.length) return role;
+        const items = g.items.map((i) => {
+          const k = unitKey(i.unit);
+          return k && i.measure > 0
+            ? `${i.service} ${t(`payroll.receipt.units.${k}`, { n: formatNumber(i.measure) })}`
+            : i.service;
+        });
+        return `${role}: ${items.join(', ')}`;
+      })
+      .join(' · ');
 
   return (
     <div className="space-y-4">
@@ -279,6 +294,7 @@ export function AccountStatementView({
         <PendingWorkCard
           pending={statement.pendingWork}
           statusLabel={(st) => (orderStatus as Record<string, string>)[st] ?? st}
+          describe={describeLines}
           links={orderLinks}
           selfView={selfView}
         />
@@ -359,7 +375,39 @@ export function AccountStatementView({
           />
         </dl>
 
-        {days.length === 0 ? (
+        {salary.map((b) => (
+          // Oylik — kundan emas, oy bo'yicha: bitta blok, «har kuni qo'shiladi».
+          <div
+            key={`${b.from}-${b.to}`}
+            className="flex items-start gap-3 border-b border-border/40 px-4 py-3"
+          >
+            <span className={cn('mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg', ROW_TONE.salary)}>
+              <CalendarDays className="size-3.5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-sm font-medium">{t('payroll.statement.rows.salary')}</p>
+                <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                  + {money(b.amount)}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+                {t('payroll.statement.salaryBlock.meta', {
+                  range: formatDayKeyRange(b.from, b.to, months, locale === 'en'),
+                  days: b.days,
+                  perDay: money(b.days > 0 ? b.amount / b.days : 0),
+                  rate: money(b.rate),
+                })}
+              </p>
+              <p className="text-xs leading-snug text-muted-foreground">
+                {t('payroll.statement.salaryBlock.hint')}
+              </p>
+            </div>
+            {hasRowActions ? <span aria-hidden className="-mr-2 size-8 shrink-0" /> : null}
+          </div>
+        ))}
+
+        {days.length === 0 && salary.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-muted-foreground">
             {filter === 'all'
               ? t('payroll.statement.empty')
@@ -437,8 +485,12 @@ export function AccountStatementView({
                               {meta.join(' · ')}
                             </p>
                           ) : null}
-                          {row.kind === 'work' && (row.orderRefs?.length ?? 0) > 0 ? (
-                            <OrderChips refs={row.orderRefs!} links={orderLinks} />
+                          {row.kind === 'work' ? (
+                            <WorkBreakdown
+                              row={row}
+                              links={orderLinks}
+                              describe={describeLines}
+                            />
                           ) : null}
                           {canReimburse ? (
                             <Button
@@ -523,49 +575,66 @@ function EquationTerm({
   );
 }
 
-/** Ish qatori qaysi buyurtmalardan — «#17 · 30 000». */
-function OrderChips({
-  refs,
+/**
+ * Ish qatori tarkibi: kunlik haq va har bir yopilgan buyurtmada NIMA
+ * qilingan — «#2 · Yuvish: Gilam yuvish 12 m² … 15 000». Ilgari faqat
+ * «Ish · 18 m² · 2 dona» turardi va xodim yuvdimi, qadoqladimi — bilinmasdi.
+ */
+function WorkBreakdown({
+  row,
   links,
+  describe,
 }: {
-  refs: { id: string; number: number; amount: number }[];
+  row: StatementRow;
   links: boolean;
+  describe: (lines: WorkLine[]) => string;
 }) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
-  const LIMIT = 8;
+  const refs = row.orderRefs ?? [];
+  const LIMIT = 6;
   const shown = all ? refs : refs.slice(0, LIMIT);
-  const chip =
-    'inline-flex items-center gap-1 rounded-md bg-muted/70 px-1.5 py-0.5 text-[11px] tabular-nums text-foreground/80';
+  const hasDaily = (row.dailyBase ?? 0) > 0;
+  if (!hasDaily && refs.length === 0) return null;
   return (
-    <div className="mt-1.5 flex flex-wrap gap-1">
-      {shown.map((r) => {
-        const body = (
-          <>
-            <span className="font-medium">#{r.number}</span>
-            <span className="text-muted-foreground">{money(r.amount)}</span>
-          </>
-        );
-        return links ? (
-          <Link key={r.id} to={`/orders/${r.id}`} className={cn(chip, 'hover:bg-muted')}>
-            {body}
-          </Link>
-        ) : (
-          <span key={r.id} className={chip}>
-            {body}
+    <ul className="mt-1.5 space-y-1 border-l border-border/70 pl-3">
+      {hasDaily ? (
+        <li className="flex items-baseline justify-between gap-3 text-xs">
+          <span className="text-foreground/80">{t('payroll.statement.work.dailyBase')}</span>
+          <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">
+            {money(row.dailyBase!)}
           </span>
-        );
-      })}
-      {refs.length > LIMIT && !all ? (
-        <button
-          type="button"
-          onClick={() => setAll(true)}
-          className="text-[11px] font-medium text-primary hover:underline"
-        >
-          {t('payroll.statement.pending.more', { count: refs.length - LIMIT })}
-        </button>
+        </li>
       ) : null}
-    </div>
+      {shown.map((r) => (
+        <li key={r.id} className="flex items-baseline justify-between gap-3 text-xs">
+          <span className="min-w-0 text-foreground/80">
+            {links ? (
+              <Link to={`/orders/${r.id}`} className="font-medium text-foreground hover:underline">
+                #{r.number}
+              </Link>
+            ) : (
+              <span className="font-medium text-foreground">#{r.number}</span>
+            )}
+            {r.lines.length ? <span className="text-muted-foreground"> · {describe(r.lines)}</span> : null}
+          </span>
+          <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">
+            {money(r.amount)}
+          </span>
+        </li>
+      ))}
+      {refs.length > LIMIT && !all ? (
+        <li>
+          <button
+            type="button"
+            onClick={() => setAll(true)}
+            className="text-xs font-medium text-primary hover:underline"
+          >
+            {t('payroll.statement.pending.more', { count: refs.length - LIMIT })}
+          </button>
+        </li>
+      ) : null}
+    </ul>
   );
 }
 
@@ -577,11 +646,13 @@ function OrderChips({
 function PendingWorkCard({
   pending,
   statusLabel,
+  describe,
   links,
   selfView,
 }: {
   pending: NonNullable<AccountStatement['pendingWork']>;
   statusLabel: (status: string) => string;
+  describe: (lines: WorkLine[]) => string;
   links: boolean;
   selfView: boolean;
 }) {
@@ -609,29 +680,20 @@ function PendingWorkCard({
           </p>
           <ul className="mt-2 divide-y divide-amber-200/50 dark:divide-amber-900/40">
             {rows.map((o) => {
-              const parts = [
-                // «ish» — o'lcham o'zi aytib turibdi; haydovchi/operatorda nom kerak.
-                ...o.parts
-                  .filter((p) => p !== 'work')
-                  .map((p) => t(`payroll.statement.pending.parts.${p}`)),
-                o.sqm > 0 ? t('payroll.receipt.units.sqm', { n: formatNumber(o.sqm) }) : '',
-                o.piece > 0 ? t('payroll.receipt.units.piece', { n: formatNumber(o.piece) }) : '',
-                o.kg > 0 ? t('payroll.receipt.units.kg', { n: formatNumber(o.kg) }) : '',
-              ].filter(Boolean);
               return (
-                <li key={o.orderId} className="flex items-baseline justify-between gap-3 py-1.5">
+                <li key={o.id} className="flex items-baseline justify-between gap-3 py-1.5">
                   <div className="min-w-0 text-xs">
                     {links ? (
-                      <Link to={`/orders/${o.orderId}`} className="font-medium text-foreground hover:underline">
-                        #{o.orderNumber}
+                      <Link to={`/orders/${o.id}`} className="font-medium text-foreground hover:underline">
+                        #{o.number}
                       </Link>
                     ) : (
-                      <span className="font-medium text-foreground">#{o.orderNumber}</span>
+                      <span className="font-medium text-foreground">#{o.number}</span>
                     )}
                     <span className="text-muted-foreground">
                       {' · '}
                       {statusLabel(o.status)}
-                      {parts.length ? ` · ${parts.join(' · ')}` : ''}
+                      {o.lines.length ? ` · ${describe(o.lines)}` : ''}
                     </span>
                   </div>
                   <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">

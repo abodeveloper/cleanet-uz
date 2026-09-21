@@ -6,7 +6,9 @@ import {
   formatDayKeyRange,
   shiftMonth,
   statementEffect,
-  workRowUnits,
+  groupWorkLines,
+  salaryBlocks,
+  daysWithoutSalary,
   type StatementDay,
 } from './account-statement';
 
@@ -63,13 +65,38 @@ describe('yordamchilar', () => {
     expect(shiftMonth('2025-12', 1)).toBe('2026-01');
   });
 
-  it('ish qatorida faqat noldan farqli o‘lchovlar', () => {
-    expect(
-      workRowUnits({ kind: 'work', day: '2026-09-21', amount: 1, sqm: 12.5, piece: 0, orders: 3 }),
-    ).toEqual([
-      { key: 'sqm', value: 12.5 },
-      { key: 'orders', value: 3 },
+  it('buyurtmadagi ish rol bo‘yicha, ish oqimi tartibida', () => {
+    const groups = groupWorkLines([
+      { role: 'packager', service: 'Gilam', unit: 'sq_meter', measure: 6 },
+      { role: 'washer', service: 'Gilam', unit: 'sq_meter', measure: 12 },
+      { role: 'pickup', service: null, unit: null, measure: 0 },
     ]);
+    expect(groups.map((g) => g.role)).toEqual(['pickup', 'washer', 'packager']);
+    // Haydovchida xizmat yo'q — faqat rol nomi.
+    expect(groups[0]!.items).toEqual([]);
+  });
+
+  it('oylik ulushlari bitta blokka yig‘iladi, kunlardan chiqadi', () => {
+    const days = [
+      {
+        day: '2026-09-21',
+        closing: 0,
+        rows: [{ kind: 'salary' as const, day: '2026-09-21', amount: 83_335, from: '2026-09-17', to: '2026-09-21', days: 5, rate: 2_500_000 }],
+      },
+      {
+        day: '2026-09-17',
+        closing: 0,
+        rows: [
+          { kind: 'salary' as const, day: '2026-09-17', amount: 83_333, from: '2026-09-17', to: '2026-09-21', days: 5, rate: 2_500_000 },
+          { kind: 'work' as const, day: '2026-09-17', amount: 29_600 },
+        ],
+      },
+    ];
+    expect(salaryBlocks(days)).toEqual([
+      { from: '2026-09-17', to: '2026-09-21', days: 5, rate: 2_500_000, amount: 166_668 },
+    ]);
+    // «Bugun: Oylik maosh» kabi qator qolmasin — faqat ish kuni qoladi.
+    expect(daysWithoutSalary(days).map((d) => d.day)).toEqual(['2026-09-17']);
   });
 
   it('kun oralig‘i matni', () => {

@@ -180,7 +180,7 @@ export interface DayWork {
    * Shu kungi haq QAYSI buyurtmalardan — «nimadan daromad keldi?».
    * `orderIds` sanoq uchun (sex ishi), bu esa ro'yxat uchun (hamma rol).
    */
-  orderRefs: Record<string, { number: number; amount: number }>;
+  orderRefs: Record<string, { number: number; amount: number; lines: WorkLine[] }>;
 }
 
 type DayCredit = (
@@ -189,25 +189,53 @@ type DayCredit = (
   at: Date | string | null | undefined,
   patch: Partial<Omit<DayWork, 'orderIds' | 'orderRefs'>> & {
     orderId?: string;
-    /** Buyurtma raqami — ro'yxatda ko'rsatish uchun (`variable` unga yoziladi). */
-    ref?: { id: string; number: number };
+    /** Buyurtma raqami va ish turi — ro'yxat uchun (`variable` unga yoziladi). */
+    ref?: { id: string; number: number; line: WorkLine };
   },
 ) => void;
 
-/** Yakunlanmagan buyurtmadagi ish qismi — ekranda «nima qilgan». */
-export type PendingWorkPart = 'work' | 'pickup' | 'delivery' | 'operator';
+/**
+ * Xodim buyurtmada NIMA qilgan — «Yuvish · Gilam 12 m²». Ilgari ekranda faqat
+ * «Ish · 18 m² · 2 dona» turardi va yuvdimi, qadoqladimi, qaysi gilam —
+ * bilinmasdi (foydalanuvchi shuni ko'rsatgan).
+ */
+export type WorkLineRole =
+  | 'washer'
+  | 'packager'
+  | 'on_site_washer'
+  | 'pickup'
+  | 'delivery'
+  | 'operator';
+
+export interface WorkLine {
+  role: WorkLineRole;
+  /** Xizmat nomi (sex ishi); haydovchi/operatorda null. */
+  service: string | null;
+  /** `sq_meter` | `kg` | `piece` | null. */
+  unit: string | null;
+  measure: number;
+}
+
+/** Bir buyurtmadan tushgan haq va uning tarkibi. */
+export interface WorkOrderRef {
+  id: string;
+  number: number;
+  amount: number;
+  lines: WorkLine[];
+}
 
 /** «Kutilmoqda» — qilingan, lekin buyurtmasi yopilmagan ish (qoldiqqa kirmaydi). */
-export interface PendingWorkOrder {
-  orderId: string;
-  orderNumber: number;
+export interface PendingWorkOrder extends WorkOrderRef {
   status: string;
-  /** Taxminiy — buyurtma yopilgan kuni aniq summa hisobga tushadi. */
-  amount: number;
-  parts: PendingWorkPart[];
-  sqm: number;
-  kg: number;
-  piece: number;
+}
+
+/** Bir xil rol + xizmat + birlik qatorlari qo'shiladi. */
+function mergeWorkLine(lines: WorkLine[], line: WorkLine) {
+  const same = lines.find(
+    (l) => l.role === line.role && l.service === line.service && l.unit === line.unit,
+  );
+  if (same) same.measure += line.measure;
+  else lines.push({ ...line });
 }
 
 /** Bitta xodimning davr bo'yicha to'liq haqi. */
@@ -1777,27 +1805,18 @@ export class PayrollService {
     const byOrder = new Map<string, PendingWorkOrder>();
     const add = (
       order: Pick<Order, 'id' | 'orderNumber' | 'status'>,
-      part: PendingWorkPart,
+      line: WorkLine,
       amount: number,
-      measure?: { unit: string; value: number },
     ) => {
-      const row =
-        byOrder.get(order.id) ??
-        ({
-          orderId: order.id,
-          orderNumber: order.orderNumber,
-          status: order.status,
-          amount: 0,
-          parts: [],
-          sqm: 0,
-          kg: 0,
-          piece: 0,
-        } as PendingWorkOrder);
+      const row: PendingWorkOrder = byOrder.get(order.id) ?? {
+        id: order.id,
+        number: order.orderNumber,
+        status: order.status,
+        amount: 0,
+        lines: [],
+      };
       row.amount += amount;
-      if (!row.parts.includes(part)) row.parts.push(part);
-      if (measure?.unit === ServiceUnitType.SQ_METER) row.sqm += measure.value;
-      if (measure?.unit === ServiceUnitType.KG) row.kg += measure.value;
-      if (measure?.unit === ServiceUnitType.PIECE) row.piece += measure.value;
+      mergeWorkLine(row.lines, line);
       byOrder.set(order.id, row);
     };
 
@@ -1822,10 +1841,16 @@ export class PayrollService {
         if (!item?.service || !item.order) continue;
         const share = Number(log.share) || 0;
         const { measure, earned } = this.logMeasureAndEarn(item, rates, log.role, log);
-        add(item.order, 'work', earned * share, {
-          unit: item.service.unitType,
-          value: measure * share,
-        });
+        add(
+          item.order,
+          {
+            role: log.role as WorkLineRole,
+            service: item.service.name,
+            unit: item.service.unitType,
+            measure: measure * share,
+          },
+          earned * share,
+        );
       }
     }
 
@@ -1862,14 +1887,18 @@ export class PayrollService {
         o.driverPickupPercent != null
           ? Number(o.driverPickupPercent)
           : rates.driverPickupPercent;
-      if (pct > 0) add(o, 'pickup', ((Number(o.totalAmount) || 0) * pct) / 100);
+      if (pct > 0) {
+        add(o, { role: 'pickup', service: null, unit: null, measure: 0 }, ((Number(o.totalAmount) || 0) * pct) / 100);
+      }
     }
     for (const o of deliveries) {
       const pct =
         o.driverDeliveryPercent != null
           ? Number(o.driverDeliveryPercent)
           : rates.driverDeliveryPercent;
-      if (pct > 0) add(o, 'delivery', ((Number(o.totalAmount) || 0) * pct) / 100);
+      if (pct > 0) {
+        add(o, { role: 'delivery', service: null, unit: null, measure: 0 }, ((Number(o.totalAmount) || 0) * pct) / 100);
+      }
     }
     for (const o of operated) {
       const pct =
@@ -1887,22 +1916,27 @@ export class PayrollService {
       // Minimal summa hali yetmagan bo'lishi mumkin (buyum o'lchanmagan) —
       // yakunda o'tmasa haq umuman bo'lmaydi, shuning uchun va'da qilinmaydi.
       if (minAmount > 0 && total < minAmount) continue;
-      add(o, 'operator', (total * pct) / 100 + perOrder);
+      add(o, { role: 'operator', service: null, unit: null, measure: 0 }, (total * pct) / 100 + perOrder);
     }
 
     const orders = [...byOrder.values()]
       .map((r) => ({
         ...r,
         amount: roundMoney(r.amount),
-        sqm: roundMoney(r.sqm),
-        kg: roundMoney(r.kg),
-        piece: roundMoney(r.piece),
+        lines: r.lines.map((l) => ({ ...l, measure: roundMoney(l.measure) })),
       }))
-      .sort((a, b) => b.orderNumber - a.orderNumber);
+      .sort((a, b) => b.number - a.number);
     return {
       total: roundMoney(orders.reduce((s, r) => s + r.amount, 0)),
       orders,
     };
+  }
+
+  /** `from`..`to` (ikkalasi ham) biznes kunlari. */
+  private dayKeysBetween(from: string, to: string): string[] {
+    const out: string[] = [];
+    for (let k = from; k <= to; k = this.addDayKey(k, 1)) out.push(k);
+    return out;
   }
 
   /** Hisob-kitob qatori → ko'chirma qatorlari (kunlik ish + oylik oklad). */
@@ -1930,20 +1964,33 @@ export class PayrollService {
             id,
             number: r.number,
             amount: roundMoney(r.amount),
+            lines: r.lines.map((l) => ({ ...l, measure: roundMoney(l.measure) })),
           }))
           .sort((a, b) => a.number - b.number),
       });
     }
+    // Oylik oklad KUNLARGA bo'linadi — qoldiq aynan shunday o'sadi. Ilgari
+    // bo'lak bitta qator bo'lib oxirgi kunga tushardi: «Bugun: Oylik maosh
+    // +416 667» go'yo bugun shuncha pul tushgandek ko'rinar, oldingi kunlar
+    // oxiridagi qoldiq esa maoshsiz chiqardi. Ekran ulushlarni oy boshida
+    // bitta blokka yig'adi (segment `from/to` bo'yicha).
     for (const seg of row.baseSegments ?? []) {
       if (seg.wageType !== WageType.MONTHLY || Number(seg.amount) <= 0) continue;
-      out.push({
-        kind: 'salary',
-        day: seg.to,
-        amount: Number(seg.amount),
-        from: seg.from,
-        to: seg.to,
-        days: seg.days,
-        rate: Number(seg.rate),
+      const total = Number(seg.amount);
+      const days = this.dayKeysBetween(seg.from, seg.to);
+      const share = Math.floor(total / days.length);
+      days.forEach((day, i) => {
+        out.push({
+          kind: 'salary',
+          day,
+          // Qoldiq oxirgi kunga — ulushlar yig'indisi bo'lakka AYNAN teng.
+          amount: i === days.length - 1 ? roundMoney(total - share * (days.length - 1)) : share,
+          from: seg.from,
+          to: seg.to,
+          days: seg.days,
+          rate: Number(seg.rate),
+          segmentAmount: total,
+        });
       });
     }
     return out.sort((a, b) => (a.day < b.day ? -1 : 1));
@@ -3368,8 +3415,13 @@ export class PayrollService {
           });
           const { orderId, ref, ...nums } = patch;
           if (ref) {
-            const r = (d.orderRefs[ref.id] ??= { number: ref.number, amount: 0 });
+            const r = (d.orderRefs[ref.id] ??= {
+              number: ref.number,
+              amount: 0,
+              lines: [],
+            });
             r.amount += Number(nums.variable) || 0;
+            mergeWorkLine(r.lines, ref.line);
           }
           for (const [k, v] of Object.entries(nums)) {
             (d as unknown as Record<string, number>)[k] += Number(v) || 0;
@@ -3438,7 +3490,16 @@ export class PayrollService {
           piece: unit === ServiceUnitType.PIECE ? weighted : 0,
           orderId: item.orderId,
           ref: item.order
-            ? { id: item.orderId, number: item.order.orderNumber }
+            ? {
+                id: item.orderId,
+                number: item.order.orderNumber,
+                line: {
+                  role: log.role as WorkLineRole,
+                  service: item.service.name,
+                  unit: unit,
+                  measure: weighted,
+                },
+              }
             : undefined,
         });
       }
@@ -4106,7 +4167,11 @@ export class PayrollService {
       credit?.(o.driverId, o.completedAt, {
         variable: ((Number(o.totalAmount) || 0) * pct) / 100,
         pickups: 1,
-        ref: { id: o.id, number: o.orderNumber },
+        ref: {
+          id: o.id,
+          number: o.orderNumber,
+          line: { role: 'pickup', service: null, unit: null, measure: 0 },
+        },
       });
     }
 
@@ -4143,7 +4208,11 @@ export class PayrollService {
       credit?.(o.deliveryDriverId, o.completedAt, {
         variable: ((Number(o.totalAmount) || 0) * pct) / 100,
         deliveries: 1,
-        ref: { id: o.id, number: o.orderNumber },
+        ref: {
+          id: o.id,
+          number: o.orderNumber,
+          line: { role: 'delivery', service: null, unit: null, measure: 0 },
+        },
       });
     }
   }
@@ -4205,7 +4274,11 @@ export class PayrollService {
       credit?.(o.operatorId, o.completedAt, {
         variable: (total * pct) / 100 + perOrder,
         operatorOrders: 1,
-        ref: { id: o.id, number: o.orderNumber },
+        ref: {
+          id: o.id,
+          number: o.orderNumber,
+          line: { role: 'operator', service: null, unit: null, measure: 0 },
+        },
       });
     }
   }

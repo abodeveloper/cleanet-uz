@@ -1455,6 +1455,23 @@ export const en: TranslationSchema = {
       confirm: 'Cancel entry',
     },
     statement: {
+      work: {
+        title: 'Work pay',
+        closedOrders: '{{count}} orders closed',
+        dailyBase: 'Daily rate',
+        roles: {
+          washer: 'Washing',
+          packager: 'Packaging',
+          on_site_washer: 'On-site washing',
+          pickup: 'Pickup',
+          delivery: 'Delivery',
+          operator: 'Took the order',
+        },
+      },
+      salaryBlock: {
+        meta: '{{range}} · {{days}} days × {{perDay}} · {{rate}} per month',
+        hint: 'Added every day — independent of work',
+      },
       pending: {
         title: 'Awaiting order completion',
         estimate: 'about {{amount}}',
@@ -1463,12 +1480,6 @@ export const en: TranslationSchema = {
         more: '{{count}} more',
         less: 'Show less',
         amountUnknown: 'amount not known yet',
-        parts: {
-          work: 'work',
-          pickup: 'pickup',
-          delivery: 'delivery',
-          operator: 'created order',
-        },
       },
       cancelledBadge: 'Cancelled · {{date}}',
       balanceHint: 'Account balance — across all months, as of today',
@@ -1481,8 +1492,9 @@ export const en: TranslationSchema = {
       prevMonth: 'Previous month',
       nextMonth: 'Next month',
       totals: {
+        salary: 'Monthly salary',
         cancelled: 'Cancelled',
-        earned: 'Earned',
+        earned: 'Work pay',
         bonus: 'Bonuses',
         penalty: 'Penalties',
         expenses: 'Expenses to repay',
@@ -1499,7 +1511,6 @@ export const en: TranslationSchema = {
       rows: {
         cancelBonus: 'Bonus cancelled',
         cancelPenalty: 'Penalty cancelled',
-        work: 'Work',
         salary: 'Monthly salary',
         adjustmentSealed: 'Statement adjustment',
         adjustmentOther: 'Other adjustment',
@@ -1511,8 +1522,6 @@ export const en: TranslationSchema = {
       meta: {
         reason: 'Reason: {{reason}}',
         cancelledBy: 'Cancelled by: {{name}}',
-        dailyBase: 'daily rate {{amount}}',
-        salary: '{{range}} · {{days}} days · {{rate}} per month',
         sealed: 'difference with the sealed statement',
         paidOut: 'paid in cash right away',
         reimbursementPayout: 'expense repaid',

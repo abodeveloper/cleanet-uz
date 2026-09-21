@@ -1469,6 +1469,23 @@ export const uzLatn = {
       confirm: 'Bekor qilish',
     },
     statement: {
+      work: {
+        title: 'Ish haqi',
+        closedOrders: '{{count}} ta buyurtma yopildi',
+        dailyBase: 'Kunlik haq',
+        roles: {
+          washer: 'Yuvish',
+          packager: 'Qadoqlash',
+          on_site_washer: 'Joyida yuvish',
+          pickup: 'Olib kelish',
+          delivery: 'Yetkazish',
+          operator: 'Buyurtmani qabul qilgan',
+        },
+      },
+      salaryBlock: {
+        meta: '{{range}} · {{days}} kun × {{perDay}} · oyiga {{rate}}',
+        hint: 'Har kuni qo‘shiladi — ishga bog‘liq emas',
+      },
       pending: {
         title: 'Yakunlanishi kutilmoqda',
         estimate: 'taxminan {{amount}}',
@@ -1477,12 +1494,6 @@ export const uzLatn = {
         more: 'Yana {{count}} ta',
         less: 'Yig‘ish',
         amountUnknown: 'summa hali aniq emas',
-        parts: {
-          work: 'ish',
-          pickup: 'olib kelish',
-          delivery: 'yetkazish',
-          operator: 'buyurtma ochgan',
-        },
       },
       cancelledBadge: 'Bekor qilingan · {{date}}',
       balanceHint: 'Hisobidagi pul — barcha oylar bo‘yicha, bugungi holat',
@@ -1495,8 +1506,9 @@ export const uzLatn = {
       prevMonth: 'Oldingi oy',
       nextMonth: 'Keyingi oy',
       totals: {
+        salary: 'Oylik maosh',
         cancelled: 'Bekor qilingan',
-        earned: 'Ishlab topdi',
+        earned: 'Ish haqi',
         bonus: 'Mukofot',
         penalty: 'Jarima',
         expenses: 'Xarajat qaytariladi',
@@ -1513,7 +1525,6 @@ export const uzLatn = {
       rows: {
         cancelBonus: 'Mukofot bekor qilindi',
         cancelPenalty: 'Jarima bekor qilindi',
-        work: 'Ish',
         salary: 'Oylik maosh',
         adjustmentSealed: 'Oylik varaqadagi tuzatish',
         adjustmentOther: 'Boshqa hisob-kitob',
@@ -1525,8 +1536,6 @@ export const uzLatn = {
       meta: {
         reason: 'Sabab: {{reason}}',
         cancelledBy: 'Bekor qildi: {{name}}',
-        dailyBase: 'kunlik haq {{amount}}',
-        salary: '{{range}} · {{days}} kun · oyiga {{rate}}',
         sealed: 'muhrlangan oylik varaqa bilan farq',
         paidOut: 'yozilishi bilan naqd berildi',
         reimbursementPayout: 'xarajat qaytarildi',

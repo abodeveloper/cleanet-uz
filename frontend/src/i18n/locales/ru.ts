@@ -1456,6 +1456,23 @@ export const ru: TranslationSchema = {
       confirm: 'Отменить',
     },
     statement: {
+      work: {
+        title: 'Оплата за работу',
+        closedOrders: 'закрыто заказов: {{count}}',
+        dailyBase: 'Дневная ставка',
+        roles: {
+          washer: 'Стирка',
+          packager: 'Упаковка',
+          on_site_washer: 'Стирка на выезде',
+          pickup: 'Забор',
+          delivery: 'Доставка',
+          operator: 'Принял заказ',
+        },
+      },
+      salaryBlock: {
+        meta: '{{range}} · дней: {{days}} × {{perDay}} · {{rate}} в месяц',
+        hint: 'Начисляется каждый день — не зависит от работы',
+      },
       pending: {
         title: 'Ожидает закрытия заказа',
         estimate: 'около {{amount}}',
@@ -1464,12 +1481,6 @@ export const ru: TranslationSchema = {
         more: 'Ещё {{count}}',
         less: 'Свернуть',
         amountUnknown: 'сумма пока не известна',
-        parts: {
-          work: 'работа',
-          pickup: 'забор',
-          delivery: 'доставка',
-          operator: 'оформил заказ',
-        },
       },
       cancelledBadge: 'Отменено · {{date}}',
       balanceHint: 'Остаток на счёте — за все месяцы, на сегодня',
@@ -1482,8 +1493,9 @@ export const ru: TranslationSchema = {
       prevMonth: 'Предыдущий месяц',
       nextMonth: 'Следующий месяц',
       totals: {
+        salary: 'Оклад',
         cancelled: 'Отменено',
-        earned: 'Заработано',
+        earned: 'За работу',
         bonus: 'Премии',
         penalty: 'Штрафы',
         expenses: 'К возврату расходов',
@@ -1500,7 +1512,6 @@ export const ru: TranslationSchema = {
       rows: {
         cancelBonus: 'Премия отменена',
         cancelPenalty: 'Штраф отменён',
-        work: 'Работа',
         salary: 'Оклад',
         adjustmentSealed: 'Корректировка по ведомости',
         adjustmentOther: 'Прочие расчёты',
@@ -1512,8 +1523,6 @@ export const ru: TranslationSchema = {
       meta: {
         reason: 'Причина: {{reason}}',
         cancelledBy: 'Отменил: {{name}}',
-        dailyBase: 'дневная ставка {{amount}}',
-        salary: '{{range}} · дней: {{days}} · {{rate}} в месяц',
         sealed: 'разница с закрытой ведомостью',
         paidOut: 'выдана наличными сразу',
         reimbursementPayout: 'возврат расхода',

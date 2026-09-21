@@ -810,10 +810,22 @@ Hisob va ko'chirma bitta joydan o'qiydi (`loadAccountCore`).
   ajratib yuborardi.
 - Eng eski oy — xodim qo'shilgan oy YOKI eng eski yozuv (`firstMonth`).
 
-**«Nimadan daromad keldi?» — buyurtmalar bilan.** «Ish» qatori ostida
-buyurtma raqamlari va har biridan tushgan summa (`orderRefs`,
-`DayWork.orderRefs` — yuvish, qadoqlash, olib kelish, yetkazish, operator).
-Faqat «3 ta buyurtma» deyish xodimga qaysi ish ekanini aytmasdi.
+**«Nimadan daromad keldi?» — buyurtma va ISH TURI bilan.** «Ish haqi»
+qatori ostida har bir yopilgan buyurtma: raqami, xodim nima qilgani va
+summasi — «#3 · Yuvish: Ko'rpacha yuvish 2 dona · Qadoqlash: Gilam yuvish
+12 m² — 46 000» (`orderRefs[].lines`: `WorkLine` = rol + xizmat + birlik +
+o'lcham; `groupWorkLines` ish oqimi tartibida). Faqat «Ish · 18 m² · 2 dona»
+yozilganda xodim yuvdimi, qadoqladimi — bilinmasdi (foydalanuvchi shuni
+ko'rsatgan). «Kutilmoqda» kartasi ham xuddi shu `lines` bilan.
+
+**Oylik maosh — kunlarga bo'linadi, ekranda BITTA blok.** Backend okladni
+kunlik ulushlarga bo'ladi (`earningEvents`, qoldiq oxirgi kunga — yig'indi
+bo'lakka AYNAN teng), shuning uchun «Kun oxirida» qoldig'i to'g'ri. Ekran
+ulushlarni `salaryBlocks` bilan oy boshidagi bitta blokka yig'adi va
+kunlardan chiqaradi (`daysWithoutSalary`). Ilgari bo'lak oxirgi kunga
+tushardi: «Bugun: Oylik maosh +416 667» go'yo bugun shuncha pul
+tushgandek ko'rinardi. Jamida oylik alohida (`totals.salary`),
+«Ish haqi» (`totals.earned`) — oyliksiz.
 
 **«Yakunlanishi kutilmoqda» — qilingan, lekin buyurtmasi YOPILMAGAN ish**
 (`pendingWorkOf`, faqat joriy oyda). O'zgaruvchi haq buyurtma yopilgan

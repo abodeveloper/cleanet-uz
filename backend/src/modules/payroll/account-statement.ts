@@ -73,7 +73,10 @@ export interface AccountStatement {
   opening: number;
   closing: number;
   totals: {
+    /** Ish haqi (bajarilgan ish, kunlik tarif, tuzatish) — oyliksiz. */
     earned: number;
+    /** Oylik oklad — alohida, chunki u ishdan emas, KUNDAN keladi. */
+    salary: number;
     bonus: number;
     penalty: number;
     expenses: number;
@@ -159,7 +162,8 @@ export function buildAccountStatement(input: {
     opening,
     closing: running,
     totals: {
-      earned: sum(['work', 'salary', 'adjustment']),
+      earned: sum(['work', 'adjustment']),
+      salary: sum(['salary']),
       bonus: sum(['bonus']),
       penalty: sum(['penalty']),
       expenses: sum(['expense']),

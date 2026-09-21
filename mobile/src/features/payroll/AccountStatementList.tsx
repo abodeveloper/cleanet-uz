@@ -18,7 +18,11 @@ import {
   filterStatementDays,
   shiftMonth,
   statementEffect,
-  workRowUnits,
+  groupWorkLines,
+  unitKey,
+  salaryBlocks,
+  daysWithoutSalary,
+  type WorkLine,
   type AccountStatement,
   type StatementFilter,
   type StatementRow,
@@ -67,33 +71,45 @@ export function AccountStatementList({
   const [y, m] = statement.month.split('-').map(Number);
   const monthName = months[(m ?? 1) - 1] ?? '';
   const monthLabel = `${monthName.charAt(0).toLocaleUpperCase()}${monthName.slice(1)} ${y}`;
-  const days = filterStatementDays(statement.days, filter);
+  // Oylik ulushlari kunlarda emas — oy boshidagi blokda.
+  const days = daysWithoutSalary(filterStatementDays(statement.days, filter));
+  const salary =
+    filter === 'all' || filter === 'work' ? salaryBlocks(statement.days) : [];
+
+  /** «Yuvish: Gilam yuvish 8,75 m² · Qadoqlash: …» */
+  const describeLines = (lines: WorkLine[]) =>
+    groupWorkLines(lines)
+      .map((g) => {
+        const role = t(`payroll.statement.work.roles.${g.role}`);
+        if (!g.items.length) return role;
+        return `${role}: ${g.items
+          .map((i) => {
+            const k = unitKey(i.unit);
+            return k && i.measure > 0
+              ? `${i.service} ${t(`payroll.receipt.units.${k}`, { n: formatNumber(i.measure) })}`
+              : i.service;
+          })
+          .join(', ')}`;
+      })
+      .join(' · ');
 
   const rowText = (row: StatementRow): { title: string; meta: string[] } => {
     switch (row.kind) {
       case 'work': {
-        const meta = workRowUnits(row).map((u) =>
-          t(`payroll.receipt.units.${u.key}`, { n: formatNumber(u.value) }),
-        );
+        // Har bir yopilgan buyurtmada NIMA qilingani — «#3 · Yuvish: … 46 000».
+        const meta: string[] = [];
         if ((row.dailyBase ?? 0) > 0) {
-          meta.push(t('payroll.statement.meta.dailyBase', { amount: money(row.dailyBase!) }));
+          meta.push(`${t('payroll.statement.work.dailyBase')} ${money(row.dailyBase!)}`);
         }
-        // Qaysi buyurtmalardan — «#17 30 000».
-        const refs = (row.orderRefs ?? []).map((r) => `#${r.number} ${money(r.amount)}`);
-        if (refs.length) meta.push(refs.join(', '));
-        return { title: t('payroll.statement.rows.work'), meta };
+        for (const r of row.orderRefs ?? []) {
+          meta.push(
+            `#${r.number}${r.lines.length ? ` · ${describeLines(r.lines)}` : ''} — ${money(r.amount)}`,
+          );
+        }
+        return { title: t('payroll.statement.work.title'), meta };
       }
       case 'salary':
-        return {
-          title: t('payroll.statement.rows.salary'),
-          meta: [
-            t('payroll.statement.meta.salary', {
-              range: formatDayKeyRange(row.from!, row.to!, months, locale === 'en'),
-              days: row.days ?? 0,
-              rate: money(row.rate ?? 0),
-            }),
-          ],
-        };
+        return { title: t('payroll.statement.rows.salary'), meta: [] };
       case 'adjustment':
         return {
           title:
@@ -161,8 +177,10 @@ export function AccountStatementList({
     }
   };
 
-  const summary = (['earned', 'bonus', 'penalty', 'expenses', 'paid'] as const).filter(
-    (key) => key === 'earned' || statement.totals[key] > 0.009,
+  const summary = (['salary', 'earned', 'bonus', 'penalty', 'expenses', 'paid'] as const).filter(
+    (key) =>
+      statement.totals[key] > 0.009 ||
+      (key === 'earned' && (statement.totals.salary ?? 0) <= 0.009),
   );
 
   return (
@@ -203,16 +221,12 @@ export function AccountStatementList({
               : t('payroll.statement.pending.hint')}
           </Text>
           {statement.pendingWork.orders.map((o) => (
-            <View key={o.orderId} className="flex-row justify-between gap-3">
+            <View key={o.id} className="flex-row justify-between gap-3">
               <Text variant="caption" className="flex-1">
                 {[
-                  `#${o.orderNumber}`,
+                  `#${o.number}`,
                   labels.orderStatus?.[o.status as keyof typeof labels.orderStatus] ?? o.status,
-                  ...o.parts
-                    .filter((p) => p !== 'work')
-                    .map((p) => t(`payroll.statement.pending.parts.${p}`)),
-                  o.sqm > 0 ? t('payroll.receipt.units.sqm', { n: formatNumber(o.sqm) }) : '',
-                  o.piece > 0 ? t('payroll.receipt.units.piece', { n: formatNumber(o.piece) }) : '',
+                  o.lines.length ? describeLines(o.lines) : '',
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -274,7 +288,29 @@ export function AccountStatementList({
       />
 
       <Card padded={false}>
-        {days.length === 0 ? (
+        {salary.map((b) => (
+          // Oylik — kundan emas, oy bo'yicha: bitta blok.
+          <View key={`${b.from}-${b.to}`} className="gap-0.5 border-b border-border px-4 py-3">
+            <View className="flex-row justify-between gap-3">
+              <Text variant="bodyStrong">{t('payroll.statement.rows.salary')}</Text>
+              <Text variant="bodyStrong" tone="success">
+                + {money(b.amount)}
+              </Text>
+            </View>
+            <Text variant="caption" tone="muted">
+              {t('payroll.statement.salaryBlock.meta', {
+                range: formatDayKeyRange(b.from, b.to, months, locale === 'en'),
+                days: b.days,
+                perDay: money(b.days > 0 ? b.amount / b.days : 0),
+                rate: money(b.rate),
+              })}
+            </Text>
+            <Text variant="caption" tone="muted">
+              {t('payroll.statement.salaryBlock.hint')}
+            </Text>
+          </View>
+        ))}
+        {days.length === 0 && salary.length === 0 ? (
           <View className="p-4">
             <Text variant="body" tone="muted">
               {filter === 'all'
@@ -314,7 +350,7 @@ export function AccountStatementList({
                       <Text variant="bodyStrong">{title}</Text>
                       {meta.length > 0 ? (
                         <Text variant="caption" tone="muted">
-                          {meta.join(' · ')}
+                          {meta.join(row.kind === 'work' ? '\n' : ' · ')}
                         </Text>
                       ) : null}
                       {row.cancelledAt ? (
