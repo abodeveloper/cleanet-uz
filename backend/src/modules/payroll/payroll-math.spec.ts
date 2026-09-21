@@ -53,6 +53,17 @@ describe('payroll-math (golden)', () => {
     });
   });
 
+  describe('prorateMonthlyBase — butun so‘m', () => {
+    it('kunlarga bo‘lingan oklad tiyinsiz', () => {
+      expect(
+        prorateMonthlyBase({ monthlySalary: 2_000_000, days: 5, daysInMonth: 30 }),
+      ).toBe(333_333);
+      expect(
+        prorateMonthlyBase({ monthlySalary: 2_000_000, days: 25, daysInMonth: 30 }),
+      ).toBe(1_666_667);
+    });
+  });
+
   describe('computeDailyBase', () => {
     it('tarif × kun', () => {
       expect(computeDailyBase(150_000, 22)).toBe(3_300_000);

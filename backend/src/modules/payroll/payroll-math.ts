@@ -72,7 +72,9 @@ export function prorateMonthlyBase(input: {
     return 0;
   }
   const ratio = Math.min(input.days / input.daysInMonth, 1);
-  return roundMoney(input.monthlySalary * ratio);
+  // BUTUN so'mgacha: oklad kunlarga bo'linganda «333 333,33» chiqardi —
+  // tiyin amalda ishlatilmaydi va kvitansiyada faqat chalg'itardi.
+  return Math.round(input.monthlySalary * ratio);
 }
 
 /**

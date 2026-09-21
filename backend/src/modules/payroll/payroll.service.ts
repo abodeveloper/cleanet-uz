@@ -1139,6 +1139,53 @@ export class PayrollService {
     };
   }
 
+  /**
+   * «Ishlab topilgan» qayerdan keldi — kvitansiyadagi ichki qatorlar.
+   *
+   * Ilgari kvitansiyada «Ishlab topilgan: 333 333» yolg'iz turardi va
+   * foydalanuvchi «bu pul qayerdan keldi?» degan savolga javob topmasdi.
+   * Endi: oklad/kunlik bo'laklari (qaysi kunlar, qancha tarif), bajarilgan
+   * ish (m², dona, kg, olib kelish/yetkazish, buyurtma) va muhrlangan oylar.
+   * Qatorlar yig'indisi `earned` ga teng: hisobga kirmay qolgan qismi
+   * (eski ochiq jarimalar va h.k.) `other` bo'lib chiqadi.
+   */
+  private earnedSourcesOf(
+    row: EmployeePay | null,
+    open: { from: Date; to: Date } | null,
+    sealedEntries: PayrollEntry[],
+  ) {
+    const base = row?.baseSegments ?? [];
+    const baseSum = base.reduce((s, seg) => s + Number(seg.amount), 0);
+    const variable = row?.variableAmount ?? 0;
+    const other = row ? roundMoney(row.earned - baseSum - variable) : 0;
+    return {
+      openFrom: open ? this.businessDayKey(open.from) : null,
+      openTo: open ? this.businessDayKey(open.to) : null,
+      base,
+      work:
+        row && variable > 0.009
+          ? {
+              amount: roundMoney(variable).toFixed(2),
+              sqm: roundMoney(row.measureSqm),
+              kg: roundMoney(row.measureKg),
+              piece: roundMoney(row.measurePiece),
+              pickups: row.pickupCount,
+              deliveries: row.deliveryCount,
+              orders: row.orderCount,
+            }
+          : null,
+      other: Math.abs(other) > 0.009 ? other.toFixed(2) : null,
+      sealed: sealedEntries
+        .filter((e) => Number(e.earnedAmount) > 0.009 && e.payroll)
+        .map((e) => ({
+          from: this.businessDayKey(e.payroll.periodFrom),
+          to: this.businessDayKey(e.payroll.periodTo),
+          amount: Number(e.earnedAmount).toFixed(2),
+        }))
+        .sort((a, b) => (a.from < b.from ? 1 : -1)),
+    };
+  }
+
   /** Bitta xodim hisobi tafsiloti: hisoblangan/berilgan/qoldiq + tranzaksiyalar. */
   async getAccount(workerId: string) {
     const companyId = this.tenantService.requireCompanyId();
@@ -1192,8 +1239,15 @@ export class PayrollService {
     const accrued = payrollAccrued + adjustmentNet;
     // Yopilmagan oraliqda to'plangani — ro'yxat sahifasi bilan BIR XIL
     // oynadan (`resolveOpenPeriod`), aks holda ro'yxatdagi va tafsilotdagi
-    // qoldiq bir-biriga to'g'ri kelmasdi.
-    const pending = (await this.pendingByWorker(companyId)).get(workerId) ?? 0;
+    // qoldiq bir-biriga to'g'ri kelmasdi. Faqat shu xodim hisoblanadi
+    // (yakka yopish bilan bir xil yo'l), lekin qator TO'LIQ olinadi —
+    // kvitansiya «bu pul qayerdan keldi?» degan savolga javob berishi uchun.
+    const open = await this.resolveOpenPeriod(companyId);
+    const pendingRow = open
+      ? ((await this.computeEmployeePay(open.from, open.to, false, [workerId]))
+          .find((r) => r.workerId === workerId) ?? null)
+      : null;
+    const pending = pendingRow?.earned ?? 0;
     const remainingDue = (e: Expense) =>
       Math.max(0, Number(e.amount) - (Number(e.reimbursedAmount) || 0));
     const unreimbursedExpenses = employeeExpenses.filter(
@@ -1316,6 +1370,7 @@ export class PayrollService {
         .filter((a) => a.type === PayrollAdjustmentType.PENALTY)
         .reduce((sum, a) => sum + Number(a.amount), 0)
         .toFixed(2),
+      earnedSources: this.earnedSourcesOf(pendingRow, open, finalizedEntries),
       reimbursable: reimbursable.toFixed(2),
       // Qoldiq formulasining UCHINCHI hadi. Ekranda faqat «qoplab
       // beriladigan» turardi va u formulaga KIRMAYDI — odam
@@ -2846,6 +2901,8 @@ export class PayrollService {
     });
 
     // 4) Baza (oylik yoki kunlik) + bonus.
+    // Kunlik xodimlar: ularning `workDays` i — to'langan kunlar (pastda).
+    const dailyWorkers = new Set<string>();
     for (const u of users) {
       // Yakka yopishda faolsiz xodim ham (ketgan ishchi) hisoblanadi.
       const forceInclude = !!workerFilter?.has(u.id);
@@ -2857,9 +2914,6 @@ export class PayrollService {
       const closed = closedByWorker.get(u.id) ?? [];
 
       const workDayKeys = workDaysByWorker.get(u.id) ?? new Set<string>();
-      if (rates.wageType === WageType.DAILY) {
-        e.workDays = workDayKeys.size;
-      }
 
       // Baza tarif TARIXI bo'yicha yig'iladi. Tarif o'zgarmagan bo'lsa
       // eski formulaning aynan o'zi ishlaydi (natija siljimaydi).
@@ -2884,6 +2938,16 @@ export class PayrollService {
       });
       e.baseAmount += base.amount;
       e.baseSegments = base.segments;
+      // Kunlikda «N ishlangan kun» — HAQ TO'LANGAN kunlar, ya'ni bo'laklar
+      // yig'indisi. Ilgari ish yozuvi bor BARCHA kunlar sanalardi va
+      // qo'shilish sanasidan oldingi kunlar ham kirib, tafsilotda
+      // «150 000 × 9 kun = 300 000» degan o'zaro zid matn chiqardi.
+      if (rates.wageType === WageType.DAILY) {
+        dailyWorkers.add(u.id);
+        e.workDays = base.segments
+          .filter((seg) => seg.wageType === WageType.DAILY)
+          .reduce((sum, seg) => sum + seg.days, 0);
+      }
     }
 
     // 4b) Eski ochiq kechish jarimalari — oylikdan (yangi radlar hisobga yoziladi).
@@ -2901,7 +2965,9 @@ export class PayrollService {
         e.role = u.role;
         if (!e.workerName) e.workerName = u.fullName;
       }
-      if (!e.workDays) e.workDays = workDaysByWorker.get(e.workerId)?.size ?? 0;
+      if (!e.workDays && !dailyWorkers.has(e.workerId)) {
+        e.workDays = workDaysByWorker.get(e.workerId)?.size ?? 0;
+      }
       // Har bir komponentni tiyinga yaxlitlaymiz — shunda saqlangan qatorlar
       // yig'indisi jami bilan aniq mos keladi (Σ round = round Σ), suzuvchi
       // nuqta drifti bo'lmaydi.

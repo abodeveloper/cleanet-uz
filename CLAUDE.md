@@ -781,6 +781,20 @@ edi). API buning uchun `earned`, `bonusTotal`, `penaltyTotal`,
 `pocketExpensesTotal` qaytaradi; qatorlar yig'indisi `balance` ga AYNAN
 teng. «Ritm» kabi so'zlar ham ekranda yo'q — «Pul qachon beriladi».
 
+**Har qator o'z MANBASINI ochadi.** «Ishlab topilgan: 298 333» yolg'iz
+turganda «bu pul qayerdan keldi?» degan savolga javob yo'q edi
+(foydalanuvchi shuni ko'rsatgan). `getAccount` → `earnedSources`:
+oklad/kunlik bo'laklari (sana, kun, tarif), bajarilgan ish (m², dona,
+buyurtma, olib kelish/yetkazish) va muhrlangan oylar — yig'indisi
+AYNAN `earned`. Mukofot, jarima, cho'ntak chiqimi va berilgan pul esa
+jurnal yozuvlaridan (sana · izoh, eng yangi 3 tasi). Mantiq bitta joyda —
+`buildEarnedDetails`, `receiptLineEntries`; web ham, mobil ham shuni
+chaqiradi. Kvitansiyada tiyin yo'q: oklad butun so'mga yaxlitlanadi
+(`prorateMonthlyBase`). Kunlik xodimning `workDays` i — HAQ TO'LANGAN
+kunlar (bo'laklar yig'indisi), ish yozuvi bor barcha kunlar emas:
+aks holda tafsilotda «150 000 × 9 kun = 300 000» chiqardi.
+Guard: `frontend/src/modules/payroll/account-receipt.spec.ts`.
+
 **Asosiy maosh xodim tizimga QO'SHILGAN kundan** (`users.created_at`)
 hisoblanadi. Ilgari davr boshidan hisoblanardi: oy o'rtasida kelgan
 xodim butun oy okladini olardi, 17-sentabrda ulangan korxonaga esa

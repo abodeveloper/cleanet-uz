@@ -67,8 +67,11 @@ describe('xodim hisobi — jonli qoldiq', () => {
   it('ro‘yxat ham, tafsilot ham pending qaytaradi', () => {
     expect(service).toContain('pending: pending.toFixed(2)');
     // Tafsilot ro'yxat bilan BIR XIL oynadan olsin.
-    expect(service).toContain(
-      '(await this.pendingByWorker(companyId)).get(workerId)',
+    const detail = service.slice(
+      service.indexOf('  async getAccount(workerId: string)'),
+      service.indexOf('  async getMyPenalties('),
     );
+    expect(detail).toContain('await this.resolveOpenPeriod(companyId)');
+    expect(detail).toContain('earnedSources: this.earnedSourcesOf(');
   });
 });

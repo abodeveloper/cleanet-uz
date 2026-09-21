@@ -127,7 +127,7 @@ describe('asosiy haq — tarif tarixi', () => {
         ),
       });
       // 3 000 000 × 9/30 + 4 000 000 × 10/30
-      expect(res.amount).toBe(900_000 + 1_333_333.33);
+      expect(res.amount).toBe(900_000 + 1_333_333); // butun so‘m
       // Eski xatti-harakat: 4 000 000 × 19/30 = 2 533 333.33
       expect(res.amount).toBeLessThan(2_533_333.33);
     });
