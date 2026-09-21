@@ -227,7 +227,7 @@ Muhim yo‘llar (qaysi sahifada nima bor):
 - /ready-orders — Tayyor (reja); /dispatch — Sexdan berish; /warehouse — Ombor; /operations/logistics — logistika
 - /services — Xizmatlar katalogi; /users — Xodimlar (jadval); /users/:id — xodim profili
 - /cash-handover — To'lov qabul qilish; /finance/* — Moliya (income, cash-close, expenses, waivers, ledger)
-- /finance/ledger — Buxgalteriya defteri; /debtors — Qarzdorlar; /payroll — Ish haqi
+- /finance/ledger — Buxgalteriya defteri; /debtors — Qarzdorlar; /payroll/payday — Bugun to‘lanadi; /payroll — Oylik varaqalar
 - /reports/* — Hisobotlar (overview, orders, services, workforce, customers, finance)
 - /audit/* — Audit jurnallari (faqat admin)
 - /companies — Korxonalar (super admin)
@@ -627,7 +627,7 @@ Kategoriyalar: suv, elektr, gaz, ijara, kimyo, yoqilg‘i, transport, uskuna,
 soliq, ovqat, mijozga tovon (compensation), boshqa…
 (Oylik ish haqi «salary» sifatida qo‘lda yozilmaydi — payroll moduli orqali.
 Payroll yaratgan «salary» chiqimini bu sahifadan tahrirlab/o‘chirib ham
-bo‘lmaydi — u «Ish haqi» bo‘limiga tegishli.)
+bo‘lmaydi — u «Oylik varaqalar» bo‘limiga tegishli.)
 
 Bosqichma-bosqich:
 1) Chiqim qo‘shiladi (/finance/expenses da «Qo‘shish»): summa, kategoriya, to‘lov usuli, izoh.
@@ -811,13 +811,24 @@ Ish haqi roli/rejasiga bog‘liq (yagona katalog — role-pay):
 Turlari: avans, hisob-kitob, reimbursement (chiqim qoplash).
 Qayta yuvish (rewash) jarimasi reja yoqilgan bo‘lsa ajratilishi mumkin.
 
-Davr (period) modeli MUHIM — IKKI QADAM:
-1) «Ish haqi»da davrni YOPISH — hisoblash (freeze). Yopilmagan summa
-   «Xodim hisoblari»da KO‘RINMAYDI.
-2) «Xodim hisoblari»da TO‘LASH — avans / hisob-kitob / qoplash.
-Yopish ≠ naqd berish. Davrni KIM yopishi korxona sozlamasidan
-(«Sozlamalar → Ish qoidalari»): default faqat rahbar, sozlamada
-kassirga beriladi. Yopilganni BEKOR QILISH esa har doim rahbarda.
+Pul modeli MUHIM — qoldiq JONLI, yopish pulni harakatlantirmaydi:
+1) Xodim ishlashi, mukofot va jarima «Xodim hisoblari»dagi qoldiqqa
+   DARHOL tushadi: qoldiq = tasdiqlangan + to‘planmoqda + cho‘ntak
+   chiqimi − berilgan. Oy yopilishini kutish SHART EMAS.
+2) Pul berish — «Bugun to‘lanadi» ro‘yxatidan «Berdim», yoki istalgan
+   kuni xodim hisobidan «To‘lov berish» (xodim o‘zi so‘rab kelsa ham).
+3) «Oylik varaqalar» — har oyning 1-kuni tizim o‘tgan oyni O‘ZI
+   muhrlaydi (oylik varaqa + ish haqini oy xarajatiga yozish, moliya
+   hisobotidagi foyda to‘g‘ri chiqsin). Rahbarga «varaqa tayyor» xabari
+   keladi, xato bo‘lsa varaqani BEKOR QILISH mumkin (har doim rahbarda).
+   Avtomatik yopish «Sozlamalar → Ish haqi»da o‘chirilsa (masalan
+   buxgalter 1C da yuritsa), «Qo‘lda yopish» bo‘limi paydo bo‘ladi;
+   qo‘lda KIM yopishi «Sozlamalar → Ish qoidalari»dan.
+Pul QACHON beriladi (to‘lov ritmi) — odatda MAOSH TURIGA QARAB: kunlik —
+har kuni, oylik — oyda bir marta (korxona tanlagan kun), faqat ish
+(dona/foiz) — korxona sozlamasidan. Xodim rejasida faqat istisno uchun
+o‘zgartiriladi. Ritm hech narsani qayta hisoblamaydi — u faqat «Bugun
+to‘lanadi» ro‘yxatini tuzadi; bu ro‘yxat eslatma, cheklov emas.
 Jarimalar BITTA yo‘l bilan: yuzaga kelgan paytda xodim hisobiga
 yoziladi va qoldiqdan ayiriladi. Ish haqini yopish jarima USHLAMAYDI —
 u faqat ishlab topilganni hisoblaydi. Qayta yuvish jarimasi gilam

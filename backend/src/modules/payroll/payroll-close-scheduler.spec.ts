@@ -39,17 +39,25 @@ describe('oylikni yopish skaneri', () => {
     });
   });
 
-  it('avtomatik yopish OPT-IN — default o‘chirilgan', () => {
+  it('avtomatik yopish DEFAULT yoqilgan — pulni harakatlantirmaydi', () => {
     const entity = readFileSync(
       join(__dirname, '../../entities/payroll-settings.entity.ts'),
       'utf8',
     );
     expect(entity).toContain(
-      "@Column({ name: 'auto_close_enabled', type: 'boolean', default: false })",
+      "@Column({ name: 'auto_close_enabled', type: 'boolean', default: true })",
     );
-    // Eslatma esa zararsiz — yoqilgan turadi.
-    expect(entity).toContain(
-      "@Column({ name: 'close_reminder_enabled', type: 'boolean', default: true })",
+    // Sozlama qatori yo'q korxona ham entity defaultiga amal qilsin.
+    expect(source).toContain('settings?.autoCloseEnabled ?? true');
+  });
+
+  it('yopadigan narsa yo‘q oyda jim, avtomatik yopish o‘tmasa eslatadi', () => {
+    // Ish haqi yuritilmaydigan korxonaga har kuni ma'nosiz xabar ketmasin.
+    expect(source).toContain('hasSomethingToClose');
+    // Muvaffaqiyatsiz avtomatik yopishda jim qolish — oy yopilmay qolib
+    // ketishi, shuning uchun eslatma zaxira bo'lib turadi.
+    expect(source).toMatch(
+      /if \(closed\) \{[\s\S]*?notifyClosed[\s\S]*?\}\s*[\s\S]*?if \(remind\) await this\.notifyCloseDue/,
     );
   });
 

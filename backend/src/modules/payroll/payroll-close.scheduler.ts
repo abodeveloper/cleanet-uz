@@ -95,10 +95,9 @@ export class PayrollCloseScheduler {
 
     for (const companyId of companyIds) {
       const settings = settingsByCompany.get(companyId);
-      // Sozlama qatori yo'q korxona — entity defaultlari (eslatma yoqilgan,
-      // avtomatik yopish o'chirilgan).
+      // Sozlama qatori yo'q korxona — entity defaultlari (ikkalasi yoqilgan).
       const remind = settings?.closeReminderEnabled ?? true;
-      const autoClose = settings?.autoCloseEnabled ?? false;
+      const autoClose = settings?.autoCloseEnabled ?? true;
       if (!remind && !autoClose) continue;
 
       const reminderHour =
@@ -115,11 +114,26 @@ export class PayrollCloseScheduler {
       );
       if (!claimed) continue;
 
-      if (autoClose) {
-        await this.closeAutomatically(companyId, period);
-      } else {
-        await this.notifyCloseDue(companyId, period);
+      const actor = await this.systemActor(companyId);
+      if (!actor) continue;
+
+      // Yopadigan narsa yo'q oy — jim. Aks holda ish haqi yuritilmaydigan
+      // korxonaga har kuni «oy yopilmagan» degan ma'nosiz xabar borardi.
+      if (!(await this.hasSomethingToClose(companyId, period, actor))) {
+        continue;
       }
+
+      if (autoClose) {
+        const closed = await this.closeAutomatically(companyId, period, actor);
+        if (closed) {
+          await this.notifyClosed(companyId, period);
+          continue;
+        }
+        // Avtomatik yopish o'tmadi (masalan kun kassa yopishida qulflangan)
+        // — jim qolish oy yopilmay qolib ketishiga olib kelardi, shuning
+        // uchun odamga eslatamiz. Keyingi kuni yana urinib ko'riladi.
+      }
+      if (remind) await this.notifyCloseDue(companyId, period);
     }
   }
 
@@ -176,7 +190,8 @@ export class PayrollCloseScheduler {
   }
 
   /**
-   * Tizim o'zi yopadi. HAR BIR to'lov guruhi alohida yopiladi — oklad
+   * Tizim o'zi yopadi; biror guruh yopilgan bo'lsa `true`. HAR BIR to'lov
+   * guruhi alohida yopiladi — oklad
    * guruhi faqat oy chegarasida yopiladi va uni kunlik xodimlar bilan
    * bitta hujjatga qo'shib bo'lmaydi.
    *
@@ -187,10 +202,8 @@ export class PayrollCloseScheduler {
   private async closeAutomatically(
     companyId: string,
     period: { from: string; to: string },
-  ): Promise<void> {
-    const actor = await this.systemActor(companyId);
-    if (!actor) return;
-
+    actor: AuthUser,
+  ): Promise<boolean> {
     const closed: string[] = [];
     for (const payGroup of AUTO_CLOSE_GROUPS) {
       try {
@@ -219,8 +232,17 @@ export class PayrollCloseScheduler {
         );
       }
     }
-    if (!closed.length) return;
+    return closed.length > 0;
+  }
 
+  /**
+   * «Oylik varaqa tayyor — tekshiring». Gusto AutoPilot'dagi kabi: tizim
+   * o'zi yopadi, rahbar esa xabardor bo'ladi va xato bo'lsa bekor qiladi.
+   */
+  private async notifyClosed(
+    companyId: string,
+    period: { from: string; to: string },
+  ): Promise<void> {
     const closers = await this.recipients.byAction(
       companyId,
       COMPANY_ACTIONS.PAYROLL_CLOSE,
@@ -231,8 +253,8 @@ export class PayrollCloseScheduler {
       recipientId,
       category: NotificationCategory.SYSTEM,
       type: 'payroll_closed_auto',
-      title: 'Oylik avtomatik yopildi',
-      body: `Davr: ${period.from} — ${period.to} · Tekshirib chiqing`,
+      title: 'Oylik varaqa tayyor',
+      body: `Davr: ${period.from} — ${period.to} · Tekshirib chiqing, xato bo'lsa bekor qiling`,
       data: {
         url: '/payroll',
         msg: 'payroll_closed_auto',
@@ -241,6 +263,36 @@ export class PayrollCloseScheduler {
       },
     }));
     await this.notifications.deliver(companyId, inApp, [], null);
+  }
+
+  /**
+   * O'tgan oyda yopadigan haq bormi — `preview` bilan, ya'ni yopish
+   * hisoblaydigan narsaning AYNAN o'zi. Skanerda so'rov konteksti yo'q,
+   * shuning uchun `TenantContext.run` ichida.
+   */
+  private async hasSomethingToClose(
+    companyId: string,
+    period: { from: string; to: string },
+    actor: AuthUser,
+  ): Promise<boolean> {
+    try {
+      const preview = await TenantContext.run(
+        {
+          companyId,
+          userId: actor.userId,
+          role: actor.role,
+          ipAddress: null,
+          userAgent: null,
+        },
+        () => this.payrollService.preview(period.from, period.to),
+      );
+      return Number(preview.total) > 0;
+    } catch (err) {
+      this.logger.warn(
+        `Oylik yopish tekshiruvi o'tmadi (${companyId}): ${String(err)}`,
+      );
+      return false;
+    }
   }
 
   /**

@@ -848,10 +848,8 @@ export class PayrollService {
    * Hali YOPILMAGAN oraliq — hisobdagi «to'planmoqda» qismi shu oynada
    * hisoblanadi.
    *
-   * Frontenddagi `nextOpenPeriod` ning ko'zgusi va ataylab shunday: hisobda
-   * ko'rinadigan qoldiq kassir keyin yopadigan summa bilan BIR XIL bo'lsin.
-   * Ikki joyda ikki xil oyna bo'lsa, yopilgandan keyin qoldiq sakrab
-   * o'zgarardi va odam qaysi raqamga ishonishini bilmasdi.
+   * Oxirgi yopilgan DAVR ertasidan bugungacha — keyingi yopish aynan shu
+   * oraliqni muhrlaydi, ya'ni yopilgandan keyin qoldiq sakrab o'zgarmaydi.
    *
    * Yakka (`worker`) yopishlar oynani QISQARTIRMAYDI — ular kalendar
    * oralig'ini band qilmaydi. Ular `computeEmployeePay` ning o'z
@@ -869,9 +867,14 @@ export class PayrollService {
       .getOne();
 
     const todayKey = this.businessDayKey(new Date());
+    // Hech narsa yopilmagan bo'lsa O'TGAN oy boshidan. Joriy oy boshidan
+    // olinsa har oyning 1-kuni (avtomatik yopish o'tgan oyni muhrlaguncha)
+    // o'tgan oyning asosiy maoshi qoldiqdan jimgina tushib qolardi. Undan
+    // ham uzoqqa ataylab bormaymiz: tizimga ulanishdan oldingi oylarning
+    // maoshi — tizim bilmaydigan, allaqachon tashqarida to'langan pul.
     const fromKey = last
       ? this.addDayKey(this.businessDayKey(last.periodTo), 1)
-      : `${todayKey.slice(0, 7)}-01`;
+      : previousMonthStartKey(todayKey);
     // Bugungacha hammasi yopilgan — to'planayotgan hech narsa yo'q.
     if (fromKey > todayKey) return null;
 
@@ -5773,4 +5776,12 @@ export class PayrollService {
       days,
     };
   }
+}
+
+/** `YYYY-MM-DD` ning OLDINGI oyining 1-kuni. */
+function previousMonthStartKey(dayKey: string): string {
+  const [y, m] = dayKey.split('-').map(Number);
+  const year = m === 1 ? y! - 1 : y!;
+  const month = m === 1 ? 12 : m! - 1;
+  return `${year}-${String(month).padStart(2, '0')}-01`;
 }

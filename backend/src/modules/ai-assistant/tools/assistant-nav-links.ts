@@ -126,7 +126,7 @@ const PAGES: PageDef[] = [
   { href: '/finance/waivers', label: 'Kechishlar', roles: ADMIN_CASH },
   { href: '/finance/cash-close', label: 'Kunlik yopish', roles: ADMIN_CASH },
   { href: '/payroll/payday', label: 'Bugun to‘lanadi', roles: ADMIN_CASH },
-  { href: '/payroll', label: 'Ish haqi', roles: ADMIN_CASH },
+  { href: '/payroll', label: 'Oylik varaqalar', roles: ADMIN_CASH },
   {
     href: '/payroll/accounts',
     label: 'Xodim hisoblari',

@@ -94,6 +94,7 @@ import { translate } from '@/i18n/translate';
 import { useLabels } from '@/i18n/useLabels';
 import { useAuthStore } from '@/stores/auth-store';
 import { canDoAction } from '@/lib/role-access';
+import { usePayrollSettings } from '@/modules/payroll';
 import {
   useCompanyAllowedActions,
   useCompanyPermissions,
@@ -115,7 +116,12 @@ import {
 
 type CloseMode = PayrollScope;
 
-const PAYROLL_TABS = ['close', 'history'] as const;
+/**
+ * «Varaqalar» BIRINCHI va odatiy: oylar tizim tomonidan avtomatik
+ * muhrlanadi, ya'ni bu sahifa endi asosan ARXIV. Qo'lda yopish faqat
+ * kerak bo'lganda ko'rinadi (pastda `showManualClose`).
+ */
+const PAYROLL_TABS = ['history', 'close'] as const;
 
 function datesOverlap(
   fromDate: string,
@@ -136,7 +142,7 @@ export function PayrollPage() {
   // Shuning uchun bu sahifada davr chegarasi HAR DOIM aniq sana bilan.
   const { formatDateAbsolute } = useFormatDate();
   const { roles } = useLabels();
-  const [tab, setTab] = useUrlTabs('tab', PAYROLL_TABS, 'close');
+  const [tab, setTab] = useUrlTabs('tab', PAYROLL_TABS, 'history');
   const [closeMode, setCloseMode] = useState<CloseMode>('period');
   // To'lov guruhi: oklad oladiganlar faqat to'liq oy bo'yicha yopiladi,
   // kunlik va «faqat ish» esa istalgan oraliqda. Tanlov FAQAT ikkala
@@ -400,6 +406,20 @@ export function PayrollPage() {
     allowedActions,
   );
 
+  // Yopish — buxgalteriya ishi, pulni harakatlantirmaydi (qoldiq jonli,
+  // pulni kassir «Berdim» bilan beradi). Shuning uchun tizim oyni o'zi
+  // muhrlaydi va qo'lda yopish ekrani faqat IKKI holatda chiqadi:
+  // avtomatik yopish o'chirilgan, yoki o'tgan oy muhrlanmay qolgan
+  // (masalan kun kassa yopishida qulflangani uchun avtomatika o'tmagan).
+  // Aks holda bu ekran «To'planmoqda» raqamini ikkinchi marta ko'rsatib,
+  // yonida vazifasi tushunarsiz «Yopish» tugmasi turardi.
+  const payrollSettings = usePayrollSettings();
+  const autoClose = payrollSettings.data?.autoCloseEnabled ?? true;
+  const stuckPastMonth =
+    listRows.length > 0 && nextOpenPeriod(listRows).from < monthStartIso();
+  const showManualClose = !autoClose || stuckPastMonth;
+  const activeTab = showManualClose ? tab : 'history';
+
   const finalizeDisabled =
     finalize.isPending ||
     zeroTotal ||
@@ -460,17 +480,53 @@ export function PayrollPage() {
         }
       />
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
-        <div className={segmentTabsShell}>
-          <TabsList className={segmentTabsList}>
-            <TabsTrigger value="close" className={segmentTabsTrigger}>
-              {t('payroll.tabClose')}
-            </TabsTrigger>
-            <TabsTrigger value="history" className={segmentTabsTrigger}>
-              {t('payroll.tabHistory')}
-            </TabsTrigger>
-          </TabsList>
+      <div
+        className={cn(
+          'flex gap-3 rounded-xl border px-3.5 py-3 text-sm',
+          stuckPastMonth
+            ? 'border-amber-500/30 bg-amber-500/10 text-amber-950 dark:text-amber-100'
+            : 'border-sky-500/25 bg-sky-500/10 text-sky-950 dark:text-sky-100',
+        )}
+      >
+        <Info
+          className={cn(
+            'mt-0.5 size-4 shrink-0',
+            stuckPastMonth
+              ? 'text-amber-600 dark:text-amber-400'
+              : 'text-sky-600 dark:text-sky-400',
+          )}
+        />
+        <div className="min-w-0 space-y-0.5">
+          <p className="font-medium leading-snug">
+            {stuckPastMonth
+              ? t('payroll.sealing.stuckTitle')
+              : autoClose
+                ? t('payroll.sealing.autoTitle')
+                : t('payroll.sealing.manualTitle')}
+          </p>
+          <p className="text-xs leading-relaxed opacity-90">
+            {stuckPastMonth
+              ? t('payroll.sealing.stuckBody')
+              : autoClose
+                ? t('payroll.sealing.autoBody')
+                : t('payroll.sealing.manualBody')}
+          </p>
         </div>
+      </div>
+
+      <Tabs value={activeTab} onValueChange={(v) => setTab(v as typeof tab)}>
+        {showManualClose ? (
+          <div className={segmentTabsShell}>
+            <TabsList className={segmentTabsList}>
+              <TabsTrigger value="history" className={segmentTabsTrigger}>
+                {t('payroll.tabHistory')}
+              </TabsTrigger>
+              <TabsTrigger value="close" className={segmentTabsTrigger}>
+                {t('payroll.tabClose')}
+              </TabsTrigger>
+            </TabsList>
+          </div>
+        ) : null}
 
         <TabsContent value="close" className="mt-5 space-y-6">
       <div className="flex gap-3 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3.5 py-3 text-sm text-sky-950 dark:text-sky-100">

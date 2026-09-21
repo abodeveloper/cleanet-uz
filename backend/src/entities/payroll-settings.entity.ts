@@ -166,25 +166,25 @@ export class PayrollSettings extends BaseTenantEntity {
   workOnlyPayoutRhythm: PayoutRhythm;
 
   /**
-   * O'tgan oy yopilmagan bo'lsa eslatib turish.
-   *
-   * Default **true** — «defaultlar bugungi xatti-harakat» qoidasidan
-   * ATAYLAB qilingan istisno (`internal_rules_enabled` bilan bir xil
-   * sabab): eslatma birorta oqimni o'zgartirmaydi, faqat XABAR beradi.
-   * Ilgari yopish vaqti kelganini tizimda hech kim aytmasdi.
+   * O'tgan oy yopilmagan bo'lsa eslatib turish — faqat avtomatik yopish
+   * O'CHIQ bo'lsa yoki muvaffaqiyatsiz tugasa ishlaydi.
    */
   @Column({ name: 'close_reminder_enabled', type: 'boolean', default: true })
   closeReminderEnabled: boolean;
 
   /**
-   * O'tgan oyni tizim O'ZI yopsin.
+   * O'tgan oyni tizim O'ZI yopsin — default **true**.
    *
-   * Default **false** va bu ataylab: yopish moliyaviy yozuv yaratadi
-   * (SALARY xarajati, defter, ish yozuvlarini «to'langan» belgilash).
-   * Odamsiz muhrlanadigan narsa OPT-IN bo'lishi kerak — sozlamani
-   * yoqqan rahbar buni bilib turib yoqadi.
+   * Yopish PULNI harakatlantirmaydi: qoldiq jonli, pulni kassir beradi va
+   * har safar «Berdim» ni o'zi bosadi — odam nazorati o'sha yerda. Yopish
+   * faqat buxgalteriya ishi (oylik varaqani muhrlash, ish haqini oy
+   * xarajatiga yozish), shuning uchun uni odam bosishi shart emas
+   * (Gusto AutoPilot, Uber haftalik hisoboti bilan bir xil model).
+   * QuickBooks o'zgaruvchan haqni avtomatlashtirmaydi, chunki u yerda
+   * yopish pulni BANKDAN o'tkazadi — bizda bu xavf yo'q. Xato bo'lsa
+   * «Bekor qilish» bor. Buxgalteri 1C da qo'lda yopadigan korxona o'chiradi.
    */
-  @Column({ name: 'auto_close_enabled', type: 'boolean', default: false })
+  @Column({ name: 'auto_close_enabled', type: 'boolean', default: true })
   autoCloseEnabled: boolean;
 
   /** Qayta yuvish jarimasi usuli (kompaniya bo'yicha). */
