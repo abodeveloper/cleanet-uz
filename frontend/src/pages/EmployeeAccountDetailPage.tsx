@@ -111,7 +111,8 @@ export function EmployeeAccountDetailPage() {
                 </Button>
               </>
             )}
-            <Button variant="outline" asChild>
+            {/* Telefonda menyu bor — «Orqaga» yolg'iz qatorga tushib qolardi. */}
+            <Button variant="outline" asChild className="hidden sm:inline-flex">
               <Link to="/payroll/accounts">
                 <ArrowLeft className="size-4" />
                 {t('common.actions.back')}

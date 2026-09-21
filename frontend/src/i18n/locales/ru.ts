@@ -1446,6 +1446,7 @@ export const ru: TranslationSchema = {
   },
   payroll: {
     statement: {
+      balanceHint: 'Остаток на счёте — за все месяцы, на сегодня',
       now: 'Сейчас',
       closing: 'На конец месяца',
       opening: 'На начало месяца',
@@ -1490,6 +1491,7 @@ export const ru: TranslationSchema = {
         expenseDone: 'возвращено',
       },
       actions: {
+        menu: 'Действия',
         reimburse: 'Вернуть',
       },
     },

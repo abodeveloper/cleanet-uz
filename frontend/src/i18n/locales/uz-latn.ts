@@ -1459,6 +1459,7 @@ export const uzLatn = {
   },
   payroll: {
     statement: {
+      balanceHint: 'Hisobidagi pul — barcha oylar bo‘yicha, bugungi holat',
       now: 'Hozir',
       closing: 'Oy oxirida',
       opening: 'Oy boshida',
@@ -1503,6 +1504,7 @@ export const uzLatn = {
         expenseDone: 'qaytarildi',
       },
       actions: {
+        menu: 'Amallar',
         reimburse: 'Qaytarish',
       },
     },

@@ -1445,6 +1445,7 @@ export const en: TranslationSchema = {
   },
   payroll: {
     statement: {
+      balanceHint: 'Account balance — across all months, as of today',
       now: 'Now',
       closing: 'End of month',
       opening: 'Start of month',
@@ -1489,6 +1490,7 @@ export const en: TranslationSchema = {
         expenseDone: 'repaid',
       },
       actions: {
+        menu: 'Actions',
         reimburse: 'Repay',
       },
     },

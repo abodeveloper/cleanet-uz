@@ -1455,6 +1455,7 @@ export const uzCyrl: TranslationSchema = {
   },
   payroll: {
     statement: {
+      balanceHint: 'Ҳисобидаги пул — барча ойлар бўйича, бугунги ҳолат',
       now: 'Ҳозир',
       closing: 'Ой охирида',
       opening: 'Ой бошида',
@@ -1499,6 +1500,7 @@ export const uzCyrl: TranslationSchema = {
         expenseDone: 'қайтарилди',
       },
       actions: {
+        menu: 'Амаллар',
         reimburse: 'Қайтариш',
       },
     },

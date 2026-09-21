@@ -810,6 +810,17 @@ Hisob va ko'chirma bitta joydan o'qiydi (`loadAccountCore`).
   ajratib yuborardi.
 - Eng eski oy — xodim qo'shilgan oy YOKI eng eski yozuv (`firstMonth`).
 
+**Katta raqam — HOZIRGI qoldiq, oy raqamlari — faqat tanlangan oy.**
+Ikkalasi bitta kartada turganda foydalanuvchi «bu faqat shu oynikimi yoki
+hisobidagi pulmi?» deb so'ragan. Shuning uchun katta raqam yolg'iz turadi
+(«Hisobidagi pul — barcha oylar bo'yicha, bugungi holat»), oy raqamlari
+esa ko'chirma kartasida, oy almashtirgich ostida TENGLAMA bo'lib:
+oy boshida + ishlab topdi + … − berildi = oy oxirida / hozir.
+
+**Telefonda:** summa sarlavha qatorida, izoh to'liq kenglikda, amallar
+«⋯» menyusida (ilgari ikki ikonka izohni 5–6 qatorga siqib qo'yardi);
+filtrlar bitta suriladigan qator; «Orqaga» faqat keng ekranda.
+
 Kunlik tafsilot oynasi («Batafsil») ATAYLAB yo'q: qatorning o'zi hammasini
 aytadi (m², dona, buyurtma, kunlik haq), eski oyna esa «Yopish summasi»
 kabi yopish atamalari bilan qatorni takrorlardi. Ro'yxat sahifasidagi

@@ -161,11 +161,11 @@ export function AccountStatementList({
         >
           {money(Math.abs(balance))}
         </Text>
-        {outcome === 'workerOwes' ? (
-          <Text variant="caption" tone="muted">
-            {t(`payroll.receipt.${who}.workerOwesHint`)}
-          </Text>
-        ) : null}
+        <Text variant="caption" tone="muted">
+          {outcome === 'workerOwes'
+            ? t(`payroll.receipt.${who}.workerOwesHint`)
+            : t('payroll.statement.balanceHint')}
+        </Text>
       </Card>
 
       <Card>
@@ -184,17 +184,23 @@ export function AccountStatementList({
             onPress={() => onMonthChange(shiftMonth(statement.month, 1))}
           />
         </View>
+        {/* Oy hisobi tenglama shaklida: raqamlar aynan shu oyniki. */}
+        <StatRow
+          label={t('payroll.statement.opening')}
+          value={money(statement.opening)}
+          tone="muted"
+        />
         {summary.map((key) => (
           <StatRow
             key={key}
             label={t(`payroll.statement.totals.${key}`)}
-            value={`${key === 'penalty' || key === 'paid' ? '− ' : key === 'earned' ? '' : '+ '}${money(statement.totals[key])}`}
+            value={`${key === 'penalty' || key === 'paid' ? '− ' : '+ '}${money(statement.totals[key])}`}
             tone={key === 'penalty' ? 'destructive' : 'default'}
           />
         ))}
         <StatRow
           label={isCurrent ? t('payroll.statement.now') : t('payroll.statement.closing')}
-          value={money(statement.closing)}
+          value={`= ${money(statement.closing)}`}
           tone={statement.closing < 0 ? 'destructive' : 'primary'}
         />
       </Card>
@@ -277,15 +283,6 @@ export function AccountStatementList({
             </View>
           ))
         )}
-        <Divider />
-        <View className="flex-row justify-between px-4 py-3">
-          <Text variant="caption" tone="muted">
-            {t('payroll.statement.opening')}
-          </Text>
-          <Text variant="caption" tone="muted">
-            {money(statement.opening)}
-          </Text>
-        </View>
       </Card>
     </>
   );
