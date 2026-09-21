@@ -1508,14 +1508,14 @@ export const uzLatn = {
     accounts: {
       title: 'Xodim hisoblari',
       description:
-        'Qoldiq = hisoblangan (yopilgan) ± mukofot/jarima + qoplab beriladigan − berilgan. Shu yerda kimga qancha to‘lash ko‘rinadi.',
+        'Qoldiq = tasdiqlangan ± mukofot/jarima + to‘planmoqda + qoplab beriladigan − berilgan. Shu yerda kimga qancha to‘lash ko‘rinadi.',
       liveBalanceTitle: 'Qoldiq har doim jonli',
       liveBalanceBody:
         'Qoldiq = tasdiqlangan + to‘planmoqda. Yopishni kutmasdan istalgan kuni to‘lasa bo‘ladi — yopish faqat buxgalteriya muhri, u qoldiqni o‘zgartirmaydi.',
       openPayroll: 'Ish haqini ochish',
       penaltyPipelineTitle: 'Jarimalar qayerda?',
       penaltyPipelineBody:
-        'Kechish rad etilganda — darhol hisobdan. Qayta yuvish — odatda davr yopilganda. Qo‘lda — shu yerdan «Jarima». Barchasi xodimning «Jarimalarim»ida.',
+        'Kechish rad etilganda — darhol hisobdan. Qayta yuvish — buyum qaytarilgan kuni. Qo‘lda — shu yerdan «Jarima». Barchasi xodimning «Jarimalarim»ida.',
       totalOwed: 'Xodimlarga qarz',
       totalPaid: 'Jami berilgan',
       workers: 'Xodimlar',

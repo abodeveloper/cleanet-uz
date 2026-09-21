@@ -1494,14 +1494,14 @@ export const en: TranslationSchema = {
     accounts: {
       title: 'Employee accounts',
       description:
-        'Balance = accrued (closed) ± bonus/penalty + reimbursable − paid. This is what you still owe the worker.',
+        'Balance = confirmed ± bonus/penalty + accruing + reimbursable − paid. This is what you still owe the worker.',
       liveBalanceTitle: 'The balance is always live',
       liveBalanceBody:
         'Balance = confirmed + accruing. You can pay any day without waiting for a close: closing is only the bookkeeping seal and does not change the balance.',
       openPayroll: 'Open payroll',
       penaltyPipelineTitle: 'Where do penalties live?',
       penaltyPipelineBody:
-        'Rejected waiver — deducted immediately. Rewash — usually on period close. Manual — «Penalty» here. All appear under My penalties.',
+        'Rejected waiver — deducted immediately. Rewash — on the day the item is returned. Manual — «Penalty» here. All appear under My penalties.',
       totalOwed: 'Owed to employees',
       totalPaid: 'Total paid',
       workers: 'Employees',
