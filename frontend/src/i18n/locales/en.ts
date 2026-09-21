@@ -1455,6 +1455,11 @@ export const en: TranslationSchema = {
       confirm: 'Cancel entry',
     },
     statement: {
+      tabs: {
+        statement: 'Statement',
+        terms: 'Pay terms',
+        termsLink: 'Details',
+      },
       terms: {
         title: 'Pay terms',
         baseMonthly: 'Monthly salary: {{amount}} / month',
@@ -2075,13 +2080,21 @@ export const en: TranslationSchema = {
     roleHintAdmin:
       'Admin — monthly or daily wage only. No floor/order piece rates.',
     roleHintManager:
-      'Manager — optional base wage; wash and pack work are paid separately.',
+      'Manager — base salary + separate pay for washing and packaging.',
     roleHintDriver:
       'Driver — base wage + pickup/delivery % of completed order total.',
     roleHintOperator:
       'Operator — base wage + commission / flat per order.',
     roleHintUnit:
-      'Base wage optional; main earnings come from completed work (rate or %).',
+      'Base salary + pay for work done (rate or percent).',
+    roleHintManagerWorkOnly:
+      'Manager — no base salary; income only from washing and packaging.',
+    roleHintDriverWorkOnly:
+      'Driver — no base salary; income only from pickup/delivery percent (of completed orders).',
+    roleHintOperatorWorkOnly:
+      'Operator — no base salary; income only from order commission / per-order pay.',
+    roleHintUnitWorkOnly:
+      'No base salary — income only from work done (rate or percent).',
     roleHintBaseOnly:
       'Base salary only — no work percent, unit rate, or per-order pay.',
     dailyBaseNote:

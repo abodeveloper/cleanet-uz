@@ -2,7 +2,6 @@ import { useSearchParams } from 'react-router-dom';
 import { HandCoins } from 'lucide-react';
 import { PageHeader, LoadingState } from '@/components/common';
 import { AccountStatementView } from '@/components/payroll/AccountStatementView';
-import { AccountPlanCard } from '@/components/payroll/AccountPlanCard';
 import { useMyCompensationPlan, useMyStatement } from '@/modules/payroll';
 import { useTranslation } from '@/i18n';
 
@@ -40,7 +39,7 @@ export function MyAccountSelfPage() {
           isFetching={isFetching}
           month={month}
           onMonthChange={setMonth}
-          planSlot={<AccountPlanCard plan={plan} role={data.role} payout={data.payout} />}
+          plan={plan}
           selfView
         />
       )}

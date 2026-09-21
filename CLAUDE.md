@@ -836,6 +836,19 @@ buyurtma summasi o'zgarishi yoki buyum qaytishi mumkin. Qoidalar
 hisob-kitob bilan bir xil: `resolveRates` + `logMeasureAndEarn`,
 to'lanmagan ish, operatorning minimal summa sharti.
 
+**Hisob sahifasi — qoldiq + IKKI TAB.** Bitta ekranda ma'lumot ko'payib
+ketgan edi (qoldiq, tarif kartasi, kutilayotgan ish, ko'chirma). Endi:
+qoldiq kartasi har doim tepada va uning ostida bir qatorlik xulosa —
+maosh turi belgisi + «Pul beriladi: …» (+ «Batafsil») — «qanday maoshda
+ishlaydi» tab almashtirmasdan ko'rinsin; so'ng tablar (`?tab=`):
+«Ko'chirma» (odatiy — kutilayotgan ish + oylik ko'chirma) va «Maosh
+sharti» (to'liq tarif kartasi). Ikki tab telefonda ham yonma-yon.
+
+**Tarif izohi xodimning HAQIQIY shartini aytadi** (`CompensationPlanCard`
+→ `roleHintKey`): «faqat ish» xodimga `roleHint*WorkOnly` («asosiy maosh
+yo'q; daromad faqat …»). Ilgari izoh rolning umumiy imkoniyatini
+yozardi va maoshsiz haydovchiga «asosiy maosh + foiz» deyilardi.
+
 **«Maosh sharti» — hisob sahifasida, qoldiqdan keyin.** Web'da bu xodim
 sahifasidagi AYNAN o'sha tarif kartasi (`CompensationPlanCard`, o'rami
 `AccountPlanCard`): asosiy oylik/kunlik, ish bo'yicha tarif yoki foiz,

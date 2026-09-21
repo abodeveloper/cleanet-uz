@@ -196,26 +196,37 @@ export function CompensationPlanCard({
         ? Headphones
         : Tags;
 
+  // Izoh xodimning HAQIQIY shartini aytadi, rolning umumiy imkoniyatini
+  // emas: asosiy maoshi yo'q haydovchiga «asosiy maosh + foiz» deyish
+  // yolg'on edi (foydalanuvchi shuni ko'rsatgan).
+  const sexRole =
+    role === 'washer' || role === 'packager' || role === 'on_site_washer';
   const roleHintKey = baseOnly
-    ? role === 'cashier' || role === 'company_admin'
-      ? role === 'cashier'
-        ? 'compensationPlan.roleHintCashier'
-        : 'compensationPlan.roleHintAdmin'
-      : 'compensationPlan.roleHintBaseOnly'
+    ? role === 'cashier'
+      ? 'compensationPlan.roleHintCashier'
+      : role === 'company_admin'
+        ? 'compensationPlan.roleHintAdmin'
+        : 'compensationPlan.roleHintBaseOnly'
     : role === 'cashier'
       ? 'compensationPlan.roleHintCashier'
       : role === 'company_admin'
         ? 'compensationPlan.roleHintAdmin'
         : role === 'manager'
-          ? 'compensationPlan.roleHintManager'
+          ? workOnly
+            ? 'compensationPlan.roleHintManagerWorkOnly'
+            : 'compensationPlan.roleHintManager'
           : role === 'driver'
-            ? 'compensationPlan.roleHintDriver'
+            ? workOnly
+              ? 'compensationPlan.roleHintDriverWorkOnly'
+              : 'compensationPlan.roleHintDriver'
             : role === 'operator'
-              ? 'compensationPlan.roleHintOperator'
-              : role === 'washer' ||
-                  role === 'packager' ||
-                  role === 'on_site_washer'
-                ? 'compensationPlan.roleHintUnit'
+              ? workOnly
+                ? 'compensationPlan.roleHintOperatorWorkOnly'
+                : 'compensationPlan.roleHintOperator'
+              : sexRole
+                ? workOnly
+                  ? 'compensationPlan.roleHintUnitWorkOnly'
+                  : 'compensationPlan.roleHintUnit'
                 : null;
 
   const showCompletedNote =

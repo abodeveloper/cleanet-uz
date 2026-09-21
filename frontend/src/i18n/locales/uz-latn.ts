@@ -1469,6 +1469,11 @@ export const uzLatn = {
       confirm: 'Bekor qilish',
     },
     statement: {
+      tabs: {
+        statement: 'Ko‘chirma',
+        terms: 'Maosh sharti',
+        termsLink: 'Batafsil',
+      },
       terms: {
         title: 'Maosh sharti',
         baseMonthly: 'Oylik maosh: {{amount}} / oy',
@@ -2092,13 +2097,21 @@ export const uzLatn = {
     roleHintAdmin:
       'Rahbar — faqat oylik yoki kunlik. Sex/buyurtma foizi hisoblanmaydi.',
     roleHintManager:
-      'Menejer — asosiy maosh bo‘lishi mumkin; yuvish va qadoqlash uchun alohida ish haqi hisoblanadi.',
+      'Menejer — asosiy maosh + yuvish va qadoqlash uchun alohida ish haqi.',
     roleHintDriver:
       'Haydovchi — asosiy maosh + olib kelish/yetkazish foizi (yakunlangan buyurtmadan).',
     roleHintOperator:
       'Operator — asosiy maosh + buyurtma komissiyasi / dona haqi.',
     roleHintUnit:
-      'Asosiy maosh ixtiyoriy; asosiy daromad — bajarilgan ish (stavka yoki foiz).',
+      'Asosiy maosh + bajarilgan ish haqi (stavka yoki foiz).',
+    roleHintManagerWorkOnly:
+      'Menejer — asosiy maosh yo‘q; daromad faqat yuvish va qadoqlash ishidan.',
+    roleHintDriverWorkOnly:
+      'Haydovchi — asosiy maosh yo‘q; daromad faqat olib kelish/yetkazish foizidan (yakunlangan buyurtmadan).',
+    roleHintOperatorWorkOnly:
+      'Operator — asosiy maosh yo‘q; daromad faqat buyurtma komissiyasi / dona haqidan.',
+    roleHintUnitWorkOnly:
+      'Asosiy maosh yo‘q — daromad faqat bajarilgan ishdan (stavka yoki foiz).',
     roleHintBaseOnly:
       'Faqat asosiy maosh — ish foizi, stavka yoki buyurtma haqi hisoblanmaydi.',
     dailyBaseNote:

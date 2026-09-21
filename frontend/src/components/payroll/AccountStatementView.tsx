@@ -16,7 +16,16 @@ import {
   TriangleAlert,
   Undo2,
 } from 'lucide-react';
-import { LoadingState } from '@/components/common';
+import {
+  LoadingState,
+  segmentTabsShell,
+  segmentTabsList,
+  segmentTabsTrigger,
+} from '@/components/common';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AccountPlanCard } from '@/components/payroll/AccountPlanCard';
+import { PayStructureBadge } from '@/components/payroll/PayStructureBadge';
+import { useUrlTabs } from '@/hooks/useUrlTabs';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,6 +52,9 @@ import {
   daysWithoutSalary,
   type WorkLine,
   type AccountStatement,
+  type CompensationPlan,
+  payoutLine,
+  resolvePayStructure,
   type StatementFilter,
   type StatementRow,
   type StatementRowKind,
@@ -94,6 +106,9 @@ export interface StatementActions {
  * ham shuni ishlatadi), invariant backendda: oy boshi + qatorlar = oy
  * oxiri, joriy oyda esa oy oxiri = xodim qoldig'i.
  */
+const ACCOUNT_TABS = ['statement', 'terms'] as const;
+type AccountTab = (typeof ACCOUNT_TABS)[number];
+
 export function AccountStatementView({
   statement,
   isFetching = false,
@@ -101,7 +116,8 @@ export function AccountStatementView({
   onMonthChange,
   selfView = false,
   orderLinks = false,
-  planSlot,
+  plan,
+  onEditPlan,
   actions = {},
 }: {
   statement: AccountStatement | undefined;
@@ -111,17 +127,19 @@ export function AccountStatementView({
   selfView?: boolean;
   /** Buyurtma raqamlari havola bo'lsinmi (buyurtma sahifasini ocha oladiganlar). */
   orderLinks?: boolean;
-  /**
-   * Maosh sharti kartasi — qoldiqdan keyin, ko'chirmadan oldin: sahifaga
-   * kirgan odam avval «qancha», keyin «qanday shart bilan» ni ko'rsin.
-   */
-  planSlot?: React.ReactNode;
+  /** Maosh sharti — «Maosh sharti» tabida to'liq karta, qoldiq ostida xulosa. */
+  plan?: CompensationPlan | null;
+  /** Rahbar: maosh shartini o'zgartirish oynasi. */
+  onEditPlan?: () => void;
   actions?: StatementActions;
 }) {
   const { t } = useTranslation();
   const { formatDate, locale } = useFormatDate();
   const { expenseCategories, orderStatus } = useLabels();
   const [filter, setFilter] = useState<StatementFilter>('all');
+  // Bitta ekranda ma'lumot ko'payib ketgan edi: ko'chirma va maosh sharti
+  // alohida tablarda. Qoldiq va maosh turi xulosasi esa har doim tepada.
+  const [tab, setTab] = useUrlTabs('tab', ACCOUNT_TABS, 'statement');
 
   if (!statement) return <LoadingState />;
 
@@ -294,9 +312,58 @@ export function AccountStatementView({
             ? t(`payroll.receipt.${who}.workerOwesHint`)
             : t('payroll.statement.balanceHint')}
         </p>
+        {/* «Qanday maoshda ishlaydi» — tab almashtirmasdan ham ko'rinsin. */}
+        {plan || statement.payout ? (
+          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/50 pt-3 text-xs text-muted-foreground">
+            {plan ? (
+              <PayStructureBadge
+                size="sm"
+                structure={resolvePayStructure({
+                  wageType: plan.resolved.wageType,
+                  workRatesEnabled:
+                    (plan.resolved.workRatesEnabled ?? plan.workRatesEnabled) !== false,
+                })}
+              />
+            ) : null}
+            {statement.payout ? (
+              <span>{payoutLine(statement.payout, t, formatDate, locale !== 'en')}</span>
+            ) : null}
+            {tab !== 'terms' ? (
+              <button
+                type="button"
+                onClick={() => setTab('terms')}
+                className="font-medium text-primary hover:underline"
+              >
+                {t('payroll.statement.tabs.termsLink')}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
-      {planSlot}
+      <div className={segmentTabsShell}>
+        <Tabs value={tab} onValueChange={(v) => setTab(v as AccountTab)}>
+          {/* Ikki tab — telefonda ham yonma-yon (ustma-ust joy yeydi). */}
+          <TabsList className={cn(segmentTabsList, 'flex-row')}>
+            <TabsTrigger value="statement" className={segmentTabsTrigger}>
+              {t('payroll.statement.tabs.statement')}
+            </TabsTrigger>
+            <TabsTrigger value="terms" className={segmentTabsTrigger}>
+              {t('payroll.statement.tabs.terms')}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
+
+      {tab === 'terms' ? (
+        <AccountPlanCard
+          plan={plan}
+          role={statement.role}
+          payout={statement.payout}
+          onEdit={onEditPlan}
+        />
+      ) : (
+      <>
 
       {statement.pendingWork && statement.pendingWork.orders.length > 0 ? (
         <PendingWorkCard
@@ -549,6 +616,8 @@ export function AccountStatementView({
           </div>
         )}
       </div>
+      </>
+      )}
     </div>
   );
 }
