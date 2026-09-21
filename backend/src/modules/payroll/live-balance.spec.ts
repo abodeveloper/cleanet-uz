@@ -57,6 +57,13 @@ describe('xodim hisobi — jonli qoldiq', () => {
     expect(entity).not.toContain('pending_bonus');
   });
 
+  it('asosiy maosh xodim tizimga QO‘SHILGAN kundan hisoblanadi', () => {
+    // Aks holda yangi ulangan korxonaga o'tgan oy uchun to'liq oklad
+    // yozilardi — tizimda bo'lmagan oy puli.
+    expect(service).toContain('const joinedKey = this.businessDayKey(u.createdAt);');
+    expect(service).toContain('.filter((key) => key >= joinedKey)');
+  });
+
   it('ro‘yxat ham, tafsilot ham pending qaytaradi', () => {
     expect(service).toContain('pending: pending.toFixed(2)');
     // Tafsilot ro'yxat bilan BIR XIL oynadan olsin.

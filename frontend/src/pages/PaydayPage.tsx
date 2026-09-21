@@ -24,7 +24,7 @@ import { useLabels } from '@/i18n/useLabels';
  *
  * Bu sahifa HECH NARSA hisoblamaydi va davrni yopishni ham talab
  * qilmaydi: qoldiq allaqachon jonli (`pending`), ro'yxatni esa xodimning
- * TO'LOV RITMI tuzadi. Kassirning yagona amali — «Berdim».
+ * kelishilgan to'lov kuni tuzadi. Kassirning yagona amali — «Berdim».
  *
  * Nega `/payroll` ichida alohida sahifa: `/payroll` — davrni YOPISH
  * ekrani (buxgalteriya amali, odatda rahbarda), `/payroll/accounts` esa
@@ -122,21 +122,13 @@ export function PaydayPage() {
                   </TableCell>
                   <TableCell>
                     <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${roleToneClass(r.role)}`}
+                      className={`inline-flex w-max shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${roleToneClass(r.role)}`}
                     >
                       {roles[r.role] ?? r.role}
                     </span>
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {t(`compensationPlan.rhythm.${r.rhythm}`)}
-                    {/* Qo'lda tanlangan istisnoni avtomatikdan ajratamiz:
-                        kassir «nega bu kunlik odam oylik ro'yxatda?» deb
-                        so'rasa, javob shu yerda turadi. */}
-                    {r.rhythmAuto ? (
-                      <span className="block text-[11px] opacity-70">
-                        {t('payday.rhythmAuto')}
-                      </span>
-                    ) : null}
                   </TableCell>
                   <TableCell className="text-right font-semibold tabular-nums">
                     {formatMoney(r.balance)}

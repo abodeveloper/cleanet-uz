@@ -11,7 +11,6 @@ import {
   ReceiptText,
   SearchX,
   Trash2,
-  Wallet,
 } from 'lucide-react';
 import {
   PageHeader,
@@ -25,13 +24,13 @@ import {
   segmentTabsTrigger,
   segmentTabsCountBadge,
 } from '@/components/common';
-import { FinanceSummaryCard } from '@/pages/finance/FinanceSummaryCard';
 import {
   RecordEmployeePaymentDialog,
   type EditablePayment,
 } from '@/components/finance/RecordEmployeePaymentDialog';
 import { RecordAdjustmentDialog } from '@/components/finance/RecordAdjustmentDialog';
 import { PenaltyTypeBadge } from '@/components/finance/PenaltyTypeBadge';
+import { AccountReceipt } from '@/components/payroll/AccountReceipt';
 import { WorkerPayBreakdownDialog } from '@/components/payroll/WorkerPayBreakdownDialog';
 import {
   Card,
@@ -312,46 +311,11 @@ export function EmployeeAccountDetailPage() {
         <LoadingState />
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <FinanceSummaryCard
-              icon={HandCoins}
-              label={t('payroll.accounts.accrued')}
-              value={formatMoney(data.accrued)}
-              tone={Number(data.accrued) < -0.009 ? 'red' : 'blue'}
-              hint={t('payroll.accounts.accruedHint')}
-            />
-            <FinanceSummaryCard
-              icon={Wallet}
-              label={t('payroll.accounts.pending')}
-              value={formatMoney(data.pending)}
-              tone="blue"
-              hint={t('payroll.accounts.pendingHint')}
-            />
-            <FinanceSummaryCard
-              icon={Wallet}
-              label={t('payroll.accounts.reimbursable')}
-              value={formatMoney(data.reimbursable)}
-              tone={Number(data.reimbursable) > 0 ? 'amber' : 'teal'}
-              hint={t('payroll.accounts.reimbursableHint')}
-            />
-            <FinanceSummaryCard
-              icon={HandCoins}
-              label={t('payroll.accounts.paid')}
-              value={formatMoney(data.paid)}
-              tone="green"
-              hint={t('payroll.accounts.paidHint')}
-            />
-            <BalanceSummary balance={Number(data.balance)} />
-          </div>
-
-          <BalanceBreakdown
-            accrued={Number(data.accrued)}
-            pending={Number(data.pending)}
-            pocketExpenses={Number(data.pocketExpensesTotal)}
-            paid={Number(data.paid)}
-            balance={Number(data.balance)}
-            reimbursable={Number(data.reimbursable)}
-          />
+          {/* Bitta javob va uning kvitansiyasi. Ilgari beshta karta va
+              formula turardi («Hisoblangan», «To'planmoqda» …) — muhrlangan
+              va hali muhrlanmagan oy ajratmasi buxgalteriya ichki ishi edi
+              va foydalanuvchi uni tushunmasdi. */}
+          <AccountReceipt account={data} />
 
           <div className="space-y-2">
             <div className={segmentTabsShell}>
@@ -768,107 +732,3 @@ export function EmployeeAccountDetailPage() {
   );
 }
 
-/**
- * «Qoldiq qayerdan chiqdi» — kartalardagi sonlar QO'SHILMASDI.
- *
- * Formula `hisoblangan + cho'ntak chiqimlari − berilgan`, ekranda esa
- * chiqimlar o'rniga «qoplab beriladigan» turardi. Odam kartalarni
- * qo'shib ko'rib butunlay boshqa son olardi va qoldiqqa ishonmay
- * qolardi. Shuning uchun hisob OCHIQ yoziladi.
- */
-function BalanceBreakdown({
-  accrued,
-  pending,
-  pocketExpenses,
-  paid,
-  balance,
-  reimbursable,
-}: {
-  accrued: number;
-  /** Yopilmagan oraliq — qoldiqning to'la a'zosi, ko'rsatkich emas. */
-  pending: number;
-  pocketExpenses: number;
-  paid: number;
-  balance: number;
-  reimbursable: number;
-}) {
-  const { t } = useTranslation();
-  const companyOwes = balance > 0;
-  const zero = Math.abs(balance) < 0.01;
-
-  const term = (label: string, value: number) => (
-    <span className="inline-flex items-baseline gap-1.5 rounded-md bg-muted/70 px-2 py-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-sm font-semibold tabular-nums">
-        {formatMoney(value)}
-      </span>
-    </span>
-  );
-
-  return (
-    <div className="rounded-xl border border-border/70 bg-card px-4 py-3">
-      <p className="text-sm font-medium">
-        {t('payroll.accounts.balanceFormulaTitle')}
-      </p>
-      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-2 text-muted-foreground">
-        {term(t('payroll.accounts.accrued'), accrued)}
-        {/* Yopilmagan oraliq faqat BOR bo'lganda chiqadi: har doim
-            yopib boradigan korxonada abadiy «+ 0» turishi formulani
-            bekorga uzaytirardi. */}
-        {Math.abs(pending) > 0.009 ? (
-          <>
-            <span aria-hidden>+</span>
-            {term(t('payroll.accounts.pending'), pending)}
-          </>
-        ) : null}
-        <span aria-hidden>+</span>
-        {term(t('payroll.accounts.expensesTitle'), pocketExpenses)}
-        <span aria-hidden>−</span>
-        {term(t('payroll.accounts.paid'), paid)}
-        <span aria-hidden>=</span>
-        <span className="inline-flex items-baseline gap-1.5 rounded-md bg-primary/10 px-2 py-1 text-primary">
-          <span className="text-xs">
-            {zero
-              ? t('payroll.accounts.balance')
-              : companyOwes
-                ? t('payroll.accounts.companyOwes')
-                : t('payroll.accounts.workerOwes')}
-          </span>
-          <span className="text-sm font-semibold tabular-nums">
-            {formatMoney(Math.abs(balance))}
-          </span>
-        </span>
-      </div>
-      {reimbursable > 0.009 ? (
-        // «Qoplab beriladigan» — alohida had EMAS, qoldiqning ichidagi
-        // ulush. Buni aytmasak u to'rtinchi qo'shiluvchidek ko'rinardi.
-        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-          {t('payroll.accounts.balanceFormulaReimbursable', {
-            amount: formatMoney(reimbursable),
-          })}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-function BalanceSummary({ balance }: { balance: number }) {
-  const { t } = useTranslation();
-  const zero = Math.abs(balance) < 0.01;
-  const companyOwes = balance > 0;
-  const tone = zero ? 'default' : companyOwes ? 'amber' : 'red';
-  const label = zero
-    ? t('payroll.accounts.balance')
-    : companyOwes
-      ? t('payroll.accounts.companyOwes')
-      : t('payroll.accounts.workerOwes');
-  return (
-    <FinanceSummaryCard
-      icon={HandCoins}
-      label={label}
-      value={formatMoney(Math.abs(balance))}
-      tone={tone}
-      hint={t('payroll.accounts.balanceHint')}
-    />
-  );
-}

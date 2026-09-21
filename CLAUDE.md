@@ -768,6 +768,24 @@ aks holda hadlarni qo'shgan odam qoldiqdan boshqa son olardi.
 
 Guard: `modules/payroll/live-balance.spec.ts`.
 
+**Ekranda — KVITANSIYA, buxgalteriya atamasi EMAS (MUHIM).** Xodim
+hisobi (web, xodimning o'z sahifasi, mobil) bitta javob va uning
+qatorlari bilan ko'rsatiladi: «Ishlab topilgan + Mukofot − Jarima +
+Cho'ntak chiqimlari − Berilgan = Beriladi»
+(`modules/payroll/account-receipt.ts` → `buildAccountReceipt`, web
+`AccountReceipt`, mobil `AccountReceiptRows`). «Hisoblangan» va
+«To'planmoqda» (muhrlangan ↔ hali muhrlanmagan) ajratmasi EKRANGA
+CHIQMAYDI — foydalanuvchi uni tushunmasdi va «Hisoblangan: −10 000» kabi
+raqam «xodim hech narsa ishlab topmagan» deb o'qilardi (aslida jarima
+edi). API buning uchun `earned`, `bonusTotal`, `penaltyTotal`,
+`pocketExpensesTotal` qaytaradi; qatorlar yig'indisi `balance` ga AYNAN
+teng. «Ritm» kabi so'zlar ham ekranda yo'q — «Pul qachon beriladi».
+
+**Asosiy maosh xodim tizimga QO'SHILGAN kundan** (`users.created_at`)
+hisoblanadi. Ilgari davr boshidan hisoblanardi: oy o'rtasida kelgan
+xodim butun oy okladini olardi, 17-sentabrda ulangan korxonaga esa
+avtomatik muhrlash AVGUST uchun to'liq oklad yozib qo'ygan edi.
+
 ### Oylar AVTOMATIK muhrlanadi — QO'LDA YOPISH YO'Q (MUHIM)
 
 Qoldiq jonli bo'lgach yopish kassir uchun HECH NARSA qilmaydi — pul

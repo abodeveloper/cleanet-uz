@@ -45,6 +45,7 @@ import {
   Text,
   TextField,
 } from '~/components/ui';
+import { AccountReceiptRows } from '~/features/payroll/AccountReceiptRows';
 import { useFormatDate, useLabels, useTranslation } from '~/i18n';
 import { formatMoney, toNumberValue } from '~/lib/format';
 import { fromPickedDate } from '~/lib/format-date';
@@ -167,23 +168,7 @@ export default function EmployeeAccountScreen() {
 
         <Card>
           <CardHeader title={t('payroll.accounts.title')} icon={HandCoins} />
-          <StatRow
-            label={t('payBreakdown.accrualTitle')}
-            value={formatMoney(data.accrued)}
-          />
-          <StatRow
-            label={t('payroll.accounts.pending')}
-            value={formatMoney(data.pending)}
-          />
-          <StatRow
-            label={t('payBreakdown.paidReimbursement')}
-            value={formatMoney(data.reimbursable)}
-          />
-          <StatRow
-            label={t('payroll.accounts.totalPaid')}
-            value={formatMoney(data.paid)}
-            tone="success"
-          />
+          <AccountReceiptRows account={data} />
         </Card>
 
         {(data.unreimbursedExpenses ?? []).length > 0 ? (

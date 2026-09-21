@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { HandCoins, Wallet, UsersRound, Coins, ChevronRight } from 'lucide-react';
 import {
   PageHeader,
@@ -10,7 +10,6 @@ import {
 } from '@/components/common';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { FinanceSummaryCard } from '@/pages/finance/FinanceSummaryCard';
-import { Button } from '@/components/ui/button';
 import {
   Table,
   TableBody,
@@ -55,6 +54,9 @@ export function EmployeeAccountsPage() {
   const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
 
   const allRows = useMemo(() => data?.rows ?? [], [data]);
+  // «O'zi to'lagan xarajat» ustuni faqat kimdadir bo'lsa — aks holda
+  // hamma qatorda «—» turgan bo'sh ustun.
+  const showPocket = allRows.some((r) => Number(r.pocketExpensesTotal) > 0);
 
   const roleOptions = useMemo(
     () =>
@@ -122,36 +124,6 @@ export function EmployeeAccountsPage() {
         icon={HandCoins}
       />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-        <div className="flex flex-1 gap-3 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3.5 py-3 text-sm text-sky-950 dark:text-sky-100">
-          <Wallet className="mt-0.5 size-4 shrink-0 text-sky-600 dark:text-sky-400" />
-          <div className="min-w-0 space-y-1.5">
-            <p className="font-medium leading-snug">
-              {t('payroll.accounts.liveBalanceTitle')}
-            </p>
-            <p className="text-xs leading-relaxed opacity-90">
-              {t('payroll.accounts.liveBalanceBody')}
-            </p>
-            <Button asChild variant="outline" size="sm" className="mt-1 border-sky-300/60 bg-white/70 dark:bg-transparent">
-              <Link to="/payroll">
-                {t('payroll.accounts.openPayroll')}
-              </Link>
-            </Button>
-          </div>
-        </div>
-        <div className="flex flex-1 gap-3 rounded-xl border border-border/60 bg-muted/40 px-3.5 py-3 text-sm">
-          <HandCoins className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 space-y-0.5">
-            <p className="font-medium leading-snug">
-              {t('payroll.accounts.penaltyPipelineTitle')}
-            </p>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {t('payroll.accounts.penaltyPipelineBody')}
-            </p>
-          </div>
-        </div>
-      </div>
-
       <div className="grid gap-3 sm:grid-cols-3">
         <FinanceSummaryCard
           icon={Wallet}
@@ -216,19 +188,21 @@ export function EmployeeAccountsPage() {
               <TableHead>{t('payroll.table.worker')}</TableHead>
               <TableHead>{t('payroll.table.role')}</TableHead>
               <TableHead className="text-right">
-                {t('payroll.accounts.accrued')}
+                {t('payroll.receipt.lines.earned')}
               </TableHead>
               <TableHead className="text-right">
-                {t('payroll.accounts.pending')}
+                {t('payroll.receipt.columns.adjustments')}
+              </TableHead>
+              {showPocket ? (
+                <TableHead className="text-right">
+                  {t('payroll.receipt.lines.pocketExpenses')}
+                </TableHead>
+              ) : null}
+              <TableHead className="text-right">
+                {t('payroll.receipt.lines.paid')}
               </TableHead>
               <TableHead className="text-right">
-                {t('payroll.accounts.reimbursable')}
-              </TableHead>
-              <TableHead className="text-right">
-                {t('payroll.accounts.paid')}
-              </TableHead>
-              <TableHead className="text-right">
-                {t('payroll.accounts.balance')}
+                {t('payroll.receipt.columns.balance')}
               </TableHead>
               <TableHead className="w-8" />
             </TableRow>
@@ -244,37 +218,34 @@ export function EmployeeAccountsPage() {
                 <TableCell className="font-medium">{r.workerName}</TableCell>
                 <TableCell>
                   <span
-                    className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${roleToneClass(r.role)}`}
+                    className={`inline-flex w-max shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${roleToneClass(r.role)}`}
                   >
                     {roles[r.role] ?? r.role}
                   </span>
                 </TableCell>
-                <TableCell className="text-right tabular-nums text-muted-foreground">
-                  {formatMoney(r.accrued)}
+                {/* Ustunlar kvitansiya bilan BIR XIL: ishlab topdi ± mukofot
+                    va jarima (+ o'zi to'lagan) − berildi = beriladi. Ilgari
+                    «Hisoblangan» / «To'planmoqda» turardi — muhrlangan va
+                    hali muhrlanmagan oy ajratmasi, foydalanuvchi uni
+                    tushunmasdi. */}
+                <TableCell className="text-right tabular-nums">
+                  {formatMoney(r.earned)}
                 </TableCell>
-                {/* To'planmoqda — hali yopilmagan. Ko'k: bu «ishlab
-                    topildi, lekin muhrlanmagan», ya'ni na xato, na
-                    ogohlantirish. 0 bo'lsa so'nik turadi. */}
-                <TableCell className="text-right tabular-nums text-muted-foreground">
-                  {Number(r.pending) > 0 ? (
-                    <span className="font-medium text-sky-700 dark:text-sky-400">
-                      {formatMoney(r.pending)}
-                    </span>
-                  ) : (
-                    formatMoney(0)
-                  )}
+                <TableCell className="text-right tabular-nums">
+                  <AdjustmentCell
+                    bonus={Number(r.bonusTotal)}
+                    penalty={Number(r.penaltyTotal)}
+                  />
                 </TableCell>
+                {showPocket ? (
+                  <TableCell className="text-right tabular-nums text-muted-foreground">
+                    {Number(r.pocketExpensesTotal) > 0
+                      ? formatMoney(r.pocketExpensesTotal)
+                      : '—'}
+                  </TableCell>
+                ) : null}
                 <TableCell className="text-right tabular-nums text-muted-foreground">
-                  {Number(r.reimbursable) > 0 ? (
-                    <span className="font-medium text-amber-700 dark:text-amber-400">
-                      {formatMoney(r.reimbursable)}
-                    </span>
-                  ) : (
-                    formatMoney(0)
-                  )}
-                </TableCell>
-                <TableCell className="text-right tabular-nums text-muted-foreground">
-                  {formatMoney(r.paid)}
+                  {Number(r.paid) > 0 ? formatMoney(r.paid) : '—'}
                 </TableCell>
                 <TableCell className="text-right">
                   <BalanceCell balance={Number(r.balance)} />
@@ -317,6 +288,27 @@ function BalanceCell({ balance }: { balance: number }) {
           ? t('payroll.accounts.companyOwes')
           : t('payroll.accounts.workerOwes')}
       </span>
+    </span>
+  );
+}
+
+/** Mukofot va jarima bitta ustunda: «+50 000», «−10 000» yoki ikkalasi. */
+function AdjustmentCell({ bonus, penalty }: { bonus: number; penalty: number }) {
+  if (bonus <= 0.009 && penalty <= 0.009) {
+    return <span className="text-muted-foreground">—</span>;
+  }
+  return (
+    <span className="inline-flex flex-col items-end leading-tight">
+      {bonus > 0.009 ? (
+        <span className="whitespace-nowrap text-emerald-700 dark:text-emerald-400">
+          + {formatMoney(bonus)}
+        </span>
+      ) : null}
+      {penalty > 0.009 ? (
+        <span className="whitespace-nowrap text-red-600 dark:text-red-400">
+          − {formatMoney(penalty)}
+        </span>
+      ) : null}
     </span>
   );
 }

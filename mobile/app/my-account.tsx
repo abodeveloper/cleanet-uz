@@ -1,6 +1,7 @@
 import { HandCoins, Receipt, Wallet } from 'lucide-react-native';
 import { View } from 'react-native';
 import { useMyAccount } from '@/modules/payroll';
+import { AccountReceiptRows } from '~/features/payroll/AccountReceiptRows';
 import {
   Badge,
   Card,
@@ -58,23 +59,7 @@ export default function MyAccountScreen() {
 
             <Card>
               <CardHeader title={t('myReports.sectionAccount')} icon={Wallet} />
-              <StatRow
-                label={t('payBreakdown.accrualTitle')}
-                value={formatMoney(data?.accrued ?? 0)}
-              />
-              <StatRow
-                label={t('payroll.accounts.pending')}
-                value={formatMoney(data?.pending ?? 0)}
-              />
-              <StatRow
-                label={t('payBreakdown.paidReimbursement')}
-                value={formatMoney(data?.reimbursable ?? 0)}
-              />
-              <StatRow
-                label={t('common.fields.paid')}
-                value={formatMoney(data?.paid ?? 0)}
-                tone="success"
-              />
+              {data ? <AccountReceiptRows account={data} /> : null}
               <Text variant="caption" tone="muted">
                 {t('myReports.accountReadOnly')}
               </Text>

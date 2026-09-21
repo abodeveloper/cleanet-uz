@@ -318,6 +318,14 @@ export interface EmployeeAccountRow {
   accrued: string;
   /** Hali YOPILMAGAN oraliqda to'plangan haq — qoldiqqa kiradi. */
   pending: string;
+  /** Ishlab topgani: muhrlangan + hali muhrlanmagan (kvitansiya uchun). */
+  earned: string;
+  /** Mukofotlar jami. */
+  bonusTotal: string;
+  /** Jarimalar jami (musbat son). */
+  penaltyTotal: string;
+  /** Xodim o'z cho'ntagidan to'lagan xarajatlar jami — qoldiqqa kiradi. */
+  pocketExpensesTotal: string;
   reimbursable: string;
   paid: string;
   balance: string;
@@ -447,6 +455,12 @@ export interface EmployeeAccountDetail {
   accrued: string;
   /** Hali YOPILMAGAN oraliqda to'plangan haq — qoldiqqa kiradi. */
   pending: string;
+  /** Ishlab topgani: muhrlangan + hali muhrlanmagan (kvitansiya uchun). */
+  earned: string;
+  /** Mukofotlar jami. */
+  bonusTotal: string;
+  /** Jarimalar jami (musbat son). */
+  penaltyTotal: string;
   reimbursable: string;
   /** Cho'ntak chiqimlarining JAMI — qoldiq formulasidagi had. */
   pocketExpensesTotal: string;

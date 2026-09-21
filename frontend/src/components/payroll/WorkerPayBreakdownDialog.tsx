@@ -165,7 +165,7 @@ function AccrualBody({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold">{t('payBreakdown.accrualTitle')}</p>
-        <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+        <span className="shrink-0 whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
           {roles[data.role] ?? data.role}
         </span>
       </div>

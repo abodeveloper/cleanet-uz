@@ -1458,6 +1458,37 @@ export const uzLatn = {
     accrualDetail: 'Davr tarkibi',
   },
   payroll: {
+    receipt: {
+      staff: {
+        companyOwes: 'Bu xodimga beriladi',
+        workerOwes: 'Xodim ortiqcha olgan',
+        workerOwesHint: 'Bu summa keyingi ish haqidan ayiriladi.',
+        settled: 'Hisob-kitob teng — qarz yo‘q',
+      },
+      self: {
+        companyOwes: 'Sizga beriladi',
+        workerOwes: 'Siz ortiqcha olgansiz',
+        workerOwesHint: 'Bu summa keyingi ish haqingizdan ayiriladi.',
+        settled: 'Hisob-kitob teng — qarz yo‘q',
+      },
+      howTitle: 'Qanday hisoblandi',
+      lines: {
+        earned: 'Ishlab topilgan',
+        bonus: 'Mukofot',
+        penalty: 'Jarima',
+        pocketExpenses: 'Cho‘ntak chiqimlari',
+        paid: 'Berilgan',
+      },
+      total: {
+        company_owes: 'Beriladi',
+        worker_owes: 'Ortiqcha berilgan',
+        settled: 'Qoldiq',
+      },
+      columns: {
+        adjustments: 'Mukofot / jarima',
+        balance: 'Beriladi',
+      },
+    },
     title: 'Oylik varaqalar',
     description: 'Har oy muhrlanadigan ish haqi varaqalari — kim qancha ishlab topgani',
     tabHistory: 'Varaqalar',
@@ -1511,22 +1542,14 @@ export const uzLatn = {
     accounts: {
       title: 'Xodim hisoblari',
       description:
-        'Qoldiq = tasdiqlangan ± mukofot/jarima + to‘planmoqda + qoplab beriladigan − berilgan. Shu yerda kimga qancha to‘lash ko‘rinadi.',
-      liveBalanceTitle: 'Qoldiq har doim jonli',
-      liveBalanceBody:
-        'Qoldiq = tasdiqlangan + to‘planmoqda. Yopishni kutmasdan istalgan kuni to‘lasa bo‘ladi — yopish faqat buxgalteriya muhri, u qoldiqni o‘zgartirmaydi.',
+        'Har bir xodimga qancha pul berilishi kerak — ishlab topgani, mukofot, jarima va berilgan pul hisobga olingan.',
       openPayroll: 'Ish haqini ochish',
-      penaltyPipelineTitle: 'Jarimalar qayerda?',
-      penaltyPipelineBody:
-        'Kechish rad etilganda — darhol hisobdan. Qayta yuvish — buyum qaytarilgan kuni. Qo‘lda — shu yerdan «Jarima». Barchasi xodimning «Jarimalarim»ida.',
       totalOwed: 'Xodimlarga qarz',
       totalPaid: 'Jami berilgan',
       workers: 'Xodimlar',
       searchPlaceholder: 'Xodim ismi...',
       empty: 'Xodimlar yo\'q',
       accrued: 'Hisoblangan',
-      pending: 'To‘planmoqda',
-      pendingHint: 'Hali yopilmagan oraliqda ishlab topilgani. Qoldiqqa kiradi — yopishni kutish shart emas.',
       accruedHint: 'Davr yopilganda hisobga olingan ish haqi (mukofot va jarima bilan)',
       reimbursable: 'Qoplab beriladigan',
       reimbursableHint:
@@ -1819,15 +1842,13 @@ export const uzLatn = {
     },
   },
   payrollSettings: {
-    workOnlyPayout: 'Faqat ish xodimlariga pul',
-    payoutSchedule: 'To‘lov kuni',
-    payoutScheduleHint:
-      'Kun korxonada, ritm esa har bir xodim rejasida. Ish haqi hisobiga ta’sir qilmaydi.',
-    payoutWeekday: 'Haftalik ritm kuni',
-    payoutDay: 'Oylik ritm kuni',
-    dayOfMonthSuffix: 'kun',
-    payoutDayClampHint:
-      '31 tanlansa qisqa oyda oxirgi kunga qisiladi — to‘lov kuni yo‘qolmasin.',
+    workOnlyPayout: 'Dona yoki foizga ishlaydiganlarga',
+    payoutSchedule: 'Ish haqi qachon beriladi',
+    payoutScheduleHint: 'Kunlik ishchilarga — har kuni, oylik oluvchilarga — oyda bir marta. «Bugun to‘lanadi» ro‘yxati shunga qarab tuziladi. Pul miqdoriga ta’sir qilmaydi.',
+    payoutWeekday: 'Haftada bir beriladiganlarga — qaysi kuni',
+    payoutDay: 'Oyda bir beriladiganlarga — nechanchi sanada',
+    dayOfMonthSuffix: '-sana',
+    payoutDayClampHint: '31 tanlansa, 30 kunlik oylarda oyning oxirgi kuni beriladi.',
     weekday: {
       '1': 'Dushanba',
       '2': 'Seshanba',
@@ -1914,40 +1935,36 @@ export const uzLatn = {
     note: 'Stavkalar davr yopilganda qotiriladi — keyingi o‘zgarish o‘tgan oylarga ta’sir qilmaydi.',
   },
   payday: {
-    rhythmAuto: 'maosh turiga qarab',
     title: 'Bugun to‘lanadi',
-    description: '{{date}} — to‘lov ritmi bo‘yicha',
-    descriptionLoading: 'To‘lov ritmi bo‘yicha',
-    hintTitle: 'Yopishni kutish shart emas',
-    hintBody:
-      'Ro‘yxatni xodimning to‘lov ritmi tuzadi, qoldiq esa jonli. Davrni yopish — alohida buxgalteriya amali va u qoldiqni o‘zgartirmaydi.',
+    description: '{{date}} — bugun pul olishi kerak bo‘lgan xodimlar',
+    descriptionLoading: 'Bugun pul olishi kerak bo‘lgan xodimlar',
+    hintTitle: 'Bu — eslatma ro‘yxati',
+    hintBody: 'Bu yerda bugun pul olishi kelishilgan xodimlar chiqadi. Boshqa kuni so‘rab kelgan xodimga ham pul berish mumkin — «Xodim hisoblari» orqali.',
     dueCount: 'Bugun to‘lanadigan xodim',
     total: 'Jami beriladi',
     amount: 'Beriladi',
     pay: 'Berdim',
     emptyTitle: 'Bugun jadval bo‘yicha to‘lov yo‘q',
-    emptyBody:
-      'Hech kimning ritmi bugunga to‘g‘ri kelmadi yoki qoldiq qolmagan. Jadvaldan tashqari to‘lash kerak bo‘lsa — xodim hisobidan.',
+    emptyBody: 'Bugun hech kimga pul berish kelishilmagan. So‘rab kelgan xodimga pul berish kerak bo‘lsa — «Xodim hisoblari» orqali.',
     openAccounts: 'Xodim hisoblari',
   },
   compensationPlan: {
     payoutRhythm: 'Pul qachon beriladi',
-    payoutRhythmHint:
-      'Odatda maosh turidan kelib chiqadi — faqat istisno bo‘lsa o‘zgartiring. Jadvaldan tashqari ham to‘lash mumkin: xodim so‘rab kelsa, uning hisobidan «To‘lov berish».',
-    rhythmNextDay: 'Keyingi to‘lov: {{date}}',
+    payoutRhythmHint: 'Odatda maosh turiga qarab beriladi. Xodim bilan boshqacha kelishgan bo‘lsangiz, o‘zgartiring.',
+    rhythmNextDay: 'Keyingi to‘lov kuni: {{date}}',
     rhythm: {
-      auto: 'Maosh turiga qarab',
+      auto: 'Odatdagidek (maosh turiga qarab)',
       daily: 'Har kuni',
       weekly: 'Haftada bir marta',
       semi_monthly: 'Oyda ikki marta',
       monthly: 'Oyda bir marta',
     },
     rhythmHint: {
-      auto: 'Hozir: {{rhythm}}. Kunlik — har kuni, oylik — oyda bir marta, faqat ish — korxona sozlamasidan (Sozlamalar → Ish haqi).',
-      daily: 'Xodim har kuni ro‘yxatda chiqadi — kunlik ishlab kunlik oladiganlar uchun.',
-      weekly: 'Korxona tanlagan hafta kunida (Sozlamalar → Ish haqi).',
-      semi_monthly: 'Oyning 15-kuni va oxirgi kunida — avans va yakuniy.',
-      monthly: 'Korxona tanlagan kunda, oyda bir marta (Sozlamalar → Ish haqi).',
+      auto: 'Bu xodimga pul: {{rhythm}}.',
+      daily: 'Har kuni «Bugun to‘lanadi» ro‘yxatida chiqadi.',
+      weekly: 'Haftada bir marta — Sozlamalar → Ish haqi’da tanlangan kuni.',
+      semi_monthly: 'Oyning 15-kuni va oxirgi kuni (avans va qolgani).',
+      monthly: 'Oyda bir marta — Sozlamalar → Ish haqi’da tanlangan sanada.',
     },
     title: 'Ish haqi rejasi',
     open: 'Ish haqi rejasi',

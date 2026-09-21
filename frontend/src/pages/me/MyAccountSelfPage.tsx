@@ -2,10 +2,8 @@ import { useMemo, useState } from 'react';
 import {
   Eye,
   HandCoins,
-  Receipt,
   ReceiptText,
   SearchX,
-  Wallet,
 } from 'lucide-react';
 import {
   PageHeader,
@@ -14,7 +12,7 @@ import {
   ListToolbar,
   IconActionButton,
 } from '@/components/common';
-import { FinanceSummaryCard } from '@/pages/finance/FinanceSummaryCard';
+import { AccountReceipt } from '@/components/payroll/AccountReceipt';
 import { SectionHeading } from '@/pages/dashboard/_components';
 import { WorkerPayBreakdownDialog } from '@/components/payroll/WorkerPayBreakdownDialog';
 import { Button } from '@/components/ui/button';
@@ -127,8 +125,6 @@ export function MyAccountSelfPage() {
     });
   };
 
-  const balance = Number(account.data?.balance ?? 0);
-  const balanceZero = Math.abs(balance) < 0.01;
   const unreimbursed = account.data?.unreimbursedExpenses ?? [];
 
   return (
@@ -143,49 +139,7 @@ export function MyAccountSelfPage() {
         <LoadingState />
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <FinanceSummaryCard
-              icon={HandCoins}
-              label={t('payroll.accounts.accrued')}
-              value={formatMoney(account.data.accrued)}
-              tone="blue"
-              hint={t('payroll.accounts.accruedHint')}
-            />
-            <FinanceSummaryCard
-              icon={Wallet}
-              label={t('payroll.accounts.pending')}
-              value={formatMoney(account.data.pending)}
-              tone="blue"
-              hint={t('payroll.accounts.pendingHint')}
-            />
-            <FinanceSummaryCard
-              icon={Receipt}
-              label={t('payroll.accounts.reimbursable')}
-              value={formatMoney(account.data.reimbursable)}
-              tone={Number(account.data.reimbursable) > 0 ? 'amber' : 'teal'}
-              hint={t('payroll.accounts.reimbursableHint')}
-            />
-            <FinanceSummaryCard
-              icon={HandCoins}
-              label={t('payroll.accounts.paid')}
-              value={formatMoney(account.data.paid)}
-              tone="green"
-              hint={t('payroll.accounts.paidHint')}
-            />
-            <FinanceSummaryCard
-              icon={Wallet}
-              label={t('payroll.accounts.balance')}
-              value={formatMoney(Math.abs(balance))}
-              tone={balanceZero ? 'default' : balance > 0 ? 'amber' : 'red'}
-              hint={
-                balanceZero
-                  ? t('myReports.aBalanceZero')
-                  : balance > 0
-                    ? t('myReports.aBalanceOwed')
-                    : t('myReports.aBalanceOverpaid')
-              }
-            />
-          </div>
+          <AccountReceipt account={account.data} selfView />
 
           {unreimbursed.length > 0 ? (
             <div className="space-y-3">

@@ -1080,7 +1080,7 @@ export function SettingsPage() {
                     icon={ShieldCheck}
                     label={t("common.fields.role")}
                     value={
-                      <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
                         {user ? (roles[user.role] ?? user.role) : "—"}
                       </span>
                     }

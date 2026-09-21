@@ -976,9 +976,22 @@ export class PayrollService {
             ), 0)`,
           'total',
         )
+        .addSelect(
+          `COALESCE(SUM(CASE WHEN a.type = 'bonus' THEN CAST(a.amount AS DECIMAL) ELSE 0 END), 0)`,
+          'bonus',
+        )
+        .addSelect(
+          `COALESCE(SUM(CASE WHEN a.type = 'penalty' THEN CAST(a.amount AS DECIMAL) ELSE 0 END), 0)`,
+          'penalty',
+        )
         .where('a.company_id = :companyId', { companyId })
         .groupBy('a.worker_id')
-        .getRawMany<{ workerId: string; total: string }>(),
+        .getRawMany<{
+          workerId: string;
+          total: string;
+          bonus: string;
+          penalty: string;
+        }>(),
       this.userRepo.find({
         where: { companyId },
         select: ['id', 'fullName', 'role', 'isActive'],
@@ -998,6 +1011,12 @@ export class PayrollService {
     );
     const adjustmentMap = new Map(
       adjustmentRows.map((r) => [r.workerId, Number(r.total)]),
+    );
+    const bonusMap = new Map(
+      adjustmentRows.map((r) => [r.workerId, Number(r.bonus)]),
+    );
+    const penaltyMap = new Map(
+      adjustmentRows.map((r) => [r.workerId, Number(r.penalty)]),
     );
 
     const rows = users
@@ -1022,10 +1041,14 @@ export class PayrollService {
           workerName: u.fullName,
           role: u.role,
           accrued: accrued.toFixed(2),
-          // Yopilmagan oraliqda to'plangani — ALOHIDA ustun. Yig'indiga
-          // qo'shib yuborilsa «tasdiqlangan» va «hali yopilmagan» pul
-          // farqlanmay qolardi; qoldiqda esa ikkalasi ham bor.
           pending: pending.toFixed(2),
+          // Ekrandagi KVITANSIYA uchun: «ishlab topdi» (muhrlangan +
+          // hali muhrlanmagan — bu ajratma buxgalteriya ichki ishi,
+          // foydalanuvchiga ko'rsatilmaydi), mukofot va jarima ALOHIDA.
+          earned: ((accrualMap.get(u.id) ?? 0) + pending).toFixed(2),
+          bonusTotal: (bonusMap.get(u.id) ?? 0).toFixed(2),
+          penaltyTotal: (penaltyMap.get(u.id) ?? 0).toFixed(2),
+          pocketExpensesTotal: employeeExpenses.toFixed(2),
           reimbursable: reimbursable.toFixed(2),
           paid: paid.toFixed(2),
           balance: computeAccountBalance({
@@ -1282,6 +1305,17 @@ export class PayrollService {
       role: worker.role,
       accrued: accrued.toFixed(2),
       pending: pending.toFixed(2),
+      // Kvitansiya: ishlab topdi + mukofot − jarima + o'zi to'lagan
+      // xarajat − berildi = beriladi (ro'yxat bilan bir xil ma'no).
+      earned: (payrollAccrued + pending).toFixed(2),
+      bonusTotal: adjustments
+        .filter((a) => a.type === PayrollAdjustmentType.BONUS)
+        .reduce((sum, a) => sum + Number(a.amount), 0)
+        .toFixed(2),
+      penaltyTotal: adjustments
+        .filter((a) => a.type === PayrollAdjustmentType.PENALTY)
+        .reduce((sum, a) => sum + Number(a.amount), 0)
+        .toFixed(2),
       reimbursable: reimbursable.toFixed(2),
       // Qoldiq formulasining UCHINCHI hadi. Ekranda faqat «qoplab
       // beriladigan» turardi va u formulaga KIRMAYDI — odam
@@ -2829,6 +2863,13 @@ export class PayrollService {
 
       // Baza tarif TARIXI bo'yicha yig'iladi. Tarif o'zgarmagan bo'lsa
       // eski formulaning aynan o'zi ishlaydi (natija siljimaydi).
+      // Asosiy maosh xodim tizimga QO'SHILGAN kundan boshlanadi. Ilgari
+      // davr boshidan hisoblanardi: oy o'rtasida kelgan xodim butun oy
+      // okladini olar, 17-sentabrda ulangan korxonaga esa avtomatik
+      // muhrlash AVGUST uchun to'liq oklad yozib qo'ygan edi — tizimda
+      // bo'lmagan oy puli. Oklad kunlarga taqsimlanadi, ya'ni qism oy
+      // mutanosib chiqadi.
+      const joinedKey = this.businessDayKey(u.createdAt);
       const base = this.computeBaseWithHistory({
         rates,
         timeline: baseRatesByWorker.get(u.id) ?? [],
@@ -2836,7 +2877,7 @@ export class PayrollService {
           from,
           to,
           includePaid ? [] : closed,
-        ),
+        ).filter((key) => key >= joinedKey),
         workDayKeys,
         from,
         to,
