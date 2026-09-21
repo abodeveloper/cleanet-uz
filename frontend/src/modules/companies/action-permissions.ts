@@ -10,8 +10,7 @@ export type CompanyActionCode =
   | "order_item_remove"
   | "loss_resolve"
   | "expense_approve"
-  | "rules_edit"
-  | "payroll_close";
+  | "rules_edit";
 
 /**
  * Sozlamada tanlash mumkin bo'lgan rollar. Har amalda o'z ro'yxati:
@@ -62,8 +61,6 @@ export const ASSIGNABLE_ROLES_BY_ACTION: Record<
   expense_approve: ["cashier"],
   // Ofisda menejerga berish mumkin. Default — faqat rahbar.
   rules_edit: ["manager"],
-  // Ish haqi ekrani faqat kassirda bor — ro'yxat shu sababdan tor.
-  payroll_close: ["cashier"],
 };
 
 export function assignableRolesFor(
@@ -92,8 +89,6 @@ export const DEFAULT_ACTION_ROLES: Record<
   expense_approve: [],
   // Qoidalar butun jamoaga ko'rinadigan matn — default faqat rahbar.
   rules_edit: [],
-  // Default bugungi xatti-harakat: davrni faqat rahbar yopadi.
-  payroll_close: [],
 };
 
 /** Forma uchun bo'sh grantlar (har ikkala rol). */

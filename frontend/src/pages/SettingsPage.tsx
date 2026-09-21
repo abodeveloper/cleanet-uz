@@ -29,7 +29,6 @@ import {
   User,
   BookMarked,
   Pencil,
-  Wallet,
   Bot,
   Loader2,
   Sparkles,
@@ -736,7 +735,6 @@ export function SettingsPage() {
       lossResolvePermissions: emptyActionForm(undefined, "loss_resolve"),
       itemRemovePermissions: emptyActionForm(undefined, "order_item_remove"),
       rulesEditPermissions: emptyActionForm(undefined, "rules_edit"),
-      payrollClosePermissions: emptyActionForm(undefined, "payroll_close"),
       fieldRules: {
         intake_location: DEFAULT_FIELD_MODES.intake_location,
         drying_location: DEFAULT_FIELD_MODES.drying_location,
@@ -802,10 +800,6 @@ export function SettingsPage() {
         rulesEditPermissions: emptyActionForm(
           companyInfo.actionPermissions as StoredActionPermissions,
           "rules_edit",
-        ),
-        payrollClosePermissions: emptyActionForm(
-          companyInfo.actionPermissions as StoredActionPermissions,
-          "payroll_close",
         ),
         fieldRules: readFieldRules(companyInfo.fieldRules),
         packagingRacks: readPackagingRacks(companyInfo.packagingRacks),
@@ -1657,28 +1651,6 @@ export function SettingsPage() {
                       <Controller
                         control={companyForm.control}
                         name="rulesEditPermissions"
-                        render={({ field }) => (
-                          <ActionPermissionSettingsCard
-                            value={field.value}
-                            onChange={field.onChange}
-                          />
-                        )}
-                      />
-                    </CardContent>
-                  </Card>
-
-                  <Card>
-                    <SectionHeader
-                      icon={Wallet}
-                      title={t("settings.company.payrollCloseRoles.title")}
-                      description={t(
-                        "settings.company.payrollCloseRoles.description",
-                      )}
-                    />
-                    <CardContent>
-                      <Controller
-                        control={companyForm.control}
-                        name="payrollClosePermissions"
                         render={({ field }) => (
                           <ActionPermissionSettingsCard
                             value={field.value}

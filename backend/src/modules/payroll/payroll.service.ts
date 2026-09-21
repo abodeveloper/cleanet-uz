@@ -1580,10 +1580,6 @@ export class PayrollService {
     }
     if (dto.workOnlyPayoutRhythm !== undefined)
       settings.workOnlyPayoutRhythm = dto.workOnlyPayoutRhythm;
-    if (dto.closeReminderEnabled !== undefined)
-      settings.closeReminderEnabled = dto.closeReminderEnabled;
-    if (dto.autoCloseEnabled !== undefined)
-      settings.autoCloseEnabled = dto.autoCloseEnabled;
     if (dto.rewashPenaltyMode !== undefined)
       settings.rewashPenaltyMode = dto.rewashPenaltyMode;
     if (dto.rewashPenaltyEnabled !== undefined)
@@ -4908,8 +4904,12 @@ export class PayrollService {
     // Oklad guruhi faqat to'liq oy bo'yicha yopiladi.
     this.assertPayGroupPeriod(payGroup, from, to);
 
-    // SALARY chiqimi davr oxiriga (to) yoziladi — o'sha kun yopilgan bo'lsa bloklaymiz.
-    await this.periodLock.assertOpen(to, 'oylik');
+    // Kassa kuni qulfi (`periodLock`) bu yerda ATAYLAB tekshirilmaydi.
+    // U «Kunlik yopish» ni himoya qiladi, kunlik yopish esa SALARY ni
+    // umuman sanamaydi («kassadan chiqim emas» — reports.service). Ilgari
+    // tekshirilardi va kassir har kuni kassani yopadigan korxonada oy
+    // oxiri doim qulflangan bo'lib, oyni muhrlash (avtomatik ham) HECH
+    // QACHON o'tmasdi.
 
     let worker: User | null = null;
     if (workerId) {
@@ -5162,73 +5162,120 @@ export class PayrollService {
         );
       }
 
-      await manager.update(
-        OrderItemWorkLog,
-        { companyId, payrollId: payroll.id },
-        { paidAt: null, payrollId: null },
-      );
-      await manager.update(
-        OrderItemWorkLog,
-        { companyId, penaltyPayrollId: payroll.id },
-        { penaltyPayrollId: null },
-      );
-      await manager.update(
-        Order,
-        { companyId, pickupPayrollId: payroll.id },
-        { pickupPayrollId: null },
-      );
-      await manager.update(
-        Order,
-        { companyId, deliveryPayrollId: payroll.id },
-        { deliveryPayrollId: null },
-      );
-      await manager.update(
-        Order,
-        { companyId, operatorPayrollId: payroll.id },
-        { operatorPayrollId: null },
-      );
-      await manager.update(
-        StaffLiability,
-        { companyId, payrollId: payroll.id },
-        {
-          status: StaffLiabilityStatus.OPEN,
-          settlementMethod: null,
-          settledAt: null,
-          settledById: null,
-          payrollId: null,
-          settlementNote: null,
-        },
-      );
-
-      const now = new Date();
-      if (payroll.expenseId) {
-        await manager.update(
-          Expense,
-          { id: payroll.expenseId, companyId },
-          {
-            status: ExpenseStatus.REJECTED,
-            rejectReason: `Oylik bekor qilindi: ${cleanReason}`,
-            reviewedById: user.userId,
-            reviewedAt: now,
+      // Oylar avtomatik muhrlanadi va skaner OXIRGI muhrdan keyingi
+      // oylarni yopadi. Shuning uchun:
+      // - faqat OXIRGI oyni bekor qilish mumkin — o'rtadagi oy bekor
+      //   qilinsa, u hech qachon qayta muhrlanmay, tarixda teshik qolardi;
+      // - oy BUTUNLAY bekor qilinadi (oklad/kunlik/faqat ish hujjatlari
+      //   birga) — bittasi qolsa oy «muhrlangan» bo'lib ko'rinar va
+      //   bekor qilingan qism qayta muhrlanmasdi.
+      // Bekor qilingan oy ertasi kuni yangi hisob bilan qayta muhrlanadi.
+      let targets: Payroll[] = [payroll];
+      if (payroll.scope === PayrollScope.PERIOD) {
+        const later = await manager
+          .createQueryBuilder(Payroll, 'p')
+          .where('p.company_id = :companyId', { companyId })
+          .andWhere('p.status = :status', { status: PayrollStatus.FINALIZED })
+          .andWhere('p.scope = :scope', { scope: PayrollScope.PERIOD })
+          .andWhere('p.period_to > :to', { to: payroll.periodTo })
+          .getCount();
+        if (later > 0) {
+          throw new BadRequestException(
+            "Faqat oxirgi oylik varaqani bekor qilish mumkin. Keyingi oylar allaqachon muhrlangan — xatoni mukofot yoki jarima bilan tuzating.",
+          );
+        }
+        targets = await manager.find(Payroll, {
+          where: {
+            companyId,
+            status: PayrollStatus.FINALIZED,
+            scope: PayrollScope.PERIOD,
+            periodFrom: payroll.periodFrom,
+            periodTo: payroll.periodTo,
           },
-        );
-        // Defter: ish haqi accrual'ini teskari qilamiz.
-        await this.ledgerService.reverseByRef(
-          manager,
-          LedgerRefType.EXPENSE,
-          payroll.expenseId,
-          { createdById: user.userId, note: 'Oylik bekor qilindi (teskari)' },
-        );
+          lock: { mode: 'pessimistic_write' },
+        });
       }
 
-      payroll.status = PayrollStatus.VOIDED;
-      payroll.voidedAt = now;
-      payroll.voidedById = user.userId;
-      payroll.voidReason = cleanReason;
-      await manager.save(payroll);
+      for (const target of targets) {
+        await this.voidOne(manager, target, cleanReason, user);
+      }
     });
 
     return this.getOne(id);
+  }
+
+  /** Bitta hujjatni bekor qilish: to'lov belgilari bo'shaydi, xarajat va defter teskari. */
+  private async voidOne(
+    manager: EntityManager,
+    payroll: Payroll,
+    cleanReason: string,
+    user: AuthUser,
+  ): Promise<void> {
+    const companyId = payroll.companyId;
+    await manager.update(
+      OrderItemWorkLog,
+      { companyId, payrollId: payroll.id },
+      { paidAt: null, payrollId: null },
+    );
+    await manager.update(
+      OrderItemWorkLog,
+      { companyId, penaltyPayrollId: payroll.id },
+      { penaltyPayrollId: null },
+    );
+    await manager.update(
+      Order,
+      { companyId, pickupPayrollId: payroll.id },
+      { pickupPayrollId: null },
+    );
+    await manager.update(
+      Order,
+      { companyId, deliveryPayrollId: payroll.id },
+      { deliveryPayrollId: null },
+    );
+    await manager.update(
+      Order,
+      { companyId, operatorPayrollId: payroll.id },
+      { operatorPayrollId: null },
+    );
+    await manager.update(
+      StaffLiability,
+      { companyId, payrollId: payroll.id },
+      {
+        status: StaffLiabilityStatus.OPEN,
+        settlementMethod: null,
+        settledAt: null,
+        settledById: null,
+        payrollId: null,
+        settlementNote: null,
+      },
+    );
+
+    const now = new Date();
+    if (payroll.expenseId) {
+      await manager.update(
+        Expense,
+        { id: payroll.expenseId, companyId },
+        {
+          status: ExpenseStatus.REJECTED,
+          rejectReason: `Oylik bekor qilindi: ${cleanReason}`,
+          reviewedById: user.userId,
+          reviewedAt: now,
+        },
+      );
+      // Defter: ish haqi accrual'ini teskari qilamiz.
+      await this.ledgerService.reverseByRef(
+        manager,
+        LedgerRefType.EXPENSE,
+        payroll.expenseId,
+        { createdById: user.userId, note: 'Oylik bekor qilindi (teskari)' },
+      );
+    }
+
+    payroll.status = PayrollStatus.VOIDED;
+    payroll.voidedAt = now;
+    payroll.voidedById = user.userId;
+    payroll.voidReason = cleanReason;
+    await manager.save(payroll);
   }
 
   async list() {

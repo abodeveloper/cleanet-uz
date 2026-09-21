@@ -768,57 +768,68 @@ aks holda hadlarni qo'shgan odam qoldiqdan boshqa son olardi.
 
 Guard: `modules/payroll/live-balance.spec.ts`.
 
-### Oylar AVTOMATIK muhrlanadi — yopish pulni harakatlantirmaydi (MUHIM)
+### Oylar AVTOMATIK muhrlanadi — QO'LDA YOPISH YO'Q (MUHIM)
 
 Qoldiq jonli bo'lgach yopish kassir uchun HECH NARSA qilmaydi — pul
 «Berdim» bilan beriladi. Uning faqat ikki ishi qolgan, ikkalasi ham
 buxgalteriya: **oylik varaqani muhrlash** (`payroll_entries`, keyin
 o'zgarmaydi, chop etiladi) va **ish haqini oy xarajatiga yozish**
 (SALARY — moliya hisobotidagi `profit = tushum − xarajat` busiz ish
-haqisiz, ya'ni oshirib chiqardi). Foydalanuvchi buni «pul darhol
-tushsa, yopish nima qiladi?» deb haqli ravishda ko'rsatgan edi: yopish
-ekrani «To'planmoqda» raqamini ikkinchi marta ko'rsatib, yonida
-vazifasi tushunarsiz tugma turardi.
+haqisiz, ya'ni oshirib chiqardi). Foydalanuvchi avval «pul darhol
+tushsa, yopish nima qiladi?», keyin «qo'lda yopish ortiqcha» deb haqli
+ravishda ko'rsatgan: shuning uchun qo'lda yopish BUTUNLAY olib
+tashlandi — endpoint (`POST /payroll/finalize`), `PAYROLL_CLOSE` amali,
+sozlamadagi o'chirgichlar, web «Qo'lda yopish» bo'limi va mobil
+`/payroll/close` ekrani. Migratsiya `1792070000000-RemoveManualPayrollClose`.
 
-`PayrollCloseScheduler` (payroll modulida) har soat: o'tgan oy
-yopilmagan bo'lsa — `auto_close_enabled` (default **TRUE**) bo'yicha o'zi
-yopadi va «Oylik varaqa tayyor» xabarini yuboradi (`payroll_closed_auto`).
-Xato bo'lsa — varaqani «Bekor qilish» (rahbarda). Buxgalteri 1C da
-yuritadigan korxona o'chiradi.
+**`PayrollCloseScheduler`** (payroll modulida) har soat, korxonaning
+kunlik eslatma soatidan keyin, **oxirgi muhrdan keyingi har bir TUGAGAN
+oyni** muhrlaydi (`monthsToSeal`) va rahbarga «Oylik varaqa tayyor»
+yuboradi (`payroll_closed_auto`):
+- hech narsa muhrlanmagan bo'lsa — faqat o'tgan oy (tizimga ulanishdan
+  oldingi oylar ochilmaydi);
+- oxirgi eski yopish oy o'rtasida tugagan bo'lsa — avval o'sha oyning
+  QOLDIG'I bitta guruhsiz hujjat bilan (`partial`), aks holda o'sha
+  kunlarning asosiy haqi hech qachon muhrlanmas edi;
+- joriy oy hech qachon; bir yo'la eng ko'pi 12 oy;
+- claim kaliti `payrollSeal:<oy>:<kun>` — o'tmasa ertasi kuni yana
+  urinadi (faqat log: pul berish to'xtamaydi, rahbardan hech narsa
+  talab qilinmaydi).
 
-**Nega default yoqilgan** (sanoat tajribasi): hamma tizimda HISOBLASH va
-PUL BERISH alohida (1C: «Начисление» ↔ «Ведомость»; Cleanet: qoldiq ↔
+**Kassa kuni qulfi muhrlashni TO'SMAYDI.** `finalize` ilgari
+`periodLock.assertOpen(to)` ni tekshirardi, «Kunlik yopish» esa SALARY ni
+umuman sanamaydi («kassadan chiqim emas»). Kassani har kuni yopadigan
+korxonada oy oxiri doim qulflangan bo'lib, oyni muhrlash HECH QACHON
+o'tmasdi.
+
+**Bekor qilish — faqat OXIRGI oy va BUTUNLAY** (oklad/kunlik/faqat ish
+hujjatlari birga, `voidOne`). Bekor qilingan oy ertasi kuni yangi hisob
+bilan qayta muhrlanadi. O'rtadagi oyni bekor qilish taqiqlangan — u
+hech qachon qayta muhrlanmay tarixda teshik qolardi; eski oydagi xato
+mukofot/jarima bilan tuzatiladi (Uber'dagi «o'tgan hafta
+tuzatishlari» kabi).
+
+**Nega avtomatik** (sanoat tajribasi): hamma tizimda HISOBLASH va PUL
+BERISH alohida (1C: «Начисление» ↔ «Ведомость»; Cleanet: qoldiq ↔
 «Berdim»). Gusto AutoPilot va QuickBooks Auto Payroll yopishni o'zi
 bajaradi; QuickBooks o'zgaruvchan haqni avtomatlashtirmaydi, chunki u
-yerda yopish pulni BANKDAN o'tkazadi. Cleanet'da yopish pulni
-o'tkazmaydi — odam nazorati «Berdim» da turibdi, ya'ni o'sha xavf yo'q.
-Eng yaqin model — Uber/Wolt: dona ish, pul darhol hisobda, hisobot o'zi.
+yerda yopish pulni BANKDAN o'tkazadi — bizda odam nazorati «Berdim» da.
 1C da «Начисление» qo'lda, chunki u SOLIQ hisoblaydi — Cleanet
 hisoblamaydi.
 
-- **Yopadigan narsa yo'q oy — jim** (`hasSomethingToClose` — `preview`
-  bilan). Aks holda ish haqi yuritilmaydigan korxonaga har kuni xabar
-  ketardi.
-- **Avtomatik yopish o'tmasa** (masalan kun kassa yopishida qulflangan)
-  — `close_reminder_enabled` bo'yicha eslatma (`payroll_close_due`),
-  ertasi kuni yana urinadi. Jim qolish oyni yopilmay qoldirardi.
-- **DRAFT payroll saqlanmaydi:** snapshot darhol eskirardi
-  (`includePaid = false` da pastki chegara yo'q), `preview()` esa har
-  doim yangi hisoblaydi. `PayrollStatus.DRAFT` enumda qoladi.
-- **«Yopilganmi?» ataylab KENG** — davrga tegadigan biror yopish yetarli
-  (oyni bo'lib yopish yolg'on eslatma bermasin).
-- **`TenantContext.run` ichida**, har to'lov guruhi ALOHIDA, aktyor —
-  korxona rahbari (jurnal «kim?» ga javob bersin), xarajat izohida
-  «· avtomatik».
+- **Yopadigan narsa yo'q oy — jim** (`hasSomethingToClose` — `preview`).
+- **DRAFT saqlanmaydi:** snapshot darhol eskirardi (`includePaid = false`
+  da pastki chegara yo'q). `PayrollStatus.DRAFT` enumda qoladi.
+- **`TenantContext.run` ichida**, har guruh alohida, aktyor — korxona
+  rahbari, xarajat izohida «· avtomatik».
 
-**Sahifa `/payroll` — «Oylik varaqalar»** (ilgari «Ish haqi»): odatiy
-bo'lim — muhrlangan oylar arxivi. **«Qo'lda yopish» faqat ikki holatda
-ko'rinadi:** avtomatik yopish o'chirilgan, yoki o'tgan oy muhrlanmay
-qolgan (`nextOpenPeriod(list).from < oy boshi`) — ikkinchisida banner
-sariq. Menyuda pul bo'yicha ish ekranlari ikkita: «Bugun to'lanadi» va
-«Xodim hisoblari».
+**Sahifa `/payroll` — «Oylik varaqalar»**: faqat ARXIV (muhrlangan oylar,
+chop etish, oxirgisini bekor qilish). Pul bo'yicha ish ekranlari ikkita:
+«Bugun to'lanadi» va «Xodim hisoblari».
 
-Guard: `modules/payroll/payroll-close-scheduler.spec.ts`.
+Guard: `modules/payroll/payroll-close-scheduler.spec.ts` — oy tanlash,
+qo'lda yopish qaytib kelmagani, qulf tekshirilmasligi va bekor qilish
+qoidasi.
 
 ### Mukofot va jarima — BITTA daftar (MUHIM)
 
@@ -907,9 +918,8 @@ qarab» shu tanlovdan kelib chiqadi, izohda esa amaldagi ritm yoziladi
 «maosh turiga qarab» belgisi bilan ko'rsatiladi (`rhythmAuto`).
 
 **Sahifa `/payroll/payday`** — kassirning kunlik ish joyi: ro'yxat,
-summa va «Berdim». Hech narsa hisoblamaydi, yopishni talab qilmaydi,
-`PAYROLL_CLOSE` ga bog'lanmagan. Qoldig'i musbat bo'lmagan xodim
-ro'yxatga kirmaydi.
+summa va «Berdim». Hech narsa hisoblamaydi va yopishni talab qilmaydi.
+Qoldig'i musbat bo'lmagan xodim ro'yxatga kirmaydi.
 
 Guardlar: `common/utils/payout-rhythm.spec.ts` (backend) va
 `modules/payroll/payout-rhythm.spec.ts` (frontend — ko'zgu hamda tanlov

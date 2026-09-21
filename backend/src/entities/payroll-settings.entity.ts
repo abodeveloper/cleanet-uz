@@ -165,28 +165,6 @@ export class PayrollSettings extends BaseTenantEntity {
   })
   workOnlyPayoutRhythm: PayoutRhythm;
 
-  /**
-   * O'tgan oy yopilmagan bo'lsa eslatib turish — faqat avtomatik yopish
-   * O'CHIQ bo'lsa yoki muvaffaqiyatsiz tugasa ishlaydi.
-   */
-  @Column({ name: 'close_reminder_enabled', type: 'boolean', default: true })
-  closeReminderEnabled: boolean;
-
-  /**
-   * O'tgan oyni tizim O'ZI yopsin — default **true**.
-   *
-   * Yopish PULNI harakatlantirmaydi: qoldiq jonli, pulni kassir beradi va
-   * har safar «Berdim» ni o'zi bosadi — odam nazorati o'sha yerda. Yopish
-   * faqat buxgalteriya ishi (oylik varaqani muhrlash, ish haqini oy
-   * xarajatiga yozish), shuning uchun uni odam bosishi shart emas
-   * (Gusto AutoPilot, Uber haftalik hisoboti bilan bir xil model).
-   * QuickBooks o'zgaruvchan haqni avtomatlashtirmaydi, chunki u yerda
-   * yopish pulni BANKDAN o'tkazadi — bizda bu xavf yo'q. Xato bo'lsa
-   * «Bekor qilish» bor. Buxgalteri 1C da qo'lda yopadigan korxona o'chiradi.
-   */
-  @Column({ name: 'auto_close_enabled', type: 'boolean', default: true })
-  autoCloseEnabled: boolean;
-
   /** Qayta yuvish jarimasi usuli (kompaniya bo'yicha). */
   @Column({
     name: 'rewash_penalty_mode',

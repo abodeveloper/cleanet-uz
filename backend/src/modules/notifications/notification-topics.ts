@@ -823,16 +823,10 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     channels: STAFF_CHANNELS,
     examples: [
       {
-        id: 'payroll_close_due',
-        text: 'O‘tgan oy hali yopilmagan',
-        who: 'Oylikni yopish huquqi bor xodimlar',
-        when: 'O‘tgan oy yopilmay qolsa — avtomatik yopish o‘chiq yoki o‘tmagan (kuniga bir marta)',
-      },
-      {
         id: 'payroll_closed_auto',
         text: 'Oylik varaqa tayyor',
-        who: 'Oylikni yopish huquqi bor xodimlar',
-        when: 'Har oyning 1-kuni tizim o‘tgan oyni o‘zi yopgach',
+        who: 'Rahbar',
+        when: 'Har oyning 1-kuni tizim o‘tgan oyni o‘zi muhrlagach',
       },
     ],
   },
@@ -983,8 +977,7 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   loss_case_reopened: 'losses',
   // Scheduler turi (hodisa emas) — kechikkan tergov eslatmasi.
   loss_case_overdue: 'losses',
-  // Scheduler turlari (hodisa emas) — oylikni yopish.
-  payroll_close_due: 'payroll',
+  // Scheduler turi (hodisa emas) — oyni avtomatik muhrlash.
   payroll_closed_auto: 'payroll',
   order_created: 'new_order',
   order_claimed: 'new_order',

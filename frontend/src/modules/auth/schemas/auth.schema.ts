@@ -155,7 +155,6 @@ export const companySettingsSchema = z
     /** Tartib-qoidalarni tahrirlash — rollar va ixtiyoriy tanlangan xodimlar. */
     rulesEditPermissions: actionPermissionSchema,
     /** Ish haqi davrini yopish — default faqat rahbar. */
-    payrollClosePermissions: actionPermissionSchema,
     /** Buyurtma tarixi saqlash muddati. Bo'sh yoki 0 = cheksiz. */
     orderHistoryRetentionDays: z.string().refine(
       (val) => {

@@ -44,8 +44,6 @@ export interface UpdatePayrollSettingsInput {
   /** Oylik ritm kuni (qisqa oyda oxirgi kunga qisiladi). */
   payoutDay?: number;
   workOnlyPayoutRhythm?: PayoutRhythm;
-  closeReminderEnabled?: boolean;
-  autoCloseEnabled?: boolean;
   payModel: PayrollSettings['payModel'];
   washerPercent: number;
   packagerPercent: number;
@@ -178,22 +176,6 @@ export const payrollApi = {
       )
       .then((r) => r.data),
 
-  finalize: (
-    from: string,
-    to: string,
-    workerId?: string,
-    payGroup?: PayGroup,
-  ) =>
-    api
-      .post<PayrollDetail>('/payroll/finalize', null, {
-        params: {
-          from,
-          to,
-          ...(workerId ? { workerId } : {}),
-          ...(payGroup ? { payGroup } : {}),
-        },
-      })
-      .then((r) => r.data),
 
   voidPayroll: (id: string, reason: string) =>
     api

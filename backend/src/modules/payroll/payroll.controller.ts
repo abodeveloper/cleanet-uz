@@ -27,14 +27,11 @@ import {
   VoidPayrollDto,
 } from './dto/payroll.dto';
 import { PayrollService } from './payroll.service';
-import { RequiresAction } from '../../common/decorators/requires-action.decorator';
-import { ActionPermissionGuard } from '../../common/guards/action-permission.guard';
-import { COMPANY_ACTIONS } from '../../common/permissions/action-permissions';
 
 @ApiTags('Ish haqi')
 @ApiBearerAuth()
 @Controller('payroll')
-@UseGuards(RolesGuard, ActionPermissionGuard)
+@UseGuards(RolesGuard)
 export class PayrollController {
   constructor(private readonly payrollService: PayrollService) { }
 
@@ -141,28 +138,13 @@ export class PayrollController {
     );
   }
 
-  @Post('finalize')
-  // Kim yopishi KORXONA sozlamasidan: kichik sexda kassirning o'zi
-  // yopadi, kattarog'ida rahbar. Default — faqat rahbar.
-  @RequiresAction(COMPANY_ACTIONS.PAYROLL_CLOSE)
-  @ApiOperation({
-    summary: 'Oylikni yopish — davr yoki yakka xodim (xarajat yaraladi)',
-  })
-  finalize(
-    @Query() query: PayrollPeriodQueryDto,
-    @CurrentUser() user: AuthUser,
-  ) {
-    return this.payrollService.finalize(
-      query.from,
-      query.to,
-      user,
-      query.workerId,
-      query.payGroup,
-    );
-  }
+  // Qo'lda yopish endpointi YO'Q: oylar `PayrollCloseScheduler` bilan
+  // avtomatik muhrlanadi. Yopish pulni harakatlantirmaydi (qoldiq jonli,
+  // pul «Berdim» bilan beriladi), ya'ni uni odam bosishi shart emas edi.
 
-  // Bekor qilish ATAYLAB rahbarda qoladi: yopish — odatiy ish, bekor
-  // qilish esa moliyaviy yozuvni orqaga qaytarish (nazorat amali).
+  // Bekor qilish rahbarda: moliyaviy yozuvni orqaga qaytarish — nazorat
+  // amali. Bekor qilingan oy ertasi kuni yangi hisob bilan qayta
+  // muhrlanadi (skaner oxirgi muhrdan keyingi oylarni yopadi).
   @Post(':id/void')
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Yopilgan oylikni audit bilan bekor qilish' })
@@ -274,8 +256,6 @@ export class PayrollController {
   }
 
   // «Bugun kimga to'lash kerak» — ro'yxatni RITM tuzadi, yopish emas.
-  // Shuning uchun u yopish huquqiga bog'lanmagan: pul berish kassirning
-  // odatiy ishi, davrni muhrlash esa alohida amal (`PAYROLL_CLOSE`).
   @Get('payday')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
   @ApiOperation({ summary: "Bugun to'lanadigan xodimlar (to'lov ritmi bo'yicha)" })

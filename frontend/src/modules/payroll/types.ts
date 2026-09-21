@@ -43,10 +43,6 @@ export interface PayrollSettings {
   payoutDay: number;
   /** «Faqat ish» xodimlariga pul qachon (maosh turiga qarab qoldirilganlar). */
   workOnlyPayoutRhythm: PayoutRhythm;
-  /** O'tgan oy yopilmagan bo'lsa eslatma. */
-  closeReminderEnabled: boolean;
-  /** Tizim o'tgan oyni o'zi yopadi (moliyaviy yozuv yaratadi). */
-  autoCloseEnabled: boolean;
   rewashPenaltyMode: RewashPenaltyMode;
   rewashPenaltyEnabled: boolean;
   rewashPenaltyFixed: string;

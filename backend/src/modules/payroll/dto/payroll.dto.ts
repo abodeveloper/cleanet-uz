@@ -143,20 +143,6 @@ export class UpdatePayrollSettingsDto {
   workOnlyPayoutRhythm?: PayoutRhythm;
 
   @ApiPropertyOptional({
-    description: "O'tgan oy yopilmagan bo'lsa eslatma yuborilsinmi",
-  })
-  @IsOptional()
-  @IsBoolean()
-  closeReminderEnabled?: boolean;
-
-  @ApiPropertyOptional({
-    description: "Tizim o'tgan oyni o'zi yopsinmi (moliyaviy yozuv yaratadi)",
-  })
-  @IsOptional()
-  @IsBoolean()
-  autoCloseEnabled?: boolean;
-
-  @ApiPropertyOptional({
     description: 'Qayta yuvish jarimasi usuli (kompaniya)',
     enum: SELECTABLE_REWASH_MODES,
   })

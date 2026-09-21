@@ -1446,15 +1446,10 @@ export const en: TranslationSchema = {
   payroll: {
     title: 'Pay statements',
     description: 'Monthly sealed statements — who earned how much',
-    tabClose: 'Close manually',
     tabHistory: 'Statements',
     sealing: {
       autoTitle: 'Months are sealed automatically',
       autoBody: 'On the 1st the system closes last month itself and tells you the statement is ready. Paying staff does not depend on it — that is on Due today and Worker accounts. If something is wrong, open the statement and Void it.',
-      manualTitle: 'Months are closed manually',
-      manualBody: 'Auto-close is off (Settings → Payroll). Close last month under Close manually — otherwise profit in the finance report excludes wages.',
-      stuckTitle: 'Last month is not sealed',
-      stuckBody: 'Auto-close did not go through (for example, the day is locked by the cash close). Close it under Close manually. Worker balances are not affected.',
     },
     intro:
       'Close = post earned pay (not cash). Bonus, penalty, advances and payouts live under Employee accounts.',
@@ -1782,7 +1777,7 @@ export const en: TranslationSchema = {
     },
     void: {
       title: 'Void payroll close',
-      body: 'The expense will be rejected and work will reopen for recalculation. The snapshot stays in the control journal.',
+      body: 'The whole month is voided and re-sealed with fresh numbers the next day. Only the latest month can be voided — fix an older one with a bonus or penalty. The old copy stays in history.',
       reasonPlaceholder: 'Enter a reason for voiding',
       confirm: 'Confirm',
       pending: 'Voiding...',
@@ -1807,10 +1802,6 @@ export const en: TranslationSchema = {
   },
   payrollSettings: {
     workOnlyPayout: 'Work-only staff are paid',
-    closeReminder: 'Remind when last month is not closed',
-    autoClose: 'Let the system close last month',
-    autoCloseHint:
-      'Closing moves no money — it seals the statement and books wages as the month\'s expense (so profit in the report is right). Turn it off if your accountant closes manually in 1C.',
     payoutSchedule: 'Payout day',
     payoutScheduleHint:
       'The day is set per company, the rhythm per worker plan. It does not affect any payroll calculation.',
@@ -7346,11 +7337,6 @@ export const en: TranslationSchema = {
         description:
           'Who can change the rules text, add sections and remove them. The company manager always has access. Every change is recorded in the audit log.',
       },
-      payrollCloseRoles: {
-        title: 'Closing the payroll period',
-        description:
-          'Who may close a period. Voiding a closed period always stays with the owner.',
-      },
       autoPromise: {
         title: 'Calculate the promised deadline automatically',
         description:
@@ -8246,11 +8232,6 @@ export const en: TranslationSchema = {
         who: 'The employee who recorded it and the one who paid out of pocket',
         when: 'When the expense is rejected with a reason',
       },
-      payroll_close_due: {
-        text: 'Last month is still open',
-        who: 'Staff allowed to close payroll',
-        when: 'When last month stays open — auto-close is off or failed (once a day)',
-      },
       payroll_closed_auto: {
         text: 'Pay statement ready',
         who: 'Staff allowed to close payroll',
@@ -8510,7 +8491,6 @@ export const en: TranslationSchema = {
     payroll_bonus_recorded: { title: '{{actor}} added a bonus: {{amount}} UZS', body: 'Reason: {{note}}' },
     payroll_penalty_deleted: { title: '{{actor}} removed a penalty: {{amount}} UZS', body: 'Type: {{penaltyType}} · Reason: {{note}} · Returned to your account' },
     payroll_bonus_deleted: { title: '{{actor}} removed a bonus: {{amount}} UZS', body: 'Reason: {{note}} · Deducted from your account' },
-    payroll_close_due: { title: 'Last month is still open', body: 'Period: {{periodFrom}} — {{periodTo}} · Close the payroll' },
     payroll_closed_auto: { title: 'Pay statement ready', body: 'Period: {{periodFrom}} — {{periodTo}} · Review it, void if wrong' },
     loss_case_overdue: { title: 'Loss case is past its deadline — #{{n}}', body: 'Item: {{shortId}} · Customer: {{customer}} · Make a decision on this loss.' },
     loss_case_resolved: { title: 'Loss case closed — #{{n}}', body: 'Item: {{shortId}} · Customer: {{customer}} · Outcome: {{outcome}} · Closed by: {{actor}}' },

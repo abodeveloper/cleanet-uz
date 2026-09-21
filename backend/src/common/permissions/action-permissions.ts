@@ -65,18 +65,6 @@ export const COMPANY_ACTIONS = {
    * sozlamadan unga ham berish mumkin.
    */
   RULES_EDIT: 'rules_edit',
-  /**
-   * Ish haqi davrini YOPISH (hisoblab, summalarni qotirish).
-   *
-   * Kichik sexda buni kassirning o'zi qiladi — u baribir pulni beradi,
-   * mukofot/jarima ham yozadi. Kattarog'ida esa yopish rahbarning
-   * qaroricha qoladi. Shuning uchun rollar sozlamadan.
-   *
-   * Yopilgan davrni BEKOR QILISH (`void`) bu amalga KIRMAYDI va
-   * rahbarda qoladi: yopish — odatiy ish, bekor qilish esa moliyaviy
-   * yozuvni orqaga qaytarish, ya'ni nazorat amali.
-   */
-  PAYROLL_CLOSE: 'payroll_close',
 } as const;
 
 export type CompanyActionCode =
@@ -126,12 +114,6 @@ export const COMPANY_ACTION_CATALOG: Record<
     defaultRoles: [UserRole.COMPANY_ADMIN],
     // Ofisda menejerga berish mumkin.
     assignableRoles: [UserRole.MANAGER],
-  },
-  [COMPANY_ACTIONS.PAYROLL_CLOSE]: {
-    // Default bugungi xatti-harakat: faqat rahbar yopadi.
-    defaultRoles: [UserRole.COMPANY_ADMIN],
-    // Ish haqi ekrani faqat kassirda bor — ro'yxat shu sababdan tor.
-    assignableRoles: [UserRole.CASHIER],
   },
   [COMPANY_ACTIONS.EXPENSE_APPROVE]: {
     // Default bugungi xatti-harakat: faqat rahbar tasdiqlaydi.

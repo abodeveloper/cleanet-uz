@@ -132,34 +132,6 @@ export function useWorkerActivityDays(
   });
 }
 
-export function useFinalizePayroll() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      from,
-      to,
-      workerId,
-      payGroup,
-    }: {
-      from: string;
-      to: string;
-      workerId?: string;
-      payGroup?: PayGroup;
-    }) => payrollApi.finalize(from, to, workerId, payGroup),
-    onSuccess: (_data, vars) => {
-      qc.invalidateQueries({ queryKey: [KEY] });
-      qc.invalidateQueries({ queryKey: ['orders'] });
-      qc.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
-      appToast.success(
-        vars.workerId
-          ? 'toast.payroll.workerFinalized'
-          : 'toast.payroll.finalized',
-      );
-    },
-    onError: appToast.fromError,
-  });
-}
-
 export function useVoidPayroll() {
   const qc = useQueryClient();
   return useMutation({

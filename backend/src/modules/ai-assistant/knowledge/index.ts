@@ -819,11 +819,10 @@ Pul modeli MUHIM — qoldiq JONLI, yopish pulni harakatlantirmaydi:
    kuni xodim hisobidan «To‘lov berish» (xodim o‘zi so‘rab kelsa ham).
 3) «Oylik varaqalar» — har oyning 1-kuni tizim o‘tgan oyni O‘ZI
    muhrlaydi (oylik varaqa + ish haqini oy xarajatiga yozish, moliya
-   hisobotidagi foyda to‘g‘ri chiqsin). Rahbarga «varaqa tayyor» xabari
-   keladi, xato bo‘lsa varaqani BEKOR QILISH mumkin (har doim rahbarda).
-   Avtomatik yopish «Sozlamalar → Ish haqi»da o‘chirilsa (masalan
-   buxgalter 1C da yuritsa), «Qo‘lda yopish» bo‘limi paydo bo‘ladi;
-   qo‘lda KIM yopishi «Sozlamalar → Ish qoidalari»dan.
+   hisobotidagi foyda to‘g‘ri chiqsin). QO‘LDA YOPISH YO‘Q — uni hech kim
+   bosmaydi. Rahbarga «varaqa tayyor» xabari keladi. Xato bo‘lsa rahbar
+   OXIRGI oyni bekor qiladi — oy ertasi kuni yangi hisob bilan qayta
+   muhrlanadi; eskiroq oydagi xato mukofot yoki jarima bilan tuzatiladi.
 Pul QACHON beriladi (to‘lov ritmi) — odatda MAOSH TURIGA QARAB: kunlik —
 har kuni, oylik — oyda bir marta (korxona tanlagan kun), faqat ish
 (dona/foiz) — korxona sozlamasidan. Xodim rejasida faqat istisno uchun

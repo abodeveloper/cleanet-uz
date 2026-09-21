@@ -1460,15 +1460,10 @@ export const uzLatn = {
   payroll: {
     title: 'Oylik varaqalar',
     description: 'Har oy muhrlanadigan ish haqi varaqalari — kim qancha ishlab topgani',
-    tabClose: 'Qo‘lda yopish',
     tabHistory: 'Varaqalar',
     sealing: {
       autoTitle: 'Oylar avtomatik muhrlanadi',
       autoBody: 'Har oyning 1-kuni tizim o‘tgan oyni o‘zi yopadi va sizga «varaqa tayyor» deb xabar beradi. Pul berish bunga bog‘liq emas — u «Bugun to‘lanadi» va «Xodim hisoblari»da. Xato bo‘lsa, varaqani ochib «Bekor qilish».',
-      manualTitle: 'Oylar qo‘lda yopiladi',
-      manualBody: 'Avtomatik yopish o‘chirilgan (Sozlamalar → Ish haqi). O‘tgan oyni «Qo‘lda yopish» bo‘limidan yoping — aks holda moliya hisobotidagi foyda ish haqisiz chiqadi.',
-      stuckTitle: 'O‘tgan oy muhrlanmay qolgan',
-      stuckBody: 'Avtomatik yopish o‘tmadi (masalan, kun kassa yopishida qulflangan). «Qo‘lda yopish» bo‘limidan yoping. Xodimlar qoldig‘iga bu ta’sir qilmaydi.',
     },
     intro:
       'Yopish = ishlab topilgan haqni hisobga olish (naqd emas). Mukofot, jarima, avans va to‘lov — «Xodim hisoblari»da.',
@@ -1800,7 +1795,7 @@ export const uzLatn = {
     },
     void: {
       title: 'Oylik yopilishini bekor qilish',
-      body: 'Xarajat rad etiladi va ishlar qayta hisoblash uchun ochiladi. Tekshiruv nusxasi tarixda saqlanadi.',
+      body: 'Butun oy bekor qilinadi va ertasi kuni yangi hisob bilan qayta muhrlanadi. Faqat oxirgi oyni bekor qilish mumkin — eskisidagi xatoni mukofot yoki jarima bilan tuzating. Eski nusxa tarixda qoladi.',
       reasonPlaceholder: 'Bekor qilish sababini kiriting',
       confirm: 'Tasdiqlash',
       pending: 'Bekor qilinmoqda...',
@@ -1825,10 +1820,6 @@ export const uzLatn = {
   },
   payrollSettings: {
     workOnlyPayout: 'Faqat ish xodimlariga pul',
-    closeReminder: 'O‘tgan oy yopilmasa eslatish',
-    autoClose: 'O‘tgan oyni tizim o‘zi yopsin',
-    autoCloseHint:
-      'Yopish pulni harakatlantirmaydi — u oylik varaqani muhrlaydi va ish haqini oy xarajatiga yozadi (moliya hisobotidagi foyda to‘g‘ri chiqishi uchun). Buxgalteringiz 1C da qo‘lda yopsa, o‘chiring.',
     payoutSchedule: 'To‘lov kuni',
     payoutScheduleHint:
       'Kun korxonada, ritm esa har bir xodim rejasida. Ish haqi hisobiga ta’sir qilmaydi.',
@@ -7420,11 +7411,6 @@ export const uzLatn = {
         description:
           'Kim qoidalar matnini o‘zgartira oladi, bo‘lim qo‘sha va olib tashlay oladi. Korxona rahbari har doim ruxsatli. Har bir o‘zgarish nazorat jurnaliga tushadi.',
       },
-      payrollCloseRoles: {
-        title: 'Ish haqi davrini yopish',
-        description:
-          'Davrni kim yopa oladi. Yopilgan davrni bekor qilish har doim rahbarda qoladi.',
-      },
       autoPromise: {
         title: 'Va’da muddatini avtomatik hisoblash',
         description:
@@ -8323,11 +8309,6 @@ export const uzLatn = {
         who: 'Chiqimni kiritgan va cho‘ntagidan to‘lagan xodim',
         when: 'Chiqim sabab bilan rad etilganda',
       },
-      payroll_close_due: {
-        text: 'O‘tgan oy hali yopilmagan',
-        who: 'Oylikni yopish huquqi bor xodimlar',
-        when: 'O‘tgan oy yopilmay qolsa — avtomatik yopish o‘chiq yoki o‘tmagan (kuniga bir marta)',
-      },
       payroll_closed_auto: {
         text: 'Oylik varaqa tayyor',
         who: 'Oylikni yopish huquqi bor xodimlar',
@@ -8587,7 +8568,6 @@ export const uzLatn = {
     payroll_bonus_recorded: { title: '{{actor}} sizga mukofot yozdi: {{amount}} so\'m', body: 'Sabab: {{note}}' },
     payroll_penalty_deleted: { title: '{{actor}} sizdagi jarimani olib tashladi: {{amount}} so\'m', body: 'Turi: {{penaltyType}} · Sabab: {{note}} · Summa hisobingizga qaytarildi' },
     payroll_bonus_deleted: { title: '{{actor}} sizdagi mukofotni olib tashladi: {{amount}} so\'m', body: 'Sabab: {{note}} · Summa hisobingizdan ayrildi' },
-    payroll_close_due: { title: 'O\'tgan oy hali yopilmagan', body: 'Davr: {{periodFrom}} — {{periodTo}} · Ish haqini yoping' },
     payroll_closed_auto: { title: 'Oylik varaqa tayyor', body: 'Davr: {{periodFrom}} — {{periodTo}} · Tekshirib chiqing, xato bo\'lsa bekor qiling' },
     loss_case_overdue: { title: 'Yo\'qotish ishi muddati o\'tdi — #{{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Yo\'qotish bo\'yicha qaror qabul qiling.' },
     loss_case_resolved: { title: 'Yo\'qotish ishi yopildi — #{{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Natija: {{outcome}} · Yopdi: {{actor}}' },

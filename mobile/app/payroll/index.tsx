@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { ChevronRight, HandCoins, Lock, Wallet } from 'lucide-react-native';
+import { ChevronRight, HandCoins, Wallet } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { usePayrollList } from '@/modules/payroll';
 import {
@@ -39,14 +39,6 @@ export default function PayrollScreen() {
       />
 
       <Screen onRefresh={() => void refetch()} refreshing={isRefetching}>
-        <Card onPress={() => router.push('/payroll/close')}>
-          <CardHeader
-            title={t('payroll.close.title')}
-            subtitle={t('payroll.guide.step2Body')}
-            icon={Lock}
-          />
-        </Card>
-
         <Card onPress={() => router.push('/payroll/accounts')}>
           <CardHeader
             title={t('nav.employeeAccounts')}
