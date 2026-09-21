@@ -53,6 +53,8 @@ export interface StatementRow {
   orders?: number;
   pickups?: number;
   deliveries?: number;
+  /** Ish qatori: qaysi buyurtmalardan va har biridan qancha. */
+  orderRefs?: { id: string; number: number; amount: number }[];
   /** Oylik oklad bo'lagi. */
   from?: string;
   to?: string;
@@ -74,7 +76,26 @@ export interface StatementDay {
   closing: number;
 }
 
+/** Yakunlanmagan buyurtmadagi ish — qoldiqqa kirmaydi (taxminiy). */
+export type PendingWorkPart = 'work' | 'pickup' | 'delivery' | 'operator';
+
+export interface PendingWorkOrder {
+  orderId: string;
+  orderNumber: number;
+  status: string;
+  amount: number;
+  parts: PendingWorkPart[];
+  sqm: number;
+  kg: number;
+  piece: number;
+}
+
 export interface AccountStatement {
+  /**
+   * QILINGAN, lekin buyurtmasi hali yopilmagan ish. Faqat joriy oyda keladi.
+   * Qoldiqqa KIRMAYDI: haq buyurtma yopilgan kuni aniq summa bilan tushadi.
+   */
+  pendingWork?: { total: number; orders: PendingWorkOrder[] } | null;
   workerId: string;
   workerName: string;
   role: string;

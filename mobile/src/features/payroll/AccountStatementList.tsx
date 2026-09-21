@@ -78,6 +78,9 @@ export function AccountStatementList({
         if ((row.dailyBase ?? 0) > 0) {
           meta.push(t('payroll.statement.meta.dailyBase', { amount: money(row.dailyBase!) }));
         }
+        // Qaysi buyurtmalardan — «#17 30 000».
+        const refs = (row.orderRefs ?? []).map((r) => `#${r.number} ${money(r.amount)}`);
+        if (refs.length) meta.push(refs.join(', '));
         return { title: t('payroll.statement.rows.work'), meta };
       }
       case 'salary':
@@ -182,6 +185,47 @@ export function AccountStatementList({
             : t('payroll.statement.balanceHint')}
         </Text>
       </Card>
+
+      {statement.pendingWork && statement.pendingWork.orders.length > 0 ? (
+        // Qilingan, lekin buyurtmasi yopilmagan ish — qoldiqqa kirmaydi.
+        <Card>
+          <View className="flex-row items-baseline justify-between gap-3">
+            <Text variant="bodyStrong">{t('payroll.statement.pending.title')}</Text>
+            <Text variant="bodyStrong">
+              {t('payroll.statement.pending.estimate', {
+                amount: money(statement.pendingWork.total),
+              })}
+            </Text>
+          </View>
+          <Text variant="caption" tone="muted">
+            {selfView
+              ? t('payroll.statement.pending.hintSelf')
+              : t('payroll.statement.pending.hint')}
+          </Text>
+          {statement.pendingWork.orders.map((o) => (
+            <View key={o.orderId} className="flex-row justify-between gap-3">
+              <Text variant="caption" className="flex-1">
+                {[
+                  `#${o.orderNumber}`,
+                  labels.orderStatus?.[o.status as keyof typeof labels.orderStatus] ?? o.status,
+                  ...o.parts
+                    .filter((p) => p !== 'work')
+                    .map((p) => t(`payroll.statement.pending.parts.${p}`)),
+                  o.sqm > 0 ? t('payroll.receipt.units.sqm', { n: formatNumber(o.sqm) }) : '',
+                  o.piece > 0 ? t('payroll.receipt.units.piece', { n: formatNumber(o.piece) }) : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+              <Text variant="caption" tone="muted">
+                {o.amount > 0
+                  ? money(o.amount)
+                  : t('payroll.statement.pending.amountUnknown')}
+              </Text>
+            </View>
+          ))}
+        </Card>
+      ) : null}
 
       <Card>
         <View className="flex-row items-center justify-between">

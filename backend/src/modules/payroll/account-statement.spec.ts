@@ -108,3 +108,35 @@ describe('ko‘chirma servisga ulangan', () => {
     expect(body).toContain('reconcileEvents(');
   });
 });
+
+describe('yakunlanmagan buyurtmadagi ish — «kutilmoqda»', () => {
+  const service = readFileSync(join(__dirname, 'payroll.service.ts'), 'utf8');
+  const body = service.slice(
+    service.indexOf('  private async pendingWorkOf('),
+    service.indexOf("  /** Hisob-kitob qatori → ko'chirma qatorlari"),
+  );
+
+  it('faqat OCHIQ buyurtmalar va to‘lanmagan ish', () => {
+    expect(body).toContain("'ord.status NOT IN (:...done)'");
+    expect(body).toContain("'log.paidAt IS NULL'");
+    expect(body).toContain('pickupPayrollId: IsNull()');
+    expect(body).toContain('deliveryPayrollId: IsNull()');
+    expect(body).toContain('operatorPayrollId: IsNull()');
+  });
+
+  it('haq qoidasi hisob-kitob bilan bir xil manbadan', () => {
+    expect(body).toContain('this.resolveRates(');
+    expect(body).toContain('this.logMeasureAndEarn(');
+    // Operatorning minimal summa sharti — yakunda o'tmasa va'da qilinmaydi.
+    expect(body).toContain('minAmount > 0 && total < minAmount');
+  });
+
+  it('qoldiqqa KIRMAYDI — faqat ko‘chirmada alohida', () => {
+    const core = service.slice(
+      service.indexOf('  private async loadAccountCore('),
+      service.indexOf('  async getStatement('),
+    );
+    expect(core).not.toContain('pendingWorkOf');
+    expect(service).toContain('target === currentMonth ? await this.pendingWorkOf(workerId) : null');
+  });
+});

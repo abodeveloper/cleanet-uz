@@ -1469,6 +1469,21 @@ export const uzLatn = {
       confirm: 'Bekor qilish',
     },
     statement: {
+      pending: {
+        title: 'Yakunlanishi kutilmoqda',
+        estimate: 'taxminan {{amount}}',
+        hint: 'Ish qilingan, lekin buyurtma hali yopilmagan. Buyurtma yopilgan kuni aniq summa hisobga tushadi — qoldiqqa hozircha kirmaydi.',
+        hintSelf: 'Siz qilgan ish — buyurtma yopilgan kuni hisobingizga tushadi. Summa taxminiy, qoldiqqa hozircha kirmaydi.',
+        more: 'Yana {{count}} ta',
+        less: 'Yig‘ish',
+        amountUnknown: 'summa hali aniq emas',
+        parts: {
+          work: 'ish',
+          pickup: 'olib kelish',
+          delivery: 'yetkazish',
+          operator: 'buyurtma ochgan',
+        },
+      },
       cancelledBadge: 'Bekor qilingan · {{date}}',
       balanceHint: 'Hisobidagi pul — barcha oylar bo‘yicha, bugungi holat',
       now: 'Hozir',

@@ -93,6 +93,12 @@ describe('hisob ekranlari — bitta ko‘chirma', () => {
     expect(read('../mobile/app/payroll/accounts/[workerId].tsx')).toContain(
       '<AccountStatementList',
     );
+    // Yakunlanmagan buyurtmadagi ish va «Ish» qatorining buyurtmalari —
+    // ikkala platformada ham.
+    expect(read('src/components/payroll/AccountStatementView.tsx')).toContain('pendingWork');
+    expect(read('src/components/payroll/AccountStatementView.tsx')).toContain('orderRefs');
+    expect(read('../mobile/src/features/payroll/AccountStatementList.tsx')).toContain('pendingWork');
+    expect(read('../mobile/src/features/payroll/AccountStatementList.tsx')).toContain('orderRefs');
     // Ilgari bitta hisob uch xil ko'rinishda turardi.
     expect(existsSync(resolve(root, 'src/components/payroll/AccountReceipt.tsx'))).toBe(false);
     expect(existsSync(resolve(root, 'src/components/payroll/AccountSideSections.tsx'))).toBe(false);

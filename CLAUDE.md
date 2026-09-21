@@ -810,6 +810,20 @@ Hisob va ko'chirma bitta joydan o'qiydi (`loadAccountCore`).
   ajratib yuborardi.
 - Eng eski oy — xodim qo'shilgan oy YOKI eng eski yozuv (`firstMonth`).
 
+**«Nimadan daromad keldi?» — buyurtmalar bilan.** «Ish» qatori ostida
+buyurtma raqamlari va har biridan tushgan summa (`orderRefs`,
+`DayWork.orderRefs` — yuvish, qadoqlash, olib kelish, yetkazish, operator).
+Faqat «3 ta buyurtma» deyish xodimga qaysi ish ekanini aytmasdi.
+
+**«Yakunlanishi kutilmoqda» — qilingan, lekin buyurtmasi YOPILMAGAN ish**
+(`pendingWorkOf`, faqat joriy oyda). O'zgaruvchi haq buyurtma yopilgan
+kuni tushadi, shuning uchun yuvuvchi bugun 5 ta gilam yuvib ko'chirmada
+hech narsa ko'rmasdi. Karta buyurtma raqami, holati, o'lchami va taxminiy
+summani ko'rsatadi, lekin QOLDIQQA KIRMAYDI (Uber/Wolt «pending»):
+buyurtma summasi o'zgarishi yoki buyum qaytishi mumkin. Qoidalar
+hisob-kitob bilan bir xil: `resolveRates` + `logMeasureAndEarn`,
+to'lanmagan ish, operatorning minimal summa sharti.
+
 **Katta raqam — HOZIRGI qoldiq, oy raqamlari — faqat tanlangan oy.**
 Ikkalasi bitta kartada turganda foydalanuvchi «bu faqat shu oynikimi yoki
 hisobidagi pulmi?» deb so'ragan. Shuning uchun katta raqam yolg'iz turadi

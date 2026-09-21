@@ -854,7 +854,11 @@ mutanosib), «Mukofot», «Jarima», «Xarajat qaytariladi» (xodim o‘z pulida
 to‘lagan) va «Berildi» (qo‘lga berilgan har qanday pul — avans ham,
 hisob-kitob ham, xarajat qaytarish ham). Avans alohida tushuncha emas:
 qoldiqdan ko‘p berilsa qoldiq minusga o‘tadi va keyingi ish uni yopadi.
-Naqd berilgan mukofot bitta qator. Oy almashtirgich (‹ Sentabr 2026 ›) va
+Naqd berilgan mukofot bitta qator. «Ish» qatori ostida qaysi buyurtmalardan
+kelgani yoziladi (#17 · 30 000). Joriy oyda alohida «Yakunlanishi
+kutilmoqda» kartasi bor: ish qilingan, lekin buyurtma hali yopilmagan
+(masalan gilam yuvildi, yetkazilmagan) — taxminiy summa bilan. U QOLDIQQA
+KIRMAYDI: haq buyurtma yopilgan kuni aniq summa bilan tushadi. Oy almashtirgich (‹ Sentabr 2026 ›) va
 turlar bo‘yicha filtr bor; oy boshi + qatorlar = oy oxiri, joriy oyda oy
 oxiri = hozirgi qoldiq. Tahrir/o‘chirish qatorning o‘zida.
 Shaxsiy: /my-pay (davr hisoblari), /my-account (xuddi shu ko‘chirma, faqat o‘qish), /my-penalties (barcha jarimalar).

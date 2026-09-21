@@ -1455,6 +1455,21 @@ export const en: TranslationSchema = {
       confirm: 'Cancel entry',
     },
     statement: {
+      pending: {
+        title: 'Awaiting order completion',
+        estimate: 'about {{amount}}',
+        hint: 'Work is done but the order is not closed yet. The exact amount is credited on the day the order closes — not in the balance yet.',
+        hintSelf: 'Your work is credited on the day the order closes. The amount is an estimate and not in the balance yet.',
+        more: '{{count}} more',
+        less: 'Show less',
+        amountUnknown: 'amount not known yet',
+        parts: {
+          work: 'work',
+          pickup: 'pickup',
+          delivery: 'delivery',
+          operator: 'created order',
+        },
+      },
       cancelledBadge: 'Cancelled · {{date}}',
       balanceHint: 'Account balance — across all months, as of today',
       now: 'Now',

@@ -1,7 +1,9 @@
 import { useState, type ComponentType } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Briefcase,
   CalendarDays,
+  Hourglass,
   ChevronLeft,
   ChevronRight,
   Gift,
@@ -94,6 +96,7 @@ export function AccountStatementView({
   month,
   onMonthChange,
   selfView = false,
+  orderLinks = false,
   actions = {},
 }: {
   statement: AccountStatement | undefined;
@@ -101,11 +104,13 @@ export function AccountStatementView({
   month: string | undefined;
   onMonthChange: (month: string) => void;
   selfView?: boolean;
+  /** Buyurtma raqamlari havola bo'lsinmi (buyurtma sahifasini ocha oladiganlar). */
+  orderLinks?: boolean;
   actions?: StatementActions;
 }) {
   const { t } = useTranslation();
   const { formatDate, locale } = useFormatDate();
-  const { expenseCategories } = useLabels();
+  const { expenseCategories, orderStatus } = useLabels();
   const [filter, setFilter] = useState<StatementFilter>('all');
 
   if (!statement) return <LoadingState />;
@@ -270,6 +275,15 @@ export function AccountStatementView({
         </p>
       </div>
 
+      {statement.pendingWork && statement.pendingWork.orders.length > 0 ? (
+        <PendingWorkCard
+          pending={statement.pendingWork}
+          statusLabel={(st) => (orderStatus as Record<string, string>)[st] ?? st}
+          links={orderLinks}
+          selfView={selfView}
+        />
+      ) : null}
+
       <div className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-[var(--shadow-card)]">
         <div className="flex flex-col gap-3 border-b border-border/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center justify-between gap-1 sm:justify-start">
@@ -423,6 +437,9 @@ export function AccountStatementView({
                               {meta.join(' · ')}
                             </p>
                           ) : null}
+                          {row.kind === 'work' && (row.orderRefs?.length ?? 0) > 0 ? (
+                            <OrderChips refs={row.orderRefs!} links={orderLinks} />
+                          ) : null}
                           {canReimburse ? (
                             <Button
                               size="sm"
@@ -502,6 +519,141 @@ function EquationTerm({
       >
         {value}
       </dd>
+    </div>
+  );
+}
+
+/** Ish qatori qaysi buyurtmalardan — «#17 · 30 000». */
+function OrderChips({
+  refs,
+  links,
+}: {
+  refs: { id: string; number: number; amount: number }[];
+  links: boolean;
+}) {
+  const { t } = useTranslation();
+  const [all, setAll] = useState(false);
+  const LIMIT = 8;
+  const shown = all ? refs : refs.slice(0, LIMIT);
+  const chip =
+    'inline-flex items-center gap-1 rounded-md bg-muted/70 px-1.5 py-0.5 text-[11px] tabular-nums text-foreground/80';
+  return (
+    <div className="mt-1.5 flex flex-wrap gap-1">
+      {shown.map((r) => {
+        const body = (
+          <>
+            <span className="font-medium">#{r.number}</span>
+            <span className="text-muted-foreground">{money(r.amount)}</span>
+          </>
+        );
+        return links ? (
+          <Link key={r.id} to={`/orders/${r.id}`} className={cn(chip, 'hover:bg-muted')}>
+            {body}
+          </Link>
+        ) : (
+          <span key={r.id} className={chip}>
+            {body}
+          </span>
+        );
+      })}
+      {refs.length > LIMIT && !all ? (
+        <button
+          type="button"
+          onClick={() => setAll(true)}
+          className="text-[11px] font-medium text-primary hover:underline"
+        >
+          {t('payroll.statement.pending.more', { count: refs.length - LIMIT })}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * «Yakunlanishi kutilmoqda» — qilingan, lekin buyurtmasi hali yopilmagan ish.
+ * Qoldiqqa KIRMAYDI (taxminiy): haq buyurtma yopilgan kuni tushadi. Ilgari
+ * bu ish umuman ko'rinmasdi va xodim «bugun ishladim, hisobda yo'q» derdi.
+ */
+function PendingWorkCard({
+  pending,
+  statusLabel,
+  links,
+  selfView,
+}: {
+  pending: NonNullable<AccountStatement['pendingWork']>;
+  statusLabel: (status: string) => string;
+  links: boolean;
+  selfView: boolean;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const LIMIT = 4;
+  const rows = open ? pending.orders : pending.orders.slice(0, LIMIT);
+  return (
+    <div className="rounded-2xl border border-dashed border-amber-300/70 bg-amber-50/40 px-4 py-3 dark:border-amber-800/60 dark:bg-amber-950/15">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+          <Hourglass className="size-3.5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-sm font-medium">{t('payroll.statement.pending.title')}</p>
+            <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums">
+              {t('payroll.statement.pending.estimate', { amount: money(pending.total) })}
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+            {selfView
+              ? t('payroll.statement.pending.hintSelf')
+              : t('payroll.statement.pending.hint')}
+          </p>
+          <ul className="mt-2 divide-y divide-amber-200/50 dark:divide-amber-900/40">
+            {rows.map((o) => {
+              const parts = [
+                // «ish» — o'lcham o'zi aytib turibdi; haydovchi/operatorda nom kerak.
+                ...o.parts
+                  .filter((p) => p !== 'work')
+                  .map((p) => t(`payroll.statement.pending.parts.${p}`)),
+                o.sqm > 0 ? t('payroll.receipt.units.sqm', { n: formatNumber(o.sqm) }) : '',
+                o.piece > 0 ? t('payroll.receipt.units.piece', { n: formatNumber(o.piece) }) : '',
+                o.kg > 0 ? t('payroll.receipt.units.kg', { n: formatNumber(o.kg) }) : '',
+              ].filter(Boolean);
+              return (
+                <li key={o.orderId} className="flex items-baseline justify-between gap-3 py-1.5">
+                  <div className="min-w-0 text-xs">
+                    {links ? (
+                      <Link to={`/orders/${o.orderId}`} className="font-medium text-foreground hover:underline">
+                        #{o.orderNumber}
+                      </Link>
+                    ) : (
+                      <span className="font-medium text-foreground">#{o.orderNumber}</span>
+                    )}
+                    <span className="text-muted-foreground">
+                      {' · '}
+                      {statusLabel(o.status)}
+                      {parts.length ? ` · ${parts.join(' · ')}` : ''}
+                    </span>
+                  </div>
+                  <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+                    {o.amount > 0 ? money(o.amount) : t('payroll.statement.pending.amountUnknown')}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {pending.orders.length > LIMIT ? (
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              className="mt-1 text-xs font-medium text-primary hover:underline"
+            >
+              {open
+                ? t('payroll.statement.pending.less')
+                : t('payroll.statement.pending.more', { count: pending.orders.length - LIMIT })}
+            </button>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }

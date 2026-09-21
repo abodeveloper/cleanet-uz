@@ -140,6 +140,7 @@ export function EmployeeAccountDetailPage() {
             isFetching={isFetching}
             month={month}
             onMonthChange={setMonth}
+            orderLinks
             actions={{
               onEditPayout: canEditPayment
                 ? (row) => {

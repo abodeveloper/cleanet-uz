@@ -176,14 +176,39 @@ export interface DayWork {
   /** Kunlik tarif bo'yicha shu kun uchun asosiy haq. */
   dailyBase: number;
   dailyRate: number;
+  /**
+   * Shu kungi haq QAYSI buyurtmalardan — «nimadan daromad keldi?».
+   * `orderIds` sanoq uchun (sex ishi), bu esa ro'yxat uchun (hamma rol).
+   */
+  orderRefs: Record<string, { number: number; amount: number }>;
 }
 
 type DayCredit = (
   workerId: string,
   /** Sana yoki tayyor biznes kuni kaliti (`YYYY-MM-DD`). */
   at: Date | string | null | undefined,
-  patch: Partial<Omit<DayWork, 'orderIds'>> & { orderId?: string },
+  patch: Partial<Omit<DayWork, 'orderIds' | 'orderRefs'>> & {
+    orderId?: string;
+    /** Buyurtma raqami — ro'yxatda ko'rsatish uchun (`variable` unga yoziladi). */
+    ref?: { id: string; number: number };
+  },
 ) => void;
+
+/** Yakunlanmagan buyurtmadagi ish qismi — ekranda «nima qilgan». */
+export type PendingWorkPart = 'work' | 'pickup' | 'delivery' | 'operator';
+
+/** «Kutilmoqda» — qilingan, lekin buyurtmasi yopilmagan ish (qoldiqqa kirmaydi). */
+export interface PendingWorkOrder {
+  orderId: string;
+  orderNumber: number;
+  status: string;
+  /** Taxminiy — buyurtma yopilgan kuni aniq summa hisobga tushadi. */
+  amount: number;
+  parts: PendingWorkPart[];
+  sqm: number;
+  kg: number;
+  piece: number;
+}
 
 /** Bitta xodimning davr bo'yicha to'liq haqi. */
 interface EmployeePay {
@@ -1698,6 +1723,9 @@ export class PayrollService {
       workerId: view.workerId,
       workerName: view.workerName,
       role: view.role,
+      // Faqat joriy oyda: bu «hozir qo'lda nima bor» degan savol.
+      pendingWork:
+        target === currentMonth ? await this.pendingWorkOf(workerId) : null,
       balance: Number(view.balance),
       reimbursable: Number(view.reimbursable),
       // Eng eski oy: xodim qo'shilgan oy YOKI eng eski yozuv (tizimga
@@ -1714,6 +1742,166 @@ export class PayrollService {
         .slice(0, 7),
       currentMonth,
       ...statement,
+    };
+  }
+
+  /**
+   * QILINGAN, lekin buyurtmasi hali YOPILMAGAN ish — «kutilmoqda».
+   *
+   * O'zgaruvchi haq buyurtma yopilgan kuni hisobga tushadi (summa faqat
+   * o'shanda aniq). Shu sababli yuvuvchi bugun 5 ta gilam yuvib, ko'chirmada
+   * hech narsa ko'rmasdi — go'yo ishlamagandek. Bu ro'yxat o'sha ishni
+   * ko'rsatadi, lekin QOLDIQQA KIRMAYDI: summa taxminiy (buyurtma summasi
+   * o'zgarishi, buyum qaytishi mumkin) — Uber/Wolt'dagi «pending» kabi.
+   *
+   * Qoidalar hisob-kitob bilan bir xil (`computeEmployeePay`): sex ishi —
+   * `work_log` (COUNTED, to'lanmagan), haydovchi — olib kelgan (`picked_up_at`)
+   * yoki sexdan olib chiqqan (`workshop_released_at`) buyurtma, operator —
+   * o'zi ochgan buyurtma. Minimal summa sharti operatorga ham qo'llanadi.
+   */
+  private async pendingWorkOf(workerId: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const empty = { total: 0, orders: [] as PendingWorkOrder[] };
+    const worker = await this.userRepo.findOne({
+      where: { id: workerId, companyId },
+    });
+    if (!worker) return empty;
+    const [settings, plan] = await Promise.all([
+      this.getSettings(),
+      this.planRepo.findOne({ where: { companyId, workerId } }),
+    ]);
+    const rates = this.resolveRates(worker, settings, plan);
+    if (!rates.workRatesEnabled) return empty;
+
+    const done = [OrderLifecycleStatus.COMPLETED, OrderLifecycleStatus.CANCELLED];
+    const byOrder = new Map<string, PendingWorkOrder>();
+    const add = (
+      order: Pick<Order, 'id' | 'orderNumber' | 'status'>,
+      part: PendingWorkPart,
+      amount: number,
+      measure?: { unit: string; value: number },
+    ) => {
+      const row =
+        byOrder.get(order.id) ??
+        ({
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          status: order.status,
+          amount: 0,
+          parts: [],
+          sqm: 0,
+          kg: 0,
+          piece: 0,
+        } as PendingWorkOrder);
+      row.amount += amount;
+      if (!row.parts.includes(part)) row.parts.push(part);
+      if (measure?.unit === ServiceUnitType.SQ_METER) row.sqm += measure.value;
+      if (measure?.unit === ServiceUnitType.KG) row.kg += measure.value;
+      if (measure?.unit === ServiceUnitType.PIECE) row.piece += measure.value;
+      byOrder.set(order.id, row);
+    };
+
+    // Sex ishi — yuvish/qadoqlash yakunlangan, buyurtma hali ochiq.
+    const logs = await this.workLogRepo
+      .createQueryBuilder('log')
+      .innerJoin(Order, 'ord', 'ord.id = log.orderId')
+      .where('log.companyId = :companyId', { companyId })
+      .andWhere('log.workerId = :workerId', { workerId })
+      .andWhere('log.status = :counted', { counted: WorkLogStatus.COUNTED })
+      .andWhere('log.paidAt IS NULL')
+      .andWhere('ord.status NOT IN (:...done)', { done })
+      .getMany();
+    if (logs.length) {
+      const items = await this.itemRepo.find({
+        where: { id: In([...new Set(logs.map((l) => l.orderItemId))]), companyId },
+        relations: ['service', 'order'],
+      });
+      const itemById = new Map(items.map((i) => [i.id, i]));
+      for (const log of logs) {
+        const item = itemById.get(log.orderItemId);
+        if (!item?.service || !item.order) continue;
+        const share = Number(log.share) || 0;
+        const { measure, earned } = this.logMeasureAndEarn(item, rates, log.role, log);
+        add(item.order, 'work', earned * share, {
+          unit: item.service.unitType,
+          value: measure * share,
+        });
+      }
+    }
+
+    const [pickups, deliveries, operated] = await Promise.all([
+      this.orderRepo.find({
+        where: {
+          companyId,
+          driverId: workerId,
+          status: Not(In(done)),
+          pickedUpAt: Not(IsNull()),
+          pickupPayrollId: IsNull(),
+        },
+      }),
+      this.orderRepo.find({
+        where: {
+          companyId,
+          deliveryDriverId: workerId,
+          status: Not(In(done)),
+          workshopReleasedAt: Not(IsNull()),
+          deliveryPayrollId: IsNull(),
+        },
+      }),
+      this.orderRepo.find({
+        where: {
+          companyId,
+          operatorId: workerId,
+          status: Not(In(done)),
+          operatorPayrollId: IsNull(),
+        },
+      }),
+    ]);
+    for (const o of pickups) {
+      const pct =
+        o.driverPickupPercent != null
+          ? Number(o.driverPickupPercent)
+          : rates.driverPickupPercent;
+      if (pct > 0) add(o, 'pickup', ((Number(o.totalAmount) || 0) * pct) / 100);
+    }
+    for (const o of deliveries) {
+      const pct =
+        o.driverDeliveryPercent != null
+          ? Number(o.driverDeliveryPercent)
+          : rates.driverDeliveryPercent;
+      if (pct > 0) add(o, 'delivery', ((Number(o.totalAmount) || 0) * pct) / 100);
+    }
+    for (const o of operated) {
+      const pct =
+        o.operatorCommissionPercent != null
+          ? Number(o.operatorCommissionPercent)
+          : rates.operatorCommissionPercent;
+      const perOrder =
+        o.operatorPerOrder != null ? Number(o.operatorPerOrder) : rates.operatorPerOrder;
+      const minAmount =
+        o.operatorMinOrderAmount != null
+          ? Number(o.operatorMinOrderAmount)
+          : rates.operatorMinOrderAmount;
+      if (pct <= 0 && perOrder <= 0) continue;
+      const total = Number(o.totalAmount) || 0;
+      // Minimal summa hali yetmagan bo'lishi mumkin (buyum o'lchanmagan) —
+      // yakunda o'tmasa haq umuman bo'lmaydi, shuning uchun va'da qilinmaydi.
+      if (minAmount > 0 && total < minAmount) continue;
+      add(o, 'operator', (total * pct) / 100 + perOrder);
+    }
+
+    const orders = [...byOrder.values()]
+      .map((r) => ({
+        ...r,
+        amount: roundMoney(r.amount),
+        sqm: roundMoney(r.sqm),
+        kg: roundMoney(r.kg),
+        piece: roundMoney(r.piece),
+      }))
+      .sort((a, b) => b.orderNumber - a.orderNumber);
+    return {
+      total: roundMoney(orders.reduce((s, r) => s + r.amount, 0)),
+      orders,
     };
   }
 
@@ -1737,6 +1925,13 @@ export class PayrollService {
         orders: d.orderIds.length + d.operatorOrders,
         pickups: d.pickups,
         deliveries: d.deliveries,
+        orderRefs: Object.entries(d.orderRefs)
+          .map(([id, r]) => ({
+            id,
+            number: r.number,
+            amount: roundMoney(r.amount),
+          }))
+          .sort((a, b) => a.number - b.number),
       });
     }
     for (const seg of row.baseSegments ?? []) {
@@ -3169,8 +3364,13 @@ export class PayrollService {
             operatorOrders: 0,
             dailyBase: 0,
             dailyRate: 0,
+            orderRefs: {},
           });
-          const { orderId, ...nums } = patch;
+          const { orderId, ref, ...nums } = patch;
+          if (ref) {
+            const r = (d.orderRefs[ref.id] ??= { number: ref.number, amount: 0 });
+            r.amount += Number(nums.variable) || 0;
+          }
           for (const [k, v] of Object.entries(nums)) {
             (d as unknown as Record<string, number>)[k] += Number(v) || 0;
           }
@@ -3237,6 +3437,9 @@ export class PayrollService {
           kg: unit === ServiceUnitType.KG ? weighted : 0,
           piece: unit === ServiceUnitType.PIECE ? weighted : 0,
           orderId: item.orderId,
+          ref: item.order
+            ? { id: item.orderId, number: item.order.orderNumber }
+            : undefined,
         });
       }
     }
@@ -3903,6 +4106,7 @@ export class PayrollService {
       credit?.(o.driverId, o.completedAt, {
         variable: ((Number(o.totalAmount) || 0) * pct) / 100,
         pickups: 1,
+        ref: { id: o.id, number: o.orderNumber },
       });
     }
 
@@ -3939,6 +4143,7 @@ export class PayrollService {
       credit?.(o.deliveryDriverId, o.completedAt, {
         variable: ((Number(o.totalAmount) || 0) * pct) / 100,
         deliveries: 1,
+        ref: { id: o.id, number: o.orderNumber },
       });
     }
   }
@@ -4000,6 +4205,7 @@ export class PayrollService {
       credit?.(o.operatorId, o.completedAt, {
         variable: (total * pct) / 100 + perOrder,
         operatorOrders: 1,
+        ref: { id: o.id, number: o.orderNumber },
       });
     }
   }
