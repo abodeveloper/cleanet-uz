@@ -64,6 +64,11 @@ import { RoutedNotification } from '../notifications/notification.types';
 import { computeItemLineTotal } from '../../common/utils/order-pricing.util';
 import { formatSom, roundMoney, sumMoney } from '../../common/utils/money.util';
 import {
+  buildAccountStatement,
+  reconcileEvents,
+  type StatementEvent,
+} from './account-statement';
+import {
   affordablePenaltyLines,
   computeAccountBalance,
   computeDailyBase,
@@ -150,8 +155,35 @@ export interface ResolvedRates {
   operatorMinOrderAmount: number;
 }
 
+/**
+ * Bitta KUNDAGI ish — ko'chirma uchun (`collectDays`). O'zgaruvchi haq
+ * buyurtma YOPILGAN kunga, kunlik tarif esa ishlangan kunga yoziladi.
+ */
+export interface DayWork {
+  variable: number;
+  sqm: number;
+  kg: number;
+  piece: number;
+  orderIds: string[];
+  pickups: number;
+  deliveries: number;
+  operatorOrders: number;
+  /** Kunlik tarif bo'yicha shu kun uchun asosiy haq. */
+  dailyBase: number;
+  dailyRate: number;
+}
+
+type DayCredit = (
+  workerId: string,
+  /** Sana yoki tayyor biznes kuni kaliti (`YYYY-MM-DD`). */
+  at: Date | string | null | undefined,
+  patch: Partial<Omit<DayWork, 'orderIds'>> & { orderId?: string },
+) => void;
+
 /** Bitta xodimning davr bo'yicha to'liq haqi. */
 interface EmployeePay {
+  /** Faqat `collectDays` da: kun → ish (ko'chirma). */
+  dayWork?: Record<string, DayWork>;
   /** Asosiy haq bo'laklari — tarif davr o'rtasida o'zgargan bo'lsa bir nechta. */
   baseSegments?: BaseRateSegment[];
   workerId: string;
@@ -1139,59 +1171,20 @@ export class PayrollService {
     };
   }
 
-  /**
-   * «Ishlab topilgan» qayerdan keldi — kvitansiyadagi ichki qatorlar.
-   *
-   * Ilgari kvitansiyada «Ishlab topilgan: 333 333» yolg'iz turardi va
-   * foydalanuvchi «bu pul qayerdan keldi?» degan savolga javob topmasdi.
-   * Endi: oklad/kunlik bo'laklari (qaysi kunlar, qancha tarif), bajarilgan
-   * ish (m², dona, kg, olib kelish/yetkazish, buyurtma) va muhrlangan oylar.
-   * Qatorlar yig'indisi `earned` ga teng: hisobga kirmay qolgan qismi
-   * (eski ochiq jarimalar va h.k.) `other` bo'lib chiqadi.
-   */
-  private earnedSourcesOf(
-    row: EmployeePay | null,
-    open: { from: Date; to: Date } | null,
-    sealedEntries: PayrollEntry[],
-  ) {
-    const base = row?.baseSegments ?? [];
-    const baseSum = base.reduce((s, seg) => s + Number(seg.amount), 0);
-    const variable = row?.variableAmount ?? 0;
-    const other = row ? roundMoney(row.earned - baseSum - variable) : 0;
-    return {
-      openFrom: open ? this.businessDayKey(open.from) : null,
-      openTo: open ? this.businessDayKey(open.to) : null,
-      base,
-      work:
-        row && variable > 0.009
-          ? {
-              amount: roundMoney(variable).toFixed(2),
-              sqm: roundMoney(row.measureSqm),
-              kg: roundMoney(row.measureKg),
-              piece: roundMoney(row.measurePiece),
-              pickups: row.pickupCount,
-              deliveries: row.deliveryCount,
-              orders: row.orderCount,
-            }
-          : null,
-      other: Math.abs(other) > 0.009 ? other.toFixed(2) : null,
-      sealed: sealedEntries
-        .filter((e) => Number(e.earnedAmount) > 0.009 && e.payroll)
-        .map((e) => ({
-          from: this.businessDayKey(e.payroll.periodFrom),
-          to: this.businessDayKey(e.payroll.periodTo),
-          amount: Number(e.earnedAmount).toFixed(2),
-        }))
-        .sort((a, b) => (a.from < b.from ? 1 : -1)),
-    };
-  }
-
   /** Bitta xodim hisobi tafsiloti: hisoblangan/berilgan/qoldiq + tranzaksiyalar. */
   async getAccount(workerId: string) {
+    return (await this.loadAccountCore(workerId)).view;
+  }
+
+  /**
+   * Hisob va ko'chirmaning YAGONA manbasi. Ko'chirma qoldig'i hisob
+   * qoldig'idan ajralib ketmasligi uchun ikkalasi shu yerdan o'qiydi.
+   */
+  private async loadAccountCore(workerId: string) {
     const companyId = this.tenantService.requireCompanyId();
     const worker = await this.userRepo.findOne({
       where: { id: workerId, companyId },
-      select: ['id', 'fullName', 'role'],
+      select: ['id', 'fullName', 'role', 'createdAt'],
     });
     if (!worker) throw new NotFoundException('Xodim topilmadi');
 
@@ -1240,12 +1233,15 @@ export class PayrollService {
     // Yopilmagan oraliqda to'plangani — ro'yxat sahifasi bilan BIR XIL
     // oynadan (`resolveOpenPeriod`), aks holda ro'yxatdagi va tafsilotdagi
     // qoldiq bir-biriga to'g'ri kelmasdi. Faqat shu xodim hisoblanadi
-    // (yakka yopish bilan bir xil yo'l), lekin qator TO'LIQ olinadi —
-    // kvitansiya «bu pul qayerdan keldi?» degan savolga javob berishi uchun.
+    // (yakka yopish bilan bir xil yo'l), lekin qator TO'LIQ va KUNLARGA
+    // bo'lingan holda olinadi — ko'chirma har summani o'z kuniga yozadi.
     const open = await this.resolveOpenPeriod(companyId);
     const pendingRow = open
-      ? ((await this.computeEmployeePay(open.from, open.to, false, [workerId]))
-          .find((r) => r.workerId === workerId) ?? null)
+      ? ((
+          await this.computeEmployeePay(open.from, open.to, false, [workerId], {
+            collectDays: true,
+          })
+        ).find((r) => r.workerId === workerId) ?? null)
       : null;
     const pending = pendingRow?.earned ?? 0;
     const remainingDue = (e: Expense) =>
@@ -1353,7 +1349,7 @@ export class PayrollService {
       })),
     ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-    return {
+    const view = {
       workerId,
       workerName: worker.fullName,
       role: worker.role,
@@ -1370,7 +1366,6 @@ export class PayrollService {
         .filter((a) => a.type === PayrollAdjustmentType.PENALTY)
         .reduce((sum, a) => sum + Number(a.amount), 0)
         .toFixed(2),
-      earnedSources: this.earnedSourcesOf(pendingRow, open, finalizedEntries),
       reimbursable: reimbursable.toFixed(2),
       // Qoldiq formulasining UCHINCHI hadi. Ekranda faqat «qoplab
       // beriladigan» turardi va u formulaga KIRMAYDI — odam
@@ -1424,6 +1419,186 @@ export class PayrollService {
         })),
       transactions: tx,
     };
+    return {
+      view,
+      worker,
+      open,
+      pendingRow,
+      finalizedEntries,
+      adjustments,
+      payments,
+      employeeExpenses,
+      bonusPayoutIds,
+      remainingDue,
+    };
+  }
+
+  /**
+   * Xodim hisobining OYLIK KO'CHIRMASI — kunma-kun: ish, mukofot, jarima,
+   * qaytariladigan xarajat va berilgan pul, har kun oxiridagi qoldiq bilan.
+   * Qoldiq `getAccount` bilan so'mma-so'm bir xil (`account-statement.ts`).
+   */
+  async getStatement(workerId: string, month?: string) {
+    const todayKey = this.businessDayKey(new Date());
+    const currentMonth = todayKey.slice(0, 7);
+    let target = month && /^\d{4}-\d{2}$/.test(month) ? month : currentMonth;
+    if (target > currentMonth) target = currentMonth;
+    const monthStart = `${target}-01`;
+
+    const {
+      view,
+      worker,
+      open,
+      pendingRow,
+      finalizedEntries,
+      adjustments,
+      payments,
+      employeeExpenses,
+      bonusPayoutIds,
+      remainingDue,
+    } = await this.loadAccountCore(workerId);
+
+    const events: StatementEvent[] = [];
+
+    for (const a of adjustments) {
+      const isBonus = a.type === PayrollAdjustmentType.BONUS;
+      events.push({
+        kind: isBonus ? 'bonus' : 'penalty',
+        day: this.businessDayKey(a.recordedAt),
+        amount: Number(a.amount),
+        id: a.id,
+        note: a.note,
+        penaltyType: a.penaltyType ?? null,
+        paidOut: isBonus && !!a.employeePaymentId,
+      });
+    }
+    for (const p of payments) {
+      // Naqd mukofotning to'lovi mukofot qatorining ichida (`paidOut`).
+      if (bonusPayoutIds.has(p.id)) continue;
+      events.push({
+        kind: 'payout',
+        day: this.businessDayKey(p.paidAt),
+        amount: Number(p.amount),
+        id: p.id,
+        note: p.note,
+        paymentType: p.type,
+        by: p.recordedBy?.fullName ?? null,
+      });
+    }
+    for (const e of employeeExpenses) {
+      events.push({
+        kind: 'expense',
+        day: this.businessDayKey(e.spentAt),
+        amount: Number(e.amount),
+        id: e.id,
+        note: e.note,
+        category: e.category,
+        remainingDue: roundMoney(remainingDue(e)),
+      });
+    }
+
+    // Muhrlangan oylar: kunlar QAYTA hisoblanadi, jami esa varaqadagi
+    // summaga tenglashtiriladi (farq — alohida «tuzatish» qatori).
+    for (const entry of finalizedEntries) {
+      if (!entry.payroll) continue;
+      const toKey = this.businessDayKey(entry.payroll.periodTo);
+      if (toKey < monthStart) continue;
+      const row =
+        (
+          await this.computeEmployeePay(
+            entry.payroll.periodFrom,
+            entry.payroll.periodTo,
+            true,
+            [workerId],
+            { collectDays: true },
+          )
+        ).find((r) => r.workerId === workerId) ?? null;
+      events.push(
+        ...reconcileEvents(
+          this.earningEvents(row),
+          Number(entry.earnedAmount),
+          toKey,
+          'sealed',
+        ),
+      );
+    }
+
+    // Hali muhrlanmagan oyna — qoldiqqa kirgan `pending` ning o'zi.
+    if (open) {
+      events.push(
+        ...reconcileEvents(
+          this.earningEvents(pendingRow),
+          pendingRow?.earned ?? 0,
+          this.businessDayKey(open.to),
+          'other',
+        ),
+      );
+    }
+
+    const statement = buildAccountStatement({
+      balance: Number(view.balance),
+      month: target,
+      events,
+    });
+
+    return {
+      workerId: view.workerId,
+      workerName: view.workerName,
+      role: view.role,
+      balance: Number(view.balance),
+      reimbursable: Number(view.reimbursable),
+      // Eng eski oy: xodim qo'shilgan oy YOKI eng eski yozuv (tizimga
+      // ko'chirilgan eski to'lov/jarima qo'shilish sanasidan oldin bo'lishi
+      // mumkin) — aks holda o'sha oylarga o'tib bo'lmasdi.
+      firstMonth: [
+        this.businessDayKey(worker.createdAt),
+        ...events.map((e) => e.day),
+        ...finalizedEntries
+          .filter((e) => e.payroll)
+          .map((e) => this.businessDayKey(e.payroll.periodFrom)),
+      ]
+        .sort()[0]!
+        .slice(0, 7),
+      currentMonth,
+      ...statement,
+    };
+  }
+
+  /** Hisob-kitob qatori → ko'chirma qatorlari (kunlik ish + oylik oklad). */
+  private earningEvents(row: EmployeePay | null): StatementEvent[] {
+    if (!row) return [];
+    const out: StatementEvent[] = [];
+    for (const [day, d] of Object.entries(row.dayWork ?? {})) {
+      const amount = roundMoney(d.variable + d.dailyBase);
+      if (amount <= 0) continue;
+      out.push({
+        kind: 'work',
+        day,
+        amount,
+        variable: roundMoney(d.variable),
+        dailyBase: roundMoney(d.dailyBase),
+        dailyRate: d.dailyRate,
+        sqm: roundMoney(d.sqm),
+        kg: roundMoney(d.kg),
+        piece: roundMoney(d.piece),
+        orders: d.orderIds.length + d.operatorOrders,
+        pickups: d.pickups,
+        deliveries: d.deliveries,
+      });
+    }
+    for (const seg of row.baseSegments ?? []) {
+      if (seg.wageType !== WageType.MONTHLY || Number(seg.amount) <= 0) continue;
+      out.push({
+        kind: 'salary',
+        day: seg.to,
+        amount: Number(seg.amount),
+        from: seg.from,
+        to: seg.to,
+        days: seg.days,
+        rate: Number(seg.rate),
+      });
+    }
+    return out.sort((a, b) => (a.day < b.day ? -1 : 1));
   }
 
   /**
@@ -2451,7 +2626,12 @@ export class PayrollService {
     workDayKeys: Set<string>;
     from: Date;
     to: Date;
-  }): { amount: number; segments: BaseRateSegment[] } {
+  }): {
+    amount: number;
+    segments: BaseRateSegment[];
+    /** Kunlik tarif to'langan kunlar — ko'chirmada kun qatoriga tushadi. */
+    dailyPaidDays: { key: string; rate: number }[];
+  } {
     const { rates, timeline, periodDayKeys, workDayKeys, from, to } = input;
 
     // Kun -> o'sha kundagi tarif (tarix bo'lmasa joriy reja).
@@ -2486,6 +2666,14 @@ export class PayrollService {
 
     return {
       amount: result.amount,
+      dailyPaidDays: resolved
+        .filter(
+          (r) =>
+            r.wageType === WageType.DAILY &&
+            r.dailyRate > 0 &&
+            workDayKeys.has(r.key),
+        )
+        .map((r) => ({ key: r.key, rate: r.dailyRate })),
       segments: result.segments.map((seg) => ({
         from: seg.from,
         to: seg.to,
@@ -2716,6 +2904,7 @@ export class PayrollService {
     to: Date,
     includePaid = false,
     workerIds?: string[],
+    opts: { collectDays?: boolean } = {},
   ): Promise<EmployeePay[]> {
     const companyId = this.tenantService.requireCompanyId();
     const settings = await this.getSettings();
@@ -2802,6 +2991,39 @@ export class PayrollService {
       set.add(key);
     };
 
+    // Ko'chirma: har summa o'z KUNIGA. Oynadan oldin yopilgan, lekin hali
+    // to'lanmagan ish (`includePaid = false` da pastki chegara yo'q) oyna
+    // BOSHIGA yoziladi — u aynan shu oynada qoldiqqa kirgan.
+    const windowStartKey = this.businessDayKey(from);
+    const credit: DayCredit | undefined = opts.collectDays
+      ? (workerId, at, patch) => {
+          if (!at) return;
+          if (workerFilter && !workerFilter.has(workerId)) return;
+          const e = byWorker.get(workerId);
+          if (!e) return;
+          let key = typeof at === 'string' ? at : this.businessDayKey(at);
+          if (key < windowStartKey) key = windowStartKey;
+          e.dayWork ??= {};
+          const d = (e.dayWork[key] ??= {
+            variable: 0,
+            sqm: 0,
+            kg: 0,
+            piece: 0,
+            orderIds: [],
+            pickups: 0,
+            deliveries: 0,
+            operatorOrders: 0,
+            dailyBase: 0,
+            dailyRate: 0,
+          });
+          const { orderId, ...nums } = patch;
+          for (const [k, v] of Object.entries(nums)) {
+            (d as unknown as Record<string, number>)[k] += Number(v) || 0;
+          }
+          if (orderId && !d.orderIds.includes(orderId)) d.orderIds.push(orderId);
+        }
+      : undefined;
+
     // 1) Yuvuvchi/qadoqlovchi — o'zgaruvchi haq FAQAT COMPLETED buyurtmalar.
     //    Kunlik asosiy alohida (4a) — work_log.completedAt bo'yicha.
     const logQb = this.workLogRepo
@@ -2855,6 +3077,13 @@ export class PayrollService {
         else if (unit === ServiceUnitType.KG) e.measureKg += weighted;
         else if (unit === ServiceUnitType.PIECE) e.measurePiece += weighted;
         e.logIds.push(log.id);
+        credit?.(log.workerId, item.order?.completedAt, {
+          variable: earned * share,
+          sqm: unit === ServiceUnitType.SQ_METER ? weighted : 0,
+          kg: unit === ServiceUnitType.KG ? weighted : 0,
+          piece: unit === ServiceUnitType.PIECE ? weighted : 0,
+          orderId: item.orderId,
+        });
       }
     }
 
@@ -2876,6 +3105,7 @@ export class PayrollService {
       ensure,
       resolveFor,
       userById,
+      credit,
     );
 
     // 3) Operator — komissiya / bonus (COMPLETED).
@@ -2886,6 +3116,7 @@ export class PayrollService {
       ensure,
       resolveFor,
       userById,
+      credit,
     );
 
     // 4a) Ish kunlari — kunlik asosiy uchun (buyurtma yopilishidan MUSTAQIL).
@@ -2938,6 +3169,12 @@ export class PayrollService {
       });
       e.baseAmount += base.amount;
       e.baseSegments = base.segments;
+      for (const d of base.dailyPaidDays) {
+        credit?.(u.id, d.key, {
+          dailyBase: d.rate,
+          dailyRate: d.rate,
+        });
+      }
       // Kunlikda «N ishlangan kun» — HAQ TO'LANGAN kunlar, ya'ni bo'laklar
       // yig'indisi. Ilgari ish yozuvi bor BARCHA kunlar sanalardi va
       // qo'shilish sanasidan oldingi kunlar ham kirib, tafsilotda
@@ -3475,6 +3712,7 @@ export class PayrollService {
     ensure: (id: string, name: string) => EmployeePay,
     resolveFor: (u: User) => ResolvedRates,
     userById: Map<string, User>,
+    credit?: DayCredit,
   ) {
     const companyId = this.tenantService.requireCompanyId();
 
@@ -3508,6 +3746,10 @@ export class PayrollService {
       e.variableAmount += ((Number(o.totalAmount) || 0) * pct) / 100;
       e.pickupCount += 1;
       e.pickupOrderIds.push(o.id);
+      credit?.(o.driverId, o.completedAt, {
+        variable: ((Number(o.totalAmount) || 0) * pct) / 100,
+        pickups: 1,
+      });
     }
 
     // Yetkazish foizi — xuddi shu COMPLETED / completedAt.
@@ -3540,6 +3782,10 @@ export class PayrollService {
       e.variableAmount += ((Number(o.totalAmount) || 0) * pct) / 100;
       e.deliveryCount += 1;
       e.deliveryOrderIds.push(o.id);
+      credit?.(o.deliveryDriverId, o.completedAt, {
+        variable: ((Number(o.totalAmount) || 0) * pct) / 100,
+        deliveries: 1,
+      });
     }
   }
 
@@ -3550,6 +3796,7 @@ export class PayrollService {
     ensure: (id: string, name: string) => EmployeePay,
     resolveFor: (u: User) => ResolvedRates,
     userById: Map<string, User>,
+    credit?: DayCredit,
   ) {
     const companyId = this.tenantService.requireCompanyId();
 
@@ -3596,6 +3843,10 @@ export class PayrollService {
       e.variableAmount += (total * pct) / 100 + perOrder;
       e.orderCount += 1;
       e.operatorOrderIds.push(o.id);
+      credit?.(o.operatorId, o.completedAt, {
+        variable: (total * pct) / 100 + perOrder,
+        operatorOrders: 1,
+      });
     }
   }
 

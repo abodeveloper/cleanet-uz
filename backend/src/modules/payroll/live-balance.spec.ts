@@ -72,6 +72,7 @@ describe('xodim hisobi — jonli qoldiq', () => {
       service.indexOf('  async getMyPenalties('),
     );
     expect(detail).toContain('await this.resolveOpenPeriod(companyId)');
-    expect(detail).toContain('earnedSources: this.earnedSourcesOf(');
+    // Hisob va ko'chirma BITTA manbadan — qoldiqlar ajralib ketmasin.
+    expect(detail).toContain('return (await this.loadAccountCore(workerId)).view;');
   });
 });

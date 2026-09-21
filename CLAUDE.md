@@ -768,32 +768,61 @@ aks holda hadlarni qo'shgan odam qoldiqdan boshqa son olardi.
 
 Guard: `modules/payroll/live-balance.spec.ts`.
 
-**Ekranda — KVITANSIYA, buxgalteriya atamasi EMAS (MUHIM).** Xodim
-hisobi (web, xodimning o'z sahifasi, mobil) bitta javob va uning
-qatorlari bilan ko'rsatiladi: «Ishlab topilgan + Mukofot − Jarima +
-Cho'ntak chiqimlari − Berilgan = Beriladi»
-(`modules/payroll/account-receipt.ts` → `buildAccountReceipt`, web
-`AccountReceipt`, mobil `AccountReceiptRows`). «Hisoblangan» va
-«To'planmoqda» (muhrlangan ↔ hali muhrlanmagan) ajratmasi EKRANGA
-CHIQMAYDI — foydalanuvchi uni tushunmasdi va «Hisoblangan: −10 000» kabi
-raqam «xodim hech narsa ishlab topmagan» deb o'qilardi (aslida jarima
-edi). API buning uchun `earned`, `bonusTotal`, `penaltyTotal`,
-`pocketExpensesTotal` qaytaradi; qatorlar yig'indisi `balance` ga AYNAN
-teng. «Ritm» kabi so'zlar ham ekranda yo'q — «Pul qachon beriladi».
+**Ekranda — OYLIK KO'CHIRMA, buxgalteriya atamasi EMAS (MUHIM).** Xodim
+hisobi (web, xodimning o'z sahifasi, mobil) bank ko'chirmasi modelida:
+tepada bitta raqam («Bu xodimga beriladi»), ostida oy bo'yicha KUNMA-KUN
+qatorlar va har kun oxiridagi qoldiq. Ilgari bitta hisob uch xil
+ko'rinishda turardi — hamma vaqt uchun jamlangan kvitansiya, to'rtta tab
+(jurnal / mukofotlar / jarimalar / cho'ntak chiqimlari) va «Avans»,
+«Hisob-kitob», «Mukofot berildi», «Ish haqi yopildi» turlari bilan
+jurnal; foydalanuvchi «hamma narsa chalkashib ketyapti» deb ko'rsatgan.
+Jamlangan summalar vaqt o'tgan sari tekshirib bo'lmas bo'lib o'sardi,
+kunlik ish esa jurnalda UMUMAN yo'q edi — qoldiq har kuni o'sardi-yu,
+nega o'sgani yozilmasdi (Uber/Wolt daromad ekrani shu savolga javob).
 
-**Har qator o'z MANBASINI ochadi.** «Ishlab topilgan: 298 333» yolg'iz
-turganda «bu pul qayerdan keldi?» degan savolga javob yo'q edi
-(foydalanuvchi shuni ko'rsatgan). `getAccount` → `earnedSources`:
-oklad/kunlik bo'laklari (sana, kun, tarif), bajarilgan ish (m², dona,
-buyurtma, olib kelish/yetkazish) va muhrlangan oylar — yig'indisi
-AYNAN `earned`. Mukofot, jarima, cho'ntak chiqimi va berilgan pul esa
-jurnal yozuvlaridan (sana · izoh, eng yangi 3 tasi). Mantiq bitta joyda —
-`buildEarnedDetails`, `receiptLineEntries`; web ham, mobil ham shuni
-chaqiradi. Kvitansiyada tiyin yo'q: oklad butun so'mga yaxlitlanadi
-(`prorateMonthlyBase`). Kunlik xodimning `workDays` i — HAQ TO'LANGAN
-kunlar (bo'laklar yig'indisi), ish yozuvi bor barcha kunlar emas:
-aks holda tafsilotda «150 000 × 9 kun = 300 000» chiqardi.
-Guard: `frontend/src/modules/payroll/account-receipt.spec.ts`.
+Ekranda faqat BESH so'z: **Ish** (kun qatori: o'sha kuni yopilgan
+buyurtmalar + kunlik tarif; oklad alohida «Oylik maosh» qatori),
+**Mukofot**, **Jarima**, **Xarajat qaytariladi**, **Berildi**. Avans,
+hisob-kitob va xarajat qaytarish — kassir uchun bitta harakat, shuning
+uchun hammasi «Berildi». Avans alohida tushuncha emas: qoldiqdan ko'p
+berilsa qoldiq minusga o'tadi. Naqd berilgan mukofot BITTA qator
+(`paidOut`, qoldiqqa ta'siri 0) — ilgari ikki qator bir-birini bekor
+qilardi. Oyni muhrlash ko'chirmada qator bo'lmaydi.
+
+**Yagona manba:** backend `modules/payroll/account-statement.ts`
+(`buildAccountStatement`, `reconcileEvents`) va
+`PayrollService.getStatement` (`GET /payroll/accounts/:id/statement`,
+`GET /payroll/me/statement`, `?month=YYYY-MM`); web/mobil oynasi
+`frontend/src/modules/payroll/account-statement.ts`, ekranlar
+`AccountStatementView` (web) va `AccountStatementList` (mobil).
+
+**INVARIANT: oy boshi + qatorlar = oy oxiri, joriy oyda oy oxiri =
+xodim qoldig'i — so'mma-so'm.** Buning uchun oy boshi TO'G'RIDAN
+hisoblanmaydi: `balance − Σ(oy boshidan keyingi barcha qatorlar)`.
+Hisob va ko'chirma bitta joydan o'qiydi (`loadAccountCore`).
+- Ish kunlarga `computeEmployeePay(..., { collectDays: true })` bilan
+  bo'linadi (`dayWork`): o'zgaruvchi haq buyurtma YOPILGAN kunga,
+  kunlik tarif ishlangan kunga. Oynadan oldin yopilgan, lekin hali
+  to'lanmagan ish oyna BOSHIGA yoziladi.
+- Muhrlangan oy kunlari qayta hisoblanadi, jami esa varaqadagi summaga
+  tenglashtiriladi — farq alohida «Oylik varaqadagi tuzatish» qatori
+  (`reconcileEvents`). Farqni yashirish ko'chirmani qoldiqdan jimgina
+  ajratib yuborardi.
+- Eng eski oy — xodim qo'shilgan oy YOKI eng eski yozuv (`firstMonth`).
+
+Kunlik tafsilot oynasi («Batafsil») ATAYLAB yo'q: qatorning o'zi hammasini
+aytadi (m², dona, buyurtma, kunlik haq), eski oyna esa «Yopish summasi»
+kabi yopish atamalari bilan qatorni takrorlardi. Ro'yxat sahifasidagi
+ustunlar (`EmployeeAccountsPage`) ham shu so'zlar bilan. Kvitansiyada
+tiyin yo'q: oklad butun so'mga yaxlitlanadi (`prorateMonthlyBase`).
+Kunlik xodimning `workDays` i — HAQ TO'LANGAN kunlar, ish yozuvi bor
+barcha kunlar emas.
+
+Guardlar: `modules/payroll/account-statement.spec.ts` (backend —
+invariant, naqd mukofot, tuzatish qatori) va
+`frontend/src/modules/payroll/account-statement.spec.ts` (filtrlar,
+qoldiqqa ta'sir backend bilan bir xilligi, web/mobil ko'chirmani
+chizishi va eski kvitansiya/tablar qaytib kelmagani).
 
 **Asosiy maosh xodim tizimga QO'SHILGAN kundan** (`users.created_at`)
 hisoblanadi. Ilgari davr boshidan hisoblanardi: oy o'rtasida kelgan

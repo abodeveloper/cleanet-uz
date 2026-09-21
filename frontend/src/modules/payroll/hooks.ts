@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
 import {
@@ -182,12 +182,6 @@ export function useMyPayBreakdown(from: string, to: string, enabled = true) {
   });
 }
 
-export function useMyAccount() {
-  return useQuery({
-    queryKey: [KEY, 'me-account'],
-    queryFn: payrollApi.myAccount,
-  });
-}
 
 export function useMyPenalties() {
   return useQuery({
@@ -214,21 +208,32 @@ export function usePayday(date?: string) {
   });
 }
 
-export function useEmployeeAccount(workerId: string | undefined) {
+
+/**
+ * Oylik ko'chirma. Kalit `[payroll, 'account', workerId, …]` ostida —
+ * to'lov/mukofot/jarima mutatsiyalari uni o'zi yangilaydi.
+ */
+export function useAccountStatement(
+  workerId: string | undefined,
+  month: string | undefined,
+) {
   return useQuery({
-    queryKey: [KEY, 'account', workerId],
-    queryFn: () => payrollApi.account(workerId!),
+    queryKey: [KEY, 'account', workerId, 'statement', month ?? 'current'],
+    queryFn: () => payrollApi.statement(workerId!, month),
     enabled: !!workerId,
+    placeholderData: keepPreviousData,
   });
 }
 
-export function useEmployeeAccountPenalties(workerId: string | undefined) {
+/** Xodimning o'z ko'chirmasi (realtime `me-account` ni yangilaganda bu ham). */
+export function useMyStatement(month: string | undefined) {
   return useQuery({
-    queryKey: [KEY, 'account-penalties', workerId],
-    queryFn: () => payrollApi.accountPenalties(workerId!),
-    enabled: !!workerId,
+    queryKey: [KEY, 'me-account', 'statement', month ?? 'current'],
+    queryFn: () => payrollApi.myStatement(month),
+    placeholderData: keepPreviousData,
   });
 }
+
 
 export function useRecordPayment() {
   const qc = useQueryClient();

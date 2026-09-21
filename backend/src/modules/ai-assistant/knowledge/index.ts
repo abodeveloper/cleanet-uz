@@ -834,9 +834,19 @@ u faqat ishlab topilganni hisoblaydi. Qayta yuvish jarimasi gilam
 qaytarilgan payt yoziladi (kalendar oyi bo‘yicha: har qaytarish /
 birinchi N ta bepul / oyda bir marta), kechish radi va to‘lov farqi ham
 darhol. Barchasi «Jarimalarim» ro‘yxatida.
-«Xodim hisoblari → xodim» sahifasida jurnal / mukofotlar / jarimalar /
-cho‘ntak chiqimlari — alohida tablar (URL \`?tab=\`), har birida paginatsiya.
-Shaxsiy: /my-pay (davr hisoblari), /my-account (qoldiq/jurnal), /my-penalties (barcha jarimalar).
+Xodim hisobi — OYLIK KO‘CHIRMA (bank ko‘chirmasi kabi): tepada bitta
+raqam («Bu xodimga beriladi» / «Sizga beriladi»), ostida oy bo‘yicha
+kunma-kun qatorlar va har kun oxiridagi qoldiq. Qatorlar faqat besh xil:
+«Ish» (o‘sha kuni yopilgan buyurtmalar: m², dona, buyurtma, olib
+kelish/yetkazish + kunlik tarif), «Oylik maosh» (oklad kunlarga
+mutanosib), «Mukofot», «Jarima», «Xarajat qaytariladi» (xodim o‘z pulidan
+to‘lagan) va «Berildi» (qo‘lga berilgan har qanday pul — avans ham,
+hisob-kitob ham, xarajat qaytarish ham). Avans alohida tushuncha emas:
+qoldiqdan ko‘p berilsa qoldiq minusga o‘tadi va keyingi ish uni yopadi.
+Naqd berilgan mukofot bitta qator. Oy almashtirgich (‹ Sentabr 2026 ›) va
+turlar bo‘yicha filtr bor; oy boshi + qatorlar = oy oxiri, joriy oyda oy
+oxiri = hozirgi qoldiq. Tahrir/o‘chirish qatorning o‘zida.
+Shaxsiy: /my-pay (davr hisoblari), /my-account (xuddi shu ko‘chirma, faqat o‘qish), /my-penalties (barcha jarimalar).
 `.trim(),
   },
   {

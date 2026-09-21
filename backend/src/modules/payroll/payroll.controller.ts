@@ -230,6 +230,24 @@ export class PayrollController {
     return this.payrollService.getAccount(user.userId);
   }
 
+  @Get('me/statement')
+  @Roles(
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
+    UserRole.DRIVER,
+    UserRole.OPERATOR,
+    UserRole.MANAGER,
+    UserRole.CASHIER,
+  )
+  @ApiOperation({ summary: "Xodimning o'z hisobi — oylik ko'chirma" })
+  myStatement(
+    @CurrentUser() user: AuthUser,
+    @Query('month') month?: string,
+  ) {
+    return this.payrollService.getStatement(user.userId, month);
+  }
+
   @Get('me/penalties')
   @Roles(
     UserRole.WASHER,
@@ -268,6 +286,16 @@ export class PayrollController {
   @ApiOperation({ summary: 'Bitta xodim hisobi tafsiloti' })
   getAccount(@Param('workerId') workerId: string) {
     return this.payrollService.getAccount(workerId);
+  }
+
+  @Get('accounts/:workerId/statement')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: "Xodim hisobi — oylik ko'chirma (kunma-kun)" })
+  getStatement(
+    @Param('workerId') workerId: string,
+    @Query('month') month?: string,
+  ) {
+    return this.payrollService.getStatement(workerId, month);
   }
 
   @Get('accounts/:workerId/penalties')

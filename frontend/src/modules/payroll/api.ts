@@ -1,3 +1,4 @@
+import type { AccountStatement } from './account-statement';
 import { api } from '@/api';
 import type {
   CompensationPlan,
@@ -9,7 +10,6 @@ import type {
   EmployeeAccounts,
   PaydayResult,
   PayoutRhythm,
-  EmployeeAccountDetail,
   PaymentType,
   AdjustmentType,
   WageType,
@@ -176,7 +176,6 @@ export const payrollApi = {
       )
       .then((r) => r.data),
 
-
   voidPayroll: (id: string, reason: string) =>
     api
       .post<PayrollDetail>(`/payroll/${id}/void`, { reason })
@@ -202,9 +201,6 @@ export const payrollApi = {
       })
       .then((r) => r.data),
 
-  myAccount: () =>
-    api.get<EmployeeAccountDetail>('/payroll/me/account').then((r) => r.data),
-
   myPenalties: () =>
     api.get<MyPenaltiesResponse>('/payroll/me/penalties').then((r) => r.data),
 
@@ -217,14 +213,19 @@ export const payrollApi = {
       .get<PaydayResult>('/payroll/payday', { params: date ? { date } : {} })
       .then((r) => r.data),
 
-  account: (workerId: string) =>
+  /** Oylik ko'chirma — `month` berilmasa joriy oy. */
+  statement: (workerId: string, month?: string) =>
     api
-      .get<EmployeeAccountDetail>(`/payroll/accounts/${workerId}`)
+      .get<AccountStatement>(`/payroll/accounts/${workerId}/statement`, {
+        params: month ? { month } : {},
+      })
       .then((r) => r.data),
 
-  accountPenalties: (workerId: string) =>
+  myStatement: (month?: string) =>
     api
-      .get<MyPenaltiesResponse>(`/payroll/accounts/${workerId}/penalties`)
+      .get<AccountStatement>('/payroll/me/statement', {
+        params: month ? { month } : {},
+      })
       .then((r) => r.data),
 
   recordPayment: (data: RecordPaymentInput) =>

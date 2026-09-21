@@ -1,4 +1,3 @@
-import type { EarnedSources } from './account-receipt';
 export type PayModel = 'per_unit' | 'percent';
 export type WageType = 'monthly' | 'daily' | 'none';
 /**
@@ -479,8 +478,6 @@ export interface EmployeeAccountDetail {
   /** Qo‘lda mukofotlar (to‘liq ro‘yxat). */
   bonuses?: AccountBonusRow[];
   transactions: AccountTransaction[];
-  /** «Ishlab topilgan» ning manbalari — yig'indisi `earned` ga teng. */
-  earnedSources?: EarnedSources;
 }
 
 export interface WorkerSelfSummary {
