@@ -22,6 +22,7 @@ import {
 import {
   PayoutRhythm,
   PayrollPaymentType,
+  SELECTABLE_PAYOUT_RHYTHMS,
   StaffPenaltyType,
 } from '../../../common/enums';
 import {
@@ -132,6 +133,14 @@ export class UpdatePayrollSettingsDto {
   @Min(1)
   @Max(31)
   payoutDay?: number;
+
+  @ApiPropertyOptional({
+    enum: SELECTABLE_PAYOUT_RHYTHMS,
+    description: "«Faqat ish» xodimlariga pul qachon beriladi (maosh turiga qarab qoldirilganlar)",
+  })
+  @IsOptional()
+  @IsIn(SELECTABLE_PAYOUT_RHYTHMS)
+  workOnlyPayoutRhythm?: PayoutRhythm;
 
   @ApiPropertyOptional({
     description: "O'tgan oy yopilmagan bo'lsa eslatma yuborilsinmi",
@@ -283,12 +292,15 @@ export class UpdateCompensationPlanDto {
   wageType?: WageType;
 
   @ApiPropertyOptional({
-    enum: PayoutRhythm,
-    description: 'Pul qachon beriladi — haq turidan mustaqil',
+    enum: SELECTABLE_PAYOUT_RHYTHMS,
+    nullable: true,
+    description:
+      "Pul qachon beriladi. null — «Maosh turiga qarab» (default); qiymat faqat istisno uchun",
   })
   @IsOptional()
-  @IsEnum(PayoutRhythm)
-  payoutRhythm?: PayoutRhythm;
+  @ValidateIf((_, v) => v !== null)
+  @IsIn(SELECTABLE_PAYOUT_RHYTHMS)
+  payoutRhythm?: PayoutRhythm | null;
 
   @ApiPropertyOptional({ description: 'Oylik baza (oklad)' })
   @IsOptional()

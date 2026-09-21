@@ -746,12 +746,26 @@ export enum PayoutRhythm {
   /** Oyda bir — korxona tanlagan kunda (`payout_day`). */
   MONTHLY = 'monthly',
   /**
-   * Jadval yo'q — xodim so'raganda to'lanadi. Ro'yxatda CHIQMAYDI,
-   * kassir uni qidirib topadi. «Hech qachon» emas: qoldiq baribir
-   * to'planib turadi.
+   * @deprecated Tanlanmaydi. «So'raganda» alohida ritm emas edi: istalgan
+   * xodimga istalgan kuni pul berish HAR DOIM mumkin (hisob sahifasida
+   * «To'lov berish»), ya'ni bu variant aslida «ro'yxatda chiqmasin»
+   * degani edi va nomi chalg'itardi. Qiymat Postgres enum'ida qoladi
+   * (olib tashlash eski qatorlarni o'qilmas qilardi) va o'qishda
+   * «Maosh turiga qarab» deb talqin qilinadi.
    */
   ON_DEMAND = 'on_demand',
 }
+
+/**
+ * Sozlamada tanlash mumkin bo'lgan ritmlar. Xodim rejasida bundan
+ * tashqari `null` ham bor — «Maosh turiga qarab» (default).
+ */
+export const SELECTABLE_PAYOUT_RHYTHMS: PayoutRhythm[] = [
+  PayoutRhythm.DAILY,
+  PayoutRhythm.WEEKLY,
+  PayoutRhythm.SEMI_MONTHLY,
+  PayoutRhythm.MONTHLY,
+];
 
 /**
  * Payroll qatoridagi rol — buyum ishchilariga (washer/packager) qo'shimcha

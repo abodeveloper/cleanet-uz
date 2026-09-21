@@ -85,8 +85,8 @@ export function PaydayPage() {
           </p>
         ) : rows.length === 0 ? (
           // Bo'sh holat «xato» emas: bugun hech kimning ritmi kelmagan.
-          // Shuning uchun registrga havola beriladi — kassir jadvaldan
-          // tashqari to'lay olishi kerak (`on_demand` xodimlar).
+          // Registrga havola beriladi — jadvaldan tashqari to'lov (xodim
+          // o'zi so'rab kelsa) har doim mumkin.
           <div className="space-y-3 px-4 py-10 text-center">
             <p className="text-sm font-medium">{t('payday.emptyTitle')}</p>
             <p className="mx-auto max-w-md text-xs leading-relaxed text-muted-foreground">
@@ -129,6 +129,14 @@ export function PaydayPage() {
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     {t(`compensationPlan.rhythm.${r.rhythm}`)}
+                    {/* Qo'lda tanlangan istisnoni avtomatikdan ajratamiz:
+                        kassir «nega bu kunlik odam oylik ro'yxatda?» deb
+                        so'rasa, javob shu yerda turadi. */}
+                    {r.rhythmAuto ? (
+                      <span className="block text-[11px] opacity-70">
+                        {t('payday.rhythmAuto')}
+                      </span>
+                    ) : null}
                   </TableCell>
                   <TableCell className="text-right font-semibold tabular-nums">
                     {formatMoney(r.balance)}

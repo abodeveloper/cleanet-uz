@@ -26,6 +26,10 @@ import { Card, CardContent } from '@/components/ui/card';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Switch } from '@/components/ui/switch';
 import {
+  PAYOUT_RHYTHMS,
+  type SelectablePayoutRhythm,
+} from '@/modules/payroll/payout-rhythm';
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -70,6 +74,7 @@ type FormState = {
   operatorMinOrderAmount: string;
   payoutWeekday: string;
   payoutDay: string;
+  workOnlyPayoutRhythm: SelectablePayoutRhythm;
   closeReminderEnabled: boolean;
   autoCloseEnabled: boolean;
   rewashPenaltyMode: RewashPenaltyMode;
@@ -93,6 +98,7 @@ const EMPTY: FormState = {
   operatorMinOrderAmount: '',
   payoutWeekday: '1',
   payoutDay: '5',
+  workOnlyPayoutRhythm: 'monthly',
   closeReminderEnabled: true,
   autoCloseEnabled: false,
   rewashPenaltyMode: 'per_return',
@@ -128,6 +134,11 @@ function formFromSettings(settings: PayrollSettings): FormState {
     rewashPenaltyMode: settings.rewashPenaltyMode ?? 'per_return',
     payoutWeekday: String(settings.payoutWeekday ?? 1),
     payoutDay: String(settings.payoutDay ?? 5),
+    workOnlyPayoutRhythm:
+      settings.workOnlyPayoutRhythm &&
+      settings.workOnlyPayoutRhythm !== 'on_demand'
+        ? settings.workOnlyPayoutRhythm
+        : 'monthly',
     closeReminderEnabled: settings.closeReminderEnabled ?? true,
     autoCloseEnabled: settings.autoCloseEnabled ?? false,
     rewashPenaltyEnabled: settings.rewashPenaltyEnabled ?? false,
@@ -446,6 +457,7 @@ function toSettingsPayload(state: FormState): UpdatePayrollSettingsInput {
     // faqat bo'sh maydon 0 bo'lib ketmasligi uchun.
     payoutWeekday: Math.min(7, Math.max(1, Number(state.payoutWeekday) || 1)),
     payoutDay: Math.min(31, Math.max(1, Number(state.payoutDay) || 5)),
+    workOnlyPayoutRhythm: state.workOnlyPayoutRhythm,
     closeReminderEnabled: state.closeReminderEnabled,
     autoCloseEnabled: state.autoCloseEnabled,
     rewashPenaltyMode: state.rewashPenaltyMode,
@@ -695,6 +707,27 @@ export function PayrollRatesTab() {
         <CardContent>
           <SettingsPanel>
             <div className="divide-y divide-border/50 dark:divide-white/10">
+              {/* Kunlik va oylik xodimda javob tabiiy (har kuni / oyda bir),
+                  «faqat ish» xodimida esa korxonaga qarab har xil. */}
+              <SettingsFieldRow label={t('payrollSettings.workOnlyPayout')}>
+                <Select
+                  value={form.workOnlyPayoutRhythm}
+                  onValueChange={(v) =>
+                    set({ workOnlyPayoutRhythm: v as SelectablePayoutRhythm })
+                  }
+                >
+                  <SelectTrigger className="w-44">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PAYOUT_RHYTHMS.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {t(`compensationPlan.rhythm.${r}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </SettingsFieldRow>
               <SettingsFieldRow label={t('payrollSettings.payoutWeekday')}>
                 <Select
                   value={form.payoutWeekday}

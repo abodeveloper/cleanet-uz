@@ -67,12 +67,38 @@ export function clampDayOfMonth(dayOfMonth: number, dayKey: string): number {
 }
 
 /**
- * Shu kuni to'lov kutiladimi.
+ * Xodimning AMALDAGI ritmi.
  *
- * `ON_DEMAND` har doim `false` — jadvali yo'q xodim ro'yxatga
- * qo'shilmaydi. Bu «unutildi» degani emas: qoldiq jonli turadi va kassir
- * uni qidiruv orqali topadi.
+ * Default — «Maosh turiga qarab» (`planRhythm = null`): kunlik ishchi
+ * pulini har kuni, oylikchi oyda bir marta oladi. Bu deyarli har doim
+ * shunday va ilgari rahbar har bir kunlik xodimga ritmni QO'LDA
+ * qo'yishi kerak edi (default hammaga «oyda bir marta» edi) — mantiqsiz.
+ * Qo'lda tanlov faqat ISTISNO uchun: kunlik ishlab pulini oyda bir yig'ib
+ * oladigan odam.
+ *
+ * «Faqat ish» (dona/foiz) xodimida tabiiy javob yo'q — korxonaga qarab
+ * har xil, shuning uchun u KORXONA sozlamasidan
+ * (`payroll_settings.work_only_payout_rhythm`).
+ *
+ * Eski `on_demand` qiymati ham «maosh turiga qarab» deb o'qiladi.
  */
+export function resolvePayoutRhythm(input: {
+  planRhythm: PayoutRhythm | null | undefined;
+  /** 'monthly' | 'daily' | 'none' (`WageType`). */
+  wageType: string;
+  workOnlyRhythm: PayoutRhythm | null | undefined;
+}): PayoutRhythm {
+  const manual = input.planRhythm;
+  if (manual && manual !== PayoutRhythm.ON_DEMAND) return manual;
+  if (input.wageType === 'daily') return PayoutRhythm.DAILY;
+  if (input.wageType === 'monthly') return PayoutRhythm.MONTHLY;
+  const workOnly = input.workOnlyRhythm;
+  return workOnly && workOnly !== PayoutRhythm.ON_DEMAND
+    ? workOnly
+    : PayoutRhythm.MONTHLY;
+}
+
+/** Shu kuni to'lov kutiladimi. */
 export function isPayoutDue(
   rhythm: PayoutRhythm,
   dayKey: string,
@@ -92,8 +118,6 @@ export function isPayoutDue(
       return p.d === 15 || p.d === daysInMonthOfKey(dayKey);
     case PayoutRhythm.MONTHLY:
       return p.d === clampDayOfMonth(schedule.dayOfMonth, dayKey);
-    case PayoutRhythm.ON_DEMAND:
-      return false;
     default:
       return false;
   }

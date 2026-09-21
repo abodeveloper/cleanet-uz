@@ -1798,6 +1798,7 @@ export const en: TranslationSchema = {
     },
   },
   payrollSettings: {
+    workOnlyPayout: 'Work-only staff are paid',
     closeReminder: 'Remind when last month is not closed',
     autoClose: 'Let the system close last month',
     autoCloseHint:
@@ -1896,6 +1897,7 @@ export const en: TranslationSchema = {
     note: 'Rates lock when a period closes — later changes do not affect past months.',
   },
   payday: {
+    rhythmAuto: 'by pay type',
     title: 'Due today',
     description: '{{date}} — by payout rhythm',
     descriptionLoading: 'By payout rhythm',
@@ -1914,21 +1916,21 @@ export const en: TranslationSchema = {
   compensationPlan: {
     payoutRhythm: 'When the money is handed over',
     payoutRhythmHint:
-      'The rhythm does not affect any calculation — it only builds the cashier\'s "Due today" list.',
+      'Usually follows the pay type — change it only for exceptions. Paying outside the schedule is always possible: if the worker asks, use "Pay" on their account.',
     rhythmNextDay: 'Next payout: {{date}}',
     rhythm: {
+      auto: 'By pay type',
       daily: 'Every day',
       weekly: 'Once a week',
       semi_monthly: 'Twice a month',
       monthly: 'Once a month',
-      on_demand: 'On request',
     },
     rhythmHint: {
+      auto: 'Currently: {{rhythm}}. Daily — every day, salary — once a month, work only — from company settings (Settings → Payroll).',
       daily: 'The worker appears on the list every day — for those paid daily.',
       weekly: 'On the weekday chosen by the company (Settings → Payroll).',
       semi_monthly: 'On the 15th and on the last day of the month — advance and final.',
       monthly: 'On the day chosen by the company, once a month (Settings → Payroll).',
-      on_demand: 'No schedule — never on the list, the cashier finds them by search. Earnings still accrue.',
     },
     title: 'Compensation plan',
     open: 'Compensation',

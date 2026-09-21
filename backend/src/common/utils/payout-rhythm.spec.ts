@@ -5,6 +5,7 @@ import {
   isoWeekdayOfKey,
   isPayoutDue,
   normalizePayoutSchedule,
+  resolvePayoutRhythm,
 } from './payout-rhythm.util';
 
 describe("to'lov ritmi", () => {
@@ -59,16 +60,57 @@ describe("to'lov ritmi", () => {
       expect(isPayoutDue(PayoutRhythm.MONTHLY, '2026-10-30', s)).toBe(false);
     });
 
-    it('so‘raganda — ro‘yxatda hech qachon chiqmaydi', () => {
-      for (const key of ['2026-09-05', '2026-09-15', '2026-09-30']) {
-        expect(isPayoutDue(PayoutRhythm.ON_DEMAND, key)).toBe(false);
-      }
-    });
-
     it('buzuq sana — false (hech kim ro‘yxatga tushmasin)', () => {
       expect(isPayoutDue(PayoutRhythm.DAILY, '')).toBe(false);
       expect(isPayoutDue(PayoutRhythm.DAILY, '2026-13-01')).toBe(false);
       expect(isPayoutDue(PayoutRhythm.MONTHLY, 'bugun')).toBe(false);
+    });
+  });
+
+  describe('resolvePayoutRhythm — maosh turiga qarab', () => {
+    const base = { planRhythm: null, workOnlyRhythm: PayoutRhythm.WEEKLY };
+
+    it('kunlik — har kuni, oylik — oyda bir marta', () => {
+      expect(resolvePayoutRhythm({ ...base, wageType: 'daily' })).toBe(
+        PayoutRhythm.DAILY,
+      );
+      expect(resolvePayoutRhythm({ ...base, wageType: 'monthly' })).toBe(
+        PayoutRhythm.MONTHLY,
+      );
+    });
+
+    it('«faqat ish» — KORXONA sozlamasidan', () => {
+      expect(resolvePayoutRhythm({ ...base, wageType: 'none' })).toBe(
+        PayoutRhythm.WEEKLY,
+      );
+      expect(
+        resolvePayoutRhythm({
+          planRhythm: null,
+          wageType: 'none',
+          workOnlyRhythm: null,
+        }),
+      ).toBe(PayoutRhythm.MONTHLY);
+    });
+
+    it('qo‘lda tanlangan istisno maosh turidan USTUN', () => {
+      // Kunlik ishlab pulini oyda bir yig'ib oladigan xodim.
+      expect(
+        resolvePayoutRhythm({
+          ...base,
+          planRhythm: PayoutRhythm.MONTHLY,
+          wageType: 'daily',
+        }),
+      ).toBe(PayoutRhythm.MONTHLY);
+    });
+
+    it('eski «so‘raganda» — maosh turiga qarab o‘qiladi', () => {
+      expect(
+        resolvePayoutRhythm({
+          ...base,
+          planRhythm: PayoutRhythm.ON_DEMAND,
+          wageType: 'daily',
+        }),
+      ).toBe(PayoutRhythm.DAILY);
     });
   });
 

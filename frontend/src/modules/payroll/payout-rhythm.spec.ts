@@ -6,6 +6,7 @@ import {
   isoWeekdayOfKey,
   nextPayoutDay,
   PAYOUT_RHYTHMS,
+  resolvePayoutRhythm,
 } from './payout-rhythm';
 
 /**
@@ -42,9 +43,21 @@ describe("to'lov ritmi (web/mobil ko'zgusi)", () => {
     expect(isPayoutDue('monthly', '2026-09-30', s)).toBe(true);
   });
 
-  it('so‘raganda — hech qachon ro‘yxatda emas', () => {
-    expect(isPayoutDue('on_demand', '2026-09-05')).toBe(false);
-    expect(nextPayoutDay('on_demand', '2026-09-05')).toBeNull();
+  it('maosh turiga qarab: kunlik — har kuni, oylik — oyda bir marta', () => {
+    const base = { planRhythm: null, workOnlyRhythm: 'weekly' as const };
+    expect(resolvePayoutRhythm({ ...base, wageType: 'daily' })).toBe('daily');
+    expect(resolvePayoutRhythm({ ...base, wageType: 'monthly' })).toBe(
+      'monthly',
+    );
+    // «Faqat ish» — korxona sozlamasidan.
+    expect(resolvePayoutRhythm({ ...base, wageType: 'none' })).toBe('weekly');
+    // Qo'lda tanlangan istisno ustun, eski «so'raganda» avtomatikka qaytadi.
+    expect(
+      resolvePayoutRhythm({ ...base, planRhythm: 'monthly', wageType: 'daily' }),
+    ).toBe('monthly');
+    expect(
+      resolvePayoutRhythm({ ...base, planRhythm: 'on_demand', wageType: 'daily' }),
+    ).toBe('daily');
   });
 
   it('keyingi to‘lov kuni topiladi (bugun ham bo‘lishi mumkin)', () => {
@@ -54,21 +67,19 @@ describe("to'lov ritmi (web/mobil ko'zgusi)", () => {
     expect(nextPayoutDay('daily', '2026-09-06', s)).toBe('2026-09-06');
   });
 
-  it('backend bilan BIR XIL ritmlar ro‘yxati', () => {
+  it('tanlov ro‘yxati backenddagi SELECTABLE_PAYOUT_RHYTHMS bilan bir xil', () => {
     const backend = readFileSync(
       join(__dirname, '../../../../backend/src/common/enums/index.ts'),
       'utf8',
     );
-    const block = backend.slice(
-      backend.indexOf('export enum PayoutRhythm'),
-      backend.indexOf('}', backend.indexOf('export enum PayoutRhythm')),
+    const start = backend.indexOf('export const SELECTABLE_PAYOUT_RHYTHMS');
+    const block = backend.slice(start, backend.indexOf('];', start));
+    const values = [...block.matchAll(/PayoutRhythm\.([A-Z_]+)/g)].map((m) =>
+      m[1]!.toLowerCase(),
     );
-    for (const rhythm of PAYOUT_RHYTHMS) {
-      expect(block).toContain(`'${rhythm}'`);
-    }
-    // Backendda bor, lekin bu yerda yo'q qiymat — sozlamada tanlab
-    // bo'lmaydigan «ko'rinmas» ritm bo'lib qolardi.
-    const values = [...block.matchAll(/= '([a-z_]+)'/g)].map((m) => m[1]);
+    // Ro'yxatda bo'lmagan qiymat — sozlamada tanlab bo'lmaydigan
+    // «ko'rinmas» ritm; ortiqchasi — server rad etadigan tanlov.
     expect(values.sort()).toEqual([...PAYOUT_RHYTHMS].sort());
+    expect(PAYOUT_RHYTHMS).not.toContain('on_demand' as never);
   });
 });

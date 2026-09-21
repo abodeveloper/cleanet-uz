@@ -1816,6 +1816,7 @@ export const uzLatn = {
     },
   },
   payrollSettings: {
+    workOnlyPayout: 'Faqat ish xodimlariga pul',
     closeReminder: 'O‘tgan oy yopilmasa eslatish',
     autoClose: 'O‘tgan oyni tizim o‘zi yopsin',
     autoCloseHint:
@@ -1914,6 +1915,7 @@ export const uzLatn = {
     note: 'Stavkalar davr yopilganda qotiriladi — keyingi o‘zgarish o‘tgan oylarga ta’sir qilmaydi.',
   },
   payday: {
+    rhythmAuto: 'maosh turiga qarab',
     title: 'Bugun to‘lanadi',
     description: '{{date}} — to‘lov ritmi bo‘yicha',
     descriptionLoading: 'To‘lov ritmi bo‘yicha',
@@ -1932,21 +1934,21 @@ export const uzLatn = {
   compensationPlan: {
     payoutRhythm: 'Pul qachon beriladi',
     payoutRhythmHint:
-      'Ritm hisob-kitobga tegmaydi — u faqat kassirning «Bugun to‘lanadi» ro‘yxatini tuzadi.',
+      'Odatda maosh turidan kelib chiqadi — faqat istisno bo‘lsa o‘zgartiring. Jadvaldan tashqari ham to‘lash mumkin: xodim so‘rab kelsa, uning hisobidan «To‘lov berish».',
     rhythmNextDay: 'Keyingi to‘lov: {{date}}',
     rhythm: {
+      auto: 'Maosh turiga qarab',
       daily: 'Har kuni',
       weekly: 'Haftada bir marta',
       semi_monthly: 'Oyda ikki marta',
       monthly: 'Oyda bir marta',
-      on_demand: 'So‘raganda',
     },
     rhythmHint: {
+      auto: 'Hozir: {{rhythm}}. Kunlik — har kuni, oylik — oyda bir marta, faqat ish — korxona sozlamasidan (Sozlamalar → Ish haqi).',
       daily: 'Xodim har kuni ro‘yxatda chiqadi — kunlik ishlab kunlik oladiganlar uchun.',
       weekly: 'Korxona tanlagan hafta kunida (Sozlamalar → Ish haqi).',
       semi_monthly: 'Oyning 15-kuni va oxirgi kunida — avans va yakuniy.',
       monthly: 'Korxona tanlagan kunda, oyda bir marta (Sozlamalar → Ish haqi).',
-      on_demand: 'Jadval yo‘q — ro‘yxatda chiqmaydi, kassir qidirib topadi. Haq baribir to‘planib turadi.',
     },
     title: 'Ish haqi rejasi',
     open: 'Ish haqi rejasi',

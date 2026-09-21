@@ -43,6 +43,7 @@ export interface UpdatePayrollSettingsInput {
   payoutWeekday?: number;
   /** Oylik ritm kuni (qisqa oyda oxirgi kunga qisiladi). */
   payoutDay?: number;
+  workOnlyPayoutRhythm?: PayoutRhythm;
   closeReminderEnabled?: boolean;
   autoCloseEnabled?: boolean;
   payModel: PayrollSettings['payModel'];
@@ -71,8 +72,8 @@ export type UpdateServiceRatesInput = {
 }[];
 
 export interface UpdateCompensationPlanInput {
-  /** Pul qachon beriladi — haq turidan mustaqil. */
-  payoutRhythm?: PayoutRhythm;
+  /** `null` — «Maosh turiga qarab». */
+  payoutRhythm?: PayoutRhythm | null;
   wageType?: WageType;
   baseMonthly?: number;
   dailyRate?: number;

@@ -57,19 +57,19 @@ export class CompensationPlan extends BaseTenantEntity {
   dailyRate: string;
 
   /**
-   * Pul QACHON beriladi — haq turidan MUSTAQIL o'q.
-   * Kunlik tarif olib oyda bir marta oladigan xodim ham, oklad olib
-   * har hafta avans oladigan xodim ham shu ustun bilan ifodalanadi.
-   * Hisob-kitobga tegmaydi: qoldiq baribir jonli.
+   * Pul QACHON beriladi — faqat ISTISNO uchun.
+   * `null` = «Maosh turiga qarab» (default): kunlik — har kuni, oylik —
+   * oyda bir marta, «faqat ish» — korxona sozlamasidan
+   * (`resolvePayoutRhythm`). Hisob-kitobga tegmaydi: qoldiq baribir jonli.
    */
   @Column({
     name: 'payout_rhythm',
     type: 'enum',
     enum: PayoutRhythm,
     enumName: 'compensation_plans_payout_rhythm_enum',
-    default: PayoutRhythm.MONTHLY,
+    nullable: true,
   })
-  payoutRhythm: PayoutRhythm;
+  payoutRhythm: PayoutRhythm | null;
 
   /**
    * true — o'zgaruvchi stavkalar kompaniya sozlamasidan olinadi.

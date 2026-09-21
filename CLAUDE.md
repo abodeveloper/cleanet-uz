@@ -840,59 +840,67 @@ bazada boshqa turdagi ochiq qator qolgan bo'lishi mumkin. Shoxni
 o'chirish o'sha jarimalarni jimgina yo'q qilardi — u bo'sh bazada
 bittagina indeksli so'rov, narxi yo'q.
 
-### To'lov RITMI — haq turidan mustaqil uchinchi o'q (MUHIM)
+### To'lov RITMI — maosh turidan kelib chiqadi, istisno qo'lda (MUHIM)
 
-Ish haqida uchta MUSTAQIL tushuncha bor; ularni aralashtirmang:
+Ish haqida uch tushuncha bor; ularni aralashtirmang:
 
-| O'q | Nimani hal qiladi | Qayerda |
+| Tushuncha | Nimani hal qiladi | Qayerda |
 |---|---|---|
-| **Haq turi** (`wage_type`) | qancha ishlab topadi | `compensation_plans` |
+| **Maosh turi** (`wage_type`) | qancha ishlab topadi | `compensation_plans` |
 | **To'lov ritmi** (`payout_rhythm`) | pul qachon beriladi | `compensation_plans` |
 | **Hisob davri** | buxgalteriya qachon yozadi | `payrolls` (yopish) |
 
-Ilgari ikkinchi o'q umuman YO'Q edi: `PayGroup` haq TURINI va yopish
-jadvalini bitta tushunchaga qamab qo'ygan, ya'ni «kunlik tarif olib oyda
-bir marta yig'ib oladigan» xodimni tizimda ifodalab bo'lmasdi. Bitta
-sexda bir vaqtning o'zida kunlik oladigan yuvuvchi ham, oklad olib har
-hafta avans oladigan xodim ham bo'ladi.
+**Default — «Maosh turiga qarab»** (`payout_rhythm = NULL`):
 
-**Ritm hech narsani qayta hisoblamaydi.** Qoldiq baribir jonli
-(`pending`), ritm faqat «Bugun to'lanadi» ro'yxatini tuzadi. Shuning
-uchun uni o'zgartirish birorta summaga tegmaydi va `recordBaseRateChange`
-ga ham tushmaydi (u faqat ASOSIY tarifni versiyalaydi).
+| Maosh turi | Ritm |
+|---|---|
+| Kunlik | har kuni |
+| Oylik | oyda bir marta (`payout_day`) |
+| Faqat ish (dona/foiz) | KORXONA sozlamasi — `payroll_settings.work_only_payout_rhythm` (default oylik) |
 
-**RITM xodimda, KUN korxonada.** `payout_rhythm` — xodim rejasida;
-`payroll_settings.payout_weekday` / `payout_day` — korxonada, chunki bir
-sexda odatda bitta to'lov kuni bo'ladi va uni har bir xodimga qayta
-yozdirish bekorga ish bo'lardi.
+Qo'lda tanlov faqat ISTISNO uchun (kunlik ishlab pulini oyda bir yig'ib
+oladigan odam). Ilgari ritm maosh turidan mustaqil qilingan, default esa
+HAMMAGA «oyda bir marta» edi — kunlik ishchi ham; foydalanuvchi buni
+«maosh turidan kelib chiqmaydimi?» deb haqli ravishda ko'rsatgan edi.
+«Faqat ish» da tabiiy javob yo'q, korxonaga qarab har xil — shuning
+uchun u sozlama.
 
-**Yagona manba:** `common/utils/payout-rhythm.util.ts` → `isPayoutDue`,
+**«So'raganda» (`on_demand`) OLIB TASHLANDI.** Istalgan xodimga istalgan
+kuni pul berish HAR DOIM mumkin (hisob sahifasida «To'lov berish»),
+ya'ni bu variant aslida «ro'yxatda chiqmasin» degani edi va nomi
+chalg'itardi. Qiymat Postgres enum'ida qoladi, o'qishda «Maosh turiga
+qarab» deb talqin qilinadi, tanlovda yo'q (`SELECTABLE_PAYOUT_RHYTHMS`).
+Migratsiya `1792050000000-PayoutRhythmByWageType` eski `monthly` (ustun
+defaulti edi, odam tanlovi emas) va `on_demand` ni NULL ga o'tkazadi.
+
+**Ritm hech narsani qayta hisoblamaydi** — qoldiq jonli, ritm faqat
+«Bugun to'lanadi» ro'yxatini tuzadi. «Bugun to'lanadi» — ESLATMA,
+cheklov emas.
+
+**Yagona manba:** `common/utils/payout-rhythm.util.ts` →
+`resolvePayoutRhythm` (amaldagi ritm) va `isPayoutDue` (shu kunmi);
 web/mobil ko'zgusi `frontend/src/modules/payroll/payout-rhythm.ts`.
-Qaror KALENDAR kuni (`YYYY-MM-DD`) ustida — `new Date()` dan hafta kuni
-olinsa mintaqa javobni o'zgartirardi (Toshkentda dushanba bo'lgan payt
-UTC'da hali yakshanba).
+Serverda maosh turi `resolveRates` dan olinadi — hisob-kitob bilan bir
+manba. Qaror KALENDAR kuni (`YYYY-MM-DD`) ustida — `new Date()` dan hafta
+kuni olinsa mintaqa javobni o'zgartirardi.
 
-- `semi_monthly` — 15-kun va oyning OXIRGI kuni. Qattiq 30/31 yozilsa
-  fevralda yakuniy to'lov kuni umuman kelmasdi.
-- `monthly` — 31 tanlansa qisqa oyda oxirgi kunga QISILADI
-  (`clampDayOfMonth`), aks holda xodim o'sha oylarda ro'yxatga
-  tushmasdi.
-- `on_demand` — jadvalsiz: ro'yxatda CHIQMAYDI, kassir qidirib topadi.
-  «Hech qachon to'lanmaydi» degani emas — haq baribir to'planib turadi.
-- Default `monthly` — bugungi xatti-harakat. Ritm haq TURIDAN taxmin
-  QILINMAYDI: kunlik tarif olib oyda bir marta oladigan xodim ham bor.
+- `semi_monthly` — 15-kun va oyning OXIRGI kuni (fevralda ham kelsin).
+- `monthly` — 31 tanlansa qisqa oyda oxirgi kunga qisiladi.
+- Jadval KUNI korxonada (`payout_weekday` / `payout_day`).
+
+**Oynada ritm maosh turi tanlovidan KEYIN turadi** — «Maosh turiga
+qarab» shu tanlovdan kelib chiqadi, izohda esa amaldagi ritm yoziladi
+(«Hozir: Har kuni»). «Bugun to'lanadi» ro'yxatida avtomatik ritm
+«maosh turiga qarab» belgisi bilan ko'rsatiladi (`rhythmAuto`).
 
 **Sahifa `/payroll/payday`** — kassirning kunlik ish joyi: ro'yxat,
-summa va bitta «Berdim» tugmasi. U hech narsa hisoblamaydi va yopishni
-talab qilmaydi, shuning uchun `PAYROLL_CLOSE` huquqiga ham bog'lanmagan.
-Registrdan (`/payroll/accounts`) va yopish ekranidan (`/payroll`)
-ATAYLAB alohida — bu `/orders` (registr) ↔ `/tasks` (ish joyi)
-ajratmasi bilan bir xil mantiq. Qoldig'i musbat bo'lmagan xodim
-ro'yxatga kirmaydi: kassirning savoli «kimga pul beraman?».
+summa va «Berdim». Hech narsa hisoblamaydi, yopishni talab qilmaydi,
+`PAYROLL_CLOSE` ga bog'lanmagan. Qoldig'i musbat bo'lmagan xodim
+ro'yxatga kirmaydi.
 
 Guardlar: `common/utils/payout-rhythm.spec.ts` (backend) va
-`modules/payroll/payout-rhythm.spec.ts` (frontend — ko'zgu hamda
-ritmlar ro'yxati backend enum'i bilan bir xilligini tekshiradi).
+`modules/payroll/payout-rhythm.spec.ts` (frontend — ko'zgu hamda tanlov
+ro'yxati backend `SELECTABLE_PAYOUT_RHYTHMS` bilan bir xilligi).
 
 ## Ichki tartib-qoidalar — MAZMUN, sozlama emas (MUHIM)
 

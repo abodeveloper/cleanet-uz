@@ -27,14 +27,38 @@ export const DEFAULT_PAYOUT_SCHEDULE: PayoutSchedule = {
   dayOfMonth: 5,
 };
 
-/** Sozlamada tanlash mumkin bo'lgan ritmlar — ekran tartibida. */
-export const PAYOUT_RHYTHMS: PayoutRhythm[] = [
+/**
+ * Qo'lda tanlash mumkin bo'lgan ritmlar — ekran tartibida. Xodim
+ * rejasida bundan oldin «Maosh turiga qarab» (`null`) turadi va u
+ * default. Eski `on_demand` tanlanmaydi: istalgan xodimga istalgan kuni
+ * pul berish baribir mumkin, u faqat «ro'yxatda chiqmasin» degani edi.
+ */
+export const PAYOUT_RHYTHMS: SelectablePayoutRhythm[] = [
   'daily',
   'weekly',
   'semi_monthly',
   'monthly',
-  'on_demand',
 ];
+
+export type SelectablePayoutRhythm = Exclude<PayoutRhythm, 'on_demand'>;
+
+/**
+ * Xodimning AMALDAGI ritmi — backend `resolvePayoutRhythm` ning ko'zgusi.
+ * Qo'lda tanlangan istisno bo'lmasa maosh turidan: kunlik — har kuni,
+ * oylik — oyda bir marta, «faqat ish» — korxona sozlamasidan.
+ */
+export function resolvePayoutRhythm(input: {
+  planRhythm: PayoutRhythm | null | undefined;
+  wageType: string;
+  workOnlyRhythm: PayoutRhythm | null | undefined;
+}): SelectablePayoutRhythm {
+  const manual = input.planRhythm;
+  if (manual && manual !== 'on_demand') return manual;
+  if (input.wageType === 'daily') return 'daily';
+  if (input.wageType === 'monthly') return 'monthly';
+  const workOnly = input.workOnlyRhythm;
+  return workOnly && workOnly !== 'on_demand' ? workOnly : 'monthly';
+}
 
 const DAY_KEY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -88,8 +112,6 @@ export function isPayoutDue(
       return p.d === 15 || p.d === daysInMonthOfKey(dayKey);
     case 'monthly':
       return p.d === clampDayOfMonth(schedule.dayOfMonth, dayKey);
-    case 'on_demand':
-      return false;
     default:
       return false;
   }
@@ -104,7 +126,7 @@ function addDayKey(dayKey: string, days: number): string {
 
 /**
  * Shu ritmda KEYINGI to'lov kuni (bugundan boshlab, bugun ham bo'lishi
- * mumkin). `on_demand` da `null` — jadval yo'q.
+ * mumkin).
  *
  * Sozlamalar oynasida «keyingi to'lov: 5-oktabr» deb ko'rsatish uchun:
  * ritm nomi yolg'iz turganda («Oyda bir marta») odam qaysi kunni
@@ -117,7 +139,6 @@ export function nextPayoutDay(
   fromDayKey: string,
   schedule: PayoutSchedule = DEFAULT_PAYOUT_SCHEDULE,
 ): string | null {
-  if (rhythm === 'on_demand') return null;
   if (!parts(fromDayKey)) return null;
   let key = fromDayKey;
   for (let i = 0; i < 400; i += 1) {

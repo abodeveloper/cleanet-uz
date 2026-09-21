@@ -78,6 +78,7 @@ import { businessDayEdge } from '../../common/utils/date-range.util';
 import {
   isPayoutDue,
   normalizePayoutSchedule,
+  resolvePayoutRhythm,
 } from '../../common/utils/payout-rhythm.util';
 import { CompensationBaseRate } from '../../entities/compensation-base-rate.entity';
 import { PayGroup } from '../../entities/payroll.entity';
@@ -1054,8 +1055,8 @@ export class PayrollService {
    *
    * Qoldig'i musbat bo'lmagan xodim CHIQMAYDI: kassirning savoli «kimga
    * pul beraman?», nol qatorlar esa ro'yxatni uzaytirib, javobni ko'mib
-   * tashlardi. `ON_DEMAND` ham chiqmaydi — u jadvalsiz, qidiruv orqali
-   * topiladi.
+   * tashlardi. Jadvaldan tashqari to'lov har doim mumkin — xodim hisobi
+   * sahifasidagi «To'lov berish» orqali.
    */
   async getPayday(dateIso?: string) {
     const companyId = this.tenantService.requireCompanyId();
@@ -1063,26 +1064,40 @@ export class PayrollService {
       ? this.businessDayKey(businessDayEdge(dateIso, 'start') ?? new Date())
       : this.businessDayKey(new Date());
 
-    const [accounts, plans, settings] = await Promise.all([
+    const [accounts, plans, settings, users] = await Promise.all([
       this.getAccounts(),
       this.planRepo.find({ where: { companyId } }),
       this.getSettings(),
+      this.userRepo.find({ where: { companyId } }),
     ]);
-    const rhythmByWorker = new Map(
-      plans.map((p) => [p.workerId, p.payoutRhythm]),
-    );
+    const planByWorker = new Map(plans.map((p) => [p.workerId, p]));
+    const userById = new Map(users.map((u) => [u.id, u]));
+    // Ritm MAOSH TURIDAN kelib chiqadi (qo'lda tanlangan istisno bo'lmasa).
+    // Maosh turi `resolveRates` dan — hisob-kitob ishlatadigan manba bilan
+    // bir xil, aks holda ro'yxatdagi «kunlik» hisobdagidan farq qilardi.
+    const rhythmOf = (workerId: string) => {
+      const plan = planByWorker.get(workerId) ?? null;
+      const user = userById.get(workerId);
+      const wageType = user
+        ? this.resolveRates(user, settings, plan).wageType
+        : (plan?.wageType ?? WageType.MONTHLY);
+      return {
+        rhythm: resolvePayoutRhythm({
+          planRhythm: plan?.payoutRhythm,
+          wageType,
+          workOnlyRhythm: settings.workOnlyPayoutRhythm,
+        }),
+        rhythmAuto:
+          !plan?.payoutRhythm || plan.payoutRhythm === PayoutRhythm.ON_DEMAND,
+      };
+    };
     const schedule = normalizePayoutSchedule({
       weekday: settings.payoutWeekday,
       dayOfMonth: settings.payoutDay,
     });
 
     const rows = accounts.rows
-      .map((r) => ({
-        ...r,
-        // Rejasi yo'q xodim — default ritm (oylik), `getCompensationPlan`
-        // bilan bir xil. Ro'yxatdan jimgina tushib qolmasin.
-        rhythm: rhythmByWorker.get(r.workerId) ?? PayoutRhythm.MONTHLY,
-      }))
+      .map((r) => ({ ...r, ...rhythmOf(r.workerId) }))
       .filter(
         (r) =>
           Number(r.balance) > 0.009 &&
@@ -1560,6 +1575,8 @@ export class PayrollService {
       settings.payoutWeekday = schedule.weekday;
       settings.payoutDay = schedule.dayOfMonth;
     }
+    if (dto.workOnlyPayoutRhythm !== undefined)
+      settings.workOnlyPayoutRhythm = dto.workOnlyPayoutRhythm;
     if (dto.closeReminderEnabled !== undefined)
       settings.closeReminderEnabled = dto.closeReminderEnabled;
     if (dto.autoCloseEnabled !== undefined)
@@ -1618,10 +1635,8 @@ export class PayrollService {
         companyId,
         workerId,
         wageType: base > 0 ? WageType.MONTHLY : WageType.NONE,
-        // Sozlanmagan xodim — bugungi xatti-harakat: oy yopilib, keyin
-        // to'lanadi. Ritmni haq TURIDAN taxmin qilmaymiz: kunlik tarif
-        // olib oyda bir marta yig'ib oladigan xodim ham bor.
-        payoutRhythm: PayoutRhythm.MONTHLY,
+        // «Maosh turiga qarab» — ritm `resolvePayoutRhythm` da chiqadi.
+        payoutRhythm: null,
         baseMonthly: worker.monthlySalary ?? '0',
         inheritRates: true,
         workRatesEnabled: !(base > 0),
@@ -2011,10 +2026,8 @@ export class PayrollService {
         companyId,
         workerId,
         wageType: base > 0 ? WageType.MONTHLY : WageType.NONE,
-        // Sozlanmagan xodim — bugungi xatti-harakat: oy yopilib, keyin
-        // to'lanadi. Ritmni haq TURIDAN taxmin qilmaymiz: kunlik tarif
-        // olib oyda bir marta yig'ib oladigan xodim ham bor.
-        payoutRhythm: PayoutRhythm.MONTHLY,
+        // «Maosh turiga qarab» — ritm `resolvePayoutRhythm` da chiqadi.
+        payoutRhythm: null,
         baseMonthly: worker.monthlySalary ?? '0',
         inheritRates: true,
         workRatesEnabled: !(base > 0),
@@ -2027,9 +2040,10 @@ export class PayrollService {
     const pct = (v?: number) => (v != null ? v.toFixed(3) : undefined);
 
     if (dto.wageType !== undefined) plan.wageType = dto.wageType;
-    // Ritm haq turidan MUSTAQIL: uni o'zgartirish birorta summani qayta
-    // hisoblamaydi, shuning uchun `recordBaseRateChange` ga ham tushmaydi.
-    if (dto.payoutRhythm !== undefined) plan.payoutRhythm = dto.payoutRhythm;
+    // Ritm birorta summani qayta hisoblamaydi, shuning uchun
+    // `recordBaseRateChange` ga ham tushmaydi. `null` = «Maosh turiga qarab».
+    if (dto.payoutRhythm !== undefined)
+      plan.payoutRhythm = dto.payoutRhythm ?? null;
     if (dto.baseMonthly !== undefined) plan.baseMonthly = num(dto.baseMonthly)!;
     if (dto.dailyRate !== undefined) plan.dailyRate = num(dto.dailyRate)!;
 

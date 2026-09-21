@@ -1,9 +1,9 @@
 export type PayModel = 'per_unit' | 'percent';
 export type WageType = 'monthly' | 'daily' | 'none';
 /**
- * Pul QACHON beriladi — haq turidan (`WageType`) mustaqil uchinchi o'q.
- * Hisob-kitobga tegmaydi: qoldiq baribir jonli, ritm faqat «bugun kimga
- * to'lash kerak» ro'yxatini tuzadi.
+ * Pul QACHON beriladi. Default maosh turidan kelib chiqadi, qo'lda tanlov
+ * faqat istisno uchun. Hisob-kitobga tegmaydi: ritm faqat «bugun kimga
+ * to'lash kerak» ro'yxatini tuzadi. `on_demand` — eski qiymat, tanlanmaydi.
  */
 export type PayoutRhythm =
   | 'daily'
@@ -41,6 +41,8 @@ export interface PayrollSettings {
   payoutWeekday: number;
   /** Oylik ritm kuni (qisqa oyda oxirgi kunga qisiladi). */
   payoutDay: number;
+  /** «Faqat ish» xodimlariga pul qachon (maosh turiga qarab qoldirilganlar). */
+  workOnlyPayoutRhythm: PayoutRhythm;
   /** O'tgan oy yopilmagan bo'lsa eslatma. */
   closeReminderEnabled: boolean;
   /** Tizim o'tgan oyni o'zi yopadi (moliyaviy yozuv yaratadi). */
@@ -109,8 +111,8 @@ export interface CompensationPlan {
   workerName: string;
   workerRole: WorkRole;
   wageType: WageType;
-  /** Pul qachon beriladi — haq turidan mustaqil. */
-  payoutRhythm: PayoutRhythm;
+  /** `null` — «Maosh turiga qarab» (default); qiymat faqat istisno uchun. */
+  payoutRhythm: PayoutRhythm | null;
   baseMonthly: string;
   dailyRate: string;
   inheritRates: boolean;
@@ -568,11 +570,12 @@ export interface WorkerActivityDaysResult {
 /**
  * «Bugun kimga to'lash kerak» — ro'yxatni RITM tuzadi, yopish emas.
  * Qoldiq allaqachon jonli, ya'ni pul berish uchun davrni yopish shart
- * emas. Qoldig'i musbat bo'lmagan xodim va `on_demand` ro'yxatga
- * kirmaydi.
+ * emas. Qoldig'i musbat bo'lmagan xodim ro'yxatga kirmaydi.
  */
 export interface PaydayRow extends EmployeeAccountRow {
   rhythm: PayoutRhythm;
+  /** Ritm maosh turidan chiqdimi (qo'lda tanlanmagan). */
+  rhythmAuto: boolean;
 }
 
 export interface PaydayResult {

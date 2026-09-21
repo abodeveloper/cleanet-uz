@@ -42,7 +42,6 @@ import {
   type CompensationServiceRate,
   type UpdateCompensationPlanInput,
   type WageType,
-  type PayoutRhythm,
   type PayModel,
   type ServiceRateRow,
   useBaseRateHistory,
@@ -51,6 +50,8 @@ import { addDaysIso, todayIso } from '@/modules/payroll/open-period';
 import {
   nextPayoutDay,
   PAYOUT_RHYTHMS,
+  resolvePayoutRhythm,
+  type SelectablePayoutRhythm,
 } from '@/modules/payroll/payout-rhythm';
 import {
   Select,
@@ -67,7 +68,8 @@ import { cn } from '@/lib/utils';
 
 type FormState = {
   wageType: WageType;
-  payoutRhythm: PayoutRhythm;
+  /** `'auto'` — «Maosh turiga qarab» (serverga `null`). */
+  payoutRhythm: SelectablePayoutRhythm | 'auto';
   baseMonthly: string;
   dailyRate: string;
   workRatesEnabled: boolean;
@@ -142,9 +144,11 @@ function formFromPlan(
   const workRatesOn = plan.workRatesEnabled !== false;
   return {
     wageType,
-    // Eski serverda maydon bo'lmasligi mumkin — default oylik, ya'ni
-    // bugungi xatti-harakat (oy yopilib, keyin to'lanadi).
-    payoutRhythm: plan.payoutRhythm ?? 'monthly',
+    // Qo'lda tanlanmagan (yoki eski «so'raganda») — maosh turiga qarab.
+    payoutRhythm:
+      plan.payoutRhythm && plan.payoutRhythm !== 'on_demand'
+        ? plan.payoutRhythm
+        : 'auto',
     baseMonthly: normalizeNumberInputValue(plan.baseMonthly),
     dailyRate: normalizeNumberInputValue(plan.dailyRate),
     workRatesEnabled: wageType === 'none' ? true : workRatesOn,
@@ -394,10 +398,18 @@ export function CompensationPlanDialog({
     data ? formFromPlan(data, paySpec.allowWageNone) : null,
   );
 
-  // Tanlangan ritmda keyingi to'lov kuni — jadval KORXONADA
-  // (`payroll_settings`), ritm esa xodimda.
-  const nextRhythmDay = form
-    ? nextPayoutDay(form.payoutRhythm, todayIso(), {
+  // AMALDAGI ritm: «Maosh turiga qarab» da maosh turidan (va «faqat ish»
+  // uchun korxona sozlamasidan) chiqadi — oynada aynan u ko'rsatiladi.
+  const effectiveRhythm = form
+    ? resolvePayoutRhythm({
+        planRhythm: form.payoutRhythm === 'auto' ? null : form.payoutRhythm,
+        wageType: form.wageType,
+        workOnlyRhythm: companySettings?.workOnlyPayoutRhythm,
+      })
+    : null;
+  // Keyingi to'lov kuni — jadval KORXONADA (`payroll_settings`).
+  const nextRhythmDay = effectiveRhythm
+    ? nextPayoutDay(effectiveRhythm, todayIso(), {
         weekday: companySettings?.payoutWeekday ?? 1,
         dayOfMonth: companySettings?.payoutDay ?? 5,
       })
@@ -576,8 +588,7 @@ export function CompensationPlanDialog({
       : undefined;
 
     const payload: UpdateCompensationPlanInput = {
-      // Ritm haq turidan MUSTAQIL — «faqat ish» xodimda ham saqlanadi.
-      payoutRhythm: form.payoutRhythm,
+      payoutRhythm: form.payoutRhythm === 'auto' ? null : form.payoutRhythm,
       wageType: workOnly
         ? 'none'
         : form.wageType === 'none'
@@ -691,50 +702,6 @@ export function CompensationPlanDialog({
                   ) : null}
                 </div>
               ) : null}
-
-              {/* TO'LOV RITMI — haq turidan MUSTAQIL o'q, shuning uchun
-                  «faqat ish» xodimda ham ko'rsatiladi. U birorta summani
-                  o'zgartirmaydi: qoldiq baribir jonli, ritm faqat kassirning
-                  «bugun kimga to'lash kerak» ro'yxatini tuzadi. */}
-              <Panel>
-                <PanelHead
-                  icon={CalendarClock}
-                  title={t('compensationPlan.payoutRhythm')}
-                  hint={t('compensationPlan.payoutRhythmHint')}
-                />
-                <div className="space-y-2 px-4 py-3.5">
-                  <Select
-                    value={form.payoutRhythm}
-                    onValueChange={(v) =>
-                      set({ payoutRhythm: v as PayoutRhythm })
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {PAYOUT_RHYTHMS.map((r) => (
-                        <SelectItem key={r} value={r}>
-                          {t(`compensationPlan.rhythm.${r}`)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    {t(`compensationPlan.rhythmHint.${form.payoutRhythm}`)}
-                  </p>
-                  {/* KEYINGI to'lov kuni — ritm nomi yolg'iz turganda
-                      («Oyda bir marta») odam korxona qaysi kunni
-                      tanlaganini eslab qolishi kerak bo'lardi. */}
-                  {nextRhythmDay ? (
-                    <p className="text-xs text-muted-foreground">
-                      {t('compensationPlan.rhythmNextDay', {
-                        date: formatDateAbsolute(nextRhythmDay),
-                      })}
-                    </p>
-                  ) : null}
-                </div>
-              </Panel>
 
               {form.wageType !== 'none' ? (
                 <Panel>
@@ -904,6 +871,59 @@ export function CompensationPlanDialog({
                   </div>
                 </Panel>
               ) : null}
+
+              {/* TO'LOV RITMI — maosh turi tanlovidan KEYIN: default «Maosh
+                  turiga qarab», ya'ni u yuqoridagi tanlovdan kelib chiqadi.
+                  «Faqat ish» xodimda ham ko'rsatiladi. Birorta summani
+                  o'zgartirmaydi — faqat «Bugun to'lanadi» ro'yxatini tuzadi. */}
+              <Panel>
+                <PanelHead
+                  icon={CalendarClock}
+                  title={t('compensationPlan.payoutRhythm')}
+                  hint={t('compensationPlan.payoutRhythmHint')}
+                />
+                <div className="space-y-2 px-4 py-3.5">
+                  <Select
+                    value={form.payoutRhythm}
+                    onValueChange={(v) =>
+                      set({
+                        payoutRhythm: v as SelectablePayoutRhythm | 'auto',
+                      })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="auto">
+                        {t('compensationPlan.rhythm.auto')}
+                      </SelectItem>
+                      {PAYOUT_RHYTHMS.map((r) => (
+                        <SelectItem key={r} value={r}>
+                          {t(`compensationPlan.rhythm.${r}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {form.payoutRhythm === 'auto' && effectiveRhythm
+                      ? t('compensationPlan.rhythmHint.auto', {
+                          rhythm: t(`compensationPlan.rhythm.${effectiveRhythm}`),
+                        })
+                      : t(`compensationPlan.rhythmHint.${form.payoutRhythm}`)}
+                  </p>
+                  {/* KEYINGI to'lov kuni — ritm nomi yolg'iz turganda
+                      («Oyda bir marta») odam korxona qaysi kunni
+                      tanlaganini eslab qolishi kerak bo'lardi. */}
+                  {nextRhythmDay ? (
+                    <p className="text-xs text-muted-foreground">
+                      {t('compensationPlan.rhythmNextDay', {
+                        date: formatDateAbsolute(nextRhythmDay),
+                      })}
+                    </p>
+                  ) : null}
+                </div>
+              </Panel>
 
               {showWorkRates &&
               (form.wageType === 'none' || form.workRatesEnabled) ? (

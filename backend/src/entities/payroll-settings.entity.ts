@@ -1,5 +1,6 @@
 import { Column, Entity, Index } from 'typeorm';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
+import { PayoutRhythm } from '../common/enums';
 
 /** Ish haqi hisoblash modeli. */
 export enum PayModel {
@@ -148,6 +149,21 @@ export class PayrollSettings extends BaseTenantEntity {
   /** Oylik ritm uchun: oyning kuni (qisqa oyda oxirgi kunga qisiladi). */
   @Column({ name: 'payout_day', type: 'int', default: 5 })
   payoutDay: number;
+
+  /**
+   * «Faqat ish» (dona/foiz) xodimlariga pul qachon beriladi — ritmi
+   * «Maosh turiga qarab» qoldirilgan xodimlar uchun. Kunlik va oylikda
+   * javob tabiiy (har kuni / oyda bir), bu yerda esa korxonaga qarab
+   * har xil. Default `monthly` — bugungi xatti-harakat.
+   */
+  @Column({
+    name: 'work_only_payout_rhythm',
+    type: 'enum',
+    enum: PayoutRhythm,
+    enumName: 'payroll_settings_work_only_payout_rhythm_enum',
+    default: PayoutRhythm.MONTHLY,
+  })
+  workOnlyPayoutRhythm: PayoutRhythm;
 
   /**
    * O'tgan oy yopilmagan bo'lsa eslatib turish.
