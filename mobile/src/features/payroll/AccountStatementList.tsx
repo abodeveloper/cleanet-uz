@@ -27,6 +27,8 @@ import {
   type StatementFilter,
   type StatementRow,
 } from '@/modules/payroll/account-statement';
+import { payTermsLines, payoutLine } from '@/modules/payroll/pay-terms';
+import type { CompensationPlan } from '@/modules/payroll/types';
 
 /** Tiyin ko'chirmada ishlatilmaydi — butun so'm. */
 const money = (v: number) => formatMoney(Math.round(v));
@@ -43,6 +45,7 @@ export function AccountStatementList({
   onMonthChange,
   onDelete,
   onCancel,
+  plan,
 }: {
   statement: AccountStatement;
   selfView?: boolean;
@@ -51,6 +54,8 @@ export function AccountStatementList({
   onDelete?: (row: StatementRow) => void;
   /** Rahbar: muhrlangan oy / tizim yozgan mukofot-jarimani bekor qilish. */
   onCancel?: (row: StatementRow) => void;
+  /** Maosh sharti — «nima uchun va qachon pul oladi». */
+  plan?: CompensationPlan | null;
 }) {
   const { t } = useTranslation();
   const { formatDate } = useFormatDate();
@@ -202,6 +207,39 @@ export function AccountStatementList({
             ? t(`payroll.receipt.${who}.workerOwesHint`)
             : t('payroll.statement.balanceHint')}
         </Text>
+      </Card>
+
+      {/* Maosh sharti — web bilan bir xil matn (`pay-terms.ts`). */}
+      <Card>
+        <Text variant="label" tone="muted">
+          {t('payroll.statement.terms.title')}
+        </Text>
+        {(() => {
+          const terms = plan
+            ? payTermsLines(plan, t, {
+                money: (v) => formatMoney(v),
+                number: (v) => formatNumber(v),
+                unitLabel: (u) =>
+                  (labels.serviceUnits as Record<string, string> | undefined)?.[u] ?? u,
+              })
+            : null;
+          return terms && terms.lines.length > 0 ? (
+            terms.lines.map((line) => (
+              <Text key={line} variant="body">
+                {line}
+              </Text>
+            ))
+          ) : (
+            <Text variant="body" tone="muted">
+              {t('payroll.statement.terms.unset')}
+            </Text>
+          );
+        })()}
+        {statement.payout ? (
+          <Text variant="caption" tone="muted">
+            {payoutLine(statement.payout, t, formatDate, locale !== 'en')}
+          </Text>
+        ) : null}
       </Card>
 
       {statement.pendingWork && statement.pendingWork.orders.length > 0 ? (

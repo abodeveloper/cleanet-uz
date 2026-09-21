@@ -1455,6 +1455,19 @@ export const en: TranslationSchema = {
       confirm: 'Cancel entry',
     },
     statement: {
+      terms: {
+        title: 'Pay terms',
+        baseMonthly: 'Monthly salary: {{amount}} / month',
+        baseDaily: 'Daily rate: {{amount}} / day',
+        serviceRates: 'Per work: {{list}}',
+        packRate: 'packaging {{rate}}/{{unit}}',
+        more: 'and {{count}} more services',
+        payout: 'Paid: {{rhythm}}',
+        next: 'next on {{date}}',
+        auto: 'by pay type',
+        edit: 'Edit terms',
+        unset: 'Pay terms not set',
+      },
       work: {
         title: 'Work pay',
         closedOrders: '{{count}} orders closed',

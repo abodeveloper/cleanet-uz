@@ -1465,6 +1465,19 @@ export const uzCyrl: TranslationSchema = {
       confirm: 'Бекор қилиш',
     },
     statement: {
+      terms: {
+        title: 'Маош шарти',
+        baseMonthly: 'Ойлик маош: {{amount}} / ой',
+        baseDaily: 'Кунлик ҳақ: {{amount}} / кун',
+        serviceRates: 'Иш бўйича: {{list}}',
+        packRate: 'қадоқлаш {{rate}}/{{unit}}',
+        more: 'ва яна {{count}} та хизмат',
+        payout: 'Пул берилади: {{rhythm}}',
+        next: 'кейингиси {{date}}',
+        auto: 'маош турига қараб',
+        edit: 'Шартни ўзгартириш',
+        unset: 'Маош шарти белгиланмаган',
+      },
       work: {
         title: 'Иш ҳақи',
         closedOrders: '{{count}} та буюртма ёпилди',

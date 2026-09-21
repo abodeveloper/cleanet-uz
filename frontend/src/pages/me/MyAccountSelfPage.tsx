@@ -2,7 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import { HandCoins } from 'lucide-react';
 import { PageHeader, LoadingState } from '@/components/common';
 import { AccountStatementView } from '@/components/payroll/AccountStatementView';
-import { useMyStatement } from '@/modules/payroll';
+import { useMyCompensationPlan, useMyStatement } from '@/modules/payroll';
 import { useTranslation } from '@/i18n';
 
 /**
@@ -14,6 +14,7 @@ export function MyAccountSelfPage() {
   const [params, setParams] = useSearchParams();
   const month = params.get('month') ?? undefined;
   const { data, isLoading, isFetching } = useMyStatement(month);
+  const { data: plan } = useMyCompensationPlan();
 
   const setMonth = (next: string) => {
     const p = new URLSearchParams(params);
@@ -38,6 +39,7 @@ export function MyAccountSelfPage() {
           isFetching={isFetching}
           month={month}
           onMonthChange={setMonth}
+          plan={plan}
           selfView
         />
       )}

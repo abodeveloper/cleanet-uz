@@ -9,9 +9,11 @@ import {
 import { RecordAdjustmentDialog } from '@/components/finance/RecordAdjustmentDialog';
 import { AccountStatementView } from '@/components/payroll/AccountStatementView';
 import { CancelAdjustmentDialog } from '@/components/payroll/CancelAdjustmentDialog';
+import { CompensationPlanDialog } from '@/components/payroll/CompensationPlanDialog';
 import { Button } from '@/components/ui/button';
 import {
   useAccountStatement,
+  useCompensationPlan,
   useDeletePayment,
   useDeleteAdjustment,
   useCancelAdjustment,
@@ -36,6 +38,8 @@ export function EmployeeAccountDetailPage() {
   const [params, setParams] = useSearchParams();
   const month = params.get('month') ?? undefined;
   const { data, isLoading, isFetching } = useAccountStatement(workerId, month);
+  const { data: plan } = useCompensationPlan(workerId);
+  const [planOpen, setPlanOpen] = useState(false);
   const del = useDeletePayment();
   const delAdj = useDeleteAdjustment();
   const cancelAdj = useCancelAdjustment();
@@ -141,6 +145,8 @@ export function EmployeeAccountDetailPage() {
             month={month}
             onMonthChange={setMonth}
             orderLinks
+            plan={plan}
+            onEditPlan={isAdmin ? () => setPlanOpen(true) : undefined}
             actions={{
               onEditPayout: canEditPayment
                 ? (row) => {
@@ -206,6 +212,13 @@ export function EmployeeAccountDetailPage() {
               workerRole={data.role}
             />
           ) : null}
+
+          <CompensationPlanDialog
+            workerId={planOpen ? data.workerId : null}
+            workerName={data.workerName}
+            open={planOpen}
+            onOpenChange={setPlanOpen}
+          />
 
           <CancelAdjustmentDialog
             target={cancelTarget}

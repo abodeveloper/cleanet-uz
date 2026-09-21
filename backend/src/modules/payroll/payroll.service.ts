@@ -1754,6 +1754,7 @@ export class PayrollService {
       // Faqat joriy oyda: bu «hozir qo'lda nima bor» degan savol.
       pendingWork:
         target === currentMonth ? await this.pendingWorkOf(workerId) : null,
+      payout: await this.payoutScheduleOf(workerId, todayKey),
       balance: Number(view.balance),
       reimbursable: Number(view.reimbursable),
       // Eng eski oy: xodim qo'shilgan oy YOKI eng eski yozuv (tizimga
@@ -1929,6 +1930,43 @@ export class PayrollService {
     return {
       total: roundMoney(orders.reduce((s, r) => s + r.amount, 0)),
       orders,
+    };
+  }
+
+  /**
+   * «Pul qachon beriladi» — ritm va KEYINGI kun. Hisob sahifasida xodim
+   * qanday maosh olishi bilan birga ko'rsatiladi: sahifaga kirgan odam
+   * avval shuni bilishi kerak. Server hisoblaydi — xodimning o'z sahifasi
+   * korxona to'lov sozlamasini o'qiy olmaydi.
+   */
+  private async payoutScheduleOf(workerId: string, todayKey: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    const worker = await this.userRepo.findOne({ where: { id: workerId, companyId } });
+    if (!worker) return null;
+    const [settings, plan] = await Promise.all([
+      this.getSettings(),
+      this.planRepo.findOne({ where: { companyId, workerId } }),
+    ]);
+    const rhythm = resolvePayoutRhythm({
+      planRhythm: plan?.payoutRhythm,
+      wageType: this.resolveRates(worker, settings, plan).wageType,
+      workOnlyRhythm: settings.workOnlyPayoutRhythm,
+    });
+    const schedule = normalizePayoutSchedule({
+      weekday: settings.payoutWeekday,
+      dayOfMonth: settings.payoutDay,
+    });
+    let nextDay: string | null = null;
+    for (let i = 0, k = todayKey; i < 400; i += 1, k = this.addDayKey(k, 1)) {
+      if (isPayoutDue(rhythm, k, schedule)) {
+        nextDay = k;
+        break;
+      }
+    }
+    return {
+      rhythm,
+      auto: !plan?.payoutRhythm || plan.payoutRhythm === PayoutRhythm.ON_DEMAND,
+      nextDay,
     };
   }
 

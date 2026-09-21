@@ -188,6 +188,13 @@ export interface AccountStatement {
    * Qoldiqqa KIRMAYDI: haq buyurtma yopilgan kuni aniq summa bilan tushadi.
    */
   pendingWork?: { total: number; orders: PendingWorkOrder[] } | null;
+  /** Pul qachon beriladi — server hisoblaydi (ritm + keyingi kun). */
+  payout?: {
+    rhythm: 'daily' | 'weekly' | 'semi_monthly' | 'monthly';
+    /** Maosh turiga qarab (qo'lda tanlanmagan). */
+    auto: boolean;
+    nextDay: string | null;
+  } | null;
   workerId: string;
   workerName: string;
   role: string;

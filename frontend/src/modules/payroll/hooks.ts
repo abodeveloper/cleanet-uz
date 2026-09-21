@@ -73,6 +73,9 @@ export function useUpdateCompensationPlan(workerId: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [KEY, 'plan', workerId] });
       qc.invalidateQueries({ queryKey: [KEY, 'preview'] });
+      // Tarif qoldiqqa ta'sir qiladi — hisob va ko'chirma ham yangilansin.
+      qc.invalidateQueries({ queryKey: [KEY, 'account'] });
+      qc.invalidateQueries({ queryKey: [KEY, 'accounts'] });
       qc.invalidateQueries({ queryKey: queryKeys.users.all });
       appToast.success('toast.payroll.planSaved');
     },

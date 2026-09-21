@@ -836,6 +836,17 @@ buyurtma summasi o'zgarishi yoki buyum qaytishi mumkin. Qoidalar
 hisob-kitob bilan bir xil: `resolveRates` + `logMeasureAndEarn`,
 to'lanmagan ish, operatorning minimal summa sharti.
 
+**«Maosh sharti» — hisob sahifasining boshida.** Qoldiq ostida xodim
+qanday maosh olishi (asosiy: oylik/kunlik; ish: sexda xizmat tariflari,
+haydovchi/operatorda foiz) va pul QACHON berilishi (ritm + keyingi kun,
+server hisoblaydi — `getStatement` → `payout`, chunki xodim korxona to'lov
+sozlamasini o'qiy olmaydi). Rahbarda «Shartni o'zgartirish» →
+`CompensationPlanDialog`; saqlanganda hisob ham yangilanadi (tarif
+qoldiqqa ta'sir qiladi). Matn bitta joyda: `modules/payroll/pay-terms.ts`
+(`payTermsLines`, `payoutLine`) — web va mobil. Ilgari sahifaga kirgan
+rahbar «bu odam oylikdami, ishbaymi?» ni bilish uchun xodim kartasiga
+o'tishi kerak edi. Guard: `modules/payroll/pay-terms.spec.ts`.
+
 **Katta raqam — HOZIRGI qoldiq, oy raqamlari — faqat tanlangan oy.**
 Ikkalasi bitta kartada turganda foydalanuvchi «bu faqat shu oynikimi yoki
 hisobidagi pulmi?» deb so'ragan. Shuning uchun katta raqam yolg'iz turadi

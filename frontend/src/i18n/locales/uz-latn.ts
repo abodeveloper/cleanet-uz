@@ -1469,6 +1469,19 @@ export const uzLatn = {
       confirm: 'Bekor qilish',
     },
     statement: {
+      terms: {
+        title: 'Maosh sharti',
+        baseMonthly: 'Oylik maosh: {{amount}} / oy',
+        baseDaily: 'Kunlik haq: {{amount}} / kun',
+        serviceRates: 'Ish bo‘yicha: {{list}}',
+        packRate: 'qadoqlash {{rate}}/{{unit}}',
+        more: 'va yana {{count}} ta xizmat',
+        payout: 'Pul beriladi: {{rhythm}}',
+        next: 'keyingisi {{date}}',
+        auto: 'maosh turiga qarab',
+        edit: 'Shartni o‘zgartirish',
+        unset: 'Maosh sharti belgilanmagan',
+      },
       work: {
         title: 'Ish haqi',
         closedOrders: '{{count}} ta buyurtma yopildi',

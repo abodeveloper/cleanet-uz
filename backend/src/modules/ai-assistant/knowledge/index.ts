@@ -846,7 +846,10 @@ menyusi «⋯»):
   xodim o‘sha pulni qaytarishi kerak bo‘ladi.
 Kassa kuni qulfi faqat naqd berilgan mukofotga taalluqli.
 Xodim hisobi — OYLIK KO‘CHIRMA (bank ko‘chirmasi kabi): tepada bitta
-raqam («Bu xodimga beriladi» / «Sizga beriladi»), ostida oy bo‘yicha
+raqam («Bu xodimga beriladi» / «Sizga beriladi») va uning ostida «Maosh
+sharti» — xodim qanday maosh olishi (oylik / kunlik / faqat ish, ish
+tariflari yoki foizlari) va pul qachon berilishi (ritm + keyingi kun).
+Rahbar u yerdan «Shartni o‘zgartirish» ni ochadi. Undan keyin ostida oy bo‘yicha
 kunma-kun qatorlar va har kun oxiridagi qoldiq. Qatorlar faqat besh xil:
 «Ish» (o‘sha kuni yopilgan buyurtmalar: m², dona, buyurtma, olib
 kelish/yetkazish + kunlik tarif), «Oylik maosh» (oklad kunlarga

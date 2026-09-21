@@ -1456,6 +1456,19 @@ export const ru: TranslationSchema = {
       confirm: 'Отменить',
     },
     statement: {
+      terms: {
+        title: 'Условия оплаты',
+        baseMonthly: 'Оклад: {{amount}} в месяц',
+        baseDaily: 'Дневная ставка: {{amount}} в день',
+        serviceRates: 'За работу: {{list}}',
+        packRate: 'упаковка {{rate}}/{{unit}}',
+        more: 'и ещё услуг: {{count}}',
+        payout: 'Выплата: {{rhythm}}',
+        next: 'следующая {{date}}',
+        auto: 'по типу оплаты',
+        edit: 'Изменить условия',
+        unset: 'Условия оплаты не заданы',
+      },
       work: {
         title: 'Оплата за работу',
         closedOrders: 'закрыто заказов: {{count}}',

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMyStatement } from '@/modules/payroll';
+import { useMyCompensationPlan, useMyStatement } from '@/modules/payroll';
 import { AccountStatementList } from '~/features/payroll/AccountStatementList';
 import { Screen, ScreenHeader, SkeletonList, Text } from '~/components/ui';
 import { useTranslation } from '~/i18n';
@@ -12,6 +12,7 @@ export default function MyAccountScreen() {
   const { t } = useTranslation();
   const [month, setMonth] = useState<string | undefined>(undefined);
   const { data, isLoading, refetch, isRefetching } = useMyStatement(month);
+  const { data: plan } = useMyCompensationPlan();
 
   return (
     <>
@@ -25,6 +26,7 @@ export default function MyAccountScreen() {
             <AccountStatementList
               statement={data}
               selfView
+              plan={plan}
               onMonthChange={setMonth}
             />
             <Text variant="caption" tone="muted">

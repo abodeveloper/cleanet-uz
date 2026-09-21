@@ -13,6 +13,7 @@ import type {
 } from '@/modules/payroll';
 import {
   useAccountStatement,
+  useCompensationPlan,
   useCancelAdjustment,
   useDeleteAdjustment,
   useDeletePayment,
@@ -56,6 +57,7 @@ export default function EmployeeAccountScreen() {
     workerId,
     month,
   );
+  const { data: plan } = useCompensationPlan(workerId);
 
   const [sheet, setSheet] = useState<
     null | 'payment' | 'bonus' | 'penalty'
@@ -134,6 +136,7 @@ export default function EmployeeAccountScreen() {
       >
         <AccountStatementList
           statement={data}
+          plan={plan}
           onMonthChange={setMonth}
           // Xato kiritilgan to'lov yoki tuzatishni faqat rahbar o'chiradi.
           onDelete={isAdmin ? setRemoveTarget : undefined}
