@@ -1524,6 +1524,10 @@ export const en: TranslationSchema = {
       },
       pending: {
         title: 'Awaiting order completion',
+        orders: '{{count}} orders',
+        subtitle: 'Credited on the day the order closes',
+        subtitleSelf: 'Credited to you on the day the order closes',
+        amountNote: 'Estimate · not in balance',
         count: '{{count}} orders not closed yet',
         estimate: 'about {{amount}}',
         hint: 'Work is done but the order is not closed yet. The exact amount is credited on the day the order closes — not in the balance yet.',

@@ -647,15 +647,20 @@ export function AccountStatementView({
                     return (
                       <li
                         key={row.id ?? `${row.kind}-${i}`}
+                        aria-expanded={expandable ? isOpen : undefined}
+                        // Ochiq qator JOYIDA ochiladi: tepasi sarlavha (bosilsa
+                        // yopiladi), ostida to'liq kenglikda tana — alohida
+                        // karta emas (foydalanuvchi: «card qilib qisma»).
+                      >
+                      <div>
+                      <div
                         className={cn(
                           'flex items-start gap-3 px-4 py-3',
                           expandable && 'cursor-pointer transition-colors',
-                          // Ochiq qatorda hover YO'Q — aks holda ichidagi tafsilot
-                          // bilan birga bo'yalib, hammasi qo'shilib ketardi.
                           expandable && !isOpen && 'hover:bg-muted/30',
+                          isOpen && 'bg-muted/30',
                         )}
                         onClick={expandable ? () => toggleRow(rowKey) : undefined}
-                        aria-expanded={expandable ? isOpen : undefined}
                       >
                         <span
                           className={cn(
@@ -704,19 +709,67 @@ export function AccountStatementView({
                               ) : null}
                             </span>
                           </div>
-                          {summary && !(isOpen && row.kind !== 'work') ? (
+                          {/* Ochiqda izoh tanada bor bo'lsa sarlavhada takrorlanmaydi. */}
+                          {summary &&
+                          !(
+                            isOpen &&
+                            details.some((x) => x.value.toLowerCase() === summary.toLowerCase())
+                          ) ? (
                             <p className="mt-0.5 truncate text-xs leading-snug text-muted-foreground">
                               {summary}
                             </p>
                           ) : null}
 
+                          {canReimburse ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="mt-2 h-7 px-2.5 text-xs"
+                              onClick={() => actions.onReimburse!(row.remainingDue!)}
+                            >
+                              {t('payroll.statement.actions.reimburse')}
+                            </Button>
+                          ) : null}
+                        </div>
+                        {menu.length > 0 ? (
+                          <div onClick={(e) => e.stopPropagation()}>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="-mr-2 -mt-1 size-8 shrink-0 text-muted-foreground"
+                                aria-label={t('payroll.statement.actions.menu')}
+                              >
+                                <MoreVertical className="size-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {menu.map((item) => (
+                                <DropdownMenuItem
+                                  key={item.key}
+                                  onClick={item.run}
+                                  className={cn(item.danger && 'text-red-600 focus:text-red-600')}
+                                >
+                                  <item.icon className="size-4" />
+                                  {item.label}
+                                </DropdownMenuItem>
+                              ))}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                          </div>
+                        ) : hasRowActions ? (
+                          // Menyusiz qatorda ham joy qoldiriladi — summalar bir ustunda tursin.
+                          <span aria-hidden className="-mr-2 size-8 shrink-0" />
+                        ) : null}
+                      </div>
+                      {isOpen ? (
+                        // TANA — sarlavhadan chiziq bilan ajratilgan.
+                        <div className="border-t border-dashed border-border/60 bg-muted/15 py-3 pl-14 pr-4">
                           {isOpen && row.kind !== 'work' ? (
                             // Tafsilot — har ma'lumot ikonkali alohida kartochkada
                             // (tepadagi «Maosh turi» kartochkalari uslubida).
-                            <dl
-                              className="mt-2.5 grid gap-2 sm:grid-cols-2 xl:grid-cols-3"
-                              onClick={(e) => e.stopPropagation()}
-                            >
+                            <dl className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                               {details.map((x) => {
                                 const DIcon = DETAIL_ICON[x.key];
                                 return (
@@ -743,50 +796,11 @@ export function AccountStatementView({
 
                           {row.kind === 'work' && isOpen ? (
                             // Ochilganda HAMMA tafsilot shu yerda — alohida oyna kerak emas.
-                            <div className="mt-2.5" onClick={(e) => e.stopPropagation()}>
-                              <WorkOrderCards orders={row.orderRefs ?? []} links={orderLinks} />
-                            </div>
-                          ) : null}
-                          {canReimburse ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="mt-2 h-7 px-2.5 text-xs"
-                              onClick={() => actions.onReimburse!(row.remainingDue!)}
-                            >
-                              {t('payroll.statement.actions.reimburse')}
-                            </Button>
+                            <WorkOrderCards orders={row.orderRefs ?? []} links={orderLinks} />
                           ) : null}
                         </div>
-                        {menu.length > 0 ? (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="-mr-2 -mt-1 size-8 shrink-0 text-muted-foreground"
-                                aria-label={t('payroll.statement.actions.menu')}
-                              >
-                                <MoreVertical className="size-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              {menu.map((item) => (
-                                <DropdownMenuItem
-                                  key={item.key}
-                                  onClick={item.run}
-                                  className={cn(item.danger && 'text-red-600 focus:text-red-600')}
-                                >
-                                  <item.icon className="size-4" />
-                                  {item.label}
-                                </DropdownMenuItem>
-                              ))}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        ) : hasRowActions ? (
-                          // Menyusiz qatorda ham joy qoldiriladi — summalar bir ustunda tursin.
-                          <span aria-hidden className="-mr-2 size-8 shrink-0" />
-                        ) : null}
+                      ) : null}
+                      </div>
                       </li>
                     );
                   })}
@@ -965,7 +979,8 @@ function PendingWorkCard({
         </span>
       </button>
       {open ? (
-        <div className="px-4 pb-4">
+        // Tana — joyida, sarlavhadan chiziq bilan ajratilgan (hisob qatorlari kabi).
+        <div className="border-t border-dashed border-amber-300/60 px-4 py-3 dark:border-amber-800/50">
           <WorkOrderCards
             orders={pending.orders}
             links={links}
