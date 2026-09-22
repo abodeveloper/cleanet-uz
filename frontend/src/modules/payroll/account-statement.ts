@@ -227,8 +227,6 @@ export interface AccountStatement {
   /** Pul qachon beriladi — server hisoblaydi (ritm + keyingi kun). */
   payout?: {
     rhythm: 'daily' | 'weekly' | 'semi_monthly' | 'monthly';
-    /** Maosh turiga qarab (qo'lda tanlanmagan). */
-    auto: boolean;
     nextDay: string | null;
   } | null;
   workerId: string;
@@ -386,4 +384,22 @@ export function workDetailFormula(
     core += ` × ${f.share(Math.round(d.share * 1000) / 10)}`;
   }
   return core;
+}
+
+/**
+ * Berilgan pul AVANSmi — oylikchi (to'lov kuni bor) xodimga to'lov kunidan
+ * oldin berilgan pul: ishlab topilgan pul emas, oylikdan ushlab qolinadi.
+ * Kunlikda avans tushunchasi yo'q — ishlagani darhol beriladi. Web va mobil
+ * shu funksiyani chaqiradi.
+ */
+export function isAdvancePayout(
+  row: Pick<StatementRow, 'kind' | 'paymentType'>,
+  payout: { rhythm: string } | null | undefined,
+): boolean {
+  return (
+    row.kind === 'payout' &&
+    row.paymentType === 'advance' &&
+    !!payout &&
+    payout.rhythm !== 'daily'
+  );
 }

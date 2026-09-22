@@ -67,29 +67,26 @@ export function clampDayOfMonth(dayOfMonth: number, dayKey: string): number {
 }
 
 /**
- * Xodimning AMALDAGI ritmi.
+ * Xodimning ritmi — FAQAT maosh turidan, xodimga alohida sozlanmaydi.
  *
- * Default — «Maosh turiga qarab» (`planRhythm = null`): kunlik ishchi
- * pulini har kuni, oylikchi oyda bir marta oladi. Bu deyarli har doim
- * shunday va ilgari rahbar har bir kunlik xodimga ritmni QO'LDA
- * qo'yishi kerak edi (default hammaga «oyda bir marta» edi) — mantiqsiz.
- * Qo'lda tanlov faqat ISTISNO uchun: kunlik ishlab pulini oyda bir yig'ib
- * oladigan odam.
+ * - Kunlik → istalgan kuni (har kuni yoki 2–3 kunligini birdan): ishlagan
+ *   puli darhol beriladi, shuning uchun «Bugun to'lanadi» da har kuni.
+ * - Oylik (va oylik + ish) → oyda bir marta, korxonaning to'lov kunida.
+ *   Undan oldin berilgan pul — AVANS (ishlab topilgan pul emas).
+ * - Faqat ish (dona/foiz) → tabiiy javob yo'q, KORXONA sozlamasi
+ *   (`payroll_settings.work_only_payout_rhythm`).
  *
- * «Faqat ish» (dona/foiz) xodimida tabiiy javob yo'q — korxonaga qarab
- * har xil, shuning uchun u KORXONA sozlamasidan
- * (`payroll_settings.work_only_payout_rhythm`).
- *
- * Eski `on_demand` qiymati ham «maosh turiga qarab» deb o'qiladi.
+ * Ilgari har xodimga qo'lda ritm tanlanardi («Odatdagidek / Har kuni /
+ * Haftada …»): oylikchiga «Har kuni» qo'yish mumkin edi — ma'nosiz, va
+ * foydalanuvchi «oylik xodimga kunlik pul berolmayman-ku» deb ko'rsatgan.
+ * `compensation_plans.payout_rhythm` ustuni endi O'QILMAYDI
+ * (migratsiya `1792090000000-PayoutRhythmFromWageType` uni tozalagan).
  */
 export function resolvePayoutRhythm(input: {
-  planRhythm: PayoutRhythm | null | undefined;
   /** 'monthly' | 'daily' | 'none' (`WageType`). */
   wageType: string;
   workOnlyRhythm: PayoutRhythm | null | undefined;
 }): PayoutRhythm {
-  const manual = input.planRhythm;
-  if (manual && manual !== PayoutRhythm.ON_DEMAND) return manual;
   if (input.wageType === 'daily') return PayoutRhythm.DAILY;
   if (input.wageType === 'monthly') return PayoutRhythm.MONTHLY;
   const workOnly = input.workOnlyRhythm;

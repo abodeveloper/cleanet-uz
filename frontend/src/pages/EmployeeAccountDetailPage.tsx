@@ -193,6 +193,7 @@ export function EmployeeAccountDetailPage() {
             }}
             workerId={data.workerId}
             workerName={data.workerName}
+            payout={data.payout ?? null}
             balance={data.balance}
             reimbursable={data.reimbursable}
             payment={editPayment}

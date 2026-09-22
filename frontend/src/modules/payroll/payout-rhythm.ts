@@ -28,10 +28,8 @@ export const DEFAULT_PAYOUT_SCHEDULE: PayoutSchedule = {
 };
 
 /**
- * Qo'lda tanlash mumkin bo'lgan ritmlar — ekran tartibida. Xodim
- * rejasida bundan oldin «Maosh turiga qarab» (`null`) turadi va u
- * default. Eski `on_demand` tanlanmaydi: istalgan xodimga istalgan kuni
- * pul berish baribir mumkin, u faqat «ro'yxatda chiqmasin» degani edi.
+ * Ritmlar ro'yxati — faqat KORXONA sozlamasida («faqat ish» xodimlari
+ * uchun). Xodimga alohida ritm tanlanmaydi. Eski `on_demand` yo'q.
  */
 export const PAYOUT_RHYTHMS: SelectablePayoutRhythm[] = [
   'daily',
@@ -43,17 +41,15 @@ export const PAYOUT_RHYTHMS: SelectablePayoutRhythm[] = [
 export type SelectablePayoutRhythm = Exclude<PayoutRhythm, 'on_demand'>;
 
 /**
- * Xodimning AMALDAGI ritmi — backend `resolvePayoutRhythm` ning ko'zgusi.
- * Qo'lda tanlangan istisno bo'lmasa maosh turidan: kunlik — har kuni,
- * oylik — oyda bir marta, «faqat ish» — korxona sozlamasidan.
+ * Xodimning ritmi — backend `resolvePayoutRhythm` ning ko'zgusi. FAQAT
+ * maosh turidan: kunlik — istalgan kuni, oylik — oyda bir marta (undan
+ * oldingisi avans), «faqat ish» — korxona sozlamasi. Xodimga alohida
+ * sozlanmaydi.
  */
 export function resolvePayoutRhythm(input: {
-  planRhythm: PayoutRhythm | null | undefined;
   wageType: string;
   workOnlyRhythm: PayoutRhythm | null | undefined;
 }): SelectablePayoutRhythm {
-  const manual = input.planRhythm;
-  if (manual && manual !== 'on_demand') return manual;
   if (input.wageType === 'daily') return 'daily';
   if (input.wageType === 'monthly') return 'monthly';
   const workOnly = input.workOnlyRhythm;

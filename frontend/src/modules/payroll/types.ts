@@ -589,8 +589,6 @@ export interface WorkerActivityDaysResult {
  */
 export interface PaydayRow extends EmployeeAccountRow {
   rhythm: PayoutRhythm;
-  /** Ritm maosh turidan chiqdimi (qo'lda tanlanmagan). */
-  rhythmAuto: boolean;
 }
 
 export interface PaydayResult {

@@ -44,20 +44,22 @@ describe("to'lov ritmi (web/mobil ko'zgusi)", () => {
   });
 
   it('maosh turiga qarab: kunlik — har kuni, oylik — oyda bir marta', () => {
-    const base = { planRhythm: null, workOnlyRhythm: 'weekly' as const };
+    const base = { workOnlyRhythm: 'weekly' as const };
     expect(resolvePayoutRhythm({ ...base, wageType: 'daily' })).toBe('daily');
     expect(resolvePayoutRhythm({ ...base, wageType: 'monthly' })).toBe(
       'monthly',
     );
     // «Faqat ish» — korxona sozlamasidan.
     expect(resolvePayoutRhythm({ ...base, wageType: 'none' })).toBe('weekly');
-    // Qo'lda tanlangan istisno ustun, eski «so'raganda» avtomatikka qaytadi.
-    expect(
-      resolvePayoutRhythm({ ...base, planRhythm: 'monthly', wageType: 'daily' }),
-    ).toBe('monthly');
-    expect(
-      resolvePayoutRhythm({ ...base, planRhythm: 'on_demand', wageType: 'daily' }),
-    ).toBe('daily');
+  });
+
+  it('xodimga alohida ritm tanlovi YO‘Q — reja oynasida ham, so‘rovda ham', () => {
+    const dialog = readFileSync(
+      join(__dirname, '../../components/payroll/CompensationPlanDialog.tsx'),
+      'utf8',
+    );
+    expect(dialog).not.toMatch(/payoutRhythm:|PAYOUT_RHYTHMS/);
+    expect(dialog).toMatch(/compensationPlan\.rhythmBy\./);
   });
 
   it('keyingi to‘lov kuni topiladi (bugun ham bo‘lishi mumkin)', () => {
@@ -81,5 +83,25 @@ describe("to'lov ritmi (web/mobil ko'zgusi)", () => {
     // «ko'rinmas» ritm; ortiqchasi — server rad etadigan tanlov.
     expect(values.sort()).toEqual([...PAYOUT_RHYTHMS].sort());
     expect(PAYOUT_RHYTHMS).not.toContain('on_demand' as never);
+  });
+});
+
+describe('avans — faqat oylikchida', () => {
+  it('to‘lov kuni bor xodimga avans turidagi pul «Avans», kunlikda — oddiy «Berildi»', async () => {
+    const { isAdvancePayout } = await import('./account-statement');
+    const row = { kind: 'payout' as const, paymentType: 'advance' };
+    expect(isAdvancePayout(row, { rhythm: 'monthly' })).toBe(true);
+    expect(isAdvancePayout(row, { rhythm: 'daily' })).toBe(false);
+    expect(isAdvancePayout({ ...row, paymentType: 'settlement' }, { rhythm: 'monthly' })).toBe(false);
+  });
+
+  it('to‘lov oynasi tanlovni maosh turidan quradi — «Hisob-kitob» tanlovi yo‘q', () => {
+    const dialog = readFileSync(
+      join(__dirname, '../../components/finance/RecordEmployeePaymentDialog.tsx'),
+      'utf8',
+    );
+    expect(dialog).toMatch(/kindAdvance/);
+    expect(dialog).toMatch(/kindSalary/);
+    expect(dialog).not.toMatch(/payroll\.accounts\.settlement'/);
   });
 });

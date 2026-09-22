@@ -277,17 +277,6 @@ export class UpdateCompensationPlanDto {
   @IsEnum(WageType)
   wageType?: WageType;
 
-  @ApiPropertyOptional({
-    enum: SELECTABLE_PAYOUT_RHYTHMS,
-    nullable: true,
-    description:
-      "Pul qachon beriladi. null — «Maosh turiga qarab» (default); qiymat faqat istisno uchun",
-  })
-  @IsOptional()
-  @ValidateIf((_, v) => v !== null)
-  @IsIn(SELECTABLE_PAYOUT_RHYTHMS)
-  payoutRhythm?: PayoutRhythm | null;
-
   @ApiPropertyOptional({ description: 'Oylik baza (oklad)' })
   @IsOptional()
   @Type(() => Number)

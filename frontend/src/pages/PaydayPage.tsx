@@ -14,6 +14,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { usePayday, type PaydayRow } from '@/modules/payroll';
+import { todayIso } from '@/modules/payroll/open-period';
 import { formatMoney } from '@/lib/utils';
 import { roleToneClass } from '@/lib/role-tone';
 import { useTranslation, useFormatDate } from '@/i18n';
@@ -155,6 +156,8 @@ export function PaydayPage() {
           workerName={payRow.workerName}
           balance={Number(payRow.balance)}
           reimbursable={Number(payRow.reimbursable)}
+          // Ro'yxatdagilar BUGUN to'lanadi — oylikchida bu oylik, avans emas.
+          payout={{ rhythm: payRow.rhythm, nextDay: todayIso() }}
         />
       ) : null}
     </div>

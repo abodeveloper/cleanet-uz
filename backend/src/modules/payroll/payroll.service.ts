@@ -462,7 +462,6 @@ export class PayrollService {
     return {
       workerId: plan.workerId,
       wageType: plan.wageType,
-      payoutRhythm: plan.payoutRhythm,
       baseMonthly: plan.baseMonthly,
       dailyRate: plan.dailyRate,
       inheritRates: plan.inheritRates,
@@ -1526,7 +1525,7 @@ export class PayrollService {
     ]);
     const planByWorker = new Map(plans.map((p) => [p.workerId, p]));
     const userById = new Map(users.map((u) => [u.id, u]));
-    // Ritm MAOSH TURIDAN kelib chiqadi (qo'lda tanlangan istisno bo'lmasa).
+    // Ritm FAQAT maosh turidan kelib chiqadi (`resolvePayoutRhythm`).
     // Maosh turi `resolveRates` dan — hisob-kitob ishlatadigan manba bilan
     // bir xil, aks holda ro'yxatdagi «kunlik» hisobdagidan farq qilardi.
     const rhythmOf = (workerId: string) => {
@@ -1537,12 +1536,9 @@ export class PayrollService {
         : (plan?.wageType ?? WageType.MONTHLY);
       return {
         rhythm: resolvePayoutRhythm({
-          planRhythm: plan?.payoutRhythm,
           wageType,
           workOnlyRhythm: settings.workOnlyPayoutRhythm,
         }),
-        rhythmAuto:
-          !plan?.payoutRhythm || plan.payoutRhythm === PayoutRhythm.ON_DEMAND,
       };
     };
     const schedule = normalizePayoutSchedule({
@@ -2149,7 +2145,6 @@ export class PayrollService {
       this.planRepo.findOne({ where: { companyId, workerId } }),
     ]);
     const rhythm = resolvePayoutRhythm({
-      planRhythm: plan?.payoutRhythm,
       wageType: this.resolveRates(worker, settings, plan).wageType,
       workOnlyRhythm: settings.workOnlyPayoutRhythm,
     });
@@ -2164,11 +2159,7 @@ export class PayrollService {
         break;
       }
     }
-    return {
-      rhythm,
-      auto: !plan?.payoutRhythm || plan.payoutRhythm === PayoutRhythm.ON_DEMAND,
-      nextDay,
-    };
+    return { rhythm, nextDay };
   }
 
   /** Buyurtma konteksti — haydovchi/operator jadvali uchun (statistika kabi). */
@@ -3053,10 +3044,6 @@ export class PayrollService {
     const pct = (v?: number) => (v != null ? v.toFixed(3) : undefined);
 
     if (dto.wageType !== undefined) plan.wageType = dto.wageType;
-    // Ritm birorta summani qayta hisoblamaydi, shuning uchun
-    // `recordBaseRateChange` ga ham tushmaydi. `null` = «Maosh turiga qarab».
-    if (dto.payoutRhythm !== undefined)
-      plan.payoutRhythm = dto.payoutRhythm ?? null;
     if (dto.baseMonthly !== undefined) plan.baseMonthly = num(dto.baseMonthly)!;
     if (dto.dailyRate !== undefined) plan.dailyRate = num(dto.dailyRate)!;
 

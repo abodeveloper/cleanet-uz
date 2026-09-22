@@ -45,6 +45,7 @@ import {
   filterStatementDays,
   formatDayKeyRange,
   PERIOD_ALL,
+  isAdvancePayout,
   periodColumns,
   sumColumns,
   type PeriodMonth,
@@ -150,6 +151,8 @@ export function AccountStatementView({
   if (!statement) return <LoadingState />;
 
   const who = selfView ? 'self' : 'staff';
+  // Oylikchi (to'lov kuni bor) — pul shu kungacha «beriladi» emas.
+  const scheduledPayout = !!statement.payout && statement.payout.rhythm !== 'daily';
   const balance = statement.balance;
   const outcome =
     Math.abs(balance) < 0.01
@@ -240,8 +243,17 @@ export function AccountStatementView({
         };
       case 'payout':
         return {
-          title: t('payroll.statement.rows.payout'),
+          // Oylikchida to'lov kunidan oldin berilgan pul — AVANS (ishlab
+          // topilgan pul emas, oylikdan ushlab qolinadi). Kunlikda avans
+          // tushunchasi yo'q — ishlagani darhol beriladi.
+          title:
+            isAdvancePayout(row, statement.payout)
+              ? t('payroll.statement.rows.advance')
+              : t('payroll.statement.rows.payout'),
           meta: [
+            isAdvancePayout(row, statement.payout)
+              ? t('payroll.statement.rows.advanceMeta')
+              : '',
             row.paymentType === 'reimbursement'
               ? t('payroll.statement.meta.reimbursementPayout')
               : '',
@@ -327,7 +339,11 @@ export function AccountStatementView({
       {/* Bitta javob: HOZIR qancha — barcha oylar bo'yicha. */}
       <div className="rounded-2xl border border-border/60 bg-card px-5 py-4 shadow-[var(--shadow-card)]">
         <p className="text-sm text-muted-foreground">
-          {t(`payroll.receipt.${who}.${outcome}`)}
+          {outcome === 'companyOwes' && scheduledPayout && statement.payout?.nextDay
+            ? t(`payroll.receipt.${who}.companyOwesOn`, {
+                date: formatDateAbsolute(statement.payout.nextDay),
+              })
+            : t(`payroll.receipt.${who}.${outcome}`)}
         </p>
         <p
           className={cn(
@@ -340,7 +356,9 @@ export function AccountStatementView({
         <p className="mt-1 text-xs text-muted-foreground">
           {outcome === 'workerOwes'
             ? t(`payroll.receipt.${who}.workerOwesHint`)
-            : t('payroll.statement.balanceHint')}
+            : scheduledPayout
+              ? t('payroll.statement.balanceHintScheduled')
+              : t('payroll.statement.balanceHint')}
         </p>
         {/* «Qanday maoshda ishlaydi» — tab almashtirmasdan ham ko'rinsin. */}
         {plan || statement.payout ? (

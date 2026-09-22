@@ -70,8 +70,6 @@ export type UpdateServiceRatesInput = {
 }[];
 
 export interface UpdateCompensationPlanInput {
-  /** `null` — «Maosh turiga qarab». */
-  payoutRhythm?: PayoutRhythm | null;
   wageType?: WageType;
   baseMonthly?: number;
   dailyRate?: number;

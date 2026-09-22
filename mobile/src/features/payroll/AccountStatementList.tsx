@@ -22,6 +22,7 @@ import {
   unitKey,
   salaryBlocks,
   daysWithoutSalary,
+  isAdvancePayout,
   type WorkLine,
   type AccountStatement,
   type StatementFilter,
@@ -176,8 +177,14 @@ export function AccountStatementList({
         };
       case 'payout':
         return {
-          title: t('payroll.statement.rows.payout'),
+          // Oylikchida to'lov kunidan oldingi pul — avans (web bilan bitta qoida).
+          title: isAdvancePayout(row, statement.payout)
+            ? t('payroll.statement.rows.advance')
+            : t('payroll.statement.rows.payout'),
           meta: [
+            isAdvancePayout(row, statement.payout)
+              ? t('payroll.statement.rows.advanceMeta')
+              : '',
             row.paymentType === 'reimbursement'
               ? t('payroll.statement.meta.reimbursementPayout')
               : '',

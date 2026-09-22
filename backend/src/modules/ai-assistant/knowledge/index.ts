@@ -808,7 +808,9 @@ Ish haqi roli/rejasiga bog‘liq (yagona katalog — role-pay):
 - Kassir: FAQAT oylik yoki kunlik — ish/buyurtma foizi yo‘q
 - Rahbar: FAQAT oylik yoki kunlik (BASE_ONLY) — sex/buyurtma foizi yo‘q;
   sexda ishlasa ham ish bo‘yicha haq hisoblanmaydi
-Turlari: avans, hisob-kitob, reimbursement (chiqim qoplash).
+Berilgan pul turi xodimga qarab: oylikchida «Avans» (to‘lov kunidan oldin)
+yoki «Oylik» (to‘lov kunida); kunlikda «Ish haqi»; qaytariladigan xarajat
+bo‘lsa «Xarajatni qaytarish».
 Qayta yuvish (rewash) jarimasi reja yoqilgan bo‘lsa ajratilishi mumkin.
 
 Pul modeli MUHIM — qoldiq JONLI, yopish pulni harakatlantirmaydi:
@@ -823,11 +825,14 @@ Pul modeli MUHIM — qoldiq JONLI, yopish pulni harakatlantirmaydi:
    bosmaydi. Rahbarga «varaqa tayyor» xabari keladi. Xato bo‘lsa rahbar
    OXIRGI oyni bekor qiladi — oy ertasi kuni yangi hisob bilan qayta
    muhrlanadi; eskiroq oydagi xato mukofot yoki jarima bilan tuzatiladi.
-Pul QACHON beriladi (to‘lov ritmi) — odatda MAOSH TURIGA QARAB: kunlik —
-har kuni, oylik — oyda bir marta (korxona tanlagan kun), faqat ish
-(dona/foiz) — korxona sozlamasidan. Xodim rejasida faqat istisno uchun
-o‘zgartiriladi. Ritm hech narsani qayta hisoblamaydi — u faqat «Bugun
-to‘lanadi» ro‘yxatini tuzadi; bu ro‘yxat eslatma, cheklov emas.
+Pul QACHON beriladi — FAQAT MAOSH TURIDAN, xodimga alohida sozlanmaydi:
+- kunlik — istalgan kuni (har kuni yoki bir necha kunligi birdan);
+- oylik (va oylik + ish) — oyda bir marta, korxona tanlagan to‘lov kunida.
+  Undan oldin berilgan pul — AVANS: ishlab topilgan pul emas, oylikdan
+  ushlab qolinadi. Hisobda «5 oktabr kuni beriladi» deb yoziladi;
+- faqat ish (dona/foiz) — korxona sozlamasi (Sozlamalar → Ish haqi).
+Bu hech narsani qayta hisoblamaydi — faqat «Bugun to‘lanadi» ro‘yxatini
+tuzadi (oylikchi faqat to‘lov kunida chiqadi); ro‘yxat eslatma, cheklov emas.
 Jarimalar BITTA yo‘l bilan: yuzaga kelgan paytda xodim hisobiga
 yoziladi va qoldiqdan ayiriladi. Ish haqini yopish jarima USHLAMAYDI —
 u faqat ishlab topilganni hisoblaydi. Qayta yuvish jarimasi gilam
@@ -854,9 +859,10 @@ kunma-kun qatorlar va har kun oxiridagi qoldiq. Qatorlar faqat besh xil:
 «Ish» (o‘sha kuni yopilgan buyurtmalar: m², dona, buyurtma, olib
 kelish/yetkazish + kunlik tarif), «Oylik maosh» (oklad kunlarga
 mutanosib), «Mukofot», «Jarima», «Xarajat qaytariladi» (xodim o‘z pulidan
-to‘lagan) va «Berildi» (qo‘lga berilgan har qanday pul — avans ham,
-hisob-kitob ham, xarajat qaytarish ham). Avans alohida tushuncha emas:
-qoldiqdan ko‘p berilsa qoldiq minusga o‘tadi va keyingi ish uni yopadi.
+to‘lagan) va «Berildi» (qo‘lga berilgan pul). Oylikchiga to‘lov kunidan
+oldin berilgan pul «Avans» deb yoziladi — oylikdan ushlab qolinadi.
+Kunlikda avans yo‘q: ishlagani darhol beriladi; ko‘p berilsa qoldiq
+minusga o‘tadi va keyingi ish uni yopadi.
 Naqd berilgan mukofot bitta qator. «Ish haqi» qatori — o'sha kuni YOPILGAN
 buyurtmalar: har biri raqami, xodim nima qilgani va summasi bilan
 («#3 · Yuvish: Ko‘rpacha yuvish 2 dona · Qadoqlash: Gilam yuvish 12 m² —

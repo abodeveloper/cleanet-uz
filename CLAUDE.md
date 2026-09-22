@@ -1070,38 +1070,42 @@ bazada boshqa turdagi ochiq qator qolgan bo'lishi mumkin. Shoxni
 o'chirish o'sha jarimalarni jimgina yo'q qilardi — u bo'sh bazada
 bittagina indeksli so'rov, narxi yo'q.
 
-### To'lov RITMI — maosh turidan kelib chiqadi, istisno qo'lda (MUHIM)
+### To'lov RITMI — FAQAT maosh turidan, xodimga sozlanmaydi (MUHIM)
 
 Ish haqida uch tushuncha bor; ularni aralashtirmang:
 
 | Tushuncha | Nimani hal qiladi | Qayerda |
 |---|---|---|
 | **Maosh turi** (`wage_type`) | qancha ishlab topadi | `compensation_plans` |
-| **To'lov ritmi** (`payout_rhythm`) | pul qachon beriladi | `compensation_plans` |
-| **Hisob davri** | buxgalteriya qachon yozadi | `payrolls` (yopish) |
+| **To'lov ritmi** | pul qachon beriladi | maosh turidan HISOBLANADI |
+| **Hisob davri** | buxgalteriya qachon yozadi | `payrolls` (muhrlash) |
 
-**Default — «Maosh turiga qarab»** (`payout_rhythm = NULL`):
-
-| Maosh turi | Ritm |
+| Maosh turi | Pul qachon |
 |---|---|
-| Kunlik | har kuni |
-| Oylik | oyda bir marta (`payout_day`) |
-| Faqat ish (dona/foiz) | KORXONA sozlamasi — `payroll_settings.work_only_payout_rhythm` (default oylik) |
+| Kunlik | istalgan kuni — har kuni yoki 2–3 kunligi birdan |
+| Oylik (va oylik + ish) | oyda bir marta, korxona to'lov kunida (`payout_day`). Undan OLDIN berilgan pul — **AVANS** |
+| Faqat ish (dona/foiz) | KORXONA sozlamasi — `payroll_settings.work_only_payout_rhythm` |
 
-Qo'lda tanlov faqat ISTISNO uchun (kunlik ishlab pulini oyda bir yig'ib
-oladigan odam). Ilgari ritm maosh turidan mustaqil qilingan, default esa
-HAMMAGA «oyda bir marta» edi — kunlik ishchi ham; foydalanuvchi buni
-«maosh turidan kelib chiqmaydimi?» deb haqli ravishda ko'rsatgan edi.
-«Faqat ish» da tabiiy javob yo'q, korxonaga qarab har xil — shuning
-uchun u sozlama.
+**Xodimga qo'lda ritm tanlovi OLIB TASHLANDI.** Ilgari reja oynasida
+«Odatdagidek / Har kuni / Haftada …» turardi: oylikchiga «Har kuni»
+qo'yish mumkin edi. Foydalanuvchi: «oylik xodimga kunlik pul
+berolmayman-ku — avans berishim mumkin, lekin bu ishlagan puli emas».
+Endi oynada tanlov yo'q, faqat maosh turidan chiqadigan matn
+(`compensationPlan.rhythmBy.*`); DTO'da `payoutRhythm` yo'q (so'rovda
+kelsa 400), `compensation_plans.payout_rhythm` ustuni O'QILMAYDI
+(migratsiya `1792090000000-PayoutRhythmFromWageType` tozalagan; undan
+oldingi `1792050000000-PayoutRhythmByWageType` `on_demand` ni tozalagan).
 
-**«So'raganda» (`on_demand`) OLIB TASHLANDI.** Istalgan xodimga istalgan
-kuni pul berish HAR DOIM mumkin (hisob sahifasida «To'lov berish»),
-ya'ni bu variant aslida «ro'yxatda chiqmasin» degani edi va nomi
-chalg'itardi. Qiymat Postgres enum'ida qoladi, o'qishda «Maosh turiga
-qarab» deb talqin qilinadi, tanlovda yo'q (`SELECTABLE_PAYOUT_RHYTHMS`).
-Migratsiya `1792050000000-PayoutRhythmByWageType` eski `monthly` (ustun
-defaulti edi, odam tanlovi emas) va `on_demand` ni NULL ga o'tkazadi.
+**Avans — oylikchida alohida tushuncha.** To'lov oynasi
+(`RecordEmployeePaymentDialog`, `payout` prop) tanlovni xodimga qarab
+quradi: oylikchida «Avans | Oylik» (to'lov kuni emas — avans, izoh bilan;
+to'lov kunida — oylik), kunlikda faqat «Ish haqi»; qaytariladigan xarajat
+bo'lsa «Xarajatni qaytarish». «Hisob-kitob» so'zi ekranda yo'q.
+Hisob tarixida avans qatori «Avans · oylikdan ushlab qolinadi»
+(`isAdvancePayout` — web va mobil bitta funksiya). Oylikchi hisobining
+tepasida «5 oktabr kuni beriladi» — oy o'rtasida pul «hozir beriladi»
+bo'lib turmaydi. Qoldiq matematikasi o'zgarmagan: avans qoldiqdan
+ayiriladi.
 
 **Ritm hech narsani qayta hisoblamaydi** — qoldiq jonli, ritm faqat
 «Bugun to'lanadi» ro'yxatini tuzadi. «Bugun to'lanadi» — ESLATMA,
@@ -1118,18 +1122,13 @@ kuni olinsa mintaqa javobni o'zgartirardi.
 - `monthly` — 31 tanlansa qisqa oyda oxirgi kunga qisiladi.
 - Jadval KUNI korxonada (`payout_weekday` / `payout_day`).
 
-**Oynada ritm maosh turi tanlovidan KEYIN turadi** — «Maosh turiga
-qarab» shu tanlovdan kelib chiqadi, izohda esa amaldagi ritm yoziladi
-(«Hozir: Har kuni»). «Bugun to'lanadi» ro'yxatida avtomatik ritm
-«maosh turiga qarab» belgisi bilan ko'rsatiladi (`rhythmAuto`).
-
 **Sahifa `/payroll/payday`** — kassirning kunlik ish joyi: ro'yxat,
 summa va «Berdim». Hech narsa hisoblamaydi va yopishni talab qilmaydi.
 Qoldig'i musbat bo'lmagan xodim ro'yxatga kirmaydi.
 
-Guardlar: `common/utils/payout-rhythm.spec.ts` (backend) va
-`modules/payroll/payout-rhythm.spec.ts` (frontend — ko'zgu hamda tanlov
-ro'yxati backend `SELECTABLE_PAYOUT_RHYTHMS` bilan bir xilligi).
+Guardlar: `common/utils/payout-rhythm.spec.ts` (backend — xodim ritmi
+qaytib kelmagani) va `modules/payroll/payout-rhythm.spec.ts` (frontend —
+ko'zgu, reja oynasida tanlov yo'qligi, avans qoidasi va to'lov oynasi).
 
 ## Ichki tartib-qoidalar — MAZMUN, sozlama emas (MUHIM)
 

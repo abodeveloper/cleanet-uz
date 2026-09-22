@@ -68,15 +68,15 @@ describe('maosh sharti — har maosh turi o‘z matni bilan', () => {
     expect(r.lines).toEqual(['payroll.statement.terms.serviceRates(Gilam 2500/m²)']);
   });
 
-  it('pul qachon: ritm kichik harf bilan, keyingi kun va «maosh turiga qarab»', () => {
+  it('pul qachon: ritm kichik harf bilan va keyingi kun', () => {
     const line = payoutLine(
-      { rhythm: 'monthly', auto: true, nextDay: '2026-10-05' },
+      { rhythm: 'monthly', nextDay: '2026-10-05' },
       (k, p) => (k.startsWith('compensationPlan.rhythm') ? 'Oyda bir marta' : t(k, p)),
       (d) => d,
     );
     expect(line).toContain('oyda bir marta');
     expect(line).toContain('2026-10-05');
-    expect(line).toContain('payroll.statement.terms.auto');
+    expect(line).not.toContain('payroll.statement.terms.auto');
   });
 });
 

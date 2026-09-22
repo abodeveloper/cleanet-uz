@@ -68,7 +68,7 @@ export function payTermsLines(
 
 /** «Pul beriladi: oyda bir marta · keyingisi 5 oktabr · maosh turiga qarab» */
 export function payoutLine(
-  payout: { rhythm: string; auto: boolean; nextDay: string | null },
+  payout: { rhythm: string; nextDay: string | null },
   t: TFn,
   formatDay: (dayKey: string) => string,
   /** Nisbiy sana («Bugun») gap o'rtasida kichik harf bilan; inglizcha oy nomi emas. */
@@ -86,7 +86,6 @@ export function payoutLine(
             : formatDay(payout.nextDay),
         })
       : '',
-    payout.auto ? t('payroll.statement.terms.auto') : '',
   ]
     .filter(Boolean)
     .join(' · ');

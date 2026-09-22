@@ -68,7 +68,7 @@ describe("to'lov ritmi", () => {
   });
 
   describe('resolvePayoutRhythm — maosh turiga qarab', () => {
-    const base = { planRhythm: null, workOnlyRhythm: PayoutRhythm.WEEKLY };
+    const base = { workOnlyRhythm: PayoutRhythm.WEEKLY };
 
     it('kunlik — har kuni, oylik — oyda bir marta', () => {
       expect(resolvePayoutRhythm({ ...base, wageType: 'daily' })).toBe(
@@ -85,32 +85,18 @@ describe("to'lov ritmi", () => {
       );
       expect(
         resolvePayoutRhythm({
-          planRhythm: null,
           wageType: 'none',
           workOnlyRhythm: null,
         }),
       ).toBe(PayoutRhythm.MONTHLY);
     });
 
-    it('qo‘lda tanlangan istisno maosh turidan USTUN', () => {
-      // Kunlik ishlab pulini oyda bir yig'ib oladigan xodim.
-      expect(
-        resolvePayoutRhythm({
-          ...base,
-          planRhythm: PayoutRhythm.MONTHLY,
-          wageType: 'daily',
-        }),
-      ).toBe(PayoutRhythm.MONTHLY);
-    });
-
-    it('eski «so‘raganda» — maosh turiga qarab o‘qiladi', () => {
-      expect(
-        resolvePayoutRhythm({
-          ...base,
-          planRhythm: PayoutRhythm.ON_DEMAND,
-          wageType: 'daily',
-        }),
-      ).toBe(PayoutRhythm.DAILY);
+    it('xodimga alohida ritm YO‘Q — oylikchiga «har kuni» qo‘yib bo‘lmaydi', () => {
+      // Qo'lda tanlov olib tashlandi: DTO da ham, servisda ham, oynada ham.
+      const read = (p: string) =>
+        require('fs').readFileSync(require('path').join(__dirname, '../..', p), 'utf8') as string;
+      expect(read('modules/payroll/dto/payroll.dto.ts')).not.toMatch(/\bpayoutRhythm\?:/);
+      expect(read('modules/payroll/payroll.service.ts')).not.toMatch(/planRhythm|plan\??\.payoutRhythm/);
     });
   });
 
