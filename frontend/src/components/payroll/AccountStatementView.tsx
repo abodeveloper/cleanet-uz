@@ -643,8 +643,12 @@ export function AccountStatementView({
                         className={cn(
                           'flex items-start gap-3 px-4 py-3',
                           // Ish haqi qatori bosilsa — buyurtmalar ochiladi/yopiladi.
+                          row.kind === 'work' && 'cursor-pointer transition-colors',
+                          // Ochiq qatorda hover YO'Q — aks holda ichidagi jadval
+                          // bilan birga bo'yalib, hammasi qo'shilib ketardi.
                           row.kind === 'work' &&
-                            'cursor-pointer transition-colors hover:bg-muted/30',
+                            !openWorkDays.has(row.day) &&
+                            'hover:bg-muted/30',
                         )}
                         onClick={row.kind === 'work' ? () => toggleWorkDay(row.day) : undefined}
                         aria-expanded={row.kind === 'work' ? openWorkDays.has(row.day) : undefined}

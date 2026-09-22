@@ -1508,6 +1508,7 @@ export const uzLatn = {
         details: 'Batafsil',
         howCalculated: 'Qanday hisoblandi',
         orderLabel: 'Buyurtma #{{n}}',
+        calc: 'Hisob',
         title: 'Ish haqi',
         closedOrders: '{{count}} ta buyurtma yopildi',
         dailyBase: 'Kunlik haq',

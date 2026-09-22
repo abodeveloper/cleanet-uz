@@ -1495,6 +1495,7 @@ export const ru: TranslationSchema = {
         details: 'Подробнее',
         howCalculated: 'Как рассчитано',
         orderLabel: 'Заказ #{{n}}',
+        calc: 'Расчёт',
         title: 'Оплата за работу',
         closedOrders: 'закрыто заказов: {{count}}',
         dailyBase: 'Дневная ставка',

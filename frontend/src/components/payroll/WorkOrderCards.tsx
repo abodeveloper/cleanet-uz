@@ -9,11 +9,10 @@ import type { WorkOrderRef } from '@/modules/payroll';
 const money = (v: number) => formatMoney(Math.round(v));
 
 /**
- * «Ish haqi» qatori OCHILGANDA — har buyurtma alohida kartochka, ichida
- * har ish o'z qatorida: ish turi, xizmat, buyum, o'lcham, ulush, vaqt va
- * formula. Ilgari bu yerda qisqa jadval turardi va hisobni ko'rish uchun
- * yana «Qanday hisoblandi» oynasini ochish kerak edi — foydalanuvchi
- * «ochilganda tafsilot shu yerda chiqsin» degan.
+ * «Ish haqi» qatori OCHILGANDA — shu yerning o'zida tafsilot jadvali:
+ * buyurtma, ish (tur, xizmat, buyum, vaqt, ulush), o'lcham, hisob va
+ * summa; pastida jami. Alohida oyna kerak emas. Qator hover'i ichki
+ * jadvalga o'tmaydi — jadvalning o'z foni va chegarasi bor.
  */
 export function WorkOrderCards({
   orders,
@@ -27,93 +26,122 @@ export function WorkOrderCards({
   const { serviceUnits } = useLabels();
   const unitLabel = (u: string | null) =>
     u ? ((serviceUnits as Record<string, string>)[u] ?? u) : '';
+  const hasShop = orders.some((o) => (o.details ?? []).some((d) => !!d.service));
+  const total = orders.reduce((sum, o) => sum + o.amount, 0);
+  const th = 'px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-muted-foreground';
 
   return (
-    <div className="space-y-2">
-      {orders.map((o) => (
-        <div
-          key={o.id}
-          className="overflow-hidden rounded-xl border border-border/60 bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
-        >
-          <div className="flex items-center justify-between gap-3 border-b border-border/50 bg-muted/30 px-3.5 py-2">
-            {links ? (
-              <Link
-                to={`/orders/${o.id}`}
-                className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-primary hover:bg-primary/15"
+    <div className="overflow-hidden rounded-xl border border-border/70 bg-card shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[34rem] text-sm">
+          <thead className="bg-muted/50">
+            <tr className="border-b border-border/60">
+              <th className={th}>{t('reports.workforce.order')}</th>
+              <th className={th}>{t('payroll.statement.workDialog.work')}</th>
+              {hasShop ? <th className={th}>{t('reports.workforce.dimensions')}</th> : null}
+              <th className={cn(th, 'text-right')}>{t('payroll.statement.work.calc')}</th>
+              <th className={cn(th, 'text-right')}>{t('reports.workforce.pay')}</th>
+            </tr>
+          </thead>
+          {orders.map((o, oi) => {
+            const details = o.details ?? [];
+            return (
+              <tbody
+                key={o.id}
+                className={cn(oi > 0 && 'border-t-2 border-border/60')}
               >
-                {t('payroll.statement.work.orderLabel', { n: o.number })}
-              </Link>
-            ) : (
-              <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums">
-                {t('payroll.statement.work.orderLabel', { n: o.number })}
-              </span>
-            )}
-            <span className="text-sm font-semibold tabular-nums">{money(o.amount)}</span>
-          </div>
-
-          <ul className="divide-y divide-border/40">
-            {(o.details ?? []).map((d, i) => {
-              const unit = unitLabel(d.unit);
-              const calc = workDetailCalc(d, unit);
-              const dims = d.service ? workDetailDims(d, t) : '';
-              const sharePct = Math.round(d.share * 1000) / 10;
-              return (
-                <li
-                  key={`${d.itemCode ?? d.role}-${i}`}
-                  className="flex flex-col gap-1.5 px-3.5 py-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                        {t(`payroll.statement.work.roles.${d.role}`)}
-                      </span>
-                      {d.service ? (
-                        <span className="text-sm font-medium">{d.service}</span>
+                {details.map((d, i) => {
+                  const unit = unitLabel(d.unit);
+                  const calc = workDetailCalc(d, unit);
+                  const dims = d.service ? workDetailDims(d, t) : '';
+                  const sharePct = Math.round(d.share * 1000) / 10;
+                  return (
+                    <tr
+                      key={`${d.itemCode ?? d.role}-${i}`}
+                      className={cn(i > 0 && 'border-t border-border/40')}
+                    >
+                      <td className="w-[1%] whitespace-nowrap px-3 py-2.5 align-top">
+                        {i === 0 ? (
+                          links ? (
+                            <Link
+                              to={`/orders/${o.id}`}
+                              className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-primary hover:bg-primary/20"
+                            >
+                              #{o.number}
+                            </Link>
+                          ) : (
+                            <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums">
+                              #{o.number}
+                            </span>
+                          )
+                        ) : null}
+                      </td>
+                      <td className="px-3 py-2.5 align-top">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            {t(`payroll.statement.work.roles.${d.role}`)}
+                          </span>
+                          {d.service ? <span className="font-medium">{d.service}</span> : null}
+                          {d.itemCode ? (
+                            <span className="rounded bg-muted px-1.5 py-px font-mono text-[11px] text-muted-foreground">
+                              {d.itemCode}
+                            </span>
+                          ) : null}
+                        </div>
+                        {d.completedAt || sharePct < 100 ? (
+                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                            {d.completedAt ? (
+                              <span className="inline-flex items-center gap-1">
+                                <Clock3 className="size-3" aria-hidden />
+                                {formatDateTime(d.completedAt)}
+                              </span>
+                            ) : null}
+                            {/* Ulush faqat jamoada ishlanganda — yolg'iz 100% shovqin. */}
+                            {sharePct < 100 ? (
+                              <span className="inline-flex items-center gap-1">
+                                <Users className="size-3" aria-hidden />
+                                {t('payroll.statement.workDialog.share', { pct: formatNumber(sharePct) })}
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </td>
+                      {hasShop ? (
+                        <td className="whitespace-nowrap px-3 py-2.5 align-top text-muted-foreground">
+                          {dims ? (
+                            <span className="inline-flex items-center gap-1">
+                              <Ruler className="size-3" aria-hidden />
+                              {dims}
+                            </span>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
                       ) : null}
-                      {d.itemCode ? (
-                        <span className="rounded bg-muted px-1.5 py-px font-mono text-[11px] text-muted-foreground">
-                          {d.itemCode}
-                        </span>
-                      ) : null}
-                    </div>
-                    {d.service ? (
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        {dims ? (
-                          <span className="inline-flex items-center gap-1">
-                            <Ruler className="size-3" aria-hidden />
-                            {dims}
-                          </span>
-                        ) : null}
-                        {/* Ulush faqat jamoada ishlanganda — yolg'iz 100% shovqin. */}
-                        {sharePct < 100 ? (
-                          <span className="inline-flex items-center gap-1">
-                            <Users className="size-3" aria-hidden />
-                            {t('payroll.statement.workDialog.share', { pct: formatNumber(sharePct) })}
-                          </span>
-                        ) : null}
-                        {d.completedAt ? (
-                          <span className="inline-flex items-center gap-1">
-                            <Clock3 className="size-3" aria-hidden />
-                            {formatDateTime(d.completedAt)}
-                          </span>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                  <div className="flex shrink-0 items-baseline justify-between gap-3 sm:flex-col sm:items-end sm:gap-0.5">
-                    {calc ? (
-                      <span className={cn('text-xs tabular-nums text-muted-foreground')}>{calc}</span>
-                    ) : (
-                      <span />
-                    )}
-                    <span className="text-sm font-semibold tabular-nums">{money(d.amount)}</span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+                      <td className="whitespace-nowrap px-3 py-2.5 text-right align-top text-xs tabular-nums text-muted-foreground">
+                        {calc ?? '—'}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-right align-top font-semibold tabular-nums">
+                        {money(d.amount)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            );
+          })}
+          <tfoot>
+            <tr className="border-t border-border/70 bg-muted/40">
+              <td colSpan={hasShop ? 4 : 3} className="px-3 py-2 text-xs font-medium text-muted-foreground">
+                {t('payroll.statement.work.closedOrders', { count: orders.length })}
+              </td>
+              <td className="whitespace-nowrap px-3 py-2 text-right font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                {money(total)}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
     </div>
   );
 }
