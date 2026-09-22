@@ -1,5 +1,4 @@
 import { useState, type ComponentType, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import {
   Briefcase,
   X,
@@ -28,7 +27,6 @@ import {
 } from '@/components/common';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AccountPlanCard } from '@/components/payroll/AccountPlanCard';
-import { WorkPayDialog, type WorkPayDialogData } from '@/components/payroll/WorkPayDialog';
 import { PeriodSwitcher } from '@/components/payroll/PeriodSwitcher';
 import { WorkOrderCards } from '@/components/payroll/WorkOrderCards';
 import { PayStructureBadge } from '@/components/payroll/PayStructureBadge';
@@ -42,7 +40,6 @@ import {
 import { PenaltyTypeBadge } from '@/components/finance/PenaltyTypeBadge';
 import { Button } from '@/components/ui/button';
 import { cn, formatMoney } from '@/lib/utils';
-import { formatNumber } from '@/lib/number-format';
 import { formatMonthYear } from '@/lib/format-date';
 import { resources } from '@/i18n/resources';
 import { useTranslation, useFormatDate } from '@/i18n';
@@ -56,13 +53,8 @@ import {
   sumColumns,
   type PeriodMonth,
   statementEffect,
-  groupWorkLines,
-  unitKey,
   salaryBlocks,
   daysWithoutSalary,
-  type WorkLine,
-  type WorkOrderRef,
-  type PendingWorkOrder,
   type AccountStatement,
   type CompensationPlan,
   resolvePayStructure,
@@ -151,7 +143,6 @@ export function AccountStatementView({
   // Bitta ekranda ma'lumot ko'payib ketgan edi: ko'chirma va maosh sharti
   // alohida tablarda. Qoldiq va maosh turi xulosasi esa har doim tepada.
   const [tab, setTab] = useUrlTabs('tab', ACCOUNT_TABS, 'statement');
-  const [workDialog, setWorkDialog] = useState<WorkPayDialogData | null>(null);
   // Ish haqi qatorlari YIG'ILGAN: kun ro'yxati qisqa turadi, buyurtmalar
   // faqat bosilganda ochiladi (kalit — kun).
   const [openWorkDays, setOpenWorkDays] = useState<Set<string>>(() => new Set());
@@ -316,28 +307,6 @@ export function AccountStatementView({
       (s.key === 'earned' && (statement.totals.salary ?? 0) <= 0.009),
   );
 
-  /** «Yuvish: Gilam yuvish 8,75 m², Ko'rpacha 2 dona · Qadoqlash: …» */
-  const describeLines = (lines: WorkLine[]) =>
-    groupWorkLines(lines)
-      .map((g) => {
-        const role = t(`payroll.statement.work.roles.${g.role}`);
-        if (!g.items.length) return role;
-        const items = g.items.map((i) => {
-          const k = unitKey(i.unit);
-          return k && i.measure > 0
-            ? `${i.service} ${t(`payroll.receipt.units.${k}`, { n: formatNumber(i.measure) })}`
-            : i.service;
-        });
-        return `${role}: ${items.join(', ')}`;
-      })
-      .join(' | ');
-
-  /**
-   * Buyurtma qatori — faqat QILINGAN ISH («Yuvish: Gilam yuvish 6 m²») va
-   * summa. Formula, ulush, o'lcham va sana — «Batafsil» oynasida:
-   * qatorda formula turganda ro'yxat o'qilmas bo'lib qolardi.
-   */
-  const orderText = (o: WorkOrderRef) => describeLines(o.lines);
 
 
 
@@ -471,16 +440,8 @@ export function AccountStatementView({
         <PendingWorkCard
           pending={statement.pendingWork}
           statusLabel={(st) => (orderStatus as Record<string, string>)[st] ?? st}
-          describe={orderText}
           links={orderLinks}
           selfView={selfView}
-          onOpen={(o) =>
-            setWorkDialog({
-              title: `${t('payroll.statement.workDialog.pendingTitle')} · #${o.number}`,
-              hint: t('payroll.statement.workDialog.pendingHint'),
-              orders: [o],
-            })
-          }
         />
       ) : null}
 
@@ -765,14 +726,6 @@ export function AccountStatementView({
       </div>
       </>
       )}
-
-      <WorkPayDialog
-        data={workDialog}
-        onOpenChange={(open) => {
-          if (!open) setWorkDialog(null);
-        }}
-        links={orderLinks}
-      />
     </div>
   );
 }
@@ -872,86 +825,58 @@ function MonthTile({
 function PendingWorkCard({
   pending,
   statusLabel,
-  describe,
   links,
   selfView,
-  onOpen,
 }: {
   pending: NonNullable<AccountStatement['pendingWork']>;
   statusLabel: (status: string) => string;
-  describe: (order: WorkOrderRef) => string;
   links: boolean;
   selfView: boolean;
-  onOpen: (order: PendingWorkOrder) => void;
 }) {
   const { t } = useTranslation();
+  // Yig'ilgan: sarlavha — son va taxminiy summa; ochilganda — jadval
+  // (ish haqi qatori bilan bir xil). Ilgari uzun qatorlar sahifani to'ldirib,
+  // tafsilot uchun yana oyna ochish kerak edi.
   const [open, setOpen] = useState(false);
-  const LIMIT = 4;
-  const rows = open ? pending.orders : pending.orders.slice(0, LIMIT);
   return (
-    <div className="rounded-2xl border border-dashed border-amber-300/70 bg-amber-50/40 px-4 py-3 dark:border-amber-800/60 dark:bg-amber-950/15">
-      <div className="flex items-start gap-3">
-        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-          <Hourglass className="size-3.5" />
+    <div className="overflow-hidden rounded-2xl border border-dashed border-amber-300/70 bg-amber-50/40 dark:border-amber-800/60 dark:bg-amber-950/15">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-amber-100/40 dark:hover:bg-amber-950/30"
+      >
+        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+          <Hourglass className="size-4" />
         </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-baseline justify-between gap-3">
-            <p className="text-sm font-medium">{t('payroll.statement.pending.title')}</p>
-            <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums">
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="text-sm font-semibold">{t('payroll.statement.pending.title')}</span>
+            <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-semibold tabular-nums">
               {t('payroll.statement.pending.estimate', { amount: money(pending.total) })}
+              <ChevronDown
+                className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-180')}
+                aria-hidden
+              />
             </span>
-          </div>
-          <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
-            {selfView
-              ? t('payroll.statement.pending.hintSelf')
-              : t('payroll.statement.pending.hint')}
-          </p>
-          <ul className="mt-2 divide-y divide-amber-200/50 dark:divide-amber-900/40">
-            {rows.map((o) => {
-              return (
-                <li
-                  key={o.id}
-                  className="flex cursor-pointer items-baseline justify-between gap-3 py-1.5 hover:opacity-80"
-                  onClick={() => onOpen(o)}
-                >
-                  <div className="min-w-0 text-xs">
-                    {links ? (
-                      <Link
-                        to={`/orders/${o.id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="font-medium text-foreground hover:underline"
-                      >
-                        #{o.number}
-                      </Link>
-                    ) : (
-                      <span className="font-medium text-foreground">#{o.number}</span>
-                    )}
-                    <span className="text-muted-foreground">
-                      {' · '}
-                      {statusLabel(o.status)}
-                      {o.lines.length ? ` · ${describe(o)}` : ''}
-                    </span>
-                  </div>
-                  <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
-                    {o.amount > 0 ? money(o.amount) : t('payroll.statement.pending.amountUnknown')}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-          {pending.orders.length > LIMIT ? (
-            <button
-              type="button"
-              onClick={() => setOpen((v) => !v)}
-              className="mt-1 text-xs font-medium text-primary hover:underline"
-            >
-              {open
-                ? t('payroll.statement.pending.less')
-                : t('payroll.statement.pending.more', { count: pending.orders.length - LIMIT })}
-            </button>
-          ) : null}
+          </span>
+          <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
+            {t('payroll.statement.pending.count', { count: pending.orders.length })}
+            {' | '}
+            {selfView ? t('payroll.statement.pending.hintSelf') : t('payroll.statement.pending.hint')}
+          </span>
+        </span>
+      </button>
+      {open ? (
+        <div className="px-4 pb-4">
+          <WorkOrderCards
+            orders={pending.orders}
+            links={links}
+            statusLabel={statusLabel}
+            footerLabel={t('payroll.statement.pending.count', { count: pending.orders.length })}
+          />
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }

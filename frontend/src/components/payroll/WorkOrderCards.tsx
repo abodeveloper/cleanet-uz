@@ -17,9 +17,15 @@ const money = (v: number) => formatMoney(Math.round(v));
 export function WorkOrderCards({
   orders,
   links,
+  statusLabel,
+  footerLabel,
 }: {
   orders: WorkOrderRef[];
   links: boolean;
+  /** «Kutilmoqda»: buyurtma raqami ostida holati (nega hali yopilmagan). */
+  statusLabel?: (status: string) => string;
+  /** Jami qatori matni; berilmasa «N ta buyurtma yopildi». */
+  footerLabel?: string;
 }) {
   const { t } = useTranslation();
   const { formatDateTime } = useFormatDate();
@@ -74,6 +80,11 @@ export function WorkOrderCards({
                               #{o.number}
                             </span>
                           )
+                        ) : null}
+                        {i === 0 && statusLabel && o.status ? (
+                          <span className="mt-1 block text-[11px] text-muted-foreground">
+                            {statusLabel(o.status)}
+                          </span>
                         ) : null}
                       </td>
                       <td className="px-3 py-2.5 align-top">
@@ -133,7 +144,7 @@ export function WorkOrderCards({
           <tfoot>
             <tr className="border-t border-border/70 bg-muted/40">
               <td colSpan={hasShop ? 4 : 3} className="px-3 py-2 text-xs font-medium text-muted-foreground">
-                {t('payroll.statement.work.closedOrders', { count: orders.length })}
+                {footerLabel ?? t('payroll.statement.work.closedOrders', { count: orders.length })}
               </td>
               <td className="whitespace-nowrap px-3 py-2 text-right font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
                 {money(total)}

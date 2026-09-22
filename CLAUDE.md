@@ -863,26 +863,22 @@ ishlaydi» tab almashtirmasdan ko'rinsin; so'ng tablar (`?tab=`):
 Ekranda «ko'chirma» so'zi YO'Q — bank atamasi, sex rahbari uni ishlatmaydi
 (foydalanuvchi «nega ko'chirma?» deb so'ragan); kodda nom qolgan.
 
-**«Qanday hisoblandi» oynasi — ROLGA QARAB, faqat pulga kerak narsa.**
-Kun qatorida «Ish haqi» ostida buyurtmalar (raqam · qilingan ish · summa),
-qatorning o'ng tomonida, summa ostida — «Batafsil» tugmasi
-(`WorkPayDialog`). Qator ham, alohida buyurtma ham BOSILMAYDI: ikkita
-bosiladigan joy qaysi biri nima ochishini noaniq qilardi, buyurtma raqami
-esa havola (`/orders/:id`).
-- **Sex ishi** (yuvish/qadoqlash) — statistika jadvali
-  (`WorkerWorkLinesDialog` kataklari): buyum, xizmat va ish turi,
-  o'lcham («3 m × 4 m = 12 m²»), ULUSH, sizning hajmingiz, sana va haq
-  formulasi (`formatUnitCalc`). Ulush bu yerda HAQNI o'zgartiradi, shuning
-  uchun ko'rinadi.
-- **Haydovchi va operator** — faqat «Buyurtma | Ish | Hisoblangan haq»,
-  summa ostida formula («280 000 × 5%», «+ 5 000»; `formatPercentCalc`).
-  Mijoz ismi, telefoni, holat va sana ATAYLAB yo'q — foydalanuvchi:
-  «haydovchiga mijoz ism-familiya nimaga kerak, buyurtma raqami, puli va
-  qanday hisoblangani yetadi». Shu sababdan `WorkOrderContext` da mijoz
-  yo'q (faqat `status`, `orderTotal`) va so'rov `customer` ni yuklamaydi.
-Ma'lumot backenddan: `orderRefs[].details` (`WorkDetail` — tarif, foiz,
-foiz asosi, ulush, o'lcham, vaqt). Guard: `pay-terms.spec.ts`
-(oynada mijoz maydoni qaytib kelmasin).
+**Tafsilot SAHIFANING O'ZIDA — yig'iladi, oyna YO'Q (qoida).** Qatori
+ko'p bo'lgan bloklar («Ish haqi» qatori, «Yakunlanishi kutilmoqda» kartasi)
+yopiq turadi: sarlavhada son va summa, bosilganda o'sha yerda jadval
+ochiladi (`WorkOrderCards`). Oyna faqat AMAL uchun (to'lov, jarima, tahrir):
+u ma'lumotni kontekstdan uzib, sahifa ustida sahifa ochardi. Ilgari
+«Qanday hisoblandi» oynasi (`WorkPayDialog`) bor edi — o'chirildi.
+- Jadval: Buyurtma | Ish (tur, xizmat, buyum, vaqt, ulush) | O'lcham |
+  Hisob («6 m² × 2 500», «280 000 × 5%») | Ish haqi; pastida jami.
+  «O'lcham» faqat sex ishida (`hasShop`) — haydovchi/operatorda yo'q.
+  «Kutilmoqda» da buyurtma raqami ostida HOLATI (nega hali yopilmagan).
+- Mijoz ismi/telefoni YO'Q — foydalanuvchi: «haydovchiga mijoz
+  ism-familiya nimaga kerak, buyurtma raqami, puli va qanday hisoblangani
+  yetadi». `WorkOrderContext` da mijoz yo'q.
+- Ochiq qatorda hover YO'Q — qator ichidagi jadval bilan birga bo'yalib,
+  qora mavzuda hammasi qo'shilib ketardi.
+Guard: `pay-terms.spec.ts` (oyna qaytib kelmasin, mijoz yo'q).
 
 **Tarif izohi xodimning HAQIQIY shartini aytadi** (`CompensationPlanCard`
 → `roleHintKey`): «faqat ish» xodimga `roleHint*WorkOnly` («asosiy maosh

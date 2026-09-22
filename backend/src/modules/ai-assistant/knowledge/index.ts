@@ -866,7 +866,7 @@ minusga o‘tadi va keyingi ish uni yopadi.
 Naqd berilgan mukofot bitta qator. «Ish haqi» qatori — o'sha kuni YOPILGAN
 buyurtmalar: har biri raqami, xodim nima qilgani va summasi bilan
 («#3 · Yuvish: Ko‘rpacha yuvish 2 dona · Qadoqlash: Gilam yuvish 12 m² —
-46 000»). Summa ostidagi «Batafsil» tugmasi «Qanday hisoblandi» oynasini ochadi: har buyum
+46 000»). Qatorni bossangiz o‘sha yerda jadval ochiladi (oyna emas): har buyum
 bo‘yicha formula («6 m² × 2 500 so‘m», jamoada «× 50% ulush», haydovchida
 «280 000 × 5%», operatorda «270 000 × 1% + 5 000»). Sana — buyurtma yopilgan kun, ish qilingan kun emas. Oylik maosh
 esa oy boshida alohida blok: «17–21 sentabr · 5 kun × 83 333 · har kuni

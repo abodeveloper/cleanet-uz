@@ -1513,6 +1513,7 @@ export const en: TranslationSchema = {
       },
       pending: {
         title: 'Awaiting order completion',
+        count: '{{count}} orders not closed yet',
         estimate: 'about {{amount}}',
         hint: 'Work is done but the order is not closed yet. The exact amount is credited on the day the order closes — not in the balance yet.',
         hintSelf: 'Your work is credited on the day the order closes. The amount is an estimate and not in the balance yet.',

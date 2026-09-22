@@ -1527,6 +1527,7 @@ export const uzLatn = {
       },
       pending: {
         title: 'Yakunlanishi kutilmoqda',
+        count: '{{count}} ta buyurtma hali yopilmagan',
         estimate: 'taxminan {{amount}}',
         hint: 'Ish qilingan, lekin buyurtma hali yopilmagan. Buyurtma yopilgan kuni aniq summa hisobga tushadi — qoldiqqa hozircha kirmaydi.',
         hintSelf: 'Siz qilgan ish — buyurtma yopilgan kuni hisobingizga tushadi. Summa taxminiy, qoldiqqa hozircha kirmaydi.',

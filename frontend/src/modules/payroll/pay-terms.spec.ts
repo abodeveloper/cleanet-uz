@@ -94,15 +94,18 @@ describe('hisob sahifasi maosh shartini ko‘rsatadi', () => {
   });
 });
 
-describe('«Qanday hisoblandi» — rolga qarab statistikadagi jadval', () => {
+describe('ish haqi tafsiloti — sahifaning o‘zida, oynada emas', () => {
   const root = resolve(__dirname, '../../..');
-  const dialog = readFileSync(resolve(root, 'src/components/payroll/WorkPayDialog.tsx'), 'utf8');
-  it('sex ishi — statistikadagi jadval; haydovchi/operator — faqat buyurtma, ish, pul', () => {
-    // Bitta sex jadvaliga tiqilganda operatorda buyum/ulush/hajm «—» edi.
-    expect(dialog).toContain('shopRows');
-    expect(dialog).toContain('otherRows');
-    expect(dialog).toContain("t('reports.workforce.share')");
-    // Mijoz ma'lumoti bu yerda kerak emas (foydalanuvchi talabi).
-    expect(dialog).not.toMatch(/customer/i);
+  const cards = readFileSync(resolve(root, 'src/components/payroll/WorkOrderCards.tsx'), 'utf8');
+  const view = readFileSync(resolve(root, 'src/components/payroll/AccountStatementView.tsx'), 'utf8');
+  it('sex ishida o‘lcham ustuni, haydovchi/operatorda yo‘q; mijoz ma’lumoti yo‘q', () => {
+    expect(cards).toContain('hasShop');
+    expect(cards).toContain("t('reports.workforce.dimensions')");
+    expect(cards).not.toMatch(/customer/i);
+  });
+  it('ish haqi va «kutilmoqda» yig‘iladi va ochilganda shu yerda jadval — oyna yo‘q', () => {
+    expect(view).toContain('<WorkOrderCards');
+    expect(view).toContain('openWorkDays');
+    expect(view).not.toMatch(/WorkPayDialog/);
   });
 });
