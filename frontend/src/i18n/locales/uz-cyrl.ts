@@ -1479,6 +1479,17 @@ export const uzCyrl: TranslationSchema = {
         pendingHint: 'Тахминий: буюртма ёпилган куни аниқ сумма ҳисобга тушади.',
       },
       filterActive: 'Филтр: {{name}}',
+      detail: {
+        type: 'Тури',
+        note: 'Изоҳ',
+        by: 'Берган',
+        reason: 'Сабаб',
+        category: 'Тоифа',
+        status: 'Ҳолати',
+        original: 'Асл ёзув',
+        cancelledBy: 'Бекор қилди',
+        payment: 'Тўлов',
+      },
       hero: {
         payType: 'Маош тури',
         schedule: 'Тўлов жадвали',

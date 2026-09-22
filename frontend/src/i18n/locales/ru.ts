@@ -1470,6 +1470,17 @@ export const ru: TranslationSchema = {
         pendingHint: 'Ориентировочно: точная сумма поступит в день закрытия заказа.',
       },
       filterActive: 'Фильтр: {{name}}',
+      detail: {
+        type: 'Тип',
+        note: 'Комментарий',
+        by: 'Выдал',
+        reason: 'Причина',
+        category: 'Категория',
+        status: 'Статус',
+        original: 'Исходная запись',
+        cancelledBy: 'Отменил',
+        payment: 'Выплата',
+      },
       hero: {
         payType: 'Тип оплаты',
         schedule: 'График выплат',

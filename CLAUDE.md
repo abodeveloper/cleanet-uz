@@ -880,6 +880,14 @@ u ma'lumotni kontekstdan uzib, sahifa ustida sahifa ochardi. Ilgari
   qora mavzuda hammasi qo'shilib ketardi.
 Guard: `pay-terms.spec.ts` (oyna qaytib kelmasin, mijoz yo'q).
 
+**Hisob tarixidagi HAR qator ham shunday** (`openRows`, `rowText` →
+`summary` + `details`). Yopiq holda: nom, BITTA qisqa izoh, summa va ⌄;
+ochilganda yorliqli ro'yxat — «Turi / Izoh / Bergan», «Toifa / Holati»,
+«Asl yozuv / Sabab / Bekor qildi». Ilgari hammasi «Avans | oylikdan ushlab
+qolinadi | Avans berdim | Bergan: …» bo'lib bitta satrga tiqilardi —
+foydalanuvchi «parametri ko'p joylar» deb ko'rsatgan. Aytadigan qo'shimcha
+narsasi bo'lmagan qator (masalan faqat izohli jarima) ochilmaydi.
+
 **Tarif izohi xodimning HAQIQIY shartini aytadi** (`CompensationPlanCard`
 → `roleHintKey`): «faqat ish» xodimga `roleHint*WorkOnly` («asosiy maosh
 yo'q; daromad faqat …»). Ilgari izoh rolning umumiy imkoniyatini

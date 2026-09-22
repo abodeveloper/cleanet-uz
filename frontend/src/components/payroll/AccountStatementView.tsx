@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type ReactNode } from 'react';
+import { Fragment, useState, type ComponentType, type ReactNode } from 'react';
 import {
   Briefcase,
   X,
@@ -143,14 +143,14 @@ export function AccountStatementView({
   // Bitta ekranda ma'lumot ko'payib ketgan edi: ko'chirma va maosh sharti
   // alohida tablarda. Qoldiq va maosh turi xulosasi esa har doim tepada.
   const [tab, setTab] = useUrlTabs('tab', ACCOUNT_TABS, 'statement');
-  // Ish haqi qatorlari YIG'ILGAN: kun ro'yxati qisqa turadi, buyurtmalar
-  // faqat bosilganda ochiladi (kalit — kun).
-  const [openWorkDays, setOpenWorkDays] = useState<Set<string>>(() => new Set());
-  const toggleWorkDay = (day: string) =>
-    setOpenWorkDays((prev) => {
+  // Qatorlar YIG'ILGAN: kun ro'yxati qisqa turadi, tafsilot (ish haqi
+  // jadvali, avans/jarima/xarajat ma'lumoti) faqat bosilganda ochiladi.
+  const [openRows, setOpenRows] = useState<Set<string>>(() => new Set());
+  const toggleRow = (key: string) =>
+    setOpenRows((prev) => {
       const next = new Set(prev);
-      if (next.has(day)) next.delete(day);
-      else next.add(day);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
 
@@ -189,23 +189,43 @@ export function AccountStatementView({
   ];
   const cancelledNet = statement.totals.cancelled ?? 0;
 
-  const rowText = (row: StatementRow): { title: string; meta: string[] } => {
+  /**
+   * Qator matni: `summary` — yopiq holatdagi BITTA qisqa izoh, `details` —
+   * ochilganda yorliqli ro'yxat («Turi / Izoh / Bergan / Sabab»). Ilgari
+   * hammasi «Avans | oylikdan ushlab qolinadi | Avans berdim | Bergan: …»
+   * bo'lib bitta satrga tiqilardi va o'qib bo'lmasdi.
+   */
+  type Detail = { label: string; value: string };
+  const rowText = (
+    row: StatementRow,
+  ): { title: string; summary: string; details: Detail[] } => {
+    const d = (label: string, value: string | null | undefined): Detail[] =>
+      value
+        ? [
+            {
+              label: t(`payroll.statement.detail.${label}`),
+              // Yorliqdan keyin qiymat bosh harf bilan («Xarajat qaytarildi»).
+              value: value.charAt(0).toLocaleUpperCase() + value.slice(1),
+            },
+          ]
+        : [];
     switch (row.kind) {
       case 'work': {
-        // Tafsilot — qator ostidagi buyurtmalar ro'yxatida (`WorkBreakdown`).
         const count = row.orderRefs?.length ?? 0;
         return {
           title: t('payroll.statement.work.title'),
-          meta: count ? [t('payroll.statement.work.closedOrders', { count })] : [],
+          summary: count ? t('payroll.statement.work.closedOrders', { count }) : '',
+          details: [],
         };
       }
       case 'salary':
-        return { title: t('payroll.statement.rows.salary'), meta: [] };
+        return { title: t('payroll.statement.rows.salary'), summary: '', details: [] };
       case 'daily':
         // Ishlagan KUN uchun — buyurtmaga bog'liq emas.
         return {
           title: t('payroll.statement.rows.daily'),
-          meta: [t('payroll.statement.meta.daily', { rate: money(row.dailyRate ?? row.amount) })],
+          summary: t('payroll.statement.meta.daily', { rate: money(row.dailyRate ?? row.amount) }),
+          details: [],
         };
       case 'adjustment':
         return {
@@ -213,27 +233,38 @@ export function AccountStatementView({
             row.reason === 'sealed'
               ? t('payroll.statement.rows.adjustmentSealed')
               : t('payroll.statement.rows.adjustmentOther'),
-          meta: row.reason === 'sealed' ? [t('payroll.statement.meta.sealed')] : [],
+          summary: row.reason === 'sealed' ? t('payroll.statement.meta.sealed') : '',
+          details: [],
         };
       case 'bonus':
         return {
           title: t('payroll.statement.rows.bonus'),
-          meta: [
-            row.note ?? '',
-            row.paidOut ? t('payroll.statement.meta.paidOut') : '',
-          ].filter(Boolean),
+          summary: row.note ?? '',
+          details: [
+            ...d('note', row.note),
+            ...d('payment', row.paidOut ? t('payroll.statement.meta.paidOut') : null),
+          ],
         };
       case 'penalty':
-        return { title: t('payroll.statement.rows.penalty'), meta: [row.note ?? ''].filter(Boolean) };
+        return {
+          title: t('payroll.statement.rows.penalty'),
+          summary: row.note ?? '',
+          details: d('note', row.note),
+        };
       case 'expense':
         return {
           title: t('payroll.statement.rows.expense'),
-          meta: [
-            [categoryLabel(row.category), row.note].filter(Boolean).join(' · '),
-            (row.remainingDue ?? 0) > 0.009
-              ? t('payroll.statement.meta.expenseDue', { amount: money(row.remainingDue!) })
-              : t('payroll.statement.meta.expenseDone'),
-          ].filter(Boolean),
+          summary: categoryLabel(row.category),
+          details: [
+            ...d('category', categoryLabel(row.category)),
+            ...d('note', row.note),
+            ...d(
+              'status',
+              (row.remainingDue ?? 0) > 0.009
+                ? t('payroll.statement.meta.expenseDue', { amount: money(row.remainingDue!) })
+                : t('payroll.statement.meta.expenseDone'),
+            ),
+          ],
         };
       case 'cancellation':
         return {
@@ -241,32 +272,28 @@ export function AccountStatementView({
             row.of === 'bonus'
               ? t('payroll.statement.rows.cancelBonus')
               : t('payroll.statement.rows.cancelPenalty'),
-          meta: [
-            row.note ?? '',
-            row.reason ? t('payroll.statement.meta.reason', { reason: row.reason }) : '',
-            row.by ? t('payroll.statement.meta.cancelledBy', { name: row.by }) : '',
-          ].filter(Boolean),
+          summary: row.reason ?? row.note ?? '',
+          details: [
+            ...d('original', row.note),
+            ...d('reason', row.reason),
+            ...d('cancelledBy', row.by),
+          ],
         };
-      case 'payout':
+      case 'payout': {
+        // Oylikchida to'lov kunidan oldin berilgan pul — AVANS (ishlab
+        // topilgan pul emas, oylikdan ushlab qolinadi). Kunlikda avans yo'q.
+        const advance = isAdvancePayout(row, statement.payout);
+        const kind = advance
+          ? t('payroll.statement.rows.advanceMeta')
+          : row.paymentType === 'reimbursement'
+            ? t('payroll.statement.meta.reimbursementPayout')
+            : '';
         return {
-          // Oylikchida to'lov kunidan oldin berilgan pul — AVANS (ishlab
-          // topilgan pul emas, oylikdan ushlab qolinadi). Kunlikda avans
-          // tushunchasi yo'q — ishlagani darhol beriladi.
-          title:
-            isAdvancePayout(row, statement.payout)
-              ? t('payroll.statement.rows.advance')
-              : t('payroll.statement.rows.payout'),
-          meta: [
-            isAdvancePayout(row, statement.payout)
-              ? t('payroll.statement.rows.advanceMeta')
-              : '',
-            row.paymentType === 'reimbursement'
-              ? t('payroll.statement.meta.reimbursementPayout')
-              : '',
-            row.note ?? '',
-            row.by ? t('payroll.statement.meta.by', { name: row.by }) : '',
-          ].filter(Boolean),
+          title: advance ? t('payroll.statement.rows.advance') : t('payroll.statement.rows.payout'),
+          summary: row.note ?? kind,
+          details: [...d('type', kind), ...d('note', row.note), ...d('by', row.by)],
         };
+      }
     }
   };
 
@@ -591,7 +618,16 @@ export function AccountStatementView({
                 <ul className="divide-y divide-border/30">
                   {d.rows.map((row, i) => {
                     const Icon = ROW_ICON[row.kind];
-                    const { title, meta } = rowText(row);
+                    const { title, summary, details } = rowText(row);
+                    const rowKey = row.id ?? `${d.day}-${row.kind}-${i}`;
+                    // Ochiladi: ish haqi (jadval) yoki bitta izohdan ko'p ma'lumot.
+                    const expandable =
+                      (row.kind === 'work' && (row.orderRefs?.length ?? 0) > 0) ||
+                      details.length > 1 ||
+                      details.some((x) => x.value !== summary) ||
+                      // Uzun izoh yopiq holda kesiladi — to'liq o'qish uchun ochiladi.
+                      summary.length > 70;
+                    const isOpen = expandable && openRows.has(rowKey);
                     const effect = statementEffect(row);
                     const menu = rowMenu(row);
                     const canReimburse =
@@ -603,16 +639,13 @@ export function AccountStatementView({
                         key={row.id ?? `${row.kind}-${i}`}
                         className={cn(
                           'flex items-start gap-3 px-4 py-3',
-                          // Ish haqi qatori bosilsa — buyurtmalar ochiladi/yopiladi.
-                          row.kind === 'work' && 'cursor-pointer transition-colors',
-                          // Ochiq qatorda hover YO'Q — aks holda ichidagi jadval
+                          expandable && 'cursor-pointer transition-colors',
+                          // Ochiq qatorda hover YO'Q — aks holda ichidagi tafsilot
                           // bilan birga bo'yalib, hammasi qo'shilib ketardi.
-                          row.kind === 'work' &&
-                            !openWorkDays.has(row.day) &&
-                            'hover:bg-muted/30',
+                          expandable && !isOpen && 'hover:bg-muted/30',
                         )}
-                        onClick={row.kind === 'work' ? () => toggleWorkDay(row.day) : undefined}
-                        aria-expanded={row.kind === 'work' ? openWorkDays.has(row.day) : undefined}
+                        onClick={expandable ? () => toggleRow(rowKey) : undefined}
+                        aria-expanded={expandable ? isOpen : undefined}
                       >
                         <span
                           className={cn(
@@ -650,24 +683,39 @@ export function AccountStatementView({
                               {row.kind === 'bonus' && row.paidOut
                                 ? money(row.amount)
                                 : `${effect < 0 ? '−' : '+'} ${money(Math.abs(effect))}`}
-                              {row.kind === 'work' ? (
+                              {expandable ? (
                                 <ChevronDown
                                   className={cn(
                                     'ml-1.5 inline size-4 align-[-3px] text-muted-foreground transition-transform',
-                                    openWorkDays.has(row.day) && 'rotate-180',
+                                    isOpen && 'rotate-180',
                                   )}
                                   aria-hidden
                                 />
                               ) : null}
                             </span>
                           </div>
-                          {meta.length > 0 ? (
-                            <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
-                              {meta.join(' | ')}
+                          {summary && !(isOpen && row.kind !== 'work') ? (
+                            <p className="mt-0.5 truncate text-xs leading-snug text-muted-foreground">
+                              {summary}
                             </p>
                           ) : null}
 
-                          {row.kind === 'work' && openWorkDays.has(row.day) ? (
+                          {isOpen && row.kind !== 'work' ? (
+                            // Yorliqli tafsilot — har ma'lumot o'z qatorida.
+                            <dl
+                              className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-2.5 text-xs"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {details.map((x) => (
+                                <Fragment key={x.label}>
+                                  <dt className="text-muted-foreground">{x.label}</dt>
+                                  <dd className="min-w-0 break-words font-medium text-foreground">{x.value}</dd>
+                                </Fragment>
+                              ))}
+                            </dl>
+                          ) : null}
+
+                          {row.kind === 'work' && isOpen ? (
                             // Ochilganda HAMMA tafsilot shu yerda — alohida oyna kerak emas.
                             <div className="mt-2.5" onClick={(e) => e.stopPropagation()}>
                               <WorkOrderCards orders={row.orderRefs ?? []} links={orderLinks} />

@@ -1483,6 +1483,17 @@ export const uzLatn = {
         pendingHint: 'Taxminiy: buyurtma yopilgan kuni aniq summa hisobga tushadi.',
       },
       filterActive: 'Filtr: {{name}}',
+      detail: {
+        type: 'Turi',
+        note: 'Izoh',
+        by: 'Bergan',
+        reason: 'Sabab',
+        category: 'Toifa',
+        status: 'Holati',
+        original: 'Asl yozuv',
+        cancelledBy: 'Bekor qildi',
+        payment: 'To‘lov',
+      },
       hero: {
         payType: 'Maosh turi',
         schedule: 'To‘lov jadvali',

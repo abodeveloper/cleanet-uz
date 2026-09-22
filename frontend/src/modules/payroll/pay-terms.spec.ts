@@ -105,7 +105,7 @@ describe('ish haqi tafsiloti — sahifaning o‘zida, oynada emas', () => {
   });
   it('ish haqi va «kutilmoqda» yig‘iladi va ochilganda shu yerda jadval — oyna yo‘q', () => {
     expect(view).toContain('<WorkOrderCards');
-    expect(view).toContain('openWorkDays');
+    expect(view).toContain('openRows');
     expect(view).not.toMatch(/WorkPayDialog/);
   });
 });

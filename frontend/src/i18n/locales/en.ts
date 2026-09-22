@@ -1469,6 +1469,17 @@ export const en: TranslationSchema = {
         pendingHint: 'Estimate: the exact amount is credited when the order closes.',
       },
       filterActive: 'Filter: {{name}}',
+      detail: {
+        type: 'Type',
+        note: 'Note',
+        by: 'Paid by',
+        reason: 'Reason',
+        category: 'Category',
+        status: 'Status',
+        original: 'Original entry',
+        cancelledBy: 'Cancelled by',
+        payment: 'Payment',
+      },
       hero: {
         payType: 'Pay type',
         schedule: 'Payout schedule',
