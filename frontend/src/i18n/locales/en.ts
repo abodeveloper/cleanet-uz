@@ -1468,6 +1468,7 @@ export const en: TranslationSchema = {
         pendingTitle: 'Awaiting order completion',
         pendingHint: 'Estimate: the exact amount is credited when the order closes.',
       },
+      filterActive: 'Filter: {{name}}',
       hero: {
         payType: 'Pay type',
         schedule: 'Payout schedule',
@@ -1668,7 +1669,7 @@ export const en: TranslationSchema = {
     },
     accounts: {
       period: {
-        all: 'All time',
+        all: 'All months',
         allHint: 'Since the system was set up',
         owedToday: 'To pay employees — today',
         earnedIn: '{{period}}: earned',

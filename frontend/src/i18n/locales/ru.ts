@@ -1469,6 +1469,7 @@ export const ru: TranslationSchema = {
         pendingTitle: 'Ожидает закрытия заказа',
         pendingHint: 'Ориентировочно: точная сумма поступит в день закрытия заказа.',
       },
+      filterActive: 'Фильтр: {{name}}',
       hero: {
         payType: 'Тип оплаты',
         schedule: 'График выплат',
@@ -1669,7 +1670,7 @@ export const ru: TranslationSchema = {
     },
     accounts: {
       period: {
-        all: 'Всё время',
+        all: 'Все месяцы',
         allHint: 'С начала работы в системе',
         owedToday: 'К выплате сотрудникам — сегодня',
         earnedIn: '{{period}}: заработано',

@@ -1478,6 +1478,7 @@ export const uzCyrl: TranslationSchema = {
         pendingTitle: 'Якунланиши кутилмоқда',
         pendingHint: 'Тахминий: буюртма ёпилган куни аниқ сумма ҳисобга тушади.',
       },
+      filterActive: 'Филтр: {{name}}',
       hero: {
         payType: 'Маош тури',
         schedule: 'Тўлов жадвали',
@@ -1678,7 +1679,7 @@ export const uzCyrl: TranslationSchema = {
     },
     accounts: {
       period: {
-        all: 'Ҳаммаси',
+        all: 'Барча ойлар',
         allHint: 'Тизим очилгандан бери',
         owedToday: 'Ходимларга берилади — бугун',
         earnedIn: '{{period}}: ишлаб топилди',

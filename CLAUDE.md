@@ -937,6 +937,14 @@ Telefonda ro'yxat — karta (jadval «Beriladi» ni ekrandan chiqarardi).
 Guardlar: backend `account-statement.spec.ts`, frontend
 `modules/payroll/period-summary.spec.ts`.
 
+**Oy bo'limi — KARTOCHKALAR, chip qatori emas.** Oy tanlagichi ostida
+ikonkali kartochkalar: oy boshida + ish haqi + mukofot − jarima + xarajat
+− berildi = hozir / oy oxirida (`MonthTile`). Kartochka bosilsa ro'yxat
+shu tur bo'yicha filtrlanadi, sarlavhada «Filtr: Jarima ✕». Ilgari
+tenglama mayda kulrang tasma edi, oltita filtr chipi esa (ikkinchi
+«Hammasi» bilan) sarlavhani siqardi. Davr tanlagichidagi tugma endi
+«Barcha oylar». Kun sarlavhasida kun natijasi va kun oxiridagi qoldiq.
+
 **Telefonda:** summa sarlavha qatorida, izoh to'liq kenglikda, amallar
 «⋯» menyusida (ilgari ikki ikonka izohni 5–6 qatorga siqib qo'yardi);
 filtrlar bitta suriladigan qator; «Orqaga» faqat keng ekranda.

@@ -1482,6 +1482,7 @@ export const uzLatn = {
         pendingTitle: 'Yakunlanishi kutilmoqda',
         pendingHint: 'Taxminiy: buyurtma yopilgan kuni aniq summa hisobga tushadi.',
       },
+      filterActive: 'Filtr: {{name}}',
       hero: {
         payType: 'Maosh turi',
         schedule: 'To‘lov jadvali',
@@ -1682,7 +1683,7 @@ export const uzLatn = {
     },
     accounts: {
       period: {
-        all: 'Hammasi',
+        all: 'Barcha oylar',
         allHint: 'Tizim ochilgandan beri',
         owedToday: 'Xodimlarga beriladi — bugun',
         earnedIn: '{{period}}: ishlab topildi',

@@ -2,6 +2,8 @@ import { useState, type ComponentType, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Briefcase,
+  X,
+  History,
   ChevronDown,
   CalendarCheck2,
   CalendarClock,
@@ -46,7 +48,6 @@ import { resources } from '@/i18n/resources';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import {
-  STATEMENT_FILTERS,
   filterStatementDays,
   formatDayKeyRange,
   PERIOD_ALL,
@@ -494,25 +495,19 @@ export function AccountStatementView({
             onChange={onMonthChange}
             fetching={isFetching}
           />
-          {/* Telefonda bitta suriladigan qator — ikki qatorga o'ralmasin. */}
-          {!isAllView ? (
-          <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
-            {STATEMENT_FILTERS.map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setFilter(f)}
-                className={cn(
-                  'shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-                  filter === f
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border/70 text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                )}
-              >
-                {t(`payroll.statement.filters.${f}`)}
-              </button>
-            ))}
-          </div>
+          {/* Filtr endi oy kartochkasini bosish bilan tanlanadi — chiplar qatori
+              (ikkinchi «Hammasi» bilan) sarlavhani siqib, chalkashtirardi. */}
+          {!isAllView && filter !== 'all' ? (
+            <button
+              type="button"
+              onClick={() => setFilter('all')}
+              className="inline-flex items-center gap-1.5 self-start rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-medium text-primary sm:self-auto"
+            >
+              {t('payroll.statement.filterActive', {
+                name: t(`payroll.statement.filters.${filter}`),
+              })}
+              <X className="size-3.5" aria-hidden />
+            </button>
           ) : null}
         </div>
 
@@ -524,28 +519,46 @@ export function AccountStatementView({
           />
         ) : (
         <>
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-b border-border/50 bg-muted/20 px-4 py-3 text-sm sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-5">
-          <EquationTerm label={t('payroll.statement.opening')} value={money(statement.opening)} muted />
+        {/* OY HISOBI — kartochkalar: oy boshida + … = oy oxirida. Ilgari bu
+            kulrang tasmadagi mayda tenglama edi va ko'z unda to'xtamasdi.
+            Kartochka bosilsa ro'yxat shu tur bo'yicha filtrlanadi. */}
+        <div className="grid grid-cols-2 gap-2 border-b border-border/50 bg-muted/20 p-3 sm:grid-cols-3 sm:p-4 lg:grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))]">
+          <MonthTile
+            icon={History}
+            tone="muted"
+            label={t('payroll.statement.opening')}
+            value={money(statement.opening)}
+          />
           {equation.map((s) => (
-            <EquationTerm
+            <MonthTile
               key={s.key}
+              icon={TILE_ICON[s.key]}
+              tone={s.key === 'penalty' ? 'red' : s.key === 'paid' ? 'violet' : s.key === 'bonus' ? 'amber' : 'emerald'}
               label={t(`payroll.statement.totals.${s.key}`)}
               value={`${s.sign} ${money(statement.totals[s.key])}`}
-              danger={s.key === 'penalty'}
+              active={filter === TILE_FILTER[s.key]}
+              onClick={() =>
+                setFilter(filter === TILE_FILTER[s.key] ? 'all' : TILE_FILTER[s.key])
+              }
             />
           ))}
           {Math.abs(cancelledNet) > 0.009 ? (
-            <EquationTerm
+            <MonthTile
+              icon={Undo2}
+              tone="muted"
               label={t('payroll.statement.totals.cancelled')}
               value={`${cancelledNet < 0 ? '−' : '+'} ${money(Math.abs(cancelledNet))}`}
             />
           ) : null}
-          <EquationTerm
-            label={isCurrent ? t('payroll.statement.now') : t('payroll.statement.closing')}
-            value={`= ${money(statement.closing)}`}
+          <MonthTile
+            icon={Wallet}
+            tone="primary"
             strong
+            label={isCurrent ? t('payroll.statement.now') : t('payroll.statement.closing')}
+            value={money(statement.closing)}
+            onClick={filter !== 'all' ? () => setFilter('all') : undefined}
           />
-        </dl>
+        </div>
 
         {salary.map((b) => (
           // Oylik — kundan emas, oy bo'yicha: bitta blok, «har kuni qo'shiladi».
@@ -589,13 +602,28 @@ export function AccountStatementView({
           <div>
             {days.map((d, di) => (
               <section key={d.day} className={cn(di > 0 && 'border-t border-border/40')}>
-                <div className="flex items-baseline justify-between gap-3 bg-muted/30 px-4 py-2">
-                  <h3 className="text-xs font-semibold text-foreground/80">
-                    {formatDate(d.day)}
-                  </h3>
+                <div className="flex items-baseline justify-between gap-3 bg-muted/30 px-4 py-2.5">
+                  <h3 className="text-sm font-semibold">{formatDate(d.day)}</h3>
                   {filter === 'all' ? (
-                    <span className="text-xs tabular-nums text-muted-foreground">
-                      {t('payroll.statement.dayEnd', { amount: money(d.closing) })}
+                    // Kunning natijasi va kun oxiridagi qoldiq — «bugun nima bo'ldi?».
+                    <span className="flex items-baseline gap-2 text-xs tabular-nums text-muted-foreground">
+                      {(() => {
+                        const net = d.rows.reduce((sum, r) => sum + statementEffect(r), 0);
+                        return Math.abs(net) > 0.009 ? (
+                          <span
+                            className={cn(
+                              'font-semibold',
+                              net > 0
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-red-600 dark:text-red-400',
+                            )}
+                          >
+                            {net > 0 ? '+' : '−'} {money(Math.abs(net))}
+                          </span>
+                        ) : null;
+                      })()}
+                      <span aria-hidden className="text-muted-foreground/50">|</span>
+                      <span>{t('payroll.statement.dayEnd', { amount: money(d.closing) })}</span>
                     </span>
                   ) : null}
                 </div>
@@ -745,33 +773,81 @@ export function AccountStatementView({
   );
 }
 
-function EquationTerm({
+const TILE_ICON = {
+  salary: CalendarDays,
+  earned: Briefcase,
+  bonus: Gift,
+  penalty: TriangleAlert,
+  expenses: ReceiptText,
+  paid: HandCoins,
+} as const;
+
+/** Oy kartochkasi qaysi filtrni yoqadi (oklad va ish haqi — «Ish»). */
+const TILE_FILTER: Record<keyof typeof TILE_ICON, StatementFilter> = {
+  salary: 'work',
+  earned: 'work',
+  bonus: 'bonus',
+  penalty: 'penalty',
+  expenses: 'expense',
+  paid: 'payout',
+};
+
+const TILE_TONE = {
+  muted: 'bg-muted text-muted-foreground',
+  emerald: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+  amber: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  red: 'bg-red-500/15 text-red-600 dark:text-red-400',
+  violet: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+  primary: 'bg-primary/15 text-primary',
+} as const;
+
+function MonthTile({
+  icon: Icon,
+  tone,
   label,
   value,
   strong = false,
-  muted = false,
-  danger = false,
+  active = false,
+  onClick,
 }: {
+  icon: ComponentType<{ className?: string }>;
+  tone: keyof typeof TILE_TONE;
   label: string;
   value: string;
   strong?: boolean;
-  muted?: boolean;
-  danger?: boolean;
+  active?: boolean;
+  onClick?: () => void;
 }) {
+  const Tag = onClick ? 'button' : 'div';
   return (
-    <div className="min-w-0">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd
+    <Tag
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      className={cn(
+        'flex min-w-0 flex-col gap-2 rounded-xl border bg-card px-3 py-2.5 text-left transition-colors',
+        strong ? 'border-primary/35 bg-primary/5' : 'border-border/60',
+        onClick && 'hover:border-primary/40 hover:bg-primary/5',
+        active && 'border-primary ring-1 ring-primary/40',
+      )}
+    >
+      <span className="flex items-center gap-1.5">
+        <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-md', TILE_TONE[tone])}>
+          <Icon className="size-3.5" />
+        </span>
+        <span className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          {label}
+        </span>
+      </span>
+      <span
         className={cn(
-          'whitespace-nowrap tabular-nums',
-          strong ? 'font-semibold' : 'font-medium',
-          muted && 'text-muted-foreground',
-          danger && 'text-red-600 dark:text-red-400',
+          'truncate tabular-nums',
+          strong ? 'text-base font-bold text-primary' : 'text-sm font-semibold',
+          tone === 'red' && 'text-red-600 dark:text-red-400',
         )}
       >
         {value}
-      </dd>
-    </div>
+      </span>
+    </Tag>
   );
 }
 
