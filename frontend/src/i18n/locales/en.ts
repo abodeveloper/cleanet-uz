@@ -1448,15 +1448,25 @@ export const en: TranslationSchema = {
     cancelAdjustment: {
       titleBonus: 'Cancel bonus',
       titlePenalty: 'Cancel penalty',
-      descBonus: '{{amount}} will be deducted from the account TODAY. The entry is not deleted — it stays in history as “cancelled”; last month’s statement does not change.',
-      descPenalty: '{{amount}} will be returned to the account TODAY. The entry is not deleted — it stays in history as “cancelled”; last month’s statement does not change.',
+      descBonus: '{{amount}} will be deducted from the account TODAY. The entry is not deleted — it stays in history as “cancelled”; last month’s history does not change.',
+      descPenalty: '{{amount}} will be returned to the account TODAY. The entry is not deleted — it stays in history as “cancelled”; last month’s history does not change.',
       reasonLabel: 'Reason',
       reasonPlaceholder: 'E.g. recorded by mistake — belonged to another employee',
       confirm: 'Cancel entry',
     },
     statement: {
+      workDialog: {
+        title: 'Work pay — {{date}}',
+        hint: 'Pay is counted on the day the order closes. For team work the amount is split by share.',
+        share: '{{pct}}% share',
+        total: 'Total',
+        open: 'How it was calculated',
+        pendingTitle: 'Awaiting order completion',
+        pendingHint: 'Estimate: the exact amount is credited when the order closes.',
+        orderTotal: 'order total',
+      },
       tabs: {
-        statement: 'Statement',
+        statement: 'Account history',
         terms: 'Pay terms',
         termsLink: 'Details',
       },

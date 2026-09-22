@@ -1462,15 +1462,25 @@ export const uzLatn = {
     cancelAdjustment: {
       titleBonus: 'Mukofotni bekor qilish',
       titlePenalty: 'Jarimani bekor qilish',
-      descBonus: '{{amount}} xodim hisobidan BUGUN ayiriladi. Yozuv o‘chmaydi — tarixda «bekor qilingan» bo‘lib qoladi, o‘tgan oy ko‘chirmasi o‘zgarmaydi.',
-      descPenalty: '{{amount}} xodim hisobiga BUGUN qaytadi. Yozuv o‘chmaydi — tarixda «bekor qilingan» bo‘lib qoladi, o‘tgan oy ko‘chirmasi o‘zgarmaydi.',
+      descBonus: '{{amount}} xodim hisobidan BUGUN ayiriladi. Yozuv o‘chmaydi — tarixda «bekor qilingan» bo‘lib qoladi, o‘tgan oy hisobi o‘zgarmaydi.',
+      descPenalty: '{{amount}} xodim hisobiga BUGUN qaytadi. Yozuv o‘chmaydi — tarixda «bekor qilingan» bo‘lib qoladi, o‘tgan oy hisobi o‘zgarmaydi.',
       reasonLabel: 'Sabab',
       reasonPlaceholder: 'Masalan: xato yozilgan — boshqa xodimga tegishli edi',
       confirm: 'Bekor qilish',
     },
     statement: {
+      workDialog: {
+        title: 'Ish haqi — {{date}}',
+        hint: 'Haq buyurtma yopilgan kuni hisoblanadi. Jamoada ishlangan bo‘lsa, summa ulushga ko‘ra bo‘linadi.',
+        share: '{{pct}}% ulush',
+        total: 'Jami',
+        open: 'Qanday hisoblandi',
+        pendingTitle: 'Yakunlanishi kutilmoqda',
+        pendingHint: 'Taxminiy: buyurtma yopilgan kuni aniq summa hisobga tushadi.',
+        orderTotal: 'buyurtma summasi',
+      },
       tabs: {
-        statement: 'Ko‘chirma',
+        statement: 'Hisob tarixi',
         terms: 'Maosh sharti',
         termsLink: 'Batafsil',
       },

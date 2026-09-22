@@ -845,7 +845,7 @@ menyusi «⋯»):
   o‘zgarmaydi. Naqd berilgan mukofot bekor qilinsa to‘lov qoladi, ya’ni
   xodim o‘sha pulni qaytarishi kerak bo‘ladi.
 Kassa kuni qulfi faqat naqd berilgan mukofotga taalluqli.
-Xodim hisobi — OYLIK KO‘CHIRMA (bank ko‘chirmasi kabi): tepada bitta
+Xodim hisobi — «Hisob tarixi» (oy bo‘yicha, bank ko‘chirmasi kabi): tepada bitta
 raqam («Bu xodimga beriladi» / «Sizga beriladi») va uning ostida «Maosh
 sharti» — xodim qanday maosh olishi (oylik / kunlik / faqat ish, ish
 tariflari yoki foizlari) va pul qachon berilishi (ritm + keyingi kun).
@@ -860,7 +860,9 @@ qoldiqdan ko‘p berilsa qoldiq minusga o‘tadi va keyingi ish uni yopadi.
 Naqd berilgan mukofot bitta qator. «Ish haqi» qatori — o'sha kuni YOPILGAN
 buyurtmalar: har biri raqami, xodim nima qilgani va summasi bilan
 («#3 · Yuvish: Ko‘rpacha yuvish 2 dona · Qadoqlash: Gilam yuvish 12 m² —
-46 000»). Sana — buyurtma yopilgan kun, ish qilingan kun emas. Oylik maosh
+46 000»). Qator bosilsa «Qanday hisoblandi» oynasi ochiladi: har buyum
+bo‘yicha formula («6 m² × 2 500 so‘m», jamoada «× 50% ulush», haydovchida
+«280 000 × 5%», operatorda «270 000 × 1% + 5 000»). Sana — buyurtma yopilgan kun, ish qilingan kun emas. Oylik maosh
 esa oy boshida alohida blok: «17–21 sentabr · 5 kun × 83 333 · har kuni
 qo‘shiladi» — u ishga bog‘liq emas. Joriy oyda alohida «Yakunlanishi
 kutilmoqda» kartasi bor: ish qilingan, lekin buyurtma hali yopilmagan

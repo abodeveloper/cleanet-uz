@@ -180,7 +180,10 @@ export interface DayWork {
    * Shu kungi haq QAYSI buyurtmalardan — «nimadan daromad keldi?».
    * `orderIds` sanoq uchun (sex ishi), bu esa ro'yxat uchun (hamma rol).
    */
-  orderRefs: Record<string, { number: number; amount: number; lines: WorkLine[] }>;
+  orderRefs: Record<
+    string,
+    { number: number; amount: number; lines: WorkLine[]; details: WorkDetail[] }
+  >;
 }
 
 type DayCredit = (
@@ -190,7 +193,7 @@ type DayCredit = (
   patch: Partial<Omit<DayWork, 'orderIds' | 'orderRefs'>> & {
     orderId?: string;
     /** Buyurtma raqami va ish turi — ro'yxat uchun (`variable` unga yoziladi). */
-    ref?: { id: string; number: number; line: WorkLine };
+    ref?: { id: string; number: number; line: WorkLine; detail: WorkDetail };
   },
 ) => void;
 
@@ -216,12 +219,36 @@ export interface WorkLine {
   measure: number;
 }
 
+/**
+ * Bitta hisob qatori — «qanchadan hisoblandi?» (tafsilot oynasi):
+ * `measure × unitRate × share`, yoki `base × percent% × share`,
+ * operatorda `base × percent% + perOrder`.
+ */
+export interface WorkDetail {
+  role: WorkLineRole;
+  /** Buyum kodi (sex ishi). */
+  itemCode: string | null;
+  service: string | null;
+  unit: string | null;
+  /** To'liq o'lcham (ulushdan OLDIN). */
+  measure: number;
+  /** Jamoadagi ulush: 1 — yolg'iz. */
+  share: number;
+  unitRate: number | null;
+  percent: number | null;
+  /** Foiz olingan summa (buyum qatori yoki buyurtma jami). */
+  base: number | null;
+  perOrder: number | null;
+  amount: number;
+}
+
 /** Bir buyurtmadan tushgan haq va uning tarkibi. */
 export interface WorkOrderRef {
   id: string;
   number: number;
   amount: number;
   lines: WorkLine[];
+  details: WorkDetail[];
 }
 
 /** «Kutilmoqda» — qilingan, lekin buyurtmasi yopilmagan ish (qoldiqqa kirmaydi). */
@@ -1808,6 +1835,7 @@ export class PayrollService {
       order: Pick<Order, 'id' | 'orderNumber' | 'status'>,
       line: WorkLine,
       amount: number,
+      detail?: Partial<WorkDetail>,
     ) => {
       const row: PendingWorkOrder = byOrder.get(order.id) ?? {
         id: order.id,
@@ -1815,9 +1843,24 @@ export class PayrollService {
         status: order.status,
         amount: 0,
         lines: [],
+        details: [],
       };
       row.amount += amount;
       mergeWorkLine(row.lines, line);
+      row.details.push({
+        role: line.role,
+        itemCode: null,
+        service: line.service,
+        unit: line.unit,
+        measure: line.measure,
+        share: 1,
+        unitRate: null,
+        percent: null,
+        base: null,
+        perOrder: null,
+        ...detail,
+        amount: roundMoney(amount),
+      });
       byOrder.set(order.id, row);
     };
 
@@ -1841,7 +1884,8 @@ export class PayrollService {
         const item = itemById.get(log.orderItemId);
         if (!item?.service || !item.order) continue;
         const share = Number(log.share) || 0;
-        const { measure, earned } = this.logMeasureAndEarn(item, rates, log.role, log);
+        const { measure, earned, unitRate, percent, base } =
+          this.logMeasureAndEarn(item, rates, log.role, log);
         add(
           item.order,
           {
@@ -1851,6 +1895,14 @@ export class PayrollService {
             measure: measure * share,
           },
           earned * share,
+          {
+            itemCode: item.shortId ?? null,
+            measure,
+            share,
+            unitRate,
+            percent,
+            base: base ?? null,
+          },
         );
       }
     }
@@ -1889,7 +1941,7 @@ export class PayrollService {
           ? Number(o.driverPickupPercent)
           : rates.driverPickupPercent;
       if (pct > 0) {
-        add(o, { role: 'pickup', service: null, unit: null, measure: 0 }, ((Number(o.totalAmount) || 0) * pct) / 100);
+        add(o, { role: 'pickup', service: null, unit: null, measure: 0 }, ((Number(o.totalAmount) || 0) * pct) / 100, { percent: pct, base: Number(o.totalAmount) || 0 });
       }
     }
     for (const o of deliveries) {
@@ -1898,7 +1950,7 @@ export class PayrollService {
           ? Number(o.driverDeliveryPercent)
           : rates.driverDeliveryPercent;
       if (pct > 0) {
-        add(o, { role: 'delivery', service: null, unit: null, measure: 0 }, ((Number(o.totalAmount) || 0) * pct) / 100);
+        add(o, { role: 'delivery', service: null, unit: null, measure: 0 }, ((Number(o.totalAmount) || 0) * pct) / 100, { percent: pct, base: Number(o.totalAmount) || 0 });
       }
     }
     for (const o of operated) {
@@ -1917,7 +1969,7 @@ export class PayrollService {
       // Minimal summa hali yetmagan bo'lishi mumkin (buyum o'lchanmagan) —
       // yakunda o'tmasa haq umuman bo'lmaydi, shuning uchun va'da qilinmaydi.
       if (minAmount > 0 && total < minAmount) continue;
-      add(o, { role: 'operator', service: null, unit: null, measure: 0 }, (total * pct) / 100 + perOrder);
+      add(o, { role: 'operator', service: null, unit: null, measure: 0 }, (total * pct) / 100 + perOrder, { percent: pct, base: total, perOrder: perOrder > 0 ? perOrder : null });
     }
 
     const orders = [...byOrder.values()]
@@ -2003,6 +2055,7 @@ export class PayrollService {
             number: r.number,
             amount: roundMoney(r.amount),
             lines: r.lines.map((l) => ({ ...l, measure: roundMoney(l.measure) })),
+            details: r.details.map((x) => ({ ...x, amount: roundMoney(x.amount) })),
           }))
           .sort((a, b) => a.number - b.number),
       });
@@ -3225,6 +3278,8 @@ export class PayrollService {
     earned: number;
     unitRate: number | null;
     percent: number | null;
+    /** Foiz qaysi summadan olingan (buyum qatori jami) — tafsilot uchun. */
+    base?: number;
   } {
     const unit = item.service.unitType;
     const isArea =
@@ -3258,6 +3313,7 @@ export class PayrollService {
         earned: (lineTotal * percent) / 100,
         unitRate: null,
         percent,
+        base: lineTotal,
       };
     }
 
@@ -3274,6 +3330,7 @@ export class PayrollService {
         earned: (lineTotal * rates.percent) / 100,
         unitRate: null,
         percent: rates.percent,
+        base: lineTotal,
       };
     }
 
@@ -3457,9 +3514,11 @@ export class PayrollService {
               number: ref.number,
               amount: 0,
               lines: [],
+              details: [],
             });
             r.amount += Number(nums.variable) || 0;
             mergeWorkLine(r.lines, ref.line);
+            r.details.push(ref.detail);
           }
           for (const [k, v] of Object.entries(nums)) {
             (d as unknown as Record<string, number>)[k] += Number(v) || 0;
@@ -3505,12 +3564,8 @@ export class PayrollService {
         const rates = resolveFor(worker);
         if (!rates.workRatesEnabled) continue;
         const share = Number(log.share) || 0;
-        const { measure, earned } = this.logMeasureAndEarn(
-          item,
-          rates,
-          log.role,
-          log,
-        );
+        const { measure, earned, unitRate, percent, base } =
+          this.logMeasureAndEarn(item, rates, log.role, log);
         const e = ensure(log.workerId, worker.fullName);
         const weighted = measure * share;
         e.variableAmount += earned * share;
@@ -3536,6 +3591,19 @@ export class PayrollService {
                   service: item.service.name,
                   unit: unit,
                   measure: weighted,
+                },
+                detail: {
+                  role: log.role as WorkLineRole,
+                  itemCode: item.shortId ?? null,
+                  service: item.service.name,
+                  unit,
+                  measure,
+                  share,
+                  unitRate,
+                  percent,
+                  base: base ?? null,
+                  perOrder: null,
+                  amount: earned * share,
                 },
               }
             : undefined,
@@ -4209,6 +4277,19 @@ export class PayrollService {
           id: o.id,
           number: o.orderNumber,
           line: { role: 'pickup', service: null, unit: null, measure: 0 },
+          detail: {
+            role: 'pickup',
+            itemCode: null,
+            service: null,
+            unit: null,
+            measure: 0,
+            share: 1,
+            unitRate: null,
+            percent: pct,
+            base: Number(o.totalAmount) || 0,
+            perOrder: null,
+            amount: ((Number(o.totalAmount) || 0) * pct) / 100,
+          },
         },
       });
     }
@@ -4250,6 +4331,19 @@ export class PayrollService {
           id: o.id,
           number: o.orderNumber,
           line: { role: 'delivery', service: null, unit: null, measure: 0 },
+          detail: {
+            role: 'delivery',
+            itemCode: null,
+            service: null,
+            unit: null,
+            measure: 0,
+            share: 1,
+            unitRate: null,
+            percent: pct,
+            base: Number(o.totalAmount) || 0,
+            perOrder: null,
+            amount: ((Number(o.totalAmount) || 0) * pct) / 100,
+          },
         },
       });
     }
@@ -4316,6 +4410,19 @@ export class PayrollService {
           id: o.id,
           number: o.orderNumber,
           line: { role: 'operator', service: null, unit: null, measure: 0 },
+          detail: {
+            role: 'operator',
+            itemCode: null,
+            service: null,
+            unit: null,
+            measure: 0,
+            share: 1,
+            unitRate: null,
+            percent: pct,
+            base: total,
+            perOrder: perOrder > 0 ? perOrder : null,
+            amount: (total * pct) / 100 + perOrder,
+          },
         },
       });
     }

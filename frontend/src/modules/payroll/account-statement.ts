@@ -94,11 +94,32 @@ export interface WorkLine {
   measure: number;
 }
 
+/**
+ * Bitta hisob qatori — «qanchadan hisoblandi?» (backend `WorkDetail`):
+ * `measure × unitRate × share`, `base × percent% × share` yoki operatorda
+ * `base × percent% + perOrder`.
+ */
+export interface WorkDetail {
+  role: WorkLineRole;
+  itemCode: string | null;
+  service: string | null;
+  unit: string | null;
+  measure: number;
+  share: number;
+  unitRate: number | null;
+  percent: number | null;
+  base: number | null;
+  perOrder: number | null;
+  amount: number;
+}
+
 export interface WorkOrderRef {
   id: string;
   number: number;
   amount: number;
   lines: WorkLine[];
+  /** Eski javoblarda bo'lmasligi mumkin. */
+  details?: WorkDetail[];
 }
 
 /** Yakunlanmagan buyurtmadagi ish — qoldiqqa kirmaydi (taxminiy). */
@@ -311,4 +332,34 @@ export function formatDayKeyRange(
       : `${a.d}–${b.d} ${months[a.m]}`;
   }
   return `${day(a, null)} – ${day(b, null)}`;
+}
+
+/**
+ * Hisob formulasi — «6 m² × 2 500 so'm», «280 000 so'm × 5%»,
+ * «270 000 so'm × 1% + 5 000 so'm»; jamoada «× 50% ulush».
+ * Oynada natija (`amount`) alohida ustunda turadi.
+ */
+export function workDetailFormula(
+  d: WorkDetail,
+  f: {
+    money: (v: number) => string;
+    number: (v: number) => string;
+    unitLabel: (unit: string) => string;
+    share: (pct: number) => string;
+  },
+): string {
+  let core = '';
+  if (d.unitRate != null && d.unitRate > 0) {
+    const unit = d.unit ? ` ${f.unitLabel(d.unit)}` : '';
+    core = `${f.number(d.measure)}${unit} × ${f.money(d.unitRate)}`;
+  } else if (d.percent != null && d.base != null) {
+    core = `${f.money(d.base)} × ${f.number(d.percent)}%`;
+    if (d.perOrder) core += ` + ${f.money(d.perOrder)}`;
+  } else if (d.perOrder) {
+    core = f.money(d.perOrder);
+  }
+  if (core && d.share > 0 && d.share < 0.999) {
+    core += ` × ${f.share(Math.round(d.share * 1000) / 10)}`;
+  }
+  return core;
 }

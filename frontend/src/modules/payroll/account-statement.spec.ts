@@ -7,6 +7,7 @@ import {
   shiftMonth,
   statementEffect,
   groupWorkLines,
+  workDetailFormula,
   salaryBlocks,
   daysWithoutSalary,
   type StatementDay,
@@ -97,6 +98,27 @@ describe('yordamchilar', () => {
     ]);
     // «Bugun: Oylik maosh» kabi qator qolmasin — faqat ish kuni qoladi.
     expect(daysWithoutSalary(days).map((d) => d.day)).toEqual(['2026-09-17']);
+  });
+
+  it('«qanday hisoblandi» formulasi — tarif, foiz, operator va ulush', () => {
+    const f = {
+      money: (v: number) => `${v}`,
+      number: (v: number) => `${v}`,
+      unitLabel: (u: string) => (u === 'sq_meter' ? 'm²' : u),
+      share: (pct: number) => `${pct}% ulush`,
+    };
+    const base = {
+      role: 'washer' as const, itemCode: '2-1', service: 'Gilam', unit: 'sq_meter',
+      measure: 6, share: 1, unitRate: 2500, percent: null, base: null, perOrder: null, amount: 15000,
+    };
+    expect(workDetailFormula(base, f)).toBe('6 m² × 2500');
+    expect(workDetailFormula({ ...base, share: 0.5 }, f)).toBe('6 m² × 2500 × 50% ulush');
+    expect(
+      workDetailFormula({ ...base, role: 'delivery', unitRate: null, percent: 5, base: 280000, unit: null }, f),
+    ).toBe('280000 × 5%');
+    expect(
+      workDetailFormula({ ...base, role: 'operator', unitRate: null, percent: 1, base: 270000, perOrder: 5000 }, f),
+    ).toBe('270000 × 1% + 5000');
   });
 
   it('kun oralig‘i matni', () => {

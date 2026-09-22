@@ -841,8 +841,17 @@ ketgan edi (qoldiq, tarif kartasi, kutilayotgan ish, ko'chirma). Endi:
 qoldiq kartasi har doim tepada va uning ostida bir qatorlik xulosa —
 maosh turi belgisi + «Pul beriladi: …» (+ «Batafsil») — «qanday maoshda
 ishlaydi» tab almashtirmasdan ko'rinsin; so'ng tablar (`?tab=`):
-«Ko'chirma» (odatiy — kutilayotgan ish + oylik ko'chirma) va «Maosh
-sharti» (to'liq tarif kartasi). Ikki tab telefonda ham yonma-yon.
+«Hisob tarixi» (odatiy — kutilayotgan ish + oy bo'yicha harakatlar) va
+«Maosh sharti» (to'liq tarif kartasi). Ikki tab telefonda ham yonma-yon.
+Ekranda «ko'chirma» so'zi YO'Q — bank atamasi, sex rahbari uni ishlatmaydi
+(foydalanuvchi «nega ko'chirma?» deb so'ragan); kodda nom qolgan.
+
+**«Qanday hisoblandi» oynasi** (`WorkPayDialog`): «Ish haqi» qatori yoki
+«kutilmoqda» qatori bosilganda — har buyum bo'yicha rol, xizmat, buyum
+kodi va formula: «6 m² × 2 500 so'm», jamoada «× 50% ulush», foizda
+«280 000 so'm × 5%», operatorda «+ 5 000». Ma'lumot backenddan
+(`orderRefs[].details`: `WorkDetail` — `logMeasureAndEarn` ning tarif,
+foiz va foiz asosi + ulush); formula `workDetailFormula` da.
 
 **Tarif izohi xodimning HAQIQIY shartini aytadi** (`CompensationPlanCard`
 → `roleHintKey`): «faqat ish» xodimga `roleHint*WorkOnly` («asosiy maosh

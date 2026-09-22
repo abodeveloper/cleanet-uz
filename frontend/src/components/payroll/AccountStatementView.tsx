@@ -24,6 +24,7 @@ import {
 } from '@/components/common';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AccountPlanCard } from '@/components/payroll/AccountPlanCard';
+import { WorkPayDialog, type WorkPayDialogData } from '@/components/payroll/WorkPayDialog';
 import { PayStructureBadge } from '@/components/payroll/PayStructureBadge';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import {
@@ -51,6 +52,7 @@ import {
   salaryBlocks,
   daysWithoutSalary,
   type WorkLine,
+  type PendingWorkOrder,
   type AccountStatement,
   type CompensationPlan,
   payoutLine,
@@ -134,12 +136,13 @@ export function AccountStatementView({
   actions?: StatementActions;
 }) {
   const { t } = useTranslation();
-  const { formatDate, locale } = useFormatDate();
+  const { formatDate, formatDateAbsolute, locale } = useFormatDate();
   const { expenseCategories, orderStatus } = useLabels();
   const [filter, setFilter] = useState<StatementFilter>('all');
   // Bitta ekranda ma'lumot ko'payib ketgan edi: ko'chirma va maosh sharti
   // alohida tablarda. Qoldiq va maosh turi xulosasi esa har doim tepada.
   const [tab, setTab] = useUrlTabs('tab', ACCOUNT_TABS, 'statement');
+  const [workDialog, setWorkDialog] = useState<WorkPayDialogData | null>(null);
 
   if (!statement) return <LoadingState />;
 
@@ -292,6 +295,15 @@ export function AccountStatementView({
       })
       .join(' · ');
 
+  /** «Qanday hisoblandi» — ish haqi qatori bosilganda. */
+  const openWork = (row: StatementRow) =>
+    setWorkDialog({
+      title: t('payroll.statement.workDialog.title', { date: formatDateAbsolute(row.day) }),
+      hint: t('payroll.statement.workDialog.hint'),
+      orders: row.orderRefs ?? [],
+      dailyBase: row.dailyBase,
+    });
+
   return (
     <div className="space-y-4">
       {/* Bitta javob: HOZIR qancha — barcha oylar bo'yicha. */}
@@ -372,6 +384,13 @@ export function AccountStatementView({
           describe={describeLines}
           links={orderLinks}
           selfView={selfView}
+          onOpen={(o) =>
+            setWorkDialog({
+              title: `${t('payroll.statement.workDialog.pendingTitle')} · #${o.number}`,
+              hint: t('payroll.statement.workDialog.pendingHint'),
+              orders: [o],
+            })
+          }
         />
       ) : null}
 
@@ -515,7 +534,13 @@ export function AccountStatementView({
                     return (
                       <li
                         key={row.id ?? `${row.kind}-${i}`}
-                        className="flex items-start gap-3 px-4 py-3"
+                        className={cn(
+                          'flex items-start gap-3 px-4 py-3',
+                          // Ish haqi qatori bosiladi — «qanday hisoblandi».
+                          row.kind === 'work' &&
+                            'cursor-pointer transition-colors hover:bg-muted/30',
+                        )}
+                        onClick={row.kind === 'work' ? () => openWork(row) : undefined}
                       >
                         <span
                           className={cn(
@@ -565,6 +590,7 @@ export function AccountStatementView({
                               row={row}
                               links={orderLinks}
                               describe={describeLines}
+                              onOpen={() => openWork(row)}
                             />
                           ) : null}
                           {canReimburse ? (
@@ -618,6 +644,14 @@ export function AccountStatementView({
       </div>
       </>
       )}
+
+      <WorkPayDialog
+        data={workDialog}
+        onOpenChange={(open) => {
+          if (!open) setWorkDialog(null);
+        }}
+        links={orderLinks}
+      />
     </div>
   );
 }
@@ -661,10 +695,12 @@ function WorkBreakdown({
   row,
   links,
   describe,
+  onOpen,
 }: {
   row: StatementRow;
   links: boolean;
   describe: (lines: WorkLine[]) => string;
+  onOpen: () => void;
 }) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
@@ -687,7 +723,11 @@ function WorkBreakdown({
         <li key={r.id} className="flex items-baseline justify-between gap-3 text-xs">
           <span className="min-w-0 text-foreground/80">
             {links ? (
-              <Link to={`/orders/${r.id}`} className="font-medium text-foreground hover:underline">
+              <Link
+                to={`/orders/${r.id}`}
+                onClick={(e) => e.stopPropagation()}
+                className="font-medium text-foreground hover:underline"
+              >
                 #{r.number}
               </Link>
             ) : (
@@ -700,11 +740,26 @@ function WorkBreakdown({
           </span>
         </li>
       ))}
+      <li>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen();
+          }}
+          className="text-xs font-medium text-primary hover:underline"
+        >
+          {t('payroll.statement.workDialog.open')} ›
+        </button>
+      </li>
       {refs.length > LIMIT && !all ? (
         <li>
           <button
             type="button"
-            onClick={() => setAll(true)}
+            onClick={(e) => {
+              e.stopPropagation();
+              setAll(true);
+            }}
             className="text-xs font-medium text-primary hover:underline"
           >
             {t('payroll.statement.pending.more', { count: refs.length - LIMIT })}
@@ -726,12 +781,14 @@ function PendingWorkCard({
   describe,
   links,
   selfView,
+  onOpen,
 }: {
   pending: NonNullable<AccountStatement['pendingWork']>;
   statusLabel: (status: string) => string;
   describe: (lines: WorkLine[]) => string;
   links: boolean;
   selfView: boolean;
+  onOpen: (order: PendingWorkOrder) => void;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -758,10 +815,18 @@ function PendingWorkCard({
           <ul className="mt-2 divide-y divide-amber-200/50 dark:divide-amber-900/40">
             {rows.map((o) => {
               return (
-                <li key={o.id} className="flex items-baseline justify-between gap-3 py-1.5">
+                <li
+                  key={o.id}
+                  className="flex cursor-pointer items-baseline justify-between gap-3 py-1.5 hover:opacity-80"
+                  onClick={() => onOpen(o)}
+                >
                   <div className="min-w-0 text-xs">
                     {links ? (
-                      <Link to={`/orders/${o.id}`} className="font-medium text-foreground hover:underline">
+                      <Link
+                        to={`/orders/${o.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="font-medium text-foreground hover:underline"
+                      >
                         #{o.number}
                       </Link>
                     ) : (
