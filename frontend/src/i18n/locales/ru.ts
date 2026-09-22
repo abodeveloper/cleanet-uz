@@ -1493,6 +1493,7 @@ export const ru: TranslationSchema = {
       work: {
         details: 'Подробнее',
         howCalculated: 'Как рассчитано',
+        orderLabel: 'Заказ #{{n}}',
         title: 'Оплата за работу',
         closedOrders: 'закрыто заказов: {{count}}',
         dailyBase: 'Дневная ставка',

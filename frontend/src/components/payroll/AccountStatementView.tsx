@@ -2,7 +2,6 @@ import { useState, type ComponentType, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Briefcase,
-  Calculator,
   ChevronDown,
   CalendarCheck2,
   CalendarClock,
@@ -29,6 +28,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AccountPlanCard } from '@/components/payroll/AccountPlanCard';
 import { WorkPayDialog, type WorkPayDialogData } from '@/components/payroll/WorkPayDialog';
 import { PeriodSwitcher } from '@/components/payroll/PeriodSwitcher';
+import { WorkOrderCards } from '@/components/payroll/WorkOrderCards';
 import { PayStructureBadge } from '@/components/payroll/PayStructureBadge';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import {
@@ -340,13 +340,6 @@ export function AccountStatementView({
 
 
 
-  /** «Qanday hisoblandi» — ish haqi qatori bosilganda. */
-  const openWork = (row: StatementRow) =>
-    setWorkDialog({
-      title: t('payroll.statement.workDialog.title', { date: formatDateAbsolute(row.day) }),
-      hint: t('payroll.statement.workDialog.hint'),
-      orders: row.orderRefs ?? [],
-    });
 
   return (
     <div className="space-y-4">
@@ -682,12 +675,10 @@ export function AccountStatementView({
                           ) : null}
 
                           {row.kind === 'work' && openWorkDays.has(row.day) ? (
-                            <WorkOrdersList
-                              row={row}
-                              links={orderLinks}
-                              describe={orderText}
-                              onDetails={() => openWork(row)}
-                            />
+                            // Ochilganda HAMMA tafsilot shu yerda — alohida oyna kerak emas.
+                            <div className="mt-2.5" onClick={(e) => e.stopPropagation()}>
+                              <WorkOrderCards orders={row.orderRefs ?? []} links={orderLinks} />
+                            </div>
                           ) : null}
                           {canReimburse ? (
                             <Button
@@ -793,79 +784,6 @@ function EquationTerm({
  * Ish haqi qatori ostidagi buyurtmalar — qilingan ish va summa:
  * «#2 · Yuvish: Gilam yuvish 6 m² … 15 000». Tafsilot — «Batafsil» tugmasida.
  */
-function WorkOrdersList({
-  row,
-  links,
-  describe,
-  onDetails,
-}: {
-  row: StatementRow;
-  links: boolean;
-  describe: (order: WorkOrderRef) => string;
-  onDetails: () => void;
-}) {
-  const { t } = useTranslation();
-  const [all, setAll] = useState(false);
-  const refs = row.orderRefs ?? [];
-  const LIMIT = 8;
-  const shown = all ? refs : refs.slice(0, LIMIT);
-  if (refs.length === 0) return null;
-  return (
-    // Ichki panel: qator bosilganda ochiladi; ichidagi bosish qatorni
-    // yopib yubormasin.
-    <div
-      className="mt-2.5 overflow-hidden rounded-xl border border-border/60 bg-muted/20"
-      onClick={(e) => e.stopPropagation()}
-    >
-      <ul className="divide-y divide-border/40">
-        {shown.map((r) => (
-          <li key={r.id} className="flex items-start gap-3 px-3 py-2.5 text-xs">
-            {links ? (
-              <Link
-                to={`/orders/${r.id}`}
-                className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 font-semibold tabular-nums text-primary hover:bg-primary/15"
-              >
-                #{r.number}
-              </Link>
-            ) : (
-              <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-semibold tabular-nums text-foreground">
-                #{r.number}
-              </span>
-            )}
-            <span className="min-w-0 flex-1 leading-relaxed text-muted-foreground">
-              {describe(r)}
-            </span>
-            <span className="shrink-0 whitespace-nowrap font-medium tabular-nums text-foreground">
-              {money(r.amount)}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <div className="flex items-center justify-between gap-3 border-t border-border/50 bg-card/60 px-3 py-2">
-        {refs.length > LIMIT && !all ? (
-          <button
-            type="button"
-            onClick={() => setAll(true)}
-            className="text-xs font-medium text-primary hover:underline"
-          >
-            {t('payroll.statement.pending.more', { count: refs.length - LIMIT })}
-          </button>
-        ) : (
-          <span />
-        )}
-        <button
-          type="button"
-          onClick={onDetails}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-card px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/5"
-        >
-          <Calculator className="size-3.5" />
-          {t('payroll.statement.work.howCalculated')}
-        </button>
-      </div>
-    </div>
-  );
-}
-
 /**
  * «Yakunlanishi kutilmoqda» — qilingan, lekin buyurtmasi hali yopilmagan ish.
  * Qoldiqqa KIRMAYDI (taxminiy): haq buyurtma yopilgan kuni tushadi. Ilgari

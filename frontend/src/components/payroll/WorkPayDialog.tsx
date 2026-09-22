@@ -21,9 +21,10 @@ import {
   ItemShortIdChip,
   OrderNumberChip,
 } from '@/components/reports/WorkLineCells';
-import { cn, formatMeasureValue, formatMoney, formatNumber, formatSqMeterLabel } from '@/lib/utils';
+import { cn, formatMoney, formatNumber } from '@/lib/utils';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
+import { workDetailDims } from '@/components/payroll/work-detail-format';
 import {
   type WorkDetail,
   type WorkOrderRef,
@@ -75,20 +76,7 @@ export function WorkPayDialog({
   const total =
     (data?.dailyBase ?? 0) + (data?.orders.reduce((s, o) => s + o.amount, 0) ?? 0);
 
-  const dims = (d: WorkDetail): string => {
-    if (d.unit === 'piece') return t('tasks.fields.pieceCount', { count: d.quantity ?? d.measure });
-    if (d.unit === 'kg') {
-      const kg = formatMeasureValue(d.area ?? d.measure);
-      return kg ? `${kg} ${t('services.units.kg')}` : '—';
-    }
-    return (
-      formatSqMeterLabel({
-        width: d.width ?? null,
-        length: d.length ?? null,
-        area: d.area ?? d.measure,
-      }) || '—'
-    );
-  };
+  const dims = (d: WorkDetail): string => workDetailDims(d, t) || '—';
 
   return (
     <Dialog open={data !== null} onOpenChange={onOpenChange}>
