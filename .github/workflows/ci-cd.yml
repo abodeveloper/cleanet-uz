@@ -1,0 +1,91 @@
+name: CI/CD
+
+# master'ga push — test + deploy. Boshqa branch/PR — faqat test (deploy YO'Q).
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+# Bir vaqtda ikkita deploy ishga tushmasin (masalan ketma-ket ikkita push).
+concurrency:
+  group: cleanet-deploy
+  cancel-in-progress: false
+
+jobs:
+  backend:
+    name: Backend — test + build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      # npm test — barcha unit va drift-guard testlar (.int.spec chetlanadi,
+      # DB kerak emas).
+      - run: npm test
+        working-directory: backend
+      # npm run build — prebuild orqali AI bilim bazasi / sahifa lug'ati
+      # sinxronlik guardlarini ham ishga tushiradi (CLAUDE.md).
+      - run: npm run build
+        working-directory: backend
+
+  frontend:
+    name: Frontend — test + build
+    runs-on: ubuntu-latest
+    steps:
+      # To'liq checkout SHART: drift-guard testlari (masalan
+      # warehouse-retrieval.spec.ts) qo'shni backend/ va mobile/ manba
+      # fayllarini o'qib solishtiradi (frontend/Dockerfile'dagi izohga
+      # qarang — xuddi shu sabab bilan Docker build konteksti ham repo
+      # ildizi).
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      # vite build ichida vitest run ham ishlaydi (frontend/package.json).
+      - run: npm run build
+        working-directory: frontend
+
+  mobile:
+    name: Mobil — i18n + TypeScript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+        working-directory: mobile
+      - run: npm run check
+        working-directory: mobile
+
+  deploy:
+    name: Serverga chiqarish
+    needs: [backend, frontend, mobile]
+    if: github.ref == 'refs/heads/master' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      # Nima ishga tushishi serverda authorized_keys'dagi `command=` bilan
+      # QATTIQ belgilangan (deploy/ci-deploy.sh) — bu yerdagi `script:`
+      # qanday bo'lishidan qat'iy nazar, SSH kaliti faqat o'sha bitta
+      # skriptni ishga tushira oladi. Skript: zaxira → git reset --hard →
+      # docker compose up -d --build → HTTP orqali sog'lomlikni tekshirish.
+      - name: Serverda deploy skriptini ishga tushirish
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          command_timeout: 20m
+          script: exit 0
