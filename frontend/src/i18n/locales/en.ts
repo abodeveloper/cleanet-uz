@@ -1517,7 +1517,7 @@ export const en: TranslationSchema = {
         amountUnknown: 'amount not known yet',
       },
       cancelledBadge: 'Cancelled · {{date}}',
-      balanceHint: 'Account balance — across all months, as of today',
+      balanceHint: 'Account balance as of today',
       balanceHintScheduled: 'Earned so far — money given before payday is an advance and is deducted from this',
       now: 'Now',
       closing: 'End of month',

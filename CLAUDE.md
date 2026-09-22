@@ -906,7 +906,7 @@ xodim korxona sozlamasini o'zi o'qiy olmaydi.
 **Katta raqam — HOZIRGI qoldiq, oy raqamlari — faqat tanlangan oy.**
 Ikkalasi bitta kartada turganda foydalanuvchi «bu faqat shu oynikimi yoki
 hisobidagi pulmi?» deb so'ragan. Shuning uchun katta raqam yolg'iz turadi
-(«Hisobidagi pul — barcha oylar bo'yicha, bugungi holat»), oy raqamlari
+(«Hisobidagi pul — bugungi holat»; «barcha oylar bo'yicha» degan qo'shimcha chalkashtirardi — bu shunchaki qoldiq), oy raqamlari
 esa ko'chirma kartasida, oy almashtirgich ostida TENGLAMA bo'lib:
 oy boshida + ishlab topdi + … − berildi = oy oxirida / hozir.
 

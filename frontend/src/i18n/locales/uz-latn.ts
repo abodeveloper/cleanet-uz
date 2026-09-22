@@ -1531,7 +1531,7 @@ export const uzLatn = {
         amountUnknown: 'summa hali aniq emas',
       },
       cancelledBadge: 'Bekor qilingan · {{date}}',
-      balanceHint: 'Hisobidagi pul — barcha oylar bo‘yicha, bugungi holat',
+      balanceHint: 'Hisobidagi pul — bugungi holat',
       balanceHintScheduled: 'Hozirgacha ishlab topilgan — to‘lov kunigacha berilgan pul avans bo‘lib, shundan ushlab qolinadi',
       now: 'Hozir',
       closing: 'Oy oxirida',

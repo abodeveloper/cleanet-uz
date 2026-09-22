@@ -1518,7 +1518,7 @@ export const ru: TranslationSchema = {
         amountUnknown: 'сумма пока не известна',
       },
       cancelledBadge: 'Отменено · {{date}}',
-      balanceHint: 'Остаток на счёте — за все месяцы, на сегодня',
+      balanceHint: 'Остаток на счёте на сегодня',
       balanceHintScheduled: 'Заработано на сегодня — выданное до дня выплаты считается авансом и удерживается отсюда',
       now: 'Сейчас',
       closing: 'На конец месяца',

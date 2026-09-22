@@ -1527,7 +1527,7 @@ export const uzCyrl: TranslationSchema = {
         amountUnknown: 'сумма ҳали аниқ эмас',
       },
       cancelledBadge: 'Бекор қилинган · {{date}}',
-      balanceHint: 'Ҳисобидаги пул — барча ойлар бўйича, бугунги ҳолат',
+      balanceHint: 'Ҳисобидаги пул — бугунги ҳолат',
       balanceHintScheduled: 'Ҳозиргача ишлаб топилган — тўлов кунигача берилган пул аванс бўлиб, шундан ушлаб қолинади',
       now: 'Ҳозир',
       closing: 'Ой охирида',
