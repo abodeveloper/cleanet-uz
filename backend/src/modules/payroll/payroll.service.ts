@@ -182,7 +182,12 @@ export interface DayWork {
    */
   orderRefs: Record<
     string,
-    { number: number; amount: number; lines: WorkLine[]; details: WorkDetail[] }
+    WorkOrderContext & {
+      number: number;
+      amount: number;
+      lines: WorkLine[];
+      details: WorkDetail[];
+    }
   >;
 }
 
@@ -193,7 +198,13 @@ type DayCredit = (
   patch: Partial<Omit<DayWork, 'orderIds' | 'orderRefs'>> & {
     orderId?: string;
     /** Buyurtma raqami va ish turi — ro'yxat uchun (`variable` unga yoziladi). */
-    ref?: { id: string; number: number; line: WorkLine; detail: WorkDetail };
+    ref?: {
+      id: string;
+      number: number;
+      line: WorkLine;
+      detail: WorkDetail;
+      order?: WorkOrderContext;
+    };
   },
 ) => void;
 
@@ -250,10 +261,26 @@ export interface WorkDetail {
   area?: number | null;
   quantity?: number | null;
   completedAt?: Date | null;
+  /**
+   * Haydovchi/operator: amal vaqti — olib kelgan / yetkazgan / buyurtma
+   * ochilgan payt (statistikadagi «safar sanasi», «ochilgan sana»).
+   */
+  eventAt?: Date | null;
+}
+
+/**
+ * Buyurtma konteksti — rolga qarab jadval: haydovchi va operatorda
+ * statistikadagi kabi MIJOZ, HOLAT va BUYURTMA SUMMASI kerak.
+ */
+export interface WorkOrderContext {
+  customerName?: string | null;
+  customerPhone?: string | null;
+  status?: string | null;
+  orderTotal?: number | null;
 }
 
 /** Bir buyurtmadan tushgan haq va uning tarkibi. */
-export interface WorkOrderRef {
+export interface WorkOrderRef extends WorkOrderContext {
   id: string;
   number: number;
   amount: number;
@@ -265,6 +292,7 @@ export interface WorkOrderRef {
 export interface PendingWorkOrder extends WorkOrderRef {
   status: string;
 }
+
 
 /** Bir xil rol + xizmat + birlik qatorlari qo'shiladi. */
 function mergeWorkLine(lines: WorkLine[], line: WorkLine) {
@@ -1842,7 +1870,7 @@ export class PayrollService {
     const done = [OrderLifecycleStatus.COMPLETED, OrderLifecycleStatus.CANCELLED];
     const byOrder = new Map<string, PendingWorkOrder>();
     const add = (
-      order: Pick<Order, 'id' | 'orderNumber' | 'status'>,
+      order: Order,
       line: WorkLine,
       amount: number,
       detail?: Partial<WorkDetail>,
@@ -1850,10 +1878,11 @@ export class PayrollService {
       const row: PendingWorkOrder = byOrder.get(order.id) ?? {
         id: order.id,
         number: order.orderNumber,
-        status: order.status,
         amount: 0,
         lines: [],
         details: [],
+        ...this.orderContext(order),
+        status: order.status,
       };
       row.amount += amount;
       mergeWorkLine(row.lines, line);
@@ -1928,6 +1957,7 @@ export class PayrollService {
           pickedUpAt: Not(IsNull()),
           pickupPayrollId: IsNull(),
         },
+        relations: ['customer'],
       }),
       this.orderRepo.find({
         where: {
@@ -1937,6 +1967,7 @@ export class PayrollService {
           workshopReleasedAt: Not(IsNull()),
           deliveryPayrollId: IsNull(),
         },
+        relations: ['customer'],
       }),
       this.orderRepo.find({
         where: {
@@ -1945,6 +1976,7 @@ export class PayrollService {
           status: Not(In(done)),
           operatorPayrollId: IsNull(),
         },
+        relations: ['customer'],
       }),
     ]);
     for (const o of pickups) {
@@ -1953,7 +1985,7 @@ export class PayrollService {
           ? Number(o.driverPickupPercent)
           : rates.driverPickupPercent;
       if (pct > 0) {
-        add(o, { role: 'pickup', service: null, unit: null, measure: 0 }, ((Number(o.totalAmount) || 0) * pct) / 100, { percent: pct, base: Number(o.totalAmount) || 0 });
+        add(o, { role: 'pickup', service: null, unit: null, measure: 0 }, ((Number(o.totalAmount) || 0) * pct) / 100, { percent: pct, base: Number(o.totalAmount) || 0, eventAt: o.pickedUpAt ?? null });
       }
     }
     for (const o of deliveries) {
@@ -1962,7 +1994,7 @@ export class PayrollService {
           ? Number(o.driverDeliveryPercent)
           : rates.driverDeliveryPercent;
       if (pct > 0) {
-        add(o, { role: 'delivery', service: null, unit: null, measure: 0 }, ((Number(o.totalAmount) || 0) * pct) / 100, { percent: pct, base: Number(o.totalAmount) || 0 });
+        add(o, { role: 'delivery', service: null, unit: null, measure: 0 }, ((Number(o.totalAmount) || 0) * pct) / 100, { percent: pct, base: Number(o.totalAmount) || 0, eventAt: o.workshopReleasedAt ?? null });
       }
     }
     for (const o of operated) {
@@ -1981,7 +2013,7 @@ export class PayrollService {
       // Minimal summa hali yetmagan bo'lishi mumkin (buyum o'lchanmagan) —
       // yakunda o'tmasa haq umuman bo'lmaydi, shuning uchun va'da qilinmaydi.
       if (minAmount > 0 && total < minAmount) continue;
-      add(o, { role: 'operator', service: null, unit: null, measure: 0 }, (total * pct) / 100 + perOrder, { percent: pct, base: total, perOrder: perOrder > 0 ? perOrder : null });
+      add(o, { role: 'operator', service: null, unit: null, measure: 0 }, (total * pct) / 100 + perOrder, { percent: pct, base: total, perOrder: perOrder > 0 ? perOrder : null, eventAt: o.createdAt ?? null });
     }
 
     const orders = [...byOrder.values()]
@@ -2031,6 +2063,16 @@ export class PayrollService {
       rhythm,
       auto: !plan?.payoutRhythm || plan.payoutRhythm === PayoutRhythm.ON_DEMAND,
       nextDay,
+    };
+  }
+
+  /** Buyurtma konteksti — haydovchi/operator jadvali uchun (statistika kabi). */
+  private orderContext(o: Order): WorkOrderContext {
+    return {
+      customerName: o.customer?.fullName ?? null,
+      customerPhone: o.customer?.phoneNumber ?? null,
+      status: o.status,
+      orderTotal: Number(o.totalAmount) || 0,
     };
   }
 
@@ -2090,6 +2132,10 @@ export class PayrollService {
             amount: roundMoney(r.amount),
             lines: r.lines.map((l) => ({ ...l, measure: roundMoney(l.measure) })),
             details: r.details.map((x) => ({ ...x, amount: roundMoney(x.amount) })),
+            customerName: r.customerName ?? null,
+            customerPhone: r.customerPhone ?? null,
+            status: r.status ?? null,
+            orderTotal: r.orderTotal ?? null,
           }))
           .sort((a, b) => a.number - b.number),
       });
@@ -3549,6 +3595,7 @@ export class PayrollService {
               amount: 0,
               lines: [],
               details: [],
+              ...ref.order,
             });
             r.amount += Number(nums.variable) || 0;
             mergeWorkLine(r.lines, ref.line);
@@ -4289,7 +4336,7 @@ export class PayrollService {
               pickupPayrollId: IsNull(),
             }),
       },
-      relations: ['driver'],
+      relations: ['driver', 'customer'],
     });
     for (const o of pickups) {
       if (!o.driverId || !o.completedAt) continue;
@@ -4325,7 +4372,9 @@ export class PayrollService {
             base: Number(o.totalAmount) || 0,
             perOrder: null,
             amount: ((Number(o.totalAmount) || 0) * pct) / 100,
+            eventAt: o.pickedUpAt ?? o.completedAt ?? null,
           },
+          order: this.orderContext(o),
         },
       });
     }
@@ -4343,7 +4392,7 @@ export class PayrollService {
               deliveryPayrollId: IsNull(),
             }),
       },
-      relations: ['deliveryDriver'],
+      relations: ['deliveryDriver', 'customer'],
     });
     for (const o of deliveries) {
       if (!o.deliveryDriverId || !o.completedAt) continue;
@@ -4379,7 +4428,9 @@ export class PayrollService {
             base: Number(o.totalAmount) || 0,
             perOrder: null,
             amount: ((Number(o.totalAmount) || 0) * pct) / 100,
+            eventAt: o.deliveredAt ?? o.completedAt ?? null,
           },
+          order: this.orderContext(o),
         },
       });
     }
@@ -4408,7 +4459,7 @@ export class PayrollService {
               operatorPayrollId: IsNull(),
             }),
       },
-      relations: ['operator'],
+      relations: ['operator', 'customer'],
     });
     for (const o of orders) {
       if (!o.operatorId || !o.completedAt) continue;
@@ -4458,7 +4509,9 @@ export class PayrollService {
             base: total,
             perOrder: perOrder > 0 ? perOrder : null,
             amount: (total * pct) / 100 + perOrder,
+            eventAt: o.createdAt ?? null,
           },
+          order: this.orderContext(o),
         },
       });
     }

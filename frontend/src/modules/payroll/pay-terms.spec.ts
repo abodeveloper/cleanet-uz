@@ -93,3 +93,17 @@ describe('hisob sahifasi maosh shartini ko‘rsatadi', () => {
     expect(read('../mobile/app/my-account.tsx')).toContain('plan={plan}');
   });
 });
+
+describe('«Qanday hisoblandi» — rolga qarab statistikadagi jadval', () => {
+  const root = resolve(__dirname, '../../..');
+  const dialog = readFileSync(resolve(root, 'src/components/payroll/WorkPayDialog.tsx'), 'utf8');
+  it('sex ishi, haydovchi va operator — uch xil jadval', () => {
+    // Bitta jadvalga tiqilganda operatorda buyum/ulush/hajm «—» bo'lib turardi.
+    expect(dialog).toContain('shopRows');
+    expect(dialog).toContain('tripRows');
+    expect(dialog).toContain('operatorRows');
+    expect(dialog).toContain("t('reports.workforce.dateTrip')");
+    expect(dialog).toContain("t('myReports.operatorColRevenue')");
+    expect(dialog).toContain("t('reports.workforce.share')");
+  });
+});

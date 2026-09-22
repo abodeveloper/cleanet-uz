@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { PayAmountWithCalc } from '@/components/reports/PayAmountWithCalc';
+import { formatPercentCalc, formatUnitCalc } from '@/components/reports/pay-calc';
 import {
   DimensionCell,
   ItemShortIdChip,
@@ -24,7 +25,6 @@ import { cn, formatMeasureValue, formatMoney, formatNumber, formatSqMeterLabel }
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import {
-  workDetailFormula,
   type WorkDetail,
   type WorkOrderRef,
 } from '@/modules/payroll';
@@ -61,24 +61,23 @@ export function WorkPayDialog({
   const { serviceUnits } = useLabels();
   const unitLabel = (u: string | null) =>
     u ? ((serviceUnits as Record<string, string>)[u] ?? u) : '';
-  const fmt = {
-    money,
-    number: (v: number) => formatNumber(v),
-    unitLabel: (u: string) => unitLabel(u),
-    share: (pct: number) => t('payroll.statement.workDialog.share', { pct: formatNumber(pct) }),
-  };
   const rows = (data?.orders ?? []).flatMap((o) =>
     (o.details ?? []).map((d, i) => ({ order: o, d, first: i === 0 })),
   );
+  // Rolga qarab uch xil jadval — statistikadagi oynalar kabi: sex ishi
+  // (buyum, o'lcham, ulush), haydovchi (safar, turi, mijoz), operator
+  // (buyurtma, mijoz, holat, summa). Bittasiga tiqilganda operatorda
+  // buyum/ulush/hajm ustunlari «—» bo'lib turardi.
+  const shopRows = rows.filter((r) => !!r.d.service);
+  const tripRows = rows.filter((r) => r.d.role === 'pickup' || r.d.role === 'delivery');
+  const operatorRows = rows.filter((r) => r.d.role === 'operator');
+  const groupCount = [shopRows, tripRows, operatorRows].filter((g) => g.length > 0).length;
   // Bitta buyurtma oynasida buyurtma ustuni ortiqcha (statistika kabi).
   const showOrder = (data?.orders.length ?? 0) > 1;
   const total =
     (data?.dailyBase ?? 0) + (data?.orders.reduce((s, o) => s + o.amount, 0) ?? 0);
 
   const dims = (d: WorkDetail): string => {
-    if (!d.service) {
-      return d.base != null ? `${formatNumber(d.base)} ${t('payroll.statement.workDialog.som')}` : '—';
-    }
     if (d.unit === 'piece') return t('tasks.fields.pieceCount', { count: d.quantity ?? d.measure });
     if (d.unit === 'kg') {
       const kg = formatMeasureValue(d.area ?? d.measure);
@@ -103,7 +102,11 @@ export function WorkPayDialog({
       >
         <DialogHeader className="shrink-0 space-y-1.5 border-b border-border px-4 py-4 sm:px-6">
           <DialogTitle>{data?.title}</DialogTitle>
-          <DialogDescription>{data?.hint}</DialogDescription>
+          <DialogDescription>
+            {data?.hint}
+            {/* Ulush faqat sex ishida bor — haydovchi/operatorga bu jumla tegishli emas. */}
+            {shopRows.length > 0 ? ` ${t('payroll.statement.workDialog.shareHint')}` : ''}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="min-h-0 flex-1 overflow-auto px-4 py-3 sm:px-6">
@@ -113,8 +116,8 @@ export function WorkPayDialog({
               <span className="font-semibold tabular-nums">{money(data!.dailyBase!)}</span>
             </div>
           ) : null}
-          {rows.length > 0 ? (
-            <div className="overflow-hidden rounded-xl border border-border">
+          {shopRows.length > 0 ? (
+            <Section title={groupCount > 1 ? t('payroll.statement.workDialog.groupShop') : null}>
               <Table className="min-w-[48rem]">
                 <TableHeader>
                   <TableRow>
@@ -141,7 +144,7 @@ export function WorkPayDialog({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {rows.map(({ order: o, d, first }, i) => {
+                  {shopRows.map(({ order: o, d, first }, i) => {
                     const unit = unitLabel(d.unit);
                     const pct = Math.round(d.share * 1000) / 10;
                     return (
@@ -172,19 +175,11 @@ export function WorkPayDialog({
                           )}
                         </TableCell>
                         <TableCell className="min-w-[8rem] py-2.5 text-sm">
-                          <span className="block font-medium leading-snug">
-                            {d.service ?? t(`payroll.statement.work.roles.${d.role}`)}
+                          <span className="block font-medium leading-snug">{d.service}</span>
+                          {/* Menejer ham yuvadi, ham qadoqlaydi — ish turi kerak. */}
+                          <span className="text-xs text-muted-foreground">
+                            {t(`payroll.statement.work.roles.${d.role}`)}
                           </span>
-                          {d.service ? (
-                            // Menejer ham yuvadi, ham qadoqlaydi — ish turi kerak.
-                            <span className="text-xs text-muted-foreground">
-                              {t(`payroll.statement.work.roles.${d.role}`)}
-                            </span>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">
-                              {t('payroll.statement.workDialog.orderTotal')}
-                            </span>
-                          )}
                         </TableCell>
                         <TableCell className="py-2.5 text-sm">
                           <DimensionCell text={dims(d)} />
@@ -195,27 +190,136 @@ export function WorkPayDialog({
                           </Badge>
                         </TableCell>
                         <TableCell className="whitespace-nowrap py-2.5 text-right tabular-nums">
-                          {d.service ? (
-                            <>
-                              <span className="font-medium">{formatNumber(d.measure * d.share)}</span>
-                              {unit ? <span className="ml-1 text-xs text-muted-foreground">{unit}</span> : null}
-                            </>
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
+                          <span className="font-medium">{formatNumber(d.measure * d.share)}</span>
+                          {unit ? <span className="ml-1 text-xs text-muted-foreground">{unit}</span> : null}
                         </TableCell>
                         <TableCell className="whitespace-nowrap py-2.5 text-xs tabular-nums text-muted-foreground">
                           {d.completedAt ? formatDateTime(d.completedAt) : '—'}
                         </TableCell>
                         <TableCell className="whitespace-nowrap py-2.5">
-                          <PayAmountWithCalc earned={Math.round(d.amount)} calc={workDetailFormula(d, fmt) || null} />
+                          <PayAmountWithCalc
+                            earned={Math.round(d.amount)}
+                            calc={
+                              d.percent != null && d.percent > 0
+                                ? formatPercentCalc(d.base, d.percent, null)
+                                : formatUnitCalc(d.measure * d.share, d.unitRate, unit)
+                            }
+                          />
                         </TableCell>
                       </TableRow>
                     );
                   })}
                 </TableBody>
               </Table>
-            </div>
+            </Section>
+          ) : null}
+
+          {tripRows.length > 0 ? (
+            // Haydovchi — statistikadagi «safarlar» jadvali bilan bir xil.
+            <Section title={groupCount > 1 ? t('payroll.statement.workDialog.groupTrips') : null}>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('reports.workforce.order')}</TableHead>
+                    <TableHead>{t('reports.workforce.dateTrip')}</TableHead>
+                    <TableHead>{t('myReports.driverTripKind')}</TableHead>
+                    <TableHead>{t('common.fields.customer')}</TableHead>
+                    <TableHead className="text-right">{t('myReports.earned')}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {tripRows.map(({ order: o, d }, i) => (
+                    <TableRow key={`${o.id}-${d.role}-${i}`}>
+                      <TableCell>
+                        <OrderNumberChip
+                          orderId={o.id}
+                          orderNumber={o.number}
+                          link={links}
+                          onNavigate={() => onOpenChange(false)}
+                        />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">
+                        {d.eventAt ? formatDateTime(d.eventAt) : '—'}
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant="muted"
+                          className={cn(
+                            'font-normal',
+                            d.role === 'pickup'
+                              ? 'bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-400'
+                              : 'bg-primary/10 text-primary',
+                          )}
+                        >
+                          {t(`reports.workforce.src_${d.role}`)}
+                        </Badge>
+                      </TableCell>
+                      <CustomerCell name={o.customerName} phone={o.customerPhone} />
+                      <TableCell className="text-right">
+                        <PayAmountWithCalc
+                          earned={Math.round(d.amount)}
+                          calc={formatPercentCalc(d.base, d.percent, null)}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Section>
+          ) : null}
+
+          {operatorRows.length > 0 ? (
+            // Operator — statistikadagi «buyurtmalar» jadvali bilan bir xil.
+            <Section title={groupCount > 1 ? t('payroll.statement.workDialog.groupOrders') : null}>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('reports.workforce.order')}</TableHead>
+                    <TableHead>{t('reports.workforce.dateCreated')}</TableHead>
+                    <TableHead>{t('common.fields.customer')}</TableHead>
+                    <TableHead>{t('common.fields.status')}</TableHead>
+                    <TableHead className="text-right">{t('myReports.operatorColRevenue')}</TableHead>
+                    <TableHead className="text-right">{t('myReports.earned')}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {operatorRows.map(({ order: o, d }, i) => (
+                    <TableRow key={`${o.id}-op-${i}`}>
+                      <TableCell>
+                        <OrderNumberChip
+                          orderId={o.id}
+                          orderNumber={o.number}
+                          link={links}
+                          onNavigate={() => onOpenChange(false)}
+                        />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">
+                        {d.eventAt ? formatDateTime(d.eventAt) : '—'}
+                      </TableCell>
+                      <CustomerCell name={o.customerName} phone={o.customerPhone} />
+                      <TableCell>
+                        {o.status ? (
+                          <Badge variant="muted" className="font-normal">
+                            {t(`orderStatus.${o.status}`)}
+                          </Badge>
+                        ) : (
+                          '—'
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatMoney(d.base ?? o.orderTotal ?? 0)}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <PayAmountWithCalc
+                          earned={Math.round(d.amount)}
+                          calc={formatPercentCalc(d.base, d.percent, d.perOrder)}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Section>
           ) : null}
         </div>
 
@@ -227,5 +331,27 @@ export function WorkPayDialog({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function Section({ title, children }: { title: string | null; children: React.ReactNode }) {
+  return (
+    <div className="mb-3 last:mb-0">
+      {title ? (
+        <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          {title}
+        </p>
+      ) : null}
+      <div className="overflow-x-auto rounded-xl border border-border">{children}</div>
+    </div>
+  );
+}
+
+function CustomerCell({ name, phone }: { name?: string | null; phone?: string | null }) {
+  return (
+    <TableCell className="max-w-40">
+      <div className="truncate font-medium">{name || '—'}</div>
+      {phone ? <div className="truncate text-xs text-muted-foreground">{phone}</div> : null}
+    </TableCell>
   );
 }

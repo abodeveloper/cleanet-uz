@@ -1456,15 +1456,17 @@ export const en: TranslationSchema = {
     },
     statement: {
       workDialog: {
-        som: 'UZS',
+        groupShop: 'Workshop work',
+        groupTrips: 'Trips',
+        groupOrders: 'Orders',
         title: 'Work pay — {{date}}',
-        hint: 'Pay is counted on the day the order closes. For team work the amount is split by share.',
+        hint: 'Pay is counted on the day the order closes.',
+        shareHint: 'For team work the amount is split by share.',
         share: '{{pct}}% share',
         total: 'Total',
         open: 'How it was calculated',
         pendingTitle: 'Awaiting order completion',
         pendingHint: 'Estimate: the exact amount is credited when the order closes.',
-        orderTotal: 'order total',
       },
       tabs: {
         statement: 'Account history',

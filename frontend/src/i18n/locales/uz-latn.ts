@@ -1470,15 +1470,17 @@ export const uzLatn = {
     },
     statement: {
       workDialog: {
-        som: 'so‘m',
+        groupShop: 'Sex ishi',
+        groupTrips: 'Safarlar',
+        groupOrders: 'Buyurtmalar',
         title: 'Ish haqi — {{date}}',
-        hint: 'Haq buyurtma yopilgan kuni hisoblanadi. Jamoada ishlangan bo‘lsa, summa ulushga ko‘ra bo‘linadi.',
+        hint: 'Haq buyurtma yopilgan kuni hisoblanadi.',
+        shareHint: 'Jamoada ishlangan bo‘lsa, summa ulushga ko‘ra bo‘linadi.',
         share: '{{pct}}% ulush',
         total: 'Jami',
         open: 'Qanday hisoblandi',
         pendingTitle: 'Yakunlanishi kutilmoqda',
         pendingHint: 'Taxminiy: buyurtma yopilgan kuni aniq summa hisobga tushadi.',
-        orderTotal: 'buyurtma summasi',
       },
       tabs: {
         statement: 'Hisob tarixi',

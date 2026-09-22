@@ -857,7 +857,17 @@ ishlaydi» tab almashtirmasdan ko'rinsin; so'ng tablar (`?tab=`):
 Ekranda «ko'chirma» so'zi YO'Q — bank atamasi, sex rahbari uni ishlatmaydi
 (foydalanuvchi «nega ko'chirma?» deb so'ragan); kodda nom qolgan.
 
-**«Qanday hisoblandi» oynasi — statistika jadvali bilan BIR XIL**
+**«Qanday hisoblandi» oynasi — ROLGA QARAB statistikadagi jadval.** Uch
+xil jadval (statistikadagi uchta oyna kabi): sex ishi — buyum, xizmat, ish
+turi, o'lcham, ulush, hajm, sana (`WorkerWorkLinesDialog`); haydovchi —
+reys sanasi, turi, mijoz (`DriverDayTripsDialog`); operator — yaratilgan
+sana, mijoz, holat, summa (`OperatorDayOrdersDialog`). Formulalar
+statistikaning o'zidan (`formatUnitCalc`, `formatPercentCalc`). Hammasi
+bitta sex jadvalida turganda operatorda buyum/ulush/hajm «—» bo'lib
+qolgan — foydalanuvchi «rollar bo'yicha turli edi-ku» deb ko'rsatgan.
+Backend buning uchun buyurtma kontekstini ham beradi (`WorkOrderContext`:
+mijoz, telefon, holat, summa; `WorkDetail.eventAt`).
+Oldingi tavsif — **«Qanday hisoblandi» oynasi — statistika jadvali bilan BIR XIL**
 (`WorkPayDialog`, `WorkerWorkLinesDialog` kataklari): buyum kodi, xizmat
 va ish turi, o'lcham («3 m × 4 m = 12 m²»), ULUSH, sizning hajmingiz,
 bajarilgan sana va ish haqi formulasi bilan. Foydalanuvchi statistikada

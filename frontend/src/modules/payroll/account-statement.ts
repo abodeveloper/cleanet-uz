@@ -120,6 +120,8 @@ export interface WorkDetail {
   area?: number | null;
   quantity?: number | null;
   completedAt?: string | null;
+  /** Haydovchi/operator: olib kelgan / yetkazgan / buyurtma ochilgan payt. */
+  eventAt?: string | null;
 }
 
 export interface WorkOrderRef {
@@ -127,6 +129,11 @@ export interface WorkOrderRef {
   number: number;
   amount: number;
   lines: WorkLine[];
+  /** Haydovchi/operator jadvali uchun (statistika kabi). */
+  customerName?: string | null;
+  customerPhone?: string | null;
+  status?: string | null;
+  orderTotal?: number | null;
   /** Eski javoblarda bo'lmasligi mumkin. */
   details?: WorkDetail[];
 }
