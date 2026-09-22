@@ -1497,6 +1497,7 @@ export const uzLatn = {
         unset: 'Maosh sharti belgilanmagan',
       },
       work: {
+        details: 'Batafsil',
         title: 'Ish haqi',
         closedOrders: '{{count}} ta buyurtma yopildi',
         dailyBase: 'Kunlik haq',
@@ -1533,7 +1534,7 @@ export const uzLatn = {
       prevMonth: 'Oldingi oy',
       nextMonth: 'Keyingi oy',
       totals: {
-        salary: 'Oylik maosh',
+        salary: 'Asosiy maosh',
         cancelled: 'Bekor qilingan',
         earned: 'Ish haqi',
         bonus: 'Mukofot',
@@ -1550,6 +1551,7 @@ export const uzLatn = {
         payout: 'Berildi',
       },
       rows: {
+        daily: 'Kunlik maosh',
         cancelBonus: 'Mukofot bekor qilindi',
         cancelPenalty: 'Jarima bekor qilindi',
         salary: 'Oylik maosh',
@@ -1561,6 +1563,7 @@ export const uzLatn = {
         payout: 'Berildi',
       },
       meta: {
+        daily: 'Ishlagan kun uchun · kuniga {{rate}}',
         reason: 'Sabab: {{reason}}',
         cancelledBy: 'Bekor qildi: {{name}}',
         sealed: 'muhrlangan oylik varaqa bilan farq',

@@ -1493,6 +1493,7 @@ export const uzCyrl: TranslationSchema = {
         unset: 'Маош шарти белгиланмаган',
       },
       work: {
+        details: 'Батафсил',
         title: 'Иш ҳақи',
         closedOrders: '{{count}} та буюртма ёпилди',
         dailyBase: 'Кунлик ҳақ',
@@ -1529,7 +1530,7 @@ export const uzCyrl: TranslationSchema = {
       prevMonth: 'Олдинги ой',
       nextMonth: 'Кейинги ой',
       totals: {
-        salary: 'Ойлик маош',
+        salary: 'Асосий маош',
         cancelled: 'Бекор қилинган',
         earned: 'Иш ҳақи',
         bonus: 'Мукофот',
@@ -1546,6 +1547,7 @@ export const uzCyrl: TranslationSchema = {
         payout: 'Берилди',
       },
       rows: {
+        daily: 'Кунлик маош',
         cancelBonus: 'Мукофот бекор қилинди',
         cancelPenalty: 'Жарима бекор қилинди',
         salary: 'Ойлик маош',
@@ -1557,6 +1559,7 @@ export const uzCyrl: TranslationSchema = {
         payout: 'Берилди',
       },
       meta: {
+        daily: 'Ишлаган кун учун · кунига {{rate}}',
         reason: 'Сабаб: {{reason}}',
         cancelledBy: 'Бекор қилди: {{name}}',
         sealed: 'муҳрланган ойлик варақа билан фарқ',

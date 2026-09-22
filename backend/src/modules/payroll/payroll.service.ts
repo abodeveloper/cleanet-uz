@@ -2034,15 +2034,25 @@ export class PayrollService {
     if (!row) return [];
     const out: StatementEvent[] = [];
     for (const [day, d] of Object.entries(row.dayWork ?? {})) {
-      const amount = roundMoney(d.variable + d.dailyBase);
+      // Kunlik maosh va ish haqi — IKKI xil pul, ikki qator: biri ishlagan
+      // KUN uchun, ikkinchisi yopilgan BUYURTMALAR uchun. Ilgari ular bitta
+      // «Ish haqi · 3 ta buyurtma yopildi» qatoriga qo'shilib, kunlik maosh
+      // go'yo buyurtmadan kelgandek ko'rinardi.
+      if (d.dailyBase > 0) {
+        out.push({
+          kind: 'daily',
+          day,
+          amount: roundMoney(d.dailyBase),
+          dailyRate: d.dailyRate,
+        });
+      }
+      const amount = roundMoney(d.variable);
       if (amount <= 0) continue;
       out.push({
         kind: 'work',
         day,
         amount,
-        variable: roundMoney(d.variable),
-        dailyBase: roundMoney(d.dailyBase),
-        dailyRate: d.dailyRate,
+        variable: amount,
         sqm: roundMoney(d.sqm),
         kg: roundMoney(d.kg),
         piece: roundMoney(d.piece),

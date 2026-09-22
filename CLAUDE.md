@@ -818,6 +818,15 @@ o'lcham; `groupWorkLines` ish oqimi tartibida). Faqat «Ish · 18 m² · 2 dona�
 yozilganda xodim yuvdimi, qadoqladimi — bilinmasdi (foydalanuvchi shuni
 ko'rsatgan). «Kutilmoqda» kartasi ham xuddi shu `lines` bilan.
 
+**Kunlik maosh va ish haqi — IKKI qator** (`daily` va `work`). Kunlik
+tarif ishlagan KUN uchun, ish haqi yopilgan BUYURTMALAR uchun: ular bitta
+«Ish haqi · 3 ta buyurtma yopildi» qatoriga qo'shilganda kunlik maosh
+go'yo buyurtmadan kelgandek ko'rinardi (foydalanuvchi shuni ko'rsatgan).
+Jamida ikkalasi alohida: «Asosiy maosh» (`totals.salary` = oylik ulushlari
++ kunlik) va «Ish haqi» (`totals.earned`). Haydovchi/operator buyurtma
+qatorida formula darhol ko'rinadi («Buyurtmani qabul qilgan: 90 000 × 1%
++ 5 000»), sexda — nima qilingani; to'liq formula oynada.
+
 **Oylik maosh — kunlarga bo'linadi, ekranda BITTA blok.** Backend okladni
 kunlik ulushlarga bo'ladi (`earningEvents`, qoldiq oxirgi kunga — yig'indi
 bo'lakka AYNAN teng), shuning uchun «Kun oxirida» qoldig'i to'g'ri. Ekran

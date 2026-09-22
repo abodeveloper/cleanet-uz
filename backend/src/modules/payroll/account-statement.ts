@@ -28,8 +28,10 @@ import { roundMoney } from '../../common/utils/money.util';
 export type StatementEventKind =
   /** Kunlik ish: bajarilgan ish + kunlik tarif (kun bo'yicha). */
   | 'work'
-  /** Oylik oklad bo'lagi (oy/tarif bo'yicha bitta qator). */
+  /** Oylik oklad ulushi (ekranda oy boshida bitta blok). */
   | 'salary'
+  /** Kunlik maosh — ishlagan kun uchun (buyurtmadan emas). */
+  | 'daily'
   /** Hisob-kitob farqi: muhrlangan varaqa yoki eski jarima qoldig'i. */
   | 'adjustment'
   | 'bonus'
@@ -75,7 +77,7 @@ export interface AccountStatement {
   totals: {
     /** Ish haqi (bajarilgan ish, kunlik tarif, tuzatish) — oyliksiz. */
     earned: number;
-    /** Oylik oklad — alohida, chunki u ishdan emas, KUNDAN keladi. */
+    /** Asosiy maosh (oylik ulushlari + kunlik maosh) — ishdan emas, KUNDAN. */
     salary: number;
     bonus: number;
     penalty: number;
@@ -107,7 +109,8 @@ export function statementEffect(e: StatementEvent): number {
 }
 
 const KIND_ORDER: Record<StatementEventKind, number> = {
-  work: 0,
+  daily: 0,
+  work: 1,
   salary: 1,
   adjustment: 2,
   bonus: 3,
@@ -163,7 +166,7 @@ export function buildAccountStatement(input: {
     closing: running,
     totals: {
       earned: sum(['work', 'adjustment']),
-      salary: sum(['salary']),
+      salary: sum(['salary', 'daily']),
       bonus: sum(['bonus']),
       penalty: sum(['penalty']),
       expenses: sum(['expense']),

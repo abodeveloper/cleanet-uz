@@ -115,6 +115,12 @@ export function AccountStatementList({
       }
       case 'salary':
         return { title: t('payroll.statement.rows.salary'), meta: [] };
+      case 'daily':
+        // Ishlagan KUN uchun — buyurtmaga bog'liq emas (ish haqidan alohida qator).
+        return {
+          title: t('payroll.statement.rows.daily'),
+          meta: [t('payroll.statement.meta.daily', { rate: money(row.dailyRate ?? row.amount) })],
+        };
       case 'adjustment':
         return {
           title:

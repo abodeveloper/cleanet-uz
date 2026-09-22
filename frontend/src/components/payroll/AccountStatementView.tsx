@@ -52,6 +52,8 @@ import {
   salaryBlocks,
   daysWithoutSalary,
   type WorkLine,
+  type WorkOrderRef,
+  workDetailFormula,
   type PendingWorkOrder,
   type AccountStatement,
   type CompensationPlan,
@@ -68,6 +70,7 @@ const money = (v: number) => formatMoney(Math.round(v));
 const ROW_ICON: Record<StatementRowKind, ComponentType<{ className?: string }>> = {
   work: Briefcase,
   salary: CalendarDays,
+  daily: CalendarDays,
   adjustment: Scale,
   bonus: Gift,
   penalty: TriangleAlert,
@@ -79,6 +82,7 @@ const ROW_ICON: Record<StatementRowKind, ComponentType<{ className?: string }>> 
 const ROW_TONE: Record<StatementRowKind, string> = {
   work: 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300',
   salary: 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300',
+  daily: 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300',
   adjustment: 'bg-muted text-muted-foreground',
   bonus:
     'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300',
@@ -137,7 +141,7 @@ export function AccountStatementView({
 }) {
   const { t } = useTranslation();
   const { formatDate, formatDateAbsolute, locale } = useFormatDate();
-  const { expenseCategories, orderStatus } = useLabels();
+  const { expenseCategories, orderStatus, serviceUnits } = useLabels();
   const [filter, setFilter] = useState<StatementFilter>('all');
   // Bitta ekranda ma'lumot ko'payib ketgan edi: ko'chirma va maosh sharti
   // alohida tablarda. Qoldiq va maosh turi xulosasi esa har doim tepada.
@@ -188,6 +192,12 @@ export function AccountStatementView({
       }
       case 'salary':
         return { title: t('payroll.statement.rows.salary'), meta: [] };
+      case 'daily':
+        // Ishlagan KUN uchun — buyurtmaga bog'liq emas.
+        return {
+          title: t('payroll.statement.rows.daily'),
+          meta: [t('payroll.statement.meta.daily', { rate: money(row.dailyRate ?? row.amount) })],
+        };
       case 'adjustment':
         return {
           title:
@@ -295,13 +305,34 @@ export function AccountStatementView({
       })
       .join(' · ');
 
+  const formulaFmt = {
+    money,
+    number: (v: number) => formatNumber(v),
+    unitLabel: (u: string) => (serviceUnits as Record<string, string>)[u] ?? u,
+    share: (pct: number) => t('payroll.statement.workDialog.share', { pct: formatNumber(pct) }),
+  };
+
+  /**
+   * Buyurtma qatori matni. Haydovchi/operatorda (xizmatsiz, bitta hisob)
+   * formula darhol ko'rinadi — «Buyurtmani qabul qilgan: 90 000 × 1% +
+   * 5 000»; sexda esa nima qilingani, formula oynada.
+   */
+  const orderText = (o: WorkOrderRef) => {
+    const only = o.details?.length === 1 ? o.details[0]! : null;
+    if (only && !only.service) {
+      const formula = workDetailFormula(only, formulaFmt);
+      const role = t(`payroll.statement.work.roles.${only.role}`);
+      return formula ? `${role}: ${formula}` : role;
+    }
+    return describeLines(o.lines);
+  };
+
   /** «Qanday hisoblandi» — ish haqi qatori bosilganda. */
   const openWork = (row: StatementRow) =>
     setWorkDialog({
       title: t('payroll.statement.workDialog.title', { date: formatDateAbsolute(row.day) }),
       hint: t('payroll.statement.workDialog.hint'),
       orders: row.orderRefs ?? [],
-      dailyBase: row.dailyBase,
     });
 
   return (
@@ -381,7 +412,7 @@ export function AccountStatementView({
         <PendingWorkCard
           pending={statement.pendingWork}
           statusLabel={(st) => (orderStatus as Record<string, string>)[st] ?? st}
-          describe={describeLines}
+          describe={orderText}
           links={orderLinks}
           selfView={selfView}
           onOpen={(o) =>
@@ -583,14 +614,21 @@ export function AccountStatementView({
                           {meta.length > 0 ? (
                             <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
                               {meta.join(' · ')}
+                              {row.kind === 'work' ? (
+                                <>
+                                  {' · '}
+                                  <span className="font-medium text-primary">
+                                    {t('payroll.statement.work.details')} ›
+                                  </span>
+                                </>
+                              ) : null}
                             </p>
                           ) : null}
                           {row.kind === 'work' ? (
                             <WorkBreakdown
                               row={row}
                               links={orderLinks}
-                              describe={describeLines}
-                              onOpen={() => openWork(row)}
+                              describe={orderText}
                             />
                           ) : null}
                           {canReimburse ? (
@@ -695,63 +733,41 @@ function WorkBreakdown({
   row,
   links,
   describe,
-  onOpen,
 }: {
   row: StatementRow;
   links: boolean;
-  describe: (lines: WorkLine[]) => string;
-  onOpen: () => void;
+  describe: (order: WorkOrderRef) => string;
 }) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
   const refs = row.orderRefs ?? [];
   const LIMIT = 6;
   const shown = all ? refs : refs.slice(0, LIMIT);
-  const hasDaily = (row.dailyBase ?? 0) > 0;
-  if (!hasDaily && refs.length === 0) return null;
+  if (refs.length === 0) return null;
   return (
-    <ul className="mt-1.5 space-y-1 border-l border-border/70 pl-3">
-      {hasDaily ? (
-        <li className="flex items-baseline justify-between gap-3 text-xs">
-          <span className="text-foreground/80">{t('payroll.statement.work.dailyBase')}</span>
-          <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">
-            {money(row.dailyBase!)}
-          </span>
-        </li>
-      ) : null}
+    <ul className="mt-2 space-y-1">
       {shown.map((r) => (
-        <li key={r.id} className="flex items-baseline justify-between gap-3 text-xs">
-          <span className="min-w-0 text-foreground/80">
-            {links ? (
-              <Link
-                to={`/orders/${r.id}`}
-                onClick={(e) => e.stopPropagation()}
-                className="font-medium text-foreground hover:underline"
-              >
-                #{r.number}
-              </Link>
-            ) : (
-              <span className="font-medium text-foreground">#{r.number}</span>
-            )}
-            {r.lines.length ? <span className="text-muted-foreground"> · {describe(r.lines)}</span> : null}
-          </span>
-          <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">
+        <li
+          key={r.id}
+          className="grid grid-cols-[3rem_1fr_auto] items-baseline gap-x-2 text-xs"
+        >
+          {links ? (
+            <Link
+              to={`/orders/${r.id}`}
+              onClick={(e) => e.stopPropagation()}
+              className="font-medium tabular-nums text-foreground hover:underline"
+            >
+              #{r.number}
+            </Link>
+          ) : (
+            <span className="font-medium tabular-nums text-foreground">#{r.number}</span>
+          )}
+          <span className="min-w-0 text-muted-foreground">{describe(r)}</span>
+          <span className="whitespace-nowrap tabular-nums text-foreground/80">
             {money(r.amount)}
           </span>
         </li>
       ))}
-      <li>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpen();
-          }}
-          className="text-xs font-medium text-primary hover:underline"
-        >
-          {t('payroll.statement.workDialog.open')} ›
-        </button>
-      </li>
       {refs.length > LIMIT && !all ? (
         <li>
           <button
@@ -785,7 +801,7 @@ function PendingWorkCard({
 }: {
   pending: NonNullable<AccountStatement['pendingWork']>;
   statusLabel: (status: string) => string;
-  describe: (lines: WorkLine[]) => string;
+  describe: (order: WorkOrderRef) => string;
   links: boolean;
   selfView: boolean;
   onOpen: (order: PendingWorkOrder) => void;
@@ -835,7 +851,7 @@ function PendingWorkCard({
                     <span className="text-muted-foreground">
                       {' · '}
                       {statusLabel(o.status)}
-                      {o.lines.length ? ` · ${describe(o.lines)}` : ''}
+                      {o.lines.length ? ` · ${describe(o)}` : ''}
                     </span>
                   </div>
                   <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">

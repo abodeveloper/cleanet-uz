@@ -1484,6 +1484,7 @@ export const ru: TranslationSchema = {
         unset: 'Условия оплаты не заданы',
       },
       work: {
+        details: 'Подробнее',
         title: 'Оплата за работу',
         closedOrders: 'закрыто заказов: {{count}}',
         dailyBase: 'Дневная ставка',
@@ -1520,7 +1521,7 @@ export const ru: TranslationSchema = {
       prevMonth: 'Предыдущий месяц',
       nextMonth: 'Следующий месяц',
       totals: {
-        salary: 'Оклад',
+        salary: 'Базовая оплата',
         cancelled: 'Отменено',
         earned: 'За работу',
         bonus: 'Премии',
@@ -1537,6 +1538,7 @@ export const ru: TranslationSchema = {
         payout: 'Выдано',
       },
       rows: {
+        daily: 'Дневная ставка',
         cancelBonus: 'Премия отменена',
         cancelPenalty: 'Штраф отменён',
         salary: 'Оклад',
@@ -1548,6 +1550,7 @@ export const ru: TranslationSchema = {
         payout: 'Выдано',
       },
       meta: {
+        daily: 'За отработанный день · {{rate}} в день',
         reason: 'Причина: {{reason}}',
         cancelledBy: 'Отменил: {{name}}',
         sealed: 'разница с закрытой ведомостью',

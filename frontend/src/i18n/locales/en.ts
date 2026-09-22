@@ -1483,6 +1483,7 @@ export const en: TranslationSchema = {
         unset: 'Pay terms not set',
       },
       work: {
+        details: 'Details',
         title: 'Work pay',
         closedOrders: '{{count}} orders closed',
         dailyBase: 'Daily rate',
@@ -1519,7 +1520,7 @@ export const en: TranslationSchema = {
       prevMonth: 'Previous month',
       nextMonth: 'Next month',
       totals: {
-        salary: 'Monthly salary',
+        salary: 'Base pay',
         cancelled: 'Cancelled',
         earned: 'Work pay',
         bonus: 'Bonuses',
@@ -1536,6 +1537,7 @@ export const en: TranslationSchema = {
         payout: 'Paid out',
       },
       rows: {
+        daily: 'Daily wage',
         cancelBonus: 'Bonus cancelled',
         cancelPenalty: 'Penalty cancelled',
         salary: 'Monthly salary',
@@ -1547,6 +1549,7 @@ export const en: TranslationSchema = {
         payout: 'Paid out',
       },
       meta: {
+        daily: 'For the day worked · {{rate}} per day',
         reason: 'Reason: {{reason}}',
         cancelledBy: 'Cancelled by: {{name}}',
         sealed: 'difference with the sealed statement',

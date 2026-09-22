@@ -12,6 +12,8 @@
 export type StatementRowKind =
   | 'work'
   | 'salary'
+  /** Kunlik maosh — ishlagan kun uchun. */
+  | 'daily'
   | 'adjustment'
   | 'bonus'
   | 'penalty'
@@ -271,7 +273,12 @@ export const STATEMENT_FILTERS: StatementFilter[] = [
 export function matchesStatementFilter(row: StatementRow, f: StatementFilter) {
   if (f === 'all') return true;
   if (f === 'work') {
-    return row.kind === 'work' || row.kind === 'salary' || row.kind === 'adjustment';
+    return (
+      row.kind === 'work' ||
+      row.kind === 'salary' ||
+      row.kind === 'daily' ||
+      row.kind === 'adjustment'
+    );
   }
   // Naqd berilgan mukofot «Berildi» da ham ko'rinadi — pul kassadan chiqqan.
   if (f === 'payout') return row.kind === 'payout' || (row.kind === 'bonus' && !!row.paidOut);
