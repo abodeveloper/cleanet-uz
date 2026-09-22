@@ -882,7 +882,7 @@ Guard: `pay-terms.spec.ts` (oyna qaytib kelmasin, mijoz yo'q).
 
 **Hisob tarixidagi HAR qator ham shunday** (`openRows`, `rowText` →
 `summary` + `details`). Yopiq holda: nom, BITTA qisqa izoh, summa va ⌄;
-ochilganda yorliqli ro'yxat — «Turi / Izoh / Bergan», «Toifa / Holati»,
+ochilganda ikonkali kichik kartochkalar (`DETAIL_ICON`) — «Turi / Izoh / Bergan», «Toifa / Holati»,
 «Asl yozuv / Sabab / Bekor qildi». Ilgari hammasi «Avans | oylikdan ushlab
 qolinadi | Avans berdim | Bergan: …» bo'lib bitta satrga tiqilardi —
 foydalanuvchi «parametri ko'p joylar» deb ko'rsatgan. Aytadigan qo'shimcha

@@ -1,6 +1,15 @@
-import { Fragment, useState, type ComponentType, type ReactNode } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import {
   Briefcase,
+  Banknote,
+  UserX,
+  FileText,
+  CircleCheck,
+  FolderOpen,
+  CircleAlert,
+  UserRound,
+  MessageSquareText,
+  Tag,
   X,
   History,
   ChevronDown,
@@ -195,14 +204,15 @@ export function AccountStatementView({
    * hammasi «Avans | oylikdan ushlab qolinadi | Avans berdim | Bergan: …»
    * bo'lib bitta satrga tiqilardi va o'qib bo'lmasdi.
    */
-  type Detail = { label: string; value: string };
+  type Detail = { key: DetailKey; label: string; value: string };
   const rowText = (
     row: StatementRow,
   ): { title: string; summary: string; details: Detail[] } => {
-    const d = (label: string, value: string | null | undefined): Detail[] =>
+    const d = (label: DetailKey, value: string | null | undefined): Detail[] =>
       value
         ? [
             {
+              key: label,
               label: t(`payroll.statement.detail.${label}`),
               // Yorliqdan keyin qiymat bosh harf bilan («Xarajat qaytarildi»).
               value: value.charAt(0).toLocaleUpperCase() + value.slice(1),
@@ -701,17 +711,33 @@ export function AccountStatementView({
                           ) : null}
 
                           {isOpen && row.kind !== 'work' ? (
-                            // Yorliqli tafsilot — har ma'lumot o'z qatorida.
+                            // Tafsilot — har ma'lumot ikonkali alohida kartochkada
+                            // (tepadagi «Maosh turi» kartochkalari uslubida).
                             <dl
-                              className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-2.5 text-xs"
+                              className="mt-2.5 grid gap-2 sm:grid-cols-2 xl:grid-cols-3"
                               onClick={(e) => e.stopPropagation()}
                             >
-                              {details.map((x) => (
-                                <Fragment key={x.label}>
-                                  <dt className="text-muted-foreground">{x.label}</dt>
-                                  <dd className="min-w-0 break-words font-medium text-foreground">{x.value}</dd>
-                                </Fragment>
-                              ))}
+                              {details.map((x) => {
+                                const DIcon = DETAIL_ICON[x.key];
+                                return (
+                                  <div
+                                    key={x.key}
+                                    className="flex min-w-0 items-start gap-2.5 rounded-xl border border-border/60 bg-card px-3 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                                  >
+                                    <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                      <DIcon className="size-3.5" />
+                                    </span>
+                                    <div className="min-w-0">
+                                      <dt className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
+                                        {x.label}
+                                      </dt>
+                                      <dd className="mt-0.5 break-words text-sm font-medium leading-snug text-foreground">
+                                        {x.value}
+                                      </dd>
+                                    </div>
+                                  </div>
+                                );
+                              })}
                             </dl>
                           ) : null}
 
@@ -777,6 +803,29 @@ export function AccountStatementView({
     </div>
   );
 }
+
+type DetailKey =
+  | 'type'
+  | 'note'
+  | 'by'
+  | 'reason'
+  | 'category'
+  | 'status'
+  | 'original'
+  | 'cancelledBy'
+  | 'payment';
+
+const DETAIL_ICON: Record<DetailKey, ComponentType<{ className?: string }>> = {
+  type: Tag,
+  note: MessageSquareText,
+  by: UserRound,
+  reason: CircleAlert,
+  category: FolderOpen,
+  status: CircleCheck,
+  original: FileText,
+  cancelledBy: UserX,
+  payment: Banknote,
+};
 
 const TILE_ICON = {
   salary: CalendarDays,
