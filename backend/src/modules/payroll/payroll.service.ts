@@ -70,7 +70,12 @@ import {
 } from './adjustment-removal';
 import {
   buildAccountStatement,
+  ledgerEvents,
   reconcileEvents,
+  summarizeMonths,
+  summarizePeriod,
+  type LedgerInput,
+  type PeriodSummary,
   type StatementEvent,
 } from './account-statement';
 import {
@@ -1173,14 +1178,130 @@ export class PayrollService {
    */
   private async pendingByWorker(
     companyId: string,
-  ): Promise<Map<string, number>> {
+  ): Promise<{ open: { from: Date; to: Date } | null; rows: Map<string, EmployeePay> }> {
     const open = await this.resolveOpenPeriod(companyId);
-    if (!open) return new Map();
-    const rows = await this.computeEmployeePay(open.from, open.to, false);
-    return new Map(rows.map((r) => [r.workerId, r.earned]));
+    if (!open) return { open: null, rows: new Map() };
+    // Kunlarga bo'lingan holda — ro'yxatdagi oy ustunlari ham shu qatordan.
+    const rows = await this.computeEmployeePay(open.from, open.to, false, undefined, {
+      collectDays: true,
+    });
+    return { open, rows: new Map(rows.map((r) => [r.workerId, r])) };
   }
 
-  async getAccounts() {
+  /**
+   * Ro'yxat uchun DAVR xulosasi: har xodimga tanlangan oy (yoki «Hammasi»)
+   * ning `opening + … = closing` tenglamasi. Hisob sahifasidagi ko'chirma
+   * bilan BIR XIL hodisalardan (`ledgerEvents`, `earningEventsFor`) va bir xil
+   * formuladan (`summarizePeriod`) — ikki sahifa raqami so'mma-so'm teng.
+   */
+  private async periodSummaries(
+    companyId: string,
+    rows: Array<{ workerId: string; balance: number }>,
+    period: { month: string | null; since: string | null; to: string },
+    pending: { open: { from: Date; to: Date } | null; rows: Map<string, EmployeePay> },
+  ): Promise<Map<string, PeriodSummary>> {
+    const ids = rows.map((r) => r.workerId);
+    if (!ids.length) return new Map();
+    const sinceEdge = period.since ? businessDayEdge(period.since, 'start') : null;
+    const [entries, adjustments, payments, expenses] = await Promise.all([
+      this.entryRepo.find({
+        where: { companyId, workerId: In(ids) },
+        relations: ['payroll'],
+      }),
+      this.adjustmentRepo
+        .createQueryBuilder('a')
+        .where('a.company_id = :companyId', { companyId })
+        .andWhere('a.worker_id IN (:...ids)', { ids })
+        .andWhere(
+          sinceEdge
+            ? '(a.recorded_at >= :since OR a.cancelled_at >= :since)'
+            : '1=1',
+          { since: sinceEdge },
+        )
+        .getMany(),
+      this.employeePaymentRepo.find({
+        where: {
+          companyId,
+          workerId: In(ids),
+          ...(sinceEdge ? { paidAt: MoreThanOrEqual(sinceEdge) } : {}),
+        },
+      }),
+      this.expenseRepo.find({
+        where: {
+          companyId,
+          payerId: In(ids),
+          paidBy: ExpensePaidBy.EMPLOYEE,
+          status: ExpenseStatus.APPROVED,
+          ...(sinceEdge ? { spentAt: MoreThanOrEqual(sinceEdge) } : {}),
+        },
+      }),
+    ]);
+    // Naqd mukofotning to'lovi davr ichida-yu, mukofot yozuvi chegaradan
+    // oldin qolgan bo'lsa ham to'lov «berildi» bo'lib ikki marta sanalmasin.
+    const payoutAdjustments = payments.length
+      ? await this.adjustmentRepo.find({
+          where: { companyId, employeePaymentId: In(payments.map((p) => p.id)) },
+        })
+      : [];
+    const outsidePayoutIds = new Set(
+      payoutAdjustments
+        .filter((a) => !adjustments.some((x) => x.id === a.id))
+        .map((a) => a.employeePaymentId),
+    );
+
+    const earning = await this.earningEventsFor(ids, period.since, entries, pending.open, pending.rows);
+    const group = <T,>(list: T[], key: (x: T) => string) => {
+      const m = new Map<string, T[]>();
+      for (const x of list) m.set(key(x), [...(m.get(key(x)) ?? []), x]);
+      return m;
+    };
+    const adjBy = group(adjustments, (a) => a.workerId);
+    const payBy = group(
+      payments.filter((p) => !outsidePayoutIds.has(p.id)),
+      (p) => p.workerId,
+    );
+    const expBy = group(expenses, (e) => e.payerId!);
+
+    const out = new Map<string, PeriodSummary>();
+    for (const r of rows) {
+      const events = [
+        ...ledgerEvents(
+          this.ledgerInput(
+            adjBy.get(r.workerId) ?? [],
+            payBy.get(r.workerId) ?? [],
+            expBy.get(r.workerId) ?? [],
+          ),
+        ),
+        ...(earning.get(r.workerId) ?? []),
+      ];
+      out.set(r.workerId, summarizePeriod(r.balance, events, period.since, period.to));
+    }
+    return out;
+  }
+
+  /** Eng eski oy — davr tanlagichining chegarasi (tizim ochilgan oy). */
+  private async companyFirstMonth(companyId: string, fallback: string): Promise<string> {
+    const raw: Array<{ first: Date | null }> = await this.dataSource.query(
+      `SELECT LEAST(
+         (SELECT MIN(created_at) FROM users WHERE company_id = $1),
+         (SELECT MIN(paid_at) FROM employee_payments WHERE company_id = $1),
+         (SELECT MIN(recorded_at) FROM payroll_adjustments WHERE company_id = $1),
+         (SELECT MIN(period_from) FROM payrolls WHERE company_id = $1)
+       ) AS first`,
+      [companyId],
+    );
+    const first = raw[0]?.first ?? null;
+    return first ? this.businessDayKey(new Date(first)).slice(0, 7) : fallback;
+  }
+
+  /**
+   * Xodim hisoblari. `balance` — HAR DOIM bugungi qoldiq; `period` — tanlangan
+   * oy (`YYYY-MM`, odatiy joriy oy) yoki `all` (tizim ochilgandan beri)
+   * tenglamasi. Ilgari ustunlar jimgina «hamma vaqt» jamlanar, xodim sahifasi
+   * esa bitta oyni ko'rsatardi — raqamlar bir-biriga to'g'ri kelmasdi va
+   * foydalanuvchi «bu qaysi davr?» deb so'ragan.
+   */
+  async getAccounts(month?: string, opts: { withPeriod?: boolean } = {}) {
     const companyId = this.tenantService.requireCompanyId();
 
     const [
@@ -1190,7 +1311,7 @@ export class PayrollService {
       unreimbursedRows,
       adjustmentRows,
       users,
-      pendingMap,
+      pendingInfo,
     ] = await Promise.all([
       this.entryRepo
         .createQueryBuilder('e')
@@ -1276,6 +1397,9 @@ export class PayrollService {
       }),
       this.pendingByWorker(companyId),
     ]);
+    const pendingMap = new Map(
+      [...pendingInfo.rows].map(([id, r]) => [id, r.earned]),
+    );
 
     const accrualMap = new Map(
       accrualRows.map((r) => [r.workerId, Number(r.total)]),
@@ -1343,9 +1467,35 @@ export class PayrollService {
       (s, r) => s + Math.max(0, Number(r.balance)),
       0,
     );
+
+    // «Bugun to'lanadi» faqat qoldiqni o'qiydi — davr hisobi ortiqcha ish.
+    if (opts.withPeriod === false) {
+      return {
+        totalOwedToWorkers: totalOwed.toFixed(2),
+        period: null,
+        rows: rows.map((r) => ({ ...r, period: null as PeriodSummary | null })),
+      };
+    }
+    const todayKey = this.businessDayKey(new Date());
+    const currentMonth = todayKey.slice(0, 7);
+    const firstMonth = await this.companyFirstMonth(companyId, currentMonth);
+    let target =
+      month === 'all' || (month && /^\d{4}-\d{2}$/.test(month)) ? month : currentMonth;
+    if (target !== 'all' && (target > currentMonth || target < firstMonth)) {
+      target = currentMonth;
+    }
+    const summaries = await this.periodSummaries(
+      companyId,
+      rows.map((r) => ({ workerId: r.workerId, balance: Number(r.balance) })),
+      target === 'all'
+        ? { month: null, since: null, to: todayKey }
+        : { month: target, since: `${target}-01`, to: `${target}-31` },
+      pendingInfo,
+    );
     return {
       totalOwedToWorkers: totalOwed.toFixed(2),
-      rows,
+      period: { month: target, firstMonth, currentMonth },
+      rows: rows.map((r) => ({ ...r, period: summaries.get(r.workerId) ?? null })),
     };
   }
 
@@ -1369,7 +1519,7 @@ export class PayrollService {
       : this.businessDayKey(new Date());
 
     const [accounts, plans, settings, users] = await Promise.all([
-      this.getAccounts(),
+      this.getAccounts(undefined, { withPeriod: false }),
       this.planRepo.find({ where: { companyId } }),
       this.getSettings(),
       this.userRepo.find({ where: { companyId } }),
@@ -1691,8 +1841,9 @@ export class PayrollService {
   async getStatement(workerId: string, month?: string) {
     const todayKey = this.businessDayKey(new Date());
     const currentMonth = todayKey.slice(0, 7);
-    let target = month && /^\d{4}-\d{2}$/.test(month) ? month : currentMonth;
-    if (target > currentMonth) target = currentMonth;
+    let target =
+      month === 'all' || (month && /^\d{4}-\d{2}$/.test(month)) ? month : currentMonth;
+    if (target !== 'all' && target > currentMonth) target = currentMonth;
     const monthStart = `${target}-01`;
 
     const {
@@ -1704,111 +1855,78 @@ export class PayrollService {
       adjustments,
       payments,
       employeeExpenses,
-      bonusPayoutIds,
       remainingDue,
     } = await this.loadAccountCore(workerId);
     const companyId = this.tenantService.requireCompanyId();
 
-    const events: StatementEvent[] = [];
     const openFromKey = open ? this.businessDayKey(open.from) : null;
+    const since = target === 'all' ? null : monthStart;
 
+    // Tugma (o'chirish / bekor qilish) SERVERDA hal qilinadi.
+    const removalById = new Map<string, unknown>();
     for (const a of adjustments) {
-      const isBonus = a.type === PayrollAdjustmentType.BONUS;
-      events.push({
-        kind: isBonus ? 'bonus' : 'penalty',
-        day: this.businessDayKey(a.recordedAt),
-        amount: Number(a.amount),
-        id: a.id,
-        note: a.note,
-        penaltyType: a.penaltyType ?? null,
-        paidOut: isBonus && !!a.employeePaymentId,
-        // Ekran qaysi tugmani ko'rsatishini SERVER hal qiladi.
-        removal: await this.adjustmentRemovalOf(companyId, a, openFromKey),
-        cancelledAt: a.cancelledAt ?? null,
-      });
-      if (a.cancelledAt) {
-        // Asl yozuv o'z kunida qoladi, qoldiqqa esa BEKOR QILINGAN kunda
-        // qaytadi — o'tgan oy ko'chirmasi o'zgarmaydi.
-        events.push({
-          kind: 'cancellation',
-          of: isBonus ? 'bonus' : 'penalty',
-          day: this.businessDayKey(a.cancelledAt),
-          amount: Number(a.amount),
-          id: `${a.id}:cancel`,
-          note: a.note,
-          reason: a.cancelReason,
-          by: a.cancelledBy?.fullName ?? null,
-        });
-      }
+      removalById.set(a.id, await this.adjustmentRemovalOf(companyId, a, openFromKey));
     }
-    for (const p of payments) {
-      // Naqd mukofotning to'lovi mukofot qatorining ichida (`paidOut`).
-      if (bonusPayoutIds.has(p.id)) continue;
-      events.push({
-        kind: 'payout',
-        day: this.businessDayKey(p.paidAt),
-        amount: Number(p.amount),
-        id: p.id,
-        note: p.note,
-        paymentType: p.type,
-        by: p.recordedBy?.fullName ?? null,
-      });
-    }
-    for (const e of employeeExpenses) {
-      events.push({
-        kind: 'expense',
-        day: this.businessDayKey(e.spentAt),
-        amount: Number(e.amount),
-        id: e.id,
-        note: e.note,
-        category: e.category,
-        remainingDue: roundMoney(remainingDue(e)),
-      });
-    }
+    const adjById = new Map(adjustments.map((a) => [a.id, a]));
+    const payById = new Map(payments.map((p) => [p.id, p]));
+    const expById = new Map(employeeExpenses.map((e) => [e.id, e]));
 
-    // Muhrlangan oylar: kunlar QAYTA hisoblanadi, jami esa varaqadagi
-    // summaga tenglashtiriladi (farq — alohida «tuzatish» qatori).
-    for (const entry of finalizedEntries) {
-      if (!entry.payroll) continue;
-      const toKey = this.businessDayKey(entry.payroll.periodTo);
-      if (toKey < monthStart) continue;
-      const row =
-        (
-          await this.computeEmployeePay(
-            entry.payroll.periodFrom,
-            entry.payroll.periodTo,
-            true,
-            [workerId],
-            { collectDays: true },
-          )
-        ).find((r) => r.workerId === workerId) ?? null;
-      events.push(
-        ...reconcileEvents(
-          this.earningEvents(row),
-          Number(entry.earnedAmount),
-          toKey,
-          'sealed',
-        ),
-      );
-    }
+    const events: StatementEvent[] = [
+      ...ledgerEvents(this.ledgerInput(adjustments, payments, employeeExpenses), {
+        adjustment: (id) => {
+          const a = adjById.get(id)!;
+          return {
+            note: a.note,
+            penaltyType: a.penaltyType ?? null,
+            removal: removalById.get(id),
+            cancelledAt: a.cancelledAt ?? null,
+          };
+        },
+        cancellation: (id) => {
+          const a = adjById.get(id)!;
+          return { note: a.note, reason: a.cancelReason, by: a.cancelledBy?.fullName ?? null };
+        },
+        payment: (id) => {
+          const p = payById.get(id)!;
+          return { note: p.note, paymentType: p.type, by: p.recordedBy?.fullName ?? null };
+        },
+        expense: (id) => {
+          const e = expById.get(id)!;
+          return { note: e.note, category: e.category, remainingDue: roundMoney(remainingDue(e)) };
+        },
+      }),
+      ...((
+        await this.earningEventsFor(
+          [workerId],
+          since,
+          finalizedEntries,
+          open,
+          new Map(pendingRow ? [[workerId, pendingRow]] : []),
+        )
+      ).get(workerId) ?? []),
+    ];
 
-    // Hali muhrlanmagan oyna — qoldiqqa kirgan `pending` ning o'zi.
-    if (open) {
-      events.push(
-        ...reconcileEvents(
-          this.earningEvents(pendingRow),
-          pendingRow?.earned ?? 0,
-          this.businessDayKey(open.to),
-          'other',
-        ),
-      );
-    }
-
-    const statement = buildAccountStatement({
-      balance: Number(view.balance),
-      month: target,
-      events,
-    });
+    const firstMonth = [
+      this.businessDayKey(worker.createdAt),
+      ...events.map((e) => e.day),
+      ...finalizedEntries
+        .filter((e) => e.payroll)
+        .map((e) => this.businessDayKey(e.payroll.periodFrom)),
+    ]
+      .sort()[0]
+      .slice(0, 7);
+    const balance = Number(view.balance);
+    // «Hammasi» — kunlar emas, OYLAR jadvali (har oy bitta qator); oyni
+    // bosish o'sha oyning kunma-kun tarixini ochadi.
+    const statement =
+      target === 'all'
+        ? {
+            month: 'all',
+            ...summarizePeriod(balance, events, null, todayKey),
+            days: [],
+            months: summarizeMonths(balance, events, firstMonth, currentMonth),
+          }
+        : buildAccountStatement({ balance, month: target, events });
 
     return {
       workerId: view.workerId,
@@ -1823,15 +1941,7 @@ export class PayrollService {
       // Eng eski oy: xodim qo'shilgan oy YOKI eng eski yozuv (tizimga
       // ko'chirilgan eski to'lov/jarima qo'shilish sanasidan oldin bo'lishi
       // mumkin) — aks holda o'sha oylarga o'tib bo'lmasdi.
-      firstMonth: [
-        this.businessDayKey(worker.createdAt),
-        ...events.map((e) => e.day),
-        ...finalizedEntries
-          .filter((e) => e.payroll)
-          .map((e) => this.businessDayKey(e.payroll.periodFrom)),
-      ]
-        .sort()[0]!
-        .slice(0, 7),
+      firstMonth,
       currentMonth,
       ...statement,
     };
@@ -2091,6 +2201,86 @@ export class PayrollService {
   }
 
   /** Hisob-kitob qatori → ko'chirma qatorlari (kunlik ish + oylik oklad). */
+  /** Entity → `ledgerEvents` xom shakli (kun kaliti biznes mintaqasida). */
+  private ledgerInput(
+    adjustments: PayrollAdjustment[],
+    payments: EmployeePayment[],
+    expenses: Expense[],
+  ): LedgerInput {
+    return {
+      adjustments: adjustments.map((a) => ({
+        id: a.id,
+        isBonus: a.type === PayrollAdjustmentType.BONUS,
+        amount: Number(a.amount),
+        day: this.businessDayKey(a.recordedAt),
+        employeePaymentId: a.employeePaymentId ?? null,
+        cancelledDay: a.cancelledAt ? this.businessDayKey(a.cancelledAt) : null,
+      })),
+      payments: payments.map((p) => ({
+        id: p.id,
+        day: this.businessDayKey(p.paidAt),
+        amount: Number(p.amount),
+      })),
+      expenses: expenses.map((e) => ({
+        id: e.id,
+        day: this.businessDayKey(e.spentAt),
+        amount: Number(e.amount),
+      })),
+    };
+  }
+
+  /**
+   * Ish haqi qatorlari (ish, kunlik, oylik) — BIR NECHTA xodim uchun bir
+   * yo'la. Muhrlangan oylar qayta hisoblanadi va varaqadagi summaga
+   * tenglashtiriladi; ochiq oyna — qoldiqqa kirgan `pending` ning o'zi.
+   * Hisob sahifasi ham, ro'yxat ham shu yerdan o'qiydi.
+   * `since = null` — boshidan (hamma muhrlangan oylar).
+   */
+  private async earningEventsFor(
+    workerIds: string[],
+    since: string | null,
+    sealedEntries: PayrollEntry[],
+    open: { from: Date; to: Date } | null,
+    pendingRows: Map<string, EmployeePay>,
+  ): Promise<Map<string, StatementEvent[]>> {
+    const wanted = new Set(workerIds);
+    const out = new Map<string, StatementEvent[]>(workerIds.map((id) => [id, []]));
+    const byPayroll = new Map<string, PayrollEntry[]>();
+    for (const e of sealedEntries) {
+      if (!e.payroll || !wanted.has(e.workerId)) continue;
+      if (e.payroll.status !== PayrollStatus.FINALIZED) continue;
+      if (since && this.businessDayKey(e.payroll.periodTo) < since) continue;
+      const list = byPayroll.get(e.payroll.id) ?? [];
+      list.push(e);
+      byPayroll.set(e.payroll.id, list);
+    }
+    for (const list of byPayroll.values()) {
+      const payroll = list[0]!.payroll;
+      const toKey = this.businessDayKey(payroll.periodTo);
+      const rows = await this.computeEmployeePay(
+        payroll.periodFrom,
+        payroll.periodTo,
+        true,
+        list.map((e) => e.workerId),
+        { collectDays: true },
+      );
+      for (const entry of list) {
+        const row = rows.find((r) => r.workerId === entry.workerId) ?? null;
+        out.get(entry.workerId)!.push(
+          ...reconcileEvents(this.earningEvents(row), Number(entry.earnedAmount), toKey, 'sealed'),
+        );
+      }
+    }
+    if (open) {
+      const toKey = this.businessDayKey(open.to);
+      for (const id of workerIds) {
+        const row = pendingRows.get(id) ?? null;
+        out.get(id)!.push(...reconcileEvents(this.earningEvents(row), row?.earned ?? 0, toKey, 'other'));
+      }
+    }
+    return out;
+  }
+
   private earningEvents(row: EmployeePay | null): StatementEvent[] {
     if (!row) return [];
     const out: StatementEvent[] = [];

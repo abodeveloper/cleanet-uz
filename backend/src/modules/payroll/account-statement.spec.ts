@@ -2,8 +2,12 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
   buildAccountStatement,
+  ledgerEvents,
   reconcileEvents,
   statementEffect,
+  summarizeMonths,
+  summarizePeriod,
+  type PeriodSummary,
   type StatementEvent,
 } from './account-statement';
 
@@ -95,7 +99,11 @@ describe('bekor qilingan mukofot/jarima', () => {
   });
 
   it('mukofot bekor qilinsa qoldiq kamayadi', () => {
-    expect(statementEffect(ev('cancellation', '2026-09-05', 50_000, { of: 'bonus' }))).toBe(-50_000);
+    expect(
+      statementEffect(
+        ev('cancellation', '2026-09-05', 50_000, { of: 'bonus' }),
+      ),
+    ).toBe(-50_000);
   });
 });
 
@@ -137,6 +145,116 @@ describe('yakunlanmagan buyurtmadagi ish — «kutilmoqda»', () => {
       service.indexOf('  async getStatement('),
     );
     expect(core).not.toContain('pendingWorkOf');
-    expect(service).toContain('target === currentMonth ? await this.pendingWorkOf(workerId) : null');
+    expect(service).toContain(
+      'target === currentMonth ? await this.pendingWorkOf(workerId) : null',
+    );
+  });
+});
+
+describe('ro‘yxat va «Hammasi» — ko‘chirma bilan BIR formula', () => {
+  const events: StatementEvent[] = [
+    ev('salary', '2026-08-15', 200_000),
+    ev('work', '2026-08-20', 50_000),
+    ev('payout', '2026-08-31', 100_000),
+    ev('daily', '2026-09-02', 80_000),
+    ev('penalty', '2026-09-05', 20_000),
+    ev('bonus', '2026-09-06', 30_000, { paidOut: true }),
+    ev('bonus', '2026-09-07', 15_000),
+    ev('cancellation', '2026-09-08', 15_000, { of: 'bonus' }),
+    ev('cancellation', '2026-09-09', 20_000, { of: 'penalty' }),
+    ev('expense', '2026-09-10', 12_000),
+  ];
+  const balance = events.reduce((s, e) => s + statementEffect(e), 0);
+  const equation = (p: PeriodSummary) =>
+    p.opening +
+    p.totals.salary +
+    p.totals.earned +
+    (p.totals.bonus - p.totals.cancelledBonus) -
+    (p.totals.penalty - p.totals.cancelledPenalty) +
+    p.totals.expenses -
+    p.totals.paid;
+
+  it('qator tenglamasi: oy boshi + … − berildi = oy oxiri (so‘mma-so‘m)', () => {
+    for (const p of [
+      summarizePeriod(balance, events, '2026-09-01', '2026-09-31'),
+      summarizePeriod(balance, events, '2026-08-01', '2026-08-31'),
+      summarizePeriod(balance, events, null, '2026-09-30'),
+    ]) {
+      expect(equation(p)).toBeCloseTo(p.closing, 2);
+    }
+  });
+
+  it('oy xulosasi hisob sahifasidagi ko‘chirma bilan AYNAN teng', () => {
+    const st = buildAccountStatement({ balance, month: '2026-09', events });
+    const sum = summarizePeriod(balance, events, '2026-09-01', '2026-09-31');
+    expect(sum.opening).toBe(st.opening);
+    expect(sum.closing).toBe(st.closing);
+    expect(sum.totals).toEqual(st.totals);
+  });
+
+  it('«Hammasi» — boshidan, oy boshi 0, oxiri bugungi qoldiq', () => {
+    const all = summarizePeriod(balance, events, null, '2026-09-30');
+    expect(all.opening).toBe(0);
+    expect(all.closing).toBe(balance);
+  });
+
+  it('oylar jadvali: yangisi tepada, har oy oxiri keyingisining boshi', () => {
+    const months = summarizeMonths(balance, events, '2026-08', '2026-09');
+    expect(months.map((m) => m.month)).toEqual(['2026-09', '2026-08']);
+    expect(months[1]!.closing).toBe(months[0]!.opening);
+    expect(months[0]!.closing).toBe(balance);
+  });
+
+  it('naqd mukofotning to‘lovi alohida «berildi» qatori bo‘lmaydi', () => {
+    const out = ledgerEvents({
+      adjustments: [
+        {
+          id: 'a',
+          isBonus: true,
+          amount: 50,
+          day: '2026-09-01',
+          employeePaymentId: 'p1',
+          cancelledDay: null,
+        },
+        {
+          id: 'b',
+          isBonus: false,
+          amount: 10,
+          day: '2026-09-02',
+          employeePaymentId: null,
+          cancelledDay: '2026-09-03',
+        },
+      ],
+      payments: [
+        { id: 'p1', day: '2026-09-01', amount: 50 },
+        { id: 'p2', day: '2026-09-04', amount: 70 },
+      ],
+      expenses: [{ id: 'e', day: '2026-09-05', amount: 5 }],
+    });
+    expect(out.map((e) => `${e.kind}:${e.id}`)).toEqual([
+      'bonus:a',
+      'penalty:b',
+      'cancellation:b:cancel',
+      'payout:p2',
+      'expense:e',
+    ]);
+    expect(out[0]!.paidOut).toBe(true);
+  });
+
+  it('ro‘yxat va ko‘chirma hodisalarni BITTA funksiyadan oladi', () => {
+    const src = readFileSync(join(__dirname, 'payroll.service.ts'), 'utf8');
+    const statement = src.slice(
+      src.indexOf('async getStatement('),
+      src.indexOf('private async pendingWorkOf('),
+    );
+    const list = src.slice(
+      src.indexOf('private async periodSummaries('),
+      src.indexOf('private async companyFirstMonth('),
+    );
+    for (const body of [statement, list]) {
+      expect(body).toMatch(/ledgerEvents\(/);
+      expect(body).toMatch(/earningEventsFor\(/);
+    }
+    expect(list).toMatch(/summarizePeriod\(/);
   });
 });

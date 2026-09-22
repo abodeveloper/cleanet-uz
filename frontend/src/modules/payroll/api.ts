@@ -204,8 +204,11 @@ export const payrollApi = {
   myPenalties: () =>
     api.get<MyPenaltiesResponse>('/payroll/me/penalties').then((r) => r.data),
 
-  accounts: () =>
-    api.get<EmployeeAccounts>('/payroll/accounts').then((r) => r.data),
+  /** `month` — `YYYY-MM` yoki `all`; berilmasa joriy oy. */
+  accounts: (month?: string) =>
+    api
+      .get<EmployeeAccounts>('/payroll/accounts', { params: month ? { month } : {} })
+      .then((r) => r.data),
 
   /** «Bugun to'lanadi» — sanasiz chaqirilsa server bugungi biznes kunini oladi. */
   payday: (date?: string) =>

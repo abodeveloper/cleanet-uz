@@ -37,7 +37,6 @@ export function MyAccountSelfPage() {
         <AccountStatementView
           statement={data}
           isFetching={isFetching}
-          month={month}
           onMonthChange={setMonth}
           plan={plan}
           selfView

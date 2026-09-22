@@ -270,8 +270,9 @@ export class PayrollController {
   @Get('accounts')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
   @ApiOperation({ summary: 'Xodim hisoblari: hisoblangan − berilgan = qoldiq' })
-  getAccounts() {
-    return this.payrollService.getAccounts();
+  getAccounts(@Query('month') month?: string) {
+    // `month` — `YYYY-MM` yoki `all`; qoldiq har doim bugungi.
+    return this.payrollService.getAccounts(month);
   }
 
   // «Bugun kimga to'lash kerak» — ro'yxatni RITM tuzadi, yopish emas.

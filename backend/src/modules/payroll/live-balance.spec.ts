@@ -34,7 +34,7 @@ describe('xodim hisobi — jonli qoldiq', () => {
       service.indexOf('private async pendingByWorker'),
       service.indexOf('async getAccounts()'),
     );
-    expect(fn).toContain('this.computeEmployeePay(open.from, open.to, false)');
+    expect(fn).toMatch(/this\.computeEmployeePay\(open\.from, open\.to, false\b/);
   });
 
   it('HAR IKKALA hisob chaqiruvi pending uzatadi', () => {

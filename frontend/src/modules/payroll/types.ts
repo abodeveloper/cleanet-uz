@@ -1,3 +1,4 @@
+import type { AccountsPeriod, PeriodSummary } from './period-summary';
 export type PayModel = 'per_unit' | 'percent';
 export type WageType = 'monthly' | 'daily' | 'none';
 /**
@@ -328,11 +329,15 @@ export interface EmployeeAccountRow {
   pocketExpensesTotal: string;
   reimbursable: string;
   paid: string;
+  /** HAR DOIM bugungi qoldiq — davr tanlovidan qat'i nazar. */
   balance: string;
+  /** Tanlangan davr (oy yoki «Hammasi») tenglamasi. */
+  period: PeriodSummary | null;
 }
 
 export interface EmployeeAccounts {
   totalOwedToWorkers: string;
+  period: AccountsPeriod | null;
   rows: EmployeeAccountRow[];
 }
 

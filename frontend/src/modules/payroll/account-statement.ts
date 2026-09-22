@@ -9,6 +9,8 @@
  * bitta harakat: pulni qo'lga berdi.
  */
 
+import type { PeriodMonth } from './period-summary';
+
 export type StatementRowKind =
   | 'work'
   | 'salary'
@@ -250,8 +252,12 @@ export interface AccountStatement {
     paid: number;
     /** Bekor qilishlarning qoldiqqa ta'siri (belgili). */
     cancelled: number;
+    cancelledBonus?: number;
+    cancelledPenalty?: number;
   };
   days: StatementDay[];
+  /** Faqat `month = 'all'` da — har oy bitta qator, yangisi tepada. */
+  months?: PeriodMonth[];
 }
 
 /** Qatorning qoldiqqa ta'siri — backend `statementEffect` bilan bir xil. */

@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { HandCoins, Wallet, UsersRound, Coins, ChevronRight } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { HandCoins, Wallet, Briefcase, Coins, ChevronRight } from 'lucide-react';
 import {
   PageHeader,
   ListToolbar,
@@ -19,13 +19,20 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
+  PERIOD_ALL,
+  periodColumns,
+  sumColumns,
   useEmployeeAccounts,
   type EmployeeAccountRow,
+  type PeriodColumns,
 } from '@/modules/payroll';
+import { PeriodSwitcher } from '@/components/payroll/PeriodSwitcher';
+import { formatMonthYear } from '@/lib/format-date';
+import { cn } from '@/lib/utils';
 import { DEFAULT_PAGE_SIZE } from '@/modules/pagination';
 import { formatMoney } from '@/lib/utils';
 import { roleToneClass } from '@/lib/role-tone';
-import { useTranslation } from '@/i18n';
+import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 
 const ROLE_ORDER: EmployeeAccountRow['role'][] = [
@@ -44,8 +51,29 @@ type BalanceFilter = '' | 'company_owes' | 'worker_owes';
 export function EmployeeAccountsPage() {
   const { t } = useTranslation();
   const { roles } = useLabels();
+  const { locale } = useFormatDate();
   const navigate = useNavigate();
-  const { data, isLoading } = useEmployeeAccounts();
+  // Davr URL'da (`?month=2026-08` | `all`), bo'sh = joriy oy.
+  const [params, setParams] = useSearchParams();
+  const monthParam = params.get('month') ?? undefined;
+  const { data, isLoading, isFetching } = useEmployeeAccounts(monthParam);
+  const period = data?.period ?? null;
+  const isAll = period?.month === PERIOD_ALL;
+  const isCurrent = !!period && period.month === period.currentMonth;
+  const periodLabel = !period
+    ? ''
+    : isAll
+      ? t('payroll.accounts.period.all')
+      : (() => {
+          const [y, m] = period.month.split('-').map(Number);
+          return formatMonthYear(y!, m! - 1, locale);
+        })();
+  const changePeriod = (next: string) => {
+    const p = new URLSearchParams(params);
+    if (period && next === period.currentMonth) p.delete('month');
+    else p.set('month', next);
+    setParams(p, { replace: true });
+  };
 
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
@@ -54,9 +82,19 @@ export function EmployeeAccountsPage() {
   const [limit, setLimit] = useState(DEFAULT_PAGE_SIZE);
 
   const allRows = useMemo(() => data?.rows ?? [], [data]);
-  // «O'zi to'lagan xarajat» ustuni faqat kimdadir bo'lsa — aks holda
-  // hamma qatorda «—» turgan bo'sh ustun.
-  const showPocket = allRows.some((r) => Number(r.pocketExpensesTotal) > 0);
+  const cols = useMemo(
+    () =>
+      new Map(
+        allRows.map((r) => [r.workerId, r.period ? periodColumns(r.period) : null]),
+      ),
+    [allRows],
+  );
+  // Xarajat ustuni faqat shu davrda kimdadir bo'lsa — aks holda hamma
+  // qatorda «—» turgan bo'sh ustun.
+  const showExpenses = [...cols.values()].some((c) => (c?.expenses ?? 0) > 0.009);
+  // Oy boshi hammada 0 bo'lsa (birinchi oy) — bo'sh ustun kerak emas.
+  const showOpening =
+    !isAll && [...cols.values()].some((c) => Math.abs(c?.opening ?? 0) > 0.009);
 
   const roleOptions = useMemo(
     () =>
@@ -104,7 +142,9 @@ export function EmployeeAccountsPage() {
     () => setPage(1),
   );
 
-  const totalPaid = allRows.reduce((s, r) => s + Number(r.paid), 0);
+  const total = sumColumns(
+    filteredRows.map((r) => cols.get(r.workerId)).filter((c): c is PeriodColumns => !!c),
+  );
   const hasFilters = !!search || !!roleFilter || !!balanceFilter;
 
   const paginationMeta = {
@@ -124,26 +164,50 @@ export function EmployeeAccountsPage() {
         icon={HandCoins}
       />
 
+      {/* Birinchi karta — BUGUN, qolgan ikkitasi tanlangan davr. Ilgari
+          «Jami berilgan» jimgina hamma vaqt edi va qaysi davr ekani
+          yozilmagan edi. */}
       <div className="grid gap-3 sm:grid-cols-3">
         <FinanceSummaryCard
           icon={Wallet}
-          label={t('payroll.accounts.totalOwed')}
+          label={t('payroll.accounts.period.owedToday')}
           value={formatMoney(data?.totalOwedToWorkers ?? 0)}
           tone="amber"
         />
         <FinanceSummaryCard
-          icon={UsersRound}
-          label={t('payroll.accounts.workers')}
-          value={String(allRows.length)}
+          icon={Briefcase}
+          label={t('payroll.accounts.period.earnedIn', { period: periodLabel })}
+          value={formatMoney(total.earned)}
           tone="blue"
         />
         <FinanceSummaryCard
           icon={Coins}
-          label={t('payroll.accounts.totalPaid')}
-          value={formatMoney(totalPaid)}
+          label={t('payroll.accounts.period.paidIn', { period: periodLabel })}
+          value={formatMoney(total.paid)}
           tone="green"
         />
       </div>
+
+      {period ? (
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <PeriodSwitcher
+            value={period.month}
+            firstMonth={period.firstMonth}
+            currentMonth={period.currentMonth}
+            onChange={changePeriod}
+            fetching={isFetching}
+          />
+          <p className="text-xs text-muted-foreground sm:text-right">
+            {isAll
+              ? t('payroll.accounts.period.allRowHint')
+              : t('payroll.accounts.period.rowHint', {
+                  end: isCurrent
+                    ? t('payroll.accounts.period.now').toLowerCase()
+                    : t('payroll.accounts.period.closing').toLowerCase(),
+                })}
+          </p>
+        </div>
+      ) : null}
 
       <ListToolbar
         search={search}
@@ -181,28 +245,54 @@ export function EmployeeAccountsPage() {
         onPageChange={setPage}
         onLimitChange={setLimit}
       >
-        <Table>
+        {/* Telefonda jadval yon tomonga surilib, eng muhim «Beriladi»
+            ekrandan chiqib ketardi — shuning uchun karta. */}
+        <ul className="divide-y divide-border/50 md:hidden">
+          {pagedRows.map((r) => {
+            const c = cols.get(r.workerId);
+            return (
+              <li key={r.workerId}>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/payroll/accounts/${r.workerId}`)}
+                  className="w-full px-4 py-3 text-left"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium">{r.workerName}</p>
+                      <span
+                        className={`mt-0.5 inline-flex w-max rounded-full px-2 py-0.5 text-[11px] font-medium ${roleToneClass(r.role)}`}
+                      >
+                        {roles[r.role] ?? r.role}
+                      </span>
+                    </div>
+                    {c ? <ClosingAmount c={c} balance={Number(r.balance)} showToday={!isAll && !isCurrent} /> : null}
+                  </div>
+                  {c ? <MobileFlows c={c} withOpening={showOpening} /> : null}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <Table className="hidden md:table">
           <TableHeader>
             <TableRow>
               <TableIndexHead />
               <TableHead>{t('payroll.table.worker')}</TableHead>
-              <TableHead>{t('payroll.table.role')}</TableHead>
-              <TableHead className="text-right">
-                {t('payroll.receipt.lines.earned')}
-              </TableHead>
-              <TableHead className="text-right">
-                {t('payroll.receipt.columns.adjustments')}
-              </TableHead>
-              {showPocket ? (
-                <TableHead className="text-right">
-                  {t('payroll.receipt.lines.pocketExpenses')}
-                </TableHead>
+              {showOpening ? (
+                <TableHead className="text-right">{t('payroll.accounts.period.opening')}</TableHead>
               ) : null}
+              <TableHead className="text-right">{t('payroll.accounts.period.earned')}</TableHead>
+              <TableHead className="text-right">{t('payroll.accounts.period.bonus')}</TableHead>
+              <TableHead className="text-right">{t('payroll.accounts.period.penalty')}</TableHead>
+              {showExpenses ? (
+                <TableHead className="text-right">{t('payroll.accounts.period.expenses')}</TableHead>
+              ) : null}
+              <TableHead className="text-right">{t('payroll.accounts.period.paid')}</TableHead>
               <TableHead className="text-right">
-                {t('payroll.receipt.lines.paid')}
-              </TableHead>
-              <TableHead className="text-right">
-                {t('payroll.receipt.columns.balance')}
+                {isAll || isCurrent
+                  ? t('payroll.accounts.period.now')
+                  : t('payroll.accounts.period.closing')}
               </TableHead>
               <TableHead className="w-8" />
             </TableRow>
@@ -215,46 +305,46 @@ export function EmployeeAccountsPage() {
                 onClick={() => navigate(`/payroll/accounts/${r.workerId}`)}
               >
                 <TableIndexCell index={index} rowOffset={rowOffset} />
-                <TableCell className="font-medium">{r.workerName}</TableCell>
+                {/* Rol ism ostida — alohida ustun jadvalni kengaytirib, oxirgi
+                    «Beriladi» ustunini ekrandan chiqarib yuborardi. */}
                 <TableCell>
+                  <p className="font-medium">{r.workerName}</p>
                   <span
-                    className={`inline-flex w-max shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${roleToneClass(r.role)}`}
+                    className={`mt-0.5 inline-flex w-max shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${roleToneClass(r.role)}`}
                   >
                     {roles[r.role] ?? r.role}
                   </span>
                 </TableCell>
-                {/* Ustunlar kvitansiya bilan BIR XIL: ishlab topdi ± mukofot
-                    va jarima (+ o'zi to'lagan) − berildi = beriladi. Ilgari
-                    «Hisoblangan» / «To'planmoqda» turardi — muhrlangan va
-                    hali muhrlanmagan oy ajratmasi, foydalanuvchi uni
-                    tushunmasdi. */}
-                <TableCell className="text-right tabular-nums">
-                  {formatMoney(r.earned)}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  <AdjustmentCell
-                    bonus={Number(r.bonusTotal)}
-                    penalty={Number(r.penaltyTotal)}
-                  />
-                </TableCell>
-                {showPocket ? (
-                  <TableCell className="text-right tabular-nums text-muted-foreground">
-                    {Number(r.pocketExpensesTotal) > 0
-                      ? formatMoney(r.pocketExpensesTotal)
-                      : '—'}
-                  </TableCell>
-                ) : null}
-                <TableCell className="text-right tabular-nums text-muted-foreground">
-                  {Number(r.paid) > 0 ? formatMoney(r.paid) : '—'}
-                </TableCell>
-                <TableCell className="text-right">
-                  <BalanceCell balance={Number(r.balance)} />
-                </TableCell>
+                {/* Qator TENGLAMA: chapdan o'ngga qo'shilsa oxirgi ustun chiqadi
+                    (`periodColumns`). Hammasi tanlangan davrniki; «Beriladi» —
+                    joriy oyda va «Hammasi» da bugungi qoldiqning o'zi. */}
+                <PeriodCells
+                  c={cols.get(r.workerId) ?? null}
+                  withOpening={showOpening}
+                  withExpenses={showExpenses}
+                  balance={Number(r.balance)}
+                  showToday={!isAll && !isCurrent}
+                />
                 <TableCell>
                   <ChevronRight className="size-4 text-muted-foreground" />
                 </TableCell>
               </TableRow>
             ))}
+            {filteredRows.length > 1 ? (
+              <TableRow className="bg-muted/30 font-medium hover:bg-muted/30">
+                <TableCell />
+                <TableCell>{t('payroll.statement.months.total')}</TableCell>
+                <PeriodCells
+                  c={total}
+                  withOpening={showOpening}
+                  withExpenses={showExpenses}
+                  balance={total.closing}
+                  showToday={false}
+                  flowsOnly
+                />
+                <TableCell />
+              </TableRow>
+            ) : null}
           </TableBody>
         </Table>
       </PaginatedListViewControlled>
@@ -262,53 +352,152 @@ export function EmployeeAccountsPage() {
   );
 }
 
-function BalanceCell({ balance }: { balance: number }) {
-  const { t } = useTranslation();
-  if (Math.abs(balance) < 0.01) {
-    return (
-      <span className="text-sm text-muted-foreground tabular-nums">
-        {formatMoney(0)}
-      </span>
-    );
-  }
-  const companyOwes = balance > 0;
+function Amount({
+  value,
+  sign,
+  tone,
+}: {
+  value: number;
+  sign?: '+' | '−';
+  tone?: 'good' | 'bad';
+}) {
+  if (Math.abs(value) < 0.01) return <span className="text-muted-foreground">—</span>;
+  // Bekor qilish ustunni manfiy qilishi mumkin — belgi ham almashadi.
+  const s = sign && value < 0 ? (sign === '+' ? '−' : '+') : sign;
   return (
-    <span className="inline-flex flex-col items-end">
-      <span
-        className={`text-sm font-semibold tabular-nums ${
-          companyOwes
-            ? 'text-amber-700 dark:text-amber-400'
-            : 'text-red-600 dark:text-red-400'
-        }`}
-      >
-        {formatMoney(Math.abs(balance))}
-      </span>
-      <span className="text-[11px] text-muted-foreground">
-        {companyOwes
-          ? t('payroll.accounts.companyOwes')
-          : t('payroll.accounts.workerOwes')}
-      </span>
+    <span
+      className={cn(
+        'whitespace-nowrap tabular-nums',
+        tone === 'good' && 'text-emerald-700 dark:text-emerald-400',
+        tone === 'bad' && 'text-red-600 dark:text-red-400',
+      )}
+    >
+      {s ? `${s} ` : ''}
+      {formatMoney(Math.abs(value))}
     </span>
   );
 }
 
-/** Mukofot va jarima bitta ustunda: «+50 000», «−10 000» yoki ikkalasi. */
-function AdjustmentCell({ bonus, penalty }: { bonus: number; penalty: number }) {
-  if (bonus <= 0.009 && penalty <= 0.009) {
-    return <span className="text-muted-foreground">—</span>;
-  }
+function PeriodCells({
+  c,
+  withOpening,
+  withExpenses,
+  balance,
+  showToday,
+  flowsOnly = false,
+}: {
+  c: PeriodColumns | null;
+  /**
+   * «Jami» qatori: faqat harakatlar. Qoldiqlar yig'indisi (qarzdor xodim
+   * minus bilan) tepadagi «Xodimlarga beriladi» kartasidan farq qilib,
+   * ikkita «jami» bo'lib chalkashtirardi.
+   */
+  flowsOnly?: boolean;
+  withOpening: boolean;
+  withExpenses: boolean;
+  balance: number;
+  /** O'tgan oy: oxirgi ustun oy oxiri, bugungi qoldiq ostida so'nik. */
+  showToday: boolean;
+}) {
+  if (!c) return null;
   return (
-    <span className="inline-flex flex-col items-end leading-tight">
-      {bonus > 0.009 ? (
-        <span className="whitespace-nowrap text-emerald-700 dark:text-emerald-400">
-          + {formatMoney(bonus)}
-        </span>
+    <>
+      {withOpening ? (
+        <TableCell className="text-right text-muted-foreground">
+          {flowsOnly ? null : <Amount value={c.opening} />}
+        </TableCell>
       ) : null}
-      {penalty > 0.009 ? (
-        <span className="whitespace-nowrap text-red-600 dark:text-red-400">
-          − {formatMoney(penalty)}
-        </span>
+      <TableCell className="text-right">
+        <Amount value={c.earned} sign="+" />
+      </TableCell>
+      <TableCell className="text-right">
+        <Amount value={c.bonus} sign="+" tone="good" />
+      </TableCell>
+      <TableCell className="text-right">
+        <Amount value={c.penalty} sign="−" tone="bad" />
+      </TableCell>
+      {withExpenses ? (
+        <TableCell className="text-right">
+          <Amount value={c.expenses} sign="+" />
+        </TableCell>
       ) : null}
-    </span>
+      <TableCell className="text-right text-muted-foreground">
+        <Amount value={c.paid} sign="−" />
+      </TableCell>
+      {flowsOnly ? (
+        <TableCell />
+      ) : (
+      <TableCell className="text-right">
+        <ClosingAmount c={c} balance={balance} showToday={showToday} />
+      </TableCell>
+      )}
+    </>
+  );
+}
+
+function ClosingAmount({
+  c,
+  balance,
+  showToday,
+}: {
+  c: PeriodColumns;
+  balance: number;
+  showToday: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+        <span className="inline-flex shrink-0 flex-col items-end">
+          <span
+            className={cn(
+              'text-sm font-semibold tabular-nums',
+              c.closing > 0.009 && 'text-amber-700 dark:text-amber-400',
+              c.closing < -0.009 && 'text-red-600 dark:text-red-400',
+            )}
+          >
+            {formatMoney(c.closing)}
+          </span>
+          {c.closing < -0.009 ? (
+            <span className="text-[11px] text-muted-foreground">
+              {t('payroll.accounts.workerOwes')}
+            </span>
+          ) : null}
+          {showToday && Math.abs(balance - c.closing) > 0.009 ? (
+            <span className="text-[11px] text-muted-foreground">
+              {t('payroll.accounts.period.today', { amount: formatMoney(balance) })}
+            </span>
+          ) : null}
+        </span>
+  );
+}
+
+/** Telefon kartasi: davr harakatlari bitta o'raladigan qatorda. */
+function MobileFlows({ c, withOpening }: { c: PeriodColumns; withOpening: boolean }) {
+  const { t } = useTranslation();
+  const parts: { key: string; node: ReactNode }[] = [];
+  const add = (key: keyof PeriodColumns, label: string, sign?: '+' | '−', tone?: 'good' | 'bad') => {
+    if (Math.abs(c[key]) < 0.01) return;
+    parts.push({
+      key,
+      node: (
+        <>
+          <span className="text-muted-foreground">{label} </span>
+          <Amount value={c[key]} sign={sign} tone={tone} />
+        </>
+      ),
+    });
+  };
+  if (withOpening) add('opening', t('payroll.accounts.period.opening'));
+  add('earned', t('payroll.accounts.period.earned'), '+');
+  add('bonus', t('payroll.accounts.period.bonus'), '+', 'good');
+  add('penalty', t('payroll.accounts.period.penalty'), '−', 'bad');
+  add('expenses', t('payroll.accounts.period.expenses'), '+');
+  add('paid', t('payroll.accounts.period.paid'), '−');
+  if (!parts.length) return null;
+  return (
+    <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
+      {parts.map((p) => (
+        <span key={p.key}>{p.node}</span>
+      ))}
+    </p>
   );
 }

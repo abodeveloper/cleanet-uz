@@ -1520,6 +1520,12 @@ export const en: TranslationSchema = {
       dayEnd: 'End of day: {{amount}}',
       empty: 'No activity this month',
       emptyFiltered: 'No such entries this month',
+      months: {
+        title: 'By month',
+        hint: 'Click a month to open its day-by-day history.',
+        month: 'Month',
+        total: 'Total',
+      },
       prevMonth: 'Previous month',
       nextMonth: 'Next month',
       totals: {
@@ -1650,6 +1656,24 @@ export const en: TranslationSchema = {
       setRates: 'Rates',
     },
     accounts: {
+      period: {
+        all: 'All time',
+        allHint: 'Since the system was set up',
+        owedToday: 'To pay employees — today',
+        earnedIn: '{{period}}: earned',
+        paidIn: '{{period}}: paid',
+        opening: 'Month start',
+        earned: 'Earned',
+        bonus: 'Bonus',
+        penalty: 'Penalty',
+        expenses: 'Expenses',
+        paid: 'Paid',
+        closing: 'Month end',
+        now: 'To pay',
+        today: 'Today: {{amount}}',
+        rowHint: 'Each row: month start + earned + bonus − penalty + expenses − paid = {{end}}',
+        allRowHint: 'Since the system was set up. Each row: earned + bonus − penalty + expenses − paid = to pay',
+      },
       title: 'Employee accounts',
       description:
         'How much each worker should be paid — earnings, bonuses, penalties and money already paid.',

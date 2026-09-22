@@ -4,8 +4,6 @@ import {
   Briefcase,
   CalendarDays,
   Hourglass,
-  ChevronLeft,
-  ChevronRight,
   Gift,
   HandCoins,
   MoreVertical,
@@ -25,6 +23,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AccountPlanCard } from '@/components/payroll/AccountPlanCard';
 import { WorkPayDialog, type WorkPayDialogData } from '@/components/payroll/WorkPayDialog';
+import { PeriodSwitcher } from '@/components/payroll/PeriodSwitcher';
 import { PayStructureBadge } from '@/components/payroll/PayStructureBadge';
 import { useUrlTabs } from '@/hooks/useUrlTabs';
 import {
@@ -45,7 +44,10 @@ import {
   STATEMENT_FILTERS,
   filterStatementDays,
   formatDayKeyRange,
-  shiftMonth,
+  PERIOD_ALL,
+  periodColumns,
+  sumColumns,
+  type PeriodMonth,
   statementEffect,
   groupWorkLines,
   unitKey,
@@ -117,7 +119,6 @@ type AccountTab = (typeof ACCOUNT_TABS)[number];
 export function AccountStatementView({
   statement,
   isFetching = false,
-  month,
   onMonthChange,
   selfView = false,
   orderLinks = false,
@@ -127,7 +128,6 @@ export function AccountStatementView({
 }: {
   statement: AccountStatement | undefined;
   isFetching?: boolean;
-  month: string | undefined;
   onMonthChange: (month: string) => void;
   selfView?: boolean;
   /** Buyurtma raqamlari havola bo'lsinmi (buyurtma sahifasini ocha oladiganlar). */
@@ -157,11 +157,9 @@ export function AccountStatementView({
       : balance > 0
         ? 'companyOwes'
         : 'workerOwes';
-  const current = month ?? statement.currentMonth;
+  const isAllView = statement.month === PERIOD_ALL;
   const isCurrent = statement.month === statement.currentMonth;
   const months = resources[locale].date.months;
-  const [y, m] = statement.month.split('-').map(Number);
-  const monthLabel = formatMonthYear(y!, m! - 1, locale);
   // Oylik ulushlari kunlarda emas, oy boshidagi blokda (`salaryBlocks`).
   const days = daysWithoutSalary(filterStatementDays(statement.days, filter));
   const salary =
@@ -169,7 +167,10 @@ export function AccountStatementView({
   const categoryLabel = (value?: string) =>
     expenseCategories.find((c) => c.value === value)?.label ?? value ?? '';
 
-  const summary: { key: keyof AccountStatement['totals']; sign: string }[] = [
+  const summary: {
+    key: 'salary' | 'earned' | 'bonus' | 'penalty' | 'expenses' | 'paid';
+    sign: string;
+  }[] = [
     { key: 'salary', sign: '+' },
     { key: 'earned', sign: '+' },
     { key: 'bonus', sign: '+' },
@@ -413,37 +414,17 @@ export function AccountStatementView({
 
       <div className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-[var(--shadow-card)]">
         <div className="flex flex-col gap-3 border-b border-border/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center justify-between gap-1 sm:justify-start">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-9"
-              aria-label={t('payroll.statement.prevMonth')}
-              disabled={statement.month <= statement.firstMonth}
-              onClick={() => onMonthChange(shiftMonth(current, -1))}
-            >
-              <ChevronLeft className="size-4" />
-            </Button>
-            <span
-              className={cn(
-                'min-w-[8.5rem] text-center text-sm font-semibold',
-                isFetching && 'opacity-60',
-              )}
-            >
-              {monthLabel}
-            </span>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-9"
-              aria-label={t('payroll.statement.nextMonth')}
-              disabled={isCurrent}
-              onClick={() => onMonthChange(shiftMonth(current, 1))}
-            >
-              <ChevronRight className="size-4" />
-            </Button>
-          </div>
+          {/* Ro'yxat sahifasi bilan BIR XIL tanlagich; «Hammasi» — tizim
+              ochilgandan beri, har oy bitta qator. */}
+          <PeriodSwitcher
+            value={statement.month}
+            firstMonth={statement.firstMonth}
+            currentMonth={statement.currentMonth}
+            onChange={onMonthChange}
+            fetching={isFetching}
+          />
           {/* Telefonda bitta suriladigan qator — ikki qatorga o'ralmasin. */}
+          {!isAllView ? (
           <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
             {STATEMENT_FILTERS.map((f) => (
               <button
@@ -461,8 +442,17 @@ export function AccountStatementView({
               </button>
             ))}
           </div>
+          ) : null}
         </div>
 
+        {isAllView ? (
+          <MonthsTable
+            months={statement.months ?? []}
+            money={money}
+            onOpen={onMonthChange}
+          />
+        ) : (
+        <>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-b border-border/50 bg-muted/20 px-4 py-3 text-sm sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-5">
           <EquationTerm label={t('payroll.statement.opening')} value={money(statement.opening)} muted />
           {equation.map((s) => (
@@ -670,6 +660,8 @@ export function AccountStatementView({
             ))}
           </div>
         )}
+        </>
+        )}
       </div>
       </>
       )}
@@ -868,6 +860,93 @@ function PendingWorkCard({
             </button>
           ) : null}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * «Hammasi» — tizim ochilgandan beri har oy bitta qator, yangisi tepada.
+ * Ustunlar ro'yxat sahifasi bilan BIR XIL (`periodColumns`): oy boshi +
+ * ishlab topdi + mukofot − jarima + xarajat − berildi = oy oxiri, va har
+ * oyning oxiri keyingisining boshi. Oy bosilsa — o'sha oyning kunlari.
+ */
+function MonthsTable({
+  months,
+  money,
+  onOpen,
+}: {
+  months: PeriodMonth[];
+  money: (v: number) => string;
+  onOpen: (month: string) => void;
+}) {
+  const { t } = useTranslation();
+  const { locale } = useFormatDate();
+  const rows = months.map((m) => ({ month: m.month, c: periodColumns(m) }));
+  const withExpenses = rows.some((r) => r.c.expenses > 0.009);
+  const total = sumColumns(rows.map((r) => r.c));
+  const cell = (v: number, sign?: '+' | '−') =>
+    Math.abs(v) < 0.01 ? '—' : `${sign && v > 0 ? `${sign} ` : sign && v < 0 ? (sign === '+' ? '− ' : '+ ') : ''}${money(Math.abs(v))}`;
+  const head = 'px-3 py-2 text-right text-xs font-medium text-muted-foreground';
+  const num = 'px-3 py-2.5 text-right tabular-nums whitespace-nowrap';
+  return (
+    <div>
+      <div className="border-b border-border/50 bg-muted/20 px-4 py-3">
+        <p className="text-sm font-medium">{t('payroll.statement.months.title')}</p>
+        <p className="text-xs text-muted-foreground">{t('payroll.statement.months.hint')}</p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border/50">
+              <th className="px-4 py-2 text-left text-xs font-medium text-muted-foreground">
+                {t('payroll.statement.months.month')}
+              </th>
+              <th className={head}>{t('payroll.accounts.period.opening')}</th>
+              <th className={head}>{t('payroll.accounts.period.earned')}</th>
+              <th className={head}>{t('payroll.accounts.period.bonus')}</th>
+              <th className={head}>{t('payroll.accounts.period.penalty')}</th>
+              {withExpenses ? <th className={head}>{t('payroll.accounts.period.expenses')}</th> : null}
+              <th className={head}>{t('payroll.accounts.period.paid')}</th>
+              <th className={cn(head, 'pr-4')}>{t('payroll.accounts.period.closing')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ month, c }) => {
+              const [y, m] = month.split('-').map(Number);
+              return (
+                <tr
+                  key={month}
+                  onClick={() => onOpen(month)}
+                  className="cursor-pointer border-b border-border/30 transition-colors hover:bg-muted/30"
+                >
+                  <td className="px-4 py-2.5 font-medium text-primary">
+                    {formatMonthYear(y!, m! - 1, locale)}
+                  </td>
+                  <td className={cn(num, 'text-muted-foreground')}>{cell(c.opening)}</td>
+                  <td className={num}>{cell(c.earned, '+')}</td>
+                  <td className={cn(num, 'text-emerald-700 dark:text-emerald-400')}>{cell(c.bonus, '+')}</td>
+                  <td className={cn(num, 'text-red-600 dark:text-red-400')}>{cell(c.penalty, '−')}</td>
+                  {withExpenses ? <td className={num}>{cell(c.expenses, '+')}</td> : null}
+                  <td className={cn(num, 'text-muted-foreground')}>{cell(c.paid, '−')}</td>
+                  <td className={cn(num, 'pr-4 font-semibold')}>{money(c.closing)}</td>
+                </tr>
+              );
+            })}
+            {rows.length > 1 ? (
+              <tr className="bg-muted/30 font-medium">
+                <td className="px-4 py-2.5">{t('payroll.statement.months.total')}</td>
+                <td className={num} />
+                <td className={num}>{cell(total.earned, '+')}</td>
+                <td className={num}>{cell(total.bonus, '+')}</td>
+                <td className={num}>{cell(total.penalty, '−')}</td>
+                {withExpenses ? <td className={num}>{cell(total.expenses, '+')}</td> : null}
+                <td className={num}>{cell(total.paid, '−')}</td>
+                <td className={cn(num, 'pr-4 font-semibold')}>{money(rows[0]!.c.closing)}</td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
       </div>
     </div>
   );

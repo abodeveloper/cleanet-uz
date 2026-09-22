@@ -193,10 +193,11 @@ export function useMyPenalties() {
   });
 }
 
-export function useEmployeeAccounts() {
+export function useEmployeeAccounts(month?: string) {
   return useQuery({
-    queryKey: [KEY, 'accounts'],
-    queryFn: payrollApi.accounts,
+    queryKey: [KEY, 'accounts', month ?? 'current'],
+    queryFn: () => payrollApi.accounts(month),
+    placeholderData: keepPreviousData,
   });
 }
 

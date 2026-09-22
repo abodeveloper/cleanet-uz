@@ -70,22 +70,36 @@ export interface StatementDay {
   closing: number;
 }
 
-export interface AccountStatement {
-  month: string;
+export interface StatementTotals {
+  /** Ish haqi (bajarilgan ish, kunlik tarif, tuzatish) — oyliksiz. */
+  earned: number;
+  /** Asosiy maosh (oylik ulushlari + kunlik maosh) — ishdan emas, KUNDAN. */
+  salary: number;
+  bonus: number;
+  penalty: number;
+  expenses: number;
+  paid: number;
+  /** Bekor qilishlarning qoldiqqa ta'siri (belgili). */
+  cancelled: number;
+  /** Shu davrda bekor qilingan mukofotlar (musbat) — ekranda mukofotdan ayriladi. */
+  cancelledBonus: number;
+  /** Shu davrda bekor qilingan jarimalar (musbat) — ekranda jarimadan ayriladi. */
+  cancelledPenalty: number;
+}
+
+/**
+ * Davr xulosasi — ro'yxat qatori va «Hammasi» jadvali uchun.
+ * `opening + salary + earned + bonus − penalty + expenses − paid + cancelled
+ * = closing` — so'mma-so'm (guard: `account-statement.spec.ts`).
+ */
+export interface PeriodSummary {
   opening: number;
   closing: number;
-  totals: {
-    /** Ish haqi (bajarilgan ish, kunlik tarif, tuzatish) — oyliksiz. */
-    earned: number;
-    /** Asosiy maosh (oylik ulushlari + kunlik maosh) — ishdan emas, KUNDAN. */
-    salary: number;
-    bonus: number;
-    penalty: number;
-    expenses: number;
-    paid: number;
-    /** Bekor qilishlarning qoldiqqa ta'siri (belgili). */
-    cancelled: number;
-  };
+  totals: StatementTotals;
+}
+
+export interface AccountStatement extends PeriodSummary {
+  month: string;
   /** Eng yangi kun tepada. */
   days: StatementDay[];
 }
@@ -151,40 +165,188 @@ export function buildAccountStatement(input: {
     const rows = byDay
       .get(day)!
       .sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind]);
-    running = roundMoney(running + rows.reduce((s, e) => s + statementEffect(e), 0));
+    running = roundMoney(
+      running + rows.reduce((s, e) => s + statementEffect(e), 0),
+    );
     return { day, rows, closing: running };
   });
-
-  const sum = (kinds: StatementEventKind[], pick = (e: StatementEvent) => e.amount) =>
-    roundMoney(
-      inMonth.filter((e) => kinds.includes(e.kind)).reduce((s, e) => s + pick(e), 0),
-    );
 
   return {
     month,
     opening,
     closing: running,
-    totals: {
-      earned: sum(['work', 'adjustment']),
-      salary: sum(['salary', 'daily']),
-      bonus: sum(['bonus']),
-      penalty: sum(['penalty']),
-      expenses: sum(['expense']),
-      // Naqd berilgan mukofot ham «berildi» — kassadan chiqqan pul.
-      paid: roundMoney(
-        sum(['payout']) +
-          inMonth
-            .filter((e) => e.kind === 'bonus' && e.paidOut)
-            .reduce((s, e) => s + e.amount, 0),
-      ),
-      cancelled: roundMoney(
-        inMonth
-          .filter((e) => e.kind === 'cancellation')
-          .reduce((s, e) => s + statementEffect(e), 0),
-      ),
-    },
+    totals: periodTotals(inMonth),
     days: days.reverse(),
   };
+}
+
+/** Davr ichidagi qatorlar jami — ko'chirma, ro'yxat va oylar jadvali uchun BITTA. */
+export function periodTotals(events: StatementEvent[]): StatementTotals {
+  const sum = (kinds: StatementEventKind[]) =>
+    roundMoney(
+      events
+        .filter((e) => kinds.includes(e.kind))
+        .reduce((s, e) => s + e.amount, 0),
+    );
+  const cancelledOf = (of: 'bonus' | 'penalty') =>
+    roundMoney(
+      events
+        .filter((e) => e.kind === 'cancellation' && e.of === of)
+        .reduce((s, e) => s + e.amount, 0),
+    );
+  const cancelledBonus = cancelledOf('bonus');
+  const cancelledPenalty = cancelledOf('penalty');
+  return {
+    earned: sum(['work', 'adjustment']),
+    salary: sum(['salary', 'daily']),
+    bonus: sum(['bonus']),
+    penalty: sum(['penalty']),
+    expenses: sum(['expense']),
+    // Naqd berilgan mukofot ham «berildi» — kassadan chiqqan pul.
+    paid: roundMoney(
+      sum(['payout']) +
+        events
+          .filter((e) => e.kind === 'bonus' && e.paidOut)
+          .reduce((s, e) => s + e.amount, 0),
+    ),
+    cancelled: roundMoney(cancelledPenalty - cancelledBonus),
+    cancelledBonus,
+    cancelledPenalty,
+  };
+}
+
+/**
+ * `[from, to]` kunlar oralig'ining xulosasi. Oy boshi ko'chirmadagi kabi
+ * qoldiqdan ORQAGA hisoblanadi (`balance − Σ(from dan keyingi hammasi)`),
+ * shuning uchun ro'yxatdagi sentabr qatori xodim sahifasidagi sentabr bilan
+ * so'mma-so'm teng. `from = null` — boshidan (tizim ochilgandan beri).
+ */
+export function summarizePeriod(
+  balance: number,
+  events: StatementEvent[],
+  from: string | null,
+  to: string,
+): PeriodSummary {
+  const after = from ? events.filter((e) => e.day >= from) : events;
+  const opening = roundMoney(
+    balance - after.reduce((s, e) => s + statementEffect(e), 0),
+  );
+  const inside = after.filter((e) => e.day <= to);
+  return {
+    opening,
+    closing: roundMoney(
+      opening + inside.reduce((s, e) => s + statementEffect(e), 0),
+    ),
+    totals: periodTotals(inside),
+  };
+}
+
+/** Oy qo'shish (`YYYY-MM`). */
+export function shiftMonthKey(month: string, delta: number): string {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(Date.UTC(y!, m! - 1 + delta, 1));
+  return d.toISOString().slice(0, 7);
+}
+
+/**
+ * «Hammasi» — tizim ochilgandan beri har oy bitta qator (eng yangisi
+ * tepada). Har oyning oxiri keyingisining boshiga AYNAN teng.
+ */
+export function summarizeMonths(
+  balance: number,
+  events: StatementEvent[],
+  firstMonth: string,
+  lastMonth: string,
+): Array<PeriodSummary & { month: string }> {
+  const out: Array<PeriodSummary & { month: string }> = [];
+  for (let m = lastMonth; m >= firstMonth; m = shiftMonthKey(m, -1)) {
+    out.push({
+      month: m,
+      ...summarizePeriod(balance, events, `${m}-01`, `${m}-31`),
+    });
+  }
+  return out;
+}
+
+/** Mukofot/jarima, berilgan pul va xodim xarajati — hodisaga aylantirish uchun xom shakl. */
+export interface LedgerInput {
+  adjustments: Array<{
+    id: string;
+    isBonus: boolean;
+    amount: number;
+    day: string;
+    /** Naqd berilgan mukofot — to'lov shu yozuv ichida. */
+    employeePaymentId: string | null;
+    cancelledDay: string | null;
+  }>;
+  payments: Array<{ id: string; day: string; amount: number }>;
+  expenses: Array<{ id: string; day: string; amount: number }>;
+}
+
+/**
+ * Pul harakatlarini ko'chirma qatorlariga aylantiradi — hisob sahifasi ham,
+ * ro'yxat ham SHU funksiyadan (ikki joyda yozilsa naqd mukofot yoki bekor
+ * qilish qoidasi ajralib ketardi). `extra` — faqat ekran tafsiloti
+ * (izoh, kim, tugma), yig'indiga ta'sir qilmaydi.
+ */
+export function ledgerEvents(
+  input: LedgerInput,
+  extra: {
+    adjustment?: (id: string) => Record<string, unknown>;
+    cancellation?: (id: string) => Record<string, unknown>;
+    payment?: (id: string) => Record<string, unknown>;
+    expense?: (id: string) => Record<string, unknown>;
+  } = {},
+): StatementEvent[] {
+  const out: StatementEvent[] = [];
+  const bonusPayoutIds = new Set(
+    input.adjustments
+      .map((a) => a.employeePaymentId)
+      .filter((id): id is string => !!id),
+  );
+  for (const a of input.adjustments) {
+    out.push({
+      ...extra.adjustment?.(a.id),
+      kind: a.isBonus ? 'bonus' : 'penalty',
+      day: a.day,
+      amount: a.amount,
+      id: a.id,
+      paidOut: a.isBonus && !!a.employeePaymentId,
+    });
+    if (a.cancelledDay) {
+      // Asl yozuv o'z kunida qoladi, qoldiqqa esa BEKOR QILINGAN kunda
+      // qaytadi — o'tgan oy ko'chirmasi o'zgarmaydi.
+      out.push({
+        ...extra.cancellation?.(a.id),
+        kind: 'cancellation',
+        of: a.isBonus ? 'bonus' : 'penalty',
+        day: a.cancelledDay,
+        amount: a.amount,
+        id: `${a.id}:cancel`,
+      });
+    }
+  }
+  for (const p of input.payments) {
+    // Naqd mukofotning to'lovi mukofot qatorining ichida (`paidOut`).
+    if (bonusPayoutIds.has(p.id)) continue;
+    out.push({
+      ...extra.payment?.(p.id),
+      kind: 'payout',
+      day: p.day,
+      amount: p.amount,
+      id: p.id,
+    });
+  }
+  for (const e of input.expenses) {
+    out.push({
+      ...extra.expense?.(e.id),
+      kind: 'expense',
+      day: e.day,
+      amount: e.amount,
+      id: e.id,
+    });
+  }
+  return out;
 }
 
 /**

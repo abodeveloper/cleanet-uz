@@ -6,6 +6,7 @@ export * from './group-penalty-lines';
 export * from './compensation-plan-lines';
 export * from './period-range';
 export * from './account-statement';
+export * from './period-summary';
 export * from './payout-rhythm';
 export * from './measure-breakdown';
 export * from './role-pay';

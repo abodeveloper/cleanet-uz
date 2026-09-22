@@ -903,6 +903,27 @@ hisobidagi pulmi?» deb so'ragan. Shuning uchun katta raqam yolg'iz turadi
 esa ko'chirma kartasida, oy almashtirgich ostida TENGLAMA bo'lib:
 oy boshida + ishlab topdi + … − berildi = oy oxirida / hozir.
 
+**Ro'yxat va xodim sahifasi — BITTA DAVR QOIDASI.** «Xodim hisoblari»
+ustunlari ilgari jimgina «hamma vaqt» jamlanar, xodim sahifasi esa bitta
+oyni ko'rsatardi; foydalanuvchi «jarimalar tizim ochilgandan beri
+ko'rinadimi?» deb so'ragan. Endi ikkalasida bir xil tanlagich
+(`PeriodSwitcher`: ‹ oy › | «Hammasi», `?month=YYYY-MM|all`):
+- «Beriladi» — HAR DOIM bugungi qoldiq; qolgan hamma raqam tanlangan davrniki.
+- Qator TENGLAMA: oy boshida + ishlab topdi + mukofot − jarima + xarajat −
+  berildi = oy oxirida (`periodColumns`; bekor qilingani o'z ustunidan
+  ayriladi). O'tgan oyda oxirgi ustun «Oy oxirida», ostida «Bugun: …».
+- «Jami» qatorida faqat HARAKATLAR — qoldiqlar yig'indisi tepadagi
+  «Xodimlarga beriladi» kartasidan farq qilib chalkashtirardi.
+- Xodim sahifasida «Hammasi» — har oy bitta qator (`summarizeMonths`),
+  oyni bosish o'sha oyning kunlarini ochadi.
+Hisob BITTA: `ledgerEvents` + `earningEventsFor` (hodisalar) va
+`summarizePeriod` (formula) — `getStatement` ham, `getAccounts` ham shu
+yerdan; ro'yxat hamma xodimni bir yo'la hisoblaydi (`periodSummaries`).
+«Bugun to'lanadi» davr hisobini chaqirmaydi (`withPeriod: false`).
+Telefonda ro'yxat — karta (jadval «Beriladi» ni ekrandan chiqarardi).
+Guardlar: backend `account-statement.spec.ts`, frontend
+`modules/payroll/period-summary.spec.ts`.
+
 **Telefonda:** summa sarlavha qatorida, izoh to'liq kenglikda, amallar
 «⋯» menyusida (ilgari ikki ikonka izohni 5–6 qatorga siqib qo'yardi);
 filtrlar bitta suriladigan qator; «Orqaga» faqat keng ekranda.

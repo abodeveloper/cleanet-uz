@@ -142,8 +142,7 @@ export function EmployeeAccountDetailPage() {
           <AccountStatementView
             statement={data}
             isFetching={isFetching}
-            month={month}
-            onMonthChange={setMonth}
+              onMonthChange={setMonth}
             orderLinks
             plan={plan}
             onEditPlan={isAdmin ? () => setPlanOpen(true) : undefined}

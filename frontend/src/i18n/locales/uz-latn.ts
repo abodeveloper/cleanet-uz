@@ -1534,6 +1534,12 @@ export const uzLatn = {
       dayEnd: 'Kun oxirida: {{amount}}',
       empty: 'Bu oyda harakat yo‘q',
       emptyFiltered: 'Bu oyda bunday yozuv yo‘q',
+      months: {
+        title: 'Oylar bo\'yicha',
+        hint: 'Oyni bosing — o\'sha oyning kunma-kun tarixi ochiladi.',
+        month: 'Oy',
+        total: 'Jami',
+      },
       prevMonth: 'Oldingi oy',
       nextMonth: 'Keyingi oy',
       totals: {
@@ -1664,6 +1670,24 @@ export const uzLatn = {
       setRates: 'Tariflar',
     },
     accounts: {
+      period: {
+        all: 'Hammasi',
+        allHint: 'Tizim ochilgandan beri',
+        owedToday: 'Xodimlarga beriladi — bugun',
+        earnedIn: '{{period}}: ishlab topildi',
+        paidIn: '{{period}}: berildi',
+        opening: 'Oy boshida',
+        earned: 'Ishlab topdi',
+        bonus: 'Mukofot',
+        penalty: 'Jarima',
+        expenses: 'Xarajat',
+        paid: 'Berildi',
+        closing: 'Oy oxirida',
+        now: 'Beriladi',
+        today: 'Bugun: {{amount}}',
+        rowHint: 'Har qator: oy boshida + ishlab topdi + mukofot − jarima + xarajat − berildi = {{end}}',
+        allRowHint: 'Tizim ochilgandan beri. Har qator: ishlab topdi + mukofot − jarima + xarajat − berildi = beriladi',
+      },
       title: 'Xodim hisoblari',
       description:
         'Har bir xodimga qancha pul berilishi kerak — ishlab topgani, mukofot, jarima va berilgan pul hisobga olingan.',
