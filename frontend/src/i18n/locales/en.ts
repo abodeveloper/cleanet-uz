@@ -1455,6 +1455,10 @@ export const en: TranslationSchema = {
       confirm: 'Cancel entry',
     },
     statement: {
+      income: {
+        title: 'Day income',
+        formula: 'Daily wage + work pay',
+      },
       workDialog: {
         title: 'Work pay — {{date}}',
         hint: 'Pay is counted on the day the order closes. For team work the amount is split by share.',

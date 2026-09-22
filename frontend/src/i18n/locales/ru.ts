@@ -1456,6 +1456,10 @@ export const ru: TranslationSchema = {
       confirm: 'Отменить',
     },
     statement: {
+      income: {
+        title: 'Доход за день',
+        formula: 'Дневная ставка + оплата за работу',
+      },
       workDialog: {
         title: 'Оплата за работу — {{date}}',
         hint: 'Оплата начисляется в день закрытия заказа. При работе в команде сумма делится по долям.',

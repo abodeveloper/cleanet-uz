@@ -818,7 +818,14 @@ o'lcham; `groupWorkLines` ish oqimi tartibida). Faqat «Ish · 18 m² · 2 dona�
 yozilganda xodim yuvdimi, qadoqladimi — bilinmasdi (foydalanuvchi shuni
 ko'rsatgan). «Kutilmoqda» kartasi ham xuddi shu `lines` bilan.
 
-**Kunlik maosh va ish haqi — IKKI qator** (`daily` va `work`). Kunlik
+**«Kun daromadi» — kunlik maosh + ish haqi BITTA kartada** (`splitDayIncome`,
+`DayIncomeCard`; mobilda xuddi shu blok). Tepada kunning jami, ichida
+ikki bo'lim o'z summasi bilan va ish haqi jadvali: buyurtma, rol, xizmat,
+formula («2 dona × 8 000», bir xil tarif buyumlari `aggregateOrderDetails`
+bilan yig'iladi) va summa — oynani ochmasdan. Foydalanuvchi ikki alohida
+qatorni ham, bitta aralash qatorni ham «kunning daromadini to'g'ri aks
+ettirmaydi, chiroyli emas» deb rad etgan. Ma'lumot darajasida ular
+baribir ikki qator (`daily` va `work`) — Kunlik
 tarif ishlagan KUN uchun, ish haqi yopilgan BUYURTMALAR uchun: ular bitta
 «Ish haqi · 3 ta buyurtma yopildi» qatoriga qo'shilganda kunlik maosh
 go'yo buyurtmadan kelgandek ko'rinardi (foydalanuvchi shuni ko'rsatgan).

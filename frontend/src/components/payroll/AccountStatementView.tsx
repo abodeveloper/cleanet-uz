@@ -53,6 +53,8 @@ import {
   daysWithoutSalary,
   type WorkLine,
   type WorkOrderRef,
+  splitDayIncome,
+  aggregateOrderDetails,
   workDetailFormula,
   type PendingWorkOrder,
   type AccountStatement,
@@ -540,7 +542,9 @@ export function AccountStatementView({
           </p>
         ) : (
           <div>
-            {days.map((d, di) => (
+            {days.map((d, di) => {
+              const { income, others } = splitDayIncome(d.rows);
+              return (
               <section key={d.day} className={cn(di > 0 && 'border-t border-border/40')}>
                 <div className="flex items-baseline justify-between gap-3 bg-muted/30 px-4 py-2">
                   <h3 className="text-xs font-semibold text-foreground/80">
@@ -553,7 +557,16 @@ export function AccountStatementView({
                   ) : null}
                 </div>
                 <ul className="divide-y divide-border/30">
-                  {d.rows.map((row, i) => {
+                  {income ? (
+                    <DayIncomeCard
+                      income={income}
+                      links={orderLinks}
+                      fmt={formulaFmt}
+                      hasRowActions={hasRowActions}
+                      onOpen={income.work ? () => openWork(income.work!) : undefined}
+                    />
+                  ) : null}
+                  {others.map((row, i) => {
                     const Icon = ROW_ICON[row.kind];
                     const { title, meta } = rowText(row);
                     const effect = statementEffect(row);
@@ -565,13 +578,7 @@ export function AccountStatementView({
                     return (
                       <li
                         key={row.id ?? `${row.kind}-${i}`}
-                        className={cn(
-                          'flex items-start gap-3 px-4 py-3',
-                          // Ish haqi qatori bosiladi — «qanday hisoblandi».
-                          row.kind === 'work' &&
-                            'cursor-pointer transition-colors hover:bg-muted/30',
-                        )}
-                        onClick={row.kind === 'work' ? () => openWork(row) : undefined}
+                        className="flex items-start gap-3 px-4 py-3"
                       >
                         <span
                           className={cn(
@@ -614,23 +621,10 @@ export function AccountStatementView({
                           {meta.length > 0 ? (
                             <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
                               {meta.join(' · ')}
-                              {row.kind === 'work' ? (
-                                <>
-                                  {' · '}
-                                  <span className="font-medium text-primary">
-                                    {t('payroll.statement.work.details')} ›
-                                  </span>
-                                </>
-                              ) : null}
+
                             </p>
                           ) : null}
-                          {row.kind === 'work' ? (
-                            <WorkBreakdown
-                              row={row}
-                              links={orderLinks}
-                              describe={orderText}
-                            />
-                          ) : null}
+
                           {canReimburse ? (
                             <Button
                               size="sm"
@@ -676,7 +670,8 @@ export function AccountStatementView({
                   })}
                 </ul>
               </section>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -729,60 +724,160 @@ function EquationTerm({
  * qilingan — «#2 · Yuvish: Gilam yuvish 12 m² … 15 000». Ilgari faqat
  * «Ish · 18 m² · 2 dona» turardi va xodim yuvdimi, qadoqladimi — bilinmasdi.
  */
-function WorkBreakdown({
-  row,
+type FormulaFmt = Parameters<typeof workDetailFormula>[1];
+
+/**
+ * «Kun daromadi» — kunlik maosh + ish haqi BITTA kartada, tepada kun jami.
+ * Ish haqi buyurtmalar bo'yicha jadval: rol, xizmat, formula («6 m² ×
+ * 2 500») va summa — «qanday hisoblandi» oynasini ochmasdan ko'rinadi.
+ * Ilgari kunlik maosh va ish haqi bir-biriga bog'lanmagan qatorlar edi va
+ * kunning jami hech qayerda yo'q edi.
+ */
+function DayIncomeCard({
+  income,
   links,
-  describe,
+  fmt,
+  hasRowActions,
+  onOpen,
 }: {
-  row: StatementRow;
+  income: NonNullable<ReturnType<typeof splitDayIncome>['income']>;
   links: boolean;
-  describe: (order: WorkOrderRef) => string;
+  fmt: FormulaFmt;
+  hasRowActions: boolean;
+  onOpen?: () => void;
 }) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
-  const refs = row.orderRefs ?? [];
-  const LIMIT = 6;
+  const refs = income.work?.orderRefs ?? [];
+  const LIMIT = 8;
   const shown = all ? refs : refs.slice(0, LIMIT);
-  if (refs.length === 0) return null;
+  const both = !!income.daily && !!income.work;
+
   return (
-    <ul className="mt-2 space-y-1">
-      {shown.map((r) => (
-        <li
-          key={r.id}
-          className="grid grid-cols-[3rem_1fr_auto] items-baseline gap-x-2 text-xs"
-        >
-          {links ? (
-            <Link
-              to={`/orders/${r.id}`}
-              onClick={(e) => e.stopPropagation()}
-              className="font-medium tabular-nums text-foreground hover:underline"
-            >
-              #{r.number}
-            </Link>
-          ) : (
-            <span className="font-medium tabular-nums text-foreground">#{r.number}</span>
-          )}
-          <span className="min-w-0 text-muted-foreground">{describe(r)}</span>
-          <span className="whitespace-nowrap tabular-nums text-foreground/80">
-            {money(r.amount)}
-          </span>
-        </li>
-      ))}
-      {refs.length > LIMIT && !all ? (
-        <li>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setAll(true);
-            }}
-            className="text-xs font-medium text-primary hover:underline"
-          >
-            {t('payroll.statement.pending.more', { count: refs.length - LIMIT })}
-          </button>
-        </li>
-      ) : null}
-    </ul>
+    <li className="px-4 py-3">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+          <Briefcase className="size-3.5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-sm font-medium">{t('payroll.statement.income.title')}</p>
+            <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+              + {money(income.total)}
+            </span>
+          </div>
+          {both ? (
+            <p className="text-xs text-muted-foreground">
+              {t('payroll.statement.income.formula')}
+            </p>
+          ) : null}
+
+          <div className="mt-2 overflow-hidden rounded-xl border border-border/60">
+            {income.daily ? (
+              <div className="flex items-baseline justify-between gap-3 bg-sky-50/60 px-3 py-2 dark:bg-sky-950/20">
+                <div className="min-w-0 text-xs">
+                  <span className="mr-2 inline-flex rounded-md bg-sky-100 px-1.5 py-0.5 font-medium text-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+                    {t('payroll.statement.rows.daily')}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {t('payroll.statement.meta.daily', {
+                      rate: money(income.daily.dailyRate ?? income.daily.amount),
+                    })}
+                  </span>
+                </div>
+                <span className="shrink-0 text-xs font-semibold tabular-nums">
+                  {money(income.daily.amount)}
+                </span>
+              </div>
+            ) : null}
+
+            {income.work ? (
+              <div
+                className={cn(
+                  income.daily && 'border-t border-border/60',
+                  onOpen && 'cursor-pointer transition-colors hover:bg-muted/20',
+                )}
+                onClick={onOpen}
+              >
+                <div className="flex items-baseline justify-between gap-3 bg-emerald-50/60 px-3 py-2 dark:bg-emerald-950/20">
+                  <div className="min-w-0 text-xs">
+                    <span className="mr-2 inline-flex rounded-md bg-emerald-100 px-1.5 py-0.5 font-medium text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      {t('payroll.statement.work.title')}
+                    </span>
+                    <span className="text-muted-foreground">
+                      {t('payroll.statement.work.closedOrders', { count: refs.length })}
+                    </span>
+                  </div>
+                  <span className="shrink-0 text-xs font-semibold tabular-nums">
+                    {money(income.work.amount)}
+                  </span>
+                </div>
+                <table className="w-full text-xs">
+                  <tbody>
+                    {shown.map((o) =>
+                      aggregateOrderDetails(o).map((line, li, arr) => (
+                        <tr
+                          key={`${o.id}-${li}`}
+                          className={cn(li === arr.length - 1 && 'border-b border-border/30 last:border-0')}
+                        >
+                          <td className="w-12 py-1.5 pl-3 align-baseline font-medium tabular-nums">
+                            {li === 0 ? (
+                              links ? (
+                                <Link
+                                  to={`/orders/${o.id}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="hover:underline"
+                                >
+                                  #{o.number}
+                                </Link>
+                              ) : (
+                                `#${o.number}`
+                              )
+                            ) : null}
+                          </td>
+                          <td className="py-1.5 pr-2 align-baseline">
+                            <span className="text-foreground/85">
+                              {t(`payroll.statement.work.roles.${line.role}`)}
+                            </span>
+                            {line.service ? (
+                              <span className="text-muted-foreground"> · {line.service}</span>
+                            ) : null}
+                            {/* Telefonda formula nom ostida. */}
+                            <span className="block tabular-nums text-muted-foreground sm:hidden">
+                              {workDetailFormula(line.detail, fmt)}
+                            </span>
+                          </td>
+                          <td className="hidden whitespace-nowrap py-1.5 pr-3 text-right align-baseline tabular-nums text-muted-foreground sm:table-cell">
+                            {workDetailFormula(line.detail, fmt)}
+                          </td>
+                          <td className="whitespace-nowrap py-1.5 pr-3 text-right align-baseline tabular-nums">
+                            {money(line.detail.amount)}
+                          </td>
+                        </tr>
+                      )),
+                    )}
+                  </tbody>
+                </table>
+                {refs.length > LIMIT && !all ? (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setAll(true);
+                    }}
+                    className="w-full border-t border-border/30 px-3 py-1.5 text-left text-xs font-medium text-primary hover:underline"
+                  >
+                    {t('payroll.statement.pending.more', { count: refs.length - LIMIT })}
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
+        {/* Menyu ustuni bilan tekislash faqat keng ekranda — telefonda joy yeydi. */}
+        {hasRowActions ? <span aria-hidden className="-mr-2 hidden size-8 shrink-0 sm:block" /> : null}
+      </div>
+    </li>
   );
 }
 

@@ -370,3 +370,63 @@ export function workDetailFormula(
   }
   return core;
 }
+
+/** Buyurtma ichidagi bir xil ish (rol + xizmat + tarif + ulush) — bitta qator. */
+export interface AggregatedWorkLine {
+  role: WorkLineRole;
+  service: string | null;
+  detail: WorkDetail;
+}
+
+/**
+ * Buyurtma tafsilotini jadval uchun yig'adi: bir xil xizmat va tarifdagi
+ * buyumlar qo'shiladi («2 dona × 8 000», har buyum alohida emas). Buyum
+ * kodlari bo'yicha to'liq ro'yxat «Qanday hisoblandi» oynasida qoladi.
+ */
+export function aggregateOrderDetails(order: WorkOrderRef): AggregatedWorkLine[] {
+  const out: AggregatedWorkLine[] = [];
+  for (const d of order.details ?? []) {
+    const same = out.find(
+      (x) =>
+        x.role === d.role &&
+        x.service === d.service &&
+        x.detail.unit === d.unit &&
+        x.detail.unitRate === d.unitRate &&
+        x.detail.percent === d.percent &&
+        x.detail.base === d.base &&
+        Math.abs(x.detail.share - d.share) < 0.0001,
+    );
+    if (same && d.unitRate != null) {
+      same.detail = {
+        ...same.detail,
+        measure: same.detail.measure + d.measure,
+        amount: same.detail.amount + d.amount,
+        itemCode: null,
+      };
+    } else {
+      out.push({ role: d.role, service: d.service, detail: { ...d } });
+    }
+  }
+  return out;
+}
+
+/**
+ * Kunning daromadi — kunlik maosh + ish haqi BITTA kartada, jami bilan.
+ * Ikki alohida qatorda turganda «bugun qancha topdi?» degan savolga javob
+ * yo'q edi (foydalanuvchi: «bir kunda tushgan summa bu kunlik maosh + ish
+ * haqi, lekin shuni to'g'ri aks ettirolmayapmiz»). Qolgan qatorlar
+ * (mukofot, jarima, berildi…) o'z holicha.
+ */
+export function splitDayIncome(rows: StatementRow[]): {
+  income: { daily: StatementRow | null; work: StatementRow | null; total: number } | null;
+  others: StatementRow[];
+} {
+  const daily = rows.find((r) => r.kind === 'daily') ?? null;
+  const work = rows.find((r) => r.kind === 'work') ?? null;
+  const others = rows.filter((r) => r !== daily && r !== work);
+  if (!daily && !work) return { income: null, others };
+  return {
+    income: { daily, work, total: (daily?.amount ?? 0) + (work?.amount ?? 0) },
+    others,
+  };
+}

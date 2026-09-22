@@ -8,6 +8,8 @@ import {
   statementEffect,
   groupWorkLines,
   workDetailFormula,
+  splitDayIncome,
+  aggregateOrderDetails,
   salaryBlocks,
   daysWithoutSalary,
   type StatementDay,
@@ -119,6 +121,32 @@ describe('yordamchilar', () => {
     expect(
       workDetailFormula({ ...base, role: 'operator', unitRate: null, percent: 1, base: 270000, perOrder: 5000 }, f),
     ).toBe('270000 × 1% + 5000');
+  });
+
+  it('kun daromadi — kunlik maosh + ish haqi bitta kartada, jami bilan', () => {
+    const rows = [
+      { kind: 'daily' as const, day: 'd', amount: 150_000, dailyRate: 150_000 },
+      { kind: 'work' as const, day: 'd', amount: 21_400 },
+      { kind: 'penalty' as const, day: 'd', amount: 10_000 },
+    ];
+    const r = splitDayIncome(rows);
+    expect(r.income?.total).toBe(171_400);
+    expect(r.others.map((x) => x.kind)).toEqual(['penalty']);
+    expect(splitDayIncome([rows[2]!]).income).toBeNull();
+  });
+
+  it('bir xil xizmat va tarif buyumlari bitta jadval qatoriga yig‘iladi', () => {
+    const d = {
+      role: 'washer' as const, itemCode: '3-2', service: 'Ko‘rpacha', unit: 'piece',
+      measure: 1, share: 1, unitRate: 8000, percent: null, base: null, perOrder: null, amount: 8000,
+    };
+    const lines = aggregateOrderDetails({
+      id: 'o', number: 3, amount: 46_000, lines: [],
+      details: [d, { ...d, itemCode: '3-3' }, { ...d, service: 'Gilam', unit: 'sq_meter', measure: 12, unitRate: 2500, amount: 30_000 }],
+    });
+    expect(lines).toHaveLength(2);
+    expect(lines[0]!.detail.measure).toBe(2);
+    expect(lines[0]!.detail.amount).toBe(16_000);
   });
 
   it('kun oralig‘i matni', () => {

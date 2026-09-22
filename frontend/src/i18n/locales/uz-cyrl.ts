@@ -1465,6 +1465,10 @@ export const uzCyrl: TranslationSchema = {
       confirm: 'Бекор қилиш',
     },
     statement: {
+      income: {
+        title: 'Кун даромади',
+        formula: 'Кунлик маош + иш ҳақи',
+      },
       workDialog: {
         title: 'Иш ҳақи — {{date}}',
         hint: 'Ҳақ буюртма ёпилган куни ҳисобланади. Жамоада ишланган бўлса, сумма улушга кўра бўлинади.',
