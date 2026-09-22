@@ -1470,8 +1470,8 @@ export const uzLatn = {
     },
     statement: {
       workDialog: {
+        work: 'Ish',
         groupShop: 'Sex ishi',
-        groupTrips: 'Safarlar',
         groupOrders: 'Buyurtmalar',
         title: 'Ish haqi — {{date}}',
         hint: 'Haq buyurtma yopilgan kuni hisoblanadi.',

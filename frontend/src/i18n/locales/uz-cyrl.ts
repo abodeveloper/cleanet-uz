@@ -1466,8 +1466,8 @@ export const uzCyrl: TranslationSchema = {
     },
     statement: {
       workDialog: {
+        work: 'Иш',
         groupShop: 'Сех иши',
-        groupTrips: 'Сафарлар',
         groupOrders: 'Буюртмалар',
         title: 'Иш ҳақи — {{date}}',
         hint: 'Ҳақ буюртма ёпилган куни ҳисобланади.',

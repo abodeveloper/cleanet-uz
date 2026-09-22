@@ -857,29 +857,26 @@ ishlaydi» tab almashtirmasdan ko'rinsin; so'ng tablar (`?tab=`):
 Ekranda «ko'chirma» so'zi YO'Q — bank atamasi, sex rahbari uni ishlatmaydi
 (foydalanuvchi «nega ko'chirma?» deb so'ragan); kodda nom qolgan.
 
-**«Qanday hisoblandi» oynasi — ROLGA QARAB statistikadagi jadval.** Uch
-xil jadval (statistikadagi uchta oyna kabi): sex ishi — buyum, xizmat, ish
-turi, o'lcham, ulush, hajm, sana (`WorkerWorkLinesDialog`); haydovchi —
-reys sanasi, turi, mijoz (`DriverDayTripsDialog`); operator — yaratilgan
-sana, mijoz, holat, summa (`OperatorDayOrdersDialog`). Formulalar
-statistikaning o'zidan (`formatUnitCalc`, `formatPercentCalc`). Hammasi
-bitta sex jadvalida turganda operatorda buyum/ulush/hajm «—» bo'lib
-qolgan — foydalanuvchi «rollar bo'yicha turli edi-ku» deb ko'rsatgan.
-Backend buning uchun buyurtma kontekstini ham beradi (`WorkOrderContext`:
-mijoz, telefon, holat, summa; `WorkDetail.eventAt`).
-Oldingi tavsif — **«Qanday hisoblandi» oynasi — statistika jadvali bilan BIR XIL**
-(`WorkPayDialog`, `WorkerWorkLinesDialog` kataklari): buyum kodi, xizmat
-va ish turi, o'lcham («3 m × 4 m = 12 m²»), ULUSH, sizning hajmingiz,
-bajarilgan sana va ish haqi formulasi bilan. Foydalanuvchi statistikada
-bor ulush va o'lcham bu yerda yo'qligini ko'rsatgan. Ish haqi qatoridagi
-buyurtma qatori bosilsa — faqat o'sha buyurtma («Buyurtma #3 —
-buyumlar»); o'lcham va vaqt `WorkDetail` da (`itemDims`, `completedAt`).
-Eski tavsif: «Ish haqi» qatori yoki
-«kutilmoqda» qatori bosilganda — har buyum bo'yicha rol, xizmat, buyum
-kodi va formula: «6 m² × 2 500 so'm», jamoada «× 50% ulush», foizda
-«280 000 so'm × 5%», operatorda «+ 5 000». Ma'lumot backenddan
-(`orderRefs[].details`: `WorkDetail` — `logMeasureAndEarn` ning tarif,
-foiz va foiz asosi + ulush); formula `workDetailFormula` da.
+**«Qanday hisoblandi» oynasi — ROLGA QARAB, faqat pulga kerak narsa.**
+Kun qatorida «Ish haqi» ostida buyurtmalar (raqam · qilingan ish · summa),
+qatorning o'ng tomonida, summa ostida — «Batafsil» tugmasi
+(`WorkPayDialog`). Qator ham, alohida buyurtma ham BOSILMAYDI: ikkita
+bosiladigan joy qaysi biri nima ochishini noaniq qilardi, buyurtma raqami
+esa havola (`/orders/:id`).
+- **Sex ishi** (yuvish/qadoqlash) — statistika jadvali
+  (`WorkerWorkLinesDialog` kataklari): buyum, xizmat va ish turi,
+  o'lcham («3 m × 4 m = 12 m²»), ULUSH, sizning hajmingiz, sana va haq
+  formulasi (`formatUnitCalc`). Ulush bu yerda HAQNI o'zgartiradi, shuning
+  uchun ko'rinadi.
+- **Haydovchi va operator** — faqat «Buyurtma | Ish | Hisoblangan haq»,
+  summa ostida formula («280 000 × 5%», «+ 5 000»; `formatPercentCalc`).
+  Mijoz ismi, telefoni, holat va sana ATAYLAB yo'q — foydalanuvchi:
+  «haydovchiga mijoz ism-familiya nimaga kerak, buyurtma raqami, puli va
+  qanday hisoblangani yetadi». Shu sababdan `WorkOrderContext` da mijoz
+  yo'q (faqat `status`, `orderTotal`) va so'rov `customer` ni yuklamaydi.
+Ma'lumot backenddan: `orderRefs[].details` (`WorkDetail` — tarif, foiz,
+foiz asosi, ulush, o'lcham, vaqt). Guard: `pay-terms.spec.ts`
+(oynada mijoz maydoni qaytib kelmasin).
 
 **Tarif izohi xodimning HAQIQIY shartini aytadi** (`CompensationPlanCard`
 → `roleHintKey`): «faqat ish» xodimga `roleHint*WorkOnly` («asosiy maosh

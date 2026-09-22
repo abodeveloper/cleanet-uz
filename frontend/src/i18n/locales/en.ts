@@ -1456,8 +1456,8 @@ export const en: TranslationSchema = {
     },
     statement: {
       workDialog: {
+        work: 'Work',
         groupShop: 'Workshop work',
-        groupTrips: 'Trips',
         groupOrders: 'Orders',
         title: 'Work pay — {{date}}',
         hint: 'Pay is counted on the day the order closes.',

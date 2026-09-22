@@ -311,12 +311,7 @@ export function AccountStatementView({
    */
   const orderText = (o: WorkOrderRef) => describeLines(o.lines);
 
-  const openOrder = (o: WorkOrderRef) =>
-    setWorkDialog({
-      title: t('reports.workforce.linesOrderTitle', { n: o.number }),
-      hint: t('reports.workforce.linesHint'),
-      orders: [o],
-    });
+
 
   /** «Qanday hisoblandi» — ish haqi qatori bosilganda. */
   const openWork = (row: StatementRow) =>
@@ -589,7 +584,7 @@ export function AccountStatementView({
                             </div>
                             <span
                               className={cn(
-                                'shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums',
+                                'shrink-0 whitespace-nowrap text-right text-sm font-semibold tabular-nums',
                                 row.kind === 'penalty' && 'text-red-600 dark:text-red-400',
                                 effect > 0 && 'text-emerald-700 dark:text-emerald-400',
                                 // Bekor qilingan asl yozuv o'z kunida qoladi —
@@ -602,27 +597,30 @@ export function AccountStatementView({
                                 : `${effect < 0 ? '−' : '+'} ${money(Math.abs(effect))}`}
                             </span>
                           </div>
-                          {meta.length > 0 ? (
-                            <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
-                              {meta.join(' · ')}
+                          {meta.length > 0 || row.kind === 'work' ? (
+                            <div className="mt-0.5 flex items-start justify-between gap-3">
+                              <p className="text-xs leading-snug text-muted-foreground">
+                                {meta.join(' · ')}
+                              </p>
                               {row.kind === 'work' ? (
-                                <>
-                                  {' · '}
-                                  <span className="font-medium text-primary">
-                                    {t('payroll.statement.work.details')} ›
-                                  </span>
-                                </>
+                                // Summa ostida, o'ng tomonda — ko'z summadan
+                                // keyin darhol tafsilotni topadi.
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openWork(row);
+                                  }}
+                                  className="shrink-0 rounded-md border border-primary/30 px-2 py-0.5 text-xs font-medium text-primary transition-colors hover:bg-primary/5"
+                                >
+                                  {t('payroll.statement.work.details')}
+                                </button>
                               ) : null}
-                            </p>
+                            </div>
                           ) : null}
 
                           {row.kind === 'work' ? (
-                            <WorkOrdersList
-                              row={row}
-                              links={orderLinks}
-                              describe={orderText}
-                              onOpenOrder={openOrder}
-                            />
+                            <WorkOrdersList row={row} links={orderLinks} describe={orderText} />
                           ) : null}
                           {canReimburse ? (
                             <Button
@@ -724,19 +722,16 @@ function EquationTerm({
  */
 /**
  * Ish haqi qatori ostidagi buyurtmalar — qilingan ish va summa:
- * «#2 · Yuvish: Gilam yuvish 6 m² … 15 000». Buyurtma qatori bosilsa —
- * «Buyurtma #2 — buyumlar» (formula, ulush, o'lcham, sana).
+ * «#2 · Yuvish: Gilam yuvish 6 m² … 15 000». Tafsilot — «Batafsil» tugmasida.
  */
 function WorkOrdersList({
   row,
   links,
   describe,
-  onOpenOrder,
 }: {
   row: StatementRow;
   links: boolean;
   describe: (order: WorkOrderRef) => string;
-  onOpenOrder: (order: WorkOrderRef) => void;
 }) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
@@ -749,11 +744,7 @@ function WorkOrdersList({
       {shown.map((r) => (
         <li
           key={r.id}
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpenOrder(r);
-          }}
-          className="-mx-1.5 grid grid-cols-[2.75rem_1fr_auto] items-baseline gap-x-2 rounded-md px-1.5 py-0.5 text-xs hover:bg-muted/50"
+          className="grid grid-cols-[2.75rem_1fr_auto] items-baseline gap-x-2 py-0.5 text-xs"
         >
           {links ? (
             <Link

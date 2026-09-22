@@ -97,13 +97,12 @@ describe('hisob sahifasi maosh shartini ko‘rsatadi', () => {
 describe('«Qanday hisoblandi» — rolga qarab statistikadagi jadval', () => {
   const root = resolve(__dirname, '../../..');
   const dialog = readFileSync(resolve(root, 'src/components/payroll/WorkPayDialog.tsx'), 'utf8');
-  it('sex ishi, haydovchi va operator — uch xil jadval', () => {
-    // Bitta jadvalga tiqilganda operatorda buyum/ulush/hajm «—» bo'lib turardi.
+  it('sex ishi — statistikadagi jadval; haydovchi/operator — faqat buyurtma, ish, pul', () => {
+    // Bitta sex jadvaliga tiqilganda operatorda buyum/ulush/hajm «—» edi.
     expect(dialog).toContain('shopRows');
-    expect(dialog).toContain('tripRows');
-    expect(dialog).toContain('operatorRows');
-    expect(dialog).toContain("t('reports.workforce.dateTrip')");
-    expect(dialog).toContain("t('myReports.operatorColRevenue')");
+    expect(dialog).toContain('otherRows');
     expect(dialog).toContain("t('reports.workforce.share')");
+    // Mijoz ma'lumoti bu yerda kerak emas (foydalanuvchi talabi).
+    expect(dialog).not.toMatch(/customer/i);
   });
 });

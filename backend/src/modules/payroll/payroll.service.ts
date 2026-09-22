@@ -273,8 +273,6 @@ export interface WorkDetail {
  * statistikadagi kabi MIJOZ, HOLAT va BUYURTMA SUMMASI kerak.
  */
 export interface WorkOrderContext {
-  customerName?: string | null;
-  customerPhone?: string | null;
   status?: string | null;
   orderTotal?: number | null;
 }
@@ -1957,7 +1955,6 @@ export class PayrollService {
           pickedUpAt: Not(IsNull()),
           pickupPayrollId: IsNull(),
         },
-        relations: ['customer'],
       }),
       this.orderRepo.find({
         where: {
@@ -1967,7 +1964,6 @@ export class PayrollService {
           workshopReleasedAt: Not(IsNull()),
           deliveryPayrollId: IsNull(),
         },
-        relations: ['customer'],
       }),
       this.orderRepo.find({
         where: {
@@ -1976,7 +1972,6 @@ export class PayrollService {
           status: Not(In(done)),
           operatorPayrollId: IsNull(),
         },
-        relations: ['customer'],
       }),
     ]);
     for (const o of pickups) {
@@ -2068,9 +2063,9 @@ export class PayrollService {
 
   /** Buyurtma konteksti — haydovchi/operator jadvali uchun (statistika kabi). */
   private orderContext(o: Order): WorkOrderContext {
+    // Mijoz ma'lumoti ATAYLAB yo'q: ish haqi tafsilotida faqat buyurtma
+    // raqami, pul va qanday hisoblangani kerak (foydalanuvchi talabi).
     return {
-      customerName: o.customer?.fullName ?? null,
-      customerPhone: o.customer?.phoneNumber ?? null,
       status: o.status,
       orderTotal: Number(o.totalAmount) || 0,
     };
@@ -2132,8 +2127,6 @@ export class PayrollService {
             amount: roundMoney(r.amount),
             lines: r.lines.map((l) => ({ ...l, measure: roundMoney(l.measure) })),
             details: r.details.map((x) => ({ ...x, amount: roundMoney(x.amount) })),
-            customerName: r.customerName ?? null,
-            customerPhone: r.customerPhone ?? null,
             status: r.status ?? null,
             orderTotal: r.orderTotal ?? null,
           }))
@@ -4336,7 +4329,7 @@ export class PayrollService {
               pickupPayrollId: IsNull(),
             }),
       },
-      relations: ['driver', 'customer'],
+      relations: ['driver'],
     });
     for (const o of pickups) {
       if (!o.driverId || !o.completedAt) continue;
@@ -4392,7 +4385,7 @@ export class PayrollService {
               deliveryPayrollId: IsNull(),
             }),
       },
-      relations: ['deliveryDriver', 'customer'],
+      relations: ['deliveryDriver'],
     });
     for (const o of deliveries) {
       if (!o.deliveryDriverId || !o.completedAt) continue;
@@ -4459,7 +4452,7 @@ export class PayrollService {
               operatorPayrollId: IsNull(),
             }),
       },
-      relations: ['operator', 'customer'],
+      relations: ['operator'],
     });
     for (const o of orders) {
       if (!o.operatorId || !o.completedAt) continue;

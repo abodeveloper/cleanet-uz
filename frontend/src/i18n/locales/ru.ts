@@ -1457,8 +1457,8 @@ export const ru: TranslationSchema = {
     },
     statement: {
       workDialog: {
+        work: 'Работа',
         groupShop: 'Работа в цеху',
-        groupTrips: 'Поездки',
         groupOrders: 'Заказы',
         title: 'Оплата за работу — {{date}}',
         hint: 'Оплата начисляется в день закрытия заказа.',
