@@ -1469,6 +1469,11 @@ export const ru: TranslationSchema = {
         pendingTitle: 'Ожидает закрытия заказа',
         pendingHint: 'Ориентировочно: точная сумма поступит в день закрытия заказа.',
       },
+      hero: {
+        payType: 'Тип оплаты',
+        schedule: 'График выплат',
+        anyDay: 'В любой день',
+      },
       tabs: {
         statement: 'История счёта',
         terms: 'Условия оплаты',

@@ -1,4 +1,4 @@
-import { useState, type ComponentType } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Briefcase,
@@ -59,7 +59,6 @@ import {
   type PendingWorkOrder,
   type AccountStatement,
   type CompensationPlan,
-  payoutLine,
   resolvePayStructure,
   type StatementFilter,
   type StatementRow,
@@ -336,57 +335,91 @@ export function AccountStatementView({
 
   return (
     <div className="space-y-4">
-      {/* Bitta javob: HOZIR qancha — barcha oylar bo'yicha. */}
-      <div className="rounded-2xl border border-border/60 bg-card px-5 py-4 shadow-[var(--shadow-card)]">
-        <p className="text-sm text-muted-foreground">
-          {outcome === 'companyOwes' && scheduledPayout && statement.payout?.nextDay
-            ? t(`payroll.receipt.${who}.companyOwesOn`, {
-                date: formatDateAbsolute(statement.payout.nextDay),
-              })
-            : t(`payroll.receipt.${who}.${outcome}`)}
-        </p>
-        <p
-          className={cn(
-            'mt-1 text-3xl font-semibold tabular-nums tracking-tight',
-            outcome === 'workerOwes' && 'text-red-600 dark:text-red-400',
-          )}
-        >
-          {money(Math.abs(balance))}
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {outcome === 'workerOwes'
-            ? t(`payroll.receipt.${who}.workerOwesHint`)
-            : scheduledPayout
-              ? t('payroll.statement.balanceHintScheduled')
-              : t('payroll.statement.balanceHint')}
-        </p>
-        {/* «Qanday maoshda ishlaydi» — tab almashtirmasdan ham ko'rinsin. */}
-        {plan || statement.payout ? (
-          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border/50 pt-3 text-xs text-muted-foreground">
-            {plan ? (
-              <PayStructureBadge
-                size="sm"
-                structure={resolvePayStructure({
-                  wageType: plan.resolved.wageType,
-                  workRatesEnabled:
-                    (plan.resolved.workRatesEnabled ?? plan.workRatesEnabled) !== false,
-                })}
-              />
-            ) : null}
-            {statement.payout ? (
-              <span>{payoutLine(statement.payout, t, formatDate, locale !== 'en')}</span>
-            ) : null}
-            {tab !== 'terms' ? (
-              <button
-                type="button"
-                onClick={() => setTab('terms')}
-                className="font-medium text-primary hover:underline"
-              >
-                {t('payroll.statement.tabs.termsLink')}
-              </button>
-            ) : null}
+      {/* Tepada IKKI savolga javob: chapda — hozir qancha (barcha oylar);
+          o'ngda — qanday maoshda va pul qachon. Ilgari maosh turi, ritm va
+          keyingi kun bitta kulrang qatorga tizilib, o'qilmas edi. */}
+      <div className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-[var(--shadow-card)]">
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+          <div className="px-5 py-5">
+            <p className="text-sm text-muted-foreground">
+              {outcome === 'companyOwes' && scheduledPayout && statement.payout?.nextDay
+                ? t(`payroll.receipt.${who}.companyOwesOn`, {
+                    date: formatDateAbsolute(statement.payout.nextDay),
+                  })
+                : t(`payroll.receipt.${who}.${outcome}`)}
+            </p>
+            <p
+              className={cn(
+                'mt-1 text-[2rem] font-semibold leading-tight tabular-nums tracking-tight',
+                outcome === 'workerOwes' && 'text-red-600 dark:text-red-400',
+              )}
+            >
+              {money(Math.abs(balance))}
+            </p>
+            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+              {outcome === 'workerOwes'
+                ? t(`payroll.receipt.${who}.workerOwesHint`)
+                : scheduledPayout
+                  ? t('payroll.statement.balanceHintScheduled')
+                  : t('payroll.statement.balanceHint')}
+            </p>
           </div>
-        ) : null}
+
+          {plan || statement.payout ? (
+            <div className="grid gap-2 border-t border-border/50 bg-muted/20 p-3 sm:grid-cols-3 lg:border-l lg:border-t-0">
+              {plan ? (
+                <HeroFact
+                  label={t('payroll.statement.hero.payType')}
+                  action={
+                    tab !== 'terms' ? (
+                      <button
+                        type="button"
+                        onClick={() => setTab('terms')}
+                        className="text-[11px] font-medium text-primary hover:underline"
+                      >
+                        {t('payroll.statement.tabs.termsLink')}
+                      </button>
+                    ) : null
+                  }
+                >
+                  <PayStructureBadge
+                    structure={resolvePayStructure({
+                      wageType: plan.resolved.wageType,
+                      workRatesEnabled:
+                        (plan.resolved.workRatesEnabled ?? plan.workRatesEnabled) !== false,
+                    })}
+                  />
+                </HeroFact>
+              ) : null}
+              {statement.payout ? (
+                <HeroFact label={t('payroll.statement.hero.schedule')}>
+                  <p className="text-sm font-semibold leading-snug">
+                    {t(`compensationPlan.schedule.headline.${statement.payout.rhythm}`, {
+                      weekday: t(
+                        `payrollSettings.weekday.${statement.payout.weekday ?? 1}`,
+                      ).toLowerCase(),
+                      day: statement.payout.dayOfMonth ?? 5,
+                    })}
+                  </p>
+                </HeroFact>
+              ) : null}
+              {statement.payout ? (
+                <HeroFact label={t('compensationPlan.schedule.next')} accent={scheduledPayout}>
+                  <p
+                    className={cn(
+                      'text-sm font-semibold tabular-nums leading-snug',
+                      scheduledPayout && 'text-primary',
+                    )}
+                  >
+                    {scheduledPayout && statement.payout.nextDay
+                      ? formatDate(statement.payout.nextDay)
+                      : t('payroll.statement.hero.anyDay')}
+                  </p>
+                </HeroFact>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </div>
 
       <div className={segmentTabsShell}>
@@ -966,6 +999,36 @@ function MonthsTable({
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+/** Tepadagi kichik kartochka: yorliq + qiymat (maosh turi, jadval, keyingi to'lov). */
+function HeroFact({
+  label,
+  action,
+  accent = false,
+  children,
+}: {
+  label: string;
+  action?: ReactNode;
+  accent?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        'flex min-w-0 flex-col justify-between gap-2 rounded-xl border bg-card px-3.5 py-3',
+        accent ? 'border-primary/30 bg-primary/5' : 'border-border/60',
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          {label}
+        </p>
+        {action}
+      </div>
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }

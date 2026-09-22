@@ -2159,7 +2159,14 @@ export class PayrollService {
         break;
       }
     }
-    return { rhythm, nextDay };
+    // Jadval kunlari ham — ekran «Har hafta · dushanba» deb yozsin (xodim
+    // korxona sozlamasini o'zi o'qiy olmaydi).
+    return {
+      rhythm,
+      nextDay,
+      weekday: schedule.weekday,
+      dayOfMonth: schedule.dayOfMonth,
+    };
   }
 
   /** Buyurtma konteksti — haydovchi/operator jadvali uchun (statistika kabi). */

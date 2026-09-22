@@ -896,6 +896,13 @@ Mobilda katta karta «tarjima qilinmaydi» (`mobile/AGENTS.md`): u yerda
 ixcham matn — `modules/payroll/pay-terms.ts` (`payTermsLines`,
 `payoutLine`). Guard: `modules/payroll/pay-terms.spec.ts`.
 
+**Hisob tepasi — qoldiq + UCH KARTOCHKA.** Chapda qoldiq («5 oktabr kuni
+beriladi»), o'ngda «Maosh turi», «To'lov jadvali» («Har hafta ·
+dushanba»), «Keyingi to'lov» (`HeroFact`). Ilgari ular bitta kulrang
+qatorga tizilgan edi va foydalanuvchi «xunuk» deb ko'rsatgan. Jadval
+nomi uchun server `payout.weekday` / `dayOfMonth` ni ham qaytaradi —
+xodim korxona sozlamasini o'zi o'qiy olmaydi.
+
 **Katta raqam — HOZIRGI qoldiq, oy raqamlari — faqat tanlangan oy.**
 Ikkalasi bitta kartada turganda foydalanuvchi «bu faqat shu oynikimi yoki
 hisobidagi pulmi?» deb so'ragan. Shuning uchun katta raqam yolg'iz turadi

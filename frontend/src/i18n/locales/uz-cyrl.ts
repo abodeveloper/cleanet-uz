@@ -1478,6 +1478,11 @@ export const uzCyrl: TranslationSchema = {
         pendingTitle: 'Якунланиши кутилмоқда',
         pendingHint: 'Тахминий: буюртма ёпилган куни аниқ сумма ҳисобга тушади.',
       },
+      hero: {
+        payType: 'Маош тури',
+        schedule: 'Тўлов жадвали',
+        anyDay: 'Исталган куни',
+      },
       tabs: {
         statement: 'Ҳисоб тарихи',
         terms: 'Маош шарти',

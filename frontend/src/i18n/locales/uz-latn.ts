@@ -1482,6 +1482,11 @@ export const uzLatn = {
         pendingTitle: 'Yakunlanishi kutilmoqda',
         pendingHint: 'Taxminiy: buyurtma yopilgan kuni aniq summa hisobga tushadi.',
       },
+      hero: {
+        payType: 'Maosh turi',
+        schedule: 'To‘lov jadvali',
+        anyDay: 'Istalgan kuni',
+      },
       tabs: {
         statement: 'Hisob tarixi',
         terms: 'Maosh sharti',

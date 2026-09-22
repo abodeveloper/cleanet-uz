@@ -227,6 +227,9 @@ export interface AccountStatement {
   /** Pul qachon beriladi — server hisoblaydi (ritm + keyingi kun). */
   payout?: {
     rhythm: 'daily' | 'weekly' | 'monthly';
+    /** Korxona jadvali: haftalikda kun (1 = dushanba), oylikda sana. */
+    weekday?: number;
+    dayOfMonth?: number;
     nextDay: string | null;
   } | null;
   workerId: string;

@@ -19,7 +19,6 @@ import {
   segmentTabsTrigger,
 } from '@/components/common';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -53,6 +52,7 @@ import {
 } from '@/modules/payroll/payout-rhythm';
 import { Input } from '@/components/ui/input';
 import { useTranslation, useFormatDate } from '@/i18n';
+import { roleToneClass } from '@/lib/role-tone';
 import { useLabels } from '@/i18n/useLabels';
 import { normalizeNumberInputValue, formatNumber } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
@@ -614,21 +614,19 @@ export function CompensationPlanDialog({
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t('compensationPlan.title')}</DialogTitle>
-          <DialogDescription className="flex flex-wrap items-center gap-2">
-            <span>{workerName}</span>
-            {role ? (
-              <>
-                <span className="text-muted-foreground/50" aria-hidden>
-                  |
-                </span>
-                <Badge
-                  variant="muted"
-                  className="rounded-md px-1.5 py-0 text-[10px] font-normal"
+          {/* Ism va rol — IKKI qator: «Ism | Rol» bitta qatorda ajratgich
+              bilan o'qilmas edi. */}
+          <DialogDescription asChild>
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium text-foreground">{workerName}</p>
+              {role ? (
+                <span
+                  className={`inline-flex w-max rounded-full px-2 py-0.5 text-[11px] font-medium ${roleToneClass(role)}`}
                 >
                   {roles[role] ?? role}
-                </Badge>
-              </>
-            ) : null}
+                </span>
+              ) : null}
+            </div>
           </DialogDescription>
         </DialogHeader>
 

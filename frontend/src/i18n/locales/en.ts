@@ -1468,6 +1468,11 @@ export const en: TranslationSchema = {
         pendingTitle: 'Awaiting order completion',
         pendingHint: 'Estimate: the exact amount is credited when the order closes.',
       },
+      hero: {
+        payType: 'Pay type',
+        schedule: 'Payout schedule',
+        anyDay: 'Any day',
+      },
       tabs: {
         statement: 'Account history',
         terms: 'Pay terms',
