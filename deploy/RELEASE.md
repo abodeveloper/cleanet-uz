@@ -66,6 +66,18 @@ Har yangi migratsiya uchun:
   Guard: `src/migrations/migration-enum-sync.spec.ts` (u `npm test` ichida).
 - **`down()` da enum qiymati o'chirilmasin** — Postgres'da enum qiymatini
   olib tashlash mavjud qatorlarni o'qilmas qilib qo'yadi.
+- **Yangi enum qiymatini SHU MIGRATSIYA ichida ishlatmang** (`UPDATE ... SET
+  x = 'yangi_qiymat'` yoki `WHERE x = 'yangi_qiymat'`). Postgres yangi enum
+  qiymatini u qo'shilgan tranzaksiya commit bo'lmaguncha ishlatishga yo'l
+  qo'ymaydi ("unsafe use of new value ... New enum values must be committed
+  before they can be used") — `migration:run` endi har migratsiyani ALOHIDA
+  tranzaksiyada bajarsa ham (`-t each` — `backend/docker-entrypoint.sh` va
+  `package.json`da), bu faqat MIGRATSIYALAR ORASIDAGI holatni tuzatadi;
+  BITTA migratsiya faylining ICHIDA bu muammoni hal qilmaydi. Agar shart bo'lsa, ADD VALUE'dan
+  keyin `await queryRunner.query('COMMIT'); await queryRunner.query('BEGIN')`
+  bilan tranzaksiyani qayta oching (namuna:
+  `src/migrations/1791930000000-CompensationWageTypeNone.ts`), yoki ikkita
+  alohida migratsiyaga bo'ling.
 - Katta jadvalga indeks qo'shilayotgan bo'lsa, migratsiya qancha
   davom etishini chamalang: entrypoint migratsiyani server ko'tarilishidan
   OLDIN bajaradi, ya'ni o'sha vaqt — **to'xtash vaqti**.
@@ -202,7 +214,7 @@ yo'qotishi mumkin va enum qiymatlari qaytarib olinmaydi (ataylab).
 ```bash
 cd /opt/cleanet-uz/deploy
 docker compose exec backend node node_modules/typeorm/cli.js \
-  migration:revert -d dist/src/data-source.js     # BITTA oxirgi migratsiya
+  migration:revert -d dist/src/data-source.js -t each   # BITTA oxirgi migratsiya
 ```
 
 Keyin kodni ham eski commit'ga qaytaring (4.1).

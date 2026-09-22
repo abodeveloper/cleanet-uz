@@ -35,6 +35,14 @@ export class CustomerBlacklist1788400000000 implements MigrationInterface {
       WHERE "segment"::text = 'blacklist'
     `);
 
+    // Ustunda DEFAULT bor (CustomerSegment.NARX) — Postgres eski enum
+    // tipidagi defaultni yangisiga avtomatik cast qila olmaydi ("default
+    // for column ... cannot be cast automatically"), shuning uchun avval
+    // olib tashlanadi, tip almashtirilgandan keyin yangi tip bilan qaytadan
+    // qo'yiladi.
+    await queryRunner.query(`
+      ALTER TABLE "customers" ALTER COLUMN "segment" DROP DEFAULT
+    `);
     await queryRunner.query(`
       ALTER TYPE "public"."customers_segment_enum" RENAME TO "customers_segment_enum_old"
     `);
@@ -45,6 +53,10 @@ export class CustomerBlacklist1788400000000 implements MigrationInterface {
       ALTER TABLE "customers"
       ALTER COLUMN "segment" TYPE "public"."customers_segment_enum"
       USING "segment"::text::"public"."customers_segment_enum"
+    `);
+    await queryRunner.query(`
+      ALTER TABLE "customers"
+      ALTER COLUMN "segment" SET DEFAULT 'narx'::"public"."customers_segment_enum"
     `);
     await queryRunner.query(`DROP TYPE "public"."customers_segment_enum_old"`);
   }
@@ -62,6 +74,9 @@ export class CustomerBlacklist1788400000000 implements MigrationInterface {
 
     if (!hasBlacklistEnum) {
       await queryRunner.query(`
+        ALTER TABLE "customers" ALTER COLUMN "segment" DROP DEFAULT
+      `);
+      await queryRunner.query(`
         ALTER TYPE "public"."customers_segment_enum" RENAME TO "customers_segment_enum_old"
       `);
       await queryRunner.query(`
@@ -71,6 +86,10 @@ export class CustomerBlacklist1788400000000 implements MigrationInterface {
         ALTER TABLE "customers"
         ALTER COLUMN "segment" TYPE "public"."customers_segment_enum"
         USING "segment"::text::"public"."customers_segment_enum"
+      `);
+      await queryRunner.query(`
+        ALTER TABLE "customers"
+        ALTER COLUMN "segment" SET DEFAULT 'narx'::"public"."customers_segment_enum"
       `);
       await queryRunner.query(`
         UPDATE "customers"

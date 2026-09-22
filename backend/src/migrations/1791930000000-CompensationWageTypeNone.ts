@@ -15,6 +15,13 @@ export class CompensationWageTypeNone1791930000000
       ALTER TYPE "public"."compensation_plans_wage_type_enum"
         ADD VALUE IF NOT EXISTS 'none'
     `);
+    // Postgres yangi enum qiymatini o'sha tranzaksiyada ishlatishga yo'l
+    // qo'ymaydi ("New enum values must be committed before they can be
+    // used"), shuning uchun shu yerda joriy tranzaksiyani yopib, TypeORM
+    // (har migratsiya alohida tranzaksiyada — `-t each`) oxirida commit
+    // qila oladigan yangi tranzaksiya ochamiz.
+    await queryRunner.query(`COMMIT`);
+    await queryRunner.query(`BEGIN`);
     await queryRunner.query(`
       UPDATE "compensation_plans"
       SET "wage_type" = 'none'
