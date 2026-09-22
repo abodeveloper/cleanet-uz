@@ -2053,8 +2053,8 @@ export const en: TranslationSchema = {
       next: 'Next payout',
       headline: {
         daily: 'Any day',
-        weekly: 'Every week · {{weekday}}',
-        monthly: 'Once a month · on day {{day}}',
+        weekly: 'Every week | {{weekday}}',
+        monthly: 'Once a month | Day {{day}}',
       },
       explain: {
         daily: 'For days worked — daily or several days at once.',

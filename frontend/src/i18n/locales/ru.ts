@@ -2053,8 +2053,8 @@ export const ru: TranslationSchema = {
       next: 'Следующая выплата',
       headline: {
         daily: 'В любой день',
-        weekly: 'Каждую неделю · {{weekday}}',
-        monthly: 'Раз в месяц · {{day}}-го числа',
+        weekly: 'Каждую неделю | {{weekday}}',
+        monthly: 'Раз в месяц | {{day}}-го числа',
       },
       explain: {
         daily: 'За отработанные дни — каждый день или сразу за несколько дней.',

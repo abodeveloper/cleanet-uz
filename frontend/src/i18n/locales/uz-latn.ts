@@ -2069,8 +2069,8 @@ export const uzLatn = {
       next: 'Keyingi to‘lov',
       headline: {
         daily: 'Istalgan kuni',
-        weekly: 'Har hafta · {{weekday}}',
-        monthly: 'Oyda bir marta · har oyning {{day}}-sanasi',
+        weekly: 'Har hafta | {{weekday}}',
+        monthly: 'Oyda bir marta | Har oyning {{day}}-sanasi',
       },
       explain: {
         daily: 'Ishlagan kunlari uchun — har kuni yoki bir necha kunligi birdan.',

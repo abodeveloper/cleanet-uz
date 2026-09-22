@@ -865,7 +865,7 @@ export function CompensationPlanDialog({
                         ? t(`compensationPlan.schedule.headline.${effectiveRhythm}`, {
                             weekday: t(
                               `payrollSettings.weekday.${companySettings?.payoutWeekday ?? 1}`,
-                            ).toLowerCase(),
+                            ),
                             day: companySettings?.payoutDay ?? 5,
                           })
                         : ''}

@@ -2065,8 +2065,8 @@ export const uzCyrl: TranslationSchema = {
       next: 'Кейинги тўлов',
       headline: {
         daily: 'Исталган куни',
-        weekly: 'Ҳар ҳафта · {{weekday}}',
-        monthly: 'Ойда бир марта · ҳар ойнинг {{day}}-санаси',
+        weekly: 'Ҳар ҳафта | {{weekday}}',
+        monthly: 'Ойда бир марта | Ҳар ойнинг {{day}}-санаси',
       },
       explain: {
         daily: 'Ишлаган кунлари учун — ҳар куни ёки бир неча кунлиги бирдан.',

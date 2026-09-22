@@ -88,5 +88,5 @@ export function payoutLine(
       : '',
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(' | ');
 }

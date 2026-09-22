@@ -2,6 +2,8 @@ import { useState, type ComponentType, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Briefcase,
+  CalendarCheck2,
+  CalendarClock,
   CalendarDays,
   Hourglass,
   Gift,
@@ -13,6 +15,7 @@ import {
   Trash2,
   TriangleAlert,
   Undo2,
+  Wallet,
 } from 'lucide-react';
 import {
   LoadingState,
@@ -341,7 +344,10 @@ export function AccountStatementView({
       <div className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-[var(--shadow-card)]">
         <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
           <div className="px-5 py-5">
-            <p className="text-sm text-muted-foreground">
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Wallet className="size-3.5" />
+              </span>
               {outcome === 'companyOwes' && scheduledPayout && statement.payout?.nextDay
                 ? t(`payroll.receipt.${who}.companyOwesOn`, {
                     date: formatDateAbsolute(statement.payout.nextDay),
@@ -369,6 +375,8 @@ export function AccountStatementView({
             <div className="grid gap-2 border-t border-border/50 bg-muted/20 p-3 sm:grid-cols-3 lg:border-l lg:border-t-0">
               {plan ? (
                 <HeroFact
+                  icon={Briefcase}
+                  tone="amber"
                   label={t('payroll.statement.hero.payType')}
                   action={
                     tab !== 'terms' ? (
@@ -392,19 +400,26 @@ export function AccountStatementView({
                 </HeroFact>
               ) : null}
               {statement.payout ? (
-                <HeroFact label={t('payroll.statement.hero.schedule')}>
-                  <p className="text-sm font-semibold leading-snug">
-                    {t(`compensationPlan.schedule.headline.${statement.payout.rhythm}`, {
-                      weekday: t(
-                        `payrollSettings.weekday.${statement.payout.weekday ?? 1}`,
-                      ).toLowerCase(),
+                <HeroFact
+                  icon={CalendarClock}
+                  tone="sky"
+                  label={t('payroll.statement.hero.schedule')}
+                >
+                  <PipeText
+                    text={t(`compensationPlan.schedule.headline.${statement.payout.rhythm}`, {
+                      weekday: t(`payrollSettings.weekday.${statement.payout.weekday ?? 1}`),
                       day: statement.payout.dayOfMonth ?? 5,
                     })}
-                  </p>
+                  />
                 </HeroFact>
               ) : null}
               {statement.payout ? (
-                <HeroFact label={t('compensationPlan.schedule.next')} accent={scheduledPayout}>
+                <HeroFact
+                  icon={CalendarCheck2}
+                  tone="primary"
+                  label={t('compensationPlan.schedule.next')}
+                  accent={scheduledPayout}
+                >
                   <p
                     className={cn(
                       'text-sm font-semibold tabular-nums leading-snug',
@@ -1003,13 +1018,23 @@ function MonthsTable({
   );
 }
 
-/** Tepadagi kichik kartochka: yorliq + qiymat (maosh turi, jadval, keyingi to'lov). */
+const HERO_TONE = {
+  amber: 'bg-amber-500/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300',
+  sky: 'bg-sky-500/15 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300',
+  primary: 'bg-primary/15 text-primary',
+} as const;
+
+/** Tepadagi kartochka: ikonka + yorliq, ostida qiymat (maosh turi, jadval, keyingi to'lov). */
 function HeroFact({
+  icon: Icon,
+  tone,
   label,
   action,
   accent = false,
   children,
 }: {
+  icon: ComponentType<{ className?: string }>;
+  tone: keyof typeof HERO_TONE;
   label: string;
   action?: ReactNode;
   accent?: boolean;
@@ -1018,17 +1043,41 @@ function HeroFact({
   return (
     <div
       className={cn(
-        'flex min-w-0 flex-col justify-between gap-2 rounded-xl border bg-card px-3.5 py-3',
-        accent ? 'border-primary/30 bg-primary/5' : 'border-border/60',
+        'flex min-w-0 flex-col gap-2.5 rounded-xl border bg-card px-3.5 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]',
+        accent ? 'border-primary/35 bg-primary/5' : 'border-border/60',
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-          {label}
-        </p>
+        <div className="flex min-w-0 items-center gap-2">
+          <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-lg', HERO_TONE[tone])}>
+            <Icon className="size-3.5" />
+          </span>
+          <p className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            {label}
+          </p>
+        </div>
         {action}
       </div>
       <div className="min-w-0">{children}</div>
     </div>
+  );
+}
+
+/** «Har hafta | Dushanba» — qismlar qalin, ajratgich «|» so'nik. */
+function PipeText({ text }: { text: string }) {
+  const parts = text.split('|').map((p) => p.trim()).filter(Boolean);
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold leading-snug">
+      {parts.map((part, i) => (
+        <span key={i} className="inline-flex items-baseline gap-x-2">
+          {i > 0 ? (
+            <span className="font-normal text-muted-foreground/60" aria-hidden>
+              |
+            </span>
+          ) : null}
+          {part}
+        </span>
+      ))}
+    </p>
   );
 }
