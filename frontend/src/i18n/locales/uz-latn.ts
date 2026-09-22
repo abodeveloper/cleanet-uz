@@ -1469,10 +1469,6 @@ export const uzLatn = {
       confirm: 'Bekor qilish',
     },
     statement: {
-      income: {
-        title: 'Kun daromadi',
-        formula: 'Kunlik maosh + ish haqi',
-      },
       workDialog: {
         som: 'so‘m',
         title: 'Ish haqi — {{date}}',

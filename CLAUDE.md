@@ -818,21 +818,16 @@ o'lcham; `groupWorkLines` ish oqimi tartibida). Faqat «Ish · 18 m² · 2 dona�
 yozilganda xodim yuvdimi, qadoqladimi — bilinmasdi (foydalanuvchi shuni
 ko'rsatgan). «Kutilmoqda» kartasi ham xuddi shu `lines` bilan.
 
-**«Kun daromadi» — kunlik maosh + ish haqi BITTA kartada** (`splitDayIncome`,
-`DayIncomeCard`; mobilda xuddi shu blok). Tepada kunning jami, ichida
-ikki bo'lim o'z summasi bilan va ish haqi jadvali: buyurtma, rol, xizmat,
-formula («2 dona × 8 000», bir xil tarif buyumlari `aggregateOrderDetails`
-bilan yig'iladi) va summa — oynani ochmasdan. Foydalanuvchi ikki alohida
-qatorni ham, bitta aralash qatorni ham «kunning daromadini to'g'ri aks
-ettirmaydi, chiroyli emas» deb rad etgan. Ma'lumot darajasida ular
-baribir ikki qator (`daily` va `work`) — Kunlik
+**Kunlik maosh va ish haqi — IKKI qator** (`daily` tepada, `work` ostida). Kunlik
 tarif ishlagan KUN uchun, ish haqi yopilgan BUYURTMALAR uchun: ular bitta
 «Ish haqi · 3 ta buyurtma yopildi» qatoriga qo'shilganda kunlik maosh
 go'yo buyurtmadan kelgandek ko'rinardi (foydalanuvchi shuni ko'rsatgan).
 Jamida ikkalasi alohida: «Asosiy maosh» (`totals.salary` = oylik ulushlari
-+ kunlik) va «Ish haqi» (`totals.earned`). Haydovchi/operator buyurtma
-qatorida formula darhol ko'rinadi («Buyurtmani qabul qilgan: 90 000 × 1%
-+ 5 000»), sexda — nima qilingani; to'liq formula oynada.
++ kunlik) va «Ish haqi» (`totals.earned`). Ish haqi qatorida har buyurtma
+faqat QILINGAN ISH va summa bilan («#2 · Yuvish: Gilam yuvish 6 m² —
+15 000»); formula, ulush, o'lcham va sana — «Batafsil» oynasida
+(foydalanuvchi bitta kartaga yig'ishni ham, qatorda formulani ham rad
+etgan: «kunlik maosh tepada, pastda qilgan ishi — shunisi yaxshi edi»).
 
 **Oylik maosh — kunlarga bo'linadi, ekranda BITTA blok.** Backend okladni
 kunlik ulushlarga bo'ladi (`earningEvents`, qoldiq oxirgi kunga — yig'indi
@@ -866,7 +861,7 @@ Ekranda «ko'chirma» so'zi YO'Q — bank atamasi, sex rahbari uni ishlatmaydi
 (`WorkPayDialog`, `WorkerWorkLinesDialog` kataklari): buyum kodi, xizmat
 va ish turi, o'lcham («3 m × 4 m = 12 m²»), ULUSH, sizning hajmingiz,
 bajarilgan sana va ish haqi formulasi bilan. Foydalanuvchi statistikada
-bor ulush va o'lcham bu yerda yo'qligini ko'rsatgan. Kun kartasidagi
+bor ulush va o'lcham bu yerda yo'qligini ko'rsatgan. Ish haqi qatoridagi
 buyurtma qatori bosilsa — faqat o'sha buyurtma («Buyurtma #3 —
 buyumlar»); o'lcham va vaqt `WorkDetail` da (`itemDims`, `completedAt`).
 Eski tavsif: «Ish haqi» qatori yoki

@@ -14,9 +14,6 @@ import { useLocaleStore } from '~/i18n/locale-store';
 import { formatMoney, formatNumber } from '~/lib/format';
 import {
   STATEMENT_FILTERS,
-  aggregateOrderDetails,
-  splitDayIncome,
-  workDetailFormula,
   formatDayKeyRange,
   filterStatementDays,
   shiftMonth,
@@ -83,15 +80,6 @@ export function AccountStatementList({
   const days = daysWithoutSalary(filterStatementDays(statement.days, filter));
   const salary =
     filter === 'all' || filter === 'work' ? salaryBlocks(statement.days) : [];
-
-  const formulaFmt = {
-    money,
-    number: (v: number) => formatNumber(v),
-    unitLabel: (u: string) =>
-      (labels.serviceUnits as Record<string, string> | undefined)?.[u] ?? u,
-    share: (pct: number) =>
-      t('payroll.statement.workDialog.share', { pct: formatNumber(pct) }),
-  };
 
   /** «Yuvish: Gilam yuvish 8,75 m² · Qadoqlash: …» */
   const describeLines = (lines: WorkLine[]) =>
@@ -386,75 +374,7 @@ export function AccountStatementList({
                   </Text>
                 ) : null}
               </View>
-              {(() => {
-                // Kunlik maosh + ish haqi — bitta «Kun daromadi» bloki (web bilan bir xil).
-                const { income } = splitDayIncome(d.rows);
-                if (!income) return null;
-                const lines: { label: string; amount: number; strong?: boolean }[] = [];
-                if (income.daily) {
-                  lines.push({
-                    label: `${t('payroll.statement.rows.daily')} · ${t('payroll.statement.meta.daily', {
-                      rate: money(income.daily.dailyRate ?? income.daily.amount),
-                    })}`,
-                    amount: income.daily.amount,
-                    strong: true,
-                  });
-                }
-                if (income.work) {
-                  const refs = income.work.orderRefs ?? [];
-                  lines.push({
-                    label: `${t('payroll.statement.work.title')} · ${t('payroll.statement.work.closedOrders', { count: refs.length })}`,
-                    amount: income.work.amount,
-                    strong: true,
-                  });
-                  for (const o of refs) {
-                    aggregateOrderDetails(o).forEach((l, li) => {
-                      const formula = workDetailFormula(l.detail, formulaFmt);
-                      lines.push({
-                        label: [
-                          li === 0 ? `#${o.number}` : '   ',
-                          t(`payroll.statement.work.roles.${l.role}`),
-                          l.service ?? '',
-                          formula,
-                        ]
-                          .filter(Boolean)
-                          .join(' · '),
-                        amount: l.detail.amount,
-                      });
-                    });
-                  }
-                }
-                return (
-                  <View className="gap-1 px-4 py-3">
-                    <View className="flex-row justify-between gap-3">
-                      <Text variant="bodyStrong">{t('payroll.statement.income.title')}</Text>
-                      <Text variant="bodyStrong" tone="success">
-                        + {money(income.total)}
-                      </Text>
-                    </View>
-                    {income.daily && income.work ? (
-                      <Text variant="caption" tone="muted">
-                        {t('payroll.statement.income.formula')}
-                      </Text>
-                    ) : null}
-                    {lines.map((l, li) => (
-                      <View key={li} className="flex-row justify-between gap-3">
-                        <Text
-                          variant="caption"
-                          tone={l.strong ? 'default' : 'muted'}
-                          className="flex-1"
-                        >
-                          {l.label}
-                        </Text>
-                        <Text variant="caption" tone={l.strong ? 'default' : 'muted'}>
-                          {money(l.amount)}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                );
-              })()}
-              {splitDayIncome(d.rows).others.map((row, i) => {
+              {d.rows.map((row, i) => {
                 const { title, meta } = rowText(row);
                 const effect = statementEffect(row);
                 // Mukofot/jarimada qaysi amal ruxsat — SERVER aytadi (`removal`).

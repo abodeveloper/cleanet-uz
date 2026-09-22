@@ -1456,10 +1456,6 @@ export const ru: TranslationSchema = {
       confirm: 'Отменить',
     },
     statement: {
-      income: {
-        title: 'Доход за день',
-        formula: 'Дневная ставка + оплата за работу',
-      },
       workDialog: {
         som: 'сум',
         title: 'Оплата за работу — {{date}}',

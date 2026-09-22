@@ -1455,10 +1455,6 @@ export const en: TranslationSchema = {
       confirm: 'Cancel entry',
     },
     statement: {
-      income: {
-        title: 'Day income',
-        formula: 'Daily wage + work pay',
-      },
       workDialog: {
         som: 'UZS',
         title: 'Work pay — {{date}}',
