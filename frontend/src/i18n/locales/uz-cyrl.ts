@@ -1501,6 +1501,7 @@ export const uzCyrl: TranslationSchema = {
       },
       work: {
         details: 'Батафсил',
+        howCalculated: 'Қандай ҳисобланди',
         title: 'Иш ҳақи',
         closedOrders: '{{count}} та буюртма ёпилди',
         dailyBase: 'Кунлик ҳақ',

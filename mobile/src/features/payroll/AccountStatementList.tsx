@@ -97,7 +97,7 @@ export function AccountStatementList({
           })
           .join(', ')}`;
       })
-      .join(' · ');
+      .join(' | ');
 
   const rowText = (row: StatementRow): { title: string; meta: string[] } => {
     switch (row.kind) {

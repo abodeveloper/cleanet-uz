@@ -2,6 +2,8 @@ import { useState, type ComponentType, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Briefcase,
+  Calculator,
+  ChevronDown,
   CalendarCheck2,
   CalendarClock,
   CalendarDays,
@@ -149,6 +151,16 @@ export function AccountStatementView({
   // alohida tablarda. Qoldiq va maosh turi xulosasi esa har doim tepada.
   const [tab, setTab] = useUrlTabs('tab', ACCOUNT_TABS, 'statement');
   const [workDialog, setWorkDialog] = useState<WorkPayDialogData | null>(null);
+  // Ish haqi qatorlari YIG'ILGAN: kun ro'yxati qisqa turadi, buyurtmalar
+  // faqat bosilganda ochiladi (kalit — kun).
+  const [openWorkDays, setOpenWorkDays] = useState<Set<string>>(() => new Set());
+  const toggleWorkDay = (day: string) =>
+    setOpenWorkDays((prev) => {
+      const next = new Set(prev);
+      if (next.has(day)) next.delete(day);
+      else next.add(day);
+      return next;
+    });
 
   if (!statement) return <LoadingState />;
 
@@ -317,7 +329,7 @@ export function AccountStatementView({
         });
         return `${role}: ${items.join(', ')}`;
       })
-      .join(' · ');
+      .join(' | ');
 
   /**
    * Buyurtma qatori — faqat QILINGAN ISH («Yuvish: Gilam yuvish 6 m²») va
@@ -609,11 +621,12 @@ export function AccountStatementView({
                         key={row.id ?? `${row.kind}-${i}`}
                         className={cn(
                           'flex items-start gap-3 px-4 py-3',
-                          // Ish haqi qatori bosiladi — «Batafsil» oynasi.
+                          // Ish haqi qatori bosilsa — buyurtmalar ochiladi/yopiladi.
                           row.kind === 'work' &&
                             'cursor-pointer transition-colors hover:bg-muted/30',
                         )}
-                        onClick={row.kind === 'work' ? () => openWork(row) : undefined}
+                        onClick={row.kind === 'work' ? () => toggleWorkDay(row.day) : undefined}
+                        aria-expanded={row.kind === 'work' ? openWorkDays.has(row.day) : undefined}
                       >
                         <span
                           className={cn(
@@ -651,32 +664,30 @@ export function AccountStatementView({
                               {row.kind === 'bonus' && row.paidOut
                                 ? money(row.amount)
                                 : `${effect < 0 ? '−' : '+'} ${money(Math.abs(effect))}`}
+                              {row.kind === 'work' ? (
+                                <ChevronDown
+                                  className={cn(
+                                    'ml-1.5 inline size-4 align-[-3px] text-muted-foreground transition-transform',
+                                    openWorkDays.has(row.day) && 'rotate-180',
+                                  )}
+                                  aria-hidden
+                                />
+                              ) : null}
                             </span>
                           </div>
-                          {meta.length > 0 || row.kind === 'work' ? (
-                            <div className="mt-0.5 flex items-start justify-between gap-3">
-                              <p className="text-xs leading-snug text-muted-foreground">
-                                {meta.join(' · ')}
-                              </p>
-                              {row.kind === 'work' ? (
-                                // Summa ostida, o'ng tomonda — ko'z summadan
-                                // keyin darhol tafsilotni topadi.
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    openWork(row);
-                                  }}
-                                  className="shrink-0 rounded-md border border-primary/30 px-2 py-0.5 text-xs font-medium text-primary transition-colors hover:bg-primary/5"
-                                >
-                                  {t('payroll.statement.work.details')}
-                                </button>
-                              ) : null}
-                            </div>
+                          {meta.length > 0 ? (
+                            <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+                              {meta.join(' | ')}
+                            </p>
                           ) : null}
 
-                          {row.kind === 'work' ? (
-                            <WorkOrdersList row={row} links={orderLinks} describe={orderText} />
+                          {row.kind === 'work' && openWorkDays.has(row.day) ? (
+                            <WorkOrdersList
+                              row={row}
+                              links={orderLinks}
+                              describe={orderText}
+                              onDetails={() => openWork(row)}
+                            />
                           ) : null}
                           {canReimburse ? (
                             <Button
@@ -786,10 +797,12 @@ function WorkOrdersList({
   row,
   links,
   describe,
+  onDetails,
 }: {
   row: StatementRow;
   links: boolean;
   describe: (order: WorkOrderRef) => string;
+  onDetails: () => void;
 }) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
@@ -798,44 +811,58 @@ function WorkOrdersList({
   const shown = all ? refs : refs.slice(0, LIMIT);
   if (refs.length === 0) return null;
   return (
-    <ul className="mt-2 space-y-0.5">
-      {shown.map((r) => (
-        <li
-          key={r.id}
-          className="grid grid-cols-[2.75rem_1fr_auto] items-baseline gap-x-2 py-0.5 text-xs"
-        >
-          {links ? (
-            <Link
-              to={`/orders/${r.id}`}
-              onClick={(e) => e.stopPropagation()}
-              className="font-medium tabular-nums text-foreground hover:underline"
-            >
-              #{r.number}
-            </Link>
-          ) : (
-            <span className="font-medium tabular-nums text-foreground">#{r.number}</span>
-          )}
-          <span className="min-w-0 text-muted-foreground">{describe(r)}</span>
-          <span className="whitespace-nowrap tabular-nums text-foreground/80">
-            {money(r.amount)}
-          </span>
-        </li>
-      ))}
-      {refs.length > LIMIT && !all ? (
-        <li>
+    // Ichki panel: qator bosilganda ochiladi; ichidagi bosish qatorni
+    // yopib yubormasin.
+    <div
+      className="mt-2.5 overflow-hidden rounded-xl border border-border/60 bg-muted/20"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <ul className="divide-y divide-border/40">
+        {shown.map((r) => (
+          <li key={r.id} className="flex items-start gap-3 px-3 py-2.5 text-xs">
+            {links ? (
+              <Link
+                to={`/orders/${r.id}`}
+                className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 font-semibold tabular-nums text-primary hover:bg-primary/15"
+              >
+                #{r.number}
+              </Link>
+            ) : (
+              <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 font-semibold tabular-nums text-foreground">
+                #{r.number}
+              </span>
+            )}
+            <span className="min-w-0 flex-1 leading-relaxed text-muted-foreground">
+              {describe(r)}
+            </span>
+            <span className="shrink-0 whitespace-nowrap font-medium tabular-nums text-foreground">
+              {money(r.amount)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="flex items-center justify-between gap-3 border-t border-border/50 bg-card/60 px-3 py-2">
+        {refs.length > LIMIT && !all ? (
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setAll(true);
-            }}
+            onClick={() => setAll(true)}
             className="text-xs font-medium text-primary hover:underline"
           >
             {t('payroll.statement.pending.more', { count: refs.length - LIMIT })}
           </button>
-        </li>
-      ) : null}
-    </ul>
+        ) : (
+          <span />
+        )}
+        <button
+          type="button"
+          onClick={onDetails}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-card px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/5"
+        >
+          <Calculator className="size-3.5" />
+          {t('payroll.statement.work.howCalculated')}
+        </button>
+      </div>
+    </div>
   );
 }
 

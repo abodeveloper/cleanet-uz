@@ -1505,6 +1505,7 @@ export const uzLatn = {
       },
       work: {
         details: 'Batafsil',
+        howCalculated: 'Qanday hisoblandi',
         title: 'Ish haqi',
         closedOrders: '{{count}} ta buyurtma yopildi',
         dailyBase: 'Kunlik haq',

@@ -818,6 +818,12 @@ o'lcham; `groupWorkLines` ish oqimi tartibida). Faqat «Ish · 18 m² · 2 dona�
 yozilganda xodim yuvdimi, qadoqladimi — bilinmasdi (foydalanuvchi shuni
 ko'rsatgan). «Kutilmoqda» kartasi ham xuddi shu `lines` bilan.
 
+**«Ish haqi» qatori YIG'ILGAN** (`openWorkDays`): yopiq holda faqat
+«Ish haqi | N ta buyurtma yopildi | summa ⌄»; bosilsa ichki panelda
+buyurtmalar (raqam belgisi · qilingan ish · summa) va pastida «Qanday
+hisoblandi» (to'liq jadval oynasi). Ochiq ro'yxat kunlarni cho'zib,
+hisob tarixini o'qib bo'lmas qilardi. Ajratgich hamma joyda «|».
+
 **Kunlik maosh va ish haqi — IKKI qator** (`daily` tepada, `work` ostida). Kunlik
 tarif ishlagan KUN uchun, ish haqi yopilgan BUYURTMALAR uchun: ular bitta
 «Ish haqi · 3 ta buyurtma yopildi» qatoriga qo'shilganda kunlik maosh

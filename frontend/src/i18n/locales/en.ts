@@ -1491,6 +1491,7 @@ export const en: TranslationSchema = {
       },
       work: {
         details: 'Details',
+        howCalculated: 'How it was calculated',
         title: 'Work pay',
         closedOrders: '{{count}} orders closed',
         dailyBase: 'Daily rate',
