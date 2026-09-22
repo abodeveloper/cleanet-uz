@@ -113,6 +113,13 @@ export interface WorkDetail {
   base: number | null;
   perOrder: number | null;
   amount: number;
+  /** Sex ishi: o'lcham va bajarilgan vaqt (statistika jadvali kabi). */
+  itemId?: string | null;
+  width?: number | null;
+  length?: number | null;
+  area?: number | null;
+  quantity?: number | null;
+  completedAt?: string | null;
 }
 
 export interface WorkOrderRef {

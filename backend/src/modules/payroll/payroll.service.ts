@@ -240,6 +240,16 @@ export interface WorkDetail {
   base: number | null;
   perOrder: number | null;
   amount: number;
+  /**
+   * Statistika oynasidagi kabi «3 m × 4 m = 12 m²» va «bajarilgan sana»
+   * uchun (sex ishi). Haydovchi/operatorda bo'sh.
+   */
+  itemId?: string | null;
+  width?: number | null;
+  length?: number | null;
+  area?: number | null;
+  quantity?: number | null;
+  completedAt?: Date | null;
 }
 
 /** Bir buyurtmadan tushgan haq va uning tarkibi. */
@@ -1902,6 +1912,8 @@ export class PayrollService {
             unitRate,
             percent,
             base: base ?? null,
+            ...this.itemDims(item),
+            completedAt: log.completedAt ?? null,
           },
         );
       }
@@ -2019,6 +2031,18 @@ export class PayrollService {
       rhythm,
       auto: !plan?.payoutRhythm || plan.payoutRhythm === PayoutRhythm.ON_DEMAND,
       nextDay,
+    };
+  }
+
+  /** Buyum o'lchami — tafsilot jadvali uchun («3 m × 4 m = 12 m²»). */
+  private itemDims(item: OrderItem) {
+    const n = (v: unknown) => (v == null || v === '' ? null : Number(v) || null);
+    return {
+      itemId: item.id,
+      width: n(item.width),
+      length: n(item.length),
+      area: n(item.area),
+      quantity: item.quantity ?? null,
     };
   }
 
@@ -3614,6 +3638,8 @@ export class PayrollService {
                   base: base ?? null,
                   perOrder: null,
                   amount: earned * share,
+                  ...this.itemDims(item),
+                  completedAt: log.completedAt ?? null,
                 },
               }
             : undefined,

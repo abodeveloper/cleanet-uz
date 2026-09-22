@@ -1474,6 +1474,7 @@ export const uzLatn = {
         formula: 'Kunlik maosh + ish haqi',
       },
       workDialog: {
+        som: 'so‘m',
         title: 'Ish haqi — {{date}}',
         hint: 'Haq buyurtma yopilgan kuni hisoblanadi. Jamoada ishlangan bo‘lsa, summa ulushga ko‘ra bo‘linadi.',
         share: '{{pct}}% ulush',

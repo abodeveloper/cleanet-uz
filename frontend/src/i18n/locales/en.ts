@@ -1460,6 +1460,7 @@ export const en: TranslationSchema = {
         formula: 'Daily wage + work pay',
       },
       workDialog: {
+        som: 'UZS',
         title: 'Work pay — {{date}}',
         hint: 'Pay is counted on the day the order closes. For team work the amount is split by share.',
         share: '{{pct}}% share',

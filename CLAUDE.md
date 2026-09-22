@@ -862,7 +862,14 @@ ishlaydi» tab almashtirmasdan ko'rinsin; so'ng tablar (`?tab=`):
 Ekranda «ko'chirma» so'zi YO'Q — bank atamasi, sex rahbari uni ishlatmaydi
 (foydalanuvchi «nega ko'chirma?» deb so'ragan); kodda nom qolgan.
 
-**«Qanday hisoblandi» oynasi** (`WorkPayDialog`): «Ish haqi» qatori yoki
+**«Qanday hisoblandi» oynasi — statistika jadvali bilan BIR XIL**
+(`WorkPayDialog`, `WorkerWorkLinesDialog` kataklari): buyum kodi, xizmat
+va ish turi, o'lcham («3 m × 4 m = 12 m²»), ULUSH, sizning hajmingiz,
+bajarilgan sana va ish haqi formulasi bilan. Foydalanuvchi statistikada
+bor ulush va o'lcham bu yerda yo'qligini ko'rsatgan. Kun kartasidagi
+buyurtma qatori bosilsa — faqat o'sha buyurtma («Buyurtma #3 —
+buyumlar»); o'lcham va vaqt `WorkDetail` da (`itemDims`, `completedAt`).
+Eski tavsif: «Ish haqi» qatori yoki
 «kutilmoqda» qatori bosilganda — har buyum bo'yicha rol, xizmat, buyum
 kodi va formula: «6 m² × 2 500 so'm», jamoada «× 50% ulush», foizda
 «280 000 so'm × 5%», operatorda «+ 5 000». Ma'lumot backenddan

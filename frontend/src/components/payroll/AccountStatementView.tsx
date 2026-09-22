@@ -564,6 +564,13 @@ export function AccountStatementView({
                       fmt={formulaFmt}
                       hasRowActions={hasRowActions}
                       onOpen={income.work ? () => openWork(income.work!) : undefined}
+                      onOpenOrder={(o) =>
+                        setWorkDialog({
+                          title: t('reports.workforce.linesOrderTitle', { n: o.number }),
+                          hint: t('reports.workforce.linesHint'),
+                          orders: [o],
+                        })
+                      }
                     />
                   ) : null}
                   {others.map((row, i) => {
@@ -739,12 +746,15 @@ function DayIncomeCard({
   fmt,
   hasRowActions,
   onOpen,
+  onOpenOrder,
 }: {
   income: NonNullable<ReturnType<typeof splitDayIncome>['income']>;
   links: boolean;
   fmt: FormulaFmt;
   hasRowActions: boolean;
   onOpen?: () => void;
+  /** Buyurtma qatori — statistikadagidek «Buyurtma #3 — buyumlar». */
+  onOpenOrder: (order: WorkOrderRef) => void;
 }) {
   const { t } = useTranslation();
   const [all, setAll] = useState(false);
@@ -818,7 +828,14 @@ function DayIncomeCard({
                       aggregateOrderDetails(o).map((line, li, arr) => (
                         <tr
                           key={`${o.id}-${li}`}
-                          className={cn(li === arr.length - 1 && 'border-b border-border/30 last:border-0')}
+                          className={cn(
+                            'cursor-pointer hover:bg-muted/30',
+                            li === arr.length - 1 && 'border-b border-border/30 last:border-0',
+                          )}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenOrder(o);
+                          }}
                         >
                           <td className="w-12 py-1.5 pl-3 align-baseline font-medium tabular-nums">
                             {li === 0 ? (

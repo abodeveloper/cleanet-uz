@@ -1470,6 +1470,7 @@ export const uzCyrl: TranslationSchema = {
         formula: 'Кунлик маош + иш ҳақи',
       },
       workDialog: {
+        som: 'сўм',
         title: 'Иш ҳақи — {{date}}',
         hint: 'Ҳақ буюртма ёпилган куни ҳисобланади. Жамоада ишланган бўлса, сумма улушга кўра бўлинади.',
         share: '{{pct}}% улуш',

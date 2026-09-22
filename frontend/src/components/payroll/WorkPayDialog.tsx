@@ -1,16 +1,33 @@
-import { Link } from 'react-router-dom';
 import {
   Dialog,
-  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { formatMoney, formatNumber } from '@/lib/utils';
-import { useTranslation } from '@/i18n';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { PayAmountWithCalc } from '@/components/reports/PayAmountWithCalc';
+import {
+  DimensionCell,
+  ItemShortIdChip,
+  OrderNumberChip,
+} from '@/components/reports/WorkLineCells';
+import { cn, formatMeasureValue, formatMoney, formatNumber, formatSqMeterLabel } from '@/lib/utils';
+import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
-import { workDetailFormula, type WorkOrderRef } from '@/modules/payroll';
+import {
+  workDetailFormula,
+  type WorkDetail,
+  type WorkOrderRef,
+} from '@/modules/payroll';
 
 const money = (v: number) => formatMoney(Math.round(v));
 
@@ -23,11 +40,12 @@ export interface WorkPayDialogData {
 }
 
 /**
- * «Qanday hisoblandi» — ish haqi qatorining tafsiloti. Har buyum bo'yicha
- * nima qilingani va formula: «6 m² × 2 500 so'm = 15 000», jamoada
- * «× 50% ulush», foizda «280 000 so'm × 5%». Foydalanuvchi statistikadagi
- * kabi «qanchadan hisoblangan»ni so'ragan — qatorning o'zi faqat natijani
- * aytardi.
+ * «Qanday hisoblandi» — xodim statistikasidagi buyumlar oynasi bilan BIR
+ * XIL jadval (`WorkerWorkLinesDialog`, o'sha kataklar): buyurtma, buyum,
+ * xizmat va ish turi, o'lcham («3 m × 4 m = 12 m²»), ulush, sizning
+ * hajmingiz, bajarilgan sana va ish haqi formulasi bilan. Foydalanuvchi
+ * statistikadagi ulush va o'lcham bu yerda yo'qligini ko'rsatgan.
+ * Haydovchi/operator qatorida buyum yo'q — o'lcham o'rnida buyurtma summasi.
  */
 export function WorkPayDialog({
   data,
@@ -39,77 +57,174 @@ export function WorkPayDialog({
   links: boolean;
 }) {
   const { t } = useTranslation();
+  const { formatDateTime } = useFormatDate();
   const { serviceUnits } = useLabels();
+  const unitLabel = (u: string | null) =>
+    u ? ((serviceUnits as Record<string, string>)[u] ?? u) : '';
   const fmt = {
     money,
     number: (v: number) => formatNumber(v),
-    unitLabel: (u: string) => (serviceUnits as Record<string, string>)[u] ?? u,
+    unitLabel: (u: string) => unitLabel(u),
     share: (pct: number) => t('payroll.statement.workDialog.share', { pct: formatNumber(pct) }),
   };
+  const rows = (data?.orders ?? []).flatMap((o) =>
+    (o.details ?? []).map((d, i) => ({ order: o, d, first: i === 0 })),
+  );
+  // Bitta buyurtma oynasida buyurtma ustuni ortiqcha (statistika kabi).
+  const showOrder = (data?.orders.length ?? 0) > 1;
   const total =
     (data?.dailyBase ?? 0) + (data?.orders.reduce((s, o) => s + o.amount, 0) ?? 0);
 
+  const dims = (d: WorkDetail): string => {
+    if (!d.service) {
+      return d.base != null ? `${formatNumber(d.base)} ${t('payroll.statement.workDialog.som')}` : '—';
+    }
+    if (d.unit === 'piece') return t('tasks.fields.pieceCount', { count: d.quantity ?? d.measure });
+    if (d.unit === 'kg') {
+      const kg = formatMeasureValue(d.area ?? d.measure);
+      return kg ? `${kg} ${t('services.units.kg')}` : '—';
+    }
+    return (
+      formatSqMeterLabel({
+        width: d.width ?? null,
+        length: d.length ?? null,
+        area: d.area ?? d.measure,
+      }) || '—'
+    );
+  };
+
   return (
     <Dialog open={data !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
+      <DialogContent
+        className={cn(
+          'flex max-h-[calc(100%-2rem)] flex-col gap-0 overflow-hidden p-0',
+          'sm:max-w-[min(96vw,72rem)]',
+        )}
+      >
+        <DialogHeader className="shrink-0 space-y-1.5 border-b border-border px-4 py-4 sm:px-6">
           <DialogTitle>{data?.title}</DialogTitle>
           <DialogDescription>{data?.hint}</DialogDescription>
         </DialogHeader>
-        <DialogBody className="space-y-3">
+
+        <div className="min-h-0 flex-1 overflow-auto px-4 py-3 sm:px-6">
           {(data?.dailyBase ?? 0) > 0 ? (
-            <div className="flex items-baseline justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2 text-sm">
-              <span>{t('payroll.statement.work.dailyBase')}</span>
-              <span className="font-medium tabular-nums">{money(data!.dailyBase!)}</span>
+            <div className="mb-3 flex items-baseline justify-between gap-3 rounded-lg bg-sky-50/70 px-3 py-2 text-sm dark:bg-sky-950/20">
+              <span>{t('payroll.statement.rows.daily')}</span>
+              <span className="font-semibold tabular-nums">{money(data!.dailyBase!)}</span>
             </div>
           ) : null}
-          {data?.orders.map((o) => (
-            <section key={o.id} className="overflow-hidden rounded-lg border border-border/60">
-              <div className="flex items-baseline justify-between gap-3 bg-muted/30 px-3 py-2 text-sm">
-                {links ? (
-                  <Link to={`/orders/${o.id}`} className="font-semibold hover:underline">
-                    #{o.number}
-                  </Link>
-                ) : (
-                  <span className="font-semibold">#{o.number}</span>
-                )}
-                <span className="font-semibold tabular-nums">{money(o.amount)}</span>
-              </div>
-              <ul className="divide-y divide-border/40">
-                {(o.details ?? []).map((d, i) => (
-                  <li
-                    key={`${d.itemCode ?? d.role}-${i}`}
-                    className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-3 py-2 text-xs sm:grid-cols-[1fr_auto_auto]"
-                  >
-                    <span className="min-w-0 text-foreground/85">
-                      <span className="font-medium">
-                        {t(`payroll.statement.work.roles.${d.role}`)}
-                      </span>
-                      {d.service ? ` · ${d.service}` : ''}
-                      {d.itemCode ? (
-                        <span className="text-muted-foreground"> · {d.itemCode}</span>
-                      ) : null}
-                      {!d.service && d.base != null ? (
-                        <span className="text-muted-foreground">
-                          {' · '}
-                          {t('payroll.statement.workDialog.orderTotal')}
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="order-3 col-span-2 tabular-nums text-muted-foreground sm:order-none sm:col-span-1 sm:text-right">
-                      {workDetailFormula(d, fmt)}
-                    </span>
-                    <span className="text-right font-medium tabular-nums">{money(d.amount)}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-          <div className="flex items-baseline justify-between gap-3 border-t border-dashed border-border pt-3 text-sm font-semibold">
-            <span>{t('payroll.statement.workDialog.total')}</span>
-            <span className="tabular-nums">{money(total)}</span>
-          </div>
-        </DialogBody>
+          {rows.length > 0 ? (
+            <div className="overflow-hidden rounded-xl border border-border">
+              <Table className="min-w-[48rem]">
+                <TableHeader>
+                  <TableRow>
+                    {showOrder ? (
+                      <TableHead className="whitespace-nowrap">{t('reports.workforce.order')}</TableHead>
+                    ) : null}
+                    <TableHead className="whitespace-nowrap">{t('reports.workforce.item')}</TableHead>
+                    <TableHead className="whitespace-nowrap">{t('reports.services.service')}</TableHead>
+                    <TableHead className="min-w-[9rem] whitespace-nowrap">
+                      {t('reports.workforce.dimensions')}
+                    </TableHead>
+                    <TableHead className="whitespace-nowrap text-right">
+                      {t('reports.workforce.share')}
+                    </TableHead>
+                    <TableHead className="whitespace-nowrap text-right">
+                      {t('reports.workforce.yourVolume')}
+                    </TableHead>
+                    <TableHead className="whitespace-nowrap">
+                      {t('reports.workforce.dateCompleted')}
+                    </TableHead>
+                    <TableHead className="min-w-[7.5rem] whitespace-nowrap text-right">
+                      {t('reports.workforce.pay')}
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map(({ order: o, d, first }, i) => {
+                    const unit = unitLabel(d.unit);
+                    const pct = Math.round(d.share * 1000) / 10;
+                    return (
+                      <TableRow key={`${o.id}-${d.itemCode ?? d.role}-${i}`} className="hover:bg-muted/30">
+                        {showOrder ? (
+                          <TableCell className="py-2.5">
+                            {first ? (
+                              <OrderNumberChip
+                                orderId={o.id}
+                                orderNumber={o.number}
+                                link={links}
+                                onNavigate={() => onOpenChange(false)}
+                              />
+                            ) : null}
+                          </TableCell>
+                        ) : null}
+                        <TableCell className="py-2.5">
+                          {d.itemCode ? (
+                            <ItemShortIdChip
+                              orderId={o.id}
+                              orderItemId={d.itemId ?? null}
+                              shortId={d.itemCode}
+                              link={links}
+                              onNavigate={() => onOpenChange(false)}
+                            />
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="min-w-[8rem] py-2.5 text-sm">
+                          <span className="block font-medium leading-snug">
+                            {d.service ?? t(`payroll.statement.work.roles.${d.role}`)}
+                          </span>
+                          {d.service ? (
+                            // Menejer ham yuvadi, ham qadoqlaydi — ish turi kerak.
+                            <span className="text-xs text-muted-foreground">
+                              {t(`payroll.statement.work.roles.${d.role}`)}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">
+                              {t('payroll.statement.workDialog.orderTotal')}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="py-2.5 text-sm">
+                          <DimensionCell text={dims(d)} />
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap py-2.5 text-right">
+                          <Badge variant="muted" className="rounded-md px-2 py-0.5 font-normal tabular-nums">
+                            {formatNumber(pct)}%
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap py-2.5 text-right tabular-nums">
+                          {d.service ? (
+                            <>
+                              <span className="font-medium">{formatNumber(d.measure * d.share)}</span>
+                              {unit ? <span className="ml-1 text-xs text-muted-foreground">{unit}</span> : null}
+                            </>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap py-2.5 text-xs tabular-nums text-muted-foreground">
+                          {d.completedAt ? formatDateTime(d.completedAt) : '—'}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap py-2.5">
+                          <PayAmountWithCalc earned={Math.round(d.amount)} calc={workDetailFormula(d, fmt) || null} />
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="flex shrink-0 items-baseline justify-between gap-3 border-t border-border px-4 py-3 text-sm sm:px-6">
+          <span className="text-muted-foreground">
+            {t('reports.workforce.linesCount', { count: rows.length })}
+          </span>
+          <span className="font-semibold tabular-nums">{money(total)}</span>
+        </div>
       </DialogContent>
     </Dialog>
   );
