@@ -1947,11 +1947,11 @@ export const uzLatn = {
     },
   },
   payrollSettings: {
-    workOnlyPayout: 'Dona yoki foizga ishlaydiganlarga',
-    payoutSchedule: 'Ish haqi qachon beriladi',
-    payoutScheduleHint: 'Kunlik ishchilarga — har kuni, oylik oluvchilarga — oyda bir marta. «Bugun to‘lanadi» ro‘yxati shunga qarab tuziladi. Pul miqdoriga ta’sir qilmaydi.',
-    payoutWeekday: 'Haftada bir beriladiganlarga — qaysi kuni',
-    payoutDay: 'Oyda bir beriladiganlarga — nechanchi sanada',
+    workOnlyPayout: 'Ish bo‘yicha haq oluvchilarga',
+    payoutSchedule: 'To‘lov kunlari',
+    payoutScheduleHint: 'Oylik xodimlarga pul oyda bir marta, belgilangan sanada beriladi; kunlik xodimlarga — istalgan kuni. «Bugun to‘lanadi» ro‘yxati shu jadval bo‘yicha tuziladi.',
+    payoutWeekday: 'Haftalik to‘lov kuni',
+    payoutDay: 'Oylik to‘lov sanasi',
     dayOfMonthSuffix: '-sana',
     payoutDayClampHint: '31 tanlansa, 30 kunlik oylarda oyning oxirgi kuni beriladi.',
     weekday: {
@@ -2054,19 +2054,26 @@ export const uzLatn = {
     openAccounts: 'Xodim hisoblari',
   },
   compensationPlan: {
-    payoutRhythm: 'Pul qachon beriladi',
-    payoutRhythmHint: 'Maosh turidan kelib chiqadi — xodimga alohida sozlanmaydi.',
-    rhythmNextDay: 'Keyingi to‘lov kuni: {{date}}',
+    payoutRhythm: 'To‘lov jadvali',
     rhythm: {
       daily: 'Istalgan kuni',
       weekly: 'Haftada bir marta',
       semi_monthly: 'Oyda ikki marta',
       monthly: 'Oyda bir marta',
     },
-    rhythmBy: {
-      daily: 'Kunlik maosh — pul istalgan kuni beriladi: har kuni yoki bir necha kunligi birdan.',
-      monthly: 'Oylik — pul oyda bir marta, to‘lov kunida beriladi. Undan oldin berilgan pul — avans, oylikdan ushlab qolinadi.',
-      work: 'Faqat ish bo‘yicha — korxona sozlamasi: {{rhythm}} (Sozlamalar → Ish haqi).',
+    schedule: {
+      next: 'Keyingi to‘lov',
+      headline: {
+        daily: 'Istalgan kuni',
+        weekly: 'Har hafta · {{weekday}}',
+        semi_monthly: 'Oyda ikki marta · 15-sana va oy oxiri',
+        monthly: 'Oyda bir marta · har oyning {{day}}-sanasi',
+      },
+      explain: {
+        daily: 'Ishlagan kunlari uchun — har kuni yoki bir necha kunligi birdan.',
+        monthly: 'To‘lov kunidan oldin berilgan pul avans hisoblanadi va oylikdan ushlab qolinadi.',
+        work: 'Ish bo‘yicha haq oluvchilar jadvali — Sozlamalar → Ish haqi.',
+      },
     },
     title: 'Ish haqi rejasi',
     open: 'Ish haqi rejasi',

@@ -1931,11 +1931,11 @@ export const en: TranslationSchema = {
     },
   },
   payrollSettings: {
-    workOnlyPayout: 'Piece-rate or percentage workers',
-    payoutSchedule: 'When wages are paid',
-    payoutScheduleHint: 'Daily workers — every day, salaried — once a month. The Due today list follows this. It does not change any amount.',
-    payoutWeekday: 'Paid weekly — on which day',
-    payoutDay: 'Paid monthly — on which date',
+    workOnlyPayout: 'Piece-rate workers',
+    payoutSchedule: 'Payout days',
+    payoutScheduleHint: 'Salaried staff are paid once a month on the set date; daily staff — any day. The Due today list follows this schedule.',
+    payoutWeekday: 'Weekly payout day',
+    payoutDay: 'Salary payout date',
     dayOfMonthSuffix: 'date',
     payoutDayClampHint: 'If you pick 31, 30-day months pay on their last day.',
     weekday: {
@@ -2038,19 +2038,26 @@ export const en: TranslationSchema = {
     openAccounts: 'Worker accounts',
   },
   compensationPlan: {
-    payoutRhythm: 'When the money is handed over',
-    payoutRhythmHint: 'Follows the pay type — not set per employee.',
-    rhythmNextDay: 'Next payout: {{date}}',
+    payoutRhythm: 'Payout schedule',
     rhythm: {
       daily: 'Any day',
       weekly: 'Once a week',
       semi_monthly: 'Twice a month',
       monthly: 'Once a month',
     },
-    rhythmBy: {
-      daily: 'Daily wage — money can be handed over any day: daily or several days at once.',
-      monthly: 'Monthly salary — paid once a month on payday. Money given earlier is an advance, deducted from the salary.',
-      work: 'Work only — company setting: {{rhythm}} (Settings → Payroll).',
+    schedule: {
+      next: 'Next payout',
+      headline: {
+        daily: 'Any day',
+        weekly: 'Every week · {{weekday}}',
+        semi_monthly: 'Twice a month · 15th and month end',
+        monthly: 'Once a month · on day {{day}}',
+      },
+      explain: {
+        daily: 'For days worked — daily or several days at once.',
+        monthly: 'Money given before payday is an advance and is deducted from the salary.',
+        work: 'Schedule for piece-rate workers — Settings → Payroll.',
+      },
     },
     title: 'Compensation plan',
     open: 'Compensation',

@@ -59,7 +59,7 @@ describe("to'lov ritmi (web/mobil ko'zgusi)", () => {
       'utf8',
     );
     expect(dialog).not.toMatch(/payoutRhythm:|PAYOUT_RHYTHMS/);
-    expect(dialog).toMatch(/compensationPlan\.rhythmBy\./);
+    expect(dialog).toMatch(/compensationPlan\.schedule\.headline/);
   });
 
   it('keyingi to‘lov kuni topiladi (bugun ham bo‘lishi mumkin)', () => {

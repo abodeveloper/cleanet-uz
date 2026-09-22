@@ -96,7 +96,7 @@ const EMPTY: FormState = {
   operatorMinOrderAmount: '',
   payoutWeekday: '1',
   payoutDay: '5',
-  workOnlyPayoutRhythm: 'monthly',
+  workOnlyPayoutRhythm: 'weekly',
   rewashPenaltyMode: 'per_return',
   rewashPenaltyEnabled: false,
   rewashPenaltyFixed: '',
@@ -134,7 +134,7 @@ function formFromSettings(settings: PayrollSettings): FormState {
       settings.workOnlyPayoutRhythm &&
       settings.workOnlyPayoutRhythm !== 'on_demand'
         ? settings.workOnlyPayoutRhythm
-        : 'monthly',
+        : 'weekly',
     rewashPenaltyEnabled: settings.rewashPenaltyEnabled ?? false,
     rewashPenaltyFixed: normalizeNumberInputValue(settings.rewashPenaltyFixed),
     rewashFreeQuota: normalizeNumberInputValue(
@@ -687,9 +687,10 @@ export function PayrollRatesTab() {
         </CardContent>
       </Card>
 
-      {/* TO'LOV KUNI — korxonada, RITM esa xodim rejasida. Bir sexda
-          odatda bitta to'lov kuni bo'ladi; uni har bir xodimga qayta
-          yozdirish bekorga ish bo'lardi. */}
+      {/* TO'LOV KUNLARI — korxonada. Kimga qachon pul berilishi maosh
+          turidan: oylik — shu sanada, kunlik — istalgan kuni, ish bo'yicha
+          haq oluvchilar — shu yerdagi jadval (default haftada bir marta,
+          dushanba). Hafta kuni faqat haftalik jadval tanlanganda kerak. */}
       <Card>
         <SectionHeader
           icon={CalendarClock}
@@ -699,8 +700,16 @@ export function PayrollRatesTab() {
         <CardContent>
           <SettingsPanel>
             <div className="divide-y divide-border/50 dark:divide-white/10">
-              {/* Kunlik va oylik xodimda javob tabiiy (har kuni / oyda bir),
-                  «faqat ish» xodimida esa korxonaga qarab har xil. */}
+              <SettingsFieldRow
+                label={t('payrollSettings.payoutDay')}
+                hint={t('payrollSettings.payoutDayClampHint')}
+              >
+                <RateInput
+                  value={form.payoutDay}
+                  onChange={(v) => set({ payoutDay: v })}
+                  suffix={t('payrollSettings.dayOfMonthSuffix')}
+                />
+              </SettingsFieldRow>
               <SettingsFieldRow label={t('payrollSettings.workOnlyPayout')}>
                 <Select
                   value={form.workOnlyPayoutRhythm}
@@ -720,34 +729,26 @@ export function PayrollRatesTab() {
                   </SelectContent>
                 </Select>
               </SettingsFieldRow>
-              <SettingsFieldRow label={t('payrollSettings.payoutWeekday')}>
-                <Select
-                  value={form.payoutWeekday}
-                  onValueChange={(v) => set({ payoutWeekday: v })}
-                >
-                  <SelectTrigger className="w-44">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[1, 2, 3, 4, 5, 6, 7].map((d) => (
-                      <SelectItem key={d} value={String(d)}>
-                        {t(`payrollSettings.weekday.${d}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </SettingsFieldRow>
-              <SettingsFieldRow label={t('payrollSettings.payoutDay')}>
-                <RateInput
-                  value={form.payoutDay}
-                  onChange={(v) => set({ payoutDay: v })}
-                  suffix={t('payrollSettings.dayOfMonthSuffix')}
-                />
-              </SettingsFieldRow>
+              {form.workOnlyPayoutRhythm === 'weekly' ? (
+                <SettingsFieldRow label={t('payrollSettings.payoutWeekday')}>
+                  <Select
+                    value={form.payoutWeekday}
+                    onValueChange={(v) => set({ payoutWeekday: v })}
+                  >
+                    <SelectTrigger className="w-44">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[1, 2, 3, 4, 5, 6, 7].map((d) => (
+                        <SelectItem key={d} value={String(d)}>
+                          {t(`payrollSettings.weekday.${d}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </SettingsFieldRow>
+              ) : null}
             </div>
-            <p className="px-4 pb-3 text-xs leading-relaxed text-muted-foreground">
-              {t('payrollSettings.payoutDayClampHint')}
-            </p>
           </SettingsPanel>
         </CardContent>
       </Card>

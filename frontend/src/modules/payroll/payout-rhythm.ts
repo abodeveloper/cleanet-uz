@@ -53,7 +53,8 @@ export function resolvePayoutRhythm(input: {
   if (input.wageType === 'daily') return 'daily';
   if (input.wageType === 'monthly') return 'monthly';
   const workOnly = input.workOnlyRhythm;
-  return workOnly && workOnly !== 'on_demand' ? workOnly : 'monthly';
+  // Sozlanmagan korxona — haftada bir marta (backend bilan bir xil).
+  return workOnly && workOnly !== 'on_demand' ? workOnly : 'weekly';
 }
 
 const DAY_KEY = /^(\d{4})-(\d{2})-(\d{2})$/;

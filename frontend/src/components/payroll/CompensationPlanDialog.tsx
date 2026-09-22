@@ -855,39 +855,40 @@ export function CompensationPlanDialog({
                 </Panel>
               ) : null}
 
-              {/* PUL QACHON BERILADI — tanlov EMAS, maosh turining natijasi:
+              {/* TO'LOV JADVALI — tanlov emas, maosh turining natijasi:
                   kunlik — istalgan kuni, oylik — oyda bir marta (undan
-                  oldingisi avans), faqat ish — korxona sozlamasi. Ilgari
-                  bu yerda ritm tanlovi turardi va oylikchiga «Har kuni»
-                  qo'yish mumkin edi — foydalanuvchi buni ma'nosiz deb
-                  ko'rsatgan. */}
+                  oldingisi avans), ish bo'yicha — korxona jadvali. */}
               <Panel>
-                <PanelHead
-                  icon={CalendarClock}
-                  title={t('compensationPlan.payoutRhythm')}
-                  hint={t('compensationPlan.payoutRhythmHint')}
-                />
-                <div className="space-y-2 px-4 py-3.5">
-                  <p className="text-sm leading-relaxed">
-                    {form.wageType === 'none'
-                      ? t('compensationPlan.rhythmBy.work', {
-                          rhythm: effectiveRhythm
-                            ? t(`compensationPlan.rhythm.${effectiveRhythm}`).toLowerCase()
-                            : '',
-                        })
-                      : form.wageType === 'daily'
-                        ? t('compensationPlan.rhythmBy.daily')
-                        : t('compensationPlan.rhythmBy.monthly')}
-                  </p>
-                  {/* KEYINGI to'lov kuni — ritm nomi yolg'iz turganda
-                      («Oyda bir marta») odam korxona qaysi kunni
-                      tanlaganini eslab qolishi kerak bo'lardi. */}
-                  {nextRhythmDay ? (
-                    <p className="text-xs text-muted-foreground">
-                      {t('compensationPlan.rhythmNextDay', {
-                        date: formatDateAbsolute(nextRhythmDay),
-                      })}
+                <PanelHead icon={CalendarClock} title={t('compensationPlan.payoutRhythm')} />
+                <div className="flex items-center gap-4 px-4 py-4">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="text-[15px] font-semibold leading-snug tracking-tight">
+                      {effectiveRhythm
+                        ? t(`compensationPlan.schedule.headline.${effectiveRhythm}`, {
+                            weekday: t(
+                              `payrollSettings.weekday.${companySettings?.payoutWeekday ?? 1}`,
+                            ).toLowerCase(),
+                            day: companySettings?.payoutDay ?? 5,
+                          })
+                        : ''}
                     </p>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {form.wageType === 'none'
+                        ? t('compensationPlan.schedule.explain.work')
+                        : effectiveRhythm === 'daily'
+                          ? t('compensationPlan.schedule.explain.daily')
+                          : t('compensationPlan.schedule.explain.monthly')}
+                    </p>
+                  </div>
+                  {nextRhythmDay && effectiveRhythm !== 'daily' ? (
+                    <div className="shrink-0 rounded-xl border border-primary/25 bg-primary/5 px-3.5 py-2 text-right">
+                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                        {t('compensationPlan.schedule.next')}
+                      </p>
+                      <p className="text-sm font-semibold tabular-nums text-primary">
+                        {formatDateAbsolute(nextRhythmDay)}
+                      </p>
+                    </div>
                   ) : null}
                 </div>
               </Panel>

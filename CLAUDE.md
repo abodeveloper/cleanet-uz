@@ -1084,14 +1084,16 @@ Ish haqida uch tushuncha bor; ularni aralashtirmang:
 |---|---|
 | Kunlik | istalgan kuni — har kuni yoki 2–3 kunligi birdan |
 | Oylik (va oylik + ish) | oyda bir marta, korxona to'lov kunida (`payout_day`). Undan OLDIN berilgan pul — **AVANS** |
-| Faqat ish (dona/foiz) | KORXONA sozlamasi — `payroll_settings.work_only_payout_rhythm` |
+| Faqat ish (dona/foiz) | KORXONA sozlamasi — `payroll_settings.work_only_payout_rhythm`; yangi korxonada **haftada bir marta, dushanba** (migratsiya `1792100000000-WorkOnlyPayoutWeeklyDefault`, mavjud korxona tanlovi tegilmaydi) |
 
 **Xodimga qo'lda ritm tanlovi OLIB TASHLANDI.** Ilgari reja oynasida
 «Odatdagidek / Har kuni / Haftada …» turardi: oylikchiga «Har kuni»
 qo'yish mumkin edi. Foydalanuvchi: «oylik xodimga kunlik pul
 berolmayman-ku — avans berishim mumkin, lekin bu ishlagan puli emas».
-Endi oynada tanlov yo'q, faqat maosh turidan chiqadigan matn
-(`compensationPlan.rhythmBy.*`); DTO'da `payoutRhythm` yo'q (so'rovda
+Endi oynada tanlov yo'q — «To'lov jadvali» bloki: jadval nomi
+(«Har hafta · dushanba», «Oyda bir marta · har oyning 5-sanasi»),
+qisqa izoh va «Keyingi to'lov» sanasi (`compensationPlan.schedule.*`).
+«Alohida sozlanmaydi» kabi texnik gap ekranda YO'Q; DTO'da `payoutRhythm` yo'q (so'rovda
 kelsa 400), `compensation_plans.payout_rhythm` ustuni O'QILMAYDI
 (migratsiya `1792090000000-PayoutRhythmFromWageType` tozalagan; undan
 oldingi `1792050000000-PayoutRhythmByWageType` `on_demand` ni tozalagan).

@@ -88,7 +88,7 @@ describe("to'lov ritmi", () => {
           wageType: 'none',
           workOnlyRhythm: null,
         }),
-      ).toBe(PayoutRhythm.MONTHLY);
+      ).toBe(PayoutRhythm.WEEKLY);
     });
 
     it('xodimga alohida ritm YO‘Q — oylikchiga «har kuni» qo‘yib bo‘lmaydi', () => {

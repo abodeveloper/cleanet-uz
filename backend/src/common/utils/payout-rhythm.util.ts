@@ -90,9 +90,10 @@ export function resolvePayoutRhythm(input: {
   if (input.wageType === 'daily') return PayoutRhythm.DAILY;
   if (input.wageType === 'monthly') return PayoutRhythm.MONTHLY;
   const workOnly = input.workOnlyRhythm;
+  // Sozlanmagan korxona — haftada bir marta (entity defaulti bilan bir xil).
   return workOnly && workOnly !== PayoutRhythm.ON_DEMAND
     ? workOnly
-    : PayoutRhythm.MONTHLY;
+    : PayoutRhythm.WEEKLY;
 }
 
 /** Shu kuni to'lov kutiladimi. */

@@ -138,9 +138,8 @@ export class PayrollSettings extends BaseTenantEntity {
 
   // --- To'lov jadvali (kim qachon oladi — ritm XODIMDA) ---
   //
-  // Ritm xodim rejasida (`compensation_plans.payout_rhythm`), KUN esa
-  // korxonada: bir sexda odatda bitta to'lov kuni bo'ladi va uni har bir
-  // xodimga qayta yozdirish bekorga ish bo'lardi.
+  // Ritm maosh turidan (`resolvePayoutRhythm`), KUN esa korxonada: bir
+  // sexda odatda bitta to'lov kuni bo'ladi.
 
   /** Haftalik ritm uchun: 1 = dushanba … 7 = yakshanba. */
   @Column({ name: 'payout_weekday', type: 'int', default: 1 })
@@ -151,17 +150,17 @@ export class PayrollSettings extends BaseTenantEntity {
   payoutDay: number;
 
   /**
-   * «Faqat ish» (dona/foiz) xodimlariga pul qachon beriladi — ritmi
-   * «Maosh turiga qarab» qoldirilgan xodimlar uchun. Kunlik va oylikda
-   * javob tabiiy (har kuni / oyda bir), bu yerda esa korxonaga qarab
-   * har xil. Default `monthly` — bugungi xatti-harakat.
+   * «Faqat ish» (dona/foiz) xodimlariga pul qachon beriladi. Kunlik va
+   * oylikda javob tabiiy (istalgan kuni / oyda bir), bu yerda esa
+   * korxonaga qarab har xil. Default — HAFTADA BIR MARTA (`payout_weekday`,
+   * dushanba): ishbay ishlaydigan odam pulini oy oxirigacha kutmaydi.
    */
   @Column({
     name: 'work_only_payout_rhythm',
     type: 'enum',
     enum: PayoutRhythm,
     enumName: 'payroll_settings_work_only_payout_rhythm_enum',
-    default: PayoutRhythm.MONTHLY,
+    default: PayoutRhythm.WEEKLY,
   })
   workOnlyPayoutRhythm: PayoutRhythm;
 
