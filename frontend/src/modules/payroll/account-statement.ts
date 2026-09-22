@@ -226,7 +226,7 @@ export interface AccountStatement {
   pendingWork?: { total: number; orders: PendingWorkOrder[] } | null;
   /** Pul qachon beriladi — server hisoblaydi (ritm + keyingi kun). */
   payout?: {
-    rhythm: 'daily' | 'weekly' | 'semi_monthly' | 'monthly';
+    rhythm: 'daily' | 'weekly' | 'monthly';
     nextDay: string | null;
   } | null;
   workerId: string;

@@ -2042,7 +2042,6 @@ export const ru: TranslationSchema = {
     rhythm: {
       daily: 'В любой день',
       weekly: 'Раз в неделю',
-      semi_monthly: 'Два раза в месяц',
       monthly: 'Раз в месяц',
     },
     schedule: {
@@ -2050,7 +2049,6 @@ export const ru: TranslationSchema = {
       headline: {
         daily: 'В любой день',
         weekly: 'Каждую неделю · {{weekday}}',
-        semi_monthly: 'Два раза в месяц · 15-го и в конце месяца',
         monthly: 'Раз в месяц · {{day}}-го числа',
       },
       explain: {

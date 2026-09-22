@@ -1,4 +1,4 @@
-import { PayoutRhythm } from '../enums';
+import { PayoutRhythm, SELECTABLE_PAYOUT_RHYTHMS } from '../enums';
 import {
   clampDayOfMonth,
   DEFAULT_PAYOUT_SCHEDULE,
@@ -33,17 +33,13 @@ describe("to'lov ritmi", () => {
       ).toBe(false);
     });
 
-    it('oyda ikki marta — 15-kun va oyning OXIRGI kuni', () => {
-      expect(isPayoutDue(PayoutRhythm.SEMI_MONTHLY, '2026-09-15')).toBe(true);
-      expect(isPayoutDue(PayoutRhythm.SEMI_MONTHLY, '2026-09-30')).toBe(true);
-      expect(isPayoutDue(PayoutRhythm.SEMI_MONTHLY, '2026-09-29')).toBe(false);
-    });
-
-    it('qisqa oyda yakuniy to‘lov kuni YO‘QOLMAYDI', () => {
-      // Qattiq 30/31 yozilsa fevralda ikkinchi to'lov hech qachon kelmasdi.
-      expect(isPayoutDue(PayoutRhythm.SEMI_MONTHLY, '2026-02-28')).toBe(true);
-      expect(isPayoutDue(PayoutRhythm.SEMI_MONTHLY, '2024-02-29')).toBe(true);
-      expect(isPayoutDue(PayoutRhythm.SEMI_MONTHLY, '2024-02-28')).toBe(false);
+    it('«oyda ikki marta» yo‘q — eski qiymat oyda bir marta deb o‘qiladi', () => {
+      expect(isPayoutDue(PayoutRhythm.SEMI_MONTHLY, '2026-09-15')).toBe(false);
+      expect(isPayoutDue(PayoutRhythm.SEMI_MONTHLY, '2026-09-05')).toBe(true);
+      expect(
+        resolvePayoutRhythm({ wageType: 'none', workOnlyRhythm: PayoutRhythm.SEMI_MONTHLY }),
+      ).toBe(PayoutRhythm.MONTHLY);
+      expect(SELECTABLE_PAYOUT_RHYTHMS).not.toContain(PayoutRhythm.SEMI_MONTHLY);
     });
 
     it('oylik — tanlangan kunda', () => {

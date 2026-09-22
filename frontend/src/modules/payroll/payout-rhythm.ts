@@ -31,14 +31,10 @@ export const DEFAULT_PAYOUT_SCHEDULE: PayoutSchedule = {
  * Ritmlar ro'yxati — faqat KORXONA sozlamasida («faqat ish» xodimlari
  * uchun). Xodimga alohida ritm tanlanmaydi. Eski `on_demand` yo'q.
  */
-export const PAYOUT_RHYTHMS: SelectablePayoutRhythm[] = [
-  'daily',
-  'weekly',
-  'semi_monthly',
-  'monthly',
-];
+export const PAYOUT_RHYTHMS: SelectablePayoutRhythm[] = ['daily', 'weekly', 'monthly'];
 
-export type SelectablePayoutRhythm = Exclude<PayoutRhythm, 'on_demand'>;
+/** Eski `on_demand` va «oyda ikki marta» (`semi_monthly`) tanlanmaydi. */
+export type SelectablePayoutRhythm = Exclude<PayoutRhythm, 'on_demand' | 'semi_monthly'>;
 
 /**
  * Xodimning ritmi — backend `resolvePayoutRhythm` ning ko'zgusi. FAQAT
@@ -53,6 +49,8 @@ export function resolvePayoutRhythm(input: {
   if (input.wageType === 'daily') return 'daily';
   if (input.wageType === 'monthly') return 'monthly';
   const workOnly = input.workOnlyRhythm;
+  // Eski «oyda ikki marta» — oyda bir marta.
+  if (workOnly === 'semi_monthly') return 'monthly';
   // Sozlanmagan korxona — haftada bir marta (backend bilan bir xil).
   return workOnly && workOnly !== 'on_demand' ? workOnly : 'weekly';
 }
@@ -103,10 +101,7 @@ export function isPayoutDue(
       return true;
     case 'weekly':
       return isoWeekdayOfKey(dayKey) === schedule.weekday;
-    case 'semi_monthly':
-      // Oxirgi kun ataylab qattiq 30/31 emas: qisqa oyda yakuniy to'lov
-      // kuni umuman kelmasdi.
-      return p.d === 15 || p.d === daysInMonthOfKey(dayKey);
+    case 'semi_monthly': // eski qiymat — oyda bir marta
     case 'monthly':
       return p.d === clampDayOfMonth(schedule.dayOfMonth, dayKey);
     default:

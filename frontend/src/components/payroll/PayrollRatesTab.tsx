@@ -131,10 +131,13 @@ function formFromSettings(settings: PayrollSettings): FormState {
     payoutWeekday: String(settings.payoutWeekday ?? 1),
     payoutDay: String(settings.payoutDay ?? 5),
     workOnlyPayoutRhythm:
-      settings.workOnlyPayoutRhythm &&
-      settings.workOnlyPayoutRhythm !== 'on_demand'
-        ? settings.workOnlyPayoutRhythm
-        : 'weekly',
+      // Eski «oyda ikki marta» — oyda bir marta (backend bilan bir xil).
+      settings.workOnlyPayoutRhythm === 'semi_monthly'
+        ? 'monthly'
+        : settings.workOnlyPayoutRhythm &&
+            settings.workOnlyPayoutRhythm !== 'on_demand'
+          ? settings.workOnlyPayoutRhythm
+          : 'weekly',
     rewashPenaltyEnabled: settings.rewashPenaltyEnabled ?? false,
     rewashPenaltyFixed: normalizeNumberInputValue(settings.rewashPenaltyFixed),
     rewashFreeQuota: normalizeNumberInputValue(

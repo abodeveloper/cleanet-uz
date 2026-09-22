@@ -2042,7 +2042,6 @@ export const en: TranslationSchema = {
     rhythm: {
       daily: 'Any day',
       weekly: 'Once a week',
-      semi_monthly: 'Twice a month',
       monthly: 'Once a month',
     },
     schedule: {
@@ -2050,7 +2049,6 @@ export const en: TranslationSchema = {
       headline: {
         daily: 'Any day',
         weekly: 'Every week · {{weekday}}',
-        semi_monthly: 'Twice a month · 15th and month end',
         monthly: 'Once a month · on day {{day}}',
       },
       explain: {

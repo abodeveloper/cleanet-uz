@@ -2054,7 +2054,6 @@ export const uzCyrl: TranslationSchema = {
     rhythm: {
       daily: 'Исталган куни',
       weekly: 'Ҳафтада бир марта',
-      semi_monthly: 'Ойда икки марта',
       monthly: 'Ойда бир марта',
     },
     schedule: {
@@ -2062,7 +2061,6 @@ export const uzCyrl: TranslationSchema = {
       headline: {
         daily: 'Исталган куни',
         weekly: 'Ҳар ҳафта · {{weekday}}',
-        semi_monthly: 'Ойда икки марта · 15-сана ва ой охири',
         monthly: 'Ойда бир марта · ҳар ойнинг {{day}}-санаси',
       },
       explain: {

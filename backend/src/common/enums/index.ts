@@ -741,7 +741,12 @@ export enum PayoutRhythm {
   DAILY = 'daily',
   /** Haftada bir — korxona tanlagan kunda (`payout_weekday`). */
   WEEKLY = 'weekly',
-  /** Oyda ikki marta: 15-kun va oyning oxirgi kuni (avans + yakuniy). */
+  /**
+   * @deprecated Tanlanmaydi. «Oyda ikki marta» olib tashlandi: oylikchiga
+   * pul oyda BIR marta beriladi, undan oldingisi — avans (alohida
+   * tushuncha), ya'ni «15-kun avans» ritm emas. Qiymat Postgres enum'ida
+   * qoladi va o'qishda «oyda bir marta» deb talqin qilinadi.
+   */
   SEMI_MONTHLY = 'semi_monthly',
   /** Oyda bir — korxona tanlagan kunda (`payout_day`). */
   MONTHLY = 'monthly',
@@ -757,13 +762,12 @@ export enum PayoutRhythm {
 }
 
 /**
- * Sozlamada tanlash mumkin bo'lgan ritmlar. Xodim rejasida bundan
- * tashqari `null` ham bor — «Maosh turiga qarab» (default).
+ * Korxona sozlamasida («ish bo'yicha haq oluvchilar» jadvali) tanlash
+ * mumkin bo'lgan ritmlar. Xodimga alohida ritm tanlanmaydi.
  */
 export const SELECTABLE_PAYOUT_RHYTHMS: PayoutRhythm[] = [
   PayoutRhythm.DAILY,
   PayoutRhythm.WEEKLY,
-  PayoutRhythm.SEMI_MONTHLY,
   PayoutRhythm.MONTHLY,
 ];
 

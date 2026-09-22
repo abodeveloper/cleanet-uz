@@ -2058,7 +2058,6 @@ export const uzLatn = {
     rhythm: {
       daily: 'Istalgan kuni',
       weekly: 'Haftada bir marta',
-      semi_monthly: 'Oyda ikki marta',
       monthly: 'Oyda bir marta',
     },
     schedule: {
@@ -2066,7 +2065,6 @@ export const uzLatn = {
       headline: {
         daily: 'Istalgan kuni',
         weekly: 'Har hafta · {{weekday}}',
-        semi_monthly: 'Oyda ikki marta · 15-sana va oy oxiri',
         monthly: 'Oyda bir marta · har oyning {{day}}-sanasi',
       },
       explain: {

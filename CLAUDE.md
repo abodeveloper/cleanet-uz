@@ -1120,7 +1120,10 @@ Serverda maosh turi `resolveRates` dan olinadi — hisob-kitob bilan bir
 manba. Qaror KALENDAR kuni (`YYYY-MM-DD`) ustida — `new Date()` dan hafta
 kuni olinsa mintaqa javobni o'zgartirardi.
 
-- `semi_monthly` — 15-kun va oyning OXIRGI kuni (fevralda ham kelsin).
+- «Oyda ikki marta» (`semi_monthly`) OLIB TASHLANDI: oylikchiga pul oyda
+  BIR marta, undan oldingisi — avans (alohida tushuncha, ritm emas). Enum
+  qiymati qoladi, o'qishda «oyda bir marta»; migratsiya
+  `1792110000000-DropSemiMonthlyPayout` sozlamani `monthly` ga o'tkazgan.
 - `monthly` — 31 tanlansa qisqa oyda oxirgi kunga qisiladi.
 - Jadval KUNI korxonada (`payout_weekday` / `payout_day`).
 

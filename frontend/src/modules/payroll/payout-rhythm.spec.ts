@@ -30,11 +30,13 @@ describe("to'lov ritmi (web/mobil ko'zgusi)", () => {
     ).toBe(false);
   });
 
-  it('oyda ikki marta — 15 va oyning oxirgi kuni', () => {
-    expect(isPayoutDue('semi_monthly', '2026-09-15')).toBe(true);
-    expect(isPayoutDue('semi_monthly', '2026-09-30')).toBe(true);
-    expect(isPayoutDue('semi_monthly', '2026-02-28')).toBe(true);
-    expect(isPayoutDue('semi_monthly', '2026-09-29')).toBe(false);
+  it('«oyda ikki marta» yo‘q — tanlovda ham, o‘qishda ham oyda bir marta', () => {
+    expect(PAYOUT_RHYTHMS).not.toContain('semi_monthly' as never);
+    expect(isPayoutDue('semi_monthly', '2026-09-15')).toBe(false);
+    expect(isPayoutDue('semi_monthly', '2026-09-05')).toBe(true);
+    expect(resolvePayoutRhythm({ wageType: 'none', workOnlyRhythm: 'semi_monthly' })).toBe(
+      'monthly',
+    );
   });
 
   it('oylik 31-kun qisqa oyda oxirgi kunga qisiladi', () => {

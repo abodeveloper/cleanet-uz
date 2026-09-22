@@ -90,6 +90,8 @@ export function resolvePayoutRhythm(input: {
   if (input.wageType === 'daily') return PayoutRhythm.DAILY;
   if (input.wageType === 'monthly') return PayoutRhythm.MONTHLY;
   const workOnly = input.workOnlyRhythm;
+  // Eski «oyda ikki marta» — oyda bir marta.
+  if (workOnly === PayoutRhythm.SEMI_MONTHLY) return PayoutRhythm.MONTHLY;
   // Sozlanmagan korxona — haftada bir marta (entity defaulti bilan bir xil).
   return workOnly && workOnly !== PayoutRhythm.ON_DEMAND
     ? workOnly
@@ -110,10 +112,7 @@ export function isPayoutDue(
       return true;
     case PayoutRhythm.WEEKLY:
       return isoWeekdayOfKey(dayKey) === normalizeWeekday(schedule.weekday);
-    case PayoutRhythm.SEMI_MONTHLY:
-      // Avans + yakuniy. Oxirgi kun ataylab qattiq 30/31 emas: qisqa oyda
-      // yakuniy to'lov kuni yo'qolib qolardi.
-      return p.d === 15 || p.d === daysInMonthOfKey(dayKey);
+    case PayoutRhythm.SEMI_MONTHLY: // eski qiymat — oyda bir marta
     case PayoutRhythm.MONTHLY:
       return p.d === clampDayOfMonth(schedule.dayOfMonth, dayKey);
     default:
