@@ -1043,7 +1043,9 @@ function HeroFact({
   return (
     <div
       className={cn(
-        'flex min-w-0 flex-col gap-2.5 rounded-xl border bg-card px-3.5 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]',
+        // Yorliq TEPADA, qiymat PASTDA — uchala kartochkada qiymatlar bitta
+        // chiziqda turadi (baland kartochkada ham).
+        'flex min-h-[5.5rem] min-w-0 flex-col justify-between gap-3 rounded-xl border bg-card px-3.5 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]',
         accent ? 'border-primary/35 bg-primary/5' : 'border-border/60',
       )}
     >
@@ -1058,7 +1060,7 @@ function HeroFact({
         </div>
         {action}
       </div>
-      <div className="min-w-0">{children}</div>
+      <div className="mt-auto min-w-0">{children}</div>
     </div>
   );
 }
