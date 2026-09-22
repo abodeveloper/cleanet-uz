@@ -53,7 +53,10 @@ services:
 
   web:
     build:
-      context: ../frontend
+      # Repo ildizi — frontend/Dockerfile'dagi izohga qarang: build ichidagi
+      # drift-guard testlari backend/ va mobile/ manba fayllarini o'qiydi.
+      context: ..
+      dockerfile: frontend/Dockerfile
     restart: unless-stopped
     environment:
       APP_DOMAIN: ${APP_DOMAIN}
