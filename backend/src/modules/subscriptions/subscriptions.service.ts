@@ -30,6 +30,7 @@ import { Company } from '../../entities/company.entity';
 import { SubscriptionInvoice } from '../../entities/subscription-invoice.entity';
 import {
   buildClickPaymentUrl,
+  encodeClickTransParam,
   nextClickPrepareId,
 } from '../click/click.util';
 import { CompaniesService } from '../companies/companies.service';
@@ -367,6 +368,8 @@ export class SubscriptionsService {
       periodStart: row.periodStart,
       periodEnd: row.periodEnd,
       note: row.note,
+      /** Click kabinetida `merchant_trans_id` AYNAN shu — UUID emas. */
+      clickTransParam: encodeClickTransParam(row.id),
       /** Click kabinetida tranzaksiyani shu bo'yicha qidiriladi. */
       clickTransId: row.externalId,
       prepareId: row.externalPrepareId,

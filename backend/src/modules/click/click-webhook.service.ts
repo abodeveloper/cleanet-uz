@@ -6,7 +6,7 @@ import { CompanyClickService } from './company-click.service';
 import {
   amountsMatch,
   ClickError,
-  isInvoiceTransId,
+  decodeClickTransParam,
   verifyClickSign,
   type ClickAction,
 } from './click.util';
@@ -69,7 +69,11 @@ export class ClickWebhookService {
   async handle(body: ClickWebhookBody): Promise<ClickWebhookResponse> {
     const action = Number(body.action) as ClickAction;
     const clickTransId = body.click_trans_id ?? '';
-    const merchantTransId = String(body.merchant_trans_id ?? '');
+    // XOM qiymat — imzo ham, javobdagi `merchant_trans_id` ham Click AYNAN
+    // nima yuborgan bo'lsa shu bo'yicha ketadi. Dekodlangani faqat QIDIRUV
+    // uchun: imzo o'zgartirilgan qiymat ustida hisoblansa har doim yiqilardi.
+    const transParam = String(body.merchant_trans_id ?? '');
+    const invoiceId = decodeClickTransParam(transParam);
     const amount = String(body.amount ?? '');
     const signTime = String(body.sign_time ?? '');
     const signString = String(body.sign_string ?? '');
@@ -77,12 +81,12 @@ export class ClickWebhookService {
     const merchantPrepareId = body.merchant_prepare_id;
 
     this.logger.log(
-      `Click webhook: action=${action} trans=${merchantTransId} amount=${amount} service=${serviceIdRaw}`,
+      `Click webhook: action=${action} trans=${transParam} id=${invoiceId ?? '—'} amount=${amount} service=${serviceIdRaw}`,
     );
 
     const base = {
       click_trans_id: clickTransId,
-      merchant_trans_id: merchantTransId,
+      merchant_trans_id: transParam,
     };
 
     if (action !== 0 && action !== 1) {
@@ -93,8 +97,8 @@ export class ClickWebhookService {
       };
     }
 
-    if (!isInvoiceTransId(merchantTransId)) {
-      this.logger.warn(`Click: noto'g'ri merchant_trans_id=${merchantTransId}`);
+    if (!invoiceId) {
+      this.logger.warn(`Click: noto'g'ri merchant_trans_id=${transParam}`);
       return {
         ...base,
         error: ClickError.USER_NOT_FOUND,
@@ -102,7 +106,7 @@ export class ClickWebhookService {
       };
     }
 
-    const target = await this.resolveTarget(merchantTransId, serviceIdRaw);
+    const target = await this.resolveTarget(invoiceId, serviceIdRaw);
     if (!target) {
       return {
         ...base,
@@ -124,7 +128,7 @@ export class ClickWebhookService {
         clickTransId: String(clickTransId),
         serviceId: String(target.serviceId),
         secretKey: target.secretKey,
-        merchantTransId,
+        merchantTransId: transParam,
         amount,
         action,
         signTime,
@@ -133,7 +137,7 @@ export class ClickWebhookService {
       signString,
     );
     if (!signOk) {
-      this.logger.warn(`Click imzo xato: id=${merchantTransId}`);
+      this.logger.warn(`Click imzo xato: id=${invoiceId}`);
       return {
         ...base,
         error: ClickError.SIGN_CHECK_FAILED,
@@ -145,14 +149,14 @@ export class ClickWebhookService {
       if (action === 0) {
         return this.preparePayment({
           clickTransId,
-          merchantTransId,
+          merchantTransId: transParam,
           amount,
           payment: target.payment,
         });
       }
       return this.completePayment({
         clickTransId,
-        merchantTransId,
+        merchantTransId: transParam,
         amount,
         merchantPrepareId,
         clickError: Number(body.error ?? 0),
@@ -163,13 +167,15 @@ export class ClickWebhookService {
     if (action === 0) {
       return this.prepareSubscription({
         clickTransId,
-        merchantTransId,
+        merchantTransId: transParam,
+        invoiceId,
         amount,
       });
     }
     return this.completeSubscription({
       clickTransId,
-      merchantTransId,
+      merchantTransId: transParam,
+      invoiceId,
       amount,
       merchantPrepareId,
       clickError: Number(body.error ?? 0),
@@ -374,11 +380,14 @@ export class ClickWebhookService {
 
   private async prepareSubscription(input: {
     clickTransId: string | number;
+    /** Click yuborgan xom qiymat — javobda aynan shu qaytadi. */
     merchantTransId: string;
+    /** Bizdagi invoice UUID'i — qidiruv shu bo'yicha. */
+    invoiceId: string;
     amount: string;
   }): Promise<ClickWebhookResponse> {
     const invoice = await this.subscriptions.findClickPendingInvoice(
-      input.merchantTransId,
+      input.invoiceId,
     );
     if (!invoice) {
       return {
@@ -414,13 +423,16 @@ export class ClickWebhookService {
 
   private async completeSubscription(input: {
     clickTransId: string | number;
+    /** Click yuborgan xom qiymat — javobda aynan shu qaytadi. */
     merchantTransId: string;
+    /** Bizdagi invoice UUID'i — qidiruv shu bo'yicha. */
+    invoiceId: string;
     amount: string;
     merchantPrepareId: string | number | undefined;
     clickError: number;
   }): Promise<ClickWebhookResponse> {
     const invoice = await this.subscriptions.findClickInvoice(
-      input.merchantTransId,
+      input.invoiceId,
     );
     if (!invoice) {
       return {

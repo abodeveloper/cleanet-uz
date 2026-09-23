@@ -31,7 +31,12 @@ export function buildClickMerchantAuthHeader(input: {
 }
 
 /**
- * `merchant_trans_id` (bizdagi payment UUID) bo‘yicha holat.
+ * `merchant_trans_id` bo‘yicha holat.
+ *
+ * Bu — havolada yuborilgan QISQA kalit (`encodeClickTransParam`), bizdagi
+ * UUID emas: Click parametrni 30 belgiga kesib saqlaydi, ya'ni UUID bilan
+ * so‘ralsa hech qachon topilmasdi.
+ *
  * Tarmoq/HTTP xatosida `null` — chaqiruvchi «noma’lum» deb qoladi.
  */
 export async function fetchClickPaymentStatusByMerchantTransId(input: {

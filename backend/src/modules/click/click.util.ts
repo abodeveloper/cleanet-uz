@@ -95,19 +95,88 @@ export function nextClickPrepareId(now: Date = new Date()): string {
   return String(Math.max(seconds, 1));
 }
 
+/**
+ * Click `merchant_trans_id` ning AMALDAGI chegarasi — **30 belgi**.
+ *
+ * Hujjatda yozilmagan, lekin production'da o'lchangan: 36 belgilik UUID
+ * yuborilganda Click kvitansiyasida `257777d1-f5b3-4b73-aebc-2e131b` (aynan
+ * 30) qoldi va Prepare bizga O'SHA kesilgan qiymat bilan keldi. Invoice
+ * topilmadi → biz -5 qaytardik → Click tranzaksiyani bekor qilib mijozga
+ * «-1907» ko'rsatdi. Ya'ni xato faqat karta tasdiqlangandan KEYIN, pul
+ * ushlangan paytda chiqardi.
+ */
+export const CLICK_TRANS_PARAM_MAX = 30;
+
+/**
+ * UUID → qisqa `transaction_param` (base36, eng ko'pi **25 belgi**).
+ *
+ * Kalit TESKARI o'giriladi, ya'ni bazaga ustun qo'shilmaydi: 128 bit base36 da
+ * 25 belgiga sig'adi va chegaradan 5 belgi zaxira qoladi. Chiziqcha ham
+ * tushadi — Click parametrni o'z tomonida qanday tozalashi noma'lum.
+ */
+export function encodeClickTransParam(id: string): string {
+  if (!isInvoiceTransId(id)) {
+    // Chaqiruvchi har doim entity UUID'ini beradi. Boshqa narsa kelsa
+    // jimgina kodlash mumkin emas: teskari o'girish boshqa qiymat berardi.
+    throw new Error(`Click transaction_param: UUID kutilgan, keldi: ${id}`);
+  }
+  return BigInt(`0x${id.replace(/-/g, '')}`).toString(36);
+}
+
+/**
+ * `merchant_trans_id` → bizdagi UUID.
+ *
+ * Ikki shakl tushuniladi: yangi qisqa kalit va ESKI to'liq UUID — deploydan
+ * oldin ochilgan havola hali brauzerda turgan bo'lishi mumkin. Kesilgan
+ * 30 belgilik UUID ataylab TANILMAYDI: undan to'liq qiymatni tiklab
+ * bo'lmaydi va taxmin qilish boshqa buyurtmaning pulini yopib qo'yardi.
+ */
+export function decodeClickTransParam(value: string): string | null {
+  const raw = String(value ?? '').trim();
+  if (!raw) return null;
+  if (isInvoiceTransId(raw)) return raw.toLowerCase();
+
+  const key = raw.toLowerCase();
+  if (!/^[0-9a-z]{1,25}$/.test(key)) return null;
+
+  let acc = 0n;
+  for (const ch of key) {
+    acc = acc * 36n + BigInt(parseInt(ch, 36));
+  }
+  const hex = acc.toString(16).padStart(32, '0');
+  // 25 belgi 2^128 dan oshib ketishi mumkin — bunday qiymat bizniki emas.
+  if (hex.length !== 32) return null;
+
+  const uuid = [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20),
+  ].join('-');
+  return isInvoiceTransId(uuid) ? uuid : null;
+}
+
 /** my.click.uz to‘lov sahifasi havolasi. */
 export function buildClickPaymentUrl(params: {
   serviceId: string;
   merchantId: string;
   amount: number | string;
+  /** Bizdagi invoice/payment UUID'i — havolaga qisqa kalit bo'lib tushadi. */
   merchantTransId: string;
   returnUrl?: string | null;
 }): string {
+  const transParam = encodeClickTransParam(params.merchantTransId);
+  if (transParam.length > CLICK_TRANS_PARAM_MAX) {
+    throw new Error(
+      `Click transaction_param ${CLICK_TRANS_PARAM_MAX} belgidan uzun: ${transParam.length}`,
+    );
+  }
   const q = new URLSearchParams({
     service_id: String(params.serviceId),
     merchant_id: String(params.merchantId),
     amount: Number(params.amount).toFixed(2),
-    transaction_param: String(params.merchantTransId),
+    transaction_param: transParam,
   });
   if (params.returnUrl?.trim()) {
     q.set('return_url', params.returnUrl.trim());

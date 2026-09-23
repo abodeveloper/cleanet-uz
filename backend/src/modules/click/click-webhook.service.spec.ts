@@ -3,7 +3,11 @@ import {
   ClickWebhookService,
   type ClickWebhookBody,
 } from './click-webhook.service';
-import { buildClickSignString, ClickError } from './click.util';
+import {
+  buildClickSignString,
+  ClickError,
+  encodeClickTransParam,
+} from './click.util';
 
 /**
  * Webhook — pul o'tadigan yagona yo'l.
@@ -136,11 +140,37 @@ describe('ClickWebhookService', () => {
     });
 
     it('imzosi bor, lekin UUID bo‘lmagan merchant_trans_id — 500 emas, -5', async () => {
-      // uuid ustuniga 'abc' berilsa Postgres otadi va Click javob o'rniga
-      // 500 oladi; u buni «server ishlamayapti» deb o'qiydi.
+      // uuid ustuniga bunday qiymat berilsa Postgres otadi va Click javob
+      // o'rniga 500 oladi; u buni «server ishlamayapti» deb o'qiydi.
       const { service, subscriptions } = makeDeps();
       const res = await service.handle(
-        signedBody({ action: 0, merchant_trans_id: 'abc' }),
+        signedBody({ action: 0, merchant_trans_id: 'salom-dunyo!' }),
+      );
+      expect(res.error).toBe(ClickError.USER_NOT_FOUND);
+      expect(subscriptions.findClickPendingInvoice).not.toHaveBeenCalled();
+    });
+
+    it('qisqa kalit bilan kelgan Prepare invoice’ni topadi', async () => {
+      // Production xatosining o'zagi: havolada UUID emas, qisqa kalit ketadi.
+      const { service, subscriptions } = makeDeps();
+      const key = encodeClickTransParam(INVOICE_ID);
+      const res = await service.handle(
+        signedBody({ action: 0, merchant_trans_id: key }),
+      );
+      expect(res.error).toBe(ClickError.SUCCESS);
+      expect(subscriptions.findClickPendingInvoice).toHaveBeenCalledWith(
+        INVOICE_ID,
+      );
+      // Javobda Click AYNAN o'zi yuborgan qiymatni ko'rishi kerak.
+      expect(res.merchant_trans_id).toBe(key);
+    });
+
+    it('KESILGAN UUID rad etiladi — taxmin qilinmaydi', async () => {
+      // Click `merchant_trans_id` ni 30 belgiga kesadi. Qolgan 6 belgini
+      // to'ldirib ko'rish boshqa buyurtmaning pulini yopib qo'yishi mumkin.
+      const { service, subscriptions } = makeDeps();
+      const res = await service.handle(
+        signedBody({ action: 0, merchant_trans_id: INVOICE_ID.slice(0, 30) }),
       );
       expect(res.error).toBe(ClickError.USER_NOT_FOUND);
       expect(subscriptions.findClickPendingInvoice).not.toHaveBeenCalled();

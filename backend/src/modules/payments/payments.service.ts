@@ -78,6 +78,7 @@ import { CompanyTimingsService } from '../../common/services/company-timings.ser
 import { COMPANY_TIMINGS } from '../../common/settings/timing-rules';
 import {
   buildClickPaymentUrl,
+  encodeClickTransParam,
   nextClickPrepareId,
 } from '../click/click.util';
 import {
@@ -3115,6 +3116,8 @@ export class PaymentsService {
       companyId: p.companyId,
       amount: p.amount,
       type: p.type,
+      /** Click kabinetida `merchant_trans_id` AYNAN shu — UUID emas. */
+      clickTransParam: encodeClickTransParam(p.id),
       clickTransId: p.externalId,
       prepareId: p.externalPrepareId,
       createdAt: p.createdAt,
@@ -3166,7 +3169,9 @@ export class PaymentsService {
       const remote = await fetchClickPaymentStatusByMerchantTransId({
         merchantUserId: cfg.merchantUserId,
         secretKey: cfg.secretKey,
-        merchantTransId: payment.id,
+        // Click o'zida UUID'ni emas, havolada yuborilgan QISQA kalitni
+        // saqlaydi — so'rov ham shu bo'yicha ketishi kerak.
+        merchantTransId: encodeClickTransParam(payment.id),
       });
       if (!remote) {
         return { outcome: 'unchanged', clickStatus: null };
@@ -3271,7 +3276,7 @@ export class PaymentsService {
       const remote = await fetchClickPaymentStatusByMerchantTransId({
         merchantUserId: cfg.merchantUserId,
         secretKey: cfg.secretKey,
-        merchantTransId: row.id,
+        merchantTransId: encodeClickTransParam(row.id),
       });
       if (!remote) {
         skipped += 1;

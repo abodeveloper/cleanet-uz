@@ -58,7 +58,12 @@ function makeService(
         else invoices.push(v);
         return Promise.resolve(v);
       }
-      const created = { ...v, id: `inv${invoices.length + 1}` };
+      // Baza UUID beradi, soxta repo ham — Click havolasi `transaction_param`
+      // ni aynan UUID'dan yasaydi va boshqa shaklda otib yuboradi.
+      const created = {
+        ...v,
+        id: `00000000-0000-4000-8000-${String(invoices.length + 1).padStart(12, '0')}`,
+      };
       invoices.push(created);
       return Promise.resolve(created);
     }),

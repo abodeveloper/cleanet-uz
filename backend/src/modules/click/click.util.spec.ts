@@ -4,6 +4,9 @@ import {
   buildClickPaymentUrl,
   buildClickSignString,
   ClickError,
+  CLICK_TRANS_PARAM_MAX,
+  decodeClickTransParam,
+  encodeClickTransParam,
   isInvoiceTransId,
   nextClickPrepareId,
   verifyClickSign,
@@ -76,20 +79,77 @@ describe('click.util', () => {
     ).toBe(false);
   });
 
+  const INV = '257777d1-f5b3-4b73-aebc-2e131b9a4c70';
+
   it('payment URL yasaydi', () => {
     const url = buildClickPaymentUrl({
       serviceId: '99',
       merchantId: '88',
       amount: 120000,
-      merchantTransId: 'abc',
+      merchantTransId: INV,
       returnUrl: 'https://app.example/settings?tab=subscription',
     });
     expect(url).toContain('https://my.click.uz/services/pay?');
     expect(url).toContain('service_id=99');
     expect(url).toContain('merchant_id=88');
     expect(url).toContain('amount=120000.00');
-    expect(url).toContain('transaction_param=abc');
+    expect(url).toContain(`transaction_param=${encodeClickTransParam(INV)}`);
     expect(url).toContain('return_url=');
+  });
+
+  /**
+   * Production xatosi: 36 belgilik UUID Click tomonida 30 belgiga kesilib,
+   * Prepare bizga topib bo'lmaydigan qiymat bilan kelardi — pul karta
+   * tasdiqlangandan keyin «-1907» bilan qaytib ketardi.
+   */
+  describe('transaction_param', () => {
+    it('havoladagi kalit chegaradan qisqa', () => {
+      const url = buildClickPaymentUrl({
+        serviceId: '99',
+        merchantId: '88',
+        amount: 1000,
+        merchantTransId: INV,
+      });
+      const param = new URL(url).searchParams.get('transaction_param') ?? '';
+      expect(param.length).toBeLessThanOrEqual(CLICK_TRANS_PARAM_MAX);
+      expect(param).not.toContain('-');
+    });
+
+    it('eng yomon UUID ham 25 belgidan oshmaydi', () => {
+      const max = encodeClickTransParam('ffffffff-ffff-ffff-ffff-ffffffffffff');
+      expect(max.length).toBeLessThanOrEqual(25);
+      expect(max.length).toBeLessThanOrEqual(CLICK_TRANS_PARAM_MAX);
+    });
+
+    it('kodlash teskari o‘giriladi — bazaga ustun kerak emas', () => {
+      for (const id of [
+        INV,
+        '00000000-0000-4000-8000-000000000001',
+        'ffffffff-ffff-ffff-ffff-ffffffffffff',
+        '0f8e7d6c-5b4a-4938-8271-605f4e3d2c1b',
+      ]) {
+        expect(decodeClickTransParam(encodeClickTransParam(id))).toBe(id);
+      }
+    });
+
+    it('eski to‘liq UUID ham tushuniladi (deploydan oldingi havolalar)', () => {
+      expect(decodeClickTransParam(INV)).toBe(INV);
+      expect(decodeClickTransParam(INV.toUpperCase())).toBe(INV);
+    });
+
+    it('KESILGAN UUID tanilmaydi — taxmin qilinmaydi', () => {
+      expect(decodeClickTransParam(INV.slice(0, 30))).toBeNull();
+    });
+
+    it('axlat qiymat null qaytaradi, otmaydi', () => {
+      for (const bad of ['', '   ', 'salom dunyo', 'ABC-123!', 'z'.repeat(40)]) {
+        expect(decodeClickTransParam(bad)).toBeNull();
+      }
+    });
+
+    it('UUID bo‘lmagan id kodlanmaydi — jimgina buzilmasin', () => {
+      expect(() => encodeClickTransParam('abc')).toThrow();
+    });
   });
 
   it('summalarni 2 xona bilan solishtiradi', () => {

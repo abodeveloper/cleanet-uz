@@ -282,6 +282,8 @@ export type UnresolvedClickPayment = {
   companyId: string;
   amount: string;
   type: string;
+  /** Click kabinetida/kvitansiyada ko'rinadigan `merchant_trans_id`. */
+  clickTransParam: string;
   clickTransId: string | null;
   prepareId: string | null;
   createdAt: string;
