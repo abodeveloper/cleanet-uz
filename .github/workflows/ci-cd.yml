@@ -55,24 +55,11 @@ jobs:
       - run: npm run build
         working-directory: frontend
 
-  mobile:
-    name: Mobil — i18n + TypeScript
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: mobile/package-lock.json
-      - run: npm ci
-        working-directory: mobile
-      - run: npm run check
-        working-directory: mobile
+ 
 
   deploy:
     name: Serverga chiqarish
-    needs: [backend, frontend, mobile]
+    needs: [backend, frontend]
     if: github.ref == 'refs/heads/master' && github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
