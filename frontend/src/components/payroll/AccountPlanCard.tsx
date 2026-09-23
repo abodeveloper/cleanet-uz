@@ -6,6 +6,7 @@ import { useLabels } from '@/i18n/useLabels';
 import {
   payoutLine,
   type AccountStatement,
+  type BaseRateHistoryRow,
   type CompensationPlan,
 } from '@/modules/payroll';
 
@@ -18,11 +19,14 @@ import {
  */
 export function AccountPlanCard({
   plan,
+  baseRates,
   role,
   payout,
   onEdit,
 }: {
   plan: CompensationPlan | null | undefined;
+  /** Tarif tarixi — «nimadan nimaga va qachondan». */
+  baseRates?: BaseRateHistoryRow[] | null;
   role: string;
   payout: AccountStatement['payout'];
   onEdit?: () => void;
@@ -33,6 +37,7 @@ export function AccountPlanCard({
   return (
     <CompensationPlanCard
       plan={plan}
+      baseRates={baseRates}
       roleLabel={(roles as Record<string, string>)[role] ?? role}
       title={t('payroll.statement.terms.title')}
       hint={payout ? payoutLine(payout, t, formatDate, locale !== 'en') : undefined}

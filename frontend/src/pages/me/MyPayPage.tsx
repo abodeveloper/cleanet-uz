@@ -23,6 +23,7 @@ import {
 } from '@/components/reports';
 import { PenaltyPeriodGroups } from '@/components/payroll/PenaltyPeriodGroups';
 import {
+  useMyBaseRateHistory,
   useMyCompensationPlan,
   useMyPayBreakdown,
 } from '@/modules/payroll';
@@ -52,6 +53,9 @@ export function MyPayPage() {
 
   const workforce = useMyWorkforceDetail(range);
   const planQ = useMyCompensationPlan();
+  // Xodim o'z tarifi QACHON va NIMADAN NIMAGA o'zgarganini ko'rsin —
+  // ilgari bu javob faqat rahbarning tahrir oynasida bor edi.
+  const myRates = useMyBaseRateHistory();
 
   // Serverga kalendar kuni ketadi; chegarani biznes mintaqasida server
   // hisoblaydi. Xom `slice(0, 10)` UTC sanasini olardi va davr boshini bir
@@ -177,6 +181,7 @@ export function MyPayPage() {
 
           <CompensationPlanCard
             plan={plan}
+            baseRates={myRates.data?.rates}
             roleLabel={
               data.role ? (roles[data.role] ?? data.role) : undefined
             }

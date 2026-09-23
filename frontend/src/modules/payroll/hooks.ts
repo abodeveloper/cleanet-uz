@@ -83,6 +83,15 @@ export function useUpdateCompensationPlan(workerId: string) {
   });
 }
 
+/** Xodimning O'Z tarif tarixi (`/payroll/me/base-rates`). */
+export function useMyBaseRateHistory(enabled = true) {
+  return useQuery({
+    queryKey: [KEY, 'me', 'base-rates'],
+    queryFn: () => payrollApi.myBaseRates(),
+    enabled,
+  });
+}
+
 export function useBaseRateHistory(workerId: string | undefined, enabled = true) {
   return useQuery({
     queryKey: [KEY, 'base-rates', workerId],
@@ -132,21 +141,6 @@ export function useWorkerActivityDays(
     queryFn: () => payrollApi.workerActivityDays(workerId!, from, to),
     enabled: enabled && !!workerId && !!from && !!to,
     placeholderData: (prev) => prev,
-  });
-}
-
-export function useVoidPayroll() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      payrollApi.voidPayroll(id, reason),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [KEY] });
-      qc.invalidateQueries({ queryKey: ['orders'] });
-      qc.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
-      appToast.success('toast.payroll.voided');
-    },
-    onError: appToast.fromError,
   });
 }
 

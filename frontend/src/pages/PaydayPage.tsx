@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClock, HandCoins, UsersRound, Wallet } from 'lucide-react';
+import {
+  AlarmClock,
+  CalendarClock,
+  HandCoins,
+  UsersRound,
+  Wallet,
+} from 'lucide-react';
 import { PageHeader } from '@/components/common';
 import { FinanceSummaryCard } from '@/pages/finance/FinanceSummaryCard';
 import { RecordEmployeePaymentDialog } from '@/components/finance/RecordEmployeePaymentDialog';
@@ -41,6 +47,7 @@ export function PaydayPage() {
   const [payRow, setPayRow] = useState<PaydayRow | null>(null);
 
   const rows = data?.rows ?? [];
+  const overdueCount = data?.overdueCount ?? 0;
 
   return (
     <div className="space-y-6">
@@ -61,10 +68,19 @@ export function PaydayPage() {
           <p className="text-xs leading-relaxed opacity-90">
             {t('payday.hintBody')}
           </p>
+          {/* Kechikkanlar borligini ayta olish — ro'yxatning ma'nosi
+              o'zgarganini bildiradi: u endi faqat «bugun» emas. */}
+          {overdueCount > 0 ? (
+            <p className="text-xs leading-relaxed opacity-90">
+              {t('payday.overdueHint')}
+            </p>
+          ) : null}
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div
+        className={`grid gap-3 ${overdueCount > 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}
+      >
         <FinanceSummaryCard
           icon={UsersRound}
           label={t('payday.dueCount')}
@@ -77,6 +93,17 @@ export function PaydayPage() {
           value={formatMoney(data?.total ?? 0)}
           tone="amber"
         />
+        {/* Kechikkanlar kartasi faqat BOR bo'lsa — doimiy nol karta
+            kassirga har kuni «hammasi joyida» ni takrorlab, e'tiborni
+            so'ndirardi. */}
+        {overdueCount > 0 ? (
+          <FinanceSummaryCard
+            icon={AlarmClock}
+            label={t('payday.overdueCount')}
+            value={String(overdueCount)}
+            tone="red"
+          />
+        ) : null}
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-[var(--shadow-card)]">
@@ -120,6 +147,17 @@ export function PaydayPage() {
                     >
                       {r.workerName}
                     </Link>
+                    {/* KECHIKKAN — to'lov kuni o'tib ketgan va o'shandan
+                        beri pul berilmagan. Ilgari bunday xodim ro'yxatdan
+                        umuman chiqib ketardi: eslatma bir kunlik edi. */}
+                    {r.overdue && r.missedDay ? (
+                      <p className="mt-0.5 flex items-center gap-1 text-xs font-normal text-red-600 dark:text-red-400">
+                        <AlarmClock className="size-3 shrink-0" />
+                        {t('payday.overdueSince', {
+                          date: formatDateAbsolute(r.missedDay),
+                        })}
+                      </p>
+                    ) : null}
                   </TableCell>
                   <TableCell>
                     <span
@@ -133,6 +171,19 @@ export function PaydayPage() {
                   </TableCell>
                   <TableCell className="text-right font-semibold tabular-nums">
                     {formatMoney(r.balance)}
+                    {/* Summa BITTA raqam, lekin ikki narsadan iborat:
+                        to'lanayotgan davr va o'shandan keyin to'planib
+                        ulgurgani. Ilgari ajratadigan hech narsa yo'q edi
+                        va kassir «sentabr uchun to'ladim» deb o'ylab,
+                        oktabr ulushini ham berib yuborardi. */}
+                    {r.periodEnd && Number(r.earnedSincePeriodEnd) > 0 ? (
+                      <p className="mt-0.5 text-xs font-normal leading-snug text-muted-foreground">
+                        {t('payday.sincePeriodEnd', {
+                          amount: formatMoney(r.earnedSincePeriodEnd),
+                          date: formatDateAbsolute(r.periodEnd),
+                        })}
+                      </p>
+                    ) : null}
                   </TableCell>
                   <TableCell className="text-right">
                     <Button size="sm" onClick={() => setPayRow(r)}>
@@ -157,7 +208,13 @@ export function PaydayPage() {
           balance={Number(payRow.balance)}
           reimbursable={Number(payRow.reimbursable)}
           // Ro'yxatdagilar BUGUN to'lanadi — oylikchida bu oylik, avans emas.
-          payout={{ rhythm: payRow.rhythm, nextDay: todayIso() }}
+          payout={{
+            rhythm: payRow.rhythm,
+            salaried: payRow.salaried,
+            nextDay: todayIso(),
+            weekday: data?.schedule.weekday,
+            dayOfMonth: data?.schedule.dayOfMonth,
+          }}
         />
       ) : null}
     </div>

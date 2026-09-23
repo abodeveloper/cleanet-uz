@@ -8,6 +8,7 @@ import {
   TableIndexHead,
   TableIndexCell,
 } from '@/components/common';
+import { Card } from '@/components/ui/card';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import { FinanceSummaryCard } from '@/pages/finance/FinanceSummaryCard';
 import {
@@ -164,50 +165,59 @@ export function EmployeeAccountsPage() {
         icon={HandCoins}
       />
 
-      {/* Birinchi karta — BUGUN, qolgan ikkitasi tanlangan davr. Ilgari
-          «Jami berilgan» jimgina hamma vaqt edi va qaysi davr ekani
-          yozilmagan edi. */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <FinanceSummaryCard
-          icon={Wallet}
-          label={t('payroll.accounts.period.owedToday')}
-          value={formatMoney(data?.totalOwedToWorkers ?? 0)}
-          tone="amber"
-        />
-        <FinanceSummaryCard
-          icon={Briefcase}
-          label={t('payroll.accounts.period.earnedIn', { period: periodLabel })}
-          value={formatMoney(total.earned)}
-          tone="blue"
-        />
-        <FinanceSummaryCard
-          icon={Coins}
-          label={t('payroll.accounts.period.paidIn', { period: periodLabel })}
-          value={formatMoney(total.paid)}
-          tone="green"
-        />
-      </div>
-
-      {period ? (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <PeriodSwitcher
-            value={period.month}
-            firstMonth={period.firstMonth}
-            currentMonth={period.currentMonth}
-            onChange={changePeriod}
-            fetching={isFetching}
-          />
-          <p className="text-xs text-muted-foreground sm:text-right">
-            {isAll
-              ? t('payroll.accounts.period.allRowHint')
-              : t('payroll.accounts.period.rowHint', {
-                  end: isCurrent
-                    ? t('payroll.accounts.period.now').toLowerCase()
-                    : t('payroll.accounts.period.closing').toLowerCase(),
-                })}
-          </p>
+      {/* Davr tanlagichi va raqamlar — BITTA blok: tanlagich aynan shu
+          raqamlarni boshqaradi (birinchi karta bundan mustasno — u bugungi
+          holat). Alohida qatorda turganda sahifa tepasida yolg'iz osilib
+          qolardi. Kartalar ichki ramkasiz (`bare`) — karta ichida karta
+          ikki qavat chegara berardi. */}
+      <Card className="overflow-hidden">
+        {period ? (
+          <div className="border-b border-border/50 bg-muted/20 px-3 py-2.5">
+            <PeriodSwitcher
+              value={period.month}
+              firstMonth={period.firstMonth}
+              currentMonth={period.currentMonth}
+              onChange={changePeriod}
+              fetching={isFetching}
+            />
+          </div>
+        ) : null}
+        {/* Telefonda: birinchi raqam (bugungi holat) to'liq kenglikda,
+            davr raqamlari yonma-yon — uchtasi ustma-ust tursa ro'yxat
+            ekrandan pastga tushib ketardi. */}
+        <div className="grid grid-cols-2 sm:grid-cols-3">
+          <div className="col-span-2 border-b border-border/50 sm:col-span-1 sm:border-b-0 sm:border-r">
+            <FinanceSummaryCard
+              bare
+              icon={Wallet}
+              label={t('payroll.accounts.period.owedToday')}
+              value={formatMoney(data?.totalOwedToWorkers ?? 0)}
+              hint={t('payroll.accounts.period.owedTodayHint')}
+              tone="amber"
+            />
+          </div>
+          <div className="border-r border-border/50">
+            <FinanceSummaryCard
+              bare
+              icon={Briefcase}
+              label={t('payroll.accounts.period.earnedIn', { period: periodLabel })}
+              value={formatMoney(total.earned)}
+              hint={t('payroll.accounts.period.earnedInHint')}
+              tone="blue"
+            />
+          </div>
+          <div>
+            <FinanceSummaryCard
+              bare
+              icon={Coins}
+              label={t('payroll.accounts.period.paidIn', { period: periodLabel })}
+              value={formatMoney(total.paid)}
+              hint={t('payroll.accounts.period.paidInHint')}
+              tone="green"
+            />
+          </div>
         </div>
-      ) : null}
+      </Card>
 
       <ListToolbar
         search={search}
@@ -258,8 +268,8 @@ export function EmployeeAccountsPage() {
                   className="w-full px-4 py-3 text-left"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-medium">{r.workerName}</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{r.workerName}</p>
                       <span
                         className={`mt-0.5 inline-flex w-max rounded-full px-2 py-0.5 text-[11px] font-medium ${roleToneClass(r.role)}`}
                       >
@@ -279,6 +289,7 @@ export function EmployeeAccountsPage() {
             <TableRow>
               <TableIndexHead />
               <TableHead>{t('payroll.table.worker')}</TableHead>
+              <TableHead>{t('payroll.table.role')}</TableHead>
               {showOpening ? (
                 <TableHead className="text-right">{t('payroll.accounts.period.opening')}</TableHead>
               ) : null}
@@ -305,12 +316,15 @@ export function EmployeeAccountsPage() {
                 onClick={() => navigate(`/payroll/accounts/${r.workerId}`)}
               >
                 <TableIndexCell index={index} rowOffset={rowOffset} />
-                {/* Rol ism ostida — alohida ustun jadvalni kengaytirib, oxirgi
-                    «Beriladi» ustunini ekrandan chiqarib yuborardi. */}
+                {/* Ism va rol — ALOHIDA ustunlar va ikkalasi ham qisilmaydi:
+                    ilgari rol ism ostida turar, tor ekranda esa ism ikki-uch
+                    qatorga bo'linib ketardi. */}
+                <TableCell className="whitespace-nowrap font-medium">
+                  {r.workerName}
+                </TableCell>
                 <TableCell>
-                  <p className="font-medium">{r.workerName}</p>
                   <span
-                    className={`mt-0.5 inline-flex w-max shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${roleToneClass(r.role)}`}
+                    className={`inline-flex w-max whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${roleToneClass(r.role)}`}
                   >
                     {roles[r.role] ?? r.role}
                   </span>
@@ -333,7 +347,10 @@ export function EmployeeAccountsPage() {
             {filteredRows.length > 1 ? (
               <TableRow className="bg-muted/30 font-medium hover:bg-muted/30">
                 <TableCell />
-                <TableCell>{t('payroll.statement.months.total')}</TableCell>
+                <TableCell className="whitespace-nowrap">
+                  {t('payroll.statement.months.total')}
+                </TableCell>
+                <TableCell />
                 <PeriodCells
                   c={total}
                   withOpening={showOpening}

@@ -2,7 +2,11 @@ import { useSearchParams } from 'react-router-dom';
 import { HandCoins } from 'lucide-react';
 import { PageHeader, LoadingState } from '@/components/common';
 import { AccountStatementView } from '@/components/payroll/AccountStatementView';
-import { useMyCompensationPlan, useMyStatement } from '@/modules/payroll';
+import {
+  useMyBaseRateHistory,
+  useMyCompensationPlan,
+  useMyStatement,
+} from '@/modules/payroll';
 import { useTranslation } from '@/i18n';
 
 /**
@@ -15,6 +19,8 @@ export function MyAccountSelfPage() {
   const month = params.get('month') ?? undefined;
   const { data, isLoading, isFetching } = useMyStatement(month);
   const { data: plan } = useMyCompensationPlan();
+  // Tarifim qachon va nimadan nimaga o'zgargani — o'zimga ham ko'rinsin.
+  const myRates = useMyBaseRateHistory();
 
   const setMonth = (next: string) => {
     const p = new URLSearchParams(params);
@@ -39,6 +45,7 @@ export function MyAccountSelfPage() {
           isFetching={isFetching}
           onMonthChange={setMonth}
           plan={plan}
+          baseRates={myRates.data?.rates}
           selfView
         />
       )}

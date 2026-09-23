@@ -16,6 +16,7 @@ describe('oylarni avtomatik muhrlash', () => {
     'utf8',
   );
   const service = readFileSync(join(__dirname, 'payroll.service.ts'), 'utf8');
+  const controller = readFileSync(join(__dirname, 'payroll.controller.ts'), 'utf8');
 
   describe('previousMonthOf', () => {
     it('oldingi oyning boshi va OXIRGI kuni', () => {
@@ -97,21 +98,62 @@ describe('oylarni avtomatik muhrlash', () => {
 
   it('muhrlash tenant kontekstida, guruhlab va «avtomatik» belgisi bilan', () => {
     expect(source).toContain('TenantContext.run');
-    expect(source).toMatch(/payGroup,\s*\n\s*true,/);
-    expect(source).toContain('PayGroup.MONTHLY');
-    expect(source).toContain('PayGroup.DAILY');
-    expect(source).toContain('PayGroup.WORK_ONLY');
+    expect(source).toMatch(/group,\s*\n\s*true,/);
+    // Guruhlar ro'yxati YAGONA manbada: scheduler ham, ochiq oyna hisobi
+    // ham shuni o'qiydi (ikki ro'yxat bo'lsa bir guruh chetda qolardi).
+    expect(source).toContain('SEALED_PAY_GROUPS');
+    expect(service).toContain('export const SEALED_PAY_GROUPS');
+    expect(service).toContain('PayGroup.MONTHLY');
+    expect(service).toContain('PayGroup.DAILY');
+    expect(service).toContain('PayGroup.WORK_ONLY');
     // Yopadigan narsa yo'q oyda jim.
     expect(source).toContain('hasSomethingToClose');
   });
 
-  it('bekor qilish — faqat OXIRGI oy va BUTUNLAY', () => {
-    const voidFn = service.slice(
-      service.indexOf('  async voidPayroll('),
-      service.indexOf('  private async voidOne('),
+  /**
+   * Har guruh O'Z tarixi bo'yicha muhrlanadi.
+   *
+   * Ilgari bitta `MAX(period_to)` olinardi va uch guruh bitta kalit
+   * ostida yopilardi: bir guruh yiqilsa ertasi kuni `monthsToSeal`
+   * allaqachon keyingi oydan boshlanar va o'sha guruhning oyi HECH QACHON
+   * muhrlanmasdi — ayni paytda `resolveOpenPeriod` ham o'sha kunlarni
+   * oynadan chiqarib yuborardi, ya'ni pul ikki hujjat orasidagi yoriqqa
+   * tushardi.
+   */
+  it('oxirgi muhr sanasi GURUH bo‘yicha olinadi', () => {
+    expect(source).toContain('lastSealedDayKey(companyId, payGroup)');
+    // Scheduler endi payroll jadvalini o'zi so'ramaydi — qoida bitta joyda.
+    expect(source).not.toContain('payrollRepo');
+    expect(service).toContain('async lastSealedDayKey(');
+    expect(service).toContain('collidingPayGroups(payGroup)');
+  });
+
+  it('claim kaliti guruhni ham o‘z ichiga oladi', () => {
+    expect(source).toContain('`payrollSeal:${payGroup}:${period.monthKey}:${todayKey}`');
+  });
+
+  it('ochiq oyna ENG ORQADA qolgan guruh bo‘yicha ochiladi', () => {
+    const fn = service.slice(
+      service.indexOf('  private async resolveOpenPeriod('),
+      service.indexOf('  /** `YYYY-MM-DD` ga kun qo\'shadi'),
     );
-    expect(voidFn).toContain("andWhere('p.period_to > :to'");
-    expect(voidFn).toContain('periodFrom: payroll.periodFrom');
-    expect(voidFn).toContain('this.voidOne(manager, target');
+    expect(fn).toContain('SEALED_PAY_GROUPS.map(');
+    // MIN: eng erta boshlanish sanasi olinadi.
+    expect(fn).toContain('(key < min ? key : min)');
+  });
+
+  it('tekshiruv ham, yopish ham BIR XIL guruh doirasida', () => {
+    // Guruhsiz `preview` butun korxonani sanar va bo'sh guruh ham
+    // «yopadigan narsa bor» bo'lib ko'rinardi — keyin `finalize` xato
+    // bilan tugardi va log shovqinga aylanardi.
+    expect(source).toMatch(
+      /payrollService\.preview\(\s*period\.from,\s*period\.to,\s*undefined,\s*payGroup,?\s*\)/,
+    );
+  });
+
+  it('varaqani bekor qilish YO‘Q — tuzatish mukofot/jarima bilan', () => {
+    expect(service).not.toContain('async voidPayroll(');
+    expect(service).not.toContain('voidOne(');
+    expect(controller).not.toMatch(/@Post\(':id\/void'\)/);
   });
 });

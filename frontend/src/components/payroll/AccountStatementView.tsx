@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type ReactNode } from 'react';
+import { Fragment, useState, type ComponentType, type ReactNode } from 'react';
 import {
   Briefcase,
   Banknote,
@@ -17,6 +17,7 @@ import {
   CalendarClock,
   CalendarDays,
   Hourglass,
+  Info,
   Gift,
   HandCoins,
   MoreVertical,
@@ -58,6 +59,7 @@ import {
   formatDayKeyRange,
   PERIOD_ALL,
   isAdvancePayout,
+  scheduleHeadlineParts,
   periodColumns,
   sumColumns,
   type PeriodMonth,
@@ -65,6 +67,7 @@ import {
   salaryBlocks,
   daysWithoutSalary,
   type AccountStatement,
+  type BaseRateHistoryRow,
   type CompensationPlan,
   resolvePayStructure,
   type StatementFilter,
@@ -130,6 +133,7 @@ export function AccountStatementView({
   selfView = false,
   orderLinks = false,
   plan,
+  baseRates,
   onEditPlan,
   actions = {},
 }: {
@@ -141,6 +145,14 @@ export function AccountStatementView({
   orderLinks?: boolean;
   /** Maosh sharti — «Maosh sharti» tabida to'liq karta, qoldiq ostida xulosa. */
   plan?: CompensationPlan | null;
+  /**
+   * Asosiy tarif TARIXI — «nimadan nimaga va qachondan».
+   *
+   * Maoshi o'zgargan odamning birinchi savoli shu, lekin javob faqat
+   * rahbarning tahrir oynasida bor edi: hisob sahifasida na o'zgarish,
+   * na amal qilish sanasi ko'rinardi.
+   */
+  baseRates?: BaseRateHistoryRow[] | null;
   /** Rahbar: maosh shartini o'zgartirish oynasi. */
   onEditPlan?: () => void;
   actions?: StatementActions;
@@ -292,14 +304,17 @@ export function AccountStatementView({
       case 'payout': {
         // Oylikchida to'lov kunidan oldin berilgan pul — AVANS (ishlab
         // topilgan pul emas, oylikdan ushlab qolinadi). Kunlikda avans yo'q.
-        const advance = isAdvancePayout(row, statement.payout);
-        const kind = advance
-          ? t('payroll.statement.rows.advanceMeta')
+        const advance = isAdvancePayout(row);
+        // Xarajat qaytarish — sarlavhaning O'ZI: «Berildi» + kichik harfli
+        // izoh «xarajat qaytarildi» pul nima uchun berilganini yashirardi.
+        const title = advance
+          ? t('payroll.statement.rows.advance')
           : row.paymentType === 'reimbursement'
-            ? t('payroll.statement.meta.reimbursementPayout')
-            : '';
+            ? t('payroll.statement.rows.reimbursement')
+            : t('payroll.statement.rows.payout');
+        const kind = advance ? t('payroll.statement.rows.advanceMeta') : '';
         return {
-          title: advance ? t('payroll.statement.rows.advance') : t('payroll.statement.rows.payout'),
+          title,
           summary: row.note ?? kind,
           details: [...d('type', kind), ...d('note', row.note), ...d('by', row.by)],
         };
@@ -466,6 +481,7 @@ export function AccountStatementView({
       {tab === 'terms' ? (
         <AccountPlanCard
           plan={plan}
+          baseRates={baseRates}
           role={statement.role}
           payout={statement.payout}
           onEdit={onEditPlan}
@@ -600,11 +616,16 @@ export function AccountStatementView({
           <div>
             {days.map((d, di) => (
               <section key={d.day} className={cn(di > 0 && 'border-t border-border/40')}>
-                <div className="flex items-baseline justify-between gap-3 bg-muted/30 px-4 py-2.5">
-                  <h3 className="text-sm font-semibold">{formatDate(d.day)}</h3>
+                {/* Telefonda sana va kun natijasi BIR qatorga sig'masdi:
+                    «13 sentabr 2026» ikkiga bo'linib, summalar qisilardi.
+                    Tor ekranda natija sana OSTIDA turadi. */}
+                <div className="flex flex-col gap-0.5 border-b border-border/40 bg-muted/30 px-3 py-2.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3 sm:px-4">
+                  <h3 className="whitespace-nowrap text-sm font-semibold">
+                    {formatDate(d.day)}
+                  </h3>
                   {filter === 'all' ? (
                     // Kunning natijasi va kun oxiridagi qoldiq — «bugun nima bo'ldi?».
-                    <span className="flex items-baseline gap-2 text-xs tabular-nums text-muted-foreground">
+                    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs tabular-nums text-muted-foreground">
                       {(() => {
                         const net = d.rows.reduce((sum, r) => sum + statementEffect(r), 0);
                         return Math.abs(net) > 0.009 ? (
@@ -638,6 +659,12 @@ export function AccountStatementView({
                       // Uzun izoh yopiq holda kesiladi — to'liq o'qish uchun ochiladi.
                       summary.length > 70;
                     const isOpen = expandable && openRows.has(rowKey);
+                    // Tanada izohning o'zi takrorlanmaydi — u sarlavhada turadi.
+                    const bodyDetails = details.filter(
+                      (x) => x.value.toLowerCase() !== summary.toLowerCase(),
+                    );
+                    const hasBody =
+                      row.kind === 'work' ? (row.orderRefs?.length ?? 0) > 0 : bodyDetails.length > 0;
                     const effect = statementEffect(row);
                     const menu = rowMenu(row);
                     const canReimburse =
@@ -655,67 +682,46 @@ export function AccountStatementView({
                       <div>
                       <div
                         className={cn(
-                          'flex items-start gap-3 px-4 py-3',
+                          'flex items-center gap-3 px-3 py-3 sm:px-4',
                           expandable && 'cursor-pointer transition-colors',
-                          expandable && !isOpen && 'hover:bg-muted/30',
-                          isOpen && 'bg-muted/30',
+                          expandable && !isOpen && 'hover:bg-primary/[0.035]',
+                          isOpen && 'bg-primary/[0.035]',
                         )}
                         onClick={expandable ? () => toggleRow(rowKey) : undefined}
                       >
                         <span
                           className={cn(
-                            'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg',
+                            'flex size-7 shrink-0 items-center justify-center rounded-lg',
                             ROW_TONE[row.kind],
                           )}
                         >
                           <Icon className="size-3.5" />
                         </span>
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                              <p className="text-sm font-medium">{title}</p>
-                              {row.kind === 'penalty' && row.penaltyType ? (
-                                <PenaltyTypeBadge type={row.penaltyType} />
-                              ) : null}
-                              {row.cancelledAt ? (
-                                <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                                  {t('payroll.statement.cancelledBadge', {
-                                    date: formatDate(row.cancelledAt),
-                                  })}
-                                </span>
-                              ) : null}
-                            </div>
-                            <span
+                          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                            <p className="text-sm font-medium">{title}</p>
+                            {row.kind === 'penalty' && row.penaltyType ? (
+                              <PenaltyTypeBadge type={row.penaltyType} />
+                            ) : null}
+                            {row.cancelledAt ? (
+                              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                                {t('payroll.statement.cancelledBadge', {
+                                  date: formatDate(row.cancelledAt),
+                                })}
+                              </span>
+                            ) : null}
+                          </div>
+                          {/* Sarlavha ochilganda O'ZGARMAYDI — izoh yo'qolsa qator
+                              sakrab, ikonka bilan nom bir chiziqdan chiqib ketardi.
+                              Takrorlanmaslik uchun izoh tanadan chiqariladi. */}
+                          {summary ? (
+                            <p
                               className={cn(
-                                'shrink-0 whitespace-nowrap text-right text-sm font-semibold tabular-nums',
-                                row.kind === 'penalty' && 'text-red-600 dark:text-red-400',
-                                effect > 0 && 'text-emerald-700 dark:text-emerald-400',
-                                // Bekor qilingan asl yozuv o'z kunida qoladi —
-                                // hisobga kirgan, lekin keyin qaytarilgan.
-                                row.cancelledAt && 'line-through opacity-60',
+                                'mt-0.5 text-xs leading-snug text-muted-foreground',
+                                // Ochiqda uzun izoh to'liq o'qiladi.
+                                isOpen ? 'break-words' : 'truncate',
                               )}
                             >
-                              {row.kind === 'bonus' && row.paidOut
-                                ? money(row.amount)
-                                : `${effect < 0 ? '−' : '+'} ${money(Math.abs(effect))}`}
-                              {expandable ? (
-                                <ChevronDown
-                                  className={cn(
-                                    'ml-1.5 inline size-4 align-[-3px] text-muted-foreground transition-transform',
-                                    isOpen && 'rotate-180',
-                                  )}
-                                  aria-hidden
-                                />
-                              ) : null}
-                            </span>
-                          </div>
-                          {/* Ochiqda izoh tanada bor bo'lsa sarlavhada takrorlanmaydi. */}
-                          {summary &&
-                          !(
-                            isOpen &&
-                            details.some((x) => x.value.toLowerCase() === summary.toLowerCase())
-                          ) ? (
-                            <p className="mt-0.5 truncate text-xs leading-snug text-muted-foreground">
                               {summary}
                             </p>
                           ) : null}
@@ -731,6 +737,32 @@ export function AccountStatementView({
                             </Button>
                           ) : null}
                         </div>
+                        {/* Summa — QATOR o'rtasida (ikkala matn qatoriga
+                            nisbatan), sarlavha bilan bir chiziqda emas: izohli
+                            qatorda u tepaga yopishib turardi. */}
+                        <span
+                          className={cn(
+                            'shrink-0 whitespace-nowrap text-right text-sm font-semibold tabular-nums',
+                            row.kind === 'penalty' && 'text-red-600 dark:text-red-400',
+                            effect > 0 && 'text-emerald-700 dark:text-emerald-400',
+                            // Bekor qilingan asl yozuv o'z kunida qoladi —
+                            // hisobga kirgan, lekin keyin qaytarilgan.
+                            row.cancelledAt && 'line-through opacity-60',
+                          )}
+                        >
+                          {row.kind === 'bonus' && row.paidOut
+                            ? money(row.amount)
+                            : `${effect < 0 ? '−' : '+'} ${money(Math.abs(effect))}`}
+                          {expandable ? (
+                            <ChevronDown
+                              className={cn(
+                                'ml-1.5 inline size-4 align-[-3px] text-muted-foreground transition-transform',
+                                isOpen && 'rotate-180',
+                              )}
+                              aria-hidden
+                            />
+                          ) : null}
+                        </span>
                         {menu.length > 0 ? (
                           <div onClick={(e) => e.stopPropagation()}>
                           <DropdownMenu>
@@ -738,7 +770,7 @@ export function AccountStatementView({
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="-mr-2 -mt-1 size-8 shrink-0 text-muted-foreground"
+                                className="-mr-2 size-8 shrink-0 text-muted-foreground"
                                 aria-label={t('payroll.statement.actions.menu')}
                               >
                                 <MoreVertical className="size-4" />
@@ -763,34 +795,29 @@ export function AccountStatementView({
                           <span aria-hidden className="-mr-2 size-8 shrink-0" />
                         ) : null}
                       </div>
-                      {isOpen ? (
+                      {isOpen && hasBody ? (
                         // TANA — sarlavhadan chiziq bilan ajratilgan.
-                        <div className="border-t border-dashed border-border/60 bg-muted/15 py-3 pl-14 pr-4">
+                        <div className="border-t border-dashed border-border/60 bg-primary/[0.035] px-3 py-3 sm:px-4">
                           {isOpen && row.kind !== 'work' ? (
-                            // Tafsilot — har ma'lumot ikonkali alohida kartochkada
-                            // (tepadagi «Maosh turi» kartochkalari uslubida).
-                            <dl className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                              {details.map((x) => {
-                                const DIcon = DETAIL_ICON[x.key];
-                                return (
-                                  <div
-                                    key={x.key}
-                                    className="flex min-w-0 items-start gap-2.5 rounded-xl border border-border/60 bg-card px-3 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
-                                  >
-                                    <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                                      <DIcon className="size-3.5" />
-                                    </span>
-                                    <div className="min-w-0">
-                                      <dt className="text-[10.5px] font-medium uppercase tracking-wide text-muted-foreground">
-                                        {x.label}
-                                      </dt>
-                                      <dd className="mt-0.5 break-words text-sm font-medium leading-snug text-foreground">
+                            // Tafsilot — ketma-ket qatorlar: ikonka · yorliq · qiymat.
+                            // Ikonka ustuni sarlavha ikonkasi kengligida (w-7), ya'ni
+                            // ikonkalar uning ostida, yorliqlar esa nom ostida turadi.
+                            <dl className="grid grid-cols-[1.75rem_max-content_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-sm">
+                              {bodyDetails.map((x) => {
+                                  const DIcon = DETAIL_ICON[x.key];
+                                  return (
+                                    <Fragment key={x.key}>
+                                      <DIcon
+                                        className="size-4 justify-self-center text-muted-foreground"
+                                        aria-hidden
+                                      />
+                                      <dt className="pr-3 text-muted-foreground">{x.label}</dt>
+                                      <dd className="break-words font-medium text-foreground">
                                         {x.value}
                                       </dd>
-                                    </div>
-                                  </div>
-                                );
-                              })}
+                                    </Fragment>
+                                  );
+                                })}
                             </dl>
                           ) : null}
 
@@ -949,43 +976,66 @@ function PendingWorkCard({
   // (ish haqi qatori bilan bir xil). Ilgari uzun qatorlar sahifani to'ldirib,
   // tafsilot uchun yana oyna ochish kerak edi.
   const [open, setOpen] = useState(false);
+  const count = pending.orders.length;
   return (
-    <div className="overflow-hidden rounded-2xl border border-dashed border-amber-300/70 bg-amber-50/40 dark:border-amber-800/60 dark:bg-amber-950/15">
+    // Oddiy karta (hisob kartalari bilan bir xil), sariq faqat ikonkada va
+    // chipda: qilingan ish — normal holat, ogohlantirish emas. Ilgari uzuq
+    // sariq ramka va bir satrga tiqilgan uzun izoh uni muammo qilib ko'rsatardi.
+    <div className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-amber-100/40 dark:hover:bg-amber-950/30"
+        className={cn(
+          'flex w-full items-center gap-3 px-3 py-3.5 text-left transition-colors sm:px-4',
+          open ? 'bg-muted/30' : 'hover:bg-muted/30',
+        )}
       >
-        <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-          <Hourglass className="size-4" />
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 sm:size-10">
+          <Hourglass className="size-[18px]" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-baseline justify-between gap-3">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-sm font-semibold">{t('payroll.statement.pending.title')}</span>
-            <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-semibold tabular-nums">
-              {t('payroll.statement.pending.estimate', { amount: money(pending.total) })}
-              <ChevronDown
-                className={cn('size-4 text-muted-foreground transition-transform', open && 'rotate-180')}
-                aria-hidden
-              />
+            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium tabular-nums text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+              {t('payroll.statement.pending.orders', { count })}
             </span>
           </span>
-          <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
-            {t('payroll.statement.pending.count', { count: pending.orders.length })}
-            {' | '}
-            {selfView ? t('payroll.statement.pending.hintSelf') : t('payroll.statement.pending.hint')}
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+            {selfView
+              ? t('payroll.statement.pending.subtitleSelf')
+              : t('payroll.statement.pending.subtitle')}
           </span>
         </span>
+        <span className="flex shrink-0 flex-col items-end">
+          <span className="text-base font-semibold tabular-nums text-foreground">
+            ≈ {money(pending.total)}
+          </span>
+          <span className="hidden text-[11px] text-muted-foreground sm:block">
+            {t('payroll.statement.pending.amountNote')}
+          </span>
+        </span>
+        <ChevronDown
+          className={cn(
+            'size-4 shrink-0 text-muted-foreground transition-transform',
+            open && 'rotate-180',
+          )}
+          aria-hidden
+        />
       </button>
       {open ? (
-        // Tana — joyida, sarlavhadan chiziq bilan ajratilgan (hisob qatorlari kabi).
-        <div className="border-t border-dashed border-amber-300/60 px-4 py-3 dark:border-amber-800/50">
+        // To'liq izoh — faqat ochilganda: yopiq sarlavhada u bitta satrga
+        // tiqilib, asosiy ma'lumotni (son va summa) ko'mib tashlardi.
+        <div className="space-y-2 border-t border-border/50 p-2 sm:p-3">
+          <p className="flex items-start gap-2 rounded-lg bg-amber-50/70 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:bg-amber-950/25 dark:text-amber-200">
+            <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            {selfView ? t('payroll.statement.pending.hintSelf') : t('payroll.statement.pending.hint')}
+          </p>
           <WorkOrderCards
             orders={pending.orders}
             links={links}
             statusLabel={statusLabel}
-            footerLabel={t('payroll.statement.pending.count', { count: pending.orders.length })}
+            footerLabel={t('payroll.statement.pending.count', { count })}
           />
         </div>
       ) : null}
@@ -1127,21 +1177,22 @@ function HeroFact({
   );
 }
 
-/** «Har hafta | Dushanba» — qismlar qalin, ajratgich «|» so'nik. */
+/**
+ * «Har hafta | dushanba» — BIRINCHI qism qalin qator, qolgani ostida
+ * so'nik qator. Ilgari ikkalasi bitta qatorda «|» bilan turardi va tor
+ * kartochkada ajratgich yangi qator BOSHIDA qolib ketardi («| Har oyning
+ * 5-sanasi»), ya'ni o'qishga xalaqit berardi.
+ */
 function PipeText({ text }: { text: string }) {
-  const parts = text.split('|').map((p) => p.trim()).filter(Boolean);
+  const { head, rest } = scheduleHeadlineParts(text);
   return (
-    <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold leading-snug">
-      {parts.map((part, i) => (
-        <span key={i} className="inline-flex items-baseline gap-x-2">
-          {i > 0 ? (
-            <span className="font-normal text-muted-foreground/60" aria-hidden>
-              |
-            </span>
-          ) : null}
-          {part}
-        </span>
-      ))}
-    </p>
+    <div className="min-w-0">
+      <p className="break-words text-sm font-semibold leading-snug">{head}</p>
+      {rest ? (
+        <p className="mt-0.5 break-words text-xs leading-snug text-muted-foreground">
+          {rest}
+        </p>
+      ) : null}
+    </div>
   );
 }

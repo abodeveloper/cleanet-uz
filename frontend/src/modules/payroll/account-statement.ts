@@ -227,6 +227,8 @@ export interface AccountStatement {
   /** Pul qachon beriladi — server hisoblaydi (ritm + keyingi kun). */
   payout?: {
     rhythm: 'daily' | 'weekly' | 'monthly';
+    /** Oklad (oylik) xodimmi — avans faqat unda bor. */
+    salaried?: boolean;
     /** Korxona jadvali: haftalikda kun (1 = dushanba), oylikda sana. */
     weekday?: number;
     dayOfMonth?: number;
@@ -390,19 +392,34 @@ export function workDetailFormula(
 }
 
 /**
- * Berilgan pul AVANSmi — oylikchi (to'lov kuni bor) xodimga to'lov kunidan
- * oldin berilgan pul: ishlab topilgan pul emas, oylikdan ushlab qolinadi.
- * Kunlikda avans tushunchasi yo'q — ishlagani darhol beriladi. Web va mobil
- * shu funksiyani chaqiradi.
+ * Xodimda AVANS tushunchasi bormi — faqat OKLAD (oylik) xodimda: to'lov
+ * kunidan oldin berilgan pul hali ishlab topilmagan, oylikdan ushlab
+ * qolinadi. Kunlik va «faqat ish» xodimning qoldig'i ishlab topilgan pul —
+ * uni jadvaldan oldin berish avans emas. `salaried` kelmasa (eski javob) —
+ * ritm bo'yicha. Web, mobil va to'lov oynasi shu funksiyani chaqiradi.
+ */
+export function hasAdvance(
+  payout: { rhythm: string; salaried?: boolean } | null | undefined,
+): boolean {
+  if (!payout) return false;
+  return payout.salaried ?? payout.rhythm !== 'daily';
+}
+
+/**
+ * Berilgan pul AVANSmi — YOZUVNING O'ZIDAN.
+ *
+ * Ilgari bu yerda joriy `payout.salaried` ham tekshirilardi va tarix
+ * joriy sozlamaga qarab qayta o'qilardi: xodim oylikdan kunlikka
+ * o'tkazilsa, o'tgan oylardagi «Avans» qatorlari jimgina oddiy
+ * «Berildi» ga aylanardi — imzolangan qog'oz bilan ekran bir-biriga
+ * to'g'ri kelmay qolardi.
+ *
+ * Endi yozuvga ishonish mumkin: server `advance` ni faqat oklad
+ * xodimda qabul qiladi (`assertPaymentTypeAllowed`), ekranlar esa
+ * taqiqlangan turni ko'rsatmaydi (`allowedPaymentKinds`).
  */
 export function isAdvancePayout(
   row: Pick<StatementRow, 'kind' | 'paymentType'>,
-  payout: { rhythm: string } | null | undefined,
 ): boolean {
-  return (
-    row.kind === 'payout' &&
-    row.paymentType === 'advance' &&
-    !!payout &&
-    payout.rhythm !== 'daily'
-  );
+  return row.kind === 'payout' && row.paymentType === 'advance';
 }

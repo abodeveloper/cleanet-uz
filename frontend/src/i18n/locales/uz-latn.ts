@@ -212,7 +212,6 @@ export const uzLatn = {
       planSaved: 'Ish haqi rejasi saqlandi',
       finalized: 'Davr yopildi. Endi «Xodim hisoblari»dan to‘lang.',
       workerFinalized: 'Xodim yopildi. Endi «Xodim hisoblari»dan to‘lang.',
-      voided: 'Oylik yopilishi bekor qilindi',
       paymentSaved: "To'lov yozildi",
       paymentUpdated: "To'lov yangilandi",
       paymentDeleted: "To'lov o'chirildi",
@@ -1597,6 +1596,7 @@ export const uzLatn = {
         payout: 'Berildi',
         advance: 'Avans',
         advanceMeta: 'oylikdan ushlab qolinadi',
+        reimbursement: 'Xarajat qaytarildi',
       },
       meta: {
         daily: 'Ishlagan kun uchun · kuniga {{rate}}',
@@ -1604,7 +1604,6 @@ export const uzLatn = {
         cancelledBy: 'Bekor qildi: {{name}}',
         sealed: 'muhrlangan oylik varaqa bilan farq',
         paidOut: 'yozilishi bilan naqd berildi',
-        reimbursementPayout: 'xarajat qaytarildi',
         by: 'Bergan: {{name}}',
         expenseDue: 'qaytarilmagan: {{amount}}',
         expenseDone: 'qaytarildi',
@@ -1653,7 +1652,7 @@ export const uzLatn = {
     tabHistory: 'Varaqalar',
     sealing: {
       autoTitle: 'Oylar avtomatik muhrlanadi',
-      autoBody: 'Har oyning 1-kuni tizim o‘tgan oyni o‘zi yopadi va sizga «varaqa tayyor» deb xabar beradi. Pul berish bunga bog‘liq emas — u «Bugun to‘lanadi» va «Xodim hisoblari»da. Xato bo‘lsa, varaqani ochib «Bekor qilish».',
+      autoBody: 'Har oyning 1-kuni tizim o‘tgan oyni o‘zi muhrlaydi va sizga «varaqa tayyor» deb xabar beradi. Pul berish bunga bog‘liq emas — u «Bugun to‘lanadi» va «Xodim hisoblari»da. Varaqa o‘zgarmaydi: xato bo‘lsa, xodim hisobiga mukofot yoki jarima yozing.',
     },
     intro:
       'Yopish = ishlab topilgan haqni hisobga olish (naqd emas). Mukofot, jarima, avans va to‘lov — «Xodim hisoblari»da.',
@@ -1702,9 +1701,12 @@ export const uzLatn = {
       period: {
         all: 'Barcha oylar',
         allHint: 'Tizim ochilgandan beri',
-        owedToday: 'Xodimlarga beriladi — bugun',
+        owedToday: 'Xodimlar hisobidagi pul',
         earnedIn: '{{period}}: ishlab topildi',
         paidIn: '{{period}}: berildi',
+        owedTodayHint: 'Hozirgi holat: barcha xodimlarning musbat qoldig‘i yig‘indisi. Tanlangan oyga bog‘liq emas.',
+        earnedInHint: 'Tanlangan oyda xodimlar ishlab topgan pul: kunlik tarif, ish bo‘yicha haq va oylik maosh ulushi.',
+        paidInHint: 'Tanlangan oyda xodimlarga naqd berilgan pul — avans, ish haqi va qaytarilgan xarajat.',
         opening: 'Oy boshida',
         earned: 'Ishlab topdi',
         bonus: 'Mukofot',
@@ -1714,8 +1716,6 @@ export const uzLatn = {
         closing: 'Oy oxirida',
         now: 'Beriladi',
         today: 'Bugun: {{amount}}',
-        rowHint: 'Har qator: oy boshida + ishlab topdi + mukofot − jarima + xarajat − berildi = {{end}}',
-        allRowHint: 'Tizim ochilgandan beri. Har qator: ishlab topdi + mukofot − jarima + xarajat − berildi = beriladi',
       },
       title: 'Xodim hisoblari',
       description:
@@ -1738,8 +1738,19 @@ export const uzLatn = {
       kindAdvance: 'Avans',
       kindWage: 'Ish haqi',
       kindReimbursement: 'Xarajatni qaytarish',
-      advanceHint: 'To‘lov kuni {{date}}. Hozir beriladigan pul — avans: bu ishlab topilgan pul emas, oylikdan ushlab qolinadi.',
-      salaryHint: 'Bugun — to‘lov kuni: oylik beriladi.',
+      payDialog: {
+        balance: 'Hisobidagi pul',
+        payday: 'To‘lov kuni',
+        today: 'bugun',
+        advanceSub: 'Oylikdan ushlab qolinadi',
+        salarySub: 'To‘lov kunidagi pul',
+        wageSub: 'Ishlab topgan puli',
+        reimbursementSub: 'O‘z pulidan qilgan xarajati',
+        fillAll: 'Hammasi',
+        after: 'Berilgandan keyin hisobida',
+        afterAdvance: 'Minus qoldiq keyingi oylikdan ushlab qolinadi',
+        afterWork: 'Minus qoldiq keyingi ish haqidan ushlab qolinadi',
+      },
       advance: 'Avans',
       settlement: 'Hisob-kitob',
       bonus_payout: 'Mukofot berildi',
@@ -1947,16 +1958,9 @@ export const uzLatn = {
       voided: 'Bekor qilingan',
     },
     void: {
-      title: 'Oylik yopilishini bekor qilish',
-      body: 'Butun oy bekor qilinadi va ertasi kuni yangi hisob bilan qayta muhrlanadi. Faqat oxirgi oyni bekor qilish mumkin — eskisidagi xatoni mukofot yoki jarima bilan tuzating. Eski nusxa tarixda qoladi.',
-      reasonPlaceholder: 'Bekor qilish sababini kiriting',
-      confirm: 'Tasdiqlash',
-      pending: 'Bekor qilinmoqda...',
       banner: 'Bu oylik yopilishi bekor qilingan.',
       reason: 'Sabab: {{reason}}',
       reasonMissing: 'Ko‘rsatilmagan',
-      action: 'Yopilishni bekor qilish',
-      back: 'Qaytish',
     },
     payslip: {
       printRegister: 'Ro‘yxatni chop etish',
@@ -2076,6 +2080,10 @@ export const uzLatn = {
     pay: 'Berdim',
     emptyTitle: 'Bugun jadval bo‘yicha to‘lov yo‘q',
     emptyBody: 'Bugun hech kimga pul berish kelishilmagan. So‘rab kelgan xodimga pul berish kerak bo‘lsa — «Xodim hisoblari» orqali.',
+    overdueCount: 'To‘lov kuni o‘tib ketgan',
+    overdueSince: '{{date}} kuni to‘lanishi kerak edi',
+    sincePeriodEnd: 'Shundan {{amount}} — {{date}} dan keyin ishlab topilgan',
+    overdueHint: 'To‘lov kuni o‘tgan, lekin pul berilmagan xodimlar ham shu ro‘yxatda — tepada turadi.',
     openAccounts: 'Xodim hisoblari',
   },
   compensationPlan: {
@@ -2121,10 +2129,22 @@ export const uzLatn = {
     effectiveNextMonth: 'Keyingi oydan · {{month}}',
     effectiveHint:
       'Shu sanadan oldingi kunlar ESKI tarifda qoladi. Oklad oy birligida o‘lchanadi, shuning uchun u oy boshidan kuchga kiradi.',
+    history: {
+      title: 'Tarif tarixi',
+      latest: 'Oxirgi o‘zgarish — {{date}} dan',
+      since: '{{date}} dan amal qiladi',
+      upcoming: 'Yangi tarif {{date}} dan boshlanadi: {{rate}}. Bugungi hisob hali eski tarif bo‘yicha.',
+      monthly: 'Oylik',
+      daily: 'Kunlik',
+      workOnly: 'Faqat ish bo‘yicha',
+    },
+    effectiveSwitchHint:
+      'Maosh turi o‘zgaryapti. Shu kungacha xodim ESKI tarif bo‘yicha ishlagan — o‘sha kunlar o‘z hisobida qoladi, yangi tarif shu kundan boshlanadi.',
     effectiveNote: 'Izoh (ixtiyoriy) — nega o‘zgardi',
     effectiveClosedWarn:
       '{{closed}} gacha bo‘lgan kunlar allaqachon yopilgan — o‘sha hisob-kitoblar o‘zgarmaydi. Yangi tarif amalda {{next}} dan ishlaydi.',
     rateHistory: 'Tarif tarixi',
+    rateHistoryStart: 'Boshlang‘ich',
     basePanelHint: 'Ish haqi yopilganda davrga mutanosib qo‘shiladi',
     basePeriod: 'Asosiy maosh',
     basePeriodHint:
@@ -2136,7 +2156,7 @@ export const uzLatn = {
     workRatesEnabledHint:
       'O‘chirilsa faqat oylik yoki kunlik hisoblanadi — yuvish, foiz yoki buyurtma uchun alohida haq yozilmaydi.',
     workRatesOffWarn:
-      '«Asosiy maosh» tanlansa, hali yopilmagan ish bo‘yicha haq (stavka/foiz) hisobdan tushadi. Avval ochiq davrni yoping yoki ishni saqlab qoling.',
+      '«Asosiy maosh» tanlansa, ish bo‘yicha haq (stavka/foiz) bundan keyin hisoblanmaydi. Hali to‘lanmagan ish haqi yo‘qolmaydi — saqlashda u xodim hisobiga alohida qator bo‘lib yoziladi.',
     payStructure: 'To‘lov shakli',
     payComposition: 'Haq tarkibi',
     payModeWorkOnly: 'Faqat ish bo‘yicha',
@@ -8460,7 +8480,7 @@ export const uzLatn = {
       },
       payroll_closed_auto: {
         text: 'Oylik varaqa tayyor',
-        who: 'Oylikni yopish huquqi bor xodimlar',
+        who: 'Korxona rahbari',
         when: 'Har oyning 1-kuni tizim o‘tgan oyni o‘zi yopgach',
       },
       loss_case_overdue: {
@@ -8717,7 +8737,7 @@ export const uzLatn = {
     payroll_bonus_recorded: { title: '{{actor}} sizga mukofot yozdi: {{amount}} so\'m', body: 'Sabab: {{note}}' },
     payroll_penalty_deleted: { title: '{{actor}} sizdagi jarimani olib tashladi: {{amount}} so\'m', body: 'Turi: {{penaltyType}} · Sabab: {{note}} · Summa hisobingizga qaytarildi' },
     payroll_bonus_deleted: { title: '{{actor}} sizdagi mukofotni olib tashladi: {{amount}} so\'m', body: 'Sabab: {{note}} · Summa hisobingizdan ayrildi' },
-    payroll_closed_auto: { title: 'Oylik varaqa tayyor', body: 'Davr: {{periodFrom}} — {{periodTo}} · Tekshirib chiqing, xato bo\'lsa bekor qiling' },
+    payroll_closed_auto: { title: 'Oylik varaqa tayyor', body: 'Davr: {{periodFrom}} — {{periodTo}} · Chop etish mumkin. Xato bo\'lsa — xodim hisobiga mukofot yoki jarima yozing' },
     loss_case_overdue: { title: 'Yo\'qotish ishi muddati o\'tdi — #{{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Yo\'qotish bo\'yicha qaror qabul qiling.' },
     loss_case_resolved: { title: 'Yo\'qotish ishi yopildi — #{{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Natija: {{outcome}} · Yopdi: {{actor}}' },
     loss_case_reopened: { title: 'Yo\'qotish ishi qayta ochildi — #{{n}}', body: 'Buyum: {{shortId}} · Mijoz: {{customer}} · Sabab: {{note}} · Ochdi: {{actor}}' },

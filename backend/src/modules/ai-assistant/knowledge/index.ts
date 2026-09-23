@@ -822,9 +822,23 @@ Pul modeli MUHIM — qoldiq JONLI, yopish pulni harakatlantirmaydi:
 3) «Oylik varaqalar» — har oyning 1-kuni tizim o‘tgan oyni O‘ZI
    muhrlaydi (oylik varaqa + ish haqini oy xarajatiga yozish, moliya
    hisobotidagi foyda to‘g‘ri chiqsin). QO‘LDA YOPISH YO‘Q — uni hech kim
-   bosmaydi. Rahbarga «varaqa tayyor» xabari keladi. Xato bo‘lsa rahbar
-   OXIRGI oyni bekor qiladi — oy ertasi kuni yangi hisob bilan qayta
-   muhrlanadi; eskiroq oydagi xato mukofot yoki jarima bilan tuzatiladi.
+   bosmaydi. Rahbarga «varaqa tayyor» xabari keladi. Varaqa O‘ZGARMAS
+   arxiv (chop etiladi), uni BEKOR QILIB BO‘LMAYDI: pul allaqachon
+   berilgan bo‘ladi. Xato bo‘lsa (masalan tarif noto‘g‘ri edi) — xodim
+   hisobiga mukofot yoki jarima yoziladi, izohida sababi bilan.
+Asosiy maosh (oklad/kunlik) xodimning ISH DAVRI ichida hisoblanadi:
+tizimga qo‘shilgan kundan nofaol qilingan kunga qadar. Oy o‘rtasida
+kelgan yoki ketgan xodim o‘sha oyning faqat o‘z kunlari uchun oladi.
+Ish bo‘yicha haq bunga bo‘ysunmaydi: buyurtma xodim ketganidan keyin
+yopilsa ham ishni O‘SHA xodim qilgan, ya’ni haqi hisobiga tushadi.
+Oklad va tarif FAQAT «Maosh sharti → Shartni o‘zgartirish» oynasidan
+o‘zgaradi (xodim kartasidagi boshqa maydonlardan emas): faqat o‘sha yerda
+tarif tarixi yoziladi, nazorat jurnaliga tushadi va to‘lanmagan ish haqi
+saqlanadi. Tarif qaysi kundan amal qilishi ham o‘sha yerda so‘raladi —
+undan oldingi kunlar eski tarifda qoladi. Maosh TURI o‘zgartirilsa
+(kunlik ↔ oylik) o‘sha kungacha ishlangan kunlar eski tur bo‘yicha
+hisoblanaveradi. Xodim ish tariflari yo‘q rolga (masalan kassirga)
+o‘tkazilsa, to‘lanmagan ish haqi hisobiga alohida qator bo‘lib yoziladi.
 Pul QACHON beriladi — FAQAT MAOSH TURIDAN, xodimga alohida sozlanmaydi:
 - kunlik — istalgan kuni (har kuni yoki bir necha kunligi birdan);
 - oylik (va oylik + ish) — oyda bir marta, korxona tanlagan to‘lov kunida.
@@ -832,7 +846,13 @@ Pul QACHON beriladi — FAQAT MAOSH TURIDAN, xodimga alohida sozlanmaydi:
   ushlab qolinadi. Hisobda «5 oktabr kuni beriladi» deb yoziladi;
 - faqat ish (dona/foiz) — korxona sozlamasi (Sozlamalar → Ish haqi).
 Bu hech narsani qayta hisoblamaydi — faqat «Bugun to‘lanadi» ro‘yxatini
-tuzadi (oylikchi faqat to‘lov kunida chiqadi); ro‘yxat eslatma, cheklov emas.
+tuzadi; ro‘yxat eslatma, cheklov emas. Ro‘yxatga ikki sababdan tushiladi:
+bugun to‘lov kuni, YOKI to‘lov kuni o‘tib ketgan-u pul berilmagan
+(«kechikkan», tepada turadi, qaysi kun o‘tkazib yuborilgani yozilgan).
+Kunlik xodimda kechikish bo‘lmaydi — u yerda har kun to‘lov kuni.
+Qatordagi summa bugungi TO‘LIQ qoldiq, shuning uchun ostida «Shundan X —
+falon kundan keyin ishlab topilgan» deb yoziladi: oylikchida 5-oktabrda
+sentabr okladi bilan birga 1–5 oktabr ulushi ham turadi.
 Jarimalar BITTA yo‘l bilan: yuzaga kelgan paytda xodim hisobiga
 yoziladi va qoldiqdan ayiriladi. Ish haqini yopish jarima USHLAMAYDI —
 u faqat ishlab topilganni hisoblaydi. Qayta yuvish jarimasi gilam

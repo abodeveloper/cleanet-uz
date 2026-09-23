@@ -253,7 +253,9 @@ export function UsersPage() {
                         </div>
                         <Link
                           to={`/users/${u.id}`}
-                          className="font-medium text-foreground"
+                          // Ism qisilmaydi: «Jahongir Tursunov» ikki qatorga
+                          // bo'linib, qator balandligini oshirardi.
+                          className="whitespace-nowrap font-medium text-foreground"
                           onClick={(e) => e.stopPropagation()}
                         >
                           {u.fullName}

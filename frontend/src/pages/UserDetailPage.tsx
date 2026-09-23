@@ -52,7 +52,11 @@ import { CompensationPlanDialog } from "@/components/payroll/CompensationPlanDia
 import { PayStructureBadge } from "@/components/payroll/PayStructureBadge";
 import { WorkerActivityDaysCard } from "@/components/payroll/WorkerActivityDaysCard";
 import { CompensationPlanCard } from "@/pages/me/CompensationPlanCard";
-import { resolvePayStructure, useCompensationPlan } from "@/modules/payroll";
+import {
+  resolvePayStructure,
+  useBaseRateHistory,
+  useCompensationPlan,
+} from "@/modules/payroll";
 import { MetricCard } from "@/pages/dashboard/_components";
 import { useUrlTabs } from "@/hooks/useUrlTabs";
 import { Button } from "@/components/ui/button";
@@ -189,6 +193,9 @@ export function UserDetailPage() {
   const canOpenWorkforceStats = canAccessWorkforceReports(currentUser?.role);
   const { data: user, isLoading, error } = useUser(id);
   const { data: plan, isLoading: planLoading } = useCompensationPlan(id);
+  // Tarif TARIXI — «nimadan nimaga va qachondan». Ilgari u faqat
+  // tahrir oynasining ichida ko'rinardi.
+  const rateHistory = useBaseRateHistory(id);
   const updateUser = useUpdateUser(id ?? "");
   const deleteUser = useDeleteUser();
   const toggleActive = useToggleUserActive();
@@ -655,6 +662,7 @@ export function UserDetailPage() {
           ) : (
             <CompensationPlanCard
               plan={plan}
+              baseRates={rateHistory.data?.rates}
               roleLabel={roleLabel}
               title={t("users.tabs.pay")}
               hint={t("users.tabs.payHint")}

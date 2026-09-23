@@ -93,6 +93,8 @@ import { businessDayEdge } from '../../common/utils/date-range.util';
 import {
   isPayoutDue,
   normalizePayoutSchedule,
+  payoutPeriodEndDay,
+  previousPayoutDay,
   resolvePayoutRhythm,
 } from '../../common/utils/payout-rhythm.util';
 import { CompensationBaseRate } from '../../entities/compensation-base-rate.entity';
@@ -156,6 +158,8 @@ export interface ResolvedRates {
   dailyRate: number;
   /** false — faqat asosiy maosh; ish bo‘yicha o‘zgaruvchi = 0. */
   workRatesEnabled: boolean;
+  /** Ish haqi shu paytgacha hisobga yozib bo'lingan (`workSettledAt`). */
+  workSettledAt?: Date | null;
   payModel: PayModel;
   percent: number;
   driverPickupPercent: number;
@@ -388,6 +392,31 @@ interface WaiverPenaltyLine {
 
 const DAY_MS = 86_400_000;
 const BUSINESS_OFFSET_MS = 5 * 3_600_000; // UTC+5
+
+
+
+/** `computeEmployeePay` uchun korxona bo'yicha o'zgarmas yuk. */
+interface PayComputeContext {
+  settings: PayrollSettings;
+  allUsers: User[];
+  plans: CompensationPlan[];
+  baseRates: CompensationBaseRate[];
+}
+
+/**
+ * Muhrlanadigan haq GURUHLARI.
+ *
+ * Har biri ALOHIDA hujjat bilan yopiladi: oklad faqat to'liq oy
+ * chegarasida yopiladi va uni kunlik xodimlar bilan bitta varaqaga
+ * qo'shib bo'lmaydi. Scheduler ham, ochiq oyna hisobi ham shu ro'yxatni
+ * ishlatadi — ikki joyda ikki ro'yxat bo'lsa bir guruh e'tibordan
+ * chetda qolardi.
+ */
+export const SEALED_PAY_GROUPS: PayGroup[] = [
+  PayGroup.MONTHLY,
+  PayGroup.DAILY,
+  PayGroup.WORK_ONLY,
+];
 
 @Injectable()
 export class PayrollService {
@@ -929,12 +958,43 @@ export class PayrollService {
   }
 
   /** Xodimga avans/to'lov yozish (qoldiqdan ayiriladi; qayta xarajat bo'lmaydi). */
+  /**
+   * AVANS — faqat OKLAD (oylik) xodimda.
+   *
+   * Kunlik va «faqat ish» xodimning qoldig'i ISHLAB TOPILGAN pul: uni
+   * jadvaldan oldin berish avans emas, oddiy ish haqi. Qoida ekranda bor
+   * edi (`hasAdvance`), lekin SERVERDA yo'q edi — mobil, eski mijoz va
+   * to'g'ridan-to'g'ri so'rov kunlik xodimga `advance` yozib ketardi,
+   * ko'chirma esa uni joriy sozlamaga qarab o'qib, «Avans» izohini goh
+   * ko'rsatib goh yashirardi.
+   */
+  private async assertPaymentTypeAllowed(
+    worker: User,
+    type: PayrollPaymentType,
+  ): Promise<void> {
+    if (type !== PayrollPaymentType.ADVANCE) return;
+    const [settings, plan] = await Promise.all([
+      this.getSettings(),
+      this.planRepo.findOne({
+        where: { companyId: worker.companyId, workerId: worker.id },
+      }),
+    ]);
+    if (this.resolveRates(worker, settings, plan).wageType === WageType.MONTHLY) {
+      return;
+    }
+    throw new BadRequestException(
+      "Avans faqat oylik (oklad) xodimda bo'ladi — bu xodimning qoldig'i " +
+        "ishlab topilgan pul. To'lov turini «Ish haqi» qilib tanlang.",
+    );
+  }
+
   async recordPayment(dto: RecordEmployeePaymentDto, user: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
     const worker = await this.userRepo.findOne({
       where: { id: dto.workerId, companyId },
     });
     if (!worker) throw new NotFoundException('Xodim topilmadi');
+    await this.assertPaymentTypeAllowed(worker, dto.type);
 
     const paidAt = dto.paidAt ? new Date(dto.paidAt) : new Date();
     await this.periodLock.assertOpen(paidAt, "xodim to'lovi");
@@ -963,6 +1023,26 @@ export class PayrollService {
         manager,
         LedgerService.deriveFromEmployeePayment(payment),
         { createdById: user.userId },
+      );
+
+      // Nazorat jurnali: tahrirlash va o'chirish yozilar edi-yu, PULNING
+      // O'ZI chiqqan payt yozilmasdi — eng muhim hodisa auditda yo'q edi.
+      await this.audit.record(
+        {
+          entityType: FinancialAuditEntityType.EMPLOYEE_PAYMENT,
+          entityId: payment.id,
+          action: FinancialAuditAction.CREATE,
+          actor: user,
+          snapshot: {
+            workerId: payment.workerId,
+            workerName: worker.fullName,
+            amount: payment.amount,
+            type: payment.type,
+            paidAt: payment.paidAt,
+            note: payment.note,
+          },
+        },
+        manager,
       );
 
       return payment;
@@ -1014,6 +1094,15 @@ export class PayrollService {
       });
       if (!payment) throw new NotFoundException("To'lov topilmadi");
       await this.assertPaymentNotLinkedToAdjustment(manager, companyId, id);
+      if (dto.type !== undefined && dto.type !== payment.type) {
+        // Tur tahrirda ham o'zgaradi — tekshiruv faqat yaratishda
+        // bo'lsa, «Ish haqi» ni keyin «Avans» ga aylantirib qo'yish
+        // mumkin bo'lardi.
+        const target = await manager.findOne(User, {
+          where: { id: payment.workerId, companyId },
+        });
+        if (target) await this.assertPaymentTypeAllowed(target, dto.type);
+      }
 
       // Joriy va (o'zgarsa) yangi sana yopilgan kunga tushmasin.
       await this.periodLock.assertOpen(payment.paidAt, "xodim to'lovi");
@@ -1135,26 +1224,58 @@ export class PayrollService {
    * oralig'ini band qilmaydi. Ular `computeEmployeePay` ning o'z
    * `isBusinessDayCovered` filtridan o'tadi, ya'ni ikki marta sanalmaydi.
    */
-  private async resolveOpenPeriod(
+  /**
+   * Guruh bo'yicha oxirgi MUHRLANGAN kun (`YYYY-MM-DD`) yoki `null`.
+   *
+   * Guruhsiz (eski) hujjat HAMMA guruhni qamragan, shuning uchun u ham
+   * sanaladi — `collidingPayGroups` bilan bir xil qoida. Guruh
+   * berilmasa: umuman oxirgi muhr.
+   */
+  async lastSealedDayKey(
     companyId: string,
-  ): Promise<{ from: Date; to: Date } | null> {
-    const last = await this.payrollRepo
+    payGroup?: PayGroup,
+  ): Promise<string | null> {
+    const qb = this.payrollRepo
       .createQueryBuilder('p')
       .where('p.company_id = :companyId', { companyId })
       .andWhere('p.status = :status', { status: PayrollStatus.FINALIZED })
-      .andWhere('p.scope = :scope', { scope: PayrollScope.PERIOD })
-      .orderBy('p.period_to', 'DESC')
-      .getOne();
+      .andWhere('p.scope = :scope', { scope: PayrollScope.PERIOD });
+    if (payGroup) {
+      qb.andWhere('(p.pay_group IS NULL OR p.pay_group IN (:...groups))', {
+        groups: this.collidingPayGroups(payGroup),
+      });
+    }
+    const last = await qb.orderBy('p.period_to', 'DESC').getOne();
+    return last ? this.businessDayKey(last.periodTo) : null;
+  }
 
+  private async resolveOpenPeriod(
+    companyId: string,
+  ): Promise<{ from: Date; to: Date } | null> {
     const todayKey = this.businessDayKey(new Date());
+    // Oyna ENG ORQADA qolgan guruh bo'yicha ochiladi, umumiy oxirgi muhr
+    // bo'yicha emas.
+    //
+    // Muhrlash guruhlarga bo'lingan va bittasi yiqilishi mumkin (o'sha
+    // oyda o'sha guruhda haq topilmasligi ODATIY hol). Ilgari bu yerda
+    // MAX(period_to) olinardi: oylik guruh muhrlanib kunlik guruh
+    // muhrlanmasa, kunlik xodimlarning o'sha oyi na `accrued` da, na
+    // `pending` da qolardi — pul ikki hujjat orasidagi yoriqqa tushardi.
+    //
+    // Oynani kengaytirish XAVFSIZ: `computeEmployeePay` har xodimning
+    // muhrlangan kunlarini `isBusinessDayCovered` bilan o'zi chiqarib
+    // tashlaydi, o'zgaruvchi haqda esa pastki chegara umuman yo'q.
+    const sealedKeys = await Promise.all(
+      SEALED_PAY_GROUPS.map((group) => this.lastSealedDayKey(companyId, group)),
+    );
     // Hech narsa yopilmagan bo'lsa O'TGAN oy boshidan. Joriy oy boshidan
     // olinsa har oyning 1-kuni (avtomatik yopish o'tgan oyni muhrlaguncha)
     // o'tgan oyning asosiy maoshi qoldiqdan jimgina tushib qolardi. Undan
     // ham uzoqqa ataylab bormaymiz: tizimga ulanishdan oldingi oylarning
     // maoshi — tizim bilmaydigan, allaqachon tashqarida to'langan pul.
-    const fromKey = last
-      ? this.addDayKey(this.businessDayKey(last.periodTo), 1)
-      : previousMonthStartKey(todayKey);
+    const fromKey = sealedKeys
+      .map((key) => (key ? this.addDayKey(key, 1) : previousMonthStartKey(todayKey)))
+      .reduce((min, key) => (key < min ? key : min), todayKey);
     // Bugungacha hammasi yopilgan — to'planayotgan hech narsa yo'q.
     if (fromKey > todayKey) return null;
 
@@ -1525,6 +1646,9 @@ export class PayrollService {
     ]);
     const planByWorker = new Map(plans.map((p) => [p.workerId, p]));
     const userById = new Map(users.map((u) => [u.id, u]));
+    const joinedByWorker = new Map(
+      users.map((u) => [u.id, this.businessDayKey(u.createdAt)]),
+    );
     // Ritm FAQAT maosh turidan kelib chiqadi (`resolvePayoutRhythm`).
     // Maosh turi `resolveRates` dan — hisob-kitob ishlatadigan manba bilan
     // bir xil, aks holda ro'yxatdagi «kunlik» hisobdagidan farq qilardi.
@@ -1539,6 +1663,8 @@ export class PayrollService {
           wageType,
           workOnlyRhythm: settings.workOnlyPayoutRhythm,
         }),
+        // Avans faqat OKLADLI xodimda bor (to'lov oynasi shunga qaraydi).
+        salaried: wageType === WageType.MONTHLY,
       };
     };
     const schedule = normalizePayoutSchedule({
@@ -1546,21 +1672,138 @@ export class PayrollService {
       dayOfMonth: settings.payoutDay,
     });
 
-    const rows = accounts.rows
+    // Oxirgi to'lov KUNI — «kechikkan» ni shu aniqlaydi.
+    const lastPaidRows = await this.employeePaymentRepo
+      .createQueryBuilder('p')
+      .select('p.worker_id', 'workerId')
+      .addSelect('MAX(p.paid_at)', 'lastPaidAt')
+      .where('p.company_id = :companyId', { companyId })
+      .groupBy('p.worker_id')
+      .getRawMany<{ workerId: string; lastPaidAt: Date | string }>();
+    const lastPaidByWorker = new Map(
+      lastPaidRows.map((r) => [
+        r.workerId,
+        this.businessDayKey(new Date(r.lastPaidAt)),
+      ]),
+    );
+
+    const candidates = accounts.rows
       .map((r) => ({ ...r, ...rhythmOf(r.workerId) }))
-      .filter(
-        (r) =>
-          Number(r.balance) > 0.009 &&
-          isPayoutDue(r.rhythm, dayKey, schedule),
-      );
+      .filter((r) => Number(r.balance) > 0.009)
+      .map((r) => {
+        const due = isPayoutDue(r.rhythm, dayKey, schedule);
+        // KECHIKKAN — faqat jadvalli ritmda: kunlikda har kun to'lov
+        // kuni, ya'ni «kechikish» tushunchasi umuman yo'q.
+        //
+        // Ilgari ro'yxat faqat `isPayoutDue` bo'yicha tuzilardi: kassir
+        // 5-oktabrda to'lay olmay qolsa, 6-oktabrda ro'yxat BO'SH bo'lar
+        // va to'lanmagan oylik hech qayerda ko'rinmasdi.
+        const missedDay = due
+          ? null
+          : previousPayoutDay(r.rhythm, dayKey, schedule);
+        const lastPaid = lastPaidByWorker.get(r.workerId) ?? null;
+        const joined = joinedByWorker.get(r.workerId) ?? null;
+        const overdue =
+          missedDay !== null &&
+          // Xodim o'sha to'lov kunidan KEYIN qo'shilgan bo'lsa unga
+          // kechikish yo'q — u paytda hali ishlamagan.
+          (joined === null || joined <= missedDay) &&
+          (lastPaid === null || lastPaid < missedDay);
+        return { ...r, due, overdue, missedDay: overdue ? missedDay : null };
+      })
+      .filter((r) => r.due || r.overdue);
+
+    // Kechikkanlar TEPADA — kassir avval qarzni yopsin.
+    candidates.sort((a, b) =>
+      a.overdue === b.overdue ? 0 : a.overdue ? -1 : 1,
+    );
+
+    const rows = await this.withPayoutPeriodSplit(candidates, dayKey);
+    const due = rows.filter((r) => r.due);
+    const overdue = rows.filter((r) => r.overdue);
 
     return {
       date: dayKey,
       schedule,
       rows,
-      dueCount: rows.length,
-      total: rows.reduce((s, r) => s + Number(r.balance), 0).toFixed(2),
+      dueCount: due.length,
+      total: due.reduce((s, r) => s + Number(r.balance), 0).toFixed(2),
+      overdueCount: overdue.length,
+      overdueTotal: overdue
+        .reduce((s, r) => s + Number(r.balance), 0)
+        .toFixed(2),
     };
+  }
+
+  /**
+   * Qoldiqning qaysi qismi DAVR OXIRIDAN KEYIN to'plangan.
+   *
+   * Kassir ekranidagi summa bitta raqam, lekin u ikki narsadan iborat:
+   * 5-oktabrda oylikchida sentabr okladi VA 1–5 oktabr uchun to'planib
+   * ulgurgani. Ilgari ularni ajratadigan hech narsa yo'q edi — kassir
+   * «sentabr uchun to'ladim» deb o'ylab, oktabr ulushini ham berib
+   * yuborardi.
+   *
+   * Davr oxiri ritmga qarab (`payoutPeriodEndDay`), shuning uchun
+   * hisob bir yo'la — har xil davr oxiri uchun bittadan (odatda ikkitadan
+   * oshmaydi: oylik va haftalik).
+   *
+   * `includePaid = true` ATAYLAB: bu yerda QAT'IY oyna kerak. Oyna
+   * oxirgi muhrdan keyin yotadi, ya'ni u yerda to'langan ish yo'q.
+   */
+  private async withPayoutPeriodSplit<
+    T extends {
+      workerId: string;
+      rhythm: PayoutRhythm;
+      balance: string;
+      missedDay?: string | null;
+    },
+  >(rows: T[], dayKey: string) {
+    const endByWorker = new Map<string, string>();
+    for (const r of rows) {
+      // Chegara TO'LANAYOTGAN to'lov kunidan hisoblanadi, bugundan emas.
+      // Kechikkan haftalik qatorda (dushanba o'tkazib yuborilgan,
+      // bugun chorshanba) «kechagacha» desak dushanba–seshanba kunlari
+      // davrdan tushib qolardi.
+      const end = payoutPeriodEndDay(r.rhythm, r.missedDay ?? dayKey);
+      if (end && end < dayKey) endByWorker.set(r.workerId, end);
+    }
+    const earnedSince = new Map<string, number>();
+    const ends = new Set(endByWorker.values());
+    // Odatda ikkita davr oxiri bo'ladi (oylik va haftalik) — yuk bir
+    // marta o'qilib ikkalasiga ham uzatiladi.
+    const ctx = ends.size
+      ? await this.loadPayContext(this.tenantService.requireCompanyId())
+      : null;
+    for (const end of ends) {
+      const ids = [...endByWorker.entries()]
+        .filter(([, e]) => e === end)
+        .map(([id]) => id);
+      const from = businessDayEdge(this.addDayKey(end, 1), 'start');
+      const to = businessDayEdge(dayKey, 'end');
+      if (!from || !to || from > to) continue;
+      for (const row of await this.computeEmployeePay(from, to, true, ids, {
+        ctx: ctx ?? undefined,
+      })) {
+        earnedSince.set(
+          row.workerId,
+          roundMoney(row.baseAmount + row.variableAmount),
+        );
+      }
+    }
+    return rows.map((r) => {
+      // QOLDIQDAN oshib ketmasin. Ishlab topilgani — YALPI summa, qoldiq
+      // esa undan berilgan pul ayirilgani: xodimga o'sha davr uchun
+      // allaqachon to'langan bo'lsa, «beriladi 100 000 · shundan
+      // 1 935 484 …» degan o'z-o'ziga zid qator chiqardi.
+      const balance = Math.max(0, Number(r.balance) || 0);
+      const earned = earnedSince.get(r.workerId) ?? 0;
+      return {
+        ...r,
+        periodEnd: endByWorker.get(r.workerId) ?? null,
+        earnedSincePeriodEnd: Math.min(earned, balance).toFixed(2),
+      };
+    });
   }
 
   /** Bitta xodim hisobi tafsiloti: hisoblangan/berilgan/qoldiq + tranzaksiyalar. */
@@ -2144,8 +2387,9 @@ export class PayrollService {
       this.getSettings(),
       this.planRepo.findOne({ where: { companyId, workerId } }),
     ]);
+    const wageType = this.resolveRates(worker, settings, plan).wageType;
     const rhythm = resolvePayoutRhythm({
-      wageType: this.resolveRates(worker, settings, plan).wageType,
+      wageType,
       workOnlyRhythm: settings.workOnlyPayoutRhythm,
     });
     const schedule = normalizePayoutSchedule({
@@ -2163,6 +2407,10 @@ export class PayrollService {
     // korxona sozlamasini o'zi o'qiy olmaydi).
     return {
       rhythm,
+      // Avans — faqat oklad (oylik) xodimda: to'lov kunidan oldin berilgan
+      // pul ishlab topilmagan. «Faqat ish» xodimning qoldig'i esa ishlab
+      // topilgan pul — uni haftalik jadvaldan oldin berish avans EMAS.
+      salaried: wageType === WageType.MONTHLY,
       nextDay,
       weekday: schedule.weekday,
       dayOfMonth: schedule.dayOfMonth,
@@ -2243,27 +2491,48 @@ export class PayrollService {
   ): Promise<Map<string, StatementEvent[]>> {
     const wanted = new Set(workerIds);
     const out = new Map<string, StatementEvent[]>(workerIds.map((id) => [id, []]));
-    const byPayroll = new Map<string, PayrollEntry[]>();
+
+    // Guruhlash VARAQA bo'yicha emas, DAVR bo'yicha.
+    //
+    // Bir oy uchta hujjat bilan muhrlanadi (oylik / kunlik / faqat ish),
+    // lekin ularning [from, to] oralig'i AYNAN bir xil. Ilgari har varaqa
+    // uchun alohida `computeEmployeePay` chaqirilardi, ya'ni bitta oyni
+    // uch marta qaytadan hisoblardi. Xodim bir vaqtning o'zida faqat
+    // BITTA guruhda bo'ladi, shuning uchun bitta hisob uchalasiga ham
+    // yetadi.
+    const byPeriod = new Map<
+      string,
+      { from: Date; to: Date; entries: PayrollEntry[] }
+    >();
     for (const e of sealedEntries) {
       if (!e.payroll || !wanted.has(e.workerId)) continue;
       if (e.payroll.status !== PayrollStatus.FINALIZED) continue;
       if (since && this.businessDayKey(e.payroll.periodTo) < since) continue;
-      const list = byPayroll.get(e.payroll.id) ?? [];
-      list.push(e);
-      byPayroll.set(e.payroll.id, list);
+      const from = e.payroll.periodFrom;
+      const to = e.payroll.periodTo;
+      const key = `${new Date(from).getTime()}|${new Date(to).getTime()}`;
+      const slot = byPeriod.get(key) ?? { from, to, entries: [] };
+      slot.entries.push(e);
+      byPeriod.set(key, slot);
     }
-    for (const list of byPayroll.values()) {
-      const payroll = list[0]!.payroll;
-      const toKey = this.businessDayKey(payroll.periodTo);
+
+    // Korxona yuki BIR MARTA — har oy uchun qaytadan o'qilmasin.
+    const ctx = byPeriod.size
+      ? await this.loadPayContext(this.tenantService.requireCompanyId())
+      : null;
+
+    for (const slot of byPeriod.values()) {
+      const toKey = this.businessDayKey(slot.to);
       const rows = await this.computeEmployeePay(
-        payroll.periodFrom,
-        payroll.periodTo,
+        slot.from,
+        slot.to,
         true,
-        list.map((e) => e.workerId),
-        { collectDays: true },
+        [...new Set(slot.entries.map((e) => e.workerId))],
+        { collectDays: true, ctx: ctx ?? undefined },
       );
-      for (const entry of list) {
-        const row = rows.find((r) => r.workerId === entry.workerId) ?? null;
+      const rowByWorker = new Map(rows.map((r) => [r.workerId, r]));
+      for (const entry of slot.entries) {
+        const row = rowByWorker.get(entry.workerId) ?? null;
         out.get(entry.workerId)!.push(
           ...reconcileEvents(this.earningEvents(row), Number(entry.earnedAmount), toKey, 'sealed'),
         );
@@ -3000,9 +3269,17 @@ export class PayrollService {
 
     const day =
       businessDayEdge(input.effectiveFrom ?? new Date(), 'start') ?? new Date();
-    // Oylik oklad — OY birligida: sana oy boshiga keltiriladi («shu oydan» /
-    // «keyingi oydan»). Kunlik tarif esa aynan kun bo'yicha qoladi.
-    const key = normalizeBaseEffectiveFrom(nextWage, this.businessDayKey(day));
+    // Oklad SUMMASI o'zgarganda sana oy boshiga keltiriladi («shu oydan» /
+    // «keyingi oydan») — oklad oy birligida o'lchanadi. Kunlik tarif aynan
+    // kun bo'yicha qoladi. HAQ TURI o'zgarganda esa kun TEGILMAYDI:
+    // ilgari `nextWage` bo'yicha qisilar va 23-sentabrda kunlikdan oylikka
+    // o'tkazilgan xodimning 1–22 sentabrdagi kunlik haqi tarixdan tushib
+    // qolardi.
+    const key = normalizeBaseEffectiveFrom(
+      nextWage,
+      this.businessDayKey(day),
+      prevWage,
+    );
 
     const row =
       existing.find((r) => String(r.effectiveFrom).slice(0, 10) === key) ??
@@ -3014,6 +3291,99 @@ export class PayrollService {
     row.createdById = input.actorId;
     row.note = input.note ?? null;
     await this.baseRateRepo.save(row);
+  }
+
+  /**
+   * Xodim «faqat asosiy maosh»ga o'tkazilmoqda: hali TO'LANMAGAN ish
+   * haqi (stavka/foiz) yo'qolib ketmasin.
+   *
+   * Hisob jonli va o'zgaruvchi haq HAR DOIM joriy tarif bilan qayta
+   * hisoblanadi — ya'ni tarif o'chgan zahoti o'sha pul qoldiqdan
+   * jimgina tushib ketardi. Ilgari ekranda «avval ochiq davrni yoping»
+   * deb yozilardi, lekin qo'lda yopish YO'Q: odam uni bajara olmasdi.
+   *
+   * Shuning uchun summa hisobga ALOHIDA qator bo'lib yoziladi
+   * (`payroll_adjustments` + SALARY chiqim — mukofot bilan bir xil yo'l)
+   * va `work_settled_at` ga payt qo'yiladi: tarif keyin qayta yoqilsa
+   * o'sha buyurtmalar ikkinchi marta hisoblanmaydi.
+   *
+   * Kassa kuni qulfi bu yerda TEKSHIRILMAYDI — ish haqi kassadan chiqim
+   * emas (oyni muhrlash bilan bir xil sabab).
+   *
+   * CHAQIRISHDAN OLDIN xodimning eski holati bazada turishi SHART (rol
+   * ham, reja ham): hisob `resolveRates` orqali o'qiladi va yangi holat
+   * saqlanib bo'lgan bo'lsa `workRatesEnabled` allaqachon `false` bo'lib,
+   * settle 0 so'm topardi — ya'ni himoya o'z ishini qilmasdi.
+   *
+   * Qaytaradi: `work_settled_at` ga yozilgan PAYT (xodim topilmasa
+   * `null`). Chaqiruvchi shu paytni ishlatsin — ikkinchi `new Date()`
+   * yozilsa ikki lahza orasidagi buyurtma hech qayerda hisoblanmay
+   * qolardi.
+   */
+  async settleUnpaidWorkPay(
+    workerId: string,
+    actorId: string | null,
+  ): Promise<Date | null> {
+    const companyId = this.tenantService.requireCompanyId();
+    const worker = await this.userRepo.findOne({
+      where: { id: workerId, companyId },
+    });
+    if (!worker) return null;
+    const now = new Date();
+    const open = await this.resolveOpenPeriod(companyId);
+    const [row] = open
+      ? await this.computeEmployeePay(open.from, open.to, false, [workerId])
+      : [];
+    const amount = Math.round(row?.variableAmount ?? 0);
+    if (amount < 1) {
+      // To'lanadigan haq yo'q, lekin PAYT baribir qo'yiladi: tarif keyin
+      // qayta yoqilsa oradagi buyurtmalar «hech qachon hisoblanmagan»
+      // bo'lib turmasin.
+      await this.planRepo.update({ companyId, workerId }, { workSettledAt: now });
+      return now;
+    }
+
+    const note = `Tarif o'zgarishigacha bajarilgan ish haqi`;
+    await this.dataSource.transaction(async (manager) => {
+      const expense = await manager.save(
+        manager.create(Expense, {
+          companyId,
+          amount: amount.toFixed(2),
+          category: ExpenseCategory.SALARY,
+          note: `Ish haqi: ${worker.fullName} — ${note}`,
+          spentAt: now,
+          status: ExpenseStatus.APPROVED,
+          createdById: actorId,
+          createdByRole: UserRole.COMPANY_ADMIN,
+          reviewedById: actorId,
+          reviewedAt: now,
+        }),
+      );
+      await manager.save(
+        manager.create(PayrollAdjustment, {
+          companyId,
+          workerId,
+          type: PayrollAdjustmentType.BONUS,
+          amount: amount.toFixed(2),
+          note,
+          penaltyType: null,
+          recordedAt: now,
+          recordedById: actorId,
+          expenseId: expense.id,
+        }),
+      );
+      await this.ledgerService.postSource(
+        manager,
+        LedgerService.deriveFromExpense(expense),
+        { createdById: actorId ?? undefined },
+      );
+      await manager.update(
+        CompensationPlan,
+        { companyId, workerId },
+        { workSettledAt: now },
+      );
+    });
+    return now;
   }
 
   async updateCompensationPlan(
@@ -3134,6 +3504,24 @@ export class PayrollService {
       plan.operatorMinOrderAmount = '0.00';
     }
 
+    // «Faqat asosiy maosh»ga o'tilmoqda — to'lanmagan ish haqi avval
+    // hisobga yozib qo'yiladi (pul yo'qolmasin), keyin tarif o'zgaradi.
+    const turningWorkOff =
+      hasWorkRates(worker.role) &&
+      before?.workRatesEnabled !== false &&
+      plan.workRatesEnabled === false;
+    if (turningWorkOff) {
+      // Payt settle'dan QAYTADI: ilgari bu yerda ikkinchi `new Date()`
+      // yozilar va `planRepo.save(plan)` uni tranzaksiyadagi qiymat
+      // ustiga bosardi — ikki lahza orasida yopilgan buyurtma na
+      // settle'ga, na keyingi hisobga tushardi.
+      plan.workSettledAt =
+        (await this.settleUnpaidWorkPay(workerId, actorId ?? null)) ??
+        plan.workSettledAt;
+    }
+    // Ish tariflari QAYTA yoqilsa iz qoladi: eski buyurtmalar allaqachon
+    // yozilgan, yangi ish esa odatdagidek hisoblanadi.
+
     const saved = await this.planRepo.save(plan);
 
     // Asosiy haq TARIXI — davr o'rtasida o'zgargan tarif o'sha kungacha
@@ -3188,6 +3576,18 @@ export class PayrollService {
     };
   }
 
+  /**
+   * Bu ish allaqachon hisobga YOZIB BO'LINGANMI. Xodim «faqat asosiy
+   * maosh»ga o'tkazilganda o'sha paytgacha to'lanmagan ish haqi bitta
+   * qator bo'lib hisobga tushadi; tarif keyin qayta yoqilsa, o'sha
+   * buyurtmalar ikkinchi marta hisoblanmasligi kerak.
+   */
+  private isWorkSettled(rates: ResolvedRates, completedAt?: Date | null) {
+    const at = rates.workSettledAt;
+    if (!at || !completedAt) return false;
+    return new Date(completedAt).getTime() <= new Date(at).getTime();
+  }
+
   private resolveRates(
     worker: User,
     settings: PayrollSettings,
@@ -3212,6 +3612,7 @@ export class PayrollService {
         baseMonthly,
         dailyRate: Number(plan?.dailyRate) || 0,
         workRatesEnabled: false,
+        workSettledAt: plan?.workSettledAt ?? null,
         payModel: settings.payModel,
         percent: 0,
         driverPickupPercent: 0,
@@ -3234,6 +3635,7 @@ export class PayrollService {
       baseMonthly,
       dailyRate: Number(plan?.dailyRate) || 0,
       workRatesEnabled: true,
+      workSettledAt: plan?.workSettledAt ?? null,
       payModel: !inherit && plan?.payModel ? plan.payModel : settings.payModel,
       percent: inherit ? companyPercent : Number(plan?.percent) || 0,
       driverPickupPercent: inherit
@@ -3647,28 +4049,53 @@ export class PayrollService {
    * `true` — hisobot: faqat [from,to] oralig‘idagi hammasi.
    * `workerIds` — faqat shu xodimlar (yakka yopish).
    */
+  /**
+   * Hisob uchun korxona bo'yicha O'ZGARMAS yuk.
+   *
+   * `computeEmployeePay` bitta so'rov ichida bir necha marta chaqiriladi
+   * (har muhrlangan oy uchun bittadan), va har safar shu to'rt so'rovni
+   * qaytadan yuborardi. Yukni bir marta o'qib uzatish sahifani sezilarli
+   * yengillashtiradi va hech narsani o'zgartirmaydi: bularning hammasi
+   * faqat O'QILADI.
+   */
+  private async loadPayContext(companyId: string): Promise<PayComputeContext> {
+    const [settings, allUsers, plans, baseRates] = await Promise.all([
+      this.getSettings(),
+      this.userRepo.find({ where: { companyId } }),
+      this.planRepo.find({ where: { companyId } }),
+      this.baseRateRepo.find({
+        where: { companyId },
+        order: { workerId: 'ASC', effectiveFrom: 'ASC' },
+      }),
+    ]);
+    return { settings, allUsers, plans, baseRates };
+  }
+
   private async computeEmployeePay(
     from: Date,
     to: Date,
     includePaid = false,
     workerIds?: string[],
-    opts: { collectDays?: boolean } = {},
+    opts: { collectDays?: boolean; ctx?: PayComputeContext } = {},
   ): Promise<EmployeePay[]> {
     const companyId = this.tenantService.requireCompanyId();
-    const settings = await this.getSettings();
+    // Korxona bo'yicha O'ZGARMAS yuk (sozlama, xodimlar, rejalar, tarif
+    // tarixi) chaqiruvchidan kelishi mumkin — bitta so'rovda bir necha
+    // marta hisoblanganda (muhrlangan oylar ko'chirmasi) u har safar
+    // qaytadan o'qilardi.
+    const ctx = opts.ctx ?? (await this.loadPayContext(companyId));
+    const { settings } = ctx;
     const workerFilter =
       workerIds?.length ? new Set(workerIds) : null;
-    let users = await this.userRepo.find({ where: { companyId } });
-    if (workerFilter) {
-      users = users.filter((u) => workerFilter.has(u.id));
-    }
-    // Ish yozuvi / haydovchi uchun to'liq xarita kerak (filter qilinganda ham).
-    const allUsers = workerFilter
-      ? await this.userRepo.find({ where: { companyId } })
-      : users;
+    // Ish yozuvi / haydovchi uchun to'liq xarita kerak (filter qilinganda
+    // ham), shuning uchun ro'yxat BIR MARTA o'qiladi va xotirada
+    // filtrlanadi — ilgari bir xil so'rov ikki marta yuborilardi.
+    const allUsers = ctx.allUsers;
+    const users = workerFilter
+      ? allUsers.filter((u) => workerFilter.has(u.id))
+      : allUsers;
     const userById = new Map(allUsers.map((u) => [u.id, u]));
-    const plans = await this.planRepo.find({ where: { companyId } });
-    const planByWorker = new Map(plans.map((p) => [p.workerId, p]));
+    const planByWorker = new Map(ctx.plans.map((p) => [p.workerId, p]));
 
     const closedByWorker = includePaid
       ? new Map<string, { from: Date; to: Date }[]>()
@@ -3676,10 +4103,7 @@ export class PayrollService {
 
     // Asosiy tarif TARIXI — bitta so'rov, xodim bo'yicha o'sish tartibida.
     // Davr o'rtasida o'zgargan tarif o'sha kundan boshlab qo'llanadi.
-    const baseRateRows = await this.baseRateRepo.find({
-      where: { companyId },
-      order: { workerId: 'ASC', effectiveFrom: 'ASC' },
-    });
+    const baseRateRows = ctx.baseRates;
     const baseRatesByWorker = new Map<string, CompensationBaseRate[]>();
     for (const row of baseRateRows) {
       const list = baseRatesByWorker.get(row.workerId) ?? [];
@@ -3821,6 +4245,7 @@ export class PayrollService {
         if (!worker) continue;
         const rates = resolveFor(worker);
         if (!rates.workRatesEnabled) continue;
+        if (this.isWorkSettled(rates, item.order?.completedAt)) continue;
         const share = Number(log.share) || 0;
         const { measure, earned, unitRate, percent, base } =
           this.logMeasureAndEarn(item, rates, log.role, log);
@@ -3919,9 +4344,6 @@ export class PayrollService {
     // Kunlik xodimlar: ularning `workDays` i — to'langan kunlar (pastda).
     const dailyWorkers = new Set<string>();
     for (const u of users) {
-      // Yakka yopishda faolsiz xodim ham (ketgan ishchi) hisoblanadi.
-      const forceInclude = !!workerFilter?.has(u.id);
-      if (!u.isActive && !forceInclude) continue;
       const rates = resolveFor(u);
       const e = ensure(u.id, u.fullName);
       e.role = u.role;
@@ -3938,7 +4360,24 @@ export class PayrollService {
       // muhrlash AVGUST uchun to'liq oklad yozib qo'ygan edi — tizimda
       // bo'lmagan oy puli. Oklad kunlarga taqsimlanadi, ya'ni qism oy
       // mutanosib chiqadi.
+      // Asosiy maosh ISH DAVRI ichida: qo'shilgan kundan ketgan kunigacha
+      // (ikkalasi ham kiradi). Ilgari chegara `is_active` bool edi va
+      // sanasi yo'qligi ikki tomonga ham xato berardi:
+      //
+      //  - muhrlash nofaol xodimni ro'yxatdan chiqarmasdi
+      //    (`workerIdsForPayGroup` uni qaytaraveradi, `forceInclude` esa
+      //    shu tekshiruvni chetlab o'tardi), ya'ni martda ketgan oylikchi
+      //    sentabr varaqasida ham TO'LIQ oklad olardi;
+      //  - jonli qoldiq esa aksincha, xodimni butunlay o'tkazib yuborar
+      //    va 1–25 sentabr ISHLAGAN kunlari ham darhol yo'qolar, keyin oy
+      //    muhrlanganda qaytib kelardi — qoldiq sakrardi.
+      //
+      // O'zgaruvchi haq bunga bo'ysunmaydi: buyurtma xodim ketganidan
+      // keyin yopilishi mumkin, lekin ishni O'SHA xodim qilgan.
       const joinedKey = this.businessDayKey(u.createdAt);
+      const leftKey = u.terminatedAt
+        ? this.businessDayKey(u.terminatedAt)
+        : null;
       const base = this.computeBaseWithHistory({
         rates,
         timeline: baseRatesByWorker.get(u.id) ?? [],
@@ -3946,7 +4385,9 @@ export class PayrollService {
           from,
           to,
           includePaid ? [] : closed,
-        ).filter((key) => key >= joinedKey),
+        ).filter(
+          (key) => key >= joinedKey && (leftKey === null || key <= leftKey),
+        ),
         workDayKeys,
         from,
         to,
@@ -4521,6 +4962,7 @@ export class PayrollService {
       if (!worker) continue;
       const rates = resolveFor(worker);
       if (!rates.workRatesEnabled) continue;
+      if (this.isWorkSettled(rates, o.completedAt)) continue;
       const pct =
         o.driverPickupPercent != null
           ? Number(o.driverPickupPercent)
@@ -4577,6 +5019,7 @@ export class PayrollService {
       if (!worker) continue;
       const rates = resolveFor(worker);
       if (!rates.workRatesEnabled) continue;
+      if (this.isWorkSettled(rates, o.completedAt)) continue;
       const pct =
         o.driverDeliveryPercent != null
           ? Number(o.driverDeliveryPercent)
@@ -4644,6 +5087,7 @@ export class PayrollService {
       if (!worker) continue;
       const rates = resolveFor(worker);
       if (!rates.workRatesEnabled) continue;
+      if (this.isWorkSettled(rates, o.completedAt)) continue;
       const pct =
         o.operatorCommissionPercent != null
           ? Number(o.operatorCommissionPercent)
@@ -6340,147 +6784,10 @@ export class PayrollService {
     return this.getOne(payrollId);
   }
 
-  /**
-   * Yopilgan oylikni revers qiladi: hisoblangan haqni ledgerdan chiqaradi,
-   * ish/buyurtma to'lov belgilarini bo'shatadi va SALARY xarajatini rad etadi.
-   * Snapshot o'chirilmaydi — audit uchun VOIDED holatida saqlanadi.
-   */
-  async voidPayroll(id: string, reason: string, user: AuthUser) {
-    const companyId = this.tenantService.requireCompanyId();
-    const cleanReason = reason.trim();
-    if (cleanReason.length < 3) {
-      throw new BadRequestException(
-        'Bekor qilish sababini kamida 3 ta belgi bilan kiriting',
-      );
-    }
-
-    await this.dataSource.transaction(async (manager) => {
-      const payroll = await manager.findOne(Payroll, {
-        where: { id, companyId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!payroll) throw new NotFoundException('Oylik topilmadi');
-      if (payroll.status !== PayrollStatus.FINALIZED) {
-        throw new BadRequestException(
-          'Faqat yopilgan oylikni bekor qilish mumkin',
-        );
-      }
-
-      // Oylar avtomatik muhrlanadi va skaner OXIRGI muhrdan keyingi
-      // oylarni yopadi. Shuning uchun:
-      // - faqat OXIRGI oyni bekor qilish mumkin — o'rtadagi oy bekor
-      //   qilinsa, u hech qachon qayta muhrlanmay, tarixda teshik qolardi;
-      // - oy BUTUNLAY bekor qilinadi (oklad/kunlik/faqat ish hujjatlari
-      //   birga) — bittasi qolsa oy «muhrlangan» bo'lib ko'rinar va
-      //   bekor qilingan qism qayta muhrlanmasdi.
-      // Bekor qilingan oy ertasi kuni yangi hisob bilan qayta muhrlanadi.
-      let targets: Payroll[] = [payroll];
-      if (payroll.scope === PayrollScope.PERIOD) {
-        const later = await manager
-          .createQueryBuilder(Payroll, 'p')
-          .where('p.company_id = :companyId', { companyId })
-          .andWhere('p.status = :status', { status: PayrollStatus.FINALIZED })
-          .andWhere('p.scope = :scope', { scope: PayrollScope.PERIOD })
-          .andWhere('p.period_to > :to', { to: payroll.periodTo })
-          .getCount();
-        if (later > 0) {
-          throw new BadRequestException(
-            "Faqat oxirgi oylik varaqani bekor qilish mumkin. Keyingi oylar allaqachon muhrlangan — xatoni mukofot yoki jarima bilan tuzating.",
-          );
-        }
-        targets = await manager.find(Payroll, {
-          where: {
-            companyId,
-            status: PayrollStatus.FINALIZED,
-            scope: PayrollScope.PERIOD,
-            periodFrom: payroll.periodFrom,
-            periodTo: payroll.periodTo,
-          },
-          lock: { mode: 'pessimistic_write' },
-        });
-      }
-
-      for (const target of targets) {
-        await this.voidOne(manager, target, cleanReason, user);
-      }
-    });
-
-    return this.getOne(id);
-  }
-
-  /** Bitta hujjatni bekor qilish: to'lov belgilari bo'shaydi, xarajat va defter teskari. */
-  private async voidOne(
-    manager: EntityManager,
-    payroll: Payroll,
-    cleanReason: string,
-    user: AuthUser,
-  ): Promise<void> {
-    const companyId = payroll.companyId;
-    await manager.update(
-      OrderItemWorkLog,
-      { companyId, payrollId: payroll.id },
-      { paidAt: null, payrollId: null },
-    );
-    await manager.update(
-      OrderItemWorkLog,
-      { companyId, penaltyPayrollId: payroll.id },
-      { penaltyPayrollId: null },
-    );
-    await manager.update(
-      Order,
-      { companyId, pickupPayrollId: payroll.id },
-      { pickupPayrollId: null },
-    );
-    await manager.update(
-      Order,
-      { companyId, deliveryPayrollId: payroll.id },
-      { deliveryPayrollId: null },
-    );
-    await manager.update(
-      Order,
-      { companyId, operatorPayrollId: payroll.id },
-      { operatorPayrollId: null },
-    );
-    await manager.update(
-      StaffLiability,
-      { companyId, payrollId: payroll.id },
-      {
-        status: StaffLiabilityStatus.OPEN,
-        settlementMethod: null,
-        settledAt: null,
-        settledById: null,
-        payrollId: null,
-        settlementNote: null,
-      },
-    );
-
-    const now = new Date();
-    if (payroll.expenseId) {
-      await manager.update(
-        Expense,
-        { id: payroll.expenseId, companyId },
-        {
-          status: ExpenseStatus.REJECTED,
-          rejectReason: `Oylik bekor qilindi: ${cleanReason}`,
-          reviewedById: user.userId,
-          reviewedAt: now,
-        },
-      );
-      // Defter: ish haqi accrual'ini teskari qilamiz.
-      await this.ledgerService.reverseByRef(
-        manager,
-        LedgerRefType.EXPENSE,
-        payroll.expenseId,
-        { createdById: user.userId, note: 'Oylik bekor qilindi (teskari)' },
-      );
-    }
-
-    payroll.status = PayrollStatus.VOIDED;
-    payroll.voidedAt = now;
-    payroll.voidedById = user.userId;
-    payroll.voidReason = cleanReason;
-    await manager.save(payroll);
-  }
+  // Oylik varaqani BEKOR QILISH yo'q (ataylab olib tashlangan): pul
+  // allaqachon berilgan bo'ladi va qoldiq jonli, ya'ni bekor qilishdan
+  // faqat farq qolardi — uni mukofot yoki jarima aniqroq, izohi bilan
+  // yozadi. Eski VOIDED hujjatlar tarixda o'qiladi.
 
   async list() {
     const companyId = this.tenantService.requireCompanyId();

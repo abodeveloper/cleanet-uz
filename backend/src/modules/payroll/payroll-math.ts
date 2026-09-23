@@ -215,26 +215,40 @@ export function computeBaseSegments(input: {
 }
 
 /**
- * Asosiy haq qaysi kundan amal qilishini TUR bo'yicha normallashtiradi.
+ * Asosiy haq qaysi kundan amal qilishini normallashtiradi.
  *
- * - **Oylik oklad** — oy birligida o'lchanadi, shuning uchun sana o'sha oyning
- *   BIRINCHI kuniga keltiriladi: «shu oydan» yoki «keyingi oydan». Okladni
- *   «12-sentabrdan» o'zgartirish amalda uchramaydi va oyni ikkiga bo'lib,
- *   mutanosiblash qoidasini tushunib bo'lmas qilib qo'yardi.
- * - **Kunlik tarif** — aynan KUN bo'yicha, chunki u har ish kuni uchun
- *   alohida qo'llanadi va o'rtada o'zgarishi odatiy hol.
+ * - **Oklad SUMMASI o'zgarsa** (oylik → oylik) sana o'sha oyning BIRINCHI
+ *   kuniga keltiriladi: «shu oydan» yoki «keyingi oydan». Oklad oy
+ *   birligida o'lchanadi, okladni «12-sentabrdan» o'zgartirish amalda
+ *   uchramaydi va oyni ikkiga bo'lib, mutanosiblash qoidasini tushunib
+ *   bo'lmas qilib qo'yardi.
+ * - **Kunlik tarif** — aynan KUN bo'yicha: u har ish kuni uchun alohida
+ *   qo'llanadi va o'rtada o'zgarishi odatiy hol.
+ * - **HAQ TURI o'zgarsa** (kunlik ↔ oylik ↔ faqat ish) sana TEGILMAYDI.
  *
- * Server mijozga ishonmaydi: oylikda kun berilsa ham oy boshiga keltiriladi.
+ * Uchinchi qoida nega kerak: ilgari sana faqat YANGI turga qarab qisilar
+ * edi, ya'ni 23-sentabrda kunlik xodimni oylikka o'tkazsangiz kalit
+ * `2026-09-01` bo'lib, 1–22 sentabrdagi KUNLIK haqi tarixdan tushib
+ * qolardi — odam ishlab bo'lgan puli bir tugma bilan yo'qolardi.
+ * `computeBaseSegments` aralash turdagi oyni allaqachon qo'llaydi
+ * (1–22 kunlik + 23–30 oklad ulushi), ya'ni qisishning hojati yo'q edi.
+ *
+ * Server mijozga ishonmaydi: oklad summasi o'zgarganda kun berilsa ham oy
+ * boshiga keltiriladi.
  */
 export function normalizeBaseEffectiveFrom(
   wageType: string,
   dayKey: string,
+  /** Oldingi haq turi. Berilmasa — turi o'zgarmagan deb qaraladi. */
+  prevWageType: string = wageType,
 ): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayKey);
   if (!match) return dayKey;
-  return wageType === 'monthly'
-    ? `${match[1]}-${match[2]}-01`
-    : dayKey;
+  if (wageType !== 'monthly') return dayKey;
+  // Tur o'zgargan: kun aynan saqlanadi, aks holda o'sha oyda eski tarif
+  // bilan ishlangan kunlar qayta hisoblanib ketardi.
+  if (prevWageType !== 'monthly') return dayKey;
+  return `${match[1]}-${match[2]}-01`;
 }
 
 /**

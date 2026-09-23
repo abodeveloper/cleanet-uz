@@ -536,10 +536,3 @@ export class PayrollPeriodQueryDto {
   @IsBoolean()
   includePaid?: boolean;
 }
-
-export class VoidPayrollDto {
-  @ApiProperty({ description: 'Oylik yopilishini bekor qilish sababi' })
-  @IsString()
-  @MinLength(3)
-  reason: string;
-}

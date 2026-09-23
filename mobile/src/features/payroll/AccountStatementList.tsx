@@ -178,15 +178,14 @@ export function AccountStatementList({
       case 'payout':
         return {
           // Oylikchida to'lov kunidan oldingi pul — avans (web bilan bitta qoida).
-          title: isAdvancePayout(row, statement.payout)
+          title: isAdvancePayout(row)
             ? t('payroll.statement.rows.advance')
-            : t('payroll.statement.rows.payout'),
+            : row.paymentType === 'reimbursement'
+              ? t('payroll.statement.rows.reimbursement')
+              : t('payroll.statement.rows.payout'),
           meta: [
-            isAdvancePayout(row, statement.payout)
+            isAdvancePayout(row)
               ? t('payroll.statement.rows.advanceMeta')
-              : '',
-            row.paymentType === 'reimbursement'
-              ? t('payroll.statement.meta.reimbursementPayout')
               : '',
             row.note ?? '',
             row.by ? t('payroll.statement.meta.by', { name: row.by }) : '',

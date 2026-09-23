@@ -44,6 +44,7 @@ import {
   type PayModel,
   type ServiceRateRow,
   useBaseRateHistory,
+  scheduleHeadlineParts,
 } from '@/modules/payroll';
 import { addDaysIso, todayIso } from '@/modules/payroll/open-period';
 import {
@@ -51,8 +52,9 @@ import {
   resolvePayoutRhythm,
 } from '@/modules/payroll/payout-rhythm';
 import { Input } from '@/components/ui/input';
-import { useTranslation, useFormatDate } from '@/i18n';
+import { BaseRateHistoryBlock } from '@/components/payroll/BaseRateHistoryBlock';
 import { roleToneClass } from '@/lib/role-tone';
+import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { normalizeNumberInputValue, formatNumber } from '@/lib/number-format';
 import { cn } from '@/lib/utils';
@@ -383,6 +385,13 @@ export function CompensationPlanDialog({
     data ? formFromPlan(data, paySpec.allowWageNone) : null,
   );
 
+  // HAQ TURI o'zgaryaptimi (kunlik ↔ oylik ↔ faqat ish). Oy tanlash faqat
+  // oklad SUMMASI o'zgarganda ma'noli: tur almashsa oy boshi tanlansa
+  // o'sha oyda eski tarif bilan ishlangan kunlar qayta hisoblanib ketardi
+  // (server ham endi bunday sanani qismaydi).
+  const wageTypeChanging = !!form && !!data && form.wageType !== data.wageType;
+  const askMonth = !!form && form.wageType === 'monthly' && !wageTypeChanging;
+
   // AMALDAGI ritm: «Maosh turiga qarab» da maosh turidan (va «faqat ish»
   // uchun korxona sozlamasidan) chiqadi — oynada aynan u ko'rsatiladi.
   const effectiveRhythm = form
@@ -614,19 +623,24 @@ export function CompensationPlanDialog({
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t('compensationPlan.title')}</DialogTitle>
-          {/* Ism va rol — IKKI qator: «Ism | Rol» bitta qatorda ajratgich
-              bilan o'qilmas edi. */}
+          {/* «Ism | Rol» — bitta qatorda, ajratgich «|» so'nik (hisob
+              sahifasidagi ajratgich bilan bir xil). */}
           <DialogDescription asChild>
-            <div className="space-y-1.5">
-              <p className="text-sm font-medium text-foreground">{workerName}</p>
+            <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+              <span className="font-medium text-foreground">{workerName}</span>
               {role ? (
-                <span
-                  className={`inline-flex w-max rounded-full px-2 py-0.5 text-[11px] font-medium ${roleToneClass(role)}`}
-                >
-                  {roles[role] ?? role}
-                </span>
+                <>
+                  <span aria-hidden className="text-muted-foreground/50">
+                    |
+                  </span>
+                  <span
+                    className={`inline-flex w-max rounded-full px-2 py-0.5 text-[11px] font-medium ${roleToneClass(role)}`}
+                  >
+                    {roles[role] ?? role}
+                  </span>
+                </>
               ) : null}
-            </div>
+            </p>
           </DialogDescription>
         </DialogHeader>
 
@@ -740,17 +754,23 @@ export function CompensationPlanDialog({
                       />
                     )}
 
-                    {/* QAYSI KUNDAN amal qiladi. Oklad OY birligida
-                        o'lchanadi, shuning uchun u yerda kun emas OY
-                        so'raladi; kunlik tarif esa aynan kun bo'yicha —
-                        o'rtada o'zgarishi odatiy hol. */}
+                    {/* QAYSI KUNDAN amal qiladi. Oklad SUMMASI o'zgarganda
+                        oy birligida o'lchanadi, shuning uchun u yerda kun
+                        emas OY so'raladi; kunlik tarif esa aynan kun
+                        bo'yicha — o'rtada o'zgarishi odatiy hol.
+
+                        HAQ TURI o'zgarayotgan bo'lsa (kunlik ↔ oylik) OY
+                        so'rash xato javob berardi: oy boshi tanlansa o'sha
+                        oyda ESKI tarif bilan ishlangan kunlar qayta
+                        hisoblanib, xodim ishlab bo'lgan puli yo'qolardi.
+                        Shuning uchun u yerda ham KUN so'raladi. */}
                     <div className="space-y-1.5 border-t border-border/50 px-4 py-3.5">
                       <label className="block text-xs font-medium text-muted-foreground">
-                        {form.wageType === 'monthly'
+                        {askMonth
                           ? t('compensationPlan.effectiveMonth')
                           : t('compensationPlan.effectiveDay')}
                       </label>
-                      {form.wageType === 'monthly' ? (
+                      {askMonth ? (
                         // Oylikda tanlov ATIGI IKKITA: shu oy yoki keyingi
                         // oy. O'tgan oylar ko'rsatilmaydi — ular allaqachon
                         // yopilgan davrlarga tegadi, lekin hujjatlarni
@@ -801,7 +821,9 @@ export function CompensationPlanDialog({
                         />
                       )}
                       <p className="text-xs leading-relaxed text-muted-foreground">
-                        {t('compensationPlan.effectiveHint')}
+                        {wageTypeChanging
+                          ? t('compensationPlan.effectiveSwitchHint')
+                          : t('compensationPlan.effectiveHint')}
                       </p>
                       {closedWarning ? (
                         <p className="rounded-lg bg-amber-500/10 px-2.5 py-2 text-xs leading-relaxed text-amber-900 dark:text-amber-100">
@@ -815,40 +837,15 @@ export function CompensationPlanDialog({
                       />
                     </div>
 
-                    {rateHistory.length > 0 ? (
-                      <div className="space-y-1.5 border-t border-border/50 px-4 py-3.5">
-                        <p className="text-xs font-medium text-muted-foreground">
-                          {t('compensationPlan.rateHistory')}
-                        </p>
-                        <ul className="space-y-1 text-xs text-muted-foreground">
-                          {rateHistory.map((r) => (
-                            <li
-                              key={r.id}
-                              className="flex flex-wrap items-baseline gap-x-2"
-                            >
-                              <span className="font-medium text-foreground">
-                                {formatDateAbsolute(r.effectiveFrom)}
-                              </span>
-                              <span>
-                                {r.wageType === 'daily'
-                                  ? `${t('compensationPlan.daily')} ${formatNumber(r.dailyRate)}`
-                                  : r.wageType === 'monthly'
-                                    ? `${t('compensationPlan.monthly')} ${formatNumber(r.baseMonthly)}`
-                                    : t('compensationPlan.none')}
-                              </span>
-                              {r.createdByName ? (
-                                <span className="opacity-70">
-                                  · {r.createdByName}
-                                </span>
-                              ) : null}
-                              {r.note ? (
-                                <span className="opacity-70">· {r.note}</span>
-                              ) : null}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ) : null}
+                    {/* Tarix — kartadagi AYNAN o'sha renderer
+                        (`BaseRateHistoryBlock`). Ilgari bu yerda xom
+                        ro'yxat turardi: «24.09.2026 · Kunlik 100 000» —
+                        ya'ni NIMADAN nimaga o'zgargani aytilmasdi, va
+                        kartada bu blok umuman yo'q edi. Ikki joyda ikki
+                        ko'rinish bo'lsa ular ajralib ketardi. */}
+                    <div className="border-t border-border/50 px-4 py-3.5">
+                      <BaseRateHistoryBlock rows={rateHistory} />
+                    </div>
                   </div>
                 </Panel>
               ) : null}
@@ -856,40 +853,63 @@ export function CompensationPlanDialog({
               {/* TO'LOV JADVALI — tanlov emas, maosh turining natijasi:
                   kunlik — istalgan kuni, oylik — oyda bir marta (undan
                   oldingisi avans), ish bo'yicha — korxona jadvali. */}
-              <Panel>
-                <PanelHead icon={CalendarClock} title={t('compensationPlan.payoutRhythm')} />
-                <div className="flex items-center gap-4 px-4 py-4">
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-[15px] font-semibold leading-snug tracking-tight">
-                      {effectiveRhythm
-                        ? t(`compensationPlan.schedule.headline.${effectiveRhythm}`, {
-                            weekday: t(
-                              `payrollSettings.weekday.${companySettings?.payoutWeekday ?? 1}`,
-                            ),
-                            day: companySettings?.payoutDay ?? 5,
-                          })
-                        : ''}
-                    </p>
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      {form.wageType === 'none'
-                        ? t('compensationPlan.schedule.explain.work')
-                        : effectiveRhythm === 'daily'
-                          ? t('compensationPlan.schedule.explain.daily')
-                          : t('compensationPlan.schedule.explain.monthly')}
-                    </p>
-                  </div>
-                  {nextRhythmDay && effectiveRhythm !== 'daily' ? (
-                    <div className="shrink-0 rounded-xl border border-primary/25 bg-primary/5 px-3.5 py-2 text-right">
-                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                        {t('compensationPlan.schedule.next')}
-                      </p>
-                      <p className="text-sm font-semibold tabular-nums text-primary">
-                        {formatDateAbsolute(nextRhythmDay)}
-                      </p>
+              {(() => {
+                // Blok boshqa bo'limlar bilan BIR XIL: sarlavha + ostida izoh,
+                // ma'lumotlar esa tanada yorliq/qiymat qatorlari bo'lib turadi.
+                // Ilgari jadval o'ng chekkada (sarlavha yonida) turar va bu
+                // bo'lim qolganlaridan ajralib ko'rinardi.
+                const { head, rest } = scheduleHeadlineParts(
+                  effectiveRhythm
+                    ? t(`compensationPlan.schedule.headline.${effectiveRhythm}`, {
+                        weekday: t(
+                          `payrollSettings.weekday.${companySettings?.payoutWeekday ?? 1}`,
+                        ),
+                        day: companySettings?.payoutDay ?? 5,
+                      })
+                    : '',
+                );
+                const explain =
+                  form.wageType === 'none'
+                    ? t('compensationPlan.schedule.explain.work')
+                    : effectiveRhythm === 'daily'
+                      ? t('compensationPlan.schedule.explain.daily')
+                      : t('compensationPlan.schedule.explain.monthly');
+                return (
+                  <Panel>
+                    <PanelHead
+                      icon={CalendarClock}
+                      title={t('compensationPlan.payoutRhythm')}
+                      hint={explain}
+                    />
+                    <div className="divide-y divide-border/50 dark:divide-white/10">
+                      <div className="flex items-center justify-between gap-3 px-4 py-3">
+                        <p className="text-sm font-medium leading-snug">
+                          {t('payroll.accounts.payDialog.payday')}
+                        </p>
+                        <p className="min-w-0 text-right text-sm font-semibold leading-snug">
+                          {head}
+                          {rest ? (
+                            <span className="font-medium text-muted-foreground">
+                              {' · '}
+                              {rest}
+                            </span>
+                          ) : null}
+                        </p>
+                      </div>
+                      {nextRhythmDay && effectiveRhythm !== 'daily' ? (
+                        <div className="flex items-center justify-between gap-3 px-4 py-3">
+                          <p className="text-sm font-medium leading-snug">
+                            {t('compensationPlan.schedule.next')}
+                          </p>
+                          <p className="text-right text-sm font-semibold tabular-nums text-primary">
+                            {formatDateAbsolute(nextRhythmDay)}
+                          </p>
+                        </div>
+                      ) : null}
                     </div>
-                  ) : null}
-                </div>
-              </Panel>
+                  </Panel>
+                );
+              })()}
 
               {showWorkRates &&
               (form.wageType === 'none' || form.workRatesEnabled) ? (

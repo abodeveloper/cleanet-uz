@@ -7,11 +7,14 @@ import {
 import { useState } from 'react';
 import { View } from 'react-native';
 import type {
+  AccountStatement,
   AdjustmentType,
   PaymentType,
   StatementRow,
 } from '@/modules/payroll';
 import {
+  allowedPaymentKinds,
+  defaultPaymentKind,
   useAccountStatement,
   useCompensationPlan,
   useCancelAdjustment,
@@ -149,6 +152,8 @@ export default function EmployeeAccountScreen() {
         workerId={workerId ?? ''}
         workerName={data.workerName}
         balance={data.balance}
+        payout={data.payout}
+        reimbursable={data.reimbursable}
         visible={sheet === 'payment'}
         onClose={() => setSheet(null)}
       />
@@ -275,12 +280,16 @@ function PaymentSheet({
   workerId,
   workerName,
   balance,
+  payout,
+  reimbursable,
   visible,
   onClose,
 }: {
   workerId: string;
   workerName: string;
   balance: number;
+  payout: AccountStatement['payout'];
+  reimbursable: number;
   visible: boolean;
   onClose: () => void;
 }) {
@@ -288,10 +297,22 @@ function PaymentSheet({
   const { formatDate } = useFormatDate();
   const record = useRecordPayment();
 
-  const [type, setType] = useState<PaymentType>('advance');
+  // Tanlov YAGONA qoidadan — web va server ham shunga bo'ysunadi.
+  // Ilgari bu yerda uchala tur doim ko'rsatilar va odatiysi «Avans» edi:
+  // kunlik xodimga avans tushunchasi yo'q (uning qoldig'i ishlab topilgan
+  // pul), server esa endi bunday yozuvni rad etadi — ya'ni ro'yxat
+  // to'g'rilanmasa kassir tugmani bosib xato oynasiga tushardi.
+  const kinds = allowedPaymentKinds({ payout, reimbursable });
+  const [rawType, setType] = useState<PaymentType>(defaultPaymentKind(kinds));
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [paidAt, setPaidAt] = useState(new Date());
+
+  // Ro'yxat o'zgarsa (xarajat qaytarildi, boshqa xodim) tanlov undan
+  // tushib qolishi mumkin — to'g'rilash RENDER paytida, effektda emas:
+  // effektda `setState` qo'shimcha render bosqichini keltirib chiqaradi
+  // va bir lahza mavjud bo'lmagan tur tanlangan bo'lib turardi.
+  const type = kinds.includes(rawType) ? rawType : defaultPaymentKind(kinds);
 
   return (
     <Sheet
@@ -304,14 +325,10 @@ function PaymentSheet({
       <SegmentedControl<PaymentType>
         value={type}
         onChange={setType}
-        options={[
-          { value: 'advance', label: t('payroll.accounts.advance') },
-          { value: 'settlement', label: t('payroll.accounts.settlement') },
-          {
-            value: 'reimbursement',
-            label: t('payroll.accounts.reimbursement'),
-          },
-        ]}
+        options={kinds.map((value) => ({
+          value,
+          label: t(`payroll.accounts.${value}`),
+        }))}
       />
       <Text variant="caption" tone="muted">
         {t(`payroll.accounts.kindHint.${type}`)}

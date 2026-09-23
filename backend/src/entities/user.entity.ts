@@ -30,6 +30,21 @@ export class User extends BaseTenantEntity {
   @Column({ name: 'is_active', default: true })
   isActive: boolean;
 
+  /**
+   * Xodim ishdan ketgan (nofaol qilingan) PAYT.
+   *
+   * `is_active` faqat «tizimga kira oladimi» degan savolga javob beradi
+   * va sanasi yo'q. Ish haqi esa vaqt o'qida yashaydi: asosiy maosh
+   * xodim qo'shilgan kundan SHU kungacha hisoblanadi. Ilgari chegara
+   * yo'q edi va ketgan xodim har oy muhrlanganda to'liq oklad olardi,
+   * jonli qoldiqda esa aksincha — nofaol qilingan zahoti o'sha oyning
+   * ishlangan kunlari ham yo'qolardi.
+   *
+   * Qayta faollashtirilsa tozalanadi: xodim qaytib kelgan.
+   */
+  @Column({ name: 'terminated_at', type: 'timestamptz', nullable: true })
+  terminatedAt: Date | null;
+
   /** Belgilangan oylik (oklad). Payroll'da davrga proporsional hisoblanadi. */
   @Column({
     name: 'monthly_salary',

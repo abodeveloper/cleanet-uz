@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import {
   Wallet,
   UsersRound,
-  RotateCcw,
   Printer,
   FileText,
   HandCoins,
@@ -25,7 +24,6 @@ import {
   CardContent,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Table,
   TableBody,
@@ -46,7 +44,6 @@ import {
 import {
   usePayrollList,
   usePayroll,
-  useVoidPayroll,
   type PayrollScope,
 } from '@/modules/payroll';
 import { formatMoney } from '@/lib/utils';
@@ -73,8 +70,10 @@ export function PayrollPage() {
 
   const [historySearch, setHistorySearch] = useState('');
   const debouncedHistorySearch = useDebouncedValue(historySearch, 250);
+  // Odatiy — faqat amaldagi varaqalar. Bekor qilingan eski hujjatlar
+  // (bekor qilish endi yo'q) arxivni ifloslantirmasin — filtr bilan ko'rinadi.
   const [historyStatus, setHistoryStatus] = useState<'finalized' | 'voided' | ''>(
-    '',
+    'finalized',
   );
   const [historyScope, setHistoryScope] = useState<PayrollScope | ''>('');
   const [historyPage, setHistoryPage] = useState(1);
@@ -119,11 +118,11 @@ export function PayrollPage() {
     hasPrevPage: safeHistoryPage > 1,
   };
   const historyFiltersActive =
-    !!historySearch.trim() || !!historyStatus || !!historyScope;
+    !!historySearch.trim() || historyStatus !== 'finalized' || !!historyScope;
 
   const resetHistoryFilters = () => {
     setHistorySearch('');
-    setHistoryStatus('');
+    setHistoryStatus('finalized');
     setHistoryScope('');
     setHistoryPage(1);
   };
@@ -347,22 +346,11 @@ function PayrollDetailDialog({
   const { formatDateAbsolute } = useFormatDate();
   const { roles } = useLabels();
   const { data, isLoading } = usePayroll(id);
-  const isAdmin = useAuthStore((s) => s.user?.role === 'company_admin');
   const companyName = useAuthStore((s) => s.user?.companyName) ?? '—';
-  const voidPayroll = useVoidPayroll();
-  const [voidOpen, setVoidOpen] = useState(false);
-  const [voidReason, setVoidReason] = useState('');
   const [detailWorker, setDetailWorker] = useState<{
     id: string;
     name: string;
   } | null>(null);
-
-  const handleVoid = async () => {
-    await voidPayroll.mutateAsync({ id, reason: voidReason.trim() });
-    setVoidOpen(false);
-    setVoidReason('');
-    onClose();
-  };
 
   const buildPrintInput = () => {
     if (!data) return null;
@@ -444,7 +432,7 @@ function PayrollDetailDialog({
         open
         onOpenChange={(o) => {
           // Ichki modal ochiq bo‘lsa tashqi yopilmasin
-          if (!o && !detailWorker && !voidOpen) onClose();
+          if (!o && !detailWorker) onClose();
         }}
       >
         <DialogContent className="sm:max-w-2xl">
@@ -581,68 +569,8 @@ function PayrollDetailDialog({
                   {t('payroll.payslip.printPayslips')}
                 </Button>
               </div>
-              {isAdmin ? (
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => {
-                    setVoidReason('');
-                    setVoidOpen(true);
-                  }}
-                >
-                  <RotateCcw className="size-3.5" />
-                  {t('payroll.void.action')}
-                </Button>
-              ) : null}
             </DialogFooter>
           ) : null}
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={voidOpen}
-        onOpenChange={(o) => {
-          setVoidOpen(o);
-          if (!o) setVoidReason('');
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t('payroll.void.title')}</DialogTitle>
-            <DialogDescription>{t('payroll.void.body')}</DialogDescription>
-          </DialogHeader>
-          <DialogBody>
-            <Input
-              value={voidReason}
-              onChange={(event) => setVoidReason(event.target.value)}
-              placeholder={t('payroll.void.reasonPlaceholder')}
-              autoFocus
-            />
-          </DialogBody>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={voidPayroll.isPending}
-              onClick={() => setVoidOpen(false)}
-            >
-              {t('common.actions.cancel')}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={
-                voidPayroll.isPending || voidReason.trim().length < 3
-              }
-              onClick={() => void handleVoid()}
-            >
-              <RotateCcw className="size-4" />
-              {voidPayroll.isPending
-                ? t('payroll.void.pending')
-                : t('payroll.void.confirm')}
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
 

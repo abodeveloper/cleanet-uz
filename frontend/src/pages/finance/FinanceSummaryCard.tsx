@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { MetricHint } from '@/pages/dashboard/_components/MetricHint';
 
@@ -47,6 +47,7 @@ export function FinanceSummaryCard({
   tone = 'default',
   hint,
   footer,
+  bare = false,
 }: {
   icon: LucideIcon;
   label: string;
@@ -54,13 +55,18 @@ export function FinanceSummaryCard({
   tone?: SummaryTone;
   hint?: string;
   footer?: ReactNode;
+  /**
+   * Ramkasiz variant — karta boshqa kartaning ICHIDA turganda (masalan
+   * ustida davr tanlagichi bo'lgan umumiy blokda). Karta ichida karta
+   * ikki qavat soya va ikki chegara berardi.
+   */
+  bare?: boolean;
 }) {
   const empty = isEmptyValue(value);
   const display = formatMetricValue(value);
 
-  return (
-    <Card>
-      <CardContent className="p-3 sm:p-3.5">
+  const content = (
+    <div className={cn('p-3 sm:p-3.5', bare && 'h-full')}>
         <div className="flex items-center gap-2.5">
           <div
             className={cn(
@@ -72,7 +78,15 @@ export function FinanceSummaryCard({
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-1">
-              <span className="min-w-0 truncate text-xs font-medium text-muted-foreground">
+              <span
+                className={cn(
+                  'min-w-0 text-xs font-medium text-muted-foreground',
+                  // Tor katakda («Sentabr 2026: ishlab topildi») kesilgan
+                  // yorliq o'qilmasdi — ramkasiz variantda ikki qatorga
+                  // chiqadi, odatiy kartada esa avvalgidek bitta qator.
+                  bare ? 'line-clamp-2 leading-snug' : 'truncate',
+                )}
+              >
                 {label}
               </span>
               {hint ? (
@@ -94,7 +108,8 @@ export function FinanceSummaryCard({
           </div>
         </div>
         {footer ? <div className="mt-2">{footer}</div> : null}
-      </CardContent>
-    </Card>
+    </div>
   );
+
+  return bare ? content : <Card>{content}</Card>;
 }

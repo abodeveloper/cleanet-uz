@@ -4,12 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Company } from '../../entities/company.entity';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
-import {
-  PayGroup,
-  Payroll,
-  PayrollScope,
-  PayrollStatus,
-} from '../../entities/payroll.entity';
+import { PayGroup } from '../../entities/payroll.entity';
 import { User } from '../../entities/user.entity';
 import { TenantContext } from '../../common/context/tenant.context';
 import { CompanyTimingsService } from '../../common/services/company-timings.service';
@@ -23,7 +18,7 @@ import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
 import type { RoutedNotification } from '../notifications/notification.types';
-import { PayrollService } from './payroll.service';
+import { PayrollService, SEALED_PAY_GROUPS } from './payroll.service';
 
 /**
  * Oylar AVTOMATIK muhrlanadi — qo'lda yopish YO'Q.
@@ -35,9 +30,9 @@ import { PayrollService } from './payroll.service';
  * shart emas va foydalanuvchi qo'lda yopishni «ortiqcha» deb ko'rsatgan.
  *
  * Har soat, korxonaning kunlik eslatma soatidan keyin: oxirgi muhrdan
- * keyingi TUGAGAN har bir oy muhrlanadi. Faqat «o'tgan oy» emas — rahbar
- * varaqani bekor qilsa (xato bo'lsa), o'sha oy ertasi kuni yangi hisob
- * bilan qayta muhrlanadi; birinchi ishga tushishda esa o'tgan oy.
+ * keyingi TUGAGAN har bir oy muhrlanadi (bir necha kun ishlamay qolgan
+ * bo'lsa ham oy tushib qolmaydi); birinchi ishga tushishda esa o'tgan oy.
+ * Varaqani bekor qilish YO'Q: xato mukofot/jarima bilan tuzatiladi.
  *
  * DRAFT saqlanmaydi: snapshot darhol eskirardi (`includePaid = false` da
  * pastki chegara yo'q), `preview()` esa har doim yangi hisoblaydi.
@@ -52,8 +47,6 @@ export class PayrollCloseScheduler {
   constructor(
     @InjectRepository(Company)
     private readonly companyRepo: Repository<Company>,
-    @InjectRepository(Payroll)
-    private readonly payrollRepo: Repository<Payroll>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
     @InjectRepository(NotificationReminder)
@@ -88,98 +81,95 @@ export class PayrollCloseScheduler {
         timings.get(companyId)?.[COMPANY_TIMINGS.DAY_REMINDER_HOUR] ?? 9;
       if (nowHour < hour) continue;
 
-      const lastSealedTo = await this.lastSealedDayKey(companyId);
-      const months = monthsToSeal(lastSealedTo, todayKey);
-      if (!months.length) continue;
-
       const actor = await this.systemActor(companyId);
       if (!actor) continue;
 
-      for (const period of months) {
-        // Kalit — oy va KUN: muvaffaqiyatsiz bo'lsa ertasi kuni yana
-        // urinadi, lekin bir kunda ikki marta emas.
-        const claimed = await this.claim(
-          companyId,
-          `payrollSeal:${period.monthKey}:${todayKey}`,
+      // HAR GURUH o'z tarixi bo'yicha muhrlanadi.
+      //
+      // Ilgari bitta `MAX(period_to)` olinar va oy ichidagi uch guruh
+      // bitta kalit ostida yopilardi. Bir guruh yiqilsa (tranzaksiya
+      // xatosi, vaqtincha uzilish) ertasi kuni `monthsToSeal` allaqachon
+      // KEYINGI oydan boshlanar va o'sha guruhning oyi HECH QACHON
+      // muhrlanmasdi — xodimlarning o'sha oylik asosiy haqi na varaqada,
+      // na jonli qoldiqda qolardi.
+      for (const payGroup of SEALED_PAY_GROUPS) {
+        const lastSealedTo = await this.inTenant(companyId, actor, () =>
+          this.payrollService.lastSealedDayKey(companyId, payGroup),
         );
-        if (!claimed) continue;
-        await this.sealMonth(companyId, period, actor);
+        for (const period of monthsToSeal(lastSealedTo, todayKey)) {
+          // Kalit — GURUH, oy va KUN: muvaffaqiyatsiz bo'lsa ertasi kuni
+          // yana urinadi, lekin bir kunda ikki marta emas.
+          const claimed = await this.claim(
+            companyId,
+            `payrollSeal:${payGroup}:${period.monthKey}:${todayKey}`,
+          );
+          if (!claimed) continue;
+          await this.sealMonth(companyId, period, payGroup, actor);
+        }
       }
     }
   }
 
-  /** Oxirgi muhrlangan davrning oxirgi kuni (`YYYY-MM-DD`) yoki `null`. */
-  private async lastSealedDayKey(companyId: string): Promise<string | null> {
-    const last = await this.payrollRepo.findOne({
-      where: {
-        companyId,
-        status: PayrollStatus.FINALIZED,
-        scope: PayrollScope.PERIOD,
-      },
-      order: { periodTo: 'DESC' },
-      select: ['id', 'periodTo'],
-    });
-    return last ? businessDateKey(last.periodTo) : null;
-  }
-
+  /** BITTA guruhning BITTA oyini muhrlaydi. */
   private async sealMonth(
     companyId: string,
     period: MonthPeriod,
+    payGroup: PayGroup,
     actor: AuthUser,
   ): Promise<void> {
-    // Yopadigan narsa yo'q oy — jim (ish haqi yuritilmaydigan korxona).
-    if (!(await this.hasSomethingToClose(companyId, period, actor))) return;
+    // Oy QOLDIG'I (eski yopish oy o'rtasida tugagan) guruhsiz muhrlanadi:
+    // oklad guruhi faqat TO'LIQ oyda yopiladi, qism oyni guruhlab
+    // muhrlab bo'lmaydi. Shuning uchun qoldiqni birinchi guruh o'zi
+    // yopadi, qolganlari uni ro'yxatida ko'radi va o'tkazib yuboradi.
+    const group: PayGroup | undefined = period.partial ? undefined : payGroup;
 
-    // Oy QOLDIG'I (eski yopish oy o'rtasida tugagan) bitta hujjat bilan —
-    // guruhsiz, xuddi o'sha eski yopish kabi: oklad guruhi faqat to'liq
-    // oyda yopiladi, qism oyni guruhlab muhrlab bo'lmasdi.
-    const groups: (PayGroup | undefined)[] = period.partial
-      ? [undefined]
-      : AUTO_CLOSE_GROUPS;
-    const closed: string[] = [];
-    for (const payGroup of groups) {
-      try {
-        await this.inTenant(companyId, actor, () =>
-          this.payrollService.finalize(
-            period.from,
-            period.to,
-            actor,
-            undefined,
-            payGroup,
-            true,
-          ),
-        );
-        closed.push(payGroup ?? 'all');
-      } catch (err) {
-        // Bir guruhda to'lanadigan haq topilmasligi ODATIY hol — qolgan
-        // guruhlarni to'xtatmasin.
-        this.logger.log(
-          `Muhrlash o'tkazib yuborildi (${companyId}, ${period.monthKey}, ${payGroup}): ${String(err)}`,
-        );
-      }
+    // Yopadigan narsa yo'q guruh — jim (bu oyda bunday xodim yo'q).
+    if (!(await this.hasSomethingToClose(companyId, period, group, actor))) {
+      return;
     }
 
-    if (!closed.length) {
-      // Haq bor-u, birorta guruh yopilmadi — xato. Ertasi kuni yana
-      // urinadi. Rahbardan hech narsa talab qilinmaydi: qoldiq jonli va
+    try {
+      await this.inTenant(companyId, actor, () =>
+        this.payrollService.finalize(
+          period.from,
+          period.to,
+          actor,
+          undefined,
+          group,
+          true,
+        ),
+      );
+    } catch (err) {
+      // Ertasi kuni yana urinadi — endi FAQAT shu guruh uchun: uning
+      // «oxirgi muhr» sanasi o'zgarmagan, ya'ni oy ro'yxatdan tushib
+      // qolmaydi. Rahbardan hech narsa talab qilinmaydi: qoldiq jonli va
       // pul berish to'xtamaydi, shuning uchun faqat log.
       this.logger.error(
-        `Oyni muhrlab bo'lmadi (${companyId}, ${period.monthKey}) — ertaga qayta urinadi`,
+        `Oyni muhrlab bo'lmadi (${companyId}, ${period.monthKey}, ${group ?? 'all'}) — ertaga qayta urinadi: ${String(err)}`,
       );
       return;
     }
     await this.notifySealed(companyId, period);
   }
 
-  /** Oyda yopadigan haq bormi — `preview`, ya'ni yopish hisoblaydigan narsa. */
+  /** Bu guruhda yopadigan haq bormi — `preview`, ya'ni yopish hisoblaydigani. */
   private async hasSomethingToClose(
     companyId: string,
     period: MonthPeriod,
+    payGroup: PayGroup | undefined,
     actor: AuthUser,
   ): Promise<boolean> {
     try {
       const preview = await this.inTenant(companyId, actor, () =>
-        this.payrollService.preview(period.from, period.to),
+        // Doira YOPISH bilan bir xil bo'lsin: guruhsiz `preview` butun
+        // korxonani sanar va bo'sh guruh ham «yopadigan narsa bor» bo'lib
+        // ko'rinardi — keyin `finalize` xato bilan tugardi.
+        this.payrollService.preview(
+          period.from,
+          period.to,
+          undefined,
+          payGroup,
+        ),
       );
       return Number(preview.total) > 0;
     } catch (err) {
@@ -192,7 +182,7 @@ export class PayrollCloseScheduler {
 
   /**
    * «Oylik varaqa tayyor» — RAHBARGA. Qo'lda yopish yo'q, ya'ni «yopish
-   * huquqi» degan narsa ham yo'q; varaqani bekor qilish esa rahbarda.
+   * huquqi» degan narsa ham yo'q; varaqa o'zgarmas arxiv (chop etish).
    */
   private async notifySealed(
     companyId: string,
@@ -209,7 +199,7 @@ export class PayrollCloseScheduler {
       category: NotificationCategory.SYSTEM,
       type: 'payroll_closed_auto',
       title: 'Oylik varaqa tayyor',
-      body: `Davr: ${period.from} — ${period.to} · Tekshirib chiqing, xato bo'lsa bekor qiling`,
+      body: `Davr: ${period.from} — ${period.to} · Chop etish mumkin. Xato bo'lsa — xodim hisobiga mukofot yoki jarima yozing`,
       data: {
         url: '/payroll',
         msg: 'payroll_closed_auto',
@@ -271,16 +261,6 @@ export class PayrollCloseScheduler {
   }
 }
 
-/**
- * Har bir guruh ALOHIDA yopiladi: oklad faqat oy chegarasida yopiladi va
- * uni kunlik xodimlar bilan bitta hujjatga qo'shib bo'lmaydi.
- */
-const AUTO_CLOSE_GROUPS: PayGroup[] = [
-  PayGroup.MONTHLY,
-  PayGroup.DAILY,
-  PayGroup.WORK_ONLY,
-];
-
 /** Muhrlanadigan oy oralig'i (`YYYY-MM-DD`). */
 export interface MonthPeriod {
   from: string;
@@ -306,7 +286,7 @@ function monthPeriod(year: number, month: number): MonthPeriod {
 /** Bugungi biznes kunining OLDINGI oyi. */
 export function previousMonthOf(todayKey: string): MonthPeriod {
   const [y, m] = todayKey.split('-').map(Number);
-  return m === 1 ? monthPeriod(y! - 1, 12) : monthPeriod(y!, m! - 1);
+  return m === 1 ? monthPeriod(y - 1, 12) : monthPeriod(y, m - 1);
 }
 
 /**
@@ -329,13 +309,13 @@ export function monthsToSeal(
   if (!lastSealedTo) return [prev];
 
   const [ly, lm, ld] = lastSealedTo.split('-').map(Number);
-  let year = lm === 12 ? ly! + 1 : ly!;
-  let month = lm === 12 ? 1 : lm! + 1;
+  let year = lm === 12 ? ly + 1 : ly;
+  let month = lm === 12 ? 1 : lm + 1;
 
   const out: MonthPeriod[] = [];
-  const sealedMonth = monthPeriod(ly!, lm!);
+  const sealedMonth = monthPeriod(ly, lm);
   if (lastSealedTo < sealedMonth.to && sealedMonth.monthKey <= prev.monthKey) {
-    const next = new Date(Date.UTC(ly!, lm! - 1, ld! + 1));
+    const next = new Date(Date.UTC(ly, lm - 1, ld + 1));
     out.push({
       ...sealedMonth,
       from: next.toISOString().slice(0, 10),

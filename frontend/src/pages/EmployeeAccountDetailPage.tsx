@@ -13,6 +13,7 @@ import { CompensationPlanDialog } from '@/components/payroll/CompensationPlanDia
 import { Button } from '@/components/ui/button';
 import {
   useAccountStatement,
+  useBaseRateHistory,
   useCompensationPlan,
   useDeletePayment,
   useDeleteAdjustment,
@@ -39,6 +40,9 @@ export function EmployeeAccountDetailPage() {
   const month = params.get('month') ?? undefined;
   const { data, isLoading, isFetching } = useAccountStatement(workerId, month);
   const { data: plan } = useCompensationPlan(workerId);
+  // Tarif TARIXI — «nimadan nimaga va qachondan». Ilgari bu javob faqat
+  // tahrir oynasining ichida bor edi.
+  const rateHistory = useBaseRateHistory(workerId);
   const [planOpen, setPlanOpen] = useState(false);
   const del = useDeletePayment();
   const delAdj = useDeleteAdjustment();
@@ -107,9 +111,20 @@ export function EmployeeAccountDetailPage() {
         description={data?.role ? roles[data.role as keyof typeof roles] : undefined}
         icon={HandCoins}
         action={
-          <div className="flex flex-wrap gap-2">
+          // Telefonda: asosiy amal («To'lov berish») to'liq kenglikda va
+          // TEPADA, ostida «Mukofot» va «Jarima» teng ikki ustun. Ilgari
+          // uchalasi turli kenglikda bo'lib, qaysi biri asosiy ekani
+          // bilinmasdi. Keng ekranda avvalgidek bir qator.
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
             {data && canEditPayment && (
               <>
+                <Button
+                  className="order-first col-span-2 sm:order-none sm:col-auto"
+                  onClick={openCreate}
+                >
+                  <Plus className="size-4" />
+                  {t('payroll.accounts.recordPayment')}
+                </Button>
                 <Button variant="outline" onClick={() => setAdjKind('bonus')}>
                   <Gift className="size-4" />
                   {t('payroll.adjustment.openBonus')}
@@ -117,10 +132,6 @@ export function EmployeeAccountDetailPage() {
                 <Button variant="outline" onClick={() => setAdjKind('penalty')}>
                   <Gavel className="size-4" />
                   {t('payroll.adjustment.openPenalty')}
-                </Button>
-                <Button onClick={openCreate}>
-                  <Plus className="size-4" />
-                  {t('payroll.accounts.recordPayment')}
                 </Button>
               </>
             )}
@@ -145,6 +156,7 @@ export function EmployeeAccountDetailPage() {
               onMonthChange={setMonth}
             orderLinks
             plan={plan}
+            baseRates={rateHistory.data?.rates}
             onEditPlan={isAdmin ? () => setPlanOpen(true) : undefined}
             actions={{
               onEditPayout: canEditPayment

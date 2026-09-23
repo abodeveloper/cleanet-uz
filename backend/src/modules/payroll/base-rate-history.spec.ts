@@ -190,6 +190,29 @@ describe('amal qilish sanasi — tur bo‘yicha', () => {
   it('noto‘g‘ri shakl o‘zgartirilmaydi', () => {
     expect(normalizeBaseEffectiveFrom('monthly', 'salom')).toBe('salom');
   });
+
+  /**
+   * HAQ TURI o'zgarganda sana QISILMAYDI.
+   *
+   * Ilgari kalit faqat YANGI turga qarab oy boshiga keltirilardi: 23-sentabrda
+   * kunlik xodimni oylikka o'tkazsangiz kalit `2026-09-01` bo'lar va 1–22
+   * sentabrda KUNLIK ishlab topilgan haq tarixdan tushib qolardi — odam
+   * ishlab bo'lgan puli bitta tugma bilan yo'qolardi.
+   */
+  it('kunlikdan oylikka o‘tishda kun saqlanadi (oy boshiga qisilmaydi)', () => {
+    expect(normalizeBaseEffectiveFrom('monthly', '2026-09-23', 'daily')).toBe(
+      '2026-09-23',
+    );
+    expect(normalizeBaseEffectiveFrom('monthly', '2026-09-23', 'none')).toBe(
+      '2026-09-23',
+    );
+  });
+
+  it('oklad SUMMASI o‘zgarganda esa avvalgidek oy boshiga', () => {
+    expect(normalizeBaseEffectiveFrom('monthly', '2026-09-23', 'monthly')).toBe(
+      '2026-09-01',
+    );
+  });
 });
 
 /**

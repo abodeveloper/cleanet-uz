@@ -32,10 +32,12 @@ export function PeriodSwitcher({
   const [y, m] = month.split('-').map(Number);
 
   return (
-    <div className="flex items-center gap-2">
+    // Telefonda tanlagich TO'LIQ kenglikda: oy nomi qat'iy 8.5rem bo'lganda
+    // «Barcha oylar» bilan birga 320px ekrandan chiqib ketardi.
+    <div className="flex w-full items-center gap-2 sm:w-auto">
       <div
         className={cn(
-          'flex items-center rounded-lg border border-border/70',
+          'flex min-w-0 flex-1 items-center rounded-lg border border-border/70 sm:flex-none',
           isAll && 'opacity-60',
         )}
       >
@@ -53,7 +55,7 @@ export function PeriodSwitcher({
           type="button"
           onClick={() => isAll && onChange(currentMonth)}
           className={cn(
-            'min-w-[8.5rem] text-center text-sm font-semibold',
+            'min-w-0 flex-1 truncate px-1 text-center text-sm font-semibold sm:min-w-[8.5rem] sm:flex-none sm:px-0',
             fetching && 'opacity-60',
           )}
         >

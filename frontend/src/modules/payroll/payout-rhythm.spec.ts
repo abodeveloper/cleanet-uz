@@ -5,7 +5,9 @@ import {
   isPayoutDue,
   isoWeekdayOfKey,
   nextPayoutDay,
+  payoutPeriodEndDay,
   PAYOUT_RHYTHMS,
+  previousPayoutDay,
   resolvePayoutRhythm,
 } from './payout-rhythm';
 
@@ -92,9 +94,12 @@ describe('avans — faqat oylikchida', () => {
   it('to‘lov kuni bor xodimga avans turidagi pul «Avans», kunlikda — oddiy «Berildi»', async () => {
     const { isAdvancePayout } = await import('./account-statement');
     const row = { kind: 'payout' as const, paymentType: 'advance' };
-    expect(isAdvancePayout(row, { rhythm: 'monthly' })).toBe(true);
-    expect(isAdvancePayout(row, { rhythm: 'daily' })).toBe(false);
-    expect(isAdvancePayout({ ...row, paymentType: 'settlement' }, { rhythm: 'monthly' })).toBe(false);
+    // Qaror YOZUVNING O'ZIDAN: joriy sozlama tarixni qayta o'qimasin.
+    // Xodim oylikdan kunlikka o'tkazilganda o'tgan oylardagi «Avans»
+    // qatorlari jimgina oddiy «Berildi» ga aylanib ketardi.
+    expect(isAdvancePayout(row)).toBe(true);
+    expect(isAdvancePayout({ ...row, paymentType: 'settlement' })).toBe(false);
+    expect(isAdvancePayout({ ...row, kind: 'work' })).toBe(false);
   });
 
   it('to‘lov oynasi tanlovni maosh turidan quradi — «Hisob-kitob» tanlovi yo‘q', () => {
@@ -105,5 +110,47 @@ describe('avans — faqat oylikchida', () => {
     expect(dialog).toMatch(/kindAdvance/);
     expect(dialog).toMatch(/kindSalary/);
     expect(dialog).not.toMatch(/payroll\.accounts\.settlement'/);
+  });
+});
+
+/**
+ * Kechikkan to'lov va davr chegarasi — backend ko'zgusi.
+ *
+ * Ikki qoida ikki joyda yozilsa kassir ekranidagi «kechikkan» belgisi
+ * server ro'yxatidan farq qilardi.
+ */
+describe('kechikkan to‘lov — backend bilan bir xil', () => {
+  const schedule = { weekday: 1, dayOfMonth: 5 };
+
+  it('oylikda oldingi to‘lov kuni', () => {
+    expect(previousPayoutDay('monthly', '2026-10-20', schedule)).toBe(
+      '2026-10-05',
+    );
+    expect(previousPayoutDay('monthly', '2026-10-05', schedule)).toBe(
+      '2026-09-05',
+    );
+  });
+
+  it('kunlikda kechikish YO‘Q', () => {
+    expect(previousPayoutDay('daily', '2026-10-07', schedule)).toBe(null);
+    expect(payoutPeriodEndDay('daily', '2026-10-07')).toBe(null);
+  });
+
+  it('davr oxiri: oylikda o‘tgan oy, haftalikda kecha', () => {
+    expect(payoutPeriodEndDay('monthly', '2026-10-05')).toBe('2026-09-30');
+    expect(payoutPeriodEndDay('monthly', '2026-03-05')).toBe('2026-02-28');
+    expect(payoutPeriodEndDay('weekly', '2026-10-05')).toBe('2026-10-04');
+  });
+
+  it('ekran kechikkanni KO‘RSATADI', () => {
+    const page = readFileSync(
+      join(__dirname, '..', '..', 'pages', 'PaydayPage.tsx'),
+      'utf8',
+    );
+    expect(page).toContain('r.overdue');
+    expect(page).toContain('payday.overdueSince');
+    // Summaning qaysi qismi davrdan KEYIN to'planganini ham aytadi.
+    expect(page).toContain('payday.sincePeriodEnd');
+    expect(page).toContain('r.earnedSincePeriodEnd');
   });
 });

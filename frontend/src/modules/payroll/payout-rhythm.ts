@@ -109,6 +109,44 @@ export function isPayoutDue(
   }
 }
 
+/**
+ * Shu kundan OLDINGI to'lov kuni (bugun KIRMAYDI) — backend
+ * `previousPayoutDay` ning ko'zgusi.
+ *
+ * Kunlik ritmda `null`: u yerda har kun to'lov kuni, ya'ni «kechikish»
+ * tushunchasi yo'q.
+ */
+export function previousPayoutDay(
+  rhythm: PayoutRhythm,
+  fromDayKey: string,
+  schedule: PayoutSchedule = DEFAULT_PAYOUT_SCHEDULE,
+): string | null {
+  if (!parts(fromDayKey)) return null;
+  if (rhythm === 'daily') return null;
+  let key = addDayKey(fromDayKey, -1);
+  for (let i = 0; i < 400; i += 1) {
+    if (isPayoutDue(rhythm, key, schedule)) return key;
+    key = addDayKey(key, -1);
+  }
+  return null;
+}
+
+/**
+ * Shu to'lov qaysi KUNGACHA bo'lgan ish uchun — backend
+ * `payoutPeriodEndDay` ning ko'zgusi. Oylikda o'tgan oy oxiri,
+ * haftalikda kecha, kunlikda `null`.
+ */
+export function payoutPeriodEndDay(
+  rhythm: PayoutRhythm,
+  dayKey: string,
+): string | null {
+  const p = parts(dayKey);
+  if (!p) return null;
+  if (rhythm === 'daily') return null;
+  if (rhythm === 'weekly') return addDayKey(dayKey, -1);
+  return addDayKey(`${p.y}-${String(p.m).padStart(2, '0')}-01`, -1);
+}
+
 function addDayKey(dayKey: string, days: number): string {
   const p = parts(dayKey);
   if (!p) return dayKey;

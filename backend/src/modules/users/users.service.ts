@@ -29,6 +29,8 @@ import {
 } from '../../entities/compensation-plan.entity';
 import { CreateUserDto, UpdateUserDto } from './dto/user.dto';
 import { isUserOnline } from '../../common/utils/user-presence.util';
+import { hasWorkRates } from '../../common/settings/role-pay';
+import { PayrollService } from '../payroll/payroll.service';
 
 /** Jadval / karta uchun maosh turi (dialogdagi 3 ChoiceCard). */
 export type UserPayStructure = 'work_only' | 'base_only' | 'base_and_work';
@@ -54,6 +56,7 @@ export class UsersService {
     private readonly tenantService: TenantService,
     private readonly authService: AuthService,
     private readonly securityAudit: SecurityAuditService,
+    private readonly payrollService: PayrollService,
   ) {}
 
   async findAll(query: UsersListQueryDto) {
@@ -326,16 +329,37 @@ export class UsersService {
       }
     }
 
-    const { monthlySalary, telephonyExtension: _ext, ...rest } = dto;
+    // ROL o'zgarishi ish tariflarini O'CHIRIB yuborishi mumkin
+    // (yuvuvchi → kassir): `resolveRates` yangi rolda
+    // `workRatesEnabled: false` qaytaradi va TO'LANMAGAN o'zgaruvchi haq
+    // jonli qoldiqdan jimgina tushib ketardi. Reja oynasida bu himoya
+    // bor edi (`settleUnpaidWorkPay`), rol o'zgarishida esa yo'q edi.
+    //
+    // Settle xodimning ESKI roli bazada turgan paytda chaqirilishi shart,
+    // shuning uchun saqlashdan OLDIN.
+    if (
+      dto.role !== undefined &&
+      dto.role !== user.role &&
+      hasWorkRates(user.role) &&
+      !hasWorkRates(dto.role)
+    ) {
+      await this.payrollService.settleUnpaidWorkPay(user.id, actor.userId);
+    }
+
+    const { telephonyExtension: _ext, ...rest } = dto;
     Object.assign(user, rest);
     if (dto.telephonyExtension !== undefined) {
       user.telephonyExtension = extension || null;
     }
-    if (monthlySalary != null) user.monthlySalary = monthlySalary.toFixed(2);
-    const saved = await this.userRepo.save(user);
-    if (monthlySalary != null) {
-      await this.syncPlanBase(companyId, saved.id, saved.monthlySalary);
+    // Ish davri — VAQT o'qida. `is_active` faqat «kira oladimi» deydi,
+    // ish haqi esa sana talab qiladi: asosiy maosh shu kungacha
+    // hisoblanadi. Busiz ketgan xodim har oy muhrlanganda to'liq oklad
+    // olar, jonli qoldiqda esa nofaol qilingan zahoti o'sha oyning
+    // ishlangan kunlari ham yo'qolardi.
+    if (before.isActive !== user.isActive) {
+      user.terminatedAt = user.isActive ? null : new Date();
     }
+    const saved = await this.userRepo.save(user);
 
     const changes: Record<string, { from: unknown; to: unknown }> = {};
     if (before.fullName !== saved.fullName) {
@@ -382,7 +406,19 @@ export class UsersService {
     return result;
   }
 
-  /** Oklad o'zgarsa kompensatsiya rejasidagi baza ham yangilanadi. */
+  /**
+   * Yangi xodimga BO'SH kompensatsiya rejasi yaratadi (faqat `create`).
+   *
+   * Oklad SUMMASI bu yerdan O'ZGARTIRILMAYDI va bu ataylab: u yerda
+   * tarif tarixi (`compensation_base_rates`) yozilmas, domain auditga
+   * tushmas va to'lanmagan ish haqi saqlanmas edi. Oqibati ikki xil va
+   * ikkalasi ham jimgina bo'lardi — tarixi bor xodimda o'zgarish umuman
+   * ISHLAMASDI (hisob eski timeline qiymatini olardi), tarixi yo'q
+   * xodimda esa butun ochiq oynaga RETROAKTIV tushardi.
+   *
+   * Oklad yagona yo'ldan o'zgaradi: `PATCH /payroll/plans/:workerId`
+   * (`PayrollService.updateCompensationPlan`).
+   */
   private async syncPlanBase(
     companyId: string,
     workerId: string,

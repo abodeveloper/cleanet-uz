@@ -25,7 +25,6 @@ import {
   UpdateEmployeePaymentDto,
   UpdatePayrollSettingsDto,
   UpdateServiceRatesDto,
-  VoidPayrollDto,
 } from './dto/payroll.dto';
 import { PayrollService } from './payroll.service';
 
@@ -143,19 +142,8 @@ export class PayrollController {
   // avtomatik muhrlanadi. Yopish pulni harakatlantirmaydi (qoldiq jonli,
   // pul «Berdim» bilan beriladi), ya'ni uni odam bosishi shart emas edi.
 
-  // Bekor qilish rahbarda: moliyaviy yozuvni orqaga qaytarish — nazorat
-  // amali. Bekor qilingan oy ertasi kuni yangi hisob bilan qayta
-  // muhrlanadi (skaner oxirgi muhrdan keyingi oylarni yopadi).
-  @Post(':id/void')
-  @Roles(UserRole.COMPANY_ADMIN)
-  @ApiOperation({ summary: 'Yopilgan oylikni audit bilan bekor qilish' })
-  voidPayroll(
-    @Param('id') id: string,
-    @Body() dto: VoidPayrollDto,
-    @CurrentUser() user: AuthUser,
-  ) {
-    return this.payrollService.voidPayroll(id, dto.reason, user);
-  }
+  // Bekor qilish endpointi ham YO'Q: tuzatish — mukofot/jarima
+  // (`payroll_adjustments`), varaqa esa o'zgarmas arxiv.
 
   @Get('me/plan')
   @Roles(
@@ -170,6 +158,25 @@ export class PayrollController {
   @ApiOperation({ summary: "Xodimning o'z kompensatsiya rejasi (tariflar)" })
   myPlan(@CurrentUser() user: AuthUser) {
     return this.payrollService.getCompensationPlan(user.userId);
+  }
+
+  @Get('me/base-rates')
+  @Roles(
+    UserRole.WASHER,
+    UserRole.PACKAGER,
+    UserRole.ON_SITE_WASHER,
+    UserRole.DRIVER,
+    UserRole.OPERATOR,
+    UserRole.MANAGER,
+    UserRole.CASHIER,
+  )
+  @ApiOperation({
+    summary: "Xodimning O'Z asosiy tarif tarixi (nimadan nimaga, qachondan)",
+  })
+  myBaseRates(@CurrentUser() user: AuthUser) {
+    // Maoshi o'zgargan odamning birinchi savoli — «qachondan va nimaga?».
+    // Ilgari javob faqat rahbarning tahrir oynasida bor edi.
+    return this.payrollService.getBaseRateHistory(user.userId);
   }
 
   @Get('me/summary')

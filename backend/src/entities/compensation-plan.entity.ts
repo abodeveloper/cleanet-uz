@@ -86,6 +86,16 @@ export class CompensationPlan extends BaseTenantEntity {
   @Column({ name: 'work_rates_enabled', type: 'boolean', default: true })
   workRatesEnabled: boolean;
 
+  /**
+   * Ish bo'yicha haq «faqat asosiy maosh»ga o'tkazilgan PAYT. O'sha
+   * paytgacha yopilgan buyurtmalardagi to'lanmagan ish haqi xodim
+   * hisobiga ALOHIDA qator bo'lib yozilgan (`payroll_adjustments`),
+   * shuning uchun u qayta hisoblanmaydi — aks holda tarif keyin qayta
+   * yoqilsa o'sha ish ikki marta to'langan bo'lardi.
+   */
+  @Column({ name: 'work_settled_at', type: 'timestamptz', nullable: true })
+  workSettledAt: Date | null;
+
   /** inherit_rates=false bo'lsa: per_unit | percent */
   @Column({
     name: 'pay_model',

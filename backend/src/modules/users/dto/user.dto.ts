@@ -64,12 +64,11 @@ export class UpdateUserDto {
   @IsOptional()
   isActive?: boolean;
 
-  @ApiPropertyOptional({ description: 'Belgilangan oylik (oklad)' })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(0)
-  monthlySalary?: number;
+  // `monthlySalary` ATAYLAB yo'q: oklad faqat kompensatsiya rejasidan
+  // o'zgaradi (`PATCH /payroll/plans/:workerId`). Bu yerda qabul
+  // qilinganda tarif tarixi yozilmas, audit tushmas va to'lanmagan ish
+  // haqi saqlanmas edi — ya'ni bir xil raqamning ikkita yozuv yo'li bor
+  // edi va ularning biri jimgina noto'g'ri ishlardi.
 
   @ApiPropertyOptional({
     description: "IP telefoniyadagi ichki raqam (masalan '101')",

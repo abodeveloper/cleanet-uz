@@ -120,6 +120,68 @@ export function isPayoutDue(
   }
 }
 
+/** `YYYY-MM-DD` ga kun qo'shadi/ayiradi (biznes kuni kaliti). */
+function shiftDayKey(dayKey: string, days: number): string {
+  const p = parts(dayKey);
+  if (!p) return dayKey;
+  const next = new Date(Date.UTC(p.y, p.m - 1, p.d + days));
+  return next.toISOString().slice(0, 10);
+}
+
+/**
+ * Shu kundan OLDINGI to'lov kuni (bugun KIRMAYDI), yoki `null`.
+ *
+ * Nega kerak: `isPayoutDue` faqat «bugunmi?» deydi. Kassir 5-oktabrda
+ * to'lay olmay qolsa, 6-oktabrda ro'yxat BO'SH bo'lar va to'lanmagan
+ * oylik hech qayerda «kechikkan» bo'lib turmasdi — eslatma bir kunlik
+ * edi va o'tib ketsa izsiz yo'qolardi.
+ *
+ * KUNLIK ritmda chaqirilmaydi: u yerda har kun to'lov kuni, ya'ni
+ * «kechikish» tushunchasi yo'q (pul istalgan kuni beriladi).
+ *
+ * Qadam bilan qidiriladi — 400 kun yetarli: eng siyragi oylik ritm.
+ */
+export function previousPayoutDay(
+  rhythm: PayoutRhythm,
+  dayKey: string,
+  schedule: PayoutSchedule = DEFAULT_PAYOUT_SCHEDULE,
+): string | null {
+  if (!parts(dayKey)) return null;
+  if (rhythm === PayoutRhythm.DAILY) return null;
+  let key = shiftDayKey(dayKey, -1);
+  for (let i = 0; i < 400; i += 1) {
+    if (isPayoutDue(rhythm, key, schedule)) return key;
+    key = shiftDayKey(key, -1);
+  }
+  return null;
+}
+
+/**
+ * Shu to'lov shu KUNGACHA bo'lgan ish uchun — davr oxiri.
+ *
+ * Kassirning ekranidagi summa BITTA qoldiq, lekin u ikki narsadan
+ * iborat: to'lanayotgan davr va o'shandan keyin to'planib ulgurgani.
+ * 5-oktabrda oylikchida bu sentabr okladi + 1–5 oktabr ulushi bo'lardi
+ * va ekranda ularni ajratadigan hech narsa yo'q edi.
+ *
+ * - **Oylik** — o'tgan oyning oxirgi kuni: oylik «o'tgan oy uchun»
+ *   beriladi, to'lov kuni esa keyingi oyning ichida turadi.
+ * - **Haftalik** — kechagi kun: hafta to'lov kunida yopiladi.
+ * - **Kunlik** — `null`: ajratadigan narsa yo'q, bugungi ish bugun
+ *   beriladi.
+ */
+export function payoutPeriodEndDay(
+  rhythm: PayoutRhythm,
+  dayKey: string,
+): string | null {
+  const p = parts(dayKey);
+  if (!p) return null;
+  if (rhythm === PayoutRhythm.DAILY) return null;
+  if (rhythm === PayoutRhythm.WEEKLY) return shiftDayKey(dayKey, -1);
+  // Oylik (va eski «oyda ikki marta») — o'tgan oy oxiri.
+  return shiftDayKey(`${p.y}-${String(p.m).padStart(2, '0')}-01`, -1);
+}
+
 /** 1–7 oralig'iga keltiradi; buzuq qiymatda dushanba. */
 export function normalizeWeekday(weekday: number): number {
   if (!Number.isFinite(weekday)) return DEFAULT_PAYOUT_SCHEDULE.weekday;

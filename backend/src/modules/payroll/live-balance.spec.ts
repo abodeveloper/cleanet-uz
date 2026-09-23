@@ -61,7 +61,8 @@ describe('xodim hisobi — jonli qoldiq', () => {
     // Aks holda yangi ulangan korxonaga o'tgan oy uchun to'liq oklad
     // yozilardi — tizimda bo'lmagan oy puli.
     expect(service).toContain('const joinedKey = this.businessDayKey(u.createdAt);');
-    expect(service).toContain('.filter((key) => key >= joinedKey)');
+    // Ikkinchi chegara — ISH DAVRINING oxiri (`employment-period.spec.ts`).
+    expect(service).toContain('key >= joinedKey && (leftKey === null || key <= leftKey)');
   });
 
   it('ro‘yxat ham, tafsilot ham pending qaytaradi', () => {

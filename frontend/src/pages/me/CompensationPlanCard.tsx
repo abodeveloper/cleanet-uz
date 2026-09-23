@@ -1,5 +1,6 @@
 import {
   Briefcase,
+  CalendarClock,
   CalendarDays,
   Coins,
   Headphones,
@@ -14,15 +15,22 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { CompensationPlan } from '@/modules/payroll';
 import { formatMoney, formatNumber, cn } from '@/lib/utils';
-import { useTranslation } from '@/i18n';
+import { useFormatDate, useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import {
   compensationPlanWorkItems,
+  currentRateSince,
+  currentRateState,
+  describeRateChanges,
   resolvePayStructure,
+  upcomingRateChange,
+  type BaseRateHistoryRow,
   type PlanWorkItem,
   type PlanWorkKind,
 } from '@/modules/payroll';
+import { todayIso } from '@/modules/payroll/open-period';
 import { PayStructureBadge } from '@/components/payroll/PayStructureBadge';
+import { BaseRateHistoryBlock } from '@/components/payroll/BaseRateHistoryBlock';
 
 const WORK_ICONS: Record<PlanWorkKind, LucideIcon> = {
   percent: Percent,
@@ -120,6 +128,7 @@ export function CompensationPlanCard({
   hint,
   actions,
   className,
+  baseRates,
 }: {
   plan: CompensationPlan | null | undefined;
   roleLabel?: string;
@@ -128,8 +137,18 @@ export function CompensationPlanCard({
   hint?: string;
   actions?: ReactNode;
   className?: string;
+  /**
+   * Asosiy tarif TARIXI — «nimadan nimaga va qachondan».
+   *
+   * Berilmasa blok umuman chizilmaydi (masalan ruxsati yo'q ekranda).
+   * Ilgari bu ma'lumot faqat tahrir oynasining ichida bor edi va maosh
+   * turi o'zgarganini ham, yangi tarif qaysi kundan ishlashini ham
+   * kartadan bilib bo'lmasdi.
+   */
+  baseRates?: BaseRateHistoryRow[] | null;
 }) {
   const { t } = useTranslation();
+  const { formatDateAbsolute } = useFormatDate();
   const { serviceUnits } = useLabels();
 
   if (!plan) {
@@ -169,22 +188,37 @@ export function CompensationPlanCard({
     wageType: r.wageType,
     workRatesEnabled: workRatesOn,
   });
+  // Amaldagi tarif QAYSI KUNDAN, va kelajakda boshlanadigani bormi.
+  // Ikkinchisi muhim: rahbar oldindan kelishilgan oshirishni kiritib
+  // qo'yishi mumkin va u kartada «amaldagi» bo'lib ko'rinsa, xodim bugun
+  // ko'proq oladi deb o'ylardi.
+  const todayKey = todayIso();
+  const rateChanges = describeRateChanges(baseRates);
+  const activeSince = currentRateSince(baseRates, todayKey);
+  const upcoming = upcomingRateChange(rateChanges, todayKey);
+  // BUGUNGI holat rejadan emas, TARIXDAN. Reja «24-sentabrdan kunlik»
+  // deb saqlangan zahoti qator `daily` bo'ladi, 23-sentabrda esa hisob
+  // hali oylik bo'yicha ketadi — karta «Kunlik 100 000» deb yolg'on
+  // sarlavha ko'rsatardi.
+  const activeState = upcoming
+    ? currentRateState(baseRates, todayKey)
+    : null;
+
+  // Sarlavhada BUGUN amal qilayotgani turadi (kelajakdagi o'zgarish
+  // bo'lsa — eskisi), yangisini esa banner aytadi.
+  const shownWage = activeState?.wageType ?? r.wageType;
+  const shownAmount =
+    activeState?.amount ??
+    (r.wageType === 'daily' ? r.dailyRate : r.baseMonthly);
   const baseLabel = workOnly
     ? t('myPay.planBaseNone')
-    : r.wageType === 'daily'
+    : shownWage === 'daily'
       ? t('myPay.planBaseDaily')
       : t('myPay.planBaseMonthly');
-  const baseValue = workOnly
-    ? null
-    : r.wageType === 'daily'
-      ? r.dailyRate > 0
-        ? formatMoney(r.dailyRate)
-        : null
-      : r.baseMonthly > 0
-        ? formatMoney(r.baseMonthly)
-        : null;
+  const baseValue =
+    workOnly || shownAmount <= 0 ? null : formatMoney(shownAmount);
   const baseSuffix =
-    r.wageType === 'daily' ? t('myPay.planPerDay') : t('myPay.planPerMonth');
+    shownWage === 'daily' ? t('myPay.planPerDay') : t('myPay.planPerMonth');
   const baseDisplay = workOnly
     ? t('myPay.planBaseNoneValue')
     : (baseValue ?? '—');
@@ -238,9 +272,10 @@ export function CompensationPlanCard({
       role === 'on_site_washer' ||
       role === 'manager');
 
+
   const infoNotes = [
     roleHintKey ? t(roleHintKey) : null,
-    !workOnly && r.wageType === 'daily'
+    !workOnly && shownWage === 'daily'
       ? t('compensationPlan.dailyBaseNote')
       : null,
     showCompletedNote ? t('payBreakdown.completedOnlyNote') : null,
@@ -305,7 +340,7 @@ export function CompensationPlanCard({
               >
                 {workOnly ? (
                   <Briefcase className="size-4" strokeWidth={1.75} />
-                ) : r.wageType === 'daily' ? (
+                ) : shownWage === 'daily' ? (
                   <CalendarDays className="size-4" strokeWidth={1.75} />
                 ) : (
                   <Coins className="size-4" strokeWidth={1.75} />
@@ -332,6 +367,15 @@ export function CompensationPlanCard({
                   </span>
                 ) : null}
               </p>
+              {/* QAYSI KUNDAN — summa yolg'iz turganda «bu qachondan
+                  beri shunaqa?» degan savol javobsiz qolardi. */}
+              {!workOnly && baseValue && activeSince ? (
+                <p className="mt-1.5 text-xs font-medium text-primary">
+                  {t('compensationPlan.history.since', {
+                    date: formatDateAbsolute(activeSince),
+                  })}
+                </p>
+              ) : null}
               {workOnly ? (
                 <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                   {t('myReports.planWorkOnly')}
@@ -385,6 +429,31 @@ export function CompensationPlanCard({
             ))}
           </div>
         ) : null}
+
+        {/* KELAJAKDAGI o'zgarish — hali boshlanmagan («keyingi oydan»).
+            Tarix bloki ichida ham bor, lekin yopiq turadi: bu esa hozir
+            amaldagi summaning yonida turishi kerak, aks holda rahbar
+            kiritib qo'ygan oshirish e'tibordan chetda qolardi. */}
+        {upcoming ? (
+          <div className="flex gap-2.5 rounded-xl bg-amber-500/10 px-3.5 py-3 text-xs leading-relaxed text-amber-900 ring-1 ring-amber-500/25 dark:text-amber-100">
+            <CalendarClock className="mt-0.5 size-3.5 shrink-0 opacity-80" />
+            <span className="min-w-0">
+              {t('compensationPlan.history.upcoming', {
+                date: formatDateAbsolute(upcoming.effectiveFrom),
+                rate:
+                  upcoming.to.wageType === 'none'
+                    ? t('compensationPlan.history.workOnly')
+                    : `${
+                        upcoming.to.wageType === 'daily'
+                          ? t('compensationPlan.history.daily')
+                          : t('compensationPlan.history.monthly')
+                      } ${formatMoney(upcoming.to.amount)}`,
+              })}
+            </span>
+          </div>
+        ) : null}
+
+        <BaseRateHistoryBlock rows={baseRates} />
 
         {rates.length > 0 ? (
           <div className="space-y-2.5 rounded-2xl bg-muted/25 px-3.5 py-3.5 ring-1 ring-border/40">

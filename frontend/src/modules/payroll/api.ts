@@ -132,6 +132,12 @@ export const payrollApi = {
       .put<CompensationPlan>(`/payroll/plans/${workerId}`, data)
       .then((r) => r.data),
 
+  /** Xodimning O'Z tarif tarixi — maoshi o'zgarganini o'zi ham bilsin. */
+  myBaseRates: () =>
+    api
+      .get<BaseRateHistory>('/payroll/me/base-rates')
+      .then((r) => r.data),
+
   baseRates: (workerId: string) =>
     api
       .get<BaseRateHistory>(`/payroll/plans/${workerId}/base-rates`)
@@ -172,11 +178,6 @@ export const payrollApi = {
         `/payroll/workers/${workerId}/activity-days`,
         { params: { from, to } },
       )
-      .then((r) => r.data),
-
-  voidPayroll: (id: string, reason: string) =>
-    api
-      .post<PayrollDetail>(`/payroll/${id}/void`, { reason })
       .then((r) => r.data),
 
   list: () => api.get<PayrollListItem[]>('/payroll').then((r) => r.data),

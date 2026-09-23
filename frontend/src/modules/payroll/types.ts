@@ -589,6 +589,29 @@ export interface WorkerActivityDaysResult {
  */
 export interface PaydayRow extends EmployeeAccountRow {
   rhythm: PayoutRhythm;
+  /** Oklad (oylik) xodimmi — avans faqat unda bor. */
+  salaried?: boolean;
+  /** Bugun to'lov kuni. */
+  due: boolean;
+  /**
+   * To'lov kuni O'TIB KETGAN va o'shandan beri pul berilmagan.
+   * Kunlik ritmda hech qachon `true` bo'lmaydi — u yerda har kun to'lov
+   * kuni, ya'ni «kechikish» tushunchasi yo'q.
+   */
+  overdue: boolean;
+  /** Qaysi to'lov kuni o'tkazib yuborilgan (`overdue` bo'lsa). */
+  missedDay: string | null;
+  /**
+   * Shu to'lov qaysi kungacha bo'lgan ish uchun (oylikda — o'tgan oy
+   * oxiri, haftalikda — kecha). Kunlikda `null`.
+   */
+  periodEnd: string | null;
+  /**
+   * Qoldiqning O'SHA kundan KEYIN ishlab topilgan qismi. Kassir
+   * «sentabr uchun to'ladim» deb o'ylab oktabr ulushini ham berib
+   * yubormasin uchun ALOHIDA ko'rsatiladi.
+   */
+  earnedSincePeriodEnd: string;
 }
 
 export interface PaydayResult {
@@ -598,4 +621,7 @@ export interface PaydayResult {
   rows: PaydayRow[];
   dueCount: number;
   total: string;
+  /** To'lov kuni o'tib ketgan, hali to'lanmaganlar. */
+  overdueCount: number;
+  overdueTotal: string;
 }

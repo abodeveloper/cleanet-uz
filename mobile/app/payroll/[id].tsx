@@ -1,11 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
-import { Ban, Users, Wallet } from 'lucide-react-native';
-import { useState } from 'react';
+import { Users, Wallet } from 'lucide-react-native';
 import { View } from 'react-native';
-import { usePayroll, useVoidPayroll } from '@/modules/payroll';
+import { usePayroll } from '@/modules/payroll';
 import {
   Badge,
-  Button,
   Callout,
   Card,
   CardHeader,
@@ -13,20 +11,18 @@ import {
   EmptyState,
   Screen,
   ScreenHeader,
-  Sheet,
   SkeletonList,
   StatRow,
   Text,
-  TextField,
 } from '~/components/ui';
 import { useFormatDate, useLabels, useTranslation } from '~/i18n';
 import { formatMoney } from '~/lib/format';
-import { useCurrentRole } from '~/stores/auth-store';
 
 /**
  * Yopilgan ish haqi davri tafsiloti.
  *
- * Web'da bu dialog: kim qancha ishlagani va yopilishni bekor qilish.
+ * Web'da bu dialog: kim qancha ishlagani (varaqa o'zgarmas arxiv —
+ * bekor qilish yo'q, tuzatish mukofot/jarima bilan).
  * Mobilda ham kerak — rahbar xodim bilan gaplashayotganda telefonda
  * «senga qancha yozilgan» degan savolga javob shu yerdan chiqadi.
  */
@@ -35,15 +31,7 @@ export default function PayrollDetailScreen() {
   const { t } = useTranslation();
   const labels = useLabels();
   const { formatDate } = useFormatDate();
-  const role = useCurrentRole();
   const { data, isLoading, refetch, isRefetching } = usePayroll(id);
-  const voidPayroll = useVoidPayroll();
-
-  const [voidOpen, setVoidOpen] = useState(false);
-  const [reason, setReason] = useState('');
-
-  const canVoid =
-    role === 'company_admin' && data?.status === 'finalized';
 
   return (
     <>
@@ -59,18 +47,6 @@ export default function PayrollDetailScreen() {
       <Screen
         onRefresh={() => void refetch()}
         refreshing={isRefetching}
-        footer={
-          canVoid ? (
-            <Button
-              label={t('payroll.void.action')}
-              icon={Ban}
-              variant="outline"
-              size="lg"
-              fullWidth
-              onPress={() => setVoidOpen(true)}
-            />
-          ) : undefined
-        }
       >
         {isLoading ? (
           <SkeletonList count={4} />
@@ -179,40 +155,6 @@ export default function PayrollDetailScreen() {
         )}
       </Screen>
 
-      <Sheet
-        visible={voidOpen}
-        onClose={() => setVoidOpen(false)}
-        title={t('payroll.void.title')}
-        subtitle={t('payroll.void.body')}
-      >
-        <TextField
-          label={t('payroll.void.reasonPlaceholder')}
-          placeholder={t('payroll.void.reasonPlaceholder')}
-          value={reason}
-          onChangeText={setReason}
-          multiline
-          required
-        />
-        <Button
-          label={t('payroll.void.confirm')}
-          size="lg"
-          fullWidth
-          haptic="medium"
-          loading={voidPayroll.isPending}
-          disabled={!reason.trim()}
-          onPress={() =>
-            voidPayroll.mutate(
-              { id: id ?? '', reason: reason.trim() },
-              {
-                onSuccess: () => {
-                  setVoidOpen(false);
-                  setReason('');
-                },
-              },
-            )
-          }
-        />
-      </Sheet>
     </>
   );
 }

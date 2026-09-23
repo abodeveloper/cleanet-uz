@@ -784,7 +784,10 @@ Ekranda faqat BESH so'z: **Ish** (kun qatori: o'sha kuni yopilgan
 buyurtmalar + kunlik tarif; oklad alohida «Oylik maosh» qatori),
 **Mukofot**, **Jarima**, **Xarajat qaytariladi**, **Berildi**. Avans,
 hisob-kitob va xarajat qaytarish — kassir uchun bitta harakat, shuning
-uchun hammasi «Berildi». Avans alohida tushuncha emas: qoldiqdan ko'p
+uchun hammasi «Berildi» turida (filtr ham bitta). Lekin qator SARLAVHASI
+pul nima uchun berilganini aytadi: «Avans» va «Xarajat qaytarildi»
+(`rows.reimbursement`) — ilgari xarajat qaytarish «Berildi» bo'lib,
+sababi ostida kichik harfli izoh bo'lib turardi. Avans alohida tushuncha emas: qoldiqdan ko'p
 berilsa qoldiq minusga o'tadi. Naqd berilgan mukofot BITTA qator
 (`paidOut`, qoldiqqa ta'siri 0) — ilgari ikki qator bir-birini bekor
 qilardi. Oyni muhrlash ko'chirmada qator bo'lmaydi.
@@ -967,10 +970,132 @@ invariant, naqd mukofot, tuzatish qatori) va
 qoldiqqa ta'sir backend bilan bir xilligi, web/mobil ko'chirmani
 chizishi va eski kvitansiya/tablar qaytib kelmagani).
 
-**Asosiy maosh xodim tizimga QO'SHILGAN kundan** (`users.created_at`)
-hisoblanadi. Ilgari davr boshidan hisoblanardi: oy o'rtasida kelgan
-xodim butun oy okladini olardi, 17-sentabrda ulangan korxonaga esa
-avtomatik muhrlash AVGUST uchun to'liq oklad yozib qo'ygan edi.
+### ISH DAVRI — asosiy maosh vaqt o'qida (MUHIM)
+
+**Asosiy maosh xodimning ISH DAVRI ichida hisoblanadi:**
+`users.created_at` dan `users.terminated_at` gacha (ikkalasi ham kiradi).
+Qaror bitta joyda — `computeEmployeePay` ning baza sikli
+(`key >= joinedKey && (leftKey === null || key <= leftKey)`).
+
+Boshi: oy o'rtasida kelgan xodim butun oy okladini olardi, 17-sentabrda
+ulangan korxonaga esa avtomatik muhrlash AVGUST uchun to'liq oklad yozib
+qo'ygan edi — tizimda bo'lmagan oy puli.
+
+Oxiri: ilgari yagona signal `is_active` bool edi va uning SANASI yo'q
+edi. Shu sababli bir xil ma'lumot ikki ekranda ikki xil javob berardi:
+- **muhrlash** nofaol xodimni ro'yxatdan chiqarmasdi
+  (`workerIdsForPayGroup` `is_active` ni filtrlamaydi, `forceInclude` esa
+  `computeEmployeePay` dagi tekshiruvni chetlab o'tardi) — martda ketgan
+  oylikchi sentabr varaqasida ham TO'LIQ oklad olar, qoldig'i o'sib
+  «Bugun to'lanadi» da abadiy turardi;
+- **jonli qoldiq** esa aksincha, xodimni butunlay o'tkazib yuborar va
+  1–25 sentabr ISHLAGAN kunlari ham darhol yo'qolar, oy muhrlanganda
+  qaytib kelardi — qoldiq sakrardi.
+
+`terminated_at` `is_active` bilan birga yoziladi (`UsersService.update`),
+qayta faollashtirilganda TOZALANADI. `is_active` endi faqat «tizimga
+kira oladimi» degan savolga javob beradi.
+
+**O'zgaruvchi haq bunga BO'YSUNMAYDI va bu ataylab:** buyurtma xodim
+ketganidan keyin yopilishi mumkin, lekin ishni O'SHA xodim qilgan.
+Migratsiya: `1792130000000-UserTerminatedAt` (mavjud nofaol xodimlarga
+sana `updated_at` dan qo'yiladi — busiz ular oklad olib turaverardi).
+Guard: `modules/payroll/employment-period.spec.ts`.
+
+### Ish haqi o'zgarishining YAGONA eshigi (MUHIM)
+
+Xodimning pulga tegadigan sozlamasi FAQAT
+`PayrollService.updateCompensationPlan` orqali o'zgaradi. Faqat o'sha
+yerda uchala majburiy ish bajariladi: **tarif tarixi** yoziladi
+(`recordBaseRateChange`), **domain audit** ga tushadi va **to'lanmagan
+ish haqi** saqlanadi (`settleUnpaidWorkPay`).
+
+Ilgari yana ikkita yo'l bor edi va ikkalasi ham jimgina noto'g'ri
+ishlardi:
+
+1. **`PATCH /users/:id` dagi `monthlySalary`** (`syncPlanBase`) —
+   `compensation_plans.base_monthly` ni to'g'ridan-to'g'ri yozardi.
+   Tarixi bor xodimda o'zgarish UMUMAN ishlamasdi (hisob timeline'dagi
+   eski qiymatni olardi), tarixi yo'q xodimda esa butun ochiq oynaga
+   RETROAKTIV tushardi. Maydon `UpdateUserDto` dan olib tashlandi —
+   web'da allaqachon yo'q edi, lekin mobil/eski mijoz/to'g'ridan-to'g'ri
+   so'rov shu yo'ldan kirardi. `syncPlanBase` faqat `create` da qoladi
+   (bo'sh reja yaratadi).
+2. **ROL o'zgarishi** — `resolveRates` ish tariflari yo'q rolda
+   (`hasWorkRates`) `workRatesEnabled: false` qaytaradi, ya'ni yuvuvchini
+   kassirga o'tkazganda to'lanmagan o'zgaruvchi haq qoldiqdan jimgina
+   tushib ketardi. Endi `UsersService.update` `settleUnpaidWorkPay` ni
+   chaqiradi — **saqlashdan OLDIN**: settle xodimning ESKI roli bazada
+   turganda ishlashi shart, aks holda `resolveRates` allaqachon
+   `false` qaytarib, settle 0 so'm topardi.
+
+`UsersModule` shu sababli `PayrollModule` ni import qiladi (aylanma
+bog'lanish yo'q: `PayrollModule` `UsersModule` ni import qilmaydi, u
+`User` ni repozitoriy sifatida oladi).
+Guard: `modules/users/pay-change-entry-point.spec.ts`.
+
+**`settleUnpaidWorkPay` yozgan PAYTNI qaytaradi.** Ilgari
+`updateCompensationPlan` ikkinchi `new Date()` yozar va `planRepo.save`
+uni tranzaksiyadagi qiymat ustiga bosardi — ikki lahza orasida yopilgan
+buyurtma na settle'ga, na keyingi hisobga tushardi. To'lanadigan haq
+bo'lmasa ham payt QO'YILADI: tarif keyin qayta yoqilsa oradagi
+buyurtmalar «hech qachon hisoblanmagan» bo'lib turmasin.
+
+### Tarif o'zgarishi EKRANDA ko'rinadi (MUHIM)
+
+Bazada har yozuv faqat O'ZINI biladi («kunlik 100 000, 24-sentabrdan»),
+odamning savoli esa boshqacha: **nimadan nimaga va qachondan.** Ilgari
+javob faqat rahbarning TAHRIR OYNASIDA, xom ro'yxat bo'lib turardi
+(«24.09.2026 · Kunlik 100 000») — maosh TURI o'zgargani ham, yangi tarif
+qaysi kundan ishlashi ham hech qayerda aytilmasdi. Foydalanuvchi buni
+«o'zgardi, lekin qanaqa qilib o'zgargani haqida hech narsa yo'q» deb
+ko'rsatgan.
+
+**Yagona manba:** `frontend/src/modules/payroll/base-rate-history.ts` —
+`describeRateChanges` (qo'shni ikki yozuvni SOLISHTIRADI: `from` → `to`),
+`currentRateSince` va `upcomingRateChange`. Fayl UI import qilmaydi
+(ulashilgan qatlam qoidasi), ko'rinish esa BITTA komponentda —
+`components/payroll/BaseRateHistoryBlock.tsx`.
+
+Uch joyda AYNAN o'sha blok chiziladi: tarif kartasi
+(`CompensationPlanCard` → xodim sahifasi, hisobdagi «Maosh sharti»,
+`/my-pay`) va tahrir oynasi. Ikki ko'rinish bo'lsa ular ajralib ketardi.
+
+- **Summa ostida «24-sentabrdan amal qiladi»** — summa yolg'iz turganda
+  «bu qachondan beri shunaqa?» degan savol javobsiz qolardi.
+- **Tarix bloki YIG'ILGAN** (CLAUDE.md: «Tafsilot sahifaning o'zida,
+  oyna YO'Q»). Yopiq holda sarlavhada oxirgi o'zgarish sanasi turadi,
+  ya'ni ochmasdan ham javob ko'rinadi.
+- **KELAJAKDAGI o'zgarish alohida banner** (`upcomingRateChange`):
+  rahbar oldindan kelishilgan oshirishni kiritib qo'yishi mumkin va u
+  kartada «amaldagi» bo'lib ko'rinsa, xodim bugun ko'proq oladi deb
+  o'ylardi. `currentRateSince` shu sababdan bugundan keyingi yozuvlarni
+  tashlab yuboradi.
+- **Xodim O'ZI ham ko'radi** — `GET /payroll/me/base-rates`. Maoshi
+  o'zgargan odamning birinchi savoli aynan shu, lekin eski endpoint
+  (`plans/:workerId/base-rates`) faqat rahbar/kassirga ochiq edi.
+- `1970-01-01` — SANA emas, «boshidan beri» belgisi (`isInitialBaseRate`).
+
+Guard: `modules/payroll/base-rate-history.spec.ts` — mantiqni ham,
+uchala ekran shu blokni chizishini ham tekshiradi.
+
+### Maosh TURI o'zgarganda sana qisilmaydi (MUHIM)
+
+`normalizeBaseEffectiveFrom(wageType, dayKey, prevWageType)` amal qilish
+sanasini faqat **oklad SUMMASI** o'zgarganda (oylik → oylik) oy boshiga
+keltiradi. Haq TURI o'zgarsa (kunlik ↔ oylik ↔ faqat ish) kun AYNAN
+saqlanadi.
+
+Ilgari kalit faqat YANGI turga qarab qisilardi: 23-sentabrda kunlik
+xodimni oylikka o'tkazsangiz kalit `2026-09-01` bo'lar va 1–22 sentabrda
+KUNLIK ishlab topilgan haq tarixdan tushib qolardi — odam ishlab bo'lgan
+puli bitta tugma bilan yo'qolardi. `computeBaseSegments` aralash turdagi
+oyni allaqachon qo'llaydi (1–22 kunlik + 23–30 oklad ulushi), ya'ni
+qisishning hojati yo'q edi.
+
+Oyna ham shunga ergashadi (`CompensationPlanDialog` → `askMonth`): tur
+o'zgarayotgan bo'lsa «shu oy / keyingi oy» o'rniga KUN so'raladi va izoh
+`effectiveSwitchHint` bo'ladi.
 
 ### Oylar AVTOMATIK muhrlanadi — QO'LDA YOPISH YO'Q (MUHIM)
 
@@ -989,7 +1114,29 @@ sozlamadagi o'chirgichlar, web «Qo'lda yopish» bo'limi va mobil
 **`PayrollCloseScheduler`** (payroll modulida) har soat, korxonaning
 kunlik eslatma soatidan keyin, **oxirgi muhrdan keyingi har bir TUGAGAN
 oyni** muhrlaydi (`monthsToSeal`) va rahbarga «Oylik varaqa tayyor»
-yuboradi (`payroll_closed_auto`):
+yuboradi (`payroll_closed_auto`).
+
+**Har guruh O'Z TARIXI bo'yicha muhrlanadi (MUHIM).** Oxirgi muhr sanasi
+`PayrollService.lastSealedDayKey(companyId, payGroup)` dan olinadi
+(guruhsiz eski hujjat hammasini qamraydi — `collidingPayGroups` bilan bir
+xil qoida), claim kaliti ham guruhni o'z ichiga oladi
+(`payrollSeal:<guruh>:<oy>:<kun>`). Ilgari bitta `MAX(period_to)`
+olinar va uch guruh bitta kalit ostida yopilardi: bir guruh yiqilsa
+(tranzaksiya xatosi, uzilish) ertasi kuni `monthsToSeal` allaqachon
+KEYINGI oydan boshlanar va o'sha guruhning oyi HECH QACHON muhrlanmasdi.
+`hasSomethingToClose` ham endi o'sha guruh doirasida tekshiradi — guruhsiz
+`preview` butun korxonani sanab, bo'sh guruhni ham «yopadigan narsa bor»
+deb ko'rsatardi.
+
+**Ochiq oyna ENG ORQADA qolgan guruh bo'yicha ochiladi.**
+`resolveOpenPeriod` `SEALED_PAY_GROUPS` bo'yicha MIN oladi, MAX emas:
+aks holda yuqoridagi holatda o'sha kunlar na `accrued` da, na `pending`
+da qolar — pul ikki hujjat orasidagi yoriqqa tushardi. Oynani
+kengaytirish XAVFSIZ: `computeEmployeePay` har xodimning muhrlangan
+kunlarini `isBusinessDayCovered` bilan o'zi chiqarib tashlaydi,
+o'zgaruvchi haqda esa pastki chegara umuman yo'q.
+
+Qolgan tafsilotlar:
 - hech narsa muhrlanmagan bo'lsa — faqat o'tgan oy (tizimga ulanishdan
   oldingi oylar ochilmaydi);
 - oxirgi eski yopish oy o'rtasida tugagan bo'lsa — avval o'sha oyning
@@ -1006,12 +1153,16 @@ umuman sanamaydi («kassadan chiqim emas»). Kassani har kuni yopadigan
 korxonada oy oxiri doim qulflangan bo'lib, oyni muhrlash HECH QACHON
 o'tmasdi.
 
-**Bekor qilish — faqat OXIRGI oy va BUTUNLAY** (oklad/kunlik/faqat ish
-hujjatlari birga, `voidOne`). Bekor qilingan oy ertasi kuni yangi hisob
-bilan qayta muhrlanadi. O'rtadagi oyni bekor qilish taqiqlangan — u
-hech qachon qayta muhrlanmay tarixda teshik qolardi; eski oydagi xato
-mukofot/jarima bilan tuzatiladi (Uber'dagi «o'tgan hafta
-tuzatishlari» kabi).
+**Varaqani BEKOR QILISH YO'Q — tuzatish mukofot/jarima bilan.** Ilgari
+rahbar oxirgi oyni bekor qila olardi va oy ertasi kuni qayta
+muhrlanardi. Foydalanuvchi: «pul allaqachon berilgan bo'ladi — buni
+nima qizig'i bor?» — va u haqli: qoldiq jonli, berilgan pul joyida
+qoladi, bekor qilishdan faqat FARQ qolardi. Farqni mukofot/jarima
+aniqroq yozadi (izohi bilan, darhol, varaqa va hisobotga tegmasdan).
+Ekranda esa bekor qilingan qatorlar o'rnida hech narsa ko'rinmay
+chalkashtirardi. Olib tashlandi: `POST /payroll/:id/void`, `voidOne`,
+web tugma va oyna, mobil varaq. Eski `VOIDED` hujjatlar tarixda
+o'qiladi (ro'yxatda faqat «Holat» filtri bilan — odatiysi amaldagilar).
 
 **Nega avtomatik** (sanoat tajribasi): hamma tizimda HISOBLASH va PUL
 BERISH alohida (1C: «Начисление» ↔ «Ведомость»; Cleanet: qoldiq ↔
@@ -1028,12 +1179,12 @@ hisoblamaydi.
   rahbari, xarajat izohida «· avtomatik».
 
 **Sahifa `/payroll` — «Oylik varaqalar»**: faqat ARXIV (muhrlangan oylar,
-chop etish, oxirgisini bekor qilish). Pul bo'yicha ish ekranlari ikkita:
+chop etish). Pul bo'yicha ish ekranlari ikkita:
 «Bugun to'lanadi» va «Xodim hisoblari».
 
 Guard: `modules/payroll/payroll-close-scheduler.spec.ts` — oy tanlash,
-qo'lda yopish qaytib kelmagani, qulf tekshirilmasligi va bekor qilish
-qoidasi.
+qo'lda yopish va varaqani bekor qilish qaytib kelmagani, qulf
+tekshirilmasligi.
 
 ### Mukofot va jarima — BITTA daftar (MUHIM)
 
@@ -1077,6 +1228,25 @@ Guardlar: `payroll/adjustment-removal.spec.ts`,
 Yangi mukofot yoki jarima turi yozsang SHU jadvalga yoz. Yopish paytida
 hisoblanadigan ikkinchi yo'l OCHMA: u jarimani xato qilingan kundan
 uch hafta keyin ko'rsatardi va kassirga ikkita lug'at yasardi.
+
+**Ish tariflari O'CHIRILSA, to'lanmagan haq hisobga YOZILADI.** Xodim
+«faqat asosiy maosh»ga o'tkazilganda o'zgaruvchi haq (stavka/foiz)
+qayta hisoblanmay qoladi — qoldiq jonli bo'lgani uchun o'sha pul
+jimgina tushib ketardi (ekranda «avval ochiq davrni yoping» deb
+yozilardi, holbuki qo'lda yopish YO'Q). Endi saqlashdan oldin
+`settleWorkPayBeforeRatesOff` to'lanmagan summani hisobga ALOHIDA qator
+qilib yozadi (mukofot bilan bir xil yo'l: SALARY chiqim + adjustment +
+defter) va `compensation_plans.work_settled_at` ga paytni qo'yadi.
+`isWorkSettled` o'sha paytgacha yopilgan buyurtmalarni uch manbada ham
+(ish yozuvi, haydovchi, operator) o'tkazib yuboradi — tarif keyin qayta
+yoqilsa ish ikki marta to'lanmasin. Migratsiya
+`1792120000000-WorkSettledAt`. Guard:
+`payroll/work-rates-off-settle.spec.ts`.
+
+**Tarif tarixidagi `1970-01-01` — SANA EMAS**, «boshidan beri» degan
+belgi (`recordBaseRateChange` birinchi yozuvni shunday yaratadi).
+Ekranda u «Boshlang'ich» deb ko'rsatiladi, aks holda «1 yanvar 1970»
+bo'lib chiqardi.
 
 **`compensation_plans.pending_bonus` O'CHIRILDI** — mukofotning ikkinchi
 yo'li edi va yopilguncha kutardi. Birorta ekranda ko'rsatilmagan, ya'ni
@@ -1123,7 +1293,46 @@ kelsa 400), `compensation_plans.payout_rhythm` ustuni O'QILMAYDI
 (migratsiya `1792090000000-PayoutRhythmFromWageType` tozalagan; undan
 oldingi `1792050000000-PayoutRhythmByWageType` `on_demand` ni tozalagan).
 
-**Avans — oylikchida alohida tushuncha.** To'lov oynasi
+**Avans qoidasi SERVERDA ham bor (MUHIM).** Ilgari u faqat web
+oynasining ichida yozilgan edi: mobil ekran uchala turni doim
+ko'rsatar va odatiysi «Avans» edi, server esa `dto.type` ni umuman
+tekshirmasdi — kunlik xodimga `advance` yozilib ketardi. Endi uch
+qatlam ham bitta qoidada:
+- server — `assertPaymentTypeAllowed` (yaratishda ham, TAHRIRDA ham:
+  aks holda «Ish haqi» ni keyin «Avans» ga aylantirib qo'yish mumkin
+  bo'lardi);
+- ekranlar — `modules/payroll/payment-kinds.ts` → `allowedPaymentKinds`
+  (web va mobil ulashadi; taqiqlangan turni ko'rsatish kassirni tugma
+  bosib xato oynasiga tushirardi);
+- ko'chirma — `isAdvancePayout(row)` endi FAQAT yozuvga qaraydi. Ilgari
+  joriy `payout.salaried` ham tekshirilar va tarix joriy sozlamaga qarab
+  qayta o'qilardi: xodim oylikdan kunlikka o'tkazilsa, o'tgan oylardagi
+  «Avans» qatorlari jimgina oddiy «Berildi» ga aylanardi.
+
+Guardlar: `modules/payroll/payment-record.spec.ts` (backend),
+`modules/payroll/payment-kinds.spec.ts` (frontend + mobil).
+
+**Pul berish nazorat jurnaliga tushadi.** `updatePayment` va
+`deletePayment` yozilar edi-yu, `recordPayment` yozilmasdi — ya'ni eng
+muhim hodisa (pulning kassadan chiqqani) auditda yo'q edi.
+
+**Xarajat qaytarish taqsimoti to'lov TURIGA bo'ysunadi.**
+`ExpenseReimbursementService.reallocate` ilgari turni umuman ko'rmas va
+FIFO faqat sana bo'yicha ketardi: kassir «Ish haqi 500 000» deb bergan
+pul eng eski cho'ntak chiqimini «qaytarilgan» qilib qo'yar, keyin
+ataylab yozilgan qaytarish esa qaytaradigan narsa topmasdi — oyna
+kassirdan savol so'rab, javobini tashlab yuborardi. Endi
+`reimbursement` turidagilar BIRINCHI taqsimlanadi. Boshqa turdagilar
+ham taqsimlanaveradi va bu ataylab: qoldiq bitta qozon, ortiqcha
+berilgan pul cho'ntak chiqimini ham qoplaydi — ularni butunlay chiqarib
+tashlansa, yetarlicha pul olgan xodimda chiqim abadiy «Qaytarilmagan»
+bo'lib turardi.
+
+**Avans — FAQAT oklad (oylik) xodimda.** «Faqat ish» xodimning ham
+to'lov kuni bor (har dushanba), lekin qoldig'i ISHLAB TOPILGAN pul —
+uni erta berish avans emas, shuning uchun unga faqat «Ish haqi» chiqadi
+(server `payout.salaried` qaytaradi, qaror `hasAdvance` da). Ilgari
+ritm bo'yicha qaralardi va oyliksiz xodimga «Avans | Oylik» chiqardi. To'lov oynasi
 (`RecordEmployeePaymentDialog`, `payout` prop) tanlovni xodimga qarab
 quradi: oylikchida «Avans | Oylik» (to'lov kuni emas — avans, izoh bilan;
 to'lov kunida — oylik), kunlikda faqat «Ish haqi»; qaytariladigan xarajat
@@ -1156,9 +1365,62 @@ kuni olinsa mintaqa javobni o'zgartirardi.
 summa va «Berdim». Hech narsa hisoblamaydi va yopishni talab qilmaydi.
 Qoldig'i musbat bo'lmagan xodim ro'yxatga kirmaydi.
 
-Guardlar: `common/utils/payout-rhythm.spec.ts` (backend — xodim ritmi
-qaytib kelmagani) va `modules/payroll/payout-rhythm.spec.ts` (frontend —
-ko'zgu, reja oynasida tanlov yo'qligi, avans qoidasi va to'lov oynasi).
+**Ro'yxat faqat BUGUNNI bilmaydi — KECHIKKANI ham (MUHIM).** Ilgari u
+faqat `isPayoutDue` bo'yicha tuzilardi, ya'ni eslatma BIR KUNLIK edi:
+kassir 5-oktabrda to'lay olmay qolsa, 6-oktabrda ro'yxat bo'sh bo'lar va
+to'lanmagan oylik hech qayerda ko'rinmasdi. Endi qator ikki sababdan
+chiqadi:
+- `due` — bugun to'lov kuni;
+- `overdue` — oldingi to'lov kuni (`previousPayoutDay`) o'tib ketgan va
+  o'shandan beri pul BERILMAGAN (`MAX(employee_payments.paid_at)`).
+  Kechikkanlar TEPADA turadi va sanasi bilan belgilanadi.
+
+**Kunlik ritmda kechikish tushunchasi YO'Q va bu ataylab:** u yerda har
+kun to'lov kuni, ya'ni «o'tkazib yuborildi» degan holat bo'lmaydi
+(`previousPayoutDay` kunlikda `null` qaytaradi). Xodim o'sha to'lov
+kunidan KEYIN qo'shilgan bo'lsa ham kechikkan sanalmaydi — u paytda hali
+ishlamagan.
+
+**Summa BITTA raqam, lekin ikki narsadan iborat (MUHIM).** 5-oktabrda
+oylikchida bu sentabr okladi VA 1–5 oktabr uchun to'planib ulgurgani.
+Ilgari ajratadigan hech narsa yo'q edi va kassir «sentabr uchun
+to'ladim» deb o'ylab, oktabr ulushini ham berib yuborardi. Endi qator
+ostida so'nik iz: «Shundan X — 30-sentabrdan keyin ishlab topilgan»
+(`periodEnd`, `earnedSincePeriodEnd`).
+
+Davr oxiri ritmdan — `payoutPeriodEndDay`: **oylikda o'tgan oy oxiri**
+(oylik «o'tgan oy uchun» beriladi, to'lov kuni esa keyingi oy ichida
+turadi), **haftalikda kecha**, kunlikda `null`. Hisob
+`withPayoutPeriodSplit` da, `includePaid = true` bilan — bu yerda
+QAT'IY oyna kerak va oyna oxirgi muhrdan keyin yotgani uchun u yerda
+to'langan ish yo'q.
+
+Guardlar: `common/utils/payout-rhythm.spec.ts` va
+`common/utils/payout-overdue.spec.ts` (backend),
+`modules/payroll/payout-rhythm.spec.ts` (frontend — ko'zgu, reja
+oynasida tanlov yo'qligi, avans qoidasi, to'lov oynasi va kechikkan
+belgisi ekranda chizilishi).
+
+### Hisob narxi — takroriy yukni oshirma (MUHIM)
+
+`computeEmployeePay` bitta chaqiruvda o'nlab so'rov yuboradi. Ko'chirma
+esa uni HAR MUHRLANGAN VARAQA uchun qaytadan chaqirardi va «Hammasi»
+davrida bu 12 oy × 3 guruh = **36 ta to'liq qayta hisob** bo'lardi.
+Sahifa vaqt o'tgani sari sekinlashar, hech qachon tezlashmasdi.
+
+Uchta qoida:
+1. **Guruhlash DAVR bo'yicha, varaqa bo'yicha emas** (`earningEventsFor`
+   → `byPeriod`). Bir oy uchta hujjat bilan muhrlanadi, lekin ularning
+   `[from, to]` oralig'i AYNAN bir xil va xodim bir vaqtda faqat BITTA
+   guruhda bo'ladi — bitta hisob uchalasiga yetadi.
+2. **Korxona yuki bir marta** — `loadPayContext` (sozlama, xodimlar,
+   rejalar, tarif tarixi) `PayComputeContext` bo'lib uzatiladi. Yangi
+   takroriy chaqiruv yozsang shu ctx'ni uzat.
+3. **Bir xil so'rovni ikki marta yuborma** — `computeEmployeePay` ilgari
+   `users` va `allUsers` uchun bir xil so'rovni ikki marta yuborardi;
+   endi ro'yxat bir marta o'qilib xotirada filtrlanadi.
+
+Guard: `modules/payroll/pay-compute-cost.spec.ts`.
 
 ## Ichki tartib-qoidalar — MAZMUN, sozlama emas (MUHIM)
 
