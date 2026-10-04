@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Loader2 } from 'lucide-react';
 import { InfoCallout } from '@/components/common';
+import { MoneyPlaceOptionLabel } from '@/components/finance/MoneyPlaceOptionLabel';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -41,12 +42,15 @@ export function MoneyTransferDialog({
   onOpenChange,
   places,
   fromId,
+  toId = null,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   places: MoneyPlace[];
   /** Oldindan tanlangan beruvchi kassa (kartadagi «Topshirish» tugmasi). */
   fromId: string | null;
+  /** Oldindan tanlangan oluvchi (yopiq balansli kartadagi «Shu yerga topshirish»). */
+  toId?: string | null;
 }) {
   const { t } = useTranslation();
   const create = useCreateMoneyTransfer();
@@ -60,8 +64,18 @@ export function MoneyTransferDialog({
 
   useOnValueChange(open, (isOpen) => {
     if (!isOpen) return;
-    setFrom(fromId ?? sources[0]?.id ?? '');
-    setTo('');
+    // Odatiy manba — PULI BOR kassa: bo'sh kassadan boshlash odamni har
+    // safar ro'yxatni ochishga majbur qilardi.
+    const candidates = sources.filter((p) => p.id !== toId);
+    setFrom(
+      fromId ??
+        (candidates.find((p) => p.mine && Number(p.available) > 0) ??
+          candidates.find((p) => Number(p.available) > 0) ??
+          candidates.find((p) => p.mine) ??
+          candidates[0])?.id ??
+        '',
+    );
+    setTo(toId ?? '');
     setAmount('');
     setNote('');
   });
@@ -78,6 +92,12 @@ export function MoneyTransferDialog({
     const l = moneyPlaceLabel(p);
     return t(l.key, l.params);
   };
+
+  const option = (p: MoneyPlace) => (
+    <SelectItem key={p.id} value={p.id}>
+      <MoneyPlaceOptionLabel place={p} />
+    </SelectItem>
+  );
 
   const submit = () => {
     if (!valid) return;
@@ -104,11 +124,7 @@ export function MoneyTransferDialog({
                   <SelectValue placeholder={t('cashboxes.dialog.pick')} />
                 </SelectTrigger>
                 <SelectContent>
-                  {sources.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {label(p)}
-                    </SelectItem>
-                  ))}
+                  {sources.map(option)}
                 </SelectContent>
               </Select>
             </div>
@@ -120,11 +136,7 @@ export function MoneyTransferDialog({
                   <SelectValue placeholder={t('cashboxes.dialog.pick')} />
                 </SelectTrigger>
                 <SelectContent>
-                  {targets.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {label(p)}
-                    </SelectItem>
-                  ))}
+                  {targets.map(option)}
                 </SelectContent>
               </Select>
             </div>
@@ -141,6 +153,10 @@ export function MoneyTransferDialog({
                 >
                   {t('cashboxes.dialog.all', { amount: formatMoney(available) })}
                 </button>
+              ) : available != null && source?.kind !== 'bank' ? (
+                <span className="text-xs text-muted-foreground">
+                  {t('cashboxes.dialog.available', { amount: formatMoney(Math.max(0, available)) })}
+                </span>
               ) : null}
             </div>
             <MoneyInput

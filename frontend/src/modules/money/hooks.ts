@@ -106,6 +106,24 @@ export function useSaveCard() {
 }
 
 /**
+ * Boshlang'ich qoldiq (rahbar). Balans, daftar va kunlik yopishning
+ * «kun boshidagi pul» qatori o'zgaradi.
+ */
+export function useSetOpeningBalance() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: moneyApi.setOpening,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [KEY] });
+      qc.invalidateQueries({ queryKey: ['ledger'] });
+      qc.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
+      appToast.success('cashboxes.opening.toast');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+/**
  * Click → bank tushumi: bankka tushgan summa + ushlangan komissiya.
  * Komissiya chiqim bo'lib yoziladi — chiqimlar ham yangilanadi.
  */

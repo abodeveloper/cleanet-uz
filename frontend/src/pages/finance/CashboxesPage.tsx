@@ -13,6 +13,8 @@ import {
   Inbox,
   Landmark,
   Loader2,
+  Lock,
+  Wallet,
   Send,
   Smartphone,
   UserRound,
@@ -20,6 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {
+  InfoCallout,
   LoadingState,
   PageHeader,
   segmentTabsCountBadge,
@@ -29,7 +32,9 @@ import {
 } from '@/components/common';
 import { ClickSettlementDialog } from '@/components/finance/ClickSettlementDialog';
 import { MoneyCardDialog } from '@/components/finance/MoneyCardDialog';
+import { MoneyOpeningDialog } from '@/components/finance/MoneyOpeningDialog';
 import { MoneyTransferDialog } from '@/components/finance/MoneyTransferDialog';
+import { SectionHeading } from '@/pages/dashboard/_components';
 import { useAuthStore } from '@/stores/auth-store';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -104,7 +109,8 @@ export function CashboxesPage() {
   const { data: pending = [] } = useMoneyTransfers('pending');
   const [tab, setTab] = useUrlTabs<Tab>('tab', TABS, 'pending');
   const { data: history = [] } = useMoneyTransfers('history', tab === 'history');
-  const [dialog, setDialog] = useState<{ fromId: string | null } | null>(null);
+  const [dialog, setDialog] = useState<{ fromId: string | null; toId?: string } | null>(null);
+  const [opening, setOpening] = useState<MoneyPlace | null>(null);
   const [rejecting, setRejecting] = useState<MoneyTransfer | null>(null);
   // Karta oynasi: `null` — yopiq, `{card: null}` — yangi karta.
   const [cardDialog, setCardDialog] = useState<{ card: MoneyPlace | null } | null>(null);
@@ -112,6 +118,20 @@ export function CashboxesPage() {
   const [clickOpen, setClickOpen] = useState(false);
 
   const sorted = sortMoneyPlaces(places ?? []);
+  // Balansi ko'rinmaydigan Click hisobi — kassirga hech narsa aytmaydi:
+  // unga pul topshirib ham bo'lmaydi, ichini ko'rib ham. Karta chizilmaydi.
+  const visible = sorted.filter((p) => !(p.kind === 'click' && p.balance == null));
+  const groups = (['cash', 'nonCash'] as const)
+    .map((key) => ({
+      key,
+      places: visible.filter((p) => isCashPlace(p.kind) === (key === 'cash')),
+    }))
+    .filter((g) => g.places.length);
+  const sum = (list: MoneyPlace[]) => list.reduce((s, p) => s + Number(p.balance ?? 0), 0);
+  // Jami faqat HAMMA balans ko'ringanda (rahbar) — aks holda yig'indi
+  // yarim bo'lib, «korxonada shuncha pul bor» degan yolg'on raqam chiqardi.
+  const showTotal = visible.length > 1 && visible.every((p) => p.balance != null);
+  const inTransit = visible.reduce((s, p) => s + Number(p.pendingOut ?? 0), 0);
   const incoming = pending.filter((tr) => tr.canConfirm);
   const canSendAny = sorted.some((p) => p.canSend && p.kind !== 'click');
 
@@ -162,19 +182,65 @@ export function CashboxesPage() {
       {isLoading ? (
         <LoadingState />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {sorted.map((p) => (
-            <PlaceCard
-              key={p.id}
-              place={p}
-              onSend={() => setDialog({ fromId: p.id })}
-              onEdit={isAdmin && p.kind === 'card' ? () => setCardDialog({ card: p }) : undefined}
-              onSettle={isAdmin && p.kind === 'click' ? () => setClickOpen(true) : undefined}
-            />
+        <>
+          {showTotal ? (
+            <Card className="overflow-hidden border-primary/25 bg-gradient-to-br from-primary/10 to-primary/5 dark:border-primary/30 dark:from-primary/15 dark:to-primary/5">
+              <CardContent className="flex flex-wrap items-center gap-x-10 gap-y-4 p-5 sm:p-6">
+                <div className="flex items-center gap-4">
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[#002a30] text-white shadow-sm dark:bg-primary dark:text-primary-foreground">
+                    <Wallet className="size-6" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-medium text-foreground/70">{t('cashboxes.total.title')}</p>
+                    <p className="mt-0.5 text-2xl font-bold tabular-nums tracking-tight sm:text-3xl">
+                      {formatMoney(sum(visible))}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-x-8 gap-y-2">
+                  {groups.map((g) => (
+                    <div key={g.key}>
+                      <p className="text-xs text-muted-foreground">{t(`cashboxes.total.${g.key}`)}</p>
+                      <p className="text-base font-semibold tabular-nums">{formatMoney(sum(g.places))}</p>
+                    </div>
+                  ))}
+                </div>
+                {inTransit > 0 ? (
+                  <p className="w-full text-xs text-muted-foreground">
+                    {t('cashboxes.total.inTransit', { amount: formatMoney(inTransit) })}
+                  </p>
+                ) : null}
+              </CardContent>
+            </Card>
+          ) : null}
+
+          {groups.map((g) => (
+            <section key={g.key} className="space-y-3">
+              <SectionHeading>{t(`cashboxes.group.${g.key}`)}</SectionHeading>
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {g.places.map((p) => (
+                  <PlaceCard
+                    key={p.id}
+                    place={p}
+                    isAdmin={isAdmin}
+                    onSend={() => setDialog({ fromId: p.id })}
+                    onSendTo={
+                      !p.canSend && canSendAny && p.kind !== 'click'
+                        ? () => setDialog({ fromId: null, toId: p.id })
+                        : undefined
+                    }
+                    onEdit={isAdmin && p.kind === 'card' ? () => setCardDialog({ card: p }) : undefined}
+                    onSettle={isAdmin && p.kind === 'click' ? () => setClickOpen(true) : undefined}
+                    onOpening={p.openingBalance != null ? () => setOpening(p) : undefined}
+                  />
+                ))}
+              </div>
+            </section>
           ))}
-        </div>
+        </>
       )}
 
+      <SectionHeading>{t('cashboxes.transfersTitle')}</SectionHeading>
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
         <div className={segmentTabsShell}>
           <TabsList className={segmentTabsList}>
@@ -200,7 +266,9 @@ export function CashboxesPage() {
         onOpenChange={(o) => !o && setDialog(null)}
         places={sorted}
         fromId={dialog?.fromId ?? null}
+        toId={dialog?.toId ?? null}
       />
+      <MoneyOpeningDialog place={opening} onClose={() => setOpening(null)} />
       <RejectDialog transfer={rejecting} onClose={() => setRejecting(null)} />
       <ClickSettlementDialog
         open={clickOpen}
@@ -219,6 +287,11 @@ export function CashboxesPage() {
   );
 }
 
+/** Naqd (kassalar) ↔ naqdsiz (bank, karta, Click) — sahifa shu ikki guruhga bo'linadi. */
+function isCashPlace(kind: MoneyPlaceKind) {
+  return kind === 'cash_drawer' || kind === 'owner_cash';
+}
+
 function usePlaceName() {
   const { t } = useTranslation();
   return (p: { kind: MoneyPlaceKind; userName: string | null }) => {
@@ -229,16 +302,24 @@ function usePlaceName() {
 
 function PlaceCard({
   place: p,
+  isAdmin,
   onSend,
+  onSendTo,
   onEdit,
   onSettle,
+  onOpening,
 }: {
   place: MoneyPlace;
+  isAdmin: boolean;
   onSend: () => void;
+  /** Balansi yopiq kassa: yagona ma'noli amal — unga pul topshirish. */
+  onSendTo?: () => void;
   /** Faqat rahbarda va faqat Click hisobida — «Bankka tushdi». */
   onSettle?: () => void;
   /** Faqat rahbarda va faqat kartada. */
   onEdit?: () => void;
+  /** Faqat rahbarda (Click'dan tashqari) — boshlang'ich qoldiq. */
+  onOpening?: () => void;
 }) {
   const { t } = useTranslation();
   const name = usePlaceName();
@@ -246,6 +327,27 @@ function PlaceCard({
   const balance = p.balance != null ? Number(p.balance) : null;
   const pendingOut = Number(p.pendingOut ?? 0);
   const pendingIn = Number(p.pendingIn ?? 0);
+  const openingAmount = Number(p.openingBalance ?? 0);
+  // Naqd kassa manfiy bo'lolmaydi — bu har doim hisobdagi bo'shliq belgisi.
+  const negative = balance != null && balance < -0.005 && isCashPlace(p.kind);
+  const action = onSettle ? (
+    // Click'dan pul faqat bankka tushadi (komissiyasi bilan) — oddiy
+    // «Topshirish» emas, tushum oynasi.
+    <Button type="button" variant="outline" size="sm" onClick={onSettle}>
+      <Landmark className="size-3.5" />
+      {t('cashboxes.click.action')}
+    </Button>
+  ) : p.canSend ? (
+    <Button type="button" variant="outline" size="sm" onClick={onSend}>
+      <Send className="size-3.5" />
+      {t('cashboxes.sendFrom')}
+    </Button>
+  ) : onSendTo ? (
+    <Button type="button" variant="outline" size="sm" onClick={onSendTo}>
+      <Send className="size-3.5" />
+      {t('cashboxes.sendTo')}
+    </Button>
+  ) : null;
   return (
     <Card className={cn(p.mine && 'border-primary/40')}>
       <CardContent className="flex h-full flex-col gap-3 p-4">
@@ -254,8 +356,8 @@ function PlaceCard({
             <Icon className="size-5" strokeWidth={1.75} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{name(p)}</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="truncate text-sm font-medium" title={name(p)}>{name(p)}</p>
+            <p className="truncate text-xs text-muted-foreground">
               {p.kind === 'card' && p.userName
                 ? t('cashboxes.card.heldBy', { name: p.userName })
                 : t(`cashboxes.kindHint.${p.kind}`)}
@@ -267,7 +369,7 @@ function PlaceCard({
               type="button"
               variant="ghost"
               size="icon"
-              className="size-8"
+              className="-mr-1 -mt-1 size-8"
               onClick={onEdit}
               aria-label={t('cashboxes.card.editTitle')}
             >
@@ -280,16 +382,19 @@ function PlaceCard({
           <p
             className={cn(
               'text-2xl font-bold tabular-nums tracking-tight',
-              balance < 0 && 'text-destructive',
+              negative && 'text-destructive',
             )}
           >
             {formatMoney(balance)}
           </p>
         ) : (
-          <p className="text-xs text-muted-foreground">{t('cashboxes.hiddenBalance')}</p>
+          <p className="flex items-center gap-1.5 py-1.5 text-sm text-muted-foreground">
+            <Lock className="size-3.5" />
+            {t('cashboxes.hiddenBalance')}
+          </p>
         )}
 
-        {pendingOut > 0 || pendingIn > 0 ? (
+        {pendingOut > 0 || pendingIn > 0 || (onOpening && openingAmount > 0) ? (
           <div className="space-y-0.5 text-xs text-muted-foreground">
             {pendingOut > 0 ? (
               <p>{t('cashboxes.pendingOut', { amount: formatMoney(pendingOut) })}</p>
@@ -297,21 +402,46 @@ function PlaceCard({
             {pendingIn > 0 ? (
               <p>{t('cashboxes.pendingIn', { amount: formatMoney(pendingIn) })}</p>
             ) : null}
+            {/* Kiritilgan bo'lsa — qatorning o'zi tahrir tugmasi: alohida
+                qator va alohida tugma bir narsani ikki marta aytardi. */}
+            {onOpening && openingAmount > 0 ? (
+              <button
+                type="button"
+                onClick={onOpening}
+                className="inline-flex items-center gap-1.5 hover:text-foreground hover:underline"
+              >
+                {t('cashboxes.opening.line', { amount: formatMoney(openingAmount) })}
+                <Pencil className="size-3" />
+              </button>
+            ) : null}
           </div>
         ) : null}
 
-        {onSettle ? (
-          // Click'dan pul faqat bankka tushadi (komissiyasi bilan) — oddiy
-          // «Topshirish» emas, tushum oynasi.
-          <Button type="button" variant="outline" size="sm" className="mt-auto self-start" onClick={onSettle}>
-            <Landmark className="size-3.5" />
-            {t('cashboxes.click.action')}
-          </Button>
-        ) : p.canSend ? (
-          <Button type="button" variant="outline" size="sm" className="mt-auto self-start" onClick={onSend}>
-            <Send className="size-3.5" />
-            {t('cashboxes.sendFrom')}
-          </Button>
+        {negative ? (
+          <InfoCallout tone="warning" size="sm">
+            {isAdmin
+              ? `${t('cashboxes.negative')} ${t('cashboxes.negativeAdmin')}`
+              : t('cashboxes.negative')}
+          </InfoCallout>
+        ) : null}
+
+        {action || (onOpening && openingAmount <= 0) ? (
+          // Amallar har doim kartaning tagida, bir chiziqda — kartalar
+          // qatorida tugmalar har xil balandlikda «sakrab» turmasin.
+          <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-3">
+            {action ?? <span />}
+            {onOpening && openingAmount <= 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="-mr-2 text-xs text-muted-foreground"
+                onClick={onOpening}
+              >
+                {t('cashboxes.opening.action')}
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </CardContent>
     </Card>
@@ -375,7 +505,45 @@ function TransfersTable({ rows, pending }: { rows: MoneyTransfer[]; pending: boo
     );
   }
   return (
-    <Card>
+    <>
+    {/* Telefonda besh ustunli jadval sig'maydi — o'rniga ro'yxat. */}
+    <ul className="space-y-2 sm:hidden">
+      {rows.map((tr) => (
+        <li key={tr.id}>
+          <Card>
+            <CardContent className="space-y-1.5 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-base font-semibold tabular-nums">{formatMoney(Number(tr.amount))}</p>
+                <Badge variant={STATUS_VARIANT[tr.status]}>{t(`cashboxes.status.${tr.status}`)}</Badge>
+              </div>
+              <p className="text-sm"><Route from={tr.from} to={tr.to} /></p>
+              <p className="text-xs text-muted-foreground">
+                {[tr.createdByName, formatDateTime(tr.createdAt), tr.note].filter(Boolean).join(' · ')}
+              </p>
+              {tr.resolvedByName && tr.status !== 'pending' ? (
+                <p className="text-xs text-muted-foreground">
+                  {[t(`cashboxes.resolvedBy.${tr.status}`, { name: tr.resolvedByName }), tr.resolveNote]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              ) : null}
+              {pending && tr.canCancel ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={cancel.isPending}
+                  onClick={() => cancel.mutate(tr.id)}
+                >
+                  {t('cashboxes.cancel')}
+                </Button>
+              ) : null}
+            </CardContent>
+          </Card>
+        </li>
+      ))}
+    </ul>
+    <Card className="hidden sm:block">
       <Table>
         <TableHeader>
           <TableRow>
@@ -432,6 +600,7 @@ function TransfersTable({ rows, pending }: { rows: MoneyTransfer[]; pending: boo
         </TableBody>
       </Table>
     </Card>
+    </>
   );
 }
 

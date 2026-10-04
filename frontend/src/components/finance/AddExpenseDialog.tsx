@@ -1,3 +1,4 @@
+import { MoneyPlaceOptionLabel } from '@/components/finance/MoneyPlaceOptionLabel';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
@@ -12,10 +13,8 @@ import {
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import {
   defaultMoneySource,
-  moneyPlaceLabel,
   sortMoneyPlaces,
   useMoneyPlaces,
-  type MoneyPlace,
 } from '@/modules/money';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -118,10 +117,6 @@ export function AddExpenseDialog({
   const sources = sortMoneyPlaces((places ?? []).filter((p) => p.canSend && p.kind !== 'click'));
   const source =
     sources.find((p) => p.id === sourcePick) ?? defaultMoneySource(sources);
-  const placeName = (p: MoneyPlace) => {
-    const l = moneyPlaceLabel(p);
-    return t(l.key, l.params);
-  };
 
   // Ochilganda: tahrirlash bo'lsa — to'ldirish, aks holda — tozalash
   useOnValueChange(open, (isOpen) => {
@@ -287,7 +282,7 @@ export function AddExpenseDialog({
                 <SelectContent>
                   {sources.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
-                      {placeName(p)}
+                      <MoneyPlaceOptionLabel place={p} />
                     </SelectItem>
                   ))}
                 </SelectContent>

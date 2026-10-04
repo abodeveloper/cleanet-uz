@@ -25,6 +25,8 @@ export const moneyApi = {
     api.patch(`/money/cards/${id}`, input).then((r) => r.data),
   settleClick: (input: { received: number; fee?: number; note?: string }) =>
     api.post('/money/click-settlement', input).then((r) => r.data),
+  setOpening: (v: { id: string; amount: number }) =>
+    api.put(`/money/places/${v.id}/opening`, { amount: v.amount }).then((r) => r.data),
   cancel: (id: string) =>
     api.post<MoneyTransfer>(`/money/transfers/${id}/cancel`).then((r) => r.data),
 };

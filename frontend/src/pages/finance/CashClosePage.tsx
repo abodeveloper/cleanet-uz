@@ -2,8 +2,6 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   CalendarCheck,
-  Banknote,
-  Smartphone,
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
@@ -54,6 +52,9 @@ import { cn, formatMoney } from "@/lib/utils";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import { useAuthStore } from "@/stores/auth-store";
+
+/** Telefonda tab o'z kengligida turadi (ro'yxat yonga siljiydi). */
+const tabTrigger = cn(segmentTabsTrigger, "w-auto flex-none sm:flex-1");
 
 type DetailTab = "payments" | "expenses" | "salary" | "transfers" | "pending";
 
@@ -222,7 +223,7 @@ export function CashClosePage() {
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="h-8 w-[140px] border-0 bg-transparent shadow-none focus-visible:ring-0"
+                className="h-8 w-[124px] border-0 sm:w-[140px] bg-transparent shadow-none focus-visible:ring-0"
               />
               <Button
                 type="button"
@@ -266,154 +267,174 @@ export function CashClosePage() {
         <LoadingState />
       ) : (
         <div className={cn("space-y-5", isFetching && "opacity-80")}>
-          {/* Asosiy hisob */}
+          {/* Asosiy hisob: chapda kun hisobi, o'ngda sanash va yopish */}
           <Card className="overflow-hidden">
-            <CardContent className="space-y-6 p-5 sm:p-6">
-              <div className="flex flex-wrap items-end justify-between gap-2">
-                <div className="space-y-1">
-                  {data.places.length > 1 ? (
-                    <Select
-                      value={data.place.id}
-                      onValueChange={(v) => {
-                        setPlaceId(v);
-                        setDraft(null);
-                      }}
-                    >
-                      <SelectTrigger className="h-9 w-[240px]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {sortMoneyPlaces(data.places.map((p) => ({ ...p, mine: !!p.mine }))).map((p) => (
-                          <SelectItem key={p.id} value={p.id}>
-                            {placeName(p)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">
-                      {placeName(data.place)}
-                    </p>
-                  )}
+            <CardContent className="space-y-5 p-5 sm:p-6">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div className="min-w-0">
                   <h2 className="text-lg font-semibold tracking-tight sm:text-xl">
                     {formatDate(date)}
                   </h2>
+                  {data.places.length > 1 ? null : (
+                    <p className="text-sm text-muted-foreground">{placeName(data.place)}</p>
+                  )}
                 </div>
-                <p className="text-sm text-muted-foreground tabular-nums">
-                  {t("finance.cashClose.totalIncome")}:{" "}
-                  <span className="font-medium text-foreground">
-                    {formatMoney(data.totalIncome)}
-                  </span>
-                </p>
-              </div>
-
-              {/* Formula qator — faqat fon, border yo‘q */}
-              <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                <FormulaCell
-                  label={t("finance.cashClose.openingBalance")}
-                  value={formatMoney(data.openingBalance)}
-                  tone="slate"
-                />
-                <FormulaCell
-                  label={`+ ${t("finance.cashClose.cashIn")}`}
-                  value={formatMoney(data.cashIn)}
-                  tone="green"
-                />
-                <FormulaCell
-                  label={`− ${t("finance.cashClose.expenses")}`}
-                  value={formatMoney(data.expensesTotal)}
-                  tone="red"
-                />
-                <FormulaCell
-                  label={`− ${t("finance.cashClose.salaryPaid")}`}
-                  value={formatMoney(data.salaryPaid)}
-                  tone="amber"
-                />
-                {Number(data.transfersIn) > 0 && (
-                  <FormulaCell
-                    label={`+ ${t("finance.cashClose.transfersIn")}`}
-                    value={formatMoney(data.transfersIn)}
-                    tone="green"
-                  />
-                )}
-                {Number(data.transfersOut) > 0 && (
-                  <FormulaCell
-                    label={`− ${t("finance.cashClose.transfersOut")}`}
-                    value={formatMoney(data.transfersOut)}
-                    tone="red"
-                  />
-                )}
-                {Number(data.refunds) > 0 && (
-                  <FormulaCell
-                    label={`− ${t("finance.cashClose.refunds")}`}
-                    value={formatMoney(data.refunds)}
-                    tone="red"
-                  />
-                )}
-                <FormulaCell
-                  label={`= ${t("finance.cashClose.netCash")}`}
-                  value={formatMoney(data.netCashExpected)}
-                  tone="primary"
-                  emphasize
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-muted-foreground">
-                  {t("finance.cashClose.formulaHint")}
-                </p>
-                {canClose && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => setSendOpen(true)}
-                  >
-                    <Send className="size-3.5" />
-                    {t("cashboxes.send")}
-                  </Button>
-                )}
-              </div>
-
-              {/* Sanab solishtirish + yopish */}
-              <div className="space-y-3">
-                {isClosed && data.record && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-primary/10 px-4 py-3 text-sm">
-                    <div className="flex items-center gap-2 text-foreground">
-                      <Lock className="size-4 shrink-0" />
-                      <span>
-                        {t("finance.cashClose.closedBanner", {
-                          name: data.record.closedByName ?? "—",
-                          time: data.record.closedAt
-                            ? formatDateTime(data.record.closedAt)
-                            : "—",
-                        })}
-                      </span>
-                    </div>
-                    {isAdmin && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => setReopenConfirmOpen(true)}
+                <div className="flex flex-wrap items-end gap-2">
+                  {data.places.length > 1 ? (
+                    <div className="space-y-1">
+                      <label className="block text-xs font-medium text-muted-foreground">
+                        {t("finance.cashClose.placeLabel")}
+                      </label>
+                      <Select
+                        value={data.place.id}
+                        onValueChange={(v) => {
+                          setPlaceId(v);
+                          setDraft(null);
+                        }}
                       >
-                        <Unlock className="size-3.5" />
-                        {t("finance.cashClose.reopen")}
-                      </Button>
-                    )}
+                        <SelectTrigger className="h-9 w-[240px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {sortMoneyPlaces(data.places.map((p) => ({ ...p, mine: !!p.mine }))).map((p) => (
+                            <SelectItem key={p.id} value={p.id}>
+                              {placeName(p)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ) : null}
+                  {canClose && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-9"
+                      disabled={busy}
+                      onClick={() => setSendOpen(true)}
+                    >
+                      <Send className="size-3.5" />
+                      {t("cashboxes.send")}
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {isClosed && data.record && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-primary/10 px-4 py-3 text-sm">
+                  <div className="flex items-center gap-2 text-foreground">
+                    <Lock className="size-4 shrink-0" />
+                    <span>
+                      {t("finance.cashClose.closedBanner", {
+                        name: data.record.closedByName ?? "—",
+                        time: data.record.closedAt
+                          ? formatDateTime(data.record.closedAt)
+                          : "—",
+                      })}
+                    </span>
                   </div>
-                )}
+                  {isAdmin && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => setReopenConfirmOpen(true)}
+                    >
+                      <Unlock className="size-3.5" />
+                      {t("finance.cashClose.reopen")}
+                    </Button>
+                  )}
+                </div>
+              )}
 
-                {!canClose && !isClosed && (
-                  <InfoCallout tone="info">
-                    {t("finance.cashClose.viewOnly")}
-                  </InfoCallout>
-                )}
+              {!canClose && !isClosed && (
+                <InfoCallout tone="info">
+                  {t("finance.cashClose.viewOnly")}
+                </InfoCallout>
+              )}
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl bg-sidebar-accent p-4 dark:bg-secondary">
+              <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+                {/* Kun hisobi — ustun bo'lib o'qiladigan hisob-kitob: plitkalar
+                    to'rida «= natija» alohida qatorga tushib, formula uzilardi. */}
+                <div className="space-y-3">
+                  <h3 className="text-sm font-semibold">
+                    {t("finance.cashClose.statementTitle")}
+                  </h3>
+                  <dl className="divide-y divide-border/60 rounded-xl border border-border/60">
+                    <StatementRow
+                      label={t("finance.cashClose.openingBalance")}
+                      value={formatMoney(data.openingBalance)}
+                    />
+                    <StatementRow
+                      sign="+"
+                      label={t("finance.cashClose.cashIn")}
+                      value={formatMoney(data.cashIn)}
+                    />
+                    {Number(data.transfersIn) > 0 && (
+                      <StatementRow
+                        sign="+"
+                        label={t("finance.cashClose.transfersIn")}
+                        value={formatMoney(data.transfersIn)}
+                      />
+                    )}
+                    <StatementRow
+                      sign="−"
+                      label={t("finance.cashClose.expenses")}
+                      value={formatMoney(data.expensesTotal)}
+                    />
+                    <StatementRow
+                      sign="−"
+                      label={t("finance.cashClose.salaryPaid")}
+                      value={formatMoney(data.salaryPaid)}
+                    />
+                    {Number(data.transfersOut) > 0 && (
+                      <StatementRow
+                        sign="−"
+                        label={t("finance.cashClose.transfersOut")}
+                        value={formatMoney(data.transfersOut)}
+                      />
+                    )}
+                    {Number(data.refunds) > 0 && (
+                      <StatementRow
+                        sign="−"
+                        label={t("finance.cashClose.refunds")}
+                        value={formatMoney(data.refunds)}
+                      />
+                    )}
+                    <div className="flex items-baseline justify-between gap-3 rounded-b-xl bg-primary/10 px-4 py-3.5">
+                      <dt className="text-sm font-semibold">
+                        {t("finance.cashClose.netCash")}
+                      </dt>
+                      <dd
+                        className={cn(
+                          "text-xl font-bold tabular-nums tracking-tight",
+                          expected < -0.005 && "text-destructive",
+                        )}
+                      >
+                        {formatMoney(data.netCashExpected)}
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="text-xs text-muted-foreground">
+                    {t("finance.cashClose.formulaHint")}
+                  </p>
+                  {expected < -0.005 && (
+                    <InfoCallout tone="warning" size="sm">
+                      {t("finance.cashClose.negativeExpected")}{" "}
+                      <Link to="/finance/cashboxes" className="font-medium underline underline-offset-2">
+                        {t("finance.cashClose.toCashboxes")}
+                      </Link>
+                    </InfoCallout>
+                  )}
+                </div>
+
+                {/* Sanash va yopish */}
+                <div className="space-y-3 rounded-xl bg-sidebar-accent p-4 dark:bg-secondary">
+                  <h3 className="text-sm font-semibold">
+                    {t("finance.cashClose.countTitle")}
+                  </h3>
+                  <div>
                     <label className="mb-1.5 block text-sm font-medium">
                       {t("finance.cashClose.countedLabel")}
                     </label>
@@ -423,7 +444,44 @@ export function CashClosePage() {
                       disabled={isClosed || busy || !canClose}
                       className="h-11 bg-card text-lg font-semibold tabular-nums"
                     />
-                    <label className="mb-1.5 mt-3 block text-sm font-medium">
+                    {!hasCounted && (
+                      <p className="mt-1.5 text-xs text-muted-foreground">
+                        {t("finance.cashClose.countedHint")}
+                      </p>
+                    )}
+                  </div>
+
+                  {hasCounted && (
+                    <div
+                      className={cn(
+                        "rounded-lg px-3 py-2.5",
+                        displayDiff === 0
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                          : displayDiff! > 0
+                            ? "bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-300"
+                            : "bg-red-100 text-red-800 dark:bg-red-950/50 dark:text-red-300",
+                      )}
+                    >
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-xs font-medium opacity-80">
+                          {t("finance.cashClose.diffLabel")}
+                        </span>
+                        <span className="text-lg font-semibold tabular-nums">
+                          {`${displayDiff! > 0 ? "+" : ""}${formatMoney(displayDiff!)}`}
+                        </span>
+                      </div>
+                      <p className="text-xs opacity-80">
+                        {displayDiff === 0
+                          ? t("finance.cashClose.diffOk")
+                          : displayDiff! > 0
+                            ? t("finance.cashClose.diffSurplus")
+                            : t("finance.cashClose.diffShortage")}
+                      </p>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium">
                       {t("finance.cashClose.noteLabel")}
                     </label>
                     <Input
@@ -433,111 +491,39 @@ export function CashClosePage() {
                       placeholder={t("finance.cashClose.notePlaceholder")}
                       className="bg-card"
                     />
-                    <p className="mt-1.5 text-xs text-muted-foreground">
-                      {t("finance.cashClose.countedHint")}
-                    </p>
                   </div>
-                  <div
-                    className={cn(
-                      "flex flex-col justify-center rounded-xl px-4 py-3.5",
-                      !hasCounted
-                        ? "bg-sidebar-accent dark:bg-secondary"
-                        : displayDiff === 0
-                          ? "bg-emerald-100 dark:bg-emerald-950/50"
-                          : displayDiff! > 0
-                            ? "bg-amber-100 dark:bg-amber-950/50"
-                            : "bg-red-100 dark:bg-red-950/50",
-                    )}
-                  >
-                    <p className="text-xs font-medium text-muted-foreground">
-                      {t("finance.cashClose.diffLabel")}
-                    </p>
-                    <p
-                      className={cn(
-                        "mt-1 text-lg font-semibold tabular-nums",
-                        !hasCounted
-                          ? "text-foreground/40"
-                          : displayDiff === 0
-                            ? "text-emerald-800 dark:text-emerald-300"
-                            : displayDiff! > 0
-                              ? "text-amber-900 dark:text-amber-300"
-                              : "text-red-800 dark:text-red-300",
-                      )}
-                    >
-                      {!hasCounted
-                        ? "—"
-                        : `${displayDiff! > 0 ? "+" : ""}${formatMoney(displayDiff!)}`}
-                    </p>
-                    <p
-                      className={cn(
-                        "mt-1 text-xs",
-                        !hasCounted
-                          ? "text-muted-foreground"
-                          : displayDiff === 0
-                            ? "text-emerald-700/80 dark:text-emerald-400/80"
-                            : displayDiff! > 0
-                              ? "text-amber-800/80 dark:text-amber-400/80"
-                              : "text-red-700/80 dark:text-red-400/80",
-                      )}
-                    >
-                      {!hasCounted
-                        ? t("finance.cashClose.diffEmpty")
-                        : displayDiff === 0
-                          ? t("finance.cashClose.diffOk")
-                          : displayDiff! > 0
-                            ? t("finance.cashClose.diffSurplus")
-                            : t("finance.cashClose.diffShortage")}
-                    </p>
-                  </div>
+
+                  {!isClosed && canClose && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Button
+                        type="button"
+                        className="flex-1"
+                        disabled={!hasCounted || busy}
+                        onClick={() => setCloseConfirmOpen(true)}
+                      >
+                        <Lock className="size-3.5" />
+                        {t("finance.cashClose.closeDay")}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={!hasCounted || busy}
+                        onClick={() => submit(false)}
+                      >
+                        {t("finance.cashClose.saveDraft")}
+                      </Button>
+                    </div>
+                  )}
                 </div>
-
-                {isClosed && displayDiff != null && displayDiff !== 0 && (
-                  <InfoCallout tone="info">
-                    {t("finance.cashClose.diffRecorded")}
-                  </InfoCallout>
-                )}
-
-                {!isClosed && canClose && (
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={!hasCounted || busy}
-                      onClick={() => submit(false)}
-                    >
-                      {t("finance.cashClose.saveDraft")}
-                    </Button>
-                    <Button
-                      type="button"
-                      disabled={!hasCounted || busy}
-                      onClick={() => setCloseConfirmOpen(true)}
-                    >
-                      <Lock className="size-3.5" />
-                      {t("finance.cashClose.closeDay")}
-                    </Button>
-                  </div>
-                )}
               </div>
+
+              {isClosed && displayDiff != null && displayDiff !== 0 && (
+                <InfoCallout tone="info">
+                  {t("finance.cashClose.diffRecorded")}
+                </InfoCallout>
+              )}
             </CardContent>
           </Card>
-
-          {/* To‘lov usullari */}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <MethodTile
-              icon={Banknote}
-              label={t("payment.cash")}
-              amount={data.incomeByMethod.cash}
-              count={data.incomeCountByMethod.cash}
-              tone="green"
-            />
-            <MethodTile
-              icon={Smartphone}
-              label={t("payment.click")}
-              amount={data.incomeByMethod.click}
-              count={data.incomeCountByMethod.click}
-              tone="sky"
-            />
-          </div>
 
           {data.pending.count > 0 && (
             <div className="flex flex-col gap-3 rounded-xl bg-amber-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:bg-amber-950/40">
@@ -594,32 +580,32 @@ export function CashClosePage() {
             className="space-y-4"
           >
             <div className={cn(segmentTabsShell, "border-0")}>
-              <TabsList className={segmentTabsList}>
-                <TabsTrigger value="payments" className={segmentTabsTrigger}>
+              <TabsList className={cn(segmentTabsList, "flex-row justify-start overflow-x-auto")}>
+                <TabsTrigger value="payments" className={tabTrigger}>
                   {t("finance.cashClose.tabPayments")}
                   <span className={segmentTabsCountBadge}>
                     {data.payments.length}
                   </span>
                 </TabsTrigger>
-                <TabsTrigger value="expenses" className={segmentTabsTrigger}>
+                <TabsTrigger value="expenses" className={tabTrigger}>
                   {t("finance.cashClose.tabExpenses")}
                   <span className={segmentTabsCountBadge}>
                     {data.expenses.length}
                   </span>
                 </TabsTrigger>
-                <TabsTrigger value="salary" className={segmentTabsTrigger}>
+                <TabsTrigger value="salary" className={tabTrigger}>
                   {t("finance.cashClose.tabSalary")}
                   <span className={segmentTabsCountBadge}>
                     {data.salaryPayments.length}
                   </span>
                 </TabsTrigger>
-                <TabsTrigger value="transfers" className={segmentTabsTrigger}>
+                <TabsTrigger value="transfers" className={tabTrigger}>
                   {t("finance.cashClose.tabTransfers")}
                   <span className={segmentTabsCountBadge}>
                     {data.transfers.length}
                   </span>
                 </TabsTrigger>
-                <TabsTrigger value="pending" className={segmentTabsTrigger}>
+                <TabsTrigger value="pending" className={tabTrigger}>
                   {t("finance.cashClose.tabPending")}
                   <span className={segmentTabsCountBadge}>
                     {data.pending.count}
@@ -808,108 +794,32 @@ export function CashClosePage() {
   );
 }
 
-const formulaTone: Record<
-  "green" | "red" | "amber" | "primary" | "slate",
-  { box: string; label: string; value: string }
-> = {
-  slate: {
-    box: "bg-slate-100 dark:bg-slate-800/50",
-    label: "text-slate-600/80 dark:text-slate-300/70",
-    value: "text-slate-800 dark:text-slate-200",
-  },
-  green: {
-    box: "bg-emerald-50 dark:bg-emerald-950/45",
-    label: "text-emerald-800/70 dark:text-emerald-300/70",
-    value: "text-emerald-800 dark:text-emerald-300",
-  },
-  red: {
-    box: "bg-red-50 dark:bg-red-950/45",
-    label: "text-red-800/70 dark:text-red-300/70",
-    value: "text-red-800 dark:text-red-300",
-  },
-  amber: {
-    box: "bg-amber-50 dark:bg-amber-950/45",
-    label: "text-amber-900/70 dark:text-amber-300/70",
-    value: "text-amber-900 dark:text-amber-300",
-  },
-  primary: {
-    box: "bg-primary/10",
-    label: "text-foreground/70",
-    value: "text-foreground",
-  },
-};
-
-function FormulaCell({
+/** Kun hisobining bitta qatori: ishora · nom · summa. */
+function StatementRow({
+  sign,
   label,
   value,
-  tone = "green",
-  emphasize,
 }: {
+  sign?: "+" | "−";
   label: string;
   value: string;
-  tone?: keyof typeof formulaTone;
-  emphasize?: boolean;
-}) {
-  const colors = formulaTone[tone];
-  return (
-    <div className={cn("rounded-xl px-3 py-3.5", colors.box)}>
-      <p className={cn("text-xs font-medium", colors.label)}>{label}</p>
-      <p
-        className={cn(
-          "mt-1 tabular-nums",
-          emphasize
-            ? "text-lg font-semibold sm:text-xl"
-            : "text-sm font-semibold sm:text-base",
-          colors.value,
-        )}
-      >
-        {value}
-      </p>
-    </div>
-  );
-}
-
-const methodTone: Record<"green" | "sky" | "violet", string> = {
-  green:
-    "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400",
-  sky: "bg-sky-100 text-sky-700 dark:bg-sky-950/50 dark:text-sky-400",
-  violet:
-    "bg-violet-100 text-violet-700 dark:bg-violet-950/50 dark:text-violet-400",
-};
-
-function MethodTile({
-  icon: Icon,
-  label,
-  amount,
-  count,
-  tone,
-}: {
-  icon: typeof Banknote;
-  label: string;
-  amount: string;
-  count: number;
-  tone: keyof typeof methodTone;
 }) {
   return (
-    <Card>
-      <CardContent className="flex items-center gap-3 p-4">
-        <div
+    <div className="flex items-baseline justify-between gap-3 px-4 py-2.5">
+      <dt className="flex items-baseline gap-2 text-sm text-muted-foreground">
+        <span
           className={cn(
-            "flex size-10 shrink-0 items-center justify-center rounded-lg",
-            methodTone[tone],
+            "w-3 text-center font-semibold",
+            sign === "+" && "text-emerald-600 dark:text-emerald-400",
+            sign === "−" && "text-red-600 dark:text-red-400",
           )}
         >
-          <Icon className="size-5" />
-        </div>
-        <div className="min-w-0">
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="truncate text-lg font-bold tabular-nums text-foreground">
-            {formatMoney(amount)}
-          </p>
-          <p className="text-xs text-muted-foreground">{count} ta</p>
-        </div>
-      </CardContent>
-    </Card>
+          {sign ?? ""}
+        </span>
+        {label}
+      </dt>
+      <dd className="text-sm font-semibold tabular-nums">{value}</dd>
+    </div>
   );
 }
 

@@ -1,3 +1,4 @@
+import { MoneyPlaceOptionLabel } from '@/components/finance/MoneyPlaceOptionLabel';
 import { useState, type ComponentType } from 'react';
 import { CalendarCheck2, Info, Loader2, LogOut, Receipt, Wallet } from 'lucide-react';
 import {
@@ -26,7 +27,6 @@ import { hasAdvance } from '@/modules/payroll/account-statement';
 import { allowedPaymentKinds, splitSalaryPayment } from '@/modules/payroll/payment-kinds';
 import { InfoCallout } from '@/components/common';
 import {
-  moneyPlaceLabel,
   defaultMoneySource as defaultSource,
   sortMoneyPlaces,
   useMoneyPlaces,
@@ -234,10 +234,6 @@ export function RecordEmployeePaymentDialog({
   const sources = sortMoneyPlaces((places ?? []).filter((p) => p.canSend && p.kind !== 'click'));
   const source: MoneyPlace | null =
     sources.find((p) => p.id === sourcePick) ?? defaultSource(sources);
-  const placeName = (p: MoneyPlace) => {
-    const l = moneyPlaceLabel(p);
-    return t(l.key, l.params);
-  };
   // Naqd kassadan berilsa — bo'sh puli yetadimi. TO'SMAYDI, faqat aytadi:
   // daftardagi qoldiq kirim kiritilmagan bo'lsa haqiqatdan kam bo'lishi mumkin.
   const isCashSource = source?.kind === 'cash_drawer' || source?.kind === 'owner_cash';
@@ -441,7 +437,7 @@ export function RecordEmployeePaymentDialog({
                 <SelectContent>
                   {sources.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
-                      {placeName(p)}
+                      <MoneyPlaceOptionLabel place={p} />
                     </SelectItem>
                   ))}
                 </SelectContent>

@@ -9,6 +9,7 @@ export type LedgerAccount =
   | 'salary_expense'
   | 'employee_payable'
   | 'cash_over_short'
+  | 'opening_equity'
   | 'card';
 
 export interface LedgerBalance {

@@ -755,6 +755,17 @@ Kunlik yopish uni «Kun boshidagi pul»ga qo'shadi (kun ichida kiritilgan
 bo'lsa ham), kirim qatoriga emas. Mobilda faqat O'QILADI — bir martalik
 sozlash, kiritish web'da.
 
+**«Kassalar» sahifasining shakli.** Tepada — jami pul (FAQAT hamma balans
+ko'ringanda, ya'ni rahbarda: yarim yig'indi «korxonada shuncha pul bor»
+degan yolg'on raqam bo'lardi), keyin ikki guruh: «Naqd kassalar» va «Bank
+va kartalar». Karta amallari har doim kartaning TAGIDA, bir chiziqda.
+Balansi yopiq kassada yagona amal — «Shu yerga topshirish»; balansi
+ko'rinmaydigan Click umuman chizilmaydi (kassirga hech narsa aytmaydi).
+Manfiy NAQD qoldiq — har doim hisobdagi bo'shliq belgisi, karta uni
+ogohlantirish bilan tushuntiradi. Kassa tanlanadigan ro'yxatlarda nom
+yonida BALANS turadi (`MoneyPlaceOptionLabel` — pul topshirish, oylik va
+chiqim oynalari shu bitta ko'rinishni ishlatadi).
+
 **Bildirishnoma** — mavzu `cashbox`: topshirilganda oluvchi kassani
 boshqaradiganlarga (`money_transfer_pending`), qabul/rad etilganda
 topshirganga. Darhol o'tgan pulda xabar yo'q (ikkinchi tomon yo'q).

@@ -177,9 +177,14 @@ export default function CashCloseScreen() {
                 <StatRow
                   label={t('finance.cashClose.netCash')}
                   value={formatMoney(expected)}
-                  tone="primary"
+                  tone={expected < -0.005 ? 'destructive' : 'primary'}
                 />
               </View>
+              {expected < -0.005 ? (
+                <View className="mt-3">
+                  <Callout tone="warning" title={t('finance.cashClose.negativeExpected')} />
+                </View>
+              ) : null}
             </Card>
 
             <Card>

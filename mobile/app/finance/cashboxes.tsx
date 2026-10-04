@@ -1,4 +1,4 @@
-import { ArrowRight, Banknote, BriefcaseBusiness, CreditCard, Inbox, Landmark, Send, Smartphone, UserRound } from 'lucide-react-native';
+import { ArrowRight, Banknote, BriefcaseBusiness, CreditCard, Inbox, Landmark, Send, Smartphone, UserRound, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import {
@@ -18,6 +18,7 @@ import {
 import {
   Badge,
   Button,
+  Callout,
   Card,
   CardHeader,
   NumberField,
@@ -59,7 +60,8 @@ export default function CashboxesScreen() {
   const pendingQ = useMoneyTransfers('pending');
   const [tab, setTab] = useState<'pending' | 'history'>('pending');
   const historyQ = useMoneyTransfers('history', tab === 'history');
-  const [sendFrom, setSendFrom] = useState<string | null | undefined>(undefined);
+  // `undefined` — varaq yopiq; `from: null` — manbani varaq o'zi tanlaydi.
+  const [send, setSend] = useState<{ from: string | null; to?: string } | undefined>(undefined);
   const [rejecting, setRejecting] = useState<MoneyTransfer | null>(null);
 
   const places = sortMoneyPlaces(placesQ.data ?? []);
@@ -67,6 +69,18 @@ export default function CashboxesScreen() {
   const incoming = pending.filter((tr) => tr.canConfirm);
   const rows = tab === 'pending' ? pending : (historyQ.data ?? []);
   const canSendAny = places.some((p) => p.canSend && p.kind !== 'click');
+  // Web `CashboxesPage` bilan bir xil: balansi yopiq Click chizilmaydi,
+  // kassalar naqd / naqdsiz guruhga bo'linadi, jami faqat hamma balans
+  // ko'ringanda (rahbar).
+  const visible = places.filter((p) => !(p.kind === 'click' && p.balance == null));
+  const groups = (['cash', 'nonCash'] as const)
+    .map((key) => ({
+      key,
+      places: visible.filter((p) => isCashPlace(p.kind) === (key === 'cash')),
+    }))
+    .filter((g) => g.places.length);
+  const sum = (list: MoneyPlace[]) => list.reduce((acc, p) => acc + Number(p.balance ?? 0), 0);
+  const showTotal = visible.length > 1 && visible.every((p) => p.balance != null);
 
   return (
     <>
@@ -99,17 +113,48 @@ export default function CashboxesScreen() {
             icon={Send}
             size="lg"
             fullWidth
-            onPress={() => setSendFrom(null)}
+            onPress={() => setSend({ from: null })}
           />
         ) : null}
 
         {placesQ.isLoading ? (
           <SkeletonList count={3} />
         ) : (
-          places.map((p) => (
-            <PlaceCard key={p.id} place={p} onSend={() => setSendFrom(p.id)} />
-          ))
+          <>
+            {showTotal ? (
+              <Card tone="primary">
+                <CardHeader icon={Wallet} title={t('cashboxes.total.title')} />
+                <Text variant="title" className="mt-2">{formatMoney(sum(visible))}</Text>
+                <View className="mt-2 flex-row flex-wrap gap-x-6 gap-y-1">
+                  {groups.map((g) => (
+                    <Text key={g.key} variant="caption" tone="muted">
+                      {`${t(`cashboxes.total.${g.key}`)}: ${formatMoney(sum(g.places))}`}
+                    </Text>
+                  ))}
+                </View>
+              </Card>
+            ) : null}
+            {groups.map((g) => (
+              <View key={g.key} className="gap-3">
+                <Text variant="caption" tone="muted">{t(`cashboxes.group.${g.key}`)}</Text>
+                {g.places.map((p) => (
+                  <PlaceCard
+                    key={p.id}
+                    place={p}
+                    onSend={() => setSend({ from: p.id })}
+                    onSendTo={
+                      !p.canSend && canSendAny && p.kind !== 'click'
+                        ? () => setSend({ from: null, to: p.id })
+                        : undefined
+                    }
+                  />
+                ))}
+              </View>
+            ))}
+          </>
         )}
+
+        <Text variant="caption" tone="muted">{t('cashboxes.transfersTitle')}</Text>
 
         <SegmentedControl
           value={tab}
@@ -129,14 +174,19 @@ export default function CashboxesScreen() {
       </Screen>
 
       <SendSheet
-        visible={sendFrom !== undefined}
-        fromId={sendFrom ?? null}
+        visible={send !== undefined}
+        fromId={send?.from ?? null}
+        toId={send?.to ?? null}
         places={places}
-        onClose={() => setSendFrom(undefined)}
+        onClose={() => setSend(undefined)}
       />
       <RejectSheet transfer={rejecting} onClose={() => setRejecting(null)} />
     </>
   );
+}
+
+function isCashPlace(kind: MoneyPlaceKind) {
+  return kind === 'cash_drawer' || kind === 'owner_cash';
 }
 
 function usePlaceName() {
@@ -147,13 +197,24 @@ function usePlaceName() {
   };
 }
 
-function PlaceCard({ place: p, onSend }: { place: MoneyPlace; onSend: () => void }) {
+function PlaceCard({
+  place: p,
+  onSend,
+  onSendTo,
+}: {
+  place: MoneyPlace;
+  onSend: () => void;
+  /** Balansi yopiq kassa: yagona ma'noli amal — unga pul topshirish. */
+  onSendTo?: () => void;
+}) {
   const { t } = useTranslation();
   const name = usePlaceName();
   const Icon = p.kind === 'cash_drawer' && p.userId && !p.mine ? UserRound : KIND_ICON[p.kind];
   const balance = p.balance != null ? Number(p.balance) : null;
   const pendingOut = Number(p.pendingOut ?? 0);
   const pendingIn = Number(p.pendingIn ?? 0);
+  const openingAmount = Number(p.openingBalance ?? 0);
+  const negative = balance != null && balance < -0.005 && isCashPlace(p.kind);
   return (
     <Card tone={p.mine ? 'primary' : 'default'}>
       <CardHeader
@@ -168,7 +229,7 @@ function PlaceCard({ place: p, onSend }: { place: MoneyPlace; onSend: () => void
       />
       <View className="mt-3 gap-1">
         {balance != null ? (
-          <Text variant="title" tone={balance < 0 ? 'destructive' : 'default'}>
+          <Text variant="title" tone={negative ? 'destructive' : 'default'}>
             {formatMoney(balance)}
           </Text>
         ) : (
@@ -184,10 +245,26 @@ function PlaceCard({ place: p, onSend }: { place: MoneyPlace; onSend: () => void
             {t('cashboxes.pendingIn', { amount: formatMoney(pendingIn) })}
           </Text>
         ) : null}
+        {/* Boshlang'ich qoldiq telefonda faqat O'QILADI — u bir martalik
+            sozlash, kiritish web'da. */}
+        {openingAmount > 0 ? (
+          <Text variant="caption" tone="muted">
+            {t('cashboxes.opening.line', { amount: formatMoney(openingAmount) })}
+          </Text>
+        ) : null}
       </View>
+      {negative ? (
+        <View className="mt-3">
+          <Callout tone="warning" title={t('cashboxes.negative')} />
+        </View>
+      ) : null}
       {p.canSend && p.kind !== 'click' ? (
         <View className="mt-3 items-start">
           <Button label={t('cashboxes.sendFrom')} icon={Send} variant="outline" size="sm" onPress={onSend} />
+        </View>
+      ) : onSendTo ? (
+        <View className="mt-3 items-start">
+          <Button label={t('cashboxes.sendTo')} icon={Send} variant="outline" size="sm" onPress={onSendTo} />
         </View>
       ) : null}
     </Card>
@@ -277,11 +354,13 @@ function TransferItem({ transfer: tr, pending }: { transfer: MoneyTransfer; pend
 function SendSheet({
   visible,
   fromId,
+  toId,
   places,
   onClose,
 }: {
   visible: boolean;
   fromId: string | null;
+  toId: string | null;
   places: MoneyPlace[];
   onClose: () => void;
 }) {
@@ -295,16 +374,28 @@ function SendSheet({
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   // Varaq har ochilganda — tanlangan kassadan boshlanadi.
-  const [openedFor, setOpenedFor] = useState<string | null | undefined>(undefined);
-  if (visible && openedFor !== fromId) {
-    setOpenedFor(fromId);
-    setFrom(fromId ?? sources[0]?.id ?? null);
-    setTo(null);
+  const [openedFor, setOpenedFor] = useState<string | undefined>(undefined);
+  const openKey = `${fromId ?? ''}|${toId ?? ''}`;
+  if (visible && openedFor !== openKey) {
+    setOpenedFor(openKey);
+    // Odatiy manba — PULI BOR kassa (web oynasi bilan bir xil qoida).
+    const candidates = sources.filter((p) => p.id !== toId);
+    setFrom(
+      fromId ??
+        (candidates.find((p) => p.mine && Number(p.available) > 0) ??
+          candidates.find((p) => Number(p.available) > 0) ??
+          candidates.find((p) => p.mine) ??
+          candidates[0])?.id ??
+        null,
+    );
+    setTo(toId);
     setAmount('');
     setNote('');
   }
   if (!visible && openedFor !== undefined) setOpenedFor(undefined);
 
+  const withBalance = (p: MoneyPlace) =>
+    p.balance != null ? `${name(p)} · ${formatMoney(Number(p.balance))}` : name(p);
   const source = places.find((p) => p.id === from) ?? null;
   const target = places.find((p) => p.id === to) ?? null;
   const value = toNumberValue(amount) ?? 0;
@@ -320,7 +411,7 @@ function SendSheet({
           setFrom(v);
           if (v === to) setTo(null);
         }}
-        options={sources.map((p) => ({ value: p.id, label: name(p) }))}
+        options={sources.map((p) => ({ value: p.id, label: withBalance(p) }))}
       />
       <Select
         label={t('cashboxes.dialog.to')}
@@ -329,7 +420,7 @@ function SendSheet({
         onChange={setTo}
         options={places
           .filter((p) => p.id !== from && p.kind !== 'click')
-          .map((p) => ({ value: p.id, label: name(p) }))}
+          .map((p) => ({ value: p.id, label: withBalance(p) }))}
       />
       <NumberField
         label={t('cashboxes.dialog.amount')}
@@ -338,7 +429,7 @@ function SendSheet({
         error={tooMuch ? t('cashboxes.dialog.tooMuch', { amount: formatMoney(Math.max(0, available ?? 0)) }) : undefined}
         hint={
           available != null && source?.kind !== 'bank'
-            ? t('cashboxes.dialog.all', { amount: formatMoney(available) })
+            ? t('cashboxes.dialog.available', { amount: formatMoney(Math.max(0, available)) })
             : undefined
         }
       />

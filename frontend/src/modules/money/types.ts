@@ -17,6 +17,11 @@ export interface MoneyPlace {
   available: string | null;
   /** Shu kassadan pul topshira oladi (va unga kelganini qabul qiladi). */
   canSend: boolean;
+  /**
+   * Boshlang'ich qoldiq — tizimgacha shu joyda bo'lgan pul. `null` —
+   * ko'rsatilmaydi (rahbar emas yoki Click hisobi).
+   */
+  openingBalance?: string | null;
 }
 
 export interface MoneyPlaceRef {

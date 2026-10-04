@@ -11,5 +11,6 @@ export {
   useCancelMoneyTransfer,
   useSaveCard,
   useSettleClick,
+  useSetOpeningBalance,
 } from './hooks';
 export { defaultMoneySource, moneyPlaceLabel, sortMoneyPlaces } from './place-label';
