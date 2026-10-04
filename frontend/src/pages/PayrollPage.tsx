@@ -2,20 +2,21 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Wallet,
-  UsersRound,
   Printer,
   FileText,
   HandCoins,
   ChevronRight,
-  Info,
   History,
   SearchX,
+  Hourglass,
+  CalendarDays,
+  Hammer,
 } from 'lucide-react';
 import {
   PageHeader,
   EmptyState,
   ListToolbar,
-} from '@/components/common';
+  InfoCallout, LoadingState } from '@/components/common';
 import { Pagination } from '@/modules/pagination/components/Pagination';
 import { DEFAULT_PAGE_SIZE } from '@/api/types';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -44,8 +45,12 @@ import {
 import {
   usePayrollList,
   usePayroll,
+  useEmployeeAccounts,
+  formatDayKeyRange,
+  periodColumns,
   type PayrollScope,
 } from '@/modules/payroll';
+import { resources } from '@/i18n';
 import { formatMoney } from '@/lib/utils';
 import {
   printPayrollPayslips,
@@ -58,7 +63,7 @@ import { translate } from '@/i18n/translate';
 import { useLabels } from '@/i18n/useLabels';
 import { useAuthStore } from '@/stores/auth-store';
 import { WorkerPayBreakdownDialog } from '@/components/payroll/WorkerPayBreakdownDialog';
-import { payrollScope } from '@/modules/payroll/open-period';
+import { addDaysIso, payrollScope, todayIso } from '@/modules/payroll/open-period';
 
 export function PayrollPage() {
   const { t } = useTranslation();
@@ -80,6 +85,17 @@ export function PayrollPage() {
   const [historyLimit, setHistoryLimit] = useState(DEFAULT_PAGE_SIZE);
 
   const listRows = useMemo(() => list.data ?? [], [list.data]);
+  // «Turi» va «Holat» faqat ESKI hujjatlarda farq qiladi: qo'lda yakka
+  // yopish va varaqani bekor qilish olib tashlangan, tizim doim butun
+  // korxona davrini muhrlaydi. Har qatorda bir xil «Davr · Yopilgan» hech
+  // narsa aytmay chalg'itardi — ustun va filtrlar faqat eski yozuv bo'lsa.
+  const hasLegacy = useMemo(
+    () =>
+      listRows.some(
+        (p) => payrollScope(p) === 'worker' || p.status === 'voided',
+      ),
+    [listRows],
+  );
 
   const filteredHistory = useMemo(() => {
     const q = debouncedHistorySearch.trim().toLowerCase();
@@ -88,12 +104,11 @@ export function PayrollPage() {
       if (historyScope && payrollScope(p) !== historyScope) return false;
       if (!q) return true;
       const names = (p.workerNames ?? []).join(' ').toLowerCase();
-      const by = (p.createdByName ?? '').toLowerCase();
       const from = String(p.periodFrom).slice(0, 10);
       const to = String(p.periodTo).slice(0, 10);
       return (
         names.includes(q) ||
-        by.includes(q) ||
+
         from.includes(q) ||
         to.includes(q)
       );
@@ -149,17 +164,11 @@ export function PayrollPage() {
         }
       />
 
-      <div className="flex gap-3 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3.5 py-3 text-sm text-sky-950 dark:text-sky-100">
-        <Info className="mt-0.5 size-4 shrink-0 text-sky-600 dark:text-sky-400" />
-        <div className="min-w-0 space-y-0.5">
-          <p className="font-medium leading-snug">
-            {t('payroll.sealing.autoTitle')}
-          </p>
-          <p className="text-xs leading-relaxed opacity-90">
-            {t('payroll.sealing.autoBody')}
-          </p>
-        </div>
-      </div>
+      <InfoCallout title={t('payroll.sealing.autoTitle')}>
+        {t('payroll.sealing.autoBody')}
+      </InfoCallout>
+
+      <CurrentPeriodCard />
 
       <div className="space-y-3">
       {/* Tarix */}
@@ -176,7 +185,7 @@ export function PayrollPage() {
               setHistoryPage(1);
             }}
             searchPlaceholder={t('payroll.history.searchPlaceholder')}
-            filters={[
+            filters={!hasLegacy ? [] : [
               {
                 key: 'status',
                 label: t('payroll.history.status'),
@@ -246,15 +255,18 @@ export function PayrollPage() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>{t('payroll.history.period')}</TableHead>
-                      <TableHead>{t('payroll.history.scope')}</TableHead>
+                      {hasLegacy ? (
+                        <TableHead>{t('payroll.history.scope')}</TableHead>
+                      ) : null}
                       <TableHead className="text-right">
                         {t('payroll.summary.workers')}
                       </TableHead>
                       <TableHead className="text-right">
                         {t('payroll.table.earned')}
                       </TableHead>
-                      <TableHead>{t('payroll.history.by')}</TableHead>
-                      <TableHead>{t('payroll.history.status')}</TableHead>
+                      {hasLegacy ? (
+                        <TableHead>{t('payroll.history.status')}</TableHead>
+                      ) : null}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -268,6 +280,7 @@ export function PayrollPage() {
                           {formatDateAbsolute(p.periodFrom)} —{' '}
                           {formatDateAbsolute(p.periodTo)}
                         </TableCell>
+                        {hasLegacy ? (
                         <TableCell>
                           {payrollScope(p) === 'worker' ? (
                             <span className="inline-flex max-w-48 flex-col gap-0.5">
@@ -284,15 +297,14 @@ export function PayrollPage() {
                             </span>
                           )}
                         </TableCell>
+                        ) : null}
                         <TableCell className="text-right">
                           {p.workerCount}
                         </TableCell>
                         <TableCell className="text-right font-semibold">
                           {formatMoney(p.totalAmount)}
                         </TableCell>
-                        <TableCell className="text-muted-foreground">
-                          {p.createdByName ?? '—'}
-                        </TableCell>
+                        {hasLegacy ? (
                         <TableCell>
                           {p.status === 'voided' ? (
                             <span className="rounded-full bg-red-100 px-2 py-1 text-xs font-medium text-red-700 dark:bg-red-950/40 dark:text-red-300">
@@ -304,6 +316,7 @@ export function PayrollPage() {
                             </span>
                           )}
                         </TableCell>
+                        ) : null}
                       </TableRow>
                     ))}
                   </TableBody>
@@ -335,6 +348,60 @@ export function PayrollPage() {
   );
 }
 
+/**
+ * Hali MUHRLANMAGAN joriy davr. Varaqa davr tugagach tushadi, shu paytgacha
+ * sahifada «hozirgi hafta qayerda?» degan savolga javob yo'q edi. Bu —
+ * varaqa EMAS (raqam har kuni o'sadi), shuning uchun jadvaldan tashqarida,
+ * alohida karta; bosilsa jonli hisob — «Xodim hisoblari».
+ * Summa varaqa bilan bir qoida: asosiy maosh + ish haqi (`periodColumns`).
+ */
+function CurrentPeriodCard() {
+  const { t } = useTranslation();
+  const { locale } = useFormatDate();
+  const today = todayIso();
+  const { data } = useEmployeeAccounts(today);
+  const view = data?.period?.view;
+  if (!data || !view?.from || view.kind === 'all') return null;
+  const months = resources[locale as keyof typeof resources].date.months;
+  const monthFirst = locale === 'en';
+  const total = data.rows.reduce(
+    (sum, r) => sum + (r.period ? periodColumns(r.period).earned : 0),
+    0,
+  );
+  const sealDay = view.payday ?? addDaysIso(view.to, 1);
+  return (
+    <Link
+      to={`/payroll/accounts?month=${view.key}`}
+      className="group flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-amber-300/80 bg-card px-4 py-3 transition-colors hover:bg-muted/40 dark:border-amber-500/40 sm:flex-nowrap"
+    >
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+        <Hourglass className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">
+          {t('payroll.history.current.title')}:{' '}
+          {formatDayKeyRange(view.from, view.to, months, monthFirst)}
+        </span>
+        <span className="block text-xs text-muted-foreground">
+          {t('payroll.history.current.running')} ·{' '}
+          {t('payroll.history.current.sealsOn', {
+            date: formatDayKeyRange(sealDay, sealDay, months, monthFirst),
+          })}
+        </span>
+      </span>
+      <span className="ml-auto text-right">
+        <span className="block text-xs text-muted-foreground">
+          {t('payroll.history.current.soFar')}
+        </span>
+        <span className="block text-sm font-semibold tabular-nums">
+          {formatMoney(total)}
+        </span>
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+    </Link>
+  );
+}
+
 function PayrollDetailDialog({
   id,
   onClose,
@@ -343,7 +410,7 @@ function PayrollDetailDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const { formatDateAbsolute } = useFormatDate();
+  const { formatDateAbsolute, locale } = useFormatDate();
   const { roles } = useLabels();
   const { data, isLoading } = usePayroll(id);
   const companyName = useAuthStore((s) => s.user?.companyName) ?? '—';
@@ -360,7 +427,8 @@ function PayrollDetailDialog({
       // kunga bog'liq bo'lmasligi kerak: «Davr: 1 sentabr — Ertaga» ertasiga
       // qaysi kun haqida ekanini aytmay qo'yadi.
       periodLabel: `${formatDateAbsolute(data.periodFrom)} — ${formatDateAbsolute(data.periodTo)}`,
-      closedBy: data.createdByName,
+      // Varaqani tizim muhrlaydi (qo'lda yopish yo'q).
+      closedBy: t('payroll.history.autoSealed'),
       totalAmount: data.totalAmount,
       entries: data.entries.map((e) => ({
         workerName: e.workerName,
@@ -406,25 +474,40 @@ function PayrollDetailDialog({
     }
   };
 
-  // Ekrandagi sarlavha ham aniq sana bilan: yopilgan davr — hisob-kitob
-  // CHEGARASI, «yaqin orada» degan hodisa emas. Chop etilgan qog'oz bilan
-  // bir xil matn turishi ham kerak.
+  // Sarlavha ANIQ sana bilan (chop etilgan qog'oz bilan bir xil) — lekin
+  // ixcham: «20–26 sentabr 2026», ikki marta takrorlangan oy/yil emas.
+  const months = resources[locale as keyof typeof resources].date.months;
+  const fromKey = data ? toDateLocalValue(data.periodFrom) : '';
+  const toKey = data ? toDateLocalValue(data.periodTo) : '';
   const periodTitle = data
-    ? `${formatDateAbsolute(data.periodFrom)} — ${formatDateAbsolute(data.periodTo)}`
+    ? `${formatDayKeyRange(fromKey, toKey, months, locale === 'en')}${
+        fromKey.slice(0, 4) === toKey.slice(0, 4) ? ` ${toKey.slice(0, 4)}` : ''
+      }`
     : t('payroll.history.title');
 
+  // «Davr» yozilmaydi — yangi varaqa doim davr (turi faqat eski yakka
+  // hujjatda aytiladi).
   const periodDesc = data
     ? [
         (data.scope ?? 'period') === 'worker'
           ? t('payroll.history.scopeWorker')
-          : t('payroll.history.scopePeriod'),
-        data.createdByName,
-        `${data.entries.length} ${t('payroll.summary.workers').toLowerCase()}`,
+          : null,
+        t('payroll.history.sheet.workersCount', { count: data.entries.length }),
         data.status === 'voided' ? t('payroll.history.voided') : null,
       ]
         .filter(Boolean)
         .join(' · ')
     : undefined;
+
+  const sums = data
+    ? data.entries.reduce(
+        (acc, e) => ({
+          base: acc.base + Number(e.baseAmount || 0),
+          work: acc.work + Number(e.variableAmount || 0),
+        }),
+        { base: 0, work: 0 },
+      )
+    : { base: 0, work: 0 };
 
   return (
     <>
@@ -435,7 +518,7 @@ function PayrollDetailDialog({
           if (!o && !detailWorker) onClose();
         }}
       >
-        <DialogContent className="sm:max-w-2xl">
+        <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{periodTitle}</DialogTitle>
             {periodDesc ? (
@@ -445,103 +528,114 @@ function PayrollDetailDialog({
 
           <DialogBody>
             {isLoading || !data ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                {t('common.loading')}
-              </p>
+              <LoadingState bare />
             ) : (
-              <div className="space-y-1">
+              <div className="space-y-4">
                 {data.status === 'voided' ? (
-                  <div className="mb-3 rounded-lg bg-red-50 px-3 py-2.5 text-sm text-red-800 dark:bg-red-950/40 dark:text-red-300">
-                    <p className="font-medium">{t('payroll.void.banner')}</p>
-                    <p className="mt-0.5 text-red-700/80 dark:text-red-300/80">
-                      {t('payroll.void.reason', {
-                        reason:
-                          data.voidReason ?? t('payroll.void.reasonMissing'),
-                      })}
-                      {data.voidedByName ? ` · ${data.voidedByName}` : ''}
-                    </p>
-                  </div>
+                  <InfoCallout tone="warning" title={t('payroll.void.banner')}>
+                    {t('payroll.void.reason', {
+                      reason: data.voidReason ?? t('payroll.void.reasonMissing'),
+                    })}
+                    {data.voidedByName ? ` · ${data.voidedByName}` : ''}
+                  </InfoCallout>
                 ) : null}
 
-                <div className="flex items-start gap-3 py-2.5">
-                  <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
-                    <Wallet className="size-4" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-sm text-muted-foreground">
-                        {t('payroll.close.total')}
-                      </p>
-                      <p className="shrink-0 text-sm font-semibold tabular-nums">
-                        {formatMoney(data.totalAmount)}
-                      </p>
-                    </div>
-                  </div>
+                {/* Jami — tenglama bo'lib: asosiy + ish haqi = jami. */}
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <SheetTotal
+                    icon={CalendarDays}
+                    label={t('payroll.table.base')}
+                    value={sums.base}
+                  />
+                  <SheetTotal
+                    icon={Hammer}
+                    label={t('payroll.history.sheet.work')}
+                    value={sums.work}
+                  />
+                  <SheetTotal
+                    icon={Wallet}
+                    label={t('payroll.close.total')}
+                    value={Number(data.totalAmount)}
+                    strong
+                  />
                 </div>
 
-                <div className="divide-y divide-border/50">
-                  {data.entries.map((e) => {
-                    const parts: string[] = [];
-                    if (Number(e.baseAmount) > 0) {
-                      parts.push(
-                        `${t('payroll.table.base')} ${formatMoney(e.baseAmount)}`,
-                      );
-                    }
-                    if (Number(e.variableAmount) > 0) {
-                      parts.push(
-                        `${t('payroll.table.variable')} ${formatMoney(e.variableAmount)}`,
-                      );
-                    }
-                    if (Number(e.bonusAmount) > 0) {
-                      parts.push(
-                        `${t('payroll.table.bonus')} ${formatMoney(e.bonusAmount)}`,
-                      );
-                    }
-                    if (Number(e.penaltyAmount) > 0) {
-                      parts.push(
-                        `${t('payroll.table.penalty')} −${formatMoney(e.penaltyAmount)}`,
-                      );
-                    }
-
-                    return (
-                      <button
-                        key={`${e.workerId}-${e.role}`}
-                        type="button"
-                        className="-mx-1 flex w-[calc(100%+0.5rem)] items-start gap-3 rounded-lg px-1 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
-                        onClick={() =>
-                          setDetailWorker({
-                            id: e.workerId,
-                            name: e.workerName,
-                          })
-                        }
-                      >
-                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-600 dark:bg-sky-950/40 dark:text-sky-400">
-                          <UsersRound className="size-4" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-medium leading-snug">
-                                {e.workerName}
-                              </p>
-                              <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-                                {roles[e.role] ?? e.role}
-                                {parts.length > 0
-                                  ? ` · ${parts.join(' · ')}`
-                                  : ''}
-                              </p>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-1 pt-0.5">
-                              <span className="text-sm tabular-nums">
-                                {formatMoney(e.earnedAmount)}
+                {/* Ro'yxat — har summa O'Z ustunida. Ilgari rol, asosiy maosh
+                    va ish haqi bitta kulrang qatorga «·» bilan tizilib,
+                    qaysi raqam nima ekani o'qilmasdi. */}
+                <div className="overflow-hidden rounded-xl border border-border/70">
+                  <div className="hidden grid-cols-[minmax(0,1fr)_7.5rem_7.5rem_8rem_1rem] gap-3 border-b border-border/70 bg-muted/40 px-4 py-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground sm:grid">
+                    <span>{t('payroll.table.worker')}</span>
+                    <span className="text-right">{t('payroll.table.base')}</span>
+                    <span className="text-right">{t('payroll.history.sheet.work')}</span>
+                    <span className="text-right">{t('payroll.close.total')}</span>
+                    <span />
+                  </div>
+                  <ul className="divide-y divide-border/60">
+                    {data.entries.map((e) => {
+                      const extras: string[] = [];
+                      if (Number(e.bonusAmount) > 0) {
+                        extras.push(
+                          `${t('payroll.table.bonus')} +${formatMoney(e.bonusAmount)}`,
+                        );
+                      }
+                      if (Number(e.penaltyAmount) > 0) {
+                        extras.push(
+                          `${t('payroll.table.penalty')} −${formatMoney(e.penaltyAmount)}`,
+                        );
+                      }
+                      return (
+                        <li key={`${e.workerId}-${e.role}`}>
+                          <button
+                            type="button"
+                            className="grid w-full grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none sm:grid-cols-[minmax(0,1fr)_7.5rem_7.5rem_8rem_1rem]"
+                            onClick={() =>
+                              setDetailWorker({ id: e.workerId, name: e.workerName })
+                            }
+                          >
+                            <span className="flex min-w-0 items-center gap-3">
+                              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                                {initialsOf(e.workerName)}
                               </span>
-                              <ChevronRight className="size-3.5 text-muted-foreground/60" />
-                            </div>
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
+                              <span className="min-w-0">
+                                <span className="block truncate text-sm font-medium">
+                                  {e.workerName}
+                                </span>
+                                <span className="block truncate text-xs text-muted-foreground">
+                                  {roles[e.role] ?? e.role}
+                                  {extras.length ? ` · ${extras.join(' · ')}` : ''}
+                                </span>
+                              </span>
+                            </span>
+                            <span className="hidden text-right text-sm tabular-nums text-muted-foreground sm:block">
+                              {moneyOrDash(e.baseAmount)}
+                            </span>
+                            <span className="hidden text-right text-sm tabular-nums text-muted-foreground sm:block">
+                              {moneyOrDash(e.variableAmount)}
+                            </span>
+                            <span className="text-right text-sm font-semibold tabular-nums">
+                              {formatMoney(e.earnedAmount)}
+                            </span>
+                            <ChevronRight className="size-4 text-muted-foreground/60" />
+                            {/* Telefonda ustun yo'q — qismlar to'liq kenglikda,
+                                faqat noldan farqlisi. */}
+                            <span className="col-span-3 -mt-1.5 flex flex-wrap gap-x-3 pl-12 text-xs tabular-nums text-muted-foreground sm:hidden">
+                              {Number(e.baseAmount) > 0 ? (
+                                <span>
+                                  {t('payroll.table.base')}: {formatMoney(e.baseAmount)}
+                                </span>
+                              ) : null}
+                              {Number(e.variableAmount) > 0 ? (
+                                <span>
+                                  {t('payroll.history.sheet.work')}: {formatMoney(e.variableAmount)}
+                                </span>
+                              ) : null}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </div>
               </div>
             )}
@@ -553,19 +647,17 @@ function PayrollDetailDialog({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   onClick={handlePrintRegister}
                 >
-                  <Printer className="size-3.5" />
+                  <Printer className="size-4" />
                   {t('payroll.payslip.printRegister')}
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   onClick={handlePrintPayslips}
                 >
-                  <FileText className="size-3.5" />
+                  <FileText className="size-4" />
                   {t('payroll.payslip.printPayslips')}
                 </Button>
               </div>
@@ -590,5 +682,50 @@ function PayrollDetailDialog({
         />
       ) : null}
     </>
+  );
+}
+
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '—';
+}
+
+function moneyOrDash(v: string | number | null | undefined): string {
+  return Number(v) > 0 ? formatMoney(v as string) : '—';
+}
+
+function SheetTotal({
+  icon: Icon,
+  label,
+  value,
+  strong,
+}: {
+  icon: typeof Wallet;
+  label: string;
+  value: number;
+  strong?: boolean;
+}) {
+  return (
+    <div
+      className={
+        strong
+          ? 'flex items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 px-3 py-2.5 sm:block'
+          : 'flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/30 px-3 py-2.5 sm:block'
+      }
+    >
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Icon className="size-3.5" />
+        <span className="truncate">{label}</span>
+      </p>
+      <p
+        className={
+          strong
+            ? 'text-base font-semibold tabular-nums text-primary sm:mt-1 sm:text-lg'
+            : 'text-base font-semibold tabular-nums sm:mt-1 sm:text-lg'
+        }
+      >
+        {formatMoney(value)}
+      </p>
+    </div>
   );
 }

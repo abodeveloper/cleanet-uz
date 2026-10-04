@@ -214,7 +214,10 @@ export class AuthService {
     }
 
     if (dto.phone && dto.phone !== user.phone) {
-      const phoneTaken = await this.userRepo.findOne({
+      // Telefon butun tizimda noyob (kirish telefon bilan). `exists` — yozuvni
+      // YUKLAMAYDI: `findOne` boshqa korxonadagi egasini yuklab olar va
+      // `TenantSubscriber` uni «boshqa korxona ma'lumoti» deb 403 berardi.
+      const phoneTaken = await this.userRepo.exists({
         where: { phone: dto.phone },
       });
       if (phoneTaken) {

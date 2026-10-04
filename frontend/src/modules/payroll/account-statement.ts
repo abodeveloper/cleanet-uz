@@ -32,6 +32,60 @@ export type StatementRowKind =
  */
 export type AdjustmentRemoval = 'delete' | 'cancel' | 'none';
 
+/**
+ * Mukofot/jarima qatorining MANBASI — backend `AdjustmentRowDetail`:
+ * buyurtma va buyum, qayta yuvishda ish yozuvi (qachon ishlangan, kim
+ * qachon qaytargan, nega) va kim yozgani. Ekran: `AdjustmentRowPanel`.
+ */
+export interface AdjustmentRowDetail {
+  recordedBy: string | null;
+  order: { id: string; number: number } | null;
+  item: {
+    code: string | null;
+    service: string | null;
+    unit: string | null;
+    measure: number | null;
+  } | null;
+  rewash: {
+    kind: 'payback' | 'penalty';
+    role: string;
+    workedAt: string | null;
+    returnedAt: string | null;
+    returnedBy: string | null;
+    returnedByRole: string | null;
+    byClient: boolean;
+    category: string | null;
+    extraCategories: string[];
+    reason: string | null;
+    measure: number | null;
+    unitRate: number | null;
+    share: number | null;
+  } | null;
+  lossCaseId: string | null;
+}
+
+/** «Rag'bat» qatorining tafsiloti — hisoblangan paytdagi qiymatlar. */
+export interface IncentiveRowDetail {
+  rule: string | null;
+  dayKey?: string;
+  measure?: number;
+  rate?: number;
+  amount?: number;
+  teamTotal?: number | null;
+  tier?: number | null;
+  minimum?: number | null;
+  contributors?: number | null;
+  items?: Array<{
+    orderId: string;
+    orderNumber: number;
+    itemCode: string | null;
+    service: string;
+    area: number;
+    share: number;
+    measure: number;
+  }>;
+}
+
 export interface StatementRow {
   kind: StatementRowKind;
   day: string;
@@ -40,6 +94,14 @@ export interface StatementRow {
   note?: string | null;
   /** Mukofot: yozilishi bilan naqd berilgan (qoldiqqa ta'siri 0). */
   paidOut?: boolean;
+  /**
+   * Mukofot — RAG'BAT (jamoaning kunlik natijasi, tizim yozgan). Ekranda
+   * «Mukofot» emas, «Rag'bat», ochilganda jamoa natijasi va shu kuni
+   * yuvilgan gilamlar (`IncentiveRowPanel`). Backend: `incentiveDetails`.
+   */
+  incentive?: IncentiveRowDetail | null;
+  /** Mukofot/jarima manbasi (buyum, qayta yuvish, kim yozgan). */
+  detail?: AdjustmentRowDetail | null;
   penaltyType?: string | null;
   /** Berildi: advance | settlement | reimbursement (tahrir uchun). */
   paymentType?: string;
@@ -47,10 +109,17 @@ export interface StatementRow {
   /** Xarajat: turkum va hali qaytarilmagan qismi. */
   category?: string;
   remainingDue?: number;
+  /**
+   * Shu xarajatni YOPISH uchun beriladigan summa — qaytarish eng eskisidan
+   * taqsimlanadi, ya'ni undan oldingi qaytarilmaganlar ham kiradi.
+   */
+  reimburseToClose?: number;
   /** Ish: kunlik tarif va bajarilgan ish. */
   variable?: number;
   dailyBase?: number;
   dailyRate?: number;
+  /** Kunlik stavka «har kuni» rejimida (ish bo'lmasa ham yozilgan). */
+  dailyFixed?: boolean;
   sqm?: number;
   kg?: number;
   piece?: number;
@@ -211,6 +280,37 @@ export function salaryBlocks(days: StatementDay[]): SalaryBlock[] {
   return [...map.values()].sort((a, b) => (a.from < b.from ? 1 : -1));
 }
 
+/**
+ * «Har kuni yoziladi» kunlik stavka — davr ichida BITTA blok (stavka
+ * bo'yicha): «19–25 sentabr · 7 kun × 70 000». Har kalendar kun uchun bir
+ * xil qator ko'chirmani bir xil satrlar bilan to'ldirardi (oyiga 30 ta).
+ * «Faqat ishlagan kuni» qatorlari kunlarda qoladi — u yerda qaysi kun
+ * ishlagani ma'lumotning o'zi.
+ */
+export function fixedDailyBlocks(days: StatementDay[]): SalaryBlock[] {
+  const map = new Map<number, SalaryBlock>();
+  for (const d of days) {
+    for (const r of d.rows) {
+      if (r.kind !== 'daily' || !r.dailyFixed) continue;
+      const rate = r.dailyRate ?? r.amount;
+      const b = map.get(rate) ?? { from: d.day, to: d.day, days: 0, rate, amount: 0 };
+      if (d.day < b.from) b.from = d.day;
+      if (d.day > b.to) b.to = d.day;
+      b.days += 1;
+      b.amount += r.amount;
+      map.set(rate, b);
+    }
+  }
+  return [...map.values()].sort((a, b) => (a.from < b.from ? 1 : -1));
+}
+
+/** Kunlar ro'yxati «har kuni» stavka qatorlarisiz (ular blokda). */
+export function daysWithoutFixedDaily(days: StatementDay[]): StatementDay[] {
+  return days
+    .map((d) => ({ ...d, rows: d.rows.filter((r) => !(r.kind === 'daily' && r.dailyFixed)) }))
+    .filter((d) => d.rows.length > 0);
+}
+
 /** Kunlar ro'yxati oylik ulushlarsiz; faqat ulushi bor kun tushib qoladi. */
 export function daysWithoutSalary(days: StatementDay[]): StatementDay[] {
   return days
@@ -218,7 +318,27 @@ export function daysWithoutSalary(days: StatementDay[]): StatementDay[] {
     .filter((d) => d.rows.length > 0);
 }
 
+/**
+ * Ko'rinayotgan davr (server `resolveViewPeriod`). Haftalik jadvalda —
+ * TO'LOV DAVRI (`week`, `key` = davr boshi), aks holda oy.
+ */
+export interface StatementPeriodView {
+  kind: 'week' | 'month' | 'all';
+  key: string;
+  from: string | null;
+  to: string;
+  /** Haftalik davr to'lanadigan kun. */
+  payday: string | null;
+  prev: string | null;
+  next: string | null;
+  /** Odatiy (joriy) davr kaliti. */
+  current: string;
+  weekly: boolean;
+}
+
 export interface AccountStatement {
+  /** Ko'rinayotgan davr — hafta yoki oy (eski serverda yo'q). */
+  period?: StatementPeriodView;
   /**
    * QILINGAN, lekin buyurtmasi hali yopilmagan ish. Faqat joriy oyda keladi.
    * Qoldiqqa KIRMAYDI: haq buyurtma yopilgan kuni aniq summa bilan tushadi.
@@ -233,10 +353,37 @@ export interface AccountStatement {
     weekday?: number;
     dayOfMonth?: number;
     nextDay: string | null;
+    /**
+     * Pul QISMLARI: asosiy maosh (o'z turiga qarab) va ish haqi (korxona
+     * jadvali) — har birining keyingi to'lov kuni bilan.
+     */
+    components?: {
+      kind: 'base' | 'work';
+      rhythm: 'daily' | 'weekly' | 'monthly';
+      wage?: 'monthly' | 'daily' | null;
+      nextDay: string | null;
+    }[];
+    /** BUGUN beriladigan summa (hali muddati kelmagan qismlarsiz). */
+    payable?: number;
+    /**
+     * Oylikchida: to'lov kuni beriladigan davr oxiri (o'tgan oy oxiri) va
+     * TAXMINIY summa — qoldiq + shu kungacha qolgan oklad. Katta raqam
+     * «bugungacha ishlab topilgan», bu esa «to'lov kuni qancha». Davr
+     * tugagan bo'lsa (to'lov kuni keldi) kelmaydi.
+     */
+    periodEnd?: string;
+    forecast?: number;
+    /**
+     * Oylikchida: «Oylik» deb HOZIR beriladigan summa (o'tgan oy uchun
+     * qolgani). Undan ko'p berilsa server ortig'ini AVANS qilib yozadi.
+     */
+    due?: number | null;
   } | null;
   workerId: string;
   workerName: string;
   role: string;
+  /** Ishdan ketgan bo'lsa oxirgi ish kuni — qoldiq YAKUNIY hisob. */
+  leftOn?: string | null;
   balance: number;
   reimbursable: number;
   firstMonth: string;
@@ -363,7 +510,7 @@ export function formatDayKeyRange(
 
 /**
  * Hisob formulasi — «6 m² × 2 500 so'm», «280 000 so'm × 5%»,
- * «270 000 so'm × 1% + 5 000 so'm»; jamoada «× 50% ulush».
+ * «270 000 so'm × 1% + 5 000 so'm»; sex ishida har doim «× 100% ulush».
  * Oynada natija (`amount`) alohida ustunda turadi.
  */
 export function workDetailFormula(
@@ -385,7 +532,10 @@ export function workDetailFormula(
   } else if (d.perOrder) {
     core = f.money(d.perOrder);
   }
-  if (core && d.share > 0 && d.share < 0.999) {
+  // Sex ishida (stavka bilan) ulush HAR DOIM — 100% ham: buyumlar ko'pincha
+  // jamoada ishlanadi va hisob aynan ulush bilan. Foizda (haydovchi,
+  // operator) ulush tushunchasi yo'q.
+  if (core && d.share > 0 && (d.unitRate ?? 0) > 0) {
     core += ` × ${f.share(Math.round(d.share * 1000) / 10)}`;
   }
   return core;

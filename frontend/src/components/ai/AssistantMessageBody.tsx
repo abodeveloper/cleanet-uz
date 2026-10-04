@@ -46,12 +46,9 @@ const HREF_NAV_KEY: Record<string, string> = {
   '/reports/orders': 'nav.reportsOrders',
   '/reports/customers': 'nav.reportsCustomers',
   '/reports/finance': 'nav.reportsFinance',
-  '/my-stats': 'nav.myStats',
   '/my-work': 'nav.myWork',
-  '/my-pay': 'nav.myPay',
   '/my-cash': 'nav.myCash',
   '/my-account': 'nav.myAccount',
-  '/my-penalties': 'nav.myPenalties',
   '/settings': 'nav.settings',
   '/companies': 'nav.companies',
 };

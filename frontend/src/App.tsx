@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useAuthStore } from '@/stores/auth-store';
 import { LoadingState } from '@/components/common';
@@ -18,10 +18,7 @@ import { WarehousePage } from '@/pages/WarehousePage';
 import { WorkshopLocationsPage } from '@/pages/WorkshopLocationsPage';
 import { MyWorkPage } from '@/pages/MyWorkPage';
 import { MyReportsPage } from '@/pages/MyReportsPage';
-import { MyPayPage } from '@/pages/me/MyPayPage';
 import { MyAccountSelfPage } from '@/pages/me/MyAccountSelfPage';
-import { MyPenaltiesPage } from '@/pages/me/MyPenaltiesPage';
-import { MyWorkStatsPage } from '@/pages/me/MyWorkStatsPage';
 import { CreateCustomerPage } from '@/pages/CreateCustomerPage';
 import { CustomerDetailPage } from '@/pages/CustomerDetailPage';
 import { CustomersPage } from '@/pages/CustomersPage';
@@ -33,6 +30,7 @@ import { EmployeeAccountsPage } from '@/pages/EmployeeAccountsPage';
 import { PaydayPage } from '@/pages/PaydayPage';
 import { EmployeeAccountDetailPage } from '@/pages/EmployeeAccountDetailPage';
 import { ReportsOverviewPage } from '@/pages/reports/ReportsOverviewPage';
+import { RewashPage } from '@/pages/RewashPage';
 import { ReportsOrdersPage } from '@/pages/reports/ReportsOrdersPage';
 import { ReportsServicesPage } from '@/pages/reports/ReportsServicesPage';
 import { ReportsWorkforcePage } from '@/pages/reports/ReportsWorkforcePage';
@@ -59,6 +57,8 @@ import { CashHandoverPage } from '@/pages/CashHandoverPage';
 import { DriverMyCashPage } from '@/pages/DriverMyCashPage';
 import { RulesPage } from '@/pages/RulesPage';
 import { LossesPage } from '@/pages/LossesPage';
+import { IncentivesPage } from '@/pages/IncentivesPage';
+import { IncentiveDetailPage } from '@/pages/IncentiveDetailPage';
 import { LossCaseDetailPage } from '@/pages/LossCaseDetailPage';
 import { SettingsPage } from '@/pages/SettingsPage';
 import { FollowUpsPage } from '@/pages/FollowUpsPage';
@@ -98,6 +98,17 @@ function GuestRoute({ children }: { children: React.ReactNode }) {
   if (!hydrated) return <LoadingState />;
   if (token) return <Navigate to="/" replace />;
   return <>{children}</>;
+}
+
+/**
+ * Rag'bat qoidalari Sozlamalardan «Moliya → Rag'batlar» ga ko'chgan —
+ * eski havola (`/settings?tab=incentives`, bildirishnoma, xatcho'p) yangi
+ * sahifaga olib boradi.
+ */
+function SettingsRoute() {
+  const [params] = useSearchParams();
+  if (params.get('tab') === 'incentives') return <Navigate to="/incentives" replace />;
+  return <SettingsPage />;
 }
 
 function GuardedPage({
@@ -194,10 +205,9 @@ function AppRoutes() {
           path="my-work"
           element={<GuardedPage path="/my-work" element={<MyWorkPage />} />}
         />
-        <Route
-          path="my-pay"
-          element={<GuardedPage path="/my-pay" element={<MyPayPage />} />}
-        />
+        {/* Eski shaxsiy sahifalar — pul «Hisobim» ga, statistika «Natijalarim» ga
+            birlashtirilgan; bildirishnoma va xatcho'p havolalari ishlasin. */}
+        <Route path="my-pay" element={<Navigate to="/my-account" replace />} />
         <Route
           path="my-account"
           element={
@@ -206,16 +216,9 @@ function AppRoutes() {
         />
         <Route
           path="my-penalties"
-          element={
-            <GuardedPage path="/my-penalties" element={<MyPenaltiesPage />} />
-          }
+          element={<Navigate to="/my-account?filter=penalty" replace />}
         />
-        <Route
-          path="my-stats"
-          element={
-            <GuardedPage path="/my-stats" element={<MyWorkStatsPage />} />
-          }
-        />
+        <Route path="my-stats" element={<Navigate to="/my-work?view=stats" replace />} />
         <Route
           path="my-reports"
           element={<GuardedPage path="/my-reports" element={<MyReportsPage />} />}
@@ -436,7 +439,7 @@ function AppRoutes() {
         />
         <Route
           path="users/:id"
-          element={<GuardedPage path="/users" element={<UserDetailPage />} />}
+          element={<GuardedPage path="/users/:id" element={<UserDetailPage />} />}
         />
         <Route
           path="companies"
@@ -462,7 +465,21 @@ function AppRoutes() {
             <GuardedPage path="/losses" element={<LossCaseDetailPage />} />
           }
         />
-        <Route path="settings" element={<SettingsPage />} />
+        <Route
+          path="incentives"
+          element={<GuardedPage path="/incentives" element={<IncentivesPage />} />}
+        />
+        <Route
+          path="rewash"
+          element={<GuardedPage path="/rewash" element={<RewashPage />} />}
+        />
+        <Route
+          path="incentives/:id"
+          element={
+            <GuardedPage path="/incentives" element={<IncentiveDetailPage />} />
+          }
+        />
+        <Route path="settings" element={<SettingsRoute />} />
         <Route
           path="platform/payments"
           element={

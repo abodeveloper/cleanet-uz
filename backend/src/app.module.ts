@@ -29,6 +29,7 @@ import { FollowUpsModule } from './modules/follow-ups/follow-ups.module';
 import { OutboxModule } from './common/outbox/outbox.module';
 import { PlatformOutboxModule } from './modules/platform-outbox/platform-outbox.module';
 import { ExpensesModule } from './modules/expenses/expenses.module';
+import { IncentivesModule } from './modules/incentives/incentives.module';
 import { PayrollModule } from './modules/payroll/payroll.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -71,6 +72,7 @@ import { SecurityAuditModule } from './common/services/security-audit.module';
     PlatformOutboxModule,
     ExpensesModule,
     PayrollModule,
+    IncentivesModule,
     LedgerModule,
     NotificationsModule,
     PlatformSettingsModule,

@@ -15,6 +15,13 @@ export interface Expense {
   payerId: string | null;
   payerName: string | null;
   reimbursedAt: string | null;
+  /** Qaytarilgan qismi — qolgani «Qaytarish» da taklif qilinadi. */
+  reimbursedAmount?: string;
+  /**
+   * Shu xarajatni YOPISH uchun beriladigan summa: qaytarish eng eskisidan
+   * taqsimlanadi, ya'ni undan oldingi qaytarilmaganlar ham kiradi.
+   */
+  reimburseToClose?: string | null;
   rejectReason: string | null;
   createdByRole: string | null;
   createdByName: string | null;

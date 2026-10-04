@@ -659,6 +659,7 @@ export function OperatorReadyCard({ order }: { order: OperatorReadyOrder }) {
           sessionKey={paymentOpen}
           disabled={confirmCustomerCollect.isPending}
           existingOnlinePayment={order.pendingOnlinePayment}
+          customerPhone={order.customer?.phoneNumber}
         />
       </FormDialog>
 

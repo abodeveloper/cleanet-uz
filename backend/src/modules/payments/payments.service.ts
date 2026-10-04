@@ -39,6 +39,7 @@ import {
   HandoverDisputeReason,
   isDigitalPaymentMethod,
 } from '../../common/settings/handover-dispute';
+import { TenantContext } from '../../common/context/tenant.context';
 import { TenantService } from '../../common/services/tenant.service';
 import { CompanyPermissionsService } from '../../common/services/company-permissions.service';
 import { OrderActivityLogService } from '../../common/services/order-activity-log.service';
@@ -320,7 +321,7 @@ export class PaymentsService {
     });
   }
 
-  async create(dto: CreatePaymentDto) {
+  async create(dto: CreatePaymentDto, user?: AuthUser) {
     const companyId = this.tenantService.requireCompanyId();
     return this.dataSource.transaction(async (manager) => {
       await this.lockOrderRow(manager, dto.orderId, companyId);
@@ -340,7 +341,7 @@ export class PaymentsService {
           status: PaymentStatus.COMPLETED,
         }),
       );
-      await this.postPaymentToLedger(manager, saved);
+      await this.postPaymentToLedger(manager, saved, user?.userId);
 
       order.paidAmount = (Number(order.paidAmount) + dto.amount).toFixed(2);
       await manager.save(order);

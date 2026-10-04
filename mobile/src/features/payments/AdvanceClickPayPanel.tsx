@@ -31,6 +31,8 @@ type Props = {
   existingPaymentId?: string | null;
   /** Ochiq havola — pastki naqd/qarzni qulflash uchun. */
   onPendingChange?: (pending: boolean) => void;
+  /** Mijoz raqami — SMS havola to'g'ridan-to'g'ri unga. */
+  customerPhone?: string | null;
 };
 
 /**
@@ -49,6 +51,7 @@ export function AdvanceClickPayPanel({
   existingAmount,
   existingPaymentId,
   onPendingChange,
+  customerPhone,
 }: Props) {
   const { t } = useTranslation();
   const checkout = useOrderClickCheckout();
@@ -159,6 +162,7 @@ export function AdvanceClickPayPanel({
           paymentUrl={paymentUrl}
           amount={linkAmount}
           asAdvance={asAdvance}
+          customerPhone={customerPhone}
           visible={sheetOpen}
           onClose={() => setSheetOpen(false)}
           onCancelled={() => {

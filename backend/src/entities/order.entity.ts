@@ -355,6 +355,17 @@ export class Order extends BaseTenantEntity {
   @Column({ name: 'delivery_payroll_id', type: 'uuid', nullable: true })
   deliveryPayrollId: string | null;
 
+  /**
+   * Safar summasi qaysi varaqada muhrlangan — foizdan ALOHIDA: safar
+   * summasi safar kuni, foiz esa buyurtma yopilgan kuni hisobga tushadi va
+   * ular turli varaqalarga to'g'ri kelishi mumkin.
+   */
+  @Column({ name: 'pickup_fee_payroll_id', type: 'uuid', nullable: true })
+  pickupFeePayrollId: string | null;
+
+  @Column({ name: 'delivery_fee_payroll_id', type: 'uuid', nullable: true })
+  deliveryFeePayrollId: string | null;
+
   /** Operator komissiyasi/bonusi qaysi payrollda to'langan. */
   @Column({ name: 'operator_payroll_id', type: 'uuid', nullable: true })
   operatorPayrollId: string | null;
@@ -414,6 +425,31 @@ export class Order extends BaseTenantEntity {
     nullable: true,
   })
   driverDeliveryPercent: string | null;
+
+  /**
+   * Safar summasi snapshot'i — haydovchi gilamni OLGAN paytdagi tarif
+   * (`completePickup`). Tarif keyin o'zgarsa ham o'tgan safar puli
+   * o'zgarmaydi (sex ishidagi `work_log.unit_rate` kabi). Topshirish bekor
+   * qilinsa tozalanadi — safar sanalmaydi.
+   */
+  @Column({
+    name: 'driver_pickup_fee',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+  })
+  driverPickupFee: string | null;
+
+  /** Yetkazish safari summasi snapshot'i (`completeDelivery` paytida). */
+  @Column({
+    name: 'driver_delivery_fee',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+  })
+  driverDeliveryFee: string | null;
 
   /**
    * Olib kelish haydovchisi uchun izoh (manzilga qanday borish, mijoz haqida va h.k.).

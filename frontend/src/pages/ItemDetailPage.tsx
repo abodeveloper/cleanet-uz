@@ -48,7 +48,7 @@ import { LeadStar } from '@/components/orders/TeamShareList';
 import { RewashBadge } from '@/pages/tasks/TaskCards';
 import { formatRewashDisplay } from '@/modules/orders/format-rewash';
 import { LossResolutionCard } from '@/components/orders/LossResolutionCard';
-import { UserAvatar } from '@/components/common';
+import { UserAvatar, LoadingState } from '@/components/common';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { mediaUrl } from '@/lib/media-url';
@@ -371,9 +371,7 @@ export function ItemDetailPage() {
 
   if (isLoading) {
     return (
-      <p className="py-10 text-center text-sm text-muted-foreground">
-        {t('common.loading')}
-      </p>
+      <LoadingState />
     );
   }
   if (isError || !item) {

@@ -1,201 +1,111 @@
-import { useState } from 'react';
+import { LeftOnLine } from '@/components/users/LeftOnLine';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlarmClock,
-  CalendarClock,
+  ArrowRight,
+  Briefcase,
+  CheckCircle2,
   HandCoins,
-  UsersRound,
   Wallet,
 } from 'lucide-react';
-import { PageHeader } from '@/components/common';
-import { FinanceSummaryCard } from '@/pages/finance/FinanceSummaryCard';
+import { MetricCard } from '@/pages/dashboard/_components';
+import { LoadingState, PageHeader, UserAvatar } from '@/components/common';
 import { RecordEmployeePaymentDialog } from '@/components/finance/RecordEmployeePaymentDialog';
 import { Button } from '@/components/ui/button';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { usePayday, type PaydayRow } from '@/modules/payroll';
+  formatDayKeyRange,
+  paydayReasons,
+  paydayToday,
+  usePayday,
+  type PaydayPaidRow,
+  type PaydayReason,
+  type PaydayResult,
+  type PaydayRow,
+} from '@/modules/payroll';
 import { todayIso } from '@/modules/payroll/open-period';
-import { formatMoney } from '@/lib/utils';
-import { roleToneClass } from '@/lib/role-tone';
-import { useTranslation, useFormatDate } from '@/i18n';
+import { cn, formatMoney } from '@/lib/utils';
+import { resources, useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 
 /**
- * «Bugun to'lanadi» — kassirning kunlik ish joyi.
+ * «Maosh berish» — kassirning kunlik ish joyi.
  *
- * Bu sahifa HECH NARSA hisoblamaydi va davrni yopishni ham talab
- * qilmaydi: qoldiq allaqachon jonli (`pending`), ro'yxatni esa xodimning
- * kelishilgan to'lov kuni tuzadi. Kassirning yagona amali — «Berdim».
+ * Sahifa HECH NARSA hisoblamaydi: qoldiq jonli, ro'yxatni pulning to'lov
+ * jadvali tuzadi (`payoutComponents`). Kassirning yagona amali — «Pul
+ * berish».
  *
- * Nega `/payroll` ichida alohida sahifa: `/payroll` — davrni YOPISH
- * ekrani (buxgalteriya amali, odatda rahbarda), `/payroll/accounts` esa
- * REGISTR — hamma xodim, hamma qoldiq. Kassirning kundalik savoli
- * ikkalasida ham ko'milib ketardi. Bu — `/orders` (registr) va `/tasks`
- * (ish joyi) ajratmasi bilan bir xil mantiq.
+ * Dizayn qoidasi — SOKIN va ANIQ. Birinchi versiyada katta raqamlar,
+ * «Oylik · 31 avgustgacha» chiplari va «Hisobda yana …» qatorlari bor
+ * edi; foydalanuvchi «bugun oylik beryapmizmi yoki ish haqimi — chalkashib
+ * ketdim» deb ko'rsatgan. Shuning uchun:
+ * - tepada IKKI savolga alohida javob: ish haqi kunimi, oylik kunimi
+ *   (`paydayToday`);
+ * - har qatorda sabab ODDIY gap bilan — «19–25 sentabr ish haqi»,
+ *   «Avgust oyligi» (`paydayReasons`), davrning boshi ham, oxiri ham;
+ * - bugungi summadan tashqari qoldiq («Hisobda yana») ko'rsatilmaydi —
+ *   bugungi ish qachon berilishini tepadagi javob aytadi.
  */
 export function PaydayPage() {
   const { t } = useTranslation();
-  const { roles } = useLabels();
-  const { formatDateAbsolute } = useFormatDate();
   const { data, isLoading } = usePayday();
   const [payRow, setPayRow] = useState<PaydayRow | null>(null);
 
   const rows = data?.rows ?? [];
-  const overdueCount = data?.overdueCount ?? 0;
+  const overdueRows = rows.filter((r) => r.overdue);
+  const dueRows = rows.filter((r) => !r.overdue);
+  const paid = data?.paidToday ?? [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title={t('payday.title')}
-        description={
-          data
-            ? t('payday.description', { date: formatDateAbsolute(data.date) })
-            : t('payday.descriptionLoading')
-        }
-        icon={CalendarClock}
+        description={t('payday.subtitle')}
+        icon={HandCoins}
       />
 
-      <div className="flex gap-3 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3.5 py-3 text-sm text-sky-950 dark:text-sky-100">
-        <Wallet className="mt-0.5 size-4 shrink-0 text-sky-600 dark:text-sky-400" />
-        <div className="min-w-0 space-y-0.5">
-          <p className="font-medium leading-snug">{t('payday.hintTitle')}</p>
-          <p className="text-xs leading-relaxed opacity-90">
-            {t('payday.hintBody')}
-          </p>
-          {/* Kechikkanlar borligini ayta olish — ro'yxatning ma'nosi
-              o'zgarganini bildiradi: u endi faqat «bugun» emas. */}
-          {overdueCount > 0 ? (
-            <p className="text-xs leading-relaxed opacity-90">
-              {t('payday.overdueHint')}
-            </p>
-          ) : null}
-        </div>
-      </div>
+      {isLoading || !data ? <LoadingState /> : null}
+      {data ? <PaydayMetrics data={data} /> : null}
+      {data ? <TodayCard data={data} /> : null}
 
-      <div
-        className={`grid gap-3 ${overdueCount > 0 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}
-      >
-        <FinanceSummaryCard
-          icon={UsersRound}
-          label={t('payday.dueCount')}
-          value={String(data?.dueCount ?? 0)}
-          tone="blue"
-        />
-        <FinanceSummaryCard
-          icon={HandCoins}
-          label={t('payday.total')}
-          value={formatMoney(data?.total ?? 0)}
-          tone="amber"
-        />
-        {/* Kechikkanlar kartasi faqat BOR bo'lsa — doimiy nol karta
-            kassirga har kuni «hammasi joyida» ni takrorlab, e'tiborni
-            so'ndirardi. */}
-        {overdueCount > 0 ? (
-          <FinanceSummaryCard
-            icon={AlarmClock}
-            label={t('payday.overdueCount')}
-            value={String(overdueCount)}
-            tone="red"
-          />
-        ) : null}
-      </div>
-
-      <div className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-[var(--shadow-card)]">
-        {isLoading ? (
-          <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-            {t('common.loading')}
-          </p>
-        ) : rows.length === 0 ? (
-          // Bo'sh holat «xato» emas: bugun hech kimning ritmi kelmagan.
-          // Registrga havola beriladi — jadvaldan tashqari to'lov (xodim
-          // o'zi so'rab kelsa) har doim mumkin.
-          <div className="space-y-3 px-4 py-10 text-center">
-            <p className="text-sm font-medium">{t('payday.emptyTitle')}</p>
-            <p className="mx-auto max-w-md text-xs leading-relaxed text-muted-foreground">
-              {t('payday.emptyBody')}
-            </p>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/payroll/accounts">{t('payday.openAccounts')}</Link>
-            </Button>
-          </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('payroll.table.worker')}</TableHead>
-                <TableHead>{t('payroll.table.role')}</TableHead>
-                <TableHead>{t('compensationPlan.payoutRhythm')}</TableHead>
-                <TableHead className="text-right">
-                  {t('payday.amount')}
-                </TableHead>
-                <TableHead className="w-24" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((r) => (
-                <TableRow key={r.workerId}>
-                  <TableCell className="font-medium">
-                    <Link
-                      to={`/payroll/accounts/${r.workerId}`}
-                      className="hover:underline"
-                    >
-                      {r.workerName}
-                    </Link>
-                    {/* KECHIKKAN — to'lov kuni o'tib ketgan va o'shandan
-                        beri pul berilmagan. Ilgari bunday xodim ro'yxatdan
-                        umuman chiqib ketardi: eslatma bir kunlik edi. */}
-                    {r.overdue && r.missedDay ? (
-                      <p className="mt-0.5 flex items-center gap-1 text-xs font-normal text-red-600 dark:text-red-400">
-                        <AlarmClock className="size-3 shrink-0" />
-                        {t('payday.overdueSince', {
-                          date: formatDateAbsolute(r.missedDay),
-                        })}
-                      </p>
-                    ) : null}
-                  </TableCell>
-                  <TableCell>
-                    <span
-                      className={`inline-flex w-max shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${roleToneClass(r.role)}`}
-                    >
-                      {roles[r.role] ?? r.role}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {t(`compensationPlan.rhythm.${r.rhythm}`)}
-                  </TableCell>
-                  <TableCell className="text-right font-semibold tabular-nums">
-                    {formatMoney(r.balance)}
-                    {/* Summa BITTA raqam, lekin ikki narsadan iborat:
-                        to'lanayotgan davr va o'shandan keyin to'planib
-                        ulgurgani. Ilgari ajratadigan hech narsa yo'q edi
-                        va kassir «sentabr uchun to'ladim» deb o'ylab,
-                        oktabr ulushini ham berib yuborardi. */}
-                    {r.periodEnd && Number(r.earnedSincePeriodEnd) > 0 ? (
-                      <p className="mt-0.5 text-xs font-normal leading-snug text-muted-foreground">
-                        {t('payday.sincePeriodEnd', {
-                          amount: formatMoney(r.earnedSincePeriodEnd),
-                          date: formatDateAbsolute(r.periodEnd),
-                        })}
-                      </p>
-                    ) : null}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button size="sm" onClick={() => setPayRow(r)}>
-                      {t('payday.pay')}
-                    </Button>
-                  </TableCell>
-                </TableRow>
+      {isLoading || !data ? null : rows.length === 0 ? (
+        <EmptyState />
+      ) : (
+        <>
+          {overdueRows.length > 0 ? (
+            <ListCard
+              title={t('payday.sections.overdue')}
+              hint={t('payday.sections.overdueHint')}
+              count={overdueRows.length}
+              tone="red"
+            >
+              {overdueRows.map((r) => (
+                <PaydayLine key={r.workerId} row={r} onPay={() => setPayRow(r)} />
               ))}
-            </TableBody>
-          </Table>
-        )}
-      </div>
+            </ListCard>
+          ) : null}
+          {dueRows.length > 0 ? (
+            <ListCard title={t('payday.sections.due')} count={dueRows.length}>
+              {dueRows.map((r) => (
+                <PaydayLine key={r.workerId} row={r} onPay={() => setPayRow(r)} />
+              ))}
+            </ListCard>
+          ) : null}
+        </>
+      )}
+
+      {paid.length > 0 ? (
+        <ListCard
+          title={t('payday.sections.paid')}
+          count={paid.length}
+          tone="green"
+          total={formatMoney(data?.paidTodayTotal ?? 0)}
+        >
+          {paid.map((p) => (
+            <PaidLine key={p.id} row={p} />
+          ))}
+        </ListCard>
+      ) : null}
 
       {payRow ? (
         <RecordEmployeePaymentDialog
@@ -206,6 +116,7 @@ export function PaydayPage() {
           workerId={payRow.workerId}
           workerName={payRow.workerName}
           balance={Number(payRow.balance)}
+          leftOn={payRow.leftOn ?? null}
           reimbursable={Number(payRow.reimbursable)}
           // Ro'yxatdagilar BUGUN to'lanadi — oylikchida bu oylik, avans emas.
           payout={{
@@ -214,9 +125,361 @@ export function PaydayPage() {
             nextDay: todayIso(),
             weekday: data?.schedule.weekday,
             dayOfMonth: data?.schedule.dayOfMonth,
+            // Avans chegarasi SERVERDAN (`salaryDue`): okladning hali
+            // muddati kelmagan ulushi — undan ortig'i avans bo'lib yoziladi.
+            due: payRow.salaried ? (payRow.salaryDue ?? null) : null,
+            payable: Number(payRow.payable),
+            components: payRow.parts,
           }}
         />
       ) : null}
+    </div>
+  );
+}
+
+/** Sana yilsiz — «19 sentabr». */
+function useDay() {
+  const { locale } = useTranslation();
+  const months = resources[locale].date.months;
+  return {
+    day: (key: string) => formatDayKeyRange(key, key, months),
+    range: (from: string, to: string) => formatDayKeyRange(from, to, months),
+    month: (ym: string) => months[Number(ym.slice(5, 7)) - 1] ?? ym,
+  };
+}
+
+const capitalize = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
+
+/**
+ * Uch raqam — `MetricCard` (loyihaning umumiy kartasi): bugun beriladi,
+ * kechikkan va bugun berilgan. Kechikkan/berilgan bo'lmasa ham karta
+ * turadi — joy sakramasin, «0 so'm» esa javobning o'zi.
+ */
+function PaydayMetrics({ data }: { data: PaydayResult }) {
+  const { t } = useTranslation();
+  const rows = data.rows ?? [];
+  const grand = data.grandTotal ?? rows.reduce((s, r) => s + Number(r.payable), 0);
+  const paid = data.paidToday ?? [];
+  // «so'm» bor qiymatni `MetricCard` MATN deb kichik chizadi — summa
+  // raqam uslubida uzatiladi (dashboard kartalari bilan bir xil o'lcham).
+  const money = (v: string | number) => (
+    <span className="text-lg font-semibold leading-none tracking-tight tabular-nums sm:text-xl">
+      {formatMoney(v)}
+    </span>
+  );
+  return (
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <MetricCard
+        className="col-span-2 lg:col-span-1"
+        label={t('payday.metrics.total')}
+        value={money(grand)}
+        icon={HandCoins}
+        tone="teal"
+        sub={t('payday.heroWorkers', { count: rows.length })}
+      />
+      <MetricCard
+        label={t('payday.metrics.overdue')}
+        value={money(data.overdueTotal ?? 0)}
+        icon={AlarmClock}
+        tone={(data.overdueCount ?? 0) > 0 ? 'red' : 'default'}
+        sub={t('payday.heroWorkers', { count: data.overdueCount ?? 0 })}
+      />
+      <MetricCard
+        label={t('payday.metrics.paid')}
+        value={money(data.paidTodayTotal ?? 0)}
+        icon={CheckCircle2}
+        tone={paid.length > 0 ? 'green' : 'default'}
+        sub={t('payday.heroWorkers', {
+          count: new Set(paid.map((p) => p.workerId)).size,
+        })}
+      />
+    </div>
+  );
+}
+
+/**
+ * TEPADA — bugun to'lov kunimi va QAYSI kunlar uchun. Jadval hammaga
+ * bitta (oklad yo'q), shuning uchun bitta javob: «19–25 sentabr kunlari
+ * ishlangani uchun. Bugungi ish 3 oktabr kuni beriladi».
+ */
+function TodayCard({ data }: { data: PaydayResult }) {
+  const { t } = useTranslation();
+  const { day, range, month } = useDay();
+  const rhythm =
+    data.workRhythm === 'on_demand' || data.workRhythm === 'semi_monthly'
+      ? 'weekly'
+      : data.workRhythm;
+  const today = paydayToday(data.date, rhythm, data.schedule);
+  const work =
+    today.work.kind === 'daily'
+      ? { on: true, detail: t('payday.today.workDaily') }
+      : today.work.kind === 'today'
+        ? {
+            on: true,
+            detail: [
+              t(today.work.monthly ? 'payday.today.workForMonth' : 'payday.today.workFor', {
+                range: today.work.monthly
+                  ? month(today.work.to.slice(0, 7))
+                  : range(today.work.from, today.work.to),
+              }),
+              today.work.next
+                ? t('payday.today.workTodayLater', { date: day(today.work.next) })
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' '),
+          }
+        : {
+            on: false,
+            detail: today.work.next
+              ? t('payday.today.next', { date: day(today.work.next) })
+              : '',
+          };
+  return (
+    <div className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-(--shadow-card)">
+      <TodayCell
+        icon={Briefcase}
+        label={t('payday.today.work')}
+        on={work.on}
+        detail={work.detail}
+      />
+    </div>
+  );
+}
+
+function TodayCell({
+  icon: Icon,
+  label,
+  on,
+  detail,
+}: {
+  icon: typeof Wallet;
+  label: string;
+  on: boolean;
+  detail: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex gap-3 px-4 py-3.5">
+      <span
+        className={cn(
+          'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg',
+          on ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
+        )}
+      >
+        <Icon className="size-4" />
+      </span>
+      <div className="min-w-0">
+        <p className="flex flex-wrap items-center gap-x-2 text-sm">
+          <span className="font-semibold">{label}</span>
+          <span
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium',
+              on ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
+            )}
+          >
+            <span
+              className={cn('size-1.5 rounded-full', on ? 'bg-primary' : 'bg-muted-foreground/60')}
+            />
+            {on ? t('payday.today.on') : t('payday.today.off')}
+          </span>
+        </p>
+        {detail ? (
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{detail}</p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function ListCard({
+  title,
+  hint,
+  count,
+  tone,
+  total,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  count: number;
+  tone?: 'red' | 'green';
+  total?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-(--shadow-card)">
+      <header className="flex items-center gap-2 border-b border-border/60 px-4 py-2.5">
+        {tone ? (
+          <span
+            className={cn('size-2 rounded-full', tone === 'red' ? 'bg-red-500' : 'bg-emerald-500')}
+          />
+        ) : null}
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
+        {hint ? (
+          <span className="hidden text-xs text-muted-foreground sm:inline">· {hint}</span>
+        ) : null}
+        {total ? (
+          <span className="ml-auto text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+            {total}
+          </span>
+        ) : null}
+      </header>
+      <div className="divide-y divide-border/60">{children}</div>
+    </section>
+  );
+}
+
+/** Sabab matni — «19–25 sentabr ish haqi · 3 hafta», «Avgust oyligi». */
+function useReasonText() {
+  const { t } = useTranslation();
+  const { day, range, month } = useDay();
+  return (r: PaydayReason): string => {
+    if (r.type === 'daily') return t('payday.reason.daily');
+    if (r.type === 'month') {
+      const m =
+        r.fromMonth === r.toMonth
+          ? month(r.toMonth)
+          : `${month(r.fromMonth)}–${month(r.toMonth)}`;
+      return capitalize(
+        t(`payday.reason.${r.what === 'work' ? 'workMonth' : r.what}`, { month: m }),
+      );
+    }
+    const base = r.from
+      ? t(`payday.reason.${r.what}Range`, { range: range(r.from, r.to) })
+      : t(`payday.reason.${r.what}Until`, { date: day(r.to) });
+    return capitalize(
+      r.weeks > 1 ? `${base} · ${t('payday.reason.weeks', { count: r.weeks })}` : base,
+    );
+  };
+}
+
+function PaydayLine({ row: r, onPay }: { row: PaydayRow; onPay: () => void }) {
+  const { t } = useTranslation();
+  const { roles } = useLabels();
+  const { formatDateAbsolute } = useFormatDate();
+  const { day } = useDay();
+  const reasonText = useReasonText();
+  const reasons = paydayReasons(r.parts);
+
+  return (
+    <div className="flex flex-col gap-2 px-4 py-3 sm:grid sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_8.5rem_auto] sm:items-center sm:gap-4">
+      <Person name={r.workerName} role={roles[r.role] ?? r.role} id={r.workerId}>
+        {r.leftOn ? <LeftOnLine date={formatDateAbsolute(r.leftOn)} /> : null}
+      </Person>
+
+      {/* NIMA UCHUN + oxirgi to'lov. */}
+      <div className="min-w-0 pl-11 sm:pl-0">
+        <p className="text-sm">
+          {reasons.map((x, i) => (
+            <span key={i}>
+              {i > 0 ? <span className="text-muted-foreground"> + </span> : null}
+              <span className={cn(x.overdue && 'text-red-600 dark:text-red-400')}>
+                {reasonText(x)}
+              </span>
+            </span>
+          ))}
+        </p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {r.lastPayment
+            ? t('payday.lastPaymentShort', {
+                date: day(r.lastPayment.day),
+                amount: formatMoney(r.lastPayment.amount),
+              })
+            : t('payday.neverPaid')}
+        </p>
+      </div>
+
+      <div className="flex items-center justify-between gap-3 pl-11 sm:contents">
+        <p className="text-base font-semibold tabular-nums sm:text-right">
+          {formatMoney(r.payable)}
+        </p>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={onPay}
+          className="gap-1.5 rounded-lg border-primary/40 text-primary hover:bg-primary hover:text-primary-foreground"
+        >
+          <HandCoins className="size-3.5" />
+          {t('payday.pay')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function PaidLine({ row: p }: { row: PaydayPaidRow }) {
+  const { t } = useTranslation();
+  const { roles } = useLabels();
+  const { formatDateTime } = useFormatDate();
+  const typeLabel =
+    p.type === 'advance'
+      ? t('payday.paidType.advance')
+      : p.type === 'reimbursement'
+        ? t('payday.paidType.reimbursement')
+        : null;
+  return (
+    <div className="flex items-center gap-3 px-4 py-3">
+      <Person name={p.workerName} role={p.role ? (roles[p.role] ?? p.role) : ''} id={p.workerId} />
+      <p className="hidden min-w-0 flex-1 truncate text-xs text-muted-foreground sm:block">
+        {[
+          formatDateTime(p.paidAt),
+          p.recordedByName ? t('payday.paidBy', { name: p.recordedByName }) : null,
+          typeLabel,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+      <p className="ml-auto shrink-0 text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+        {formatMoney(p.amount)}
+      </p>
+    </div>
+  );
+}
+
+function Person({
+  name,
+  role,
+  id,
+  children,
+}: {
+  name: string;
+  role: string;
+  id: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <UserAvatar
+        fullName={name}
+        className="size-8 shrink-0"
+        fallbackClassName="bg-muted text-xs font-semibold text-muted-foreground"
+      />
+      <div className="min-w-0">
+        <Link to={`/users/${id}?tab=account`} className="block truncate text-sm font-medium hover:underline">
+          {name}
+        </Link>
+        {role ? <p className="truncate text-xs text-muted-foreground">{role}</p> : null}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function EmptyState() {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border/80 px-6 py-10 text-center">
+      <CheckCircle2 className="size-6 text-emerald-600 dark:text-emerald-400" />
+      <p className="text-sm font-semibold">{t('payday.emptyTitle')}</p>
+      <p className="max-w-md text-xs leading-relaxed text-muted-foreground">{t('payday.emptyBody')}</p>
+      <Button asChild variant="outline" size="sm" className="gap-1.5">
+        <Link to="/payroll/accounts">
+          {t('payday.openAccounts')}
+          <ArrowRight className="size-3.5" />
+        </Link>
+      </Button>
     </div>
   );
 }

@@ -50,6 +50,7 @@ export class PayrollAdjustment extends BaseTenantEntity {
     name: 'penalty_type',
     type: 'enum',
     enum: StaffPenaltyType,
+    enumName: 'staff_penalty_type_enum',
     nullable: true,
   })
   penaltyType: StaffPenaltyType | null;
@@ -75,6 +76,14 @@ export class PayrollAdjustment extends BaseTenantEntity {
    */
   @Column({ name: 'loss_case_id', type: 'uuid', nullable: true })
   lossCaseId: string | null;
+
+  /**
+   * Rag'bat (jamoa kunlik natijasi) — TIZIM yozgan mukofot. Bog'lanish
+   * bekor qilishni ikki tomonga ulaydi: hisobdan bekor qilinsa rag'bat
+   * ham, rag'bat sahifasidan bekor qilinsa mukofot ham yopiladi.
+   */
+  @Column({ name: 'incentive_award_id', type: 'uuid', nullable: true })
+  incentiveAwardId: string | null;
 
   @ManyToOne(() => Order, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'order_id' })

@@ -426,6 +426,19 @@ export enum StaffPenaltyType {
   DISCIPLINE = 'discipline',
   /** Boshqa. */
   OTHER = 'other',
+  /**
+   * Rag'bat BEKOR qilindi (tizim) — buyurtmasi allaqachon yopilgan ish
+   * uchun tushgan rag'batning teskari yozuvi (`IncentivesService`).
+   */
+  INCENTIVE_REVOKED = 'incentive_revoked',
+  /**
+   * Qayta yuvishga QAYTGAN buyum uchun ALLAQACHON hisobga tushgan ish
+   * haqining teskari yozuvi (tizim). Sex ishi ish tugagan kuni hisobga
+   * tushadi, shuning uchun sifatsiz chiqqan ishning puli qaytgan kuni
+   * ayiriladi (`PayrollService.reverseWorkPayForReturn`). Qat'iy qayta
+   * yuvish jarimasidan (`REWASH`, sozlanadigan) ALOHIDA.
+   */
+  REWASH_PAY_BACK = 'rewash_pay_back',
 }
 
 export const STAFF_PENALTY_TYPE_VALUES = Object.values(
@@ -647,6 +660,12 @@ export enum OrderActivityType {
   STORAGE_REQUESTED = 'storage_requested',
   RETURNED_FROM_DELIVERY = 'returned_from_delivery',
   RETURNED_FOR_REWASH = 'returned_for_rewash',
+  /**
+   * Qayta yuvish uchun xodimlardan ushlangan pul (jarima + qaytarilgan ish
+   * haqi) va limit holati. Bildirishnoma shu hodisadan — commit bo'lmagan
+   * jarima qatorini tinglovchi ko'rmaydi, raqamlar metadata'da.
+   */
+  REWASH_CHARGED = 'rewash_charged',
   INTAKE_PENDING = 'intake_pending',
   /**
    * Haydovchi «sexga topshirdim» ni bekor qildi — qabul qiluvchi hali
@@ -803,24 +822,53 @@ export enum WorkLogStatus {
  */
 export enum RewashCategory {
   STAIN = 'stain',
+  /** Qoqilganda chang yoki qum chiqadi. */
+  DUST = 'dust',
   ODOR = 'odor',
-  INCOMPLETE = 'incomplete',
+  /** Shampun / ko'pik qoldig'i — yopishqoq, oq iz. */
+  RESIDUE = 'residue',
+  /** Rang yuqqan — bo'yoq oqqan yoki dog'langan. */
   COLOR = 'color',
-  DAMAGE = 'damage',
-  MEASURE = 'measure',
-  PACKAGING = 'packaging',
   OTHER = 'other',
+  // ─── ESKI — faqat tarixdagi yozuvlarni o'qish uchun, tanlanmaydi ───
+  /** @deprecated «To'liq tozalanmagan» — noaniq edi, «Chang / qum» va boshqalarga bo'lindi. */
+  INCOMPLETE = 'incomplete',
+  /** @deprecated Shikast — qayta yuvish emas, zarar hodisasi. */
+  DAMAGE = 'damage',
+  /** @deprecated Noto'g'ri o'lcham — ma'lumot xatosi, o'lchamni tuzatish kerak. */
+  MEASURE = 'measure',
+  /** @deprecated Qadoq — qayta qadoqlash kerak, yuvish emas. */
+  PACKAGING = 'packaging',
 }
 
+/**
+ * Tanlanadigan sabablar — FAQAT yuvish sifati (qayta yuvish uni tuzatadi).
+ *
+ * Ilgari ro'yxatda «Noto'g'ri o'lcham», «Qadoq» va «Shikast» ham bor edi:
+ * qaysi biri tanlansa ham buyum yuvish navbatiga qaytar, yuvuvchidan jarima
+ * va ish haqi ushlanardi — o'lcham xato yozilgani yoki qadoq yomonligi
+ * uchun, toza gilam esa qaytadan yuvilardi. Bular qayta yuvish sababi
+ * emas: o'lcham buyurtmada tuzatiladi, qadoq qayta qadoqlanadi, shikast —
+ * alohida masala. «To'liq tozalanmagan» esa noaniq edi (rahbar nimani
+ * tuzatishni bilmasdi).
+ *
+ * Eski qiymatlar enumda qoladi (`LEGACY_REWASH_CATEGORIES`): tarix,
+ * hisobot va jarima qatorlari ularni o'z nomi bilan o'qiydi.
+ */
 export const REWASH_CATEGORIES: RewashCategory[] = [
   RewashCategory.STAIN,
+  RewashCategory.DUST,
   RewashCategory.ODOR,
-  RewashCategory.INCOMPLETE,
+  RewashCategory.RESIDUE,
   RewashCategory.COLOR,
+  RewashCategory.OTHER,
+];
+
+export const LEGACY_REWASH_CATEGORIES: RewashCategory[] = [
+  RewashCategory.INCOMPLETE,
   RewashCategory.DAMAGE,
   RewashCategory.MEASURE,
   RewashCategory.PACKAGING,
-  RewashCategory.OTHER,
 ];
 
 /**

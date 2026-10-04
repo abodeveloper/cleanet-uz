@@ -916,6 +916,9 @@ export class OrderDeliveryService {
           ...(order.driverDeliveryPercent != null
             ? { driverDeliveryPercent: order.driverDeliveryPercent }
             : {}),
+          ...(order.driverDeliveryFee != null
+            ? { driverDeliveryFee: order.driverDeliveryFee }
+            : {}),
         },
       );
       // Statusni delivered_at yozilgach sync qilamiz (sync delivered_at ni o‘chirib yubormasligi uchun).

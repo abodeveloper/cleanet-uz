@@ -17,7 +17,7 @@ describe('AssistantToolPlannerService', () => {
   const washer: AuthUser = { ...admin, role: UserRole.WASHER };
 
   const plan = (user: AuthUser, message: string, history = []) =>
-    service.plan(message, user, 'key', 'gemini-2.0-flash', history);
+    service.plan(message, user, 'key', 'gemini-3.6-flash', history);
 
   const respond = (data: unknown) =>
     gemini.generateJson.mockResolvedValue({ data, model: 'm', tried: ['m'] });

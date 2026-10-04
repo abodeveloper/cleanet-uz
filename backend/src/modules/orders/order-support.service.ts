@@ -252,6 +252,11 @@ export class OrderSupportService {
     rewashCategory: string | null = null,
     rewashExtraCategories: string[] = [],
   ): Promise<void> {
+    // Qaytayotgan yozuvlar — ular uchun hisobga tushgan pul ayiriladi.
+    const returning = await manager.find(OrderItemWorkLog, {
+      where: { orderItemId: itemId, companyId, status: WorkLogStatus.COUNTED },
+      select: ['id'],
+    });
     await manager.update(
       OrderItemWorkLog,
       { orderItemId: itemId, companyId, status: WorkLogStatus.COUNTED },
@@ -273,15 +278,52 @@ export class OrderSupportService {
     // jarima yozilmadi degan yarim holat bo'lmaydi.
     const item = await manager.findOne(OrderItem, {
       where: { id: itemId, companyId },
-      select: ['id', 'orderId'],
+      select: ['id', 'orderId', 'shortId'],
     });
     if (!item) return;
-    await this.rewashPenalty.chargeForItemReturn(manager, {
+    // Sex ishi ish tugagan kuni hisobga tushgan — qaytgan kuni aynan o'sha
+    // summa ayiriladi (`rewash_pay_back`). Qat'iy jarimadan (pastda) alohida.
+    const payBack = await this.payrollService.reverseWorkPayForReturn(manager, {
+      companyId,
+      orderItemId: itemId,
+      logIds: returning.map((l) => l.id),
+      actorId: returnedById,
+    });
+    const charges = await this.rewashPenalty.chargeForItemReturn(manager, {
       companyId,
       orderId: item.orderId,
       orderItemId: itemId,
       actorId: returnedById,
     });
+
+    // Xodimga «hisobingizdan qancha ushlandi va nega» — o'sha tranzaksiyada
+    // hodisa bo'lib yoziladi, xabar navbatdan (commitdan keyin) ketadi.
+    const workerIds = new Set([...charges.map((c) => c.workerId), ...payBack.keys()]);
+    if (!workerIds.size) return;
+    const workers = [...workerIds].map((workerId) => {
+      const c = charges.find((x) => x.workerId === workerId);
+      return {
+        workerId,
+        penalty: c?.penalty ?? 0,
+        payBack: payBack.get(workerId) ?? 0,
+        status: c?.status ?? 'off',
+        ordinal: c?.ordinal ?? null,
+        quota: c?.quota ?? null,
+        mode: c?.mode ?? null,
+      };
+    });
+    await this.activityLogService.log(
+      {
+        orderId: item.orderId,
+        activityType: OrderActivityType.REWASH_CHARGED,
+        orderItemId: itemId,
+        shortId: item.shortId,
+        performedById: returnedById,
+        performedByRole: returnedByRole,
+        metadata: { workers },
+      },
+      manager,
+    );
   }
 
   /** Asosiy + qo‘shimcha kategoriyani normallashtiradi; "Boshqa"da izoh majburiy. */

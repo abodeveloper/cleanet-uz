@@ -36,23 +36,102 @@ export const PAYOUT_RHYTHMS: SelectablePayoutRhythm[] = ['daily', 'weekly', 'mon
 /** Eski `on_demand` va «oyda ikki marta» (`semi_monthly`) tanlanmaydi. */
 export type SelectablePayoutRhythm = Exclude<PayoutRhythm, 'on_demand' | 'semi_monthly'>;
 
+/** Korxonaning ish haqi jadvali — backend `normalizeWorkRhythm` ko'zgusi. */
+export function normalizeWorkRhythm(
+  rhythm: PayoutRhythm | null | undefined,
+): SelectablePayoutRhythm {
+  // Eski «oyda ikki marta» — oyda bir marta.
+  if (rhythm === 'semi_monthly') return 'monthly';
+  // Sozlanmagan korxona — haftada bir marta (backend bilan bir xil).
+  return rhythm && rhythm !== 'on_demand' ? rhythm : 'weekly';
+}
+
+export type PayoutComponentKind = 'base' | 'work';
+
+export interface PayoutComponent {
+  kind: PayoutComponentKind;
+  rhythm: SelectablePayoutRhythm;
+  /** Asosiy maosh qismida — maosh turi (ritmdan bilinmaydi). */
+  wage?: 'monthly' | 'daily';
+}
+
 /**
- * Xodimning ritmi — backend `resolvePayoutRhythm` ning ko'zgusi. FAQAT
- * maosh turidan: kunlik — istalgan kuni, oylik — oyda bir marta (undan
- * oldingisi avans), «faqat ish» — korxona sozlamasi. Xodimga alohida
- * sozlanmaydi.
+ * Backend `payoutComponents` ko'zgusi: jadval HAMMAGA bitta — korxona
+ * jadvali (asosiy maosh ham, ish haqi ham shu kuni). Qismlar faqat hisob
+ * uchun alohida. Eski oklad (migratsiya qilinmagan) — oyda bir marta.
+ */
+export function payoutComponents(input: {
+  wageType: string;
+  workRatesEnabled: boolean;
+  workRhythm: PayoutRhythm | null | undefined;
+}): PayoutComponent[] {
+  const out: PayoutComponent[] = [];
+  const withWork = input.workRatesEnabled || input.wageType === 'none';
+  const rhythm = normalizeWorkRhythm(input.workRhythm);
+  if (input.wageType === 'daily' || input.wageType === 'daily_fixed') {
+    out.push({ kind: 'base', rhythm, wage: 'daily' });
+  } else if (input.wageType === 'monthly') {
+    out.push({ kind: 'base', rhythm: 'monthly', wage: 'monthly' });
+  }
+  if (withWork) out.push({ kind: 'work', rhythm });
+  return out;
+}
+
+/**
+ * EKRAN uchun: jadvali bir xil qismlar BITTA qatorga birlashadi. Kunlik +
+ * ish xodimda ikkala qism ham dushanba — «Kunlik haq: har hafta · Ish
+ * haqi: har hafta» deb ikki marta yozish bitta to'lov kunini ikkita qilib
+ * ko'rsatardi. Hisob-kitobda qismlar alohida qoladi.
+ */
+export function mergePayoutParts<
+  P extends { kind: PayoutComponentKind; rhythm: string; wage?: 'monthly' | 'daily' | null },
+>(
+  parts: P[],
+): (P & { merged: boolean })[] {
+  const out: (P & { merged: boolean })[] = [];
+  for (const p of parts) {
+    const same = out.find((o) => o.rhythm === p.rhythm);
+    if (same) {
+      same.merged = true;
+      if (p.kind === 'base') {
+        same.kind = 'base';
+        same.wage = p.wage;
+      }
+      continue;
+    }
+    out.push({ ...p, merged: false });
+  }
+  return out;
+}
+
+/** Qism nomi kaliti — «Oylik» / «Kunlik haq» / «Ish haqi» yoki birlashgani. */
+export function payoutPartLabelKey(p: {
+  kind: PayoutComponentKind;
+  rhythm: string;
+  wage?: 'monthly' | 'daily' | null;
+  merged?: boolean;
+}): string {
+  // Eski javobda `wage` yo'q — ritmdan (ilgari kunlik faqat `daily` edi).
+  const daily = p.wage ? p.wage === 'daily' : p.rhythm === 'daily';
+  if (p.merged) {
+    return daily ? 'payday.parts.dailyAndWork' : 'payday.parts.salaryAndWork';
+  }
+  if (p.kind === 'work') return 'payday.parts.work';
+  return daily ? 'payday.parts.daily' : 'payday.parts.salary';
+}
+
+/**
+ * Xodimning ASOSIY jadvali (bitta ritm kerak joylar uchun) — backend
+ * `resolvePayoutRhythm` ko'zgusi: asosiy maosh bo'lsa uniki, bo'lmasa ish
+ * haqi jadvali.
  */
 export function resolvePayoutRhythm(input: {
   wageType: string;
-  workOnlyRhythm: PayoutRhythm | null | undefined;
+  workRatesEnabled?: boolean;
+  workRhythm: PayoutRhythm | null | undefined;
 }): SelectablePayoutRhythm {
-  if (input.wageType === 'daily') return 'daily';
   if (input.wageType === 'monthly') return 'monthly';
-  const workOnly = input.workOnlyRhythm;
-  // Eski «oyda ikki marta» — oyda bir marta.
-  if (workOnly === 'semi_monthly') return 'monthly';
-  // Sozlanmagan korxona — haftada bir marta (backend bilan bir xil).
-  return workOnly && workOnly !== 'on_demand' ? workOnly : 'weekly';
+  return normalizeWorkRhythm(input.workRhythm);
 }
 
 const DAY_KEY = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -134,7 +213,7 @@ export function previousPayoutDay(
 /**
  * Shu to'lov qaysi KUNGACHA bo'lgan ish uchun — backend
  * `payoutPeriodEndDay` ning ko'zgusi. Oylikda o'tgan oy oxiri,
- * haftalikda kecha, kunlikda `null`.
+ * haftalikda o'tgan yakshanba (hafta dushanba–yakshanba), kunlikda `null`.
  */
 export function payoutPeriodEndDay(
   rhythm: PayoutRhythm,
@@ -143,7 +222,8 @@ export function payoutPeriodEndDay(
   const p = parts(dayKey);
   if (!p) return null;
   if (rhythm === 'daily') return null;
-  if (rhythm === 'weekly') return addDayKey(dayKey, -1);
+  // Hafta — dushanba–yakshanba: to'lov o'zidan oldingi tugagan yakshanbagacha.
+  if (rhythm === 'weekly') return addDayKey(dayKey, -isoWeekdayOfKey(dayKey));
   return addDayKey(`${p.y}-${String(p.m).padStart(2, '0')}-01`, -1);
 }
 

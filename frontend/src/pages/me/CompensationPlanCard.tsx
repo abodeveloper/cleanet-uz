@@ -1,6 +1,5 @@
 import {
   Briefcase,
-  CalendarClock,
   CalendarDays,
   Coins,
   Headphones,
@@ -31,6 +30,8 @@ import {
 import { todayIso } from '@/modules/payroll/open-period';
 import { PayStructureBadge } from '@/components/payroll/PayStructureBadge';
 import { BaseRateHistoryBlock } from '@/components/payroll/BaseRateHistoryBlock';
+import { WorkRateHistoryBlock } from '@/components/payroll/WorkRateHistoryBlock';
+import { UpcomingPlanChange } from '@/components/payroll/UpcomingPlanChange';
 
 const WORK_ICONS: Record<PlanWorkKind, LucideIcon> = {
   percent: Percent,
@@ -209,16 +210,19 @@ export function CompensationPlanCard({
   const shownWage = activeState?.wageType ?? r.wageType;
   const shownAmount =
     activeState?.amount ??
-    (r.wageType === 'daily' ? r.dailyRate : r.baseMonthly);
+    (r.wageType === 'daily' || r.wageType === 'daily_fixed' ? r.dailyRate : r.baseMonthly);
+  const perDay = shownWage === 'daily' || shownWage === 'daily_fixed';
   const baseLabel = workOnly
     ? t('myPay.planBaseNone')
-    : shownWage === 'daily'
-      ? t('myPay.planBaseDaily')
-      : t('myPay.planBaseMonthly');
+    : shownWage === 'daily_fixed'
+      ? t('myPay.planBaseDailyFixed')
+      : shownWage === 'daily'
+        ? t('myPay.planBaseDaily')
+        : t('myPay.planBaseMonthly');
   const baseValue =
     workOnly || shownAmount <= 0 ? null : formatMoney(shownAmount);
   const baseSuffix =
-    shownWage === 'daily' ? t('myPay.planPerDay') : t('myPay.planPerMonth');
+    perDay ? t('myPay.planPerDay') : t('myPay.planPerMonth');
   const baseDisplay = workOnly
     ? t('myPay.planBaseNoneValue')
     : (baseValue ?? '—');
@@ -430,30 +434,12 @@ export function CompensationPlanCard({
           </div>
         ) : null}
 
-        {/* KELAJAKDAGI o'zgarish — hali boshlanmagan («keyingi oydan»).
-            Tarix bloki ichida ham bor, lekin yopiq turadi: bu esa hozir
-            amaldagi summaning yonida turishi kerak, aks holda rahbar
-            kiritib qo'ygan oshirish e'tibordan chetda qolardi. */}
-        {upcoming ? (
-          <div className="flex gap-2.5 rounded-xl bg-amber-500/10 px-3.5 py-3 text-xs leading-relaxed text-amber-900 ring-1 ring-amber-500/25 dark:text-amber-100">
-            <CalendarClock className="mt-0.5 size-3.5 shrink-0 opacity-80" />
-            <span className="min-w-0">
-              {t('compensationPlan.history.upcoming', {
-                date: formatDateAbsolute(upcoming.effectiveFrom),
-                rate:
-                  upcoming.to.wageType === 'none'
-                    ? t('compensationPlan.history.workOnly')
-                    : `${
-                        upcoming.to.wageType === 'daily'
-                          ? t('compensationPlan.history.daily')
-                          : t('compensationPlan.history.monthly')
-                      } ${formatMoney(upcoming.to.amount)}`,
-              })}
-            </span>
-          </div>
-        ) : null}
+        {/* KELAJAKDAGI shart — asosiy maosh va ish tarifi BITTA blokda,
+            kun bo'yicha, bitta «Bekor qilish» bilan (`UpcomingPlanChange`). */}
+        <UpcomingPlanChange workerId={plan?.workerId} baseRates={baseRates} plan={plan} />
 
         <BaseRateHistoryBlock rows={baseRates} />
+        <WorkRateHistoryBlock workerId={plan?.workerId} hideUpcoming />
 
         {rates.length > 0 ? (
           <div className="space-y-2.5 rounded-2xl bg-muted/25 px-3.5 py-3.5 ring-1 ring-border/40">

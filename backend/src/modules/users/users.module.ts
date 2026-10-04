@@ -8,10 +8,12 @@ import { AuthModule } from '../auth/auth.module';
 import { PayrollModule } from '../payroll/payroll.module';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
+import { EmploymentService } from './employment.service';
+import { EmploymentPeriod } from '../../entities/employment-period.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, Company, CompensationPlan]),
+    TypeOrmModule.forFeature([User, Company, CompensationPlan, EmploymentPeriod]),
     AuthModule,
     SecurityAuditModule,
     // Rol o'zgarishi ish tariflarini o'chirib yuborishi mumkin — o'shanda
@@ -21,7 +23,7 @@ import { UsersService } from './users.service';
     PayrollModule,
   ],
   controllers: [UsersController],
-  providers: [UsersService],
-  exports: [UsersService],
+  providers: [UsersService, EmploymentService],
+  exports: [UsersService, EmploymentService],
 })
 export class UsersModule {}

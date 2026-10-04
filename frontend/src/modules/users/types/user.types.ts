@@ -19,4 +19,10 @@ export interface UserItem {
   createdAt: string;
   /** Ish haqi rejasi turi — reja yo‘q bo‘lsa null. */
   payStructure?: UserPayStructure | null;
+  /**
+   * Ishdan ketgan kun (oxirgi ish kuni) — ochiq ish davri yo'q bo'lsa.
+   * Bloklashdan ALOHIDA: bloklangan xodim ishlayotgan bo'lishi mumkin.
+   * Faqat ro'yxatda keladi.
+   */
+  leftOn?: string | null;
 }

@@ -10,10 +10,7 @@ describe('compensation workRatesEnabled', () => {
     join(__dirname, '../../entities/compensation-plan.entity.ts'),
     'utf8',
   );
-  const service = readFileSync(
-    join(__dirname, 'payroll.service.ts'),
-    'utf8',
-  );
+  const service = readFileSync(join(__dirname, 'payroll.service.ts'), 'utf8');
 
   it('entity da work_rates_enabled bor', () => {
     expect(entity).toContain("name: 'work_rates_enabled'");

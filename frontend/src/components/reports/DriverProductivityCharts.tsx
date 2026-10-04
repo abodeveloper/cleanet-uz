@@ -34,6 +34,8 @@ interface DriverProductivityChartsProps {
   workerId?: string | 'me';
   range?: DateRangeParams;
   linkOrders?: boolean;
+  /** Pul ko'rsatkichlari — xodimning o'z «Natijalarim → Statistika» sahifasida yo'q (pul «Hisobim» da). */
+  withPay?: boolean;
 }
 
 export function DriverProductivityCharts({
@@ -42,6 +44,7 @@ export function DriverProductivityCharts({
   workerId,
   range,
   linkOrders = true,
+  withPay = true,
 }: DriverProductivityChartsProps) {
   const { t } = useTranslation();
   const { formatDate } = useFormatDate();
@@ -99,26 +102,28 @@ export function DriverProductivityCharts({
           )}
         </ChartCard>
 
-        <ChartCard
-          title={t('myReports.dailyEarnedTitle')}
-          subtitle={t('myReports.dailyEarnedSub', {
-            total: formatMoney(totalEarned),
-          })}
-        >
-          {earnedTrend.some((p) => p.value > 0) ? (
-            <TrendChart
-              data={earnedTrend}
-              colorVar="var(--c4)"
-              formatValue={(n) => formatMoney(n)}
-              formatLabel={(s) => s.slice(5)}
-            />
-          ) : (
-            <ChartEmpty label={t('reports.empty')} />
-          )}
-          <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-            {t('myReports.completedOnlyPayHint')}
-          </p>
-        </ChartCard>
+        {withPay ? (
+          <ChartCard
+            title={t('myReports.dailyEarnedTitle')}
+            subtitle={t('myReports.dailyEarnedSub', {
+              total: formatMoney(totalEarned),
+            })}
+          >
+            {earnedTrend.some((p) => p.value > 0) ? (
+              <TrendChart
+                data={earnedTrend}
+                colorVar="var(--c4)"
+                formatValue={(n) => formatMoney(n)}
+                formatLabel={(s) => s.slice(5)}
+              />
+            ) : (
+              <ChartEmpty label={t('reports.empty')} />
+            )}
+            <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+              {t('myReports.completedOnlyPayHint')}
+            </p>
+          </ChartCard>
+        ) : null}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -180,9 +185,11 @@ export function DriverProductivityCharts({
                       <TableHead className="text-right">
                         {t('reports.workforce.compareTrips')}
                       </TableHead>
-                      <TableHead className="text-right">
-                        {t('myReports.earned')}
-                      </TableHead>
+                      {withPay ? (
+                        <TableHead className="text-right">
+                          {t('myReports.earned')}
+                        </TableHead>
+                      ) : null}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -217,11 +224,13 @@ export function DriverProductivityCharts({
                         <TableCell className="text-right tabular-nums">
                           {d.count}
                         </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {Number(d.earned ?? 0) > 0
-                            ? formatMoney(d.earned ?? 0)
-                            : '—'}
-                        </TableCell>
+                        {withPay ? (
+                          <TableCell className="text-right tabular-nums">
+                            {Number(d.earned ?? 0) > 0
+                              ? formatMoney(d.earned ?? 0)
+                              : '—'}
+                          </TableCell>
+                        ) : null}
                       </TableRow>
                     ))}
                   </TableBody>

@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import {
   Copy,
   ExternalLink,
+  MessageSquare,
+  Send,
   Pencil,
   RefreshCw,
+  Share2,
   X,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
@@ -18,18 +21,43 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { ConfirmDialog } from '@/components/common';
+import { ConfirmDialog, InfoCallout } from '@/components/common';
 import {
   ClickLogo,
   PaymeLogo,
 } from '@/components/subscription/payment-method-logos';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCancelAdvance } from '@/modules/payments';
-import { useOrderClickCheckout } from '@/modules/company-click';
+import {
+  buildSmsPayLink,
+  useOrderClickCheckout,
+} from '@/modules/company-click';
 import { useCompanyBranding } from '@/modules/companies/hooks/useCompanyBranding';
 import { formatMoney, cn } from '@/lib/utils';
 
 type OnlineProvider = 'click' | 'payme';
+
+/**
+ * Telefon/planshetda `my.click.uz` havolasi brauzerda emas, Click ILOVASIDA
+ * ochiladi (Universal/App Link) — ya'ni haydovchining o'z akkauntida.
+ * Brauzerga buni taqiqlab bo'lmaydi, shuning uchun ogohlantiramiz.
+ * Kompyuterda ilova yo'q — izoh ortiqcha.
+ */
+function isTouchDevice(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(pointer: coarse)').matches === true
+  );
+}
+
+/**
+ * `navigator.share` faqat HTTPS'da va hamma brauzerda emas (Telegram ichki
+ * brauzeri, http orqali ochilgan sahifa). Shuning uchun tugma doim turadi —
+ * ulashish bo'lmasa Telegram/SMS tanlovi chiqadi.
+ */
+function canShare(): boolean {
+  return typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+}
 
 type LinkProps = {
   paymentUrl: string;
@@ -47,6 +75,8 @@ type LinkProps = {
    * «Summani o‘zgartirish / Bekor» ustma-ust (tor ekran).
    */
   compact?: boolean;
+  /** Mijoz raqami — SMS havolani to'g'ridan-to'g'ri unga tayyorlaydi. */
+  customerPhone?: string | null;
   /** Havola o‘zgarganda yoki bekor qilinganda (dialogni yopish uchun). */
   onLinkSettled?: (
     next: { paymentUrl: string; amount: string; paymentId: string } | null,
@@ -67,6 +97,7 @@ export function ClickPayLinkBlock({
   asAdvance,
   createdAt,
   compact = false,
+  customerPhone,
   onLinkSettled,
 }: LinkProps) {
   const { t } = useTranslation();
@@ -121,6 +152,21 @@ export function ClickPayLinkBlock({
       appToast.success('payment.clickOnline.linkCopied');
     } catch {
       appToast.error(t('payment.clickOnline.linkCopyFailed'));
+    }
+  };
+
+  const [shareFallback, setShareFallback] = useState(false);
+  const smsLink = buildSmsPayLink(customerPhone, url);
+
+  const share = async () => {
+    if (!canShare()) {
+      setShareFallback((v) => !v);
+      return;
+    }
+    try {
+      await navigator.share({ url });
+    } catch {
+      // Foydalanuvchi oynani yopdi — xato emas.
     }
   };
 
@@ -231,6 +277,69 @@ export function ClickPayLinkBlock({
           <Copy className="size-3.5" />
           {t('payment.clickOnline.copyLink')}
         </Button>
+        {smsLink ? (
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            className={actionBtn}
+            asChild
+          >
+            <a href={smsLink}>
+              <MessageSquare className="size-3.5" />
+              {t('payment.clickOnline.smsToCustomer', {
+                phone: customerPhone ?? "",
+              })}
+            </a>
+          </Button>
+        ) : null}
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className={actionBtn}
+          onClick={() => void share()}
+        >
+          <Share2 className="size-3.5" />
+          {t('payment.clickOnline.shareLink')}
+        </Button>
+        {shareFallback ? (
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className={actionBtn}
+              asChild
+            >
+              <a
+                href={`https://t.me/share/url?url=${encodeURIComponent(url)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Send className="size-3.5" />
+                {t('payment.clickOnline.shareTelegram')}
+              </a>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className={actionBtn}
+              asChild
+            >
+              <a href={`sms:?&body=${encodeURIComponent(url)}`}>
+                <MessageSquare className="size-3.5" />
+                {t('payment.clickOnline.shareSms')}
+              </a>
+            </Button>
+          </div>
+        ) : null}
+        {isTouchDevice() ? (
+          <InfoCallout tone="warning">
+            {t('payment.clickOnline.ownAppWarning')}
+          </InfoCallout>
+        ) : null}
         <Button
           type="button"
           variant="outline"
@@ -349,6 +458,7 @@ type TriggerProps = {
   paymentId?: string;
   orderId?: string;
   asAdvance?: boolean;
+  customerPhone?: string | null;
 };
 
 /**
@@ -364,6 +474,7 @@ export function PendingClickPayTrigger({
   paymentId,
   orderId,
   asAdvance = true,
+  customerPhone,
 }: TriggerProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -429,6 +540,7 @@ export function PendingClickPayTrigger({
               paymentId={paymentId}
               orderId={orderId}
               asAdvance={asAdvance}
+              customerPhone={customerPhone}
               compact
               onLinkSettled={(next) => {
                 if (!next) setOpen(false);

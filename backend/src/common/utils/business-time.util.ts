@@ -147,3 +147,8 @@ export function businessDateTimeLabel(
   const bd = toBusiness(date);
   return `${bd.getUTCDate()}-${UZ_MONTHS[bd.getUTCMonth()]} ${time}`;
 }
+
+// Biznes kuni kaliti (`YYYY-MM-DD`, Toshkent) — sana ustunlari bilan solishtirish uchun.
+export function businessDayKeyOf(date: Date): string {
+  return new Date(date.getTime() + BUSINESS_OFFSET_MS).toISOString().slice(0, 10);
+}

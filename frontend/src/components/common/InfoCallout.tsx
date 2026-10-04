@@ -1,5 +1,6 @@
 import { Info, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useInDialog } from '@/components/ui/dialog';
 
 type InfoCalloutTone = 'info' | 'warning' | 'primary';
 
@@ -40,6 +41,11 @@ const TONE: Record<
 /**
  * Sozlamalar va forma ichidagi qisqa izoh / ogohlantirish.
  * Ikonka chipli — `SectionHeader` bilan bir xil tilda.
+ *
+ * OYNA ICHIDA o'zi IXCHAM (`useInDialog`): kichik ikonka, kichik shrift,
+ * soyasiz. Sahifadagi o'lcham oyna ichida kattalik qilar va yonidagi
+ * tanlov kartalari bilan diqqat uchun kurashardi (foydalanuvchi
+ * ko'rsatgan). `size` bilan majburan tanlash mumkin.
  */
 export function InfoCallout({
   tone = 'info',
@@ -47,13 +53,17 @@ export function InfoCallout({
   title,
   children,
   className,
+  size,
 }: {
   tone?: InfoCalloutTone;
   icon?: LucideIcon;
   title?: string;
   children: React.ReactNode;
   className?: string;
+  size?: 'default' | 'sm';
 }) {
+  const inDialog = useInDialog();
+  const sm = (size ?? (inDialog ? 'sm' : 'default')) === 'sm';
   const v = TONE[tone];
   const Icon = icon ?? v.Icon;
   // Sarlavhasiz qisqa matn — ikonka matn bilan vertikal markazda
@@ -65,31 +75,37 @@ export function InfoCallout({
     <div
       role="note"
       className={cn(
-        'flex gap-3 rounded-xl border px-3.5 py-3.5',
+        'flex rounded-xl border',
+        sm ? 'gap-2.5 px-3 py-2.5' : 'gap-3 px-3.5 py-3.5',
         compact ? 'items-center' : 'items-start',
         v.shell,
+        // Oynada karta soyasi yo'q — u yerda hamma narsa tekis panel.
+        sm && tone === 'info' && 'border-border/60 bg-muted/30 shadow-none dark:bg-white/4',
         className,
       )}
     >
       <span
         className={cn(
-          'flex size-8 shrink-0 items-center justify-center rounded-lg',
-          !compact && 'mt-0.5',
+          'flex shrink-0 items-center justify-center',
+          sm ? 'size-6 rounded-md' : 'size-8 rounded-lg',
+          !compact && (sm ? 'mt-px' : 'mt-0.5'),
           v.iconWrap,
         )}
         aria-hidden
       >
-        <Icon className="size-4" strokeWidth={1.75} />
+        <Icon className={sm ? 'size-3.5' : 'size-4'} strokeWidth={1.75} />
       </span>
       <div
         className={cn(
           'min-w-0 flex-1 space-y-1.5 text-xs leading-relaxed',
-          compact && 'text-sm',
+          compact && !sm && 'text-sm',
           v.text,
         )}
       >
         {title ? (
-          <p className={cn('text-sm font-medium leading-snug', v.title)}>{title}</p>
+          <p className={cn(sm ? 'text-xs' : 'text-sm', 'font-medium leading-snug', v.title)}>
+            {title}
+          </p>
         ) : null}
         {typeof children === 'string' || typeof children === 'number' ? (
           <p>{children}</p>

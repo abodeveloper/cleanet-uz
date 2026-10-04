@@ -87,7 +87,7 @@ describe('hisob sahifasi maosh shartini ko‘rsatadi', () => {
     expect(read('src/components/payroll/AccountStatementView.tsx')).toContain('<AccountPlanCard');
     // Xodim sahifasidagi AYNAN o'sha tarif kartasi — ikki xil ko'rinish yo'q.
     expect(read('src/components/payroll/AccountPlanCard.tsx')).toContain('<CompensationPlanCard');
-    expect(read('src/pages/EmployeeAccountDetailPage.tsx')).toContain('plan={plan}');
+    expect(read('src/components/payroll/EmployeeAccountPanel.tsx')).toContain('plan={plan}');
     expect(read('src/pages/me/MyAccountSelfPage.tsx')).toContain('plan={plan}');
     expect(read('../mobile/src/features/payroll/AccountStatementList.tsx')).toContain('payTermsLines(');
     expect(read('../mobile/app/my-account.tsx')).toContain('plan={plan}');

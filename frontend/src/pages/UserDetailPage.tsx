@@ -11,6 +11,7 @@ import {
   CircleCheck,
   Hash,
   IdCard,
+  LogOut,
   MoreHorizontal,
   Pencil,
   Phone,
@@ -20,6 +21,7 @@ import {
   Trash2,
   User,
   UserCog,
+  UserPlus,
   Wallet,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -29,6 +31,9 @@ import {
   useUpdateUser,
   useDeleteUser,
   useToggleUserActive,
+  useEmployment,
+  currentPeriod,
+  lastEndedPeriod,
   formatPresenceLabel,
   type UpdateUserFormData,
   type UserItem,
@@ -43,22 +48,24 @@ import {
   UserAvatar,
   PresenceDot,
   TelegramLinkCell,
-  ListLoadingState,
   segmentTabsShell,
   segmentTabsList,
   segmentTabsTrigger,
 } from "@/components/common";
 import { CompensationPlanDialog } from "@/components/payroll/CompensationPlanDialog";
 import { PayStructureBadge } from "@/components/payroll/PayStructureBadge";
-import { WorkerActivityDaysCard } from "@/components/payroll/WorkerActivityDaysCard";
-import { CompensationPlanCard } from "@/pages/me/CompensationPlanCard";
+import {
+  EmploymentCard,
+  type EmploymentAction,
+} from "@/components/users/EmploymentCard";
 import {
   resolvePayStructure,
-  useBaseRateHistory,
   useCompensationPlan,
 } from "@/modules/payroll";
 import { MetricCard } from "@/pages/dashboard/_components";
 import { useUrlTabs } from "@/hooks/useUrlTabs";
+import { EmployeeAccountPanel } from "@/components/payroll/EmployeeAccountPanel";
+import { WorkerResultsPanel } from "@/components/reports/WorkerResultsPanel";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -78,7 +85,6 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuthStore } from "@/stores/auth-store";
-import { canAccessWorkforceReports } from "@/lib/role-access";
 import { getErrorMessage } from "@/lib/app-toast";
 import { formatPhoneOrDash } from "@/lib/phone";
 import { roleToneClass } from "@/lib/role-tone";
@@ -86,9 +92,19 @@ import { cn, formatMoney } from "@/lib/utils";
 import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 
-const BASE_TABS = ["profile", "pay", "activity"] as const;
-const ALL_TABS = ["profile", "pay", "activity", "telephony"] as const;
+/**
+ * Xodim kartasi — bitta xodim = bitta sahifa. Tablar xodimning O'Z menyusini
+ * takrorlaydi: «Hisob» = uning «Hisobim» sahifasi, «Natijalar» =
+ * «Natijalarim». Ilgari rahbar bitta xodim uchun uch sahifa orasida sakrardi
+ * (bu yer, «Xodim hisoblari → xodim», «Hisobotlar → Xodimlar → xodim»),
+ * tarif ikki joyda, pul ikki joyda turardi; eski manzillar shu tablarga
+ * yo'naltiriladi. Tab ROLGA qarab: kassir hisob va natijani, menejer faqat
+ * natijani ko'radi (`/users` ro'yxati esa faqat rahbarda).
+ */
+const ALL_TABS = ["profile", "account", "results", "telephony"] as const;
 type UserTab = (typeof ALL_TABS)[number];
+/** Eski `?tab=` qiymatlari (xatcho'p, bildirishnoma). */
+const TAB_ALIASES: Record<string, UserTab> = { pay: "account", activity: "results" };
 /** Ish haqi alohida forma emas — faqat kompensatsiya rejasi. */
 type EditScope = "profile" | "telephony";
 
@@ -184,32 +200,51 @@ function MetricValue({
 
 export function UserDetailPage() {
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatDate();
+  const { formatDateTime, formatDateAbsolute } = useFormatDate();
   const { roles, creatableRoleOptions } = useLabels();
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const currentUser = useAuthStore((s) => s.user);
   const telephonyEnabled = useTelephonyEnabled();
-  const canOpenWorkforceStats = canAccessWorkforceReports(currentUser?.role);
   const { data: user, isLoading, error } = useUser(id);
-  const { data: plan, isLoading: planLoading } = useCompensationPlan(id);
-  // Tarif TARIXI — «nimadan nimaga va qachondan». Ilgari u faqat
-  // tahrir oynasining ichida ko'rinardi.
-  const rateHistory = useBaseRateHistory(id);
+  const role = currentUser?.role;
+  const isAdmin = role === "company_admin";
+  // Pulni rahbar va kassir ko'radi; menejer — faqat ish natijasini.
+  const canSeePay = isAdmin || role === "cashier";
+  const { data: plan } = useCompensationPlan(canSeePay ? id : undefined);
   const updateUser = useUpdateUser(id ?? "");
   const deleteUser = useDeleteUser();
   const toggleActive = useToggleUserActive();
 
   const allowedTabs = useMemo(
-    () => (telephonyEnabled ? ALL_TABS : BASE_TABS),
-    [telephonyEnabled],
+    () =>
+      ALL_TABS.filter((tb) =>
+        tb === "profile"
+          ? isAdmin
+          : tb === "account"
+            ? canSeePay
+            : tb === "telephony"
+              ? isAdmin && telephonyEnabled
+              : true,
+      ),
+    [isAdmin, canSeePay, telephonyEnabled],
   );
-  const [tab, setTab] = useUrlTabs("tab", allowedTabs, "profile");
+  const [tab, setTab] = useUrlTabs(
+    "tab",
+    allowedTabs,
+    isAdmin ? "profile" : canSeePay ? "account" : "results",
+    TAB_ALIASES,
+  );
+  // «Orqaga» — kim qayerdan kelgan bo'lsa o'sha ro'yxatga.
+  const backTo = isAdmin ? "/users" : canSeePay ? "/payroll/accounts" : "/reports/workforce";
 
   const [editScope, setEditScope] = useState<EditScope | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
+  const [employmentAction, setEmploymentAction] =
+    useState<EmploymentAction | null>(null);
+  const employment = useEmployment(isAdmin ? id : undefined);
 
   const form = useForm<UpdateUserFormData>({
     resolver: zodResolver(updateUserSchema),
@@ -275,7 +310,7 @@ export function UserDetailPage() {
           message={getErrorMessage(error) ?? t("users.empty.title")}
         />
         <Button variant="outline" asChild>
-          <Link to="/users">
+          <Link to={backTo}>
             <ArrowLeft size={16} />
             {t("common.actions.back")}
           </Link>
@@ -307,9 +342,13 @@ export function UserDetailPage() {
   } else if (workOnly) {
     payAmountSub = t("users.detail.payWorkOnlySub");
     payTone = "amber";
-  } else if (resolved?.wageType === "daily") {
+  } else if (resolved?.wageType === "daily" || resolved?.wageType === "daily_fixed") {
     if (resolved.dailyRate > 0) {
-      payAmountSub = `${formatMoney(resolved.dailyRate)} · ${t("users.detail.payDailySub")}`;
+      payAmountSub = `${formatMoney(resolved.dailyRate)} · ${t(
+        resolved.wageType === "daily_fixed"
+          ? "users.detail.payDailyFixedSub"
+          : "users.detail.payDailySub",
+      )}`;
       payTone = baseOnly ? "blue" : "teal";
     } else {
       payAmountSub = t("users.detail.payAmountUnset");
@@ -334,6 +373,7 @@ export function UserDetailPage() {
         icon={UserCog}
         action={
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+            {isAdmin ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="w-full gap-2 sm:w-auto">
@@ -353,19 +393,32 @@ export function UserDetailPage() {
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => {
-                    setTab("pay");
+                    setTab("account");
                     setPlanOpen(true);
                   }}
                 >
                   <Wallet className="size-4" />
                   {t("compensationPlan.open")}
                 </DropdownMenuItem>
-                {canOpenWorkforceStats ? (
-                  <DropdownMenuItem asChild>
-                    <Link to={`/reports/workforce/${user.id}`}>
-                      <ChartColumn className="size-4" />
-                      {t("users.tabs.openWorkforceStats")}
-                    </Link>
+                {!isSelf && employment.data ? (
+                  // Ishdan bo'shatish — oylikni to'xtatadi va bloklaydi;
+                  // bloklash esa faqat kirishni yopadi (quyida alohida).
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setTab("profile");
+                      setEmploymentAction(
+                        currentPeriod(employment.data) ? "terminate" : "rehire",
+                      );
+                    }}
+                  >
+                    {currentPeriod(employment.data) ? (
+                      <LogOut className="size-4" />
+                    ) : (
+                      <UserPlus className="size-4" />
+                    )}
+                    {currentPeriod(employment.data)
+                      ? t("users.employment.terminate")
+                      : t("users.employment.rehire")}
                   </DropdownMenuItem>
                 ) : null}
                 {!isSelf ? (
@@ -394,8 +447,9 @@ export function UserDetailPage() {
                 ) : null}
               </DropdownMenuContent>
             </DropdownMenu>
+            ) : null}
             <Button variant="outline" className="w-full gap-2 sm:w-auto" asChild>
-              <Link to="/users">
+              <Link to={backTo}>
                 <ArrowLeft size={16} />
                 {t("common.actions.back")}
               </Link>
@@ -467,7 +521,12 @@ export function UserDetailPage() {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4">
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-3 min-[480px]:grid-cols-2",
+          canSeePay ? "xl:grid-cols-4" : "xl:grid-cols-3",
+        )}
+      >
         <MetricCard
           icon={Briefcase}
           label={t("common.fields.role")}
@@ -496,6 +555,7 @@ export function UserDetailPage() {
           tone={user.isActive ? "green" : "red"}
           className="min-w-0 shadow-(--shadow-card)"
         />
+        {canSeePay ? (
         <MetricCard
           icon={Wallet}
           label={t("users.detail.payTypeLabel")}
@@ -509,9 +569,10 @@ export function UserDetailPage() {
           sub={payAmountSub}
           hint={t("users.detail.payTypeHint")}
           tone={payTone}
-          onClick={() => setTab("pay")}
+          onClick={() => setTab("account")}
           className="min-w-0 shadow-(--shadow-card)"
         />
+        ) : null}
         <MetricCard
           icon={CircleCheck}
           label={t("users.presence.column")}
@@ -533,7 +594,19 @@ export function UserDetailPage() {
         />
       </div>
 
-      {!user.isActive ? (
+      {/* Ishdan ketgani — bloklanganidan ALOHIDA holat (oylik to'xtagan). */}
+      {employment.data && !currentPeriod(employment.data) ? (
+        <Alert>
+          <LogOut className="size-4" />
+          <AlertDescription>
+            {t("users.employment.leftBanner", {
+              date: formatDateAbsolute(
+                lastEndedPeriod(employment.data)?.endedOn ?? "",
+              ),
+            })}
+          </AlertDescription>
+        </Alert>
+      ) : !user.isActive ? (
         <Alert variant="destructive">
           <Ban className="size-4" />
           <AlertDescription>{t("users.detail.blockedBanner")}</AlertDescription>
@@ -545,21 +618,26 @@ export function UserDetailPage() {
         onValueChange={(v) => setTab(v as UserTab)}
         className="min-w-0"
       >
-        <div className={cn(segmentTabsShell, "overflow-hidden")}>
+        {/* Bitta tab (menejer — faqat «Natijalar») — tab paneli ortiqcha. */}
+        <div className={cn(segmentTabsShell, "overflow-hidden", allowedTabs.length < 2 && "hidden")}>
           <TabsList className={segmentTabsList}>
-            <TabsTrigger value="profile" className={segmentTabsTrigger}>
-              <IdCard className="size-4 shrink-0" />
-              <span className="truncate">{t("users.tabs.profile")}</span>
+            {isAdmin ? (
+              <TabsTrigger value="profile" className={segmentTabsTrigger}>
+                <IdCard className="size-4 shrink-0" />
+                <span className="truncate">{t("users.tabs.profile")}</span>
+              </TabsTrigger>
+            ) : null}
+            {canSeePay ? (
+              <TabsTrigger value="account" className={segmentTabsTrigger}>
+                <Wallet className="size-4 shrink-0" />
+                <span className="truncate">{t("users.tabs.account")}</span>
+              </TabsTrigger>
+            ) : null}
+            <TabsTrigger value="results" className={segmentTabsTrigger}>
+              <ChartColumn className="size-4 shrink-0" />
+              <span className="truncate">{t("users.tabs.results")}</span>
             </TabsTrigger>
-            <TabsTrigger value="pay" className={segmentTabsTrigger}>
-              <Wallet className="size-4 shrink-0" />
-              <span className="truncate">{t("users.tabs.pay")}</span>
-            </TabsTrigger>
-            <TabsTrigger value="activity" className={segmentTabsTrigger}>
-              <Calendar className="size-4 shrink-0" />
-              <span className="truncate">{t("users.tabs.activity")}</span>
-            </TabsTrigger>
-            {telephonyEnabled ? (
+            {isAdmin && telephonyEnabled ? (
               <TabsTrigger value="telephony" className={segmentTabsTrigger}>
                 <PhoneCall className="size-4 shrink-0" />
                 <span className="truncate">{t("users.tabs.telephony")}</span>
@@ -654,68 +732,26 @@ export function UserDetailPage() {
               />
             </CardContent>
           </Card>
-        </TabsContent>
-
-        <TabsContent value="pay" className="mt-4 min-w-0 space-y-4">
-          {planLoading ? (
-            <ListLoadingState rows={1} variant="cards" />
-          ) : (
-            <CompensationPlanCard
-              plan={plan}
-              baseRates={rateHistory.data?.rates}
-              roleLabel={roleLabel}
-              title={t("users.tabs.pay")}
-              hint={t("users.tabs.payHint")}
-              className="shadow-(--shadow-card)"
-              actions={
-                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full sm:w-auto"
-                    asChild
-                  >
-                    <Link to={`/payroll/accounts/${user.id}`}>
-                      <IdCard className="size-4" />
-                      {t("users.tabs.openAccount")}
-                    </Link>
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="w-full sm:w-auto"
-                    onClick={() => setPlanOpen(true)}
-                  >
-                    <Briefcase className="size-4" />
-                    {t("compensationPlan.edit")}
-                  </Button>
-                </div>
-              }
-            />
-          )}
-        </TabsContent>
-
-        <TabsContent value="activity" className="mt-4 min-w-0">
-          <WorkerActivityDaysCard
+          <EmploymentCard
             workerId={user.id}
-            actions={
-              canOpenWorkforceStats ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0"
-                  asChild
-                >
-                  <Link to={`/reports/workforce/${user.id}`}>
-                    <ChartColumn className="size-4" />
-                    {t("users.tabs.openWorkforceStats")}
-                  </Link>
-                </Button>
-              ) : null
-            }
+            canManage={!isSelf}
+            action={employmentAction}
+            onActionChange={setEmploymentAction}
+            className="mt-4 shadow-(--shadow-card)"
           />
         </TabsContent>
 
-        {telephonyEnabled ? (
+        {canSeePay ? (
+          <TabsContent value="account" className="mt-4 min-w-0">
+            <EmployeeAccountPanel workerId={user.id} />
+          </TabsContent>
+        ) : null}
+
+        <TabsContent value="results" className="mt-4 min-w-0">
+          <WorkerResultsPanel workerId={user.id} />
+        </TabsContent>
+
+        {isAdmin && telephonyEnabled ? (
           <TabsContent value="telephony" className="mt-4 min-w-0">
             <Card className="overflow-hidden shadow-(--shadow-card)">
               <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-start sm:justify-between">
@@ -831,12 +867,16 @@ export function UserDetailPage() {
         isLoading={toggleActive.isPending}
       />
 
-      <CompensationPlanDialog
-        workerId={planOpen ? user.id : null}
-        workerName={user.fullName}
-        open={planOpen}
-        onOpenChange={setPlanOpen}
-      />
+      {/* Tarifni faqat rahbar o'zgartiradi — oyna yopiq holda ham sozlamalarni
+          so'raydi, kassir/menejerga chizilsa 403 berardi. */}
+      {isAdmin ? (
+        <CompensationPlanDialog
+          workerId={planOpen ? user.id : null}
+          workerName={user.fullName}
+          open={planOpen}
+          onOpenChange={setPlanOpen}
+        />
+      ) : null}
     </div>
   );
 }

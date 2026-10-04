@@ -29,8 +29,18 @@ brend bilan bir xil. Docker compose loyiha nomi ham `cleanet` (volume:
 ## Umumiy qoidalar
 - Clean Code + SOLID. Interfeys va foydalanuvchiga ko'rinadigan matnlar **doim o'zbekcha**.
 - Mavjud komponentlarni (Card/MetricCard/Table) qayta ishlat — yangi variant yaratma.
+- **Izoh / ogohlantirish — FAQAT `InfoCallout`** (`components/common`,
+  `tone`: `info` | `warning` | `primary`, ixtiyoriy `title` va `icon`).
+  Qo'lda sariq/havorang `<p>`/`<div>` chizma: 30 dan ortiq joyda har biri
+  o'z padding, burchak va rangi bilan turardi va bitta oynada ikki xil
+  ogohlantirish yonma-yon ko'rinardi. Ichida tugma/ro'yxat bor AMAL bloki
+  (topshirish, Click to'lov) izoh emas — u bundan mustasno. Guard:
+  `components/common/info-callout-usage.spec.ts`.
+  OYNA ichida `InfoCallout` o'zi IXCHAM (`useInDialog()` → kichik ikonka,
+  `text-xs`, soyasiz) — sahifa o'lchami oynada kattalik qilardi. Oynaga
+  alohida `className` bilan o'lcham berma; majburan kerak bo'lsa `size`.
 
-## AI yordamchi bilim bazasi ↔ kod sinxronligi (MUHIM)
+## AI yordamchi bilim bazasi ↔ kod sinxronligi
 
 `backend/src/modules/ai-assistant` — xodimga tizimni tushuntiruvchi ichki AI yordamchi.
 Bilim bazasi kod bilan sinxron bo'lishi SHART. Ikki qatlam:
@@ -54,9 +64,9 @@ QIZIL qiladi. Test aynan qaysi kod/marshrut yetishmayotganini ko'rsatadi.
 Tez tekshirish: `npm run test:knowledge`.
 
 **Retrieval:** semantik (Gemini embedding) + leksik gibrid. Model default
-`gemini-2.0-flash`; sifat uchun flash > flash-lite.
+`gemini-3.6-flash`; sifat uchun flash > flash-lite.
 
-## AI yordamchi sahifa lug'ati ↔ marshrutlar (MUHIM)
+## AI yordamchi sahifa lug'ati ↔ marshrutlar
 
 **Yagona haqiqat manbasi — foydalanuvchi MENYUSI** (`role-access.ts` →
 `getNavItems`). Mijoz uni har so'rovda `pages: [{href, label}]` bo'lib yuboradi
@@ -97,7 +107,7 @@ menyudagi har bir sahifa lug'atda bo'lsin.
 Ikkala guard ham `npm run build` (prebuild) va `npm test` da ishlaydi —
 sinxronlik buzilgan kod build'dan o'tmaydi.
 
-## Korxona sozlaydigan amal huquqlari (MUHIM)
+## Korxona sozlaydigan amal huquqlari
 
 Ba'zi amallarda rollar ro'yxati **korxona sozlamasidan** olinadi — turli
 korxonada ish turlicha taqsimlanadi (sexga qabulni birida qadoqlovchi, birida
@@ -191,7 +201,7 @@ huquq SOZLAMADAN keladi: bir xil huquqli yuvuvchi ikkala bo'limni ko'rar,
 sozlamada belgilangan qadoqlovchi esa bo'sh sahifaga tushib qolardi.
 Guard: `frontend/src/pages/warehouse-sections.spec.ts`.
 
-## Sozlanadigan «jismoniy joy» maydonlari (MUHIM)
+## Sozlanadigan «jismoniy joy» maydonlari
 
 Buyum uch nuqtada qo'lma-qo'l o'tadi va har birida «qayerga qo'yildi» so'raladi.
 Bu hamma korxonaga kerak emas, shuning uchun har maydonning rejimi sozlanadi:
@@ -207,7 +217,7 @@ o‘zi o‘chirishi yoki ixtiyoriy qilishi mumkin.
 - Javon raqami — `order_items.rack_number`, qadoqlash yakunida, **buyum** darajasida.
 - Ombor joyi — `orders.warehouse_location`, omborga joylashtirishda.
 
-### Joylar sxemasi — qadoqlash javoni va quritish joyi (MUHIM)
+### Joylar sxemasi — qadoqlash javoni va quritish joyi
 
 Ikkala sozlama BITTA modelni ulashadi va shuning uchun bitta faylda
 turadi (`slot-layouts.ts`): joy kodlari, bandlik, «sxemadan tashqarida»
@@ -303,7 +313,7 @@ Guardlar: `common/settings/slot-layouts.spec.ts` (backend) va
 joy kiritiladigan ekranlar `SlotPicker` qobig'ini ishlatishini tekshiradi;
 xom `Input` qo'yilsa odam yana erkin matn yozib, backend uni rad etardi).
 
-### Quritish joyi va sexdagi joy — CHIZIQLI + «tezkor uchun» (MUHIM)
+### Quritish joyi va sexdagi joy — CHIZIQLI + «tezkor uchun»
 
 Quritish joyi (`companies.drying_locations`) va sexdagi qabul joyi
 (`companies.intake_locations`) ham xuddi javon modeli bilan tanlanadi.
@@ -353,7 +363,7 @@ kamaytirilsa «F» hech qachon ko'rinmaydi, sozlamada esa nimadir bor deb
 o'ylatib turardi. Joyning O'ZIDAGI eski yozuvlar esa tegilmaydi (buyum
 jismonan o'sha yerda).
 
-### Ombor joylari — CHIZIQLI, tezkor belgisisiz (MUHIM)
+### Ombor joylari — CHIZIQLI, tezkor belgisisiz
 
 Ombor joyi (`companies.warehouse_locations`) ham chiziqli (A, B, C …),
 lekin **«tezkor uchun» belgisi YO'Q va bu ataylab**: tezkorlik ishning
@@ -412,7 +422,7 @@ Rejalashtirish oynasi taxmin bilan to'ldiriladi (operator mijoz bilan
 aynan shu sana haqida gaplashadi), lekin majburlanmaydi.
 Guard: `modules/orders/utils/warehouse-retrieval.spec.ts`.
 
-### Haydovchi bo'limlari — «Mashinada» IKKALA oqimda ham (MUHIM)
+### Haydovchi bo'limlari — «Mashinada» IKKALA oqimda ham
 
 Haydovchi bir reysda bir nechta buyurtmani yuklaydi, shuning uchun
 «yuklangan» va «hali yuklanmagan» bitta ro'yxatda turmasligi kerak —
@@ -433,7 +443,7 @@ OLINGAN (mijozga haydash kerak). «Yetkazishni boshlash» tugmasi faqat
 «Mashinada» da. Guardlar: `modules/orders/delivery-in-van.spec.ts`
 (backend), `pages/tasks/pickup-handover.spec.ts` (frontend).
 
-### Sexga TOPSHIRISH ham ikki tomonlama (MUHIM)
+### Sexga TOPSHIRISH ham ikki tomonlama
 
 Haydovchi «Sexga topshirish» bosgani bilan mas'uliyat O'TMAYDI — gilam
 hali mashinada yoki sex eshigida bo'lishi mumkin. Shuning uchun
@@ -457,7 +467,7 @@ gilam tizimda hech kimda qolmasdi.
 Guardlar: `modules/orders/pickup-handover.spec.ts` (backend),
 `pages/tasks/pickup-handover.spec.ts` (frontend + mobil).
 
-### Yetkazishdan QAYTGAN buyum (MUHIM)
+### Yetkazishdan QAYTGAN buyum
 
 **1. Qaytarish ham IKKI TOMONLAMA.** Sexdan chiqishda ikki tomon
 tasdiqlaydi (`workshop_dispatch_staff_at` + `workshop_dispatch_driver_at`),
@@ -550,7 +560,7 @@ qaraydi. Frontendda qaror BITTA joyda: `isOrderInWarehouse`
 (`modules/orders/utils/order-physical-state.ts`), `collectItemPhysical
 Locations` esa `orderStoredAt` ni qabul qilib shuni chaqiradi.
 
-### «BUYURTMA HOZIR QAYERDA» — statusdan ALOHIDA o'q (MUHIM)
+### «BUYURTMA HOZIR QAYERDA» — statusdan ALOHIDA o'q
 
 `status` keyingi QADAMNI aytadi, gilam jismonan qayerda turganini esa
 aytmaydi — va aytishi ham mumkin emas: bitta `ready_for_delivery` ostida
@@ -619,7 +629,7 @@ qaytib kelmaganini ham tekshiradi.
 DTO'da emas — `@IsNotEmpty` qo'ysang sozlama ishlamay qoladi. Frontend faqat
 ko'rsatadi/yashiradi (`lib/field-rules.ts`), qaror har doim serverda.
 
-## Sozlanadigan MUDDATLAR (MUHIM)
+## Sozlanadigan MUDDATLAR
 
 Vaqtga bog'liq raqamlar kodda qotib turmasin: quritish qancha davom etadi,
 eslatma qancha oldin keladi, tezkor buyurtma qancha kutadi — bularning
@@ -674,755 +684,121 @@ oynasi chegaralari (`MAX_REMINDER_LEAD_MINUTES` va h.k.), bruteforce
 oynasi/chegarasi (xavfsizlik), obuna ogohlantirish kunlari (platforma
 qoidasi), push token eskirishi, biznes vaqt mintaqasi.
 
-## Ish haqi davri — KUN chegarasi va tashib ketish (MUHIM)
-
-**Chegara — BIZNES KUNI (Toshkent), lahza emas.** Yagona manba:
-`common/utils/date-range.util.ts` → `businessDayEdge`, uni `parsePeriod`
-chaqiradi. Hisobotlardagi `resolveDateRange` ham shu ikki helper ustida
-(`startOfBusinessDay` / `endOfBusinessDay`) — ikkalasi bitta qoidaga
-bo'ysunadi.
-
-**Mijoz KALENDAR KUNINI yuboradi** (`2026-09-19`), `…T00:00:00` /
-`…T23:59:59` satrini EMAS. Ilgari shunday satr yuborilar, jarayon esa UTC da
-ishlagani uchun (`timezone.setup.ts`) chegara Toshkent yarim tuniga emas,
-ERTALABKI 05:00 ga tushardi. Oqibati to'rt joyda ko'rinardi: davr boshidagi
-00:00–05:00 ish kirmasdi, davr oxiridan keyingi 00:00–05:00 ish kirib ketardi,
-SALARY chiqimi (`spentAt = to`) bir kun keyinga yozilardi va ekranda oxirgi
-kun bir kun oldinga surilib ko'rinardi. Guardlar:
-`common/utils/business-day-edge.spec.ts` (backend) va
-`modules/payroll/period-boundary.spec.ts` (frontend — butun `frontend/src` da
-shu shakl qaytib kelmaganini tekshiradi).
-
-**Davr sanasi ekranda ham, qog'ozda ham ANIQ** — «Bugun/Ertaga» emas
-(`useFormatDate().formatDateAbsolute`). Nisbiy nom o'qilgan kunga bog'liq:
-imzolanadigan ro'yxatda «Davr: 1 sentabr — Ertaga» bo'lib chop etilgan qog'oz
-ertasiga qaysi kun haqida ekanini ayta olmaydi. Guard:
-`lib/format-date.absolute.spec.ts`.
-
-### Yopilgandan KEYIN tushgan haq yo'qolmaydi
-
-**O'zgaruvchi haq (m²/foiz) buyurtma YOPILGAN paytga bog'lanadi**
-(`ord.completedAt`), ish qilingan paytga emas: summa faqat o'shanda aniq
-bo'ladi. Shuning uchun yopish preview'ida (`includePaid = false`) so'rovda
-PASTKI CHEGARA ATAYLAB YO'Q — faqat `paidAt IS NULL` va
-`completedAt <= to`. Ya'ni qachondir o'tib ketgan, hali to'lanmagan ish
-keyingi yopishda o'zi tushadi. Uchala manbada ham shunday: yuvish/qadoqlash
-(`work_log.paidAt`), haydovchi (`pickup/deliveryPayrollId`), operator
-(`operatorPayrollId`). Bu ustunlarni yangi shox yozsang ham tekshir —
-ularsiz ish ikki marta to'lanadi.
-
-`includePaid = true` (ko'rish/hisobot) esa aksincha, qat'iy oyna:
-`completedAt BETWEEN from AND to`.
-
-**Yakunlanmagan buyurtma yopishga kirmaydi va bu KO'RSATILADI** —
-`getPendingCompletionStats` yopish ekranida «N ta buyurtmada ish bor, lekin
-hali yetkazilmagan» deb ogohlantiradi. Ogohlantirishni olib tashlama: aks
-holda odam yopgach haq qayerga ketganini bilmay qoladi.
-
-**Kunlik asosiy haq esa KUN bo'yicha va faqat BIR MARTA.** U buyurtma
-yopilishidan mustaqil (`collectDailyActivityDays` — yuvuvchida
-`work_log.completedAt`, haydovchida `pickedUpAt`/`deliveredAt`, operatorda
-`createdAt`), lekin `markDay` allaqachon yopilgan davr kunlarini o'tkazib
-yuboradi (`isBusinessDayCovered`) — ikki marta to'lamaslik uchun. Oqibati:
-kun yopilgandan KEYIN o'sha kunga birinchi ish yozuvi tushsa, o'sha kunning
-kunlik bazasi olinmay qoladi. Shu sababdan davr kun OXIRIDA yopiladi.
-
-### Xodim hisobi JONLI — yopish qoldiqni o'zgartirmaydi (MUHIM)
-
-Qoldiq = **tasdiqlangan + to'planmoqda + cho'ntak chiqim − berilgan**:
-
-```
-accrued  payroll_entries (FINALIZED) + payroll_adjustments
-pending  computeEmployeePay(yopilmagan oyna, includePaid = false)
-```
-
-**`pending` — formulaning TO'LA a'zosi, ko'rsatkich emas**
-(`payroll-math.ts` → `computeAccountBalance`). Ilgari qoldiq faqat
-YOPILGAN davrlardan yig'ilar, jarima esa (qayta yuvish, kechish, qo'lda)
-hodisa kunida darhol ayirilardi — ya'ni **minus bugun, plyus oy
-oxirida**. Kunlik ishlab kunlik oladigan xodimda bu ochiq yolg'on
-berardi: bugun ishladi-yu qoldiq 0 bo'lar, jarima olgan bo'lsa MANFIY
-chiqib «xodim qarzdor» deb turardi — holbuki kassir unga pul berishi
-kerak edi. Sahifada buning uzr banneri turardi («Avval hisoblang, keyin
-to'lang»).
-
-**Yopish endi qoldiqni O'ZGARTIRMAYDI** — u faqat `pending` ni `accrued`
-ga ko'chiradi (buxgalteriya muhri). Shuning uchun kassir yopishni
-kutmasdan istalgan kuni to'lay oladi va `employee_payments` ning avans
-mexanizmi oy oxirida o'zi hisob-kitob qiladi.
-
-**Oyna — `resolveOpenPeriod`:** oxirgi yopilgan **DAVR** ertasidan
-bugungacha — keyingi yopish aynan shu oraliqni muhrlaydi, ya'ni
-yopilgandan keyin qoldiq sakrab o'zgarmaydi. Hech narsa yopilmagan
-bo'lsa **O'TGAN oy boshidan** (joriy oy boshidan emas): aks holda har
-oyning 1-kuni, avtomatik yopish o'tgan oyni muhrlaguncha, o'tgan oyning
-asosiy maoshi qoldiqdan jimgina tushib qolardi. Undan uzoqqa ataylab
-bormaydi — tizimga ulanishdan oldingi oylarning maoshi allaqachon
-tashqarida to'langan pul. Yakka (`worker`) yopishlar oynani
-qisqartirmaydi va `isBusinessDayCovered` filtridan o'tadi.
-
-Ro'yxat va tafsilot BIR XIL oynadan oladi (`pendingByWorker`) — ikki
-joyda ikki oyna bo'lsa qoldiqlar bir-biriga to'g'ri kelmasdi. Tafsilotdagi
-ochiq formula ham `pending` ni ko'rsatadi (faqat noldan farqli bo'lsa),
-aks holda hadlarni qo'shgan odam qoldiqdan boshqa son olardi.
-
-Guard: `modules/payroll/live-balance.spec.ts`.
-
-**Ekranda — OYLIK KO'CHIRMA, buxgalteriya atamasi EMAS (MUHIM).** Xodim
-hisobi (web, xodimning o'z sahifasi, mobil) bank ko'chirmasi modelida:
-tepada bitta raqam («Bu xodimga beriladi»), ostida oy bo'yicha KUNMA-KUN
-qatorlar va har kun oxiridagi qoldiq. Ilgari bitta hisob uch xil
-ko'rinishda turardi — hamma vaqt uchun jamlangan kvitansiya, to'rtta tab
-(jurnal / mukofotlar / jarimalar / cho'ntak chiqimlari) va «Avans»,
-«Hisob-kitob», «Mukofot berildi», «Ish haqi yopildi» turlari bilan
-jurnal; foydalanuvchi «hamma narsa chalkashib ketyapti» deb ko'rsatgan.
-Jamlangan summalar vaqt o'tgan sari tekshirib bo'lmas bo'lib o'sardi,
-kunlik ish esa jurnalda UMUMAN yo'q edi — qoldiq har kuni o'sardi-yu,
-nega o'sgani yozilmasdi (Uber/Wolt daromad ekrani shu savolga javob).
-
-Ekranda faqat BESH so'z: **Ish** (kun qatori: o'sha kuni yopilgan
-buyurtmalar + kunlik tarif; oklad alohida «Oylik maosh» qatori),
-**Mukofot**, **Jarima**, **Xarajat qaytariladi**, **Berildi**. Avans,
-hisob-kitob va xarajat qaytarish — kassir uchun bitta harakat, shuning
-uchun hammasi «Berildi» turida (filtr ham bitta). Lekin qator SARLAVHASI
-pul nima uchun berilganini aytadi: «Avans» va «Xarajat qaytarildi»
-(`rows.reimbursement`) — ilgari xarajat qaytarish «Berildi» bo'lib,
-sababi ostida kichik harfli izoh bo'lib turardi. Avans alohida tushuncha emas: qoldiqdan ko'p
-berilsa qoldiq minusga o'tadi. Naqd berilgan mukofot BITTA qator
-(`paidOut`, qoldiqqa ta'siri 0) — ilgari ikki qator bir-birini bekor
-qilardi. Oyni muhrlash ko'chirmada qator bo'lmaydi.
-
-**Yagona manba:** backend `modules/payroll/account-statement.ts`
-(`buildAccountStatement`, `reconcileEvents`) va
-`PayrollService.getStatement` (`GET /payroll/accounts/:id/statement`,
-`GET /payroll/me/statement`, `?month=YYYY-MM`); web/mobil oynasi
-`frontend/src/modules/payroll/account-statement.ts`, ekranlar
-`AccountStatementView` (web) va `AccountStatementList` (mobil).
-
-**INVARIANT: oy boshi + qatorlar = oy oxiri, joriy oyda oy oxiri =
-xodim qoldig'i — so'mma-so'm.** Buning uchun oy boshi TO'G'RIDAN
-hisoblanmaydi: `balance − Σ(oy boshidan keyingi barcha qatorlar)`.
-Hisob va ko'chirma bitta joydan o'qiydi (`loadAccountCore`).
-- Ish kunlarga `computeEmployeePay(..., { collectDays: true })` bilan
-  bo'linadi (`dayWork`): o'zgaruvchi haq buyurtma YOPILGAN kunga,
-  kunlik tarif ishlangan kunga. Oynadan oldin yopilgan, lekin hali
-  to'lanmagan ish oyna BOSHIGA yoziladi.
-- Muhrlangan oy kunlari qayta hisoblanadi, jami esa varaqadagi summaga
-  tenglashtiriladi — farq alohida «Oylik varaqadagi tuzatish» qatori
-  (`reconcileEvents`). Farqni yashirish ko'chirmani qoldiqdan jimgina
-  ajratib yuborardi.
-- Eng eski oy — xodim qo'shilgan oy YOKI eng eski yozuv (`firstMonth`).
-
-**«Nimadan daromad keldi?» — buyurtma va ISH TURI bilan.** «Ish haqi»
-qatori ostida har bir yopilgan buyurtma: raqami, xodim nima qilgani va
-summasi — «#3 · Yuvish: Ko'rpacha yuvish 2 dona · Qadoqlash: Gilam yuvish
-12 m² — 46 000» (`orderRefs[].lines`: `WorkLine` = rol + xizmat + birlik +
-o'lcham; `groupWorkLines` ish oqimi tartibida). Faqat «Ish · 18 m² · 2 dona»
-yozilganda xodim yuvdimi, qadoqladimi — bilinmasdi (foydalanuvchi shuni
-ko'rsatgan). «Kutilmoqda» kartasi ham xuddi shu `lines` bilan.
-
-**«Ish haqi» qatori YIG'ILGAN** (`openWorkDays`): yopiq holda faqat
-«Ish haqi | N ta buyurtma yopildi | summa ⌄»; bosilsa ichki panelda
-buyurtmalar (raqam belgisi · qilingan ish · summa) va pastida «Qanday
-hisoblandi» (to'liq jadval oynasi). Ochiq ro'yxat kunlarni cho'zib,
-hisob tarixini o'qib bo'lmas qilardi. Ajratgich hamma joyda «|».
-
-**Kunlik maosh va ish haqi — IKKI qator** (`daily` tepada, `work` ostida). Kunlik
-tarif ishlagan KUN uchun, ish haqi yopilgan BUYURTMALAR uchun: ular bitta
-«Ish haqi · 3 ta buyurtma yopildi» qatoriga qo'shilganda kunlik maosh
-go'yo buyurtmadan kelgandek ko'rinardi (foydalanuvchi shuni ko'rsatgan).
-Jamida ikkalasi alohida: «Asosiy maosh» (`totals.salary` = oylik ulushlari
-+ kunlik) va «Ish haqi» (`totals.earned`). Ish haqi qatorida har buyurtma
-faqat QILINGAN ISH va summa bilan («#2 · Yuvish: Gilam yuvish 6 m² —
-15 000»); formula, ulush, o'lcham va sana — «Batafsil» oynasida
-(foydalanuvchi bitta kartaga yig'ishni ham, qatorda formulani ham rad
-etgan: «kunlik maosh tepada, pastda qilgan ishi — shunisi yaxshi edi»).
-
-**Oylik maosh — kunlarga bo'linadi, ekranda BITTA blok.** Backend okladni
-kunlik ulushlarga bo'ladi (`earningEvents`, qoldiq oxirgi kunga — yig'indi
-bo'lakka AYNAN teng), shuning uchun «Kun oxirida» qoldig'i to'g'ri. Ekran
-ulushlarni `salaryBlocks` bilan oy boshidagi bitta blokka yig'adi va
-kunlardan chiqaradi (`daysWithoutSalary`). Ilgari bo'lak oxirgi kunga
-tushardi: «Bugun: Oylik maosh +416 667» go'yo bugun shuncha pul
-tushgandek ko'rinardi. Jamida oylik alohida (`totals.salary`),
-«Ish haqi» (`totals.earned`) — oyliksiz.
-
-**«Yakunlanishi kutilmoqda» — qilingan, lekin buyurtmasi YOPILMAGAN ish**
-(`pendingWorkOf`, faqat joriy oyda). O'zgaruvchi haq buyurtma yopilgan
-kuni tushadi, shuning uchun yuvuvchi bugun 5 ta gilam yuvib ko'chirmada
-hech narsa ko'rmasdi. Karta buyurtma raqami, holati, o'lchami va taxminiy
-summani ko'rsatadi, lekin QOLDIQQA KIRMAYDI (Uber/Wolt «pending»):
-buyurtma summasi o'zgarishi yoki buyum qaytishi mumkin. Qoidalar
-hisob-kitob bilan bir xil: `resolveRates` + `logMeasureAndEarn`,
-to'lanmagan ish, operatorning minimal summa sharti.
-
-**Hisob sahifasi — qoldiq + IKKI TAB.** Bitta ekranda ma'lumot ko'payib
-ketgan edi (qoldiq, tarif kartasi, kutilayotgan ish, ko'chirma). Endi:
-qoldiq kartasi har doim tepada va uning ostida bir qatorlik xulosa —
-maosh turi belgisi + «Pul beriladi: …» (+ «Batafsil») — «qanday maoshda
-ishlaydi» tab almashtirmasdan ko'rinsin; so'ng tablar (`?tab=`):
-«Hisob tarixi» (odatiy — kutilayotgan ish + oy bo'yicha harakatlar) va
-«Maosh sharti» (to'liq tarif kartasi). Ikki tab telefonda ham yonma-yon.
-Ekranda «ko'chirma» so'zi YO'Q — bank atamasi, sex rahbari uni ishlatmaydi
-(foydalanuvchi «nega ko'chirma?» deb so'ragan); kodda nom qolgan.
-
-**Tafsilot SAHIFANING O'ZIDA — yig'iladi, oyna YO'Q (qoida).** Qatori
-ko'p bo'lgan bloklar («Ish haqi» qatori, «Yakunlanishi kutilmoqda» kartasi)
-yopiq turadi: sarlavhada son va summa, bosilganda o'sha yerda jadval
-ochiladi (`WorkOrderCards`). Oyna faqat AMAL uchun (to'lov, jarima, tahrir):
-u ma'lumotni kontekstdan uzib, sahifa ustida sahifa ochardi. Ilgari
-«Qanday hisoblandi» oynasi (`WorkPayDialog`) bor edi — o'chirildi.
-- Jadval: Buyurtma | Ish (tur, xizmat, buyum, vaqt, ulush) | O'lcham |
-  Hisob («6 m² × 2 500», «280 000 × 5%») | Ish haqi; pastida jami.
-  «O'lcham» faqat sex ishida (`hasShop`) — haydovchi/operatorda yo'q.
-  «Kutilmoqda» da buyurtma raqami ostida HOLATI (nega hali yopilmagan).
-- Mijoz ismi/telefoni YO'Q — foydalanuvchi: «haydovchiga mijoz
-  ism-familiya nimaga kerak, buyurtma raqami, puli va qanday hisoblangani
-  yetadi». `WorkOrderContext` da mijoz yo'q.
-- Ochiq qatorda hover YO'Q — qator ichidagi jadval bilan birga bo'yalib,
-  qora mavzuda hammasi qo'shilib ketardi.
-Guard: `pay-terms.spec.ts` (oyna qaytib kelmasin, mijoz yo'q).
-
-**Hisob tarixidagi HAR qator ham shunday** (`openRows`, `rowText` →
-`summary` + `details`). Yopiq holda: nom, BITTA qisqa izoh, summa va ⌄;
-ochilganda ikonkali kichik kartochkalar (`DETAIL_ICON`) — «Turi / Izoh / Bergan», «Toifa / Holati»,
-«Asl yozuv / Sabab / Bekor qildi». Ilgari hammasi «Avans | oylikdan ushlab
-qolinadi | Avans berdim | Bergan: …» bo'lib bitta satrga tiqilardi —
-foydalanuvchi «parametri ko'p joylar» deb ko'rsatgan. Aytadigan qo'shimcha
-narsasi bo'lmagan qator (masalan faqat izohli jarima) ochilmaydi.
-
-**Tarif izohi xodimning HAQIQIY shartini aytadi** (`CompensationPlanCard`
-→ `roleHintKey`): «faqat ish» xodimga `roleHint*WorkOnly` («asosiy maosh
-yo'q; daromad faqat …»). Ilgari izoh rolning umumiy imkoniyatini
-yozardi va maoshsiz haydovchiga «asosiy maosh + foiz» deyilardi.
-
-**«Maosh sharti» — hisob sahifasida, qoldiqdan keyin.** Web'da bu xodim
-sahifasidagi AYNAN o'sha tarif kartasi (`CompensationPlanCard`, o'rami
-`AccountPlanCard`): asosiy oylik/kunlik, ish bo'yicha tarif yoki foiz,
-izohlar va xizmat tariflari jadvali — ikki sahifada ikki xil ko'rinish
-chalg'itardi (foydalanuvchi aynan shuni so'ragan). Sarlavha ostida «Pul
-beriladi: oyda bir marta · keyingisi 5 oktabr · maosh turiga qarab» —
-server hisoblaydi (`getStatement` → `payout`), chunki xodim korxona to'lov
-sozlamasini o'qiy olmaydi. Rahbarda «Sozlash» → `CompensationPlanDialog`;
-saqlanganda hisob ham yangilanadi (tarif qoldiqqa ta'sir qiladi).
-Mobilda katta karta «tarjima qilinmaydi» (`mobile/AGENTS.md`): u yerda
-ixcham matn — `modules/payroll/pay-terms.ts` (`payTermsLines`,
-`payoutLine`). Guard: `modules/payroll/pay-terms.spec.ts`.
-
-**Hisob tepasi — qoldiq + UCH KARTOCHKA.** Chapda qoldiq («5 oktabr kuni
-beriladi»), o'ngda «Maosh turi», «To'lov jadvali» («Har hafta ·
-dushanba»), «Keyingi to'lov» (`HeroFact`). Ilgari ular bitta kulrang
-qatorga tizilgan edi va foydalanuvchi «xunuk» deb ko'rsatgan. Jadval
-nomi uchun server `payout.weekday` / `dayOfMonth` ni ham qaytaradi —
-xodim korxona sozlamasini o'zi o'qiy olmaydi.
-
-**Katta raqam — HOZIRGI qoldiq, oy raqamlari — faqat tanlangan oy.**
-Ikkalasi bitta kartada turganda foydalanuvchi «bu faqat shu oynikimi yoki
-hisobidagi pulmi?» deb so'ragan. Shuning uchun katta raqam yolg'iz turadi
-(«Hisobidagi pul — bugungi holat»; «barcha oylar bo'yicha» degan qo'shimcha chalkashtirardi — bu shunchaki qoldiq), oy raqamlari
-esa ko'chirma kartasida, oy almashtirgich ostida TENGLAMA bo'lib:
-oy boshida + ishlab topdi + … − berildi = oy oxirida / hozir.
-
-**Ro'yxat va xodim sahifasi — BITTA DAVR QOIDASI.** «Xodim hisoblari»
-ustunlari ilgari jimgina «hamma vaqt» jamlanar, xodim sahifasi esa bitta
-oyni ko'rsatardi; foydalanuvchi «jarimalar tizim ochilgandan beri
-ko'rinadimi?» deb so'ragan. Endi ikkalasida bir xil tanlagich
-(`PeriodSwitcher`: ‹ oy › | «Hammasi», `?month=YYYY-MM|all`):
-- «Beriladi» — HAR DOIM bugungi qoldiq; qolgan hamma raqam tanlangan davrniki.
-- Qator TENGLAMA: oy boshida + ishlab topdi + mukofot − jarima + xarajat −
-  berildi = oy oxirida (`periodColumns`; bekor qilingani o'z ustunidan
-  ayriladi). O'tgan oyda oxirgi ustun «Oy oxirida», ostida «Bugun: …».
-- «Jami» qatorida faqat HARAKATLAR — qoldiqlar yig'indisi tepadagi
-  «Xodimlarga beriladi» kartasidan farq qilib chalkashtirardi.
-- Xodim sahifasida «Hammasi» — har oy bitta qator (`summarizeMonths`),
-  oyni bosish o'sha oyning kunlarini ochadi.
-Hisob BITTA: `ledgerEvents` + `earningEventsFor` (hodisalar) va
-`summarizePeriod` (formula) — `getStatement` ham, `getAccounts` ham shu
-yerdan; ro'yxat hamma xodimni bir yo'la hisoblaydi (`periodSummaries`).
-«Bugun to'lanadi» davr hisobini chaqirmaydi (`withPeriod: false`).
-Telefonda ro'yxat — karta (jadval «Beriladi» ni ekrandan chiqarardi).
-Guardlar: backend `account-statement.spec.ts`, frontend
-`modules/payroll/period-summary.spec.ts`.
-
-**Oy bo'limi — KARTOCHKALAR, chip qatori emas.** Oy tanlagichi ostida
-ikonkali kartochkalar: oy boshida + ish haqi + mukofot − jarima + xarajat
-− berildi = hozir / oy oxirida (`MonthTile`). Kartochka bosilsa ro'yxat
-shu tur bo'yicha filtrlanadi, sarlavhada «Filtr: Jarima ✕». Ilgari
-tenglama mayda kulrang tasma edi, oltita filtr chipi esa (ikkinchi
-«Hammasi» bilan) sarlavhani siqardi. Davr tanlagichidagi tugma endi
-«Barcha oylar». Kun sarlavhasida kun natijasi va kun oxiridagi qoldiq.
-
-**Telefonda:** summa sarlavha qatorida, izoh to'liq kenglikda, amallar
-«⋯» menyusida (ilgari ikki ikonka izohni 5–6 qatorga siqib qo'yardi);
-filtrlar bitta suriladigan qator; «Orqaga» faqat keng ekranda.
-
-Kunlik tafsilot oynasi («Batafsil») ATAYLAB yo'q: qatorning o'zi hammasini
-aytadi (m², dona, buyurtma, kunlik haq), eski oyna esa «Yopish summasi»
-kabi yopish atamalari bilan qatorni takrorlardi. Ro'yxat sahifasidagi
-ustunlar (`EmployeeAccountsPage`) ham shu so'zlar bilan. Kvitansiyada
-tiyin yo'q: oklad butun so'mga yaxlitlanadi (`prorateMonthlyBase`).
-Kunlik xodimning `workDays` i — HAQ TO'LANGAN kunlar, ish yozuvi bor
-barcha kunlar emas.
-
-Guardlar: `modules/payroll/account-statement.spec.ts` (backend —
-invariant, naqd mukofot, tuzatish qatori) va
-`frontend/src/modules/payroll/account-statement.spec.ts` (filtrlar,
-qoldiqqa ta'sir backend bilan bir xilligi, web/mobil ko'chirmani
-chizishi va eski kvitansiya/tablar qaytib kelmagani).
-
-### ISH DAVRI — asosiy maosh vaqt o'qida (MUHIM)
-
-**Asosiy maosh xodimning ISH DAVRI ichida hisoblanadi:**
-`users.created_at` dan `users.terminated_at` gacha (ikkalasi ham kiradi).
-Qaror bitta joyda — `computeEmployeePay` ning baza sikli
-(`key >= joinedKey && (leftKey === null || key <= leftKey)`).
-
-Boshi: oy o'rtasida kelgan xodim butun oy okladini olardi, 17-sentabrda
-ulangan korxonaga esa avtomatik muhrlash AVGUST uchun to'liq oklad yozib
-qo'ygan edi — tizimda bo'lmagan oy puli.
-
-Oxiri: ilgari yagona signal `is_active` bool edi va uning SANASI yo'q
-edi. Shu sababli bir xil ma'lumot ikki ekranda ikki xil javob berardi:
-- **muhrlash** nofaol xodimni ro'yxatdan chiqarmasdi
-  (`workerIdsForPayGroup` `is_active` ni filtrlamaydi, `forceInclude` esa
-  `computeEmployeePay` dagi tekshiruvni chetlab o'tardi) — martda ketgan
-  oylikchi sentabr varaqasida ham TO'LIQ oklad olar, qoldig'i o'sib
-  «Bugun to'lanadi» da abadiy turardi;
-- **jonli qoldiq** esa aksincha, xodimni butunlay o'tkazib yuborar va
-  1–25 sentabr ISHLAGAN kunlari ham darhol yo'qolar, oy muhrlanganda
-  qaytib kelardi — qoldiq sakrardi.
-
-`terminated_at` `is_active` bilan birga yoziladi (`UsersService.update`),
-qayta faollashtirilganda TOZALANADI. `is_active` endi faqat «tizimga
-kira oladimi» degan savolga javob beradi.
-
-**O'zgaruvchi haq bunga BO'YSUNMAYDI va bu ataylab:** buyurtma xodim
-ketganidan keyin yopilishi mumkin, lekin ishni O'SHA xodim qilgan.
-Migratsiya: `1792130000000-UserTerminatedAt` (mavjud nofaol xodimlarga
-sana `updated_at` dan qo'yiladi — busiz ular oklad olib turaverardi).
-Guard: `modules/payroll/employment-period.spec.ts`.
-
-### Ish haqi o'zgarishining YAGONA eshigi (MUHIM)
-
-Xodimning pulga tegadigan sozlamasi FAQAT
-`PayrollService.updateCompensationPlan` orqali o'zgaradi. Faqat o'sha
-yerda uchala majburiy ish bajariladi: **tarif tarixi** yoziladi
-(`recordBaseRateChange`), **domain audit** ga tushadi va **to'lanmagan
-ish haqi** saqlanadi (`settleUnpaidWorkPay`).
-
-Ilgari yana ikkita yo'l bor edi va ikkalasi ham jimgina noto'g'ri
-ishlardi:
-
-1. **`PATCH /users/:id` dagi `monthlySalary`** (`syncPlanBase`) —
-   `compensation_plans.base_monthly` ni to'g'ridan-to'g'ri yozardi.
-   Tarixi bor xodimda o'zgarish UMUMAN ishlamasdi (hisob timeline'dagi
-   eski qiymatni olardi), tarixi yo'q xodimda esa butun ochiq oynaga
-   RETROAKTIV tushardi. Maydon `UpdateUserDto` dan olib tashlandi —
-   web'da allaqachon yo'q edi, lekin mobil/eski mijoz/to'g'ridan-to'g'ri
-   so'rov shu yo'ldan kirardi. `syncPlanBase` faqat `create` da qoladi
-   (bo'sh reja yaratadi).
-2. **ROL o'zgarishi** — `resolveRates` ish tariflari yo'q rolda
-   (`hasWorkRates`) `workRatesEnabled: false` qaytaradi, ya'ni yuvuvchini
-   kassirga o'tkazganda to'lanmagan o'zgaruvchi haq qoldiqdan jimgina
-   tushib ketardi. Endi `UsersService.update` `settleUnpaidWorkPay` ni
-   chaqiradi — **saqlashdan OLDIN**: settle xodimning ESKI roli bazada
-   turganda ishlashi shart, aks holda `resolveRates` allaqachon
-   `false` qaytarib, settle 0 so'm topardi.
-
-`UsersModule` shu sababli `PayrollModule` ni import qiladi (aylanma
-bog'lanish yo'q: `PayrollModule` `UsersModule` ni import qilmaydi, u
-`User` ni repozitoriy sifatida oladi).
-Guard: `modules/users/pay-change-entry-point.spec.ts`.
-
-**`settleUnpaidWorkPay` yozgan PAYTNI qaytaradi.** Ilgari
-`updateCompensationPlan` ikkinchi `new Date()` yozar va `planRepo.save`
-uni tranzaksiyadagi qiymat ustiga bosardi — ikki lahza orasida yopilgan
-buyurtma na settle'ga, na keyingi hisobga tushardi. To'lanadigan haq
-bo'lmasa ham payt QO'YILADI: tarif keyin qayta yoqilsa oradagi
-buyurtmalar «hech qachon hisoblanmagan» bo'lib turmasin.
-
-### Tarif o'zgarishi EKRANDA ko'rinadi (MUHIM)
-
-Bazada har yozuv faqat O'ZINI biladi («kunlik 100 000, 24-sentabrdan»),
-odamning savoli esa boshqacha: **nimadan nimaga va qachondan.** Ilgari
-javob faqat rahbarning TAHRIR OYNASIDA, xom ro'yxat bo'lib turardi
-(«24.09.2026 · Kunlik 100 000») — maosh TURI o'zgargani ham, yangi tarif
-qaysi kundan ishlashi ham hech qayerda aytilmasdi. Foydalanuvchi buni
-«o'zgardi, lekin qanaqa qilib o'zgargani haqida hech narsa yo'q» deb
-ko'rsatgan.
-
-**Yagona manba:** `frontend/src/modules/payroll/base-rate-history.ts` —
-`describeRateChanges` (qo'shni ikki yozuvni SOLISHTIRADI: `from` → `to`),
-`currentRateSince` va `upcomingRateChange`. Fayl UI import qilmaydi
-(ulashilgan qatlam qoidasi), ko'rinish esa BITTA komponentda —
-`components/payroll/BaseRateHistoryBlock.tsx`.
-
-Uch joyda AYNAN o'sha blok chiziladi: tarif kartasi
-(`CompensationPlanCard` → xodim sahifasi, hisobdagi «Maosh sharti»,
-`/my-pay`) va tahrir oynasi. Ikki ko'rinish bo'lsa ular ajralib ketardi.
-
-- **Summa ostida «24-sentabrdan amal qiladi»** — summa yolg'iz turganda
-  «bu qachondan beri shunaqa?» degan savol javobsiz qolardi.
-- **Tarix bloki YIG'ILGAN** (CLAUDE.md: «Tafsilot sahifaning o'zida,
-  oyna YO'Q»). Yopiq holda sarlavhada oxirgi o'zgarish sanasi turadi,
-  ya'ni ochmasdan ham javob ko'rinadi.
-- **KELAJAKDAGI o'zgarish alohida banner** (`upcomingRateChange`):
-  rahbar oldindan kelishilgan oshirishni kiritib qo'yishi mumkin va u
-  kartada «amaldagi» bo'lib ko'rinsa, xodim bugun ko'proq oladi deb
-  o'ylardi. `currentRateSince` shu sababdan bugundan keyingi yozuvlarni
-  tashlab yuboradi.
-- **Xodim O'ZI ham ko'radi** — `GET /payroll/me/base-rates`. Maoshi
-  o'zgargan odamning birinchi savoli aynan shu, lekin eski endpoint
-  (`plans/:workerId/base-rates`) faqat rahbar/kassirga ochiq edi.
-- `1970-01-01` — SANA emas, «boshidan beri» belgisi (`isInitialBaseRate`).
-
-Guard: `modules/payroll/base-rate-history.spec.ts` — mantiqni ham,
-uchala ekran shu blokni chizishini ham tekshiradi.
-
-### Maosh TURI o'zgarganda sana qisilmaydi (MUHIM)
-
-`normalizeBaseEffectiveFrom(wageType, dayKey, prevWageType)` amal qilish
-sanasini faqat **oklad SUMMASI** o'zgarganda (oylik → oylik) oy boshiga
-keltiradi. Haq TURI o'zgarsa (kunlik ↔ oylik ↔ faqat ish) kun AYNAN
-saqlanadi.
-
-Ilgari kalit faqat YANGI turga qarab qisilardi: 23-sentabrda kunlik
-xodimni oylikka o'tkazsangiz kalit `2026-09-01` bo'lar va 1–22 sentabrda
-KUNLIK ishlab topilgan haq tarixdan tushib qolardi — odam ishlab bo'lgan
-puli bitta tugma bilan yo'qolardi. `computeBaseSegments` aralash turdagi
-oyni allaqachon qo'llaydi (1–22 kunlik + 23–30 oklad ulushi), ya'ni
-qisishning hojati yo'q edi.
-
-Oyna ham shunga ergashadi (`CompensationPlanDialog` → `askMonth`): tur
-o'zgarayotgan bo'lsa «shu oy / keyingi oy» o'rniga KUN so'raladi va izoh
-`effectiveSwitchHint` bo'ladi.
-
-### Oylar AVTOMATIK muhrlanadi — QO'LDA YOPISH YO'Q (MUHIM)
-
-Qoldiq jonli bo'lgach yopish kassir uchun HECH NARSA qilmaydi — pul
-«Berdim» bilan beriladi. Uning faqat ikki ishi qolgan, ikkalasi ham
-buxgalteriya: **oylik varaqani muhrlash** (`payroll_entries`, keyin
-o'zgarmaydi, chop etiladi) va **ish haqini oy xarajatiga yozish**
-(SALARY — moliya hisobotidagi `profit = tushum − xarajat` busiz ish
-haqisiz, ya'ni oshirib chiqardi). Foydalanuvchi avval «pul darhol
-tushsa, yopish nima qiladi?», keyin «qo'lda yopish ortiqcha» deb haqli
-ravishda ko'rsatgan: shuning uchun qo'lda yopish BUTUNLAY olib
-tashlandi — endpoint (`POST /payroll/finalize`), `PAYROLL_CLOSE` amali,
-sozlamadagi o'chirgichlar, web «Qo'lda yopish» bo'limi va mobil
-`/payroll/close` ekrani. Migratsiya `1792070000000-RemoveManualPayrollClose`.
-
-**`PayrollCloseScheduler`** (payroll modulida) har soat, korxonaning
-kunlik eslatma soatidan keyin, **oxirgi muhrdan keyingi har bir TUGAGAN
-oyni** muhrlaydi (`monthsToSeal`) va rahbarga «Oylik varaqa tayyor»
-yuboradi (`payroll_closed_auto`).
-
-**Har guruh O'Z TARIXI bo'yicha muhrlanadi (MUHIM).** Oxirgi muhr sanasi
-`PayrollService.lastSealedDayKey(companyId, payGroup)` dan olinadi
-(guruhsiz eski hujjat hammasini qamraydi — `collidingPayGroups` bilan bir
-xil qoida), claim kaliti ham guruhni o'z ichiga oladi
-(`payrollSeal:<guruh>:<oy>:<kun>`). Ilgari bitta `MAX(period_to)`
-olinar va uch guruh bitta kalit ostida yopilardi: bir guruh yiqilsa
-(tranzaksiya xatosi, uzilish) ertasi kuni `monthsToSeal` allaqachon
-KEYINGI oydan boshlanar va o'sha guruhning oyi HECH QACHON muhrlanmasdi.
-`hasSomethingToClose` ham endi o'sha guruh doirasida tekshiradi — guruhsiz
-`preview` butun korxonani sanab, bo'sh guruhni ham «yopadigan narsa bor»
-deb ko'rsatardi.
-
-**Ochiq oyna ENG ORQADA qolgan guruh bo'yicha ochiladi.**
-`resolveOpenPeriod` `SEALED_PAY_GROUPS` bo'yicha MIN oladi, MAX emas:
-aks holda yuqoridagi holatda o'sha kunlar na `accrued` da, na `pending`
-da qolar — pul ikki hujjat orasidagi yoriqqa tushardi. Oynani
-kengaytirish XAVFSIZ: `computeEmployeePay` har xodimning muhrlangan
-kunlarini `isBusinessDayCovered` bilan o'zi chiqarib tashlaydi,
-o'zgaruvchi haqda esa pastki chegara umuman yo'q.
-
-Qolgan tafsilotlar:
-- hech narsa muhrlanmagan bo'lsa — faqat o'tgan oy (tizimga ulanishdan
-  oldingi oylar ochilmaydi);
-- oxirgi eski yopish oy o'rtasida tugagan bo'lsa — avval o'sha oyning
-  QOLDIG'I bitta guruhsiz hujjat bilan (`partial`), aks holda o'sha
-  kunlarning asosiy haqi hech qachon muhrlanmas edi;
-- joriy oy hech qachon; bir yo'la eng ko'pi 12 oy;
-- claim kaliti `payrollSeal:<oy>:<kun>` — o'tmasa ertasi kuni yana
-  urinadi (faqat log: pul berish to'xtamaydi, rahbardan hech narsa
-  talab qilinmaydi).
-
-**Kassa kuni qulfi muhrlashni TO'SMAYDI.** `finalize` ilgari
-`periodLock.assertOpen(to)` ni tekshirardi, «Kunlik yopish» esa SALARY ni
-umuman sanamaydi («kassadan chiqim emas»). Kassani har kuni yopadigan
-korxonada oy oxiri doim qulflangan bo'lib, oyni muhrlash HECH QACHON
-o'tmasdi.
-
-**Varaqani BEKOR QILISH YO'Q — tuzatish mukofot/jarima bilan.** Ilgari
-rahbar oxirgi oyni bekor qila olardi va oy ertasi kuni qayta
-muhrlanardi. Foydalanuvchi: «pul allaqachon berilgan bo'ladi — buni
-nima qizig'i bor?» — va u haqli: qoldiq jonli, berilgan pul joyida
-qoladi, bekor qilishdan faqat FARQ qolardi. Farqni mukofot/jarima
-aniqroq yozadi (izohi bilan, darhol, varaqa va hisobotga tegmasdan).
-Ekranda esa bekor qilingan qatorlar o'rnida hech narsa ko'rinmay
-chalkashtirardi. Olib tashlandi: `POST /payroll/:id/void`, `voidOne`,
-web tugma va oyna, mobil varaq. Eski `VOIDED` hujjatlar tarixda
-o'qiladi (ro'yxatda faqat «Holat» filtri bilan — odatiysi amaldagilar).
-
-**Nega avtomatik** (sanoat tajribasi): hamma tizimda HISOBLASH va PUL
-BERISH alohida (1C: «Начисление» ↔ «Ведомость»; Cleanet: qoldiq ↔
-«Berdim»). Gusto AutoPilot va QuickBooks Auto Payroll yopishni o'zi
-bajaradi; QuickBooks o'zgaruvchan haqni avtomatlashtirmaydi, chunki u
-yerda yopish pulni BANKDAN o'tkazadi — bizda odam nazorati «Berdim» da.
-1C da «Начисление» qo'lda, chunki u SOLIQ hisoblaydi — Cleanet
-hisoblamaydi.
-
-- **Yopadigan narsa yo'q oy — jim** (`hasSomethingToClose` — `preview`).
-- **DRAFT saqlanmaydi:** snapshot darhol eskirardi (`includePaid = false`
-  da pastki chegara yo'q). `PayrollStatus.DRAFT` enumda qoladi.
-- **`TenantContext.run` ichida**, har guruh alohida, aktyor — korxona
-  rahbari, xarajat izohida «· avtomatik».
-
-**Sahifa `/payroll` — «Oylik varaqalar»**: faqat ARXIV (muhrlangan oylar,
-chop etish). Pul bo'yicha ish ekranlari ikkita:
-«Bugun to'lanadi» va «Xodim hisoblari».
-
-Guard: `modules/payroll/payroll-close-scheduler.spec.ts` — oy tanlash,
-qo'lda yopish va varaqani bekor qilish qaytib kelmagani, qulf
-tekshirilmasligi.
-
-### Mukofot va jarima — BITTA daftar (MUHIM)
-
-Har qanday mukofot va jarima `payroll_adjustments` ga qator bo'lib
-tushadi va qoldiqdan DARHOL ta'sir qiladi — yopishni kutmaydi:
-
-| Manba | Qachon yoziladi |
-|---|---|
-| Qo'lda mukofot / jarima | kassir yozganda |
-| Qayta yuvish | buyum qaytarilganda (`RewashPenaltyService`) |
-| Kechish rad etilganda | rad etilganda (`waiver-requests.service.ts`) |
-| Yo'qotish ishi | tovon/jarima yozilganda |
-
-**O'CHIRISH yoki BEKOR QILISH — yagona qoida** (`payroll/adjustment-removal.ts`):
-
-| Holat | Amal |
-|---|---|
-| Qo'lda yozilgan, oyi muhrlanMAGAN | «O'chirish» — «xato yozdim» |
-| Oy muhrlangan | «Bekor qilish» (sabab majburiy) |
-| TIZIM yozgan (qayta yuvish, kechish radi, to'lov farqi, `loss_case_id`) | faqat «Bekor qilish» |
-
-Bekor qilingan yozuv O'CHMAYDI (`cancelled_at`, `cancelled_by_id`,
-`cancel_reason`): o'z kunida chizilgan bo'lib qoladi, qoldiqqa esa
-BEKOR QILINGAN kunda qaytadi (ko'chirmada `cancellation` qatori) —
-o'tgan oy ko'chirmasi va imzolangan varaqa o'zgarmaydi. Ilgari yagona
-cheklov kassa kuni qulfi edi: kassani har kuni yopmaydigan korxonada
-jarima abadiy o'chirilar, tizim jarimasi esa manbasidan (yo'qotish ishi)
-izsiz uzilardi. Model — 1C «сторно» / Gusto «void».
-- Bekor qilingan yozuv HECH BIR yig'indiga kirmaydi: `a.cancelled_at IS
-  NULL` — hisob, ro'yxat, jarimalar sahifasi, yo'qotish ishi, hisobot,
-  daftar (`deriveFromAdjustment`). Yangi yig'indi yozsang shu shartni qo'sh.
-- Kassa kuni qulfi faqat NAQD berilgan mukofotda (jarima kassa harakati
-  emas). Naqd mukofot bekor qilinsa to'lov QOLADI — pul haqiqatan
-  chiqqan, xodim uni qaytaradi.
-- Qaysi tugma chiqishini SERVER aytadi (ko'chirma qatorida `removal`),
-  ekran shartni o'zi hisoblamaydi. Yo'qotish sahifasida jarima ham
-  faqat bekor qilinadi.
-Guardlar: `payroll/adjustment-removal.spec.ts`,
-`payroll/account-statement.spec.ts` (o'tgan oy o'zgarmasligi).
-
-Yangi mukofot yoki jarima turi yozsang SHU jadvalga yoz. Yopish paytida
-hisoblanadigan ikkinchi yo'l OCHMA: u jarimani xato qilingan kundan
-uch hafta keyin ko'rsatardi va kassirga ikkita lug'at yasardi.
-
-**Ish tariflari O'CHIRILSA, to'lanmagan haq hisobga YOZILADI.** Xodim
-«faqat asosiy maosh»ga o'tkazilganda o'zgaruvchi haq (stavka/foiz)
-qayta hisoblanmay qoladi — qoldiq jonli bo'lgani uchun o'sha pul
-jimgina tushib ketardi (ekranda «avval ochiq davrni yoping» deb
-yozilardi, holbuki qo'lda yopish YO'Q). Endi saqlashdan oldin
-`settleWorkPayBeforeRatesOff` to'lanmagan summani hisobga ALOHIDA qator
-qilib yozadi (mukofot bilan bir xil yo'l: SALARY chiqim + adjustment +
-defter) va `compensation_plans.work_settled_at` ga paytni qo'yadi.
-`isWorkSettled` o'sha paytgacha yopilgan buyurtmalarni uch manbada ham
-(ish yozuvi, haydovchi, operator) o'tkazib yuboradi — tarif keyin qayta
-yoqilsa ish ikki marta to'lanmasin. Migratsiya
-`1792120000000-WorkSettledAt`. Guard:
-`payroll/work-rates-off-settle.spec.ts`.
-
-**Tarif tarixidagi `1970-01-01` — SANA EMAS**, «boshidan beri» degan
-belgi (`recordBaseRateChange` birinchi yozuvni shunday yaratadi).
-Ekranda u «Boshlang'ich» deb ko'rsatiladi, aks holda «1 yanvar 1970»
-bo'lib chiqardi.
-
-**`compensation_plans.pending_bonus` O'CHIRILDI** — mukofotning ikkinchi
-yo'li edi va yopilguncha kutardi. Birorta ekranda ko'rsatilmagan, ya'ni
-unga faqat xom API bilan yetib borilardi. Migratsiya
-`1792030000000-DropPendingBonus` noldan farqli qiymatni oddiy mukofotga
-aylantiradi (xarajat + defter + adjustment), keyin ustunni tashlaydi —
-va'da qilingan pul izsiz yo'qolmasin.
-Guard: `payroll/live-balance.spec.ts`.
-
-**`staff_liabilities` ning OCHIQ shoxi ATAYLAB qoldirilgan.** Bugun
-kechish jarimasi darhol `payroll_adjustments` ga yoziladi va yozuv
-`SETTLED` bo'lib yaraladi, ya'ni yangi `OPEN` qator umuman paydo
-bo'lmaydi. Lekin `1788910000000-BackfillWaiverPenaltyToAccount` faqat
-`penalty_type = 'waiver_rejected'` ni ko'chirgan, shuning uchun eski
-bazada boshqa turdagi ochiq qator qolgan bo'lishi mumkin. Shoxni
-o'chirish o'sha jarimalarni jimgina yo'q qilardi — u bo'sh bazada
-bittagina indeksli so'rov, narxi yo'q.
-
-### To'lov RITMI — FAQAT maosh turidan, xodimga sozlanmaydi (MUHIM)
-
-Ish haqida uch tushuncha bor; ularni aralashtirmang:
-
-| Tushuncha | Nimani hal qiladi | Qayerda |
-|---|---|---|
-| **Maosh turi** (`wage_type`) | qancha ishlab topadi | `compensation_plans` |
-| **To'lov ritmi** | pul qachon beriladi | maosh turidan HISOBLANADI |
-| **Hisob davri** | buxgalteriya qachon yozadi | `payrolls` (muhrlash) |
-
-| Maosh turi | Pul qachon |
-|---|---|
-| Kunlik | istalgan kuni — har kuni yoki 2–3 kunligi birdan |
-| Oylik (va oylik + ish) | oyda bir marta, korxona to'lov kunida (`payout_day`). Undan OLDIN berilgan pul — **AVANS** |
-| Faqat ish (dona/foiz) | KORXONA sozlamasi — `payroll_settings.work_only_payout_rhythm`; yangi korxonada **haftada bir marta, dushanba** (migratsiya `1792100000000-WorkOnlyPayoutWeeklyDefault`, mavjud korxona tanlovi tegilmaydi) |
-
-**Xodimga qo'lda ritm tanlovi OLIB TASHLANDI.** Ilgari reja oynasida
-«Odatdagidek / Har kuni / Haftada …» turardi: oylikchiga «Har kuni»
-qo'yish mumkin edi. Foydalanuvchi: «oylik xodimga kunlik pul
-berolmayman-ku — avans berishim mumkin, lekin bu ishlagan puli emas».
-Endi oynada tanlov yo'q — «To'lov jadvali» bloki: jadval nomi
-(«Har hafta · dushanba», «Oyda bir marta · har oyning 5-sanasi»),
-qisqa izoh va «Keyingi to'lov» sanasi (`compensationPlan.schedule.*`).
-«Alohida sozlanmaydi» kabi texnik gap ekranda YO'Q; DTO'da `payoutRhythm` yo'q (so'rovda
-kelsa 400), `compensation_plans.payout_rhythm` ustuni O'QILMAYDI
-(migratsiya `1792090000000-PayoutRhythmFromWageType` tozalagan; undan
-oldingi `1792050000000-PayoutRhythmByWageType` `on_demand` ni tozalagan).
-
-**Avans qoidasi SERVERDA ham bor (MUHIM).** Ilgari u faqat web
-oynasining ichida yozilgan edi: mobil ekran uchala turni doim
-ko'rsatar va odatiysi «Avans» edi, server esa `dto.type` ni umuman
-tekshirmasdi — kunlik xodimga `advance` yozilib ketardi. Endi uch
-qatlam ham bitta qoidada:
-- server — `assertPaymentTypeAllowed` (yaratishda ham, TAHRIRDA ham:
-  aks holda «Ish haqi» ni keyin «Avans» ga aylantirib qo'yish mumkin
-  bo'lardi);
-- ekranlar — `modules/payroll/payment-kinds.ts` → `allowedPaymentKinds`
-  (web va mobil ulashadi; taqiqlangan turni ko'rsatish kassirni tugma
-  bosib xato oynasiga tushirardi);
-- ko'chirma — `isAdvancePayout(row)` endi FAQAT yozuvga qaraydi. Ilgari
-  joriy `payout.salaried` ham tekshirilar va tarix joriy sozlamaga qarab
-  qayta o'qilardi: xodim oylikdan kunlikka o'tkazilsa, o'tgan oylardagi
-  «Avans» qatorlari jimgina oddiy «Berildi» ga aylanardi.
-
-Guardlar: `modules/payroll/payment-record.spec.ts` (backend),
-`modules/payroll/payment-kinds.spec.ts` (frontend + mobil).
-
-**Pul berish nazorat jurnaliga tushadi.** `updatePayment` va
-`deletePayment` yozilar edi-yu, `recordPayment` yozilmasdi — ya'ni eng
-muhim hodisa (pulning kassadan chiqqani) auditda yo'q edi.
-
-**Xarajat qaytarish taqsimoti to'lov TURIGA bo'ysunadi.**
-`ExpenseReimbursementService.reallocate` ilgari turni umuman ko'rmas va
-FIFO faqat sana bo'yicha ketardi: kassir «Ish haqi 500 000» deb bergan
-pul eng eski cho'ntak chiqimini «qaytarilgan» qilib qo'yar, keyin
-ataylab yozilgan qaytarish esa qaytaradigan narsa topmasdi — oyna
-kassirdan savol so'rab, javobini tashlab yuborardi. Endi
-`reimbursement` turidagilar BIRINCHI taqsimlanadi. Boshqa turdagilar
-ham taqsimlanaveradi va bu ataylab: qoldiq bitta qozon, ortiqcha
-berilgan pul cho'ntak chiqimini ham qoplaydi — ularni butunlay chiqarib
-tashlansa, yetarlicha pul olgan xodimda chiqim abadiy «Qaytarilmagan»
-bo'lib turardi.
-
-**Avans — FAQAT oklad (oylik) xodimda.** «Faqat ish» xodimning ham
-to'lov kuni bor (har dushanba), lekin qoldig'i ISHLAB TOPILGAN pul —
-uni erta berish avans emas, shuning uchun unga faqat «Ish haqi» chiqadi
-(server `payout.salaried` qaytaradi, qaror `hasAdvance` da). Ilgari
-ritm bo'yicha qaralardi va oyliksiz xodimga «Avans | Oylik» chiqardi. To'lov oynasi
-(`RecordEmployeePaymentDialog`, `payout` prop) tanlovni xodimga qarab
-quradi: oylikchida «Avans | Oylik» (to'lov kuni emas — avans, izoh bilan;
-to'lov kunida — oylik), kunlikda faqat «Ish haqi»; qaytariladigan xarajat
-bo'lsa «Xarajatni qaytarish». «Hisob-kitob» so'zi ekranda yo'q.
-Hisob tarixida avans qatori «Avans · oylikdan ushlab qolinadi»
-(`isAdvancePayout` — web va mobil bitta funksiya). Oylikchi hisobining
-tepasida «5 oktabr kuni beriladi» — oy o'rtasida pul «hozir beriladi»
-bo'lib turmaydi. Qoldiq matematikasi o'zgarmagan: avans qoldiqdan
-ayiriladi.
-
-**Ritm hech narsani qayta hisoblamaydi** — qoldiq jonli, ritm faqat
-«Bugun to'lanadi» ro'yxatini tuzadi. «Bugun to'lanadi» — ESLATMA,
-cheklov emas.
-
-**Yagona manba:** `common/utils/payout-rhythm.util.ts` →
-`resolvePayoutRhythm` (amaldagi ritm) va `isPayoutDue` (shu kunmi);
-web/mobil ko'zgusi `frontend/src/modules/payroll/payout-rhythm.ts`.
-Serverda maosh turi `resolveRates` dan olinadi — hisob-kitob bilan bir
-manba. Qaror KALENDAR kuni (`YYYY-MM-DD`) ustida — `new Date()` dan hafta
-kuni olinsa mintaqa javobni o'zgartirardi.
-
-- «Oyda ikki marta» (`semi_monthly`) OLIB TASHLANDI: oylikchiga pul oyda
-  BIR marta, undan oldingisi — avans (alohida tushuncha, ritm emas). Enum
-  qiymati qoladi, o'qishda «oyda bir marta»; migratsiya
-  `1792110000000-DropSemiMonthlyPayout` sozlamani `monthly` ga o'tkazgan.
-- `monthly` — 31 tanlansa qisqa oyda oxirgi kunga qisiladi.
-- Jadval KUNI korxonada (`payout_weekday` / `payout_day`).
-
-**Sahifa `/payroll/payday`** — kassirning kunlik ish joyi: ro'yxat,
-summa va «Berdim». Hech narsa hisoblamaydi va yopishni talab qilmaydi.
-Qoldig'i musbat bo'lmagan xodim ro'yxatga kirmaydi.
-
-**Ro'yxat faqat BUGUNNI bilmaydi — KECHIKKANI ham (MUHIM).** Ilgari u
-faqat `isPayoutDue` bo'yicha tuzilardi, ya'ni eslatma BIR KUNLIK edi:
-kassir 5-oktabrda to'lay olmay qolsa, 6-oktabrda ro'yxat bo'sh bo'lar va
-to'lanmagan oylik hech qayerda ko'rinmasdi. Endi qator ikki sababdan
-chiqadi:
-- `due` — bugun to'lov kuni;
-- `overdue` — oldingi to'lov kuni (`previousPayoutDay`) o'tib ketgan va
-  o'shandan beri pul BERILMAGAN (`MAX(employee_payments.paid_at)`).
-  Kechikkanlar TEPADA turadi va sanasi bilan belgilanadi.
-
-**Kunlik ritmda kechikish tushunchasi YO'Q va bu ataylab:** u yerda har
-kun to'lov kuni, ya'ni «o'tkazib yuborildi» degan holat bo'lmaydi
-(`previousPayoutDay` kunlikda `null` qaytaradi). Xodim o'sha to'lov
-kunidan KEYIN qo'shilgan bo'lsa ham kechikkan sanalmaydi — u paytda hali
-ishlamagan.
-
-**Summa BITTA raqam, lekin ikki narsadan iborat (MUHIM).** 5-oktabrda
-oylikchida bu sentabr okladi VA 1–5 oktabr uchun to'planib ulgurgani.
-Ilgari ajratadigan hech narsa yo'q edi va kassir «sentabr uchun
-to'ladim» deb o'ylab, oktabr ulushini ham berib yuborardi. Endi qator
-ostida so'nik iz: «Shundan X — 30-sentabrdan keyin ishlab topilgan»
-(`periodEnd`, `earnedSincePeriodEnd`).
-
-Davr oxiri ritmdan — `payoutPeriodEndDay`: **oylikda o'tgan oy oxiri**
-(oylik «o'tgan oy uchun» beriladi, to'lov kuni esa keyingi oy ichida
-turadi), **haftalikda kecha**, kunlikda `null`. Hisob
-`withPayoutPeriodSplit` da, `includePaid = true` bilan — bu yerda
-QAT'IY oyna kerak va oyna oxirgi muhrdan keyin yotgani uchun u yerda
-to'langan ish yo'q.
-
-Guardlar: `common/utils/payout-rhythm.spec.ts` va
-`common/utils/payout-overdue.spec.ts` (backend),
-`modules/payroll/payout-rhythm.spec.ts` (frontend — ko'zgu, reja
-oynasida tanlov yo'qligi, avans qoidasi, to'lov oynasi va kechikkan
-belgisi ekranda chizilishi).
-
-### Hisob narxi — takroriy yukni oshirma (MUHIM)
-
-`computeEmployeePay` bitta chaqiruvda o'nlab so'rov yuboradi. Ko'chirma
-esa uni HAR MUHRLANGAN VARAQA uchun qaytadan chaqirardi va «Hammasi»
-davrida bu 12 oy × 3 guruh = **36 ta to'liq qayta hisob** bo'lardi.
-Sahifa vaqt o'tgani sari sekinlashar, hech qachon tezlashmasdi.
-
-Uchta qoida:
-1. **Guruhlash DAVR bo'yicha, varaqa bo'yicha emas** (`earningEventsFor`
-   → `byPeriod`). Bir oy uchta hujjat bilan muhrlanadi, lekin ularning
-   `[from, to]` oralig'i AYNAN bir xil va xodim bir vaqtda faqat BITTA
-   guruhda bo'ladi — bitta hisob uchalasiga yetadi.
-2. **Korxona yuki bir marta** — `loadPayContext` (sozlama, xodimlar,
-   rejalar, tarif tarixi) `PayComputeContext` bo'lib uzatiladi. Yangi
-   takroriy chaqiruv yozsang shu ctx'ni uzat.
-3. **Bir xil so'rovni ikki marta yuborma** — `computeEmployeePay` ilgari
-   `users` va `allUsers` uchun bir xil so'rovni ikki marta yuborardi;
-   endi ro'yxat bir marta o'qilib xotirada filtrlanadi.
-
-Guard: `modules/payroll/pay-compute-cost.spec.ts`.
-
-## Ichki tartib-qoidalar — MAZMUN, sozlama emas (MUHIM)
+## Ish haqi (payroll)
+
+Batafsil qoidalar: `docs/agents/payroll.md` — ish haqi, xodim hisobi, rag'bat,
+to'lov jadvali yoki muhrlashga tegishli kodni o'zgartirishdan oldin o'qing.
+Har doim amal qiladigan invariantlar:
+- Qoldiq jonli: tasdiqlangan + to'planmoqda + cho'ntak chiqim − berilgan;
+  muhrlash qoldiqni o'zgartirmaydi.
+- Davr chegarasi — Toshkent biznes kuni (`businessDayEdge`); mijoz kalendar
+  kunini (`YYYY-MM-DD`) yuboradi.
+- Pulga tegadigan sozlama faqat `PayrollService.updateCompensationPlan` /
+  `PayRateChangeService` orqali o'zgaradi.
+- Mukofot/jarima faqat `payroll_adjustments` ga; yangi yig'indida
+  `cancelled_at IS NULL` sharti majburiy.
+
+## Kassalar (pul joylari) — pul KIMDA turgani
+
+Daftardagi «Naqd» hisobi bitta, lekin har naqd qatori qaysi KASSADA
+ekani bilan yoziladi (`ledger_entries.place_id`). Ilgari naqd korxona
+bo'yicha bitta edi: kassirdan rahbarga topshirish «Inkassatsiya» bo'lib
+BANKka yozilardi va «qaysi pul kimda?» degan savolga javob yo'q edi.
+
+**Kassalar qo'lda yaratilmaydi** (`MoneyPlaceResolver`): rahbar qabul
+qilgan naqd → «Rahbar kassasi», kassir → o'z kassasi, boshqa har kim
+(operator) va aktyorsiz yozuv → umumiy «Asosiy kassa», bank → «Bank».
+Eski joysiz qatorlar «Asosiy kassa» hisoblanadi; daftarni qayta qurish
+ularni bajargan odamga taqsimlaydi.
+
+**Yangi naqd yozuvi yozsang `createdById` (aktyor) ni UZAT** — kassa shundan
+aniqlanadi. Uzatilmasa pul «Asosiy kassa»ga tushib, egasiz qoladi
+(`POST /payments` shu sababli tuzatilgan). Tahrir/qaytarishda pul O'SHA
+kassaga qaytadi: `post()` avval shu manbaning oldingi naqd qatoriga
+qaraydi, `reverseByRef` esa hisob + kassa bo'yicha teskari qiladi.
+
+**O'tkazma IKKI TOMONLAMA** (`money_transfers`): beruvchi topshiradi,
+oluvchi «Qabul qildim» deydi; shungacha pul beruvchida, daftarga hech
+narsa yozilmaydi. Oluvchi kassani ham shu odam boshqarsa — darhol.
+Bo'sh pul = balans − kutilayotgan chiqim; undan ko'p topshirib bo'lmaydi
+(bank tekshirilmaydi — Click tushumi hali tizimda yo'q).
+
+**Huquqlar BITTA joyda** (`modules/ledger/money-place-rules.ts`): kassir
+kassasi — faqat egasi (rahbar ham o'zicha OLA OLMAYDI, aks holda ikki
+tomonlama tasdiqning ma'nosi qolmaydi); «Asosiy kassa» — rahbar va har
+kassir; «Rahbar kassasi» va «Bank» — rahbar. Kassir boshqalarning
+balansini ko'rmaydi.
+
+**Kunlik yopish — KASSA bo'yicha** (`modules/reports/cash-close.service.ts`).
+Har kassa o'z kunini yopadi; raqamlar va ro'yxatlar AYNAN shu kassaning
+daftar qatorlaridan (manba bo'yicha sof), shuning uchun summa ro'yxat
+bilan doim mos. Kassani faqat egasi yopadi, rahbar kassirnikini faqat
+ko'radi; qayta ochish — rahbar. Farq o'sha kassaga yoziladi. Haydovchida
+hali topshirilmagan pul va tasdiqlanmagan chiqim KORXONA bo'yicha qoladi
+(ular hali hech qaysi kassada emas). Eski joysiz yopishlar «Asosiy
+kassa»niki. **Davr qulfi faqat eski korxona bo'yicha yopishga qaraydi**
+(`placeId: IsNull()`): bitta kassir kunini yopgani butun korxonani
+qulflamasin — kutilgan summa snapshot, keyingi harakat ertangi qoldiqqa
+tushadi. Eski «Pul chiqarish» (inkassatsiya) tugmasi olib tashlangan —
+o'rnida «Pul topshirish» (endpoint orqaga moslik uchun qolgan).
+
+**Bildirishnoma** — mavzu `cashbox`: topshirilganda oluvchi kassani
+boshqaradiganlarga (`money_transfer_pending`), qabul/rad etilganda
+topshirganga. Darhol o'tgan pulda xabar yo'q (ikkinchi tomon yo'q).
+Kassa nomi `data.fromKind/fromName` dan mijoz tilida chiziladi
+(`render-notification.ts` → `moneyPlaceLabel`). «Kassalar» bandidagi
+son (`moneyIncoming`) — menga kelgan, qabul kutayotgan pul.
+
+**Kartalar va «pul qayerdan»** (`MoneyPlaceKind.CARD`, daftarda `card` +
+`place_id`). Karta kassadan farqli QO'LDA ochiladi (rahbar, nomi bilan),
+egasi ixtiyoriy; uni rahbar va egasi boshqaradi. O'chirilmaydi —
+arxivlanadi. Oylik (`employee_payments.source_place_id`) va korxona puli
+bilan chiqim (`expenses.source_place_id`) QAYERDAN berilgani tanlanadi —
+kassa, karta yoki bank; qatorni `LedgerService.sourceLine` tanlaydi. Manba
+SERVERDA tekshiriladi (`assertUsableSource` — faqat o'zi boshqaradigan joy).
+Bo'sh manba = eski yo'l (naqd, aktyor kassasi). Odatiy manba bitta qoidadan:
+`defaultMoneySource` (o'z kassasi → rahbar kassasi → naqd kassa; karta va
+bank hech qachon odatiy emas). Chiqim tahririda manba faqat ATAYLAB
+tanlanganda yuboriladi — aks holda eski chiqim tahrirlovchining kassasiga
+ko'chib ketardi. Bank va kartada bo'sh pul tekshirilmaydi: kartaga tushgan
+pul hali tizimga yozilmaydi.
+
+**Kartaga o'tkazma = qo'lda Click + karta** (`payments.place_id`). To'lov
+qatorida (`TenderLineDto.placeId`) mijoz QAYSI kartaga o'tkazgani tanlanadi;
+pul daftarda o'sha kartaga tushadi (`deriveFromPayment`: Click +
+`external_provider` yo'q + `place_id` → `card`). Onlayn Click merchant
+hisobida qoladi, kartasiz qo'lda Click — eski umumiy «Click». Kartani
+kiritayotgan odam BOSHQARISHI shart emas (haydovchi ham yozadi) — faqat
+haqiqiy va faol bo'lsin (`assertCardTarget`); ro'yxat `GET /money/cards`
+dan (balanssiz, pul yig'adigan hamma rolga). **Onlayn Click yoqilgan korxonada kartaga
+o'tkazma HAM taqiqlanadi** (`assertManualClickAllowed`) — karta
+ko'rsatilgani istisno emas: aks holda xodim onlayn to'lovni aylanib o'tib,
+pulni kartaga oldirishi mumkin bo'lardi. Naqd alohida yoziladi.
+Korxonada bitta karta bo'lsa u o'zi tanlanadi
+(`TenderLinesInput`, web va mobil). Qatorni o'zi yig'adigan joylar ham
+`placeId` ni uzatishi shart (`buildPaymentPayload`, qarz to'lash, avans,
+mobil `PaymentSheet`) — zod sxemasi noma'lum maydonni tashlab yuboradi.
+Kassir tasdiqlashda karta nomini ko'radi (`pending-handover` → `place`).
+Avansni tahrirlashda (bitta usulli forma) karta `CardPicker` bilan
+tanlanadi; yuborilmasa server avvalgisini saqlaydi, usul naqdga o'zgarsa
+tozalaydi.
+
+**Click → bank tushumi** (`MoneyPlaceKind.CLICK`, `POST /money/click-settlement`).
+Click merchant hisobi ham pul joyi (korxonada bitta, o'zi ochiladi, daftarda
+`click`, joysiz). Rahbar bank ko'chirmasidan IKKI raqamni kiritadi: bankka
+tushgan summa (o'tkazma Click → Bank) va ushlangan komissiya (chiqim,
+`ExpenseCategory.BANK_FEE`, manbasi Click) — ikkalasi BITTA tranzaksiyada
+(`settleClick`). Ilgari Click qoldig'i cheksiz o'sib borar, komissiya esa
+hech qayerda ko'rinmasdi. Click hisobiga pul topshirib bo'lmaydi (faqat
+onlayn to'lovdan tushadi) va undan oylik/chiqim berilmaydi — u o'tkazma,
+oylik va chiqim tanlovlaridan chiqarilgan, server ham rad etadi. Qoldiqdan
+ko'p tushum TO'SILMAYDI, faqat ogohlantiriladi: eski kartasiz qo'lda Click
+yozuvlari ham shu hisobda turibdi. Tushum oynasi faqat web'da.
+
+Sahifa: `/finance/cashboxes` («Kassalar»), mobil `app/finance/cashboxes.tsx`,
+umumiy qatlam `modules/money`. Guard: `modules/ledger/money-places.spec.ts`.
+
+## Ichki tartib-qoidalar — MAZMUN, sozlama emas
 
 `/rules` — korxonaning ichki tartib-qoidalari va xodim vazifalari. Xodim
 o'z vazifasini shu yerdan o'qiydi, AI yordamchi esa savolga aynan shu
@@ -1530,7 +906,7 @@ huquqi: «Sozlamalar → Ish qoidalari → Ichki tartib-qoidalar».
 O'zgarishlar `domain_audit_logs` ga tushadi (`entity_type = 'company_rules'`,
 `diffFields` shaklida).
 
-## Buyurtma turi, shoshilinch va va'da muddati (MUHIM)
+## Buyurtma turi, shoshilinch va va'da muddati
 
 Ilgari `orders.priority` (normal/express/urgent) ikkita mustaqil tushunchani
 bitta ustunda saqlardi va «standart + shoshilinch» ni ifodalab bo'lmasdi.
@@ -1583,7 +959,7 @@ degani shu. Yangi ro'yxat yozsang shu funksiyani chaqir, o'z CASE'ingni yozma
   tugmasi ortida. Tahrir oynasida maydon ochiq — u yerda o'zgartirish ataylab
   qilinadi.
 
-### Joyida yuvishda TUR ham, SHOSHILINCH ham YO'Q (MUHIM)
+### Joyida yuvishda TUR ham, SHOSHILINCH ham YO'Q
 
 `order_type` — buyum SEXGA ketganda kelishiladigan muddat. Joyida yuvishda
 buyum hech qayerga ketmaydi: yuvuvchi manzilga boradi, ish o'sha kuni
@@ -1652,7 +1028,7 @@ qatlamini ikki nusxaga aylantirardi. Ajratish TO'G'RI joyda: servis
 (`order-on-site.service.ts`), ro'yxat scope'i (`ordersFulfillmentScope`) va
 qabul formasidagi ayri.
 
-### Buyurtmalar ro'yxati — UCH O'Q (MUHIM)
+### Buyurtmalar ro'yxati — UCH O'Q
 
 Ro'yxat ahamiyat tartibida joylashgan uch o'qdan iborat; pastdagisi
 yuqoridagining ICHIDA ishlaydi:
@@ -1731,7 +1107,7 @@ rahbar; kassirga ham berish mumkin). Endpoint `PATCH /orders/:id/urgent`,
   bandidagi qizil badge (`NavBadgeKey: 'urgent'`, soni `ops-counts` dan).
   `/orders?urgent=true` havola qilinadi.
 
-## Buyurtma moduli — sohalarga bo'lingan (MUHIM)
+## Buyurtma moduli — sohalarga bo'lingan
 
 `orders.service.ts` 10 800 qatorga yetgan edi: unga tegishga qo'rqiladigan,
 qidiruvsiz o'qib bo'lmaydigan fayl. Endi u BOSQICH bo'yicha bo'lingan —
@@ -1763,7 +1139,7 @@ har fayl buyurtmaning bitta bosqichiga javob beradi:
 Bo'linishda ular «hodisa yozilmaydi» deb qizil bo'lgan edi — yangi servis
 ajratsang, guard uni o'zi ko'radi, ro'yxatga qo'shish shart emas.
 
-## Buyum buyurtmadan CHIQIB KETISHI (MUHIM)
+## Buyum buyurtmadan CHIQIB KETISHI
 
 Buyum oqimdan chiqib ketishi mumkin, lekin **tarixda qoladi**. Ikki yo'l:
 `cancelled` (bekor qilindi) va `lost` (yo'qoldi). Ikkalasi ham **terminal**.
@@ -1974,7 +1350,7 @@ aks holda kim/qachon/nega degan savolga javob beradigan iz yo'qolardi.
 Ruxsat: `COMPANY_ACTIONS.ORDER_ITEM_REMOVE` — sozlanadigan amal (default
 faqat rahbar, operatorga sozlamadan berish mumkin).
 
-### Yo'qotish — HOLAT emas, ISH (MUHIM)
+### Yo'qotish — HOLAT emas, ISH
 
 `item_status = lost` faqat «buyum oqimda yo'q» deydi. Undan keyin
 boshlanadigan ish — kim izlaydi, qachongacha, mijozga tovon
@@ -2090,7 +1466,7 @@ Guardlar: `modules/losses/loss-case-flow.spec.ts` (backend — ish
 oqimga ulanganini va pul bog'lanishini tekshiradi),
 `pages/losses-page.spec.ts` (frontend + mobil).
 
-## Bosqich vaqtlari — JURNALDAN tiklanadi (MUHIM)
+## Bosqich vaqtlari — JURNALDAN tiklanadi
 
 «Bosqichlar bo'yicha vaqt» (`stage-timeline-builder.ts`) buyum bosqich
 vaqtlarini `order_activity_logs` dagi `item_status_changed` yozuvlaridan
@@ -2116,7 +1492,7 @@ Yangi bosqich timestamp'i qo'shsang, uni jurnalga ham yozdir — aks holda
 qayta yuvishdan keyin u timeline'da yo'qoladi.
 Guard: `modules/orders/utils/stage-timeline.spec.ts`.
 
-## Buyurtma tarixi (jurnal) — yozish qoidalari (MUHIM)
+## Buyurtma tarixi (jurnal) — yozish qoidalari
 
 `order_activity_logs` — nizoda dalil bo'ladigan yozuv. Har bir yozuv uch savolga
 javob bersin: **KIM, NIMANI, NIMADAN NIMAGA.**
@@ -2167,7 +1543,7 @@ bo'lib ishlatilgan HAR BIR enum qiymatini migratsiyalar matnidan qidiradi
 va topilmasa qizil bo'ladi (faqat `OrderActivityType` emas — hamma bazadagi
 enum).
 
-### Tarixni EKRANDA ko'rsatish (MUHIM)
+### Tarixni EKRANDA ko'rsatish
 
 Jurnalga yozilgan hodisa avtomatik o'qiladigan bo'lib qolmaydi — matn
 frontendda yoziladi. `OrderActivityType` ga yangi qiymat qo'shsang **uch
@@ -2204,7 +1580,7 @@ xom kalit, bo'sh matn yoki to'ldirilmagan `{{parametr}}` qolsa qizil
 bo'ladi; qisqa nom to'rtala tilda borligini ham tekshiradi.
 `npm test` va `npm run build` da ishlaydi.
 
-## Bildirishnoma mavzulari — to'liqlik qoidasi (MUHIM)
+## Bildirishnoma mavzulari — to'liqlik qoidasi
 
 Har bir yuboriladigan bildirishnoma «Sozlamalar → Bildirishnomalar» sahifasidagi
 biror **mavzuga** tegishli bo'lishi SHART (`notification-topics.ts`).
@@ -2282,7 +1658,7 @@ qayta uriniladi; urinishlar tugagach `failed` bo'lib **qoladi** (o'chmaydi).
 **Kanal holati:** Telegram real ishlaydi (platforma/korxona boti). SMS —
 `sms.channel.ts` hozircha faqat log qiladi, provayder ulanmagan.
 
-## Bildirishnoma matni — KIM, QANCHA, KIMGA (MUHIM)
+## Bildirishnoma matni — KIM, QANCHA, KIMGA
 
 Har bir bildirishnoma uch savolga javob bersin: **kim qildi, qancha pul, qaysi
 mijoz.** «Haydovchi buyurtmani qabul qildi» degan xabar foydasiz — korxonada
@@ -2365,7 +1741,7 @@ bilan TO'LDIRIB ko'radi va yonma-yon takrorlangan so'zni («so'm so'm») hamda
 noma'lum `{{parametr}}` ni tutib qoladi; renderer `formatMoney` ishlatmasligini
 ham tekshiradi.
 
-## Platforma (super admin) tomoni — MUHIM
+## Platforma (super admin) tomoni
 
 **Platformaning o'z korxonasi mijoz EMAS.** Super admin ham bir korxonaga
 biriktirilgan (`users.company_id` majburiy), lekin u SaaS mijozi emas:
@@ -2409,7 +1785,7 @@ o'chirish va obuna amallari alohida sahifada. Jurnaldagi `note` — ichki kod,
 UI'da `platformAudit.notes.*` orqali o'zbekchaga o'giriladi (yangi kod
 qo'shsang tarjimasini ham qo'sh).
 
-## Mobil ilova ↔ web ulashilgan qatlami (MUHIM)
+## Mobil ilova ↔ web ulashilgan qatlami
 
 `mobile/` — Expo (SDK 54) + expo-router + NativeWind. Unda **web bilan
 ulashilgan domen qatlami** ishlatiladi: `frontend/src/modules/*` (axios
@@ -2424,7 +1800,7 @@ platformani ham nazarda tuting.
 - `mobile/src/lib/role-access.ts` — `frontend/src/lib/role-access.ts` ning
   re-eksporti. Sidebarga qo'shilgan yangi band mobil «Yana» ro'yxatida
   o'z-o'zidan chiqadi; mobil marshrutlari ham web yo'llari bilan bir xil
-  yozilgan (`/my-pay`, `/debtors`, `/cash-handover` ...).
+  yozilgan (`/my-account`, `/debtors`, `/cash-handover` ...).
 - Platformaga bog'liq qismlar mobil `src/` da: axios mijozi (SecureStore
   token'i), toast, i18n do'koni, dizayn tizimi.
 - **Ikki fayl mobilda import qilinmaydi** (web'ga bog'langan):
@@ -2462,3 +1838,13 @@ va web ustiga o'z uslubini qo'yadi — namunalar:
 - `npm run test:ai-sync` — AI sinxronlik guardlari (bilim bazasi + sahifa lug'ati)
 - `npm run test:knowledge` — faqat bilim bazasi guardi
 - `npm run migration:run` — migratsiyalar
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+Rules:
+- For codebase questions, first run `graphify query "<question>"` when graphify-out/graph.json exists. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).

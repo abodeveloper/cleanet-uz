@@ -21,10 +21,7 @@ import { join } from 'path';
  * SERVERDA, tugmani yashirish himoya emas.
  */
 describe('naqd berilgan mukofot — mukofot bilan to‘lov bog‘langan', () => {
-  const service = readFileSync(
-    join(__dirname, 'payroll.service.ts'),
-    'utf8',
-  );
+  const service = readFileSync(join(__dirname, 'payroll.service.ts'), 'utf8');
   const entity = readFileSync(
     join(__dirname, '..', '..', 'entities', 'payroll-adjustment.entity.ts'),
     'utf8',

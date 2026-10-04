@@ -687,6 +687,77 @@ export class NotificationRouterService {
         break;
       }
 
+      // Qayta yuvish uchun hisobdan ushlandi — har xodimga SHAXSIY xabar:
+      // qancha jarima, qancha ish haqi qaytdi, oyning nechanchi qaytishi va
+      // limit holati. Raqamlar HODISADAN (commit bo'lmagan jarima qatorini
+      // tinglovchi ko'rmaydi). «Qayta yuving» vazifa xabaridan ataylab
+      // alohida: u — ish, bu — pul (mavzusi «Ish haqi»).
+      case OrderActivityType.REWASH_CHARGED: {
+        const rows = Array.isArray(event.metadata?.workers)
+          ? (event.metadata.workers as {
+              workerId: string;
+              penalty: number;
+              payBack: number;
+              status: 'charged' | 'free' | 'no_share' | 'off';
+              ordinal: number | null;
+              quota: number | null;
+              mode: string | null;
+            }[])
+          : [];
+        const shortId = event.shortId ?? '';
+        for (const r of rows) {
+          const penalty = Number(r.penalty) || 0;
+          const payBack = Number(r.payBack) || 0;
+          if (penalty <= 0 && payBack <= 0) continue;
+          // «Bepul limit» faqat «Limit + jarima» rejimida ma'noli.
+          const quota = r.mode === 'free_quota' && r.quota != null ? r.quota : null;
+          const ordinal = r.ordinal != null ? r.ordinal : null;
+          const common = {
+            shortId,
+            url: '/my-account?filter=penalty',
+            ...(payBack > 0 ? { payBack } : {}),
+            ...(ordinal != null ? { ordinal } : {}),
+            ...(quota != null ? { quota } : {}),
+          };
+          if (penalty > 0) {
+            this.add(result, r.workerId, {
+              category: NotificationCategory.PAYMENT,
+              type: 'rewash_charged',
+              title: `Qayta yuvish: hisobingizdan ${formatSom(penalty + payBack)} ushlandi — #${n}`,
+              body: facts(
+                shortId ? `Buyum: ${shortId}` : null,
+                `Jarima: ${formatSom(penalty)}`,
+                payBack > 0 ? `Ish haqi: ${formatSom(payBack)}` : null,
+                ordinal != null ? `Oyning ${ordinal}-qaytishi` : null,
+                quota != null ? `Bepul limit: ${quota} ta` : null,
+              ),
+              data: data('rewash_charged', { ...common, amount: penalty + payBack, penalty }),
+            });
+          } else if (r.status === 'free') {
+            this.add(result, r.workerId, {
+              category: NotificationCategory.PAYMENT,
+              type: 'rewash_charged',
+              title: `Qayta yuvish: jarima yozilmadi, limit ichida — #${n}`,
+              body: facts(
+                shortId ? `Buyum: ${shortId}` : null,
+                ordinal != null && quota != null ? `Bepul: ${ordinal}/${quota}` : null,
+                payBack > 0 ? `Ish haqi qaytarildi: ${formatSom(payBack)}` : null,
+              ),
+              data: data('rewash_charged_free', common),
+            });
+          } else {
+            this.add(result, r.workerId, {
+              category: NotificationCategory.PAYMENT,
+              type: 'rewash_charged',
+              title: `Qayta yuvish: ish haqi qaytarildi — #${n}`,
+              body: facts(shortId ? `Buyum: ${shortId}` : null, `Ish haqi: ${formatSom(payBack)}`),
+              data: data('rewash_charged_pay_only', common),
+            });
+          }
+        }
+        break;
+      }
+
       // Mijoz ba'zi buyumlarni qayta yuvishga qaytardi -> operator/admin.
       // (Yuvuvchilarga xabar har bir buyum ITEM_STATUS_CHANGED→QUEUED orqali boradi.)
       case OrderActivityType.RETURNED_FOR_REWASH: {

@@ -142,9 +142,32 @@ export function buildAccountStatement(input: {
   /** Oy boshidan KEYINGI (shu oy va undan keyingi) barcha qatorlar. */
   events: StatementEvent[];
 }): AccountStatement {
-  const { month } = input;
-  const monthStart = `${month}-01`;
-  const monthEnd = `${month}-31`;
+  return buildStatementRange({
+    balance: input.balance,
+    key: input.month,
+    from: `${input.month}-01`,
+    to: `${input.month}-31`,
+    events: input.events,
+  });
+}
+
+/**
+ * Ixtiyoriy `[from, to]` kunlar oralig'ining ko'chirmasi — oy ham, haftalik
+ * TO'LOV DAVRI ham (`weeklyPeriodContaining`). Formula bitta: davr boshi
+ * qoldiqdan ORQAGA hisoblanadi, ya'ni `opening + qatorlar = closing` va
+ * joriy davrda `closing = qoldiq` so'mma-so'm.
+ */
+export function buildStatementRange(input: {
+  balance: number;
+  /** Javobdagi `month` maydoni — `YYYY-MM` yoki davr boshi `YYYY-MM-DD`. */
+  key: string;
+  from: string;
+  to: string;
+  events: StatementEvent[];
+}): AccountStatement {
+  const month = input.key;
+  const monthStart = input.from;
+  const monthEnd = input.to;
 
   const after = input.events.filter((e) => e.day >= monthStart);
   const opening = roundMoney(
@@ -244,7 +267,7 @@ export function summarizePeriod(
 /** Oy qo'shish (`YYYY-MM`). */
 export function shiftMonthKey(month: string, delta: number): string {
   const [y, m] = month.split('-').map(Number);
-  const d = new Date(Date.UTC(y!, m! - 1 + delta, 1));
+  const d = new Date(Date.UTC(y, m - 1 + delta, 1));
   return d.toISOString().slice(0, 7);
 }
 
@@ -365,7 +388,7 @@ export function reconcileEvents(
   const diff = roundMoney(target - total);
   if (Math.abs(diff) < 0.005) return events;
   if (Math.abs(diff) < 1 && events.length > 0) {
-    const last = events[events.length - 1]!;
+    const last = events[events.length - 1];
     return [
       ...events.slice(0, -1),
       { ...last, amount: roundMoney(last.amount + diff) },

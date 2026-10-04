@@ -1,6 +1,14 @@
 import type { AccountsPeriod, PeriodSummary } from './period-summary';
+/**
+ * Sex ishi endi FAQAT `per_unit`. `percent` — ESKI (foizli) ish yozuvlari
+ * va hisobotlardagi tarix uchun qoladi; yangi sozlama bo'lmaydi.
+ */
 export type PayModel = 'per_unit' | 'percent';
-export type WageType = 'monthly' | 'daily' | 'none';
+/**
+ * `daily_fixed` — kunlik stavka HAR KUNI; `daily` — faqat ish qilingan kuni;
+ * `none` — faqat ish haqi; `monthly` — eski oklad (faqat tarix).
+ */
+export type WageType = 'daily_fixed' | 'daily' | 'none' | 'monthly';
 /**
  * Pul QACHON beriladi. Default maosh turidan kelib chiqadi, qo'lda tanlov
  * faqat istisno uchun. Hisob-kitobga tegmaydi: ritm faqat «bugun kimga
@@ -29,12 +37,11 @@ export type WorkRole =
   | 'company_admin';
 
 export interface PayrollSettings {
-  payModel: PayModel;
-  washerPercent: string;
-  packagerPercent: string;
-  onSiteWasherPercent: string;
   driverPickupPercent: string;
   driverDeliveryPercent: string;
+  /** Safar uchun qat'iy summa (so'm) — safar kuni yoziladi. */
+  driverPickupFee: string;
+  driverDeliveryFee: string;
   operatorCommissionPercent: string;
   operatorPerOrder: string;
   operatorMinOrderAmount: string;
@@ -42,8 +49,11 @@ export interface PayrollSettings {
   payoutWeekday: number;
   /** Oylik ritm kuni (qisqa oyda oxirgi kunga qisiladi). */
   payoutDay: number;
-  /** «Faqat ish» xodimlariga pul qachon (maosh turiga qarab qoldirilganlar). */
-  workOnlyPayoutRhythm: PayoutRhythm;
+  /**
+   * ISH BO'YICHA HAQ qachon beriladi — HAMMA xodim uchun (asosiy maosh
+   * o'z turiga qarab: kunlik — istalgan kuni, oylik — oyda bir marta).
+   */
+  workPayoutRhythm: PayoutRhythm;
   rewashPenaltyMode: RewashPenaltyMode;
   rewashPenaltyEnabled: boolean;
   rewashPenaltyFixed: string;
@@ -60,10 +70,10 @@ export interface CompensationPlanResolved {
   baseMonthly: number;
   dailyRate: number;
   workRatesEnabled: boolean;
-  payModel: PayModel;
-  percent: number;
   driverPickupPercent: number;
   driverDeliveryPercent: number;
+  driverPickupFee: number;
+  driverDeliveryFee: number;
   operatorCommissionPercent: number;
   operatorPerOrder: number;
   operatorMinOrderAmount: number;
@@ -115,10 +125,11 @@ export interface CompensationPlan {
   inheritRates: boolean;
   /** false — faqat asosiy maosh; ish bo‘yicha haq yo‘q. */
   workRatesEnabled: boolean;
-  payModel: PayModel | null;
-  percent: string;
   driverPickupPercent: string;
   driverDeliveryPercent: string;
+  /** Safar uchun qat'iy summa (so'm) — safar kuni yoziladi. */
+  driverPickupFee: string;
+  driverDeliveryFee: string;
   operatorCommissionPercent: string;
   operatorPerOrder: string;
   operatorMinOrderAmount: string;
@@ -316,6 +327,11 @@ export interface EmployeeAccountRow {
   workerId: string;
   workerName: string;
   role: WorkRole;
+  /**
+   * Ishdan ketgan kun (oxirgi ish kuni) — ochiq ish davri bo'lmasa.
+   * Qator ro'yxatda QOLADI: qoldiq yakuniy hisob, uni berish kerak.
+   */
+  leftOn?: string | null;
   accrued: string;
   /** Hali YOPILMAGAN oraliqda to'plangan haq — qoldiqqa kiradi. */
   pending: string;
@@ -505,45 +521,6 @@ export interface WorkerSelfSummary {
   orderCount: number;
 }
 
-/** Xodimning birlashtirilgan jarima jurnalidagi bitta yozuv. */
-export interface MyPenaltyItem {
-  id: string;
-  source: 'liability' | 'rewash' | 'manual' | 'discrepancy';
-  penaltyType: string;
-  amount: string;
-  status: 'open' | 'settled' | 'recorded';
-  note: string | null;
-  orderId: string | null;
-  orderNumber: number | null;
-  customerName: string | null;
-  serviceName: string | null;
-  createdAt: string;
-  settledAt: string | null;
-  settlementMethod: string | null;
-  /** Jarimani yozgan / rad etgan / qaytargan xodim. */
-  recordedByName: string | null;
-  recordedByRole: string | null;
-  rejectReason: string | null;
-  locked: boolean;
-}
-
-export interface MyPenaltiesResponse {
-  workerId: string;
-  workerName: string;
-  role: WorkRole;
-  summary: {
-    openCount: number;
-    openTotal: string;
-    recordedTotal: string;
-    settledTotal: string;
-    total: string;
-    liabilityCount: number;
-    rewashCount: number;
-    manualCount: number;
-  };
-  items: MyPenaltyItem[];
-}
-
 /** Ish qayd etilgan kun (davomat emas). */
 export type WorkerActivityKind =
   | 'wash'
@@ -564,8 +541,6 @@ export interface WorkerActivityDay {
   pickupCount: number;
   deliveryCount: number;
   orderCount: number;
-  /** Shu kun allaqachon yopilgan payrollda. */
-  closed: boolean;
 }
 
 export interface WorkerActivityDaysResult {
@@ -578,7 +553,6 @@ export interface WorkerActivityDaysResult {
   wageType: WageType;
   dailyRate: string;
   dayCount: number;
-  openDayCount: number;
   days: WorkerActivityDay[];
 }
 
@@ -599,29 +573,76 @@ export interface PaydayRow extends EmployeeAccountRow {
    * kuni, ya'ni «kechikish» tushunchasi yo'q.
    */
   overdue: boolean;
-  /** Qaysi to'lov kuni o'tkazib yuborilgan (`overdue` bo'lsa). */
+  /** Eng eski o'tkazib yuborilgan to'lov kuni (`overdue` bo'lsa). */
   missedDay: string | null;
+  /** Nechta to'lov kuni o'tkazib yuborilgan (bugun kirmaydi). */
+  missedCount?: number;
+  /** Oxirgi to'lov — kun va summa. */
+  lastPayment?: { day: string; amount: string } | null;
   /**
-   * Shu to'lov qaysi kungacha bo'lgan ish uchun (oylikda — o'tgan oy
-   * oxiri, haftalikda — kecha). Kunlikda `null`.
+   * BUGUN beriladigan summa — qoldiqdan hali muddati kelmagan qismlar
+   * (joriy oy okladi, joriy hafta ish haqi) ayirilgan. Qoldiq (`balance`)
+   * bilan farqi — keyingi to'lov kunlarida beriladigan pul.
    */
+  payable: string;
+  /** Oylikchida AVANS chegarasi — «Oylik» dan ortig'i avans (server). */
+  salaryDue?: number | null;
+  /**
+   * Pul QISMLARI va har birining jadvali: asosiy maosh (o'z turiga
+   * qarab) va ish haqi (korxona jadvali). Qator nima uchun to'lanayotganini
+   * shu aytadi — «Ish haqi — 22–28 sentabr», «Oylik — sentabr».
+   */
+  parts: PaydayPart[];
+}
+
+export interface PaydayPart {
+  kind: 'base' | 'work';
+  rhythm: PayoutRhythm;
+  /** Asosiy maosh qismida — maosh turi (kunlik + ish ham haftalik bo'ladi). */
+  wage?: 'monthly' | 'daily' | null;
+  due: boolean;
+  overdue: boolean;
+  missedDay: string | null;
+  /** Shu qism qaysi kungacha bo'lgan ish uchun (kunlikda `null`). */
   periodEnd: string | null;
-  /**
-   * Qoldiqning O'SHA kundan KEYIN ishlab topilgan qismi. Kassir
-   * «sentabr uchun to'ladim» deb o'ylab oktabr ulushini ham berib
-   * yubormasin uchun ALOHIDA ko'rsatiladi.
-   */
-  earnedSincePeriodEnd: string;
+  /** Davr oxiridan KEYIN ishlangani — keyingi to'lov kunida beriladi. */
+  later?: string;
+  /** Keyingi to'lov kuni (bugundan keyin; kunlikda `null`). */
+  nextDay?: string | null;
+  /** Shu qism bo'yicha o'tkazib yuborilgan to'lov kunlari (bugun kirmaydi). */
+  missedCount?: number;
+  /** Birinchi o'tkazib yuborilgan to'lov kuni. */
+  firstMissedDay?: string | null;
+  /** `false` — hech qachon olmagan ish haqi: boshi noma'lum. */
+  sinceKnown?: boolean;
+}
+
+/** Bugun berilgan to'lov — «Bugun berildi» bo'limi. */
+export interface PaydayPaidRow {
+  id: string;
+  workerId: string;
+  workerName: string;
+  role: string | null;
+  amount: string;
+  type: PaymentType;
+  paidAt: string;
+  recordedByName: string | null;
 }
 
 export interface PaydayResult {
   /** `YYYY-MM-DD` — biznes kuni. */
   date: string;
   schedule: { weekday: number; dayOfMonth: number };
+  /** Korxonaning ish haqi jadvali. */
+  workRhythm: PayoutRhythm;
   rows: PaydayRow[];
   dueCount: number;
   total: string;
   /** To'lov kuni o'tib ketgan, hali to'lanmaganlar. */
   overdueCount: number;
   overdueTotal: string;
+  /** Jami beriladigan — har qator bir marta. */
+  grandTotal?: string;
+  paidToday?: PaydayPaidRow[];
+  paidTodayTotal?: string;
 }

@@ -259,11 +259,10 @@ export class ReportsService {
   private growth(current: number, previous: number): number | null {
     if (!Number.isFinite(current) || !Number.isFinite(previous)) return null;
     if (previous < 0) return null;
-    // Oldingi davr 0: joriy ham 0 → solishtirish yo'q; joriy > 0 → +100%.
-    if (previous === 0) {
-      if (current === 0) return null;
-      return 100;
-    }
+    // Oldingi davr 0 — solishtiradigan narsa YO'Q, foiz ko'rsatilmaydi.
+    // Ilgari joriy > 0 bo'lsa «+100%» qaytarilardi: o'tgan oyda umuman
+    // ishlamagan xodim kartochkasida «ikki baravar oshdi» deb o'qilardi.
+    if (previous === 0) return null;
     return ((current - previous) / previous) * 100;
   }
 
@@ -597,18 +596,7 @@ export class ReportsService {
         this.customerRepo.count({
           where: { companyId, createdAt: Between(today.from, today.to) },
         }),
-        this.paymentRepo
-          .createQueryBuilder('p')
-          .select('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'total')
-          .where('p.company_id = :companyId', { companyId })
-          .andWhere('p.status = :paymentStatus', {
-            paymentStatus: PaymentStatus.COMPLETED,
-          })
-          .andWhere(`${PAYMENT_AT} BETWEEN :from AND :to`, {
-            from: today.from,
-            to: today.to,
-          })
-          .getRawOne<{ total: string }>(),
+        this.revenueBetween(companyId, today),
       ]);
 
     return {
@@ -627,6 +615,19 @@ export class ReportsService {
       todayNewCustomers,
       todayRevenue: Number(todayRevenueRow?.total ?? 0).toFixed(2),
     };
+  }
+
+  /** Oraliqdagi tasdiqlangan to'lovlar yig'indisi (to'lov tushgan payt bo'yicha). */
+  private revenueBetween(companyId: string, range: { from: Date; to: Date }) {
+    return this.paymentRepo
+      .createQueryBuilder('p')
+      .select('COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0)', 'total')
+      .where('p.company_id = :companyId', { companyId })
+      .andWhere('p.status = :paymentStatus', {
+        paymentStatus: PaymentStatus.COMPLETED,
+      })
+      .andWhere(`${PAYMENT_AT} BETWEEN :from AND :to`, range)
+      .getRawOne<{ total: string }>();
   }
 
   /**
@@ -2843,7 +2844,7 @@ export class ReportsService {
     }
     const denom = counted + returned;
     const activeDays = Number(activeDaysRow?.days ?? 0);
-    const totalWork = valuation.reduce((s, v) => s + v.workCount, 0);
+    let totalWork = valuation.reduce((s, v) => s + v.workCount, 0);
 
     const rawNum = (row: Record<string, unknown>, ...keys: string[]) => {
       for (const k of keys) {
@@ -2941,8 +2942,11 @@ export class ReportsService {
 
     const earned = valuation.reduce((s, v) => s + v.earned, 0);
     const totalMeasure = valuation.reduce((s, v) => s + v.totalMeasure, 0);
-    const pickupCount = valuation.reduce((s, v) => s + v.pickupCount, 0);
-    const deliveryCount = valuation.reduce((s, v) => s + v.deliveryCount, 0);
+    let pickupCount = valuation.reduce((s, v) => s + v.pickupCount, 0);
+    let deliveryCount = valuation.reduce((s, v) => s + v.deliveryCount, 0);
+    let pickupCountGrowth: number | null = null;
+    let deliveryCountGrowth: number | null = null;
+    let workCountGrowthOverride: number | null | undefined;
     const rewashRate = denom > 0 ? (returned / denom) * 100 : 0;
     let avgPerDay = activeDays > 0 ? totalWork / activeDays : 0;
     let finalActiveDays = activeDays;
@@ -3131,10 +3135,24 @@ export class ReportsService {
       });
 
       const prevScorecard = await this.roleScorecard(workerId, role, prev);
+      // Haydovchi sonlari — SAFAR SANASI bo'yicha (olib kelgan / yetkazgan
+      // payt), kartochka va grafik bilan bir manba. Ilgari umumiy son va
+      // foizlar ish haqi hisobidan (buyurtma YOPILGAN kun, faqat foizi bor
+      // haydovchi) olinardi: kartochkada «Olib kelgan: 12» turib, ostidagi
+      // foiz boshqa sonlardan hisoblanardi.
+      pickupCount = scorecard.pickups;
+      deliveryCount = scorecard.deliveries;
+      totalWork = scorecard.pickups + scorecard.deliveries;
       if (prevScorecard.kind === 'driver') {
         const trips = scorecard.pickups + scorecard.deliveries;
         const prevTrips = prevScorecard.pickups + prevScorecard.deliveries;
         tripsGrowth = this.growth(trips, prevTrips);
+        workCountGrowthOverride = tripsGrowth;
+        pickupCountGrowth = this.growth(scorecard.pickups, prevScorecard.pickups);
+        deliveryCountGrowth = this.growth(
+          scorecard.deliveries,
+          prevScorecard.deliveries,
+        );
         cashCollectedGrowth = this.growth(
           Number(scorecard.cashCollected),
           Number(prevScorecard.cashCollected),
@@ -3187,7 +3205,10 @@ export class ReportsService {
       prevFrom: prev.from,
       prevTo: prev.to,
       earnedGrowth: this.growth(earned, before.earned),
-      workCountGrowth: this.growth(totalWork, before.workCount),
+      workCountGrowth:
+        workCountGrowthOverride !== undefined
+          ? workCountGrowthOverride
+          : this.growth(totalWork, before.workCount),
       totalMeasureGrowth: this.growth(totalMeasure, before.totalMeasure),
       activeDaysGrowth:
         operatorActiveDaysGrowth ??
@@ -3199,8 +3220,14 @@ export class ReportsService {
         before.rewashRate,
         before.workCount > 0 || before.activeDays > 0,
       ),
-      pickupCountGrowth: this.growth(pickupCount, before.pickupCount),
-      deliveryCountGrowth: this.growth(deliveryCount, before.deliveryCount),
+      pickupCountGrowth:
+        role === 'driver'
+          ? pickupCountGrowth
+          : this.growth(pickupCount, before.pickupCount),
+      deliveryCountGrowth:
+        role === 'driver'
+          ? deliveryCountGrowth
+          : this.growth(deliveryCount, before.deliveryCount),
       ordersCreatedGrowth,
       revenueGrowth,
       conversionRateGrowth,
@@ -3321,7 +3348,13 @@ export class ReportsService {
     const companyId = this.tenantService.requireCompanyId();
     const between = { from: range.from, to: range.to };
 
-    if (role === 'washer' || role === 'packager' || role === 'on_site_washer') {
+    // Menejer ham sexda yuvadi/qadoqlaydi — uning ish yozuvi «yuvuvchi» yoki
+    // «qadoqlovchi» roli bilan yoziladi, shuning uchun u yerda rol filtri
+    // qo'yilmaydi (`logRole`). Ilgari menejer uchun KPI umuman qaytmasdi.
+    const workshopRole =
+      role === 'washer' || role === 'packager' || role === 'on_site_washer';
+    if (workshopRole || role === 'manager') {
+      const logRole = workshopRole ? role : null;
       const [
         workRow,
         daysRow,
@@ -3383,7 +3416,7 @@ export class ReportsService {
           )
           .where('w.company_id = :companyId', { companyId })
           .andWhere('w.worker_id = :workerId', { workerId })
-          .andWhere('w.role = :role', { role })
+          .andWhere(logRole ? 'w.role = :role' : 'TRUE', { role: logRole })
           .andWhere(WORK_LOG_STATUS_PERIOD, {
             ...WORK_LOG_STATUS_PERIOD_PARAMS,
             ...between,
@@ -3406,7 +3439,7 @@ export class ReportsService {
           )
           .where('w.company_id = :companyId', { companyId })
           .andWhere('w.worker_id = :workerId', { workerId })
-          .andWhere('w.role = :role', { role })
+          .andWhere(logRole ? 'w.role = :role' : 'TRUE', { role: logRole })
           .andWhere('w.status = :st', { st: WorkLogStatus.COUNTED })
           .andWhere('w.completed_at BETWEEN :from AND :to', between)
           .getRawOne<{ days: string }>(),
@@ -3438,7 +3471,7 @@ export class ReportsService {
           .addSelect('COUNT(*)', 'count')
           .where('w.company_id = :companyId', { companyId })
           .andWhere('w.worker_id = :workerId', { workerId })
-          .andWhere('w.role = :role', { role })
+          .andWhere(logRole ? 'w.role = :role' : 'TRUE', { role: logRole })
           .andWhere('w.status = :st', { st: WorkLogStatus.RETURNED })
           .andWhere(WORK_LOG_RETURNED_PERIOD, between)
           .groupBy('s.id')
@@ -3459,7 +3492,7 @@ export class ReportsService {
           .addSelect('COUNT(*)', 'count')
           .where('w.company_id = :companyId', { companyId })
           .andWhere('w.worker_id = :workerId', { workerId })
-          .andWhere('w.role = :role', { role })
+          .andWhere(logRole ? 'w.role = :role' : 'TRUE', { role: logRole })
           .andWhere('w.status = :st', { st: WorkLogStatus.COUNTED })
           .andWhere('w.completed_at BETWEEN :from AND :to', between)
           .groupBy('s.id')

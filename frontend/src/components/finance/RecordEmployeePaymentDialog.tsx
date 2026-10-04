@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Info, Loader2 } from 'lucide-react';
+import { useState, type ComponentType } from 'react';
+import { CalendarCheck2, Info, Loader2, LogOut, Receipt, Wallet } from 'lucide-react';
 import {
   Dialog,
   DialogBody,
@@ -23,7 +23,8 @@ import { useTranslation, useFormatDate } from '@/i18n';
 import { cn, formatMoney } from '@/lib/utils';
 import { todayIso } from '@/modules/payroll/open-period';
 import { hasAdvance } from '@/modules/payroll/account-statement';
-import { allowedPaymentKinds } from '@/modules/payroll/payment-kinds';
+import { allowedPaymentKinds, splitSalaryPayment } from '@/modules/payroll/payment-kinds';
+import { InfoCallout } from '@/components/common';
 
 export interface EditablePayment {
   id: string;
@@ -48,6 +49,11 @@ interface RecordEmployeePaymentDialogProps {
    */
   prefill?: { type: PaymentType; amount: number } | null;
   /**
+   * Xodim ishdan ketgan (oxirgi ish kuni) — qoldiq YAKUNIY hisob: avans
+   * yo'q, butun qoldiq hozir beriladi, to'lov kunini kutish shart emas.
+   */
+  leftOn?: string | null;
+  /**
    * Xodimning to'lov ritmi (maosh turidan). Oylikchida to'lov kunidan
    * oldingi pul — AVANS, to'lov kunida — oylik; kunlikda — ish haqi.
    * Berilmasa (eski chaqiruv) — kunlikdek.
@@ -59,6 +65,19 @@ interface RecordEmployeePaymentDialogProps {
     /** Korxona jadvali: haftalikda kun (1 = dushanba), oylikda sana. */
     weekday?: number;
     dayOfMonth?: number;
+    /**
+     * Oylikchida «Oylik» deb HOZIR beriladigan summa (o'tgan oy uchun
+     * qolgani). Undan ko'pi server tomonidan AVANS bo'lib yoziladi.
+     * Berilmasa (eski chaqiruv) — bo'linish oldindan aytilmaydi.
+     */
+    due?: number | null;
+    /**
+     * BUGUN beriladigan summa — hali muddati kelmagan qismlar (joriy oy
+     * okladi, joriy hafta ish haqi) ayirilgan. Taklif shu; berilmasa qoldiq.
+     */
+    payable?: number | null;
+    /** Pul qismlari — ish haqi bor-yo'qligi tur nomini hal qiladi. */
+    components?: { kind: 'base' | 'work' }[];
   } | null;
 }
 
@@ -72,6 +91,7 @@ export function RecordEmployeePaymentDialog({
   payment,
   prefill,
   payout,
+  leftOn = null,
 }: RecordEmployeePaymentDialogProps) {
   const { t } = useTranslation();
   const { formatDateAbsolute } = useFormatDate();
@@ -80,9 +100,17 @@ export function RecordEmployeePaymentDialog({
   // har dushanba), lekin qoldig'i ISHLAB TOPILGAN pul — uni erta berish
   // avans emas; ilgari unga ham «Avans | Oylik» chiqib, kassir oyliksiz
   // xodimga «Oylik» tanlashga majbur bo'lardi.
-  const salaried = hasAdvance(payout);
+  const final = !!leftOn;
+  const salaried = hasAdvance(payout) && !final;
   const scheduled = !!payout && payout.rhythm !== 'daily';
   const isPayday = scheduled && payout?.nextDay === todayIso();
+  // Oylikchida «Oylik» chegarasi — server ham shu bilan bo'ladi.
+  const due = salaried && payout?.due != null ? Math.max(0, payout.due) : null;
+  // Bugun jadval bo'yicha beriladigan summa (qismlar bo'yicha).
+  const payable =
+    payout?.payable != null ? Math.max(0, payout.payable) : null;
+  // Oylik + ish xodim dushanba ISH HAQI oladi — «Oylik» deyish yolg'on.
+  const withWork = !!payout?.components?.some((c) => c.kind === 'work');
   const record = useRecordPayment();
   const update = useUpdatePayment();
   const isEdit = !!payment;
@@ -109,13 +137,31 @@ export function RecordEmployeePaymentDialog({
     if (reimbursable > 0) {
       setType('reimbursement');
       setAmount(String(Math.round(reimbursable)));
+    } else if (final) {
+      // Yakuniy hisob — butun qoldiq.
+      setType('settlement');
+      setAmount(balance > 0 ? String(Math.round(balance)) : '');
+    } else if (salaried && due !== null) {
+      // Oylikchida taklif — faqat O'TGAN oy uchun qolgani. Butun qoldiq
+      // taklif qilinsa joriy oyning kunlari ham «Oylik» bo'lib ketardi.
+      if (due > 0) {
+        setType('settlement');
+        // Taklif — bugun jadval bo'yicha beriladigani; avans chegarasidan
+        // oshmaydi (joriy hafta ish haqi chegarada bor, lekin muddati yo'q).
+        const offer = payable != null ? Math.min(payable, due) : due;
+        setAmount(offer > 0 ? String(Math.round(offer)) : '');
+      } else {
+        setType('advance');
+        setAmount('');
+      }
     } else if (salaried && !isPayday) {
       // To'lov kuni emas — avans: summa kassir bilan xodim kelishadi.
       setType('advance');
       setAmount('');
     } else if (balance > 0) {
       setType('settlement');
-      setAmount(String(Math.round(balance)));
+      const offer = payable ?? balance;
+      setAmount(offer > 0 ? String(Math.round(offer)) : '');
     } else {
       setType(salaried ? 'advance' : 'settlement');
       setAmount('');
@@ -134,6 +180,7 @@ export function RecordEmployeePaymentDialog({
     payout,
     reimbursable,
     current: type,
+    leftOn,
   }).map((value) => ({
     value,
     label:
@@ -141,21 +188,45 @@ export function RecordEmployeePaymentDialog({
         ? t('payroll.accounts.kindAdvance')
         : value === 'reimbursement'
           ? t('payroll.accounts.kindReimbursement')
-          : salaried
-            ? t('payroll.accounts.kindSalary')
-            : t('payroll.accounts.kindWage'),
+          : final
+            ? t('payroll.accounts.kindFinal')
+            : salaried
+              ? withWork
+                ? t('payroll.accounts.kindSalaryWork')
+                : t('payroll.accounts.kindSalary')
+              : t('payroll.accounts.kindWage'),
     sub:
       value === 'advance'
         ? t('payroll.accounts.payDialog.advanceSub')
         : value === 'reimbursement'
           ? t('payroll.accounts.payDialog.reimbursementSub')
-          : salaried
-            ? t('payroll.accounts.payDialog.salarySub')
-            : t('payroll.accounts.payDialog.wageSub'),
+          : final
+            ? t('payroll.accounts.payDialog.finalSub')
+            : salaried
+              ? withWork
+                ? t('payroll.accounts.payDialog.salaryWorkSub')
+                : t('payroll.accounts.payDialog.salarySub')
+              : t('payroll.accounts.payDialog.wageSub'),
   }));
 
   const amountNum = Number(amount);
-  const fillTarget = isEdit ? 0 : type === 'reimbursement' ? reimbursable : balance;
+  // Oylikchida «Oylik» tanlanganda tez to'ldirish — o'tgan oy uchun
+  // qolgani, butun qoldiq emas (ortig'i avans bo'lib ketardi).
+  const salaryFill = !isEdit && type === 'settlement' && due !== null && due > 0;
+  const fillTarget = isEdit
+    ? 0
+    : type === 'reimbursement'
+      ? reimbursable
+      : salaryFill
+        ? payable != null
+          ? Math.min(payable, due!)
+          : due!
+        : (payable ?? balance);
+  // Server qanday yozishini OLDINDAN aytish (tahrirda bo'linmaydi).
+  const split =
+    !isEdit && type === 'settlement' && due !== null && amountNum > 0
+      ? splitSalaryPayment(amountNum, due)
+      : null;
   const after = balance - amountNum;
   const isPending = record.isPending || update.isPending;
   const canSubmit = amountNum > 0 && !isPending;
@@ -180,112 +251,148 @@ export function RecordEmployeePaymentDialog({
     onOpenChange(false);
   };
 
+  // Sarlavha NIMA qilinayotganini aytadi («Avans berish»), umumiy «To'lov
+  // berish» emas: tur bitta bo'lganda tanlov ko'rinmaydi va kassir nima
+  // yozilayotganini faqat sarlavhadan biladi.
+  const titleKey = isEdit
+    ? 'payroll.accounts.editPayment'
+    : type === 'advance'
+      ? 'payroll.accounts.payDialog.titles.advance'
+      : type === 'reimbursement'
+        ? 'payroll.accounts.payDialog.titles.reimbursement'
+        : final
+          ? 'payroll.accounts.payDialog.titles.final'
+          : salaried
+            ? withWork
+              ? 'payroll.accounts.payDialog.titles.salaryWork'
+              : 'payroll.accounts.payDialog.titles.salary'
+            : 'payroll.accounts.payDialog.titles.wage';
+
+  // Holat kartasining pastki qatori — BITTA izoh (ilgari alohida kulrang
+  // blok bo'lib, holat kartasi ostida ikkinchi quti yasardi).
+  const contextHint = isEdit
+    ? null
+    : final
+      ? t('payroll.accounts.payDialog.finalNote')
+      : salaried && type === 'advance' && !kinds.some((k) => k.value === 'settlement')
+        ? payout?.nextDay
+          ? t('payroll.accounts.payDialog.advanceOnlyHint', {
+              date: formatDateAbsolute(payout.nextDay),
+            })
+          : t('payroll.accounts.payDialog.advanceSub')
+        : type === 'reimbursement'
+          ? t('payroll.accounts.reimburseQueueHint')
+          : // Jadvalli, lekin oklad EMAS (kunlik + ish, faqat ish): to'lov
+            // kunidan oldin berish — to'siq emas, faqat bilib turish uchun.
+            // Pul ishlab topilgan, shuning uchun avans deb yozilmaydi.
+            !salaried && scheduled && !isPayday && payout?.nextDay
+            ? t('payroll.accounts.payDialog.earlyWorkHint', {
+                date: formatDateAbsolute(payout.nextDay),
+              })
+            : null;
+
+  // O'ng ustun: xarajat bo'lsa — qaytariladigan summa, ketgan xodimda —
+  // ketgan kun, jadvalda — to'lov kuni.
+  const side =
+    reimbursable > 0
+      ? {
+          icon: Receipt,
+          label: t('payroll.accounts.reimbursable'),
+          value: formatMoney(reimbursable),
+          sub: null as string | null,
+        }
+      : final && leftOn
+        ? {
+            icon: LogOut,
+            label: t('payroll.accounts.payDialog.leftOn'),
+            value: formatDateAbsolute(leftOn),
+            sub: null,
+          }
+        : scheduled && payout?.nextDay
+          ? {
+              icon: CalendarCheck2,
+              label: t('payroll.accounts.payDialog.payday'),
+              value: isPayday
+                ? t('payroll.accounts.payDialog.today')
+                : formatDateAbsolute(payout.nextDay),
+              sub: t(`compensationPlan.schedule.headline.${payout.rhythm}`, {
+                weekday: t(`payrollSettings.weekday.${payout.weekday ?? 1}`),
+                day: payout.dayOfMonth ?? 5,
+              }).split(' | ')[0]!,
+            }
+          : null;
+
+  const showResult = !isEdit && amountNum > 0 && type !== 'reimbursement';
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>
-            {isEdit
-              ? t('payroll.accounts.editPayment')
-              : t('payroll.accounts.recordPayment')}
-          </DialogTitle>
+          <DialogTitle>{t(titleKey)}</DialogTitle>
           <DialogDescription>{workerName}</DialogDescription>
         </DialogHeader>
 
         <DialogBody className="space-y-5">
           {!isEdit ? (
-            // Holat — bitta blokda, raqam katta: ilgari u sarlavha ostida
-            // kulrang jumla bo'lib («28 sentabr kuni beriladi: …») ko'rinmasdi.
-            <div className="grid grid-cols-2 divide-x divide-border/60 rounded-xl border border-border/60 bg-muted/30">
-              <div className="min-w-0 px-4 py-3">
-                <p className="text-xs text-muted-foreground">
-                  {t('payroll.accounts.payDialog.balance')}
-                </p>
-                <p
-                  className={cn(
-                    'mt-0.5 text-lg font-semibold tabular-nums',
-                    balance < 0 && 'text-red-600 dark:text-red-400',
-                  )}
-                >
-                  {formatMoney(balance)}
-                </p>
+            <div className="overflow-hidden rounded-2xl border border-border/60 bg-muted/25">
+              <div className={cn('grid', side && 'grid-cols-2 divide-x divide-border/60')}>
+                <ContextCell
+                  icon={Wallet}
+                  label={t('payroll.accounts.payDialog.balance')}
+                  value={formatMoney(balance)}
+                  negative={balance < 0}
+                />
+                {side ? (
+                  <ContextCell
+                    icon={side.icon}
+                    label={side.label}
+                    value={side.value}
+                    sub={side.sub}
+                  />
+                ) : null}
               </div>
-              {reimbursable > 0 ? (
-                <div className="min-w-0 px-4 py-3">
-                  <p className="text-xs text-muted-foreground">
-                    {t('payroll.accounts.reimbursable')}
-                  </p>
-                  <p className="mt-0.5 text-lg font-semibold tabular-nums">
-                    {formatMoney(reimbursable)}
-                  </p>
-                </div>
-              ) : scheduled && payout?.nextDay ? (
-                <div className="min-w-0 px-4 py-3">
-                  <p className="text-xs text-muted-foreground">
-                    {t('payroll.accounts.payDialog.payday')}
-                  </p>
-                  <p className="mt-0.5 text-lg font-semibold">
-                    {isPayday
-                      ? t('payroll.accounts.payDialog.today')
-                      : formatDateAbsolute(payout.nextDay)}
-                  </p>
-                  {/* Jadval ham — faqat sana «nega aynan shu kun?» degan
-                      savolni ochiq qoldirardi (xodim sahifasidagi bilan bir matn). */}
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {t(`compensationPlan.schedule.headline.${payout.rhythm}`, {
-                      weekday: t(`payrollSettings.weekday.${payout.weekday ?? 1}`),
-                      day: payout.dayOfMonth ?? 5,
-                    }).replace(' | ', ' · ')}
-                  </p>
-                </div>
+              {contextHint ? (
+                <p className="flex items-start gap-2 border-t border-border/60 bg-card/60 px-4 py-2.5 text-xs leading-relaxed text-muted-foreground">
+                  <Info className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden />
+                  {contextHint}
+                </p>
               ) : null}
             </div>
           ) : null}
 
           {kinds.length > 1 ? (
-            // Tur — teng kenglikdagi variantlar, har birida qisqa oqibat.
-            <div
-              role="radiogroup"
-              aria-label={t('payroll.accounts.kind')}
-              className={cn(
-                'grid gap-2',
-                kinds.length === 2 ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-3',
-              )}
-            >
-              {kinds.map((k) => {
-                const active = type === k.value;
-                return (
-                  <button
-                    key={k.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => setType(k.value)}
-                    className={cn(
-                      'rounded-xl border px-3.5 py-2.5 text-left transition-colors',
-                      active
-                        ? 'border-primary bg-primary/10 ring-1 ring-primary'
-                        : 'border-border/70 hover:bg-muted/50',
-                    )}
-                  >
-                    <span className="flex items-center gap-2 text-sm font-semibold">
-                      <span
-                        className={cn(
-                          'flex size-4 shrink-0 items-center justify-center rounded-full border',
-                          active ? 'border-primary' : 'border-muted-foreground/50',
-                        )}
-                        aria-hidden
-                      >
-                        {active ? <span className="size-2 rounded-full bg-primary" /> : null}
-                      </span>
+            // Tur — ixcham segment; tanlanganining oqibati ostida BITTA
+            // qatorda (ilgari har variant o'z izohi bilan katta karta edi).
+            <div className="space-y-1.5">
+              <div
+                role="radiogroup"
+                aria-label={t('payroll.accounts.kind')}
+                className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-muted p-1"
+              >
+                {kinds.map((k) => {
+                  const active = type === k.value;
+                  return (
+                    <button
+                      key={k.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setType(k.value)}
+                      className={cn(
+                        'truncate rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                        active
+                          ? 'bg-card text-foreground shadow-sm ring-1 ring-border/60'
+                          : 'text-muted-foreground hover:text-foreground',
+                      )}
+                    >
                       {k.label}
-                    </span>
-                    <span className="mt-0.5 block pl-6 text-xs text-muted-foreground">
-                      {k.sub}
-                    </span>
-                  </button>
-                );
-              })}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="px-1 text-xs text-muted-foreground">
+                {kinds.find((k) => k.value === type)?.sub}
+              </p>
             </div>
           ) : null}
 
@@ -299,12 +406,15 @@ export function RecordEmployeePaymentDialog({
                   onClick={() => setAmount(String(Math.round(fillTarget)))}
                   className="text-xs font-medium text-primary hover:underline"
                 >
-                  {t('payroll.accounts.payDialog.fillAll')} · {formatMoney(fillTarget)}
+                  {salaryFill
+                    ? t('payroll.accounts.payDialog.dueFill')
+                    : t('payroll.accounts.payDialog.fillAll')}{' '}
+                  · {formatMoney(fillTarget)}
                 </button>
               ) : null}
             </div>
             <MoneyInput value={amount} onChange={setAmount} autoFocus />
-            {!isEdit && amountNum > 0 && type !== 'reimbursement' ? (
+            {showResult ? (
               // Oqibat — raqam bilan: berilgach hisobda qancha qoladi.
               <p className="text-xs text-muted-foreground">
                 {t('payroll.accounts.payDialog.after')}:{' '}
@@ -318,23 +428,26 @@ export function RecordEmployeePaymentDialog({
                 </span>
                 {after < 0 ? (
                   <span className="block">
-                    {salaried
-                      ? t('payroll.accounts.payDialog.afterAdvance')
-                      : t('payroll.accounts.payDialog.afterWork')}
+                    {final
+                      ? t('payroll.accounts.payDialog.afterFinal')
+                      : salaried
+                        ? t('payroll.accounts.payDialog.afterAdvance')
+                        : t('payroll.accounts.payDialog.afterWork')}
                   </span>
                 ) : null}
               </p>
             ) : null}
           </div>
 
-          {type === 'reimbursement' && !isEdit ? (
-            // Taqsimot NAVBAT bo'yicha: eski xarajat birinchi yopiladi.
-            // Buni aytmasak, odam uchinchi qatorni tanlab pul bergach
-            // ikkinchisi yopilganini ko'rib chalkashardi.
-            <p className="flex items-start gap-2 rounded-lg bg-muted/60 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-              <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-              {t('payroll.accounts.reimburseQueueHint')}
-            </p>
+          {split && split.advance > 0 ? (
+            <InfoCallout tone="warning" icon={Info}>
+              {split.salary > 0
+                ? t('payroll.accounts.payDialog.splitHint', {
+                    salary: formatMoney(split.salary),
+                    advance: formatMoney(split.advance),
+                  })
+                : t('payroll.accounts.payDialog.allAdvanceHint')}
+            </InfoCallout>
           ) : null}
 
           <div className="space-y-1.5">
@@ -343,9 +456,7 @@ export function RecordEmployeePaymentDialog({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={
-                // Namuna TANLANGAN turga mos bo'lsin: «avans / hisob-kitob»
-                // degan umumiy matn xarajat qoplanishida nimani yozishni
-                // aytmasdi.
+                // Namuna TANLANGAN turga mos bo'lsin.
                 type === 'advance'
                   ? t('payroll.accounts.notePlaceholderAdvance')
                   : type === 'settlement'
@@ -367,5 +478,38 @@ export function RecordEmployeePaymentDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Holat kartasining bitta katagi: belgi + yorliq, ostida katta qiymat. */
+function ContextCell({
+  icon: Icon,
+  label,
+  value,
+  sub,
+  negative = false,
+}: {
+  icon: ComponentType<{ className?: string }>;
+  label: string;
+  value: string;
+  sub?: string | null;
+  negative?: boolean;
+}) {
+  return (
+    <div className="min-w-0 px-4 py-3">
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Icon className="size-3.5 shrink-0" />
+        <span className="truncate">{label}</span>
+      </p>
+      <p
+        className={cn(
+          'mt-1 truncate text-lg font-semibold tabular-nums',
+          negative && 'text-red-600 dark:text-red-400',
+        )}
+      >
+        {value}
+      </p>
+      {sub ? <p className="truncate text-xs text-muted-foreground">{sub}</p> : null}
+    </div>
   );
 }

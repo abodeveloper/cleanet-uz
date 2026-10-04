@@ -8,17 +8,15 @@ import {
   ReceiptText,
   ShoppingBag,
   Sparkles,
-  TrendingDown,
   TrendingUp,
   Users,
-  Wallet,
 } from 'lucide-react-native';
 import { View } from 'react-native';
 import { useDebtorsSummary } from '@/modules/customers';
 import { useExpenseSummary } from '@/modules/expenses';
 import { useIntakeCount } from '@/modules/orders';
 import { usePendingHandovers } from '@/modules/payments';
-import { useDashboardStats, useFinanceSummary } from '@/modules/reports';
+import { useDashboardStats } from '@/modules/reports';
 import { useSubscriptionWriteBlocked } from '@/modules/subscription';
 import {
   Button,
@@ -48,7 +46,6 @@ export function AdminDashboard() {
   const writeBlocked = useSubscriptionWriteBlocked();
 
   const stats = useDashboardStats(true);
-  const finance = useFinanceSummary();
   const debtors = useDebtorsSummary();
   const expenses = useExpenseSummary();
   const handovers = usePendingHandovers();
@@ -57,7 +54,6 @@ export function AdminDashboard() {
   if (stats.isLoading) return <SkeletonMetrics count={4} />;
 
   const data = stats.data;
-  const money = finance.data;
   const handoverList = handovers.data ?? [];
   const handoverCount = handoverList.length;
   const handoverSum = handoverList.reduce(
@@ -157,23 +153,8 @@ export function AdminDashboard() {
             onPress={() => router.push('/finance/income')}
           />
           <MetricCard
-            label={t('dashboard.metric.netProfit')}
-            value={formatMoney(money?.netProfit ?? 0)}
-            tooltip={t('dashboard.metricHints.netProfit')}
-            icon={Wallet}
-            tone={Number(money?.netProfit ?? 0) >= 0 ? 'primary' : 'destructive'}
-          />
-          <MetricCard
-            label={t('dashboard.metric.expenses')}
-            value={formatMoney(money?.totalExpenses ?? 0)}
-            tooltip={t('dashboard.metricHints.expenses')}
-            icon={TrendingDown}
-            tone="destructive"
-            onPress={() => router.push('/finance/expenses')}
-          />
-          <MetricCard
             label={t('dashboard.metric.totalDebt')}
-            value={formatMoney(money?.totalDebt ?? data?.totalDebt ?? 0)}
+            value={formatMoney(data?.totalDebt ?? 0)}
             tooltip={t('dashboard.metricHints.totalDebt')}
             icon={Coins}
             tone="warning"

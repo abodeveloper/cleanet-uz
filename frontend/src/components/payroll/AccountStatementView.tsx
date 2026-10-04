@@ -1,3 +1,4 @@
+import { todayIso } from '@/modules/payroll/open-period';
 import { Fragment, useState, type ComponentType, type ReactNode } from 'react';
 import {
   Briefcase,
@@ -14,42 +15,49 @@ import {
   History,
   ChevronDown,
   CalendarCheck2,
+  ListFilter,
+  LogOut,
   CalendarClock,
+  ChevronRight,
   CalendarDays,
   Hourglass,
   Info,
   Gift,
   HandCoins,
-  MoreVertical,
   Pencil,
   ReceiptText,
   Scale,
   Trash2,
   TriangleAlert,
+  Trophy,
   Undo2,
   Wallet,
 } from 'lucide-react';
+import { PayStructureBadge } from '@/components/payroll/PayStructureBadge';
 import {
   LoadingState,
+  EmptyState,
   segmentTabsShell,
   segmentTabsList,
   segmentTabsTrigger,
+  InfoCallout,
 } from '@/components/common';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AccountPlanCard } from '@/components/payroll/AccountPlanCard';
 import { PeriodSwitcher } from '@/components/payroll/PeriodSwitcher';
 import { WorkOrderCards } from '@/components/payroll/WorkOrderCards';
-import { PayStructureBadge } from '@/components/payroll/PayStructureBadge';
-import { useUrlTabs } from '@/hooks/useUrlTabs';
+import { IncentiveRowPanel } from '@/components/payroll/IncentiveRowPanel';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+  AdjustmentRowPanel,
+  hasAdjustmentPanel,
+} from '@/components/payroll/AdjustmentRowPanel';
+import { useSearchParams } from 'react-router-dom';
+import { useUrlTabs } from '@/hooks/useUrlTabs';
 import { PenaltyTypeBadge } from '@/components/finance/PenaltyTypeBadge';
+import { NoteText } from '@/components/common/NoteText';
+import { isHumanWrittenPenaltyNote } from '@/modules/payroll/penalty-type-ids';
 import { Button } from '@/components/ui/button';
-import { cn, formatMoney } from '@/lib/utils';
+import { cn, formatMoney, formatNumber } from '@/lib/utils';
 import { formatMonthYear } from '@/lib/format-date';
 import { resources } from '@/i18n/resources';
 import { useTranslation, useFormatDate } from '@/i18n';
@@ -59,6 +67,8 @@ import {
   formatDayKeyRange,
   PERIOD_ALL,
   isAdvancePayout,
+  mergePayoutParts,
+  payoutPartLabelKey,
   scheduleHeadlineParts,
   periodColumns,
   sumColumns,
@@ -66,10 +76,13 @@ import {
   statementEffect,
   salaryBlocks,
   daysWithoutSalary,
+  fixedDailyBlocks,
+  daysWithoutFixedDaily,
   type AccountStatement,
   type BaseRateHistoryRow,
   type CompensationPlan,
   resolvePayStructure,
+  STATEMENT_FILTERS,
   type StatementFilter,
   type StatementRow,
   type StatementRowKind,
@@ -136,6 +149,7 @@ export function AccountStatementView({
   baseRates,
   onEditPlan,
   actions = {},
+  tabParam = 'tab',
 }: {
   statement: AccountStatement | undefined;
   isFetching?: boolean;
@@ -156,14 +170,29 @@ export function AccountStatementView({
   /** Rahbar: maosh shartini o'zgartirish oynasi. */
   onEditPlan?: () => void;
   actions?: StatementActions;
+  /**
+   * Tablar («Hisob tarixi» | «Tarif») qaysi URL parametrida. Xodim
+   * kartasida (`/users/:id`) `?tab=` kartaning o'z tablari uchun band —
+   * u yerda boshqa nom beriladi, aks holda ikkalasi bir-birini buzardi.
+   */
+  tabParam?: string;
 }) {
   const { t } = useTranslation();
   const { formatDate, formatDateAbsolute, locale } = useFormatDate();
   const { expenseCategories, orderStatus } = useLabels();
-  const [filter, setFilter] = useState<StatementFilter>('all');
+  // Boshlang'ich filtr URL'dan (`?filter=penalty`): jarimalar ALOHIDA
+  // ro'yxatda emas, shu ko'chirmada — jarima bildirishnomasi va eski
+  // «Jarimalarim» havolasi ko'chirmani jarima filtri bilan ochadi. Ikkinchi
+  // ro'yxat (eski «Jarimalar» tabi) jarimani boshqa qoida bilan sanab,
+  // ko'chirma bilan zid chiqardi.
+  const [searchParams] = useSearchParams();
+  const [filter, setFilter] = useState<StatementFilter>(() => {
+    const f = searchParams.get('filter');
+    return (STATEMENT_FILTERS as string[]).includes(f ?? '') ? (f as StatementFilter) : 'all';
+  });
   // Bitta ekranda ma'lumot ko'payib ketgan edi: ko'chirma va maosh sharti
   // alohida tablarda. Qoldiq va maosh turi xulosasi esa har doim tepada.
-  const [tab, setTab] = useUrlTabs('tab', ACCOUNT_TABS, 'statement');
+  const [tab, setTab] = useUrlTabs(tabParam, ACCOUNT_TABS, 'statement');
   // Qatorlar YIG'ILGAN: kun ro'yxati qisqa turadi, tafsilot (ish haqi
   // jadvali, avans/jarima/xarajat ma'lumoti) faqat bosilganda ochiladi.
   const [openRows, setOpenRows] = useState<Set<string>>(() => new Set());
@@ -180,6 +209,17 @@ export function AccountStatementView({
   const who = selfView ? 'self' : 'staff';
   // Oylikchi (to'lov kuni bor) — pul shu kungacha «beriladi» emas.
   const scheduledPayout = !!statement.payout && statement.payout.rhythm !== 'daily';
+  // Pul QISMLARI: oylik + ish xodimda ikki jadval («Oylik: 5 oktabr · Ish
+  // haqi: har dushanba»). Bitta sana ish haqi qachon tushishini aytmasdi.
+  // Jadvali bir xil qismlar bitta: kunlik + ish xodimda ikkalasi dushanba.
+  const payoutParts = mergePayoutParts(statement.payout?.components ?? []);
+  const multiPart = payoutParts.length > 1;
+  const partLabel = (p: (typeof payoutParts)[number]) => t(payoutPartLabelKey(p));
+  const headlineOf = (rhythm: string) =>
+    t(`compensationPlan.schedule.headline.${rhythm}`, {
+      weekday: t(`payrollSettings.weekday.${statement.payout?.weekday ?? 1}`),
+      day: statement.payout?.dayOfMonth ?? 5,
+    });
   const balance = statement.balance;
   const outcome =
     Math.abs(balance) < 0.01
@@ -187,13 +227,116 @@ export function AccountStatementView({
       : balance > 0
         ? 'companyOwes'
         : 'workerOwes';
+  // Oylikchida katta raqam «bugungacha ishlab topilgan», to'lov kuni esa
+  // o'tgan oy uchun beriladi — shuning uchun ikkinchi raqam: taxminan
+  // qancha beriladi (server hisoblaydi, `payout.forecast`).
+  // Ishdan ketgan xodimda taxmin YO'Q: qo'shiladigan oylik qolmagan,
+  // «taxminan X» qoldiqning o'zini takrorlardi.
+  const forecast =
+    !statement.leftOn &&
+    outcome !== 'workerOwes' &&
+    statement.payout?.forecast != null &&
+    statement.payout.nextDay &&
+    statement.payout.periodEnd
+      ? {
+          amount: statement.payout.forecast,
+          nextDay: statement.payout.nextDay,
+          periodEnd: statement.payout.periodEnd,
+        }
+      : null;
+  // Chap ustunning SARLAVHASI va BITTA izohi — holatga qarab.
+  const heroLabel = statement.leftOn
+    ? t('payroll.statement.hero.finalLabel')
+    : forecast
+      ? t('payroll.statement.forecast.earned')
+      : // Katta raqam — butun QOLDIQ (bugungi ish ham), shuning uchun
+        // sarlavha «X kuni beriladi» emas: to'lov kuni o'tgan davr uchun
+        // beriladi, bugungi ish keyingisiga o'tadi. Bugun beriladigani
+        // alohida qatorda (`todayPay`).
+        outcome === 'companyOwes' && scheduledPayout
+        ? t(`payroll.receipt.${who}.onAccount`)
+        : t(`payroll.receipt.${who}.${outcome}`);
+  // BUGUN to'lov kuni bo'lsa — shu kuni beriladigan summa (server
+  // `payout.payable`: davr oxiridan keyin ishlangani ayirilgan) — «Maosh
+  // berish» sahifasidagi raqam bilan bir xil.
+  const todayPay =
+    !statement.leftOn &&
+    outcome === 'companyOwes' &&
+    scheduledPayout &&
+    statement.payout?.nextDay === todayIso() &&
+    (statement.payout?.payable ?? 0) > 0
+      ? {
+          amount: statement.payout?.payable ?? 0,
+          rest: Math.max(0, balance - (statement.payout?.payable ?? 0)),
+        }
+      : null;
+  const heroHint =
+    outcome === 'workerOwes'
+      ? t(`payroll.receipt.${who}.workerOwesHint`)
+      : statement.leftOn
+        ? t(`payroll.statement.leftFinal.${who}`, {
+            date: formatDateAbsolute(statement.leftOn),
+          })
+        : forecast
+          ? t('payroll.statement.forecast.advanceHint')
+          : scheduledPayout
+            ? t('payroll.statement.balanceHintScheduled')
+            : t('payroll.statement.balanceHint');
   const isAllView = statement.month === PERIOD_ALL;
-  const isCurrent = statement.month === statement.currentMonth;
+  // Haftalik jadvalda davr — TO'LOV DAVRI (`statement.period`), joriysi
+  // serverdan; oyda — joriy oy.
+  const view = statement.period ?? null;
+  const isWeek = view?.kind === 'week';
+  const isCurrent = view
+    ? statement.month === view.current
+    : statement.month === statement.currentMonth;
   const months = resources[locale].date.months;
   // Oylik ulushlari kunlarda emas, oy boshidagi blokda (`salaryBlocks`).
-  const days = daysWithoutSalary(filterStatementDays(statement.days, filter));
+  // «Har kuni» stavka ham kunlarda emas — davr ichida bitta blokda.
+  const days = daysWithoutFixedDaily(
+    daysWithoutSalary(filterStatementDays(statement.days, filter)),
+  );
   const salary =
     filter === 'all' || filter === 'work' ? salaryBlocks(statement.days) : [];
+  const fixedDaily =
+    filter === 'all' || filter === 'work' ? fixedDailyBlocks(statement.days) : [];
+  const dayNet = new Map(
+    statement.days.map((d) => [d.day, d.rows.reduce((sum, r) => sum + statementEffect(r), 0)]),
+  );
+  // Davrning BIRINCHI kuni — o'tgan davrning to'lov kuni: o'sha kuni berilgan
+  // pul O'TGAN davr uchun. Qator buni aytmasa «shu hafta ishlab topdi-yu
+  // darrov berildi» deb o'qilardi.
+  const prevPeriodRange =
+    isWeek && view?.from
+      ? (() => {
+          const [yy, mm, dd] = view.from.split('-').map(Number);
+          const at = (n: number) =>
+            new Date(Date.UTC(yy!, mm! - 1, dd! + n)).toISOString().slice(0, 10);
+          return formatDayKeyRange(at(-7), at(-1), resources[locale].date.months, locale === 'en');
+        })()
+      : null;
+  // Haftalik davr holati: qachon beriladi / berildi.
+  const todayKey = todayIso();
+  const paydayState: 'future' | 'today' | 'past' | null =
+    isWeek && view?.payday
+      ? view.payday > todayKey
+        ? 'future'
+        : view.payday === todayKey
+          ? 'today'
+          : 'past'
+      : null;
+  const paydayNote =
+    isWeek && view?.payday
+      ? view.payday > todayKey
+        ? t('payroll.statement.periodPayday.future', {
+            date: formatDayKeyRange(view.payday, view.payday, months),
+          })
+        : view.payday === todayKey
+          ? t('payroll.statement.periodPayday.today')
+          : t('payroll.statement.periodPayday.past', {
+              date: formatDayKeyRange(view.payday, view.payday, months),
+            })
+      : null;
   const categoryLabel = (value?: string) =>
     expenseCategories.find((c) => c.value === value)?.label ?? value ?? '';
 
@@ -219,7 +362,13 @@ export function AccountStatementView({
   type Detail = { key: DetailKey; label: string; value: string };
   const rowText = (
     row: StatementRow,
-  ): { title: string; summary: string; details: Detail[] } => {
+  ): {
+    title: string;
+    summary: string;
+    details: Detail[];
+    /** Izoh ODAM yozgan matnmi — «…» ichida ko'rsatiladi (`NoteText`). */
+    noteSummary?: boolean;
+  } => {
     const d = (label: DetailKey, value: string | null | undefined): Detail[] =>
       value
         ? [
@@ -246,7 +395,10 @@ export function AccountStatementView({
         // Ishlagan KUN uchun — buyurtmaga bog'liq emas.
         return {
           title: t('payroll.statement.rows.daily'),
-          summary: t('payroll.statement.meta.daily', { rate: money(row.dailyRate ?? row.amount) }),
+          summary: t(
+            row.dailyFixed ? 'payroll.statement.meta.dailyFixed' : 'payroll.statement.meta.daily',
+            { rate: money(row.dailyRate ?? row.amount) },
+          ),
           details: [],
         };
       case 'adjustment':
@@ -259,20 +411,65 @@ export function AccountStatementView({
           details: [],
         };
       case 'bonus':
+        if (row.incentive) {
+          const x = row.incentive;
+          return {
+            title: t('payroll.statement.rows.incentive'),
+            // Yopiq holda — qoida va pog'ona; raqamlar ochilganda panelda.
+            summary:
+              x.rule && x.tier != null
+                ? t('payroll.statement.incentive.summary', {
+                    rule: x.rule,
+                    tier: formatNumber(x.tier),
+                  })
+                : (row.note ?? ''),
+            noteSummary: false,
+            details: [],
+          };
+        }
         return {
           title: t('payroll.statement.rows.bonus'),
           summary: row.note ?? '',
+          noteSummary: !!row.note,
           details: [
             ...d('note', row.note),
             ...d('payment', row.paidOut ? t('payroll.statement.meta.paidOut') : null),
+            // Kim yozgani — panel bo'lmasa shu yerda (panelda o'z kartochkasi).
+            ...d('by', hasAdjustmentPanel(row.detail) ? null : row.detail?.recordedBy),
           ],
         };
-      case 'penalty':
+      case 'penalty': {
+        const rw = row.detail?.rewash;
+        if (rw) {
+          // QAYTA YUVISH — yopiq holda belgini takrorlaydigan izoh emas,
+          // qaysi gilam va nega: «#3 · 3-1 · Gilam yuvish · Dog' qolgan».
+          // Qolgan hamma narsa ochilganda panelda (`AdjustmentRowPanel`).
+          const x = row.detail!;
+          return {
+            title: t('payroll.statement.rows.penalty'),
+            summary: [
+              x.order ? `#${x.order.number}` : null,
+              x.item?.code,
+              x.item?.service,
+              rw.category ? t(`rewashCategories.${rw.category}`) : null,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            noteSummary: false,
+            details: [],
+          };
+        }
         return {
           title: t('payroll.statement.rows.penalty'),
           summary: row.note ?? '',
-          details: d('note', row.note),
+          // Qayta yuvish / kechish radi izohini TIZIM yozadi — qo'shtirnoqsiz.
+          noteSummary: !!row.note && isHumanWrittenPenaltyNote(row.penaltyType),
+          details: [
+            ...d('note', row.note),
+            ...d('by', hasAdjustmentPanel(row.detail) ? null : row.detail?.recordedBy),
+          ],
         };
+      }
       case 'expense':
         return {
           title: t('payroll.statement.rows.expense'),
@@ -280,12 +477,8 @@ export function AccountStatementView({
           details: [
             ...d('category', categoryLabel(row.category)),
             ...d('note', row.note),
-            ...d(
-              'status',
-              (row.remainingDue ?? 0) > 0.009
-                ? t('payroll.statement.meta.expenseDue', { amount: money(row.remainingDue!) })
-                : t('payroll.statement.meta.expenseDone'),
-            ),
+            // «Holati» ATAYLAB yo'q — u sarlavha yonidagi belgida
+            // (`ExpenseStatusChip`), tanada takrorlanardi.
           ],
         };
       case 'cancellation':
@@ -295,6 +488,7 @@ export function AccountStatementView({
               ? t('payroll.statement.rows.cancelBonus')
               : t('payroll.statement.rows.cancelPenalty'),
           summary: row.reason ?? row.note ?? '',
+          noteSummary: !!(row.reason ?? row.note),
           details: [
             ...d('original', row.note),
             ...d('reason', row.reason),
@@ -312,10 +506,18 @@ export function AccountStatementView({
           : row.paymentType === 'reimbursement'
             ? t('payroll.statement.rows.reimbursement')
             : t('payroll.statement.rows.payout');
-        const kind = advance ? t('payroll.statement.rows.advanceMeta') : '';
+        const kind = advance
+          ? t('payroll.statement.rows.advanceMeta')
+          : prevPeriodRange &&
+              row.day === view?.from &&
+              row.paymentType !== 'reimbursement'
+            ? t('payroll.statement.forPrevPeriod', { range: prevPeriodRange })
+            : '';
         return {
           title,
-          summary: row.note ?? kind,
+          summary: kind || row.note || '',
+          // Izoh yig'ma matnda faqat tur izohi bo'lmaganda (u tafsilotda qoladi).
+          noteSummary: !kind && !!row.note,
           details: [...d('type', kind), ...d('note', row.note), ...d('by', row.by)],
         };
       }
@@ -325,6 +527,16 @@ export function AccountStatementView({
   /** Qator menyusi (⋯) — tor ekranda ham izoh to'liq kenglikda qolsin. */
   const rowMenu = (row: StatementRow) => {
     const items: { key: string; label: string; icon: ComponentType<{ className?: string }>; danger?: boolean; run: () => void }[] = [];
+    // Qaytarish ham «⋮» ichida — qatorda alohida tugma o'ng ustunni
+    // buzar va summalarni bir chiziqdan chiqarardi (foydalanuvchi so'ragan).
+    if (row.kind === 'expense' && (row.remainingDue ?? 0) > 0.009 && actions.onReimburse) {
+      items.push({
+        key: 'reimburse',
+        label: t('payroll.statement.actions.reimburse'),
+        icon: HandCoins,
+        run: () => actions.onReimburse!(row.reimburseToClose ?? row.remainingDue!),
+      });
+    }
     if (row.kind === 'payout' && actions.onEditPayout) {
       items.push({ key: 'edit', label: t('common.actions.edit'), icon: Pencil, run: () => actions.onEditPayout!(row) });
     }
@@ -346,12 +558,6 @@ export function AccountStatementView({
   // Oy hisobi TENGLAMA shaklida: raqamlar aynan tanlangan oyniki ekani
   // ko'rinsin. Ilgari ular hozirgi qoldiq ostida turardi va «bu faqat shu
   // oymi yoki hisobdagi pulmi?» degan savol tug'dirardi.
-  const hasRowActions = !!(
-    actions.onEditPayout ||
-    actions.onDeletePayout ||
-    actions.onDeleteAdjustment ||
-    actions.onCancelAdjustment
-  );
   const equation = summary.filter(
     (s) =>
       statement.totals[s.key] > 0.009 ||
@@ -365,57 +571,82 @@ export function AccountStatementView({
 
   return (
     <div className="space-y-4">
-      {/* Tepada IKKI savolga javob: chapda — hozir qancha (barcha oylar);
-          o'ngda — qanday maoshda va pul qachon. Ilgari maosh turi, ritm va
-          keyingi kun bitta kulrang qatorga tizilib, o'qilmas edi. */}
+      {/* Tepada IKKI savolga javob: chapda — hozir qancha; o'ngda — qanday
+          maoshda va pul QACHON, QANCHA. Chapda bitta raqam va bitta izoh:
+          ilgari u yerda uch blok (izoh, «yakuniy hisob» qutisi, taxmin
+          qutisi) ustma-ust turar, o'ngdagi kartalar esa shu balandlikka
+          cho'zilib, qiymatlari pastda bo'shliq ortida qolardi. Taxmin endi
+          «Keyingi to'lov» kartasida — sana bilan birga, ikki joyda emas. */}
       <div className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-[var(--shadow-card)]">
-        <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
-          <div className="px-5 py-5">
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <Wallet className="size-3.5" />
-              </span>
-              {outcome === 'companyOwes' && scheduledPayout && statement.payout?.nextDay
-                ? t(`payroll.receipt.${who}.companyOwesOn`, {
-                    date: formatDateAbsolute(statement.payout.nextDay),
-                  })
-                : t(`payroll.receipt.${who}.${outcome}`)}
-            </p>
+        <div className="grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+          <div className="flex flex-col justify-center px-5 py-5">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+              <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Wallet className="size-3.5" />
+                </span>
+                {heroLabel}
+              </p>
+              {statement.leftOn ? (
+                <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                  <LogOut className="size-3" />
+                  {t('users.employment.leftOn', {
+                    date: formatDateAbsolute(statement.leftOn),
+                  })}
+                </span>
+              ) : null}
+            </div>
             <p
               className={cn(
-                'mt-1 text-[2rem] font-semibold leading-tight tabular-nums tracking-tight',
+                'mt-2 text-[2rem] font-semibold leading-tight tabular-nums tracking-tight',
                 outcome === 'workerOwes' && 'text-red-600 dark:text-red-400',
               )}
             >
               {money(Math.abs(balance))}
             </p>
-            <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-              {outcome === 'workerOwes'
-                ? t(`payroll.receipt.${who}.workerOwesHint`)
-                : scheduledPayout
-                  ? t('payroll.statement.balanceHintScheduled')
-                  : t('payroll.statement.balanceHint')}
+            <p className="mt-1.5 max-w-md text-xs leading-relaxed text-muted-foreground">
+              {heroHint}
             </p>
+            {todayPay ? (
+              // Ikki qator, har biri «belgi · yorliq ········ summa»: bugun
+              // beriladigani va keyingi to'lov kunigacha qolgani. Ilgari ular
+              // bitta satrga «· qolgani …» bo'lib qo'shilib, nuqta qatorning
+              // boshiga tushib qolardi.
+              <div className="mt-3 w-full max-w-sm divide-y divide-border/50 overflow-hidden rounded-lg border border-border/60 text-sm">
+                <div className="flex items-center gap-2.5 bg-primary/5 px-3 py-2">
+                  <HandCoins className="size-4 shrink-0 text-primary" />
+                  <span className="flex-1 text-muted-foreground">
+                    {t(`payroll.receipt.${who}.todayPay`)}
+                  </span>
+                  <span className="font-semibold tabular-nums text-primary">
+                    {money(todayPay.amount)}
+                  </span>
+                </div>
+                {todayPay.rest >= 1 ? (
+                  <div className="flex items-center gap-2.5 px-3 py-2">
+                    <CalendarClock className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="flex-1 text-muted-foreground">
+                      {t('payroll.receipt.restLater')}
+                    </span>
+                    <span className="font-medium tabular-nums">
+                      {money(todayPay.rest)}
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           {plan || statement.payout ? (
-            <div className="grid gap-2 border-t border-border/50 bg-muted/20 p-3 sm:grid-cols-3 lg:border-l lg:border-t-0">
+            <div className="flex flex-col divide-y divide-border/50 border-t border-border/50 lg:border-l lg:border-t-0">
               {plan ? (
+                // Maosh turi belgisi; butun karta bosiladi → «Tarif» tabi.
+                // Alohida «Batafsil» tugmasi yorliq bilan joy talashardi.
                 <HeroFact
                   icon={Briefcase}
                   tone="amber"
                   label={t('payroll.statement.hero.payType')}
-                  action={
-                    tab !== 'terms' ? (
-                      <button
-                        type="button"
-                        onClick={() => setTab('terms')}
-                        className="text-[11px] font-medium text-primary hover:underline"
-                      >
-                        {t('payroll.statement.tabs.termsLink')}
-                      </button>
-                    ) : null
-                  }
+                  onClick={tab !== 'terms' ? () => setTab('terms') : undefined}
                 >
                   <PayStructureBadge
                     structure={resolvePayStructure({
@@ -428,35 +659,96 @@ export function AccountStatementView({
               ) : null}
               {statement.payout ? (
                 <HeroFact
-                  icon={CalendarClock}
-                  tone="sky"
-                  label={t('payroll.statement.hero.schedule')}
-                >
-                  <PipeText
-                    text={t(`compensationPlan.schedule.headline.${statement.payout.rhythm}`, {
-                      weekday: t(`payrollSettings.weekday.${statement.payout.weekday ?? 1}`),
-                      day: statement.payout.dayOfMonth ?? 5,
-                    })}
-                  />
-                </HeroFact>
-              ) : null}
-              {statement.payout ? (
-                <HeroFact
                   icon={CalendarCheck2}
                   tone="primary"
-                  label={t('compensationPlan.schedule.next')}
+                  label={
+                    statement.leftOn
+                      ? t('payroll.statement.hero.finalPayment')
+                      : t('payroll.statement.hero.payday')
+                  }
                   accent={scheduledPayout}
                 >
-                  <p
-                    className={cn(
-                      'text-sm font-semibold tabular-nums leading-snug',
-                      scheduledPayout && 'text-primary',
-                    )}
-                  >
-                    {scheduledPayout && statement.payout.nextDay
-                      ? formatDate(statement.payout.nextDay)
-                      : t('payroll.statement.hero.anyDay')}
-                  </p>
+                  {multiPart && !statement.leftOn ? (
+                    // Har qismning o'z keyingi to'lovi — eng yaqini tepada.
+                    <div className="space-y-0.5">
+                      {[...payoutParts]
+                        .sort((a, b) =>
+                          (a.rhythm === 'daily' ? '' : (a.nextDay ?? '9')).localeCompare(
+                            b.rhythm === 'daily' ? '' : (b.nextDay ?? '9'),
+                          ),
+                        )
+                        .map((p) => (
+                          <p key={p.kind} className="text-sm leading-snug">
+                            <span
+                              className={cn(
+                                'font-semibold tabular-nums',
+                                p.rhythm !== 'daily' && 'text-primary',
+                              )}
+                            >
+                              {p.rhythm !== 'daily' && p.nextDay
+                                ? formatDate(p.nextDay)
+                                : t('payroll.statement.hero.anyDay')}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                              {' · '}
+                              {partLabel(p)}
+                            </span>
+                          </p>
+                        ))}
+                    </div>
+                  ) : (
+                    <p
+                      className={cn(
+                        'text-base font-semibold tabular-nums leading-snug',
+                        scheduledPayout && 'text-primary',
+                      )}
+                    >
+                      {scheduledPayout && statement.payout.nextDay
+                        ? formatDate(statement.payout.nextDay)
+                        : t('payroll.statement.hero.anyDay')}
+                    </p>
+                  )}
+                  {/* Jadval — sana OSTIDA so'nik qator. Ilgari alohida «To'lov
+                      jadvali» kartasi edi: jadval hammaga bir xil (korxona
+                      sozlamasi) va sana shu qoidadan chiqadi — ikki karta
+                      bitta gapni ikkiga bo'lardi. */}
+                  {!statement.leftOn ? (
+                    multiPart ? (
+                      <div className="mt-1 space-y-0.5">
+                        {payoutParts.map((p) => (
+                          <p key={p.kind} className="text-xs text-muted-foreground">
+                            {partLabel(p)}: {scheduleLine(headlineOf(p.rhythm))}
+                          </p>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {scheduleLine(headlineOf(statement.payout.rhythm))}
+                      </p>
+                    )
+                  ) : null}
+                  {/* «Qancha» — sana bilan BIRGA. Oylikchida taxmin (davr
+                      oxirigacha qolgan oylik bilan), ketgan xodimda esa
+                      qoldiqning o'zi: qo'shiladigan oylik qolmagan. */}
+                  {forecast ? (
+                    <>
+                      <p className="mt-1 text-base font-semibold tabular-nums leading-tight">
+                        <span className="mr-1 text-xs font-normal text-muted-foreground">
+                          {t('payroll.statement.forecast.approx')}
+                        </span>
+                        {money(forecast.amount)}
+                      </p>
+                      <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
+                        {t('payroll.statement.forecast.hint', {
+                          end: formatDateAbsolute(forecast.periodEnd),
+                        })}
+                      </p>
+                    </>
+                  ) : statement.leftOn && outcome === 'companyOwes' ? (
+                    <p className="mt-1 text-base font-semibold tabular-nums leading-tight">
+                      {money(balance)}
+                    </p>
+                  ) : null}
                 </HeroFact>
               ) : null}
             </div>
@@ -502,25 +794,60 @@ export function AccountStatementView({
         <div className="flex flex-col gap-3 border-b border-border/50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           {/* Ro'yxat sahifasi bilan BIR XIL tanlagich; «Hammasi» — tizim
               ochilgandan beri, har oy bitta qator. */}
-          <PeriodSwitcher
-            value={statement.month}
-            firstMonth={statement.firstMonth}
-            currentMonth={statement.currentMonth}
-            onChange={onMonthChange}
-            fetching={isFetching}
-          />
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+            <PeriodSwitcher
+              value={statement.month}
+              firstMonth={statement.firstMonth}
+              currentMonth={statement.currentMonth}
+              onChange={onMonthChange}
+              fetching={isFetching}
+              view={view}
+            />
+            {/* Tanlangan davr puli QACHON beriladi — tanlagich yonida, u
+                bilan bir o'lchamdagi chip. Ilgari mayda kulrang matn edi va
+                nima haqida ekani bilinmasdi. */}
+            {paydayNote && paydayState && !isAllView ? (
+              <span
+                className={cn(
+                  'inline-flex h-9 w-fit items-center gap-2 rounded-lg border px-3 text-sm font-medium',
+                  paydayState === 'today' &&
+                    'border-primary/25 bg-primary/10 text-primary',
+                  paydayState === 'future' &&
+                    'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-300',
+                  paydayState === 'past' &&
+                    'border-border/70 bg-muted/40 text-muted-foreground',
+                )}
+              >
+                {paydayState === 'today' ? (
+                  <HandCoins className="size-4" />
+                ) : paydayState === 'future' ? (
+                  <CalendarClock className="size-4" />
+                ) : (
+                  <CalendarCheck2 className="size-4" />
+                )}
+                {paydayNote}
+              </span>
+            ) : null}
+          </div>
           {/* Filtr endi oy kartochkasini bosish bilan tanlanadi — chiplar qatori
               (ikkinchi «Hammasi» bilan) sarlavhani siqib, chalkashtirardi. */}
           {!isAllView && filter !== 'all' ? (
+            // Oy tanlagichi va «Barcha oylar» bilan BIR XIL tugma (h-9,
+            // rounded-lg, ramka, text-sm). Ilgari mayda yashil yorliq edi va
+            // yonidagi tugmalarga o'xshamasdi. Telefonda — to'liq kenglik.
             <button
               type="button"
               onClick={() => setFilter('all')}
-              className="inline-flex items-center gap-1.5 self-start rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-medium text-primary sm:self-auto"
+              aria-label={t('payroll.statement.filterClear')}
+              className="flex h-9 w-full items-center gap-2 rounded-lg border border-primary/50 bg-primary/5 px-3 text-sm font-medium text-primary transition-colors hover:bg-primary/10 sm:w-auto"
             >
-              {t('payroll.statement.filterActive', {
-                name: t(`payroll.statement.filters.${filter}`),
-              })}
-              <X className="size-3.5" aria-hidden />
+              <ListFilter className="size-4 shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1 truncate text-left">
+                {t('payroll.statement.filterActive', {
+                  name: t(`payroll.statement.filters.${filter}`),
+                })}
+              </span>
+              <X className="size-4 shrink-0" aria-hidden />
             </button>
           ) : null}
         </div>
@@ -540,7 +867,7 @@ export function AccountStatementView({
           <MonthTile
             icon={History}
             tone="muted"
-            label={t('payroll.statement.opening')}
+            label={isWeek ? t('payroll.statement.periodOpening') : t('payroll.statement.opening')}
             value={money(statement.opening)}
           />
           {equation.map((s) => (
@@ -568,7 +895,13 @@ export function AccountStatementView({
             icon={Wallet}
             tone="primary"
             strong
-            label={isCurrent ? t('payroll.statement.now') : t('payroll.statement.closing')}
+            label={
+              isWeek
+                ? t('payroll.statement.periodClosing')
+                : isCurrent
+                  ? t('payroll.statement.now')
+                  : t('payroll.statement.closing')
+            }
             value={money(statement.closing)}
             onClick={filter !== 'all' ? () => setFilter('all') : undefined}
           />
@@ -602,58 +935,146 @@ export function AccountStatementView({
                 {t('payroll.statement.salaryBlock.hint')}
               </p>
             </div>
-            {hasRowActions ? <span aria-hidden className="-mr-2 size-8 shrink-0" /> : null}
+            {/* Qatorlar bilan bir ustun: «⌄» va «⋮» joylari. */}
+            <span aria-hidden className="w-5 shrink-0" />
           </div>
         ))}
 
-        {days.length === 0 && salary.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-            {filter === 'all'
-              ? t('payroll.statement.empty')
-              : t('payroll.statement.emptyFiltered')}
-          </p>
+        {fixedDaily.map((b) => (
+          // «Har kuni» kunlik stavka — davr ichida bitta blok.
+          <div
+            key={`fixed-${b.from}-${b.rate}`}
+            className="flex items-start gap-3 border-b border-border/40 px-4 py-3"
+          >
+            <span className={cn('mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg', ROW_TONE.salary)}>
+              <CalendarDays className="size-3.5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-sm font-medium">{t('payroll.statement.rows.daily')}</p>
+                <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+                  + {money(b.amount)}
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+                {t('payroll.statement.fixedBlock.meta', {
+                  range: formatDayKeyRange(b.from, b.to, months, locale === 'en'),
+                  days: b.days,
+                  rate: money(b.rate),
+                })}
+              </p>
+            </div>
+            <span aria-hidden className="w-5 shrink-0" />
+          </div>
+        ))}
+
+        {days.length === 0 && salary.length === 0 && fixedDaily.length === 0 ? (
+          <EmptyState
+            bare
+            icon={filter === 'all' ? History : ListFilter}
+            title={
+              filter === 'all'
+                ? t(isWeek ? 'payroll.statement.emptyPeriod' : 'payroll.statement.empty')
+                : t(
+                    isWeek
+                      ? 'payroll.statement.emptyFilteredPeriod'
+                      : 'payroll.statement.emptyFiltered',
+                  )
+            }
+            description={filter === 'all' ? t('payroll.statement.emptyHint') : undefined}
+            action={
+              filter !== 'all' ? (
+                <Button variant="outline" size="sm" onClick={() => setFilter('all')}>
+                  {t('payroll.statement.showAll')}
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
           <div>
             {days.map((d, di) => (
               <section key={d.day} className={cn(di > 0 && 'border-t border-border/40')}>
-                {/* Telefonda sana va kun natijasi BIR qatorga sig'masdi:
-                    «13 sentabr 2026» ikkiga bo'linib, summalar qisilardi.
-                    Tor ekranda natija sana OSTIDA turadi. */}
-                <div className="flex flex-col gap-0.5 border-b border-border/40 bg-muted/30 px-3 py-2.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3 sm:px-4">
-                  <h3 className="whitespace-nowrap text-sm font-semibold">
-                    {formatDate(d.day)}
-                  </h3>
-                  {filter === 'all' ? (
-                    // Kunning natijasi va kun oxiridagi qoldiq — «bugun nima bo'ldi?».
-                    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs tabular-nums text-muted-foreground">
-                      {(() => {
-                        const net = d.rows.reduce((sum, r) => sum + statementEffect(r), 0);
-                        return Math.abs(net) > 0.009 ? (
-                          <span
-                            className={cn(
-                              'font-semibold',
-                              net > 0
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : 'text-red-600 dark:text-red-400',
-                            )}
-                          >
-                            {net > 0 ? '+' : '−'} {money(Math.abs(net))}
+                {(() => {
+                  // Kun natijasi — kunning BARCHA qatorlaridan (blokka yig'ilgan
+                  // «har kuni» stavka ham), aks holda «Kun oxirida» bilan zid.
+                  const net = dayNet.get(d.day) ?? 0;
+                  const hasNet = Math.abs(net) > 0.009;
+                  const netClass = cn(
+                    'font-semibold tabular-nums',
+                    net > 0
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-red-600 dark:text-red-400',
+                  );
+                  const netText = `${net > 0 ? '+' : '−'} ${money(Math.abs(net))}`;
+                  return (
+                    <div className="border-b border-border/40 bg-muted/30 px-3 py-2.5 sm:flex sm:items-baseline sm:justify-between sm:gap-3 sm:px-4">
+                      <h3 className="whitespace-nowrap text-sm font-semibold">
+                        {formatDate(d.day)}
+                      </h3>
+                      {filter === 'all' ? (
+                        <>
+                          {/* TELEFON — ikki ustun, yorliq ustida raqam. Bitta
+                              qatorda «Kun natijasi: … | Kun oxirida: …» tor
+                              ekranga sig'mas va ajratgich yangi qator boshida
+                              qolib ketardi. */}
+                          <dl className="mt-1.5 grid grid-cols-2 gap-3 text-xs sm:hidden">
+                            <div className="min-w-0">
+                              <dt className="text-muted-foreground">
+                                {t('payroll.statement.dayNet')}
+                              </dt>
+                              <dd className={cn('mt-0.5 truncate', hasNet ? netClass : 'text-muted-foreground')}>
+                                {hasNet ? netText : '—'}
+                              </dd>
+                            </div>
+                            <div className="min-w-0">
+                              <dt className="text-muted-foreground">
+                                {t('payroll.statement.dayEndLabel')}
+                              </dt>
+                              <dd className="mt-0.5 truncate font-semibold tabular-nums text-foreground">
+                                {money(d.closing)}
+                              </dd>
+                            </div>
+                          </dl>
+                          {/* KENG — bitta qator, yorliqlar bilan. */}
+                          <span className="hidden items-baseline gap-x-2 text-xs tabular-nums text-muted-foreground sm:flex">
+                            {hasNet ? (
+                              <>
+                                <span>
+                                  {t('payroll.statement.dayNet')}:{' '}
+                                  <span className={netClass}>{netText}</span>
+                                </span>
+                                <span aria-hidden className="text-muted-foreground/50">|</span>
+                              </>
+                            ) : null}
+                            <span>{t('payroll.statement.dayEnd', { amount: money(d.closing) })}</span>
                           </span>
-                        ) : null;
-                      })()}
-                      <span aria-hidden className="text-muted-foreground/50">|</span>
-                      <span>{t('payroll.statement.dayEnd', { amount: money(d.closing) })}</span>
-                    </span>
-                  ) : null}
-                </div>
+                        </>
+                      ) : null}
+                    </div>
+                  );
+                })()}
                 <ul className="divide-y divide-border/30">
                   {d.rows.map((row, i) => {
-                    const Icon = ROW_ICON[row.kind];
-                    const { title, summary, details } = rowText(row);
+                    const Icon = row.incentive ? Trophy : ROW_ICON[row.kind];
+                    const { title, summary, details, noteSummary } = rowText(row);
                     const rowKey = row.id ?? `${d.day}-${row.kind}-${i}`;
                     // Ochiladi: ish haqi (jadval) yoki bitta izohdan ko'p ma'lumot.
+                    // Amallar YASHIRIN menyuda emas — ochilgan qator pastida
+                    // ko'rinadigan tugmalar. Shuning uchun amali bor qator
+                    // doim ochiladi va o'ngda faqat BITTA belgi («⌄») turadi:
+                    // ilgari «⌄» va «⋮» bir joyni talashib chalkashtirardi.
+                    const menu = rowMenu(row);
+                    const hasIncentivePanel = !!row.incentive?.dayKey;
+                    // Mukofot/jarima manbasi — buyum, qayta yuvish, kim yozgan.
+                    const hasAdjPanel =
+                      (row.kind === 'penalty' || row.kind === 'bonus') &&
+                      !row.incentive &&
+                      hasAdjustmentPanel(row.detail);
                     const expandable =
+                      menu.length > 0 ||
                       (row.kind === 'work' && (row.orderRefs?.length ?? 0) > 0) ||
+                      hasIncentivePanel ||
+                      hasAdjPanel ||
                       details.length > 1 ||
                       details.some((x) => x.value !== summary) ||
                       // Uzun izoh yopiq holda kesiladi — to'liq o'qish uchun ochiladi.
@@ -664,13 +1085,29 @@ export function AccountStatementView({
                       (x) => x.value.toLowerCase() !== summary.toLowerCase(),
                     );
                     const hasBody =
-                      row.kind === 'work' ? (row.orderRefs?.length ?? 0) > 0 : bodyDetails.length > 0;
+                      menu.length > 0 ||
+                      hasIncentivePanel ||
+                      hasAdjPanel ||
+                      (row.kind === 'work' ? (row.orderRefs?.length ?? 0) > 0 : bodyDetails.length > 0);
                     const effect = statementEffect(row);
-                    const menu = rowMenu(row);
-                    const canReimburse =
-                      row.kind === 'expense' &&
-                      (row.remainingDue ?? 0) > 0.009 &&
-                      !!actions.onReimburse;
+                    // Qator belgilari — kengda sarlavha yonida, telefonda ostida.
+                    const badgeList = [
+                      row.kind === 'penalty' && row.penaltyType ? (
+                        <PenaltyTypeBadge key="penalty" type={row.penaltyType} />
+                      ) : null,
+                      row.kind === 'expense' ? <ExpenseStatusChip key="expense" row={row} /> : null,
+                      row.cancelledAt ? (
+                        <span
+                          key="cancelled"
+                          className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                        >
+                          {t('payroll.statement.cancelledBadge', {
+                            date: formatDate(row.cancelledAt),
+                          })}
+                        </span>
+                      ) : null,
+                    ].filter(Boolean);
+                    const badges = badgeList.length ? <>{badgeList}</> : null;
                     return (
                       <li
                         key={row.id ?? `${row.kind}-${i}`}
@@ -682,7 +1119,8 @@ export function AccountStatementView({
                       <div>
                       <div
                         className={cn(
-                          'flex items-center gap-3 px-3 py-3 sm:px-4',
+                          // Telefonda qator bir necha satr — belgi tepada turadi.
+                          'flex items-start gap-3 px-3 py-3 sm:items-center sm:px-4',
                           expandable && 'cursor-pointer transition-colors',
                           expandable && !isOpen && 'hover:bg-primary/[0.035]',
                           isOpen && 'bg-primary/[0.035]',
@@ -698,19 +1136,24 @@ export function AccountStatementView({
                           <Icon className="size-3.5" />
                         </span>
                         <div className="min-w-0 flex-1">
+                          {/* Telefonda summa SARLAVHA qatorida (o'ngda), izoh esa
+                              to'liq kenglikda — o'ng ustun tor ekranda izohni
+                              «Yuvish kimyosi uch…» qilib kesardi. */}
+                          <div className="flex items-start justify-between gap-2">
                           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                             <p className="text-sm font-medium">{title}</p>
-                            {row.kind === 'penalty' && row.penaltyType ? (
-                              <PenaltyTypeBadge type={row.penaltyType} />
-                            ) : null}
-                            {row.cancelledAt ? (
-                              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                                {t('payroll.statement.cancelledBadge', {
-                                  date: formatDate(row.cancelledAt),
-                                })}
-                              </span>
-                            ) : null}
+                            {badges ? <span className="hidden sm:contents">{badges}</span> : null}
                           </div>
+                          <span className="flex shrink-0 items-center gap-1 sm:hidden">
+                            <RowAmount row={row} effect={effect} />
+                            <RowTrail expandable={expandable} isOpen={isOpen} />
+                          </span>
+                          </div>
+                          {/* Telefonda belgilar O'Z qatorida: sarlavha yonidagi
+                              tor joyda «Qisman · 55 000 so'm q…» bo'lib qirqilardi. */}
+                          {badges ? (
+                            <div className="mt-1 flex flex-wrap gap-1.5 sm:hidden">{badges}</div>
+                          ) : null}
                           {/* Sarlavha ochilganda O'ZGARMAYDI — izoh yo'qolsa qator
                               sakrab, ikonka bilan nom bir chiziqdan chiqib ketardi.
                               Takrorlanmaslik uchun izoh tanadan chiqariladi. */}
@@ -718,106 +1161,55 @@ export function AccountStatementView({
                             <p
                               className={cn(
                                 'mt-0.5 text-xs leading-snug text-muted-foreground',
-                                // Ochiqda uzun izoh to'liq o'qiladi.
-                                isOpen ? 'break-words' : 'truncate',
+                                // Telefonda izoh HAR DOIM to'liq (o'raladi): bitta
+                                // qatorga qirqilsa oxirigacha o'qib bo'lmasdi.
+                                // Kengda — bitta qator, ochilganda to'liq.
+                                isOpen ? 'break-words' : 'break-words sm:truncate',
                               )}
                             >
-                              {summary}
+                              {noteSummary ? <NoteText>{summary}</NoteText> : summary}
                             </p>
                           ) : null}
 
-                          {canReimburse ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="mt-2 h-7 px-2.5 text-xs"
-                              onClick={() => actions.onReimburse!(row.remainingDue!)}
-                            >
-                              {t('payroll.statement.actions.reimburse')}
-                            </Button>
-                          ) : null}
                         </div>
+
                         {/* Summa — QATOR o'rtasida (ikkala matn qatoriga
                             nisbatan), sarlavha bilan bir chiziqda emas: izohli
                             qatorda u tepaga yopishib turardi. */}
-                        <span
-                          className={cn(
-                            'shrink-0 whitespace-nowrap text-right text-sm font-semibold tabular-nums',
-                            row.kind === 'penalty' && 'text-red-600 dark:text-red-400',
-                            effect > 0 && 'text-emerald-700 dark:text-emerald-400',
-                            // Bekor qilingan asl yozuv o'z kunida qoladi —
-                            // hisobga kirgan, lekin keyin qaytarilgan.
-                            row.cancelledAt && 'line-through opacity-60',
-                          )}
-                        >
-                          {row.kind === 'bonus' && row.paidOut
-                            ? money(row.amount)
-                            : `${effect < 0 ? '−' : '+'} ${money(Math.abs(effect))}`}
-                          {expandable ? (
-                            <ChevronDown
-                              className={cn(
-                                'ml-1.5 inline size-4 align-[-3px] text-muted-foreground transition-transform',
-                                isOpen && 'rotate-180',
-                              )}
-                              aria-hidden
-                            />
-                          ) : null}
-                        </span>
-                        {menu.length > 0 ? (
-                          <div onClick={(e) => e.stopPropagation()}>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="-mr-2 size-8 shrink-0 text-muted-foreground"
-                                aria-label={t('payroll.statement.actions.menu')}
-                              >
-                                <MoreVertical className="size-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              {menu.map((item) => (
-                                <DropdownMenuItem
-                                  key={item.key}
-                                  onClick={item.run}
-                                  className={cn(item.danger && 'text-red-600 focus:text-red-600')}
-                                >
-                                  <item.icon className="size-4" />
-                                  {item.label}
-                                </DropdownMenuItem>
-                              ))}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                          </div>
-                        ) : hasRowActions ? (
-                          // Menyusiz qatorda ham joy qoldiriladi — summalar bir ustunda tursin.
-                          <span aria-hidden className="-mr-2 size-8 shrink-0" />
-                        ) : null}
+                        <RowAmount row={row} effect={effect} className="hidden sm:inline" />
+                        {/* O'ng chetda BITTA ustun: amallar bo'lsa «⋮» (ochish
+                            ham shu menyuda), aks holda «⌄». Ilgari «⌄» va «⋮»
+                            ikki ustunda turardi va bir-biriga tekis emas edi. */}
+                        <RowTrail
+                          expandable={expandable}
+                          isOpen={isOpen}
+                          className="hidden sm:flex"
+                        />
                       </div>
                       {isOpen && hasBody ? (
                         // TANA — sarlavhadan chiziq bilan ajratilgan.
                         <div className="border-t border-dashed border-border/60 bg-primary/[0.035] px-3 py-3 sm:px-4">
-                          {isOpen && row.kind !== 'work' ? (
+                          <div>
+                          {isOpen && row.kind !== 'work' && bodyDetails.length > 0 ? (
                             // Tafsilot — ketma-ket qatorlar: ikonka · yorliq · qiymat.
                             // Ikonka ustuni sarlavha ikonkasi kengligida (w-7), ya'ni
                             // ikonkalar uning ostida, yorliqlar esa nom ostida turadi.
-                            <dl className="grid grid-cols-[1.75rem_max-content_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-sm">
+                            // Yorliq ustuni bir xil kenglikda — qiymatlar bitta tekis
+                            // ustunda; qiymat oddiy vaznda (sarlavhadan «og'ir» emas).
+                            <dl className="grid grid-cols-[1.75rem_minmax(5.5rem,max-content)_minmax(0,1fr)] items-baseline gap-x-3 gap-y-2.5 text-sm">
                               {bodyDetails.map((x) => {
-                                  const DIcon = DETAIL_ICON[x.key];
-                                  return (
-                                    <Fragment key={x.key}>
-                                      <DIcon
-                                        className="size-4 justify-self-center text-muted-foreground"
-                                        aria-hidden
-                                      />
-                                      <dt className="pr-3 text-muted-foreground">{x.label}</dt>
-                                      <dd className="break-words font-medium text-foreground">
-                                        {x.value}
-                                      </dd>
-                                    </Fragment>
-                                  );
-                                })}
+                                const DIcon = DETAIL_ICON[x.key];
+                                return (
+                                  <Fragment key={x.key}>
+                                    <DIcon
+                                      className="size-4 self-center justify-self-center text-muted-foreground/80"
+                                      aria-hidden
+                                    />
+                                    <dt className="text-muted-foreground">{x.label}</dt>
+                                    <dd className="break-words text-foreground">{x.value}</dd>
+                                  </Fragment>
+                                );
+                              })}
                             </dl>
                           ) : null}
 
@@ -825,6 +1217,61 @@ export function AccountStatementView({
                             // Ochilganda HAMMA tafsilot shu yerda — alohida oyna kerak emas.
                             <WorkOrderCards orders={row.orderRefs ?? []} links={orderLinks} />
                           ) : null}
+
+                          {hasAdjPanel && isOpen && row.detail ? (
+                            <div className={cn(bodyDetails.length > 0 && 'mt-3')}>
+                              <AdjustmentRowPanel
+                                detail={row.detail}
+                                amount={row.amount}
+                                links={orderLinks}
+                              />
+                            </div>
+                          ) : null}
+
+                          {hasIncentivePanel && isOpen && row.incentive ? (
+                            // Rag'bat: jamoa natijasi, formula, shu kuni yuvganlari.
+                            <IncentiveRowPanel detail={row.incentive} links={orderLinks} />
+                          ) : null}
+
+                          {menu.length > 0 ? (
+                            // AMALLAR — ko'rinadigan tugmalar, tafsilot ostida.
+                            // Xavfli amal (o'chirish, bekor qilish) qizil va oxirida.
+                            // Telefonda — to'liq kenglik: bitta bo'lsa butun
+                            // qator, ikkita bo'lsa yonma-yon teng (barmoq uchun
+                            // katta). Kengda — ixcham, panel chetidan (chap).
+                            <div
+                              className={cn(
+                                'grid gap-2 sm:flex sm:flex-wrap',
+                                menu.length > 1 ? 'grid-cols-2' : 'grid-cols-1',
+                                (bodyDetails.length > 0 || row.kind === 'work' || hasIncentivePanel || hasAdjPanel) &&
+                                  'mt-3 border-t border-border/50 pt-3',
+                              )}
+                            >
+                              {[...menu]
+                                .sort((a, b) => Number(!!a.danger) - Number(!!b.danger))
+                                .map((item) => (
+                                  <Button
+                                    key={item.key}
+                                    size="sm"
+                                    variant="outline"
+                                    className={cn(
+                                      'h-10 w-full justify-center gap-1.5 px-3 text-sm sm:h-8 sm:w-auto sm:text-xs',
+                                      item.danger
+                                        ? 'border-red-500/30 text-red-600 hover:bg-red-500/5 hover:text-red-600 dark:text-red-400'
+                                        : 'border-primary/30 text-primary hover:bg-primary/5 hover:text-primary',
+                                    )}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      item.run();
+                                    }}
+                                  >
+                                    <item.icon className="size-3.5" />
+                                    {item.label}
+                                  </Button>
+                                ))}
+                            </div>
+                          ) : null}
+                          </div>
                         </div>
                       ) : null}
                       </div>
@@ -929,7 +1376,9 @@ function MonthTile({
         <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-md', TILE_TONE[tone])}>
           <Icon className="size-3.5" />
         </span>
-        <span className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        {/* Ikki qatorgacha — «XARAJAT QAYTARILADI» tor kartochkada
+            «QAYTARILAI» bo'lib qirqilardi. */}
+        <span className="line-clamp-2 text-[11px] font-medium uppercase leading-tight tracking-wide text-muted-foreground">
           {label}
         </span>
       </span>
@@ -1027,10 +1476,9 @@ function PendingWorkCard({
         // To'liq izoh — faqat ochilganda: yopiq sarlavhada u bitta satrga
         // tiqilib, asosiy ma'lumotni (son va summa) ko'mib tashlardi.
         <div className="space-y-2 border-t border-border/50 p-2 sm:p-3">
-          <p className="flex items-start gap-2 rounded-lg bg-amber-50/70 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:bg-amber-950/25 dark:text-amber-200">
-            <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <InfoCallout tone="warning" icon={Info}>
             {selfView ? t('payroll.statement.pending.hintSelf') : t('payroll.statement.pending.hint')}
-          </p>
+          </InfoCallout>
           <WorkOrderCards
             orders={pending.orders}
             links={links}
@@ -1143,6 +1591,7 @@ function HeroFact({
   label,
   action,
   accent = false,
+  onClick,
   children,
 }: {
   icon: ComponentType<{ className?: string }>;
@@ -1150,49 +1599,131 @@ function HeroFact({
   label: string;
   action?: ReactNode;
   accent?: boolean;
+  /** Bosiladigan karta (masalan tarif → «Tarif» tabi). */
+  onClick?: () => void;
   children: ReactNode;
 }) {
+  const Root = onClick ? 'button' : 'div';
+  // QATOR, karta emas: o'ng ustun ikki teng qatorga bo'linadi (belgi |
+  // yorliq + qiymat | ›). Ilgari har fakt alohida baland karta edi va
+  // chap ustun balandligiga cho'zilib, ichi bo'sh qolardi.
   return (
-    <div
+    <Root
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
       className={cn(
-        // Yorliq TEPADA, qiymat PASTDA — uchala kartochkada qiymatlar bitta
-        // chiziqda turadi (baland kartochkada ham).
-        'flex min-h-[5.5rem] min-w-0 flex-col justify-between gap-3 rounded-xl border bg-card px-3.5 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]',
-        accent ? 'border-primary/35 bg-primary/5' : 'border-border/60',
+        'group flex min-w-0 flex-1 items-center gap-3.5 px-5 py-4 text-left',
+        onClick &&
+          'transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none',
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-lg', HERO_TONE[tone])}>
-            <Icon className="size-3.5" />
-          </span>
-          <p className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-            {label}
-          </p>
+      <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', HERO_TONE[tone])}>
+        <Icon className="size-[18px]" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <div className={cn('mt-1 min-w-0', accent && '[&_.hero-value]:text-primary')}>
+          {children}
         </div>
-        {action}
       </div>
-      <div className="mt-auto min-w-0">{children}</div>
-    </div>
+      {action ??
+        (onClick ? (
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5" />
+        ) : null)}
+    </Root>
+  );
+}
+
+
+/** «Har hafta | yakshanba» → «Har hafta · yakshanba» (bitta so'nik qator). */
+function scheduleLine(text: string): string {
+  const { head, rest } = scheduleHeadlineParts(text);
+  return rest ? `${head} · ${rest}` : head;
+}
+
+
+/**
+ * Cho'ntak xarajatining HOLATI — sarlavha yonida, jarima turi kabi.
+ * Ilgari qaytarilgan va qaytarilmagan xarajat qatori bir xil ko'rinardi:
+ * holat faqat qator ochilganda, tafsilot ichida bilinardi.
+ */
+function ExpenseStatusChip({ row }: { row: StatementRow }) {
+  const { t } = useTranslation();
+  const due = row.remainingDue ?? 0;
+  const total = Math.abs(row.amount ?? 0);
+  const state = due <= 0.009 ? 'done' : total > 0 && due < total - 0.009 ? 'partial' : 'due';
+  return (
+    <span
+      className={cn(
+        'max-w-full truncate rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums',
+        state === 'done'
+          ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+          : 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
+      )}
+    >
+      {state === 'partial'
+        ? t('payroll.statement.expenseChip.partial', { amount: formatMoney(due) })
+        : t(`payroll.statement.expenseChip.${state}`)}
+    </span>
+  );
+}
+
+/** Qator summasi — kengda o'ng ustunda, telefonda sarlavha qatorida. */
+function RowAmount({
+  row,
+  effect,
+  className,
+}: {
+  row: StatementRow;
+  effect: number;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        'shrink-0 whitespace-nowrap text-right text-sm font-semibold tabular-nums',
+        row.kind === 'penalty' && 'text-red-600 dark:text-red-400',
+        effect > 0 && 'text-emerald-700 dark:text-emerald-400',
+        // Bekor qilingan asl yozuv o'z kunida qoladi — hisobga kirgan,
+        // lekin keyin qaytarilgan.
+        row.cancelledAt && 'line-through opacity-60',
+        className,
+      )}
+    >
+      {row.kind === 'bonus' && row.paidOut
+        ? money(row.amount)
+        : `${effect < 0 ? '−' : '+'} ${money(Math.abs(effect))}`}
+    </span>
   );
 }
 
 /**
- * «Har hafta | dushanba» — BIRINCHI qism qalin qator, qolgani ostida
- * so'nik qator. Ilgari ikkalasi bitta qatorda «|» bilan turardi va tor
- * kartochkada ajratgich yangi qator BOSHIDA qolib ketardi («| Har oyning
- * 5-sanasi»), ya'ni o'qishga xalaqit berardi.
+ * Qatorning o'ng cheti — faqat «⌄» (ochiladigan qatorda). Amallar ochilgan
+ * qator ichida ko'rinadigan tugmalar, shuning uchun bu yerda boshqa belgi
+ * yo'q. Joyi har doim band — summalar bir chiziqda.
  */
-function PipeText({ text }: { text: string }) {
-  const { head, rest } = scheduleHeadlineParts(text);
+function RowTrail({
+  expandable,
+  isOpen,
+  className,
+}: {
+  expandable: boolean;
+  isOpen: boolean;
+  className?: string;
+}) {
   return (
-    <div className="min-w-0">
-      <p className="break-words text-sm font-semibold leading-snug">{head}</p>
-      {rest ? (
-        <p className="mt-0.5 break-words text-xs leading-snug text-muted-foreground">
-          {rest}
-        </p>
+    <span
+      aria-hidden
+      className={cn('flex w-5 shrink-0 items-center justify-center', className)}
+    >
+      {expandable ? (
+        <ChevronDown
+          className={cn(
+            'size-4 text-muted-foreground transition-transform',
+            isOpen && 'rotate-180',
+          )}
+        />
       ) : null}
-    </div>
+    </span>
   );
 }

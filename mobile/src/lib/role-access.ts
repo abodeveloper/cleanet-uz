@@ -6,7 +6,7 @@
  * `@/stores/auth-store` (mobil store'ga ishora qiladi). Shuning uchun nusxa
  * ko'chirilmaydi — web'da menyu o'zgarsa mobil ham AYNAN shu o'zgarishni oladi.
  *
- * Shu sababli mobil marshrutlari ham web bilan bir xil yozilgan (`/my-pay`,
+ * Shu sababli mobil marshrutlari ham web bilan bir xil yozilgan (`/my-account`,
  * `/debtors`, `/cash-handover` ...): menyu `to` qiymatlari to'g'ridan-to'g'ri
  * expo-router havolasi bo'lib ishlaydi va AI yordamchining «Ochish» tugmalari
  * ikkala platformada bir xil sahifani ochadi.

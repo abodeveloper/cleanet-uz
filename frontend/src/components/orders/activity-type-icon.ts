@@ -127,6 +127,7 @@ export function activityTypeIcon(type: string): LucideIcon {
     case 'retrieved_from_storage':
       return Warehouse;
     case 'returned_from_delivery':
+    case 'rewash_charged':
     case 'returned_for_rewash':
       return RotateCcw;
     case 'customer_dropoff_confirmed':

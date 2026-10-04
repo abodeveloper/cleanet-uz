@@ -33,6 +33,19 @@ import { businessMonthStartUtc } from '../../common/utils/business-time.util';
  * ishlaydi, shuning uchun uni qo'lda hisoblash oy boshini 5 soatga
  * siljitardi.
  */
+/**
+ * ODATIY qoida — «Limit + jarima»: oyning birinchi N tasi bepul, undan
+ * keyingilariga jarima. Har qaytarishga jarima («Har biriga») bir marta
+ * adashgan yangi xodimni ham jazolaydi; limit esa xato bilan TAKRORIY
+ * xatoni ajratadi — rahbar so'ragan odatiy ish tartibi shu.
+ *
+ * Bu «defaultlar bugungi xatti-harakat» qoidasidan ATAYLAB istisno: jarima
+ * baribir o'chiq holda keladi (`rewash_penalty_enabled = false`), ya'ni
+ * yoqilgan zahoti shu rejim bilan boshlanadi.
+ */
+export const DEFAULT_REWASH_MODE = RewashPenaltyMode.FREE_QUOTA;
+export const DEFAULT_REWASH_FREE_QUOTA = 3;
+
 export function rewashMonthStart(at: Date): Date {
   return businessMonthStartUtc(at);
 }
@@ -162,4 +175,36 @@ function allocatePoolByShare(
     assigned = roundMoney(assigned + value);
     out.set(l.id, value);
   });
+}
+
+/**
+ * Bitta QAYTARISH yozuvlari — eng oxirgi `returned_at` bilan bir soniyada
+ * yopilganlari (bir qaytarishda yuvuvchi va qadoqlovchi yozuvlari birga
+ * yopiladi). Eski qaytarishlar — ular o'z paytida hisoblangan.
+ */
+export function latestReturn<T extends { returnedAt: Date | null }>(logs: T[]): T[] {
+  const sec = (l: T) => Math.floor((l.returnedAt?.getTime() ?? 0) / 1000);
+  const last = Math.max(...logs.map(sec));
+  return logs.filter((l) => sec(l) === last);
+}
+
+/**
+ * Qoidaning o'zbekcha jumlasi — FAQAT Telegram/push matni uchun. Ilovadagi
+ * matn frontendda foydalanuvchi tilida (`rewashRuleSentence`) yig'iladi.
+ */
+export function rewashRuleSentenceUz(rule: {
+  enabled: boolean;
+  mode: RewashPenaltyMode;
+  freeQuota: number;
+}): string {
+  if (!rule.enabled) {
+    return "Jarima qo'llanmaydi — qaytgan buyum uchun faqat to'langan ish haqi qaytariladi";
+  }
+  if (rule.mode === RewashPenaltyMode.FREE_QUOTA && rule.freeQuota > 0) {
+    return `Har oyning dastlabki ${rule.freeQuota} ta qaytishi kechiriladi, ${rule.freeQuota + 1}-sidan jarima`;
+  }
+  if (rule.mode === RewashPenaltyMode.FLAT_IF_ANY) {
+    return `Oyda ${Math.max(1, rule.freeQuota)} ta qaytish to'planganda bir martalik jarima`;
+  }
+  return 'Har bir qaytgan buyum uchun jarima';
 }

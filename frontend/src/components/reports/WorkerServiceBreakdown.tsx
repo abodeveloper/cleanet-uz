@@ -26,11 +26,14 @@ export function WorkerServiceBreakdown({
   workerId,
   range,
   linkOrders = true,
+  withPay = true,
 }: {
   rows: WorkerServiceRow[];
   workerId?: string | 'me';
   range?: DateRangeParams;
   linkOrders?: boolean;
+  /** Pul ko'rsatkichlari — xodimning o'z «Natijalarim → Statistika» sahifasida yo'q (pul «Hisobim» da). */
+  withPay?: boolean;
 }) {
   const { t } = useTranslation();
   const { serviceUnits } = useLabels();
@@ -60,9 +63,11 @@ export function WorkerServiceBreakdown({
                 <TableHead className="h-10 text-right text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   {t('reports.workforce.rewash')}
                 </TableHead>
-                <TableHead className="h-10 text-right text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                  {t('reports.workforce.pay')}
-                </TableHead>
+                {withPay ? (
+                  <TableHead className="h-10 text-right text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {t('reports.workforce.pay')}
+                  </TableHead>
+                ) : null}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -110,16 +115,18 @@ export function WorkerServiceBreakdown({
                         <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
-                    <TableCell className="py-2.5 text-right">
-                      <div className="font-semibold tabular-nums">
-                        {formatMoney(s.earned)}
-                      </div>
-                      {s.rateMixed ? (
-                        <div className="mt-0.5 text-[11px] text-muted-foreground">
-                          {t('reports.workforce.rateMixed')}
+                    {withPay ? (
+                      <TableCell className="py-2.5 text-right">
+                        <div className="font-semibold tabular-nums">
+                          {formatMoney(s.earned)}
                         </div>
-                      ) : null}
-                    </TableCell>
+                        {s.rateMixed ? (
+                          <div className="mt-0.5 text-[11px] text-muted-foreground">
+                            {t('reports.workforce.rateMixed')}
+                          </div>
+                        ) : null}
+                      </TableCell>
+                    ) : null}
                   </TableRow>
                 );
               })}

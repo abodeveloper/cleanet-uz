@@ -13,6 +13,8 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ServicesListQueryDto } from './dto/services-list-query.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { UserRole } from '../../common/enums';
 import { CreateServiceDto, UpdateServiceDto } from './dto/service.dto';
 import { ServicesService } from './services.service';
@@ -45,8 +47,12 @@ export class ServicesController {
 
   @Patch(':id')
   @Roles(UserRole.COMPANY_ADMIN)
-  update(@Param('id') id: string, @Body() dto: UpdateServiceDto) {
-    return this.servicesService.update(id, dto);
+  update(
+    @Param('id') id: string,
+    @Body() dto: UpdateServiceDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.servicesService.update(id, dto, user);
   }
 
   @Delete(':id')

@@ -1,6 +1,17 @@
-import { CheckCircle2, ClipboardList, Truck } from 'lucide-react';
-import { Navigate } from 'react-router-dom';
-import { PageHeader } from '@/components/common';
+import { useMemo } from 'react';
+import { Activity, CheckCircle2, ClipboardList, RotateCcw, Trophy, Truck } from 'lucide-react';
+import { IncentiveProgressCard } from '@/components/incentives/IncentiveProgressCard';
+import { MyRewashCard } from '@/components/payroll/MyRewashCard';
+import { useIncentiveProgress } from '@/modules/incentives';
+import { hasRewashExposure } from '@/modules/payroll';
+import {
+  PageHeader,
+  segmentTabsList,
+  segmentTabsShell,
+  segmentTabsTrigger,
+} from '@/components/common';
+import { cn } from '@/lib/utils';
+import { MyWorkStatsPanel } from './me/MyWorkStatsPanel';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUrlTabs, DRIVER_MY_WORK_TABS } from '@/hooks/useUrlTabs';
 import { useTranslation } from '@/i18n';
@@ -36,11 +47,6 @@ function DriverMyWorkView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('myWork.title')}
-        description={t('myWork.descriptionDriver')}
-        icon={ClipboardList}
-      />
       <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
         <div className={taskMainTabsShell}>
           <TabsList className={taskMainTabsList}>
@@ -72,11 +78,6 @@ function WasherMyWorkView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('myWork.title')}
-        description={t('myWork.descriptionWasher')}
-        icon={ClipboardList}
-      />
       <WorkQueueStagePanel stage="done" empty={t('tasks.queue.emptyDone')} />
     </div>
   );
@@ -86,11 +87,6 @@ function OnSiteMyWorkView() {
   const { t } = useTranslation();
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('myWork.title')}
-        description={t('tasks.onSite.description')}
-        icon={ClipboardList}
-      />
       <OnSiteTasksList stage="done" empty={t('tasks.onSite.empty.done')} />
     </div>
   );
@@ -101,25 +97,110 @@ function PackagerMyWorkView() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('myWork.title')}
-        description={t('myWork.descriptionPackager')}
-        icon={ClipboardList}
-      />
       <WorkQueueStagePanel stage="done" empty={t('tasks.queue.emptyDone')} />
     </div>
   );
 }
 
+/**
+ * «Natijalarim» bo'limlari, ahamiyat tartibida: bajarilgan ishlar (faqat
+ * maydon xodimi), rag'bat (faol reja bo'lsa), qayta yuvish (jarima tushishi
+ * mumkin bo'lgan rolda) va statistika. Rag'bat va qayta yuvish ilgari bosh
+ * sahifada to'liq kartalar bo'lib turardi va uni to'ldirib yuborardi — endi
+ * bosh sahifada bir qatorli «Bugun» xulosasi, batafsili shu yerda.
+ */
+const MY_WORK_VIEWS = ['done', 'incentives', 'rewash', 'stats'] as const;
+type MyWorkView = (typeof MY_WORK_VIEWS)[number];
+const VIEW_ICON = {
+  done: CheckCircle2,
+  incentives: Trophy,
+  rewash: RotateCcw,
+  stats: Activity,
+} as const;
+
+/**
+ * Natijalarim — xodimning ISH NATIJASI: bajarilgan ishlar va statistika (sifat,
+ * xizmatlar, buyurtmalar). Pul bu yerda YO'Q — u «Hisobim» da. Ilgari
+ * «Bajarilgan ishlarim» va «Ish statistikasi» alohida sahifalar edi,
+ * statistikada esa pul bloki uchinchi marta takrorlanardi. Ofis xodimida
+ * (operator, menejer, kassir) faqat statistika.
+ */
 export function MyWorkPage() {
+  const { t } = useTranslation();
   const role = useAuthStore((s) => s.user?.role);
+  const field = isFieldRole(role);
+  const { data: incentives } = useIncentiveProgress();
+  const views = useMemo(
+    () =>
+      MY_WORK_VIEWS.filter((v) =>
+        v === 'done'
+          ? field
+          : v === 'incentives'
+            ? (incentives ?? []).length > 0
+            : v === 'rewash'
+              ? hasRewashExposure(role)
+              : true,
+      ),
+    [field, incentives, role],
+  );
+  const [view, setView] = useUrlTabs<MyWorkView>('view', views, field ? 'done' : 'stats');
 
-  if (!isFieldRole(role)) {
-    return <Navigate to="/tasks" replace />;
-  }
+  const doneDescription =
+    role === 'driver'
+      ? t('myWork.descriptionDriver')
+      : role === 'on_site_washer'
+        ? t('tasks.onSite.description')
+        : role === 'washer'
+          ? t('myWork.descriptionWasher')
+          : t('myWork.descriptionPackager');
 
-  if (role === 'driver') return <DriverMyWorkView />;
-  if (role === 'on_site_washer') return <OnSiteMyWorkView />;
-  if (role === 'washer') return <WasherMyWorkView />;
-  return <PackagerMyWorkView />;
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={t('nav.myWork')}
+        description={
+          view === 'stats'
+            ? t('myStats.description')
+            : view === 'incentives'
+              ? t('myWork.descriptionIncentives')
+              : view === 'rewash'
+                ? t('myWork.descriptionRewash')
+                : doneDescription
+        }
+        icon={ClipboardList}
+      />
+      {views.length > 1 ? (
+        <Tabs value={view} onValueChange={(v) => setView(v as MyWorkView)}>
+          <div className={segmentTabsShell}>
+            <TabsList className={cn(segmentTabsList, 'flex-row overflow-x-auto')}>
+              {views.map((v) => {
+                const Icon = VIEW_ICON[v];
+                return (
+                  <TabsTrigger key={v} value={v} className={segmentTabsTrigger}>
+                    <Icon className="size-4 shrink-0 opacity-70" />
+                    {t(`myWork.views.${v}`)}
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+          </div>
+        </Tabs>
+      ) : null}
+      {view === 'stats' ? (
+        <MyWorkStatsPanel />
+      ) : view === 'incentives' ? (
+        <IncentiveProgressCard />
+      ) : view === 'rewash' ? (
+        <MyRewashCard />
+      ) : role === 'driver' ? (
+        <DriverMyWorkView />
+      ) : role === 'on_site_washer' ? (
+        <OnSiteMyWorkView />
+      ) : role === 'washer' ? (
+        <WasherMyWorkView />
+      ) : (
+        <PackagerMyWorkView />
+      )}
+    </div>
+  );
 }

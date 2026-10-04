@@ -795,6 +795,7 @@ export default function OrderDetailScreen() {
         title={t('orderDetail.actions.closeOrder')}
         orderId={order.id}
         existingOnlinePayment={order.pendingOnlinePayment}
+        customerPhone={order.customer?.phoneNumber}
         onSubmit={(payment) =>
           completePayment.mutate(payment, {
             onSuccess: () => setPaymentOpen(false),

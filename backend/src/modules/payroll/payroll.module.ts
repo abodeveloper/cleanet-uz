@@ -1,3 +1,4 @@
+import { EmploymentPeriod } from '../../entities/employment-period.entity';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PayrollSettings } from '../../entities/payroll-settings.entity';
@@ -18,8 +19,12 @@ import { Company } from '../../entities/company.entity';
 import { NotificationReminder } from '../../entities/notification-reminder.entity';
 import { PayrollService } from './payroll.service';
 import { PayrollCloseScheduler } from './payroll-close.scheduler';
+import { PayRateChange } from '../../entities/pay-rate-change.entity';
+import { PayRateChangeService } from './rate-change/pay-rate-change.service';
+import { PayRateChangeScheduler } from './rate-change/pay-rate-change.scheduler';
 import { RewashPenaltyModule } from './rewash-penalty.module';
 import { PayrollController } from './payroll.controller';
+import { RewashOverviewService } from './rewash-overview.service';
 import { LedgerModule } from '../ledger/ledger.module';
 import { ExpensesModule } from '../expenses/expenses.module';
 import { PeriodLockModule } from '../../common/services/period-lock.module';
@@ -52,6 +57,8 @@ import { OrderActivityLogService } from '../../common/services/order-activity-lo
       StaffLiability,
       OrderActivityLog,
       EventOutbox,
+      PayRateChange,
+      EmploymentPeriod,
     ]),
     LedgerModule,
     RewashPenaltyModule,
@@ -64,10 +71,18 @@ import { OrderActivityLogService } from '../../common/services/order-activity-lo
     NotificationsModule,
   ],
   controllers: [PayrollController],
-  providers: [PayrollService, PayrollCloseScheduler, OrderActivityLogService],
+  providers: [
+    PayrollService,
+    PayrollCloseScheduler,
+    OrderActivityLogService,
+    PayRateChangeService,
+    PayRateChangeScheduler,
+    RewashOverviewService,
+  ],
   // Buyurtma sohalari qaytarish paytida jarima yozadi — shuning uchun
   // servis shu yerdan ham chiqariladi (OrdersModule PayrollModule ni
   // allaqachon import qiladi).
-  exports: [PayrollService, RewashPenaltyModule],
+  // Xizmat tahriri ham ish tarifini o'zgartiradi — o'sha eshikdan o'tsin.
+  exports: [PayrollService, PayRateChangeService, RewashPenaltyModule],
 })
 export class PayrollModule {}

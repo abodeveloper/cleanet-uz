@@ -1,4 +1,5 @@
 import {
+  Matches,
   IsIn,
   IsNotEmpty,
   IsNumber,
@@ -34,6 +35,15 @@ export class CreateUserDto {
   @ApiProperty({ enum: COMPANY_ASSIGNABLE_ROLES })
   @IsIn(COMPANY_ASSIGNABLE_ROLES)
   role: UserRole;
+
+  /**
+   * Ishga kirgan kun (YYYY-MM-DD). Berilmasa — bugun. Asosiy maosh shu
+   * kundan hisoblanadi, tizimga kiritilgan kundan emas.
+   */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Sana YYYY-MM-DD shaklida bo‘lsin' })
+  startedOn?: string;
 }
 
 export class UpdateUserDto {

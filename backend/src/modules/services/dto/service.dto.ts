@@ -4,9 +4,11 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   Min,
 } from 'class-validator';
+import { RATE_EFFECTIVE_PATTERN } from '../../payroll/rate-change/rate-change-rules';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ServiceFulfillmentScope,
@@ -98,4 +100,16 @@ export class UpdateServiceDto {
   @ApiPropertyOptional()
   @IsOptional()
   isActive?: boolean;
+
+  /**
+   * Ish tarifi QACHONDAN amal qiladi: `now` | `tomorrow` | `YYYY-MM-DD`.
+   * Berilmasa — ertadan (`resolveRateEffective`).
+   */
+  @ApiPropertyOptional({
+    description: "Ish tarifi qachondan: now | tomorrow | YYYY-MM-DD",
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(RATE_EFFECTIVE_PATTERN)
+  rateEffectiveFrom?: string;
 }

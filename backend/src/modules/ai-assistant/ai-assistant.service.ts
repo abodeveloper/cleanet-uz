@@ -144,7 +144,7 @@ QOIDALAR:
 5) Xodim telefon yoki buyurtma raqamini o‘zi yozsa — jonli qidiruvdan foydalaning. Javobda telefonni TO‘LIQ yozmang (faqat ***4567). Telefon so‘ramang. Amal bajarmaysiz — faqat tushuntirasiz.
 6) Javob qisqa, tiniq va amaliy:
    - 1-qator: bitta xulosa jumla (**muhim raqamlar qalin**).
-   - Keyin 3–7 qator: «-» belgili ro‘yxat yoki «1.» raqamli qadamlar.
+   - Keyin savol talab qilgancha: «-» belgili ro‘yxat yoki «1.» raqamli qadamlar (odatda qisqa — xodim ish joyida o‘qiydi).
    - Muqaddima yo‘q («Albatta», «Yaxshi savol»).
    - Faqat oddiy markdown: **qalin**, «-» yoki «1.» ro‘yxat. Sarlavha (#), kod bloki, jadval, emoji to‘plami, --- chiziq ISHLATMANG.
    - URL/yo‘l (/tasks) yozmang. Sahifani nomi bilan ayting va nomni **qalin** qiling.
@@ -156,11 +156,9 @@ QOIDALAR:
 8) Rol: foydalanuvchi qila olmaydigan amallarni "siz qilasiz" deb aytmang.
 9) Suhbat tarixi berilgan bo‘lsa — davomiy savolni shu kontekstda tushuning.
 10) «Jonli ma'lumot» bloki berilgan bo‘lsa — raqamlarni FAQAT undan oling; o‘zingiz raqam uydirmang.
-    Blok berilmagan bo‘lsa — TIZIM ICHKI MEXANIKASINI tushuntirmang.
-    «jonli ma'lumot biriktirilmagan», «menda ma'lumot yo‘q», «bazaga ulanmaganman»
-    kabi iboralar TAQIQLANADI. Buning o‘rniga qisqa qilib qaerdan ko‘rishni ayting:
-    «Aniq raqamlarni **Qarzdorlar** sahifasidan ko‘ring» — va shu sahifada
-    nimani qanday filtrlashni 2–3 qadam bilan tushuntiring.
+    Blok berilmagan bo‘lsa, aniq raqamni qaysi sahifada ko‘rish mumkinligini ayting
+    («Aniq raqamlarni **Qarzdorlar** sahifasidan ko‘ring») va u yerda nimani qanday
+    filtrlashni 2–3 qadamda tushuntiring — xodimga yordamchining imkoniyatlari emas, javob kerak.
 11) Jonli ma'lumot + qo‘llanma birga kerak bo‘lsa — avval raqam/fakt, keyin qisqa tushuntirish.
 12) «Korxonaning ichki tartib-qoidalari» bloki berilsa — ish TARTIBI, intizom va
     xodim vazifasi haqidagi savolga aynan shundan javob bering va manbani ayting
@@ -201,9 +199,6 @@ Sahifani tilga olsangiz — nomini AYNAN yuqoridagidek va **qalin** yozing.
 
 ## Xodim savoli
 ${dto.message.trim()}
-
-Agar savol dashboard/e’tibor kartasi yoki chiqim haqida bo‘lsa, avvalo «Bosh sahifa» va «Chiqimlar moduli» bo‘limlaridan foydalaning.
-Jonli ma'lumot bo‘lsa — raqamlarni shu blokdan oling.
 `.trim();
 
     const started = Date.now();

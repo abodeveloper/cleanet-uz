@@ -37,10 +37,12 @@ export interface PeriodMonth extends PeriodSummary {
 
 /** Ro'yxat sahifasining davr ma'lumoti. */
 export interface AccountsPeriod {
-  /** `YYYY-MM` yoki `all`. */
+  /** `YYYY-MM`, `all` yoki haftalik davr boshi `YYYY-MM-DD`. */
   month: string;
   firstMonth: string;
   currentMonth: string;
+  /** Ko'rinayotgan davr (hafta yoki oy) — navigatsiya shu yerdan. */
+  view?: import('./account-statement').StatementPeriodView;
 }
 
 /**

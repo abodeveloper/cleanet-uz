@@ -1,3 +1,4 @@
+import { REWASH_CATEGORIES } from '@/modules/orders/rewash-categories';
 import {
   Archive,
   Check,
@@ -214,9 +215,7 @@ export function DriverReturnSheet({
                     label={t('tasks.rewashReturn.categoryLabel')}
                     value={category}
                     onChange={setCategory}
-                    options={Object.entries(labels.rewashCategories).map(
-                      ([v, label]) => ({ value: v, label }),
-                    )}
+                    options={REWASH_CATEGORIES.map((v) => ({ value: v, label: labels.rewashCategories[v] ?? v }))}
                   />
                   <TextField
                     label={t('tasks.rewashReturn.noteLabel')}

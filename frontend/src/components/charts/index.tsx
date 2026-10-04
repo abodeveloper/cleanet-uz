@@ -846,3 +846,43 @@ export function DonutChart({
     </div>
   );
 }
+
+/**
+ * Ulush chizig'i — bitta butunning qismlari (masalan «mijozdan / sexda»,
+ * «jarima / ish haqi»). KPI kartasining `sub` qatoriga sig'adigan darajada
+ * ixcham: ingichka chiziq va ostida rangli nuqtali izoh. Nol qism chizilmaydi.
+ */
+export function SplitMeter({
+  parts,
+  formatValue = (n) => String(n),
+}: {
+  /** `color` — palitra o'zgaruvchisi (`var(--c1)` … `var(--c8)`). */
+  parts: { label: string; value: number; color: string }[];
+  formatValue?: (n: number) => string;
+}) {
+  const shown = parts.filter((p) => p.value > 0);
+  const total = shown.reduce((s, p) => s + p.value, 0);
+  if (total <= 0) return null;
+  return (
+    <div className={cn(CHART_PALETTE, 'w-full space-y-1.5')}>
+      <div className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-muted">
+        {shown.map((p) => (
+          <span
+            key={p.label}
+            className="h-full first:rounded-l-full last:rounded-r-full"
+            style={{ width: `${(p.value / total) * 100}%`, backgroundColor: p.color }}
+          />
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+        {shown.map((p) => (
+          <span key={p.label} className="inline-flex items-center gap-1 whitespace-nowrap">
+            <span className="size-1.5 rounded-full" style={{ backgroundColor: p.color }} />
+            {p.label}
+            <span className="font-medium tabular-nums text-foreground">{formatValue(p.value)}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}

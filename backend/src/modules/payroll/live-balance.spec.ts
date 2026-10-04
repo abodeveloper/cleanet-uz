@@ -34,7 +34,9 @@ describe('xodim hisobi — jonli qoldiq', () => {
       service.indexOf('private async pendingByWorker'),
       service.indexOf('async getAccounts()'),
     );
-    expect(fn).toMatch(/this\.computeEmployeePay\(open\.from, open\.to, false\b/);
+    expect(fn).toMatch(
+      /this\.computeEmployeePay\(open\.from, open\.to, false\b/,
+    );
   });
 
   it('HAR IKKALA hisob chaqiruvi pending uzatadi', () => {
@@ -57,12 +59,12 @@ describe('xodim hisobi — jonli qoldiq', () => {
     expect(entity).not.toContain('pending_bonus');
   });
 
-  it('asosiy maosh xodim tizimga QO‘SHILGAN kundan hisoblanadi', () => {
+  it('asosiy maosh faqat xodimning ISH DAVRI ichida hisoblanadi', () => {
     // Aks holda yangi ulangan korxonaga o'tgan oy uchun to'liq oklad
-    // yozilardi — tizimda bo'lmagan oy puli.
-    expect(service).toContain('const joinedKey = this.businessDayKey(u.createdAt);');
-    // Ikkinchi chegara — ISH DAVRINING oxiri (`employment-period.spec.ts`).
-    expect(service).toContain('key >= joinedKey && (leftKey === null || key <= leftKey)');
+    // yozilardi — tizimda bo'lmagan oy puli. Chegaralar ish davridan
+    // (`employment_periods`, batafsil: `employment-period.spec.ts`).
+    expect(service).toContain('const spans = this.spansOf(u, ctx.employment);');
+    expect(service).toContain('isEmployedOn(spans, key)');
   });
 
   it('ro‘yxat ham, tafsilot ham pending qaytaradi', () => {
@@ -70,10 +72,12 @@ describe('xodim hisobi — jonli qoldiq', () => {
     // Tafsilot ro'yxat bilan BIR XIL oynadan olsin.
     const detail = service.slice(
       service.indexOf('  async getAccount(workerId: string)'),
-      service.indexOf('  async getMyPenalties('),
+      service.indexOf('  async getSettings('),
     );
     expect(detail).toContain('await this.resolveOpenPeriod(companyId)');
     // Hisob va ko'chirma BITTA manbadan — qoldiqlar ajralib ketmasin.
-    expect(detail).toContain('return (await this.loadAccountCore(workerId)).view;');
+    expect(detail).toContain(
+      'return (await this.loadAccountCore(workerId)).view;',
+    );
   });
 });

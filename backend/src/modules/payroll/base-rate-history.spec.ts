@@ -223,11 +223,7 @@ describe('amal qilish sanasi — tur bo‘yicha', () => {
  * davr yopilganda xodim bitta oylik oklad olardi — bir oy puli yo'qolardi.
  */
 describe('oylik oklad — oy chegarasi', () => {
-  function monthDays(
-    year: number,
-    month: number,
-    salary: number,
-  ): BaseDay[] {
+  function monthDays(year: number, month: number, salary: number): BaseDay[] {
     const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
     const out: BaseDay[] = [];
     for (let d = 1; d <= last; d += 1) {
@@ -292,16 +288,20 @@ describe('oylik oklad — oy chegarasi', () => {
 
   it('kunlik tarif oy chegarasida BO‘LINMAYDI', () => {
     const days: BaseDay[] = [
-      ...monthDays(2026, 9, 0).slice(28).map((d) => ({
-        ...d,
-        wageType: 'daily',
-        dailyRate: 100_000,
-      })),
-      ...monthDays(2026, 10, 0).slice(0, 2).map((d) => ({
-        ...d,
-        wageType: 'daily',
-        dailyRate: 100_000,
-      })),
+      ...monthDays(2026, 9, 0)
+        .slice(28)
+        .map((d) => ({
+          ...d,
+          wageType: 'daily',
+          dailyRate: 100_000,
+        })),
+      ...monthDays(2026, 10, 0)
+        .slice(0, 2)
+        .map((d) => ({
+          ...d,
+          wageType: 'daily',
+          dailyRate: 100_000,
+        })),
     ];
     const res = computeBaseSegments({ days });
     // Kunlikda oy uzunligi ahamiyatsiz — bitta bo'lak, 4 kun.
@@ -414,9 +414,9 @@ describe('davr kunlari soni', () => {
     ['1–19 sentabr', start(2026, 8, 1), end(2026, 8, 19), 19],
     ['bitta kun', start(2026, 8, 20), end(2026, 8, 20), 1],
   ])('%s → %i kun', (_label, from, to, expected) => {
-    expect(countDays(from as Date, to as Date)).toBe(expected);
+    expect(countDays(from, to)).toBe(expected);
     // Eski (xato) formula bittaga ko'p berardi.
-    const old = Math.round(((to as Date).getTime() - (from as Date).getTime()) / 86_400_000) + 1;
-    expect(old).toBe((expected as number) + 1);
+    const old = Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1;
+    expect(old).toBe(expected + 1);
   });
 });

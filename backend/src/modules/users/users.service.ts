@@ -29,14 +29,22 @@ import {
 } from '../../entities/compensation-plan.entity';
 import { CreateUserDto, UpdateUserDto } from './dto/user.dto';
 import { isUserOnline } from '../../common/utils/user-presence.util';
-import { hasWorkRates } from '../../common/settings/role-pay';
+import {
+  convertBaseWage,
+  defaultWageType,
+  hasWorkRates,
+} from '../../common/settings/role-pay';
 import { PayrollService } from '../payroll/payroll.service';
+import { EmploymentService } from './employment.service';
+import { EmploymentPeriod } from '../../entities/employment-period.entity';
+import { leftOnOf, toDayKey } from '../payroll/employment';
 
 /** Jadval / karta uchun maosh turi (dialogdagi 3 ChoiceCard). */
 export type UserPayStructure = 'work_only' | 'base_only' | 'base_and_work';
 
 function resolvePayStructure(
-  plan: Pick<CompensationPlan, 'wageType' | 'workRatesEnabled'> | null | undefined,
+  plan:
+    Pick<CompensationPlan, 'wageType' | 'workRatesEnabled'> | null | undefined,
 ): UserPayStructure | null {
   if (!plan) return null;
   if (plan.wageType === WageType.NONE) return 'work_only';
@@ -53,10 +61,13 @@ export class UsersService {
     private readonly companyRepo: Repository<Company>,
     @InjectRepository(CompensationPlan)
     private readonly planRepo: Repository<CompensationPlan>,
+    @InjectRepository(EmploymentPeriod)
+    private readonly periodRepo: Repository<EmploymentPeriod>,
     private readonly tenantService: TenantService,
     private readonly authService: AuthService,
     private readonly securityAudit: SecurityAuditService,
     private readonly payrollService: PayrollService,
+    private readonly employment: EmploymentService,
   ) {}
 
   async findAll(query: UsersListQueryDto) {
@@ -107,17 +118,13 @@ export class UsersService {
     } else if (query.payStructure === 'work_only') {
       qb.andWhere('plan.wage_type = :wageNone', { wageNone: WageType.NONE });
     } else if (query.payStructure === 'base_only') {
-      qb
-        .andWhere('plan.wage_type IN (:...baseWages)', {
-          baseWages: [WageType.MONTHLY, WageType.DAILY],
-        })
-        .andWhere('plan.work_rates_enabled = false');
+      qb.andWhere('plan.wage_type IN (:...baseWages)', {
+        baseWages: [WageType.MONTHLY, WageType.DAILY, WageType.DAILY_FIXED],
+      }).andWhere('plan.work_rates_enabled = false');
     } else if (query.payStructure === 'base_and_work') {
-      qb
-        .andWhere('plan.wage_type IN (:...baseWages)', {
-          baseWages: [WageType.MONTHLY, WageType.DAILY],
-        })
-        .andWhere('plan.work_rates_enabled = true');
+      qb.andWhere('plan.wage_type IN (:...baseWages)', {
+        baseWages: [WageType.MONTHLY, WageType.DAILY, WageType.DAILY_FIXED],
+      }).andWhere('plan.work_rates_enabled = true');
     }
 
     const dateRange = resolveDateRange(query);
@@ -156,11 +163,36 @@ export class UsersService {
             select: ['workerId', 'wageType', 'workRatesEnabled'],
           });
     const planByWorker = new Map(plans.map((p) => [p.workerId, p]));
+    // «Ishdan ketgan» — bloklanganidan ALOHIDA belgi: ochiq davri yo'q
+    // xodimning oxirgi ish kuni. Davri umuman yo'q xodim ishlayapti deb
+    // o'qiladi (hisob-kitobdagi zaxira bilan bir xil).
+    const periods =
+      workerIds.length === 0
+        ? []
+        : await this.periodRepo.find({
+            where: { companyId, workerId: In(workerIds) },
+            select: ['workerId', 'startedOn', 'endedOn'],
+          });
+    const leftOnByWorker = new Map<string, string | null>();
+    for (const id of workerIds) {
+      leftOnByWorker.set(
+        id,
+        leftOnOf(
+          periods
+            .filter((p) => p.workerId === id)
+            .map((p) => ({
+              startedOn: toDayKey(p.startedOn),
+              endedOn: p.endedOn ? toDayKey(p.endedOn) : null,
+            })),
+        ),
+      );
+    }
 
     return buildPaginatedResult(
       data.map((user) => ({
         ...this.withPresence(user),
         payStructure: resolvePayStructure(planByWorker.get(user.id)),
+        leftOn: leftOnByWorker.get(user.id) ?? null,
       })),
       total,
       page,
@@ -220,7 +252,10 @@ export class UsersService {
   async create(dto: CreateUserDto, actor: AuthUser, meta: ClientRequestMeta) {
     const companyId = this.tenantService.requireCompanyId();
     this.assertCompanyRole(dto.role);
-    const exists = await this.userRepo.findOne({
+    // Telefon butun tizimda noyob (kirish telefon bilan). `exists` — yozuvni
+    // YUKLAMAYDI: `findOne` boshqa korxonadagi egasini yuklab olar va
+    // `TenantSubscriber` uni «boshqa korxona ma'lumoti» deb 403 berardi.
+    const exists = await this.userRepo.exists({
       where: { phone: dto.phone },
     });
     if (exists) {
@@ -231,14 +266,27 @@ export class UsersService {
 
     const passwordHash = await this.authService.hashPassword(dto.password);
     // Oylik yaratishda so'ralmaydi — keyin xodim sahifasidan tayinlanadi.
-    const user = this.userRepo.create({
-      ...dto,
-      companyId,
-      passwordHash,
-      monthlySalary: '0.00',
+    // Ishga kirgan kun esa so'raladi: tizimga kechroq kiritilgan xodimning
+    // oyligi o'sha kundan hisoblanadi (`employment_periods`).
+    const { startedOn, ...fields } = dto;
+    const saved = await this.userRepo.manager.transaction(async (manager) => {
+      const user = await manager.save(
+        manager.create(User, {
+          ...fields,
+          companyId,
+          passwordHash,
+          monthlySalary: '0.00',
+        }),
+      );
+      await this.employment.openInitial(user, startedOn, manager);
+      return user;
     });
-    const saved = await this.userRepo.save(user);
-    await this.syncPlanBase(saved.companyId, saved.id, saved.monthlySalary);
+    await this.syncPlanBase(
+      saved.companyId,
+      saved.id,
+      saved.monthlySalary,
+      saved.role,
+    );
 
     await this.securityAudit.record({
       event: SecurityAuditEvent.USER_CREATED,
@@ -290,7 +338,10 @@ export class UsersService {
     }
 
     if (dto.phone && dto.phone !== user.phone) {
-      const phoneTaken = await this.userRepo.findOne({
+      // Telefon butun tizimda noyob (kirish telefon bilan). `exists` — yozuvni
+      // YUKLAMAYDI: `findOne` boshqa korxonadagi egasini yuklab olar va
+      // `TenantSubscriber` uni «boshqa korxona ma'lumoti» deb 403 berardi.
+      const phoneTaken = await this.userRepo.exists({
         where: { phone: dto.phone },
       });
       if (phoneTaken) {
@@ -351,15 +402,43 @@ export class UsersService {
     if (dto.telephonyExtension !== undefined) {
       user.telephonyExtension = extension || null;
     }
-    // Ish davri — VAQT o'qida. `is_active` faqat «kira oladimi» deydi,
-    // ish haqi esa sana talab qiladi: asosiy maosh shu kungacha
-    // hisoblanadi. Busiz ketgan xodim har oy muhrlanganda to'liq oklad
-    // olar, jonli qoldiqda esa nofaol qilingan zahoti o'sha oyning
-    // ishlangan kunlari ham yo'qolardi.
-    if (before.isActive !== user.isActive) {
-      user.terminatedAt = user.isActive ? null : new Date();
-    }
+    // `is_active` — faqat «tizimga kira oladimi». Oylikka TEGMAYDI: ish
+    // davri alohida (`EmploymentService` — ishdan bo'shatish / qayta
+    // ishga olish). Ilgari bloklash ish davrini ham yopardi va vaqtincha
+    // bloklangan xodimning oyligi to'xtardi.
     const saved = await this.userRepo.save(user);
+
+    // Yangi rolda eski maosh TURI bo'lmasligi mumkin (yuvuvchi kunlik →
+    // kassir faqat oylik). Summa aylantiriladi va YAGONA eshikdan
+    // yoziladi — tarif tarixi, audit va xabar o'sha yerda.
+    if (before.role !== saved.role) {
+      const plan = await this.planRepo.findOne({
+        where: { companyId, workerId: saved.id },
+      });
+      const next = plan
+        ? convertBaseWage(
+            {
+              wageType: plan.wageType,
+              baseMonthly: Number(plan.baseMonthly) || 0,
+              dailyRate: Number(plan.dailyRate) || 0,
+            },
+            saved.role,
+          )
+        : null;
+      if (next) {
+        await this.payrollService.updateCompensationPlan(
+          saved.id,
+          {
+            wageType: next.wageType as WageType,
+            baseMonthly: next.baseMonthly,
+            dailyRate: next.dailyRate,
+            baseRateNote:
+              "Lavozim o'zgardi — maosh turi yangi lavozimga moslandi",
+          },
+          actor,
+        );
+      }
+    }
 
     const changes: Record<string, { from: unknown; to: unknown }> = {};
     if (before.fullName !== saved.fullName) {
@@ -423,13 +502,15 @@ export class UsersService {
     companyId: string,
     workerId: string,
     baseMonthly: string,
+    role: UserRole,
   ) {
     let plan = await this.planRepo.findOne({ where: { companyId, workerId } });
     if (!plan) {
       plan = this.planRepo.create({
         companyId,
         workerId,
-        wageType: WageType.MONTHLY,
+        // Maosh turi rolga qarab (`role-pay.ts` → `wageTypes`).
+        wageType: defaultWageType(role) as WageType,
         baseMonthly,
         inheritRates: true,
       });

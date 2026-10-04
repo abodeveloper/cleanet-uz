@@ -26,8 +26,9 @@ export function isSystemAdjustment(a: {
   penaltyType?: StaffPenaltyType | string | null;
   lossCaseId?: string | null;
   paymentId?: string | null;
+  incentiveAwardId?: string | null;
 }): boolean {
-  if (a.lossCaseId || a.paymentId) return true;
+  if (a.lossCaseId || a.paymentId || a.incentiveAwardId) return true;
   if (a.type !== PayrollAdjustmentType.PENALTY || !a.penaltyType) return false;
   return penaltyTypeDef(a.penaltyType as StaffPenaltyType)?.source === 'system';
 }
@@ -42,6 +43,7 @@ export function adjustmentRemoval(input: {
 }): AdjustmentRemoval {
   if (input.cancelled) return 'none';
   if (input.system) return 'cancel';
-  if (input.openFromKey && input.recordedKey >= input.openFromKey) return 'delete';
+  if (input.openFromKey && input.recordedKey >= input.openFromKey)
+    return 'delete';
   return 'cancel';
 }

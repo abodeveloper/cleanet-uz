@@ -1,4 +1,5 @@
 import { useRouter, type Href } from "expo-router";
+import { IncentiveStrip } from '~/features/incentives/IncentiveStrip';
 import {
   Archive,
   ClipboardList,
@@ -198,6 +199,12 @@ function QueuePanel({ department }: { department: WorkshopDepartment }) {
   return (
     <>
       <View className="gap-3 bg-background px-4 pb-2">
+        {/* Rag'bat progressi — yuvish navbati tepasida (web bilan bir xil joy). */}
+        {department === "wash" ? (
+          <IncentiveStrip metrics={["washed_area"]} />
+        ) : department === "pack" ? (
+          <IncentiveStrip metrics={["packed_area"]} />
+        ) : null}
         <SearchField
           value={search}
           onChangeText={setSearch}

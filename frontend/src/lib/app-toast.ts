@@ -14,11 +14,13 @@ export const appToast = {
   },
 
   error(message: string) {
-    toast.error(message);
+    // Bir xil xabar — BITTA toast (`id`): tugma qayta bosilsa xabarlar
+    // ustma-ust yig'ilib qolardi.
+    toast.error(message, { id: `err:${message}` });
   },
 
   fromError(error: unknown) {
     const message = getErrorMessage(error) ?? translate('toast.error.generic');
-    toast.error(message);
+    toast.error(message, { id: `err:${message}` });
   },
 };

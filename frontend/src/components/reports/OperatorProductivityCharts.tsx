@@ -38,6 +38,8 @@ interface OperatorProductivityChartsProps {
   workerId?: string | 'me';
   range?: DateRangeParams;
   linkOrders?: boolean;
+  /** Pul ko'rsatkichlari — xodimning o'z «Natijalarim → Statistika» sahifasida yo'q (pul «Hisobim» da). */
+  withPay?: boolean;
 }
 
 export function OperatorProductivityCharts({
@@ -46,6 +48,7 @@ export function OperatorProductivityCharts({
   workerId,
   range,
   linkOrders = true,
+  withPay = true,
 }: OperatorProductivityChartsProps) {
   const { t } = useTranslation();
   const { formatDate } = useFormatDate();
@@ -138,26 +141,28 @@ export function OperatorProductivityCharts({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <ChartCard
-          title={t('myReports.dailyEarnedTitle')}
-          subtitle={t('myReports.dailyEarnedSub', {
-            total: formatMoney(totalEarned),
-          })}
-        >
-          {earnedTrend.some((p) => p.value > 0) ? (
-            <TrendChart
-              data={earnedTrend}
-              colorVar="var(--c4)"
-              formatValue={(n) => formatMoney(n)}
-              formatLabel={(s) => s.slice(5)}
-            />
-          ) : (
-            <ChartEmpty label={t('reports.empty')} />
-          )}
-          <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-            {t('myReports.completedOnlyPayHint')}
-          </p>
-        </ChartCard>
+        {withPay ? (
+          <ChartCard
+            title={t('myReports.dailyEarnedTitle')}
+            subtitle={t('myReports.dailyEarnedSub', {
+              total: formatMoney(totalEarned),
+            })}
+          >
+            {earnedTrend.some((p) => p.value > 0) ? (
+              <TrendChart
+                data={earnedTrend}
+                colorVar="var(--c4)"
+                formatValue={(n) => formatMoney(n)}
+                formatLabel={(s) => s.slice(5)}
+              />
+            ) : (
+              <ChartEmpty label={t('reports.empty')} />
+            )}
+            <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
+              {t('myReports.completedOnlyPayHint')}
+            </p>
+          </ChartCard>
+        ) : null}
 
         <ChartCard
           title={t('myReports.operatorCallOutcomesTitle')}
@@ -179,9 +184,6 @@ export function OperatorProductivityCharts({
 
       <div className="space-y-3">
         <SectionHeading>{t('myReports.operatorDailyTableTitle')}</SectionHeading>
-        <p className="text-xs text-muted-foreground">
-          {t('myReports.operatorDailyTableHint')}
-        </p>
         <Card>
           <CardContent className="p-0">
             {activeDays.length === 0 ? (

@@ -33,7 +33,7 @@ import { Form } from "@/components/ui/form";
 import { leadDaysFor, promiseLeadDays } from "@/modules/orders/utils/promise-preview";
 import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
-import { PageHeader, LoadingState } from "@/components/common";
+import { PageHeader, LoadingState, InfoCallout } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -418,39 +418,25 @@ export function CreateOrderPage() {
               ) : null}
 
               {pendingFollowUpBanner === "discovered" ? (
-                <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-800/40 dark:bg-amber-950/20">
-                  <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
-                    <CalendarClock className="size-5" />
-                  </div>
-                  <div className="min-w-0 space-y-1">
-                    <p className="font-semibold text-amber-900 dark:text-amber-200">
-                      {t("operatorCall.pendingFollowUp.title")}
-                    </p>
-                    <p className="text-sm text-amber-800/90 dark:text-amber-300/90">
-                      {t("operatorCall.pendingFollowUp.description", {
-                        date: formatDateTime(pendingFollowUp!.scheduledAt),
-                      })}
-                    </p>
-                  </div>
-                </div>
+                <InfoCallout
+                  tone="warning"
+                  icon={CalendarClock}
+                  title={t("operatorCall.pendingFollowUp.title")}
+                >
+                  {t("operatorCall.pendingFollowUp.description", {
+                    date: formatDateTime(pendingFollowUp!.scheduledAt),
+                  })}
+                </InfoCallout>
               ) : null}
 
               {pendingFollowUpBanner === "fromScheduled" ? (
-                <div className="flex items-start gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4 dark:border-primary/30 dark:bg-primary/10">
-                  <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary dark:bg-primary/15">
-                    <CalendarClock className="size-5" />
-                  </div>
-                  <div className="min-w-0 space-y-1">
-                    <p className="font-semibold text-foreground">
-                      {t("operatorCall.pendingFollowUp.fromScheduled.title")}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {t(
-                        "operatorCall.pendingFollowUp.fromScheduled.description",
-                      )}
-                    </p>
-                  </div>
-                </div>
+                <InfoCallout
+                  tone="primary"
+                  icon={CalendarClock}
+                  title={t("operatorCall.pendingFollowUp.fromScheduled.title")}
+                >
+                  {t("operatorCall.pendingFollowUp.fromScheduled.description")}
+                </InfoCallout>
               ) : null}
 
               {showNewCustomerFields ? (

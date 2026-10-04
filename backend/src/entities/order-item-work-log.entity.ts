@@ -70,6 +70,23 @@ export class OrderItemWorkLog extends BaseTenantEntity {
   })
   percent: string | null;
 
+  /**
+   * ESKI (o'qilmaydi). Rag'bat ilgari shu yerga yozilib buyurtma bilan
+   * tushardi; endi u o'z kuniga mukofot (`payroll_adjustments`).
+   */
+  @Column({
+    name: 'bonus_unit_rate',
+    type: 'decimal',
+    precision: 14,
+    scale: 2,
+    nullable: true,
+  })
+  bonusUnitRate: string | null;
+
+  /** Qaysi rag'bat natijasidan — bekor qilishda topish uchun. */
+  @Column({ name: 'incentive_award_id', type: 'uuid', nullable: true })
+  incentiveAwardId: string | null;
+
   @Column({
     name: 'status',
     type: 'enum',
@@ -152,4 +169,21 @@ export class OrderItemWorkLog extends BaseTenantEntity {
   @ManyToOne(() => PayrollAdjustment, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'penalty_adjustment_id' })
   penaltyAdjustment: PayrollAdjustment | null;
+
+  /**
+   * Qayta yuvishga qaytganda shu ish uchun HISOBGA TUSHGAN pulning teskari
+   * yozuvi (`rewash_pay_back`). Sex ishi ish tugagan kuni hisobga tushadi;
+   * qaytgan kuni esa aynan o'sha summa ayiriladi — tarix o'zgarmaydi
+   * (yuvilgan kunda +, qaytgan kunda −).
+   *
+   * Hisob-kitob QAYTARILGAN yozuvni FAQAT shu bog'lanish bo'lsa oladi:
+   * eski qaytarilgan yozuvlar (qoida kiritilishidan oldin) hech qachon
+   * hisobga tushmagan, ularni qayta sanash xodimga yo'q pulni berardi.
+   */
+  @Column({ name: 'pay_reversal_adjustment_id', type: 'uuid', nullable: true })
+  payReversalAdjustmentId: string | null;
+
+  @ManyToOne(() => PayrollAdjustment, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'pay_reversal_adjustment_id' })
+  payReversalAdjustment: PayrollAdjustment | null;
 }

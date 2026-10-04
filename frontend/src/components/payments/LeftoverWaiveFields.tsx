@@ -14,6 +14,7 @@ import {
 import type { ManualWaiverTypeId, WaiverTypeId } from '@/lib/waiver-types';
 import { useTranslation } from '@/i18n';
 import { formatMoney, cn } from '@/lib/utils';
+import { InfoCallout } from '@/components/common';
 
 const PRESET_ICONS: Record<string, LucideIcon> = {
   small: HandCoins,
@@ -134,11 +135,11 @@ export function LeftoverWaiveFields({
       </div>
 
       {ui.needsApproval && ui.waive > 0.01 ? (
-        <p className="rounded-lg border border-amber-500/40 bg-amber-50/80 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
+        <InfoCallout tone="warning">
           {t('payment.leftover.approvalNotice', {
             amount: formatMoney(ui.waive),
           })}
-        </p>
+        </InfoCallout>
       ) : null}
 
       <div className="grid gap-2 sm:grid-cols-2">

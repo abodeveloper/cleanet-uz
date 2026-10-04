@@ -59,7 +59,9 @@ function entries(block: string): Map<string, string> {
 /** Schedulerdagi `msg: 'x'` va `msg: shart ? 'a' : 'b'` qiymatlari. */
 function schedulerMsgKeys(): string[] {
   const found = new Set<string>();
-  for (const m of SCHEDULER.matchAll(/\bmsg:([\s\S]{0,160}?)(?:,\n|\n\s*\})/g)) {
+  for (const m of SCHEDULER.matchAll(
+    /\bmsg:([\s\S]{0,160}?)(?:,\n|\n\s*\})/g,
+  )) {
     // `stage === 'prior' ? ...` — solishtirish qiymati matn kaliti emas.
     const expr = m[1].replace(/[=!]==?\s*'[^']*'/g, '');
     for (const q of expr.matchAll(/'([a-z][a-z0-9_]*)'/g)) found.add(q[1]);
@@ -91,12 +93,12 @@ const SAMPLE: Record<string, string> = {
   shortId: 'A-12',
   itemCount: '3',
   location: 'B-4',
-  note: 'dog\' qolgan',
-  reason: 'dog\' qolgan',
+  note: "dog' qolgan",
+  reason: "dog' qolgan",
   rejectReason: 'Asos yetarli emas',
   name: 'Nodira Yusupova',
   phone: '+998 90 123 45 67',
-  breakdown: '10 000 so\'m Naqd + 20 000 so\'m Click',
+  breakdown: "10 000 so'm Naqd + 20 000 so'm Click",
   // Chiqim: kategoriya nomi va cho'ntagidan to'lagan xodim.
   category: 'Kimyoviy vositalar',
   payer: 'Yuvuvchi Sardor Aliyev',
@@ -107,10 +109,39 @@ const SAMPLE: Record<string, string> = {
   // Oylik davri — kalendar kuni (`YYYY-MM-DD`), biznes kuni bo'yicha.
   periodFrom: '2026-08-01',
   periodTo: '2026-08-31',
+  // Tarif o'zgarishi — farq qatori frontendda (`describeRateDiff`) chiziladi.
+  rate: 'Gilam yuvish (yuvish): 1 500 → 1 700 so‘m/m²',
+  since: '24-sentabr',
+  // Qayta yuvish uchun ushlanma va qoida.
+  penalty: '30 000',
+  payBack: '17 400',
+  ordinal: '4',
+  quota: '3',
+  ruleAmount: '30 000',
+  more: '2',
+  base: 'oylik 3 000 000 so‘m → oylik 3 500 000 so‘m',
+  // Rag'bat.
+  rule: 'Kunlik jamoa rejasi',
+  tiers: '400 m² → +200 so‘m/m²',
+  day: '24 sentabr 2026',
+  measure: '350',
+  minimum: '120',
+  nextThreshold: '600',
+  nextMinimum: '72',
+  reward: '200',
+  threshold: '400',
+  // Rag'bat: birlik (renderer `unit` kodidan tilga moslab) va davr.
+  unit: 'm²',
+  period: '22 — 28 sentabr',
+  pot: '150 000',
+  percent: '60',
 };
 
 function fillSample(template: string): string {
-  return template.replace(/\{\{(\w+)\}\}/g, (_, key: string) => SAMPLE[key] ?? '');
+  return template.replace(
+    /\{\{(\w+)\}\}/g,
+    (_, key: string) => SAMPLE[key] ?? '',
+  );
 }
 
 /** Yonma-yon takrorlangan so'z: «10 000 so'm so'm». */

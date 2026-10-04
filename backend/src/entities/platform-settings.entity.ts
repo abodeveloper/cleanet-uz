@@ -45,7 +45,7 @@ export class PlatformSettings {
   })
   geminiApiKey: string | null;
 
-  /** Masalan: gemini-2.5-flash */
+  /** Masalan: gemini-3.6-flash */
   @Column({
     name: 'gemini_model',
     type: 'varchar',

@@ -23,6 +23,7 @@ import { MyStatsSection } from '~/features/dashboard/MyStatsSection';
 import { TasksHero } from '~/features/dashboard/TasksHero';
 import { useTranslation } from '~/i18n';
 import { formatMoney, formatNumber } from '~/lib/format';
+import { MyTodayCard } from '~/features/dashboard/MyTodayCard';
 
 /** Haydovchi — vazifalar, yetkazish shoshilinchligi va topshirilmagan naqd. */
 export function DriverDashboard() {
@@ -57,6 +58,8 @@ export function DriverDashboard() {
         icon={Truck}
         actionKey="dashboard.action.myTasks"
       />
+      {/* Rag'bat rejasi / maqsadi — faol qoida bo'lmasa chizilmaydi. */}
+      <MyTodayCard />
 
       <View className="gap-2">
         <SectionLabel>{t('dashboard.section.attention')}</SectionLabel>

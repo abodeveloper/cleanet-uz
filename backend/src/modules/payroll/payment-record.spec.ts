@@ -69,3 +69,85 @@ describe('xodimga to‘lov — tur, audit va qaytarish taqsimoti', () => {
     expect(idx).toBeLessThan(rest);
   });
 });
+
+/**
+ * Oylikchiga «Oylik» deb to'lov kuni beriladigan summadan KO'P berilsa —
+ * ortig'i AVANS. 5-oktabrda qoldiqda sentabr okladi VA 1–5 oktabr ulushi
+ * bor; hammasi «Oylik» bo'lib yozilsa joriy oyning kunlari yashirin avans
+ * bo'lib ketardi.
+ */
+describe('oylikdan ortig‘i — avans', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { splitSalaryPayment } = require('./payroll-math');
+  const service = readFileSync(join(__dirname, 'payroll.service.ts'), 'utf8');
+
+  it('ortig‘i avansga ajraladi, yaxlitlash esa ajralmaydi', () => {
+    expect(splitSalaryPayment(820_914, 498_333)).toEqual({
+      salary: 498_333,
+      advance: 322_581,
+    });
+    expect(splitSalaryPayment(400_000, 498_333)).toEqual({
+      salary: 400_000,
+      advance: 0,
+    });
+    // Taklif butun so'mda — 0,4 so'm farq avans emas.
+    expect(splitSalaryPayment(498_333, 498_332.6)).toEqual({
+      salary: 498_333,
+      advance: 0,
+    });
+    // To'lov kunidan oldin — oylik uchun hech narsa qolmagan.
+    expect(splitSalaryPayment(100_000, 0)).toEqual({
+      salary: 0,
+      advance: 100_000,
+    });
+  });
+
+  it('bo‘linish SERVERDA — recordPayment chaqiradi', () => {
+    const record = service.slice(
+      service.indexOf('  async recordPayment('),
+      service.indexOf('  private async savePaymentRecord('),
+    );
+    expect(record).toContain('salariedPayoutDue(');
+    expect(record).toContain('splitSalaryPayment(');
+    expect(record).toContain('PayrollPaymentType.ADVANCE');
+    // Ekran taklifi ham shu summadan (`payout.due`).
+    expect(service).toMatch(/due: due\?\.due \?\? null/);
+  });
+});
+
+describe('ishdan ketgan xodim — yakuniy hisob', () => {
+  const service = readFileSync(join(__dirname, 'payroll.service.ts'), 'utf8');
+
+  it('avans rad etiladi (ushlab qoladigan oylik yo‘q)', () => {
+    const fn = service.slice(
+      service.indexOf('  private async assertPaymentTypeAllowed('),
+      service.indexOf('  async recordPayment('),
+    );
+    expect(fn).toContain('leftOnOf(await this.employmentSpansOf(worker))');
+  });
+
+  it('butun qoldiq hozir beriladi va avansga BO‘LINMAYDI', () => {
+    const due = service.slice(
+      service.indexOf('  private async salariedPayoutDue('),
+    );
+    expect(due.slice(0, 2500)).toContain('final: true');
+    expect(service).toContain('if (due && !due.final)');
+  });
+});
+
+describe('qaytarish summasi — taqsimot tartibida', () => {
+  const service = readFileSync(join(__dirname, 'payroll.service.ts'), 'utf8');
+  const expenses = readFileSync(
+    join(__dirname, '..', 'expenses', 'expenses.service.ts'),
+    'utf8',
+  );
+
+  it('ikkala joy ham spent_at, created_at tartibida yig‘adi', () => {
+    // Faqat qatorning o'z qoldig'i berilsa pul undan OLDINGI xarajatga
+    // tushardi va bosilgan qator «kutilmoqda» bo'lib qolardi.
+    expect(expenses).toContain(
+      '(x.spent_at, x.created_at) <= (e.spent_at, e.created_at)',
+    );
+    expect(service).toContain('reimburseToCloseById');
+  });
+});

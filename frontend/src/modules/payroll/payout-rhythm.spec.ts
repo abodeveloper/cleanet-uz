@@ -9,6 +9,9 @@ import {
   PAYOUT_RHYTHMS,
   previousPayoutDay,
   resolvePayoutRhythm,
+  payoutComponents,
+  mergePayoutParts,
+  payoutPartLabelKey,
 } from './payout-rhythm';
 
 /**
@@ -36,7 +39,7 @@ describe("to'lov ritmi (web/mobil ko'zgusi)", () => {
     expect(PAYOUT_RHYTHMS).not.toContain('semi_monthly' as never);
     expect(isPayoutDue('semi_monthly', '2026-09-15')).toBe(false);
     expect(isPayoutDue('semi_monthly', '2026-09-05')).toBe(true);
-    expect(resolvePayoutRhythm({ wageType: 'none', workOnlyRhythm: 'semi_monthly' })).toBe(
+    expect(resolvePayoutRhythm({ wageType: 'none', workRhythm: 'semi_monthly' })).toBe(
       'monthly',
     );
   });
@@ -47,14 +50,13 @@ describe("to'lov ritmi (web/mobil ko'zgusi)", () => {
     expect(isPayoutDue('monthly', '2026-09-30', s)).toBe(true);
   });
 
-  it('maosh turiga qarab: kunlik — har kuni, oylik — oyda bir marta', () => {
-    const base = { workOnlyRhythm: 'weekly' as const };
-    expect(resolvePayoutRhythm({ ...base, wageType: 'daily' })).toBe('daily');
-    expect(resolvePayoutRhythm({ ...base, wageType: 'monthly' })).toBe(
-      'monthly',
-    );
-    // «Faqat ish» — korxona sozlamasidan.
-    expect(resolvePayoutRhythm({ ...base, wageType: 'none' })).toBe('weekly');
+  it('jadval HAMMAGA bitta — korxona sozlamasidan', () => {
+    const base = { workRhythm: 'weekly' as const };
+    for (const wageType of ['daily', 'daily_fixed', 'none']) {
+      expect(resolvePayoutRhythm({ ...base, wageType })).toBe('weekly');
+    }
+    // Eski oklad (migratsiya qilinmagan reja) — oyda bir marta.
+    expect(resolvePayoutRhythm({ ...base, wageType: 'monthly' })).toBe('monthly');
   });
 
   it('xodimga alohida ritm tanlovi YO‘Q — reja oynasida ham, so‘rovda ham', () => {
@@ -63,7 +65,9 @@ describe("to'lov ritmi (web/mobil ko'zgusi)", () => {
       'utf8',
     );
     expect(dialog).not.toMatch(/payoutRhythm:|PAYOUT_RHYTHMS/);
-    expect(dialog).toMatch(/compensationPlan\.schedule\.headline/);
+    // Jadval KORXONANIKI — xodim oynasida «Pul beriladi» bloki YO'Q
+    // (takror edi: oynada hech narsa uni o'zgartirmaydi).
+    expect(dialog).not.toMatch(/payoutComponents\(|compensationPlan\.schedule\./);
   });
 
   it('keyingi to‘lov kuni topiladi (bugun ham bo‘lishi mumkin)', () => {
@@ -148,9 +152,104 @@ describe('kechikkan to‘lov — backend bilan bir xil', () => {
       'utf8',
     );
     expect(page).toContain('r.overdue');
-    expect(page).toContain('payday.overdueSince');
-    // Summaning qaysi qismi davrdan KEYIN to'planganini ham aytadi.
-    expect(page).toContain('payday.sincePeriodEnd');
-    expect(page).toContain('r.earnedSincePeriodEnd');
+    // Summa — BUGUN beriladigani (qoldiq emas).
+    expect(page).toContain('formatMoney(r.payable)');
+    // Qator NIMA UCHUN to'lanayotganini ODDIY gap bilan aytadi
+    // («19–25 sentabr ish haqi», «Avgust oyligi») va tepada ish haqi /
+    // oylik kuni ALOHIDA — `payday-reason.ts`.
+    expect(page).toContain('paydayReasons(r.parts)');
+    expect(page).toContain('paydayToday(');
+    // «Hisobda yana …» qaytmasin — foydalanuvchi uni chalkash deb ko'rsatgan.
+    expect(page).not.toContain('payday.later');
+  });
+});
+
+describe('jadval PULNING TURIGA qarab — backend bilan bir xil', () => {
+  it('oylik + ish: oklad oyda bir, ish haqi korxona jadvalida', () => {
+    expect(
+      payoutComponents({ wageType: 'monthly', workRatesEnabled: true, workRhythm: 'weekly' }),
+    ).toEqual([
+      { kind: 'base', rhythm: 'monthly', wage: 'monthly' },
+      { kind: 'work', rhythm: 'weekly' },
+    ]);
+    // Kunlik stavka (ikkala rejim) — korxona jadvalida.
+    expect(
+      payoutComponents({ wageType: 'daily_fixed', workRatesEnabled: false, workRhythm: 'weekly' }),
+    ).toEqual([{ kind: 'base', rhythm: 'weekly', wage: 'daily' }]);
+    // Kunlik + ish — BITTA to'lov kuni: kunlik ham ish haqi jadvalida.
+    expect(
+      payoutComponents({ wageType: 'daily', workRatesEnabled: true, workRhythm: 'weekly' }),
+    ).toEqual([
+      { kind: 'base', rhythm: 'weekly', wage: 'daily' },
+      { kind: 'work', rhythm: 'weekly' },
+    ]);
+    // Faqat kunlik stavka — ham korxona jadvalida (hammaga bitta).
+    expect(
+      payoutComponents({ wageType: 'daily', workRatesEnabled: false, workRhythm: 'weekly' }),
+    ).toEqual([{ kind: 'base', rhythm: 'weekly', wage: 'daily' }]);
+    expect(
+      payoutComponents({ wageType: 'none', workRatesEnabled: true, workRhythm: null }),
+    ).toEqual([{ kind: 'work', rhythm: 'weekly' }]);
+    expect(
+      payoutComponents({ wageType: 'monthly', workRatesEnabled: false, workRhythm: 'weekly' }),
+    ).toEqual([{ kind: 'base', rhythm: 'monthly', wage: 'monthly' }]);
+  });
+
+  it('ekranda bir xil jadvalli qismlar BITTA qator, nomi «Kunlik va ish haqi»', () => {
+    const merged = mergePayoutParts(
+      payoutComponents({ wageType: 'daily', workRatesEnabled: true, workRhythm: 'weekly' }),
+    );
+    expect(merged).toHaveLength(1);
+    expect(payoutPartLabelKey(merged[0]!)).toBe('payday.parts.dailyAndWork');
+    // Oylik + ish (haftalik) — ikki qator qoladi, nomlari o'zgarmaydi.
+    const two = mergePayoutParts(
+      payoutComponents({ wageType: 'monthly', workRatesEnabled: true, workRhythm: 'weekly' }),
+    );
+    expect(two.map(payoutPartLabelKey)).toEqual(['payday.parts.salary', 'payday.parts.work']);
+    // Kunlikning haftalik qismi «Oylik» bo'lib ko'rinmasin (nom ritmdan emas).
+    expect(payoutPartLabelKey({ kind: 'base', rhythm: 'weekly', wage: 'daily' })).toBe(
+      'payday.parts.daily',
+    );
+    expect(
+      resolvePayoutRhythm({ wageType: 'daily', workRatesEnabled: true, workRhythm: 'weekly' }),
+    ).toBe('weekly');
+  });
+
+  it('ekranlar ikkala qismni chizadi', () => {
+    const read = (...p: string[]) =>
+      readFileSync(join(__dirname, '..', '..', ...p), 'utf8');
+    expect(read('components', 'payroll', 'AccountStatementView.tsx')).toContain(
+      'payoutParts',
+    );
+    expect(read('modules', 'payroll', 'pay-terms.ts')).toContain('payout.components');
+  });
+});
+
+describe('oylikchi — «to‘lov kuni taxminan qancha»', () => {
+  // Qoldiq jonli: oy o'rtasida katta raqam «bugungacha ishlab topilgan».
+  // To'lov kuni esa o'tgan oy uchun beriladi, shuning uchun ikkinchi raqam
+  // (taxmin) SERVERDA hisoblanadi va ikkala ekranda ham chiziladi.
+  const read = (rel: string) => readFileSync(join(__dirname, rel), 'utf8');
+
+  it('server taxminni davr oxirigacha qolgan oklad bilan beradi', () => {
+    const service = read('../../../../backend/src/modules/payroll/payroll.service.ts');
+    expect(service).toMatch(/payout: await this\.payoutWithForecast\(/);
+    const fn = service.slice(service.indexOf('private async payoutWithForecast'));
+    expect(fn).toMatch(/payoutPeriodEndDay\(/);
+    expect(fn).toMatch(/periodEnd <= todayKey/);
+    // Ish davri chegarasi — hisob-kitob bilan bir xil.
+    expect(fn).toMatch(/isEmployedOn\(spans, key\)/);
+  });
+
+  it('web va mobil taxminni chizadi', () => {
+    for (const rel of [
+      '../../components/payroll/AccountStatementView.tsx',
+      '../../../../mobile/src/features/payroll/AccountStatementList.tsx',
+    ]) {
+      const src = read(rel);
+      expect(src).toMatch(/payout\??\.forecast/);
+      expect(src).toMatch(/payroll\.statement\.forecast\.hint/);
+      expect(src).toMatch(/payroll\.statement\.forecast\.earned/);
+    }
   });
 });

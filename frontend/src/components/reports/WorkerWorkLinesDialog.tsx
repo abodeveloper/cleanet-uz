@@ -1,3 +1,4 @@
+import { LoadingState } from '@/components/common';
 import {
   Dialog,
   DialogContent,
@@ -151,9 +152,7 @@ export function WorkerWorkLinesDialog({
 
         <div className="min-h-0 flex-1 overflow-auto px-4 py-3 sm:px-6">
           {isLoading ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              {t('common.loading')}
-            </p>
+            <LoadingState bare />
           ) : isError ? (
             <p className="py-8 text-center text-sm text-destructive">
               {t('common.error.generic')}

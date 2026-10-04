@@ -93,7 +93,7 @@ Yo'qolgan buyum uchun mijozdan haq olinmaydi. Xodimning aybi aniqlansa, **«Buyu
 
 ## Har amalni O'Z VAQTIDA belgilang
 - Ishni boshlaganda va tugatganda tegishli tugmani darhol bosing — smena oxirida bir yo'la emas.
-- Kechikkan belgi uch narsani buzadi: mijozga aytilgan muddatni, sizning **«Ish haqim»** hisobingizni va **«Ish statistikasi»**dagi ko'rsatkichlaringizni.
+- Kechikkan belgi uch narsani buzadi: mijozga aytilgan muddatni, sizning **«Hisobim»**dagi hisobingizni va **«Natijalarim»**dagi ko'rsatkichlaringizni.
 - **Bajarmagan ishni «bajarildi» deb belgilamang.** Bu ish haqi hisobiga ta'sir qiladi va intizomiy javobgarlikka olib keladi.
 
 ## Xato qilsangiz
@@ -102,7 +102,7 @@ Yo'qolgan buyum uchun mijozdan haq olinmaydi. Xodimning aybi aniqlansa, **«Buyu
 
 ## Kuzatib boring
 - Bildirishnomalarni kun davomida tekshiring: sizga tegishli yangi vazifa va eslatma o'sha yerdan keladi.
-- **«Bajarilgan ishlarim»** — sizning ishingiz, **«Ish haqim»** — shu ishdan hisoblangan haq, **«Jarimalarim»** — ayirmalar. Raqamda xatolik ko'rsangiz, oy yopilishini kutmasdan rahbarga ayting.`,
+- **«Natijalarim»** — sizning ishingiz va ko'rsatkichlaringiz, **«Hisobim»** — shu ishdan hisoblangan haq, mukofot va jarimalar. Raqamda xatolik ko'rsangiz, darhol rahbarga ayting.`,
   },
   {
     key: 'pickup',
@@ -332,7 +332,7 @@ Ish alohida xodimga **biriktirilmaydi**: qaror bu huquq berilgan har kimda, kim 
 - Mijoz bilan noto'g'ri muomala.
 
 ## Tizimda yoziladigan jarimalar
-Jarima tasodifiy qo'yilmaydi — har birining turi va sababi bor. Ular **«Jarimalarim»** sahifasida ko'rinadi va **«Ish haqim»**dan ayriladi:
+Jarima tasodifiy qo'yilmaydi — har birining turi va sababi bor. Ular **«Hisobim»** dagi hisob tarixida ko'rinadi va qoldiqdan darhol ayriladi:
 
 - **«Intizom»** — ichki tartib buzilishi.
 - **«Sifat buzilishi»** — ish sifati talabga javob bermagan.

@@ -1,8 +1,12 @@
+import { rewashRuleSentence, type RewashRule } from '@/modules/payroll/rewash';
 import { useTranslation } from '@/i18n';
+import { tierLines } from '@/modules/incentives/tier-text';
 import { useFormatDate } from '@/i18n/useFormatDate';
 import { formatNumber } from '@/lib/number-format';
 import { formatRemaining, whenLabel } from './notification-format';
 import type { AppNotification } from '../types/notification.types';
+import { describeRateDiff, type WorkRateDiff } from '../../payroll/rate-changes';
+import { isInitialBaseRate } from '../../payroll/base-rate-history';
 
 export interface RenderedNotification {
   title: string;
@@ -189,7 +193,7 @@ function resolveNotifMsg(
 
 export function useRenderNotification() {
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatDate();
+  const { formatDateTime, formatDateAbsolute } = useFormatDate();
 
   return (n: AppNotification): RenderedNotification => {
     const data = n.data ?? {};
@@ -298,6 +302,116 @@ export function useRenderNotification() {
           return method ? `${sum} ${method}` : sum;
         })
         .join(' + ');
+    }
+
+    // Qayta yuvish: jarima va qaytarilgan ish haqi — raqam, valyuta shablonda.
+    if (data.penalty != null) params.penalty = formatNumber(String(data.penalty));
+    if (data.payBack != null) params.payBack = formatNumber(String(data.payBack));
+    // Qayta yuvish qoidasi xom keladi — jumla foydalanuvchi tilida
+    // («Har oyning dastlabki 3 ta qaytishi kechiriladi…»), summa alohida.
+    if (data.rewashRule && typeof data.rewashRule === 'object') {
+      const rule = data.rewashRule as {
+        enabled: boolean;
+        mode: RewashRule['mode'];
+        freeQuota: number;
+        amount: number;
+      };
+      const sentence = rewashRuleSentence(rule);
+      params.rule = t(sentence.key, sentence.params);
+      if (rule.enabled) params.ruleAmount = formatNumber(String(rule.amount));
+    }
+    // Tarif o'zgarishi: farq XOM keladi (`WorkRateDiff`) — matn shu yerda,
+    // foydalanuvchi tilida («Gilam yuvish (yuvish): 1 500 → 1 700 so'm/m²»).
+    if (data.rate && typeof data.rate === 'object') {
+      params.rate = describeRateDiff(
+        data.rate as WorkRateDiff,
+        t,
+        (v) => formatNumber(String(v)),
+      );
+    }
+    // Qachondan: «hozirdan» yoki ANIQ sana («Ertaga» emas — xabar keyin
+    // o'qilganda nisbiy so'z boshqa kunni ko'rsatib qolardi).
+    if (data.effectiveNow === true) {
+      params.since = t('notif.fmt.rateNow');
+    } else if (typeof data.effectiveAt === 'string') {
+      params.since = formatDateAbsolute(data.effectiveAt);
+    } else if (
+      typeof data.effectiveDay === 'string' &&
+      !isInitialBaseRate(data.effectiveDay)
+    ) {
+      params.since = formatDateAbsolute(data.effectiveDay);
+    }
+    // Asosiy maosh: «oylik 3 000 000 so'm → oylik 3 500 000 so'm».
+    if (typeof data.wageFrom === 'string' && typeof data.wageTo === 'string') {
+      const part = (wage: string, amount: unknown) =>
+        wage === 'none'
+          ? t('rateChange.wage.none')
+          : `${t(`rateChange.wage.${wage}`)} ${t('notif.fmt.money', {
+              amount: formatNumber(String(amount ?? 0)),
+            })}`;
+      params.base = `${part(data.wageFrom, data.baseFrom)} → ${part(
+        data.wageTo,
+        data.baseTo,
+      )}`;
+    }
+
+    // Rag'bat: pog'onalar XOM keladi — «400 m² → +200 so'm/m²».
+    if (Array.isArray(data.tiers) && data.tiers.length > 0) {
+      // Birlik va mukofot turi kelsa — rag'bat matnining o'zi («60 buyurtma
+      // → +150 000 so'm»), eski yozuvda — m² li umumiy shakl.
+      const unit = data.unit === 'sqm' || data.unit === 'orders' ? data.unit : null;
+      const raw = (data.tiers as Record<string, unknown>[]).map((tier) => ({
+        threshold: Number(tier.threshold ?? 0),
+        reward: Number(tier.reward ?? 0),
+      }));
+      // Pog'ona matni ekrandagi zina bilan BIR XIL: yuqorisi «(50 000 o'rniga)»
+      // — pog'onalar qo'shilmaydi. Eski yozuvda (birliksiz) — m² li shakl.
+      params.tiers = unit
+        ? tierLines(
+            t,
+            typeof data.scope === 'string' ? data.scope : undefined,
+            typeof data.rewardKind === 'string' ? data.rewardKind : undefined,
+            raw,
+            { unit: t(`incentives.unit.${unit}`) },
+          ).join('; ')
+        : raw
+            .map((tier) =>
+              t('notif.fmt.tierLine', {
+                threshold: formatNumber(String(tier.threshold)),
+                reward: formatNumber(String(tier.reward)),
+              }),
+            )
+            .join(', ');
+    }
+    // Rag'bat kuni — aniq sana (kun hisoblangan kun emas, ISH qilingan kun).
+    if (typeof data.dayKey === 'string') {
+      params.day = formatDateAbsolute(data.dayKey);
+    }
+    // Rag'bat DAVRI: kunlikda — kun, hafta/oyda — oraliq («22 — 28 sentabr»).
+    if (typeof data.periodFrom === 'string') {
+      params.period =
+        data.period === 'day' || typeof data.periodTo !== 'string'
+          ? formatDateAbsolute(data.periodFrom)
+          : `${formatDateAbsolute(data.periodFrom)} — ${formatDateAbsolute(data.periodTo)}`;
+    } else if (typeof data.dayKey === 'string') {
+      params.period = formatDateAbsolute(data.dayKey);
+    }
+    // Birlik — XOM kod keladi (`sqm` / `orders`), matni foydalanuvchi tilida.
+    if (data.unit === 'sqm' || data.unit === 'orders') {
+      params.unit = t(`incentives.unit.${data.unit}`);
+    }
+    for (const key of [
+      'measure',
+      'minimum',
+      'reward',
+      'threshold',
+      'pot',
+      'nextThreshold',
+      'nextMinimum',
+    ] as const) {
+      if (typeof data[key] === 'number') {
+        params[key] = formatNumber(String(data[key]));
+      }
     }
 
     const titleKey = `notif.${msg}.title`;

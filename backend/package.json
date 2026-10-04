@@ -29,7 +29,9 @@
     "migration:create": "typeorm-ts-node-commonjs migration:create",
     "migration:run": "typeorm-ts-node-commonjs migration:run -d src/data-source.ts -t each",
     "migration:revert": "typeorm-ts-node-commonjs migration:revert -d src/data-source.ts -t each",
-    "migration:show": "typeorm-ts-node-commonjs migration:show -d src/data-source.ts"
+    "migration:show": "typeorm-ts-node-commonjs migration:show -d src/data-source.ts",
+    "db:seed-payday": "SEED_DATA=false ts-node scripts/seed-demo-payday.ts",
+    "db:seed-incentives": "SEED_DATA=false ts-node scripts/seed-demo-incentives.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

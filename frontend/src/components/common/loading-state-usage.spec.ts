@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+/**
+ * Guard: sahifa va bo'lim yuklanishi — FAQAT `LoadingState`
+ * («Yuklanmoqda…»; kartaning ichida `bare`).
+ *
+ * Ilgari har sahifa o'zicha yuklanish chizardi: biri kulrang
+ * skelet bloklar (`<Skeleton className="h-64" />`), biri
+ * `ListLoadingState` kartochkalari, qolgani `LoadingState` — bitta
+ * ilovada uch xil «kutib turing». Foydalanuvchi buni ko'rsatgan.
+ *
+ * Istisno — ro'yxat komponentining o'zi (`PaginatedListView`, `common/`
+ * ichida) va to'q fonli ochiq sahifa (`PlatformAboutPage`: oq karta u
+ * yerda begona). Qator ichidagi kichik chip o'rinbosari (masalan
+ * kalendardagi «7 kun») — bo'lim yuklanishi emas, `components/` da
+ * ruxsat.
+ */
+const SRC = join(__dirname, '..', '..');
+
+function walk(dir: string): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) out.push(...walk(full));
+    else if (/\.tsx$/.test(name) && !/\.spec\./.test(name)) out.push(full);
+  }
+  return out;
+}
+
+const rel = (f: string) => relative(SRC, f).split('\\').join('/');
+
+describe('yuklanish — LoadingState', () => {
+  it('ListLoadingState faqat umumiy ro‘yxat komponentida', () => {
+    const hits = walk(SRC)
+      .filter((f) => !rel(f).startsWith('components/common/'))
+      .filter((f) => /<ListLoadingState\b/.test(readFileSync(f, 'utf8')))
+      .map(rel);
+    expect(hits).toEqual([]);
+  });
+
+  it('sahifalarda qo‘lda chizilgan skelet yo‘q', () => {
+    const allowed = new Set(['pages/PlatformAboutPage.tsx']);
+    const hits = walk(join(SRC, 'pages'))
+      .map(rel)
+      .filter((f) => !allowed.has(f))
+      .filter((f) => /<Skeleton\b/.test(readFileSync(join(SRC, f), 'utf8')));
+    expect(hits).toEqual([]);
+  });
+});

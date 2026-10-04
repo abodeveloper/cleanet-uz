@@ -9,17 +9,29 @@ describe('mukofot/jarimani olib tashlash qoidasi', () => {
 
   it('muhrlanmagan oydagi qo‘lda yozuv — o‘chiriladi', () => {
     expect(
-      adjustmentRemoval({ ...manual, recordedKey: '2026-09-21', openFromKey: '2026-09-01' }),
+      adjustmentRemoval({
+        ...manual,
+        recordedKey: '2026-09-21',
+        openFromKey: '2026-09-01',
+      }),
     ).toBe('delete');
   });
 
   it('muhrlangan oydagi yozuv — faqat bekor qilinadi', () => {
     expect(
-      adjustmentRemoval({ ...manual, recordedKey: '2026-08-31', openFromKey: '2026-09-01' }),
+      adjustmentRemoval({
+        ...manual,
+        recordedKey: '2026-08-31',
+        openFromKey: '2026-09-01',
+      }),
     ).toBe('cancel');
     // Hammasi muhrlangan (oyna yo'q).
     expect(
-      adjustmentRemoval({ ...manual, recordedKey: '2026-09-21', openFromKey: null }),
+      adjustmentRemoval({
+        ...manual,
+        recordedKey: '2026-09-21',
+        openFromKey: null,
+      }),
     ).toBe('cancel');
   });
 
@@ -36,25 +48,62 @@ describe('mukofot/jarimani olib tashlash qoidasi', () => {
 
   it('bekor qilingani — ikkinchi marta hech narsa qilinmaydi', () => {
     expect(
-      adjustmentRemoval({ ...manual, cancelled: true, recordedKey: '2026-09-21', openFromKey: '2026-09-01' }),
+      adjustmentRemoval({
+        ...manual,
+        cancelled: true,
+        recordedKey: '2026-09-21',
+        openFromKey: '2026-09-01',
+      }),
     ).toBe('none');
   });
 
   it('tizim yozgani manbadan aniqlanadi', () => {
     const penalty = PayrollAdjustmentType.PENALTY;
-    expect(isSystemAdjustment({ type: penalty, penaltyType: StaffPenaltyType.REWASH })).toBe(true);
-    expect(isSystemAdjustment({ type: penalty, penaltyType: StaffPenaltyType.WAIVER_REJECTED })).toBe(true);
-    expect(isSystemAdjustment({ type: penalty, penaltyType: StaffPenaltyType.LOST_ITEM, lossCaseId: 'x' })).toBe(true);
-    expect(isSystemAdjustment({ type: penalty, penaltyType: StaffPenaltyType.OTHER, paymentId: 'p' })).toBe(true);
-    expect(isSystemAdjustment({ type: penalty, penaltyType: StaffPenaltyType.DISCIPLINE })).toBe(false);
-    expect(isSystemAdjustment({ type: PayrollAdjustmentType.BONUS })).toBe(false);
+    expect(
+      isSystemAdjustment({
+        type: penalty,
+        penaltyType: StaffPenaltyType.REWASH,
+      }),
+    ).toBe(true);
+    expect(
+      isSystemAdjustment({
+        type: penalty,
+        penaltyType: StaffPenaltyType.WAIVER_REJECTED,
+      }),
+    ).toBe(true);
+    expect(
+      isSystemAdjustment({
+        type: penalty,
+        penaltyType: StaffPenaltyType.LOST_ITEM,
+        lossCaseId: 'x',
+      }),
+    ).toBe(true);
+    expect(
+      isSystemAdjustment({
+        type: penalty,
+        penaltyType: StaffPenaltyType.OTHER,
+        paymentId: 'p',
+      }),
+    ).toBe(true);
+    expect(
+      isSystemAdjustment({
+        type: penalty,
+        penaltyType: StaffPenaltyType.DISCIPLINE,
+      }),
+    ).toBe(false);
+    expect(isSystemAdjustment({ type: PayrollAdjustmentType.BONUS })).toBe(
+      false,
+    );
   });
 });
 
 describe('servis qoidaga ulangan', () => {
   const service = readFileSync(join(__dirname, 'payroll.service.ts'), 'utf8');
   const fn = (name: string) =>
-    service.slice(service.indexOf(`  async ${name}(`), service.indexOf(`  async ${name}(`) + 4000);
+    service.slice(
+      service.indexOf(`  async ${name}(`),
+      service.indexOf(`  async ${name}(`) + 4000,
+    );
 
   it('o‘chirish qoidani tekshiradi, kassa qulfi faqat naqd pulda', () => {
     const del = fn('deleteAdjustment');
@@ -79,6 +128,8 @@ describe('servis qoidaga ulangan', () => {
       expect(src).toContain('a.cancelled_at IS NULL');
     }
     expect(service).toContain("andWhere('a.cancelled_at IS NULL')");
-    expect(service).toContain('const activeAdjustments = adjustments.filter((a) => !a.cancelledAt);');
+    expect(service).toContain(
+      'const activeAdjustments = adjustments.filter((a) => !a.cancelledAt);',
+    );
   });
 });

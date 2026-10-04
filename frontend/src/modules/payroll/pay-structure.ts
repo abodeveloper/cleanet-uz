@@ -8,7 +8,11 @@ export function resolvePayStructure(input: {
   if (!input) return null;
   if (input.wageType === 'none') return 'work_only';
   if (input.workRatesEnabled === false) return 'base_only';
-  if (input.wageType === 'monthly' || input.wageType === 'daily') {
+  if (
+    input.wageType === 'daily_fixed' ||
+    input.wageType === 'daily' ||
+    input.wageType === 'monthly'
+  ) {
     return 'base_and_work';
   }
   return null;

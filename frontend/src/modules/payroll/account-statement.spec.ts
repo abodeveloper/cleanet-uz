@@ -111,7 +111,8 @@ describe('yordamchilar', () => {
       role: 'washer' as const, itemCode: '2-1', service: 'Gilam', unit: 'sq_meter',
       measure: 6, share: 1, unitRate: 2500, percent: null, base: null, perOrder: null, amount: 15000,
     };
-    expect(workDetailFormula(base, f)).toBe('6 m² × 2500');
+    // Sex ishida ulush HAR DOIM — 100% ham (jamoada ishlash odatiy).
+    expect(workDetailFormula(base, f)).toBe('6 m² × 2500 × 100% ulush');
     expect(workDetailFormula({ ...base, share: 0.5 }, f)).toBe('6 m² × 2500 × 50% ulush');
     expect(
       workDetailFormula({ ...base, role: 'delivery', unitRate: null, percent: 5, base: 280000, unit: null }, f),
@@ -136,10 +137,10 @@ describe('hisob ekranlari — bitta ko‘chirma', () => {
   const read = (f: string) => readFileSync(resolve(root, f), 'utf8');
 
   it('web va mobil ko‘chirmani chizadi, eski kvitansiya/tablar qaytmagan', () => {
-    expect(read('src/pages/EmployeeAccountDetailPage.tsx')).toContain('<AccountStatementView');
+    expect(read('src/components/payroll/EmployeeAccountPanel.tsx')).toContain('<AccountStatementView');
     expect(read('src/pages/me/MyAccountSelfPage.tsx')).toContain('<AccountStatementView');
     expect(read('../mobile/app/my-account.tsx')).toContain('<AccountStatementList');
-    expect(read('../mobile/app/payroll/accounts/[workerId].tsx')).toContain(
+    expect(read('../mobile/src/features/payroll/EmployeeAccountView.tsx')).toContain(
       '<AccountStatementList',
     );
     // Yakunlanmagan buyurtmadagi ish va «Ish» qatorining buyurtmalari —

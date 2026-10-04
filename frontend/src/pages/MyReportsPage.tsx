@@ -1,18 +1,6 @@
-import { Link, Navigate } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { useTranslation } from '@/i18n';
+import { Navigate } from 'react-router-dom';
 
-/** Eski bookmarklar uchun. */
+/** Eski xatcho'plar uchun — shaxsiy pul sahifasi endi «Hisobim». */
 export function MyReportsPage() {
-  return <Navigate to="/my-pay" replace />;
-}
-
-/** Dashboard — bitta asosiy havola (menyuda 3 ta sahifa bor). */
-export function MyReportsLink() {
-  const { t } = useTranslation();
-  return (
-    <Button variant="outline" className="w-full sm:w-auto" asChild>
-      <Link to="/my-pay">{t('nav.myPay')}</Link>
-    </Button>
-  );
+  return <Navigate to="/my-account" replace />;
 }

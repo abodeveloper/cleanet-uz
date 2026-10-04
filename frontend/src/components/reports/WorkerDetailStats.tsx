@@ -27,30 +27,39 @@ import type {
 } from '@/modules/reports';
 import { formatMoney } from '@/lib/utils';
 import { useTranslation, useFormatDate } from '@/i18n';
+import { EmptyState } from '@/components/common';
 
 /**
- * Xodim statistikasi — /my-stats va /reports/workforce/:id uchun bir xil kontent.
+ * Xodim statistikasi — «Natijalarim → Statistika» va xodim kartasining «Natijalar» tabi uchun bir xil kontent.
  */
 export function WorkerDetailStats({
   data,
   range,
   workerId,
   linkOrders = true,
+  withPay = true,
 }: {
   data: WorkforceDetail;
   range: DateRangeParams;
   /** Admin UUID yoki 'me'. */
   workerId: string | 'me';
   linkOrders?: boolean;
+  /**
+   * Pul bloklari (ish haqi va «qaysi buyurtmadan haq»). Xodimning o'z
+   * «Natijalarim → Statistika» sahifasida YO'Q: pul «Hisobim» da, aks holda bir
+   * xil raqam uch sahifada takrorlanardi. Rahbar ko'radigan xodim
+   * sahifasida qoladi.
+   */
+  withPay?: boolean;
 }) {
   const { t } = useTranslation();
-  const { formatDate } = useFormatDate();
+  const { formatDateAbsolute } = useFormatDate();
   const [linesFilter, setLinesFilter] = useState<WorkLinesFilter>(null);
 
+  // Sex ishi — ROL bo'yicha emas, KPI turi bo'yicha: menejer ham sexda
+  // yuvadi/qadoqlaydi va backend unga sex KPI'sini qaytaradi.
   const isProduction =
-    data.role === 'washer' ||
-    data.role === 'packager' ||
-    data.role === 'on_site_washer';
+    data.scorecard?.kind === 'washer' || data.scorecard?.kind === 'packager';
   const rewashVariant =
     data.role === 'on_site_washer' ? 'on_site' : 'workshop';
   const operatorScorecard =
@@ -75,25 +84,36 @@ export function WorkerDetailStats({
     tripsGrowth: data.tripsGrowth,
   };
 
+  // Pul foizi faqat pul bloklari ko'rinsa hisobga olinadi — aks holda
+  // kartochkalarda birorta foiz yo'q-u, «Taqqoslash: …» yozuvi turardi.
   const hasGrowth =
-    data.earnedGrowth != null ||
+    (withPay && data.earnedGrowth != null) ||
     Object.values(growth).some((v) => v != null);
+
+  // Foizlar qaysi oraliqqa nisbatan — qisqa («28–30 sentabr») va faqat
+  // taqqoslash BOR bo'lsa, «Ish natijasi» sarlavhasi yonida. Ilgari
+  // sahifa tepasida ikki oraliqni sanab o'tadigan uzun jumla turardi.
+  const compare =
+    hasGrowth && data.prevFrom && data.prevTo
+      ? compactRange(formatDateAbsolute(data.prevFrom), formatDateAbsolute(data.prevTo))
+      : null;
+  // Davrda umuman ish bo'lmasa o'nta bo'sh blok o'rniga BITTA holat.
+  // Faqat ishi kunlik grafikda sanaladigan rollarda (sex — ish yozuvlari,
+  // haydovchi — safarlar): kassirning ishi to'lov, operatorniki qo'ng'iroq
+  // ham — ularda kunlik son 0 bo'lsa ham statistika bo'sh emas.
+  const idle =
+    !withPay &&
+    (isProduction || !!driverScorecard) &&
+    (data.dailyTrend ?? []).every((d) => !(Number(d.count) > 0));
+  if (idle) {
+    return <EmptyState icon={CalendarDays} title={t('reports.workforce.noWorkInPeriod')} />;
+  }
 
   return (
     <div className="space-y-8">
-      {data.prevFrom && data.prevTo ? (
-        <p className="text-xs text-muted-foreground">
-          {t(hasGrowth ? 'myStats.vsPrevPeriod' : 'myStats.noPrevData', {
-            currentFrom: formatDate(data.from),
-            currentTo: formatDate(data.to),
-            from: formatDate(data.prevFrom),
-            to: formatDate(data.prevTo),
-          })}
-        </p>
-      ) : null}
 
       {/* 1. Ish haqi */}
-      {data.payBreakdown ? (
+      {!withPay ? null : data.payBreakdown ? (
         <WorkerPayBreakdown
           data={data.payBreakdown}
           earnedGrowth={data.earnedGrowth}
@@ -174,31 +194,38 @@ export function WorkerDetailStats({
       )}
 
       {/* 2. Manba — qaysi buyurtmadan haq */}
-      <WorkerSourceOrders
-        totalEarned={data.sourceOrders.totalEarned}
-        orders={data.sourceOrders.orders}
-        workerId={workerId}
-        range={range}
-        linkOrders={linkOrders}
-      />
+      {withPay ? (
+        <WorkerSourceOrders
+          totalEarned={data.sourceOrders.totalEarned}
+          orders={data.sourceOrders.orders}
+          workerId={workerId}
+          range={range}
+          linkOrders={linkOrders}
+        />
+      ) : null}
 
       {/* 3. Ish natijasi */}
       <WorkerScorecard
         scorecard={data.scorecard}
         growth={growth}
+        compare={compare}
         onRewashClick={() => setLinesFilter({ rewash: true })}
         onTopRewashClick={(serviceId) =>
           setLinesFilter({ rewash: true, serviceId })
         }
       />
 
-      {/* 4. Xizmatlar */}
-      <WorkerServiceBreakdown
-        rows={data.serviceBreakdown}
-        workerId={workerId}
-        range={range}
-        linkOrders={linkOrders}
-      />
+      {/* 4. Xizmatlar — sex ishi; haydovchi/operatorda bo'sh bo'lsa chizilmaydi
+          («Ma'lumot yo'q» bloki unga taalluqli bo'lmagan savolga javob edi). */}
+      {isProduction || data.serviceBreakdown.length > 0 ? (
+        <WorkerServiceBreakdown
+          rows={data.serviceBreakdown}
+          withPay={withPay}
+          workerId={workerId}
+          range={range}
+          linkOrders={linkOrders}
+        />
+      ) : null}
 
       {/* 5. Kunlik / grafik */}
       {isProduction ? (
@@ -208,6 +235,7 @@ export function WorkerDetailStats({
           dailySqmByService={data.dailySqmByService}
           rewashReasons={data.rewashReasons}
           showMeasures
+          withPay={withPay}
           workerId={workerId}
           range={range}
           linkOrders={linkOrders}
@@ -220,6 +248,7 @@ export function WorkerDetailStats({
           <OperatorProductivityCharts
             dailyTrend={data.dailyTrend}
             scorecard={operatorScorecard}
+            withPay={withPay}
             workerId={workerId}
             range={range}
             linkOrders={linkOrders}
@@ -233,6 +262,7 @@ export function WorkerDetailStats({
           <DriverProductivityCharts
             dailyTrend={data.dailyTrend}
             scorecard={driverScorecard}
+            withPay={withPay}
             workerId={workerId}
             range={range}
             linkOrders={linkOrders}
@@ -263,4 +293,14 @@ export function WorkerDetailStats({
       />
     </div>
   );
+}
+
+/** «28 sentabr 2026» + «30 sentabr 2026» → «28–30 sentabr» (yil va oy takrorlanmaydi). */
+function compactRange(from: string, to: string): string {
+  const a = from.split(' ');
+  const b = to.split(' ');
+  if (a.length !== 3 || b.length !== 3) return `${from} — ${to}`;
+  if (a[1] === b[1] && a[2] === b[2]) return `${a[0]}–${b[0]} ${b[1]}`;
+  if (a[2] === b[2]) return `${a[0]} ${a[1]} – ${b[0]} ${b[1]}`;
+  return `${from} — ${to}`;
 }

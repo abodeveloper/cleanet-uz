@@ -25,10 +25,10 @@ import {
 } from '~/components/ui';
 import { AttentionRow } from '~/features/dashboard/AttentionRow';
 import { SectionLabel } from '~/features/dashboard/HeroActionCard';
-import { MyStatsSection } from '~/features/dashboard/MyStatsSection';
 import { TasksHero } from '~/features/dashboard/TasksHero';
 import { useTranslation } from '~/i18n';
 import { formatNumber } from '~/lib/format';
+import { MyTodayCard } from '~/features/dashboard/MyTodayCard';
 
 /** Qadoqlovchi — qadoqlash navbati, tayyor buyurtma va (ruxsat bo'lsa) ombor/qabul. */
 export function PackagerDashboard() {
@@ -58,6 +58,8 @@ export function PackagerDashboard() {
         icon={Package}
         actionKey="dashboard.action.workQueue"
       />
+      {/* Rag'bat rejasi / maqsadi — faol qoida bo'lmasa chizilmaydi. */}
+      <MyTodayCard />
 
       <View className="gap-2">
         <SectionLabel>{t('dashboard.section.attention')}</SectionLabel>
@@ -168,8 +170,6 @@ export function PackagerDashboard() {
           />
         </MetricGrid>
       </View>
-
-      <MyStatsSection />
     </View>
   );
 }

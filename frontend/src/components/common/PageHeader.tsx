@@ -24,6 +24,12 @@ interface PageHeaderProps {
    */
   action?: React.ReactNode;
   icon?: LucideIcon;
+  /**
+   * Sarlavha YONIDAGI kichik belgi (masalan holat: «Faol»). `meta` ga
+   * qo'yilsa u tavsif ostida alohida qatorda yolg'iz qolib, nimaga
+   * tegishli ekani bilinmasdi.
+   */
+  titleAdornment?: React.ReactNode;
   /** false = sahifa yordam tugmasini yashirish */
   showHelp?: boolean;
   /**
@@ -41,6 +47,7 @@ export function PageHeader({
   meta,
   action,
   icon: Icon,
+  titleAdornment,
   showHelp = true,
   helpLabel,
   helpPrompt,
@@ -91,9 +98,18 @@ export function PageHeader({
           </div>
         )}
         <div className="min-w-0">
-          <h1 className="text-lg font-semibold tracking-tight sm:text-xl">
-            {title}
-          </h1>
+          {titleAdornment ? (
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h1 className="text-lg font-semibold tracking-tight sm:text-xl">
+                {title}
+              </h1>
+              {titleAdornment}
+            </div>
+          ) : (
+            <h1 className="text-lg font-semibold tracking-tight sm:text-xl">
+              {title}
+            </h1>
+          )}
           {description && (
             <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
               {description}
@@ -161,12 +177,32 @@ export function EmptyState({
   description,
   action,
   icon: Icon = Inbox,
+  bare = false,
 }: {
   title: string;
   description?: string;
   action?: React.ReactNode;
   icon?: LucideIcon;
+  /** Tashqi Card ichida — o'z kartasini chizmaydi (`LoadingState` kabi). */
+  bare?: boolean;
 }) {
+  if (bare) {
+    return (
+      <div className="flex flex-col items-center justify-center px-6 py-12 text-center sm:py-14">
+        <div className="relative mb-4">
+          <div className="absolute inset-0 -z-10 rounded-full bg-primary/10 blur-2xl" />
+          <div className="flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary ring-1 ring-primary/15">
+            <Icon className="size-7" strokeWidth={1.75} />
+          </div>
+        </div>
+        <p className="text-base font-semibold tracking-tight">{title}</p>
+        {description && (
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>
+        )}
+        {action && <div className="mt-5">{action}</div>}
+      </div>
+    );
+  }
   return (
     <Card className="border-dashed border-border/70 bg-gradient-to-b from-card to-muted/25 shadow-[var(--shadow-card)]">
       <CardContent className="flex flex-col items-center justify-center px-6 py-16 text-center sm:py-20">

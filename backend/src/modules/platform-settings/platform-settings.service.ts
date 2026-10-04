@@ -7,7 +7,7 @@ import { CompanyAccessService } from '../../common/services/company-access.servi
 import { UpdatePlatformSettingsDto } from './dto/update-platform-settings.dto';
 
 const ROW_ID = 'default';
-const DEFAULT_GEMINI_MODEL = 'gemini-2.0-flash';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.6-flash';
 const DEFAULT_ESKIZ_FROM = '4546';
 
 export type PlatformAboutView = {

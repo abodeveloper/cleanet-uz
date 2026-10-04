@@ -1,6 +1,7 @@
 import type { CompensationPlan } from './types';
 import { compensationPlanWorkItems } from './compensation-plan-lines';
 import { resolvePayStructure, type PayStructure } from './pay-structure';
+import { mergePayoutParts, payoutPartLabelKey } from './payout-rhythm';
 
 type TFn = (key: string, params?: Record<string, string | number>) => string;
 
@@ -23,7 +24,9 @@ export function payTermsLines(
   const workOn = (r.workRatesEnabled ?? plan.workRatesEnabled) !== false;
   const lines: string[] = [];
 
-  if (r.wageType === 'daily' && r.dailyRate > 0) {
+  if (r.wageType === 'daily_fixed' && r.dailyRate > 0) {
+    lines.push(t('payroll.statement.terms.baseDailyFixed', { amount: opts.money(r.dailyRate) }));
+  } else if (r.wageType === 'daily' && r.dailyRate > 0) {
     lines.push(t('payroll.statement.terms.baseDaily', { amount: opts.money(r.dailyRate) }));
   } else if (r.wageType === 'monthly' && r.baseMonthly > 0) {
     lines.push(t('payroll.statement.terms.baseMonthly', { amount: opts.money(r.baseMonthly) }));
@@ -33,7 +36,7 @@ export function payTermsLines(
     const role = plan.workerRole;
     const sexRole =
       role === 'washer' || role === 'packager' || role === 'on_site_washer' || role === 'manager';
-    if (sexRole && r.payModel !== 'percent' && plan.serviceRates?.length) {
+    if (sexRole && plan.serviceRates?.length) {
       const rates = plan.serviceRates.filter((x) => x.rate > 0 || (x.packRate ?? 0) > 0);
       const shown = rates.slice(0, 3).map((x) => {
         const unit = opts.unitLabel(x.unitType);
@@ -68,23 +71,48 @@ export function payTermsLines(
 
 /** «Pul beriladi: oyda bir marta · keyingisi 5 oktabr · maosh turiga qarab» */
 export function payoutLine(
-  payout: { rhythm: string; nextDay: string | null },
+  payout: {
+    rhythm: string;
+    nextDay: string | null;
+    components?: {
+      kind: 'base' | 'work';
+      rhythm: string;
+      wage?: 'monthly' | 'daily' | null;
+      nextDay: string | null;
+    }[];
+  },
   t: TFn,
   formatDay: (dayKey: string) => string,
   /** Nisbiy sana («Bugun») gap o'rtasida kichik harf bilan; inglizcha oy nomi emas. */
   lowerDate = true,
 ): string {
+  const lower = (v: string) => v.charAt(0).toLocaleLowerCase() + v.slice(1);
+  const dateText = (day: string) =>
+    lowerDate
+      ? formatDay(day).replace(/^\p{Lu}/u, (c) => c.toLocaleLowerCase())
+      : formatDay(day);
+  // Oylik + ish xodimda IKKI jadval — web kartochkasi bilan bir xil:
+  // «Oylik: oyda bir marta, keyingisi 5 oktabr · Ish haqi: har hafta, …».
+  // Jadvali bir xil qismlar bitta («Kunlik va ish haqi: har hafta»).
+  const parts = mergePayoutParts(payout.components ?? []);
+  if (parts.length > 1) {
+    return parts
+      .map((p) => {
+        const label = t(payoutPartLabelKey(p));
+        const rhythm = lower(t(`compensationPlan.rhythm.${p.rhythm}`));
+        const next =
+          p.rhythm !== 'daily' && p.nextDay
+            ? `, ${t('payroll.statement.terms.next', { date: dateText(p.nextDay) })}`
+            : '';
+        return `${label}: ${rhythm}${next}`;
+      })
+      .join(' · ');
+  }
   const rhythm = t(`compensationPlan.rhythm.${payout.rhythm}`);
   return [
-    t('payroll.statement.terms.payout', {
-      rhythm: rhythm.charAt(0).toLocaleLowerCase() + rhythm.slice(1),
-    }),
+    t('payroll.statement.terms.payout', { rhythm: lower(rhythm) }),
     payout.nextDay
-      ? t('payroll.statement.terms.next', {
-          date: lowerDate
-            ? formatDay(payout.nextDay).replace(/^\p{Lu}/u, (c) => c.toLocaleLowerCase())
-            : formatDay(payout.nextDay),
-        })
+      ? t('payroll.statement.terms.next', { date: dateText(payout.nextDay) })
       : '',
   ]
     .filter(Boolean)

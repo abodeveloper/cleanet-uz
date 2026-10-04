@@ -1,3 +1,4 @@
+import { LoadingState } from '@/components/common';
 import {
   Dialog,
   DialogContent,
@@ -79,9 +80,7 @@ export function DriverDayTripsDialog({
 
         <div className="min-h-0 flex-1 overflow-y-auto">
           {isLoading ? (
-            <p className="px-6 py-10 text-center text-sm text-muted-foreground">
-              {t('common.loading')}
-            </p>
+            <LoadingState bare />
           ) : isError ? (
             <p className="px-6 py-10 text-center text-sm text-destructive">
               {t('common.error.generic')}

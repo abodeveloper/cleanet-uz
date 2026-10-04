@@ -42,6 +42,7 @@ export class StaffLiability extends BaseTenantEntity {
     name: 'penalty_type',
     type: 'enum',
     enum: StaffPenaltyType,
+    enumName: 'staff_penalty_type_enum',
     default: StaffPenaltyType.WAIVER_REJECTED,
   })
   penaltyType: StaffPenaltyType;

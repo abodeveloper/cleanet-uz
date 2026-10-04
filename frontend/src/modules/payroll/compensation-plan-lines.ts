@@ -82,18 +82,8 @@ export function compensationPlanWorkItems(
     role === 'on_site_washer' ||
     role === 'manager'
   ) {
-    if (r.payModel === 'percent' && r.percent > 0) {
-      items.push({
-        text: t('myReports.planPercent', { pct: r.percent }),
-        kind: 'percent',
-        highlight: {
-          value: String(r.percent),
-          unit: '%',
-          caption: t('myReports.planPercentShort'),
-          note: t('myReports.planFromOrder'),
-        },
-      });
-    } else if (plan.serviceRates?.length) {
+    // Sex ishi — faqat xizmat bo'yicha birlik tarifi («narx ulushi» yo'q).
+    if (plan.serviceRates?.length) {
       items.push({
         text:
           plan.inheritRates === false
@@ -124,6 +114,31 @@ export function compensationPlanWorkItems(
           unit: '%',
           caption: t('myReports.planDeliveryShort'),
           note: t('myReports.planFromOrder'),
+        },
+      });
+    }
+    // Safar summasi — foizdan alohida qator: u safar kuni yoziladi.
+    if (r.driverPickupFee > 0) {
+      items.push({
+        text: t('myReports.planPickupFee', {
+          amount: formatMoney(r.driverPickupFee),
+        }),
+        kind: 'fixed',
+        highlight: {
+          value: formatMoney(r.driverPickupFee),
+          caption: t('myReports.planPickupFeeShort'),
+        },
+      });
+    }
+    if (r.driverDeliveryFee > 0) {
+      items.push({
+        text: t('myReports.planDeliveryFee', {
+          amount: formatMoney(r.driverDeliveryFee),
+        }),
+        kind: 'fixed',
+        highlight: {
+          value: formatMoney(r.driverDeliveryFee),
+          caption: t('myReports.planDeliveryFeeShort'),
         },
       });
     }

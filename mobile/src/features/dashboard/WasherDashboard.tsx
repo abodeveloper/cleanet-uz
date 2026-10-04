@@ -9,8 +9,8 @@ import { View } from 'react-native';
 import { useTasksSummary } from '@/modules/orders';
 import { MetricCard, MetricGrid, SkeletonMetrics } from '~/components/ui';
 import { SectionLabel } from '~/features/dashboard/HeroActionCard';
-import { MyStatsSection } from '~/features/dashboard/MyStatsSection';
 import { TasksHero } from '~/features/dashboard/TasksHero';
+import { MyTodayCard } from '~/features/dashboard/MyTodayCard';
 import { useTranslation } from '~/i18n';
 import { formatNumber } from '~/lib/format';
 
@@ -31,6 +31,9 @@ export function WasherDashboard() {
         icon={Droplets}
         actionKey="dashboard.action.workQueue"
       />
+
+      {/* Bugungi rag'bat rejasi — faol qoida bo'lmasa chizilmaydi. */}
+      <MyTodayCard />
 
       <View className="gap-2">
         <SectionLabel>{t('mobile.home.overview')}</SectionLabel>
@@ -67,8 +70,6 @@ export function WasherDashboard() {
           />
         </MetricGrid>
       </View>
-
-      <MyStatsSection />
     </View>
   );
 }

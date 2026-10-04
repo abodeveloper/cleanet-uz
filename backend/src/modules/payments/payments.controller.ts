@@ -78,8 +78,8 @@ export class PaymentsController {
 
   @Post()
   @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
-  create(@Body() dto: CreatePaymentDto) {
-    return this.paymentsService.create(dto);
+  create(@Body() dto: CreatePaymentDto, @CurrentUser() user: AuthUser) {
+    return this.paymentsService.create(dto, user);
   }
 
   @Post('orders/:orderId/collect')

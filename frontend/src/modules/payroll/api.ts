@@ -1,5 +1,12 @@
+import type { MyRewash, RewashOverview, RewashRuleInput, RewashRuleState } from './rewash';
 import type { AccountStatement } from './account-statement';
 import { api } from '@/api';
+import type {
+  RateChangeOutcome,
+  RateChangeRow,
+  RateChangeSource,
+  WorkerRateChangeRow,
+} from './rate-changes';
 import type {
   CompensationPlan,
   PayrollDetail,
@@ -13,12 +20,10 @@ import type {
   PaymentType,
   AdjustmentType,
   WageType,
-  PayModel,
   RewashPenaltyMode,
   WorkerPayBreakdownApi,
   WorkerActivityDaysResult,
   ServiceRatesResult,
-  MyPenaltiesResponse,
   PayGroup,
   BaseRateHistory,
 } from './types';
@@ -43,23 +48,23 @@ export interface UpdatePayrollSettingsInput {
   payoutWeekday?: number;
   /** Oylik ritm kuni (qisqa oyda oxirgi kunga qisiladi). */
   payoutDay?: number;
-  workOnlyPayoutRhythm?: PayoutRhythm;
-  payModel: PayrollSettings['payModel'];
-  washerPercent: number;
-  packagerPercent: number;
-  onSiteWasherPercent: number;
-  driverPickupPercent: number;
-  driverDeliveryPercent: number;
-  operatorCommissionPercent: number;
-  operatorPerOrder: number;
-  operatorMinOrderAmount: number;
-  rewashPenaltyMode: RewashPenaltyMode;
-  rewashPenaltyEnabled: boolean;
-  rewashPenaltyFixed: number;
-  rewashFreeQuota: number;
-  rewashRateThresholdPercent: number;
-  rewashSplitInternalWasherPercent: number;
-  rewashSplitClientWasherPercent: number;
+  workPayoutRhythm?: PayoutRhythm;
+  driverPickupPercent?: number;
+  driverDeliveryPercent?: number;
+  driverPickupFee?: number;
+  driverDeliveryFee?: number;
+  operatorCommissionPercent?: number;
+  operatorPerOrder?: number;
+  operatorMinOrderAmount?: number;
+  rewashPenaltyMode?: RewashPenaltyMode;
+  rewashPenaltyEnabled?: boolean;
+  rewashPenaltyFixed?: number;
+  rewashFreeQuota?: number;
+  rewashRateThresholdPercent?: number;
+  rewashSplitInternalWasherPercent?: number;
+  rewashSplitClientWasherPercent?: number;
+  /** Ish tarifi qachondan: `now` | `tomorrow` | `YYYY-MM-DD` (`rate-changes.ts`). */
+  rateEffectiveFrom?: string;
 }
 
 export type UpdateServiceRatesInput = {
@@ -75,8 +80,6 @@ export interface UpdateCompensationPlanInput {
   dailyRate?: number;
   inheritRates?: boolean;
   workRatesEnabled?: boolean;
-  payModel?: PayModel | null;
-  percent?: number;
   serviceRateOverrides?: {
     serviceId: string;
     rate: number;
@@ -84,6 +87,8 @@ export interface UpdateCompensationPlanInput {
   }[];
   driverPickupPercent?: number;
   driverDeliveryPercent?: number;
+  driverPickupFee?: number;
+  driverDeliveryFee?: number;
   operatorCommissionPercent?: number;
   operatorPerOrder?: number;
   operatorMinOrderAmount?: number;
@@ -93,6 +98,8 @@ export interface UpdateCompensationPlanInput {
    */
   baseEffectiveFrom?: string;
   baseRateNote?: string;
+  /** Ish tarifi qachondan: `now` | `tomorrow` | `YYYY-MM-DD`. */
+  rateEffectiveFrom?: string;
 }
 
 export interface RecordAdjustmentInput {
@@ -111,16 +118,89 @@ export const payrollApi = {
   getSettings: () =>
     api.get<PayrollSettings>('/payroll/settings').then((r) => r.data),
 
+  /** Xodimning o'z holati: shu oy, limit, qoida va kelgusi o'zgarish. */
+  getMyRewash: () => api.get<MyRewash>('/payroll/rewash/me').then((r) => r.data),
+
+  /** Qayta yuvish qoidasi: amaldagi, kutilayotgan o'zgarish va tarix. */
+  getRewashRule: () =>
+    api.get<RewashRuleState>('/payroll/rewash/rule').then((r) => r.data),
+
+  saveRewashRule: (input: RewashRuleInput) =>
+    api
+      .put<RewashRuleState & { status: 'applied' | 'scheduled' | 'unchanged' }>(
+        '/payroll/rewash/rule',
+        input,
+      )
+      .then((r) => r.data),
+
+  cancelPendingRewashRule: () =>
+    api.delete<RewashRuleState>('/payroll/rewash/rule/pending').then((r) => r.data),
+
+  /** «Qayta yuvish» sahifasi — kalendar oyi (`YYYY-MM`). */
+  getRewashOverview: (month: string) =>
+    api
+      .get<RewashOverview>('/payroll/rewash', { params: { month } })
+      .then((r) => r.data),
+
   updateSettings: (data: UpdatePayrollSettingsInput) =>
-    api.put<PayrollSettings>('/payroll/settings', data).then((r) => r.data),
+    api
+      .put<PayrollSettings & { rateChange?: RateChangeOutcome }>(
+        '/payroll/settings',
+        data,
+      )
+      .then((r) => r.data),
 
   getServiceRates: () =>
     api
       .get<ServiceRatesResult>('/payroll/service-rates')
       .then((r) => r.data),
-  updateServiceRates: (rates: UpdateServiceRatesInput) =>
+  updateServiceRates: (
+    rates: UpdateServiceRatesInput,
+    rateEffectiveFrom?: string,
+  ) =>
     api
-      .put<ServiceRatesResult>('/payroll/service-rates', { rates })
+      .put<ServiceRatesResult & { rateChange?: RateChangeOutcome }>(
+        '/payroll/service-rates',
+        { rates, ...(rateEffectiveFrom ? { rateEffectiveFrom } : {}) },
+      )
+      .then((r) => r.data),
+
+  /** Hali kuchga kirmagan tarif o'zgarishlari (rahbar). */
+  rateChanges: (workerId?: string) =>
+    api
+      .get<RateChangeRow[]>('/payroll/rate-changes', {
+        params: workerId ? { workerId } : {},
+      })
+      .then((r) => r.data),
+
+  /**
+   * Pasaytirishni «Hozirdan» qilish mumkinmi — faqat bugun kiritilgan
+   * tarifni tuzatishda (server qoidasi, oyna oldindan bilishi uchun).
+   */
+  rateCorrectable: (source: RateChangeSource, workerId?: string) =>
+    api
+      .get<{ correctable: boolean }>('/payroll/rate-changes/correctable', {
+        params: { source, ...(workerId ? { workerId } : {}) },
+      })
+      .then((r) => r.data.correctable),
+
+  cancelRateChange: (id: string) =>
+    api.delete(`/payroll/rate-changes/${id}`).then((r) => r.data),
+
+  /** Xodimning kelajakdagi SHARTI (asosiy maosh + ish tarifi) — `day` dan. */
+  cancelWorkerUpcoming: (workerId: string, day: string) =>
+    api
+      .delete(`/payroll/plans/${workerId}/upcoming/${day}`)
+      .then((r) => r.data),
+
+  workerRateChanges: (workerId: string) =>
+    api
+      .get<WorkerRateChangeRow[]>(`/payroll/plans/${workerId}/rate-changes`)
+      .then((r) => r.data),
+
+  myRateChanges: () =>
+    api
+      .get<WorkerRateChangeRow[]>('/payroll/me/rate-changes')
       .then((r) => r.data),
   getPlan: (workerId: string) =>
     api
@@ -129,7 +209,10 @@ export const payrollApi = {
 
   updatePlan: (workerId: string, data: UpdateCompensationPlanInput) =>
     api
-      .put<CompensationPlan>(`/payroll/plans/${workerId}`, data)
+      .put<CompensationPlan & { rateChange?: RateChangeOutcome }>(
+        `/payroll/plans/${workerId}`,
+        data,
+      )
       .then((r) => r.data),
 
   /** Xodimning O'Z tarif tarixi — maoshi o'zgarganini o'zi ham bilsin. */
@@ -200,16 +283,13 @@ export const payrollApi = {
       })
       .then((r) => r.data),
 
-  myPenalties: () =>
-    api.get<MyPenaltiesResponse>('/payroll/me/penalties').then((r) => r.data),
-
   /** `month` — `YYYY-MM` yoki `all`; berilmasa joriy oy. */
   accounts: (month?: string) =>
     api
       .get<EmployeeAccounts>('/payroll/accounts', { params: month ? { month } : {} })
       .then((r) => r.data),
 
-  /** «Bugun to'lanadi» — sanasiz chaqirilsa server bugungi biznes kunini oladi. */
+  /** «Maosh berish» — sanasiz chaqirilsa server bugungi biznes kunini oladi. */
   payday: (date?: string) =>
     api
       .get<PaydayResult>('/payroll/payday', { params: date ? { date } : {} })

@@ -48,7 +48,7 @@ function stateOf(row: BaseRateHistoryRow): BaseRateState {
   return {
     wageType: row.wageType,
     amount:
-      row.wageType === 'daily'
+      row.wageType === 'daily' || row.wageType === 'daily_fixed'
         ? Number(row.dailyRate) || 0
         : row.wageType === 'monthly'
           ? Number(row.baseMonthly) || 0

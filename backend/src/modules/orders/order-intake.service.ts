@@ -1333,6 +1333,9 @@ export class OrderIntakeService {
           ...(order.driverPickupPercent != null
             ? { driverPickupPercent: order.driverPickupPercent }
             : {}),
+          ...(order.driverPickupFee != null
+            ? { driverPickupFee: order.driverPickupFee }
+            : {}),
         },
       );
       // Buyum qo'lga tegdi — va'da shu kundan qayta hisoblanadi.

@@ -1,4 +1,10 @@
 import {
+  IncentiveAward,
+  IncentiveAwardStatus,
+} from '../../entities/incentive-award.entity';
+import { IncentiveDay } from '../../entities/incentive-day.entity';
+import { IncentiveRule } from '../../entities/incentive-rule.entity';
+import {
   BadRequestException,
   Injectable,
   NotFoundException,
@@ -11,6 +17,7 @@ import {
   In,
   IsNull,
   LessThanOrEqual,
+  MoreThan,
   MoreThanOrEqual,
   Not,
   Repository,
@@ -28,7 +35,6 @@ import {
   UserRole,
   WorkLogRole,
   WorkLogStatus,
-  PayoutRhythm,
   PayrollPaymentType,
   LedgerRefType,
   FinancialAuditAction,
@@ -41,6 +47,7 @@ import {
   StaffLiabilitySettlementMethod,
   StaffLiabilityStatus,
   StaffPenaltyType,
+  PayoutRhythm,
 } from '../../common/enums';
 import { assertManualPenaltyForRole } from '../../common/settings/penalty-types';
 import {
@@ -49,6 +56,9 @@ import {
   laborSideFromWorkLogRole,
   rolePayFor,
   type LaborSide,
+  defaultWageType,
+  isWageTypeAllowed,
+  monthlyToDailyRate,
 } from '../../common/settings/role-pay';
 import { LedgerService } from '../ledger/ledger.service';
 import { PeriodLockService } from '../../common/services/period-lock.service';
@@ -59,7 +69,10 @@ import { OrderActivityLogService } from '../../common/services/order-activity-lo
 import { LossCaseService } from '../losses/loss-case.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
-import { actorLabelUz, penaltyTypeLabelUz } from '../notifications/notification-actor';
+import {
+  actorLabelUz,
+  penaltyTypeLabelUz,
+} from '../notifications/notification-actor';
 import { RoutedNotification } from '../notifications/notification.types';
 import { computeItemLineTotal } from '../../common/utils/order-pricing.util';
 import { formatSom, roundMoney, sumMoney } from '../../common/utils/money.util';
@@ -69,11 +82,12 @@ import {
   type AdjustmentRemoval,
 } from './adjustment-removal';
 import {
-  buildAccountStatement,
+  buildStatementRange,
   ledgerEvents,
   reconcileEvents,
   summarizeMonths,
   summarizePeriod,
+  shiftMonthKey,
   type LedgerInput,
   type PeriodSummary,
   type StatementEvent,
@@ -81,23 +95,39 @@ import {
 import {
   affordablePenaltyLines,
   computeAccountBalance,
-  computeDailyBase,
   computeEarnedAmount,
-  prorateMonthlyBase,
   computeBaseSegments,
   isMonthAligned,
   normalizeBaseEffectiveFrom,
+  splitSalaryPayment,
 } from './payroll-math';
 import { serviceMatchesFulfillment } from '../../common/utils/service-fulfillment.util';
+import type { WorkRateEntry } from './rate-change/rate-change-rules';
 import { businessDayEdge } from '../../common/utils/date-range.util';
 import {
   isPayoutDue,
+  lastPayoutDay,
   normalizePayoutSchedule,
+  normalizeWorkRhythm,
+  payoutComponents,
   payoutPeriodEndDay,
   previousPayoutDay,
   resolvePayoutRhythm,
+  weeklyPeriodContaining,
+  type PayoutComponent,
+  type PayoutComponentKind,
+  type PayoutSchedule,
 } from '../../common/utils/payout-rhythm.util';
 import { CompensationBaseRate } from '../../entities/compensation-base-rate.entity';
+import { EmploymentPeriod } from '../../entities/employment-period.entity';
+import {
+  firstStartedOn,
+  isEmployedOn,
+  leftOnOf,
+  sortSpans,
+  toDayKey,
+  type EmploymentSpan,
+} from './employment';
 import { PayGroup } from '../../entities/payroll.entity';
 import {
   PayModel,
@@ -132,7 +162,6 @@ import {
   UpdateCompensationPlanDto,
   UpdateEmployeePaymentDto,
   UpdatePayrollSettingsDto,
-  UpdateServiceRatesDto,
 } from './dto/payroll.dto';
 
 /** Hisoblash uchun xodimning yechilgan stavkalari. */
@@ -160,10 +189,11 @@ export interface ResolvedRates {
   workRatesEnabled: boolean;
   /** Ish haqi shu paytgacha hisobga yozib bo'lingan (`workSettledAt`). */
   workSettledAt?: Date | null;
-  payModel: PayModel;
-  percent: number;
   driverPickupPercent: number;
   driverDeliveryPercent: number;
+  /** Safar uchun qat'iy summa (so'm) — safar paytida yoziladi. */
+  driverPickupFee: number;
+  driverDeliveryFee: number;
   operatorCommissionPercent: number;
   operatorPerOrder: number;
   operatorMinOrderAmount: number;
@@ -185,6 +215,8 @@ export interface DayWork {
   /** Kunlik tarif bo'yicha shu kun uchun asosiy haq. */
   dailyBase: number;
   dailyRate: number;
+  /** >0 — stavka «har kuni» rejimida yozilgan (ish bo'lmasa ham). */
+  dailyFixed: number;
   /**
    * Shu kungi haq QAYSI buyurtmalardan — «nimadan daromad keldi?».
    * `orderIds` sanoq uchun (sex ishi), bu esa ro'yxat uchun (hamma rol).
@@ -223,12 +255,7 @@ type DayCredit = (
  * bilinmasdi (foydalanuvchi shuni ko'rsatgan).
  */
 export type WorkLineRole =
-  | 'washer'
-  | 'packager'
-  | 'on_site_washer'
-  | 'pickup'
-  | 'delivery'
-  | 'operator';
+  'washer' | 'packager' | 'on_site_washer' | 'pickup' | 'delivery' | 'operator';
 
 export interface WorkLine {
   role: WorkLineRole;
@@ -300,11 +327,13 @@ export interface PendingWorkOrder extends WorkOrderRef {
   status: string;
 }
 
-
 /** Bir xil rol + xizmat + birlik qatorlari qo'shiladi. */
 function mergeWorkLine(lines: WorkLine[], line: WorkLine) {
   const same = lines.find(
-    (l) => l.role === line.role && l.service === line.service && l.unit === line.unit,
+    (l) =>
+      l.role === line.role &&
+      l.service === line.service &&
+      l.unit === line.unit,
   );
   if (same) same.measure += line.measure;
   else lines.push({ ...line });
@@ -343,6 +372,9 @@ interface EmployeePay {
   waiverPenaltyLines: WaiverPenaltyLine[];
   pickupOrderIds: string[];
   deliveryOrderIds: string[];
+  /** Safar summasi muhri — foizdan alohida (boshqa kunda yoziladi). */
+  pickupFeeOrderIds: string[];
+  deliveryFeeOrderIds: string[];
   operatorOrderIds: string[];
   earned: number;
 }
@@ -390,10 +422,7 @@ interface WaiverPenaltyLine {
   payrollId: string | null;
 }
 
-const DAY_MS = 86_400_000;
 const BUSINESS_OFFSET_MS = 5 * 3_600_000; // UTC+5
-
-
 
 /** `computeEmployeePay` uchun korxona bo'yicha o'zgarmas yuk. */
 interface PayComputeContext {
@@ -401,6 +430,8 @@ interface PayComputeContext {
   allUsers: User[];
   plans: CompensationPlan[];
   baseRates: CompensationBaseRate[];
+  /** Ish davrlari — asosiy maosh faqat shu kunlarda (`isEmployedOn`). */
+  employment: EmploymentPeriod[];
 }
 
 /**
@@ -418,6 +449,129 @@ export const SEALED_PAY_GROUPS: PayGroup[] = [
   PayGroup.WORK_ONLY,
 ];
 
+/** Xizmat tarifi qatori — faqat berilgan maydonlar yoziladi. */
+export interface ServiceRatePatchRow {
+  serviceId: string;
+  washerRate?: number;
+  packagerRate?: number;
+  onSiteWasherRate?: number;
+}
+
+/** Asosiy haq (oklad/kunlik) o'zgarishi — xodimga xabar uchun. */
+export interface BaseRateChangeInfo {
+  fromWage: WageType;
+  toWage: WageType;
+  from: number;
+  to: number;
+  /** `YYYY-MM-DD` — shu kundan amal qiladi. */
+  effectiveFrom: string;
+}
+
+/**
+ * Hisob tarixidagi mukofot/jarima qatorining MANBASI (`adjustmentDetails`).
+ *
+ * Ilgari tizim jarimasi qatorida faqat izoh matni turardi va u yonidagi
+ * belgini takrorlardi («Qayta yuvish — ish haqi qaytarildi» ikki marta):
+ * qaysi gilam, qachon yuvilgan, kim qaytargan, nega va summa qanday
+ * chiqqani ko'rinmasdi. Endi qator o'z manbasini olib keladi.
+ */
+export interface AdjustmentRowDetail {
+  /** Qo'lda yozgan odam (tizim yozuvida — qaytargan/yozgan xodim). */
+  recordedBy: string | null;
+  order: { id: string; number: number } | null;
+  item: {
+    code: string | null;
+    service: string | null;
+    unit: string | null;
+    measure: number | null;
+  } | null;
+  /** Qayta yuvish (qat'iy jarima yoki ish haqini qaytarish). */
+  rewash: {
+    kind: 'payback' | 'penalty';
+    /** Xodim qilgan ish: yuvish / qadoqlash / joyida yuvish. */
+    role: string;
+    /** Ish tugagan — ish haqi shu kuni hisobga tushgan. */
+    workedAt: string | null;
+    returnedAt: string | null;
+    returnedBy: string | null;
+    returnedByRole: string | null;
+    /** Mijoz qaytardimi (sex ichidagi tekshiruv emas). */
+    byClient: boolean;
+    category: string | null;
+    extraCategories: string[];
+    reason: string | null;
+    /** Ish haqini qaytarishda formula: o'lcham × tarif × ulush. */
+    measure: number | null;
+    unitRate: number | null;
+    share: number | null;
+  } | null;
+  lossCaseId: string | null;
+}
+
+/** Hisob tarixidagi «Rag'bat» qatorining tafsiloti (`incentiveDetails`). */
+export interface IncentiveRowDetail {
+  rule: string | null;
+  dayKey: string;
+  measure: number;
+  rate: number;
+  amount: number;
+  teamTotal: number | null;
+  tier: number | null;
+  minimum: number | null;
+  contributors: number | null;
+  items: Array<{
+    orderId: string;
+    orderNumber: number;
+    itemCode: string | null;
+    service: string;
+    area: number;
+    share: number;
+    measure: number;
+  }>;
+}
+
+const UZ_MONTHS = [
+  'yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun',
+  'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr',
+];
+
+/**
+ * «30 avgust – 5 sentabr», «19–25 sentabr» — xarajat izohida (Chiqimlar
+ * ro'yxatida o'qiladi). Xom «2026-08-30 — 2026-09-05» o'qishga noqulay edi.
+ */
+function uzDayRange(fromKey: string, toKey: string): string {
+  const day = (k: string) => Number(k.slice(8, 10));
+  const mon = (k: string) => UZ_MONTHS[Number(k.slice(5, 7)) - 1];
+  if (fromKey === toKey) return `${day(fromKey)} ${mon(fromKey)}`;
+  if (fromKey.slice(0, 7) === toKey.slice(0, 7)) {
+    return `${day(fromKey)}–${day(toKey)} ${mon(toKey)}`;
+  }
+  return `${day(fromKey)} ${mon(fromKey)} – ${day(toKey)} ${mon(toKey)}`;
+}
+
+/**
+ * «Faqat ish qilingan kuni» rejimida ish kuni = tizimda AMAL bajargan kun
+ * bo'lgan lavozimlar (`collectDailyActivityDays`). Ularning ishini tizim
+ * ish yozuvi bilan to'liq ko'rmaydi.
+ */
+const OFFICE_ACTIVITY_ROLES = new Set<string>([
+  UserRole.OPERATOR,
+  UserRole.MANAGER,
+  UserRole.CASHIER,
+  UserRole.COMPANY_ADMIN,
+]);
+
+/** Rolga ruxsat etilmagan maosh turi — nega yo'qligi bilan. */
+const WAGE_TYPE_NOT_ALLOWED: Record<WageType, string> = {
+  [WageType.MONTHLY]:
+    "Oylik (oklad) endi yo'q — asosiy maosh kunlik stavka: har kuni yoki faqat ish qilingan kuni yoziladi",
+  [WageType.DAILY]:
+    "Bu lavozimda «faqat ish qilingan kuni» rejimi yo'q",
+  [WageType.DAILY_FIXED]: "Bu lavozimda «har kuni yoziladi» rejimi yo'q",
+  [WageType.NONE]:
+    "Bu lavozimda «faqat ish» yo'q — ish bo'yicha haq hisoblanmaydi",
+};
+
 @Injectable()
 export class PayrollService {
   constructor(
@@ -427,6 +581,8 @@ export class PayrollService {
     private readonly planRepo: Repository<CompensationPlan>,
     @InjectRepository(CompensationBaseRate)
     private readonly baseRateRepo: Repository<CompensationBaseRate>,
+    @InjectRepository(EmploymentPeriod)
+    private readonly employmentRepo: Repository<EmploymentPeriod>,
     @InjectRepository(Payroll)
     private readonly payrollRepo: Repository<Payroll>,
     @InjectRepository(PayrollEntry)
@@ -466,12 +622,10 @@ export class PayrollService {
     settings: PayrollSettings,
   ): Record<string, unknown> {
     return {
-      payModel: settings.payModel,
-      washerPercent: settings.washerPercent,
-      packagerPercent: settings.packagerPercent,
-      onSiteWasherPercent: settings.onSiteWasherPercent,
       driverPickupPercent: settings.driverPickupPercent,
       driverDeliveryPercent: settings.driverDeliveryPercent,
+      driverPickupFee: settings.driverPickupFee,
+      driverDeliveryFee: settings.driverDeliveryFee,
       operatorCommissionPercent: settings.operatorCommissionPercent,
       operatorPerOrder: settings.operatorPerOrder,
       operatorMinOrderAmount: settings.operatorMinOrderAmount,
@@ -480,7 +634,8 @@ export class PayrollService {
       rewashPenaltyFixed: settings.rewashPenaltyFixed,
       rewashFreeQuota: settings.rewashFreeQuota,
       rewashRateThresholdPercent: settings.rewashRateThresholdPercent,
-      rewashSplitInternalWasherPercent: settings.rewashSplitInternalWasherPercent,
+      rewashSplitInternalWasherPercent:
+        settings.rewashSplitInternalWasherPercent,
       rewashSplitClientWasherPercent: settings.rewashSplitClientWasherPercent,
     };
   }
@@ -495,11 +650,11 @@ export class PayrollService {
       dailyRate: plan.dailyRate,
       inheritRates: plan.inheritRates,
       workRatesEnabled: plan.workRatesEnabled,
-      payModel: plan.payModel,
-      percent: plan.percent,
       serviceRateOverrides: plan.serviceRateOverrides,
       driverPickupPercent: plan.driverPickupPercent,
       driverDeliveryPercent: plan.driverDeliveryPercent,
+      driverPickupFee: plan.driverPickupFee,
+      driverDeliveryFee: plan.driverDeliveryFee,
       operatorCommissionPercent: plan.operatorCommissionPercent,
       operatorPerOrder: plan.operatorPerOrder,
       operatorMinOrderAmount: plan.operatorMinOrderAmount,
@@ -528,7 +683,7 @@ export class PayrollService {
         throw new BadRequestException('Jarima turi majburiy');
       }
       try {
-        assertManualPenaltyForRole(worker.role as UserRole, dto.penaltyType);
+        assertManualPenaltyForRole(worker.role, dto.penaltyType);
       } catch (e) {
         const code = e instanceof Error ? e.message : '';
         if (code === 'INVALID_PENALTY_TYPE') {
@@ -734,7 +889,7 @@ export class PayrollService {
         data: {
           msg,
           adjustmentId: adjustment.id,
-          url: isPenalty ? '/my-penalties' : '/my-account',
+          url: isPenalty ? '/my-account?filter=penalty' : '/my-account',
           amount: adjustment.amount,
           actorRole,
           actorName,
@@ -798,7 +953,10 @@ export class PayrollService {
           manager,
           LedgerRefType.EMPLOYEE_PAYMENT,
           adj.employeePaymentId,
-          { createdById: user.userId, note: "Bonus to'lovi o'chirildi (teskari)" },
+          {
+            createdById: user.userId,
+            note: "Bonus to'lovi o'chirildi (teskari)",
+          },
         );
         await manager.delete(EmployeePayment, {
           id: adj.employeePaymentId,
@@ -903,6 +1061,20 @@ export class PayrollService {
       adj.cancelledById = user.userId;
       adj.cancelReason = cancelReason;
       await manager.save(adj);
+      // Rag'bat mukofoti hisobdan bekor qilinsa — rag'bat ham bekor: aks
+      // holda rag'bat sahifasida u «faol» bo'lib, pul esa yo'q bo'lardi.
+      if (adj.incentiveAwardId) {
+        await manager.update(
+          IncentiveAward,
+          { id: adj.incentiveAwardId, companyId },
+          {
+            status: IncentiveAwardStatus.CANCELLED,
+            cancelledAt: adj.cancelledAt,
+            cancelledById: user.userId,
+            cancelReason,
+          },
+        );
+      }
 
       await this.audit.record(
         {
@@ -939,7 +1111,13 @@ export class PayrollService {
     companyId: string,
     adj: Pick<
       PayrollAdjustment,
-      'type' | 'penaltyType' | 'lossCaseId' | 'paymentId' | 'cancelledAt' | 'recordedAt'
+      | 'type'
+      | 'penaltyType'
+      | 'lossCaseId'
+      | 'paymentId'
+      | 'incentiveAwardId'
+      | 'cancelledAt'
+      | 'recordedAt'
     >,
     openFromKey?: string | null,
   ): Promise<AdjustmentRemoval> {
@@ -973,13 +1151,23 @@ export class PayrollService {
     type: PayrollPaymentType,
   ): Promise<void> {
     if (type !== PayrollPaymentType.ADVANCE) return;
+    // Ishdan KETGAN xodimga avans yo'q: qoldig'i ishlab bo'lingan YAKUNIY
+    // hisob, «keyingi oylikdan ushlab qolinadi» deyishga oylik qolmagan.
+    if (leftOnOf(await this.employmentSpansOf(worker))) {
+      throw new BadRequestException(
+        'Xodim ishdan ketgan — avans berilmaydi. Qolgan pul yakuniy hisob: ' +
+          "to'lov turini «Yakuniy hisob» qilib tanlang.",
+      );
+    }
     const [settings, plan] = await Promise.all([
       this.getSettings(),
       this.planRepo.findOne({
         where: { companyId: worker.companyId, workerId: worker.id },
       }),
     ]);
-    if (this.resolveRates(worker, settings, plan).wageType === WageType.MONTHLY) {
+    if (
+      this.resolveRates(worker, settings, plan).wageType === WageType.MONTHLY
+    ) {
       return;
     }
     throw new BadRequestException(
@@ -999,54 +1187,128 @@ export class PayrollService {
     const paidAt = dto.paidAt ? new Date(dto.paidAt) : new Date();
     await this.periodLock.assertOpen(paidAt, "xodim to'lovi");
 
+    // Oylikchiga «Oylik» deb to'lov kuni beriladigan summadan KO'P
+    // berilsa — ortig'i AVANS bo'lib yoziladi (`splitSalaryPayment`).
+    // Qaror SERVERDA: ekran faqat oldindan aytadi, mobil/eski mijoz ham
+    // shu yo'ldan o'tadi.
+    const parts: { type: PayrollPaymentType; amount: number }[] = [
+      { type: dto.type, amount: dto.amount },
+    ];
+    if (dto.type === PayrollPaymentType.SETTLEMENT) {
+      const balance = Number(
+        (await this.loadAccountCore(worker.id)).view.balance,
+      );
+      const due = await this.salariedPayoutDue(
+        worker,
+        this.businessDayKey(new Date()),
+        balance,
+      );
+      // Yakuniy hisobda BO'LINMAYDI: ortiqcha berilgan pul avans emas
+      // (ushlab qoladigan oylik yo'q) — qoldiq minusga o'tadi, xodim qarzdor.
+      if (due && !due.final) {
+        const split = splitSalaryPayment(dto.amount, due.due);
+        if (split.advance > 0) {
+          parts.length = 0;
+          if (split.salary > 0) {
+            parts.push({
+              type: PayrollPaymentType.SETTLEMENT,
+              amount: split.salary,
+            });
+          }
+          parts.push({
+            type: PayrollPaymentType.ADVANCE,
+            amount: split.advance,
+          });
+        }
+      }
+    }
+
     return this.dataSource.transaction(async (manager) => {
-      const payment = await manager.save(
-        manager.create(EmployeePayment, {
-          companyId,
-          workerId: dto.workerId,
-          amount: dto.amount.toFixed(2),
-          type: dto.type,
-          paidAt,
-          note: dto.note ?? null,
-          recordedById: user.userId,
-        }),
-      );
+      const saved: EmployeePayment[] = [];
+      for (const part of parts) {
+        saved.push(
+          await this.savePaymentRecord(
+            manager,
+            companyId,
+            worker,
+            part,
+            dto,
+            paidAt,
+            user,
+          ),
+        );
+      }
 
-      await this.reimbursements.reallocate(
-        manager,
-        companyId,
-        dto.workerId,
-      );
+      await this.reimbursements.reallocate(manager, companyId, dto.workerId);
 
-      // Defter: xodim majburiyatini kamaytiradi, kassadan chiqadi.
-      await this.ledgerService.postSource(
-        manager,
-        LedgerService.deriveFromEmployeePayment(payment),
-        { createdById: user.userId },
+      const salary = saved.find(
+        (p) => p.type === PayrollPaymentType.SETTLEMENT,
       );
-
-      // Nazorat jurnali: tahrirlash va o'chirish yozilar edi-yu, PULNING
-      // O'ZI chiqqan payt yozilmasdi — eng muhim hodisa auditda yo'q edi.
-      await this.audit.record(
-        {
-          entityType: FinancialAuditEntityType.EMPLOYEE_PAYMENT,
-          entityId: payment.id,
-          action: FinancialAuditAction.CREATE,
-          actor: user,
-          snapshot: {
-            workerId: payment.workerId,
-            workerName: worker.fullName,
-            amount: payment.amount,
-            type: payment.type,
-            paidAt: payment.paidAt,
-            note: payment.note,
-          },
-        },
-        manager,
-      );
-
-      return payment;
+      const advance = saved.find((p) => p.type === PayrollPaymentType.ADVANCE);
+      return {
+        ...saved[0],
+        // Bo'lingan bo'lsa ekran «X oylik, Y avans» deb aytadi.
+        split:
+          saved.length > 1
+            ? {
+                salary: Number(salary?.amount ?? 0),
+                advance: Number(advance?.amount ?? 0),
+              }
+            : null,
+      };
     });
+  }
+
+  /** Bitta to'lov yozuvi: yozuv + defter + nazorat jurnali. */
+  private async savePaymentRecord(
+    manager: EntityManager,
+    companyId: string,
+    worker: User,
+    part: { type: PayrollPaymentType; amount: number },
+    dto: RecordEmployeePaymentDto,
+    paidAt: Date,
+    user: AuthUser,
+  ): Promise<EmployeePayment> {
+    const payment = await manager.save(
+      manager.create(EmployeePayment, {
+        companyId,
+        workerId: dto.workerId,
+        amount: part.amount.toFixed(2),
+        type: part.type,
+        paidAt,
+        note: dto.note ?? null,
+        recordedById: user.userId,
+      }),
+    );
+
+    // Defter: xodim majburiyatini kamaytiradi, kassadan chiqadi.
+    await this.ledgerService.postSource(
+      manager,
+      LedgerService.deriveFromEmployeePayment(payment),
+      { createdById: user.userId },
+    );
+
+    // Nazorat jurnali: tahrirlash va o'chirish yozilar edi-yu, PULNING
+    // O'ZI chiqqan payt yozilmasdi — eng muhim hodisa auditda yo'q edi.
+    await this.audit.record(
+      {
+        entityType: FinancialAuditEntityType.EMPLOYEE_PAYMENT,
+        entityId: payment.id,
+        action: FinancialAuditAction.CREATE,
+        actor: user,
+        snapshot: {
+          workerId: payment.workerId,
+          workerName: worker.fullName,
+          amount: payment.amount,
+          type: payment.type,
+          paidAt: payment.paidAt,
+          note: payment.note,
+        },
+      },
+      manager,
+    );
+
+    return payment;
   }
 
   /** To'lovni tahrirlash: yangilaydi va qaytarishlarni qayta taqsimlaydi. */
@@ -1076,7 +1338,7 @@ export class PayrollService {
     throw new BadRequestException(
       "Bu to'lov mukofot bilan birga yozilgan — alohida o'zgartirib yoki " +
         "o'chirib bo'lmaydi. Mukofot yozuvini o'chiring: to'lov u bilan " +
-        'birga o\'chadi.',
+        "birga o'chadi.",
     );
   }
 
@@ -1125,11 +1387,7 @@ export class PayrollService {
 
       const saved = await manager.save(payment);
 
-      await this.reimbursements.reallocate(
-        manager,
-        companyId,
-        saved.workerId,
-      );
+      await this.reimbursements.reallocate(manager, companyId, saved.workerId);
 
       // Defter yozuvini yangi summaga moslaymiz (teskari + qayta).
       await this.ledgerService.reverseByRef(
@@ -1274,7 +1532,9 @@ export class PayrollService {
     // ham uzoqqa ataylab bormaymiz: tizimga ulanishdan oldingi oylarning
     // maoshi — tizim bilmaydigan, allaqachon tashqarida to'langan pul.
     const fromKey = sealedKeys
-      .map((key) => (key ? this.addDayKey(key, 1) : previousMonthStartKey(todayKey)))
+      .map((key) =>
+        key ? this.addDayKey(key, 1) : previousMonthStartKey(todayKey),
+      )
       .reduce((min, key) => (key < min ? key : min), todayKey);
     // Bugungacha hammasi yopilgan — to'planayotgan hech narsa yo'q.
     if (fromKey > todayKey) return null;
@@ -1288,7 +1548,7 @@ export class PayrollService {
   /** `YYYY-MM-DD` ga kun qo'shadi (biznes kuni kaliti). */
   private addDayKey(key: string, days: number): string {
     const [y, m, d] = key.split('-').map(Number);
-    const next = new Date(Date.UTC(y!, m! - 1, d! + days));
+    const next = new Date(Date.UTC(y, m - 1, d + days));
     return next.toISOString().slice(0, 10);
   }
 
@@ -1296,15 +1556,22 @@ export class PayrollService {
    * Yopilmagan oraliqda har bir xodim qancha to'plagan.
    * Oyna bo'sh bo'lsa (hammasi yopilgan) — bo'sh xarita.
    */
-  private async pendingByWorker(
-    companyId: string,
-  ): Promise<{ open: { from: Date; to: Date } | null; rows: Map<string, EmployeePay> }> {
+  private async pendingByWorker(companyId: string): Promise<{
+    open: { from: Date; to: Date } | null;
+    rows: Map<string, EmployeePay>;
+  }> {
     const open = await this.resolveOpenPeriod(companyId);
     if (!open) return { open: null, rows: new Map() };
     // Kunlarga bo'lingan holda — ro'yxatdagi oy ustunlari ham shu qatordan.
-    const rows = await this.computeEmployeePay(open.from, open.to, false, undefined, {
-      collectDays: true,
-    });
+    const rows = await this.computeEmployeePay(
+      open.from,
+      open.to,
+      false,
+      undefined,
+      {
+        collectDays: true,
+      },
+    );
     return { open, rows: new Map(rows.map((r) => [r.workerId, r])) };
   }
 
@@ -1318,11 +1585,16 @@ export class PayrollService {
     companyId: string,
     rows: Array<{ workerId: string; balance: number }>,
     period: { month: string | null; since: string | null; to: string },
-    pending: { open: { from: Date; to: Date } | null; rows: Map<string, EmployeePay> },
+    pending: {
+      open: { from: Date; to: Date } | null;
+      rows: Map<string, EmployeePay>;
+    },
   ): Promise<Map<string, PeriodSummary>> {
     const ids = rows.map((r) => r.workerId);
     if (!ids.length) return new Map();
-    const sinceEdge = period.since ? businessDayEdge(period.since, 'start') : null;
+    const sinceEdge = period.since
+      ? businessDayEdge(period.since, 'start')
+      : null;
     const [entries, adjustments, payments, expenses] = await Promise.all([
       this.entryRepo.find({
         where: { companyId, workerId: In(ids) },
@@ -1360,7 +1632,10 @@ export class PayrollService {
     // oldin qolgan bo'lsa ham to'lov «berildi» bo'lib ikki marta sanalmasin.
     const payoutAdjustments = payments.length
       ? await this.adjustmentRepo.find({
-          where: { companyId, employeePaymentId: In(payments.map((p) => p.id)) },
+          where: {
+            companyId,
+            employeePaymentId: In(payments.map((p) => p.id)),
+          },
         })
       : [];
     const outsidePayoutIds = new Set(
@@ -1369,8 +1644,14 @@ export class PayrollService {
         .map((a) => a.employeePaymentId),
     );
 
-    const earning = await this.earningEventsFor(ids, period.since, entries, pending.open, pending.rows);
-    const group = <T,>(list: T[], key: (x: T) => string) => {
+    const earning = await this.earningEventsFor(
+      ids,
+      period.since,
+      entries,
+      pending.open,
+      pending.rows,
+    );
+    const group = <T>(list: T[], key: (x: T) => string) => {
       const m = new Map<string, T[]>();
       for (const x of list) m.set(key(x), [...(m.get(key(x)) ?? []), x]);
       return m;
@@ -1394,13 +1675,86 @@ export class PayrollService {
         ),
         ...(earning.get(r.workerId) ?? []),
       ];
-      out.set(r.workerId, summarizePeriod(r.balance, events, period.since, period.to));
+      out.set(
+        r.workerId,
+        summarizePeriod(r.balance, events, period.since, period.to),
+      );
     }
     return out;
   }
 
+  /**
+   * Hisob va ro'yxat QAYSI davrni ko'rsatadi. Korxona jadvali HAFTALIK
+   * bo'lsa odatiy — joriy TO'LOV DAVRI (`weeklyPeriodContaining`), aks
+   * holda joriy oy. `raw`: `all`, `YYYY-MM` (oy — har jadvalda ruxsat)
+   * yoki `YYYY-MM-DD` (shu kun tushgan haftalik davr).
+   *
+   * Pul haftada beriladi-yu hisob oyma-oy bo'lganda oy chegarasi haftani
+   * kesardi va «oy oxirida qoldiq» chalkash raqam berardi.
+   */
+  private async resolveViewPeriod(raw: string | undefined, firstMonth: string) {
+    const todayKey = this.businessDayKey(new Date());
+    const currentMonth = todayKey.slice(0, 7);
+    const settings = await this.getSettings();
+    const weekly =
+      normalizeWorkRhythm(settings.workPayoutRhythm) === PayoutRhythm.WEEKLY;
+    const schedule = normalizePayoutSchedule({
+      weekday: settings.payoutWeekday,
+      dayOfMonth: settings.payoutDay,
+    });
+    const earliest = `${firstMonth}-01`;
+    const week = (day: string) => weeklyPeriodContaining(day, schedule);
+    // TO'LOV KUNIDA odatiy davr — bugun TO'LANAYOTGANI (o'tgan dushanba–
+    // yakshanba), bugun tushgan hafta emas: kassir aynan shu haftani beradi.
+    // Boshqa kunlari — bugun tushgan hafta.
+    const currentWeek = weekly
+      ? isPayoutDue(PayoutRhythm.WEEKLY, todayKey, schedule)
+        ? week(payoutPeriodEndDay(PayoutRhythm.WEEKLY, todayKey) ?? todayKey)
+        : week(todayKey)
+      : null;
+
+    if (raw === 'all') {
+      return { kind: 'all' as const, key: 'all', from: null, to: todayKey,
+        payday: null, prev: null, next: null,
+        current: currentWeek?.from ?? currentMonth, weekly };
+    }
+    if (weekly && (!raw || /^\d{4}-\d{2}-\d{2}$/.test(raw))) {
+      let w = (raw && week(raw)) || currentWeek!;
+      if (w.from > todayKey || w.to < earliest) w = currentWeek!;
+      const prevW = week(this.addDayKey(w.from, -1));
+      const nextW = week(this.addDayKey(w.to, 1));
+      return {
+        kind: 'week' as const,
+        key: w.from,
+        from: w.from,
+        to: w.to,
+        payday: w.payday,
+        prev: prevW && prevW.to >= earliest ? prevW.from : null,
+        next: nextW && nextW.from <= todayKey ? nextW.from : null,
+        current: currentWeek!.from,
+        weekly,
+      };
+    }
+    let month = raw && /^\d{4}-\d{2}$/.test(raw) ? raw : currentMonth;
+    if (month > currentMonth || month < firstMonth) month = currentMonth;
+    return {
+      kind: 'month' as const,
+      key: month,
+      from: `${month}-01`,
+      to: `${month}-31`,
+      payday: null,
+      prev: month > firstMonth ? shiftMonthKey(month, -1) : null,
+      next: month < currentMonth ? shiftMonthKey(month, 1) : null,
+      current: weekly ? currentWeek!.from : currentMonth,
+      weekly,
+    };
+  }
+
   /** Eng eski oy — davr tanlagichining chegarasi (tizim ochilgan oy). */
-  private async companyFirstMonth(companyId: string, fallback: string): Promise<string> {
+  private async companyFirstMonth(
+    companyId: string,
+    fallback: string,
+  ): Promise<string> {
     const raw: Array<{ first: Date | null }> = await this.dataSource.query(
       `SELECT LEAST(
          (SELECT MIN(created_at) FROM users WHERE company_id = $1),
@@ -1513,10 +1867,14 @@ export class PayrollService {
         }>(),
       this.userRepo.find({
         where: { companyId },
-        select: ['id', 'fullName', 'role', 'isActive'],
+        select: ['id', 'fullName', 'role', 'isActive', 'createdAt'],
       }),
       this.pendingByWorker(companyId),
     ]);
+    // Ishdan ketgan xodim ro'yxatda QOLADI (qoldig'i bo'lishi mumkin —
+    // yakuniy hisob), lekin kassir buni ko'rishi shart: ilgari qator oddiy
+    // faol xodimdek turardi.
+    const employment = await this.employmentRepo.find({ where: { companyId } });
     const pendingMap = new Map(
       [...pendingInfo.rows].map(([id, r]) => [id, r.earned]),
     );
@@ -1558,10 +1916,12 @@ export class PayrollService {
         const employeeExpenses = employeeExpenseMap.get(u.id) ?? 0;
         const reimbursable = reimbursableMap.get(u.id) ?? 0;
         const paid = paidMap.get(u.id) ?? 0;
+        const hasOwnPeriods = employment.some((p) => p.workerId === u.id);
         return {
           workerId: u.id,
           workerName: u.fullName,
           role: u.role,
+          leftOn: hasOwnPeriods ? leftOnOf(this.spansOf(u, employment)) : null,
           accrued: accrued.toFixed(2),
           pending: pending.toFixed(2),
           // Ekrandagi KVITANSIYA uchun: «ishlab topdi» (muhrlangan +
@@ -1588,7 +1948,7 @@ export class PayrollService {
       0,
     );
 
-    // «Bugun to'lanadi» faqat qoldiqni o'qiydi — davr hisobi ortiqcha ish.
+    // «Maosh berish» faqat qoldiqni o'qiydi — davr hisobi ortiqcha ish.
     if (opts.withPeriod === false) {
       return {
         totalOwedToWorkers: totalOwed.toFixed(2),
@@ -1599,23 +1959,23 @@ export class PayrollService {
     const todayKey = this.businessDayKey(new Date());
     const currentMonth = todayKey.slice(0, 7);
     const firstMonth = await this.companyFirstMonth(companyId, currentMonth);
-    let target =
-      month === 'all' || (month && /^\d{4}-\d{2}$/.test(month)) ? month : currentMonth;
-    if (target !== 'all' && (target > currentMonth || target < firstMonth)) {
-      target = currentMonth;
-    }
+    const view = await this.resolveViewPeriod(month, firstMonth);
+    const target = view.key;
     const summaries = await this.periodSummaries(
       companyId,
       rows.map((r) => ({ workerId: r.workerId, balance: Number(r.balance) })),
-      target === 'all'
+      view.kind === 'all'
         ? { month: null, since: null, to: todayKey }
-        : { month: target, since: `${target}-01`, to: `${target}-31` },
+        : { month: target, since: view.from, to: view.to },
       pendingInfo,
     );
     return {
       totalOwedToWorkers: totalOwed.toFixed(2),
-      period: { month: target, firstMonth, currentMonth },
-      rows: rows.map((r) => ({ ...r, period: summaries.get(r.workerId) ?? null })),
+      period: { month: target, firstMonth, currentMonth, view },
+      rows: rows.map((r) => ({
+        ...r,
+        period: summaries.get(r.workerId) ?? null,
+      })),
     };
   }
 
@@ -1638,39 +1998,48 @@ export class PayrollService {
       ? this.businessDayKey(businessDayEdge(dateIso, 'start') ?? new Date())
       : this.businessDayKey(new Date());
 
-    const [accounts, plans, settings, users] = await Promise.all([
+    const [accounts, plans, settings, users, employment] = await Promise.all([
       this.getAccounts(undefined, { withPeriod: false }),
       this.planRepo.find({ where: { companyId } }),
       this.getSettings(),
       this.userRepo.find({ where: { companyId } }),
+      this.employmentRepo.find({ where: { companyId } }),
     ]);
     const planByWorker = new Map(plans.map((p) => [p.workerId, p]));
     const userById = new Map(users.map((u) => [u.id, u]));
-    const joinedByWorker = new Map(
-      users.map((u) => [u.id, this.businessDayKey(u.createdAt)]),
+    // Kechikish faqat xodim o'sha to'lov kunida ISHLAGAN bo'lsa.
+    const spansByWorker = new Map(
+      users.map((u) => [u.id, this.spansOf(u, employment)]),
     );
-    // Ritm FAQAT maosh turidan kelib chiqadi (`resolvePayoutRhythm`).
-    // Maosh turi `resolveRates` dan — hisob-kitob ishlatadigan manba bilan
-    // bir xil, aks holda ro'yxatdagi «kunlik» hisobdagidan farq qilardi.
-    const rhythmOf = (workerId: string) => {
+    // Jadval PULNING TURIGA qarab (`payoutComponents`): asosiy maosh o'z
+    // turiga qarab, ish haqi — hamma uchun korxona jadvali. Maosh turi va
+    // ish tarifi `resolveRates` dan — hisob-kitob bilan bir manba.
+    const schedule = normalizePayoutSchedule({
+      weekday: settings.payoutWeekday,
+      dayOfMonth: settings.payoutDay,
+    });
+    const componentsOf = (workerId: string) => {
       const plan = planByWorker.get(workerId) ?? null;
       const user = userById.get(workerId);
-      const wageType = user
-        ? this.resolveRates(user, settings, plan).wageType
-        : (plan?.wageType ?? WageType.MONTHLY);
+      const rates = user ? this.resolveRates(user, settings, plan) : null;
+      const wageType =
+        rates?.wageType ?? plan?.wageType ?? WageType.DAILY_FIXED;
       return {
+        components: payoutComponents({
+          wageType,
+          workRatesEnabled: rates?.workRatesEnabled ?? false,
+          workRhythm: settings.workPayoutRhythm,
+        }),
+        // Asosiy jadval — eski maydon (bitta ritm kutadigan ekranlar uchun).
         rhythm: resolvePayoutRhythm({
           wageType,
-          workOnlyRhythm: settings.workOnlyPayoutRhythm,
+          workRatesEnabled: rates?.workRatesEnabled ?? false,
+          workRhythm: settings.workPayoutRhythm,
         }),
         // Avans faqat OKLADLI xodimda bor (to'lov oynasi shunga qaraydi).
         salaried: wageType === WageType.MONTHLY,
       };
     };
-    const schedule = normalizePayoutSchedule({
-      weekday: settings.payoutWeekday,
-      dayOfMonth: settings.payoutDay,
-    });
 
     // Oxirgi to'lov KUNI — «kechikkan» ni shu aniqlaydi.
     const lastPaidRows = await this.employeePaymentRepo
@@ -1686,98 +2055,269 @@ export class PayrollService {
         this.businessDayKey(new Date(r.lastPaidAt)),
       ]),
     );
+    // Oxirgi to'lovning SUMMASI ham — kartada «Oxirgi marta: 19 sentabr ·
+    // 420 000». Kassirning birinchi savoli: «oldin qachon, qancha berdik?».
+    const lastPaymentRows: {
+      worker_id: string;
+      paid_at: Date | string;
+      amount: string;
+    }[] = await this.employeePaymentRepo.query(
+      `SELECT DISTINCT ON (worker_id) worker_id, paid_at, amount
+         FROM employee_payments
+        WHERE company_id = $1
+        ORDER BY worker_id, paid_at DESC`,
+      [companyId],
+    );
+    const lastPaymentByWorker = new Map(
+      lastPaymentRows.map((r) => [
+        r.worker_id,
+        {
+          day: this.businessDayKey(new Date(r.paid_at)),
+          amount: Number(r.amount).toFixed(2),
+        },
+      ]),
+    );
+    // Keyingi to'lov kuni (bugundan KEYIN) — «Hisobda yana X — 3 oktabr».
+    const nextPayoutAfter = (rhythm: PayoutRhythm) => {
+      if (rhythm === PayoutRhythm.DAILY) return null;
+      for (let i = 0, k = this.addDayKey(dayKey, 1); i < 400; i += 1) {
+        if (isPayoutDue(rhythm, k, schedule)) return k;
+        k = this.addDayKey(k, 1);
+      }
+      return null;
+    };
 
     const candidates = accounts.rows
-      .map((r) => ({ ...r, ...rhythmOf(r.workerId) }))
+      .map((r) => ({ ...r, ...componentsOf(r.workerId) }))
       .filter((r) => Number(r.balance) > 0.009)
       .map((r) => {
-        const due = isPayoutDue(r.rhythm, dayKey, schedule);
-        // KECHIKKAN — faqat jadvalli ritmda: kunlikda har kun to'lov
-        // kuni, ya'ni «kechikish» tushunchasi umuman yo'q.
-        //
-        // Ilgari ro'yxat faqat `isPayoutDue` bo'yicha tuzilardi: kassir
-        // 5-oktabrda to'lay olmay qolsa, 6-oktabrda ro'yxat BO'SH bo'lar
-        // va to'lanmagan oylik hech qayerda ko'rinmasdi.
-        const missedDay = due
-          ? null
-          : previousPayoutDay(r.rhythm, dayKey, schedule);
         const lastPaid = lastPaidByWorker.get(r.workerId) ?? null;
-        const joined = joinedByWorker.get(r.workerId) ?? null;
-        const overdue =
-          missedDay !== null &&
-          // Xodim o'sha to'lov kunidan KEYIN qo'shilgan bo'lsa unga
-          // kechikish yo'q — u paytda hali ishlamagan.
-          (joined === null || joined <= missedDay) &&
-          (lastPaid === null || lastPaid < missedDay);
-        return { ...r, due, overdue, missedDay: overdue ? missedDay : null };
+        const spans = spansByWorker.get(r.workerId) ?? null;
+        const startedOn = spans ? firstStartedOn(spans) : null;
+        // To'lov kuni to'laydigan davr oxiri xodim kelganidan keyinmi.
+        const workedInPeriodOf = (rhythm: PayoutRhythm, payday: string) =>
+          startedOn === null ||
+          (payoutPeriodEndDay(rhythm, payday) ?? payday) >= startedOn;
+        // Har QISM o'z jadvali bilan: oylik + ish xodim dushanba ish haqi
+        // uchun, to'lov kunida oylik uchun chiqadi.
+        const parts = r.components.map((c) => {
+          const due = isPayoutDue(c.rhythm, dayKey, schedule);
+          // KECHIKKAN — faqat jadvalli ritmda: kunlikda har kun to'lov
+          // kuni, «kechikish» tushunchasi yo'q. Ilgari ro'yxat faqat
+          // `isPayoutDue` bo'yicha tuzilardi va o'tkazib yuborilgan to'lov
+          // ertasi kuni izsiz yo'qolardi.
+          // Bugun ham to'lov kuni bo'lsa ham OLDINGISI tekshiriladi: ikki
+          // haftadir olmagan xodim aynan navbatdagi to'lov kunida oddiy
+          // «bugun» qatori bo'lib ko'rinardi.
+          const missedDay = previousPayoutDay(c.rhythm, dayKey, schedule);
+          const overdue =
+            missedDay !== null &&
+            // O'sha to'lov kuni to'laydigan DAVRDA xodim ishlamagan bo'lsa
+            // kechikish yo'q. To'lov kunining o'zi bilan solishtirish
+            // yetmaydi: 1-avgustda kelgan oylikchi 5-avgustdagi to'lov
+            // kunida (iyul uchun) «kechikkan» bo'lib chiqardi.
+            workedInPeriodOf(c.rhythm, missedDay) &&
+            (lastPaid === null || lastPaid < missedDay);
+          return {
+            kind: c.kind,
+            rhythm: c.rhythm,
+            wage: c.wage ?? null,
+            due,
+            overdue,
+            missedDay: overdue ? missedDay : null,
+          };
+        });
+        const overdue = parts.some((x) => x.overdue);
+        // O'TKAZIB yuborilgan to'lov kunlari (bugun kirmaydi): nechta va
+        // ENG BIRINCHISI. «2 haftadir olmagan» holat bitta «kechikkan»
+        // belgisida ko'rinmasdi, oxirgi o'tkazilgan kun esa «qachondan
+        // beri?» savoliga noto'g'ri javob berardi.
+        // Hech qachon pul olmagan xodimning ISH HAQI uchun sanalmaydi:
+        // qaysi haftada ish bo'lganini bu yerda bilmaymiz, ishga kirgan
+        // kundan beri har bir to'lov kunini sanash yolg'on son berardi
+        // (oklad esa har kuni to'planadi — u sanaladi).
+        const missed = parts.map((x) => {
+            if (!x.overdue) return { count: 0, first: null, known: true };
+            if (lastPaid === null && x.kind === 'work') {
+              return { count: 0, first: x.missedDay, known: false };
+            }
+            let n = 0;
+            let first: string | null = null;
+            let k = previousPayoutDay(x.rhythm, dayKey, schedule);
+            while (
+              k &&
+              n < 60 &&
+              (lastPaid === null || k > lastPaid) &&
+              workedInPeriodOf(x.rhythm, k)
+            ) {
+              n += 1;
+              first = k;
+              k = previousPayoutDay(x.rhythm, k, schedule);
+            }
+            return { count: n, first: first ?? x.missedDay, known: true };
+          });
+        const missedCount = Math.max(0, ...missed.map((m) => m.count));
+        return {
+          ...r,
+          lastPayment: lastPaymentByWorker.get(r.workerId) ?? null,
+          missedCount,
+          // Har qism O'Z kechikishi bilan — ekran «5–25 sentabr ish haqi
+          // (3 hafta)» yoki «Avgust oyligi» deb yozishi uchun. `sinceKnown`
+          // = false: hech qachon olmagan xodimning ish haqi — boshini
+          // bilmaymiz, faqat «… gacha».
+          parts: parts.map((x, i) => ({
+            ...x,
+            missedCount: missed[i].count,
+            firstMissedDay: missed[i].first,
+            sinceKnown: missed[i].known,
+          })),
+          due: parts.some((x) => x.due),
+          overdue,
+          // ENG BIRINCHI o'tkazib yuborilgan to'lov kuni — «qachondan beri».
+          missedDay:
+            missed
+              .map((m) => m.first)
+              .filter((d): d is string => !!d)
+              .sort()[0] ?? null,
+        };
       })
       .filter((r) => r.due || r.overdue);
 
-    // Kechikkanlar TEPADA — kassir avval qarzni yopsin.
-    candidates.sort((a, b) =>
-      a.overdue === b.overdue ? 0 : a.overdue ? -1 : 1,
+    const split = await this.payoutSplit(
+      candidates.map((r) => ({
+        workerId: r.workerId,
+        components: r.components,
+        balance: Number(r.balance),
+      })),
+      dayKey,
+      schedule,
     );
+    const rows = candidates
+      .map((r) => {
+        const s = split.get(r.workerId);
+        return {
+          ...r,
+          // BUGUN beriladigan summa — qoldiqdan hali muddati kelmagan
+          // qismlar ayirilgan (joriy oy okladi, joriy hafta ish haqi).
+          payable: (s?.payable ?? Number(r.balance)).toFixed(2),
+          // Oylikchida AVANS chegarasi (`payoutSplit.nonAdvance`): to'lov
+          // oynasi «Oylik» dan ortig'ini avans deb oldindan aytadi.
+          salaryDue: r.salaried ? (s?.nonAdvance ?? null) : null,
+          parts: r.parts.map((x) => ({
+            ...x,
+            periodEnd: s?.periodEnd[x.kind] ?? null,
+            // Shu qismdan KEYINGI to'lov kunigacha kutib turadigani
+            // (davr oxiridan keyin ishlangani) va o'sha kun.
+            later: (s?.held[x.kind] ?? 0).toFixed(2),
+            nextDay: nextPayoutAfter(x.rhythm),
+          })),
+        };
+      })
+      .filter((r) => Number(r.payable) > 0.009);
 
-    const rows = await this.withPayoutPeriodSplit(candidates, dayKey);
+    // Kechikkanlar TEPADA — kassir avval qarzni yopsin.
+    rows.sort((a, b) => (a.overdue === b.overdue ? 0 : a.overdue ? -1 : 1));
+
+    // BUGUN BERILGANLAR — «Berdim» bosilgach qator ro'yxatdan yo'qoladi
+    // (qoldiq kamaydi) va kassir «kimga berdim?» ni hech qayerda ko'rmasdi.
+    const dayStart = businessDayEdge(dayKey, 'start');
+    const dayEnd = businessDayEdge(dayKey, 'end');
+    const paidTodayRows =
+      dayStart && dayEnd
+        ? await this.employeePaymentRepo.find({
+            where: { companyId, paidAt: Between(dayStart, dayEnd) },
+            relations: ['worker', 'recordedBy'],
+            order: { paidAt: 'DESC' },
+          })
+        : [];
+    const paidToday = paidTodayRows.map((p) => ({
+      id: p.id,
+      workerId: p.workerId,
+      workerName: p.worker?.fullName ?? '',
+      role: p.worker?.role ?? null,
+      amount: Number(p.amount).toFixed(2),
+      type: p.type,
+      paidAt: p.paidAt,
+      recordedByName: p.recordedBy?.fullName ?? null,
+    }));
     const due = rows.filter((r) => r.due);
     const overdue = rows.filter((r) => r.overdue);
 
     return {
       date: dayKey,
       schedule,
+      workRhythm: normalizeWorkRhythm(settings.workPayoutRhythm),
       rows,
       dueCount: due.length,
-      total: due.reduce((s, r) => s + Number(r.balance), 0).toFixed(2),
+      total: due.reduce((s, r) => s + Number(r.payable), 0).toFixed(2),
       overdueCount: overdue.length,
       overdueTotal: overdue
-        .reduce((s, r) => s + Number(r.balance), 0)
+        .reduce((s, r) => s + Number(r.payable), 0)
+        .toFixed(2),
+      // Jami — har qator BIR marta (kechikkan qator bugun ham to'lanadigan
+      // bo'lsa `total` va `overdueTotal` ikkalasida bor).
+      grandTotal: rows.reduce((s, r) => s + Number(r.payable), 0).toFixed(2),
+      paidToday,
+      paidTodayTotal: paidToday
+        .reduce((s, r) => s + Number(r.amount), 0)
         .toFixed(2),
     };
   }
 
   /**
-   * Qoldiqning qaysi qismi DAVR OXIRIDAN KEYIN to'plangan.
+   * Qoldiqning qaysi qismi HALI MUDDATI KELMAGAN — har qism o'z jadvali
+   * bilan (`payoutComponents`).
    *
-   * Kassir ekranidagi summa bitta raqam, lekin u ikki narsadan iborat:
-   * 5-oktabrda oylikchida sentabr okladi VA 1–5 oktabr uchun to'planib
-   * ulgurgani. Ilgari ularni ajratadigan hech narsa yo'q edi — kassir
-   * «sentabr uchun to'ladim» deb o'ylab, oktabr ulushini ham berib
-   * yuborardi.
+   * Kassir ekranidagi summa bitta qoldiq, lekin u bir necha narsadan
+   * iborat. 5-oktabrda oylik + ish xodimda: sentabr okladi (bugun
+   * beriladi), 1–5 oktabr oklad ulushi (keyingi oy), o'tgan hafta ish
+   * haqi (dushanba berilgan/beriladi) va shu hafta ish haqi (keyingi
+   * dushanba). Har qism uchun «davr oxiri» — o'sha qismning OXIRGI to'lov
+   * kunidagi davr chegarasi (`payoutPeriodEndDay`); undan keyin tushgani
+   * kutib turadi. Kunlik qismda kutiladigan narsa yo'q.
    *
-   * Davr oxiri ritmga qarab (`payoutPeriodEndDay`), shuning uchun
-   * hisob bir yo'la — har xil davr oxiri uchun bittadan (odatda ikkitadan
-   * oshmaydi: oylik va haftalik).
+   * - `payable` — BUGUN beriladigan summa: qoldiq − ikkala qismning
+   *   kutib turgan ulushi («Maosh berish», to'lov oynasi taklifi).
+   * - `nonAdvance` — AVANS chegarasi: qoldiq − faqat OKLADNING kutib
+   *   turgan ulushi. Ish haqi ishlab topilgan pul, uni jadvaldan oldin
+   *   berish avans EMAS; avans — faqat oklad to'lov kunidan oldin.
    *
-   * `includePaid = true` ATAYLAB: bu yerda QAT'IY oyna kerak. Oyna
-   * oxirgi muhrdan keyin yotadi, ya'ni u yerda to'langan ish yo'q.
+   * `includePaid = true` ATAYLAB: QAT'IY oyna kerak. Oyna oxirgi muhrdan
+   * keyin yotadi, ya'ni u yerda to'langan ish yo'q.
    */
-  private async withPayoutPeriodSplit<
-    T extends {
+  private async payoutSplit(
+    rows: {
       workerId: string;
-      rhythm: PayoutRhythm;
-      balance: string;
-      missedDay?: string | null;
-    },
-  >(rows: T[], dayKey: string) {
-    const endByWorker = new Map<string, string>();
+      components: PayoutComponent[];
+      balance: number;
+    }[],
+    dayKey: string,
+    schedule: PayoutSchedule,
+  ) {
+    // Qism → davr oxiri (kunlikda yo'q).
+    const endOf = new Map<
+      string,
+      Partial<Record<PayoutComponentKind, string>>
+    >();
     for (const r of rows) {
-      // Chegara TO'LANAYOTGAN to'lov kunidan hisoblanadi, bugundan emas.
-      // Kechikkan haftalik qatorda (dushanba o'tkazib yuborilgan,
-      // bugun chorshanba) «kechagacha» desak dushanba–seshanba kunlari
-      // davrdan tushib qolardi.
-      const end = payoutPeriodEndDay(r.rhythm, r.missedDay ?? dayKey);
-      if (end && end < dayKey) endByWorker.set(r.workerId, end);
+      const ends: Partial<Record<PayoutComponentKind, string>> = {};
+      for (const c of r.components) {
+        const last = lastPayoutDay(c.rhythm, dayKey, schedule);
+        const end = last ? payoutPeriodEndDay(c.rhythm, last) : null;
+        if (end && end < dayKey) ends[c.kind] = end;
+      }
+      endOf.set(r.workerId, ends);
     }
-    const earnedSince = new Map<string, number>();
-    const ends = new Set(endByWorker.values());
-    // Odatda ikkita davr oxiri bo'ladi (oylik va haftalik) — yuk bir
-    // marta o'qilib ikkalasiga ham uzatiladi.
+    // Davr oxirlari odatda ikkita (oy oxiri va hafta oxiri) — har biri
+    // uchun bitta hisob, korxona yuki bir marta.
+    const ends = new Set([...endOf.values()].flatMap((e) => Object.values(e)));
+    const earned = new Map<string, { base: number; work: number }>();
     const ctx = ends.size
       ? await this.loadPayContext(this.tenantService.requireCompanyId())
       : null;
     for (const end of ends) {
-      const ids = [...endByWorker.entries()]
-        .filter(([, e]) => e === end)
+      const ids = [...endOf.entries()]
+        .filter(([, e]) => e.base === end || e.work === end)
         .map(([id]) => id);
       const from = businessDayEdge(this.addDayKey(end, 1), 'start');
       const to = businessDayEdge(dayKey, 'end');
@@ -1785,25 +2325,43 @@ export class PayrollService {
       for (const row of await this.computeEmployeePay(from, to, true, ids, {
         ctx: ctx ?? undefined,
       })) {
-        earnedSince.set(
-          row.workerId,
-          roundMoney(row.baseAmount + row.variableAmount),
-        );
+        const e = endOf.get(row.workerId) ?? {};
+        const acc = earned.get(row.workerId) ?? { base: 0, work: 0 };
+        if (e.base === end) acc.base = roundMoney(row.baseAmount);
+        if (e.work === end) acc.work = roundMoney(row.variableAmount);
+        earned.set(row.workerId, acc);
       }
     }
-    return rows.map((r) => {
-      // QOLDIQDAN oshib ketmasin. Ishlab topilgani — YALPI summa, qoldiq
-      // esa undan berilgan pul ayirilgani: xodimga o'sha davr uchun
-      // allaqachon to'langan bo'lsa, «beriladi 100 000 · shundan
-      // 1 935 484 …» degan o'z-o'ziga zid qator chiqardi.
-      const balance = Math.max(0, Number(r.balance) || 0);
-      const earned = earnedSince.get(r.workerId) ?? 0;
-      return {
-        ...r,
-        periodEnd: endByWorker.get(r.workerId) ?? null,
-        earnedSincePeriodEnd: Math.min(earned, balance).toFixed(2),
-      };
-    });
+    return new Map(
+      rows.map((r) => {
+        const positive = Math.max(0, r.balance);
+        const held = earned.get(r.workerId) ?? { base: 0, work: 0 };
+        // QOLDIQDAN oshib ketmasin: kutib turgan ulush yalpi summa, qoldiq
+        // esa berilgan pul ayirilgani.
+        const payable = roundMoney(
+          Math.max(0, positive - Math.min(held.base + held.work, positive)),
+        );
+        // Avans — faqat OKLAD: «kunlik + ish» xodimning kunligi ham to'lov
+        // kunini kutadi, lekin u ishlab topilgan pul, avans emas.
+        const okladHeld = r.components.some(
+          (c) => c.kind === 'base' && c.wage === 'monthly',
+        )
+          ? held.base
+          : 0;
+        const nonAdvance = roundMoney(
+          Math.max(0, positive - Math.min(okladHeld, positive)),
+        );
+        return [
+          r.workerId,
+          {
+            payable,
+            nonAdvance,
+            held,
+            periodEnd: endOf.get(r.workerId) ?? {},
+          },
+        ];
+      }),
+    );
   }
 
   /** Bitta xodim hisobi tafsiloti: hisoblangan/berilgan/qoldiq + tranzaksiyalar. */
@@ -1849,7 +2407,7 @@ export class PayrollService {
         }),
         this.adjustmentRepo.find({
           where: { companyId, workerId },
-          relations: ['cancelledBy'],
+          relations: ['cancelledBy', 'recordedBy'],
           order: { recordedAt: 'DESC' },
         }),
       ]);
@@ -2073,6 +2631,210 @@ export class PayrollService {
   }
 
   /**
+   * Rag'bat mukofoti qatorining TAFSILOTI (hisob tarixida ochilganda):
+   * qoida, kun natijasi (jamoa hajmi, pog'ona, minimum) va xodimning o'sha
+   * kuni yuvgan gilamlari. Gilamlar rag'bat hisobi bilan BIR qoidada
+   * tanlanadi (`IncentivesService.contributions`): yuvuvchi, `counted`,
+   * m² xizmat, o'sha biznes kuni — aks holda ro'yxat yig'indisi hajmga
+   * to'g'ri kelmasdi. Hisob mukofot yozilgan paytdagi (`incentive_awards`)
+   * qiymatlardan — keyingi o'zgarishlar o'tgan kunni qayta yozmaydi.
+   */
+  /**
+   * Mukofot/jarima qatorlarining MANBASI — buyurtma, buyum va qayta
+   * yuvishda ish yozuvi (`penaltyAdjustmentId` / `payReversalAdjustmentId`).
+   * Bitta so'rovlar to'plami bilan, qator soniga bog'liq emas.
+   */
+  private async adjustmentDetails(
+    companyId: string,
+    adjustments: PayrollAdjustment[],
+  ): Promise<Map<string, AdjustmentRowDetail>> {
+    const out = new Map<string, AdjustmentRowDetail>();
+    if (!adjustments.length) return out;
+    const m = this.dataSource.manager;
+    const ids = adjustments.map((a) => a.id);
+    const logs = await m.find(OrderItemWorkLog, {
+      where: [
+        { companyId, penaltyAdjustmentId: In(ids) },
+        { companyId, payReversalAdjustmentId: In(ids) },
+      ],
+      relations: ['returnedBy'],
+    });
+    const logByAdj = new Map<string, OrderItemWorkLog>();
+    for (const l of logs) {
+      if (l.penaltyAdjustmentId) logByAdj.set(l.penaltyAdjustmentId, l);
+      if (l.payReversalAdjustmentId) logByAdj.set(l.payReversalAdjustmentId, l);
+    }
+    const itemIds = [
+      ...new Set(
+        [
+          ...adjustments.map((a) => a.orderItemId),
+          ...logs.map((l) => l.orderItemId),
+        ].filter((x): x is string => !!x),
+      ),
+    ];
+    const items = itemIds.length
+      ? await m.find(OrderItem, {
+          where: { companyId, id: In(itemIds) },
+          relations: ['service'],
+        })
+      : [];
+    const itemById = new Map(items.map((i) => [i.id, i]));
+    const orderIds = [
+      ...new Set(
+        [
+          ...adjustments.map((a) => a.orderId),
+          ...items.map((i) => i.orderId),
+        ].filter((x): x is string => !!x),
+      ),
+    ];
+    const orders = orderIds.length
+      ? await m.find(Order, {
+          where: { companyId, id: In(orderIds) },
+          select: ['id', 'orderNumber'],
+        })
+      : [];
+    const orderById = new Map(orders.map((o) => [o.id, o]));
+
+    for (const a of adjustments) {
+      const log = logByAdj.get(a.id) ?? null;
+      const item = itemById.get(a.orderItemId ?? log?.orderItemId ?? '') ?? null;
+      const order = orderById.get(a.orderId ?? item?.orderId ?? '') ?? null;
+      if (!log && !item && !order && !a.recordedBy && !a.lossCaseId) continue;
+      const measure = item?.service ? this.logMeasure(item) : null;
+      out.set(a.id, {
+        recordedBy: a.recordedBy?.fullName ?? null,
+        order: order ? { id: order.id, number: order.orderNumber } : null,
+        item: item
+          ? {
+              code: item.shortId ?? null,
+              service: item.service?.name ?? null,
+              unit: item.service?.unitType ?? null,
+              measure,
+            }
+          : null,
+        rewash: log
+          ? {
+              kind:
+                log.payReversalAdjustmentId === a.id ? 'payback' : 'penalty',
+              role: log.role,
+              workedAt: log.completedAt ? log.completedAt.toISOString() : null,
+              returnedAt: log.returnedAt ? log.returnedAt.toISOString() : null,
+              returnedBy: log.returnedBy?.fullName ?? null,
+              returnedByRole: log.returnedByRole ?? null,
+              byClient: this.isClientRewashReturn(log.returnedByRole ?? null),
+              category: log.rewashCategory ?? null,
+              extraCategories: log.rewashExtraCategories ?? [],
+              reason: log.rewashReason?.trim() || null,
+              measure,
+              unitRate: log.unitRate != null ? Number(log.unitRate) : null,
+              share: log.share != null ? Number(log.share) : null,
+            }
+          : null,
+        lossCaseId: a.lossCaseId ?? null,
+      });
+    }
+    return out;
+  }
+
+  private async incentiveDetails(
+    companyId: string,
+    workerId: string,
+    adjustments: PayrollAdjustment[],
+  ): Promise<Map<string, IncentiveRowDetail>> {
+    const out = new Map<string, IncentiveRowDetail>();
+    const linked = adjustments.filter((a) => a.incentiveAwardId);
+    if (!linked.length) return out;
+    const m = this.dataSource.manager;
+    const awards = await m.find(IncentiveAward, {
+      where: {
+        companyId,
+        id: In(linked.map((a) => a.incentiveAwardId!)),
+      },
+    });
+    if (!awards.length) return out;
+    const [days, rules] = await Promise.all([
+      m.find(IncentiveDay, {
+        where: { companyId, id: In([...new Set(awards.map((a) => a.dayId))]) },
+      }),
+      m.find(IncentiveRule, {
+        where: { companyId, id: In([...new Set(awards.map((a) => a.ruleId))]) },
+      }),
+    ]);
+    const dayById = new Map(days.map((d) => [d.id, d]));
+    const ruleById = new Map(rules.map((r) => [r.id, r]));
+    const num = (v: unknown) => Math.round((Number(v) || 0) * 100) / 100;
+
+    for (const adj of linked) {
+      const award = awards.find((a) => a.id === adj.incentiveAwardId);
+      if (!award) continue;
+      const day = dayById.get(award.dayId);
+      const dayKey = String(award.dayKey).slice(0, 10);
+      const start = businessDayEdge(dayKey, 'start');
+      const end = businessDayEdge(dayKey, 'end');
+      const items =
+        start && end
+          ? await m
+              .createQueryBuilder(OrderItemWorkLog, 'log')
+              .innerJoin(OrderItem, 'item', 'item.id = log.orderItemId')
+              .innerJoin(Service, 'svc', 'svc.id = item.serviceId')
+              .innerJoin(Order, 'ord', 'ord.id = log.orderId')
+              .select('ord.id', 'orderId')
+              .addSelect('ord.orderNumber', 'orderNumber')
+              .addSelect('item.shortId', 'itemCode')
+              .addSelect('svc.name', 'service')
+              .addSelect('item.area', 'area')
+              .addSelect('log.share', 'share')
+              .where('log.companyId = :companyId', { companyId })
+              .andWhere('log.workerId = :workerId', { workerId })
+              .andWhere('log.role = :washer', { washer: WorkLogRole.WASHER })
+              .andWhere('log.status = :counted', {
+                counted: WorkLogStatus.COUNTED,
+              })
+              .andWhere('svc.unitType = :sqm', {
+                sqm: ServiceUnitType.SQ_METER,
+              })
+              .andWhere(
+                'log.completedAt >= :start AND log.completedAt <= :end',
+                {
+                  start,
+                  end,
+                },
+              )
+              .orderBy('log.completedAt', 'ASC')
+              .getRawMany<{
+                orderId: string;
+                orderNumber: number;
+                itemCode: string | null;
+                service: string;
+                area: string | null;
+                share: string;
+              }>()
+          : [];
+      out.set(adj.id, {
+        rule: ruleById.get(award.ruleId)?.name ?? null,
+        dayKey,
+        measure: num(award.measure),
+        rate: num(award.rewardRate),
+        amount: num(award.amount),
+        teamTotal: day ? num(day.teamTotal) : null,
+        tier: day?.tierThreshold != null ? num(day.tierThreshold) : null,
+        minimum: day ? num(day.minimum) : null,
+        contributors: day?.contributors ?? null,
+        items: items.map((r) => ({
+          orderId: r.orderId,
+          orderNumber: Number(r.orderNumber),
+          itemCode: r.itemCode,
+          service: r.service,
+          area: num(r.area),
+          share: num(r.share),
+          measure: num((Number(r.area) || 0) * (Number(r.share) || 0)),
+        })),
+      });
+    }
+    return out;
+  }
+
+  /**
    * Xodim hisobining OYLIK KO'CHIRMASI — kunma-kun: ish, mukofot, jarima,
    * qaytariladigan xarajat va berilgan pul, har kun oxiridagi qoldiq bilan.
    * Qoldiq `getAccount` bilan so'mma-so'm bir xil (`account-statement.ts`).
@@ -2080,10 +2842,6 @@ export class PayrollService {
   async getStatement(workerId: string, month?: string) {
     const todayKey = this.businessDayKey(new Date());
     const currentMonth = todayKey.slice(0, 7);
-    let target =
-      month === 'all' || (month && /^\d{4}-\d{2}$/.test(month)) ? month : currentMonth;
-    if (target !== 'all' && target > currentMonth) target = currentMonth;
-    const monthStart = `${target}-01`;
 
     const {
       view,
@@ -2099,41 +2857,103 @@ export class PayrollService {
     const companyId = this.tenantService.requireCompanyId();
 
     const openFromKey = open ? this.businessDayKey(open.from) : null;
-    const since = target === 'all' ? null : monthStart;
+    // Davr: haftalik jadvalda — to'lov davri, aks holda oy
+    // (`resolveViewPeriod`). Chegara xodimning ENG ESKI oyi.
+    const spansEarly = await this.employmentSpansOf({ ...worker, companyId });
+    const firstMonthEarly = [
+      firstStartedOn(spansEarly) ?? this.businessDayKey(worker.createdAt),
+      this.businessDayKey(worker.createdAt),
+    ]
+      .sort()[0]
+      .slice(0, 7);
+    const pv = await this.resolveViewPeriod(month, firstMonthEarly);
+    const target = pv.key;
+    const since = pv.kind === 'all' ? null : pv.from;
 
     // Tugma (o'chirish / bekor qilish) SERVERDA hal qilinadi.
     const removalById = new Map<string, unknown>();
     for (const a of adjustments) {
-      removalById.set(a.id, await this.adjustmentRemovalOf(companyId, a, openFromKey));
+      removalById.set(
+        a.id,
+        await this.adjustmentRemovalOf(companyId, a, openFromKey),
+      );
     }
     const adjById = new Map(adjustments.map((a) => [a.id, a]));
+    // Rag'bat qatorining tafsiloti — jamoa natijasi va shu kuni yuvganlari.
+    const incentiveByAdj = await this.incentiveDetails(
+      companyId,
+      workerId,
+      adjustments,
+    );
+    // Mukofot/jarima manbasi — buyum, qayta yuvish, kim yozgan.
+    const detailByAdj = await this.adjustmentDetails(companyId, adjustments);
     const payById = new Map(payments.map((p) => [p.id, p]));
     const expById = new Map(employeeExpenses.map((e) => [e.id, e]));
+    // Qaytarish taqsimoti tartibi (`ExpenseReimbursementService.reallocate`):
+    // spent_at, created_at. Har qatorga — undan oldingi va o'zining qolgan
+    // summasi yig'indisi, ya'ni «shu xarajat yopilishi uchun qancha».
+    const reimburseToCloseById = new Map<string, number>();
+    {
+      let running = 0;
+      for (const e of [...employeeExpenses].sort(
+        (a, b) =>
+          new Date(a.spentAt).getTime() - new Date(b.spentAt).getTime() ||
+          new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+      )) {
+        const due = Math.max(0, remainingDue(e));
+        running += due;
+        if (due > 0.009) reimburseToCloseById.set(e.id, roundMoney(running));
+      }
+    }
 
     const events: StatementEvent[] = [
-      ...ledgerEvents(this.ledgerInput(adjustments, payments, employeeExpenses), {
-        adjustment: (id) => {
-          const a = adjById.get(id)!;
-          return {
-            note: a.note,
-            penaltyType: a.penaltyType ?? null,
-            removal: removalById.get(id),
-            cancelledAt: a.cancelledAt ?? null,
-          };
+      ...ledgerEvents(
+        this.ledgerInput(adjustments, payments, employeeExpenses),
+        {
+          adjustment: (id) => {
+            const a = adjById.get(id)!;
+            return {
+              note: a.note,
+              penaltyType: a.penaltyType ?? null,
+              // Rag'bat — tizim yozgan mukofot: ekranda «Mukofot» emas,
+              // «Rag'bat» (jamoaning kunlik natijasi).
+              incentive: a.incentiveAwardId
+                ? (incentiveByAdj.get(a.id) ?? { rule: null })
+                : null,
+              removal: removalById.get(id),
+              cancelledAt: a.cancelledAt ?? null,
+              detail: detailByAdj.get(a.id) ?? null,
+            };
+          },
+          cancellation: (id) => {
+            const a = adjById.get(id)!;
+            return {
+              note: a.note,
+              reason: a.cancelReason,
+              by: a.cancelledBy?.fullName ?? null,
+            };
+          },
+          payment: (id) => {
+            const p = payById.get(id)!;
+            return {
+              note: p.note,
+              paymentType: p.type,
+              by: p.recordedBy?.fullName ?? null,
+            };
+          },
+          expense: (id) => {
+            const e = expById.get(id)!;
+            return {
+              note: e.note,
+              category: e.category,
+              remainingDue: roundMoney(remainingDue(e)),
+              // Qatordagi «Qaytarish» — SHU xarajatni yopadigan summa
+              // (qaytarish eng eskisidan taqsimlanadi, `reimburseToCloseById`).
+              reimburseToClose: reimburseToCloseById.get(id) ?? 0,
+            };
+          },
         },
-        cancellation: (id) => {
-          const a = adjById.get(id)!;
-          return { note: a.note, reason: a.cancelReason, by: a.cancelledBy?.fullName ?? null };
-        },
-        payment: (id) => {
-          const p = payById.get(id)!;
-          return { note: p.note, paymentType: p.type, by: p.recordedBy?.fullName ?? null };
-        },
-        expense: (id) => {
-          const e = expById.get(id)!;
-          return { note: e.note, category: e.category, remainingDue: roundMoney(remainingDue(e)) };
-        },
-      }),
+      ),
       ...((
         await this.earningEventsFor(
           [workerId],
@@ -2145,7 +2965,10 @@ export class PayrollService {
       ).get(workerId) ?? []),
     ];
 
+    const spans = await this.employmentSpansOf({ ...worker, companyId });
     const firstMonth = [
+      // Ishga kirgan kun tizimga kiritilgan kundan OLDIN bo'lishi mumkin.
+      firstStartedOn(spans) ?? this.businessDayKey(worker.createdAt),
       this.businessDayKey(worker.createdAt),
       ...events.map((e) => e.day),
       ...finalizedEntries
@@ -2158,14 +2981,20 @@ export class PayrollService {
     // «Hammasi» — kunlar emas, OYLAR jadvali (har oy bitta qator); oyni
     // bosish o'sha oyning kunma-kun tarixini ochadi.
     const statement =
-      target === 'all'
+      pv.kind === 'all'
         ? {
             month: 'all',
             ...summarizePeriod(balance, events, null, todayKey),
             days: [],
             months: summarizeMonths(balance, events, firstMonth, currentMonth),
           }
-        : buildAccountStatement({ balance, month: target, events });
+        : buildStatementRange({
+            balance,
+            key: target,
+            from: pv.from!,
+            to: pv.to,
+            events,
+          });
 
     return {
       workerId: view.workerId,
@@ -2173,8 +3002,14 @@ export class PayrollService {
       role: view.role,
       // Faqat joriy oyda: bu «hozir qo'lda nima bor» degan savol.
       pendingWork:
-        target === currentMonth ? await this.pendingWorkOf(workerId) : null,
-      payout: await this.payoutScheduleOf(workerId, todayKey),
+        target === pv.current ? await this.pendingWorkOf(workerId) : null,
+      payout: await this.payoutWithForecast(
+        workerId,
+        todayKey,
+        Number(view.balance),
+      ),
+      // Ishdan ketgan bo'lsa oxirgi ish kuni — qoldiq YAKUNIY hisob.
+      leftOn: leftOnOf(spans),
       balance: Number(view.balance),
       reimbursable: Number(view.reimbursable),
       // Eng eski oy: xodim qo'shilgan oy YOKI eng eski yozuv (tizimga
@@ -2182,6 +3017,9 @@ export class PayrollService {
       // mumkin) — aks holda o'sha oylarga o'tib bo'lmasdi.
       firstMonth,
       currentMonth,
+      // Ko'rinayotgan davr — hafta (to'lov davri) yoki oy; navigatsiya
+      // tugmalari shu yerdan (`prev`/`next`), joriysi `current`.
+      period: pv,
       ...statement,
     };
   }
@@ -2214,7 +3052,10 @@ export class PayrollService {
     const rates = this.resolveRates(worker, settings, plan);
     if (!rates.workRatesEnabled) return empty;
 
-    const done = [OrderLifecycleStatus.COMPLETED, OrderLifecycleStatus.CANCELLED];
+    const done = [
+      OrderLifecycleStatus.COMPLETED,
+      OrderLifecycleStatus.CANCELLED,
+    ];
     const byOrder = new Map<string, PendingWorkOrder>();
     const add = (
       order: Order,
@@ -2250,50 +3091,10 @@ export class PayrollService {
       byOrder.set(order.id, row);
     };
 
-    // Sex ishi — yuvish/qadoqlash yakunlangan, buyurtma hali ochiq.
-    const logs = await this.workLogRepo
-      .createQueryBuilder('log')
-      .innerJoin(Order, 'ord', 'ord.id = log.orderId')
-      .where('log.companyId = :companyId', { companyId })
-      .andWhere('log.workerId = :workerId', { workerId })
-      .andWhere('log.status = :counted', { counted: WorkLogStatus.COUNTED })
-      .andWhere('log.paidAt IS NULL')
-      .andWhere('ord.status NOT IN (:...done)', { done })
-      .getMany();
-    if (logs.length) {
-      const items = await this.itemRepo.find({
-        where: { id: In([...new Set(logs.map((l) => l.orderItemId))]), companyId },
-        relations: ['service', 'order'],
-      });
-      const itemById = new Map(items.map((i) => [i.id, i]));
-      for (const log of logs) {
-        const item = itemById.get(log.orderItemId);
-        if (!item?.service || !item.order) continue;
-        const share = Number(log.share) || 0;
-        const { measure, earned, unitRate, percent, base } =
-          this.logMeasureAndEarn(item, rates, log.role, log);
-        add(
-          item.order,
-          {
-            role: log.role as WorkLineRole,
-            service: item.service.name,
-            unit: item.service.unitType,
-            measure: measure * share,
-          },
-          earned * share,
-          {
-            itemCode: item.shortId ?? null,
-            measure,
-            share,
-            unitRate,
-            percent,
-            base: base ?? null,
-            ...this.itemDims(item),
-            completedAt: log.completedAt ?? null,
-          },
-        );
-      }
-    }
+    // Sex ishi bu yerda YO'Q: u ish tugagan kuni hisobga tushadi
+    // (`computeEmployeePay`), buyurtma yakunlanishini kutmaydi. «Kutilmoqda»
+    // faqat buyurtma SUMMASIDAN hisoblanadigan haq uchun — haydovchi foizi
+    // va operator komissiyasi: summa buyurtma yopilganda aniq bo'ladi.
 
     const [pickups, deliveries, operated] = await Promise.all([
       this.orderRepo.find({
@@ -2329,7 +3130,16 @@ export class PayrollService {
           ? Number(o.driverPickupPercent)
           : rates.driverPickupPercent;
       if (pct > 0) {
-        add(o, { role: 'pickup', service: null, unit: null, measure: 0 }, ((Number(o.totalAmount) || 0) * pct) / 100, { percent: pct, base: Number(o.totalAmount) || 0, eventAt: o.pickedUpAt ?? null });
+        add(
+          o,
+          { role: 'pickup', service: null, unit: null, measure: 0 },
+          ((Number(o.totalAmount) || 0) * pct) / 100,
+          {
+            percent: pct,
+            base: Number(o.totalAmount) || 0,
+            eventAt: o.pickedUpAt ?? null,
+          },
+        );
       }
     }
     for (const o of deliveries) {
@@ -2338,7 +3148,16 @@ export class PayrollService {
           ? Number(o.driverDeliveryPercent)
           : rates.driverDeliveryPercent;
       if (pct > 0) {
-        add(o, { role: 'delivery', service: null, unit: null, measure: 0 }, ((Number(o.totalAmount) || 0) * pct) / 100, { percent: pct, base: Number(o.totalAmount) || 0, eventAt: o.workshopReleasedAt ?? null });
+        add(
+          o,
+          { role: 'delivery', service: null, unit: null, measure: 0 },
+          ((Number(o.totalAmount) || 0) * pct) / 100,
+          {
+            percent: pct,
+            base: Number(o.totalAmount) || 0,
+            eventAt: o.workshopReleasedAt ?? null,
+          },
+        );
       }
     }
     for (const o of operated) {
@@ -2347,7 +3166,9 @@ export class PayrollService {
           ? Number(o.operatorCommissionPercent)
           : rates.operatorCommissionPercent;
       const perOrder =
-        o.operatorPerOrder != null ? Number(o.operatorPerOrder) : rates.operatorPerOrder;
+        o.operatorPerOrder != null
+          ? Number(o.operatorPerOrder)
+          : rates.operatorPerOrder;
       const minAmount =
         o.operatorMinOrderAmount != null
           ? Number(o.operatorMinOrderAmount)
@@ -2357,7 +3178,17 @@ export class PayrollService {
       // Minimal summa hali yetmagan bo'lishi mumkin (buyum o'lchanmagan) —
       // yakunda o'tmasa haq umuman bo'lmaydi, shuning uchun va'da qilinmaydi.
       if (minAmount > 0 && total < minAmount) continue;
-      add(o, { role: 'operator', service: null, unit: null, measure: 0 }, (total * pct) / 100 + perOrder, { percent: pct, base: total, perOrder: perOrder > 0 ? perOrder : null, eventAt: o.createdAt ?? null });
+      add(
+        o,
+        { role: 'operator', service: null, unit: null, measure: 0 },
+        (total * pct) / 100 + perOrder,
+        {
+          percent: pct,
+          base: total,
+          perOrder: perOrder > 0 ? perOrder : null,
+          eventAt: o.createdAt ?? null,
+        },
+      );
     }
 
     const orders = [...byOrder.values()]
@@ -2379,30 +3210,189 @@ export class PayrollService {
    * avval shuni bilishi kerak. Server hisoblaydi — xodimning o'z sahifasi
    * korxona to'lov sozlamasini o'qiy olmaydi.
    */
+  /**
+   * Jadval + oylikchida «to'lov kuni qancha beriladi» TAXMINI.
+   *
+   * Qoldiq jonli: oklad kunma-kun to'planadi, shuning uchun oy o'rtasida
+   * katta raqam «bugungacha ishlab topilgan» pul. To'lov kuni esa O'TGAN
+   * oy uchun beriladi — ya'ni kassir va xodim «5-oktabrda qancha?» degan
+   * savolga javobni o'zi hisoblashi kerak edi. Taxmin = qoldiq + davr
+   * oxirigacha (`payoutPeriodEndDay`) qolgan oklad ulushi.
+   *
+   * Faqat OKLAD qo'shiladi: o'zgaruvchi haq, mukofot, jarima va avans
+   * oldindan noma'lum — shuning uchun ekranda «taxminan». Davr oxiri
+   * bugun yoki o'tgan bo'lsa (to'lov kuni keldi) taxmin YO'Q: qoldiqning
+   * o'zi javob, bo'linishni «Maosh berish» ko'rsatadi.
+   */
+  private async payoutWithForecast(
+    workerId: string,
+    todayKey: string,
+    balance: number,
+  ) {
+    const schedule = await this.payoutScheduleOf(workerId, todayKey);
+    if (!schedule) return schedule;
+    // BUGUN beriladigan summa — har qism o'z jadvali bilan (`payoutSplit`):
+    // to'lov oynasi shuni taklif qiladi, ortig'i — muddatidan oldin.
+    const split = (
+      await this.payoutSplit(
+        [{ workerId, components: schedule.components, balance }],
+        todayKey,
+        normalizePayoutSchedule({
+          weekday: schedule.weekday,
+          dayOfMonth: schedule.dayOfMonth,
+        }),
+      )
+    ).get(workerId);
+    const payable = split?.payable ?? Math.max(0, balance);
+    if (!schedule.salaried) return { ...schedule, payable };
+    // «Oylik» deb hozir qancha berilsa bo'ladi — undan ortig'i avans
+    // bo'lib yoziladi (`recordPayment`). Ekran shu bilan taklif qiladi.
+    const dueWorker = await this.userRepo.findOne({
+      where: { id: workerId, companyId: this.tenantService.requireCompanyId() },
+    });
+    const due = dueWorker
+      ? await this.salariedPayoutDue(dueWorker, todayKey, balance)
+      : null;
+    const payout = { ...schedule, payable, due: due?.due ?? null };
+    if (!payout.nextDay) return payout;
+    const periodEnd = payoutPeriodEndDay(payout.rhythm, payout.nextDay);
+    if (!periodEnd || periodEnd <= todayKey) return payout;
+
+    const companyId = this.tenantService.requireCompanyId();
+    const [worker, settings, plan, timeline] = await Promise.all([
+      this.userRepo.findOne({ where: { id: workerId, companyId } }),
+      this.getSettings(),
+      this.planRepo.findOne({ where: { companyId, workerId } }),
+      this.baseRateRepo.find({
+        where: { companyId, workerId },
+        order: { effectiveFrom: 'ASC' },
+      }),
+    ]);
+    if (!worker) return payout;
+    // Ish davri — `computeEmployeePay` bilan bir xil chegara.
+    const spans = await this.employmentSpansOf(worker);
+    const days = this.dayKeysBetween(
+      this.addDayKey(todayKey, 1),
+      periodEnd,
+    ).filter((key) => isEmployedOn(spans, key));
+    const base = this.computeBaseWithHistory({
+      rates: this.resolveRates(worker, settings, plan),
+      timeline,
+      periodDayKeys: days,
+      workDayKeys: new Set<string>(),
+      from: new Date(),
+      to: new Date(),
+    });
+    return {
+      ...payout,
+      periodEnd,
+      forecast: roundMoney(balance + base.amount),
+    };
+  }
+
+  /**
+   * Oylikchiga «Oylik» deb HOZIR beriladigan summa — oxirgi to'lov kuni
+   * to'lanadigan davr (o'tgan oy) uchun qolgan pul.
+   *
+   * = qoldiq − davr oxiridan KEYIN ishlab topilgani. 5-oktabrda: sentabr
+   * uchun qolgani; 1–5 oktabr ulushi esa keyingi to'lov kunigacha hisobda
+   * turadi. To'lov kunidan oldin (24-sentabr) davr oxiri 31-avgust, ya'ni
+   * odatda 0 — bu paytda berilgan pul avans. Sentabr to'langandan keyin
+   * (6-oktabr) ham 0 bo'ladi: qoldiqda faqat oktabr kunlari qolgan.
+   *
+   * Hisob «Maosh berish» dagi bo'linish bilan bir xil
+   * (`withPayoutPeriodSplit`): `includePaid = true`, qat'iy oyna.
+   * Oylikchi bo'lmasa `null` — kunlik va «faqat ish» xodimning qoldig'i
+   * ishlab topilgan pul, u yerda avans yo'q.
+   */
+  private async salariedPayoutDue(
+    worker: User,
+    todayKey: string,
+    balance: number,
+  ): Promise<{ due: number; periodEnd: string; final?: boolean } | null> {
+    const [settings, plan] = await Promise.all([
+      this.getSettings(),
+      this.planRepo.findOne({
+        where: { companyId: worker.companyId, workerId: worker.id },
+      }),
+    ]);
+    const wageType = this.resolveRates(worker, settings, plan).wageType;
+    if (wageType !== WageType.MONTHLY) return null;
+    // Ishdan ketgan — butun qoldiq YAKUNIY hisob va hozir beriladi: to'lov
+    // kunini kutish ham, ortig'ini avansga bo'lish ham ma'nosiz (oylik
+    // qolmagan, avans ushlab qolinadigan joy yo'q).
+    const leftOn = leftOnOf(await this.employmentSpansOf(worker));
+    if (leftOn) {
+      return {
+        due: roundMoney(Math.max(0, balance)),
+        periodEnd: leftOn,
+        final: true,
+      };
+    }
+    // Avans chegarasi — faqat OKLADNING hali muddati kelmagan ulushi
+    // (`payoutSplit.nonAdvance`). Ish haqi ishlab topilgan pul: dushanba
+    // berilgan ish haqi avans emas.
+    const rates = this.resolveRates(worker, settings, plan);
+    const split = (
+      await this.payoutSplit(
+        [
+          {
+            workerId: worker.id,
+            components: payoutComponents({
+              wageType,
+              workRatesEnabled: rates.workRatesEnabled,
+              workRhythm: settings.workPayoutRhythm,
+            }),
+            balance,
+          },
+        ],
+        todayKey,
+        normalizePayoutSchedule({
+          weekday: settings.payoutWeekday,
+          dayOfMonth: settings.payoutDay,
+        }),
+      )
+    ).get(worker.id);
+    const periodEnd = split?.periodEnd.base;
+    if (!split || !periodEnd) return null;
+    return { due: split.nonAdvance, periodEnd };
+  }
+
   private async payoutScheduleOf(workerId: string, todayKey: string) {
     const companyId = this.tenantService.requireCompanyId();
-    const worker = await this.userRepo.findOne({ where: { id: workerId, companyId } });
+    const worker = await this.userRepo.findOne({
+      where: { id: workerId, companyId },
+    });
     if (!worker) return null;
     const [settings, plan] = await Promise.all([
       this.getSettings(),
       this.planRepo.findOne({ where: { companyId, workerId } }),
     ]);
-    const wageType = this.resolveRates(worker, settings, plan).wageType;
+    const rates = this.resolveRates(worker, settings, plan);
+    const wageType = rates.wageType;
     const rhythm = resolvePayoutRhythm({
       wageType,
-      workOnlyRhythm: settings.workOnlyPayoutRhythm,
+      workRatesEnabled: rates.workRatesEnabled,
+      workRhythm: settings.workPayoutRhythm,
     });
     const schedule = normalizePayoutSchedule({
       weekday: settings.payoutWeekday,
       dayOfMonth: settings.payoutDay,
     });
-    let nextDay: string | null = null;
-    for (let i = 0, k = todayKey; i < 400; i += 1, k = this.addDayKey(k, 1)) {
-      if (isPayoutDue(rhythm, k, schedule)) {
-        nextDay = k;
-        break;
+    const nextOf = (r: typeof rhythm) => {
+      for (let i = 0, k = todayKey; i < 400; i += 1, k = this.addDayKey(k, 1)) {
+        if (isPayoutDue(r, k, schedule)) return k;
       }
-    }
+      return null;
+    };
+    const nextDay = nextOf(rhythm);
+    // QISMLAR — oylik + ish xodimda ikki jadval: «Oylik: 5 oktabr · Ish
+    // haqi: har dushanba». Bitta sana ish haqi qachon tushishini aytmasdi.
+    const components = payoutComponents({
+      wageType,
+      workRatesEnabled: rates.workRatesEnabled,
+      workRhythm: settings.workPayoutRhythm,
+    }).map((c) => ({ ...c, nextDay: nextOf(c.rhythm) }));
     // Jadval kunlari ham — ekran «Har hafta · dushanba» deb yozsin (xodim
     // korxona sozlamasini o'zi o'qiy olmaydi).
     return {
@@ -2412,6 +3402,7 @@ export class PayrollService {
       // topilgan pul — uni haftalik jadvaldan oldin berish avans EMAS.
       salaried: wageType === WageType.MONTHLY,
       nextDay,
+      components,
       weekday: schedule.weekday,
       dayOfMonth: schedule.dayOfMonth,
     };
@@ -2429,7 +3420,8 @@ export class PayrollService {
 
   /** Buyum o'lchami — tafsilot jadvali uchun («3 m × 4 m = 12 m²»). */
   private itemDims(item: OrderItem) {
-    const n = (v: unknown) => (v == null || v === '' ? null : Number(v) || null);
+    const n = (v: unknown) =>
+      v == null || v === '' ? null : Number(v) || null;
     return {
       itemId: item.id,
       width: n(item.width),
@@ -2490,7 +3482,9 @@ export class PayrollService {
     pendingRows: Map<string, EmployeePay>,
   ): Promise<Map<string, StatementEvent[]>> {
     const wanted = new Set(workerIds);
-    const out = new Map<string, StatementEvent[]>(workerIds.map((id) => [id, []]));
+    const out = new Map<string, StatementEvent[]>(
+      workerIds.map((id) => [id, []]),
+    );
 
     // Guruhlash VARAQA bo'yicha emas, DAVR bo'yicha.
     //
@@ -2533,16 +3527,32 @@ export class PayrollService {
       const rowByWorker = new Map(rows.map((r) => [r.workerId, r]));
       for (const entry of slot.entries) {
         const row = rowByWorker.get(entry.workerId) ?? null;
-        out.get(entry.workerId)!.push(
-          ...reconcileEvents(this.earningEvents(row), Number(entry.earnedAmount), toKey, 'sealed'),
-        );
+        out
+          .get(entry.workerId)!
+          .push(
+            ...reconcileEvents(
+              this.earningEvents(row),
+              Number(entry.earnedAmount),
+              toKey,
+              'sealed',
+            ),
+          );
       }
     }
     if (open) {
       const toKey = this.businessDayKey(open.to);
       for (const id of workerIds) {
         const row = pendingRows.get(id) ?? null;
-        out.get(id)!.push(...reconcileEvents(this.earningEvents(row), row?.earned ?? 0, toKey, 'other'));
+        out
+          .get(id)!
+          .push(
+            ...reconcileEvents(
+              this.earningEvents(row),
+              row?.earned ?? 0,
+              toKey,
+              'other',
+            ),
+          );
       }
     }
     return out;
@@ -2562,6 +3572,8 @@ export class PayrollService {
           day,
           amount: roundMoney(d.dailyBase),
           dailyRate: d.dailyRate,
+          // «Har kuni» — ish bo'lmasa ham yozilgan kun (qator nomi boshqa).
+          dailyFixed: (d.dailyFixed ?? 0) > 0,
         });
       }
       const amount = roundMoney(d.variable);
@@ -2582,8 +3594,14 @@ export class PayrollService {
             id,
             number: r.number,
             amount: roundMoney(r.amount),
-            lines: r.lines.map((l) => ({ ...l, measure: roundMoney(l.measure) })),
-            details: r.details.map((x) => ({ ...x, amount: roundMoney(x.amount) })),
+            lines: r.lines.map((l) => ({
+              ...l,
+              measure: roundMoney(l.measure),
+            })),
+            details: r.details.map((x) => ({
+              ...x,
+              amount: roundMoney(x.amount),
+            })),
             status: r.status ?? null,
             orderTotal: r.orderTotal ?? null,
           }))
@@ -2596,7 +3614,8 @@ export class PayrollService {
     // oxiridagi qoldiq esa maoshsiz chiqardi. Ekran ulushlarni oy boshida
     // bitta blokka yig'adi (segment `from/to` bo'yicha).
     for (const seg of row.baseSegments ?? []) {
-      if (seg.wageType !== WageType.MONTHLY || Number(seg.amount) <= 0) continue;
+      if (seg.wageType !== WageType.MONTHLY || Number(seg.amount) <= 0)
+        continue;
       const total = Number(seg.amount);
       const days = this.dayKeysBetween(seg.from, seg.to);
       const share = Math.floor(total / days.length);
@@ -2605,7 +3624,10 @@ export class PayrollService {
           kind: 'salary',
           day,
           // Qoldiq oxirgi kunga — ulushlar yig'indisi bo'lakka AYNAN teng.
-          amount: i === days.length - 1 ? roundMoney(total - share * (days.length - 1)) : share,
+          amount:
+            i === days.length - 1
+              ? roundMoney(total - share * (days.length - 1))
+              : share,
           from: seg.from,
           to: seg.to,
           days: seg.days,
@@ -2615,200 +3637,6 @@ export class PayrollService {
       });
     }
     return out.sort((a, b) => (a.day < b.day ? -1 : 1));
-  }
-
-  /**
-   * Xodimning barcha jarimalari — kechish majburiyati, qayta yuvish, qo‘lda.
-   * Oxirgi 24 oy oralig‘idagi qayta yuvishlar; majburiyat/qo‘lda — limitsub.
-   */
-  async getMyPenalties(workerId: string) {
-    const companyId = this.tenantService.requireCompanyId();
-    const worker = await this.userRepo.findOne({
-      where: { id: workerId, companyId },
-      select: ['id', 'fullName', 'role'],
-    });
-    if (!worker) throw new NotFoundException('Xodim topilmadi');
-
-    const to = new Date();
-    const from = new Date(to);
-    from.setFullYear(from.getFullYear() - 2);
-
-    const [liabilities, adjustments, payRows] = await Promise.all([
-      this.staffLiabilityRepo.find({
-        where: { companyId, workerId },
-        relations: [
-          'order',
-          'order.customer',
-          'waiverRequest',
-          'waiverRequest.reviewedBy',
-        ],
-        order: { createdAt: 'DESC' },
-        take: 300,
-      }),
-      this.adjustmentRepo.find({
-        where: {
-          companyId,
-          workerId,
-          type: PayrollAdjustmentType.PENALTY,
-          cancelledAt: IsNull(),
-        },
-        relations: ['recordedBy', 'order'],
-        order: { recordedAt: 'DESC' },
-        take: 300,
-      }),
-      this.computeEmployeePay(from, to, true, [workerId]),
-    ]);
-
-    const me = payRows.find((r) => r.workerId === workerId);
-    const rewashLines = me?.penaltyLines ?? [];
-
-    type PenaltyItem = {
-      id: string;
-      source: 'liability' | 'rewash' | 'manual' | 'discrepancy';
-      penaltyType: StaffPenaltyType;
-      amount: string;
-      status: 'open' | 'settled' | 'recorded';
-      note: string | null;
-      orderId: string | null;
-      orderNumber: number | null;
-      customerName: string | null;
-      serviceName: string | null;
-      createdAt: string;
-      settledAt: string | null;
-      settlementMethod: string | null;
-      /** Jarimani yozgan / rad etgan / qaytargan xodim. */
-      recordedByName: string | null;
-      recordedByRole: string | null;
-      rejectReason: string | null;
-      locked: boolean;
-    };
-
-    const items: PenaltyItem[] = [];
-
-    for (const l of liabilities) {
-      const reviewer = l.waiverRequest?.reviewedBy;
-      const onAccount =
-        l.status === StaffLiabilityStatus.SETTLED &&
-        l.settlementMethod === StaffLiabilitySettlementMethod.ACCOUNT;
-      items.push({
-        id: `liability:${l.id}`,
-        source: 'liability',
-        penaltyType: l.penaltyType,
-        amount: Number(l.amount).toFixed(2),
-        status:
-          l.status === StaffLiabilityStatus.OPEN
-            ? 'open'
-            : onAccount
-              ? 'recorded'
-              : 'settled',
-        note: l.waiverRequest?.rejectReason ?? l.settlementNote,
-        orderId: l.orderId,
-        orderNumber: l.order?.orderNumber ?? null,
-        customerName: l.order?.customer?.fullName ?? null,
-        serviceName: null,
-        createdAt: l.createdAt.toISOString(),
-        settledAt: l.settledAt?.toISOString() ?? null,
-        settlementMethod: l.settlementMethod,
-        recordedByName: reviewer?.fullName ?? null,
-        recordedByRole: reviewer?.role ?? null,
-        rejectReason: l.waiverRequest?.rejectReason ?? null,
-        locked: l.status === StaffLiabilityStatus.SETTLED,
-      });
-    }
-
-    // Kechish jarimasi — liability qatorida; adjustment faqat hisob/defter uchun.
-    // To‘lov farqi — adjustment, lekin avtomatik (qo‘lda emas).
-    const manualAdjustments = adjustments.filter(
-      (a) =>
-        a.penaltyType !== StaffPenaltyType.WAIVER_REJECTED &&
-        a.penaltyType !== StaffPenaltyType.PAYMENT_DISCREPANCY,
-    );
-    const discrepancyAdjustments = adjustments.filter(
-      (a) => a.penaltyType === StaffPenaltyType.PAYMENT_DISCREPANCY,
-    );
-    for (const a of [...discrepancyAdjustments, ...manualAdjustments]) {
-      items.push({
-        id: `manual:${a.id}`,
-        // Qayta yuvish jarimasi endi ham shu jadvalda, lekin u QO'LDA
-        // yozilmagan — manbasi shunday ko'rsatiladi, aks holda ro'yxat
-        // uni rahbar yozgandek ko'rsatardi.
-        source:
-          a.penaltyType === StaffPenaltyType.PAYMENT_DISCREPANCY
-            ? 'discrepancy'
-            : a.penaltyType === StaffPenaltyType.REWASH
-              ? 'rewash'
-              : 'manual',
-        penaltyType: a.penaltyType ?? StaffPenaltyType.OTHER,
-        amount: Number(a.amount).toFixed(2),
-        status: 'recorded',
-        note: a.note,
-        orderId: a.orderId,
-        orderNumber: a.order?.orderNumber ?? null,
-        customerName: null,
-        serviceName: null,
-        createdAt: a.recordedAt.toISOString(),
-        settledAt: null,
-        settlementMethod: null,
-        recordedByName: a.recordedBy?.fullName ?? null,
-        recordedByRole: a.recordedBy?.role ?? null,
-        rejectReason: null,
-        locked: true,
-      });
-    }
-
-    for (const r of rewashLines) {
-      items.push({
-        id: `rewash:${r.workLogId}`,
-        source: 'rewash',
-        penaltyType: StaffPenaltyType.REWASH,
-        amount: Number(r.amount).toFixed(2),
-        status: r.locked ? 'settled' : 'open',
-        note: r.reason,
-        orderId: r.orderId,
-        orderNumber: r.orderNumber,
-        customerName: null,
-        serviceName: r.serviceName,
-        createdAt: r.returnedAt,
-        settledAt: r.locked ? r.periodTo : null,
-        settlementMethod: r.locked ? StaffLiabilitySettlementMethod.PAYROLL : null,
-        recordedByName: r.returnedByName,
-        recordedByRole: r.returnedByRole,
-        rejectReason: null,
-        locked: r.locked,
-      });
-    }
-
-    items.sort(
-      (a, b) =>
-        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-    );
-
-    const openItems = items.filter((i) => i.status === 'open');
-    const openTotal = openItems.reduce((s, i) => s + Number(i.amount), 0);
-    const recordedTotal = items
-      .filter((i) => i.source === 'manual')
-      .reduce((s, i) => s + Number(i.amount), 0);
-    const settledTotal = items
-      .filter((i) => i.status === 'settled')
-      .reduce((s, i) => s + Number(i.amount), 0);
-    const total = items.reduce((s, i) => s + Number(i.amount), 0);
-
-    return {
-      workerId,
-      workerName: worker.fullName,
-      role: worker.role,
-      summary: {
-        openCount: openItems.length,
-        openTotal: openTotal.toFixed(2),
-        recordedTotal: recordedTotal.toFixed(2),
-        settledTotal: settledTotal.toFixed(2),
-        total: total.toFixed(2),
-        liabilityCount: liabilities.length,
-        rewashCount: rewashLines.length,
-        manualCount: manualAdjustments.length,
-      },
-      items,
-    };
   }
 
   // ─── Sozlamalar ───────────────────────────────────────────────
@@ -2826,23 +3654,40 @@ export class PayrollService {
     const companyId = this.tenantService.requireCompanyId();
     let settings = await this.settingsRepo.findOne({ where: { companyId } });
     if (!settings) settings = this.settingsRepo.create({ companyId });
-    const before = settings.id
-      ? this.payrollSettingsSnapshot(settings)
-      : null;
+    const before = settings.id ? this.payrollSettingsSnapshot(settings) : null;
 
-    if (dto.payModel !== undefined) settings.payModel = dto.payModel;
+    this.applySettingsDto(settings, dto);
+
+    const saved = await this.settingsRepo.save(settings);
+    await this.domainAudit.record({
+      entityType: DomainAuditEntityType.PAYROLL_SETTINGS,
+      entityId: saved.id,
+      action: before ? DomainAuditAction.UPDATE : DomainAuditAction.CREATE,
+      snapshot: {
+        before,
+        after: this.payrollSettingsSnapshot(saved),
+      },
+    });
+    return saved;
+  }
+
+  /**
+   * DTO'ni sozlama obyektiga YOZADI (saqlamaydi). Alohida, chunki tarif
+   * o'zgarishi kuchga kirishidan OLDIN aynan shu qoida bilan
+   * simulyatsiya qilinadi (`PayRateChangeService`) — ikki nusxa bo'lsa
+   * «kimga ta'sir qiladi» javobi haqiqiy saqlashdan farq qilardi.
+   */
+  applySettingsDto(settings: PayrollSettings, dto: UpdatePayrollSettingsDto) {
     const num = (v?: number) => (v != null ? v.toFixed(2) : undefined);
     const pct = (v?: number) => (v != null ? v.toFixed(3) : undefined);
-    if (dto.washerPercent !== undefined)
-      settings.washerPercent = pct(dto.washerPercent)!;
-    if (dto.packagerPercent !== undefined)
-      settings.packagerPercent = pct(dto.packagerPercent)!;
-    if (dto.onSiteWasherPercent !== undefined)
-      settings.onSiteWasherPercent = pct(dto.onSiteWasherPercent)!;
     if (dto.driverPickupPercent !== undefined)
       settings.driverPickupPercent = pct(dto.driverPickupPercent)!;
     if (dto.driverDeliveryPercent !== undefined)
       settings.driverDeliveryPercent = pct(dto.driverDeliveryPercent)!;
+    if (dto.driverPickupFee !== undefined)
+      settings.driverPickupFee = num(dto.driverPickupFee)!;
+    if (dto.driverDeliveryFee !== undefined)
+      settings.driverDeliveryFee = num(dto.driverDeliveryFee)!;
     if (dto.operatorCommissionPercent !== undefined)
       settings.operatorCommissionPercent = pct(dto.operatorCommissionPercent)!;
     if (dto.operatorPerOrder !== undefined)
@@ -2859,47 +3704,86 @@ export class PayrollService {
       settings.payoutWeekday = schedule.weekday;
       settings.payoutDay = schedule.dayOfMonth;
     }
-    if (dto.workOnlyPayoutRhythm !== undefined)
-      settings.workOnlyPayoutRhythm = dto.workOnlyPayoutRhythm;
-    if (dto.rewashPenaltyMode !== undefined)
-      settings.rewashPenaltyMode = dto.rewashPenaltyMode;
-    if (dto.rewashPenaltyEnabled !== undefined)
-      settings.rewashPenaltyEnabled = dto.rewashPenaltyEnabled;
-    if (dto.rewashPenaltyFixed !== undefined)
-      settings.rewashPenaltyFixed = num(dto.rewashPenaltyFixed)!;
-    if (dto.rewashFreeQuota !== undefined)
-      settings.rewashFreeQuota = Math.max(0, Math.floor(dto.rewashFreeQuota));
-    if (dto.rewashRateThresholdPercent !== undefined)
-      settings.rewashRateThresholdPercent = pct(
-        dto.rewashRateThresholdPercent,
-      )!;
-    if (dto.rewashSplitInternalWasherPercent !== undefined) {
-      settings.rewashSplitInternalWasherPercent = pct(
-        Math.min(100, Math.max(0, dto.rewashSplitInternalWasherPercent)),
-      )!;
-    }
-    if (dto.rewashSplitClientWasherPercent !== undefined) {
-      settings.rewashSplitClientWasherPercent = pct(
-        Math.min(100, Math.max(0, dto.rewashSplitClientWasherPercent)),
-      )!;
-    }
-
-    const saved = await this.settingsRepo.save(settings);
-    await this.domainAudit.record({
-      entityType: DomainAuditEntityType.PAYROLL_SETTINGS,
-      entityId: saved.id,
-      action: before ? DomainAuditAction.UPDATE : DomainAuditAction.CREATE,
-      snapshot: {
-        before,
-        after: this.payrollSettingsSnapshot(saved),
-      },
-    });
-    return saved;
+    if (dto.workPayoutRhythm !== undefined)
+      settings.workPayoutRhythm = dto.workPayoutRhythm;
+    // Qayta yuvish qoidasi bu yerda YOZILMAYDI: manba — versiyalar
+    // (`RewashRuleService`, `PUT /payroll/rewash/rule`), o'zgarish odatda
+    // keyingi oy boshidan kuchga kiradi. Bu yerda yozilsa hisobga ta'sir
+    // qilmaydigan ko'zgu o'zgarib, «saqladim» degan yolg'on taassurot
+    // qolardi. Eski mijoz yuborsa — e'tiborsiz.
+    return settings;
   }
 
   // ─── Kompensatsiya rejalari ───────────────────────────────────
 
   /** Xodim rejasi (yo'q bo'lsa kompaniya default + oklad dan virtual). */
+  /**
+   * KELAJAKDAGI asosiy maosh o'zgarishini bekor qilish (`dayKey` dan).
+   *
+   * Asosiy maosh reja ustuniga saqlash zahoti yoziladi, sanasi esa tarif
+   * tarixida. Ish tarifi o'zgarishi alohida rejada (`pay_rate_changes`)
+   * turadi — ikkalasi BITTA shart. Ilgari faqat ish tarifi rejasi bekor
+   * qilinardi va «Faqat ish → Asosiy maosh (ertadan)» ni bekor qilgan
+   * rahbar ertadan hech kim tanlamagan «Asosiy maosh va ish» shartini
+   * olib qolardi. Endi tarix qatori o'chadi va reja ustuni oldingi
+   * holatga qaytadi. Bugungi yoki o'tgan qatorga TEGILMAYDI (hisob unga
+   * tayangan).
+   */
+  /** Eng yaqin KELAJAKDAGI asosiy maosh o'zgarishi kuni (bo'lmasa `null`). */
+  async upcomingBaseRateDay(workerId: string): Promise<string | null> {
+    const companyId = this.tenantService.requireCompanyId();
+    const todayKey = this.businessDayKey(new Date());
+    const rows = await this.baseRateRepo.find({
+      where: { companyId, workerId },
+      order: { effectiveFrom: 'ASC' },
+    });
+    return (
+      rows
+        .map((r) => String(r.effectiveFrom).slice(0, 10))
+        .find((d) => d > todayKey) ?? null
+    );
+  }
+
+  async cancelUpcomingBaseRate(
+    workerId: string,
+    dayKey: string,
+    actorId: string | null,
+  ): Promise<boolean> {
+    const companyId = this.tenantService.requireCompanyId();
+    const todayKey = this.businessDayKey(new Date());
+    if (dayKey <= todayKey) return false;
+    const rows = await this.baseRateRepo.find({
+      where: { companyId, workerId },
+      order: { effectiveFrom: 'ASC' },
+    });
+    const target = rows.find((r) => String(r.effectiveFrom).slice(0, 10) === dayKey);
+    if (!target) return false;
+    const remaining = rows.filter((r) => r.id !== target.id);
+    const last = remaining[remaining.length - 1];
+    const plan = await this.planRepo.findOne({ where: { companyId, workerId } });
+    const before = plan ? this.compensationPlanSnapshot(plan) : null;
+    await this.baseRateRepo.remove(target);
+    if (plan && last) {
+      plan.wageType = last.wageType;
+      plan.dailyRate = last.dailyRate;
+      plan.baseMonthly = last.baseMonthly;
+      await this.planRepo.save(plan);
+      await this.domainAudit.record({
+        entityType: DomainAuditEntityType.COMPENSATION_PLAN,
+        entityId: plan.id,
+        action: DomainAuditAction.UPDATE,
+        note: `Kelajakdagi asosiy maosh o'zgarishi bekor qilindi (${dayKey})`,
+        snapshot: {
+          before,
+          after: this.compensationPlanSnapshot(plan),
+          workerId,
+          cancelledBy: actorId,
+        },
+      });
+    }
+    return true;
+  }
+
   async getCompensationPlan(workerId: string) {
     const companyId = this.tenantService.requireCompanyId();
     const worker = await this.userRepo.findOne({
@@ -2908,23 +3792,31 @@ export class PayrollService {
     if (!worker) throw new NotFoundException('Xodim topilmadi');
 
     const settings = await this.getSettings();
-    let plan = await this.planRepo.findOne({ where: { companyId, workerId } });
-    if (!plan) {
-      const base = Number(worker.monthlySalary) || 0;
-      plan = this.planRepo.create({
-        companyId,
-        workerId,
-        wageType: base > 0 ? WageType.MONTHLY : WageType.NONE,
-        // «Maosh turiga qarab» — ritm `resolvePayoutRhythm` da chiqadi.
-        payoutRhythm: null,
-        baseMonthly: worker.monthlySalary ?? '0',
-        inheritRates: true,
-        workRatesEnabled: !(base > 0),
-        operatorMinOrderAmount: settings.operatorMinOrderAmount ?? '0',
-      });
-    }
+    const plan =
+      (await this.planRepo.findOne({ where: { companyId, workerId } })) ??
+      this.newPlanFor(worker, settings);
 
     const resolved = this.resolveRates(worker, settings, plan);
+    // Kartadagi shart — BUGUNGI holat. Reja ustunida asosiy maosh saqlangan
+    // zahoti YANGI qiymat turadi, hatto u ertadan kuchga kirsa ham (tarif
+    // tarixida sana bor), ish tarifi esa rejalashtirilgan o'zgarish kuchga
+    // kirguncha eski qoladi. Natijada «Faqat ish → Asosiy maosh (ertadan)»
+    // saqlangach kartada ikkalasi ham emas — «Asosiy maosh va ish» turardi.
+    // Asosiy maosh bugun amaldagi tarix qatoridan olinadi; kelgusi
+    // o'zgarish kartada alohida banner bo'lib ko'rinadi.
+    const todayKey = this.businessDayKey(new Date());
+    const history = await this.baseRateRepo.find({
+      where: { companyId, workerId },
+      order: { effectiveFrom: 'ASC' },
+    });
+    const current = [...history]
+      .reverse()
+      .find((r) => String(r.effectiveFrom).slice(0, 10) <= todayKey);
+    if (current && history.some((r) => String(r.effectiveFrom).slice(0, 10) > todayKey)) {
+      resolved.wageType = current.wageType;
+      resolved.dailyRate = Number(current.dailyRate) || 0;
+      resolved.baseMonthly = Number(current.baseMonthly) || 0;
+    }
     return {
       ...plan,
       workerName: worker.fullName,
@@ -2971,7 +3863,7 @@ export class PayrollService {
    * Ko'p xizmat tarifini bir marta saqlash (sozlamalar sahifasidagi jadval).
    * Boshqa kompaniyaning xizmati yuborilsa rad etiladi.
    */
-  async updateServiceRates(dto: UpdateServiceRatesDto) {
+  async updateServiceRates(dto: { rates: ServiceRatePatchRow[] }) {
     const companyId = this.tenantService.requireCompanyId();
     if (!dto.rates.length) return this.getServiceRates();
 
@@ -2993,8 +3885,14 @@ export class PayrollService {
         packagerRate: service.packagerRate,
         onSiteWasherRate: service.onSiteWasherRate,
       };
-      service.washerRate = row.washerRate.toFixed(2);
-      service.packagerRate = row.packagerRate.toFixed(2);
+      // Qator QISMAN bo'lishi mumkin: rejalashtirilgan o'zgarish faqat
+      // o'zgargan maydonni saqlaydi, qolganiga tegilmasin.
+      if (row.washerRate != null) {
+        service.washerRate = row.washerRate.toFixed(2);
+      }
+      if (row.packagerRate != null) {
+        service.packagerRate = row.packagerRate.toFixed(2);
+      }
       if (row.onSiteWasherRate != null) {
         service.onSiteWasherRate = row.onSiteWasherRate.toFixed(2);
       }
@@ -3030,11 +3928,7 @@ export class PayrollService {
     plan: CompensationPlan | null,
   ) {
     const pay = rolePayFor(role);
-    if (
-      !rates.workRatesEnabled ||
-      !pay.unitLabor ||
-      rates.payModel === PayModel.PERCENT
-    ) {
+    if (!rates.workRatesEnabled || !pay.unitLabor) {
       return [];
     }
 
@@ -3132,6 +4026,114 @@ export class PayrollService {
       });
   }
 
+  /**
+   * Xodimning AMALDAGI ish tariflari — bitta ro'yxat (qaysi manbadan
+   * kelgani muhim emas: korxona tarifi yoki shaxsiy tarif).
+   *
+   * Tarif o'zgarishi «kimga ta'sir qiladi?» degan savolga shu ro'yxatni
+   * o'zgarishdan OLDIN va KEYIN solishtirib javob beradi
+   * (`diffWorkRates`). Hisob-kitob bilan BIR manba — `resolveRates`,
+   * `resolveUnitRate` — aks holda xabar bir narsa
+   * desa, ish haqi boshqasini hisoblardi.
+   */
+  workRateEntries(
+    worker: User,
+    settings: PayrollSettings,
+    plan: CompensationPlan | null,
+    services: Service[],
+  ): WorkRateEntry[] {
+    if (!hasWorkRates(worker.role)) return [];
+    const rates = this.resolveRates(worker, settings, plan);
+    if (!rates.workRatesEnabled) {
+      return [{ key: 'model', field: 'model', value: 'off' }];
+    }
+    const pay = rolePayFor(worker.role);
+    const out: WorkRateEntry[] = [];
+
+    if (pay.unitLabor) {
+      // «model» yozuvi ish tariflari yoqilgan/o'chirilganini solishtirish
+      // uchun qoladi; sex ishi endi FAQAT birlik tarifi.
+      out.push({ key: 'model', field: 'model', value: 'per_unit' });
+      const mainRole =
+        worker.role === UserRole.PACKAGER
+          ? WorkLogRole.PACKAGER
+          : worker.role === UserRole.ON_SITE_WASHER
+            ? WorkLogRole.ON_SITE_WASHER
+            : WorkLogRole.WASHER;
+      const sides: [LaborSide, WorkLogRole][] = pay.dualLabor
+        ? [
+            ['wash', WorkLogRole.WASHER],
+            ['pack', WorkLogRole.PACKAGER],
+          ]
+        : [[laborSideFromWorkLogRole(mainRole) ?? 'wash', mainRole]];
+      const mode =
+        worker.role === UserRole.ON_SITE_WASHER
+          ? OrderFulfillmentMode.ON_SITE
+          : OrderFulfillmentMode.WORKSHOP;
+      for (const service of services) {
+        if (!service.isActive) continue;
+        if (!serviceMatchesFulfillment(service.fulfillmentScope, mode)) {
+          continue;
+        }
+        for (const [side, role] of sides) {
+          out.push({
+            key: `unit:${service.id}:${side}`,
+            field: 'unit',
+            value: this.resolveUnitRate(plan, service, role, worker.role),
+            serviceId: service.id,
+            serviceName: service.name,
+            unitType: service.unitType,
+            side,
+          });
+        }
+      }
+    }
+    if (pay.driver) {
+      out.push(
+        {
+          key: 'driverPickupPercent',
+          field: 'driverPickupPercent',
+          value: rates.driverPickupPercent,
+        },
+        {
+          key: 'driverDeliveryPercent',
+          field: 'driverDeliveryPercent',
+          value: rates.driverDeliveryPercent,
+        },
+        {
+          key: 'driverPickupFee',
+          field: 'driverPickupFee',
+          value: rates.driverPickupFee,
+        },
+        {
+          key: 'driverDeliveryFee',
+          field: 'driverDeliveryFee',
+          value: rates.driverDeliveryFee,
+        },
+      );
+    }
+    if (pay.operator) {
+      out.push(
+        {
+          key: 'operatorCommissionPercent',
+          field: 'operatorCommissionPercent',
+          value: rates.operatorCommissionPercent,
+        },
+        {
+          key: 'operatorPerOrder',
+          field: 'operatorPerOrder',
+          value: rates.operatorPerOrder,
+        },
+        {
+          key: 'operatorMinOrderAmount',
+          field: 'operatorMinOrderAmount',
+          value: rates.operatorMinOrderAmount,
+        },
+      );
+    }
+    return out;
+  }
+
   /** Birlik stavkasi: shaxsiy override > xizmat katalogi. */
   private companyUnitRate(
     service: Pick<Service, 'washerRate' | 'packagerRate' | 'onSiteWasherRate'>,
@@ -3150,7 +4152,6 @@ export class PayrollService {
 
   private resolveUnitRate(
     plan: CompensationPlan | null,
-    rates: ResolvedRates,
     service: Pick<
       Service,
       'id' | 'washerRate' | 'packagerRate' | 'onSiteWasherRate'
@@ -3161,7 +4162,6 @@ export class PayrollService {
     if (
       plan &&
       plan.inheritRates === false &&
-      rates.payModel === PayModel.PER_UNIT &&
       plan.serviceRateOverrides?.length
     ) {
       const side = laborSideFromWorkLogRole(workRole);
@@ -3176,35 +4176,6 @@ export class PayrollService {
       }
     }
     return this.companyUnitRate(service, workRole);
-  }
-
-  /**
-   * Foiz: ish tomoniga qarab (menejer qadoqlasa — packager%).
-   * Shaxsiy foiz faqat «asosiy» tomonga (yuvish/joyida/qadoqlovchi roli);
-   * menejer qadoqlashda kompaniya packager% (aks holda bitta maydon chalkashadi).
-   */
-  private resolveWorkPercent(
-    worker: User,
-    settings: PayrollSettings,
-    plan: CompensationPlan | null,
-    rates: ResolvedRates,
-    workRole: WorkLogRole,
-  ): number {
-    const inherit = plan?.inheritRates !== false;
-    if (workRole === WorkLogRole.PACKAGER) {
-      if (inherit || worker.role === UserRole.MANAGER) {
-        return Number(settings.packagerPercent) || 0;
-      }
-      return Number(rates.percent) || 0;
-    }
-    if (workRole === WorkLogRole.ON_SITE_WASHER) {
-      return inherit
-        ? Number(settings.onSiteWasherPercent) || 0
-        : Number(rates.percent) || 0;
-    }
-    return inherit
-      ? Number(settings.washerPercent) || 0
-      : Number(rates.percent) || 0;
   }
 
   /**
@@ -3229,7 +4200,7 @@ export class PayrollService {
     effectiveFrom?: string;
     note?: string;
     actorId: string | null;
-  }): Promise<void> {
+  }): Promise<BaseRateChangeInfo | null> {
     const { companyId, workerId, before, saved } = input;
 
     const nextWage = saved.wageType;
@@ -3265,7 +4236,7 @@ export class PayrollService {
       );
     }
 
-    if (unchanged) return;
+    if (unchanged) return null;
 
     const day =
       businessDayEdge(input.effectiveFrom ?? new Date(), 'start') ?? new Date();
@@ -3290,7 +4261,38 @@ export class PayrollService {
     row.dailyRate = nextDaily.toFixed(2);
     row.createdById = input.actorId;
     row.note = input.note ?? null;
+
+    // O'zidan OLDINGI qator bilan bir xil bo'lib qolgan qator — o'zgarish
+    // emas (masalan kelajakdagi rejani qaytarib avvalgi shartga tushilgan).
+    // Uni saqlash kartada «yo'q → yo'q» kabi soxta kelgusi o'zgarish
+    // chizardi — olib tashlanadi.
+    const prevRow = existing
+      .filter((r) => String(r.effectiveFrom).slice(0, 10) < key)
+      .pop();
+    if (
+      prevRow &&
+      prevRow.wageType === nextWage &&
+      Number(prevRow.baseMonthly) === nextMonthly &&
+      Number(prevRow.dailyRate) === nextDaily
+    ) {
+      if (row.id) await this.baseRateRepo.remove(row);
+      return null;
+    }
     await this.baseRateRepo.save(row);
+
+    const amountOf = (wage: WageType, monthly: number, daily: number) =>
+      wage === WageType.MONTHLY
+        ? monthly
+        : wage === WageType.DAILY || wage === WageType.DAILY_FIXED
+          ? daily
+          : 0;
+    return {
+      fromWage: prevWage,
+      toWage: nextWage,
+      from: amountOf(prevWage, prevMonthly, prevDaily),
+      to: amountOf(nextWage, nextMonthly, nextDaily),
+      effectiveFrom: key,
+    };
   }
 
   /**
@@ -3339,7 +4341,10 @@ export class PayrollService {
       // To'lanadigan haq yo'q, lekin PAYT baribir qo'yiladi: tarif keyin
       // qayta yoqilsa oradagi buyurtmalar «hech qachon hisoblanmagan»
       // bo'lib turmasin.
-      await this.planRepo.update({ companyId, workerId }, { workSettledAt: now });
+      await this.planRepo.update(
+        { companyId, workerId },
+        { workSettledAt: now },
+      );
       return now;
     }
 
@@ -3386,6 +4391,135 @@ export class PayrollService {
     return now;
   }
 
+  /** Rejasi yo'q xodim uchun boshlang'ich reja (saqlanmaydi). */
+  newPlanFor(worker: User, settings: PayrollSettings): CompensationPlan {
+    const base = Number(worker.monthlySalary) || 0;
+    // Maosh turi ROLGA qarab (`role-pay.ts` → `wageTypes`). Oklad yo'q:
+    // eski `monthlySalary` berilgan bo'lsa u «har kuni» stavkaga
+    // aylantiriladi (30 kalendar kun).
+    const fixedFromMonthly =
+      base > 0 && isWageTypeAllowed(worker.role, WageType.DAILY_FIXED);
+    const wageType = fixedFromMonthly
+      ? WageType.DAILY_FIXED
+      : (defaultWageType(worker.role) as WageType);
+    return this.planRepo.create({
+      companyId: worker.companyId,
+      workerId: worker.id,
+      wageType,
+      payoutRhythm: null,
+      baseMonthly: '0',
+      dailyRate: fixedFromMonthly ? String(monthlyToDailyRate(base)) : '0',
+      inheritRates: true,
+      workRatesEnabled: hasWorkRates(worker.role) && !(base > 0),
+      operatorMinOrderAmount: settings.operatorMinOrderAmount ?? '0',
+    });
+  }
+
+  /**
+   * DTO'ni rejaga YOZADI va rol qoidalariga keltiradi (saqlamaydi).
+   * Alohida, chunki tarif o'zgarishi kuchga kirishidan OLDIN aynan shu
+   * qoida bilan simulyatsiya qilinadi (`PayRateChangeService`).
+   */
+  applyPlanDto(
+    plan: CompensationPlan,
+    dto: UpdateCompensationPlanDto,
+    worker: User,
+    // Chaqiruvchilar bilan imzo bir xil qoladi; foiz modeli olib
+    // tashlangach korxona sozlamasi bu yerda kerak emas.
+    _settings: PayrollSettings,
+  ): CompensationPlan {
+    const num = (v?: number) => (v != null ? v.toFixed(2) : undefined);
+    const pct = (v?: number) => (v != null ? v.toFixed(3) : undefined);
+
+    if (dto.wageType !== undefined) {
+      // Qaror SERVERDA: ekran faqat ruxsat etilganini ko'rsatadi, lekin
+      // mobil/eski mijoz/to'g'ridan-to'g'ri so'rov ham shu yerdan o'tadi.
+      if (!isWageTypeAllowed(worker.role, dto.wageType)) {
+        throw new BadRequestException(WAGE_TYPE_NOT_ALLOWED[dto.wageType]);
+      }
+      plan.wageType = dto.wageType;
+    }
+    if (dto.baseMonthly !== undefined) plan.baseMonthly = num(dto.baseMonthly)!;
+    if (dto.dailyRate !== undefined) plan.dailyRate = num(dto.dailyRate)!;
+
+    // «Faqat ish» — asosiy summalar nol; oylik/kunlik tanlansa ikkinchisi tozalanadi.
+    if (plan.wageType === WageType.NONE) {
+      plan.baseMonthly = '0.00';
+      plan.dailyRate = '0.00';
+    } else if (plan.wageType === WageType.MONTHLY) {
+      plan.dailyRate = '0.00';
+    } else if (
+      plan.wageType === WageType.DAILY ||
+      plan.wageType === WageType.DAILY_FIXED
+    ) {
+      plan.baseMonthly = '0.00';
+    }
+
+    if (dto.inheritRates !== undefined) plan.inheritRates = dto.inheritRates;
+    if (dto.workRatesEnabled !== undefined) {
+      plan.workRatesEnabled = dto.workRatesEnabled;
+    }
+    if (dto.driverPickupPercent !== undefined)
+      plan.driverPickupPercent = pct(dto.driverPickupPercent)!;
+    if (dto.driverDeliveryPercent !== undefined)
+      plan.driverDeliveryPercent = pct(dto.driverDeliveryPercent)!;
+    if (dto.driverPickupFee !== undefined)
+      plan.driverPickupFee = num(dto.driverPickupFee)!;
+    if (dto.driverDeliveryFee !== undefined)
+      plan.driverDeliveryFee = num(dto.driverDeliveryFee)!;
+    if (dto.operatorCommissionPercent !== undefined)
+      plan.operatorCommissionPercent = pct(dto.operatorCommissionPercent)!;
+    if (dto.operatorPerOrder !== undefined)
+      plan.operatorPerOrder = num(dto.operatorPerOrder)!;
+    if (dto.operatorMinOrderAmount !== undefined)
+      plan.operatorMinOrderAmount = num(dto.operatorMinOrderAmount)!;
+    // Shaxsiy birlik stavkalari — faqat shaxsiy tarifda; aks holda tozalanadi.
+    const effectiveInherit = plan.inheritRates !== false;
+    const workerPay = rolePayFor(worker.role);
+    if (!workerPay.unitLabor || effectiveInherit) {
+      plan.serviceRateOverrides = null;
+    } else if (dto.serviceRateOverrides !== undefined) {
+      plan.serviceRateOverrides = dto.serviceRateOverrides
+        .filter((r) => r.serviceId)
+        .map((r) => ({
+          serviceId: r.serviceId,
+          rate: Math.max(0, Number(r.rate) || 0),
+          ...(r.side ? { side: r.side } : {}),
+        }));
+    }
+
+    // «Faqat ish» = ish tariflari yoqilgan; «faqat oklad» = ish tariflari o‘chiq.
+    if (plan.wageType === WageType.NONE) {
+      plan.workRatesEnabled = true;
+    } else if (!hasWorkRates(worker.role)) {
+      plan.workRatesEnabled = false;
+    } else if (plan.workRatesEnabled === false) {
+      // Faqat asosiy maosh — o‘zgaruvchi maydonlar saqlanmasin.
+      plan.inheritRates = true;
+      plan.serviceRateOverrides = null;
+      plan.driverPickupPercent = '0.000';
+      plan.driverDeliveryPercent = '0.000';
+      plan.driverPickupFee = '0.00';
+      plan.driverDeliveryFee = '0.00';
+      plan.operatorCommissionPercent = '0.000';
+      plan.operatorPerOrder = '0.00';
+      plan.operatorMinOrderAmount = '0.00';
+    }
+    // Ish tariflari yo‘q rollarda inherit/custom maydonlarni tozalash.
+    if (!hasWorkRates(worker.role)) {
+      plan.inheritRates = true;
+      plan.serviceRateOverrides = null;
+      plan.driverPickupPercent = '0.000';
+      plan.driverDeliveryPercent = '0.000';
+      plan.driverPickupFee = '0.00';
+      plan.driverDeliveryFee = '0.00';
+      plan.operatorCommissionPercent = '0.000';
+      plan.operatorPerOrder = '0.00';
+      plan.operatorMinOrderAmount = '0.00';
+    }
+    return plan;
+  }
+
   async updateCompensationPlan(
     workerId: string,
     dto: UpdateCompensationPlanDto,
@@ -3401,108 +4535,10 @@ export class PayrollService {
     const settings = await this.getSettings();
     let plan = await this.planRepo.findOne({ where: { companyId, workerId } });
     const isNew = !plan;
-    if (!plan) {
-      const base = Number(worker.monthlySalary) || 0;
-      plan = this.planRepo.create({
-        companyId,
-        workerId,
-        wageType: base > 0 ? WageType.MONTHLY : WageType.NONE,
-        // «Maosh turiga qarab» — ritm `resolvePayoutRhythm` da chiqadi.
-        payoutRhythm: null,
-        baseMonthly: worker.monthlySalary ?? '0',
-        inheritRates: true,
-        workRatesEnabled: !(base > 0),
-        operatorMinOrderAmount: settings.operatorMinOrderAmount ?? '0',
-      });
-    }
+    if (!plan) plan = this.newPlanFor(worker, settings);
     const before = isNew ? null : this.compensationPlanSnapshot(plan);
 
-    const num = (v?: number) => (v != null ? v.toFixed(2) : undefined);
-    const pct = (v?: number) => (v != null ? v.toFixed(3) : undefined);
-
-    if (dto.wageType !== undefined) plan.wageType = dto.wageType;
-    if (dto.baseMonthly !== undefined) plan.baseMonthly = num(dto.baseMonthly)!;
-    if (dto.dailyRate !== undefined) plan.dailyRate = num(dto.dailyRate)!;
-
-    // «Faqat ish» — asosiy summalar nol; oylik/kunlik tanlansa ikkinchisi tozalanadi.
-    if (plan.wageType === WageType.NONE) {
-      plan.baseMonthly = '0.00';
-      plan.dailyRate = '0.00';
-    } else if (plan.wageType === WageType.MONTHLY) {
-      plan.dailyRate = '0.00';
-    } else if (plan.wageType === WageType.DAILY) {
-      plan.baseMonthly = '0.00';
-    }
-
-    if (dto.inheritRates !== undefined) plan.inheritRates = dto.inheritRates;
-    if (dto.workRatesEnabled !== undefined) {
-      plan.workRatesEnabled = dto.workRatesEnabled;
-    }
-    if (dto.payModel !== undefined) plan.payModel = dto.payModel;
-    if (dto.percent !== undefined) plan.percent = pct(dto.percent)!;
-    if (dto.driverPickupPercent !== undefined)
-      plan.driverPickupPercent = pct(dto.driverPickupPercent)!;
-    if (dto.driverDeliveryPercent !== undefined)
-      plan.driverDeliveryPercent = pct(dto.driverDeliveryPercent)!;
-    if (dto.operatorCommissionPercent !== undefined)
-      plan.operatorCommissionPercent = pct(dto.operatorCommissionPercent)!;
-    if (dto.operatorPerOrder !== undefined)
-      plan.operatorPerOrder = num(dto.operatorPerOrder)!;
-    if (dto.operatorMinOrderAmount !== undefined)
-      plan.operatorMinOrderAmount = num(dto.operatorMinOrderAmount)!;
-    // Shaxsiy birlik stavkalari — faqat custom + per_unit; aks holda tozalanadi.
-    const effectiveInherit = plan.inheritRates !== false;
-    const effectiveModel = plan.payModel ?? settings.payModel;
-    const workerPay = rolePayFor(worker.role);
-    if (
-      !workerPay.unitLabor ||
-      effectiveInherit ||
-      effectiveModel !== PayModel.PER_UNIT
-    ) {
-      plan.serviceRateOverrides = null;
-    } else if (dto.serviceRateOverrides !== undefined) {
-      plan.serviceRateOverrides = dto.serviceRateOverrides
-        .filter((r) => r.serviceId)
-        .map((r) => ({
-          serviceId: r.serviceId,
-          rate: Math.max(0, Number(r.rate) || 0),
-          ...(r.side ? { side: r.side } : {}),
-        }));
-    }
-
-    // Kassir/admin — «faqat ish» yo‘q.
-    if (!workerPay.allowWageNone && plan.wageType === WageType.NONE) {
-      plan.wageType = WageType.MONTHLY;
-    }
-    // «Faqat ish» = ish tariflari yoqilgan; «faqat oklad» = ish tariflari o‘chiq.
-    if (plan.wageType === WageType.NONE) {
-      plan.workRatesEnabled = true;
-    } else if (!hasWorkRates(worker.role)) {
-      plan.workRatesEnabled = false;
-    } else if (plan.workRatesEnabled === false) {
-      // Faqat asosiy maosh — o‘zgaruvchi maydonlar saqlanmasin.
-      plan.inheritRates = true;
-      plan.payModel = null;
-      plan.percent = '0.000';
-      plan.serviceRateOverrides = null;
-      plan.driverPickupPercent = '0.000';
-      plan.driverDeliveryPercent = '0.000';
-      plan.operatorCommissionPercent = '0.000';
-      plan.operatorPerOrder = '0.00';
-      plan.operatorMinOrderAmount = '0.00';
-    }
-    // Ish tariflari yo‘q rollarda inherit/custom maydonlarni tozalash.
-    if (!hasWorkRates(worker.role)) {
-      plan.inheritRates = true;
-      plan.payModel = null;
-      plan.percent = '0.000';
-      plan.serviceRateOverrides = null;
-      plan.driverPickupPercent = '0.000';
-      plan.driverDeliveryPercent = '0.000';
-      plan.operatorCommissionPercent = '0.000';
-      plan.operatorPerOrder = '0.00';
-      plan.operatorMinOrderAmount = '0.00';
-    }
+    this.applyPlanDto(plan, dto, worker, settings);
 
     // «Faqat asosiy maosh»ga o'tilmoqda — to'lanmagan ish haqi avval
     // hisobga yozib qo'yiladi (pul yo'qolmasin), keyin tarif o'zgaradi.
@@ -3526,7 +4562,7 @@ export class PayrollService {
 
     // Asosiy haq TARIXI — davr o'rtasida o'zgargan tarif o'sha kungacha
     // bo'lgan kunlarga qo'llanmasin.
-    await this.recordBaseRateChange({
+    const baseChange = await this.recordBaseRateChange({
       companyId,
       workerId,
       before,
@@ -3556,7 +4592,8 @@ export class PayrollService {
       await this.userRepo.save(worker);
     } else if (
       saved.wageType === WageType.NONE ||
-      saved.wageType === WageType.DAILY
+      saved.wageType === WageType.DAILY ||
+      saved.wageType === WageType.DAILY_FIXED
     ) {
       worker.monthlySalary = '0.00';
       await this.userRepo.save(worker);
@@ -3573,7 +4610,112 @@ export class PayrollService {
         resolved,
         saved,
       ),
+      // Tarif o'zgarishi xabari uchun (`PayRateChangeService`).
+      baseChange,
     };
+  }
+
+  /**
+   * Qayta yuvishga QAYTGAN buyum — shu ish uchun hisobga tushgan pul
+   * AVTOMATIK jarima bo'lib ayiriladi (`rewash_pay_back`).
+   *
+   * Sex ishi ish tugagan kuni hisobga tushadi (`computeEmployeePay`), ya'ni
+   * qaytgan paytda pul allaqachon qoldiqda — ehtimol berilgan ham. Yozuvni
+   * o'chirish yoki «hisoblanmagan» qilish o'tgan kunni (va muhrlangan oyni)
+   * qayta yozardi; buning o'rniga yuvilgan kunda +, qaytgan kunda − —
+   * aynan o'sha summa, tarix o'zgarmaydi.
+   *
+   * Summa hisob-kitob bilan BIR qoidada: `logMeasureAndEarn` × ulush.
+   * Faqat haqiqatan hisobga tushgan ish ayiriladi — ish tarifi yoqilgan
+   * yoki (o'chirilgan bo'lsa) o'chirishda hisobga yozib qo'yilgan
+   * (`isWorkSettled`). Aks holda xodimga hech qachon bermagan pulni olardi.
+   *
+   * Sozlanadigan qat'iy qayta yuvish jarimasidan (`REWASH`,
+   * `RewashPenaltyService`) ALOHIDA: u — xato uchun jazo, bu — qilinmagan
+   * ish uchun olingan pulning qaytishi. Biznes TRANZAKSIYASI ichida.
+   */
+  async reverseWorkPayForReturn(
+    manager: EntityManager,
+    input: {
+      companyId: string;
+      orderItemId: string;
+      logIds: string[];
+      actorId: string | null;
+    },
+  ): Promise<Map<string, number>> {
+    const { companyId } = input;
+    // Xodim → qaytarilgan summa (bildirishnoma uchun: «Ish haqi 17 400 so'm qaytarildi»).
+    const byWorker = new Map<string, number>();
+    if (!input.logIds.length) return byWorker;
+    const logs = await manager.find(OrderItemWorkLog, {
+      where: {
+        id: In(input.logIds),
+        companyId,
+        payReversalAdjustmentId: IsNull(),
+      },
+    });
+    if (!logs.length) return byWorker;
+    const item = await manager.findOne(OrderItem, {
+      where: { id: input.orderItemId, companyId },
+      relations: ['service', 'order'],
+    });
+    if (!item?.service) return byWorker;
+    const settings =
+      (await manager.findOne(PayrollSettings, { where: { companyId } })) ??
+      (await this.getSettings());
+    const label = [
+      item.order?.orderNumber != null ? `#${item.order.orderNumber}` : null,
+      item.shortId ?? null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    const now = new Date();
+
+    for (const log of logs) {
+      const [worker, plan] = await Promise.all([
+        manager.findOne(User, { where: { id: log.workerId, companyId } }),
+        manager.findOne(CompensationPlan, {
+          where: { companyId, workerId: log.workerId },
+        }),
+      ]);
+      if (!worker) continue;
+      const rates = this.resolveRates(worker, settings, plan);
+      const credited =
+        rates.workRatesEnabled || this.isWorkSettled(rates, log.completedAt);
+      if (!credited) continue;
+      const share = Number(log.share) || 0;
+      const amount = roundMoney(
+        this.logMeasureAndEarn(item, rates, log.role, log).earned * share,
+      );
+      if (amount <= 0) continue;
+
+      const adjustment = await manager.save(
+        manager.create(PayrollAdjustment, {
+          companyId,
+          workerId: log.workerId,
+          type: PayrollAdjustmentType.PENALTY,
+          amount: amount.toFixed(2),
+          note: `Qayta yuvish — ish haqi qaytarildi${label ? ` (${label})` : ''}`,
+          penaltyType: StaffPenaltyType.REWASH_PAY_BACK,
+          orderId: item.orderId,
+          orderItemId: item.id,
+          recordedAt: now,
+          recordedById: input.actorId,
+        }),
+      );
+      await this.ledgerService.postSource(
+        manager,
+        LedgerService.deriveFromAdjustment(adjustment),
+        { companyId, createdById: input.actorId ?? undefined },
+      );
+      await manager.update(
+        OrderItemWorkLog,
+        { id: log.id, companyId },
+        { payReversalAdjustmentId: adjustment.id },
+      );
+      byWorker.set(log.workerId, roundMoney((byWorker.get(log.workerId) ?? 0) + amount));
+    }
+    return byWorker;
   }
 
   /**
@@ -3593,19 +4735,21 @@ export class PayrollService {
     settings: PayrollSettings,
     plan: CompensationPlan | null,
   ): ResolvedRates {
-    const pay = rolePayFor(worker.role);
     const baseMonthly = plan
       ? Number(plan.baseMonthly) || 0
       : Number(worker.monthlySalary) || 0;
     const inherit = plan?.inheritRates !== false;
-    const role = worker.role;
 
     // Rol katalogida ish yo‘q YOKI xodimda ish tariflari o‘chirilgan.
     if (!hasWorkRates(worker.role) || plan?.workRatesEnabled === false) {
-      let wageType = plan?.wageType ?? WageType.MONTHLY;
+      let wageType =
+        plan?.wageType ?? (defaultWageType(worker.role) as WageType);
       if (wageType === WageType.NONE) {
-        // Faqat oklad rejimida «faqat ish» bo‘lmaydi.
-        wageType = WageType.MONTHLY;
+        // Faqat asosiy maosh rejimida «faqat ish» bo‘lmaydi — rolning
+        // odatiy kunlik rejimiga tushadi.
+        wageType = isWageTypeAllowed(worker.role, WageType.DAILY_FIXED)
+          ? WageType.DAILY_FIXED
+          : WageType.DAILY;
       }
       return {
         wageType,
@@ -3613,37 +4757,39 @@ export class PayrollService {
         dailyRate: Number(plan?.dailyRate) || 0,
         workRatesEnabled: false,
         workSettledAt: plan?.workSettledAt ?? null,
-        payModel: settings.payModel,
-        percent: 0,
         driverPickupPercent: 0,
         driverDeliveryPercent: 0,
+        driverPickupFee: 0,
+        driverDeliveryFee: 0,
         operatorCommissionPercent: 0,
         operatorPerOrder: 0,
         operatorMinOrderAmount: 0,
       };
     }
 
-    const companyPercent =
-      role === UserRole.PACKAGER
-        ? Number(settings.packagerPercent)
-        : role === UserRole.ON_SITE_WASHER
-          ? Number(settings.onSiteWasherPercent)
-          : Number(settings.washerPercent);
-
     return {
-      wageType: plan?.wageType ?? WageType.MONTHLY,
+      wageType: plan?.wageType ?? (defaultWageType(worker.role) as WageType),
       baseMonthly,
       dailyRate: Number(plan?.dailyRate) || 0,
       workRatesEnabled: true,
       workSettledAt: plan?.workSettledAt ?? null,
-      payModel: !inherit && plan?.payModel ? plan.payModel : settings.payModel,
-      percent: inherit ? companyPercent : Number(plan?.percent) || 0,
+      // Sex ishi (yuvish/qadoqlash/joyida yuvish) — FAQAT birlik tarifi
+      // (m²/dona/kg). «Narx ulushi» (foiz) olib tashlangan: chegirma
+      // xodim haqini kamaytirar, narx o'zgarishi esa tarif o'zgarishi
+      // tizimini chetlab o'tardi. Foizli ESKI ish yozuvlari o'z
+      // `percent` snapshot'i bilan hisoblanaveradi (`tariffMeasureAndEarn`).
       driverPickupPercent: inherit
         ? Number(settings.driverPickupPercent) || 0
         : Number(plan?.driverPickupPercent) || 0,
       driverDeliveryPercent: inherit
         ? Number(settings.driverDeliveryPercent) || 0
         : Number(plan?.driverDeliveryPercent) || 0,
+      driverPickupFee: inherit
+        ? Number(settings.driverPickupFee) || 0
+        : Number(plan?.driverPickupFee) || 0,
+      driverDeliveryFee: inherit
+        ? Number(settings.driverDeliveryFee) || 0
+        : Number(plan?.driverDeliveryFee) || 0,
       operatorCommissionPercent: inherit
         ? Number(settings.operatorCommissionPercent) || 0
         : Number(plan?.operatorCommissionPercent) || 0,
@@ -3776,16 +4922,16 @@ export class PayrollService {
     amount: number;
     segments: BaseRateSegment[];
     /** Kunlik tarif to'langan kunlar — ko'chirmada kun qatoriga tushadi. */
-    dailyPaidDays: { key: string; rate: number }[];
+    dailyPaidDays: { key: string; rate: number; fixed: boolean }[];
   } {
-    const { rates, timeline, periodDayKeys, workDayKeys, from, to } = input;
+    const { rates, timeline, periodDayKeys, workDayKeys } = input;
 
     // Kun -> o'sha kundagi tarif (tarix bo'lmasa joriy reja).
     const resolved = periodDayKeys.map((key) => {
       const row = this.baseRateAt(timeline, key);
       return {
         key,
-        wageType: (row?.wageType ?? rates.wageType) as WageType,
+        wageType: row?.wageType ?? rates.wageType,
         baseMonthly: row ? Number(row.baseMonthly) || 0 : rates.baseMonthly,
         dailyRate: row ? Number(row.dailyRate) || 0 : rates.dailyRate,
       };
@@ -3815,11 +4961,16 @@ export class PayrollService {
       dailyPaidDays: resolved
         .filter(
           (r) =>
-            r.wageType === WageType.DAILY &&
             r.dailyRate > 0 &&
-            workDayKeys.has(r.key),
+            // «Har kuni» — har kun; «ish qilingan kuni» — faqat ish bor kun.
+            (r.wageType === WageType.DAILY_FIXED ||
+              (r.wageType === WageType.DAILY && workDayKeys.has(r.key))),
         )
-        .map((r) => ({ key: r.key, rate: r.dailyRate })),
+        .map((r) => ({
+          key: r.key,
+          rate: r.dailyRate,
+          fixed: r.wageType === WageType.DAILY_FIXED,
+        })),
       segments: result.segments.map((seg) => ({
         from: seg.from,
         to: seg.to,
@@ -3851,8 +5002,9 @@ export class PayrollService {
   }
 
   /**
-   * Ish yakunida saqlanadigan tarif/foiz snapshoti.
-   * Keyingi narx o'zgarishi eski ishlarga ta'sir qilmasin.
+   * Ish yakunida saqlanadigan TARIF snapshoti (m²/dona/kg uchun so'm).
+   * Keyingi narx yoki tarif o'zgarishi eski ishlarga ta'sir qilmasin.
+   * Foiz endi yozilmaydi — sex ishi faqat birlik tarifida.
    */
   snapshotWorkCompletionRates(
     worker: User,
@@ -3864,31 +5016,8 @@ export class PayrollService {
     >,
     role: WorkLogRole,
   ): { unitRate: string | null; percent: string | null } {
-    const rates = this.resolveRates(worker, settings, plan);
-    if (rates.payModel === PayModel.PERCENT) {
-      const percent = this.resolveWorkPercent(
-        worker,
-        settings,
-        plan,
-        rates,
-        role,
-      );
-      return {
-        unitRate: null,
-        percent: Number(percent || 0).toFixed(2),
-      };
-    }
-    const unitRate = this.resolveUnitRate(
-      plan,
-      rates,
-      service,
-      role,
-      worker.role,
-    );
-    return {
-      unitRate: unitRate.toFixed(2),
-      percent: null,
-    };
+    const unitRate = this.resolveUnitRate(plan, service, role, worker.role);
+    return { unitRate: unitRate.toFixed(2), percent: null };
   }
 
   /** Operator/haydovchi foizini buyurtmada muzlatish uchun. */
@@ -3909,18 +5038,28 @@ export class PayrollService {
 
   /** Olib kelish yakunida haydovchi foizini buyurtmaga yozadi (bir marta). */
   async freezeOrderPickupPercent(order: Order): Promise<void> {
-    if (order.driverPickupPercent != null || !order.driverId) return;
+    if (!order.driverId) return;
+    if (order.driverPickupPercent != null && order.driverPickupFee != null) {
+      return;
+    }
     const rates = await this.getResolvedRatesForWorker(order.driverId);
-    order.driverPickupPercent = (rates?.driverPickupPercent ?? 0).toFixed(3);
+    order.driverPickupPercent ??= (rates?.driverPickupPercent ?? 0).toFixed(3);
+    // Safar summasi ham SHU paytda muzlaydi: u safar kuni yoziladi va tarif
+    // keyin o'zgarsa ham o'tgan safar puli o'zgarmasligi kerak.
+    order.driverPickupFee ??= (rates?.driverPickupFee ?? 0).toFixed(2);
   }
 
-  /** Yetkazish yakunida haydovchi foizini buyurtmaga yozadi (bir marta). */
+  /** Yetkazish yakunida haydovchi foizi va safar summasini yozadi (bir marta). */
   async freezeOrderDeliveryPercent(order: Order): Promise<void> {
-    if (order.driverDeliveryPercent != null || !order.deliveryDriverId) return;
+    if (!order.deliveryDriverId) return;
+    if (order.driverDeliveryPercent != null && order.driverDeliveryFee != null) {
+      return;
+    }
     const rates = await this.getResolvedRatesForWorker(order.deliveryDriverId);
-    order.driverDeliveryPercent = (
+    order.driverDeliveryPercent ??= (
       rates?.driverDeliveryPercent ?? 0
     ).toFixed(3);
+    order.driverDeliveryFee ??= (rates?.driverDeliveryFee ?? 0).toFixed(2);
   }
 
   /**
@@ -3932,20 +5071,33 @@ export class PayrollService {
     rates: ResolvedRates,
     role: WorkLogRole,
     snapshot?: Pick<OrderItemWorkLog, 'unitRate' | 'percent'> | null,
+  ) {
+    // Rag'bat bu yerga KIRMAYDI: u buyurtma ishi emas, kunlik jamoa natijasi
+    // — alohida mukofot bo'lib o'z kuniga yoziladi (`incentives.service`).
+    return this.tariffMeasureAndEarn(item, rates, role, snapshot);
+  }
+
+  private logMeasure(item: OrderItem): number {
+    const unit = item.service.unitType;
+    const isArea =
+      unit === ServiceUnitType.SQ_METER || unit === ServiceUnitType.KG;
+    return isArea ? Number(item.area) || 0 : Math.max(1, item.quantity ?? 1);
+  }
+
+  /** Faqat TARIF bo'yicha haq (rag'batsiz). */
+  private tariffMeasureAndEarn(
+    item: OrderItem,
+    rates: ResolvedRates,
+    role: WorkLogRole,
+    snapshot?: Pick<OrderItemWorkLog, 'unitRate' | 'percent'> | null,
   ): {
     measure: number;
     earned: number;
     unitRate: number | null;
     percent: number | null;
-    /** Foiz qaysi summadan olingan (buyum qatori jami) — tafsilot uchun. */
     base?: number;
   } {
-    const unit = item.service.unitType;
-    const isArea =
-      unit === ServiceUnitType.SQ_METER || unit === ServiceUnitType.KG;
-    const measure = isArea
-      ? Number(item.area) || 0
-      : Math.max(1, item.quantity ?? 1);
+    const measure = this.logMeasure(item);
 
     // 1) Muzlatilgan birlik tarifi
     if (snapshot?.unitRate != null) {
@@ -3958,7 +5110,9 @@ export class PayrollService {
       };
     }
 
-    // 2) Muzlatilgan foiz
+    // 2) Muzlatilgan foiz — «narx ulushi» olib tashlanishidan OLDINGI
+    //    yozuvlar. O'tgan oylarning puli o'zgarmasligi uchun ular o'z foizi
+    //    bilan hisoblanaveradi; yangi yozuvga foiz yozilmaydi.
     if (snapshot?.percent != null) {
       const percent = Number(snapshot.percent) || 0;
       const lineTotal = computeItemLineTotal(
@@ -3976,23 +5130,7 @@ export class PayrollService {
       };
     }
 
-    // 3) Eski yozuvlar — joriy sozlama (fallback)
-    if (rates.payModel === PayModel.PERCENT) {
-      const lineTotal = computeItemLineTotal(
-        item,
-        item.service,
-        item.order?.servicePriceOverrides,
-        item.serviceId,
-      );
-      return {
-        measure,
-        earned: (lineTotal * rates.percent) / 100,
-        unitRate: null,
-        percent: rates.percent,
-        base: lineTotal,
-      };
-    }
-
+    // 3) Snapshot'siz eski yozuv — xizmatning joriy tarifi.
     const unitRate = this.serviceRate(item, role) ?? 0;
     return {
       measure,
@@ -4029,6 +5167,8 @@ export class PayrollService {
       waiverPenaltyLines: [],
       pickupOrderIds: [],
       deliveryOrderIds: [],
+      pickupFeeOrderIds: [],
+      deliveryFeeOrderIds: [],
       operatorOrderIds: [],
       earned: 0,
     };
@@ -4059,16 +5199,50 @@ export class PayrollService {
    * faqat O'QILADI.
    */
   private async loadPayContext(companyId: string): Promise<PayComputeContext> {
-    const [settings, allUsers, plans, baseRates] = await Promise.all([
-      this.getSettings(),
-      this.userRepo.find({ where: { companyId } }),
-      this.planRepo.find({ where: { companyId } }),
-      this.baseRateRepo.find({
-        where: { companyId },
-        order: { workerId: 'ASC', effectiveFrom: 'ASC' },
-      }),
-    ]);
-    return { settings, allUsers, plans, baseRates };
+    const [settings, allUsers, plans, baseRates, employment] =
+      await Promise.all([
+        this.getSettings(),
+        this.userRepo.find({ where: { companyId } }),
+        this.planRepo.find({ where: { companyId } }),
+        this.baseRateRepo.find({
+          where: { companyId },
+          order: { workerId: 'ASC', effectiveFrom: 'ASC' },
+        }),
+        this.employmentRepo.find({ where: { companyId } }),
+      ]);
+    return { settings, allUsers, plans, baseRates, employment };
+  }
+
+  /**
+   * Xodimning ish davrlari (o'sish tartibida).
+   *
+   * Davri umuman yo'q xodim bo'lmasligi kerak (yaratishda ochiladi,
+   * migratsiya eskilariga yozgan). Bo'lsa — qo'shilgan kundan ochiq davr:
+   * aks holda oyligi JIMGINA nol bo'lardi.
+   */
+  private spansOf(
+    worker: Pick<User, 'id' | 'createdAt'>,
+    rows: EmploymentPeriod[],
+  ): EmploymentSpan[] {
+    const own = rows
+      .filter((r) => r.workerId === worker.id)
+      .map((r) => ({
+        startedOn: toDayKey(r.startedOn),
+        endedOn: r.endedOn ? toDayKey(r.endedOn) : null,
+      }));
+    return own.length
+      ? sortSpans(own)
+      : [{ startedOn: this.businessDayKey(worker.createdAt), endedOn: null }];
+  }
+
+  /** Bitta xodimning ish davrlari — bazadan. */
+  async employmentSpansOf(
+    worker: Pick<User, 'id' | 'createdAt' | 'companyId'>,
+  ) {
+    const rows = await this.employmentRepo.find({
+      where: { companyId: worker.companyId, workerId: worker.id },
+    });
+    return this.spansOf(worker, rows);
   }
 
   private async computeEmployeePay(
@@ -4085,8 +5259,7 @@ export class PayrollService {
     // qaytadan o'qilardi.
     const ctx = opts.ctx ?? (await this.loadPayContext(companyId));
     const { settings } = ctx;
-    const workerFilter =
-      workerIds?.length ? new Set(workerIds) : null;
+    const workerFilter = workerIds?.length ? new Set(workerIds) : null;
     // Ish yozuvi / haydovchi uchun to'liq xarita kerak (filter qilinganda
     // ham), shuning uchun ro'yxat BIR MARTA o'qiladi va xotirada
     // filtrlanadi — ilgari bir xil so'rov ikki marta yuborilardi.
@@ -4187,6 +5360,7 @@ export class PayrollService {
             operatorOrders: 0,
             dailyBase: 0,
             dailyRate: 0,
+            dailyFixed: 0,
             orderRefs: {},
           });
           const { orderId, ref, ...nums } = patch;
@@ -4205,30 +5379,41 @@ export class PayrollService {
           for (const [k, v] of Object.entries(nums)) {
             (d as unknown as Record<string, number>)[k] += Number(v) || 0;
           }
-          if (orderId && !d.orderIds.includes(orderId)) d.orderIds.push(orderId);
+          if (orderId && !d.orderIds.includes(orderId))
+            d.orderIds.push(orderId);
         }
       : undefined;
 
-    // 1) Yuvuvchi/qadoqlovchi — o'zgaruvchi haq FAQAT COMPLETED buyurtmalar.
-    //    Kunlik asosiy alohida (4a) — work_log.completedAt bo'yicha.
+    // 1) Sex ishi (yuvish, qadoqlash, joyida yuvish) — ISH TUGAGAN kuni
+    //    (`log.completedAt`), buyurtma yakunlanishini KUTMAYDI va buyurtma
+    //    holatiga qaramaydi: bekor qilingan buyurtmada ham bajarilgan ish
+    //    to'lanadi. Summa m² × tarif — ish tugaganda aniq (foiz yo'q).
+    //    Ilgari buyurtma yopilgan kun olinardi va yuvuvchi mijoz omborda
+    //    saqlagan gilam uchun haftalab kutar, bekor qilingan buyurtmada esa
+    //    umuman olmasdi.
+    //
+    //    QAYTARILGAN yozuv ham kiradi, agar uning teskari yozuvi bo'lsa
+    //    (`payReversalAdjustmentId`): u o'z kunida hisobga tushgan, qaytgan
+    //    kuni esa jarima bo'lib ayirilgan — tarix o'zgarmaydi. Teskari
+    //    yozuvsiz eski qaytarilganlar hech qachon hisobga tushmagan.
     const logQb = this.workLogRepo
       .createQueryBuilder('log')
       .innerJoinAndSelect('log.worker', 'worker')
-      .innerJoin(Order, 'ord', 'ord.id = log.orderId')
       .where('log.companyId = :companyId', { companyId })
-      .andWhere('log.status = :logStatus', {
-        logStatus: WorkLogStatus.COUNTED,
-      })
-      .andWhere('ord.status = :orderStatus', {
-        orderStatus: OrderLifecycleStatus.COMPLETED,
-      })
-      .andWhere('ord.completedAt IS NOT NULL');
+      .andWhere(
+        '(log.status = :logStatus OR (log.status = :returnedStatus AND log.payReversalAdjustmentId IS NOT NULL))',
+        {
+          logStatus: WorkLogStatus.COUNTED,
+          returnedStatus: WorkLogStatus.RETURNED,
+        },
+      )
+      .andWhere('log.completedAt IS NOT NULL');
     if (includePaid) {
-      logQb.andWhere('ord.completedAt BETWEEN :from AND :to', { from, to });
+      logQb.andWhere('log.completedAt BETWEEN :from AND :to', { from, to });
     } else {
       logQb
         .andWhere('log.paidAt IS NULL')
-        .andWhere('ord.completedAt <= :to', { to });
+        .andWhere('log.completedAt <= :to', { to });
     }
     const logs = await logQb.getMany();
     if (logs.length) {
@@ -4245,7 +5430,7 @@ export class PayrollService {
         if (!worker) continue;
         const rates = resolveFor(worker);
         if (!rates.workRatesEnabled) continue;
-        if (this.isWorkSettled(rates, item.order?.completedAt)) continue;
+        if (this.isWorkSettled(rates, log.completedAt)) continue;
         const share = Number(log.share) || 0;
         const { measure, earned, unitRate, percent, base } =
           this.logMeasureAndEarn(item, rates, log.role, log);
@@ -4259,7 +5444,7 @@ export class PayrollService {
         else if (unit === ServiceUnitType.KG) e.measureKg += weighted;
         else if (unit === ServiceUnitType.PIECE) e.measurePiece += weighted;
         e.logIds.push(log.id);
-        credit?.(log.workerId, item.order?.completedAt, {
+        credit?.(log.workerId, log.completedAt, {
           variable: earned * share,
           sqm: unit === ServiceUnitType.SQ_METER ? weighted : 0,
           kg: unit === ServiceUnitType.KG ? weighted : 0,
@@ -4270,13 +5455,13 @@ export class PayrollService {
                 id: item.orderId,
                 number: item.order.orderNumber,
                 line: {
-                  role: log.role as WorkLineRole,
+                  role: log.role,
                   service: item.service.name,
                   unit: unit,
                   measure: weighted,
                 },
                 detail: {
-                  role: log.role as WorkLineRole,
+                  role: log.role,
                   itemCode: item.shortId ?? null,
                   service: item.service.name,
                   unit,
@@ -4374,10 +5559,7 @@ export class PayrollService {
       //
       // O'zgaruvchi haq bunga bo'ysunmaydi: buyurtma xodim ketganidan
       // keyin yopilishi mumkin, lekin ishni O'SHA xodim qilgan.
-      const joinedKey = this.businessDayKey(u.createdAt);
-      const leftKey = u.terminatedAt
-        ? this.businessDayKey(u.terminatedAt)
-        : null;
+      const spans = this.spansOf(u, ctx.employment);
       const base = this.computeBaseWithHistory({
         rates,
         timeline: baseRatesByWorker.get(u.id) ?? [],
@@ -4385,9 +5567,7 @@ export class PayrollService {
           from,
           to,
           includePaid ? [] : closed,
-        ).filter(
-          (key) => key >= joinedKey && (leftKey === null || key <= leftKey),
-        ),
+        ).filter((key) => isEmployedOn(spans, key)),
         workDayKeys,
         from,
         to,
@@ -4398,16 +5578,24 @@ export class PayrollService {
         credit?.(u.id, d.key, {
           dailyBase: d.rate,
           dailyRate: d.rate,
+          dailyFixed: d.fixed ? 1 : 0,
         });
       }
       // Kunlikda «N ishlangan kun» — HAQ TO'LANGAN kunlar, ya'ni bo'laklar
       // yig'indisi. Ilgari ish yozuvi bor BARCHA kunlar sanalardi va
       // qo'shilish sanasidan oldingi kunlar ham kirib, tafsilotda
       // «150 000 × 9 kun = 300 000» degan o'zaro zid matn chiqardi.
-      if (rates.wageType === WageType.DAILY) {
+      if (
+        rates.wageType === WageType.DAILY ||
+        rates.wageType === WageType.DAILY_FIXED
+      ) {
         dailyWorkers.add(u.id);
         e.workDays = base.segments
-          .filter((seg) => seg.wageType === WageType.DAILY)
+          .filter(
+            (seg) =>
+              seg.wageType === WageType.DAILY ||
+              seg.wageType === WageType.DAILY_FIXED,
+          )
           .reduce((sum, seg) => sum + seg.days, 0);
       }
     }
@@ -4559,25 +5747,24 @@ export class PayrollService {
       if (!worker) continue;
 
       const e = ensure(g.workerId, worker.fullName);
-      const totalShare = g.logs.reduce(
-        (s, l) => s + (Number(l.share) || 0),
-        0,
-      );
+      const totalShare = g.logs.reduce((s, l) => s + (Number(l.share) || 0), 0);
 
       const ruleMode = (payroll?.rewashPenaltyMode ??
         fallbackSettings.rewashPenaltyMode ??
         RewashPenaltyMode.PER_RETURN) as RewashPenaltyMode;
-      const ruleFixed = Number(
-        payroll?.rewashPenaltyFixed ?? fallbackSettings.rewashPenaltyFixed,
-      ) || 0;
+      const ruleFixed =
+        Number(
+          payroll?.rewashPenaltyFixed ?? fallbackSettings.rewashPenaltyFixed,
+        ) || 0;
       const ruleFree =
         payroll?.rewashFreeQuota != null
           ? payroll.rewashFreeQuota
           : Number(fallbackSettings.rewashFreeQuota) || 0;
-      const ruleThr = Number(
-        payroll?.rewashRateThresholdPercent ??
-          fallbackSettings.rewashRateThresholdPercent,
-      ) || 0;
+      const ruleThr =
+        Number(
+          payroll?.rewashRateThresholdPercent ??
+            fallbackSettings.rewashRateThresholdPercent,
+        ) || 0;
 
       let remaining = totalPenalty;
       for (let i = 0; i < g.logs.length; i++) {
@@ -4764,11 +5951,10 @@ export class PayrollService {
   private isClientRewashReturn(returnedByRole: string | null): boolean {
     if (!returnedByRole) return true;
     return (
-      returnedByRole !== UserRole.WASHER &&
-      returnedByRole !== UserRole.PACKAGER
+      returnedByRole !== String(UserRole.WASHER) &&
+      returnedByRole !== String(UserRole.PACKAGER)
     );
   }
-
 
   private mapPenaltyLines(lines: PenaltyLine[]) {
     return lines.map((l) => ({
@@ -4784,8 +5970,7 @@ export class PayrollService {
       amount: l.amount.toFixed(2),
       ruleMode: l.ruleMode,
       ruleFixedAmount: l.ruleFixedAmount.toFixed(2),
-      workerRewashRate:
-        l.workerRewashRate != null ? l.workerRewashRate : null,
+      workerRewashRate: l.workerRewashRate != null ? l.workerRewashRate : null,
       ruleThresholdPercent:
         l.ruleThresholdPercent != null ? l.ruleThresholdPercent : null,
       ruleFreeQuota: l.ruleFreeQuota != null ? l.ruleFreeQuota : null,
@@ -4817,9 +6002,7 @@ export class PayrollService {
       fallback.rewashPenaltyMode ??
       RewashPenaltyMode.PER_RETURN) as RewashPenaltyMode;
     const amount =
-      Number(
-        snapshot.rewashPenaltyFixed ?? fallback.rewashPenaltyFixed,
-      ) || 0;
+      Number(snapshot.rewashPenaltyFixed ?? fallback.rewashPenaltyFixed) || 0;
     const freeQuota =
       snapshot.rewashFreeQuota != null
         ? snapshot.rewashFreeQuota
@@ -4969,12 +6152,14 @@ export class PayrollService {
           : rates.driverPickupPercent;
       if (pct <= 0) continue;
       const e = ensure(o.driverId, worker.fullName);
+      // Safar summasi bor bo'lsa safar o'sha kuni sanalgan — ikki marta emas.
+      const pickupTrip = Number(o.driverPickupFee) > 0 ? 0 : 1;
       e.variableAmount += ((Number(o.totalAmount) || 0) * pct) / 100;
-      e.pickupCount += 1;
+      e.pickupCount += pickupTrip;
       e.pickupOrderIds.push(o.id);
       credit?.(o.driverId, o.completedAt, {
         variable: ((Number(o.totalAmount) || 0) * pct) / 100,
-        pickups: 1,
+        pickups: pickupTrip,
         ref: {
           id: o.id,
           number: o.orderNumber,
@@ -5026,12 +6211,13 @@ export class PayrollService {
           : rates.driverDeliveryPercent;
       if (pct <= 0) continue;
       const e = ensure(o.deliveryDriverId, worker.fullName);
+      const deliveryTrip = Number(o.driverDeliveryFee) > 0 ? 0 : 1;
       e.variableAmount += ((Number(o.totalAmount) || 0) * pct) / 100;
-      e.deliveryCount += 1;
+      e.deliveryCount += deliveryTrip;
       e.deliveryOrderIds.push(o.id);
       credit?.(o.deliveryDriverId, o.completedAt, {
         variable: ((Number(o.totalAmount) || 0) * pct) / 100,
-        deliveries: 1,
+        deliveries: deliveryTrip,
         ref: {
           id: o.id,
           number: o.orderNumber,
@@ -5053,6 +6239,110 @@ export class PayrollService {
           order: this.orderContext(o),
         },
       });
+    }
+
+    await this.addDriverTripFees(
+      from,
+      to,
+      includePaid,
+      ensure,
+      resolveFor,
+      userById,
+      credit,
+    );
+  }
+
+  /**
+   * Safar uchun qat'iy summa — SAFAR sodir bo'lgan kuni (olib kelgan /
+   * yetkazgan payt), buyurtma yopilishini kutmaydi va keyin bekor qilinsa
+   * ham saqlanadi: safar bajarilgan (sex ishi bilan bir qoida). Summa
+   * buyurtmaga safar paytida muzlatilgan; muzlatilmagan (eski) safar — 0,
+   * aks holda funksiya yoqilganda o'tgan safarlar birdan pul bo'lib chiqardi.
+   */
+  private async addDriverTripFees(
+    from: Date,
+    to: Date,
+    includePaid: boolean,
+    ensure: (id: string, name: string) => EmployeePay,
+    resolveFor: (u: User) => ResolvedRates,
+    userById: Map<string, User>,
+    credit?: DayCredit,
+  ) {
+    const companyId = this.tenantService.requireCompanyId();
+    const legs = [
+      {
+        role: 'pickup' as const,
+        driverKey: 'driverId' as const,
+        relation: 'driver' as const,
+        atKey: 'pickedUpAt' as const,
+        feeKey: 'driverPickupFee' as const,
+        sealKey: 'pickupFeePayrollId' as const,
+      },
+      {
+        role: 'delivery' as const,
+        driverKey: 'deliveryDriverId' as const,
+        relation: 'deliveryDriver' as const,
+        atKey: 'deliveredAt' as const,
+        feeKey: 'driverDeliveryFee' as const,
+        sealKey: 'deliveryFeePayrollId' as const,
+      },
+    ];
+    for (const leg of legs) {
+      const orders = await this.orderRepo.find({
+        where: {
+          companyId,
+          [leg.driverKey]: Not(IsNull()),
+          [leg.feeKey]: MoreThan('0'),
+          ...(includePaid
+            ? { [leg.atKey]: Between(from, to) }
+            : { [leg.atKey]: LessThanOrEqual(to), [leg.sealKey]: IsNull() }),
+        },
+        relations: [leg.relation],
+      });
+      for (const o of orders) {
+        const driverId = o[leg.driverKey];
+        const at = o[leg.atKey];
+        const fee = Number(o[leg.feeKey]) || 0;
+        if (!driverId || !at || fee <= 0) continue;
+        const worker = userById.get(driverId) ?? o[leg.relation];
+        if (!worker) continue;
+        const rates = resolveFor(worker);
+        if (!rates.workRatesEnabled) continue;
+        if (this.isWorkSettled(rates, at)) continue;
+        const e = ensure(driverId, worker.fullName);
+        e.variableAmount += fee;
+        if (leg.role === 'pickup') {
+          e.pickupCount += 1;
+          e.pickupFeeOrderIds.push(o.id);
+        } else {
+          e.deliveryCount += 1;
+          e.deliveryFeeOrderIds.push(o.id);
+        }
+        credit?.(driverId, at, {
+          variable: fee,
+          ...(leg.role === 'pickup' ? { pickups: 1 } : { deliveries: 1 }),
+          ref: {
+            id: o.id,
+            number: o.orderNumber,
+            line: { role: leg.role, service: null, unit: null, measure: 0 },
+            detail: {
+              role: leg.role,
+              itemCode: null,
+              service: null,
+              unit: null,
+              measure: 0,
+              share: 1,
+              unitRate: null,
+              percent: null,
+              base: null,
+              perOrder: fee,
+              amount: fee,
+              eventAt: at,
+            },
+            order: this.orderContext(o),
+          },
+        });
+      }
     }
   }
 
@@ -5139,12 +6429,19 @@ export class PayrollService {
   }
 
   /**
-   * Kunlik asosiy maosh uchun ish kunlari — buyurtma COMPLETED dan MUSTAQIL.
+   * «Faqat ish qilingan kuni» (`WageType.DAILY`) uchun ish kunlari —
+   * buyurtma COMPLETED dan MUSTAQIL. «Har kuni» (`DAILY_FIXED`) bu yerga
+   * kirmaydi: unga signal kerak emas.
    *
    * - Sex / joyida / menejer: work_log.completedAt (yuvish/qadoqlash kuni)
    * - Haydovchi: pickedUpAt / deliveredAt (amal kuni)
    * - Operator: buyurtma createdAt
-   * - Kassir / rahbar (ish signali yo‘q): davrdagi kalendar kunlari
+   * - OFIS (operator, menejer, kassir, rahbar): tizimda AMAL bajargan kun —
+   *   buyurtma jurnali, to'lov qabul/tasdiq, xodimga pul, xarajat, nazorat
+   *   jurnali. Ilgari kassir/rahbarda har kalendar kun sanalardi (ya'ni
+   *   yashirin «har kuni»); endi u alohida rejim, bu esa ixtiyoriy
+   *   nazorat — kelmay ham haq oladigan xodim uchun. Kamchiligi ochiq:
+   *   kelib tizimga tegmagan kun yozilmaydi.
    *
    * Ikki marta to‘lanmaslik: markDay yopilgan payroll oralig‘ini o‘tkazib yuboradi.
    */
@@ -5166,7 +6463,6 @@ export class PayrollService {
       userById,
       resolveFor,
       markDay,
-      markDayKey,
     } = input;
 
     const dailyUsers = users.filter((u) => {
@@ -5176,9 +6472,6 @@ export class PayrollService {
     if (!dailyUsers.length) return;
 
     const dailyIds = new Set(dailyUsers.map((u) => u.id));
-    const calendarDailyIds = dailyUsers
-      .filter((u) => !hasWorkRates(u.role))
-      .map((u) => u.id);
 
     // Sex / joyida / menejer — ish yozuvi kuni.
     const activityLogs = await this.workLogRepo
@@ -5255,22 +6548,31 @@ export class PayrollService {
       }
     }
 
-    // Kassir / rahbar — ish signali yo‘q: davr kalendar kunlari.
-    if (calendarDailyIds.length) {
-      const startKey = this.businessDayKey(from);
-      const endKey = this.businessDayKey(to);
-      let [y, m, d] = startKey.split('-').map(Number);
-      for (;;) {
-        const key = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        if (key > endKey) break;
-        for (const id of calendarDailyIds) {
-          markDayKey(id, key);
-        }
-        const next = new Date(Date.UTC(y, m - 1, d + 1));
-        y = next.getUTCFullYear();
-        m = next.getUTCMonth() + 1;
-        d = next.getUTCDate();
-      }
+    // OFIS — tizimda amal bajargan kun (har manbadan bittasi yetadi).
+    const officeIds = dailyUsers
+      .filter((u) => OFFICE_ACTIVITY_ROLES.has(u.role))
+      .map((u) => u.id);
+    if (officeIds.length) {
+      const rows: { actor: string; at: Date | string }[] =
+        await this.orderRepo.query(
+          `SELECT actor, at FROM (
+             SELECT performed_by_id AS actor, created_at AS at
+               FROM order_activity_logs WHERE company_id = $1
+             UNION ALL
+             SELECT recorded_by_id, created_at FROM payments WHERE company_id = $1
+             UNION ALL
+             SELECT confirmed_by_id, confirmed_at FROM payments WHERE company_id = $1
+             UNION ALL
+             SELECT recorded_by_id, created_at FROM employee_payments WHERE company_id = $1
+             UNION ALL
+             SELECT created_by_id, created_at FROM expenses WHERE company_id = $1
+             UNION ALL
+             SELECT actor_id, created_at FROM domain_audit_logs WHERE company_id = $1
+           ) a
+           WHERE actor = ANY($2::uuid[]) AND at BETWEEN $3 AND $4`,
+          [companyId, officeIds, from, to],
+        );
+      for (const r of rows) markDay(r.actor, new Date(r.at));
     }
   }
 
@@ -5423,7 +6725,9 @@ export class PayrollService {
         periodDays,
         daysInMonth,
         prorateRatio:
-          rates.wageType === WageType.DAILY || rates.wageType === WageType.NONE
+          rates.wageType === WageType.DAILY ||
+          rates.wageType === WageType.DAILY_FIXED ||
+          rates.wageType === WageType.NONE
             ? null
             : Math.min(periodDays / daysInMonth, 1).toFixed(4),
       },
@@ -5499,15 +6803,13 @@ export class PayrollService {
     });
     const rates = this.resolveRates(worker, settings, plan);
 
+    // Ish TUGAGAN kuni bo'yicha — hisob-kitob bilan bir qoida
+    // (`computeEmployeePay`): sex ishi buyurtma yopilishini kutmaydi.
     const logs = await this.workLogRepo
       .createQueryBuilder('log')
-      .innerJoin(Order, 'ord', 'ord.id = log.orderId')
       .where('log.companyId = :companyId', { companyId })
       .andWhere('log.workerId = :workerId', { workerId })
-      .andWhere('ord.status = :orderStatus', {
-        orderStatus: OrderLifecycleStatus.COMPLETED,
-      })
-      .andWhere('ord.completedAt BETWEEN :from AND :to', { from, to })
+      .andWhere('log.completedAt BETWEEN :from AND :to', { from, to })
       .getMany();
     if (!logs.length) return [];
 
@@ -5534,7 +6836,6 @@ export class PayrollService {
       percentSample: number | null;
     }
     const byService = new Map<string, Acc>();
-    const payModel = rates.payModel;
 
     for (const log of logs) {
       const item = itemById.get(log.orderItemId);
@@ -5596,12 +6897,9 @@ export class PayrollService {
         const denom = a.itemCount + a.rewashCount;
         const unitRate =
           !a.rateMixed && a.unitRateSample != null ? a.unitRateSample : null;
+        // Foiz faqat ESKI (foizli) yozuvlarda — o'z snapshot'idan.
         const percent =
-          !a.rateMixed && a.percentSample != null
-            ? a.percentSample
-            : payModel === PayModel.PERCENT && !a.rateMixed
-              ? rates.percent
-              : null;
+          !a.rateMixed && a.percentSample != null ? a.percentSample : null;
         return {
           serviceId: a.serviceId,
           serviceName: a.serviceName,
@@ -5614,7 +6912,7 @@ export class PayrollService {
             denom > 0 ? ((a.rewashCount / denom) * 100).toFixed(1) : '0.0',
           earned: a.earned.toFixed(2),
           penalty: a.penalty.toFixed(2),
-          payModel,
+          payModel: PayModel.PER_UNIT,
           unitRate: unitRate != null ? unitRate.toFixed(2) : null,
           percent,
           rateMixed: a.rateMixed,
@@ -5700,12 +6998,7 @@ export class PayrollService {
             status: OrderLifecycleStatus.COMPLETED,
             completedAt: Between(from, to),
           },
-          select: [
-            'id',
-            'totalAmount',
-            'completedAt',
-            'driverPickupPercent',
-          ],
+          select: ['id', 'totalAmount', 'completedAt', 'driverPickupPercent'],
         }),
         this.orderRepo.find({
           where: {
@@ -5714,12 +7007,7 @@ export class PayrollService {
             status: OrderLifecycleStatus.COMPLETED,
             completedAt: Between(from, to),
           },
-          select: [
-            'id',
-            'totalAmount',
-            'completedAt',
-            'driverDeliveryPercent',
-          ],
+          select: ['id', 'totalAmount', 'completedAt', 'driverDeliveryPercent'],
         }),
       ]);
       for (const o of pickups) {
@@ -5744,6 +7032,37 @@ export class PayrollService {
         const day = this.businessDayKey(o.completedAt);
         byDay.set(day, (byDay.get(day) ?? 0) + earned);
       }
+      // Safar summasi — SAFAR kuni (hisob-kitob bilan bir qoida).
+      const [pickupFees, deliveryFees] = await Promise.all([
+        this.orderRepo.find({
+          where: {
+            companyId,
+            driverId: workerId,
+            driverPickupFee: MoreThan('0'),
+            pickedUpAt: Between(from, to),
+          },
+          select: ['id', 'pickedUpAt', 'driverPickupFee'],
+        }),
+        this.orderRepo.find({
+          where: {
+            companyId,
+            deliveryDriverId: workerId,
+            driverDeliveryFee: MoreThan('0'),
+            deliveredAt: Between(from, to),
+          },
+          select: ['id', 'deliveredAt', 'driverDeliveryFee'],
+        }),
+      ]);
+      for (const [at, fee] of [
+        ...pickupFees.map((o) => [o.pickedUpAt, o.driverPickupFee] as const),
+        ...deliveryFees.map(
+          (o) => [o.deliveredAt, o.driverDeliveryFee] as const,
+        ),
+      ]) {
+        if (!at) continue;
+        const day = this.businessDayKey(at);
+        byDay.set(day, (byDay.get(day) ?? 0) + (Number(fee) || 0));
+      }
       return [...byDay.entries()]
         .map(([day, earned]) => ({
           day,
@@ -5752,16 +7071,18 @@ export class PayrollService {
         .sort((a, b) => a.day.localeCompare(b.day));
     }
 
+    // Sex ishi — ISH TUGAGAN kuni (hisob-kitob bilan bir qoida,
+    // `computeEmployeePay`): buyurtma yopilishini kutmaydi. Qaytarilgan ish
+    // o'z kunida ko'rinadi, qaytarilgani esa jarima bo'lib alohida.
     const logs = await this.workLogRepo
       .createQueryBuilder('log')
-      .innerJoin(Order, 'ord', 'ord.id = log.orderId')
       .where('log.companyId = :companyId', { companyId })
       .andWhere('log.workerId = :workerId', { workerId })
-      .andWhere('log.status = :status', { status: WorkLogStatus.COUNTED })
-      .andWhere('ord.status = :orderStatus', {
-        orderStatus: OrderLifecycleStatus.COMPLETED,
-      })
-      .andWhere('ord.completedAt BETWEEN :from AND :to', { from, to })
+      .andWhere(
+        '(log.status = :counted OR (log.status = :returned AND log.payReversalAdjustmentId IS NOT NULL))',
+        { counted: WorkLogStatus.COUNTED, returned: WorkLogStatus.RETURNED },
+      )
+      .andWhere('log.completedAt BETWEEN :from AND :to', { from, to })
       .getMany();
     if (!logs.length) return [];
 
@@ -5771,22 +7092,13 @@ export class PayrollService {
       relations: ['service', 'order'],
     });
     const itemById = new Map(items.map((i) => [i.id, i]));
-    const orderIds = [...new Set(logs.map((l) => l.orderId))];
-    const orders = await this.orderRepo.find({
-      where: { id: In(orderIds), companyId },
-      select: ['id', 'completedAt'],
-    });
-    const completedAtByOrder = new Map(
-      orders.map((o) => [o.id, o.completedAt]),
-    );
 
     for (const log of logs) {
       const item = itemById.get(log.orderItemId);
-      const at = completedAtByOrder.get(log.orderId);
-      if (!item?.service || !at) continue;
+      if (!item?.service || !log.completedAt) continue;
       const share = Number(log.share) || 0;
       const { earned } = this.logMeasureAndEarn(item, rates, log.role, log);
-      const day = this.businessDayKey(at);
+      const day = this.businessDayKey(log.completedAt);
       byDay.set(day, (byDay.get(day) ?? 0) + earned * share);
     }
 
@@ -5844,17 +7156,29 @@ export class PayrollService {
       role === 'on_site_washer' ||
       role === 'manager'
     ) {
-      const logs = await this.workLogRepo
-        .createQueryBuilder('log')
-        .innerJoin(Order, 'ord', 'ord.id = log.orderId')
-        .where('log.companyId = :companyId', { companyId })
-        .andWhere('log.workerId = :workerId', { workerId })
-        .andWhere('log.status = :status', { status: WorkLogStatus.COUNTED })
-        .andWhere('ord.status = :orderStatus', {
-          orderStatus: OrderLifecycleStatus.COMPLETED,
-        })
-        .andWhere('ord.completedAt BETWEEN :from AND :to', { from, to })
-        .getMany();
+      // Sex ishi — ISH TUGAGAN kuni (`log.completedAt`), buyurtma
+      // yakunlanishini kutmaydi: hisob (`computeEmployeePay`) bilan BIR
+      // qoida. Ilgari bu yerda yakunlangan buyurtma va uning yopilgan kuni
+      // olinardi va «Qaysi buyurtmadan haq kelgani» jami hisobdagidan kam
+      // chiqardi (bugungi, hali yopilmagan buyurtma tushib qolardi).
+      const logs = rates.workRatesEnabled
+        ? await this.workLogRepo
+            .createQueryBuilder('log')
+            .where('log.companyId = :companyId', { companyId })
+            .andWhere('log.workerId = :workerId', { workerId })
+            .andWhere(
+              '(log.status = :logStatus OR (log.status = :returnedStatus AND log.payReversalAdjustmentId IS NOT NULL))',
+              {
+                logStatus: WorkLogStatus.COUNTED,
+                returnedStatus: WorkLogStatus.RETURNED,
+              },
+            )
+            .andWhere('log.completedAt BETWEEN :from AND :to', { from, to })
+            .getMany()
+            .then((all) =>
+              all.filter((l) => !this.isWorkSettled(rates, l.completedAt)),
+            )
+        : [];
       if (logs.length) {
         const itemIds = [...new Set(logs.map((l) => l.orderItemId))];
         const items = await this.itemRepo.find({
@@ -5862,30 +7186,27 @@ export class PayrollService {
           relations: ['service', 'order'],
         });
         const itemById = new Map(items.map((i) => [i.id, i]));
-        const orderIds = [...new Set(logs.map((l) => l.orderId))];
-        const completedMeta = await this.orderRepo.find({
-          where: { id: In(orderIds), companyId },
-          select: ['id', 'completedAt', 'orderNumber'],
-        });
-        const completedAtByOrder = new Map(
-          completedMeta.map((o) => [o.id, o.completedAt]),
-        );
+        // Qator sanasi — shu buyurtmadagi OXIRGI ish tugagan payt (haq
+        // o'sha paytda tushgan).
+        const doneAtByOrder = new Map<string, Date>();
+        for (const l of logs) {
+          const prev = doneAtByOrder.get(l.orderId);
+          if (!prev || l.completedAt > prev) doneAtByOrder.set(l.orderId, l.completedAt);
+        }
         const byOrder = new Map<string, OrderRow>();
         for (const log of logs) {
           const item = itemById.get(log.orderItemId);
-          const completedAt = completedAtByOrder.get(log.orderId);
+          const completedAt = doneAtByOrder.get(log.orderId);
           if (!item?.service || !item.order || !completedAt) continue;
           const share = Number(log.share) || 0;
-          const { measure, earned, unitRate: lineRate } = this.logMeasureAndEarn(
-            item,
-            rates,
-            log.role,
-            log,
-          );
+          const {
+            measure,
+            earned,
+            unitRate: lineRate,
+          } = this.logMeasureAndEarn(item, rates, log.role, log);
           const qty = measure * share;
           const pay = earned * share;
-          const unitRate =
-            lineRate != null && measure > 0 ? lineRate : null;
+          const unitRate = lineRate != null && measure > 0 ? lineRate : null;
           const key = item.orderId;
           let row = byOrder.get(key);
           if (!row) {
@@ -5897,16 +7218,11 @@ export class PayrollService {
               count: 0,
               earned: 0,
               measure: 0,
-              unitType: item.service.unitType as string,
+              unitType: item.service.unitType,
               unitRate,
               rateMixed: false,
               baseAmount: null,
-              percent:
-                log.percent != null
-                  ? Number(log.percent)
-                  : rates.payModel === PayModel.PERCENT
-                    ? rates.percent
-                    : null,
+              percent: log.percent != null ? Number(log.percent) : null,
               perOrder: null,
             };
             byOrder.set(key, row);
@@ -6007,6 +7323,57 @@ export class PayrollService {
           perOrder: null,
         });
       }
+      // Safar summasi — alohida qator, SAFAR sanasi bilan (hisob bilan bir
+      // qoida): foiz yopilgan kuni, safar puli safar kuni tushadi.
+      const feeLegs = [
+        {
+          kind: 'pickup' as const,
+          where: {
+            companyId,
+            driverId: workerId,
+            driverPickupFee: MoreThan('0'),
+            pickedUpAt: Between(from, to),
+          },
+          at: (o: Order) => o.pickedUpAt,
+          fee: (o: Order) => Number(o.driverPickupFee) || 0,
+        },
+        {
+          kind: 'delivery' as const,
+          where: {
+            companyId,
+            deliveryDriverId: workerId,
+            driverDeliveryFee: MoreThan('0'),
+            deliveredAt: Between(from, to),
+          },
+          at: (o: Order) => o.deliveredAt,
+          fee: (o: Order) => Number(o.driverDeliveryFee) || 0,
+        },
+      ];
+      for (const leg of feeLegs) {
+        const orders = rates.workRatesEnabled
+          ? await this.orderRepo.find({ where: leg.where })
+          : [];
+        for (const o of orders) {
+          const at = leg.at(o);
+          const fee = leg.fee(o);
+          if (!at || fee <= 0 || this.isWorkSettled(rates, at)) continue;
+          rows.push({
+            orderId: o.id,
+            orderNumber: o.orderNumber,
+            date: at,
+            kind: leg.kind,
+            count: 1,
+            earned: fee,
+            measure: 0,
+            unitType: null,
+            unitRate: null,
+            rateMixed: false,
+            baseAmount: null,
+            percent: null,
+            perOrder: fee,
+          });
+        }
+      }
     } else if (role === 'operator') {
       const orders = await this.orderRepo.find({
         where: {
@@ -6106,7 +7473,12 @@ export class PayrollService {
       where: { id: workerId, companyId },
     });
     if (!worker) {
-      return { title: '', lines: [], totalEarned: '0.00', totalMeasure: '0.00' };
+      return {
+        title: '',
+        lines: [],
+        totalEarned: '0.00',
+        totalMeasure: '0.00',
+      };
     }
     const settings = await this.getSettings();
     const plan = await this.planRepo.findOne({
@@ -6183,20 +7555,16 @@ export class PayrollService {
       if (!item?.service || !item.order) continue;
       if (filter.serviceId && item.serviceId !== filter.serviceId) continue;
       if (filter.orderId && item.orderId !== filter.orderId) continue;
-      const lineDate =
-        isRewash ? (log.returnedAt ?? log.completedAt) : log.completedAt;
+      const lineDate = isRewash
+        ? (log.returnedAt ?? log.completedAt)
+        : log.completedAt;
       if (filter.day && this.businessDayKey(lineDate) !== filter.day) {
         continue;
       }
 
       const share = Number(log.share) || 0;
       if (isRewash) {
-        const { measure } = this.logMeasureAndEarn(
-          item,
-          rates,
-          log.role,
-          log,
-        );
+        const { measure } = this.logMeasureAndEarn(item, rates, log.role, log);
         const returnedByRole = log.returnedByRole ?? null;
         lines.push({
           orderId: item.orderId,
@@ -6270,8 +7638,7 @@ export class PayrollService {
 
     let title = '';
     if (isRewash) {
-      title =
-        filter.serviceId && lines[0] ? lines[0].serviceName : 'rewash';
+      title = filter.serviceId && lines[0] ? lines[0].serviceName : 'rewash';
     } else if (filter.day) title = filter.day;
     else if (filter.serviceId && lines[0]) title = lines[0].serviceName;
     else if (filter.orderId && lines[0]) {
@@ -6284,7 +7651,7 @@ export class PayrollService {
       serviceId: filter.serviceId ?? null,
       orderId: filter.orderId ?? null,
       rewash: isRewash,
-      payModel: rates.payModel,
+      payModel: PayModel.PER_UNIT,
       lines: lines.map((l) => ({
         orderId: l.orderId,
         orderNumber: l.orderNumber,
@@ -6343,10 +7710,9 @@ export class PayrollService {
       .andWhere('log.status = :status', { status: WorkLogStatus.COUNTED })
       .andWhere('log.paidAt IS NULL')
       .andWhere('log.completedAt <= :to', { to })
-      .andWhere(
-        '(ord.status != :completed OR ord.completedAt IS NULL)',
-        { completed: OrderLifecycleStatus.COMPLETED },
-      );
+      .andWhere('(ord.status != :completed OR ord.completedAt IS NULL)', {
+        completed: OrderLifecycleStatus.COMPLETED,
+      });
     if (workerId) {
       workLogQb.andWhere('log.workerId = :workerId', { workerId });
     }
@@ -6586,9 +7952,7 @@ export class PayrollService {
           { groups: this.collidingPayGroups(payGroup) },
         );
       }
-      const overlap = await overlapQb
-        .orderBy('p.period_from', 'DESC')
-        .getOne();
+      const overlap = await overlapQb.orderBy('p.period_from', 'DESC').getOne();
       if (overlap) {
         const f = this.businessDayKey(overlap.periodFrom);
         const tt = this.businessDayKey(overlap.periodTo);
@@ -6625,34 +7989,91 @@ export class PayrollService {
     const staffLiabilityIds = rows.flatMap((r) => r.staffLiabilityIds);
     const pickupOrderIds = rows.flatMap((r) => r.pickupOrderIds);
     const deliveryOrderIds = rows.flatMap((r) => r.deliveryOrderIds);
+    const pickupFeeOrderIds = rows.flatMap((r) => r.pickupFeeOrderIds);
+    const deliveryFeeOrderIds = rows.flatMap((r) => r.deliveryFeeOrderIds);
     const operatorOrderIds = rows.flatMap((r) => r.operatorOrderIds);
     const lineCount =
       logIds.length +
       penaltyLogIds.length +
       pickupOrderIds.length +
       deliveryOrderIds.length +
+      pickupFeeOrderIds.length +
+      deliveryFeeOrderIds.length +
       operatorOrderIds.length;
 
     // Sana BIZNES kuni bo'yicha: chegara Toshkent yarim tunida turadi, ya'ni
     // davr boshi UTC da OLDINGI kun (31-avgust 19:00Z = 1-sentabr 00:00).
     // Xom `toISOString()` izohda sanani bir kun orqaga surib yuborardi.
-    const periodLabel = `${this.businessDayKey(from)} — ${this.businessDayKey(to)}`;
+    const periodLabel = uzDayRange(this.businessDayKey(from), this.businessDayKey(to));
     const autoSuffix = automatic ? ' · avtomatik' : '';
     const expenseNote =
       scope === PayrollScope.WORKER && worker
-        ? `Yakka oylik: ${worker.fullName} (${periodLabel})${autoSuffix}`
-        : `Oylik: ${periodLabel}${autoSuffix}`;
+        ? `Yakka ish haqi: ${worker.fullName} (${periodLabel})${autoSuffix}`
+        : `Ish haqi varaqasi: ${periodLabel}${autoSuffix}`;
+
+    // Davr IKKI OYGA tushsa (haftalik varaqa: 29 sentabr – 5 oktabr) xarajat
+    // kunlarga qarab ikki oyga bo'linadi — moliya hisobotidagi OYLIK foyda
+    // to'g'ri qolsin. Birinchi oy qismi o'sha qoida bilan AYNAN hisoblanadi
+    // (asosiy maosh — kunlar, ish haqi — oy oxirigacha tugagan ish), qolgani
+    // ikkinchi oyga. Butun summa bitta `to` sanasiga yozilsa sentabr ishi
+    // oktabr xarajati bo'lib ketardi.
+    const fromKey = this.businessDayKey(from);
+    const toKey = this.businessDayKey(to);
+    let firstMonthPart: { amount: number; spentAt: Date } | null = null;
+    if (fromKey.slice(0, 7) !== toKey.slice(0, 7)) {
+      const [fy, fm] = fromKey.split('-').map(Number);
+      const monthEndKey = new Date(Date.UTC(fy, fm, 0)).toISOString().slice(0, 10);
+      const edge = businessDayEdge(monthEndKey, 'end');
+      if (edge) {
+        const partRows = await this.computeEmployeePay(
+          from,
+          edge,
+          false,
+          workerId ? [workerId] : groupWorkerIds,
+        );
+        const part = sumMoney(partRows.map((r) => r.earned));
+        if (part > 0 && part < total) {
+          firstMonthPart = { amount: part, spentAt: edge };
+        }
+      }
+    }
 
     const settings = await this.getSettings();
 
     const payrollId = await this.dataSource.transaction(async (manager) => {
       const now = new Date();
+      if (firstMonthPart) {
+        const firstExpense = await manager.save(
+          manager.create(Expense, {
+            companyId,
+            amount: firstMonthPart.amount.toFixed(2),
+            category: ExpenseCategory.SALARY,
+            note: `${expenseNote} · ${UZ_MONTHS[Number(fromKey.slice(5, 7)) - 1]} qismi`,
+            spentAt: firstMonthPart.spentAt,
+            status: ExpenseStatus.APPROVED,
+            createdById: user.userId,
+            createdByRole: user.role,
+            reviewedById: user.userId,
+            reviewedAt: now,
+          }),
+        );
+        await this.ledgerService.postSource(
+          manager,
+          LedgerService.deriveFromExpense(firstExpense),
+          { createdById: user.userId },
+        );
+      }
       const expense = await manager.save(
         manager.create(Expense, {
           companyId,
-          amount: total.toFixed(2),
+          amount: (firstMonthPart
+            ? roundMoney(total - firstMonthPart.amount)
+            : total
+          ).toFixed(2),
           category: ExpenseCategory.SALARY,
-          note: expenseNote,
+          note: firstMonthPart
+            ? `${expenseNote} · ${UZ_MONTHS[Number(toKey.slice(5, 7)) - 1]} qismi`
+            : expenseNote,
           spentAt: to,
           status: ExpenseStatus.APPROVED,
           createdById: user.userId,
@@ -6731,7 +8152,7 @@ export class PayrollService {
             settledAt: now,
             settledById: user.userId,
             payrollId: payroll.id,
-            settlementNote: `Oylik: ${periodLabel}`,
+            settlementNote: `Ish haqi: ${periodLabel}`,
           },
         );
         const settledRows = await manager.find(StaffLiability, {
@@ -6768,6 +8189,20 @@ export class PayrollService {
           Order,
           { id: In(deliveryOrderIds), companyId },
           { deliveryPayrollId: payroll.id },
+        );
+      }
+      if (pickupFeeOrderIds.length) {
+        await manager.update(
+          Order,
+          { id: In(pickupFeeOrderIds), companyId },
+          { pickupFeePayrollId: payroll.id },
+        );
+      }
+      if (deliveryFeeOrderIds.length) {
+        await manager.update(
+          Order,
+          { id: In(deliveryFeeOrderIds), companyId },
+          { deliveryFeePayrollId: payroll.id },
         );
       }
       if (operatorOrderIds.length) {
@@ -6911,8 +8346,7 @@ export class PayrollService {
         RewashPenaltyMode.PER_RETURN,
       rewashPenaltyFixed:
         payroll.rewashPenaltyFixed ?? settings.rewashPenaltyFixed,
-      rewashFreeQuota:
-        payroll.rewashFreeQuota ?? settings.rewashFreeQuota ?? 0,
+      rewashFreeQuota: payroll.rewashFreeQuota ?? settings.rewashFreeQuota ?? 0,
       rewashRateThresholdPercent:
         payroll.rewashRateThresholdPercent ??
         settings.rewashRateThresholdPercent ??
@@ -7040,7 +8474,8 @@ export class PayrollService {
   /** Xodim qaysi to'lov guruhiga tegishli — haq TURI bo'yicha. */
   private payGroupOf(rates: ResolvedRates): PayGroup {
     if (rates.wageType === WageType.MONTHLY) return PayGroup.MONTHLY;
-    return rates.wageType === WageType.DAILY
+    return rates.wageType === WageType.DAILY ||
+      rates.wageType === WageType.DAILY_FIXED
       ? PayGroup.DAILY
       : PayGroup.WORK_ONLY;
   }
@@ -7161,8 +8596,6 @@ export class PayrollService {
       where: { companyId, workerId },
     });
     const rates = this.resolveRates(worker, settings, plan);
-    const closedByWorker = await this.getFinalizedPeriodsByWorker(companyId);
-    const closed = closedByWorker.get(workerId) ?? [];
     const pay = rolePayFor(worker.role);
 
     type DayAgg = {
@@ -7216,7 +8649,11 @@ export class PayrollService {
 
     if (mode === 'calendar') {
       // Kunlik kassir/rahbar — davr kalendar kunlari (ish signali yo‘q).
-      if (rates.wageType === WageType.DAILY && rates.dailyRate > 0) {
+      if (
+        (rates.wageType === WageType.DAILY ||
+          rates.wageType === WageType.DAILY_FIXED) &&
+        rates.dailyRate > 0
+      ) {
         const startKey = this.businessDayKey(from);
         const endKey = this.businessDayKey(to);
         let [y, m, d] = startKey.split('-').map(Number);
@@ -7317,7 +8754,10 @@ export class PayrollService {
         pickupCount: agg.pickupCount,
         deliveryCount: agg.deliveryCount,
         orderCount: agg.orderCount,
-        closed: this.isBusinessDayCovered(date, closed),
+        // «To'langan / to'lanmagan» ATAYLAB yo'q: ilgari bu yerda oy
+        // MUHRLANGANI (`isBusinessDayCovered`) qaytarilar va ekran uni pul
+        // holati deb ko'rsatardi — qoldiq jonli, pul muhrdan qat'i nazar
+        // istalgan kuni beriladi. Pul holati — xodim hisobida.
       }));
 
     return {
@@ -7330,7 +8770,6 @@ export class PayrollService {
       wageType: rates.wageType,
       dailyRate: rates.dailyRate.toFixed(2),
       dayCount: days.length,
-      openDayCount: days.filter((d) => !d.closed).length,
       days,
     };
   }
@@ -7339,7 +8778,7 @@ export class PayrollService {
 /** `YYYY-MM-DD` ning OLDINGI oyining 1-kuni. */
 function previousMonthStartKey(dayKey: string): string {
   const [y, m] = dayKey.split('-').map(Number);
-  const year = m === 1 ? y! - 1 : y!;
-  const month = m === 1 ? 12 : m! - 1;
+  const year = m === 1 ? y - 1 : y;
+  const month = m === 1 ? 12 : m - 1;
   return `${year}-${String(month).padStart(2, '0')}-01`;
 }

@@ -108,6 +108,30 @@ export class PayrollSettings extends BaseTenantEntity {
   })
   driverDeliveryPercent: string;
 
+  /**
+   * Haydovchining SAFAR uchun qat'iy summasi (so'm/safar). Foizdan farqi:
+   * buyurtma summasini kutmaydi — safar sodir bo'lgan payt (olib kelgan /
+   * yetkazgan) hisobga tushadi va buyurtma keyin bekor qilinsa ham qoladi
+   * (sex ishi bilan bir qoida). Foiz bilan birga ham ishlatilishi mumkin.
+   */
+  @Column({
+    name: 'driver_pickup_fee',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  driverPickupFee: string;
+
+  @Column({
+    name: 'driver_delivery_fee',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  driverDeliveryFee: string;
+
   // --- Operator ---
   @Column({
     name: 'operator_commission_percent',
@@ -150,10 +174,15 @@ export class PayrollSettings extends BaseTenantEntity {
   payoutDay: number;
 
   /**
-   * «Faqat ish» (dona/foiz) xodimlariga pul qachon beriladi. Kunlik va
-   * oylikda javob tabiiy (istalgan kuni / oyda bir), bu yerda esa
-   * korxonaga qarab har xil. Default — HAFTADA BIR MARTA (`payout_weekday`,
-   * dushanba): ishbay ishlaydigan odam pulini oy oxirigacha kutmaydi.
+   * ISH BO'YICHA HAQ (yuvish, qadoqlash, haydovchi %, operator
+   * komissiyasi) qachon beriladi — HAMMA xodim uchun bitta jadval,
+   * maosh turidan qat'i nazar (`payoutComponents`). Asosiy maosh o'z
+   * turiga qarab alohida: kunlik — istalgan kuni, oylik — oyda bir marta.
+   * Default — HAFTADA BIR MARTA (`payout_weekday`, dushanba).
+   *
+   * Ustun nomi tarixiy (`work_only_…`): ilgari bu faqat «faqat ish»
+   * xodimlarga taalluqli edi va oylik + ish xodimning ish haqi oy oxirini
+   * kutardi. Ma'no kengaygan, ma'lumot o'zgarmagan — migratsiya shart emas.
    */
   @Column({
     name: 'work_only_payout_rhythm',
@@ -162,7 +191,7 @@ export class PayrollSettings extends BaseTenantEntity {
     enumName: 'payroll_settings_work_only_payout_rhythm_enum',
     default: PayoutRhythm.WEEKLY,
   })
-  workOnlyPayoutRhythm: PayoutRhythm;
+  workPayoutRhythm: PayoutRhythm;
 
   /** Qayta yuvish jarimasi usuli (kompaniya bo'yicha). */
   @Column({
@@ -170,7 +199,9 @@ export class PayrollSettings extends BaseTenantEntity {
     type: 'enum',
     enum: RewashPenaltyMode,
     enumName: 'payroll_settings_rewash_penalty_mode_enum',
-    default: RewashPenaltyMode.PER_RETURN,
+    // Odatiy — «Limit + jarima» (`DEFAULT_REWASH_MODE`). Entity enum'ni shu
+    // faylda e'lon qiladi, shuning uchun qiymat to'g'ridan-to'g'ri yozilgan.
+    default: RewashPenaltyMode.FREE_QUOTA,
   })
   rewashPenaltyMode: RewashPenaltyMode;
 
@@ -193,7 +224,7 @@ export class PayrollSettings extends BaseTenantEntity {
   rewashPenaltyFixed: string;
 
   /** free_quota: birinchi N ta bepul. flat_if_any: kamida N ta bo‘lsa bir marta jarima. */
-  @Column({ name: 'rewash_free_quota', type: 'int', default: 0 })
+  @Column({ name: 'rewash_free_quota', type: 'int', default: 3 })
   rewashFreeQuota: number;
 
   /** rate_threshold: foiz chegarasi (masalan 5 = 100 tadan 5+). */

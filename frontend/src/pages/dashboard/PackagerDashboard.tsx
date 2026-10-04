@@ -21,7 +21,7 @@ import {
   MetricCard,
   AttentionCard,
   SectionHeading,
-  MyEarningsCards,
+  MyTodayCard,
 } from './_components';
 
 export function PackagerDashboard() {
@@ -147,14 +147,11 @@ export function PackagerDashboard() {
         icon={Package}
         cta={{ to: '/workshop/pack', label: t('dashboard.action.workQueue'), icon: ClipboardList }}
       />
+      {/* Rag'bat va qayta yuvish — bir qatorli xulosa; batafsil «Natijalarim» da. */}
+      <MyTodayCard />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {metricCards}
-      </div>
-
-      <div className="space-y-3">
-        <SectionHeading>{t('dashboard.myStats.title')}</SectionHeading>
-        <MyEarningsCards />
       </div>
 
       <div className="space-y-3">

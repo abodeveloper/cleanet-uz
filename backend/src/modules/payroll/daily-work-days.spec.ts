@@ -6,10 +6,7 @@ import { join } from 'path';
  * Guard: ish kuni manbalari va o‘zgaruvchidan ajratish yo‘qolmasin.
  */
 describe('payroll daily work days', () => {
-  const service = readFileSync(
-    join(__dirname, 'payroll.service.ts'),
-    'utf8',
-  );
+  const service = readFileSync(join(__dirname, 'payroll.service.ts'), 'utf8');
 
   it('kunlik kunlarni alohida yig‘adi', () => {
     expect(service).toContain('collectDailyActivityDays');
@@ -18,21 +15,13 @@ describe('payroll daily work days', () => {
 
   it('sex ish kuni work_log.completedAt dan', () => {
     expect(service).toContain('log.completedAt BETWEEN :from AND :to');
-    expect(service).toMatch(
-      /markDay\(log\.workerId,\s*log\.completedAt\)/,
-    );
+    expect(service).toMatch(/markDay\(log\.workerId,\s*log\.completedAt\)/);
   });
 
   it('o‘zgaruvchi haq endi order.completedAt bilan kun belgilamaydi', () => {
-    expect(service).not.toMatch(
-      /markDay\([^)]*completedAtByOrder/,
-    );
-    expect(service).not.toContain(
-      'markDay(o.driverId, o.completedAt)',
-    );
-    expect(service).not.toContain(
-      'markDay(o.operatorId, o.completedAt)',
-    );
+    expect(service).not.toMatch(/markDay\([^)]*completedAtByOrder/);
+    expect(service).not.toContain('markDay(o.driverId, o.completedAt)');
+    expect(service).not.toContain('markDay(o.operatorId, o.completedAt)');
   });
 
   it('haydovchi amal sanalari pickedUpAt / deliveredAt', () => {
@@ -45,7 +34,7 @@ describe('payroll daily work days', () => {
       join(__dirname, 'payroll.controller.ts'),
       'utf8',
     );
-    expect(controller).toContain("workers/:workerId/activity-days");
+    expect(controller).toContain('workers/:workerId/activity-days');
     expect(service).toContain('getWorkerActivityDays');
   });
 });

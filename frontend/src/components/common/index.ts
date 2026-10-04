@@ -58,3 +58,5 @@ export {
   segmentTabsTrigger,
   segmentTabsCountBadge,
 } from './segment-tabs';
+export { NoteText } from './NoteText';
+export { PersonCell } from './PersonCell';

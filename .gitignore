@@ -61,3 +61,6 @@ backend/storage/
 # QA skriptining lokal natijalari — ichida jonli tokenlar va lokal ID'lar bor
 scripts/.qa-tokens.json
 qa-full-order-report.json
+
+# Graphify bilim grafi — lokal, koddan qayta quriladi (graphify update .)
+graphify-out/

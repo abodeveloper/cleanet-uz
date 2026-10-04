@@ -13,7 +13,13 @@ import {
   businessDateKey,
   businessHour,
 } from '../../common/utils/business-time.util';
-import { NotificationCategory, UserRole } from '../../common/enums';
+import { NotificationCategory, PayoutRhythm, UserRole } from '../../common/enums';
+import {
+  normalizePayoutSchedule,
+  normalizeWorkRhythm,
+  weeklyPeriodContaining,
+  type PayoutSchedule,
+} from '../../common/utils/payout-rhythm.util';
 import type { AuthUser } from '../../common/interfaces/auth.interface';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
@@ -84,6 +90,35 @@ export class PayrollCloseScheduler {
       const actor = await this.systemActor(companyId);
       if (!actor) continue;
 
+      // HAFTALIK jadval — varaqa TO'LOV DAVRI bo'yicha, GURUHSIZ (hammaga
+      // bitta jadval, oklad yo'q). To'lov kuni o'tgan davr muhrlanadi —
+      // kassir o'sha kuni chop etib imzolatadi. Foydalanuvchi: «haftalik
+      // to'lanyapti-yu, nega oylik varaqa?».
+      const settings = await this.inTenant(companyId, actor, () =>
+        this.payrollService.getSettings(),
+      );
+      if (normalizeWorkRhythm(settings.workPayoutRhythm) === PayoutRhythm.WEEKLY) {
+        const schedule = normalizePayoutSchedule({
+          weekday: settings.payoutWeekday,
+          dayOfMonth: settings.payoutDay,
+        });
+        // Guruhsiz hujjat hamma guruh bilan kesishadi, shuning uchun
+        // boshlanish — UMUMIY oxirgi muhr (MAX), aks holda yangi varaqa
+        // eski guruhli oylik varaqa bilan to'qnashardi.
+        const lastSealedTo = await this.inTenant(companyId, actor, () =>
+          this.payrollService.lastSealedDayKey(companyId),
+        );
+        for (const period of weeksToSeal(lastSealedTo, todayKey, schedule)) {
+          const claimed = await this.claim(
+            companyId,
+            `payrollSeal:week:${period.from}:${todayKey}`,
+          );
+          if (!claimed) continue;
+          await this.sealMonth(companyId, period, undefined, actor);
+        }
+        continue;
+      }
+
       // HAR GURUH o'z tarixi bo'yicha muhrlanadi.
       //
       // Ilgari bitta `MAX(period_to)` olinar va oy ichidagi uch guruh
@@ -114,14 +149,16 @@ export class PayrollCloseScheduler {
   private async sealMonth(
     companyId: string,
     period: MonthPeriod,
-    payGroup: PayGroup,
+    /** `undefined` — guruhsiz (haftalik to'lov davri varaqasi). */
+    payGroup: PayGroup | undefined,
     actor: AuthUser,
   ): Promise<void> {
     // Oy QOLDIG'I (eski yopish oy o'rtasida tugagan) guruhsiz muhrlanadi:
     // oklad guruhi faqat TO'LIQ oyda yopiladi, qism oyni guruhlab
     // muhrlab bo'lmaydi. Shuning uchun qoldiqni birinchi guruh o'zi
     // yopadi, qolganlari uni ro'yxatida ko'radi va o'tkazib yuboradi.
-    const group: PayGroup | undefined = period.partial ? undefined : payGroup;
+    const group: PayGroup | undefined =
+      period.partial || !payGroup ? undefined : payGroup;
 
     // Yopadigan narsa yo'q guruh — jim (bu oyda bunday xodim yo'q).
     if (!(await this.hasSomethingToClose(companyId, period, group, actor))) {
@@ -181,7 +218,7 @@ export class PayrollCloseScheduler {
   }
 
   /**
-   * «Oylik varaqa tayyor» — RAHBARGA. Qo'lda yopish yo'q, ya'ni «yopish
+   * «Ish haqi varaqasi tayyor» — RAHBARGA. Qo'lda yopish yo'q, ya'ni «yopish
    * huquqi» degan narsa ham yo'q; varaqa o'zgarmas arxiv (chop etish).
    */
   private async notifySealed(
@@ -198,7 +235,7 @@ export class PayrollCloseScheduler {
       recipientId,
       category: NotificationCategory.SYSTEM,
       type: 'payroll_closed_auto',
-      title: 'Oylik varaqa tayyor',
+      title: 'Ish haqi varaqasi tayyor',
       body: `Davr: ${period.from} — ${period.to} · Chop etish mumkin. Xato bo'lsa — xodim hisobiga mukofot yoki jarima yozing`,
       data: {
         url: '/payroll',
@@ -268,6 +305,38 @@ export interface MonthPeriod {
   monthKey: string;
   /** Oyning faqat QOLDIG'I (eski yopish oy o'rtasida tugagan). */
   partial?: boolean;
+}
+
+/**
+ * HAFTALIK jadval — muhrlanadigan TO'LOV DAVRLARI (`weeklyPeriodContaining`):
+ * oxirgi muhrdan keyingi kundan boshlab, to'lov kuni KELGAN (davr oxiri
+ * bugundan oldin) har bir davr. Birinchisi qisman bo'lishi mumkin (eski
+ * oylik muhr hafta o'rtasida tugagan) — u boshidan kesiladi.
+ * Hech narsa muhrlanmagan bo'lsa — o'tgan oy boshidan (tizimga ulanishdan
+ * oldingi davrlar ochilmaydi, `monthsToSeal` bilan bir qoida).
+ */
+export function weeksToSeal(
+  lastSealedTo: string | null,
+  todayKey: string,
+  schedule: PayoutSchedule,
+): MonthPeriod[] {
+  const shift = (key: string, n: number) => {
+    const [y, m, d] = key.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+  };
+  let start = lastSealedTo ? shift(lastSealedTo, 1) : previousMonthOf(todayKey).from;
+  const out: MonthPeriod[] = [];
+  for (let i = 0; i < 60; i += 1) {
+    const w = weeklyPeriodContaining(start, schedule);
+    // Hafta dushanba–yakshanba; varaqa TO'LOV KUNI muhrlanadi (hafta
+    // tugashi bilan emas) — to'lovgacha kiritilgan tuzatish ham tushsin,
+    // kassir esa aynan o'sha kuni chop etib imzolatadi.
+    if (!w || w.payday > todayKey) break;
+    const from = start > w.from ? start : w.from;
+    out.push({ from, to: w.to, monthKey: from, partial: from > w.from });
+    start = shift(w.to, 1);
+  }
+  return out;
 }
 
 /** Eng ko'pi bilan shuncha oy — birdan ko'p oyni ochib yubormaslik uchun. */

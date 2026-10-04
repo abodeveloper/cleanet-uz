@@ -67,35 +67,99 @@ export function clampDayOfMonth(dayOfMonth: number, dayKey: string): number {
 }
 
 /**
- * Xodimning ritmi — FAQAT maosh turidan, xodimga alohida sozlanmaydi.
+ * To'lov jadvali — HAMMAGA BITTA korxona jadvali (`work_payout_rhythm`,
+ * ustun nomi tarixiy): har kuni / har hafta (odatiy) / oyda bir marta.
+ * Asosiy maosh (kunlik stavka) ham, ish haqi ham shu kuni beriladi.
  *
- * - Kunlik → istalgan kuni (har kuni yoki 2–3 kunligini birdan): ishlagan
- *   puli darhol beriladi, shuning uchun «Bugun to'lanadi» da har kuni.
- * - Oylik (va oylik + ish) → oyda bir marta, korxonaning to'lov kunida.
- *   Undan oldin berilgan pul — AVANS (ishlab topilgan pul emas).
- * - Faqat ish (dona/foiz) → tabiiy javob yo'q, KORXONA sozlamasi
- *   (`payroll_settings.work_only_payout_rhythm`).
+ * Tarix: avval jadval maosh TURIDAN chiqardi (oylik — oyda bir, kunlik —
+ * istalgan kuni), keyin pul turiga qarab bo'lindi (oklad — 5-sanada, ish
+ * haqi — dushanba). Foydalanuvchi ikkalasida ham chalkashgan: «bugun
+ * oylik beryapmizmi yoki ish haqimi?». Oklad olib tashlangach (hammada
+ * kunlik stavka) jadval bitta bo'ldi — to'lov davri va hisobot davri bir.
  *
- * Ilgari har xodimga qo'lda ritm tanlanardi («Odatdagidek / Har kuni /
- * Haftada …»): oylikchiga «Har kuni» qo'yish mumkin edi — ma'nosiz, va
- * foydalanuvchi «oylik xodimga kunlik pul berolmayman-ku» deb ko'rsatgan.
- * `compensation_plans.payout_rhythm` ustuni endi O'QILMAYDI
- * (migratsiya `1792090000000-PayoutRhythmFromWageType` uni tozalagan).
+ * Xodimga alohida jadval YO'Q. `compensation_plans.payout_rhythm`
+ * O'QILMAYDI. Eski oklad (`monthly`, faqat migratsiya qilinmagan reja)
+ * o'z oylik jadvalida qoladi.
+ */
+export type PayoutComponentKind = 'base' | 'work';
+
+export interface PayoutComponent {
+  kind: PayoutComponentKind;
+  rhythm: PayoutRhythm;
+  /**
+   * Asosiy maosh qismida — maosh TURI. Ritmdan bilib bo'lmaydi: «kunlik +
+   * ish» xodimning kunligi haftalik jadvalda turadi, lekin u oklad emas —
+   * avans ham emas, «Oylik» deb ham yozilmaydi.
+   */
+  wage?: 'monthly' | 'daily';
+}
+
+/** Korxonaning ish haqi jadvali — eski/bo'sh qiymatlar tozalanadi. */
+export function normalizeWorkRhythm(
+  rhythm: PayoutRhythm | null | undefined,
+): PayoutRhythm {
+  // Eski «oyda ikki marta» — oyda bir marta.
+  if (rhythm === PayoutRhythm.SEMI_MONTHLY) return PayoutRhythm.MONTHLY;
+  // Sozlanmagan korxona — haftada bir marta (entity defaulti bilan bir xil).
+  return rhythm && rhythm !== PayoutRhythm.ON_DEMAND
+    ? rhythm
+    : PayoutRhythm.WEEKLY;
+}
+
+/**
+ * Xodim pulining QISMLARI — asosiy maosh (kunlik stavka) va ish haqi.
+ * Jadval ikkalasida bir xil (korxona jadvali); qismlar faqat hisob uchun
+ * alohida (`payoutSplit`: davr oxiridan keyin tushgani kutib turadi) va
+ * ekranda bitta qator bo'lib ko'rinadi (`mergePayoutParts`).
+ * «Faqat ish» — faqat ish qismi, «faqat asosiy maosh» — faqat asosiy.
+ */
+export function payoutComponents(input: {
+  /** 'daily_fixed' | 'daily' | 'none' | 'monthly' (`WageType`). */
+  wageType: string;
+  /** Ish bo'yicha haq hisoblanadimi (`resolveRates.workRatesEnabled`). */
+  workRatesEnabled: boolean;
+  workRhythm: PayoutRhythm | null | undefined;
+}): PayoutComponent[] {
+  const out: PayoutComponent[] = [];
+  const withWork = input.workRatesEnabled || input.wageType === 'none';
+  const rhythm = normalizeWorkRhythm(input.workRhythm);
+  if (input.wageType === 'daily' || input.wageType === 'daily_fixed') {
+    out.push({ kind: 'base', rhythm, wage: 'daily' });
+  } else if (input.wageType === 'monthly') {
+    // Eski oklad — o'z oylik jadvalida (migratsiya qilinmagan reja).
+    out.push({ kind: 'base', rhythm: PayoutRhythm.MONTHLY, wage: 'monthly' });
+  }
+  if (withWork) out.push({ kind: 'work', rhythm });
+  return out;
+}
+
+/**
+ * Xodimning ASOSIY jadvali (bitta ritm kerak bo'lgan joylar uchun):
+ * asosiy maosh bo'lsa uniki, bo'lmasa ish haqi jadvali.
  */
 export function resolvePayoutRhythm(input: {
-  /** 'monthly' | 'daily' | 'none' (`WageType`). */
   wageType: string;
-  workOnlyRhythm: PayoutRhythm | null | undefined;
+  /** Endi ahamiyatsiz — jadval hammaga bitta (eski chaqiruvlar uchun). */
+  workRatesEnabled?: boolean;
+  workRhythm: PayoutRhythm | null | undefined;
 }): PayoutRhythm {
-  if (input.wageType === 'daily') return PayoutRhythm.DAILY;
   if (input.wageType === 'monthly') return PayoutRhythm.MONTHLY;
-  const workOnly = input.workOnlyRhythm;
-  // Eski «oyda ikki marta» — oyda bir marta.
-  if (workOnly === PayoutRhythm.SEMI_MONTHLY) return PayoutRhythm.MONTHLY;
-  // Sozlanmagan korxona — haftada bir marta (entity defaulti bilan bir xil).
-  return workOnly && workOnly !== PayoutRhythm.ON_DEMAND
-    ? workOnly
-    : PayoutRhythm.WEEKLY;
+  return normalizeWorkRhythm(input.workRhythm);
+}
+
+/**
+ * Shu kun uchun qismning OXIRGI to'lov kuni (bugun ham kiradi) — shu
+ * kungacha davr yopilgan. Kunlikda `null`: kutib turiladigan narsa yo'q.
+ */
+export function lastPayoutDay(
+  rhythm: PayoutRhythm,
+  dayKey: string,
+  schedule: PayoutSchedule = DEFAULT_PAYOUT_SCHEDULE,
+): string | null {
+  if (rhythm === PayoutRhythm.DAILY) return null;
+  return isPayoutDue(rhythm, dayKey, schedule)
+    ? dayKey
+    : previousPayoutDay(rhythm, dayKey, schedule);
 }
 
 /** Shu kuni to'lov kutiladimi. */
@@ -177,7 +241,13 @@ export function payoutPeriodEndDay(
   const p = parts(dayKey);
   if (!p) return null;
   if (rhythm === PayoutRhythm.DAILY) return null;
-  if (rhythm === PayoutRhythm.WEEKLY) return shiftDayKey(dayKey, -1);
+  // Hafta — DUSHANBA–YAKSHANBA, to'lov kunidan qat'i nazar: to'lov o'zidan
+  // oldingi TUGAGAN yakshanbagacha bo'lgan ish uchun (dushanba to'lansa —
+  // kechagacha, shanba to'lansa — o'tgan yakshanbagacha). Ilgari davr «to'lov
+  // kunidan oldingi 7 kun» edi va shanba to'lanadigan korxonada maosh
+  // haftasi «shanba–juma» bo'lib, rag'bat va hisobot haftasiga to'g'ri
+  // kelmasdi.
+  if (rhythm === PayoutRhythm.WEEKLY) return shiftDayKey(dayKey, -isoWeekdayOfKey(dayKey));
   // Oylik (va eski «oyda ikki marta») — o'tgan oy oxiri.
   return shiftDayKey(`${p.y}-${String(p.m).padStart(2, '0')}-01`, -1);
 }
@@ -206,3 +276,32 @@ export function normalizePayoutSchedule(
     : DEFAULT_PAYOUT_SCHEDULE.dayOfMonth;
   return { weekday, dayOfMonth };
 }
+
+/**
+ * Haftalik to'lov DAVRI — berilgan kun qaysi to'lov kunida to'lanadi:
+ * `payday` — kundan KEYINGI birinchi to'lov kuni (to'lov kunining o'zida
+ * qilingan ish ham keyingisiga o'tadi), davr — undan oldingi 7 kun.
+ * Shanba to'lovda 26-sentabr (shanba) → 26-sentabr … 2-oktabr, 3-oktabrda.
+ *
+ * Xodim hisobi va ro'yxat shu davr bilan ko'rsatiladi: pul haftada
+ * beriladi-yu hisob oyma-oy bo'lsa, oy chegarasi haftani kesib, «oy
+ * oxirida qoldiq bor» kabi chalkash raqam berardi (foydalanuvchi: «haftada
+ * yopyapmiz, nega oylik hisobot?»).
+ */
+export function weeklyPeriodContaining(
+  dayKey: string,
+  schedule: PayoutSchedule = DEFAULT_PAYOUT_SCHEDULE,
+): { from: string; to: string; payday: string } | null {
+  if (!parts(dayKey)) return null;
+  // Kun tushgan DUSHANBA–YAKSHANBA haftasi; to'lov kuni — yakshanbadan
+  // keyingi birinchi sozlangan kun.
+  const from = shiftDayKey(dayKey, -(isoWeekdayOfKey(dayKey) - 1));
+  const to = shiftDayKey(from, 6);
+  let k = shiftDayKey(to, 1);
+  for (let i = 0; i < 7; i += 1) {
+    if (isPayoutDue(PayoutRhythm.WEEKLY, k, schedule)) return { from, to, payday: k };
+    k = shiftDayKey(k, 1);
+  }
+  return null;
+}
+

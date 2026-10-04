@@ -35,7 +35,7 @@ export function MyStatsSection({
   const period = monthToDateRange();
   const { data } = useMyPayrollSummary(period.from, period.to);
 
-  const openMyPay = () => router.push('/my-pay');
+  const openMyPay = () => router.push('/my-account');
   const earned = data ? formatMoney(data.earned) : '—';
   const measureBreakdown = formatWorkerMeasureBreakdown(data, {
     sqMeter: t('services.units.sqMeter'),
@@ -107,7 +107,7 @@ export function MyStatsSection({
               tooltip={t('dashboard.myStatsHints.doneThisMonth')}
               icon={CheckCircle2}
               tone="success"
-              onPress={() => router.push('/my-stats')}
+              onPress={() => router.push('/my-work?view=stats')}
             />
             <MetricCard
               label={t('dashboard.myStats.volume')}
@@ -115,7 +115,7 @@ export function MyStatsSection({
               tooltip={t('dashboard.myStatsHints.volume')}
               icon={Ruler}
               tone="primary"
-              onPress={() => router.push('/my-stats')}
+              onPress={() => router.push('/my-work?view=stats')}
             />
             <MetricCard
               label={t('dashboard.myStats.quality')}
@@ -136,7 +136,7 @@ export function MyStatsSection({
                     : 'warning'
                   : 'success'
               }
-              onPress={() => router.push('/my-stats')}
+              onPress={() => router.push('/my-work?view=stats')}
             />
             <MetricCard
               label={t('dashboard.myStats.estEarnings')}

@@ -77,8 +77,8 @@ export function WorkerPayBreakdown({
   const penaltyLines = hasRewashAmount ? (data.penaltyLines ?? []) : [];
 
   const baseHint =
-    b.wageType === 'daily'
-      ? t('payBreakdown.baseDailyHint', {
+    b.wageType === 'daily' || b.wageType === 'daily_fixed'
+      ? t(b.wageType === 'daily_fixed' ? 'payBreakdown.baseDailyFixedHint' : 'payBreakdown.baseDailyHint', {
           rate: formatMoney(b.dailyRate),
           days: b.workDays,
         })

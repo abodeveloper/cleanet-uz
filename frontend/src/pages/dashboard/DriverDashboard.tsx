@@ -19,6 +19,7 @@ import {
   SectionHeading,
   MyEarningsCards,
   WorkCountShareValue,
+  MyTodayCard,
 } from './_components';
 
 export function DriverDashboard() {
@@ -53,6 +54,8 @@ export function DriverDashboard() {
         icon={Truck}
         cta={{ to: '/tasks', label: t('dashboard.action.myTasks'), icon: ClipboardList }}
       />
+      {/* Rag'bat va qayta yuvish — bir qatorli xulosa; batafsil «Natijalarim» da. */}
+      <MyTodayCard />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard

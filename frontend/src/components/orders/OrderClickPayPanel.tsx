@@ -42,6 +42,8 @@ type Props = {
    * Yaratilganda / bekor yoki to‘lov kelganda chaqiriladi.
    */
   onPendingChange?: (pending: boolean) => void;
+  /** Mijoz raqami — SMS havola to'g'ridan-to'g'ri unga. */
+  customerPhone?: string | null;
 };
 
 /**
@@ -61,6 +63,7 @@ export function OrderClickPayPanel({
   simple = false,
   embedded = false,
   onPendingChange,
+  customerPhone,
 }: Props) {
   const { t } = useTranslation();
   const checkout = useOrderClickCheckout();
@@ -156,6 +159,7 @@ export function OrderClickPayPanel({
         orderId={orderId}
         asAdvance={asAdvance}
         compact={simple}
+        customerPhone={customerPhone}
         onLinkSettled={(next) => {
           if (!next) {
             setPaymentUrl(null);

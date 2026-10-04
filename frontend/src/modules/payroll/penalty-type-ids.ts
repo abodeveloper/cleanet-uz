@@ -13,7 +13,9 @@ export type PenaltyTypeId =
   | 'lost_item'
   | 'quality'
   | 'discipline'
-  | 'other';
+  | 'other'
+  | 'incentive_revoked'
+  | 'rewash_pay_back';
 
 export const PENALTY_TYPE_IDS: PenaltyTypeId[] = [
   'waiver_rejected',
@@ -25,12 +27,18 @@ export const PENALTY_TYPE_IDS: PenaltyTypeId[] = [
   'quality',
   'discipline',
   'other',
+  'incentive_revoked',
+  'rewash_pay_back',
 ];
 
 /** Qo'lda kiritiladigan jarima turlari. */
 export const MANUAL_PENALTY_TYPE_IDS: Exclude<
   PenaltyTypeId,
-  'waiver_rejected' | 'rewash' | 'payment_discrepancy'
+  | 'waiver_rejected'
+  | 'rewash'
+  | 'payment_discrepancy'
+  | 'incentive_revoked'
+  | 'rewash_pay_back'
 >[] = [
   'cash_shortage',
   'late_logistics',
@@ -83,6 +91,26 @@ export function isSystemPenaltyType(id: PenaltyTypeId): boolean {
   return (
     id === 'waiver_rejected' ||
     id === 'rewash' ||
-    id === 'payment_discrepancy'
+    id === 'payment_discrepancy' ||
+    id === 'incentive_revoked' ||
+    id === 'rewash_pay_back'
   );
+}
+
+/**
+ * Izohini TIZIM yozadigan jarima turlari («Qayta yuvish (#1 · 1–3) — …»).
+ * Qolganlarida izohni odam yozadi — ekranda u «…» ichida, odamning o'z
+ * so'zi sifatida ko'rsatiladi (`NoteText`). Backend: `penalty-types.ts`
+ * dagi `source: 'system'`.
+ */
+export const SYSTEM_NOTE_PENALTY_TYPES: PenaltyTypeId[] = [
+  'rewash',
+  'waiver_rejected',
+  'payment_discrepancy',
+  'incentive_revoked',
+  'rewash_pay_back',
+];
+
+export function isHumanWrittenPenaltyNote(type: string | null | undefined): boolean {
+  return !SYSTEM_NOTE_PENALTY_TYPES.includes(type as PenaltyTypeId);
 }

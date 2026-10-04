@@ -54,7 +54,7 @@ describe('hisob narxi — takroriy yuk', () => {
 
   it('«Bugun to‘lanadi» davr ajratmasi ham yukni ulashadi', () => {
     const fn = service.slice(
-      service.indexOf('  private async withPayoutPeriodSplit<'),
+      service.indexOf('  private async payoutSplit('),
       service.indexOf('  /** Bitta xodim hisobi tafsiloti'),
     );
     expect(fn).toContain('loadPayContext');

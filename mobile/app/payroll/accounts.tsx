@@ -13,7 +13,7 @@ import {
   SkeletonList,
   Text,
 } from '~/components/ui';
-import { useLabels, useTranslation } from '~/i18n';
+import { useLabels, useTranslation, useFormatDate } from '~/i18n';
 import { formatMoney } from '~/lib/format';
 
 /**
@@ -22,6 +22,7 @@ import { formatMoney } from '~/lib/format';
  */
 export default function EmployeeAccountsScreen() {
   const { t } = useTranslation();
+  const { formatDateAbsolute } = useFormatDate();
   const labels = useLabels();
   const router = useRouter();
   const { data, isLoading, refetch, isRefetching } = useEmployeeAccounts();
@@ -59,7 +60,14 @@ export default function EmployeeAccountsScreen() {
                 {index > 0 ? <Divider /> : null}
                 <ListRow
                   title={row.workerName}
-                  subtitle={labels.roles[row.role] ?? row.role}
+                  subtitle={
+                    // Ishdan ketgani — qoldiq yakuniy hisob (web bilan bir xil).
+                    row.leftOn
+                      ? `${labels.roles[row.role] ?? row.role} · ${t('users.employment.leftOn', {
+                          date: formatDateAbsolute(row.leftOn),
+                        })}`
+                      : (labels.roles[row.role] ?? row.role)
+                  }
                   onPress={() =>
                     router.push(`/payroll/accounts/${row.workerId}`)
                   }

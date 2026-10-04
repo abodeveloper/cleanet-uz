@@ -28,6 +28,7 @@ import {
   OrderLogisticsMode,
   OrderFulfillmentMode,
   RewashCategory,
+  REWASH_CATEGORIES,
   CancelReasonCategory,
 } from '../../../common/enums';
 
@@ -278,14 +279,14 @@ export class UpdateItemStatusDto {
 
   @ApiPropertyOptional({ enum: RewashCategory })
   @IsOptional()
-  @IsEnum(RewashCategory)
+  @IsIn(REWASH_CATEGORIES)
   rewashCategory?: RewashCategory;
 
   @ApiPropertyOptional({ type: [String], enum: RewashCategory })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(2)
-  @IsEnum(RewashCategory, { each: true })
+  @IsIn(REWASH_CATEGORIES, { each: true })
   rewashExtraCategories?: RewashCategory[];
 
   @ApiPropertyOptional({
@@ -419,19 +420,19 @@ export class ReturnItemsForRewashDto {
   @IsUUID('4', { each: true })
   itemIds: string[];
 
-  @ApiProperty({ enum: RewashCategory, description: 'Asosiy kategoriya' })
-  @IsEnum(RewashCategory)
+  @ApiProperty({ enum: REWASH_CATEGORIES, description: 'Asosiy kategoriya' })
+  @IsIn(REWASH_CATEGORIES)
   category: RewashCategory;
 
   @ApiPropertyOptional({
     type: [String],
-    enum: RewashCategory,
+    enum: REWASH_CATEGORIES,
     description: 'Qo‘shimcha kategoriyalar (max 2)',
   })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(2)
-  @IsEnum(RewashCategory, { each: true })
+  @IsIn(REWASH_CATEGORIES, { each: true })
   extraCategories?: RewashCategory[];
 
   @ApiPropertyOptional({ description: 'Qo‘shimcha izoh ("Boshqa"da majburiy)' })
@@ -472,19 +473,19 @@ export class RequestOnSiteRewashDto {
   @IsUUID()
   onSiteWasherId: string;
 
-  @ApiProperty({ enum: RewashCategory, description: 'Asosiy kategoriya' })
-  @IsEnum(RewashCategory)
+  @ApiProperty({ enum: REWASH_CATEGORIES, description: 'Asosiy kategoriya' })
+  @IsIn(REWASH_CATEGORIES)
   category: RewashCategory;
 
   @ApiPropertyOptional({
     type: [String],
-    enum: RewashCategory,
+    enum: REWASH_CATEGORIES,
     description: 'Qo‘shimcha kategoriyalar (max 2)',
   })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(2)
-  @IsEnum(RewashCategory, { each: true })
+  @IsIn(REWASH_CATEGORIES, { each: true })
   extraCategories?: RewashCategory[];
 
   @ApiPropertyOptional({ description: 'Qo‘shimcha izoh ("Boshqa"da majburiy)' })
@@ -629,18 +630,18 @@ export class ConfirmIntakeDto {
   disposition?: 'storage' | 'rewash' | 'reschedule';
 
   @ApiPropertyOptional({
-    enum: RewashCategory,
+    enum: REWASH_CATEGORIES,
     description: 'disposition=rewash bo‘lsa asosiy kategoriya',
   })
   @ValidateIf((o: ConfirmIntakeDto) => o.disposition === 'rewash')
-  @IsEnum(RewashCategory)
+  @IsIn(REWASH_CATEGORIES)
   category?: RewashCategory;
 
   @ApiPropertyOptional({ type: [String], enum: RewashCategory })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(2)
-  @IsEnum(RewashCategory, { each: true })
+  @IsIn(REWASH_CATEGORIES, { each: true })
   extraCategories?: RewashCategory[];
 
   @ApiPropertyOptional({ description: 'Izoh (masalan qayta yuvish sababi)' })
@@ -1022,19 +1023,19 @@ export class StartPackagingDto {
 }
 
 export class RewashItemDto {
-  @ApiProperty({ enum: RewashCategory, description: 'Asosiy kategoriya' })
-  @IsEnum(RewashCategory)
+  @ApiProperty({ enum: REWASH_CATEGORIES, description: 'Asosiy kategoriya' })
+  @IsIn(REWASH_CATEGORIES)
   category: RewashCategory;
 
   @ApiPropertyOptional({
     type: [String],
-    enum: RewashCategory,
+    enum: REWASH_CATEGORIES,
     description: 'Qo‘shimcha kategoriyalar (max 2)',
   })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(2)
-  @IsEnum(RewashCategory, { each: true })
+  @IsIn(REWASH_CATEGORIES, { each: true })
   extraCategories?: RewashCategory[];
 
   @ApiPropertyOptional({

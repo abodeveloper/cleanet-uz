@@ -132,6 +132,8 @@ const PAGES: PageDef[] = [
     label: 'Xodim hisoblari',
     roles: ADMIN_CASH,
   },
+  { href: '/incentives', label: 'Rag‘batlar', roles: ADMIN_CASH },
+  { href: '/rewash', label: 'Qayta yuvish', roles: ADMIN_CASH },
   {
     href: '/reports/services',
     label: 'Xizmatlar hisoboti',
@@ -188,12 +190,14 @@ const PAGES: PageDef[] = [
     label: 'Foyda va zarar',
     roles: [UserRole.COMPANY_ADMIN],
   },
+  // Shaxsiy sahifalar — IKKITA: «Hisobim» (pul: qoldiq, tarix, jarimalar,
+  // tarif) va «Natijalarim» (bajarilgan ishlar + statistika). Eski /my-pay,
+  // /my-penalties, /my-stats saytda shu ikkisiga yo'naltiriladi.
   {
-    href: '/my-stats',
-    label: 'Ish statistikasi',
+    href: '/my-work',
+    label: 'Natijalarim',
     roles: [...FIELD, UserRole.MANAGER, UserRole.OPERATOR, UserRole.CASHIER],
   },
-  { href: '/my-work', label: 'Bajarilgan ishlarim', roles: FIELD },
   {
     href: '/my-cash',
     label: 'Kassaga topshirish',
@@ -204,18 +208,8 @@ const PAGES: PageDef[] = [
     label: 'Hisobim',
     roles: [...FIELD, UserRole.MANAGER, UserRole.OPERATOR, UserRole.CASHIER],
   },
-  {
-    href: '/my-penalties',
-    label: 'Jarimalarim',
-    roles: [...FIELD, UserRole.MANAGER, UserRole.OPERATOR, UserRole.CASHIER],
-  },
   // DIQQAT: /my-reports bu yerda YO‘Q — u marshrut sifatida ochiladi, lekin
   // hech kimning menyusida turmaydi. Menyuda yo‘q sahifani AI aytmasligi kerak.
-  {
-    href: '/my-pay',
-    label: 'Ish haqim',
-    roles: [...FIELD, UserRole.MANAGER, UserRole.OPERATOR, UserRole.CASHIER],
-  },
   { href: '/rules', label: 'Tartib-qoidalar', roles: ALL_COMPANY },
   // Yo'qotish ishlari — sozlanadigan amal (`loss_resolve`). Zaxira
   // lug'atda SOZLAMADA TANLASH MUMKIN bo'lgan rollar turadi (default
@@ -253,7 +247,7 @@ const TOOL_PAGES: Partial<Record<AssistantDataToolName, string[]>> = {
   finance_summary: ['/finance/income', '/finance/expenses'],
   overview_stats: ['/reports/overview'],
   orders_report: ['/reports/orders', '/orders'],
-  my_work_stats: ['/my-stats'],
+  my_work_stats: ['/my-work'],
   tasks_summary: ['/tasks', '/ready-orders'],
   order_lookup: ['/orders'],
   debtors_summary: ['/debtors'],
@@ -306,14 +300,14 @@ const PREFIX_TO_HREF: Record<string, string> = {
   '/platform/payments': '/platform/payments',
   '/platform/audit': '/platform/audit',
   '/platform/outbox': '/platform/outbox',
-  '/my-stats': '/my-stats',
+  // Eski /my-pay, /my-penalties, /my-stats, /my-reports bu yerda YO'Q:
+  // ular faqat saytda yo'naltiriladi, AI esa ularni hech qachon aytmasin.
   '/my-work': '/my-work',
-  '/my-pay': '/my-pay',
   '/my-cash': '/my-cash',
   '/my-account': '/my-account',
-  '/my-penalties': '/my-penalties',
-  '/my-reports': '/my-reports',
   '/losses': '/losses',
+  '/incentives': '/incentives',
+  '/rewash': '/rewash',
 };
 
 function pageByHref(href: string): PageDef | undefined {

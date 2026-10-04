@@ -249,7 +249,7 @@ const MORE_PRIORITY: string[] = [
   '/finance/expenses',
   '/debtors',
   '/cash-handover',
-  '/my-pay',
+  '/my-account',
   '/my-cash',
   '/assistant',
   '/services',

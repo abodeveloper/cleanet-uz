@@ -53,13 +53,14 @@ describe('assistant sahifa lug‘ati ↔ foydalanuvchi menyusi', () => {
         '/tasks',
         '/my-cash',
         '/my-work',
-        '/my-pay',
         '/my-account',
-        '/my-stats',
       ]),
     );
-    // Menyuda yo‘q — aytilmasligi kerak.
-    expect(driver).not.toContain('/my-reports');
+    // Menyuda yo‘q — aytilmasligi kerak. Eski shaxsiy sahifalar «Hisobim»
+    // va «Natijalarim» ga birlashtirilgan — lug'atda qaytib kelmasin.
+    for (const old of ['/my-reports', '/my-pay', '/my-penalties', '/my-stats']) {
+      expect(driver).not.toContain(old);
+    }
     // Yuvuvchi naqd yig‘maydi.
     expect(pagesForRole(UserRole.WASHER)).not.toContainEqual(
       expect.objectContaining({ href: '/my-cash' }),

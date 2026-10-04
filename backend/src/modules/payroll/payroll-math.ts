@@ -104,10 +104,7 @@ export function computeAccountBalance(input: {
   paid: number;
 }): number {
   return roundMoney(
-    input.accrued +
-      (input.pending ?? 0) +
-      input.employeeExpenses -
-      input.paid,
+    input.accrued + (input.pending ?? 0) + input.employeeExpenses - input.paid,
   );
 }
 
@@ -119,13 +116,13 @@ function monthOf(dayKey: string): string {
 /** `YYYY-MM-DD` tegishli oydagi kunlar soni. */
 function daysInMonthOf(dayKey: string): number {
   const [y, m] = dayKey.split('-').map(Number);
-  return new Date(Date.UTC(y!, m!, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, 0)).getUTCDate();
 }
 
 /** Asosiy haqning bir xil tarifli bo'lagi. */
 export interface BaseDay {
   key: string;
-  /** 'monthly' | 'daily' | 'none' */
+  /** 'daily_fixed' | 'daily' | 'none' | 'monthly' (eski oklad, tarix) */
   wageType: string;
   baseMonthly: number;
   dailyRate: number;
@@ -156,28 +153,29 @@ export interface BaseSegmentResult {
  *
  * `days` kunlar O'SISH tartibida bo'lishi kutiladi.
  */
-export function computeBaseSegments(input: {
-  days: BaseDay[];
-}): { amount: number; segments: BaseSegmentResult[] } {
+export function computeBaseSegments(input: { days: BaseDay[] }): {
+  amount: number;
+  segments: BaseSegmentResult[];
+} {
   const { days } = input;
   const segments: BaseSegmentResult[] = [];
   let total = 0;
 
   let i = 0;
   while (i < days.length) {
-    const head = days[i]!;
+    const head = days[i];
     let j = i;
     while (
       j + 1 < days.length &&
-      days[j + 1]!.wageType === head.wageType &&
-      days[j + 1]!.baseMonthly === head.baseMonthly &&
-      days[j + 1]!.dailyRate === head.dailyRate &&
+      days[j + 1].wageType === head.wageType &&
+      days[j + 1].baseMonthly === head.baseMonthly &&
+      days[j + 1].dailyRate === head.dailyRate &&
       // Oylik oklad OY birligida o'lchanadi, shuning uchun oy chegarasi ham
       // bo'lak chegarasi: har oy o'z uzunligiga mutanosiblanadi. Ilgari butun
       // davr BOSHLANISH oyining uzunligi bilan hisoblanar va natija 1 oyga
       // QISILARDI — ikki oylik davr bitta oylik oklad berardi.
       (head.wageType !== 'monthly' ||
-        monthOf(days[j + 1]!.key) === monthOf(head.key))
+        monthOf(days[j + 1].key) === monthOf(head.key))
     ) {
       j += 1;
     }
@@ -187,6 +185,11 @@ export function computeBaseSegments(input: {
     let count = 0;
     if (head.wageType === 'daily' && head.dailyRate > 0) {
       count = slice.filter((d) => d.worked).length;
+      amount = computeDailyBase(head.dailyRate, count);
+    } else if (head.wageType === 'daily_fixed' && head.dailyRate > 0) {
+      // Har kalendar kuni — ish bo'lmasa ham. `days` allaqachon faqat ISH
+      // DAVRI ichidagi va muhrlanmagan kunlar.
+      count = slice.length;
       amount = computeDailyBase(head.dailyRate, count);
     } else if (head.wageType === 'monthly' && head.baseMonthly > 0) {
       count = slice.length;
@@ -199,10 +202,10 @@ export function computeBaseSegments(input: {
 
     if (amount > 0 || count > 0) {
       segments.push({
-        from: slice[0]!.key,
-        to: slice[slice.length - 1]!.key,
+        from: slice[0].key,
+        to: slice[slice.length - 1].key,
         wageType: head.wageType,
-        rate: head.wageType === 'daily' ? head.dailyRate : head.baseMonthly,
+        rate: head.wageType === 'monthly' ? head.baseMonthly : head.dailyRate,
         days: count,
         amount,
       });
@@ -264,6 +267,29 @@ export function isMonthAligned(fromKey: string, toKey: string): boolean {
   const to = /^(\d{4})-(\d{2})-(\d{2})$/.exec(toKey);
   if (!from || !to) return false;
   if (from[3] !== '01') return false;
-  const lastDay = new Date(Date.UTC(Number(to[1]), Number(to[2]), 0)).getUTCDate();
+  const lastDay = new Date(
+    Date.UTC(Number(to[1]), Number(to[2]), 0),
+  ).getUTCDate();
   return Number(to[3]) === lastDay;
+}
+
+/**
+ * Oylikchiga «Oylik» deb berilgan pulni ikkiga bo'ladi: to'lov kuni
+ * beriladigan qismi (`due` — o'tgan oy uchun) OYLIK, undan ortig'i AVANS.
+ *
+ * Qoldiq bitta qozon: 5-oktabrda unda sentabr okladi VA 1–5 oktabr ulushi
+ * bor. Kassir hammasini «Oylik» deb bersa oktabr kunlari yashirin avans
+ * bo'lib ketardi — ko'chirmada «Oylik» turardi-yu, aslida joriy oyning
+ * hali tugamagan kunlari uchun oldindan berilgan pul edi.
+ *
+ * 1 so'mdan kichik ortiqcha — yaxlitlash (taklif butun so'mda), avans emas.
+ */
+export function splitSalaryPayment(
+  amount: number,
+  due: number,
+): { salary: number; advance: number } {
+  const total = roundMoney(Math.max(0, amount));
+  const cap = roundMoney(Math.max(0, due));
+  if (total - cap < 1) return { salary: total, advance: 0 };
+  return { salary: cap, advance: roundMoney(total - cap) };
 }

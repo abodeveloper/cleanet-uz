@@ -1,3 +1,4 @@
+import type { RewashRuleInput } from './rewash';
 import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
@@ -8,6 +9,7 @@ import {
   type UpdateServiceRatesInput,
 } from './api';
 import type { PayGroup } from './types';
+import type { RateChangeSource } from './rate-changes';
 
 const KEY = 'payroll';
 
@@ -18,14 +20,68 @@ export function usePayrollSettings() {
   });
 }
 
+/** «Qayta yuvish» sahifasi — oy bo'yicha qaytarishlar va ushlanmalar. */
+export function useRewashOverview(month: string) {
+  return useQuery({
+    queryKey: [KEY, 'rewash', month],
+    queryFn: () => payrollApi.getRewashOverview(month),
+    placeholderData: (prev) => prev,
+  });
+}
+
+/** Xodimning o'z qayta yuvish holati (faqat jarima tushishi mumkin bo'lgan rollarda). */
+export function useMyRewash(enabled = true) {
+  return useQuery({
+    queryKey: [KEY, 'rewash-me'],
+    queryFn: payrollApi.getMyRewash,
+    enabled,
+  });
+}
+
+export function useRewashRule() {
+  return useQuery({
+    queryKey: [KEY, 'rewash-rule'],
+    queryFn: payrollApi.getRewashRule,
+  });
+}
+
+/** Qoida saqlanadi — natija toasti ekranda (darhol / keyingi oydan). */
+export function useSaveRewashRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: RewashRuleInput) => payrollApi.saveRewashRule(input),
+    onSuccess: (state) => {
+      qc.setQueryData([KEY, 'rewash-rule'], state);
+      qc.invalidateQueries({ queryKey: [KEY, 'rewash'] });
+      qc.invalidateQueries({ queryKey: [KEY, 'settings'] });
+    },
+  });
+}
+
+export function useCancelPendingRewashRule() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: payrollApi.cancelPendingRewashRule,
+    onSuccess: (state) => {
+      qc.setQueryData([KEY, 'rewash-rule'], state);
+      qc.invalidateQueries({ queryKey: [KEY, 'rewash'] });
+    },
+  });
+}
+
 export function useUpdatePayrollSettings() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (data: UpdatePayrollSettingsInput) =>
       payrollApi.updateSettings(data),
-    onSuccess: () => {
+    onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: [KEY, 'settings'] });
-      appToast.success('toast.payroll.settingsSaved');
+      qc.invalidateQueries({ queryKey: [KEY, 'rate-changes'] });
+      qc.invalidateQueries({ queryKey: [KEY, 'rewash'] });
+      // Tarif o'zgargan bo'lsa ekran o'zi aytadi (`useRateChangeToast`).
+      if (!res.rateChange || res.rateChange.status === 'none') {
+        appToast.success('toast.payroll.settingsSaved');
+      }
     },
     onError: appToast.fromError,
   });
@@ -46,10 +102,17 @@ export function useServiceRates() {
 export function useUpdateServiceRates() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (rates: UpdateServiceRatesInput) =>
-      payrollApi.updateServiceRates(rates),
+    mutationFn: ({
+      rates,
+      rateEffectiveFrom,
+    }: {
+      rates: UpdateServiceRatesInput;
+      /** Ish tarifi qachondan (`rate-changes.ts` → `rateEffectiveValue`). */
+      rateEffectiveFrom?: string;
+    }) => payrollApi.updateServiceRates(rates, rateEffectiveFrom),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: [KEY, 'service-rates'] });
+      qc.invalidateQueries({ queryKey: [KEY, 'rate-changes'] });
       qc.invalidateQueries({ queryKey: [KEY, 'preview'] });
       qc.invalidateQueries({ queryKey: queryKeys.services.all });
     },
@@ -71,15 +134,95 @@ export function useUpdateCompensationPlan(workerId: string) {
     mutationFn: (data: UpdateCompensationPlanInput) =>
       payrollApi.updatePlan(workerId, data),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: [KEY, 'plan', workerId] });
-      qc.invalidateQueries({ queryKey: [KEY, 'preview'] });
-      // Tarif qoldiqqa ta'sir qiladi — hisob va ko'chirma ham yangilansin.
-      qc.invalidateQueries({ queryKey: [KEY, 'account'] });
-      qc.invalidateQueries({ queryKey: [KEY, 'accounts'] });
+      // HAMMA ish haqi ma'lumoti: reja, tarif TARIXI (kelgusi asosiy maosh
+      // shu yerdan chiziladi), rejalashtirilgan o'zgarishlar, hisob. Ilgari
+      // ro'yxat qo'lda sanalgan va `base-rates` unutilgan edi — saqlangach
+      // «kelgusi o'zgarish» bloki sahifa yangilanmaguncha chiqmasdi.
+      qc.invalidateQueries({ queryKey: [KEY] });
       qc.invalidateQueries({ queryKey: queryKeys.users.all });
-      appToast.success('toast.payroll.planSaved');
+      // Xabarni oyna o'zi chiqaradi — u shart QACHONDAN boshlanishini biladi.
     },
     onError: appToast.fromError,
+  });
+}
+
+/** Hali kuchga kirmagan ish tarifi o'zgarishlari (rahbar). */
+export function useRateChanges(workerId?: string, enabled = true) {
+  return useQuery({
+    queryKey: [KEY, 'rate-changes', 'pending', workerId ?? null],
+    queryFn: () => payrollApi.rateChanges(workerId),
+    enabled,
+  });
+}
+
+/**
+ * Kuchga kirmagan o'zgarishni bekor qilish. Xabar olgan xodimlarga
+ * «bekor qilindi» ham boradi (backend).
+ */
+export function useCancelRateChange() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => payrollApi.cancelRateChange(id),
+    onSuccess: () => {
+      // Shaxsiy reja bekor qilinsa asosiy maosh qismi ham qaytadi (reja,
+      // tarif tarixi, hisob) — hammasi yangilansin.
+      qc.invalidateQueries({ queryKey: [KEY] });
+      appToast.success('rateChange.toast.cancelled');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+/**
+ * Xodimning kelajakdagi SHARTINI bekor qilish — asosiy maosh ham, o'sha
+ * kundagi ish tarifi rejasi ham (bittasini qoldirish yarim shart yasardi).
+ */
+export function useCancelWorkerUpcoming() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { workerId: string; day: string }) =>
+      payrollApi.cancelWorkerUpcoming(v.workerId, v.day),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: [KEY] });
+      appToast.success('rateChange.toast.cancelled');
+    },
+    onError: appToast.fromError,
+  });
+}
+
+/**
+ * «Hozirdan» pasaytirish mumkinmi (bugun kiritilgan tarifni tuzatish).
+ * Faqat pasaytirish bo'lganda so'raladi — boshqa paytda javob kerak emas.
+ */
+export function useRateCorrectable(
+  source: RateChangeSource,
+  opts: { workerId?: string; enabled?: boolean } = {},
+) {
+  return useQuery({
+    queryKey: [KEY, 'rate-changes', 'correctable', source, opts.workerId ?? null],
+    queryFn: () => payrollApi.rateCorrectable(source, opts.workerId),
+    enabled: opts.enabled ?? true,
+    staleTime: 30_000,
+  });
+}
+
+export function useWorkerRateChanges(
+  workerId: string | undefined,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: [KEY, 'rate-changes', 'worker', workerId],
+    queryFn: () => payrollApi.workerRateChanges(workerId!),
+    enabled: enabled && !!workerId,
+  });
+}
+
+/** Xodimning O'Z ish tarifi o'zgarishlari (`/payroll/me/rate-changes`). */
+export function useMyRateChanges(enabled = true) {
+  return useQuery({
+    queryKey: [KEY, 'rate-changes', 'me'],
+    queryFn: () => payrollApi.myRateChanges(),
+    enabled,
   });
 }
 
@@ -180,13 +323,6 @@ export function useMyPayBreakdown(from: string, to: string, enabled = true) {
 }
 
 
-export function useMyPenalties() {
-  return useQuery({
-    queryKey: [KEY, 'me-penalties'],
-    queryFn: payrollApi.myPenalties,
-  });
-}
-
 export function useEmployeeAccounts(month?: string) {
   return useQuery({
     queryKey: [KEY, 'accounts', month ?? 'current'],
@@ -238,11 +374,21 @@ export function useRecordPayment() {
   return useMutation({
     mutationFn: (data: Parameters<typeof payrollApi.recordPayment>[0]) =>
       payrollApi.recordPayment(data),
-    onSuccess: () => {
+    onSuccess: (res: { split?: { salary: number; advance: number } | null }) => {
       qc.invalidateQueries({ queryKey: [KEY, 'accounts'] });
       qc.invalidateQueries({ queryKey: [KEY, 'account'] });
       qc.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
+      qc.invalidateQueries({ queryKey: ['ledger'] });
       qc.invalidateQueries({ queryKey: queryKeys.expenses.all });
+      // Oylikdan ortig'i avans bo'lib yozilgan — kassir buni bilsin.
+      if (res?.split) {
+        const n = (v: number) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+        appToast.success('toast.payroll.paymentSplit', {
+          salary: n(res.split.salary),
+          advance: n(res.split.advance),
+        });
+        return;
+      }
       appToast.success('toast.payroll.paymentSaved');
     },
     onError: appToast.fromError,

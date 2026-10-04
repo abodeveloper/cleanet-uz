@@ -29,10 +29,8 @@ const UI_TERMS = [
   'Sexga qabul',
   'Ombor',
   'Kassaga topshirish',
-  'Jarimalarim',
-  'Bajarilgan ishlarim',
-  'Ish haqim',
-  'Ish statistikasi',
+  'Hisobim',
+  'Natijalarim',
   // Olib kelish / yetkazish
   'Olib kelish',
   'Yetkazib berish',

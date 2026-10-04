@@ -1,6 +1,6 @@
 import { Sparkles } from 'lucide-react';
 import { useTranslation } from '@/i18n';
-import { LoadingState, SectionHeader } from '@/components/common';
+import { LoadingState, SectionHeader, InfoCallout } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -14,7 +14,7 @@ import {
 import { useTestAssistant } from '@/modules/ai-assistant';
 import { AiAssistantLogsSection } from './AiAssistantLogsSection';
 
-const DEFAULT_MODEL = 'gemini-1.5-flash';
+const DEFAULT_MODEL = 'gemini-3.6-flash';
 
 /** AI yordamchi tab: Gemini sozlamalari va savollar jurnali. */
 export function PlatformAiTab() {
@@ -116,9 +116,9 @@ export function PlatformAiTab() {
           </div>
 
           {settings?.usingGeminiEnvFallback && (
-            <p className="rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+            <InfoCallout tone="warning">
               {t('settings.platform.geminiEnvFallback')}
-            </p>
+            </InfoCallout>
           )}
 
           <div className="flex flex-wrap gap-2">

@@ -232,10 +232,12 @@ Muhim yo‘llar (qaysi sahifada nima bor):
 - /audit/* — Audit jurnallari (faqat admin)
 - /companies — Korxonalar (super admin)
 - /platform/payments — Obuna to‘lovlari; /platform/audit — Platforma jurnali; /platform/outbox — Hodisa navbati (super admin)
-- /my-pay, /my-account, /my-penalties, /my-stats, /my-work, /my-reports — shaxsiy sahifalar
+- /my-account — «Hisobim» (xodimning PUL haqidagi yagona sahifasi: qoldiq, to'lov kuni, «Hisob tarixi» va «Tarif» tablari; jarimalar hisob tarixida, «Jarima» filtri bilan); /my-work — «Natijalarim» (ish natijasi: «Bajarilgan ishlar» — faqat maydon xodimida — va «Statistika»: sifat, xizmatlar, buyurtmalar; pul bu yerda yo'q). Eski /my-pay, /my-penalties, /my-stats, /my-reports shu ikkisiga yo'naltiriladi
 - /my-cash — Kassaga topshirish (haydovchi/joyida yuvuvchi: yig‘ilgan pulni kassirga berish + «Kechishlar» tabi: kutilayotgan/tasdiqlangan/rad etilgan so‘rovlar va jarimalar)
 - /rules — Tartib-qoidalar (korxonaning ichki tartib-qoidalari va xodim vazifalari; hamma rolda bor, agar korxona uni o‘chirmagan bo‘lsa)
 - /losses — Yo‘qotishlar (yo‘qolgan va sexga kelmagan buyumlar bo‘yicha ishlar; sozlanadigan amal — default faqat rahbar)
+- /incentives — Rag‘batlar (Moliya guruhida: rag‘bat qoidalari, joriy davr holati va natijalar; yaratish faqat rahbar, kassir ko‘radi). Ilgari Sozlamalarda edi
+- /rewash — Qayta yuvish (Moliya guruhida, «Rag‘batlar» yonida): oy bo‘yicha qaytgan gilamlar, har xodimdan ushlangan summa (qat’iy jarima + qaytarilgan ish haqi), limit holati («N tasi bepul» rejimida necha ta qoldi) va qaytarishlar ro‘yxati; qoidani o‘zgartirish shu sahifada, faqat rahbar, kassir ko‘radi. Ilgari qoida «Sozlamalar → Ish haqi tariflari» ichida edi
 - /settings — Profil, parol, Telegram, korxona/platforma sozlamalari
 Agar menyuda biror bo‘lim ko‘rinmasa — rolga ruxsat berilmagan.
 `.trim(),
@@ -471,7 +473,7 @@ Joyida yuvuvchi:
 - Xato: «Egallashni bekor qilish» (ochiq navbatga), «Yo‘lda»ni bekor (biriktirilganga), «Ishni boshlash»ni bekor (yo‘ldaga; yakun/to‘lovdan oldin). Yakunlash orqaga qaytmaydi.
 Qisqa ID (masalan 1055-1): buyum yorlig‘idagi kod — ro‘yxat va buyum
 tafsilotida ko‘rinadi, qidiruvda buyumni tez topish uchun ishlatiladi.
-/my-work — o‘z bajarilgan ishlari tarixi va KPI.
+/my-work — «Natijalarim»: o‘z bajarilgan ishlari tarixi va statistika (KPI).
 `.trim(),
   },
   {
@@ -627,7 +629,7 @@ Kategoriyalar: suv, elektr, gaz, ijara, kimyo, yoqilg‘i, transport, uskuna,
 soliq, ovqat, mijozga tovon (compensation), boshqa…
 (Oylik ish haqi «salary» sifatida qo‘lda yozilmaydi — payroll moduli orqali.
 Payroll yaratgan «salary» chiqimini bu sahifadan tahrirlab/o‘chirib ham
-bo‘lmaydi — u «Oylik varaqalar» bo‘limiga tegishli.)
+bo‘lmaydi — u «Ish haqi varaqalari» bo‘limiga tegishli.)
 
 Bosqichma-bosqich:
 1) Chiqim qo‘shiladi (/finance/expenses da «Qo‘shish»): summa, kategoriya, to‘lov usuli, izoh.
@@ -761,7 +763,7 @@ To‘lov turlari: naqd, click.
 - Click qo‘lda: chek ixtiyoriy, kassa tasdig‘i. Click onlayn (Sozlamalar → Click to‘lov): QR/havola + webhook — kassa tekshiruvi yo‘q.
 - Aralash to‘lov: naqd + Click birga mumkin; onlaynda Click alohida havola, naqd tenderda.
 Moliya menyusi (admin/kassir): to'lov qabul qilish, kechishlar (/finance/waivers — tasdiqlar, kechish jarimalari, kechilganlar, ko'rib chiqilganlar), kun yopish, kirim, chiqim, qarzdorlar, ish haqi, defter (ledger).
-- Kechish (write-off): haydovchi, joyida yuvuvchi va sex stoli (yuvuvchi/qadoqlovchi) avtomatik chegara ichida darhol; undan ortiq — butun summa kassir/rahbar tasdig'iga (/finance/waivers, «Tasdiqlar» tabi). So'rov kelganda kassir va rahbarga bildirishnoma boradi. Tasdiqlansa so‘rovchi xodimga «tasdiqlandi» xabari; rad etilsa «jarima yozildi» xabari ketadi. Tasdiqlanmaguncha mijoz qarziga yozilmaydi. Rad etilsa — xodim hisobidan summa darhol ayriladi (qo‘lda jarima bilan bir xil); «Kechishlar → Kechish jarimalari»da va xodimning «Jarimalarim»ida ko‘rinadi. Oylik yopilganda maosh + mukofot − jarimalar farqi to‘lanadi. Xodim o‘z so‘rovlari holatini «Kassaga topshirish → Kechishlar» (/my-cash?tab=waivers) da ko‘radi; barcha jarimalar (kechish, qayta yuvish, qo‘lda) — «Jarimalarim» (/my-penalties).
+- Kechish (write-off): haydovchi, joyida yuvuvchi va sex stoli (yuvuvchi/qadoqlovchi) avtomatik chegara ichida darhol; undan ortiq — butun summa kassir/rahbar tasdig'iga (/finance/waivers, «Tasdiqlar» tabi). So'rov kelganda kassir va rahbarga bildirishnoma boradi. Tasdiqlansa so‘rovchi xodimga «tasdiqlandi» xabari; rad etilsa «jarima yozildi» xabari ketadi. Tasdiqlanmaguncha mijoz qarziga yozilmaydi. Rad etilsa — xodim hisobidan summa darhol ayriladi (qo‘lda jarima bilan bir xil); «Kechishlar → Kechish jarimalari»da va xodimning «Hisobim» hisob tarixida («Jarima» filtri) ko‘rinadi. Oylik yopilganda maosh + mukofot − jarimalar farqi to‘lanadi. Xodim o‘z so‘rovlari holatini «Kassaga topshirish → Kechishlar» (/my-cash?tab=waivers) da ko‘radi; barcha jarimalar (kechish, qayta yuvish, qo‘lda) — «Hisobim» hisob tarixida, «Jarima» filtri bilan (/my-account?filter=penalty).
 - Kassir/admin chegara dan ortiq kechishni darhol qo'llay oladi (izoh majburiy).
 - Kassadan naqddan ko‘p pul chiqarib bo‘lmaydi (qoldiq nazorati bor).
 Faqat approved chiqimlar sof foyda/hisobotga kiritiladi.
@@ -770,7 +772,7 @@ Faqat approved chiqimlar sof foyda/hisobotga kiritiladi.
   {
     id: 'payroll',
     title: 'Ish haqi (payroll)',
-    pathPrefixes: ['/payroll', '/my-pay', '/my-account', '/my-penalties'],
+    pathPrefixes: ['/payroll', '/my-account'],
     keywords: [
       'ish haqi',
       'ishhaqi',
@@ -790,38 +792,82 @@ Faqat approved chiqimlar sof foyda/hisobotga kiritiladi.
     ],
     content: `
 Ish haqi roli/rejasiga bog‘liq (yagona katalog — role-pay):
-- Asosiy maosh: oylik, kunlik; ba’zi rollarda «Faqat ish» (asosiy yo‘q)
-- Kunlik asosiy: ishlangan kun bo‘yicha (buyurtma yetkazilishini KUTMAYDI).
-  Sex/joyida/menejer — yuvish/qadoqlash yozuvi kuni; haydovchi — olib
-  kelish/yetkazish amal kuni; operator — buyurtma ochilgan kun; kassir/rahbar —
-  davr kalendar kunlari. Ish bo‘yicha foiz/stavka esa faqat COMPLETED buyurtmada.
+- Asosiy maosh — HAMMADA KUNLIK STAVKA (oylik/oklad YO‘Q). Rahbar faqat
+  QACHON yozilishini tanlaydi: «Har kuni yoziladi» (ish bo‘lmasa ham) yoki
+  «Faqat ishlagan kuni». Ba’zi rollarda «Faqat ish» (asosiy maosh yo‘q).
+- «Faqat ishlagan kuni»da ish kuni: sex/joyida/menejer — yuvish/qadoqlash
+  yozuvi kuni; haydovchi — olib kelish/yetkazish amal kuni; operator —
+  buyurtma ochilgan kun; operator, menejer, kassir, rahbar — tizimda amal
+  bajargan kun (buyurtma jurnali, to‘lov, xarajat…). Kelib, tizimga tegmagan
+  kun yozilmaydi.
+- SEX ISHI (yuvish, qadoqlash, joyida yuvish) haqi ISH TUGAGAN kuni hisobga
+  tushadi — buyurtma yakunlanishini kutmaydi, buyurtma bekor bo‘lsa ham
+  bajarilgan ish to‘lanadi. Buyum qayta yuvishga qaytsa, o‘sha ish uchun
+  tushgan summa avtomatik jarima bo‘lib ayiriladi («Qayta yuvish — ish haqi
+  qaytarildi»; sozlanadigan qat’iy qayta yuvish jarimasidan alohida).
+- Haydovchi foizi va operator komissiyasi — buyurtma summasidan, faqat
+  YAKUNLANGAN buyurtmada (bekor qilinganda yo‘q — soxta buyurtma ochib bekor
+  qilish yo‘li bilan pul yozib bo‘lmaydi).
+- Haydovchiga SAFAR SUMMASI ham bo‘lishi mumkin (har olib kelish / yetkazish
+  safari uchun qat’iy so‘m). U SAFAR kuni yoziladi — olib kelib sexga
+  topshirgan yoki mijozga yetkazgan payt — va buyurtma keyin bekor qilinsa
+  ham saqlanadi: safar bajarilgan. Foiz bilan birga ishlatilishi mumkin
+  (foiz baribir yakunlanganda). Sozlama: «Ish haqi → Tariflar → Haydovchi».
   Xodim sahifasi «Ish kunlari» tabida oy kalendari + kunlar jadvali bor
   («Ish qayd etilgan kunlar» — davomat emas). «Ish haqi» tabida faqat
   kompensatsiya rejasi (maosh/tarif) sozlanadi. KPI/sifat statistikasi
   alohida: Hisobotlar → Xodimlar → xodim (/reports/workforce/:id);
-  xodim sahifasidan «Ish statistikasi» havolasi ochadi.
-- Yuvuvchi / qadoqlovchi / joyida / haydovchi / operator / menejer: «Ish bo‘yicha haq» o‘chirilsa FAQAT oylik yoki kunlik — ish foizi/stavkasi hisoblanmaydi
-- Yuvuvchi / qadoqlovchi / joyida: ixtiyoriy asosiy + birlik stavkasi yoki narx ulushi; shaxsiy override mumkin
-- Menejer: asosiy maosh bo‘lishi mumkin; yuvish VA qadoqlash work_log orqali alohida haq (tarif ish tomoniga qarab)
-- Haydovchi: asosiy + olib kelish/yetkazish foizi (yakunlangan buyurtma summasidan)
-- Operator: asosiy + komissiya / dona haqi (+ min buyurtma)
-- Kassir: FAQAT oylik yoki kunlik — ish/buyurtma foizi yo‘q
-- Rahbar: FAQAT oylik yoki kunlik (BASE_ONLY) — sex/buyurtma foizi yo‘q;
-  sexda ishlasa ham ish bo‘yicha haq hisoblanmaydi
-Berilgan pul turi xodimga qarab: oylikchida «Avans» (to‘lov kunidan oldin)
-yoki «Oylik» (to‘lov kunida); kunlikda «Ish haqi»; qaytariladigan xarajat
-bo‘lsa «Xarajatni qaytarish».
+  xodim o‘zinikini «Natijalarim → Statistika» da ko‘radi.
+ASOSIY MAOSH — KUNLIK STAVKA, ikki rejim (hamma lavozimda tanlanadi):
+- Yuvuvchi / qadoqlovchi / joyida yuvuvchi / haydovchi — odatiy «Faqat
+  ishlagan kuni»; «Har kuni» yoki «faqat ish» ham tanlanadi.
+- Operator va menejer — odatiy «Har kuni» (buyurtma tushishi operatorga
+  bog‘liq emas); «Faqat ishlagan kuni» ixtiyoriy (masalan, ishga loqayd
+  menejer uchun) yoki «faqat ish».
+- Kassir va rahbar — «Har kuni» yoki «Faqat ishlagan kuni»; «faqat ish» yo‘q
+  (ularda ish tarifi yo‘q).
+- Oyiga qancha chiqishi: stavka × kalendar kunlar (oynada «≈ oyiga X, 30
+  kun» ko‘rsatiladi; fevralda kamroq, 31 kunlik oyda ko‘proq).
+- «Har kuni» rejimida xodim kelmasa — rahbar «Jarima» yozadi (alohida
+  davomat yo‘q; bu biznesda belgilangan dam olish kuni ham yo‘q).
+- Eski oylik (oklad) rejalar «Har kuni» stavkaga aylantirilgan: oylik ÷ 30.
+  O‘tgan oylar tarif tarixida eski oklad bilan qoladi — ishlab topilgan
+  pul o‘zgarmaydi.
+- «Ish bo‘yicha haq» o‘chirilsa FAQAT asosiy maosh (kunlik stavka).
+- Yuvuvchi / qadoqlovchi / joyida: kunlik stavka ixtiyoriy + FAQAT birlik tarifi (har xizmat uchun so‘m/m², dona, kg); shaxsiy tarif mumkin.
+  «Narx ulushi» (buyum narxidan foiz) modeli YO‘Q — olib tashlangan: chegirma xodim haqini kamaytirmasin.
+  Eski foizlar tarifga aylantirilgan (xizmat narxi × foiz / 100); o‘tgan ish yozuvlari o‘z foizi bilan qoladi.
+- Menejer: yuvish VA qadoqlash work_log orqali alohida haq (tarif ish tomoniga qarab)
+- Haydovchi: olib kelish/yetkazish foizi (yakunlangan buyurtma summasidan)
+  va/yoki safar summasi (har safar uchun qat’iy so‘m, safar kuni)
+- Operator: komissiya / dona haqi (+ min buyurtma)
+- Kassir va rahbar: faqat kunlik stavka — ish/buyurtma haqi yo‘q
+AVANS tushunchasi YO‘Q: to‘lov kunidan oldin berilgan pul — ishlab topilgan
+pul, «Maosh» bo‘lib yoziladi; qoldiqdan ko‘p berilsa qoldiq minusga o‘tadi
+va keyingi ish uni yopadi. Qaytariladigan xarajat bo‘lsa «Xarajatni qaytarish».
+Asosiy maosh (oylik/kunlik) faqat xodimning ISH DAVRI ichidagi kunlar
+uchun hisoblanadi: ishga kirgan kundan oxirgi ish kunigacha. Ishga
+kirgan kun xodim qo'shilganda so'raladi va keyin xodim sahifasidagi
+«Ish davri» kartasida tuzatiladi (tizimga kechroq kiritilgan xodim).
+«Bloklash» faqat tizimga kirishni yopadi, oylikni TO'XTATMAYDI; xodim
+ketgan bo'lsa «Ishdan bo'shatish» (oxirgi ish kuni + sabab) — oylik shu
+kungacha hisoblanadi va xodim bloklanadi. Qaytib kelsa «Qayta ishga
+olish» yangi davr ochadi, oradagi kunlar to'lanmaydi. Muhrlangan oy
+kunlariga sana o'zgarmaydi — farq mukofot/jarima bilan tuzatiladi.
+Ketganidan keyin yopilgan buyurtmaning ish haqi baribir unga yoziladi.
 Qayta yuvish (rewash) jarimasi reja yoqilgan bo‘lsa ajratilishi mumkin.
 
 Pul modeli MUHIM — qoldiq JONLI, yopish pulni harakatlantirmaydi:
 1) Xodim ishlashi, mukofot va jarima «Xodim hisoblari»dagi qoldiqqa
    DARHOL tushadi: qoldiq = tasdiqlangan + to‘planmoqda + cho‘ntak
    chiqimi − berilgan. Oy yopilishini kutish SHART EMAS.
-2) Pul berish — «Bugun to‘lanadi» ro‘yxatidan «Berdim», yoki istalgan
+2) Pul berish — «Maosh berish» sahifasidan «Pul berish», yoki istalgan
    kuni xodim hisobidan «To‘lov berish» (xodim o‘zi so‘rab kelsa ham).
-3) «Oylik varaqalar» — har oyning 1-kuni tizim o‘tgan oyni O‘ZI
-   muhrlaydi (oylik varaqa + ish haqini oy xarajatiga yozish, moliya
-   hisobotidagi foyda to‘g‘ri chiqsin). QO‘LDA YOPISH YO‘Q — uni hech kim
+3) «Ish haqi varaqalari» — tizim TO‘LOV DAVRI bo‘yicha O‘ZI muhrlaydi:
+   haftalik jadvalda har to‘lov kuni o‘tgan hafta uchun bitta varaqa
+   (kassir chop etib imzolatadi), oylik jadvalda — oyma-oy. Ish haqi
+   xarajatga yoziladi; hafta ikki oyga tushsa xarajat kunlarga qarab ikki
+   oyga bo‘linadi (moliya hisobotidagi oylik foyda to‘g‘ri chiqsin). QO‘LDA YOPISH YO‘Q — uni hech kim
    bosmaydi. Rahbarga «varaqa tayyor» xabari keladi. Varaqa O‘ZGARMAS
    arxiv (chop etiladi), uni BEKOR QILIB BO‘LMAYDI: pul allaqachon
    berilgan bo‘ladi. Xato bo‘lsa (masalan tarif noto‘g‘ri edi) — xodim
@@ -831,7 +877,7 @@ tizimga qo‘shilgan kundan nofaol qilingan kunga qadar. Oy o‘rtasida
 kelgan yoki ketgan xodim o‘sha oyning faqat o‘z kunlari uchun oladi.
 Ish bo‘yicha haq bunga bo‘ysunmaydi: buyurtma xodim ketganidan keyin
 yopilsa ham ishni O‘SHA xodim qilgan, ya’ni haqi hisobiga tushadi.
-Oklad va tarif FAQAT «Maosh sharti → Shartni o‘zgartirish» oynasidan
+Stavka va tarif FAQAT xodim hisobidagi «Tarif → Sozlash» oynasidan
 o‘zgaradi (xodim kartasidagi boshqa maydonlardan emas): faqat o‘sha yerda
 tarif tarixi yoziladi, nazorat jurnaliga tushadi va to‘lanmagan ish haqi
 saqlanadi. Tarif qaysi kundan amal qilishi ham o‘sha yerda so‘raladi —
@@ -839,26 +885,138 @@ undan oldingi kunlar eski tarifda qoladi. Maosh TURI o‘zgartirilsa
 (kunlik ↔ oylik) o‘sha kungacha ishlangan kunlar eski tur bo‘yicha
 hisoblanaveradi. Xodim ish tariflari yo‘q rolga (masalan kassirga)
 o‘tkazilsa, to‘lanmagan ish haqi hisobiga alohida qator bo‘lib yoziladi.
-Pul QACHON beriladi — FAQAT MAOSH TURIDAN, xodimga alohida sozlanmaydi:
-- kunlik — istalgan kuni (har kuni yoki bir necha kunligi birdan);
-- oylik (va oylik + ish) — oyda bir marta, korxona tanlagan to‘lov kunida.
-  Undan oldin berilgan pul — AVANS: ishlab topilgan pul emas, oylikdan
-  ushlab qolinadi. Hisobda «5 oktabr kuni beriladi» deb yoziladi;
-- faqat ish (dona/foiz) — korxona sozlamasi (Sozlamalar → Ish haqi).
-Bu hech narsani qayta hisoblamaydi — faqat «Bugun to‘lanadi» ro‘yxatini
+ISH TARIFI (so‘m/m², dona, foiz) o‘zgarganda ham QACHONDAN amal qilishi
+so‘raladi: «Hozirdan», «Ertadan» (odatiy) yoki tanlangan sana. Uch joyda
+bir xil: Sozlamalar → Ish haqi (korxona tariflari va foizlari),
+«Xizmatlar» sahifasidagi xizmat tahriri va xodimning «Shartni
+o‘zgartirish» oynasi. Tarif ish TUGAGAN paytda yoziladi: «Ertadan»
+tanlansa bugun tugagan ish eski narxda qoladi, ertangi ish yangisida.
+Kuchga kirmagan o‘zgarish sahifa tepasida «Kuchga kirishi kutilayotgan
+tarif o‘zgarishlari» ro‘yxatida turadi va u yerdan bekor qilinadi
+(formada hali ESKI qiymat ko‘rinadi — bu normal). Tarifni PASAYTIRISH
+«Hozirdan» qilinmaydi (xodim bugun eski tarifni bilib ishlagan) —
+faqat bugun kiritilgan xatoni tuzatish uchun ruxsat; o‘tgan kunlar uchun
+farq mukofot bilan beriladi. Tarifi HAQIQATAN o‘zgargan har bir xodimga
+bildirishnoma boradi («Ish tarifingiz o‘zgardi: Gilam yuvish 1 500 →
+1 700 · Amal qiladi: …»): shaxsiy tarifi bor xodimga korxona tarifi
+o‘zgarsa xabar bormaydi, chunki uning puli o‘zgarmagan. Bekor qilinsa
+ham xabar boradi. Oylik/kunlik maosh o‘zgarsa ham xodim xabar oladi.
+Xodim o‘z tarif o‘zgarishlarini «Hisobim → Tarif» tabidagi tarif kartasida
+ko‘radi (kelgusi o‘zgarish alohida banner bo‘lib turadi).
+RAG'BAT QOIDALARI («Rag'batlar» sahifasi — /incentives, Moliya guruhida; yaratish va o'zgartirish faqat rahbar, kassir ko'radi):
+tarifdan ALOHIDA mukofot. Qoida yaratishda to'rt narsa tanlanadi (keyin
+o'zgarmaydi — boshqasi kerak bo'lsa yangi qoida):
+- NIMA sanaladi (rol shundan): yuvuvchilar — sexda yuvilgan m²;
+  qadoqlovchilar — qadoqlangan m²; joyida yuvuvchilar — mijoz manzilida
+  yuvilgan m²; haydovchilar — SAFARLAR soni (har olib kelish va har
+  yetkazish bittadan; ekranda «safar» deyiladi, «buyurtma» emas).
+- KIMNIKI: «Jamoa rejasi» — hamma birga chegaraga yetsa, «har bir
+  xodim kamida» shartini bajargan har kim oladi; «Shaxsiy reja» — har kim o'z natijasi bilan,
+  boshqalarga bog'liq emas (Yandex Eda / Uber shaxsiy rejalari kabi).
+- DAVR: kunlik, haftalik (dushanba — yakshanba) yoki oylik (kalendar oyi).
+  Davr bir butun: haftalik qoida dushanbadan, oylik — 1-sanadan boshlanadi
+  (boshqa sana tanlansa o'sha davr boshiga suriladi).
+- NIMA beriladi: «Har m² uchun qo'shimcha» (har birlik uchun +so'm) yoki
+  «Qat'iy summa» — rejaga yetsa bir martalik summa; bir necha pog'ona
+  bo'lsa FAQAT eng yuqori yetilgani beriladi (qo'shilmaydi). Jamoa
+  rejasida qat'iy summa — umumiy pul, «har bir xodim kamida» shartini bajarganlar o'rtasida
+  hissasiga qarab bo'linadi.
+Bitta natija uchun (nima × kimniki × davr) bitta faol qoida bo'ladi —
+bir ish ikki marta pullanmasin; qo'shimcha daraja kerak bo'lsa o'sha
+qoidaga pog'ona qo'shiladi. Misol (jamoa, kunlik, har m²): sex bir kunda
+400 m² ga yetsa, har yuvuvchi o'z m² i uchun +200 so'm oladi; 600 m² → +400.
+Quyidagi tafsilotlar jamoa rejasi va «har birlik uchun» haqida:
+- Hajmga o'sha kuni ish haqi to'lanadigan yuvishlar kiradi, ulush bilan
+  (ish haqi bilan bir qoida): qayta yuvishga tushgan gilamni yuvish ham
+  o'sha kunning ishi sifatida sanaladi. Sifatsiz deb qaytarilgan yuvish
+  sanalmaydi (unga ish haqi ham to'lanmaydi). Dona/kg xizmatlar sanalmaydi.
+- «HAR BIR XODIM KAMIDA» (ilgari «Shaxsiy minimum» deyilardi) — qat'iy m² (qoidada sozlanadi, odatiy 30 m²), hamma
+  pog'onaga bitta. Kuniga kamida shuncha yuvgan xodim jamoa yetgan eng
+  yuqori pog'ona narxini oladi: jamoa 600 ga yetdi, xodim 70 m² yuvdi —
+  70 × 400 = 28 000. Shundan kam yuvgan xodim rag'batga kirmaydi — oddiy ish haqini oladi;
+  o'sha kuni ishlamagan xodimga hech narsa yozilmaydi. 0 qo'yilsa yuvgan
+  har kim oladi (ekranda «Cheklov yo'q»). Bu chegara kun davomida o'zgarmaydi. Asosiy maoshda
+  ishlaydigan (ish haqi o'chirilgan) yuvuvchi ham oladi.
+- Hisoblash usuli (qoidada sozlanadi), pog'onalar 400 → +200, 600 → +400,
+  jamoa 500 m²:
+  • «Butun kun bitta narxda» (odatiy): jamoa yetgan pog'ona narxi hamma
+    m² ga — xodim o'zi hisoblay oladi (150 m² × 200 = 30 000);
+  • «Pog'ona-pog'ona»: har oraliq o'z narxida — 0–400 × 200 + 400–500 ×
+    400 = 120 000, ya'ni 240 so'm/m²;
+  • «Faqat rejadan oshgan qismi»: 400–500 × 200 = 20 000.
+  Birinchi chegaraga yetilmasa hech bir usulda pul yo'q. Usulni
+  almashtirish pasaytirish sanaladi — bugundan emas.
+- Kartada xodim bugungi pulini («Bugun sizga +40 000 so'm»), keyingi
+  maqsadni pul bilan («600 m² ga yetsa ≈ +80 000») va pog'onalar
+  bosqichlarini ko'radi.
+- Kun tugagach (00:05 dan keyin) BIR MARTA hisoblanadi va o'zgarmaydi.
+  Rag'bat o'sha kunga MUKOFOT bo'lib darhol hisobga tushadi (hisob
+  tarixida o'sha kun qatorida «Rag'bat»). Buyurtma yopilishini kutmaydi —
+  u buyurtma ishi emas, jamoaning kunlik natijasi.
+- Qoidani o'zgartirish, to'xtatish yoki qayta yoqish — «Bugundan / Ertadan
+  / Sanadan». Kun bir butun hisoblanadi. Kamaytirish yoki to'xtatish
+  bugundan qilinmaydi (faqat bugungi xatoni tuzatish). To'xtatilgan kunlar
+  hisoblanmaydi, qayta yoqilganda o'tgan kunlarga qaytmaydi. Kuchga
+  kirmagan o'zgarishni bekor qilish mumkin. Hisoblangan qoida
+  o'chirilmaydi — arxivlanadi. Haftalik va oylik qoidada hafta/oy
+  bo'linmaydi: shart o'zgarishi, to'xtatish va qayta yoqish keyingi davr
+  boshidan kuchga kiradi; arxivlangan qoida joriy davri oxirigacha
+  ishlaydi va to'liq to'lanadi (shu vaqtgacha arxivlashni bekor qilish
+  mumkin). Arxivdan chiqarishda qachondan qayta ishlashi tanlanadi —
+  arxivda turgan davrlar hisoblanmaydi.
+- Kunlik natijalarda kim oldi va kim olmadi ko'rinadi. Rahbar bir
+  xodimning yoki butun kunning rag'batini SABAB bilan bekor qila oladi
+  (yoki xodim hisobidagi «Rag'bat» qatorida «Bekor qilish»): yozuv
+  o'chmaydi, o'z kunida qoladi va summa qoldiqdan BEKOR QILINGAN kunda
+  ayiriladi. «O'chirish» yo'q — rag'batni tizim yozgan.
+- Xodim joriy davr progressini bosh sahifasida (yuvuvchi va qadoqlovchi
+  navbat tepasida ham) ko'radi; rahbar bosh sahifaning pastida «Rag'bat»
+  blokida har qoidani bitta qatorda ko'radi: jamoa jami yoki nechta xodim
+  yetgani va shu qoida bo'yicha taxminiy summa; «Barchasi»
+  «Rag'batlar» sahifasini ochadi. Jamoa rejasida: «Sex bugun: 320 / 400 m²» va «Siz: 25 m² — rag'bat uchun
+  kamida 30 m²» (bu chegara qoidada qat'iy, kun davomida o'zgarmaydi). Jamoa chegaraga
+  yetganda, kun natijasi chiqqanda va qoida o'zgarganda bildirishnoma
+  keladi; shaxsiy rejaga yetganda xodimning o'ziga ham xabar keladi.
+Pul QACHON beriladi — HAMMAGA BITTA korxona jadvali (Sozlamalar → Ish haqi
+→ To‘lov jadvali → «Pul qachon beriladi»): har kuni / har hafta (odatiy)
+/ oyda bir marta. Asosiy maosh (kunlik stavka) ham, ish haqi ham shu kuni
+beriladi; xodimga alohida jadval yo‘q. Haftalik jadvalda hafta DOIM
+dushanba–yakshanba (to‘lov kunidan qat’i nazar); to‘lov kuni o‘zidan
+oldingi tugagan haftani to‘laydi: dushanba to‘lansa — kechagi yakshanbagacha,
+shanba to‘lansa — o‘tgan dushanba–yakshanba (joriy haftaning ishi keyingi
+shanbaga o‘tadi). Rag‘bat va hisobotlar ham shu haftada.
+Jadvaldan oldin berish mumkin — bu avans emas, ishlab topilgan pul.
+Bu hech narsani qayta hisoblamaydi — faqat «Maosh berish» ro‘yxatini
 tuzadi; ro‘yxat eslatma, cheklov emas. Ro‘yxatga ikki sababdan tushiladi:
-bugun to‘lov kuni, YOKI to‘lov kuni o‘tib ketgan-u pul berilmagan
-(«kechikkan», tepada turadi, qaysi kun o‘tkazib yuborilgani yozilgan).
-Kunlik xodimda kechikish bo‘lmaydi — u yerda har kun to‘lov kuni.
-Qatordagi summa bugungi TO‘LIQ qoldiq, shuning uchun ostida «Shundan X —
-falon kundan keyin ishlab topilgan» deb yoziladi: oylikchida 5-oktabrda
-sentabr okladi bilan birga 1–5 oktabr ulushi ham turadi.
+bugun biror qismning to‘lov kuni, YOKI to‘lov kuni o‘tib ketgan-u pul
+berilmagan («kechikkan», tepada turadi, qaysi kun o‘tkazib yuborilgani
+yozilgan). Kunlik qismda kechikish bo‘lmaydi — u yerda har kun to‘lov kuni.
+Qatordagi summa — BUGUN beriladigani: davr oxiridan keyin ishlangani
+(masalan bugungi ish) keyingi to‘lov kunida. Sabab oddiy gap bilan:
+«19–25 sentabr maoshi», «19–25 sentabr ish haqi», «5–25 sentabr ish haqi
+· 3 hafta» (kechikkan). Tepada: bugun to‘lov kunimi va qaysi kunlar uchun.
 Jarimalar BITTA yo‘l bilan: yuzaga kelgan paytda xodim hisobiga
 yoziladi va qoldiqdan ayiriladi. Ish haqini yopish jarima USHLAMAYDI —
 u faqat ishlab topilganni hisoblaydi. Qayta yuvish jarimasi gilam
 qaytarilgan payt yoziladi (kalendar oyi bo‘yicha: har qaytarish /
-birinchi N ta bepul / oyda bir marta), kechish radi va to‘lov farqi ham
-darhol. Barchasi «Jarimalarim» ro‘yxatida.
+birinchi N ta bepul / oyda bir marta) — odatiy qoida «Limit + jarima»:
+oyning birinchi 3 tasi bepul, undan keyingisiga jarima (sozlanadi).
+Qoida o‘zgarishi KEYINGI OYNING 1-sanasidan kuchga kiradi (oy davomida
+bitta qoida); jarimani o‘chirish yoki o‘chiqdan yoqish — darhol. Joriy qoida
+bo‘yicha hali birorta gilam qaytmagan bo‘lsa (masalan, yangi korxona sozlayotganda)
+o‘zgarish ham darhol kuchga kiradi. Xodim foydasiga o‘zgarish (summa kamaydi, limit oshdi) ham
+darhol; og‘irroq o‘zgarish — keyingi oydan. Qayta yuvishda xodimga «hisobingizdan
+qancha ushlandi» xabari boradi (jarima, qaytarilgan ish haqi, oyning nechanchi
+qaytishi, limit); qoida o‘zgarsa sex xodimlariga oldindan xabar ketadi. Xodim
+o‘z holatini «Natijalarim → Qayta yuvish» bo‘limida ko‘radi (limit, qoida, oxirgi
+qaytishlar); bosh sahifadagi «Bugun» kartasida bir qatorli xulosa, «Hisobim»da
+shu oy qancha ushlangani. Rag‘bat rejalari ham «Natijalarim → Rag‘bat» da,
+bosh sahifada — eng yaqin maqsad bir qatorda. Kutilayotgan
+o‘zgarish «Qayta yuvish → Qoida» bo‘limida ko‘rinadi va bekor qilinadi, kechish radi va to‘lov farqi ham
+darhol. Barchasi xodimning «Hisobim» hisob tarixida («Jarima» filtri).
+Hamma xodim bo‘yicha qayta yuvish ushlanmalari bitta joyda — «Qayta yuvish»
+sahifasi (/rewash): har qaytgan gilam uchun ikki ayirma bor — qat’iy jarima
+(sozlanadi) va o‘sha ish uchun to‘langan haqning qaytishi.
 Mukofot/jarimani OLIB TASHLASH (faqat rahbar, xodim hisobida qator
 menyusi «⋯»):
 - «O‘chirish» — faqat qo‘lda yozilgan va oyi hali muhrlanmagan yozuv
@@ -870,33 +1028,32 @@ menyusi «⋯»):
   o‘zgarmaydi. Naqd berilgan mukofot bekor qilinsa to‘lov qoladi, ya’ni
   xodim o‘sha pulni qaytarishi kerak bo‘ladi.
 Kassa kuni qulfi faqat naqd berilgan mukofotga taalluqli.
-Xodim hisobi — «Hisob tarixi» (oy bo‘yicha, bank ko‘chirmasi kabi): tepada bitta
+Xodim hisobi — «Hisob tarixi» (to‘lov jadvali haftalik bo‘lsa — TO‘LOV DAVRI bo‘yicha, masalan «19–25 sentabr»: hafta doim dushanba–yakshanba, to‘lov kuni o‘tgan haftani to‘laydi; aks holda oy bo‘yicha; bank ko‘chirmasi kabi): tepada bitta
 raqam («Bu xodimga beriladi» / «Sizga beriladi») va uning ostida «Maosh
-sharti» — xodim qanday maosh olishi (oylik / kunlik / faqat ish, ish
+sharti» — xodim qanday maosh olishi (kunlik stavka: har kuni yoki ishlagan kuni / faqat ish, ish
 tariflari yoki foizlari) va pul qachon berilishi (ritm + keyingi kun).
 Rahbar u yerdan «Shartni o‘zgartirish» ni ochadi. Undan keyin ostida oy bo‘yicha
 kunma-kun qatorlar va har kun oxiridagi qoldiq. Qatorlar faqat besh xil:
 «Ish» (o‘sha kuni yopilgan buyurtmalar: m², dona, buyurtma, olib
-kelish/yetkazish + kunlik tarif), «Oylik maosh» (oklad kunlarga
-mutanosib), «Mukofot», «Jarima», «Xarajat qaytariladi» (xodim o‘z pulidan
-to‘lagan) va «Berildi» (qo‘lga berilgan pul). Oylikchiga to‘lov kunidan
-oldin berilgan pul «Avans» deb yoziladi — oylikdan ushlab qolinadi.
-Kunlikda avans yo‘q: ishlagani darhol beriladi; ko‘p berilsa qoldiq
-minusga o‘tadi va keyingi ish uni yopadi.
+kelish/yetkazish + kunlik stavka; «Har kuni» rejimida har kalendar kun),
+«Mukofot», «Jarima», «Xarajat qaytariladi» (xodim o‘z pulidan to‘lagan)
+va «Berildi» (qo‘lga berilgan pul). Eski oylarda «Oylik maosh» (oklad)
+qatori tarix sifatida ko‘rinadi. Avans yo‘q: ko‘p berilsa qoldiq minusga
+o‘tadi va keyingi ish uni yopadi.
 Naqd berilgan mukofot bitta qator. «Ish haqi» qatori — o'sha kuni YOPILGAN
 buyurtmalar: har biri raqami, xodim nima qilgani va summasi bilan
 («#3 · Yuvish: Ko‘rpacha yuvish 2 dona · Qadoqlash: Gilam yuvish 12 m² —
 46 000»). Qatorni bossangiz o‘sha yerda jadval ochiladi (oyna emas): har buyum
 bo‘yicha formula («6 m² × 2 500 so‘m», jamoada «× 50% ulush», haydovchida
-«280 000 × 5%», operatorda «270 000 × 1% + 5 000»). Sana — buyurtma yopilgan kun, ish qilingan kun emas. Oylik maosh
+«280 000 × 5%», operatorda «270 000 × 1% + 5 000»). Sana: sex ishida — ish tugagan kun; haydovchi/operatorda — buyurtma yopilgan kun. Oylik maosh
 esa oy boshida alohida blok: «17–21 sentabr · 5 kun × 83 333 · har kuni
-qo‘shiladi» — u ishga bog‘liq emas. Joriy oyda alohida «Yakunlanishi
-kutilmoqda» kartasi bor: ish qilingan, lekin buyurtma hali yopilmagan
-(masalan gilam yuvildi, yetkazilmagan) — taxminiy summa bilan. U QOLDIQQA
-KIRMAYDI: haq buyurtma yopilgan kuni aniq summa bilan tushadi. Oy almashtirgich (‹ Sentabr 2026 ›) va
+qo‘shiladi» — u ishga bog‘liq emas. Haydovchi va operatorda joriy oyda
+alohida «Yakunlanishi kutilmoqda» kartasi bor: buyurtma hali yopilmagan —
+taxminiy summa bilan. U QOLDIQQA KIRMAYDI: foiz buyurtma yopilgan kuni aniq
+summa bilan tushadi. Sex xodimida bu karta yo‘q — ishi darrov yoziladi. Oy almashtirgich (‹ Sentabr 2026 ›) va
 turlar bo‘yicha filtr bor; oy boshi + qatorlar = oy oxiri, joriy oyda oy
 oxiri = hozirgi qoldiq. Tahrir/o‘chirish qatorning o‘zida.
-Shaxsiy: /my-pay (davr hisoblari), /my-account (xuddi shu ko‘chirma, faqat o‘qish), /my-penalties (barcha jarimalar).
+Shaxsiy: «Hisobim» (/my-account) — xuddi shu ko‘chirma faqat o‘qish rejimida (jarimalar shu ko‘chirmada, «Jarima» filtri), «Tarif» tabi bilan.
 `.trim(),
   },
   {
@@ -1026,7 +1183,7 @@ Express + on_site: tezroq olinishi kerak bo‘lgan ochiq vazifa.
     ],
     content: `
 Bekor qilish (cancel): operator/admin; sabab kategoriyasi + majburiy izoh talab qilinadi.
-Qayta yuvish (rewash): sifat sababi (dog‘, hid, rang, qadoq, o‘lchov…) bilan buyumni jarayonga qaytarish.
+Qayta yuvish (rewash): yuvish sifati sababi (dog‘, chang/qum, hid, shampun qoldig‘i, rang yuqqan yoki boshqa — izoh bilan). Noto‘g‘ri o‘lcham, qadoq muammosi va shikast qayta yuvish sababi EMAS: o‘lcham buyurtmada tuzatiladi, qadoq qayta qadoqlanadi, shikast rahbarga bildiriladi bilan buyumni jarayonga qaytarish.
 - Har urinish work log ga yoziladi. Qayta yuvishga tushganda OLDINGI yuvish/qadoqlash yozuvi RETURNED bo‘ladi — yuvuvchi/qadoqlovchi uchun haq va KPI hisoblanMAYDI (haydovchi mijozdan qaytarganda ham darrov, sex qabulini kutmaydi). Yangi tsikl yakunlanganda yangi COUNTED yozuv ochiladi.
 Haydovchi yetkazishda mijoz qabul qilmasa «Sexga qaytarish»: qayta yuvish, ombor yoki qayta reja.
 Sifat shikoyati follow-up (quality call) orqali ham kelib chiqishi mumkin.

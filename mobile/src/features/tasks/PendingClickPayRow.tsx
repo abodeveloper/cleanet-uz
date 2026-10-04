@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Image, Linking, Pressable, View } from 'react-native';
+import { Image, Linking, Pressable, Share, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { RefreshCw } from 'lucide-react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCancelAdvance } from '@/modules/payments';
-import { useOrderClickCheckout } from '@/modules/company-click';
+import {
+  buildSmsPayLink,
+  useOrderClickCheckout,
+} from '@/modules/company-click';
 import { useCompanyBranding } from '@/modules/companies';
 import {
   Button,
@@ -16,6 +19,10 @@ import {
   appToast,
 } from '~/components/ui';
 import { ClickBrandBadge } from '~/components/subscription/PaymentBrandBadges';
+import {
+  ClickPayWebView,
+  isClickWebViewAvailable,
+} from '~/features/payments/ClickPayWebView';
 import { useTranslation } from '~/i18n';
 import { formatMoney, toNumberValue } from '~/lib/format';
 
@@ -25,6 +32,8 @@ type Props = {
   paymentUrl: string;
   amount?: string | number | null;
   asAdvance?: boolean;
+  /** Mijoz raqami — SMS havola to'g'ridan-to'g'ri unga. */
+  customerPhone?: string | null;
 };
 
 /**
@@ -83,6 +92,7 @@ export function PendingClickPaySheet({
   paymentUrl,
   amount,
   asAdvance = true,
+  customerPhone,
   visible,
   onClose,
   onCancelled,
@@ -111,6 +121,7 @@ export function PendingClickPaySheet({
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [recreating, setRecreating] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [payInApp, setPayInApp] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -133,6 +144,13 @@ export function PendingClickPaySheet({
   }, [visible, queryClient]);
 
   const busy = cancel.isPending || checkout.isPending || recreating;
+
+  const smsLink = buildSmsPayLink(customerPhone, url);
+
+  const closePayInApp = () => {
+    setPayInApp(false);
+    void queryClient.invalidateQueries({ queryKey: ['orders'] });
+  };
 
   const openEdit = () => {
     setNewAmount(
@@ -206,12 +224,39 @@ export function PendingClickPaySheet({
             appToast.success('payment.clickOnline.linkCopied');
           }}
         />
+        {smsLink ? (
+          <Button
+            label={t('payment.clickOnline.smsToCustomer', {
+              phone: customerPhone ?? "",
+            })}
+            size="sm"
+            fullWidth
+            onPress={() => void Linking.openURL(smsLink)}
+          />
+        ) : null}
         <Button
-          label={t('payment.clickOnline.openLink')}
-          variant="outline"
+          label={t('payment.clickOnline.shareLink')}
+          variant="secondary"
           size="sm"
           fullWidth
-          onPress={() => void Linking.openURL(url)}
+          onPress={() => void Share.share({ message: url })}
+        />
+        {/* `Linking.openURL` EMAS — telefonda Click bo'lsa havola haydovchining
+            o'z akkauntida ochilardi (ClickPayWebView izohi). */}
+        {isClickWebViewAvailable ? (
+          <Button
+            label={t('mobile.clickPay.payHere')}
+            variant="outline"
+            size="sm"
+            fullWidth
+            onPress={() => setPayInApp(true)}
+          />
+        ) : null}
+        {/* Varaq ICHIDA — iOS yonma-yon ikkinchi Modal'ni ko'rsatmaydi. */}
+        <ClickPayWebView
+          url={url}
+          visible={payInApp}
+          onClose={closePayInApp}
         />
         <Button
           label={t('payment.clickOnline.refreshStatus')}

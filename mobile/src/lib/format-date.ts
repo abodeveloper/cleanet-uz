@@ -103,7 +103,7 @@ function formatAbsolute(
 export function formatDateValue(
   value: string | number | Date,
   locale: Locale,
-  options: { withTime?: boolean; now?: Date } = {},
+  options: { withTime?: boolean; now?: Date; absolute?: boolean } = {},
 ): string {
   const date = parseDate(value);
   if (!date) return '—';
@@ -111,7 +111,11 @@ export function formatDateValue(
   const withTime = options.withTime ?? false;
   const bd = toBusinessDate(date);
 
-  const relative = relativeDayLabel(bd, locale, options.now);
+  // Aniq sana — «Ertaga» emas: xabar keyin o'qilganda nisbiy so'z boshqa
+  // kunni ko'rsatib qolardi (web `formatDateValue` bilan bir xil qoida).
+  const relative = options.absolute
+    ? null
+    : relativeDayLabel(bd, locale, options.now);
   if (relative) {
     return withTime ? `${relative} ${formatTimePart(bd, locale)}` : relative;
   }
@@ -252,4 +256,20 @@ export function fromPickedDate(date: Date): string | undefined {
     date.getDate(),
   )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
   return fromDatetimeLocalValue(local);
+}
+
+/**
+ * Sana tanlagichdan olingan kun → `YYYY-MM-DD`. Tanlagich telefon
+ * mintaqasidagi devor soatini qaytaradi, odam esa aynan shu KUNNI tanlagan.
+ */
+export function pickedDayKey(date: Date): string {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** «Sentabr 2026» — web `formatMonthYear` ko'zgusi (rag'bat davri nomi). */
+export function formatMonthYear(year: number, monthIndex: number, locale: Locale): string {
+  const months = resources[locale].date.months;
+  const raw = months[monthIndex] ?? months[0];
+  const month = raw.length > 0 ? raw.charAt(0).toLocaleUpperCase() + raw.slice(1) : raw;
+  return `${month} ${year}`;
 }

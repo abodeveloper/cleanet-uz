@@ -20,10 +20,13 @@ export function workDetailDims(d: WorkDetail, t: TFn): string {
   );
 }
 
-/** Formula: «6 m² × 2 500», «280 000 × 5%», «270 000 × 1% + 5 000». */
+/**
+ * Formula: «6 m² × 2 500», «280 000 × 5%», «270 000 × 1% + 5 000».
+ * Rag'bat bu yerda YO'Q: u buyurtma ishi emas, kunlik jamoa natijasi —
+ * hisob tarixida o'z kunida alohida «Rag'bat» qatori.
+ */
 export function workDetailCalc(d: WorkDetail, unitLabel: string): string | null {
-  if (!d.service || (d.percent != null && d.percent > 0)) {
-    return formatPercentCalc(d.base, d.percent, d.perOrder);
-  }
-  return formatUnitCalc(d.measure * d.share, d.unitRate, unitLabel);
+  return !d.service || (d.percent != null && d.percent > 0)
+    ? formatPercentCalc(d.base, d.percent, d.perOrder)
+    : formatUnitCalc(d.measure * d.share, d.unitRate, unitLabel);
 }

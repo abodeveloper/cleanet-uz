@@ -1,27 +1,24 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Check,
   Briefcase,
-  CalendarClock,
-  Coins,
+  CalendarCheck2,
+  CalendarDays,
   Layers2,
-  Percent,
   Scale,
   Truck,
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
+import { appToast } from '@/lib/app-toast';
 import {
   LoadingState,
-  segmentTabsShell,
-  segmentTabsList,
-  segmentTabsTrigger,
+  InfoCallout,
 } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Switch } from '@/components/ui/switch';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Dialog,
   DialogBody,
@@ -37,20 +34,28 @@ import {
   useServiceRates,
   usePayrollSettings,
   rolePayFor,
+  CALENDAR_DAYS_PER_MONTH,
+  type RolePaySpec,
   type CompensationPlan,
   type CompensationServiceRate,
   type UpdateCompensationPlanInput,
   type WageType,
-  type PayModel,
   type ServiceRateRow,
   useBaseRateHistory,
-  scheduleHeadlineParts,
+  DEFAULT_RATE_EFFECTIVE,
+  isPlanWorkRateReduced,
+  planWorkRateKey,
+  rateEffectiveValue,
+  useRateCorrectable,
+  useRateChanges,
+  describeRateChanges,
+  type RateEffectiveState,
 } from '@/modules/payroll';
+import { RateEffectivePicker } from './RateEffectivePicker';
+import { useRateChangeToast } from './PendingRateChanges';
+import { UpcomingPlanChange } from './UpcomingPlanChange';
 import { addDaysIso, todayIso } from '@/modules/payroll/open-period';
-import {
-  nextPayoutDay,
-  resolvePayoutRhythm,
-} from '@/modules/payroll/payout-rhythm';
+import { toDateLocalValue } from '@/lib/format-date';
 import { Input } from '@/components/ui/input';
 import { BaseRateHistoryBlock } from '@/components/payroll/BaseRateHistoryBlock';
 import { roleToneClass } from '@/lib/role-tone';
@@ -66,10 +71,10 @@ type FormState = {
   dailyRate: string;
   workRatesEnabled: boolean;
   inheritRates: boolean;
-  payModel: PayModel;
-  percent: string;
   driverPickupPercent: string;
   driverDeliveryPercent: string;
+  driverPickupFee: string;
+  driverDeliveryFee: string;
   operatorCommissionPercent: string;
   operatorPerOrder: string;
   operatorMinOrderAmount: string;
@@ -83,17 +88,32 @@ function payStructureOf(form: FormState): PayStructure {
   return form.workRatesEnabled ? 'base_and_work' : 'base_only';
 }
 
+type DailyMode = 'daily_fixed' | 'daily';
+const isDailyMode = (w: string): w is DailyMode =>
+  w === 'daily_fixed' || w === 'daily';
+
+/**
+ * Rolning ODATIY kunlik rejimi (`role-pay.ts` → `wageTypes` dagi birinchi
+ * kunlik): sex va maydonda «faqat ishlagan kuni», ofisda «har kuni».
+ * Oklad (oylik) YO'Q — hammada kunlik stavka, rahbar faqat QACHON
+ * yozilishini tanlaydi.
+ */
+function baseWageOf(spec: RolePaySpec): DailyMode {
+  return (spec.wageTypes.find(isDailyMode) as DailyMode | undefined) ?? 'daily_fixed';
+}
+
 function patchPayStructure(
   structure: PayStructure,
-  prev: FormState,
+  spec: RolePaySpec,
+  current: WageType,
 ): Partial<FormState> {
   if (structure === 'work_only') {
     return { wageType: 'none', workRatesEnabled: true };
   }
-  const wageType: WageType =
-    prev.wageType === 'daily' ? 'daily' : 'monthly';
   return {
-    wageType,
+    // Rejim tanlangan bo'lsa saqlanadi — tuzilmani almashtirish uni
+    // odatiyga qaytarib yubormasin.
+    wageType: isDailyMode(current) ? current : baseWageOf(spec),
     workRatesEnabled: structure === 'base_and_work',
   };
 }
@@ -126,24 +146,30 @@ function ratesFromPlan(plan: CompensationPlan): {
   return { wash, pack };
 }
 
-function formFromPlan(
-  plan: CompensationPlan,
-  allowWageNone: boolean,
-): FormState {
-  let wageType = plan.wageType ?? 'none';
-  if (!allowWageNone && wageType === 'none') wageType = 'monthly';
+function formFromPlan(plan: CompensationPlan, spec: RolePaySpec): FormState {
+  let wageType: WageType = plan.wageType ?? 'none';
+  let dailyRate = normalizeNumberInputValue(plan.dailyRate);
+  // Eski oklad — «har kuni» stavkaga (÷ 30, server migratsiyasi bilan bir
+  // qoida): oyna uni hech qachon «oylik» deb ko'rsatmaydi.
+  if (wageType === 'monthly') {
+    dailyRate = String(Math.round((Number(plan.baseMonthly) || 0) / CALENDAR_DAYS_PER_MONTH));
+    wageType = 'daily_fixed';
+  }
+  // Rolga ruxsat etilmagan tur — rolning odatiy turiga (server ham faqat
+  // ruxsat etilganini qabul qiladi).
+  if (!spec.wageTypes.includes(wageType)) wageType = baseWageOf(spec);
   // Reja ustuni asosiy manba; resolved eski serverda bo'sh qolishi mumkin.
   const workRatesOn = plan.workRatesEnabled !== false;
   return {
     wageType,
-    baseMonthly: normalizeNumberInputValue(plan.baseMonthly),
-    dailyRate: normalizeNumberInputValue(plan.dailyRate),
+    baseMonthly: '0',
+    dailyRate,
     workRatesEnabled: wageType === 'none' ? true : workRatesOn,
     inheritRates: plan.inheritRates !== false,
-    payModel: plan.payModel ?? plan.resolved?.payModel ?? 'per_unit',
-    percent: normalizeNumberInputValue(plan.percent),
     driverPickupPercent: normalizeNumberInputValue(plan.driverPickupPercent),
     driverDeliveryPercent: normalizeNumberInputValue(plan.driverDeliveryPercent),
+    driverPickupFee: normalizeNumberInputValue(plan.driverPickupFee ?? 0),
+    driverDeliveryFee: normalizeNumberInputValue(plan.driverDeliveryFee ?? 0),
     operatorCommissionPercent: normalizeNumberInputValue(
       plan.operatorCommissionPercent,
     ),
@@ -161,6 +187,7 @@ function ChoiceCard({
   hint,
   onClick,
   tone = 'default',
+  compact = false,
 }: {
   active: boolean;
   icon: LucideIcon;
@@ -168,6 +195,8 @@ function ChoiceCard({
   hint: string;
   onClick: () => void;
   tone?: 'default' | 'work' | 'base' | 'combo';
+  /** Yonma-yon ikki karta uchun — ixchamroq, ikonka tepada. */
+  compact?: boolean;
 }) {
   const toneActive = {
     default: 'border-primary/40 bg-primary/10',
@@ -211,7 +240,10 @@ function ChoiceCard({
       type="button"
       onClick={onClick}
       className={cn(
-        'flex w-full items-center gap-3 rounded-2xl border px-3.5 py-3.5 text-left transition-all duration-200',
+        'relative flex w-full rounded-2xl border text-left transition-all duration-200',
+        compact
+          ? 'flex-col items-start gap-2.5 px-3.5 py-3'
+          : 'items-center gap-3 px-3.5 py-3.5',
         active ? toneActive : toneIdle,
         active && 'shadow-sm',
       )}
@@ -234,6 +266,7 @@ function ChoiceCard({
         <span
           className={cn(
             'flex size-5 shrink-0 items-center justify-center rounded-full border-2',
+            compact && 'absolute right-3 top-3',
             checkTone,
           )}
           aria-hidden
@@ -337,76 +370,56 @@ export function CompensationPlanDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const { formatDateAbsolute, formatMonth } = useFormatDate();
+  const { formatDateAbsolute } = useFormatDate();
   const { roles, serviceUnits } = useLabels();
-  const { data, isLoading } = useCompensationPlan(
+  const { data: rawPlan, isLoading: planLoading } = useCompensationPlan(
     open ? (workerId ?? undefined) : undefined,
   );
+  const pendingQuery = useRateChanges(
+    workerId ?? undefined,
+    open && !!workerId,
+  );
+  // Forma — BUGUNGI shart. Kelgusi shart turganda forma ko'rsatilmaydi
+  // (`upcomingDay`): xodimda bir vaqtda BITTA kelgusi shart.
+  const data = rawPlan;
   const { data: companyRates } = useServiceRates();
   const { data: companySettings } = usePayrollSettings();
   const update = useUpdateCompensationPlan(workerId ?? '');
   const history = useBaseRateHistory(open ? (workerId ?? undefined) : undefined);
-  // Asosiy haq QAYSI KUNDAN amal qiladi. Kunlikda kun, oylikda OY —
-  // oklad oy birligida o'lchanadi (server ham oy boshiga keltiradi).
-  const [effectiveFrom, setEffectiveFrom] = useState(() => todayIso());
+  const isLoading = planLoading || pendingQuery.isLoading || history.isLoading;
+  // Kelgusi shart kuni: asosiy maosh tarixi (kelajak sanasi) yoki
+  // rejalashtirilgan ish tarifi. Bor bo'lsa oyna formani emas, shu shartni
+  // va «Bekor qilish» ni ko'rsatadi — ustiga ikkinchi shart qo'yilmaydi
+  // (server ham rad etadi).
+  const upcomingDay = (() => {
+    const today = todayIso();
+    return (
+      [
+        ...(history.data?.rates ?? [])
+          .map((r) => r.effectiveFrom)
+          .filter((d) => d > today),
+        ...(pendingQuery.data ?? [])
+          .filter((r) => r.source === 'plan' && r.status === 'scheduled')
+          .map((r) => toDateLocalValue(r.effectiveAt)),
+      ].sort()[0] ?? null
+    );
+  })();
   const [rateNote, setRateNote] = useState('');
-
-  // Oylik oklad uchun tanlov atigi ikkita: shu oy yoki keyingi oy.
-  const { thisMonthKey, nextMonthKey, thisMonthLabel, nextMonthLabel } =
-    useMemo(() => {
-      const now = new Date();
-      const key = (d: Date) =>
-        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-      return {
-        thisMonthKey: key(now),
-        nextMonthKey: key(next),
-        thisMonthLabel: formatMonth(now.getFullYear(), now.getMonth()),
-        nextMonthLabel: formatMonth(next.getFullYear(), next.getMonth()),
-      };
-    }, [formatMonth]);
+  // ISH tarifi qachondan amal qiladi — asosiy maoshning sanasidan alohida.
+  const [rateEffective, setRateEffective] = useState<RateEffectiveState>(
+    DEFAULT_RATE_EFFECTIVE,
+  );
+  const rateToast = useRateChangeToast();
 
   const rateHistory = history.data?.rates ?? [];
-  const lastClosed = history.data?.lastClosedPeriodTo ?? null;
-  // Tanlangan sana yopilgan kunlarga tushsa — o'sha hujjatlar O'ZGARMAYDI
-  // (summa muzlagan). Yangi tarif faqat yopilmagan kunlardan amalda.
-  // Buni aytmasak rahbar butun davr qayta hisoblanadi deb o'ylaydi.
-  const closedWarning =
-    lastClosed && effectiveFrom <= lastClosed
-      ? t('compensationPlan.effectiveClosedWarn', {
-          closed: formatDateAbsolute(lastClosed),
-          next: formatDateAbsolute(addDaysIso(lastClosed, 1)),
-        })
-      : null;
+  const hasRateHistory = describeRateChanges(rateHistory).some((c) => !c.initial);
   const role = data?.workerRole;
   const paySpec = rolePayFor(role);
 
   const [form, setForm] = useState<FormState | null>(() =>
-    data ? formFromPlan(data, paySpec.allowWageNone) : null,
+    data ? formFromPlan(data, paySpec) : null,
   );
 
-  // HAQ TURI o'zgaryaptimi (kunlik ↔ oylik ↔ faqat ish). Oy tanlash faqat
-  // oklad SUMMASI o'zgarganda ma'noli: tur almashsa oy boshi tanlansa
-  // o'sha oyda eski tarif bilan ishlangan kunlar qayta hisoblanib ketardi
-  // (server ham endi bunday sanani qismaydi).
-  const wageTypeChanging = !!form && !!data && form.wageType !== data.wageType;
-  const askMonth = !!form && form.wageType === 'monthly' && !wageTypeChanging;
-
-  // AMALDAGI ritm: «Maosh turiga qarab» da maosh turidan (va «faqat ish»
-  // uchun korxona sozlamasidan) chiqadi — oynada aynan u ko'rsatiladi.
-  const effectiveRhythm = form
-    ? resolvePayoutRhythm({
-        wageType: form.wageType,
-        workOnlyRhythm: companySettings?.workOnlyPayoutRhythm,
-      })
-    : null;
-  // Keyingi to'lov kuni — jadval KORXONADA (`payroll_settings`).
-  const nextRhythmDay = effectiveRhythm
-    ? nextPayoutDay(effectiveRhythm, todayIso(), {
-        weekday: companySettings?.payoutWeekday ?? 1,
-        dayOfMonth: companySettings?.payoutDay ?? 5,
-      })
-    : null;
   const [serviceRateEdits, setServiceRateEdits] = useState<
     Record<string, string>
   >(() => (data ? ratesFromPlan(data).wash : {}));
@@ -417,17 +430,24 @@ export function CompensationPlanDialog({
   // Faqat ochilganda / xodim almashganda / reja birinchi kelganda to'ldirish.
   // `data` har refetchda yangi reference bo'lsa ham tanlovni qayta yozmasin.
   const planHydrateKey =
-    open && workerId ? `${workerId}:${data ? 'ready' : 'loading'}` : 'closed';
+    open && workerId
+      ? // Kelgusi shart bekor qilinsa forma BUGUNGI holat bilan qayta
+        // to'ldiriladi — aks holda qulf ochilgach eski qiymat qolardi.
+        `${workerId}:${data && !pendingQuery.isLoading && !history.isLoading ? 'ready' : 'loading'}:${upcomingDay ?? 'none'}:${data?.wageType}:${data?.dailyRate}:${data?.workRatesEnabled}`
+      : 'closed';
   useOnValueChange(planHydrateKey, () => {
     if (!open) {
       setForm(null);
       setServiceRateEdits({});
       setPackRateEdits({});
+      setRateEffective(DEFAULT_RATE_EFFECTIVE);
       return;
     }
     if (!data) return;
     const spec = rolePayFor(data.workerRole);
-    setForm(formFromPlan(data, spec.allowWageNone));
+    setForm(formFromPlan(data, spec));
+    setRateEffective(DEFAULT_RATE_EFFECTIVE);
+    setRateNote('');
     const rates = ratesFromPlan(data);
     setServiceRateEdits(rates.wash);
     setPackRateEdits(rates.pack);
@@ -442,12 +462,17 @@ export function CompensationPlanDialog({
   const showWorkRates = showUnit || showDriver || showOperator;
   const dualLabor = paySpec.dualLabor;
 
-  const customUnitRows: CompensationServiceRate[] = (() => {
+  // Ish tarifi qatorlari — HOLAT argumentdan: boshlang'ich reja bilan
+  // joriy formani bitta qoida bilan solishtirish uchun (`buildPayload`).
+  const unitRowsFor = (
+    f: FormState | null,
+    washEdits: Record<string, string>,
+    packEdits: Record<string, string>,
+  ): CompensationServiceRate[] => {
     if (
-      !form ||
-      !form.workRatesEnabled ||
-      form.inheritRates ||
-      form.payModel !== 'per_unit' ||
+      !f ||
+      !f.workRatesEnabled ||
+      f.inheritRates ||
       !showUnit
     ) {
       return [];
@@ -456,11 +481,11 @@ export function CompensationPlanDialog({
     if (fromPlan.length) {
       return fromPlan.map((row) => ({
         ...row,
-        rate: Number(serviceRateEdits[row.serviceId] ?? row.rate) || 0,
+        rate: Number(washEdits[row.serviceId] ?? row.rate) || 0,
         packRate:
           dualLabor
             ? Number(
-                packRateEdits[row.serviceId] ??
+                packEdits[row.serviceId] ??
                   row.packRate ??
                   row.companyPackRate ??
                   0,
@@ -482,8 +507,8 @@ export function CompensationPlanDialog({
     });
     return catalog.map((row) => {
       const companyRate = companyRateForRole(row, role);
-      const edited = serviceRateEdits[row.serviceId];
-      const packEdited = packRateEdits[row.serviceId];
+      const edited = washEdits[row.serviceId];
+      const packEdited = packEdits[row.serviceId];
       const companyPack = Number(row.packagerRate) || 0;
       return {
         serviceId: row.serviceId,
@@ -507,7 +532,8 @@ export function CompensationPlanDialog({
           : {}),
       };
     });
-  })();
+  };
+  const customUnitRows = unitRowsFor(form, serviceRateEdits, packRateEdits);
 
   const companyPercentHint = (raw: string | number | undefined) => {
     const n = Number(raw) || 0;
@@ -524,27 +550,21 @@ export function CompensationPlanDialog({
     });
   };
 
-  const companyUnitPercent =
-    role === 'packager'
-      ? companySettings?.packagerPercent
-      : role === 'on_site_washer'
-        ? companySettings?.onSiteWasherPercent
-        : companySettings?.washerPercent;
-
-  const handleSave = async () => {
-    if (!form || !workerId) return;
-    const workOnly = form.wageType === 'none' && paySpec.allowWageNone;
-    const workRatesOn = workOnly || (showWorkRates && form.workRatesEnabled);
-    const customUnit =
-      workRatesOn &&
-      showUnit &&
-      !form.inheritRates &&
-      form.payModel === 'per_unit';
+  const buildPayload = (
+    f: FormState,
+    washEdits: Record<string, string>,
+    packEdits: Record<string, string>,
+  ): UpdateCompensationPlanInput => {
+    const workOnly =
+      f.wageType === 'none' && paySpec.wageTypes.includes('none');
+    const baseWage = isDailyMode(f.wageType) ? f.wageType : baseWageOf(paySpec);
+    const workRatesOn = workOnly || (showWorkRates && f.workRatesEnabled);
+    const customUnit = workRatesOn && showUnit && !f.inheritRates;
     const overrides = customUnit
-      ? customUnitRows.flatMap((row) => {
+      ? unitRowsFor(f, washEdits, packEdits).flatMap((row) => {
           const washRate =
             Number(
-              serviceRateEdits[row.serviceId] ??
+              washEdits[row.serviceId] ??
                 (row.rate > 0 ? row.rate : row.companyRate ?? 0),
             ) || 0;
           const items: {
@@ -568,7 +588,7 @@ export function CompensationPlanDialog({
               serviceId: row.serviceId,
               rate:
                 Number(
-                  packRateEdits[row.serviceId] ??
+                  packEdits[row.serviceId] ??
                     row.packRate ??
                     row.companyPackRate ??
                     0,
@@ -581,42 +601,109 @@ export function CompensationPlanDialog({
       : undefined;
 
     const payload: UpdateCompensationPlanInput = {
-      wageType: workOnly
-        ? 'none'
-        : form.wageType === 'none'
-          ? 'monthly'
-          : form.wageType,
-      baseMonthly: workOnly
-        ? 0
-        : form.wageType === 'monthly' ||
-            (!paySpec.allowWageNone && form.wageType === 'none')
-          ? Number(form.baseMonthly) || 0
-          : 0,
-      dailyRate: workOnly
-        ? 0
-        : form.wageType === 'daily'
-          ? Number(form.dailyRate) || 0
-          : 0,
+      wageType: workOnly ? 'none' : baseWage,
+      baseMonthly: 0,
+      dailyRate: workOnly ? 0 : Number(f.dailyRate) || 0,
       workRatesEnabled: workRatesOn,
-      inheritRates: workRatesOn ? form.inheritRates : true,
-      percent: Number(form.percent) || 0,
+      inheritRates: workRatesOn ? f.inheritRates : true,
       serviceRateOverrides: overrides,
-      driverPickupPercent: Number(form.driverPickupPercent) || 0,
-      driverDeliveryPercent: Number(form.driverDeliveryPercent) || 0,
-      operatorCommissionPercent: Number(form.operatorCommissionPercent) || 0,
-      operatorPerOrder: Number(form.operatorPerOrder) || 0,
-      operatorMinOrderAmount: Number(form.operatorMinOrderAmount) || 0,
-      baseEffectiveFrom: effectiveFrom || undefined,
+      driverPickupPercent: Number(f.driverPickupPercent) || 0,
+      driverDeliveryPercent: Number(f.driverDeliveryPercent) || 0,
+      driverPickupFee: Number(f.driverPickupFee) || 0,
+      driverDeliveryFee: Number(f.driverDeliveryFee) || 0,
+      operatorCommissionPercent: Number(f.operatorCommissionPercent) || 0,
+      operatorPerOrder: Number(f.operatorPerOrder) || 0,
+      operatorMinOrderAmount: Number(f.operatorMinOrderAmount) || 0,
       baseRateNote: rateNote.trim() || undefined,
     };
-    if (workRatesOn && !form.inheritRates && form.payModel) {
-      payload.payModel = form.payModel;
-    } else if (!workRatesOn || form.inheritRates) {
-      payload.payModel = null;
+    return payload;
+  };
+
+  // Ish TARIFI o'zgardimi — faqat shunda «Qachondan» so'raladi. Asosiy
+  // maoshning o'z sanasi yuqorida (oklad oy birligida o'lchanadi).
+  const initialPayload =
+    data && form
+      ? buildPayload(
+          formFromPlan(data, paySpec),
+          ratesFromPlan(data).wash,
+          ratesFromPlan(data).pack,
+        )
+      : null;
+  const currentPayload = form
+    ? buildPayload(form, serviceRateEdits, packRateEdits)
+    : null;
+  const workDirty =
+    !!initialPayload &&
+    !!currentPayload &&
+    planWorkRateKey(initialPayload) !== planWorkRateKey(currentPayload);
+  const workReduced =
+    workDirty && isPlanWorkRateReduced(initialPayload!, currentPayload!);
+  // Asosiy maosh (turi yoki stavkasi) o'zgardimi.
+  const baseDirty =
+    !!initialPayload &&
+    !!currentPayload &&
+    (initialPayload.wageType !== currentPayload.wageType ||
+      Number(initialPayload.dailyRate) !== Number(currentPayload.dailyRate));
+  // «Qachondan» — BITTA savol, BITTA joyda (oyna pastida), nima o'zgarganidan
+  // qat'i nazar. Ilgari faqat asosiy maosh o'zgarsa stavka ostida sana
+  // maydoni, ish tarifi ham o'zgarsa pastda «Hozirdan/Ertadan/Sanadan»
+  // chiqardi — bitta savol ikki joyda ikki xil (foydalanuvchi: «tushunarsiz»).
+  const anyDirty = workDirty || baseDirty;
+  // «Hozirdan» pasaytirish faqat bugungi tarifni tuzatishda — server aytadi.
+  const correctable =
+    useRateCorrectable('plan', {
+      workerId: workerId ?? undefined,
+      enabled: !!workerId && workReduced,
+    })
+      .data ?? false;
+
+  // Ish tarifi ham o'zgarsa «qachondan» BITTA savol: asosiy maoshning
+  // sanasi pastdagi tanlovdan olinadi. Ilgari ikkita alohida sana bor edi
+  // («Faqat ish» → «Asosiy maosh»: maosh 27-dan, ish haqi 29-dan to'xtaydi)
+  // va oradagi kunlarda xodim ikkalasini ham olardi — foydalanuvchi «nega
+  // ikkita qaysi kundan?» deb so'ragan.
+  const unifiedDay =
+    rateEffective.mode === 'now'
+      ? todayIso()
+      : rateEffective.mode === 'tomorrow'
+        ? addDaysIso(todayIso(), 1)
+        : rateEffective.date || addDaysIso(todayIso(), 1);
+
+  // TO'LOV SHAKLI o'zgaryaptimi (faqat ish ↔ asosiy maosh ↔ ikkalasi).
+  // Bunday o'zgarishni «tarif pasaymoqda» deb bo'lmaydi: ish haqi bilan
+  // kunlik stavkani solishtirib bo'lmaydi (xodim qancha ishlashiga bog'liq).
+  // «Ertadan» qoidasi baribir qoladi — lekin sababi boshqa: bitta kun ikki
+  // shartga bo'linsa u ikki marta to'lanardi. «Pasaymoqda» faqat BIR XIL
+  // son kamayganda (tarif, foiz) aytiladi.
+  const structureChanging =
+    !!data && !!form && payStructureOf(formFromPlan(data, paySpec)) !== payStructureOf(form);
+
+  const baseRateMissing =
+    !!form && form.wageType !== 'none' && !(Number(form.dailyRate) > 0);
+
+  const handleSave = async () => {
+    if (!form || !workerId || baseRateMissing) return;
+    const payload = buildPayload(form, serviceRateEdits, packRateEdits);
+    // BITTA sana: asosiy maosh ham, ish tarifi ham AYNI kundan.
+    if (workDirty) payload.rateEffectiveFrom = rateEffectiveValue(rateEffective);
+    if (baseDirty) payload.baseEffectiveFrom = unifiedDay;
+    const res = await update.mutateAsync(payload);
+    // Kelgusi kundan boshlanadigan shart — «qachondan» aytiladi, umumiy
+    // «saqlandi» emas (aks holda rahbar kartada eski qiymatni ko'rib
+    // «saqlanmadi» deb o'ylardi).
+    if (!rateToast(res.rateChange)) {
+      if (baseDirty && unifiedDay > todayIso()) {
+        appToast.success('toast.payroll.planScheduled', {
+          date: formatDateAbsolute(unifiedDay),
+        });
+      } else {
+        appToast.success('toast.payroll.planSaved');
+      }
     }
-    await update.mutateAsync(payload);
     onOpenChange(false);
   };
+
+
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -648,6 +735,28 @@ export function CompensationPlanDialog({
           <DialogBody>
             <LoadingState bare />
           </DialogBody>
+        ) : upcomingDay ? (
+          // Kelgusi shart bor — forma YO'Q. Uni o'zgartirish uchun avval
+          // bekor qilinadi, keyin forma bugungi holat bilan ochiladi.
+          <>
+            <DialogBody className="space-y-3">
+              <UpcomingPlanChange
+                workerId={workerId ?? undefined}
+                baseRates={history.data?.rates}
+                plan={rawPlan}
+              />
+              <InfoCallout>
+                {t('compensationPlan.upcomingChange.lockHint', {
+                  date: formatDateAbsolute(upcomingDay),
+                })}
+              </InfoCallout>
+            </DialogBody>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => onOpenChange(false)}>
+                {t('common.actions.close')}
+              </Button>
+            </DialogFooter>
+          </>
         ) : (
           <>
             <DialogBody className="space-y-4">
@@ -657,7 +766,7 @@ export function CompensationPlanDialog({
                     {t('compensationPlan.payStructure')}
                   </p>
                   <div className="grid gap-2.5">
-                    {paySpec.allowWageNone ? (
+                    {paySpec.wageTypes.includes('none') ? (
                       <ChoiceCard
                         active={payStructureOf(form) === 'work_only'}
                         icon={Briefcase}
@@ -665,7 +774,7 @@ export function CompensationPlanDialog({
                         title={t('compensationPlan.payModeWorkOnly')}
                         hint={t('compensationPlan.payModeWorkOnlyHint')}
                         onClick={() =>
-                          set(patchPayStructure('work_only', form))
+                          set(patchPayStructure('work_only', paySpec, form.wageType))
                         }
                       />
                     ) : null}
@@ -676,7 +785,7 @@ export function CompensationPlanDialog({
                       title={t('compensationPlan.payModeBaseOnly')}
                       hint={t('compensationPlan.payModeBaseOnlyHint')}
                       onClick={() =>
-                        set(patchPayStructure('base_only', form))
+                        set(patchPayStructure('base_only', paySpec, form.wageType))
                       }
                     />
                     <ChoiceCard
@@ -686,156 +795,105 @@ export function CompensationPlanDialog({
                       title={t('compensationPlan.payModeBaseAndWork')}
                       hint={t('compensationPlan.payModeBaseAndWorkHint')}
                       onClick={() =>
-                        set(patchPayStructure('base_and_work', form))
+                        set(patchPayStructure('base_and_work', paySpec, form.wageType))
                       }
                     />
                   </div>
                   {payStructureOf(form) === 'base_only' ? (
-                    <p className="rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+                    <InfoCallout tone="warning">
                       {t('compensationPlan.workRatesOffWarn')}
-                    </p>
+                    </InfoCallout>
                   ) : null}
                 </div>
               ) : null}
 
+              {/* «Pul beriladi» bloki bu yerda YO'Q: jadval KORXONANIKI
+                  (hammaga bitta) va bu oynada hech narsa uni o'zgartirmaydi
+                  — takror edi. Xodimga u hisob tepasidagi «To'lov jadvali»
+                  kartochkasida, kassirga «Maosh berish» da ko'rinadi. */}
               {form.wageType !== 'none' ? (
                 <Panel>
                   <PanelHead
                     icon={Wallet}
                     title={t('compensationPlan.basePeriod')}
-                    hint={t('compensationPlan.basePeriodHint')}
+                    hint={t('compensationPlan.dailyModeHint')}
                   />
                   <div className="space-y-0 divide-y divide-border/50 dark:divide-white/10">
-                    <div className="px-4 py-3.5">
-                      <div className={segmentTabsShell}>
-                        <Tabs
-                          value={
-                            form.wageType === 'daily' ? 'daily' : 'monthly'
-                          }
-                          onValueChange={(v) =>
-                            set({ wageType: v as 'monthly' | 'daily' })
-                          }
-                        >
-                          <TabsList className={segmentTabsList}>
-                            <TabsTrigger
-                              value="monthly"
-                              className={segmentTabsTrigger}
-                            >
-                              {t('compensationPlan.monthly')}
-                            </TabsTrigger>
-                            <TabsTrigger
-                              value="daily"
-                              className={segmentTabsTrigger}
-                            >
-                              {t('compensationPlan.daily')}
-                            </TabsTrigger>
-                          </TabsList>
-                        </Tabs>
+                    {/* QACHON yoziladi — hamma lavozimda ikki rejim (oklad
+                        yo'q). Odatiy: sex/maydonda ish kuni, ofisda har kuni. */}
+                    <div className="space-y-2.5 px-4 py-3.5">
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        {(
+                          [
+                            {
+                              mode: 'daily_fixed',
+                              icon: CalendarDays,
+                              tone: 'base',
+                              hint: t('compensationPlan.mode.fixedShort'),
+                            },
+                            {
+                              mode: 'daily',
+                              icon: CalendarCheck2,
+                              tone: 'work',
+                              hint: t('compensationPlan.mode.dailyShort'),
+                            },
+                          ] as const
+                        )
+                          .filter((o) => paySpec.wageTypes.includes(o.mode))
+                          .map((o) => (
+                            <ChoiceCard
+                              key={o.mode}
+                              compact
+                              active={
+                                (isDailyMode(form.wageType)
+                                  ? form.wageType
+                                  : baseWageOf(paySpec)) === o.mode
+                              }
+                              icon={o.icon}
+                              tone={o.tone}
+                              title={t(`compensationPlan.mode.${o.mode}`)}
+                              hint={o.hint}
+                              onClick={() => set({ wageType: o.mode })}
+                            />
+                          ))}
                       </div>
-                      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                      <InfoCallout>
                         {form.wageType === 'daily'
-                          ? t('compensationPlan.dailyHint')
-                          : t('compensationPlan.monthlyHint')}
-                      </p>
+                          ? paySpec.unitLabor || paySpec.driver
+                            ? t('compensationPlan.dailyHint')
+                            : paySpec.operator
+                              ? t('compensationPlan.mode.workDayOperatorHint')
+                              : t('compensationPlan.mode.workDayOfficeHint')
+                          : t('compensationPlan.mode.fixedHint')}
+                      </InfoCallout>
                     </div>
-                    {form.wageType === 'monthly' ? (
-                      <FieldRow
-                        label={t('compensationPlan.baseMonthly')}
-                        suffix="so'm"
-                        value={form.baseMonthly}
-                        onChange={(v) => set({ baseMonthly: v })}
-                      />
-                    ) : (
-                      <FieldRow
-                        label={t('compensationPlan.dailyRate')}
-                        suffix="so'm"
-                        value={form.dailyRate}
-                        onChange={(v) => set({ dailyRate: v })}
-                      />
-                    )}
-
-                    {/* QAYSI KUNDAN amal qiladi. Oklad SUMMASI o'zgarganda
-                        oy birligida o'lchanadi, shuning uchun u yerda kun
-                        emas OY so'raladi; kunlik tarif esa aynan kun
-                        bo'yicha — o'rtada o'zgarishi odatiy hol.
-
-                        HAQ TURI o'zgarayotgan bo'lsa (kunlik ↔ oylik) OY
-                        so'rash xato javob berardi: oy boshi tanlansa o'sha
-                        oyda ESKI tarif bilan ishlangan kunlar qayta
-                        hisoblanib, xodim ishlab bo'lgan puli yo'qolardi.
-                        Shuning uchun u yerda ham KUN so'raladi. */}
-                    <div className="space-y-1.5 border-t border-border/50 px-4 py-3.5">
-                      <label className="block text-xs font-medium text-muted-foreground">
-                        {askMonth
-                          ? t('compensationPlan.effectiveMonth')
-                          : t('compensationPlan.effectiveDay')}
-                      </label>
-                      {askMonth ? (
-                        // Oylikda tanlov ATIGI IKKITA: shu oy yoki keyingi
-                        // oy. O'tgan oylar ko'rsatilmaydi — ular allaqachon
-                        // yopilgan davrlarga tegadi, lekin hujjatlarni
-                        // o'zgartirmaydi, ya'ni tanlash ma'nosiz. Shuning
-                        // uchun ro'yxat emas, yuqoridagi «Oylik / Kunlik»
-                        // bilan bir xil segment tugmalari.
-                        <div className={segmentTabsShell}>
-                          <Tabs
-                            value={
-                              effectiveFrom.slice(0, 7) === thisMonthKey
-                                ? 'this'
-                                : 'next'
-                            }
-                            onValueChange={(v) =>
-                              setEffectiveFrom(
-                                `${v === 'this' ? thisMonthKey : nextMonthKey}-01`,
-                              )
-                            }
-                          >
-                            <TabsList className={segmentTabsList}>
-                              <TabsTrigger
-                                value="this"
-                                className={segmentTabsTrigger}
-                              >
-                                {t('compensationPlan.effectiveThisMonth', {
-                                  month: thisMonthLabel,
-                                })}
-                              </TabsTrigger>
-                              <TabsTrigger
-                                value="next"
-                                className={segmentTabsTrigger}
-                              >
-                                {t('compensationPlan.effectiveNextMonth', {
-                                  month: nextMonthLabel,
-                                })}
-                              </TabsTrigger>
-                            </TabsList>
-                          </Tabs>
-                        </div>
-                      ) : (
-                        <Input
-                          type="date"
-                          value={effectiveFrom}
-                          onChange={(e) => {
-                            if (!e.target.value) return;
-                            setEffectiveFrom(e.target.value);
-                          }}
-                        />
-                      )}
-                      <p className="text-xs leading-relaxed text-muted-foreground">
-                        {wageTypeChanging
-                          ? t('compensationPlan.effectiveSwitchHint')
-                          : t('compensationPlan.effectiveHint')}
-                      </p>
-                      {closedWarning ? (
-                        <p className="rounded-lg bg-amber-500/10 px-2.5 py-2 text-xs leading-relaxed text-amber-900 dark:text-amber-100">
-                          {closedWarning}
-                        </p>
-                      ) : null}
-                      <Input
-                        placeholder={t('compensationPlan.effectiveNote')}
-                        value={rateNote}
-                        onChange={(e) => setRateNote(e.target.value)}
-                      />
-                    </div>
+                    <FieldRow
+                      label={t('compensationPlan.dailyRate')}
+                      // Oy uzunligi 28–31 — «≈», aniq summa emas.
+                      hint={
+                        form.wageType === 'daily_fixed' && Number(form.dailyRate) > 0
+                          ? t('compensationPlan.mode.monthlyApprox', {
+                              amount: formatNumber(
+                                (Number(form.dailyRate) || 0) * CALENDAR_DAYS_PER_MONTH,
+                              ),
+                              days: CALENDAR_DAYS_PER_MONTH,
+                            })
+                          : undefined
+                      }
+                      suffix="so'm"
+                      value={form.dailyRate}
+                      onChange={(v) => set({ dailyRate: v })}
+                    />
+                    {baseRateMissing ? (
+                      // Asosiy maosh tanlangan-u stavka 0 — xodim HECH NARSA
+                      // olmaydi (ish haqi ham o'chgan bo'lishi mumkin).
+                      // Saqlash shu sababdan o'chiq.
+                      <div className="px-4 pb-3.5">
+                        <InfoCallout tone="warning">
+                          {t('compensationPlan.dailyRateRequired')}
+                        </InfoCallout>
+                      </div>
+                    ) : null}
 
                     {/* Tarix — kartadagi AYNAN o'sha renderer
                         (`BaseRateHistoryBlock`). Ilgari bu yerda xom
@@ -843,73 +901,18 @@ export function CompensationPlanDialog({
                         ya'ni NIMADAN nimaga o'zgargani aytilmasdi, va
                         kartada bu blok umuman yo'q edi. Ikki joyda ikki
                         ko'rinish bo'lsa ular ajralib ketardi. */}
-                    <div className="border-t border-border/50 px-4 py-3.5">
-                      <BaseRateHistoryBlock rows={rateHistory} />
-                    </div>
+                    {/* Tarix bo'lmasa blok o'zi hech narsa chizmaydi — o'rami
+                        ham chizilmasin, aks holda panel ostida bo'sh
+                        chiziqli joy qolardi. */}
+                    {hasRateHistory ? (
+                      <div className="border-t border-border/50 px-4 py-3.5">
+                        <BaseRateHistoryBlock rows={rateHistory} />
+                      </div>
+                    ) : null}
                   </div>
                 </Panel>
               ) : null}
 
-              {/* TO'LOV JADVALI — tanlov emas, maosh turining natijasi:
-                  kunlik — istalgan kuni, oylik — oyda bir marta (undan
-                  oldingisi avans), ish bo'yicha — korxona jadvali. */}
-              {(() => {
-                // Blok boshqa bo'limlar bilan BIR XIL: sarlavha + ostida izoh,
-                // ma'lumotlar esa tanada yorliq/qiymat qatorlari bo'lib turadi.
-                // Ilgari jadval o'ng chekkada (sarlavha yonida) turar va bu
-                // bo'lim qolganlaridan ajralib ko'rinardi.
-                const { head, rest } = scheduleHeadlineParts(
-                  effectiveRhythm
-                    ? t(`compensationPlan.schedule.headline.${effectiveRhythm}`, {
-                        weekday: t(
-                          `payrollSettings.weekday.${companySettings?.payoutWeekday ?? 1}`,
-                        ),
-                        day: companySettings?.payoutDay ?? 5,
-                      })
-                    : '',
-                );
-                const explain =
-                  form.wageType === 'none'
-                    ? t('compensationPlan.schedule.explain.work')
-                    : effectiveRhythm === 'daily'
-                      ? t('compensationPlan.schedule.explain.daily')
-                      : t('compensationPlan.schedule.explain.monthly');
-                return (
-                  <Panel>
-                    <PanelHead
-                      icon={CalendarClock}
-                      title={t('compensationPlan.payoutRhythm')}
-                      hint={explain}
-                    />
-                    <div className="divide-y divide-border/50 dark:divide-white/10">
-                      <div className="flex items-center justify-between gap-3 px-4 py-3">
-                        <p className="text-sm font-medium leading-snug">
-                          {t('payroll.accounts.payDialog.payday')}
-                        </p>
-                        <p className="min-w-0 text-right text-sm font-semibold leading-snug">
-                          {head}
-                          {rest ? (
-                            <span className="font-medium text-muted-foreground">
-                              {' · '}
-                              {rest}
-                            </span>
-                          ) : null}
-                        </p>
-                      </div>
-                      {nextRhythmDay && effectiveRhythm !== 'daily' ? (
-                        <div className="flex items-center justify-between gap-3 px-4 py-3">
-                          <p className="text-sm font-medium leading-snug">
-                            {t('compensationPlan.schedule.next')}
-                          </p>
-                          <p className="text-right text-sm font-semibold tabular-nums text-primary">
-                            {formatDateAbsolute(nextRhythmDay)}
-                          </p>
-                        </div>
-                      ) : null}
-                    </div>
-                  </Panel>
-                );
-              })()}
 
               {showWorkRates &&
               (form.wageType === 'none' || form.workRatesEnabled) ? (
@@ -971,51 +974,9 @@ export function CompensationPlanDialog({
 
                     {!form.inheritRates && showUnit ? (
                       <div className="space-y-3 px-4 py-3.5">
-                        <div className="grid gap-2.5">
-                          <ChoiceCard
-                            active={form.payModel === 'per_unit'}
-                            icon={Coins}
-                            title={t('payrollSettings.model.perUnit')}
-                            hint={t('payrollSettings.model.perUnitHint')}
-                            onClick={() => set({ payModel: 'per_unit' })}
-                          />
-                          <ChoiceCard
-                            active={form.payModel === 'percent'}
-                            icon={Percent}
-                            title={t('payrollSettings.model.percent')}
-                            hint={t('payrollSettings.model.percentHint')}
-                            onClick={() => set({ payModel: 'percent' })}
-                          />
-                        </div>
-                        {form.payModel === 'percent' ? (
-                          <div className="space-y-1.5">
-                            <p className="text-xs font-medium text-muted-foreground">
-                              {dualLabor
-                                ? t('compensationPlan.percentWash')
-                                : t('compensationPlan.percent')}
-                            </p>
-                            {companyPercentHint(companyUnitPercent) ? (
-                              <p className="text-[11px] text-muted-foreground">
-                                {companyPercentHint(companyUnitPercent)}
-                              </p>
-                            ) : null}
-                            <div className="relative">
-                              <MoneyInput
-                                value={form.percent}
-                                onChange={(v) => set({ percent: v })}
-                                className="pr-12"
-                              />
-                              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
-                                %
-                              </span>
-                            </div>
-                            {dualLabor ? (
-                              <p className="text-[11px] leading-relaxed text-muted-foreground">
-                                {t('compensationPlan.percentPackHint')}
-                              </p>
-                            ) : null}
-                          </div>
-                        ) : customUnitRows.length === 0 ? (
+                        {/* Sex ishi — faqat birlik tarifi: shaxsiy tarif har
+                            xizmatga alohida («narx ulushi» olib tashlangan). */}
+                        {customUnitRows.length === 0 ? (
                           <p className="rounded-lg border border-border/50 bg-background/60 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
                             {t('compensationPlan.unitRatesEmpty')}
                           </p>
@@ -1167,6 +1128,24 @@ export function CompensationPlanDialog({
                           value={form.driverDeliveryPercent}
                           onChange={(v) => set({ driverDeliveryPercent: v })}
                         />
+                        <FieldRow
+                          label={t('payrollSettings.driverPickupFee')}
+                          hint={companyMoneyHint(
+                            companySettings?.driverPickupFee,
+                          )}
+                          suffix="so'm"
+                          value={form.driverPickupFee}
+                          onChange={(v) => set({ driverPickupFee: v })}
+                        />
+                        <FieldRow
+                          label={t('payrollSettings.driverDeliveryFee')}
+                          hint={companyMoneyHint(
+                            companySettings?.driverDeliveryFee,
+                          )}
+                          suffix="so'm"
+                          value={form.driverDeliveryFee}
+                          onChange={(v) => set({ driverDeliveryFee: v })}
+                        />
                       </div>
                     ) : null}
 
@@ -1221,13 +1200,56 @@ export function CompensationPlanDialog({
                   </div>
                 </Panel>
               ) : null}
+
+              {anyDirty ? (
+                <RateEffectivePicker
+                  value={rateEffective}
+                  onChange={setRateEffective}
+                  reduction={workReduced}
+                  correctable={correctable}
+                  // Maosh TURI ham o'zgarsa bu — butun SHART (asosiy maosh +
+                  // ish haqi), faqat tarif emas: matn ham shuni aytadi
+                  // («Tarif pasaymoqda» emas — tarif pasaymayapti).
+                  copy={
+                    structureChanging
+                      ? {
+                          label: 'compensationPlan.effectiveUnified.label',
+                          subtitle: 'compensationPlan.effectiveUnified.subtitle',
+                          now: 'compensationPlan.effectiveUnified.now',
+                          nowShort: 'compensationPlan.effectiveUnified.nowShort',
+                          nowHint: 'compensationPlan.effectiveUnified.nowHint',
+                          tomorrowHint: 'compensationPlan.effectiveUnified.tomorrowHint',
+                          dateHint: 'compensationPlan.effectiveUnified.dateHint',
+                          reductionBlocked: 'compensationPlan.effectiveUnified.reductionBlocked',
+                        }
+                      : !workDirty
+                        ? {
+                            label: 'compensationPlan.effectiveBase.label',
+                            subtitle: 'compensationPlan.effectiveBase.subtitle',
+                            now: 'compensationPlan.effectiveUnified.now',
+                            nowShort: 'compensationPlan.effectiveUnified.nowShort',
+                            nowHint: 'compensationPlan.effectiveBase.nowHint',
+                            tomorrowHint: 'compensationPlan.effectiveBase.tomorrowHint',
+                            dateHint: 'compensationPlan.effectiveBase.dateHint',
+                          }
+                        : undefined
+                  }
+                />
+              ) : null}
+              {anyDirty ? (
+                <Input
+                  placeholder={t('compensationPlan.effectiveNote')}
+                  value={rateNote}
+                  onChange={(e) => setRateNote(e.target.value)}
+                />
+              ) : null}
             </DialogBody>
 
             <DialogFooter>
               <Button variant="outline" onClick={() => onOpenChange(false)}>
                 {t('common.actions.cancel')}
               </Button>
-              <Button onClick={handleSave} disabled={update.isPending}>
+              <Button onClick={handleSave} disabled={update.isPending || baseRateMissing}>
                 {update.isPending
                   ? t('common.actions.saving')
                   : t('common.actions.save')}

@@ -3,55 +3,63 @@ import {
   ArrowRight,
   Headphones,
   Info,
-  Percent,
   RefreshCw,
   Truck,
   Wrench,
 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import type {
-  PayModel,
-  RewashPenaltyMode,
-  ServiceRateRow,
-} from '@/modules/payroll';
+import type { ServiceRateRow } from '@/modules/payroll';
 import {
+  DEFAULT_RATE_EFFECTIVE,
+  isNumberReduced,
+  rateEffectiveValue,
   usePayrollSettings,
   useServiceRates,
   useUpdatePayrollSettings,
   useUpdateServiceRates,
+  useRateCorrectable,
+  type RateEffectiveState,
 } from '@/modules/payroll';
 import {
   Button,
   Callout,
   Card,
+  ListRow,
   CardHeader,
   Divider,
   NumberField,
   Screen,
   ScreenHeader,
-  SegmentedControl,
-  Select,
   SkeletonList,
-  Switch,
   Text,
 } from '~/components/ui';
 import { useLabels, useTranslation } from '~/i18n';
+import {
+  RateEffectivePicker,
+  useRateChangeToast,
+} from '~/components/payroll/RateEffectivePicker';
 import { toNumberValue } from '~/lib/format';
 import { useThemeColors } from '~/theme/ThemeProvider';
 
 type Draft = Record<string, string>;
 
-const REWASH_MODES: RewashPenaltyMode[] = [
-  'per_return',
-  'free_quota',
-  'rate_threshold',
-  'flat_if_any',
-];
+/** Ish TARIFI maydonlari — «Qachondan» faqat shular o'zgarganda so'raladi. */
+const SETTINGS_RATE_KEYS = [
+  'driverPickupPercent',
+  'driverDeliveryPercent',
+  'driverPickupFee',
+  'driverDeliveryFee',
+  'operatorCommissionPercent',
+  'operatorPerOrder',
+  'operatorMinOrderAmount',
+] as const;
 
 /**
  * Ish haqi tariflari — web `PayrollRatesTab` bilan bir xil maydonlar:
- * model, xizmat tariflari / foiz, haydovchi, operator, qayta yuvish rejimi + split.
+ * xizmat tariflari (sex ishi faqat BIRLIK tarifida — «Narx ulushi» olib
+ * tashlangan), haydovchi, operator. Qayta yuvish qoidasi — `/rewash` (web'da
+ * tahrirlanadi, mobil faqat o'qiydi).
  */
 export default function PayrollRatesScreen() {
   const { t } = useTranslation();
@@ -64,42 +72,31 @@ export default function PayrollRatesScreen() {
   const updateRates = useUpdateServiceRates();
 
   const [draft, setDraft] = useState<Draft>({});
-  const [payModel, setPayModel] = useState<PayModel>('per_unit');
-  const [penaltyEnabled, setPenaltyEnabled] = useState(false);
-  const [penaltyMode, setPenaltyMode] =
-    useState<RewashPenaltyMode>('per_return');
   const [rateDraft, setRateDraft] = useState<
     Record<string, { washer: string; packager: string; onSite: string }>
   >({});
 
-  useEffect(() => {
-    const data = settings.data;
-    if (!data) return;
-    setPayModel(data.payModel);
-    setPenaltyEnabled(data.rewashPenaltyEnabled);
-    setPenaltyMode(data.rewashPenaltyMode ?? 'per_return');
+  // Saqlashdan keyin ham chaqiriladi: server bir xil javob qaytarsa
+  // react-query eski obyektni saqlaydi va effekt ishlamaydi — forma
+  // rejalashtirilgan qiymatni ushlab qolib, uni qayta yuborardi.
+  const hydrate = (data: NonNullable<typeof settings.data>) => {
     setDraft({
-      washerPercent: data.washerPercent,
-      packagerPercent: data.packagerPercent,
-      onSiteWasherPercent: data.onSiteWasherPercent,
       driverPickupPercent: data.driverPickupPercent,
       driverDeliveryPercent: data.driverDeliveryPercent,
+      driverPickupFee: data.driverPickupFee ?? '0',
+      driverDeliveryFee: data.driverDeliveryFee ?? '0',
       operatorCommissionPercent: data.operatorCommissionPercent,
       operatorPerOrder: data.operatorPerOrder,
       operatorMinOrderAmount: data.operatorMinOrderAmount,
-      rewashPenaltyFixed: data.rewashPenaltyFixed,
-      rewashFreeQuota: String(data.rewashFreeQuota ?? 0),
-      rewashRateThresholdPercent: data.rewashRateThresholdPercent,
-      rewashSplitInternalWasherPercent:
-        data.rewashSplitInternalWasherPercent ?? '100',
-      rewashSplitClientWasherPercent:
-        data.rewashSplitClientWasherPercent ?? '60',
     });
-  }, [settings.data]);
+  };
 
   useEffect(() => {
-    const rows = rates.data?.rows;
-    if (!rows) return;
+    if (settings.data) hydrate(settings.data);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.data]);
+
+  const hydrateRates = (rows: ServiceRateRow[]) => {
     const next: typeof rateDraft = {};
     for (const row of rows) {
       next[row.serviceId] = {
@@ -109,66 +106,105 @@ export default function PayrollRatesScreen() {
       };
     }
     setRateDraft(next);
+  };
+
+  useEffect(() => {
+    if (rates.data?.rows) hydrateRates(rates.data.rows);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rates.data]);
 
   const set = (patch: Draft) => setDraft((prev) => ({ ...prev, ...patch }));
   const num = (key: string) => toNumberValue(draft[key] ?? '0') ?? 0;
-  const packagerFrom = (washerPct: string) =>
-    Math.max(0, 100 - (toNumberValue(washerPct) ?? 0));
+
+  // Ish TARIFI o'zgardimi — faqat shunda «Qachondan» so'raladi (web
+  // `PayrollRatesTab` bilan bir xil qoida).
+  const [effective, setEffective] = useState<RateEffectiveState>(
+    DEFAULT_RATE_EFFECTIVE,
+  );
+  const rateToast = useRateChangeToast();
+  const saved = settings.data;
+  const settingsChanged =
+    !!saved &&
+    SETTINGS_RATE_KEYS.some((k) => (Number(saved[k]) || 0) !== num(k));
+  const settingsReduced =
+    !!saved &&
+    SETTINGS_RATE_KEYS.some((k) =>
+      k === 'operatorMinOrderAmount'
+        ? isNumberReduced(num(k), saved[k])
+        : isNumberReduced(saved[k], num(k)),
+    );
+  const changedRateRows = (rates.data?.rows ?? []).flatMap((row) => {
+    const next = {
+      serviceId: row.serviceId,
+      washerRate: toNumberValue(rateDraft[row.serviceId]?.washer ?? '0') ?? 0,
+      packagerRate:
+        toNumberValue(rateDraft[row.serviceId]?.packager ?? '0') ?? 0,
+      onSiteWasherRate:
+        toNumberValue(rateDraft[row.serviceId]?.onSite ?? '0') ?? 0,
+    };
+    const same =
+      next.washerRate === (Number(row.washerRate) || 0) &&
+      next.packagerRate === (Number(row.packagerRate) || 0) &&
+      next.onSiteWasherRate === (Number(row.onSiteWasherRate) || 0);
+    return same ? [] : [{ row, next }];
+  });
+  const serviceReduced = changedRateRows.some(
+    ({ row, next }) =>
+      isNumberReduced(row.washerRate, next.washerRate) ||
+      isNumberReduced(row.packagerRate, next.packagerRate) ||
+      isNumberReduced(row.onSiteWasherRate ?? 0, next.onSiteWasherRate),
+  );
+  const rateDirty = settingsChanged || changedRateRows.length > 0;
+  const rateReduced = settingsReduced || serviceReduced;
+  // «Hozirdan» pasaytirish — faqat bugungi tarifni tuzatishda (server).
+  const settingsCorrectable = useRateCorrectable('settings', {
+    enabled: settingsReduced,
+  }).data;
+  const serviceCorrectable = useRateCorrectable('service_rates', {
+    enabled: serviceReduced,
+  }).data;
+  const rateCorrectable =
+    (!settingsReduced || !!settingsCorrectable) &&
+    (!serviceReduced || !!serviceCorrectable);
 
   const handleSave = () => {
     if (!settings.data) return;
-
-    const freeQuota =
-      penaltyMode === 'flat_if_any'
-        ? Math.max(1, num('rewashFreeQuota') || 1)
-        : num('rewashFreeQuota');
+    const rateEffectiveFrom = rateEffectiveValue(effective);
 
     updateSettings.mutate({
-      payModel,
-      washerPercent: num('washerPercent'),
-      packagerPercent: num('packagerPercent'),
-      onSiteWasherPercent: num('onSiteWasherPercent'),
       driverPickupPercent: num('driverPickupPercent'),
       driverDeliveryPercent: num('driverDeliveryPercent'),
+      driverPickupFee: num('driverPickupFee'),
+      driverDeliveryFee: num('driverDeliveryFee'),
       operatorCommissionPercent: num('operatorCommissionPercent'),
       operatorPerOrder: num('operatorPerOrder'),
       operatorMinOrderAmount: num('operatorMinOrderAmount'),
-      rewashPenaltyMode: penaltyMode,
-      rewashPenaltyEnabled: penaltyEnabled,
-      rewashPenaltyFixed: num('rewashPenaltyFixed'),
-      rewashFreeQuota: freeQuota,
-      rewashRateThresholdPercent: num('rewashRateThresholdPercent'),
-      rewashSplitInternalWasherPercent: Math.min(
-        100,
-        Math.max(0, num('rewashSplitInternalWasherPercent')),
-      ),
-      rewashSplitClientWasherPercent: Math.min(
-        100,
-        Math.max(0, num('rewashSplitClientWasherPercent')),
-      ),
+      rateEffectiveFrom,
+    }, {
+      onSuccess: (res) => {
+        rateToast(res.rateChange);
+        setEffective(DEFAULT_RATE_EFFECTIVE);
+        hydrate(res);
+      },
     });
 
-    if (payModel === 'per_unit') {
-      const rows = rates.data?.rows ?? [];
-      if (rows.length > 0) {
-        updateRates.mutate(
-          rows.map((row) => ({
-            serviceId: row.serviceId,
-            washerRate:
-              toNumberValue(rateDraft[row.serviceId]?.washer ?? '0') ?? 0,
-            packagerRate:
-              toNumberValue(rateDraft[row.serviceId]?.packager ?? '0') ?? 0,
-            onSiteWasherRate:
-              toNumberValue(rateDraft[row.serviceId]?.onSite ?? '0') ?? 0,
-          })),
-        );
-      }
+    if (changedRateRows.length > 0) {
+      updateRates.mutate(
+        {
+          rates: changedRateRows.map(({ next }) => next),
+          rateEffectiveFrom,
+        },
+        {
+          onSuccess: (res) => {
+            rateToast(res.rateChange);
+            hydrateRates(res.rows);
+          },
+        },
+      );
     }
   };
 
   const isLoading = settings.isLoading || rates.isLoading;
-  const isPerUnit = payModel === 'per_unit';
 
   return (
     <>
@@ -205,81 +241,28 @@ export default function PayrollRatesScreen() {
               title={t('payrollSettings.completedOnlyRule')}
             />
 
-            <Card>
-              <CardHeader
-                title={t('payrollSettings.model.label')}
-                icon={Percent}
-              />
-              <SegmentedControl<PayModel>
-                value={payModel}
-                onChange={setPayModel}
-                options={[
-                  {
-                    value: 'per_unit',
-                    label: t('payrollSettings.model.perUnit'),
-                  },
-                  {
-                    value: 'percent',
-                    label: t('payrollSettings.model.percent'),
-                  },
-                ]}
-              />
-              <Text variant="caption" tone="muted" className="leading-4">
-                {isPerUnit
-                  ? t('payrollSettings.model.perUnitHint')
-                  : t('payrollSettings.model.percentHint')}
+            <ServiceRatesCard
+              rows={rates.data?.rows ?? []}
+              missing={rates.data?.missing ?? 0}
+              draft={rateDraft}
+              onChange={(serviceId, key, value) =>
+                setRateDraft((prev) => ({
+                  ...prev,
+                  [serviceId]: { ...prev[serviceId], [key]: value },
+                }))
+              }
+            />
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/services')}
+              className="flex-row items-center justify-between rounded-xl border border-border bg-muted/40 px-3.5 py-3.5 active:bg-muted"
+            >
+              <Text variant="bodyStrong">
+                {t('payrollSettings.serviceRatesManage')}
               </Text>
-
-              {isPerUnit ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => router.push('/services')}
-                  className="flex-row items-center justify-between rounded-xl border border-border bg-muted/40 px-3.5 py-3.5 active:bg-muted"
-                >
-                  <Text variant="bodyStrong">
-                    {t('payrollSettings.serviceRatesManage')}
-                  </Text>
-                  <ArrowRight size={18} color={colors.mutedForeground} />
-                </Pressable>
-              ) : (
-                <>
-                  <NumberField
-                    label={t('payrollSettings.washer')}
-                    value={draft.washerPercent ?? ''}
-                    onChangeValue={(value) => set({ washerPercent: value })}
-                    suffixLabel="%"
-                  />
-                  <NumberField
-                    label={t('payrollSettings.packager')}
-                    value={draft.packagerPercent ?? ''}
-                    onChangeValue={(value) => set({ packagerPercent: value })}
-                    suffixLabel="%"
-                  />
-                  <NumberField
-                    label={t('payrollSettings.onSiteWasher')}
-                    value={draft.onSiteWasherPercent ?? ''}
-                    onChangeValue={(value) =>
-                      set({ onSiteWasherPercent: value })
-                    }
-                    suffixLabel="%"
-                  />
-                </>
-              )}
-            </Card>
-
-            {isPerUnit ? (
-              <ServiceRatesCard
-                rows={rates.data?.rows ?? []}
-                missing={rates.data?.missing ?? 0}
-                draft={rateDraft}
-                onChange={(serviceId, key, value) =>
-                  setRateDraft((prev) => ({
-                    ...prev,
-                    [serviceId]: { ...prev[serviceId], [key]: value },
-                  }))
-                }
-              />
-            ) : null}
+              <ArrowRight size={18} color={colors.mutedForeground} />
+            </Pressable>
 
             <Card>
               <CardHeader
@@ -300,6 +283,18 @@ export default function PayrollRatesScreen() {
                   set({ driverDeliveryPercent: value })
                 }
                 suffixLabel="%"
+              />
+              <NumberField
+                label={t('payrollSettings.driverPickupFee')}
+                value={draft.driverPickupFee ?? ''}
+                onChangeValue={(value) => set({ driverPickupFee: value })}
+                suffixLabel={t('payrollSettings.sumPerOrder')}
+              />
+              <NumberField
+                label={t('payrollSettings.driverDeliveryFee')}
+                value={draft.driverDeliveryFee ?? ''}
+                onChangeValue={(value) => set({ driverDeliveryFee: value })}
+                suffixLabel={t('payrollSettings.sumPerOrder')}
               />
             </Card>
 
@@ -334,128 +329,15 @@ export default function PayrollRatesScreen() {
               />
             </Card>
 
+            {/* Qayta yuvish qoidasi o'z sahifasida — natijasi bilan bir joyda. */}
             <Card>
-              <CardHeader
+              <ListRow
                 title={t('payrollSettings.rewashPenalty')}
-                subtitle={t('payrollSettings.rewashPenaltyHint')}
+                subtitle={t('payrollSettings.rewashMoved')}
                 icon={RefreshCw}
+                iconTone="primary"
+                onPress={() => router.push('/rewash')}
               />
-              <View className="flex-row items-center justify-between rounded-xl bg-muted/50 px-3.5 py-3">
-                <Text variant="bodyStrong" className="flex-1 pr-3">
-                  {penaltyEnabled
-                    ? t('payrollSettings.rewashPenaltyOn')
-                    : t('payrollSettings.rewashPenaltyOff')}
-                </Text>
-                <Switch
-                  value={penaltyEnabled}
-                  onValueChange={setPenaltyEnabled}
-                />
-              </View>
-
-              {penaltyEnabled ? (
-                <View className="gap-4">
-                  <Select
-                    value={penaltyMode}
-                    onChange={setPenaltyMode}
-                    placeholder={t('payrollSettings.rewashPenalty')}
-                    hint={t(`payrollSettings.rewashModes.${penaltyMode}Hint`)}
-                    options={REWASH_MODES.map((mode) => ({
-                      value: mode,
-                      label: t(`payrollSettings.rewashModes.${mode}`),
-                      description: t(
-                        `payrollSettings.rewashModes.${mode}Hint`,
-                      ),
-                    }))}
-                  />
-
-                  <NumberField
-                    label={t('payrollSettings.rewashAmount')}
-                    value={draft.rewashPenaltyFixed ?? ''}
-                    onChangeValue={(value) =>
-                      set({ rewashPenaltyFixed: value })
-                    }
-                    suffixLabel="so'm"
-                  />
-
-                  {penaltyMode === 'free_quota' ? (
-                    <NumberField
-                      label={t('payrollSettings.rewashFreeQuota')}
-                      suffixLabel={t('payrollSettings.rewashFreeQuotaSuffix')}
-                      value={draft.rewashFreeQuota ?? ''}
-                      onChangeValue={(value) =>
-                        set({ rewashFreeQuota: value })
-                      }
-                    />
-                  ) : null}
-
-                  {penaltyMode === 'flat_if_any' ? (
-                    <NumberField
-                      label={t('payrollSettings.rewashFlatMinCount')}
-                      suffixLabel={t('payrollSettings.rewashFreeQuotaSuffix')}
-                      value={
-                        draft.rewashFreeQuota === '0'
-                          ? '1'
-                          : (draft.rewashFreeQuota ?? '1')
-                      }
-                      onChangeValue={(value) =>
-                        set({ rewashFreeQuota: value })
-                      }
-                    />
-                  ) : null}
-
-                  {penaltyMode === 'rate_threshold' ? (
-                    <NumberField
-                      label={t('payrollSettings.rewashRateThreshold')}
-                      suffixLabel="%"
-                      value={draft.rewashRateThresholdPercent ?? ''}
-                      onChangeValue={(value) =>
-                        set({ rewashRateThresholdPercent: value })
-                      }
-                    />
-                  ) : null}
-
-                  <View className="gap-3 rounded-xl border border-border/80 bg-muted/30 p-3.5">
-                    <View className="gap-1">
-                      <Text variant="bodyStrong">
-                        {t('payrollSettings.rewashSplitTitle')}
-                      </Text>
-                      <Text
-                        variant="caption"
-                        tone="muted"
-                        className="leading-4"
-                      >
-                        {t('payrollSettings.rewashSplitHint')}
-                      </Text>
-                    </View>
-                    <NumberField
-                      label={t('payrollSettings.rewashSplitInternalWasher')}
-                      suffixLabel="%"
-                      value={draft.rewashSplitInternalWasherPercent ?? ''}
-                      onChangeValue={(value) =>
-                        set({ rewashSplitInternalWasherPercent: value })
-                      }
-                      hint={t('payrollSettings.rewashSplitPackagerHint', {
-                        pct: packagerFrom(
-                          draft.rewashSplitInternalWasherPercent ?? '100',
-                        ),
-                      })}
-                    />
-                    <NumberField
-                      label={t('payrollSettings.rewashSplitClientWasher')}
-                      suffixLabel="%"
-                      value={draft.rewashSplitClientWasherPercent ?? ''}
-                      onChangeValue={(value) =>
-                        set({ rewashSplitClientWasherPercent: value })
-                      }
-                      hint={t('payrollSettings.rewashSplitPackagerHint', {
-                        pct: packagerFrom(
-                          draft.rewashSplitClientWasherPercent ?? '60',
-                        ),
-                      })}
-                    />
-                  </View>
-                </View>
-              ) : null}
             </Card>
 
             <Callout
@@ -464,6 +346,16 @@ export default function PayrollRatesScreen() {
               title={t('payrollSettings.baseHint')}
               description={t('payrollSettings.note')}
             />
+            {rateDirty ? (
+              <Card className="p-4">
+                <RateEffectivePicker
+                  value={effective}
+                  onChange={setEffective}
+                  reduction={rateReduced}
+                  correctable={rateCorrectable}
+                />
+              </Card>
+            ) : null}
           </>
         )}
       </Screen>

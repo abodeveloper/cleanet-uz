@@ -152,10 +152,12 @@ describe('qayta yuvish jarimasi — qaytarish paytida', () => {
       expect(fn).toContain('penaltyPayrollId: Not(IsNull())');
     });
 
-    it('jarimalar ro‘yxatida manba «rewash» bo‘lib qoladi', () => {
-      expect(service).toContain(
-        "a.penaltyType === StaffPenaltyType.REWASH\n              ? 'rewash'",
-      );
+    it('jarima xodim hisob tarixida — o‘z ish yozuvi bilan bog‘langan', () => {
+      // Jarimalar ALOHIDA ro'yxatda emas (eski `getMyPenalties` jarimani
+      // boshqa qoida bilan sanab, ko'chirma bilan zid chiqardi) — hisob
+      // tarixidagi qator manbasini ish yozuvidan oladi.
+      expect(service).not.toContain('async getMyPenalties(');
+      expect(service).toContain('penaltyAdjustmentId: In(ids)');
     });
   });
 });

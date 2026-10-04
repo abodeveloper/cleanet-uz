@@ -9,6 +9,7 @@ import type { CompletePaymentFormData, TenderLineData } from "@/modules/orders";
 import { useTranslation } from "@/i18n";
 import { cn, formatMoney } from "@/lib/utils";
 import { useCompanyBranding } from "@/modules/companies";
+import { InfoCallout } from "@/components/common";
 
 export type PaymentCollectMode = "collect" | "none";
 
@@ -40,6 +41,8 @@ type Props = {
    * qayta ko‘rinsin («havola yaratish» emas).
    */
   existingOnlinePayment?: ExistingOnlinePayment | null;
+  /** Mijoz raqami — Click havolasini SMS bilan to'g'ridan-to'g'ri unga. */
+  customerPhone?: string | null;
 };
 
 /** Onlayn Click yoqilganda naqd ixtiyoriy — bo‘sh qator. Aks holda naqd = qoldiq. */
@@ -82,6 +85,7 @@ export function PaymentCollectFields({
   defaultMode = "collect",
   sessionKey,
   existingOnlinePayment,
+  customerPhone,
 }: Props) {
   const { t } = useTranslation();
   const { data: branding } = useCompanyBranding();
@@ -262,13 +266,13 @@ export function PaymentCollectFields({
 
       {mode === "none" && remaining > 0.01 ? (
         <div className="space-y-2">
-          <p className="rounded-lg border border-amber-200/80 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-800/40 dark:bg-amber-950/30 dark:text-amber-100">
+          <InfoCallout tone="warning">
             {t("payment.collect.noneBanner", {
               amount: formatMoney(remaining),
             })}
-          </p>
+          </InfoCallout>
           {clickPending || reservedOnline > 0.01 ? (
-            <p className="rounded-lg border border-border/70 bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+            <InfoCallout tone="primary">
               {t("payment.collect.noneCancelsClick", {
                 amount: formatMoney(
                   String(
@@ -278,7 +282,7 @@ export function PaymentCollectFields({
                   ),
                 ),
               })}
-            </p>
+            </InfoCallout>
           ) : null}
         </div>
       ) : null}
@@ -294,6 +298,7 @@ export function PaymentCollectFields({
               existingAmount={existingOnlinePayment?.amount}
               existingPaymentId={existingOnlinePayment?.id}
               onPendingChange={setClickPending}
+              customerPhone={customerPhone}
             />
           ) : null}
 

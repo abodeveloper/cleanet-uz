@@ -35,7 +35,8 @@ export class CompensationBaseRate extends BaseTenantEntity {
     name: 'wage_type',
     type: 'enum',
     enum: WageType,
-    default: WageType.MONTHLY,
+    enumName: 'compensation_plans_wage_type_enum',
+    default: WageType.DAILY_FIXED,
   })
   wageType: WageType;
 

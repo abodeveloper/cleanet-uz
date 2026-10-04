@@ -4,7 +4,7 @@ import { UserRole } from '../enums';
  * Rol → ish haqi shakli. Yagona manba: dialog, resolve, bilim bazasi shu katalogga
  * tayanadi. «Hamma rolga hammasi» aralashmasin.
  *
- * - base: oylik / kunlik / (ixtiyoriy) faqat ish
+ * - wageTypes: rolga RUXSAT etilgan maosh turlari (quyida — nega)
  * - unitLabor: sex/joyida birlik yoki foiz (work_log)
  * - dualLabor: yuvish VA qadoqlash (menejer) — tarif ish tomoniga qarab
  * - driver / operator: buyurtma foizi
@@ -13,14 +13,39 @@ import { UserRole } from '../enums';
 
 export type LaborSide = 'wash' | 'pack' | 'on_site';
 
+/**
+ * `WageType` qiymatlari (entity'ni bu yerga import qilmaslik uchun satr).
+ * `monthly` — eski oklad, faqat TARIX uchun (tanlanmaydi).
+ */
+export type WageKind = 'daily_fixed' | 'daily' | 'none' | 'monthly';
+
+/**
+ * Oylikni kunlikka (va aksincha) aylantirishdagi ish kunlari soni —
+ * `1792210000000-WageTypeByRole` migratsiyasida ishlatilgan (tarix).
+ */
+export const WORK_DAYS_PER_MONTH = 26;
+
+/**
+ * Oklad → «har kuni yoziladi» stavkasi: KALENDAR kunlari (30). Stavka
+ * har kalendar kuni yoziladi, ya'ni 26 ish kuniga bo'linsa odam oyiga
+ * ortiq olardi. Ekranda «≈ oyiga X (30 kun)» shu son bilan.
+ */
+export const CALENDAR_DAYS_PER_MONTH = 30;
+
 export type RolePaySpec = {
-  /** Asosiy maosh (oylik/kunlik) mumkin. */
-  baseWage: true;
   /**
-   * «Faqat ish» (WageType.none). Kassir/admin uchun false —
-   * ularda ish bo‘yicha haq yo‘q, none = nol maosh.
+   * Ruxsat etilgan maosh turlari, birinchisi — odatiy.
+   *
+   * HAMMADA kunlik stavka, rahbar QACHON yozilishini tanlaydi: har kuni
+   * (`daily_fixed`) yoki faqat ish qilingan kuni (`daily`). Oklad (oylik)
+   * yo'q — to'lov jadvali hammaga bitta va oklad u bilan to'qnashardi.
+   * Odatiy: sex va maydonda — ish qilingan kuni; ofisda — har kuni
+   * (buyurtma tushishi operatorga bog'liq emas, kassir/menejer ishini
+   * tizim to'liq ko'rmaydi). Ofisda «ish qilingan kun» — tizimda amal
+   * bajargan kun (`collectDailyActivityDays`), ixtiyoriy: loqayd
+   * menejerga qo'yish uchun.
    */
-  allowWageNone: boolean;
+  wageTypes: readonly WageKind[];
   /** Sex/joyida birlik yoki foiz (work_log). */
   unitLabor: boolean;
   /**
@@ -32,9 +57,12 @@ export type RolePaySpec = {
   operator: boolean;
 };
 
+const FIELD_WAGES: readonly WageKind[] = ['daily', 'daily_fixed', 'none'];
+const OFFICE_WAGES: readonly WageKind[] = ['daily_fixed', 'daily', 'none'];
+
 const BASE_ONLY: RolePaySpec = {
-  baseWage: true,
-  allowWageNone: false,
+  // Ish tarifi yo'q — «faqat ish» ma'nosiz (0 so'm bo'lardi).
+  wageTypes: ['daily_fixed', 'daily'],
   unitLabor: false,
   dualLabor: false,
   driver: false,
@@ -42,8 +70,7 @@ const BASE_ONLY: RolePaySpec = {
 };
 
 const UNIT: RolePaySpec = {
-  baseWage: true,
-  allowWageNone: true,
+  wageTypes: FIELD_WAGES,
   unitLabor: true,
   dualLabor: false,
   driver: false,
@@ -55,24 +82,23 @@ const ROLE_PAY: Record<string, RolePaySpec> = {
   [UserRole.PACKAGER]: UNIT,
   [UserRole.ON_SITE_WASHER]: UNIT,
   [UserRole.MANAGER]: {
-    baseWage: true,
-    allowWageNone: true,
+    // Menejer yuvmay-qadoqlamay ham ishlaydi — sexni nazorat qiladi.
+    // Odatiy «har kuni»; «ish qilingan kun» — ixtiyoriy.
+    wageTypes: OFFICE_WAGES,
     unitLabor: true,
     dualLabor: true,
     driver: false,
     operator: false,
   },
   [UserRole.DRIVER]: {
-    baseWage: true,
-    allowWageNone: true,
+    wageTypes: FIELD_WAGES,
     unitLabor: false,
     dualLabor: false,
     driver: true,
     operator: false,
   },
   [UserRole.OPERATOR]: {
-    baseWage: true,
-    allowWageNone: true,
+    wageTypes: OFFICE_WAGES,
     unitLabor: false,
     dualLabor: false,
     driver: false,
@@ -91,15 +117,57 @@ export function rolePayFor(
   return ROLE_PAY[role] ?? FALLBACK;
 }
 
-export function hasWorkRates(role: string | UserRole | null | undefined): boolean {
+export function isWageTypeAllowed(
+  role: string | UserRole | null | undefined,
+  wageType: string,
+): boolean {
+  return (rolePayFor(role).wageTypes as readonly string[]).includes(wageType);
+}
+
+/** Rolning odatiy maosh turi (yangi reja, rol almashganda). */
+export function defaultWageType(
+  role: string | UserRole | null | undefined,
+): WageKind {
+  return rolePayFor(role).wageTypes[0];
+}
+
+/**
+ * Rol almashganda ruxsat etilmagan turdan yangisiga o'tish, aks holda
+ * xodim yangi rolda 0 so'mga tushib qolardi:
+ * - eski oklad → «har kuni» (oklad ÷ 30 kalendar kun, so'mgacha);
+ * - «faqat ish» (ish tarifi yo'q rolga) → rolning odatiy turi, 0 stavka.
+ * Kunlik ikki rejim hamma rolda ruxsat — ular o'zgarmaydi.
+ */
+export function convertBaseWage(
+  from: { wageType: string; baseMonthly: number; dailyRate: number },
+  role: string | UserRole | null | undefined,
+): { wageType: WageKind; baseMonthly: number; dailyRate: number } | null {
+  if (isWageTypeAllowed(role, from.wageType)) return null;
+  const allowed = rolePayFor(role).wageTypes;
+  if (from.wageType === 'monthly' && allowed.includes('daily_fixed')) {
+    return {
+      wageType: 'daily_fixed',
+      baseMonthly: 0,
+      dailyRate: monthlyToDailyRate(from.baseMonthly),
+    };
+  }
+  return { wageType: allowed[0], baseMonthly: 0, dailyRate: 0 };
+}
+
+/** Oklad → kunlik stavka (30 kalendar kun, so'mgacha yaxlit). */
+export function monthlyToDailyRate(baseMonthly: number): number {
+  return Math.round((Number(baseMonthly) || 0) / CALENDAR_DAYS_PER_MONTH);
+}
+
+export function hasWorkRates(
+  role: string | UserRole | null | undefined,
+): boolean {
   const s = rolePayFor(role);
   return s.unitLabor || s.driver || s.operator;
 }
 
 /** work_log roli → labor tomoni (override kaliti). */
-export function laborSideFromWorkLogRole(
-  workRole: string,
-): LaborSide | null {
+export function laborSideFromWorkLogRole(workRole: string): LaborSide | null {
   if (workRole === 'packager') return 'pack';
   if (workRole === 'on_site_washer') return 'on_site';
   if (workRole === 'washer') return 'wash';
@@ -110,9 +178,7 @@ export function laborSideFromWorkLogRole(
  * Eski override (side yo‘q) qaysi tomonga tegishli.
  * Yuvuvchi/menejer → wash; qadoqlovchi → pack; joyida → on_site.
  */
-export function defaultOverrideSide(
-  workerRole: string | UserRole,
-): LaborSide {
+export function defaultOverrideSide(workerRole: string | UserRole): LaborSide {
   if (workerRole === UserRole.PACKAGER || workerRole === 'packager') {
     return 'pack';
   }

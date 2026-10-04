@@ -15,7 +15,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { ConfirmDialog, IconActionButton, PageHeader } from '@/components/common';
+import { ConfirmDialog, IconActionButton, PageHeader, InfoCallout, LoadingState } from '@/components/common';
 import { AddExpenseDialog } from '@/components/finance/AddExpenseDialog';
 import { RecordAdjustmentDialog } from '@/components/finance/RecordAdjustmentDialog';
 import { Badge } from '@/components/ui/badge';
@@ -29,7 +29,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Skeleton } from '@/components/ui/skeleton';
 import type { Expense } from '@/modules/expenses';
 import { useDeleteExpense } from '@/modules/expenses';
 import { roleAcceptsManualPenalty } from '@/lib/penalty-types';
@@ -452,13 +451,7 @@ export function LossCaseDetailPage() {
   };
 
   if (detail.isLoading) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-10 w-64 rounded-xl" />
-        <Skeleton className="h-48 rounded-xl" />
-        <Skeleton className="h-56 rounded-xl" />
-      </div>
-    );
+    return <LoadingState />;
   }
 
   if (!detail.data) {
@@ -986,12 +979,9 @@ export function LossCaseDetailPage() {
           penaltyAmount: row.penaltyAmount,
           orderStatus: row.orderStatus,
         }).map((key) => (
-          <p
-            key={key}
-            className="rounded-lg border border-amber-200/70 bg-amber-50/80 px-3 py-2 text-xs leading-relaxed text-amber-950 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100"
-          >
+          <InfoCallout tone="warning" key={key}>
             {t(`losses.foundConfirm.${key === 'money' ? 'moneyWarning' : 'orderReopenWarning'}`)}
-          </p>
+          </InfoCallout>
         ))}
       </ConfirmDialog>
 

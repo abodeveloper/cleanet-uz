@@ -9,3 +9,4 @@ export {
   useUpdateCompanyClickSettings,
   useOrderClickCheckout,
 } from './hooks';
+export { buildSmsPayLink } from './sms-pay-link';

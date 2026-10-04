@@ -16,7 +16,10 @@ describe('oylarni avtomatik muhrlash', () => {
     'utf8',
   );
   const service = readFileSync(join(__dirname, 'payroll.service.ts'), 'utf8');
-  const controller = readFileSync(join(__dirname, 'payroll.controller.ts'), 'utf8');
+  const controller = readFileSync(
+    join(__dirname, 'payroll.controller.ts'),
+    'utf8',
+  );
 
   describe('previousMonthOf', () => {
     it('oldingi oyning boshi va OXIRGI kuni', () => {
@@ -129,13 +132,15 @@ describe('oylarni avtomatik muhrlash', () => {
   });
 
   it('claim kaliti guruhni ham o‘z ichiga oladi', () => {
-    expect(source).toContain('`payrollSeal:${payGroup}:${period.monthKey}:${todayKey}`');
+    expect(source).toContain(
+      '`payrollSeal:${payGroup}:${period.monthKey}:${todayKey}`',
+    );
   });
 
   it('ochiq oyna ENG ORQADA qolgan guruh bo‘yicha ochiladi', () => {
     const fn = service.slice(
       service.indexOf('  private async resolveOpenPeriod('),
-      service.indexOf('  /** `YYYY-MM-DD` ga kun qo\'shadi'),
+      service.indexOf("  /** `YYYY-MM-DD` ga kun qo'shadi"),
     );
     expect(fn).toContain('SEALED_PAY_GROUPS.map(');
     // MIN: eng erta boshlanish sanasi olinadi.

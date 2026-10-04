@@ -6,6 +6,7 @@ import {
   Wind,
 } from "lucide-react";
 import { PageHeader } from "@/components/common";
+import { IncentiveStrip } from "@/components/incentives/IncentiveStrip";
 import { StatusGlossaryDialog } from "@/components/orders/StatusGlossaryDialog";
 import { Button } from "@/components/ui/button";
 import { useListFilters } from "@/hooks/useListFilters";
@@ -141,6 +142,15 @@ export function WorkshopLocationsPage({
           </>
         }
       />
+
+      {/* Rag'bat — ixcham LENTA (har reja bitta qator): bu xodimning asosiy
+          ish joyi, to'liq kartalar navbatni ekrandan surib yuborardi.
+          Bo'limga mos: yuvishda — yuvilgan m², qadoqlashda — qadoqlangan. */}
+      {department === "wash" ? (
+        <IncentiveStrip metrics={["washed_area"]} />
+      ) : department === "pack" ? (
+        <IncentiveStrip metrics={["packed_area"]} />
+      ) : null}
 
       {surface === "locations" ? (
         <WorkshopLocationsPanel department={department} />

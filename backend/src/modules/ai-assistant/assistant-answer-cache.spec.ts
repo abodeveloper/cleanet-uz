@@ -4,7 +4,7 @@ import type { CachedAnswer } from './assistant-answer-cache.service';
 describe('AssistantAnswerCacheService', () => {
   const value: CachedAnswer = {
     answer: 'Javob',
-    model: 'gemini-2.0-flash',
+    model: 'gemini-3.6-flash',
     sources: ['overview'],
     links: [],
     retrievalMode: 'semantic',

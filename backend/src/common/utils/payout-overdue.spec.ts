@@ -64,4 +64,17 @@ describe('to‘lov kuni — kechikish va davr chegarasi', () => {
       '2026-12-31',
     );
   });
+
+  it('bugun to‘lov kuni bo‘lsa ham OLDINGISI tekshiriladi; davr ishga kirgandan keyin', () => {
+    // Ikki haftadir olmagan xodim aynan navbatdagi to'lov kunida oddiy
+    // «bugun» qatori bo'lib ko'rinardi (`missedDay = due ? null : …`).
+    // 1-avgustda kelgan oylikchi esa 5-avgustdagi (iyul uchun) to'lov
+    // kunida «kechikkan» chiqardi — solishtirish DAVR oxiri bilan.
+    const src = require('fs').readFileSync(
+      require('path').join(__dirname, '../../modules/payroll/payroll.service.ts'),
+      'utf8',
+    ) as string;
+    expect(src).not.toMatch(/const missedDay = due\s*\?/);
+    expect(src).toMatch(/payoutPeriodEndDay\(rhythm, payday\)/);
+  });
 });

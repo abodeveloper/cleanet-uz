@@ -40,6 +40,17 @@ type DialogContentProps = React.ComponentPropsWithoutRef<
  * Shadow va focus ring kesilmasligi uchun viewportdan joy qoldiriladi;
  * manfiy margin (-mx/-mb) ishlatilmaydi.
  */
+/**
+ * Komponent dialog ICHIDA chizilyaptimi. Sahifada oq karta bo'lib turadigan
+ * blok dialogda atrofidagi panellarga moslashishi uchun (dialog o'zi oq —
+ * uning ichidagi oq karta soya bilan «sahifa ustida sahifa» bo'lib qolardi).
+ */
+const DialogSurfaceContext = React.createContext(false);
+
+export function useInDialog(): boolean {
+  return React.useContext(DialogSurfaceContext);
+}
+
 export const DialogContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
   DialogContentProps
@@ -91,7 +102,9 @@ export const DialogContent = React.forwardRef<
           }}
           {...props}
         >
-          {children}
+          <DialogSurfaceContext.Provider value>
+            {children}
+          </DialogSurfaceContext.Provider>
           {showCloseButton ? (
             <DialogPrimitive.Close className="absolute top-4 right-4 z-10 rounded-lg p-1.5 text-muted-foreground opacity-70 transition hover:bg-muted hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring/40">
               <X className="size-4" />

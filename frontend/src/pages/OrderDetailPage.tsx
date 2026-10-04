@@ -87,6 +87,7 @@ import {
   TableIndexHead,
   TableIndexCell,
   ConfirmDialog,
+  InfoCallout,
 } from "@/components/common";
 import { HandoverConfirmDialog } from "@/components/payments/HandoverConfirmDialog";
 import {
@@ -2325,6 +2326,7 @@ export function OrderDetailPage() {
           sessionKey={paymentOpen}
           disabled={completePayment.isPending}
           existingOnlinePayment={order.pendingOnlinePayment}
+          customerPhone={order.customer?.phoneNumber}
         />
       </FormDialog>
 
@@ -2646,16 +2648,13 @@ export function OrderDetailPage() {
           {foundConfirmWarnings({
             orderStatus: order?.status,
           }).map((key) => (
-            <p
-              key={key}
-              className="rounded-lg border border-amber-200/70 bg-amber-50/80 px-3 py-2 text-xs leading-relaxed text-amber-950 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100"
-            >
+            <InfoCallout tone="warning" key={key}>
               {t(
                 `losses.foundConfirm.${
                   key === "money" ? "moneyWarning" : "orderReopenWarning"
                 }`,
               )}
-            </p>
+            </InfoCallout>
           ))}
         </ConfirmDialog>
       )}

@@ -1,3 +1,4 @@
+import { LoadingState } from '@/components/common';
 import { SectionHeading } from '@/pages/dashboard/_components';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -84,20 +85,11 @@ export function WorkerRewashLines({
               : 'reports.workforce.linesRewashTitle',
           )}
         </SectionHeading>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {t(
-            onSite
-              ? 'reports.workforce.linesRewashHintOnSite'
-              : 'reports.workforce.linesRewashHint',
-          )}
-        </p>
       </div>
       <Card>
         <CardContent className="p-0">
           {isLoading ? (
-            <p className="px-6 py-8 text-center text-sm text-muted-foreground">
-              {t('common.loading')}
-            </p>
+            <LoadingState bare />
           ) : isError ? (
             <p className="px-6 py-8 text-center text-sm text-destructive">
               {t('common.error.generic')}

@@ -8,7 +8,7 @@ import {
 import { useAuthStore } from '@/stores/auth-store';
 import { useTasksSummary } from '@/modules/orders';
 import { useTranslation } from '@/i18n';
-import { DashboardHero, MetricCard, MyEarningsCards, SectionHeading } from './_components';
+import { DashboardHero, MetricCard, MyTodayCard } from './_components';
 
 export function WasherDashboard() {
   const { t } = useTranslation();
@@ -25,6 +25,8 @@ export function WasherDashboard() {
         icon={Droplets}
         cta={{ to: '/workshop/wash', label: t('dashboard.action.workQueue'), icon: ClipboardList }}
       />
+      {/* Rag'bat va qayta yuvish — bir qatorli xulosa; batafsil «Natijalarim» da. */}
+      <MyTodayCard />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
@@ -57,11 +59,6 @@ export function WasherDashboard() {
           icon={Sparkles}
           tone="violet"
         />
-      </div>
-
-      <div className="space-y-3">
-        <SectionHeading>{t('dashboard.myStats.title')}</SectionHeading>
-        <MyEarningsCards />
       </div>
     </div>
   );

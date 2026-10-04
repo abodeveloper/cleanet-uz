@@ -3,28 +3,26 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   CalendarClock,
-  Check,
-  Coins,
   Droplets,
   Headphones,
-  Percent,
   RefreshCw,
-  RotateCcw,
   Scale,
   Truck,
-  type LucideIcon,
 } from 'lucide-react';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import {
   SectionHeader,
   InfoCallout,
-  ListLoadingState,
   LoadingState,
 } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { MoneyInput } from '@/components/ui/money-input';
-import { Switch } from '@/components/ui/switch';
+import {
+  RateInput,
+  SettingsFieldRow,
+  SettingsPanel,
+  SettingsPanelHead,
+} from './settings-form-parts';
 import {
   PAYOUT_RHYTHMS,
   type SelectablePayoutRhythm,
@@ -41,17 +39,23 @@ import {
   useServiceRates,
   useUpdatePayrollSettings,
   useUpdateServiceRates,
-  type PayModel,
+  useRateCorrectable,
   type PayrollSettings,
-  type RewashPenaltyMode,
   type ServiceRateRow,
   type UpdatePayrollSettingsInput,
 } from '@/modules/payroll';
 import { rateFieldsForScope } from '@/modules/services';
+import {
+  DEFAULT_RATE_EFFECTIVE,
+  isNumberReduced,
+  rateEffectiveValue,
+  type RateEffectiveState,
+} from '@/modules/payroll';
+import { RateEffectivePicker } from './RateEffectivePicker';
+import { PendingRateChanges, useRateChangeToast } from './PendingRateChanges';
 import { useTranslation } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
 import { normalizeNumberInputValue } from '@/lib/number-format';
-import { cn } from '@/lib/utils';
 
 type RateField = 'washerRate' | 'packagerRate' | 'onSiteWasherRate';
 type RateEdits = Record<string, Partial<Record<RateField, string>>>;
@@ -63,62 +67,53 @@ const rateValue = (edits: RateEdits, row: ServiceRateRow, field: RateField) =>
   edits[row.serviceId]?.[field] ?? rateToInput(Number(row[field]) || 0);
 
 type FormState = {
-  payModel: PayModel;
-  washerPercent: string;
-  packagerPercent: string;
-  onSiteWasherPercent: string;
   driverPickupPercent: string;
   driverDeliveryPercent: string;
+  driverPickupFee: string;
+  driverDeliveryFee: string;
   operatorCommissionPercent: string;
   operatorPerOrder: string;
   operatorMinOrderAmount: string;
   payoutWeekday: string;
   payoutDay: string;
-  workOnlyPayoutRhythm: SelectablePayoutRhythm;
-  rewashPenaltyMode: RewashPenaltyMode;
-  rewashPenaltyEnabled: boolean;
-  rewashPenaltyFixed: string;
-  rewashFreeQuota: string;
-  rewashRateThresholdPercent: string;
-  rewashSplitInternalWasherPercent: string;
-  rewashSplitClientWasherPercent: string;
+  workPayoutRhythm: SelectablePayoutRhythm;
 };
 
 const EMPTY: FormState = {
-  payModel: 'per_unit',
-  washerPercent: '',
-  packagerPercent: '',
-  onSiteWasherPercent: '',
   driverPickupPercent: '',
   driverDeliveryPercent: '',
+  driverPickupFee: '',
+  driverDeliveryFee: '',
   operatorCommissionPercent: '',
   operatorPerOrder: '',
   operatorMinOrderAmount: '',
   payoutWeekday: '1',
   payoutDay: '5',
-  workOnlyPayoutRhythm: 'weekly',
-  rewashPenaltyMode: 'per_return',
-  rewashPenaltyEnabled: false,
-  rewashPenaltyFixed: '',
-  rewashFreeQuota: '0',
-  rewashRateThresholdPercent: '0',
-  rewashSplitInternalWasherPercent: '100',
-  rewashSplitClientWasherPercent: '60',
+  workPayoutRhythm: 'weekly',
 };
+
+/** Ish TARIFI maydonlari — «Qachondan» faqat shular o'zgarganda so'raladi. */
+const SETTINGS_RATE_KEYS = [
+  'driverPickupPercent',
+  'driverDeliveryPercent',
+  'driverPickupFee',
+  'driverDeliveryFee',
+  'operatorCommissionPercent',
+  'operatorPerOrder',
+  'operatorMinOrderAmount',
+] as const satisfies readonly (keyof FormState)[];
 
 function formFromSettings(settings: PayrollSettings): FormState {
   return {
-    payModel: settings.payModel,
-    washerPercent: normalizeNumberInputValue(settings.washerPercent),
-    packagerPercent: normalizeNumberInputValue(settings.packagerPercent),
-    onSiteWasherPercent: normalizeNumberInputValue(
-      settings.onSiteWasherPercent,
-    ),
     driverPickupPercent: normalizeNumberInputValue(
       settings.driverPickupPercent,
     ),
     driverDeliveryPercent: normalizeNumberInputValue(
       settings.driverDeliveryPercent,
+    ),
+    driverPickupFee: normalizeNumberInputValue(settings.driverPickupFee ?? 0),
+    driverDeliveryFee: normalizeNumberInputValue(
+      settings.driverDeliveryFee ?? 0,
     ),
     operatorCommissionPercent: normalizeNumberInputValue(
       settings.operatorCommissionPercent,
@@ -127,125 +122,17 @@ function formFromSettings(settings: PayrollSettings): FormState {
     operatorMinOrderAmount: normalizeNumberInputValue(
       settings.operatorMinOrderAmount,
     ),
-    rewashPenaltyMode: settings.rewashPenaltyMode ?? 'per_return',
     payoutWeekday: String(settings.payoutWeekday ?? 1),
     payoutDay: String(settings.payoutDay ?? 5),
-    workOnlyPayoutRhythm:
+    workPayoutRhythm:
       // Eski «oyda ikki marta» — oyda bir marta (backend bilan bir xil).
-      settings.workOnlyPayoutRhythm === 'semi_monthly'
+      settings.workPayoutRhythm === 'semi_monthly'
         ? 'monthly'
-        : settings.workOnlyPayoutRhythm &&
-            settings.workOnlyPayoutRhythm !== 'on_demand'
-          ? settings.workOnlyPayoutRhythm
+        : settings.workPayoutRhythm &&
+            settings.workPayoutRhythm !== 'on_demand'
+          ? settings.workPayoutRhythm
           : 'weekly',
-    rewashPenaltyEnabled: settings.rewashPenaltyEnabled ?? false,
-    rewashPenaltyFixed: normalizeNumberInputValue(settings.rewashPenaltyFixed),
-    rewashFreeQuota: normalizeNumberInputValue(
-      String(settings.rewashFreeQuota ?? 0),
-    ),
-    rewashRateThresholdPercent: normalizeNumberInputValue(
-      settings.rewashRateThresholdPercent,
-    ),
-    rewashSplitInternalWasherPercent: normalizeNumberInputValue(
-      settings.rewashSplitInternalWasherPercent ?? '100',
-    ),
-    rewashSplitClientWasherPercent: normalizeNumberInputValue(
-      settings.rewashSplitClientWasherPercent ?? '60',
-    ),
   };
-}
-
-/**
- * Tanlanadigan rejimlar. `rate_threshold` ATAYLAB yo'q: qaytarish foizi
- * keyingi ishga qarab o'zgaradi, ya'ni allaqachon yozilgan jarimani
- * qaytarib olish kerak bo'lardi. Jarima endi qaytarish PAYTIDA
- * yoziladi, shuning uchun qoida orqaga o'zgarmasligi shart. Foiz
- * hisobotda sifat ko'rsatkichi bo'lib qoladi.
- */
-const REWASH_MODES: {
-  id: RewashPenaltyMode;
-  icon: LucideIcon;
-}[] = [
-  { id: 'per_return', icon: RotateCcw },
-  { id: 'free_quota', icon: Scale },
-  { id: 'flat_if_any', icon: Coins },
-];
-
-/** «Ish qoidalari» dagi SlotSettingsPanel bilan bir xil. */
-function SettingsPanel({
-  children,
-  className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        'overflow-hidden rounded-xl border border-border/60 bg-muted/20',
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-function SettingsPanelHead({
-  title,
-  hint,
-  icon: Icon,
-  trailing,
-}: {
-  title: string;
-  hint?: string;
-  icon?: LucideIcon;
-  trailing?: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-start justify-between gap-4 border-b border-border/50 px-4 py-3.5 dark:border-white/10">
-      <div className="flex min-w-0 items-start gap-2.5">
-        {Icon ? (
-          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Icon className="size-4" strokeWidth={1.75} />
-          </span>
-        ) : null}
-        <div className="min-w-0 space-y-1">
-          <p className="text-sm font-medium leading-snug tracking-tight">
-            {title}
-          </p>
-          {hint ? (
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {hint}
-            </p>
-          ) : null}
-        </div>
-      </div>
-      {trailing ? <div className="shrink-0 pt-0.5">{trailing}</div> : null}
-    </div>
-  );
-}
-
-function SettingsFieldRow({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0 space-y-1 sm:max-w-[58%]">
-        <p className="text-sm font-medium leading-snug">{label}</p>
-        {hint ? (
-          <p className="text-xs leading-relaxed text-muted-foreground">{hint}</p>
-        ) : null}
-      </div>
-      <div className="w-full sm:w-44">{children}</div>
-    </div>
-  );
 }
 
 function RateClosed({ label }: { label: string }) {
@@ -255,39 +142,6 @@ function RateClosed({ label }: { label: string }) {
       title={label}
     >
       {label}
-    </div>
-  );
-}
-
-function RateInput({
-  value,
-  onChange,
-  suffix,
-  placeholder,
-  warnUnset,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-  suffix: string;
-  placeholder?: string;
-  warnUnset?: boolean;
-}) {
-  const isUnset = warnUnset && !Number(value);
-  return (
-    <div className="relative">
-      <MoneyInput
-        value={value}
-        onChange={onChange}
-        placeholder={placeholder}
-        className={cn(
-          'h-10 border-border/80 bg-card pr-14 font-semibold tabular-nums shadow-none',
-          isUnset &&
-            'border-amber-400 bg-amber-50/50 dark:border-amber-700 dark:bg-amber-950/20',
-        )}
-      />
-      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs tabular-nums text-muted-foreground">
-        {suffix}
-      </span>
     </div>
   );
 }
@@ -308,9 +162,7 @@ function ServiceRatesPanel({
 
   if (isLoading) {
     return (
-      <div className="p-4">
-        <ListLoadingState rows={4} variant="table" bare />
-      </div>
+      <LoadingState bare />
     );
   }
 
@@ -441,12 +293,10 @@ function ServiceRatesPanel({
 
 function toSettingsPayload(state: FormState): UpdatePayrollSettingsInput {
   return {
-    payModel: state.payModel,
-    washerPercent: Number(state.washerPercent) || 0,
-    packagerPercent: Number(state.packagerPercent) || 0,
-    onSiteWasherPercent: Number(state.onSiteWasherPercent) || 0,
     driverPickupPercent: Number(state.driverPickupPercent) || 0,
     driverDeliveryPercent: Number(state.driverDeliveryPercent) || 0,
+    driverPickupFee: Number(state.driverPickupFee) || 0,
+    driverDeliveryFee: Number(state.driverDeliveryFee) || 0,
     operatorCommissionPercent: Number(state.operatorCommissionPercent) || 0,
     operatorPerOrder: Number(state.operatorPerOrder) || 0,
     operatorMinOrderAmount: Number(state.operatorMinOrderAmount) || 0,
@@ -454,23 +304,7 @@ function toSettingsPayload(state: FormState): UpdatePayrollSettingsInput {
     // faqat bo'sh maydon 0 bo'lib ketmasligi uchun.
     payoutWeekday: Math.min(7, Math.max(1, Number(state.payoutWeekday) || 1)),
     payoutDay: Math.min(31, Math.max(1, Number(state.payoutDay) || 5)),
-    workOnlyPayoutRhythm: state.workOnlyPayoutRhythm,
-    rewashPenaltyMode: state.rewashPenaltyMode,
-    rewashPenaltyEnabled: state.rewashPenaltyEnabled,
-    rewashPenaltyFixed: Number(state.rewashPenaltyFixed) || 0,
-    rewashFreeQuota:
-      state.rewashPenaltyMode === 'flat_if_any'
-        ? Math.max(1, Number(state.rewashFreeQuota) || 1)
-        : Number(state.rewashFreeQuota) || 0,
-    rewashRateThresholdPercent: Number(state.rewashRateThresholdPercent) || 0,
-    rewashSplitInternalWasherPercent: Math.min(
-      100,
-      Math.max(0, Number(state.rewashSplitInternalWasherPercent) || 0),
-    ),
-    rewashSplitClientWasherPercent: Math.min(
-      100,
-      Math.max(0, Number(state.rewashSplitClientWasherPercent) || 0),
-    ),
+    workPayoutRhythm: state.workPayoutRhythm,
   };
 }
 
@@ -523,41 +357,86 @@ export function PayrollRatesTab() {
           ];
     });
 
+  // Ish TARIFI o'zgardimi — faqat shunda «Qachondan» so'raladi. To'lov
+  // jadvali va qayta yuvish jarimasi tarif emas, ular darhol saqlanadi.
+  const saved = data ? formFromSettings(data) : null;
+  const settingsRateChanged =
+    !!saved &&
+    SETTINGS_RATE_KEYS.some(
+      (k) => (Number(saved[k]) || 0) !== (Number(form[k]) || 0),
+    );
+  const settingsRateReduced =
+    !!saved &&
+    SETTINGS_RATE_KEYS.some((k) =>
+      k === 'operatorMinOrderAmount'
+        ? isNumberReduced(form[k], saved[k])
+        : isNumberReduced(saved[k], form[k]),
+    );
+  const pendingRates = changedRates();
+  const serviceRatesReduced = pendingRates.some((r) => {
+    const row = rateRows.find((x) => x.serviceId === r.serviceId);
+    return (
+      !!row &&
+      (isNumberReduced(row.washerRate, r.washerRate) ||
+        isNumberReduced(row.packagerRate, r.packagerRate) ||
+        isNumberReduced(row.onSiteWasherRate ?? 0, r.onSiteWasherRate))
+    );
+  });
+  const rateDirty = settingsRateChanged || pendingRates.length > 0;
+  // Ikkala manba ham pasaysa — ikkalasida ham tuzatish bo'lishi shart
+  // (server har manbani alohida tekshiradi).
+  const settingsCorrectable = useRateCorrectable('settings', {
+    enabled: settingsRateReduced,
+  }).data;
+  const serviceCorrectable = useRateCorrectable('service_rates', {
+    enabled: serviceRatesReduced,
+  }).data;
+  const rateCorrectable =
+    (!settingsRateReduced || !!settingsCorrectable) &&
+    (!serviceRatesReduced || !!serviceCorrectable);
+  const [effective, setEffective] = useState<RateEffectiveState>(
+    DEFAULT_RATE_EFFECTIVE,
+  );
+  const rateToast = useRateChangeToast();
+
   const handleSave = async () => {
     const rates = changedRates();
+    const rateEffectiveFrom = rateEffectiveValue(effective);
     if (rates.length) {
       try {
-        await updateRates.mutateAsync(rates);
+        const res = await updateRates.mutateAsync({ rates, rateEffectiveFrom });
         setRateEdits({});
+        rateToast(res.rateChange);
       } catch {
         return;
       }
     }
-    update.mutate(toSettingsPayload(form));
-  };
-
-  /** Yoqish/o‘chirish — darhol saqlanadi (switch «Saqlash»siz ishlashi kerak). */
-  const handleRewashEnabledChange = (enabled: boolean) => {
-    if (enabled === form.rewashPenaltyEnabled || update.isPending) return;
-    const previous = form.rewashPenaltyEnabled;
-    const next = { ...form, rewashPenaltyEnabled: enabled };
-    set({ rewashPenaltyEnabled: enabled });
-    update.mutate(toSettingsPayload(next), {
-      onError: () => set({ rewashPenaltyEnabled: previous }),
-    });
+    update.mutate(
+      { ...toSettingsPayload(form), rateEffectiveFrom },
+      {
+        onSuccess: (res) => {
+          rateToast(res.rateChange);
+          setEffective(DEFAULT_RATE_EFFECTIVE);
+          // Forma AMALDAGI qiymatga qaytadi — rejalashtirilgani tepadagi
+          // ro'yxatda. Server bir xil javob qaytarsa react-query eski
+          // obyektni saqlaydi va `useOnValueChange` ishlamaydi: forma yangi
+          // qiymatni ushlab qolib, keyingi saqlashda uni qayta yuborardi.
+          setForm(formFromSettings(res));
+        },
+      },
+    );
   };
 
   if (isLoading) {
     return <LoadingState />;
   }
 
-  const isPerUnit = form.payModel === 'per_unit';
   const isSaving = update.isPending || updateRates.isPending;
-  const packagerFrom = (washerPct: string) =>
-    Math.max(0, 100 - (Number(washerPct) || 0));
 
   return (
     <div className="space-y-5">
+      <PendingRateChanges sources={['settings', 'service_rates']} />
+
       <InfoCallout>
         <p>{t('payrollSettings.completedOnlyRule')}</p>
         <p>
@@ -571,129 +450,37 @@ export function PayrollRatesTab() {
           title={t('payrollSettings.workshop')}
           description={t('payrollSettings.workshopHint')}
           action={
-            isPerUnit ? (
-              <Button variant="outline" size="sm" asChild>
-                <Link to="/services">
-                  {t('payrollSettings.serviceRatesManage')}
-                  <ArrowRight className="size-3.5" />
-                </Link>
-              </Button>
-            ) : undefined
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/services">
+                {t('payrollSettings.serviceRatesManage')}
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </Button>
           }
         />
-        <CardContent className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {(
-              [
-                {
-                  id: 'per_unit' as const,
-                  icon: Coins,
-                  title: t('payrollSettings.model.perUnit'),
-                  hint: t('payrollSettings.model.perUnitHint'),
-                },
-                {
-                  id: 'percent' as const,
-                  icon: Percent,
-                  title: t('payrollSettings.model.percent'),
-                  hint: t('payrollSettings.model.percentHint'),
-                },
-              ] as const
-            ).map(({ id, icon: Icon, title, hint }) => {
-              const active = form.payModel === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => set({ payModel: id })}
-                  className={cn(
-                    'flex w-full items-center gap-3 rounded-xl border px-4 py-3.5 text-left transition-colors',
-                    active
-                      ? 'border-primary/40 bg-primary/10'
-                      : 'border-border/60 bg-muted/20 hover:bg-muted/35',
-                  )}
-                >
-                  <div
-                    className={cn(
-                      'flex size-9 shrink-0 items-center justify-center rounded-lg',
-                      active
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-primary/10 text-primary',
-                    )}
-                  >
-                    <Icon className="size-4" strokeWidth={1.75} />
-                  </div>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-sm font-medium leading-snug">{title}</p>
-                    <p className="text-xs leading-relaxed text-muted-foreground">
-                      {hint}
-                    </p>
-                  </div>
-                  {active ? (
-                    <span
-                      className="flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-primary text-primary-foreground"
-                      aria-hidden
-                    >
-                      <Check className="size-3 stroke-[3]" />
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-
-          {isPerUnit ? (
-            <SettingsPanel>
-              <SettingsPanelHead
-                icon={Scale}
-                title={t('payrollSettings.serviceRatesTitle')}
-                hint={t('payrollSettings.serviceRatesHint')}
-              />
-              <ServiceRatesPanel
-                rows={rateRows}
-                edits={rateEdits}
-                onChange={setRate}
-                isLoading={ratesLoading}
-              />
-            </SettingsPanel>
-          ) : (
-            <SettingsPanel>
-              <SettingsPanelHead
-                icon={Percent}
-                title={t('payrollSettings.model.percent')}
-                hint={t('payrollSettings.model.percentHint')}
-              />
-              <div className="divide-y divide-border/50 dark:divide-white/10">
-                <SettingsFieldRow label={t('payrollSettings.washer')}>
-                  <RateInput
-                    value={form.washerPercent}
-                    onChange={(v) => set({ washerPercent: v })}
-                    suffix="%"
-                  />
-                </SettingsFieldRow>
-                <SettingsFieldRow label={t('payrollSettings.packager')}>
-                  <RateInput
-                    value={form.packagerPercent}
-                    onChange={(v) => set({ packagerPercent: v })}
-                    suffix="%"
-                  />
-                </SettingsFieldRow>
-                <SettingsFieldRow label={t('payrollSettings.onSiteWasher')}>
-                  <RateInput
-                    value={form.onSiteWasherPercent}
-                    onChange={(v) => set({ onSiteWasherPercent: v })}
-                    suffix="%"
-                  />
-                </SettingsFieldRow>
-              </div>
-            </SettingsPanel>
-          )}
+        {/* Sex ishi — FAQAT birlik tarifi (m²/dona/kg). «Narx ulushi»
+            (foiz) olib tashlangan: chegirma xodim haqini kamaytirar, narx
+            o'zgarishi esa tarif o'zgarishi tizimini chetlab o'tardi. */}
+        <CardContent>
+          <SettingsPanel>
+            <SettingsPanelHead
+              icon={Scale}
+              title={t('payrollSettings.serviceRatesTitle')}
+              hint={t('payrollSettings.serviceRatesHint')}
+            />
+            <ServiceRatesPanel
+              rows={rateRows}
+              edits={rateEdits}
+              onChange={setRate}
+              isLoading={ratesLoading}
+            />
+          </SettingsPanel>
         </CardContent>
       </Card>
 
-      {/* TO'LOV KUNLARI — korxonada. Kimga qachon pul berilishi maosh
-          turidan: oylik — shu sanada, kunlik — istalgan kuni, ish bo'yicha
-          haq oluvchilar — shu yerdagi jadval (default haftada bir marta,
-          dushanba). Hafta kuni faqat haftalik jadval tanlanganda kerak. */}
+      {/* TO'LOV JADVALI — HAMMAGA bitta: asosiy maosh (kunlik stavka) ham,
+          ish haqi ham shu kuni beriladi, xodim hisobi ham shu davr bo'yicha.
+          Hafta kuni — faqat haftalikda, oy sanasi — faqat oylikda. */}
       <Card>
         <SectionHeader
           icon={CalendarClock}
@@ -704,20 +491,13 @@ export function PayrollRatesTab() {
           <SettingsPanel>
             <div className="divide-y divide-border/50 dark:divide-white/10">
               <SettingsFieldRow
-                label={t('payrollSettings.payoutDay')}
-                hint={t('payrollSettings.payoutDayClampHint')}
+                label={t('payrollSettings.workPayout')}
+                hint={t('payrollSettings.workPayoutHint')}
               >
-                <RateInput
-                  value={form.payoutDay}
-                  onChange={(v) => set({ payoutDay: v })}
-                  suffix={t('payrollSettings.dayOfMonthSuffix')}
-                />
-              </SettingsFieldRow>
-              <SettingsFieldRow label={t('payrollSettings.workOnlyPayout')}>
                 <Select
-                  value={form.workOnlyPayoutRhythm}
+                  value={form.workPayoutRhythm}
                   onValueChange={(v) =>
-                    set({ workOnlyPayoutRhythm: v as SelectablePayoutRhythm })
+                    set({ workPayoutRhythm: v as SelectablePayoutRhythm })
                   }
                 >
                   <SelectTrigger className="w-44">
@@ -732,8 +512,21 @@ export function PayrollRatesTab() {
                   </SelectContent>
                 </Select>
               </SettingsFieldRow>
-              {form.workOnlyPayoutRhythm === 'weekly' ? (
-                <SettingsFieldRow label={t('payrollSettings.payoutWeekday')}>
+              {form.workPayoutRhythm === 'weekly' ? (
+                <SettingsFieldRow
+                  label={t('payrollSettings.payoutWeekday')}
+                  // Hafta DOIM dushanba–yakshanba: tanlangan kun o'tgan haftani
+                  // to'laydi. Kechikish oldindan ko'rinsin — yakshanba tanlansa
+                  // hafta shu kuni tugaydi va to'lov bir hafta keyinga suriladi.
+                  hint={
+                    form.payoutWeekday === '1'
+                      ? t('payrollSettings.payoutWeekdayHint.monday')
+                      : t('payrollSettings.payoutWeekdayHint.other', {
+                          day: t(`payrollSettings.weekday.${form.payoutWeekday}`),
+                          lag: Number(form.payoutWeekday) - 1,
+                        })
+                  }
+                >
                   <Select
                     value={form.payoutWeekday}
                     onValueChange={(v) => set({ payoutWeekday: v })}
@@ -749,6 +542,18 @@ export function PayrollRatesTab() {
                       ))}
                     </SelectContent>
                   </Select>
+                </SettingsFieldRow>
+              ) : null}
+              {form.workPayoutRhythm === 'monthly' ? (
+                <SettingsFieldRow
+                  label={t('payrollSettings.payoutDay')}
+                  hint={t('payrollSettings.payoutDayClampHint')}
+                >
+                  <RateInput
+                    value={form.payoutDay}
+                    onChange={(v) => set({ payoutDay: v })}
+                    suffix={t('payrollSettings.dayOfMonthSuffix')}
+                  />
                 </SettingsFieldRow>
               ) : null}
             </div>
@@ -777,6 +582,20 @@ export function PayrollRatesTab() {
                   value={form.driverDeliveryPercent}
                   onChange={(v) => set({ driverDeliveryPercent: v })}
                   suffix="%"
+                />
+              </SettingsFieldRow>
+              <SettingsFieldRow label={t('payrollSettings.driverPickupFee')}>
+                <RateInput
+                  value={form.driverPickupFee}
+                  onChange={(v) => set({ driverPickupFee: v })}
+                  suffix={t('payrollSettings.sumPerOrder')}
+                />
+              </SettingsFieldRow>
+              <SettingsFieldRow label={t('payrollSettings.driverDeliveryFee')}>
+                <RateInput
+                  value={form.driverDeliveryFee}
+                  onChange={(v) => set({ driverDeliveryFee: v })}
+                  suffix={t('payrollSettings.sumPerOrder')}
                 />
               </SettingsFieldRow>
             </div>
@@ -822,144 +641,33 @@ export function PayrollRatesTab() {
         </CardContent>
       </Card>
 
-      <Card>
-        <SectionHeader
-          icon={RefreshCw}
-          title={t('payrollSettings.rewashPenalty')}
-          description={t('payrollSettings.rewashPenaltyHint')}
-          action={
-            <Switch
-              checked={form.rewashPenaltyEnabled}
-              onCheckedChange={handleRewashEnabledChange}
-              disabled={update.isPending}
-              aria-label={t('payrollSettings.rewashPenalty')}
-            />
-          }
+      {/* Qayta yuvish qoidasi o'z sahifasida — natijasi bilan bir joyda. */}
+      <Link
+        to="/rewash"
+        className="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-4 transition-colors hover:bg-muted/40"
+      >
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <RefreshCw className="size-4" strokeWidth={1.75} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">
+            {t('payrollSettings.rewashPenalty')}
+          </span>
+          <span className="block text-sm text-muted-foreground">
+            {t('payrollSettings.rewashMoved')}
+          </span>
+        </span>
+        <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
+      </Link>
+
+      {rateDirty ? (
+        <RateEffectivePicker
+          value={effective}
+          onChange={setEffective}
+          reduction={settingsRateReduced || serviceRatesReduced}
+          correctable={rateCorrectable}
         />
-        <CardContent
-          className={cn(
-            'space-y-4',
-            !form.rewashPenaltyEnabled && 'pointer-events-none opacity-50',
-          )}
-        >
-          <div className="space-y-2">
-            {REWASH_MODES.map(({ id: mode, icon: Icon }) => {
-              const active = form.rewashPenaltyMode === mode;
-              return (
-                <button
-                  key={mode}
-                  type="button"
-                  disabled={!form.rewashPenaltyEnabled}
-                  onClick={() => set({ rewashPenaltyMode: mode })}
-                  className={cn(
-                    'flex w-full items-center gap-3 rounded-xl border p-3.5 text-left transition-all',
-                    active
-                      ? 'border-primary bg-card shadow-sm dark:border-primary/60 dark:bg-elevated'
-                      : 'border-transparent bg-muted/55 hover:bg-muted dark:bg-muted/35 dark:hover:bg-muted/55',
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'flex size-10 shrink-0 items-center justify-center rounded-full transition-colors',
-                      active
-                        ? 'bg-primary/15 text-primary'
-                        : 'bg-card text-muted-foreground dark:bg-background',
-                    )}
-                  >
-                    <Icon className="size-4" strokeWidth={1.75} />
-                  </span>
-                  <span className="min-w-0 flex-1 pt-0.5">
-                    <span className="block text-sm font-semibold text-foreground">
-                      {t(`payrollSettings.rewashModes.${mode}`)}
-                    </span>
-                    <span className="mt-0.5 block text-sm text-muted-foreground">
-                      {t(`payrollSettings.rewashModes.${mode}Hint`)}
-                    </span>
-                  </span>
-                  {active ? (
-                    <span
-                      className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 border-primary bg-primary text-primary-foreground"
-                      aria-hidden
-                    >
-                      <Check className="size-3 stroke-[3]" />
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-
-          <SettingsPanel>
-            <div className="divide-y divide-border/50 dark:divide-white/10">
-              <SettingsFieldRow label={t('payrollSettings.rewashAmount')}>
-                <RateInput
-                  value={form.rewashPenaltyFixed}
-                  onChange={(v) => set({ rewashPenaltyFixed: v })}
-                  suffix="so'm"
-                />
-              </SettingsFieldRow>
-              {form.rewashPenaltyMode === 'free_quota' ? (
-                <SettingsFieldRow label={t('payrollSettings.rewashFreeQuota')}>
-                  <RateInput
-                    value={form.rewashFreeQuota}
-                    onChange={(v) => set({ rewashFreeQuota: v })}
-                    suffix={t('payrollSettings.rewashFreeQuotaSuffix')}
-                  />
-                </SettingsFieldRow>
-              ) : null}
-              {form.rewashPenaltyMode === 'flat_if_any' ? (
-                <SettingsFieldRow
-                  label={t('payrollSettings.rewashFlatMinCount')}
-                >
-                  <RateInput
-                    value={
-                      form.rewashFreeQuota === '0' ? '1' : form.rewashFreeQuota
-                    }
-                    onChange={(v) => set({ rewashFreeQuota: v })}
-                    suffix={t('payrollSettings.rewashFreeQuotaSuffix')}
-                  />
-                </SettingsFieldRow>
-              ) : null}
-            </div>
-          </SettingsPanel>
-
-          <SettingsPanel>
-            <SettingsPanelHead
-              icon={Scale}
-              title={t('payrollSettings.rewashSplitTitle')}
-              hint={t('payrollSettings.rewashSplitHint')}
-            />
-            <div className="divide-y divide-border/50 dark:divide-white/10">
-              <SettingsFieldRow
-                label={t('payrollSettings.rewashSplitInternalWasher')}
-                hint={t('payrollSettings.rewashSplitPackagerHint', {
-                  pct: packagerFrom(form.rewashSplitInternalWasherPercent),
-                })}
-              >
-                <RateInput
-                  value={form.rewashSplitInternalWasherPercent}
-                  onChange={(v) =>
-                    set({ rewashSplitInternalWasherPercent: v })
-                  }
-                  suffix="%"
-                />
-              </SettingsFieldRow>
-              <SettingsFieldRow
-                label={t('payrollSettings.rewashSplitClientWasher')}
-                hint={t('payrollSettings.rewashSplitPackagerHint', {
-                  pct: packagerFrom(form.rewashSplitClientWasherPercent),
-                })}
-              >
-                <RateInput
-                  value={form.rewashSplitClientWasherPercent}
-                  onChange={(v) => set({ rewashSplitClientWasherPercent: v })}
-                  suffix="%"
-                />
-              </SettingsFieldRow>
-            </div>
-          </SettingsPanel>
-        </CardContent>
-      </Card>
+      ) : null}
 
       <Button onClick={handleSave} disabled={isSaving}>
         {isSaving ? t('common.actions.saving') : t('common.actions.save')}

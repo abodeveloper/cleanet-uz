@@ -7,6 +7,7 @@ import {
   PaginatedListViewControlled,
   TableIndexHead,
   TableIndexCell,
+  LoadingState,
 } from '@/components/common';
 import { Card } from '@/components/ui/card';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
@@ -26,6 +27,7 @@ import {
   useEmployeeAccounts,
   type EmployeeAccountRow,
   type PeriodColumns,
+  formatDayKeyRange,
 } from '@/modules/payroll';
 import { PeriodSwitcher } from '@/components/payroll/PeriodSwitcher';
 import { formatMonthYear } from '@/lib/format-date';
@@ -33,7 +35,8 @@ import { cn } from '@/lib/utils';
 import { DEFAULT_PAGE_SIZE } from '@/modules/pagination';
 import { formatMoney } from '@/lib/utils';
 import { roleToneClass } from '@/lib/role-tone';
-import { useTranslation, useFormatDate } from '@/i18n';
+import { resources, useTranslation, useFormatDate } from '@/i18n';
+import { LeftOnLine } from '@/components/users/LeftOnLine';
 import { useLabels } from '@/i18n/useLabels';
 
 const ROLE_ORDER: EmployeeAccountRow['role'][] = [
@@ -52,7 +55,7 @@ type BalanceFilter = '' | 'company_owes' | 'worker_owes';
 export function EmployeeAccountsPage() {
   const { t } = useTranslation();
   const { roles } = useLabels();
-  const { locale } = useFormatDate();
+  const { locale, formatDateAbsolute } = useFormatDate();
   const navigate = useNavigate();
   // Davr URL'da (`?month=2026-08` | `all`), bo'sh = joriy oy.
   const [params, setParams] = useSearchParams();
@@ -60,18 +63,27 @@ export function EmployeeAccountsPage() {
   const { data, isLoading, isFetching } = useEmployeeAccounts(monthParam);
   const period = data?.period ?? null;
   const isAll = period?.month === PERIOD_ALL;
-  const isCurrent = !!period && period.month === period.currentMonth;
+  // Haftalik jadvalda davr — TO'LOV DAVRI (`period.view`), oyda — oy.
+  const view = period?.view ?? null;
+  const isWeek = view?.kind === 'week';
+  const currentKey = view?.current ?? period?.currentMonth;
+  const isCurrent = !!period && period.month === currentKey;
   const periodLabel = !period
     ? ''
     : isAll
       ? t('payroll.accounts.period.all')
-      : (() => {
-          const [y, m] = period.month.split('-').map(Number);
-          return formatMonthYear(y!, m! - 1, locale);
-        })();
+      : isWeek && view?.from
+        ? formatDayKeyRange(view.from, view.to, resources[locale].date.months, locale === 'en')
+        : (() => {
+            const [y, m] = period.month.split('-').map(Number);
+            return formatMonthYear(y!, m! - 1, locale);
+          })();
+  const openingLabel = isWeek
+    ? t('payroll.statement.periodOpening')
+    : t('payroll.accounts.period.opening');
   const changePeriod = (next: string) => {
     const p = new URLSearchParams(params);
-    if (period && next === period.currentMonth) p.delete('month');
+    if (period && next === currentKey) p.delete('month');
     else p.set('month', next);
     setParams(p, { replace: true });
   };
@@ -165,6 +177,10 @@ export function EmployeeAccountsPage() {
         icon={HandCoins}
       />
 
+      {/* Birinchi yuklanishda — standart «Sahifa yuklanmoqda»: bo'sh kartalar
+          va nol raqamlar «hech kimga pul yo'q» deb o'qilardi. */}
+      {isLoading ? <LoadingState /> : (
+      <>
       {/* Davr tanlagichi va raqamlar — BITTA blok: tanlagich aynan shu
           raqamlarni boshqaradi (birinchi karta bundan mustasno — u bugungi
           holat). Alohida qatorda turganda sahifa tepasida yolg'iz osilib
@@ -179,6 +195,7 @@ export function EmployeeAccountsPage() {
               currentMonth={period.currentMonth}
               onChange={changePeriod}
               fetching={isFetching}
+              view={view}
             />
           </div>
         ) : null}
@@ -264,12 +281,15 @@ export function EmployeeAccountsPage() {
               <li key={r.workerId}>
                 <button
                   type="button"
-                  onClick={() => navigate(`/payroll/accounts/${r.workerId}`)}
+                  onClick={() => navigate(`/users/${r.workerId}?tab=account`)}
                   className="w-full px-4 py-3 text-left"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{r.workerName}</p>
+                      {r.leftOn ? (
+                        <LeftOnLine date={formatDateAbsolute(r.leftOn)} />
+                      ) : null}
                       <span
                         className={`mt-0.5 inline-flex w-max rounded-full px-2 py-0.5 text-[11px] font-medium ${roleToneClass(r.role)}`}
                       >
@@ -291,7 +311,7 @@ export function EmployeeAccountsPage() {
               <TableHead>{t('payroll.table.worker')}</TableHead>
               <TableHead>{t('payroll.table.role')}</TableHead>
               {showOpening ? (
-                <TableHead className="text-right">{t('payroll.accounts.period.opening')}</TableHead>
+                <TableHead className="text-right">{openingLabel}</TableHead>
               ) : null}
               <TableHead className="text-right">{t('payroll.accounts.period.earned')}</TableHead>
               <TableHead className="text-right">{t('payroll.accounts.period.bonus')}</TableHead>
@@ -301,9 +321,11 @@ export function EmployeeAccountsPage() {
               ) : null}
               <TableHead className="text-right">{t('payroll.accounts.period.paid')}</TableHead>
               <TableHead className="text-right">
-                {isAll || isCurrent
-                  ? t('payroll.accounts.period.now')
-                  : t('payroll.accounts.period.closing')}
+                {isWeek
+                  ? t('payroll.statement.periodClosing')
+                  : isAll || isCurrent
+                    ? t('payroll.accounts.period.now')
+                    : t('payroll.accounts.period.closing')}
               </TableHead>
               <TableHead className="w-8" />
             </TableRow>
@@ -313,7 +335,7 @@ export function EmployeeAccountsPage() {
               <TableRow
                 key={r.workerId}
                 className="cursor-pointer"
-                onClick={() => navigate(`/payroll/accounts/${r.workerId}`)}
+                onClick={() => navigate(`/users/${r.workerId}?tab=account`)}
               >
                 <TableIndexCell index={index} rowOffset={rowOffset} />
                 {/* Ism va rol — ALOHIDA ustunlar va ikkalasi ham qisilmaydi:
@@ -321,6 +343,11 @@ export function EmployeeAccountsPage() {
                     qatorga bo'linib ketardi. */}
                 <TableCell className="whitespace-nowrap font-medium">
                   {r.workerName}
+                  {/* Ishdan ketgani — qoldiq YAKUNIY hisob. Ilgari qator
+                      faol xodimdek turardi va kassir buni bilmasdi. */}
+                  {r.leftOn ? (
+                    <LeftOnLine date={formatDateAbsolute(r.leftOn)} />
+                  ) : null}
                 </TableCell>
                 <TableCell>
                   <span
@@ -365,6 +392,8 @@ export function EmployeeAccountsPage() {
           </TableBody>
         </Table>
       </PaginatedListViewControlled>
+      </>
+      )}
     </div>
   );
 }

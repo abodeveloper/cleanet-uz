@@ -62,9 +62,12 @@ describe('tarif oynasi — faqat shu oy yoki keyingi oy', () => {
     'utf8',
   );
 
-  it('ro‘yxat emas, ikkita segment tugmasi ishlatiladi', () => {
-    expect(dialog).toContain('compensationPlan.effectiveThisMonth');
-    expect(dialog).toContain('compensationPlan.effectiveNextMonth');
+  it('«qachondan» — BITTA savol, oyna pastida (oklad va oy tanlovi yo‘q)', () => {
+    // Oklad olib tashlangan: «shu oy / keyingi oy» tanlovi ham, stavka
+    // ostidagi alohida sana maydoni ham yo'q — hammasi `RateEffectivePicker`.
+    expect(dialog).not.toContain('compensationPlan.effectiveThisMonth');
+    expect(dialog).not.toContain('type="date"');
+    expect(dialog).toMatch(/anyDirty \? \(\s*<RateEffectivePicker/);
   });
 
   it('oy ro‘yxati (MonthSelect) bu oynada ishlatilmaydi', () => {

@@ -4,12 +4,25 @@ import { User } from './user.entity';
 import { PayoutRhythm } from '../common/enums';
 import { PayModel } from './payroll-settings.entity';
 
-/** Baza maosh turi: oylik (proporsional), kunlik yoki yo‘q (faqat ish haqi). */
+/**
+ * Asosiy maosh — HAMMADA KUNLIK stavka, farqi faqat QACHON yozilishida:
+ * - `DAILY_FIXED` — har kalendar kuni (ish bo'lmasa ham): kassir, operator…
+ * - `DAILY` — faqat ish qilingan kuni (sex, haydovchi; ixtiyoriy boshqalarda).
+ *
+ * `MONTHLY` (oklad) TANLANMAYDI (`role-pay.ts`) — u faqat tarif TARIXIDA
+ * qoladi: o'tgan oylar o'z turi bilan hisoblanadi, ishlab topilgan pul
+ * o'zgarmasin. Nega olib tashlangan: to'lov jadvali hammaga bitta
+ * (hafta/oy) va oklad bilan hafta to'qnashardi — «Avgust oyligi + ish
+ * haqi», avans qoidalari, oy uzunligi.
+ */
 export enum WageType {
+  /** Eski oklad — faqat tarix uchun. */
   MONTHLY = 'monthly',
   DAILY = 'daily',
   /** Asosiy maosh yo‘q — faqat bajarilgan ish (stavka/foiz) hisoblanadi. */
   NONE = 'none',
+  /** Kunlik stavka — har kalendar kuni yoziladi (tartib — bazadagi enum bilan bir xil). */
+  DAILY_FIXED = 'daily_fixed',
 }
 
 /**
@@ -31,8 +44,10 @@ export class CompensationPlan extends BaseTenantEntity {
     name: 'wage_type',
     type: 'enum',
     enum: WageType,
-    enumName: 'compensation_plans_wage_type_enum',
-    default: WageType.MONTHLY,
+    // enumName ATAYLAB yo'q: nom avtomatik nom bilan bir xil, aniq yozilsa
+    // TypeORM sync har safar tipni qayta yaratadi va compensation_base_rates
+    // ham shu tipni ishlatgani uchun eski tipni o'chirish yiqiladi.
+    default: WageType.DAILY_FIXED,
   })
   wageType: WageType;
 
@@ -152,6 +167,30 @@ export class CompensationPlan extends BaseTenantEntity {
     default: 0,
   })
   driverDeliveryPercent: string;
+
+  /**
+   * Haydovchining SAFAR uchun qat'iy summasi (so'm/safar). Foizdan farqi:
+   * buyurtma summasini kutmaydi — safar sodir bo'lgan payt (olib kelgan /
+   * yetkazgan) hisobga tushadi va buyurtma keyin bekor qilinsa ham qoladi
+   * (sex ishi bilan bir qoida). Foiz bilan birga ham ishlatilishi mumkin.
+   */
+  @Column({
+    name: 'driver_pickup_fee',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  driverPickupFee: string;
+
+  @Column({
+    name: 'driver_delivery_fee',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    default: 0,
+  })
+  driverDeliveryFee: string;
 
   // --- Operator ---
   @Column({

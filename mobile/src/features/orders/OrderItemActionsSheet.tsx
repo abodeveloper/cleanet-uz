@@ -1,3 +1,4 @@
+import { REWASH_CATEGORIES } from '@/modules/orders/rewash-categories';
 import { RackPicker } from './SlotPicker';
 import {
   PackageCheck,
@@ -503,9 +504,7 @@ function RewashSheet({
         label={t('tasks.rewashReturn.categoryLabel')}
         value={category}
         onChange={setCategory}
-        options={Object.entries(labels.rewashCategories).map(
-          ([value, label]) => ({ value, label }),
-        )}
+        options={REWASH_CATEGORIES.map((v) => ({ value: v, label: labels.rewashCategories[v] ?? v }))}
       />
       <TextField
         label={t('tasks.rewashReturn.noteLabel')}

@@ -1,18 +1,15 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   CalendarDays,
-  Check,
   ChevronLeft,
   ChevronRight,
-  CircleDot,
   Inbox,
-  Info,
 } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { cn, formatMoney } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { useTranslation, useFormatDate } from '@/i18n';
 import {
   fullMonthDateRange,
@@ -20,6 +17,7 @@ import {
   type WorkerActivityDay,
   type WorkerActivityKind,
 } from '@/modules/payroll';
+import { InfoCallout, LoadingState } from '@/components/common';
 
 const WEEKDAY_KEYS = [
   'mon',
@@ -80,24 +78,6 @@ function todayKey() {
   return `${n.getFullYear()}-${m}-${d}`;
 }
 
-function CalendarSkeleton() {
-  return (
-    <div className="space-y-3" aria-hidden>
-      <div className="flex gap-2">
-        <Skeleton className="h-7 w-28 rounded-full" />
-        <Skeleton className="h-7 w-32 rounded-full" />
-      </div>
-      <div className="grid grid-cols-7 gap-1.5">
-        {Array.from({ length: 7 }).map((_, i) => (
-          <Skeleton key={`w-${i}`} className="mx-auto h-3 w-6 rounded-full" />
-        ))}
-        {Array.from({ length: 35 }).map((_, i) => (
-          <Skeleton key={`d-${i}`} className="h-11 rounded-xl" />
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /** Xodim ishlangan kunlari — oy kalendari + ro‘yxat (davomat emas). */
 export function WorkerActivityDaysCard({
@@ -182,8 +162,6 @@ export function WorkerActivityDaysCard({
   }, [cursor.year, cursor.month]);
 
   const selectedDay = selected ? byDate.get(selected) : undefined;
-  const openCount = data?.openDayCount ?? 0;
-  const closedCount = (data?.dayCount ?? 0) - openCount;
   const isCurrentMonth =
     cursor.year === now.getFullYear() && cursor.month === now.getMonth();
 
@@ -221,14 +199,9 @@ export function WorkerActivityDaysCard({
                 <CalendarDays className="size-4" strokeWidth={1.75} />
               </div>
               <div className="min-w-0 flex-1 space-y-2">
-                <div className="space-y-1">
-                  <p className="text-base font-semibold tracking-tight">
-                    {t('workerActivity.title')}
-                  </p>
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    {t('workerActivity.hint')}
-                  </p>
-                </div>
+                <p className="text-base font-semibold tracking-tight">
+                  {t('workerActivity.title')}
+                </p>
                 {/* Mobile: kunlar soni sarlavha ostida */}
                 <div className="flex flex-wrap gap-1.5 sm:hidden">
                   {data && !showSkeleton ? (
@@ -238,16 +211,6 @@ export function WorkerActivityDaysCard({
                           count: data.dayCount,
                         })}
                       </span>
-                      {data.wageType === 'daily' &&
-                      Number(data.dailyRate) > 0 ? (
-                        <span className="inline-flex items-center rounded-full bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-sky-800 ring-1 ring-sky-500/20 dark:text-sky-200">
-                          {t('workerActivity.dailyEstimate', {
-                            amount: formatMoney(
-                              Number(data.dailyRate) * data.openDayCount,
-                            ),
-                          })}
-                        </span>
-                      ) : null}
                     </>
                   ) : showSkeleton ? (
                     <Skeleton className="h-7 w-16 rounded-full" />
@@ -263,15 +226,6 @@ export function WorkerActivityDaysCard({
                   <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-primary ring-1 ring-primary/20">
                     {t('workerActivity.dayCount', { count: data.dayCount })}
                   </span>
-                  {data.wageType === 'daily' && Number(data.dailyRate) > 0 ? (
-                    <span className="inline-flex items-center rounded-full bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold tabular-nums text-sky-800 ring-1 ring-sky-500/20 dark:text-sky-200">
-                      {t('workerActivity.dailyEstimate', {
-                        amount: formatMoney(
-                          Number(data.dailyRate) * data.openDayCount,
-                        ),
-                      })}
-                    </span>
-                  ) : null}
                 </>
               ) : showSkeleton ? (
                 <>
@@ -320,50 +274,34 @@ export function WorkerActivityDaysCard({
             </Button>
           </div>
 
-          {!showSkeleton ? (
+          {/* To'lov holati ATAYLAB yo'q: ilgari kun «To'langan / Hali
+              to'lanmagan» deb bo'yalardi, lekin belgi PULGA emas, oyning
+              MUHRLANGANIGA qarardi (qoldiq jonli, pul istalgan kuni
+              beriladi). Kalendar faqat «qaysi kunlari ishlagan» ni aytadi;
+              «qancha olishi kerak» — xodim hisobida. */}
+          {!showSkeleton && !isCurrentMonth ? (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground shadow-sm">
-                <CircleDot className="size-3 opacity-90" strokeWidth={2.5} />
-                {t('workerActivity.legendOpen')}
-                {data ? (
-                  <span className="tabular-nums opacity-90">· {openCount}</span>
-                ) : null}
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-300/80 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-600">
-                <Check className="size-3" strokeWidth={2.5} />
-                {t('workerActivity.legendClosed')}
-                {data ? (
-                  <span className="tabular-nums opacity-90">
-                    · {closedCount}
-                  </span>
-                ) : null}
-              </span>
-              {!isCurrentMonth ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 rounded-full px-2.5 text-[11px] font-semibold text-primary"
-                  onClick={goToToday}
-                >
-                  {t('workerActivity.goToToday')}
-                </Button>
-              ) : null}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 rounded-full px-2.5 text-[11px] font-semibold text-primary"
+                onClick={goToToday}
+              >
+                {t('workerActivity.goToToday')}
+              </Button>
             </div>
           ) : null}
         </div>
 
         {data?.mode === 'calendar' && !showSkeleton ? (
-          <div className="flex gap-2.5 rounded-xl bg-sky-50/80 px-3.5 py-2.5 ring-1 ring-sky-200/60 dark:bg-sky-950/30 dark:ring-sky-800/40">
-            <Info className="mt-0.5 size-3.5 shrink-0 text-sky-700 dark:text-sky-300" />
-            <p className="text-xs leading-relaxed text-sky-950/80 dark:text-sky-100/80">
-              {t('workerActivity.calendarModeHint')}
-            </p>
-          </div>
+          <InfoCallout tone="primary">
+            {t('workerActivity.calendarModeHint')}
+          </InfoCallout>
         ) : null}
 
         {showSkeleton ? (
-          <CalendarSkeleton />
+          <LoadingState bare />
         ) : isError && !data ? (
           <div className="flex flex-col items-center gap-2 rounded-2xl bg-destructive/5 px-4 py-10 text-center ring-1 ring-destructive/15">
             <p className="text-sm font-medium text-destructive">
@@ -393,7 +331,6 @@ export function WorkerActivityDaysCard({
                   }
                   const day = byDate.get(cell.date);
                   const active = Boolean(day);
-                  const closed = Boolean(day?.closed);
                   const isSelected = selected === cell.date;
                   const isToday = cell.date === today;
 
@@ -406,11 +343,7 @@ export function WorkerActivityDaysCard({
                       aria-current={isToday ? 'date' : undefined}
                       title={
                         active
-                          ? `${formatDate(cell.date)} — ${
-                              closed
-                                ? t('workerActivity.legendClosed')
-                                : t('workerActivity.legendOpen')
-                            }`
+                          ? formatDate(cell.date)
                           : isToday
                             ? t('workerActivity.todayMark')
                             : undefined
@@ -424,20 +357,11 @@ export function WorkerActivityDaysCard({
                           isToday &&
                           'font-semibold text-foreground',
                         active &&
-                          !closed &&
                           'bg-primary font-semibold text-primary-foreground hover:brightness-110',
-                        active &&
-                          closed &&
-                          'bg-slate-200 font-semibold text-slate-700 ring-1 ring-slate-300/80 hover:bg-slate-300/90 dark:bg-slate-800 dark:text-slate-100 dark:ring-slate-600',
                         // Tanlangan — o‘lcham o‘zgarmaydi, tashqi kontur
                         isSelected &&
                           active &&
-                          !closed &&
                           'z-1 font-bold ring-2 ring-primary ring-offset-2 ring-offset-background',
-                        isSelected &&
-                          active &&
-                          closed &&
-                          'z-1 font-bold ring-2 ring-slate-500 ring-offset-2 ring-offset-background dark:ring-slate-400',
                       )}
                     >
                       {/* Bugun — burchakdagi nuqta */}
@@ -446,19 +370,11 @@ export function WorkerActivityDaysCard({
                           aria-hidden
                           className={cn(
                             'absolute right-1.5 top-1.5 size-1.5 rounded-full',
-                            active && !closed
-                              ? 'bg-amber-300'
-                              : 'bg-amber-500',
+                            active ? 'bg-amber-300' : 'bg-amber-500',
                           )}
                         />
                       ) : null}
                       <span className="leading-none">{cell.dayNum}</span>
-                      {active && closed ? (
-                        <Check
-                          className="absolute bottom-1 size-2.5 opacity-70"
-                          strokeWidth={3}
-                        />
-                      ) : null}
                     </button>
                   );
                 })}
@@ -469,9 +385,7 @@ export function WorkerActivityDaysCard({
               <div
                 className={cn(
                   'animate-in fade-in-0 zoom-in-95 rounded-2xl px-4 py-3.5 duration-150',
-                  selectedDay.closed
-                    ? 'bg-slate-100/90 ring-1 ring-slate-300/70 dark:bg-slate-900/50 dark:ring-slate-700'
-                    : 'bg-linear-to-br from-primary/12 via-primary/6 to-transparent ring-1 ring-primary/25',
+                  'bg-linear-to-br from-primary/12 via-primary/6 to-transparent ring-1 ring-primary/25',
                 )}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -479,9 +393,7 @@ export function WorkerActivityDaysCard({
                     <span
                       className={cn(
                         'flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold tabular-nums shadow-sm',
-                        selectedDay.closed
-                          ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-100'
-                          : 'bg-primary text-primary-foreground',
+                        'bg-primary text-primary-foreground',
                       )}
                     >
                       {Number(selected!.slice(8, 10))}
@@ -497,23 +409,6 @@ export function WorkerActivityDaysCard({
                       ) : null}
                     </div>
                   </div>
-                  <span
-                    className={cn(
-                      'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold shadow-sm',
-                      selectedDay.closed
-                        ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                        : 'bg-primary text-primary-foreground',
-                    )}
-                  >
-                    {selectedDay.closed ? (
-                      <Check className="size-3" strokeWidth={2.5} />
-                    ) : (
-                      <CircleDot className="size-3" strokeWidth={2.5} />
-                    )}
-                    {selectedDay.closed
-                      ? t('workerActivity.legendClosed')
-                      : t('workerActivity.legendOpen')}
-                  </span>
                 </div>
                 <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">
                   {daySummary(selectedDay, t)}
@@ -556,15 +451,9 @@ export function WorkerActivityDaysCard({
                           <span
                             className={cn(
                               'relative mt-0.5 flex size-9 shrink-0 flex-col items-center justify-center rounded-xl text-[11px] font-bold tabular-nums',
-                              day.closed
-                                ? 'bg-slate-200 text-slate-700 ring-1 ring-slate-300/80 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-600'
-                                : 'bg-primary text-primary-foreground',
+                              'bg-primary text-primary-foreground',
                               isSel &&
-                                !day.closed &&
                                 'ring-2 ring-primary ring-offset-2 ring-offset-background',
-                              isSel &&
-                                day.closed &&
-                                'ring-2 ring-slate-500 ring-offset-2 ring-offset-background',
                             )}
                           >
                             {isTod ? (
@@ -572,9 +461,7 @@ export function WorkerActivityDaysCard({
                                 aria-hidden
                                 className={cn(
                                   'absolute right-1 top-1 size-1.5 rounded-full',
-                                  day.closed
-                                    ? 'bg-amber-500'
-                                    : 'bg-amber-300',
+                                  'bg-amber-300',
                                 )}
                               />
                             ) : null}
@@ -585,18 +472,6 @@ export function WorkerActivityDaysCard({
                               <p className="text-sm font-medium tracking-tight">
                                 {formatDate(day.date)}
                               </p>
-                              <span
-                                className={cn(
-                                  'inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold',
-                                  day.closed
-                                    ? 'bg-slate-100 text-slate-600 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700'
-                                    : 'bg-primary/10 text-primary ring-1 ring-primary/20',
-                                )}
-                              >
-                                {day.closed
-                                  ? t('workerActivity.legendClosed')
-                                  : t('workerActivity.legendOpen')}
-                              </span>
                             </div>
                             <p className="text-xs text-muted-foreground">
                               {daySummary(day, t)}

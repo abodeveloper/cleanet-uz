@@ -12,6 +12,8 @@ export const createUserSchema = z.object({
   phone: phoneSchema,
   password: passwordSchema,
   role: z.enum(['operator', 'manager', 'cashier', 'driver', 'on_site_washer', 'washer', 'packager', 'company_admin']),
+  /** Ishga kirgan kun — asosiy maosh shu kundan (tizimga kiritilgan kundan emas). */
+  startedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Sanani tanlang'),
 });
 
 export type CreateUserFormData = z.infer<typeof createUserSchema>;

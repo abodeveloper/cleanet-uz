@@ -74,6 +74,21 @@ export const STAFF_PENALTY_CATALOG: PenaltyTypeDef[] = [
     source: 'manual',
     applicableRoles: [...COMPANY_ASSIGNABLE_ROLES],
   },
+  {
+    id: StaffPenaltyType.REWASH_PAY_BACK,
+    source: 'system',
+    applicableRoles: [
+      UserRole.WASHER,
+      UserRole.PACKAGER,
+      UserRole.ON_SITE_WASHER,
+      UserRole.MANAGER,
+    ],
+  },
+  {
+    id: StaffPenaltyType.INCENTIVE_REVOKED,
+    source: 'system',
+    applicableRoles: [UserRole.WASHER, UserRole.MANAGER],
+  },
 ];
 
 const BY_ID = new Map(STAFF_PENALTY_CATALOG.map((d) => [d.id, d]));

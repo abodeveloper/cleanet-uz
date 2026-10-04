@@ -24,6 +24,8 @@ type Props = {
    * Onlayn havola allaqachon ochiq — faqat naqd forma (QR yaratish takrorlanmasin).
    */
   cashOnly?: boolean;
+  /** Mijoz raqami — Click havolasini SMS bilan to'g'ridan-to'g'ri unga. */
+  customerPhone?: string | null;
 };
 
 function AdvanceSectionCard({
@@ -65,6 +67,7 @@ export function AdvanceCollectFields({
   cashHandoverHint,
   sessionKey,
   cashOnly = false,
+  customerPhone,
 }: Props) {
   const { t } = useTranslation();
   const { data: branding } = useCompanyBranding();
@@ -141,6 +144,7 @@ export function AdvanceCollectFields({
             disabled={disabled}
             simple
             embedded
+            customerPhone={customerPhone}
           />
         </AdvanceSectionCard>
 

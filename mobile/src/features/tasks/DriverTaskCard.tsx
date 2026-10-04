@@ -621,6 +621,7 @@ export function DriverTaskCard({
           {task.pendingOnlineAdvance?.paymentUrl ? (
             <PendingClickPayRow
               orderId={task.id}
+              customerPhone={task.customer?.phoneNumber}
               paymentId={task.pendingOnlineAdvance.id}
               paymentUrl={task.pendingOnlineAdvance.paymentUrl}
               amount={task.pendingOnlineAdvance.amount}
@@ -630,6 +631,7 @@ export function DriverTaskCard({
           {task.pendingOnlinePayment?.paymentUrl ? (
             <PendingClickPayRow
               orderId={task.id}
+              customerPhone={task.customer?.phoneNumber}
               paymentId={task.pendingOnlinePayment.id}
               paymentUrl={task.pendingOnlinePayment.paymentUrl}
               amount={task.pendingOnlinePayment.amount}
@@ -988,6 +990,7 @@ export function DriverTaskCard({
         loading={completeDelivery.isPending}
         orderId={task.id}
         existingOnlinePayment={task.pendingOnlinePayment}
+        customerPhone={task.customer?.phoneNumber}
         onSubmit={(payment) =>
           completeDelivery.mutate(
             { orderId: task.id, payment },

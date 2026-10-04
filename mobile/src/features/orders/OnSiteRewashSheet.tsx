@@ -1,3 +1,4 @@
+import { REWASH_CATEGORIES } from '@/modules/orders/rewash-categories';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useOrderFormData, useRequestOnSiteRewash } from '@/modules/orders';
@@ -147,9 +148,7 @@ export function OnSiteRewashSheet({
         label={t('tasks.rewashReturn.categoryLabel')}
         value={category}
         onChange={setCategory}
-        options={Object.entries(labels.rewashCategories).map(
-          ([value, label]) => ({ value, label }),
-        )}
+        options={REWASH_CATEGORIES.map((v) => ({ value: v, label: labels.rewashCategories[v] ?? v }))}
         required
       />
 

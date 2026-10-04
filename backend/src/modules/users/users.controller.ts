@@ -21,13 +21,22 @@ import { extractRequestMeta } from '../../common/utils/request-meta.util';
 import { CreateUserDto, UpdateUserDto } from './dto/user.dto';
 import { UsersListQueryDto } from './dto/users-list-query.dto';
 import { UsersService } from './users.service';
+import { EmploymentService } from './employment.service';
+import {
+  RehireDto,
+  TerminateEmploymentDto,
+  UpdateEmploymentPeriodDto,
+} from './dto/employment.dto';
 
 @ApiTags('Xodimlar')
 @ApiBearerAuth()
 @Controller('users')
 @UseGuards(RolesGuard)
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly employmentService: EmploymentService,
+  ) {}
 
   @Get()
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR)
@@ -36,10 +45,69 @@ export class UsersController {
     return this.usersService.findAll(query);
   }
 
+  // Xodim kartasi: kassir (hisob + natija) va menejer (natija) ham ochadi.
+  // Menejer pulni ko'rmaydi — maosh maydoni javobdan olib tashlanadi.
   @Get(':id')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER, UserRole.MANAGER)
+  async findOne(@Param('id') id: string, @CurrentUser() actor: AuthUser) {
+    const user = await this.usersService.findOne(id);
+    if (actor.role === UserRole.MANAGER) {
+      const { monthlySalary: _salary, ...rest } = user as typeof user & {
+        monthlySalary?: unknown;
+      };
+      return rest;
+    }
+    return user;
+  }
+
+  @Get(':id/employment')
   @Roles(UserRole.COMPANY_ADMIN)
-  findOne(@Param('id') id: string) {
-    return this.usersService.findOne(id);
+  @ApiOperation({ summary: 'Ish davrlari (asosiy maosh shu kunlarda)' })
+  employment(@Param('id') id: string) {
+    return this.employmentService.list(id);
+  }
+
+  @Post(':id/employment/terminate')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: "Ishdan bo'shatish — oxirgi ish kuni bilan" })
+  terminate(
+    @Param('id') id: string,
+    @Body() dto: TerminateEmploymentDto,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ) {
+    return this.employmentService.terminate(id, dto, user, extractRequestMeta(req));
+  }
+
+  @Post(':id/employment/rehire')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Qayta ishga olish — yangi ish davri' })
+  rehire(
+    @Param('id') id: string,
+    @Body() dto: RehireDto,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ) {
+    return this.employmentService.rehire(id, dto, user, extractRequestMeta(req));
+  }
+
+  @Patch(':id/employment/:periodId')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Ish davri sanasini tuzatish' })
+  updateEmployment(
+    @Param('id') id: string,
+    @Param('periodId') periodId: string,
+    @Body() dto: UpdateEmploymentPeriodDto,
+    @CurrentUser() user: AuthUser,
+    @Req() req: Request,
+  ) {
+    return this.employmentService.updatePeriod(
+      id,
+      periodId,
+      dto,
+      user,
+      extractRequestMeta(req),
+    );
   }
 
   @Post()

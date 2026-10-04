@@ -18,7 +18,9 @@ import {
   Max,
   ValidateIf,
   ValidateNested,
+  Matches,
 } from 'class-validator';
+import { RATE_EFFECTIVE_PATTERN } from '../rate-change/rate-change-rules';
 import {
   PayoutRhythm,
   PayrollPaymentType,
@@ -26,7 +28,6 @@ import {
   StaffPenaltyType,
 } from '../../../common/enums';
 import {
-  PayModel,
   RewashPenaltyMode,
   SELECTABLE_REWASH_MODES,
 } from '../../../entities/payroll-settings.entity';
@@ -34,35 +35,12 @@ import { WageType } from '../../../entities/compensation-plan.entity';
 import { PayGroup } from '../../../entities/payroll.entity';
 import { PayrollAdjustmentType } from '../../../entities/payroll-adjustment.entity';
 
+/**
+ * Sex ishi (yuvish/qadoqlash/joyida yuvish) — FAQAT birlik tarifi
+ * (xizmatdagi `washer_rate` va h.k.). «Narx ulushi» (foiz) modeli olib
+ * tashlangan: `payModel` va `*Percent` maydonlari endi qabul qilinmaydi.
+ */
 export class UpdatePayrollSettingsDto {
-  @ApiPropertyOptional({ enum: PayModel })
-  @IsOptional()
-  @IsEnum(PayModel)
-  payModel?: PayModel;
-
-  @ApiPropertyOptional({ description: 'Foiz modeli: yuvuvchi ulushi (%)' })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(0)
-  washerPercent?: number;
-
-  @ApiPropertyOptional({ description: 'Foiz modeli: qadoqlovchi ulushi (%)' })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(0)
-  packagerPercent?: number;
-
-  @ApiPropertyOptional({
-    description: 'Foiz modeli: joyida yuvuvchi ulushi (%)',
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(0)
-  onSiteWasherPercent?: number;
-
   @ApiPropertyOptional({
     description: 'Haydovchi: olib kelish (pickup) foizi (%)',
   })
@@ -80,6 +58,24 @@ export class UpdatePayrollSettingsDto {
   @IsNumber()
   @Min(0)
   driverDeliveryPercent?: number;
+
+  @ApiPropertyOptional({
+    description: "Haydovchi: har olib kelish safari uchun qat'iy summa (so'm)",
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  driverPickupFee?: number;
+
+  @ApiPropertyOptional({
+    description: "Haydovchi: har yetkazish safari uchun qat'iy summa (so'm)",
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  driverDeliveryFee?: number;
 
   @ApiPropertyOptional({
     description: 'Operator: buyurtma summasidan komissiya (%)',
@@ -136,11 +132,12 @@ export class UpdatePayrollSettingsDto {
 
   @ApiPropertyOptional({
     enum: SELECTABLE_PAYOUT_RHYTHMS,
-    description: "«Faqat ish» xodimlariga pul qachon beriladi (maosh turiga qarab qoldirilganlar)",
+    description:
+      "Ish bo'yicha haq qachon beriladi — hamma xodim uchun (asosiy maosh o'z turiga qarab)",
   })
   @IsOptional()
   @IsIn(SELECTABLE_PAYOUT_RHYTHMS)
-  workOnlyPayoutRhythm?: PayoutRhythm;
+  workPayoutRhythm?: PayoutRhythm;
 
   @ApiPropertyOptional({
     description: 'Qayta yuvish jarimasi usuli (kompaniya)',
@@ -180,7 +177,8 @@ export class UpdatePayrollSettingsDto {
 
   /** @deprecated Jarima qoidasi emas — hisobotdagi ko'rsatkich. */
   @ApiPropertyOptional({
-    description: 'Eskirgan: qaytarish foizi chegarasi (jarimaga ta’sir qilmaydi)',
+    description:
+      'Eskirgan: qaytarish foizi chegarasi (jarimaga ta’sir qilmaydi)',
   })
   @IsOptional()
   @Type(() => Number)
@@ -209,6 +207,18 @@ export class UpdatePayrollSettingsDto {
   @Min(0)
   @Max(100)
   rewashSplitClientWasherPercent?: number;
+
+  /**
+   * Ish tarifi QACHONDAN amal qiladi: `now` | `tomorrow` | `YYYY-MM-DD`.
+   * Berilmasa — ertadan (`resolveRateEffective`).
+   */
+  @ApiPropertyOptional({
+    description: 'Ish tarifi qachondan: now | tomorrow | YYYY-MM-DD',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(RATE_EFFECTIVE_PATTERN)
+  rateEffectiveFrom?: string;
 }
 
 /** Bitta xizmatning ishchi tarifi (birligi xizmatning unitType'idan olinadi). */
@@ -248,6 +258,18 @@ export class UpdateServiceRatesDto {
   @ValidateNested({ each: true })
   @Type(() => ServiceWorkerRateDto)
   rates: ServiceWorkerRateDto[];
+
+  /**
+   * Ish tarifi QACHONDAN amal qiladi: `now` | `tomorrow` | `YYYY-MM-DD`.
+   * Berilmasa — ertadan (`resolveRateEffective`).
+   */
+  @ApiPropertyOptional({
+    description: 'Ish tarifi qachondan: now | tomorrow | YYYY-MM-DD',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(RATE_EFFECTIVE_PATTERN)
+  rateEffectiveFrom?: string;
 }
 
 /** Xodimning bitta xizmat uchun shaxsiy birlik stavkasi. */
@@ -306,15 +328,9 @@ export class UpdateCompensationPlanDto {
   @IsBoolean()
   workRatesEnabled?: boolean;
 
-  @ApiPropertyOptional({ enum: PayModel })
-  @IsOptional()
-  @IsEnum(PayModel)
-  payModel?: PayModel | null;
-
   @ApiPropertyOptional({
     type: [WorkerServiceRateOverrideDto],
-    description:
-      'inheritRates=false va per_unit: xizmat bo‘yicha shaxsiy stavkalar',
+    description: 'inheritRates=false: xizmat bo‘yicha shaxsiy stavkalar',
   })
   @IsOptional()
   @IsArray()
@@ -322,13 +338,6 @@ export class UpdateCompensationPlanDto {
   @ValidateNested({ each: true })
   @Type(() => WorkerServiceRateOverrideDto)
   serviceRateOverrides?: WorkerServiceRateOverrideDto[];
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(0)
-  percent?: number;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -343,6 +352,24 @@ export class UpdateCompensationPlanDto {
   @IsNumber()
   @Min(0)
   driverDeliveryPercent?: number;
+
+  @ApiPropertyOptional({
+    description: "Haydovchi: har olib kelish safari uchun qat'iy summa (so'm)",
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  driverPickupFee?: number;
+
+  @ApiPropertyOptional({
+    description: "Haydovchi: har yetkazish safari uchun qat'iy summa (so'm)",
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  driverDeliveryFee?: number;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -374,7 +401,7 @@ export class UpdateCompensationPlanDto {
    * ESKI tarifda qoldiradi.
    */
   @ApiPropertyOptional({
-    description: "Asosiy haq qaysi kundan amal qiladi (YYYY-MM-DD)",
+    description: 'Asosiy haq qaysi kundan amal qiladi (YYYY-MM-DD)',
   })
   @IsOptional()
   @IsISO8601()
@@ -385,6 +412,18 @@ export class UpdateCompensationPlanDto {
   @IsString()
   @MaxLength(300)
   baseRateNote?: string;
+
+  /**
+   * Ish tarifi QACHONDAN amal qiladi: `now` | `tomorrow` | `YYYY-MM-DD`.
+   * Berilmasa — ertadan (`resolveRateEffective`).
+   */
+  @ApiPropertyOptional({
+    description: 'Ish tarifi qachondan: now | tomorrow | YYYY-MM-DD',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(RATE_EFFECTIVE_PATTERN)
+  rateEffectiveFrom?: string;
 }
 
 /** Mukofot/jarimani bekor qilish (storno) — sabab majburiy. */

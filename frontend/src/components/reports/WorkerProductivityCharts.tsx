@@ -63,6 +63,8 @@ interface WorkerProductivityChartsProps {
   workerId?: string | 'me';
   range?: DateRangeParams;
   linkOrders?: boolean;
+  /** Pul ko'rsatkichlari — xodimning o'z «Natijalarim → Statistika» sahifasida yo'q (pul «Hisobim» da). */
+  withPay?: boolean;
 }
 
 function useUnitSeries(
@@ -92,6 +94,7 @@ export function WorkerProductivityCharts({
   workerId,
   range,
   linkOrders = true,
+  withPay = true,
 }: WorkerProductivityChartsProps) {
   const { t } = useTranslation();
   const { formatDate } = useFormatDate();
@@ -238,7 +241,6 @@ export function WorkerProductivityCharts({
       <div className="grid gap-4 lg:grid-cols-2">
         <ChartCard
           title={t('reports.workforce.productivity')}
-          subtitle={t('reports.workforce.itemsPerDay')}
         >
           {countTrend.some((p) => p.value > 0) ? (
             <TrendChart
@@ -252,7 +254,7 @@ export function WorkerProductivityCharts({
           )}
         </ChartCard>
 
-        {showMeasures ? (
+        {showMeasures && withPay ? (
           <ChartCard
             title={t('myReports.dailyEarnedTitle')}
             subtitle={t('myReports.dailyEarnedSub', {

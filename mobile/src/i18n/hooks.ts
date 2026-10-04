@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import {
   formatDateValue,
+  formatMonthYear,
   formatTimeValue,
   relativeTime,
 } from '~/lib/format-date';
@@ -22,6 +23,18 @@ export function useFormatDate() {
     [locale],
   );
 
+  /** Aniq sana (ulashilgan renderer uchun ham — `render-notification.ts`). */
+  const formatDateAbsolute = useCallback(
+    (value: string | number | Date) =>
+      formatDateValue(value, locale, { absolute: true }),
+    [locale],
+  );
+
+  const formatMonth = useCallback(
+    (year: number, monthIndex: number) => formatMonthYear(year, monthIndex, locale),
+    [locale],
+  );
+
   const formatTime = useCallback(
     (value: string | number | Date) => formatTimeValue(value, locale),
     [locale],
@@ -32,7 +45,15 @@ export function useFormatDate() {
     [t, locale],
   );
 
-  return { formatDate, formatDateTime, formatTime, formatRelative, locale };
+  return {
+    formatDate,
+    formatDateAbsolute,
+    formatDateTime,
+    formatMonth,
+    formatTime,
+    formatRelative,
+    locale,
+  };
 }
 
 /**
@@ -154,7 +175,9 @@ export function useLabels() {
       } as Record<string, string>,
       rewashCategories: {
         stain: t('rewashCategories.stain'),
+        dust: t('rewashCategories.dust'),
         odor: t('rewashCategories.odor'),
+        residue: t('rewashCategories.residue'),
         incomplete: t('rewashCategories.incomplete'),
         color: t('rewashCategories.color'),
         damage: t('rewashCategories.damage'),

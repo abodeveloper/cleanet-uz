@@ -31,6 +31,16 @@ import {
 import { formatMoney } from '@/lib/utils';
 import { useTranslation, useFormatDate } from '@/i18n';
 import { useLabels } from '@/i18n/useLabels';
+import { toNumberValue } from '@/lib/number-format';
+import {
+  DEFAULT_RATE_EFFECTIVE,
+  isNumberReduced,
+  rateEffectiveValue,
+  type RateEffectiveState,
+  useRateCorrectable,
+} from '@/modules/payroll';
+import { RateEffectivePicker } from '@/components/payroll/RateEffectivePicker';
+import { useRateChangeToast } from '@/components/payroll/PendingRateChanges';
 
 /** 0 tarif «belgilanmagan» degani — formada bo'sh ko'rsatiladi. */
 function rateFieldValue(rate: string) {
@@ -95,6 +105,12 @@ export function ServicesPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [editingId, setEditingId] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Service | null>(null);
+  // Xodim tarifi o'zgarsa — QACHONDAN amal qiladi (`RateEffectivePicker`).
+  const [editingService, setEditingService] = useState<Service | null>(null);
+  const [effective, setEffective] = useState<RateEffectiveState>(
+    DEFAULT_RATE_EFFECTIVE,
+  );
+  const rateToast = useRateChangeToast();
 
   const createService = useCreateService();
   const updateService = useUpdateService(editingId);
@@ -137,6 +153,26 @@ export function ServicesPage() {
     control: editForm.control,
     name: 'fulfillmentScope',
   });
+  const editRates = useWatch({
+    control: editForm.control,
+    name: ['washerRate', 'packagerRate', 'onSiteWasherRate'],
+  });
+  const savedRates = editingService
+    ? [
+        editingService.washerRate,
+        editingService.packagerRate,
+        editingService.onSiteWasherRate,
+      ].map((v) => Number(v) || 0)
+    : [0, 0, 0];
+  const nextRates = editRates.map((v) => toNumberValue(v ?? '') ?? 0);
+  const editRateChanged =
+    !!editingService && nextRates.some((v, i) => v !== savedRates[i]);
+  const editRateReduced =
+    !!editingService &&
+    nextRates.some((v, i) => isNumberReduced(savedRates[i], v));
+  const editRateCorrectable =
+    useRateCorrectable('service_rates', { enabled: editRateReduced }).data ??
+    false;
 
   const statusOptions = [
     { value: 'true', label: t('common.status.active') },
@@ -164,6 +200,8 @@ export function ServicesPage() {
 
   const openEdit = (service: Service) => {
     setEditingId(service.id);
+    setEditingService(service);
+    setEffective(DEFAULT_RATE_EFFECTIVE);
     editForm.reset({
       name: service.name,
       pricePerUnit: String(service.pricePerUnit),
@@ -184,7 +222,11 @@ export function ServicesPage() {
   };
 
   const handleEdit = async (data: UpdateServiceFormData) => {
-    await updateService.mutateAsync(data);
+    const res = await updateService.mutateAsync({
+      ...data,
+      rateEffectiveFrom: rateEffectiveValue(effective),
+    });
+    rateToast(res.rateChange);
     setEditOpen(false);
     setEditingId('');
   };
@@ -539,6 +581,14 @@ export function ServicesPage() {
               label={t('roles.on_site_washer')}
               hint={`so'm/${serviceUnits[editUnit] ?? editUnit}`}
               money
+            />
+          ) : null}
+          {editRateChanged ? (
+            <RateEffectivePicker
+              value={effective}
+              onChange={setEffective}
+              reduction={editRateReduced}
+              correctable={editRateCorrectable}
             />
           ) : null}
         </FormSection>

@@ -16,6 +16,8 @@ export type GeminiGenerateInput = {
   userText: string;
   /** Oldingi suhbat (ixtiyoriy) — multi-turn kontekst uchun. */
   history?: GeminiTurn[];
+  /** generateJson: Gemini tuzilmali chiqish sxemasi (OpenAPI to‘plami). */
+  responseSchema?: Record<string, unknown>;
 };
 
 export type GeminiGenerateResult = {
@@ -40,17 +42,18 @@ type GeminiErrorBody = {
 
 /** Static zaxira — faqat listModels bo‘sh qaytsa. */
 const STATIC_FALLBACK_MODELS = [
-  'gemini-2.0-flash',
-  'gemini-2.0-flash-lite',
-  'gemini-1.5-flash',
-  'gemini-1.5-flash-8b',
-  'gemini-1.5-flash-latest',
+  'gemini-3.6-flash',
+  'gemini-3.1-flash-lite',
   'gemini-flash-latest',
   'gemini-flash-lite-latest',
 ] as const;
 
-/** Embedding modeli — semantik qidiruv uchun. */
-const EMBEDDING_MODEL = 'text-embedding-004';
+/**
+ * Embedding modeli — semantik qidiruv uchun. `gemini-embedding-2` `taskType`
+ * ni qabul qilmaydi (vazifa matn prefiksi bilan beriladi), shuning uchun
+ * `taskType` bilan ishlaydigan 001 tanlangan.
+ */
+const EMBEDDING_MODEL = 'gemini-embedding-001';
 
 /** Tarmoq kutish chegaralari (ms) — osilib qolgan so‘rov UI ni bloklamasin. */
 const TIMEOUT_LIST_MODELS = 8_000;
@@ -418,6 +421,9 @@ export class GeminiClient {
             temperature: 0.1,
             maxOutputTokens: 512,
             responseMimeType: 'application/json',
+            ...(input.responseSchema
+              ? { responseSchema: input.responseSchema }
+              : {}),
           },
         }),
       });
@@ -476,9 +482,19 @@ export class GeminiClient {
       .sort((a, b) => b.score - a.score)
       .map((x) => x.name);
 
+    // Sozlangan model Google ro‘yxatida yo‘q bo‘lsa (o‘chirilgan model bazada
+    // qolgan) — uni sinamaymiz: har so‘rov 404 bilan urinish va vaqt yeyardi.
+    const preferredListed =
+      available.length === 0 || available.includes(preferred);
+    if (!preferredListed) {
+      this.logger.warn(
+        `Gemini: sozlangan "${preferred}" kalit ro‘yxatida yo‘q — o‘tkazib yuborildi`,
+      );
+    }
+
     // Prefer: configured → high-score available → rest available (cap) → static
     const list = [
-      preferred,
+      ...(preferredListed ? [preferred] : []),
       ...scored,
       ...available.slice(0, 12),
       ...STATIC_FALLBACK_MODELS,

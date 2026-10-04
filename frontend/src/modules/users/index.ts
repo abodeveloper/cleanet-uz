@@ -8,5 +8,10 @@ export {
   useDeleteUser,
   useToggleUserActive,
   useOperatorOptions,
+  useEmployment,
+  useTerminateEmployment,
+  useRehire,
+  useUpdateEmploymentPeriod,
 } from './hooks/useUsers';
+export * from './employment';
 export { formatPresenceLabel } from './utils/presence';

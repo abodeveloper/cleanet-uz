@@ -5,6 +5,12 @@ import type {
   UpdateServiceFormData,
 } from '../schemas/service.schema';
 import type { Service } from '../types/service.types';
+import type { RateChangeOutcome } from '../../payroll/rate-changes';
+
+/** Tahrir + xodim tarifi qachondan amal qilishi (`now` | `tomorrow` | sana). */
+export type UpdateServiceInput = UpdateServiceFormData & {
+  rateEffectiveFrom?: string;
+};
 
 export const servicesApi = {
   getById: (id: string) =>
@@ -23,9 +29,9 @@ export const servicesApi = {
       })
       .then((r) => r.data),
 
-  update: (id: string, data: UpdateServiceFormData) =>
+  update: (id: string, data: UpdateServiceInput) =>
     api
-      .patch<Service>(`/services/${id}`, {
+      .patch<Service & { rateChange?: RateChangeOutcome | null }>(`/services/${id}`, {
         name: data.name,
         pricePerUnit: toNumberValue(data.pricePerUnit) ?? 0,
         unitType: data.unitType,
@@ -34,6 +40,10 @@ export const servicesApi = {
         packagerRate: toNumberValue(data.packagerRate ?? '') ?? 0,
         onSiteWasherRate: toNumberValue(data.onSiteWasherRate ?? '') ?? 0,
         isActive: data.isActive === 'true',
+        // Xodim tarifi qachondan amal qiladi (`modules/payroll/rate-changes.ts`).
+        ...(data.rateEffectiveFrom
+          ? { rateEffectiveFrom: data.rateEffectiveFrom }
+          : {}),
       })
       .then((r) => r.data),
 

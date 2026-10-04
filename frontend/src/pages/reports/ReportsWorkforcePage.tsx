@@ -1020,7 +1020,7 @@ function RoleSection({
                         key={r.workerId}
                         className="group cursor-pointer"
                         onClick={() =>
-                          navigate(`/reports/workforce/${r.workerId}`)
+                          navigate(`/users/${r.workerId}?tab=results`)
                         }
                       >
                         <TableCell>

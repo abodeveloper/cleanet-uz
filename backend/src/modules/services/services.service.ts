@@ -23,6 +23,11 @@ import { ServicesListQueryDto } from './dto/services-list-query.dto';
 import { Service } from '../../entities/service.entity';
 import { OrderItem } from '../../entities/order-item.entity';
 import { CreateServiceDto, UpdateServiceDto } from './dto/service.dto';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
+import {
+  PayRateChangeService,
+  type RateChangeOutcome,
+} from '../payroll/rate-change/pay-rate-change.service';
 
 @Injectable()
 export class ServicesService {
@@ -31,6 +36,7 @@ export class ServicesService {
     private readonly serviceRepo: Repository<Service>,
     private readonly tenantService: TenantService,
     private readonly domainAudit: DomainAuditService,
+    private readonly rateChanges: PayRateChangeService,
   ) {}
 
   private serviceSnapshot(service: Service): Record<string, unknown> {
@@ -130,35 +136,55 @@ export class ServicesService {
     return saved;
   }
 
-  async update(id: string, dto: UpdateServiceDto) {
+  async update(id: string, dto: UpdateServiceDto, actor: AuthUser) {
     const service = await this.findOne(id);
-    const before = this.serviceSnapshot(service);
+
+    // Xodim tarifi (yuvuvchi/qadoqlovchi/joyida) bu yerda YOZILMAYDI —
+    // u «qachondan» ga bo'ysunadi va tarifi o'zgargan xodimga xabar
+    // boradi. Ilgari shu yerda to'g'ridan-to'g'ri yozilar va ish haqi
+    // sozlamasidagi jadvaldan farqli ravishda hech kim bilmay qolardi.
+    // Qolgan maydonlardan OLDIN: pasaytirish rad etilsa forma yarim
+    // saqlanib qolmasin.
+    let rateChange: RateChangeOutcome | null = null;
+    if (
+      dto.washerRate !== undefined ||
+      dto.packagerRate !== undefined ||
+      dto.onSiteWasherRate !== undefined
+    ) {
+      rateChange = await this.rateChanges.changeServiceRates(
+        [
+          {
+            serviceId: service.id,
+            washerRate: dto.washerRate,
+            packagerRate: dto.packagerRate,
+            onSiteWasherRate: dto.onSiteWasherRate,
+          },
+        ],
+        dto.rateEffectiveFrom,
+        actor,
+      );
+    }
+
+    // Tarif «hozirdan» qo'llangan bo'lsa ustun yangilangan — qaytadan o'qiladi.
+    const fresh = await this.findOne(id);
+    const before = this.serviceSnapshot(fresh);
     if (dto.pricePerUnit !== undefined) {
-      service.pricePerUnit = dto.pricePerUnit.toString();
+      fresh.pricePerUnit = dto.pricePerUnit.toString();
     }
-    if (dto.washerRate !== undefined) {
-      service.washerRate = dto.washerRate.toString();
-    }
-    if (dto.packagerRate !== undefined) {
-      service.packagerRate = dto.packagerRate.toString();
-    }
-    if (dto.onSiteWasherRate !== undefined) {
-      service.onSiteWasherRate = dto.onSiteWasherRate.toString();
-    }
-    Object.assign(service, {
-      name: dto.name ?? service.name,
-      unitType: dto.unitType ?? service.unitType,
-      fulfillmentScope: dto.fulfillmentScope ?? service.fulfillmentScope,
-      isActive: dto.isActive ?? service.isActive,
+    Object.assign(fresh, {
+      name: dto.name ?? fresh.name,
+      unitType: dto.unitType ?? fresh.unitType,
+      fulfillmentScope: dto.fulfillmentScope ?? fresh.fulfillmentScope,
+      isActive: dto.isActive ?? fresh.isActive,
     });
-    const saved = await this.serviceRepo.save(service);
+    const saved = await this.serviceRepo.save(fresh);
     await this.domainAudit.record({
       entityType: DomainAuditEntityType.SERVICE,
       entityId: saved.id,
       action: DomainAuditAction.UPDATE,
       snapshot: { before, after: this.serviceSnapshot(saved) },
     });
-    return saved;
+    return { ...saved, rateChange };
   }
 
   async remove(id: string) {

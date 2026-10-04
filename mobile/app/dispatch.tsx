@@ -465,6 +465,7 @@ function DispatchOrderCard({
         title={t("tasks.operator.customerCollectPaymentTitle")}
         orderId={order.id}
         existingOnlinePayment={order.pendingOnlinePayment}
+        customerPhone={order.customer?.phoneNumber}
         onSubmit={(data: CompletePaymentFormData) =>
           confirmCustomerCollect.mutate(data, {
             onSuccess: () => setPaymentOpen(false),

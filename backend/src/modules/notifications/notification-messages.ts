@@ -190,6 +190,26 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   // bajaruvchi varianti ketadi.
   'loss_case_overdue',
   'payroll_closed_auto',
+  // Ish tarifi / asosiy maosh o'zgardi — tarifi o'zgargan xodimning O'ZIGA.
+  'pay_rate_changed',
+  'rewash_charged',
+  'rewash_charged_free',
+  'rewash_charged_pay_only',
+  'rewash_rule_changed',
+  'rewash_rule_cancelled',
+  'pay_rate_cancelled',
+  'pay_base_changed',
+  // Rag'bat qoidalari — qoida o'zgarishi, jamoa pog'onaga yetdi, kun natijasi.
+  'incentive_rule_created',
+  'incentive_rule_changed',
+  'incentive_rule_paused',
+  'incentive_rule_resumed',
+  'incentive_rule_cancelled',
+  'incentive_team_reached',
+  'incentive_goal_reached',
+  'incentive_awarded',
+  'incentive_missed',
+  'incentive_cancelled',
   'loss_case_resolved',
   'loss_case_reopened',
 ] as const;

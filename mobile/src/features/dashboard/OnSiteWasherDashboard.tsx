@@ -18,10 +18,10 @@ import {
 } from '~/components/ui';
 import { AttentionRow } from '~/features/dashboard/AttentionRow';
 import { SectionLabel } from '~/features/dashboard/HeroActionCard';
-import { MyStatsSection } from '~/features/dashboard/MyStatsSection';
 import { TasksHero } from '~/features/dashboard/TasksHero';
 import { useTranslation } from '~/i18n';
 import { formatMoney, formatNumber } from '~/lib/format';
+import { MyTodayCard } from '~/features/dashboard/MyTodayCard';
 
 /** Joyida yuvuvchi — bosqichlar bo'yicha navbat va topshirilmagan naqd. */
 export function OnSiteWasherDashboard() {
@@ -42,6 +42,8 @@ export function OnSiteWasherDashboard() {
         icon={WashingMachine}
         actionKey="dashboard.action.myTasks"
       />
+      {/* Rag'bat rejasi / maqsadi — faol qoida bo'lmasa chizilmaydi. */}
+      <MyTodayCard />
 
       {pendingCashCount > 0 ? (
         <View className="gap-2">
@@ -104,8 +106,6 @@ export function OnSiteWasherDashboard() {
           />
         </MetricGrid>
       </View>
-
-      <MyStatsSection />
     </View>
   );
 }

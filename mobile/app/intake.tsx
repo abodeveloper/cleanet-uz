@@ -1,3 +1,4 @@
+import { REWASH_CATEGORIES } from '@/modules/orders/rewash-categories';
 import { useRouter } from "expo-router";
 import { Banknote, Inbox, Package } from "lucide-react-native";
 import { useEffect, useState } from "react";
@@ -431,9 +432,7 @@ function IntakeCard({ order }: { order: IntakeOrder }) {
                 label={t("tasks.rewashReturn.categoryLabel")}
                 value={category}
                 onChange={setCategory}
-                options={Object.entries(labels.rewashCategories).map(
-                  ([value, label]) => ({ value, label }),
-                )}
+                options={REWASH_CATEGORIES.map((v) => ({ value: v, label: labels.rewashCategories[v] ?? v }))}
               />
             ) : null}
 

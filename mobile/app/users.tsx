@@ -15,6 +15,7 @@ import {
   Badge,
   Button,
   Card,
+  DateField,
   Fab,
   FilterBar,
   InfiniteList,
@@ -30,6 +31,7 @@ import {
 } from '~/components/ui';
 import { useLabels, useFormatDate, useTranslation } from '~/i18n';
 import { formatMoney } from '~/lib/format';
+import { pickedDayKey } from '~/lib/format-date';
 import { useInfiniteList } from '~/lib/use-infinite-list';
 import { useListFilters } from '~/lib/use-list-filters';
 
@@ -189,13 +191,16 @@ function UserCard({
             {user.phone}
           </Text>
         </View>
+        {/* Ishdan ketgani bloklanganidan ALOHIDA (web bilan bir xil). */}
         <Badge
           label={
-            user.isActive
-              ? t('users.accountStatus.open')
-              : t('users.accountStatus.blocked')
+            user.leftOn
+              ? t('users.employment.leftBadge')
+              : user.isActive
+                ? t('users.accountStatus.open')
+                : t('users.accountStatus.blocked')
           }
-          tone={user.isActive ? 'success' : 'neutral'}
+          tone={user.isActive && !user.leftOn ? 'success' : 'neutral'}
         />
       </View>
 
@@ -251,6 +256,8 @@ function CreateUserSheet({
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('washer');
+  // Ishga kirgan kun — asosiy maosh shu kundan (tizimga kiritilgan kundan emas).
+  const [startedOn, setStartedOn] = useState(new Date());
 
   useEffect(() => {
     if (!visible) return;
@@ -258,6 +265,7 @@ function CreateUserSheet({
     setPhone('');
     setPassword('');
     setRole('washer');
+    setStartedOn(new Date());
   }, [visible]);
 
   return (
@@ -296,6 +304,12 @@ function CreateUserSheet({
           label: labels.roles[option.value] ?? option.label,
         }))}
       />
+      <DateField
+        label={t('users.employment.startedOn')}
+        hint={t('users.employment.startedOnHint')}
+        value={startedOn}
+        onChange={setStartedOn}
+      />
 
       <Button
         label={t('common.actions.save')}
@@ -313,6 +327,7 @@ function CreateUserSheet({
               phone,
               password,
               role: role as (typeof CREATABLE_ROLES)[number]['value'],
+              startedOn: pickedDayKey(startedOn),
             },
             {
               onSuccess: (created) => onCreated(created.id),

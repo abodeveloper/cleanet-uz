@@ -99,7 +99,9 @@ export function useLabels() {
       } as Record<string, string>,
       rewashCategories: {
         stain: t('rewashCategories.stain'),
+        dust: t('rewashCategories.dust'),
         odor: t('rewashCategories.odor'),
+        residue: t('rewashCategories.residue'),
         incomplete: t('rewashCategories.incomplete'),
         color: t('rewashCategories.color'),
         damage: t('rewashCategories.damage'),

@@ -98,6 +98,8 @@ export const OPS_TOPICS_BY_ACTIVITY: Record<
   [OrderActivityType.STORAGE_REQUESTED]: ['queues'],
   [OrderActivityType.RETURNED_FROM_DELIVERY]: ['logistics', 'queues'],
   [OrderActivityType.RETURNED_FOR_REWASH]: ['workshop', 'queues'],
+  // Pul haqidagi hodisa — navbat/doskalarni yangilashga sabab yo'q.
+  [OrderActivityType.REWASH_CHARGED]: [],
   [OrderActivityType.INTAKE_PENDING]: ['logistics', 'queues'],
   // Topshirish bekor qilindi — buyurtma qabul navbatidan chiqib,
   // haydovchining «Mashinada» ro'yxatiga qaytadi.

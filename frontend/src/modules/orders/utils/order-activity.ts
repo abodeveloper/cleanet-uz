@@ -601,6 +601,16 @@ export function describeOrderActivity(
     }
     case 'returned_for_rewash':
       return t('orderDetail.activity.returnedForRewash');
+    case 'rewash_charged': {
+      // Qayta yuvish uchun xodimlardan ushlangan jami (jarima + ish haqi).
+      const rows = Array.isArray(meta.workers)
+        ? (meta.workers as { penalty?: number; payBack?: number }[])
+        : [];
+      const total = rows.reduce((s, r) => s + (Number(r.penalty) || 0) + (Number(r.payBack) || 0), 0);
+      return total > 0
+        ? t('orderDetail.activity.rewashCharged', { amount: moneyLabel(total), count: rows.length })
+        : t('orderDetail.activity.rewashChargedNone');
+    }
     case 'intake_pending':
       return t('orderDetail.activity.intakePending');
     case 'intake_confirmed':

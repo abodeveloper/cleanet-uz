@@ -57,11 +57,17 @@ export function WorkerScorecard({
   growth,
   onRewashClick,
   onTopRewashClick,
+  compare,
 }: {
   scorecard: RoleScorecard;
   growth?: WorkerScorecardGrowth;
   onRewashClick?: () => void;
   onTopRewashClick?: (serviceId: string) => void;
+  /**
+   * Foizlar qaysi oraliqqa nisbatan («28–30 sentabr») — sarlavha yonida,
+   * foizlarning o'zi turgan joyda. Ilgari sahifa tepasida uzun jumla edi.
+   */
+  compare?: string | null;
 }) {
   const { t } = useTranslation();
   const sc = scorecard;
@@ -70,7 +76,7 @@ export function WorkerScorecard({
   if (sc.kind === 'washer' || sc.kind === 'packager') {
     return (
       <div className="space-y-3">
-        <SectionHeading>{t('reports.workforce.scorecard')}</SectionHeading>
+        <ScorecardHeading compare={compare} />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <MetricCard
             label={
@@ -215,7 +221,7 @@ export function WorkerScorecard({
   if (sc.kind === 'operator') {
     return (
       <div className="space-y-3">
-        <SectionHeading>{t('reports.workforce.scorecard')}</SectionHeading>
+        <ScorecardHeading compare={compare} />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <MetricCard
             label={t('reports.orders.created')}
@@ -284,7 +290,7 @@ export function WorkerScorecard({
   if (sc.kind === 'cashier') {
     return (
       <div className="space-y-3">
-        <SectionHeading>{t('reports.workforce.scorecard')}</SectionHeading>
+        <ScorecardHeading compare={compare} />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <MetricCard
             label={t('reports.workforce.paymentsRecorded')}
@@ -320,7 +326,7 @@ export function WorkerScorecard({
   if (sc.kind === 'driver') {
     return (
       <div className="space-y-3">
-        <SectionHeading>{t('reports.workforce.scorecard')}</SectionHeading>
+        <ScorecardHeading compare={compare} />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <MetricCard
             label={t('dashboard.myStats.pickups')}
@@ -392,4 +398,19 @@ export function WorkerScorecard({
   }
 
   return null;
+}
+
+/** «Ish natijasi» + taqqoslash oralig'i (bo'lsa). */
+function ScorecardHeading({ compare }: { compare?: string | null }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      <SectionHeading>{t('reports.workforce.scorecard')}</SectionHeading>
+      {compare ? (
+        <span className="text-xs text-muted-foreground">
+          {t('reports.workforce.compareWith', { range: compare })}
+        </span>
+      ) : null}
+    </div>
+  );
 }

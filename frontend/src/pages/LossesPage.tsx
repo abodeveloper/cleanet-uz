@@ -21,12 +21,13 @@ import {
   segmentTabsList,
   segmentTabsShell,
   segmentTabsTrigger,
+  InfoCallout,
+  LoadingState,
 } from '@/components/common';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
   TableBody,
@@ -387,7 +388,7 @@ export function LossesPage() {
       />
 
       {list.isLoading && rows.length === 0 ? (
-        <Skeleton className="h-64 rounded-xl" />
+        <LoadingState />
       ) : rows.length === 0 ? (
         hasActiveFilters || search ? (
           <EmptyState
@@ -574,16 +575,13 @@ export function LossesPage() {
               penaltyAmount: finding.penaltyAmount,
               orderStatus: finding.orderStatus,
             }).map((key) => (
-              <p
-                key={key}
-                className="rounded-lg border border-amber-200/70 bg-amber-50/80 px-3 py-2 text-xs leading-relaxed text-amber-950 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100"
-              >
+              <InfoCallout tone="warning" key={key}>
                 {t(
                   `losses.foundConfirm.${
                     key === 'money' ? 'moneyWarning' : 'orderReopenWarning'
                   }`,
                 )}
-              </p>
+              </InfoCallout>
             ))
           : null}
       </ConfirmDialog>
@@ -599,9 +597,9 @@ export function LossesPage() {
             <DialogTitle>{t('losses.resolve.title')}</DialogTitle>
           </DialogHeader>
           <DialogBody className="space-y-3">
-            <p className="rounded-lg border border-amber-200/70 bg-amber-50/80 px-3 py-2 text-xs leading-relaxed text-amber-950 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100">
+            <InfoCallout tone="warning">
               {t('losses.resolve.moneyHint')}
-            </p>
+            </InfoCallout>
             <div className="space-y-1.5">
               <p className="text-xs font-medium text-muted-foreground">
                 {t('losses.resolve.outcomeLabel')}

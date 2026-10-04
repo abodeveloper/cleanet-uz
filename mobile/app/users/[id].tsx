@@ -8,7 +8,6 @@ import {
   Shield,
   Trash2,
   User,
-  Wallet,
 } from "lucide-react-native";
 import { useEffect, useMemo, useState } from "react";
 import { Linking, View } from "react-native";
@@ -31,7 +30,6 @@ import {
   ConfirmSheet,
   MetricCard,
   MetricGrid,
-  NumberField,
   PasswordField,
   PhoneField,
   Screen,
@@ -45,27 +43,44 @@ import {
   TextField,
 } from "~/components/ui";
 import { useFormatDate, useLabels, useTranslation } from "~/i18n";
-import { formatMoney } from "~/lib/format";
 import { useAuthStore } from "~/stores/auth-store";
+import { EmploymentSection } from "~/features/users/EmploymentSection";
+import { EmployeeAccountView } from "~/features/payroll/EmployeeAccountView";
+import { WorkerResultsView } from "~/features/reports/WorkerResultsView";
 
-type Tab = "profile" | "pay" | "telephony";
+type Tab = "profile" | "account" | "results" | "telephony";
 type EditScope = Tab;
 
-/** Xodim sahifasi — ko‘rish tabda, tahrir Sheet da. */
+/**
+ * Xodim kartasi (web bilan bir xil): Profil | Hisob | Natijalar — tablar
+ * xodimning o'z «Hisobim» va «Natijalarim» sahifalarini takrorlaydi. Tab
+ * ROLGA qarab: kassir hisob va natijani, menejer faqat natijani ko'radi.
+ * Ko'rish tabda, tahrir Sheet da.
+ */
 export default function UserDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, tab: tabParam } = useLocalSearchParams<{ id: string; tab?: string }>();
   const { t } = useTranslation();
   const labels = useLabels();
   const router = useRouter();
   const { formatDateTime } = useFormatDate();
   const currentUserId = useAuthStore((s) => s.user?.id);
+  const currentRole = useAuthStore((s) => s.user?.role);
+  const isAdmin = currentRole === "company_admin";
+  // Pulni rahbar va kassir ko'radi; menejer — faqat ish natijasini.
+  const canSeePay = isAdmin || currentRole === "cashier";
   const telephonyEnabled = useTelephonyEnabled();
   const { data: user, isLoading, error } = useUser(id);
   const update = useUpdateUser(id ?? "");
   const remove = useDeleteUser();
   const toggle = useToggleUserActive();
 
-  const [tab, setTab] = useState<Tab>("profile");
+  const [tab, setTab] = useState<Tab>(() => {
+    const wanted = tabParam === "pay" ? "account" : tabParam === "activity" ? "results" : tabParam;
+    if (wanted === "account" && canSeePay) return "account";
+    if (wanted === "results") return "results";
+    if (wanted === "telephony" && isAdmin) return "telephony";
+    return isAdmin ? "profile" : canSeePay ? "account" : "results";
+  });
   const [editScope, setEditScope] = useState<EditScope | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
@@ -74,20 +89,19 @@ export default function UserDetailScreen() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState("washer");
-  const [monthlySalary, setMonthlySalary] = useState("");
   const [extension, setExtension] = useState("");
   const [isActive, setIsActive] = useState(true);
 
   const tabOptions = useMemo(() => {
-    const options: { value: Tab; label: string }[] = [
-      { value: "profile", label: t("users.tabs.profile") },
-      { value: "pay", label: t("users.tabs.pay") },
-    ];
-    if (telephonyEnabled) {
+    const options: { value: Tab; label: string }[] = [];
+    if (isAdmin) options.push({ value: "profile", label: t("users.tabs.profile") });
+    if (canSeePay) options.push({ value: "account", label: t("users.tabs.account") });
+    options.push({ value: "results", label: t("users.tabs.results") });
+    if (isAdmin && telephonyEnabled) {
       options.push({ value: "telephony", label: t("users.tabs.telephony") });
     }
     return options;
-  }, [t, telephonyEnabled]);
+  }, [t, telephonyEnabled, isAdmin, canSeePay]);
 
   const resetFromUser = () => {
     if (!user) return;
@@ -95,11 +109,6 @@ export default function UserDetailScreen() {
     setPhone(user.phone);
     setPassword("");
     setRole(user.role);
-    setMonthlySalary(
-      user.monthlySalary && Number(user.monthlySalary) > 0
-        ? String(Number(user.monthlySalary))
-        : "",
-    );
     setExtension(user.telephonyExtension ?? "");
     setIsActive(user.isActive);
   };
@@ -110,18 +119,13 @@ export default function UserDetailScreen() {
     setPhone(user.phone);
     setPassword("");
     setRole(user.role);
-    setMonthlySalary(
-      user.monthlySalary && Number(user.monthlySalary) > 0
-        ? String(Number(user.monthlySalary))
-        : "",
-    );
     setExtension(user.telephonyExtension ?? "");
     setIsActive(user.isActive);
   }, [user, editScope]);
 
   useEffect(() => {
     if (tab === "telephony" && !telephonyEnabled) {
-      setTab("profile");
+      setTab(isAdmin ? "profile" : "results");
     }
   }, [tab, telephonyEnabled]);
 
@@ -166,7 +170,6 @@ export default function UserDetailScreen() {
   }
 
   const isSelf = user.id === currentUserId;
-  const salary = Number(user.monthlySalary);
 
   const saveDisabled =
     !fullName.trim() ||
@@ -181,7 +184,8 @@ export default function UserDetailScreen() {
         password,
         role: role as (typeof CREATABLE_ROLES)[number]["value"],
         isActive: isActive ? "true" : "false",
-        monthlySalary: monthlySalary || "0",
+        // Maosh bu yerda o'zgarmaydi (tarif oynasi) — API uni yubormaydi.
+        monthlySalary: "",
         telephonyExtension: extension.trim(),
         includeTelephonyExtension: telephonyEnabled,
       },
@@ -190,15 +194,11 @@ export default function UserDetailScreen() {
   };
 
   const editTitle =
-    editScope === "pay"
-      ? t("users.tabs.pay")
-      : editScope === "telephony"
+    editScope === "telephony"
         ? t("users.tabs.telephony")
         : t("users.edit.title");
   const editSubtitle =
-    editScope === "pay"
-      ? t("users.tabs.payHint")
-      : editScope === "telephony"
+    editScope === "telephony"
         ? t("users.tabs.telephonyHint")
         : t("users.edit.description");
 
@@ -271,16 +271,6 @@ export default function UserDetailScreen() {
             tone={user.isActive ? "success" : "destructive"}
           />
           <MetricCard
-            icon={Wallet}
-            label={t("users.fields.monthlySalary")}
-            value={
-              salary > 0
-                ? formatMoney(user.monthlySalary)
-                : t("common.empty.notProvided")
-            }
-            tone={salary > 0 ? "success" : "default"}
-          />
-          <MetricCard
             icon={PhoneCall}
             label={t("users.presence.column")}
             value={
@@ -303,11 +293,13 @@ export default function UserDetailScreen() {
           </Card>
         ) : null}
 
-        <SegmentedControl<Tab>
-          value={tab}
-          onChange={setTab}
-          options={tabOptions}
-        />
+        {tabOptions.length > 1 ? (
+          <SegmentedControl<Tab>
+            value={tab}
+            onChange={setTab}
+            options={tabOptions}
+          />
+        ) : null}
 
         {tab === "profile" ? (
           <Card>
@@ -357,55 +349,17 @@ export default function UserDetailScreen() {
           </Card>
         ) : null}
 
-        {tab === "pay" ? (
-          <>
-            <Card>
-              <CardHeader
-                title={t("users.tabs.pay")}
-                subtitle={t("users.tabs.payHint")}
-                icon={Wallet}
-                iconTone="success"
-                right={
-                  <Button
-                    label={t("common.actions.edit")}
-                    variant="outline"
-                    size="sm"
-                    onPress={() => openEdit("pay")}
-                  />
-                }
-              />
-              <StatRow
-                icon={Wallet}
-                label={t("users.fields.monthlySalary")}
-                value={
-                  salary > 0
-                    ? formatMoney(user.monthlySalary)
-                    : t("common.empty.notProvided")
-                }
-              />
-            </Card>
-
-            <Card>
-              <CardHeader
-                title={t("compensationPlan.title")}
-                subtitle={t("compensationPlan.completedOnlyNote")}
-                icon={Briefcase}
-                iconTone="warning"
-              />
-              <Button
-                label={t("users.tabs.openAccount")}
-                icon={IdCard}
-                variant="outline"
-                fullWidth
-                onPress={() =>
-                  router.push(`/payroll/accounts/${user.id}` as Href)
-                }
-              />
-            </Card>
-          </>
+        {tab === "profile" ? (
+          <EmploymentSection workerId={user.id} canManage={!isSelf} />
         ) : null}
 
-        {tab === "telephony" && telephonyEnabled ? (
+        {tab === "account" && canSeePay ? (
+          <EmployeeAccountView workerId={user.id} />
+        ) : null}
+
+        {tab === "results" ? <WorkerResultsView workerId={user.id} /> : null}
+
+        {tab === "telephony" && isAdmin && telephonyEnabled ? (
           <Card>
             <CardHeader
               title={t("users.tabs.telephony")}
@@ -490,14 +444,6 @@ export default function UserDetailScreen() {
               }))}
             />
           </>
-        ) : null}
-        {editScope === "pay" ? (
-          <NumberField
-            label={t("users.fields.monthlySalary")}
-            value={monthlySalary}
-            onChangeValue={setMonthlySalary}
-            hint={t("users.fields.monthlySalaryHint")}
-          />
         ) : null}
         {editScope === "telephony" ? (
           <TextField

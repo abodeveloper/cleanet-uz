@@ -32,6 +32,7 @@ import {
   type WorkerPayBreakdownApi,
 } from '@/modules/payroll';
 import { PenaltyPeriodGroups } from '@/components/payroll/PenaltyPeriodGroups';
+import { InfoCallout, LoadingState } from '@/components/common';
 
 type Props = {
   open: boolean;
@@ -130,8 +131,8 @@ function AccrualBody({
   const penaltyLines = hasRewashAmount ? (data.penaltyLines ?? []) : [];
 
   const baseHint =
-    b.wageType === 'daily'
-      ? t('payBreakdown.baseDailyHint', {
+    b.wageType === 'daily' || b.wageType === 'daily_fixed'
+      ? t(b.wageType === 'daily_fixed' ? 'payBreakdown.baseDailyFixedHint' : 'payBreakdown.baseDailyHint', {
           rate: formatMoney(b.dailyRate),
           days: b.workDays,
         })
@@ -158,9 +159,9 @@ function AccrualBody({
       </div>
 
       {unpaidOnly ? (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+        <InfoCallout tone="warning">
           {t('payBreakdown.unpaidOnlyNote')}
-        </p>
+        </InfoCallout>
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -303,9 +304,7 @@ export function WorkerPayBreakdownDialog({
 
         <DialogBody>
           {isLoading ? (
-            <p className="py-6 text-sm text-muted-foreground">
-              {t('common.loading')}
-            </p>
+            <LoadingState bare />
           ) : isError || !data ? (
             <p className="py-6 text-sm text-destructive">
               {t('common.error.generic')}
@@ -324,7 +323,7 @@ export function WorkerPayBreakdownDialog({
                 — nom bir xil bo'lsin. */}
             <Button variant="outline" asChild>
               <Link
-                to={`/reports/workforce/${workerId}?from=${fromIso.slice(0, 10)}&to=${toIso.slice(0, 10)}`}
+                to={`/users/${workerId}?tab=results&from=${fromIso.slice(0, 10)}&to=${toIso.slice(0, 10)}`}
               >
                 <ChartColumn className="size-4" />
                 {t('payBreakdown.openWorkStats')}
@@ -332,7 +331,7 @@ export function WorkerPayBreakdownDialog({
             </Button>
             {!hideAccountLink ? (
               <Button variant="outline" asChild>
-                <Link to={`/payroll/accounts/${workerId}`}>
+                <Link to={`/users/${workerId}?tab=account`}>
                   <HandCoins className="size-4" />
                   {t('payBreakdown.openAccount')}
                 </Link>

@@ -979,6 +979,7 @@ export function OnSiteTaskCard({
                 sessionKey={paymentOpen}
                 disabled={complete.isPending}
                 existingOnlinePayment={task.pendingOnlinePayment}
+                customerPhone={task.customer?.phoneNumber}
               />
             </DialogBody>
           </FormProvider>

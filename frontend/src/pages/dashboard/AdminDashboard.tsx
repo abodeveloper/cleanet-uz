@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
+import { IncentiveDashboardSummary } from '@/components/incentives/IncentiveDashboardSummary';
 import {
   Plus,
   Wallet,
   TrendingUp,
-  TrendingDown,
   Coins,
   ShoppingBag,
   CheckCircle2,
@@ -14,7 +14,7 @@ import {
   Inbox,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
-import { useDashboardStats, useFinanceSummary } from '@/modules/reports';
+import { useDashboardStats } from '@/modules/reports';
 import { useDebtorsSummary } from '@/modules/customers';
 import { useExpenseSummary } from '@/modules/expenses';
 import { usePendingHandovers } from '@/modules/payments';
@@ -35,7 +35,6 @@ export function AdminDashboard() {
   const name = user?.fullName?.split(' ')[0] ?? '';
 
   const stats = useDashboardStats(true).data;
-  const finance = useFinanceSummary().data;
   const debtors = useDebtorsSummary().data;
   const expenses = useExpenseSummary().data;
   const handovers = usePendingHandovers().data ?? [];
@@ -57,7 +56,7 @@ export function AdminDashboard() {
       {/* Moliya */}
       <div className="space-y-3">
         <SectionHeading>{t('dashboard.section.finance')}</SectionHeading>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2">
           <Link to="/finance/income" className="block">
             <FinanceSummaryCard
               icon={TrendingUp}
@@ -67,27 +66,11 @@ export function AdminDashboard() {
               tone="green"
             />
           </Link>
-          <FinanceSummaryCard
-            icon={Wallet}
-            label={t('dashboard.metric.netProfit')}
-            value={formatMoney(finance?.netProfit ?? 0)}
-            hint={t('dashboard.metricHints.netProfit')}
-            tone="teal"
-          />
-          <Link to="/finance/expenses" className="block">
-            <FinanceSummaryCard
-              icon={TrendingDown}
-              label={t('dashboard.metric.expenses')}
-              value={formatMoney(finance?.totalExpenses ?? 0)}
-              hint={t('dashboard.metricHints.expenses')}
-              tone="red"
-            />
-          </Link>
           <Link to="/debtors" className="block">
             <FinanceSummaryCard
               icon={Coins}
               label={t('dashboard.metric.totalDebt')}
-              value={formatMoney(finance?.totalDebt ?? 0)}
+              value={formatMoney(stats?.totalDebt ?? 0)}
               hint={t('dashboard.metricHints.totalDebt')}
               tone="amber"
             />
@@ -183,6 +166,9 @@ export function AdminDashboard() {
           />
         </div>
       </div>
+
+      {/* Rag'bat — kuzatuv, ish emas: shuning uchun «Diqqat» dan keyin, ixcham. */}
+      <IncentiveDashboardSummary />
     </div>
   );
 }

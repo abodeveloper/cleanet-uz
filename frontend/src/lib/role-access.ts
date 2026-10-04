@@ -47,8 +47,9 @@ import {
   Shield,
   Settings2,
   History,
-  Scale,
   PackageX,
+  Trophy,
+  RefreshCw,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
@@ -188,6 +189,14 @@ export function canManageServices(role: UserRole | undefined): boolean {
 
 export function canManageUsers(role: UserRole | undefined): boolean {
   return role === 'company_admin';
+}
+
+/**
+ * Xodim kartasi (`/users/:id`) — rahbar (hammasi), kassir (hisob va natija),
+ * menejer (natija). Qaysi tab ko'rinishini sahifa o'zi rolga qarab hal qiladi.
+ */
+export function canOpenWorkerCard(role: UserRole | undefined): boolean {
+  return canManageUsers(role) || role === 'cashier' || role === 'manager';
 }
 
 export type { ActionPermissions, AllowedActions, CompanyActionCode };
@@ -330,6 +339,16 @@ export function canAccessFinance(role: UserRole | undefined): boolean {
   return role === 'company_admin' || role === 'cashier';
 }
 
+/** Rag'bat qoidasini yaratish/o'zgartirish/bekor qilish — faqat rahbar (kassir ko'radi). */
+export function canManageIncentives(role: UserRole | undefined): boolean {
+  return role === 'company_admin';
+}
+
+/** Qayta yuvish qoidasini o'zgartirish — faqat rahbar (kassir sahifani ko'radi). */
+export function canManageRewashRule(role: UserRole | undefined): boolean {
+  return role === 'company_admin';
+}
+
 /** Qarz to'lash (repay-debt): admin va hisobchi. */
 export function canRepayDebt(role: UserRole | undefined): boolean {
   return role === 'company_admin' || role === 'cashier';
@@ -361,7 +380,7 @@ function financeNavGroup(role?: UserRole): NavGroup {
       badgeKey: 'expenseApprove',
     },
     { to: '/debtors', labelKey: 'nav.debtors', icon: Coins },
-    // «Bugun to'lanadi» — kassirning kundalik ishi, shuning uchun
+    // «Maosh berish» — kassirning kundalik ishi, shuning uchun
     // yopish ekranidan YUQORIDA turadi.
     { to: '/payroll/payday', labelKey: 'nav.payday', icon: CalendarClock },
     {
@@ -371,6 +390,12 @@ function financeNavGroup(role?: UserRole): NavGroup {
       excludeActivePaths: ['/payroll/accounts', '/payroll/payday'],
     },
     { to: '/payroll/accounts', labelKey: 'nav.employeeAccounts', icon: HandCoins },
+    // Rag'bat — SOZLAMA emas, boshqaruv ishi (jonli holat, natijalar, pul
+    // amali), shuning uchun ish haqi ekranlari yonida.
+    { to: '/incentives', labelKey: 'nav.incentives', icon: Trophy },
+    // Qayta yuvish — rag'batning teskari tomoni (xato uchun ushlanma), shu
+    // sababli yonma-yon: qoida va oy natijasi bitta sahifada.
+    { to: '/rewash', labelKey: 'nav.rewash', icon: RefreshCw },
   ];
   // Defter balanslari — faqat admin. Moliyaviy audit → Audit guruhiga ko‘chirildi.
   if (role === 'company_admin') {
@@ -719,12 +744,12 @@ export function getNavItems(
       });
     }
 
+    // Shaxsiy sahifalar — IKKITA: pul («Hisobim») va ish natijasi
+    // («Natijalarim»). Ilgari beshta edi va bir xil pul raqami uch sahifada
+    // takrorlanardi; eski manzillar shu ikkisiga yo'naltiriladi.
     items.push(
-      { to: '/my-work', labelKey: 'nav.myWork', icon: CheckCircle2 },
-      { to: '/my-pay', labelKey: 'nav.myPay', icon: Wallet },
-      { to: '/my-penalties', labelKey: 'nav.myPenalties', icon: Scale },
       { to: '/my-account', labelKey: 'nav.myAccount', icon: HandCoins },
-      { to: '/my-stats', labelKey: 'nav.myStats', icon: Activity },
+      { to: '/my-work', labelKey: 'nav.myWork', icon: CheckCircle2 },
     );
 
     // Pipeline: sozlamada sex/ombor huquqi bor xodim (yuvuvchi/qadoqlovchi
@@ -761,10 +786,8 @@ export function getNavItems(
   if (role === 'operator') {
     return [
       { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
-      { to: '/my-pay', labelKey: 'nav.myPay', icon: Wallet },
-      { to: '/my-penalties', labelKey: 'nav.myPenalties', icon: Scale },
       { to: '/my-account', labelKey: 'nav.myAccount', icon: HandCoins },
-      { to: '/my-stats', labelKey: 'nav.myStats', icon: Activity },
+      { to: '/my-work', labelKey: 'nav.myWork', icon: Activity },
       {
         to: '/orders',
         labelKey: 'nav.orders',
@@ -787,10 +810,8 @@ export function getNavItems(
   if (role === 'manager') {
     return [
       { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
-      { to: '/my-pay', labelKey: 'nav.myPay', icon: Wallet },
-      { to: '/my-penalties', labelKey: 'nav.myPenalties', icon: Scale },
       { to: '/my-account', labelKey: 'nav.myAccount', icon: HandCoins },
-      { to: '/my-stats', labelKey: 'nav.myStats', icon: Activity },
+      { to: '/my-work', labelKey: 'nav.myWork', icon: Activity },
       {
         to: '/orders',
         labelKey: 'nav.orders',
@@ -813,10 +834,8 @@ export function getNavItems(
   if (role === 'cashier') {
     return [
       { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard },
-      { to: '/my-pay', labelKey: 'nav.myPay', icon: Wallet },
-      { to: '/my-penalties', labelKey: 'nav.myPenalties', icon: Scale },
       { to: '/my-account', labelKey: 'nav.myAccount', icon: HandCoins },
-      { to: '/my-stats', labelKey: 'nav.myStats', icon: Activity },
+      { to: '/my-work', labelKey: 'nav.myWork', icon: Activity },
       { to: '/orders', labelKey: 'nav.orders', icon: ShoppingBag, badgeKey: 'urgent' },
       financeNavGroup(),
       // Kimga qancha to'lashni shu yerdan tekshiradi — to'liq hisobot
@@ -955,7 +974,7 @@ export function canAccessRoute(
   if (pathname.startsWith('/operations/workshop')) {
     return canAccessOperationsBoards(role);
   }
-  if (pathname.startsWith('/my-work')) return isFieldRole(role);
+  if (pathname.startsWith('/my-work')) return isFieldRole(role) || canAccessMyStats(role);
   if (pathname.startsWith('/my-pay')) return canAccessMyPay(role);
   if (pathname.startsWith('/my-account')) return canAccessMyAccountSelf(role);
   if (pathname.startsWith('/my-penalties')) return canAccessMyPenalties(role);
@@ -972,6 +991,8 @@ export function canAccessRoute(
   if (pathname.startsWith('/finance/expenses')) return canAccessExpenses(role);
   if (pathname.startsWith('/finance')) return canAccessFinance(role);
   if (pathname.startsWith('/payroll')) return canAccessFinance(role);
+  if (pathname.startsWith('/incentives')) return canAccessFinance(role);
+  if (pathname.startsWith('/rewash')) return canAccessFinance(role);
   if (pathname.startsWith('/reports/finance')) {
     return role === 'company_admin';
   }
@@ -989,6 +1010,11 @@ export function canAccessRoute(
   }
   if (pathname.startsWith('/follow-ups')) return canAccessFollowUps(role);
   if (pathname.startsWith('/services')) return canManageServices(role);
+  // Xodim KARTASI (`/users/:id`) — kassir (hisob + natija) va menejer
+  // (natija) ham ochadi, tablar rolga qarab. Ro'yxat va yangi xodim — rahbar.
+  if (/^\/users\/(?!new(\/|$))[^/]+/.test(pathname)) {
+    return canOpenWorkerCard(role);
+  }
   if (pathname.startsWith('/users')) return canManageUsers(role);
 
   return false;

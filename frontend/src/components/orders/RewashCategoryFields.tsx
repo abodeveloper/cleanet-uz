@@ -1,3 +1,13 @@
+import {
+  CircleDot,
+  Droplets,
+  MoreHorizontal,
+  Palette,
+  Waves,
+  Wind,
+  type LucideIcon,
+} from 'lucide-react';
+import { InfoCallout } from '@/components/common';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
@@ -18,6 +28,15 @@ type Props = {
 };
 
 const MAX_EXTRA = 2;
+
+const ICON: Record<RewashCategory, LucideIcon> = {
+  stain: CircleDot,
+  dust: Wind,
+  odor: Waves,
+  residue: Droplets,
+  color: Palette,
+  other: MoreHorizontal,
+};
 
 export function RewashCategoryFields({
   category,
@@ -51,6 +70,7 @@ export function RewashCategoryFields({
         <div className="flex flex-wrap gap-1.5">
           {REWASH_CATEGORIES.map((value) => {
             const selected = category === value;
+            const Icon = ICON[value];
             return (
               <button
                 key={value}
@@ -60,17 +80,24 @@ export function RewashCategoryFields({
                   onExtraChange(extraCategories.filter((c) => c !== value));
                 }}
                 className={cn(
-                  'rounded-full border px-2.5 py-1 text-xs transition-colors',
+                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors',
                   selected
                     ? 'border-primary bg-primary text-primary-foreground'
                     : 'border-border bg-background text-foreground hover:bg-muted/60',
                 )}
               >
+                <Icon className="size-3.5" />
                 {t(`rewashCategories.${value}`)}
               </button>
             );
           })}
         </div>
+        {/* Tanlangan sababning qisqa ma'nosi — chipda sig'maydigan aniqlik. */}
+        {category ? (
+          <p className="mt-1.5 text-[11px] text-muted-foreground">
+            {t(`rewashCategoryHints.${category}`)}
+          </p>
+        ) : null}
       </div>
 
       {category ? (
@@ -126,6 +153,11 @@ export function RewashCategoryFields({
           onChange={(e) => onNoteChange(e.target.value)}
         />
       </div>
+
+      {/* Qayta yuvish bilan hal bo'lmaydigan holatlar — bu yo'ldan emas.
+          Aks holda o'lcham xatosi yoki yomon qadoq uchun yuvuvchidan jarima
+          va ish haqi ushlanar, toza gilam esa qaytadan yuvilardi. */}
+      <InfoCallout>{t('tasks.rewashReturn.notRewash')}</InfoCallout>
     </div>
   );
 }

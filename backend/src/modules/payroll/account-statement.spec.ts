@@ -51,9 +51,9 @@ describe('xodim hisobi — oylik ko‘chirma', () => {
       '2026-09-20',
       '2026-09-19',
     ]);
-    expect(s.days[0]!.closing).toBe(s.closing);
+    expect(s.days[0].closing).toBe(s.closing);
     // Kun ichida: avval ish, keyin jarima, oxirida berilgan pul.
-    expect(s.days[0]!.rows.map((r) => r.kind)).toEqual([
+    expect(s.days[0].rows.map((r) => r.kind)).toEqual([
       'work',
       'penalty',
       'payout',
@@ -76,7 +76,7 @@ describe('xodim hisobi — oylik ko‘chirma', () => {
     ]);
     const withDiff = reconcileEvents(base, 90_000, '2026-09-30', 'sealed');
     expect(withDiff).toHaveLength(2);
-    expect(statementEffect(withDiff[1]!)).toBe(-10_000);
+    expect(statementEffect(withDiff[1])).toBe(-10_000);
   });
 });
 
@@ -112,12 +112,12 @@ describe('ko‘chirma servisga ulangan', () => {
   it('getStatement qoldiqni hisob bilan BIR manbadan oladi', () => {
     const body = service.slice(service.indexOf('async getStatement('));
     expect(body).toContain('this.loadAccountCore(');
-    expect(body).toContain('buildAccountStatement(');
+    expect(body).toContain('buildStatementRange(');
     expect(body).toContain('reconcileEvents(');
   });
 });
 
-describe('yakunlanmagan buyurtmadagi ish — «kutilmoqda»', () => {
+describe('yakunlanmagan buyurtmadagi ish — «kutilmoqda» (faqat haydovchi va operator)', () => {
   const service = readFileSync(join(__dirname, 'payroll.service.ts'), 'utf8');
   const body = service.slice(
     service.indexOf('  private async pendingWorkOf('),
@@ -125,16 +125,27 @@ describe('yakunlanmagan buyurtmadagi ish — «kutilmoqda»', () => {
   );
 
   it('faqat OCHIQ buyurtmalar va to‘lanmagan ish', () => {
-    expect(body).toContain("'ord.status NOT IN (:...done)'");
-    expect(body).toContain("'log.paidAt IS NULL'");
+    expect(body).toContain('status: Not(In(done))');
     expect(body).toContain('pickupPayrollId: IsNull()');
     expect(body).toContain('deliveryPayrollId: IsNull()');
     expect(body).toContain('operatorPayrollId: IsNull()');
   });
 
+  it('SEX ISHI kutmaydi — ish tugagan kuni hisobga tushadi', () => {
+    // Yuvuvchi/qadoqlovchi puli buyurtma yopilishini kutmaydi: «kutilmoqda»
+    // faqat buyurtma SUMMASIDAN hisoblanadigan haq (haydovchi, operator).
+    expect(body).not.toContain('this.workLogRepo');
+    const compute = service.slice(
+      service.indexOf('  private async computeEmployeePay('),
+      service.indexOf('    // 1b) Qayta yuvish jarimasi'),
+    );
+    expect(compute).toContain("'log.completedAt BETWEEN :from AND :to'");
+    expect(compute).not.toContain('ord.status = :orderStatus');
+    expect(compute).toContain('credit?.(log.workerId, log.completedAt');
+  });
+
   it('haq qoidasi hisob-kitob bilan bir xil manbadan', () => {
     expect(body).toContain('this.resolveRates(');
-    expect(body).toContain('this.logMeasureAndEarn(');
     // Operatorning minimal summa sharti — yakunda o'tmasa va'da qilinmaydi.
     expect(body).toContain('minAmount > 0 && total < minAmount');
   });
@@ -146,7 +157,7 @@ describe('yakunlanmagan buyurtmadagi ish — «kutilmoqda»', () => {
     );
     expect(core).not.toContain('pendingWorkOf');
     expect(service).toContain(
-      'target === currentMonth ? await this.pendingWorkOf(workerId) : null',
+      'target === pv.current ? await this.pendingWorkOf(workerId) : null',
     );
   });
 });
@@ -201,8 +212,8 @@ describe('ro‘yxat va «Hammasi» — ko‘chirma bilan BIR formula', () => {
   it('oylar jadvali: yangisi tepada, har oy oxiri keyingisining boshi', () => {
     const months = summarizeMonths(balance, events, '2026-08', '2026-09');
     expect(months.map((m) => m.month)).toEqual(['2026-09', '2026-08']);
-    expect(months[1]!.closing).toBe(months[0]!.opening);
-    expect(months[0]!.closing).toBe(balance);
+    expect(months[1].closing).toBe(months[0].opening);
+    expect(months[0].closing).toBe(balance);
   });
 
   it('naqd mukofotning to‘lovi alohida «berildi» qatori bo‘lmaydi', () => {
@@ -238,7 +249,7 @@ describe('ro‘yxat va «Hammasi» — ko‘chirma bilan BIR formula', () => {
       'payout:p2',
       'expense:e',
     ]);
-    expect(out[0]!.paidOut).toBe(true);
+    expect(out[0].paidOut).toBe(true);
   });
 
   it('ro‘yxat va ko‘chirma hodisalarni BITTA funksiyadan oladi', () => {

@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import { HandCoins } from 'lucide-react';
 import { PageHeader, LoadingState } from '@/components/common';
 import { AccountStatementView } from '@/components/payroll/AccountStatementView';
+import { MyRewashCard } from '@/components/payroll/MyRewashCard';
 import {
   useMyBaseRateHistory,
   useMyCompensationPlan,
@@ -10,7 +11,10 @@ import {
 import { useTranslation } from '@/i18n';
 
 /**
- * Mening hisobim — «menga hozir qancha beriladi va nega».
+ * Hisobim — xodimning PUL haqidagi yagona sahifasi: qoldiq, hisob tarixi
+ * (jarimalar ham shu yerda, «Jarima» filtri bilan) va tarif. Ilgari pul uch sahifaga bo'lingan edi
+ * («Ish haqim», «Jarimalarim», «Hisobim») va bir xil raqamlar har birida
+ * takrorlanardi; eski manzillar shu yerga yo'naltiriladi.
  * Admin «Xodim hisobi» bilan AYNAN bir xil ko'chirma, faqat o'qish rejimida.
  */
 export function MyAccountSelfPage() {
@@ -36,6 +40,9 @@ export function MyAccountSelfPage() {
         description={t('myAccountSelf.description')}
         icon={HandCoins}
       />
+
+      {/* Qayta yuvish — bir qator: shu oy qancha ushlangani; batafsil «Natijalarim» da. */}
+      <MyRewashCard compact className="mb-4" />
 
       {isLoading || !data ? (
         <LoadingState />

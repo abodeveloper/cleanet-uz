@@ -58,6 +58,9 @@ const DEMO_PAYROLL_SETTINGS = {
   driverDeliveryPercent: '5.000',
 } as const;
 
+
+/** `scripts/seed-demo-payday.ts` buyurtmalarining izohi. */
+export const PAYDAY_DEMO_MARKER = 'Demo: maosh berish';
 @Injectable()
 export class SeedService implements OnModuleInit {
   constructor(
@@ -111,7 +114,9 @@ export class SeedService implements OnModuleInit {
 
     const platformCompany =
       (superAdmin?.companyId
-        ? await this.companyRepo.findOne({ where: { id: superAdmin.companyId } })
+        ? await this.companyRepo.findOne({
+            where: { id: superAdmin.companyId },
+          })
         : null) ??
       (await this.companyRepo.save(
         this.companyRepo.create({
@@ -140,7 +145,9 @@ export class SeedService implements OnModuleInit {
 
     const demoCompany =
       (companyAdmin?.companyId
-        ? await this.companyRepo.findOne({ where: { id: companyAdmin.companyId } })
+        ? await this.companyRepo.findOne({
+            where: { id: companyAdmin.companyId },
+          })
         : null) ??
       (await this.companyRepo.save(
         this.companyRepo.create({
@@ -206,6 +213,13 @@ export class SeedService implements OnModuleInit {
         phone: '+998901234582',
         role: UserRole.WASHER,
       },
+      // Uchinchi yuvuvchi — rag'bat (jamoa minimumi) sinovi uchun: ikki
+      // kishida o'rtacha va minimum farqi yaxshi ko'rinmaydi.
+      {
+        fullName: 'Sardor Aliyev',
+        phone: '+998901234579',
+        role: UserRole.WASHER,
+      },
       {
         fullName: 'Doston Mahmudov',
         phone: '+998901234571',
@@ -233,8 +247,7 @@ export class SeedService implements OnModuleInit {
       where: { companyId: demoCompany.id },
     });
     const extras = companyStaff.filter(
-      (u) =>
-        u.role !== UserRole.COMPANY_ADMIN && !keepPhones.has(u.phone),
+      (u) => u.role !== UserRole.COMPANY_ADMIN && !keepPhones.has(u.phone),
     );
     if (extras.length > 0) {
       await this.userRepo.remove(extras);
@@ -377,8 +390,17 @@ export class SeedService implements OnModuleInit {
     }
 
     await this.seedPayrollDefaults(demoCompany.id);
-    await this.seedWasherWorkload(demoCompany.id, adminPhone);
-    await this.seedDemoAdjustments(demoCompany.id, adminPhone);
+    // «Maosh berish» demosi (`npm run db:seed-payday`) o'z hikoyasini
+    // so'mma-so'm quradi. Bu yerdagi demo harakatlar (mukofot, xarajat
+    // qoplash, qayta yuvish) har boot'da qayta qo'shilib, o'sha hikoyani
+    // buzardi: to'lovlar va qoldiqlar mos kelmay qolardi.
+    const paydayDemo = await this.orderRepo.exists({
+      where: { companyId: demoCompany.id, notes: PAYDAY_DEMO_MARKER },
+    });
+    if (!paydayDemo) {
+      await this.seedWasherWorkload(demoCompany.id, adminPhone);
+      await this.seedDemoAdjustments(demoCompany.id, adminPhone);
+    }
 
     console.log("✅ Seed ma'lumotlari yuklandi");
     console.log(`   Super Admin: ${superAdminPhone} / admin123`);
@@ -666,7 +688,7 @@ export class SeedService implements OnModuleInit {
         phone: '+998901234569', // Bekzod Ergashev — haydovchi
         type: PayrollAdjustmentType.BONUS,
         amount: 150000,
-        note: "Bayram kunida 12 ta yetkazish — reja ortidan bajarildi",
+        note: 'Bayram kunida 12 ta yetkazish — reja ortidan bajarildi',
         daysAgo: 6,
         paidInCash: true,
       },
@@ -696,7 +718,7 @@ export class SeedService implements OnModuleInit {
         phone: '+998901234580', // Sardor Nematov — haydovchi
         type: PayrollAdjustmentType.PENALTY,
         amount: 50000,
-        note: "Mijozga yetkazish kelishilgan vaqtdan 2 soat kechikdi",
+        note: 'Mijozga yetkazish kelishilgan vaqtdan 2 soat kechikdi',
         daysAgo: 5,
         penaltyType: StaffPenaltyType.LATE_LOGISTICS,
       },
@@ -805,7 +827,7 @@ export class SeedService implements OnModuleInit {
             );
           } catch (e) {
             console.warn(
-              "⚠️  Demo xarajat qoplanishi yozilmadi:",
+              '⚠️  Demo xarajat qoplanishi yozilmadi:',
               e instanceof Error ? e.message : e,
             );
           }
@@ -815,15 +837,16 @@ export class SeedService implements OnModuleInit {
   }
 
   /** Yangi demo xodim uchun kompensatsiya reja shabloni. */
+  /** Demo reja — ofisda «har kuni» kunlik stavka (oklad yo'q, `role-pay.ts`). */
   private demoCompensationDraft(companyId: string, worker: User) {
     switch (worker.role) {
       case UserRole.COMPANY_ADMIN:
         return {
           companyId,
           workerId: worker.id,
-          wageType: WageType.MONTHLY,
-          baseMonthly: '3000000.00',
-          dailyRate: '0.00',
+          wageType: WageType.DAILY_FIXED,
+          baseMonthly: '0.00',
+          dailyRate: '100000.00',
           inheritRates: true,
           workRatesEnabled: false,
         };
@@ -831,9 +854,9 @@ export class SeedService implements OnModuleInit {
         return {
           companyId,
           workerId: worker.id,
-          wageType: WageType.MONTHLY,
-          baseMonthly: '2500000.00',
-          dailyRate: '0.00',
+          wageType: WageType.DAILY_FIXED,
+          baseMonthly: '0.00',
+          dailyRate: '85000.00',
           inheritRates: true,
           workRatesEnabled: true,
         };
@@ -841,9 +864,9 @@ export class SeedService implements OnModuleInit {
         return {
           companyId,
           workerId: worker.id,
-          wageType: WageType.MONTHLY,
-          baseMonthly: '2000000.00',
-          dailyRate: '0.00',
+          wageType: WageType.DAILY_FIXED,
+          baseMonthly: '0.00',
+          dailyRate: '70000.00',
           inheritRates: true,
           workRatesEnabled: false,
         };
@@ -851,9 +874,11 @@ export class SeedService implements OnModuleInit {
         return {
           companyId,
           workerId: worker.id,
-          wageType: WageType.DAILY,
+          // Operator — kunlik stavka, har kuni yoziladi (buyurtma tushishi
+          // unga bog'liq emas).
+          wageType: WageType.DAILY_FIXED,
           baseMonthly: '0.00',
-          dailyRate: '150000.00',
+          dailyRate: '120000.00',
           inheritRates: true,
           workRatesEnabled: true,
           operatorPerOrder: '5000.00',

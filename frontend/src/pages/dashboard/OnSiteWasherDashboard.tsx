@@ -15,8 +15,8 @@ import {
   AttentionCard,
   DashboardHero,
   MetricCard,
-  MyEarningsCards,
   SectionHeading,
+  MyTodayCard,
 } from './_components';
 
 export function OnSiteWasherDashboard() {
@@ -40,6 +40,8 @@ export function OnSiteWasherDashboard() {
           icon: ClipboardList,
         }}
       />
+      {/* Rag'bat va qayta yuvish — bir qatorli xulosa; batafsil «Natijalarim» da. */}
+      <MyTodayCard />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <MetricCard
           label={t('tasks.onSite.stages.pool')}
@@ -96,10 +98,6 @@ export function OnSiteWasherDashboard() {
           />
         </div>
       )}
-      <div className="space-y-3">
-        <SectionHeading>{t('dashboard.myStats.title')}</SectionHeading>
-        <MyEarningsCards />
-      </div>
     </div>
   );
 }

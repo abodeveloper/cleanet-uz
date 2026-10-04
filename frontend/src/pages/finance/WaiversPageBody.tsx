@@ -23,6 +23,8 @@ import {
   segmentTabsList,
   segmentTabsShell,
   segmentTabsTrigger,
+  InfoCallout,
+  LoadingState,
 } from '@/components/common';
 import { useListFilters } from '@/hooks/useListFilters';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -30,7 +32,6 @@ import { WaiverTypeBadge } from '@/components/finance/WaiverTypeBadge';
 import { WaiverRequestStatusCell } from '@/components/finance/WaiverRequestStatusCell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
   TableBody,
@@ -394,17 +395,7 @@ export function WaiversPageBody({ tab, onTabChange }: Props) {
   };
 
   if (loading) {
-    return (
-      <div className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <Skeleton key={i} className="h-18 rounded-xl" />
-          ))}
-        </div>
-        <Skeleton className="h-12 rounded-xl" />
-        <Skeleton className="h-64 rounded-xl" />
-      </div>
-    );
+    return <LoadingState />;
   }
 
   return (
@@ -527,7 +518,7 @@ export function WaiversPageBody({ tab, onTabChange }: Props) {
             ]}
           />
           {liabilitiesQ.isLoading && !liabilityRows.length ? (
-            <Skeleton className="h-40 rounded-xl" />
+            <LoadingState />
           ) : !liabilityRows.length ? (
             liabilityHasFilters ? (
               <EmptyState
@@ -573,7 +564,7 @@ export function WaiversPageBody({ tab, onTabChange }: Props) {
 
         <TabsContent value="history" className="mt-0">
           {historyQ.isLoading && !historyQ.data.length ? (
-            <Skeleton className="h-40 rounded-xl" />
+            <LoadingState />
           ) : historyTotal === 0 ? (
             <EmptyState
               icon={History}
@@ -630,9 +621,9 @@ export function WaiversPageBody({ tab, onTabChange }: Props) {
             <DialogTitle>{t('waiverRequests.rejectTitle')}</DialogTitle>
           </DialogHeader>
           <DialogBody className="space-y-3">
-            <p className="rounded-lg border border-amber-200/70 bg-amber-50/80 px-3 py-2 text-xs leading-relaxed text-amber-950 dark:border-amber-900/40 dark:bg-amber-950/30 dark:text-amber-100">
+            <InfoCallout tone="warning">
               {t('waiverRequests.rejectHint')}
-            </p>
+            </InfoCallout>
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-muted-foreground">
                 {t('waiverRequests.rejectReasonLabel')}

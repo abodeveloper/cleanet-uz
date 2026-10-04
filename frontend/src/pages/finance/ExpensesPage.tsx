@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   TrendingDown,
   Clock,
@@ -11,8 +11,12 @@ import {
   Trash2,
   Wallet,
   ListChecks,
+  HandCoins,
+  UserRound,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
+import { NoteText } from '@/components/common/NoteText';
+import { PersonCell } from '@/components/common/PersonCell';
 import { canDoAction } from '@/lib/role-access';
 import {
   useCompanyAllowedActions,
@@ -198,19 +202,18 @@ export function ExpensesPage() {
         onClearFilters={filters.clearAll}
       >
         {(rows, { rowOffset }) => (
-          <Table>
+          // Ixcham kataklar — ustunlar ko'p, keng chet jadvalni ekrandan chiqarardi.
+          <Table className="[&_td]:px-3 [&_th]:px-3">
             <TableHeader>
               <TableRow>
                 <TableIndexHead />
                 <TableHead className="whitespace-nowrap">{t('expenses.fields.spentAt')}</TableHead>
-                <TableHead>{t('expenses.fields.category')}</TableHead>
-                <TableHead>{t('expenses.fields.amount')}</TableHead>
-                <TableHead>{t('expenses.fields.paidBy')}</TableHead>
-                <TableHead>{t('expenses.fields.note')}</TableHead>
-                {canViewFinance && <TableHead>{t('expenses.fields.createdBy')}</TableHead>}
-                <TableHead>{t('expenses.fields.receipt')}</TableHead>
-                {!isQueue && (
-                  <TableHead>{t('common.fields.status')}</TableHead>
+                <TableHead className="whitespace-nowrap">{t('expenses.fields.category')}</TableHead>
+                <TableHead className="whitespace-nowrap">{t('expenses.fields.amount')}</TableHead>
+                <TableHead className="whitespace-nowrap">{t('expenses.fields.paidBy')}</TableHead>
+                <TableHead className="min-w-[14rem]">{t('expenses.fields.note')}</TableHead>
+                {canViewFinance && (
+                  <TableHead className="whitespace-nowrap">{t('expenses.fields.createdBy')}</TableHead>
                 )}
                 <TableHead className="text-right">{t('common.fields.actions')}</TableHead>
               </TableRow>
@@ -219,41 +222,100 @@ export function ExpensesPage() {
               {rows.map((e, index) => (
                 <TableRow key={e.id}>
                   <TableIndexCell index={index} rowOffset={rowOffset} />
-                  <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
-                    {formatDateTime(e.spentAt)}
-                  </TableCell>
-                  <TableCell>{categoryLabel(e.category)}</TableCell>
-                  <TableCell>
-                    <span className="font-semibold tabular-nums text-red-600">
-                      {formatMoney(e.amount)}
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-sm">
-                    <span className="block">
-                      {t(`expenses.paidBy.${e.paidBy ?? 'company_cash'}`)}
-                    </span>
-                    {e.paidBy === 'employee' && (
-                      <>
-                        {e.payerName && (
-                          <span className="block text-xs text-muted-foreground">
-                            {e.payerName}
+                  {/* Sana va vaqt — IKKI qatorda: bitta qatorda ustun juda
+                      keng bo'lib, jadvalni ekrandan chiqarib yuborardi. */}
+                  <TableCell className="whitespace-nowrap">
+                    {(() => {
+                      const full = formatDateTime(e.spentAt);
+                      const cut = full.lastIndexOf(', ');
+                      return cut > 0 ? (
+                        <div className="flex flex-col gap-1">
+                          <span className="text-sm">{full.slice(0, cut)}</span>
+                          <span className="text-xs tabular-nums text-muted-foreground">
+                            {full.slice(cut + 2)}
                           </span>
+                        </div>
+                      ) : (
+                        <span className="text-sm">{full}</span>
+                      );
+                    })()}
+                  </TableCell>
+                  {/* Qisqa ustunlar BO'LINMAYDI: «Oylik / ish haqi», ism va
+                      rol ikki-uch qatorga bo'linib, qatorni cho'zib yuborardi. */}
+                  <TableCell className="whitespace-nowrap">{categoryLabel(e.category)}</TableCell>
+                  {/* Summa va HOLAT bitta katakda — «qancha va qaysi holatda».
+                      Alohida «Holat» ustuni izohdan joy olardi. */}
+                  <TableCell className="whitespace-nowrap">
+                    <div className="flex flex-col items-start gap-1.5">
+                      <span className="font-semibold tabular-nums text-red-600">
+                        {formatMoney(e.amount)}
+                      </span>
+                      {!isQueue ? (
+                        <Badge variant={STATUS_VARIANT[e.status] ?? 'outline'}>
+                          {expenseStatus[e.status] ?? e.status}
+                        </Badge>
+                      ) : null}
+                    </div>
+                  </TableCell>
+                  {/* Kim to'ladi — belgi bilan (kassa / xodim), qatorlar
+                      orasi ochiq. Ilgari to'rt qator bir-biriga yopishib turardi. */}
+                  <TableCell className="whitespace-nowrap">
+                    <div className="flex flex-col items-start gap-1.5">
+                      <span className="inline-flex items-center gap-1.5 text-sm">
+                        {e.paidBy === 'employee' ? (
+                          <UserRound className="size-4 shrink-0 text-violet-600 dark:text-violet-400" />
+                        ) : (
+                          <Wallet className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                         )}
-                        {e.status === 'approved' && (
-                          <Badge
-                            variant={e.reimbursedAt ? 'success' : 'warning'}
-                            className="mt-1"
-                          >
+                        {e.paidBy === 'employee' && e.payerName
+                          ? e.payerName
+                          : t(`expenses.paidBy.${e.paidBy ?? 'company_cash'}`)}
+                      </span>
+                      {e.paidBy === 'employee' ? (
+                        <span className="text-xs text-muted-foreground">
+                          {t('expenses.paidBy.employee')}
+                        </span>
+                      ) : null}
+                      {e.paidBy === 'employee' && e.status === 'approved' ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant={e.reimbursedAt ? 'success' : 'warning'}>
                             {e.reimbursedAt
                               ? t('expenses.reimbursed')
                               : t('expenses.awaitingReimbursement')}
                           </Badge>
-                        )}
-                      </>
-                    )}
+                          {/* Qaytarish — XODIM HISOBIDA (pul berish bitta joyda):
+                              o'sha yerga oyna ochiq holda olib boradi. */}
+                          {!e.reimbursedAt && e.payerId && canViewFinance ? (
+                            <Link
+                              to={`/users/${e.payerId}?tab=account&reimburse=${Math.max(
+                                0,
+                                Math.round(
+                                  Number(
+                                    e.reimburseToClose ??
+                                      Number(e.amount) - Number(e.reimbursedAmount ?? 0),
+                                  ),
+                                ),
+                              )}`}
+                              className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-primary hover:underline"
+                            >
+                              <HandCoins className="size-3.5" />
+                              {t('expenses.reimburseAction')}
+                            </Link>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
                   </TableCell>
-                  <TableCell className="max-w-[220px] text-sm text-muted-foreground">
-                    {e.note ?? '—'}
+                  {/* Izoh — TO'LIQ, qisqartirilmaydi (foydalanuvchi: «… qilib
+                      qo'yma»). Ustun qolgan joyni egallaydi, matn o'raladi. */}
+                  <TableCell className="min-w-[14rem] max-w-[28rem] text-sm text-muted-foreground">
+                    {e.note ? (
+                      <p className="break-words">
+                        <NoteText>{e.note}</NoteText>
+                      </p>
+                    ) : (
+                      '—'
+                    )}
                     {e.status === 'rejected' && e.rejectReason && (
                       <span className="mt-0.5 block text-xs text-red-500">
                         {t('expenses.rejectedReason', { reason: e.rejectReason })}
@@ -261,39 +323,30 @@ export function ExpensesPage() {
                     )}
                   </TableCell>
                   {canViewFinance && (
-                    <TableCell className="text-sm">
-                      {e.createdByName ?? '—'}
-                      {e.createdByRole && (
-                        <span className="block text-xs text-muted-foreground">
-                          {roles[e.createdByRole] ?? e.createdByRole}
-                        </span>
-                      )}
-                    </TableCell>
-                  )}
-                  <TableCell>
-                    {e.receiptUrl ? (
-                      <a
-                        href={mediaUrl(e.receiptUrl) ?? '#'}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
-                      >
-                        <Receipt className="size-4" />
-                        {t('expenses.viewReceipt')}
-                      </a>
-                    ) : (
-                      <span className="text-muted-foreground/50">—</span>
-                    )}
-                  </TableCell>
-                  {!isQueue && (
                     <TableCell>
-                      <Badge variant={STATUS_VARIANT[e.status] ?? 'outline'}>
-                        {expenseStatus[e.status] ?? e.status}
-                      </Badge>
+                      <PersonCell
+                        name={e.createdByName}
+                        role={e.createdByRole}
+                        roleLabel={e.createdByRole ? (roles[e.createdByRole] ?? e.createdByRole) : null}
+                      />
                     </TableCell>
                   )}
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1">
+                      {/* Chek — amallar qatorida: alohida ustun faqat bitta
+                          belgi uchun jadvalni ekrandan chiqarib yuborardi. */}
+                      {e.receiptUrl ? (
+                        <a
+                          href={mediaUrl(e.receiptUrl) ?? '#'}
+                          target="_blank"
+                          rel="noreferrer"
+                          title={t('expenses.viewReceipt')}
+                          aria-label={t('expenses.viewReceipt')}
+                          className="inline-flex size-8 items-center justify-center rounded-lg text-primary transition-colors hover:bg-primary/10"
+                        >
+                          <Receipt className="size-4" />
+                        </a>
+                      ) : null}
                       {canReview && e.status === 'pending' && (
                         <>
                           <Button

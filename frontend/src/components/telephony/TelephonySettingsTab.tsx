@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Check, Copy, DownloadCloud, Loader2, PhoneCall } from 'lucide-react';
 import { useTranslation } from '@/i18n';
 import { appToast } from '@/lib/app-toast';
-import { LoadingState } from '@/components/common';
+import { LoadingState, InfoCallout } from '@/components/common';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -261,9 +261,9 @@ function TelephonySettingsForm({
               </p>
             </>
           ) : (
-            <p className="rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+            <InfoCallout tone="warning">
               {t('settings.telephony.webhookNotReady')}
-            </p>
+            </InfoCallout>
           )}
         </div>
 

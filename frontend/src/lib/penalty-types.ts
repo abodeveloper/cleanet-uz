@@ -8,6 +8,7 @@ import {
   ShieldAlert,
   Smartphone,
   Sparkles,
+  Undo2,
   type LucideIcon,
 } from 'lucide-react';
 import type { BadgeProps } from '@/components/ui/badge';
@@ -39,4 +40,6 @@ export const PENALTY_TYPE_META: Record<
   quality: { icon: Sparkles, variant: 'warning' },
   discipline: { icon: ShieldAlert, variant: 'outline' },
   other: { icon: CircleHelp, variant: 'muted' },
+  incentive_revoked: { icon: Undo2, variant: 'warning' },
+  rewash_pay_back: { icon: RefreshCw, variant: 'warning' },
 };

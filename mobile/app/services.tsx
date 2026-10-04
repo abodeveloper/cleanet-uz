@@ -1,3 +1,13 @@
+import {
+  DEFAULT_RATE_EFFECTIVE,
+  isNumberReduced,
+  rateEffectiveValue,
+  type RateEffectiveState,
+} from '@/modules/payroll';
+import {
+  RateEffectivePicker,
+  useRateChangeToast,
+} from '~/components/payroll/RateEffectivePicker';
 import { Trash2, Wrench } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
@@ -240,6 +250,11 @@ function ServiceSheet({
   const [onSiteWasherRate, setOnSiteWasherRate] = useState('');
   const [isActive, setIsActive] = useState(true);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Xodim tarifi o'zgarsa — QACHONDAN amal qiladi (web bilan bir xil).
+  const [effective, setEffective] = useState<RateEffectiveState>(
+    DEFAULT_RATE_EFFECTIVE,
+  );
+  const rateToast = useRateChangeToast();
 
   // Varaq ekrandan o'chmaydi, shuning uchun maydonlar har ochilishda
   // qaytadan to'ldiriladi — aks holda oldingi xizmatning qiymati qoladi.
@@ -253,7 +268,21 @@ function ServiceSheet({
     setPackagerRate(rateValue(service?.packagerRate));
     setOnSiteWasherRate(rateValue(service?.onSiteWasherRate));
     setIsActive(service?.isActive ?? true);
+    setEffective(DEFAULT_RATE_EFFECTIVE);
   }, [visible, service]);
+
+  const savedRates = [
+    service?.washerRate,
+    service?.packagerRate,
+    service?.onSiteWasherRate,
+  ].map((v) => Number(v) || 0);
+  const nextRates = [washerRate, packagerRate, onSiteWasherRate].map(
+    (v) => toNumberValue(v || '0') ?? 0,
+  );
+  const rateChanged =
+    !!service && nextRates.some((v, i) => v !== savedRates[i]);
+  const rateReduced =
+    !!service && nextRates.some((v, i) => isNumberReduced(savedRates[i], v));
 
   const unitLabel = labels.serviceUnits[unitType] ?? unitType;
   const showWorkshopRates = fulfillmentScope !== 'on_site';
@@ -349,6 +378,13 @@ function ServiceSheet({
               hint={`so'm/${unitLabel}`}
             />
           ) : null}
+          {rateChanged ? (
+            <RateEffectivePicker
+              value={effective}
+              onChange={setEffective}
+              reduction={rateReduced}
+            />
+          ) : null}
         </Card>
 
         <Button
@@ -370,8 +406,17 @@ function ServiceSheet({
             };
             if (service) {
               update.mutate(
-                { ...payload, isActive: isActive ? 'true' : 'false' },
-                { onSuccess: onClose },
+                {
+                  ...payload,
+                  isActive: isActive ? 'true' : 'false',
+                  rateEffectiveFrom: rateEffectiveValue(effective),
+                },
+                {
+                  onSuccess: (res) => {
+                    rateToast(res.rateChange);
+                    onClose();
+                  },
+                },
               );
             } else {
               create.mutate(payload, { onSuccess: onClose });

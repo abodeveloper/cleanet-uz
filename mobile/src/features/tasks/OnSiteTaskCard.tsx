@@ -798,6 +798,7 @@ export function OnSiteTaskCard({
         loading={complete.isPending}
         orderId={task.id}
         existingOnlinePayment={task.pendingOnlinePayment}
+        customerPhone={task.customer?.phoneNumber}
         onSubmit={(payment) =>
           complete.mutate(
             { orderId: task.id, payment },

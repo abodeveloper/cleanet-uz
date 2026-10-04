@@ -84,3 +84,61 @@ export function useDeleteUser() {
     onError: appToast.fromError,
   });
 }
+
+/** Ish davrlari — asosiy maosh faqat shu kunlarda hisoblanadi. */
+export function useEmployment(id: string | undefined) {
+  return useQuery({
+    queryKey: [...queryKeys.users.detail(id ?? ''), 'employment'],
+    queryFn: () => usersApi.employment(id!),
+    enabled: Boolean(id),
+  });
+}
+
+/**
+ * Ish davri o'zgarsa uch narsa eskiradi: xodim (bloklanishi mumkin),
+ * ro'yxat va xodim HISOBI (oylik kunlari o'zgaradi).
+ */
+function useEmploymentMutation<T>(
+  fn: (data: T) => Promise<unknown>,
+  toastKey: string,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
+      queryClient.invalidateQueries({ queryKey: ['payroll'] });
+      appToast.success(toastKey);
+    },
+    onError: appToast.fromError,
+  });
+}
+
+export function useTerminateEmployment(id: string) {
+  return useEmploymentMutation(
+    (data: { endedOn: string; reason?: string }) => usersApi.terminate(id, data),
+    'toast.users.terminated',
+  );
+}
+
+export function useRehire(id: string) {
+  return useEmploymentMutation(
+    (data: { startedOn: string }) => usersApi.rehire(id, data),
+    'toast.users.rehired',
+  );
+}
+
+export function useUpdateEmploymentPeriod(id: string) {
+  return useEmploymentMutation(
+    ({
+      periodId,
+      ...data
+    }: {
+      periodId: string;
+      startedOn?: string;
+      endedOn?: string | null;
+      endReason?: string | null;
+    }) => usersApi.updatePeriod(id, periodId, data),
+    'toast.users.employmentUpdated',
+  );
+}

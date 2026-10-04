@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { Plus, UserCog, Eye, Trash2, Ban, CircleCheck } from 'lucide-react';
 import { queryKeys } from '@/api';
+import { todayIso } from '@/modules/payroll/open-period';
 import { useAuthStore } from '@/stores/auth-store';
 import {
   createUserSchema,
@@ -50,7 +51,7 @@ import { PayStructureBadge } from '@/components/payroll/PayStructureBadge';
 
 export function UsersPage() {
   const { t } = useTranslation();
-  const { formatDateTime } = useFormatDate();
+  const { formatDateTime, formatDateAbsolute } = useFormatDate();
   const { roles, creatableRoleOptions, roleFilterOptions } = useLabels();
   const navigate = useNavigate();
   const currentUser = useAuthStore((s) => s.user);
@@ -85,6 +86,7 @@ export function UsersPage() {
       phone: '',
       password: '',
       role: 'operator',
+      startedOn: todayIso(),
     },
   });
 
@@ -299,11 +301,30 @@ export function UsersPage() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={u.isActive ? 'success' : 'danger'}>
-                        {u.isActive
-                          ? t('users.accountStatus.open')
-                          : t('users.accountStatus.blocked')}
-                      </Badge>
+                      {/* Ishdan ketgani bloklanganidan ALOHIDA: bloklash
+                          faqat kirishni yopadi, oylik to'xtamaydi. */}
+                      {u.leftOn ? (
+                        // «Faollik» ustuni kabi: qisqa belgi + ostida sana.
+                        // Sana belgining ichida bo'lsa tor ustunda 5 qatorga
+                        // bo'linib ketardi.
+                        <div className="flex flex-col items-start gap-0.5">
+                          <Badge variant="muted" className="whitespace-nowrap">
+                            {t('users.employment.leftBadge')}
+                          </Badge>
+                          <span className="whitespace-nowrap text-xs text-muted-foreground">
+                            {formatDateAbsolute(u.leftOn)}
+                          </span>
+                        </div>
+                      ) : (
+                        <Badge
+                          variant={u.isActive ? 'success' : 'danger'}
+                          className="whitespace-nowrap"
+                        >
+                          {u.isActive
+                            ? t('users.accountStatus.open')
+                            : t('users.accountStatus.blocked')}
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       <TelegramLinkCell
@@ -399,6 +420,14 @@ export function UsersPage() {
           name="role"
           label={t('common.fields.role')}
           options={creatableRoleOptions}
+        />
+        {/* Asosiy maosh SHU kundan hisoblanadi — tizimga kiritilgan kundan
+            emas (xodim ko'pincha ishga kirgandan keyin kiritiladi). */}
+        <FormInput<CreateUserFormData>
+          name="startedOn"
+          label={t('users.employment.startedOn')}
+          type="date"
+          hint={t('users.employment.startedOnHint')}
         />
       </FormDialog>
 

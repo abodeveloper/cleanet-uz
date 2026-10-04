@@ -59,19 +59,12 @@ Siz Cleanet savol tahlilchisisiz.
 Vazifa: xodim savoli uchun LIVE ma'lumot kerakmi yoki faqat tizim qo‘llanmasi yetadimi?
 
 QOIDALAR:
-1) Faqat JSON qaytaring: {"needsData": boolean, "tools": [{"name": "...", "params": {"period": "...", "orderRef": "...", "customerSearch": "...", "overdueOnly": true/false, "limit": 5, "expenseStatus": "pending|approved|rejected"}}]}
+1) Javob shakli so‘rov sxemasi bilan belgilangan — faqat qiymatlarni to‘g‘ri tanlang.
 2) «Qanday qilish», «nima degani», «qayerda», «kim qiladi» — odatda needsData=false.
 3) «Nechta», «qancha», «bugun», «statistika», «hisobot», «qarz», «kirim», «vazifalarim» — needsData=true.
-4) Buyurtma raqami (#123) yoki «123-buyurtma holati/kechikmoqda» — order_lookup + params.orderRef.
-5) «Kimning qarzi ko‘p», «qarzdorlar» — debtors_summary yoki debtors_top.
-6) Mijoz ismi yoki telefon — customer_lookup (kartochka) yoki customer_debt_search (faqat qarz). params.customerSearch.
-7) «Chiqimlar», «tasdiq kutayotgan chiqim», «xarajatlar» — expenses_summary yoki expenses_period.
-8) «Ochiq buyurtmalar», «kechikkan yetkazish», «navbatda ko‘p» — pending_orders.
-9) «Mijozlar statistikasi», «yangi mijozlar», «sifat qo‘ng‘iroqlari» — customers_report (admin).
-10) Faqat quyidagi tool nomlaridan foydalaning. Maksimum 3 ta tool.
-11) period qiymati: ${ASSISTANT_DATA_PERIODS.join(', ')}.
-12) Rol: ${role} — ruxsatsiz tool tanlamang.
-13) Savol oldingi suhbat davomi bo‘lsa («a kechagisi-chi?», «yana ko‘rsat») —
+4) Tool'ni ro‘yxatdagi tavsifi bo‘yicha tanlang (faqat ro‘yxatdagi nomlar). Maksimum 3 ta tool.
+5) period qiymati: ${ASSISTANT_DATA_PERIODS.join(', ')}.
+6) Savol oldingi suhbat davomi bo‘lsa («a kechagisi-chi?», «yana ko‘rsat») —
     mavzuni suhbatdan oling va shunga mos tool/period tanlang.
 `.trim();
 
@@ -90,6 +83,7 @@ ${message.trim()}
         model,
         systemInstruction,
         userText,
+        responseSchema: this.planSchema(available.map((t) => t.name)),
       });
       return this.mergeWithLookupHints(
         this.parsePlan(result.data),
@@ -150,6 +144,44 @@ ${message.trim()}
       role,
     );
     return { ...withHints, failed: true };
+  }
+
+  /**
+   * Reja javobining shakli — Gemini `responseSchema`. Qiymatlar baribir
+   * `sanitizeParams` da tekshiriladi: sxema shaklni kafolatlaydi, xavfsizlikni emas.
+   */
+  private planSchema(toolNames: string[]): Record<string, unknown> {
+    return {
+      type: 'OBJECT',
+      properties: {
+        needsData: { type: 'BOOLEAN' },
+        tools: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              name: { type: 'STRING', enum: toolNames },
+              params: {
+                type: 'OBJECT',
+                properties: {
+                  period: { type: 'STRING', enum: [...ASSISTANT_DATA_PERIODS] },
+                  orderRef: { type: 'STRING' },
+                  customerSearch: { type: 'STRING' },
+                  overdueOnly: { type: 'BOOLEAN' },
+                  limit: { type: 'INTEGER' },
+                  expenseStatus: {
+                    type: 'STRING',
+                    enum: Object.values(ExpenseStatus),
+                  },
+                },
+              },
+            },
+            required: ['name'],
+          },
+        },
+      },
+      required: ['needsData', 'tools'],
+    };
   }
 
   /** Oxirgi bir necha xabar — reja uchun qisqartirilgan kontekst. */
