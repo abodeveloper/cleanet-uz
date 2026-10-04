@@ -25,6 +25,20 @@ import { todayIso } from '@/modules/payroll/open-period';
 import { hasAdvance } from '@/modules/payroll/account-statement';
 import { allowedPaymentKinds, splitSalaryPayment } from '@/modules/payroll/payment-kinds';
 import { InfoCallout } from '@/components/common';
+import {
+  moneyPlaceLabel,
+  defaultMoneySource as defaultSource,
+  sortMoneyPlaces,
+  useMoneyPlaces,
+  type MoneyPlace,
+} from '@/modules/money';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 export interface EditablePayment {
   id: string;
@@ -117,11 +131,14 @@ export function RecordEmployeePaymentDialog({
   const [amount, setAmount] = useState('');
   const [type, setType] = useState<PaymentType>('advance');
   const [note, setNote] = useState('');
+  /** Tanlangan manba; `null` — odatiysi (`defaultSource`). */
+  const [sourcePick, setSourcePick] = useState<string | null>(null);
 
   // Ochilganda: tahrir bo'lsa — mavjud qiymatlar, aks holda — taklif qilingan
   // summa (avval qaytariladigan xarajat, keyin qoldiq).
   useOnValueChange(open, (isOpen) => {
     if (!isOpen) return;
+    setSourcePick(null);
     if (payment) {
       setAmount(String(Number(payment.amount)));
       setType(payment.type);
@@ -210,6 +227,23 @@ export function RecordEmployeePaymentDialog({
   }));
 
   const amountNum = Number(amount);
+  // Pul QAYERDAN berilyapti: o'z kassasi, karta yoki bank. Ilgari har
+  // doim naqd deb yozilardi — kartaga o'tkazilgan oylik kechqurun kassada
+  // yolg'on kamomad chiqarardi. Tanlov faqat o'zi boshqaradigan joylardan.
+  const { data: places } = useMoneyPlaces(open && !isEdit);
+  const sources = sortMoneyPlaces((places ?? []).filter((p) => p.canSend && p.kind !== 'click'));
+  const source: MoneyPlace | null =
+    sources.find((p) => p.id === sourcePick) ?? defaultSource(sources);
+  const placeName = (p: MoneyPlace) => {
+    const l = moneyPlaceLabel(p);
+    return t(l.key, l.params);
+  };
+  // Naqd kassadan berilsa — bo'sh puli yetadimi. TO'SMAYDI, faqat aytadi:
+  // daftardagi qoldiq kirim kiritilmagan bo'lsa haqiqatdan kam bo'lishi mumkin.
+  const isCashSource = source?.kind === 'cash_drawer' || source?.kind === 'owner_cash';
+  const cashAvailable = source?.available != null ? Number(source.available) : null;
+  const cashShort =
+    !isEdit && isCashSource && cashAvailable != null && amountNum > 0 && amountNum > cashAvailable + 0.01;
   // Oylikchida «Oylik» tanlanganda tez to'ldirish — o'tgan oy uchun
   // qolgani, butun qoldiq emas (ortig'i avans bo'lib ketardi).
   const salaryFill = !isEdit && type === 'settlement' && due !== null && due > 0;
@@ -246,6 +280,7 @@ export function RecordEmployeePaymentDialog({
         amount: amountNum,
         type,
         note: note.trim() || undefined,
+        sourcePlaceId: source?.id,
       });
     }
     onOpenChange(false);
@@ -396,6 +431,24 @@ export function RecordEmployeePaymentDialog({
             </div>
           ) : null}
 
+          {!isEdit && sources.length > 1 ? (
+            <div className="space-y-1.5">
+              <Label>{t('payroll.accounts.payDialog.source')}</Label>
+              <Select value={source?.id ?? ''} onValueChange={setSourcePick}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {sources.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {placeName(p)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
+
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-3">
               <Label>{t('payroll.accounts.amount')}</Label>
@@ -447,6 +500,14 @@ export function RecordEmployeePaymentDialog({
                     advance: formatMoney(split.advance),
                   })
                 : t('payroll.accounts.payDialog.allAdvanceHint')}
+            </InfoCallout>
+          ) : null}
+
+          {cashShort ? (
+            <InfoCallout tone="warning" icon={Wallet}>
+              {t('payroll.accounts.payDialog.cashShort', {
+                cash: formatMoney(Math.max(0, cashAvailable ?? 0)),
+              })}
             </InfoCallout>
           ) : null}
 

@@ -13,6 +13,8 @@ export interface Expense {
   status: ExpenseStatus;
   paidBy: ExpensePaidBy;
   payerId: string | null;
+  /** Korxona puli qayerdan to'landi (kassa/karta/bank); bo'sh — tasdiqlovchining kassasi. */
+  sourcePlaceId?: string | null;
   payerName: string | null;
   reimbursedAt: string | null;
   /** Qaytarilgan qismi — qolgani «Qaytarish» da taklif qilinadi. */
@@ -45,6 +47,7 @@ export interface CreateExpenseInput {
   category: string;
   paidBy?: ExpensePaidBy;
   payerId?: string;
+  sourcePlaceId?: string | null;
   note?: string;
   receiptUrl?: string;
   spentAt?: string;

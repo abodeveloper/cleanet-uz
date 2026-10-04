@@ -1770,6 +1770,7 @@ export class OrderQueryService {
                     amount: String(adv.amount),
                     paymentMethod: adv.paymentMethod,
                     receiptUrl: adv.receiptUrl ?? null,
+                    placeId: adv.placeId ?? null,
                   }
                 : null;
             })(),
@@ -3773,6 +3774,7 @@ export class OrderQueryService {
             amount: String(pendingAdvancePay.amount),
             paymentMethod: pendingAdvancePay.paymentMethod,
             receiptUrl: pendingAdvancePay.receiptUrl ?? null,
+            placeId: pendingAdvancePay.placeId ?? null,
           }
         : null,
       pendingOnlineAdvance: pendingOnline,

@@ -1,14 +1,16 @@
+import { useRouter } from 'expo-router';
 import {
   Banknote,
   Lock,
+  Send,
   TrendingDown,
   Unlock,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { moneyPlaceLabel, sortMoneyPlaces, type MoneyPlaceKind } from '@/modules/money';
 import {
   useCashClose,
-  useRecordEncashment,
   useReopenCashClose,
   useSaveCashClose,
 } from '@/modules/reports';
@@ -16,6 +18,7 @@ import {
   Button,
   Card,
   CardHeader,
+  Callout,
   ConfirmSheet,
   DateField,
   Divider,
@@ -23,7 +26,7 @@ import {
   Screen,
   ScreenHeader,
   SegmentedControl,
-  Sheet,
+  Select,
   SkeletonList,
   StatRow,
   Text,
@@ -32,8 +35,9 @@ import {
 import { useFormatDate, useLabels, useTranslation } from '~/i18n';
 import { formatMoney, toNumberValue } from '~/lib/format';
 import { toBusinessDateKey } from '~/lib/format-date';
+import { useCurrentUser } from '~/stores/auth-store';
 
-type DetailTab = 'payments' | 'expenses' | 'salary' | 'pending';
+type DetailTab = 'payments' | 'expenses' | 'salary' | 'transfers' | 'pending';
 
 /**
  * Kunlik kassa yopish. Faqat NAQD hisoblanadi — click/terminal kassaga
@@ -50,14 +54,19 @@ export default function CashCloseScreen() {
   const [confirmClose, setConfirmClose] = useState(false);
   const [confirmReopen, setConfirmReopen] = useState(false);
   const [detailTab, setDetailTab] = useState<DetailTab>('payments');
-  const [encashOpen, setEncashOpen] = useState(false);
-  const [encashAmount, setEncashAmount] = useState('');
-  const [encashNote, setEncashNote] = useState('');
+  // Har kassa o'z kunini yopadi (web bilan bir xil). Bo'sh — o'z kassasi.
+  const [placeId, setPlaceId] = useState<string | undefined>(undefined);
+  const router = useRouter();
+  const isAdmin = useCurrentUser()?.role === 'company_admin';
 
-  const { data, isLoading, refetch, isRefetching } = useCashClose(date);
+  const { data, isLoading, refetch, isRefetching } = useCashClose(date, placeId);
   const save = useSaveCashClose();
   const reopen = useReopenCashClose();
-  const encash = useRecordEncashment(date);
+  const canClose = Boolean(data?.canClose);
+  const placeName = (p: { kind: MoneyPlaceKind; userName: string | null; name?: string | null }) => {
+    const l = moneyPlaceLabel(p);
+    return t(l.key, l.params);
+  };
 
   const record = data?.record;
   const isClosed = Boolean(record?.isClosed);
@@ -77,6 +86,21 @@ export default function CashCloseScreen() {
           value={new Date(`${date}T12:00:00Z`)}
           onChange={(picked) => setDate(toBusinessDateKey(picked))}
         />
+        {data && data.places.length > 1 ? (
+          <Select
+            label={t('finance.cashClose.placeLabel')}
+            value={data.place.id}
+            onChange={(v) => {
+              setPlaceId(v);
+              setCounted('');
+              setNote('');
+            }}
+            options={sortMoneyPlaces(data.places.map((p) => ({ ...p, mine: !!p.mine }))).map((p) => ({
+              value: p.id,
+              label: placeName(p),
+            }))}
+          />
+        ) : null}
 
         {isLoading ? (
           <SkeletonList count={3} />
@@ -95,12 +119,17 @@ export default function CashCloseScreen() {
                     })}
                   </Text>
                 </View>
+                {record?.difference != null && Number(record.difference) !== 0 ? (
+                  <Text variant="caption" tone="muted" className="mt-2">
+                    {t('finance.cashClose.diffRecorded')}
+                  </Text>
+                ) : null}
               </Card>
             ) : null}
 
             <Card>
               <CardHeader
-                title={t('finance.cashClose.formulaTitle')}
+                title={data ? placeName(data.place) : t('finance.cashClose.formulaTitle')}
                 subtitle={t('finance.cashClose.formulaHint')}
                 icon={Banknote}
               />
@@ -123,10 +152,27 @@ export default function CashCloseScreen() {
                 value={`− ${formatMoney(data?.salaryPaid ?? 0)}`}
                 tone="destructive"
               />
-              <StatRow
-                label={t('finance.cashClose.encashmentTotal')}
-                value={`− ${formatMoney(data?.encashmentTotal ?? 0)}`}
-              />
+              {Number(data?.transfersIn ?? 0) > 0 ? (
+                <StatRow
+                  label={t('finance.cashClose.transfersIn')}
+                  value={`+ ${formatMoney(data?.transfersIn ?? 0)}`}
+                  tone="success"
+                />
+              ) : null}
+              {Number(data?.transfersOut ?? 0) > 0 ? (
+                <StatRow
+                  label={t('finance.cashClose.transfersOut')}
+                  value={`− ${formatMoney(data?.transfersOut ?? 0)}`}
+                  tone="destructive"
+                />
+              ) : null}
+              {Number(data?.refunds ?? 0) > 0 ? (
+                <StatRow
+                  label={t('finance.cashClose.refunds')}
+                  value={`− ${formatMoney(data?.refunds ?? 0)}`}
+                  tone="destructive"
+                />
+              ) : null}
               <View className="mt-2 border-t border-divider pt-2">
                 <StatRow
                   label={t('finance.cashClose.netCash')}
@@ -142,7 +188,7 @@ export default function CashCloseScreen() {
                 hint={t('finance.cashClose.countedHint')}
                 value={counted}
                 onChangeValue={setCounted}
-                editable={!isClosed}
+                editable={!isClosed && canClose}
               />
               {/* Farq faqat summa kiritilgach ma'noga ega — aks holda
                   uzun ko'rsatma qiymat ustuniga sig'may ketardi. */}
@@ -162,7 +208,7 @@ export default function CashCloseScreen() {
                 placeholder={t('finance.cashClose.notePlaceholder')}
                 value={note}
                 onChangeText={setNote}
-                editable={!isClosed}
+                editable={!isClosed && canClose}
                 multiline
               />
             </Card>
@@ -200,6 +246,11 @@ export default function CashCloseScreen() {
                       value: 'salary',
                       label: t('finance.cashClose.tabSalary'),
                       count: data.salaryPayments.length,
+                    },
+                    {
+                      value: 'transfers',
+                      label: t('finance.cashClose.tabTransfers'),
+                      count: data.transfers.length,
                     },
                     {
                       value: 'pending',
@@ -262,6 +313,23 @@ export default function CashCloseScreen() {
                     />
                   ) : null}
 
+                  {detailTab === 'transfers' ? (
+                    <DetailList
+                      rows={data.transfers.map((row) => ({
+                        id: row.id,
+                        title: `${row.direction === 'in' ? '+' : '−'}${formatMoney(row.amount)}`,
+                        subtitle: [
+                          `${placeName(row.from)} → ${placeName(row.to)}`,
+                          row.createdByName,
+                          row.resolvedAt ? formatDateTime(row.resolvedAt) : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · '),
+                      }))}
+                      empty={t('finance.cashClose.noTransfers')}
+                    />
+                  ) : null}
+
                   {detailTab === 'pending' ? (
                     <DetailList
                       rows={(data.pendingPayments ?? []).map((row) => ({
@@ -283,7 +351,12 @@ export default function CashCloseScreen() {
               </>
             ) : null}
 
+            {!canClose && !isClosed ? (
+              <Callout tone="info" title={t('finance.cashClose.viewOnly')} />
+            ) : null}
+
             {isClosed ? (
+              isAdmin ? (
               <Button
                 label={t('finance.cashClose.reopen')}
                 icon={Unlock}
@@ -292,13 +365,16 @@ export default function CashCloseScreen() {
                 fullWidth
                 onPress={() => setConfirmReopen(true)}
               />
-            ) : (
+              ) : null
+            ) : canClose ? (
               <View className="gap-2">
+                {/* Pulni topshirish — «Kassalar» da (ikki tomonlama). */}
                 <Button
-                  label={t('finance.cashClose.encashBtn')}
+                  label={t('cashboxes.send')}
+                  icon={Send}
                   variant="outline"
                   fullWidth
-                  onPress={() => setEncashOpen(true)}
+                  onPress={() => router.push('/finance/cashboxes')}
                 />
                 <Button
                   label={t('finance.cashClose.saveDraft')}
@@ -309,6 +385,7 @@ export default function CashCloseScreen() {
                   onPress={() =>
                     save.mutate({
                       date,
+                      placeId: data?.place.id,
                       countedCash: countedValue,
                       note: note.trim() || undefined,
                     })
@@ -324,7 +401,7 @@ export default function CashCloseScreen() {
                   onPress={() => setConfirmClose(true)}
                 />
               </View>
-            )}
+            ) : null}
           </>
         )}
       </Screen>
@@ -344,6 +421,7 @@ export default function CashCloseScreen() {
           save.mutate(
             {
               date,
+              placeId: data?.place.id,
               countedCash: countedValue,
               note: note.trim() || undefined,
               close: true,
@@ -363,51 +441,13 @@ export default function CashCloseScreen() {
         })}
         confirmLabel={t('finance.cashClose.reopen')}
         onConfirm={() =>
-          reopen.mutate(date, { onSuccess: () => setConfirmReopen(false) })
+          reopen.mutate(
+            { date, placeId: data?.place.id },
+            { onSuccess: () => setConfirmReopen(false) },
+          )
         }
       />
 
-      <Sheet
-        visible={encashOpen}
-        onClose={() => setEncashOpen(false)}
-        title={t('finance.cashClose.encashTitle')}
-        subtitle={t('finance.cashClose.encashDesc')}
-      >
-        <NumberField
-          label={t('finance.cashClose.encashAmountLabel')}
-          value={encashAmount}
-          onChangeValue={setEncashAmount}
-        />
-        <TextField
-          label={t('finance.cashClose.encashNoteLabel')}
-          placeholder={t('finance.cashClose.encashNotePlaceholder')}
-          value={encashNote}
-          onChangeText={setEncashNote}
-        />
-        <Button
-          label={t('finance.cashClose.encashConfirm')}
-          size="lg"
-          fullWidth
-          haptic="medium"
-          loading={encash.isPending}
-          disabled={(toNumberValue(encashAmount) ?? 0) <= 0}
-          onPress={() =>
-            encash.mutate(
-              {
-                amount: toNumberValue(encashAmount) ?? 0,
-                note: encashNote.trim() || undefined,
-              },
-              {
-                onSuccess: () => {
-                  setEncashAmount('');
-                  setEncashNote('');
-                  setEncashOpen(false);
-                },
-              },
-            )
-          }
-        />
-      </Sheet>
     </>
   );
 }

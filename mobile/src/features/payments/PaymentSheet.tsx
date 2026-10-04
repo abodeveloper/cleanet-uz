@@ -10,10 +10,12 @@ import {
   useWaiverSettings,
 } from "@/modules/companies/hooks/useCompanyBranding";
 import { useTranslation, useLabels } from "~/i18n";
+import { useActiveCards } from "@/modules/money";
 import { formatMoney, toNumberValue } from "~/lib/format";
 import {
   Button,
   ImagePickerField,
+  Select,
   NumberField,
   SegmentedControl,
   Sheet,
@@ -46,6 +48,7 @@ export function PaymentSheet({
   title,
   orderId,
   existingOnlinePayment,
+  customerPhone,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -55,6 +58,8 @@ export function PaymentSheet({
   title?: string;
   orderId?: string;
   existingOnlinePayment?: ExistingOnlinePayment | null;
+  /** Mijoz raqami — Click havolasini SMS bilan to'g'ridan-to'g'ri unga. */
+  customerPhone?: string | null;
 }) {
   const { t } = useTranslation();
   const labels = useLabels();
@@ -76,6 +81,10 @@ export function PaymentSheet({
   const [waiveReason, setWaiveReason] = useState("");
   const [validationAttempted, setValidationAttempted] = useState(false);
   const [receipts, setReceipts] = useState<string[]>([]);
+  // Kartaga o'tkazma — qaysi karta (web `TenderLinesInput` bilan bir xil).
+  const [cardId, setCardId] = useState<string | null>(null);
+  const { data: cards = [] } = useActiveCards(visible && !onlineClick);
+  const card = cardId ?? (cards.length === 1 ? cards[0].id : null);
   const [debtDueAt, setDebtDueAt] = useState("");
 
   useEffect(() => {
@@ -93,6 +102,7 @@ export function PaymentSheet({
     setWaiveReason("");
     setValidationAttempted(false);
     setReceipts([]);
+    setCardId(null);
     setDebtDueAt("");
   }, [visible, amountDue, onlineClick]);
 
@@ -230,6 +240,7 @@ export function PaymentSheet({
             existingPaymentId={existingOnlinePayment?.id}
             embedded
             onPendingChange={setClickPending}
+            customerPhone={customerPhone}
           />
           {waitForClick ? (
             <Text variant="caption" tone="muted">
@@ -275,6 +286,19 @@ export function PaymentSheet({
               method === "cash" ? t("tasks.onSite.cashHandoverHint") : undefined
             }
           />
+
+          {method !== "cash" && cards.length > 0 ? (
+            <Select<string>
+              label={t("payment.tender.card")}
+              placeholder={t("payment.tender.cardPick")}
+              value={card}
+              onChange={setCardId}
+              options={cards.map((c) => ({
+                value: c.id,
+                label: c.userName ? `${c.name} · ${c.userName}` : (c.name ?? "—"),
+              }))}
+            />
+          ) : null}
 
           {method !== "cash" ? (
             <>
@@ -403,6 +427,8 @@ export function PaymentSheet({
                         !onlineClick && method !== "cash"
                           ? receipts[0]
                           : undefined,
+                      placeId:
+                        !onlineClick && method === "click" ? card : undefined,
                     },
                   ]
                 : [],

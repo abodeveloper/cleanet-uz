@@ -3,7 +3,6 @@ import { queryKeys } from '@/api';
 import { appToast } from '@/lib/app-toast';
 import {
   reportsApi,
-  type EncashmentPayload,
   type SaveCashClosePayload,
 } from '../api/reports.api';
 
@@ -45,10 +44,14 @@ export function useWaiverPerformers() {
   });
 }
 
-export function useCashClose(date: string) {
+/**
+ * Kunlik yopish — kassa bo'yicha. `placeId` bo'sh = o'z kassasi (server
+ * tanlaydi); kesh kaliti ikkalasini ham oladi.
+ */
+export function useCashClose(date: string, placeId?: string) {
   return useQuery({
-    queryKey: ['reports', 'finance', 'cash-close', date],
-    queryFn: () => reportsApi.getCashClose(date),
+    queryKey: ['reports', 'finance', 'cash-close', date, placeId ?? 'mine'],
+    queryFn: () => reportsApi.getCashClose(date, placeId),
     enabled: !!date,
   });
 }
@@ -58,11 +61,11 @@ export function useSaveCashClose() {
   return useMutation({
     mutationFn: (payload: SaveCashClosePayload) =>
       reportsApi.saveCashClose(payload),
-    onSuccess: (data, vars) => {
-      queryClient.setQueryData(
-        ['reports', 'finance', 'cash-close', vars.date],
-        data,
-      );
+    onSuccess: (_data, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
+      // Farq daftarga yozildi — kassalar balansi o'zgaradi.
+      queryClient.invalidateQueries({ queryKey: ['money'] });
+      queryClient.invalidateQueries({ queryKey: ['ledger'] });
       appToast.success(
         vars.close
           ? 'finance.cashClose.toastClosed'
@@ -76,29 +79,13 @@ export function useSaveCashClose() {
 export function useReopenCashClose() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (date: string) => reportsApi.reopenCashClose(date),
-    onSuccess: (data, date) => {
-      queryClient.setQueryData(
-        ['reports', 'finance', 'cash-close', date],
-        data,
-      );
+    mutationFn: (v: { date: string; placeId?: string }) =>
+      reportsApi.reopenCashClose(v.date, v.placeId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['reports', 'finance', 'cash-close'] });
+      queryClient.invalidateQueries({ queryKey: ['money'] });
+      queryClient.invalidateQueries({ queryKey: ['ledger'] });
       appToast.success('finance.cashClose.toastReopened');
-    },
-    onError: appToast.fromError,
-  });
-}
-
-export function useRecordEncashment(date: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (payload: EncashmentPayload) =>
-      reportsApi.recordEncashment(payload),
-    onSuccess: (data) => {
-      queryClient.setQueryData(
-        ['reports', 'finance', 'cash-close', date],
-        data,
-      );
-      appToast.success('finance.cashClose.toastEncashed');
     },
     onError: appToast.fromError,
   });

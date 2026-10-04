@@ -3,6 +3,7 @@ import { PaymentMethod, PaymentStatus, PaymentType } from '../common/enums';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { Order } from './order.entity';
 import { User } from './user.entity';
+import { MoneyPlace } from './money-place.entity';
 
 @Entity('payments')
 // Bu jadvalda PK'dan boshqa indeks yo'q edi — kassa va hisobotlar butun
@@ -91,6 +92,20 @@ export class Payment extends BaseTenantEntity {
     nullable: true,
   })
   externalPrepareId: string | null;
+
+  /**
+   * Qo'lda kiritilgan Click (kartaga o'tkazma) — mijoz QAYSI kartaga
+   * o'tkazgani (`money_places`, turi `card`). Pul daftarda o'sha kartaga
+   * tushadi. Bo'sh — eski yozuv yoki karta tanlanmagan: umumiy «Click».
+   * Onlayn Click'da har doim bo'sh (pul merchant hisobiga tushadi).
+   */
+  @Column({ name: 'place_id', type: 'uuid', nullable: true })
+  placeId: string | null;
+
+  // FK ataylab yo'q: karta arxivlanadi, o'chirilmaydi — bog'lanish faqat o'qish uchun.
+  @ManyToOne(() => MoneyPlace, { nullable: true, createForeignKeyConstraints: false })
+  @JoinColumn({ name: 'place_id' })
+  place: MoneyPlace | null;
 
   /** To'lovni tizimga kiritgan (qayd etgan) foydalanuvchi. */
   @Column({ name: 'recorded_by_id', type: 'uuid', nullable: true })

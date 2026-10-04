@@ -86,21 +86,56 @@ export interface CashCloseRecordView {
   isClosed: boolean;
 }
 
+/** Kunlik yopishdagi kassa (tanlov ro'yxati va sahifa sarlavhasi). */
+export interface CashClosePlace {
+  id: string;
+  kind: 'cash_drawer' | 'owner_cash';
+  userId: string | null;
+  userName: string | null;
+  mine?: boolean;
+  canClose?: boolean;
+}
+
+export interface CashCloseTransfer {
+  id: string;
+  amount: string;
+  direction: 'in' | 'out';
+  from: { id: string; kind: 'cash_drawer' | 'owner_cash' | 'bank' | 'card'; name?: string | null; userName: string | null };
+  to: { id: string; kind: 'cash_drawer' | 'owner_cash' | 'bank' | 'card'; name?: string | null; userName: string | null };
+  note: string | null;
+  resolvedAt: string | null;
+  createdByName: string | null;
+  resolvedByName: string | null;
+}
+
+/**
+ * Kunlik yopish — BITTA KASSA bo'yicha. Raqamlar va ro'yxatlar shu
+ * kassaning daftar qatorlaridan; `pending*` va `incomeByMethod` esa
+ * korxona bo'yicha (hali hech qaysi kassada bo'lmagan pul).
+ */
 export interface CashCloseReport {
   date: string;
   from: string;
   to: string;
+  place: CashClosePlace;
+  /** Shu kassani yopa oladi (egasi). Rahbar kassir kassasini faqat ko'radi. */
+  canClose: boolean;
+  places: CashClosePlace[];
   incomeByMethod: { cash: string; click: string };
   incomeCountByMethod: { cash: number; click: number };
-  incomeByType: { type: string; total: string }[];
   totalIncome: string;
   openingBalance: string;
   cashIn: string;
+  refunds: string;
   expensesTotal: string;
   salaryPaid: string;
-  salaryByType: { advance: string; settlement: string };
+  transfersIn: string;
+  transfersOut: string;
+  otherNet: string;
+  /** Eski mijozlar uchun: kassadan sof chiqib ketgan o'tkazma. */
   encashmentTotal: string;
   netCashExpected: string;
+  transfers: CashCloseTransfer[];
   pending: {
     count: number;
     total: string;
@@ -166,14 +201,10 @@ export interface CashCloseReport {
 
 export type SaveCashClosePayload = {
   date: string;
+  placeId?: string;
   countedCash: number;
   note?: string;
   close?: boolean;
-};
-
-export type EncashmentPayload = {
-  amount: number;
-  note?: string;
 };
 
 export type FinancialAuditEntityType =
@@ -212,22 +243,20 @@ export const reportsApi = {
     api
       .get<IncomeRecorder[]>('/reports/finance/waivers/performers')
       .then((r) => r.data),
-  getCashClose: (date: string) =>
+  getCashClose: (date: string, placeId?: string) =>
     api
       .get<CashCloseReport>('/reports/finance/cash-close', {
-        params: date ? { date } : undefined,
+        params: { date: date || undefined, placeId: placeId || undefined },
       })
       .then((r) => r.data),
   saveCashClose: (payload: SaveCashClosePayload) =>
     api
       .put<CashCloseReport>('/reports/finance/cash-close', payload)
       .then((r) => r.data),
-  reopenCashClose: (date: string) =>
+  reopenCashClose: (date: string, placeId?: string) =>
     api
-      .post<CashCloseReport>(`/reports/finance/cash-close/${date}/reopen`)
-      .then((r) => r.data),
-  recordEncashment: (payload: EncashmentPayload) =>
-    api
-      .post<CashCloseReport>('/reports/finance/cash-close/encashment', payload)
+      .post<CashCloseReport>(`/reports/finance/cash-close/${date}/reopen`, undefined, {
+        params: { placeId: placeId || undefined },
+      })
       .then((r) => r.data),
 };

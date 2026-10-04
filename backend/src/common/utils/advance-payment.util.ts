@@ -12,6 +12,8 @@ export type AdvancePaymentLike = {
   amount: string | number;
   paymentMethod: string;
   receiptUrl?: string | null;
+  /** Kartaga o'tkazmada — qaysi karta. */
+  placeId?: string | null;
   collectedById?: string | null;
   recordedById?: string | null;
   externalProvider?: string | null;

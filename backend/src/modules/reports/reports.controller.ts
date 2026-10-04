@@ -22,6 +22,7 @@ import {
 import { ReportsQueryDto } from './dto/reports-query.dto';
 import { CashCloseQueryDto } from './dto/cash-close-query.dto';
 import { SaveCashCloseDto } from './dto/save-cash-close.dto';
+import { CashCloseService } from './cash-close.service';
 import { EncashmentDto } from './dto/encashment.dto';
 import { FinancialAuditQueryDto } from './dto/financial-audit-query.dto';
 import { WorkforceLinesQueryDto } from './dto/workforce-lines-query.dto';
@@ -33,7 +34,10 @@ import { ReportsService } from './reports.service';
 @Controller('reports')
 @UseGuards(RolesGuard)
 export class ReportsController {
-  constructor(private readonly reportsService: ReportsService) { }
+  constructor(
+    private readonly reportsService: ReportsService,
+    private readonly cashClose: CashCloseService,
+  ) {}
 
   @Get('dashboard')
   @Roles(UserRole.COMPANY_ADMIN, UserRole.MANAGER, UserRole.OPERATOR, UserRole.CASHIER)
@@ -102,8 +106,8 @@ export class ReportsController {
     summary:
       'Kunlik kassa yopilishi: kirim (usul), chiqim, xodimga berilgan, kutilayotgan naqd',
   })
-  getCashClose(@Query() query: CashCloseQueryDto) {
-    return this.reportsService.getCashClose(query);
+  getCashClose(@Query() query: CashCloseQueryDto, @CurrentUser() user: AuthUser) {
+    return this.cashClose.get(query, user);
   }
 
   @Put('finance/cash-close')
@@ -112,7 +116,7 @@ export class ReportsController {
     summary: 'Sanab topilgan naqdni saqlash yoki kunni yopish',
   })
   saveCashClose(@Body() dto: SaveCashCloseDto, @CurrentUser() user: AuthUser) {
-    return this.reportsService.saveCashClose(dto, user);
+    return this.cashClose.save(dto, user);
   }
 
   @Get('finance/audit')
@@ -129,15 +133,20 @@ export class ReportsController {
   @ApiOperation({
     summary: "Inkassatsiya: kassadan naqdni bank/seyfga o'tkazish",
   })
-  recordEncashment(@Body() dto: EncashmentDto, @CurrentUser() user: AuthUser) {
-    return this.reportsService.recordEncashment(dto, user);
+  async recordEncashment(@Body() dto: EncashmentDto, @CurrentUser() user: AuthUser) {
+    await this.reportsService.recordEncashment(dto, user);
+    return this.cashClose.get({}, user);
   }
 
   @Post('finance/cash-close/:date/reopen')
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({ summary: 'Yopilgan kunni qayta ochish (admin)' })
-  reopenCashClose(@Param('date') date: string, @CurrentUser() user: AuthUser) {
-    return this.reportsService.reopenCashClose(date, user);
+  reopenCashClose(
+    @Param('date') date: string,
+    @Query('placeId') placeId: string | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.cashClose.reopen(date, placeId || undefined, user);
   }
 
   // ─── Analitika ────────────────────────────────────────────────

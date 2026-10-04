@@ -591,6 +591,7 @@ export default function CustomerDetailScreen() {
                 paymentMethod: l.paymentMethod,
                 amount: toNumberValue(l.amount) ?? 0,
                 receiptUrl: l.receiptUrl ?? undefined,
+                placeId: l.paymentMethod === 'click' ? l.placeId || undefined : undefined,
               }));
             if (payAmount > 0.01 || waiveSubmit > 0.01) {
               repay.mutate(

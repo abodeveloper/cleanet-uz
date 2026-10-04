@@ -19,6 +19,17 @@ export class LedgerController {
     return this.ledgerService.getBalances();
   }
 
+  /**
+   * Hozir kassada (daftar bo'yicha) qancha naqd bor — oylik berish oynasi
+   * yetmasligini OLDINDAN aytishi uchun. Kassir ham ko'radi: pulni u beradi.
+   */
+  @Get('cash')
+  @Roles(UserRole.COMPANY_ADMIN, UserRole.CASHIER)
+  @ApiOperation({ summary: 'Kassadagi naqd qoldig‘i (daftar bo‘yicha)' })
+  async getCash() {
+    return { cash: (await this.ledgerService.cashOnHand()).toFixed(2) };
+  }
+
   @Get('reconcile')
   @Roles(UserRole.COMPANY_ADMIN)
   @ApiOperation({

@@ -34,6 +34,8 @@ export interface RecordPaymentInput {
   type: PaymentType;
   note?: string;
   paidAt?: string;
+  /** Pul qayerdan berildi (kassa, karta, bank). Bo'sh — o'z kassasidan naqd. */
+  sourcePlaceId?: string;
 }
 
 export interface UpdatePaymentInput {

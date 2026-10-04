@@ -1,5 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react-native';
+import { useEffect } from 'react';
 import { View } from 'react-native';
+import { useActiveCards } from '@/modules/money';
 import type { TenderLineData } from '@/modules/orders';
 import { useLabels, useTranslation } from '~/i18n';
 import { formatMoney, toNumberValue } from '~/lib/format';
@@ -44,6 +46,16 @@ export function TenderLinesInput({
 }: TenderLinesInputProps) {
   const { t } = useTranslation();
   const labels = useLabels();
+  // Kartaga o'tkazma — mijoz qaysi kartaga o'tkazgani (web bilan bir xil).
+  const hasClick = (methods as readonly string[]).includes('click');
+  const { data: cards = [] } = useActiveCards(hasClick);
+  const soleCard = cards.length === 1 ? cards[0].id : null;
+  useEffect(() => {
+    if (!soleCard) return;
+    if (value.some((l) => l.paymentMethod === 'click' && !l.placeId)) {
+      onChange(value.map((l) => (l.paymentMethod === 'click' && !l.placeId ? { ...l, placeId: soleCard } : l)));
+    }
+  }, [soleCard, value, onChange]);
 
   const usedMethods = new Set(value.map((l) => l.paymentMethod));
   const sum = value.reduce((s, l) => s + (toNumberValue(l.amount) ?? 0), 0);
@@ -137,7 +149,11 @@ export function TenderLinesInput({
                 <Select<Method>
                   value={line.paymentMethod as Method}
                   onChange={(method) =>
-                    update(i, { paymentMethod: method, receiptUrl: null })
+                    update(i, {
+                      paymentMethod: method,
+                      receiptUrl: null,
+                      placeId: method === 'click' ? soleCard : null,
+                    })
                   }
                   options={options}
                   label={
@@ -163,6 +179,20 @@ export function TenderLinesInput({
               onChangeValue={(v) => update(i, { amount: v })}
               editable={!disabled}
             />
+
+            {!isCash && cards.length > 0 ? (
+              <Select<string>
+                label={t('payment.tender.card')}
+                placeholder={t('payment.tender.cardPick')}
+                value={line.placeId ?? null}
+                onChange={(id) => update(i, { placeId: id })}
+                options={cards.map((c) => ({
+                  value: c.id,
+                  label: c.userName ? `${c.name} · ${c.userName}` : (c.name ?? '—'),
+                }))}
+                disabled={disabled}
+              />
+            ) : null}
 
             {!isCash ? (
               <>

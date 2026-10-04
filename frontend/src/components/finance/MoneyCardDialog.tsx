@@ -1,0 +1,138 @@
+import { useState } from 'react';
+import { Archive, Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
+import { useTranslation } from '@/i18n';
+import { useExpensePayers } from '@/modules/expenses';
+import { useSaveCard, type MoneyPlace } from '@/modules/money';
+
+const NO_OWNER = '__none__';
+
+/**
+ * Karta qo'shish / tahrirlash (rahbar). Karta — kassadan farqli o'laroq
+ * QO'LDA ochiladi: qaysi kartalar ishlatilishini korxona o'zi biladi.
+ * Egasi ixtiyoriy — u kartadan pul topshira oladi va oylik bera oladi.
+ * O'chirilmaydi, arxivlanadi: daftarda uning tarixi turibdi.
+ */
+export function MoneyCardDialog({
+  open,
+  onOpenChange,
+  card,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Tahrirlanayotgan karta; bo'sh — yangi karta. */
+  card: MoneyPlace | null;
+}) {
+  const { t } = useTranslation();
+  const save = useSaveCard();
+  const { data: staff = [] } = useExpensePayers(open);
+  const [name, setName] = useState('');
+  const [owner, setOwner] = useState(NO_OWNER);
+
+  useOnValueChange(open, (isOpen) => {
+    if (!isOpen) return;
+    setName(card?.name ?? '');
+    setOwner(card?.userId ?? NO_OWNER);
+  });
+
+  const submit = (archived?: boolean) =>
+    save.mutate(
+      {
+        id: card?.id,
+        input: {
+          name: name.trim(),
+          userId: owner === NO_OWNER ? null : owner,
+          ...(archived ? { archived: true } : {}),
+        },
+      },
+      { onSuccess: () => onOpenChange(false) },
+    );
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{card ? t('cashboxes.card.editTitle') : t('cashboxes.card.addTitle')}</DialogTitle>
+          <DialogDescription>{t('cashboxes.card.description')}</DialogDescription>
+        </DialogHeader>
+        <DialogBody className="space-y-4">
+          <div className="space-y-1.5">
+            <Label>{t('cashboxes.card.name')}</Label>
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t('cashboxes.card.namePlaceholder')}
+              maxLength={80}
+              autoFocus
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label>{t('cashboxes.card.owner')}</Label>
+            <Select value={owner} onValueChange={setOwner}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_OWNER}>{t('cashboxes.card.noOwner')}</SelectItem>
+                {staff.map((u) => (
+                  <SelectItem key={u.id} value={u.id}>
+                    {u.fullName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">{t('cashboxes.card.ownerHint')}</p>
+          </div>
+        </DialogBody>
+        <DialogFooter className="sm:justify-between">
+          {card ? (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={save.isPending}
+              onClick={() => submit(true)}
+            >
+              <Archive className="size-4" />
+              {t('cashboxes.card.archive')}
+            </Button>
+          ) : (
+            <span />
+          )}
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={save.isPending}
+            >
+              {t('common.actions.cancel')}
+            </Button>
+            <Button type="button" onClick={() => submit()} disabled={!name.trim() || save.isPending}>
+              {save.isPending && <Loader2 className="size-4 animate-spin" />}
+              {t('common.actions.save')}
+            </Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

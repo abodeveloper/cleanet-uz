@@ -23,6 +23,7 @@ import {
   ListToolbar,
   ConfirmDialog,
   DateRangeFilter,
+  LoadingState,
 } from "@/components/common";
 import { HandoverConfirmDialog } from "@/components/payments/HandoverConfirmDialog";
 import { TaskCardOrderRef } from "@/pages/tasks/taskCardParts";
@@ -31,7 +32,6 @@ import { useListFilters } from "@/hooks/useListFilters";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { cn, formatMoney } from "@/lib/utils";
 import { mediaUrl } from "@/lib/media-url";
 import {
@@ -61,47 +61,6 @@ function methodTone(method: string) {
   return "border-violet-200/80 bg-violet-50 text-violet-900 dark:border-violet-800/50 dark:bg-violet-950/40 dark:text-violet-100";
 }
 
-function HandoverSkeleton() {
-  return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Card key={i}>
-            <CardContent className="p-3 sm:p-3.5">
-              <div className="flex items-center gap-2.5">
-                <Skeleton className="size-9 rounded-md" />
-                <div className="space-y-2">
-                  <Skeleton className="h-3 w-20 rounded-full" />
-                  <Skeleton className="h-5 w-24 rounded-md" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-      {Array.from({ length: 2 }).map((_, i) => (
-        <Card key={i} className="overflow-hidden">
-          <div className="border-b bg-muted/20 px-4 py-4">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <Skeleton className="size-10 rounded-lg" />
-                <div className="space-y-2">
-                  <Skeleton className="h-4 w-36 rounded-full" />
-                  <Skeleton className="h-3 w-24 rounded-full" />
-                </div>
-              </div>
-              <Skeleton className="h-9 w-36 rounded-md" />
-            </div>
-          </div>
-          <div className="space-y-3 bg-muted/10 p-4">
-            <Skeleton className="h-24 w-full rounded-lg" />
-            <Skeleton className="h-24 w-full rounded-lg" />
-          </div>
-        </Card>
-      ))}
-    </div>
-  );
-}
 
 /** Bitta buyurtma ostidagi tender qatorlari. */
 function OrderHandoverBlock({
@@ -166,6 +125,13 @@ function OrderHandoverBlock({
                 <div className="min-w-0 space-y-1">
                   <p className="text-sm font-medium">
                     {methodLabel(payment.paymentMethod)}
+                    {/* Kartaga o'tkazma — kassir AYNAN shu kartani tekshiradi. */}
+                    {payment.place?.name ? (
+                      <span className="font-normal text-muted-foreground">
+                        {" · "}
+                        {t("cashHandover.toCard", { name: payment.place.name })}
+                      </span>
+                    ) : null}
                   </p>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                     <span>{formatDateTime(payment.createdAt)}</span>
@@ -408,6 +374,7 @@ function DriverHandoverCard({
           paymentMethod={confirmSingle.paymentMethod}
           customerName={confirmSingle.order.customer?.fullName}
           receiptUrl={mediaUrl(confirmSingle.receiptUrl)}
+          cardName={confirmSingle.place?.name ?? null}
           isLoading={
             confirmHandover.isPending || resolveDigital.isPending
           }
@@ -561,7 +528,7 @@ export function CashHandoverPage() {
           description={t("cashHandover.description")}
           icon={Banknote}
         />
-        <HandoverSkeleton />
+        <LoadingState />
       </div>
     );
   }

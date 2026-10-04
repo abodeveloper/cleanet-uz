@@ -221,6 +221,7 @@ export class ExpensesService {
       status: e.status,
       paidBy: e.paidBy,
       payerId: e.payerId,
+      sourcePlaceId: e.sourcePlaceId,
       spentAt: e.spentAt,
       note: e.note,
     };
@@ -244,9 +245,33 @@ export class ExpensesService {
     );
     await this.ledgerService.postSource(
       manager,
-      LedgerService.deriveFromExpense(expense),
+      LedgerService.deriveFromExpense(
+        expense,
+        await this.ledgerService.placeKind(manager, expense.sourcePlaceId),
+      ),
       { createdById: userId },
     );
+  }
+
+  /**
+   * Korxona puli qayerdan to'landi. Faqat kassadan to'langanda ma'noli
+   * (xodim cho'ntagidan to'langanda — yo'q) va faqat o'zi boshqaradigan joy:
+   * aks holda kassir rahbarning kartasidan to'lagan bo'lib yozib qo'yardi.
+   */
+  private async resolveSource(
+    sourcePlaceId: string | null | undefined,
+    paidBy: ExpensePaidBy,
+    user: AuthUser,
+    companyId: string,
+  ): Promise<string | null> {
+    if (paidBy !== ExpensePaidBy.COMPANY_CASH || !sourcePlaceId) return null;
+    await this.ledgerService.assertUsableSource(
+      this.dataSource.manager,
+      companyId,
+      sourcePlaceId,
+      user,
+    );
+    return sourcePlaceId;
   }
 
   /** Ish haqi faqat oylik yopish / xodim hisobi orqali — qo'lda chiqim emas. */
@@ -334,6 +359,7 @@ export class ExpensesService {
     await this.periodLock.assertOpen(spentAt, 'chiqim');
     const selfApproves = await this.canApprove(user, companyId);
     const { paidBy, payerId } = await this.resolvePaidBy(dto, user, companyId);
+    const sourcePlaceId = await this.resolveSource(dto.sourcePlaceId, paidBy, user, companyId);
     // Tovon buyumga bog'langan bo'lsa — uni YO'QOTISH ISHIGA ham bog'laymiz.
     // Aks holda chiqim «Chiqimlar» sahifasidan yozilganda ish bo'yicha
     // ko'rinmay qolar va tergov «tovon berilmagan» bo'lib turaverardi.
@@ -355,6 +381,7 @@ export class ExpensesService {
           status: selfApproves ? ExpenseStatus.APPROVED : ExpenseStatus.PENDING,
           paidBy,
           payerId,
+          sourcePlaceId,
           reimbursedAt: null,
           reimbursedAmount: '0.00',
           reimbursementPaymentId: null,
@@ -437,6 +464,14 @@ export class ExpensesService {
       );
       expense.paidBy = resolved.paidBy;
       expense.payerId = resolved.payerId;
+    }
+    if (dto.sourcePlaceId !== undefined || expense.paidBy !== ExpensePaidBy.COMPANY_CASH) {
+      expense.sourcePlaceId = await this.resolveSource(
+        dto.sourcePlaceId !== undefined ? dto.sourcePlaceId : expense.sourcePlaceId,
+        expense.paidBy,
+        user,
+        companyId,
+      );
     }
 
     // Yaratuvchi rad etilgan chiqimni tahrirlasa — qayta ko'rib chiqishga qaytadi
@@ -788,7 +823,28 @@ export class ExpensesService {
       'e.status AS status',
       'e.paid_by AS "paidBy"',
       'e.payer_id AS "payerId"',
+      'e.source_place_id AS "sourcePlaceId"',
       'e.reimbursed_at AS "reimbursedAt"',
+      'e.reimbursed_amount AS "reimbursedAmount"',
+      // Shu xarajatni YOPISH uchun qancha berish kerak. Qaytarish eng
+      // eskisidan taqsimlanadi (`ExpenseReimbursementService.reallocate`:
+      // spent_at, created_at), ya'ni faqat shu qatorning qoldig'ini bersa
+      // pul undan OLDINGI xarajatga tushardi va bosilgan qator «kutilmoqda»
+      // bo'lib qolaverardi. Shuning uchun — shu tartibda undan oldingi va
+      // o'zining qolgan summasi yig'indisi.
+      `CASE WHEN e.paid_by = 'employee' AND e.status = 'approved'
+            AND e.reimbursed_at IS NULL AND e.payer_id IS NOT NULL THEN (
+         SELECT COALESCE(SUM(GREATEST(
+                  CAST(x.amount AS DECIMAL)
+                  - CAST(COALESCE(x.reimbursed_amount, 0) AS DECIMAL), 0)), 0)
+           FROM expenses x
+          WHERE x.company_id = e.company_id
+            AND x.payer_id = e.payer_id
+            AND x.paid_by = 'employee'
+            AND x.status = 'approved'
+            AND x.reimbursed_at IS NULL
+            AND (x.spent_at, x.created_at) <= (e.spent_at, e.created_at)
+       ) END AS "reimburseToClose"`,
       'e.reject_reason AS "rejectReason"',
       'e.created_by_id AS "createdById"',
       'e.created_by_role AS "createdByRole"',
@@ -822,8 +878,14 @@ export class ExpensesService {
       status: status as string,
       paidBy: (r.paidBy as string) ?? ExpensePaidBy.COMPANY_CASH,
       payerId: (r.payerId as string) ?? null,
+      sourcePlaceId: (r.sourcePlaceId as string) ?? null,
       payerName: (r.payerName as string) ?? null,
       reimbursedAt: (r.reimbursedAt as Date) ?? null,
+      // Qisman qaytarilgan cho'ntak chiqimi — ro'yxatdagi «Qaytarish»
+      // tugmasi QOLGAN summani taklif qiladi.
+      reimbursedAmount: Number(r.reimbursedAmount ?? 0).toFixed(2),
+      reimburseToClose:
+        r.reimburseToClose == null ? null : Number(r.reimburseToClose).toFixed(2),
       rejectReason: (r.rejectReason as string) ?? null,
       createdByRole: (r.createdByRole as string) ?? null,
       createdByName: (r.createdByName as string) ?? null,

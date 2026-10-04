@@ -51,6 +51,8 @@ type Props = {
   paymentMethod: string;
   customerName?: string | null;
   receiptUrl?: string | null;
+  /** Kartaga o'tkazmada — mijoz qaysi kartaga o'tkazgani. */
+  cardName?: string | null;
   isLoading?: boolean;
   onConfirmCash: (acceptedAmount: number) => void;
   onResolveDigital: (payload: DigitalHandoverResolve) => void;
@@ -113,6 +115,7 @@ export function HandoverConfirmDialog({
   paymentMethod,
   customerName,
   receiptUrl,
+  cardName,
   isLoading,
   onConfirmCash,
   onResolveDigital,
@@ -215,6 +218,7 @@ export function HandoverConfirmDialog({
               {customerName ? ` · ${customerName}` : ''}
               {' · '}
               {methodLabel} · {formatMoney(String(full))}
+              {cardName ? ` · ${t('cashHandover.toCard', { name: cardName })}` : ''}
             </DialogDescription>
           </DialogHeader>
         </div>

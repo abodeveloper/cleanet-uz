@@ -41,6 +41,7 @@ import { OperationsLogisticsPage } from '@/pages/operations/OperationsLogisticsP
 import { WaiversPage } from '@/pages/finance/WaiversPage';
 import { WaiverRequestsPage } from '@/pages/finance/WaiverRequestsPage';
 import { CashClosePage } from '@/pages/finance/CashClosePage';
+import { CashboxesPage } from '@/pages/finance/CashboxesPage';
 import { FinancialAuditPage } from '@/pages/finance/FinancialAuditPage';
 import { LedgerPage } from '@/pages/finance/LedgerPage';
 import { SecurityAuditPage } from '@/pages/security/SecurityAuditPage';
@@ -308,6 +309,10 @@ function AppRoutes() {
         <Route
           path="finance/cash-close"
           element={<GuardedPage path="/finance" element={<CashClosePage />} />}
+        />
+        <Route
+          path="finance/cashboxes"
+          element={<GuardedPage path="/finance" element={<CashboxesPage />} />}
         />
         <Route
           path="finance/expenses"

@@ -202,6 +202,8 @@ export interface DriverTask {
     amount: string;
     paymentMethod: string;
     receiptUrl?: string | null;
+    /** Kartaga o'tkazmada — qaysi karta. */
+    placeId?: string | null;
   } | null;
   /** Onlayn Click avans havolasi — hali to‘lanmagan (hisobga kirmaydi). */
   pendingOnlineAdvance?: {
@@ -624,6 +626,8 @@ export interface IntakeOrder {
     amount: string;
     paymentMethod: string;
     receiptUrl?: string | null;
+    /** Kartaga o'tkazmada — qaysi karta. */
+    placeId?: string | null;
   } | null;
   pendingOnlineAdvance?: {
     id: string;

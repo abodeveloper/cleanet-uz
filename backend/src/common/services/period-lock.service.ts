@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { CashCloseRecord } from '../../entities/cash-close-record.entity';
 import { TenantService } from './tenant.service';
 
@@ -33,8 +33,13 @@ export class PeriodLockService {
   async assertOpen(at: Date, label = 'yozuv'): Promise<void> {
     const companyId = this.tenantService.requireCompanyId();
     const businessDate = this.businessDateOf(at);
+    // Faqat ESKI korxona bo'yicha yopish (`place_id` null) butun kunni
+    // qulflaydi. Kassa bo'yicha yopish qulflamaydi: bitta kassir o'z kunini
+    // yopgani boshqa kassa yoki rahbarning chiqimini to'smasin. Yopishda
+    // kutilgan summa snapshot qilinadi, keyingi harakatlar esa ertangi
+    // kun boshidagi qoldiqqa tushadi — hisob buzilmaydi.
     const record = await this.cashCloseRepo.findOne({
-      where: { companyId, businessDate },
+      where: { companyId, businessDate, placeId: IsNull() },
       select: { id: true, closedAt: true },
     });
     if (record?.closedAt) {

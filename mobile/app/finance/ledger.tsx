@@ -27,7 +27,7 @@ import { useTranslation } from '~/i18n';
 import { formatMoney } from '~/lib/format';
 
 /** «Pul qoldiqlari» — hozir qancha va qayerda pul borligi (faqat rahbar). */
-const MONEY_ACCOUNTS = ['cash', 'click', 'bank'];
+const MONEY_ACCOUNTS = ['cash', 'click', 'bank', 'card'];
 
 export default function LedgerScreen() {
   const { t } = useTranslation();

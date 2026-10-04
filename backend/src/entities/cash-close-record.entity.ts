@@ -1,15 +1,31 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, Unique } from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseTenantEntity } from '../common/entities/base-tenant.entity';
 import { User } from './user.entity';
 
 /**
- * Kunlik kassa yopilishi yozuvi.
- * Unique: (company_id, business_date) — bir kompaniya uchun bir kun = bitta yozuv.
+ * Kunlik kassa yopilishi yozuvi — BITTA KASSA, bitta kun.
+ *
+ * Ilgari korxona bo'yicha bitta yozuv edi: ikki kassir bo'lsa ularning
+ * puli bitta sanoqqa aralashar va kamomad kimniki ekani bilinmasdi.
+ * Endi har kassa o'z kunini yopadi (`place_id`). Joysiz eski yozuvlar
+ * «Asosiy kassa»niki hisoblanadi — daftardagi joysiz naqd qatorlari
+ * bilan bir xil qoida.
  */
 @Entity('cash_close_records')
-@Unique(['companyId', 'businessDate'])
+@Index('UQ_cash_close_records_company_date_legacy', ['companyId', 'businessDate'], {
+  unique: true,
+  where: '"place_id" IS NULL',
+})
+@Index('UQ_cash_close_records_company_date_place', ['companyId', 'businessDate', 'placeId'], {
+  unique: true,
+  where: '"place_id" IS NOT NULL',
+})
 @Index(['companyId', 'businessDate'])
 export class CashCloseRecord extends BaseTenantEntity {
+  /** Qaysi kassa yopildi. Eski (korxona bo'yicha) yozuvlarda null. */
+  @Column({ name: 'place_id', type: 'uuid', nullable: true })
+  placeId: string | null;
+
   /** Biznes kuni (YYYY-MM-DD, UTC+5). */
   @Column({ name: 'business_date', type: 'date' })
   businessDate: string;

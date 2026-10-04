@@ -20,6 +20,8 @@ export type NotificationTopicKey =
   | 'quality'
   | 'debt'
   | 'expense'
+  // Kassalar: pul topshirish va qabul qilish (ikki tomonlama).
+  | 'cashbox'
   | 'security'
   | 'item_removed'
   // Yo'qotish ISHI — «buyum chiqarildi» dan ataylab alohida mavzu:
@@ -686,6 +688,31 @@ export const NOTIFICATION_TOPICS: NotificationTopic[] = [
     ],
   },
   {
+    key: 'cashbox',
+    audience: 'staff',
+    channels: STAFF_CHANNELS,
+    examples: [
+      {
+        id: 'money_transfer_pending',
+        text: 'Sizga pul topshirildi — qabul qiling',
+        who: 'Pulni qabul qiladigan kassa egasi (kassir, rahbar)',
+        when: 'Kassir rahbarga yoki rahbar kassirga pul topshirganda',
+      },
+      {
+        id: 'money_transfer_confirmed',
+        text: 'Topshirgan pulingiz qabul qilindi',
+        who: 'Pulni topshirgan xodim',
+        when: 'Oluvchi «Qabul qildim» bosganda',
+      },
+      {
+        id: 'money_transfer_rejected',
+        text: 'Topshirgan pulingiz rad etildi',
+        who: 'Pulni topshirgan xodim',
+        when: 'Oluvchi «Rad etish» bosganda (pul beruvchining kassasida qoladi)',
+      },
+    ],
+  },
+  {
     key: 'debt',
     audience: 'staff',
     channels: STAFF_CHANNELS,
@@ -1151,6 +1178,9 @@ export const TOPIC_BY_TYPE: Record<string, NotificationTopicKey> = {
   debt_reminder: 'debt',
 
   expense_pending: 'expense',
+  money_transfer_pending: 'cashbox',
+  money_transfer_confirmed: 'cashbox',
+  money_transfer_rejected: 'cashbox',
   expense_approved: 'expense',
   expense_rejected: 'expense',
 

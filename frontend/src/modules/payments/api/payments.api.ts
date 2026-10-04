@@ -8,6 +8,9 @@ export interface PendingHandoverPayment {
   status: string;
   createdAt: string;
   receiptUrl?: string | null;
+  /** Kartaga o'tkazmada — mijoz qaysi kartaga o'tkazgani (kassir o'shani tekshiradi). */
+  placeId?: string | null;
+  place?: { id: string; name: string | null } | null;
   collectedBy?: { id: string; fullName: string; role?: string } | null;
   order: {
     id: string;
@@ -74,6 +77,7 @@ export const paymentsApi = {
             paymentMethod: string;
             amount: number;
             receiptUrl?: string;
+            placeId?: string;
           }[];
         },
   ) =>
@@ -83,7 +87,7 @@ export const paymentsApi = {
 
   updateAdvance: (
     paymentId: string,
-    data: { amount: number; paymentMethod: string; receiptUrl?: string },
+    data: { amount: number; paymentMethod: string; receiptUrl?: string; placeId?: string | null },
   ) =>
     api
       .patch<OrderDetail>(`/payments/advance/${paymentId}`, data)

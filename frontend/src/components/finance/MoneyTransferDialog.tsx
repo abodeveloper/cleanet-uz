@@ -1,0 +1,193 @@
+import { useState } from 'react';
+import { ArrowRight, Loader2 } from 'lucide-react';
+import { InfoCallout } from '@/components/common';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { MoneyInput } from '@/components/ui/money-input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { useOnValueChange } from '@/hooks/useOnValueChange';
+import { useTranslation } from '@/i18n';
+import { formatMoney } from '@/lib/utils';
+import {
+  moneyPlaceLabel,
+  useCreateMoneyTransfer,
+  type MoneyPlace,
+} from '@/modules/money';
+
+/**
+ * Pul topshirish: qayerdan → qayerga → qancha. Oluvchi kassani ham shu
+ * odam boshqarsa pul darhol o'tadi, aks holda oluvchi tasdiqlaguncha
+ * beruvchida turadi — oyna buni OLDINDAN aytadi, aks holda odam «pul
+ * ketdi» deb o'ylab qolardi.
+ */
+export function MoneyTransferDialog({
+  open,
+  onOpenChange,
+  places,
+  fromId,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  places: MoneyPlace[];
+  /** Oldindan tanlangan beruvchi kassa (kartadagi «Topshirish» tugmasi). */
+  fromId: string | null;
+}) {
+  const { t } = useTranslation();
+  const create = useCreateMoneyTransfer();
+  // Click hisobi bu oynada yo'q: undan pul faqat bankka tushadi (alohida
+  // «Bankka tushdi» oynasi, komissiya bilan), unga esa pul topshirib bo'lmaydi.
+  const sources = places.filter((p) => p.canSend && p.kind !== 'click');
+  const [from, setFrom] = useState<string>('');
+  const [to, setTo] = useState<string>('');
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+
+  useOnValueChange(open, (isOpen) => {
+    if (!isOpen) return;
+    setFrom(fromId ?? sources[0]?.id ?? '');
+    setTo('');
+    setAmount('');
+    setNote('');
+  });
+
+  const source = places.find((p) => p.id === from) ?? null;
+  const target = places.find((p) => p.id === to) ?? null;
+  const targets = places.filter((p) => p.id !== from && p.kind !== 'click');
+  const available = source?.available != null ? Number(source.available) : null;
+  const value = Number(amount);
+  const tooMuch =
+    source?.kind !== 'bank' && available != null && value > available + 0.01;
+  const valid = !!source && !!target && value > 0 && !tooMuch;
+  const label = (p: MoneyPlace) => {
+    const l = moneyPlaceLabel(p);
+    return t(l.key, l.params);
+  };
+
+  const submit = () => {
+    if (!valid) return;
+    create.mutate(
+      { fromPlaceId: from, toPlaceId: to, amount: value, note: note.trim() || undefined },
+      { onSuccess: () => onOpenChange(false) },
+    );
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('cashboxes.dialog.title')}</DialogTitle>
+          <DialogDescription>{t('cashboxes.dialog.description')}</DialogDescription>
+        </DialogHeader>
+
+        <DialogBody className="space-y-4">
+          <div className="grid items-end gap-3 sm:grid-cols-[1fr_auto_1fr]">
+            <div className="space-y-1.5">
+              <Label>{t('cashboxes.dialog.from')}</Label>
+              <Select value={from} onValueChange={(v) => { setFrom(v); if (v === to) setTo(''); }}>
+                <SelectTrigger>
+                  <SelectValue placeholder={t('cashboxes.dialog.pick')} />
+                </SelectTrigger>
+                <SelectContent>
+                  {sources.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {label(p)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <ArrowRight className="mx-auto mb-2.5 hidden size-4 text-muted-foreground sm:block" />
+            <div className="space-y-1.5">
+              <Label>{t('cashboxes.dialog.to')}</Label>
+              <Select value={to} onValueChange={setTo}>
+                <SelectTrigger>
+                  <SelectValue placeholder={t('cashboxes.dialog.pick')} />
+                </SelectTrigger>
+                <SelectContent>
+                  {targets.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {label(p)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <Label>{t('cashboxes.dialog.amount')}</Label>
+              {available != null && available > 0 && source?.kind !== 'bank' ? (
+                <button
+                  type="button"
+                  className="text-xs font-medium text-primary hover:underline"
+                  onClick={() => setAmount(String(Math.floor(available)))}
+                >
+                  {t('cashboxes.dialog.all', { amount: formatMoney(available) })}
+                </button>
+              ) : null}
+            </div>
+            <MoneyInput
+              value={amount}
+              onChange={setAmount}
+              className="h-11 text-lg font-semibold tabular-nums"
+            />
+            {tooMuch ? (
+              <p className="text-xs text-destructive">
+                {t('cashboxes.dialog.tooMuch', { amount: formatMoney(Math.max(0, available ?? 0)) })}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>{t('cashboxes.dialog.note')}</Label>
+            <Input
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder={t('cashboxes.dialog.notePlaceholder')}
+            />
+          </div>
+
+          {target ? (
+            <InfoCallout tone="info">
+              {target.canSend
+                ? t('cashboxes.dialog.instant')
+                : t('cashboxes.dialog.needsConfirm', { to: label(target) })}
+            </InfoCallout>
+          ) : null}
+        </DialogBody>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onOpenChange(false)}
+            disabled={create.isPending}
+          >
+            {t('common.actions.cancel')}
+          </Button>
+          <Button type="button" onClick={submit} disabled={!valid || create.isPending}>
+            {create.isPending && <Loader2 className="size-4 animate-spin" />}
+            {target?.canSend ? t('cashboxes.dialog.submitMove') : t('cashboxes.dialog.submit')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

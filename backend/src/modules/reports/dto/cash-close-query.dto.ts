@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, Matches } from 'class-validator';
+import { IsOptional, IsUUID, Matches } from 'class-validator';
 
 export class CashCloseQueryDto {
   @ApiPropertyOptional({
@@ -11,4 +11,9 @@ export class CashCloseQueryDto {
     message: "Sana YYYY-MM-DD formatida bo'lishi kerak",
   })
   date?: string;
+
+  @ApiPropertyOptional({ description: 'Qaysi kassa. Berilmasa — so‘rovchining o‘z kassasi.' })
+  @IsOptional()
+  @IsUUID('4', { message: 'Kassa noto‘g‘ri' })
+  placeId?: string;
 }

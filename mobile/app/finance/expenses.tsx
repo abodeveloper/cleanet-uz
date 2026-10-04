@@ -10,6 +10,12 @@ import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import type { Expense } from '@/modules/expenses';
 import {
+  defaultMoneySource,
+  moneyPlaceLabel,
+  sortMoneyPlaces,
+  useMoneyPlaces,
+} from '@/modules/money';
+import {
   useApproveExpense,
   useDeleteExpense,
   useCreateExpense,
@@ -381,10 +387,19 @@ function CreateExpenseSheet({
   const [note, setNote] = useState('');
   const [paidBy, setPaidBy] = useState<'company_cash' | 'employee'>('company_cash');
   const [payerId, setPayerId] = useState('');
+  const [sourcePick, setSourcePick] = useState<string | null>(null);
   const [spentAt, setSpentAt] = useState(new Date());
   const [receipts, setReceipts] = useState<string[]>([]);
 
   const canChoosePayer = role === 'company_admin' || role === 'cashier';
+  // Korxona puli qayerdan to'landi — web `AddExpenseDialog` bilan bir xil qoida.
+  const { data: places } = useMoneyPlaces(visible && canChoosePayer && paidBy === 'company_cash');
+  const sources = sortMoneyPlaces((places ?? []).filter((p) => p.canSend && p.kind !== 'click'));
+  const source = sources.find((p) => p.id === sourcePick) ?? defaultMoneySource(sources);
+  const placeName = (p: (typeof sources)[number]) => {
+    const l = moneyPlaceLabel(p);
+    return t(l.key, l.params);
+  };
 
   return (
     <Sheet
@@ -419,6 +434,14 @@ function CreateExpenseSheet({
               { value: 'employee', label: t('expenses.paidBy.employee') },
             ]}
           />
+          {paidBy === 'company_cash' && sources.length > 1 ? (
+            <Select
+              label={t('expenses.form.source')}
+              value={source?.id ?? null}
+              onChange={setSourcePick}
+              options={sources.map((p) => ({ value: p.id, label: placeName(p) }))}
+            />
+          ) : null}
           {paidBy === 'employee' ? (
             <Select
               label={t('expenses.form.payer')}
@@ -468,6 +491,8 @@ function CreateExpenseSheet({
                 canChoosePayer && paidBy === 'employee'
                   ? payerId || undefined
                   : undefined,
+              sourcePlaceId:
+                canChoosePayer && paidBy === 'company_cash' ? source?.id : undefined,
               spentAt: fromPickedDate(spentAt),
               receiptUrl: receipts[0],
             },

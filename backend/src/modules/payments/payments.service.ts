@@ -298,7 +298,9 @@ export class PaymentsService {
         status: PaymentStatus.PENDING,
         externalProvider: IsNull(),
       },
-      relations: ['order', 'order.customer', 'collectedBy'],
+      // `place` — kartaga o'tkazmada mijoz qaysi kartaga o'tkazgani: kassir
+      // aynan o'sha kartani tekshiradi.
+      relations: ['order', 'order.customer', 'collectedBy', 'place'],
       order: { createdAt: 'ASC' },
     });
   }
@@ -316,7 +318,9 @@ export class PaymentsService {
         status: PaymentStatus.PENDING,
         externalProvider: IsNull(),
       },
-      relations: ['order', 'order.customer', 'collectedBy'],
+      // `place` — kartaga o'tkazmada mijoz qaysi kartaga o'tkazgani: kassir
+      // aynan o'sha kartani tekshiradi.
+      relations: ['order', 'order.customer', 'collectedBy', 'place'],
       order: { createdAt: 'ASC' },
     });
   }
@@ -339,6 +343,11 @@ export class PaymentsService {
           amount: dto.amount.toFixed(2),
           paymentMethod: dto.paymentMethod,
           status: PaymentStatus.COMPLETED,
+          // Kim qabul qilgani yozilmasa naqd hech kimning kassasiga
+          // bog'lanmay, umumiy «Asosiy kassa»ga tushib qolardi.
+          recordedById: user?.userId ?? null,
+          confirmedById: user?.userId ?? null,
+          confirmedAt: new Date(),
         }),
       );
       await this.postPaymentToLedger(manager, saved, user?.userId);
@@ -1079,7 +1088,7 @@ export class PaymentsService {
       const oldAmount = Number(payment.amount);
       this.assertAdvanceWithinTotal(order, dto.amount, oldAmount);
       await this.assertManualClickAllowed(companyId, [
-        { paymentMethod: dto.paymentMethod },
+        { paymentMethod: dto.paymentMethod, placeId: dto.placeId ?? undefined },
       ]);
       assertTenderLineReceipt({
         paymentMethod: dto.paymentMethod,
@@ -1090,6 +1099,13 @@ export class PaymentsService {
       payment.amount = dto.amount.toFixed(2);
       payment.paymentMethod = dto.paymentMethod;
       payment.receiptUrl = dto.receiptUrl ?? null;
+      // Karta faqat Click'da; yuborilmasa (eski mijoz) — avvalgisi qoladi,
+      // usul naqdga o'zgarsa — tozalanadi.
+      if (dto.paymentMethod !== PaymentMethod.CLICK) {
+        payment.placeId = null;
+      } else if (dto.placeId !== undefined) {
+        payment.placeId = dto.placeId;
+      }
       await manager.save(payment);
 
       const delta = dto.amount - oldAmount;
@@ -2207,6 +2223,8 @@ export class PaymentsService {
               amount: alloc.toFixed(2),
               paymentMethod: line.paymentMethod,
               receiptUrl: line.receiptUrl ?? null,
+              placeId:
+                line.paymentMethod === PaymentMethod.CLICK ? (line.placeId ?? null) : null,
               status: PaymentStatus.COMPLETED,
               type: PaymentType.DEBT_REPAYMENT,
               confirmedById: user.userId,
@@ -2313,8 +2331,17 @@ export class PaymentsService {
    */
   private async assertManualClickAllowed(
     companyId: string,
-    lines: { paymentMethod: PaymentMethod }[],
+    lines: { paymentMethod: PaymentMethod; placeId?: string }[],
   ): Promise<void> {
+    // Kartaga o'tkazma — karta haqiqiy va faol bo'lsin.
+    for (const l of lines) {
+      if (l.paymentMethod === PaymentMethod.CLICK && l.placeId) {
+        await this.ledgerService.assertCardTarget(this.dataSource.manager, companyId, l.placeId);
+      }
+    }
+    // Onlayn Click yoqilgan korxonada qo'lda Click — KARTAGA o'tkazma ham —
+    // taqiqlanadi: aks holda xodim onlayn to'lovni (avtomatik tasdiq, chek
+    // shart emas) aylanib o'tib, pulni kartaga oldirishi mumkin bo'lardi.
     const hasClick = lines.some((l) => l.paymentMethod === PaymentMethod.CLICK);
     if (!hasClick) return;
     if (await this.companyClick.isCheckoutReady(companyId)) {
@@ -2341,6 +2368,12 @@ export class PaymentsService {
       confirmedAt?: Date | null;
     },
   ): Promise<Payment[]> {
+    // Kartaga o'tkazma — karta haqiqiy va faol bo'lsin (mijoz tanlagan karta).
+    for (const line of opts.lines) {
+      if (line.paymentMethod === PaymentMethod.CLICK && line.placeId) {
+        await this.ledgerService.assertCardTarget(manager, opts.order.companyId, line.placeId);
+      }
+    }
     const rows = opts.lines.map((line) =>
       manager.create(Payment, {
         companyId: opts.order.companyId,
@@ -2353,6 +2386,8 @@ export class PaymentsService {
           line.paymentMethod === PaymentMethod.CASH
             ? null
             : (line.receiptUrl ?? null),
+        placeId:
+          line.paymentMethod === PaymentMethod.CLICK ? (line.placeId ?? null) : null,
         collectedById: opts.collectedById ?? null,
         recordedById: opts.recordedById ?? null,
         confirmedById: opts.confirmedById ?? null,

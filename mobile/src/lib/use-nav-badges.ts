@@ -21,6 +21,7 @@ import { useCurrentRole } from '~/stores/auth-store';
 import { useFollowUpCounts, useQualityStats } from '@/modules/follow-ups';
 import { useMyPendingHandovers, usePendingHandovers } from '@/modules/payments';
 import { useExpensePendingCount } from '@/modules/expenses';
+import { useMoneyIncomingCount } from '@/modules/money';
 
 export type NavBadge = { count: number; overdue: boolean };
 export type NavBadges = Partial<Record<NavBadgeKey, NavBadge>>;
@@ -61,6 +62,9 @@ export function useNavBadges(): NavBadges {
   const handovers = usePendingHandovers(handoverEnabled);
   const myHandovers = useMyPendingHandovers(myCashEnabled);
   const pendingExpenses = useExpensePendingCount(expenseApproveEnabled);
+  // «Kassalar» — web bilan bir xil: rahbar va kassirga.
+  const moneyEnabled = role === 'company_admin' || role === 'cashier';
+  const moneyIncoming = useMoneyIncomingCount(moneyEnabled);
 
   return useMemo(() => {
     const badges: NavBadges = {};
@@ -107,6 +111,9 @@ export function useNavBadges(): NavBadges {
     if (expenseApproveEnabled && pendingExpenses.data) {
       badges.expenseApprove = { count: pendingExpenses.data, overdue: true };
     }
+    if (moneyEnabled && moneyIncoming.data) {
+      badges.moneyIncoming = { count: moneyIncoming.data, overdue: true };
+    }
 
     if (followUpsEnabled && followUps.data) {
       const overdue = followUps.data.overdue ?? 0;
@@ -139,6 +146,8 @@ export function useNavBadges(): NavBadges {
     handovers.data,
     expenseApproveEnabled,
     pendingExpenses.data,
+    moneyEnabled,
+    moneyIncoming.data,
     role,
     canIntake,
     canAccessWarehouse,

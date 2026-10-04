@@ -120,6 +120,7 @@ export function CustomerDebtDialog({
         paymentMethod: l.paymentMethod,
         amount: Number(l.amount),
         receiptUrl: l.receiptUrl ?? undefined,
+        placeId: l.paymentMethod === 'click' ? l.placeId || undefined : undefined,
       }));
 
     if (numAmount > 0.01 || numWaive > 0.01) {

@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { ImageUpload } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { MoneyInput } from '@/components/ui/money-input';
 import { useUploadPaymentReceipt } from '@/modules/payments';
+import { useActiveCards } from '@/modules/money';
 import type { TenderLineData } from '@/modules/orders';
 import { useLabels } from '@/i18n/useLabels';
 import { useTranslation } from '@/i18n';
@@ -57,6 +58,18 @@ export function TenderLinesInput({
   const { t } = useTranslation();
   const { paymentMethods } = useLabels();
   const uploadReceipt = useUploadPaymentReceipt();
+  // Kartaga o'tkazma — mijoz QAYSI kartaga o'tkazgani. Korxonada karta
+  // bo'lmasa tanlov chiqmaydi (eski yo'l: umumiy «Click»).
+  const hasClick = (methods as readonly string[]).includes('click');
+  const { data: cards = [] } = useActiveCards(hasClick);
+  const soleCard = cards.length === 1 ? cards[0].id : null;
+  // Bitta karta bo'lsa — o'zi tanlanadi (odam har safar bir xil narsani bosmasin).
+  useEffect(() => {
+    if (!soleCard) return;
+    if (value.some((l) => l.paymentMethod === 'click' && !l.placeId)) {
+      onChange(value.map((l) => (l.paymentMethod === 'click' && !l.placeId ? { ...l, placeId: soleCard } : l)));
+    }
+  }, [soleCard, value, onChange]);
   const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
 
   const methodOptions = paymentMethods.filter((m) =>
@@ -157,6 +170,7 @@ export function TenderLinesInput({
                   update(i, {
                     paymentMethod: e.target.value as Method,
                     receiptUrl: null,
+                    placeId: e.target.value === 'click' ? soleCard : null,
                   })
                 }
                 disabled={disabled}
@@ -188,6 +202,23 @@ export function TenderLinesInput({
                 </Button>
               )}
             </div>
+            {!isCash && cards.length > 0 ? (
+              <select
+                value={line.placeId ?? ''}
+                onChange={(e) => update(i, { placeId: e.target.value || null })}
+                disabled={disabled}
+                aria-label={t('payment.tender.card')}
+                className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm"
+              >
+                <option value="">{t('payment.tender.cardPick')}</option>
+                {cards.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                    {c.userName ? ` · ${c.userName}` : ''}
+                  </option>
+                ))}
+              </select>
+            ) : null}
             {!isCash && (
               <div className="space-y-1">
                 <ImageUpload

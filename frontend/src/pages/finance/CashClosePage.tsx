@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
   CalendarCheck,
@@ -9,19 +9,29 @@ import {
   ChevronRight,
   Lock,
   Unlock,
-  ArrowUpFromLine,
+  Send,
+  ArrowRight,
 } from "lucide-react";
 import {
   PageHeader,
   LoadingState,
   ConfirmDialog,
+  InfoCallout,
   segmentTabsShell,
   segmentTabsList,
   segmentTabsTrigger,
   segmentTabsCountBadge,
 } from "@/components/common";
 import { CsvExportButton } from "@/components/common/CsvExportButton";
-import { EncashmentDialog } from "@/components/finance/EncashmentDialog";
+import { MoneyTransferDialog } from "@/components/finance/MoneyTransferDialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { moneyPlaceLabel, sortMoneyPlaces, useMoneyPlaces, type MoneyPlaceKind } from "@/modules/money";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -45,7 +55,7 @@ import { useTranslation, useFormatDate } from "@/i18n";
 import { useLabels } from "@/i18n/useLabels";
 import { useAuthStore } from "@/stores/auth-store";
 
-type DetailTab = "payments" | "expenses" | "salary" | "pending";
+type DetailTab = "payments" | "expenses" | "salary" | "transfers" | "pending";
 
 function toIsoDate(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -69,33 +79,45 @@ export function CashClosePage() {
   const [tab, setTab] = useState<DetailTab>("payments");
   const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
   const [reopenConfirmOpen, setReopenConfirmOpen] = useState(false);
-  const [encashOpen, setEncashOpen] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
+  /**
+   * Qaysi kassa. Bo'sh — o'z kassasi (server tanlaydi). Har kassa o'z
+   * kunini yopadi: ikki kassirning puli bitta sanoqqa aralashmasin.
+   */
+  const [placeId, setPlaceId] = useState<string | undefined>(undefined);
   /** Faqat foydalanuvchi tahrirlaganda — server qiymatini yashirmaslik uchun. */
   const [draft, setDraft] = useState<{
-    date: string;
+    key: string;
     counted: string;
     note: string;
   } | null>(null);
 
-  const { data, isLoading, isFetching } = useCashClose(date);
+  const { data, isLoading, isFetching } = useCashClose(date, placeId);
+  const { data: moneyPlaces } = useMoneyPlaces(sendOpen);
+  const placeName = (p: { kind: MoneyPlaceKind; userName: string | null; name?: string | null }) => {
+    const l = moneyPlaceLabel(p);
+    return t(l.key, l.params);
+  };
+  const draftKey = `${date}|${data?.place.id ?? ""}`;
+  const canClose = !!data?.canClose;
   const saveMutation = useSaveCashClose();
   const reopenMutation = useReopenCashClose();
 
   const isClosed = !!data?.record?.isClosed;
 
   const countedInput =
-    draft?.date === date
+    draft?.key === draftKey
       ? draft.counted
       : data?.record
         ? String(Number(data.record.countedCash))
         : "";
   const noteInput =
-    draft?.date === date ? draft.note : (data?.record?.note ?? "");
+    draft?.key === draftKey ? draft.note : (data?.record?.note ?? "");
 
   const setCountedInput = (value: string) =>
-    setDraft({ date, counted: value, note: noteInput });
+    setDraft({ key: draftKey, counted: value, note: noteInput });
   const setNoteInput = (value: string) =>
-    setDraft({ date, counted: countedInput, note: value });
+    setDraft({ key: draftKey, counted: countedInput, note: value });
 
   const methodLabel = (m: string) =>
     paymentMethods.find((x) => x.value === m)?.label ?? m;
@@ -123,10 +145,15 @@ export function CashClosePage() {
   const exportRows = useMemo(() => {
     if (!data) return [];
     const rows = [
-      { Qadam: "1. Naqd kirim", Summa: data.cashIn },
-      { Qadam: "2. Chiqimlar (−)", Summa: data.expensesTotal },
-      { Qadam: "3. Xodimlarga berilgan (−)", Summa: data.salaryPaid },
-      { Qadam: "4. Kassada bo‘lishi kerak", Summa: data.netCashExpected },
+      { Qadam: "Kassa", Summa: placeName(data.place) },
+      { Qadam: "Kun boshidagi pul", Summa: data.openingBalance },
+      { Qadam: "Naqd kirim (+)", Summa: data.cashIn },
+      { Qadam: "Kelgan o‘tkazma (+)", Summa: data.transfersIn },
+      { Qadam: "Chiqimlar (−)", Summa: data.expensesTotal },
+      { Qadam: "Xodimlarga berilgan (−)", Summa: data.salaryPaid },
+      { Qadam: "Topshirilgan o‘tkazma (−)", Summa: data.transfersOut },
+      { Qadam: "Qaytarilgan to‘lov (−)", Summa: data.refunds },
+      { Qadam: "Kassada bo‘lishi kerak", Summa: data.netCashExpected },
       { Qadam: "Click kirim", Summa: data.incomeByMethod.click },
       { Qadam: "Jami kirim (barcha usullar)", Summa: data.totalIncome },
     ];
@@ -137,6 +164,7 @@ export function CashClosePage() {
       );
     }
     return rows;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, hasCounted, counted, displayDiff]);
 
   const submit = (close: boolean) => {
@@ -144,6 +172,7 @@ export function CashClosePage() {
     saveMutation.mutate(
       {
         date,
+        placeId: data?.place.id,
         countedCash: counted,
         note: noteInput.trim() || undefined,
         close,
@@ -158,7 +187,7 @@ export function CashClosePage() {
   };
 
   const handleReopen = () => {
-    reopenMutation.mutate(date, {
+    reopenMutation.mutate({ date, placeId: data?.place.id }, {
       onSuccess: () => {
         setDraft(null);
         setReopenConfirmOpen(false);
@@ -241,10 +270,31 @@ export function CashClosePage() {
           <Card className="overflow-hidden">
             <CardContent className="space-y-6 p-5 sm:p-6">
               <div className="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                  <p className="text-sm text-muted-foreground">
-                    {t("finance.cashClose.formulaTitle")}
-                  </p>
+                <div className="space-y-1">
+                  {data.places.length > 1 ? (
+                    <Select
+                      value={data.place.id}
+                      onValueChange={(v) => {
+                        setPlaceId(v);
+                        setDraft(null);
+                      }}
+                    >
+                      <SelectTrigger className="h-9 w-[240px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {sortMoneyPlaces(data.places.map((p) => ({ ...p, mine: !!p.mine }))).map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {placeName(p)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      {placeName(data.place)}
+                    </p>
+                  )}
                   <h2 className="text-lg font-semibold tracking-tight sm:text-xl">
                     {formatDate(date)}
                   </h2>
@@ -258,7 +308,7 @@ export function CashClosePage() {
               </div>
 
               {/* Formula qator — faqat fon, border yo‘q */}
-              <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 <FormulaCell
                   label={t("finance.cashClose.openingBalance")}
                   value={formatMoney(data.openingBalance)}
@@ -279,10 +329,24 @@ export function CashClosePage() {
                   value={formatMoney(data.salaryPaid)}
                   tone="amber"
                 />
-                {Number(data.encashmentTotal) > 0 && (
+                {Number(data.transfersIn) > 0 && (
                   <FormulaCell
-                    label={`− ${t("finance.cashClose.encashmentTotal")}`}
-                    value={formatMoney(data.encashmentTotal)}
+                    label={`+ ${t("finance.cashClose.transfersIn")}`}
+                    value={formatMoney(data.transfersIn)}
+                    tone="green"
+                  />
+                )}
+                {Number(data.transfersOut) > 0 && (
+                  <FormulaCell
+                    label={`− ${t("finance.cashClose.transfersOut")}`}
+                    value={formatMoney(data.transfersOut)}
+                    tone="red"
+                  />
+                )}
+                {Number(data.refunds) > 0 && (
+                  <FormulaCell
+                    label={`− ${t("finance.cashClose.refunds")}`}
+                    value={formatMoney(data.refunds)}
                     tone="red"
                   />
                 )}
@@ -298,16 +362,16 @@ export function CashClosePage() {
                 <p className="text-xs text-muted-foreground">
                   {t("finance.cashClose.formulaHint")}
                 </p>
-                {!isClosed && (
+                {canClose && (
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     disabled={busy}
-                    onClick={() => setEncashOpen(true)}
+                    onClick={() => setSendOpen(true)}
                   >
-                    <ArrowUpFromLine className="size-3.5" />
-                    {t("finance.cashClose.encashBtn")}
+                    <Send className="size-3.5" />
+                    {t("cashboxes.send")}
                   </Button>
                 )}
               </div>
@@ -342,6 +406,12 @@ export function CashClosePage() {
                   </div>
                 )}
 
+                {!canClose && !isClosed && (
+                  <InfoCallout tone="info">
+                    {t("finance.cashClose.viewOnly")}
+                  </InfoCallout>
+                )}
+
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="rounded-xl bg-sidebar-accent p-4 dark:bg-secondary">
                     <label className="mb-1.5 block text-sm font-medium">
@@ -350,7 +420,7 @@ export function CashClosePage() {
                     <MoneyInput
                       value={countedInput}
                       onChange={setCountedInput}
-                      disabled={isClosed || busy}
+                      disabled={isClosed || busy || !canClose}
                       className="h-11 bg-card text-lg font-semibold tabular-nums"
                     />
                     <label className="mb-1.5 mt-3 block text-sm font-medium">
@@ -359,7 +429,7 @@ export function CashClosePage() {
                     <Input
                       value={noteInput}
                       onChange={(e) => setNoteInput(e.target.value)}
-                      disabled={isClosed || busy}
+                      disabled={isClosed || busy || !canClose}
                       placeholder={t("finance.cashClose.notePlaceholder")}
                       className="bg-card"
                     />
@@ -421,7 +491,13 @@ export function CashClosePage() {
                   </div>
                 </div>
 
-                {!isClosed && (
+                {isClosed && displayDiff != null && displayDiff !== 0 && (
+                  <InfoCallout tone="info">
+                    {t("finance.cashClose.diffRecorded")}
+                  </InfoCallout>
+                )}
+
+                {!isClosed && canClose && (
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
@@ -537,6 +613,12 @@ export function CashClosePage() {
                     {data.salaryPayments.length}
                   </span>
                 </TabsTrigger>
+                <TabsTrigger value="transfers" className={segmentTabsTrigger}>
+                  {t("finance.cashClose.tabTransfers")}
+                  <span className={segmentTabsCountBadge}>
+                    {data.transfers.length}
+                  </span>
+                </TabsTrigger>
                 <TabsTrigger value="pending" className={segmentTabsTrigger}>
                   {t("finance.cashClose.tabPending")}
                   <span className={segmentTabsCountBadge}>
@@ -632,6 +714,32 @@ export function CashClosePage() {
               </DetailCard>
             </TabsContent>
 
+            <TabsContent value="transfers" className="mt-0">
+              <DetailCard>
+                <DetailTable
+                  empty={t("finance.cashClose.noTransfers")}
+                  headers={[
+                    t("cashboxes.col.route"),
+                    t("cashboxes.col.by"),
+                    t("finance.income.amount"),
+                    t("finance.cashClose.time"),
+                  ]}
+                  rows={data.transfers.map((tr) => [
+                    <span key="r" className="inline-flex flex-wrap items-center gap-1.5">
+                      {placeName(tr.from)}
+                      <ArrowRight className="size-3.5 text-muted-foreground" />
+                      {placeName(tr.to)}
+                    </span>,
+                    tr.createdByName ?? "—",
+                    <span key="a" className={tr.direction === "in" ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}>
+                      {`${tr.direction === "in" ? "+" : "−"}${formatMoney(tr.amount)}`}
+                    </span>,
+                    tr.resolvedAt ? formatDateTime(tr.resolvedAt) : "—",
+                  ])}
+                />
+              </DetailCard>
+            </TabsContent>
+
             <TabsContent value="pending" className="mt-0">
               <DetailCard>
                 <DetailTable
@@ -690,10 +798,11 @@ export function CashClosePage() {
         onConfirm={handleReopen}
       />
 
-      <EncashmentDialog
-        open={encashOpen}
-        onOpenChange={setEncashOpen}
-        date={date}
+      <MoneyTransferDialog
+        open={sendOpen}
+        onOpenChange={setSendOpen}
+        places={sortMoneyPlaces(moneyPlaces ?? [])}
+        fromId={data?.place.id ?? null}
       />
     </div>
   );
@@ -814,7 +923,7 @@ function DetailTable({
   empty,
 }: {
   headers: string[];
-  rows: string[][];
+  rows: ReactNode[][];
   empty: string;
 }) {
   if (!rows.length) {

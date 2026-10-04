@@ -3,6 +3,7 @@ import { useTranslation } from '@/i18n';
 import { tierLines } from '@/modules/incentives/tier-text';
 import { useFormatDate } from '@/i18n/useFormatDate';
 import { formatNumber } from '@/lib/number-format';
+import { moneyPlaceLabel } from '../../money/place-label';
 import { formatRemaining, whenLabel } from './notification-format';
 import type { AppNotification } from '../types/notification.types';
 import { describeRateDiff, type WorkRateDiff } from '../../payroll/rate-changes';
@@ -248,6 +249,24 @@ export function useRenderNotification() {
     if (typeof data.category === 'string' && data.category) {
       params.category =
         translated(t, `expenses.categories.${data.category}`) ?? data.category;
+    }
+    // Kassa nomi bazada SAQLANMAYDI — turi va egasidan chiqadi
+    // (`fromKind` + `fromName`), shuning uchun foydalanuvchi tilida.
+    for (const side of ['from', 'to'] as const) {
+      const kind = data[`${side}Kind`];
+      if (
+        kind === 'cash_drawer' ||
+        kind === 'owner_cash' ||
+        kind === 'bank' ||
+        kind === 'card' ||
+        kind === 'click'
+      ) {
+        // Kartada bu karta NOMI, kassada — egasining ismi.
+        const raw = data[`${side}Name`];
+        const name = typeof raw === 'string' ? raw : null;
+        const l = moneyPlaceLabel({ kind, userName: name, name });
+        params[side] = t(l.key, l.params);
+      }
     }
     // Jarima turi xom kod (`lost_item`) — nomi foydalanuvchi tilida.
     if (typeof data.penaltyType === 'string' && data.penaltyType) {

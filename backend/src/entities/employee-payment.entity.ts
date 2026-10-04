@@ -31,6 +31,13 @@ export class EmployeePayment extends BaseTenantEntity {
   @Column({ type: 'text', nullable: true })
   note: string | null;
 
+  /**
+   * Pul QAYERDAN berildi: kassa, karta yoki bank (`money_places`). Bo'sh —
+   * eski yozuv yoki tanlanmagan: naqd, bergan odamning kassasidan.
+   */
+  @Column({ name: 'source_place_id', type: 'uuid', nullable: true })
+  sourcePlaceId: string | null;
+
   /** Ixtiyoriy: qaysi payroll (davr) uchun hisob-kitob. */
   @Column({ name: 'payroll_id', type: 'uuid', nullable: true })
   payrollId: string | null;

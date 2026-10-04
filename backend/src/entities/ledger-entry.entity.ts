@@ -20,6 +20,7 @@ import { User } from './user.entity';
 @Index(['companyId', 'account', 'occurredAt'])
 @Index(['companyId', 'transactionId'])
 @Index(['companyId', 'refType', 'refId'])
+@Index('IDX_ledger_entries_company_account_place', ['companyId', 'account', 'placeId'])
 export class LedgerEntry extends BaseTenantEntity {
   /** Bitta moliyaviy hodisaga tegishli qatorlarni bog'lovchi kalit. */
   @Column({ name: 'transaction_id', type: 'uuid' })
@@ -58,6 +59,15 @@ export class LedgerEntry extends BaseTenantEntity {
   /** Manba satr id'si (payment/expense/payroll/... id). Manual uchun null. */
   @Column({ name: 'ref_id', type: 'uuid', nullable: true })
   refId: string | null;
+
+  /**
+   * Pul joyi — faqat NAQD qatorlarda: bu pul qaysi kassada turibdi
+   * (kassir kassasi, «Asosiy kassa», rahbar kassasi). Boshqa hisoblarda
+   * null. Eski (joy kiritilgunga qadar yozilgan) naqd qatorlarida ham null —
+   * ular «Asosiy kassa» hisoblanadi.
+   */
+  @Column({ name: 'place_id', type: 'uuid', nullable: true })
+  placeId: string | null;
 
   /** Hodisa sanasi (hisobot davri shu bo'yicha; created_at emas). */
   @Column({ name: 'occurred_at', type: 'timestamptz' })

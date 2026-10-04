@@ -50,6 +50,7 @@ import {
   PackageX,
   Trophy,
   RefreshCw,
+  ArrowLeftRight,
 } from 'lucide-react';
 import type { UserRole } from '@/stores/auth-store';
 
@@ -74,6 +75,8 @@ export type NavBadgeKey =
   | 'waiverRequests'
   /** Tasdiq kutayotgan chiqimlar — «Chiqim» bandida, tasdiqlovchiga. */
   | 'expenseApprove'
+  /** Menga topshirilgan, qabul kutayotgan pul — «Kassalar» bandida. */
+  | 'moneyIncoming'
   /** Yopilmagan yo'qotish ishlari — «Yo'qotishlar» bandida. */
   | 'losses'
   | 'callsScheduled'
@@ -372,6 +375,9 @@ function financeNavGroup(role?: UserRole): NavGroup {
       badgeKey: 'waiverRequests',
     },
     { to: '/finance/cash-close', labelKey: 'nav.cashClose', icon: CalendarCheck },
+    // Kassalar — pul JISMONAN kimda (kassir, rahbar, bank) va ular orasidagi
+    // topshirish. Kun yopish yonida: kun oxirida pul shu yerda topshiriladi.
+    { to: '/finance/cashboxes', labelKey: 'nav.cashboxes', icon: ArrowLeftRight, badgeKey: 'moneyIncoming' },
     { to: '/finance/income', labelKey: 'nav.income', icon: TrendingUp },
     {
       to: '/finance/expenses',

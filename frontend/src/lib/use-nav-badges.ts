@@ -28,6 +28,7 @@ import {
   usePendingWaiverRequestsCount,
 } from '@/modules/payments';
 import { useExpensePendingCount } from '@/modules/expenses';
+import { useMoneyIncomingCount } from '@/modules/money';
 
 export type NavBadge = { count: number; overdue: boolean };
 export type NavBadges = Partial<Record<NavBadgeKey, NavBadge>>;
@@ -78,6 +79,9 @@ export function useNavBadges(): NavBadges {
   const myHandovers = useMyPendingHandovers(myCashEnabled);
   const waiverRequests = usePendingWaiverRequestsCount(waiverRequestsEnabled);
   const pendingExpenses = useExpensePendingCount(expenseApproveEnabled);
+  // Kassalar sahifasini ko'ra oladiganlar (rahbar, kassir) — moliya menyusi.
+  const moneyEnabled = role === 'company_admin' || role === 'cashier';
+  const moneyIncoming = useMoneyIncomingCount(moneyEnabled);
 
   return useMemo(() => {
     const badges: NavBadges = {};
@@ -152,6 +156,11 @@ export function useNavBadges(): NavBadges {
       badges.expenseApprove = { count: pendingExpenses.data, overdue: true };
     }
 
+    if (moneyEnabled && moneyIncoming.data) {
+      // Qizil: pul qo'ldan qo'lga o'tdi, lekin hali hech kim qabul qilmagan.
+      badges.moneyIncoming = { count: moneyIncoming.data, overdue: true };
+    }
+
     if (followUpsEnabled && followUps.data) {
       const overdue = followUps.data.overdue ?? 0;
       const due = overdue + (followUps.data.today ?? 0);
@@ -185,6 +194,8 @@ export function useNavBadges(): NavBadges {
     waiverRequests.data,
     expenseApproveEnabled,
     pendingExpenses.data,
+    moneyEnabled,
+    moneyIncoming.data,
     role,
     access,
     readyCounts.data,

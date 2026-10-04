@@ -218,6 +218,11 @@ export default function CashHandoverScreen() {
                                   : CreditCard
                             }
                           />
+                          {payment.place?.name ? (
+                            <Text variant="caption" tone="muted">
+                              {t('cashHandover.toCard', { name: payment.place.name })}
+                            </Text>
+                          ) : null}
                         </View>
                       </View>
 

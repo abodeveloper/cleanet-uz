@@ -51,6 +51,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { RewashCategoryFields } from "@/components/orders/RewashCategoryFields";
+import { CardPicker } from "@/components/orders/CardPicker";
 import { canSubmitRewash } from "@/components/orders/rewash-submit";
 import { liveItems } from "@/modules/orders/utils/terminal-item";
 import { filterServicesForFulfillment } from "@/modules/services";
@@ -295,6 +296,8 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
     null | "cash" | "online"
   >(null);
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
+  /** Avansni tahrirlashda — kartaga o'tkazma qaysi kartaga. */
+  const [advanceCardId, setAdvanceCardId] = useState<string | null>(null);
   const advanceForm = useForm<AdvanceFormData>({
     defaultValues: {
       lines: [],
@@ -503,6 +506,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
           : order.pendingAdvance.paymentMethod || "cash",
       });
       setReceiptUrl(order.pendingAdvance.receiptUrl ?? null);
+      setAdvanceCardId(order.pendingAdvance.placeId ?? null);
     } else {
       setEditingAdvanceId(null);
       setAdvanceCashOnly(cashOnly);
@@ -533,6 +537,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
         amount,
         paymentMethod: data.paymentMethod,
         receiptUrl: receipt,
+        placeId: data.paymentMethod === "click" ? advanceCardId : null,
       });
     } else {
       const lines = (data.lines ?? [])
@@ -543,6 +548,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
             l.paymentMethod !== "cash"
               ? l.receiptUrl || undefined
               : undefined,
+          placeId: l.paymentMethod === "click" ? l.placeId || undefined : undefined,
         }))
         .filter((l) => l.amount > 0.01);
       if (lines.length === 0) {
@@ -893,6 +899,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
             paymentId={order.pendingOnlineAdvance.id}
             orderId={order.id}
             asAdvance
+            customerPhone={order.customer?.phoneNumber}
           />
         </div>
       ) : null}
@@ -1424,6 +1431,9 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
               }
             />
             {advancePaymentMethod !== "cash" && (
+              <CardPicker value={advanceCardId} onChange={setAdvanceCardId} />
+            )}
+            {advancePaymentMethod !== "cash" && (
               <div className="space-y-1.5">
                 <label className="text-sm font-medium">
                   {t("tasks.driver.receiptLabel")}
@@ -1454,6 +1464,7 @@ export function IntakeCard({ order }: { order: IntakeOrder }) {
             cashHandoverHint={t("tasks.driver.cashHandoverHint")}
             sessionKey={advanceOpen}
             cashOnly={advanceCashOnly}
+            customerPhone={order.customer?.phoneNumber}
           />
         )}
       </FormDialog>

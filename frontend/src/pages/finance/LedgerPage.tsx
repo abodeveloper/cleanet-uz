@@ -3,6 +3,7 @@ import {
   Banknote,
   Smartphone,
   Landmark,
+  CreditCard,
   HandCoins,
   Users,
   RefreshCw,
@@ -25,13 +26,15 @@ import { cn, formatMoney } from '@/lib/utils';
 import { useTranslation } from '@/i18n';
 
 const MONEY_ACCOUNTS: {
-  account: Exclude<LedgerAccount, 'revenue' | 'operating_expense' | 'salary_expense' | 'employee_payable'>;
+  account: Exclude<LedgerAccount, 'revenue' | 'operating_expense' | 'salary_expense' | 'employee_payable' | 'cash_over_short'>;
   icon: typeof Banknote;
-  tone: 'green' | 'blue' | 'teal';
+  tone: 'green' | 'blue' | 'teal' | 'violet';
 }[] = [
   { account: 'cash', icon: Banknote, tone: 'green' },
   { account: 'click', icon: Smartphone, tone: 'blue' },
   { account: 'bank', icon: Landmark, tone: 'teal' },
+  // Kartalar ham korxona puli — «Jami pul» ga kiradi (tafsiloti «Kassalar» da).
+  { account: 'card', icon: CreditCard, tone: 'violet' },
 ];
 
 export function LedgerPage() {
@@ -87,7 +90,7 @@ export function LedgerPage() {
           {/* Pul hisoblari */}
           <div className="space-y-3">
             <SectionHeading>{t('finance.ledger.moneyTitle')}</SectionHeading>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {MONEY_ACCOUNTS.map((m) => (
                 <FinanceSummaryCard
                   key={m.account}

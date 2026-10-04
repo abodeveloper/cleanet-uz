@@ -77,6 +77,8 @@ const NON_MESSAGE_KEYS = new Set(['fmt', 'method']);
  * `amount`/`debt` ATAYLAB valyutasiz: valyuta so'zi shablonda turadi.
  */
 const SAMPLE: Record<string, string> = {
+  from: 'Sevara kassasi',
+  to: 'Rahbar kassasi',
   n: '16',
   actor: 'Kassir Sevara Karimova',
   customer: 'Nodira Yusupova',

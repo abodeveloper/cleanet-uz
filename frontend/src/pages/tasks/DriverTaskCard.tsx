@@ -55,6 +55,7 @@ import {
 } from "@/components/common";
 import { CustomerLocationLinks } from "@/components/customers/CustomerLocationLinks";
 import { OrderHighlightStrip } from "@/components/orders/OrderHighlightStrip";
+import { CardPicker } from "@/components/orders/CardPicker";
 import { DeadlineBadge } from "@/components/orders/DeadlineBadge";
 import { PaymentCollectFields, defaultCollectTenderLines, defaultAdvanceTenderLines } from "@/components/orders/PaymentCollectFields";
 import {
@@ -215,6 +216,8 @@ export function DriverTaskCard({
   const [advanceCashOnly, setAdvanceCashOnly] = useState(false);
   // Chek (kvitansiya) rasmi URL'i — click/terminal to'lovlari uchun ixtiyoriy.
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
+  /** Avansni tahrirlashda — kartaga o'tkazma qaysi kartaga. */
+  const [advanceCardId, setAdvanceCardId] = useState<string | null>(null);
   const [confirmCancelAdvance, setConfirmCancelAdvance] = useState<
     null | "cash" | "online"
   >(null);
@@ -474,6 +477,7 @@ export function DriverTaskCard({
     setEditingAdvanceId(task.pendingAdvance.id);
     setAdvanceCashOnly(false);
     setReceiptUrl(task.pendingAdvance.receiptUrl ?? null);
+    setAdvanceCardId(task.pendingAdvance.placeId ?? null);
     advanceForm.reset({
       lines: [],
       amount: task.pendingAdvance.amount,
@@ -499,6 +503,7 @@ export function DriverTaskCard({
         amount,
         paymentMethod: data.paymentMethod,
         receiptUrl: receipt,
+        placeId: data.paymentMethod === "click" ? advanceCardId : null,
       });
     } else {
       const lines = (data.lines ?? [])
@@ -509,6 +514,7 @@ export function DriverTaskCard({
             l.paymentMethod !== "cash"
               ? l.receiptUrl || undefined
               : undefined,
+          placeId: l.paymentMethod === "click" ? l.placeId || undefined : undefined,
         }))
         .filter((l) => l.amount > 0.01);
       if (lines.length === 0) {
@@ -1108,6 +1114,7 @@ export function DriverTaskCard({
               amount={task.pendingOnlineAdvance.amount}
               paymentId={task.pendingOnlineAdvance.id}
               orderId={task.id}
+              customerPhone={task.customer?.phoneNumber}
               asAdvance
             />
           ) : phase === "pickup" && task.pendingOnlineAdvance ? (
@@ -1126,6 +1133,7 @@ export function DriverTaskCard({
               amount={task.pendingOnlineAdvance.amount}
               paymentId={task.pendingOnlineAdvance.id}
               orderId={task.id}
+              customerPhone={task.customer?.phoneNumber}
               asAdvance
             />
           ) : phase === "delivery" &&
@@ -1146,6 +1154,7 @@ export function DriverTaskCard({
               amount={task.pendingOnlinePayment.amount}
               paymentId={task.pendingOnlinePayment.id}
               orderId={task.id}
+              customerPhone={task.customer?.phoneNumber}
               asAdvance={false}
             />
           ) : phase === "delivery" &&
@@ -1545,6 +1554,7 @@ export function DriverTaskCard({
           sessionKey={paymentOpen}
           disabled={completeDelivery.isPending}
           existingOnlinePayment={task.pendingOnlinePayment}
+          customerPhone={task.customer?.phoneNumber}
         />
       </FormDialog>
 
@@ -1596,6 +1606,9 @@ export function DriverTaskCard({
               }
             />
             {advancePaymentMethod !== "cash" && (
+              <CardPicker value={advanceCardId} onChange={setAdvanceCardId} />
+            )}
+            {advancePaymentMethod !== "cash" && (
               <div className="space-y-1.5">
                 <label className="text-sm font-medium">
                   {t("tasks.driver.receiptLabel")}
@@ -1626,6 +1639,7 @@ export function DriverTaskCard({
             cashHandoverHint={t("tasks.driver.cashHandoverHint")}
             sessionKey={advanceOpen}
             cashOnly={advanceCashOnly}
+            customerPhone={task.customer?.phoneNumber}
           />
         )}
       </FormDialog>

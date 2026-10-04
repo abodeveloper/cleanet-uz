@@ -10,6 +10,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { useOnValueChange } from '@/hooks/useOnValueChange';
+import {
+  defaultMoneySource,
+  moneyPlaceLabel,
+  sortMoneyPlaces,
+  useMoneyPlaces,
+  type MoneyPlace,
+} from '@/modules/money';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { MoneyInput } from '@/components/ui/money-input';
@@ -92,6 +99,8 @@ export function AddExpenseDialog({
     isField ? 'employee' : 'company_cash',
   );
   const [payerId, setPayerId] = useState('');
+  /** Korxona puli qayerdan; `null` — odatiysi (o'z kassasi). */
+  const [sourcePick, setSourcePick] = useState<string | null>(null);
   const [note, setNote] = useState(prefill?.note ?? '');
   const [spentAt, setSpentAt] = useState(toDatetimeLocalValue(new Date().toISOString()));
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
@@ -100,6 +109,19 @@ export function AddExpenseDialog({
   const payerRequired = needsPayerPicker && paidBy === 'employee';
   const payersQuery = useExpensePayers(open && payerRequired);
   const payers = payersQuery.data ?? [];
+  // Korxona puli QAYERDAN to'landi — kassa, karta yoki bank. Faqat kassalarni
+  // boshqaradiganlar (rahbar, kassir) tanlaydi; boshqalarda tasdiqlovchining
+  // kassasidan yoziladi. Ilgari har chiqim naqd deb yozilardi — kartadan
+  // to'langan ijara kechqurun kassada yolg'on kamomad chiqarardi.
+  const canPickSource = role === 'company_admin' || role === 'cashier';
+  const { data: places } = useMoneyPlaces(open && canPickSource && paidBy === 'company_cash');
+  const sources = sortMoneyPlaces((places ?? []).filter((p) => p.canSend && p.kind !== 'click'));
+  const source =
+    sources.find((p) => p.id === sourcePick) ?? defaultMoneySource(sources);
+  const placeName = (p: MoneyPlace) => {
+    const l = moneyPlaceLabel(p);
+    return t(l.key, l.params);
+  };
 
   // Ochilganda: tahrirlash bo'lsa — to'ldirish, aks holda — tozalash
   useOnValueChange(open, (isOpen) => {
@@ -109,6 +131,7 @@ export function AddExpenseDialog({
       setCategory(lockedCategory ?? expense.category);
       setPaidBy(expense.paidBy ?? (isField ? 'employee' : 'company_cash'));
       setPayerId(expense.payerId ?? '');
+      setSourcePick(expense.sourcePlaceId ?? null);
       setNote(expense.note ?? '');
       setSpentAt(toDatetimeLocalValue(expense.spentAt));
       setReceiptUrl(expense.receiptUrl);
@@ -119,6 +142,7 @@ export function AddExpenseDialog({
       setCategory(lockedCategory ?? prefill?.category ?? '');
       setPaidBy(isField ? 'employee' : 'company_cash');
       setPayerId('');
+      setSourcePick(null);
       setNote(prefill?.note ?? '');
       setSpentAt(toDatetimeLocalValue(new Date().toISOString()));
       setReceiptUrl(null);
@@ -148,6 +172,11 @@ export function AddExpenseDialog({
       category: effectiveCategory,
       paidBy,
       ...(paidBy === 'employee' && payerId ? { payerId } : {}),
+      // Tahrirda faqat ATAYLAB tanlangan bo'lsa: aks holda eski (manbasiz)
+      // chiqim jimgina tahrirlovchining kassasiga ko'chib ketardi.
+      ...(paidBy === 'company_cash' && canPickSource && source && (!isEdit || sourcePick !== null)
+        ? { sourcePlaceId: source.id }
+        : {}),
       note: note.trim() || undefined,
       receiptUrl: receiptUrl ?? undefined,
       spentAt: fromDatetimeLocalValue(spentAt),
@@ -247,6 +276,24 @@ export function AddExpenseDialog({
                 : t('expenses.form.paidByCashHint')}
             </p>
           </div>
+
+          {paidBy === 'company_cash' && canPickSource && sources.length > 1 ? (
+            <div className="space-y-1.5">
+              <Label>{t('expenses.form.source')}</Label>
+              <Select value={source?.id ?? ''} onValueChange={setSourcePick}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {sources.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {placeName(p)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
 
           {payerRequired ? (
             <div className="space-y-1.5">

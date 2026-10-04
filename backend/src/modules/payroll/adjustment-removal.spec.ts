@@ -109,7 +109,9 @@ describe('servis qoidaga ulangan', () => {
     const del = fn('deleteAdjustment');
     expect(del).toContain('this.adjustmentRemovalOf(');
     expect(del).toContain("!== 'delete'");
-    expect(del).toMatch(/if \(adj\.employeePaymentId\)\s*\{\s*await this\.periodLock\.assertOpen/);
+    expect(del).toMatch(
+      /if \(adj\.employeePaymentId\)\s*\{\s*await this\.periodLock\.assertOpen/,
+    );
   });
 
   it('bekor qilishda sabab majburiy va daftar teskari yoziladi', () => {

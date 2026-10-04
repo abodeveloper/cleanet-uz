@@ -5,6 +5,7 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
   Min,
@@ -19,6 +20,11 @@ export class SaveCashCloseDto {
     message: "Sana YYYY-MM-DD formatida bo'lishi kerak",
   })
   date!: string;
+
+  @ApiPropertyOptional({ description: 'Qaysi kassa. Berilmasa — so‘rovchining o‘z kassasi.' })
+  @IsOptional()
+  @IsUUID('4', { message: 'Kassa noto‘g‘ri' })
+  placeId?: string;
 
   @ApiProperty({
     description: 'Kassada sanab topilgan naqd',

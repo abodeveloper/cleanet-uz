@@ -84,6 +84,7 @@ export function useLabels() {
           // Mijozga tovon — yo'qolgan buyum oqimidan keladi. Ro'yxatda
           // bo'lmasa jadvalda xom `compensation` ko'rinardi.
           'compensation',
+          'bank_fee',
           'other',
         ] as const
       ).map((value) => ({ value, label: t(`expenses.categories.${value}`) })),

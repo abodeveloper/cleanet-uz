@@ -15,6 +15,7 @@ export function buildPaymentPayload(data: CompletePaymentFormData) {
         amount: toNumberValue(l.amount) ?? 0,
         receiptUrl:
           l.paymentMethod !== 'cash' ? l.receiptUrl || undefined : undefined,
+        placeId: l.paymentMethod === 'click' ? l.placeId || undefined : undefined,
       })),
     debtDueAt: fromDateLocalValue(data.debtDueAt),
     waiveAmount: toNumberValue(data.waiveAmount ?? '') ?? 0,

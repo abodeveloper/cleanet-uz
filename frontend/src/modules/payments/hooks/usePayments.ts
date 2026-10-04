@@ -136,6 +136,7 @@ export function useCollectAdvance() {
         paymentMethod: string;
         amount: number;
         receiptUrl?: string;
+        placeId?: string;
       }[];
     }) =>
       lines && lines.length > 0
@@ -164,12 +165,14 @@ export function useUpdateAdvance() {
       amount,
       paymentMethod,
       receiptUrl,
+      placeId,
     }: {
       paymentId: string;
       amount: number;
       paymentMethod: string;
       receiptUrl?: string;
-    }) => paymentsApi.updateAdvance(paymentId, { amount, paymentMethod, receiptUrl }),
+      placeId?: string | null;
+    }) => paymentsApi.updateAdvance(paymentId, { amount, paymentMethod, receiptUrl, placeId }),
     onSuccess: () => {
       invalidatePaymentQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ['orders', 'my-tasks'] });
@@ -230,6 +233,7 @@ export function useRepayDebt(customerId: string) {
         paymentMethod: string;
         amount: number;
         receiptUrl?: string | null;
+        placeId?: string;
       }>;
       waiveAmount?: number;
       waiveType?: string;

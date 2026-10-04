@@ -18,7 +18,10 @@ import { PayrollModule } from '../payroll/payroll.module';
 import { LedgerModule } from '../ledger/ledger.module';
 import { FinancialAuditModule } from '../../common/services/financial-audit.module';
 import { ReportsController } from './reports.controller';
+import { MoneyPlace } from '../../entities/money-place.entity';
+import { MoneyTransfer } from '../../entities/money-transfer.entity';
 import { ReportsService } from './reports.service';
+import { CashCloseService } from './cash-close.service';
 
 @Module({
   imports: [
@@ -35,6 +38,8 @@ import { ReportsService } from './reports.service';
       User,
       EmployeePayment,
       CashCloseRecord,
+      MoneyPlace,
+      MoneyTransfer,
       Service,
       OrderItemLossCase,
     ]),
@@ -43,7 +48,7 @@ import { ReportsService } from './reports.service';
     FinancialAuditModule,
   ],
   controllers: [ReportsController],
-  providers: [ReportsService],
+  providers: [ReportsService, CashCloseService],
   exports: [ReportsService],
 })
 export class ReportsModule {}

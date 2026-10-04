@@ -153,6 +153,9 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   debt_reminder: CalendarClock,
   // Chiqim tasdig'i
   expense_pending: ReceiptText,
+  money_transfer_pending: HandCoins,
+  money_transfer_confirmed: CircleCheck,
+  money_transfer_rejected: Undo2,
   expense_approved: CircleCheck,
   expense_rejected: Ban,
   loss_case_resolved: Scale,
@@ -198,6 +201,9 @@ const TYPE_ICON: Record<string, LucideIcon> = {
  * Qizil = jarima / rad / xavf. Sariq = ogohlantirish / muddat / kutish.
  */
 const TYPE_TONE: Partial<Record<string, NotificationTone>> = {
+  money_transfer_pending: 'warning',
+  money_transfer_confirmed: 'success',
+  money_transfer_rejected: 'danger',
   // ——— Qizil ———
   payment_handover_rejected: 'danger',
   waiver_rejected: 'danger',

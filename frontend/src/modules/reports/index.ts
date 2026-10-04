@@ -19,7 +19,6 @@ export {
   useCashClose,
   useSaveCashClose,
   useReopenCashClose,
-  useRecordEncashment,
 } from './hooks/useReports';
 export type {
   LedgerAccount,

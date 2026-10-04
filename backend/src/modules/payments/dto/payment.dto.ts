@@ -41,6 +41,15 @@ export class TenderLineDto {
   @IsNotEmpty({ message: 'Click to\'lovi uchun chek majburiy' })
   @MaxLength(500)
   receiptUrl?: string;
+
+  /**
+   * Kartaga o'tkazmada — mijoz QAYSI kartaga o'tkazdi. Naqdda e'tiborsiz.
+   * Bo'sh — eski mijoz yoki korxonada karta yo'q: umumiy «Click».
+   */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID('4', { message: 'Karta noto‘g‘ri' })
+  placeId?: string;
 }
 
 /**
@@ -172,6 +181,12 @@ export class CollectAdvanceDto {
   @IsNotEmpty({ message: 'Click to\'lovi uchun chek majburiy' })
   @MaxLength(500)
   receiptUrl?: string;
+
+  /** Kartaga o'tkazmada — qaysi karta (bitta usulli yo'l: tahrirlash). */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID('4', { message: 'Karta noto‘g‘ri' })
+  placeId?: string | null;
 }
 
 export class ConfirmDriverHandoverDto {

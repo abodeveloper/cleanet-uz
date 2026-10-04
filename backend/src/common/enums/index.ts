@@ -533,6 +533,12 @@ export enum ExpenseCategory {
    * alohida — `StaffLiability` (jarima) orqali.
    */
   COMPENSATION = 'compensation',
+  /**
+   * Bank va to'lov tizimi komissiyasi (Click tushumidan ushlangan foiz,
+   * bank xizmati). Alohida tur: Click qancha «yeyayotgani» hisobotda
+   * ko'rinsin — «boshqa» ichida yo'qolib ketardi.
+   */
+  BANK_FEE = 'bank_fee',
   OTHER = 'other',
 }
 
@@ -928,6 +934,18 @@ export enum LedgerAccount {
   SALARY_EXPENSE = 'salary_expense',
   /** Xodim oldidagi majburiyat (passiv): hisoblangan − berilgan. */
   EMPLOYEE_PAYABLE = 'employee_payable',
+  /**
+   * Kassa farqi — kun yopilganda sanalgan naqd bilan tizim hisobi orasidagi
+   * farq (debit = kamomad, credit = ortiqcha). Daromad yoki chiqimga
+   * aralashtirilmaydi: «Tushum» to'lovlar yig'indisiga teng qolishi kerak.
+   */
+  CASH_OVER_SHORT = 'cash_over_short',
+  /**
+   * Bank kartalari (aktiv). Qaysi karta ekani qatordagi `place_id` da —
+   * har karta alohida pul joyi. Mijoz kartaga o'tkazgan pul va kartadan
+   * berilgan oylik/chiqim shu yerda.
+   */
+  CARD = 'card',
 }
 
 /** Hisobning normal tomoni — balansni to'g'ri ishorada hisoblash uchun. */
@@ -948,6 +966,9 @@ export const LEDGER_ACCOUNT_NORMAL_SIDE: Record<
   [LedgerAccount.SALARY_EXPENSE]: LedgerNormalSide.DEBIT,
   [LedgerAccount.REVENUE]: LedgerNormalSide.CREDIT,
   [LedgerAccount.EMPLOYEE_PAYABLE]: LedgerNormalSide.CREDIT,
+  // Kamomad (debit) — xarajatga o'xshash, shuning uchun debit-normal.
+  [LedgerAccount.CASH_OVER_SHORT]: LedgerNormalSide.DEBIT,
+  [LedgerAccount.CARD]: LedgerNormalSide.DEBIT,
 };
 
 /** To'lov usulini pul hisobiga bog'laydi. */
@@ -975,6 +996,10 @@ export enum LedgerEntryType {
   ADJUSTMENT = 'adjustment',
   /** Inkassatsiya — kassadan naqd bank/seyfga o'tkazildi. */
   ENCASHMENT = 'encashment',
+  /** Kun yopilganda sanalgan naqd ≠ tizim hisobi (kamomad/ortiqcha). */
+  CASH_DIFFERENCE = 'cash_difference',
+  /** Pul joylari orasidagi o'tkazma (kassir → rahbar, kassa → bank …). */
+  TRANSFER = 'transfer',
   /** Qo'lda tuzatish/ochilish qoldig'i. */
   MANUAL = 'manual',
 }
@@ -987,7 +1012,42 @@ export enum LedgerRefType {
   EMPLOYEE_PAYMENT = 'employee_payment',
   PAYROLL_ADJUSTMENT = 'payroll_adjustment',
   ORDER = 'order',
+  CASH_CLOSE = 'cash_close',
+  MONEY_TRANSFER = 'money_transfer',
   MANUAL = 'manual',
+}
+
+/**
+ * Pul joyi — pul JISMONAN qayerda turgani. Daftardagi «Naqd» hisobi
+ * bitta, lekin uning har qatori qaysi kassada ekani (`place_id`) bilan
+ * yoziladi: «qaysi pul kimda?» degan savolga shu javob beradi.
+ */
+export enum MoneyPlaceKind {
+  /** Kassir kassasi (`user_id` — egasi) yoki umumiy «Asosiy kassa» (egasiz). */
+  CASH_DRAWER = 'cash_drawer',
+  /** Rahbar kassasi — rahbarga topshirilgan naqd. Tizimda QOLADI. */
+  OWNER_CASH = 'owner_cash',
+  /** Bank hisobi (daftarda `bank`). */
+  BANK = 'bank',
+  /**
+   * Bank kartasi (daftarda `card` + `place_id`). Qo'lda qo'shiladi (nomi
+   * bilan: «Humo •1234»), egasi ixtiyoriy — karta kimning qo'lida.
+   */
+  CARD = 'card',
+  /**
+   * Click merchant hisobi (daftarda `click`) — onlayn to'lovlar shu yerga
+   * tushadi va Click uni komissiyani ushlab bankka o'tkazadi. Korxonada
+   * bitta, o'zi ochiladi.
+   */
+  CLICK = 'click',
+}
+
+/** Pul joylari orasidagi o'tkazma holati — oluvchi tasdiqlaguncha `pending`. */
+export enum MoneyTransferStatus {
+  PENDING = 'pending',
+  CONFIRMED = 'confirmed',
+  REJECTED = 'rejected',
+  CANCELLED = 'cancelled',
 }
 
 /** Moliyaviy audit jurnalidagi yozuv turi (qaysi jadval). */

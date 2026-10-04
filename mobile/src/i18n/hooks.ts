@@ -165,6 +165,10 @@ export function useLabels() {
           'equipment',
           'tax',
           'food',
+          // Web `useLabels` bilan bir xil ro'yxat — aks holda bu turlar
+          // mobilda xom kod bo'lib ko'rinardi.
+          'compensation',
+          'bank_fee',
           'other',
         ] as const
       ).map((value) => ({ value, label: t(`expenses.categories.${value}`) })),

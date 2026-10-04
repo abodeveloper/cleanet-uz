@@ -1,0 +1,673 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
+import {
+  ExpenseCategory,
+  ExpensePaidBy,
+  ExpenseStatus,
+  MoneyPlaceKind,
+  MoneyTransferStatus,
+  NotificationCategory,
+  UserRole,
+} from '../../common/enums';
+import { Expense } from '../../entities/expense.entity';
+import { formatSom } from '../../common/utils/money.util';
+import { actorLabelUz } from '../notifications/notification-actor';
+import { NotificationRecipientsService } from '../notifications/notification-recipients.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import type { RoutedNotification } from '../notifications/notification.types';
+import {
+  MONEY_TRANSFER_MESSAGE_KEYS,
+  MONEY_TRANSFER_NOTIFICATION_TYPES,
+  moneyTransferRecipients,
+  placeLabelUz,
+  type MoneyTransferNotifyKind,
+} from './money-transfer-notification';
+import type { AuthUser } from '../../common/interfaces/auth.interface';
+import { PeriodLockService } from '../../common/services/period-lock.service';
+import { TenantService } from '../../common/services/tenant.service';
+import { MoneyPlace } from '../../entities/money-place.entity';
+import { MoneyTransfer } from '../../entities/money-transfer.entity';
+import { User } from '../../entities/user.entity';
+import { LedgerService } from './ledger.service';
+import { MoneyPlaceResolver } from './money-place-resolver.service';
+import {
+  canManagePlace,
+  canSeePlaceBalance,
+  type PlaceRef,
+} from './money-place-rules';
+
+const CENT = 0.005;
+
+export interface CreateMoneyTransferInput {
+  fromPlaceId: string;
+  toPlaceId: string;
+  amount: number;
+  note?: string | null;
+}
+
+/**
+ * Kassalar (pul joylari) va ular orasidagi IKKI TOMONLAMA o'tkazma.
+ *
+ * Balans saqlanmaydi — daftardan (`LedgerService.cashBalancesByPlace`).
+ * O'tkazma tasdiqlanmaguncha daftarga tushmaydi: pul beruvchida turadi
+ * (haydovchi topshirishi bilan bir xil). Shu sababli kutilayotgan chiqim
+ * beruvchining «bo'sh» puli hisobidan ayiriladi — bitta pulni ikki marta
+ * topshirib bo'lmasin.
+ */
+@Injectable()
+export class MoneyPlacesService {
+  constructor(
+    @InjectRepository(MoneyTransfer)
+    private readonly transferRepo: Repository<MoneyTransfer>,
+    private readonly dataSource: DataSource,
+    private readonly tenantService: TenantService,
+    private readonly ledger: LedgerService,
+    private readonly resolver: MoneyPlaceResolver,
+    private readonly periodLock: PeriodLockService,
+    private readonly notifications: NotificationsService,
+    private readonly recipients: NotificationRecipientsService,
+  ) {}
+
+  /** Sahifa uchun: barcha kassalar, ko'rish huquqi bo'lsa — balansi bilan. */
+  async list(user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    return this.dataSource.transaction(async (manager) => {
+      await this.ensurePlaces(manager, companyId);
+      const places = await manager.find(MoneyPlace, {
+        where: { companyId },
+        relations: ['user'],
+        order: { createdAt: 'ASC' },
+      });
+      const balances = await this.ledger.cashBalancesByPlace(manager, companyId);
+      const bank = await this.accountBalance(manager, companyId, 'bank');
+      const click = await this.accountBalance(manager, companyId, 'click');
+      const cards = await this.cardBalances(manager, companyId);
+      const pending = await manager.find(MoneyTransfer, {
+        where: { companyId, status: MoneyTransferStatus.PENDING },
+        select: { id: true, fromPlaceId: true, toPlaceId: true, amount: true },
+      });
+      const sum = (pick: (t: MoneyTransfer) => boolean) =>
+        pending.filter(pick).reduce((s, t) => s + Number(t.amount), 0);
+
+      const visible = places.filter(
+        (p) =>
+          !p.archivedAt &&
+          // Ishdan ketgan kassirning bo'sh kassasi ro'yxatni to'ldirmasin;
+          // puli qolgan bo'lsa — ko'rinadi (pul hech qachon yashirinmaydi).
+          (p.kind !== MoneyPlaceKind.CASH_DRAWER ||
+            !p.userId ||
+            p.user?.isActive !== false ||
+            Math.abs(balances.get(p.id) ?? 0) >= CENT),
+      );
+
+      return {
+        places: visible.map((p) => {
+          const ref = toRef(p);
+          const seeBalance = canSeePlaceBalance(ref, user);
+          const balance =
+            p.kind === MoneyPlaceKind.BANK
+              ? bank
+              : p.kind === MoneyPlaceKind.CLICK
+                ? click
+                : p.kind === MoneyPlaceKind.CARD
+                ? (cards.get(p.id) ?? 0)
+                : (balances.get(p.id) ?? 0);
+          const pendingOut = sum((t) => t.fromPlaceId === p.id);
+          return {
+            id: p.id,
+            kind: p.kind,
+            name: p.name,
+            userId: p.userId,
+            userName: p.user?.fullName ?? null,
+            mine: p.userId === user.userId && p.kind === MoneyPlaceKind.CASH_DRAWER,
+            balance: seeBalance ? balance.toFixed(2) : null,
+            pendingIn: seeBalance ? sum((t) => t.toPlaceId === p.id).toFixed(2) : null,
+            pendingOut: seeBalance ? pendingOut.toFixed(2) : null,
+            available: seeBalance
+              ? Math.max(0, balance - pendingOut).toFixed(2)
+              : null,
+            canSend: canManagePlace(ref, user),
+          };
+        }),
+      };
+    });
+  }
+
+  /** O'tkazmalar: kutilayotganlar va tarix (o'zi boshqaradigan kassalar bo'yicha). */
+  async listTransfers(user: AuthUser, scope: 'pending' | 'history') {
+    const companyId = this.tenantService.requireCompanyId();
+    const rows = await this.transferRepo.find({
+      where: {
+        companyId,
+        status:
+          scope === 'pending'
+            ? MoneyTransferStatus.PENDING
+            : In([
+                MoneyTransferStatus.CONFIRMED,
+                MoneyTransferStatus.REJECTED,
+                MoneyTransferStatus.CANCELLED,
+              ]),
+      },
+      relations: ['fromPlace', 'toPlace', 'fromPlace.user', 'toPlace.user', 'createdBy', 'resolvedBy'],
+      order: { createdAt: 'DESC' },
+      take: scope === 'pending' ? 200 : 100,
+    });
+    const isAdmin = user.role === UserRole.COMPANY_ADMIN;
+    return rows
+      .filter(
+        (t) =>
+          isAdmin ||
+          canManagePlace(toRef(t.fromPlace), user) ||
+          canManagePlace(toRef(t.toPlace), user),
+      )
+      .map((t) => ({
+        id: t.id,
+        amount: Number(t.amount).toFixed(2),
+        status: t.status,
+        note: t.note,
+        from: placeLabelData(t.fromPlace),
+        to: placeLabelData(t.toPlace),
+        createdAt: t.createdAt,
+        createdByName: t.createdBy?.fullName ?? null,
+        resolvedAt: t.resolvedAt,
+        resolvedByName: t.resolvedBy?.fullName ?? null,
+        resolveNote: t.resolveNote,
+        canConfirm:
+          t.status === MoneyTransferStatus.PENDING &&
+          canManagePlace(toRef(t.toPlace), user),
+        canCancel:
+          t.status === MoneyTransferStatus.PENDING &&
+          (t.createdById === user.userId ||
+            canManagePlace(toRef(t.fromPlace), user)),
+      }));
+  }
+
+  /**
+   * O'tkazma yaratish. Beruvchi kassani boshqaradigan odam yaratadi; oluvchi
+   * kassani ham o'zi boshqarsa (rahbar o'z kassasidan bankka, kassir umumiy
+   * kassadan o'z kassasiga) — darhol tasdiqlanadi: ikkinchi tomon yo'q.
+   */
+  async create(input: CreateMoneyTransferInput, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const amount = Math.round(Number(input.amount) * 100) / 100;
+    if (!(amount > 0)) {
+      throw new BadRequestException("Summa musbat bo'lishi kerak");
+    }
+    if (input.fromPlaceId === input.toPlaceId) {
+      throw new BadRequestException('Kassa o‘ziga o‘tkazma qila olmaydi');
+    }
+
+    const { id, confirmed } = await this.dataSource.transaction(async (manager) => {
+      const [from, to] = await Promise.all([
+        this.loadPlace(manager, companyId, input.fromPlaceId),
+        this.loadPlace(manager, companyId, input.toPlaceId),
+      ]);
+      if (!canManagePlace(toRef(from), user)) {
+        throw new ForbiddenException(
+          'Bu kassadan pul topshirish huquqingiz yo‘q — faqat o‘z kassangizdan',
+        );
+      }
+      // Click merchant hisobiga pul faqat onlayn to'lovdan tushadi.
+      if (to.kind === MoneyPlaceKind.CLICK) {
+        throw new BadRequestException('Click hisobiga pul topshirib bo‘lmaydi');
+      }
+      await this.lockPlace(manager, from.id);
+      await this.assertAvailable(manager, companyId, from, amount, null);
+
+      const saved = await manager.save(
+        manager.create(MoneyTransfer, {
+          companyId,
+          fromPlaceId: from.id,
+          toPlaceId: to.id,
+          amount: amount.toFixed(2),
+          status: MoneyTransferStatus.PENDING,
+          note: input.note?.trim() || null,
+          createdById: user.userId,
+        }),
+      );
+      const instant = canManagePlace(toRef(to), user);
+      if (instant) {
+        await this.applyConfirm(manager, saved, from, to, user);
+      }
+      return { id: saved.id, confirmed: instant };
+    });
+    // Darhol o'tgan pulda ikkinchi tomon yo'q — xabar ham yo'q.
+    if (!confirmed) await this.notify('pending', id, user);
+    return this.findOne(id);
+  }
+
+  async confirm(id: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    await this.dataSource.transaction(async (manager) => {
+      const t = await this.lockPending(manager, companyId, id);
+      const [from, to] = await Promise.all([
+        this.loadPlace(manager, companyId, t.fromPlaceId),
+        this.loadPlace(manager, companyId, t.toPlaceId),
+      ]);
+      if (!canManagePlace(toRef(to), user)) {
+        throw new ForbiddenException('Bu pulni faqat oluvchi kassa tasdiqlaydi');
+      }
+      await this.lockPlace(manager, from.id);
+      // Topshirilgandan beri beruvchi kassadan pul chiqqan bo'lishi mumkin.
+      await this.assertAvailable(manager, companyId, from, Number(t.amount), t.id);
+      await this.applyConfirm(manager, t, from, to, user);
+    });
+    await this.notify('confirmed', id, user);
+    return this.findOne(id);
+  }
+
+  async reject(id: string, user: AuthUser, note?: string | null) {
+    const companyId = this.tenantService.requireCompanyId();
+    await this.dataSource.transaction(async (manager) => {
+      const t = await this.lockPending(manager, companyId, id);
+      const to = await this.loadPlace(manager, companyId, t.toPlaceId);
+      if (!canManagePlace(toRef(to), user)) {
+        throw new ForbiddenException('Bu pulni faqat oluvchi kassa rad eta oladi');
+      }
+      t.status = MoneyTransferStatus.REJECTED;
+      t.resolvedById = user.userId;
+      t.resolvedAt = new Date();
+      t.resolveNote = note?.trim() || null;
+      await manager.save(t);
+    });
+    await this.notify('rejected', id, user);
+    return this.findOne(id);
+  }
+
+  async cancel(id: string, user: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    await this.dataSource.transaction(async (manager) => {
+      const t = await this.lockPending(manager, companyId, id);
+      const from = await this.loadPlace(manager, companyId, t.fromPlaceId);
+      if (t.createdById !== user.userId && !canManagePlace(toRef(from), user)) {
+        throw new ForbiddenException('Faqat topshirgan odam bekor qila oladi');
+      }
+      t.status = MoneyTransferStatus.CANCELLED;
+      t.resolvedById = user.userId;
+      t.resolvedAt = new Date();
+      await manager.save(t);
+    });
+    return this.findOne(id);
+  }
+
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Xabar — tranzaksiya YAKUNLANGANDAN keyin (chiqimdagi kabi): o'tkazma
+   * buyurtma hodisasi emas, shuning uchun navbat (outbox) orqali emas.
+   * Xom qiymatlar yuboriladi — kassa nomi va summa mijoz tilida chiziladi.
+   */
+  private async notify(kind: MoneyTransferNotifyKind, id: string, actor: AuthUser) {
+    const companyId = this.tenantService.requireCompanyId();
+    const t = await this.transferRepo.findOne({
+      where: { id, companyId },
+      relations: ['fromPlace', 'toPlace', 'fromPlace.user', 'toPlace.user'],
+    });
+    if (!t) return;
+    const staff = await this.dataSource.getRepository(User).find({
+      where: { companyId, isActive: true, role: In([UserRole.COMPANY_ADMIN, UserRole.CASHIER]) },
+      select: { id: true, role: true },
+    });
+    const ids = moneyTransferRecipients(kind, {
+      toKind: t.toPlace.kind,
+      toUserId: t.toPlace.userId,
+      staff,
+      createdById: t.createdById,
+      actorId: actor.userId,
+    });
+    if (!ids.length) return;
+
+    const { name: actorName, role: actorRole } = await this.recipients.actorById(
+      companyId,
+      actor.userId,
+    );
+    const actorLabel = actorLabelUz(actorRole, actorName);
+    // Kartada «ism» — karta nomi, kassada — egasining ismi.
+    const nameOf = (p: MoneyPlace) =>
+      p.kind === MoneyPlaceKind.CARD ? p.name : (p.user?.fullName ?? null);
+    const fromLabel = placeLabelUz(t.fromPlace.kind, nameOf(t.fromPlace));
+    const toLabel = placeLabelUz(t.toPlace.kind, nameOf(t.toPlace));
+    // Bu matn ilovada ko'rinmaydi (mijoz `data.msg` bo'yicha chizadi), lekin
+    // Telegram/push AYNAN shuni yuboradi.
+    const title =
+      kind === 'pending'
+        ? 'Sizga pul topshirildi — qabul qiling'
+        : kind === 'confirmed'
+          ? `${actorLabel} pulni qabul qildi`
+          : `${actorLabel} pulni rad etdi`;
+    const body = [
+      kind === 'pending' ? `Topshirdi: ${actorLabel}` : null,
+      `Summa: ${formatSom(t.amount)}`,
+      kind === 'pending' ? `Qayerdan: ${fromLabel}` : `Qayerga: ${toLabel}`,
+      kind === 'pending' && t.note ? `Izoh: ${t.note}` : null,
+      kind === 'rejected' && t.resolveNote ? `Sabab: ${t.resolveNote}` : null,
+      kind === 'rejected' ? 'Pul kassangizda qoldi' : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    const inApp: RoutedNotification[] = ids.map((recipientId) => ({
+      recipientId,
+      category: NotificationCategory.SYSTEM,
+      type: MONEY_TRANSFER_NOTIFICATION_TYPES[kind],
+      title,
+      body,
+      data: {
+        msg: MONEY_TRANSFER_MESSAGE_KEYS[kind],
+        transferId: t.id,
+        url: '/finance/cashboxes',
+        amount: t.amount,
+        actorRole,
+        actorName,
+        fromKind: t.fromPlace.kind,
+        fromName: nameOf(t.fromPlace),
+        toKind: t.toPlace.kind,
+        toName: nameOf(t.toPlace),
+        ...(t.note ? { note: t.note } : {}),
+        ...(kind === 'rejected' && t.resolveNote ? { reason: t.resolveNote } : {}),
+      },
+    }));
+    await this.notifications.deliver(companyId, inApp, [], actor.userId);
+  }
+
+  private async applyConfirm(
+    manager: EntityManager,
+    t: MoneyTransfer,
+    from: MoneyPlace,
+    to: MoneyPlace,
+    user: AuthUser,
+  ) {
+    const now = new Date();
+    // Yopilgan kassa kuniga orqadan yozuv tushmasin (kun hisobi buziladi).
+    await this.periodLock.assertOpen(now, "o'tkazma");
+    t.status = MoneyTransferStatus.CONFIRMED;
+    t.resolvedById = user.userId;
+    t.resolvedAt = now;
+    await manager.save(t);
+    const kinds = new Map([
+      [from.id, from.kind],
+      [to.id, to.kind],
+    ]);
+    await this.ledger.postSource(manager, LedgerService.deriveFromTransfer(t, kinds), {
+      companyId: t.companyId,
+      createdById: user.userId,
+    });
+  }
+
+  /**
+   * Beruvchi kassada bo'sh pul: balans − boshqa kutilayotgan chiqimlar.
+   * Bank tekshirilmaydi — Click tushumi va bank ko'chirmasi hali tizimda
+   * to'liq yo'q, ya'ni daftardagi bank qoldig'i haqiqatdan kam bo'lishi
+   * mumkin va to'siq yolg'on bo'lardi.
+   */
+  private async assertAvailable(
+    manager: EntityManager,
+    companyId: string,
+    from: MoneyPlace,
+    amount: number,
+    excludeTransferId: string | null,
+  ) {
+    // Bank va karta tekshirilmaydi: Click tushumi va kartaga o'tkazmalar
+    // hali tizimda to'liq yozilmaydi — daftardagi qoldiq kam bo'lishi
+    // mumkin va to'siq yolg'on bo'lardi.
+    if (
+      from.kind === MoneyPlaceKind.BANK ||
+      from.kind === MoneyPlaceKind.CARD ||
+      from.kind === MoneyPlaceKind.CLICK
+    ) {
+      return;
+    }
+    const balance = await this.ledger.cashBalanceOfPlace(manager, companyId, from.id);
+    const qb = manager
+      .createQueryBuilder(MoneyTransfer, 't')
+      .select('COALESCE(SUM(CAST(t.amount AS DECIMAL)), 0)', 'total')
+      .where('t.company_id = :companyId', { companyId })
+      .andWhere('t.from_place_id = :placeId', { placeId: from.id })
+      .andWhere('t.status = :st', { st: MoneyTransferStatus.PENDING });
+    if (excludeTransferId) {
+      qb.andWhere('t.id != :id', { id: excludeTransferId });
+    }
+    const pendingOut = Number((await qb.getRawOne<{ total: string }>())?.total ?? 0);
+    const available = balance - pendingOut;
+    if (amount > available + 0.01) {
+      throw new BadRequestException(
+        `Kassada bunchalik bo'sh naqd yo'q. Mavjud: ${Math.max(0, available).toFixed(2)} so'm`,
+      );
+    }
+  }
+
+  /**
+   * Korxonada bo'lishi shart joylar: «Asosiy kassa», «Rahbar kassasi»,
+   * «Bank» va har FAOL kassirning kassasi — rahbar kassirga pul bera
+   * olishi uchun kassir hali naqd ushlamagan bo'lsa ham.
+   */
+  private async ensurePlaces(manager: EntityManager, companyId: string) {
+    for (const kind of [
+      MoneyPlaceKind.CASH_DRAWER,
+      MoneyPlaceKind.OWNER_CASH,
+      MoneyPlaceKind.BANK,
+      MoneyPlaceKind.CLICK,
+    ]) {
+      await this.resolver.singleton(manager, companyId, kind);
+    }
+    const cashiers = await manager.find(User, {
+      where: { companyId, role: UserRole.CASHIER, isActive: true },
+      select: { id: true },
+    });
+    for (const c of cashiers) {
+      await this.resolver.drawerFor(manager, companyId, c.id);
+    }
+  }
+
+  /**
+   * Click → bank tushumi. Click yig'ilgan pulni komissiyani ushlab bankka
+   * o'tkazadi: bankka TUSHGAN summa o'tkazma bo'lib, ushlangan komissiya
+   * esa chiqim (`bank_fee`) bo'lib yoziladi — ikkalasi BITTA tranzaksiyada,
+   * aks holda «pul o'tdi, komissiya yozilmadi» yarim holati chiqardi.
+   * Ilgari Click qoldig'i cheksiz o'sib borar, komissiya esa hech qayerda
+   * ko'rinmasdi.
+   */
+  async settleClick(
+    input: { received: number; fee?: number; note?: string | null },
+    user: AuthUser,
+  ) {
+    if (user.role !== UserRole.COMPANY_ADMIN) {
+      throw new ForbiddenException('Click tushumini faqat rahbar yozadi');
+    }
+    const companyId = this.tenantService.requireCompanyId();
+    const received = Math.round(Number(input.received) * 100) / 100;
+    const fee = Math.round(Number(input.fee ?? 0) * 100) / 100;
+    if (!(received >= 0) || !(fee >= 0) || received + fee <= 0) {
+      throw new BadRequestException('Bankka tushgan summa yoki komissiyani kiriting');
+    }
+    const note = input.note?.trim() || null;
+
+    await this.dataSource.transaction(async (manager) => {
+      const clickId = await this.resolver.singleton(manager, companyId, MoneyPlaceKind.CLICK);
+      const bankId = await this.resolver.singleton(manager, companyId, MoneyPlaceKind.BANK);
+      const [from, to] = await Promise.all([
+        this.loadPlace(manager, companyId, clickId),
+        this.loadPlace(manager, companyId, bankId),
+      ]);
+      if (received > 0) {
+        const transfer = await manager.save(
+          manager.create(MoneyTransfer, {
+            companyId,
+            fromPlaceId: from.id,
+            toPlaceId: to.id,
+            amount: received.toFixed(2),
+            status: MoneyTransferStatus.PENDING,
+            note,
+            createdById: user.userId,
+          }),
+        );
+        await this.applyConfirm(manager, transfer, from, to, user);
+      }
+      if (fee > 0) {
+        const now = new Date();
+        await this.periodLock.assertOpen(now, 'chiqim');
+        const expense = await manager.save(
+          manager.create(Expense, {
+            companyId,
+            amount: fee.toFixed(2),
+            category: ExpenseCategory.BANK_FEE,
+            note: note ?? 'Click komissiyasi',
+            spentAt: now,
+            status: ExpenseStatus.APPROVED,
+            paidBy: ExpensePaidBy.COMPANY_CASH,
+            payerId: null,
+            sourcePlaceId: from.id,
+            reimbursedAt: null,
+            reimbursedAmount: '0.00',
+            reimbursementPaymentId: null,
+            createdById: user.userId,
+            createdByRole: user.role,
+            reviewedById: user.userId,
+            reviewedAt: now,
+          }),
+        );
+        await this.ledger.postSource(
+          manager,
+          LedgerService.deriveFromExpense(expense, MoneyPlaceKind.CLICK),
+          { companyId, createdById: user.userId },
+        );
+      }
+    });
+    return this.list(user);
+  }
+
+  private async accountBalance(
+    manager: EntityManager,
+    companyId: string,
+    account: 'bank' | 'click',
+  ) {
+    const row = await manager
+      .createQueryBuilder()
+      .select(
+        'COALESCE(SUM(CAST(l.debit AS DECIMAL) - CAST(l.credit AS DECIMAL)), 0)',
+        'bal',
+      )
+      .from('ledger_entries', 'l')
+      .where('l.company_id = :companyId', { companyId })
+      .andWhere('l.account = :account', { account })
+      .getRawOne<{ bal: string }>();
+    return Number(row?.bal ?? 0);
+  }
+
+  /**
+   * Faol kartalar ro'yxati — kartaga o'tkazmani kiritadigan HAR KIM uchun
+   * (haydovchi, kassir, operator): mijoz qaysi kartaga o'tkazganini tanlaydi.
+   * Balans ATAYLAB qaytmaydi — u faqat «Kassalar» sahifasida, huquq bilan.
+   */
+  async activeCards() {
+    const companyId = this.tenantService.requireCompanyId();
+    const rows = await this.dataSource.getRepository(MoneyPlace).find({
+      where: { companyId, kind: MoneyPlaceKind.CARD, archivedAt: IsNull() },
+      relations: ['user'],
+      order: { createdAt: 'ASC' },
+    });
+    return rows.map((c) => ({ id: c.id, name: c.name, userName: c.user?.fullName ?? null }));
+  }
+
+  private async cardBalances(manager: EntityManager, companyId: string) {
+    const rows = await manager
+      .createQueryBuilder()
+      .select('l.place_id', 'placeId')
+      .addSelect('COALESCE(SUM(CAST(l.debit AS DECIMAL) - CAST(l.credit AS DECIMAL)), 0)', 'bal')
+      .from('ledger_entries', 'l')
+      .where('l.company_id = :companyId', { companyId })
+      .andWhere("l.account = 'card'")
+      .groupBy('l.place_id')
+      .getRawMany<{ placeId: string | null; bal: string }>();
+    return new Map(rows.filter((r) => r.placeId).map((r) => [r.placeId!, Number(r.bal)]));
+  }
+
+  /**
+   * Karta qo'shish/tahrirlash — faqat rahbar. Karta qo'lda ochiladi
+   * (kassalardan farqli): qaysi kartalar ishlatilishini korxona o'zi biladi.
+   * O'chirilmaydi — arxivlanadi: daftarda uning tarixi turibdi.
+   */
+  async saveCard(
+    input: { id?: string; name: string; userId?: string | null; archived?: boolean },
+    user: AuthUser,
+  ) {
+    if (user.role !== UserRole.COMPANY_ADMIN) {
+      throw new ForbiddenException('Kartani faqat rahbar qo‘sha oladi');
+    }
+    const companyId = this.tenantService.requireCompanyId();
+    const name = input.name?.trim();
+    if (!name) throw new BadRequestException('Karta nomini kiriting');
+    return this.dataSource.transaction(async (manager) => {
+      if (input.userId) {
+        const owner = await manager.findOne(User, {
+          where: { id: input.userId, companyId },
+          select: { id: true },
+        });
+        if (!owner) throw new BadRequestException('Karta egasi topilmadi');
+      }
+      let card: MoneyPlace;
+      if (input.id) {
+        const found = await manager.findOne(MoneyPlace, {
+          where: { id: input.id, companyId, kind: MoneyPlaceKind.CARD },
+        });
+        if (!found) throw new NotFoundException('Karta topilmadi');
+        card = found;
+      } else {
+        card = manager.create(MoneyPlace, { companyId, kind: MoneyPlaceKind.CARD, archivedAt: null });
+      }
+      card.name = name.slice(0, 80);
+      card.userId = input.userId ?? null;
+      if (input.archived !== undefined) {
+        card.archivedAt = input.archived ? new Date() : null;
+      }
+      const saved = await manager.save(MoneyPlace, card);
+      return { id: saved.id, kind: saved.kind, name: saved.name, userId: saved.userId };
+    });
+  }
+
+  private async loadPlace(manager: EntityManager, companyId: string, id: string) {
+    const place = await manager.findOne(MoneyPlace, { where: { id, companyId } });
+    if (!place || place.archivedAt) {
+      throw new NotFoundException('Kassa topilmadi');
+    }
+    return place;
+  }
+
+  /** Bir kassadan bir vaqtda ikki o'tkazma bo'sh puldan oshib ketmasin. */
+  private async lockPlace(manager: EntityManager, placeId: string) {
+    await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+      `money_place_out:${placeId}`,
+    ]);
+  }
+
+  private async lockPending(manager: EntityManager, companyId: string, id: string) {
+    const t = await manager.findOne(MoneyTransfer, {
+      where: { id, companyId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!t) throw new NotFoundException('O‘tkazma topilmadi');
+    if (t.status !== MoneyTransferStatus.PENDING) {
+      throw new BadRequestException('Bu o‘tkazma allaqachon yakunlangan');
+    }
+    return t;
+  }
+
+  private async findOne(id: string) {
+    const companyId = this.tenantService.requireCompanyId();
+    return this.transferRepo.findOne({ where: { id, companyId } });
+  }
+}
+
+function toRef(p: MoneyPlace): PlaceRef {
+  return { kind: p.kind, userId: p.userId };
+}
+
+function placeLabelData(p: MoneyPlace) {
+  return { id: p.id, kind: p.kind, name: p.name, userName: p.user?.fullName ?? null };
+}

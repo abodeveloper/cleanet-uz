@@ -72,6 +72,7 @@ export const EXPENSE_CATEGORY_LABEL_UZ: Record<string, string> = {
   [ExpenseCategory.TAX]: "Soliq / rasmiy to'lovlar",
   [ExpenseCategory.FOOD]: 'Ovqatlanish',
   [ExpenseCategory.COMPENSATION]: 'Mijozga tovon',
+  [ExpenseCategory.BANK_FEE]: 'Bank / to‘lov tizimi komissiyasi',
   [ExpenseCategory.OTHER]: 'Boshqa',
 };
 

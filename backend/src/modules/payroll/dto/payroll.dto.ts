@@ -511,6 +511,13 @@ export class RecordEmployeePaymentDto {
   @IsOptional()
   @IsISO8601()
   paidAt?: string;
+
+  @ApiPropertyOptional({
+    description: 'Pul qayerdan berildi (kassa, karta, bank). Bo‘sh — o‘z kassangizdan naqd.',
+  })
+  @IsOptional()
+  @IsUUID('4', { message: 'Pul joyi noto‘g‘ri' })
+  sourcePlaceId?: string;
 }
 
 export class UpdateEmployeePaymentDto {
@@ -535,6 +542,13 @@ export class UpdateEmployeePaymentDto {
   @IsOptional()
   @IsISO8601()
   paidAt?: string;
+
+  @ApiPropertyOptional({
+    description: 'Pul qayerdan berildi (kassa, karta, bank). Bo‘sh — o‘z kassangizdan naqd.',
+  })
+  @IsOptional()
+  @IsUUID('4', { message: 'Pul joyi noto‘g‘ri' })
+  sourcePlaceId?: string;
 }
 
 export class PayrollPeriodQueryDto {

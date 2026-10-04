@@ -8,6 +8,7 @@ import {
   useUpdateAdvance,
 } from '@/modules/payments';
 import { useCompanyBranding } from '@/modules/companies';
+import { useActiveCards } from '@/modules/money';
 import { TenderLinesInput } from '~/features/payments/TenderLinesInput';
 import { AdvanceClickPayPanel } from '~/features/payments/AdvanceClickPayPanel';
 import {
@@ -47,6 +48,7 @@ export function DriverAdvanceSheet({
 }: {
   task: {
     id: string;
+    customer?: { phoneNumber?: string | null } | null;
     totalAmount?: string | number | null;
     paidAmount?: string | number | null;
     items?: Array<{
@@ -61,6 +63,7 @@ export function DriverAdvanceSheet({
       amount: string;
       paymentMethod: string;
       receiptUrl?: string | null;
+      placeId?: string | null;
     } | null;
   };
   visible: boolean;
@@ -87,6 +90,10 @@ export function DriverAdvanceSheet({
   const [editAmount, setEditAmount] = useState('');
   const [editMethod, setEditMethod] = useState<Method>('cash');
   const [editReceipts, setEditReceipts] = useState<string[]>([]);
+  // Kartaga o'tkazma — qaysi karta (web `CardPicker` bilan bir xil qoida).
+  const [editCardPick, setEditCardPick] = useState<string | null>(null);
+  const { data: cards = [] } = useActiveCards(visible && !!task.pendingAdvance);
+  const editCard = editCardPick ?? (cards.length === 1 ? cards[0].id : null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [validationAttempted, setValidationAttempted] = useState(false);
 
@@ -97,6 +104,7 @@ export function DriverAdvanceSheet({
       setEditAmount(pending.amount ?? '');
       setEditMethod((pending.paymentMethod as Method) ?? 'cash');
       setEditReceipts(pending.receiptUrl ? [pending.receiptUrl] : []);
+      setEditCardPick(pending.placeId ?? null);
       setLines([]);
       return;
     }
@@ -165,6 +173,18 @@ export function DriverAdvanceSheet({
               value={editAmount}
               onChangeValue={setEditAmount}
             />
+            {editMethod !== 'cash' && cards.length > 0 ? (
+              <Select<string>
+                label={t('payment.tender.card')}
+                placeholder={t('payment.tender.cardPick')}
+                value={editCard}
+                onChange={setEditCardPick}
+                options={cards.map((c) => ({
+                  value: c.id,
+                  label: c.userName ? `${c.name} · ${c.userName}` : (c.name ?? '—'),
+                }))}
+              />
+            ) : null}
             {editMethod !== 'cash' ? (
               <>
                 <ImagePickerField
@@ -242,6 +262,7 @@ export function DriverAdvanceSheet({
                 unbounded={unbounded}
                 disabled={collect.isPending}
                 embedded
+                customerPhone={task.customer?.phoneNumber}
               />
             </View>
             <View className="gap-3 rounded-xl border border-border/70 bg-card p-3.5">
@@ -309,6 +330,7 @@ export function DriverAdvanceSheet({
                 amount: editValue,
                 paymentMethod: editMethod,
                 receiptUrl: editReceipt,
+                placeId: editMethod === 'click' ? editCard : null,
               });
               onClose();
               return;
@@ -321,6 +343,7 @@ export function DriverAdvanceSheet({
                   l.paymentMethod !== 'cash'
                     ? l.receiptUrl || undefined
                     : undefined,
+                placeId: l.paymentMethod === 'click' ? l.placeId || undefined : undefined,
               }))
               .filter((l) => l.amount > 0.01);
             if (payload.length === 0) {

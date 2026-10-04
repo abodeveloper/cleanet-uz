@@ -1,0 +1,282 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import {
+  LedgerAccount,
+  MoneyPlaceKind,
+  MoneyTransferStatus,
+  UserRole,
+} from '../../common/enums';
+import type { MoneyTransfer } from '../../entities/money-transfer.entity';
+import { LedgerService } from './ledger.service';
+import { canManagePlace, canSeePlaceBalance } from './money-place-rules';
+
+/**
+ * Kassalar (pul joylari). Ilgari naqd korxona bo'yicha bitta edi va
+ * kassirdan rahbarga topshirish «Inkassatsiya» bo'lib BANKka yozilardi.
+ */
+const admin = { userId: 'a', role: UserRole.COMPANY_ADMIN };
+const cashier = { userId: 'c', role: UserRole.CASHIER };
+const other = { userId: 'x', role: UserRole.CASHIER };
+const drawerC = { kind: MoneyPlaceKind.CASH_DRAWER, userId: 'c' };
+const main = { kind: MoneyPlaceKind.CASH_DRAWER, userId: null };
+const owner = { kind: MoneyPlaceKind.OWNER_CASH, userId: null };
+const bank = { kind: MoneyPlaceKind.BANK, userId: null };
+
+describe('Kassa huquqlari', () => {
+  it('kassir kassasini faqat egasi boshqaradi — rahbar ham o‘zicha olmaydi', () => {
+    expect(canManagePlace(drawerC, cashier)).toBe(true);
+    expect(canManagePlace(drawerC, other)).toBe(false);
+    expect(canManagePlace(drawerC, admin)).toBe(false);
+  });
+
+  it('umumiy kassa — rahbar va har kassir; rahbar kassasi va bank — rahbar', () => {
+    expect(canManagePlace(main, cashier)).toBe(true);
+    expect(canManagePlace(main, admin)).toBe(true);
+    expect(canManagePlace(owner, admin)).toBe(true);
+    expect(canManagePlace(owner, cashier)).toBe(false);
+    expect(canManagePlace(bank, cashier)).toBe(false);
+  });
+
+  it('kassir rahbar kassasi va boshqa kassir balansini ko‘rmaydi; rahbar hammasini', () => {
+    expect(canSeePlaceBalance(owner, cashier)).toBe(false);
+    expect(canSeePlaceBalance({ kind: MoneyPlaceKind.CASH_DRAWER, userId: 'x' }, cashier)).toBe(false);
+    expect(canSeePlaceBalance(drawerC, admin)).toBe(true);
+  });
+});
+
+describe('O‘tkazma → daftar', () => {
+  const t = (over: Partial<MoneyTransfer>) =>
+    ({
+      id: 't1',
+      fromPlaceId: 'p-c',
+      toPlaceId: 'p-o',
+      amount: '200000.00',
+      status: MoneyTransferStatus.CONFIRMED,
+      note: null,
+      createdAt: new Date('2026-10-04T06:00:00Z'),
+      resolvedAt: new Date('2026-10-04T07:00:00Z'),
+      ...over,
+    }) as MoneyTransfer;
+  const kinds = new Map([
+    ['p-c', MoneyPlaceKind.CASH_DRAWER],
+    ['p-o', MoneyPlaceKind.OWNER_CASH],
+    ['p-b', MoneyPlaceKind.BANK],
+  ]);
+
+  it('kassa → kassa: naqd ichida qoladi, ikkala qator ham o‘z kassasi bilan', () => {
+    const p = LedgerService.deriveFromTransfer(t({}), kinds)!;
+    expect(p.lines).toEqual([
+      { account: LedgerAccount.CASH, placeId: 'p-o', debit: 200000 },
+      { account: LedgerAccount.CASH, placeId: 'p-c', credit: 200000 },
+    ]);
+    expect(p.occurredAt.toISOString()).toBe('2026-10-04T07:00:00.000Z');
+  });
+
+  it('kassa → bank: bank hisobiga (joysiz)', () => {
+    const p = LedgerService.deriveFromTransfer(t({ toPlaceId: 'p-b' }), kinds)!;
+    expect(p.lines[0]).toEqual({ account: LedgerAccount.BANK, placeId: null, debit: 200000 });
+  });
+
+  it('tasdiqlanmagan o‘tkazma daftarga tushmaydi — pul hali beruvchida', () => {
+    for (const status of [
+      MoneyTransferStatus.PENDING,
+      MoneyTransferStatus.REJECTED,
+      MoneyTransferStatus.CANCELLED,
+    ]) {
+      expect(LedgerService.deriveFromTransfer(t({ status }), kinds)).toBeNull();
+    }
+  });
+});
+
+describe('Daftar naqdni kassaga bog‘laydi', () => {
+  const ledger = readFileSync(join(__dirname, 'ledger.service.ts'), 'utf8');
+
+  it('naqd qatoriga joy yoziladi: oldingi qator → aktyor kassasi', () => {
+    expect(ledger).toMatch(/l\.account === LedgerAccount\.CASH\s*\?\s*placeFor\(l\)/);
+    // Karta qatori — qaysi karta har doim aniq beriladi.
+    expect(ledger).toMatch(/l\.account === LedgerAccount\.CARD\s*\?\s*\(l\.placeId \?\? null\)/);
+    expect(ledger).toContain('this.places.placeForActor(');
+  });
+
+  it('teskari yozuv hisob + KASSA bo‘yicha (pul chiqqan kassaga qaytadi)', () => {
+    const rev = ledger.slice(ledger.indexOf('async reverseByRef('));
+    expect(rev.slice(0, 2500)).toContain("`${e.account}|${e.placeId ?? ''}`");
+  });
+
+  it('qayta qurish aktyor bilan va o‘tkazmalarni ham tiklaydi', () => {
+    const rebuild = ledger.slice(ledger.indexOf('async rebuild('));
+    expect(rebuild).toContain('actor: p.confirmedById ?? p.recordedById ?? p.collectedById');
+    expect(rebuild).toContain('LedgerService.deriveFromTransfer(t, kinds)');
+  });
+
+  it('kassa yopish — KASSA bo‘yicha, daftardan, o‘tkazmalar alohida qator', () => {
+    const svc = readFileSync(join(__dirname, '../reports/cash-close.service.ts'), 'utf8');
+    // Shu kassaning qatorlari (joysiz eskilari — «Asosiy kassa»).
+    expect(svc).toContain("w.where('l.place_id = :placeId'");
+    expect(svc).toContain("if (isMain) w.orWhere('l.place_id IS NULL')");
+    // Kassa farqi yopishning o'zi — kutilgan summaga kirmaydi.
+    expect(svc).toContain("l.ref_type != :close");
+    expect(svc).toContain('transfersIn');
+    expect(svc).toContain('transfersOut');
+    // Kassani faqat egasi yopadi.
+    expect(svc).toContain('if (!canManagePlace(place, user))');
+  });
+
+  it('davr qulfi faqat eski korxona bo‘yicha yopishga qaraydi', () => {
+    const lock = readFileSync(join(__dirname, '../../common/services/period-lock.service.ts'), 'utf8');
+    expect(lock).toContain('placeId: IsNull()');
+  });
+});
+
+describe('O‘tkazma xabari — kimga', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { moneyTransferRecipients } = require('./money-transfer-notification');
+  const staff = [
+    { id: 'a', role: UserRole.COMPANY_ADMIN },
+    { id: 'c', role: UserRole.CASHIER },
+    { id: 'x', role: UserRole.CASHIER },
+  ];
+  const base = { staff, createdById: 'c', actorId: 'c' };
+
+  it('kassir kassasiga — faqat o‘sha kassir', () => {
+    expect(
+      moneyTransferRecipients('pending', { ...base, toKind: MoneyPlaceKind.CASH_DRAWER, toUserId: 'x', actorId: 'a' }),
+    ).toEqual(['x']);
+  });
+
+  it('rahbar kassasiga — rahbar; umumiy kassaga — rahbar va kassirlar (aktyorsiz)', () => {
+    expect(moneyTransferRecipients('pending', { ...base, toKind: MoneyPlaceKind.OWNER_CASH, toUserId: null })).toEqual(['a']);
+    expect(moneyTransferRecipients('pending', { ...base, toKind: MoneyPlaceKind.CASH_DRAWER, toUserId: null })).toEqual(['a', 'x']);
+  });
+
+  it('qabul qilindi / rad etildi — topshirgan odamga', () => {
+    expect(
+      moneyTransferRecipients('confirmed', { ...base, toKind: MoneyPlaceKind.OWNER_CASH, toUserId: null, actorId: 'a' }),
+    ).toEqual(['c']);
+  });
+});
+
+describe('Pul qayerdan chiqdi (manba)', () => {
+  it('kassa → naqd, karta → karta, bank → bank; tanlanmagan → naqd (aktyor kassasi)', () => {
+    expect(LedgerService.sourceLine('k', MoneyPlaceKind.CASH_DRAWER)).toEqual({ account: LedgerAccount.CASH, placeId: 'k' });
+    expect(LedgerService.sourceLine('c', MoneyPlaceKind.CARD)).toEqual({ account: LedgerAccount.CARD, placeId: 'c' });
+    expect(LedgerService.sourceLine('b', MoneyPlaceKind.BANK)).toEqual({ account: LedgerAccount.BANK, placeId: null });
+    expect(LedgerService.sourceLine(null, null)).toEqual({ account: LedgerAccount.CASH });
+  });
+
+  it('kartadan berilgan oylik kassadan chiqmaydi', () => {
+    const p = LedgerService.deriveFromEmployeePayment(
+      { id: 'e', amount: '500000.00', paidAt: new Date(), note: null, sourcePlaceId: 'c' } as never,
+      MoneyPlaceKind.CARD,
+    )!;
+    expect(p.lines[1]).toEqual({ account: LedgerAccount.CARD, placeId: 'c', credit: 500000 });
+  });
+
+  it('karta — rahbar va egasi boshqaradi, boshqa kassir emas', () => {
+    const card = { kind: MoneyPlaceKind.CARD, userId: 'c' };
+    expect(canManagePlace(card, admin)).toBe(true);
+    expect(canManagePlace(card, cashier)).toBe(true);
+    expect(canManagePlace(card, other)).toBe(false);
+    expect(canManagePlace({ kind: MoneyPlaceKind.CARD, userId: null }, cashier)).toBe(false);
+  });
+
+  it('oylik va chiqim manbani SERVERDA tekshiradi', () => {
+    const payroll = readFileSync(join(__dirname, '../payroll/payroll.service.ts'), 'utf8');
+    const expenses = readFileSync(join(__dirname, '../expenses/expenses.service.ts'), 'utf8');
+    expect(payroll).toContain('this.ledgerService.assertUsableSource(');
+    expect(expenses).toContain('this.ledgerService.assertUsableSource(');
+  });
+});
+
+describe('Kartaga o‘tkazma (qo‘lda Click) → daftar', () => {
+  const pay = (over: Record<string, unknown>) =>
+    ({
+      id: 'p1',
+      status: 'completed',
+      amount: '225000.00',
+      paymentMethod: 'click',
+      externalProvider: null,
+      placeId: null,
+      confirmedAt: new Date('2026-10-04T10:00:00Z'),
+      createdAt: new Date('2026-10-04T09:00:00Z'),
+      ...over,
+    }) as never;
+
+  it('karta ko‘rsatilgan — pul O‘SHA kartaga', () => {
+    const p = LedgerService.deriveFromPayment(pay({ placeId: 'card-1' }))!;
+    expect(p.lines[0]).toEqual({ account: LedgerAccount.CARD, placeId: 'card-1', debit: 225000 });
+  });
+
+  it('kartasiz (eski yozuv) — umumiy «Click»', () => {
+    const p = LedgerService.deriveFromPayment(pay({}))!;
+    expect(p.lines[0]).toEqual({ account: LedgerAccount.CLICK, debit: 225000 });
+  });
+
+  it('onlayn Click merchant hisobida qoladi — karta e’tiborsiz', () => {
+    const p = LedgerService.deriveFromPayment(pay({ externalProvider: 'click', placeId: 'card-1' }))!;
+    expect(p.lines[0]).toEqual({ account: LedgerAccount.CLICK, debit: 225000 });
+  });
+
+  it('naqd to‘lovda karta e’tiborsiz', () => {
+    const p = LedgerService.deriveFromPayment(pay({ paymentMethod: 'cash', placeId: 'card-1' }))!;
+    expect(p.lines[0].account).toBe(LedgerAccount.CASH);
+  });
+
+  it('karta serverda tekshiriladi va naqd qatorda saqlanmaydi', () => {
+    const svc = readFileSync(join(__dirname, '../payments/payments.service.ts'), 'utf8');
+    expect(svc).toContain('this.ledgerService.assertCardTarget(');
+    expect(svc).toContain('line.paymentMethod === PaymentMethod.CLICK ? (line.placeId ?? null) : null');
+    // Onlayn Click yoqilgan korxonada kartaga o'tkazma HAM taqiqlanadi —
+    // karta ko'rsatilgani istisno emas.
+    expect(svc).not.toContain('l.paymentMethod === PaymentMethod.CLICK && !l.placeId');
+    const guard = svc.slice(svc.indexOf('private async assertManualClickAllowed('));
+    expect(guard.slice(0, 1400)).toContain('lines.some((l) => l.paymentMethod === PaymentMethod.CLICK)');
+  });
+});
+
+describe('Click → bank tushumi', () => {
+  it('Click hisobi — daftarda `click`, joysiz; faqat rahbar boshqaradi', () => {
+    expect(LedgerService.sourceLine('k', MoneyPlaceKind.CLICK)).toEqual({ account: LedgerAccount.CLICK, placeId: null });
+    const click = { kind: MoneyPlaceKind.CLICK, userId: null };
+    expect(canManagePlace(click, admin)).toBe(true);
+    expect(canManagePlace(click, cashier)).toBe(false);
+  });
+
+  it('tushum: Click → bank (o‘tkazma)', () => {
+    const t = {
+      id: 't', fromPlaceId: 'c', toPlaceId: 'b', amount: '980000.00',
+      status: MoneyTransferStatus.CONFIRMED, note: null,
+      createdAt: new Date(), resolvedAt: new Date(),
+    } as MoneyTransfer;
+    const p = LedgerService.deriveFromTransfer(
+      t,
+      new Map([['c', MoneyPlaceKind.CLICK], ['b', MoneyPlaceKind.BANK]]),
+    )!;
+    expect(p.lines).toEqual([
+      { account: LedgerAccount.BANK, placeId: null, debit: 980000 },
+      { account: LedgerAccount.CLICK, placeId: null, credit: 980000 },
+    ]);
+  });
+
+  it('komissiya — Click hisobidan chiqim', () => {
+    const p = LedgerService.deriveFromExpense(
+      { id: 'e', status: 'approved', amount: '20000.00', category: 'bank_fee', paidBy: 'company_cash', sourcePlaceId: 'c', spentAt: new Date(), note: null } as never,
+      MoneyPlaceKind.CLICK,
+    )!;
+    expect(p.lines).toEqual([
+      { account: LedgerAccount.OPERATING_EXPENSE, debit: 20000 },
+      { account: LedgerAccount.CLICK, placeId: null, credit: 20000 },
+    ]);
+  });
+
+  it('o‘tkazma va komissiya BITTA tranzaksiyada; Click manba/oluvchi bo‘lolmaydi', () => {
+    const svc = readFileSync(join(__dirname, 'money-places.service.ts'), 'utf8');
+    const settle = svc.slice(svc.indexOf('async settleClick('), svc.indexOf('private async accountBalance('));
+    expect(settle).toContain('this.dataSource.transaction(');
+    expect(settle).toContain('ExpenseCategory.BANK_FEE');
+    expect(settle).toContain('this.applyConfirm(');
+    expect(svc).toContain("throw new BadRequestException('Click hisobiga pul topshirib bo‘lmaydi')");
+    const ledger = readFileSync(join(__dirname, 'ledger.service.ts'), 'utf8');
+    expect(ledger).toContain('Click hisobidan to‘g‘ridan-to‘g‘ri pul berib bo‘lmaydi');
+  });
+});

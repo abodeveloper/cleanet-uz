@@ -95,6 +95,11 @@ export function useRealtimeStream() {
 
       // Kechish navbati va haydovchi «Kechishlar» tabi real vaqtda yangilansin.
       const waiverType = event.notification.type;
+      // Kassalar: pul topshirildi/qabul qilindi/rad etildi — balans va
+      // «Kassalar» badge'i darhol yangilansin (sahifa ochiq bo'lmasa ham).
+      if (waiverType.startsWith('money_transfer_')) {
+        void queryClient.invalidateQueries({ queryKey: ['money'] });
+      }
       if (waiverType === 'waiver_requested') {
         queryClient.invalidateQueries({
           queryKey: queryKeys.payments.waiverRequestsCount,

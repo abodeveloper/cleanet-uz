@@ -48,6 +48,7 @@ import {
   StaffLiabilityStatus,
   StaffPenaltyType,
   PayoutRhythm,
+  MoneyPlaceKind,
 } from '../../common/enums';
 import { assertManualPenaltyForRole } from '../../common/settings/penalty-types';
 import {
@@ -1186,6 +1187,15 @@ export class PayrollService {
 
     const paidAt = dto.paidAt ? new Date(dto.paidAt) : new Date();
     await this.periodLock.assertOpen(paidAt, "xodim to'lovi");
+    // Pul qayerdan berildi — kassa, karta yoki bank. Faqat o'zi boshqaradigan joy.
+    const sourceKind = dto.sourcePlaceId
+      ? await this.ledgerService.assertUsableSource(
+          this.dataSource.manager,
+          companyId,
+          dto.sourcePlaceId,
+          user,
+        )
+      : null;
 
     // Oylikchiga «Oylik» deb to'lov kuni beriladigan summadan KO'P
     // berilsa — ortig'i AVANS bo'lib yoziladi (`splitSalaryPayment`).
@@ -1235,6 +1245,7 @@ export class PayrollService {
             dto,
             paidAt,
             user,
+            sourceKind,
           ),
         );
       }
@@ -1268,6 +1279,7 @@ export class PayrollService {
     dto: RecordEmployeePaymentDto,
     paidAt: Date,
     user: AuthUser,
+    sourceKind: MoneyPlaceKind | null,
   ): Promise<EmployeePayment> {
     const payment = await manager.save(
       manager.create(EmployeePayment, {
@@ -1278,13 +1290,14 @@ export class PayrollService {
         paidAt,
         note: dto.note ?? null,
         recordedById: user.userId,
+        sourcePlaceId: dto.sourcePlaceId ?? null,
       }),
     );
 
-    // Defter: xodim majburiyatini kamaytiradi, kassadan chiqadi.
+    // Defter: xodim majburiyatini kamaytiradi, TANLANGAN joydan chiqadi.
     await this.ledgerService.postSource(
       manager,
-      LedgerService.deriveFromEmployeePayment(payment),
+      LedgerService.deriveFromEmployeePayment(payment, sourceKind),
       { createdById: user.userId },
     );
 
@@ -1384,6 +1397,10 @@ export class PayrollService {
       if (dto.type !== undefined) payment.type = dto.type;
       if (dto.note !== undefined) payment.note = dto.note.trim() || null;
       if (dto.paidAt !== undefined) payment.paidAt = new Date(dto.paidAt);
+      if (dto.sourcePlaceId !== undefined) {
+        await this.ledgerService.assertUsableSource(manager, companyId, dto.sourcePlaceId, user);
+        payment.sourcePlaceId = dto.sourcePlaceId;
+      }
 
       const saved = await manager.save(payment);
 
@@ -1398,7 +1415,10 @@ export class PayrollService {
       );
       await this.ledgerService.postSource(
         manager,
-        LedgerService.deriveFromEmployeePayment(saved),
+        LedgerService.deriveFromEmployeePayment(
+          saved,
+          await this.ledgerService.placeKind(manager, saved.sourcePlaceId),
+        ),
       );
 
       await this.audit.record(

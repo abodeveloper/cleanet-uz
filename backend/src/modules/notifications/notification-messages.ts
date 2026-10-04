@@ -179,6 +179,10 @@ export const NOTIFICATION_MESSAGE_KEYS = [
   'expense_pending_employee',
   'expense_approved',
   'expense_rejected',
+  // Kassalar: pul topshirildi (qabul qiling) / qabul qilindi / rad etildi
+  'money_transfer_pending',
+  'money_transfer_confirmed',
+  'money_transfer_rejected',
   // Ichki tartib-qoidalar yangilandi (izohli va izohsiz variant)
   'rules_updated',
   'rules_updated_note',

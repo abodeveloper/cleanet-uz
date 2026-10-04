@@ -73,6 +73,13 @@ export class CreateExpenseDto {
   @IsOptional()
   @IsISO8601()
   spentAt?: string;
+
+  @ApiPropertyOptional({
+    description: 'Korxona puli qayerdan to‘landi (kassa, karta, bank). Bo‘sh — tasdiqlovchining kassasidan naqd.',
+  })
+  @IsOptional()
+  @IsUUID('4', { message: 'Pul joyi noto‘g‘ri' })
+  sourcePlaceId?: string | null;
 }
 
 export class UpdateExpenseDto {
@@ -113,6 +120,13 @@ export class UpdateExpenseDto {
   @IsOptional()
   @IsISO8601()
   spentAt?: string;
+
+  @ApiPropertyOptional({
+    description: 'Korxona puli qayerdan to‘landi (kassa, karta, bank). Bo‘sh — tasdiqlovchining kassasidan naqd.',
+  })
+  @IsOptional()
+  @IsUUID('4', { message: 'Pul joyi noto‘g‘ri' })
+  sourcePlaceId?: string | null;
 }
 
 export class RejectExpenseDto {

@@ -71,6 +71,13 @@ export class Expense extends BaseTenantEntity {
   })
   paidBy: ExpensePaidBy;
 
+  /**
+   * Korxona puli QAYERDAN to'landi (paidBy=company_cash): kassa, karta yoki
+   * bank. Bo'sh — tasdiqlagan odamning kassasidan (naqd).
+   */
+  @Column({ name: 'source_place_id', type: 'uuid', nullable: true })
+  sourcePlaceId: string | null;
+
   /** Cho'ntaktan to'lagan xodim (paidBy=employee). */
   @Column({ name: 'payer_id', type: 'uuid', nullable: true })
   payerId: string | null;

@@ -1,6 +1,6 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Not, Repository } from 'typeorm';
+import { DataSource, EntityManager, IsNull, Not, Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
 import {
   ExpenseCategory,
@@ -11,10 +11,19 @@ import {
   LedgerNormalSide,
   LedgerRefType,
   LEDGER_ACCOUNT_NORMAL_SIDE,
+  MoneyPlaceKind,
+  MoneyTransferStatus,
+  PaymentMethod,
   PaymentStatus,
   PAYMENT_METHOD_LEDGER_ACCOUNT,
 } from '../../common/enums';
 import { TenantService } from '../../common/services/tenant.service';
+import { businessDayEndUtc } from '../../common/utils/business-time.util';
+import { CashCloseRecord } from '../../entities/cash-close-record.entity';
+import { MoneyPlace } from '../../entities/money-place.entity';
+import { MoneyTransfer } from '../../entities/money-transfer.entity';
+import { MoneyPlaceResolver } from './money-place-resolver.service';
+import { canManagePlace } from './money-place-rules';
 import { LedgerEntry } from '../../entities/ledger-entry.entity';
 import { Payment } from '../../entities/payment.entity';
 import { Expense } from '../../entities/expense.entity';
@@ -29,6 +38,13 @@ export interface LedgerLineInput {
   account: LedgerAccount;
   debit?: number;
   credit?: number;
+  /**
+   * Faqat NAQD qatorda: qaysi kassa. Berilmasa (`undefined`) `post()` o'zi
+   * aniqlaydi — avval shu manbaning oldingi naqd qatoridan (tahrir/qaytarish
+   * pulni o'sha kassaga qaytarsin), bo'lmasa aktyorning kassasidan.
+   * `null` — ataylab joysiz (eski yozuvni teskari qilish).
+   */
+  placeId?: string | null;
 }
 
 /** Bitta moliyaviy hodisa = balansli qatorlar to'plami. */
@@ -42,6 +58,17 @@ export interface LedgerPosting {
 }
 
 const CENT = 0.005;
+
+/**
+ * Kassa farqi yozuvining vaqti — o'sha biznes kunining OXIRI (Toshkent
+ * 23:59:59.999). Kun boshidagi qoldiq `occurred_at < kun boshi` bilan
+ * olinadi, shuning uchun yozuv yopilgan kunning o'z hisobiga tushmaydi,
+ * ertangi kunning boshlang'ich qoldig'iga esa kiradi. Yopish keyinroq
+ * (masalan ertasi kuni) bosilsa ham farq o'sha kunga tegishli.
+ */
+export function cashCloseOccurredAt(businessDate: string): Date {
+  return businessDayEndUtc(new Date(`${businessDate}T12:00:00+05:00`));
+}
 
 /**
  * Buxgalteriya defteri (general ledger) xizmati.
@@ -66,11 +93,84 @@ export class LedgerService {
     private readonly adjustmentRepo: Repository<PayrollAdjustment>,
     private readonly tenantService: TenantService,
     private readonly dataSource: DataSource,
+    // Ixtiyoriy: integratsiya testlari daftarni kassalarsiz quradi — u holda
+    // naqd qatorlari joysiz (eski xatti-harakat) yoziladi.
+    @Optional() private readonly places?: MoneyPlaceResolver,
   ) {}
 
   // ---------------------------------------------------------------------------
   // Derive: manba satr → defter yozuvi (sof funksiyalar, jonli + rebuild uchun)
   // ---------------------------------------------------------------------------
+
+  /**
+   * Pul chiqqan joy qatori: kassa → naqd (o'sha kassa), karta → karta,
+   * bank → bank. Manba tanlanmagan (eski yozuv) — naqd, kassasi aktyordan.
+   */
+  static sourceLine(
+    placeId: string | null | undefined,
+    kind: MoneyPlaceKind | null | undefined,
+  ): Pick<LedgerLineInput, 'account' | 'placeId'> {
+    if (!placeId || !kind) return { account: LedgerAccount.CASH };
+    if (kind === MoneyPlaceKind.BANK) return { account: LedgerAccount.BANK, placeId: null };
+    // Click merchant hisobi korxonada bitta — joy yozilmaydi.
+    if (kind === MoneyPlaceKind.CLICK) return { account: LedgerAccount.CLICK, placeId: null };
+    if (kind === MoneyPlaceKind.CARD) return { account: LedgerAccount.CARD, placeId };
+    return { account: LedgerAccount.CASH, placeId };
+  }
+
+  /**
+   * Pul chiqadigan joyni tekshiradi: shu korxonaniki, arxivda emas va odam
+   * uni BOSHQARADI (o'z kassasi, umumiy kassa, rahbarga — rahbar kassasi,
+   * karta, bank). Aks holda kassir rahbarning kartasidan oylik «bergan»
+   * bo'lib yozib qo'yardi. Turini qaytaradi (manba qatori uchun).
+   */
+  async assertUsableSource(
+    manager: EntityManager,
+    companyId: string,
+    placeId: string,
+    user: { userId: string; role: string },
+  ): Promise<MoneyPlaceKind> {
+    const place = await manager.findOne(MoneyPlace, { where: { id: placeId, companyId } });
+    if (!place || place.archivedAt) {
+      throw new BadRequestException('Pul joyi topilmadi');
+    }
+    if (!canManagePlace(place, user)) {
+      throw new BadRequestException(
+        'Bu kassa yoki kartadan pul bera olmaysiz — faqat o‘zingiz boshqaradiganidan',
+      );
+    }
+    // Click merchant hisobidan oylik/chiqim berilmaydi — pul avval bankka tushadi.
+    if (place.kind === MoneyPlaceKind.CLICK) {
+      throw new BadRequestException('Click hisobidan to‘g‘ridan-to‘g‘ri pul berib bo‘lmaydi');
+    }
+    return place.kind;
+  }
+
+  /**
+   * Kartaga o'tkazma — mijoz o'tkazgan karta shu korxonaniki, KARTA turida
+   * va arxivda emas. Egasini boshqarish shart emas: haydovchi ham mijoz
+   * qaysi kartaga o'tkazganini yozadi, u kartani boshqarmaydi.
+   */
+  async assertCardTarget(
+    manager: EntityManager,
+    companyId: string,
+    placeId: string,
+  ): Promise<void> {
+    const card = await manager.findOne(MoneyPlace, { where: { id: placeId, companyId } });
+    if (!card || card.kind !== MoneyPlaceKind.CARD || card.archivedAt) {
+      throw new BadRequestException('Karta topilmadi');
+    }
+  }
+
+  /** Pul joyining turi (manba qatorini tanlash uchun). */
+  async placeKind(
+    manager: EntityManager,
+    placeId: string | null | undefined,
+  ): Promise<MoneyPlaceKind | null> {
+    if (!placeId) return null;
+    const p = await manager.findOne(MoneyPlace, { where: { id: placeId }, select: { id: true, kind: true } });
+    return p?.kind ?? null;
+  }
 
   /** COMPLETED to'lov: pul hisobiga debit, daromadga credit. Aks holda null. */
   static deriveFromPayment(p: Payment): LedgerPosting | null {
@@ -79,6 +179,10 @@ export class LedgerService {
     if (!(amount > 0)) return null;
     const moneyAccount = PAYMENT_METHOD_LEDGER_ACCOUNT[p.paymentMethod];
     if (!moneyAccount) return null;
+    // Qo'lda kiritilgan Click — mijoz KARTAGA o'tkazgan: pul o'sha kartaga.
+    // Onlayn Click (`external_provider`) merchant hisobida qoladi.
+    const toCard =
+      p.paymentMethod === PaymentMethod.CLICK && !p.externalProvider && !!p.placeId;
     return {
       entryType: LedgerEntryType.PAYMENT,
       refType: LedgerRefType.PAYMENT,
@@ -86,7 +190,9 @@ export class LedgerService {
       occurredAt: p.confirmedAt ?? p.createdAt,
       note: null,
       lines: [
-        { account: moneyAccount, debit: amount },
+        toCard
+          ? { account: LedgerAccount.CARD, placeId: p.placeId, debit: amount }
+          : { account: moneyAccount, debit: amount },
         { account: LedgerAccount.REVENUE, credit: amount },
       ],
     };
@@ -99,7 +205,10 @@ export class LedgerService {
    * - operatsion, kassa → Dr OPERATING_EXPENSE, Cr CASH.
    * Aks holda (pending/rejected) null.
    */
-  static deriveFromExpense(e: Expense): LedgerPosting | null {
+  static deriveFromExpense(
+    e: Expense,
+    sourceKind?: MoneyPlaceKind | null,
+  ): LedgerPosting | null {
     if (e.status !== ExpenseStatus.APPROVED) return null;
     const amount = Number(e.amount);
     if (!(amount > 0)) return null;
@@ -127,18 +236,22 @@ export class LedgerService {
       note: e.note ?? null,
       lines: [
         { account: LedgerAccount.OPERATING_EXPENSE, debit: amount },
-        {
-          account: paidByEmployee
-            ? LedgerAccount.EMPLOYEE_PAYABLE
-            : LedgerAccount.CASH,
-          credit: amount,
-        },
+        paidByEmployee
+          ? { account: LedgerAccount.EMPLOYEE_PAYABLE, credit: amount }
+          : { ...LedgerService.sourceLine(e.sourcePlaceId, sourceKind), credit: amount },
       ],
     };
   }
 
-  /** Xodimga pul berildi: majburiyatni kamaytiradi, kassadan chiqadi. */
-  static deriveFromEmployeePayment(ep: EmployeePayment): LedgerPosting | null {
+  /**
+   * Xodimga pul berildi: majburiyatni kamaytiradi, TANLANGAN joydan chiqadi
+   * (kassa, karta yoki bank). Ilgari har doim naqd edi — kartaga
+   * o'tkazilgan oylik kassada yolg'on kamomad chiqarardi.
+   */
+  static deriveFromEmployeePayment(
+    ep: EmployeePayment,
+    sourceKind?: MoneyPlaceKind | null,
+  ): LedgerPosting | null {
     const amount = Number(ep.amount);
     if (!(amount > 0)) return null;
     return {
@@ -149,7 +262,7 @@ export class LedgerService {
       note: ep.note ?? null,
       lines: [
         { account: LedgerAccount.EMPLOYEE_PAYABLE, debit: amount },
-        { account: LedgerAccount.CASH, credit: amount },
+        { ...LedgerService.sourceLine(ep.sourcePlaceId, sourceKind), credit: amount },
       ],
     };
   }
@@ -178,6 +291,41 @@ export class LedgerService {
     };
   }
 
+  /**
+   * Yopilgan kun farqi: sanalgan naqd ≠ tizim hisobi.
+   * - kamomad (farq < 0) → Dr CASH_OVER_SHORT, Cr CASH;
+   * - ortiqcha (farq > 0) → Dr CASH, Cr CASH_OVER_SHORT.
+   * Shundan keyin daftardagi naqd sanalgan pulga teng bo'ladi va ertangi
+   * kun boshidagi qoldiq haqiqatdan boshlanadi. Ilgari farq faqat yozuvda
+   * qolar edi va o'sha kamomad har kuni qaytadan chiqaverardi.
+   * Ochiq (yopilmagan) yoki farqsiz kun — null.
+   */
+  static deriveFromCashClose(r: CashCloseRecord): LedgerPosting | null {
+    if (!r.closedAt || r.difference == null) return null;
+    const diff = Number(r.difference);
+    if (!(Math.abs(diff) >= 0.01)) return null;
+    const amount = Math.abs(diff);
+    const shortage = diff < 0;
+    return {
+      entryType: LedgerEntryType.CASH_DIFFERENCE,
+      refType: LedgerRefType.CASH_CLOSE,
+      refId: r.id,
+      occurredAt: cashCloseOccurredAt(r.businessDate),
+      note: r.note ?? null,
+      // Farq AYNAN yopilgan kassaga. Eski (korxona bo'yicha) yozuvda kassa
+      // yo'q — u holda yopgan odamning kassasi (`post()` aktyordan oladi).
+      lines: shortage
+        ? [
+            { account: LedgerAccount.CASH_OVER_SHORT, debit: amount },
+            { account: LedgerAccount.CASH, credit: amount, placeId: r.placeId ?? undefined },
+          ]
+        : [
+            { account: LedgerAccount.CASH, debit: amount, placeId: r.placeId ?? undefined },
+            { account: LedgerAccount.CASH_OVER_SHORT, credit: amount },
+          ],
+    };
+  }
+
   // ---------------------------------------------------------------------------
   // Post: yozuvni saqlash (chaqiruvchining tranzaksiya manageri ichida)
   // ---------------------------------------------------------------------------
@@ -194,12 +342,20 @@ export class LedgerService {
     const companyId = opts?.companyId ?? this.tenantService.requireCompanyId();
     this.assertBalanced(posting);
 
+    const placeFor = await this.placeResolverFor(manager, companyId, posting, opts);
     const transactionId = randomUUID();
     const rows = posting.lines.map((l) =>
       manager.create(LedgerEntry, {
         companyId,
         transactionId,
         account: l.account,
+        // Naqd — kassa (aniqlanadi); karta — qaysi karta (har doim aniq beriladi).
+        placeId:
+          l.account === LedgerAccount.CASH
+            ? placeFor(l)
+            : l.account === LedgerAccount.CARD
+              ? (l.placeId ?? null)
+              : null,
         debit: (l.debit ?? 0).toFixed(2),
         credit: (l.credit ?? 0).toFixed(2),
         entryType: posting.entryType,
@@ -211,6 +367,47 @@ export class LedgerService {
       }),
     );
     await manager.save(rows);
+  }
+
+  /**
+   * Naqd qatorining kassasi. Tartib: qatorda aniq berilgan → shu manbaning
+   * oldingi naqd qatori (summa tahrirlansa yoki qaytarilsa pul O'SHA kassaga
+   * qaytadi, tahrir qilgan odamnikiga emas) → aktyorning kassasi.
+   */
+  private async placeResolverFor(
+    manager: EntityManager,
+    companyId: string,
+    posting: LedgerPosting,
+    opts?: { createdById?: string | null },
+  ): Promise<(l: LedgerLineInput) => string | null> {
+    const needs = posting.lines.some(
+      (l) => l.account === LedgerAccount.CASH && l.placeId === undefined,
+    );
+    if (!needs || !this.places) return (l) => l.placeId ?? null;
+
+    let fallback: string | null = null;
+    if (posting.refId) {
+      const prev = await manager.findOne(LedgerEntry, {
+        where: {
+          companyId,
+          refType: posting.refType,
+          refId: posting.refId,
+          account: LedgerAccount.CASH,
+          placeId: Not(IsNull()),
+        },
+        select: { id: true, placeId: true },
+        order: { createdAt: 'ASC' },
+      });
+      fallback = prev?.placeId ?? null;
+    }
+    if (!fallback) {
+      fallback = await this.places.placeForActor(
+        manager,
+        companyId,
+        opts?.createdById ?? null,
+      );
+    }
+    return (l) => (l.placeId === undefined ? fallback : l.placeId);
   }
 
   /** Har qatorda debit yoki credit (bittasi), va Σdebit = Σcredit bo'lsin. */
@@ -280,17 +477,29 @@ export class LedgerService {
     const netCredit = existing.reduce((s, e) => s + Number(e.credit), 0);
     if (Math.abs(netDebit) < CENT && Math.abs(netCredit) < CENT) return;
 
-    const byAccount = new Map<LedgerAccount, number>();
+    // Hisob + KASSA bo'yicha: teskari yozuv pulni aynan chiqqan kassaga
+    // qaytarsin (kim bekor qilgani muhim emas).
+    const byKey = new Map<
+      string,
+      { account: LedgerAccount; placeId: string | null; net: number }
+    >();
     for (const e of existing) {
       // Teskarisi: debit → credit, credit → debit
       const delta = Number(e.credit) - Number(e.debit);
-      byAccount.set(e.account, (byAccount.get(e.account) ?? 0) + delta);
+      const key = `${e.account}|${e.placeId ?? ''}`;
+      const cur = byKey.get(key) ?? {
+        account: e.account,
+        placeId: e.placeId ?? null,
+        net: 0,
+      };
+      cur.net += delta;
+      byKey.set(key, cur);
     }
     const lines: LedgerLineInput[] = [];
-    for (const [account, net] of byAccount) {
+    for (const { account, placeId, net } of byKey.values()) {
       if (Math.abs(net) < CENT) continue;
-      if (net > 0) lines.push({ account, debit: net });
-      else lines.push({ account, credit: -net });
+      if (net > 0) lines.push({ account, placeId, debit: net });
+      else lines.push({ account, placeId, credit: -net });
     }
     if (!lines.length) return;
 
@@ -376,6 +585,18 @@ export class LedgerService {
   }
 
   /**
+   * Kassadagi naqd hozir — butun daftar bo'yicha (vaqt chegarasisiz).
+   * Bugun yopilgan kun farqi kun OXIRI vaqti bilan yozilgani uchun «hozirgacha»
+   * chegarasi uni tashlab yuborardi, holbuki sanalgan pul aynan shu.
+   */
+  async cashOnHand(): Promise<number> {
+    const row = (await this.getBalances()).find(
+      (b) => b.account === LedgerAccount.CASH,
+    );
+    return Number(row?.balance ?? 0);
+  }
+
+  /**
    * Inkassatsiya — kassadan naqdni bank/seyfga o'tkazadi (Dr BANK, Cr CASH).
    * Kassa qoldig'ini kamaytiradi; daromad/xarajatga ta'sir qilmaydi.
    */
@@ -393,18 +614,15 @@ export class LedgerService {
     }
     const companyId = this.tenantService.requireCompanyId();
     await this.dataSource.transaction(async (manager) => {
-      // Kassadagi mavjud naqddan ko'p pul chiqarib bo'lmaydi (naqd manfiyga
-      // tushmasin). Poygani oldini olish uchun tranzaksiya ichida tekshiramiz.
-      const row = await manager
-        .createQueryBuilder(LedgerEntry, 'l')
-        .select(
-          'COALESCE(SUM(CAST(l.debit AS DECIMAL) - CAST(l.credit AS DECIMAL)), 0)',
-          'bal',
-        )
-        .where('l.company_id = :companyId', { companyId })
-        .andWhere('l.account = :cash', { cash: LedgerAccount.CASH })
-        .getRawOne<{ bal: string }>();
-      const cash = Number(row?.bal ?? 0);
+      // Pul AYNAN shu odamning kassasidan chiqadi — tekshiruv ham o'sha
+      // kassa bo'yicha (butun korxona naqdi bo'yicha emas: boshqa kassirning
+      // puli bu kassada yo'q). Poygaga qarshi tranzaksiya ichida.
+      const placeId = this.places
+        ? await this.places.placeForActor(manager, companyId, input.createdById)
+        : undefined;
+      const cash = placeId
+        ? await this.cashBalanceOfPlace(manager, companyId, placeId)
+        : await this.companyCashBalance(manager, companyId);
       if (amount > cash + 0.01) {
         throw new BadRequestException(
           `Kassada bunchalik naqd yo'q. Hozir mavjud: ${cash.toFixed(2)} so'm`,
@@ -420,7 +638,7 @@ export class LedgerService {
           note: input.note ?? 'Kassadan pul chiqarish',
           lines: [
             { account: LedgerAccount.BANK, debit: amount },
-            { account: LedgerAccount.CASH, credit: amount },
+            { account: LedgerAccount.CASH, credit: amount, placeId },
           ],
         },
         { companyId, createdById: input.createdById ?? null },
@@ -428,18 +646,94 @@ export class LedgerService {
     });
   }
 
-  /** Kunlik inkassatsiya summasi (kassa chiqimi sifatida). */
-  async encashmentTotalBetween(from: Date, to: Date): Promise<number> {
-    const companyId = this.tenantService.requireCompanyId();
-    const row = await this.ledgerRepo
-      .createQueryBuilder('l')
-      .select('COALESCE(SUM(CAST(l.credit AS DECIMAL)), 0)', 'total')
+  /** Korxonaning butun naqdi (barcha kassalar). */
+  private async companyCashBalance(
+    manager: EntityManager,
+    companyId: string,
+  ): Promise<number> {
+    const row = await manager
+      .createQueryBuilder(LedgerEntry, 'l')
+      .select(
+        'COALESCE(SUM(CAST(l.debit AS DECIMAL) - CAST(l.credit AS DECIMAL)), 0)',
+        'bal',
+      )
       .where('l.company_id = :companyId', { companyId })
       .andWhere('l.account = :cash', { cash: LedgerAccount.CASH })
-      .andWhere('l.entry_type = :enc', { enc: LedgerEntryType.ENCASHMENT })
-      .andWhere('l.occurred_at BETWEEN :from AND :to', { from, to })
-      .getRawOne<{ total: string }>();
-    return Number(row?.total ?? 0);
+      .getRawOne<{ bal: string }>();
+    return Number(row?.bal ?? 0);
+  }
+
+  /**
+   * Bitta kassadagi naqd. Joysiz eski qatorlar «Asosiy kassa»niki
+   * hisoblanadi — kassalar kiritilgunga qadar naqd bitta umumiy kassa edi.
+   */
+  async cashBalanceOfPlace(
+    manager: EntityManager,
+    companyId: string,
+    placeId: string,
+  ): Promise<number> {
+    const balances = await this.cashBalancesByPlace(manager, companyId);
+    return balances.get(placeId) ?? 0;
+  }
+
+  /** Har kassa bo'yicha naqd (joysiz eski qatorlar → «Asosiy kassa»). */
+  async cashBalancesByPlace(
+    manager: EntityManager,
+    companyId: string,
+  ): Promise<Map<string, number>> {
+    const rows = await manager
+      .createQueryBuilder(LedgerEntry, 'l')
+      .select('l.place_id', 'placeId')
+      .addSelect(
+        'COALESCE(SUM(CAST(l.debit AS DECIMAL) - CAST(l.credit AS DECIMAL)), 0)',
+        'bal',
+      )
+      .where('l.company_id = :companyId', { companyId })
+      .andWhere('l.account = :cash', { cash: LedgerAccount.CASH })
+      .groupBy('l.place_id')
+      .getRawMany<{ placeId: string | null; bal: string }>();
+    const out = new Map<string, number>();
+    let legacy = 0;
+    for (const r of rows) {
+      if (r.placeId) out.set(r.placeId, Number(r.bal));
+      else legacy += Number(r.bal);
+    }
+    if (Math.abs(legacy) >= CENT && this.places) {
+      const main = await this.places.singleton(
+        manager,
+        companyId,
+        MoneyPlaceKind.CASH_DRAWER,
+      );
+      out.set(main, (out.get(main) ?? 0) + legacy);
+    }
+    return out;
+  }
+
+  /**
+   * Tasdiqlangan o'tkazma: oluvchi kassaga debit, beruvchidan credit.
+   * Kassa ↔ kassa naqd ichida qoladi (jami o'zgarmaydi), bank tomoni esa
+   * `bank` hisobiga tushadi. Tasdiqlanmagan o'tkazma — null (pul hali
+   * beruvchida).
+   */
+  static deriveFromTransfer(
+    t: MoneyTransfer,
+    kinds: Map<string, MoneyPlaceKind>,
+  ): LedgerPosting | null {
+    if (t.status !== MoneyTransferStatus.CONFIRMED) return null;
+    const amount = Number(t.amount);
+    if (!(amount > 0)) return null;
+    const side = (placeId: string) => LedgerService.sourceLine(placeId, kinds.get(placeId) ?? MoneyPlaceKind.CASH_DRAWER);
+    return {
+      entryType: LedgerEntryType.TRANSFER,
+      refType: LedgerRefType.MONEY_TRANSFER,
+      refId: t.id,
+      occurredAt: t.resolvedAt ?? t.createdAt,
+      note: t.note ?? null,
+      lines: [
+        { ...side(t.toPlaceId), debit: amount },
+        { ...side(t.fromPlaceId), credit: amount },
+      ],
+    };
   }
 
   /**
@@ -471,6 +765,7 @@ export class LedgerService {
       LedgerAccount.CASH,
       LedgerAccount.CLICK,
       LedgerAccount.BANK,
+      LedgerAccount.CARD,
     ];
 
     // Boshlang'ich qoldiq: davr boshigacha (debit − credit; pul hisoblari debit-normal).
@@ -588,11 +883,24 @@ export class LedgerService {
       .select('COALESCE(SUM(CAST(a.amount AS DECIMAL)), 0)', 'total')
       .where('a.company_id = :companyId', { companyId })
       .andWhere('a.type = :penalty', { penalty: PayrollAdjustmentType.PENALTY })
+      // Bekor qilingan jarima daftarda yo'q (teskari yozilgan) — bu yerda
+      // ham sanalmasin, aks holda solishtirish yolg'on «farq» ko'rsatardi.
+      .andWhere('a.cancelled_at IS NULL')
       .getRawOne<{ total: string }>();
     const empPaidRow = await this.employeePaymentRepo
       .createQueryBuilder('ep')
       .select('COALESCE(SUM(CAST(ep.amount AS DECIMAL)), 0)', 'total')
       .where('ep.company_id = :companyId', { companyId })
+      .getRawOne<{ total: string }>();
+
+    // Kassa farqi = −Σ yopilgan kunlar farqi (kamomad manfiy, hisob esa
+    // debit-normal — kamomad musbat).
+    const diffRow = await this.dataSource
+      .getRepository(CashCloseRecord)
+      .createQueryBuilder('c')
+      .select('COALESCE(SUM(CAST(c.difference AS DECIMAL)), 0)', 'total')
+      .where('c.company_id = :companyId', { companyId })
+      .andWhere('c.closed_at IS NOT NULL')
       .getRawOne<{ total: string }>();
 
     const legacyRevenue = Number(revenueRow?.total ?? 0);
@@ -615,6 +923,11 @@ export class LedgerService {
         'Xodim majburiyati (EMPLOYEE_PAYABLE)',
         ledgerVal(LedgerAccount.EMPLOYEE_PAYABLE),
         legacyPayable,
+      ),
+      mk(
+        'Kassa farqi (CASH_OVER_SHORT)',
+        ledgerVal(LedgerAccount.CASH_OVER_SHORT),
+        -Number(diffRow?.total ?? 0),
       ),
     ];
     const ok = checks.every((c) => Math.abs(Number(c.diff)) < 0.01);
@@ -643,32 +956,78 @@ export class LedgerService {
       });
 
       let count = 0;
-      const postAll = async (postings: (LedgerPosting | null)[]) => {
-        for (const p of postings) {
-          if (!p) continue;
-          await this.post(manager, p, { companyId });
-          count += p.lines.length;
+      // Har yozuv AKTYORI bilan: naqd qatori o'sha odamning kassasiga
+      // tushadi (eski joysiz qatorlar ham shu yerda taqsimlanadi).
+      const postAll = async (
+        rows: { posting: LedgerPosting | null; actor?: string | null }[],
+      ) => {
+        for (const { posting, actor } of rows) {
+          if (!posting) continue;
+          await this.post(manager, posting, { companyId, createdById: actor ?? null });
+          count += posting.lines.length;
         }
       };
 
       const payments = await manager.find(Payment, { where: { companyId } });
-      await postAll(payments.map((p) => LedgerService.deriveFromPayment(p)));
+      await postAll(
+        payments.map((p) => ({
+          posting: LedgerService.deriveFromPayment(p),
+          actor: p.confirmedById ?? p.recordedById ?? p.collectedById,
+        })),
+      );
+
+      // Pul joylari turlari — manba qatori (kassa/karta/bank) shundan.
+      const placeRows = await manager.find(MoneyPlace, {
+        where: { companyId },
+        select: { id: true, kind: true },
+      });
+      const kinds = new Map(placeRows.map((pl) => [pl.id, pl.kind]));
+      const kindOf = (id: string | null) => (id ? kinds.get(id) ?? null : null);
 
       const expenses = await manager.find(Expense, { where: { companyId } });
-      await postAll(expenses.map((e) => LedgerService.deriveFromExpense(e)));
+      await postAll(
+        expenses.map((e) => ({
+          posting: LedgerService.deriveFromExpense(e, kindOf(e.sourcePlaceId)),
+          actor: e.reviewedById ?? e.createdById,
+        })),
+      );
 
       const empPayments = await manager.find(EmployeePayment, {
         where: { companyId },
       });
       await postAll(
-        empPayments.map((ep) => LedgerService.deriveFromEmployeePayment(ep)),
+        empPayments.map((ep) => ({
+          posting: LedgerService.deriveFromEmployeePayment(ep, kindOf(ep.sourcePlaceId)),
+          actor: ep.recordedById,
+        })),
       );
 
       const adjustments = await manager.find(PayrollAdjustment, {
         where: { companyId },
       });
       await postAll(
-        adjustments.map((a) => LedgerService.deriveFromAdjustment(a)),
+        adjustments.map((a) => ({
+          posting: LedgerService.deriveFromAdjustment(a),
+          actor: a.recordedById,
+        })),
+      );
+
+      const closes = await manager.find(CashCloseRecord, {
+        where: { companyId },
+      });
+      await postAll(
+        closes.map((c) => ({
+          posting: LedgerService.deriveFromCashClose(c),
+          actor: c.closedById,
+        })),
+      );
+
+      // O'tkazmalar — kassalari aniq yozilgan, aktyor kerak emas.
+      const transfers = await manager.find(MoneyTransfer, {
+        where: { companyId, status: MoneyTransferStatus.CONFIRMED },
+      });
+      await postAll(
+        transfers.map((t) => ({ posting: LedgerService.deriveFromTransfer(t, kinds) })),
       );
 
       return count;

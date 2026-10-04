@@ -71,6 +71,8 @@ const tenderLineFormSchema = z.object({
       { message: "To'g'ri summa kiriting" },
     ),
   receiptUrl: z.string().nullish(),
+  /** Kartaga o'tkazmada — qaysi karta (Click qatorida). */
+  placeId: z.string().nullish(),
 });
 
 export const tenderLineSchema = z.object({
@@ -82,6 +84,8 @@ export const tenderLineSchema = z.object({
       message: "To'g'ri summa kiriting",
     }),
   receiptUrl: z.string().nullish(),
+  /** Kartaga o'tkazmada — qaysi karta (Click qatorida). */
+  placeId: z.string().nullish(),
 });
 
 export type TenderLineData = z.infer<typeof tenderLineFormSchema>;
