@@ -2966,13 +2966,47 @@ export class PaymentsService {
   }
 
   /**
+   * Click webhook va cron SO'ROV KONTEKSTISIZ keladi (foydalanuvchi yo'q),
+   * defter va buyurtma jurnali esa korxonani kontekstdan oladi
+   * (`requireCompanyId`). Ilgari shu sababdan onlayn to'lov «Complete»
+   * bosqichida yiqilar, Click'ka `UPDATE_FAILED` ketar va Click
+   * tranzaksiyani bekor qilardi; muddati o'tgan havolalarni yopadigan cron
+   * ham har 10 daqiqada xato berardi. Kontekst TO'LOVNING korxonasi bilan
+   * beriladi: super admin kabi boshqa korxonadagi foydalanuvchi chaqirsa
+   * ham yozuv to'g'ri korxonaga tushsin (aktyor saqlanadi).
+   */
+  private withPaymentTenant<T>(
+    companyId: string,
+    fn: () => Promise<T>,
+  ): Promise<T> {
+    const store = TenantContext.getStore();
+    if (store?.companyId === companyId) return fn();
+    return TenantContext.run(
+      { ...(store ?? { userId: 'system', role: 'system' }), companyId },
+      fn,
+    );
+  }
+
+  private async clickPaymentCompanyId(paymentId: string): Promise<string | null> {
+    const row = await this.paymentRepo.findOne({
+      where: { id: paymentId },
+      select: { id: true, companyId: true },
+    });
+    return row?.companyId ?? null;
+  }
+
+  /**
    * Click Complete — to‘lovni COMPLETED qiladi, paidAmount oshiradi, defter.
    */
   async confirmClickPayment(
     paymentId: string,
     clickTransId: string,
   ): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    const companyId = await this.clickPaymentCompanyId(paymentId);
+    if (!companyId) {
+      throw new NotFoundException('To‘lov topilmadi');
+    }
+    await this.withPaymentTenant(companyId, () => this.dataSource.transaction(async (manager) => {
       const payment = await manager.findOne(Payment, {
         where: { id: paymentId },
         relations: ['order'],
@@ -3030,7 +3064,7 @@ export class PaymentsService {
       );
 
       await this.recomputeCustomerDebt(manager, fresh.customerId);
-    });
+    }));
   }
 
   /**
@@ -3074,7 +3108,9 @@ export class PaymentsService {
         continue;
       }
 
-      const did = await this.expireOneClickPayment(row.id);
+      const did = await this.withPaymentTenant(row.companyId, () =>
+        this.expireOneClickPayment(row.id),
+      );
       if (did) cancelled += 1;
     }
 
@@ -3327,7 +3363,9 @@ export class PaymentsService {
         continue;
       }
       if (isClickMerchantFailed(remote.status)) {
-        await this.rejectUnresolvedClickPayment(row.id, null);
+        await this.withPaymentTenant(row.companyId, () =>
+          this.rejectUnresolvedClickPayment(row.id, null),
+        );
         rejected += 1;
         continue;
       }
