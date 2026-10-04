@@ -185,6 +185,63 @@ describe('Boshlang‘ich qoldiq', () => {
   });
 });
 
+describe('Daftarni qayta qurish kassani ko‘chirmaydi', () => {
+  const ledger = readFileSync(join(__dirname, 'ledger.service.ts'), 'utf8');
+
+  it('naqd to‘lovning kassasi to‘lovning O‘ZIDAN — rolga qaramaydi', () => {
+    const cash = {
+      id: 'p',
+      status: 'completed',
+      amount: '50000.00',
+      paymentMethod: 'cash',
+      cashPlaceId: 'drawer-1',
+      createdAt: new Date(),
+    } as never;
+    expect(LedgerService.deriveFromPayment(cash)!.lines[0]).toEqual({
+      account: LedgerAccount.CASH,
+      placeId: 'drawer-1',
+      debit: 50000,
+    });
+    // Hali muhrlanmagan (yangi) to'lov — joyni `post()` aniqlaydi.
+    const fresh = { ...(cash as object), cashPlaceId: null } as never;
+    expect(LedgerService.deriveFromPayment(fresh)!.lines[0]).toEqual({
+      account: LedgerAccount.CASH,
+      debit: 50000,
+    });
+  });
+
+  it('kassa birinchi yozuvda muhrlanadi va `save()` uni bo‘shatolmaydi', () => {
+    const post = ledger.slice(ledger.indexOf('async post('), ledger.indexOf('async postSource('));
+    expect(post).toContain('UPDATE payments SET cash_place_id = $1');
+    expect(post).toContain('cash_place_id IS NULL');
+    const entity = readFileSync(join(__dirname, '../../entities/payment.entity.ts'), 'utf8');
+    expect(entity).toMatch(/name: 'cash_place_id'[^)]*update: false/);
+  });
+
+  it('boshqa manbalar (eski chiqim, oylik) — o‘chirishdan OLDINGI kassasida qoladi', () => {
+    const rebuild = ledger.slice(ledger.indexOf('async rebuild('));
+    expect(rebuild.indexOf('cashPlaceOf.set(')).toBeLessThan(rebuild.indexOf('manager.delete(LedgerEntry'));
+    expect(rebuild).toContain('cashPlaceHint: cashPlaceOf.get(');
+    // Tartib: oldingi qator → eslab qolingan kassa → aktyorning roli.
+    const resolver = ledger.slice(ledger.indexOf('private async placeResolverFor('));
+    expect(resolver.indexOf('opts?.cashPlaceHint')).toBeLessThan(resolver.indexOf('placeForActor('));
+  });
+});
+
+describe('Pul harakati (cash-flow)', () => {
+  const ledger = readFileSync(join(__dirname, 'ledger.service.ts'), 'utf8');
+  const fn = ledger.slice(ledger.indexOf('async getCashFlow('), ledger.indexOf('async reconcile('));
+
+  it('manba bo‘yicha SOF — tuzatish va kassadan kassaga o‘tkazma shishirmaydi', () => {
+    expect(fn).toContain("addGroupBy('COALESCE(l.ref_id, l.transaction_id)')");
+    expect(fn).not.toContain("'inflow')");
+  });
+
+  it('boshlang‘ich qoldiq KIRIM emas — «boshidagi qoldiq»ga qo‘shiladi', () => {
+    expect(fn).toContain('r.refType === LedgerRefType.MONEY_PLACE');
+  });
+});
+
 describe('O‘tkazma xabari — kimga', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { moneyTransferRecipients } = require('./money-transfer-notification');

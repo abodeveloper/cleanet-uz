@@ -226,8 +226,8 @@ Muhim yo‘llar (qaysi sahifada nima bor):
 - /intake — Sexga qabul; /workshop/wash — Yuvish; /workshop/pack — Qadoqlash
 - /ready-orders — Tayyor (reja); /dispatch — Sexdan berish; /warehouse — Ombor; /operations/logistics — logistika
 - /services — Xizmatlar katalogi; /users — Xodimlar (jadval); /users/:id — xodim profili
-- /cash-handover — To'lov qabul qilish; /finance/* — Moliya (income, cash-close, cashboxes, expenses, waivers, ledger)
-- /finance/ledger — Buxgalteriya defteri; /debtors — Qarzdorlar; /payroll/payday — Maosh berish; /payroll — Ish haqi varaqalari
+- /cash-handover — To'lov qabul qilish; /finance/* — Moliya (income, cash-close, cashboxes, expenses, waivers)
+- /debtors — Qarzdorlar; /payroll/payday — Maosh berish; /payroll — Ish haqi varaqalari
 - /reports/* — Hisobotlar (overview, orders, services, workforce, customers, finance)
 - /audit/* — Audit jurnallari (faqat admin)
 - /companies — Korxonalar (super admin)
@@ -762,7 +762,7 @@ To‘lov turlari: naqd, click.
 - Qarz yopish (repay debt): kassir mijoz to‘lovini qabul qiladi, qarz kamayadi.
 - Click qo‘lda: chek ixtiyoriy, kassa tasdig‘i. Click onlayn (Sozlamalar → Click to‘lov): QR/havola + webhook — kassa tekshiruvi yo‘q.
 - Aralash to‘lov: naqd + Click birga mumkin; onlaynda Click alohida havola, naqd tenderda.
-Moliya menyusi (admin/kassir): to'lov qabul qilish, kechishlar (/finance/waivers — tasdiqlar, kechish jarimalari, kechilganlar, ko'rib chiqilganlar), kun yopish, kirim, chiqim, qarzdorlar, ish haqi, defter (ledger).
+Moliya menyusi (admin/kassir): to'lov qabul qilish, kechishlar (/finance/waivers — tasdiqlar, kechish jarimalari, kechilganlar, ko'rib chiqilganlar), kun yopish, kirim, chiqim, qarzdorlar, ish haqi.
 - Kechish (write-off): haydovchi, joyida yuvuvchi va sex stoli (yuvuvchi/qadoqlovchi) avtomatik chegara ichida darhol; undan ortiq — butun summa kassir/rahbar tasdig'iga (/finance/waivers, «Tasdiqlar» tabi). So'rov kelganda kassir va rahbarga bildirishnoma boradi. Tasdiqlansa so‘rovchi xodimga «tasdiqlandi» xabari; rad etilsa «jarima yozildi» xabari ketadi. Tasdiqlanmaguncha mijoz qarziga yozilmaydi. Rad etilsa — xodim hisobidan summa darhol ayriladi (qo‘lda jarima bilan bir xil); «Kechishlar → Kechish jarimalari»da va xodimning «Hisobim» hisob tarixida («Jarima» filtri) ko‘rinadi. Oylik yopilganda maosh + mukofot − jarimalar farqi to‘lanadi. Xodim o‘z so‘rovlari holatini «Kassaga topshirish → Kechishlar» (/my-cash?tab=waivers) da ko‘radi; barcha jarimalar (kechish, qayta yuvish, qo‘lda) — «Hisobim» hisob tarixida, «Jarima» filtri bilan (/my-account?filter=penalty).
 - Kassir/admin chegara dan ortiq kechishni darhol qo'llay oladi (izoh majburiy).
 - Kassadan naqddan ko‘p pul chiqarib bo‘lmaydi (qoldiq nazorati bor).
@@ -772,6 +772,7 @@ Moliya menyusi (admin/kassir): to'lov qabul qilish, kechishlar (/finance/waivers
 - Kim qaysi kassani boshqaradi: kassir kassasi — faqat o'sha kassir (rahbar ham kassirning kassasidan o'zicha pul ololmaydi, kassir topshiradi); «Asosiy kassa» — rahbar va har kassir; «Rahbar kassasi» va «Bank» — rahbar. Kassir rahbar kassasi va boshqa kassirlar balansini ko'rmaydi, faqat ularga pul topshira oladi.
 - Pul topshirilganda oluvchiga bildirishnoma boradi («Sizga pul topshirildi — qabul qiling»), «Kassalar» menyusida son chiqadi; qabul qilinsa yoki rad etilsa topshirganga xabar keladi.
 - Boshlang'ich qoldiq: korxona tizimni ishlata boshlaganda kassa, karta yoki bankda allaqachon bo'lgan pul. Uni faqat rahbar kiritadi — «Kassalar» sahifasida kassa kartasidagi «Boshlang'ich qoldiq» tugmasi (Click hisobida yo'q). Bu daromad emas va hisobotlarda tushum bo'lib ko'rinmaydi; kunlik yopishda «Kun boshidagi pul»ga qo'shiladi. Kiritilmasa kassa manfiy ko'rinishi mumkin (kirimsiz oylik yoki chiqim berilganda) — sahifa buni ogohlantiradi. Keyin tuzatish mumkin, 0 kiritilsa olib tashlanadi.
+- Alohida «Pul qoldiqlari» sahifasi YO'Q — u «Kassalar»ga qo'shilgan: rahbar o'sha yerda jami pulni, «Qarzlar» qatorini (xodimlarga to'lanishi kerak bo'lgan pul va mijozlar qarzi) va sahifa pastida daftar tekshiruvini ko'radi. «Daftarni qayta hisoblash» odatda kerak emas: u qoldiqlarni manba yozuvlaridan qaytadan sanaydi, kassalardagi pul joyidan ko'chmaydi.
 - «Kassalar» sahifasi tepasida rahbarga «Korxonadagi jami pul» (naqd + bank va kartalar) ko'rinadi; kassalar «Naqd kassalar» va «Bank va kartalar» guruhlariga bo'lingan.
 - Rahbarga topshirilgan pul tizimdan chiqib ketmaydi — «Rahbar kassasi»da turadi; rahbar undan bankka o'tkazadi yoki kassirga mayda pul (razmen) beradi.
 - Oylik va chiqimda «Qayerdan beriladi / to‘landi» tanlanadi: o‘z kassasi, «Asosiy kassa», rahbar kassasi, karta yoki bank (faqat o‘zingiz boshqaradigan joylar; odatiysi — o‘z kassangiz). Kartadan berilgan oylik kassadan chiqmaydi, ya'ni kechqurun kassada yolg‘on kamomad chiqmaydi. Naqd kassadan berilayotganda bo‘sh pul yetmasa oyna ogohlantiradi, lekin to‘smaydi.

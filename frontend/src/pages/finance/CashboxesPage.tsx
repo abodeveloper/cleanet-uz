@@ -30,7 +30,9 @@ import {
   segmentTabsShell,
   segmentTabsTrigger,
 } from '@/components/common';
+import { CashboxDebts } from '@/components/finance/CashboxDebts';
 import { ClickSettlementDialog } from '@/components/finance/ClickSettlementDialog';
+import { LedgerHealth } from '@/components/finance/LedgerHealth';
 import { MoneyCardDialog } from '@/components/finance/MoneyCardDialog';
 import { MoneyOpeningDialog } from '@/components/finance/MoneyOpeningDialog';
 import { MoneyTransferDialog } from '@/components/finance/MoneyTransferDialog';
@@ -237,6 +239,7 @@ export function CashboxesPage() {
               </div>
             </section>
           ))}
+          {isAdmin ? <CashboxDebts /> : null}
         </>
       )}
 
@@ -260,6 +263,8 @@ export function CashboxesPage() {
       </Tabs>
 
       <TransfersTable rows={tab === 'pending' ? pending : history} pending={tab === 'pending'} />
+
+      {isAdmin ? <LedgerHealth /> : null}
 
       <MoneyTransferDialog
         open={!!dialog}

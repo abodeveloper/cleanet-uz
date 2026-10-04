@@ -1,7 +1,6 @@
 import { useRouter } from 'expo-router';
 import {
   Banknote,
-  BookOpen,
   CalendarCheck,
   Coins,
   HandCoins,
@@ -133,16 +132,6 @@ export default function FinanceScreen() {
             title={t('nav.employeeAccounts')}
             onPress={() => router.push('/payroll/accounts')}
           />
-          {role === 'company_admin' ? (
-            <>
-              <Divider inset />
-              <ListRow
-                icon={BookOpen}
-                title={t('nav.ledger')}
-                onPress={() => router.push('/finance/ledger')}
-              />
-            </>
-          ) : null}
         </ListGroup>
       </Screen>
     </>

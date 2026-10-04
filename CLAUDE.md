@@ -766,6 +766,36 @@ ogohlantirish bilan tushuntiradi. Kassa tanlanadigan ro'yxatlarda nom
 yonida BALANS turadi (`MoneyPlaceOptionLabel` — pul topshirish, oylik va
 chiqim oynalari shu bitta ko'rinishni ishlatadi).
 
+**«Pul qoldiqlari» sahifasi YO'Q — u «Kassalar»ga qo'shilgan.** Alohida
+sahifa «Kassalar»dagi jami pulni kamroq tafsilot bilan takrorlardi va
+rahbar «qancha pulim bor?» degan savolga ikki menyu bandidan javob olardi.
+Undagi noyob narsalar ko'chdi: «Qarzlar» qatori (`CashboxDebts` — xodimlarga
+to'lanishi kerak va mijozlardan olinishi kerak; xodimlar qoldig'i MANFIY
+bo'lsa yashirilmaydi, «ortiqcha olgan» deb ko'rsatiladi) va daftar
+tekshiruvi (`LedgerHealth`, sahifa pastida, faqat rahbar). Tekshiruv matni
+ATAYLAB tor («manba yozuvlari bilan mos»): solishtiruv faqat daromad,
+xodimlar qarzi, boshlang'ich qoldiq va kassa farqini qamraydi. «Qayta
+hisoblash» — TASDIQ bilan (butun daftarni o'chirib qaytadan quradi) va
+faqat web'da. `/finance/ledger` → `/finance/cashboxes` ga yo'naltiradi.
+
+**Qayta qurish kassani KO'CHIRMAYDI (MUHIM).** Naqd to'lovning kassasi
+to'lovning O'ZIDA — `payments.cash_place_id` (`place_id` dan alohida: u
+faqat kartaga o'tkazmaning kartasi). `LedgerService.post()` uni birinchi
+yozuvda muhrlaydi; ustun `update: false`, shuning uchun xom `UPDATE` bilan
+yoziladi — aks holda xotiradagi eski nusxa ustida `save()` uni bo'shatib
+yuborardi. Ilgari kassa hech qayerda saqlanmas va qayta qurishda xodimning
+HOZIRGI rolidan aniqlanardi: kassir boshqa rolga o'tsa eski tushumlari
+«Asosiy kassa»ga ko'chib, yopilgan kunlar mos kelmay qolardi. Manbasi
+tanlanmagan eski chiqim va oylik uchun `rebuild()` o'chirishdan OLDIN har
+manbaning hozirgi kassasini eslab qoladi (`cashPlaceHint`). Tartib:
+oldingi daftar qatori → eslab qolingan kassa → aktyorning roli.
+
+**Pul harakati (cash-flow) — manba bo'yicha SOF** (`getCashFlow`). Yalpi
+debit/credit yig'indisi yolg'on gapirardi: tuzatish (teskari yozuv +
+yangisi) ham kirim, ham chiqim bo'lib sanalar, kassadan kassaga o'tkazma
+naqdni ikki tomonga shishirardi. Boshlang'ich qoldiq davr ichida
+kiritilgan bo'lsa ham KIRIM emas — «boshidagi qoldiq»ga qo'shiladi.
+
 **Bildirishnoma** — mavzu `cashbox`: topshirilganda oluvchi kassani
 boshqaradiganlarga (`money_transfer_pending`), qabul/rad etilganda
 topshirganga. Darhol o'tgan pulda xabar yo'q (ikkinchi tomon yo'q).

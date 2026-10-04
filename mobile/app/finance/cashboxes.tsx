@@ -15,6 +15,7 @@ import {
   type MoneyPlaceRef,
   type MoneyTransfer,
 } from '@/modules/money';
+import { useFinanceSummary, useLedgerBalances } from '@/modules/reports';
 import {
   Badge,
   Button,
@@ -28,11 +29,13 @@ import {
   Select,
   Sheet,
   SkeletonList,
+  StatRow,
   Text,
   TextField,
 } from '~/components/ui';
 import { useFormatDate, useTranslation } from '~/i18n';
 import { formatMoney, toNumberValue } from '~/lib/format';
+import { useCurrentUser } from '~/stores/auth-store';
 
 const KIND_ICON = {
   cash_drawer: Banknote,
@@ -81,6 +84,17 @@ export default function CashboxesScreen() {
     .filter((g) => g.places.length);
   const sum = (list: MoneyPlace[]) => list.reduce((acc, p) => acc + Number(p.balance ?? 0), 0);
   const showTotal = visible.length > 1 && visible.every((p) => p.balance != null);
+  // «Qarzlar» — web `CashboxDebts` bilan bir xil ikki raqam (faqat rahbar).
+  // Daftarni qayta hisoblash telefonda yo'q: u texnik amal, web'da.
+  const isAdmin = useCurrentUser()?.role === 'company_admin';
+  const balancesQ = useLedgerBalances(isAdmin);
+  const summaryQ = useFinanceSummary(isAdmin);
+  const payable = Number(
+    balancesQ.data?.find((b) => b.account === 'employee_payable')?.balance ?? 0,
+  );
+  const customerDebt = Number(summaryQ.data?.totalDebt ?? 0);
+  const showPayable = isAdmin && Math.abs(payable) >= 0.005;
+  const showCustomerDebt = isAdmin && customerDebt > 0;
 
   return (
     <>
@@ -151,6 +165,20 @@ export default function CashboxesScreen() {
                 ))}
               </View>
             ))}
+            {showPayable || showCustomerDebt ? (
+              <Card>
+                <CardHeader title={t('cashboxes.debts.title')} subtitle={t('cashboxes.debts.note')} />
+                {showPayable ? (
+                  <StatRow
+                    label={payable > 0 ? t('cashboxes.debts.toWorkers') : t('cashboxes.debts.workersOverpaid')}
+                    value={formatMoney(Math.abs(payable))}
+                  />
+                ) : null}
+                {showCustomerDebt ? (
+                  <StatRow label={t('cashboxes.debts.fromCustomers')} value={formatMoney(customerDebt)} />
+                ) : null}
+              </Card>
+            ) : null}
           </>
         )}
 

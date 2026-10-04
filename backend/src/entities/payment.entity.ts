@@ -107,6 +107,18 @@ export class Payment extends BaseTenantEntity {
   @JoinColumn({ name: 'place_id' })
   place: MoneyPlace | null;
 
+  /**
+   * NAQD to'lov qaysi kassaga tushgani. Daftarga birinchi yozilganda
+   * `LedgerService.post()` to'ldiradi va keyin O'ZGARMAYDI (`update: false`
+   * — `save()` xotiradagi eski nusxa bilan uni bo'shatib yubormasin).
+   * Ilgari kassa hech qayerda saqlanmas, daftar qayta qurilganda xodimning
+   * HOZIRGI rolidan aniqlanardi: kassir boshqa rolga o'tsa, eski tushumlari
+   * boshqa kassaga ko'chib ketardi. `place_id` dan ataylab alohida — u
+   * faqat kartaga o'tkazmaning kartasi.
+   */
+  @Column({ name: 'cash_place_id', type: 'uuid', nullable: true, update: false })
+  cashPlaceId: string | null;
+
   /** To'lovni tizimga kiritgan (qayd etgan) foydalanuvchi. */
   @Column({ name: 'recorded_by_id', type: 'uuid', nullable: true })
   recordedById: string | null;

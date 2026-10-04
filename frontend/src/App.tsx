@@ -43,7 +43,6 @@ import { WaiverRequestsPage } from '@/pages/finance/WaiverRequestsPage';
 import { CashClosePage } from '@/pages/finance/CashClosePage';
 import { CashboxesPage } from '@/pages/finance/CashboxesPage';
 import { FinancialAuditPage } from '@/pages/finance/FinancialAuditPage';
-import { LedgerPage } from '@/pages/finance/LedgerPage';
 import { SecurityAuditPage } from '@/pages/security/SecurityAuditPage';
 import { UsersAuditPage } from '@/pages/audit/UsersAuditPage';
 import { OrdersAuditPage } from '@/pages/audit/OrdersAuditPage';
@@ -372,9 +371,8 @@ function AppRoutes() {
         />
         <Route
           path="finance/ledger"
-          element={
-            <GuardedPage path="/finance/ledger" element={<LedgerPage />} />
-          }
+          // Eski havola/xatcho'plar: sahifa «Kassalar»ga qo'shilgan.
+          element={<Navigate to="/finance/cashboxes" replace />}
         />
         <Route
           path="payroll"

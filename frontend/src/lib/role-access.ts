@@ -42,7 +42,6 @@ import {
   Wind,
   LayoutGrid,
   ScrollText,
-  BookOpen,
   BookMarked,
   Shield,
   Settings2,
@@ -365,7 +364,7 @@ export function canAccessExpenses(role: UserRole | undefined): boolean {
 }
 
 /** "Moliya" ochiladigan guruhi: To'lov qabul qilish, Kechishlar, Kirim, Chiqim, Qarzdorliklar. */
-function financeNavGroup(role?: UserRole): NavGroup {
+function financeNavGroup(): NavGroup {
   const children: NavItem[] = [
     { to: '/cash-handover', labelKey: 'nav.cashHandover', icon: Banknote, badgeKey: 'cashHandover' },
     {
@@ -403,12 +402,9 @@ function financeNavGroup(role?: UserRole): NavGroup {
     // sababli yonma-yon: qoida va oy natijasi bitta sahifada.
     { to: '/rewash', labelKey: 'nav.rewash', icon: RefreshCw },
   ];
-  // Defter balanslari — faqat admin. Moliyaviy audit → Audit guruhiga ko‘chirildi.
-  if (role === 'company_admin') {
-    children.push(
-      { to: '/finance/ledger', labelKey: 'nav.ledger', icon: BookOpen },
-    );
-  }
+  // «Pul qoldiqlari» alohida band EMAS: u «Kassalar»dagi jami pulni kamroq
+  // tafsilot bilan takrorlardi — qarzlar va daftar tekshiruvi o'sha yerga
+  // ko'chdi. Ikki band bitta savolga («qancha pulim bor?») javob bermasin.
   return { labelKey: 'nav.finance', icon: Wallet, children };
 }
 
@@ -870,7 +866,7 @@ export function getNavItems(
   ];
 
   if (canAccessFinance(role)) {
-    items.push(financeNavGroup('company_admin'));
+    items.push(financeNavGroup());
   }
 
   if (role === 'company_admin') {
@@ -993,7 +989,6 @@ export function canAccessRoute(
   if (pathname.startsWith('/audit')) return role === 'company_admin';
   if (pathname.startsWith('/finance/audit')) return role === 'company_admin';
   if (pathname.startsWith('/security/audit')) return role === 'company_admin';
-  if (pathname.startsWith('/finance/ledger')) return role === 'company_admin';
   if (pathname.startsWith('/finance/expenses')) return canAccessExpenses(role);
   if (pathname.startsWith('/finance')) return canAccessFinance(role);
   if (pathname.startsWith('/payroll')) return canAccessFinance(role);

@@ -14,10 +14,11 @@ export function useDashboardStats(enabled: boolean) {
   });
 }
 
-export function useFinanceSummary() {
+export function useFinanceSummary(enabled = true) {
   return useQuery({
     queryKey: queryKeys.reports.financeSummary,
     queryFn: reportsApi.getFinanceSummary,
+    enabled,
   });
 }
 

@@ -192,7 +192,10 @@ export class LedgerService {
       lines: [
         toCard
           ? { account: LedgerAccount.CARD, placeId: p.placeId, debit: amount }
-          : { account: moneyAccount, debit: amount },
+          : moneyAccount === LedgerAccount.CASH && p.cashPlaceId
+            ? // Kassa to'lovning O'ZIDA saqlangan — rolga qaramaydi.
+              { account: moneyAccount, placeId: p.cashPlaceId, debit: amount }
+            : { account: moneyAccount, debit: amount },
         { account: LedgerAccount.REVENUE, credit: amount },
       ],
     };
@@ -337,12 +340,33 @@ export class LedgerService {
   async post(
     manager: EntityManager,
     posting: LedgerPosting,
-    opts?: { companyId?: string; createdById?: string | null },
+    opts?: {
+      companyId?: string;
+      createdById?: string | null;
+      /** Qayta qurishda: shu manbaning OLDINGI kassasi (rolga qaramasin). */
+      cashPlaceHint?: string | null;
+    },
   ): Promise<void> {
     const companyId = opts?.companyId ?? this.tenantService.requireCompanyId();
     this.assertBalanced(posting);
 
     const placeFor = await this.placeResolverFor(manager, companyId, posting, opts);
+    // Naqd to'lovning kassasi birinchi yozuvda to'lovning O'ZIGA muhrlanadi:
+    // daftar qayta qurilganda ham pul shu kassada qoladi. Xom so'rov —
+    // ustun `update: false` (yuqoridagi izoh `payment.entity.ts` da).
+    if (posting.refType === LedgerRefType.PAYMENT && posting.refId) {
+      const open = posting.lines.find(
+        (l) => l.account === LedgerAccount.CASH && l.placeId === undefined,
+      );
+      const place = open ? placeFor(open) : null;
+      if (place) {
+        await manager.query(
+          `UPDATE payments SET cash_place_id = $1
+            WHERE id = $2 AND company_id = $3 AND cash_place_id IS NULL`,
+          [place, posting.refId, companyId],
+        );
+      }
+    }
     const transactionId = randomUUID();
     const rows = posting.lines.map((l) =>
       manager.create(LedgerEntry, {
@@ -378,7 +402,7 @@ export class LedgerService {
     manager: EntityManager,
     companyId: string,
     posting: LedgerPosting,
-    opts?: { createdById?: string | null },
+    opts?: { createdById?: string | null; cashPlaceHint?: string | null },
   ): Promise<(l: LedgerLineInput) => string | null> {
     const needs = posting.lines.some(
       (l) => l.account === LedgerAccount.CASH && l.placeId === undefined,
@@ -400,6 +424,7 @@ export class LedgerService {
       });
       fallback = prev?.placeId ?? null;
     }
+    if (!fallback) fallback = opts?.cashPlaceHint ?? null;
     if (!fallback) {
       fallback = await this.places.placeForActor(
         manager,
@@ -803,27 +828,43 @@ export class LedgerService {
       .groupBy('l.account')
       .getRawMany<{ account: LedgerAccount; opening: string }>();
 
-    // Davr ichidagi kirim (debit) va chiqim (credit).
+    // Davr ichidagi harakat — MANBA bo'yicha sof. Yalpi debit/credit
+    // yig'indisi yolg'on gapirardi: tuzatish (teskari yozuv + yangisi) ham
+    // kirim, ham chiqim bo'lib sanalar, kassadan kassaga o'tkazma esa naqdni
+    // ikki tomonga shishirardi. Sof musbat — kirim, sof manfiy — chiqim.
     const flowRows = await this.ledgerRepo
       .createQueryBuilder('l')
       .select('l.account', 'account')
-      .addSelect('COALESCE(SUM(CAST(l.debit AS DECIMAL)), 0)', 'inflow')
-      .addSelect('COALESCE(SUM(CAST(l.credit AS DECIMAL)), 0)', 'outflow')
+      .addSelect('l.ref_type', 'refType')
+      .addSelect(
+        'COALESCE(SUM(CAST(l.debit AS DECIMAL) - CAST(l.credit AS DECIMAL)), 0)',
+        'net',
+      )
       .where('l.company_id = :companyId', { companyId })
       .andWhere('l.account IN (:...accounts)', { accounts: moneyAccounts })
       .andWhere('l.occurred_at BETWEEN :from AND :to', { from, to })
       .groupBy('l.account')
-      .getRawMany<{ account: LedgerAccount; inflow: string; outflow: string }>();
+      .addGroupBy('l.ref_type')
+      .addGroupBy('COALESCE(l.ref_id, l.transaction_id)')
+      .getRawMany<{ account: LedgerAccount; refType: LedgerRefType | null; net: string }>();
 
     const openingBy = new Map(
       openingRows.map((r) => [r.account, Number(r.opening)]),
     );
-    const flowBy = new Map(
-      flowRows.map((r) => [
-        r.account,
-        { inflow: Number(r.inflow), outflow: Number(r.outflow) },
-      ]),
-    );
+    const flowBy = new Map<LedgerAccount, { inflow: number; outflow: number }>();
+    for (const r of flowRows) {
+      const net = Number(r.net);
+      // Boshlang'ich qoldiq — davr ichida kiritilgan bo'lsa ham KIRIM emas:
+      // u «boshidagi qoldiq»ga qo'shiladi (kunlik yopish bilan bir xil qoida).
+      if (r.refType === LedgerRefType.MONEY_PLACE) {
+        openingBy.set(r.account, (openingBy.get(r.account) ?? 0) + net);
+        continue;
+      }
+      const f = flowBy.get(r.account) ?? { inflow: 0, outflow: 0 };
+      if (net > 0) f.inflow += net;
+      else f.outflow -= net;
+      flowBy.set(r.account, f);
+    }
 
     let tOpening = 0;
     let tInflow = 0;
@@ -982,6 +1023,22 @@ export class LedgerService {
     const companyId = this.tenantService.requireCompanyId();
 
     const inserted = await this.dataSource.transaction(async (manager) => {
+      // O'chirishdan OLDIN: har manbaning naqdi hozir qaysi kassada turgani.
+      // Kassa manbada saqlanmagan yozuvlar (manbasi tanlanmagan eski chiqim
+      // va oylik) qayta qurilganda xodimning HOZIRGI roliga qarab boshqa
+      // kassaga ko'chib ketmasin — yopilgan kunlar buzilardi. Joysiz eski
+      // qatorlar bu yerda yo'q, ular avvalgidek aktyorga taqsimlanadi.
+      const placed = await manager.find(LedgerEntry, {
+        where: { companyId, account: LedgerAccount.CASH, placeId: Not(IsNull()) },
+        select: { id: true, refType: true, refId: true, placeId: true },
+        order: { createdAt: 'ASC' },
+      });
+      const cashPlaceOf = new Map<string, string>();
+      for (const e of placed) {
+        const key = `${e.refType}|${e.refId}`;
+        if (e.refId && e.placeId && !cashPlaceOf.has(key)) cashPlaceOf.set(key, e.placeId);
+      }
+
       // Manba jadvallardan kelgan (va ularning teskari) yozuvlarni o'chiramiz,
       // lekin INKASSATSIYA — manbasiz, defter-ichi harakat — saqlanadi.
       await manager.delete(LedgerEntry, {
@@ -997,7 +1054,11 @@ export class LedgerService {
       ) => {
         for (const { posting, actor } of rows) {
           if (!posting) continue;
-          await this.post(manager, posting, { companyId, createdById: actor ?? null });
+          await this.post(manager, posting, {
+            companyId,
+            createdById: actor ?? null,
+            cashPlaceHint: cashPlaceOf.get(`${posting.refType}|${posting.refId}`) ?? null,
+          });
           count += posting.lines.length;
         }
       };
