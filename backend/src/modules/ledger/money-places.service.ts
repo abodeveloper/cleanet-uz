@@ -10,6 +10,8 @@ import {
   ExpenseCategory,
   ExpensePaidBy,
   ExpenseStatus,
+  LedgerEntryType,
+  LedgerRefType,
   MoneyPlaceKind,
   MoneyTransferStatus,
   NotificationCategory,
@@ -133,6 +135,12 @@ export class MoneyPlacesService {
               ? Math.max(0, balance - pendingOut).toFixed(2)
               : null,
             canSend: canManagePlace(ref, user),
+            // Boshlang'ich qoldiq — faqat rahbarga (Click'da yo'q: u yerga
+            // pul faqat onlayn to'lovdan tushadi).
+            openingBalance:
+              user.role === UserRole.COMPANY_ADMIN && p.kind !== MoneyPlaceKind.CLICK
+                ? Number(p.openingBalance).toFixed(2)
+                : null,
           };
         }),
       };
@@ -538,6 +546,48 @@ export class MoneyPlacesService {
           { companyId, createdById: user.userId },
         );
       }
+    });
+    return this.list(user);
+  }
+
+  /**
+   * Boshlang'ich qoldiqni kiritish yoki tuzatish (rahbar). Korxona tizimni
+   * ishlata boshlaganda joyda allaqachon bo'lgan pul. Tuzatishda eski yozuv
+   * teskari qilinadi (daftar o'chirilmaydi) va yangisi O'SHA sana bilan
+   * yoziladi — aks holda qoldiq tuzatilgan kunga «ko'chib», kunlik yopishda
+   * kirim bo'lib ko'rinardi.
+   */
+  async setOpening(placeId: string, amountInput: number, user: AuthUser) {
+    if (user.role !== UserRole.COMPANY_ADMIN) {
+      throw new ForbiddenException('Boshlang‘ich qoldiqni faqat rahbar kiritadi');
+    }
+    const companyId = this.tenantService.requireCompanyId();
+    const amount = Math.round(Number(amountInput) * 100) / 100;
+    if (!(amount >= 0)) {
+      throw new BadRequestException("Summa manfiy bo'lmasligi kerak");
+    }
+    await this.dataSource.transaction(async (manager) => {
+      const place = await this.loadPlace(manager, companyId, placeId);
+      if (place.kind === MoneyPlaceKind.CLICK) {
+        throw new BadRequestException('Click hisobiga boshlang‘ich qoldiq kiritilmaydi');
+      }
+      await this.lockPlace(manager, place.id);
+      const at = place.openingAt ?? new Date();
+      await this.ledger.reverseByRef(manager, LedgerRefType.MONEY_PLACE, place.id, {
+        companyId,
+        createdById: user.userId,
+        occurredAt: at,
+        entryType: LedgerEntryType.OPENING,
+        note: 'Boshlang‘ich qoldiq tuzatildi',
+      });
+      place.openingBalance = amount.toFixed(2);
+      place.openingAt = amount > 0 ? at : null;
+      place.openingById = amount > 0 ? user.userId : null;
+      const saved = await manager.save(MoneyPlace, place);
+      await this.ledger.postSource(manager, LedgerService.deriveFromOpening(saved), {
+        companyId,
+        createdById: user.userId,
+      });
     });
     return this.list(user);
   }

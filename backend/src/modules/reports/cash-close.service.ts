@@ -240,7 +240,14 @@ export class CashCloseService {
       cur.net += Number(r.net);
       byRef.set(key, cur);
     }
-    const rows = [...byRef.values()].filter((r) => Math.abs(r.net) >= CENT);
+    // Boshlang'ich qoldiq kun ichida kiritilgan bo'lsa ham — bu KIRIM emas,
+    // «kun boshidagi pul»: formulada o'sha qatorga qo'shiladi.
+    const openingToday = [...byRef.values()]
+      .filter((r) => r.refType === LedgerRefType.MONEY_PLACE)
+      .reduce((s, r) => s + r.net, 0);
+    const rows = [...byRef.values()].filter(
+      (r) => Math.abs(r.net) >= CENT && r.refType !== LedgerRefType.MONEY_PLACE,
+    );
     const sumOf = (pick: (r: (typeof rows)[number]) => boolean, sign: 1 | -1) =>
       rows.filter(pick).reduce((s, r) => s + Math.max(0, sign * r.net), 0);
 
@@ -258,7 +265,7 @@ export class CashCloseService {
     const other = rows
       .filter((r) => !isPay(r) && !isExp(r) && !isSal(r) && !isTr(r))
       .reduce((s, r) => s + r.net, 0);
-    const netCashExpected = opening + rows.reduce((s, r) => s + r.net, 0);
+    const netCashExpected = opening + openingToday + rows.reduce((s, r) => s + r.net, 0);
 
     const ids = (pick: (r: (typeof rows)[number]) => boolean) =>
       rows.filter(pick).map((r) => r.refId).filter((x): x is string => !!x);
@@ -282,7 +289,7 @@ export class CashCloseService {
       canClose: canManagePlace(place, user),
       places,
       ...companyWide,
-      openingBalance: opening.toFixed(2),
+      openingBalance: (opening + openingToday).toFixed(2),
       cashIn: cashIn.toFixed(2),
       refunds: refunds.toFixed(2),
       expensesTotal: expensesTotal.toFixed(2),

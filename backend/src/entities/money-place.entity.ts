@@ -46,6 +46,21 @@ export class MoneyPlace extends BaseTenantEntity {
   @JoinColumn({ name: 'user_id' })
   user: User | null;
 
+  /**
+   * Boshlang'ich qoldiq — korxona tizimni ishlata boshlaganda shu joyda
+   * ALLAQACHON bo'lgan pul. Kiritilmasa birinchi kun yopishda mavjud pul
+   * «ortiqcha» bo'lib yozilar, oylik esa kassani manfiyga tushirardi.
+   * Daftarga `opening` yozuvi bilan tushadi (`ref_type = money_place`).
+   */
+  @Column({ name: 'opening_balance', type: 'decimal', precision: 14, scale: 2, default: 0 })
+  openingBalance: string;
+
+  @Column({ name: 'opening_at', type: 'timestamptz', nullable: true })
+  openingAt: Date | null;
+
+  @Column({ name: 'opening_by_id', type: 'uuid', nullable: true })
+  openingById: string | null;
+
   @Column({ name: 'archived_at', type: 'timestamptz', nullable: true })
   archivedAt: Date | null;
 }

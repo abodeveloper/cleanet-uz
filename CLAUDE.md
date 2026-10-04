@@ -742,6 +742,19 @@ qulflamasin — kutilgan summa snapshot, keyingi harakat ertangi qoldiqqa
 tushadi. Eski «Pul chiqarish» (inkassatsiya) tugmasi olib tashlangan —
 o'rnida «Pul topshirish» (endpoint orqaga moslik uchun qolgan).
 
+**Boshlang'ich qoldiq** (`money_places.opening_balance` + `opening_at`,
+`opening_by_id`). Korxona tizimni ishlata boshlaganda kassa/karta/bankda
+allaqachon pul bo'ladi — u yozilmasa birinchi oylik kassani manfiyga
+tushirar, birinchi kun yopishda esa mavjud pul «ortiqcha» bo'lib chiqardi.
+Daftarda: joyga debit, `OPENING_EQUITY` ga credit (`deriveFromOpening`) —
+**daromad EMAS**. Faqat rahbar (`PUT /money/places/:id/opening`), Click'da
+yo'q (u yerga pul faqat onlayn to'lovdan tushadi). Tuzatish — teskari yozuv
++ yangisi, **O'SHA sana** bilan (`opening_at` o'zgarmaydi): aks holda
+qoldiq tuzatilgan kunga ko'chib, kunlik yopishda kirim bo'lib ko'rinardi.
+Kunlik yopish uni «Kun boshidagi pul»ga qo'shadi (kun ichida kiritilgan
+bo'lsa ham), kirim qatoriga emas. Mobilda faqat O'QILADI — bir martalik
+sozlash, kiritish web'da.
+
 **Bildirishnoma** — mavzu `cashbox`: topshirilganda oluvchi kassani
 boshqaradiganlarga (`money_transfer_pending`), qabul/rad etilganda
 topshirganga. Darhol o'tgan pulda xabar yo'q (ikkinchi tomon yo'q).

@@ -946,6 +946,12 @@ export enum LedgerAccount {
    * berilgan oylik/chiqim shu yerda.
    */
   CARD = 'card',
+  /**
+   * Boshlang'ich qoldiq manbasi (passiv/kapital): korxona tizimni
+   * ishlata boshlaganda kassa, karta va bankda ALLAQACHON bo'lgan pul.
+   * Daromad EMAS — aks holda birinchi kun «tushum» soxta ko'payardi.
+   */
+  OPENING_EQUITY = 'opening_equity',
 }
 
 /** Hisobning normal tomoni — balansni to'g'ri ishorada hisoblash uchun. */
@@ -969,6 +975,7 @@ export const LEDGER_ACCOUNT_NORMAL_SIDE: Record<
   // Kamomad (debit) — xarajatga o'xshash, shuning uchun debit-normal.
   [LedgerAccount.CASH_OVER_SHORT]: LedgerNormalSide.DEBIT,
   [LedgerAccount.CARD]: LedgerNormalSide.DEBIT,
+  [LedgerAccount.OPENING_EQUITY]: LedgerNormalSide.CREDIT,
 };
 
 /** To'lov usulini pul hisobiga bog'laydi. */
@@ -1000,6 +1007,8 @@ export enum LedgerEntryType {
   CASH_DIFFERENCE = 'cash_difference',
   /** Pul joylari orasidagi o'tkazma (kassir → rahbar, kassa → bank …). */
   TRANSFER = 'transfer',
+  /** Boshlang'ich qoldiq — tizimga kirishdan oldin joyda bo'lgan pul. */
+  OPENING = 'opening',
   /** Qo'lda tuzatish/ochilish qoldig'i. */
   MANUAL = 'manual',
 }
@@ -1014,6 +1023,8 @@ export enum LedgerRefType {
   ORDER = 'order',
   CASH_CLOSE = 'cash_close',
   MONEY_TRANSFER = 'money_transfer',
+  /** Pul joyining o'zi — boshlang'ich qoldiq yozuvi. */
+  MONEY_PLACE = 'money_place',
   MANUAL = 'manual',
 }
 

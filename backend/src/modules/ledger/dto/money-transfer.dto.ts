@@ -67,6 +67,15 @@ export class SaveCardDto {
   archived?: boolean;
 }
 
+/** Boshlang'ich qoldiq (0 — olib tashlash). */
+export class SetOpeningDto {
+  @ApiProperty({ example: 1500000 })
+  @Type(() => Number)
+  @IsNumber({}, { message: "Summa raqam bo'lishi kerak" })
+  @Min(0)
+  amount!: number;
+}
+
 /** Click → bank tushumi: bankka tushgan summa va ushlangan komissiya. */
 export class ClickSettlementDto {
   @ApiProperty({ description: 'Bankka tushgan summa', example: 980000 })

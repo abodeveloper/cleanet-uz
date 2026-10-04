@@ -8,7 +8,9 @@ import { NestFactory } from '@nestjs/core';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module';
 import { SeedService } from '../src/modules/seed/seed.service';
+import { MoneyPlaceKind } from '../src/common/enums';
 import { LedgerService } from '../src/modules/ledger/ledger.service';
+import { MoneyPlaceResolver } from '../src/modules/ledger/money-place-resolver.service';
 import { TenantContext } from '../src/common/context/tenant.context';
 
 /** Demo korxona rahbari — seed bilan bir xil barqaror kalit. */
@@ -64,6 +66,27 @@ async function main() {
     const companies: { id: string }[] = await dataSource.query(
       'SELECT id FROM companies',
     );
+    // Demo boshlang'ich qoldiq: seed xodimlarga oylik beradi, lekin kassaga
+    // kirim yozmaydi — qoldiqsiz «Rahbar kassasi» birinchi kundan manfiy
+    // bo'lib turardi (haqiqiy korxonada ham xuddi shu sabab bilan kiritiladi).
+    const resolver = app.get(MoneyPlaceResolver, { strict: false });
+    const openings: [MoneyPlaceKind, number][] = [
+      [MoneyPlaceKind.OWNER_CASH, 5_000_000],
+      [MoneyPlaceKind.CASH_DRAWER, 500_000],
+      [MoneyPlaceKind.BANK, 12_000_000],
+    ];
+    for (const { id } of companies) {
+      for (const [kind, amount] of openings) {
+        const placeId = await resolver.singleton(dataSource.manager, id, kind);
+        await dataSource.query(
+          `UPDATE money_places
+              SET opening_balance = $1,
+                  opening_at = (SELECT created_at FROM companies WHERE id = $2)
+            WHERE id = $3`,
+          [amount, id, placeId],
+        );
+      }
+    }
     for (const { id } of companies) {
       const { reconcile } = await TenantContext.run(
         { companyId: id, userId: 'system', role: 'system' },

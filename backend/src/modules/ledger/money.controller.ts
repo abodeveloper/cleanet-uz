@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -11,6 +11,7 @@ import {
   RejectMoneyTransferDto,
   SaveCardDto,
   ClickSettlementDto,
+  SetOpeningDto,
 } from './dto/money-transfer.dto';
 import { MoneyPlacesService } from './money-places.service';
 
@@ -67,6 +68,17 @@ export class MoneyController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.money.saveCard({ ...dto, id }, user);
+  }
+
+  @Put('places/:id/opening')
+  @Roles(UserRole.COMPANY_ADMIN)
+  @ApiOperation({ summary: 'Boshlang‘ich qoldiqni kiritish yoki tuzatish' })
+  setOpening(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SetOpeningDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.money.setOpening(id, dto.amount, user);
   }
 
   @Post('click-settlement')

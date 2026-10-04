@@ -128,6 +128,63 @@ describe('Daftar naqdni kassaga bog‘laydi', () => {
   });
 });
 
+describe('Boshlang‘ich qoldiq', () => {
+  const place = (over: Record<string, unknown>) =>
+    ({
+      id: 'p1',
+      kind: MoneyPlaceKind.OWNER_CASH,
+      openingBalance: '5000000.00',
+      openingAt: new Date('2026-09-01T00:00:00Z'),
+      ...over,
+    }) as never;
+
+  it('joyga debit, kapitalga credit — daromad EMAS', () => {
+    const p = LedgerService.deriveFromOpening(place({}))!;
+    expect(p.lines).toEqual([
+      { account: LedgerAccount.CASH, placeId: 'p1', debit: 5_000_000 },
+      { account: LedgerAccount.OPENING_EQUITY, credit: 5_000_000 },
+    ]);
+    expect(p.lines.some((l) => l.account === LedgerAccount.REVENUE)).toBe(false);
+    // Sana — kiritilgan kun: tuzatish qoldiqni boshqa kunga ko'chirmasin.
+    expect(p.occurredAt).toEqual(new Date('2026-09-01T00:00:00Z'));
+  });
+
+  it('bank → bank hisobi, karta → o‘sha karta', () => {
+    const b = LedgerService.deriveFromOpening(place({ kind: MoneyPlaceKind.BANK }))!;
+    expect(b.lines[0].account).toBe(LedgerAccount.BANK);
+    const c = LedgerService.deriveFromOpening(place({ kind: MoneyPlaceKind.CARD }))!;
+    expect(c.lines[0]).toMatchObject({ account: LedgerAccount.CARD, placeId: 'p1' });
+  });
+
+  it('nol yoki kiritilmagan — yozuv yo‘q', () => {
+    expect(LedgerService.deriveFromOpening(place({ openingBalance: '0.00' }))).toBeNull();
+    expect(LedgerService.deriveFromOpening(place({ openingAt: null }))).toBeNull();
+  });
+
+  it('qayta qurish va solishtirish boshlang‘ich qoldiqni ham qamraydi', () => {
+    const ledger = readFileSync(join(__dirname, 'ledger.service.ts'), 'utf8');
+    expect(ledger.slice(ledger.indexOf('async rebuild('))).toContain(
+      'LedgerService.deriveFromOpening(pl)',
+    );
+    expect(ledger).toContain('ledgerVal(LedgerAccount.OPENING_EQUITY)');
+  });
+
+  it('faqat rahbar; Click’ga kiritilmaydi; tuzatish teskari yozuv bilan, O‘SHA sanada', () => {
+    const svc = readFileSync(join(__dirname, 'money-places.service.ts'), 'utf8');
+    const fn = svc.slice(svc.indexOf('async setOpening('), svc.indexOf('private async accountBalance('));
+    expect(fn).toContain('user.role !== UserRole.COMPANY_ADMIN');
+    expect(fn).toContain('place.kind === MoneyPlaceKind.CLICK');
+    expect(fn).toContain('reverseByRef(manager, LedgerRefType.MONEY_PLACE, place.id');
+    expect(fn).toContain('place.openingAt ?? new Date()');
+  });
+
+  it('kunlik yopishda KIRIM emas — «kun boshidagi pul»ga qo‘shiladi', () => {
+    const svc = readFileSync(join(__dirname, '../reports/cash-close.service.ts'), 'utf8');
+    expect(svc).toContain('r.refType !== LedgerRefType.MONEY_PLACE');
+    expect(svc).toContain('(opening + openingToday).toFixed(2)');
+  });
+});
+
 describe('O‘tkazma xabari — kimga', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { moneyTransferRecipients } = require('./money-transfer-notification');

@@ -646,6 +646,27 @@ export class LedgerService {
     });
   }
 
+  /**
+   * Boshlang'ich qoldiq: joyga debit (kassa → naqd, karta → karta, bank →
+   * bank, Click → click), kapital hisobiga credit. Daromad EMAS. Nol yoki
+   * kiritilmagan bo'lsa — null.
+   */
+  static deriveFromOpening(p: MoneyPlace): LedgerPosting | null {
+    const amount = Number(p.openingBalance);
+    if (!(amount > 0) || !p.openingAt) return null;
+    return {
+      entryType: LedgerEntryType.OPENING,
+      refType: LedgerRefType.MONEY_PLACE,
+      refId: p.id,
+      occurredAt: p.openingAt,
+      note: 'Boshlang‘ich qoldiq',
+      lines: [
+        { ...LedgerService.sourceLine(p.id, p.kind), debit: amount },
+        { account: LedgerAccount.OPENING_EQUITY, credit: amount },
+      ],
+    };
+  }
+
   /** Korxonaning butun naqdi (barcha kassalar). */
   private async companyCashBalance(
     manager: EntityManager,
@@ -903,6 +924,14 @@ export class LedgerService {
       .andWhere('c.closed_at IS NOT NULL')
       .getRawOne<{ total: string }>();
 
+    const openingRow = await this.dataSource
+      .getRepository(MoneyPlace)
+      .createQueryBuilder('p')
+      .select('COALESCE(SUM(CAST(p.opening_balance AS DECIMAL)), 0)', 'total')
+      .where('p.company_id = :companyId', { companyId })
+      .andWhere('p.opening_at IS NOT NULL')
+      .getRawOne<{ total: string }>();
+
     const legacyRevenue = Number(revenueRow?.total ?? 0);
     const legacyPayable =
       Number(salaryAccrualRow?.total ?? 0) +
@@ -923,6 +952,11 @@ export class LedgerService {
         'Xodim majburiyati (EMPLOYEE_PAYABLE)',
         ledgerVal(LedgerAccount.EMPLOYEE_PAYABLE),
         legacyPayable,
+      ),
+      mk(
+        'Boshlang‘ich qoldiq (OPENING_EQUITY)',
+        ledgerVal(LedgerAccount.OPENING_EQUITY),
+        Number(openingRow?.total ?? 0),
       ),
       mk(
         'Kassa farqi (CASH_OVER_SHORT)',
@@ -977,10 +1011,14 @@ export class LedgerService {
       );
 
       // Pul joylari turlari — manba qatori (kassa/karta/bank) shundan.
-      const placeRows = await manager.find(MoneyPlace, {
-        where: { companyId },
-        select: { id: true, kind: true },
-      });
+      const placeRows = await manager.find(MoneyPlace, { where: { companyId } });
+      // Boshlang'ich qoldiqlar — joyning o'zidan.
+      await postAll(
+        placeRows.map((pl) => ({
+          posting: LedgerService.deriveFromOpening(pl),
+          actor: pl.openingById,
+        })),
+      );
       const kinds = new Map(placeRows.map((pl) => [pl.id, pl.kind]));
       const kindOf = (id: string | null) => (id ? kinds.get(id) ?? null : null);
 
