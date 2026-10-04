@@ -434,7 +434,8 @@ describe('PaymentsService.repayDebt', () => {
       {
         lines: [
           { paymentMethod: PaymentMethod.CASH, amount: 80 },
-          { paymentMethod: PaymentMethod.CLICK, amount: 70 },
+          // Click qatorida chek majburiy (`assertTenderLineReceipt`).
+          { paymentMethod: PaymentMethod.CLICK, amount: 70, receiptUrl: '/uploads/chek.jpg' },
         ],
       },
       cashier,
