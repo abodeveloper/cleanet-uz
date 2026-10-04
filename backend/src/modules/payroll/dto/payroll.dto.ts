@@ -1,3 +1,4 @@
+import { MAX_MONEY_AMOUNT, MAX_MONEY_MESSAGE } from '../../../common/constants/money';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type, Transform } from 'class-transformer';
 import {
@@ -448,6 +449,7 @@ export class RecordPayrollAdjustmentDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0.01)
+  @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   amount: number;
 
   @ApiPropertyOptional({ description: 'Sabab / izoh' })
@@ -496,6 +498,7 @@ export class RecordEmployeePaymentDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0.01)
+  @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   amount: number;
 
   @ApiProperty({ enum: PayrollPaymentType })
@@ -526,6 +529,7 @@ export class UpdateEmployeePaymentDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0.01)
+  @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   amount?: number;
 
   @ApiPropertyOptional({ enum: PayrollPaymentType })

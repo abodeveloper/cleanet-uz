@@ -17,6 +17,16 @@ export function sanitizeNumberInput(value: string): string {
   return `${intPart}.${decPart}`;
 }
 
+/** Web `lib/number-format.ts` → `limitMoneyInput` bilan bir xil chegara. */
+export const MAX_MONEY_INPUT_DIGITS = 10;
+
+export function limitMoneyInput(raw: string): string {
+  const dot = raw.indexOf('.');
+  const int = dot === -1 ? raw : raw.slice(0, dot);
+  if (int.length <= MAX_MONEY_INPUT_DIGITS) return raw;
+  return int.slice(0, MAX_MONEY_INPUT_DIGITS) + (dot === -1 ? '' : raw.slice(dot));
+}
+
 export function toNumberValue(value: string | number): number | null {
   if (typeof value === 'number') {
     return Number.isNaN(value) ? null : value;

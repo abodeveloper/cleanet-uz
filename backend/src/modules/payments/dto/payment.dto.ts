@@ -1,3 +1,4 @@
+import { MAX_MONEY_AMOUNT, MAX_MONEY_MESSAGE } from '../../../common/constants/money';
 import {
   ArrayMaxSize,
   IsArray,
@@ -10,6 +11,7 @@ import {
   IsString,
   IsUUID,
   MaxLength,
+  Max,
   Min,
   ValidateIf,
   ValidateNested,
@@ -32,6 +34,7 @@ export class TenderLineDto {
   @ApiProperty()
   @IsNumber()
   @Min(0.01)
+  @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   amount: number;
 
   /** Click — chek rasmi majburiy; naqd uchun saqlanmaydi. */
@@ -64,6 +67,7 @@ export class RefundPaymentDto {
   @Type(() => Number)
   @IsNumber({}, { message: "Summa raqam bo'lishi kerak" })
   @Min(0.01)
+  @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   amount?: number;
 
   @ApiProperty({ description: 'Qaytarish sababi' })
@@ -106,6 +110,7 @@ export class CreatePaymentDto {
   @ApiProperty()
   @IsNumber()
   @Min(0.01)
+  @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   amount: number;
 
   @ApiProperty({ enum: PaymentMethod })
@@ -163,6 +168,7 @@ export class CollectAdvanceDto {
   @ValidateIf((o: CollectAdvanceDto) => !(o.lines && o.lines.length > 0))
   @IsNumber()
   @Min(0.01)
+  @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   amount?: number;
 
   @ApiPropertyOptional({ enum: PaymentMethod })
@@ -209,6 +215,7 @@ export class ConfirmHandoverDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0.01)
+  @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   amount?: number;
 }
 
@@ -247,6 +254,7 @@ export class RepayDebtDto extends WaiverFieldsDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   amount?: number;
 
   @ApiPropertyOptional({ enum: PaymentMethod })

@@ -1,3 +1,5 @@
+import { InfoCallout } from '@/components/common';
+import { formatMoney } from '@/lib/utils';
 import { MoneyPlaceOptionLabel } from '@/components/finance/MoneyPlaceOptionLabel';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
@@ -13,6 +15,7 @@ import {
 import { useOnValueChange } from '@/hooks/useOnValueChange';
 import {
   defaultMoneySource,
+  moneyPlaceLabel,
   sortMoneyPlaces,
   useMoneyPlaces,
 } from '@/modules/money';
@@ -151,6 +154,14 @@ export function AddExpenseDialog({
 
   const effectiveCategory = lockedCategory ?? category;
   const amountNum = Number(amount);
+  const cashShort =
+    !isEdit &&
+    paidBy === 'company_cash' &&
+    canPickSource &&
+    !!source &&
+    (source.kind === 'cash_drawer' || source.kind === 'owner_cash') &&
+    source.available != null &&
+    amountNum > Number(source.available) + 0.01;
   const isPending = createExpense.isPending || updateExpense.isPending;
   const canSubmit =
     amountNum > 0 &&
@@ -288,6 +299,17 @@ export function AddExpenseDialog({
                 </SelectContent>
               </Select>
             </div>
+          ) : null}
+
+          {cashShort && source ? (
+            // TO'SMAYDI (oylik oynasi bilan bir xil): pul haqiqatan berilgan
+            // bo'lishi mumkin — lekin kassa manfiyga tushishini OLDINDAN aytadi.
+            <InfoCallout tone="warning">
+              {t('expenses.form.cashShort', {
+                place: t(moneyPlaceLabel(source).key, moneyPlaceLabel(source).params),
+                cash: formatMoney(Math.max(0, Number(source.available ?? 0))),
+              })}
+            </InfoCallout>
           ) : null}
 
           {payerRequired ? (

@@ -3633,6 +3633,7 @@ export const uzLatn = {
         'Xodimga to‘lovni «Xodim hisoblari»dan yozing — bu yerda ish haqi kategoriyasi yo‘q.',
       paidBy: 'Kim to‘ladi',
       source: 'Qayerdan to‘landi',
+      cashShort: '«{{place}}»da bunchalik pul yo‘q — mavjud: {{cash}}. Saqlasangiz, kassa manfiyga tushadi.',
       paidByCashHint: 'Pul kassadan chiqadi — kunlik kassada xarajat sifatida ko‘rinadi.',
       paidByEmployeeHint:
         'Xodim o‘z mablag‘idan to‘laydi. Tasdiqlangach korxona unga qarzdor bo‘ladi — summa «Xodim hisoblari» orqali qoplab beriladi.',

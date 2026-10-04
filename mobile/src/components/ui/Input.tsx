@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import {
   formatNumberInputDisplay,
+  limitMoneyInput,
   sanitizeNumberInput,
 } from '~/lib/format';
 import { useTranslation } from '~/i18n';
@@ -182,7 +183,7 @@ export function NumberField({
     <TextField
       {...props}
       value={formatNumberInputDisplay(value)}
-      onChangeText={(text) => onChangeValue(sanitizeNumberInput(text))}
+      onChangeText={(text) => onChangeValue(limitMoneyInput(sanitizeNumberInput(text)))}
       keyboardType="decimal-pad"
       inputMode="decimal"
       suffix={

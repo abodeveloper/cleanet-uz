@@ -3615,6 +3615,7 @@ export const en: TranslationSchema = {
         'Record staff payments in Staff accounts — there is no payroll category here.',
       paidBy: 'Paid by',
       source: 'Paid from',
+      cashShort: '“{{place}}” does not hold that much — available: {{cash}}. Saving will take the drawer negative.',
       paidByCashHint: 'Money leaves the cash drawer — shown as an expense on daily cash close.',
       paidByEmployeeHint:
         'Employee paid from their pocket. After approval the company owes them — repay from Employee accounts.',

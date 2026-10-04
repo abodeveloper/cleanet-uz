@@ -1,3 +1,4 @@
+import { MAX_MONEY_AMOUNT, MAX_MONEY_MESSAGE } from '../../../common/constants/money';
 import {
   ApiProperty,
   ApiPropertyOptional,
@@ -11,6 +12,7 @@ import {
   IsString,
   IsUUID,
   MaxLength,
+  Max,
   Min,
 } from 'class-validator';
 import {
@@ -25,6 +27,7 @@ export class CreateExpenseDto {
   @ApiProperty()
   @IsNumber()
   @Min(0.01)
+  @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   amount: number;
 
   @ApiProperty({ enum: ExpenseCategory })
@@ -87,6 +90,7 @@ export class UpdateExpenseDto {
   @IsOptional()
   @IsNumber()
   @Min(0.01)
+  @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   amount?: number;
 
   @ApiPropertyOptional({ enum: ExpenseCategory })

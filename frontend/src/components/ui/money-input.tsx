@@ -3,6 +3,7 @@ import {
   caretFromNumberInputCharCount,
   countNumberInputCaretChars,
   formatNumberInputDisplay,
+  limitMoneyInput,
   normalizeNumberInputValue,
   sanitizeNumberInput,
 } from '@/lib/number-format';
@@ -58,7 +59,7 @@ export const MoneyInput = React.forwardRef<HTMLInputElement, MoneyInputProps>(
 
     const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
       const el = event.target;
-      const nextRaw = sanitizeNumberInput(el.value);
+      const nextRaw = limitMoneyInput(sanitizeNumberInput(el.value));
       const nextDisplay = formatNumberInputDisplay(nextRaw);
       const significant = countNumberInputCaretChars(
         el.value,

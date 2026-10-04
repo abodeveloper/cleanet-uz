@@ -1,3 +1,4 @@
+import { MAX_MONEY_AMOUNT, MAX_MONEY_MESSAGE } from '../../../common/constants/money';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -8,6 +9,7 @@ import {
   IsString,
   IsUUID,
   MaxLength,
+  Max,
   Min,
 } from 'class-validator';
 
@@ -25,6 +27,7 @@ export class CreateMoneyTransferDto {
   @Type(() => Number)
   @IsNumber({}, { message: "Summa raqam bo'lishi kerak" })
   @Min(1, { message: "Summa musbat bo'lishi kerak" })
+  @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   amount!: number;
 
   @ApiPropertyOptional()
@@ -73,6 +76,7 @@ export class SetOpeningDto {
   @Type(() => Number)
   @IsNumber({}, { message: "Summa raqam bo'lishi kerak" })
   @Min(0)
+  @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   amount!: number;
 }
 
@@ -82,6 +86,7 @@ export class ClickSettlementDto {
   @Type(() => Number)
   @IsNumber({}, { message: "Summa raqam bo'lishi kerak" })
   @Min(0)
+  @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   received!: number;
 
   @ApiPropertyOptional({ description: 'Click ushlagan komissiya', example: 20000 })
@@ -89,6 +94,7 @@ export class ClickSettlementDto {
   @Type(() => Number)
   @IsNumber({}, { message: "Komissiya raqam bo'lishi kerak" })
   @Min(0)
+  @Max(MAX_MONEY_AMOUNT, { message: MAX_MONEY_MESSAGE })
   fee?: number;
 
   @ApiPropertyOptional()

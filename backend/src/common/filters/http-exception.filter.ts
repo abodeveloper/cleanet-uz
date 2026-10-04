@@ -6,6 +6,8 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { Response } from 'express';
+import { QueryFailedError } from 'typeorm';
+import { MAX_MONEY_MESSAGE } from '../constants/money';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -23,6 +25,18 @@ export class HttpExceptionFilter implements ExceptionFilter {
         message = res;
       } else if (typeof res === 'object' && res !== null && 'message' in res) {
         message = (res as { message: string | string[] }).message;
+      }
+    } else if (exception instanceof QueryFailedError) {
+      // Bazaning xom xatosi foydalanuvchiga CHIQMAYDI: u inglizcha, hech
+      // narsa tushuntirmaydi va jadval/ustun nomlarini oshkor qiladi
+      // («numeric field overflow» aynan shunday chiqqan edi). To'liq matn
+      // faqat server logida.
+      console.error(exception);
+      const code = (exception.driverError as { code?: string } | undefined)?.code;
+      if (code === '22003') {
+        // Son ustunga sig'madi — bu foydalanuvchi kiritgan qiymat xatosi.
+        status = HttpStatus.BAD_REQUEST;
+        message = MAX_MONEY_MESSAGE;
       }
     } else if (exception instanceof Error) {
       console.error(exception);
