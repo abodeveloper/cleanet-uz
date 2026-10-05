@@ -31,6 +31,7 @@ import { useCancelAdvance } from '@/modules/payments';
 import {
   buildSmsPayLink,
   useOrderClickCheckout,
+  withClickReturnUrl,
 } from '@/modules/company-click';
 import { useCompanyBranding } from '@/modules/companies/hooks/useCompanyBranding';
 import { formatMoney, cn } from '@/lib/utils';
@@ -347,7 +348,11 @@ export function ClickPayLinkBlock({
           className={actionBtn}
           asChild
         >
-          <a href={url} target="_blank" rel="noreferrer">
+          <a
+            href={withClickReturnUrl(url, window.location.href)}
+            target="_blank"
+            rel="noreferrer"
+          >
             <ExternalLink className="size-3.5" />
             {t('payment.clickOnline.openLink')}
           </a>

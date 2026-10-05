@@ -10,3 +10,4 @@ export {
   useOrderClickCheckout,
 } from './hooks';
 export { buildSmsPayLink } from './sms-pay-link';
+export { withClickReturnUrl } from './return-url';
