@@ -3007,9 +3007,12 @@ export class PaymentsService {
       throw new NotFoundException('To‘lov topilmadi');
     }
     await this.withPaymentTenant(companyId, () => this.dataSource.transaction(async (manager) => {
+      // RELATSIYASIZ: `relations: ['order']` LEFT JOIN qo'shadi, Postgres esa
+      // outer join ustida `FOR UPDATE` ni rad etadi («cannot be applied to
+      // the nullable side of an outer join»). Shu sababdan Complete har doim
+      // yiqilar, Click'ka `UPDATE_FAILED` ketar va to'lov bekor bo'lardi.
       const payment = await manager.findOne(Payment, {
         where: { id: paymentId },
-        relations: ['order'],
         lock: { mode: 'pessimistic_write' },
       });
       if (!payment || payment.externalProvider !== 'click') {
@@ -3027,10 +3030,9 @@ export class PaymentsService {
       payment.confirmedAt = new Date();
       await manager.save(payment);
 
-      const order = payment.order;
-      await this.lockOrderRow(manager, order.id, order.companyId);
+      await this.lockOrderRow(manager, payment.orderId, companyId);
       const fresh = await manager.findOne(Order, {
-        where: { id: order.id },
+        where: { id: payment.orderId, companyId },
         relations: ['customer'],
       });
       if (!fresh) {
